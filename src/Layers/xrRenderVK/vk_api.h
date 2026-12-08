@@ -74,6 +74,9 @@ struct DeviceCreateInfo
     const wchar_t* pipelineCachePath = nullptr; // file of the persistent pipeline cache, may be null
     LogSink log = nullptr;          // receives complete lines, no trailing newline
     UINT disabledFeatures = 0;      // NativeFeature bits
+    // The immediate context records on a thread of its own: the caller's calls become commands of a stream
+    // (vk_stream.h) and the caller goes on at once. Off: the caller's thread records (-vk_no_rthread).
+    bool recordingThread = true;
     // An SDK sharing the device: asked for its requirements before the instance exists, told the native
     // objects right after the device does (null = none).
     void (*externalRequirements)(ExternalRequirements& out) = nullptr;
@@ -237,6 +240,10 @@ void EndUavOverlap(ID3D11DeviceContext* context);
 // inside BeginUavOverlap needs it.
 void UavBarrier(ID3D11DeviceContext* context, ID3D11Resource* resource);
 
+// Blocks until the GPU passed the End of `query` (recorded on `context`), at most `timeoutMs`: the engine's CPU/GPU
+// throttle sleeps in the driver instead of polling GetData. False on a timeout or a query that has not ended.
+bool WaitQuery(ID3D11DeviceContext* context, ID3D11Asynchronous* query, UINT timeoutMs);
+
 // Local video memory of the adapter (VK_EXT_memory_budget; the heap sizes without it).
 bool QueryVideoMemory(ID3D11Device* device, UINT64& budget, UINT64& usage);
 
@@ -263,6 +270,12 @@ void FreeBindless(ID3D11Device* device, UINT index, UINT count); // reusable aft
 
 // The push constants of the following dispatches (context state, up to kRtPushConstantBytes).
 void SetComputePushConstants(ID3D11DeviceContext* context, const void* data, UINT size);
+
+// Keeps the compute shader, the first `srvs` shader resources, the first `uavs` unordered access views, constant
+// buffer 0, samplers 0-3 and the output merger's targets of `context`; RestoreComputeSection binds them again.
+// Sections nest. Unlike Get* calls, neither waits for the recording thread.
+void SaveComputeSection(ID3D11DeviceContext* context, UINT srvs, UINT uavs);
+void RestoreComputeSection(ID3D11DeviceContext* context);
 
 // A device-local buffer of the lane: device address, build input, 256-byte aligned, readable and writable by
 // shaders through its address or a bindless slot; `data` fills it before the next submission (null: zeros).

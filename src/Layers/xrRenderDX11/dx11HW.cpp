@@ -310,6 +310,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         info.pipelineCachePath = ThisInstanceIsGlobal() ? pipelineCacheW : nullptr;
         info.log = [](const char* line) { Msg("%s", line); };
         info.disabledFeatures = xrRender_vulkan_disabled_features();
+        info.recordingThread = !strstr(Core.Params, "-vk_no_rthread");
         // DLSS through Streamline: its extensions and features go into the device, then it gets the device.
         if (ThisInstanceIsGlobal())
         {

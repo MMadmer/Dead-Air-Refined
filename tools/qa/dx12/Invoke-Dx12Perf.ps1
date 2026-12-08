@@ -105,7 +105,7 @@ if (-not $AnalyzeOnly) {
             if (-not $binCopies.ContainsKey($binKey)) {
                 $binDir = Join-Path $stage "bin$($binCopies.Count)"
                 New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-                foreach ($m in @('xrRender_R4', 'xrRender_R5', 'xrCore') + $v.modules) {
+                foreach ($m in @('xrRender_R4', 'xrRender_R5', 'xrRender_R6', 'xrCore') + $v.modules) {
                     foreach ($ext in '.dll', '.pdb') {
                         $f = Join-Path $v.bin "$m$ext"
                         if (Test-Path -LiteralPath $f) { Copy-Item -LiteralPath $f -Destination $binDir -Force }

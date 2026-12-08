@@ -670,6 +670,23 @@ void Timeline::Wait(VkDevice device, u64 value)
     }
 }
 
+bool Timeline::Wait(VkDevice device, u64 value, u64 timeoutNs)
+{
+    if (!value || value <= Completed(device))
+        return true;
+    VkSemaphoreWaitInfo info{VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
+    info.semaphoreCount = 1;
+    info.pSemaphores = &m_semaphore;
+    info.pValues = &value;
+    if (g_vk.vkWaitSemaphores(device, &info, timeoutNs) != VK_SUCCESS)
+        return false;
+    u64 previous = m_completed.load(std::memory_order_acquire);
+    while (value > previous && !m_completed.compare_exchange_weak(previous, value, std::memory_order_acq_rel))
+    {
+    }
+    return true;
+}
+
 void DeferredReleaser::Defer(std::function<void()>&& action)
 {
     const u64 value = m_timeline ? m_timeline->NextValue() : 0;
@@ -1434,7 +1451,7 @@ void DynamicHeap::PushRetired(const UploadAlloc& alloc)
             m_retired.swap(grown);
             m_retiredHead = 0;
         }
-        m_retired[(m_retiredHead + m_retiredCount) & (m_retired.size() - 1)] = {alloc, m_device->frame.load(std::memory_order_acquire)};
+        m_retired[(m_retiredHead + m_retiredCount) & (m_retired.size() - 1)] = {alloc, m_device->RecordFrame()};
         ++m_retiredCount;
     }
     catch (...)
@@ -1549,6 +1566,19 @@ bool DynamicHeap::Retire(const UploadAlloc& alloc)
         return !m_outstanding;
     PushRetired(alloc);
     return false;
+}
+
+bool DynamicHeap::RetireMany(const std::pair<DynamicHeap*, UploadAlloc>* items, size_t count)
+{
+    std::lock_guard lock(m_lock);
+    for (size_t i = 0; i < count; ++i)
+    {
+        if (m_outstanding)
+            --m_outstanding;
+        if (!m_orphaned)
+            PushRetired(items[i].second);
+    }
+    return m_orphaned && !m_outstanding;
 }
 
 bool DynamicHeap::Orphan()
@@ -2200,7 +2230,7 @@ void DescriptorAllocator::RetirePersistent()
     if (!m_device)
         return;
     // Recorded frames may still bind their sets: the pools wait until those completed.
-    const u64 frame = m_device->frame.load(std::memory_order_acquire);
+    const u64 frame = m_device->RecordFrame();
     for (VkDescriptorPool pool : m_persistent.pools)
     {
         try
@@ -2281,7 +2311,7 @@ VkDescriptorSet DescriptorAllocator::AllocateFrom(Slot& slot, const SetLayout* l
         {
             // EndFrame(F) waits for F - kFramesInFlight: a pool retired in frame R is idle from R + N + 1.
             VkDescriptorPool pool = VK_NULL_HANDLE;
-            const u64 frame = m_device->frame.load(std::memory_order_acquire);
+            const u64 frame = m_device->RecordFrame();
             if (reuse && !m_retired.empty() && m_retired.front().frame + kFramesInFlight + 1 <= frame)
             {
                 pool = m_retired.front().pool;

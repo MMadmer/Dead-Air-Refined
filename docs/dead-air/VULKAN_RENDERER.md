@@ -1,4 +1,4 @@
-# Vulkan renderer (R6, 1.6.0)
+# Vulkan renderer (R6, 1.6.0; recording thread 1.6.9)
 
 Status: shipped in the 1.6.0 tree (16.10.2026). The third renderer module next to DirectX 11 (R4) and
 DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
@@ -45,6 +45,21 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   event query (its throttle point, so the GPU gets the frame's start early) and at Present. Deferred
   contexts record their own command buffers on the renderer's worker threads (sun cascades, rain, HUD
   shadow); `ExecuteCommandList` stitches them in with the layout requirements they collected.
+- **Recording thread (1.6.9).** The immediate context the engine sees is a front (`vk_front.cpp`) that writes
+  every call into a stream of 32 KB chunks (`vk_stream.h`); a thread of its own runs them on the real immediate
+  context, so the barriers, pipelines, descriptor sets and Vulkan calls run beside the engine's thread, which
+  pays a few dozen nanoseconds per call (`-vk_no_rthread` records on the engine's thread as before). The front
+  keeps what the engine reads back without waiting: dynamic buffer versions and their CPU pointers (Map with
+  DISCARD and NO_OVERWRITE), frame upload memory, and the positions of queries and staging copies - a Map of
+  staging data for reading waits for the submission that wrote it, GetData for the query's own. A Get* call,
+  a Map that writes staging memory, the native handoff (`BeginNative`), a swap chain resize and the shutdown
+  let the thread catch up first. Present is a command too, and the writer stays at most one frame ahead of the
+  thread: the engine's per-frame rings and the deferred contexts' pools count on frames ending in turn. An
+  object released while a command still names it is buried (`Device::Bury`): destroyed after the chunk handed
+  over after its last Release, and only if no binding the thread made since holds it (D3D11 lets the engine
+  release a view right after binding it; 1.6.9 QA: without that check the heap broke in the first frames).
+  The engine's CPU/GPU throttle (`R_sync_point::Wait`) sleeps on the timeline semaphore (`xrvk::WaitQuery`)
+  instead of polling GetData: a core spinning there took power that a laptop's GPU shares with the processor.
 - **State.** Dynamic rendering (a target change ends the rendering, clears fold into load operations),
   extended dynamic state 1-3 and dynamic vertex input where present (`-vk_no_eds3`,
   `-vk_no_vertex_input`), so the pipeline key is the shaders, the attachment formats and the topology
@@ -133,9 +148,9 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 | `-r6` | start on Vulkan (the menu's choice is saved as `renderer renderer_r6`) |
 | `-vkdebug` | validation layer (Vulkan SDK), debug names, ffx-api debug checking |
 | `-vksync` | synchronization validation as well |
-| `-vkstats` | the layer's work counters per frame and per engine scope, target creation flags |
+| `-vkstats` | the layer's work counters per frame and per engine scope, target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
 | `-vklabels` | debug labels for capture tools |
-| `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_ms`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24` | switch a capability off to test its fallback |
+| `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_ms`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
 | `-vsync_strict` | every vsync'd present waits for the previous one (all APIs; for pacing comparisons) |
 | `r__gpu_capture` | a RenderDoc frame capture on any API |
 
@@ -251,3 +266,32 @@ renderings and 2100 draws a frame. Both APIs gained from the environment's sky a
 shader resource views a frame (`CTexture::surface_set` of the same surface), and the exposure pair's views
 made every frame (they now swap with their surfaces). With frame generation under vsync the stand rendered 31
 frames a second on Vulkan against 37.6 without it (measured before these changes, right after the load).
+
+## 11. Measured for 1.6.9 (08.12.2026, RTX 3070 Laptop, i7-11800H, 1920x1080)
+
+Stand: `Invoke-Dx12Stand.ps1`, scenario `render_check` on `qa_pedro` (the walk outdoors), weather pinned, the
+climate held at -5 C (`qa_air_temp -5`: snow on the ground), FSR, DLSS, frame generation and vsync off, 150 s.
+The laptop's GPU power limit moves between runs (Dynamic Boost: 58 to 100 W, the processor's draw takes from
+it), so a pair is run back to back and its clocks are logged (`nvidia-smi`); runs differ by about 2 %.
+
+| | DirectX 11 | Vulkan |
+| --- | ---: | ---: |
+| before 1.6.9 | 91.8-95.1 | 79.9-84.1 |
+| 1.6.9, one pair at equal power | 100.9 | 102.0 |
+| 1.6.9, final pair | 88.9 (GPU limit 58 W) | 95.8 (GPU limit 86 W) |
+
+Both APIs were GPU-bound: with `-vkstats` the GPU idles 0.03 ms a frame between Vulkan's submissions, so the
+recording thread feeds it in time. The gap before 1.6.9 was the steep parallax of the G-buffer
+(`sload.h`): up to 46 height reads a pixel through the anisotropic sampler cost about 2.8 ms on Vulkan, where
+the driver filters exactly as asked, against about 0.8 ms on DirectX 11, where it applies its own filtering
+optimisations (the G-buffer's GPU time with parallax off: 1.04 ms on Vulkan). The reads now take one explicit
+level a pixel - the level the samplers' anisotropic filtering (`r__tf_aniso`) would choose, two levels blended only in the middle 40 %
+between them - and the search and the self-shadow march end as soon as later steps can change nothing: the
+G-buffer went from 3.84 to 1.4 ms on Vulkan and from 1.83 to 1.06 ms on DirectX 11, with no visible
+difference in the stand's pictures.
+
+What still differs (engine timers, ms, Vulkan against DirectX 11): G-buffer +0.3, snow preparation and the
+snow grid +0.15 each, trees +0.16 (compute and pixel shaders as SPIR-V, and strict anisotropic filtering of
+the remaining reads); lights -0.19, combine -0.24, sun shafts -0.29, light volumes -0.14, post -0.23. Not a
+cause, measured: the barrier batch at the start of every deferred command list (skipping it changed nothing),
+the CPU's waits (no spinning core is left on either API), asynchronous compute (no gain on this GPU).

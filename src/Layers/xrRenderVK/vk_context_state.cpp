@@ -695,6 +695,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
 {
     if (m_device->lost)
         return false;
+    ++workSinceSubmit;
     StageBindings& vsb = stages[u32(Stage::VS)];
     Shader* vs = vsb.shader;
     if (!vs || vs->mesh != mesh)
@@ -1320,6 +1321,7 @@ bool Context::PrepareDispatch()
 {
     if (m_device->lost)
         return false;
+    ++workSinceSubmit;
     StageBindings& sb = stages[u32(Stage::CS)];
     Shader* cs = sb.shader;
     if (!cs)
@@ -2068,4 +2070,49 @@ FLOAT STDMETHODCALLTYPE Context::GetResourceMinLOD(ID3D11Resource*)
 {
     return 0.f;
 }
+// ---- sections of the native passes (vk_api.h SaveComputeSection) ---------------------------------
+
+void Context::SaveSection(UINT srvs, UINT uavs)
+{
+    SavedSection& s = sections.emplace_back();
+    s.srvCount = (std::min)(srvs, kMaxSRVs);
+    s.uavCount = (std::min)(uavs, kMaxUAVs);
+    CSGetShader(&s.shader, nullptr, nullptr);
+    CSGetShaderResources(0, s.srvCount, s.srvs.data());
+    CSGetUnorderedAccessViews(0, s.uavCount, s.uavs.data());
+    CSGetConstantBuffers(0, 1, &s.constants);
+    CSGetSamplers(0, UINT(s.samplers.size()), s.samplers.data());
+    OMGetRenderTargets(kMaxRTVs, s.rtvs.data(), &s.dsv);
+}
+
+void Context::RestoreSection()
+{
+    if (sections.empty())
+        return;
+    SavedSection s = sections.back();
+    sections.pop_back();
+    // Outputs first: a view the section bound as an output may come back as an input.
+    CSSetUnorderedAccessViews(0, s.uavCount, s.uavs.data(), nullptr);
+    CSSetShaderResources(0, s.srvCount, s.srvs.data());
+    CSSetConstantBuffers(0, 1, &s.constants);
+    CSSetSamplers(0, UINT(s.samplers.size()), s.samplers.data());
+    CSSetShader(s.shader, nullptr, 0);
+    OMSetRenderTargets(kMaxRTVs, s.rtvs.data(), s.dsv);
+    const auto release = [](auto* object) {
+        if (object)
+            object->Release();
+    };
+    release(s.shader);
+    release(s.constants);
+    release(s.dsv);
+    for (auto* view : s.srvs)
+        release(view);
+    for (auto* view : s.uavs)
+        release(view);
+    for (auto* sampler : s.samplers)
+        release(sampler);
+    for (auto* view : s.rtvs)
+        release(view);
+}
+
 } // namespace xrvk

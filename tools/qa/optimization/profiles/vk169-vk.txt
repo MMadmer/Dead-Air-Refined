@@ -1,0 +1,69 @@
+[LUA]  PROFILE: begin level=l01_escape seconds=20
+~ [profiler] sampling the game thread at 1000 Hz
+[LUA]  PROFILE: fps 78.49 over 1570 frame(s) in 20002 ms
+~ [profiler] 19972 sample(s), 19972 busy, 3272 distinct symbol(s), 0 suspend failure(s)
+~ [profiler] --- self time (where the game thread actually was) ---
+~ [profiler] self  30.50%    6091  ntdll!ZwWaitForMultipleObjects
+~ [profiler] self   1.80%     359  nvoglv64!vkGetInstanceProcAddr
+~ [profiler] self   1.73%     346  xrCDB!box_walker<0>::walk
+~ [profiler] self   1.66%     332  LuaJIT!lj_tab_get
+~ [profiler] self   1.29%     258  xrCore!TaskManager::Wait
+~ [profiler] self   1.28%     256  xrCore!TaskQueue::pop
+~ [profiler] self   1.24%     248  VCRUNTIME140!_CxxUnregisterExceptionObject
+~ [profiler] self   1.05%     210  VCRUNTIME140!_NLG_Return2
+~ [profiler] self   1.03%     206  xrCore!TaskManager::TryToSteal
+~ [profiler] self   0.91%     181  xrCDB!CDB::ray_collider<1,1,1,0>::_stab
+~ [profiler] self   0.89%     177  LuaJIT!lj_BC_TGETS
+~ [profiler] self   0.81%     162  ucrtbase!strcmp
+~ [profiler] self   0.78%     156  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_leafs_static
+~ [profiler] self   0.77%     153  xrRender_R6!xray::render::render_r6::CBackend::set_Constants
+~ [profiler] self   0.76%     151  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_static
+~ [profiler] self   0.74%     147  xrCDB!CDB::ray_collider<1,1,0,1>::_stab
+~ [profiler] self   0.68%     135  xrCDB!CDB::ray_collider<1,0,0,1>::_stab
+~ [profiler] self   0.67%     133  xrRender_R6!xray::render::render_r6::CKinematicsAnimated::LL_BuldBoneMatrixDequatize
+~ [profiler] self   0.61%     121  ntdll!ZwSetEvent
+~ [profiler] self   0.59%     117  ntdll!ZwWaitForAlertByThreadId
+~ [profiler] self   0.56%     112  LuaJIT!lj_BC_JLOOP
+~ [profiler] self   0.54%     107  xrCDB!walker::walk
+~ [profiler] self   0.53%     105  ntdll!RtlSizeHeap
+~ [profiler] self   0.52%     104  LuaJIT!lj_str_new
+~ [profiler] self   0.51%     101  xrRender_R6!xray::render::render_r6::R_constant_table::get
+~ [profiler] self   0.50%      99  VCRUNTIME140!_intrinsic_setjmpex
+~ [profiler] self   0.45%      90  nvoglv64!DrvPresentBuffers
+~ [profiler] self   0.43%      86  xrRender_R6!xray::render::render_r6::`anonymous namespace'::TreePopulation::render_extra
+~ [profiler] self   0.42%      83  VCRUNTIME140!_RTDynamicCast
+~ [profiler] self   0.41%      82  LuaJIT!index2adr
+~ [profiler] self   0.41%      82  xrRender_R6!xray::render::render_r6::test_Level
+~ [profiler] self   0.39%      78  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::insert_static
+~ [profiler] self   0.39%      78  xrCDB!CDB::ray_collider<1,1,0,0>::_prim
+~ [profiler] self   0.38%      76  LuaJIT!lj_meta_tget
+~ [profiler] self   0.38%      76  xrCDB!Spatial::ray_walker<1,0,0>::walk
+~ [profiler] self   0.36%      72  xrRender_R6!xray::render::render_r6::CBackend::set_Pass
+~ [profiler] self   0.35%      70  xrRender_R6!xray::render::render_r6::CBackend::UpdateConstantBuffers
+~ [profiler] self   0.35%      69  LuaJIT!gc_sweep
+~ [profiler] self   0.34%      68  xrRender_R6!xrvk::Context::PrepareDraw
+~ [profiler] self   0.34%      67  LuaJIT!lj_alloc_malloc
+~ [profiler] --- inclusive time (function or anything it called) ---
+~ [profiler] incl  90.66%   18107  xrEngine!CRenderDevice::ProcessFrame
+~ [profiler] incl  88.26%   17628  xrEngine!CApplication::Run
+~ [profiler] incl  85.68%   17112  xrEngine!entry_point
+~ [profiler] incl  82.54%   16484  xrEngine!WinMain
+~ [profiler] incl  78.53%   15684  xrEngine!__scrt_common_main_seh
+~ [profiler] incl  74.60%   14900  KERNEL32!BaseThreadInitThunk
+~ [profiler] incl  70.77%   14135  ntdll!RtlUserThreadStart
+~ [profiler] incl  63.73%   12729  xrEngine!CRenderDevice::DoRender
+~ [profiler] incl  62.74%   12531  xrGame!CLevel::OnRender
+~ [profiler] incl  52.37%   10459  xrRender_R6!xray::render::render_r6::CRender::Render
+~ [profiler] incl  33.43%    6677  nvoglv64!vkGetInstanceProcAddr
+~ [profiler] incl  30.69%    6129  xrRender_R6!xray::render::render_r6::R_sync_point::Wait
+~ [profiler] incl  30.51%    6093  KERNELBASE!WaitForMultipleObjects
+~ [profiler] incl  30.51%    6093  KERNELBASE!WaitForMultipleObjectsEx
+~ [profiler] incl  30.50%    6091  ntdll!ZwWaitForMultipleObjects
+~ [profiler] incl  27.61%    5514  xrEngine!CRenderDevice::FrameMove
+~ [profiler] incl  16.81%    3357  xrCore!TaskManager::ExecuteTask
+~ [profiler] incl  14.84%    2963  luabind!luabind::detail::pcall
+~ [profiler] incl  14.80%    2956  LuaJIT!lua_pcall
+~ [profiler] incl  14.45%    2886  xrEngine!CSheduler::Update
+~ [profiler] done
+~ [profiler] samples kept - dar_profile_callers <symbol> to ask who called what
+[LUA]  PROFILE: DONE

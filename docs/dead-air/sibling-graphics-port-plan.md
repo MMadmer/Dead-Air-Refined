@@ -72,7 +72,14 @@ captures) -> commit.
 - [x] forced early-Z on light accumulation ([earlydepthstencil], accum_base)
 - [x] POM overhaul: distance-scaled step count, SampleGrad (divergent-flow
       mips), [loop] guard, 5-step binary refinement, sun-march self-shadow
-      into albedo+gloss, r__parallax_* tuned (8/12/0.0105/shadow 4/32/2/8)
+      into albedo+gloss, r__parallax_* tuned (8/12/0.0105/shadow 4/32/2/8);
+      1.6.9: the height reads take one explicit level a pixel (what the
+      samplers' anisotropic filtering would pick, two levels blended only in the middle
+      40 % between them) instead of SampleGrad through the anisotropic
+      sampler - up to 46 anisotropic reads a pixel cost 2.8 ms on Vulkan, whose
+      driver filters strictly, against 0.8 on DirectX 11; the search stops at
+      the first step under the surface and the self-shadow march when no later
+      step can shade more (`sload.h`)
 - [x] POM force onto every surface with a height map (r__parallax_force 1;
       their census: 112 hand-marked vs 2020 carrying height maps)
 - [x] anisotropic filtering default 16 (was 8)

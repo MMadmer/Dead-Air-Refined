@@ -23,7 +23,6 @@ namespace xrvk
 {
 namespace
 {
-constexpr u64 kEmergencyFrameBytes = 512ull << 20; // frame memory without a Present before a frame is forced
 
 template <class... Args>
 void Once(const char* fmt, Args... args)
@@ -255,6 +254,24 @@ private:
     Context* m_owner;
 };
 
+void Context::PushLabel(const wchar_t* name)
+{
+    if (annotation)
+        annotation->BeginEvent(name);
+}
+
+void Context::PopLabel()
+{
+    if (annotation)
+        annotation->EndEvent();
+}
+
+void Context::Marker(const wchar_t* name)
+{
+    if (annotation)
+        annotation->SetMarker(name);
+}
+
 HRESULT STDMETHODCALLTYPE Context::QueryInterface(REFIID riid, void** object)
 {
     if (!object)
@@ -462,6 +479,9 @@ Context::~Context()
 {
     // A queued job may still use a command buffer of this context's pool.
     m_device->submitter.Drain();
+    // Sections left open put their bindings back, and the references go with the rest.
+    while (!sections.empty())
+        RestoreSection();
     ReleaseBindings();
     for (Query* q : endedQueries)
         q->Release();
@@ -514,10 +534,8 @@ Context::~Context()
 // Command buffers and submission
 // ================================================================================================
 
-void Context::OpenCmd()
+VkCommandBuffer Context::BeginBuffer()
 {
-    if (!m_pool || m_device->lost)
-        return;
     VkCommandBuffer cmd = VK_NULL_HANDLE;
     {
         std::lock_guard lock(m_poolLock);
@@ -540,11 +558,21 @@ void Context::OpenCmd()
         alloc.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         alloc.commandBufferCount = 1;
         if (g_vk.vkAllocateCommandBuffers(m_device->vk, &alloc, &cmd) != VK_SUCCESS)
-            return;
+            return VK_NULL_HANDLE;
     }
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     if (g_vk.vkBeginCommandBuffer(cmd, &begin) != VK_SUCCESS)
+        return VK_NULL_HANDLE;
+    return cmd;
+}
+
+void Context::OpenCmd()
+{
+    if (!m_pool || m_device->lost)
+        return;
+    const VkCommandBuffer cmd = BeginBuffer();
+    if (!cmd)
         return;
     m_cmd = cmd;
     InvalidateApplied();
@@ -591,6 +619,75 @@ void Context::ReturnBuffers(std::vector<VkCommandBuffer>& buffers, u64 value)
     buffers.clear();
 }
 
+void Context::ProbeSubmit(std::vector<VkCommandBufferSubmitInfo>& buffers, u64 value, bool present,
+    std::vector<VkCommandBuffer>& probeBuffers)
+{
+    Device::SubmitProbes& p = m_device->probes;
+    ReadProbes();
+    if (p.pending.size() >= Device::SubmitProbes::kPairs)
+        return;
+    const VkCommandBuffer first = BeginBuffer();
+    const VkCommandBuffer last = first ? BeginBuffer() : VK_NULL_HANDLE;
+    if (!last)
+    {
+        if (first)
+        {
+            g_vk.vkEndCommandBuffer(first);
+            probeBuffers.push_back(first);
+        }
+        return;
+    }
+    const u32 pair = p.next;
+    p.next = (p.next + 1) % Device::SubmitProbes::kPairs;
+    g_vk.vkCmdResetQueryPool(first, p.pool, pair * 2, 2);
+    g_vk.vkCmdWriteTimestamp2(first, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, p.pool, pair * 2);
+    g_vk.vkCmdWriteTimestamp2(last, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, p.pool, pair * 2 + 1);
+    g_vk.vkEndCommandBuffer(first);
+    g_vk.vkEndCommandBuffer(last);
+    VkCommandBufferSubmitInfo info{VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO};
+    info.commandBuffer = first;
+    buffers.insert(buffers.begin(), info);
+    info.commandBuffer = last;
+    buffers.push_back(info);
+    probeBuffers.push_back(first);
+    probeBuffers.push_back(last);
+    const u32 place = present ? Device::SubmitProbes::kPlaces - 1 : std::min(p.place, Device::SubmitProbes::kPlaces - 2);
+    p.place = present ? 0 : p.place + 1;
+    p.pending.push_back({value, pair, place});
+}
+
+void Context::ReadProbes()
+{
+    Device* dev = m_device;
+    Device::SubmitProbes& p = dev->probes;
+    if (p.pending.empty())
+        return;
+    const u64 done = dev->timeline.Completed(dev->vk);
+    const double period = dev->limits.timestampPeriod > 0.f ? double(dev->limits.timestampPeriod) : 1.0;
+    size_t read = 0;
+    for (; read < p.pending.size() && p.pending[read].value <= done; ++read)
+    {
+        const Device::SubmitProbes::Pending& e = p.pending[read];
+        u64 t[2]{};
+        if (g_vk.vkGetQueryPoolResults(dev->vk, p.pool, e.pair * 2, 2, sizeof(t), t, sizeof(u64), VK_QUERY_RESULT_64_BIT) !=
+            VK_SUCCESS)
+            continue;
+        const u64 start = std::max(t[0], p.lastEnd);
+        if (p.lastEnd && t[0] > p.lastEnd)
+        {
+            const u64 gap = u64(double(t[0] - p.lastEnd) * period);
+            p.idleNs[e.place] += gap;
+            if (gap > 100000)
+                ++p.gapsOver100us[e.place];
+            p.maxGapNs = std::max(p.maxGapNs, gap);
+        }
+        if (t[1] > start)
+            p.busyNs += u64(double(t[1] - start) * period);
+        p.lastEnd = std::max(p.lastEnd, t[1]);
+    }
+    p.pending.erase(p.pending.begin(), p.pending.begin() + read);
+}
+
 void Context::InvalidateApplied()
 {
     applied = Applied{};
@@ -601,6 +698,14 @@ void Context::InvalidateApplied()
     }
     m_rendering = false;
     m_targetsDirty = true;
+}
+
+bool Context::Unsubmitted()
+{
+    if (m_cmd || !endedQueries.empty() || !pendingReadback.empty())
+        return true;
+    std::lock_guard lock(m_queuedLock);
+    return !m_queued.empty();
 }
 
 u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
@@ -619,7 +724,11 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
     std::unique_lock queuedLock(m_queuedLock);
     if (!m_cmd && m_queued.empty() && endedQueries.empty() && pendingReadback.empty() && !initValue &&
         !initGraphicsValue && !waitAcquire && !signalPresent)
+    {
+        if (dev->stream)
+            dev->stream->NoteSubmit();
         return timeline.NextValue() - 1;
+    }
 
     const VkCommandBuffer own = CloseOwn();
     SubmitJob& job = dev->submitJob;
@@ -690,6 +799,9 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
     }
     job.submit = true;
     job.value = value;
+    std::vector<VkCommandBuffer> probeBuffers;
+    if (dev->probes.pool)
+        ProbeSubmit(buffers, value, waitAcquire != VK_NULL_HANDLE, probeBuffers);
     if (dev->submitter.Running())
         dev->submitter.Push(job);
     else
@@ -714,6 +826,8 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
         std::vector<VkCommandBuffer> one{own};
         ReturnBuffers(one, value);
     }
+    if (!probeBuffers.empty())
+        ReturnBuffers(probeBuffers, value);
     for (Query* q : endedQueries)
     {
         // A query begun again since its End finishes with a later submission.
@@ -730,8 +844,12 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
     }
     pendingReadback.clear();
 
-    // Frames end at Present; work that never presents (long loads) would keep its frame memory forever.
-    if (!signalPresent && dev->uploadPages.BytesInUse() > kEmergencyFrameBytes)
+    workSinceSubmit = 0;
+    // Frames end at Present; work that never presents (long loads) would keep its frame memory forever. With the
+    // recording thread the writer ends such frames itself: it tags its memory with the frames it counts.
+    if (dev->stream)
+        dev->stream->NoteSubmit();
+    else if (!signalPresent && dev->uploadPages.BytesInUse() > kEmergencyFrameBytes)
     {
         Once("~ no Present for a long time: frame memory is recycled at a submission");
         dev->EndFrame(value);
@@ -1214,7 +1332,7 @@ bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
     {
         heap = nullptr;
         Once("~ dynamic buffer versions fall back to frame memory (out of persistent memory)");
-        out = c.upload.Allocate(size, 256, c.device()->frame.load(std::memory_order_acquire));
+        out = c.upload.Allocate(size, 256, c.device()->RecordFrame());
         if (!out.cpu)
             return false;
     }
@@ -1261,7 +1379,7 @@ HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, D3D11_MAP type, D3D
         return E_INVALIDARG;
     const Resource::Footprint& f = r->footprints[sub];
     const VkDeviceSize total = VkDeviceSize(f.depthPitch) * f.depth;
-    const UploadAlloc alloc = c.upload.Allocate(total, 16, c.device()->frame.load(std::memory_order_acquire));
+    const UploadAlloc alloc = c.upload.Allocate(total, 16, c.device()->RecordFrame());
     if (!alloc.cpu)
         return E_OUTOFMEMORY;
     Context::TextureMap* entry = nullptr;
@@ -1370,45 +1488,43 @@ HRESULT STDMETHODCALLTYPE Context::Map(ID3D11Resource* resource, UINT subresourc
 
 void STDMETHODCALLTYPE Context::Unmap(ID3D11Resource* resource, UINT subresource)
 {
-    try
+    Resource* r = Resource::From(resource);
+    if (!r || r->usage != D3D11_USAGE_DYNAMIC || r->IsBuffer())
+        return;
+    for (size_t i = 0; i < textureMaps.size(); ++i)
     {
-        Resource* r = Resource::From(resource);
-        if (!r || r->usage != D3D11_USAGE_DYNAMIC || r->IsBuffer())
-            return;
-        for (size_t i = 0; i < textureMaps.size(); ++i)
-        {
-            TextureMap& m = textureMaps[i];
-            if (m.resource != r || m.subresource != subresource)
-                continue;
-            const TextureMap entry = m;
-            textureMaps[i] = textureMaps.back();
-            textureMaps.pop_back();
-            if (!Cmd())
-                return;
-            EndRendering();
-            FlushPendingClears(nullptr);
-            const SubRange range = RangeOfSub(r, entry.subresource);
-            RequireImage(r, range, TransferLayout(r, true), VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-            FlushBarriers();
-            const Resource::Footprint& f = r->footprints[entry.subresource];
-            const FormatInfo& fmt = Format(r->format);
-            VkBufferImageCopy region{};
-            region.bufferOffset = entry.alloc.offset;
-            region.bufferRowLength = f.rowPitch / (fmt.blockBytes ? fmt.blockBytes : 4) * fmt.blockWidth;
-            region.bufferImageHeight = f.rows * fmt.blockWidth;
-            region.imageSubresource = {r->aspect, range.firstMip,
-                r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? 0u : range.firstLayer, 1};
-            region.imageExtent = {f.width, f.height, f.depth};
-            g_vk.vkCmdCopyBufferToImage(m_cmd, entry.alloc.buffer, r->image, TransferLayout(r, true), 1, &region);
-            applied.hazardsDirty = true;
-            applied.computeHazardsDirty = true;
-            return;
-        }
+        TextureMap& m = textureMaps[i];
+        if (m.resource != r || m.subresource != subresource)
+            continue;
+        const TextureMap entry = m;
+        textureMaps[i] = textureMaps.back();
+        textureMaps.pop_back();
+        UploadMappedTexture(r, entry.subresource, entry.alloc);
+        return;
     }
-    catch (const std::bad_alloc&)
-    {
-        Once("out of memory in Unmap");
-    }
+}
+
+void Context::UploadMappedTexture(Resource* r, u32 subresource, const UploadAlloc& alloc)
+{
+    if (subresource >= r->footprints.size() || !Cmd())
+        return;
+    EndRendering();
+    FlushPendingClears(nullptr);
+    const SubRange range = RangeOfSub(r, subresource);
+    RequireImage(r, range, TransferLayout(r, true), VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    FlushBarriers();
+    const Resource::Footprint& f = r->footprints[subresource];
+    const FormatInfo& fmt = Format(r->format);
+    VkBufferImageCopy region{};
+    region.bufferOffset = alloc.offset;
+    region.bufferRowLength = f.rowPitch / (fmt.blockBytes ? fmt.blockBytes : 4) * fmt.blockWidth;
+    region.bufferImageHeight = f.rows * fmt.blockWidth;
+    region.imageSubresource = {r->aspect, range.firstMip,
+        r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? 0u : range.firstLayer, 1};
+    region.imageExtent = {f.width, f.height, f.depth};
+    g_vk.vkCmdCopyBufferToImage(m_cmd, alloc.buffer, r->image, TransferLayout(r, true), 1, &region);
+    applied.hazardsDirty = true;
+    applied.computeHazardsDirty = true;
 }
 
 // ================================================================================================
@@ -1568,7 +1684,7 @@ void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Res
         const FormatInfo& fmt = Format(s->format);
         const u32 texel = fmt.blockBytes ? fmt.blockBytes : 4;
         const VkDeviceSize bytes = VkDeviceSize(extent.width) * extent.height * extent.depth * texel;
-        const UploadAlloc scratch = c.upload.Allocate(bytes, 16, c.device()->frame.load(std::memory_order_acquire));
+        const UploadAlloc scratch = c.upload.Allocate(bytes, 16, c.device()->RecordFrame());
         if (!scratch.buffer)
             return;
         VkBufferImageCopy region{};
@@ -1654,6 +1770,122 @@ void STDMETHODCALLTYPE Context::CopySubresourceRegion(ID3D11Resource* dst, UINT 
     CopyRegion(*this, d, dstSub, x, y, z, s, srcSub, box);
 }
 
+bool StageImageUpload(Resource* d, UINT dstSub, const D3D11_BOX* box, const void* data, UINT rowPitch, UINT depthPitch,
+    UploadAllocator& upload, u64 frame, ImageUpload& out)
+{
+    if (!d->image || dstSub >= SubCountOf(d))
+        return false;
+    const u32 mip = dstSub % d->mipLevels, layer = dstSub / d->mipLevels;
+    const VkExtent3D mipExtent = MipExtent(d, mip);
+    VkOffset3D offset{0, 0, 0};
+    VkExtent3D extent = mipExtent;
+    if (box)
+    {
+        if (box->right <= box->left || box->bottom <= box->top || box->back <= box->front)
+            return false;
+        offset = {i32(box->left), i32(box->top), i32(box->front)};
+        extent = {box->right - box->left, box->bottom - box->top, box->back - box->front};
+    }
+    const FormatInfo& fmt = Format(d->format);
+    const u32 blockBytes = fmt.blockBytes ? fmt.blockBytes : 4;
+    const u32 blocksX = (extent.width + fmt.blockWidth - 1) / fmt.blockWidth;
+    const u32 blocksY = (extent.height + fmt.blockWidth - 1) / fmt.blockWidth;
+    const VkDeviceSize row = VkDeviceSize(blocksX) * blockBytes;
+    const VkDeviceSize slice = row * blocksY;
+    const UploadAlloc staging = upload.Allocate(slice * extent.depth, std::lcm(VkDeviceSize(blockBytes), VkDeviceSize(16)), frame);
+    if (!staging.cpu)
+        return false;
+    const u8* src = static_cast<const u8*>(data);
+    if (row == rowPitch && (extent.depth == 1 || slice == depthPitch))
+        std::memcpy(staging.cpu, src, size_t(slice * extent.depth));
+    else
+    {
+        for (u32 zz = 0; zz < extent.depth; ++zz)
+        {
+            for (u32 yy = 0; yy < blocksY; ++yy)
+                std::memcpy(staging.cpu + zz * slice + yy * row, src + VkDeviceSize(zz) * depthPitch + VkDeviceSize(yy) * rowPitch,
+                    size_t(row));
+        }
+    }
+    out.mip = mip;
+    out.layer = layer;
+    out.offset = offset;
+    out.extent = {(std::min)(extent.width, mipExtent.width - u32(offset.x)),
+        (std::min)(extent.height, mipExtent.height - u32(offset.y)), extent.depth};
+    out.staging = staging;
+    return true;
+}
+
+void Context::UploadImage(Resource* d, const ImageUpload& u)
+{
+    if (!PrepareTransfer(*this))
+        return;
+    const bool is3D = d->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D;
+    RequireImage(d, SubRange{u.mip, 1, is3D ? 0u : u.layer, 1}, TransferLayout(d, true), VK_PIPELINE_STAGE_2_COPY_BIT,
+        VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    FlushBarriers();
+    VkBufferImageCopy region{};
+    region.bufferOffset = u.staging.offset;
+    region.imageSubresource = {d->aspect & VK_IMAGE_ASPECT_DEPTH_BIT ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : d->aspect,
+        u.mip, is3D ? 0u : u.layer, 1};
+    region.imageOffset = u.offset;
+    region.imageExtent = u.extent;
+    g_vk.vkCmdCopyBufferToImage(m_cmd, u.staging.buffer, d->image, TransferLayout(d, true), 1, &region);
+    NoteWrite(*this);
+}
+
+void Context::UploadBuffer(Resource* d, VkDeviceSize from, VkDeviceSize size, const UploadAlloc& staging)
+{
+    if (!size || d->Versioned() || !PrepareTransfer(*this))
+        return;
+    d->gpuWritten = true;
+    RequireBuffer(d, VK_PIPELINE_STAGE_2_COPY_BIT | VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    FlushBarriers();
+    const BufferBytes bytes = BytesOf(d);
+    const VkBufferCopy region{staging.offset, bytes.offset + from, size};
+    g_vk.vkCmdCopyBuffer(m_cmd, staging.buffer, bytes.buffer, 1, &region);
+    NoteWrite(*this);
+}
+
+void Context::SetVersion(Resource* r, const UploadAlloc& alloc, DynamicHeap* heap)
+{
+    const DynamicVersion old = r->current;
+    r->current.alloc = alloc;
+    r->current.heap = heap;
+    ++r->current.version;
+    if (!old.heap)
+        return;
+    // Retired in batches at the end of a stream chunk: one lock of the heap for many versions.
+    try
+    {
+        retiring.push_back({old.heap, old.alloc});
+    }
+    catch (...)
+    {
+        if (old.heap->Retire(old.alloc))
+            delete old.heap;
+    }
+}
+
+void Context::FlushRetired()
+{
+    if (retiring.empty())
+        return;
+    // Nearly always one heap: runs of the same heap go in one call.
+    size_t first = 0;
+    while (first < retiring.size())
+    {
+        DynamicHeap* heap = retiring[first].first;
+        size_t last = first + 1;
+        while (last < retiring.size() && retiring[last].first == heap)
+            ++last;
+        if (heap->RetireMany(retiring.data() + first, last - first))
+            delete heap;
+        first = last;
+    }
+    retiring.clear();
+}
+
 void STDMETHODCALLTYPE Context::UpdateSubresource(ID3D11Resource* dst, UINT dstSub, const D3D11_BOX* box, const void* data,
     UINT rowPitch, UINT depthPitch)
 {
@@ -1682,69 +1914,28 @@ void STDMETHODCALLTYPE Context::UpdateSubresource(ID3D11Resource* dst, UINT dstS
             }
             if (d->usage == D3D11_USAGE_DYNAMIC || !PrepareTransfer(*this))
                 return;
-            d->gpuWritten = true;
-            // vkCmdUpdateBuffer runs at the clear stage, the staged copy at the copy stage.
-            RequireBuffer(d, VK_PIPELINE_STAGE_2_COPY_BIT | VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-            FlushBarriers();
-            const BufferBytes bytes = BytesOf(d);
             const VkDeviceSize size = to - from;
             if (size <= 65536 && !(from & 3) && !(size & 3))
-                g_vk.vkCmdUpdateBuffer(m_cmd, bytes.buffer, bytes.offset + from, size, data);
-            else
             {
-                const UploadAlloc staging = upload.Allocate(size, 16, m_device->frame.load(std::memory_order_acquire));
-                if (!staging.cpu)
-                    return;
-                std::memcpy(staging.cpu, data, size_t(size));
-                const VkBufferCopy region{staging.offset, bytes.offset + from, size};
-                g_vk.vkCmdCopyBuffer(m_cmd, staging.buffer, bytes.buffer, 1, &region);
-            }
-            NoteWrite(*this);
-            return;
-        }
-        if (!d->image || dstSub >= SubCountOf(d) || !PrepareTransfer(*this))
-            return;
-        const u32 mip = dstSub % d->mipLevels, layer = dstSub / d->mipLevels;
-        const VkExtent3D mipExtent = MipExtent(d, mip);
-        VkOffset3D offset{0, 0, 0};
-        VkExtent3D extent = mipExtent;
-        if (box)
-        {
-            if (box->right <= box->left || box->bottom <= box->top || box->back <= box->front)
+                d->gpuWritten = true;
+                // vkCmdUpdateBuffer runs at the clear stage, the staged copy at the copy stage.
+                RequireBuffer(d, VK_PIPELINE_STAGE_2_COPY_BIT | VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+                FlushBarriers();
+                const BufferBytes bytes = BytesOf(d);
+                g_vk.vkCmdUpdateBuffer(m_cmd, bytes.buffer, bytes.offset + from, size, data);
+                NoteWrite(*this);
                 return;
-            offset = {i32(box->left), i32(box->top), i32(box->front)};
-            extent = {box->right - box->left, box->bottom - box->top, box->back - box->front};
-        }
-        const FormatInfo& fmt = Format(d->format);
-        const u32 blockBytes = fmt.blockBytes ? fmt.blockBytes : 4;
-        const u32 blocksX = (extent.width + fmt.blockWidth - 1) / fmt.blockWidth;
-        const u32 blocksY = (extent.height + fmt.blockWidth - 1) / fmt.blockWidth;
-        const VkDeviceSize row = VkDeviceSize(blocksX) * blockBytes;
-        const VkDeviceSize slice = row * blocksY;
-        const UploadAlloc staging = upload.Allocate(slice * extent.depth, std::lcm(VkDeviceSize(blockBytes), VkDeviceSize(16)),
-            m_device->frame.load(std::memory_order_acquire));
-        if (!staging.cpu)
+            }
+            const UploadAlloc staging = upload.Allocate(size, 16, m_device->RecordFrame());
+            if (!staging.cpu)
+                return;
+            std::memcpy(staging.cpu, static_cast<const u8*>(data), size_t(size));
+            UploadBuffer(d, from, size, staging);
             return;
-        const u8* src = static_cast<const u8*>(data);
-        for (u32 zz = 0; zz < extent.depth; ++zz)
-        {
-            for (u32 yy = 0; yy < blocksY; ++yy)
-                std::memcpy(staging.cpu + zz * slice + yy * row, src + VkDeviceSize(zz) * depthPitch + VkDeviceSize(yy) * rowPitch,
-                    size_t(row));
         }
-        const bool is3D = d->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D;
-        RequireImage(d, SubRange{mip, 1, is3D ? 0u : layer, 1}, TransferLayout(d, true), VK_PIPELINE_STAGE_2_COPY_BIT,
-            VK_ACCESS_2_TRANSFER_WRITE_BIT);
-        FlushBarriers();
-        VkBufferImageCopy region{};
-        region.bufferOffset = staging.offset;
-        region.imageSubresource = {d->aspect & VK_IMAGE_ASPECT_DEPTH_BIT ? VkImageAspectFlags(VK_IMAGE_ASPECT_DEPTH_BIT) : d->aspect,
-            mip, is3D ? 0u : layer, 1};
-        region.imageOffset = offset;
-        region.imageExtent = {(std::min)(extent.width, mipExtent.width - u32(offset.x)),
-            (std::min)(extent.height, mipExtent.height - u32(offset.y)), extent.depth};
-        g_vk.vkCmdCopyBufferToImage(m_cmd, staging.buffer, d->image, TransferLayout(d, true), 1, &region);
-        NoteWrite(*this);
+        ImageUpload u;
+        if (StageImageUpload(d, dstSub, box, data, rowPitch, depthPitch, upload, m_device->RecordFrame(), u))
+            UploadImage(d, u);
     }
     catch (const std::bad_alloc&)
     {
@@ -2108,6 +2299,11 @@ HRESULT STDMETHODCALLTYPE Context::GetData(ID3D11Asynchronous* async, void* data
             return S_FALSE;
         }
     }
+    return ReadQueryResult(m_device, q, data, size);
+}
+
+HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
+{
     // Occlusion and timestamp results are ready once the GPU has passed the query itself (as D3D11 drivers report
     // them), not when its whole submission ends: the engine polls the last frame's light queries early in the next
     // frame, and a wait for that frame's end would run the CPU and the GPU in turn.
@@ -2117,7 +2313,7 @@ HRESULT STDMETHODCALLTYPE Context::GetData(ID3D11Asynchronous* async, void* data
             return false;
         auto done = [&](const QueryPoolSet::Slot& slot) {
             u64 result[2] = {};
-            g_vk.vkGetQueryPoolResults(m_device->vk, slot.pool, slot.index, 1, sizeof(result), result, sizeof(result),
+            g_vk.vkGetQueryPoolResults(device->vk, slot.pool, slot.index, 1, sizeof(result), result, sizeof(result),
                 VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
             return result[1] != 0;
         };
@@ -2130,9 +2326,9 @@ HRESULT STDMETHODCALLTYPE Context::GetData(ID3D11Asynchronous* async, void* data
         }
         return true;
     };
-    if (!m_device->timeline.IsComplete(m_device->vk, q->value) && !written())
+    if (!device->timeline.IsComplete(device->vk, q->value) && !written())
     {
-        Stat(Device::StatQueryNotReady);
+        device->Count(Device::StatQueryNotReady);
         return S_FALSE;
     }
     if (!data)
@@ -2142,7 +2338,7 @@ HRESULT STDMETHODCALLTYPE Context::GetData(ID3D11Asynchronous* async, void* data
     auto read = [&](const QueryPoolSet::Slot& slot) {
         u64 value = 0;
         if (slot.pool &&
-            g_vk.vkGetQueryPoolResults(m_device->vk, slot.pool, slot.index, 1, sizeof(value), &value, sizeof(value),
+            g_vk.vkGetQueryPoolResults(device->vk, slot.pool, slot.index, 1, sizeof(value), &value, sizeof(value),
                 VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
             result += value;
     };
@@ -2168,7 +2364,7 @@ HRESULT STDMETHODCALLTYPE Context::GetData(ID3D11Asynchronous* async, void* data
     case D3D11_QUERY_TIMESTAMP_DISJOINT:
     {
         D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjoint{};
-        const double period = m_device->limits.timestampPeriod > 0.f ? double(m_device->limits.timestampPeriod) : 1.0;
+        const double period = device->limits.timestampPeriod > 0.f ? double(device->limits.timestampPeriod) : 1.0;
         disjoint.Frequency = u64(1e9 / period);
         disjoint.Disjoint = FALSE;
         std::memcpy(data, &disjoint, sizeof(disjoint));

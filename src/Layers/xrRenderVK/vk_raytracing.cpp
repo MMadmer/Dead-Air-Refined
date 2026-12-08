@@ -21,18 +21,10 @@ Device* RtDevice(ID3D11Device* device)
     return d->caps.rayQuery && d->bindless.set && !d->lost ? d : nullptr;
 }
 
-// The immediate context of a ray tracing device, outside any rendering (builds and barriers are recorded at once).
-Context* RtImmediate(ID3D11DeviceContext* context)
+// The immediate context outside any rendering (builds and barriers are recorded at once).
+Context* OutsideRendering(Context* c)
 {
-    if (!context)
-        return nullptr;
-    ID3D11Device* device = nullptr;
-    context->GetDevice(&device);
-    Device* d = RtDevice(device);
-    if (device)
-        device->Release();
-    auto* c = d ? static_cast<Context*>(context) : nullptr;
-    if (!c || c->IsDeferred() || !c->Cmd())
+    if (!c || c->IsDeferred() || c->device()->lost || !c->Cmd())
         return nullptr;
     c->EndRendering();
     c->FlushPendingClears(nullptr);
@@ -40,14 +32,45 @@ Context* RtImmediate(ID3D11DeviceContext* context)
     return c;
 }
 
+// Records `f(Context*)` on the immediate context of a ray tracing device: a command of the recording thread when
+// the engine writes ahead of it, else at once.
+template <class F>
+void RtRecord(ID3D11DeviceContext* context, F&& f)
+{
+    const ContextRef ref = ResolveContext(context);
+    if (!ref.device || !ref.device->caps.rayQuery || !ref.device->bindless.set || ref.device->lost)
+        return;
+    if (ref.front && ref.device->Ahead())
+    {
+        ref.front->Stream()->Run([fn = std::forward<F>(f)](Context& c) mutable {
+            if (Context* outside = OutsideRendering(&c))
+                fn(outside);
+        });
+        return;
+    }
+    if (Context* outside = OutsideRendering(ref.front ? ref.front->Target() : ref.direct))
+        f(outside);
+}
+
 VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment) { return (value + alignment - 1) / alignment * alignment; }
 
 template <class F>
 void Defer(Device* device, F&& action)
 {
-    // Acceleration structures and their buffers: a set may name them.
-    device->DescriptorTargetGone();
-    device->releaser.Defer(std::function<void()>(std::forward<F>(action)));
+    // After the commands written so far ran (a command the recording thread has not reached may name the object),
+    // then after the GPU.
+    auto* job = new (std::nothrow) std::function<void()>([device, a = std::forward<F>(action)]() mutable {
+        // Acceleration structures and their buffers: a set may name them.
+        device->DescriptorTargetGone();
+        device->releaser.Defer(std::function<void()>(std::move(a)));
+    });
+    if (!job)
+        return;
+    device->Bury(job, [](void* p) {
+        auto* fn = static_cast<std::function<void()>*>(p);
+        (*fn)();
+        delete fn;
+    });
 }
 
 VkAccelerationStructureGeometryKHR TrianglesOf(const AccelTriangles& t)
@@ -279,17 +302,18 @@ void SetComputePushConstants(ID3D11DeviceContext* context, const void* data, UIN
 {
     if (!context || !data || size > kRtPushConstantBytes)
         return;
-    ID3D11Device* device = nullptr;
-    context->GetDevice(&device);
-    const bool ours = IsLayerDevice(device);
-    if (device)
-        device->Release();
-    if (!ours)
-        return;
-    auto* c = static_cast<Context*>(context);
-    std::memcpy(c->computePush, data, size);
-    c->computePushSize = size;
-    c->applied.computePushDirty = true;
+    const ContextRef ref = ResolveContext(context);
+    std::array<u8, kRtPushConstantBytes> bytes{};
+    std::memcpy(bytes.data(), data, size);
+    const auto apply = [bytes, size](Context* c) {
+        std::memcpy(c->computePush, bytes.data(), size);
+        c->computePushSize = size;
+        c->applied.computePushDirty = true;
+    };
+    if (ref.front && ref.device->Ahead())
+        ref.front->Stream()->Run([apply](Context& c) { apply(&c); });
+    else if (Context* c = ref.front ? ref.front->Target() : ref.direct)
+        apply(c);
 }
 
 HRESULT CreateRtBuffer(ID3D11Device* device, UINT64 size, const void* data, const char* name, ID3D11Buffer** out)
@@ -338,16 +362,14 @@ UINT64 BufferAddress(ID3D11Buffer* buffer)
 UploadSpan AllocateUpload(ID3D11DeviceContext* context, UINT64 size, UINT64 alignment)
 {
     UploadSpan out;
-    Context* c = context ? static_cast<Context*>(context) : nullptr;
-    ID3D11Device* device = nullptr;
-    if (c)
-        c->GetDevice(&device);
-    Device* d = RtDevice(device);
-    if (device)
-        device->Release();
-    if (!d || !size)
+    const ContextRef ref = ResolveContext(context);
+    Device* d = ref.device;
+    if (!d || !d->caps.rayQuery || !d->bindless.set || d->lost || !size)
         return out;
-    const UploadAlloc alloc = c->upload.Allocate(size, (std::max)(alignment, UINT64(16)), d->frame.load(std::memory_order_acquire));
+    // Memory of the frame the caller writes: the writer's frame when it writes ahead.
+    const VkDeviceSize align = (std::max)(alignment, UINT64(16));
+    const UploadAlloc alloc = ref.front ? ref.front->AllocateFrame(size, align) :
+                                          ref.direct->upload.Allocate(size, align, d->RecordFrame());
     if (!alloc.cpu)
         return out;
     VkBufferDeviceAddressInfo info{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
@@ -359,20 +381,26 @@ UploadSpan AllocateUpload(ID3D11DeviceContext* context, UINT64 size, UINT64 alig
 
 void RequireRead(ID3D11DeviceContext* context, ID3D11Resource* const* resources, UINT count)
 {
-    Context* c = RtImmediate(context);
-    if (!c || !resources)
+    if (!resources || !count)
         return;
+    std::vector<Resource*> list;
+    list.reserve(count);
     for (UINT i = 0; i < count; ++i)
     {
-        Resource* r = resources[i] ? Resource::From(resources[i]) : nullptr;
-        if (!r)
-            continue;
-        if (r->IsImage())
-            c->RequireImageAll(r, Context::ReadLayout(r), VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        else if (r->gpuWritten)
-            c->RequireBuffer(r, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
+        if (resources[i])
+            list.push_back(Resource::From(resources[i]));
     }
-    c->FlushBarriers();
+    RtRecord(context, [list = std::move(list)](Context* c) {
+        for (Resource* r : list)
+        {
+            if (r->IsImage())
+                c->RequireImageAll(r, Context::ReadLayout(r), VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+            else if (r->gpuWritten)
+                c->RequireBuffer(r, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
+        }
+        c->FlushBarriers();
+    });
 }
 
 UINT64 TextureWriteGeneration(ID3D11Device* device)
@@ -488,9 +516,9 @@ HRESULT CreateAccelView(Accel* accel, ID3D11ShaderResourceView** view)
 
 void BuildAccel(ID3D11DeviceContext* context, const AccelBuild& build)
 {
-    Context* c = RtImmediate(context);
-    if (!c || !build.dst || !build.scratch || (build.update && !build.src))
+    if (!build.dst || !build.scratch || (build.update && !build.src))
         return;
+    // The description is taken now: the caller's arrays live only for this call.
     Geometry g;
     g.Fill(build.geometry, build.count, build.instances);
     VkAccelerationStructureBuildGeometryInfoKHR info{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR};
@@ -499,42 +527,42 @@ void BuildAccel(ID3D11DeviceContext* context, const AccelBuild& build)
     info.mode = build.update ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
     info.srcAccelerationStructure = build.update ? build.src->handle : VK_NULL_HANDLE;
     info.dstAccelerationStructure = build.dst->handle;
-    info.geometryCount = u32(g.geometry.size());
-    info.pGeometries = g.geometry.data();
     info.scratchData.deviceAddress = build.scratch;
-    const VkAccelerationStructureBuildRangeInfoKHR* ranges = g.ranges.data();
-    g_vk.vkCmdBuildAccelerationStructuresKHR(c->Cmd(), 1, &info, &ranges);
+    RtRecord(context, [g = std::move(g), info](Context* c) mutable {
+        info.geometryCount = u32(g.geometry.size());
+        info.pGeometries = g.geometry.data();
+        const VkAccelerationStructureBuildRangeInfoKHR* ranges = g.ranges.data();
+        g_vk.vkCmdBuildAccelerationStructuresKHR(c->Cmd(), 1, &info, &ranges);
+    });
 }
 
 void CopyAccelCompact(ID3D11DeviceContext* context, Accel* dst, Accel* src)
 {
-    Context* c = RtImmediate(context);
-    if (!c || !dst || !src)
+    if (!dst || !src)
         return;
     VkCopyAccelerationStructureInfoKHR info{VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR};
     info.src = src->handle;
     info.dst = dst->handle;
     info.mode = VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR;
-    g_vk.vkCmdCopyAccelerationStructureKHR(c->Cmd(), &info);
+    RtRecord(context, [info](Context* c) { g_vk.vkCmdCopyAccelerationStructureKHR(c->Cmd(), &info); });
 }
 
 void AccelBarrier(ID3D11DeviceContext* context)
 {
-    Context* c = RtImmediate(context);
-    if (!c)
-        return;
-    VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
-    barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    barrier.srcAccessMask = VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR |
-        VK_ACCESS_2_TRANSFER_WRITE_BIT;
-    barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-    barrier.dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT |
-        VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR |
-        VK_ACCESS_2_TRANSFER_READ_BIT;
-    VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
-    dep.memoryBarrierCount = 1;
-    dep.pMemoryBarriers = &barrier;
-    g_vk.vkCmdPipelineBarrier2(c->Cmd(), &dep);
+    RtRecord(context, [](Context* c) {
+        VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR |
+            VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT |
+            VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR | VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR |
+            VK_ACCESS_2_TRANSFER_READ_BIT;
+        VkDependencyInfo dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        dep.memoryBarrierCount = 1;
+        dep.pMemoryBarriers = &barrier;
+        g_vk.vkCmdPipelineBarrier2(c->Cmd(), &dep);
+    });
 }
 
 AccelSizeQuery* CreateAccelSizeQuery(ID3D11Device* device, UINT count)
@@ -563,26 +591,27 @@ AccelSizeQuery* CreateAccelSizeQuery(ID3D11Device* device, UINT count)
 
 void WriteCompactedSizes(ID3D11DeviceContext* context, AccelSizeQuery* query, Accel* const* accels, UINT first, UINT count)
 {
-    Context* c = RtImmediate(context);
-    if (!c || !query || !accels || first + count > query->count)
+    if (!query || !accels || first + count > query->count)
         return;
-    // Runs of structures; a null one (never built) keeps its query unwritten.
-    std::vector<VkAccelerationStructureKHR> run;
-    run.reserve(count);
-    const auto flush = [&](UINT end) {
-        if (!run.empty())
-            g_vk.vkCmdWriteAccelerationStructuresPropertiesKHR(c->Cmd(), u32(run.size()), run.data(),
-                VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, query->pool, first + end - u32(run.size()));
-        run.clear();
-    };
+    // The structures are taken now (the caller's array lives only for this call); a null one (never built) keeps
+    // its query unwritten.
+    std::vector<VkAccelerationStructureKHR> handles(count);
     for (UINT i = 0; i < count; ++i)
-    {
-        if (accels[i] && accels[i]->handle)
-            run.push_back(accels[i]->handle);
-        else
-            flush(i);
-    }
-    flush(count);
+        handles[i] = accels[i] ? accels[i]->handle : VK_NULL_HANDLE;
+    const VkQueryPool pool = query->pool;
+    RtRecord(context, [handles = std::move(handles), pool, first](Context* c) {
+        const u32 count = u32(handles.size());
+        u32 start = 0;
+        for (u32 i = 0; i <= count; ++i)
+        {
+            if (i < count && handles[i])
+                continue;
+            if (i > start)
+                g_vk.vkCmdWriteAccelerationStructuresPropertiesKHR(c->Cmd(), i - start, handles.data() + start,
+                    VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, pool, first + start);
+            start = i + 1;
+        }
+    });
 }
 
 bool ReadCompactedSizes(AccelSizeQuery* query, UINT64* sizes, UINT count)

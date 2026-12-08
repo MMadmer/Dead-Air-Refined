@@ -376,15 +376,6 @@ private:
     bool m_open{};
 #if defined(XR_D3D12)
     xrd3d12::NativeScope m_scope{};
-#else
-    // The compute bindings of the context before the section (put back when it closes).
-    ID3D11ComputeShader* m_shader{};
-    ID3D11ShaderResourceView* m_srvs[da_rt_max_inputs + 1]{};
-    ID3D11UnorderedAccessView* m_uavs[da_rt_max_outputs]{};
-    ID3D11Buffer* m_cb{};
-    ID3D11SamplerState* m_samplers[4]{};
-    ID3D11RenderTargetView* m_rtvs[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT]{};
-    ID3D11DepthStencilView* m_dsv{};
 #endif
 };
 #endif

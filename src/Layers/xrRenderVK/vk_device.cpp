@@ -1218,9 +1218,11 @@ void STDMETHODCALLTYPE Device::GetImmediateContext(ID3D11DeviceContext** context
 {
     if (!context)
         return;
-    *context = immediate;
-    if (immediate)
-        immediate->AddRef();
+    // The engine drives the front while the recording thread runs: its calls become the thread's commands.
+    ID3D11DeviceContext* out = front ? static_cast<ID3D11DeviceContext*>(front) : immediate;
+    *context = out;
+    if (out)
+        out->AddRef();
 }
 
 // ============================================================================================
@@ -2281,6 +2283,14 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     }
     pipelines.Init(this, info.pipelineCachePath);
     queryPools.Init(this);
+    if (stats)
+    {
+        VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
+        qi.queryCount = SubmitProbes::kPairs * 2;
+        if (g_vk.vkCreateQueryPool(vk, &qi, nullptr, &probes.pool) != VK_SUCCESS)
+            probes.pool = VK_NULL_HANDLE;
+    }
     try
     {
         m_dxgiDevice = new DxgiDevice(this);
@@ -2289,6 +2299,30 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     catch (...)
     {
         return E_OUTOFMEMORY;
+    }
+    if (info.recordingThread)
+    {
+        try
+        {
+            stream = new CommandStream(this);
+            front = new FrontContext(this, immediate, stream);
+        }
+        catch (...)
+        {
+            delete front;
+            front = nullptr;
+            delete stream;
+            stream = nullptr;
+        }
+        if (stream && !stream->Start(immediate))
+        {
+            delete front;
+            front = nullptr;
+            delete stream;
+            stream = nullptr;
+        }
+        if (!stream)
+            Log("~ the recording thread could not be started: the game thread records the commands itself");
     }
     {
         std::lock_guard lock(g_devicesLock);
@@ -2303,6 +2337,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         graphicsFamily, caps.asyncCompute ? ", async compute" : "", caps.transferQueue ? ", transfer" : "",
         caps.rebar ? "resizable BAR" : "system memory for dynamic data", caps.dynamicState3 ? "yes" : "no",
         vertexInputDynamic ? "yes" : "no", gpl ? "libraries with fast linking" : "monolithic");
+    Log("* commands: %s", stream ? "recorded on a thread of their own" : "recorded on the game thread");
     Log("* features: null descriptors %s, push descriptors %s, VRS %s, mesh shaders %s, ray query %s, present wait %s, "
         "multi draw %s, D24S8 %s",
         nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no", mesh ? "yes" : "no",
@@ -2320,6 +2355,18 @@ void Device::Shutdown()
     }
     if (vk)
     {
+        // Everything written runs first; what is destroyed from here on goes at once. The device's last Release
+        // comes after the engine's render and loading threads ended, so nothing else reads `stream` now.
+        if (stream)
+        {
+            stream->Stop();
+            FrontContext* f = front;
+            CommandStream* st = stream;
+            front = nullptr;
+            stream = nullptr;
+            delete f;
+            delete st;
+        }
         if (immediate)
         {
             // The last frame's work and the creation-time copies.
@@ -2348,6 +2395,9 @@ void Device::Shutdown()
         creationHeap = nullptr;
         releaser.Collect(true);
         queryPools.Shutdown();
+        if (probes.pool)
+            g_vk.vkDestroyQueryPool(vk, probes.pool, nullptr);
+        probes.pool = VK_NULL_HANDLE;
         ShutdownBindless();
         nulls.Shutdown(this);
         if (emptyPool)
@@ -2425,6 +2475,23 @@ void Device::EndFrame(u64 lastValue)
         Log("* sync per frame: %llu query polls not ready, %llu submissions for queries, %llu for staging maps, "
             "%llu staging map waits, %.2f ms waiting for the GPU at the frame limit",
             s[StatQueryNotReady], s[StatQuerySubmits], s[StatMapSubmits], s[StatMapWaits], s[StatFrameWaitUs] / 1000.0);
+        if (probes.pool)
+        {
+            u64 idle = 0;
+            for (u64 v : probes.idleNs)
+                idle += v;
+            char places[256];
+            int at = 0;
+            for (u32 i = 0; i < SubmitProbes::kPlaces && at < int(sizeof(places)) - 32; ++i)
+                at += snprintf(places + at, sizeof(places) - at, " %.3f/%llu", probes.idleNs[i] / 1e6 / kStatsFrames,
+                    probes.gapsOver100us[i] / kStatsFrames);
+            Log("* GPU per frame: %.2f ms working, %.2f ms idle between submissions, longest gap %.2f ms; idle ms / gaps "
+                "over 0.1 ms before submission 1..7 of the frame and the present copy:%s",
+                probes.busyNs / 1e6 / kStatsFrames, idle / 1e6 / kStatsFrames, probes.maxGapNs / 1e6, places);
+            probes.busyNs = probes.maxGapNs = 0;
+            for (u32 i = 0; i < SubmitProbes::kPlaces; ++i)
+                probes.idleNs[i] = probes.gapsOver100us[i] = 0;
+        }
         // Per engine scope, the most barriers first.
         {
             std::lock_guard lock(scopeLock);
@@ -2462,10 +2529,21 @@ void Device::EndFrame(u64 lastValue)
     }
 }
 
+void Device::Bury(void* object, void (*destroy)(void*))
+{
+    // A command written before the final Release may still name the object: it goes after that command ran.
+    if (CommandStream* st = stream)
+        st->Bury(object, destroy);
+    else
+        destroy(object);
+}
+
 void Device::WaitIdle()
 {
     if (!vk)
         return;
+    if (stream)
+        stream->Sync();
     if (immediate)
     {
         const u64 value = immediate->Submit();
@@ -2604,10 +2682,11 @@ const NativeCaps* GetNativeCaps(ID3D11Device* device)
 
 void Flush(ID3D11DeviceContext* immediate, bool wait)
 {
-    if (!immediate)
-        return;
-    Context* context = static_cast<Context*>(immediate);
-    if (context->IsDeferred())
+    const ContextRef ref = ResolveContext(immediate);
+    if (ref.front)
+        ref.front->Stream()->Sync();
+    Context* context = ref.front ? ref.front->Target() : ref.direct;
+    if (!context || context->IsDeferred())
         return;
     try
     {

@@ -16,6 +16,9 @@ target_sources(xrVulkan PRIVATE
     vk_objects.cpp
     vk_context_state.cpp
     vk_context_ops.cpp
+    vk_stream.h
+    vk_stream.cpp
+    vk_front.cpp
     vk_swapchain.cpp
     vk_native.cpp
     vk_raytracing.cpp

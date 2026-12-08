@@ -1,0 +1,69 @@
+[LUA]  PROFILE: begin level=l01_escape seconds=20
+~ [profiler] sampling the game thread at 1000 Hz
+[LUA]  PROFILE: fps 86.23 over 1725 frame(s) in 20003 ms
+~ [profiler] 19961 sample(s), 19961 busy, 3426 distinct symbol(s), 0 suspend failure(s)
+~ [profiler] --- self time (where the game thread actually was) ---
+~ [profiler] self   5.42%    1081  ntdll!ZwDelayExecution
+~ [profiler] self   3.42%     683  d3d11!D3DKMTOpenResource
+~ [profiler] self   2.65%     528  xrCore!TaskQueue::pop
+~ [profiler] self   2.45%     489  xrCore!TaskManager::Wait
+~ [profiler] self   2.29%     457  nvwgf2umx!NVAPI_Thunk
+~ [profiler] self   2.15%     429  xrCore!TaskManager::TryToSteal
+~ [profiler] self   2.07%     413  xrCDB!box_walker<0>::walk
+~ [profiler] self   1.86%     372  LuaJIT!lj_tab_get
+~ [profiler] self   1.67%     334  ntdll!ZwWaitForAlertByThreadId
+~ [profiler] self   1.65%     329  VCRUNTIME140!_CxxUnregisterExceptionObject
+~ [profiler] self   1.38%     276  d3d11!D3D11CoreCreateLayeredDevice
+~ [profiler] self   1.32%     263  nvwgf2umx!NVDEV_Thunk
+~ [profiler] self   1.14%     228  xrRender_R4!xray::render::render_r4::R_dsgraph_structure::add_static
+~ [profiler] self   1.12%     223  xrRender_R4!xray::render::render_r4::CBackend::set_Constants
+~ [profiler] self   1.08%     216  nvwgf2umx!NVAPI_DirectMethods
+~ [profiler] self   1.08%     216  nvwgf2umx!SetDependencyInfo
+~ [profiler] self   1.04%     208  ucrtbase!strcmp
+~ [profiler] self   1.02%     203  LuaJIT!lj_BC_TGETS
+~ [profiler] self   0.96%     191  xrCDB!CDB::ray_collider<1,0,0,1>::_stab
+~ [profiler] self   0.94%     188  xrCDB!CDB::ray_collider<1,1,1,0>::_stab
+~ [profiler] self   0.94%     187  xrRender_R4!xray::render::render_r4::R_dsgraph_structure::add_leafs_static
+~ [profiler] self   0.91%     182  xrRender_R4!xray::render::render_r4::CKinematicsAnimated::LL_BuldBoneMatrixDequatize
+~ [profiler] self   0.80%     160  xrCDB!CDB::ray_collider<1,1,0,1>::_stab
+~ [profiler] self   0.79%     158  xrCDB!CDB::ray_collider<1,1,0,0>::_prim
+~ [profiler] self   0.78%     155  xrCDB!walker::walk
+~ [profiler] self   0.70%     139  ntdll!ZwSetEvent
+~ [profiler] self   0.67%     134  xrRender_R4!xray::render::render_r4::R_constant_table::get
+~ [profiler] self   0.64%     127  xrRender_R4!xray::render::render_r4::`anonymous namespace'::TreePopulation::render_extra
+~ [profiler] self   0.62%     124  VCRUNTIME140!_RTDynamicCast
+~ [profiler] self   0.58%     115  xrRender_R4!xray::render::render_r4::R_dsgraph_structure::insert_static
+~ [profiler] self   0.58%     115  ntdll!RtlSleepConditionVariableCS
+~ [profiler] self   0.57%     113  LuaJIT!lua_tocfunction
+~ [profiler] self   0.57%     113  LuaJIT!lj_BC_JLOOP
+~ [profiler] self   0.55%     110  VCRUNTIME140!_intrinsic_setjmpex
+~ [profiler] self   0.53%     106  nvwgf2umx!OpenAdapter10
+~ [profiler] self   0.52%     103  xrRender_R4!xray::render::render_r4::CBackend::UpdateConstantBuffers
+~ [profiler] self   0.52%     103  ntdll!RtlQueryPerformanceCounter
+~ [profiler] self   0.51%     102  VCRUNTIME140!_NLG_Return2
+~ [profiler] self   0.51%     101  xrRender_R4!xray::render::render_r4::test_Level
+~ [profiler] self   0.51%     101  LuaJIT!lj_str_new
+~ [profiler] --- inclusive time (function or anything it called) ---
+~ [profiler] incl  89.52%   17869  xrEngine!CRenderDevice::ProcessFrame
+~ [profiler] incl  86.76%   17319  xrEngine!CApplication::Run
+~ [profiler] incl  84.02%   16771  xrEngine!entry_point
+~ [profiler] incl  80.41%   16050  xrEngine!WinMain
+~ [profiler] incl  76.35%   15241  xrEngine!__scrt_common_main_seh
+~ [profiler] incl  71.28%   14229  KERNEL32!BaseThreadInitThunk
+~ [profiler] incl  66.25%   13224  ntdll!RtlUserThreadStart
+~ [profiler] incl  58.17%   11612  xrEngine!CRenderDevice::DoRender
+~ [profiler] incl  54.78%   10934  xrGame!CLevel::OnRender
+~ [profiler] incl  40.46%    8076  xrRender_R4!xray::render::render_r4::CRender::Render
+~ [profiler] incl  32.29%    6445  xrEngine!CRenderDevice::FrameMove
+~ [profiler] incl  19.25%    3843  xrCore!TaskManager::ExecuteTask
+~ [profiler] incl  16.66%    3325  luabind!luabind::detail::pcall
+~ [profiler] incl  16.57%    3307  LuaJIT!lua_pcall
+~ [profiler] incl  16.39%    3272  xrEngine!CSheduler::Update
+~ [profiler] incl  16.26%    3246  xrGame!CGamePersistent::OnFrame
+~ [profiler] incl  15.52%    3098  xrCore!TaskManager::Wait
+~ [profiler] incl  15.21%    3037  d3d11!D3DKMTOpenResource
+~ [profiler] incl  14.65%    2924  xrRender_R4!xray::render::render_r4::CRender::Calculate
+~ [profiler] incl  14.52%    2899  xrEngine!IGame_Level::OnRender
+~ [profiler] done
+~ [profiler] samples kept - dar_profile_callers <symbol> to ask who called what
+[LUA]  PROFILE: DONE

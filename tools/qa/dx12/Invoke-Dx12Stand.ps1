@@ -47,7 +47,7 @@ $ErrorActionPreference = 'Stop'
 $PreCommands = @($PreCommands | ForEach-Object { $_ -split ';' } | ForEach-Object Trim | Where-Object { $_ })
 $repo = $script:Dx12Repo
 
-$modules = @('xrRender_R4', 'xrRender_R5', 'xrCore') + $ExtraModules
+$modules = @('xrRender_R4', 'xrRender_R5', 'xrRender_R6', 'xrCore') + $ExtraModules
 $runtime = @('dxcompiler.dll', 'dxil.dll', 'dstorage.dll', 'dstoragecore.dll')
 $overlayDir = if ($Overlay) { $Overlay } else { Join-Path $repo 'packaging\dead-air-x64\compatibility\gamedata' }
 

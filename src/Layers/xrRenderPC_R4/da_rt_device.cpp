@@ -443,45 +443,19 @@ DaRtSection::DaRtSection()
     if (!g_rt_device.constants || !m_context)
         return;
     m_open = true;
-    m_context->CSGetShader(&m_shader, nullptr, nullptr);
-    m_context->CSGetShaderResources(0, da_rt_max_inputs + 1, m_srvs);
-    m_context->CSGetUnorderedAccessViews(0, da_rt_max_outputs, m_uavs);
-    m_context->CSGetConstantBuffers(0, 1, &m_cb);
-    m_context->CSGetSamplers(0, 4, m_samplers);
+    // The layer keeps the compute bindings and the targets until the section closes: reading them back here would
+    // wait for its recording thread every frame.
+    xrvk::SaveComputeSection(m_context, da_rt_max_inputs + 1, da_rt_max_outputs);
     m_context->CSSetSamplers(0, 4, g_rt_device.samplers);
     // The passes read the depth and targets the frame still has bound for output: D3D11 would read such an input as
     // null (the native DX12 section never sees the rule). The outputs come back when the section closes.
-    m_context->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, m_rtvs, &m_dsv);
     m_context->OMSetRenderTargets(0, nullptr, nullptr);
 }
 
 DaRtSection::~DaRtSection()
 {
-    if (!m_open)
-        return;
-    // Outputs first: a view the passes bound as an output may come back as an input.
-    m_context->CSSetUnorderedAccessViews(0, da_rt_max_outputs, m_uavs, nullptr);
-    m_context->CSSetShaderResources(0, da_rt_max_inputs + 1, m_srvs);
-    m_context->CSSetConstantBuffers(0, 1, &m_cb);
-    m_context->CSSetSamplers(0, 4, m_samplers);
-    m_context->CSSetShader(m_shader, nullptr, 0);
-    m_context->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, m_rtvs, m_dsv);
-    const auto release = [](auto*& object) {
-        if (object)
-            object->Release();
-        object = nullptr;
-    };
-    release(m_shader);
-    release(m_cb);
-    release(m_dsv);
-    for (auto* view : m_srvs)
-        release(view);
-    for (auto* view : m_uavs)
-        release(view);
-    for (auto* sampler : m_samplers)
-        release(sampler);
-    for (auto* view : m_rtvs)
-        release(view);
+    if (m_open)
+        xrvk::RestoreComputeSection(m_context);
 }
 
 bool DaRtSection::dispatch(const DaRtDispatch& d)

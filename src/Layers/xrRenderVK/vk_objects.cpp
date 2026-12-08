@@ -417,6 +417,7 @@ HRESULT Buffer::Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D1
             b->current.alloc = alloc;
             b->current.heap = device->creationHeap;
             b->current.version = 1;
+            b->csCurrent = b->current;
         }
         *out = b;
         return S_OK;

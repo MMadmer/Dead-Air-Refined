@@ -555,6 +555,16 @@ static class cl_da_parallax2 : public R_constant_setup
     }
 } binder_da_parallax2;
 
+// The samplers' anisotropy for the explicit level the steep parallax reads at: x = 1 / aniso^2.
+static class cl_da_parallax3 : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const float aniso = float(_max(_min(ps_r__tf_Anisotropic, 16), 1));
+        cmd_list.set_c(C, 1.f / (aniso * aniso), 0.f, 0.f, 0.f);
+    }
+} binder_da_parallax3;
+
 // Far ground variation: strength, 1/coarse step, fade start, fade end (end kept above start).
 static class cl_da_macro_var : public R_constant_setup
 {
@@ -1029,6 +1039,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_macro_var2", &binder_da_macro_var2);
     Resources->RegisterConstantSetup("da_parallax", &binder_da_parallax);
     Resources->RegisterConstantSetup("da_parallax2", &binder_da_parallax2);
+    Resources->RegisterConstantSetup("da_parallax3", &binder_da_parallax3);
     Resources->RegisterConstantSetup("da_puddle_look", &binder_da_puddle_look);
     Resources->RegisterConstantSetup("da_puddle_look2", &binder_da_puddle_look2);
     Resources->RegisterConstantSetup("da_puddle_look3", &binder_da_puddle_look3);

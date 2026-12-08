@@ -353,6 +353,9 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
 void SwapChain::DestroyNative(bool last)
 {
     Device* dev = m_device;
+    // A present still written ahead uses the chain.
+    if (CommandStream* stream = dev->Ahead())
+        stream->Sync();
     dev->submitter.Drain();
     if (m_swapchain || !m_buffers.empty())
     {
@@ -387,6 +390,11 @@ bool SwapChain::Acquire()
     {
         if (m_outOfDate || !m_swapchain)
         {
+            // Not on the recording thread: making the chain may send the window messages, which the window's
+            // thread, waiting for this one, would never answer. The writer makes it at its next Present; this
+            // frame is not shown.
+            if (const CommandStream* stream = m_device->stream; stream && stream->OnRecordingThread())
+                return false;
             if (FAILED(CreateNative(m_syncInterval)) || m_minimized || !m_swapchain)
                 return false;
         }
@@ -498,6 +506,30 @@ HRESULT STDMETHODCALLTYPE SwapChain::Present(UINT syncInterval, UINT flags)
         return DXGI_ERROR_DEVICE_REMOVED;
     if (flags & DXGI_PRESENT_TEST)
         return IsIconic(m_hwnd) ? DXGI_STATUS_OCCLUDED : S_OK;
+    CommandStream* stream = dev->Ahead();
+    if (!stream)
+        return PresentNow(syncInterval, flags);
+    // A chain to make again is made here, on the window's thread, once the recording thread caught up.
+    if (m_outOfDate.load(std::memory_order_acquire) || !m_swapchain)
+    {
+        stream->Sync();
+        CreateNative(m_syncInterval);
+    }
+    // The frame ends on the recording thread; the writer goes on with the next one, at most one frame ahead.
+    stream->Run([this, syncInterval, flags](Context&) {
+        m_lastResult.store(PresentNow(syncInterval, flags), std::memory_order_release);
+        m_device->stream->NoteFrameDone();
+    });
+    stream->Flush();
+    stream->FrameHandedOver();
+    return dev->lost ? DXGI_ERROR_DEVICE_REMOVED : m_lastResult.load(std::memory_order_acquire);
+}
+
+HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
+{
+    Device* dev = m_device;
+    if (dev->lost)
+        return DXGI_ERROR_DEVICE_REMOVED;
     // A chain provider owns the queue order and may present from its own thread: nothing moves then.
     const bool allowThread = dev->submitWanted.load(std::memory_order_relaxed) && !m_provider && !m_chainProvider;
     if (allowThread != dev->submitter.Running())
@@ -724,6 +756,8 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetHwnd(HWND* hwnd)
 
 HRESULT STDMETHODCALLTYPE SwapChain::ResizeBuffers(UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags)
 {
+    if (CommandStream* stream = m_device->Ahead())
+        stream->Sync();
     RECT client{};
     GetClientRect(m_hwnd, &client);
     m_desc.Width = width ? width : UINT((std::max)(1L, client.right - client.left));
@@ -857,6 +891,8 @@ bool SetSwapChainProvider(IDXGISwapChain* chain, SwapChainProvider* provider)
     SwapChain* s = LayerChain(chain);
     if (!s || s->m_device->lost)
         return false;
+    if (CommandStream* stream = s->m_device->Ahead())
+        stream->Sync();
     if (s->m_provider == provider && (s->m_swapchain || s->m_minimized))
         return true;
     s->DestroyNative(true);
@@ -871,17 +907,31 @@ bool SetSwapChainProvider(IDXGISwapChain* chain, SwapChainProvider* provider)
 
 void SetNextPresentId(IDXGISwapChain* chain, UINT64 id)
 {
-    if (SwapChain* s = LayerChain(chain))
+    SwapChain* s = LayerChain(chain);
+    if (!s)
+        return;
+    // The present it names runs on the recording thread: the id goes there in order.
+    if (CommandStream* stream = s->m_device->Ahead())
+        stream->Run([s, id](Context&) { s->m_requestedPresentId = id; });
+    else
         s->m_requestedPresentId = id;
 }
 
 void SetPresentMarker(IDXGISwapChain* chain, PresentMarker marker, void* token)
 {
-    if (SwapChain* s = LayerChain(chain))
+    SwapChain* s = LayerChain(chain);
+    if (!s)
+        return;
+    if (CommandStream* stream = s->m_device->Ahead())
     {
-        s->m_marker = marker;
-        s->m_markerToken = token;
+        stream->Run([s, marker, token](Context&) {
+            s->m_marker = marker;
+            s->m_markerToken = token;
+        });
+        return;
     }
+    s->m_marker = marker;
+    s->m_markerToken = token;
 }
 
 void SetSubmitThread(ID3D11Device* device, bool enabled)
@@ -895,13 +945,19 @@ bool SetAdaptiveVsync(IDXGISwapChain* chain, bool adaptive)
     SwapChain* s = LayerChain(chain);
     if (!s)
         return false;
-    if (s->m_adaptive != adaptive)
-    {
-        s->m_adaptive = adaptive;
-        // FIFO_RELAXED switches with no other mode in place.
-        if (s->m_relaxedSupported)
-            s->m_outOfDate = true;
-    }
+    auto apply = [s, adaptive] {
+        if (s->m_adaptive != adaptive)
+        {
+            s->m_adaptive = adaptive;
+            // FIFO_RELAXED switches with no other mode in place.
+            if (s->m_relaxedSupported)
+                s->m_outOfDate = true;
+        }
+    };
+    if (CommandStream* stream = s->m_device->Ahead())
+        stream->Run([apply](Context&) { apply(); });
+    else
+        apply();
     return s->m_relaxedSupported;
 }
 

@@ -52,6 +52,8 @@ class SwapChain;
 class Resource;
 class View;
 class Shader;
+class CommandStream;
+class FrontContext;
 
 // ============================================================================================
 // Limits and constants
@@ -100,6 +102,7 @@ inline u32 SetOf(Stage stage) { return stage == Stage::CS ? 0u : u32(stage); }
 VkShaderStageFlagBits VkStageOf(Stage stage, bool mesh);
 
 // Memory pages.
+constexpr u64 kEmergencyFrameBytes = 512ull << 20; // frame memory without a Present before a frame is forced
 constexpr u64 kUploadPageSize = 8ull << 20;      // per-context linear pages (constants, dynamic data, staging)
 constexpr u64 kInitUploadPageSize = 32ull << 20; // creation-time data
 constexpr u64 kBlockSize = 256ull << 20;         // device memory blocks of the suballocator
@@ -185,6 +188,8 @@ public:
     u64 Completed(VkDevice device);
     bool IsComplete(VkDevice device, u64 value) { return value <= Completed(device); }
     void Wait(VkDevice device, u64 value);
+    // At most `timeoutNs`; true once the GPU passed `value`.
+    bool Wait(VkDevice device, u64 value, u64 timeoutNs);
 
 private:
     VkSemaphore m_semaphore = VK_NULL_HANDLE;
@@ -567,11 +572,21 @@ protected:
     explicit DeviceChild(Device* device) : m_device(device) {}
     virtual ~DeviceChild() = default;
     virtual void Destroy() { delete this; }
+    // A command written before the last Release may bind the object when it runs: that binding holds it then,
+    // and the Release ending it buries the object again. Only the last burial of an object nobody holds destroys.
+    static void DestroyThunk(void* self)
+    {
+        auto* child = static_cast<DeviceChild*>(self);
+        if (child->m_burials.fetch_sub(1, std::memory_order_acq_rel) == 1 &&
+            child->m_refs.load(std::memory_order_acquire) == 0)
+            child->Destroy();
+    }
     virtual void OnDebugName(const char* /*name*/) {}
     virtual bool SupportsExtra(REFIID /*riid*/) const { return false; }
 
     Device* m_device;
     std::atomic<ULONG> m_refs{1};
+    std::atomic<u32> m_burials{0};
     PrivateData m_private;
 };
 
@@ -616,6 +631,8 @@ public:
     bool Allocate(VkDeviceSize size, UploadAlloc& out, const UploadAlloc* retire);
     // True when the heap was orphaned and this was its last outstanding version (the caller deletes it).
     bool Retire(const UploadAlloc& alloc);
+    // Retire for many versions of this heap in one lock (`items[i].first` is this heap).
+    bool RetireMany(const std::pair<DynamicHeap*, UploadAlloc>* items, size_t count);
     // The owning context is gone: memory is released after the GPU; true when nothing is outstanding.
     bool Orphan();
 
@@ -702,6 +719,10 @@ public:
 
     // Dynamic buffers (USAGE_DYNAMIC): current version; `current.version` changes on every DISCARD.
     DynamicVersion current;
+    // The version the writer of the command stream mapped last (the recording thread takes it in order).
+    DynamicVersion csCurrent;
+    // The stream position of the writer's last copy into this staging resource.
+    u64 csWritePosition = 0;
 
     // Staging textures (USAGE_STAGING) and dynamic textures: CPU-visible linear memory per subresource.
     VkBuffer linear = VK_NULL_HANDLE;
@@ -1217,11 +1238,18 @@ public:
     // continues in more slots; the result is the sum.
     std::vector<QueryPoolSet::Slot> parts;
     void FreeSlots(); // after the GPU
+    // The writer's view while the recording thread runs: begun, ended, and the stream position of the End.
+    bool csActive = false;
+    bool csEnded = false;
+    u64 csEndPosition = 0;
 
 private:
     explicit Query(Device* device) : DeviceChild(device) {}
     void Destroy() override;
 };
+
+// GetData of a query whose End reached a submission: S_FALSE while the GPU has not passed it.
+HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size);
 
 // Recorded work of a deferred context (FinishCommandList).
 class CommandList final : public DeviceChild<ID3D11CommandList>
@@ -1305,6 +1333,18 @@ private:
     bool m_deferred = false;
     std::unordered_map<Resource*, Local> m_local;
 };
+
+// A texture update copied into upload memory: what the recording thread copies into the image.
+struct ImageUpload
+{
+    u32 mip = 0, layer = 0;
+    VkOffset3D offset{};
+    VkExtent3D extent{};
+    UploadAlloc staging;
+};
+// Copies UpdateSubresource data of a texture into `upload` (any thread with its own allocator).
+bool StageImageUpload(Resource* d, UINT dstSub, const D3D11_BOX* box, const void* data, UINT rowPitch, UINT depthPitch,
+    UploadAllocator& upload, u64 frame, ImageUpload& out);
 
 class Context final : public DeviceChild<ID3D11DeviceContext>
 {
@@ -1581,6 +1621,38 @@ public:
     };
     std::vector<PendingClear> pendingClears;
     void FlushPendingClears(Resource* only = nullptr); // records them now (outside rendering)
+    // The recording half of an update whose data the caller already put into upload memory.
+    void UploadBuffer(Resource* d, VkDeviceSize from, VkDeviceSize size, const UploadAlloc& staging);
+    void UploadImage(Resource* d, const ImageUpload& upload);
+    void UploadMappedTexture(Resource* r, u32 subresource, const UploadAlloc& alloc);
+    // A new version of a dynamic or renamed buffer that the caller allocated; the old one is retired by
+    // FlushRetired (batched).
+    void SetVersion(Resource* r, const UploadAlloc& alloc, DynamicHeap* heap);
+    void FlushRetired();
+    std::vector<std::pair<DynamicHeap*, UploadAlloc>> retiring;
+    struct SavedSection
+    {
+        ID3D11ComputeShader* shader = nullptr;
+        ID3D11Buffer* constants = nullptr;
+        ID3D11DepthStencilView* dsv = nullptr;
+        UINT srvCount = 0, uavCount = 0;
+        std::array<ID3D11ShaderResourceView*, kMaxSRVs> srvs{};
+        std::array<ID3D11UnorderedAccessView*, kMaxUAVs> uavs{};
+        std::array<ID3D11SamplerState*, 4> samplers{};
+        std::array<ID3D11RenderTargetView*, kMaxRTVs> rtvs{};
+    };
+    std::vector<SavedSection> sections;
+    // Draws and dispatches recorded since the last submission.
+    u32 workSinceSubmit = 0;
+    // Immediate: recorded or queued work that no submission carried yet.
+    bool Unsubmitted();
+    // SaveComputeSection / RestoreComputeSection (vk_api.h).
+    void SaveSection(UINT srvs, UINT uavs);
+    void RestoreSection();
+    // Debug labels of the recording thread (the writer's ID3DUserDefinedAnnotation).
+    void PushLabel(const wchar_t* name);
+    void PopLabel();
+    void Marker(const wchar_t* name);
     // Descriptor sets by content, across frames: the same bindings reuse the set (no allocation, no write). They
     // stay until a view, sampler or buffer they may name goes (Device::descriptorEpoch) or the cache fills.
     std::unordered_map<u64, VkDescriptorSet> setCache;
@@ -1640,6 +1712,10 @@ private:
     std::vector<Queued> m_queued; // immediate: buffers waiting for the next submission, in order
     std::mutex m_queuedLock;
     VkCommandBuffer CloseOwn();
+    VkCommandBuffer BeginBuffer(); // a free buffer of the pool, begun
+    void ProbeSubmit(std::vector<VkCommandBufferSubmitInfo>& buffers, u64 value, bool present,
+        std::vector<VkCommandBuffer>& probeBuffers);
+    void ReadProbes();
     void OpenCmd();
     // Occlusion queries open across a rendering instance: ended in it, continued in the next (parts).
     void SuspendQueries();
@@ -1820,7 +1896,34 @@ public:
         std::lock_guard lock(scopeLock);
         scopeStats[labels.empty() ? std::string("(none)") : labels.back()][stat] += amount;
     }
+    // -vkstats: a timestamp before and after every submission of the immediate context, read once it finished: the
+    // GPU's working time per frame and the idle gaps between submissions, by their place in the frame.
+    struct SubmitProbes
+    {
+        static constexpr u32 kPairs = 256;
+        static constexpr u32 kPlaces = 8; // the last one: the present copy
+        struct Pending
+        {
+            u64 value;
+            u32 pair, place;
+        };
+        VkQueryPool pool = VK_NULL_HANDLE;
+        u32 next = 0, place = 0;
+        std::vector<Pending> pending; // in submission order
+        u64 lastEnd = 0;              // ticks
+        u64 busyNs = 0, idleNs[kPlaces]{}, gapsOver100us[kPlaces]{}, maxGapNs = 0;
+    } probes;
     Context* immediate = nullptr;
+    // The recording thread and the immediate context the engine holds while it runs (both null without it).
+    CommandStream* stream = nullptr;
+    FrontContext* front = nullptr;
+    // The frame the calling thread's allocations are used in: the writer's frame (vk_stream.h) on any thread
+    // but the recording one while the recording thread runs.
+    u64 RecordFrame() const;
+    // The stream when the caller writes ahead of the recording thread (null on that thread or without one).
+    CommandStream* Ahead() const;
+    // A DeviceChild whose last reference went: destroyed now, or after the commands written before.
+    void Bury(void* object, void (*destroy)(void*));
 
     // State object caches.
     std::mutex stateLock;
@@ -1840,6 +1943,8 @@ public:
     void WaitIdle();
     void ReportLost(VkResult result);
     bool lost = false;
+    // A mesh draw's pipeline was refused: DispatchMesh answers false from then on (the caller's vertex path).
+    std::atomic<bool> meshRefused{false};
 
     DeviceCreateInfo createInfo;
     IDXGIAdapter1* adapter = nullptr; // AddRef'd
@@ -1898,6 +2003,8 @@ public:
         const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, SwapChain** out);
     // The submit thread's half of Present.
     void PresentFromThread(const SubmitJob& job);
+    // The frame's end: on the recording thread when there is one.
+    HRESULT PresentNow(UINT syncInterval, UINT flags);
 
 private:
     SwapChain() = default;
@@ -1956,6 +2063,8 @@ private:
     bool m_acquired = false;
     std::atomic<bool> m_outOfDate{false};
     std::atomic<bool> m_presentPending{false};
+    // What the last Present that ran on the recording thread answered (the writer returns it a frame late).
+    std::atomic<HRESULT> m_lastResult{S_OK};
     PresentMarker m_marker = nullptr;
     void* m_markerToken = nullptr;
 };
@@ -1994,7 +2103,10 @@ ULONG STDMETHODCALLTYPE DeviceChild<Iface>::Release()
 {
     const ULONG refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
     if (refs == 0)
-        Destroy();
+    {
+        m_burials.fetch_add(1, std::memory_order_relaxed);
+        m_device->Bury(this, &DestroyThunk);
+    }
     return refs;
 }
 
@@ -2028,4 +2140,29 @@ HRESULT STDMETHODCALLTYPE DeviceChild<Iface>::SetPrivateDataInterface(REFGUID gu
 {
     return m_private.SetInterface(guid, data);
 }
+} // namespace xrvk
+
+#include "vk_stream.h"
+
+namespace xrvk
+{
+inline u64 Device::RecordFrame() const
+{
+    return stream && !stream->OnRecordingThread() ? stream->Frame() : frame.load(std::memory_order_acquire);
+}
+
+inline CommandStream* Device::Ahead() const
+{
+    CommandStream* st = stream;
+    return st && !st->OnRecordingThread() ? st : nullptr;
+}
+
+// A context of this layer as the engine holds it: the writer of the recording thread, or a Context.
+struct ContextRef
+{
+    Device* device = nullptr;
+    Context* direct = nullptr;
+    FrontContext* front = nullptr;
+};
+ContextRef ResolveContext(ID3D11DeviceContext* context);
 } // namespace xrvk

@@ -63,6 +63,8 @@ while ($waitPid.Elapsed.TotalSeconds -lt 60) {
         $raw = (Get-Content -LiteralPath $idFile -Raw -ErrorAction SilentlyContinue)
         if ($raw -and $raw.Trim()) {
             $process = Get-Process -Id ([int]$raw.Trim()) -ErrorAction SilentlyContinue
+            # The handle is opened now, while the process lives: without it the exit code reads empty.
+            if ($process) { $null = $process.Handle }
             if ($process) { break }
         }
     }
@@ -106,7 +108,7 @@ Copy-Item $backup $userLtx -Force
 
 # A probe stopped because the log said what it was waiting for did not time out, and calling
 # it a timeout hides real timeouts among the successes.
-$outcome = if ($exited) { "exit $($process.ExitCode)" }
+$outcome = if ($exited) { "exit {0} (0x{0:X8})" -f $process.ExitCode }
     elseif ($matched) { "stopped at the marker" }
     elseif ($RunSeconds -gt 0) { "stopped at the ${RunSeconds}s ceiling" }
     else { "TIMEOUT" }

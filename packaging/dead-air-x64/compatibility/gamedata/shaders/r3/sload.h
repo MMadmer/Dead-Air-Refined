@@ -35,6 +35,8 @@ struct	surface_bumped
 uniform float4 da_parallax;
 // x = max search steps, y = min steps, z = sun-ray steps, w = debug mode.
 uniform float4 da_parallax2;
+// x = 1 / (the samplers' anisotropy, r__tf_aniso)^2.
+uniform float4 da_parallax3;
 
 // Relief self-shadow. ONE means "nothing shaded" - exactly what shaders compiled WITHOUT
 // steep parallax see, so multiplying by it is unconditionally safe.
@@ -59,7 +61,28 @@ float4 tbase( float2 tc )
 // in every shader including the G-buffer pass; it points ALONG the rays, hence the minus.
 // The result goes into the ALBEDO - there is no free G-buffer channel (the packed fourth
 // component of rt_Position holds hemi+mtl) - see deffer_base_bump.ps.
-float da_parallax_selfshadow( float2 tc, float h0, float3 Lts, float scale, float2 dTcDx, float2 dTcDy )
+// The level of detail the anisotropic sampler would read the height map at: the minor axis of the
+// footprint, no finer than the major one over the samplers' anisotropy. The search reads every
+// height at this one level: an explicit-level read is one trilinear lookup where an anisotropic
+// one takes up to sixteen, and the search takes up to forty-six reads a pixel. The march itself
+// steps along the long axis of the footprint, which the anisotropic taps would have covered.
+float da_parallax_lod( float2 dTcDx, float2 dTcDy )
+{
+	float2 dim;
+	s_bumpX.GetDimensions( dim.x, dim.y );
+	const float2 gx = dTcDx * dim;
+	const float2 gy = dTcDy * dim;
+	const float  lx = dot( gx, gx );
+	const float  ly = dot( gy, gy );
+	// Squared lengths, hence the half and the squared anisotropy.
+	const float lod = 0.5 * log2( max( max( min( lx, ly ), max( lx, ly ) * da_parallax3.x ), 1e-8 ) );
+	// Two levels are blended only in the middle 40% between them, still continuously; elsewhere the
+	// read is one level: one bilinear lookup instead of two.
+	const float level = floor( lod );
+	return level + saturate( ( lod - level - 0.3 ) * 2.5 );
+}
+
+float da_parallax_selfshadow( float2 tc, float h0, float3 Lts, float scale, float lod )
 {
 	// Sun below the tangent plane: the surface is not turned to it anyway, lighting gives
 	// zero on its own. Return ONE, not zero - zero would also cut the ambient and every
@@ -80,7 +103,11 @@ float da_parallax_selfshadow( float2 tc, float h0, float3 Lts, float scale, floa
 	for ( int i = 1; i <= steps; ++i )
 	{
 		float hr = h0 + dh * i;                                        // ray height
-		float hs = s_bumpX.SampleGrad( smp_base, tc + dtc * i, dTcDx, dTcDy ).a; // surface height
+		// No later step can shade more: a height never passes one, and both the room above the ray
+		// and the weight only shrink from here.
+		if ( ( 1.0h - hr ) * ( 1.0h - i * inv ) <= occ )
+			break;
+		float hs = s_bumpX.SampleLevel( smp_base, tc + dtc * i, lod ).a; // surface height
 		// Weighted by distance: the near wall of the groove shades harder than the far one -
 		// dense shadow at the obstacle, soft at the edge, no stepping from the step count.
 		occ = max( occ, ( hs - hr ) * ( 1.0h - i * inv ) );
@@ -126,6 +153,7 @@ void UpdateTC( inout p_bumped I)
 		// Mip 0 instead is wrong differently: a far slanted wall starts to shimmer.
 		float2 dTcDx = ddx( I.tcdh.xy );
 		float2 dTcDy = ddy( I.tcdh.xy );
+		const float lod = da_parallax_lod( dTcDx, dTcDy );
 
 		//	Prepare start data for cycle
 		float2	vTexCurrentOffset	= I.tcdh;
@@ -135,15 +163,13 @@ void UpdateTC( inout p_bumped I)
 		// [loop] is mandatory: the bound now comes from a constant buffer and cannot be
 		// unrolled - without the attribute fxc either refuses or crashes without naming a
 		// file or line (the SSR loop in soft water behaved exactly like that).
+		// The search ends at the first step below the surface (the steps after it changed nothing).
 		[loop]
-		for( int i=0; i<nNumSteps; ++i )
+		for( int i=0; i<nNumSteps && fCurrHeight < fCurrentBound; ++i )
 		{
-			if (fCurrHeight < fCurrentBound)
-			{
-				vTexCurrentOffset += vTexOffsetPerStep;
-				fCurrHeight = s_bumpX.SampleGrad( smp_base, vTexCurrentOffset.xy, dTcDx, dTcDy ).a;
-				fCurrentBound -= fStepSize;
-			}
+			vTexCurrentOffset += vTexOffsetPerStep;
+			fCurrHeight = s_bumpX.SampleLevel( smp_base, vTexCurrentOffset.xy, lod ).a;
+			fCurrentBound -= fStepSize;
 		}
 
 		// Binary refinement of the intersection instead of one linear estimate - the cure
@@ -162,7 +188,7 @@ void UpdateTC( inout p_bumped I)
 		{
 			float2 tcMid = ( tcAbove + tcBelow ) * 0.5h;
 			float  bMid  = ( bAbove  + bBelow  ) * 0.5h;
-			float  hMid  = s_bumpX.SampleGrad( smp_base, tcMid, dTcDx, dTcDy ).a;
+			float  hMid  = s_bumpX.SampleLevel( smp_base, tcMid, lod ).a;
 			// Ray above the surface - move the near bound, otherwise the far one.
 			if ( hMid < bMid ) { tcAbove = tcMid; bAbove = bMid; }
 			else               { tcBelow = tcMid; bBelow = bMid; }
@@ -182,8 +208,8 @@ void UpdateTC( inout p_bumped I)
 			float3 Lts = normalize( mul( float3x3(I.M1.x, I.M2.x, I.M3.x,
 												  I.M1.y, I.M2.y, I.M3.y,
 												  I.M1.z, I.M2.z, I.M3.z), -L_sun_dir_e ) );
-			float  h0  = s_bumpX.SampleGrad( smp_base, vTexCoord, dTcDx, dTcDy ).a;
-			float  sh  = da_parallax_selfshadow( vTexCoord, h0, Lts, da_parallax.z * 1.2, dTcDx, dTcDy );
+			float  h0  = s_bumpX.SampleLevel( smp_base, vTexCoord, lod ).a;
+			float  sh  = da_parallax_selfshadow( vTexCoord, h0, Lts, da_parallax.z * 1.2, lod );
 			da_parallax_shadow = lerp( 1.0h, sh, fParallaxFade );
 			da_parallax_height = h0;
 		}
