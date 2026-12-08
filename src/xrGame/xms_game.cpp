@@ -1415,6 +1415,25 @@ pcstr restore_refusal(const CALifeObjectRegistry& registry, const ObjectRecord& 
     return nullptr;
 }
 
+// A model the game does not have stops the level when the object comes online, so an object of a
+// module that wears one (an older build of the module named it) is dropped like one whose section is gone.
+bool model_missing(CSE_Abstract& object, string256& why)
+{
+    const CSE_Visual* visual = object.visual();
+    const pcstr name = visual ? visual->get_visual() : nullptr;
+    if (!name || !name[0])
+        return false;
+    string_path file;
+    if (strext(name))
+        xr_strcpy(file, name);
+    else
+        strconcat(sizeof(file), file, name, ".ogf");
+    if (FS.exist("$game_meshes$", file))
+        return false;
+    xr_sprintf(why, "its model [%s] is not in the game", name);
+    return true;
+}
+
 void remove_loaded(CALifeObjectRegistry& registry, CSE_ALifeDynamicObject*& object)
 {
     registry.remove(object->ID, true);
@@ -2105,6 +2124,7 @@ void OnObjectsLoaded(CALifeObjectRegistry& registry)
             }
             Found& placeholder = found[at->second];
             pcstr why = restore_refusal(registry, record);
+            string256 model_why;
             remove_loaded(registry, placeholder.object);
             CSE_ALifeDynamicObject* object = nullptr;
             if (!why)
@@ -2113,6 +2133,8 @@ void OnObjectsLoaded(CALifeObjectRegistry& registry)
                 object = CALifeObjectRegistry::get_object(reader);
                 if (!object || object->ID != record.id)
                     why = "its record does not read back";
+                else if (model_missing(*object, model_why))
+                    why = model_why;
             }
             if (why)
             {

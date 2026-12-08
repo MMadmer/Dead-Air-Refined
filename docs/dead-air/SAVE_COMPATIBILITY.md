@@ -199,10 +199,13 @@ the game goes on.
 placeholder of a present module is replaced by the object its record holds; a record
 comes back only when its placeholder is in the world (the id is intact by construction),
 its section is there with a `class`, that class is the one the record was written by
-(never another class's reader), and its owner is there with the section recorded for it;
-otherwise it is dropped with one line saying why (`its section is gone from the module`,
+(never another class's reader), its owner is there with the section recorded for it, and
+the model it wears is in the game (an older build of the module may have named one the
+module no longer ships: the object would stop the level when it came online); otherwise it
+is dropped with one line saying why (`its section is gone from the module`,
 `its section's class is not the one it was written for`, `its owner is gone`,
-`its owner is no longer what it was`, `its placeholder is not in the save any more`).
+`its owner is no longer what it was`, `its placeholder is not in the save any more`,
+`its model [<name>] is not in the game`).
 A dropped object drops what was inside it. A placeholder of a present module without a
 record, and the anchor, are removed. What the game's objects carry of a module's data
 comes back where the `.scop` field still holds what Refined wrote there (same id, same
