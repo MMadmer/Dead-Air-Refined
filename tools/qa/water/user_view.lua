@@ -45,9 +45,11 @@ local function on_update()
 		if now - t0 > (qa_fps_ms or 15000) then
 			printf(string.format("[qa] FPS %.1f over %d frames", fps_frames * 1000 / (now - t0), fps_frames))
 			cmd("r__capture 2 240")
+			-- The line reaches the log file now: a tool that waits for it reads the process while it still draws.
+			cmd("flush")
 			t0, stage = now, 3
 		end
-	elseif stage == 3 and now - t0 > 5000 then
+	elseif stage == 3 and now - t0 > (qa_hold_ms or 5000) then
 		segment = segment + 1
 		local cmds = (qa_segments or {})[segment]
 		if cmds then

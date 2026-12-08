@@ -57,7 +57,7 @@ are disjoint run together without the build slot; the architect builds when all 
 | T1 | F1 (the fork) beside S1, I1, M0 | F1 | gates 5; commit |
 | T2 | A1 (the interface) | A1 | gates 1 (with allow-list), 5; commit |
 | T3 | S2, I2, M1, E1 (disjoint files) | architect, after all | gates 1-5, 7, 8; commit |
-| T4 | P1...P6 as the frame table orders them (disjoint files) | architect | gate 6 after each; commits |
+| T4 | P1...P4 as the frame table orders them (disjoint files) | architect | gate 6 after each; commits |
 | T5 | B1, then B2 (serial) | each in turn | gates 5, 6; commits |
 | T6 | C1, the fixes, every gate, the deploy | architect | the release state of 1.6.9 |
 
@@ -374,20 +374,50 @@ by the frozen renderers; the Vulkan backend composes the same layers in the core
 come from Media Foundation as system-memory samples; a layer's pixel shader is compiled through
 `Shader/` (after S2; until then behind the interface S1 documents).
 
+Two more parts of section 9, found by gate 4 on 2026-12-08:
+
+- Renderer modules on demand: the engine's program imports the three renderer modules, so all
+  of them are in the process whatever the choice. They become delay-loaded (or loaded by name),
+  `CEngineAPI::CreateRendererList` / `SelectRenderer` test the module of the mode asked for
+  first and load another only for the fallback; the options' list offers the modes of a module
+  that was not loaded by name. Owns `src/xrEngine/EngineAPI.*` and the program's entry file and
+  CMake lines that import the modules.
+- The crash report's memory figures: `xrCore/Debug/CrashReport.cpp` `query_gpu_memory` asks a
+  provider the renderer registered; the DXGI query stays as the path without one. The Vulkan
+  provider reads figures the core keeps current (the memory budget extension), safe to read
+  from a crashed process (plain atomics, no lock, no Vulkan call).
+
 **Accept.** `Check-Compile.ps1` for every changed file; with the renderer set to Vulkan no code
-path reaches `D3D11CreateDevice` (show the call graph argument in the report). The architect
-runs gates 4 and 5 and one loading screen of each layer kind.
+path reaches `D3D11CreateDevice` or loads a frozen renderer's module (show the call graph
+argument in the report). The architect runs gates 4 and 5 and one loading screen of each layer
+kind.
 
-### P1...P6. Speed (Engineer each; after T3)
+### P1...P4. Speed (Engineer each; after T3; one wave, files disjoint, no builds by the agents)
 
-Written by the architect when P0's table exists; each card names its owned files, the
-milliseconds it must return on the reference scene and the picture rule. Candidates, in the
-order of `ARCHITECTURE.md` section 11: P1 the losses against DirectX 11 (occlusion, geometry
-buffer, grass, the unattributed part); P2 sun cascades refreshed in turn; P3 grass generation
-on change; P4 the march and the occlusion at their own rate; P5 merged full-screen passes;
-P6 compute overlapped with shadow rasterisation. A shader change that only the Vulkan renderer
-may see is guarded by the macro the Vulkan compile defines (`GVK`), so the frozen renderers'
-shaders and packs stay byte-identical.
+The design is `PERF_DESIGN.md`; each card implements proposals of its section 9 table exactly as
+their section describes them, and nothing else. Common rules:
+
+- The shader sources are `packaging/dead-air-x64/compatibility/gamedata/shaders/r3`. A shader change that only the Vulkan renderer may see is guarded by the macro the Vulkan
+  compile defines (`GRIZZLY_VULKAN`, which `da_dxc.cpp` gives every shader of the Vulkan renderer; where `PERF_DESIGN.md` and the first plan say `GVK` they mean it), so the frozen renderers' shaders and packs stay byte-identical. A new
+  shader file is named in the card. Shaders are checked with
+  `python tools\qa\Check-DxcShaders.py --filter <name> --spirv`, C++ files with `Check-Compile.ps1`.
+- The picture does not change. Every proposal says why; the agent states in its report, per
+  proposal, the argument for its own implementation and the cases it could not argue.
+- Every proposal sits behind a console switch `r__gvk_<name>` (default on) for the length of the
+  wave, so the architect measures each alone on the reference scene; the switches of proposals
+  that are kept are removed at the end of the wave, a proposal that returns nothing is removed
+  with its code.
+- The agent starts no game. The architect builds, measures with
+  `tools\qaulkan\Measure-PlayerView.ps1` and compares frames with `tools\qa\Compare-Frames.py`.
+
+| Card | Proposals | Owns | Must return (ms, reference scene) |
+|---|---|---|---|
+| P1 clouds and fire | C1, F1, then F2 | `Deferred/da_async.cpp`, the clouds phase and `da_clouds_march.h`, the fluid files of `Backend/`, new `fluid_*.cs` | 0.8 (C1 + F1), 1.2 with F2 |
+| P2 the sun | S1, S3; S2 if the architect's sub-slots show a static share of cascades 1-2 above 0.4 | the sun phase, the direct accumulation, `shadow.h`, `accum_sun*.ps`, new `accum_sun_all.ps`, the minimum/maximum pass | 0.55, 0.85 with S2 |
+| P3 vegetation | V1, V2; V3 if the architect's overdraw figure is 1.5 or more | `da_hzb.cpp`, new `da_hzb_spd.cs`, `da_veg.cpp`, `da_tree_cut.cs`, `da_grass_blades.cpp`, the wood, leaf, mass, bloom and grass shaders | 0.4, 1.0 with V3 |
+| P4 the geometry buffer's reads | G1 | `sload.h` and the level's G-buffer shaders | 0.3 |
+
+V4 and V5 are taken only if the sum of what the four cards return leaves the goal unmet.
 
 ### B1. Passes said outright; B2. Pipeline states (Engineer; serial; after T4)
 
@@ -422,4 +452,5 @@ ranked; the architect fixes them and proves each with a targeted check. No secon
 | S1 shader front | done | (with the fork) | `pack_convert --check-only`: 782 shaders, 0 unexplained; `--prove-all`: 2,466 resources, 0 differ |
 | Speed design | done | (with the fork) | `PERF_DESIGN.md` |
 | F1 the fork | done | (with the fork) | gate 5 PASS against three references of the build before it; the frozen renderers' units unchanged |
-| A1, S2, I2, M1, E1, P1-P6, B1, B2, C1 | waiting |  |  |
+| A1 | handed out |  |  |
+| S2, I2, M1, E1, P1-P4, B1, B2, C1 | waiting |  |  |

@@ -18,6 +18,8 @@ param(
     [int]$SettleMs = 20000,
     [int]$FpsMs = 15000,
     [int]$Seconds = 300,
+    # A folder of engine modules to stage in place of bind\Release (a kept build, the live game).
+    [string]$Bin = '',
     [string]$PlayerSettings = 'D:\Games\Dead Air\appdata\user.ltx',
     [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
     [string]$Out = 'D:\Games\Dead Air\_work\dx12-features-20260928\qa'
@@ -43,8 +45,12 @@ try {
             $smi = Start-Process -FilePath nvidia-smi -PassThru -WindowStyle Hidden -RedirectStandardOutput $csv -ArgumentList `
                 '--query-gpu=power.draw,utilization.gpu,temperature.gpu,enforced.power.limit', '--format=csv,noheader,nounits', '-lms', '500'
             try {
-                $lines = pwsh -NoProfile -File $stand -Name $name -Scenario user_view -Save $Save -Seconds $Seconds `
-                    -ExtraArgs "$a -always_active" -Globals $globals -PreCommands $commands -Out $Out -Rig $Rig 2>&1 | ForEach-Object { "$_" }
+                $with = @{
+                    Name = $name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "$a -always_active"
+                    Globals = $globals; PreCommands = $commands; Out = $Out; Rig = $Rig
+                }
+                if ($Bin) { $with.Bin = $Bin }
+                $lines = & $stand @with 2>&1 | ForEach-Object { "$_" }
             } finally {
                 Stop-Process -Id $smi.Id -ErrorAction SilentlyContinue
             }

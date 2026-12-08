@@ -215,8 +215,19 @@ and XeSS stay: each is used through its Vulkan interface.
   own thread composes the layers (picture, animated picture, video frames decoded to system
   memory, shader, HTML drawn once) and hands its submissions to the submit thread, which owns
   the queue and the swap chain. A module's screens look on Vulkan as they do on DirectX 11.
+- **Renderer modules are loaded on demand.** Today the process holds all three renderer modules
+  whatever the choice (measured 2026-12-08: on Vulkan `xrRender_R4.dll` and `xrRender_R5.dll`
+  are loaded and bring `d3dcompiler_47.dll` with them). The module of the mode that was asked
+  for is loaded and tested first; another one is loaded only when that test fails and the
+  fallback looks for a suitable mode. The options offer the modes of a module that was not
+  loaded by name; its hardware test runs in the start that chooses it.
+- **The crash report's memory figures** (`xrCore/Debug/CrashReport.cpp`) come from the active
+  renderer through a provider it registers (Vulkan: the memory budget extension's figures, kept
+  current by the core); without a provider the present DXGI query runs, which is what the
+  frozen renderers use.
 - With the renderer set to Vulkan the process creates no Direct3D device and loads neither
-  `d3d11.dll` nor `dxgi.dll` on its own account (a vendor library may load what it likes).
+  `d3d11.dll` nor `dxgi.dll` on its own account (a vendor library, the graphics driver and
+  Windows load what they like; `tools/vulkan_native/modules_gate.py` tells them apart).
 
 ## 10. Gates
 
@@ -232,9 +243,11 @@ Run by `tools/vulkan_native/gates.py`; a wave is done when its gates pass.
    `dxgi*.h`, `D3DX*`, `DirectX*`, `wincodec.h`, `nvapi*.h`, `amd_ags.h`, `dstorage*.h`.
 3. **Imports.** `xrRender_R6.dll` imports none of `d3d11.dll`, `dxgi.dll`, `d3d12.dll`,
    `d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`, `nvapi64.dll`, `amd_ags_x64.dll`.
-4. **Modules at run time.** After a level is loaded on Vulkan the process's module list holds
-   no `d3d11.dll` or `dxgi.dll` loaded by the engine or the renderer (the stand prints who
-   loaded each).
+4. **Modules at run time** (`tools/qa/vulkan/Check-Modules.ps1`, which runs
+   `tools/vulkan_native/modules_gate.py` on the stand's process once the reference save draws).
+   For every DirectX module the process holds it names the loaded modules that import it and
+   the engine's own modules whose bytes hold its file name; the gate fails when a module of the
+   engine does either. The frozen renderers' modules are not in the process.
 5. **Parity.** `tools/qa/Compare-Frames.py` over lossless frames of the pinned scene: the new
    build against the references of the build before the wave, inside the spread the references
    have among themselves. `xrRender_R4` and `xrRender_R5` load the reference save.
