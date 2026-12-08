@@ -452,8 +452,11 @@ void CRender::render_lights(light_Package& LP)
                 render_indirect(p_light);
             PIX_EVENT(ACCUM_VOLUMETRIC);
             if (volumetricLightsEnabled)
+            {
+                dx11GpuTimerScope gpu_fog(dx11GpuTimers::LightFog);
                 for (light* p_light : L_spot_s)
                     Target->accum_volumetric(cmd_list, p_light);
+            }
             L_spot_s.clear();
         }
     }
@@ -677,8 +680,11 @@ void CRender::render_lights(light_Package& LP)
     for (light* p_light : lit_unshadowed)
         render_indirect(p_light);
     PIX_EVENT(ACCUM_VOLUMETRIC);
-    for (light* p_light : fog_spots)
-        Target->accum_volumetric(cmd_list, p_light);
+    {
+        dx11GpuTimerScope gpu_fog(dx11GpuTimers::LightFog);
+        for (light* p_light : fog_spots)
+            Target->accum_volumetric(cmd_list, p_light);
+    }
 #else
     PIX_EVENT(POINT_LIGHTS_ACCUM);
     // Point lighting (unshadowed, if left)

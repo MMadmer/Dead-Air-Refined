@@ -205,6 +205,7 @@ void CRenderTarget::phase_combine()
 
     // low/hi RTs (and the linear colour the next frame's glossy reflections reuse)
     {
+        dx11GpuTimerScope gpu_clear(dx11GpuTimers::CombineClear);
         // Clear to zero
         RCache.ClearRT(rt_Generic_0_r, {});
         RCache.ClearRT(rt_Generic_1_r, {});
@@ -271,6 +272,7 @@ void CRenderTarget::phase_combine()
     if (!_menu_pp)
     {
         PIX_EVENT(combine_1);
+        dx11GpuTimerScope gpu_combine1(dx11GpuTimers::Combine1);
         // Compute params
         CEnvDescriptorMixer& envdesc = g_pGamePersistent->Environment().CurrentEnv;
         const float minamb = 0.001f;
@@ -420,6 +422,7 @@ void CRenderTarget::phase_combine()
     if (opaque_grab)
     {
         PIX_EVENT(scene_grab_for_SSLR);
+        dx11GpuTimerScope gpu_grab(dx11GpuTimers::CombineGrab);
         // rt_Generic_0(_r) is still bound from the combine above; D3D11 will not copy from a
         // bound RT, so park the output on another RT first (re-bound right after).
         u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth);
@@ -447,6 +450,7 @@ void CRenderTarget::phase_combine()
     // drawn over them).
     {
         da_vrs_scope vrs(RCache, VrsPass::PuddleRefl);
+        dx11GpuTimerScope gpu_puddles(dx11GpuTimers::CombinePuddles);
         phase_da_puddle_refl();
     }
 
@@ -467,7 +471,10 @@ void CRenderTarget::phase_combine()
             RImplementation.render_forward();
         }
         if (g_pGamePersistent)
+        {
+            dx11GpuTimerScope gpu_ppui(dx11GpuTimers::FwdPPUI);
             g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
+        }
     }
 
     //	Igor: for volumetric lights
@@ -475,11 +482,13 @@ void CRenderTarget::phase_combine()
     if (m_bHasActiveVolumetric)
     {
         da_vrs_scope vrs(RCache, VrsPass::VolumetricCombine);
+        dx11GpuTimerScope gpu_volumetric(dx11GpuTimers::FwdVolumetric);
         phase_combine_volumetric();
     }
     GpuTimers.End(dx11GpuTimers::CombineForward);
 
     // The motion vectors the G-buffer does not carry: the sky, then the water surface over it.
+    GpuTimers.Begin(dx11GpuTimers::CombineVelocity);
     phase_sky_velocity();
     phase_water_velocity();
 
@@ -487,6 +496,7 @@ void CRenderTarget::phase_combine()
     // forward passes and the volumetric light); what follows is screen-space post.
     if (upscaling || (taa_reactive && rt_SSR))
         phase_reactive();
+    GpuTimers.End(dx11GpuTimers::CombineVelocity);
     m_taa_reactive = taa_reactive && rt_SSR;
 
     // Perform blooming filter and distortion if needed
@@ -517,6 +527,7 @@ void CRenderTarget::phase_combine()
         if (bDistort)
         {
             PIX_EVENT(render_distort_objects);
+            dx11GpuTimerScope gpu_distort(dx11GpuTimers::CombineDistort);
             u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth); // Now RT is a distortion mask
             RCache.ClearRT(rt_Generic_1_r, color_rgba(127, 127, 0, 127));
             RCache.set_CullMode(CULL_CCW);

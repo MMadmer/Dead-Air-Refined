@@ -10,6 +10,9 @@
 #include "Layers/xrRenderPC_R4/da_grass_mesh.h"
 #include "Layers/xrRenderPC_R4/da_rt.h"
 #endif
+#if defined(USE_DX11)
+#include "Layers/xrRenderDX11/dx11GpuTimers.h"
+#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -512,6 +515,21 @@ void render_sun::flush()
     {
         for (u32 cascade_ind = 0; cascade_ind < R__NUM_SUN_CASCADES; ++cascade_ind)
         {
+#if defined(USE_DX11)
+            // A frame that logs its anatomy (r__gpu_log) executes the cascade's map apart from its accumulation, the
+            // only way to time the two: a timestamp goes on the immediate context, the list records both. The list's
+            // end resets its context's state, and its backend cache with it.
+            if (GpuTimers.detailed())
+            {
+                CBackend& map = RImplementation.get_context(contexts_ids[cascade_ind]).cmd_list;
+                {
+                    dx11GpuTimerScope gpu_map(dx11GpuTimers::Slot(dx11GpuTimers::SunMap0 + cascade_ind));
+                    map.submit();
+                }
+                map.Invalidate();
+            }
+            dx11GpuTimerScope gpu_accum(dx11GpuTimers::Slot(dx11GpuTimers::SunAccum0 + cascade_ind));
+#endif
             accumulate_cascade(cascade_ind);
         }
     }

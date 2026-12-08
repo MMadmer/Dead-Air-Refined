@@ -20,7 +20,7 @@ what the renderer draws.
 
 The reference scene: the save `qa_qs4` on the stand (`tools/qa/dx12/Invoke-Dx12Stand.ps1`,
 scenario `user_view`), the player's own `user.ltx`, 2560x1440, FXAA, no upscaler, no frame
-generation, ray tracing off on both renderers. Reference hardware: GeForce RTX 3070 Laptop
+generation, ray tracing off on both renderers (`r__rtao 0`, `r__rt_gi 0`, `r__rt_shadows 0`, `r__rt_reflections 0`). Reference hardware: GeForce RTX 3070 Laptop
 (8 GB, 100 W limit). Measured on 2026-12-08: DirectX 11 36.1 FPS, Vulkan 33.4-34.4 FPS, both
 bound by the graphics card (95-100 % busy). G2 is Vulkan at 43.3 FPS or more.
 
@@ -216,7 +216,7 @@ and XeSS stay: each is used through its Vulkan interface.
 
 ## 10. Gates
 
-Run by `tools/vulkan_native/gates.ps1`; a wave is done when its gates pass.
+Run by `tools/vulkan_native/gates.py`; a wave is done when its gates pass.
 
 1. **Names.** No DirectX identifier in `src/Layers/Vulkan`: `ID3D*`, `IDXGI*`, `D3D11_*`,
    `D3D10_*`, `D3D12_*`, `D3D_*`, `DXGI_*`, `D3DX*`, `D3DFMT_*`, `D3DDECL*`, `DirectX::`, `XM*`
@@ -242,43 +242,46 @@ Run by `tools/vulkan_native/gates.ps1`; a wave is done when its gates pass.
 
 ## 11. Speed
 
-The frame of the reference scene on Vulkan on 2026-12-08, ray tracing off, milliseconds on the
-graphics card (the engine's own timers; `r__gpu_log`):
+The frame of the reference scene on 2026-12-08, milliseconds on the graphics card, the engine's own timers
+(`r__gpu_log`; 99.8 % of the frame is named since task P0). Vulkan ran its ray traced ambient occlusion in
+this sample (`r__rtao 1`), DirectX 11 has none: the fair pair switches it off, which takes about 1.5 ms off
+the Vulkan column (occlusion and the acceleration structure).
 
 | Part | Vulkan | DirectX 11 |
 |---|---|---|
-| frame | 29.5-30.4 | 27.3-27.7 |
-| sun (cascades and accumulation) | 6.8-7.4 | 7.5-7.6 |
-| combine, of which | 7.2-7.5 | 6.7-7.0 |
-| - ambient occlusion | 2.5 | 1.4 |
-| - forward | 1.9-2.0 | 2.3 |
-| - post, bloom, anti-aliasing | 1.5 | 1.8 |
-| volumetric march | 1.8-2.1 | 2.1 |
-| scene (geometry buffer) | 1.7-1.8 | 1.1 |
-| grass generation | 1.7-1.8 | 1.5 |
-| lights | 1.4-1.5 | 1.5 |
-| grass | 0.7 | 0.5 |
-| not attributed | 7.6 | 6.2 |
+| frame | 28.9 | 26.3 |
+| vegetation: trees | 4.95 | 4.40 |
+| vegetation: shrubs, grass, grass generation, bending | 4.45 | 3.60 |
+| sun: shadow maps of the three cascades | 3.13 | 3.51 |
+| sun: accumulation of the three cascades | 2.71 | 3.02 |
+| geometry buffer (static 1.39 / 0.94, dynamic 0.27 / 0.21) | 1.72 | 1.19 |
+| lights (shadow maps 0.43, volumes 0.87) | 1.47 | 1.46 |
+| volumetric cloud march | 1.59 | 2.09 |
+| ambient occlusion (ray traced on Vulkan, screen space on DirectX 11) | 2.48 | 1.37 |
+| acceleration structure | 0.35 | 0 |
+| forward (the barrel fire: simulation 1.56 / 1.26, drawing 0.92 / 0.89) | 2.59 | 2.25 |
+| first combine pass | 0.69 | 0.66 |
+| post (sun shafts 0.52 / 0.96), bloom, anti-aliasing, reflections | 1.94 | 2.16 |
+| the rest (ripples, rate image, cloud map, after the frame) | 0.9 | 0.6 |
 
-The target is 23.1 ms: 6.4 ms less than today. The order of work:
+The scene is vegetation: a third of the frame. The target is a frame 20 % shorter than DirectX 11's in the
+same pair of runs: about 21.9 ms against 27.4 ms today with the ray traced occlusion off. The order of work:
 
-1. **Attribute the whole frame** (task P0): nested scopes until at least 97 % of the frame has
-   a name, the sun split per cascade into rendering and accumulation.
-2. **Close what Vulkan loses to DirectX 11** for no reason of the picture: ambient occlusion
-   (+1.1 ms), the geometry buffer (+0.6 ms), grass (+0.4 ms), the unattributed part (+1.4 ms).
-3. **Do less**: far sun cascades refreshed in turn instead of every frame, with the swaying
-   vegetation still moving in them; grass generation only when its input changed; the
-   volumetric march and the ambient occlusion at the rate their content needs; full-screen
-   passes that only hand a target to the next one merged.
-4. **Overlap**: compute work (grass generation, occlusion, the march) on the compute queue
-   while the shadow maps are rasterised, where the measurement shows a gain on the reference
-   card.
-5. **Shader code**: the hot shaders compared instruction for instruction between the SPIR-V
-   and the DXIL of one source; the SPIR-V optimiser's performance passes where they help.
+1. **Vegetation** (9.4 ms): what the trees' 5 ms are made of (geometry buffer, shadow passes, overdraw of
+   alpha-tested leaves), then the cheapest way to draw the same leaves: a depth pass that settles alpha
+   once, occlusion against the depth pyramid, generation of grass only when its input changed.
+2. **Sun** (5.8 ms): the far cascades refreshed in turn with the swaying vegetation still moving in them;
+   the three accumulation passes as one.
+3. **What Vulkan loses to DirectX 11 for no reason of the picture**: the static geometry buffer (+0.45 ms),
+   trees (+0.55 ms), shrubs and grass (+0.85 ms), the fire's simulation (+0.3 ms): shader code compared
+   instruction for instruction, sampler state, the SPIR-V optimiser's performance passes.
+4. **The fire's simulation** (1.6 ms for one barrel): the pressure solve at the rate its picture needs.
+5. **Overlap**: compute work (grass generation, the simulation, occlusion) on the compute queue while the
+   shadow maps are rasterised, where the measurement shows a gain on the reference card.
 
-Rules: a change keeps the picture or is offered as a preset choice; nothing is hidden or
-thinned for a fraction of a millisecond; a number is taken with the weather pinned, three runs,
-the card at its limit temperature, and compared with the same run of the build before.
+Rules: a change keeps the picture or is offered as a preset choice; nothing is hidden or thinned for a
+fraction of a millisecond; a number is taken in a pair of runs of the two renderers in turn, the card at its
+limit, and compared with the same pair of the build before.
 
 ## 12. Vendor features on Vulkan
 

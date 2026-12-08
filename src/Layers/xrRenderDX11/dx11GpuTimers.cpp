@@ -19,6 +19,156 @@ struct gpu_log_field
 constexpr size_t gpu_log_max_fields = 16;
 gpu_log_field g_gpu_log_fields[gpu_log_max_fields];
 size_t g_gpu_log_field_count = 0;
+
+using Slot = dx11GpuTimers::Slot;
+constexpr Slot NoParent = dx11GpuTimers::Count;
+
+// A slot's name in the log and the slot it is bracketed inside (NoParent: the frame itself, a slot outside it, or
+// one never bracketed).
+struct slot_info
+{
+    pcstr name;
+    Slot parent;
+};
+constexpr slot_info g_slots[] = {
+    { "frame", NoParent },
+    { "scene", dx11GpuTimers::Frame },
+    { "shadows", NoParent },
+    { "sun", dx11GpuTimers::Frame },
+    { "lights", dx11GpuTimers::Frame },
+    { "clouds", dx11GpuTimers::Combine },
+    { "clouds_march", dx11GpuTimers::Frame },
+    { "combine", dx11GpuTimers::Frame },
+    { "ao", dx11GpuTimers::Combine },
+    { "forward", dx11GpuTimers::Combine },
+    { "bloom", dx11GpuTimers::Combine },
+    { "aa", dx11GpuTimers::Combine },
+    { "post", dx11GpuTimers::Combine },
+    { "ripple", dx11GpuTimers::Frame },
+    { "join", dx11GpuTimers::Combine },
+    { "vrs_rate", dx11GpuTimers::Frame },
+    { "vrs_luma", dx11GpuTimers::CombinePost },
+    { "gd", dx11GpuTimers::Scene },
+    { "grass", dx11GpuTimers::Scene },
+    { "grass_gen", dx11GpuTimers::Scene },
+    { "snow_prep", dx11GpuTimers::Frame },
+    { "snow_grid", dx11GpuTimers::Scene },
+    { "snow_layer", dx11GpuTimers::Frame },
+    { "shrubs", dx11GpuTimers::Scene },
+    { "shrubs_bend", dx11GpuTimers::Frame },
+    { "trees", dx11GpuTimers::Scene },
+    { "trees_bend", dx11GpuTimers::Frame },
+    { "trees_bb", dx11GpuTimers::Scene },
+    { "trees_bake", dx11GpuTimers::Frame },
+    { "rt_scene", dx11GpuTimers::Frame },
+    { "rt_sun", dx11GpuTimers::Frame },
+    { "rt_ao", dx11GpuTimers::CombineAO },
+    { "rt_refl", dx11GpuTimers::Combine },
+    { "rt_gloss", dx11GpuTimers::Combine },
+    { "rt_gi", dx11GpuTimers::Combine },
+    { "rt_lamps", dx11GpuTimers::Lights },
+    { "fire", dx11GpuTimers::CombineForward },
+    { "fire_sim", dx11GpuTimers::CombineForward },
+    { "ssr", dx11GpuTimers::Combine },
+    { "visor", dx11GpuTimers::Frame },
+    { "light_smap", dx11GpuTimers::Lights },
+    { "light_vol", dx11GpuTimers::Lights },
+    { "post_shafts", dx11GpuTimers::CombinePost },
+    { "post_upscale", dx11GpuTimers::CombinePost },
+    { "post_mblur", dx11GpuTimers::CombinePost },
+    { "post_final", dx11GpuTimers::CombinePost },
+    { "post_pp", dx11GpuTimers::CombinePost },
+    { "prep", dx11GpuTimers::Frame },
+    { "scene_prep", dx11GpuTimers::Frame },
+    { "cull", dx11GpuTimers::Scene },
+    { "targets", dx11GpuTimers::Scene },
+    { "hud", dx11GpuTimers::Scene },
+    { "static", dx11GpuTimers::Scene },
+    { "dynamic", dx11GpuTimers::Scene },
+    { "gd_trees", dx11GpuTimers::Scene },
+    { "lods", dx11GpuTimers::Scene },
+    { "occlusion", dx11GpuTimers::Frame },
+    { "wallmarks", dx11GpuTimers::Frame },
+    { "msaa_edges", dx11GpuTimers::Frame },
+    { "cloud_map", dx11GpuTimers::Frame },
+    { "map0", dx11GpuTimers::Sun },
+    { "map1", dx11GpuTimers::Sun },
+    { "map2", dx11GpuTimers::Sun },
+    { "accum0", dx11GpuTimers::Sun },
+    { "accum1", dx11GpuTimers::Sun },
+    { "accum2", dx11GpuTimers::Sun },
+    { "hud_shadow", dx11GpuTimers::Sun },
+    { "blend", dx11GpuTimers::Sun },
+    { "froxels", dx11GpuTimers::Sun },
+    { "emissive", dx11GpuTimers::Frame },
+    { "hud_depth", dx11GpuTimers::Lights },
+    { "fog", dx11GpuTimers::Lights },
+    { "clear", dx11GpuTimers::Combine },
+    { "combine1", dx11GpuTimers::Combine },
+    { "grab", dx11GpuTimers::Combine },
+    { "puddles", dx11GpuTimers::Combine },
+    { "velocity", dx11GpuTimers::Combine },
+    { "distort", dx11GpuTimers::Combine },
+    { "fwd_level", dx11GpuTimers::CombineForward },
+    { "fwd_sorted", dx11GpuTimers::CombineForward },
+    { "fwd_rain", dx11GpuTimers::CombineForward },
+    { "fwd_ppui", dx11GpuTimers::CombineForward },
+    { "fwd_volumetric", dx11GpuTimers::CombineForward },
+    { "framegen", dx11GpuTimers::Frame },
+    { "after", NoParent },
+    { "hzb", dx11GpuTimers::After },
+    { "present_prep", dx11GpuTimers::After },
+};
+static_assert(std::size(g_slots) == dx11GpuTimers::Count, "every GPU timer slot has its row");
+
+bool is_rt(Slot slot) { return slot >= dx11GpuTimers::RtScene && slot <= dx11GpuTimers::RtLamps; }
+// The slots that run outside the frame, from its end to the present.
+bool is_after(Slot slot) { return slot == dx11GpuTimers::After || g_slots[slot].parent == dx11GpuTimers::After; }
+
+struct span
+{
+    u64 t0, t1;
+};
+
+// Sorts spans by their start and merges the ones that touch; returns how many are left.
+u32 merge_spans(span* s, u32 n)
+{
+    std::sort(s, s + n, [](const span& a, const span& b) { return a.t0 < b.t0; });
+    u32 m = 0;
+    for (u32 i = 0; i < n; ++i)
+    {
+        if (m && s[i].t0 <= s[m - 1].t1)
+            s[m - 1].t1 = std::max(s[m - 1].t1, s[i].t1);
+        else
+            s[m++] = s[i];
+    }
+    return m;
+}
+
+u64 span_length(const span* s, u32 n)
+{
+    u64 sum = 0;
+    for (u32 i = 0; i < n; ++i)
+        sum += s[i].t1 - s[i].t0;
+    return sum;
+}
+
+// The time two merged lists of spans share.
+u64 span_overlap(const span* a, u32 an, const span* b, u32 bn)
+{
+    u64 sum = 0;
+    for (u32 i = 0, k = 0; i < an && k < bn;)
+    {
+        const u64 t0 = std::max(a[i].t0, b[k].t0), t1 = std::min(a[i].t1, b[k].t1);
+        if (t1 > t0)
+            sum += t1 - t0;
+        if (a[i].t1 < b[k].t1)
+            ++i;
+        else
+            ++k;
+    }
+    return sum;
+}
 } // namespace
 
 void dx11GpuTimers::RegisterField(pcstr key, FieldValue value)
@@ -64,10 +214,15 @@ void dx11GpuTimers::LogLine() const
             break;
         length += added;
     }
+    // The share of the frame some slot covers, over the frames that logged their anatomy.
+    string32 named{};
+    if (m_det_frames && m_det_sum[Frame] > 0.0)
+        xr_sprintf(named, " named=%.1f", 100.0 * m_named_sum / m_det_sum[Frame]);
     Msg("* [gpu] frame=%.3f scene=%.3f sun=%.3f lights=%.3f clouds=%.3f march=%.3f combine=%.3f ms "
-        "(ao=%.3f forward=%.3f bloom=%.3f aa=%.3f post=%.3f)%s frames=%u",
+        "(ao=%.3f forward=%.3f bloom=%.3f aa=%.3f post=%.3f)%s frames=%u%s",
         ms(Frame), ms(Scene), ms(Sun), ms(Lights), ms(Clouds), ms(CloudsMarch), ms(Combine), ms(CombineAO),
-        ms(CombineForward), ms(CombineBloom), ms(CombineAA), ms(CombinePost), extra, frames);
+        ms(CombineForward), ms(CombineBloom), ms(CombineAA), ms(CombinePost), extra, frames, named);
+    LogAnatomy();
 
     // Per frame, thousands of primitives into the input assembler, to the rasterizer (after the culling of the
     // vertex stages), drawn (after the clipping), thousands of vertex shader runs, millions of pixel shader runs.
@@ -89,59 +244,75 @@ void dx11GpuTimers::LogLine() const
     }
 }
 
-pcstr dx11GpuTimers::name(Slot slot)
+pcstr dx11GpuTimers::name(Slot slot) { return slot < Count ? g_slots[slot].name : "?"; }
+
+void dx11GpuTimers::LogAnatomy() const
 {
-    switch (slot)
+    if (!m_det_frames)
+        return;
+    const double k = 1.0 / m_det_frames;
+    // A parent's children with their time inside it, then the parent's time no child covers.
+    const auto group = [this, k](char* line, size_t size, Slot parent, bool head, bool rest, bool (*skip)(Slot)) {
+        size_t length = xr_strlen(line);
+        const auto add = [&](pcstr format, pcstr key, double value) {
+            if (length >= size)
+                return;
+            const int n = std::snprintf(line + length, size - length, format, key, value);
+            if (n > 0)
+                length = std::min(size, length + size_t(n));
+        };
+        if (head)
+            add(" %s=%.3f", g_slots[parent].name, m_det_sum[parent] * k);
+        for (u32 i = 0; i < Count; ++i)
+            if (g_slots[i].parent == parent && !(skip && skip(Slot(i))))
+                add(" %s=%.3f", g_slots[i].name, m_in_sum[i] * k);
+        if (rest)
+            add(" %s_rest=%.3f", g_slots[parent].name, m_rest_sum[parent] * k);
+    };
+    string2048 line;
+
+    line[0] = 0;
+    group(line, sizeof(line), Scene, true, true, nullptr);
+    Msg("* [gpu.scene]%s", line);
+
+    line[0] = 0;
+    group(line, sizeof(line), Sun, true, true, nullptr);
+    Msg("* [gpu.sun]%s", line);
+
+    line[0] = 0;
+    group(line, sizeof(line), Combine, true, true, nullptr);
+    group(line, sizeof(line), CombineForward, false, true, nullptr);
+    group(line, sizeof(line), CombinePost, false, true, nullptr);
+    Msg("* [gpu.combine]%s", line);
+
+    line[0] = 0;
+    for (u32 i = RtScene; i <= RtLamps; ++i)
     {
-    case Frame: return "frame";
-    case Scene: return "scene";
-    case Shadows: return "shadows";
-    case Sun: return "sun";
-    case Lights: return "lights";
-    case Clouds: return "clouds";
-    case CloudsMarch: return "clouds_march";
-    case Combine: return "combine";
-    case CombineAO: return "ao";
-    case CombineForward: return "forward";
-    case CombineBloom: return "bloom";
-    case CombineAA: return "aa";
-    case CombinePost: return "post";
-    case Ripple: return "ripple";
-    case JoinWait: return "join";
-    case VrsRate: return "vrs_rate";
-    case VrsLuma: return "vrs_luma";
-    case GdCull: return "gd";
-    case Grass: return "grass";
-    case GrassGen: return "grass_gen";
-    case SnowPrep: return "snow_prep";
-    case SnowGrid: return "snow_grid";
-    case SnowLayer: return "snow_layer";
-    case Shrubs: return "shrubs";
-    case ShrubsBend: return "shrubs_bend";
-    case Trees: return "trees";
-    case TreesBend: return "trees_bend";
-    case TreesBb: return "trees_bb";
-    case TreesBake: return "trees_bake";
-    case RtScene: return "rt_scene";
-    case RtSun: return "rt_sun";
-    case RtAO: return "rt_ao";
-    case RtRefl: return "rt_refl";
-    case RtGloss: return "rt_gloss";
-    case RtGI: return "rt_gi";
-    case RtLamps: return "rt_lamps";
-    case Fire: return "fire";
-    case FireSim: return "fire_sim";
-    case Ssr: return "ssr";
-    case Visor: return "visor";
-    case LightSmap: return "light_smap";
-    case LightVolumes: return "light_vol";
-    case PostShafts: return "post_shafts";
-    case PostUpscale: return "post_upscale";
-    case PostMblur: return "post_mblur";
-    case PostFinal: return "post_final";
-    case PostPP: return "post_pp";
-    default: return "?";
+        string64 part;
+        xr_sprintf(part, " %s=%.3f", g_slots[i].name, m_det_sum[i] * k);
+        xr_strcat(line, part);
     }
+    Msg("* [gpu.rt]%s", line);
+
+    // The rest of the frame (its own lines and ray tracing apart), the lights' parts, the time no slot covers,
+    // and what runs after the frame up to the present.
+    line[0] = 0;
+    group(line, sizeof(line), Frame, false, false,
+        [](Slot slot) { return slot == Scene || slot == Sun || slot == Combine || is_rt(slot); });
+    group(line, sizeof(line), Lights, false, true, nullptr);
+    {
+        string64 part;
+        xr_sprintf(part, " gaps=%.3f", (m_det_sum[Frame] - m_named_sum) * k);
+        xr_strcat(line, part);
+    }
+    group(line, sizeof(line), After, true, true, nullptr);
+    Msg("* [gpu.rest]%s", line);
+
+    std::fill(std::begin(m_det_sum), std::end(m_det_sum), 0.0);
+    std::fill(std::begin(m_in_sum), std::end(m_in_sum), 0.0);
+    std::fill(std::begin(m_rest_sum), std::end(m_rest_sum), 0.0);
+    m_named_sum = 0.0;
+    m_det_frames = 0;
 }
 
 void dx11GpuTimers::OnDeviceCreate()
@@ -203,12 +374,21 @@ void dx11GpuTimers::OnDeviceDestroy()
     m_enabled = false;
     m_valid = false;
     m_in_frame = false;
+    m_frame_closed = false;
 }
 
 void dx11GpuTimers::FrameBegin()
 {
-    if (!m_enabled || m_in_frame)
+    if (!m_enabled)
         return;
+    if (m_in_frame)
+    {
+        // A second render in one presented frame: the first one's span ends here.
+        if (!m_frame_closed)
+            return;
+        End(After);
+        Close();
+    }
     // The slot about to be overwritten is the oldest one; harvest it first. Three frames of
     // latency is enough for the GPU to have finished it on every driver tried, and a frame
     // that is still in flight is simply skipped - the ring never blocks.
@@ -220,26 +400,55 @@ void dx11GpuTimers::FrameBegin()
     ctx->Begin(f.disjoint);
     std::fill(std::begin(f.issued), std::end(f.issued), u8(0));
     std::fill(std::begin(f.stats_state), std::end(f.stats_state), u8(0));
+    // The anatomy is the log's: with r__gpu_log 0 no slot from FirstDetail on writes a timestamp.
+    m_detail = ps_r__gpu_log > 0;
+    f.detail = m_detail;
     m_in_frame = true;
+    m_frame_closed = false;
     Begin(Frame);
 }
 
 void dx11GpuTimers::FrameEnd()
 {
-    if (!m_enabled || !m_in_frame)
+    if (!m_enabled || !m_in_frame || m_frame_closed)
         return;
     End(Frame);
+    if (!m_detail)
+    {
+        Close();
+        return;
+    }
+    // A frame that logs keeps its queries open up to the present: what follows the render has a slot of its own.
+    m_frame_closed = true;
+    Begin(After);
+}
+
+void dx11GpuTimers::FramePresent()
+{
+    if (!m_enabled || !m_in_frame)
+        return;
+    if (!m_frame_closed)
+        FrameEnd();
+    if (!m_in_frame)
+        return;
+    End(After);
+    Close();
+}
+
+void dx11GpuTimers::Close()
+{
     FrameQueries& f = m_ring[m_write];
     auto* ctx = HW.get_context(HW.IMM_CTX_ID);
     ctx->End(f.disjoint);
     f.pending = true;
     m_in_frame = false;
+    m_frame_closed = false;
     m_write = (m_write + 1) % RingSize;
 }
 
 void dx11GpuTimers::Begin(Slot slot)
 {
-    if (!m_enabled || !m_in_frame)
+    if (!m_enabled || !m_in_frame || (slot >= FirstDetail && !m_detail))
         return;
     FrameQueries& f = m_ring[m_write];
     if (f.issued[slot] < Pairs)
@@ -254,7 +463,7 @@ void dx11GpuTimers::Begin(Slot slot)
 
 void dx11GpuTimers::End(Slot slot)
 {
-    if (!m_enabled || !m_in_frame)
+    if (!m_enabled || !m_in_frame || (slot >= FirstDetail && !m_detail))
         return;
     FrameQueries& f = m_ring[m_write];
     if (f.issued[slot] < Pairs)
@@ -285,18 +494,26 @@ void dx11GpuTimers::Resolve(FrameQueries& f)
     for (u32 i = 0; i < Count; ++i)
     {
         double ms = 0.0;
+        Spans& spans = m_spans[i];
+        spans.n = 0;
         for (u32 k = 0; k < f.issued[i]; ++k)
         {
             UINT64 t0 = 0, t1 = 0;
             if (ctx->GetData(f.begin[i][k], &t0, sizeof(t0), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
                 ctx->GetData(f.end[i][k], &t1, sizeof(t1), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK && t1 >= t0)
+            {
                 ms += double(t1 - t0) * to_ms;
+                spans.t0[spans.n] = t0;
+                spans.t1[spans.n++] = t1;
+            }
         }
         m_ms[i] = float(ms);
     }
     for (u32 i = 0; i < Count; ++i)
         m_sum[i] += m_ms[i];
     ++m_sum_frames;
+    if (f.detail)
+        ResolveAnatomy(to_ms);
     // The pipeline statistics, when every one of the three was taken this frame.
     D3D11_QUERY_DATA_PIPELINE_STATISTICS st[StatSlots]{};
     bool all = true;
@@ -316,5 +533,54 @@ void dx11GpuTimers::Resolve(FrameQueries& f)
         ++m_stat_frames;
     }
     m_valid = true;
+}
+
+void dx11GpuTimers::ResolveAnatomy(double to_ms)
+{
+    // Every slot's brackets merged: a slot bracketed twice over one stretch counts it once here.
+    span merged[Count][Pairs];
+    u32 count[Count];
+    for (u32 i = 0; i < Count; ++i)
+    {
+        for (u32 k = 0; k < m_spans[i].n; ++k)
+            merged[i][k] = { m_spans[i].t0[k], m_spans[i].t1[k] };
+        count[i] = merge_spans(merged[i], m_spans[i].n);
+    }
+    if (!count[Frame])
+        return;
+
+    span all[Count * Pairs];
+    u32 n = 0;
+    for (u32 i = 0; i < Count; ++i)
+    {
+        const Slot parent = g_slots[i].parent;
+        if (parent != NoParent)
+            m_in_sum[i] += double(span_overlap(merged[i], count[i], merged[parent], count[parent])) * to_ms;
+        if (i != Frame && !is_after(Slot(i)))
+            for (u32 k = 0; k < count[i]; ++k)
+                all[n++] = merged[i][k];
+    }
+    // The frame's time some slot covers, at any depth.
+    n = merge_spans(all, n);
+    m_named_sum += double(span_overlap(all, n, merged[Frame], count[Frame])) * to_ms;
+
+    // Each parent's time no child of it covers.
+    for (u32 p = 0; p < Count; ++p)
+    {
+        n = 0;
+        for (u32 i = 0; i < Count; ++i)
+            if (g_slots[i].parent == p)
+                for (u32 k = 0; k < count[i]; ++k)
+                    all[n++] = merged[i][k];
+        if (!n)
+            continue;
+        n = merge_spans(all, n);
+        const u64 total = span_length(merged[p], count[p]);
+        const u64 covered = span_overlap(all, n, merged[p], count[p]);
+        m_rest_sum[p] += double(total - std::min(total, covered)) * to_ms;
+    }
+    for (u32 i = 0; i < Count; ++i)
+        m_det_sum[i] += m_ms[i];
+    ++m_det_frames;
 }
 } // namespace xray::render::RENDER_NAMESPACE

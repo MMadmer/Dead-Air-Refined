@@ -19,6 +19,9 @@
 #ifdef XR_NATIVE
 #include "Layers/xrRenderPC_R4/da_gpu_trees.h"
 #endif
+#if defined(USE_DX11)
+#include "Layers/xrRenderDX11/dx11GpuTimers.h"
+#endif
 
 extern ENGINE_API float psHUD_FOV;
 
@@ -761,6 +764,12 @@ void R_dsgraph_structure::render_graph(u32 _priority)
         fade_counts[0] = fade_counts[1] = fade_counts[2] = 0;
     }
 
+#if defined(USE_DX11)
+    // The G-buffer's own view times its parts (r__gpu_log); every other view of this code is not timed.
+    const bool timed = _priority == 0 && o.is_main_pass && o.phase == CRender::PHASE_NORMAL && context_id == IMM_CTX_ID;
+    if (timed)
+        GpuTimers.Begin(dx11GpuTimers::SceneStatic);
+#endif
 #if RENDER == R_R4
     if (_priority == 0)
         render_static_parallel(fade);
@@ -891,6 +900,8 @@ void R_dsgraph_structure::render_graph(u32 _priority)
         da_clusters_second_pass(*this);
     if (_priority == 0)
         da_clusters_view_end(*this);
+    if (timed)
+        GpuTimers.End(dx11GpuTimers::SceneStatic);
 #endif
     // The fill drew its statics; the moving casters wait for the live map.
     if (o.smap_draw == 1)
@@ -903,6 +914,10 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     // Perform sorting based on ScreenSpaceArea
     // Sorting by SSA and changes minimizations
     // Render several passes
+#if defined(USE_DX11)
+    if (timed)
+        GpuTimers.Begin(dx11GpuTimers::SceneDynamic);
+#endif
 #if RENDER == R_R4
     if (_priority != 0 || !render_matrix_parallel(fade))
 #endif
@@ -959,12 +974,19 @@ void R_dsgraph_structure::render_graph(u32 _priority)
         if (o.mirror_winding)
             cmd_list.set_WindingFlip(false);
     }
+#if defined(USE_DX11)
+    if (timed)
+        GpuTimers.End(dx11GpuTimers::SceneDynamic);
+#endif
 
 #ifdef XR_NATIVE
     // The GPU-driven trees of this view after every CPU-drawn object of priority 0: the depth already
     // holds the occluders when the crowns rasterise (and when the main view's Hi-Z is built).
     if (_priority == 0 && gd_view)
+    {
+        dx11GpuTimerScope gpu_gd_trees(dx11GpuTimers::SceneGdTrees, timed);
         da_gpu_trees_view_render(*this);
+    }
 #endif
 
     RImplementation.BasicStats.Primitives.End(); // XXX: Refactor a bit later

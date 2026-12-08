@@ -77,15 +77,61 @@ public:
         PostMblur, // the motion blur's tiles
         PostFinal, // combine_2 and the lens flares
         PostPP, // the post-process effectors
+        // The frame's anatomy (docs/dead-air/vulkan-native/PLAN.md, P0): the slots from Prep on are written only on
+        // frames that r__gpu_log logs. Each names its parent in the table of dx11GpuTimers.cpp; a child is bracketed
+        // inside its parent, and the log gives its time inside the parent and the parent's time no child covers.
+        Prep, // the frame's uploads ahead of any view: the GPU-driven trees' wind, the grass rows
+        ScenePrep, // the cluster hierarchy's frame, the automatic levels of detail, the G-buffer's preparation
+        SceneCull, // the main view's cluster cull
+        SceneTargets, // the G-buffer's targets set and closed
+        SceneHud, // the first-person models
+        SceneStatic, // the main view's static geometry (normal passes, the clusters' second pass)
+        SceneDynamic, // the main view's dynamic geometry (matrix passes)
+        SceneGdTrees, // the GPU-driven trees of the main view
+        SceneLods, // the far levels of detail
+        Occlusion, // the lights' occlusion queries and visibility tests
+        Wallmarks, // the wallmarks and the active item's own marks
+        MsaaEdges, // the stencil mark of the multisampled edges
+        CloudMap, // the cloud deck's field
+        SunMap0, // a sun cascade's shadow map: casters, details, blades, shrubs, snow
+        SunMap1,
+        SunMap2,
+        SunAccum0, // a sun cascade's accumulation (the near one with its min-max map)
+        SunAccum1,
+        SunAccum2,
+        SunHudShadow, // the first-person self-shadow on the sun term
+        SunBlend, // the sun term blended into the accumulator
+        SunFroxels, // the froxel volume of a frame without the sun's pass
+        Emissive, // the accumulator set and the self-illuminated geometry
+        LightHudDepth, // the depth copy the first-person lights read
+        LightFog, // the volumetric light of the shadowed spots
+        CombineClear, // the combine's targets cleared and set
+        Combine1, // combine_1: the ambient, the sky's light and the fog over the G-buffer
+        CombineGrab, // the opaque scene's copy (reflections, the upscaler, the bloom)
+        CombinePuddles, // the puddles' reflections
+        CombineVelocity, // the sky's and the water's velocity, the reactive mask
+        CombineDistort, // the distortion mask
+        FwdLevel, // forward geometry of second priority: water, glass, the faded portals
+        FwdSorted, // strictly sorted geometry: particles, sorted glass
+        FwdRain, // rain and thunderbolts
+        FwdPPUI, // the post-process UI
+        FwdVolumetric, // the volumetric light's composite
+        FrameGen, // frame generation's hudless copy and preparation
+        After, // outside the frame: from the end of CRender::Render to the present (the UI above all)
+        AfterHzb, // the temporal state and the depth pyramid kept for the next frame
+        PresentPrep, // the pause menu's capture and frame generation's present
         Count
     };
+    static constexpr Slot FirstDetail = Prep;
 
     void OnDeviceCreate();
     void OnDeviceDestroy();
 
-    // Call once per frame around the whole render, on the immediate context.
+    // Call once per frame around the whole render, on the immediate context. FramePresent ends the timed span of a
+    // frame r__gpu_log logs right before the present (the After slot), and is a no-op on every other frame.
     void FrameBegin();
     void FrameEnd();
+    void FramePresent();
 
     // A slot bracketed several times in a frame (a population's view and shadow bends, the lights' after them) sums
     // its brackets, Pairs of them at the most.
@@ -99,18 +145,22 @@ public:
     static pcstr name(Slot slot);
 
     bool enabled() const { return m_enabled; }
+    // This frame writes its anatomy: the slots from FirstDetail on.
+    bool detailed() const { return m_in_frame && m_detail; }
 
     // A field of the r__gpu_log line that is not a direct-queue slot (compute-queue job times, the
     // async path): registered once by its feature, printed as key=%.3f after the slot fields.
     using FieldValue = float (*)();
     static void RegisterField(pcstr key, FieldValue value);
 
-    // The "[gpu]" line of r__gpu_log; nothing else writes it. Slot values are the mean of every frame
-    // resolved since the previous line (one frame alone varies by 5-10 %).
+    // The "[gpu]" line of r__gpu_log and the anatomy's lines after it; nothing else writes them. Slot values are the
+    // mean of every frame resolved since the previous line (one frame alone varies by 5-10 %).
     void LogLine() const;
 
 private:
     static constexpr u32 RingSize = 4, Pairs = 8;
+    // A slot costs two timestamps a bracket: more slots than this is a design error, not a finer picture.
+    static_assert(Count <= 96, "too many GPU timer slots");
     // The geometry's own count (r__gpu_log only): the pipeline statistics of the G-buffer, the sun (its cascades with
     // its accumulation) and the local lights (their shadow maps with theirs) - what reaches the input assembler, the
     // rasterizer and the pixel shader. Taken on the GPU, so the command lists the scene records on deferred contexts
@@ -127,6 +177,13 @@ private:
         ID3D11Query* stats[StatSlots]{};
         u8 stats_state[StatSlots]{}; // 0 none, 1 begun, 2 ended
         bool pending{};
+        bool detail{}; // the slots from FirstDetail on were written
+    };
+    // A slot's brackets of the frame being resolved, on the GPU's clock.
+    struct Spans
+    {
+        u64 t0[Pairs], t1[Pairs];
+        u32 n{};
     };
     struct StatSums
     {
@@ -135,6 +192,11 @@ private:
 
     // Resolve the oldest frame if its results are ready; returns without waiting otherwise.
     void Resolve(FrameQueries& f);
+    // The anatomy of a resolved frame that logged: every slot inside its parent, every parent's time no child covers.
+    void ResolveAnatomy(double to_ms);
+    // The lines after "[gpu]": [gpu.scene], [gpu.sun], [gpu.combine], [gpu.rt], [gpu.rest].
+    void LogAnatomy() const;
+    void Close();
 
     FrameQueries m_ring[RingSize];
     u32 m_write{};
@@ -144,9 +206,16 @@ private:
     mutable u32 m_sum_frames{};
     mutable StatSums m_stat_sum[StatSlots]{};
     mutable u32 m_stat_frames{};
+    Spans m_spans[Count]{};
+    // Sums over the logged frames since the last log line: a slot, a slot inside its parent, a parent's time no child
+    // covers, and the frame's time some slot covers.
+    mutable double m_det_sum[Count]{}, m_in_sum[Count]{}, m_rest_sum[Count]{}, m_named_sum{};
+    mutable u32 m_det_frames{};
     bool m_valid{};
     bool m_enabled{};
     bool m_in_frame{};
+    bool m_detail{}; // this frame writes the slots from FirstDetail on
+    bool m_frame_closed{}; // the Frame slot ended, the After slot runs until FramePresent
 };
 
 extern dx11GpuTimers GpuTimers;
@@ -155,9 +224,20 @@ extern dx11GpuTimers GpuTimers;
 class dx11GpuTimerScope
 {
     dx11GpuTimers::Slot m_slot;
+    bool m_on;
 
 public:
-    explicit dx11GpuTimerScope(dx11GpuTimers::Slot slot) : m_slot(slot) { GpuTimers.Begin(slot); }
-    ~dx11GpuTimerScope() { GpuTimers.End(m_slot); }
+    explicit dx11GpuTimerScope(dx11GpuTimers::Slot slot) : m_slot(slot), m_on(true) { GpuTimers.Begin(slot); }
+    // A bracket only where `on` holds: code shared by several views times one of them.
+    dx11GpuTimerScope(dx11GpuTimers::Slot slot, bool on) : m_slot(slot), m_on(on)
+    {
+        if (on)
+            GpuTimers.Begin(slot);
+    }
+    ~dx11GpuTimerScope()
+    {
+        if (m_on)
+            GpuTimers.End(m_slot);
+    }
 };
 } // namespace xray::render::RENDER_NAMESPACE

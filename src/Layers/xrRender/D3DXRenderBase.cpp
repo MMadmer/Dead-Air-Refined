@@ -390,10 +390,17 @@ void D3DXRenderBase::End()
     cleanup_contexts();
 
 #if RENDER == R_R4
-    // the game's frame under the pause menu ($user$game_frame), as it is about to be shown
-    da_menu_frame_capture();
-    // A frame nothing prepared (menu, loading screen) is shown without a generated one.
-    da_framegen_present();
+    {
+        dx11GpuTimerScope gpu_present_prep(dx11GpuTimers::PresentPrep);
+        // the game's frame under the pause menu ($user$game_frame), as it is about to be shown
+        da_menu_frame_capture();
+        // A frame nothing prepared (menu, loading screen) is shown without a generated one.
+        da_framegen_present();
+    }
+#endif
+#if defined(USE_DX11)
+    // The GPU timers' frame ends here when it logs its anatomy: the UI drawn after the render is in it.
+    GpuTimers.FramePresent();
 #endif
     HW.EndScene();
 #if RENDER == R_R4
