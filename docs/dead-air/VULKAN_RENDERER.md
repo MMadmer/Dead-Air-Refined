@@ -58,6 +58,14 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   object released while a command still names it is buried (`Device::Bury`): destroyed after the chunk handed
   over after its last Release, and only if no binding the thread made since holds it (D3D11 lets the engine
   release a view right after binding it; 1.6.9 QA: without that check the heap broke in the first frames).
+  A deferred context records at the moment of the call, so it reads the same versions the writer does: it
+  binds and maps a dynamic buffer through the writer's view (`Resource::Version(ahead)`), never through the
+  one the thread replays. The engine's shared vertex and index streams are mapped through the front and drawn
+  from deferred contexts too (the sun's accumulation is recorded into a cascade's context): bound through the
+  thread's view, the quad came from the version of before the last DISCARD until the thread caught up, and the
+  sun's light dropped out for two frames in ten (1.6.9 QA, `tools\qarame_flips.py`). A version such a context
+  makes itself is carried by its command list (`CommandList::renames`, `retired`): the thread takes it as its
+  own when the list executes, and what the list replaced is retired there, after the draws that read it.
   The engine's CPU/GPU throttle (`R_sync_point::Wait`) sleeps on the timeline semaphore (`xrvk::WaitQuery`)
   instead of polling GetData: a core spinning there took power that a laptop's GPU shares with the processor.
 - **State.** Dynamic rendering (a target change ends the rendering, clears fold into load operations),

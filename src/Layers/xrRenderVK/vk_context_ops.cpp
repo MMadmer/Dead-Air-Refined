@@ -459,6 +459,7 @@ Context::Context(Device* device, bool deferred, u32 index) : DeviceChild(device)
     upload.Init(&device->uploadPages);
     tracker.Init(this, deferred);
     dynamicHeap = new (std::nothrow) DynamicHeap(device);
+    listSerial = device->listSerials.fetch_add(1, std::memory_order_relaxed);
     annotation = new (std::nothrow) Annotation(this);
     VkCommandPoolCreateInfo info{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT | VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
@@ -483,6 +484,20 @@ Context::~Context()
     while (!sections.empty())
         RestoreSection();
     ReleaseBindings();
+    if (!renamed.empty() || !listRetired.empty())
+    {
+        // An open list nobody will finish.
+        std::vector<CommandList::Rename> renames;
+        std::vector<std::pair<DynamicHeap*, UploadAlloc>> retired;
+        try
+        {
+            HarvestVersions(renames, retired);
+        }
+        catch (const std::bad_alloc&)
+        {
+        }
+        DropListVersions(renames, retired);
+    }
     for (Query* q : endedQueries)
         q->Release();
     endedQueries.clear();
@@ -1326,8 +1341,10 @@ bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
 {
     const VkDeviceSize size = r->byteWidth;
     DynamicHeap* heap = c.dynamicHeap;
-    const DynamicVersion old = r->current;
-    const bool retireHere = heap && old.heap == heap;
+    DynamicVersion& view = c.Ahead() ? r->csCurrent : r->current;
+    const DynamicVersion old = view;
+    // A deferred context retires nothing while it records: its list does when it executes.
+    const bool retireHere = !c.IsDeferred() && heap && old.heap == heap;
     if (!heap || !heap->Allocate(size, out, retireHere ? &old.alloc : nullptr))
     {
         heap = nullptr;
@@ -1337,10 +1354,12 @@ bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
             return false;
     }
     const bool retired = heap && retireHere;
-    r->current.alloc = out;
-    r->current.heap = heap;
-    ++r->current.version;
-    if (!retired && old.heap && old.heap->Retire(old.alloc))
+    view.alloc = out;
+    view.heap = heap;
+    ++view.version;
+    if (c.IsDeferred())
+        c.NoteRename(r, old);
+    else if (!retired && old.heap && old.heap->Retire(old.alloc))
         delete old.heap;
     return true;
 }
@@ -1350,9 +1369,9 @@ HRESULT MapDynamicBuffer(Context& c, Resource* r, UINT sub, D3D11_MAP type, D3D1
     if (sub)
         return E_INVALIDARG;
     const u64 size = r->byteWidth;
-    if (type == D3D11_MAP_WRITE_NO_OVERWRITE && r->current.alloc.cpu)
+    if (const u8* cpu = r->Version(c.Ahead()).alloc.cpu; type == D3D11_MAP_WRITE_NO_OVERWRITE && cpu)
     {
-        FillMapped(mapped, r->current.alloc.cpu, size, size);
+        FillMapped(mapped, const_cast<u8*>(cpu), size, size);
         return S_OK;
     }
     if (type != D3D11_MAP_WRITE_DISCARD && type != D3D11_MAP_WRITE_NO_OVERWRITE)
@@ -1540,9 +1559,10 @@ struct BufferBytes
     VkDeviceSize offset = 0;
 };
 
-BufferBytes BytesOf(Resource* r)
+BufferBytes BytesOf(const Context& c, Resource* r)
 {
-    return {r->BufferHandle(), r->BufferBase()};
+    const bool ahead = c.Ahead();
+    return {r->BufferHandle(ahead), r->BufferBase(ahead)};
 }
 
 // Copies go outside a rendering, after the clears they may depend on.
@@ -1571,8 +1591,8 @@ void CopyBufferBytes(Context& c, Resource* d, VkDeviceSize dstOffset, Resource* 
         Once("~ a GPU copy into a dynamic or constant buffer was skipped");
         return;
     }
-    const BufferBytes src = BytesOf(s);
-    const BufferBytes dst = BytesOf(d);
+    const BufferBytes src = BytesOf(c, s);
+    const BufferBytes dst = BytesOf(c, d);
     if (!src.buffer || !dst.buffer)
         return;
     c.RequireBuffer(s, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
@@ -1841,7 +1861,7 @@ void Context::UploadBuffer(Resource* d, VkDeviceSize from, VkDeviceSize size, co
     d->gpuWritten = true;
     RequireBuffer(d, VK_PIPELINE_STAGE_2_COPY_BIT | VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     FlushBarriers();
-    const BufferBytes bytes = BytesOf(d);
+    const BufferBytes bytes = BytesOf(*this, d);
     const VkBufferCopy region{staging.offset, bytes.offset + from, size};
     g_vk.vkCmdCopyBuffer(m_cmd, staging.buffer, bytes.buffer, 1, &region);
     NoteWrite(*this);
@@ -1865,6 +1885,48 @@ void Context::SetVersion(Resource* r, const UploadAlloc& alloc, DynamicHeap* hea
         if (old.heap->Retire(old.alloc))
             delete old.heap;
     }
+}
+
+void Context::NoteRename(Resource* r, const DynamicVersion& old)
+{
+    try
+    {
+        // Ahead of the recording thread the version the list found is still that thread's until the list executes
+        // (SetVersion retires it there). A version the list made itself has no reader but the list.
+        if (Ahead() && r->csRenamedIn != listSerial)
+        {
+            renamed.push_back(r);
+            ComOf(r)->AddRef();
+            r->csRenamedIn = listSerial;
+        }
+        else if (old.heap)
+            listRetired.push_back({old.heap, old.alloc});
+    }
+    catch (const std::bad_alloc&)
+    {
+        // The old version is lost to its heap; nothing reads freed memory.
+    }
+}
+
+void Context::HarvestVersions(std::vector<CommandList::Rename>& renames,
+    std::vector<std::pair<DynamicHeap*, UploadAlloc>>& retired)
+{
+    // A buffer two contexts renamed in turn is listed twice: one entry takes its last version.
+    std::sort(renamed.begin(), renamed.end());
+    Resource* last = nullptr;
+    for (Resource* r : renamed)
+    {
+        if (r == last)
+        {
+            ReleaseResource(r);
+            continue;
+        }
+        last = r;
+        renames.push_back({r, r->csCurrent.alloc, r->csCurrent.heap});
+    }
+    renamed.clear();
+    retired.swap(listRetired);
+    listSerial = m_device->listSerials.fetch_add(1, std::memory_order_relaxed);
 }
 
 void Context::FlushRetired()
@@ -1921,7 +1983,7 @@ void STDMETHODCALLTYPE Context::UpdateSubresource(ID3D11Resource* dst, UINT dstS
                 // vkCmdUpdateBuffer runs at the clear stage, the staged copy at the copy stage.
                 RequireBuffer(d, VK_PIPELINE_STAGE_2_COPY_BIT | VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
                 FlushBarriers();
-                const BufferBytes bytes = BytesOf(d);
+                const BufferBytes bytes = BytesOf(*this, d);
                 g_vk.vkCmdUpdateBuffer(m_cmd, bytes.buffer, bytes.offset + from, size, data);
                 NoteWrite(*this);
                 return;
@@ -2072,7 +2134,8 @@ void ClearUav(Context& c, ID3D11UnorderedAccessView* uav, const UINT* uints, con
         c.RequireBuffer(r, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
         c.FlushBarriers();
         const u32 pattern = uints ? uints[0] : std::bit_cast<u32>(floats[0]);
-        g_vk.vkCmdFillBuffer(cmd, r->BufferHandle(), r->BufferBase() + v->bufferOffset, v->bufferRange, pattern);
+        const bool ahead = c.Ahead();
+        g_vk.vkCmdFillBuffer(cmd, r->BufferHandle(ahead), r->BufferBase(ahead) + v->bufferOffset, v->bufferRange, pattern);
         NoteWrite(c);
         return;
     }
@@ -2397,6 +2460,21 @@ void STDMETHODCALLTYPE Context::ExecuteCommandList(ID3D11CommandList* list, BOOL
     try
     {
         auto* cl = static_cast<CommandList*>(list);
+        // The versions the list made are this context's from here on; the ones it replaced were read by its
+        // commands last, which run in this frame.
+        for (const CommandList::Rename& e : cl->renames)
+        {
+            SetVersion(e.resource, e.alloc, e.heap);
+            ReleaseResource(e.resource);
+        }
+        cl->renames.clear();
+        if (!cl->retired.empty())
+        {
+            retiring.insert(retiring.end(), cl->retired.begin(), cl->retired.end());
+            cl->retired.clear();
+            if (!m_device->stream)
+                FlushRetired();
+        }
         if (cl->buffers.empty())
             Once("~ a command list was executed twice; the repeat is skipped");
         else if (Cmd())
@@ -2496,6 +2574,7 @@ HRESULT STDMETHODCALLTYPE Context::FinishCommandList(BOOL restoreState, ID3D11Co
         tracker.Harvest(cl->requirements);
         cl->pendingReadback.swap(pendingReadback);
         cl->writtenBuffers.swap(writtenBuffers);
+        HarvestVersions(cl->renames, cl->retired);
         cl->recordedBy = this;
         AddRef();
         if (!restoreState)

@@ -1902,6 +1902,7 @@ void CommandList::Destroy()
             recordedBy->ReturnBuffers(buffers, 0);
         buffers.clear();
     }
+    DropListVersions(renames, retired);
     // Its staging copies never ran: the references taken when they were recorded go too.
     ReleaseStagingReferences(pendingReadback);
     for (Query* q : endedQueries)
@@ -1910,6 +1911,29 @@ void CommandList::Destroy()
     if (recordedBy)
         recordedBy->Release();
     delete this;
+}
+
+void DropListVersions(std::vector<CommandList::Rename>& renames,
+    std::vector<std::pair<DynamicHeap*, UploadAlloc>>& retired)
+{
+    for (const CommandList::Rename& e : renames)
+    {
+        Resource* r = e.resource;
+        const DynamicVersion old = r->current;
+        r->current.alloc = e.alloc;
+        r->current.heap = e.heap;
+        ++r->current.version;
+        if (old.heap && old.heap->Retire(old.alloc))
+            delete old.heap;
+        static_cast<Buffer*>(r)->Release();
+    }
+    renames.clear();
+    for (const auto& [heap, alloc] : retired)
+    {
+        if (heap->Retire(alloc))
+            delete heap;
+    }
+    retired.clear();
 }
 
 void ReleaseStagingReferences(std::vector<Resource*>& resources)

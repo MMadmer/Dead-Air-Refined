@@ -721,6 +721,8 @@ public:
     DynamicVersion current;
     // The version the writer of the command stream mapped last (the recording thread takes it in order).
     DynamicVersion csCurrent;
+    // The command list (its serial) that renamed the buffer last while the writer was ahead of the recording thread.
+    u64 csRenamedIn = 0;
     // The stream position of the writer's last copy into this staging resource.
     u64 csWritePosition = 0;
 
@@ -747,8 +749,12 @@ public:
     bool IsImage() const { return !IsBuffer(); }
     // Dynamic and renamed buffers: their bytes are the current upload version.
     bool Versioned() const { return usage == D3D11_USAGE_DYNAMIC || renamed; }
-    VkBuffer BufferHandle() const { return Versioned() ? current.alloc.buffer : buffer; }
-    VkDeviceSize BufferBase() const { return Versioned() ? current.alloc.offset : bufferOffset; }
+    // The version a context binds. The recording thread takes the writer's versions in order (`current`); a
+    // context that records while the writer is ahead of that thread binds what was mapped last (`csCurrent`):
+    // what it draws from the engine's shared streams was written a moment ago through the writer.
+    const DynamicVersion& Version(bool ahead) const { return ahead ? csCurrent : current; }
+    VkBuffer BufferHandle(bool ahead) const { return Versioned() ? Version(ahead).alloc.buffer : buffer; }
+    VkDeviceSize BufferBase(bool ahead) const { return Versioned() ? Version(ahead).alloc.offset : bufferOffset; }
 
     u64 id = 0; // unique, never reused (keys descriptor caches)
     virtual ~Resource();
@@ -1275,6 +1281,17 @@ public:
     std::vector<Resource*> pendingReadback; // staging copies recorded in the list
     // Buffers the list wrote (the immediate context orders their next use after the list).
     std::vector<Resource*> writtenBuffers;
+    // The versions of dynamic buffers the list made. Recorded ahead of the recording thread, the last version of
+    // each buffer becomes that thread's when the list executes (AddRef'd); the versions the list replaced are
+    // retired at its execution, in the frame whose commands read them last.
+    struct Rename
+    {
+        Resource* resource;
+        UploadAlloc alloc;
+        DynamicHeap* heap;
+    };
+    std::vector<Rename> renames;
+    std::vector<std::pair<DynamicHeap*, UploadAlloc>> retired;
     explicit CommandList(Device* device) : DeviceChild(device) {}
 
 protected:
@@ -1282,6 +1299,9 @@ protected:
 };
 
 void ReleaseStagingReferences(std::vector<Resource*>& resources);
+// The versions of a list that will not execute: the last ones stay the buffers', the replaced ones are retired.
+void DropListVersions(std::vector<CommandList::Rename>& renames,
+    std::vector<std::pair<DynamicHeap*, UploadAlloc>>& retired);
 
 // ============================================================================================
 // Context (vk_context_state.cpp + vk_context_ops.cpp)
@@ -1630,6 +1650,16 @@ public:
     void SetVersion(Resource* r, const UploadAlloc& alloc, DynamicHeap* heap);
     void FlushRetired();
     std::vector<std::pair<DynamicHeap*, UploadAlloc>> retiring;
+    // A deferred context that records while the writer is ahead of the recording thread.
+    bool Ahead() const;
+    // A deferred context made a version of `r` in place of `old`: its list carries what follows from it.
+    void NoteRename(Resource* r, const DynamicVersion& old);
+    // The versions the open list made and replaced, handed to the list (FinishCommandList).
+    void HarvestVersions(std::vector<CommandList::Rename>& renames,
+        std::vector<std::pair<DynamicHeap*, UploadAlloc>>& retired);
+    std::vector<Resource*> renamed;                                    // AddRef'd, renamed ahead in the open list
+    std::vector<std::pair<DynamicHeap*, UploadAlloc>> listRetired;     // versions the open list replaced
+    u64 listSerial = 0;
     struct SavedSection
     {
         ID3D11ComputeShader* shader = nullptr;
@@ -1914,6 +1944,7 @@ public:
         u64 busyNs = 0, idleNs[kPlaces]{}, gapsOver100us[kPlaces]{}, maxGapNs = 0;
     } probes;
     Context* immediate = nullptr;
+    std::atomic<u64> listSerials{1};
     // The recording thread and the immediate context the engine holds while it runs (both null without it).
     CommandStream* stream = nullptr;
     FrontContext* front = nullptr;
@@ -2149,6 +2180,11 @@ namespace xrvk
 inline u64 Device::RecordFrame() const
 {
     return stream && !stream->OnRecordingThread() ? stream->Frame() : frame.load(std::memory_order_acquire);
+}
+
+inline bool Context::Ahead() const
+{
+    return m_deferred && m_device->stream;
 }
 
 inline CommandStream* Device::Ahead() const

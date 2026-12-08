@@ -358,6 +358,7 @@ VkImageLayout SrvLayout(Context& c, Resource* r)
 void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, ID3D11UnorderedAccessView* const* uavs, SetWriter& w)
 {
     Device* dev = c.device();
+    const bool ahead = c.Ahead();
     const NullResources& nulls = dev->nulls;
     const bool nullOk = dev->nullDescriptor;
     w.count = 0;
@@ -375,12 +376,12 @@ void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, ID3D11Unord
             case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC:
             {
                 Resource* r = b.cls == kClassCB && sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-                VkBuffer buffer = r ? r->BufferHandle() : VK_NULL_HANDLE;
+                VkBuffer buffer = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
                 if (buffer)
                 {
                     const VkDeviceSize range = (std::min)(VkDeviceSize(r->byteWidth), VkDeviceSize(dev->limits.maxUniformBufferRange));
                     d.buffer = {buffer, 0, range};
-                    w.offsets[w.offsetCount++] = u32(r->BufferBase());
+                    w.offsets[w.offsetCount++] = u32(r->BufferBase(ahead));
                     sb.cbAppliedBuffer[slot] = buffer;
                     sb.cbAppliedRange[slot] = range;
                 }
@@ -456,7 +457,7 @@ void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, ID3D11Unord
                 if (v && v->resource->IsBuffer())
                 {
                     Resource* r = v->resource;
-                    d.buffer = {r->BufferHandle(), r->BufferBase() + v->bufferOffset, v->bufferRange};
+                    d.buffer = {r->BufferHandle(ahead), r->BufferBase(ahead) + v->bufferOffset, v->bufferRange};
                 }
                 else
                     d.buffer = {nullOk ? VK_NULL_HANDLE : nulls.buffer, 0, nullOk ? VK_WHOLE_SIZE : 64 * 1024};
@@ -506,7 +507,7 @@ VkDescriptorSet WriteSet(Context& c, const SetLayout* layout, SetWriter& w)
 }
 
 // Whether a stage's constant buffers moved: a new buffer means a new set, a new offset only a rebind.
-void CheckConstantBuffers(StageBindings& sb)
+void CheckConstantBuffers(StageBindings& sb, bool ahead)
 {
     if (!sb.shader || sb.dirty)
         return;
@@ -514,7 +515,7 @@ void CheckConstantBuffers(StageBindings& sb)
     {
         const u32 slot = u32(std::countr_zero(m));
         Resource* r = sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-        const VkBuffer buffer = r ? r->BufferHandle() : VK_NULL_HANDLE;
+        const VkBuffer buffer = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
         if (buffer != sb.cbAppliedBuffer[slot])
         {
             sb.dirty = true;
@@ -695,6 +696,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
 {
     if (m_device->lost)
         return false;
+    const bool ahead = Ahead();
     ++workSinceSubmit;
     StageBindings& vsb = stages[u32(Stage::VS)];
     Shader* vs = vsb.shader;
@@ -1186,8 +1188,8 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         {
             const VertexBufferBinding& vb = vbs[i];
             Resource* r = vb.buffer ? AsResource(vb.buffer) : nullptr;
-            buffers[i] = r ? r->BufferHandle() : VK_NULL_HANDLE;
-            offsets[i] = r ? r->BufferBase() + vb.offset : 0;
+            buffers[i] = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
+            offsets[i] = r ? r->BufferBase(ahead) + vb.offset : 0;
             strides[i] = vb.stride;
             if (!buffers[i])
             {
@@ -1214,8 +1216,8 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
                 Once("~ an indexed draw without an index buffer was skipped");
                 return false;
             }
-            const VkBuffer buffer = r->BufferHandle();
-            const VkDeviceSize offset = r->BufferBase() + indexOffset;
+            const VkBuffer buffer = r->BufferHandle(ahead);
+            const VkDeviceSize offset = r->BufferBase(ahead) + indexOffset;
             if (applied.ibDirty || buffer != applied.ibBuffer || offset != applied.ibOffset)
             {
                 g_vk.vkCmdBindIndexBuffer(m_cmd, buffer, offset,
@@ -1245,7 +1247,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
             }
             continue;
         }
-        CheckConstantBuffers(sb);
+        CheckConstantBuffers(sb, ahead);
         if (sb.dirty || !applied.setsBound)
         {
             SetWriter w;
@@ -1275,7 +1277,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
                 {
                     const u32 slot = b.slot + e;
                     Resource* r = b.cls == kClassCB && sb.cb[slot] ? AsResource(sb.cb[slot]) : nullptr;
-                    const u32 offset = r ? u32(r->BufferBase()) : 0;
+                    const u32 offset = r ? u32(r->BufferBase(ahead)) : 0;
                     moved |= offset != sb.dynamicOffsets[n];
                     sb.dynamicOffsets[n] = offset;
                 }
@@ -1321,6 +1323,7 @@ bool Context::PrepareDispatch()
 {
     if (m_device->lost)
         return false;
+    const bool ahead = Ahead();
     ++workSinceSubmit;
     StageBindings& sb = stages[u32(Stage::CS)];
     Shader* cs = sb.shader;
@@ -1389,7 +1392,7 @@ bool Context::PrepareDispatch()
             applied.computePushDirty = true;
         }
     }
-    CheckConstantBuffers(sb);
+    CheckConstantBuffers(sb, ahead);
     bool bind = !applied.computeSetBound;
     if (sb.dirty || !applied.computeSetBound)
     {
@@ -1415,7 +1418,7 @@ bool Context::PrepareDispatch()
             for (u32 e = 0; e < b.count; ++e, ++n)
             {
                 Resource* r = b.cls == kClassCB && sb.cb[b.slot + e] ? AsResource(sb.cb[b.slot + e]) : nullptr;
-                const u32 offset = r ? u32(r->BufferBase()) : 0;
+                const u32 offset = r ? u32(r->BufferBase(ahead)) : 0;
                 bind |= offset != sb.dynamicOffsets[n];
                 sb.dynamicOffsets[n] = offset;
             }
@@ -1499,11 +1502,12 @@ bool ArgumentBuffer(Context& c, ID3D11Buffer* args, UINT offset, UINT bytes, VkB
 {
     if (!args)
         return false;
+    const bool ahead = c.Ahead();
     Resource* r = AsResource(args);
     if (u64(offset) + bytes > r->byteWidth || (offset & 3))
         return false;
-    buffer = r->BufferHandle();
-    at = r->BufferBase() + offset;
+    buffer = r->BufferHandle(ahead);
+    at = r->BufferBase(ahead) + offset;
     if (r->gpuWritten)
         c.RequireBuffer(r, VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT, VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT);
     return buffer != VK_NULL_HANDLE;
