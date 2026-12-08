@@ -13,8 +13,6 @@
 
 #if defined(XR_D3D12)
 #include "Layers/xrRenderDX12/d12_api.h"
-#elif defined(XR_VULKAN)
-#include "Layers/xrRenderVK/vk_api.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE

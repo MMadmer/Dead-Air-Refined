@@ -7,8 +7,6 @@
 
 #if defined(XR_D3D12)
 #include "Layers/xrRenderDX12/d12_api.h"
-#elif defined(XR_VULKAN)
-#include "Layers/xrRenderVK/vk_api.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -42,8 +40,6 @@ public:
     // (renderer destroy) and destroys it only with the device - a static object.
 #if defined(XR_D3D12)
     virtual xrd3d12::SwapChainProvider* Provider() = 0;
-#elif defined(XR_VULKAN)
-    virtual xrvk::SwapChainProvider* Provider() = 0;
 #endif
     // generated = frames generated per rendered frame (1 = 2x, 2 = 3x, 3 = 4x). Called after the
     // swap chain runs through Provider(), and again after Shutdown on every renderer reset (a new

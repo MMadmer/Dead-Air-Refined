@@ -128,9 +128,10 @@ container, DXC arguments, the SPIR-V reader and the renumbering), `vk_api.h` (th
    indices, the compute group size, the abilities the module declares. No external library:
    the reader of `vk_spirv.cpp` is the starting point.
 3. `gvk_shader_compile`: DXC through `dxcapi.h` in this one file, `dxcompiler.dll` loaded on the
-   first compile. Arguments: the present ones, minus the DXIL twin, plus register shifts per
-   class equal to the class bases of the layer and `-fvk-auto-shift-bindings`, so that the
-   binding DXC writes is the class base plus the register and no renumbering pass is needed.
+   first compile. Arguments: the present ones, minus the DXIL twin, with the register classes
+   shifted apart and every binding preserved; the module's bindings are then assigned by the
+   library itself as the class base plus the register (`SHADERS.md` section 2: DXC's automatic
+   shift follows no class order and is not used), so no renumbering pass is needed at run time.
    Prove on ten shaders of different kinds that the module's bindings equal what the present
    renumbering produces; if DXC's automatic registers differ from the DXIL twin's, that is fine
    as long as the reflection reports what the module holds.
@@ -415,5 +416,10 @@ ranked; the architect fixes them and proves each with a targeted check. No secon
 | Light flips on Vulkan | done | 87d3037f0 | frame flips tool, stand |
 | Fire on Vulkan (rate image reached the simulation) | done | 89c8f4dc6 | volume dumps: projection reads `p[x+1]-p[x-1]`; picture against DirectX 11 |
 | Inventory | done | (with the plan) | `INVENTORY.md` |
-| P0, S1, I1, M0 | handed out |  |  |
-| F1, A1, S2, I2, M1, E1, P1-P6, B1, B2, C1 | waiting |  |  |
+| P0 frame anatomy | done | b365a5be5 | named 99.8 % of the frame on both interfaces; `ARCHITECTURE.md` section 11 |
+| M0 math header | done | b365a5be5 | `simd_check`: 38 functions bit-exact |
+| I1 image library | done | (with the fork) | `image_check`: 18,495 compared, 0 different |
+| S1 shader front | done | (with the fork) | `pack_convert --check-only`: 782 shaders, 0 unexplained; `--prove-all`: 2,466 resources, 0 differ |
+| Speed design | done | (with the fork) | `PERF_DESIGN.md` |
+| F1 the fork | done | (with the fork) | gate 5 PASS against three references of the build before it; the frozen renderers' units unchanged |
+| A1, S2, I2, M1, E1, P1-P6, B1, B2, C1 | waiting |  |  |

@@ -14,8 +14,6 @@
 #include "da_xess.h"
 #if defined(XR_D3D12)
 #include "Layers/xrRenderDX12/d12_api.h"
-#elif defined(XR_VULKAN)
-#include "Layers/xrRenderVK/vk_api.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -25,9 +23,6 @@ namespace
 #if defined(XR_D3D12)
 constexpr u32 kXessApi = 12;
 constexpr pcstr kXessName = "XeSS (DX12)";
-#elif defined(XR_VULKAN)
-constexpr u32 kXessApi = 13;
-constexpr pcstr kXessName = "XeSS (Vulkan)";
 #else
 constexpr u32 kXessApi = 11;
 constexpr pcstr kXessName = "XeSS (DX11)";
@@ -46,13 +41,6 @@ xess_context_handle_t xess_create(const DaXess& xess, bool quiet)
 #if defined(XR_D3D12)
     if (ID3D12Device* device = HW.pDevice ? xrd3d12::NativeDevice(HW.pDevice) : nullptr)
         result = xess.CreateContext(device, &context);
-#elif defined(XR_VULKAN)
-    xrvk::NativeDeviceInfo device;
-    if (HW.pDevice && da_xess_vk_device_ready() && xrvk::GetNativeDevice(HW.pDevice, device, nullptr))
-    {
-        result = xess.CreateContext(static_cast<VkInstance>(device.instance),
-            static_cast<VkPhysicalDevice>(device.physicalDevice), static_cast<VkDevice>(device.device), &context);
-    }
 #else
     if (HW.pDevice)
         result = xess.CreateContext(HW.pDevice, &context);
@@ -115,8 +103,6 @@ public:
         constexpr uint32_t flags = XESS_INIT_FLAG_LDR_INPUT_COLOR | XESS_INIT_FLAG_RESPONSIVE_PIXEL_MASK;
 #if defined(XR_D3D12)
         xess_d3d12_init_params_t init{};
-#elif defined(XR_VULKAN)
-        xess_vk_init_params_t init{};
 #else
         xess_d3d11_init_params_t init{};
 #endif
@@ -151,8 +137,6 @@ public:
         {
 #if defined(XR_D3D12)
             xrd3d12::Flush(imm, true);
-#elif defined(XR_VULKAN)
-            xrvk::Flush(imm, true);
 #else
             imm->Flush();
 #endif
@@ -220,43 +204,6 @@ public:
         p.pVelocityTexture = velocity;
         p.pResponsivePixelMaskTexture = reactive;
         p.pOutputTexture = output;
-#elif defined(XR_VULKAN)
-        // The inputs in SHADER_READ_ONLY_OPTIMAL, the output in GENERAL, as XeSS expects them.
-        xrvk::NativeImage color, depth, velocity, reactive, output;
-        if (!xrvk::PrepareNativeImage(imm, frame.color, false, color) ||
-            !xrvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
-            !xrvk::PrepareNativeImage(imm, frame.output, true, output))
-            return false;
-        if (frame.velocity && !xrvk::PrepareNativeImage(imm, frame.velocity, false, velocity))
-            return false;
-        if (frame.reactive && !xrvk::PrepareNativeImage(imm, frame.reactive, false, reactive))
-            return false;
-        if (!(output.usage & VK_IMAGE_USAGE_STORAGE_BIT))
-        {
-            Msg("! [XeSS] the output target has no storage usage");
-            return false;
-        }
-        const auto view = [](const xrvk::NativeImage& image, VkImageAspectFlags aspect) {
-            xess_vk_image_view_info info{};
-            if (!image.image)
-                return info;
-            info.imageView = static_cast<VkImageView>(image.view);
-            info.image = static_cast<VkImage>(image.image);
-            info.subresourceRange = { aspect, 0, 1, 0, 1 };
-            info.format = VkFormat(image.format);
-            info.width = image.width;
-            info.height = image.height;
-            return info;
-        };
-        void* command = xrvk::BeginNative(imm);
-        if (!command)
-            return false;
-        xess_vk_execute_params_t p{};
-        p.colorTexture = view(color, VK_IMAGE_ASPECT_COLOR_BIT);
-        p.depthTexture = view(depth, VK_IMAGE_ASPECT_DEPTH_BIT);
-        p.velocityTexture = view(velocity, VK_IMAGE_ASPECT_COLOR_BIT);
-        p.responsivePixelMaskTexture = view(reactive, VK_IMAGE_ASPECT_COLOR_BIT);
-        p.outputTexture = view(output, VK_IMAGE_ASPECT_COLOR_BIT);
 #else
         xess_d3d11_execute_params_t p{};
         p.pColorTexture = frame.color;
@@ -275,10 +222,6 @@ public:
         result = xess->Execute(m_context, list, &p);
         // XeSS set its own heaps, root signature and pipeline: the layer re-applies the engine's.
         xrd3d12::EndNative(imm);
-#elif defined(XR_VULKAN)
-        result = xess->Execute(m_context, static_cast<VkCommandBuffer>(command), &p);
-        // XeSS bound its own pipelines and descriptor sets: the layer applies the engine's again.
-        xrvk::EndNative(imm);
 #else
         UNUSED(imm);
         result = xess->Execute(m_context, &p);

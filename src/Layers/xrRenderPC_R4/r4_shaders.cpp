@@ -302,11 +302,7 @@ static void shader_pack_path(string_path& out, pcstr relative)
 }
 
 #ifdef XR_NATIVE
-#ifdef XR_VULKAN
-constexpr char k_native_cache_root[] = "r6_spirv";
-#else
 constexpr char k_native_cache_root[] = "r5_dxil";
-#endif
 // An engine shader through DXC with its r5_dxil cache (dxc.md 3.3, 3.5); on Vulkan a container of DXIL and
 // SPIR-V in r6_spirv.
 static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader* fs, u32 fileCrc, pcstr entry,
@@ -713,8 +709,6 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     }
 #if defined(XR_D3D12)
     renderer = "r5" DELIMITER;
-#elif defined(XR_VULKAN)
-    renderer = "r6" DELIMITER;
 #endif
 
     string_path filename;
@@ -736,16 +730,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     getFileCrc32(fs, shadersFolder, fileCrc);
     fs->seek(0);
 
-#if defined(XR_VULKAN)
-    // Vulkan runs SPIR-V only: every shader is DXC's, there is no FXC to fall back to.
-    if (!da_dxc_active())
-    {
-        Msg("! %s: the Vulkan renderer compiles shaders only through DXC, which is not available", filename);
-        return E_FAIL;
-    }
-    return compile_dxil(name, extension, sh_name.c_str(), fs, fileCrc, pFunctionName, pTarget, options.data(), o.disasm,
-        result);
-#elif defined(XR_D3D12)
+#if defined(XR_D3D12)
     // DXC for every engine shader but a DXBC twin (RSC_FXC). One DXC cannot build goes to FXC below and
     // its passes get DXBC twins (UnifyShaderFormats); mesh and amplification shaders have only DXC.
     const bool mesh_stage = (pTarget[0] == 'm' || pTarget[0] == 'a') && pTarget[1] == 's';
@@ -763,7 +748,6 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         return E_FAIL;
     }
 #endif
-#ifndef XR_VULKAN
     Flags &= ~RSC_FXC;
 
     // The player's cache first, the release's pack where it has nothing valid.
@@ -862,6 +846,5 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     }
 
     return _result;
-#endif
 }
 } // namespace xray::render::RENDER_NAMESPACE

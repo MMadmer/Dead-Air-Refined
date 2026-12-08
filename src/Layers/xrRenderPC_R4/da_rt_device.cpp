@@ -27,16 +27,6 @@ struct DaRtDevice
     // Stand in for the table SRVs and the raw UAV a pass does not use (root descriptors are never null).
     ID3D12Resource* empty_table{};
     ID3D12Resource* empty_uav{};
-#elif defined(XR_VULKAN)
-    // The root signature's static samplers and constant buffer, as D3D11 objects of the layer.
-    ID3D11SamplerState* samplers[4]{};
-    ID3D11Buffer* constants{};
-    // Bound where a pass has no scene: a built top level without instances (every ray misses).
-    DaRtAccel* empty_tlas{};
-    ID3D11ShaderResourceView* empty_scene{};
-    // Read where a pass has no table, written where it has no raw output (zeros).
-    DaRtBuffer* empty_table{};
-    DaRtBuffer* empty_uav{};
 #endif
 #if defined(DA_RT_LANE)
     struct Pipeline
@@ -130,63 +120,6 @@ ID3D12RootSignature* da_rt_create_root_signature()
     desc.Desc_1_1.NumStaticSamplers = UINT(std::size(samplers));
     desc.Desc_1_1.pStaticSamplers = samplers;
     return xrd3d12::RootSignature(HW.pDevice, desc, L"rt passes");
-}
-#elif defined(XR_VULKAN)
-// The root signature's static samplers (rt/rt_common.hlsli s0-s3), the constants' buffer, the empty
-// scene and the stand-ins.
-bool da_rt_create_bindings()
-{
-    D3D11_SAMPLER_DESC s{};
-    s.MipLODBias = 0.f;
-    s.MaxAnisotropy = 1;
-    s.ComparisonFunc = D3D11_COMPARISON_NEVER;
-    s.BorderColor[0] = s.BorderColor[1] = s.BorderColor[2] = s.BorderColor[3] = 1.f;
-    s.MinLOD = 0.f;
-    s.MaxLOD = D3D11_FLOAT32_MAX;
-    const auto sampler = [&](u32 reg, D3D11_FILTER filter, D3D11_TEXTURE_ADDRESS_MODE address, u32 anisotropy,
-                             D3D11_COMPARISON_FUNC compare) {
-        s.Filter = filter;
-        s.AddressU = s.AddressV = s.AddressW = address;
-        s.MaxAnisotropy = anisotropy;
-        s.ComparisonFunc = compare;
-        return SUCCEEDED(HW.pDevice->CreateSamplerState(&s, &g_rt_device.samplers[reg]));
-    };
-    if (!sampler(0, D3D11_FILTER_ANISOTROPIC, D3D11_TEXTURE_ADDRESS_WRAP, 4, D3D11_COMPARISON_NEVER) ||
-        !sampler(1, D3D11_FILTER_MIN_MAG_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, 1, D3D11_COMPARISON_NEVER) ||
-        !sampler(2, D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_TEXTURE_ADDRESS_CLAMP, 1, D3D11_COMPARISON_NEVER) ||
-        !sampler(3, D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, 1,
-            D3D11_COMPARISON_LESS_EQUAL))
-        return false;
-    D3D11_BUFFER_DESC cb{};
-    cb.ByteWidth = da_rt_max_constants;
-    cb.Usage = D3D11_USAGE_DYNAMIC;
-    cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-    cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    if (FAILED(HW.pDevice->CreateBuffer(&cb, nullptr, &g_rt_device.constants)))
-        return false;
-    // 4 KB of zeros: a table a pass does not read, a raw output it does not write.
-    g_rt_device.empty_table = da_rt_buffer_create(4096, "rt empty table");
-    g_rt_device.empty_uav = da_rt_buffer_create(4096, "rt empty raw output");
-    DaRtSizes sizes;
-    if (!g_rt_device.empty_table || !g_rt_device.empty_uav || !da_rt_sizes(nullptr, 0, DaRtBuildFastTrace, sizes) ||
-        !(g_rt_device.empty_tlas = da_rt_accel_create(sizes.result, true, "rt empty scene")) ||
-        !(g_rt_device.empty_scene = da_rt_accel_view(g_rt_device.empty_tlas)))
-        return false;
-    DaRtBuffer* scratch = da_rt_buffer_create(std::max<u64>(sizes.build, 256), "rt empty scene scratch");
-    if (!scratch)
-        return false;
-    {
-        DaRtSection section;
-        DaRtBuild build;
-        build.dst = g_rt_device.empty_tlas;
-        build.instances = da_rt_address(g_rt_device.empty_table);
-        build.flags = DaRtBuildFastTrace;
-        build.scratch = da_rt_address(scratch);
-        section.build(build);
-        section.accel_barrier();
-    }
-    da_rt_release(scratch);
-    return true;
 }
 #endif
 
@@ -436,75 +369,6 @@ void DaRtSection::uav_barrier(ID3D11Resource* resource)
     if (m_open)
         xrd3d12::UavBarrier(m_context, resource);
 }
-#elif defined(XR_VULKAN)
-DaRtSection::DaRtSection()
-{
-    m_context = HW.get_context(CHW::IMM_CTX_ID);
-    if (!g_rt_device.constants || !m_context)
-        return;
-    m_open = true;
-    // The layer keeps the compute bindings and the targets until the section closes: reading them back here would
-    // wait for its recording thread every frame.
-    xrvk::SaveComputeSection(m_context, da_rt_max_inputs + 1, da_rt_max_outputs);
-    m_context->CSSetSamplers(0, 4, g_rt_device.samplers);
-    // The passes read the depth and targets the frame still has bound for output: D3D11 would read such an input as
-    // null (the native DX12 section never sees the rule). The outputs come back when the section closes.
-    m_context->OMSetRenderTargets(0, nullptr, nullptr);
-}
-
-DaRtSection::~DaRtSection()
-{
-    if (m_open)
-        xrvk::RestoreComputeSection(m_context);
-}
-
-bool DaRtSection::dispatch(const DaRtDispatch& d)
-{
-    if (!m_open || !d.pipeline || d.input_count > da_rt_max_inputs || d.output_count > da_rt_max_outputs ||
-        d.constants_size > da_rt_max_constants)
-        return false;
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(m_context->Map(g_rt_device.constants, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
-        return false;
-    const u32 constants_size = (std::max(d.constants_size, 16u) + 255u) & ~255u;
-    std::memset(mapped.pData, 0, constants_size);
-    if (d.constants_size)
-        std::memcpy(mapped.pData, d.constants, d.constants_size);
-    m_context->Unmap(g_rt_device.constants, 0);
-
-    // Outputs before inputs (D3D11 unbinds the input of a resource bound as an output); the scene
-    // follows the inputs at t16 (rt/rt_common.hlsli).
-    ID3D11UnorderedAccessView* outputs[da_rt_max_outputs]{};
-    for (u32 i = 0; i < d.output_count; ++i)
-        outputs[i] = d.outputs[i];
-    ID3D11ShaderResourceView* inputs[da_rt_max_inputs + 1]{};
-    for (u32 i = 0; i < d.input_count; ++i)
-        inputs[i] = d.inputs[i];
-    inputs[da_rt_max_inputs] = d.scene ? d.scene : g_rt_device.empty_scene;
-    // The tables and the raw output by address (the push constants of rt/rt_common.hlsli).
-    struct
-    {
-        DaRtAddress tables[da_rt_max_tables];
-        DaRtAddress raw_output;
-    } push;
-    const DaRtAddress empty = da_rt_address(g_rt_device.empty_table);
-    for (u32 i = 0; i < da_rt_max_tables; ++i)
-        push.tables[i] = d.tables[i] ? d.tables[i] : empty;
-    push.raw_output = d.raw_output ? d.raw_output : da_rt_address(g_rt_device.empty_uav);
-    m_context->CSSetShader(d.pipeline, nullptr, 0);
-    m_context->CSSetConstantBuffers(0, 1, &g_rt_device.constants);
-    m_context->CSSetUnorderedAccessViews(0, da_rt_max_outputs, outputs, nullptr);
-    m_context->CSSetShaderResources(0, da_rt_max_inputs + 1, inputs);
-    xrvk::SetComputePushConstants(m_context, &push, sizeof(push));
-    m_context->Dispatch(d.groups_x, d.groups_y, d.groups_z);
-    return true;
-}
-
-void DaRtSection::uav_barrier(ID3D11Resource* resource)
-{
-    if (m_open)
-        xrvk::UavBarrier(m_context, resource);
-}
 #endif
 
 void da_rt_device_create()
@@ -531,10 +395,6 @@ void da_rt_device_create()
         da_rt_refuse("no shader model 6 compiler (DXC)%s", da_native_disabled_features() & DaNativeDisableSM6 ? ": -dx12_no_sm6" : "");
     else if (model < 0x65)
         da_rt_refuse("native passes reach shader model %x.%x only, 6.5 needed", model >> 4, model & 0xF);
-#if defined(XR_VULKAN)
-    else if (!da_rt_create_bindings())
-        da_rt_refuse("the samplers, constants or the empty scene could not be created");
-#else
     else if (!xrd3d12::NativeDevice5(HW.pDevice))
         da_rt_refuse("the Direct3D 12 runtime has no ID3D12Device5");
     else if (!(g_rt_device.root = da_rt_create_root_signature()))
@@ -545,7 +405,6 @@ void da_rt_device_create()
         FAILED(xrd3d12::CreateNativeBuffer(HW.pDevice, 256, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
             D3D12_RESOURCE_STATE_COMMON, L"rt empty raw output", &g_rt_device.empty_uav)))
         da_rt_refuse("the empty scene could not be created");
-#endif
     // The pass pipelines come with the targets of the first effect switched on (da_rt_targets_create).
     else
         da_rt_probe();
@@ -595,24 +454,6 @@ void da_rt_device_destroy()
         xrd3d12::ReleaseNative(HW.pDevice, g_rt_device.empty_table);
     if (g_rt_device.empty_uav)
         xrd3d12::ReleaseNative(HW.pDevice, g_rt_device.empty_uav);
-#elif defined(XR_VULKAN)
-    for (DaRtDevice::Pipeline& pipeline : g_rt_device.pipelines)
-    {
-        if (pipeline.state)
-            pipeline.state->Release();
-    }
-    if (g_rt_device.empty_scene)
-        g_rt_device.empty_scene->Release();
-    da_rt_release(g_rt_device.empty_tlas);
-    da_rt_release(g_rt_device.empty_table);
-    da_rt_release(g_rt_device.empty_uav);
-    for (ID3D11SamplerState* sampler : g_rt_device.samplers)
-    {
-        if (sampler)
-            sampler->Release();
-    }
-    if (g_rt_device.constants)
-        g_rt_device.constants->Release();
 #endif
     g_rt_device = {};
 }

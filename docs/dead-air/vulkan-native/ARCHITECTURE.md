@@ -164,9 +164,13 @@ measurement of the recording thread asks for it.
 - **Language and compiler.** HLSL through DXC with `-spirv`. DXC is a compiler library loaded
   on demand (`dxcompiler.dll`), named in one translation unit of `Shader/`; a shader found in
   the pack never loads it. `dxil.dll` is not needed by the Vulkan renderer.
-- **Bindings said by the compiler.** Register shifts per class and `-fvk-auto-shift-bindings`:
-  the binding DXC writes is the class base plus the register, for a resource with a register
-  and for one without. The renumbering pass of the layer goes.
+- **Bindings said at compile time.** The compile shifts the register classes far apart and keeps
+  every resource (`-fspv-preserve-bindings`); then `spirv::AssignRegisters` gives each resource
+  the class base plus the register the Direct3D compiler gives it - a named register stays
+  reserved, every other resource that is read takes the lowest free one of its class in
+  declaration order - and removes what is not read (`SHADERS.md` section 2). DXC's own
+  numbering of resources without a register follows no class order, which is why its automatic
+  shift is not used. The renumbering pass of the layer goes.
 - **Reflection from SPIR-V** (`Shader/gvk_spirv_reflect.*`, the project's own reader): resources
   (name, class, register, dimension, array size), constant buffers (members: name, offset,
   size, rows, columns, elements, type), the stage's inputs and outputs by semantic, the compute

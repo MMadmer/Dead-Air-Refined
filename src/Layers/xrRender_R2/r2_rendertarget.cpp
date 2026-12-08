@@ -463,12 +463,7 @@ CRenderTarget::CRenderTarget()
         // forward passes painted over the opaque scene take the current frame's weight).
         if (upscale || !RImplementation.o.msaa)
         {
-#ifdef XR_VULKAN
-            // Streamline's Vulkan side has no R8_UNORM among the formats it describes images by.
-            rt_Reactive.create(r2_RT_reactive, w, h, D3DFMT_R16F, 1);
-#else
             rt_Reactive.create(r2_RT_reactive, w, h, D3DFMT_L8, 1);
-#endif
         }
         // The upscale slot (da_upscaler.h): the upscaler's output, and the display-size frame combine_2
         // and the flares draw into for phase_pp.

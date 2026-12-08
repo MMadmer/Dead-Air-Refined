@@ -1,0 +1,55 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// NVIDIA Streamline 2.14.1 (docs/dead-air/DX12_RENDERER.md, 1): the core both renderer modules
+// share - loading the signed interposer, slInit in manual-hooking mode, the device and swap chain
+// hand-over, one frame token per frame, the Reflex/PCL latency markers, and what the adapter runs
+// (DLSS, DLSS frame generation, Reflex). Everything is optional: a missing or unsigned DLL, a
+// non-NVIDIA adapter or a failed slInit leave Streamline off and the game runs without it.
+// The SDK-typed part for the DLSS backends is da_streamline_sl.h.
+#pragma once
+
+#include "xrEngine/Render.h"
+
+#include "Layers/xrRenderVK/vk_api.h"
+
+namespace xray::render::RENDER_NAMESPACE
+{
+// ---- device lifetime (dx11HW.cpp, global CHW only) ---------------------------------------------
+
+// Verifies and loads sl.interposer.dll next to the executable and runs slInit for this adapter.
+// Before the device exists. -no_streamline skips it.
+void da_streamline_init(IDXGIAdapter1* adapter);
+// xrvk::DeviceCreateInfo hooks (manual hooking): what DLSS needs the instance and the device to have, asked
+// before either exists, then slSetVulkanInfo on the native objects.
+void da_streamline_vk_requirements(xrvk::ExternalRequirements& out);
+void da_streamline_vk_device_created(const xrvk::NativeDeviceInfo& device);
+// Streamline's entry points (the interposer's exports) for the calls it has to see: the swap chain's
+// (every present) and image creation (the formats of the images it is handed). Null without Streamline.
+void* da_streamline_vk_device_proc(const char* name);
+// slShutdown: before the swap chain and the device are released.
+void da_streamline_shutdown();
+// After they are released (the D3D12 device proxy goes last).
+void da_streamline_device_released();
+// The window procedure of the game window: PC latency pings arrive as a window message.
+void da_streamline_window_message(UINT message);
+
+// ---- the frame loop ------------------------------------------------------------------------
+
+void da_streamline_frame_marker(IRender::FrameMarker marker);
+// true = Reflex applies the frame limit (frame generation runs) and the engine's limiter must not.
+bool da_streamline_frame_limit(u32 fpsLimit);
+
+// ---- what the adapter runs (after the device exists) ----------------------------------------
+
+bool da_streamline_active();   // slSetD3DDevice succeeded
+bool da_streamline_dlss();     // DLSS Super Resolution / DLAA
+bool da_streamline_dlssg();    // DLSS frame generation (DX12 module only)
+u32 da_streamline_dlssg_max(); // frames it can generate per rendered frame (1 = 2x, 3 = 4x), 0 = none
+bool da_streamline_hags();     // hardware-accelerated GPU scheduling is on for the adapter
+
+// ---- frame generation (da_framegen_dlss.cpp) --------------------------------------------------
+
+// Reflex low-latency mode and its frame limiter: on while DLSS frame generation runs.
+void da_streamline_low_latency(bool on);
+} // namespace xray::render::RENDER_NAMESPACE

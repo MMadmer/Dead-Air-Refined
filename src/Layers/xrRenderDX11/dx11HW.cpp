@@ -13,10 +13,6 @@
 #ifdef XR_D3D12
 #include "Layers/xrRenderDX12/d12_api.h"
 #endif
-#ifdef XR_VULKAN
-#include "Layers/xrRenderVK/vk_api.h"
-#include "Layers/xrRenderPC_R4/da_xess.h"
-#endif
 #include "Layers/xrRenderPC_R4/da_streamline.h"
 #include "Layers/xrRenderPC_R4/da_native_caps.h"
 #include "Layers/xrRenderPC_R4/da_dxc.h"
@@ -91,52 +87,9 @@ void dx11_debug_drain_messages(pcstr tag)
 
 namespace xray::render::RENDER_NAMESPACE
 {
-#ifdef XR_VULKAN
-namespace
-{
-// What the SDKs sharing the Vulkan device need of the instance: Streamline's, then XeSS's.
-void da_vk_requirements(xrvk::ExternalRequirements& out)
-{
-    da_streamline_vk_requirements(out);
-    da_xess_vk_instance_extensions(out.instanceExtensions);
-}
-} // namespace
-#endif
 
 #ifdef XR_D3D12
 void xrRender_d3d12_failed(); // r2_test_hw.cpp
-#endif
-#ifdef XR_VULKAN
-void xrRender_vulkan_failed(); // r2_test_hw.cpp
-// The -vk_no_* switches as the layer's NativeFeature bits: every fallback can be tested on hardware
-// that has everything.
-UINT xrRender_vulkan_disabled_features()
-{
-    struct Switch
-    {
-        pcstr key;
-        UINT bit;
-    };
-    static constexpr Switch switches[] = {
-        {"-vk_no_async", xrvk::NativeFeatureAsyncCompute},
-        {"-vk_no_transfer", xrvk::NativeFeatureTransferQueue},
-        {"-vk_no_eds3", xrvk::NativeFeatureDynamicState3},
-        {"-vk_no_vertex_input", xrvk::NativeFeatureVertexInput},
-        {"-vk_no_rebar", xrvk::NativeFeatureRebar},
-        {"-vk_no_vrs", xrvk::NativeFeatureShadingRate},
-        {"-vk_no_ms", xrvk::NativeFeatureMeshShaders},
-        {"-vk_no_gpl", xrvk::NativeFeaturePipelineLibrary},
-        {"-vk_no_multidraw", xrvk::NativeFeatureMultiDraw},
-        {"-vk_no_d24", xrvk::NativeFeatureDepth24},
-    };
-    UINT bits = 0;
-    for (const Switch& s : switches)
-    {
-        if (strstr(Core.Params, s.key))
-            bits |= s.bit;
-    }
-    return bits;
-}
 #endif
 
 CHW HW;
@@ -284,46 +237,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         // [dx12:infra] end create-info
         R = xrd3d12::CreateDevice(info, &pDevice, &pContext, &FeatureLevel);
     }
-#elif defined(XR_VULKAN)
-    // Vulkan through xrVulkan: the device comes back behind the D3D11 interfaces like the DX12 one.
-    // -vkdebug: validation layer (needs the Vulkan SDK), -vksync: synchronization validation as well,
-    // -vkstats: the layer's work counters, -vklabels: debug labels for capture tools.
-    HRESULT R;
-    auto& pContext = d3d_contexts_pool[CHW::IMM_CTX_ID];
-    {
-        ZoneScopedN("CreateDevice");
-
-        // The driver's pipeline binaries persist next to the shader cache.
-        string_path pipelineCache;
-        FS.update_path(pipelineCache, "$app_data_root$", "shaders_cache_grizzly" DELIMITER "r6" DELIMITER "pipelines.bin");
-        VerifyPath(pipelineCache);
-        wchar_t pipelineCacheW[sizeof(string_path)]{};
-        MultiByteToWideChar(CP_ACP, 0, pipelineCache, -1, pipelineCacheW, int(std::size(pipelineCacheW)));
-
-        xrvk::DeviceCreateInfo info;
-        info.adapterLuid = Desc.AdapterLuid;
-        info.adapter = m_pAdapter;
-        info.validation = !!strstr(Core.Params, "-vkdebug");
-        info.syncValidation = !!strstr(Core.Params, "-vksync");
-        info.stats = !!strstr(Core.Params, "-vkstats");
-        info.labels = !!strstr(Core.Params, "-vklabels");
-        info.pipelineCachePath = ThisInstanceIsGlobal() ? pipelineCacheW : nullptr;
-        info.log = [](const char* line) { Msg("%s", line); };
-        info.disabledFeatures = xrRender_vulkan_disabled_features();
-        info.recordingThread = !strstr(Core.Params, "-vk_no_rthread");
-        // DLSS through Streamline: its extensions and features go into the device, then it gets the device.
-        if (ThisInstanceIsGlobal())
-        {
-            info.externalRequirements = &da_vk_requirements;
-            info.deviceExtensions = &da_xess_vk_device_extensions;
-            info.deviceFeatures = &da_xess_vk_device_features;
-            info.deviceCreated = &da_streamline_vk_device_created;
-            info.deviceProc = &da_streamline_vk_device_proc;
-            // AMD FSR frame generation presents and acquires on queues of its own.
-            info.presentQueues = 2;
-        }
-        R = xrvk::CreateDevice(info, &pDevice, &pContext, &FeatureLevel);
-    }
 #else
     u32 createDeviceFlags = 0;
 
@@ -457,15 +370,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             da_dxc_init(pDevice);
             da_native_caps_on_device(pDevice);
 #endif
-#ifdef XR_VULKAN
-            // Every Vulkan shader is DXC's SPIR-V: without the compiler the device is of no use.
-            if (!da_dxc_active())
-            {
-                _RELEASE(pContext);
-                _RELEASE(pDevice);
-                R = E_FAIL;
-            }
-#endif
         }
     }
 
@@ -481,14 +385,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             "The game will start with DirectX 11 next time.\n"
             "CreateDevice returned 0x%08x", R);
         xrDebug::DoExit("Failed to initialize DirectX 12.\nThe game will start with DirectX 11 next time.");
-#endif
-#ifdef XR_VULKAN
-        // The adapter passed the probe and still failed: the next start runs DirectX 11.
-        xrRender_vulkan_failed();
-        Msg("Failed to initialize Vulkan.\n"
-            "The game will start with DirectX 11 next time.\n"
-            "CreateDevice returned 0x%08x", R);
-        xrDebug::DoExit("Failed to initialize Vulkan.\nThe game will start with DirectX 11 next time.");
 #endif
         // Fatal error! Cannot create rendering device AT STARTUP !!!
         Msg("Failed to initialize graphics hardware.\n"
@@ -546,15 +442,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             Log("Failed to create the DirectX 12 swap chain.\n"
                 "The game will start with DirectX 11 next time.");
             xrDebug::DoExit("Failed to initialize DirectX 12.\nThe game will start with DirectX 11 next time.");
-        }
-#elif defined(XR_VULKAN)
-        Valid = false;
-        if (ThisInstanceIsGlobal())
-        {
-            xrRender_vulkan_failed();
-            Log("Failed to create the Vulkan swap chain.\n"
-                "The game will start with DirectX 11 next time.");
-            xrDebug::DoExit("Failed to initialize Vulkan.\nThe game will start with DirectX 11 next time.");
         }
 #else
         if (!CreateSwapChain(hwnd))
@@ -784,10 +671,6 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     // description (exclusive fullscreen at creation, -no_flip) becomes FLIP_DISCARD there.
     HRESULT result = xrd3d12::CreateSwapChainForHwnd(pDevice, pFactory2, hwnd, &desc,
         fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
-#elif defined(XR_VULKAN)
-    // A VkSwapchainKHR of the window behind IDXGISwapChain1 (flip semantics, three images).
-    HRESULT result = xrvk::CreateSwapChainForHwnd(pDevice, pFactory2, hwnd, &desc,
-        fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
 #else
     HRESULT result = pFactory2->CreateSwapChainForHwnd(pDevice, hwnd, &desc,
         fulldesc.Windowed ? nullptr : &fulldesc, nullptr, &swapchain);
@@ -804,9 +687,6 @@ bool CHW::CreateSwapChain2(HWND hwnd)
         desc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
 #if defined(XR_D3D12)
         result = xrd3d12::CreateSwapChainForHwnd(pDevice, pFactory2, hwnd, &desc,
-            fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
-#elif defined(XR_VULKAN)
-        result = xrvk::CreateSwapChainForHwnd(pDevice, pFactory2, hwnd, &desc,
             fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
 #else
         result = pFactory2->CreateSwapChainForHwnd(pDevice, hwnd, &desc,
@@ -835,7 +715,7 @@ bool CHW::CreateSwapChain2(HWND hwnd)
             if (FAILED(xrd3d12::RecreateSwapChain(m_pSwapChain, provider)))
                 Msg("! [Streamline] the swap chain could not be made through Streamline: DLSS may leak memory");
         }
-#elif !defined(XR_VULKAN)
+#else
         da_streamline_d3d11_swapchain_created(m_pSwapChain);
 #endif
     }
@@ -1042,7 +922,7 @@ void CHW::EndScene() { }
 
 void CHW::SavePipelines()
 {
-#if defined(XR_D3D12) || defined(XR_VULKAN)
+#if defined(XR_D3D12)
     if (pDevice)
     {
 #ifdef XR_D3D12
@@ -1056,7 +936,7 @@ void CHW::SavePipelines()
 
 void CHW::PrewarmPipelines()
 {
-#if defined(XR_D3D12) || defined(XR_VULKAN)
+#if defined(XR_D3D12)
     if (!pDevice)
         return;
     // The release's journal (the QA sweep's, tools/package/build_shader_pack.ps1): the first start's pipelines.
@@ -1095,18 +975,12 @@ void CHW::Present()
     const bool adaptive = bUseVSync && psVSyncMode == VSyncAdaptive;
 #ifdef XR_D3D12
     xrd3d12::SetSubmitThread(pDevice, ps_r__submit_thread != 0);
-#elif defined(XR_VULKAN)
-    xrvk::SetSubmitThread(pDevice, ps_r__submit_thread != 0);
 #endif
-#ifdef XR_VULKAN
-    xrvk::SetAdaptiveVsync(m_pSwapChain, adaptive);
-#else
     if (adaptive && Device.dwFramesPerRender <= 1)
     {
         m_adaptiveClock.Tick(outputWindow);
         bUseVSync = !m_adaptiveClock.Slower();
     }
-#endif
 
     UpdateBackgroundPreview();
 

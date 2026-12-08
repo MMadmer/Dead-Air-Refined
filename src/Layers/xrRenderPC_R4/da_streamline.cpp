@@ -14,10 +14,6 @@
 
 #include <nvapi.h>
 #include <sl_matrix_helpers.h>
-#ifdef XR_VULKAN
-#include <vulkan/vulkan.h>
-#include <sl_helpers_vk.h>
-#endif
 
 // Defines functions and globals: exactly one translation unit per module may include it. Its
 // secondary-signature check uses the Windows 8.1 WinTrust structures, above the engine's SDK level.
@@ -460,7 +456,7 @@ void sl_marker(sl::PCLMarker marker)
         g_sl.fn.pclSetMarker(marker, *g_sl.token);
 }
 
-#if defined(XR_D3D12) || defined(XR_VULKAN)
+#if defined(XR_D3D12)
 // The present markers belong to the real present, which may run on the layer's submit thread.
 void sl_present_marker(void* token, bool end)
 {
@@ -549,8 +545,6 @@ void da_streamline_init(IDXGIAdapter1* adapter)
     prefs.projectId = da_sl_project_id;
 #if defined(XR_D3D12)
     prefs.renderAPI = sl::RenderAPI::eD3D12;
-#elif defined(XR_VULKAN)
-    prefs.renderAPI = sl::RenderAPI::eVulkan;
 #else
     prefs.renderAPI = sl::RenderAPI::eD3D11;
 #endif
@@ -565,7 +559,6 @@ void da_streamline_init(IDXGIAdapter1* adapter)
     Msg("* [Streamline] %d.%d.%d ready", SL_VERSION_MAJOR, SL_VERSION_MINOR, SL_VERSION_PATCH);
 }
 
-#ifndef XR_VULKAN
 namespace
 {
 bool sl_set_device(void* device)
@@ -584,7 +577,6 @@ bool sl_set_device(void* device)
     return true;
 }
 } // namespace
-#endif
 
 #ifdef XR_D3D12
 void da_streamline_d3d12_device_created(ID3D12Device* device)
@@ -646,73 +638,6 @@ xrd3d12::SwapChainProvider* da_streamline_dlssg_provider()
     static sl_swapchain_provider provider{ true };
     return &provider;
 }
-#elif defined(XR_VULKAN)
-void da_streamline_vk_requirements(xrvk::ExternalRequirements& out)
-{
-    if (!g_sl.initialised)
-        return;
-    // The names stay valid while Streamline is loaded: the layer reads them while it creates the device. A name
-    // two features ask for is asked once.
-    const auto append = [](std::vector<const char*>& to, u32 count, const char** names)
-    {
-        for (u32 i = 0; i < count; ++i)
-        {
-            if (std::none_of(to.begin(), to.end(), [&](const char* n) { return !strcmp(n, names[i]); }))
-                to.push_back(names[i]);
-        }
-    };
-    const std::pair<sl::Feature, pcstr> features[] = {
-        {sl::kFeatureDLSS, "DLSS"}, {sl::kFeatureReflex, "Reflex"}, {sl::kFeaturePCL, "PC latency stats"}};
-    for (const auto& [feature, name] : features)
-    {
-        sl::FeatureRequirements requirements{};
-        const sl::Result result = slGetFeatureRequirements(feature, requirements);
-        if (result != sl::Result::eOk)
-        {
-            string128 what;
-            xr_sprintf(what, "slGetFeatureRequirements(%s)", name);
-            da_sl_report(what, result);
-            continue;
-        }
-        append(out.instanceExtensions, requirements.vkNumInstanceExtensions, requirements.vkInstanceExtensions);
-        append(out.deviceExtensions, requirements.vkNumDeviceExtensions, requirements.vkDeviceExtensions);
-        append(out.features12, requirements.vkNumFeatures12, requirements.vkFeatures12);
-        append(out.features13, requirements.vkNumFeatures13, requirements.vkFeatures13);
-        // The queues Streamline records on are its own, whatever feature asks.
-        out.graphicsQueues = std::max(out.graphicsQueues, requirements.vkNumGraphicsQueuesRequired);
-        out.computeQueues = std::max(out.computeQueues, requirements.vkNumComputeQueuesRequired);
-    }
-}
-
-void da_streamline_vk_device_created(const xrvk::NativeDeviceInfo& device)
-{
-    if (!g_sl.initialised)
-        return;
-    sl::VulkanInfo info{};
-    info.instance = static_cast<VkInstance>(device.instance);
-    info.physicalDevice = static_cast<VkPhysicalDevice>(device.physicalDevice);
-    info.device = static_cast<VkDevice>(device.device);
-    info.graphicsQueueFamily = device.graphicsFamily;
-    info.graphicsQueueIndex = device.graphicsQueueIndex;
-    info.computeQueueFamily = device.computeFamily;
-    info.computeQueueIndex = device.computeQueueIndex;
-    const sl::Result result = slSetVulkanInfo(info);
-    if (result != sl::Result::eOk)
-    {
-        Msg("! [Streamline] slSetVulkanInfo failed (%s): DLSS is off", sl_result_text(result));
-        return;
-    }
-    g_sl.device = true;
-    sl_device_ready();
-}
-
-void* da_streamline_vk_device_proc(const char* name)
-{
-    if (!g_sl.device)
-        return nullptr;
-    const HMODULE interposer = GetModuleHandleW(L"sl.interposer.dll");
-    return interposer ? reinterpret_cast<void*>(GetProcAddress(interposer, name)) : nullptr;
-}
 #else
 void da_streamline_d3d11_device_created(ID3D11Device* device) { sl_set_device(device); }
 
@@ -741,9 +666,6 @@ void da_streamline_shutdown()
 #ifdef XR_D3D12
     if (g_sl.device)
         xrd3d12::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
-#elif defined(XR_VULKAN)
-    if (g_sl.device)
-        xrvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
 #endif
     const sl::Result result = slShutdown();
     if (result != sl::Result::eOk)
@@ -813,23 +735,15 @@ void da_streamline_frame_marker(IRender::FrameMarker marker)
     case Marker::RenderSubmitStart: sl_marker(sl::PCLMarker::eRenderSubmitStart); break;
     case Marker::RenderSubmitEnd: sl_marker(sl::PCLMarker::eRenderSubmitEnd); break;
     case Marker::PresentStart:
-#ifdef XR_VULKAN
-        // The latency markers name the frame by its token: the present carries the same id.
-        if (g_sl.reflex && g_sl.token && HW.m_pSwapChain)
-            xrvk::SetNextPresentId(HW.m_pSwapChain, u64(uint32_t(*g_sl.token)));
-#endif
 #ifdef XR_D3D12
         if (g_sl.pcl && g_sl.token && HW.m_pSwapChain)
             xrd3d12::SetPresentMarker(HW.m_pSwapChain, sl_present_marker, g_sl.token);
-#elif defined(XR_VULKAN)
-        if (g_sl.pcl && g_sl.token && HW.m_pSwapChain)
-            xrvk::SetPresentMarker(HW.m_pSwapChain, sl_present_marker, g_sl.token);
 #else
         sl_marker(sl::PCLMarker::ePresentStart);
 #endif
         break;
     case Marker::PresentEnd:
-#if !defined(XR_D3D12) && !defined(XR_VULKAN)
+#if !defined(XR_D3D12)
         sl_marker(sl::PCLMarker::ePresentEnd);
 #endif
         break;
@@ -946,20 +860,6 @@ sl::Resource da_sl_texture(ID3D11Resource* resource, u32 d3d12State)
     return texture;
 }
 
-#ifdef XR_VULKAN
-sl::Resource da_sl_texture(const xrvk::NativeImage& image)
-{
-    sl::Resource texture(sl::ResourceType::eTex2d, image.image, image.memory, image.view, image.layout);
-    texture.width = image.width;
-    texture.height = image.height;
-    texture.nativeFormat = image.format;
-    texture.mipLevels = image.mipLevels;
-    texture.arrayLayers = image.arrayLayers;
-    texture.flags = image.createFlags;
-    texture.usage = image.usage;
-    return texture;
-}
-#endif
 
 void da_sl_report(pcstr what, sl::Result result)
 {

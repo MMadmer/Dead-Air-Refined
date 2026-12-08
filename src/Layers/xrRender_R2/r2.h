@@ -535,8 +535,6 @@ public:
 #if defined(USE_DX11)
 #if defined(XR_D3D12)
     BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::D3D12; }
-#elif defined(XR_VULKAN)
-    BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::Vulkan; }
 #else
     BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::D3D11; }
 #endif

@@ -7,7 +7,7 @@
 #pragma once
 
 // The modules whose device traces rays (the RT lane): DirectX 12 (xrD3D12) and Vulkan (xrVulkan).
-#if defined(XR_D3D12) || defined(XR_VULKAN)
+#if defined(XR_D3D12)
 #define DA_RT_LANE 1
 #endif
 

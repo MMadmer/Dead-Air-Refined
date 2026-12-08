@@ -11,7 +11,7 @@
 
 #include "da_framegen.h"
 
-#if defined(XR_D3D12) || defined(XR_VULKAN)
+#if defined(XR_D3D12)
 #include "da_upscaler.h"
 #include "da_streamline.h"
 #include "Layers/xrRender/da_temporal.h"
@@ -37,7 +37,7 @@ void da_framegen_register(const FrameGenBackend& backend)
     g_da_fg_backends[g_da_fg_backend_count++] = backend;
 }
 
-#if defined(XR_D3D12) || defined(XR_VULKAN)
+#if defined(XR_D3D12)
 namespace
 {
 // The finished 3D frame without the UI: display size, the back buffer's format.

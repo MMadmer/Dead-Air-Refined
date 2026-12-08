@@ -39,8 +39,9 @@ try {
         foreach ($a in $Api) {
             $name = "$Tag$a-$n"
             $csv = Join-Path ([IO.Path]::GetTempPath()) "$name.csv"
-            $smi = Start-Process -FilePath nvidia-smi -PassThru -WindowStyle Hidden -ArgumentList `
-                '--query-gpu=power.draw,utilization.gpu,temperature.gpu,enforced.power.limit', '--format=csv,noheader,nounits', '-lms', '500', '-f', $csv
+            # The sampler's own file output is buffered and lost when it is stopped; its standard output is not.
+            $smi = Start-Process -FilePath nvidia-smi -PassThru -WindowStyle Hidden -RedirectStandardOutput $csv -ArgumentList `
+                '--query-gpu=power.draw,utilization.gpu,temperature.gpu,enforced.power.limit', '--format=csv,noheader,nounits', '-lms', '500'
             try {
                 $lines = pwsh -NoProfile -File $stand -Name $name -Scenario user_view -Save $Save -Seconds $Seconds `
                     -ExtraArgs "$a -always_active" -Globals $globals -PreCommands $commands -Out $Out -Rig $Rig 2>&1 | ForEach-Object { "$_" }

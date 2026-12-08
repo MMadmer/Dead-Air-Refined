@@ -231,14 +231,8 @@ void da_update_render_size()
     }
     if (!backend)
     {
-#if defined(XR_VULKAN)
-        // A kind without a Vulkan backend renders at full size: the identity stretch would only blur the frame.
-        Msg("~ [upscaler] %s has no Vulkan backend: native rendering", da_kind_name(kind));
-        return;
-#else
         backend = xr_new<identity_upscaler>(kind);
         identity = true;
-#endif
     }
 
     const u32 dw = Device.dwWidth, dh = Device.dwHeight;
