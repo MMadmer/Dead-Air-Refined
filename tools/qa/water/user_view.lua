@@ -6,7 +6,19 @@
 --   tools\qa\dx12\Invoke-Dx12Stand.ps1 -Name view-r6 -Scenario user_view -Save <save> -ExtraArgs "-r6 -always_active"
 local stage, t0, frames, fps_frames, segment = 0, 0, 0, 0, 0
 
-local function cmd(s) get_console():execute(s) end
+local function cmd(s)
+	local path = s:match("^touch:(.+)$")
+	if not path then
+		get_console():execute(s)
+		return
+	end
+	local ok = pcall(function()
+		local f = io.open(path, "w")
+		f:write("1")
+		f:close()
+	end)
+	printf("[qa] touch %s: %s", path, tostring(ok))
+end
 
 local function on_update()
 	if not db.actor then return end
@@ -39,7 +51,7 @@ local function on_update()
 		segment = segment + 1
 		local cmds = (qa_segments or {})[segment]
 		if cmds then
-			printf("[qa] segment %d: %s", segment, table.concat(cmds, "; "))
+			printf(string.format("[qa] segment %d: %s", segment, table.concat(cmds, "; ")))
 			for _, s in ipairs(cmds) do cmd(s) end
 			t0, stage = now, 5
 		else

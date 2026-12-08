@@ -967,8 +967,12 @@ Context::RenderingKey Context::CurrentTargets()
     key.layers = (std::max)(1u, layers);
     if (shadingRateImage && rateImage && m_device->caps.shadingRate)
     {
+        // A rate image belongs to the targets it was made for. Over a target of another size its tiles name
+        // unrelated pixels (a simulation's volume read the frame's top left corner), so there it is absent.
         Resource* r = Resource::From(rateImage);
-        if (r && r->IsImage() && (r->imageInfo.usage & VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR))
+        const u32 texel = m_device->caps.shadingRateTexel ? m_device->caps.shadingRateTexel : 16;
+        if (r && r->IsImage() && (r->imageInfo.usage & VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR) &&
+            r->imageInfo.extent.width == (width + texel - 1) / texel && r->imageInfo.extent.height == (height + texel - 1) / texel)
             key.rate = RateView(r);
     }
     return key;

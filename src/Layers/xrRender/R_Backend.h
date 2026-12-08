@@ -584,6 +584,14 @@ public:
     // The shading rate of the draws that follow: a D3D12_SHADING_RATE, the image combiner and the
     // rate image (null = none). Cached per context, forgotten by Invalidate.
     void set_ShadingRate(u8 base, u8 combiner, ID3D11Texture2D* image);
+    // The rate set last; false while none is known.
+    bool get_ShadingRate(u8& base, u8& combiner, ID3D11Texture2D*& image) const
+    {
+        base = m_shadingRateBase;
+        combiner = m_shadingRateCombiner;
+        image = m_shadingRateImage;
+        return m_shadingRateValid;
+    }
     // A mesh-shader dispatch with the bound mesh (VS slot), amplification (GS slot) and pixel
     // shaders; false = the layer refused the pipeline and the caller draws its vertex path.
     bool RenderMesh(u32 x, u32 y, u32 z);

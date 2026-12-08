@@ -100,4 +100,22 @@ da_vrs_scope::~da_vrs_scope()
     if (m_active)
         da_vrs_reset(m_cmd_list);
 }
+
+da_vrs_pause::da_vrs_pause(CBackend& cmd_list) : m_cmd_list(cmd_list)
+{
+#if defined(XR_NATIVE)
+    if (!da_vrs_supported())
+        return;
+    m_held = cmd_list.get_ShadingRate(m_base, m_combiner, m_image);
+    da_vrs_reset(cmd_list);
+#endif
+}
+
+da_vrs_pause::~da_vrs_pause()
+{
+#if defined(XR_NATIVE)
+    if (m_held)
+        m_cmd_list.set_ShadingRate(m_base, m_combiner, m_image);
+#endif
+}
 } // namespace xray::render::RENDER_NAMESPACE

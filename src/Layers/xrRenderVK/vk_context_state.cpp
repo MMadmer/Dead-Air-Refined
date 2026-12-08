@@ -1113,7 +1113,11 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
     if (applied.rateDirty && dev->caps.shadingRate)
     {
         // D3D12 rate values: log2(width) << 2 | log2(height), the same encoding as a rate image.
-        const VkExtent2D size{1u << ((shadingRate >> 2) & 3), 1u << (shadingRate & 3)};
+        VkExtent2D size{1u << ((shadingRate >> 2) & 3), 1u << (shadingRate & 3)};
+        // A rate image that is asked for and absent from this rendering reads 1x1, as D3D12's missing image
+        // does: OVERRIDE and MIN then give 1x1, the other combiners the base rate.
+        if (shadingRateImage && !m_renderingKey.rate && (rateCombiner == 1 || rateCombiner == 2))
+            size = {1, 1};
         // D3D12 combiners map 1:1 (SUM of log2 rates is MUL); without non-trivial ops the image replaces.
         VkFragmentShadingRateCombinerOpKHR image = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR;
         if (m_renderingKey.rate && shadingRateImage)

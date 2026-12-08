@@ -55,6 +55,23 @@ private:
     bool m_active{};
 };
 
+// The full rate while in scope, for work that is no part of the frame (a simulation's volumes, targets of
+// another size): a pass's rate and its rate image mean nothing there. The rate there was comes back after it.
+struct da_vrs_pause
+{
+    explicit da_vrs_pause(CBackend& cmd_list);
+    ~da_vrs_pause();
+    da_vrs_pause(const da_vrs_pause&) = delete;
+    da_vrs_pause& operator=(const da_vrs_pause&) = delete;
+
+private:
+    CBackend& m_cmd_list;
+    ID3D11Texture2D* m_image{};
+    u8 m_base{};
+    u8 m_combiner{};
+    bool m_held{};
+};
+
 // QA (r__vrs_passes): bit n lets VrsPass n shade at a reduced rate; every pass by default.
 extern int ps_r__vrs_passes;
 // QA (r__vrs_edge): the scale of the depth ratio a silhouette needs (k_jump); 1 by default.

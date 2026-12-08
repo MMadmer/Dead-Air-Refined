@@ -2,6 +2,7 @@
 #include "dx113DFluidVolume.h"
 
 #include "dx113DFluidManager.h"
+#include "Layers/xrRenderPC_R4/da_vrs.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -191,6 +192,9 @@ void dx113DFluidVolume::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_
     const float fTimeStep = 2.0f;
 
     // FluidManager.Update( m_FluidData, 2.0f);
+    // Drawn inside the forward pass, whose reduced shading rate must not reach the volumes and the ray targets:
+    // a cell shaded once per 2x2 block reads the wrong neighbours and the simulation falls apart.
+    const da_vrs_pause full_rate(RCache);
     FluidManager.Update(m_FluidData, fTimeStep);
     FluidManager.RenderFluid(m_FluidData);
 }
