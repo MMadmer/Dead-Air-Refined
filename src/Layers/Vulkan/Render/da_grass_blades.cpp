@@ -637,9 +637,9 @@ constexpr PresetColumns kPresets[5] = {{1.5f, 8.f, 25.f, false, 192u << 10, 16u 
 
 struct GpuBuffer
 {
-    ID3D11Buffer* buf{};
-    ID3D11ShaderResourceView* srv{};
-    ID3D11UnorderedAccessView* uav{};
+    gvk::Buffer* buf{};
+    gvk::ShaderResourceView* srv{};
+    gvk::UnorderedAccessView* uav{};
     u32 bytes{};
     void release()
     {
@@ -652,9 +652,9 @@ struct GpuBuffer
 
 struct GpuTexture
 {
-    ID3D11Texture2D* tex{};
-    ID3D11ShaderResourceView* srv{};
-    ID3D11UnorderedAccessView* uav{};
+    gvk::Texture2D* tex{};
+    gvk::ShaderResourceView* srv{};
+    gvk::UnorderedAccessView* uav{};
     u32 size{};
     void release()
     {
@@ -717,14 +717,14 @@ public:
         if (m_shadow)
         {
             C.r_Pass(m_vs, "null", FALSE, TRUE, TRUE, FALSE);
-            C.r_CullMode(D3DCULL_NONE);
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
         }
         else
         {
             C.r_Pass(m_vs, m_ps, FALSE, TRUE, TRUE);
-            C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
-            C.r_CullMode(D3DCULL_NONE);
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
         }
         C.r_End();
     }
@@ -801,10 +801,10 @@ struct State
     ref_shader s_gen, s_args, s_ground, s_stamp, s_resolve, s_tufts, s_blade, s_blade_cut, s_head, s_shadow, s_head_shadow;
     // Buffers and textures.
     GpuBuffer slots_b, tables_b, groups_b, stamps_b, cells_b, refs_b, verts_b, tris_b, blades_b, heads_b, counts_b, args_b;
-    ID3D11ShaderResourceView* cdb_verts{};
-    ID3D11ShaderResourceView* cdb_tris{};
+    gvk::ShaderResourceView* cdb_verts{};
+    gvk::ShaderResourceView* cdb_tris{};
     // The counts' readback ring: written in order at staging_next, a slot pending until it is read.
-    ID3D11Buffer* staging[kReadbacks]{};
+    gvk::Buffer* staging[kReadbacks]{};
     bool staging_pending[kReadbacks]{};
     u32 staging_next{};
     u32 rebalance_frame{};
@@ -869,7 +869,7 @@ struct State
     bool tab_upload{};
     // $user$grass_clumps (fill_clumps): filled with the canopy colours, uploaded at the next frame's prepare.
     Fvector4 clumps[16][kClumpTexels]{};
-    ID3D11Texture2D* clump_tex{};
+    gvk::Texture2D* clump_tex{};
     bool clump_upload{};
 };
 
@@ -892,13 +892,13 @@ ref_texture g_clumps, g_tufts;
 bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init)
 {
     b.release();
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = std::max((bytes + 15) & ~15u, 16u);
-    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.Usage = gvk::USAGE_DEFAULT;
     desc.BindFlags = bind;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | misc;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | misc;
     xr_vector<u8> padded;
-    D3D11_SUBRESOURCE_DATA data{};
+    gvk::SubresourceData data{};
     if (init)
     {
         padded.assign(desc.ByteWidth, 0);
@@ -908,22 +908,22 @@ bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init
     if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
         return false;
     b.bytes = desc.ByteWidth;
-    if (bind & D3D11_BIND_SHADER_RESOURCE)
+    if (bind & gvk::BIND_SHADER_RESOURCE)
     {
-        D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-        view.Format = DXGI_FORMAT_R32_TYPELESS;
-        view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
-        view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+        gvk::ShaderResourceViewDesc view{};
+        view.Format = gvk::FORMAT_R32_TYPELESS;
+        view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
+        view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
         view.BufferEx.NumElements = desc.ByteWidth / 4;
         if (FAILED(HW.pDevice->CreateShaderResourceView(b.buf, &view, &b.srv)))
             return false;
     }
-    if (bind & D3D11_BIND_UNORDERED_ACCESS)
+    if (bind & gvk::BIND_UNORDERED_ACCESS)
     {
-        D3D11_UNORDERED_ACCESS_VIEW_DESC view{};
-        view.Format = DXGI_FORMAT_R32_TYPELESS;
-        view.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
-        view.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+        gvk::UnorderedAccessViewDesc view{};
+        view.Format = gvk::FORMAT_R32_TYPELESS;
+        view.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
+        view.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
         view.Buffer.NumElements = desc.ByteWidth / 4;
         if (FAILED(HW.pDevice->CreateUnorderedAccessView(b.buf, &view, &b.uav)))
             return false;
@@ -931,18 +931,18 @@ bool make_buffer(GpuBuffer& b, u32 bytes, UINT bind, UINT misc, const void* init
     return true;
 }
 
-bool make_texture(GpuTexture& t, u32 size, DXGI_FORMAT format, u32 texel_bytes, bool zero)
+bool make_texture(GpuTexture& t, u32 size, gvk::Format format, u32 texel_bytes, bool zero)
 {
     t.release();
-    D3D11_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = desc.Height = size;
     desc.MipLevels = desc.ArraySize = 1;
     desc.Format = format;
     desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
     xr_vector<u8> init;
-    D3D11_SUBRESOURCE_DATA data{};
+    gvk::SubresourceData data{};
     if (zero)
     {
         init.assign(size_t(size) * size * texel_bytes, 0);
@@ -1042,7 +1042,7 @@ bool create_geometry()
             for (const u16 i : one)
                 indices.push_back(u16(blade * shapes[c].verts + i));
     }
-    static const VertexElement decl[] = {{0, 0, D3DDECLTYPE_FLOAT1, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0}, D3DDECL_END()};
+    static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
     const u32 verts = 32 * 43;
     const xr_vector<float> zero(verts, 0.f);
     g.vb.Create(verts * sizeof(float));
@@ -1084,8 +1084,8 @@ bool create_bins()
     const PresetColumns& p = budget_columns();
     g.records = p.records;
     g.heads = p.heads;
-    if (!make_buffer(g.blades_b, g.records * kRec, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 0, nullptr) ||
-        !make_buffer(g.heads_b, g.heads * kHeadRec, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 0, nullptr))
+    if (!make_buffer(g.blades_b, g.records * kRec, gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS, 0, nullptr) ||
+        !make_buffer(g.heads_b, g.heads * kHeadRec, gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS, 0, nullptr))
         return false;
     for (u32 b = 0; b < kBins; ++b)
         g.need[b] = kBinShare[b];
@@ -1111,7 +1111,7 @@ void release_all()
     for (GpuBuffer* b : {&g.slots_b, &g.tables_b, &g.groups_b, &g.stamps_b, &g.cells_b, &g.refs_b, &g.verts_b, &g.tris_b,
              &g.blades_b, &g.heads_b, &g.counts_b, &g.args_b})
         b->release();
-    for (ID3D11Buffer*& s : g.staging)
+    for (gvk::Buffer*& s : g.staging)
         _RELEASE(s);
     g.ground.release();
     g.push[0].release();
@@ -1208,8 +1208,8 @@ bool create_ground_cells()
     xr_vector<u32> refs(std::max(refs_total, 1u), 0);
     for (u32 t = 0; t < tri_count; ++t)
         for_cells(t, [&cells, &refs, t](size_t cell) { refs[cells[cell * 2] + cells[cell * 2 + 1]++] = t; });
-    if (!make_buffer(g.cells_b, u32(cells.size() * 4), D3D11_BIND_SHADER_RESOURCE, 0, cells.data()) ||
-        !make_buffer(g.refs_b, u32(refs.size() * 4), D3D11_BIND_SHADER_RESOURCE, 0, refs.data()))
+    if (!make_buffer(g.cells_b, u32(cells.size() * 4), gvk::BIND_SHADER_RESOURCE, 0, cells.data()) ||
+        !make_buffer(g.refs_b, u32(refs.size() * 4), gvk::BIND_SHADER_RESOURCE, 0, refs.data()))
         return false;
 
     DaGroundCdb cdb;
@@ -1229,8 +1229,8 @@ bool create_ground_cells()
             tri_rows[size_t(t) * 4 + 2] = T.verts[2];
             tri_rows[size_t(t) * 4 + 3] = T.material | (passable[T.material] ? (1u << 16) : 0u);
         }
-        if (!make_buffer(g.verts_b, vert_count * 12, D3D11_BIND_SHADER_RESOURCE, 0, verts) ||
-            !make_buffer(g.tris_b, u32(tri_rows.size() * 4), D3D11_BIND_SHADER_RESOURCE, 0, tri_rows.data()))
+        if (!make_buffer(g.verts_b, vert_count * 12, gvk::BIND_SHADER_RESOURCE, 0, verts) ||
+            !make_buffer(g.tris_b, u32(tri_rows.size() * 4), gvk::BIND_SHADER_RESOURCE, 0, tri_rows.data()))
             return false;
         g.cdb_verts = g.verts_b.srv;
         g.cdb_tris = g.tris_b.srv;
@@ -1276,16 +1276,16 @@ void publish_cover(const CDetailManager& dm)
         const auto q = [](float v) { return u32(std::clamp(v, 0.f, 1.f) * 255.f + 0.5f); };
         texels[i] = q(r) | (q(gr) << 8) | (q(b) << 16) | (q(float(dominant) / 15.f) << 24);
     }
-    D3D11_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = g.size_x;
     desc.Height = g.size_z;
     desc.MipLevels = desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    const D3D11_SUBRESOURCE_DATA data{texels.data(), g.size_x * 4, 0};
-    ID3D11Texture2D* surface = nullptr;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    const gvk::SubresourceData data{texels.data(), g.size_x * 4, 0};
+    gvk::Texture2D* surface = nullptr;
     if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &surface)) || !surface)
         return;
     if (!g_cover)
@@ -1296,8 +1296,8 @@ void publish_cover(const CDetailManager& dm)
     // The clumps' table, one row per community; filled by fill_tint, uploaded by the frame's prepare.
     desc.Width = kClumpTexels;
     desc.Height = 16;
-    desc.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.Format = gvk::FORMAT_R32G32B32A32_FLOAT;
+    desc.Usage = gvk::USAGE_DEFAULT;
     _RELEASE(g.clump_tex);
     if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.clump_tex)) || !g.clump_tex)
         return;
@@ -1962,10 +1962,10 @@ void expand_tiles()
 }
 
 // ---- Compute and draw helpers --------------------------------------------------------------------------
-using SrvBinding = std::pair<u32, ID3D11ShaderResourceView*>;
+using SrvBinding = std::pair<u32, gvk::ShaderResourceView*>;
 
 void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::initializer_list<SrvBinding> srvs,
-    std::initializer_list<ID3D11UnorderedAccessView*> uavs, const std::function<void()>& constants)
+    std::initializer_list<gvk::UnorderedAccessView*> uavs, const std::function<void()>& constants)
 {
     SPass& P = *shader->E[0]->passes[0];
     cmd.set_States(P.state);
@@ -1976,15 +1976,15 @@ void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::init
     constants();
     for (const auto& [slot, srv] : srvs)
         cmd.SRVSManager.SetCSResource(slot, srv);
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
-    ID3D11UnorderedAccessView* bound[8]{};
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
+    gvk::UnorderedAccessView* bound[8]{};
     const UINT initial[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
     u32 count = 0;
-    for (ID3D11UnorderedAccessView* uav : uavs)
+    for (gvk::UnorderedAccessView* uav : uavs)
         bound[count++] = uav;
     ctx->CSSetUnorderedAccessViews(0, count, bound, initial);
     cmd.Compute(gx, gy, 1);
-    ID3D11UnorderedAccessView* none[8]{};
+    gvk::UnorderedAccessView* none[8]{};
     ctx->CSSetUnorderedAccessViews(0, count, none, initial);
     for (const auto& [slot, srv] : srvs)
         cmd.SRVSManager.SetCSResource(slot, nullptr);
@@ -2039,7 +2039,7 @@ void update_ground(CBackend& cmd)
     const u32 size = span <= 1024.f ? 1024u : (span <= 2048.f ? 2048u : 4096u);
     if (g.ground.size != size || g.gtexel != texel)
     {
-        if (!make_texture(g.ground, size, DXGI_FORMAT_R32_FLOAT, 4, false))
+        if (!make_texture(g.ground, size, gvk::FORMAT_R32_FLOAT, 4, false))
             return;
         g.gtexel = texel;
         g.gvalid = false;
@@ -2094,7 +2094,7 @@ void update_tufts(CBackend& cmd)
         return;
     if (g.tufts.size != kTuftSize)
     {
-        if (!make_texture(g.tufts, kTuftSize, DXGI_FORMAT_R8_UNORM, 1, false))
+        if (!make_texture(g.tufts, kTuftSize, gvk::FORMAT_R8_UNORM, 1, false))
             return;
         if (!g_tufts)
             g_tufts = RImplementation.Resources->_CreateTexture("$user$grass_tufts");
@@ -2169,11 +2169,11 @@ void update_push(CBackend& cmd)
         rows.insert(rows.end(), {s.xz.x, s.xz.y, s.foot_y, radius, s.push.x, s.push.y, strength, 0.f});
     }
     const u32 stamps = u32(rows.size() / 8);
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     const Fvector4 win_cur{kPushTexel, float(kPushSize), float(g.px[cur]), float(g.pz[cur])};
     if (stamps)
     {
-        const D3D11_BOX box{0, 0, 0, stamps * kStampBytes, 1, 1};
+        const gvk::Box box{0, 0, 0, stamps * kStampBytes, 1, 1};
         ctx->UpdateSubresource(g.stamps_b.buf, 0, &box, rows.data(), 0, 0);
         dispatch(cmd, g.s_stamp, stamps, 1, {{0, g.stamps_b.srv}, {3, g.ground.srv}}, {g.stamp.uav}, [&] {
             cmd.set_c("da_gp_win", win_cur);
@@ -2195,7 +2195,7 @@ void update_push(CBackend& cmd)
 // every few seconds), applied at the next latch so a frame never mixes two layouts. Every finished copy is
 // read, oldest first (the GPU finishes them in order, so the first busy one ends the poll), and this
 // frame's counts go to the next free slot, so the readback keeps up however far the GPU runs behind.
-void read_back(ID3D11DeviceContext* ctx)
+void read_back(gvk::Context* ctx)
 {
     const u32 frame = Device.dwFrame;
     for (u32 n = 0; n < kReadbacks; ++n)
@@ -2203,8 +2203,8 @@ void read_back(ID3D11DeviceContext* ctx)
         const u32 slot = (g.staging_next + n) % kReadbacks;
         if (!g.staging_pending[slot])
             continue;
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        if (FAILED(ctx->Map(g.staging[slot], 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped)))
+        gvk::MappedSubresource mapped{};
+        if (FAILED(ctx->Map(g.staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
             break;
         CopyMemory(g.counts_seen, mapped.pData, sizeof(g.counts_seen));
         g.groups_hidden = static_cast<const u32*>(mapped.pData)[kCountHidden];
@@ -2504,7 +2504,7 @@ void da_grass_level_load()
     if (!any)
         return fail("no slot of the level grows blade grass");
 
-    const UINT srv = D3D11_BIND_SHADER_RESOURCE, uav = D3D11_BIND_UNORDERED_ACCESS;
+    const UINT srv = gvk::BIND_SHADER_RESOURCE, uav = gvk::BIND_UNORDERED_ACCESS;
     const u32 zero_counts[kCountHidden + 4]{};
     const u32 zero_args[kBins * 5]{};
     if (!make_buffer(g.slots_b, u32(g.slot_info.size() * sizeof(DetailSlot)), srv, 0, g.slots) ||
@@ -2512,22 +2512,22 @@ void da_grass_level_load()
         !make_buffer(g.groups_b, kMaxGroups * kGroupBytes, srv, 0, nullptr) ||
         !make_buffer(g.stamps_b, kMaxStamps * kStampBytes, srv, 0, nullptr) ||
         !make_buffer(g.counts_b, sizeof(zero_counts), srv | uav, 0, zero_counts) ||
-        !make_buffer(g.args_b, sizeof(zero_args), uav, D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS, zero_args))
+        !make_buffer(g.args_b, sizeof(zero_args), uav, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, zero_args))
         return fail("the buffers could not be created");
-    for (ID3D11Buffer*& staging : g.staging)
+    for (gvk::Buffer*& staging : g.staging)
     {
-        D3D11_BUFFER_DESC desc{};
+        gvk::BufferDesc desc{};
         desc.ByteWidth = g.counts_b.bytes;
-        desc.Usage = D3D11_USAGE_STAGING;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        desc.Usage = gvk::USAGE_STAGING;
+        desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
         if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &staging)))
             return fail("the readback buffers could not be created");
     }
     if (!create_ground_cells())
         return fail("the collision mesh is not available");
-    if (!make_texture(g.push[0], kPushSize, DXGI_FORMAT_R16G16_FLOAT, 4, true) ||
-        !make_texture(g.push[1], kPushSize, DXGI_FORMAT_R16G16_FLOAT, 4, true) ||
-        !make_texture(g.stamp, kPushSize, DXGI_FORMAT_R32_UINT, 4, true))
+    if (!make_texture(g.push[0], kPushSize, gvk::FORMAT_R16G16_FLOAT, 4, true) ||
+        !make_texture(g.push[1], kPushSize, gvk::FORMAT_R16G16_FLOAT, 4, true) ||
+        !make_texture(g.stamp, kPushSize, gvk::FORMAT_R32_UINT, 4, true))
         return fail("the push field could not be created");
     if (!create_bins())
         return fail("the blade buffers could not be created");
@@ -2789,7 +2789,7 @@ void da_grass_frame_prepare(CBackend& cmd)
         return;
     if (!expanding)
         expand_tiles();
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     if (g.tab_upload)
     {
         ctx->UpdateSubresource(g.tables_b.buf, 0, nullptr, g.tables, 0, 0);
@@ -2803,7 +2803,7 @@ void da_grass_frame_prepare(CBackend& cmd)
     update_tufts(cmd);
     if (g.group_count)
     {
-        const D3D11_BOX box{0, 0, 0, g.group_count * kGroupBytes, 1, 1};
+        const gvk::Box box{0, 0, 0, g.group_count * kGroupBytes, 1, 1};
         ctx->UpdateSubresource(g.groups_b.buf, 0, &box, g.groups.data(), 0, 0);
     }
     update_ground(cmd);
@@ -2818,7 +2818,7 @@ void da_grass_generate(CBackend& cmd)
     if (!g.active || g.prepared_frame != Device.dwFrame || g.generated_frame == Device.dwFrame)
         return;
     g.generated_frame = Device.dwFrame;
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     const bool occlusion = (ps_r__grass_occlusion & 2) && g.group_count && da_hzb_build(cmd);
     const UINT zero[4]{};
     ctx->ClearUnorderedAccessViewUint(g.counts_b.uav, zero);

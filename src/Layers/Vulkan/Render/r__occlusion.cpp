@@ -20,7 +20,7 @@ void R_occlusion::occq_create(u32 limit)
     {
         Query q;
         q.order = it;
-        if (FAILED(CreateQuery(&q.Q, D3D_QUERY_OCCLUSION)))
+        if (FAILED(CreateQuery(&q.Q, gvk::QUERY_OCCLUSION)))
             break;
         pool.emplace_back(std::move(q));
     }
@@ -119,7 +119,7 @@ u32 R_occlusion::occq_begin(u32& ID)
         const auto sz = used.size();
         Query q;
         q.order = static_cast<u32>(sz);
-        if (FAILED(CreateQuery(&q.Q, D3D_QUERY_OCCLUSION)))
+        if (FAILED(CreateQuery(&q.Q, gvk::QUERY_OCCLUSION)))
         {
             if ((Device.dwFrame % 40) == 0)
                 Msg(" RENDER [Warning]: Too many occlusion queries were issued (>%zu)!!!", sz);

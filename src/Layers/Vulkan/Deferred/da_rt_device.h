@@ -3,7 +3,7 @@
 //
 // Inside the ray tracing lane: the device part (da_rt_device.cpp) the scene and the passes build on.
 // One binding model for every RT pass (dxr.md 5, PLAN.md C8): on DirectX 12 one root signature and
-// native sections on the immediate context; on Vulkan compute dispatches of the D3D11 path with the
+// native sections on the immediate context; on Vulkan compute dispatches of the Direct3D 11 path with the
 // layer's bindless set, the tables by device address and the scene as an SRV (VULKAN_RENDERER.md).
 // The lane's GPU objects (buffers, acceleration structures, builds) are the same on both
 // (da_rt_native.cpp).
@@ -11,7 +11,7 @@
 
 #include "da_rt.h"
 
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -86,7 +86,7 @@ const DaRtTier& da_rt_tier_of(u32 quality);
 
 #if defined(DA_RT_LANE)
 using DaRtAddress = u64; // GPU virtual address (DX12) or device address (Vulkan)
-using DaRtPipeline = ID3D11ComputeShader*;
+using DaRtPipeline = gvk::ComputeShader*;
 
 constexpr u32 da_rt_max_inputs = 16;
 constexpr u32 da_rt_max_outputs = 8;
@@ -103,10 +103,10 @@ struct DaRtDispatch
     DaRtPipeline pipeline{};
     const void* constants{}; // b0, up to da_rt_max_constants bytes
     u32 constants_size{};
-    ID3D11ShaderResourceView* scene{}; // acceleration structure view; null = the empty scene
-    ID3D11ShaderResourceView* const* inputs{}; // t0.. (NON_PIXEL_SHADER_RESOURCE)
+    gvk::ShaderResourceView* scene{}; // acceleration structure view; null = the empty scene
+    gvk::ShaderResourceView* const* inputs{}; // t0.. (NON_PIXEL_SHADER_RESOURCE)
     u32 input_count{};
-    ID3D11UnorderedAccessView* const* outputs{}; // u0.. (UNORDERED_ACCESS)
+    gvk::UnorderedAccessView* const* outputs{}; // u0.. (UNORDERED_ACCESS)
     u32 output_count{};
     // t0-t3 space3 (structured or raw buffers; Vulkan: their addresses in the push constants); 0 = a
     // stand-in the pass does not read.
@@ -184,7 +184,7 @@ void da_rt_debug_blit(CBackend& cmd_list, CRenderTarget& target, DaRtTargets& rt
 // structure and the tables of rt/rt_geometry.hlsli.
 struct DaRtSceneBinding
 {
-    ID3D11ShaderResourceView* tlas{};
+    gvk::ShaderResourceView* tlas{};
     DaRtAddress tables[da_rt_max_tables]{}; // geometry, instances, per-frame geometry, per-frame instances
     u32 static_instances{};
     u32 static_texture_base{};
@@ -208,7 +208,7 @@ bool da_rt_gi_ran();
 
 // ---- the lane's GPU objects (da_rt_native.cpp) --------------------------------------------------
 
-// Opaque handles: a native buffer (an ID3D12Resource, or an xrVulkan RT buffer), an acceleration
+// Opaque handles: a native buffer (an Direct3D 12 resource, or an xrVulkan RT buffer), an acceleration
 // structure, the compacted sizes of a batch of builds.
 struct DaRtBuffer;
 struct DaRtAccel;
@@ -224,7 +224,7 @@ struct DaRtTriangles
     u32 index_count{};
     bool alpha{}; // any-hit candidates reach the query loops (each once); else opaque
 };
-// D3D12_RAYTRACING_INSTANCE_DESC, whose layout VkAccelerationStructureInstanceKHR shares.
+// gvk::RaytracingInstanceDesc, whose layout VkAccelerationStructureInstanceKHR shares.
 struct DaRtInstanceDesc
 {
     float transform[3][4];
@@ -237,7 +237,7 @@ struct DaRtInstanceDesc
 static_assert(sizeof(DaRtInstanceDesc) == 64);
 constexpr u32 da_rt_instance_cull_disable = 0x1; // TRIANGLE_CULL_DISABLE / TRIANGLE_FACING_CULL_DISABLE
 constexpr u32 da_rt_instance_force_non_opaque = 0x8;
-// Build flags (the values D3D12 and Vulkan share).
+// Build flags (the values Direct3D 12 and Vulkan share).
 enum DaRtBuildFlags : u32
 {
     DaRtBuildAllowUpdate = 0x1,
@@ -260,7 +260,7 @@ u32 da_rt_bindless_raw(DaRtBuffer* buffer, u64 size);
 DaRtAccel* da_rt_accel_create(u64 size, bool top, pcstr name);
 DaRtAddress da_rt_address(const DaRtAccel* accel);
 // The view a pass binds the scene with (a new reference; released before the structure).
-ID3D11ShaderResourceView* da_rt_accel_view(DaRtAccel* accel);
+gvk::ShaderResourceView* da_rt_accel_view(DaRtAccel* accel);
 // Released once the GPU finished the work recorded so far; the handle is cleared.
 void da_rt_release(DaRtBuffer*& buffer);
 void da_rt_release(DaRtAccel*& accel);
@@ -271,12 +271,12 @@ bool da_rt_read_sizes(DaRtSizeQuery* query, u64* sizes, u32 count);
 
 // An engine buffer's address (0: none, a dynamic buffer); `tracked`: the layer tracks its state
 // (DirectStorage writes it) and native reads must require it.
-DaRtAddress da_rt_engine_address(ID3D11Buffer* buffer, bool* tracked = nullptr);
+DaRtAddress da_rt_engine_address(gvk::Buffer* buffer, bool* tracked = nullptr);
 // The device's bindless range (xrD3D12 / xrVulkan): contiguous, da_rt_bindless_invalid when full;
 // a freed range comes back after the frames in flight.
 u32 da_rt_bindless_alloc(u32 count);
-void da_rt_bindless_texture(u32 index, ID3D11ShaderResourceView* view);
-void da_rt_bindless_buffer(u32 index, ID3D11Buffer* buffer);
+void da_rt_bindless_texture(u32 index, gvk::ShaderResourceView* view);
+void da_rt_bindless_buffer(u32 index, gvk::Buffer* buffer);
 void da_rt_bindless_free(u32 index, u32 count);
 // Grows when textures were written, created or destroyed (bindless tables refresh then).
 u64 da_rt_texture_generation();
@@ -304,8 +304,8 @@ struct DaRtUpload
 };
 
 // A section of RT work on the immediate context. DirectX 12: a native section (the RT root signature
-// and the bindless tables are set once, every dispatch binds its own tables and constants; no D3D11
-// call on the immediate context while it is open, GPU timer scopes go around it). Vulkan: D3D11-path
+// and the bindless tables are set once, every dispatch binds its own tables and constants; no Direct3D 11
+// call on the immediate context while it is open, GPU timer scopes go around it). Vulkan: Direct3D 11-path
 // dispatches; the context's compute bindings come back when it closes.
 class DaRtSection
 {
@@ -318,8 +318,8 @@ public:
     explicit operator bool() const { return m_open; }
     bool dispatch(const DaRtDispatch& d);
     // A UAV written by one dispatch and read or written as a UAV by the next; null = every UAV.
-    void uav_barrier(ID3D11Resource* resource = nullptr);
-    ID3D11DeviceContext* context() const { return m_context; }
+    void uav_barrier(gvk::Resource* resource = nullptr);
+    gvk::Context* context() const { return m_context; }
 
     // The lane's native work (da_rt_native.cpp).
     // A device-local buffer filled with `data`, then readable by the passes and the builds.
@@ -338,10 +338,10 @@ public:
     // The compacted sizes of the builds so far into `query` (after an accel_barrier).
     void copy_sizes(DaRtSizeQuery* query, u32 count);
     // Resources the passes read through the bindless tables, into their read state.
-    void require_read(ID3D11Resource* const* resources, u32 count);
+    void require_read(gvk::Resource* const* resources, u32 count);
 
 private:
-    ID3D11DeviceContext* m_context{};
+    gvk::Context* m_context{};
     bool m_open{};
 };
 #endif

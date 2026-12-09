@@ -104,7 +104,7 @@ void CResourceManager::_DeleteConstantTable(const R_constant_table* C)
     Msg("! ERROR: Failed to find compiled constant-table");
 }
 
-CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 sampleCount /* = 1 */, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
+CRT* CResourceManager::_CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 sampleCount /* = 1 */, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
 {
     R_ASSERT(Name && Name[0] && w && h);
 
@@ -140,7 +140,7 @@ void CResourceManager::_DeleteRT(const CRT* RT)
 
 //	DX10 cut
 /*
-CRTC* CResourceManager::_CreateRTC(LPCSTR Name, u32 size, D3DFORMAT f)
+CRTC* CResourceManager::_CreateRTC(LPCSTR Name, u32 size, gvk::LegacyFormat f)
 {
     R_ASSERT(Name && Name[0] && size);
 
@@ -229,7 +229,7 @@ void CResourceManager::DBG_VerifyGeoms()
     {
     SGeometry* G					= v_geoms[it];
 
-    D3DVERTEXELEMENT9		test	[MAX_FVF_DECL_SIZE];
+    gvk::VertexElement		test	[MAX_FVF_DECL_SIZE];
     u32						size	= 0;
     G->dcl->GetDeclaration			(test,(unsigned int*)&size);
     u32 vb_stride					= GetDeclVertexSize	(test,0);

@@ -58,7 +58,7 @@ static void da_cloud_draw_quad(CBackend& cmd_list, ref_geom& g_combine)
     pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
     RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
     cmd_list.set_Geometry(g_combine);
-    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
 // The volumetric march's constants.
@@ -116,7 +116,7 @@ void CRenderTarget::phase_clouds_march()
     CBackend& cmd_list = RCache;
     PIX_EVENT_CTX(cmd_list, DA_phase_clouds_march);
 
-    u_setrt(cmd_list, rt_clouds[0], nullptr, nullptr, (ID3DDepthStencilView*)nullptr);
+    u_setrt(cmd_list, rt_clouds[0], nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
     // u_setrt binds the target but leaves the viewport alone (the stock passes set their own);
     // without this the quad rasterizes at screen size and only its top-left lands in the target.
     cmd_list.SetViewport({ 0.f, 0.f, float(rt_clouds[0]->dwWidth), float(rt_clouds[0]->dwHeight), 0.f, 1.f });
@@ -148,7 +148,7 @@ void CRenderTarget::phase_clouds_composite()
 
     PIX_EVENT(DA_phase_clouds_composite);
 
-    RCache.set_Stencil(TRUE, D3DCMP_GREATER, 0x01, 0xff, 0x00);
+    RCache.set_Stencil(TRUE, gvk::CMP_GREATER, 0x01, 0xff, 0x00);
     RCache.set_Z(FALSE);
     RCache.set_CullMode(CULL_NONE);
     RCache.set_ColorWriteEnable();

@@ -193,7 +193,7 @@ void texload_add_codec(double ms)
 DaDsTicket* da_dstorage_begin(pcstr) { return nullptr; }
 bool da_dstorage_batch_thread() { return t_batch_worker; }
 void da_dstorage_batch_add(CTexture*) {}
-ID3DBaseTexture* da_dstorage_end(DaDsTicket*, u32& memory)
+gvk::Resource* da_dstorage_end(DaDsTicket*, u32& memory)
 {
     memory = 0;
     return nullptr;

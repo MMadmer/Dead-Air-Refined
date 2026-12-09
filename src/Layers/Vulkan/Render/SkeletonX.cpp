@@ -76,7 +76,7 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
             cmd_list.xforms.set_W_prev(W_prev);
         }
         cmd_list.set_Geometry(hGeom);
-        cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, vCount, iOffset, pCount);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, vCount, iOffset, pCount);
         cmd_list.stat.r.s_dynamic_inst.add(vCount);
     }
     break;
@@ -123,7 +123,7 @@ void CSkeletonX::_Render(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u32 iO
 
         // render
         cmd_list.set_Geometry(hGeom);
-        cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, vCount, iOffset, pCount);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, vCount, iOffset, pCount);
         if (RM_SKINNING_1B == RenderMode || RM_SKINNING_1B_HQ == RenderMode)
             cmd_list.stat.r.s_dynamic_1B.add(vCount);
         else if (RM_SKINNING_2B == RenderMode || RM_SKINNING_2B_HQ == RenderMode)
@@ -189,7 +189,7 @@ void CSkeletonX::_Render_soft(CBackend& cmd_list, ref_geom& hGeom, u32 vCount, u
     }
 
     cmd_list.set_Geometry(hGeom);
-    cmd_list.Render(D3DPT_TRIANGLELIST, vOffset, 0, vCount, iOffset, pCount);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, vOffset, 0, vCount, iOffset, pCount);
 }
 
 void CSkeletonX::_Load(const char* N, IReader* data, u32& dwVertCount)

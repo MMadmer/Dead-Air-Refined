@@ -24,9 +24,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-const u32 CULL_CCW = D3DCULL_CCW;
-const u32 CULL_CW = D3DCULL_CW;
-const u32 CULL_NONE = D3DCULL_NONE;
+const u32 CULL_CCW = gvk::LEGACY_CULL_CCW;
+const u32 CULL_CW = gvk::LEGACY_CULL_CW;
+const u32 CULL_NONE = gvk::LEGACY_CULL_NONE;
 
 ///		detailed statistic
 struct R_statistics_element
@@ -90,18 +90,18 @@ public:
     u32 m_aHullConstantsCount{};
     u32 m_aDomainConstantsCount{};
 
-    D3D_PRIMITIVE_TOPOLOGY m_PrimitiveTopology;
-    ID3DInputLayout* m_pInputLayout;
+    gvk::PrimitiveTopology m_PrimitiveTopology;
+    gvk::InputLayout* m_pInputLayout;
     SDeclaration* m_pInputLayoutDecl;
-    ID3DBlob* m_pInputLayoutSignature;
+    gvk::Blob* m_pInputLayoutSignature;
     u32 texture_slice_epoch{};
     u32 dummy1; // Padding to avoid warning
     u32 dummy2; // Padding to avoid warning
 private:
     // Render-targets
-    ID3DRenderTargetView* pRT[4];
-    ID3DDepthStencilView* pZB;
-    ID3DDepthStencilView* depth_dimensions_zb{};
+    gvk::RenderTargetView* pRT[4];
+    gvk::DepthStencilView* pZB;
+    gvk::DepthStencilView* depth_dimensions_zb{};
     u32 depth_dimensions_width{};
     u32 depth_dimensions_height{};
 
@@ -117,13 +117,13 @@ private:
     R_constant* lmaterial_base_constant;
 
     // Shaders/State
-    ID3DState* state;
-    ID3DPixelShader* ps;
-    ID3DVertexShader* vs;
-    ID3DGeometryShader* gs;
-    ID3D11HullShader* hs;
-    ID3D11DomainShader* ds;
-    ID3D11ComputeShader* cs;
+    dx11State* state;
+    gvk::PixelShader* ps;
+    gvk::VertexShader* vs;
+    gvk::GeometryShader* gs;
+    gvk::HullShader* hs;
+    gvk::DomainShader* ds;
+    gvk::ComputeShader* cs;
 
     // The vertex shader name is needed in RELEASE too: a failed input-layout creation
     // makes an object invisible silently, and without the culprit's name the failure has
@@ -152,7 +152,7 @@ private:
     u32 z_enable;
     u32 z_func;
     u32 alpha_ref;
-    mutable D3D_VIEWPORT viewport_cache{};
+    mutable RenderViewport viewport_cache{};
     mutable bool viewport_valid{};
     Irect scissor_cache{};
     bool scissor_enabled{};
@@ -267,19 +267,19 @@ public:
 
     IC void set_pass_targets(const ref_rt& mrt0, const ref_rt& mrt1, const ref_rt& mrt2, const ref_rt& zb);
 
-    IC void set_RT(ID3DRenderTargetView* RT, u32 ID = 0);
-    IC void set_ZB(ID3DDepthStencilView* ZB);
-    IC void get_ZB_dimensions(ID3DDepthStencilView* ZB, bool msaa, u32& width, u32& height);
-    IC ID3DRenderTargetView* get_RT(u32 ID = 0);
-    IC ID3DDepthStencilView* get_ZB();
+    IC void set_RT(gvk::RenderTargetView* RT, u32 ID = 0);
+    IC void set_ZB(gvk::DepthStencilView* ZB);
+    IC void get_ZB_dimensions(gvk::DepthStencilView* ZB, bool msaa, u32& width, u32& height);
+    IC gvk::RenderTargetView* get_RT(u32 ID = 0);
+    IC gvk::DepthStencilView* get_ZB();
 
-    IC void ClearRT(ID3DRenderTargetView* rt, const Fcolor& color);
+    IC void ClearRT(gvk::RenderTargetView* rt, const Fcolor& color);
 
-    IC void ClearZB(ID3DDepthStencilView* zb, float depth);
-    IC void ClearZB(ID3DDepthStencilView* zb, float depth, u8 stencil);
+    IC void ClearZB(gvk::DepthStencilView* zb, float depth);
+    IC void ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil);
 
-    IC bool ClearRTRect(ID3DRenderTargetView* rt, const Fcolor& color, size_t numRects, const Irect* rects);
-    IC bool ClearZBRect(ID3DDepthStencilView* zb, float depth, size_t numRects, const Irect* rects);
+    IC bool ClearRTRect(gvk::RenderTargetView* rt, const Fcolor& color, size_t numRects, const Irect* rects);
+    IC bool ClearZBRect(gvk::DepthStencilView* zb, float depth, size_t numRects, const Irect* rects);
 
     ICF void ClearRT(ref_rt& rt, const Fcolor& color) { ClearRT(rt->pRT, color); }
     ICF bool ClearRTRect(ref_rt& rt, const Fcolor& color, size_t numRects, const Irect* rects)
@@ -319,7 +319,7 @@ public:
     ICF void set_Format(SDeclaration* _decl);
 
 private:
-    ICF void set_PS(ID3DPixelShader* _ps, LPCSTR _n = nullptr);
+    ICF void set_PS(gvk::PixelShader* _ps, LPCSTR _n = nullptr);
     // True once after Invalidate for this stage bit: the set binds even when the cache matches.
     ICF bool stage_forced(u8 stage);
 
@@ -327,26 +327,26 @@ private:
 
     ICF void set_GS(ref_gs& _gs) { set_GS(_gs->sh, _gs->cName.c_str()); }
 
-    ICF void set_GS(ID3DGeometryShader* _gs, LPCSTR _n = nullptr);
+    ICF void set_GS(gvk::GeometryShader* _gs, LPCSTR _n = nullptr);
 
-    ICF void set_HS(ID3D11HullShader* _hs, LPCSTR _n = nullptr);
+    ICF void set_HS(gvk::HullShader* _hs, LPCSTR _n = nullptr);
     ICF void set_HS(ref_hs& _hs) { set_HS(_hs->sh, _hs->cName.c_str()); }
 
-    ICF void set_DS(ID3D11DomainShader* _ds, LPCSTR _n = nullptr);
+    ICF void set_DS(gvk::DomainShader* _ds, LPCSTR _n = nullptr);
     ICF void set_DS(ref_ds& _ds) { set_DS(_ds->sh, _ds->cName.c_str()); }
 
     ICF void set_VS(ref_vs& _vs);
 
     ICF void set_VS(SVS* _vs);
 
-    ICF void set_VS(ID3DVertexShader* _vs, LPCSTR _n = nullptr);
+    ICF void set_VS(gvk::VertexShader* _vs, LPCSTR _n = nullptr);
 
 public:
-    ICF void set_CS(ID3D11ComputeShader* _cs, LPCSTR _n = nullptr);
+    ICF void set_CS(gvk::ComputeShader* _cs, LPCSTR _n = nullptr);
     ICF void set_CS(ref_cs& _cs) { set_CS(_cs->sh, _cs->cName.c_str()); }
     ICF void Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 ThreadGroupCountZ);
     // A dispatch whose group counts a compute pass wrote (three u32 at offset in args).
-    ICF void ComputeIndirect(ID3D11Buffer* args, u32 offset);
+    ICF void ComputeIndirect(gvk::Buffer* args, u32 offset);
 
 public:
     ICF bool is_TessEnabled();
@@ -356,15 +356,15 @@ public:
     ICF void set_Indices(IndexBufferHandle _ib);
     ICF void set_Geometry(SGeometry* _geom);
     ICF void set_Geometry(ref_geom& _geom) { set_Geometry(&*_geom); }
-    IC void set_Stencil(u32 _enable, u32 _func = D3DCMP_ALWAYS, u32 _ref = 0x00, u32 _mask = 0x00,
-                        u32 _writemask = 0x00, u32 _fail = D3DSTENCILOP_KEEP, u32 _pass = D3DSTENCILOP_KEEP,
-                        u32 _zfail = D3DSTENCILOP_KEEP);
+    IC void set_Stencil(u32 _enable, u32 _func = gvk::CMP_ALWAYS, u32 _ref = 0x00, u32 _mask = 0x00,
+                        u32 _writemask = 0x00, u32 _fail = gvk::LEGACY_STENCILOP_KEEP, u32 _pass = gvk::LEGACY_STENCILOP_KEEP,
+                        u32 _zfail = gvk::LEGACY_STENCILOP_KEEP);
     IC void set_Z(u32 _enable);
     IC void set_ZFunc(u32 _func);
     IC void set_AlphaRef(u32 _value);
     IC void set_ColorWriteEnable(
-        u32 _mask = D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE |
-            D3DCOLORWRITEENABLE_ALPHA);
+        u32 _mask = gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE |
+            gvk::COLORWRITEENABLE_ALPHA);
     IC void set_ColorWriteEnable(u32 _rt, u32 _mask);
     IC void set_CullMode(u32 _mode);
     u32 get_CullMode() { return cull_mode; }
@@ -375,7 +375,7 @@ public:
     void set_ClipPlanes(u32 _enable, Fplane* _planes = nullptr, u32 count = 0);
     void set_ClipPlanes(u32 _enable, Fmatrix* _xform = nullptr, u32 fmask = 0xff);
     IC void set_Scissor(const Irect* rect = nullptr);
-    IC void SetViewport(const D3D_VIEWPORT& viewport) const;
+    IC void SetViewport(const RenderViewport& viewport) const;
 
     IC void SetTextureFactor(u32 factor) const;
     IC void SetAmbient(u32 ambient) const;
@@ -451,23 +451,23 @@ public:
     }
 
     // Rendering
-    ICF void Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC);
+    ICF void Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC);
     ICF void RenderInstanced(
-        D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC,
+        gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC,
         u32 instanceCount);
-    ICF void Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC);
+    ICF void Render(gvk::PrimitiveType T, u32 startV, u32 PC);
 
     // DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.2).
     // The per-instance stream in IA slot 1 (null unbinds): cached like slot 0, forgotten by Invalidate.
-    void set_InstanceStream(ID3D11Buffer* buffer, u32 stride);
+    void set_InstanceStream(gvk::Buffer* buffer, u32 stride);
     // maxCount indexed instanced triangle-list draws, 20-byte records of args from offset, with the
     // draw prologue of RenderInstanced.
-    void RenderIndirect(ID3D11Buffer* args, u32 offset, u32 maxCount);
-    // The shading rate of the draws that follow: a D3D12_SHADING_RATE, the image combiner and the
+    void RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount);
+    // The shading rate of the draws that follow: a gvk::ShadingRate, the image combiner and the
     // rate image (null = none). Cached per context, forgotten by Invalidate.
-    void set_ShadingRate(u8 base, u8 combiner, ID3D11Texture2D* image);
+    void set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image);
     // The rate set last; false while none is known.
-    bool get_ShadingRate(u8& base, u8& combiner, ID3D11Texture2D*& image) const
+    bool get_ShadingRate(u8& base, u8& combiner, gvk::Texture2D*& image) const
     {
         base = m_shadingRateBase;
         combiner = m_shadingRateCombiner;
@@ -481,23 +481,23 @@ public:
     ICF void submit()
     {
         VERIFY(context_id != CHW::IMM_CTX_ID);
-        ID3D11CommandList* pCommandList{ nullptr };
+        gvk::CommandList* pCommandList{ nullptr };
         CHK_DX(HW.get_context(context_id)->FinishCommandList(false, &pCommandList));
         HW.get_context(CHW::IMM_CTX_ID)->ExecuteCommandList(pCommandList, false);
         _RELEASE(pCommandList);
     }
 
     // submit() in two halves: the thread that recorded the list closes it, the immediate context's thread executes it.
-    ICF ID3D11CommandList* finish()
+    ICF gvk::CommandList* finish()
     {
         VERIFY(context_id != CHW::IMM_CTX_ID);
-        ID3D11CommandList* list{ nullptr };
+        gvk::CommandList* list{ nullptr };
         CHK_DX(HW.get_context(context_id)->FinishCommandList(false, &list));
         return list;
     }
 
     // A lost device finishes no list: there is nothing to execute then.
-    static ICF void execute(ID3D11CommandList* list)
+    static ICF void execute(gvk::CommandList* list)
     {
         if (!list)
             return;
@@ -516,13 +516,13 @@ public:
     void SetupStates();
 
     // Debug render
-    void dbg_DP(D3DPRIMITIVETYPE pt, ref_geom geom, u32 vBase, u32 pc);
-    void dbg_DIP(D3DPRIMITIVETYPE pt, ref_geom geom, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC);
-    void dbg_SetRS(D3DRENDERSTATETYPE p1, u32 p2);
-    void dbg_SetSS(u32 sampler, D3DSAMPLERSTATETYPE type, u32 value);
+    void dbg_DP(gvk::PrimitiveType pt, ref_geom geom, u32 vBase, u32 pc);
+    void dbg_DIP(gvk::PrimitiveType pt, ref_geom geom, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC);
+    void dbg_SetRS(gvk::RenderStateType p1, u32 p2);
+    void dbg_SetSS(u32 sampler, gvk::SamplerStateType type, u32 value);
 #ifdef DEBUG
-    void dbg_Draw(D3DPRIMITIVETYPE T, FVF::L* pVerts, u32 vcnt, u16* pIdx, int pcnt);
-    void dbg_Draw(D3DPRIMITIVETYPE T, FVF::L* pVerts, int pcnt);
+    void dbg_Draw(gvk::PrimitiveType T, FVF::L* pVerts, u32 vcnt, u16* pIdx, int pcnt);
+    void dbg_Draw(gvk::PrimitiveType T, FVF::L* pVerts, int pcnt);
 
     void dbg_DrawAABB(Fvector& T, float sx, float sy, float sz, u32 C)
     {
@@ -569,16 +569,16 @@ private:
     // the caller must not issue the draw (a null layout is not a legal draw state)
     bool ApplyVertexLayout();
     void ApplyRTandZB();
-    void ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY Topology);
+    void ApplyPrimitieTopology(gvk::PrimitiveTopology Topology);
     bool UpdateConstantBuffers(ref_cbuffer current[MaxCBuffers], u32& currentCount,
         const R_constant_table::cb_stage_binding& desired, u32& uiMin, u32& uiMax);
 
 private:
-    ID3DBlob* m_pInputSignature{ nullptr };
+    gvk::Blob* m_pInputSignature{ nullptr };
     bool m_bVSPositionOnly{ false };
-    ID3D11Buffer* m_instanceStream{};
+    gvk::Buffer* m_instanceStream{};
     u32 m_instanceStride{};
-    ID3D11Texture2D* m_shadingRateImage{};
+    gvk::Texture2D* m_shadingRateImage{};
     u8 m_shadingRateBase{};
     u8 m_shadingRateCombiner{};
     bool m_shadingRateValid{};
@@ -588,7 +588,7 @@ private:
     // The context pAnnotation marks: a pooled backend recording on the immediate context re-points it.
     u32 m_annotationContext{ u32(-1) };
     void rebind_annotation();
-    ID3DUserDefinedAnnotation* pAnnotation{ nullptr };
+    gvk::UserDefinedAnnotation* pAnnotation{ nullptr };
 
     bool m_bChangedRTorZB;
 

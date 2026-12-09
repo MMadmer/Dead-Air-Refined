@@ -9,7 +9,7 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 // After the device exists (CHW::CreateDevice): shader model choice, "[dxc]" setup line, native self-test.
-void da_dxc_init(ID3D11Device* device);
+void da_dxc_init(gvk::Device* device);
 // Engine shaders are DXIL this session (r__caps dxc=).
 bool da_dxc_active();
 // Shader model of the engine shaders (0x60..0x66), 0 while they stay on FXC.
@@ -65,7 +65,7 @@ pcstr da_dxc_cache_dir();
 // ("vs_5_0", "ms_6_5"): the stage letters are kept, the model becomes the session's. Mesh and
 // amplification shaders compile at HLSL 2021, everything else at 2018. On failure `error` holds the
 // first error line.
-bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const D3D_SHADER_MACRO* macros,
+bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gvk::ShaderMacro* macros,
     ID3DInclude* include, pcstr entry, pcstr target, xr_vector<u8>& object, xr_vector<u8>& reflection,
     xr_string& error);
 

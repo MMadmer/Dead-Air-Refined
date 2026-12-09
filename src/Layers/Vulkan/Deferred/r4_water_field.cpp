@@ -97,24 +97,24 @@ void forget()
 // nothing for a mapped resource to buy and one less way for a partial write to be seen.
 void publish(u32 dim, const u16* texels)
 {
-    D3D_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = dim;
     desc.Height = dim;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
     // R = surface world Y, G = coverage, B = bed world Y, A = metres to the nearest bank.
     // The contract is da_water_field.h; changing the order here breaks every water shader.
-    desc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    desc.Format = gvk::FORMAT_R16G16B16A16_FLOAT;
     desc.SampleDesc.Count = 1;
     desc.SampleDesc.Quality = 0;
-    desc.Usage = D3D_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
 
-    D3D_SUBRESOURCE_DATA init{};
+    gvk::SubresourceData init{};
     init.pSysMem = texels;
     init.SysMemPitch = UINT(dim * 4 * sizeof(u16));
 
-    ID3DTexture2D* surface = nullptr;
+    gvk::Texture2D* surface = nullptr;
     CHK_DX(HW.pDevice->CreateTexture2D(&desc, &init, &surface));
     if (!surface)
         return;
@@ -130,22 +130,22 @@ void publish(u32 dim, const u16* texels)
 // loses over that range.
 void publish_fill(u32 dim, const u16* texels)
 {
-    D3D_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = dim;
     desc.Height = dim;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R16_FLOAT;
+    desc.Format = gvk::FORMAT_R16_FLOAT;
     desc.SampleDesc.Count = 1;
     desc.SampleDesc.Quality = 0;
-    desc.Usage = D3D_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
 
-    D3D_SUBRESOURCE_DATA init{};
+    gvk::SubresourceData init{};
     init.pSysMem = texels;
     init.SysMemPitch = UINT(dim * sizeof(u16));
 
-    ID3DTexture2D* surface = nullptr;
+    gvk::Texture2D* surface = nullptr;
     CHK_DX(HW.pDevice->CreateTexture2D(&desc, &init, &surface));
     if (!surface)
         return;
@@ -159,22 +159,22 @@ void publish_fill(u32 dim, const u16* texels)
 // The water class surface: one byte per field texel, 255 = running water.
 void publish_class(u32 dim, const u8* texels)
 {
-    D3D_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = dim;
     desc.Height = dim;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8_UNORM;
+    desc.Format = gvk::FORMAT_R8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.SampleDesc.Quality = 0;
-    desc.Usage = D3D_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
 
-    D3D_SUBRESOURCE_DATA init{};
+    gvk::SubresourceData init{};
     init.pSysMem = texels;
     init.SysMemPitch = UINT(dim);
 
-    ID3DTexture2D* surface = nullptr;
+    gvk::Texture2D* surface = nullptr;
     CHK_DX(HW.pDevice->CreateTexture2D(&desc, &init, &surface));
     if (!surface)
         return;
@@ -203,7 +203,7 @@ bool has_surface(const ref_texture& tex)
 {
     if (!tex)
         return false;
-    ID3DBaseTexture* s = tex->surface_get(); // AddRefs
+    gvk::Resource* s = tex->surface_get(); // AddRefs
     if (!s)
         return false;
     _RELEASE(s);

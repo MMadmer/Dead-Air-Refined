@@ -1,9 +1,9 @@
-# xrVulkan: the native Vulkan backend behind the Direct3D 11 interfaces the renderer uses. Linked
+# xrVulkanCore: the native Vulkan backend behind the Direct3D 11 interfaces the renderer uses. Linked
 # statically into xrRender_R6.dll. vulkan-1.dll is loaded at runtime, so the module (a static import of
 # the exe) still loads where Vulkan is absent. The Vulkan headers come with SDL (Externals/SDL).
-add_library(xrVulkan STATIC)
+add_library(xrVulkanCore STATIC)
 
-target_sources(xrVulkan PRIVATE
+target_sources(xrVulkanCore PRIVATE
     vk_api.h
     vk_layer.h
     vk_loader.h
@@ -22,27 +22,27 @@ target_sources(xrVulkan PRIVATE
     vk_swapchain.cpp
     vk_native.cpp
     vk_raytracing.cpp
-    ../xrRender/present_pacing.h
-    ../xrRender/submit_fifo.h
+    ../../xrRender/present_pacing.h
+    ../../xrRender/submit_fifo.h
 )
 
-target_include_directories(xrVulkan
+target_include_directories(xrVulkanCore
     PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/Externals/SDL/src/video/khronos"
 )
 
-target_compile_features(xrVulkan PUBLIC cxx_std_20)
+target_compile_features(xrVulkanCore PUBLIC cxx_std_20)
 
-target_compile_definitions(xrVulkan PRIVATE NOMINMAX)
+target_compile_definitions(xrVulkanCore PRIVATE NOMINMAX)
 
-target_link_libraries(xrVulkan
+target_link_libraries(xrVulkanCore
     PUBLIC
     dxguid
     dxgi
 )
 
-set_target_properties(xrVulkan PROPERTIES
+set_target_properties(xrVulkanCore PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     # Anonymous-namespace helpers of the separate files must not meet in one unity source.
     UNITY_BUILD OFF

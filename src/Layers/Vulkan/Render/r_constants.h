@@ -183,8 +183,8 @@ private:
     cb_binding_layout m_CBBindings[R__NUM_CONTEXTS]{};
 
     void rebuildConstantBufferBindings();
-    BOOL parseConstants(ID3DShaderReflectionConstantBuffer* pTable, u32 destination);
-    BOOL parseResources(ID3DShaderReflection* pReflection, int ResNum, u32 destination);
+    BOOL parseConstants(ID3D12ShaderReflectionConstantBuffer* pTable, u32 destination);
+    BOOL parseResources(ID3D12ShaderReflection* pReflection, int ResNum, u32 destination);
 
 public:
     R_constant_table() = default;

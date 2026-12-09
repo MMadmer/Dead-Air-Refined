@@ -14,6 +14,7 @@
 #include <d3d11.h>
 #include <d3d11_1.h>
 #include <dxgi1_6.h>
+#include "gvk_alias.h"
 
 #include <cstdint>
 #include <string>
@@ -66,7 +67,7 @@ struct NativeDeviceInfo
 struct DeviceCreateInfo
 {
     LUID adapterLuid{};             // the adapter the engine selected through DXGI; zero = the first discrete GPU
-    IDXGIAdapter1* adapter = nullptr; // handed back by IDXGIDevice::GetAdapter (ImGui walks it)
+    gvk::Adapter* adapter = nullptr; // handed back by gvk::SystemDevice::GetAdapter (ImGui walks it)
     bool validation = false;        // -vkdebug: VK_LAYER_KHRONOS_validation, messages go to the log
     bool syncValidation = false;    // -vksync: synchronization validation as well (slow)
     bool stats = false;             // -vkstats: the layer's per-frame work counters in the log
@@ -96,16 +97,16 @@ struct DeviceCreateInfo
     void* (*deviceFeatures)(void* instance, void* physicalDevice, void* features2) = nullptr;
 };
 
-// Creates the Vulkan device and returns it behind ID3D11Device / ID3D11DeviceContext (immediate). The
+// Creates the Vulkan device and returns it behind gvk::Device / gvk::Context (immediate). The
 // reported feature level is 11_1.
-HRESULT CreateDevice(const DeviceCreateInfo& info, ID3D11Device** device, ID3D11DeviceContext** immediate,
-    D3D_FEATURE_LEVEL* featureLevel);
+HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Context** immediate,
+    gvk::FeatureLevel* featureLevel);
 
-// A swap chain of the window behind IDXGISwapChain1. Any description is accepted; GetBuffer(0) always
+// A swap chain of the window behind gvk::SwapChain. Any description is accepted; GetBuffer(0) always
 // means "the current back buffer". `factory` may be null (it is only handed back by GetParent).
-HRESULT CreateSwapChainForHwnd(ID3D11Device* device, IDXGIFactory2* factory, HWND hwnd,
-    const DXGI_SWAP_CHAIN_DESC1* desc, const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen,
-    IDXGISwapChain1** swapChain);
+HRESULT CreateSwapChainForHwnd(gvk::Device* device, gvk::Factory* factory, HWND hwnd,
+    const gvk::SwapChainDesc1* desc, const gvk::SwapChainFullscreenDesc* fullscreen,
+    gvk::SwapChain** swapChain);
 
 // ---- a swap chain an SDK makes (AMD FSR frame generation) -------------------------------------------
 
@@ -129,7 +130,7 @@ public:
 
 // Makes the chain again, now, through `provider` (null: the layer's own). No buffer of the chain may be held.
 // False for a chain that is not this library's or a chain that could not be made (it is then the layer's own).
-bool SetSwapChainProvider(IDXGISwapChain* chain, SwapChainProvider* provider);
+bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
 
 // The queue an SDK hands its submissions to from any thread (VkSubmitInfo array, VkFence): under the lock the
 // layer submits with. Returns a VkResult.
@@ -138,40 +139,40 @@ enum class Queue : UINT
     Graphics,
     Compute, // the graphics queue where the device has no async compute queue
 };
-int SubmitToQueue(ID3D11Device* device, Queue queue, UINT count, const void* submits, void* fence);
+int SubmitToQueue(gvk::Device* device, Queue queue, UINT count, const void* submits, void* fence);
 // The VkQueue behind Queue (the layer's own; null for another device).
-void* NativeQueue(ID3D11Device* device, Queue queue);
+void* NativeQueue(gvk::Device* device, Queue queue);
 
 // Adaptive vsync (rs_vsync): the vsync'd presents of a swap chain of this library go out FIFO_RELAXED, which
 // tears a frame that missed its refresh; a change recreates the chain at the next present. False when the
 // surface has no such mode (or the chain is not this library's): the caller tears late frames itself.
-bool SetAdaptiveVsync(IDXGISwapChain* chain, bool adaptive);
+bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive);
 
 // The id the next present of a swap chain of this library carries (VkPresentIdKHR), when it is above the last one:
 // an SDK that pairs its latency markers with the presents (Streamline's Reflex on VK_NV_low_latency2) names the frame.
-void SetNextPresentId(IDXGISwapChain* chain, UINT64 id);
+void SetNextPresentId(gvk::SwapChain* chain, UINT64 id);
 
 // Submits and presents from a thread of its own, in call order. On by default; a chain provider (frame generation)
 // keeps everything on the calling thread.
-void SetSubmitThread(ID3D11Device* device, bool enabled);
+void SetSubmitThread(gvk::Device* device, bool enabled);
 
 // Called around the next real present of `chain` on the thread that performs it: `end` false, then true.
 using PresentMarker = void (*)(void* token, bool end);
-void SetPresentMarker(IDXGISwapChain* chain, PresentMarker marker, void* token);
+void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
 
 // Whether the adapter can run the Vulkan renderer: a Vulkan 1.3 device with the features the layer needs.
 // Creates and destroys a throw-away instance and device; `reason` gets a short text when it cannot.
 bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize);
 
 // True for objects created by this library.
-bool IsLayerDevice(ID3D11Device* device);
+bool IsLayerDevice(gvk::Device* device);
 
 // Saves the pipeline cache now (it is also saved when the device is destroyed).
-void SavePipelineCache(ID3D11Device* device);
+void SavePipelineCache(gvk::Device* device);
 
 // Builds in the background the graphics pipelines the journal of earlier sessions and the release's journal
 // (`shipped`: shaders_cache_pack/r6/pipelines.journal, may be null) know whose shaders exist now. Returns at once.
-void PrewarmPipelines(ID3D11Device* device, const void* shipped, size_t shippedSize);
+void PrewarmPipelines(gvk::Device* device, const void* shipped, size_t shippedSize);
 
 // ---- capabilities -----------------------------------------------------------------------------
 
@@ -196,7 +197,7 @@ struct NativeCaps
     bool nullDescriptors = false;     // VK_EXT_robustness2 nullDescriptor
     bool shadingRate = false;         // VK_KHR_fragment_shading_rate: pipeline and attachment rates
     UINT shadingRateTexel = 0;        // attachment texel size (8 or 16)
-    bool shadingRateLarge = false;    // 4x4 fragments (D3D12's additional rates)
+    bool shadingRateLarge = false;    // 4x4 fragments (Direct3D 12's additional rates)
     bool meshShaders = false;         // VK_EXT_mesh_shader
     bool rayQuery = false;            // VK_KHR_ray_query + acceleration structures
     bool presentWait = false;         // VK_KHR_present_wait
@@ -210,49 +211,49 @@ struct NativeCaps
 };
 
 // The device's capabilities, masked by DeviceCreateInfo::disabledFeatures. Null for other devices.
-const NativeCaps* GetNativeCaps(ID3D11Device* device);
+const NativeCaps* GetNativeCaps(gvk::Device* device);
 
-// ---- D3D11-path extensions (the same calls xrD3D12 offers) ------------------------------------
+// ---- Direct3D 11-path extensions (the same calls xrD3D12 offers) ------------------------------------
 
-// vkCmdDraw*IndirectCount over D3D11-created argument buffers with a GPU count (null = maxCount records).
-void DrawIndexedIndirectCount(ID3D11DeviceContext* context, ID3D11Buffer* args, UINT offset, UINT maxCount,
-    ID3D11Buffer* count, UINT countOffset);
-void DrawInstancedIndirectCount(ID3D11DeviceContext* context, ID3D11Buffer* args, UINT offset, UINT maxCount,
-    ID3D11Buffer* count, UINT countOffset);
+// vkCmdDraw*IndirectCount over Direct3D 11-created argument buffers with a GPU count (null = maxCount records).
+void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
+    gvk::Buffer* count, UINT countOffset);
+void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
+    gvk::Buffer* count, UINT countOffset);
 
 // Mesh draw with the bound mesh shader (VS slot), task shader (GS slot) and pixel shader. False when the
 // pipeline was refused, so the caller can draw its vertex path instead.
-bool DispatchMesh(ID3D11DeviceContext* context, UINT x, UINT y, UINT z);
+bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z);
 
-// Shading rate of the following draws (D3D12_SHADING_RATE values: 0x0 1x1, 0x1 1x2, 0x4 2x1, 0x5 2x2, 0x6 2x4,
+// Shading rate of the following draws (gvk::ShadingRate values: 0x0 1x1, 0x1 1x2, 0x4 2x1, 0x5 2x2, 0x6 2x4,
 // 0x9 4x2, 0xA 4x4) combined with an attachment rate image (R8_UINT, one texel per shadingRateTexel pixels,
-// same values) by `imageCombiner` (D3D12_SHADING_RATE_COMBINER: 0 passthrough, 1 override, 2 min, 3 max,
-// 4 sum) when `rateImage` is set. Context state like any D3D11 state. Ignored without the feature.
-void SetShadingRate(ID3D11DeviceContext* context, UINT baseRate, UINT imageCombiner, ID3D11Resource* rateImage);
+// same values) by `imageCombiner` (gvk::ShadingRateCombiner: 0 passthrough, 1 override, 2 min, 3 max,
+// 4 sum) when `rateImage` is set. Context state like any Direct3D 11 state. Ignored without the feature.
+void SetShadingRate(gvk::Context* context, UINT baseRate, UINT imageCombiner, gvk::Resource* rateImage);
 
 // Hint around a run of dispatches/draws whose UAV writes do not overlap (DXVK's BeginUAVOverlap): no barrier
-// is inserted between them. Context state; End restores D3D11 serialization.
-void BeginUavOverlap(ID3D11DeviceContext* context);
-void EndUavOverlap(ID3D11DeviceContext* context);
+// is inserted between them. Context state; End restores Direct3D 11 serialization.
+void BeginUavOverlap(gvk::Context* context);
+void EndUavOverlap(gvk::Context* context);
 
-// Orders every shader and transfer write recorded so far before what follows (D3D12's global UAV barrier;
-// `resource` is accepted for the same signature). The layer orders D3D11 accesses by itself: only a run
+// Orders every shader and transfer write recorded so far before what follows (Direct3D 12's global UAV barrier;
+// `resource` is accepted for the same signature). The layer orders Direct3D 11 accesses by itself: only a run
 // inside BeginUavOverlap needs it.
-void UavBarrier(ID3D11DeviceContext* context, ID3D11Resource* resource);
+void UavBarrier(gvk::Context* context, gvk::Resource* resource);
 
 // Blocks until the GPU passed the End of `query` (recorded on `context`), at most `timeoutMs`: the engine's CPU/GPU
 // throttle sleeps in the driver instead of polling GetData. False on a timeout or a query that has not ended.
-bool WaitQuery(ID3D11DeviceContext* context, ID3D11Asynchronous* query, UINT timeoutMs);
+bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs);
 
 // Local video memory of the adapter (VK_EXT_memory_budget; the heap sizes without it).
-bool QueryVideoMemory(ID3D11Device* device, UINT64& budget, UINT64& usage);
+bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage);
 
 // The persistently mapped bytes of a STAGING buffer with CPU_ACCESS_WRITE (an upload ring the caller fills
 // without Map): writes are not synchronized, the caller never touches bytes the GPU may still copy from.
-void* PersistentData(ID3D11Buffer* buffer);
+void* PersistentData(gvk::Buffer* buffer);
 
 // ---- ray tracing: the renderer's RT lane (da_rt_*.cpp, docs/dead-air/VULKAN_RENDERER.md) --------------------
-// The lane's compute shaders bind like any other through the D3D11 calls, plus what D3D11 has no word for: the
+// The lane's compute shaders bind like any other through the Direct3D 11 calls, plus what Direct3D 11 has no word for: the
 // bindless arrays in descriptor set kBindlessSet ([[vk::binding(0, 7)]] 2D textures, [[vk::binding(1, 7)]] raw
 // buffers, one index space for both), a push-constant block of at most kRtPushConstantBytes and the scene as an SRV
 // of an acceleration structure. Everything here needs GetNativeCaps()->rayQuery.
@@ -263,25 +264,25 @@ constexpr UINT kRtPushConstantBytes = 64;
 
 // The device's bindless range (as xrD3D12's): contiguous; kBindlessInvalid when full. Thread-safe. A slot the GPU
 // may read this frame is never rewritten: allocate a new one and free the old.
-UINT AllocateBindless(ID3D11Device* device, UINT count);
-void WriteBindless(ID3D11Device* device, UINT index, ID3D11ShaderResourceView* view); // a 2D texture; null = none
-void WriteBindlessBuffer(ID3D11Device* device, UINT index, ID3D11Buffer* buffer);     // its bytes as a raw buffer
-void FreeBindless(ID3D11Device* device, UINT index, UINT count); // reusable after the frames in flight
+UINT AllocateBindless(gvk::Device* device, UINT count);
+void WriteBindless(gvk::Device* device, UINT index, gvk::ShaderResourceView* view); // a 2D texture; null = none
+void WriteBindlessBuffer(gvk::Device* device, UINT index, gvk::Buffer* buffer);     // its bytes as a raw buffer
+void FreeBindless(gvk::Device* device, UINT index, UINT count); // reusable after the frames in flight
 
 // The push constants of the following dispatches (context state, up to kRtPushConstantBytes).
-void SetComputePushConstants(ID3D11DeviceContext* context, const void* data, UINT size);
+void SetComputePushConstants(gvk::Context* context, const void* data, UINT size);
 
 // Keeps the compute shader, the first `srvs` shader resources, the first `uavs` unordered access views, constant
 // buffer 0, samplers 0-3 and the output merger's targets of `context`; RestoreComputeSection binds them again.
 // Sections nest. Unlike Get* calls, neither waits for the recording thread.
-void SaveComputeSection(ID3D11DeviceContext* context, UINT srvs, UINT uavs);
-void RestoreComputeSection(ID3D11DeviceContext* context);
+void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs);
+void RestoreComputeSection(gvk::Context* context);
 
 // A device-local buffer of the lane: device address, build input, 256-byte aligned, readable and writable by
 // shaders through its address or a bindless slot; `data` fills it before the next submission (null: zeros).
-HRESULT CreateRtBuffer(ID3D11Device* device, UINT64 size, const void* data, const char* name, ID3D11Buffer** out);
+HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out);
 // The device address of a buffer's bytes; 0 for dynamic buffers (their bytes move) and without ray queries.
-UINT64 BufferAddress(ID3D11Buffer* buffer);
+UINT64 BufferAddress(gvk::Buffer* buffer);
 // Upload memory of the context's frame with its device address (shader reads, build inputs), valid until the
 // frame's work completed.
 struct UploadSpan
@@ -289,13 +290,13 @@ struct UploadSpan
     void* cpu = nullptr;
     UINT64 address = 0;
 };
-UploadSpan AllocateUpload(ID3D11DeviceContext* context, UINT64 size, UINT64 alignment);
+UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment);
 // Textures (and GPU-written buffers) into the state compute shaders read them in, for reads the layer cannot see
 // (bindless slots).
-void RequireRead(ID3D11DeviceContext* context, ID3D11Resource* const* resources, UINT count);
+void RequireRead(gvk::Context* context, gvk::Resource* const* resources, UINT count);
 // Grows whenever texture contents may have changed outside render targets (copies, updates, mips) and when
 // textures are created or destroyed: bindless tables built from textures are refreshed when it moved.
-UINT64 TextureWriteGeneration(ID3D11Device* device);
+UINT64 TextureWriteGeneration(gvk::Device* device);
 
 // Acceleration structures (VK_KHR_acceleration_structure), each in a buffer of its own.
 struct AccelTriangles
@@ -306,7 +307,7 @@ struct AccelTriangles
     UINT indexCount = 0;
     bool opaque = true;       // false: any-hit candidates reach the shader's query loop, each once
 };
-// D3D12's build flag values, which Vulkan shares.
+// Direct3D 12's build flag values, which Vulkan shares.
 enum AccelFlags : UINT
 {
     AccelAllowUpdate = 0x1,
@@ -319,16 +320,16 @@ struct AccelSizes
     UINT64 result = 0, build = 0, update = 0;
 };
 // A bottom level over `count` meshes, or (geometry null) a top level of `count` instances.
-bool AccelBuildSizes(ID3D11Device* device, const AccelTriangles* geometry, UINT count, UINT flags, AccelSizes& out);
+bool AccelBuildSizes(gvk::Device* device, const AccelTriangles* geometry, UINT count, UINT flags, AccelSizes& out);
 class Accel;
-Accel* CreateAccel(ID3D11Device* device, bool top, UINT64 size, const char* name);
+Accel* CreateAccel(gvk::Device* device, bool top, UINT64 size, const char* name);
 void ReleaseAccel(Accel* accel); // once the GPU finished the work recorded so far
 UINT64 AccelAddress(const Accel* accel);
 // The scene as a pass binds it (an SRV slot). The view holds the structure's storage, not the structure: release the
 // view before the structure.
-HRESULT CreateAccelView(Accel* accel, ID3D11ShaderResourceView** view);
+HRESULT CreateAccelView(Accel* accel, gvk::ShaderResourceView** view);
 // Records one build on the immediate context (no rendering open); nothing orders it after earlier work or before
-// later work but AccelBarrier. `instances`: VkAccelerationStructureInstanceKHR records (D3D12_RAYTRACING_INSTANCE_DESC's
+// later work but AccelBarrier. `instances`: VkAccelerationStructureInstanceKHR records (gvk::RaytracingInstanceDesc's
 // layout), 16-byte aligned.
 struct AccelBuild
 {
@@ -341,15 +342,15 @@ struct AccelBuild
     bool update = false;
     UINT64 scratch = 0;   // aligned to 256
 };
-void BuildAccel(ID3D11DeviceContext* context, const AccelBuild& build);
-void CopyAccelCompact(ID3D11DeviceContext* context, Accel* dst, Accel* src);
+void BuildAccel(gvk::Context* context, const AccelBuild& build);
+void CopyAccelCompact(gvk::Context* context, Accel* dst, Accel* src);
 // Every write so far (shaders, copies, builds) before every access that follows, builds included.
-void AccelBarrier(ID3D11DeviceContext* context);
+void AccelBarrier(gvk::Context* context);
 // Compacted sizes of built structures (AccelCompaction), recorded after an AccelBarrier and read once the work
 // completed (Flush with wait).
 class AccelSizeQuery;
-AccelSizeQuery* CreateAccelSizeQuery(ID3D11Device* device, UINT count);
-void WriteCompactedSizes(ID3D11DeviceContext* context, AccelSizeQuery* query, Accel* const* accels, UINT first, UINT count);
+AccelSizeQuery* CreateAccelSizeQuery(gvk::Device* device, UINT count);
+void WriteCompactedSizes(gvk::Context* context, AccelSizeQuery* query, Accel* const* accels, UINT first, UINT count);
 bool ReadCompactedSizes(AccelSizeQuery* query, UINT64* sizes, UINT count);
 void ReleaseAccelSizeQuery(AccelSizeQuery* query);
 
@@ -357,7 +358,7 @@ void ReleaseAccelSizeQuery(AccelSizeQuery* query);
 
 // The device's native objects (queue indices 0: the layer's own queues) and the vkGetDeviceProcAddr it
 // resolved its calls through. False for another device.
-bool GetNativeDevice(ID3D11Device* device, NativeDeviceInfo& out, void** getDeviceProcAddr);
+bool GetNativeDevice(gvk::Device* device, NativeDeviceInfo& out, void** getDeviceProcAddr);
 
 // A texture as an SDK takes it: Vulkan handles as pointers, the rest as their Vulkan values.
 struct NativeImage
@@ -373,19 +374,19 @@ struct NativeImage
 };
 // Puts a texture of the immediate context into the layout of a compute access (`write`: GENERAL storage,
 // else SHADER_READ_ONLY_OPTIMAL) and describes it. Call before BeginNative.
-bool PrepareNativeImage(ID3D11DeviceContext* context, ID3D11Resource* resource, bool write, NativeImage& out);
+bool PrepareNativeImage(gvk::Context* context, gvk::Resource* resource, bool write, NativeImage& out);
 // The immediate context's command buffer (VkCommandBuffer) with no rendering open and every pending barrier
 // recorded; null on another device or a lost one.
-void* BeginNative(ID3D11DeviceContext* context);
+void* BeginNative(gvk::Context* context);
 // After the SDK recorded: the layer binds its own state again for the next draw or dispatch.
-void EndNative(ID3D11DeviceContext* context);
+void EndNative(gvk::Context* context);
 
 // ---- shaders --------------------------------------------------------------------------------------
 
 // The container the engine hands to Create*Shader on this renderer: SPIR-V for the device, the DXIL the
 // same source compiled to (its signature and reflection, which the engine's constant tables read) and the
 // registers the DXIL reflection gave each resource. The layer binds every SPIR-V resource at the register
-// of the same name, so the engine's D3D11 slots mean the same on both.
+// of the same name, so the engine's Direct3D 11 slots mean the same on both.
 //   u32 magic 'GRZV', u32 version, u32 dxilSize, u32 spirvSize, u32 bindingCount,
 //   dxil bytes (padded to 4), spirv words, ShaderBinding[bindingCount]
 constexpr UINT kShaderContainerMagic = 0x565A5247; // "GRZV"
@@ -426,5 +427,5 @@ const wchar_t* const* SpirvCompileArgs(UINT& count);
 // ---- submission ---------------------------------------------------------------------------------
 
 // Submits the immediate context's recorded work; with `wait` also waits until the GPU is idle.
-void Flush(ID3D11DeviceContext* immediate, bool wait);
+void Flush(gvk::Context* immediate, bool wait);
 } // namespace xrvk

@@ -5,16 +5,16 @@
 // behind one interface, chosen by r__framegen. See docs/dead-air/DX12_RENDERER.md and VULKAN_RENDERER.md.
 #pragma once
 
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
 // What a backend gets once per frame, after the 3D scene and before the UI.
 struct FrameGenFrame
 {
-    ID3D11Resource* depth = nullptr;    // scene depth, render size (R24G8)
-    ID3D11Resource* velocity = nullptr; // render size, R16G16F, NDC(cur) - NDC(prev), unjittered, y up
-    ID3D11Resource* hudless = nullptr;  // display size, RGBA8: the finished frame without UI
+    gvk::Resource* depth = nullptr;    // scene depth, render size (R24G8)
+    gvk::Resource* velocity = nullptr; // render size, R16G16F, NDC(cur) - NDC(prev), unjittered, y up
+    gvk::Resource* hudless = nullptr;  // display size, RGBA8: the finished frame without UI
     u32 renderW = 0, renderH = 0;
     u32 displayW = 0, displayH = 0;
     float jitterX = 0, jitterY = 0;     // render pixels

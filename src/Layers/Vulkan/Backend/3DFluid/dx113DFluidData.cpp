@@ -21,28 +21,28 @@ const xr_token emitter_type_token[] = {
 };
 }
 
-DXGI_FORMAT dx113DFluidData::m_VPRenderTargetFormats[VP_NUM_TARGETS] = {
-    DXGI_FORMAT_R16G16B16A16_FLOAT, // VP_VELOCITY0
-    DXGI_FORMAT_R16_FLOAT, // VP_PRESSURE
+gvk::Format dx113DFluidData::m_VPRenderTargetFormats[VP_NUM_TARGETS] = {
+    gvk::FORMAT_R16G16B16A16_FLOAT, // VP_VELOCITY0
+    gvk::FORMAT_R16_FLOAT, // VP_PRESSURE
     //	(temperature, fuel, burn, soot) for the campfire; the stock volumes use x alone.
-    DXGI_FORMAT_R16G16B16A16_FLOAT // VP_COLOR
+    gvk::FORMAT_R16G16B16A16_FLOAT // VP_COLOR
 };
 
 dx113DFluidData::dx113DFluidData()
 {
-    D3D_TEXTURE3D_DESC desc;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE | D3D_BIND_RENDER_TARGET;
+    gvk::Texture3DDesc desc;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_RENDER_TARGET;
     desc.CPUAccessFlags = 0;
     desc.MipLevels = 1;
     desc.MiscFlags = 0;
-    desc.Usage = D3D_USAGE_DEFAULT;
+    desc.Usage = gvk::USAGE_DEFAULT;
     desc.Width = FluidManager.GetTextureWidth();
     desc.Height = FluidManager.GetTextureHeight();
     desc.Depth = FluidManager.GetTextureDepth();
 
-    D3D_SHADER_RESOURCE_VIEW_DESC SRVDesc;
+    gvk::ShaderResourceViewDesc SRVDesc;
     ZeroMemory(&SRVDesc, sizeof(SRVDesc));
-    SRVDesc.ViewDimension = D3D_SRV_DIMENSION_TEXTURE3D;
+    SRVDesc.ViewDimension = gvk::SRV_DIMENSION_TEXTURE3D;
     SRVDesc.Texture3D.MipLevels = 1;
     SRVDesc.Texture3D.MostDetailedMip = 0;
 
@@ -67,15 +67,15 @@ dx113DFluidData::~dx113DFluidData()
     }
 }
 
-void dx113DFluidData::CreateRTTextureAndViews(int rtIndex, D3D_TEXTURE3D_DESC TexDesc)
+void dx113DFluidData::CreateRTTextureAndViews(int rtIndex, gvk::Texture3DDesc TexDesc)
 {
     // Create the texture
     CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &m_pRTTextures[rtIndex]));
     // Create the render target view
 
-    D3D_RENDER_TARGET_VIEW_DESC DescRT;
+    gvk::RenderTargetViewDesc DescRT;
     DescRT.Format = TexDesc.Format;
-    DescRT.ViewDimension = D3D_RTV_DIMENSION_TEXTURE3D;
+    DescRT.ViewDimension = gvk::RTV_DIMENSION_TEXTURE3D;
     DescRT.Texture3D.FirstWSlice = 0;
     DescRT.Texture3D.MipSlice = 0;
     DescRT.Texture3D.WSize = TexDesc.Depth;

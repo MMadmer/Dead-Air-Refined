@@ -153,7 +153,7 @@ class CDaFireEffect final : public CParticleEffect
     bool m_bed_valid{};
     float m_seen{-1000.f};      // when it was last drawn (Device.fTimeGlobal)
     float m_fluid_cell{};
-    ID3DTexture3D* m_fluid_obst{}; // the level, voxelised once into the box
+    gvk::Texture3D* m_fluid_obst{}; // the level, voxelised once into the box
     Fvector m_obst_at{};           // the origin it was voxelised for
     void fluid_create();
     void fluid_destroy(bool keep_obstacles = false);

@@ -28,14 +28,14 @@ struct VrsPassRule
 };
 
 constexpr VrsPassRule vrs_rules[] = {
-    /* SunLight */ {{D3D12_SHADING_RATE_2X2, D3D12_SHADING_RATE_4X4}, true},
-    /* SunVolumetric */ {{D3D12_SHADING_RATE_2X2, D3D12_SHADING_RATE_4X4}, true},
-    /* Lights */ {{D3D12_SHADING_RATE_2X2, D3D12_SHADING_RATE_4X4}, true},
-    /* LightsVolumetric */ {{D3D12_SHADING_RATE_2X2, D3D12_SHADING_RATE_4X4}, true},
-    /* PuddleRefl */ {{D3D12_SHADING_RATE_2X2, D3D12_SHADING_RATE_2X2}, true},
-    /* Forward */ {{D3D12_SHADING_RATE_2X2, D3D12_SHADING_RATE_4X4}, true},
-    /* VolumetricCombine */ {{D3D12_SHADING_RATE_2X2, D3D12_SHADING_RATE_2X2}, true},
-    /* SunshaftsBlur */ {{D3D12_SHADING_RATE_2X2, D3D12_SHADING_RATE_2X2}, false},
+    /* SunLight */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
+    /* SunVolumetric */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
+    /* Lights */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
+    /* LightsVolumetric */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
+    /* PuddleRefl */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_2X2}, true},
+    /* Forward */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_4X4}, true},
+    /* VolumetricCombine */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_2X2}, true},
+    /* SunshaftsBlur */ {{gvk::SHADING_RATE_2X2, gvk::SHADING_RATE_2X2}, false},
 };
 static_assert(std::size(vrs_rules) == size_t(VrsPass::Count));
 
@@ -50,13 +50,13 @@ bool da_vrs_apply(CBackend& cmd_list, VrsPass pass)
     const u8 cap = rule.cap[mode - 1];
     if (!rule.image)
     {
-        cmd_list.set_ShadingRate(cap, D3D12_SHADING_RATE_COMBINER_PASSTHROUGH, nullptr);
+        cmd_list.set_ShadingRate(cap, gvk::SHADING_RATE_COMBINER_PASSTHROUGH, nullptr);
         return true;
     }
-    ID3DTexture2D* image = da_vrs_frame_image();
+    gvk::Texture2D* image = da_vrs_frame_image();
     if (!image)
         return false;
-    cmd_list.set_ShadingRate(cap, D3D12_SHADING_RATE_COMBINER_MIN, image);
+    cmd_list.set_ShadingRate(cap, gvk::SHADING_RATE_COMBINER_MIN, image);
     return true;
 }
 } // namespace
@@ -71,7 +71,7 @@ int da_vrs_requested_mode() { return ps_r__vrs_override >= 0 ? ps_r__vrs_overrid
 void da_vrs_reset(CBackend& cmd_list)
 {
     if (da_vrs_supported())
-        cmd_list.set_ShadingRate(D3D12_SHADING_RATE_1X1, D3D12_SHADING_RATE_COMBINER_PASSTHROUGH, nullptr);
+        cmd_list.set_ShadingRate(gvk::SHADING_RATE_1X1, gvk::SHADING_RATE_COMBINER_PASSTHROUGH, nullptr);
 }
 
 da_vrs_scope::da_vrs_scope(CBackend& cmd_list, VrsPass pass) : m_cmd_list(cmd_list)

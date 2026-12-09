@@ -443,7 +443,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
         decls.resize(count);
         vbuffers.resize(count);
 
-        constexpr size_t buffer_size = (MAXD3DDECLLENGTH + 1) * sizeof(VertexElement);
+        constexpr size_t buffer_size = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         for (u32 i = 0; i < count; i++)
         {
             // decl
@@ -1190,11 +1190,11 @@ bool piece_parse_geom(PieceGeom& geom, bool fast, CRender::PieceTables& tables, 
         close();
         return false;
     }
-    constexpr size_t decl_bytes = (MAXD3DDECLLENGTH + 1) * sizeof(VertexElement);
+    constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
     const u32 vb_count = vb->r_u32();
     for (u32 i = 0; i < vb_count; ++i)
     {
-        VertexElement dcl[MAXD3DDECLLENGTH + 1]{};
+        VertexElement dcl[gvk::MAX_DECL_LENGTH + 1]{};
         const size_t avail = std::min<size_t>(decl_bytes, size_t(vb->elapsed()));
         CopyMemory(dcl, vb->pointer(), avail);
         const u32 length = GetDeclLength(dcl);
@@ -2177,14 +2177,14 @@ CutFormat cut_format(const VertexElement* decl)
         const VertexElement& el = decl[e];
         if (el.Stream != 0)
             continue;
-        if (el.Usage == D3DDECLUSAGE_POSITION && el.Type == D3DDECLTYPE_FLOAT3 && el.UsageIndex == 0)
+        if (el.Usage == gvk::DECLUSAGE_POSITION && el.Type == gvk::DECLTYPE_FLOAT3 && el.UsageIndex == 0)
             f.position = el.Offset;
-        else if (el.Usage == D3DDECLUSAGE_TEXCOORD && el.UsageIndex == 0 &&
-            (el.Type == D3DDECLTYPE_SHORT2 || el.Type == D3DDECLTYPE_SHORT4))
+        else if (el.Usage == gvk::DECLUSAGE_TEXCOORD && el.UsageIndex == 0 &&
+            (el.Type == gvk::DECLTYPE_SHORT2 || el.Type == gvk::DECLTYPE_SHORT4))
             f.tc = el.Offset;
-        else if (el.Usage == D3DDECLUSAGE_TANGENT && el.Type == D3DDECLTYPE_D3DCOLOR && el.UsageIndex == 0)
+        else if (el.Usage == gvk::DECLUSAGE_TANGENT && el.Type == gvk::DECLTYPE_COLOR && el.UsageIndex == 0)
             f.tangent = el.Offset;
-        else if (el.Usage == D3DDECLUSAGE_BINORMAL && el.Type == D3DDECLTYPE_D3DCOLOR && el.UsageIndex == 0)
+        else if (el.Usage == gvk::DECLUSAGE_BINORMAL && el.Type == gvk::DECLTYPE_COLOR && el.UsageIndex == 0)
             f.binormal = el.Offset;
     }
     return f;
@@ -2203,16 +2203,16 @@ void cut_blend(const CutFormat& f, const u8* const src[3], const float w[3], u8*
         if (el.Stream != 0)
             continue;
         const u32 o = el.Offset;
-        const bool direction = el.Usage == D3DDECLUSAGE_NORMAL || el.Usage == D3DDECLUSAGE_TANGENT ||
-            el.Usage == D3DDECLUSAGE_BINORMAL;
+        const bool direction = el.Usage == gvk::DECLUSAGE_NORMAL || el.Usage == gvk::DECLUSAGE_TANGENT ||
+            el.Usage == gvk::DECLUSAGE_BINORMAL;
         switch (el.Type)
         {
-        case D3DDECLTYPE_FLOAT1:
-        case D3DDECLTYPE_FLOAT2:
-        case D3DDECLTYPE_FLOAT3:
-        case D3DDECLTYPE_FLOAT4:
+        case gvk::DECLTYPE_FLOAT1:
+        case gvk::DECLTYPE_FLOAT2:
+        case gvk::DECLTYPE_FLOAT3:
+        case gvk::DECLTYPE_FLOAT4:
         {
-            const u32 n = u32(el.Type - D3DDECLTYPE_FLOAT1) + 1;
+            const u32 n = u32(el.Type - gvk::DECLTYPE_FLOAT1) + 1;
             float v[4];
             for (u32 k = 0; k < n; ++k)
                 v[k] = mix([&](const u8* s) { return cut_load<float>(s + o + 4 * k); });
@@ -2226,18 +2226,18 @@ void cut_blend(const CutFormat& f, const u8* const src[3], const float w[3], u8*
                 cut_store(dst + o + 4 * k, v[k]);
             break;
         }
-        case D3DDECLTYPE_FLOAT16_2:
-        case D3DDECLTYPE_FLOAT16_4:
+        case gvk::DECLTYPE_FLOAT16_2:
+        case gvk::DECLTYPE_FLOAT16_4:
         {
-            const u32 n = el.Type == D3DDECLTYPE_FLOAT16_2 ? 2 : 4;
+            const u32 n = el.Type == gvk::DECLTYPE_FLOAT16_2 ? 2 : 4;
             for (u32 k = 0; k < n; ++k)
                 cut_store(dst + o + 2 * k,
                     cut_float_to_half(mix([&](const u8* s) { return cut_half_to_float(cut_load<u16>(s + o + 2 * k)); })));
             break;
         }
-        case D3DDECLTYPE_D3DCOLOR:
-        case D3DDECLTYPE_UBYTE4:
-        case D3DDECLTYPE_UBYTE4N:
+        case gvk::DECLTYPE_COLOR:
+        case gvk::DECLTYPE_UBYTE4:
+        case gvk::DECLTYPE_UBYTE4N:
         {
             float v[4];
             for (u32 k = 0; k < 4; ++k)
@@ -2253,21 +2253,21 @@ void cut_blend(const CutFormat& f, const u8* const src[3], const float w[3], u8*
                 dst[o + k] = u8(std::clamp(iFloor(v[k] + (direction && k < 3 ? 0.f : .5f)), 0, 255));
             break;
         }
-        case D3DDECLTYPE_SHORT2:
-        case D3DDECLTYPE_SHORT4:
-        case D3DDECLTYPE_SHORT2N:
-        case D3DDECLTYPE_SHORT4N:
+        case gvk::DECLTYPE_SHORT2:
+        case gvk::DECLTYPE_SHORT4:
+        case gvk::DECLTYPE_SHORT2N:
+        case gvk::DECLTYPE_SHORT4N:
         {
-            const u32 n = el.Type == D3DDECLTYPE_SHORT2 || el.Type == D3DDECLTYPE_SHORT2N ? 2 : 4;
+            const u32 n = el.Type == gvk::DECLTYPE_SHORT2 || el.Type == gvk::DECLTYPE_SHORT2N ? 2 : 4;
             for (u32 k = 0; k < n; ++k)
                 cut_store(dst + o + 2 * k, s16(std::clamp(
                     iFloor(mix([&](const u8* s) { return float(cut_load<s16>(s + o + 2 * k)); }) + .5f), -32768, 32767)));
             break;
         }
-        case D3DDECLTYPE_USHORT2N:
-        case D3DDECLTYPE_USHORT4N:
+        case gvk::DECLTYPE_USHORT2N:
+        case gvk::DECLTYPE_USHORT4N:
         {
-            const u32 n = el.Type == D3DDECLTYPE_USHORT2N ? 2 : 4;
+            const u32 n = el.Type == gvk::DECLTYPE_USHORT2N ? 2 : 4;
             for (u32 k = 0; k < n; ++k)
                 cut_store(dst + o + 2 * k, u16(std::clamp(
                     iFloor(mix([&](const u8* s) { return float(cut_load<u16>(s + o + 2 * k)); }) + .5f), 0, 65535)));
@@ -2381,10 +2381,10 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
         if (CStreamReader* fs = geom->open_chunk(fsL_VB))
         {
             const u32 count = std::min<u32>(fs->r_u32(), u32(nVB.size()));
-            constexpr size_t decl_bytes = (MAXD3DDECLLENGTH + 1) * sizeof(VertexElement);
+            constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
             for (u32 b = 0; b < count; ++b)
             {
-                VertexElement dcl[MAXD3DDECLLENGTH + 1];
+                VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
                 fs->r(dcl, decl_bytes);
                 fs->advance(-int(decl_bytes));
                 fs->advance(int((GetDeclLength(dcl) + 1) * sizeof(VertexElement)));

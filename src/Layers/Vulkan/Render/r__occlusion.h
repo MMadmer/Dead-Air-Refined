@@ -23,7 +23,7 @@ public:
 private:
     struct Query
     {
-        ID3DQuery* Q{};
+        gvk::Query* Q{};
         u32 order{};
     };
 

@@ -244,7 +244,7 @@ VkPrimitiveTopology ClassRepresentative(VkPrimitiveTopology topology)
     }
 }
 
-// Shader stages with their inputs relinked to the stage before them (semantic matching like D3D11).
+// Shader stages with their inputs relinked to the stage before them (semantic matching like Direct3D 11).
 struct StageSet
 {
     VkPipelineShaderStageCreateInfo stages[5];
@@ -281,7 +281,7 @@ struct StageSet
     }
 };
 
-// The producer whose outputs `consumer` reads, along the D3D11 stage order.
+// The producer whose outputs `consumer` reads, along the Direct3D 11 stage order.
 const Shader* ProducerOf(const GraphicsPipelineDesc& d, const Shader* consumer)
 {
     const Shader* chain[5] = {d.vs, d.hs, d.ds, d.gs, d.ps};

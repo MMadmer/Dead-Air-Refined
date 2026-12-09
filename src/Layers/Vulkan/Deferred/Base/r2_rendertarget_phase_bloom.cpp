@@ -148,7 +148,7 @@ void CRenderTarget::phase_bloom()
         RCache.set_Element(s_bloom_msaa->E[0]);
         RCache.set_c("b_params", s, s, s, f_bloom_factor);
         RCache.set_Geometry(g_bloom_build);
-        RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 
     // Capture luminance values
@@ -197,12 +197,12 @@ void CRenderTarget::phase_bloom()
         // P0
         u_setrt(RCache, rt_Bloom_2, 0, 0, 0); // No need for ZBuffer at all
         RCache.set_Element(s_bloom->E[3]);
-        RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
         // P1
         u_setrt(RCache, rt_Bloom_1, 0, 0, 0); // No need for ZBuffer at all
         RCache.set_Element(s_bloom->E[4]);
-        RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
     else
     {
@@ -286,7 +286,7 @@ void CRenderTarget::phase_bloom()
             RCache.set_ca("weight", 0, w0);
             RCache.set_ca("weight", 1, w1);
             RCache.set_Geometry(g_bloom_filter);
-            RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
 
         // Transfer into Bloom1, vertical filter
@@ -366,7 +366,7 @@ void CRenderTarget::phase_bloom()
             RCache.set_ca("weight", 0, w0);
             RCache.set_ca("weight", 1, w1);
             RCache.set_Geometry(g_bloom_filter);
-            RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
     }
 

@@ -69,7 +69,7 @@ u32 GetNVGpuNum()
 
 u32 GetATIGpuNum()
 {
-    // AGS counts CrossFire GPUs through a temporary D3D11 device; D3D12 and Vulkan have no CrossFire AFR.
+    // AGS counts CrossFire GPUs through a temporary Direct3D 11 device; Direct3D 12 and Vulkan have no CrossFire AFR.
     return 1;
 }
 
@@ -100,21 +100,21 @@ void CHWCaps::Update()
     // ***************** GEOMETRY
     switch (HW.FeatureLevel)
     {
-    case D3D_FEATURE_LEVEL_10_0:
+    case gvk::FEATURE_LEVEL_10_0:
         geometry_profile = "vs_4_0";
         geometry_major = 4;
         geometry_minor = 0;
         break;
-    case D3D_FEATURE_LEVEL_10_1:
+    case gvk::FEATURE_LEVEL_10_1:
         geometry_profile = "vs_4_1";
         geometry_major = 4;
         geometry_minor = 1;
         break;
-    case D3D_FEATURE_LEVEL_11_0:
-    case D3D_FEATURE_LEVEL_11_1:
+    case gvk::FEATURE_LEVEL_11_0:
+    case gvk::FEATURE_LEVEL_11_1:
 #ifdef HAS_DX11_3
-    case D3D_FEATURE_LEVEL_12_0:
-    case D3D_FEATURE_LEVEL_12_1:
+    case gvk::FEATURE_LEVEL_12_0:
+    case gvk::FEATURE_LEVEL_12_1:
 #endif
         geometry_profile = "vs_5_0";
         geometry_major = 5;
@@ -135,21 +135,21 @@ void CHWCaps::Update()
     // ***************** PIXEL processing
     switch (HW.FeatureLevel)
     {
-    case D3D_FEATURE_LEVEL_10_0:
+    case gvk::FEATURE_LEVEL_10_0:
         raster_profile = "ps_4_0";
         raster_major = 4;
         raster_minor = 0;
         break;
-    case D3D_FEATURE_LEVEL_10_1:
+    case gvk::FEATURE_LEVEL_10_1:
         raster_profile = "ps_4_1";
         raster_major = 4;
         raster_minor = 1;
         break;
-    case D3D_FEATURE_LEVEL_11_0:
-    case D3D_FEATURE_LEVEL_11_1:
+    case gvk::FEATURE_LEVEL_11_0:
+    case gvk::FEATURE_LEVEL_11_1:
 #ifdef HAS_DX11_3
-    case D3D_FEATURE_LEVEL_12_0:
-    case D3D_FEATURE_LEVEL_12_1:
+    case gvk::FEATURE_LEVEL_12_0:
+    case gvk::FEATURE_LEVEL_12_1:
 #endif
         raster_profile = "ps_5_0";
         raster_major = 5;
@@ -176,7 +176,7 @@ void CHWCaps::Update()
     Msg("* GPU vertex cache: %s, %d", "unrecognized", u32(geometry.dwVertexCache));
 
     //
-    bTableFog = FALSE; // BOOL	(caps.RasterCaps&D3DPRASTERCAPS_FOGTABLE);
+    bTableFog = FALSE; // BOOL	(caps.RasterCaps&gvk::PRASTERCAPS_FOGTABLE);
 
     // Detect if stencil available
     bStencil = TRUE;
@@ -185,8 +185,8 @@ void CHWCaps::Update()
     bScissor = TRUE;
 
     // Stencil relative caps
-    soInc = D3DSTENCILOP_INCRSAT;
-    soDec = D3DSTENCILOP_DECRSAT;
+    soInc = gvk::LEGACY_STENCILOP_INCRSAT;
+    soDec = gvk::LEGACY_STENCILOP_DECRSAT;
     dwMaxStencilValue = (1 << 8) - 1;
 
     // FFP lights

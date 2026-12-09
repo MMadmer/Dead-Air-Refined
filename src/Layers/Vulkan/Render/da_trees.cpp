@@ -2090,8 +2090,8 @@ public:
         Flags32 mips{};
         if (da_trees_bake_available())
             mips.assign(CRT::CreateMips | (bb_mips() << CRT::MipsShift));
-        bb_d.create(kBbAlbedo, bb_w, bb_h, D3DFMT_A8R8G8B8, 1, 1, mips);
-        bb_nm.create(kBbNormal, bb_w, bb_h, D3DFMT_A8R8G8B8, 1, 1, mips);
+        bb_d.create(kBbAlbedo, bb_w, bb_h, gvk::FMT_A8R8G8B8, 1, 1, mips);
+        bb_nm.create(kBbNormal, bb_w, bb_h, gvk::FMT_A8R8G8B8, 1, 1, mips);
         if (!bb_d || !bb_d->valid() || !bb_nm || !bb_nm->valid())
             return false;
         // The facets draw with the stock billboard shaders (lod.vs; da_tree_lod.ps: lod.ps writing the foliage material of
@@ -2109,7 +2109,7 @@ public:
                 if (C.iElement > 0)
                     return;
                 C.r_Pass("lod", "da_tree_lod", FALSE, TRUE, TRUE);
-                C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+                C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                 C.r_StencilRef(0x01);
                 C.r_dx11Texture("s_base", kBbAlbedo);
                 C.r_dx11Texture("s_hemi", kBbNormal);
@@ -2132,7 +2132,7 @@ public:
                     return;
                 C.r_Pass("da_tree_bb_copy", "da_tree_bb_copy", FALSE, FALSE, FALSE);
                 C.r_dx11Sampler("smp_rtlinear");
-                C.r_CullMode(D3DCULL_NONE);
+                C.r_CullMode(gvk::LEGACY_CULL_NONE);
                 C.r_End();
             }
         } b_copy;
@@ -2143,7 +2143,7 @@ public:
     }
 
     // The stock atlas a facet drew with, as the stock billboards would bind it (loaded, its DirectStorage upload done).
-    static ID3DShaderResourceView* stock_srv(const ref_texture& t)
+    static gvk::ShaderResourceView* stock_srv(const ref_texture& t)
     {
         if (!t)
             return nullptr;
@@ -2182,7 +2182,7 @@ public:
         }
         if (todo.empty())
             return;
-        RImplementation.Target->u_setrt(cmd, bb_d, bb_nm, (ID3DDepthStencilView*)nullptr);
+        RImplementation.Target->u_setrt(cmd, bb_d, bb_nm, (gvk::DepthStencilView*)nullptr);
         cmd.SetViewport({0.f, 0.f, float(bb_w), float(bb_h), 0.f, 1.f});
         if (!bb_cleared)
         {
@@ -2328,7 +2328,7 @@ public:
             // (The billboards' sway takes the trees' frame-wide wave and wind: no stock tree may have set them.)
             FTreeVisual::SetupInstancedGlobals(cmd);
             cmd.set_Geometry(&*first->geom);
-            cmd.Render(D3DPT_TRIANGLELIST, offset, 0, n * 4, 0, n * 2);
+            cmd.Render(gvk::PT_TRIANGLELIST, offset, 0, n * 4, 0, n * 2);
             bb_drawn += n;
         }
     }

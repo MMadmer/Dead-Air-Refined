@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The pipeline prewarm of xrVulkan. Every graphics pipeline a context builds is journaled by content - the content
-// hashes of its shaders, the D3D11 descriptions of its states and the few values a pipeline still holds - next to the
+// hashes of its shaders, the Direct3D 11 descriptions of its states and the few values a pipeline still holds - next to the
 // pipeline cache. As a level's shaders come in, background threads build the journaled pipelines whose shaders exist:
 // with graphics pipeline libraries that compiles the shader parts early and hands the optimized link to the optimizer,
 // so the first draw finds the pipeline made instead of compiling its parts mid-frame. The cache holds the driver's
@@ -49,8 +49,8 @@ struct Fixed
     u64 layoutHash, blendHash, rasterHash;
     u32 objects;    // kHas*: the state objects it had
     u32 features;   // KeyFeatures of the device that built it: another set keys the same draws otherwise
-    D3D11_BLEND_DESC blend;
-    D3D11_RASTERIZER_DESC raster;
+    gvk::BlendDesc blend;
+    gvk::RasterizerDesc raster;
     u32 sampleMask;
     u32 topologyClass;
     u32 patchPoints;
@@ -63,7 +63,7 @@ struct Fixed
     u32 stamp; // the session a context last drew with it; 0 = only the release's journal has it
 };
 
-// D3D11_INPUT_ELEMENT_DESC with its name.
+// gvk::InputElementDesc with its name.
 struct InputElement
 {
     std::string name;
@@ -108,9 +108,9 @@ bool KnownFormat(VkFormat format)
         std::unordered_set<u32> formats{u32(VK_FORMAT_UNDEFINED)};
         for (u32 i = 0; i < 192; ++i)
         {
-            formats.insert(u32(Format(DXGI_FORMAT(i)).format));
-            formats.insert(u32(ViewFormat(DXGI_FORMAT(i), false)));
-            formats.insert(u32(ViewFormat(DXGI_FORMAT(i), true)));
+            formats.insert(u32(Format(gvk::Format(i)).format));
+            formats.insert(u32(ViewFormat(gvk::Format(i), false)));
+            formats.insert(u32(ViewFormat(gvk::Format(i), true)));
         }
         return formats;
     }();
@@ -260,7 +260,7 @@ bool Parse(const u8* data, size_t size, std::unordered_map<u64, Entry>& out, u32
     {
         Entry e;
         u32 count = 0;
-        if (!reader.Bytes(&e.fixed, sizeof(e.fixed)) || !reader.U32(count) || count > D3D11_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT)
+        if (!reader.Bytes(&e.fixed, sizeof(e.fixed)) || !reader.U32(count) || count > gvk::IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT)
             return false;
         e.elements.resize(count);
         for (InputElement& element : e.elements)
@@ -494,7 +494,7 @@ void PipelineCache::Record(const GraphicsPipelineDesc& desc, u64 hash)
         {
             f.objects |= kHasLayout;
             f.layoutHash = l->hash;
-            for (const D3D11_INPUT_ELEMENT_DESC& d : l->desc11)
+            for (const gvk::InputElementDesc& d : l->desc11)
                 e.elements.push_back({d.SemanticName ? d.SemanticName : "", d.SemanticIndex, u32(d.Format), d.InputSlot,
                     d.AlignedByteOffset, u32(d.InputSlotClass), d.InstanceDataStepRate});
         }
@@ -715,18 +715,18 @@ void PipelineCache::PrewarmOne(u64 key)
         {
             const Fixed& f = e.fixed;
             // The states as the game makes them: the device checks the descriptions and hashes them its own way.
-            Held<ID3D11InputLayout> layout;
-            Held<ID3D11BlendState> blend;
-            Held<ID3D11RasterizerState> raster;
+            Held<gvk::InputLayout> layout;
+            Held<gvk::BlendState> blend;
+            Held<gvk::RasterizerState> raster;
             bool made = true;
             if (f.objects & kHasLayout)
             {
-                std::vector<D3D11_INPUT_ELEMENT_DESC> elements(e.elements.size());
+                std::vector<gvk::InputElementDesc> elements(e.elements.size());
                 for (size_t i = 0; i < elements.size(); ++i)
                 {
                     const InputElement& s = e.elements[i];
-                    elements[i] = {s.name.c_str(), s.index, DXGI_FORMAT(s.format), s.slot, s.offset,
-                        D3D11_INPUT_CLASSIFICATION(s.slotClass), s.stepRate};
+                    elements[i] = {s.name.c_str(), s.index, gvk::Format(s.format), s.slot, s.offset,
+                        gvk::InputClassification(s.slotClass), s.stepRate};
                 }
                 // The input signature is the DXIL twin's.
                 const Shader* vs = refs[0].shader;

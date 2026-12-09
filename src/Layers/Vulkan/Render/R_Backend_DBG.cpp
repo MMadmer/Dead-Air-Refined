@@ -3,7 +3,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-extern IC u32 GetIndexCount(D3DPRIMITIVETYPE T, u32 iPrimitiveCount);
+extern IC u32 GetIndexCount(gvk::PrimitiveType T, u32 iPrimitiveCount);
 
 void CBackend::InitializeDebugDraw()
 {
@@ -17,13 +17,13 @@ void CBackend::DestroyDebugDraw()
     vs_TL.destroy();
 }
 
-void CBackend::dbg_DP(D3DPRIMITIVETYPE pt, ref_geom geom, u32 vBase, u32 pc)
+void CBackend::dbg_DP(gvk::PrimitiveType pt, ref_geom geom, u32 vBase, u32 pc)
 {
     set_Geometry(geom);
     Render(pt, vBase, pc);
 }
 
-void CBackend::dbg_DIP(D3DPRIMITIVETYPE pt, ref_geom geom, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
+void CBackend::dbg_DIP(gvk::PrimitiveType pt, ref_geom geom, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
 {
     set_Geometry(geom);
     Render(pt, baseV, startV, countV, startI, PC);
@@ -31,7 +31,7 @@ void CBackend::dbg_DIP(D3DPRIMITIVETYPE pt, ref_geom geom, u32 baseV, u32 startV
 
 #ifdef DEBUG
 
-void CBackend::dbg_Draw(D3DPRIMITIVETYPE T, FVF::L* pVerts, u32 vcnt, u16* pIdx, int pcnt)
+void CBackend::dbg_Draw(gvk::PrimitiveType T, FVF::L* pVerts, u32 vcnt, u16* pIdx, int pcnt)
 {
     u32 vBase;
     {
@@ -57,7 +57,7 @@ void CBackend::dbg_Draw(D3DPRIMITIVETYPE T, FVF::L* pVerts, u32 vcnt, u16* pIdx,
     set_Stencil(FALSE);
     Render(T, vBase, 0, vcnt, iBase, pcnt);
 }
-void CBackend::dbg_Draw(D3DPRIMITIVETYPE T, FVF::L* pVerts, int pcnt)
+void CBackend::dbg_Draw(gvk::PrimitiveType T, FVF::L* pVerts, int pcnt)
 {
     u32 vBase;
     {
@@ -98,7 +98,7 @@ void CBackend::dbg_DrawOBB(Fmatrix& T, Fvector& half_dim, u32 C)
     set_xform_world(mL2W_Transform);
     RCache.set_c("tfactor", float(color_get_R(C)) / 255.f, float(color_get_G(C)) / 255.f, \
         float(color_get_B(C)) / 255.f, float(color_get_A(C)) / 255.f);
-    dbg_Draw(D3DPT_LINELIST, aabb, 8, aabb_id, 12);
+    dbg_Draw(gvk::PT_LINELIST, aabb, 8, aabb_id, 12);
 }
 void CBackend::dbg_DrawTRI(Fmatrix& T, Fvector& p1, Fvector& p2, Fvector& p3, u32 C)
 {
@@ -113,7 +113,7 @@ void CBackend::dbg_DrawTRI(Fmatrix& T, Fvector& p1, Fvector& p2, Fvector& p3, u3
     set_xform_world(T);
     RCache.set_c("tfactor", float(color_get_R(C)) / 255.f, float(color_get_G(C)) / 255.f, \
         float(color_get_B(C)) / 255.f, float(color_get_A(C)) / 255.f);
-    dbg_Draw(D3DPT_TRIANGLESTRIP, tri, 1);
+    dbg_Draw(gvk::PT_TRIANGLESTRIP, tri, 1);
 }
 void CBackend::dbg_DrawLINE(Fmatrix& T, Fvector& p1, Fvector& p2, u32 C)
 {
@@ -126,7 +126,7 @@ void CBackend::dbg_DrawLINE(Fmatrix& T, Fvector& p1, Fvector& p2, u32 C)
     set_xform_world(T);
     RCache.set_c("tfactor", float(color_get_R(C)) / 255.f, float(color_get_G(C)) / 255.f, \
         float(color_get_B(C)) / 255.f, float(color_get_A(C)) / 255.f);
-    dbg_Draw(D3DPT_LINELIST, line, 1);
+    dbg_Draw(gvk::PT_LINELIST, line, 1);
 }
 void CBackend::dbg_DrawEllipse(Fmatrix& T, u32 C)
 {
@@ -199,28 +199,28 @@ void CBackend::dbg_DrawEllipse(Fmatrix& T, u32 C)
     RCache.set_c("tfactor", float(color_get_R(C)) / 255.f, float(color_get_G(C)) / 255.f, \
         float(color_get_B(C)) / 255.f, float(color_get_A(C)) / 255.f);
 
-    RCache.set_FillMode(D3DFILL_WIREFRAME);
-    dbg_Draw(D3DPT_TRIANGLELIST, verts, vcnt, gFaces, 224);
-    RCache.set_FillMode(D3DFILL_SOLID);
+    RCache.set_FillMode(gvk::LEGACY_FILL_WIREFRAME);
+    dbg_Draw(gvk::PT_TRIANGLELIST, verts, vcnt, gFaces, 224);
+    RCache.set_FillMode(gvk::LEGACY_FILL_SOLID);
 }
 #endif
 
 void CBackend::dbg_OverdrawBegin()
 {
     // Turn stenciling
-    u32 zfail = D3DSTENCILOP_INCRSAT; // ZB access
+    u32 zfail = gvk::LEGACY_STENCILOP_INCRSAT; // ZB access
     if (1 == HW.Caps.SceneMode)
-        zfail = D3DSTENCILOP_KEEP; // Overdraw
+        zfail = gvk::LEGACY_STENCILOP_KEEP; // Overdraw
 
     // Increment the stencil buffer for each pixel drawn
-    set_Stencil(TRUE, D3DCMP_ALWAYS, 0, 0x00000000, 0xffffffff,
-        D3DSTENCILOP_KEEP, D3DSTENCILOP_INCRSAT, zfail);
+    set_Stencil(TRUE, gvk::CMP_ALWAYS, 0, 0x00000000, 0xffffffff,
+        gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_INCRSAT, zfail);
 }
 
 void CBackend::dbg_OverdrawEnd()
 {
-    set_Stencil(TRUE, D3DCMP_EQUAL, 0, 0xff, 0xffffffff,
-        D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP);
+    set_Stencil(TRUE, gvk::CMP_EQUAL, 0, 0xff, 0xffffffff,
+        gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
 
     // Set the background to black
     RCache.ClearRT(get_RT(), color_xrgb(255, 0, 0)); // XXX: it's red, not black. Check why.
@@ -243,19 +243,19 @@ void CBackend::dbg_OverdrawEnd()
         pv[3].set(float(Device.dwWidth), float(0), c, 0, 0);
         RImplementation.Vertex.Unlock(4, vs_L->vb_stride);
         // Set up the stencil states
-        set_Stencil(TRUE, D3DCMP_EQUAL, I, 0xff, 0xffffffff,
-            D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP);
-        Render(D3DPT_TRIANGLESTRIP, vBase, 4);
+        set_Stencil(TRUE, gvk::CMP_EQUAL, I, 0xff, 0xffffffff,
+            gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
+        Render(gvk::PT_TRIANGLESTRIP, vBase, 4);
     }
     set_Stencil(FALSE);
 }
 
-void CBackend::dbg_SetRS(D3DRENDERSTATETYPE p1, u32 p2)
+void CBackend::dbg_SetRS(gvk::RenderStateType p1, u32 p2)
 {
     VERIFY(!"Not implemented");
 }
 
-void CBackend::dbg_SetSS(u32 sampler, D3DSAMPLERSTATETYPE type, u32 value)
+void CBackend::dbg_SetSS(u32 sampler, gvk::SamplerStateType type, u32 value)
 {
     VERIFY(!"Not implemented");
 }

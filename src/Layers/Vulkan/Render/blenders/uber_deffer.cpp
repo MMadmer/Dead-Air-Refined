@@ -162,11 +162,11 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         u32 stage = C.r_dx11Sampler("smp_bump_ds");
         if (stage != -1)
         {
-            C.i_Address(stage, D3DTADDRESS_WRAP);
+            C.i_Address(stage, gvk::TADDRESS_WRAP);
             C.i_dx11FilterAnizo(stage, TRUE);
         }
         if (ps_r2_ls_flags_ext.test(R2FLAGEXT_WIREFRAME))
-            C.R().SetRS(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
+            C.R().SetRS(gvk::RS_FILLMODE, gvk::LEGACY_FILL_WIREFRAME);
         C.r_dx11Texture("s_tbump", fnameA);
         C.r_dx11Texture("s_tbumpX", fnameB); // should be before base bump
         if (bHasDetailBump)
@@ -191,21 +191,21 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         if (ps_define)
             RImplementation.clearAllShaderOptions();
     }
-    // C.r_Sampler("s_base", C.L_textures[0], false, D3DTADDRESS_WRAP,
-    // D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,
-    // D3DTEXF_ANISOTROPIC);
-    // C.r_Sampler("s_bumpX", fnameB, false, D3DTADDRESS_WRAP,
-    // D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,
-    // D3DTEXF_ANISOTROPIC); // should be before base bump
-    // C.r_Sampler("s_bump", fnameA, false, D3DTADDRESS_WRAP,
-    // D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,
-    // D3DTEXF_ANISOTROPIC);
-    // C.r_Sampler("s_bumpD", dt, false, D3DTADDRESS_WRAP,
-    // D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,
-    // D3DTEXF_ANISOTROPIC);
-    // C.r_Sampler("s_detail", dt, false, D3DTADDRESS_WRAP,
-    // D3DTEXF_ANISOTROPIC, D3DTEXF_LINEAR,
-    // D3DTEXF_ANISOTROPIC);
+    // C.r_Sampler("s_base", C.L_textures[0], false, gvk::TADDRESS_WRAP,
+    // gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
+    // gvk::TEXF_ANISOTROPIC);
+    // C.r_Sampler("s_bumpX", fnameB, false, gvk::TADDRESS_WRAP,
+    // gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
+    // gvk::TEXF_ANISOTROPIC); // should be before base bump
+    // C.r_Sampler("s_bump", fnameA, false, gvk::TADDRESS_WRAP,
+    // gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
+    // gvk::TEXF_ANISOTROPIC);
+    // C.r_Sampler("s_bumpD", dt, false, gvk::TADDRESS_WRAP,
+    // gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
+    // gvk::TEXF_ANISOTROPIC);
+    // C.r_Sampler("s_detail", dt, false, gvk::TADDRESS_WRAP,
+    // gvk::TEXF_ANISOTROPIC, gvk::TEXF_LINEAR,
+    // gvk::TEXF_ANISOTROPIC);
     C.r_dx11Texture("s_base", C.L_textures[0]);
     C.r_dx11Texture("s_bumpX", fnameB); // should be before base bump
     C.r_dx11Texture("s_bump", fnameA);
@@ -241,8 +241,8 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
     C.r_dx11Sampler("smp_rtlinear");
     if (lmap)
     {
-        // C.r_Sampler("s_hemi", C.L_textures[2], false, D3DTADDRESS_CLAMP, D3DTEXF_LINEAR, D3DTEXF_NONE,
-        // D3DTEXF_LINEAR);
+        // C.r_Sampler("s_hemi", C.L_textures[2], false, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE,
+        // gvk::TEXF_LINEAR);
         C.r_dx11Texture("s_hemi", C.L_textures[2]);
         C.r_dx11Sampler("smp_rtlinear");
     }
@@ -359,11 +359,11 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec, LPCSTR detailReplace)
         u32 stage = C.r_dx11Sampler("smp_bump_ds");
         if (stage != -1)
         {
-            C.i_Address(stage, D3DTADDRESS_WRAP);
+            C.i_Address(stage, gvk::TADDRESS_WRAP);
             C.i_dx11FilterAnizo(stage, TRUE);
         }
         if (ps_r2_ls_flags_ext.test(R2FLAGEXT_WIREFRAME))
-            C.R().SetRS(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
+            C.R().SetRS(gvk::RS_FILLMODE, gvk::LEGACY_FILL_WIREFRAME);
     }
     else
         C.r_Pass("shadow_direct_base", "dumb", FALSE, TRUE, TRUE, FALSE);

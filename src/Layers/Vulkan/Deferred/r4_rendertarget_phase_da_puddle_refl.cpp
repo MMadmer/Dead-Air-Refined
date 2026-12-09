@@ -53,6 +53,6 @@ void CRenderTarget::phase_da_puddle_refl()
     // z = fresnel floor (r__puddles_facing), w = sky share on a ray miss.
     RCache.set_c("da_puddle_refl", ps_r__puddles_refl_power, float(ps_r__puddles_refl), ps_r__puddles_facing,
         ps_r__puddles_sky);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 } // namespace xray::render::RENDER_NAMESPACE

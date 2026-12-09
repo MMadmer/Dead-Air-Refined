@@ -607,7 +607,7 @@ void FTreeVisual_ST::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
 {
     inherited::Render(cmd_list, LOD, use_fast_geo);
     cmd_list.set_Geometry(rm_geom);
-    cmd_list.Render(D3DPT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
     cmd_list.stat.r.s_flora.add(vCount);
 }
 bool FTreeVisual_ST::GetInstancedDraw(float /*LOD*/, FTreeVisualInstancedDraw& draw)
@@ -658,7 +658,7 @@ void FTreeVisual_PM::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
     inherited::Render(cmd_list, LOD, use_fast_geo);
     FSlideWindow& SW = pSWI->sw[SelectLOD(LOD)];
     cmd_list.set_Geometry(rm_geom);
-    cmd_list.Render(D3DPT_TRIANGLELIST, vBase, 0, SW.num_verts, iBase + SW.offset, SW.num_tris);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, SW.num_verts, iBase + SW.offset, SW.num_tris);
     cmd_list.stat.r.s_flora.add(SW.num_verts);
 }
 bool FTreeVisual_PM::GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw)

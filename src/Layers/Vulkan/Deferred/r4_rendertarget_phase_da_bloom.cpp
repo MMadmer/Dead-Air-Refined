@@ -30,11 +30,11 @@ void CRenderTarget::da_bloom_create()
     const u32 w = Device.dwRenderWidth, h = Device.dwRenderHeight;
     for (u32 i = 0; i < da_bloom_levels; ++i)
     {
-        rt_da_bloom[i].create(da_bloom_level_rt[i], level_size(w, i), level_size(h, i), D3DFMT_A16B16G16R16F, 1);
-        rt_da_bloom_temp[i].create(da_bloom_temp_rt[i], level_size(w, i), level_size(h, i), D3DFMT_A16B16G16R16F, 1);
+        rt_da_bloom[i].create(da_bloom_level_rt[i], level_size(w, i), level_size(h, i), gvk::FMT_A16B16G16R16F, 1);
+        rt_da_bloom_temp[i].create(da_bloom_temp_rt[i], level_size(w, i), level_size(h, i), gvk::FMT_A16B16G16R16F, 1);
     }
     for (u32 i = 0; i < 2; ++i)
-        rt_da_bloom_hist[i].create(da_bloom_hist_rt[i], level_size(w, 0), level_size(h, 0), D3DFMT_A16B16G16R16F, 1);
+        rt_da_bloom_hist[i].create(da_bloom_hist_rt[i], level_size(w, 0), level_size(h, 0), gvk::FMT_A16B16G16R16F, 1);
     for (u32 i = 0; i < da_bloom_shaders; ++i)
     {
         CBlender_da_bloom blender(i * 6);
@@ -62,7 +62,7 @@ void CRenderTarget::phase_da_bloom(bool opaque_grab)
     RCache.set_Stencil(FALSE);
     const auto pass = [&](const ref_rt& target, const ref_rt& second, u32 element, const auto& constants)
     {
-        u_setrt(RCache, target, second, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+        u_setrt(RCache, target, second, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
         RCache.SetViewport({0.f, 0.f, float(target->dwWidth), float(target->dwHeight), 0.f, 1.f});
         RCache.set_Element(&*s_da_bloom[element / 6]->E[element % 6]);
         constants();
@@ -74,7 +74,7 @@ void CRenderTarget::phase_da_bloom(bool opaque_grab)
         pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
         RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
         RCache.set_Geometry(g_combine);
-        RCache.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     };
 
     // The bright pass, its history only when the previous frame made it and the motion vectors are this frame's.

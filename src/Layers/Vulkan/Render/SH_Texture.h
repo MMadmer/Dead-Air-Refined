@@ -39,7 +39,7 @@ public:
     {
         rstPixel = 0,
         // Default texture offset
-        rstVertex = D3DVERTEXTEXTURESAMPLER0,
+        rstVertex = gvk::VERTEXTEXTURESAMPLER0,
         rstGeometry = rstVertex + 256,
         rstHull = rstGeometry + 256,
         rstDomain = rstHull + 256,
@@ -71,8 +71,8 @@ public:
     bool ds_finish();
     [[nodiscard]] bool ds_pending() const { return !!ds_ticket.load(std::memory_order_acquire); }
 
-    void surface_set(ID3DBaseTexture* surf);
-    [[nodiscard]] ID3DBaseTexture* surface_get() const;
+    void surface_set(gvk::Resource* surf);
+    [[nodiscard]] gvk::Resource* surface_get() const;
 
     [[nodiscard]] BOOL isUser() const
     {
@@ -100,7 +100,7 @@ public:
     CTexture();
     virtual ~CTexture();
 
-    ID3DShaderResourceView* get_SRView() const { return m_pSRView; }
+    gvk::ShaderResourceView* get_SRView() const { return m_pSRView; }
     static u32 get_slice_epoch();
 
     ImTextureID GetImTextureID()
@@ -128,7 +128,7 @@ private:
 
     void desc_update();
     void Apply(CBackend& cmd_list, u32 dwStage) const;
-    D3D_USAGE GetUsage();
+    gvk::Usage GetUsage();
 
     //	Class data
 public: //	Public class members (must be encapsulated further)
@@ -161,35 +161,35 @@ public: //	Public class members (must be encapsulated further)
     int last_slice{ -1 };
 
 private:
-    ID3DBaseTexture* pSurface{};
-    ID3DBaseTexture* pTempSurface{};
+    gvk::Resource* pSurface{};
+    gvk::Resource* pTempSurface{};
     // Sequence data
-    xr_vector<ID3DBaseTexture*> seqDATA;
+    xr_vector<gvk::Resource*> seqDATA;
 
     // Description
     u32 m_width;
     u32 m_height;
-    ID3DBaseTexture* desc_cache;
-    D3D_TEXTURE2D_DESC desc;
+    gvk::Resource* desc_cache;
+    gvk::Texture2DDesc desc;
 
     void release_surface_views();
     void release_alt_surface();
     // The surface before the current one with its views, when that is a 2D render target or UAV (a ping-pong
     // partner the engine keeps alive anyway: the exposure pair, the VRS history): coming back to it swaps the
     // views back instead of making new ones every frame.
-    ID3DBaseTexture* m_altSurface{ nullptr };
-    ID3DShaderResourceView* m_altAll{ nullptr };
-    xr_vector<ID3DShaderResourceView*> m_altSlices;
+    gvk::Resource* m_altSurface{ nullptr };
+    gvk::ShaderResourceView* m_altAll{ nullptr };
+    xr_vector<gvk::ShaderResourceView*> m_altSlices;
 
     // The request of a pending DirectStorage load (set by a batch worker's Load, cleared by ds_finish once
     // the surface is set).
     std::atomic<DaDsTicket*> ds_ticket{};
 
-    ID3DShaderResourceView* m_pSRView{ nullptr };
-    ID3DShaderResourceView* srv_all{ nullptr };
-    xr_vector<ID3DShaderResourceView*> srv_per_slice;
+    gvk::ShaderResourceView* m_pSRView{ nullptr };
+    gvk::ShaderResourceView* srv_all{ nullptr };
+    xr_vector<gvk::ShaderResourceView*> srv_per_slice;
     // Sequence view data
-    xr_vector<ID3DShaderResourceView*> m_seqSRView;
+    xr_vector<gvk::ShaderResourceView*> m_seqSRView;
 };
 
 struct resptrcode_texture : public resptr_base<CTexture>

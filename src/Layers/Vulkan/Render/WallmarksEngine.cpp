@@ -388,7 +388,7 @@ ICF u32 FlushStream(ref_geom hGeom, ref_shader shader, u32& w_offset, FVF::LIT*&
         RCache.set_Geometry(hGeom);
         if (bSuppressCull)
             RCache.set_CullMode(CULL_NONE);
-        RCache.Render(D3DPT_TRIANGLELIST, w_offset, w_count / 3);
+        RCache.Render(gvk::PT_TRIANGLELIST, w_offset, w_count / 3);
         // The same marks again into the normal and the gloss (da_wmark_gbuf.ps), then the albedo target back.
         if (gbuf)
         {
@@ -398,7 +398,7 @@ ICF u32 FlushStream(ref_geom hGeom, ref_shader shader, u32& w_offset, FVF::LIT*&
             RCache.set_Geometry(hGeom);
             if (bSuppressCull)
                 RCache.set_CullMode(CULL_NONE);
-            RCache.Render(D3DPT_TRIANGLELIST, w_offset, w_count / 3);
+            RCache.Render(gvk::PT_TRIANGLELIST, w_offset, w_count / 3);
             RImplementation.Target->phase_wallmarks();
         }
         if (bSuppressCull)

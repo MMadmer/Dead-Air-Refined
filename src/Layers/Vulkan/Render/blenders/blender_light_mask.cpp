@@ -32,10 +32,10 @@ void CBlender_accum_direct_mask::Compile(CBlender_Compile& C)
     case SE_MASK_DIRECT: // stencil mask for directional light
         //	FVF::F_TL
         // C.r_Pass			("null",			"accum_sun_mask",	false,
-        // FALSE,FALSE,TRUE,D3DBLEND_ZERO,D3DBLEND_ONE,TRUE,1);
+        // FALSE,FALSE,TRUE,gvk::LEGACY_BLEND_ZERO,gvk::LEGACY_BLEND_ONE,TRUE,1);
         // C.r_Pass			("stub_notransform","accum_sun_mask",	false,
-        // FALSE,FALSE,TRUE,D3DBLEND_ZERO,D3DBLEND_ONE,TRUE,1);
-        C.r_Pass("stub_notransform_t", "accum_sun_mask_nomsaa", false, FALSE, FALSE, TRUE, D3DBLEND_ZERO, D3DBLEND_ONE,
+        // FALSE,FALSE,TRUE,gvk::LEGACY_BLEND_ZERO,gvk::LEGACY_BLEND_ONE,TRUE,1);
+        C.r_Pass("stub_notransform_t", "accum_sun_mask_nomsaa", false, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_ZERO, gvk::LEGACY_BLEND_ONE,
             TRUE, 1);
         // C.r_Sampler_rtf		("s_normal",		r2_RT_N);
         C.r_dx11Texture("s_normal", r2_RT_N);
@@ -104,10 +104,10 @@ void CBlender_accum_direct_mask_msaa::Compile(CBlender_Compile& C)
     case SE_MASK_DIRECT: // stencil mask for directional light
         //	FVF::F_TL
         // C.r_Pass			("null",			"accum_sun_mask",	false,
-        // FALSE,FALSE,TRUE,D3DBLEND_ZERO,D3DBLEND_ONE,TRUE,1);
+        // FALSE,FALSE,TRUE,gvk::LEGACY_BLEND_ZERO,gvk::LEGACY_BLEND_ONE,TRUE,1);
         // C.r_Pass			("stub_notransform","accum_sun_mask",	false,
-        // FALSE,FALSE,TRUE,D3DBLEND_ZERO,D3DBLEND_ONE,TRUE,1);
-        C.r_Pass("stub_notransform_t", "accum_sun_mask_msaa", false, FALSE, FALSE, TRUE, D3DBLEND_ZERO, D3DBLEND_ONE,
+        // FALSE,FALSE,TRUE,gvk::LEGACY_BLEND_ZERO,gvk::LEGACY_BLEND_ONE,TRUE,1);
+        C.r_Pass("stub_notransform_t", "accum_sun_mask_msaa", false, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_ZERO, gvk::LEGACY_BLEND_ONE,
             TRUE, 1);
         // C.r_Sampler_rtf		("s_normal",		r2_RT_N);
         C.r_dx11Texture("s_normal", r2_RT_N);

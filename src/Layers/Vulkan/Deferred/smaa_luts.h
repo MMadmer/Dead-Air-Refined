@@ -8,7 +8,7 @@
 //                             R=00ff0000 G=0000ff00 B=000000ff), no mips. Only R and G
 //                             carry data; re-packed here as interleaved R8,G8 per texel,
 //                             row-major, top-down, pitch 320 bytes. Upload as
-//                             DXGI_FORMAT_R8G8_UNORM (the shader reads .rg -
+//                             gvk::FORMAT_R8G8_UNORM (the shader reads .rg -
 //                             SMAA_AREATEX_SELECT for SMAA_HLSL_4/4_1).
 //                             Verified against smaa_area_tex_dx9.dds (A8R8G8B8): R and G
 //                             channels byte-exact for all 89600 texels; the dx9 A channel
@@ -16,7 +16,7 @@
 //                             and is not used here.
 //   smaa_search_tex.dds     - 64x16, 8bpp DDPF_LUMINANCE (L8), no mips. Raw bytes,
 //                             row-major, top-down, pitch 64 bytes. Upload as
-//                             DXGI_FORMAT_R8_UNORM (the shader reads .r).
+//                             gvk::FORMAT_R8_UNORM (the shader reads .r).
 //
 // These are the stock LUTs of SMAA v2.8 (github.com/iryoku/smaa): the area texture is
 // two 80x560 halves (orthogonal + diagonal patterns) x 7 subtexture rows, the search

@@ -83,10 +83,10 @@ void dx11State::Release()
 
 void dx11State::InitSamplers(tSamplerHArray& SamplerArray, SimulatorStates& state_code, int iBaseSamplerIndex)
 {
-    D3D_SAMPLER_DESC descArray[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
-    bool SamplerUsed[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
+    gvk::SamplerDesc descArray[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT];
+    bool SamplerUsed[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT];
 
-    for (int i = 0; i < D3D_COMMONSHADER_SAMPLER_SLOT_COUNT; ++i)
+    for (int i = 0; i < gvk::COMMONSHADER_SAMPLER_SLOT_COUNT; ++i)
     {
         SamplerUsed[i] = false;
         dx11StateUtils::ResetDescription(descArray[i]);
@@ -94,7 +94,7 @@ void dx11State::InitSamplers(tSamplerHArray& SamplerArray, SimulatorStates& stat
 
     state_code.UpdateDesc(descArray, SamplerUsed, iBaseSamplerIndex);
 
-    int iMaxSampler = D3D_COMMONSHADER_SAMPLER_SLOT_COUNT - 1;
+    int iMaxSampler = gvk::COMMONSHADER_SAMPLER_SLOT_COUNT - 1;
     for (; iMaxSampler > -1; --iMaxSampler)
     {
         if (SamplerUsed[iMaxSampler])

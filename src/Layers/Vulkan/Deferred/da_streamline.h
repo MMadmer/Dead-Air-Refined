@@ -11,7 +11,7 @@
 
 #include "xrEngine/Render.h"
 
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -19,7 +19,7 @@ namespace xray::render::RENDER_NAMESPACE
 
 // Verifies and loads sl.interposer.dll next to the executable and runs slInit for this adapter.
 // Before the device exists. -no_streamline skips it.
-void da_streamline_init(IDXGIAdapter1* adapter);
+void da_streamline_init(gvk::Adapter* adapter);
 // xrvk::DeviceCreateInfo hooks (manual hooking): what DLSS needs the instance and the device to have, asked
 // before either exists, then slSetVulkanInfo on the native objects.
 void da_streamline_vk_requirements(xrvk::ExternalRequirements& out);
@@ -29,7 +29,7 @@ void da_streamline_vk_device_created(const xrvk::NativeDeviceInfo& device);
 void* da_streamline_vk_device_proc(const char* name);
 // slShutdown: before the swap chain and the device are released.
 void da_streamline_shutdown();
-// After they are released (the D3D12 device proxy goes last).
+// After they are released (the Direct3D 12 device proxy goes last).
 void da_streamline_device_released();
 // The window procedure of the game window: PC latency pings arrive as a window message.
 void da_streamline_window_message(UINT message);

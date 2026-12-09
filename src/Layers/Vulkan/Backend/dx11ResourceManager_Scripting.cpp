@@ -86,109 +86,109 @@ public:
     adopt_sampler& _clamp()
     {
         if (C)
-            C->i_Address(stage, D3DTADDRESS_CLAMP);
+            C->i_Address(stage, gvk::TADDRESS_CLAMP);
         return *this;
     }
     adopt_sampler& _wrap()
     {
         if (C)
-            C->i_Address(stage, D3DTADDRESS_WRAP);
+            C->i_Address(stage, gvk::TADDRESS_WRAP);
         return *this;
     }
     adopt_sampler& _mirror()
     {
         if (C)
-            C->i_Address(stage, D3DTADDRESS_MIRROR);
+            C->i_Address(stage, gvk::TADDRESS_MIRROR);
         return *this;
     }
     adopt_sampler& _f_anisotropic()
     {
         if (C)
-            C->i_Filter(stage, D3DTEXF_ANISOTROPIC, D3DTEXF_LINEAR, D3DTEXF_ANISOTROPIC);
+            C->i_Filter(stage, gvk::TEXF_ANISOTROPIC, gvk::TEXF_LINEAR, gvk::TEXF_ANISOTROPIC);
         return *this;
     }
     adopt_sampler& _f_trilinear()
     {
         if (C)
-            C->i_Filter(stage, D3DTEXF_LINEAR, D3DTEXF_LINEAR, D3DTEXF_LINEAR);
+            C->i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR);
         return *this;
     }
     adopt_sampler& _f_bilinear()
     {
         if (C)
-            C->i_Filter(stage, D3DTEXF_LINEAR, D3DTEXF_POINT, D3DTEXF_LINEAR);
+            C->i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_POINT, gvk::TEXF_LINEAR);
         return *this;
     }
     adopt_sampler& _f_linear()
     {
         if (C)
-            C->i_Filter(stage, D3DTEXF_LINEAR, D3DTEXF_NONE, D3DTEXF_LINEAR);
+            C->i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
         return *this;
     }
     adopt_sampler& _f_none()
     {
         if (C)
-            C->i_Filter(stage, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
+            C->i_Filter(stage, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
         return *this;
     }
     adopt_sampler& _fmin_none()
     {
         if (C)
-            C->i_Filter_Min(stage, D3DTEXF_NONE);
+            C->i_Filter_Min(stage, gvk::TEXF_NONE);
         return *this;
     }
     adopt_sampler& _fmin_point()
     {
         if (C)
-            C->i_Filter_Min(stage, D3DTEXF_POINT);
+            C->i_Filter_Min(stage, gvk::TEXF_POINT);
         return *this;
     }
     adopt_sampler& _fmin_linear()
     {
         if (C)
-            C->i_Filter_Min(stage, D3DTEXF_LINEAR);
+            C->i_Filter_Min(stage, gvk::TEXF_LINEAR);
         return *this;
     }
     adopt_sampler& _fmin_aniso()
     {
         if (C)
-            C->i_Filter_Min(stage, D3DTEXF_ANISOTROPIC);
+            C->i_Filter_Min(stage, gvk::TEXF_ANISOTROPIC);
         return *this;
     }
     adopt_sampler& _fmip_none()
     {
         if (C)
-            C->i_Filter_Mip(stage, D3DTEXF_NONE);
+            C->i_Filter_Mip(stage, gvk::TEXF_NONE);
         return *this;
     }
     adopt_sampler& _fmip_point()
     {
         if (C)
-            C->i_Filter_Mip(stage, D3DTEXF_POINT);
+            C->i_Filter_Mip(stage, gvk::TEXF_POINT);
         return *this;
     }
     adopt_sampler& _fmip_linear()
     {
         if (C)
-            C->i_Filter_Mip(stage, D3DTEXF_LINEAR);
+            C->i_Filter_Mip(stage, gvk::TEXF_LINEAR);
         return *this;
     }
     adopt_sampler& _fmag_none()
     {
         if (C)
-            C->i_Filter_Mag(stage, D3DTEXF_NONE);
+            C->i_Filter_Mag(stage, gvk::TEXF_NONE);
         return *this;
     }
     adopt_sampler& _fmag_point()
     {
         if (C)
-            C->i_Filter_Mag(stage, D3DTEXF_POINT);
+            C->i_Filter_Mag(stage, gvk::TEXF_POINT);
         return *this;
     }
     adopt_sampler& _fmag_linear()
     {
         if (C)
-            C->i_Filter_Mag(stage, D3DTEXF_LINEAR);
+            C->i_Filter_Mag(stage, gvk::TEXF_LINEAR);
         return *this;
     }
 };
@@ -297,7 +297,7 @@ public:
     }
     adopt_compiler& _dx10CullMode(u32 Ref)
     {
-        C->r_CullMode((D3DCULL)Ref);
+        C->r_CullMode((gvk::LegacyCull)Ref);
         return *this;
     }
     adopt_compiler& _dx10ATOC(bool Enable)
@@ -307,7 +307,7 @@ public:
     }
     adopt_compiler& _dx10ZFunc(u32 Func)
     {
-        C->RS.SetRS(D3DRS_ZFUNC, Func);
+        C->RS.SetRS(gvk::RS_ZFUNC, Func);
         return *this;
     }
 
@@ -400,43 +400,43 @@ void CResourceManager::LS_Load()
             class_<adopt_blend>("blend")
                 .enum_("blend")
                 [
-                    value("zero",         int(D3DBLEND_ZERO)),
-                    value("one",          int(D3DBLEND_ONE)),
-                    value("srccolor",     int(D3DBLEND_SRCCOLOR)),
-                    value("invsrccolor",  int(D3DBLEND_INVSRCCOLOR)),
-                    value("srcalpha",     int(D3DBLEND_SRCALPHA)),
-                    value("invsrcalpha",  int(D3DBLEND_INVSRCALPHA)),
-                    value("destalpha",    int(D3DBLEND_DESTALPHA)),
-                    value("invdestalpha", int(D3DBLEND_INVDESTALPHA)),
-                    value("destcolor",    int(D3DBLEND_DESTCOLOR)),
-                    value("invdestcolor", int(D3DBLEND_INVDESTCOLOR)),
-                    value("srcalphasat",  int(D3DBLEND_SRCALPHASAT))
+                    value("zero",         int(gvk::LEGACY_BLEND_ZERO)),
+                    value("one",          int(gvk::LEGACY_BLEND_ONE)),
+                    value("srccolor",     int(gvk::LEGACY_BLEND_SRCCOLOR)),
+                    value("invsrccolor",  int(gvk::LEGACY_BLEND_INVSRCCOLOR)),
+                    value("srcalpha",     int(gvk::LEGACY_BLEND_SRCALPHA)),
+                    value("invsrcalpha",  int(gvk::LEGACY_BLEND_INVSRCALPHA)),
+                    value("destalpha",    int(gvk::LEGACY_BLEND_DESTALPHA)),
+                    value("invdestalpha", int(gvk::LEGACY_BLEND_INVDESTALPHA)),
+                    value("destcolor",    int(gvk::LEGACY_BLEND_DESTCOLOR)),
+                    value("invdestcolor", int(gvk::LEGACY_BLEND_INVDESTCOLOR)),
+                    value("srcalphasat",  int(gvk::LEGACY_BLEND_SRCALPHASAT))
                 ],
 
             class_<adopt_cmp_func>("cmp_func")
                 .enum_("cmp_func")
                 [
-                    value("never",        int(D3DCMP_NEVER)),
-                    value("less",         int(D3DCMP_LESS)),
-                    value("equal",        int(D3DCMP_EQUAL)),
-                    value("lessequal",    int(D3DCMP_LESSEQUAL)),
-                    value("greater",      int(D3DCMP_GREATER)),
-                    value("notequal",     int(D3DCMP_NOTEQUAL)),
-                    value("greaterequal", int(D3DCMP_GREATEREQUAL)),
-                    value("always",       int(D3DCMP_ALWAYS))
+                    value("never",        int(gvk::CMP_NEVER)),
+                    value("less",         int(gvk::CMP_LESS)),
+                    value("equal",        int(gvk::CMP_EQUAL)),
+                    value("lessequal",    int(gvk::CMP_LESSEQUAL)),
+                    value("greater",      int(gvk::CMP_GREATER)),
+                    value("notequal",     int(gvk::CMP_NOTEQUAL)),
+                    value("greaterequal", int(gvk::CMP_GREATEREQUAL)),
+                    value("always",       int(gvk::CMP_ALWAYS))
                 ],
 
             class_<adopt_stencil_op>("stencil_op")
                 .enum_("stencil_op")
                 [
-                    value("keep",    int(D3DSTENCILOP_KEEP)),
-                    value("zero",    int(D3DSTENCILOP_ZERO)),
-                    value("replace", int(D3DSTENCILOP_REPLACE)),
-                    value("incrsat", int(D3DSTENCILOP_INCRSAT)),
-                    value("decrsat", int(D3DSTENCILOP_DECRSAT)),
-                    value("invert",  int(D3DSTENCILOP_INVERT)),
-                    value("incr",    int(D3DSTENCILOP_INCR)),
-                    value("decr",    int(D3DSTENCILOP_DECR))
+                    value("keep",    int(gvk::LEGACY_STENCILOP_KEEP)),
+                    value("zero",    int(gvk::LEGACY_STENCILOP_ZERO)),
+                    value("replace", int(gvk::LEGACY_STENCILOP_REPLACE)),
+                    value("incrsat", int(gvk::LEGACY_STENCILOP_INCRSAT)),
+                    value("decrsat", int(gvk::LEGACY_STENCILOP_DECRSAT)),
+                    value("invert",  int(gvk::LEGACY_STENCILOP_INVERT)),
+                    value("incr",    int(gvk::LEGACY_STENCILOP_INCR)),
+                    value("decr",    int(gvk::LEGACY_STENCILOP_DECR))
                 ]
         ];
     };

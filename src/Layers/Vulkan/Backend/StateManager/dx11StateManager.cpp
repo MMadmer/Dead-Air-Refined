@@ -59,7 +59,7 @@ void dx11StateManager::Reset()
 }
 
 void dx11StateManager::UnmapConstants() { m_cAlphaRef = 0; }
-void dx11StateManager::SetRasterizerState(ID3DRasterizerState* pRState)
+void dx11StateManager::SetRasterizerState(gvk::RasterizerState* pRState)
 {
     const bool discardPendingChanges = m_bRSChanged;
     m_bRSChanged = false;
@@ -80,7 +80,7 @@ void dx11StateManager::SetRasterizerState(ID3DRasterizerState* pRState)
         ApplyFrontFace();
 }
 
-void dx11StateManager::SetDepthStencilState(ID3DDepthStencilState* pDSState)
+void dx11StateManager::SetDepthStencilState(gvk::DepthStencilState* pDSState)
 {
     const bool discardPendingChanges = m_bDSSChanged;
     m_bDSSChanged = false;
@@ -94,7 +94,7 @@ void dx11StateManager::SetDepthStencilState(ID3DDepthStencilState* pDSState)
     }
 }
 
-void dx11StateManager::SetBlendState(ID3DBlendState* pBlendState)
+void dx11StateManager::SetBlendState(gvk::BlendState* pBlendState)
 {
     const bool discardPendingChanges = m_bBSChanged;
     m_bBSChanged = false;
@@ -229,7 +229,7 @@ void dx11StateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 W
 
     // Simple filter
     // if (stencil_enable       != _enable)     { stencil_enable=_enable;       CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILENABLE,     _enable             )); }
+    // gvk::RS_STENCILENABLE,     _enable             )); }
     BOOL BEnable = (BOOL)Enable;
     if (m_DSDesc.StencilEnable != BEnable)
     {
@@ -241,9 +241,9 @@ void dx11StateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 W
         return;
 
     // if (stencil_func != _func)       { stencil_func=_func;           CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILFUNC,
+    // gvk::RS_STENCILFUNC,
     // _func                )); }
-    D3D_COMPARISON_FUNC SFunc = dx11StateUtils::ConvertCmpFunction(D3DCMPFUNC(Func));
+    gvk::ComparisonFunc SFunc = dx11StateUtils::ConvertCmpFunction(gvk::CmpFunc(Func));
 
     if ((m_DSDesc.FrontFace.StencilFunc != SFunc) || (m_DSDesc.BackFace.StencilFunc != SFunc))
     {
@@ -252,13 +252,13 @@ void dx11StateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 W
         m_DSDesc.BackFace.StencilFunc = SFunc;
     }
 
-    // if (stencil_ref          != _ref)        { stencil_ref=_ref;             CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_STENCILREF,
+    // if (stencil_ref          != _ref)        { stencil_ref=_ref;             CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_STENCILREF,
     // _ref
     // )); }
     SetStencilRef(Ref);
 
     // if (stencil_mask     != _mask)       { stencil_mask=_mask;           CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILMASK,
+    // gvk::RS_STENCILMASK,
     // _mask                )); }
     u8 SMask = (u8)Mask;
     if (m_DSDesc.StencilReadMask != SMask)
@@ -268,7 +268,7 @@ void dx11StateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 W
     }
 
     // if (stencil_writemask    != _writemask)  { stencil_writemask=_writemask; CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILWRITEMASK,  _writemask          )); }
+    // gvk::RS_STENCILWRITEMASK,  _writemask          )); }
     SMask = (u8)WriteMask;
     if (m_DSDesc.StencilWriteMask != SMask)
     {
@@ -277,9 +277,9 @@ void dx11StateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 W
     }
 
     // if (stencil_fail     != _fail)       { stencil_fail=_fail;           CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILFAIL,
+    // gvk::RS_STENCILFAIL,
     // _fail                )); }
-    D3D_STENCIL_OP SOp = dx11StateUtils::ConvertStencilOp(D3DSTENCILOP(Fail));
+    gvk::StencilOp SOp = dx11StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(Fail));
     if ((m_DSDesc.FrontFace.StencilFailOp != SOp) || (m_DSDesc.BackFace.StencilFailOp != SOp))
     {
         m_bDSSChanged = true;
@@ -288,9 +288,9 @@ void dx11StateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 W
     }
 
     // if (stencil_pass     != _pass)       { stencil_pass=_pass;           CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILPASS,
+    // gvk::RS_STENCILPASS,
     // _pass                )); }
-    SOp = dx11StateUtils::ConvertStencilOp(D3DSTENCILOP(Pass));
+    SOp = dx11StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(Pass));
     if ((m_DSDesc.FrontFace.StencilPassOp != SOp) || (m_DSDesc.BackFace.StencilPassOp != SOp))
     {
         m_bDSSChanged = true;
@@ -299,9 +299,9 @@ void dx11StateManager::SetStencil(u32 Enable, u32 Func, u32 Ref, u32 Mask, u32 W
     }
 
     // if (stencil_zfail        != _zfail)      { stencil_zfail=_zfail;         CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILZFAIL,
+    // gvk::RS_STENCILZFAIL,
     // _zfail               )); }
-    SOp = dx11StateUtils::ConvertStencilOp(D3DSTENCILOP(ZFail));
+    SOp = dx11StateUtils::ConvertStencilOp(gvk::LegacyStencilOp(ZFail));
     if ((m_DSDesc.FrontFace.StencilDepthFailOp != SOp) || (m_DSDesc.BackFace.StencilDepthFailOp != SOp))
     {
         m_bDSSChanged = true;
@@ -317,10 +317,10 @@ void dx11StateManager::SetDepthFunc(u32 Func)
     // if (z_func!=_func)
     //{
     //  z_func = _func;
-    //  CHK_DX(HW.pDevice->SetRenderState( D3DRS_ZFUNC, _func));
+    //  CHK_DX(HW.pDevice->SetRenderState( gvk::RS_ZFUNC, _func));
     //}
 
-    D3D_COMPARISON_FUNC DFunc = dx11StateUtils::ConvertCmpFunction(D3DCMPFUNC(Func));
+    gvk::ComparisonFunc DFunc = dx11StateUtils::ConvertCmpFunction(gvk::CmpFunc(Func));
     if (m_DSDesc.DepthFunc != DFunc)
     {
         m_bDSSChanged = true;
@@ -335,7 +335,7 @@ void dx11StateManager::SetDepthEnable(u32 Enable)
     // if (z_enable != _enable)
     //{
     //  z_enable=_enable;
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_ZENABLE, _enable ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_ZENABLE, _enable ));
     //}
 
     BOOL BEnable = (BOOL)Enable;
@@ -352,10 +352,10 @@ void dx11StateManager::SetColorWriteEnable(u32 WriteMask)
 
     // if (colorwrite_mask      != _mask)       {
     //  colorwrite_mask=_mask;
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_COLORWRITEENABLE,   _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_COLORWRITEENABLE1,  _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_COLORWRITEENABLE2,  _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_COLORWRITEENABLE3,  _mask   ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE,   _mask   ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE1,  _mask   ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE2,  _mask   ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE3,  _mask   ));
     //}
 
     u8 WMask = (u8)WriteMask;
@@ -406,11 +406,11 @@ void dx11StateManager::SetSampleMask(u32 SampleMask)
 void dx11StateManager::SetCullMode(u32 Mode)
 {
     ValidateRDesc();
-    // if (cull_mode        != _mode)       { cull_mode = _mode;            CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_CULLMODE,
+    // if (cull_mode        != _mode)       { cull_mode = _mode;            CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_CULLMODE,
     // _mode
     // )); }
 
-    D3D_CULL_MODE CMode = dx11StateUtils::ConvertCullMode((D3DCULL)Mode);
+    gvk::CullMode CMode = dx11StateUtils::ConvertCullMode((gvk::LegacyCull)Mode);
     if (m_RDesc.CullMode != CMode)
     {
         m_bRSChanged = true;
@@ -422,7 +422,7 @@ void dx11StateManager::SetFillMode(u32 Mode)
 {
     ValidateRDesc();
 
-    D3D_FILL_MODE CMode = dx11StateUtils::ConvertFillMode((D3DFILLMODE)Mode);
+    gvk::FillMode CMode = dx11StateUtils::ConvertFillMode((gvk::LegacyFillMode)Mode);
     if (m_RDesc.FillMode != CMode)
     {
         m_bRSChanged = true;
@@ -508,7 +508,7 @@ void dx11StateManager::OverrideScissoring(bool bOverride, BOOL bValue)
     {
         if (m_bRSChanged)
         {
-            D3D_RASTERIZER_DESC tmpDesc;
+            gvk::RasterizerDesc tmpDesc;
 
             if (m_pRState)
                 m_pRState->GetDesc(&tmpDesc);

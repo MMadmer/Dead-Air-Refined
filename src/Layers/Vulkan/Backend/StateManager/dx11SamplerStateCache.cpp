@@ -17,7 +17,7 @@ dx11SamplerStateCache::dx11SamplerStateCache() : m_uiMaxAnisotropy(1), m_uiMipLO
 }
 
 dx11SamplerStateCache::~dx11SamplerStateCache() { ClearStateArray(); }
-dx11SamplerStateCache::SHandle dx11SamplerStateCache::GetState(D3D_SAMPLER_DESC& desc)
+dx11SamplerStateCache::SHandle dx11SamplerStateCache::GetState(gvk::SamplerDesc& desc)
 {
     SHandle hResult;
 
@@ -155,10 +155,10 @@ void dx11SamplerStateCache::InvalidateBoundArrays()
 
 u32 dx11SamplerStateCache::PrepareSamplerStates(
     u32 contextId, ShaderStage stage, const HArray& samplers,
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT])
+    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT])
 {
     VERIFY(contextId < R__NUM_CONTEXTS);
-    VERIFY(samplers.size() <= D3D_COMMONSHADER_SAMPLER_SLOT_COUNT);
+    VERIFY(samplers.size() <= gvk::COMMONSHADER_SAMPLER_SLOT_COUNT);
     for (u32 i = 0; i < samplers.size(); ++i)
     {
         if (samplers[i] != hInvalidHandle)
@@ -182,7 +182,7 @@ void dx11SamplerStateCache::VSApplySamplers(u32 context_id, HArray& samplers)
     if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Vertex)])
         return;
 
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     const auto count = PrepareSamplerStates(context_id, ShaderStage::Vertex, samplers, pSS);
     if (count)
         HW.get_context(context_id)->VSSetSamplers(0, count, pSS);
@@ -196,7 +196,7 @@ void dx11SamplerStateCache::PSApplySamplers(u32 context_id, HArray& samplers)
     if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Pixel)])
         return;
 
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     const auto count = PrepareSamplerStates(context_id, ShaderStage::Pixel, samplers, pSS);
     if (count)
         HW.get_context(context_id)->PSSetSamplers(0, count, pSS);
@@ -210,7 +210,7 @@ void dx11SamplerStateCache::GSApplySamplers(u32 context_id, HArray& samplers)
     if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Geometry)])
         return;
 
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     const auto count = PrepareSamplerStates(context_id, ShaderStage::Geometry, samplers, pSS);
     if (count)
         HW.get_context(context_id)->GSSetSamplers(0, count, pSS);
@@ -224,7 +224,7 @@ void dx11SamplerStateCache::HSApplySamplers(u32 context_id, HArray& samplers)
     if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Hull)])
         return;
 
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     const auto count = PrepareSamplerStates(context_id, ShaderStage::Hull, samplers, pSS);
     if (count)
         HW.get_context(context_id)->HSSetSamplers(0, count, pSS);
@@ -238,7 +238,7 @@ void dx11SamplerStateCache::DSApplySamplers(u32 context_id, HArray& samplers)
     if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Domain)])
         return;
 
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     const auto count = PrepareSamplerStates(context_id, ShaderStage::Domain, samplers, pSS);
     if (count)
         HW.get_context(context_id)->DSSetSamplers(0, count, pSS);
@@ -252,7 +252,7 @@ void dx11SamplerStateCache::CSApplySamplers(u32 context_id, HArray& samplers)
     if (samplers.empty() && !m_boundSamplerCounts[context_id][static_cast<u32>(ShaderStage::Compute)])
         return;
 
-    ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
+    gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT] = {};
     const auto count = PrepareSamplerStates(context_id, ShaderStage::Compute, samplers, pSS);
     if (count)
         HW.get_context(context_id)->CSSetSamplers(0, count, pSS);

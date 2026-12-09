@@ -38,16 +38,16 @@ struct State
     ref_shader shader;
     bool shader_tried{};
     // The levels side by side in one R32F texture, for the depth of this size; its first level at half of it.
-    ID3D11Texture2D* tex{};
-    ID3D11ShaderResourceView* srv{};
-    ID3D11UnorderedAccessView* uav{};
+    gvk::Texture2D* tex{};
+    gvk::ShaderResourceView* srv{};
+    gvk::UnorderedAccessView* uav{};
     u32 w{}, h{}, levels{};
     Fvector4 lv[kLevels]{};
     // The frame of the last pyramid: a pass binding it later in another frame finds it stale and binds it off.
     u32 frame{u32(-1)};
     // The last frame's pyramid, a copy, and the camera it was built under.
-    ID3D11Texture2D* prev_tex{};
-    ID3D11ShaderResourceView* prev_srv{};
+    gvk::Texture2D* prev_tex{};
+    gvk::ShaderResourceView* prev_srv{};
     u32 prev_frame{u32(-1)};
     u32 prev_w{}, prev_h{};
     Fmatrix prev_view{}, prev_project{};
@@ -96,14 +96,14 @@ bool make_texture(u32 w, u32 h)
         lw = (lw + 1) / 2;
         lh = (lh + 1) / 2;
     }
-    D3D11_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = w0 + (w0 + 1) / 2;
     desc.Height = std::max(h0, column);
     desc.MipLevels = desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R32_FLOAT;
+    desc.Format = gvk::FORMAT_R32_FLOAT;
     desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
     if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.tex)) ||
         FAILED(HW.pDevice->CreateShaderResourceView(g.tex, nullptr, &g.srv)) ||
         FAILED(HW.pDevice->CreateUnorderedAccessView(g.tex, nullptr, &g.uav)))
@@ -137,9 +137,9 @@ bool da_hzb_build(CBackend& cmd)
         return false;
     if (!RImplementation.Target->copy_depth(cmd))
         return false;
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
-    ID3D11UnorderedAccessView* none = nullptr;
+    gvk::UnorderedAccessView* none = nullptr;
     for (u32 k = 0; k < g.levels; ++k)
     {
         const Fvector4& dst = g.lv[k];
@@ -177,9 +177,9 @@ void da_hzb_keep_previous(CBackend& cmd)
         return;
     if (!g.prev_tex)
     {
-        D3D11_TEXTURE2D_DESC desc;
+        gvk::Texture2DDesc desc;
         g.tex->GetDesc(&desc);
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &g.prev_tex)) ||
             FAILED(HW.pDevice->CreateShaderResourceView(g.prev_tex, nullptr, &g.prev_srv)))
         {

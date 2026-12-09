@@ -47,12 +47,12 @@ public:
     void set_SAMP(u32 a, u32 b, u32 c);
     BOOL equal(SimulatorStates& S);
     void clear();
-    void record(ID3DState*& state);
+    void record(dx11State*& state);
     void UpdateState(dx11State& state) const;
-    void UpdateDesc(D3D_RASTERIZER_DESC& desc) const;
-    void UpdateDesc(D3D_DEPTH_STENCIL_DESC& desc) const;
-    void UpdateDesc(D3D_BLEND_DESC& desc) const;
-    void UpdateDesc(D3D_SAMPLER_DESC descArray[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT],
-        bool SamplerUsed[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT], int iBaseSamplerIndex) const;
+    void UpdateDesc(gvk::RasterizerDesc& desc) const;
+    void UpdateDesc(gvk::DepthStencilDesc& desc) const;
+    void UpdateDesc(gvk::BlendDesc& desc) const;
+    void UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT],
+        bool SamplerUsed[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT], int iBaseSamplerIndex) const;
 };
 } // namespace xray::render::RENDER_NAMESPACE

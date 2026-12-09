@@ -30,33 +30,33 @@ void Once(const char* fmt, Args... args)
     LogOnce(fmt, fmt, args...);
 }
 
-inline View* AsView(ID3D11ShaderResourceView* v) { return static_cast<ShaderResourceView*>(v); }
-inline View* AsView(ID3D11RenderTargetView* v) { return static_cast<RenderTargetView*>(v); }
-inline View* AsView(ID3D11DepthStencilView* v) { return static_cast<DepthStencilView*>(v); }
-inline View* AsView(ID3D11UnorderedAccessView* v) { return static_cast<UnorderedAccessView*>(v); }
+inline View* AsView(gvk::ShaderResourceView* v) { return static_cast<ShaderResourceView*>(v); }
+inline View* AsView(gvk::RenderTargetView* v) { return static_cast<RenderTargetView*>(v); }
+inline View* AsView(gvk::DepthStencilView* v) { return static_cast<DepthStencilView*>(v); }
+inline View* AsView(gvk::UnorderedAccessView* v) { return static_cast<UnorderedAccessView*>(v); }
 
 IUnknown* ComOf(Resource* r)
 {
     switch (r->dimension)
     {
-    case D3D11_RESOURCE_DIMENSION_BUFFER: return static_cast<ID3D11Buffer*>(static_cast<Buffer*>(r));
-    case D3D11_RESOURCE_DIMENSION_TEXTURE1D: return static_cast<ID3D11Texture1D*>(static_cast<Texture1D*>(r));
-    case D3D11_RESOURCE_DIMENSION_TEXTURE2D: return static_cast<ID3D11Texture2D*>(static_cast<Texture2D*>(r));
-    default: return static_cast<ID3D11Texture3D*>(static_cast<Texture3D*>(r));
+    case gvk::RESOURCE_DIMENSION_BUFFER: return static_cast<gvk::Buffer*>(static_cast<Buffer*>(r));
+    case gvk::RESOURCE_DIMENSION_TEXTURE1D: return static_cast<gvk::Texture1D*>(static_cast<Texture1D*>(r));
+    case gvk::RESOURCE_DIMENSION_TEXTURE2D: return static_cast<gvk::Texture2D*>(static_cast<Texture2D*>(r));
+    default: return static_cast<gvk::Texture3D*>(static_cast<Texture3D*>(r));
     }
 }
 
 void AddRefResource(Resource* r) { ComOf(r)->AddRef(); }
 void ReleaseResource(Resource* r) { ComOf(r)->Release(); }
 
-Query* AsQuery(ID3D11Asynchronous* async)
+Query* AsQuery(gvk::Asynchronous* async)
 {
-    return static_cast<Query*>(static_cast<ID3D11Query*>(async));
+    return static_cast<Query*>(static_cast<gvk::Query*>(async));
 }
 
-bool IsOcclusion(D3D11_QUERY type)
+bool IsOcclusion(gvk::QueryType type)
 {
-    return type == D3D11_QUERY_OCCLUSION || type == D3D11_QUERY_OCCLUSION_PREDICATE;
+    return type == gvk::QUERY_OCCLUSION || type == gvk::QUERY_OCCLUSION_PREDICATE;
 }
 
 bool IsIntegerFormat(VkFormat f)
@@ -93,7 +93,7 @@ VkClearColorValue ColorValue(VkFormat format, const FLOAT color[4])
     VkClearColorValue v{};
     if (IsIntegerFormat(format))
     {
-        // D3D11 converts the floats of a colour clear to the integer format.
+        // Direct3D 11 converts the floats of a colour clear to the integer format.
         for (u32 i = 0; i < 4; ++i)
         {
             if (IsSignedInteger(format))
@@ -121,7 +121,7 @@ SubRange WholeRange(const Resource* r)
     s.firstMip = 0;
     s.mipCount = r->mipLevels;
     s.firstLayer = 0;
-    s.layerCount = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? 1 : r->arraySize;
+    s.layerCount = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 1 : r->arraySize;
     return s;
 }
 
@@ -137,7 +137,7 @@ SubRange RangeOfSub(const Resource* r, u32 sub)
 
 u32 LayerCountOf(const Resource* r)
 {
-    return r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? 1 : r->arraySize;
+    return r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 1 : r->arraySize;
 }
 
 u32 SubCountOf(const Resource* r)
@@ -178,10 +178,10 @@ const char kLostFormat[] = "! the device is lost: %s skipped";
 } // namespace
 
 // ================================================================================================
-// Annotations (ID3DUserDefinedAnnotation: the engine's PIX scopes become debug labels)
+// Annotations (gvk::UserDefinedAnnotation: the engine's PIX scopes become debug labels)
 // ================================================================================================
 
-class Context::Annotation final : public ID3DUserDefinedAnnotation
+class Context::Annotation final : public gvk::UserDefinedAnnotation
 {
 public:
     explicit Annotation(Context* owner) : m_owner(owner) {}
@@ -277,15 +277,15 @@ HRESULT STDMETHODCALLTYPE Context::QueryInterface(REFIID riid, void** object)
     if (!object)
         return E_POINTER;
     *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(ID3D11DeviceChild) || riid == __uuidof(ID3D11DeviceContext))
+    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::DeviceChild) || riid == __uuidof(gvk::Context))
     {
-        *object = static_cast<ID3D11DeviceContext*>(this);
+        *object = static_cast<gvk::Context*>(this);
         AddRef();
         return S_OK;
     }
-    if (riid == __uuidof(ID3DUserDefinedAnnotation) && annotation)
+    if (riid == __uuidof(gvk::UserDefinedAnnotation) && annotation)
     {
-        *object = static_cast<ID3DUserDefinedAnnotation*>(annotation);
+        *object = static_cast<gvk::UserDefinedAnnotation*>(annotation);
         AddRef();
         return S_OK;
     }
@@ -957,7 +957,7 @@ Context::RenderingKey Context::CurrentTargets()
     if (width == ~0u)
     {
         // No attachments (UAV-only or empty rendering): the viewport's extent.
-        const D3D11_VIEWPORT& vp = viewports[0];
+        const gvk::Viewport& vp = viewports[0];
         width = u32((std::max)(1.f, vp.TopLeftX + vp.Width));
         height = u32((std::max)(1.f, vp.TopLeftY + vp.Height));
         layers = 1;
@@ -1012,7 +1012,7 @@ bool Context::BeginRendering()
         View* v = AsView(rtvs[i]);
         Resource* r = v->resource;
         a.imageView = key.color[i];
-        a.imageLayout = (r->bindFlags & D3D11_BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
+        a.imageLayout = (r->bindFlags & gvk::BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
         a.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
         a.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         // A pending clear of this view is the load operation (no separate clear pass).
@@ -1038,9 +1038,9 @@ bool Context::BeginRendering()
         hasDepth = (r->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
         hasStencil = (r->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0;
         VkImageLayout layout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
-        const bool depthRO = (v->dsvFlags & D3D11_DSV_READ_ONLY_DEPTH) != 0;
-        const bool stencilRO = (v->dsvFlags & D3D11_DSV_READ_ONLY_STENCIL) != 0 || !hasStencil;
-        if (r->bindFlags & D3D11_BIND_UNORDERED_ACCESS)
+        const bool depthRO = (v->dsvFlags & gvk::DSV_READ_ONLY_DEPTH) != 0;
+        const bool stencilRO = (v->dsvFlags & gvk::DSV_READ_ONLY_STENCIL) != 0 || !hasStencil;
+        if (r->bindFlags & gvk::BIND_UNORDERED_ACCESS)
             layout = VK_IMAGE_LAYOUT_GENERAL;
         else if (depthRO && stencilRO)
             layout = VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
@@ -1150,7 +1150,7 @@ void Context::ResumeQueries()
     {
         if (q->begun || !q->slot.pool)
             continue;
-        const VkQueryControlFlags precise = q->m_desc.Query == D3D11_QUERY_OCCLUSION && m_device->preciseOcclusion ?
+        const VkQueryControlFlags precise = q->m_desc.Query == gvk::QUERY_OCCLUSION && m_device->preciseOcclusion ?
             VK_QUERY_CONTROL_PRECISE_BIT : 0;
         g_vk.vkCmdBeginQuery(m_cmd, q->slot.pool, q->slot.index, precise);
         q->begun = true;
@@ -1240,7 +1240,7 @@ namespace
 // A texture's contents changed outside render target/depth/UAV output (TextureWriteGeneration).
 void NoteTextureWrite(Device* device, const Resource* r, VkAccessFlags2 access)
 {
-    constexpr UINT kOutputs = D3D11_BIND_RENDER_TARGET | D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_UNORDERED_ACCESS;
+    constexpr UINT kOutputs = gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_UNORDERED_ACCESS;
     if (!(r->bindFlags & kOutputs) && IsWriteAccess(access))
         device->TextureWritten();
 }
@@ -1333,7 +1333,7 @@ void Context::FlushBarriers()
 
 namespace
 {
-void FillMapped(D3D11_MAPPED_SUBRESOURCE* mapped, void* data, u64 rowPitch, u64 depthPitch)
+void FillMapped(gvk::MappedSubresource* mapped, void* data, u64 rowPitch, u64 depthPitch)
 {
     mapped->pData = data;
     mapped->RowPitch = UINT(rowPitch);
@@ -1368,17 +1368,17 @@ bool NewVersion(Context& c, Resource* r, UploadAlloc& out)
     return true;
 }
 
-HRESULT MapDynamicBuffer(Context& c, Resource* r, UINT sub, D3D11_MAP type, D3D11_MAPPED_SUBRESOURCE* mapped)
+HRESULT MapDynamicBuffer(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::MappedSubresource* mapped)
 {
     if (sub)
         return E_INVALIDARG;
     const u64 size = r->byteWidth;
-    if (const u8* cpu = r->Version(c.Ahead()).alloc.cpu; type == D3D11_MAP_WRITE_NO_OVERWRITE && cpu)
+    if (const u8* cpu = r->Version(c.Ahead()).alloc.cpu; type == gvk::MAP_WRITE_NO_OVERWRITE && cpu)
     {
         FillMapped(mapped, const_cast<u8*>(cpu), size, size);
         return S_OK;
     }
-    if (type != D3D11_MAP_WRITE_DISCARD && type != D3D11_MAP_WRITE_NO_OVERWRITE)
+    if (type != gvk::MAP_WRITE_DISCARD && type != gvk::MAP_WRITE_NO_OVERWRITE)
     {
         Once("Map of a dynamic buffer with type %u refused (D3D11 allows DISCARD/NO_OVERWRITE)", unsigned(type));
         return E_INVALIDARG;
@@ -1391,9 +1391,9 @@ HRESULT MapDynamicBuffer(Context& c, Resource* r, UINT sub, D3D11_MAP type, D3D1
     return S_OK;
 }
 
-HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, D3D11_MAP type, D3D11_MAPPED_SUBRESOURCE* mapped)
+HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::MappedSubresource* mapped)
 {
-    if (type != D3D11_MAP_WRITE_DISCARD)
+    if (type != gvk::MAP_WRITE_DISCARD)
     {
         Once("Map of a dynamic texture with type %u refused (D3D11 allows WRITE_DISCARD)", unsigned(type));
         return E_INVALIDARG;
@@ -1425,17 +1425,17 @@ HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, D3D11_MAP type, D3D
     return S_OK;
 }
 
-HRESULT MapStaging(Context& c, Resource* r, UINT sub, D3D11_MAP type, UINT flags, D3D11_MAPPED_SUBRESOURCE* mapped)
+HRESULT MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped)
 {
     if (c.IsDeferred())
     {
         Once("Map of a staging resource on a deferred context refused");
         return E_INVALIDARG;
     }
-    const bool read = type == D3D11_MAP_READ || type == D3D11_MAP_READ_WRITE;
-    const bool write = type == D3D11_MAP_WRITE || type == D3D11_MAP_READ_WRITE;
-    if ((!read && !write) || (read && !(r->cpuAccess & D3D11_CPU_ACCESS_READ)) ||
-        (write && !(r->cpuAccess & D3D11_CPU_ACCESS_WRITE)))
+    const bool read = type == gvk::MAP_READ || type == gvk::MAP_READ_WRITE;
+    const bool write = type == gvk::MAP_WRITE || type == gvk::MAP_READ_WRITE;
+    if ((!read && !write) || (read && !(r->cpuAccess & gvk::CPU_ACCESS_READ)) ||
+        (write && !(r->cpuAccess & gvk::CPU_ACCESS_WRITE)))
     {
         Once("Map of a staging resource with type %u refused (CPU access 0x%X)", unsigned(type), r->cpuAccess);
         return E_INVALIDARG;
@@ -1449,8 +1449,8 @@ HRESULT MapStaging(Context& c, Resource* r, UINT sub, D3D11_MAP type, UINT flags
     }
     if (r->lastGpuWrite && !dev->timeline.IsComplete(dev->vk, r->lastGpuWrite))
     {
-        if (flags & D3D11_MAP_FLAG_DO_NOT_WAIT)
-            return DXGI_ERROR_WAS_STILL_DRAWING;
+        if (flags & gvk::MAP_FLAG_DO_NOT_WAIT)
+            return gvk::ERR_WAS_STILL_DRAWING;
         c.Stat(Device::StatMapWaits);
         dev->timeline.Wait(dev->vk, r->lastGpuWrite);
     }
@@ -1478,8 +1478,8 @@ HRESULT MapStaging(Context& c, Resource* r, UINT sub, D3D11_MAP type, UINT flags
 }
 } // namespace
 
-HRESULT STDMETHODCALLTYPE Context::Map(ID3D11Resource* resource, UINT subresource, D3D11_MAP type, UINT flags,
-    D3D11_MAPPED_SUBRESOURCE* mapped)
+HRESULT STDMETHODCALLTYPE Context::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
+    gvk::MappedSubresource* mapped)
 {
     if (mapped)
         *mapped = {};
@@ -1491,14 +1491,14 @@ HRESULT STDMETHODCALLTYPE Context::Map(ID3D11Resource* resource, UINT subresourc
         Resource* r = Resource::From(resource);
         if (!r)
             return E_INVALIDARG;
-        if (r->usage == D3D11_USAGE_DYNAMIC)
+        if (r->usage == gvk::USAGE_DYNAMIC)
         {
-            if (m_deferred && type != D3D11_MAP_WRITE_DISCARD && !(r->IsBuffer() && type == D3D11_MAP_WRITE_NO_OVERWRITE))
+            if (m_deferred && type != gvk::MAP_WRITE_DISCARD && !(r->IsBuffer() && type == gvk::MAP_WRITE_NO_OVERWRITE))
                 return E_INVALIDARG;
             return r->IsBuffer() ? MapDynamicBuffer(*this, r, subresource, type, mapped)
                                  : MapDynamicTexture(*this, r, subresource, type, mapped);
         }
-        if (r->usage == D3D11_USAGE_STAGING)
+        if (r->usage == gvk::USAGE_STAGING)
             return MapStaging(*this, r, subresource, type, flags, mapped);
         Once("Map of a resource with usage %u refused (not DYNAMIC or STAGING)", unsigned(r->usage));
         return E_INVALIDARG;
@@ -1509,10 +1509,10 @@ HRESULT STDMETHODCALLTYPE Context::Map(ID3D11Resource* resource, UINT subresourc
     }
 }
 
-void STDMETHODCALLTYPE Context::Unmap(ID3D11Resource* resource, UINT subresource)
+void STDMETHODCALLTYPE Context::Unmap(gvk::Resource* resource, UINT subresource)
 {
     Resource* r = Resource::From(resource);
-    if (!r || r->usage != D3D11_USAGE_DYNAMIC || r->IsBuffer())
+    if (!r || r->usage != gvk::USAGE_DYNAMIC || r->IsBuffer())
         return;
     for (size_t i = 0; i < textureMaps.size(); ++i)
     {
@@ -1543,7 +1543,7 @@ void Context::UploadMappedTexture(Resource* r, u32 subresource, const UploadAllo
     region.bufferRowLength = f.rowPitch / (fmt.blockBytes ? fmt.blockBytes : 4) * fmt.blockWidth;
     region.bufferImageHeight = f.rows * fmt.blockWidth;
     region.imageSubresource = {r->aspect, range.firstMip,
-        r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? 0u : range.firstLayer, 1};
+        r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 0u : range.firstLayer, 1};
     region.imageExtent = {f.width, f.height, f.depth};
     g_vk.vkCmdCopyBufferToImage(m_cmd, alloc.buffer, r->image, TransferLayout(r, true), 1, &region);
     applied.hazardsDirty = true;
@@ -1591,7 +1591,7 @@ void CopyBufferBytes(Context& c, Resource* d, VkDeviceSize dstOffset, Resource* 
         return;
     if (d->Versioned())
     {
-        // A copy into a dynamic buffer is a GPU write D3D11 forbids; renamed constant buffers take it on the CPU.
+        // A copy into a dynamic buffer is a GPU write Direct3D 11 forbids; renamed constant buffers take it on the CPU.
         Once("~ a GPU copy into a dynamic or constant buffer was skipped");
         return;
     }
@@ -1605,7 +1605,7 @@ void CopyBufferBytes(Context& c, Resource* d, VkDeviceSize dstOffset, Resource* 
     c.FlushBarriers();
     const VkBufferCopy region{src.offset + srcOffset, dst.offset + dstOffset, size};
     g_vk.vkCmdCopyBuffer(c.Cmd(), src.buffer, dst.buffer, 1, &region);
-    if (d->usage == D3D11_USAGE_STAGING && !d->gpuWritePending)
+    if (d->usage == gvk::USAGE_STAGING && !d->gpuWritePending)
     {
         d->gpuWritePending = true;
         AddRefResource(d);
@@ -1621,7 +1621,7 @@ VkExtent3D MipExtent(const Resource* r, u32 mip)
 }
 
 // One subresource region between images, staging footprints or both.
-void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Resource* s, u32 srcSub, const D3D11_BOX* box)
+void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Resource* s, u32 srcSub, const gvk::Box* box)
 {
     const u32 srcMip = srcSub % s->mipLevels, srcLayer = srcSub / s->mipLevels;
     const u32 dstMip = dstSub % d->mipLevels, dstLayer = dstSub / d->mipLevels;
@@ -1636,7 +1636,7 @@ void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Res
         extent = {box->right - box->left, box->bottom - box->top, box->back - box->front};
     }
     const VkExtent3D dstExtent = MipExtent(d, dstMip);
-    // D3D11 clips nothing: a region outside either subresource is invalid and skipped.
+    // Direct3D 11 clips nothing: a region outside either subresource is invalid and skipped.
     if (u64(srcOffset.x) + extent.width > srcExtent.width || u64(srcOffset.y) + extent.height > srcExtent.height ||
         u64(srcOffset.z) + extent.depth > srcExtent.depth || u64(dx) + extent.width > dstExtent.width + 3 ||
         u64(dy) + extent.height > dstExtent.height + 3)
@@ -1647,8 +1647,8 @@ void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Res
     // Block-compressed regions may end at the mip's edge with a partial block.
     extent.width = (std::min)(extent.width, dstExtent.width - (std::min)(dx, dstExtent.width));
     extent.height = (std::min)(extent.height, dstExtent.height - (std::min)(dy, dstExtent.height));
-    const bool src3D = s->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D;
-    const bool dst3D = d->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D;
+    const bool src3D = s->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
+    const bool dst3D = d->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
     const VkCommandBuffer cmd = c.Cmd();
 
     const bool srcLinear = !s->image && s->linear;
@@ -1749,7 +1749,7 @@ void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Res
 }
 } // namespace
 
-void STDMETHODCALLTYPE Context::CopyResource(ID3D11Resource* dst, ID3D11Resource* src)
+void STDMETHODCALLTYPE Context::CopyResource(gvk::Resource* dst, gvk::Resource* src)
 {
     if (!dst || !src || dst == src)
         return;
@@ -1771,8 +1771,8 @@ void STDMETHODCALLTYPE Context::CopyResource(ID3D11Resource* dst, ID3D11Resource
         CopyRegion(*this, d, sub, 0, 0, 0, s, sub, nullptr);
 }
 
-void STDMETHODCALLTYPE Context::CopySubresourceRegion(ID3D11Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
-    ID3D11Resource* src, UINT srcSub, const D3D11_BOX* box)
+void STDMETHODCALLTYPE Context::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
+    gvk::Resource* src, UINT srcSub, const gvk::Box* box)
 {
     if (!dst || !src)
         return;
@@ -1794,7 +1794,7 @@ void STDMETHODCALLTYPE Context::CopySubresourceRegion(ID3D11Resource* dst, UINT 
     CopyRegion(*this, d, dstSub, x, y, z, s, srcSub, box);
 }
 
-bool StageImageUpload(Resource* d, UINT dstSub, const D3D11_BOX* box, const void* data, UINT rowPitch, UINT depthPitch,
+bool StageImageUpload(Resource* d, UINT dstSub, const gvk::Box* box, const void* data, UINT rowPitch, UINT depthPitch,
     UploadAllocator& upload, u64 frame, ImageUpload& out)
 {
     if (!d->image || dstSub >= SubCountOf(d))
@@ -1844,7 +1844,7 @@ void Context::UploadImage(Resource* d, const ImageUpload& u)
 {
     if (!PrepareTransfer(*this))
         return;
-    const bool is3D = d->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D;
+    const bool is3D = d->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
     RequireImage(d, SubRange{u.mip, 1, is3D ? 0u : u.layer, 1}, TransferLayout(d, true), VK_PIPELINE_STAGE_2_COPY_BIT,
         VK_ACCESS_2_TRANSFER_WRITE_BIT);
     FlushBarriers();
@@ -1952,13 +1952,13 @@ void Context::FlushRetired()
     retiring.clear();
 }
 
-void STDMETHODCALLTYPE Context::UpdateSubresource(ID3D11Resource* dst, UINT dstSub, const D3D11_BOX* box, const void* data,
+void STDMETHODCALLTYPE Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
     UINT rowPitch, UINT depthPitch)
 {
     if (!dst || !data)
         return;
     Resource* d = Resource::From(dst);
-    if (!d || d->usage == D3D11_USAGE_IMMUTABLE)
+    if (!d || d->usage == gvk::USAGE_IMMUTABLE)
         return;
     try
     {
@@ -1978,7 +1978,7 @@ void STDMETHODCALLTYPE Context::UpdateSubresource(ID3D11Resource* dst, UINT dstS
                 std::memcpy(alloc.cpu, d->shadow.data(), d->byteWidth);
                 return;
             }
-            if (d->usage == D3D11_USAGE_DYNAMIC || !PrepareTransfer(*this))
+            if (d->usage == gvk::USAGE_DYNAMIC || !PrepareTransfer(*this))
                 return;
             const VkDeviceSize size = to - from;
             if (size <= 65536 && !(from & 3) && !(size & 3))
@@ -2009,7 +2009,7 @@ void STDMETHODCALLTYPE Context::UpdateSubresource(ID3D11Resource* dst, UINT dstS
     }
 }
 
-void STDMETHODCALLTYPE Context::CopyStructureCount(ID3D11Buffer*, UINT, ID3D11UnorderedAccessView*)
+void STDMETHODCALLTYPE Context::CopyStructureCount(gvk::Buffer*, UINT, gvk::UnorderedAccessView*)
 {
     Once("CopyStructureCount is not supported (append/counter UAVs are not either)");
 }
@@ -2018,7 +2018,7 @@ void STDMETHODCALLTYPE Context::CopyStructureCount(ID3D11Buffer*, UINT, ID3D11Un
 // Clears
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::ClearRenderTargetView(ID3D11RenderTargetView* rtv, const FLOAT color[4])
+void STDMETHODCALLTYPE Context::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4])
 {
     if (!rtv || !color || !Cmd())
         return;
@@ -2065,16 +2065,16 @@ void STDMETHODCALLTYPE Context::ClearRenderTargetView(ID3D11RenderTargetView* rt
     }
 }
 
-void STDMETHODCALLTYPE Context::ClearDepthStencilView(ID3D11DepthStencilView* dsvIn, UINT flags, FLOAT depthValue, UINT8 stencil)
+void STDMETHODCALLTYPE Context::ClearDepthStencilView(gvk::DepthStencilView* dsvIn, UINT flags, FLOAT depthValue, UINT8 stencil)
 {
     if (!dsvIn || !Cmd())
         return;
     View* v = AsView(dsvIn);
     Resource* r = v->resource;
     VkImageAspectFlags aspects = 0;
-    if ((flags & D3D11_CLEAR_DEPTH) && (r->aspect & VK_IMAGE_ASPECT_DEPTH_BIT))
+    if ((flags & gvk::CLEAR_DEPTH) && (r->aspect & VK_IMAGE_ASPECT_DEPTH_BIT))
         aspects |= VK_IMAGE_ASPECT_DEPTH_BIT;
-    if ((flags & D3D11_CLEAR_STENCIL) && (r->aspect & VK_IMAGE_ASPECT_STENCIL_BIT))
+    if ((flags & gvk::CLEAR_STENCIL) && (r->aspect & VK_IMAGE_ASPECT_STENCIL_BIT))
         aspects |= VK_IMAGE_ASPECT_STENCIL_BIT;
     if (!aspects)
         return;
@@ -2118,7 +2118,7 @@ void STDMETHODCALLTYPE Context::ClearDepthStencilView(ID3D11DepthStencilView* ds
 
 namespace
 {
-void ClearUav(Context& c, ID3D11UnorderedAccessView* uav, const UINT* uints, const FLOAT* floats)
+void ClearUav(Context& c, gvk::UnorderedAccessView* uav, const UINT* uints, const FLOAT* floats)
 {
     if (!uav || !PrepareTransfer(c))
         return;
@@ -2153,7 +2153,7 @@ void ClearUav(Context& c, ID3D11UnorderedAccessView* uav, const UINT* uints, con
             std::memcpy(value.uint32, uints, sizeof(u32) * 4);
         else
         {
-            // D3D11 writes the low bits of each value: for normalized formats the largest code is 1.0.
+            // Direct3D 11 writes the low bits of each value: for normalized formats the largest code is 1.0.
             for (u32 i = 0; i < 4; ++i)
                 value.float32[i] = float(uints[i] & 0xFF) / 255.f;
         }
@@ -2166,13 +2166,13 @@ void ClearUav(Context& c, ID3D11UnorderedAccessView* uav, const UINT* uints, con
 }
 } // namespace
 
-void STDMETHODCALLTYPE Context::ClearUnorderedAccessViewUint(ID3D11UnorderedAccessView* uav, const UINT values[4])
+void STDMETHODCALLTYPE Context::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
 {
     if (values)
         ClearUav(*this, uav, values, nullptr);
 }
 
-void STDMETHODCALLTYPE Context::ClearUnorderedAccessViewFloat(ID3D11UnorderedAccessView* uav, const FLOAT values[4])
+void STDMETHODCALLTYPE Context::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4])
 {
     if (values)
         ClearUav(*this, uav, nullptr, values);
@@ -2182,13 +2182,13 @@ void STDMETHODCALLTYPE Context::ClearUnorderedAccessViewFloat(ID3D11UnorderedAcc
 // Mips, resolves
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::GenerateMips(ID3D11ShaderResourceView* srv)
+void STDMETHODCALLTYPE Context::GenerateMips(gvk::ShaderResourceView* srv)
 {
     if (!srv || !PrepareTransfer(*this))
         return;
     View* v = AsView(srv);
     Resource* r = v->resource;
-    if (!r->image || v->range.mipCount < 2 || !(r->miscFlags & D3D11_RESOURCE_MISC_GENERATE_MIPS))
+    if (!r->image || v->range.mipCount < 2 || !(r->miscFlags & gvk::RESOURCE_MISC_GENERATE_MIPS))
         return;
     for (u32 mip = v->range.firstMip + 1; mip < v->range.firstMip + v->range.mipCount; ++mip)
     {
@@ -2209,7 +2209,7 @@ void STDMETHODCALLTYPE Context::GenerateMips(ID3D11ShaderResourceView* srv)
     NoteWrite(*this);
 }
 
-void STDMETHODCALLTYPE Context::ResolveSubresource(ID3D11Resource* dst, UINT dstSub, ID3D11Resource* src, UINT srcSub, DXGI_FORMAT)
+void STDMETHODCALLTYPE Context::ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format)
 {
     if (!dst || !src || !PrepareTransfer(*this))
         return;
@@ -2239,7 +2239,7 @@ void STDMETHODCALLTYPE Context::ResolveSubresource(ID3D11Resource* dst, UINT dst
 // Queries
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::Begin(ID3D11Asynchronous* async)
+void STDMETHODCALLTYPE Context::Begin(gvk::Asynchronous* async)
 {
     if (!async)
         return;
@@ -2249,7 +2249,7 @@ void STDMETHODCALLTYPE Context::Begin(ID3D11Asynchronous* async)
         return;
     }
     Query* q = AsQuery(async);
-    const D3D11_QUERY type = q->m_desc.Query;
+    const gvk::QueryType type = q->m_desc.Query;
     if (IsOcclusion(type))
     {
         if (q->active)
@@ -2276,14 +2276,14 @@ void STDMETHODCALLTYPE Context::Begin(ID3D11Asynchronous* async)
         if (m_rendering)
             ResumeQueries();
     }
-    else if (type == D3D11_QUERY_TIMESTAMP_DISJOINT)
+    else if (type == gvk::QUERY_TIMESTAMP_DISJOINT)
     {
         q->active = true;
         q->value = ~0ull;
     }
 }
 
-void STDMETHODCALLTYPE Context::End(ID3D11Asynchronous* async)
+void STDMETHODCALLTYPE Context::End(gvk::Asynchronous* async)
 {
     if (!async)
         return;
@@ -2293,7 +2293,7 @@ void STDMETHODCALLTYPE Context::End(ID3D11Asynchronous* async)
         return;
     }
     Query* q = AsQuery(async);
-    const D3D11_QUERY type = q->m_desc.Query;
+    const gvk::QueryType type = q->m_desc.Query;
     if (IsOcclusion(type))
     {
         if (!q->active)
@@ -2310,7 +2310,7 @@ void STDMETHODCALLTYPE Context::End(ID3D11Asynchronous* async)
             q->Release();
         }
     }
-    else if (type == D3D11_QUERY_TIMESTAMP)
+    else if (type == gvk::QUERY_TIMESTAMP)
     {
         if (!Cmd())
             return;
@@ -2321,7 +2321,7 @@ void STDMETHODCALLTYPE Context::End(ID3D11Asynchronous* async)
         g_vk.vkCmdWriteTimestamp2(m_cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, q->slot.pool, q->slot.index);
         q->slotUsed = true;
     }
-    else if (type != D3D11_QUERY_EVENT && type != D3D11_QUERY_TIMESTAMP_DISJOINT)
+    else if (type != gvk::QUERY_EVENT && type != gvk::QUERY_TIMESTAMP_DISJOINT)
         Once("query type %u records nothing; its data reads as zeros", unsigned(type));
     q->active = false;
     try
@@ -2336,27 +2336,27 @@ void STDMETHODCALLTYPE Context::End(ID3D11Asynchronous* async)
     }
     // An event marks this point of the frame: the engine's CPU/GPU throttle waits for the one it ended a
     // frame earlier. Its own submission keeps a frame of overlap (as on DX12).
-    if (type == D3D11_QUERY_EVENT)
+    if (type == gvk::QUERY_EVENT)
         Submit();
 }
 
-HRESULT STDMETHODCALLTYPE Context::GetData(ID3D11Asynchronous* async, void* data, UINT size, UINT flags)
+HRESULT STDMETHODCALLTYPE Context::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
 {
     if (!async)
         return E_INVALIDARG;
     if (m_deferred)
-        return DXGI_ERROR_INVALID_CALL;
+        return gvk::ERR_INVALID_CALL;
     Query* q = AsQuery(async);
     const UINT expected = q->GetDataSize();
     if (data ? size != expected : size != 0)
         return E_INVALIDARG;
     if (m_device->lost)
-        return DXGI_ERROR_DEVICE_REMOVED;
+        return gvk::ERR_DEVICE_REMOVED;
     if (q->value == ~0ull || q->active)
-        return DXGI_ERROR_INVALID_CALL;
+        return gvk::ERR_INVALID_CALL;
     if (!q->value)
     {
-        if (flags & D3D11_ASYNC_GETDATA_DONOTFLUSH)
+        if (flags & gvk::ASYNC_GETDATA_DONOTFLUSH)
             return S_FALSE;
         Stat(Device::StatQuerySubmits);
         Submit();
@@ -2371,12 +2371,12 @@ HRESULT STDMETHODCALLTYPE Context::GetData(ID3D11Asynchronous* async, void* data
 
 HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
 {
-    // Occlusion and timestamp results are ready once the GPU has passed the query itself (as D3D11 drivers report
+    // Occlusion and timestamp results are ready once the GPU has passed the query itself (as Direct3D 11 drivers report
     // them), not when its whole submission ends: the engine polls the last frame's light queries early in the next
     // frame, and a wait for that frame's end would run the CPU and the GPU in turn.
     auto written = [&] {
-        const D3D11_QUERY type = q->m_desc.Query;
-        if (!IsOcclusion(type) && type != D3D11_QUERY_TIMESTAMP)
+        const gvk::QueryType type = q->m_desc.Query;
+        if (!IsOcclusion(type) && type != gvk::QUERY_TIMESTAMP)
             return false;
         auto done = [&](const QueryPoolSet::Slot& slot) {
             u64 result[2] = {};
@@ -2415,29 +2415,29 @@ HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
         read(part);
     switch (q->m_desc.Query)
     {
-    case D3D11_QUERY_OCCLUSION: std::memcpy(data, &result, sizeof(result)); break;
-    case D3D11_QUERY_TIMESTAMP:
+    case gvk::QUERY_OCCLUSION: std::memcpy(data, &result, sizeof(result)); break;
+    case gvk::QUERY_TIMESTAMP:
     {
         // Ticks of timestampPeriod ns; the disjoint query reports the matching frequency.
         std::memcpy(data, &result, sizeof(result));
         break;
     }
-    case D3D11_QUERY_OCCLUSION_PREDICATE:
+    case gvk::QUERY_OCCLUSION_PREDICATE:
     {
         const BOOL visible = result != 0;
         std::memcpy(data, &visible, sizeof(visible));
         break;
     }
-    case D3D11_QUERY_TIMESTAMP_DISJOINT:
+    case gvk::QUERY_TIMESTAMP_DISJOINT:
     {
-        D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjoint{};
+        gvk::QueryDataTimestampDisjoint disjoint{};
         const double period = device->limits.timestampPeriod > 0.f ? double(device->limits.timestampPeriod) : 1.0;
         disjoint.Frequency = u64(1e9 / period);
         disjoint.Disjoint = FALSE;
         std::memcpy(data, &disjoint, sizeof(disjoint));
         break;
     }
-    case D3D11_QUERY_EVENT:
+    case gvk::QUERY_EVENT:
     {
         const BOOL done = TRUE;
         std::memcpy(data, &done, sizeof(done));
@@ -2452,7 +2452,7 @@ HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
 // Command lists, ClearState, Flush
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::ExecuteCommandList(ID3D11CommandList* list, BOOL restoreState)
+void STDMETHODCALLTYPE Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
 {
     if (!list)
         return;
@@ -2553,17 +2553,17 @@ void STDMETHODCALLTYPE Context::ExecuteCommandList(ID3D11CommandList* list, BOOL
         ClearState();
 }
 
-HRESULT STDMETHODCALLTYPE Context::FinishCommandList(BOOL restoreState, ID3D11CommandList** out)
+HRESULT STDMETHODCALLTYPE Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
 {
     if (!out)
         return E_INVALIDARG;
     *out = nullptr;
     if (!m_deferred)
-        return DXGI_ERROR_INVALID_CALL;
+        return gvk::ERR_INVALID_CALL;
     try
     {
         if (!Cmd())
-            return m_device->lost ? DXGI_ERROR_DEVICE_REMOVED : E_OUTOFMEMORY;
+            return m_device->lost ? gvk::ERR_DEVICE_REMOVED : E_OUTOFMEMORY;
         FlushPendingClears(nullptr);
         auto* cl = new CommandList(m_device);
         const VkCommandBuffer cmd = CloseOwn();
@@ -2572,7 +2572,7 @@ HRESULT STDMETHODCALLTYPE Context::FinishCommandList(BOOL restoreState, ID3D11Co
             cl->Release();
             if (!restoreState)
                 ClearState();
-            return m_device->lost ? DXGI_ERROR_DEVICE_REMOVED : E_FAIL;
+            return m_device->lost ? gvk::ERR_DEVICE_REMOVED : E_FAIL;
         }
         cl->buffers.push_back(cmd);
         tracker.Harvest(cl->requirements);

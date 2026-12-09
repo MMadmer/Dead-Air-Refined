@@ -214,7 +214,7 @@ void xms_glows_render()
         // a picture that faces the viewer has no back: which way its corners turn decides
         // nothing. Said after the shader, whose own states it would otherwise be lost to.
         RCache.set_CullMode(CULL_NONE);
-        RCache.Render(D3DPT_TRIANGLELIST, offset + i * 4, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, offset + i * 4, 0, 4, 0, 2);
     }
     RCache.set_CullMode(CULL_CCW);
 }

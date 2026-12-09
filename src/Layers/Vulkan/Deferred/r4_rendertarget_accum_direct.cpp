@@ -146,25 +146,25 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         // cmd_list.set_ColorWriteEnable	(FALSE		);
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
         else
         {
             // per pixel rendering // checked Holger
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
             // per sample rendering
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_DIRECT]); // masker
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f,
-                    D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f,
+                    gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
             else
             {
@@ -172,15 +172,15 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
                 {
                     cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_DIRECT]); // masker
                     cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f, D3DSTENCILOP_KEEP,
-                        D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f, gvk::LEGACY_STENCILOP_KEEP,
+                        gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         }
     }
 
@@ -310,58 +310,58 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         //	TODO: DX11: Check if DX11 has analog for NV DBT
         //		if (u_DBT_enable(zMin,zMax))	{
         // z-test always
-        //			cmd_list.set_ZFunc(D3DCMP_ALWAYS);
-        //			HW.pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+        //			cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
+        //			HW.pDevice->SetRenderState(gvk::RS_ZWRITEENABLE, FALSE);
         //		}
 
         // Fetch4 : enable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
         //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
-        //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET4 );
+        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET4 );
         //		}
 
         // setup stencil
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
             da_vrs_scope vrs(cmd_list, VrsPass::SunLight);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
         else
         {
             // per pixel
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
             // per sample
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Element(s_accum_direct_msaa[0]->E[uiElementIndex]);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
             else
             {
                 for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
                 {
                     cmd_list.set_Element(s_accum_direct_msaa[i]->E[uiElementIndex]);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
                     cmd_list.set_CullMode(CULL_NONE);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
         }
 
         // Fetch4 : disable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
         //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
-        //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET1 );
+        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
         //		}
 
         //	TODO: DX11: Check if DX11 has analog for NV DBT
@@ -439,25 +439,25 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         // cmd_list.set_ColorWriteEnable	(FALSE		);
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
         else
         {
             // per pixel rendering // checked Holger
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
             // per sample rendering
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_DIRECT]); // masker
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f,
-                    D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f,
+                    gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
             else
             {
@@ -465,15 +465,15 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                 {
                     cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_DIRECT]); // masker
                     cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f, D3DSTENCILOP_KEEP,
-                        D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0x81, 0x7f, gvk::LEGACY_STENCILOP_KEEP,
+                        gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                    D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
+                    gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         }
     }
 
@@ -681,50 +681,50 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         //	TODO: DX11: Check if DX11 has analog for NV DBT
         //		if (u_DBT_enable(zMin,zMax))	{
         // z-test always
-        //			cmd_list.set_ZFunc(D3DCMP_ALWAYS);
-        //			HW.pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+        //			cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
+        //			HW.pDevice->SetRenderState(gvk::RS_ZWRITEENABLE, FALSE);
         //		}
 
         // Fetch4 : enable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
         //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
-        //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET4 );
+        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET4 );
         //		}
 
         // Enable Z function only for near and middle cascades, the far one is restricted by only stencil.
         if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
-            cmd_list.set_ZFunc(D3DCMP_GREATEREQUAL);
+            cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
         else if (!ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING))
-            cmd_list.set_ZFunc(D3DCMP_ALWAYS);
+            cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
         else
-            cmd_list.set_ZFunc(D3DCMP_LESS);
+            cmd_list.set_ZFunc(gvk::CMP_LESS);
 
         u32 st_mask = 0xFE;
-        _D3DSTENCILOP st_pass = D3DSTENCILOP_ZERO;
+        _D3DSTENCILOP st_pass = gvk::LEGACY_STENCILOP_ZERO;
 
         if (sub_phase == SE_SUN_FAR)
         {
             st_mask = 0x00;
-            st_pass = D3DSTENCILOP_KEEP;
+            st_pass = gvk::LEGACY_STENCILOP_KEEP;
         }
 
         // setup stencil
         if (!RImplementation.o.msaa)
         {
-            // cmd_list.set_Stencil	(TRUE,D3DCMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, st_mask,
-                D3DSTENCILOP_KEEP, st_pass, D3DSTENCILOP_KEEP);
+            // cmd_list.set_Stencil	(TRUE,gvk::CMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, st_mask,
+                gvk::LEGACY_STENCILOP_KEEP, st_pass, gvk::LEGACY_STENCILOP_KEEP);
             da_vrs_scope vrs(cmd_list, VrsPass::SunLight);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
         }
         else
         {
             // per pixel
-            // cmd_list.set_Stencil	(TRUE,D3DCMP_EQUAL,dwLightMarkerID,0xff,0x00);
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0xff, st_mask,
-                D3DSTENCILOP_KEEP, st_pass, D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
+            // cmd_list.set_Stencil	(TRUE,gvk::CMP_EQUAL,dwLightMarkerID,0xff,0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, st_mask,
+                gvk::LEGACY_STENCILOP_KEEP, st_pass, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
 
             // per sample
             if (RImplementation.o.msaa_opt)
@@ -732,16 +732,16 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                 cmd_list.set_Element(s_accum_direct_msaa[0]->E[uiElementIndex]);
 
                 if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
-                    cmd_list.set_ZFunc(D3DCMP_GREATEREQUAL);
+                    cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
                 else if (!ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING))
-                    cmd_list.set_ZFunc(D3DCMP_ALWAYS);
+                    cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
                 else
-                    cmd_list.set_ZFunc(D3DCMP_LESS);
+                    cmd_list.set_ZFunc(gvk::CMP_LESS);
 
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask,
-                    D3DSTENCILOP_KEEP, st_pass, D3DSTENCILOP_KEEP);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask,
+                    gvk::LEGACY_STENCILOP_KEEP, st_pass, gvk::LEGACY_STENCILOP_KEEP);
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
             }
             else
             {
@@ -750,28 +750,28 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                     cmd_list.set_Element(s_accum_direct_msaa[i]->E[uiElementIndex]);
 
                     if ((SE_SUN_NEAR == sub_phase || SE_SUN_MIDDLE == sub_phase))
-                        cmd_list.set_ZFunc(D3DCMP_GREATEREQUAL);
+                        cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
                     else if (!ps_r2_ls_flags_ext.is(R2FLAGEXT_SUN_ZCULLING))
-                        cmd_list.set_ZFunc(D3DCMP_ALWAYS);
+                        cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
                     else
-                        cmd_list.set_ZFunc(D3DCMP_LESS);
+                        cmd_list.set_ZFunc(gvk::CMP_LESS);
 
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask, D3DSTENCILOP_KEEP,
-                        st_pass, D3DSTENCILOP_KEEP);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask, gvk::LEGACY_STENCILOP_KEEP,
+                        st_pass, gvk::LEGACY_STENCILOP_KEEP);
                     cmd_list.set_CullMode(CULL_NONE);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
         }
 
         // Fetch4 : disable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
         //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
-        //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET1 );
+        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
         //		}
 
         //	TODO: DX11: Check if DX11 has analog for NV DBT
@@ -829,34 +829,34 @@ void CRenderTarget::accum_direct_blend(CBackend& cmd_list)
         cmd_list.set_Element(s_accum_mask->E[SE_MASK_ACCUM_2D]);
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
         else
         {
             // per pixel
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
             // per sample
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_ACCUM_2D]);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
             else // checked Holger
             {
                 for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
                 {
                     cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_ACCUM_2D]);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
         }
     }
     // dwLightMarkerID				+= 2;
@@ -928,41 +928,41 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
         // cmd_list.set_ColorWriteEnable	(FALSE		);
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
         else
         {
             // per pixel
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0x81, 0x7f,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
             // per sample
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_DIRECT]); // masker
-                cmd_list.set_Stencil(TRUE, D3DCMP_LESS, dwLightMarkerID, 0x81, 0x7f,
-                    D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_LESS, dwLightMarkerID, 0x81, 0x7f,
+                    gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
             else
             {
                 for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
                 {
                     cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_DIRECT]); // masker
-                    cmd_list.set_Stencil(TRUE, D3DCMP_LESS, dwLightMarkerID, 0x81, 0x7f, D3DSTENCILOP_KEEP,
-                        D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_LESS, dwLightMarkerID, 0x81, 0x7f, gvk::LEGACY_STENCILOP_KEEP,
+                        gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                     cmd_list.set_CullMode(CULL_NONE);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0x01, 0xff,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         }
     }
 
@@ -1052,23 +1052,23 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
         if (!RImplementation.o.msaa)
         {
             // setup stencil
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
             da_vrs_scope vrs(cmd_list, VrsPass::SunLight);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
         else
         {
             // per pixel
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
             // per sample // checked Holger
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Element(s_accum_direct_msaa[0]->E[sub_phase]);
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.set_Stencil(TRUE, D3DCMP_LESS, dwLightMarkerID | 0x80, 0xff, 0x00);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_LESS, dwLightMarkerID | 0x80, 0xff, 0x00);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
             else
             {
@@ -1076,13 +1076,13 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
                 {
                     cmd_list.set_Element(s_accum_direct_msaa[i]->E[sub_phase]);
                     cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_LESS, dwLightMarkerID | 0x80, 0xff, 0x00);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_LESS, dwLightMarkerID | 0x80, 0xff, 0x00);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
         }
     }
 }
@@ -1196,22 +1196,22 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
     if (!RImplementation.o.msaa)
     {
         // setup stencil
-        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
     else
     {
         // per pixel
-        cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID, 0xff, 0x00);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
         // per sample
         if (RImplementation.o.msaa_opt)
         {
             cmd_list.set_Element(s_accum_direct_msaa[0]->E[SE_SUN_LUMINANCE]);
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
             cmd_list.set_CullMode(CULL_NONE);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         }
         else
         {
@@ -1219,13 +1219,13 @@ void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
             {
                 cmd_list.set_Element(s_accum_direct_msaa[i]->E[SE_SUN_LUMINANCE]);
                 cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, 0x00);
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
             cmd_list.StateManager.SetSampleMask(0xffffffff);
         }
-        cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
+        cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
     }
 }
 } // namespace xray::render::RENDER_NAMESPACE

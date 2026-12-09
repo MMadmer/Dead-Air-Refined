@@ -330,7 +330,7 @@ struct R_dsgraph_structure
     void matrix_prepare();
     // The moving objects' lists render_static_parallel recorded beside the statics, for their place after them.
     static constexpr u32 MATRIX_CHUNKS = 3;
-    ID3D11CommandList* matrix_lists[MATRIX_CHUNKS]{};
+    gvk::CommandList* matrix_lists[MATRIX_CHUNKS]{};
     u32 matrix_lists_n{};
     void render_hud();
     void render_hud_ui();

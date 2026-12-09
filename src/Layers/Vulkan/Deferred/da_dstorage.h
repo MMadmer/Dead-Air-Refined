@@ -34,7 +34,7 @@ void da_dstorage_batch_add(CTexture* texture);
 // (MemoryUsage in `memory`), verified first under -dstorage_verify; null when they failed or did not
 // complete - today's path loads it then, counted as failed. Deletes the ticket; requests still in flight
 // keep its resources parked until they complete (dstorage.md 8).
-ID3DBaseTexture* da_dstorage_end(DaDsTicket* ticket, u32& memory);
+gvk::Resource* da_dstorage_end(DaDsTicket* ticket, u32& memory);
 // The upload pool's last worker of a batch: submits, waits and finishes every texture of the batch.
 void da_dstorage_batch_complete();
 

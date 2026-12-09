@@ -126,7 +126,7 @@ struct parallel_details
                 TaskScheduler->Wait(*b.task);
             if (b.context == R_dsgraph_structure::INVALID_CONTEXT_ID)
                 continue;
-            ID3D11CommandList* dropped = nullptr;
+            gvk::CommandList* dropped = nullptr;
             if (SUCCEEDED(HW.get_context(RImplementation.get_context(b.context).cmd_list.context_id)->FinishCommandList(FALSE, &dropped)))
                 _RELEASE(dropped);
             RImplementation.release_context(b.context);
@@ -204,7 +204,7 @@ void CRender::RenderMenu()
     pv->set(float(_w + EPS), EPS, d_Z, d_W, C, p1.x, p0.y);
     pv++;
     RImplementation.Vertex.Unlock(4, Target->g_menu->vb_stride);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
 extern u32 g_r;
@@ -673,13 +673,13 @@ void CRender::Render()
         // Stencil - write 0x1 at pixel pos -
         if (!o.msaa)
         {
-            dsgraph.cmd_list.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0xff,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0xff,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         }
         else
         {
-            dsgraph.cmd_list.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0x7f,
-                D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            dsgraph.cmd_list.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f,
+                gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         }
         dsgraph.cmd_list.set_CullMode(CULL_CCW);
         dsgraph.cmd_list.set_ColorWriteEnable();
@@ -712,7 +712,7 @@ void CRender::Render()
     }
     GpuTimers.End(dx11GpuTimers::Lights);
 
-    // Diagnostics (-dxdebug): drain the D3D11 debug-layer validator messages into the log.
+    // Diagnostics (-dxdebug): drain the Direct3D 11 debug-layer validator messages into the log.
     if (drainDebugMessages)
     {
         extern void dx11_debug_drain_messages(pcstr tag);
@@ -800,13 +800,13 @@ void CRender::BeforeWorldRender()
     // other member target; recreated here afterwards the same way.
     if (!Target->rt_ui)
     {
-        Target->rt_ui.create(r2_RT_ui, Device.dwWidth, Device.dwHeight, D3DFMT_A8R8G8B8, 1);
+        Target->rt_ui.create(r2_RT_ui, Device.dwWidth, Device.dwHeight, gvk::FMT_A8R8G8B8, 1);
         if (!Target->rt_ui)
             return;
     }
 
     PIX_EVENT(render_pda_screen_ui);
-    Target->u_setrt(RCache, Target->rt_ui, nullptr, nullptr, (ID3DDepthStencilView*)nullptr);
+    Target->u_setrt(RCache, Target->rt_ui, nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
     // u_setrt does NOT reset the viewport state helpers - rmNormal reads the size the last
     // u_setrt wrote (the same two lines IX-Ray had to add to their pass after the fact).
     rmNormal(RCache);

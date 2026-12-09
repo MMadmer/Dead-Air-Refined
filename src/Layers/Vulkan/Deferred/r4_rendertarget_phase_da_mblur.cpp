@@ -22,10 +22,10 @@ constexpr u32 kTile = 20;
 
 void CRenderTarget::da_mblur_create()
 {
-    rt_da_mblur_vz.create(r2_RT_da_mblur_vz, Device.dwRenderWidth, Device.dwRenderHeight, D3DFMT_A16B16G16R16F, 1);
+    rt_da_mblur_vz.create(r2_RT_da_mblur_vz, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_A16B16G16R16F, 1);
     const u32 w = (Device.dwRenderWidth + kTile - 1) / kTile, h = (Device.dwRenderHeight + kTile - 1) / kTile;
-    rt_da_mblur_tile.create(r2_RT_da_mblur_tile, w, h, D3DFMT_G16R16F, 1);
-    rt_da_mblur_near.create(r2_RT_da_mblur_near, w, h, D3DFMT_G16R16F, 1);
+    rt_da_mblur_tile.create(r2_RT_da_mblur_tile, w, h, gvk::FMT_G16R16F, 1);
+    rt_da_mblur_near.create(r2_RT_da_mblur_near, w, h, gvk::FMT_G16R16F, 1);
     CBlender_da_mblur blender;
     s_da_mblur.create(&blender, "r2" DELIMITER "da_mblur");
 }
@@ -46,7 +46,7 @@ void CRenderTarget::phase_da_mblur(const Fmatrix& previous)
     for (const u32 e : {2u, 0u, 1u})
     {
         const ref_rt& target = e == 2 ? rt_da_mblur_vz : e ? rt_da_mblur_near : rt_da_mblur_tile;
-        u_setrt(RCache, target, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+        u_setrt(RCache, target, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
         RCache.SetViewport({0.f, 0.f, float(target->dwWidth), float(target->dwHeight), 0.f, 1.f});
         RCache.set_Element(s_da_mblur->E[e]);
         set_da_mblur_constants(true);
@@ -58,7 +58,7 @@ void CRenderTarget::phase_da_mblur(const Fmatrix& previous)
         pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
         RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
         RCache.set_Geometry(g_combine);
-        RCache.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     }
     // combine_2 draws at the display size next and does not always set the viewport itself.
     RCache.SetViewport({0.f, 0.f, float(Device.dwWidth), float(Device.dwHeight), 0.f, 1.f});

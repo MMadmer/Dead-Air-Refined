@@ -58,13 +58,13 @@ void dx113DFluidGrid::CreateVertexBuffers()
     // Create layout
     // D3Dxx_INPUT_ELEMENT_DESC layoutDesc[] =
     //{
-    //	{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT,       0, 0, D3Dxx_INPUT_PER_VERTEX_DATA, 0 },
-    //	{ "TEXCOORD", 0, DXGI_FORMAT_R32G32B32_FLOAT,       0,12, D3Dxx_INPUT_PER_VERTEX_DATA, 0 },
+    //	{ "POSITION", 0, gvk::FORMAT_R32G32B32_FLOAT,       0, 0, D3Dxx_INPUT_PER_VERTEX_DATA, 0 },
+    //	{ "TEXCOORD", 0, gvk::FORMAT_R32G32B32_FLOAT,       0,12, D3Dxx_INPUT_PER_VERTEX_DATA, 0 },
     //};
 
-    static D3DVERTEXELEMENT9 layoutDesc[] = {
-        {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-        {0, 12, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0}, D3DDECL_END()};
+    static gvk::VertexElement layoutDesc[] = {
+        {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+        {0, 12, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0}, gvk::DECL_END()};
 
     u32 vSize = GetDeclVertexSize(layoutDesc, 0);
 
@@ -274,7 +274,7 @@ void dx113DFluidGrid::DrawSlices(void)
     //	stride, offset, 0, numVerticesSlices );
 
     RCache.set_Geometry(m_GeomSlices);
-    RCache.Render(D3DPT_TRIANGLELIST, 0, m_iNumVerticesSlices / 3);
+    RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesSlices / 3);
 }
 
 void dx113DFluidGrid::DrawSlicesToScreen(void)
@@ -285,7 +285,7 @@ void dx113DFluidGrid::DrawSlicesToScreen(void)
     //	stride, offset, 0, numVerticesRenderQuad );
 
     RCache.set_Geometry(m_GeomRenderQuad);
-    RCache.Render(D3DPT_TRIANGLELIST, 0, m_iNumVerticesRenderQuad / 3);
+    RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesRenderQuad / 3);
 }
 
 void dx113DFluidGrid::DrawBoundaryQuads(void)
@@ -296,7 +296,7 @@ void dx113DFluidGrid::DrawBoundaryQuads(void)
     //	stride, offset, 0, numVerticesBoundarySlices );
 
     RCache.set_Geometry(m_GeomBoundarySlices);
-    RCache.Render(D3DPT_TRIANGLELIST, 0, m_iNumVerticesBoundarySlices / 3);
+    RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesBoundarySlices / 3);
 }
 
 void dx113DFluidGrid::DrawBoundaryLines(void)
@@ -307,6 +307,6 @@ void dx113DFluidGrid::DrawBoundaryLines(void)
     //		stride, offset, 0, numVerticesBoundaryLines  );
 
     RCache.set_Geometry(m_GeomBoundaryLines);
-    RCache.Render(D3DPT_TRIANGLELIST, 0, m_iNumVerticesBoundaryLines / 3);
+    RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesBoundaryLines / 3);
 }
 } // namespace xray::render::RENDER_NAMESPACE

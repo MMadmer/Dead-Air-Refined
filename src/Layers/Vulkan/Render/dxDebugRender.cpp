@@ -25,7 +25,7 @@ void dxDebugRender::Render()
     RCache.set_c("tfactor", float(color_get_R(color)) / 255.f, float(color_get_G(color)) / 255.f, \
         float(color_get_B(color)) / 255.f, float(color_get_A(color)) / 255.f);
 
-    RCache.dbg_Draw(D3DPT_LINELIST, &*m_line_vertices.begin(), m_line_vertices.size(), &*m_line_indices.begin(),
+    RCache.dbg_Draw(gvk::PT_LINELIST, &*m_line_vertices.begin(), m_line_vertices.size(), &*m_line_indices.begin(),
         m_line_indices.size() / 2);
     m_line_vertices.resize(0);
     m_line_indices.resize(0);
@@ -85,7 +85,7 @@ void dxDebugRender::NextSceneMode()
 
 void dxDebugRender::ZEnable(bool bEnable)
 {
-    // CHK_DX(HW.pDevice->SetRenderState(D3DRS_ZENABLE,bEnable));
+    // CHK_DX(HW.pDevice->SetRenderState(gvk::RS_ZENABLE,bEnable));
     RCache.set_Z(bEnable);
 }
 

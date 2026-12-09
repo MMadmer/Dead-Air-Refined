@@ -8,11 +8,11 @@ struct R_constant_load;
 class dx11ConstantBuffer : public xr_resource_named
 {
 public:
-    dx11ConstantBuffer(u32 contextId, ID3DShaderReflectionConstantBuffer* pTable);
+    dx11ConstantBuffer(u32 contextId, ID3D12ShaderReflectionConstantBuffer* pTable);
     ~dx11ConstantBuffer();
 
     bool Similar(dx11ConstantBuffer& _in);
-    ID3DBuffer* GetBuffer() { return m_pBuffer; }
+    gvk::Buffer* GetBuffer() { return m_pBuffer; }
     void Flush(u32 context_id);
     bool QueueForFlush();
     void CancelFlush() { m_queuedForFlush = false; }
@@ -42,10 +42,10 @@ private:
 
     //	Buffer data description
     u32 m_uiMembersCRC;
-    xr_vector<D3D_SHADER_TYPE_DESC> m_MembersList;
+    xr_vector<D3D12_SHADER_TYPE_DESC> m_MembersList;
     xr_vector<shared_str> m_MembersNames;
 
-    ID3DBuffer* m_pBuffer;
+    gvk::Buffer* m_pBuffer;
     u32 m_uiBufferSize; //	Cache buffer size for debug validation
     void* m_pBufferData;
     void* m_pCommittedData;

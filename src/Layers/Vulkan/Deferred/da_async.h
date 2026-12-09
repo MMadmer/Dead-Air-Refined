@@ -77,10 +77,10 @@ void da_async_verify_request();
 bool da_async_verify_schedule();
 // The name the ripple's job step is kept under in the schedule stage.
 inline constexpr pcstr da_async_verify_ripple_job = "ripple_job";
-void da_async_verify_keep(CBackend& cmd_list, pcstr name, ID3DTexture2D* source);
+void da_async_verify_keep(CBackend& cmd_list, pcstr name, gvk::Texture2D* source);
 // The copy keep() made under that name (null without one).
-ID3DTexture2D* da_async_verify_kept(pcstr name);
-void da_async_verify_expect(pcstr name, ID3DTexture2D* live);
-void da_async_verify_restore(CBackend& cmd_list, pcstr name, ID3DTexture2D* target);
-void da_async_verify_compare(CBackend& cmd_list, pcstr name, ID3DTexture2D* live);
+gvk::Texture2D* da_async_verify_kept(pcstr name);
+void da_async_verify_expect(pcstr name, gvk::Texture2D* live);
+void da_async_verify_restore(CBackend& cmd_list, pcstr name, gvk::Texture2D* target);
+void da_async_verify_compare(CBackend& cmd_list, pcstr name, gvk::Texture2D* live);
 } // namespace xray::render::RENDER_NAMESPACE

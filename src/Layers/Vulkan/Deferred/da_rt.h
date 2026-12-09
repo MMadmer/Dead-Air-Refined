@@ -87,7 +87,7 @@ void da_rt_lamps_pass(CBackend& cmd_list);
 // A lamp face's slot in this frame's masks (its owner's, for a point lamp's face), -1 for one with its map.
 int da_rt_lamp_slot(const light* L);
 // This frame's masks, one array (null where none or not traced).
-ID3D11ShaderResourceView* da_rt_lamp_view();
+gvk::ShaderResourceView* da_rt_lamp_view();
 
 // What the rest of the frame has to do for it.
 bool da_rt_wants_scene_grab();

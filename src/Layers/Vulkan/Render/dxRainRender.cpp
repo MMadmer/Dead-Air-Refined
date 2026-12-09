@@ -42,7 +42,7 @@ dxRainRender::dxRainRender()
         SH_Flake.create("effects" DELIMITER "rain_flake", "fx" DELIMITER "fx_rain");
 
     hGeom_Rain.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-    hGeom_Drops.create(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
+    hGeom_Drops.create(gvk::FVF_XYZ | gvk::FVF_DIFFUSE | gvk::FVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
 
     FS.r_close(F);
 }
@@ -245,7 +245,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
             RCache.set_xform_world(Fidentity);
             RCache.set_Shader(SH_Rain);
             RCache.set_Geometry(hGeom_Rain);
-            RCache.Render(D3DPT_TRIANGLELIST, vOffset, 0, vCount, 0, vCount / 2);
+            RCache.Render(gvk::PT_TRIANGLELIST, vOffset, 0, vCount, 0, vCount / 2);
             RCache.set_CullMode(CULL_CCW);
         }
 
@@ -339,7 +339,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
                     RImplementation.Vertex.Unlock(vCount_Lock, hGeom_Drops->vb_stride);
                     _IS.Unlock(iCount_Lock);
                     RCache.set_Geometry(hGeom_Drops);
-                    RCache.Render(D3DPT_TRIANGLELIST, v_offset, 0, vCount_Lock, i_offset, dwNumPrimitives);
+                    RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, vCount_Lock, i_offset, dwNumPrimitives);
 
                     v_ptr = (IRender_DetailModel::fvfVertexOut*)RImplementation.Vertex.Lock(
                         vCount_Lock, hGeom_Drops->vb_stride, v_offset);
@@ -361,7 +361,7 @@ void dxRainRender::Render(CEffect_Rain& owner)
         if (pcount)
         {
             RCache.set_Geometry(hGeom_Drops);
-            RCache.Render(D3DPT_TRIANGLELIST, v_offset, 0, vCount_Lock, i_offset, dwNumPrimitives);
+            RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, vCount_Lock, i_offset, dwNumPrimitives);
         }
     }
 }
@@ -441,7 +441,7 @@ void dxRainRender::RenderFlakes(CEffect_Rain& owner, u32 items, u32 flakes, floa
         RCache.set_Shader(SH_Flake ? SH_Flake : SH_Rain);
         RCache.set_CullMode(CULL_NONE);
         RCache.set_Geometry(hGeom_Rain);
-        RCache.Render(D3DPT_TRIANGLELIST, vOffset, 0, vCount, 0, vCount / 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, vOffset, 0, vCount, 0, vCount / 2);
         RCache.set_CullMode(CULL_CCW);
     }
 }

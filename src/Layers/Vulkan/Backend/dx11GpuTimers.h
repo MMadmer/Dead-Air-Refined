@@ -170,11 +170,11 @@ private:
 
     struct FrameQueries
     {
-        ID3D11Query* disjoint{};
-        ID3D11Query* begin[Count][Pairs]{};
-        ID3D11Query* end[Count][Pairs]{};
+        gvk::Query* disjoint{};
+        gvk::Query* begin[Count][Pairs]{};
+        gvk::Query* end[Count][Pairs]{};
         u8 issued[Count]{};
-        ID3D11Query* stats[StatSlots]{};
+        gvk::Query* stats[StatSlots]{};
         u8 stats_state[StatSlots]{}; // 0 none, 1 begun, 2 ended
         bool pending{};
         bool detail{}; // the slots from FirstDetail on were written

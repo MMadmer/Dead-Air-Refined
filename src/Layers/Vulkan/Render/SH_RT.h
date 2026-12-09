@@ -20,7 +20,7 @@ public:
 
     CRT() = default;
     ~CRT();
-    void create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});
+    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});
     void destroy();
     void reset_begin();
     void reset_end();
@@ -32,18 +32,18 @@ public:
     void resolve_into(CRT& destination) const; // only RTs with same format supported
 
 public:
-    ID3DTexture2D* pSurface{};
-    ID3DRenderTargetView* pRT{};
-    ID3DDepthStencilView* pZRT[R__NUM_CONTEXTS]{};
-    ID3DDepthStencilView* dsv_all{};
-    xr_vector<ID3DDepthStencilView*> dsv_per_slice;
-    ID3D11UnorderedAccessView* pUAView{};
+    gvk::Texture2D* pSurface{};
+    gvk::RenderTargetView* pRT{};
+    gvk::DepthStencilView* pZRT[R__NUM_CONTEXTS]{};
+    gvk::DepthStencilView* dsv_all{};
+    xr_vector<gvk::DepthStencilView*> dsv_per_slice;
+    gvk::UnorderedAccessView* pUAView{};
 
     ref_texture pTexture;
 
     u32 dwWidth{};
     u32 dwHeight{};
-    D3DFORMAT fmt{};
+    gvk::LegacyFormat fmt{};
     u32 sampleCount{};
     u32 n_slices{};
 
@@ -52,11 +52,11 @@ public:
 
 struct resptrcode_crt : public resptr_base<CRT>
 {
-    void create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount = 1, Flags32 flags = {})
+    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount = 1, Flags32 flags = {})
     {
         create(Name, w, h, f, SampleCount, 1, flags);
     }
-    void create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount, u32 slices_num, Flags32 flags);
+    void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount, u32 slices_num, Flags32 flags);
     void destroy() { _set(nullptr); }
 };
 typedef resptr_core<CRT, resptrcode_crt> ref_rt;
@@ -70,14 +70,14 @@ public:
     ref_texture				pTexture;
 
     u32						dwSize;
-    D3DFORMAT				fmt;
+    gvk::LegacyFormat				fmt;
 
     u64						_order;
 
     CRTC					();
     ~CRTC					();
 
-    void				create			(LPCSTR name, u32 size, D3DFORMAT f);
+    void				create			(LPCSTR name, u32 size, gvk::LegacyFormat f);
     void				destroy			();
     void				reset_begin		();
     void				reset_end		();
@@ -85,7 +85,7 @@ public:
 };
 struct 		resptrcode_crtc	: public resptr_base<CRTC>
 {
-    void				create			(LPCSTR Name, u32 size, D3DFORMAT f);
+    void				create			(LPCSTR Name, u32 size, gvk::LegacyFormat f);
     void				destroy			()	{ _set(NULL);		}
 };
 typedef	resptr_core<CRTC,resptrcode_crtc>		ref_rtc;

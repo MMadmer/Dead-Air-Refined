@@ -321,12 +321,12 @@ void dx11GpuTimers::OnDeviceCreate()
     if (!HW.pDevice)
         return;
 
-    D3D11_QUERY_DESC disjoint{};
-    disjoint.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
-    D3D11_QUERY_DESC stamp{};
-    stamp.Query = D3D11_QUERY_TIMESTAMP;
-    D3D11_QUERY_DESC stats{};
-    stats.Query = D3D11_QUERY_PIPELINE_STATISTICS;
+    gvk::QueryDesc disjoint{};
+    disjoint.Query = gvk::QUERY_TIMESTAMP_DISJOINT;
+    gvk::QueryDesc stamp{};
+    stamp.Query = gvk::QUERY_TIMESTAMP;
+    gvk::QueryDesc stats{};
+    stats.Query = gvk::QUERY_PIPELINE_STATISTICS;
 
     bool ok = true;
     for (FrameQueries& f : m_ring)
@@ -479,10 +479,10 @@ void dx11GpuTimers::End(Slot slot)
 void dx11GpuTimers::Resolve(FrameQueries& f)
 {
     auto* ctx = HW.get_context(HW.IMM_CTX_ID);
-    D3D11_QUERY_DATA_TIMESTAMP_DISJOINT dj{};
+    gvk::QueryDataTimestampDisjoint dj{};
     // DONOTFLUSH: if the GPU has not reached this frame yet, keep the old numbers rather
     // than stall for new ones.
-    if (ctx->GetData(f.disjoint, &dj, sizeof(dj), D3D11_ASYNC_GETDATA_DONOTFLUSH) != S_OK)
+    if (ctx->GetData(f.disjoint, &dj, sizeof(dj), gvk::ASYNC_GETDATA_DONOTFLUSH) != S_OK)
         return;
     f.pending = false;
     if (dj.Disjoint || dj.Frequency == 0)
@@ -499,8 +499,8 @@ void dx11GpuTimers::Resolve(FrameQueries& f)
         for (u32 k = 0; k < f.issued[i]; ++k)
         {
             UINT64 t0 = 0, t1 = 0;
-            if (ctx->GetData(f.begin[i][k], &t0, sizeof(t0), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
-                ctx->GetData(f.end[i][k], &t1, sizeof(t1), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK && t1 >= t0)
+            if (ctx->GetData(f.begin[i][k], &t0, sizeof(t0), gvk::ASYNC_GETDATA_DONOTFLUSH) == S_OK &&
+                ctx->GetData(f.end[i][k], &t1, sizeof(t1), gvk::ASYNC_GETDATA_DONOTFLUSH) == S_OK && t1 >= t0)
             {
                 ms += double(t1 - t0) * to_ms;
                 spans.t0[spans.n] = t0;
@@ -515,11 +515,11 @@ void dx11GpuTimers::Resolve(FrameQueries& f)
     if (f.detail)
         ResolveAnatomy(to_ms);
     // The pipeline statistics, when every one of the three was taken this frame.
-    D3D11_QUERY_DATA_PIPELINE_STATISTICS st[StatSlots]{};
+    gvk::QueryDataPipelineStatistics st[StatSlots]{};
     bool all = true;
     for (u32 i = 0; i < StatSlots && all; ++i)
         all = f.stats[i] && f.stats_state[i] == 2 &&
-            ctx->GetData(f.stats[i], &st[i], sizeof(st[i]), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK;
+            ctx->GetData(f.stats[i], &st[i], sizeof(st[i]), gvk::ASYNC_GETDATA_DONOTFLUSH) == S_OK;
     if (all)
     {
         for (u32 i = 0; i < StatSlots; ++i)

@@ -31,7 +31,7 @@ struct L
         color = C;
     }
 };
-const u32 F_L = D3DFVF_XYZ | D3DFVF_DIFFUSE;
+const u32 F_L = gvk::FVF_XYZ | gvk::FVF_DIFFUSE;
 
 struct V
 {
@@ -51,7 +51,7 @@ struct V
         t.set(u, v);
     }
 };
-const u32 F_V = D3DFVF_XYZ | D3DFVF_TEX1;
+const u32 F_V = gvk::FVF_XYZ | gvk::FVF_TEX1;
 
 struct LIT
 {
@@ -74,7 +74,7 @@ struct LIT
         t.set(u, v);
     }
 };
-const u32 F_LIT = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1;
+const u32 F_LIT = gvk::FVF_XYZ | gvk::FVF_DIFFUSE | gvk::FVF_TEX1;
 
 // A particle's vertex: LIT and its flipbook's next frame, t2.xy the same corner in that frame, t2.z the blend toward
 // it (ParticleEffect.cpp).
@@ -92,7 +92,7 @@ struct LIT_FLIP
         t.set(u, v);
     }
 };
-const u32 F_LIT_FLIP = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX2 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE3(1);
+const u32 F_LIT_FLIP = gvk::FVF_XYZ | gvk::FVF_DIFFUSE | gvk::FVF_TEX2 | gvk::FVF_TEXCOORDSIZE2(0) | gvk::FVF_TEXCOORDSIZE3(1);
 
 struct TL
 {
@@ -124,7 +124,7 @@ struct TL
         p.z = (matSet._13 * v.x + matSet._23 * v.y + matSet._33 * v.z + matSet._43) / p.w;
     };
 };
-const u32 F_TL = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1;
+const u32 F_TL = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_TEX1;
 
 struct TL2uv
 {
@@ -175,7 +175,7 @@ struct TL2uv
         p.z = (matSet._13 * v.x + matSet._23 * v.y + matSet._33 * v.z + matSet._43) / p.w;
     };
 };
-const u32 F_TL2uv = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX2;
+const u32 F_TL2uv = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_TEX2;
 
 struct TL4uv
 {
@@ -214,7 +214,7 @@ struct TL4uv
         uv[1].y = v2;
     };
 };
-const u32 F_TL4uv = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX4;
+const u32 F_TL4uv = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_TEX4;
 #pragma pack(pop)
 } // namespace FVF
 } // namespace xray::render::RENDER_NAMESPACE

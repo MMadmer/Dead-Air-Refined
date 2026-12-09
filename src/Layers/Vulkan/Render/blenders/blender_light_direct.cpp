@@ -14,11 +14,11 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
     //	BOOL	b_HW_smap		= RImplementation.o.HW_smap;
     //	BOOL	b_HW_PCF		= RImplementation.o.HW_smap_PCF;
     BOOL blend = FALSE; // RImplementation.o.fp16_blend;
-    D3DBLEND dest = blend ? D3DBLEND_ONE : D3DBLEND_ZERO;
+    gvk::LegacyBlend dest = blend ? gvk::LEGACY_BLEND_ONE : gvk::LEGACY_BLEND_ZERO;
     if (RImplementation.o.sunfilter)
     {
         blend = FALSE;
-        dest = D3DBLEND_ZERO;
+        dest = gvk::LEGACY_BLEND_ZERO;
     }
 
     switch (C.iElement)
@@ -28,13 +28,13 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_near_nomsaa_nominmax",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
         else
             // Volume
             C.r_Pass("accum_sun", "accum_sun_near_nomsaa_nominmax",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
 
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
         C.r_dx11Texture("s_position", r2_RT_P);
@@ -57,17 +57,17 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_SUN_FAR: // far pass, only stencil clipping performed
-        // C.r_Pass			("null",			"accum_sun_far",	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
+        // C.r_Pass			("null",			"accum_sun_far",	false,	TRUE,	FALSE,blend,gvk::LEGACY_BLEND_ONE,dest);
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_far_nomsaa",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
         else
             // Volume
             C.r_Pass("accum_sun", "accum_sun_far_nomsaa",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
 
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
         // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
         // C.r_Sampler_clw		("s_material",		r2_material		);
@@ -98,8 +98,8 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
         jitter(C);
         {
             u32 s = C.r_dx11Sampler("smp_smap");
-            C.i_Address(s, D3DTADDRESS_BORDER);
-            C.i_BorderColor(s, D3DCOLOR_ARGB(255, 255, 255, 255));
+            C.i_Address(s, gvk::TADDRESS_BORDER);
+            C.i_BorderColor(s, gvk::COLOR_ARGB(255, 255, 255, 255));
         }
 
         C.r_End();
@@ -107,7 +107,7 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
     case SE_SUN_LUMINANCE: // luminance pass
         // C.r_Pass			("null",			"accum_sun",		false,	FALSE,	FALSE);
         C.r_Pass("stub_notransform_aa_AA", "accum_sun_nomsaa", false, FALSE, FALSE);
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
         // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
         // C.r_Sampler_clw		("s_material",		r2_material		);
@@ -131,13 +131,13 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_near_nomsaa_minmax",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
         else
             // Volume
             C.r_Pass("accum_sun", "accum_sun_near_nomsaa_minmax",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
 
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
         C.r_dx11Texture("s_position", r2_RT_P);
@@ -164,8 +164,8 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
     case 5:		// far pass, only stencil clipping performed
         //	FVF::TL2uv
         C.r_Pass			("stub_notransform_2uv","accum_sun_far_nomsaa",	false,	TRUE,
-    FALSE,blend,D3DBLEND_ONE,dest);
-        C.r_CullMode		(D3DCULL_NONE);
+    FALSE,blend,gvk::LEGACY_BLEND_ONE,dest);
+        C.r_CullMode		(gvk::LEGACY_CULL_NONE);
 
         C.r_dx11Texture		("s_position",		r2_RT_P);
         C.r_dx11Texture		("s_normal",		r2_RT_N);
@@ -198,28 +198,28 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
     //	BOOL	b_HW_smap		= RImplementation.o.HW_smap;
     //	BOOL	b_HW_PCF		= RImplementation.o.HW_smap_PCF;
     BOOL blend = FALSE; // RImplementation.o.fp16_blend;
-    D3DBLEND dest = blend ? D3DBLEND_ONE : D3DBLEND_ZERO;
+    gvk::LegacyBlend dest = blend ? gvk::LEGACY_BLEND_ONE : gvk::LEGACY_BLEND_ZERO;
     if (RImplementation.o.sunfilter)
     {
         blend = FALSE;
-        dest = D3DBLEND_ZERO;
+        dest = gvk::LEGACY_BLEND_ZERO;
     }
 
     switch (C.iElement)
     {
     case SE_SUN_NEAR: // near pass - enable Z-test to perform depth-clipping
     case SE_SUN_MIDDLE: // middle pass - enable Z-test to perform depth-clipping
-        // C.r_Pass			("null",			"accum_sun_near",	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
+        // C.r_Pass			("null",			"accum_sun_near",	false,	TRUE,	FALSE,blend,gvk::LEGACY_BLEND_ONE,dest);
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_near_msaa_nominmax",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
         else
             // Volume
             C.r_Pass("accum_sun", "accum_sun_near_msaa_nominmax",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
 
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
         // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
         // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
@@ -252,17 +252,17 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_SUN_FAR: // far pass, only stencil clipping performed
-        // C.r_Pass			("null",			"accum_sun_far",	false,	TRUE,	FALSE,blend,D3DBLEND_ONE,dest);
+        // C.r_Pass			("null",			"accum_sun_far",	false,	TRUE,	FALSE,blend,gvk::LEGACY_BLEND_ONE,dest);
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_far_msaa",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
         else
             // Volume
             C.r_Pass("accum_sun", "accum_sun_far_msaa",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
 
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
         // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
         // C.r_Sampler_clw		("s_material",		r2_material		);
@@ -291,8 +291,8 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
         jitter(C);
         {
             u32 s = C.r_dx11Sampler("smp_smap");
-            C.i_Address(s, D3DTADDRESS_BORDER);
-            C.i_BorderColor(s, D3DCOLOR_ARGB(255, 255, 255, 255));
+            C.i_Address(s, gvk::TADDRESS_BORDER);
+            C.i_BorderColor(s, gvk::COLOR_ARGB(255, 255, 255, 255));
         }
 
         C.r_End();
@@ -300,7 +300,7 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
     case SE_SUN_LUMINANCE: // luminance pass
         // C.r_Pass			("null",			"accum_sun",		false,	FALSE,	FALSE);
         C.r_Pass("stub_notransform_aa_AA", "accum_sun_msaa", false, FALSE, FALSE);
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         // C.r_Sampler_rtf		("s_position",		r2_RT_P			);
         // C.r_Sampler_rtf		("s_normal",		r2_RT_N			);
         // C.r_Sampler_clw		("s_material",		r2_material		);
@@ -324,13 +324,13 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
         if (RImplementation.o.oldshadowcascades)
             // FVF::TL2uv
             C.r_Pass("stub_notransform_2uv", "accum_sun_near_msaa_minmax",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
         else
             // Volume
             C.r_Pass("accum_sun", "accum_sun_near_msaa_minmax",
-                false, TRUE, FALSE, blend, D3DBLEND_ONE, dest);
+                false, TRUE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
 
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
         C.r_dx11Texture("s_position", r2_RT_P);

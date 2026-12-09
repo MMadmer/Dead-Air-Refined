@@ -80,14 +80,14 @@ IC void CBackend::set_xform_project(const Fmatrix& M) { xforms.set_P(M); }
 IC const Fmatrix& CBackend::get_xform_world() { return xforms.get_W(); }
 IC const Fmatrix& CBackend::get_xform_view() { return xforms.get_V(); }
 IC const Fmatrix& CBackend::get_xform_project() { return xforms.get_P(); }
-IC ID3DRenderTargetView* CBackend::get_RT(u32 ID)
+IC gvk::RenderTargetView* CBackend::get_RT(u32 ID)
 {
     VERIFY((ID >= 0) && (ID < 4));
 
     return pRT[ID];
 }
 
-IC ID3DDepthStencilView* CBackend::get_ZB()
+IC gvk::DepthStencilView* CBackend::get_ZB()
 {
     return pZB;
 }
@@ -113,7 +113,7 @@ IC void CBackend::set_Matrices(SMatrixList* matrix_list)
                 {
                     matrices[it] = mat;
                     mat->Calculate();
-                    set_xform(D3DTS_TEXTURE0 + it, mat->xform);
+                    set_xform(gvk::TS_TEXTURE0 + it, mat->xform);
                     stat.matrices++;
                 }
             }

@@ -7,7 +7,7 @@
 #include "da_native_caps.h"
 #include "xrCore/ProductVersion.h"
 
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -31,8 +31,8 @@ bool GetHardwareSignature(u32& signature)
         return false;
     }
 
-    IDXGIFactory1* factory{};
-    if (FAILED(createFactory(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory))))
+    gvk::Factory* factory{};
+    if (FAILED(createFactory(__uuidof(gvk::Factory), reinterpret_cast<void**>(&factory))))
     {
         FreeLibrary(dxgi);
         return false;
@@ -43,9 +43,9 @@ bool GetHardwareSignature(u32& signature)
     bool valid = true;
     for (UINT index = 0;; ++index)
     {
-        IDXGIAdapter1* adapter{};
+        gvk::Adapter* adapter{};
         const HRESULT enumerationResult = factory->EnumAdapters1(index, &adapter);
-        if (enumerationResult == DXGI_ERROR_NOT_FOUND)
+        if (enumerationResult == gvk::ERR_NOT_FOUND)
             break;
         if (FAILED(enumerationResult) || !adapter)
         {
@@ -53,10 +53,10 @@ bool GetHardwareSignature(u32& signature)
             break;
         }
 
-        DXGI_ADAPTER_DESC1 description{};
+        gvk::AdapterDesc description{};
         LARGE_INTEGER driverVersion{};
         valid = SUCCEEDED(adapter->GetDesc1(&description));
-        adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &driverVersion);
+        adapter->CheckInterfaceSupport(__uuidof(gvk::SystemDevice), &driverVersion);
         adapter->Release();
         if (!valid)
             break;
@@ -164,9 +164,9 @@ BOOL xrRender_test_hw()
         return FALSE;
 
     const auto level = helper.GetHW().FeatureLevel;
-    if (level >= D3D_FEATURE_LEVEL_11_0)
+    if (level >= gvk::FEATURE_LEVEL_11_0)
         result = TRUE + TRUE; // XXX: remove hack
-    else if (level >= D3D_FEATURE_LEVEL_10_0)
+    else if (level >= gvk::FEATURE_LEVEL_10_0)
         result = TRUE;
 
     if (signatureAvailable)
@@ -197,7 +197,7 @@ const struct render_caps_dx12_registrar
 
 namespace
 {
-// An OS update that brings or replaces the D3D12 runtime changes this, and the probe runs again.
+// An OS update that brings or replaces the Direct3D 12 runtime changes this, and the probe runs again.
 u32 GetD3D12RuntimeSignature(u32 signature)
 {
     wchar_t path[MAX_PATH]{};
@@ -212,8 +212,8 @@ u32 GetD3D12RuntimeSignature(u32 signature)
     return signature;
 }
 
-// Creating a D3D12 device takes long enough to matter at every start: the verdict is kept next
-// to render-hardware.cache, under the same hardware signature plus the D3D12 runtime and the
+// Creating a Direct3D 12 device takes long enough to matter at every start: the verdict is kept next
+// to render-hardware.cache, under the same hardware signature plus the Direct3D 12 runtime and the
 // game's version, so a new release, driver or Windows update tries DirectX 12 again. Without a
 // hardware signature the rest still keys it: a failure has to stick, or a machine whose device
 // creation fails every time would stop at it on every start.
@@ -325,16 +325,16 @@ bool ProbeVulkan(string256& reason)
     const auto createFactory = dxgi ?
         reinterpret_cast<HRESULT(WINAPI*)(REFIID, void**)>(GetProcAddress(dxgi, "CreateDXGIFactory1")) :
         nullptr;
-    IDXGIFactory1* factory{};
-    if (!createFactory || FAILED(createFactory(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory))))
+    gvk::Factory* factory{};
+    if (!createFactory || FAILED(createFactory(__uuidof(gvk::Factory), reinterpret_cast<void**>(&factory))))
     {
         xr_strcpy(reason, "no DXGI");
         return false;
     }
     // Adapter 0, the one the renderer creates its device on (dx11HW.cpp CreateD3D): its Vulkan twin by LUID.
-    IDXGIAdapter1* adapter{};
+    gvk::Adapter* adapter{};
     bool supported = false;
-    DXGI_ADAPTER_DESC1 desc{};
+    gvk::AdapterDesc desc{};
     if (SUCCEEDED(factory->EnumAdapters1(0, &adapter)) && adapter && SUCCEEDED(adapter->GetDesc1(&desc)))
         supported = xrvk::ProbeAdapter(desc.AdapterLuid, reason, sizeof(reason));
     else

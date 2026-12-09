@@ -15,7 +15,7 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DP
         return;
 
     R_ASSERT(type >= 0 && type < enum_stats_buffer_type_COUNT);
-    R_ASSERT(location >= 0 && location <= D3DPOOL_SCRATCH);
+    R_ASSERT(location >= 0 && location <= gvk::POOL_SCRATCH);
     memory_usage_summary[type][location] += size;
 }
 
@@ -26,7 +26,7 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DP
 
     R_ASSERT(buff_ptr != NULL);
     R_ASSERT(type >= 0 && type < enum_stats_buffer_type_COUNT);
-    R_ASSERT(location >= 0 && location <= D3DPOOL_SCRATCH);
+    R_ASSERT(location >= 0 && location <= gvk::POOL_SCRATCH);
     memory_usage_summary[type][location] += size;
 
 #ifdef DEBUG
@@ -40,40 +40,40 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DP
 #endif
 }
 
-void stats_manager::increment_stats_rtarget(ID3DTexture2D* buff)
+void stats_manager::increment_stats_rtarget(gvk::Texture2D* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
-    _D3DPOOL pool = D3DPOOL_DEFAULT;
-    D3D_TEXTURE2D_DESC desc;
+    _D3DPOOL pool = gvk::POOL_DEFAULT;
+    gvk::Texture2DDesc desc;
     buff->GetDesc(&desc);
 
     u32 size = desc.Height * desc.Width * get_format_pixel_size(desc.Format);
     increment_stats(size, enum_stats_buffer_type_rtarget, pool, buff);
 }
 
-void stats_manager::increment_stats_vb(ID3DVertexBuffer* buff)
+void stats_manager::increment_stats_vb(gvk::Buffer* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
-    D3D_BUFFER_DESC desc;
+    gvk::BufferDesc desc;
     buff->GetDesc(&desc);
-    increment_stats(desc.ByteWidth, enum_stats_buffer_type_vertex, D3DPOOL_MANAGED, buff);
+    increment_stats(desc.ByteWidth, enum_stats_buffer_type_vertex, gvk::POOL_MANAGED, buff);
 }
 
-void stats_manager::increment_stats_ib(ID3DIndexBuffer* buff)
+void stats_manager::increment_stats_ib(gvk::Buffer* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
-    D3D_BUFFER_DESC desc;
+    gvk::BufferDesc desc;
     buff->GetDesc(&desc);
-    increment_stats(desc.ByteWidth, enum_stats_buffer_type_index, D3DPOOL_MANAGED, buff);
+    increment_stats(desc.ByteWidth, enum_stats_buffer_type_index, gvk::POOL_MANAGED, buff);
 }
 
-void stats_manager::decrement_stats_rtarget(ID3DTexture2D* buff)
+void stats_manager::decrement_stats_rtarget(gvk::Texture2D* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
@@ -83,15 +83,15 @@ void stats_manager::decrement_stats_rtarget(ID3DTexture2D* buff)
     if ((refcnt = buff->Release()) > 1)
         return;
 
-    _D3DPOOL pool = D3DPOOL_DEFAULT;
-    D3D_TEXTURE2D_DESC desc;
+    _D3DPOOL pool = gvk::POOL_DEFAULT;
+    gvk::Texture2DDesc desc;
     buff->GetDesc(&desc);
 
     u32 size = desc.Height * desc.Width * get_format_pixel_size(desc.Format);
     decrement_stats(size, enum_stats_buffer_type_rtarget, pool, buff);
 }
 
-void stats_manager::decrement_stats_vb(ID3DVertexBuffer* buff)
+void stats_manager::decrement_stats_vb(gvk::Buffer* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
@@ -101,12 +101,12 @@ void stats_manager::decrement_stats_vb(ID3DVertexBuffer* buff)
     if ((refcnt = buff->Release()) > 1)
         return;
 
-    D3D_BUFFER_DESC desc;
+    gvk::BufferDesc desc;
     buff->GetDesc(&desc);
-    decrement_stats(desc.ByteWidth, enum_stats_buffer_type_vertex, D3DPOOL_MANAGED, buff);
+    decrement_stats(desc.ByteWidth, enum_stats_buffer_type_vertex, gvk::POOL_MANAGED, buff);
 }
 
-void stats_manager::decrement_stats_ib(ID3DIndexBuffer* buff)
+void stats_manager::decrement_stats_ib(gvk::Buffer* buff)
 {
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
@@ -116,9 +116,9 @@ void stats_manager::decrement_stats_ib(ID3DIndexBuffer* buff)
     if ((refcnt = buff->Release()) > 1)
         return;
 
-    D3D_BUFFER_DESC desc;
+    gvk::BufferDesc desc;
     buff->GetDesc(&desc);
-    decrement_stats(desc.ByteWidth, enum_stats_buffer_type_index, D3DPOOL_MANAGED, buff);
+    decrement_stats(desc.ByteWidth, enum_stats_buffer_type_index, gvk::POOL_MANAGED, buff);
 }
 
 void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location)
@@ -127,7 +127,7 @@ void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, _D3DP
         return;
 
     R_ASSERT(type >= 0 && type < enum_stats_buffer_type_COUNT);
-    R_ASSERT(location >= 0 && location <= D3DPOOL_SCRATCH);
+    R_ASSERT(location >= 0 && location <= gvk::POOL_SCRATCH);
     memory_usage_summary[type][location] -= size;
 }
 
@@ -166,58 +166,58 @@ stats_manager::~stats_manager()
 #endif
 }
 
-u32 get_format_pixel_size(D3DFORMAT format)
+u32 get_format_pixel_size(gvk::LegacyFormat format)
 {
     switch (format)
     {
-    case D3DFMT_A32B32G32R32F: { return 16;
+    case gvk::FMT_A32B32G32R32F: { return 16;
     }
 
-    case D3DFMT_A16B16G16R16:
-    case D3DFMT_A16B16G16R16F:
-    case D3DFMT_G32R32F: { return 8;
+    case gvk::FMT_A16B16G16R16:
+    case gvk::FMT_A16B16G16R16F:
+    case gvk::FMT_G32R32F: { return 8;
     }
-    case D3DFMT_A8R8G8B8:
-    case D3DFMT_X8R8G8B8:
-    case D3DFMT_A2B10G10R10:
-    case D3DFMT_A8B8G8R8:
-    case D3DFMT_X8B8G8R8:
-    case D3DFMT_G16R16:
-    case D3DFMT_A2R10G10B10:
-    case D3DFMT_D32:
-    case D3DFMT_D24S8:
-    case D3DFMT_D24X8:
-    case D3DFMT_D24X4S4:
-    case D3DFMT_G16R16F:
-    case D3DFMT_R32F: { return 4;
+    case gvk::FMT_A8R8G8B8:
+    case gvk::FMT_X8R8G8B8:
+    case gvk::FMT_A2B10G10R10:
+    case gvk::FMT_A8B8G8R8:
+    case gvk::FMT_X8B8G8R8:
+    case gvk::FMT_G16R16:
+    case gvk::FMT_A2R10G10B10:
+    case gvk::FMT_D32:
+    case gvk::FMT_D24S8:
+    case gvk::FMT_D24X8:
+    case gvk::FMT_D24X4S4:
+    case gvk::FMT_G16R16F:
+    case gvk::FMT_R32F: { return 4;
     }
 
-    case D3DFMT_R5G6B5:
-    case D3DFMT_X1R5G5B5:
-    case D3DFMT_A1R5G5B5:
-    case D3DFMT_D16_LOCKABLE:
-    case D3DFMT_D15S1:
-    case D3DFMT_D16:
-    case D3DFMT_R16F: { return 2;
+    case gvk::FMT_R5G6B5:
+    case gvk::FMT_X1R5G5B5:
+    case gvk::FMT_A1R5G5B5:
+    case gvk::FMT_D16_LOCKABLE:
+    case gvk::FMT_D15S1:
+    case gvk::FMT_D16:
+    case gvk::FMT_R16F: { return 2;
     }
 
     default: return 0;
     }
 }
 
-u32 get_format_pixel_size(DXGI_FORMAT format)
+u32 get_format_pixel_size(gvk::Format format)
 {
-    if (format >= DXGI_FORMAT_R32G32B32A32_TYPELESS && format <= DXGI_FORMAT_R32G32B32A32_SINT)
+    if (format >= gvk::FORMAT_R32G32B32A32_TYPELESS && format <= gvk::FORMAT_R32G32B32A32_SINT)
         return 16;
-    else if (format >= DXGI_FORMAT_R32G32B32_TYPELESS && format <= DXGI_FORMAT_R32G32B32_SINT)
+    else if (format >= gvk::FORMAT_R32G32B32_TYPELESS && format <= gvk::FORMAT_R32G32B32_SINT)
         return 12;
-    else if (format >= DXGI_FORMAT_R16G16B16A16_TYPELESS && format <= DXGI_FORMAT_X32_TYPELESS_G8X24_UINT)
+    else if (format >= gvk::FORMAT_R16G16B16A16_TYPELESS && format <= gvk::FORMAT_X32_TYPELESS_G8X24_UINT)
         return 8;
-    else if (format >= DXGI_FORMAT_R10G10B10A2_TYPELESS && format <= DXGI_FORMAT_X24_TYPELESS_G8_UINT)
+    else if (format >= gvk::FORMAT_R10G10B10A2_TYPELESS && format <= gvk::FORMAT_X24_TYPELESS_G8_UINT)
         return 4;
-    else if (format >= DXGI_FORMAT_R8G8_TYPELESS && format <= DXGI_FORMAT_R16_SINT)
+    else if (format >= gvk::FORMAT_R8G8_TYPELESS && format <= gvk::FORMAT_R16_SINT)
         return 2;
-    else if (format >= DXGI_FORMAT_R8_TYPELESS && format <= DXGI_FORMAT_A8_UNORM)
+    else if (format >= gvk::FORMAT_R8_TYPELESS && format <= gvk::FORMAT_A8_UNORM)
         return 1;
     else
         // Do not consider extraordinary formats.

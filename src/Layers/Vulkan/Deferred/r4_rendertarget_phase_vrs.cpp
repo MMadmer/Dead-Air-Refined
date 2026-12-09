@@ -29,16 +29,16 @@ struct DaVrsTargets
     u32 tiles_x{}, tiles_y{};
     u32 width{}, height{}; // the render size the targets were made for
 
-    ID3DTexture2D* image[2]{}; // R8_UINT D3D12_SHADING_RATE per tile, written by frames of that parity
-    ID3D11UnorderedAccessView* image_uav[2]{};
+    gvk::Texture2D* image[2]{}; // R8_UINT gvk::ShadingRate per tile, written by frames of that parity
+    gvk::UnorderedAccessView* image_uav[2]{};
     ref_texture alias; // r2_RT_vrs_prev: the previous rates for the rate pass, the frame's for the overlay
     ref_texture depth; // da_vrs_depth_name: the render-size scene depth (rt_Render_Depth)
-    ID3DTexture2D* alias_surface{};
+    gvk::Texture2D* alias_surface{};
     ref_rt contrast; // r2_RT_vrs_contrast, one texel per 8x8 pixels
 
-    ID3DTexture2D* stats{}; // 8x1 R32_UINT: tiles per rate (r__vrs_log)
-    ID3D11UnorderedAccessView* stats_uav{};
-    ID3DTexture2D* stats_staging[3]{};
+    gvk::Texture2D* stats{}; // 8x1 R32_UINT: tiles per rate (r__vrs_log)
+    gvk::UnorderedAccessView* stats_uav{};
+    gvk::Texture2D* stats_staging[3]{};
     u32 stats_copied[3]{}; // the frame each staging copy holds, 0 = none
     int stats_mode[3]{}; // the mode of that frame
 
@@ -51,7 +51,7 @@ struct DaVrsTargets
     // other threads while the rate pass runs.
     std::atomic<u32> state_frame{u32(-1)};
     int frame_mode{};
-    ID3DTexture2D* frame_image{};
+    gvk::Texture2D* frame_image{};
     int logged_mode{-1};
     bool size_logged{};
 };
@@ -108,7 +108,7 @@ public:
 constexpr float vrs_s_mode[2] = {0.06f, 0.15f};
 constexpr float vrs_k_jump[2] = {0.08f, 0.20f};
 
-// D3D12_SHADING_RATE values in the order of the stats bins (da_vrs_rate.cs).
+// gvk::ShadingRate values in the order of the stats bins (da_vrs_rate.cs).
 constexpr const char* vrs_bin_names[7] = {"1x1", "1x2", "2x1", "2x2", "2x4", "4x2", "4x4"};
 
 bool da_vrs_shader_exists(pcstr name)
@@ -136,7 +136,7 @@ void da_vrs_unbind_targets(CBackend& cmd_list)
     HW.get_context(cmd_list.context_id)->OMSetRenderTargets(0, nullptr, nullptr);
 }
 
-void da_vrs_point_alias(DaVrsTargets& s, ID3DTexture2D* surface)
+void da_vrs_point_alias(DaVrsTargets& s, gvk::Texture2D* surface)
 {
     if (s.alias_surface == surface)
         return;
@@ -144,8 +144,8 @@ void da_vrs_point_alias(DaVrsTargets& s, ID3DTexture2D* surface)
     s.alias_surface = surface;
 }
 
-void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, ID3D11UnorderedAccessView* u0,
-    ID3D11UnorderedAccessView* u1, u32 groups_x, u32 groups_y, const std::function<void()>& constants)
+void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, gvk::UnorderedAccessView* u0,
+    gvk::UnorderedAccessView* u1, u32 groups_x, u32 groups_y, const std::function<void()>& constants)
 {
     SPass& P = *shader->E[0]->passes[0];
     cmd_list.set_States(P.state);
@@ -154,11 +154,11 @@ void da_vrs_compute(CBackend& cmd_list, ref_shader& shader, ID3D11UnorderedAcces
     cmd_list.set_Textures(P.T);
     constants();
     auto* ctx = HW.get_context(cmd_list.context_id);
-    ID3D11UnorderedAccessView* uavs[2] = {u0, u1};
+    gvk::UnorderedAccessView* uavs[2] = {u0, u1};
     const UINT initial[2] = {~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
     cmd_list.Compute(groups_x, groups_y, 1);
-    ID3D11UnorderedAccessView* none[2] = {};
+    gvk::UnorderedAccessView* none[2] = {};
     ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
     cmd_list.clear_CS_resources();
 }
@@ -178,10 +178,10 @@ int da_vrs_effective_mode()
 
 bool da_vrs_menu_pp() { return g_pGamePersistent && g_pGamePersistent->OnRenderPPUI_query(); }
 
-void da_vrs_print_stats(DaVrsTargets& s, ID3DDeviceContext* ctx, u32 slot)
+void da_vrs_print_stats(DaVrsTargets& s, gvk::Context* ctx, u32 slot)
 {
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(ctx->Map(s.stats_staging[slot], 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped)))
+    gvk::MappedSubresource mapped{};
+    if (FAILED(ctx->Map(s.stats_staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
         return;
     u32 bins[8]{};
     std::memcpy(bins, mapped.pData, sizeof(bins));
@@ -229,7 +229,7 @@ int da_vrs_frame_mode()
     return s && s->state_frame.load(std::memory_order_acquire) == Device.dwFrame ? s->frame_mode : 0;
 }
 
-ID3DTexture2D* da_vrs_frame_image()
+gvk::Texture2D* da_vrs_frame_image()
 {
     const DaVrsTargets* s = da_vrs_state();
     return s && s->state_frame.load(std::memory_order_acquire) == Device.dwFrame ? s->frame_image : nullptr;
@@ -266,8 +266,8 @@ void da_vrs_targets_create(CRenderTarget& target)
     s->tiles_y = (s->height + s->tile - 1) / s->tile;
 
     bool ok = true;
-    const auto texture = [&](u32 w, u32 h, DXGI_FORMAT format, UINT bind, D3D11_USAGE usage, UINT cpu, ID3DTexture2D** out) {
-        D3D11_TEXTURE2D_DESC desc{};
+    const auto texture = [&](u32 w, u32 h, gvk::Format format, UINT bind, gvk::Usage usage, UINT cpu, gvk::Texture2D** out) {
+        gvk::Texture2DDesc desc{};
         desc.Width = w;
         desc.Height = h;
         desc.MipLevels = 1;
@@ -279,22 +279,22 @@ void da_vrs_targets_create(CRenderTarget& target)
         desc.CPUAccessFlags = cpu;
         ok = ok && SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, out));
     };
-    const auto uav = [&](ID3DTexture2D* resource, ID3D11UnorderedAccessView** out) {
+    const auto uav = [&](gvk::Texture2D* resource, gvk::UnorderedAccessView** out) {
         ok = ok && SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(resource, nullptr, out));
     };
-    constexpr UINT srv_uav = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
+    constexpr UINT srv_uav = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
     for (u32 i = 0; i < 2; ++i)
     {
-        texture(s->tiles_x, s->tiles_y, DXGI_FORMAT_R8_UINT, srv_uav, D3D11_USAGE_DEFAULT, 0, &s->image[i]);
+        texture(s->tiles_x, s->tiles_y, gvk::FORMAT_R8_UINT, srv_uav, gvk::USAGE_DEFAULT, 0, &s->image[i]);
         uav(s->image[i], &s->image_uav[i]);
     }
-    texture(8, 1, DXGI_FORMAT_R32_UINT, D3D11_BIND_UNORDERED_ACCESS, D3D11_USAGE_DEFAULT, 0, &s->stats);
+    texture(8, 1, gvk::FORMAT_R32_UINT, gvk::BIND_UNORDERED_ACCESS, gvk::USAGE_DEFAULT, 0, &s->stats);
     uav(s->stats, &s->stats_uav);
     for (auto& staging : s->stats_staging)
-        texture(8, 1, DXGI_FORMAT_R32_UINT, 0, D3D11_USAGE_STAGING, D3D11_CPU_ACCESS_READ, &staging);
+        texture(8, 1, gvk::FORMAT_R32_UINT, 0, gvk::USAGE_STAGING, gvk::CPU_ACCESS_READ, &staging);
     if (ok)
     {
-        s->contrast.create(r2_RT_vrs_contrast, (s->width + 7) / 8, (s->height + 7) / 8, D3DFMT_A16B16G16R16F, 1, { CRT::CreateUAV });
+        s->contrast.create(r2_RT_vrs_contrast, (s->width + 7) / 8, (s->height + 7) / 8, gvk::FMT_A16B16G16R16F, 1, { CRT::CreateUAV });
         ok = s->contrast && s->contrast->pUAView;
     }
     if (ok)
@@ -354,7 +354,7 @@ namespace
 {
 // The rate image of this frame in the given mode, or null: without the previous frame's contrast
 // (first frame, a reset, a gap) every image pass shades 1x1 (r__vrs_force needs no history).
-ID3DTexture2D* da_vrs_build_image(DaVrsTargets& s, CBackend& cmd_list, int mode)
+gvk::Texture2D* da_vrs_build_image(DaVrsTargets& s, CBackend& cmd_list, int mode)
 {
     const u32 frame = Device.dwFrame;
     const int force = ps_r__vrs_force;
@@ -412,7 +412,7 @@ void da_vrs_rate_pass(CBackend& cmd_list)
     if (!s)
         return;
     int mode = 0;
-    ID3DTexture2D* image = nullptr;
+    gvk::Texture2D* image = nullptr;
     if (!da_vrs_menu_pp())
     {
         mode = da_vrs_effective_mode();
@@ -476,7 +476,7 @@ void da_vrs_debug_pass(CBackend& cmd_list)
     if (!ps_r__vrs_debug)
         return;
     DaVrsTargets* s = da_vrs_state();
-    ID3DTexture2D* image = da_vrs_frame_image();
+    gvk::Texture2D* image = da_vrs_frame_image();
     if (!s || !s->s_debug || !image || da_vrs_menu_pp())
         return;
     PIX_EVENT(phase_vrs_debug);
@@ -500,6 +500,6 @@ void da_vrs_debug_pass(CBackend& cmd_list)
     cmd_list.set_Shader(s->s_debug);
     cmd_list.set_c("da_vrs_debug", float(s->width), float(s->height), float(s->tile), 0.f);
     cmd_list.set_Geometry(s->g_quad);
-    cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 } // namespace xray::render::RENDER_NAMESPACE

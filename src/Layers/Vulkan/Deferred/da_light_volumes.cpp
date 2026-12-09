@@ -62,10 +62,10 @@ public:
         if (C.iElement > kOutside)
             return;
         const bool inside = C.iElement == kInside;
-        C.r_Pass("da_light_volume", "da_light_volume", FALSE, TRUE, FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
+        C.r_Pass("da_light_volume", "da_light_volume", FALSE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
         C.PassSET_ZB(TRUE, FALSE, inside);
-        C.r_CullMode(inside ? D3DCULL_CW : D3DCULL_CCW);
-        C.r_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x00, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP);
+        C.r_CullMode(inside ? gvk::LEGACY_CULL_CW : gvk::LEGACY_CULL_CCW);
+        C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
@@ -85,8 +85,8 @@ struct State
 {
     ref_shader shader;
     ref_texture default_projector;
-    ID3D11Buffer* buf{};
-    ID3D11ShaderResourceView* srv{};
+    gvk::Buffer* buf{};
+    gvk::ShaderResourceView* srv{};
     bool failed = false;
     bool warned_lights = false, warned_projectors = false;
 
@@ -117,15 +117,15 @@ bool ensure_resources()
     // The stock spot's projector where a lamp names none (s_accum_spot).
     g.default_projector.create("lights" DELIMITER "lights_spot01");
 
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = kMaxLights * sizeof(DaLvLight);
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-    D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-    view.Format = DXGI_FORMAT_R32_TYPELESS;
-    view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
-    view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+    gvk::ShaderResourceViewDesc view{};
+    view.Format = gvk::FORMAT_R32_TYPELESS;
+    view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
+    view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = desc.ByteWidth / 4;
     if (!g.shader || !g.shader->E[kInside] || !g.shader->E[kOutside] || FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &g.buf)) ||
         FAILED(HW.pDevice->CreateShaderResourceView(g.buf, &view, &g.srv)))
@@ -336,9 +336,9 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
     RImplementation.Stats.l_visible += u32(g.records.size());
 
     // Into the frame's own region of the buffer, before anything of the draws is bound.
-    ID3D11DeviceContext* ctx = HW.get_context(cmd_list.context_id);
+    gvk::Context* ctx = HW.get_context(cmd_list.context_id);
     {
-        const D3D11_BOX box{ UINT(g.used * sizeof(DaLvLight)), 0, 0,
+        const gvk::Box box{ UINT(g.used * sizeof(DaLvLight)), 0, 0,
             UINT((g.used + g.records.size()) * sizeof(DaLvLight)), 1, 1 };
         ctx->UpdateSubresource(g.buf, 0, &box, g.records.data(), 0, 0);
     }
@@ -362,13 +362,13 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
     // The volume passes before leave their lamp's rect.
     cmd_list.set_Scissor(nullptr);
 
-    ID3D11ShaderResourceView* views[2 + kProjectorSlots + kRtMasks]{ g.srv, nullptr };
+    gvk::ShaderResourceView* views[2 + kProjectorSlots + kRtMasks]{ g.srv, nullptr };
     views[2 + kProjectorSlots] = da_rt_lamp_view();
     for (u32 i = 0; i < g.projector_count; ++i)
     {
         CTexture* texture = g.projectors[i];
         // A projector nobody bound yet is loaded on first use, as the stock pass did through its shader.
-        if (ID3DBaseTexture* surface = texture->surface_get())
+        if (gvk::Resource* surface = texture->surface_get())
             surface->Release();
         views[2 + i] = texture->get_SRView();
     }
@@ -397,13 +397,13 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
                 }
                 cmd_list.set_c("da_lv", float(first[t][side]), 0.f, 0.f, 0.f);
                 cmd_list.set_Geometry(geoms[t]);
-                cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, 0, 0, vertices[t], 0, faces[t], count[t][side]);
+                cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vertices[t], 0, faces[t], count[t][side]);
             }
         }
         GpuTimers.End(dx11GpuTimers::LightVolumes);
     }
 
-    ID3D11ShaderResourceView* none[2 + kProjectorSlots + kRtMasks]{};
+    gvk::ShaderResourceView* none[2 + kProjectorSlots + kRtMasks]{};
     ctx->PSSetShaderResources(kFirstSlot, 2 + kProjectorSlots + kRtMasks, none);
     ctx->VSSetShaderResources(kFirstSlot, 1, none);
 }

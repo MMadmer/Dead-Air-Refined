@@ -151,26 +151,26 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         //	TODO: DX11: Check if DX11 has analog for NV DBT
         //		if (u_DBT_enable(zMin,zMax))	{
         // z-test always
-        //			HW.pDevice->SetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
-        //			HW.pDevice->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+        //			HW.pDevice->SetRenderState(gvk::RS_ZFUNC, gvk::CMP_ALWAYS);
+        //			HW.pDevice->SetRenderState(gvk::RS_ZWRITEENABLE, FALSE);
         //		}
 
         // Fetch4 : enable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
         //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
-        //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET4 );
+        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET4 );
         //		}
 
         // setup stencil
-        //		RCache.set_Stencil			(TRUE,D3DCMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
-        //		RCache.Render				(D3DPT_TRIANGLELIST,Offset,0,4,0,2);
+        //		RCache.set_Stencil			(TRUE,gvk::CMP_LESSEQUAL,dwLightMarkerID,0xff,0x00);
+        //		RCache.Render				(gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
 
         // Fetch4 : disable
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
         //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
-        //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET1 );
+        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
         //		}
 
         //	Use for intermediate results
@@ -188,14 +188,14 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x01, 0);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x01, 0);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
         }
         else
         {
             // per pixel execution
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x81, 0);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
 
             // per sample
             if (RImplementation.o.msaa_opt)
@@ -209,8 +209,8 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
                 cmd_list.set_c("RainDensity", fRainFactor, 0.f, 0.f, 0.f);
                 cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
             }
             else
             {
@@ -226,8 +226,8 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
                     cmd_list.set_c("RainFallof", ps_r3_dyn_wet_surf_near, ps_r3_dyn_wet_surf_far, 0.f, 0.f);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
                     cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
@@ -247,22 +247,22 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x01, 0);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x01, 0);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
         }
         else
         {
             // per pixel execution
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x81, 0);
-            cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
 
             // per sample
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Element(s_rain_msaa[0]->E[1]);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
                 cmd_list.set_CullMode(CULL_NONE);
-                cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
             }
             else
             {
@@ -270,9 +270,9 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
                 {
                     cmd_list.set_Element(s_rain_msaa[i]->E[1]);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
                     cmd_list.set_CullMode(CULL_NONE);
-                    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 3, 0, 1);
+                    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 3, 0, 1);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }

@@ -50,12 +50,12 @@ bool allocate(DaSsr& s)
     s.w = Device.dwRenderWidth;
     s.h = Device.dwRenderHeight;
     const u32 hw = (s.w + 1) / 2, hh = (s.h + 1) / 2;
-    s.scene.create(da_ssr_scene_rt, s.w, s.h, D3DFMT_A16B16G16R16F, 1);
-    s.raw.create(da_ssr_raw_rt, hw, hh, D3DFMT_A16B16G16R16F, 1);
-    s.dist.create(da_ssr_dist_rt, hw, hh, D3DFMT_R16F, 1);
+    s.scene.create(da_ssr_scene_rt, s.w, s.h, gvk::FMT_A16B16G16R16F, 1);
+    s.raw.create(da_ssr_raw_rt, hw, hh, gvk::FMT_A16B16G16R16F, 1);
+    s.dist.create(da_ssr_dist_rt, hw, hh, gvk::FMT_R16F, 1);
     for (u32 i = 0; i < 2; ++i)
-        s.hist[i].create(da_ssr_hist_rt[i], s.w, s.h, D3DFMT_A16B16G16R16F, 1);
-    s.result.create(da_ssr_rt, s.w, s.h, D3DFMT_A16B16G16R16F, 1);
+        s.hist[i].create(da_ssr_hist_rt[i], s.w, s.h, gvk::FMT_A16B16G16R16F, 1);
+    s.result.create(da_ssr_rt, s.w, s.h, gvk::FMT_A16B16G16R16F, 1);
     s.scene_frame = s.hist_frame = s.ran = 0;
     s.ok = s.scene->pRT && s.raw->pRT && s.dist->pRT && s.hist[0]->pRT && s.hist[1]->pRT && s.result->pRT;
     if (!s.ok)
@@ -130,7 +130,7 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
     };
     const auto pass = [&](const ref_rt& target, const ref_rt& second, u32 element)
     {
-        u_setrt(cmd_list, target, second, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+        u_setrt(cmd_list, target, second, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
         cmd_list.SetViewport({0.f, 0.f, float(target->dwWidth), float(target->dwHeight), 0.f, 1.f});
         cmd_list.set_Element(s.shader->E[element]);
         constants();
@@ -142,7 +142,7 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
         pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
         RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
         cmd_list.set_Geometry(g_combine);
-        cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     };
 
     cmd_list.set_CullMode(CULL_NONE);

@@ -10,7 +10,7 @@ namespace xray::render::RENDER_NAMESPACE
 dxThunderboltRender::dxThunderboltRender()
 {
     // geom
-    hGeom_model.create(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
+    hGeom_model.create(gvk::FVF_XYZ | gvk::FVF_DIFFUSE | gvk::FVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
     hGeom_gradient.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
 }
 
@@ -47,7 +47,7 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
     RCache.set_xform_world(Fidentity);
     RCache.set_Shader(pThRen->l_model->shader);
     RCache.set_Geometry(hGeom_model);
-    RCache.Render(D3DPT_TRIANGLELIST, v_offset, 0, vCount_Lock, i_offset, iCount_Lock / 3);
+    RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, vCount_Lock, i_offset, iCount_Lock / 3);
     RCache.set_CullMode(CULL_CCW);
 
     // gradient
@@ -98,13 +98,13 @@ void dxThunderboltRender::Render(CEffect_Thunderbolt& owner)
     RCache.set_Shader(((dxFlareRender*)&*owner.current->m_GradientTop->m_pFlare)->hShader);
     //	Hack. Since lightning gradient uses sun shader override z write settings manually
     RCache.set_Z(TRUE);
-    RCache.set_ZFunc(D3DCMP_LESSEQUAL);
-    RCache.Render(D3DPT_TRIANGLELIST, VS_Offset, 0, 4, 0, 2);
+    RCache.set_ZFunc(gvk::CMP_LESSEQUAL);
+    RCache.Render(gvk::PT_TRIANGLELIST, VS_Offset, 0, 4, 0, 2);
 
     RCache.set_Shader(((dxFlareRender*)&*owner.current->m_GradientCenter->m_pFlare)->hShader);
     //	Hack. Since lightning gradient uses sun shader override z write settings manually
     RCache.set_Z(TRUE);
-    RCache.set_ZFunc(D3DCMP_LESSEQUAL);
-    RCache.Render(D3DPT_TRIANGLELIST, VS_Offset + 4, 0, 4, 0, 2);
+    RCache.set_ZFunc(gvk::CMP_LESSEQUAL);
+    RCache.Render(gvk::PT_TRIANGLELIST, VS_Offset + 4, 0, 4, 0, 2);
 }
 } // namespace xray::render::RENDER_NAMESPACE

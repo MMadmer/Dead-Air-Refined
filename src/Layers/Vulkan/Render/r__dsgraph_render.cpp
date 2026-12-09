@@ -271,7 +271,7 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
             cmd_list.set_c(instance_control, 1.f, float(page_offset), 0.f, 0.f);
             cmd_list.LOD.set_LOD(first.lod);
             cmd_list.set_Geometry(first.draw.geometry);
-            cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, first.draw.base_vertex, 0,
+            cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, first.draw.base_vertex, 0,
                 first.draw.vertex_count, first.draw.start_index, first.draw.primitive_count, segment.count);
             cmd_list.stat.r.s_flora.add(first.draw.vertex_count * segment.count);
             page_offset += segment.count;
@@ -512,7 +512,7 @@ bool R_dsgraph_structure::render_matrix_parallel(bool fade)
 
         ZoneScopedN("dsgraph_render_dynamic_parallel");
         matrix_prepare();
-        ID3D11CommandList* lists[kMatrixChunks]{};
+        gvk::CommandList* lists[kMatrixChunks]{};
         xr_parallel_for(TaskRange<u32>(0, chunks, 1), [&](const TaskRange<u32>& range) {
             for (u32 k = range.begin(); k != range.end(); ++k)
             {
@@ -678,7 +678,7 @@ void R_dsgraph_structure::render_static_parallel(bool fade)
     ends[chunks] = jobs.size();
 
     const bool velocity = cmd_list.xforms.m_motion_pass;
-    ID3D11CommandList* lists[kStaticChunks + kMatrixChunks]{};
+    gvk::CommandList* lists[kStaticChunks + kMatrixChunks]{};
     const auto record = [&](const TaskRange<u32>& range)
     {
         for (u32 t = range.begin(); t != range.end(); ++t)

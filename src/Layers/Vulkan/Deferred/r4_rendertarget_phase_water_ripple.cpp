@@ -65,7 +65,7 @@ static float g_ripple_prev_x = 0.f; // the window centre the field currently hol
 static float g_ripple_prev_z = 0.f;
 static float g_ripple_held_x = 0.f; // the window centre before this frame's steps (a lost job)
 static float g_ripple_held_z = 0.f;
-static ID3DTexture2D* g_ripple_primed = nullptr; // the surface the clear below was applied to
+static gvk::Texture2D* g_ripple_primed = nullptr; // the surface the clear below was applied to
 
 // Everything above belongs to ONE level. The targets are not recreated between levels, so the
 // prime test below - keyed on the surface, which does not change - would never fire again and
@@ -85,7 +85,7 @@ void da_water_ripple_reset()
 
 // One compute pass of the solver: the element's shader and input, the given scratch as its
 // output, then everything unbound again so the next pass can swap the two.
-static void da_ripple_compute(CBackend& cmd_list, SPass& P, ID3D11UnorderedAccessView* out, u32 groups_x,
+static void da_ripple_compute(CBackend& cmd_list, SPass& P, gvk::UnorderedAccessView* out, u32 groups_x,
     u32 groups_y, const std::function<void()>& constants)
 {
     cmd_list.set_States(P.state);
@@ -97,7 +97,7 @@ static void da_ripple_compute(CBackend& cmd_list, SPass& P, ID3D11UnorderedAcces
     auto* ctx = HW.get_context(cmd_list.context_id);
     ctx->CSSetUnorderedAccessViews(0, 1, &out, &initial);
     cmd_list.Compute(groups_x, groups_y, 1);
-    ID3D11UnorderedAccessView* none = nullptr;
+    gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
     cmd_list.clear_CS_resources();
 }
@@ -417,7 +417,7 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
     // ---- real space: shift, losses, sources, into scratch a ----------------------------------
     if (!compute)
     {
-        u_setrt(cmd_list, rt_WaterRippleFFT[0], nullptr, nullptr, (ID3DDepthStencilView*)nullptr);
+        u_setrt(cmd_list, rt_WaterRippleFFT[0], nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
         // u_setrt binds the target but leaves the viewport alone, and the field is not screen
         // sized: without this the quad rasterizes at screen size and only a corner of it lands.
         cmd_list.SetViewport({ 0.f, 0.f, float(rt_WaterRipple->dwWidth), float(rt_WaterRipple->dwHeight), 0.f, 1.f });
@@ -439,7 +439,7 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
         cmd_list.set_Element(s_water_ripple->E[0]);
         cmd_list.set_Geometry(g_combine);
         real_space_constants();
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
         // The scratch just drawn into is the compute passes' input and, two passes on, their
         // output: a target still bound as a render target cannot be bound as either.
@@ -459,7 +459,7 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
     const u32 groups_prop = (texels + 15) / 16;
     const float scale_inv = 1.f / float(texels);
     const float k_per_index = PI_MUL_2 / step.win;
-    const auto fft = [&](u32 element, ID3D11UnorderedAccessView* out, float axis, float inverse, float scale) {
+    const auto fft = [&](u32 element, gvk::UnorderedAccessView* out, float axis, float inverse, float scale) {
         da_ripple_compute(cmd_list, *s_water_ripple_fft->E[element]->passes[0], out, texels, 1,
             [&] { cmd_list.set_c("da_fft_ctl", axis, inverse, scale, 0.f); });
     };
@@ -490,13 +490,13 @@ static void da_water_ripple_stats_one(pcstr name, const ref_rt& rt, pcstr dump =
         Msg("* [ripple] %s: no target", name);
         return;
     }
-    D3D11_TEXTURE2D_DESC desc;
+    gvk::Texture2DDesc desc;
     rt->pSurface->GetDesc(&desc);
-    desc.Usage = D3D11_USAGE_STAGING;
+    desc.Usage = gvk::USAGE_STAGING;
     desc.BindFlags = 0;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     desc.MiscFlags = 0;
-    ID3D11Texture2D* staging = nullptr;
+    gvk::Texture2D* staging = nullptr;
     if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging)) || !staging)
     {
         Msg("* [ripple] %s: no staging copy", name);
@@ -504,8 +504,8 @@ static void da_water_ripple_stats_one(pcstr name, const ref_rt& rt, pcstr dump =
     }
     auto* ctx = HW.get_context(RCache.context_id);
     ctx->CopyResource(staging, rt->pSurface);
-    D3D11_MAPPED_SUBRESOURCE mapped;
-    if (SUCCEEDED(ctx->Map(staging, 0, D3D11_MAP_READ, 0, &mapped)))
+    gvk::MappedSubresource mapped;
+    if (SUCCEEDED(ctx->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
     {
         double sum2 = 0.0;
         float max_h = 0.f, max_v = 0.f;

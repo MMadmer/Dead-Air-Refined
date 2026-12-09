@@ -13,20 +13,20 @@ namespace xray::render::RENDER_NAMESPACE
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SInputSignature : public xr_resource_flagged
 {
-    ID3DBlob* signature;
+    gvk::Blob* signature;
     // The vertex shader consumes POSITION (plus system values) and nothing else, so the
     // level's position-only fast geometry can feed it. Anything that also reads texture
     // coordinates (alpha-tested shadow casters) needs the full vertex format: the layout
     // for the stripped one cannot even be created.
     bool position_only{ false };
-    SInputSignature(ID3DBlob* pBlob);
+    SInputSignature(gvk::Blob* pBlob);
     ~SInputSignature();
 };
 typedef resptr_core<SInputSignature, resptr_base<SInputSignature>> ref_input_sign;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SVS : public xr_resource_named
 {
-    ID3DVertexShader* sh;
+    gvk::VertexShader* sh;
     R_constant_table constants;
     bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
@@ -39,7 +39,7 @@ typedef resptr_core<SVS, resptr_base<SVS>> ref_vs;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SPS : public xr_resource_named
 {
-    ID3DPixelShader* sh;
+    gvk::PixelShader* sh;
     R_constant_table constants;
     bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
@@ -50,7 +50,7 @@ typedef resptr_core<SPS, resptr_base<SPS>> ref_ps;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SGS : public xr_resource_named
 {
-    ID3DGeometryShader* sh;
+    gvk::GeometryShader* sh;
     R_constant_table constants;
     bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
@@ -60,7 +60,7 @@ typedef resptr_core<SGS, resptr_base<SGS>> ref_gs;
 
 struct ECORE_API SHS : public xr_resource_named
 {
-	ID3D11HullShader* sh;
+	gvk::HullShader* sh;
     R_constant_table constants;
     bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
@@ -70,7 +70,7 @@ typedef resptr_core<SHS, resptr_base<SHS>> ref_hs;
 
 struct ECORE_API SDS : public xr_resource_named
 {
-    ID3D11DomainShader* sh;
+    gvk::DomainShader* sh;
     R_constant_table constants;
     bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
@@ -80,7 +80,7 @@ typedef resptr_core<SDS, resptr_base<SDS>> ref_ds;
 
 struct ECORE_API SCS : public xr_resource_named
 {
-    ID3D11ComputeShader* sh;
+    gvk::ComputeShader* sh;
     R_constant_table constants;
     bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
@@ -92,7 +92,7 @@ typedef resptr_core<SCS, resptr_base<SCS>> ref_cs;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SState : public xr_resource_flagged
 {
-    ID3DState* state;
+    dx11State* state;
     SimulatorStates state_code;
     SState() = default;
     ~SState();
@@ -106,8 +106,8 @@ struct ECORE_API SDeclaration : public xr_resource_flagged
     // One cache per draw context: a shared tree is rebuilt on insert while other worker
     // backends may be walking it, so the first decl+shader pair after a level load could
     // crash a worker thread. Same split as v_constant_buffer and pZRT.
-    xr_map<ID3DBlob*, ID3DInputLayout*> vs_to_layout[R__NUM_CONTEXTS];
-    xr_vector<D3D_INPUT_ELEMENT_DESC> dx11_dcl_code;
+    xr_map<gvk::Blob*, gvk::InputLayout*> vs_to_layout[R__NUM_CONTEXTS];
+    xr_vector<gvk::InputElementDesc> dx11_dcl_code;
 
     //	Use this for DirectX10 to cache DX9 declaration for comparison purpose only
     xr_vector<VertexElement> dcl_code;

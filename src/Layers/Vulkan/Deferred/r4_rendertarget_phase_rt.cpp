@@ -37,7 +37,7 @@ void da_rt_fullscreen(CBackend& cmd_list, CRenderTarget& target)
     pv++;
     RImplementation.Vertex.Unlock(4, quad->vb_stride);
     cmd_list.set_Geometry(quad);
-    cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 } // namespace
 
@@ -151,10 +151,10 @@ void da_rt_targets_create(CRenderTarget& target)
     const Flags32 uav{CRT::CreateUAV};
     if (ps_r__rt_shadows)
     {
-        rt->sun_raw.create(r2_RT_rt_sun_raw, w, h, D3DFMT_G16R16F, 1, uav);
-        rt->sun_hist[0].create(r2_RT_rt_sun_hist0, w, h, D3DFMT_A16B16G16R16F, 1, uav);
-        rt->sun_hist[1].create(r2_RT_rt_sun_hist1, w, h, D3DFMT_A16B16G16R16F, 1, uav);
-        rt->sun.create(r2_RT_rt_sun, w, h, D3DFMT_L8, 1, uav);
+        rt->sun_raw.create(r2_RT_rt_sun_raw, w, h, gvk::FMT_G16R16F, 1, uav);
+        rt->sun_hist[0].create(r2_RT_rt_sun_hist0, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->sun_hist[1].create(r2_RT_rt_sun_hist1, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->sun.create(r2_RT_rt_sun, w, h, gvk::FMT_L8, 1, uav);
     }
     if (ps_r__rtao)
     {
@@ -162,14 +162,14 @@ void da_rt_targets_create(CRenderTarget& target)
         rt->ao_half = da_rt_tier_of(ps_r__rt_quality).ao_half;
         rt->ao_width = rt->ao_half ? (w + 1) / 2 : w;
         rt->ao_height = rt->ao_half ? (h + 1) / 2 : h;
-        rt->ao_raw.create(r2_RT_rt_ao_half, rt->ao_width, rt->ao_height, D3DFMT_G16R16F, 1, uav);
-        rt->ao_hist[0].create(r2_RT_rt_ao_hist0, rt->ao_width, rt->ao_height, D3DFMT_A16B16G16R16F, 1, uav);
-        rt->ao_hist[1].create(r2_RT_rt_ao_hist1, rt->ao_width, rt->ao_height, D3DFMT_A16B16G16R16F, 1, uav);
+        rt->ao_raw.create(r2_RT_rt_ao_half, rt->ao_width, rt->ao_height, gvk::FMT_G16R16F, 1, uav);
+        rt->ao_hist[0].create(r2_RT_rt_ao_hist0, rt->ao_width, rt->ao_height, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->ao_hist[1].create(r2_RT_rt_ao_hist1, rt->ao_width, rt->ao_height, gvk::FMT_A16B16G16R16F, 1, uav);
     }
     if (ps_r__rt_reflections)
     {
-        rt->refl_req.create(r2_RT_rt_refl_req, w, h, D3DFMT_A16B16G16R16F, 1);
-        rt->refl.create(r2_RT_rt_refl, w, h, D3DFMT_A16B16G16R16F, 1, uav);
+        rt->refl_req.create(r2_RT_rt_refl_req, w, h, gvk::FMT_A16B16G16R16F, 1);
+        rt->refl.create(r2_RT_rt_refl, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
         // The glossy surfaces' (dxr.md 3.9), for the quality the renderer started with.
         if (da_rt_tier_of(ps_r__rt_quality).gloss)
         {
@@ -177,12 +177,12 @@ void da_rt_targets_create(CRenderTarget& target)
             const bool full = da_rt_tier_of(ps_r__rt_quality).gloss_full;
             rt->gloss_width = full ? w : (w + 1) / 2;
             rt->gloss_height = full ? h : (h + 1) / 2;
-            rt->gloss_raw.create(r2_RT_rt_gloss_raw, rt->gloss_width, rt->gloss_height, D3DFMT_A16B16G16R16F, 1, uav);
-            rt->gloss_dist.create(r2_RT_rt_gloss_dist, rt->gloss_width, rt->gloss_height, D3DFMT_R16F, 1, uav);
-            rt->gloss_hist[0].create(r2_RT_rt_gloss_hist0, w, h, D3DFMT_A16B16G16R16F, 1, uav);
-            rt->gloss_hist[1].create(r2_RT_rt_gloss_hist1, w, h, D3DFMT_A16B16G16R16F, 1, uav);
-            rt->gloss.create(r2_RT_rt_gloss, w, h, D3DFMT_A16B16G16R16F, 1, uav);
-            rt->gloss_scene.create(r2_RT_rt_gloss_scene, w, h, D3DFMT_A16B16G16R16F, 1);
+            rt->gloss_raw.create(r2_RT_rt_gloss_raw, rt->gloss_width, rt->gloss_height, gvk::FMT_A16B16G16R16F, 1, uav);
+            rt->gloss_dist.create(r2_RT_rt_gloss_dist, rt->gloss_width, rt->gloss_height, gvk::FMT_R16F, 1, uav);
+            rt->gloss_hist[0].create(r2_RT_rt_gloss_hist0, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+            rt->gloss_hist[1].create(r2_RT_rt_gloss_hist1, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+            rt->gloss.create(r2_RT_rt_gloss, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+            rt->gloss_scene.create(r2_RT_rt_gloss_scene, w, h, gvk::FMT_A16B16G16R16F, 1);
         }
     }
     if (ps_r__rt_gi)
@@ -191,14 +191,14 @@ void da_rt_targets_create(CRenderTarget& target)
         rt->gi_half = da_rt_tier_of(ps_r__rt_quality).gi_half;
         rt->gi_width = rt->gi_half ? (w + 1) / 2 : w;
         rt->gi_height = rt->gi_half ? (h + 1) / 2 : h;
-        rt->gi_raw.create(r2_RT_rt_gi_raw, rt->gi_width, rt->gi_height, D3DFMT_A16B16G16R16F, 1, uav);
-        rt->gi_z.create(r2_RT_rt_gi_z, rt->gi_width, rt->gi_height, D3DFMT_R32F, 1, uav);
-        rt->gi_hist[0].create(r2_RT_rt_gi_hist0, w, h, D3DFMT_A16B16G16R16F, 1, uav);
-        rt->gi_hist[1].create(r2_RT_rt_gi_hist1, w, h, D3DFMT_A16B16G16R16F, 1, uav);
-        rt->gi_aux[0].create(r2_RT_rt_gi_aux0, w, h, D3DFMT_G16R16F, 1, uav);
-        rt->gi_aux[1].create(r2_RT_rt_gi_aux1, w, h, D3DFMT_G16R16F, 1, uav);
-        rt->gi_tmp.create(r2_RT_rt_gi_tmp, w, h, D3DFMT_A16B16G16R16F, 1, uav);
-        rt->gi.create(r2_RT_rt_gi, w, h, D3DFMT_A16B16G16R16F, 1, uav);
+        rt->gi_raw.create(r2_RT_rt_gi_raw, rt->gi_width, rt->gi_height, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->gi_z.create(r2_RT_rt_gi_z, rt->gi_width, rt->gi_height, gvk::FMT_R32F, 1, uav);
+        rt->gi_hist[0].create(r2_RT_rt_gi_hist0, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->gi_hist[1].create(r2_RT_rt_gi_hist1, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->gi_aux[0].create(r2_RT_rt_gi_aux0, w, h, gvk::FMT_G16R16F, 1, uav);
+        rt->gi_aux[1].create(r2_RT_rt_gi_aux1, w, h, gvk::FMT_G16R16F, 1, uav);
+        rt->gi_tmp.create(r2_RT_rt_gi_tmp, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
+        rt->gi.create(r2_RT_rt_gi, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
         // The world cache of the traced light (dxr.md 3.15), cleared by its first pass.
         if (da_rt_tier_of(ps_r__rt_quality).gi_cache)
             rt->gi_cache = da_rt_buffer_create(kRtGiCacheBytes, "rt light cache");
@@ -210,7 +210,7 @@ void da_rt_targets_create(CRenderTarget& target)
     if (const u32 lamps = da_rt_tier_of(ps_r__rt_quality).lamps_max; ps_r__rt_shadows && lamps)
     {
         rt->lamp_slices = std::clamp((lamps + 3) / 4, 2u, kRtLampMasks);
-        rt->lamps.create(r2_RT_rt_lamps, w, h, D3DFMT_A8B8G8R8, 1, rt->lamp_slices, uav);
+        rt->lamps.create(r2_RT_rt_lamps, w, h, gvk::FMT_A8B8G8R8, 1, rt->lamp_slices, uav);
     }
     rt->t_env0.create(r2_T_envs0);
     rt->t_env1.create(r2_T_envs1);

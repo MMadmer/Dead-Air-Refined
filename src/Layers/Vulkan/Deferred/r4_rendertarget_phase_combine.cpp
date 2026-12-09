@@ -44,7 +44,7 @@ void CRenderTarget::phase_fxaa()
 
     RCache.set_Element(s_fxaa->E[0]);
     RCache.set_Geometry(g_fxaa);
-    RCache.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
 }
 
@@ -74,7 +74,7 @@ void CRenderTarget::phase_sunshafts()
     const auto renderPass = [&](const ref_rt& target, ref_selement element, pcstr constant = nullptr,
                                 float x = 0.f, float y = 0.f, float z = 0.f)
     {
-        u_setrt(RCache, target, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+        u_setrt(RCache, target, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
         RCache.set_CullMode(CULL_NONE);
         RCache.set_Stencil(FALSE);
 
@@ -121,7 +121,7 @@ void CRenderTarget::phase_sunshafts()
         if (constant)
             RCache.set_c(constant, x, y, z, 0.f);
         RCache.set_Geometry(g_aa_AA);
-        RCache.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     };
 
     {
@@ -244,7 +244,7 @@ void CRenderTarget::phase_combine()
     }
 
     // if (RImplementation.o.bug)	{
-    RCache.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
+    RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
     if (RImplementation.o.nvstencil)
     {
         u_stencil_optimize(RCache, CRenderTarget::SO_Combine);
@@ -371,16 +371,16 @@ void CRenderTarget::phase_combine()
         RCache.set_c("ssao_kernel_size", fSSAOKernelSize);
 
         if (!RImplementation.o.msaa)
-            RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
         else
         {
-            RCache.set_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x81, 0);
-            RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+            RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0);
+            RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             if (RImplementation.o.msaa_opt)
             {
                 RCache.set_Element(s_combine_msaa[0]->E[0]);
-                RCache.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
-                RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+                RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
             }
             else
             {
@@ -388,12 +388,12 @@ void CRenderTarget::phase_combine()
                 {
                     RCache.set_Element(s_combine_msaa[i]->E[0]);
                     RCache.StateManager.SetSampleMask(u32(1) << i);
-                    RCache.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0);
-                    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+                    RCache.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0);
+                    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
                 }
                 RCache.StateManager.SetSampleMask(0xffffffff);
             }
-            RCache.set_Stencil(FALSE, D3DCMP_EQUAL, 0x01, 0xff, 0);
+            RCache.set_Stencil(FALSE, gvk::CMP_EQUAL, 0x01, 0xff, 0);
         }
     }
 
@@ -423,7 +423,7 @@ void CRenderTarget::phase_combine()
     {
         PIX_EVENT(scene_grab_for_SSLR);
         dx11GpuTimerScope gpu_grab(dx11GpuTimers::CombineGrab);
-        // rt_Generic_0(_r) is still bound from the combine above; D3D11 will not copy from a
+        // rt_Generic_0(_r) is still bound from the combine above; Direct3D 11 will not copy from a
         // bound RT, so park the output on another RT first (re-bound right after).
         u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth);
 
@@ -433,8 +433,8 @@ void CRenderTarget::phase_combine()
         }
         else
         {
-            ID3DBaseTexture* src = rt_Generic_0->pTexture->surface_get();
-            ID3DBaseTexture* dst = rt_SSR->pTexture->surface_get();
+            gvk::Resource* src = rt_Generic_0->pTexture->surface_get();
+            gvk::Resource* dst = rt_SSR->pTexture->surface_get();
             if (src && dst)
                 HW.get_context(CHW::IMM_CTX_ID)->CopyResource(dst, src);
             _RELEASE(src);
@@ -765,7 +765,7 @@ void CRenderTarget::phase_combine()
             g_pGamePersistent->GetScopeDofRadius());
 
         RCache.set_Geometry(g_aa_AA);
-        RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
     RCache.set_Stencil(FALSE);
 
@@ -883,7 +883,7 @@ if (0)		{
         // Draw COLOR
         RCache.set_Shader			(s_combine_dbg_0);
         RCache.set_Geometry			(g_combine);
-        RCache.Render				(D3DPT_TRIANGLELIST,Offset,0,4,0,2);
+        RCache.Render				(gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
     }
 
     // Draw quater-screen quad textured with our accumulator
@@ -904,7 +904,7 @@ if (0)		{
         // Draw COLOR
         RCache.set_Shader			(s_combine_dbg_1);
         RCache.set_Geometry			(g_combine);
-        RCache.Render				(D3DPT_TRIANGLELIST,Offset,0,4,0,2);
+        RCache.Render				(gvk::PT_TRIANGLELIST,Offset,0,4,0,2);
     }
 }
 */
@@ -922,9 +922,9 @@ void CRenderTarget::phase_wallmarks()
     RCache.set_RT(NULL, 1);
     u_setrt(RCache, rt_Color, nullptr, nullptr, rt_MSAADepth);
     // Stencil	- draw only where stencil >= 0x1
-    RCache.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00);
+    RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
     RCache.set_CullMode(CULL_CCW);
-    RCache.set_ColorWriteEnable(D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+    RCache.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
 }
 
 // The decals' share of the G-buffer: the gloss in the albedo's alpha, the normal in its own channels (the position
@@ -933,7 +933,7 @@ void CRenderTarget::phase_wallmarks_gbuf()
 {
     const bool opt = RImplementation.o.gbuffer_opt;
     u_setrt(RCache, rt_Color, opt ? rt_Position : rt_Normal, nullptr, rt_MSAADepth);
-    RCache.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00);
+    RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
     RCache.set_CullMode(CULL_CCW);
 }
 
@@ -941,9 +941,9 @@ void CRenderTarget::phase_wallmarks_gbuf()
 void CRenderTarget::phase_wallmarks_gbuf_masks()
 {
     const bool opt = RImplementation.o.gbuffer_opt;
-    RCache.set_ColorWriteEnable(0, ps_r__wmark_gbuf > 1 ? D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_ALPHA : D3DCOLORWRITEENABLE_ALPHA);
-    RCache.set_ColorWriteEnable(1, opt ? D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN :
-                                          D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+    RCache.set_ColorWriteEnable(0, ps_r__wmark_gbuf > 1 ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_ALPHA : gvk::COLORWRITEENABLE_ALPHA);
+    RCache.set_ColorWriteEnable(1, opt ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN :
+                                          gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
 }
 
 void CRenderTarget::phase_combine_volumetric()
@@ -955,7 +955,7 @@ void CRenderTarget::phase_combine_volumetric()
     u_setrt(RCache, rt_Generic_0_r, rt_Generic_1_r, nullptr, rt_MSAADepth);
 
     //	Sets limits to both render targets
-    RCache.set_ColorWriteEnable(D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+    RCache.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
     {
         // Fill VB
         float scale_X = float(Device.dwRenderWidth) / float(TEX_jitter);
@@ -977,7 +977,7 @@ void CRenderTarget::phase_combine_volumetric()
         RCache.set_Element(s_combine_volumetric->E[0]);
         // RCache.set_Geometry			(g_combine_VP		);
         RCache.set_Geometry(g_combine);
-        RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
     RCache.set_ColorWriteEnable();
 }

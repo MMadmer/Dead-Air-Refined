@@ -113,29 +113,29 @@ public:
     void ClearEmitters() { m_Emitters.clear(); }
     //	The campfire hands the manager a volume it voxelised from the level itself, so the
     //	per-frame obstacle rasterisation is skipped entirely for it.
-    void SetStaticObstacles(ID3DTexture3D* pT) { m_pStaticObstacles = pT; }
-    ID3DTexture3D* GetStaticObstacles() const { return m_pStaticObstacles; }
+    void SetStaticObstacles(gvk::Texture3D* pT) { m_pStaticObstacles = pT; }
+    gvk::Texture3D* GetStaticObstacles() const { return m_pStaticObstacles; }
     void AddEmitter(const dx113DFluidEmitters::CEmitter& e) { m_Emitters.push_back(e); }
 
-    void SetTexture(eVolumePrivateRT id, ID3DTexture3D* pT)
+    void SetTexture(eVolumePrivateRT id, gvk::Texture3D* pT)
     {
         pT->AddRef();
         m_pRTTextures[id]->Release();
         m_pRTTextures[id] = pT;
     }
-    void SetView(eVolumePrivateRT id, ID3DRenderTargetView* pV)
+    void SetView(eVolumePrivateRT id, gvk::RenderTargetView* pV)
     {
         pV->AddRef();
         m_pRenderTargetViews[id]->Release();
         m_pRenderTargetViews[id] = pV;
     }
 
-    ID3DTexture3D* GetTexture(eVolumePrivateRT id) const
+    gvk::Texture3D* GetTexture(eVolumePrivateRT id) const
     {
         m_pRTTextures[id]->AddRef();
         return m_pRTTextures[id];
     }
-    ID3DRenderTargetView* GetView(eVolumePrivateRT id) const
+    gvk::RenderTargetView* GetView(eVolumePrivateRT id) const
     {
         m_pRenderTargetViews[id]->AddRef();
         return m_pRenderTargetViews[id];
@@ -159,7 +159,7 @@ private:
     typedef dx113DFluidEmitters::CEmitter CEmitter;
 
 private:
-    void CreateRTTextureAndViews(int rtIndex, D3D_TEXTURE3D_DESC TexDesc);
+    void CreateRTTextureAndViews(int rtIndex, gvk::Texture3DDesc TexDesc);
     void DestroyRTTextureAndViews(int rtIndex);
 
     void ParseProfile(const xr_string& Profile);
@@ -172,12 +172,12 @@ private:
 
     Settings m_Settings;
 
-    static DXGI_FORMAT m_VPRenderTargetFormats[VP_NUM_TARGETS];
+    static gvk::Format m_VPRenderTargetFormats[VP_NUM_TARGETS];
 
-    ID3DRenderTargetView* m_pRenderTargetViews[VP_NUM_TARGETS];
-    ID3DTexture3D* m_pRTTextures[VP_NUM_TARGETS];
+    gvk::RenderTargetView* m_pRenderTargetViews[VP_NUM_TARGETS];
+    gvk::Texture3D* m_pRTTextures[VP_NUM_TARGETS];
 
     //	Not owned: the effect that built it keeps it alive.
-    ID3DTexture3D* m_pStaticObstacles{};
+    gvk::Texture3D* m_pStaticObstacles{};
 };
 } // namespace xray::render::RENDER_NAMESPACE

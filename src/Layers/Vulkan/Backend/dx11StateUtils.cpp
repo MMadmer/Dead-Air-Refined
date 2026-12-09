@@ -6,118 +6,118 @@ namespace xray::render::RENDER_NAMESPACE
 {
 namespace dx11StateUtils
 {
-D3D_FILL_MODE ConvertFillMode(D3DFILLMODE Mode)
+gvk::FillMode ConvertFillMode(gvk::LegacyFillMode Mode)
 {
     switch (Mode)
     {
-    case D3DFILL_WIREFRAME: return D3D_FILL_SOLID;
-    case D3DFILL_SOLID: return D3D_FILL_WIREFRAME;
-    default: VERIFY(!"Unexpected fill mode!"); return D3D_FILL_SOLID;
+    case gvk::LEGACY_FILL_WIREFRAME: return gvk::FILL_SOLID;
+    case gvk::LEGACY_FILL_SOLID: return gvk::FILL_WIREFRAME;
+    default: VERIFY(!"Unexpected fill mode!"); return gvk::FILL_SOLID;
     }
 }
 
-D3D_CULL_MODE ConvertCullMode(D3DCULL Mode)
+gvk::CullMode ConvertCullMode(gvk::LegacyCull Mode)
 {
     switch (Mode)
     {
-    case D3DCULL_NONE: return D3D_CULL_NONE;
-    case D3DCULL_CW: return D3D_CULL_FRONT;
-    case D3DCULL_CCW: return D3D_CULL_BACK;
-    default: VERIFY(!"Unexpected cull mode!"); return D3D_CULL_NONE;
+    case gvk::LEGACY_CULL_NONE: return gvk::CULL_NONE;
+    case gvk::LEGACY_CULL_CW: return gvk::CULL_FRONT;
+    case gvk::LEGACY_CULL_CCW: return gvk::CULL_BACK;
+    default: VERIFY(!"Unexpected cull mode!"); return gvk::CULL_NONE;
     }
 }
 
-D3D_COMPARISON_FUNC ConvertCmpFunction(D3DCMPFUNC Func)
+gvk::ComparisonFunc ConvertCmpFunction(gvk::CmpFunc Func)
 {
     switch (Func)
     {
-    case D3DCMP_NEVER: return D3D_COMPARISON_NEVER;
-    case D3DCMP_LESS: return D3D_COMPARISON_LESS;
-    case D3DCMP_EQUAL: return D3D_COMPARISON_EQUAL;
-    case D3DCMP_LESSEQUAL: return D3D_COMPARISON_LESS_EQUAL;
-    case D3DCMP_GREATER: return D3D_COMPARISON_GREATER;
-    case D3DCMP_NOTEQUAL: return D3D_COMPARISON_NOT_EQUAL;
-    case D3DCMP_GREATEREQUAL: return D3D_COMPARISON_GREATER_EQUAL;
-    case D3DCMP_ALWAYS: return D3D_COMPARISON_ALWAYS;
-    default: VERIFY(!"ConvertCmpFunction can't convert argument!"); return D3D_COMPARISON_ALWAYS;
+    case gvk::CMP_NEVER: return gvk::COMPARISON_NEVER;
+    case gvk::CMP_LESS: return gvk::COMPARISON_LESS;
+    case gvk::CMP_EQUAL: return gvk::COMPARISON_EQUAL;
+    case gvk::CMP_LESSEQUAL: return gvk::COMPARISON_LESS_EQUAL;
+    case gvk::CMP_GREATER: return gvk::COMPARISON_GREATER;
+    case gvk::CMP_NOTEQUAL: return gvk::COMPARISON_NOT_EQUAL;
+    case gvk::CMP_GREATEREQUAL: return gvk::COMPARISON_GREATER_EQUAL;
+    case gvk::CMP_ALWAYS: return gvk::COMPARISON_ALWAYS;
+    default: VERIFY(!"ConvertCmpFunction can't convert argument!"); return gvk::COMPARISON_ALWAYS;
     }
 }
 
-D3D_STENCIL_OP ConvertStencilOp(D3DSTENCILOP Op)
+gvk::StencilOp ConvertStencilOp(gvk::LegacyStencilOp Op)
 {
     switch (Op)
     {
-    case D3DSTENCILOP_KEEP: return D3D_STENCIL_OP_KEEP;
-    case D3DSTENCILOP_ZERO: return D3D_STENCIL_OP_ZERO;
-    case D3DSTENCILOP_REPLACE: return D3D_STENCIL_OP_REPLACE;
-    case D3DSTENCILOP_INCRSAT: return D3D_STENCIL_OP_INCR_SAT;
-    case D3DSTENCILOP_DECRSAT: return D3D_STENCIL_OP_DECR_SAT;
-    case D3DSTENCILOP_INVERT: return D3D_STENCIL_OP_INVERT;
-    case D3DSTENCILOP_INCR: return D3D_STENCIL_OP_INCR;
-    case D3DSTENCILOP_DECR: return D3D_STENCIL_OP_DECR;
-    default: VERIFY(!"ConvertStencilOp can't convert argument!"); return D3D_STENCIL_OP_KEEP;
+    case gvk::LEGACY_STENCILOP_KEEP: return gvk::STENCIL_OP_KEEP;
+    case gvk::LEGACY_STENCILOP_ZERO: return gvk::STENCIL_OP_ZERO;
+    case gvk::LEGACY_STENCILOP_REPLACE: return gvk::STENCIL_OP_REPLACE;
+    case gvk::LEGACY_STENCILOP_INCRSAT: return gvk::STENCIL_OP_INCR_SAT;
+    case gvk::LEGACY_STENCILOP_DECRSAT: return gvk::STENCIL_OP_DECR_SAT;
+    case gvk::LEGACY_STENCILOP_INVERT: return gvk::STENCIL_OP_INVERT;
+    case gvk::LEGACY_STENCILOP_INCR: return gvk::STENCIL_OP_INCR;
+    case gvk::LEGACY_STENCILOP_DECR: return gvk::STENCIL_OP_DECR;
+    default: VERIFY(!"ConvertStencilOp can't convert argument!"); return gvk::STENCIL_OP_KEEP;
     }
 }
 
-D3D_BLEND ConvertBlendArg(D3DBLEND Arg)
+gvk::Blend ConvertBlendArg(gvk::LegacyBlend Arg)
 {
     switch (Arg)
     {
-    case D3DBLEND_ZERO: return D3D_BLEND_ZERO;
-    case D3DBLEND_ONE: return D3D_BLEND_ONE;
-    case D3DBLEND_SRCCOLOR: return D3D_BLEND_SRC_COLOR;
-    case D3DBLEND_INVSRCCOLOR: return D3D_BLEND_INV_SRC_COLOR;
-    case D3DBLEND_SRCALPHA: return D3D_BLEND_SRC_ALPHA;
-    case D3DBLEND_INVSRCALPHA: return D3D_BLEND_INV_SRC_ALPHA;
-    case D3DBLEND_DESTALPHA: return D3D_BLEND_DEST_ALPHA;
-    case D3DBLEND_INVDESTALPHA: return D3D_BLEND_INV_DEST_ALPHA;
-    case D3DBLEND_DESTCOLOR: return D3D_BLEND_DEST_COLOR;
-    case D3DBLEND_INVDESTCOLOR: return D3D_BLEND_INV_DEST_COLOR;
-    case D3DBLEND_SRCALPHASAT:
-        return D3D_BLEND_SRC_ALPHA_SAT;
-    // case D3DBLEND_BOTHSRCALPHA:
+    case gvk::LEGACY_BLEND_ZERO: return gvk::BLEND_ZERO;
+    case gvk::LEGACY_BLEND_ONE: return gvk::BLEND_ONE;
+    case gvk::LEGACY_BLEND_SRCCOLOR: return gvk::BLEND_SRC_COLOR;
+    case gvk::LEGACY_BLEND_INVSRCCOLOR: return gvk::BLEND_INV_SRC_COLOR;
+    case gvk::LEGACY_BLEND_SRCALPHA: return gvk::BLEND_SRC_ALPHA;
+    case gvk::LEGACY_BLEND_INVSRCALPHA: return gvk::BLEND_INV_SRC_ALPHA;
+    case gvk::LEGACY_BLEND_DESTALPHA: return gvk::BLEND_DEST_ALPHA;
+    case gvk::LEGACY_BLEND_INVDESTALPHA: return gvk::BLEND_INV_DEST_ALPHA;
+    case gvk::LEGACY_BLEND_DESTCOLOR: return gvk::BLEND_DEST_COLOR;
+    case gvk::LEGACY_BLEND_INVDESTCOLOR: return gvk::BLEND_INV_DEST_COLOR;
+    case gvk::LEGACY_BLEND_SRCALPHASAT:
+        return gvk::BLEND_SRC_ALPHA_SAT;
+    // case gvk::LEGACY_BLEND_BOTHSRCALPHA:
     //	return ;
-    // case D3DBLEND_BOTHINVSRCALPHA:
+    // case gvk::LEGACY_BLEND_BOTHINVSRCALPHA:
     //	return ;
-    case D3DBLEND_BLENDFACTOR: return D3D_BLEND_BLEND_FACTOR;
-    case D3DBLEND_INVBLENDFACTOR: return D3D_BLEND_INV_BLEND_FACTOR;
-    case D3DBLEND_SRCCOLOR2: return D3D_BLEND_SRC1_COLOR;
-    case D3DBLEND_INVSRCCOLOR2: return D3D_BLEND_INV_SRC1_COLOR;
-    default: VERIFY(!"ConvertBlendArg can't convert argument!"); return D3D_BLEND_ONE;
+    case gvk::LEGACY_BLEND_BLENDFACTOR: return gvk::BLEND_BLEND_FACTOR;
+    case gvk::LEGACY_BLEND_INVBLENDFACTOR: return gvk::BLEND_INV_BLEND_FACTOR;
+    case gvk::LEGACY_BLEND_SRCCOLOR2: return gvk::BLEND_SRC1_COLOR;
+    case gvk::LEGACY_BLEND_INVSRCCOLOR2: return gvk::BLEND_INV_SRC1_COLOR;
+    default: VERIFY(!"ConvertBlendArg can't convert argument!"); return gvk::BLEND_ONE;
     }
 }
 
-D3D_BLEND_OP ConvertBlendOp(D3DBLENDOP Op)
+gvk::BlendOp ConvertBlendOp(gvk::LegacyBlendOp Op)
 {
     switch (Op)
     {
-    case D3DBLENDOP_ADD: return D3D_BLEND_OP_ADD;
-    case D3DBLENDOP_SUBTRACT: return D3D_BLEND_OP_SUBTRACT;
-    case D3DBLENDOP_REVSUBTRACT: return D3D_BLEND_OP_REV_SUBTRACT;
-    case D3DBLENDOP_MIN: return D3D_BLEND_OP_MIN;
-    case D3DBLENDOP_MAX: return D3D_BLEND_OP_MAX;
-    default: VERIFY(!"ConvertBlendOp can't convert argument!"); return D3D_BLEND_OP_ADD;
+    case gvk::LEGACY_BLENDOP_ADD: return gvk::BLEND_OP_ADD;
+    case gvk::LEGACY_BLENDOP_SUBTRACT: return gvk::BLEND_OP_SUBTRACT;
+    case gvk::LEGACY_BLENDOP_REVSUBTRACT: return gvk::BLEND_OP_REV_SUBTRACT;
+    case gvk::LEGACY_BLENDOP_MIN: return gvk::BLEND_OP_MIN;
+    case gvk::LEGACY_BLENDOP_MAX: return gvk::BLEND_OP_MAX;
+    default: VERIFY(!"ConvertBlendOp can't convert argument!"); return gvk::BLEND_OP_ADD;
     }
 }
 
-D3D_TEXTURE_ADDRESS_MODE ConvertTextureAddressMode(D3DTEXTUREADDRESS Mode)
+gvk::TextureAddressMode ConvertTextureAddressMode(gvk::TextureAddress Mode)
 {
     switch (Mode)
     {
-    case D3DTADDRESS_WRAP: return D3D_TEXTURE_ADDRESS_WRAP;
-    case D3DTADDRESS_MIRROR: return D3D_TEXTURE_ADDRESS_MIRROR;
-    case D3DTADDRESS_CLAMP: return D3D_TEXTURE_ADDRESS_CLAMP;
-    case D3DTADDRESS_BORDER: return D3D_TEXTURE_ADDRESS_BORDER;
-    case D3DTADDRESS_MIRRORONCE: return D3D_TEXTURE_ADDRESS_MIRROR_ONCE;
-    default: VERIFY(!"ConvertTextureAddressMode can't convert argument!"); return D3D_TEXTURE_ADDRESS_CLAMP;
+    case gvk::TADDRESS_WRAP: return gvk::TEXTURE_ADDRESS_WRAP;
+    case gvk::TADDRESS_MIRROR: return gvk::TEXTURE_ADDRESS_MIRROR;
+    case gvk::TADDRESS_CLAMP: return gvk::TEXTURE_ADDRESS_CLAMP;
+    case gvk::TADDRESS_BORDER: return gvk::TEXTURE_ADDRESS_BORDER;
+    case gvk::TADDRESS_MIRRORONCE: return gvk::TEXTURE_ADDRESS_MIRROR_ONCE;
+    default: VERIFY(!"ConvertTextureAddressMode can't convert argument!"); return gvk::TEXTURE_ADDRESS_CLAMP;
     }
 }
 
-void ResetDescription(D3D_RASTERIZER_DESC& desc)
+void ResetDescription(gvk::RasterizerDesc& desc)
 {
     ZeroMemory(&desc, sizeof(desc));
-    desc.FillMode = D3D_FILL_SOLID;
-    desc.CullMode = D3D_CULL_BACK;
+    desc.FillMode = gvk::FILL_SOLID;
+    desc.CullMode = gvk::CULL_BACK;
     desc.FrontCounterClockwise = FALSE;
     desc.DepthBias = 0;
     desc.DepthBiasClamp = 0.0f;
@@ -131,12 +131,12 @@ void ResetDescription(D3D_RASTERIZER_DESC& desc)
     desc.AntialiasedLineEnable = FALSE;
 }
 
-void ResetDescription(D3D_DEPTH_STENCIL_DESC& desc)
+void ResetDescription(gvk::DepthStencilDesc& desc)
 {
     ZeroMemory(&desc, sizeof(desc));
     desc.DepthEnable = TRUE;
-    desc.DepthWriteMask = D3D_DEPTH_WRITE_MASK_ALL;
-    desc.DepthFunc = D3D_COMPARISON_LESS;
+    desc.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL;
+    desc.DepthFunc = gvk::COMPARISON_LESS;
     desc.StencilEnable = TRUE;
     if (!RImplementation.o.msaa)
     {
@@ -149,18 +149,18 @@ void ResetDescription(D3D_DEPTH_STENCIL_DESC& desc)
         desc.StencilWriteMask = 0x7F;
     }
 
-    desc.FrontFace.StencilFailOp = D3D_STENCIL_OP_KEEP;
-    desc.FrontFace.StencilDepthFailOp = D3D_STENCIL_OP_KEEP;
-    desc.FrontFace.StencilPassOp = D3D_STENCIL_OP_KEEP;
-    desc.FrontFace.StencilFunc = D3D_COMPARISON_ALWAYS;
+    desc.FrontFace.StencilFailOp = gvk::STENCIL_OP_KEEP;
+    desc.FrontFace.StencilDepthFailOp = gvk::STENCIL_OP_KEEP;
+    desc.FrontFace.StencilPassOp = gvk::STENCIL_OP_KEEP;
+    desc.FrontFace.StencilFunc = gvk::COMPARISON_ALWAYS;
 
-    desc.BackFace.StencilFailOp = D3D_STENCIL_OP_KEEP;
-    desc.BackFace.StencilDepthFailOp = D3D_STENCIL_OP_KEEP;
-    desc.BackFace.StencilPassOp = D3D_STENCIL_OP_KEEP;
-    desc.BackFace.StencilFunc = D3D_COMPARISON_ALWAYS;
+    desc.BackFace.StencilFailOp = gvk::STENCIL_OP_KEEP;
+    desc.BackFace.StencilDepthFailOp = gvk::STENCIL_OP_KEEP;
+    desc.BackFace.StencilPassOp = gvk::STENCIL_OP_KEEP;
+    desc.BackFace.StencilFunc = gvk::COMPARISON_ALWAYS;
 }
 
-void ResetDescription(D3D_BLEND_DESC& desc)
+void ResetDescription(gvk::BlendDesc& desc)
 {
     ZeroMemory(&desc, sizeof(desc));
 
@@ -169,28 +169,28 @@ void ResetDescription(D3D_BLEND_DESC& desc)
 
     for (int i = 0; i < 8; ++i)
     {
-        desc.RenderTarget[i].SrcBlend = D3D_BLEND_ONE;
-        desc.RenderTarget[i].DestBlend = D3D_BLEND_ZERO;
-        desc.RenderTarget[i].BlendOp = D3D_BLEND_OP_ADD;
-        desc.RenderTarget[i].SrcBlendAlpha = D3D_BLEND_ONE;
-        desc.RenderTarget[i].DestBlendAlpha = D3D_BLEND_ZERO;
-        desc.RenderTarget[i].BlendOpAlpha = D3D_BLEND_OP_ADD;
+        desc.RenderTarget[i].SrcBlend = gvk::BLEND_ONE;
+        desc.RenderTarget[i].DestBlend = gvk::BLEND_ZERO;
+        desc.RenderTarget[i].BlendOp = gvk::BLEND_OP_ADD;
+        desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_ONE;
+        desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_ZERO;
+        desc.RenderTarget[i].BlendOpAlpha = gvk::BLEND_OP_ADD;
         desc.RenderTarget[i].BlendEnable = FALSE;
-        desc.RenderTarget[i].RenderTargetWriteMask = D3D_COLOR_WRITE_ENABLE_ALL;
+        desc.RenderTarget[i].RenderTargetWriteMask = gvk::COLOR_WRITE_ENABLE_ALL;
     }
 }
 
-void ResetDescription(D3D_SAMPLER_DESC& desc)
+void ResetDescription(gvk::SamplerDesc& desc)
 {
     ZeroMemory(&desc, sizeof(desc));
 
-    desc.Filter = D3D_FILTER_MIN_MAG_MIP_LINEAR;
-    desc.AddressU = D3D_TEXTURE_ADDRESS_CLAMP;
-    desc.AddressV = D3D_TEXTURE_ADDRESS_CLAMP;
-    desc.AddressW = D3D_TEXTURE_ADDRESS_CLAMP;
+    desc.Filter = gvk::FILTER_MIN_MAG_MIP_LINEAR;
+    desc.AddressU = gvk::TEXTURE_ADDRESS_CLAMP;
+    desc.AddressV = gvk::TEXTURE_ADDRESS_CLAMP;
+    desc.AddressW = gvk::TEXTURE_ADDRESS_CLAMP;
     desc.MipLODBias = 0;
     desc.MaxAnisotropy = 1;
-    desc.ComparisonFunc = D3D_COMPARISON_NEVER;
+    desc.ComparisonFunc = gvk::COMPARISON_NEVER;
     desc.BorderColor[0] = 1.0f;
     desc.BorderColor[1] = 1.0f;
     desc.BorderColor[2] = 1.0f;
@@ -199,7 +199,7 @@ void ResetDescription(D3D_SAMPLER_DESC& desc)
     desc.MaxLOD = FLT_MAX;
 }
 
-bool operator==(const D3D_RASTERIZER_DESC& desc1, const D3D_RASTERIZER_DESC& desc2)
+bool operator==(const gvk::RasterizerDesc& desc1, const gvk::RasterizerDesc& desc2)
 {
     if (desc1.FillMode != desc2.FillMode)
         return false;
@@ -225,7 +225,7 @@ bool operator==(const D3D_RASTERIZER_DESC& desc1, const D3D_RASTERIZER_DESC& des
     return true;
 }
 
-bool operator==(const D3D_DEPTH_STENCIL_DESC& desc1, const D3D_DEPTH_STENCIL_DESC& desc2)
+bool operator==(const gvk::DepthStencilDesc& desc1, const gvk::DepthStencilDesc& desc2)
 {
     if (desc1.DepthEnable != desc2.DepthEnable)
         return false;
@@ -270,7 +270,7 @@ bool operator==(const D3D_DEPTH_STENCIL_DESC& desc1, const D3D_DEPTH_STENCIL_DES
     return true;
 }
 
-bool operator==(const D3D_BLEND_DESC& desc1, const D3D_BLEND_DESC& desc2)
+bool operator==(const gvk::BlendDesc& desc1, const gvk::BlendDesc& desc2)
 {
     if (desc1.AlphaToCoverageEnable != desc2.AlphaToCoverageEnable)
         return false;
@@ -300,7 +300,7 @@ bool operator==(const D3D_BLEND_DESC& desc1, const D3D_BLEND_DESC& desc2)
     return true;
 }
 
-bool operator==(const D3D_SAMPLER_DESC& desc1, const D3D_SAMPLER_DESC& desc2)
+bool operator==(const gvk::SamplerDesc& desc1, const gvk::SamplerDesc& desc2)
 {
     if (desc1.Filter != desc2.Filter)
         return false;
@@ -333,7 +333,7 @@ bool operator==(const D3D_SAMPLER_DESC& desc1, const D3D_SAMPLER_DESC& desc2)
     return true;
 }
 
-u32 GetHash(const D3D_RASTERIZER_DESC& desc)
+u32 GetHash(const gvk::RasterizerDesc& desc)
 {
     dxHashHelper Hash;
 
@@ -351,7 +351,7 @@ u32 GetHash(const D3D_RASTERIZER_DESC& desc)
     return Hash.GetHash();
 }
 
-u32 GetHash(const D3D_DEPTH_STENCIL_DESC& desc)
+u32 GetHash(const gvk::DepthStencilDesc& desc)
 {
     dxHashHelper Hash;
 
@@ -375,7 +375,7 @@ u32 GetHash(const D3D_DEPTH_STENCIL_DESC& desc)
     return Hash.GetHash();
 }
 
-u32 GetHash(const D3D_BLEND_DESC& desc)
+u32 GetHash(const gvk::BlendDesc& desc)
 {
     dxHashHelper Hash;
 
@@ -397,7 +397,7 @@ u32 GetHash(const D3D_BLEND_DESC& desc)
     return Hash.GetHash();
 }
 
-u32 GetHash(const D3D_SAMPLER_DESC& desc)
+u32 GetHash(const gvk::SamplerDesc& desc)
 {
     dxHashHelper Hash;
 
@@ -420,16 +420,16 @@ u32 GetHash(const D3D_SAMPLER_DESC& desc)
     return Hash.GetHash();
 }
 
-void ValidateState(D3D_RASTERIZER_DESC& desc) {}
-void ValidateState(D3D_DEPTH_STENCIL_DESC& desc)
+void ValidateState(gvk::RasterizerDesc& desc) {}
+void ValidateState(gvk::DepthStencilDesc& desc)
 {
     VERIFY((desc.DepthEnable == 0) || (desc.DepthEnable == 1));
     VERIFY((desc.StencilEnable == 0) || (desc.StencilEnable == 1));
 
     if (!desc.DepthEnable)
     {
-        desc.DepthWriteMask = D3D_DEPTH_WRITE_MASK_ALL;
-        desc.DepthFunc = D3D_COMPARISON_LESS;
+        desc.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL;
+        desc.DepthFunc = gvk::COMPARISON_LESS;
     }
 
     if (!desc.StencilEnable)
@@ -437,19 +437,19 @@ void ValidateState(D3D_DEPTH_STENCIL_DESC& desc)
         desc.StencilReadMask = 0xFF;
         desc.StencilWriteMask = 0xFF;
 
-        desc.FrontFace.StencilFailOp = D3D_STENCIL_OP_KEEP;
-        desc.FrontFace.StencilDepthFailOp = D3D_STENCIL_OP_KEEP;
-        desc.FrontFace.StencilPassOp = D3D_STENCIL_OP_KEEP;
-        desc.FrontFace.StencilFunc = D3D_COMPARISON_ALWAYS;
+        desc.FrontFace.StencilFailOp = gvk::STENCIL_OP_KEEP;
+        desc.FrontFace.StencilDepthFailOp = gvk::STENCIL_OP_KEEP;
+        desc.FrontFace.StencilPassOp = gvk::STENCIL_OP_KEEP;
+        desc.FrontFace.StencilFunc = gvk::COMPARISON_ALWAYS;
 
-        desc.BackFace.StencilFailOp = D3D_STENCIL_OP_KEEP;
-        desc.BackFace.StencilDepthFailOp = D3D_STENCIL_OP_KEEP;
-        desc.BackFace.StencilPassOp = D3D_STENCIL_OP_KEEP;
-        desc.BackFace.StencilFunc = D3D_COMPARISON_ALWAYS;
+        desc.BackFace.StencilFailOp = gvk::STENCIL_OP_KEEP;
+        desc.BackFace.StencilDepthFailOp = gvk::STENCIL_OP_KEEP;
+        desc.BackFace.StencilPassOp = gvk::STENCIL_OP_KEEP;
+        desc.BackFace.StencilFunc = gvk::COMPARISON_ALWAYS;
     }
 }
 
-void ValidateState(D3D_BLEND_DESC& desc)
+void ValidateState(gvk::BlendDesc& desc)
 {
     BOOL bBlendEnable = FALSE;
 
@@ -463,42 +463,42 @@ void ValidateState(D3D_BLEND_DESC& desc)
     {
         if (!bBlendEnable)
         {
-            desc.RenderTarget[i].SrcBlend = D3D_BLEND_ONE;
-            desc.RenderTarget[i].DestBlend = D3D_BLEND_ZERO;
-            desc.RenderTarget[i].BlendOp = D3D_BLEND_OP_ADD;
-            desc.RenderTarget[i].SrcBlendAlpha = D3D_BLEND_ONE;
-            desc.RenderTarget[i].DestBlendAlpha = D3D_BLEND_ZERO;
-            desc.RenderTarget[i].BlendOpAlpha = D3D_BLEND_OP_ADD;
+            desc.RenderTarget[i].SrcBlend = gvk::BLEND_ONE;
+            desc.RenderTarget[i].DestBlend = gvk::BLEND_ZERO;
+            desc.RenderTarget[i].BlendOp = gvk::BLEND_OP_ADD;
+            desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_ONE;
+            desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_ZERO;
+            desc.RenderTarget[i].BlendOpAlpha = gvk::BLEND_OP_ADD;
         }
         else
         {
             switch (desc.RenderTarget[i].SrcBlendAlpha)
             {
-            case D3D_BLEND_SRC_COLOR: desc.RenderTarget[i].SrcBlendAlpha = D3D_BLEND_SRC_ALPHA; break;
-            case D3D_BLEND_INV_SRC_COLOR: desc.RenderTarget[i].SrcBlendAlpha = D3D_BLEND_INV_SRC_ALPHA; break;
-            case D3D_BLEND_DEST_COLOR: desc.RenderTarget[i].SrcBlendAlpha = D3D_BLEND_DEST_ALPHA; break;
-            case D3D_BLEND_INV_DEST_COLOR: desc.RenderTarget[i].SrcBlendAlpha = D3D_BLEND_INV_DEST_ALPHA; break;
-            case D3D_BLEND_SRC1_COLOR: desc.RenderTarget[i].SrcBlendAlpha = D3D_BLEND_SRC1_ALPHA; break;
-            case D3D_BLEND_INV_SRC1_COLOR: desc.RenderTarget[i].SrcBlendAlpha = D3D_BLEND_INV_SRC1_ALPHA; break;
+            case gvk::BLEND_SRC_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_SRC_ALPHA; break;
+            case gvk::BLEND_INV_SRC_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_INV_SRC_ALPHA; break;
+            case gvk::BLEND_DEST_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_DEST_ALPHA; break;
+            case gvk::BLEND_INV_DEST_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_INV_DEST_ALPHA; break;
+            case gvk::BLEND_SRC1_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_SRC1_ALPHA; break;
+            case gvk::BLEND_INV_SRC1_COLOR: desc.RenderTarget[i].SrcBlendAlpha = gvk::BLEND_INV_SRC1_ALPHA; break;
             }
 
             switch (desc.RenderTarget[i].DestBlendAlpha)
             {
-            case D3D_BLEND_SRC_COLOR: desc.RenderTarget[i].DestBlendAlpha = D3D_BLEND_SRC_ALPHA; break;
-            case D3D_BLEND_INV_SRC_COLOR: desc.RenderTarget[i].DestBlendAlpha = D3D_BLEND_INV_SRC_ALPHA; break;
-            case D3D_BLEND_DEST_COLOR: desc.RenderTarget[i].DestBlendAlpha = D3D_BLEND_DEST_ALPHA; break;
-            case D3D_BLEND_INV_DEST_COLOR: desc.RenderTarget[i].DestBlendAlpha = D3D_BLEND_INV_DEST_ALPHA; break;
-            case D3D_BLEND_SRC1_COLOR: desc.RenderTarget[i].DestBlendAlpha = D3D_BLEND_SRC1_ALPHA; break;
-            case D3D_BLEND_INV_SRC1_COLOR: desc.RenderTarget[i].DestBlendAlpha = D3D_BLEND_INV_SRC1_ALPHA; break;
+            case gvk::BLEND_SRC_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_SRC_ALPHA; break;
+            case gvk::BLEND_INV_SRC_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_INV_SRC_ALPHA; break;
+            case gvk::BLEND_DEST_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_DEST_ALPHA; break;
+            case gvk::BLEND_INV_DEST_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_INV_DEST_ALPHA; break;
+            case gvk::BLEND_SRC1_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_SRC1_ALPHA; break;
+            case gvk::BLEND_INV_SRC1_COLOR: desc.RenderTarget[i].DestBlendAlpha = gvk::BLEND_INV_SRC1_ALPHA; break;
             }
         }
     }
 }
 
-void ValidateState(D3D_SAMPLER_DESC& desc)
+void ValidateState(gvk::SamplerDesc& desc)
 {
-    if ((desc.AddressU != D3D_TEXTURE_ADDRESS_BORDER) && (desc.AddressV != D3D_TEXTURE_ADDRESS_BORDER) &&
-        (desc.AddressW != D3D_TEXTURE_ADDRESS_BORDER))
+    if ((desc.AddressU != gvk::TEXTURE_ADDRESS_BORDER) && (desc.AddressV != gvk::TEXTURE_ADDRESS_BORDER) &&
+        (desc.AddressW != gvk::TEXTURE_ADDRESS_BORDER))
     {
         for (int i = 0; i < 4; ++i)
         {
@@ -506,7 +506,7 @@ void ValidateState(D3D_SAMPLER_DESC& desc)
         }
     }
 
-    if ((desc.Filter != D3D_FILTER_ANISOTROPIC) && (desc.Filter != D3D_FILTER_COMPARISON_ANISOTROPIC))
+    if ((desc.Filter != gvk::FILTER_ANISOTROPIC) && (desc.Filter != gvk::FILTER_COMPARISON_ANISOTROPIC))
     {
         desc.MaxAnisotropy = 1;
     }

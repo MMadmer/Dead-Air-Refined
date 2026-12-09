@@ -27,7 +27,7 @@ struct DaAutoLod
     xr_vector<u16> bones, idx;
     u32 verts{};
     xr_vector<VertexElement> decl;
-    ID3D11Buffer* vb{};
+    gvk::Buffer* vb{};
     float radius{};
     u64 hash{};
     // The chain: every level's triangles one after the other, each level's first index, triangles and screen size.
@@ -37,7 +37,7 @@ struct DaAutoLod
     float deviation[kMaxLods]{};
     u32 lods{1};
     bool from_cache{};
-    ID3D11Buffer* ib{};
+    gvk::Buffer* ib{};
     ref_geom geom;
 
     ~DaAutoLod()
@@ -318,16 +318,16 @@ void da_autolod_frame_begin()
         // The levels' indices as the chain's own index buffer, drawn over the model's vertex buffer.
         if (L->lods > 1 && L->refs.load() > 1)
         {
-            D3D11_BUFFER_DESC desc{};
+            gvk::BufferDesc desc{};
             desc.ByteWidth = u32(L->indices.size() * 2 + 3) & ~3u;
-            desc.Usage = D3D11_USAGE_IMMUTABLE;
-            desc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+            desc.Usage = gvk::USAGE_IMMUTABLE;
+            desc.BindFlags = gvk::BIND_INDEX_BUFFER;
             xr_vector<u16> padded = L->indices;
             padded.resize(desc.ByteWidth / 2, 0);
-            D3D11_SUBRESOURCE_DATA data{padded.data(), 0, 0};
+            gvk::SubresourceData data{padded.data(), 0, 0};
             if (SUCCEEDED(HW.pDevice->CreateBuffer(&desc, &data, &L->ib)))
             {
-                L->decl.push_back(D3DDECL_END());
+                L->decl.push_back(gvk::DECL_END());
                 L->geom.create(L->decl.data(), L->vb, L->ib);
                 // The screen sizes: the full level 2, each next where its deviation is the pixel error's share of the
                 // reference view's half width (960 pixels), never above half the last one's.

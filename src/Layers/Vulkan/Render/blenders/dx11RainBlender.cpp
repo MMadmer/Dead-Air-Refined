@@ -12,9 +12,9 @@ void CBlender_rain::Compile(CBlender_Compile& C)
     switch (C.iElement)
     {
     case 0: // Test
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_SRCALPHA,
-        // D3DBLEND_INVSRCALPHA);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
+        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_layer", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -41,9 +41,9 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         break;
 
     case 1: // Patch normals
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_SRCALPHA,
-        // D3DBLEND_INVSRCALPHA);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
+        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_patch_normal_nomsaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -83,9 +83,9 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         break;
 
     case 2: // Apply normals
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_SRCALPHA,
-        // D3DBLEND_INVSRCALPHA);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
+        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_apply_normal_gloss_nomsaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -113,24 +113,24 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         else
             C.r_ColorWriteEnable(true, true, true, false);
 
-        C.RS.SetRS(D3DRS_COLORWRITEENABLE1, D3D_COLOR_WRITE_ENABLE_ALL);
+        C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, gvk::COLOR_WRITE_ENABLE_ALL);
         C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
         C.RS.SetRS(XRDX11RS_ALPHABLENDENABLE1, TRUE);
-        C.RS.SetRS(XRDX11RS_SRCBLEND1, D3DBLEND_ZERO);
-        C.RS.SetRS(XRDX11RS_DESTBLEND1, D3DBLEND_SRCCOLOR);
-        C.RS.SetRS(XRDX11RS_SRCBLENDALPHA1, D3DBLEND_ONE);
-        C.RS.SetRS(XRDX11RS_DESTBLENDALPHA1, D3DBLEND_ONE);
+        C.RS.SetRS(XRDX11RS_SRCBLEND1, gvk::LEGACY_BLEND_ZERO);
+        C.RS.SetRS(XRDX11RS_DESTBLEND1, gvk::LEGACY_BLEND_SRCCOLOR);
+        C.RS.SetRS(XRDX11RS_SRCBLENDALPHA1, gvk::LEGACY_BLEND_ONE);
+        C.RS.SetRS(XRDX11RS_DESTBLENDALPHA1, gvk::LEGACY_BLEND_ONE);
 
         C.r_End();
 
         break;
 
     case 3: // Apply gloss
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_SRCALPHA,
-        // D3DBLEND_INVSRCALPHA);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
+        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass(
-        "stub_notransform_2uv", "rain_apply_gloss_nomsaa", false, TRUE, FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
+        "stub_notransform_2uv", "rain_apply_gloss_nomsaa", false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
         C.r_dx11Texture("s_position", r2_RT_P);
@@ -153,8 +153,8 @@ void CBlender_rain::Compile(CBlender_Compile& C)
 
         // C.r_ColorWriteEnable( false, false, false, true );
 
-        C.RS.SetRS(D3DRS_SRCBLEND, D3DBLEND_ZERO);
-        C.RS.SetRS(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
+        C.RS.SetRS(gvk::RS_SRCBLEND, gvk::LEGACY_BLEND_ZERO);
+        C.RS.SetRS(gvk::RS_DESTBLEND, gvk::LEGACY_BLEND_SRCCOLOR);
 
         C.r_End();
 
@@ -179,9 +179,9 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
     switch (C.iElement)
     {
     case 0: // Patch normals
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_SRCALPHA,
-        // D3DBLEND_INVSRCALPHA);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
+        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_patch_normal_msaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -221,9 +221,9 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
         break;
 
     case 1: // Apply normals
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_SRCALPHA,
-        // D3DBLEND_INVSRCALPHA);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
+        // gvk::LEGACY_BLEND_INVSRCALPHA);
         C.r_Pass("stub_notransform_2uv", "rain_apply_normal_gloss_msaa", false, TRUE, FALSE, FALSE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
@@ -251,23 +251,23 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
         else
             C.r_ColorWriteEnable(true, true, true, false);
 
-        C.RS.SetRS(D3DRS_COLORWRITEENABLE1, D3D_COLOR_WRITE_ENABLE_ALL);
+        C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, gvk::COLOR_WRITE_ENABLE_ALL);
         C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
         C.RS.SetRS(XRDX11RS_ALPHABLENDENABLE1, TRUE);
-        C.RS.SetRS(XRDX11RS_SRCBLEND1, D3DBLEND_ZERO);
-        C.RS.SetRS(XRDX11RS_DESTBLEND1, D3DBLEND_SRCCOLOR);
-        C.RS.SetRS(XRDX11RS_SRCBLENDALPHA1, D3DBLEND_ONE);
-        C.RS.SetRS(XRDX11RS_DESTBLENDALPHA1, D3DBLEND_ONE);
+        C.RS.SetRS(XRDX11RS_SRCBLEND1, gvk::LEGACY_BLEND_ZERO);
+        C.RS.SetRS(XRDX11RS_DESTBLEND1, gvk::LEGACY_BLEND_SRCCOLOR);
+        C.RS.SetRS(XRDX11RS_SRCBLENDALPHA1, gvk::LEGACY_BLEND_ONE);
+        C.RS.SetRS(XRDX11RS_DESTBLENDALPHA1, gvk::LEGACY_BLEND_ONE);
 
         C.r_End();
 
         break;
 
     case 2: // Apply gloss
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
-        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, D3DBLEND_SRCALPHA,
-        // D3DBLEND_INVSRCALPHA);
-        C.r_Pass("stub_notransform_2uv", "rain_apply_gloss_msaa", false, TRUE, FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
+        // C.r_Pass	("stub_notransform_2uv", "rain_layer", false,	TRUE,	FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA,
+        // gvk::LEGACY_BLEND_INVSRCALPHA);
+        C.r_Pass("stub_notransform_2uv", "rain_apply_gloss_msaa", false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE); // force inverted Z-Buffer
 
         C.r_dx11Texture("s_position", r2_RT_P);
@@ -290,8 +290,8 @@ void CBlender_rain_msaa::Compile(CBlender_Compile& C)
 
         // C.r_ColorWriteEnable( false, false, false, true );
 
-        C.RS.SetRS(D3DRS_SRCBLEND, D3DBLEND_ZERO);
-        C.RS.SetRS(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
+        C.RS.SetRS(gvk::RS_SRCBLEND, gvk::LEGACY_BLEND_ZERO);
+        C.RS.SetRS(gvk::RS_DESTBLEND, gvk::LEGACY_BLEND_SRCCOLOR);
 
         C.r_End();
 

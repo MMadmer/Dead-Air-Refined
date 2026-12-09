@@ -173,13 +173,13 @@ void Fvisual::Render(CBackend& cmd_list, float, bool use_fast_geo)
         (ps_r1_force_geomx || use_fast_geo && !cmd_list.is_TessEnabled() && cmd_list.vs_position_only()))
     {
         cmd_list.set_Geometry(m_fast->rm_geom);
-        cmd_list.Render(D3DPT_TRIANGLELIST, m_fast->vBase, 0, m_fast->vCount, m_fast->iBase, m_fast->dwPrimitives);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, m_fast->vBase, 0, m_fast->vCount, m_fast->iBase, m_fast->dwPrimitives);
         cmd_list.stat.r.s_static.add(m_fast->vCount);
     }
     else
     {
         cmd_list.set_Geometry(rm_geom);
-        cmd_list.Render(D3DPT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, vCount, iBase, dwPrimitives);
         cmd_list.stat.r.s_static.add(vCount);
     }
 }

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The Vulkan module compiles the R4 sources unchanged (the render code talks the D3D11 interfaces,
+// The Vulkan module compiles the R4 sources unchanged (the render code talks the Direct3D 11 interfaces,
 // xrVulkan implements them), so its precompiled header is R4's.
 #pragma once
 

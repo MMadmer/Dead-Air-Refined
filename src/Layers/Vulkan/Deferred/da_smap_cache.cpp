@@ -171,7 +171,7 @@ void CRenderTarget::phase_smap_cache_quad(CBackend& cmd_list, float x, float y, 
     cmd_list.set_Element(s_smap_cache->E[0]);
     cmd_list.set_c("da_smap_blit", x, y, size, clear);
     cmd_list.set_Geometry(g_smap_cache_quad);
-    cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, 4, 0, 2);
     cmd_list.set_CullMode(CULL_CCW);
 }
 

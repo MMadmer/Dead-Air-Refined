@@ -236,9 +236,9 @@ constexpr DaRtTier kTiers[4] = {
     {true, true, false, 2.5f, 48.f, 1500.f, true, true, 120.f, 60.f, 24u, 16u, 48u, true, 2u, kSunDisc, true, true, false, 1u, 60.f, 48.f, 3u, true, 32u, 2u, kLampBulb, true},
 };
 
-ID3D11ShaderResourceView* da_rt_srv(const ref_rt& rt) { return rt && rt->pTexture ? rt->pTexture->get_SRView() : nullptr; }
+gvk::ShaderResourceView* da_rt_srv(const ref_rt& rt) { return rt && rt->pTexture ? rt->pTexture->get_SRView() : nullptr; }
 
-ID3D11ShaderResourceView* da_rt_srv(const ref_texture& t) { return t ? t->get_SRView() : nullptr; }
+gvk::ShaderResourceView* da_rt_srv(const ref_texture& t) { return t ? t->get_SRView() : nullptr; }
 
 u32 da_rt_groups(u32 size) { return (size + 7) / 8; }
 
@@ -273,7 +273,7 @@ DaRtView da_rt_view(u32 flags)
     const Fvector2 jitter = da_jitter_px();
     v.frame.set(jitter.x, jitter.y, float(ps_r__aref_quality) / 255.f, r2_hud_depth_limit);
     // The stand-ins' crowns by their species' day (rt_geometry.hlsli rt_veg_*), the snow on the branches.
-    ID3D11Buffer* veg = nullptr;
+    gvk::Buffer* veg = nullptr;
     u32 prof = 0, seas_first = 0, seas = 0;
     float snow = 0.f;
     if (!da_veg_rt_tables(veg, prof, seas_first, seas, snow))
@@ -346,12 +346,12 @@ void da_rt_gtao_filter(CBackend& cmd_list, CRenderTarget& t)
     pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f);
     pv++;
     RImplementation.Vertex.Unlock(4, quad->vb_stride);
-    t.u_setrt(cmd_list, DaRtAccess::ao_target(t), nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+    t.u_setrt(cmd_list, DaRtAccess::ao_target(t), nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(FALSE);
     cmd_list.set_Element(DaRtAccess::gtao(t)->E[1]);
     cmd_list.set_Geometry(quad);
-    cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 
 void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
@@ -374,16 +374,16 @@ void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
     if ((source && !*source) || (ps_r__rt_debug == 2 && !DaRtAccess::ao_target(t)))
         return;
     if (!rt.debug)
-        rt.debug.create("$user$rt_debug", rt.width, rt.height, D3DFMT_A16B16G16R16F, 1, {CRT::CreateUAV});
+        rt.debug.create("$user$rt_debug", rt.width, rt.height, gvk::FMT_A16B16G16R16F, 1, {CRT::CreateUAV});
     if (!rt.debug || !rt.debug->pUAView)
         return;
     DaRtDebugConstants c{};
     c.view = da_rt_view(0);
     c.debug[0] = u32(ps_r__rt_debug);
-    ID3D11ShaderResourceView* inputs[10] = {da_rt_srv(rt.sun), da_rt_srv(DaRtAccess::ao_target(t)), da_rt_srv(rt.refl),
+    gvk::ShaderResourceView* inputs[10] = {da_rt_srv(rt.sun), da_rt_srv(DaRtAccess::ao_target(t)), da_rt_srv(rt.refl),
         da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Color), da_rt_srv(rt.gloss), da_rt_srv(rt.gi), da_rt_srv(rt.lamps),
         da_rt_srv(t.rt_Position), RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal)};
-    ID3D11UnorderedAccessView* output = rt.debug->pUAView;
+    gvk::UnorderedAccessView* output = rt.debug->pUAView;
     const DaRtSceneBinding& scene = da_rt_scene_binding();
     DaRtDispatch d;
     d.pipeline = g_rt_passes.debug;
@@ -491,12 +491,12 @@ void da_rt_sun_pass(CBackend& cmd_list)
     if (!section)
         return;
     da_rt_require_geometry(section);
-    ID3D11ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
-    ID3D11ShaderResourceView* position = da_rt_srv(t.rt_Position);
-    ID3D11ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
+    gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
+    gvk::ShaderResourceView* position = da_rt_srv(t.rt_Position);
+    gvk::ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
     const u32 gx = da_rt_groups(Device.dwRenderWidth), gy = da_rt_groups(Device.dwRenderHeight);
-    const auto run = [&](DaRtPipeline pipeline, const void* constants, u32 size, ID3D11ShaderResourceView* const* inputs,
-                         u32 input_count, ID3D11UnorderedAccessView* output, bool traces) {
+    const auto run = [&](DaRtPipeline pipeline, const void* constants, u32 size, gvk::ShaderResourceView* const* inputs,
+                         u32 input_count, gvk::UnorderedAccessView* output, bool traces) {
         DaRtDispatch d;
         d.pipeline = pipeline;
         d.constants = constants;
@@ -521,7 +521,7 @@ void da_rt_sun_pass(CBackend& cmd_list)
     // TMax, rays a pixel inside the disc (0: one, unjittered), normal offset base and per metre of depth.
     sun.params.set(1000.f, tier.sun_jitter ? float(tier.sun_rays) : 0.f, 0.01f, 0.0015f);
     sun.view.sun.w = tier.sun_jitter ? tier.sun_disc : 0.f;
-    ID3D11ShaderResourceView* trace_in[3] = {depth, position, normal};
+    gvk::ShaderResourceView* trace_in[3] = {depth, position, normal};
     if (!tier.sun_filter)
     {
         // Low: the hard shadow straight into the mask.
@@ -537,7 +537,7 @@ void da_rt_sun_pass(CBackend& cmd_list)
     temporal.temporal.set(float(Device.dwRenderWidth), float(Device.dwRenderHeight), 1.f, 32.f);
     // Where a moving object casts, half of each frame is new: its shadow follows it.
     temporal.temporal2.set(0.1f, 0.f, 0.25f, 0.5f);
-    ID3D11ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->sun_raw), da_rt_srv(rt->sun_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
+    gvk::ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->sun_raw), da_rt_srv(rt->sun_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
     if (!run(g_rt_passes.temporal, &temporal, sizeof(temporal), temporal_in, 4, rt->sun_hist[cur]->pUAView, false))
         return;
 
@@ -545,11 +545,11 @@ void da_rt_sun_pass(CBackend& cmd_list)
     atrous.view = sun.view;
     // Step, the disc's tangent (the penumbra per metre of occluder distance), plane tolerance, normals.
     atrous.atrous.set(1.f, tier.sun_disc, 0.01f, 16.f);
-    ID3D11ShaderResourceView* first_in[4] = {da_rt_srv(rt->sun_hist[cur]), depth, position, normal};
+    gvk::ShaderResourceView* first_in[4] = {da_rt_srv(rt->sun_hist[cur]), depth, position, normal};
     if (!run(g_rt_passes.atrous_first, &atrous, sizeof(atrous), first_in, 4, rt->sun_raw->pUAView, false))
         return;
     atrous.atrous.x = 2.f;
-    ID3D11ShaderResourceView* last_in[4] = {da_rt_srv(rt->sun_raw), depth, position, normal};
+    gvk::ShaderResourceView* last_in[4] = {da_rt_srv(rt->sun_raw), depth, position, normal};
     if (!run(g_rt_passes.atrous_last, &atrous, sizeof(atrous), last_in, 4, rt->sun->pUAView, false))
         return;
     rt->sun_frame = frame;
@@ -579,9 +579,9 @@ bool da_rt_ao_pass(CBackend& cmd_list)
         if (!section)
             return false;
         da_rt_require_geometry(section);
-        ID3D11ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
-        const auto run = [&](DaRtPipeline pipeline, const void* constants, u32 size, ID3D11ShaderResourceView* const* inputs,
-                             u32 input_count, ID3D11UnorderedAccessView* output, u32 w, u32 h, bool traces) {
+        gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
+        const auto run = [&](DaRtPipeline pipeline, const void* constants, u32 size, gvk::ShaderResourceView* const* inputs,
+                             u32 input_count, gvk::UnorderedAccessView* output, u32 w, u32 h, bool traces) {
             DaRtDispatch d;
             d.pipeline = pipeline;
             d.constants = constants;
@@ -603,17 +603,17 @@ bool da_rt_ao_pass(CBackend& cmd_list)
         DaRtAoConstants ao{};
         ao.view = da_rt_view(history ? kViewHistoryValid : 0u);
         ao.params.set(tier.ao_tmax, kTrunkHeight, float(tw), float(th));
-        ID3D11ShaderResourceView* trace_in[3] = {depth, da_rt_srv(t.rt_Position),
+        gvk::ShaderResourceView* trace_in[3] = {depth, da_rt_srv(t.rt_Position),
             RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal)};
         DaRtTemporalConstants temporal{};
         temporal.view = ao.view;
         temporal.temporal.set(float(tw), float(th), scale, tier.ao_frames);
         temporal.temporal2.set(1.f / tier.ao_frames, 1.f, 0.25f, 0.f);
-        ID3D11ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->ao_raw), da_rt_srv(rt->ao_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
+        gvk::ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->ao_raw), da_rt_srv(rt->ao_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
         DaRtUpsampleConstants upsample{};
         upsample.view = ao.view;
         upsample.upsample.set(float(tw), float(th), scale, 0.f);
-        ID3D11ShaderResourceView* upsample_in[2] = {da_rt_srv(rt->ao_hist[cur]), depth};
+        gvk::ShaderResourceView* upsample_in[2] = {da_rt_srv(rt->ao_hist[cur]), depth};
         traced = run(rt->ao_half ? g_rt_passes.ao_half : g_rt_passes.ao, &ao, sizeof(ao), trace_in, 3, rt->ao_raw->pUAView, tw, th, true) &&
             run(g_rt_passes.temporal, &temporal, sizeof(temporal), temporal_in, 4, rt->ao_hist[cur]->pUAView, tw, th, false) &&
             run(g_rt_passes.ao_upsample, &upsample, sizeof(upsample), upsample_in, 2, DaRtAccess::gtao_target(t)->pUAView, Device.dwRenderWidth,
@@ -690,19 +690,19 @@ void da_rt_gloss_pass(CBackend& cmd_list)
     c.gloss.set(kGlossMin, kGlossFull, kGlossSpread, 1.f);
     da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
     da_rt_light_block(c.lights, rt);
-    ID3D11ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
-    ID3D11ShaderResourceView* trace_in[10] = {da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position), normal, da_rt_srv(t.rt_Color),
+    gvk::ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
+    gvk::ShaderResourceView* trace_in[10] = {da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position), normal, da_rt_srv(t.rt_Color),
         da_rt_srv(rt->gloss_scene), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0), da_rt_srv(rt->t_sky1),
         da_rt_srv(rt->t_clouds)};
-    ID3D11UnorderedAccessView* trace_out[2] = {rt->gloss_raw->pUAView, rt->gloss_dist->pUAView};
+    gvk::UnorderedAccessView* trace_out[2] = {rt->gloss_raw->pUAView, rt->gloss_dist->pUAView};
 
     DaRtGlossTemporalConstants tc{};
     tc.view = da_rt_view(history ? kViewHistoryValid : 0u);
     tc.temporal.set(float(rt->gloss_width), float(rt->gloss_height), kGlossMin, kGlossClip);
     tc.temporal2.set(kGlossFresh, 0.f, 0.f, 0.f);
-    ID3D11ShaderResourceView* temporal_in[7] = {da_rt_srv(rt->gloss_raw), da_rt_srv(rt->gloss_dist), da_rt_srv(rt->gloss_hist[prev]),
+    gvk::ShaderResourceView* temporal_in[7] = {da_rt_srv(rt->gloss_raw), da_rt_srv(rt->gloss_dist), da_rt_srv(rt->gloss_hist[prev]),
         da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position), normal, da_rt_srv(t.rt_Color)};
-    ID3D11UnorderedAccessView* temporal_out[2] = {rt->gloss_hist[cur]->pUAView, rt->gloss->pUAView};
+    gvk::UnorderedAccessView* temporal_out[2] = {rt->gloss_hist[cur]->pUAView, rt->gloss->pUAView};
 
     bool done;
     {
@@ -791,22 +791,22 @@ void da_rt_gi_pass(CBackend& cmd_list)
     c.lights.count[1] = cache && !cache_clear ? 1u : 0u;
     // z: the pass writes the cache.
     c.gi2.z = cache ? 1.f : 0.f;
-    ID3D11ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
-    ID3D11ShaderResourceView* position = da_rt_srv(t.rt_Position);
-    ID3D11ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
-    ID3D11ShaderResourceView* trace_in[10] = {depth, position, normal, accumulated ? da_rt_srv(t.rt_Accumulator) : nullptr,
+    gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
+    gvk::ShaderResourceView* position = da_rt_srv(t.rt_Position);
+    gvk::ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
+    gvk::ShaderResourceView* trace_in[10] = {depth, position, normal, accumulated ? da_rt_srv(t.rt_Accumulator) : nullptr,
         da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_clouds), da_rt_srv(rt->t_sky0), da_rt_srv(rt->t_sky1),
         accumulated ? da_rt_srv(t.rt_Color) : nullptr};
-    ID3D11UnorderedAccessView* trace_out[2] = {rt->gi_raw->pUAView, rt->gi_z->pUAView};
+    gvk::UnorderedAccessView* trace_out[2] = {rt->gi_raw->pUAView, rt->gi_z->pUAView};
 
     DaRtGiTemporalConstants tc{};
     tc.view = da_rt_view(history ? kViewHistoryValid : 0u);
     tc.temporal.set(float(rt->gi_width), float(rt->gi_height), rt->gi_half ? 1.f : 0.f, tier.gi_frames);
     // w: the filtered light of the pixels goes to the world cache of the traced light.
     tc.temporal2.set(kGiAlpha, kGiClip, kGiOwn, cache && !cache_clear ? 1.f : 0.f);
-    ID3D11ShaderResourceView* temporal_in[8] = {da_rt_srv(rt->gi_raw), da_rt_srv(rt->gi_z), da_rt_srv(rt->gi_hist[prev]),
+    gvk::ShaderResourceView* temporal_in[8] = {da_rt_srv(rt->gi_raw), da_rt_srv(rt->gi_z), da_rt_srv(rt->gi_hist[prev]),
         da_rt_srv(rt->gi_aux[prev]), depth, position, normal, da_rt_srv(t.rt_Velocity)};
-    ID3D11UnorderedAccessView* temporal_out[2] = {rt->gi_hist[cur]->pUAView, rt->gi_aux[cur]->pUAView};
+    gvk::UnorderedAccessView* temporal_out[2] = {rt->gi_hist[cur]->pUAView, rt->gi_aux[cur]->pUAView};
 
     bool done;
     {
@@ -873,7 +873,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
         }
         // The a-trous passes, steps 1, 2, 4 (the tier's count): the history into the result, through the spare.
         const u32 passes = std::max(tier.gi_filter, 1u);
-        ID3D11ShaderResourceView* source = da_rt_srv(rt->gi_hist[cur]);
+        gvk::ShaderResourceView* source = da_rt_srv(rt->gi_hist[cur]);
         for (u32 i = 0; i < passes && done; ++i)
         {
             // The last pass writes the result; before it, the result and the spare take turns.
@@ -882,8 +882,8 @@ void da_rt_gi_pass(CBackend& cmd_list)
             DaRtGiFilterConstants fc{};
             fc.view = tc.view;
             fc.filter.set(float(1u << i), kGiPlane, kGiNormal, kGiLuma);
-            ID3D11ShaderResourceView* filter_in[5] = {source, da_rt_srv(rt->gi_aux[cur]), depth, position, normal};
-            ID3D11UnorderedAccessView* filter_out = target->pUAView;
+            gvk::ShaderResourceView* filter_in[5] = {source, da_rt_srv(rt->gi_aux[cur]), depth, position, normal};
+            gvk::UnorderedAccessView* filter_out = target->pUAView;
             DaRtDispatch f;
             f.pipeline = g_rt_passes.gi_filter;
             f.constants = &fc;
@@ -1049,7 +1049,7 @@ int da_rt_lamp_slot(const light* L)
     return -1;
 }
 
-ID3D11ShaderResourceView* da_rt_lamp_view()
+gvk::ShaderResourceView* da_rt_lamp_view()
 {
 #if defined(DA_RT_LANE)
     const DaRtTargets* rt = da_rt_targets();
@@ -1069,10 +1069,10 @@ void da_rt_lamps_pass(CBackend& cmd_list)
     CRenderTarget& t = *RImplementation.Target;
     const DaRtTier& tier = da_rt_tier();
     const DaRtSceneBinding& scene = da_rt_scene_binding();
-    ID3D11ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
-    ID3D11ShaderResourceView* position = da_rt_srv(t.rt_Position);
-    ID3D11ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
-    ID3D11ShaderResourceView* inputs[3] = {depth, position, normal};
+    gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
+    gvk::ShaderResourceView* position = da_rt_srv(t.rt_Position);
+    gvk::ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
+    gvk::ShaderResourceView* inputs[3] = {depth, position, normal};
     // Every lamp in one dispatch: a pixel loops over the lamps whose reach it is in, the slices of the lamps beyond the
     // count left lit.
     DaRtLampConstants c{};
@@ -1095,7 +1095,7 @@ void da_rt_lamps_pass(CBackend& cmd_list)
         if (section)
         {
             da_rt_require_geometry(section);
-            ID3D11UnorderedAccessView* output = rt->lamps->pUAView;
+            gvk::UnorderedAccessView* output = rt->lamps->pUAView;
             DaRtDispatch d;
             d.pipeline = g_rt_passes.lamps;
             d.constants = &c;
@@ -1149,10 +1149,10 @@ void da_rt_reflections_pass(CBackend& cmd_list)
             da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
             da_rt_light_block(c.lights, rt);
             const u32 gpu_id = Device.dwFrame % HW.Caps.iGPUNum;
-            ID3D11ShaderResourceView* inputs[9] = {da_rt_srv(rt->refl_req), da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_SSR),
+            gvk::ShaderResourceView* inputs[9] = {da_rt_srv(rt->refl_req), da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_SSR),
                 da_rt_srv(t.rt_LUM_pool[gpu_id * 2 + 1]), da_rt_srv(rt->t_env0), da_rt_srv(rt->t_env1), da_rt_srv(rt->t_sky0),
                 da_rt_srv(rt->t_sky1), da_rt_srv(rt->t_clouds)};
-            ID3D11UnorderedAccessView* output = rt->refl->pUAView;
+            gvk::UnorderedAccessView* output = rt->refl->pUAView;
             DaRtDispatch d;
             d.pipeline = g_rt_passes.reflections;
             d.constants = &c;

@@ -14,7 +14,7 @@ CRT::~CRT()
     RImplementation.Resources->_DeleteRT(this);
 }
 
-void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
+void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
 {
     if (pSurface)
         return;
@@ -36,38 +36,38 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
     //}
 
     // Check width-and-height of render target surface
-    if (w > D3D_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+    if (w > gvk::REQ_TEXTURE2D_U_OR_V_DIMENSION)
         return;
-    if (h > D3D_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+    if (h > gvk::REQ_TEXTURE2D_U_OR_V_DIMENSION)
         return;
 
     // Select usage
-    u32 usage = D3DUSAGE_RENDERTARGET;
-    DXGI_FORMAT dx11FMT;
+    u32 usage = gvk::LEGACY_USAGE_RENDERTARGET;
+    gvk::Format dx11FMT;
 
     switch (fmt)
     {
-    case D3DFMT_D32S8X24:
-        dx11FMT = DXGI_FORMAT_R32G8X24_TYPELESS;
-        usage = D3DUSAGE_DEPTHSTENCIL;
+    case FMT_D32S8X24:
+        dx11FMT = gvk::FORMAT_R32G8X24_TYPELESS;
+        usage = gvk::LEGACY_USAGE_DEPTHSTENCIL;
         break;
 
-    case D3DFMT_D24S8:
-    case D3DFMT_D24X8:
-    case D3DFMT_D24X4S4:
-        dx11FMT = DXGI_FORMAT_R24G8_TYPELESS;
-        usage = D3DUSAGE_DEPTHSTENCIL;
+    case gvk::FMT_D24S8:
+    case gvk::FMT_D24X8:
+    case gvk::FMT_D24X4S4:
+        dx11FMT = gvk::FORMAT_R24G8_TYPELESS;
+        usage = gvk::LEGACY_USAGE_DEPTHSTENCIL;
         break;
 
-    case D3DFMT_D32F_LOCKABLE:
-        dx11FMT = DXGI_FORMAT_R32_TYPELESS;
-        usage = D3DUSAGE_DEPTHSTENCIL;
+    case gvk::FMT_D32F_LOCKABLE:
+        dx11FMT = gvk::FORMAT_R32_TYPELESS;
+        usage = gvk::LEGACY_USAGE_DEPTHSTENCIL;
         break;
 
-    case D3DFMT_D16:
-    case D3DFMT_D16_LOCKABLE:
-        dx11FMT = DXGI_FORMAT_R16_TYPELESS;
-        usage = D3DUSAGE_DEPTHSTENCIL;
+    case gvk::FMT_D16:
+    case gvk::FMT_D16_LOCKABLE:
+        dx11FMT = gvk::FORMAT_R16_TYPELESS;
+        usage = gvk::LEGACY_USAGE_DEPTHSTENCIL;
         break;
 
     default:
@@ -75,15 +75,15 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         break;
     }
 
-    const bool useAsDepth = usage == D3DUSAGE_DEPTHSTENCIL;
+    const bool useAsDepth = usage == gvk::LEGACY_USAGE_DEPTHSTENCIL;
 
     // Validate render-target usage
-    u32 required = D3D_FORMAT_SUPPORT_TEXTURE2D;
+    u32 required = gvk::FORMAT_SUPPORT_TEXTURE2D;
 
     if (useAsDepth)
-        required |= D3D_FORMAT_SUPPORT_DEPTH_STENCIL;
+        required |= gvk::FORMAT_SUPPORT_DEPTH_STENCIL;
     else
-        required |= D3D_FORMAT_SUPPORT_RENDER_TARGET;
+        required |= gvk::FORMAT_SUPPORT_RENDER_TARGET;
 
     if (!HW.CheckFormatSupport(dx11FMT, required))
         return;
@@ -96,7 +96,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
             u32 idx;
             char const* str = strrchr(Name, '_');
             sscanf(++str, "%u", &idx);
-            R_CHK(HW.m_pSwapChain->GetBuffer(idx, __uuidof(ID3DTexture2D), (LPVOID*)&pSurface));
+            R_CHK(HW.m_pSwapChain->GetBuffer(idx, __uuidof(gvk::Texture2D), (LPVOID*)&pSurface));
         }
     }
 
@@ -104,7 +104,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
     RImplementation.Resources->Evict();
 
     // Create the render target texture
-    D3D_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     if (pSurface)
         pSurface->GetDesc(&desc);
     else
@@ -121,18 +121,18 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         desc.ArraySize = n_slices;
         desc.Format = dx11FMT;
         desc.SampleDesc.Count = SampleCount;
-        desc.Usage = D3D_USAGE_DEFAULT;
-        desc.BindFlags = D3D_BIND_SHADER_RESOURCE | (useAsDepth ? D3D_BIND_DEPTH_STENCIL : D3D_BIND_RENDER_TARGET);
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE | (useAsDepth ? gvk::BIND_DEPTH_STENCIL : gvk::BIND_RENDER_TARGET);
 
         if (SampleCount > 1)
         {
             // For feature level 10.0 and lower we can't have both SRV and DSV for a texture
-            if (HW.FeatureLevel <= D3D_FEATURE_LEVEL_10_0 && useAsDepth)
-                desc.BindFlags &= ~D3D_BIND_SHADER_RESOURCE; // remove SRV flag
+            if (HW.FeatureLevel <= gvk::FEATURE_LEVEL_10_0 && useAsDepth)
+                desc.BindFlags &= ~gvk::BIND_SHADER_RESOURCE; // remove SRV flag
 
             if (RImplementation.o.msaa_opt)
             {
-                desc.SampleDesc.Quality = u32(D3D_STANDARD_MULTISAMPLE_PATTERN);
+                desc.SampleDesc.Quality = u32(gvk::STANDARD_MULTISAMPLE_PATTERN);
             }
         }
 
@@ -140,10 +140,10 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
         {
             dwFlags |= CreateUAV;
 
-            if (HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0 && !useAsDepth && SampleCount == 1 &&
-                HW.CheckFormatSupport(dx11FMT, D3D_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW))
+            if (HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && !useAsDepth && SampleCount == 1 &&
+                HW.CheckFormatSupport(dx11FMT, gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW))
             {
-                desc.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
+                desc.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
             }
         }
 
@@ -162,37 +162,37 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
     // OK
     if (useAsDepth)
     {
-        D3D_DEPTH_STENCIL_VIEW_DESC ViewDesc{};
+        gvk::DepthStencilViewDesc ViewDesc{};
 
         if (SampleCount <= 1)
         {
-            ViewDesc.ViewDimension = n_slices > 1 ? D3D_DSV_DIMENSION_TEXTURE2DARRAY : D3D_DSV_DIMENSION_TEXTURE2D;
+            ViewDesc.ViewDimension = n_slices > 1 ? gvk::DSV_DIMENSION_TEXTURE2DARRAY : gvk::DSV_DIMENSION_TEXTURE2D;
             if (n_slices > 1)
                 ViewDesc.Texture2DArray.ArraySize = n_slices;
         }
         else
         {
-            ViewDesc.ViewDimension = n_slices > 1 ? D3D_DSV_DIMENSION_TEXTURE2DMSARRAY : D3D_DSV_DIMENSION_TEXTURE2DMS;
+            ViewDesc.ViewDimension = n_slices > 1 ? gvk::DSV_DIMENSION_TEXTURE2DMSARRAY : gvk::DSV_DIMENSION_TEXTURE2DMS;
             if (n_slices > 1)
                 ViewDesc.Texture2DMSArray.ArraySize = n_slices;
         }
 
         switch (desc.Format)
         {
-        case DXGI_FORMAT_R16_TYPELESS:
-            ViewDesc.Format = DXGI_FORMAT_D16_UNORM;
+        case gvk::FORMAT_R16_TYPELESS:
+            ViewDesc.Format = gvk::FORMAT_D16_UNORM;
             break;
 
-        case DXGI_FORMAT_R24G8_TYPELESS:
-            ViewDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+        case gvk::FORMAT_R24G8_TYPELESS:
+            ViewDesc.Format = gvk::FORMAT_D24_UNORM_S8_UINT;
             break;
 
-        case DXGI_FORMAT_R32_TYPELESS:
-            ViewDesc.Format = DXGI_FORMAT_D32_FLOAT;
+        case gvk::FORMAT_R32_TYPELESS:
+            ViewDesc.Format = gvk::FORMAT_D32_FLOAT;
             break;
 
-        case DXGI_FORMAT_R32G8X24_TYPELESS:
-            ViewDesc.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
+        case gvk::FORMAT_R32G8X24_TYPELESS:
+            ViewDesc.Format = gvk::FORMAT_D32_FLOAT_S8X24_UINT;
             break;
 
         default:
@@ -238,19 +238,19 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/
     else
         CHK_DX(HW.pDevice->CreateRenderTargetView(pSurface, 0, &pRT));
 
-    if (desc.BindFlags & D3D11_BIND_UNORDERED_ACCESS)
+    if (desc.BindFlags & gvk::BIND_UNORDERED_ACCESS)
     {
-        D3D11_UNORDERED_ACCESS_VIEW_DESC UAVDesc{};
+        gvk::UnorderedAccessViewDesc UAVDesc{};
         UAVDesc.Format = dx11FMT;
-        UAVDesc.ViewDimension = n_slices > 1 ? D3D_UAV_DIMENSION_TEXTURE2DARRAY : D3D_UAV_DIMENSION_TEXTURE2D;
+        UAVDesc.ViewDimension = n_slices > 1 ? gvk::UAV_DIMENSION_TEXTURE2DARRAY : gvk::UAV_DIMENSION_TEXTURE2D;
         if (n_slices > 1)
             UAVDesc.Texture2DArray.ArraySize = n_slices;
         CHK_DX(HW.pDevice->CreateUnorderedAccessView(pSurface, &UAVDesc, &pUAView));
     }
-    if (!(desc.BindFlags & D3D_BIND_SHADER_RESOURCE))
+    if (!(desc.BindFlags & gvk::BIND_SHADER_RESOURCE))
     {
         // pTexture->surface_set(pSurface) creates shader resource view
-        // which requires D3D_BIND_SHADER_RESOURCE flag to be set.
+        // which requires gvk::BIND_SHADER_RESOURCE flag to be set.
         // Usually, it isn't set swapchain's buffers.
         return;
     }
@@ -305,7 +305,7 @@ void CRT::resolve_into(CRT& destination) const // TODO: this should be moved int
     _RELEASE(destSurf);
 }
 
-void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= 0*/)
+void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount /*= 1*/, u32 slices_num /*=1*/, Flags32 flags /*= 0*/)
 {
     _set(RImplementation.Resources->_CreateRT(Name, w, h, f, SampleCount, slices_num, flags));
 }
@@ -319,7 +319,7 @@ CRTC::CRTC			()
     pSurface									= NULL;
     pRT[0]=pRT[1]=pRT[2]=pRT[3]=pRT[4]=pRT[5]	= NULL;
     dwSize										= 0;
-    fmt											= D3DFMT_UNKNOWN;
+    fmt											= gvk::FMT_UNKNOWN;
 }
 CRTC::~CRTC			()
 {
@@ -329,7 +329,7 @@ CRTC::~CRTC			()
     DEV->_DeleteRTC	(this);
 }
 
-void CRTC::create	(LPCSTR Name, u32 size,	D3DFORMAT f)
+void CRTC::create	(LPCSTR Name, u32 size,	gvk::LegacyFormat f)
 {
     R_ASSERT	(HW.pDevice && Name && Name[0] && size && btwIsPow2(size));
     _order		= CPU::QPC();	//Device.GetTimerGlobal()->GetElapsed_clk();
@@ -340,7 +340,7 @@ void CRTC::create	(LPCSTR Name, u32 size,	D3DFORMAT f)
     fmt			= f;
 
     // Get caps
-    //D3DCAPS9	caps;
+    //gvk::Caps9	caps;
     //R_CHK		(HW.pDevice->GetDeviceCaps(&caps));
 
     //	DirectX 10 supports non-power of two textures
@@ -359,21 +359,21 @@ void CRTC::create	(LPCSTR Name, u32 size,	D3DFORMAT f)
     //	HW.DevAdapter,
     //	HW.m_DriverType,
     //	HW.Caps.fTarget,
-    //	D3DUSAGE_RENDERTARGET,
-    //	D3DRTYPE_CUBETEXTURE,
+    //	gvk::LEGACY_USAGE_RENDERTARGET,
+    //	gvk::RTYPE_CUBETEXTURE,
     //	f
     //	);
     //if (FAILED(_hr))					return;
 
     // Try to create texture/surface
     DEV->Evict					();
-    _hr = HW.pDevice->CreateCubeTexture	(size, 1, D3DUSAGE_RENDERTARGET, f, D3DPOOL_DEFAULT, &pSurface,NULL);
+    _hr = HW.pDevice->CreateCubeTexture	(size, 1, gvk::LEGACY_USAGE_RENDERTARGET, f, gvk::POOL_DEFAULT, &pSurface,NULL);
     if (FAILED(_hr) || (0==pSurface))	return;
 
     // OK
     Msg			("* created RTc(%s), 6(%d)",Name,size);
     for (u32 face=0; face<6; face++)
-        R_CHK	(pSurface->GetCubeMapSurface	((D3DCUBEMAP_FACES)face, 0, pRT+face));
+        R_CHK	(pSurface->GetCubeMapSurface	((gvk::CubemapFaces)face, 0, pRT+face));
     pTexture	= DEV->_CreateTexture	(Name);
     pTexture->surface_set						(pSurface);
 }
@@ -395,7 +395,7 @@ void CRTC::reset_end	()
     create		(*cName,dwSize,fmt);
 }
 
-void resptrcode_crtc::create(LPCSTR Name, u32 size, D3DFORMAT f)
+void resptrcode_crtc::create(LPCSTR Name, u32 size, gvk::LegacyFormat f)
 {
     _set		(DEV->_CreateRTC(Name,size,f));
 }

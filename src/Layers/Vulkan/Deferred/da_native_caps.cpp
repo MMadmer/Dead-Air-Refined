@@ -15,7 +15,7 @@
 #include "da_rt.h"
 
 #include "Layers/xrRenderDX12/d12_api.h"
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -23,7 +23,7 @@ namespace
 {
 DaNativeProbeReader g_da_probe_reader = nullptr;
 
-// D3D_SHADER_MODEL (0x60..0x69) as the two digits r__caps prints.
+// gvk::ShaderModel (0x60..0x69) as the two digits r__caps prints.
 u32 da_shader_model_digits(u32 model) { return model >= 0x60 ? 60 + (model - 0x60) : 50; }
 
 void da_native_caps_hook(UpscalerCaps& caps)
@@ -95,10 +95,10 @@ u32 da_native_disabled_features()
 
 void da_native_caps_register_probe_reader(DaNativeProbeReader reader) { g_da_probe_reader = reader; }
 
-void da_native_caps_on_device(ID3D11Device* device)
+void da_native_caps_on_device(gvk::Device* device)
 {
     CHWNativeCaps caps{};
-    // The Vulkan device in the D3D12 terms the render code reads: attachment and pipeline rates are
+    // The Vulkan device in the Direct3D 12 terms the render code reads: attachment and pipeline rates are
     // VRS tier 2, VK_EXT_mesh_shader is mesh tier 1.0, ray queries are DXR 1.1 (inline only).
     if (const xrvk::NativeCaps* native = device ? xrvk::GetNativeCaps(device) : nullptr)
     {

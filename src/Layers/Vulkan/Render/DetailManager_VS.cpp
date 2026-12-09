@@ -12,9 +12,9 @@ const int c_size = 4;
 
 static VertexElement dwDecl[] =
 {
-    {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0}, // pos
-    {0, 12, D3DDECLTYPE_SHORT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0}, // uv
-    D3DDECL_END()
+    {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, // pos
+    {0, 12, gvk::DECLTYPE_SHORT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0}, // uv
+    gvk::DECL_END()
 };
 
 #pragma pack(push, 1)

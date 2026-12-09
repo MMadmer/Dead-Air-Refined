@@ -98,23 +98,23 @@ void CBlender_LmEbB::compile_ED(CBlender_Compile& C) const
 
         // Stage1 - Env texture
         C.StageBegin();
-        C.StageSET_Address(D3DTADDRESS_CLAMP);
-        C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
-        C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
+        C.StageSET_Address(gvk::TADDRESS_CLAMP);
+        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
+        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
         C.StageSET_TMC(oT2_Name, oT2_xform, "$null", 0);
         C.StageEnd();
 
         // Stage2 - Base texture
         C.StageBegin();
-        C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_BLENDTEXTUREALPHA, D3DTA_CURRENT);
-        C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_CURRENT);
+        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_BLENDTEXTUREALPHA, gvk::TA_CURRENT);
+        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_CURRENT);
         C.StageSET_TMC(oT_Name, oT_xform, "$null", 0);
         C.StageEnd();
 
         // Stage3 - Lighting - should work on all 2tex hardware
         C.StageBegin();
-        C.StageSET_Color(D3DTA_DIFFUSE, D3DTOP_MODULATE, D3DTA_CURRENT);
-        C.StageSET_Alpha(D3DTA_DIFFUSE, D3DTOP_SELECTARG2, D3DTA_CURRENT);
+        C.StageSET_Color(gvk::TA_DIFFUSE, gvk::TOP_MODULATE, gvk::TA_CURRENT);
+        C.StageSET_Alpha(gvk::TA_DIFFUSE, gvk::TOP_SELECTARG2, gvk::TA_CURRENT);
         C.Stage_Texture("$null");
         C.Stage_Matrix("$null", 0);
         C.Stage_Constant("$null");
@@ -151,15 +151,15 @@ void CBlender_LmEbB::compile_2(CBlender_Compile& C) const
 
         // Stage0 - Environment map
         C.StageBegin();
-        C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
-        C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
+        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
+        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
         C.StageSET_TMC(oT2_Name, oT2_xform, "$null", 0);
         C.StageEnd();
 
         // Stage1 - Base map
         C.StageBegin();
-        C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_BLENDTEXTUREALPHA, D3DTA_CURRENT);
-        C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_CURRENT);
+        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_BLENDTEXTUREALPHA, gvk::TA_CURRENT);
+        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_CURRENT);
         C.StageSET_TMC(oT_Name, oT_xform, "$null", 0);
         C.StageEnd();
     }
@@ -176,15 +176,15 @@ void CBlender_LmEbB::compile_3(CBlender_Compile& C) const
 
         // Stage0 - Environment map
         C.StageBegin();
-        C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
-        C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
+        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
+        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
         C.StageSET_TMC(oT2_Name, oT2_xform, "$null", 0);
         C.StageEnd();
 
         // Stage1 - [^] Base map
         C.StageBegin();
-        C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_BLENDTEXTUREALPHA, D3DTA_CURRENT);
-        C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_CURRENT);
+        C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_BLENDTEXTUREALPHA, gvk::TA_CURRENT);
+        C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_CURRENT);
         C.StageSET_TMC(oT_Name, oT_xform, "$null", 0);
         C.StageEnd();
 
@@ -192,9 +192,9 @@ void CBlender_LmEbB::compile_3(CBlender_Compile& C) const
         if (ps_r1_flags.test(R1FLAG_FFP_LIGHTMAPS))
         {
             C.StageBegin();
-            C.StageSET_Address(D3DTADDRESS_CLAMP);
-            C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_MODULATE2X, D3DTA_CURRENT);
-            C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG2, D3DTA_CURRENT);
+            C.StageSET_Address(gvk::TADDRESS_CLAMP);
+            C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_MODULATE2X, gvk::TA_CURRENT);
+            C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG2, gvk::TA_CURRENT);
             C.Stage_Texture("$base1");
             C.Stage_Matrix("$null", 1);
             C.Stage_Constant("$null");
@@ -234,7 +234,7 @@ void CBlender_LmEbB::CompileProgrammable(CBlender_Compile& C) const
     case SE_R1_NORMAL_LQ:
         // Level view
         if (oBlend.value)
-            C.r_Pass("lmapE", "lmapE", TRUE, TRUE, FALSE, TRUE, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA, TRUE, 0);
+            C.r_Pass("lmapE", "lmapE", TRUE, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, TRUE, 0);
         else
             C.r_Pass("lmapE", "lmapE", TRUE);
         C.r_dx11Texture("s_base", C.L_textures[0]);

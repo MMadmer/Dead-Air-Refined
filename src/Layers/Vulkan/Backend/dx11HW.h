@@ -10,17 +10,17 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// DirectX 12 capabilities beyond the D3D11 feature set (docs/dead-air/dx12-features/infra.md 3.1),
-// filled by da_native_caps_on_device once the device exists: from the D3D12 device on R5, from the
-// D3D12 probe's cache on R4 (the adapter's tiers only), masked by the -dx12_no_* switches.
+// DirectX 12 capabilities beyond the Direct3D 11 feature set (docs/dead-air/dx12-features/infra.md 3.1),
+// filled by da_native_caps_on_device once the device exists: from the Direct3D 12 device on R5, from the
+// Direct3D 12 probe's cache on R4 (the adapter's tiers only), masked by the -dx12_no_* switches.
 struct CHWNativeCaps
 {
-    u32 raytracingTier{}; // D3D12_RAYTRACING_TIER: 0, 10, 11, 12
+    u32 raytracingTier{}; // gvk::RaytracingTier: 0, 10, 11, 12
     u32 vrsTier{}; // 0, 1, 2
     u32 vrsTileSize{}; // tier 2: 8, 16 or 32
     bool vrsAdditionalRates{};
     u32 meshShaderTier{}; // 0 or 10
-    u32 shaderModel{}; // the device's highest D3D_SHADER_MODEL (0x60..0x69), 0 = none of SM 6
+    u32 shaderModel{}; // the device's highest gvk::ShaderModel (0x60..0x69), 0 = none of SM 6
     u32 dxcShaderModel{}; // what the loaded DXC targets, 0 = no DXC
     bool waveOps{};
     u32 waveLanesMin{};
@@ -52,10 +52,10 @@ public:
 
     std::pair<u32, u32> GetSurfaceSize() const;
 
-    bool CheckFormatSupport(DXGI_FORMAT format, u32 feature) const;
-    DXGI_FORMAT SelectFormat(D3D_FORMAT_SUPPORT feature, const DXGI_FORMAT formats[], size_t count) const;
+    bool CheckFormatSupport(gvk::Format format, u32 feature) const;
+    gvk::Format SelectFormat(gvk::FormatSupport feature, const gvk::Format formats[], size_t count) const;
     template <size_t count>
-    inline DXGI_FORMAT SelectFormat(D3D_FORMAT_SUPPORT feature, const DXGI_FORMAT (&formats)[count]) const
+    inline gvk::Format SelectFormat(gvk::FormatSupport feature, const gvk::Format (&formats)[count]) const
     {
         return SelectFormat(feature, formats, count);
     }
@@ -78,11 +78,10 @@ public:
     void OnAppDeactivate() override;
 
 private:
-    bool CreateSwapChain(HWND hwnd);
     bool CreateSwapChain2(HWND hwnd);
     bool UpdateChainDesc();
 
-    // Set when the swap chain was created with DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING, which every
+    // Set when the swap chain was created with gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING, which every
     // windowed present without vsync then has to repeat.
     bool m_tearingSupported{};
     // Vsync pacing of the flip chain on its frame latency object (present_pacing.h). Direct3D 11 only: the
@@ -100,12 +99,12 @@ private:
 
     void UpdateBackgroundPreview();
     void SetBackgroundPreviewEnabled(bool enabled);
-    bool EnsureBackgroundPreviewResources(ID3D11Texture2D* source);
+    bool EnsureBackgroundPreviewResources(gvk::Texture2D* source);
     void ReleaseBackgroundPreviewResources();
     HBITMAP CreateScaledBackgroundPreview(u32 maxWidth, u32 maxHeight) const;
 
 public:
-    ICF ID3DDeviceContext* get_context(u32 context_id)
+    ICF gvk::Context* get_context(u32 context_id)
     {
         VERIFY(context_id < R__NUM_CONTEXTS);
         return d3d_contexts_pool[context_id];
@@ -120,31 +119,24 @@ public:
     u32 BackBufferCount{};
     u32 CurrentBackBuffer{};
 
-    ID3DDevice* pDevice = nullptr; // render device
+    gvk::Device* pDevice = nullptr; // render device
     bool pipelineJournalSent = false; // the release's pipeline journal went to this device's layer
 
-    D3D_DRIVER_TYPE m_DriverType;
+    gvk::DriverType m_DriverType;
 
-    IDXGIFactory1* m_pFactory = nullptr;
-    IDXGIAdapter1* m_pAdapter = nullptr; // pD3D equivalent
-    IDXGISwapChain* m_pSwapChain = nullptr;
-    D3D_FEATURE_LEVEL FeatureLevel;
+    gvk::Factory* m_pFactory = nullptr;
+    gvk::Adapter* m_pAdapter = nullptr; // pD3D equivalent
+    gvk::SwapChain* m_pSwapChain = nullptr;
+    gvk::FeatureLevel FeatureLevel;
     bool Valid = true;
     bool ComputeShadersSupported{};
     bool DoublePrecisionFloatShaderOps{};
     bool SAD4ShaderInstructions{};
     bool ExtendedDoublesShaderInstructions{};
 
-    ID3DDeviceContext* d3d_contexts_pool[R__NUM_CONTEXTS]{};
+    gvk::Context* d3d_contexts_pool[R__NUM_CONTEXTS]{};
 
     bool DX10Only = false;
-#ifdef HAS_DX11_2
-    IDXGISwapChain2* m_pSwapChain2 = nullptr;
-#endif
-#ifdef HAS_DX11_3
-    ID3D11Device3* pDevice3 = nullptr;
-#endif
-    ID3D11DeviceContext1* pContext1 = nullptr;
 
     using D3DCompileFunc = decltype(&D3DCompile);
     D3DCompileFunc D3DCompile = nullptr;
@@ -162,18 +154,18 @@ private:
         DeviceRemoved
     };
 
-    DXGI_SWAP_CHAIN_DESC m_ChainDesc; // DevPP equivalent
+    gvk::SwapChainDesc m_ChainDesc; // DevPP equivalent
     PresentTestState presentTestState{};
     bool deviceRemovedReported{}; // a lost device is polled every frame, report it once
 
     HWND outputWindow{};
     WNDPROC previousWindowProc{};
     bool backgroundPreviewEnabled{};
-    ID3D11Texture2D* backgroundPreviewStaging{};
-    ID3D11Query* backgroundPreviewReady{};
+    gvk::Texture2D* backgroundPreviewStaging{};
+    gvk::Query* backgroundPreviewReady{};
     HBITMAP backgroundPreviewBitmap{};
     void* backgroundPreviewBits{};
-    DXGI_FORMAT backgroundPreviewFormat{DXGI_FORMAT_UNKNOWN};
+    gvk::Format backgroundPreviewFormat{gvk::FORMAT_UNKNOWN};
     u32 backgroundPreviewWidth{};
     u32 backgroundPreviewHeight{};
     bool backgroundPreviewCopyPending{};

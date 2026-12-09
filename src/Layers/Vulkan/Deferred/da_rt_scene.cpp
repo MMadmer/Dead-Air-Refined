@@ -135,7 +135,7 @@ constexpr u64 kVramReserve = 512ull << 20;
 constexpr u32 kMaxDynamicInstances = 512;
 constexpr u32 kSkinRebuildFrames = 30;
 constexpr u32 kDynamicEvictFrames = 300;
-// Structures and scratch regions start at 256 bytes (D3D12's alignment; Vulkan asks 256 at most).
+// Structures and scratch regions start at 256 bytes (Direct3D 12's alignment; Vulkan asks 256 at most).
 constexpr u64 kAsAlign = 256;
 
 u64 da_align(u64 value, u64 alignment) { return (value + alignment - 1) & ~(alignment - 1); }
@@ -144,11 +144,11 @@ u64 da_align(u64 value, u64 alignment) { return (value + alignment - 1) & ~(alig
 
 struct DaRtMesh
 {
-    ID3D11Buffer* vb{};
+    gvk::Buffer* vb{};
     u32 vb_offset{}; // bytes to vertex 0
     u32 stride{};
     u32 vertex_count{};
-    ID3D11Buffer* ib{};
+    gvk::Buffer* ib{};
     u32 ib_offset{}; // bytes to the first index
     u32 index_count{};
     u32 layout{}, layout2{0xFFFFu};
@@ -208,22 +208,22 @@ bool da_rt_layout(const SGeometry* geom, u32& layout, u32& layout2)
             continue;
         switch (e.Usage)
         {
-        case D3DDECLUSAGE_POSITION:
-            position = e.UsageIndex == 0 && e.Offset == 0 && e.Type == D3DDECLTYPE_FLOAT3;
+        case gvk::DECLUSAGE_POSITION:
+            position = e.UsageIndex == 0 && e.Offset == 0 && e.Type == gvk::DECLTYPE_FLOAT3;
             break;
-        case D3DDECLUSAGE_NORMAL:
+        case gvk::DECLUSAGE_NORMAL:
             normal_off = e.Offset;
-            normal_kind = e.Type == D3DDECLTYPE_D3DCOLOR ? kNormalColor : e.Type == D3DDECLTYPE_FLOAT3 ? kNormalFloat3 : kNormalNone;
+            normal_kind = e.Type == gvk::DECLTYPE_COLOR ? kNormalColor : e.Type == gvk::DECLTYPE_FLOAT3 ? kNormalFloat3 : kNormalNone;
             break;
-        case D3DDECLUSAGE_TANGENT:
-            if (e.Type == D3DDECLTYPE_D3DCOLOR)
+        case gvk::DECLUSAGE_TANGENT:
+            if (e.Type == gvk::DECLTYPE_COLOR)
                 t_off = e.Offset;
             break;
-        case D3DDECLUSAGE_BINORMAL:
-            if (e.Type == D3DDECLTYPE_D3DCOLOR)
+        case gvk::DECLUSAGE_BINORMAL:
+            if (e.Type == gvk::DECLTYPE_COLOR)
                 b_off = e.Offset;
             break;
-        case D3DDECLUSAGE_TEXCOORD:
+        case gvk::DECLUSAGE_TEXCOORD:
             if (e.UsageIndex == 0)
             {
                 tc_off = e.Offset;
@@ -237,9 +237,9 @@ bool da_rt_layout(const SGeometry* geom, u32& layout, u32& layout2)
         return false;
     switch (tc_type)
     {
-    case D3DDECLTYPE_SHORT2: tc_kind = t_off != 0xFF && b_off != 0xFF ? kTcShort2Frac : kTcShort2; break;
-    case D3DDECLTYPE_SHORT4: tc_kind = kTcShort4Tree; break;
-    case D3DDECLTYPE_FLOAT2: tc_kind = kTcFloat2; break;
+    case gvk::DECLTYPE_SHORT2: tc_kind = t_off != 0xFF && b_off != 0xFF ? kTcShort2Frac : kTcShort2; break;
+    case gvk::DECLTYPE_SHORT4: tc_kind = kTcShort4Tree; break;
+    case gvk::DECLTYPE_FLOAT2: tc_kind = kTcFloat2; break;
     default: tc_off = 0xFF; break;
     }
     if (normal_kind == kNormalNone)
@@ -483,7 +483,7 @@ struct DaRtSkinned
     bool built{};
     // What the structure was built from: a refit needs the same topology.
     u64 source{};
-    ID3D11Buffer* index_buffer{};
+    gvk::Buffer* index_buffer{};
     u32 first{}, count{};
     DaRtGeometryRecord record{};
 };
@@ -502,7 +502,7 @@ struct DaRtDynTexture
 {
     ref_texture texture;
     u32 index{kNone};
-    ID3D11ShaderResourceView* view{};
+    gvk::ShaderResourceView* view{};
     u32 last_frame{};
 };
 
@@ -527,17 +527,17 @@ struct DaRtScene
     DaRtBuffer* instance_table{};
     DaRtAccel* tlas{};
     DaRtBuffer* tlas_scratch{};
-    ID3D11ShaderResourceView* tlas_view{};
+    gvk::ShaderResourceView* tlas_view{};
     bool tlas_dynamic{}; // the top-level structure holds moving objects
 
     // Bindless: every static texture in one range (the records index it), every engine buffer its slot.
     xr_vector<ref_texture> textures;
-    xr_vector<ID3D11ShaderResourceView*> texture_views;
+    xr_vector<gvk::ShaderResourceView*> texture_views;
     u32 texture_base{kNone};
-    std::unordered_map<ID3D11Buffer*, DaRtBufferSlot> buffers;
+    std::unordered_map<gvk::Buffer*, DaRtBufferSlot> buffers;
     // Engine buffers the layer tracks (written by DirectStorage, dedicated): native reads require
     // their state; page ranges need nothing.
-    xr_vector<ID3D11Resource*> tracked_buffers;
+    xr_vector<gvk::Resource*> tracked_buffers;
     u64 texture_generation{};
 
     // Moving objects.
@@ -576,7 +576,7 @@ namespace
 {
 // The bindless slot of an engine buffer; kNone when the range is full (not remembered: a later frame
 // may find room). `moving`: a moving object's buffer, referenced until da_rt_evict_dynamic lets it go.
-u32 da_rt_buffer_slot(ID3D11Buffer* buffer, bool moving = false)
+u32 da_rt_buffer_slot(gvk::Buffer* buffer, bool moving = false)
 {
     if (!buffer)
         return kNone;
@@ -611,7 +611,7 @@ void da_rt_free_bindless(u32& index, u32 count = 1)
     index = kNone;
 }
 
-ID3D11ShaderResourceView* da_rt_texture_view(CTexture* t)
+gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 {
     if (!t)
         return nullptr;
@@ -850,12 +850,12 @@ bool da_rt_write_textures()
 
 void da_rt_require_textures(DaRtSection& section)
 {
-    xr_vector<ID3D11Resource*> resources;
+    xr_vector<gvk::Resource*> resources;
     resources.reserve(g_scene.textures.size() + g_scene.dyn_textures.size());
-    const auto add = [&](ID3D11ShaderResourceView* view) {
+    const auto add = [&](gvk::ShaderResourceView* view) {
         if (!view)
             return;
-        ID3D11Resource* resource = nullptr;
+        gvk::Resource* resource = nullptr;
         view->GetResource(&resource);
         if (resource)
         {
@@ -863,7 +863,7 @@ void da_rt_require_textures(DaRtSection& section)
             resource->Release(); // the view keeps it alive
         }
     };
-    for (ID3D11ShaderResourceView* view : g_scene.texture_views)
+    for (gvk::ShaderResourceView* view : g_scene.texture_views)
         add(view);
     for (const auto& [texture, slot] : g_scene.dyn_textures)
         add(slot.view);
@@ -895,7 +895,7 @@ bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32
 {
     const u32 total = u32(g_scene.instances.size()) + dynamic_count;
     const u64 bytes = u64(std::max(total, 1u)) * sizeof(DaRtInstanceDesc);
-    // Instance records start at 16 bytes (D3D12_RAYTRACING_INSTANCE_DESCS_BYTE_ALIGNMENT, Vulkan the same).
+    // Instance records start at 16 bytes (gvk::RAYTRACING_INSTANCE_DESCS_BYTE_ALIGNMENT, Vulkan the same).
     const DaRtUpload span = section.upload(bytes, 16);
     if (!span.cpu)
     {
@@ -1229,7 +1229,7 @@ bool da_rt_scene_build()
     // The vegetation's species and season tables, read by the stand-ins' crowns (rt_geometry.hlsli rt_veg_*): its
     // slot keeps the buffer in the tracked set, so every native pass requires its read state after the day's copy.
     {
-        ID3D11Buffer* veg = nullptr;
+        gvk::Buffer* veg = nullptr;
         u32 prof = 0, seas_first = 0, seas = 0;
         float snow = 0.f;
         const bool on = da_veg_rt_tables(veg, prof, seas_first, seas, snow);
@@ -1261,7 +1261,7 @@ void da_rt_repoint_textures()
         g_scene.binding.static_texture_base = g_scene.texture_base;
     for (auto& [texture, slot] : g_scene.dyn_textures)
     {
-        ID3D11ShaderResourceView* view = da_rt_texture_view(texture);
+        gvk::ShaderResourceView* view = da_rt_texture_view(texture);
         if (view == slot.view)
             continue;
         const u32 index = da_rt_bindless_alloc(1);
@@ -1361,7 +1361,7 @@ u32 da_rt_dynamic_texture(const ref_texture& t)
         it->second.last_frame = Device.dwFrame;
         return it->second.index;
     }
-    ID3D11ShaderResourceView* view = da_rt_texture_view(texture);
+    gvk::ShaderResourceView* view = da_rt_texture_view(texture);
     const u32 index = da_rt_bindless_alloc(1);
     if (index == da_rt_bindless_invalid)
         return kNone;
@@ -1911,7 +1911,7 @@ void da_rt_update_dynamic(DaRtSection& section)
         u32 first = 0, count = 0;
         if (!source || !da_rt_part_window(c.mesh, first, count))
             continue;
-        ID3D11Buffer* index_buffer = *c.mesh->p_rm_Indices;
+        gvk::Buffer* index_buffer = *c.mesh->p_rm_Indices;
         const DaRtAddress ib = da_rt_engine_address(index_buffer);
         // Looked up every frame the entry is used, so the slots live at least as long as it does.
         const u32 ib_bindless = da_rt_buffer_slot(index_buffer, true);
@@ -2165,7 +2165,7 @@ void da_rt_evict_dynamic()
         if (it->second.held && now - it->second.last_frame > kDynamicEvictFrames)
         {
             da_rt_free_bindless(it->second.index);
-            std::erase(g_scene.tracked_buffers, static_cast<ID3D11Resource*>(it->first));
+            std::erase(g_scene.tracked_buffers, static_cast<gvk::Resource*>(it->first));
             it->first->Release();
             it = g_scene.buffers.erase(it);
         }

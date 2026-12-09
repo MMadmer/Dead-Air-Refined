@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Context, part 1: the D3D11 binding API with D3D11's hazard rules, and the preparation of draws and
+// Context, part 1: the Direct3D 11 binding API with Direct3D 11's hazard rules, and the preparation of draws and
 // dispatches - requirements batched into one barrier call, rendering begun lazily, the pipeline looked up
 // only when pipeline state changed, every dynamic state applied by group, per-stage descriptor sets with
 // dynamic constant buffer offsets (a renamed constant buffer costs an offset, not a descriptor write) and
@@ -47,11 +47,11 @@ bool Assign(T*& slot, T* value)
     return true;
 }
 
-inline View* AsView(ID3D11ShaderResourceView* v) { return static_cast<ShaderResourceView*>(v); }
-inline View* AsView(ID3D11RenderTargetView* v) { return static_cast<RenderTargetView*>(v); }
-inline View* AsView(ID3D11DepthStencilView* v) { return static_cast<DepthStencilView*>(v); }
-inline View* AsView(ID3D11UnorderedAccessView* v) { return static_cast<UnorderedAccessView*>(v); }
-inline Resource* AsResource(ID3D11Buffer* b) { return static_cast<Buffer*>(b); }
+inline View* AsView(gvk::ShaderResourceView* v) { return static_cast<ShaderResourceView*>(v); }
+inline View* AsView(gvk::RenderTargetView* v) { return static_cast<RenderTargetView*>(v); }
+inline View* AsView(gvk::DepthStencilView* v) { return static_cast<DepthStencilView*>(v); }
+inline View* AsView(gvk::UnorderedAccessView* v) { return static_cast<UnorderedAccessView*>(v); }
+inline Resource* AsResource(gvk::Buffer* b) { return static_cast<Buffer*>(b); }
 
 inline bool Overlaps(const SubRange& a, const SubRange& b)
 {
@@ -67,19 +67,19 @@ inline bool Aliases(View* v, Resource* target, const SubRange& range)
 // A DSV writes unless both its planes are read-only (or the format has only the read-only one).
 bool DsvWrites(const View* v)
 {
-    const bool depthRO = (v->dsvFlags & D3D11_DSV_READ_ONLY_DEPTH) != 0;
-    const bool stencilRO = (v->dsvFlags & D3D11_DSV_READ_ONLY_STENCIL) != 0 || !(v->aspect & VK_IMAGE_ASPECT_STENCIL_BIT);
+    const bool depthRO = (v->dsvFlags & gvk::DSV_READ_ONLY_DEPTH) != 0;
+    const bool stencilRO = (v->dsvFlags & gvk::DSV_READ_ONLY_STENCIL) != 0 || !(v->aspect & VK_IMAGE_ASPECT_STENCIL_BIT);
     return !(depthRO && stencilRO);
 }
 
 // The layout of a depth-stencil attachment by its read-only planes (storage-capable images: GENERAL).
 VkImageLayout DepthLayout(const View* v)
 {
-    if (v->resource->bindFlags & D3D11_BIND_UNORDERED_ACCESS)
+    if (v->resource->bindFlags & gvk::BIND_UNORDERED_ACCESS)
         return VK_IMAGE_LAYOUT_GENERAL;
     const bool stencil = (v->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0;
-    const bool depthRO = (v->dsvFlags & D3D11_DSV_READ_ONLY_DEPTH) != 0;
-    const bool stencilRO = (v->dsvFlags & D3D11_DSV_READ_ONLY_STENCIL) != 0 || !stencil;
+    const bool depthRO = (v->dsvFlags & gvk::DSV_READ_ONLY_DEPTH) != 0;
+    const bool stencilRO = (v->dsvFlags & gvk::DSV_READ_ONLY_STENCIL) != 0 || !stencil;
     if (depthRO && stencilRO)
         return VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
     if (depthRO)
@@ -102,24 +102,24 @@ VkPipelineStageFlags2 StageMask(Stage stage, bool mesh)
     }
 }
 
-VkPrimitiveTopology VkTopology(D3D11_PRIMITIVE_TOPOLOGY t, u32& patchPoints)
+VkPrimitiveTopology VkTopology(gvk::PrimitiveTopology t, u32& patchPoints)
 {
     patchPoints = 0;
     switch (t)
     {
-    case D3D11_PRIMITIVE_TOPOLOGY_POINTLIST: return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
-    case D3D11_PRIMITIVE_TOPOLOGY_LINELIST: return VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
-    case D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP: return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
-    case D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-    case D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
-    case D3D11_PRIMITIVE_TOPOLOGY_LINELIST_ADJ: return VK_PRIMITIVE_TOPOLOGY_LINE_LIST_WITH_ADJACENCY;
-    case D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP_ADJ: return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP_WITH_ADJACENCY;
-    case D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST_ADJ: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST_WITH_ADJACENCY;
-    case D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP_ADJ: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP_WITH_ADJACENCY;
+    case gvk::PRIMITIVE_TOPOLOGY_POINTLIST: return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+    case gvk::PRIMITIVE_TOPOLOGY_LINELIST: return VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
+    case gvk::PRIMITIVE_TOPOLOGY_LINESTRIP: return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
+    case gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    case gvk::PRIMITIVE_TOPOLOGY_TRIANGLESTRIP: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    case gvk::PRIMITIVE_TOPOLOGY_LINELIST_ADJ: return VK_PRIMITIVE_TOPOLOGY_LINE_LIST_WITH_ADJACENCY;
+    case gvk::PRIMITIVE_TOPOLOGY_LINESTRIP_ADJ: return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP_WITH_ADJACENCY;
+    case gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST_ADJ: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST_WITH_ADJACENCY;
+    case gvk::PRIMITIVE_TOPOLOGY_TRIANGLESTRIP_ADJ: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP_WITH_ADJACENCY;
     default:
-        if (t >= D3D11_PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST && t <= D3D11_PRIMITIVE_TOPOLOGY_32_CONTROL_POINT_PATCHLIST)
+        if (t >= gvk::PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST && t <= gvk::PRIMITIVE_TOPOLOGY_32_CONTROL_POINT_PATCHLIST)
         {
-            patchPoints = u32(t) - u32(D3D11_PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST) + 1;
+            patchPoints = u32(t) - u32(gvk::PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST) + 1;
             return VK_PRIMITIVE_TOPOLOGY_PATCH_LIST;
         }
         return VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
@@ -146,7 +146,7 @@ VkPrimitiveTopology TopologyClass(VkPrimitiveTopology t)
     }
 }
 
-// D3D11 defaults of the null state objects.
+// Direct3D 11 defaults of the null state objects.
 const RasterizerState* DefaultRaster()
 {
     static RasterizerState* state = [] {
@@ -167,7 +167,7 @@ struct DepthDefaults
     VkStencilOpState face{VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_STENCIL_OP_KEEP, VK_COMPARE_OP_ALWAYS, 0xFF, 0xFF, 0};
 };
 
-void SetConstantBuffers(Context& c, Stage stage, UINT start, UINT num, ID3D11Buffer* const* buffers)
+void SetConstantBuffers(Context& c, Stage stage, UINT start, UINT num, gvk::Buffer* const* buffers)
 {
     if (!ClampRange(start, num, kMaxCBs, "constant buffer"))
         return;
@@ -180,18 +180,18 @@ void SetConstantBuffers(Context& c, Stage stage, UINT start, UINT num, ID3D11Buf
     }
 }
 
-void SetShaderResources(Context& c, Stage stage, UINT start, UINT num, ID3D11ShaderResourceView* const* views)
+void SetShaderResources(Context& c, Stage stage, UINT start, UINT num, gvk::ShaderResourceView* const* views)
 {
     if (!ClampRange(start, num, kMaxSRVs, "shader resource"))
         return;
     StageBindings& sb = c.stages[u32(stage)];
     for (UINT i = 0; i < num; ++i)
     {
-        ID3D11ShaderResourceView* view = views ? views[i] : nullptr;
-        ID3D11ShaderResourceView*& slot = sb.srv[start + i];
+        gvk::ShaderResourceView* view = views ? views[i] : nullptr;
+        gvk::ShaderResourceView*& slot = sb.srv[start + i];
         if (view == slot)
             continue;
-        // D3D11 binds null instead of an input that aliases a bound output.
+        // Direct3D 11 binds null instead of an input that aliases a bound output.
         if (view)
         {
             View* v = AsView(view);
@@ -212,7 +212,7 @@ void SetShaderResources(Context& c, Stage stage, UINT start, UINT num, ID3D11Sha
     }
 }
 
-void SetSamplers(Context& c, Stage stage, UINT start, UINT num, ID3D11SamplerState* const* samplers)
+void SetSamplers(Context& c, Stage stage, UINT start, UINT num, gvk::SamplerState* const* samplers)
 {
     if (!ClampRange(start, num, kMaxSamplers, "sampler"))
         return;
@@ -225,7 +225,7 @@ void SetSamplers(Context& c, Stage stage, UINT start, UINT num, ID3D11SamplerSta
     }
 }
 
-void SetShader(Context& c, Stage stage, ID3D11DeviceChild* shader, UINT numInstances)
+void SetShader(Context& c, Stage stage, gvk::DeviceChild* shader, UINT numInstances)
 {
     if (numInstances)
         Once("shader class instances are not supported; ignored");
@@ -292,11 +292,11 @@ void GetInterface(T* src, T** out)
 void UnbindCsUavsOf(Context& c, Resource* resource, const SubRange& range)
 {
     Resource* target = resource;
-    for (ID3D11UnorderedAccessView*& slot : c.csUavs)
+    for (gvk::UnorderedAccessView*& slot : c.csUavs)
     {
         if (slot && Aliases(AsView(slot), target, range))
         {
-            ID3D11UnorderedAccessView* old = slot;
+            gvk::UnorderedAccessView* old = slot;
             slot = nullptr;
             old->Release();
             c.stages[u32(Stage::CS)].dirty = true;
@@ -308,22 +308,22 @@ void UnbindCsUavsOf(Context& c, Resource* resource, const SubRange& range)
 void UnbindGraphicsOutputsOf(Context& c, Resource* resource, const SubRange& range)
 {
     Resource* target = resource;
-    for (ID3D11RenderTargetView*& slot : c.rtvs)
+    for (gvk::RenderTargetView*& slot : c.rtvs)
     {
         if (slot && Aliases(AsView(slot), target, range))
         {
-            ID3D11RenderTargetView* old = slot;
+            gvk::RenderTargetView* old = slot;
             slot = nullptr;
             old->Release();
             c.applied.pipelineDirty = true;
             c.applied.hazardsDirty = true;
         }
     }
-    for (ID3D11UnorderedAccessView*& slot : c.psUavs)
+    for (gvk::UnorderedAccessView*& slot : c.psUavs)
     {
         if (slot && Aliases(AsView(slot), target, range))
         {
-            ID3D11UnorderedAccessView* old = slot;
+            gvk::UnorderedAccessView* old = slot;
             slot = nullptr;
             old->Release();
             c.stages[u32(Stage::PS)].dirty = true;
@@ -355,7 +355,7 @@ VkImageLayout SrvLayout(Context& c, Resource* r)
 }
 
 // Fills the descriptors of `layout` from the stage's bindings (the uav array for CS/PS outputs).
-void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, ID3D11UnorderedAccessView* const* uavs, SetWriter& w)
+void FillSet(Context& c, StageBindings& sb, const SetLayout* layout, gvk::UnorderedAccessView* const* uavs, SetWriter& w)
 {
     Device* dev = c.device();
     const bool ahead = c.Ahead();
@@ -577,12 +577,12 @@ VkPipeline Context::GraphicsPipeline(const GraphicsPipelineDesc& d, u64 hash, co
 
 VkImageLayout Context::ReadLayout(const Resource* r)
 {
-    return (r->bindFlags & D3D11_BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
+    return (r->bindFlags & gvk::BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
 }
 
 VkImageLayout Context::TransferLayout(const Resource* r, bool dst)
 {
-    if (r->bindFlags & D3D11_BIND_UNORDERED_ACCESS)
+    if (r->bindFlags & gvk::BIND_UNORDERED_ACCESS)
         return VK_IMAGE_LAYOUT_GENERAL;
     return dst ? VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
 }
@@ -597,11 +597,11 @@ void Context::UnbindSrvsOf(Resource* resource, const SubRange& range)
     for (u32 s = 0; s < kStageCount; ++s)
     {
         StageBindings& sb = stages[s];
-        for (ID3D11ShaderResourceView*& slot : sb.srv)
+        for (gvk::ShaderResourceView*& slot : sb.srv)
         {
             if (slot && Aliases(AsView(slot), target, range))
             {
-                ID3D11ShaderResourceView* old = slot;
+                gvk::ShaderResourceView* old = slot;
                 slot = nullptr;
                 old->Release();
                 sb.dirty = true;
@@ -627,12 +627,12 @@ bool Context::IsBoundAsOutput(Resource* resource, const SubRange& range) const
         if (DsvWrites(v) && v->resource == target && Overlaps(v->range, range))
             return true;
     }
-    for (ID3D11UnorderedAccessView* uav : psUavs)
+    for (gvk::UnorderedAccessView* uav : psUavs)
     {
         if (uav && Aliases(AsView(uav), target, range))
             return true;
     }
-    for (ID3D11UnorderedAccessView* uav : csUavs)
+    for (gvk::UnorderedAccessView* uav : csUavs)
     {
         if (uav && Aliases(AsView(uav), target, range))
             return true;
@@ -644,46 +644,46 @@ void Context::ReleaseBindings()
 {
     for (StageBindings& sb : stages)
     {
-        for (ID3D11Buffer*& b : sb.cb)
-            Assign(b, static_cast<ID3D11Buffer*>(nullptr));
-        for (ID3D11ShaderResourceView*& v : sb.srv)
-            Assign(v, static_cast<ID3D11ShaderResourceView*>(nullptr));
-        for (ID3D11SamplerState*& s : sb.samplers)
-            Assign(s, static_cast<ID3D11SamplerState*>(nullptr));
-        Assign(sb.shaderIface, static_cast<ID3D11DeviceChild*>(nullptr));
+        for (gvk::Buffer*& b : sb.cb)
+            Assign(b, static_cast<gvk::Buffer*>(nullptr));
+        for (gvk::ShaderResourceView*& v : sb.srv)
+            Assign(v, static_cast<gvk::ShaderResourceView*>(nullptr));
+        for (gvk::SamplerState*& s : sb.samplers)
+            Assign(s, static_cast<gvk::SamplerState*>(nullptr));
+        Assign(sb.shaderIface, static_cast<gvk::DeviceChild*>(nullptr));
         sb.shader = nullptr;
         sb.dirty = true;
         sb.offsetsDirty = true;
     }
-    Assign(inputLayout, static_cast<ID3D11InputLayout*>(nullptr));
+    Assign(inputLayout, static_cast<gvk::InputLayout*>(nullptr));
     for (VertexBufferBinding& vb : vbs)
     {
-        Assign(vb.buffer, static_cast<ID3D11Buffer*>(nullptr));
+        Assign(vb.buffer, static_cast<gvk::Buffer*>(nullptr));
         vb.stride = vb.offset = 0;
     }
-    Assign(indexBuffer, static_cast<ID3D11Buffer*>(nullptr));
-    indexFormat = DXGI_FORMAT_R16_UINT;
+    Assign(indexBuffer, static_cast<gvk::Buffer*>(nullptr));
+    indexFormat = gvk::FORMAT_R16_UINT;
     indexOffset = 0;
-    topology = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
-    Assign(blendState, static_cast<ID3D11BlendState*>(nullptr));
+    topology = gvk::PRIMITIVE_TOPOLOGY_UNDEFINED;
+    Assign(blendState, static_cast<gvk::BlendState*>(nullptr));
     blendFactor[0] = blendFactor[1] = blendFactor[2] = blendFactor[3] = 1.f;
     sampleMask = 0xffffffff;
-    Assign(depthState, static_cast<ID3D11DepthStencilState*>(nullptr));
+    Assign(depthState, static_cast<gvk::DepthStencilState*>(nullptr));
     stencilRef = 0;
-    Assign(rasterState, static_cast<ID3D11RasterizerState*>(nullptr));
+    Assign(rasterState, static_cast<gvk::RasterizerState*>(nullptr));
     numViewports = numScissors = 0;
-    for (ID3D11RenderTargetView*& r : rtvs)
-        Assign(r, static_cast<ID3D11RenderTargetView*>(nullptr));
+    for (gvk::RenderTargetView*& r : rtvs)
+        Assign(r, static_cast<gvk::RenderTargetView*>(nullptr));
     numRTVs = 0;
-    Assign(dsv, static_cast<ID3D11DepthStencilView*>(nullptr));
-    for (ID3D11UnorderedAccessView*& u : csUavs)
-        Assign(u, static_cast<ID3D11UnorderedAccessView*>(nullptr));
-    for (ID3D11UnorderedAccessView*& u : psUavs)
-        Assign(u, static_cast<ID3D11UnorderedAccessView*>(nullptr));
+    Assign(dsv, static_cast<gvk::DepthStencilView*>(nullptr));
+    for (gvk::UnorderedAccessView*& u : csUavs)
+        Assign(u, static_cast<gvk::UnorderedAccessView*>(nullptr));
+    for (gvk::UnorderedAccessView*& u : psUavs)
+        Assign(u, static_cast<gvk::UnorderedAccessView*>(nullptr));
     shadingRate = 0;
     shadingRateImage = false;
     rateCombiner = 0;
-    Assign(rateImage, static_cast<ID3D11Resource*>(nullptr));
+    Assign(rateImage, static_cast<gvk::Resource*>(nullptr));
     uavOverlap = 0;
     m_targetsDirty = true;
 }
@@ -766,7 +766,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
                     continue;
                 View* v = AsView(rtvs[i]);
                 Resource* r = v->resource;
-                const VkImageLayout layout = (r->bindFlags & D3D11_BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL :
+                const VkImageLayout layout = (r->bindFlags & gvk::BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL :
                                                                                              VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
                 RequireImage(r, v->range, layout, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                     VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
@@ -971,7 +971,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         const u32 n = numViewports;
         for (u32 i = 0; i < n; ++i)
         {
-            const D3D11_VIEWPORT& v = viewports[i];
+            const gvk::Viewport& v = viewports[i];
             // Negative height: D3D's y-down viewport with D3D's clip space (no shader flip).
             float w = v.Width, h = v.Height;
             bool empty = w <= 0.f || h <= 0.f;
@@ -980,7 +980,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
             vps[i] = {v.TopLeftX, v.TopLeftY + h, w, -h, std::clamp(v.MinDepth, 0.f, 1.f), std::clamp(v.MaxDepth, 0.f, 1.f)};
             if (rs->scissor)
             {
-                const D3D11_RECT r = i < numScissors ? scissors[i] : D3D11_RECT{0, 0, 0, 0};
+                const gvk::Rect r = i < numScissors ? scissors[i] : gvk::Rect{0, 0, 0, 0};
                 const LONG left = (std::max)(LONG(0), r.left), top = (std::max)(LONG(0), r.top);
                 rects[i] = {{left, top}, {u32((std::max)(LONG(0), r.right - left)), u32((std::max)(LONG(0), r.bottom - top))}};
             }
@@ -997,7 +997,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
     {
         g_vk.vkCmdSetCullMode(m_cmd, rs->cull);
         g_vk.vkCmdSetFrontFace(m_cmd, rs->front);
-        // Dynamic in every pipeline (D3D11 has no rasterizer discard): off, but it must be set.
+        // Dynamic in every pipeline (Direct3D 11 has no rasterizer discard): off, but it must be set.
         g_vk.vkCmdSetRasterizerDiscardEnable(m_cmd, VK_FALSE);
         g_vk.vkCmdSetDepthBiasEnable(m_cmd, rs->depthBias ? VK_TRUE : VK_FALSE);
         if (rs->depthBias)
@@ -1112,13 +1112,13 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
     }
     if (applied.rateDirty && dev->caps.shadingRate)
     {
-        // D3D12 rate values: log2(width) << 2 | log2(height), the same encoding as a rate image.
+        // Direct3D 12 rate values: log2(width) << 2 | log2(height), the same encoding as a rate image.
         VkExtent2D size{1u << ((shadingRate >> 2) & 3), 1u << (shadingRate & 3)};
-        // A rate image that is asked for and absent from this rendering reads 1x1, as D3D12's missing image
+        // A rate image that is asked for and absent from this rendering reads 1x1, as Direct3D 12's missing image
         // does: OVERRIDE and MIN then give 1x1, the other combiners the base rate.
         if (shadingRateImage && !m_renderingKey.rate && (rateCombiner == 1 || rateCombiner == 2))
             size = {1, 1};
-        // D3D12 combiners map 1:1 (SUM of log2 rates is MUL); without non-trivial ops the image replaces.
+        // Direct3D 12 combiners map 1:1 (SUM of log2 rates is MUL); without non-trivial ops the image replaces.
         VkFragmentShadingRateCombinerOpKHR image = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR;
         if (m_renderingKey.rate && shadingRateImage)
         {
@@ -1225,7 +1225,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
             if (applied.ibDirty || buffer != applied.ibBuffer || offset != applied.ibOffset)
             {
                 g_vk.vkCmdBindIndexBuffer(m_cmd, buffer, offset,
-                    indexFormat == DXGI_FORMAT_R32_UINT ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
+                    indexFormat == gvk::FORMAT_R32_UINT ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
                 applied.ibBuffer = buffer;
                 applied.ibOffset = offset;
                 applied.ibDirty = false;
@@ -1502,7 +1502,7 @@ void STDMETHODCALLTYPE Context::DrawAuto()
 namespace
 {
 // The bytes of an argument buffer and the barrier that orders the writes that produced them.
-bool ArgumentBuffer(Context& c, ID3D11Buffer* args, UINT offset, UINT bytes, VkBuffer& buffer, VkDeviceSize& at)
+bool ArgumentBuffer(Context& c, gvk::Buffer* args, UINT offset, UINT bytes, VkBuffer& buffer, VkDeviceSize& at)
 {
     if (!args)
         return false;
@@ -1518,7 +1518,7 @@ bool ArgumentBuffer(Context& c, ID3D11Buffer* args, UINT offset, UINT bytes, VkB
 }
 } // namespace
 
-void STDMETHODCALLTYPE Context::DrawIndexedInstancedIndirect(ID3D11Buffer* args, UINT offset)
+void STDMETHODCALLTYPE Context::DrawIndexedInstancedIndirect(gvk::Buffer* args, UINT offset)
 {
     VkBuffer buffer;
     VkDeviceSize at;
@@ -1530,7 +1530,7 @@ void STDMETHODCALLTYPE Context::DrawIndexedInstancedIndirect(ID3D11Buffer* args,
         g_vk.vkCmdDrawIndexedIndirect(m_cmd, buffer, at, 1, 20);
 }
 
-void STDMETHODCALLTYPE Context::DrawInstancedIndirect(ID3D11Buffer* args, UINT offset)
+void STDMETHODCALLTYPE Context::DrawInstancedIndirect(gvk::Buffer* args, UINT offset)
 {
     VkBuffer buffer;
     VkDeviceSize at;
@@ -1541,7 +1541,7 @@ void STDMETHODCALLTYPE Context::DrawInstancedIndirect(ID3D11Buffer* args, UINT o
         g_vk.vkCmdDrawIndirect(m_cmd, buffer, at, 1, 16);
 }
 
-void STDMETHODCALLTYPE Context::DispatchIndirect(ID3D11Buffer* args, UINT offset)
+void STDMETHODCALLTYPE Context::DispatchIndirect(gvk::Buffer* args, UINT offset)
 {
     VkBuffer buffer;
     VkDeviceSize at;
@@ -1551,7 +1551,7 @@ void STDMETHODCALLTYPE Context::DispatchIndirect(ID3D11Buffer* args, UINT offset
         g_vk.vkCmdDispatchIndirect(m_cmd, buffer, at);
 }
 
-void Context::IndirectCount(bool indexed, ID3D11Buffer* args, UINT offset, UINT maxCount, ID3D11Buffer* count, UINT countOffset)
+void Context::IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset)
 {
     if (!maxCount)
         return;
@@ -1582,7 +1582,7 @@ void Context::IndirectCount(bool indexed, ID3D11Buffer* args, UINT offset, UINT 
 // Input assembler
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::IASetInputLayout(ID3D11InputLayout* layout)
+void STDMETHODCALLTYPE Context::IASetInputLayout(gvk::InputLayout* layout)
 {
     if (Assign(inputLayout, layout))
     {
@@ -1592,7 +1592,7 @@ void STDMETHODCALLTYPE Context::IASetInputLayout(ID3D11InputLayout* layout)
     }
 }
 
-void STDMETHODCALLTYPE Context::IASetVertexBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers, const UINT* strides,
+void STDMETHODCALLTYPE Context::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides,
     const UINT* offsets)
 {
     if (!ClampRange(start, num, kMaxVBs, "vertex buffer"))
@@ -1600,7 +1600,7 @@ void STDMETHODCALLTYPE Context::IASetVertexBuffers(UINT start, UINT num, ID3D11B
     for (UINT i = 0; i < num; ++i)
     {
         VertexBufferBinding& vb = vbs[start + i];
-        ID3D11Buffer* b = buffers ? buffers[i] : nullptr;
+        gvk::Buffer* b = buffers ? buffers[i] : nullptr;
         const UINT stride = strides ? strides[i] : 0;
         const UINT offset = offsets ? offsets[i] : 0;
         if (Assign(vb.buffer, b))
@@ -1622,7 +1622,7 @@ void STDMETHODCALLTYPE Context::IASetVertexBuffers(UINT start, UINT num, ID3D11B
     }
 }
 
-void STDMETHODCALLTYPE Context::IASetIndexBuffer(ID3D11Buffer* buffer, DXGI_FORMAT format, UINT offset)
+void STDMETHODCALLTYPE Context::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset)
 {
     bool changed = Assign(indexBuffer, buffer);
     if (changed)
@@ -1635,17 +1635,17 @@ void STDMETHODCALLTYPE Context::IASetIndexBuffer(ID3D11Buffer* buffer, DXGI_FORM
         applied.ibDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY newTopology)
+void STDMETHODCALLTYPE Context::IASetPrimitiveTopology(gvk::PrimitiveTopology newTopology)
 {
     topology = newTopology;
 }
 
-void STDMETHODCALLTYPE Context::IAGetInputLayout(ID3D11InputLayout** layout)
+void STDMETHODCALLTYPE Context::IAGetInputLayout(gvk::InputLayout** layout)
 {
     GetInterface(inputLayout, layout);
 }
 
-void STDMETHODCALLTYPE Context::IAGetVertexBuffers(UINT start, UINT num, ID3D11Buffer** buffers, UINT* strides, UINT* offsets)
+void STDMETHODCALLTYPE Context::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
 {
     for (UINT i = 0; i < num; ++i)
     {
@@ -1664,7 +1664,7 @@ void STDMETHODCALLTYPE Context::IAGetVertexBuffers(UINT start, UINT num, ID3D11B
     }
 }
 
-void STDMETHODCALLTYPE Context::IAGetIndexBuffer(ID3D11Buffer** buffer, DXGI_FORMAT* format, UINT* offset)
+void STDMETHODCALLTYPE Context::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
 {
     GetInterface(indexBuffer, buffer);
     if (format)
@@ -1673,7 +1673,7 @@ void STDMETHODCALLTYPE Context::IAGetIndexBuffer(ID3D11Buffer** buffer, DXGI_FOR
         *offset = indexOffset;
 }
 
-void STDMETHODCALLTYPE Context::IAGetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY* outTopology)
+void STDMETHODCALLTYPE Context::IAGetPrimitiveTopology(gvk::PrimitiveTopology* outTopology)
 {
     if (outTopology)
         *outTopology = topology;
@@ -1683,50 +1683,50 @@ void STDMETHODCALLTYPE Context::IAGetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY*
 // Shader stages
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::VSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) { SetConstantBuffers(*this, Stage::VS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::HSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) { SetConstantBuffers(*this, Stage::HS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::DSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) { SetConstantBuffers(*this, Stage::DS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::GSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) { SetConstantBuffers(*this, Stage::GS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::PSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) { SetConstantBuffers(*this, Stage::PS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::CSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) { SetConstantBuffers(*this, Stage::CS, start, num, buffers); }
+void STDMETHODCALLTYPE Context::VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::VS, start, num, buffers); }
+void STDMETHODCALLTYPE Context::HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::HS, start, num, buffers); }
+void STDMETHODCALLTYPE Context::DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::DS, start, num, buffers); }
+void STDMETHODCALLTYPE Context::GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::GS, start, num, buffers); }
+void STDMETHODCALLTYPE Context::PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::PS, start, num, buffers); }
+void STDMETHODCALLTYPE Context::CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::CS, start, num, buffers); }
 
-void STDMETHODCALLTYPE Context::VSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) { SetShaderResources(*this, Stage::VS, start, num, views); }
-void STDMETHODCALLTYPE Context::HSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) { SetShaderResources(*this, Stage::HS, start, num, views); }
-void STDMETHODCALLTYPE Context::DSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) { SetShaderResources(*this, Stage::DS, start, num, views); }
-void STDMETHODCALLTYPE Context::GSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) { SetShaderResources(*this, Stage::GS, start, num, views); }
-void STDMETHODCALLTYPE Context::PSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) { SetShaderResources(*this, Stage::PS, start, num, views); }
-void STDMETHODCALLTYPE Context::CSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) { SetShaderResources(*this, Stage::CS, start, num, views); }
+void STDMETHODCALLTYPE Context::VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::VS, start, num, views); }
+void STDMETHODCALLTYPE Context::HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::HS, start, num, views); }
+void STDMETHODCALLTYPE Context::DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::DS, start, num, views); }
+void STDMETHODCALLTYPE Context::GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::GS, start, num, views); }
+void STDMETHODCALLTYPE Context::PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::PS, start, num, views); }
+void STDMETHODCALLTYPE Context::CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::CS, start, num, views); }
 
-void STDMETHODCALLTYPE Context::VSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) { SetSamplers(*this, Stage::VS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::HSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) { SetSamplers(*this, Stage::HS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::DSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) { SetSamplers(*this, Stage::DS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::GSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) { SetSamplers(*this, Stage::GS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::PSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) { SetSamplers(*this, Stage::PS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::CSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) { SetSamplers(*this, Stage::CS, start, num, samplers); }
+void STDMETHODCALLTYPE Context::VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::VS, start, num, samplers); }
+void STDMETHODCALLTYPE Context::HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::HS, start, num, samplers); }
+void STDMETHODCALLTYPE Context::DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::DS, start, num, samplers); }
+void STDMETHODCALLTYPE Context::GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::GS, start, num, samplers); }
+void STDMETHODCALLTYPE Context::PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::PS, start, num, samplers); }
+void STDMETHODCALLTYPE Context::CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::CS, start, num, samplers); }
 
-void STDMETHODCALLTYPE Context::VSSetShader(ID3D11VertexShader* shader, ID3D11ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::VS, shader, numInst); }
-void STDMETHODCALLTYPE Context::HSSetShader(ID3D11HullShader* shader, ID3D11ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::HS, shader, numInst); }
-void STDMETHODCALLTYPE Context::DSSetShader(ID3D11DomainShader* shader, ID3D11ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::DS, shader, numInst); }
-void STDMETHODCALLTYPE Context::GSSetShader(ID3D11GeometryShader* shader, ID3D11ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::GS, shader, numInst); }
-void STDMETHODCALLTYPE Context::PSSetShader(ID3D11PixelShader* shader, ID3D11ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::PS, shader, numInst); }
-void STDMETHODCALLTYPE Context::CSSetShader(ID3D11ComputeShader* shader, ID3D11ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::CS, shader, numInst); }
+void STDMETHODCALLTYPE Context::VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::VS, shader, numInst); }
+void STDMETHODCALLTYPE Context::HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::HS, shader, numInst); }
+void STDMETHODCALLTYPE Context::DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::DS, shader, numInst); }
+void STDMETHODCALLTYPE Context::GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::GS, shader, numInst); }
+void STDMETHODCALLTYPE Context::PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::PS, shader, numInst); }
+void STDMETHODCALLTYPE Context::CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::CS, shader, numInst); }
 
-void STDMETHODCALLTYPE Context::CSSetUnorderedAccessViews(UINT start, UINT num, ID3D11UnorderedAccessView* const* uavs,
+void STDMETHODCALLTYPE Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
     const UINT* counts)
 {
     if (!ClampRange(start, num, kMaxUAVs, "compute unordered access"))
         return;
     if (counts && uavs)
     {
-        // D3D11 ignores the count of a UAV without a hidden counter (the engine passes zeros for all).
+        // Direct3D 11 ignores the count of a UAV without a hidden counter (the engine passes zeros for all).
         for (UINT i = 0; i < num; ++i)
         {
             if (counts[i] == UINT(-1) || !uavs[i])
                 continue;
-            D3D11_UNORDERED_ACCESS_VIEW_DESC d{};
+            gvk::UnorderedAccessViewDesc d{};
             uavs[i]->GetDesc(&d);
-            if (d.ViewDimension == D3D11_UAV_DIMENSION_BUFFER &&
-                (d.Buffer.Flags & (D3D11_BUFFER_UAV_FLAG_APPEND | D3D11_BUFFER_UAV_FLAG_COUNTER)))
+            if (d.ViewDimension == gvk::UAV_DIMENSION_BUFFER &&
+                (d.Buffer.Flags & (gvk::BUFFER_UAV_FLAG_APPEND | gvk::BUFFER_UAV_FLAG_COUNTER)))
             {
                 Once("! UAV initial counts are ignored (append/counter UAVs are not supported)");
                 break;
@@ -1735,14 +1735,14 @@ void STDMETHODCALLTYPE Context::CSSetUnorderedAccessViews(UINT start, UINT num, 
     }
     for (UINT i = 0; i < num; ++i)
     {
-        ID3D11UnorderedAccessView* uav = uavs ? uavs[i] : nullptr;
+        gvk::UnorderedAccessView* uav = uavs ? uavs[i] : nullptr;
         if (!Assign(csUavs[start + i], uav))
             continue;
         stages[u32(Stage::CS)].dirty = true;
         applied.computeHazardsDirty = true;
         if (uav)
         {
-            // D3D11 unbinds every input and graphics output that aliases a new compute output.
+            // Direct3D 11 unbinds every input and graphics output that aliases a new compute output.
             View* v = AsView(uav);
             UnbindSrvsOf(v->resource, v->range);
             UnbindGraphicsOutputsOf(*this, v->resource, v->range);
@@ -1751,35 +1751,35 @@ void STDMETHODCALLTYPE Context::CSSetUnorderedAccessViews(UINT start, UINT num, 
     }
 }
 
-void STDMETHODCALLTYPE Context::VSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) { GetRange(stages[u32(Stage::VS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::HSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) { GetRange(stages[u32(Stage::HS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::DSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) { GetRange(stages[u32(Stage::DS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::GSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) { GetRange(stages[u32(Stage::GS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::PSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) { GetRange(stages[u32(Stage::PS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::CSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) { GetRange(stages[u32(Stage::CS)].cb, kMaxCBs, start, num, buffers); }
+void STDMETHODCALLTYPE Context::VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::VS)].cb, kMaxCBs, start, num, buffers); }
+void STDMETHODCALLTYPE Context::HSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::HS)].cb, kMaxCBs, start, num, buffers); }
+void STDMETHODCALLTYPE Context::DSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::DS)].cb, kMaxCBs, start, num, buffers); }
+void STDMETHODCALLTYPE Context::GSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::GS)].cb, kMaxCBs, start, num, buffers); }
+void STDMETHODCALLTYPE Context::PSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::PS)].cb, kMaxCBs, start, num, buffers); }
+void STDMETHODCALLTYPE Context::CSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::CS)].cb, kMaxCBs, start, num, buffers); }
 
-void STDMETHODCALLTYPE Context::VSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) { GetRange(stages[u32(Stage::VS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::HSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) { GetRange(stages[u32(Stage::HS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::DSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) { GetRange(stages[u32(Stage::DS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::GSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) { GetRange(stages[u32(Stage::GS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::PSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) { GetRange(stages[u32(Stage::PS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::CSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) { GetRange(stages[u32(Stage::CS)].srv, kMaxSRVs, start, num, views); }
+void STDMETHODCALLTYPE Context::VSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::VS)].srv, kMaxSRVs, start, num, views); }
+void STDMETHODCALLTYPE Context::HSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::HS)].srv, kMaxSRVs, start, num, views); }
+void STDMETHODCALLTYPE Context::DSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::DS)].srv, kMaxSRVs, start, num, views); }
+void STDMETHODCALLTYPE Context::GSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::GS)].srv, kMaxSRVs, start, num, views); }
+void STDMETHODCALLTYPE Context::PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::PS)].srv, kMaxSRVs, start, num, views); }
+void STDMETHODCALLTYPE Context::CSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::CS)].srv, kMaxSRVs, start, num, views); }
 
-void STDMETHODCALLTYPE Context::VSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) { GetRange(stages[u32(Stage::VS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::HSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) { GetRange(stages[u32(Stage::HS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::DSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) { GetRange(stages[u32(Stage::DS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::GSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) { GetRange(stages[u32(Stage::GS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::PSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) { GetRange(stages[u32(Stage::PS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::CSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) { GetRange(stages[u32(Stage::CS)].samplers, kMaxSamplers, start, num, samplers); }
+void STDMETHODCALLTYPE Context::VSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::VS)].samplers, kMaxSamplers, start, num, samplers); }
+void STDMETHODCALLTYPE Context::HSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::HS)].samplers, kMaxSamplers, start, num, samplers); }
+void STDMETHODCALLTYPE Context::DSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::DS)].samplers, kMaxSamplers, start, num, samplers); }
+void STDMETHODCALLTYPE Context::GSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::GS)].samplers, kMaxSamplers, start, num, samplers); }
+void STDMETHODCALLTYPE Context::PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::PS)].samplers, kMaxSamplers, start, num, samplers); }
+void STDMETHODCALLTYPE Context::CSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::CS)].samplers, kMaxSamplers, start, num, samplers); }
 
-void STDMETHODCALLTYPE Context::VSGetShader(ID3D11VertexShader** shader, ID3D11ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::VS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::HSGetShader(ID3D11HullShader** shader, ID3D11ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::HS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::DSGetShader(ID3D11DomainShader** shader, ID3D11ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::DS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::GSGetShader(ID3D11GeometryShader** shader, ID3D11ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::GS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::PSGetShader(ID3D11PixelShader** shader, ID3D11ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::PS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::CSGetShader(ID3D11ComputeShader** shader, ID3D11ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::CS)], shader, numInst); }
+void STDMETHODCALLTYPE Context::VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::VS)], shader, numInst); }
+void STDMETHODCALLTYPE Context::HSGetShader(gvk::HullShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::HS)], shader, numInst); }
+void STDMETHODCALLTYPE Context::DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::DS)], shader, numInst); }
+void STDMETHODCALLTYPE Context::GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::GS)], shader, numInst); }
+void STDMETHODCALLTYPE Context::PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::PS)], shader, numInst); }
+void STDMETHODCALLTYPE Context::CSGetShader(gvk::ComputeShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::CS)], shader, numInst); }
 
-void STDMETHODCALLTYPE Context::CSGetUnorderedAccessViews(UINT start, UINT num, ID3D11UnorderedAccessView** uavs)
+void STDMETHODCALLTYPE Context::CSGetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView** uavs)
 {
     GetRange(csUavs, kMaxUAVs, start, num, uavs);
 }
@@ -1788,7 +1788,7 @@ void STDMETHODCALLTYPE Context::CSGetUnorderedAccessViews(UINT start, UINT num, 
 // Rasterizer
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::RSSetState(ID3D11RasterizerState* state)
+void STDMETHODCALLTYPE Context::RSSetState(gvk::RasterizerState* state)
 {
     if (state == rasterState)
         return;
@@ -1803,7 +1803,7 @@ void STDMETHODCALLTYPE Context::RSSetState(ID3D11RasterizerState* state)
         applied.pipelineDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::RSSetViewports(UINT num, const D3D11_VIEWPORT* newViewports)
+void STDMETHODCALLTYPE Context::RSSetViewports(UINT num, const gvk::Viewport* newViewports)
 {
     if (!newViewports)
         num = 0;
@@ -1812,15 +1812,15 @@ void STDMETHODCALLTYPE Context::RSSetViewports(UINT num, const D3D11_VIEWPORT* n
         Once("more viewports than the layer supports; clamped");
         num = kMaxViewports;
     }
-    if (num == numViewports && (!num || std::memcmp(viewports, newViewports, num * sizeof(D3D11_VIEWPORT)) == 0))
+    if (num == numViewports && (!num || std::memcmp(viewports, newViewports, num * sizeof(gvk::Viewport)) == 0))
         return;
     if (num)
-        std::memcpy(viewports, newViewports, num * sizeof(D3D11_VIEWPORT));
+        std::memcpy(viewports, newViewports, num * sizeof(gvk::Viewport));
     numViewports = num;
     applied.viewportDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::RSSetScissorRects(UINT num, const D3D11_RECT* rects)
+void STDMETHODCALLTYPE Context::RSSetScissorRects(UINT num, const gvk::Rect* rects)
 {
     if (!rects)
         num = 0;
@@ -1829,41 +1829,41 @@ void STDMETHODCALLTYPE Context::RSSetScissorRects(UINT num, const D3D11_RECT* re
         Once("more scissor rects than the layer supports; clamped");
         num = kMaxViewports;
     }
-    if (num == numScissors && (!num || std::memcmp(scissors, rects, num * sizeof(D3D11_RECT)) == 0))
+    if (num == numScissors && (!num || std::memcmp(scissors, rects, num * sizeof(gvk::Rect)) == 0))
         return;
     if (num)
-        std::memcpy(scissors, rects, num * sizeof(D3D11_RECT));
+        std::memcpy(scissors, rects, num * sizeof(gvk::Rect));
     numScissors = num;
     applied.viewportDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::RSGetState(ID3D11RasterizerState** state)
+void STDMETHODCALLTYPE Context::RSGetState(gvk::RasterizerState** state)
 {
     GetInterface(rasterState, state);
 }
 
-void STDMETHODCALLTYPE Context::RSGetViewports(UINT* num, D3D11_VIEWPORT* outViewports)
+void STDMETHODCALLTYPE Context::RSGetViewports(UINT* num, gvk::Viewport* outViewports)
 {
     if (!num)
         return;
     if (outViewports)
     {
         for (UINT i = 0; i < *num; ++i)
-            outViewports[i] = i < numViewports ? viewports[i] : D3D11_VIEWPORT{};
+            outViewports[i] = i < numViewports ? viewports[i] : gvk::Viewport{};
         *num = (std::min)(*num, numViewports);
     }
     else
         *num = numViewports;
 }
 
-void STDMETHODCALLTYPE Context::RSGetScissorRects(UINT* num, D3D11_RECT* rects)
+void STDMETHODCALLTYPE Context::RSGetScissorRects(UINT* num, gvk::Rect* rects)
 {
     if (!num)
         return;
     if (rects)
     {
         for (UINT i = 0; i < *num; ++i)
-            rects[i] = i < numScissors ? scissors[i] : D3D11_RECT{};
+            rects[i] = i < numScissors ? scissors[i] : gvk::Rect{};
         *num = (std::min)(*num, numScissors);
     }
     else
@@ -1876,7 +1876,7 @@ void STDMETHODCALLTYPE Context::RSGetScissorRects(UINT* num, D3D11_RECT* rects)
 
 namespace
 {
-void BindTargets(Context& c, UINT num, ID3D11RenderTargetView* const* newRtvs, ID3D11DepthStencilView* newDsv, bool& changedOut)
+void BindTargets(Context& c, UINT num, gvk::RenderTargetView* const* newRtvs, gvk::DepthStencilView* newDsv, bool& changedOut)
 {
     if (num > kMaxRTVs)
     {
@@ -1886,7 +1886,7 @@ void BindTargets(Context& c, UINT num, ID3D11RenderTargetView* const* newRtvs, I
     bool changed = false;
     for (u32 i = 0; i < kMaxRTVs; ++i)
     {
-        ID3D11RenderTargetView* rtv = i < num && newRtvs ? newRtvs[i] : nullptr;
+        gvk::RenderTargetView* rtv = i < num && newRtvs ? newRtvs[i] : nullptr;
         if (!Assign(c.rtvs[i], rtv))
             continue;
         changed = true;
@@ -1913,7 +1913,7 @@ void BindTargets(Context& c, UINT num, ID3D11RenderTargetView* const* newRtvs, I
 }
 } // namespace
 
-void STDMETHODCALLTYPE Context::OMSetRenderTargets(UINT num, ID3D11RenderTargetView* const* newRtvs, ID3D11DepthStencilView* newDsv)
+void STDMETHODCALLTYPE Context::OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* newRtvs, gvk::DepthStencilView* newDsv)
 {
     bool changed = false;
     BindTargets(*this, num, newRtvs, newDsv, changed);
@@ -1927,16 +1927,16 @@ void STDMETHODCALLTYPE Context::OMSetRenderTargets(UINT num, ID3D11RenderTargetV
     applied.multisampleDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::OMSetRenderTargetsAndUnorderedAccessViews(UINT newNumRTVs, ID3D11RenderTargetView* const* newRtvs,
-    ID3D11DepthStencilView* newDsv, UINT uavStart, UINT numUAVs, ID3D11UnorderedAccessView* const* uavs, const UINT* counts)
+void STDMETHODCALLTYPE Context::OMSetRenderTargetsAndUnorderedAccessViews(UINT newNumRTVs, gvk::RenderTargetView* const* newRtvs,
+    gvk::DepthStencilView* newDsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView* const* uavs, const UINT* counts)
 {
-    if (newNumRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)
+    if (newNumRTVs != gvk::KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)
         OMSetRenderTargets(newNumRTVs, newRtvs, newDsv);
-    if (numUAVs == D3D11_KEEP_UNORDERED_ACCESS_VIEWS)
+    if (numUAVs == gvk::KEEP_UNORDERED_ACCESS_VIEWS)
         return;
     (void)counts;
     // The call replaces the whole UAV set: slots outside [uavStart, uavStart + numUAVs) are unbound.
-    ID3D11UnorderedAccessView* next[kMaxUAVs]{};
+    gvk::UnorderedAccessView* next[kMaxUAVs]{};
     UINT first = uavStart, count = numUAVs;
     if (ClampRange(first, count, kMaxUAVs, "OM unordered access"))
     {
@@ -1958,7 +1958,7 @@ void STDMETHODCALLTYPE Context::OMSetRenderTargetsAndUnorderedAccessViews(UINT n
     }
 }
 
-void STDMETHODCALLTYPE Context::OMSetBlendState(ID3D11BlendState* state, const FLOAT factor[4], UINT mask)
+void STDMETHODCALLTYPE Context::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT mask)
 {
     if (Assign(blendState, state))
     {
@@ -1983,7 +1983,7 @@ void STDMETHODCALLTYPE Context::OMSetBlendState(ID3D11BlendState* state, const F
     }
 }
 
-void STDMETHODCALLTYPE Context::OMSetDepthStencilState(ID3D11DepthStencilState* state, UINT ref)
+void STDMETHODCALLTYPE Context::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT ref)
 {
     if (Assign(depthState, state))
         applied.depthDirty = true;
@@ -1994,21 +1994,21 @@ void STDMETHODCALLTYPE Context::OMSetDepthStencilState(ID3D11DepthStencilState* 
     }
 }
 
-void STDMETHODCALLTYPE Context::OMGetRenderTargets(UINT num, ID3D11RenderTargetView** outRtvs, ID3D11DepthStencilView** outDsv)
+void STDMETHODCALLTYPE Context::OMGetRenderTargets(UINT num, gvk::RenderTargetView** outRtvs, gvk::DepthStencilView** outDsv)
 {
     GetRange(rtvs, kMaxRTVs, 0, num, outRtvs);
     GetInterface(dsv, outDsv);
 }
 
-void STDMETHODCALLTYPE Context::OMGetRenderTargetsAndUnorderedAccessViews(UINT num, ID3D11RenderTargetView** outRtvs,
-    ID3D11DepthStencilView** outDsv, UINT uavStart, UINT numUAVs, ID3D11UnorderedAccessView** uavs)
+void STDMETHODCALLTYPE Context::OMGetRenderTargetsAndUnorderedAccessViews(UINT num, gvk::RenderTargetView** outRtvs,
+    gvk::DepthStencilView** outDsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView** uavs)
 {
     GetRange(rtvs, kMaxRTVs, 0, num, outRtvs);
     GetInterface(dsv, outDsv);
     GetRange(psUavs, kMaxUAVs, uavStart, numUAVs, uavs);
 }
 
-void STDMETHODCALLTYPE Context::OMGetBlendState(ID3D11BlendState** state, FLOAT factor[4], UINT* mask)
+void STDMETHODCALLTYPE Context::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* mask)
 {
     GetInterface(blendState, state);
     if (factor)
@@ -2017,7 +2017,7 @@ void STDMETHODCALLTYPE Context::OMGetBlendState(ID3D11BlendState** state, FLOAT 
         *mask = sampleMask;
 }
 
-void STDMETHODCALLTYPE Context::OMGetDepthStencilState(ID3D11DepthStencilState** state, UINT* ref)
+void STDMETHODCALLTYPE Context::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* ref)
 {
     GetInterface(depthState, state);
     if (ref)
@@ -2028,7 +2028,7 @@ void STDMETHODCALLTYPE Context::OMGetDepthStencilState(ID3D11DepthStencilState**
 // Stream output, predication, context type
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::SOSetTargets(UINT num, ID3D11Buffer* const* targets, const UINT*)
+void STDMETHODCALLTYPE Context::SOSetTargets(UINT num, gvk::Buffer* const* targets, const UINT*)
 {
     if (!targets)
         return;
@@ -2042,7 +2042,7 @@ void STDMETHODCALLTYPE Context::SOSetTargets(UINT num, ID3D11Buffer* const* targ
     }
 }
 
-void STDMETHODCALLTYPE Context::SOGetTargets(UINT num, ID3D11Buffer** targets)
+void STDMETHODCALLTYPE Context::SOGetTargets(UINT num, gvk::Buffer** targets)
 {
     if (!targets)
         return;
@@ -2050,13 +2050,13 @@ void STDMETHODCALLTYPE Context::SOGetTargets(UINT num, ID3D11Buffer** targets)
         targets[i] = nullptr;
 }
 
-void STDMETHODCALLTYPE Context::SetPredication(ID3D11Predicate* predicate, BOOL)
+void STDMETHODCALLTYPE Context::SetPredication(gvk::Predicate* predicate, BOOL)
 {
     if (predicate)
         Once("predication is not supported; draws run unconditionally");
 }
 
-void STDMETHODCALLTYPE Context::GetPredication(ID3D11Predicate** predicate, BOOL* value)
+void STDMETHODCALLTYPE Context::GetPredication(gvk::Predicate** predicate, BOOL* value)
 {
     if (predicate)
         *predicate = nullptr;
@@ -2064,17 +2064,17 @@ void STDMETHODCALLTYPE Context::GetPredication(ID3D11Predicate** predicate, BOOL
         *value = FALSE;
 }
 
-D3D11_DEVICE_CONTEXT_TYPE STDMETHODCALLTYPE Context::GetType()
+gvk::DeviceContextType STDMETHODCALLTYPE Context::GetType()
 {
-    return m_deferred ? D3D11_DEVICE_CONTEXT_DEFERRED : D3D11_DEVICE_CONTEXT_IMMEDIATE;
+    return m_deferred ? gvk::DEVICE_CONTEXT_DEFERRED : gvk::DEVICE_CONTEXT_IMMEDIATE;
 }
 
-void STDMETHODCALLTYPE Context::SetResourceMinLOD(ID3D11Resource*, FLOAT)
+void STDMETHODCALLTYPE Context::SetResourceMinLOD(gvk::Resource*, FLOAT)
 {
     Once("SetResourceMinLOD is not supported; ignored");
 }
 
-FLOAT STDMETHODCALLTYPE Context::GetResourceMinLOD(ID3D11Resource*)
+FLOAT STDMETHODCALLTYPE Context::GetResourceMinLOD(gvk::Resource*)
 {
     return 0.f;
 }

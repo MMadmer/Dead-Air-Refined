@@ -34,27 +34,27 @@ void CRenderTarget::phase_smaa(bool copy_back)
 
     // Pass 1: edge detection. Both working targets are cleared every frame - the shaders
     // discard on "nothing to do", which would otherwise keep last frame's bytes.
-    u_setrt(RCache, rt_smaa_edges, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+    u_setrt(RCache, rt_smaa_edges, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.ClearRT(rt_smaa_edges, {});
     fullscreen_quad();
     RCache.set_Element(s_smaa->E[0]);
     RCache.set_Geometry(g_combine);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
     // Pass 2: blending weight calculation
-    u_setrt(RCache, rt_smaa_blend, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+    u_setrt(RCache, rt_smaa_blend, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.ClearRT(rt_smaa_blend, {});
     fullscreen_quad();
     RCache.set_Element(s_smaa->E[1]);
     RCache.set_Geometry(g_combine);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
     // Pass 3: neighbourhood blending, resolved back into the frame like phase_fxaa
     u_setrt(RCache, rt_Generic, nullptr, nullptr, rt_Render_Depth);
     fullscreen_quad();
     RCache.set_Element(s_smaa->E[2]);
     RCache.set_Geometry(g_combine);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     if (copy_back)
         HW.get_context(RCache.context_id)->CopyResource(rt_Generic_0->pSurface, rt_Generic->pSurface);
 }

@@ -26,7 +26,7 @@ void da_upscale_quad(CBackend& cmd_list, ref_geom& geom, ShaderElement* element)
 
     cmd_list.set_Element(element);
     cmd_list.set_Geometry(geom);
-    cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 } // namespace
 
@@ -54,7 +54,7 @@ void CRenderTarget::phase_reactive()
 {
     PIX_EVENT(phase_reactive);
 
-    u_setrt(RCache, rt_Reactive, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+    u_setrt(RCache, rt_Reactive, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.SetViewport({ 0.f, 0.f, float(rt_Reactive->dwWidth), float(rt_Reactive->dwHeight), 0.f, 1.f });
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
@@ -65,7 +65,7 @@ void CRenderTarget::phase_upscale_identity()
 {
     PIX_EVENT(phase_upscale_identity);
 
-    u_setrt(RCache, rt_Upscaled, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+    u_setrt(RCache, rt_Upscaled, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.SetViewport({ 0.f, 0.f, float(rt_Upscaled->dwWidth), float(rt_Upscaled->dwHeight), 0.f, 1.f });
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
@@ -98,13 +98,13 @@ void CRenderTarget::phase_upscale()
     if (!upscaler)
         return;
 
-    // The SDKs read the scene targets as resources: nothing of theirs may stay bound (D3D11
+    // The SDKs read the scene targets as resources: nothing of theirs may stay bound (Direct3D 11
     // hands a bound target to a shader as zeros).
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, nullptr, nullptr, nullptr,
-        static_cast<ID3DDepthStencilView*>(nullptr));
+        static_cast<gvk::DepthStencilView*>(nullptr));
 
     // Only vectors the G-buffer wrote this frame: stale ones would drag the history astray.
-    ID3DBaseTexture* velocity = velocity_ready() && t_velocity ? t_velocity->surface_get() : nullptr;
+    gvk::Resource* velocity = velocity_ready() && t_velocity ? t_velocity->surface_get() : nullptr;
 
     UpscaleFrame frame;
     frame.color = rt_Generic_0->pSurface;

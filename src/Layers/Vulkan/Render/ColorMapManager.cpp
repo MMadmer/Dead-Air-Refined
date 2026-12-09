@@ -28,7 +28,7 @@ void ColorMapManager::UpdateTexture(const shared_str& strTexName, int iTex)
         if (I != m_TexCache.end())
         {
 
-            ID3DBaseTexture* e0 = I->second->surface_get();
+            gvk::Resource* e0 = I->second->surface_get();
             m_CMap[iTex]->surface_set(e0);
             _RELEASE(e0);
         }
@@ -39,7 +39,7 @@ void ColorMapManager::UpdateTexture(const shared_str& strTexName, int iTex)
 
             m_TexCache.emplace(strTexName, tmp);
 
-            ID3DBaseTexture* e0 = tmp->surface_get();
+            gvk::Resource* e0 = tmp->surface_get();
             m_CMap[iTex]->surface_set(e0);
             _RELEASE(e0);
         }

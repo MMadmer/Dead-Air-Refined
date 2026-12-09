@@ -20,17 +20,17 @@ u32 GetDeclLength(const VertexElement* decl)
     return static_cast<u32>(::FVF::GetDeclLength(decl));
 }
 
-static HRESULT CreateBuffer(ID3DBuffer** ppBuffer, const void* pData, u32 dataSize,
-    bool bDynamic, D3D_BIND_FLAG bufferType)
+static HRESULT CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, u32 dataSize,
+    bool bDynamic, gvk::BindFlag bufferType)
 {
-    D3D_BUFFER_DESC desc;
+    gvk::BufferDesc desc;
     desc.ByteWidth      = dataSize;
-    desc.Usage          = bDynamic ? D3D_USAGE_DYNAMIC : D3D_USAGE_DEFAULT;
+    desc.Usage          = bDynamic ? gvk::USAGE_DYNAMIC : gvk::USAGE_DEFAULT;
     desc.BindFlags      = bufferType;
-    desc.CPUAccessFlags = bDynamic ? D3D_CPU_ACCESS_WRITE : 0;
+    desc.CPUAccessFlags = bDynamic ? gvk::CPU_ACCESS_WRITE : 0;
     desc.MiscFlags      = 0;
 
-    D3D_SUBRESOURCE_DATA subData;
+    gvk::SubresourceData subData;
     subData.pSysMem = pData;
 
     HRESULT res = HW.pDevice->CreateBuffer(
@@ -43,17 +43,17 @@ static HRESULT CreateBuffer(ID3DBuffer** ppBuffer, const void* pData, u32 dataSi
 
 static inline HRESULT CreateVertexBuffer(VertexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
 {
-    return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, D3D_BIND_VERTEX_BUFFER);
+    return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, gvk::BIND_VERTEX_BUFFER);
 }
 
 static inline HRESULT CreateIndexBuffer(IndexBufferHandle* ppBuffer, const void* pData, u32 dataSize, bool bDynamic)
 {
-    return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, D3D_BIND_INDEX_BUFFER);
+    return CreateBuffer(ppBuffer, pData, dataSize, bDynamic, gvk::BIND_INDEX_BUFFER);
 }
 
 static inline HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 dataSize)
 {
-    return CreateBuffer(ppBuffer, nullptr, dataSize, true, D3D_BIND_CONSTANT_BUFFER);
+    return CreateBuffer(ppBuffer, nullptr, dataSize, true, gvk::BIND_CONSTANT_BUFFER);
 }
 
 namespace BufferUtils
@@ -67,33 +67,33 @@ HRESULT CreateConstantBuffer(ConstantBufferHandle* ppBuffer, u32 DataSize)
 
 struct VertexFormatPairs
 {
-    D3DDECLTYPE m_dx9FMT;
-    DXGI_FORMAT m_dx11FMT;
+    gvk::DeclType m_dx9FMT;
+    gvk::Format m_dx11FMT;
 };
 
-VertexFormatPairs VertexFormatList[] = {{D3DDECLTYPE_FLOAT1, DXGI_FORMAT_R32_FLOAT},
-    {D3DDECLTYPE_FLOAT2, DXGI_FORMAT_R32G32_FLOAT}, {D3DDECLTYPE_FLOAT3, DXGI_FORMAT_R32G32B32_FLOAT},
-    {D3DDECLTYPE_FLOAT4, DXGI_FORMAT_R32G32B32A32_FLOAT},
-    {D3DDECLTYPE_D3DCOLOR,
-        DXGI_FORMAT_R8G8B8A8_UNORM}, // Warning. Explicit RGB component swizzling is nesessary	//	Not available
-    {D3DDECLTYPE_UBYTE4, DXGI_FORMAT_R8G8B8A8_UINT}, // Note: Shader gets UINT values, but if Direct3D 9 style integral
+VertexFormatPairs VertexFormatList[] = {{gvk::DECLTYPE_FLOAT1, gvk::FORMAT_R32_FLOAT},
+    {gvk::DECLTYPE_FLOAT2, gvk::FORMAT_R32G32_FLOAT}, {gvk::DECLTYPE_FLOAT3, gvk::FORMAT_R32G32B32_FLOAT},
+    {gvk::DECLTYPE_FLOAT4, gvk::FORMAT_R32G32B32A32_FLOAT},
+    {gvk::DECLTYPE_COLOR,
+        gvk::FORMAT_R8G8B8A8_UNORM}, // Warning. Explicit RGB component swizzling is nesessary	//	Not available
+    {gvk::DECLTYPE_UBYTE4, gvk::FORMAT_R8G8B8A8_UINT}, // Note: Shader gets UINT values, but if Direct3D 9 style integral
     // floats are needed (0.0f, 1.0f... 255.f), UINT can just be converted
     // to float32 in shader.
-    {D3DDECLTYPE_SHORT2,
-        DXGI_FORMAT_R16G16_SINT}, // Note: Shader gets SINT values, but if Direct3D 9 style integral floats
+    {gvk::DECLTYPE_SHORT2,
+        gvk::FORMAT_R16G16_SINT}, // Note: Shader gets SINT values, but if Direct3D 9 style integral floats
     // are needed, SINT can just be converted to float32 in shader.
-    {D3DDECLTYPE_SHORT4,
-        DXGI_FORMAT_R16G16B16A16_SINT}, // Note: Shader gets SINT values, but if Direct3D 9 style integral
+    {gvk::DECLTYPE_SHORT4,
+        gvk::FORMAT_R16G16B16A16_SINT}, // Note: Shader gets SINT values, but if Direct3D 9 style integral
     // floats are needed, SINT can just be converted to float32 in
     // shader.
-    {D3DDECLTYPE_UBYTE4N, DXGI_FORMAT_R8G8B8A8_UNORM},
-    {D3DDECLTYPE_SHORT2N, DXGI_FORMAT_R16G16_SNORM}, {D3DDECLTYPE_SHORT4N, DXGI_FORMAT_R16G16B16A16_SNORM},
-    {D3DDECLTYPE_USHORT2N, DXGI_FORMAT_R16G16_UNORM}, {D3DDECLTYPE_USHORT4N, DXGI_FORMAT_R16G16B16A16_UNORM},
-    // D3DDECLTYPE_UDEC3 Not available
-    // D3DDECLTYPE_DEC3N Not available
-    {D3DDECLTYPE_FLOAT16_2, DXGI_FORMAT_R16G16_FLOAT}, {D3DDECLTYPE_FLOAT16_4, DXGI_FORMAT_R16G16B16A16_FLOAT}};
+    {gvk::DECLTYPE_UBYTE4N, gvk::FORMAT_R8G8B8A8_UNORM},
+    {gvk::DECLTYPE_SHORT2N, gvk::FORMAT_R16G16_SNORM}, {gvk::DECLTYPE_SHORT4N, gvk::FORMAT_R16G16B16A16_SNORM},
+    {gvk::DECLTYPE_USHORT2N, gvk::FORMAT_R16G16_UNORM}, {gvk::DECLTYPE_USHORT4N, gvk::FORMAT_R16G16B16A16_UNORM},
+    // gvk::DECLTYPE_UDEC3 Not available
+    // gvk::DECLTYPE_DEC3N Not available
+    {gvk::DECLTYPE_FLOAT16_2, gvk::FORMAT_R16G16_FLOAT}, {gvk::DECLTYPE_FLOAT16_4, gvk::FORMAT_R16G16B16A16_FLOAT}};
 
-DXGI_FORMAT ConvertVertexFormat(D3DDECLTYPE dx9FMT)
+gvk::Format ConvertVertexFormat(gvk::DeclType dx9FMT)
 {
     size_t arrayLength = sizeof(VertexFormatList) / sizeof(VertexFormatList[0]);
     for (size_t i = 0; i < arrayLength; ++i)
@@ -103,33 +103,33 @@ DXGI_FORMAT ConvertVertexFormat(D3DDECLTYPE dx9FMT)
     }
 
     VERIFY(!"ConvertVertexFormat didn't find appropriate dx11 vertex format!");
-    return DXGI_FORMAT_UNKNOWN;
+    return gvk::FORMAT_UNKNOWN;
 }
 
 struct VertexSemanticPairs
 {
-    D3DDECLUSAGE m_dx9Semantic;
+    gvk::DeclUsage m_dx9Semantic;
     LPCSTR m_dx11Semantic;
 };
 
 VertexSemanticPairs VertexSemanticList[] = {
-    {D3DDECLUSAGE_POSITION, "POSITION"}, //	0
-    {D3DDECLUSAGE_BLENDWEIGHT, "BLENDWEIGHT"}, // 1
-    {D3DDECLUSAGE_BLENDINDICES, "BLENDINDICES"}, // 2
-    {D3DDECLUSAGE_NORMAL, "NORMAL"}, // 3
-    {D3DDECLUSAGE_PSIZE, "PSIZE"}, // 4
-    {D3DDECLUSAGE_TEXCOORD, "TEXCOORD"}, // 5
-    {D3DDECLUSAGE_TANGENT, "TANGENT"}, // 6
-    {D3DDECLUSAGE_BINORMAL, "BINORMAL"}, // 7
-    // D3DDECLUSAGE_TESSFACTOR,    // 8
-    {D3DDECLUSAGE_POSITIONT, "POSITIONT"}, // 9
-    {D3DDECLUSAGE_COLOR, "COLOR"}, // 10
-    // D3DDECLUSAGE_FOG,           // 11
-    // D3DDECLUSAGE_DEPTH,         // 12
-    // D3DDECLUSAGE_SAMPLE,        // 13
+    {gvk::DECLUSAGE_POSITION, "POSITION"}, //	0
+    {gvk::DECLUSAGE_BLENDWEIGHT, "BLENDWEIGHT"}, // 1
+    {gvk::DECLUSAGE_BLENDINDICES, "BLENDINDICES"}, // 2
+    {gvk::DECLUSAGE_NORMAL, "NORMAL"}, // 3
+    {gvk::DECLUSAGE_PSIZE, "PSIZE"}, // 4
+    {gvk::DECLUSAGE_TEXCOORD, "TEXCOORD"}, // 5
+    {gvk::DECLUSAGE_TANGENT, "TANGENT"}, // 6
+    {gvk::DECLUSAGE_BINORMAL, "BINORMAL"}, // 7
+    // gvk::DECLUSAGE_TESSFACTOR,    // 8
+    {gvk::DECLUSAGE_POSITIONT, "POSITIONT"}, // 9
+    {gvk::DECLUSAGE_COLOR, "COLOR"}, // 10
+    // gvk::DECLUSAGE_FOG,           // 11
+    // gvk::DECLUSAGE_DEPTH,         // 12
+    // gvk::DECLUSAGE_SAMPLE,        // 13
 };
 
-LPCSTR ConvertSemantic(D3DDECLUSAGE Semantic)
+LPCSTR ConvertSemantic(gvk::DeclUsage Semantic)
 {
     size_t arrayLength = sizeof(VertexSemanticList) / sizeof(VertexSemanticList[0]);
     for (size_t i = 0; i < arrayLength; ++i)
@@ -142,22 +142,22 @@ LPCSTR ConvertSemantic(D3DDECLUSAGE Semantic)
     return 0;
 }
 
-void ConvertVertexDeclaration(const xr_vector<D3DVERTEXELEMENT9>& declIn, xr_vector<D3D_INPUT_ELEMENT_DESC>& declOut)
+void ConvertVertexDeclaration(const xr_vector<gvk::VertexElement>& declIn, xr_vector<gvk::InputElementDesc>& declOut)
 {
     s32 iDeclSize = declIn.size() - 1;
     declOut.resize(iDeclSize + 1);
 
     for (s32 i = 0; i < iDeclSize; ++i)
     {
-        const D3DVERTEXELEMENT9& descIn = declIn[i];
-        D3D_INPUT_ELEMENT_DESC& descOut = declOut[i];
+        const gvk::VertexElement& descIn = declIn[i];
+        gvk::InputElementDesc& descOut = declOut[i];
 
-        descOut.SemanticName = ConvertSemantic((D3DDECLUSAGE)descIn.Usage);
+        descOut.SemanticName = ConvertSemantic((gvk::DeclUsage)descIn.Usage);
         descOut.SemanticIndex = descIn.UsageIndex;
-        descOut.Format = ConvertVertexFormat((D3DDECLTYPE)descIn.Type);
+        descOut.Format = ConvertVertexFormat((gvk::DeclType)descIn.Type);
         descOut.InputSlot = descIn.Stream;
         descOut.AlignedByteOffset = descIn.Offset;
-        descOut.InputSlotClass = D3D_INPUT_PER_VERTEX_DATA;
+        descOut.InputSlotClass = gvk::INPUT_PER_VERTEX_DATA;
         descOut.InstanceDataStepRate = 0;
     }
 
@@ -260,7 +260,7 @@ size_t VertexStagingBuffer::GetVideoMemoryUsage() const
 {
     if (m_DeviceBuffer)
     {
-        D3D_BUFFER_DESC desc;
+        gvk::BufferDesc desc;
         m_DeviceBuffer->GetDesc(&desc);
         return desc.ByteWidth;
     }
@@ -363,7 +363,7 @@ size_t IndexStagingBuffer::GetVideoMemoryUsage() const
 {
     if (m_DeviceBuffer)
     {
-        D3D_BUFFER_DESC desc;
+        gvk::BufferDesc desc;
         m_DeviceBuffer->GetDesc(&desc);
         return desc.ByteWidth;
     }
@@ -398,9 +398,9 @@ void* VertexStreamBuffer::Map(size_t offset, size_t /*size*/, bool flush /*= fal
 {
     VERIFY(m_DeviceBuffer);
 
-    const auto flag = flush ? D3D_MAP_WRITE_DISCARD : D3D_MAP_WRITE_NO_OVERWRITE;
+    const auto flag = flush ? gvk::MAP_WRITE_DISCARD : gvk::MAP_WRITE_NO_OVERWRITE;
 
-    D3D11_MAPPED_SUBRESOURCE MappedSubRes;
+    gvk::MappedSubresource MappedSubRes;
     HW.get_context(CHW::IMM_CTX_ID)->Map(m_DeviceBuffer, 0, flag, 0, &MappedSubRes); // TODO: proper context id + check for flush & imm
 
     u8* pData = static_cast<u8*>(MappedSubRes.pData);
@@ -447,9 +447,9 @@ void* IndexStreamBuffer::Map(size_t offset, size_t /*size*/, bool flush /*= fals
 {
     VERIFY(m_DeviceBuffer);
 
-    const auto flag = flush ? D3D_MAP_WRITE_DISCARD : D3D_MAP_WRITE_NO_OVERWRITE;
+    const auto flag = flush ? gvk::MAP_WRITE_DISCARD : gvk::MAP_WRITE_NO_OVERWRITE;
 
-    D3D11_MAPPED_SUBRESOURCE MappedSubRes;
+    gvk::MappedSubresource MappedSubRes;
     HW.get_context(CHW::IMM_CTX_ID)->Map(m_DeviceBuffer, 0, flag, 0, &MappedSubRes); // TODO: see above comms for vertex
 
     u8* pData = static_cast<u8*>(MappedSubRes.pData);

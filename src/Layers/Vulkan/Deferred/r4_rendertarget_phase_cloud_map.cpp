@@ -35,7 +35,7 @@ void CRenderTarget::phase_cloud_map()
     g_da_cloud_map_center_x = floorf(eye.x / texel) * texel;
     g_da_cloud_map_center_z = floorf(eye.z / texel) * texel;
 
-    u_setrt(RCache, rt_cloud_map, nullptr, nullptr, (ID3DDepthStencilView*)nullptr);
+    u_setrt(RCache, rt_cloud_map, nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
     // u_setrt binds the target but leaves the viewport alone (the stock passes set their own);
     // without this the quad rasterizes at screen size and only its top-left lands in the target.
     RCache.SetViewport({ 0.f, 0.f, float(rt_cloud_map->dwWidth), float(rt_cloud_map->dwHeight), 0.f, 1.f });
@@ -54,7 +54,7 @@ void CRenderTarget::phase_cloud_map()
 
     RCache.set_Element(s_cloud_map->E[0]);
     RCache.set_Geometry(g_combine);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
     // Back to the device-sized viewport for whatever renders next.
     u_setrt_scene_base(RCache);
@@ -72,15 +72,15 @@ void CRenderTarget::phase_cloud_map()
         {
             if (tex)
                 continue;
-            D3D11_TEXTURE2D_DESC desc{};
+            gvk::Texture2DDesc desc{};
             desc.Width = 1;
             desc.Height = 1;
             desc.MipLevels = 1;
             desc.ArraySize = 1;
-            desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+            desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
             desc.SampleDesc.Count = 1;
-            desc.Usage = D3D11_USAGE_STAGING;
-            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            desc.Usage = gvk::USAGE_STAGING;
+            desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
             HW.pDevice->CreateTexture2D(&desc, nullptr, &tex);
         }
         static u32 slot = 0;
@@ -95,11 +95,11 @@ void CRenderTarget::phase_cloud_map()
             {
                 const u32 px = std::min<u32>(u32(ux * float(rt_cloud_map->dwWidth)), rt_cloud_map->dwWidth - 1);
                 const u32 py = std::min<u32>(u32(uz * float(rt_cloud_map->dwHeight)), rt_cloud_map->dwHeight - 1);
-                const D3D11_BOX box{px, py, 0, px + 1, py + 1, 1};
+                const gvk::Box box{px, py, 0, px + 1, py + 1, 1};
                 ctx->CopySubresourceRegion(cloud_readback[slot], 0, 0, 0, 0, rt_cloud_map->pSurface, 0, &box);
                 // The other slot holds last frame's texel: read it without waiting.
-                D3D11_MAPPED_SUBRESOURCE mapped{};
-                if (SUCCEEDED(ctx->Map(cloud_readback[slot ^ 1], 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped)))
+                gvk::MappedSubresource mapped{};
+                if (SUCCEEDED(ctx->Map(cloud_readback[slot ^ 1], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
                 {
                     const u8 a = static_cast<const u8*>(mapped.pData)[3];
                     ctx->Unmap(cloud_readback[slot ^ 1], 0);
@@ -158,7 +158,7 @@ void CRenderTarget::dump_cloud_map()
     {
         DirectX::ScratchImage march, converted;
         if (SUCCEEDED(DirectX::CaptureTexture(HW.pDevice, HW.get_context(CHW::IMM_CTX_ID), rt_clouds[0]->pSurface, march)) &&
-            SUCCEEDED(DirectX::Convert(*march.GetImage(0, 0, 0), DXGI_FORMAT_B8G8R8X8_UNORM, DirectX::TEX_FILTER_DEFAULT, 0.f, converted)))
+            SUCCEEDED(DirectX::Convert(*march.GetImage(0, 0, 0), gvk::FORMAT_B8G8R8X8_UNORM, DirectX::TEX_FILTER_DEFAULT, 0.f, converted)))
         {
             static u32 dump_index = 0; string64 dump_name; xr_sprintf(dump_name, "cloud_march_%u.png", dump_index++); FS.update_path(path, "$screenshots$", dump_name);
             if (!dump_name_of(path, wpath))
@@ -173,7 +173,7 @@ void CRenderTarget::dump_cloud_map()
                     for (size_t x = 0; x < w; ++x)
                         out[x] = DirectX::XMVectorSetW(DirectX::XMVectorSplatW(in[x]), 1.f);
                 }, tgrey);
-            if (SUCCEEDED(hr3) && SUCCEEDED(DirectX::Convert(*tgrey.GetImage(0, 0, 0), DXGI_FORMAT_B8G8R8X8_UNORM, DirectX::TEX_FILTER_DEFAULT, 0.f, tconv)))
+            if (SUCCEEDED(hr3) && SUCCEEDED(DirectX::Convert(*tgrey.GetImage(0, 0, 0), gvk::FORMAT_B8G8R8X8_UNORM, DirectX::TEX_FILTER_DEFAULT, 0.f, tconv)))
             {
                 xr_sprintf(dump_name, "cloud_march_t_%u.png", dump_index - 1);
                 FS.update_path(path, "$screenshots$", dump_name);

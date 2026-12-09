@@ -6,7 +6,7 @@
 #include "stdafx.h"
 
 #include "da_ffx_vk.h"
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 #include "da_streamline.h"
 
 namespace xray::render::RENDER_NAMESPACE

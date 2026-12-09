@@ -146,22 +146,22 @@ public:
     {
         IBlender::Compile(C);
         const bool packed = RImplementation.o.gbuffer_opt;
-        constexpr u32 all = D3D_COLOR_WRITE_ENABLE_ALL;
+        constexpr u32 all = gvk::COLOR_WRITE_ENABLE_ALL;
         switch (C.iElement)
         {
         case 0:
             C.r_Pass("da_snow_grid", "da_snow_grid", false, TRUE, TRUE);
-            C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
-            C.r_CullMode(D3DCULL_NONE);
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
             // Targets: packed = position, albedo, velocity; plain = position, normal, albedo. The albedo
             // under the grid stays for the layer's thin-snow see-through. Per-target masks need independent
             // blend: without it every target takes target 0's mask.
             C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE, all);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE1, packed ? 0u : all);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE2, packed ? all : 0u);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE3, 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE, all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, packed ? 0u : all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, packed ? all : 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_dx11Texture("s_da_snow_fine", k_name_fine);
             C.r_dx11Texture("s_da_snow_level", k_name_level);
             C.r_dx11Texture("s_da_sn_base", k_name_base);
@@ -176,27 +176,27 @@ public:
         case 1:
             // The albedo under the sky pixels, before the grid can cover any of them.
             C.r_Pass("da_fullscreen", "da_snow_skyfill", false, FALSE, FALSE);
-            C.r_Stencil(TRUE, D3DCMP_EQUAL, 0xff, 0x00, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP);
+            C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0xff, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x00);
-            C.r_CullMode(D3DCULL_NONE);
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
             C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE, 0u);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE1, packed ? all : 0u);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE2, packed ? 0u : all);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE3, 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE, 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, packed ? all : 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, packed ? 0u : all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_End();
             break;
         case 2:
             // The snow shells (da_ground.cpp): written like the grid, the albedo under them kept.
             C.r_Pass("da_snow_shell", "da_snow_shell", false, TRUE, TRUE);
-            C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
-            C.r_CullMode(D3DCULL_NONE);
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
             C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE, all);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE1, packed ? 0u : all);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE2, packed ? all : 0u);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE3, 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE, all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, packed ? 0u : all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, packed ? all : 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_dx11Texture("s_da_sn_factors", k_name_factors);
             C.r_dx11Texture("s_da_sn_roof", k_name_roof);
             if (!RImplementation.o.msaa)
@@ -206,7 +206,7 @@ public:
         case 3:
             // The grid in the near sun cascade: depth only.
             C.r_Pass("da_snow_grid_shadow", "null", FALSE, TRUE, TRUE, FALSE);
-            C.r_CullMode(D3DCULL_NONE);
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
             C.r_dx11Texture("s_da_snow_fine", k_name_fine);
             C.r_dx11Texture("s_da_snow_level", k_name_level);
             C.r_dx11Texture("s_da_sn_base", k_name_base);
@@ -231,15 +231,15 @@ public:
     {
         IBlender::Compile(C);
         const bool packed = RImplementation.o.gbuffer_opt;
-        constexpr u32 all = D3D_COLOR_WRITE_ENABLE_ALL;
-        constexpr u32 r = D3DCOLORWRITEENABLE_RED, g = D3DCOLORWRITEENABLE_GREEN, a = D3DCOLORWRITEENABLE_ALPHA;
+        constexpr u32 all = gvk::COLOR_WRITE_ENABLE_ALL;
+        constexpr u32 r = gvk::COLORWRITEENABLE_RED, g = gvk::COLORWRITEENABLE_GREEN, a = gvk::COLORWRITEENABLE_ALPHA;
         switch (C.iElement)
         {
         case 0:
             C.r_Pass("da_fullscreen", "da_snow_layer", false, FALSE, FALSE);
-            C.r_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x00, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP);
+            C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
-            C.r_CullMode(D3DCULL_NONE);
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
             C.r_ColorWriteEnable(true, true, true, true);
             C.r_dx11Texture("s_position", r2_RT_P);
             C.r_dx11Texture("s_normal", r2_RT_N);
@@ -267,17 +267,17 @@ public:
             break;
         case 1:
             C.r_Pass("da_fullscreen", "da_snow_apply", false, FALSE, FALSE);
-            C.r_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x00, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP, D3DSTENCILOP_KEEP);
+            C.r_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x00, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
-            C.r_CullMode(D3DCULL_NONE);
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
             // packed: position (normal xy and the material word; the depth stays), albedo
             // plain: position (the material only), normal and the sky term, albedo
             // (independent blend: else the albedo would take the position's mask and keep its old blue)
             C.RS.SetRS(XRDX11RS_INDEPENDENTBLEND, TRUE);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE, packed ? (r | g | a) : a);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE1, all);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE2, packed ? 0u : all);
-            C.RS.SetRS(D3DRS_COLORWRITEENABLE3, 0u);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE, packed ? (r | g | a) : a);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE1, all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE2, packed ? 0u : all);
+            C.RS.SetRS(gvk::RS_COLORWRITEENABLE3, 0u);
             C.r_dx11Texture("s_da_sn_tmp0", r2_RT_accum);
             C.r_dx11Texture("s_da_sn_tmp1", RImplementation.o.msaa ? r2_RT_generic1_r : r2_RT_generic1);
             C.r_End();
@@ -343,8 +343,8 @@ struct State
     Fvector4 fine_xf{}, level_xf{}, misc{};
 
     // grid
-    ID3D11Buffer* grid_vb = nullptr;
-    ID3D11Buffer* grid_ib = nullptr;
+    gvk::Buffer* grid_vb = nullptr;
+    gvk::Buffer* grid_ib = nullptr;
     ref_geom grid_geom;
     ref_geom quad_geom;
 
@@ -391,48 +391,48 @@ bool ensure_shaders()
 void placeholders()
 {
     if (!g.fine.named)
-        g.fine.placeholder(k_name_fine, DXGI_FORMAT_R32_UINT);
+        g.fine.placeholder(k_name_fine, gvk::FORMAT_R32_UINT);
     if (!g.level.named)
-        g.level.placeholder(k_name_level, DXGI_FORMAT_R32_UINT);
+        g.level.placeholder(k_name_level, gvk::FORMAT_R32_UINT);
     if (!g.weights.named)
-        g.weights.placeholder(k_name_weights, DXGI_FORMAT_R8G8B8A8_UNORM);
+        g.weights.placeholder(k_name_weights, gvk::FORMAT_R8G8B8A8_UNORM);
     if (!g.factors.named)
-        g.factors.placeholder(k_name_factors, DXGI_FORMAT_R8G8B8A8_UNORM);
+        g.factors.placeholder(k_name_factors, gvk::FORMAT_R8G8B8A8_UNORM);
     if (!g.base.named)
-        g.base.placeholder(k_name_base, DXGI_FORMAT_R16_UNORM);
+        g.base.placeholder(k_name_base, gvk::FORMAT_R16_UNORM);
     if (!g.l0.tex.named)
-        g.l0.tex.placeholder(k_name_l0, DXGI_FORMAT_R32_UINT);
+        g.l0.tex.placeholder(k_name_l0, gvk::FORMAT_R32_UINT);
     if (!g.l1.tex.named)
-        g.l1.tex.placeholder(k_name_l1, DXGI_FORMAT_R32_UINT);
+        g.l1.tex.placeholder(k_name_l1, gvk::FORMAT_R32_UINT);
     if (!g.trod.named)
-        g.trod.placeholder(k_name_trod, DXGI_FORMAT_R8_UNORM);
+        g.trod.placeholder(k_name_trod, gvk::FORMAT_R8_UNORM);
     if (!g.roof.named)
-        g.roof.placeholder(k_name_roof, DXGI_FORMAT_R32_UINT);
+        g.roof.placeholder(k_name_roof, gvk::FORMAT_R32_UINT);
     if (!g.road.named)
-        g.road.placeholder(k_name_road, DXGI_FORMAT_R8_UNORM);
+        g.road.placeholder(k_name_road, gvk::FORMAT_R8_UNORM);
     if (!g.terrain.named)
-        g.terrain.placeholder(k_name_terrain, DXGI_FORMAT_R16_UNORM);
+        g.terrain.placeholder(k_name_terrain, gvk::FORMAT_R16_UNORM);
     if (!g.shelter.named)
-        g.shelter.placeholder(k_name_shelter, DXGI_FORMAT_R8_UNORM);
+        g.shelter.placeholder(k_name_shelter, gvk::FORMAT_R8_UNORM);
     if (!g.top.named)
-        g.top.placeholder(k_name_top, DXGI_FORMAT_R16_UNORM);
+        g.top.placeholder(k_name_top, gvk::FORMAT_R16_UNORM);
     if (!g.walk.named)
-        g.walk.placeholder(k_name_walk, DXGI_FORMAT_R16_UNORM);
+        g.walk.placeholder(k_name_walk, gvk::FORMAT_R16_UNORM);
     if (!g.overhang.named)
-        g.overhang.placeholder(k_name_overhang, DXGI_FORMAT_R8_UNORM);
+        g.overhang.placeholder(k_name_overhang, gvk::FORMAT_R8_UNORM);
     if (!g.stain_cells.named)
-        g.stain_cells.placeholder(k_name_stain_cells, DXGI_FORMAT_R32_UINT);
+        g.stain_cells.placeholder(k_name_stain_cells, gvk::FORMAT_R32_UINT);
     if (!g.stains.named)
-        g.stains.placeholder(k_name_stains, DXGI_FORMAT_R32G32B32A32_FLOAT);
+        g.stains.placeholder(k_name_stains, gvk::FORMAT_R32G32B32A32_FLOAT);
 }
 
 void trails_release()
 {
-    g.fine.placeholder(k_name_fine, DXGI_FORMAT_R32_UINT);
-    g.trod.placeholder(k_name_trod, DXGI_FORMAT_R8_UNORM);
-    g.roof.placeholder(k_name_roof, DXGI_FORMAT_R32_UINT);
-    g.l0.tex.placeholder(k_name_l0, DXGI_FORMAT_R32_UINT);
-    g.l1.tex.placeholder(k_name_l1, DXGI_FORMAT_R32_UINT);
+    g.fine.placeholder(k_name_fine, gvk::FORMAT_R32_UINT);
+    g.trod.placeholder(k_name_trod, gvk::FORMAT_R8_UNORM);
+    g.roof.placeholder(k_name_roof, gvk::FORMAT_R32_UINT);
+    g.l0.tex.placeholder(k_name_l0, gvk::FORMAT_R32_UINT);
+    g.l1.tex.placeholder(k_name_l1, gvk::FORMAT_R32_UINT);
     g.l0.n = g.l1.n = 0;
     g.l0.valid = g.l1.valid = false;
     g.trails_live = false;
@@ -444,18 +444,18 @@ void trails_release()
 
 void level_release()
 {
-    g.weights.placeholder(k_name_weights, DXGI_FORMAT_R8G8B8A8_UNORM);
-    g.factors.placeholder(k_name_factors, DXGI_FORMAT_R8G8B8A8_UNORM);
-    g.base.placeholder(k_name_base, DXGI_FORMAT_R16_UNORM);
-    g.level.placeholder(k_name_level, DXGI_FORMAT_R32_UINT);
-    g.road.placeholder(k_name_road, DXGI_FORMAT_R8_UNORM);
-    g.terrain.placeholder(k_name_terrain, DXGI_FORMAT_R16_UNORM);
-    g.shelter.placeholder(k_name_shelter, DXGI_FORMAT_R8_UNORM);
-    g.top.placeholder(k_name_top, DXGI_FORMAT_R16_UNORM);
-    g.walk.placeholder(k_name_walk, DXGI_FORMAT_R16_UNORM);
-    g.overhang.placeholder(k_name_overhang, DXGI_FORMAT_R8_UNORM);
-    g.stain_cells.placeholder(k_name_stain_cells, DXGI_FORMAT_R32_UINT);
-    g.stains.placeholder(k_name_stains, DXGI_FORMAT_R32G32B32A32_FLOAT);
+    g.weights.placeholder(k_name_weights, gvk::FORMAT_R8G8B8A8_UNORM);
+    g.factors.placeholder(k_name_factors, gvk::FORMAT_R8G8B8A8_UNORM);
+    g.base.placeholder(k_name_base, gvk::FORMAT_R16_UNORM);
+    g.level.placeholder(k_name_level, gvk::FORMAT_R32_UINT);
+    g.road.placeholder(k_name_road, gvk::FORMAT_R8_UNORM);
+    g.terrain.placeholder(k_name_terrain, gvk::FORMAT_R16_UNORM);
+    g.shelter.placeholder(k_name_shelter, gvk::FORMAT_R8_UNORM);
+    g.top.placeholder(k_name_top, gvk::FORMAT_R16_UNORM);
+    g.walk.placeholder(k_name_walk, gvk::FORMAT_R16_UNORM);
+    g.overhang.placeholder(k_name_overhang, gvk::FORMAT_R8_UNORM);
+    g.stain_cells.placeholder(k_name_stain_cells, gvk::FORMAT_R32_UINT);
+    g.stains.placeholder(k_name_stains, gvk::FORMAT_R32G32B32A32_FLOAT);
     g.stain_xf.set(0.f, 0.f, 0.f, 0.f);
     g.uploaded = false;
     g.level_fresh = true;
@@ -651,8 +651,8 @@ void stains_build(const SSnowField& f)
         sorted.push_back({0.f, 0.f, 0.f, 0.f});
     const u32 sw = u32(sorted.size());
     g.stain_list = list;
-    if (g.stain_cells.create(k_name_stain_cells, gw, gh, DXGI_FORMAT_R32_UINT, false, grid.data(), gw * 4) &&
-        g.stains.create(k_name_stains, sw, 1, DXGI_FORMAT_R32G32B32A32_FLOAT, false, sorted.data(), sw * 16))
+    if (g.stain_cells.create(k_name_stain_cells, gw, gh, gvk::FORMAT_R32_UINT, false, grid.data(), gw * 4) &&
+        g.stains.create(k_name_stains, sw, 1, gvk::FORMAT_R32G32B32A32_FLOAT, false, sorted.data(), sw * 16))
         g.stain_xf.set(f.origin.x, f.origin.y, k_stain_cell, float(gw));
     Msg("* [snow] yellow snow: %u stain(s) (%u tree positions)", u32(list.size()),
         g_pGamePersistent ? u32(g_pGamePersistent->Environment().wind_veg_trees.size()) : 0u);
@@ -783,16 +783,16 @@ bool upload_level()
     xr_vector<u8> road;
     road_edges(*f, road);
 
-    const bool ok = g.weights.create(k_name_weights, w, h, DXGI_FORMAT_R8G8B8A8_UNORM, false, f->weights.data(), w * 4) &&
-        g.factors.create(k_name_factors, w, h, DXGI_FORMAT_R8G8B8A8_UNORM, false, f->factors.data(), w * 4) &&
-        g.base.create(k_name_base, w, h, DXGI_FORMAT_R16_UNORM, false, base.data(), w * 2) &&
-        g.road.create(k_name_road, w, h, DXGI_FORMAT_R8_UNORM, false, road.data(), w) &&
-        g.terrain.create(k_name_terrain, w, h, DXGI_FORMAT_R16_UNORM, false, terrain.data(), w * 2) &&
-        g.shelter.create(k_name_shelter, w, h, DXGI_FORMAT_R8_UNORM, false, shelter.data(), w) &&
-        g.top.create(k_name_top, w, h, DXGI_FORMAT_R16_UNORM, false, top16.data(), w * 2) &&
-        g.walk.create(k_name_walk, w, h, DXGI_FORMAT_R16_UNORM, false, walk.data(), w * 2) &&
-        g.overhang.create(k_name_overhang, w, h, DXGI_FORMAT_R8_UNORM, false, overhang.data(), w) &&
-        g.level.create(k_name_level, w, h, DXGI_FORMAT_R32_UINT, true);
+    const bool ok = g.weights.create(k_name_weights, w, h, gvk::FORMAT_R8G8B8A8_UNORM, false, f->weights.data(), w * 4) &&
+        g.factors.create(k_name_factors, w, h, gvk::FORMAT_R8G8B8A8_UNORM, false, f->factors.data(), w * 4) &&
+        g.base.create(k_name_base, w, h, gvk::FORMAT_R16_UNORM, false, base.data(), w * 2) &&
+        g.road.create(k_name_road, w, h, gvk::FORMAT_R8_UNORM, false, road.data(), w) &&
+        g.terrain.create(k_name_terrain, w, h, gvk::FORMAT_R16_UNORM, false, terrain.data(), w * 2) &&
+        g.shelter.create(k_name_shelter, w, h, gvk::FORMAT_R8_UNORM, false, shelter.data(), w) &&
+        g.top.create(k_name_top, w, h, gvk::FORMAT_R16_UNORM, false, top16.data(), w * 2) &&
+        g.walk.create(k_name_walk, w, h, gvk::FORMAT_R16_UNORM, false, walk.data(), w * 2) &&
+        g.overhang.create(k_name_overhang, w, h, gvk::FORMAT_R8_UNORM, false, overhang.data(), w) &&
+        g.level.create(k_name_level, w, h, gvk::FORMAT_R32_UINT, true);
     if (!ok)
     {
         Msg("! [snow] the %ux%u level fields could not be uploaded", w, h);
@@ -814,11 +814,11 @@ bool upload_level()
 bool trails_create()
 {
     const Preset& p = k_presets[g.preset];
-    const bool ok = g.l0.tex.create(k_name_l0, p.l0, p.l0, DXGI_FORMAT_R32_UINT, true) &&
-        g.l1.tex.create(k_name_l1, p.l1, p.l1, DXGI_FORMAT_R32_UINT, true) &&
-        g.fine.create(k_name_fine, p.l0, p.l0, DXGI_FORMAT_R32_UINT, true) &&
-        g.trod.create(k_name_trod, p.l0, p.l0, DXGI_FORMAT_R8_UNORM, true) &&
-        g.roof.create(k_name_roof, p.l0, p.l0, DXGI_FORMAT_R32_UINT, true);
+    const bool ok = g.l0.tex.create(k_name_l0, p.l0, p.l0, gvk::FORMAT_R32_UINT, true) &&
+        g.l1.tex.create(k_name_l1, p.l1, p.l1, gvk::FORMAT_R32_UINT, true) &&
+        g.fine.create(k_name_fine, p.l0, p.l0, gvk::FORMAT_R32_UINT, true) &&
+        g.trod.create(k_name_trod, p.l0, p.l0, gvk::FORMAT_R8_UNORM, true) &&
+        g.roof.create(k_name_roof, p.l0, p.l0, gvk::FORMAT_R32_UINT, true);
     if (!ok)
     {
         Msg("! [snow] the trail maps (%u / %u) could not be created", p.l0, p.l1);
@@ -858,15 +858,15 @@ void grid_create()
                 else
                     indices.insert(indices.end(), {v00, v01, v11, v00, v11, v10});
             }
-    D3D11_BUFFER_DESC desc{};
-    desc.Usage = D3D11_USAGE_IMMUTABLE;
+    gvk::BufferDesc desc{};
+    desc.Usage = gvk::USAGE_IMMUTABLE;
     desc.ByteWidth = UINT(verts.size() * sizeof(Fvector2));
-    desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    const D3D11_SUBRESOURCE_DATA vdata{verts.data(), 0, 0};
-    D3D11_BUFFER_DESC idesc = desc;
+    desc.BindFlags = gvk::BIND_VERTEX_BUFFER;
+    const gvk::SubresourceData vdata{verts.data(), 0, 0};
+    gvk::BufferDesc idesc = desc;
     idesc.ByteWidth = UINT(indices.size() * sizeof(u16));
-    idesc.BindFlags = D3D11_BIND_INDEX_BUFFER;
-    const D3D11_SUBRESOURCE_DATA idata{indices.data(), 0, 0};
+    idesc.BindFlags = gvk::BIND_INDEX_BUFFER;
+    const gvk::SubresourceData idata{indices.data(), 0, 0};
     if (FAILED(HW.pDevice->CreateBuffer(&desc, &vdata, &g.grid_vb)) || FAILED(HW.pDevice->CreateBuffer(&idesc, &idata, &g.grid_ib)))
     {
         release(g.grid_vb);
@@ -874,8 +874,8 @@ void grid_create()
         return;
     }
     static const VertexElement decl[] = {
-        {0, 0, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-        D3DDECL_END()};
+        {0, 0, gvk::DECLTYPE_FLOAT2, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+        gvk::DECL_END()};
     g.grid_geom.create(decl, g.grid_vb, g.grid_ib);
 }
 
@@ -896,7 +896,7 @@ void quad(CBackend& cmd)
     pv++;
     RImplementation.Vertex.Unlock(4, g.quad_geom->vb_stride);
     cmd.set_Geometry(g.quad_geom);
-    cmd.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    cmd.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 
 u32 pack_tile(int x, int z) { return u32(x + 32768) | (u32(z + 32768) << 16); }
@@ -1435,7 +1435,7 @@ void da_snow_render_grid(CBackend& cmd_list)
         cmd_list.set_ca(tiles, i, grid.tiles[i]);
     cmd_list.set_Geometry(g.grid_geom);
     constexpr u32 side = k_cells + 1;
-    cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, 0, 0, side * side, 0, k_cells * k_cells * 2, grid.count);
+    cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, side * side, 0, k_cells * k_cells * 2, grid.count);
 
     // the snow on the covers: roofs, decks, vehicles, crates
     g.stat_shell_chunks = 0;
@@ -1484,9 +1484,9 @@ void da_snow_render_cascade(CBackend& cmd_list, u32 cascade, const Fmatrix& vp)
     constexpr u32 side = k_cells + 1;
     constexpr u32 half_cells = (k_cells / 2) * (k_cells / 2);
     if (outer)
-        cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, 0, 0, side * side, k_cells * k_cells * 6, half_cells * 2, grid.count);
+        cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, side * side, k_cells * k_cells * 6, half_cells * 2, grid.count);
     else
-        cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, 0, 0, side * side, 0, k_cells * k_cells * 2, grid.count);
+        cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, side * side, 0, k_cells * k_cells * 2, grid.count);
     cmd_list.set_CullMode(CULL_CCW);
 }
 
@@ -1566,7 +1566,7 @@ void da_snow_apply_preset(u32 preset)
 
 Fvector4 da_snow_fine_xf() { return g.fine_xf; }
 // QA: the fine depth texture (r__snow_window_probe).
-ID3D11Texture2D* da_snow_fine_surface() { return g.fine.surface; }
+gvk::Texture2D* da_snow_fine_surface() { return g.fine.surface; }
 
 Fvector4 da_snow_level_xf() { return g.level_xf; }
 

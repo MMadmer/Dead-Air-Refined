@@ -336,7 +336,7 @@ void CRender::render_lights(light_Package& LP)
         struct Unit
         {
             u32 batch, first, step;
-            ID3D11CommandList* list;
+            gvk::CommandList* list;
         };
         static xr_vector<Unit> units;
         units.clear();
@@ -379,7 +379,7 @@ void CRender::render_lights(light_Package& LP)
         for (u32 k = 0; k < lists; ++k)
             release_context(contexts[k]);
 
-        ID3D11DeviceContext* imm = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         u32 next_unit = 0;
         for (u32 b = 0; b < batches; ++b)
         {
@@ -388,7 +388,7 @@ void CRender::render_lights(light_Package& LP)
             Target->phase_smap_spot_clear(cmd_list);
             for (; next_unit < units.size() && units[next_unit].batch == b; ++next_unit)
             {
-                if (ID3D11CommandList* list = units[next_unit].list)
+                if (gvk::CommandList* list = units[next_unit].list)
                 {
                     imm->ExecuteCommandList(list, false);
                     list->Release();

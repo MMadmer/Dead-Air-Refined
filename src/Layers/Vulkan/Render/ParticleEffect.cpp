@@ -754,7 +754,7 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
                 cmd_list.set_CullMode(m_Def->m_Flags.is(CPEDef::dfCulling) ?
                         (m_Def->m_Flags.is(CPEDef::dfCullCCW) ? CULL_CCW : CULL_CW) :
                         CULL_NONE);
-                cmd_list.Render(D3DPT_TRIANGLELIST, dwOffset, 0, dwCount, 0, dwCount / 2);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, dwOffset, 0, dwCount, 0, dwCount / 2);
                 cmd_list.set_CullMode(CULL_CCW);
 #ifndef _EDITOR
                 if (hudMode)
@@ -922,7 +922,7 @@ void CParticleEffect::Render(float, bool)
                 RCache.set_CullMode(m_Def->m_Flags.is(CPEDef::dfCulling) ?
                         (m_Def->m_Flags.is(CPEDef::dfCullCCW) ? CULL_CCW : CULL_CW) :
                         CULL_NONE);
-                RCache.Render(D3DPT_TRIANGLELIST, dwOffset, 0, dwCount, 0, dwCount / 2);
+                RCache.Render(gvk::PT_TRIANGLELIST, dwOffset, 0, dwCount, 0, dwCount / 2);
                 RCache.set_CullMode(CULL_CCW);
 #ifndef _EDITOR
                 if (GetHudMode())

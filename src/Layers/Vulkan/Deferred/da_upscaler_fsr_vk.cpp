@@ -9,7 +9,7 @@
 #include "stdafx.h"
 
 #include "da_upscaler.h"
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 #include "da_ffx_vk.h"
 
@@ -121,7 +121,7 @@ public:
         if (!m_context)
             return;
         // Recorded and in-flight work still references the context's resources.
-        if (ID3D11DeviceContext* imm = HW.get_context(CHW::IMM_CTX_ID))
+        if (gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID))
             xrvk::Flush(imm, true);
         if (const ffxFunctions* ffx = da_ffx_vk())
         {
@@ -153,7 +153,7 @@ public:
 
         // The inputs in SHADER_READ_ONLY_OPTIMAL, the output in GENERAL: FSR is told those layouts and gives
         // every image back in it.
-        ID3D11DeviceContext* imm = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         xrvk::NativeImage color, depth, velocity, reactive, output;
         if (!xrvk::PrepareNativeImage(imm, frame.color, false, color) ||
             !xrvk::PrepareNativeImage(imm, frame.depth, false, depth) ||

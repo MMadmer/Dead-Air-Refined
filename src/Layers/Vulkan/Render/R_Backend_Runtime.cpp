@@ -92,7 +92,7 @@ void CBackend::Invalidate()
     m_pInputLayout = NULL;
     m_pInputLayoutDecl = nullptr;
     m_pInputLayoutSignature = nullptr;
-    m_PrimitiveTopology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
+    m_PrimitiveTopology = gvk::PRIMITIVE_TOPOLOGY_UNDEFINED;
     m_bChangedRTorZB = false;
     m_pInputSignature = NULL;
     for (int i = 0; i < MaxCBuffers; ++i)
@@ -138,7 +138,7 @@ void CBackend::Invalidate()
     last_texture_cs = -1;
 }
 
-void CBackend::set_InstanceStream(ID3D11Buffer* buffer, u32 stride)
+void CBackend::set_InstanceStream(gvk::Buffer* buffer, u32 stride)
 {
     if (buffer == m_instanceStream && stride == m_instanceStride)
         return;
@@ -148,14 +148,14 @@ void CBackend::set_InstanceStream(ID3D11Buffer* buffer, u32 stride)
     HW.get_context(context_id)->IASetVertexBuffers(1, 1, &buffer, &stride, &offset);
 }
 
-void CBackend::RenderIndirect(ID3D11Buffer* args, u32 offset, u32 maxCount)
+void CBackend::RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount)
 {
     if (!args || !maxCount)
         return;
 
-    D3D_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+    gvk::PrimitiveTopology topology = gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST;
     if (hs || ds)
-        topology = D3D11_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
+        topology = gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
 
     stat.render.calls += maxCount;
 
@@ -169,7 +169,7 @@ void CBackend::RenderIndirect(ID3D11Buffer* args, u32 offset, u32 maxCount)
     xrnative::DrawIndexedIndirectCount(HW.get_context(context_id), args, offset, maxCount);
 }
 
-void CBackend::set_ShadingRate(u8 base, u8 combiner, ID3D11Texture2D* image)
+void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
 {
     if (m_shadingRateValid && base == m_shadingRateBase && combiner == m_shadingRateCombiner &&
         image == m_shadingRateImage)
@@ -416,7 +416,7 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         textures_ps[_last_ps] = nullptr;
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = 0;
         // HW.pDevice->PSSetShaderResources(_last_ps, 1, &pRes);
         SRVSManager.SetPSResource(_last_ps, pRes);
     }
@@ -431,7 +431,7 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         textures_vs[_last_vs] = nullptr;
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = 0;
         // HW.pDevice->VSSetShaderResources(_last_vs, 1, &pRes);
         SRVSManager.SetVSResource(_last_vs, pRes);
     }
@@ -447,7 +447,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_gs[_last_gs] = 0;
 
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = 0;
         // HW.pDevice->GSSetShaderResources(_last_gs, 1, &pRes);
         SRVSManager.SetGSResource(_last_gs, pRes);
     }
@@ -462,7 +462,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_hs[_last_hs] = 0;
 
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = 0;
         SRVSManager.SetHSResource(_last_hs, pRes);
     }
     last_texture_hs = static_cast<s8>(newLastHs);
@@ -476,7 +476,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_ds[_last_ds] = 0;
 
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = 0;
         SRVSManager.SetDSResource(_last_ds, pRes);
     }
     last_texture_ds = static_cast<s8>(newLastDs);
@@ -490,7 +490,7 @@ void CBackend::set_Textures(STextureList* textures_list)
         textures_cs[_last_cs] = 0;
 
         // TODO: DX11: Optimise: set all resources at once
-        ID3DShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = 0;
         SRVSManager.SetCSResource(_last_cs, pRes);
     }
     last_texture_cs = static_cast<s8>(newLastCs);
@@ -536,7 +536,7 @@ void CBackend::OnDeviceCreate()
 {
     ZoneScoped;
 
-    HW.get_context(context_id)->QueryInterface(__uuidof(ID3DUserDefinedAnnotation), reinterpret_cast<void**>(&pAnnotation));
+    HW.get_context(context_id)->QueryInterface(__uuidof(gvk::UserDefinedAnnotation), reinterpret_cast<void**>(&pAnnotation));
     m_annotationContext = context_id;
 
     // Debug Draw
@@ -551,7 +551,7 @@ void CBackend::OnDeviceCreate()
 void CBackend::rebind_annotation()
 {
     _RELEASE(pAnnotation);
-    HW.get_context(context_id)->QueryInterface(__uuidof(ID3DUserDefinedAnnotation), reinterpret_cast<void**>(&pAnnotation));
+    HW.get_context(context_id)->QueryInterface(__uuidof(gvk::UserDefinedAnnotation), reinterpret_cast<void**>(&pAnnotation));
     m_annotationContext = context_id;
 }
 

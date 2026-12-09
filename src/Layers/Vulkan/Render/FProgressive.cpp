@@ -74,7 +74,7 @@ void FProgressive::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
         VERIFY(lod_id >= 0 && lod_id < int(xSWI->count));
         FSlideWindow& SW = xSWI->sw[lod_id];
         cmd_list.set_Geometry(m_fast->rm_geom);
-        cmd_list.Render(D3DPT_TRIANGLELIST, m_fast->vBase, 0, SW.num_verts, m_fast->iBase + SW.offset, SW.num_tris);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, m_fast->vBase, 0, SW.num_verts, m_fast->iBase + SW.offset, SW.num_tris);
         cmd_list.stat.r.s_static.add(SW.num_verts);
     }
     else
@@ -89,7 +89,7 @@ void FProgressive::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
         VERIFY(lod_id >= 0 && lod_id < int(nSWI.count));
         FSlideWindow& SW = nSWI.sw[lod_id];
         cmd_list.set_Geometry(rm_geom);
-        cmd_list.Render(D3DPT_TRIANGLELIST, vBase, 0, SW.num_verts, iBase + SW.offset, SW.num_tris);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, vBase, 0, SW.num_verts, iBase + SW.offset, SW.num_tris);
         cmd_list.stat.r.s_static.add(SW.num_verts);
     }
 }

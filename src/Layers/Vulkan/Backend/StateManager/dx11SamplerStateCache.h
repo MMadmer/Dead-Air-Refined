@@ -21,7 +21,7 @@ public:
     void ClearStateArray();
     void ResetContext(u32 contextId);
 
-    SHandle GetState(D3D_SAMPLER_DESC& desc);
+    SHandle GetState(gvk::SamplerDesc& desc);
 
     void VSApplySamplers(u32 context_id, HArray& samplers);
     void PSApplySamplers(u32 context_id, HArray& samplers);
@@ -52,8 +52,8 @@ private:
         Count
     };
 
-    typedef ID3DSamplerState IDeviceState;
-    typedef D3D_SAMPLER_DESC StateDecs;
+    typedef gvk::SamplerState IDeviceState;
+    typedef gvk::SamplerDesc StateDecs;
 
     struct StateRecord
     {
@@ -70,7 +70,7 @@ private:
 
     u32 PrepareSamplerStates(
         u32 contextId, ShaderStage stage, const HArray& samplers,
-        ID3DSamplerState* pSS[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT]);
+        gvk::SamplerState* pSS[gvk::COMMONSHADER_SAMPLER_SLOT_COUNT]);
     bool IsAlreadyBound(u32 contextId, ShaderStage stage, const HArray& samplers) const;
     void MarkBound(u32 contextId, ShaderStage stage, const HArray& samplers);
     void InvalidateBoundArrays();

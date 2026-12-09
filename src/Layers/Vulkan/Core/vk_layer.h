@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Internal declarations of xrVulkan (see vk_api.h and docs/dead-air/VULKAN_RENDERER.md). The D3D11 semantics
+// Internal declarations of xrVulkan (see vk_api.h and docs/dead-air/VULKAN_RENDERER.md). The Direct3D 11 semantics
 // (objects, binding state, hazards, dynamic buffer versions, deferred contexts) follow xrD3D12; the backend
 // is Vulkan 1.3: timeline semaphores, synchronization2, dynamic rendering, extended dynamic state.
 //
@@ -10,20 +10,20 @@
 //   vk_infra.cpp           log, hashing, formats, memory, upload pages, deferred releaser, descriptor layouts
 //                          and pools, null resources, pipeline cache, query pools
 //   vk_spirv.cpp           SPIR-V reflection and patching, the shader container, DXC arguments
-//   vk_device.cpp          Device (ID3D11Device), instance/device creation, frames, state object caches,
+//   vk_device.cpp          Device (gvk::Device), instance/device creation, frames, state object caches,
 //                          input layouts, shaders, the creation part of vk_api.h
 //   vk_objects.cpp         resources, views, queries, command lists
 //   vk_context_state.cpp   Context: binding API, Get* API, hazards, draw/dispatch preparation, draws
 //   vk_context_ops.cpp     Context: command buffers, barriers and layouts, rendering, Map/Unmap, copies,
 //                          clears, resolves, queries, ClearState, Flush, command list execution
-//   vk_swapchain.cpp       SwapChain (IDXGISwapChain1) over VkSwapchainKHR, back buffer proxy, present
-//   vk_native.cpp          capabilities and the D3D11-path extensions (indirect count, mesh, shading rate)
+//   vk_swapchain.cpp       SwapChain (gvk::SwapChain) over VkSwapchainKHR, back buffer proxy, present
+//   vk_native.cpp          capabilities and the Direct3D 11-path extensions (indirect count, mesh, shading rate)
 #pragma once
 
 #include "vk_api.h"
 #include "vk_loader.h"
-#include "../xrRender/present_pacing.h"
-#include "../xrRender/submit_fifo.h"
+#include "../../xrRender/present_pacing.h"
+#include "../../xrRender/submit_fifo.h"
 
 #include <array>
 #include <atomic>
@@ -62,11 +62,11 @@ class FrontContext;
 // Frames the CPU may record ahead of the GPU before the memory of a frame is recycled.
 constexpr u32 kFramesInFlight = 3;
 
-constexpr u32 kMaxCBs = D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT; // 14
-constexpr u32 kMaxSRVs = 32;      // D3D11 allows 128; higher slots are refused with a log line
-constexpr u32 kMaxSamplers = D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT; // 16
+constexpr u32 kMaxCBs = gvk::COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT; // 14
+constexpr u32 kMaxSRVs = 32;      // Direct3D 11 allows 128; higher slots are refused with a log line
+constexpr u32 kMaxSamplers = gvk::COMMONSHADER_SAMPLER_SLOT_COUNT; // 16
 constexpr u32 kMaxUAVs = 8;
-constexpr u32 kMaxRTVs = D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT; // 8
+constexpr u32 kMaxRTVs = gvk::SIMULTANEOUS_RENDER_TARGET_COUNT; // 8
 constexpr u32 kMaxVBs = 16;
 constexpr u32 kMaxViewports = 16;
 
@@ -81,7 +81,7 @@ constexpr u32 kBindingLimit = 96;
 // The RT lane (vk_raytracing.cpp): compute layouts of shaders with bindless arrays carry the device's bindless set
 // at this index (the shaders' kBindlessSet is moved here).
 constexpr u32 kComputeBindlessSet = 1;
-// Private MiscFlags of the lane's buffers (CreateRtBuffer, CreateAccel); no D3D11 caller sets these bits.
+// Private MiscFlags of the lane's buffers (CreateRtBuffer, CreateAccel); no Direct3D 11 caller sets these bits.
 constexpr UINT kMiscRtBuffer = 0x40000000u;     // device address, build input, storage, 256-byte aligned
 constexpr UINT kMiscAccelStorage = 0x80000000u; // acceleration structure storage
 
@@ -128,11 +128,11 @@ struct FormatInfo
     u32 blockWidth = 1;                    // 4 for block-compressed formats
     bool depth = false, stencil = false, typeless = false, srgb = false, compressed = false;
 };
-const FormatInfo& Format(DXGI_FORMAT format);
+const FormatInfo& Format(gvk::Format format);
 // The view format of `format` for a view's purpose (a depth texture read as R24X8 / X24G8 ...).
-VkFormat ViewFormat(DXGI_FORMAT format, bool readStencil);
-DXGI_FORMAT TypelessOf(DXGI_FORMAT format);
-bool IsDepthFormat(DXGI_FORMAT format);
+VkFormat ViewFormat(gvk::Format format, bool readStencil);
+gvk::Format TypelessOf(gvk::Format format);
+bool IsDepthFormat(gvk::Format format);
 // Depth formats this device has (D24S8 is missing on AMD: D32S8 stands in).
 void InitFormatSupport(VkPhysicalDevice physical, bool allowD24);
 
@@ -346,10 +346,10 @@ public:
     bool Init(Device* device, u32 family, VkQueue queue, std::mutex* queueLock, bool transferQueue);
     void Shutdown();
     void UploadBuffer(VkBuffer dst, VkDeviceSize dstOffset, const void* data, VkDeviceSize size);
-    // The whole buffer to zero (D3D11 buffers start zeroed) without staging memory.
+    // The whole buffer to zero (Direct3D 11 buffers start zeroed) without staging memory.
     void ZeroBuffer(VkBuffer dst);
-    // Texture subresources from D3D11_SUBRESOURCE_DATA; the image goes from UNDEFINED to `finalLayout`.
-    void UploadTexture(Resource& texture, u32 firstSubresource, u32 count, const D3D11_SUBRESOURCE_DATA* data,
+    // Texture subresources from gvk::SubresourceData; the image goes from UNDEFINED to `finalLayout`.
+    void UploadTexture(Resource& texture, u32 firstSubresource, u32 count, const gvk::SubresourceData* data,
         VkImageLayout finalLayout);
     // Image created without data: UNDEFINED -> `finalLayout` (and zero-filled when `clear`).
     void InitialLayout(Resource& texture, VkImageLayout finalLayout, bool clear);
@@ -391,7 +391,7 @@ struct SetBinding
 {
     u8 binding = 0;
     u8 type = 0;      // VkDescriptorType (small values only: SAMPLER..STORAGE_BUFFER_DYNAMIC, 1000150000 mapped to 15)
-    u8 slot = 0;      // D3D11 slot of its register class (the first one of an array)
+    u8 slot = 0;      // Direct3D 11 slot of its register class (the first one of an array)
     u8 cls = 0;       // 0 CB, 1 SRV, 2 sampler, 3 UAV, 4 UAV counter, 0xFF unknown (null descriptors)
     u8 count = 1;     // array size
     u8 viewType = 0;  // VkImageViewType the shader declares (images), 0xFF = a buffer
@@ -484,7 +484,7 @@ private:
     VkDescriptorSet AllocateFrom(Slot& slot, const SetLayout* layout, bool reuse = false);
 };
 
-// Null resources for slots a shader reads that nothing is bound to (D3D11 returns zeros there), where the
+// Null resources for slots a shader reads that nothing is bound to (Direct3D 11 returns zeros there), where the
 // device lacks robustness2 null descriptors.
 struct NullResources
 {
@@ -496,7 +496,7 @@ struct NullResources
     VkBuffer buffer = VK_NULL_HANDLE; // 64 KB of zeros: CBs, storage and texel buffers
     Allocation bufferMemory;
     VkBufferView texel = VK_NULL_HANDLE, storageTexel = VK_NULL_HANDLE;
-    VkSampler sampler = VK_NULL_HANDLE; // D3D11's default sampler state
+    VkSampler sampler = VK_NULL_HANDLE; // Direct3D 11's default sampler state
     bool Init(Device* device);
     void Shutdown(Device* device);
     VkImageView ImageFor(VkImageViewType type, bool storage) const;
@@ -561,7 +561,7 @@ public:
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
     ULONG STDMETHODCALLTYPE AddRef() override;
     ULONG STDMETHODCALLTYPE Release() override;
-    void STDMETHODCALLTYPE GetDevice(ID3D11Device** device) override;
+    void STDMETHODCALLTYPE GetDevice(gvk::Device** device) override;
     HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID guid, UINT* size, void* data) override;
     HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID guid, UINT size, const void* data) override;
     HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(REFGUID guid, const IUnknown* data) override;
@@ -680,8 +680,8 @@ void RetireDynamicVersion(Resource* resource);
 class Resource
 {
 public:
-    D3D11_RESOURCE_DIMENSION dimension = D3D11_RESOURCE_DIMENSION_UNKNOWN;
-    D3D11_USAGE usage = D3D11_USAGE_DEFAULT;
+    gvk::ResourceDimension dimension = gvk::RESOURCE_DIMENSION_UNKNOWN;
+    gvk::Usage usage = gvk::USAGE_DEFAULT;
     UINT bindFlags = 0;
     UINT cpuAccess = 0;
     UINT miscFlags = 0;
@@ -689,7 +689,7 @@ public:
     // Images.
     VkImage image = VK_NULL_HANDLE;
     VkImageCreateInfo imageInfo{};
-    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    gvk::Format format = gvk::FORMAT_UNKNOWN;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
     u32 width = 1, height = 1, depth = 1;
     u32 mipLevels = 1;
@@ -745,10 +745,10 @@ public:
     // Mip 0, layer 0 for an SDK's native work (PrepareNativeImage, made on first use).
     VkImageView nativeView = VK_NULL_HANDLE;
 
-    bool IsBuffer() const { return dimension == D3D11_RESOURCE_DIMENSION_BUFFER; }
+    bool IsBuffer() const { return dimension == gvk::RESOURCE_DIMENSION_BUFFER; }
     bool IsImage() const { return !IsBuffer(); }
     // Dynamic and renamed buffers: their bytes are the current upload version.
-    bool Versioned() const { return usage == D3D11_USAGE_DYNAMIC || renamed; }
+    bool Versioned() const { return usage == gvk::USAGE_DYNAMIC || renamed; }
     // The version a context binds. The recording thread takes the writer's versions in order (`current`); a
     // context that records while the writer is ahead of that thread binds what was mapped last (`csCurrent`):
     // what it draws from the engine's shared streams was written a moment ago through the writer.
@@ -758,82 +758,82 @@ public:
 
     u64 id = 0; // unique, never reused (keys descriptor caches)
     virtual ~Resource();
-    static Resource* From(ID3D11Resource* resource);
+    static Resource* From(gvk::Resource* resource);
 };
 
-class Buffer final : public DeviceChild<ID3D11Buffer>, public Resource
+class Buffer final : public DeviceChild<gvk::Buffer>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D11_SUBRESOURCE_DATA* data, Buffer** out);
-    void STDMETHODCALLTYPE GetType(D3D11_RESOURCE_DIMENSION* dim) override { *dim = D3D11_RESOURCE_DIMENSION_BUFFER; }
+    static HRESULT Create(Device* device, const gvk::BufferDesc& desc, const gvk::SubresourceData* data, Buffer** out);
+    void STDMETHODCALLTYPE GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_BUFFER; }
     void STDMETHODCALLTYPE SetEvictionPriority(UINT) override {}
     UINT STDMETHODCALLTYPE GetEvictionPriority() override { return 0; }
-    void STDMETHODCALLTYPE GetDesc(D3D11_BUFFER_DESC* desc) override { *desc = m_desc; }
-    const D3D11_BUFFER_DESC& Desc() const { return m_desc; }
+    void STDMETHODCALLTYPE GetDesc(gvk::BufferDesc* desc) override { *desc = m_desc; }
+    const gvk::BufferDesc& Desc() const { return m_desc; }
 
 private:
     explicit Buffer(Device* device) : DeviceChild(device) {}
     void Destroy() override;
     void OnDebugName(const char* name) override;
-    D3D11_BUFFER_DESC m_desc{};
+    gvk::BufferDesc m_desc{};
 };
 
-class Texture1D final : public DeviceChild<ID3D11Texture1D>, public Resource
+class Texture1D final : public DeviceChild<gvk::Texture1D>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const D3D11_TEXTURE1D_DESC& desc, const D3D11_SUBRESOURCE_DATA* data, Texture1D** out);
-    void STDMETHODCALLTYPE GetType(D3D11_RESOURCE_DIMENSION* dim) override { *dim = D3D11_RESOURCE_DIMENSION_TEXTURE1D; }
+    static HRESULT Create(Device* device, const gvk::Texture1DDesc& desc, const gvk::SubresourceData* data, Texture1D** out);
+    void STDMETHODCALLTYPE GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_TEXTURE1D; }
     void STDMETHODCALLTYPE SetEvictionPriority(UINT) override {}
     UINT STDMETHODCALLTYPE GetEvictionPriority() override { return 0; }
-    void STDMETHODCALLTYPE GetDesc(D3D11_TEXTURE1D_DESC* desc) override { *desc = m_desc; }
+    void STDMETHODCALLTYPE GetDesc(gvk::Texture1DDesc* desc) override { *desc = m_desc; }
 
 private:
     explicit Texture1D(Device* device) : DeviceChild(device) {}
     void Destroy() override;
     void OnDebugName(const char* name) override;
-    D3D11_TEXTURE1D_DESC m_desc{};
+    gvk::Texture1DDesc m_desc{};
 };
 
-class Texture2D final : public DeviceChild<ID3D11Texture2D>, public Resource
+class Texture2D final : public DeviceChild<gvk::Texture2D>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const D3D11_TEXTURE2D_DESC& desc, const D3D11_SUBRESOURCE_DATA* data, Texture2D** out);
+    static HRESULT Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out);
     // Wraps a swap chain image (image set) or makes the back buffer proxy (image null).
-    static Texture2D* CreateForSwapChain(Device* device, VkImage image, const D3D11_TEXTURE2D_DESC& desc);
-    void STDMETHODCALLTYPE GetType(D3D11_RESOURCE_DIMENSION* dim) override { *dim = D3D11_RESOURCE_DIMENSION_TEXTURE2D; }
+    static Texture2D* CreateForSwapChain(Device* device, VkImage image, const gvk::Texture2DDesc& desc);
+    void STDMETHODCALLTYPE GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_TEXTURE2D; }
     void STDMETHODCALLTYPE SetEvictionPriority(UINT) override {}
     UINT STDMETHODCALLTYPE GetEvictionPriority() override { return 0; }
-    void STDMETHODCALLTYPE GetDesc(D3D11_TEXTURE2D_DESC* desc) override { *desc = m_desc; }
-    const D3D11_TEXTURE2D_DESC& Desc() const { return m_desc; }
+    void STDMETHODCALLTYPE GetDesc(gvk::Texture2DDesc* desc) override { *desc = m_desc; }
+    const gvk::Texture2DDesc& Desc() const { return m_desc; }
 
 private:
     explicit Texture2D(Device* device) : DeviceChild(device) {}
     void Destroy() override;
     void OnDebugName(const char* name) override;
-    D3D11_TEXTURE2D_DESC m_desc{};
+    gvk::Texture2DDesc m_desc{};
     bool m_swapChainImage = false; // the image belongs to the swap chain
 };
 
-class Texture3D final : public DeviceChild<ID3D11Texture3D>, public Resource
+class Texture3D final : public DeviceChild<gvk::Texture3D>, public Resource
 {
 public:
-    static HRESULT Create(Device* device, const D3D11_TEXTURE3D_DESC& desc, const D3D11_SUBRESOURCE_DATA* data, Texture3D** out);
-    void STDMETHODCALLTYPE GetType(D3D11_RESOURCE_DIMENSION* dim) override { *dim = D3D11_RESOURCE_DIMENSION_TEXTURE3D; }
+    static HRESULT Create(Device* device, const gvk::Texture3DDesc& desc, const gvk::SubresourceData* data, Texture3D** out);
+    void STDMETHODCALLTYPE GetType(gvk::ResourceDimension* dim) override { *dim = gvk::RESOURCE_DIMENSION_TEXTURE3D; }
     void STDMETHODCALLTYPE SetEvictionPriority(UINT) override {}
     UINT STDMETHODCALLTYPE GetEvictionPriority() override { return 0; }
-    void STDMETHODCALLTYPE GetDesc(D3D11_TEXTURE3D_DESC* desc) override { *desc = m_desc; }
+    void STDMETHODCALLTYPE GetDesc(gvk::Texture3DDesc* desc) override { *desc = m_desc; }
 
 private:
     explicit Texture3D(Device* device) : DeviceChild(device) {}
     void Destroy() override;
     void OnDebugName(const char* name) override;
-    D3D11_TEXTURE3D_DESC m_desc{};
+    gvk::Texture3DDesc m_desc{};
 };
 
 // Creates the image of a texture (all three dimensions) and fills it (vk_objects.cpp).
-HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u32 width, u32 height, u32 depth,
-    u32 mips, u32 arraySize, DXGI_FORMAT format, u32 samples, D3D11_USAGE usage, UINT bind, UINT cpu, UINT misc,
-    const D3D11_SUBRESOURCE_DATA* data);
+HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
+    u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
+    const gvk::SubresourceData* data);
 void ReleaseResourceStorage(Device* device, Resource& r);
 
 // ============================================================================================
@@ -852,16 +852,16 @@ class View
 {
 public:
     ViewKind kind = ViewKind::SRV;
-    ID3D11Resource* resourceIface = nullptr; // AddRef'd
+    gvk::Resource* resourceIface = nullptr; // AddRef'd
     Resource* resource = nullptr;
     SubRange range;
-    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    gvk::Format format = gvk::FORMAT_UNKNOWN;
     // Images: the view.
     VkImageView imageView = VK_NULL_HANDLE;
     VkImageViewType viewType = VK_IMAGE_VIEW_TYPE_2D;
     VkImageViewCreateInfo viewInfo{};  // what imageView was made from (adapted views reuse it)
     // The view as the shader declares it (2D <-> 2D array, cube <-> 2D array, 1D <-> 1D array over the
-    // same range); D3D11 drivers tolerate such mismatches, Vulkan does not. Null when impossible.
+    // same range); Direct3D 11 drivers tolerate such mismatches, Vulkan does not. Null when impossible.
     VkImageView ImageViewFor(VkImageViewType declared);
     struct Adapted
     {
@@ -871,7 +871,7 @@ public:
     std::vector<Adapted> adapted;
     std::mutex adaptLock;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
-    // DSV read-only flags (D3D11_DSV_READ_ONLY_DEPTH/STENCIL).
+    // DSV read-only flags (gvk::DSV_READ_ONLY_DEPTH/STENCIL).
     UINT dsvFlags = 0;
     // Buffers: typed views (texel buffer views; a dynamic buffer's view follows its version), raw and
     // structured views (a byte range of the buffer).
@@ -890,85 +890,85 @@ public:
     // Defers the destruction of the Vulkan views and drops the resource reference.
     void ReleaseViews(Device* device);
     Device* Owner() const;
-    static View* From(ID3D11ShaderResourceView* view);
-    static View* From(ID3D11RenderTargetView* view);
-    static View* From(ID3D11DepthStencilView* view);
-    static View* From(ID3D11UnorderedAccessView* view);
+    static View* From(gvk::ShaderResourceView* view);
+    static View* From(gvk::RenderTargetView* view);
+    static View* From(gvk::DepthStencilView* view);
+    static View* From(gvk::UnorderedAccessView* view);
 };
 
-class ShaderResourceView final : public DeviceChild<ID3D11ShaderResourceView>, public View
+class ShaderResourceView final : public DeviceChild<gvk::ShaderResourceView>, public View
 {
 public:
-    static HRESULT Create(Device* device, ID3D11Resource* resource, const D3D11_SHADER_RESOURCE_VIEW_DESC* desc, ShaderResourceView** out);
-    void STDMETHODCALLTYPE GetResource(ID3D11Resource** resource) override;
-    void STDMETHODCALLTYPE GetDesc(D3D11_SHADER_RESOURCE_VIEW_DESC* desc) override { *desc = m_desc; }
+    static HRESULT Create(Device* device, gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, ShaderResourceView** out);
+    void STDMETHODCALLTYPE GetResource(gvk::Resource** resource) override;
+    void STDMETHODCALLTYPE GetDesc(gvk::ShaderResourceViewDesc* desc) override { *desc = m_desc; }
 
 private:
     explicit ShaderResourceView(Device* device) : DeviceChild(device) {}
     void Destroy() override;
-    D3D11_SHADER_RESOURCE_VIEW_DESC m_desc{};
+    gvk::ShaderResourceViewDesc m_desc{};
 };
 
-class RenderTargetView final : public DeviceChild<ID3D11RenderTargetView>, public View
+class RenderTargetView final : public DeviceChild<gvk::RenderTargetView>, public View
 {
 public:
-    static HRESULT Create(Device* device, ID3D11Resource* resource, const D3D11_RENDER_TARGET_VIEW_DESC* desc, RenderTargetView** out);
-    void STDMETHODCALLTYPE GetResource(ID3D11Resource** resource) override;
-    void STDMETHODCALLTYPE GetDesc(D3D11_RENDER_TARGET_VIEW_DESC* desc) override { *desc = m_desc; }
+    static HRESULT Create(Device* device, gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, RenderTargetView** out);
+    void STDMETHODCALLTYPE GetResource(gvk::Resource** resource) override;
+    void STDMETHODCALLTYPE GetDesc(gvk::RenderTargetViewDesc* desc) override { *desc = m_desc; }
 
 private:
     explicit RenderTargetView(Device* device) : DeviceChild(device) {}
     void Destroy() override;
-    D3D11_RENDER_TARGET_VIEW_DESC m_desc{};
+    gvk::RenderTargetViewDesc m_desc{};
 };
 
-class DepthStencilView final : public DeviceChild<ID3D11DepthStencilView>, public View
+class DepthStencilView final : public DeviceChild<gvk::DepthStencilView>, public View
 {
 public:
-    static HRESULT Create(Device* device, ID3D11Resource* resource, const D3D11_DEPTH_STENCIL_VIEW_DESC* desc, DepthStencilView** out);
-    void STDMETHODCALLTYPE GetResource(ID3D11Resource** resource) override;
-    void STDMETHODCALLTYPE GetDesc(D3D11_DEPTH_STENCIL_VIEW_DESC* desc) override { *desc = m_desc; }
+    static HRESULT Create(Device* device, gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, DepthStencilView** out);
+    void STDMETHODCALLTYPE GetResource(gvk::Resource** resource) override;
+    void STDMETHODCALLTYPE GetDesc(gvk::DepthStencilViewDesc* desc) override { *desc = m_desc; }
 
 private:
     explicit DepthStencilView(Device* device) : DeviceChild(device) {}
     void Destroy() override;
-    D3D11_DEPTH_STENCIL_VIEW_DESC m_desc{};
+    gvk::DepthStencilViewDesc m_desc{};
 };
 
-class UnorderedAccessView final : public DeviceChild<ID3D11UnorderedAccessView>, public View
+class UnorderedAccessView final : public DeviceChild<gvk::UnorderedAccessView>, public View
 {
 public:
-    static HRESULT Create(Device* device, ID3D11Resource* resource, const D3D11_UNORDERED_ACCESS_VIEW_DESC* desc, UnorderedAccessView** out);
-    void STDMETHODCALLTYPE GetResource(ID3D11Resource** resource) override;
-    void STDMETHODCALLTYPE GetDesc(D3D11_UNORDERED_ACCESS_VIEW_DESC* desc) override { *desc = m_desc; }
+    static HRESULT Create(Device* device, gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, UnorderedAccessView** out);
+    void STDMETHODCALLTYPE GetResource(gvk::Resource** resource) override;
+    void STDMETHODCALLTYPE GetDesc(gvk::UnorderedAccessViewDesc* desc) override { *desc = m_desc; }
     UINT uavFlags = 0;
 
 private:
     explicit UnorderedAccessView(Device* device) : DeviceChild(device) {}
     void Destroy() override;
-    D3D11_UNORDERED_ACCESS_VIEW_DESC m_desc{};
+    gvk::UnorderedAccessViewDesc m_desc{};
 };
 
 // ============================================================================================
 // State objects, shaders, input layouts (vk_device.cpp). Identical descriptions return the same object.
 // ============================================================================================
 
-class BlendState final : public DeviceChild<ID3D11BlendState>
+class BlendState final : public DeviceChild<gvk::BlendState>
 {
 public:
-    void STDMETHODCALLTYPE GetDesc(D3D11_BLEND_DESC* desc) override { *desc = desc11; }
-    D3D11_BLEND_DESC desc11{};
+    void STDMETHODCALLTYPE GetDesc(gvk::BlendDesc* desc) override { *desc = desc11; }
+    gvk::BlendDesc desc11{};
     VkPipelineColorBlendAttachmentState attachments[kMaxRTVs]{};
     bool alphaToCoverage = false;
     u64 hash = 0;
     explicit BlendState(Device* device) : DeviceChild(device) {}
 };
 
-class DepthStencilState final : public DeviceChild<ID3D11DepthStencilState>
+class DepthStencilState final : public DeviceChild<gvk::DepthStencilState>
 {
 public:
-    void STDMETHODCALLTYPE GetDesc(D3D11_DEPTH_STENCIL_DESC* desc) override { *desc = desc11; }
-    D3D11_DEPTH_STENCIL_DESC desc11{};
+    void STDMETHODCALLTYPE GetDesc(gvk::DepthStencilDesc* desc) override { *desc = desc11; }
+    gvk::DepthStencilDesc desc11{};
     bool depthTest = false, depthWrite = false, stencilTest = false;
     VkCompareOp depthCompare = VK_COMPARE_OP_LESS;
     VkStencilOpState front{}, back{};
@@ -976,11 +976,11 @@ public:
     explicit DepthStencilState(Device* device) : DeviceChild(device) {}
 };
 
-class RasterizerState final : public DeviceChild<ID3D11RasterizerState>
+class RasterizerState final : public DeviceChild<gvk::RasterizerState>
 {
 public:
-    void STDMETHODCALLTYPE GetDesc(D3D11_RASTERIZER_DESC* desc) override { *desc = desc11; }
-    D3D11_RASTERIZER_DESC desc11{};
+    void STDMETHODCALLTYPE GetDesc(gvk::RasterizerDesc* desc) override { *desc = desc11; }
+    gvk::RasterizerDesc desc11{};
     VkPolygonMode polygon = VK_POLYGON_MODE_FILL;
     VkCullModeFlags cull = VK_CULL_MODE_BACK_BIT;
     VkFrontFace front = VK_FRONT_FACE_CLOCKWISE;
@@ -989,11 +989,11 @@ public:
     explicit RasterizerState(Device* device) : DeviceChild(device) {}
 };
 
-class SamplerState final : public DeviceChild<ID3D11SamplerState>
+class SamplerState final : public DeviceChild<gvk::SamplerState>
 {
 public:
-    void STDMETHODCALLTYPE GetDesc(D3D11_SAMPLER_DESC* desc) override { *desc = desc11; }
-    D3D11_SAMPLER_DESC desc11{};
+    void STDMETHODCALLTYPE GetDesc(gvk::SamplerDesc* desc) override { *desc = desc11; }
+    gvk::SamplerDesc desc11{};
     VkSampler sampler = VK_NULL_HANDLE;
     u32 id = 0;
     explicit SamplerState(Device* device) : DeviceChild(device) {}
@@ -1048,7 +1048,7 @@ public:
     std::string name;
     virtual ~Shader();
     void ReleaseObjects(Device* device);
-    static Shader* From(ID3D11DeviceChild* shader, Stage stage);
+    static Shader* From(gvk::DeviceChild* shader, Stage stage);
 };
 
 // A live graphics shader for the pipeline prewarm (vk_prewarm.cpp): the object's counter lets a job hold it while
@@ -1086,14 +1086,14 @@ protected:
     }
     void Destroy() override;
 };
-using VertexShader = ShaderObject<ID3D11VertexShader, Stage::VS>;
-using HullShader = ShaderObject<ID3D11HullShader, Stage::HS>;
-using DomainShader = ShaderObject<ID3D11DomainShader, Stage::DS>;
-using GeometryShader = ShaderObject<ID3D11GeometryShader, Stage::GS>;
-using PixelShader = ShaderObject<ID3D11PixelShader, Stage::PS>;
-using ComputeShader = ShaderObject<ID3D11ComputeShader, Stage::CS>;
+using VertexShader = ShaderObject<gvk::VertexShader, Stage::VS>;
+using HullShader = ShaderObject<gvk::HullShader, Stage::HS>;
+using DomainShader = ShaderObject<gvk::DomainShader, Stage::DS>;
+using GeometryShader = ShaderObject<gvk::GeometryShader, Stage::GS>;
+using PixelShader = ShaderObject<gvk::PixelShader, Stage::PS>;
+using ComputeShader = ShaderObject<gvk::ComputeShader, Stage::CS>;
 
-class InputLayout final : public DeviceChild<ID3D11InputLayout>
+class InputLayout final : public DeviceChild<gvk::InputLayout>
 {
 public:
     struct Element
@@ -1112,7 +1112,7 @@ public:
     u32 slotStepRate[kMaxVBs]{};
     u64 hash = 0;
     // The description it was made from: the pipeline journal makes it again (vk_prewarm.cpp).
-    std::vector<D3D11_INPUT_ELEMENT_DESC> desc11; // SemanticName points into `names11`
+    std::vector<gvk::InputElementDesc> desc11; // SemanticName points into `names11`
     std::vector<std::string> names11;
     explicit InputLayout(Device* device) : DeviceChild(device) {}
 };
@@ -1146,7 +1146,7 @@ struct GraphicsPipelineDesc
     Shader* ps = nullptr;
     InputLayout* inputLayout = nullptr;   // null with dynamic vertex input
     u32 vbStrides[kMaxVBs]{};             // with a static input layout: the bound strides
-    BlendState* blend = nullptr;          // null with EDS3 colour blend state (or D3D11 default)
+    BlendState* blend = nullptr;          // null with EDS3 colour blend state (or Direct3D 11 default)
     RasterizerState* raster = nullptr;    // polygon mode, depth clamp (unless EDS3)
     u32 sampleMask = 0xffffffff;          // unless EDS3
     VkPrimitiveTopology topologyClass = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; // the class; the exact topology is dynamic
@@ -1225,14 +1225,14 @@ private:
 // Queries and command lists (vk_objects.cpp)
 // ============================================================================================
 
-class Query final : public DeviceChild<ID3D11Query>
+class Query final : public DeviceChild<gvk::Query>
 {
 public:
-    static HRESULT Create(Device* device, const D3D11_QUERY_DESC& desc, Query** out);
+    static HRESULT Create(Device* device, const gvk::QueryDesc& desc, Query** out);
     UINT STDMETHODCALLTYPE GetDataSize() override;
-    void STDMETHODCALLTYPE GetDesc(D3D11_QUERY_DESC* desc) override { *desc = m_desc; }
+    void STDMETHODCALLTYPE GetDesc(gvk::QueryDesc* desc) override { *desc = m_desc; }
 
-    D3D11_QUERY_DESC m_desc{};
+    gvk::QueryDesc m_desc{};
     QueryPoolSet::Slot slot;      // occlusion / timestamp
     // Timeline value of the submission that carries the End(); 0 = ended in a buffer not yet submitted,
     // ~0ull = never ended.
@@ -1258,7 +1258,7 @@ private:
 HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size);
 
 // Recorded work of a deferred context (FinishCommandList).
-class CommandList final : public DeviceChild<ID3D11CommandList>
+class CommandList final : public DeviceChild<gvk::CommandList>
 {
 public:
     UINT STDMETHODCALLTYPE GetContextFlags() override { return 0; }
@@ -1310,10 +1310,10 @@ void DropListVersions(std::vector<CommandList::Rename>& renames,
 struct StageBindings
 {
     Shader* shader = nullptr;
-    ID3D11DeviceChild* shaderIface = nullptr;         // AddRef'd
-    ID3D11Buffer* cb[kMaxCBs]{};                      // AddRef'd
-    ID3D11ShaderResourceView* srv[kMaxSRVs]{};        // AddRef'd
-    ID3D11SamplerState* samplers[kMaxSamplers]{};     // AddRef'd
+    gvk::DeviceChild* shaderIface = nullptr;         // AddRef'd
+    gvk::Buffer* cb[kMaxCBs]{};                      // AddRef'd
+    gvk::ShaderResourceView* srv[kMaxSRVs]{};        // AddRef'd
+    gvk::SamplerState* samplers[kMaxSamplers]{};     // AddRef'd
     bool dirty = true;                                // the set must be written again
     bool offsetsDirty = true;                         // only the dynamic offsets changed
     VkDescriptorSet set = VK_NULL_HANDLE;             // the last written set (valid while !dirty)
@@ -1363,129 +1363,129 @@ struct ImageUpload
     UploadAlloc staging;
 };
 // Copies UpdateSubresource data of a texture into `upload` (any thread with its own allocator).
-bool StageImageUpload(Resource* d, UINT dstSub, const D3D11_BOX* box, const void* data, UINT rowPitch, UINT depthPitch,
+bool StageImageUpload(Resource* d, UINT dstSub, const gvk::Box* box, const void* data, UINT rowPitch, UINT depthPitch,
     UploadAllocator& upload, u64 frame, ImageUpload& out);
 
-class Context final : public DeviceChild<ID3D11DeviceContext>
+class Context final : public DeviceChild<gvk::Context>
 {
 public:
     Context(Device* device, bool deferred, u32 index);
     ~Context() override;
 
-    // ---- ID3D11DeviceContext ----
-    void STDMETHODCALLTYPE VSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE PSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE PSSetShader(ID3D11PixelShader* shader, ID3D11ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE PSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE VSSetShader(ID3D11VertexShader* shader, ID3D11ClassInstance* const* inst, UINT numInst) override;
+    // ---- gvk::Context ----
+    void STDMETHODCALLTYPE VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void STDMETHODCALLTYPE PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void STDMETHODCALLTYPE PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void STDMETHODCALLTYPE PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void STDMETHODCALLTYPE VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
     void STDMETHODCALLTYPE DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
     void STDMETHODCALLTYPE Draw(UINT vertexCount, UINT startVertex) override;
-    void STDMETHODCALLTYPE PSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE IASetInputLayout(ID3D11InputLayout* layout) override;
-    void STDMETHODCALLTYPE IASetVertexBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
-    void STDMETHODCALLTYPE IASetIndexBuffer(ID3D11Buffer* buffer, DXGI_FORMAT format, UINT offset) override;
+    void STDMETHODCALLTYPE PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void STDMETHODCALLTYPE IASetInputLayout(gvk::InputLayout* layout) override;
+    void STDMETHODCALLTYPE IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
+    void STDMETHODCALLTYPE IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset) override;
     void STDMETHODCALLTYPE DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
     void STDMETHODCALLTYPE DrawInstanced(UINT vertexCountPerInstance, UINT instanceCount, UINT startVertex, UINT startInstance) override;
-    void STDMETHODCALLTYPE GSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE GSSetShader(ID3D11GeometryShader* shader, ID3D11ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY topology) override;
-    void STDMETHODCALLTYPE VSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE VSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE SetPredication(ID3D11Predicate* predicate, BOOL value) override;
-    void STDMETHODCALLTYPE GSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE GSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE OMSetRenderTargets(UINT num, ID3D11RenderTargetView* const* rtvs, ID3D11DepthStencilView* dsv) override;
-    void STDMETHODCALLTYPE OMSetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, ID3D11RenderTargetView* const* rtvs,
-        ID3D11DepthStencilView* dsv, UINT uavStart, UINT numUAVs, ID3D11UnorderedAccessView* const* uavs, const UINT* counts) override;
-    void STDMETHODCALLTYPE OMSetBlendState(ID3D11BlendState* state, const FLOAT blendFactor[4], UINT sampleMask) override;
-    void STDMETHODCALLTYPE OMSetDepthStencilState(ID3D11DepthStencilState* state, UINT stencilRef) override;
-    void STDMETHODCALLTYPE SOSetTargets(UINT num, ID3D11Buffer* const* targets, const UINT* offsets) override;
+    void STDMETHODCALLTYPE GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void STDMETHODCALLTYPE GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void STDMETHODCALLTYPE IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
+    void STDMETHODCALLTYPE VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void STDMETHODCALLTYPE VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void STDMETHODCALLTYPE SetPredication(gvk::Predicate* predicate, BOOL value) override;
+    void STDMETHODCALLTYPE GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void STDMETHODCALLTYPE GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void STDMETHODCALLTYPE OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv) override;
+    void STDMETHODCALLTYPE OMSetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, gvk::RenderTargetView* const* rtvs,
+        gvk::DepthStencilView* dsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView* const* uavs, const UINT* counts) override;
+    void STDMETHODCALLTYPE OMSetBlendState(gvk::BlendState* state, const FLOAT blendFactor[4], UINT sampleMask) override;
+    void STDMETHODCALLTYPE OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef) override;
+    void STDMETHODCALLTYPE SOSetTargets(UINT num, gvk::Buffer* const* targets, const UINT* offsets) override;
     void STDMETHODCALLTYPE DrawAuto() override;
-    void STDMETHODCALLTYPE DrawIndexedInstancedIndirect(ID3D11Buffer* args, UINT offset) override;
-    void STDMETHODCALLTYPE DrawInstancedIndirect(ID3D11Buffer* args, UINT offset) override;
+    void STDMETHODCALLTYPE DrawIndexedInstancedIndirect(gvk::Buffer* args, UINT offset) override;
+    void STDMETHODCALLTYPE DrawInstancedIndirect(gvk::Buffer* args, UINT offset) override;
     void STDMETHODCALLTYPE Dispatch(UINT x, UINT y, UINT z) override;
-    void STDMETHODCALLTYPE DispatchIndirect(ID3D11Buffer* args, UINT offset) override;
-    void STDMETHODCALLTYPE RSSetState(ID3D11RasterizerState* state) override;
-    void STDMETHODCALLTYPE RSSetViewports(UINT num, const D3D11_VIEWPORT* viewports) override;
-    void STDMETHODCALLTYPE RSSetScissorRects(UINT num, const D3D11_RECT* rects) override;
-    void STDMETHODCALLTYPE HSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE HSSetShader(ID3D11HullShader* shader, ID3D11ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE HSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE HSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE DSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE DSSetShader(ID3D11DomainShader* shader, ID3D11ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE DSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE DSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE CSSetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE CSSetUnorderedAccessViews(UINT start, UINT num, ID3D11UnorderedAccessView* const* uavs, const UINT* counts) override;
-    void STDMETHODCALLTYPE CSSetShader(ID3D11ComputeShader* shader, ID3D11ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE CSSetSamplers(UINT start, UINT num, ID3D11SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE CSSetConstantBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE VSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) override;
-    void STDMETHODCALLTYPE PSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE PSGetShader(ID3D11PixelShader** shader, ID3D11ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE PSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) override;
-    void STDMETHODCALLTYPE VSGetShader(ID3D11VertexShader** shader, ID3D11ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE PSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) override;
-    void STDMETHODCALLTYPE IAGetInputLayout(ID3D11InputLayout** layout) override;
-    void STDMETHODCALLTYPE IAGetVertexBuffers(UINT start, UINT num, ID3D11Buffer** buffers, UINT* strides, UINT* offsets) override;
-    void STDMETHODCALLTYPE IAGetIndexBuffer(ID3D11Buffer** buffer, DXGI_FORMAT* format, UINT* offset) override;
-    void STDMETHODCALLTYPE GSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) override;
-    void STDMETHODCALLTYPE GSGetShader(ID3D11GeometryShader** shader, ID3D11ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE IAGetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY* topology) override;
-    void STDMETHODCALLTYPE VSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE VSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) override;
-    void STDMETHODCALLTYPE GetPredication(ID3D11Predicate** predicate, BOOL* value) override;
-    void STDMETHODCALLTYPE GSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE GSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) override;
-    void STDMETHODCALLTYPE OMGetRenderTargets(UINT num, ID3D11RenderTargetView** rtvs, ID3D11DepthStencilView** dsv) override;
-    void STDMETHODCALLTYPE OMGetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, ID3D11RenderTargetView** rtvs,
-        ID3D11DepthStencilView** dsv, UINT uavStart, UINT numUAVs, ID3D11UnorderedAccessView** uavs) override;
-    void STDMETHODCALLTYPE OMGetBlendState(ID3D11BlendState** state, FLOAT blendFactor[4], UINT* sampleMask) override;
-    void STDMETHODCALLTYPE OMGetDepthStencilState(ID3D11DepthStencilState** state, UINT* stencilRef) override;
-    void STDMETHODCALLTYPE SOGetTargets(UINT num, ID3D11Buffer** targets) override;
-    void STDMETHODCALLTYPE RSGetState(ID3D11RasterizerState** state) override;
-    void STDMETHODCALLTYPE RSGetViewports(UINT* num, D3D11_VIEWPORT* viewports) override;
-    void STDMETHODCALLTYPE RSGetScissorRects(UINT* num, D3D11_RECT* rects) override;
-    void STDMETHODCALLTYPE HSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE HSGetShader(ID3D11HullShader** shader, ID3D11ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE HSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) override;
-    void STDMETHODCALLTYPE HSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) override;
-    void STDMETHODCALLTYPE DSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE DSGetShader(ID3D11DomainShader** shader, ID3D11ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE DSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) override;
-    void STDMETHODCALLTYPE DSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) override;
-    void STDMETHODCALLTYPE CSGetShaderResources(UINT start, UINT num, ID3D11ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE CSGetUnorderedAccessViews(UINT start, UINT num, ID3D11UnorderedAccessView** uavs) override;
-    void STDMETHODCALLTYPE CSGetShader(ID3D11ComputeShader** shader, ID3D11ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE CSGetSamplers(UINT start, UINT num, ID3D11SamplerState** samplers) override;
-    void STDMETHODCALLTYPE CSGetConstantBuffers(UINT start, UINT num, ID3D11Buffer** buffers) override;
-    D3D11_DEVICE_CONTEXT_TYPE STDMETHODCALLTYPE GetType() override;
+    void STDMETHODCALLTYPE DispatchIndirect(gvk::Buffer* args, UINT offset) override;
+    void STDMETHODCALLTYPE RSSetState(gvk::RasterizerState* state) override;
+    void STDMETHODCALLTYPE RSSetViewports(UINT num, const gvk::Viewport* viewports) override;
+    void STDMETHODCALLTYPE RSSetScissorRects(UINT num, const gvk::Rect* rects) override;
+    void STDMETHODCALLTYPE HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void STDMETHODCALLTYPE HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void STDMETHODCALLTYPE HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void STDMETHODCALLTYPE HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void STDMETHODCALLTYPE DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void STDMETHODCALLTYPE DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void STDMETHODCALLTYPE DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void STDMETHODCALLTYPE DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void STDMETHODCALLTYPE CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void STDMETHODCALLTYPE CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* counts) override;
+    void STDMETHODCALLTYPE CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void STDMETHODCALLTYPE CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void STDMETHODCALLTYPE CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void STDMETHODCALLTYPE VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
+    void STDMETHODCALLTYPE PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
+    void STDMETHODCALLTYPE PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void STDMETHODCALLTYPE PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
+    void STDMETHODCALLTYPE VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void STDMETHODCALLTYPE PSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
+    void STDMETHODCALLTYPE IAGetInputLayout(gvk::InputLayout** layout) override;
+    void STDMETHODCALLTYPE IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets) override;
+    void STDMETHODCALLTYPE IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset) override;
+    void STDMETHODCALLTYPE GSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
+    void STDMETHODCALLTYPE GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void STDMETHODCALLTYPE IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology) override;
+    void STDMETHODCALLTYPE VSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
+    void STDMETHODCALLTYPE VSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
+    void STDMETHODCALLTYPE GetPredication(gvk::Predicate** predicate, BOOL* value) override;
+    void STDMETHODCALLTYPE GSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
+    void STDMETHODCALLTYPE GSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
+    void STDMETHODCALLTYPE OMGetRenderTargets(UINT num, gvk::RenderTargetView** rtvs, gvk::DepthStencilView** dsv) override;
+    void STDMETHODCALLTYPE OMGetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, gvk::RenderTargetView** rtvs,
+        gvk::DepthStencilView** dsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView** uavs) override;
+    void STDMETHODCALLTYPE OMGetBlendState(gvk::BlendState** state, FLOAT blendFactor[4], UINT* sampleMask) override;
+    void STDMETHODCALLTYPE OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef) override;
+    void STDMETHODCALLTYPE SOGetTargets(UINT num, gvk::Buffer** targets) override;
+    void STDMETHODCALLTYPE RSGetState(gvk::RasterizerState** state) override;
+    void STDMETHODCALLTYPE RSGetViewports(UINT* num, gvk::Viewport* viewports) override;
+    void STDMETHODCALLTYPE RSGetScissorRects(UINT* num, gvk::Rect* rects) override;
+    void STDMETHODCALLTYPE HSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
+    void STDMETHODCALLTYPE HSGetShader(gvk::HullShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void STDMETHODCALLTYPE HSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
+    void STDMETHODCALLTYPE HSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
+    void STDMETHODCALLTYPE DSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
+    void STDMETHODCALLTYPE DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void STDMETHODCALLTYPE DSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
+    void STDMETHODCALLTYPE DSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
+    void STDMETHODCALLTYPE CSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
+    void STDMETHODCALLTYPE CSGetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView** uavs) override;
+    void STDMETHODCALLTYPE CSGetShader(gvk::ComputeShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void STDMETHODCALLTYPE CSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
+    void STDMETHODCALLTYPE CSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
+    gvk::DeviceContextType STDMETHODCALLTYPE GetType() override;
     UINT STDMETHODCALLTYPE GetContextFlags() override { return 0; }
 
-    HRESULT STDMETHODCALLTYPE Map(ID3D11Resource* resource, UINT subresource, D3D11_MAP type, UINT flags, D3D11_MAPPED_SUBRESOURCE* mapped) override;
-    void STDMETHODCALLTYPE Unmap(ID3D11Resource* resource, UINT subresource) override;
-    void STDMETHODCALLTYPE Begin(ID3D11Asynchronous* async) override;
-    void STDMETHODCALLTYPE End(ID3D11Asynchronous* async) override;
-    HRESULT STDMETHODCALLTYPE GetData(ID3D11Asynchronous* async, void* data, UINT size, UINT flags) override;
-    void STDMETHODCALLTYPE CopySubresourceRegion(ID3D11Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
-        ID3D11Resource* src, UINT srcSub, const D3D11_BOX* box) override;
-    void STDMETHODCALLTYPE CopyResource(ID3D11Resource* dst, ID3D11Resource* src) override;
-    void STDMETHODCALLTYPE UpdateSubresource(ID3D11Resource* dst, UINT dstSub, const D3D11_BOX* box,
+    HRESULT STDMETHODCALLTYPE Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
+    void STDMETHODCALLTYPE Unmap(gvk::Resource* resource, UINT subresource) override;
+    void STDMETHODCALLTYPE Begin(gvk::Asynchronous* async) override;
+    void STDMETHODCALLTYPE End(gvk::Asynchronous* async) override;
+    HRESULT STDMETHODCALLTYPE GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
+    void STDMETHODCALLTYPE CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
+        gvk::Resource* src, UINT srcSub, const gvk::Box* box) override;
+    void STDMETHODCALLTYPE CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
+    void STDMETHODCALLTYPE UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box,
         const void* data, UINT rowPitch, UINT depthPitch) override;
-    void STDMETHODCALLTYPE CopyStructureCount(ID3D11Buffer* dst, UINT offset, ID3D11UnorderedAccessView* src) override;
-    void STDMETHODCALLTYPE ClearRenderTargetView(ID3D11RenderTargetView* rtv, const FLOAT color[4]) override;
-    void STDMETHODCALLTYPE ClearUnorderedAccessViewUint(ID3D11UnorderedAccessView* uav, const UINT values[4]) override;
-    void STDMETHODCALLTYPE ClearUnorderedAccessViewFloat(ID3D11UnorderedAccessView* uav, const FLOAT values[4]) override;
-    void STDMETHODCALLTYPE ClearDepthStencilView(ID3D11DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
-    void STDMETHODCALLTYPE GenerateMips(ID3D11ShaderResourceView* srv) override;
-    void STDMETHODCALLTYPE SetResourceMinLOD(ID3D11Resource* resource, FLOAT minLod) override;
-    FLOAT STDMETHODCALLTYPE GetResourceMinLOD(ID3D11Resource* resource) override;
-    void STDMETHODCALLTYPE ResolveSubresource(ID3D11Resource* dst, UINT dstSub, ID3D11Resource* src, UINT srcSub, DXGI_FORMAT format) override;
-    void STDMETHODCALLTYPE ExecuteCommandList(ID3D11CommandList* list, BOOL restoreState) override;
+    void STDMETHODCALLTYPE CopyStructureCount(gvk::Buffer* dst, UINT offset, gvk::UnorderedAccessView* src) override;
+    void STDMETHODCALLTYPE ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
+    void STDMETHODCALLTYPE ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4]) override;
+    void STDMETHODCALLTYPE ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4]) override;
+    void STDMETHODCALLTYPE ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
+    void STDMETHODCALLTYPE GenerateMips(gvk::ShaderResourceView* srv) override;
+    void STDMETHODCALLTYPE SetResourceMinLOD(gvk::Resource* resource, FLOAT minLod) override;
+    FLOAT STDMETHODCALLTYPE GetResourceMinLOD(gvk::Resource* resource) override;
+    void STDMETHODCALLTYPE ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format format) override;
+    void STDMETHODCALLTYPE ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
     void STDMETHODCALLTYPE ClearState() override;
     void STDMETHODCALLTYPE Flush() override;
-    HRESULT STDMETHODCALLTYPE FinishCommandList(BOOL restoreState, ID3D11CommandList** list) override;
+    HRESULT STDMETHODCALLTYPE FinishCommandList(BOOL restoreState, gvk::CommandList** list) override;
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
 
     // ---- internal ----
@@ -1524,42 +1524,42 @@ public:
     bool PrepareDispatch();
     void UnbindSrvsOf(Resource* resource, const SubRange& range);
     bool IsBoundAsOutput(Resource* resource, const SubRange& range) const;
-    void IndirectCount(bool indexed, ID3D11Buffer* args, UINT offset, UINT maxCount, ID3D11Buffer* count, UINT countOffset);
+    void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
     void ReleaseBindings();
 
-    // ---- D3D11-level state ----
+    // ---- Direct3D 11-level state ----
     StageBindings stages[kStageCount];
-    ID3D11InputLayout* inputLayout = nullptr; // AddRef'd
-    D3D11_PRIMITIVE_TOPOLOGY topology = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
+    gvk::InputLayout* inputLayout = nullptr; // AddRef'd
+    gvk::PrimitiveTopology topology = gvk::PRIMITIVE_TOPOLOGY_UNDEFINED;
     struct VertexBufferBinding
     {
-        ID3D11Buffer* buffer = nullptr; // AddRef'd
+        gvk::Buffer* buffer = nullptr; // AddRef'd
         UINT stride = 0;
         UINT offset = 0;
     } vbs[kMaxVBs];
-    ID3D11Buffer* indexBuffer = nullptr; // AddRef'd
-    DXGI_FORMAT indexFormat = DXGI_FORMAT_R16_UINT;
+    gvk::Buffer* indexBuffer = nullptr; // AddRef'd
+    gvk::Format indexFormat = gvk::FORMAT_R16_UINT;
     UINT indexOffset = 0;
-    ID3D11BlendState* blendState = nullptr;        // AddRef'd
+    gvk::BlendState* blendState = nullptr;        // AddRef'd
     FLOAT blendFactor[4]{1, 1, 1, 1};
     UINT sampleMask = 0xffffffff;
-    ID3D11DepthStencilState* depthState = nullptr; // AddRef'd
+    gvk::DepthStencilState* depthState = nullptr; // AddRef'd
     UINT stencilRef = 0;
-    ID3D11RasterizerState* rasterState = nullptr;  // AddRef'd
-    D3D11_VIEWPORT viewports[kMaxViewports]{};
+    gvk::RasterizerState* rasterState = nullptr;  // AddRef'd
+    gvk::Viewport viewports[kMaxViewports]{};
     UINT numViewports = 0;
-    D3D11_RECT scissors[kMaxViewports]{};
+    gvk::Rect scissors[kMaxViewports]{};
     UINT numScissors = 0;
-    ID3D11RenderTargetView* rtvs[kMaxRTVs]{};       // AddRef'd
+    gvk::RenderTargetView* rtvs[kMaxRTVs]{};       // AddRef'd
     UINT numRTVs = 0;
-    ID3D11DepthStencilView* dsv = nullptr;          // AddRef'd
-    ID3D11UnorderedAccessView* csUavs[kMaxUAVs]{};  // AddRef'd
-    ID3D11UnorderedAccessView* psUavs[kMaxUAVs]{};  // AddRef'd (OM UAVs, by register)
+    gvk::DepthStencilView* dsv = nullptr;          // AddRef'd
+    gvk::UnorderedAccessView* csUavs[kMaxUAVs]{};  // AddRef'd
+    gvk::UnorderedAccessView* psUavs[kMaxUAVs]{};  // AddRef'd (OM UAVs, by register)
     // vk_api.h state.
-    UINT shadingRate = 0;                           // D3D12_SHADING_RATE value
+    UINT shadingRate = 0;                           // gvk::ShadingRate value
     bool shadingRateImage = false;
-    UINT rateCombiner = 0;                          // D3D12_SHADING_RATE_COMBINER of the image
-    ID3D11Resource* rateImage = nullptr;            // AddRef'd
+    UINT rateCombiner = 0;                          // gvk::ShadingRateCombiner of the image
+    gvk::Resource* rateImage = nullptr;            // AddRef'd
     u32 uavOverlap = 0;                             // BeginUavOverlap depth
     u8 computePush[kRtPushConstantBytes]{};         // SetComputePushConstants
     u32 computePushSize = 0;
@@ -1569,7 +1569,7 @@ public:
     {
         VkPipeline pipeline = VK_NULL_HANDLE;
         const PipelineLayout* layout = nullptr;     // of the bound graphics pipeline
-        bool pipelineDirty = true;                  // pipeline-relevant D3D11 state changed since the lookup
+        bool pipelineDirty = true;                  // pipeline-relevant Direct3D 11 state changed since the lookup
         GraphicsPipelineDesc desc;                  // what the bound graphics pipeline was looked up by
         u64 descContent = 0;                        // and the content of its objects (an address may come back)
         u64 pipelineHash = 0;
@@ -1607,7 +1607,7 @@ public:
         // Hazards: bindings or GPU writes changed since the last draw's requirements were met.
         bool hazardsDirty = true;
         bool computeHazardsDirty = true;
-        bool uavWritten = false; // the last draw or dispatch wrote UAVs (D3D11 orders the next after it)
+        bool uavWritten = false; // the last draw or dispatch wrote UAVs (Direct3D 11 orders the next after it)
     } applied;
 
     // ---- recording ----
@@ -1662,14 +1662,14 @@ public:
     u64 listSerial = 0;
     struct SavedSection
     {
-        ID3D11ComputeShader* shader = nullptr;
-        ID3D11Buffer* constants = nullptr;
-        ID3D11DepthStencilView* dsv = nullptr;
+        gvk::ComputeShader* shader = nullptr;
+        gvk::Buffer* constants = nullptr;
+        gvk::DepthStencilView* dsv = nullptr;
         UINT srvCount = 0, uavCount = 0;
-        std::array<ID3D11ShaderResourceView*, kMaxSRVs> srvs{};
-        std::array<ID3D11UnorderedAccessView*, kMaxUAVs> uavs{};
-        std::array<ID3D11SamplerState*, 4> samplers{};
-        std::array<ID3D11RenderTargetView*, kMaxRTVs> rtvs{};
+        std::array<gvk::ShaderResourceView*, kMaxSRVs> srvs{};
+        std::array<gvk::UnorderedAccessView*, kMaxUAVs> uavs{};
+        std::array<gvk::SamplerState*, 4> samplers{};
+        std::array<gvk::RenderTargetView*, kMaxRTVs> rtvs{};
     };
     std::vector<SavedSection> sections;
     // Draws and dispatches recorded since the last submission.
@@ -1679,7 +1679,7 @@ public:
     // SaveComputeSection / RestoreComputeSection (vk_api.h).
     void SaveSection(UINT srvs, UINT uavs);
     void RestoreSection();
-    // Debug labels of the recording thread (the writer's ID3DUserDefinedAnnotation).
+    // Debug labels of the recording thread (the writer's gvk::UserDefinedAnnotation).
     void PushLabel(const wchar_t* name);
     void PopLabel();
     void Marker(const wchar_t* name);
@@ -1705,7 +1705,7 @@ public:
     };
     PipelineSlot pipelineSlots[256];
     VkPipeline GraphicsPipeline(const GraphicsPipelineDesc& d, u64 hash, const PipelineLayout* layout);
-    // Debug labels (ID3DUserDefinedAnnotation), kept balanced per command buffer.
+    // Debug labels (gvk::UserDefinedAnnotation), kept balanced per command buffer.
     class Annotation;
     Annotation* annotation = nullptr;
     std::vector<std::string> openLabels;
@@ -1760,58 +1760,58 @@ private:
 // Device (vk_device.cpp)
 // ============================================================================================
 
-class Device final : public ID3D11Device
+class Device final : public gvk::Device
 {
 public:
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
     ULONG STDMETHODCALLTYPE AddRef() override;
     ULONG STDMETHODCALLTYPE Release() override;
 
-    HRESULT STDMETHODCALLTYPE CreateBuffer(const D3D11_BUFFER_DESC* desc, const D3D11_SUBRESOURCE_DATA* data, ID3D11Buffer** buffer) override;
-    HRESULT STDMETHODCALLTYPE CreateTexture1D(const D3D11_TEXTURE1D_DESC* desc, const D3D11_SUBRESOURCE_DATA* data, ID3D11Texture1D** texture) override;
-    HRESULT STDMETHODCALLTYPE CreateTexture2D(const D3D11_TEXTURE2D_DESC* desc, const D3D11_SUBRESOURCE_DATA* data, ID3D11Texture2D** texture) override;
-    HRESULT STDMETHODCALLTYPE CreateTexture3D(const D3D11_TEXTURE3D_DESC* desc, const D3D11_SUBRESOURCE_DATA* data, ID3D11Texture3D** texture) override;
-    HRESULT STDMETHODCALLTYPE CreateShaderResourceView(ID3D11Resource* resource, const D3D11_SHADER_RESOURCE_VIEW_DESC* desc, ID3D11ShaderResourceView** view) override;
-    HRESULT STDMETHODCALLTYPE CreateUnorderedAccessView(ID3D11Resource* resource, const D3D11_UNORDERED_ACCESS_VIEW_DESC* desc, ID3D11UnorderedAccessView** view) override;
-    HRESULT STDMETHODCALLTYPE CreateRenderTargetView(ID3D11Resource* resource, const D3D11_RENDER_TARGET_VIEW_DESC* desc, ID3D11RenderTargetView** view) override;
-    HRESULT STDMETHODCALLTYPE CreateDepthStencilView(ID3D11Resource* resource, const D3D11_DEPTH_STENCIL_VIEW_DESC* desc, ID3D11DepthStencilView** view) override;
-    HRESULT STDMETHODCALLTYPE CreateInputLayout(const D3D11_INPUT_ELEMENT_DESC* elements, UINT count, const void* bytecode, SIZE_T size, ID3D11InputLayout** layout) override;
-    HRESULT STDMETHODCALLTYPE CreateVertexShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11VertexShader** shader) override;
-    HRESULT STDMETHODCALLTYPE CreateGeometryShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11GeometryShader** shader) override;
-    HRESULT STDMETHODCALLTYPE CreateGeometryShaderWithStreamOutput(const void* bytecode, SIZE_T size, const D3D11_SO_DECLARATION_ENTRY* decl,
-        UINT numEntries, const UINT* strides, UINT numStrides, UINT rasterizedStream, ID3D11ClassLinkage* linkage, ID3D11GeometryShader** shader) override;
-    HRESULT STDMETHODCALLTYPE CreatePixelShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11PixelShader** shader) override;
-    HRESULT STDMETHODCALLTYPE CreateHullShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11HullShader** shader) override;
-    HRESULT STDMETHODCALLTYPE CreateDomainShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11DomainShader** shader) override;
-    HRESULT STDMETHODCALLTYPE CreateComputeShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11ComputeShader** shader) override;
-    HRESULT STDMETHODCALLTYPE CreateClassLinkage(ID3D11ClassLinkage** linkage) override;
-    HRESULT STDMETHODCALLTYPE CreateBlendState(const D3D11_BLEND_DESC* desc, ID3D11BlendState** state) override;
-    HRESULT STDMETHODCALLTYPE CreateDepthStencilState(const D3D11_DEPTH_STENCIL_DESC* desc, ID3D11DepthStencilState** state) override;
-    HRESULT STDMETHODCALLTYPE CreateRasterizerState(const D3D11_RASTERIZER_DESC* desc, ID3D11RasterizerState** state) override;
-    HRESULT STDMETHODCALLTYPE CreateSamplerState(const D3D11_SAMPLER_DESC* desc, ID3D11SamplerState** state) override;
-    HRESULT STDMETHODCALLTYPE CreateQuery(const D3D11_QUERY_DESC* desc, ID3D11Query** query) override;
-    HRESULT STDMETHODCALLTYPE CreatePredicate(const D3D11_QUERY_DESC* desc, ID3D11Predicate** predicate) override;
-    HRESULT STDMETHODCALLTYPE CreateCounter(const D3D11_COUNTER_DESC* desc, ID3D11Counter** counter) override;
-    HRESULT STDMETHODCALLTYPE CreateDeferredContext(UINT flags, ID3D11DeviceContext** context) override;
+    HRESULT STDMETHODCALLTYPE CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer) override;
+    HRESULT STDMETHODCALLTYPE CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture) override;
+    HRESULT STDMETHODCALLTYPE CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture) override;
+    HRESULT STDMETHODCALLTYPE CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture) override;
+    HRESULT STDMETHODCALLTYPE CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, gvk::ShaderResourceView** view) override;
+    HRESULT STDMETHODCALLTYPE CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, gvk::UnorderedAccessView** view) override;
+    HRESULT STDMETHODCALLTYPE CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view) override;
+    HRESULT STDMETHODCALLTYPE CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view) override;
+    HRESULT STDMETHODCALLTYPE CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode, SIZE_T size, gvk::InputLayout** layout) override;
+    HRESULT STDMETHODCALLTYPE CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader) override;
+    HRESULT STDMETHODCALLTYPE CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader) override;
+    HRESULT STDMETHODCALLTYPE CreateGeometryShaderWithStreamOutput(const void* bytecode, SIZE_T size, const gvk::SoDeclarationEntry* decl,
+        UINT numEntries, const UINT* strides, UINT numStrides, UINT rasterizedStream, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader) override;
+    HRESULT STDMETHODCALLTYPE CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader) override;
+    HRESULT STDMETHODCALLTYPE CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader) override;
+    HRESULT STDMETHODCALLTYPE CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader) override;
+    HRESULT STDMETHODCALLTYPE CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader) override;
+    HRESULT STDMETHODCALLTYPE CreateClassLinkage(gvk::ClassLinkage** linkage) override;
+    HRESULT STDMETHODCALLTYPE CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state) override;
+    HRESULT STDMETHODCALLTYPE CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state) override;
+    HRESULT STDMETHODCALLTYPE CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state) override;
+    HRESULT STDMETHODCALLTYPE CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state) override;
+    HRESULT STDMETHODCALLTYPE CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query) override;
+    HRESULT STDMETHODCALLTYPE CreatePredicate(const gvk::QueryDesc* desc, gvk::Predicate** predicate) override;
+    HRESULT STDMETHODCALLTYPE CreateCounter(const gvk::CounterDesc* desc, gvk::Counter** counter) override;
+    HRESULT STDMETHODCALLTYPE CreateDeferredContext(UINT flags, gvk::Context** context) override;
     HRESULT STDMETHODCALLTYPE OpenSharedResource(HANDLE resource, REFIID riid, void** object) override;
-    HRESULT STDMETHODCALLTYPE CheckFormatSupport(DXGI_FORMAT format, UINT* support) override;
-    HRESULT STDMETHODCALLTYPE CheckMultisampleQualityLevels(DXGI_FORMAT format, UINT samples, UINT* levels) override;
-    void STDMETHODCALLTYPE CheckCounterInfo(D3D11_COUNTER_INFO* info) override;
-    HRESULT STDMETHODCALLTYPE CheckCounter(const D3D11_COUNTER_DESC* desc, D3D11_COUNTER_TYPE* type, UINT* activeCounters,
+    HRESULT STDMETHODCALLTYPE CheckFormatSupport(gvk::Format format, UINT* support) override;
+    HRESULT STDMETHODCALLTYPE CheckMultisampleQualityLevels(gvk::Format format, UINT samples, UINT* levels) override;
+    void STDMETHODCALLTYPE CheckCounterInfo(gvk::CounterInfo* info) override;
+    HRESULT STDMETHODCALLTYPE CheckCounter(const gvk::CounterDesc* desc, gvk::CounterType* type, UINT* activeCounters,
         LPSTR name, UINT* nameLength, LPSTR units, UINT* unitsLength, LPSTR description, UINT* descriptionLength) override;
-    HRESULT STDMETHODCALLTYPE CheckFeatureSupport(D3D11_FEATURE feature, void* data, UINT size) override;
+    HRESULT STDMETHODCALLTYPE CheckFeatureSupport(gvk::Feature feature, void* data, UINT size) override;
     HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID guid, UINT* size, void* data) override;
     HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID guid, UINT size, const void* data) override;
     HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(REFGUID guid, const IUnknown* data) override;
-    D3D_FEATURE_LEVEL STDMETHODCALLTYPE GetFeatureLevel() override { return D3D_FEATURE_LEVEL_11_1; }
+    gvk::FeatureLevel STDMETHODCALLTYPE GetFeatureLevel() override { return gvk::FEATURE_LEVEL_11_1; }
     UINT STDMETHODCALLTYPE GetCreationFlags() override { return 0; }
     HRESULT STDMETHODCALLTYPE GetDeviceRemovedReason() override;
-    void STDMETHODCALLTYPE GetImmediateContext(ID3D11DeviceContext** context) override;
+    void STDMETHODCALLTYPE GetImmediateContext(gvk::Context** context) override;
     HRESULT STDMETHODCALLTYPE SetExceptionMode(UINT) override { return S_OK; }
     UINT STDMETHODCALLTYPE GetExceptionMode() override { return 0; }
 
     // ---- internal ----
-    static Device* From(ID3D11Device* device) { return static_cast<Device*>(device); }
+    static Device* From(gvk::Device* device) { return static_cast<Device*>(device); }
     HRESULT Init(const DeviceCreateInfo& info);
     void Shutdown();
 
@@ -1978,7 +1978,7 @@ public:
     std::atomic<bool> meshRefused{false};
 
     DeviceCreateInfo createInfo;
-    IDXGIAdapter1* adapter = nullptr; // AddRef'd
+    gvk::Adapter* adapter = nullptr; // AddRef'd
     VkSurfaceKHR TakeSurface(HWND hwnd);
 
     // Debug names (VK_EXT_debug_utils, only with -vkdebug).
@@ -1995,7 +1995,7 @@ private:
 // Swap chain (vk_swapchain.cpp)
 // ============================================================================================
 
-class SwapChain final : public IDXGISwapChain1
+class SwapChain final : public gvk::SwapChain
 {
 public:
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
@@ -2008,30 +2008,30 @@ public:
     HRESULT STDMETHODCALLTYPE GetDevice(REFIID riid, void** device) override;
     HRESULT STDMETHODCALLTYPE Present(UINT syncInterval, UINT flags) override;
     HRESULT STDMETHODCALLTYPE GetBuffer(UINT buffer, REFIID riid, void** surface) override;
-    HRESULT STDMETHODCALLTYPE SetFullscreenState(BOOL fullscreen, IDXGIOutput* target) override;
-    HRESULT STDMETHODCALLTYPE GetFullscreenState(BOOL* fullscreen, IDXGIOutput** target) override;
-    HRESULT STDMETHODCALLTYPE GetDesc(DXGI_SWAP_CHAIN_DESC* desc) override;
-    HRESULT STDMETHODCALLTYPE ResizeBuffers(UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags) override;
-    HRESULT STDMETHODCALLTYPE ResizeTarget(const DXGI_MODE_DESC* params) override;
-    HRESULT STDMETHODCALLTYPE GetContainingOutput(IDXGIOutput** output) override;
-    HRESULT STDMETHODCALLTYPE GetFrameStatistics(DXGI_FRAME_STATISTICS* stats) override;
+    HRESULT STDMETHODCALLTYPE SetFullscreenState(BOOL fullscreen, gvk::Output* target) override;
+    HRESULT STDMETHODCALLTYPE GetFullscreenState(BOOL* fullscreen, gvk::Output** target) override;
+    HRESULT STDMETHODCALLTYPE GetDesc(gvk::SwapChainDesc* desc) override;
+    HRESULT STDMETHODCALLTYPE ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags) override;
+    HRESULT STDMETHODCALLTYPE ResizeTarget(const gvk::ModeDesc* params) override;
+    HRESULT STDMETHODCALLTYPE GetContainingOutput(gvk::Output** output) override;
+    HRESULT STDMETHODCALLTYPE GetFrameStatistics(gvk::FrameStatistics* stats) override;
     HRESULT STDMETHODCALLTYPE GetLastPresentCount(UINT* count) override;
-    HRESULT STDMETHODCALLTYPE GetDesc1(DXGI_SWAP_CHAIN_DESC1* desc) override;
-    HRESULT STDMETHODCALLTYPE GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC* desc) override;
+    HRESULT STDMETHODCALLTYPE GetDesc1(gvk::SwapChainDesc1* desc) override;
+    HRESULT STDMETHODCALLTYPE GetFullscreenDesc(gvk::SwapChainFullscreenDesc* desc) override;
     HRESULT STDMETHODCALLTYPE GetHwnd(HWND* hwnd) override;
     HRESULT STDMETHODCALLTYPE GetCoreWindow(REFIID riid, void** unk) override;
-    HRESULT STDMETHODCALLTYPE Present1(UINT syncInterval, UINT flags, const DXGI_PRESENT_PARAMETERS* params) override;
+    HRESULT STDMETHODCALLTYPE Present1(UINT syncInterval, UINT flags, const gvk::PresentParameters* params) override;
     BOOL STDMETHODCALLTYPE IsTemporaryMonoSupported() override { return FALSE; }
-    HRESULT STDMETHODCALLTYPE GetRestrictToOutput(IDXGIOutput** output) override;
-    HRESULT STDMETHODCALLTYPE SetBackgroundColor(const DXGI_RGBA* color) override;
-    HRESULT STDMETHODCALLTYPE GetBackgroundColor(DXGI_RGBA* color) override;
-    HRESULT STDMETHODCALLTYPE SetRotation(DXGI_MODE_ROTATION rotation) override;
-    HRESULT STDMETHODCALLTYPE GetRotation(DXGI_MODE_ROTATION* rotation) override;
+    HRESULT STDMETHODCALLTYPE GetRestrictToOutput(gvk::Output** output) override;
+    HRESULT STDMETHODCALLTYPE SetBackgroundColor(const gvk::Rgba* color) override;
+    HRESULT STDMETHODCALLTYPE GetBackgroundColor(gvk::Rgba* color) override;
+    HRESULT STDMETHODCALLTYPE SetRotation(gvk::ModeRotation rotation) override;
+    HRESULT STDMETHODCALLTYPE GetRotation(gvk::ModeRotation* rotation) override;
 
     // The only stage that waits for an acquired image: Present's copy of the back buffer into it.
     static constexpr VkPipelineStageFlags2 kAcquireStages = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    static HRESULT Create(Device* device, IDXGIFactory2* factory, HWND hwnd, const DXGI_SWAP_CHAIN_DESC1& desc,
-        const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, SwapChain** out);
+    static HRESULT Create(Device* device, gvk::Factory* factory, HWND hwnd, const gvk::SwapChainDesc1& desc,
+        const gvk::SwapChainFullscreenDesc* fullscreen, SwapChain** out);
     // The submit thread's half of Present.
     void PresentFromThread(const SubmitJob& job);
     // The frame's end: on the recording thread when there is one.
@@ -2046,10 +2046,10 @@ private:
             m_device->submitter.Drain();
     }
     HRESULT CreateNative(UINT syncInterval);
-    friend bool SetAdaptiveVsync(IDXGISwapChain* chain, bool adaptive);
-    friend void SetNextPresentId(IDXGISwapChain* chain, UINT64 id);
-    friend void SetPresentMarker(IDXGISwapChain* chain, PresentMarker marker, void* token);
-    friend bool SetSwapChainProvider(IDXGISwapChain* chain, SwapChainProvider* provider);
+    friend bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive);
+    friend void SetNextPresentId(gvk::SwapChain* chain, UINT64 id);
+    friend void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
+    friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
     // `last`: the chain's provider makes none after it.
     void DestroyNative(bool last = false);
     HRESULT CreateBackBuffer();
@@ -2057,7 +2057,7 @@ private:
     std::atomic<ULONG> m_refs{1};
     PrivateData m_private;
     Device* m_device = nullptr;        // AddRef'd
-    IDXGIFactory2* m_factory = nullptr; // AddRef'd
+    gvk::Factory* m_factory = nullptr; // AddRef'd
     HWND m_hwnd = nullptr;
     VkSurfaceKHR m_surface = VK_NULL_HANDLE;
     VkSwapchainKHR m_swapchain = VK_NULL_HANDLE;
@@ -2074,8 +2074,8 @@ private:
     bool m_mutable = false;
     bool m_minimized = false;
     UINT m_syncInterval = 1;
-    DXGI_SWAP_CHAIN_DESC1 m_desc{};
-    DXGI_SWAP_CHAIN_FULLSCREEN_DESC m_fullscreenDesc{};
+    gvk::SwapChainDesc1 m_desc{};
+    gvk::SwapChainFullscreenDesc m_fullscreenDesc{};
     bool m_hasFullscreenDesc = false;
     bool m_fullscreen = false;
     std::vector<Texture2D*> m_buffers;  // the swap chain's images (state tracking of the copy into them)
@@ -2110,10 +2110,10 @@ HRESULT STDMETHODCALLTYPE DeviceChild<Iface>::QueryInterface(REFIID riid, void**
     if (!object)
         return E_POINTER;
     *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(ID3D11DeviceChild) || riid == __uuidof(Iface) ||
-        (std::is_base_of_v<ID3D11Resource, Iface> && riid == __uuidof(ID3D11Resource)) ||
-        (std::is_base_of_v<ID3D11View, Iface> && riid == __uuidof(ID3D11View)) ||
-        (std::is_base_of_v<ID3D11Asynchronous, Iface> && riid == __uuidof(ID3D11Asynchronous)) ||
+    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::DeviceChild) || riid == __uuidof(Iface) ||
+        (std::is_base_of_v<gvk::Resource, Iface> && riid == __uuidof(gvk::Resource)) ||
+        (std::is_base_of_v<gvk::View, Iface> && riid == __uuidof(gvk::View)) ||
+        (std::is_base_of_v<gvk::Asynchronous, Iface> && riid == __uuidof(gvk::Asynchronous)) ||
         SupportsExtra(riid))
     {
         *object = static_cast<Iface*>(this);
@@ -2142,7 +2142,7 @@ ULONG STDMETHODCALLTYPE DeviceChild<Iface>::Release()
 }
 
 template <class Iface>
-void STDMETHODCALLTYPE DeviceChild<Iface>::GetDevice(ID3D11Device** device)
+void STDMETHODCALLTYPE DeviceChild<Iface>::GetDevice(gvk::Device** device)
 {
     *device = m_device;
     m_device->AddRef();
@@ -2200,5 +2200,5 @@ struct ContextRef
     Context* direct = nullptr;
     FrontContext* front = nullptr;
 };
-ContextRef ResolveContext(ID3D11DeviceContext* context);
+ContextRef ResolveContext(gvk::Context* context);
 } // namespace xrvk

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Swap chain: IDXGISwapChain1 over VkSwapchainKHR. GetBuffer(0) is a texture of the layer the frame renders
+// Swap chain: gvk::SwapChain over VkSwapchainKHR. GetBuffer(0) is a texture of the layer the frame renders
 // into; Present submits the frame first, then acquires an image and copies the back buffer into it. Only that
 // copy waits for the display: a semaphore wait covers every command of its submission at its stages, so a
 // frame recorded after a lazy acquire stalled whole until vsync freed an image. Three images under vsync
@@ -20,16 +20,16 @@ namespace
 {
 constexpr u64 kPresentWaitNs = 100ull * 1000 * 1000;
 
-VkFormat SurfaceFormatFor(DXGI_FORMAT format)
+VkFormat SurfaceFormatFor(gvk::Format format)
 {
     switch (format)
     {
-    case DXGI_FORMAT_R8G8B8A8_UNORM:
-    case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB: return VK_FORMAT_R8G8B8A8_UNORM;
-    case DXGI_FORMAT_B8G8R8A8_UNORM:
-    case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB: return VK_FORMAT_B8G8R8A8_UNORM;
-    case DXGI_FORMAT_R10G10B10A2_UNORM: return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
-    case DXGI_FORMAT_R16G16B16A16_FLOAT: return VK_FORMAT_R16G16B16A16_SFLOAT;
+    case gvk::FORMAT_R8G8B8A8_UNORM:
+    case gvk::FORMAT_R8G8B8A8_UNORM_SRGB: return VK_FORMAT_R8G8B8A8_UNORM;
+    case gvk::FORMAT_B8G8R8A8_UNORM:
+    case gvk::FORMAT_B8G8R8A8_UNORM_SRGB: return VK_FORMAT_B8G8R8A8_UNORM;
+    case gvk::FORMAT_R10G10B10A2_UNORM: return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+    case gvk::FORMAT_R16G16B16A16_FLOAT: return VK_FORMAT_R16G16B16A16_SFLOAT;
     default: return VK_FORMAT_B8G8R8A8_UNORM;
     }
 }
@@ -56,8 +56,8 @@ VkFormat UnormOf(VkFormat format)
 }
 } // namespace
 
-HRESULT SwapChain::Create(Device* device, IDXGIFactory2* factory, HWND hwnd, const DXGI_SWAP_CHAIN_DESC1& desc,
-    const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, SwapChain** out)
+HRESULT SwapChain::Create(Device* device, gvk::Factory* factory, HWND hwnd, const gvk::SwapChainDesc1& desc,
+    const gvk::SwapChainFullscreenDesc* fullscreen, SwapChain** out)
 {
     *out = nullptr;
     auto* chain = new (std::nothrow) SwapChain();
@@ -125,18 +125,18 @@ HRESULT SwapChain::CreateBackBuffer()
         m_backBuffer->Release();
         m_backBuffer = nullptr;
     }
-    D3D11_TEXTURE2D_DESC td{};
+    gvk::Texture2DDesc td{};
     td.Width = m_desc.Width;
     td.Height = m_desc.Height;
     td.MipLevels = 1;
     td.ArraySize = 1;
     td.Format = m_desc.Format;
     td.SampleDesc.Count = 1;
-    td.Usage = D3D11_USAGE_DEFAULT;
-    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-    if (m_desc.BufferUsage & DXGI_USAGE_UNORDERED_ACCESS)
-        td.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
-    ID3D11Texture2D* texture = nullptr;
+    td.Usage = gvk::USAGE_DEFAULT;
+    td.BindFlags = gvk::BIND_RENDER_TARGET | gvk::BIND_SHADER_RESOURCE;
+    if (m_desc.BufferUsage & gvk::USAGE_UNORDERED_ACCESS)
+        td.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
+    gvk::Texture2D* texture = nullptr;
     const HRESULT hr = m_device->CreateTexture2D(&td, nullptr, &texture);
     if (FAILED(hr))
     {
@@ -196,7 +196,7 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
     std::vector<VkPresentModeKHR> modes(count);
     g_vk.vkGetPhysicalDeviceSurfacePresentModesKHR(dev->physical, m_surface, &count, modes.data());
     auto has = [&](VkPresentModeKHR m) { return std::find(modes.begin(), modes.end(), m) != modes.end(); };
-    // Vsync off: tearing where the panel allows it (what DXGI_PRESENT_ALLOW_TEARING asked for), else the
+    // Vsync off: tearing where the panel allows it (what gvk::PRESENT_ALLOW_TEARING asked for), else the
     // newest frame without tearing.
     m_tearingMode = has(VK_PRESENT_MODE_IMMEDIATE_KHR) ? VK_PRESENT_MODE_IMMEDIATE_KHR :
         has(VK_PRESENT_MODE_MAILBOX_KHR) ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
@@ -317,15 +317,15 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
         handles.resize(count);
         g_vk.vkGetSwapchainImagesKHR(dev->vk, m_swapchain, &count, handles.data());
     }
-    D3D11_TEXTURE2D_DESC td{};
+    gvk::Texture2DDesc td{};
     td.Width = m_extent.width;
     td.Height = m_extent.height;
     td.MipLevels = 1;
     td.ArraySize = 1;
     td.Format = m_desc.Format;
     td.SampleDesc.Count = 1;
-    td.Usage = D3D11_USAGE_DEFAULT;
-    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    td.Usage = gvk::USAGE_DEFAULT;
+    td.BindFlags = gvk::BIND_RENDER_TARGET | gvk::BIND_SHADER_RESOURCE;
     for (VkImage image : handles)
     {
         Texture2D* t = Texture2D::CreateForSwapChain(dev, image, td);
@@ -431,17 +431,17 @@ bool SwapChain::Acquire()
 }
 
 
-// ---- IUnknown / IDXGIObject ---------------------------------------------------------------------
+// ---- IUnknown / gvk::SystemObject ---------------------------------------------------------------------
 
 HRESULT STDMETHODCALLTYPE SwapChain::QueryInterface(REFIID riid, void** object)
 {
     if (!object)
         return E_POINTER;
     *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(IDXGIObject) || riid == __uuidof(IDXGIDeviceSubObject) ||
-        riid == __uuidof(IDXGISwapChain) || riid == __uuidof(IDXGISwapChain1))
+    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::SystemObject) || riid == __uuidof(gvk::SystemDeviceSubObject) ||
+        riid == __uuidof(gvk::SwapChain) || riid == __uuidof(gvk::SwapChain))
     {
-        *object = static_cast<IDXGISwapChain1*>(this);
+        *object = static_cast<gvk::SwapChain*>(this);
         AddRef();
         return S_OK;
     }
@@ -503,9 +503,9 @@ HRESULT STDMETHODCALLTYPE SwapChain::Present(UINT syncInterval, UINT flags)
 {
     Device* dev = m_device;
     if (dev->lost)
-        return DXGI_ERROR_DEVICE_REMOVED;
-    if (flags & DXGI_PRESENT_TEST)
-        return IsIconic(m_hwnd) ? DXGI_STATUS_OCCLUDED : S_OK;
+        return gvk::ERR_DEVICE_REMOVED;
+    if (flags & gvk::PRESENT_TEST)
+        return IsIconic(m_hwnd) ? gvk::STATUS_OCCLUDED : S_OK;
     CommandStream* stream = dev->Ahead();
     if (!stream)
         return PresentNow(syncInterval, flags);
@@ -522,14 +522,14 @@ HRESULT STDMETHODCALLTYPE SwapChain::Present(UINT syncInterval, UINT flags)
     });
     stream->Flush();
     stream->FrameHandedOver();
-    return dev->lost ? DXGI_ERROR_DEVICE_REMOVED : m_lastResult.load(std::memory_order_acquire);
+    return dev->lost ? gvk::ERR_DEVICE_REMOVED : m_lastResult.load(std::memory_order_acquire);
 }
 
 HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
 {
     Device* dev = m_device;
     if (dev->lost)
-        return DXGI_ERROR_DEVICE_REMOVED;
+        return gvk::ERR_DEVICE_REMOVED;
     // A chain provider owns the queue order and may present from its own thread: nothing moves then.
     const bool allowThread = dev->submitWanted.load(std::memory_order_relaxed) && !m_provider && !m_chainProvider;
     if (allowThread != dev->submitter.Running())
@@ -549,7 +549,7 @@ HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
     {
         // Minimized: the frame's work ran and its memory is recycled.
         dev->EndFrame(frameValue);
-        return m_minimized ? DXGI_STATUS_OCCLUDED : S_OK;
+        return m_minimized ? gvk::STATUS_OCCLUDED : S_OK;
     }
     Texture2D* image = m_buffers[m_current];
     Texture2D* source = m_backBuffer;
@@ -623,7 +623,7 @@ HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
     m_acquired = false;
     ++m_presentCount;
     dev->EndFrame(value);
-    return dev->lost ? DXGI_ERROR_DEVICE_REMOVED : S_OK;
+    return dev->lost ? gvk::ERR_DEVICE_REMOVED : S_OK;
 }
 
 void SwapChain::PresentFromThread(const SubmitJob& job)
@@ -669,7 +669,7 @@ void SwapChain::PresentFromThread(const SubmitJob& job)
     m_presentPending.store(false, std::memory_order_release);
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::Present1(UINT syncInterval, UINT flags, const DXGI_PRESENT_PARAMETERS*)
+HRESULT STDMETHODCALLTYPE SwapChain::Present1(UINT syncInterval, UINT flags, const gvk::PresentParameters*)
 {
     return Present(syncInterval, flags);
 }
@@ -687,7 +687,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetBuffer(UINT buffer, REFIID riid, void** 
     return m_backBuffer ? m_backBuffer->QueryInterface(riid, surface) : E_FAIL;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::SetFullscreenState(BOOL fullscreen, IDXGIOutput*)
+HRESULT STDMETHODCALLTYPE SwapChain::SetFullscreenState(BOOL fullscreen, gvk::Output*)
 {
     // Borderless flip presentation is as fast as exclusive fullscreen on Windows 10+ (independent
     // flip); the state is kept for the engine, the window stays as it set it up.
@@ -695,7 +695,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::SetFullscreenState(BOOL fullscreen, IDXGIOu
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetFullscreenState(BOOL* fullscreen, IDXGIOutput** target)
+HRESULT STDMETHODCALLTYPE SwapChain::GetFullscreenState(BOOL* fullscreen, gvk::Output** target)
 {
     if (fullscreen)
         *fullscreen = m_fullscreen;
@@ -704,7 +704,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetFullscreenState(BOOL* fullscreen, IDXGIO
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetDesc(DXGI_SWAP_CHAIN_DESC* desc)
+HRESULT STDMETHODCALLTYPE SwapChain::GetDesc(gvk::SwapChainDesc* desc)
 {
     if (!desc)
         return E_INVALIDARG;
@@ -723,21 +723,21 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetDesc(DXGI_SWAP_CHAIN_DESC* desc)
     desc->BufferCount = m_desc.BufferCount;
     desc->OutputWindow = m_hwnd;
     desc->Windowed = !m_fullscreen;
-    desc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    desc->SwapEffect = gvk::SWAP_EFFECT_FLIP_DISCARD;
     desc->Flags = m_desc.Flags;
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetDesc1(DXGI_SWAP_CHAIN_DESC1* desc)
+HRESULT STDMETHODCALLTYPE SwapChain::GetDesc1(gvk::SwapChainDesc1* desc)
 {
     if (!desc)
         return E_INVALIDARG;
     *desc = m_desc;
-    desc->SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    desc->SwapEffect = gvk::SWAP_EFFECT_FLIP_DISCARD;
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetFullscreenDesc(DXGI_SWAP_CHAIN_FULLSCREEN_DESC* desc)
+HRESULT STDMETHODCALLTYPE SwapChain::GetFullscreenDesc(gvk::SwapChainFullscreenDesc* desc)
 {
     if (!desc)
         return E_INVALIDARG;
@@ -754,7 +754,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetHwnd(HWND* hwnd)
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::ResizeBuffers(UINT count, UINT width, UINT height, DXGI_FORMAT format, UINT flags)
+HRESULT STDMETHODCALLTYPE SwapChain::ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags)
 {
     if (CommandStream* stream = m_device->Ahead())
         stream->Sync();
@@ -762,7 +762,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::ResizeBuffers(UINT count, UINT width, UINT 
     GetClientRect(m_hwnd, &client);
     m_desc.Width = width ? width : UINT((std::max)(1L, client.right - client.left));
     m_desc.Height = height ? height : UINT((std::max)(1L, client.bottom - client.top));
-    if (format != DXGI_FORMAT_UNKNOWN)
+    if (format != gvk::FORMAT_UNKNOWN)
         m_desc.Format = format;
     if (count)
         m_desc.BufferCount = count;
@@ -775,7 +775,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::ResizeBuffers(UINT count, UINT width, UINT 
     return CreateBackBuffer();
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::ResizeTarget(const DXGI_MODE_DESC* params)
+HRESULT STDMETHODCALLTYPE SwapChain::ResizeTarget(const gvk::ModeDesc* params)
 {
     if (!params)
         return E_INVALIDARG;
@@ -795,20 +795,20 @@ HRESULT STDMETHODCALLTYPE SwapChain::ResizeTarget(const DXGI_MODE_DESC* params)
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetContainingOutput(IDXGIOutput** output)
+HRESULT STDMETHODCALLTYPE SwapChain::GetContainingOutput(gvk::Output** output)
 {
     if (!output)
         return E_INVALIDARG;
     *output = nullptr;
-    IDXGIAdapter1* adapter = m_device ? m_device->adapter : nullptr;
+    gvk::Adapter* adapter = m_device ? m_device->adapter : nullptr;
     if (!adapter)
-        return DXGI_ERROR_NOT_FOUND;
+        return gvk::ERR_NOT_FOUND;
     // The output whose desktop holds most of the window.
     const HMONITOR monitor = MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST);
-    IDXGIOutput* candidate = nullptr;
+    gvk::Output* candidate = nullptr;
     for (UINT i = 0; SUCCEEDED(adapter->EnumOutputs(i, &candidate)); ++i)
     {
-        DXGI_OUTPUT_DESC desc{};
+        gvk::OutputDesc desc{};
         if (SUCCEEDED(candidate->GetDesc(&desc)) && desc.Monitor == monitor)
         {
             *output = candidate;
@@ -819,11 +819,11 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetContainingOutput(IDXGIOutput** output)
     return adapter->EnumOutputs(0, output);
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetFrameStatistics(DXGI_FRAME_STATISTICS* stats)
+HRESULT STDMETHODCALLTYPE SwapChain::GetFrameStatistics(gvk::FrameStatistics* stats)
 {
     if (stats)
         *stats = {};
-    return DXGI_ERROR_FRAME_STATISTICS_DISJOINT;
+    return gvk::ERR_FRAME_STATISTICS_DISJOINT;
 }
 
 HRESULT STDMETHODCALLTYPE SwapChain::GetLastPresentCount(UINT* count)
@@ -838,31 +838,31 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetCoreWindow(REFIID, void** unk)
 {
     if (unk)
         *unk = nullptr;
-    return DXGI_ERROR_INVALID_CALL;
+    return gvk::ERR_INVALID_CALL;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetRestrictToOutput(IDXGIOutput** output)
+HRESULT STDMETHODCALLTYPE SwapChain::GetRestrictToOutput(gvk::Output** output)
 {
     if (output)
         *output = nullptr;
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::SetBackgroundColor(const DXGI_RGBA*) { return S_OK; }
+HRESULT STDMETHODCALLTYPE SwapChain::SetBackgroundColor(const gvk::Rgba*) { return S_OK; }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetBackgroundColor(DXGI_RGBA* color)
+HRESULT STDMETHODCALLTYPE SwapChain::GetBackgroundColor(gvk::Rgba* color)
 {
     if (color)
         *color = {};
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::SetRotation(DXGI_MODE_ROTATION) { return S_OK; }
+HRESULT STDMETHODCALLTYPE SwapChain::SetRotation(gvk::ModeRotation) { return S_OK; }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetRotation(DXGI_MODE_ROTATION* rotation)
+HRESULT STDMETHODCALLTYPE SwapChain::GetRotation(gvk::ModeRotation* rotation)
 {
     if (rotation)
-        *rotation = DXGI_MODE_ROTATION_IDENTITY;
+        *rotation = gvk::MODE_ROTATION_IDENTITY;
     return S_OK;
 }
 
@@ -872,21 +872,21 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetRotation(DXGI_MODE_ROTATION* rotation)
 
 namespace
 {
-// The chain behind an IDXGISwapChain of this library; null for another one.
-SwapChain* LayerChain(IDXGISwapChain* chain)
+// The chain behind an gvk::SwapChain of this library; null for another one.
+SwapChain* LayerChain(gvk::SwapChain* chain)
 {
     if (!chain)
         return nullptr;
-    ID3D11Device* device = nullptr;
-    chain->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&device));
+    gvk::Device* device = nullptr;
+    chain->GetDevice(__uuidof(gvk::Device), reinterpret_cast<void**>(&device));
     const bool ours = IsLayerDevice(device);
     if (device)
         device->Release();
-    return ours ? static_cast<SwapChain*>(static_cast<IDXGISwapChain1*>(chain)) : nullptr;
+    return ours ? static_cast<SwapChain*>(static_cast<gvk::SwapChain*>(chain)) : nullptr;
 }
 } // namespace
 
-bool SetSwapChainProvider(IDXGISwapChain* chain, SwapChainProvider* provider)
+bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider)
 {
     SwapChain* s = LayerChain(chain);
     if (!s || s->m_device->lost)
@@ -905,7 +905,7 @@ bool SetSwapChainProvider(IDXGISwapChain* chain, SwapChainProvider* provider)
     return false;
 }
 
-void SetNextPresentId(IDXGISwapChain* chain, UINT64 id)
+void SetNextPresentId(gvk::SwapChain* chain, UINT64 id)
 {
     SwapChain* s = LayerChain(chain);
     if (!s)
@@ -917,7 +917,7 @@ void SetNextPresentId(IDXGISwapChain* chain, UINT64 id)
         s->m_requestedPresentId = id;
 }
 
-void SetPresentMarker(IDXGISwapChain* chain, PresentMarker marker, void* token)
+void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token)
 {
     SwapChain* s = LayerChain(chain);
     if (!s)
@@ -934,13 +934,13 @@ void SetPresentMarker(IDXGISwapChain* chain, PresentMarker marker, void* token)
     s->m_markerToken = token;
 }
 
-void SetSubmitThread(ID3D11Device* device, bool enabled)
+void SetSubmitThread(gvk::Device* device, bool enabled)
 {
     if (IsLayerDevice(device))
         Device::From(device)->submitWanted.store(enabled, std::memory_order_relaxed);
 }
 
-bool SetAdaptiveVsync(IDXGISwapChain* chain, bool adaptive)
+bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive)
 {
     SwapChain* s = LayerChain(chain);
     if (!s)
@@ -961,8 +961,8 @@ bool SetAdaptiveVsync(IDXGISwapChain* chain, bool adaptive)
     return s->m_relaxedSupported;
 }
 
-HRESULT CreateSwapChainForHwnd(ID3D11Device* device, IDXGIFactory2* factory, HWND hwnd, const DXGI_SWAP_CHAIN_DESC1* desc,
-    const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* fullscreen, IDXGISwapChain1** swapChain)
+HRESULT CreateSwapChainForHwnd(gvk::Device* device, gvk::Factory* factory, HWND hwnd, const gvk::SwapChainDesc1* desc,
+    const gvk::SwapChainFullscreenDesc* fullscreen, gvk::SwapChain** swapChain)
 {
     if (swapChain)
         *swapChain = nullptr;

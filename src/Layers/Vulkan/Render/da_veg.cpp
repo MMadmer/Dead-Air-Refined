@@ -105,7 +105,7 @@ public:
         else
         {
             C.r_Pass(m_vs, m_ps, FALSE, TRUE, TRUE);
-            C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+            C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
         }
         // The leaf and bark texture arrays (tools/shrubs/textures); a shader binds the ones it declares.
@@ -116,7 +116,7 @@ public:
         C.r_dx11Sampler("smp_base");
         // (The leaves' cut-out asks the isotropic level of detail through it: r3\da_shrub_leaf_ps.h.)
         C.r_dx11Sampler("smp_linear");
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.r_End();
     }
 };
@@ -175,7 +175,7 @@ struct State
     // QA: a readback of the counts (1 asked, 2 copied).
     ref_shader s_cut, s_cut_args;
     GpuBuffer cut_routes_b, cut_counts_b, cut_args_b;
-    ID3D11Buffer* cut_staging{};
+    gvk::Buffer* cut_staging{};
     // (cut_readback_phases: the phases the copied frame ran, a bit each - an idle phase's counts are a past frame's.)
     u32 cut_first{}, cut_count{}, cut_readback{}, cut_readback_frame{}, cut_readback_phases{};
     u32 cut_n[kCutPhases]{};
@@ -235,13 +235,13 @@ Population* population(u32 index) { return pop(index); }
 bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, u32 misc)
 {
     b.release();
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = std::max((bytes + 15) & ~15u, 16u);
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = (srv ? D3D11_BIND_SHADER_RESOURCE : 0u) | (uav ? D3D11_BIND_UNORDERED_ACCESS : 0u);
-    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | misc;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = (srv ? gvk::BIND_SHADER_RESOURCE : 0u) | (uav ? gvk::BIND_UNORDERED_ACCESS : 0u);
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | misc;
     xr_vector<u8> padded;
-    D3D11_SUBRESOURCE_DATA data{};
+    gvk::SubresourceData data{};
     if (init)
     {
         padded.assign(desc.ByteWidth, 0);
@@ -251,19 +251,19 @@ bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, 
     if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
         return false;
     b.bytes = desc.ByteWidth;
-    D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-    view.Format = DXGI_FORMAT_R32_TYPELESS;
-    view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
-    view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+    gvk::ShaderResourceViewDesc view{};
+    view.Format = gvk::FORMAT_R32_TYPELESS;
+    view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
+    view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = desc.ByteWidth / 4;
     if (srv && FAILED(HW.pDevice->CreateShaderResourceView(b.buf, &view, &b.srv)))
         return false;
     if (!uav)
         return true;
-    D3D11_UNORDERED_ACCESS_VIEW_DESC uview{};
-    uview.Format = DXGI_FORMAT_R32_TYPELESS;
-    uview.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
-    uview.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+    gvk::UnorderedAccessViewDesc uview{};
+    uview.Format = gvk::FORMAT_R32_TYPELESS;
+    uview.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
+    uview.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
     uview.Buffer.NumElements = desc.ByteWidth / 4;
     return SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(b.buf, &uview, &b.uav));
 }
@@ -746,12 +746,12 @@ bool read_part_keys(xr_vector<StockPart>& parts)
     if (CStreamReader* fs = geom->open_chunk(fsL_VB))
     {
         const u32 count = fs->r_u32();
-        constexpr size_t decl_bytes = (MAXD3DDECLLENGTH + 1) * sizeof(VertexElement);
+        constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         xr_vector<u64> hv;
         xr_vector<Fvector> pos;
         for (u32 b = 0; b < count; ++b)
         {
-            VertexElement dcl[MAXD3DDECLLENGTH + 1];
+            VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
             fs->r(dcl, decl_bytes);
             fs->advance(-int(decl_bytes));
             const u32 dcl_len = GetDeclLength(dcl) + 1;
@@ -764,10 +764,10 @@ bool read_part_keys(xr_vector<StockPart>& parts)
                 int pos_off = -1, tc_off = -1;
                 for (u32 e = 0; e + 1 < dcl_len; ++e)
                 {
-                    if (dcl[e].Usage == D3DDECLUSAGE_POSITION && dcl[e].Type == D3DDECLTYPE_FLOAT3)
+                    if (dcl[e].Usage == gvk::DECLUSAGE_POSITION && dcl[e].Type == gvk::DECLTYPE_FLOAT3)
                         pos_off = dcl[e].Offset;
-                    if (dcl[e].Usage == D3DDECLUSAGE_TEXCOORD && dcl[e].UsageIndex == 0 &&
-                        (dcl[e].Type == D3DDECLTYPE_SHORT4 || dcl[e].Type == D3DDECLTYPE_SHORT2))
+                    if (dcl[e].Usage == gvk::DECLUSAGE_TEXCOORD && dcl[e].UsageIndex == 0 &&
+                        (dcl[e].Type == gvk::DECLTYPE_SHORT4 || dcl[e].Type == gvk::DECLTYPE_SHORT2))
                         tc_off = dcl[e].Offset;
                 }
                 const u8* data = static_cast<const u8*>(fs->pointer_contiguous(bytes));
@@ -1729,7 +1729,7 @@ void draw_range(CBackend& cmd, const Population& P, const ref_shader& shader, u3
     if (cut)
         cmd.RenderIndirect(g.cut_args_b.buf, (u32(cut_phase) * drCount + d) * 20, 1);
     else
-        cmd.RenderInstanced(D3DPT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, count);
+        cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, count);
     for (u32 slot = 0; slot < 7; ++slot)
         cmd.SRVSManager.SetVSResource(slot, nullptr);
     cmd.SRVSManager.SetPSResource(4, nullptr);
@@ -1942,7 +1942,7 @@ bool create_geometry()
             for (const u16 i : one)
                 indices.push_back(u16(e * 3 * kSprayLeaves + i));
     }
-    static const VertexElement decl[] = {{0, 0, D3DDECLTYPE_FLOAT1, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0}, D3DDECL_END()};
+    static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
     // The placeholder stream covers the largest class's vertices.
     u32 verts = 0;
     for (const VertexClassInfo& c : g.vclass)
@@ -2050,11 +2050,11 @@ void axis_dispatch(CBackend& cmd, const Population& P, u32 first, u32 count)
     cmd.SRVSManager.SetCSResource(1, P.axes_b.srv);
     cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
     cmd.SRVSManager.SetCSResource(7, g.axis_jobs_b.srv);
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g.bend_b.uav, &initial);
     cmd.Compute(gx, gy, 1);
-    ID3D11UnorderedAccessView* none = nullptr;
+    gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
     for (u32 slot = 0; slot < 8; ++slot)
         cmd.SRVSManager.SetCSResource(slot, nullptr);
@@ -2081,11 +2081,11 @@ void bend_dispatch(CBackend& cmd, const Population& P, u32 first, u32 count)
     cmd.SRVSManager.SetCSResource(1, P.axes_b.srv);
     cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
     cmd.SRVSManager.SetCSResource(3, g.chunks_b.srv);
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g.bend_b.uav, &initial);
     cmd.Compute(gx, gy, 1);
-    ID3D11UnorderedAccessView* none = nullptr;
+    gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
     for (u32 slot = 0; slot < 4; ++slot)
         cmd.SRVSManager.SetCSResource(slot, nullptr);
@@ -2097,7 +2097,7 @@ dx11GpuTimers::Slot bend_timer(u32 pi) { return pi == kPopShrubs ? dx11GpuTimers
 
 // The trees' GPU cut's lists of the frame: each draw's room the elements of the candidates that may take it (whole
 // instances), one after another past the chunk records; the candidates' routes to the GPU.
-void cut_prepare(ID3D11DeviceContext* ctx)
+void cut_prepare(gvk::Context* ctx)
 {
     std::memset(g.cut_reg, 0, sizeof(g.cut_reg));
     if (!g.cut_count)
@@ -2122,7 +2122,7 @@ void cut_prepare(ID3D11DeviceContext* ctx)
         // (The phases' routes one after the other, as their chunks are.)
         if (g.cut_n[q])
         {
-            const D3D11_BOX box{routes * kCutRoute, 0, 0, (routes + g.cut_n[q]) * kCutRoute, 1, 1};
+            const gvk::Box box{routes * kCutRoute, 0, 0, (routes + g.cut_n[q]) * kCutRoute, 1, 1};
             ctx->UpdateSubresource(g.cut_routes_b.buf, 0, &box, pop(cut_owner(q))->cut_routes[q].data(), 0, 0);
         }
         routes += g.cut_n[q];
@@ -2135,12 +2135,12 @@ void cut_prepare(ID3D11DeviceContext* ctx)
 // arrives.
 void cut_dispatch(CBackend& cmd, u32 phase)
 {
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     // (Read at the first cut of a later frame than the copy's: with the trees off the shrubs' phase is the only one.)
     if (g.cut_readback == 2 && g.cut_readback_frame != Device.dwFrame)
     {
-        D3D11_MAPPED_SUBRESOURCE m{};
-        if (SUCCEEDED(ctx->Map(g.cut_staging, 0, D3D11_MAP_READ, 0, &m)))
+        gvk::MappedSubresource m{};
+        if (SUCCEEDED(ctx->Map(g.cut_staging, 0, gvk::MAP_READ, 0, &m)))
         {
             static constexpr pcstr names[drCount] = {"wood", "leaf 8", "leaf 4", "leaf cut", "bloom", "cluster", "blob", "spray",
                 "spray cut", "spray 4", "wood 8", "needle 2", "wood 16", "stock 32", "stock 16", "stock 8", "patch", "wood far",
@@ -2172,7 +2172,7 @@ void cut_dispatch(CBackend& cmd, u32 phase)
     const Latch& L = g.latch;
     static constexpr u32 zero[drCount]{};
     {
-        const D3D11_BOX box{phase * drCount * 4, 0, 0, (phase + 1) * drCount * 4, 1, 1};
+        const gvk::Box box{phase * drCount * 4, 0, 0, (phase + 1) * drCount * 4, 1, 1};
         ctx->UpdateSubresource(g.cut_counts_b.buf, 0, &box, zero, 0, 0);
     }
     const auto lists = [&cmd, phase] {
@@ -2188,7 +2188,7 @@ void cut_dispatch(CBackend& cmd, u32 phase)
         first += g.cut_n[q];
     const u32 count = g.cut_n[phase];
     const UINT initial[3] = {~0u, ~0u, ~0u};
-    ID3D11UnorderedAccessView* none[3]{};
+    gvk::UnorderedAccessView* none[3]{};
     {
         SPass& S = *g.s_cut->E[0]->passes[0];
         cmd.set_States(S.state);
@@ -2211,7 +2211,7 @@ void cut_dispatch(CBackend& cmd, u32 phase)
         cmd.SRVSManager.SetCSResource(5, g.bend_b.srv ? g.bend_b.srv : g.dummy_b.srv);
         cmd.SRVSManager.SetCSResource(6, P->aux_b.srv ? P->aux_b.srv : g.dummy_b.srv);
         cmd.SRVSManager.SetCSResource(7, g.cut_routes_b.srv);
-        ID3D11UnorderedAccessView* uavs[2] = {g.chunks_b.uav, g.cut_counts_b.uav};
+        gvk::UnorderedAccessView* uavs[2] = {g.chunks_b.uav, g.cut_counts_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
         cmd.Compute(gx, gy, 1);
         ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
@@ -2226,7 +2226,7 @@ void cut_dispatch(CBackend& cmd, u32 phase)
         cmd.set_CS(S.cs);
         cmd.set_Constants(S.constants);
         lists();
-        ID3D11UnorderedAccessView* uavs[3] = {g.chunks_b.uav, g.cut_counts_b.uav, g.cut_args_b.uav};
+        gvk::UnorderedAccessView* uavs[3] = {g.chunks_b.uav, g.cut_counts_b.uav, g.cut_args_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 3, uavs, initial);
         cmd.Compute(drCount, 1, 1);
         ctx->CSSetUnorderedAccessViews(0, 3, none, initial);
@@ -2341,12 +2341,12 @@ void da_veg_level_load()
     else
     {
         static constexpr u32 zero_args[kCutPhases * drCount * 5]{};
-        D3D11_BUFFER_DESC staging{};
+        gvk::BufferDesc staging{};
         staging.ByteWidth = kCutPhases * drCount * 4;
-        staging.Usage = D3D11_USAGE_STAGING;
-        staging.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        staging.Usage = gvk::USAGE_STAGING;
+        staging.CPUAccessFlags = gvk::CPU_ACCESS_READ;
         if (!make_buffer(g.cut_routes_b, kMaxCutChunks * kCutRoute, nullptr) || !make_buffer(g.cut_counts_b, kCutPhases * drCount * 4, nullptr, true) ||
-            !make_buffer(g.cut_args_b, sizeof(zero_args), zero_args, true, false, D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS) ||
+            !make_buffer(g.cut_args_b, sizeof(zero_args), zero_args, true, false, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS) ||
             FAILED(HW.pDevice->CreateBuffer(&staging, nullptr, &g.cut_staging)))
         {
             Msg("! [trees] the GPU cut's buffers could not be created: the CPU's cut stands");
@@ -2424,7 +2424,7 @@ void da_veg_frame_prepare(CBackend& cmd)
         return;
     Population* first = pop_on(pop(kPopShrubs)) ? pop(kPopShrubs) : pop(kPopTrees);
     CpuSpan span(*first);
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     if (g.tab_upload)
     {
         ctx->UpdateSubresource(g.tables_b.buf, 0, nullptr, g.tables, 0, 0);
@@ -2432,17 +2432,17 @@ void da_veg_frame_prepare(CBackend& cmd)
     }
     if (!g.inst_records.empty())
     {
-        const D3D11_BOX box{0, 0, 0, u32(g.inst_records.size()), 1, 1};
+        const gvk::Box box{0, 0, 0, u32(g.inst_records.size()), 1, 1};
         ctx->UpdateSubresource(g.inst_b.buf, 0, &box, g.inst_records.data(), 0, 0);
     }
     if (!g.chunks.empty())
     {
-        const D3D11_BOX box{0, 0, 0, u32(g.chunks.size()) * kChunkRec, 1, 1};
+        const gvk::Box box{0, 0, 0, u32(g.chunks.size()) * kChunkRec, 1, 1};
         ctx->UpdateSubresource(g.chunks_b.buf, 0, &box, g.chunks.data(), 0, 0);
     }
     if (!g.axis_jobs.empty() && g.axis_jobs_b.buf)
     {
-        const D3D11_BOX box{0, 0, 0, u32(g.axis_jobs.size()) * 4, 1, 1};
+        const gvk::Box box{0, 0, 0, u32(g.axis_jobs.size()) * 4, 1, 1};
         ctx->UpdateSubresource(g.axis_jobs_b.buf, 0, &box, g.axis_jobs.data(), 0, 0);
     }
     cut_prepare(ctx);
@@ -2644,15 +2644,15 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
             g.lights.push_back(draw_l);
     }
     // The records and chunks the lights added, after the frame's.
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     if (g.inst_records.size() > rec_before)
     {
-        const D3D11_BOX box{rec_before, 0, 0, u32(g.inst_records.size()), 1, 1};
+        const gvk::Box box{rec_before, 0, 0, u32(g.inst_records.size()), 1, 1};
         ctx->UpdateSubresource(g.inst_b.buf, 0, &box, g.inst_records.data() + rec_before, 0, 0);
     }
     if (g.chunks.size() > chunk_before)
     {
-        const D3D11_BOX box{chunk_before * kChunkRec, 0, 0, u32(g.chunks.size()) * kChunkRec, 1, 1};
+        const gvk::Box box{chunk_before * kChunkRec, 0, 0, u32(g.chunks.size()) * kChunkRec, 1, 1};
         ctx->UpdateSubresource(g.chunks_b.buf, 0, &box, g.chunks.data() + chunk_before, 0, 0);
         for (const BendBlock& b : blocks)
             if (const Population* P = pop(b.pop))
@@ -2714,7 +2714,7 @@ bool da_veg_stand_in(const dxRender_Visual* visual, DaVegStandIn& out)
     return false;
 }
 
-bool da_veg_rt_tables(ID3D11Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& seas_f4, float& snow)
+bool da_veg_rt_tables(gvk::Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& seas_f4, float& snow)
 {
     if (!da_veg_active() || !g.tables_b.buf)
         return false;
@@ -2764,7 +2764,7 @@ void draw_quads(CBackend& cmd, u32 count)
     const VertexClassInfo& vc = g.vclass[vcQuad];
     cmd.set_Geometry(g.geom);
     // (Whole instances of 64 quads; the vertex shader drops the ones past the count.)
-    cmd.RenderInstanced(D3DPT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, (count + kChunk - 1) / kChunk);
+    cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, (count + kChunk - 1) / kChunk);
 }
 u32 chunk_verts(u32 d) { return d < drCount ? g.vclass[kDrawClass[d]].verts : 0; }
 void draw_chunks(CBackend& cmd, u32 d, u32 chunks)
@@ -2773,7 +2773,7 @@ void draw_chunks(CBackend& cmd, u32 d, u32 chunks)
         return;
     const VertexClassInfo& vc = g.vclass[kDrawClass[d]];
     cmd.set_Geometry(g.geom);
-    cmd.RenderInstanced(D3DPT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, chunks);
+    cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, chunks);
 }
 Fvector4* tables() { return g.tables; }
 } // namespace da_veg

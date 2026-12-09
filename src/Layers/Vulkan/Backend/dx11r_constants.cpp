@@ -8,12 +8,12 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable, u32 destination)
+BOOL R_constant_table::parseConstants(ID3D12ShaderReflectionConstantBuffer* pTable, u32 destination)
 {
     // VERIFY(_desc);
     // ID3D10ShaderReflectionConstantBuffer *pTable = (ID3D10ShaderReflectionConstantBuffer *)_desc;
     VERIFY(pTable);
-    D3D_SHADER_BUFFER_DESC TableDesc;
+    D3D12_SHADER_BUFFER_DESC TableDesc;
     CHK_DX(pTable->GetDesc(&TableDesc));
 
     // D3DXSHADER_CONSTANTTABLE* desc   = (D3DXSHADER_CONSTANTTABLE*) _desc;
@@ -22,10 +22,10 @@ BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable
     // for (u32 dwCount = desc->Constants; dwCount; dwCount--,it++)
     for (u32 i = 0; i < TableDesc.Variables; ++i)
     {
-        ID3DShaderReflectionVariable* pVar;
-        D3D_SHADER_VARIABLE_DESC VarDesc;
-        ID3DShaderReflectionType* pType;
-        D3D_SHADER_TYPE_DESC TypeDesc;
+        ID3D12ShaderReflectionVariable* pVar;
+        D3D12_SHADER_VARIABLE_DESC VarDesc;
+        ID3D12ShaderReflectionType* pType;
+        D3D12_SHADER_TYPE_DESC TypeDesc;
 
         pVar = pTable->GetVariableByIndex(i);
         VERIFY(pVar);
@@ -131,7 +131,7 @@ BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable
             C->destination      =   RC_dest_sampler;
             C->type             =   RC_sampler;
             R_constant_load& L  =   C->samp;
-            L.index             =   u16(r_index + ( (destination&1)? 0 : D3DVERTEXTEXTURESAMPLER0 ));
+            L.index             =   u16(r_index + ( (destination&1)? 0 : gvk::VERTEXTEXTURESAMPLER0 ));
             L.cls               =   RC_sampler  ;
             table.push_back     (C);
             } else {
@@ -180,11 +180,11 @@ BOOL R_constant_table::parseConstants(ID3DShaderReflectionConstantBuffer* pTable
     return TRUE;
 }
 
-BOOL R_constant_table::parseResources(ID3DShaderReflection* pReflection, int ResNum, u32 destination)
+BOOL R_constant_table::parseResources(ID3D12ShaderReflection* pReflection, int ResNum, u32 destination)
 {
     for (int i = 0; i < ResNum; ++i)
     {
-        D3D_SHADER_INPUT_BIND_DESC ResDesc;
+        D3D12_SHADER_INPUT_BIND_DESC ResDesc;
         pReflection->GetResourceBindingDesc(i, &ResDesc);
 
         u16 type = 0;
@@ -287,9 +287,9 @@ IC u32 dest_to_cbuf_type(u32 destination)
 
 // Slot of a constant buffer (PLAN C6): DXIL reflection lists the buffers in first-use order, so the slot
 // is the register; DXBC keeps the reflection index, which is the register in every shipped shader.
-static u32 constant_buffer_slot(ID3DShaderReflection* reflection, pcstr name, u32 index, bool dxil)
+static u32 constant_buffer_slot(ID3D12ShaderReflection* reflection, pcstr name, u32 index, bool dxil)
 {
-    D3D_SHADER_INPUT_BIND_DESC bind{};
+    D3D12_SHADER_INPUT_BIND_DESC bind{};
     if (!name || FAILED(reflection->GetResourceBindingDescByName(name, &bind)))
         return index;
     if (dxil)
@@ -309,9 +309,9 @@ static u32 constant_buffer_slot(ID3DShaderReflection* reflection, pcstr name, u3
 
 BOOL R_constant_table::parse(void* _desc, u32 destination)
 {
-    ID3DShaderReflection* pReflection = (ID3DShaderReflection*)_desc;
+    ID3D12ShaderReflection* pReflection = (ID3D12ShaderReflection*)_desc;
 
-    D3D_SHADER_DESC ShaderDesc;
+    D3D12_SHADER_DESC ShaderDesc;
     pReflection->GetDesc(&ShaderDesc);
 
     if (ShaderDesc.ConstantBuffers)
@@ -321,7 +321,7 @@ BOOL R_constant_table::parse(void* _desc, u32 destination)
             m_CBTable[id].reserve(ShaderDesc.ConstantBuffers);
         }
         //  Parse single constant table
-        ID3DShaderReflectionConstantBuffer* pTable = 0;
+        ID3D12ShaderReflectionConstantBuffer* pTable = 0;
 
         for (u16 iBuf = 0; iBuf < ShaderDesc.ConstantBuffers; ++iBuf)
         {
@@ -331,7 +331,7 @@ BOOL R_constant_table::parse(void* _desc, u32 destination)
                 // Structured/byte-address buffers surface here as RESOURCE_BIND_INFO entries
                 // whose members are the element struct - nothing bindable through the constant
                 // table, and the member walk below would fatal on the struct type.
-                D3D_SHADER_BUFFER_DESC BufferDesc;
+                D3D12_SHADER_BUFFER_DESC BufferDesc;
                 const bool described = SUCCEEDED(pTable->GetDesc(&BufferDesc));
                 if (described && BufferDesc.Type != D3D_CT_CBUFFER && BufferDesc.Type != D3D_CT_TBUFFER)
                     continue;

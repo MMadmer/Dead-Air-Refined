@@ -54,7 +54,7 @@ void da_velocity_quad(CBackend& cmd_list, ref_geom& geom)
     pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
     RImplementation.Vertex.Unlock(4, geom->vb_stride);
     cmd_list.set_Geometry(geom);
-    cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 } // namespace
 
@@ -71,7 +71,7 @@ void CRenderTarget::phase_sky_velocity()
 
     PIX_EVENT(DA_phase_sky_velocity);
 
-    u_setrt(RCache, rt_Velocity, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+    u_setrt(RCache, rt_Velocity, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.SetViewport({ 0.f, 0.f, float(rt_Velocity->dwWidth), float(rt_Velocity->dwHeight), 0.f, 1.f });
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);

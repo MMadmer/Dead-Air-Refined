@@ -184,9 +184,9 @@ struct WoodCut
 // ======================================================================================================
 struct GpuBuffer
 {
-    ID3D11Buffer* buf{};
-    ID3D11ShaderResourceView* srv{};
-    ID3D11UnorderedAccessView* uav{};
+    gvk::Buffer* buf{};
+    gvk::ShaderResourceView* srv{};
+    gvk::UnorderedAccessView* uav{};
     u32 bytes{};
     void release()
     {

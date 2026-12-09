@@ -11,8 +11,8 @@ namespace xrvk
 {
 namespace
 {
-// Engine array setters: up to D3D11's slot count per call.
-constexpr UINT kMaxArray = D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; // 128
+// Engine array setters: up to Direct3D 11's slot count per call.
+constexpr UINT kMaxArray = gvk::COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; // 128
 
 template <class T>
 using ArraySetter = void (STDMETHODCALLTYPE Context::*)(UINT, UINT, T* const*);
@@ -46,21 +46,21 @@ void PushArray(CommandStream* stream, UINT start, UINT num, T* const* items)
     stream->Commit(cmd, bytes);
 }
 
-void FillMapped(D3D11_MAPPED_SUBRESOURCE* mapped, void* data, u64 rowPitch, u64 depthPitch)
+void FillMapped(gvk::MappedSubresource* mapped, void* data, u64 rowPitch, u64 depthPitch)
 {
     mapped->pData = data;
     mapped->RowPitch = UINT(rowPitch);
     mapped->DepthPitch = UINT(depthPitch);
 }
 
-Query* AsQuery(ID3D11Asynchronous* async)
+Query* AsQuery(gvk::Asynchronous* async)
 {
-    return static_cast<Query*>(static_cast<ID3D11Query*>(async));
+    return static_cast<Query*>(static_cast<gvk::Query*>(async));
 }
 
-bool IsOcclusion(D3D11_QUERY type)
+bool IsOcclusion(gvk::QueryType type)
 {
-    return type == D3D11_QUERY_OCCLUSION || type == D3D11_QUERY_OCCLUSION_PREDICATE;
+    return type == gvk::QUERY_OCCLUSION || type == gvk::QUERY_OCCLUSION_PREDICATE;
 }
 
 // A wide label for the recording thread (debug labels and -vkstats scopes only).
@@ -82,7 +82,7 @@ struct Label
 
 // ---- annotation ---------------------------------------------------------------------------------
 
-class FrontContext::Annotation final : public ID3DUserDefinedAnnotation
+class FrontContext::Annotation final : public gvk::UserDefinedAnnotation
 {
 public:
     explicit Annotation(FrontContext* owner) : m_owner(owner) {}
@@ -137,15 +137,15 @@ HRESULT STDMETHODCALLTYPE FrontContext::QueryInterface(REFIID riid, void** objec
     if (!object)
         return E_POINTER;
     *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(ID3D11DeviceChild) || riid == __uuidof(ID3D11DeviceContext))
+    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::DeviceChild) || riid == __uuidof(gvk::Context))
     {
-        *object = static_cast<ID3D11DeviceContext*>(this);
+        *object = static_cast<gvk::Context*>(this);
         AddRef();
         return S_OK;
     }
-    if (riid == __uuidof(ID3DUserDefinedAnnotation) && m_annotation)
+    if (riid == __uuidof(gvk::UserDefinedAnnotation) && m_annotation)
     {
-        *object = static_cast<ID3DUserDefinedAnnotation*>(m_annotation);
+        *object = static_cast<gvk::UserDefinedAnnotation*>(m_annotation);
         AddRef();
         return S_OK;
     }
@@ -164,7 +164,7 @@ ULONG STDMETHODCALLTYPE FrontContext::Release()
     return refs;
 }
 
-void STDMETHODCALLTYPE FrontContext::GetDevice(ID3D11Device** device)
+void STDMETHODCALLTYPE FrontContext::GetDevice(gvk::Device** device)
 {
     if (!device)
         return;
@@ -194,52 +194,52 @@ HRESULT STDMETHODCALLTYPE FrontContext::SetPrivateDataInterface(REFGUID guid, co
     {                                                                                                                \
         PushArray<Type, &Context::Name>(m_stream, start, num, items);                                                \
     }
-XRVK_FRONT_ARRAY(VSSetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_ARRAY(PSSetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_ARRAY(GSSetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_ARRAY(HSSetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_ARRAY(DSSetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_ARRAY(CSSetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_ARRAY(VSSetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_ARRAY(PSSetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_ARRAY(GSSetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_ARRAY(HSSetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_ARRAY(DSSetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_ARRAY(CSSetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_ARRAY(VSSetSamplers, ID3D11SamplerState)
-XRVK_FRONT_ARRAY(PSSetSamplers, ID3D11SamplerState)
-XRVK_FRONT_ARRAY(GSSetSamplers, ID3D11SamplerState)
-XRVK_FRONT_ARRAY(HSSetSamplers, ID3D11SamplerState)
-XRVK_FRONT_ARRAY(DSSetSamplers, ID3D11SamplerState)
-XRVK_FRONT_ARRAY(CSSetSamplers, ID3D11SamplerState)
+XRVK_FRONT_ARRAY(VSSetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_ARRAY(PSSetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_ARRAY(GSSetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_ARRAY(HSSetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_ARRAY(DSSetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_ARRAY(CSSetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_ARRAY(VSSetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_ARRAY(PSSetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_ARRAY(GSSetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_ARRAY(HSSetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_ARRAY(DSSetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_ARRAY(CSSetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_ARRAY(VSSetSamplers, gvk::SamplerState)
+XRVK_FRONT_ARRAY(PSSetSamplers, gvk::SamplerState)
+XRVK_FRONT_ARRAY(GSSetSamplers, gvk::SamplerState)
+XRVK_FRONT_ARRAY(HSSetSamplers, gvk::SamplerState)
+XRVK_FRONT_ARRAY(DSSetSamplers, gvk::SamplerState)
+XRVK_FRONT_ARRAY(CSSetSamplers, gvk::SamplerState)
 #undef XRVK_FRONT_ARRAY
 
 // Class instances are not supported by the layer: the shader alone goes over.
 #define XRVK_FRONT_SHADER(Name, Type)                                                                                 \
-    void STDMETHODCALLTYPE FrontContext::Name(Type* shader, ID3D11ClassInstance* const*, UINT)                       \
+    void STDMETHODCALLTYPE FrontContext::Name(Type* shader, gvk::ClassInstance* const*, UINT)                       \
     {                                                                                                                \
         m_stream->Run([shader](Context& c) { c.Context::Name(shader, nullptr, 0); });                                \
     }
-XRVK_FRONT_SHADER(VSSetShader, ID3D11VertexShader)
-XRVK_FRONT_SHADER(PSSetShader, ID3D11PixelShader)
-XRVK_FRONT_SHADER(GSSetShader, ID3D11GeometryShader)
-XRVK_FRONT_SHADER(HSSetShader, ID3D11HullShader)
-XRVK_FRONT_SHADER(DSSetShader, ID3D11DomainShader)
-XRVK_FRONT_SHADER(CSSetShader, ID3D11ComputeShader)
+XRVK_FRONT_SHADER(VSSetShader, gvk::VertexShader)
+XRVK_FRONT_SHADER(PSSetShader, gvk::PixelShader)
+XRVK_FRONT_SHADER(GSSetShader, gvk::GeometryShader)
+XRVK_FRONT_SHADER(HSSetShader, gvk::HullShader)
+XRVK_FRONT_SHADER(DSSetShader, gvk::DomainShader)
+XRVK_FRONT_SHADER(CSSetShader, gvk::ComputeShader)
 #undef XRVK_FRONT_SHADER
 
-void STDMETHODCALLTYPE FrontContext::IASetInputLayout(ID3D11InputLayout* layout)
+void STDMETHODCALLTYPE FrontContext::IASetInputLayout(gvk::InputLayout* layout)
 {
     m_stream->Run([layout](Context& c) { c.Context::IASetInputLayout(layout); });
 }
 
-void STDMETHODCALLTYPE FrontContext::IASetVertexBuffers(UINT start, UINT num, ID3D11Buffer* const* buffers, const UINT* strides,
+void STDMETHODCALLTYPE FrontContext::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides,
     const UINT* offsets)
 {
     struct Cmd final : StreamCommand
     {
         UINT start = 0, num = 0;
-        ID3D11Buffer* buffers[kMaxVBs];
+        gvk::Buffer* buffers[kMaxVBs];
         UINT strides[kMaxVBs];
         UINT offsets[kMaxVBs];
         static void Exec(Context& c, StreamCommand* self)
@@ -262,21 +262,21 @@ void STDMETHODCALLTYPE FrontContext::IASetVertexBuffers(UINT start, UINT num, ID
     m_stream->Commit(cmd, sizeof(Cmd));
 }
 
-void STDMETHODCALLTYPE FrontContext::IASetIndexBuffer(ID3D11Buffer* buffer, DXGI_FORMAT format, UINT offset)
+void STDMETHODCALLTYPE FrontContext::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset)
 {
     m_stream->Run([buffer, format, offset](Context& c) { c.Context::IASetIndexBuffer(buffer, format, offset); });
 }
 
-void STDMETHODCALLTYPE FrontContext::IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY topology)
+void STDMETHODCALLTYPE FrontContext::IASetPrimitiveTopology(gvk::PrimitiveTopology topology)
 {
     m_stream->Run([topology](Context& c) { c.Context::IASetPrimitiveTopology(topology); });
 }
 
-void STDMETHODCALLTYPE FrontContext::SOSetTargets(UINT num, ID3D11Buffer* const* targets, const UINT* offsets)
+void STDMETHODCALLTYPE FrontContext::SOSetTargets(UINT num, gvk::Buffer* const* targets, const UINT* offsets)
 {
-    std::array<ID3D11Buffer*, D3D11_SO_BUFFER_SLOT_COUNT> t{};
-    std::array<UINT, D3D11_SO_BUFFER_SLOT_COUNT> o{};
-    num = (std::min)(num, UINT(D3D11_SO_BUFFER_SLOT_COUNT));
+    std::array<gvk::Buffer*, gvk::SO_BUFFER_SLOT_COUNT> t{};
+    std::array<UINT, gvk::SO_BUFFER_SLOT_COUNT> o{};
+    num = (std::min)(num, UINT(gvk::SO_BUFFER_SLOT_COUNT));
     for (UINT i = 0; i < num; ++i)
     {
         t[i] = targets ? targets[i] : nullptr;
@@ -285,13 +285,13 @@ void STDMETHODCALLTYPE FrontContext::SOSetTargets(UINT num, ID3D11Buffer* const*
     m_stream->Run([num, t, o](Context& c) { c.Context::SOSetTargets(num, t.data(), o.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::OMSetRenderTargets(UINT num, ID3D11RenderTargetView* const* rtvs, ID3D11DepthStencilView* dsv)
+void STDMETHODCALLTYPE FrontContext::OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv)
 {
     struct Cmd final : StreamCommand
     {
         UINT num = 0;
-        ID3D11DepthStencilView* dsv = nullptr;
-        ID3D11RenderTargetView* rtvs[kMaxRTVs];
+        gvk::DepthStencilView* dsv = nullptr;
+        gvk::RenderTargetView* rtvs[kMaxRTVs];
         static void Exec(Context& c, StreamCommand* self)
         {
             auto* cmd = static_cast<Cmd*>(self);
@@ -308,30 +308,30 @@ void STDMETHODCALLTYPE FrontContext::OMSetRenderTargets(UINT num, ID3D11RenderTa
     m_stream->Commit(cmd, sizeof(Cmd));
 }
 
-void STDMETHODCALLTYPE FrontContext::OMSetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, ID3D11RenderTargetView* const* rtvs,
-    ID3D11DepthStencilView* dsv, UINT uavStart, UINT numUAVs, ID3D11UnorderedAccessView* const* uavs, const UINT* initialCounts)
+void STDMETHODCALLTYPE FrontContext::OMSetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, gvk::RenderTargetView* const* rtvs,
+    gvk::DepthStencilView* dsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView* const* uavs, const UINT* initialCounts)
 {
     struct State
     {
         UINT numRTVs, uavStart, numUAVs;
-        ID3D11DepthStencilView* dsv;
-        ID3D11RenderTargetView* rtvs[kMaxRTVs];
-        ID3D11UnorderedAccessView* uavs[D3D11_1_UAV_SLOT_COUNT];
-        UINT counts[D3D11_1_UAV_SLOT_COUNT];
+        gvk::DepthStencilView* dsv;
+        gvk::RenderTargetView* rtvs[kMaxRTVs];
+        gvk::UnorderedAccessView* uavs[gvk::UAV_SLOT_COUNT];
+        UINT counts[gvk::UAV_SLOT_COUNT];
         bool hasCounts;
     };
     State s;
-    s.numRTVs = numRTVs == D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL ? numRTVs : (std::min)(numRTVs, kMaxRTVs);
+    s.numRTVs = numRTVs == gvk::KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL ? numRTVs : (std::min)(numRTVs, kMaxRTVs);
     s.dsv = dsv;
-    if (s.numRTVs != D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)
+    if (s.numRTVs != gvk::KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)
     {
         for (UINT i = 0; i < s.numRTVs; ++i)
             s.rtvs[i] = rtvs ? rtvs[i] : nullptr;
     }
     s.uavStart = uavStart;
-    s.numUAVs = numUAVs == D3D11_KEEP_UNORDERED_ACCESS_VIEWS ? numUAVs : (std::min)(numUAVs, UINT(D3D11_1_UAV_SLOT_COUNT));
+    s.numUAVs = numUAVs == gvk::KEEP_UNORDERED_ACCESS_VIEWS ? numUAVs : (std::min)(numUAVs, UINT(gvk::UAV_SLOT_COUNT));
     s.hasCounts = initialCounts != nullptr;
-    if (s.numUAVs != D3D11_KEEP_UNORDERED_ACCESS_VIEWS)
+    if (s.numUAVs != gvk::KEEP_UNORDERED_ACCESS_VIEWS)
     {
         for (UINT i = 0; i < s.numUAVs; ++i)
         {
@@ -345,14 +345,14 @@ void STDMETHODCALLTYPE FrontContext::OMSetRenderTargetsAndUnorderedAccessViews(U
     });
 }
 
-void STDMETHODCALLTYPE FrontContext::CSSetUnorderedAccessViews(UINT start, UINT num, ID3D11UnorderedAccessView* const* uavs,
+void STDMETHODCALLTYPE FrontContext::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
     const UINT* initialCounts)
 {
     struct Cmd final : StreamCommand
     {
         UINT start = 0, num = 0;
         bool hasCounts = false;
-        ID3D11UnorderedAccessView* uavs[kMaxUAVs];
+        gvk::UnorderedAccessView* uavs[kMaxUAVs];
         UINT counts[kMaxUAVs];
         static void Exec(Context& c, StreamCommand* self)
         {
@@ -374,7 +374,7 @@ void STDMETHODCALLTYPE FrontContext::CSSetUnorderedAccessViews(UINT start, UINT 
     m_stream->Commit(cmd, sizeof(Cmd));
 }
 
-void STDMETHODCALLTYPE FrontContext::OMSetBlendState(ID3D11BlendState* state, const FLOAT factor[4], UINT sampleMask)
+void STDMETHODCALLTYPE FrontContext::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask)
 {
     std::array<FLOAT, 4> f{1.f, 1.f, 1.f, 1.f};
     if (factor)
@@ -382,49 +382,49 @@ void STDMETHODCALLTYPE FrontContext::OMSetBlendState(ID3D11BlendState* state, co
     m_stream->Run([state, f, sampleMask](Context& c) { c.Context::OMSetBlendState(state, f.data(), sampleMask); });
 }
 
-void STDMETHODCALLTYPE FrontContext::OMSetDepthStencilState(ID3D11DepthStencilState* state, UINT stencilRef)
+void STDMETHODCALLTYPE FrontContext::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef)
 {
     m_stream->Run([state, stencilRef](Context& c) { c.Context::OMSetDepthStencilState(state, stencilRef); });
 }
 
-void STDMETHODCALLTYPE FrontContext::RSSetState(ID3D11RasterizerState* state)
+void STDMETHODCALLTYPE FrontContext::RSSetState(gvk::RasterizerState* state)
 {
     m_stream->Run([state](Context& c) { c.Context::RSSetState(state); });
 }
 
-void STDMETHODCALLTYPE FrontContext::RSSetViewports(UINT num, const D3D11_VIEWPORT* viewports)
+void STDMETHODCALLTYPE FrontContext::RSSetViewports(UINT num, const gvk::Viewport* viewports)
 {
     if (!viewports)
         num = 0;
     num = (std::min)(num, kMaxViewports);
     if (num <= 1)
     {
-        const D3D11_VIEWPORT v = num ? viewports[0] : D3D11_VIEWPORT{};
+        const gvk::Viewport v = num ? viewports[0] : gvk::Viewport{};
         m_stream->Run([num, v](Context& c) { c.Context::RSSetViewports(num, num ? &v : nullptr); });
         return;
     }
-    std::array<D3D11_VIEWPORT, kMaxViewports> v{};
-    std::memcpy(v.data(), viewports, num * sizeof(D3D11_VIEWPORT));
+    std::array<gvk::Viewport, kMaxViewports> v{};
+    std::memcpy(v.data(), viewports, num * sizeof(gvk::Viewport));
     m_stream->Run([num, v](Context& c) { c.Context::RSSetViewports(num, v.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::RSSetScissorRects(UINT num, const D3D11_RECT* rects)
+void STDMETHODCALLTYPE FrontContext::RSSetScissorRects(UINT num, const gvk::Rect* rects)
 {
     if (!rects)
         num = 0;
     num = (std::min)(num, kMaxViewports);
     if (num <= 1)
     {
-        const D3D11_RECT r = num ? rects[0] : D3D11_RECT{};
+        const gvk::Rect r = num ? rects[0] : gvk::Rect{};
         m_stream->Run([num, r](Context& c) { c.Context::RSSetScissorRects(num, num ? &r : nullptr); });
         return;
     }
-    std::array<D3D11_RECT, kMaxViewports> r{};
-    std::memcpy(r.data(), rects, num * sizeof(D3D11_RECT));
+    std::array<gvk::Rect, kMaxViewports> r{};
+    std::memcpy(r.data(), rects, num * sizeof(gvk::Rect));
     m_stream->Run([num, r](Context& c) { c.Context::RSSetScissorRects(num, r.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::SetPredication(ID3D11Predicate* predicate, BOOL value)
+void STDMETHODCALLTYPE FrontContext::SetPredication(gvk::Predicate* predicate, BOOL value)
 {
     m_stream->Run([predicate, value](Context& c) { c.Context::SetPredication(predicate, value); });
 }
@@ -460,12 +460,12 @@ void STDMETHODCALLTYPE FrontContext::DrawAuto()
     m_stream->Run([](Context& c) { c.Context::DrawAuto(); });
 }
 
-void STDMETHODCALLTYPE FrontContext::DrawIndexedInstancedIndirect(ID3D11Buffer* args, UINT offset)
+void STDMETHODCALLTYPE FrontContext::DrawIndexedInstancedIndirect(gvk::Buffer* args, UINT offset)
 {
     m_stream->Run([args, offset](Context& c) { c.Context::DrawIndexedInstancedIndirect(args, offset); });
 }
 
-void STDMETHODCALLTYPE FrontContext::DrawInstancedIndirect(ID3D11Buffer* args, UINT offset)
+void STDMETHODCALLTYPE FrontContext::DrawInstancedIndirect(gvk::Buffer* args, UINT offset)
 {
     m_stream->Run([args, offset](Context& c) { c.Context::DrawInstancedIndirect(args, offset); });
 }
@@ -475,14 +475,14 @@ void STDMETHODCALLTYPE FrontContext::Dispatch(UINT x, UINT y, UINT z)
     m_stream->Run([x, y, z](Context& c) { c.Context::Dispatch(x, y, z); });
 }
 
-void STDMETHODCALLTYPE FrontContext::DispatchIndirect(ID3D11Buffer* args, UINT offset)
+void STDMETHODCALLTYPE FrontContext::DispatchIndirect(gvk::Buffer* args, UINT offset)
 {
     m_stream->Run([args, offset](Context& c) { c.Context::DispatchIndirect(args, offset); });
 }
 
 // ---- clears, copies -----------------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::ClearRenderTargetView(ID3D11RenderTargetView* rtv, const FLOAT color[4])
+void STDMETHODCALLTYPE FrontContext::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4])
 {
     std::array<FLOAT, 4> v{};
     if (color)
@@ -490,7 +490,7 @@ void STDMETHODCALLTYPE FrontContext::ClearRenderTargetView(ID3D11RenderTargetVie
     m_stream->Run([rtv, v](Context& c) { c.Context::ClearRenderTargetView(rtv, v.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewUint(ID3D11UnorderedAccessView* uav, const UINT values[4])
+void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
 {
     std::array<UINT, 4> v{};
     if (values)
@@ -498,7 +498,7 @@ void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewUint(ID3D11Unordere
     m_stream->Run([uav, v](Context& c) { c.Context::ClearUnorderedAccessViewUint(uav, v.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewFloat(ID3D11UnorderedAccessView* uav, const FLOAT values[4])
+void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4])
 {
     std::array<FLOAT, 4> v{};
     if (values)
@@ -506,69 +506,69 @@ void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewFloat(ID3D11Unorder
     m_stream->Run([uav, v](Context& c) { c.Context::ClearUnorderedAccessViewFloat(uav, v.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::ClearDepthStencilView(ID3D11DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil)
+void STDMETHODCALLTYPE FrontContext::ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil)
 {
     m_stream->Run([=](Context& c) { c.Context::ClearDepthStencilView(dsv, flags, depth, stencil); });
 }
 
-void FrontContext::NoteStagingWrite(ID3D11Resource* dst)
+void FrontContext::NoteStagingWrite(gvk::Resource* dst)
 {
     Resource* r = dst ? Resource::From(dst) : nullptr;
-    if (r && r->usage == D3D11_USAGE_STAGING)
+    if (r && r->usage == gvk::USAGE_STAGING)
         r->csWritePosition = m_stream->LastPosition();
 }
 
-void STDMETHODCALLTYPE FrontContext::CopySubresourceRegion(ID3D11Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
-    ID3D11Resource* src, UINT srcSub, const D3D11_BOX* box)
+void STDMETHODCALLTYPE FrontContext::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
+    gvk::Resource* src, UINT srcSub, const gvk::Box* box)
 {
     const bool hasBox = box != nullptr;
-    const D3D11_BOX b = box ? *box : D3D11_BOX{};
+    const gvk::Box b = box ? *box : gvk::Box{};
     m_stream->Run([=](Context& c) { c.Context::CopySubresourceRegion(dst, dstSub, x, y, z, src, srcSub, hasBox ? &b : nullptr); });
     NoteStagingWrite(dst);
 }
 
-void STDMETHODCALLTYPE FrontContext::CopyResource(ID3D11Resource* dst, ID3D11Resource* src)
+void STDMETHODCALLTYPE FrontContext::CopyResource(gvk::Resource* dst, gvk::Resource* src)
 {
     m_stream->Run([dst, src](Context& c) { c.Context::CopyResource(dst, src); });
     NoteStagingWrite(dst);
 }
 
-void STDMETHODCALLTYPE FrontContext::CopyStructureCount(ID3D11Buffer* dst, UINT offset, ID3D11UnorderedAccessView* src)
+void STDMETHODCALLTYPE FrontContext::CopyStructureCount(gvk::Buffer* dst, UINT offset, gvk::UnorderedAccessView* src)
 {
     m_stream->Run([dst, offset, src](Context& c) { c.Context::CopyStructureCount(dst, offset, src); });
     NoteStagingWrite(dst);
 }
 
-void STDMETHODCALLTYPE FrontContext::ResolveSubresource(ID3D11Resource* dst, UINT dstSub, ID3D11Resource* src, UINT srcSub,
-    DXGI_FORMAT format)
+void STDMETHODCALLTYPE FrontContext::ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub,
+    gvk::Format format)
 {
     m_stream->Run([=](Context& c) { c.Context::ResolveSubresource(dst, dstSub, src, srcSub, format); });
 }
 
-void STDMETHODCALLTYPE FrontContext::GenerateMips(ID3D11ShaderResourceView* srv)
+void STDMETHODCALLTYPE FrontContext::GenerateMips(gvk::ShaderResourceView* srv)
 {
     m_stream->Run([srv](Context& c) { c.Context::GenerateMips(srv); });
 }
 
-void STDMETHODCALLTYPE FrontContext::SetResourceMinLOD(ID3D11Resource* resource, FLOAT minLod)
+void STDMETHODCALLTYPE FrontContext::SetResourceMinLOD(gvk::Resource* resource, FLOAT minLod)
 {
     m_stream->Run([resource, minLod](Context& c) { c.Context::SetResourceMinLOD(resource, minLod); });
 }
 
-FLOAT STDMETHODCALLTYPE FrontContext::GetResourceMinLOD(ID3D11Resource* resource)
+FLOAT STDMETHODCALLTYPE FrontContext::GetResourceMinLOD(gvk::Resource* resource)
 {
     return m_target->GetResourceMinLOD(resource);
 }
 
 // ---- updates and maps ---------------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::UpdateSubresource(ID3D11Resource* dst, UINT dstSub, const D3D11_BOX* box, const void* data,
+void STDMETHODCALLTYPE FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
     UINT rowPitch, UINT depthPitch)
 {
     if (!dst || !data)
         return;
     Resource* d = Resource::From(dst);
-    if (!d || d->usage == D3D11_USAGE_IMMUTABLE)
+    if (!d || d->usage == gvk::USAGE_IMMUTABLE)
         return;
     try
     {
@@ -596,7 +596,7 @@ void STDMETHODCALLTYPE FrontContext::UpdateSubresource(ID3D11Resource* dst, UINT
                 m_stream->Run([d, alloc, heap](Context& c) { c.SetVersion(d, alloc, heap); });
                 return;
             }
-            if (d->usage == D3D11_USAGE_DYNAMIC)
+            if (d->usage == gvk::USAGE_DYNAMIC)
                 return;
             const VkDeviceSize size = to - from;
             const UploadAlloc staging = AllocateFrame(size, 16);
@@ -620,8 +620,8 @@ void STDMETHODCALLTYPE FrontContext::UpdateSubresource(ID3D11Resource* dst, UINT
     }
 }
 
-HRESULT STDMETHODCALLTYPE FrontContext::Map(ID3D11Resource* resource, UINT subresource, D3D11_MAP type, UINT flags,
-    D3D11_MAPPED_SUBRESOURCE* mapped)
+HRESULT STDMETHODCALLTYPE FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
+    gvk::MappedSubresource* mapped)
 {
     if (mapped)
         *mapped = {};
@@ -633,17 +633,17 @@ HRESULT STDMETHODCALLTYPE FrontContext::Map(ID3D11Resource* resource, UINT subre
         return E_INVALIDARG;
     try
     {
-        if (r->usage == D3D11_USAGE_DYNAMIC && r->IsBuffer())
+        if (r->usage == gvk::USAGE_DYNAMIC && r->IsBuffer())
         {
             if (subresource)
                 return E_INVALIDARG;
             const u64 size = r->byteWidth;
-            if (type == D3D11_MAP_WRITE_NO_OVERWRITE && r->csCurrent.alloc.cpu)
+            if (type == gvk::MAP_WRITE_NO_OVERWRITE && r->csCurrent.alloc.cpu)
             {
                 FillMapped(mapped, r->csCurrent.alloc.cpu, size, size);
                 return S_OK;
             }
-            if (type != D3D11_MAP_WRITE_DISCARD && type != D3D11_MAP_WRITE_NO_OVERWRITE)
+            if (type != gvk::MAP_WRITE_DISCARD && type != gvk::MAP_WRITE_NO_OVERWRITE)
             {
                 static constexpr char kFormat[] = "Map of a dynamic buffer with type %u refused (D3D11 allows DISCARD/NO_OVERWRITE)";
                 LogOnce(kFormat, kFormat, unsigned(type));
@@ -667,9 +667,9 @@ HRESULT STDMETHODCALLTYPE FrontContext::Map(ID3D11Resource* resource, UINT subre
             FillMapped(mapped, alloc.cpu, size, size);
             return S_OK;
         }
-        if (r->usage == D3D11_USAGE_DYNAMIC)
+        if (r->usage == gvk::USAGE_DYNAMIC)
         {
-            if (type != D3D11_MAP_WRITE_DISCARD)
+            if (type != gvk::MAP_WRITE_DISCARD)
             {
                 static constexpr char kFormat[] = "Map of a dynamic texture with type %u refused (D3D11 allows WRITE_DISCARD)";
                 LogOnce(kFormat, kFormat, unsigned(type));
@@ -698,7 +698,7 @@ HRESULT STDMETHODCALLTYPE FrontContext::Map(ID3D11Resource* resource, UINT subre
             FillMapped(mapped, alloc.cpu, f.rowPitch, f.depthPitch);
             return S_OK;
         }
-        if (r->usage == D3D11_USAGE_STAGING)
+        if (r->usage == gvk::USAGE_STAGING)
             return MapStaging(resource, r, subresource, type, flags, mapped);
         static constexpr char kFormat[] = "Map of a resource with usage %u refused (not DYNAMIC or STAGING)";
         LogOnce(kFormat, kFormat, unsigned(r->usage));
@@ -710,25 +710,25 @@ HRESULT STDMETHODCALLTYPE FrontContext::Map(ID3D11Resource* resource, UINT subre
     }
 }
 
-HRESULT FrontContext::MapStaging(ID3D11Resource* resource, Resource* r, UINT sub, D3D11_MAP type, UINT flags, D3D11_MAPPED_SUBRESOURCE* mapped)
+HRESULT FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped)
 {
     // A CPU write into staging memory orders against everything recorded: rare, done on the synchronised context.
-    if (type != D3D11_MAP_READ)
+    if (type != gvk::MAP_READ)
         return Synced()->Map(resource, sub, type, flags, mapped);
-    if (!(r->cpuAccess & D3D11_CPU_ACCESS_READ))
+    if (!(r->cpuAccess & gvk::CPU_ACCESS_READ))
     {
         static constexpr char kFormat[] = "Map of a staging resource with type %u refused (CPU access 0x%X)";
         LogOnce(kFormat, kFormat, unsigned(type), r->cpuAccess);
         return E_INVALIDARG;
     }
-    // The copy into it has to reach a submission before its timeline value means anything. Every D3D11 copy into
+    // The copy into it has to reach a submission before its timeline value means anything. Every Direct3D 11 copy into
     // staging memory is a command of the stream (a native section records Vulkan alone), so its position says it.
     const u64 position = r->csWritePosition;
     if (position && position > m_stream->SubmittedThrough())
     {
         RequestSubmit(position);
-        if (flags & D3D11_MAP_FLAG_DO_NOT_WAIT)
-            return DXGI_ERROR_WAS_STILL_DRAWING;
+        if (flags & gvk::MAP_FLAG_DO_NOT_WAIT)
+            return gvk::ERR_WAS_STILL_DRAWING;
         m_device->Count(Device::StatMapSubmits);
         m_stream->WaitSubmitted(position);
     }
@@ -736,8 +736,8 @@ HRESULT FrontContext::MapStaging(ID3D11Resource* resource, Resource* r, UINT sub
     const u64 written = r->lastGpuWrite;
     if (written && !dev->timeline.IsComplete(dev->vk, written))
     {
-        if (flags & D3D11_MAP_FLAG_DO_NOT_WAIT)
-            return DXGI_ERROR_WAS_STILL_DRAWING;
+        if (flags & gvk::MAP_FLAG_DO_NOT_WAIT)
+            return gvk::ERR_WAS_STILL_DRAWING;
         dev->Count(Device::StatMapWaits);
         dev->timeline.Wait(dev->vk, written);
     }
@@ -764,10 +764,10 @@ HRESULT FrontContext::MapStaging(ID3D11Resource* resource, Resource* r, UINT sub
     return S_OK;
 }
 
-void STDMETHODCALLTYPE FrontContext::Unmap(ID3D11Resource* resource, UINT subresource)
+void STDMETHODCALLTYPE FrontContext::Unmap(gvk::Resource* resource, UINT subresource)
 {
     Resource* r = resource ? Resource::From(resource) : nullptr;
-    if (!r || r->usage != D3D11_USAGE_DYNAMIC || r->IsBuffer())
+    if (!r || r->usage != gvk::USAGE_DYNAMIC || r->IsBuffer())
         return;
     for (size_t i = 0; i < m_textureMaps.size(); ++i)
     {
@@ -794,12 +794,12 @@ void FrontContext::RequestSubmit(u64 position)
 
 // ---- queries ------------------------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::Begin(ID3D11Asynchronous* async)
+void STDMETHODCALLTYPE FrontContext::Begin(gvk::Asynchronous* async)
 {
     if (!async)
         return;
     Query* q = AsQuery(async);
-    const D3D11_QUERY type = q->m_desc.Query;
+    const gvk::QueryType type = q->m_desc.Query;
     if (IsOcclusion(type))
     {
         if (q->csActive)
@@ -807,7 +807,7 @@ void STDMETHODCALLTYPE FrontContext::Begin(ID3D11Asynchronous* async)
         q->csActive = true;
         q->csEnded = false;
     }
-    else if (type == D3D11_QUERY_TIMESTAMP_DISJOINT)
+    else if (type == gvk::QUERY_TIMESTAMP_DISJOINT)
     {
         q->csActive = true;
         q->csEnded = false;
@@ -815,7 +815,7 @@ void STDMETHODCALLTYPE FrontContext::Begin(ID3D11Asynchronous* async)
     m_stream->Run([async](Context& c) { c.Context::Begin(async); });
 }
 
-void STDMETHODCALLTYPE FrontContext::End(ID3D11Asynchronous* async)
+void STDMETHODCALLTYPE FrontContext::End(gvk::Asynchronous* async)
 {
     if (!async)
         return;
@@ -827,11 +827,11 @@ void STDMETHODCALLTYPE FrontContext::End(ID3D11Asynchronous* async)
     q->csEnded = true;
     q->csEndPosition = m_stream->LastPosition();
     // An event marks this point of the frame: the recording thread submits at it, the engine waits for it later.
-    if (q->m_desc.Query == D3D11_QUERY_EVENT)
+    if (q->m_desc.Query == gvk::QUERY_EVENT)
         m_stream->Flush();
 }
 
-HRESULT STDMETHODCALLTYPE FrontContext::GetData(ID3D11Asynchronous* async, void* data, UINT size, UINT flags)
+HRESULT STDMETHODCALLTYPE FrontContext::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
 {
     if (!async)
         return E_INVALIDARG;
@@ -840,12 +840,12 @@ HRESULT STDMETHODCALLTYPE FrontContext::GetData(ID3D11Asynchronous* async, void*
     if (data ? size != expected : size != 0)
         return E_INVALIDARG;
     if (m_device->lost)
-        return DXGI_ERROR_DEVICE_REMOVED;
+        return gvk::ERR_DEVICE_REMOVED;
     if (!q->csEnded || q->csActive)
-        return DXGI_ERROR_INVALID_CALL;
+        return gvk::ERR_INVALID_CALL;
     if (q->csEndPosition > m_stream->SubmittedThrough())
     {
-        if (!(flags & D3D11_ASYNC_GETDATA_DONOTFLUSH))
+        if (!(flags & gvk::ASYNC_GETDATA_DONOTFLUSH))
         {
             m_device->Count(Device::StatQuerySubmits);
             RequestSubmit(q->csEndPosition);
@@ -858,7 +858,7 @@ HRESULT STDMETHODCALLTYPE FrontContext::GetData(ID3D11Asynchronous* async, void*
 
 // ---- command lists, state -----------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::ExecuteCommandList(ID3D11CommandList* list, BOOL restoreState)
+void STDMETHODCALLTYPE FrontContext::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
 {
     if (!list)
         return;
@@ -890,12 +890,12 @@ void STDMETHODCALLTYPE FrontContext::Flush()
     m_stream->Flush();
 }
 
-HRESULT STDMETHODCALLTYPE FrontContext::FinishCommandList(BOOL, ID3D11CommandList** list)
+HRESULT STDMETHODCALLTYPE FrontContext::FinishCommandList(BOOL, gvk::CommandList** list)
 {
     if (!list)
         return E_INVALIDARG;
     *list = nullptr;
-    return DXGI_ERROR_INVALID_CALL;
+    return gvk::ERR_INVALID_CALL;
 }
 
 // ---- state queries: the recording thread catches up first ----------------------------------------
@@ -905,114 +905,114 @@ HRESULT STDMETHODCALLTYPE FrontContext::FinishCommandList(BOOL, ID3D11CommandLis
     {                                                                                                                \
         Synced()->Name(start, num, items);                                                                           \
     }
-XRVK_FRONT_GET_ARRAY(VSGetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_GET_ARRAY(PSGetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_GET_ARRAY(GSGetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_GET_ARRAY(HSGetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_GET_ARRAY(DSGetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_GET_ARRAY(CSGetConstantBuffers, ID3D11Buffer)
-XRVK_FRONT_GET_ARRAY(VSGetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(PSGetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(GSGetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(HSGetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(DSGetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(CSGetShaderResources, ID3D11ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(VSGetSamplers, ID3D11SamplerState)
-XRVK_FRONT_GET_ARRAY(PSGetSamplers, ID3D11SamplerState)
-XRVK_FRONT_GET_ARRAY(GSGetSamplers, ID3D11SamplerState)
-XRVK_FRONT_GET_ARRAY(HSGetSamplers, ID3D11SamplerState)
-XRVK_FRONT_GET_ARRAY(DSGetSamplers, ID3D11SamplerState)
-XRVK_FRONT_GET_ARRAY(CSGetSamplers, ID3D11SamplerState)
-XRVK_FRONT_GET_ARRAY(CSGetUnorderedAccessViews, ID3D11UnorderedAccessView)
+XRVK_FRONT_GET_ARRAY(VSGetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_GET_ARRAY(PSGetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_GET_ARRAY(GSGetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_GET_ARRAY(HSGetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_GET_ARRAY(DSGetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_GET_ARRAY(CSGetConstantBuffers, gvk::Buffer)
+XRVK_FRONT_GET_ARRAY(VSGetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_GET_ARRAY(PSGetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_GET_ARRAY(GSGetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_GET_ARRAY(HSGetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_GET_ARRAY(DSGetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_GET_ARRAY(CSGetShaderResources, gvk::ShaderResourceView)
+XRVK_FRONT_GET_ARRAY(VSGetSamplers, gvk::SamplerState)
+XRVK_FRONT_GET_ARRAY(PSGetSamplers, gvk::SamplerState)
+XRVK_FRONT_GET_ARRAY(GSGetSamplers, gvk::SamplerState)
+XRVK_FRONT_GET_ARRAY(HSGetSamplers, gvk::SamplerState)
+XRVK_FRONT_GET_ARRAY(DSGetSamplers, gvk::SamplerState)
+XRVK_FRONT_GET_ARRAY(CSGetSamplers, gvk::SamplerState)
+XRVK_FRONT_GET_ARRAY(CSGetUnorderedAccessViews, gvk::UnorderedAccessView)
 #undef XRVK_FRONT_GET_ARRAY
 
 #define XRVK_FRONT_GET_SHADER(Name, Type)                                                                             \
-    void STDMETHODCALLTYPE FrontContext::Name(Type** shader, ID3D11ClassInstance** inst, UINT* numInst)              \
+    void STDMETHODCALLTYPE FrontContext::Name(Type** shader, gvk::ClassInstance** inst, UINT* numInst)              \
     {                                                                                                                \
         Synced()->Name(shader, inst, numInst);                                                                       \
     }
-XRVK_FRONT_GET_SHADER(VSGetShader, ID3D11VertexShader)
-XRVK_FRONT_GET_SHADER(PSGetShader, ID3D11PixelShader)
-XRVK_FRONT_GET_SHADER(GSGetShader, ID3D11GeometryShader)
-XRVK_FRONT_GET_SHADER(HSGetShader, ID3D11HullShader)
-XRVK_FRONT_GET_SHADER(DSGetShader, ID3D11DomainShader)
-XRVK_FRONT_GET_SHADER(CSGetShader, ID3D11ComputeShader)
+XRVK_FRONT_GET_SHADER(VSGetShader, gvk::VertexShader)
+XRVK_FRONT_GET_SHADER(PSGetShader, gvk::PixelShader)
+XRVK_FRONT_GET_SHADER(GSGetShader, gvk::GeometryShader)
+XRVK_FRONT_GET_SHADER(HSGetShader, gvk::HullShader)
+XRVK_FRONT_GET_SHADER(DSGetShader, gvk::DomainShader)
+XRVK_FRONT_GET_SHADER(CSGetShader, gvk::ComputeShader)
 #undef XRVK_FRONT_GET_SHADER
 
-void STDMETHODCALLTYPE FrontContext::IAGetInputLayout(ID3D11InputLayout** layout)
+void STDMETHODCALLTYPE FrontContext::IAGetInputLayout(gvk::InputLayout** layout)
 {
     Synced()->IAGetInputLayout(layout);
 }
 
-void STDMETHODCALLTYPE FrontContext::IAGetVertexBuffers(UINT start, UINT num, ID3D11Buffer** buffers, UINT* strides, UINT* offsets)
+void STDMETHODCALLTYPE FrontContext::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
 {
     Synced()->IAGetVertexBuffers(start, num, buffers, strides, offsets);
 }
 
-void STDMETHODCALLTYPE FrontContext::IAGetIndexBuffer(ID3D11Buffer** buffer, DXGI_FORMAT* format, UINT* offset)
+void STDMETHODCALLTYPE FrontContext::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
 {
     Synced()->IAGetIndexBuffer(buffer, format, offset);
 }
 
-void STDMETHODCALLTYPE FrontContext::IAGetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY* topology)
+void STDMETHODCALLTYPE FrontContext::IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology)
 {
     Synced()->IAGetPrimitiveTopology(topology);
 }
 
-void STDMETHODCALLTYPE FrontContext::GetPredication(ID3D11Predicate** predicate, BOOL* value)
+void STDMETHODCALLTYPE FrontContext::GetPredication(gvk::Predicate** predicate, BOOL* value)
 {
     Synced()->GetPredication(predicate, value);
 }
 
-void STDMETHODCALLTYPE FrontContext::OMGetRenderTargets(UINT num, ID3D11RenderTargetView** rtvs, ID3D11DepthStencilView** dsv)
+void STDMETHODCALLTYPE FrontContext::OMGetRenderTargets(UINT num, gvk::RenderTargetView** rtvs, gvk::DepthStencilView** dsv)
 {
     Synced()->OMGetRenderTargets(num, rtvs, dsv);
 }
 
-void STDMETHODCALLTYPE FrontContext::OMGetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, ID3D11RenderTargetView** rtvs,
-    ID3D11DepthStencilView** dsv, UINT uavStart, UINT numUAVs, ID3D11UnorderedAccessView** uavs)
+void STDMETHODCALLTYPE FrontContext::OMGetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, gvk::RenderTargetView** rtvs,
+    gvk::DepthStencilView** dsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView** uavs)
 {
     Synced()->OMGetRenderTargetsAndUnorderedAccessViews(numRTVs, rtvs, dsv, uavStart, numUAVs, uavs);
 }
 
-void STDMETHODCALLTYPE FrontContext::OMGetBlendState(ID3D11BlendState** state, FLOAT factor[4], UINT* sampleMask)
+void STDMETHODCALLTYPE FrontContext::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* sampleMask)
 {
     Synced()->OMGetBlendState(state, factor, sampleMask);
 }
 
-void STDMETHODCALLTYPE FrontContext::OMGetDepthStencilState(ID3D11DepthStencilState** state, UINT* stencilRef)
+void STDMETHODCALLTYPE FrontContext::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef)
 {
     Synced()->OMGetDepthStencilState(state, stencilRef);
 }
 
-void STDMETHODCALLTYPE FrontContext::SOGetTargets(UINT num, ID3D11Buffer** targets)
+void STDMETHODCALLTYPE FrontContext::SOGetTargets(UINT num, gvk::Buffer** targets)
 {
     Synced()->SOGetTargets(num, targets);
 }
 
-void STDMETHODCALLTYPE FrontContext::RSGetState(ID3D11RasterizerState** state)
+void STDMETHODCALLTYPE FrontContext::RSGetState(gvk::RasterizerState** state)
 {
     Synced()->RSGetState(state);
 }
 
-void STDMETHODCALLTYPE FrontContext::RSGetViewports(UINT* num, D3D11_VIEWPORT* viewports)
+void STDMETHODCALLTYPE FrontContext::RSGetViewports(UINT* num, gvk::Viewport* viewports)
 {
     Synced()->RSGetViewports(num, viewports);
 }
 
-void STDMETHODCALLTYPE FrontContext::RSGetScissorRects(UINT* num, D3D11_RECT* rects)
+void STDMETHODCALLTYPE FrontContext::RSGetScissorRects(UINT* num, gvk::Rect* rects)
 {
     Synced()->RSGetScissorRects(num, rects);
 }
 
 // ---- contexts of the native API -----------------------------------------------------------------
 
-ContextRef ResolveContext(ID3D11DeviceContext* context)
+ContextRef ResolveContext(gvk::Context* context)
 {
     ContextRef out;
     if (!context)
         return out;
-    ID3D11Device* device = nullptr;
+    gvk::Device* device = nullptr;
     context->GetDevice(&device);
     const bool ours = IsLayerDevice(device);
     if (device)
@@ -1021,7 +1021,7 @@ ContextRef ResolveContext(ID3D11DeviceContext* context)
         return out;
     Device* d = Device::From(device);
     out.device = d;
-    if (d->front && context == static_cast<ID3D11DeviceContext*>(d->front))
+    if (d->front && context == static_cast<gvk::Context*>(d->front))
         out.front = d->front;
     else
         out.direct = static_cast<Context*>(context);

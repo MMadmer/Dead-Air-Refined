@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // Ray tracing device part (docs/dead-air/dx12-features/dxr.md 3.2, PLAN.md C8): availability, the
-// RT root signature (DirectX 12) or the samplers, constants and stand-ins of the D3D11-path dispatches
+// RT root signature (DirectX 12) or the samplers, constants and stand-ins of the Direct3D 11-path dispatches
 // (Vulkan), pipelines, the sections of the passes with their per-pass bindings and constants, and
 // the probe that proves the chain at start.
 
@@ -20,12 +20,12 @@ struct DaRtDevice
 {
     bool ready{};
     string256 reason{};
-    // The root signature's static samplers and constant buffer, as D3D11 objects of the layer.
-    ID3D11SamplerState* samplers[4]{};
-    ID3D11Buffer* constants{};
+    // The root signature's static samplers and constant buffer, as Direct3D 11 objects of the layer.
+    gvk::SamplerState* samplers[4]{};
+    gvk::Buffer* constants{};
     // Bound where a pass has no scene: a built top level without instances (every ray misses).
     DaRtAccel* empty_tlas{};
-    ID3D11ShaderResourceView* empty_scene{};
+    gvk::ShaderResourceView* empty_scene{};
     // Read where a pass has no table, written where it has no raw output (zeros).
     DaRtBuffer* empty_table{};
     DaRtBuffer* empty_uav{};
@@ -59,32 +59,32 @@ constexpr u32 da_rt_probe_size = 8;
 // scene and the stand-ins.
 bool da_rt_create_bindings()
 {
-    D3D11_SAMPLER_DESC s{};
+    gvk::SamplerDesc s{};
     s.MipLODBias = 0.f;
     s.MaxAnisotropy = 1;
-    s.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    s.ComparisonFunc = gvk::COMPARISON_NEVER;
     s.BorderColor[0] = s.BorderColor[1] = s.BorderColor[2] = s.BorderColor[3] = 1.f;
     s.MinLOD = 0.f;
-    s.MaxLOD = D3D11_FLOAT32_MAX;
-    const auto sampler = [&](u32 reg, D3D11_FILTER filter, D3D11_TEXTURE_ADDRESS_MODE address, u32 anisotropy,
-                             D3D11_COMPARISON_FUNC compare) {
+    s.MaxLOD = gvk::FLOAT32_MAX;
+    const auto sampler = [&](u32 reg, gvk::Filter filter, gvk::TextureAddressMode address, u32 anisotropy,
+                             gvk::ComparisonFunc compare) {
         s.Filter = filter;
         s.AddressU = s.AddressV = s.AddressW = address;
         s.MaxAnisotropy = anisotropy;
         s.ComparisonFunc = compare;
         return SUCCEEDED(HW.pDevice->CreateSamplerState(&s, &g_rt_device.samplers[reg]));
     };
-    if (!sampler(0, D3D11_FILTER_ANISOTROPIC, D3D11_TEXTURE_ADDRESS_WRAP, 4, D3D11_COMPARISON_NEVER) ||
-        !sampler(1, D3D11_FILTER_MIN_MAG_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, 1, D3D11_COMPARISON_NEVER) ||
-        !sampler(2, D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_TEXTURE_ADDRESS_CLAMP, 1, D3D11_COMPARISON_NEVER) ||
-        !sampler(3, D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, 1,
-            D3D11_COMPARISON_LESS_EQUAL))
+    if (!sampler(0, gvk::FILTER_ANISOTROPIC, gvk::TEXTURE_ADDRESS_WRAP, 4, gvk::COMPARISON_NEVER) ||
+        !sampler(1, gvk::FILTER_MIN_MAG_MIP_POINT, gvk::TEXTURE_ADDRESS_CLAMP, 1, gvk::COMPARISON_NEVER) ||
+        !sampler(2, gvk::FILTER_MIN_MAG_MIP_LINEAR, gvk::TEXTURE_ADDRESS_CLAMP, 1, gvk::COMPARISON_NEVER) ||
+        !sampler(3, gvk::FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT, gvk::TEXTURE_ADDRESS_CLAMP, 1,
+            gvk::COMPARISON_LESS_EQUAL))
         return false;
-    D3D11_BUFFER_DESC cb{};
+    gvk::BufferDesc cb{};
     cb.ByteWidth = da_rt_max_constants;
-    cb.Usage = D3D11_USAGE_DYNAMIC;
-    cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-    cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    cb.Usage = gvk::USAGE_DYNAMIC;
+    cb.BindFlags = gvk::BIND_CONSTANT_BUFFER;
+    cb.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
     if (FAILED(HW.pDevice->CreateBuffer(&cb, nullptr, &g_rt_device.constants)))
         return false;
     // 4 KB of zeros: a table a pass does not read, a raw output it does not write.
@@ -127,19 +127,19 @@ bool da_rt_probe()
     u32 texels[texel_count];
     for (u32 i = 0; i < texel_count; ++i)
         texels[i] = i;
-    D3D11_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = desc.Height = da_rt_probe_size;
     desc.MipLevels = desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R32_UINT;
+    desc.Format = gvk::FORMAT_R32_UINT;
     desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    const D3D11_SUBRESOURCE_DATA data{texels, da_rt_probe_size * 4, 0};
-    ID3D11Texture2D* input = nullptr;
-    ID3D11Texture2D* output = nullptr;
-    ID3D11Texture2D* staging = nullptr;
-    ID3D11ShaderResourceView* input_view = nullptr;
-    ID3D11UnorderedAccessView* output_view = nullptr;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    const gvk::SubresourceData data{texels, da_rt_probe_size * 4, 0};
+    gvk::Texture2D* input = nullptr;
+    gvk::Texture2D* output = nullptr;
+    gvk::Texture2D* staging = nullptr;
+    gvk::ShaderResourceView* input_view = nullptr;
+    gvk::UnorderedAccessView* output_view = nullptr;
     const auto release = [&] {
         for (IUnknown* object : std::initializer_list<IUnknown*>{input_view, output_view, input, output, staging})
         {
@@ -149,13 +149,13 @@ bool da_rt_probe()
     };
     bool created = SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, &data, &input)) &&
         SUCCEEDED(HW.pDevice->CreateShaderResourceView(input, nullptr, &input_view));
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_UNORDERED_ACCESS;
     created = created && SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &output)) &&
         SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(output, nullptr, &output_view));
-    desc.Usage = D3D11_USAGE_STAGING;
+    desc.Usage = gvk::USAGE_STAGING;
     desc.BindFlags = 0;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     created = created && SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging));
     if (!created)
     {
@@ -179,13 +179,13 @@ bool da_rt_probe()
         DaRtSection section;
         dispatched = section && section.dispatch(dispatch);
     }
-    ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
+    gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
     u32 wrong = texel_count, first_wrong = 0;
     if (dispatched)
     {
         context->CopyResource(staging, output);
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        if (SUCCEEDED(context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped)))
+        gvk::MappedSubresource mapped{};
+        if (SUCCEEDED(context->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
         {
             wrong = 0;
             for (u32 y = 0; y < da_rt_probe_size; ++y)
@@ -269,7 +269,7 @@ DaRtSection::DaRtSection()
     // wait for its recording thread every frame.
     xrvk::SaveComputeSection(m_context, da_rt_max_inputs + 1, da_rt_max_outputs);
     m_context->CSSetSamplers(0, 4, g_rt_device.samplers);
-    // The passes read the depth and targets the frame still has bound for output: D3D11 would read such an input as
+    // The passes read the depth and targets the frame still has bound for output: Direct3D 11 would read such an input as
     // null (the native DX12 section never sees the rule). The outputs come back when the section closes.
     m_context->OMSetRenderTargets(0, nullptr, nullptr);
 }
@@ -285,8 +285,8 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
     if (!m_open || !d.pipeline || d.input_count > da_rt_max_inputs || d.output_count > da_rt_max_outputs ||
         d.constants_size > da_rt_max_constants)
         return false;
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(m_context->Map(g_rt_device.constants, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+    gvk::MappedSubresource mapped{};
+    if (FAILED(m_context->Map(g_rt_device.constants, 0, gvk::MAP_WRITE_DISCARD, 0, &mapped)))
         return false;
     const u32 constants_size = (std::max(d.constants_size, 16u) + 255u) & ~255u;
     std::memset(mapped.pData, 0, constants_size);
@@ -294,12 +294,12 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
         std::memcpy(mapped.pData, d.constants, d.constants_size);
     m_context->Unmap(g_rt_device.constants, 0);
 
-    // Outputs before inputs (D3D11 unbinds the input of a resource bound as an output); the scene
+    // Outputs before inputs (Direct3D 11 unbinds the input of a resource bound as an output); the scene
     // follows the inputs at t16 (rt/rt_common.hlsli).
-    ID3D11UnorderedAccessView* outputs[da_rt_max_outputs]{};
+    gvk::UnorderedAccessView* outputs[da_rt_max_outputs]{};
     for (u32 i = 0; i < d.output_count; ++i)
         outputs[i] = d.outputs[i];
-    ID3D11ShaderResourceView* inputs[da_rt_max_inputs + 1]{};
+    gvk::ShaderResourceView* inputs[da_rt_max_inputs + 1]{};
     for (u32 i = 0; i < d.input_count; ++i)
         inputs[i] = d.inputs[i];
     inputs[da_rt_max_inputs] = d.scene ? d.scene : g_rt_device.empty_scene;
@@ -322,7 +322,7 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
     return true;
 }
 
-void DaRtSection::uav_barrier(ID3D11Resource* resource)
+void DaRtSection::uav_barrier(gvk::Resource* resource)
 {
     if (m_open)
         xrvk::UavBarrier(m_context, resource);
@@ -395,7 +395,7 @@ void da_rt_device_destroy()
     da_rt_release(g_rt_device.empty_tlas);
     da_rt_release(g_rt_device.empty_table);
     da_rt_release(g_rt_device.empty_uav);
-    for (ID3D11SamplerState* sampler : g_rt_device.samplers)
+    for (gvk::SamplerState* sampler : g_rt_device.samplers)
     {
         if (sampler)
             sampler->Release();

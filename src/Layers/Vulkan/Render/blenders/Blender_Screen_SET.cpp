@@ -111,10 +111,10 @@ void CBlender_Screen_SET::CompileFixed(CBlender_Compile& C)
         {
             if (oClamp.value)
             {
-                C.StageSET_Address(D3DTADDRESS_CLAMP);
+                C.StageSET_Address(gvk::TADDRESS_CLAMP);
             }
-            C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
-            C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
+            C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
+            C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
             C.Stage_Texture(oT_Name);
             C.Stage_Matrix("$null", 0);
             C.Stage_Constant("$null");
@@ -125,10 +125,10 @@ void CBlender_Screen_SET::CompileFixed(CBlender_Compile& C)
         {
             if (oClamp.value)
             {
-                C.StageSET_Address(D3DTADDRESS_CLAMP);
+                C.StageSET_Address(gvk::TADDRESS_CLAMP);
             }
-            C.StageSET_Color(D3DTA_DIFFUSE, D3DTOP_BLENDDIFFUSEALPHA, D3DTA_CURRENT);
-            C.StageSET_Alpha(D3DTA_DIFFUSE, D3DTOP_MODULATE, D3DTA_CURRENT);
+            C.StageSET_Color(gvk::TA_DIFFUSE, gvk::TOP_BLENDDIFFUSEALPHA, gvk::TA_CURRENT);
+            C.StageSET_Alpha(gvk::TA_DIFFUSE, gvk::TOP_MODULATE, gvk::TA_CURRENT);
             C.Stage_Texture("$null");
             C.Stage_Matrix("$null", 0);
             C.Stage_Constant("$null");
@@ -142,28 +142,28 @@ void CBlender_Screen_SET::CompileFixed(CBlender_Compile& C)
             if (9 == oBlend.IDselected)
             {
                 // 4x R
-                C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_MODULATE4X, D3DTA_DIFFUSE);
-                C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
+                C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_MODULATE4X, gvk::TA_DIFFUSE);
+                C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
             }
             else
             {
                 if ((7 == oBlend.IDselected) || (8 == oBlend.IDselected))
                 {
                     // 2x R
-                    C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_MODULATE2X, D3DTA_DIFFUSE);
-                    C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
+                    C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_MODULATE2X, gvk::TA_DIFFUSE);
+                    C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
                 }
                 else
                 {
                     // 1x R
-                    C.StageSET_Color(D3DTA_TEXTURE, D3DTOP_MODULATE, D3DTA_DIFFUSE);
-                    C.StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_MODULATE, D3DTA_DIFFUSE);
+                    C.StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_MODULATE, gvk::TA_DIFFUSE);
+                    C.StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_MODULATE, gvk::TA_DIFFUSE);
                 }
             }
 
             if (oClamp.value)
             {
-                C.StageSET_Address(D3DTADDRESS_CLAMP);
+                C.StageSET_Address(gvk::TADDRESS_CLAMP);
             }
             C.Stage_Texture(oT_Name);
             C.Stage_Matrix(oT_xform, 0);
@@ -203,7 +203,7 @@ void CBlender_Screen_SET::CompileProgrammed(CBlender_Compile& C)
     const u32 stage = C.SampledImage("smp_base", "s_base", C.L_textures[0]);
     if (oClamp.value)
     {
-        C.i_Address(stage, D3DTADDRESS_CLAMP);
+        C.i_Address(stage, gvk::TADDRESS_CLAMP);
     }
 }
 
@@ -228,43 +228,43 @@ void CBlender_Screen_SET::Compile(CBlender_Compile& C)
         switch (oBlend.IDselected)
         {
         case 0: // SET
-            C.PassSET_Blend(false, D3DBLEND_ONE, D3DBLEND_ZERO, false, 0);
+            C.PassSET_Blend(false, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO, false, 0);
             break;
 
         case 1: // BLEND
-            C.PassSET_Blend(true, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA, true, oAREF.value);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, true, oAREF.value);
             break;
 
         case 2: // ADD
-            C.PassSET_Blend(true, D3DBLEND_ONE, D3DBLEND_ONE, false, oAREF.value);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE, false, oAREF.value);
             break;
 
         case 3: // MUL
-            C.PassSET_Blend(true, D3DBLEND_DESTCOLOR, D3DBLEND_ZERO, false, oAREF.value);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_DESTCOLOR, gvk::LEGACY_BLEND_ZERO, false, oAREF.value);
             break;
 
         case 4: // MUL_2X
-            C.PassSET_Blend(true, D3DBLEND_DESTCOLOR, D3DBLEND_SRCCOLOR, false, oAREF.value);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_DESTCOLOR, gvk::LEGACY_BLEND_SRCCOLOR, false, oAREF.value);
             break;
 
         case 5: // ALPHA-ADD
-            C.PassSET_Blend(true, D3DBLEND_SRCALPHA, D3DBLEND_ONE, true, oAREF.value);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_ONE, true, oAREF.value);
             break;
 
         case 6: // MUL_2X + A-test
-            C.PassSET_Blend(true, D3DBLEND_DESTCOLOR, D3DBLEND_SRCCOLOR, false, oAREF.value);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_DESTCOLOR, gvk::LEGACY_BLEND_SRCCOLOR, false, oAREF.value);
             break;
 
         case 7: // SET (2r)
-            C.PassSET_Blend(true, D3DBLEND_ONE, D3DBLEND_ZERO, true, 0);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO, true, 0);
             break;
 
         case 8: // BLEND (2r)
-            C.PassSET_Blend(true, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA, true, oAREF.value);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, true, oAREF.value);
             break;
 
         case 9: // BLEND (2r)
-            C.PassSET_Blend(true, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA, true, oAREF.value);
+            C.PassSET_Blend(true, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, true, oAREF.value);
             break;
         }
     }

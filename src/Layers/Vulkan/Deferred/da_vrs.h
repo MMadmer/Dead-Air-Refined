@@ -66,7 +66,7 @@ struct da_vrs_pause
 
 private:
     CBackend& m_cmd_list;
-    ID3D11Texture2D* m_image{};
+    gvk::Texture2D* m_image{};
     u8 m_base{};
     u8 m_combiner{};
     bool m_held{};
@@ -82,5 +82,5 @@ extern float ps_r__vrs_edge;
 // rate image (null: the image passes shade 1x1).
 int da_vrs_requested_mode();
 int da_vrs_frame_mode();
-ID3DTexture2D* da_vrs_frame_image();
+gvk::Texture2D* da_vrs_frame_image();
 } // namespace xray::render::RENDER_NAMESPACE

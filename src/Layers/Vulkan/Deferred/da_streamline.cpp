@@ -358,9 +358,9 @@ const struct sl_caps_registrar
 
 // ---- lifetime -------------------------------------------------------------------------------
 
-void da_streamline_init(IDXGIAdapter1* adapter)
+void da_streamline_init(gvk::Adapter* adapter)
 {
-    DXGI_ADAPTER_DESC1 desc{};
+    gvk::AdapterDesc desc{};
     if (!adapter || FAILED(adapter->GetDesc1(&desc)))
         return;
     g_sl.luid = desc.AdapterLuid;
@@ -648,9 +648,9 @@ bool da_sl_constants(const StreamlineCamera& camera)
     return true;
 }
 
-sl::Resource da_sl_texture(ID3D11Resource* resource, u32 d3d12State)
+sl::Resource da_sl_texture(gvk::Resource* resource, u32 d3d12State)
 {
-    // D3D11 resources carry no state: Streamline expects 0 (COMMON) for all of them.
+    // Direct3D 11 resources carry no state: Streamline expects 0 (COMMON) for all of them.
     UNUSED(d3d12State);
     sl::Resource texture(sl::ResourceType::eTex2d, resource, 0u);
     // The constructor leaves the Vulkan flags uninitialised.

@@ -1,7 +1,9 @@
 # The Vulkan renderer module (docs/dead-air/vulkan-native/ARCHITECTURE.md section 4). Its sources are the
 # render sources forked by tools/vulkan_native/fork_tree.py with every branch of another interface resolved;
-# sources.cmake is that script's list. The layer it renders through is xrVulkan; xrD3D12 is linked for its DXC
+# sources.cmake is that script's list. The core it renders through is xrVulkanCore (Core/); xrD3D12 is linked for its DXC
 # service and the DXIL reflection the constant tables are built from, and d3d12.dll is never loaded here.
+add_subdirectory(Core)
+
 add_library(xrRenderPC_R6)
 
 include(sources.cmake)
@@ -38,7 +40,7 @@ target_link_libraries(xrRenderPC_R6
     AMD::FidelityFXAPI
     Intel::XeSS
     NVIDIA::Streamline
-    xrVulkan
+    xrVulkanCore
     xrD3D12
     d3dcompiler
     dxguid

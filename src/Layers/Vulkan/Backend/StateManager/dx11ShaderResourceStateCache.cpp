@@ -97,7 +97,7 @@ void dx11ShaderResourceStateCache::Apply(u32 context_id)
     }
 }
 
-void dx11ShaderResourceStateCache::SetPSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetPSResource(u32 uiSlot, gvk::ShaderResourceView* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxPixelShaderTextures);
 
@@ -118,7 +118,7 @@ void dx11ShaderResourceStateCache::SetPSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetGSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetGSResource(u32 uiSlot, gvk::ShaderResourceView* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxGeometryShaderTextures);
 
@@ -139,7 +139,7 @@ void dx11ShaderResourceStateCache::SetGSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetVSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetVSResource(u32 uiSlot, gvk::ShaderResourceView* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxVertexShaderTextures);
 
@@ -160,7 +160,7 @@ void dx11ShaderResourceStateCache::SetVSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetHSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetHSResource(u32 uiSlot, gvk::ShaderResourceView* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxHullShaderTextures);
 
@@ -181,7 +181,7 @@ void dx11ShaderResourceStateCache::SetHSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetDSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetDSResource(u32 uiSlot, gvk::ShaderResourceView* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxHullShaderTextures);
 
@@ -202,7 +202,7 @@ void dx11ShaderResourceStateCache::SetDSResource(u32 uiSlot, ID3DShaderResourceV
     }
 }
 
-void dx11ShaderResourceStateCache::SetCSResource(u32 uiSlot, ID3DShaderResourceView* pRes)
+void dx11ShaderResourceStateCache::SetCSResource(u32 uiSlot, gvk::ShaderResourceView* pRes)
 {
     VERIFY(uiSlot < CTexture::mtMaxComputeShaderTextures);
 

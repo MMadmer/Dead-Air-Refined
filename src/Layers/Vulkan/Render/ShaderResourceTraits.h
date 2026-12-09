@@ -13,8 +13,8 @@ struct ShaderTypeTraits<SVS>
 {
     using MapType = CResourceManager::map_VS;
 
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3DVertexShader*;
+    using LinkageType = gvk::ClassLinkage*;
+    using HWShaderType = gvk::VertexShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 
@@ -63,8 +63,8 @@ struct ShaderTypeTraits<SPS>
 {
     using MapType = CResourceManager::map_PS;
 
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3DPixelShader*;
+    using LinkageType = gvk::ClassLinkage*;
+    using HWShaderType = gvk::PixelShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 
@@ -127,8 +127,8 @@ struct ShaderTypeTraits<SGS>
 {
     using MapType = CResourceManager::map_GS;
 
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3DGeometryShader*;
+    using LinkageType = gvk::ClassLinkage*;
+    using HWShaderType = gvk::GeometryShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 
@@ -138,15 +138,15 @@ struct ShaderTypeTraits<SGS>
     {
         switch (HW.FeatureLevel)
         {
-        case D3D_FEATURE_LEVEL_10_0:
+        case gvk::FEATURE_LEVEL_10_0:
             return "gs_4_0";
-        case D3D_FEATURE_LEVEL_10_1:
+        case gvk::FEATURE_LEVEL_10_1:
             return "gs_4_1";
-        case D3D_FEATURE_LEVEL_11_0:
-        case D3D_FEATURE_LEVEL_11_1:
+        case gvk::FEATURE_LEVEL_11_0:
+        case gvk::FEATURE_LEVEL_11_1:
 #       ifdef HAS_DX11_3
-        case D3D_FEATURE_LEVEL_12_0:
-        case D3D_FEATURE_LEVEL_12_1:
+        case gvk::FEATURE_LEVEL_12_0:
+        case gvk::FEATURE_LEVEL_12_1:
 #       endif
             return "gs_5_0";
         }
@@ -179,8 +179,8 @@ struct ShaderTypeTraits<SHS>
 {
     using MapType = CResourceManager::map_HS;
 
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3D11HullShader*;
+    using LinkageType = gvk::ClassLinkage*;
+    using HWShaderType = gvk::HullShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 
@@ -216,8 +216,8 @@ struct ShaderTypeTraits<SDS>
 {
     using MapType = CResourceManager::map_DS;
 
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3D11DomainShader*;
+    using LinkageType = gvk::ClassLinkage*;
+    using HWShaderType = gvk::DomainShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 
@@ -253,8 +253,8 @@ struct ShaderTypeTraits<SCS>
 {
     using MapType = CResourceManager::map_CS;
 
-    using LinkageType = ID3D11ClassLinkage*;
-    using HWShaderType = ID3D11ComputeShader*;
+    using LinkageType = gvk::ClassLinkage*;
+    using HWShaderType = gvk::ComputeShader*;
     using BufferType = DWORD const*;
     using ResultType = HRESULT;
 
@@ -264,15 +264,15 @@ struct ShaderTypeTraits<SCS>
     {
         switch (HW.FeatureLevel)
         {
-        case D3D_FEATURE_LEVEL_10_0:
+        case gvk::FEATURE_LEVEL_10_0:
             return "cs_4_0";
-        case D3D_FEATURE_LEVEL_10_1:
+        case gvk::FEATURE_LEVEL_10_1:
             return "cs_4_1";
-        case D3D_FEATURE_LEVEL_11_0:
-        case D3D_FEATURE_LEVEL_11_1:
+        case gvk::FEATURE_LEVEL_11_0:
+        case gvk::FEATURE_LEVEL_11_1:
 #       ifdef HAS_DX11_3
-        case D3D_FEATURE_LEVEL_12_0:
-        case D3D_FEATURE_LEVEL_12_1:
+        case gvk::FEATURE_LEVEL_12_0:
+        case gvk::FEATURE_LEVEL_12_1:
 #       endif
             return "cs_5_0";
         }
@@ -456,9 +456,9 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
 #   endif
 #else
 #   ifdef NDEBUG
-        flags |= D3DCOMPILE_PACK_MATRIX_ROW_MAJOR | D3DCOMPILE_OPTIMIZATION_LEVEL3;
+        flags |= gvk::COMPILE_PACK_MATRIX_ROW_MAJOR | gvk::COMPILE_OPTIMIZATION_LEVEL3;
 #   else
-        flags |= D3DCOMPILE_PACK_MATRIX_ROW_MAJOR | D3DCOMPILE_DEBUG;
+        flags |= gvk::COMPILE_PACK_MATRIX_ROW_MAJOR | gvk::COMPILE_DEBUG;
 #   endif
 #endif
 

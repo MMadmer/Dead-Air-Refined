@@ -14,12 +14,12 @@ dx11ConstantBuffer::~dx11ConstantBuffer()
     xr_free(m_pCommittedData);
 }
 
-dx11ConstantBuffer::dx11ConstantBuffer(u32 contextId, ID3DShaderReflectionConstantBuffer* pTable)
+dx11ConstantBuffer::dx11ConstantBuffer(u32 contextId, ID3D12ShaderReflectionConstantBuffer* pTable)
     : m_contextId(contextId), m_pBuffer(nullptr), m_uiBufferSize(0), m_pBufferData(nullptr), m_pCommittedData(nullptr),
       m_bChanged(true), m_hasCommittedData(false), m_queuedForFlush(false), m_knownDifferent(false),
       m_dirtyBegin(0), m_dirtyEnd(0)
 {
-    D3D_SHADER_BUFFER_DESC Desc;
+    D3D12_SHADER_BUFFER_DESC Desc;
 
     CHK_DX(pTable->GetDesc(&Desc));
 
@@ -32,16 +32,16 @@ dx11ConstantBuffer::dx11ConstantBuffer(u32 contextId, ID3DShaderReflectionConsta
     m_MembersNames.resize(Desc.Variables);
     for (u32 i = 0; i < Desc.Variables; ++i)
     {
-        ID3DShaderReflectionVariable* pVar;
-        ID3DShaderReflectionType* pType;
+        ID3D12ShaderReflectionVariable* pVar;
+        ID3D12ShaderReflectionType* pType;
 
-        D3D_SHADER_VARIABLE_DESC var_desc;
+        D3D12_SHADER_VARIABLE_DESC var_desc;
 
         pVar = pTable->GetVariableByIndex(i);
         VERIFY(pVar);
         pType = pVar->GetType();
         VERIFY(pType);
-        D3D_SHADER_TYPE_DESC type_desc;
+        D3D12_SHADER_TYPE_DESC type_desc;
         CHK_DX(pType->GetDesc(&type_desc));
         //	Buffers with the same layout can contain totally different members
         CHK_DX(pVar->GetDesc(&var_desc));
@@ -50,7 +50,7 @@ dx11ConstantBuffer::dx11ConstantBuffer(u32 contextId, ID3DShaderReflectionConsta
         // (and the padding is undefined), which kept Similar() from ever sharing equal buffers. Offset
         // holds the variable's place in the buffer (a type's own Offset is 0 outside structs, which
         // constant buffers here never contain), so explicit packing cannot make two layouts look equal.
-        D3D_SHADER_TYPE_DESC& member = m_MembersList[i];
+        D3D12_SHADER_TYPE_DESC& member = m_MembersList[i];
         ZeroMemory(&member, sizeof(member));
         member.Class = type_desc.Class;
         member.Type = type_desc.Type;
@@ -61,7 +61,7 @@ dx11ConstantBuffer::dx11ConstantBuffer(u32 contextId, ID3DShaderReflectionConsta
         member.Offset = var_desc.StartOffset;
     }
 
-    m_uiMembersCRC = crc32(m_MembersList.data(), Desc.Variables * sizeof(D3D_SHADER_TYPE_DESC));
+    m_uiMembersCRC = crc32(m_MembersList.data(), Desc.Variables * sizeof(D3D12_SHADER_TYPE_DESC));
 
     R_CHK(BufferUtils::CreateConstantBuffer(&m_pBuffer, Desc.Size));
     VERIFY(m_pBuffer);
@@ -98,7 +98,7 @@ bool dx11ConstantBuffer::Similar(dx11ConstantBuffer& _in)
     if (m_MembersList.size() != _in.m_MembersList.size())
         return false;
 
-    if (memcmp(m_MembersList.data(), _in.m_MembersList.data(), m_MembersList.size() * sizeof(D3D_SHADER_TYPE_DESC)))
+    if (memcmp(m_MembersList.data(), _in.m_MembersList.data(), m_MembersList.size() * sizeof(D3D12_SHADER_TYPE_DESC)))
         return false;
 
     VERIFY(m_MembersNames.size() == _in.m_MembersNames.size());
@@ -182,9 +182,9 @@ void dx11ConstantBuffer::Flush(u32 context_id)
     }
 
     void* pData;
-    D3D11_MAPPED_SUBRESOURCE pSubRes;
+    gvk::MappedSubresource pSubRes;
     const auto context = HW.get_context(context_id);
-    CHK_DX(context->Map(m_pBuffer, 0, D3D_MAP_WRITE_DISCARD, 0, &pSubRes));
+    CHK_DX(context->Map(m_pBuffer, 0, gvk::MAP_WRITE_DISCARD, 0, &pSubRes));
     pData = pSubRes.pData;
     VERIFY(pData);
     VERIFY(m_pBufferData);

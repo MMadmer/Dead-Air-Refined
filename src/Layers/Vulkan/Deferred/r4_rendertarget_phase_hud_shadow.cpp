@@ -207,8 +207,8 @@ void CRenderTarget::phase_hud_shadow(CBackend& cmd_list)
     cmd_list.set_Stencil(FALSE);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_ColorWriteEnable();
-    cmd_list.set_ZFunc(D3DCMP_GREATEREQUAL);
-    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
-    cmd_list.set_ZFunc(D3DCMP_LESSEQUAL);
+    cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    cmd_list.set_ZFunc(gvk::CMP_LESSEQUAL);
 }
 } // namespace xray::render::RENDER_NAMESPACE

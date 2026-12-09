@@ -52,8 +52,8 @@ constexpr float kHistory = 0.9f;
 struct DaFroxels
 {
     u32 tier = 0, w = 0, h = 0, d = 0;
-    ID3DTexture3D* tex[3]{}; // the air this frame (density, sun visibility), its copy for the next one, the glow
-    ID3D11UnorderedAccessView* uav[3]{};
+    gvk::Texture3D* tex[3]{}; // the air this frame (density, sun visibility), its copy for the next one, the glow
+    gvk::UnorderedAccessView* uav[3]{};
     ref_texture named[3];
     ref_shader shader;
     u32 frame = 0; // the frame the injection last ran
@@ -115,14 +115,14 @@ bool allocate(DaFroxels& f, u32 tier)
     const pcstr names[3] = {da_froxel_cur_rt, da_froxel_hist_rt, da_froxel_int_rt};
     for (u32 i = 0; i < 3; ++i)
     {
-        D3D_TEXTURE3D_DESC desc{};
+        gvk::Texture3DDesc desc{};
         desc.Width = f.w;
         desc.Height = f.h;
         desc.Depth = f.d;
         desc.MipLevels = 1;
-        desc.Format = i == kInt ? DXGI_FORMAT_R16G16B16A16_FLOAT : DXGI_FORMAT_R16G16_FLOAT;
-        desc.Usage = D3D_USAGE_DEFAULT;
-        desc.BindFlags = D3D_BIND_SHADER_RESOURCE | (i == kHist ? 0u : u32(D3D11_BIND_UNORDERED_ACCESS));
+        desc.Format = i == kInt ? gvk::FORMAT_R16G16B16A16_FLOAT : gvk::FORMAT_R16G16_FLOAT;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE | (i == kHist ? 0u : u32(gvk::BIND_UNORDERED_ACCESS));
         if (FAILED(HW.pDevice->CreateTexture3D(&desc, nullptr, &f.tex[i])) ||
             (i != kHist && FAILED(HW.pDevice->CreateUnorderedAccessView(f.tex[i], nullptr, &f.uav[i]))))
         {
@@ -138,7 +138,7 @@ bool allocate(DaFroxels& f, u32 tier)
     return true;
 }
 
-void dispatch(CBackend& cmd_list, ShaderElement* element, ID3D11UnorderedAccessView* out, u32 gx, u32 gy, u32 gz,
+void dispatch(CBackend& cmd_list, ShaderElement* element, gvk::UnorderedAccessView* out, u32 gx, u32 gy, u32 gz,
     const auto& constants)
 {
     SPass& P = *element->passes[0];
@@ -151,7 +151,7 @@ void dispatch(CBackend& cmd_list, ShaderElement* element, ID3D11UnorderedAccessV
     u32 initial = 1;
     ctx->CSSetUnorderedAccessViews(0, 1, &out, &initial);
     cmd_list.Compute(gx, gy, gz);
-    ID3D11UnorderedAccessView* none = nullptr;
+    gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
     cmd_list.clear_CS_resources();
 }
@@ -350,7 +350,7 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
     pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
     RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
     cmd_list.set_Geometry(g_combine);
-    cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     return true;
 }
 } // namespace xray::render::RENDER_NAMESPACE

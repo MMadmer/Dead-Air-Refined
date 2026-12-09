@@ -92,7 +92,7 @@ void CTexture::release_surface_views()
     srv_per_slice.clear();
 }
 
-void CTexture::surface_set(ID3DBaseTexture* surf)
+void CTexture::surface_set(gvk::Resource* surf)
 {
 #if 0//def DEBUG
     string_path msg_buff;
@@ -123,8 +123,8 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
 
     // A 2D render target or UAV with its views waits as the partner; anything else goes.
     release_alt_surface();
-    if (surf && pSurface && srv_all && desc_cache == pSurface && !(desc.MiscFlags & D3D_RESOURCE_MISC_TEXTURECUBE) &&
-        (desc.BindFlags & (D3D_BIND_RENDER_TARGET | D3D_BIND_UNORDERED_ACCESS)))
+    if (surf && pSurface && srv_all && desc_cache == pSurface && !(desc.MiscFlags & gvk::RESOURCE_MISC_TEXTURECUBE) &&
+        (desc.BindFlags & (gvk::BIND_RENDER_TARGET | gvk::BIND_UNORDERED_ACCESS)))
     {
         m_pSRView = nullptr;
         m_altSurface = pSurface;
@@ -145,15 +145,15 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
     {
         desc_update();
 
-        D3D_RESOURCE_DIMENSION type;
+        gvk::ResourceDimension type;
         pSurface->GetType(&type);
-        if (D3D_RESOURCE_DIMENSION_TEXTURE2D == type)
+        if (gvk::RESOURCE_DIMENSION_TEXTURE2D == type)
         {
-            D3D_SHADER_RESOURCE_VIEW_DESC ViewDesc{};
+            gvk::ShaderResourceViewDesc ViewDesc{};
 
-            if (desc.MiscFlags & D3D_RESOURCE_MISC_TEXTURECUBE)
+            if (desc.MiscFlags & gvk::RESOURCE_MISC_TEXTURECUBE)
             {
-                ViewDesc.ViewDimension = D3D_SRV_DIMENSION_TEXTURECUBE;
+                ViewDesc.ViewDimension = gvk::SRV_DIMENSION_TEXTURECUBE;
                 ViewDesc.TextureCube.MostDetailedMip = 0;
                 ViewDesc.TextureCube.MipLevels = desc.MipLevels;
             }
@@ -162,7 +162,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
                 const bool isArray = desc.ArraySize > 1;
                 if (desc.SampleDesc.Count <= 1)
                 {
-                    ViewDesc.ViewDimension = isArray ? D3D_SRV_DIMENSION_TEXTURE2DARRAY : D3D_SRV_DIMENSION_TEXTURE2D;
+                    ViewDesc.ViewDimension = isArray ? gvk::SRV_DIMENSION_TEXTURE2DARRAY : gvk::SRV_DIMENSION_TEXTURE2D;
                     if (isArray)
                     {
                         ViewDesc.Texture2DArray.MipLevels = desc.MipLevels;
@@ -175,7 +175,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
                 }
                 else
                 {
-                    ViewDesc.ViewDimension = isArray ? D3D_SRV_DIMENSION_TEXTURE2DMSARRAY : D3D_SRV_DIMENSION_TEXTURE2DMS;
+                    ViewDesc.ViewDimension = isArray ? gvk::SRV_DIMENSION_TEXTURE2DMSARRAY : gvk::SRV_DIMENSION_TEXTURE2DMS;
                     if (isArray)
                     {
                         ViewDesc.Texture2DMSArray.ArraySize = desc.ArraySize;
@@ -185,20 +185,20 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
 
             switch (desc.Format)
             {
-            case DXGI_FORMAT_R32G8X24_TYPELESS:
-                ViewDesc.Format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
+            case gvk::FORMAT_R32G8X24_TYPELESS:
+                ViewDesc.Format = gvk::FORMAT_R32_FLOAT_X8X24_TYPELESS;
                 break;
 
-            case DXGI_FORMAT_R24G8_TYPELESS:
-                ViewDesc.Format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+            case gvk::FORMAT_R24G8_TYPELESS:
+                ViewDesc.Format = gvk::FORMAT_R24_UNORM_X8_TYPELESS;
                 break;
 
-            case DXGI_FORMAT_R32_TYPELESS:
-                ViewDesc.Format = DXGI_FORMAT_R32_FLOAT;
+            case gvk::FORMAT_R32_TYPELESS:
+                ViewDesc.Format = gvk::FORMAT_R32_FLOAT;
                 break;
 
-            case DXGI_FORMAT_R16_TYPELESS:
-                ViewDesc.Format = DXGI_FORMAT_R16_FLOAT;
+            case gvk::FORMAT_R16_TYPELESS:
+                ViewDesc.Format = gvk::FORMAT_R16_FLOAT;
                 break;
             }
 
@@ -229,7 +229,7 @@ void CTexture::surface_set(ID3DBaseTexture* surf)
     }
 }
 
-ID3DBaseTexture* CTexture::surface_get() const
+gvk::Resource* CTexture::surface_get() const
 {
     // Direct surface consumers need the same lazy residency guarantee as shader binding.
     if (!flags.bLoaded && Device.b_is_Ready)
@@ -331,17 +331,17 @@ void CTexture::apply_theora(CBackend& cmd_list, u32 dwStage)
     // the media clock runs between frames too: a video on the loading screen plays while a level loads
     if (pTheora->Update(m_play_time != 0xFFFFFFFF ? m_play_time : da_media_time()))
     {
-        D3D_RESOURCE_DIMENSION type;
+        gvk::ResourceDimension type;
         pSurface->GetType(&type);
-        R_ASSERT(D3D_RESOURCE_DIMENSION_TEXTURE2D == type);
-        ID3DTexture2D* T2D = (ID3DTexture2D*)pSurface;
-        D3D_MAPPED_TEXTURE2D mapData;
+        R_ASSERT(gvk::RESOURCE_DIMENSION_TEXTURE2D == type);
+        gvk::Texture2D* T2D = (gvk::Texture2D*)pSurface;
+        gvk::MappedSubresource mapData;
         RECT rect;
         rect.left = 0;
         rect.top = 0;
         rect.right = pTheora->Width(true);
         rect.bottom = pTheora->Height(true);
-        R_CHK(HW.get_context(cmd_list.context_id)->Map(T2D, 0, D3D_MAP_WRITE_DISCARD, 0, &mapData));
+        R_CHK(HW.get_context(cmd_list.context_id)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData));
         u32 _w = mapData.RowPitch / 4;
         int _pos = 0;
         pTheora->DecompressFrame((u32*)mapData.pData, _w - rect.right, _pos);
@@ -356,9 +356,9 @@ void CTexture::apply_media(CBackend& cmd_list, u32 dwStage)
 {
     if (pMedia->Update(da_media_time()))
     {
-        ID3DTexture2D* T2D = (ID3DTexture2D*)pSurface;
-        D3D_MAPPED_TEXTURE2D mapData;
-        if (SUCCEEDED(HW.get_context(cmd_list.context_id)->Map(T2D, 0, D3D_MAP_WRITE_DISCARD, 0, &mapData)))
+        gvk::Texture2D* T2D = (gvk::Texture2D*)pSurface;
+        gvk::MappedSubresource mapData;
+        if (SUCCEEDED(HW.get_context(cmd_list.context_id)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData)))
         {
             const size_t row = size_t(pMedia->Width()) * 4;
             const u8* src = pMedia->Pixels();
@@ -376,16 +376,16 @@ void CTexture::apply_avi(CBackend& cmd_list, u32 dwStage) const
     // AVI
     if (pAVI->NeedUpdate())
     {
-        D3D_RESOURCE_DIMENSION type;
+        gvk::ResourceDimension type;
         pSurface->GetType(&type);
-        R_ASSERT(D3D_RESOURCE_DIMENSION_TEXTURE2D == type);
-        ID3DTexture2D* T2D = (ID3DTexture2D*)pSurface;
-        D3D_MAPPED_TEXTURE2D mapData;
+        R_ASSERT(gvk::RESOURCE_DIMENSION_TEXTURE2D == type);
+        gvk::Texture2D* T2D = (gvk::Texture2D*)pSurface;
+        gvk::MappedSubresource mapData;
 
         u8* ptr{};
         pAVI->GetFrame(&ptr);
 
-        R_CHK(HW.get_context(CHW::IMM_CTX_ID)->Map(T2D, 0, D3D_MAP_WRITE_DISCARD, 0, &mapData));
+        R_CHK(HW.get_context(CHW::IMM_CTX_ID)->Map(T2D, 0, gvk::MAP_WRITE_DISCARD, 0, &mapData));
         size_t rowSize = size_t(pAVI->m_dwWidth) * 4;
         if (mapData.RowPitch == rowSize)
             CopyMemory(mapData.pData, ptr, rowSize * pAVI->m_dwHeight);
@@ -433,7 +433,7 @@ void CTexture::apply_normal(CBackend& cmd_list, u32 dwStage) const
 
 void CTexture::set_slice(int slice)
 {
-    ID3DShaderResourceView* sliceView = (slice < 0) ? srv_all : srv_per_slice[slice];
+    gvk::ShaderResourceView* sliceView = (slice < 0) ? srv_all : srv_per_slice[slice];
     if (curr_slice == slice && m_pSRView == sliceView)
         return;
 
@@ -463,18 +463,18 @@ bool CTexture::load_media(DaMediaKind kind, pcstr fn)
         return false;
 
     // a dynamic surface the frames are written into, the first one from the start
-    D3D_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = pMedia->Width();
     desc.Height = pMedia->Height();
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
-    desc.Usage = D3D_USAGE_DYNAMIC;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
-    desc.CPUAccessFlags = D3D_CPU_ACCESS_WRITE;
-    D3D_SUBRESOURCE_DATA first{ pMedia->Pixels(), desc.Width * 4, 0 };
-    ID3DTexture2D* texture = nullptr;
+    desc.Usage = gvk::USAGE_DYNAMIC;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
+    gvk::SubresourceData first{ pMedia->Pixels(), desc.Width * 4, 0 };
+    gvk::Texture2D* texture = nullptr;
     if (FAILED(HW.pDevice->CreateTexture2D(&desc, &first, &texture)))
     {
         Msg("! [media] %s: no %ux%u texture for it", fn, desc.Width, desc.Height);
@@ -540,21 +540,21 @@ void CTexture::Load()
             pTheora->Play(TRUE, da_media_time());
 
             // Now create texture
-            ID3DTexture2D* pTexture = 0;
+            gvk::Texture2D* pTexture = 0;
             u32 _w = pTheora->Width(false);
             u32 _h = pTheora->Height(false);
 
-            D3D_TEXTURE2D_DESC desc;
+            gvk::Texture2DDesc desc;
             desc.Width = _w;
             desc.Height = _h;
             desc.MipLevels = 1;
             desc.ArraySize = 1;
-            desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+            desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
             desc.SampleDesc.Count = 1;
             desc.SampleDesc.Quality = 0;
-            desc.Usage = D3D_USAGE_DYNAMIC;
-            desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
-            desc.CPUAccessFlags = D3D_CPU_ACCESS_WRITE;
+            desc.Usage = gvk::USAGE_DYNAMIC;
+            desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+            desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
             HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, 0, &pTexture);
 
@@ -588,18 +588,18 @@ void CTexture::Load()
             flags.MemoryUsage = pAVI->m_dwWidth * pAVI->m_dwHeight * 4;
 
             // Now create texture
-            ID3DTexture2D* pTexture = 0;
-            D3D_TEXTURE2D_DESC desc;
+            gvk::Texture2D* pTexture = 0;
+            gvk::Texture2DDesc desc;
             desc.Width = pAVI->m_dwWidth;
             desc.Height = pAVI->m_dwHeight;
             desc.MipLevels = 1;
             desc.ArraySize = 1;
-            desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+            desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
             desc.SampleDesc.Count = 1;
             desc.SampleDesc.Quality = 0;
-            desc.Usage = D3D_USAGE_DYNAMIC;
-            desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
-            desc.CPUAccessFlags = D3D_CPU_ACCESS_WRITE;
+            desc.Usage = gvk::USAGE_DYNAMIC;
+            desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+            desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
             HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, 0, &pTexture);
 
@@ -733,11 +733,11 @@ void CTexture::desc_update()
     desc_cache = pSurface;
     if (pSurface)
     {
-        D3D_RESOURCE_DIMENSION type;
+        gvk::ResourceDimension type;
         pSurface->GetType(&type);
-        if (D3D_RESOURCE_DIMENSION_TEXTURE2D == type)
+        if (gvk::RESOURCE_DIMENSION_TEXTURE2D == type)
         {
-            ID3DTexture2D* T = (ID3DTexture2D*)pSurface;
+            gvk::Texture2D* T = (gvk::Texture2D*)pSurface;
             T->GetDesc(&desc);
             m_width = desc.Width;
             m_height = desc.Height;
@@ -745,38 +745,38 @@ void CTexture::desc_update()
     }
 }
 
-D3D_USAGE CTexture::GetUsage()
+gvk::Usage CTexture::GetUsage()
 {
-    D3D_USAGE res = D3D_USAGE_DEFAULT;
+    gvk::Usage res = gvk::USAGE_DEFAULT;
 
     if (pSurface)
     {
-        D3D_RESOURCE_DIMENSION type;
+        gvk::ResourceDimension type;
         pSurface->GetType(&type);
         switch (type)
         {
-        case D3D_RESOURCE_DIMENSION_TEXTURE1D:
+        case gvk::RESOURCE_DIMENSION_TEXTURE1D:
         {
-            ID3DTexture1D* T = (ID3DTexture1D*)pSurface;
-            D3D_TEXTURE1D_DESC descr;
+            gvk::Texture1D* T = (gvk::Texture1D*)pSurface;
+            gvk::Texture1DDesc descr;
             T->GetDesc(&descr);
             res = descr.Usage;
         }
         break;
 
-        case D3D_RESOURCE_DIMENSION_TEXTURE2D:
+        case gvk::RESOURCE_DIMENSION_TEXTURE2D:
         {
-            ID3DTexture2D* T = (ID3DTexture2D*)pSurface;
-            D3D_TEXTURE2D_DESC descr;
+            gvk::Texture2D* T = (gvk::Texture2D*)pSurface;
+            gvk::Texture2DDesc descr;
             T->GetDesc(&descr);
             res = descr.Usage;
         }
         break;
 
-        case D3D_RESOURCE_DIMENSION_TEXTURE3D:
+        case gvk::RESOURCE_DIMENSION_TEXTURE3D:
         {
-            ID3DTexture3D* T = (ID3DTexture3D*)pSurface;
-            D3D_TEXTURE3D_DESC descr;
+            gvk::Texture3D* T = (gvk::Texture3D*)pSurface;
+            gvk::Texture3DDesc descr;
             T->GetDesc(&descr);
             res = descr.Usage;
         }

@@ -14,10 +14,10 @@ namespace
 {
 struct PictureTargets
 {
-    ID3DTexture2D* target{};
-    ID3DRenderTargetView* view{};
+    gvk::Texture2D* target{};
+    gvk::RenderTargetView* view{};
     u32 width{}, height{};
-    ID3DTexture2D* staging[2]{};
+    gvk::Texture2D* staging[2]{};
     u32 stagingWidth{}, stagingHeight{};
 
     void release_target()
@@ -36,18 +36,18 @@ struct PictureTargets
 
 PictureTargets targets;
 
-bool make(u32 w, u32 h, bool stage, ID3DTexture2D*& out)
+bool make(u32 w, u32 h, bool stage, gvk::Texture2D*& out)
 {
-    D3D_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = w;
     desc.Height = h;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
-    desc.Usage = stage ? D3D_USAGE_STAGING : D3D_USAGE_DEFAULT;
-    desc.BindFlags = stage ? 0 : D3D_BIND_RENDER_TARGET;
-    desc.CPUAccessFlags = stage ? D3D_CPU_ACCESS_READ : 0;
+    desc.Usage = stage ? gvk::USAGE_STAGING : gvk::USAGE_DEFAULT;
+    desc.BindFlags = stage ? 0 : gvk::BIND_RENDER_TARGET;
+    desc.CPUAccessFlags = stage ? gvk::CPU_ACCESS_READ : 0;
     return SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &out));
 }
 } // namespace
@@ -92,7 +92,7 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
     }
 
     auto* context = HW.get_context(CHW::IMM_CTX_ID);
-    const D3D11_BOX box{ UINT(left), UINT(top), 0, UINT(right), UINT(bottom), 1 };
+    const gvk::Box box{ UINT(left), UINT(top), 0, UINT(right), UINT(bottom), 1 };
     for (u32 pass = 0; pass < 2; ++pass)
     {
         const float c = pass ? 1.f : 0.f;
@@ -104,9 +104,9 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
     }
     Target->u_setrt(RCache, w, h, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
 
-    D3D_MAPPED_TEXTURE2D over[2]{};
-    const bool mapped0 = SUCCEEDED(context->Map(targets.staging[0], 0, D3D_MAP_READ, 0, &over[0]));
-    const bool mapped1 = mapped0 && SUCCEEDED(context->Map(targets.staging[1], 0, D3D_MAP_READ, 0, &over[1]));
+    gvk::MappedSubresource over[2]{};
+    const bool mapped0 = SUCCEEDED(context->Map(targets.staging[0], 0, gvk::MAP_READ, 0, &over[0]));
+    const bool mapped1 = mapped0 && SUCCEEDED(context->Map(targets.staging[1], 0, gvk::MAP_READ, 0, &over[1]));
     if (mapped1)
     {
         // Over black a pixel is c * a, over white c * a + 1 - a: the difference is the alpha's complement.

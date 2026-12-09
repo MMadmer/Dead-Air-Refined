@@ -95,14 +95,14 @@ void CBlender_BmmD::Compile(CBlender_Compile& C)
         // C.r_Sampler		("s_mask",	mask);
         // C.r_Sampler		("s_lmap",	C.L_textures[1]);
 
-        // C.r_Sampler		("s_dt_r",	oR_Name,	false,	D3DTADDRESS_WRAP,	D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,
-        // D3DTEXF_ANISOTROPIC);
-        // C.r_Sampler		("s_dt_g",	oG_Name,	false,	D3DTADDRESS_WRAP,	D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,
-        // D3DTEXF_ANISOTROPIC);
-        // C.r_Sampler		("s_dt_b",	oB_Name,	false,	D3DTADDRESS_WRAP,	D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,
-        // D3DTEXF_ANISOTROPIC);
-        // C.r_Sampler		("s_dt_a",	oA_Name,	false,	D3DTADDRESS_WRAP,	D3DTEXF_ANISOTROPIC,D3DTEXF_LINEAR,
-        // D3DTEXF_ANISOTROPIC);
+        // C.r_Sampler		("s_dt_r",	oR_Name,	false,	gvk::TADDRESS_WRAP,	gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
+        // gvk::TEXF_ANISOTROPIC);
+        // C.r_Sampler		("s_dt_g",	oG_Name,	false,	gvk::TADDRESS_WRAP,	gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
+        // gvk::TEXF_ANISOTROPIC);
+        // C.r_Sampler		("s_dt_b",	oB_Name,	false,	gvk::TADDRESS_WRAP,	gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
+        // gvk::TEXF_ANISOTROPIC);
+        // C.r_Sampler		("s_dt_a",	oA_Name,	false,	gvk::TADDRESS_WRAP,	gvk::TEXF_ANISOTROPIC,gvk::TEXF_LINEAR,
+        // gvk::TEXF_ANISOTROPIC);
 
         // C.r_Sampler		("s_dn_r",	strconcat(sizeof(mask),mask,oR_Name,"_bump")	);
         // C.r_Sampler		("s_dn_g",	strconcat(sizeof(mask),mask,oG_Name,"_bump") );
@@ -133,7 +133,7 @@ void CBlender_BmmD::Compile(CBlender_Compile& C)
         C.r_dx11Sampler("smp_base");
         C.r_dx11Sampler("smp_linear");
 
-        C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+        C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
 
         C.r_End();
@@ -147,7 +147,7 @@ void CBlender_BmmD::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_lmap", C.L_textures[1]);
         C.r_dx11Sampler("smp_linear");
 
-        C.r_Stencil(TRUE, D3DCMP_ALWAYS, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+        C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
 
         C.r_End();

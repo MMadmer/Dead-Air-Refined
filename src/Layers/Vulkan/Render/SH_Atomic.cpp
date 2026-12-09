@@ -88,7 +88,7 @@ SCS::~SCS()
 
 ///////////////////////////////////////////////////////////////////////
 //	SInputSignature
-SInputSignature::SInputSignature(ID3DBlob* pBlob)
+SInputSignature::SInputSignature(gvk::Blob* pBlob)
 {
     VERIFY(pBlob);
     signature = pBlob;

@@ -1,0 +1,4615 @@
+{
+ "about": "DirectX names of src/Layers/Vulkan and their gvk names (docs/dead-air/vulkan-native/ARCHITECTURE.md section 5.2). 'names' is made by rule, 'overrides' by hand. A null gvk name is rewritten by hand or stays (kind sdk: allow-listed until a later task). tools/vulkan_native/rename_api.py applies it.",
+ "names": {
+  "D3D11_1_UAV_SLOT_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::UAV_SLOT_COUNT"
+  },
+  "D3D11_APPEND_ALIGNED_ELEMENT": {
+   "kind": "constant",
+   "gvk": "gvk::APPEND_ALIGNED_ELEMENT"
+  },
+  "D3D11_ASYNC_GETDATA_DONOTFLUSH": {
+   "kind": "enumerator",
+   "gvk": "gvk::ASYNC_GETDATA_DONOTFLUSH"
+  },
+  "D3D11_BIND_CONSTANT_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_CONSTANT_BUFFER"
+  },
+  "D3D11_BIND_DEPTH_STENCIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_DEPTH_STENCIL"
+  },
+  "D3D11_BIND_FLAG": {
+   "kind": "enum",
+   "gvk": "gvk::BindFlag"
+  },
+  "D3D11_BIND_INDEX_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_INDEX_BUFFER"
+  },
+  "D3D11_BIND_RENDER_TARGET": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_RENDER_TARGET"
+  },
+  "D3D11_BIND_SHADER_RESOURCE": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_SHADER_RESOURCE"
+  },
+  "D3D11_BIND_STREAM_OUTPUT": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_STREAM_OUTPUT"
+  },
+  "D3D11_BIND_UNORDERED_ACCESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_UNORDERED_ACCESS"
+  },
+  "D3D11_BIND_VERTEX_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_VERTEX_BUFFER"
+  },
+  "D3D11_BLEND": {
+   "kind": "enum",
+   "gvk": "gvk::Blend"
+  },
+  "D3D11_BLEND_BLEND_FACTOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_BLEND_FACTOR"
+  },
+  "D3D11_BLEND_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::BlendDesc"
+  },
+  "D3D11_BLEND_DEST_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_DEST_ALPHA"
+  },
+  "D3D11_BLEND_DEST_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_DEST_COLOR"
+  },
+  "D3D11_BLEND_INV_BLEND_FACTOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_BLEND_FACTOR"
+  },
+  "D3D11_BLEND_INV_DEST_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_DEST_ALPHA"
+  },
+  "D3D11_BLEND_INV_DEST_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_DEST_COLOR"
+  },
+  "D3D11_BLEND_INV_SRC1_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_SRC1_ALPHA"
+  },
+  "D3D11_BLEND_INV_SRC1_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_SRC1_COLOR"
+  },
+  "D3D11_BLEND_INV_SRC_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_SRC_ALPHA"
+  },
+  "D3D11_BLEND_INV_SRC_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_SRC_COLOR"
+  },
+  "D3D11_BLEND_ONE": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_ONE"
+  },
+  "D3D11_BLEND_OP": {
+   "kind": "enum",
+   "gvk": "gvk::BlendOp"
+  },
+  "D3D11_BLEND_OP_ADD": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_ADD"
+  },
+  "D3D11_BLEND_OP_MAX": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_MAX"
+  },
+  "D3D11_BLEND_OP_MIN": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_MIN"
+  },
+  "D3D11_BLEND_OP_REV_SUBTRACT": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_REV_SUBTRACT"
+  },
+  "D3D11_BLEND_OP_SUBTRACT": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_SUBTRACT"
+  },
+  "D3D11_BLEND_SRC1_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC1_ALPHA"
+  },
+  "D3D11_BLEND_SRC1_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC1_COLOR"
+  },
+  "D3D11_BLEND_SRC_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC_ALPHA"
+  },
+  "D3D11_BLEND_SRC_ALPHA_SAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC_ALPHA_SAT"
+  },
+  "D3D11_BLEND_SRC_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC_COLOR"
+  },
+  "D3D11_BLEND_ZERO": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_ZERO"
+  },
+  "D3D11_BOX": {
+   "kind": "struct",
+   "gvk": "gvk::Box"
+  },
+  "D3D11_BUFFEREX_SRV_FLAG_RAW": {
+   "kind": "enumerator",
+   "gvk": "gvk::BUFFEREX_SRV_FLAG_RAW"
+  },
+  "D3D11_BUFFER_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::BufferDesc"
+  },
+  "D3D11_BUFFER_UAV_FLAG_APPEND": {
+   "kind": "enumerator",
+   "gvk": "gvk::BUFFER_UAV_FLAG_APPEND"
+  },
+  "D3D11_BUFFER_UAV_FLAG_COUNTER": {
+   "kind": "enumerator",
+   "gvk": "gvk::BUFFER_UAV_FLAG_COUNTER"
+  },
+  "D3D11_BUFFER_UAV_FLAG_RAW": {
+   "kind": "enumerator",
+   "gvk": "gvk::BUFFER_UAV_FLAG_RAW"
+  },
+  "D3D11_CLEAR_DEPTH": {
+   "kind": "enumerator",
+   "gvk": "gvk::CLEAR_DEPTH"
+  },
+  "D3D11_CLEAR_STENCIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::CLEAR_STENCIL"
+  },
+  "D3D11_COLOR_WRITE_ENABLE_ALL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COLOR_WRITE_ENABLE_ALL"
+  },
+  "D3D11_COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT"
+  },
+  "D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT"
+  },
+  "D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::COMMONSHADER_SAMPLER_SLOT_COUNT"
+  },
+  "D3D11_COMPARISON_ALWAYS": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_ALWAYS"
+  },
+  "D3D11_COMPARISON_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_EQUAL"
+  },
+  "D3D11_COMPARISON_FUNC": {
+   "kind": "enum",
+   "gvk": "gvk::ComparisonFunc"
+  },
+  "D3D11_COMPARISON_GREATER": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_GREATER"
+  },
+  "D3D11_COMPARISON_GREATER_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_GREATER_EQUAL"
+  },
+  "D3D11_COMPARISON_LESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_LESS"
+  },
+  "D3D11_COMPARISON_LESS_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_LESS_EQUAL"
+  },
+  "D3D11_COMPARISON_NEVER": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_NEVER"
+  },
+  "D3D11_COMPARISON_NOT_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_NOT_EQUAL"
+  },
+  "D3D11_COUNTER_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::CounterDesc"
+  },
+  "D3D11_COUNTER_INFO": {
+   "kind": "struct",
+   "gvk": "gvk::CounterInfo"
+  },
+  "D3D11_COUNTER_TYPE": {
+   "kind": "enum",
+   "gvk": "gvk::CounterType"
+  },
+  "D3D11_CPU_ACCESS_READ": {
+   "kind": "enumerator",
+   "gvk": "gvk::CPU_ACCESS_READ"
+  },
+  "D3D11_CPU_ACCESS_WRITE": {
+   "kind": "enumerator",
+   "gvk": "gvk::CPU_ACCESS_WRITE"
+  },
+  "D3D11_CREATE_DEVICE_DEBUG": {
+   "kind": "enumerator",
+   "gvk": "gvk::CREATE_DEVICE_DEBUG"
+  },
+  "D3D11_CULL_BACK": {
+   "kind": "enumerator",
+   "gvk": "gvk::CULL_BACK"
+  },
+  "D3D11_CULL_FRONT": {
+   "kind": "enumerator",
+   "gvk": "gvk::CULL_FRONT"
+  },
+  "D3D11_CULL_MODE": {
+   "kind": "enum",
+   "gvk": "gvk::CullMode"
+  },
+  "D3D11_CULL_NONE": {
+   "kind": "enumerator",
+   "gvk": "gvk::CULL_NONE"
+  },
+  "D3D11_DEPTH_STENCIL_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::DepthStencilDesc"
+  },
+  "D3D11_DEPTH_STENCIL_VIEW_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::DepthStencilViewDesc"
+  },
+  "D3D11_DEPTH_WRITE_MASK_ALL": {
+   "kind": "enumerator",
+   "gvk": "gvk::DEPTH_WRITE_MASK_ALL"
+  },
+  "D3D11_DEPTH_WRITE_MASK_ZERO": {
+   "kind": "enumerator",
+   "gvk": "gvk::DEPTH_WRITE_MASK_ZERO"
+  },
+  "D3D11_DEVICE_CONTEXT_DEFERRED": {
+   "kind": "enumerator",
+   "gvk": "gvk::DEVICE_CONTEXT_DEFERRED"
+  },
+  "D3D11_DEVICE_CONTEXT_IMMEDIATE": {
+   "kind": "enumerator",
+   "gvk": "gvk::DEVICE_CONTEXT_IMMEDIATE"
+  },
+  "D3D11_DEVICE_CONTEXT_TYPE": {
+   "kind": "enum",
+   "gvk": "gvk::DeviceContextType"
+  },
+  "D3D11_DSV_DIMENSION": {
+   "kind": "enum",
+   "gvk": "gvk::DsvDimension"
+  },
+  "D3D11_DSV_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE1D"
+  },
+  "D3D11_DSV_DIMENSION_TEXTURE1DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE1DARRAY"
+  },
+  "D3D11_DSV_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE2D"
+  },
+  "D3D11_DSV_DIMENSION_TEXTURE2DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DARRAY"
+  },
+  "D3D11_DSV_DIMENSION_TEXTURE2DMS": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DMS"
+  },
+  "D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DMSARRAY"
+  },
+  "D3D11_DSV_DIMENSION_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_UNKNOWN"
+  },
+  "D3D11_DSV_READ_ONLY_DEPTH": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_READ_ONLY_DEPTH"
+  },
+  "D3D11_DSV_READ_ONLY_STENCIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_READ_ONLY_STENCIL"
+  },
+  "D3D11_FEATURE": {
+   "kind": "enum",
+   "gvk": "gvk::Feature"
+  },
+  "D3D11_FEATURE_DATA_DOUBLES": {
+   "kind": "struct",
+   "gvk": "gvk::FeatureDataDoubles"
+  },
+  "D3D11_FEATURE_DATA_FORMAT_SUPPORT": {
+   "kind": "struct",
+   "gvk": "gvk::FeatureDataFormatSupport"
+  },
+  "D3D11_FEATURE_DATA_FORMAT_SUPPORT2": {
+   "kind": "struct",
+   "gvk": "gvk::FeatureDataFormatSupport2"
+  },
+  "D3D11_FEATURE_DATA_THREADING": {
+   "kind": "struct",
+   "gvk": "gvk::FeatureDataThreading"
+  },
+  "D3D11_FEATURE_DOUBLES": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_DOUBLES"
+  },
+  "D3D11_FEATURE_FORMAT_SUPPORT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_FORMAT_SUPPORT"
+  },
+  "D3D11_FEATURE_FORMAT_SUPPORT2": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_FORMAT_SUPPORT2"
+  },
+  "D3D11_FEATURE_THREADING": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_THREADING"
+  },
+  "D3D11_FILL_MODE": {
+   "kind": "enum",
+   "gvk": "gvk::FillMode"
+  },
+  "D3D11_FILL_SOLID": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILL_SOLID"
+  },
+  "D3D11_FILL_WIREFRAME": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILL_WIREFRAME"
+  },
+  "D3D11_FILTER": {
+   "kind": "enum",
+   "gvk": "gvk::Filter"
+  },
+  "D3D11_FILTER_ANISOTROPIC": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILTER_ANISOTROPIC"
+  },
+  "D3D11_FILTER_COMPARISON_ANISOTROPIC": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILTER_COMPARISON_ANISOTROPIC"
+  },
+  "D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT"
+  },
+  "D3D11_FILTER_MIN_MAG_MIP_LINEAR": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILTER_MIN_MAG_MIP_LINEAR"
+  },
+  "D3D11_FILTER_MIN_MAG_MIP_POINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILTER_MIN_MAG_MIP_POINT"
+  },
+  "D3D11_FLOAT32_MAX": {
+   "kind": "constant",
+   "gvk": "gvk::FLOAT32_MAX"
+  },
+  "D3D11_FORMAT_SUPPORT": {
+   "kind": "enum",
+   "gvk": "gvk::FormatSupport"
+  },
+  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_ADD": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_ADD"
+  },
+  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_BITWISE_OPS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_BITWISE_OPS"
+  },
+  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_COMPARE_STORE_OR_COMPARE_EXCHANGE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_COMPARE_STORE_OR_COMPARE_EXCHANGE"
+  },
+  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_EXCHANGE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_EXCHANGE"
+  },
+  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_SIGNED_MIN_OR_MAX": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_SIGNED_MIN_OR_MAX"
+  },
+  "D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX"
+  },
+  "D3D11_FORMAT_SUPPORT2_UAV_TYPED_LOAD": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT2_UAV_TYPED_LOAD"
+  },
+  "D3D11_FORMAT_SUPPORT2_UAV_TYPED_STORE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT2_UAV_TYPED_STORE"
+  },
+  "D3D11_FORMAT_SUPPORT_BLENDABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_BLENDABLE"
+  },
+  "D3D11_FORMAT_SUPPORT_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_BUFFER"
+  },
+  "D3D11_FORMAT_SUPPORT_CAST_WITHIN_BIT_LAYOUT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_CAST_WITHIN_BIT_LAYOUT"
+  },
+  "D3D11_FORMAT_SUPPORT_CPU_LOCKABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_CPU_LOCKABLE"
+  },
+  "D3D11_FORMAT_SUPPORT_DEPTH_STENCIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_DEPTH_STENCIL"
+  },
+  "D3D11_FORMAT_SUPPORT_DISPLAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_DISPLAY"
+  },
+  "D3D11_FORMAT_SUPPORT_IA_INDEX_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_IA_INDEX_BUFFER"
+  },
+  "D3D11_FORMAT_SUPPORT_IA_VERTEX_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_IA_VERTEX_BUFFER"
+  },
+  "D3D11_FORMAT_SUPPORT_MIP": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_MIP"
+  },
+  "D3D11_FORMAT_SUPPORT_MIP_AUTOGEN": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_MIP_AUTOGEN"
+  },
+  "D3D11_FORMAT_SUPPORT_MULTISAMPLE_LOAD": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_MULTISAMPLE_LOAD"
+  },
+  "D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET"
+  },
+  "D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_MULTISAMPLE_RESOLVE"
+  },
+  "D3D11_FORMAT_SUPPORT_RENDER_TARGET": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_RENDER_TARGET"
+  },
+  "D3D11_FORMAT_SUPPORT_SHADER_GATHER": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_SHADER_GATHER"
+  },
+  "D3D11_FORMAT_SUPPORT_SHADER_GATHER_COMPARISON": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_SHADER_GATHER_COMPARISON"
+  },
+  "D3D11_FORMAT_SUPPORT_SHADER_LOAD": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_SHADER_LOAD"
+  },
+  "D3D11_FORMAT_SUPPORT_SHADER_SAMPLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_SHADER_SAMPLE"
+  },
+  "D3D11_FORMAT_SUPPORT_SHADER_SAMPLE_COMPARISON": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_SHADER_SAMPLE_COMPARISON"
+  },
+  "D3D11_FORMAT_SUPPORT_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_TEXTURE1D"
+  },
+  "D3D11_FORMAT_SUPPORT_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_TEXTURE2D"
+  },
+  "D3D11_FORMAT_SUPPORT_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_TEXTURE3D"
+  },
+  "D3D11_FORMAT_SUPPORT_TEXTURECUBE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_TEXTURECUBE"
+  },
+  "D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW"
+  },
+  "D3D11_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT"
+  },
+  "D3D11_INPUT_CLASSIFICATION": {
+   "kind": "enum",
+   "gvk": "gvk::InputClassification"
+  },
+  "D3D11_INPUT_ELEMENT_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::InputElementDesc"
+  },
+  "D3D11_INPUT_PER_INSTANCE_DATA": {
+   "kind": "enumerator",
+   "gvk": "gvk::INPUT_PER_INSTANCE_DATA"
+  },
+  "D3D11_INPUT_PER_VERTEX_DATA": {
+   "kind": "enumerator",
+   "gvk": "gvk::INPUT_PER_VERTEX_DATA"
+  },
+  "D3D11_KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL": {
+   "kind": "constant",
+   "gvk": "gvk::KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL"
+  },
+  "D3D11_KEEP_UNORDERED_ACCESS_VIEWS": {
+   "kind": "constant",
+   "gvk": "gvk::KEEP_UNORDERED_ACCESS_VIEWS"
+  },
+  "D3D11_MAP": {
+   "kind": "enum",
+   "gvk": "gvk::Map"
+  },
+  "D3D11_MAPPED_SUBRESOURCE": {
+   "kind": "struct",
+   "gvk": "gvk::MappedSubresource"
+  },
+  "D3D11_MAP_FLAG_DO_NOT_WAIT": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_FLAG_DO_NOT_WAIT"
+  },
+  "D3D11_MAP_READ": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_READ"
+  },
+  "D3D11_MAP_READ_WRITE": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_READ_WRITE"
+  },
+  "D3D11_MAP_WRITE": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_WRITE"
+  },
+  "D3D11_MAP_WRITE_DISCARD": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_WRITE_DISCARD"
+  },
+  "D3D11_MAP_WRITE_NO_OVERWRITE": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_WRITE_NO_OVERWRITE"
+  },
+  "D3D11_MESSAGE": {
+   "kind": "struct",
+   "gvk": "gvk::Message"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY": {
+   "kind": "type",
+   "gvk": "gvk::PrimitiveTopology"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_32_CONTROL_POINT_PATCHLIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_32_CONTROL_POINT_PATCHLIST"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_LINELIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_LINELIST"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_LINELIST_ADJ": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_LINELIST_ADJ"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_LINESTRIP"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP_ADJ": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_LINESTRIP_ADJ"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_POINTLIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_POINTLIST"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST_ADJ": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST_ADJ"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_TRIANGLESTRIP"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP_ADJ": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_TRIANGLESTRIP_ADJ"
+  },
+  "D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_UNDEFINED"
+  },
+  "D3D11_QUERY_DATA_PIPELINE_STATISTICS": {
+   "kind": "struct",
+   "gvk": "gvk::QueryDataPipelineStatistics"
+  },
+  "D3D11_QUERY_DATA_SO_STATISTICS": {
+   "kind": "struct",
+   "gvk": "gvk::QueryDataSoStatistics"
+  },
+  "D3D11_QUERY_DATA_TIMESTAMP_DISJOINT": {
+   "kind": "struct",
+   "gvk": "gvk::QueryDataTimestampDisjoint"
+  },
+  "D3D11_QUERY_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::QueryDesc"
+  },
+  "D3D11_QUERY_EVENT": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_EVENT"
+  },
+  "D3D11_QUERY_OCCLUSION": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_OCCLUSION"
+  },
+  "D3D11_QUERY_OCCLUSION_PREDICATE": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_OCCLUSION_PREDICATE"
+  },
+  "D3D11_QUERY_PIPELINE_STATISTICS": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_PIPELINE_STATISTICS"
+  },
+  "D3D11_QUERY_SO_OVERFLOW_PREDICATE": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE"
+  },
+  "D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM0": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM0"
+  },
+  "D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM1": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM1"
+  },
+  "D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM2": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM2"
+  },
+  "D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM3": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM3"
+  },
+  "D3D11_QUERY_SO_STATISTICS": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS"
+  },
+  "D3D11_QUERY_SO_STATISTICS_STREAM0": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS_STREAM0"
+  },
+  "D3D11_QUERY_SO_STATISTICS_STREAM1": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS_STREAM1"
+  },
+  "D3D11_QUERY_SO_STATISTICS_STREAM2": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS_STREAM2"
+  },
+  "D3D11_QUERY_SO_STATISTICS_STREAM3": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS_STREAM3"
+  },
+  "D3D11_QUERY_TIMESTAMP": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_TIMESTAMP"
+  },
+  "D3D11_QUERY_TIMESTAMP_DISJOINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_TIMESTAMP_DISJOINT"
+  },
+  "D3D11_RASTERIZER_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::RasterizerDesc"
+  },
+  "D3D11_RECT": {
+   "kind": "type",
+   "gvk": "gvk::Rect"
+  },
+  "D3D11_RENDER_TARGET_BLEND_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::RenderTargetBlendDesc"
+  },
+  "D3D11_RENDER_TARGET_VIEW_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::RenderTargetViewDesc"
+  },
+  "D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::REQ_CONSTANT_BUFFER_ELEMENT_COUNT"
+  },
+  "D3D11_REQ_MAXANISOTROPY": {
+   "kind": "constant",
+   "gvk": "gvk::REQ_MAXANISOTROPY"
+  },
+  "D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION": {
+   "kind": "constant",
+   "gvk": "gvk::REQ_TEXTURE2D_U_OR_V_DIMENSION"
+  },
+  "D3D11_RESOURCE_DIMENSION": {
+   "kind": "enum",
+   "gvk": "gvk::ResourceDimension"
+  },
+  "D3D11_RESOURCE_DIMENSION_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_BUFFER"
+  },
+  "D3D11_RESOURCE_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_TEXTURE1D"
+  },
+  "D3D11_RESOURCE_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_TEXTURE2D"
+  },
+  "D3D11_RESOURCE_DIMENSION_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_TEXTURE3D"
+  },
+  "D3D11_RESOURCE_DIMENSION_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_UNKNOWN"
+  },
+  "D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS"
+  },
+  "D3D11_RESOURCE_MISC_BUFFER_STRUCTURED": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_BUFFER_STRUCTURED"
+  },
+  "D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS"
+  },
+  "D3D11_RESOURCE_MISC_GDI_COMPATIBLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_GDI_COMPATIBLE"
+  },
+  "D3D11_RESOURCE_MISC_GENERATE_MIPS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_GENERATE_MIPS"
+  },
+  "D3D11_RESOURCE_MISC_RESOURCE_CLAMP": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_RESOURCE_CLAMP"
+  },
+  "D3D11_RESOURCE_MISC_SHARED": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_SHARED"
+  },
+  "D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_SHARED_KEYEDMUTEX"
+  },
+  "D3D11_RESOURCE_MISC_TEXTURECUBE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_TEXTURECUBE"
+  },
+  "D3D11_RTV_DIMENSION": {
+   "kind": "enum",
+   "gvk": "gvk::RtvDimension"
+  },
+  "D3D11_RTV_DIMENSION_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_BUFFER"
+  },
+  "D3D11_RTV_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE1D"
+  },
+  "D3D11_RTV_DIMENSION_TEXTURE1DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE1DARRAY"
+  },
+  "D3D11_RTV_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE2D"
+  },
+  "D3D11_RTV_DIMENSION_TEXTURE2DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DARRAY"
+  },
+  "D3D11_RTV_DIMENSION_TEXTURE2DMS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DMS"
+  },
+  "D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DMSARRAY"
+  },
+  "D3D11_RTV_DIMENSION_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE3D"
+  },
+  "D3D11_RTV_DIMENSION_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_UNKNOWN"
+  },
+  "D3D11_SAMPLER_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::SamplerDesc"
+  },
+  "D3D11_SHADER_RESOURCE_VIEW_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::ShaderResourceViewDesc"
+  },
+  "D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::SIMULTANEOUS_RENDER_TARGET_COUNT"
+  },
+  "D3D11_SO_BUFFER_SLOT_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::SO_BUFFER_SLOT_COUNT"
+  },
+  "D3D11_SO_DECLARATION_ENTRY": {
+   "kind": "struct",
+   "gvk": "gvk::SoDeclarationEntry"
+  },
+  "D3D11_SRV_DIMENSION_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_BUFFER"
+  },
+  "D3D11_SRV_DIMENSION_BUFFEREX": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_BUFFEREX"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE1D"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURE1DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE1DARRAY"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE2D"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURE2DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DARRAY"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURE2DMS": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DMS"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DMSARRAY"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE3D"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURECUBE": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURECUBE"
+  },
+  "D3D11_SRV_DIMENSION_TEXTURECUBEARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURECUBEARRAY"
+  },
+  "D3D11_STANDARD_MULTISAMPLE_PATTERN": {
+   "kind": "enumerator",
+   "gvk": "gvk::STANDARD_MULTISAMPLE_PATTERN"
+  },
+  "D3D11_STENCIL_OP": {
+   "kind": "enum",
+   "gvk": "gvk::StencilOp"
+  },
+  "D3D11_STENCIL_OP_DECR": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_DECR"
+  },
+  "D3D11_STENCIL_OP_DECR_SAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_DECR_SAT"
+  },
+  "D3D11_STENCIL_OP_INCR": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_INCR"
+  },
+  "D3D11_STENCIL_OP_INCR_SAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_INCR_SAT"
+  },
+  "D3D11_STENCIL_OP_INVERT": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_INVERT"
+  },
+  "D3D11_STENCIL_OP_KEEP": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_KEEP"
+  },
+  "D3D11_STENCIL_OP_REPLACE": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_REPLACE"
+  },
+  "D3D11_STENCIL_OP_ZERO": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_ZERO"
+  },
+  "D3D11_SUBRESOURCE_DATA": {
+   "kind": "struct",
+   "gvk": "gvk::SubresourceData"
+  },
+  "D3D11_TEXTURE1D_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::Texture1DDesc"
+  },
+  "D3D11_TEXTURE2D_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::Texture2DDesc"
+  },
+  "D3D11_TEXTURE3D_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::Texture3DDesc"
+  },
+  "D3D11_TEXTURE_ADDRESS_BORDER": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_BORDER"
+  },
+  "D3D11_TEXTURE_ADDRESS_CLAMP": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_CLAMP"
+  },
+  "D3D11_TEXTURE_ADDRESS_MIRROR": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_MIRROR"
+  },
+  "D3D11_TEXTURE_ADDRESS_MIRROR_ONCE": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_MIRROR_ONCE"
+  },
+  "D3D11_TEXTURE_ADDRESS_MODE": {
+   "kind": "enum",
+   "gvk": "gvk::TextureAddressMode"
+  },
+  "D3D11_TEXTURE_ADDRESS_WRAP": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_WRAP"
+  },
+  "D3D11_UAV_DIMENSION": {
+   "kind": "enum",
+   "gvk": "gvk::UavDimension"
+  },
+  "D3D11_UAV_DIMENSION_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_BUFFER"
+  },
+  "D3D11_UAV_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE1D"
+  },
+  "D3D11_UAV_DIMENSION_TEXTURE1DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE1DARRAY"
+  },
+  "D3D11_UAV_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE2D"
+  },
+  "D3D11_UAV_DIMENSION_TEXTURE2DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE2DARRAY"
+  },
+  "D3D11_UAV_DIMENSION_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE3D"
+  },
+  "D3D11_UAV_DIMENSION_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_UNKNOWN"
+  },
+  "D3D11_UNORDERED_ACCESS_VIEW_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::UnorderedAccessViewDesc"
+  },
+  "D3D11_USAGE": {
+   "kind": "enum",
+   "gvk": "gvk::Usage"
+  },
+  "D3D11_USAGE_DEFAULT": {
+   "kind": "enumerator",
+   "gvk": "gvk::USAGE_DEFAULT"
+  },
+  "D3D11_USAGE_DYNAMIC": {
+   "kind": "enumerator",
+   "gvk": "gvk::USAGE_DYNAMIC"
+  },
+  "D3D11_USAGE_IMMUTABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::USAGE_IMMUTABLE"
+  },
+  "D3D11_USAGE_STAGING": {
+   "kind": "enumerator",
+   "gvk": "gvk::USAGE_STAGING"
+  },
+  "D3D11_VIEWPORT": {
+   "kind": "struct",
+   "gvk": "gvk::Viewport"
+  },
+  "D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE": {
+   "kind": "constant",
+   "gvk": "gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE"
+  },
+  "D3D12_RAYTRACING_INSTANCE_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::RaytracingInstanceDesc"
+  },
+  "D3D12_RAYTRACING_INSTANCE_DESCS_BYTE_ALIGNMENT": {
+   "kind": "constant",
+   "gvk": "gvk::RAYTRACING_INSTANCE_DESCS_BYTE_ALIGNMENT"
+  },
+  "D3D12_RAYTRACING_TIER": {
+   "kind": "enum",
+   "gvk": "gvk::RaytracingTier"
+  },
+  "D3D12_SHADING_RATE": {
+   "kind": "enum",
+   "gvk": "gvk::ShadingRate"
+  },
+  "D3D12_SHADING_RATE_1X1": {
+   "kind": "enumerator",
+   "gvk": "gvk::SHADING_RATE_1X1"
+  },
+  "D3D12_SHADING_RATE_2X2": {
+   "kind": "enumerator",
+   "gvk": "gvk::SHADING_RATE_2X2"
+  },
+  "D3D12_SHADING_RATE_4X4": {
+   "kind": "enumerator",
+   "gvk": "gvk::SHADING_RATE_4X4"
+  },
+  "D3D12_SHADING_RATE_COMBINER": {
+   "kind": "enum",
+   "gvk": "gvk::ShadingRateCombiner"
+  },
+  "D3D12_SHADING_RATE_COMBINER_MIN": {
+   "kind": "enumerator",
+   "gvk": "gvk::SHADING_RATE_COMBINER_MIN"
+  },
+  "D3D12_SHADING_RATE_COMBINER_PASSTHROUGH": {
+   "kind": "enumerator",
+   "gvk": "gvk::SHADING_RATE_COMBINER_PASSTHROUGH"
+  },
+  "D3DCAPS9": {
+   "kind": "struct",
+   "gvk": "gvk::Caps9"
+  },
+  "D3DCMP_ALWAYS": {
+   "kind": "enumerator",
+   "gvk": "gvk::CMP_ALWAYS"
+  },
+  "D3DCMP_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::CMP_EQUAL"
+  },
+  "D3DCMP_GREATER": {
+   "kind": "enumerator",
+   "gvk": "gvk::CMP_GREATER"
+  },
+  "D3DCMP_GREATEREQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::CMP_GREATEREQUAL"
+  },
+  "D3DCMP_LESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::CMP_LESS"
+  },
+  "D3DCMP_LESSEQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::CMP_LESSEQUAL"
+  },
+  "D3DCMP_NEVER": {
+   "kind": "enumerator",
+   "gvk": "gvk::CMP_NEVER"
+  },
+  "D3DCMP_NOTEQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::CMP_NOTEQUAL"
+  },
+  "D3DCOLORWRITEENABLE_ALPHA": {
+   "kind": "constant",
+   "gvk": "gvk::COLORWRITEENABLE_ALPHA"
+  },
+  "D3DCOLORWRITEENABLE_BLUE": {
+   "kind": "constant",
+   "gvk": "gvk::COLORWRITEENABLE_BLUE"
+  },
+  "D3DCOLORWRITEENABLE_GREEN": {
+   "kind": "constant",
+   "gvk": "gvk::COLORWRITEENABLE_GREEN"
+  },
+  "D3DCOLORWRITEENABLE_RED": {
+   "kind": "constant",
+   "gvk": "gvk::COLORWRITEENABLE_RED"
+  },
+  "D3DCOLOR_ARGB": {
+   "kind": "macro",
+   "gvk": "gvk::COLOR_ARGB"
+  },
+  "D3DCOLOR_RGBA": {
+   "kind": "macro",
+   "gvk": "gvk::COLOR_RGBA"
+  },
+  "D3DCOMPILE_DEBUG": {
+   "kind": "constant",
+   "gvk": "gvk::COMPILE_DEBUG"
+  },
+  "D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY": {
+   "kind": "constant",
+   "gvk": "gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY"
+  },
+  "D3DCOMPILE_OPTIMIZATION_LEVEL3": {
+   "kind": "constant",
+   "gvk": "gvk::COMPILE_OPTIMIZATION_LEVEL3"
+  },
+  "D3DCOMPILE_PACK_MATRIX_ROW_MAJOR": {
+   "kind": "constant",
+   "gvk": "gvk::COMPILE_PACK_MATRIX_ROW_MAJOR"
+  },
+  "D3DDECLMETHOD_DEFAULT": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLMETHOD_DEFAULT"
+  },
+  "D3DDECLTYPE_DEC3N": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_DEC3N"
+  },
+  "D3DDECLTYPE_FLOAT1": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_FLOAT1"
+  },
+  "D3DDECLTYPE_FLOAT16_2": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_FLOAT16_2"
+  },
+  "D3DDECLTYPE_FLOAT16_4": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_FLOAT16_4"
+  },
+  "D3DDECLTYPE_FLOAT2": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_FLOAT2"
+  },
+  "D3DDECLTYPE_FLOAT3": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_FLOAT3"
+  },
+  "D3DDECLTYPE_FLOAT4": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_FLOAT4"
+  },
+  "D3DDECLTYPE_SHORT2": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_SHORT2"
+  },
+  "D3DDECLTYPE_SHORT2N": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_SHORT2N"
+  },
+  "D3DDECLTYPE_SHORT4": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_SHORT4"
+  },
+  "D3DDECLTYPE_SHORT4N": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_SHORT4N"
+  },
+  "D3DDECLTYPE_UBYTE4": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_UBYTE4"
+  },
+  "D3DDECLTYPE_UBYTE4N": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_UBYTE4N"
+  },
+  "D3DDECLTYPE_UDEC3": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_UDEC3"
+  },
+  "D3DDECLTYPE_UNUSED": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_UNUSED"
+  },
+  "D3DDECLTYPE_USHORT2N": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_USHORT2N"
+  },
+  "D3DDECLTYPE_USHORT4N": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_USHORT4N"
+  },
+  "D3DDECLUSAGE_BINORMAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_BINORMAL"
+  },
+  "D3DDECLUSAGE_BLENDINDICES": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_BLENDINDICES"
+  },
+  "D3DDECLUSAGE_BLENDWEIGHT": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_BLENDWEIGHT"
+  },
+  "D3DDECLUSAGE_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_COLOR"
+  },
+  "D3DDECLUSAGE_DEPTH": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_DEPTH"
+  },
+  "D3DDECLUSAGE_FOG": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_FOG"
+  },
+  "D3DDECLUSAGE_NORMAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_NORMAL"
+  },
+  "D3DDECLUSAGE_POSITION": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_POSITION"
+  },
+  "D3DDECLUSAGE_POSITIONT": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_POSITIONT"
+  },
+  "D3DDECLUSAGE_PSIZE": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_PSIZE"
+  },
+  "D3DDECLUSAGE_SAMPLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_SAMPLE"
+  },
+  "D3DDECLUSAGE_TANGENT": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_TANGENT"
+  },
+  "D3DDECLUSAGE_TESSFACTOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_TESSFACTOR"
+  },
+  "D3DDECLUSAGE_TEXCOORD": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLUSAGE_TEXCOORD"
+  },
+  "D3DDECL_END": {
+   "kind": "macro",
+   "gvk": "gvk::DECL_END"
+  },
+  "D3DFMT_A16B16G16R16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A16B16G16R16"
+  },
+  "D3DFMT_A16B16G16R16F": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A16B16G16R16F"
+  },
+  "D3DFMT_A1R5G5B5": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A1R5G5B5"
+  },
+  "D3DFMT_A2B10G10R10": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A2B10G10R10"
+  },
+  "D3DFMT_A2R10G10B10": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A2R10G10B10"
+  },
+  "D3DFMT_A2W10V10U10": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A2W10V10U10"
+  },
+  "D3DFMT_A32B32G32R32F": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A32B32G32R32F"
+  },
+  "D3DFMT_A4L4": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A4L4"
+  },
+  "D3DFMT_A4R4G4B4": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A4R4G4B4"
+  },
+  "D3DFMT_A8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A8"
+  },
+  "D3DFMT_A8B8G8R8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A8B8G8R8"
+  },
+  "D3DFMT_A8L8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A8L8"
+  },
+  "D3DFMT_A8P8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A8P8"
+  },
+  "D3DFMT_A8R3G3B2": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A8R3G3B2"
+  },
+  "D3DFMT_A8R8G8B8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_A8R8G8B8"
+  },
+  "D3DFMT_CxV8U8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_CxV8U8"
+  },
+  "D3DFMT_D15S1": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D15S1"
+  },
+  "D3DFMT_D16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D16"
+  },
+  "D3DFMT_D16_LOCKABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D16_LOCKABLE"
+  },
+  "D3DFMT_D24FS8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D24FS8"
+  },
+  "D3DFMT_D24S8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D24S8"
+  },
+  "D3DFMT_D24X4S4": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D24X4S4"
+  },
+  "D3DFMT_D24X8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D24X8"
+  },
+  "D3DFMT_D32": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D32"
+  },
+  "D3DFMT_D32F_LOCKABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_D32F_LOCKABLE"
+  },
+  "D3DFMT_DXT1": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_DXT1"
+  },
+  "D3DFMT_DXT2": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_DXT2"
+  },
+  "D3DFMT_DXT3": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_DXT3"
+  },
+  "D3DFMT_DXT4": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_DXT4"
+  },
+  "D3DFMT_DXT5": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_DXT5"
+  },
+  "D3DFMT_G16R16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_G16R16"
+  },
+  "D3DFMT_G16R16F": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_G16R16F"
+  },
+  "D3DFMT_G32R32F": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_G32R32F"
+  },
+  "D3DFMT_G8R8_G8B8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_G8R8_G8B8"
+  },
+  "D3DFMT_INDEX16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_INDEX16"
+  },
+  "D3DFMT_INDEX32": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_INDEX32"
+  },
+  "D3DFMT_L16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_L16"
+  },
+  "D3DFMT_L6V5U5": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_L6V5U5"
+  },
+  "D3DFMT_L8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_L8"
+  },
+  "D3DFMT_MULTI2_ARGB8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_MULTI2_ARGB8"
+  },
+  "D3DFMT_P8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_P8"
+  },
+  "D3DFMT_Q16W16V16U16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_Q16W16V16U16"
+  },
+  "D3DFMT_Q8W8V8U8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_Q8W8V8U8"
+  },
+  "D3DFMT_R16F": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_R16F"
+  },
+  "D3DFMT_R32F": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_R32F"
+  },
+  "D3DFMT_R3G3B2": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_R3G3B2"
+  },
+  "D3DFMT_R5G6B5": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_R5G6B5"
+  },
+  "D3DFMT_R8G8B8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_R8G8B8"
+  },
+  "D3DFMT_R8G8_B8G8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_R8G8_B8G8"
+  },
+  "D3DFMT_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_UNKNOWN"
+  },
+  "D3DFMT_UYVY": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_UYVY"
+  },
+  "D3DFMT_V16U16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_V16U16"
+  },
+  "D3DFMT_V8U8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_V8U8"
+  },
+  "D3DFMT_X1R5G5B5": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_X1R5G5B5"
+  },
+  "D3DFMT_X4R4G4B4": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_X4R4G4B4"
+  },
+  "D3DFMT_X8B8G8R8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_X8B8G8R8"
+  },
+  "D3DFMT_X8L8V8U8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_X8L8V8U8"
+  },
+  "D3DFMT_X8R8G8B8": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_X8R8G8B8"
+  },
+  "D3DFMT_YUY2": {
+   "kind": "enumerator",
+   "gvk": "gvk::FMT_YUY2"
+  },
+  "D3DFVF_DIFFUSE": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_DIFFUSE"
+  },
+  "D3DFVF_NORMAL": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_NORMAL"
+  },
+  "D3DFVF_SPECULAR": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_SPECULAR"
+  },
+  "D3DFVF_TEX1": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_TEX1"
+  },
+  "D3DFVF_TEX2": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_TEX2"
+  },
+  "D3DFVF_TEX3": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_TEX3"
+  },
+  "D3DFVF_TEX4": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_TEX4"
+  },
+  "D3DFVF_TEX7": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_TEX7"
+  },
+  "D3DFVF_TEX8": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_TEX8"
+  },
+  "D3DFVF_TEXCOORDSIZE2": {
+   "kind": "macro",
+   "gvk": "gvk::FVF_TEXCOORDSIZE2"
+  },
+  "D3DFVF_TEXCOORDSIZE3": {
+   "kind": "macro",
+   "gvk": "gvk::FVF_TEXCOORDSIZE3"
+  },
+  "D3DFVF_TEXCOORDSIZE4": {
+   "kind": "macro",
+   "gvk": "gvk::FVF_TEXCOORDSIZE4"
+  },
+  "D3DFVF_XYZ": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_XYZ"
+  },
+  "D3DFVF_XYZRHW": {
+   "kind": "constant",
+   "gvk": "gvk::FVF_XYZRHW"
+  },
+  "D3DLIGHT_POINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::LIGHT_POINT"
+  },
+  "D3DPOOL_DEFAULT": {
+   "kind": "enumerator",
+   "gvk": "gvk::POOL_DEFAULT"
+  },
+  "D3DPOOL_MANAGED": {
+   "kind": "enumerator",
+   "gvk": "gvk::POOL_MANAGED"
+  },
+  "D3DPOOL_SCRATCH": {
+   "kind": "enumerator",
+   "gvk": "gvk::POOL_SCRATCH"
+  },
+  "D3DPOOL_SYSTEMMEM": {
+   "kind": "enumerator",
+   "gvk": "gvk::POOL_SYSTEMMEM"
+  },
+  "D3DPRASTERCAPS_FOGTABLE": {
+   "kind": "constant",
+   "gvk": "gvk::PRASTERCAPS_FOGTABLE"
+  },
+  "D3DPT_FORCE_DWORD": {
+   "kind": "enumerator",
+   "gvk": "gvk::PT_FORCE_DWORD"
+  },
+  "D3DPT_LINELIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PT_LINELIST"
+  },
+  "D3DPT_LINESTRIP": {
+   "kind": "enumerator",
+   "gvk": "gvk::PT_LINESTRIP"
+  },
+  "D3DPT_POINTLIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PT_POINTLIST"
+  },
+  "D3DPT_TRIANGLEFAN": {
+   "kind": "enumerator",
+   "gvk": "gvk::PT_TRIANGLEFAN"
+  },
+  "D3DPT_TRIANGLELIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PT_TRIANGLELIST"
+  },
+  "D3DPT_TRIANGLESTRIP": {
+   "kind": "enumerator",
+   "gvk": "gvk::PT_TRIANGLESTRIP"
+  },
+  "D3DRS_ALPHABLENDENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_ALPHABLENDENABLE"
+  },
+  "D3DRS_ALPHAFUNC": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_ALPHAFUNC"
+  },
+  "D3DRS_ALPHAREF": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_ALPHAREF"
+  },
+  "D3DRS_ALPHATESTENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_ALPHATESTENABLE"
+  },
+  "D3DRS_BLENDOP": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_BLENDOP"
+  },
+  "D3DRS_BLENDOPALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_BLENDOPALPHA"
+  },
+  "D3DRS_CCW_STENCILFAIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_CCW_STENCILFAIL"
+  },
+  "D3DRS_CCW_STENCILFUNC": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_CCW_STENCILFUNC"
+  },
+  "D3DRS_CCW_STENCILPASS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_CCW_STENCILPASS"
+  },
+  "D3DRS_CCW_STENCILZFAIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_CCW_STENCILZFAIL"
+  },
+  "D3DRS_CLIPPLANEENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_CLIPPLANEENABLE"
+  },
+  "D3DRS_COLORWRITEENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_COLORWRITEENABLE"
+  },
+  "D3DRS_COLORWRITEENABLE1": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_COLORWRITEENABLE1"
+  },
+  "D3DRS_COLORWRITEENABLE2": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_COLORWRITEENABLE2"
+  },
+  "D3DRS_COLORWRITEENABLE3": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_COLORWRITEENABLE3"
+  },
+  "D3DRS_CULLMODE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_CULLMODE"
+  },
+  "D3DRS_DEPTHBIAS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_DEPTHBIAS"
+  },
+  "D3DRS_DESTBLEND": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_DESTBLEND"
+  },
+  "D3DRS_DESTBLENDALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_DESTBLENDALPHA"
+  },
+  "D3DRS_FILLMODE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_FILLMODE"
+  },
+  "D3DRS_FOGENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_FOGENABLE"
+  },
+  "D3DRS_LIGHTING": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_LIGHTING"
+  },
+  "D3DRS_SCISSORTESTENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_SCISSORTESTENABLE"
+  },
+  "D3DRS_SEPARATEALPHABLENDENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_SEPARATEALPHABLENDENABLE"
+  },
+  "D3DRS_SHADEMODE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_SHADEMODE"
+  },
+  "D3DRS_SLOPESCALEDEPTHBIAS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_SLOPESCALEDEPTHBIAS"
+  },
+  "D3DRS_SRCBLEND": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_SRCBLEND"
+  },
+  "D3DRS_SRCBLENDALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_SRCBLENDALPHA"
+  },
+  "D3DRS_STENCILENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_STENCILENABLE"
+  },
+  "D3DRS_STENCILFAIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_STENCILFAIL"
+  },
+  "D3DRS_STENCILFUNC": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_STENCILFUNC"
+  },
+  "D3DRS_STENCILMASK": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_STENCILMASK"
+  },
+  "D3DRS_STENCILPASS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_STENCILPASS"
+  },
+  "D3DRS_STENCILREF": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_STENCILREF"
+  },
+  "D3DRS_STENCILWRITEMASK": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_STENCILWRITEMASK"
+  },
+  "D3DRS_STENCILZFAIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_STENCILZFAIL"
+  },
+  "D3DRS_TEXTUREFACTOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_TEXTUREFACTOR"
+  },
+  "D3DRS_TWOSIDEDSTENCILMODE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_TWOSIDEDSTENCILMODE"
+  },
+  "D3DRS_ZENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_ZENABLE"
+  },
+  "D3DRS_ZFUNC": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_ZFUNC"
+  },
+  "D3DRS_ZWRITEENABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RS_ZWRITEENABLE"
+  },
+  "D3DRTYPE_CUBETEXTURE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTYPE_CUBETEXTURE"
+  },
+  "D3DSAMP_ADDRESSU": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_ADDRESSU"
+  },
+  "D3DSAMP_ADDRESSV": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_ADDRESSV"
+  },
+  "D3DSAMP_ADDRESSW": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_ADDRESSW"
+  },
+  "D3DSAMP_BORDERCOLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_BORDERCOLOR"
+  },
+  "D3DSAMP_MAGFILTER": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_MAGFILTER"
+  },
+  "D3DSAMP_MAXANISOTROPY": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_MAXANISOTROPY"
+  },
+  "D3DSAMP_MAXMIPLEVEL": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_MAXMIPLEVEL"
+  },
+  "D3DSAMP_MINFILTER": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_MINFILTER"
+  },
+  "D3DSAMP_MIPFILTER": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_MIPFILTER"
+  },
+  "D3DSAMP_MIPMAPLODBIAS": {
+   "kind": "enumerator",
+   "gvk": "gvk::SAMP_MIPMAPLODBIAS"
+  },
+  "D3DSHADE_GOURAUD": {
+   "kind": "enumerator",
+   "gvk": "gvk::SHADE_GOURAUD"
+  },
+  "D3DTADDRESS_BORDER": {
+   "kind": "enumerator",
+   "gvk": "gvk::TADDRESS_BORDER"
+  },
+  "D3DTADDRESS_CLAMP": {
+   "kind": "enumerator",
+   "gvk": "gvk::TADDRESS_CLAMP"
+  },
+  "D3DTADDRESS_MIRROR": {
+   "kind": "enumerator",
+   "gvk": "gvk::TADDRESS_MIRROR"
+  },
+  "D3DTADDRESS_MIRRORONCE": {
+   "kind": "enumerator",
+   "gvk": "gvk::TADDRESS_MIRRORONCE"
+  },
+  "D3DTADDRESS_WRAP": {
+   "kind": "enumerator",
+   "gvk": "gvk::TADDRESS_WRAP"
+  },
+  "D3DTA_CURRENT": {
+   "kind": "constant",
+   "gvk": "gvk::TA_CURRENT"
+  },
+  "D3DTA_DIFFUSE": {
+   "kind": "constant",
+   "gvk": "gvk::TA_DIFFUSE"
+  },
+  "D3DTA_TEXTURE": {
+   "kind": "constant",
+   "gvk": "gvk::TA_TEXTURE"
+  },
+  "D3DTA_TFACTOR": {
+   "kind": "constant",
+   "gvk": "gvk::TA_TFACTOR"
+  },
+  "D3DTEXF_ANISOTROPIC": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXF_ANISOTROPIC"
+  },
+  "D3DTEXF_GAUSSIANQUAD": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXF_GAUSSIANQUAD"
+  },
+  "D3DTEXF_LINEAR": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXF_LINEAR"
+  },
+  "D3DTEXF_NONE": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXF_NONE"
+  },
+  "D3DTEXF_POINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXF_POINT"
+  },
+  "D3DTEXF_PYRAMIDALQUAD": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXF_PYRAMIDALQUAD"
+  },
+  "D3DTOP_BLENDDIFFUSEALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::TOP_BLENDDIFFUSEALPHA"
+  },
+  "D3DTOP_BLENDTEXTUREALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::TOP_BLENDTEXTUREALPHA"
+  },
+  "D3DTOP_DISABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::TOP_DISABLE"
+  },
+  "D3DTOP_MODULATE": {
+   "kind": "enumerator",
+   "gvk": "gvk::TOP_MODULATE"
+  },
+  "D3DTOP_MODULATE2X": {
+   "kind": "enumerator",
+   "gvk": "gvk::TOP_MODULATE2X"
+  },
+  "D3DTOP_MODULATE4X": {
+   "kind": "enumerator",
+   "gvk": "gvk::TOP_MODULATE4X"
+  },
+  "D3DTOP_SELECTARG1": {
+   "kind": "enumerator",
+   "gvk": "gvk::TOP_SELECTARG1"
+  },
+  "D3DTOP_SELECTARG2": {
+   "kind": "enumerator",
+   "gvk": "gvk::TOP_SELECTARG2"
+  },
+  "D3DTSS_ALPHAARG0": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_ALPHAARG0"
+  },
+  "D3DTSS_ALPHAARG1": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_ALPHAARG1"
+  },
+  "D3DTSS_ALPHAARG2": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_ALPHAARG2"
+  },
+  "D3DTSS_ALPHAOP": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_ALPHAOP"
+  },
+  "D3DTSS_COLORARG0": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_COLORARG0"
+  },
+  "D3DTSS_COLORARG1": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_COLORARG1"
+  },
+  "D3DTSS_COLORARG2": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_COLORARG2"
+  },
+  "D3DTSS_COLOROP": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_COLOROP"
+  },
+  "D3DTSS_TCI_CAMERASPACENORMAL": {
+   "kind": "constant",
+   "gvk": "gvk::TSS_TCI_CAMERASPACENORMAL"
+  },
+  "D3DTSS_TCI_CAMERASPACEPOSITION": {
+   "kind": "constant",
+   "gvk": "gvk::TSS_TCI_CAMERASPACEPOSITION"
+  },
+  "D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR": {
+   "kind": "constant",
+   "gvk": "gvk::TSS_TCI_CAMERASPACEREFLECTIONVECTOR"
+  },
+  "D3DTSS_TCI_PASSTHRU": {
+   "kind": "constant",
+   "gvk": "gvk::TSS_TCI_PASSTHRU"
+  },
+  "D3DTSS_TEXCOORDINDEX": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_TEXCOORDINDEX"
+  },
+  "D3DTSS_TEXTURETRANSFORMFLAGS": {
+   "kind": "enumerator",
+   "gvk": "gvk::TSS_TEXTURETRANSFORMFLAGS"
+  },
+  "D3DTS_PROJECTION": {
+   "kind": "enumerator",
+   "gvk": "gvk::TS_PROJECTION"
+  },
+  "D3DTS_TEXTURE0": {
+   "kind": "enumerator",
+   "gvk": "gvk::TS_TEXTURE0"
+  },
+  "D3DTS_VIEW": {
+   "kind": "enumerator",
+   "gvk": "gvk::TS_VIEW"
+  },
+  "D3DTS_WORLD": {
+   "kind": "constant",
+   "gvk": "gvk::TS_WORLD"
+  },
+  "D3DTTFF_COUNT2": {
+   "kind": "enumerator",
+   "gvk": "gvk::TTFF_COUNT2"
+  },
+  "D3DTTFF_COUNT3": {
+   "kind": "enumerator",
+   "gvk": "gvk::TTFF_COUNT3"
+  },
+  "D3DTTFF_DISABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::TTFF_DISABLE"
+  },
+  "D3DTTFF_PROJECTED": {
+   "kind": "enumerator",
+   "gvk": "gvk::TTFF_PROJECTED"
+  },
+  "D3DVERTEXTEXTURESAMPLER0": {
+   "kind": "constant",
+   "gvk": "gvk::VERTEXTEXTURESAMPLER0"
+  },
+  "D3DZB_FALSE": {
+   "kind": "enumerator",
+   "gvk": "gvk::ZB_FALSE"
+  },
+  "D3DZB_TRUE": {
+   "kind": "enumerator",
+   "gvk": "gvk::ZB_TRUE"
+  },
+  "D3D_BIND_CONSTANT_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_CONSTANT_BUFFER",
+   "alias_of": "D3D11_BIND_CONSTANT_BUFFER"
+  },
+  "D3D_BIND_DEPTH_STENCIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_DEPTH_STENCIL",
+   "alias_of": "D3D11_BIND_DEPTH_STENCIL"
+  },
+  "D3D_BIND_FLAG": {
+   "kind": "enum",
+   "gvk": "gvk::BindFlag",
+   "alias_of": "D3D11_BIND_FLAG"
+  },
+  "D3D_BIND_INDEX_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_INDEX_BUFFER",
+   "alias_of": "D3D11_BIND_INDEX_BUFFER"
+  },
+  "D3D_BIND_RENDER_TARGET": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_RENDER_TARGET",
+   "alias_of": "D3D11_BIND_RENDER_TARGET"
+  },
+  "D3D_BIND_SHADER_RESOURCE": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_SHADER_RESOURCE",
+   "alias_of": "D3D11_BIND_SHADER_RESOURCE"
+  },
+  "D3D_BIND_STREAM_OUTPUT": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_STREAM_OUTPUT",
+   "alias_of": "D3D11_BIND_STREAM_OUTPUT"
+  },
+  "D3D_BIND_UNORDERED_ACCESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_UNORDERED_ACCESS",
+   "alias_of": "D3D11_BIND_UNORDERED_ACCESS"
+  },
+  "D3D_BIND_VERTEX_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::BIND_VERTEX_BUFFER",
+   "alias_of": "D3D11_BIND_VERTEX_BUFFER"
+  },
+  "D3D_BLEND": {
+   "kind": "enum",
+   "gvk": "gvk::Blend",
+   "alias_of": "D3D11_BLEND"
+  },
+  "D3D_BLEND_BLEND_FACTOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_BLEND_FACTOR",
+   "alias_of": "D3D11_BLEND_BLEND_FACTOR"
+  },
+  "D3D_BLEND_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::BlendDesc",
+   "alias_of": "D3D11_BLEND_DESC"
+  },
+  "D3D_BLEND_DEST_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_DEST_ALPHA",
+   "alias_of": "D3D11_BLEND_DEST_ALPHA"
+  },
+  "D3D_BLEND_DEST_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_DEST_COLOR",
+   "alias_of": "D3D11_BLEND_DEST_COLOR"
+  },
+  "D3D_BLEND_INV_BLEND_FACTOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_BLEND_FACTOR",
+   "alias_of": "D3D11_BLEND_INV_BLEND_FACTOR"
+  },
+  "D3D_BLEND_INV_DEST_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_DEST_ALPHA",
+   "alias_of": "D3D11_BLEND_INV_DEST_ALPHA"
+  },
+  "D3D_BLEND_INV_DEST_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_DEST_COLOR",
+   "alias_of": "D3D11_BLEND_INV_DEST_COLOR"
+  },
+  "D3D_BLEND_INV_SRC1_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_SRC1_ALPHA",
+   "alias_of": "D3D11_BLEND_INV_SRC1_ALPHA"
+  },
+  "D3D_BLEND_INV_SRC1_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_SRC1_COLOR",
+   "alias_of": "D3D11_BLEND_INV_SRC1_COLOR"
+  },
+  "D3D_BLEND_INV_SRC_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_SRC_ALPHA",
+   "alias_of": "D3D11_BLEND_INV_SRC_ALPHA"
+  },
+  "D3D_BLEND_INV_SRC_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_INV_SRC_COLOR",
+   "alias_of": "D3D11_BLEND_INV_SRC_COLOR"
+  },
+  "D3D_BLEND_ONE": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_ONE",
+   "alias_of": "D3D11_BLEND_ONE"
+  },
+  "D3D_BLEND_OP": {
+   "kind": "enum",
+   "gvk": "gvk::BlendOp",
+   "alias_of": "D3D11_BLEND_OP"
+  },
+  "D3D_BLEND_OP_ADD": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_ADD",
+   "alias_of": "D3D11_BLEND_OP_ADD"
+  },
+  "D3D_BLEND_OP_MAX": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_MAX",
+   "alias_of": "D3D11_BLEND_OP_MAX"
+  },
+  "D3D_BLEND_OP_MIN": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_MIN",
+   "alias_of": "D3D11_BLEND_OP_MIN"
+  },
+  "D3D_BLEND_OP_REV_SUBTRACT": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_REV_SUBTRACT",
+   "alias_of": "D3D11_BLEND_OP_REV_SUBTRACT"
+  },
+  "D3D_BLEND_OP_SUBTRACT": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_OP_SUBTRACT",
+   "alias_of": "D3D11_BLEND_OP_SUBTRACT"
+  },
+  "D3D_BLEND_SRC1_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC1_ALPHA",
+   "alias_of": "D3D11_BLEND_SRC1_ALPHA"
+  },
+  "D3D_BLEND_SRC1_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC1_COLOR",
+   "alias_of": "D3D11_BLEND_SRC1_COLOR"
+  },
+  "D3D_BLEND_SRC_ALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC_ALPHA",
+   "alias_of": "D3D11_BLEND_SRC_ALPHA"
+  },
+  "D3D_BLEND_SRC_ALPHA_SAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC_ALPHA_SAT",
+   "alias_of": "D3D11_BLEND_SRC_ALPHA_SAT"
+  },
+  "D3D_BLEND_SRC_COLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_SRC_COLOR",
+   "alias_of": "D3D11_BLEND_SRC_COLOR"
+  },
+  "D3D_BLEND_ZERO": {
+   "kind": "enumerator",
+   "gvk": "gvk::BLEND_ZERO",
+   "alias_of": "D3D11_BLEND_ZERO"
+  },
+  "D3D_BUFFER_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::BufferDesc",
+   "alias_of": "D3D11_BUFFER_DESC"
+  },
+  "D3D_CLEAR_DEPTH": {
+   "kind": "enumerator",
+   "gvk": "gvk::CLEAR_DEPTH",
+   "alias_of": "D3D11_CLEAR_DEPTH"
+  },
+  "D3D_CLEAR_STENCIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::CLEAR_STENCIL",
+   "alias_of": "D3D11_CLEAR_STENCIL"
+  },
+  "D3D_COLOR_WRITE_ENABLE_ALL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COLOR_WRITE_ENABLE_ALL",
+   "alias_of": "D3D11_COLOR_WRITE_ENABLE_ALL"
+  },
+  "D3D_COMMONSHADER_SAMPLER_SLOT_COUNT": {
+   "kind": "constant",
+   "gvk": "gvk::COMMONSHADER_SAMPLER_SLOT_COUNT",
+   "alias_of": "D3D11_COMMONSHADER_SAMPLER_SLOT_COUNT"
+  },
+  "D3D_COMPARISON_ALWAYS": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_ALWAYS",
+   "alias_of": "D3D11_COMPARISON_ALWAYS"
+  },
+  "D3D_COMPARISON_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_EQUAL",
+   "alias_of": "D3D11_COMPARISON_EQUAL"
+  },
+  "D3D_COMPARISON_FUNC": {
+   "kind": "enum",
+   "gvk": "gvk::ComparisonFunc",
+   "alias_of": "D3D11_COMPARISON_FUNC"
+  },
+  "D3D_COMPARISON_GREATER": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_GREATER",
+   "alias_of": "D3D11_COMPARISON_GREATER"
+  },
+  "D3D_COMPARISON_GREATER_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_GREATER_EQUAL",
+   "alias_of": "D3D11_COMPARISON_GREATER_EQUAL"
+  },
+  "D3D_COMPARISON_LESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_LESS",
+   "alias_of": "D3D11_COMPARISON_LESS"
+  },
+  "D3D_COMPARISON_LESS_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_LESS_EQUAL",
+   "alias_of": "D3D11_COMPARISON_LESS_EQUAL"
+  },
+  "D3D_COMPARISON_NEVER": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_NEVER",
+   "alias_of": "D3D11_COMPARISON_NEVER"
+  },
+  "D3D_COMPARISON_NOT_EQUAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::COMPARISON_NOT_EQUAL",
+   "alias_of": "D3D11_COMPARISON_NOT_EQUAL"
+  },
+  "D3D_CPU_ACCESS_READ": {
+   "kind": "enumerator",
+   "gvk": "gvk::CPU_ACCESS_READ",
+   "alias_of": "D3D11_CPU_ACCESS_READ"
+  },
+  "D3D_CPU_ACCESS_WRITE": {
+   "kind": "enumerator",
+   "gvk": "gvk::CPU_ACCESS_WRITE",
+   "alias_of": "D3D11_CPU_ACCESS_WRITE"
+  },
+  "D3D_CREATE_DEVICE_DEBUG": {
+   "kind": "enumerator",
+   "gvk": "gvk::CREATE_DEVICE_DEBUG",
+   "alias_of": "D3D11_CREATE_DEVICE_DEBUG"
+  },
+  "D3D_CULL_BACK": {
+   "kind": "enumerator",
+   "gvk": "gvk::CULL_BACK",
+   "alias_of": "D3D11_CULL_BACK"
+  },
+  "D3D_CULL_FRONT": {
+   "kind": "enumerator",
+   "gvk": "gvk::CULL_FRONT",
+   "alias_of": "D3D11_CULL_FRONT"
+  },
+  "D3D_CULL_MODE": {
+   "kind": "enum",
+   "gvk": "gvk::CullMode",
+   "alias_of": "D3D11_CULL_MODE"
+  },
+  "D3D_CULL_NONE": {
+   "kind": "enumerator",
+   "gvk": "gvk::CULL_NONE",
+   "alias_of": "D3D11_CULL_NONE"
+  },
+  "D3D_DEPTH_STENCIL_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::DepthStencilDesc",
+   "alias_of": "D3D11_DEPTH_STENCIL_DESC"
+  },
+  "D3D_DEPTH_STENCIL_VIEW_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::DepthStencilViewDesc",
+   "alias_of": "D3D11_DEPTH_STENCIL_VIEW_DESC"
+  },
+  "D3D_DEPTH_WRITE_MASK_ALL": {
+   "kind": "enumerator",
+   "gvk": "gvk::DEPTH_WRITE_MASK_ALL",
+   "alias_of": "D3D11_DEPTH_WRITE_MASK_ALL"
+  },
+  "D3D_DEPTH_WRITE_MASK_ZERO": {
+   "kind": "enumerator",
+   "gvk": "gvk::DEPTH_WRITE_MASK_ZERO",
+   "alias_of": "D3D11_DEPTH_WRITE_MASK_ZERO"
+  },
+  "D3D_DRIVER_TYPE": {
+   "kind": "enum",
+   "gvk": "gvk::DriverType"
+  },
+  "D3D_DRIVER_TYPE_HARDWARE": {
+   "kind": "enumerator",
+   "gvk": "gvk::DRIVER_TYPE_HARDWARE"
+  },
+  "D3D_DRIVER_TYPE_REFERENCE": {
+   "kind": "enumerator",
+   "gvk": "gvk::DRIVER_TYPE_REFERENCE"
+  },
+  "D3D_DSV_DIMENSION": {
+   "kind": "enum",
+   "gvk": "gvk::DsvDimension",
+   "alias_of": "D3D11_DSV_DIMENSION"
+  },
+  "D3D_DSV_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE1D",
+   "alias_of": "D3D11_DSV_DIMENSION_TEXTURE1D"
+  },
+  "D3D_DSV_DIMENSION_TEXTURE1DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE1DARRAY",
+   "alias_of": "D3D11_DSV_DIMENSION_TEXTURE1DARRAY"
+  },
+  "D3D_DSV_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE2D",
+   "alias_of": "D3D11_DSV_DIMENSION_TEXTURE2D"
+  },
+  "D3D_DSV_DIMENSION_TEXTURE2DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DARRAY",
+   "alias_of": "D3D11_DSV_DIMENSION_TEXTURE2DARRAY"
+  },
+  "D3D_DSV_DIMENSION_TEXTURE2DMS": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DMS",
+   "alias_of": "D3D11_DSV_DIMENSION_TEXTURE2DMS"
+  },
+  "D3D_DSV_DIMENSION_TEXTURE2DMSARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_TEXTURE2DMSARRAY",
+   "alias_of": "D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY"
+  },
+  "D3D_DSV_DIMENSION_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::DSV_DIMENSION_UNKNOWN",
+   "alias_of": "D3D11_DSV_DIMENSION_UNKNOWN"
+  },
+  "D3D_FEATURE_LEVEL": {
+   "kind": "enum",
+   "gvk": "gvk::FeatureLevel"
+  },
+  "D3D_FEATURE_LEVEL_10_0": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_LEVEL_10_0"
+  },
+  "D3D_FEATURE_LEVEL_10_1": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_LEVEL_10_1"
+  },
+  "D3D_FEATURE_LEVEL_11_0": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_LEVEL_11_0"
+  },
+  "D3D_FEATURE_LEVEL_11_1": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_LEVEL_11_1"
+  },
+  "D3D_FEATURE_LEVEL_12_0": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_LEVEL_12_0"
+  },
+  "D3D_FEATURE_LEVEL_12_1": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_LEVEL_12_1"
+  },
+  "D3D_FILL_MODE": {
+   "kind": "enum",
+   "gvk": "gvk::FillMode",
+   "alias_of": "D3D11_FILL_MODE"
+  },
+  "D3D_FILL_SOLID": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILL_SOLID",
+   "alias_of": "D3D11_FILL_SOLID"
+  },
+  "D3D_FILL_WIREFRAME": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILL_WIREFRAME",
+   "alias_of": "D3D11_FILL_WIREFRAME"
+  },
+  "D3D_FILTER": {
+   "kind": "enum",
+   "gvk": "gvk::Filter",
+   "alias_of": "D3D11_FILTER"
+  },
+  "D3D_FILTER_ANISOTROPIC": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILTER_ANISOTROPIC",
+   "alias_of": "D3D11_FILTER_ANISOTROPIC"
+  },
+  "D3D_FILTER_COMPARISON_ANISOTROPIC": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILTER_COMPARISON_ANISOTROPIC",
+   "alias_of": "D3D11_FILTER_COMPARISON_ANISOTROPIC"
+  },
+  "D3D_FILTER_MIN_MAG_MIP_LINEAR": {
+   "kind": "enumerator",
+   "gvk": "gvk::FILTER_MIN_MAG_MIP_LINEAR",
+   "alias_of": "D3D11_FILTER_MIN_MAG_MIP_LINEAR"
+  },
+  "D3D_FORMAT_SUPPORT": {
+   "kind": "enum",
+   "gvk": "gvk::FormatSupport",
+   "alias_of": "D3D11_FORMAT_SUPPORT"
+  },
+  "D3D_FORMAT_SUPPORT_DEPTH_STENCIL": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_DEPTH_STENCIL",
+   "alias_of": "D3D11_FORMAT_SUPPORT_DEPTH_STENCIL"
+  },
+  "D3D_FORMAT_SUPPORT_DISPLAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_DISPLAY",
+   "alias_of": "D3D11_FORMAT_SUPPORT_DISPLAY"
+  },
+  "D3D_FORMAT_SUPPORT_RENDER_TARGET": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_RENDER_TARGET",
+   "alias_of": "D3D11_FORMAT_SUPPORT_RENDER_TARGET"
+  },
+  "D3D_FORMAT_SUPPORT_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_TEXTURE2D",
+   "alias_of": "D3D11_FORMAT_SUPPORT_TEXTURE2D"
+  },
+  "D3D_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW",
+   "alias_of": "D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW"
+  },
+  "D3D_INPUT_ELEMENT_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::InputElementDesc",
+   "alias_of": "D3D11_INPUT_ELEMENT_DESC"
+  },
+  "D3D_INPUT_PER_VERTEX_DATA": {
+   "kind": "enumerator",
+   "gvk": "gvk::INPUT_PER_VERTEX_DATA",
+   "alias_of": "D3D11_INPUT_PER_VERTEX_DATA"
+  },
+  "D3D_MAP": {
+   "kind": "enum",
+   "gvk": "gvk::Map",
+   "alias_of": "D3D11_MAP"
+  },
+  "D3D_MAP_READ": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_READ",
+   "alias_of": "D3D11_MAP_READ"
+  },
+  "D3D_MAP_READ_WRITE": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_READ_WRITE",
+   "alias_of": "D3D11_MAP_READ_WRITE"
+  },
+  "D3D_MAP_WRITE": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_WRITE",
+   "alias_of": "D3D11_MAP_WRITE"
+  },
+  "D3D_MAP_WRITE_DISCARD": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_WRITE_DISCARD",
+   "alias_of": "D3D11_MAP_WRITE_DISCARD"
+  },
+  "D3D_MAP_WRITE_NO_OVERWRITE": {
+   "kind": "enumerator",
+   "gvk": "gvk::MAP_WRITE_NO_OVERWRITE",
+   "alias_of": "D3D11_MAP_WRITE_NO_OVERWRITE"
+  },
+  "D3D_NAME_UNDEFINED": {
+   "kind": "enumerator",
+   "gvk": "gvk::NAME_UNDEFINED"
+  },
+  "D3D_OK": {
+   "kind": "constant",
+   "gvk": "gvk::OK"
+  },
+  "D3D_PRIMITIVE_TOPOLOGY": {
+   "kind": "enum",
+   "gvk": "gvk::PrimitiveTopology"
+  },
+  "D3D_PRIMITIVE_TOPOLOGY_LINELIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_LINELIST"
+  },
+  "D3D_PRIMITIVE_TOPOLOGY_LINESTRIP": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_LINESTRIP"
+  },
+  "D3D_PRIMITIVE_TOPOLOGY_POINTLIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_POINTLIST"
+  },
+  "D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST"
+  },
+  "D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_TRIANGLESTRIP"
+  },
+  "D3D_PRIMITIVE_TOPOLOGY_UNDEFINED": {
+   "kind": "enumerator",
+   "gvk": "gvk::PRIMITIVE_TOPOLOGY_UNDEFINED"
+  },
+  "D3D_QUERY_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::QueryDesc",
+   "alias_of": "D3D11_QUERY_DESC"
+  },
+  "D3D_QUERY_EVENT": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_EVENT",
+   "alias_of": "D3D11_QUERY_EVENT"
+  },
+  "D3D_QUERY_OCCLUSION": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_OCCLUSION",
+   "alias_of": "D3D11_QUERY_OCCLUSION"
+  },
+  "D3D_QUERY_OCCLUSION_PREDICATE": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_OCCLUSION_PREDICATE",
+   "alias_of": "D3D11_QUERY_OCCLUSION_PREDICATE"
+  },
+  "D3D_QUERY_PIPELINE_STATISTICS": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_PIPELINE_STATISTICS",
+   "alias_of": "D3D11_QUERY_PIPELINE_STATISTICS"
+  },
+  "D3D_QUERY_SO_OVERFLOW_PREDICATE": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE",
+   "alias_of": "D3D11_QUERY_SO_OVERFLOW_PREDICATE"
+  },
+  "D3D_QUERY_SO_OVERFLOW_PREDICATE_STREAM0": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM0",
+   "alias_of": "D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM0"
+  },
+  "D3D_QUERY_SO_OVERFLOW_PREDICATE_STREAM1": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM1",
+   "alias_of": "D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM1"
+  },
+  "D3D_QUERY_SO_OVERFLOW_PREDICATE_STREAM2": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM2",
+   "alias_of": "D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM2"
+  },
+  "D3D_QUERY_SO_OVERFLOW_PREDICATE_STREAM3": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM3",
+   "alias_of": "D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM3"
+  },
+  "D3D_QUERY_SO_STATISTICS": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS",
+   "alias_of": "D3D11_QUERY_SO_STATISTICS"
+  },
+  "D3D_QUERY_SO_STATISTICS_STREAM0": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS_STREAM0",
+   "alias_of": "D3D11_QUERY_SO_STATISTICS_STREAM0"
+  },
+  "D3D_QUERY_SO_STATISTICS_STREAM1": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS_STREAM1",
+   "alias_of": "D3D11_QUERY_SO_STATISTICS_STREAM1"
+  },
+  "D3D_QUERY_SO_STATISTICS_STREAM2": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS_STREAM2",
+   "alias_of": "D3D11_QUERY_SO_STATISTICS_STREAM2"
+  },
+  "D3D_QUERY_SO_STATISTICS_STREAM3": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_SO_STATISTICS_STREAM3",
+   "alias_of": "D3D11_QUERY_SO_STATISTICS_STREAM3"
+  },
+  "D3D_QUERY_TIMESTAMP": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_TIMESTAMP",
+   "alias_of": "D3D11_QUERY_TIMESTAMP"
+  },
+  "D3D_QUERY_TIMESTAMP_DISJOINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::QUERY_TIMESTAMP_DISJOINT",
+   "alias_of": "D3D11_QUERY_TIMESTAMP_DISJOINT"
+  },
+  "D3D_RASTERIZER_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::RasterizerDesc",
+   "alias_of": "D3D11_RASTERIZER_DESC"
+  },
+  "D3D_RECT": {
+   "kind": "type",
+   "gvk": "gvk::Rect",
+   "alias_of": "D3D11_RECT"
+  },
+  "D3D_RENDER_TARGET_VIEW_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::RenderTargetViewDesc",
+   "alias_of": "D3D11_RENDER_TARGET_VIEW_DESC"
+  },
+  "D3D_REQ_TEXTURE2D_U_OR_V_DIMENSION": {
+   "kind": "constant",
+   "gvk": "gvk::REQ_TEXTURE2D_U_OR_V_DIMENSION",
+   "alias_of": "D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION"
+  },
+  "D3D_RESOURCE_DIMENSION": {
+   "kind": "enum",
+   "gvk": "gvk::ResourceDimension",
+   "alias_of": "D3D11_RESOURCE_DIMENSION"
+  },
+  "D3D_RESOURCE_DIMENSION_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_BUFFER",
+   "alias_of": "D3D11_RESOURCE_DIMENSION_BUFFER"
+  },
+  "D3D_RESOURCE_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_TEXTURE1D",
+   "alias_of": "D3D11_RESOURCE_DIMENSION_TEXTURE1D"
+  },
+  "D3D_RESOURCE_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_TEXTURE2D",
+   "alias_of": "D3D11_RESOURCE_DIMENSION_TEXTURE2D"
+  },
+  "D3D_RESOURCE_DIMENSION_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_TEXTURE3D",
+   "alias_of": "D3D11_RESOURCE_DIMENSION_TEXTURE3D"
+  },
+  "D3D_RESOURCE_DIMENSION_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_DIMENSION_UNKNOWN",
+   "alias_of": "D3D11_RESOURCE_DIMENSION_UNKNOWN"
+  },
+  "D3D_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS",
+   "alias_of": "D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS"
+  },
+  "D3D_RESOURCE_MISC_BUFFER_STRUCTURED": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_BUFFER_STRUCTURED",
+   "alias_of": "D3D11_RESOURCE_MISC_BUFFER_STRUCTURED"
+  },
+  "D3D_RESOURCE_MISC_DRAWINDIRECT_ARGS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS",
+   "alias_of": "D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS"
+  },
+  "D3D_RESOURCE_MISC_GDI_COMPATIBLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_GDI_COMPATIBLE",
+   "alias_of": "D3D11_RESOURCE_MISC_GDI_COMPATIBLE"
+  },
+  "D3D_RESOURCE_MISC_GENERATE_MIPS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_GENERATE_MIPS",
+   "alias_of": "D3D11_RESOURCE_MISC_GENERATE_MIPS"
+  },
+  "D3D_RESOURCE_MISC_RESOURCE_CLAMP": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_RESOURCE_CLAMP",
+   "alias_of": "D3D11_RESOURCE_MISC_RESOURCE_CLAMP"
+  },
+  "D3D_RESOURCE_MISC_SHARED": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_SHARED",
+   "alias_of": "D3D11_RESOURCE_MISC_SHARED"
+  },
+  "D3D_RESOURCE_MISC_SHARED_KEYEDMUTEX": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_SHARED_KEYEDMUTEX",
+   "alias_of": "D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX"
+  },
+  "D3D_RESOURCE_MISC_TEXTURECUBE": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESOURCE_MISC_TEXTURECUBE",
+   "alias_of": "D3D11_RESOURCE_MISC_TEXTURECUBE"
+  },
+  "D3D_RTV_DIMENSION": {
+   "kind": "enum",
+   "gvk": "gvk::RtvDimension",
+   "alias_of": "D3D11_RTV_DIMENSION"
+  },
+  "D3D_RTV_DIMENSION_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_BUFFER",
+   "alias_of": "D3D11_RTV_DIMENSION_BUFFER"
+  },
+  "D3D_RTV_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE1D",
+   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE1D"
+  },
+  "D3D_RTV_DIMENSION_TEXTURE1DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE1DARRAY",
+   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE1DARRAY"
+  },
+  "D3D_RTV_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE2D",
+   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE2D"
+  },
+  "D3D_RTV_DIMENSION_TEXTURE2DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DARRAY",
+   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE2DARRAY"
+  },
+  "D3D_RTV_DIMENSION_TEXTURE2DMS": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DMS",
+   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE2DMS"
+  },
+  "D3D_RTV_DIMENSION_TEXTURE2DMSARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE2DMSARRAY",
+   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY"
+  },
+  "D3D_RTV_DIMENSION_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_TEXTURE3D",
+   "alias_of": "D3D11_RTV_DIMENSION_TEXTURE3D"
+  },
+  "D3D_RTV_DIMENSION_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::RTV_DIMENSION_UNKNOWN",
+   "alias_of": "D3D11_RTV_DIMENSION_UNKNOWN"
+  },
+  "D3D_SAMPLER_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::SamplerDesc",
+   "alias_of": "D3D11_SAMPLER_DESC"
+  },
+  "D3D_SHADER_MACRO": {
+   "kind": "struct",
+   "gvk": "gvk::ShaderMacro"
+  },
+  "D3D_SHADER_MODEL": {
+   "kind": "enum",
+   "gvk": "gvk::ShaderModel"
+  },
+  "D3D_SHADER_RESOURCE_VIEW_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::ShaderResourceViewDesc",
+   "alias_of": "D3D11_SHADER_RESOURCE_VIEW_DESC"
+  },
+  "D3D_SRV_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE2D"
+  },
+  "D3D_SRV_DIMENSION_TEXTURE2DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DARRAY"
+  },
+  "D3D_SRV_DIMENSION_TEXTURE2DMS": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DMS"
+  },
+  "D3D_SRV_DIMENSION_TEXTURE2DMSARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE2DMSARRAY"
+  },
+  "D3D_SRV_DIMENSION_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURE3D"
+  },
+  "D3D_SRV_DIMENSION_TEXTURECUBE": {
+   "kind": "enumerator",
+   "gvk": "gvk::SRV_DIMENSION_TEXTURECUBE"
+  },
+  "D3D_STANDARD_MULTISAMPLE_PATTERN": {
+   "kind": "enumerator",
+   "gvk": "gvk::STANDARD_MULTISAMPLE_PATTERN",
+   "alias_of": "D3D11_STANDARD_MULTISAMPLE_PATTERN"
+  },
+  "D3D_STENCIL_OP": {
+   "kind": "enum",
+   "gvk": "gvk::StencilOp",
+   "alias_of": "D3D11_STENCIL_OP"
+  },
+  "D3D_STENCIL_OP_DECR": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_DECR",
+   "alias_of": "D3D11_STENCIL_OP_DECR"
+  },
+  "D3D_STENCIL_OP_DECR_SAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_DECR_SAT",
+   "alias_of": "D3D11_STENCIL_OP_DECR_SAT"
+  },
+  "D3D_STENCIL_OP_INCR": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_INCR",
+   "alias_of": "D3D11_STENCIL_OP_INCR"
+  },
+  "D3D_STENCIL_OP_INCR_SAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_INCR_SAT",
+   "alias_of": "D3D11_STENCIL_OP_INCR_SAT"
+  },
+  "D3D_STENCIL_OP_INVERT": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_INVERT",
+   "alias_of": "D3D11_STENCIL_OP_INVERT"
+  },
+  "D3D_STENCIL_OP_KEEP": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_KEEP",
+   "alias_of": "D3D11_STENCIL_OP_KEEP"
+  },
+  "D3D_STENCIL_OP_REPLACE": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_REPLACE",
+   "alias_of": "D3D11_STENCIL_OP_REPLACE"
+  },
+  "D3D_STENCIL_OP_ZERO": {
+   "kind": "enumerator",
+   "gvk": "gvk::STENCIL_OP_ZERO",
+   "alias_of": "D3D11_STENCIL_OP_ZERO"
+  },
+  "D3D_SUBRESOURCE_DATA": {
+   "kind": "struct",
+   "gvk": "gvk::SubresourceData",
+   "alias_of": "D3D11_SUBRESOURCE_DATA"
+  },
+  "D3D_TEXTURE1D_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::Texture1DDesc",
+   "alias_of": "D3D11_TEXTURE1D_DESC"
+  },
+  "D3D_TEXTURE2D_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::Texture2DDesc",
+   "alias_of": "D3D11_TEXTURE2D_DESC"
+  },
+  "D3D_TEXTURE3D_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::Texture3DDesc",
+   "alias_of": "D3D11_TEXTURE3D_DESC"
+  },
+  "D3D_TEXTURE_ADDRESS_BORDER": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_BORDER",
+   "alias_of": "D3D11_TEXTURE_ADDRESS_BORDER"
+  },
+  "D3D_TEXTURE_ADDRESS_CLAMP": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_CLAMP",
+   "alias_of": "D3D11_TEXTURE_ADDRESS_CLAMP"
+  },
+  "D3D_TEXTURE_ADDRESS_MIRROR": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_MIRROR",
+   "alias_of": "D3D11_TEXTURE_ADDRESS_MIRROR"
+  },
+  "D3D_TEXTURE_ADDRESS_MIRROR_ONCE": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_MIRROR_ONCE",
+   "alias_of": "D3D11_TEXTURE_ADDRESS_MIRROR_ONCE"
+  },
+  "D3D_TEXTURE_ADDRESS_MODE": {
+   "kind": "enum",
+   "gvk": "gvk::TextureAddressMode",
+   "alias_of": "D3D11_TEXTURE_ADDRESS_MODE"
+  },
+  "D3D_TEXTURE_ADDRESS_WRAP": {
+   "kind": "enumerator",
+   "gvk": "gvk::TEXTURE_ADDRESS_WRAP",
+   "alias_of": "D3D11_TEXTURE_ADDRESS_WRAP"
+  },
+  "D3D_UAV_DIMENSION": {
+   "kind": "enum",
+   "gvk": "gvk::UavDimension",
+   "alias_of": "D3D11_UAV_DIMENSION"
+  },
+  "D3D_UAV_DIMENSION_BUFFER": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_BUFFER",
+   "alias_of": "D3D11_UAV_DIMENSION_BUFFER"
+  },
+  "D3D_UAV_DIMENSION_TEXTURE1D": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE1D",
+   "alias_of": "D3D11_UAV_DIMENSION_TEXTURE1D"
+  },
+  "D3D_UAV_DIMENSION_TEXTURE1DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE1DARRAY",
+   "alias_of": "D3D11_UAV_DIMENSION_TEXTURE1DARRAY"
+  },
+  "D3D_UAV_DIMENSION_TEXTURE2D": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE2D",
+   "alias_of": "D3D11_UAV_DIMENSION_TEXTURE2D"
+  },
+  "D3D_UAV_DIMENSION_TEXTURE2DARRAY": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE2DARRAY",
+   "alias_of": "D3D11_UAV_DIMENSION_TEXTURE2DARRAY"
+  },
+  "D3D_UAV_DIMENSION_TEXTURE3D": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_TEXTURE3D",
+   "alias_of": "D3D11_UAV_DIMENSION_TEXTURE3D"
+  },
+  "D3D_UAV_DIMENSION_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::UAV_DIMENSION_UNKNOWN",
+   "alias_of": "D3D11_UAV_DIMENSION_UNKNOWN"
+  },
+  "D3D_USAGE": {
+   "kind": "enum",
+   "gvk": "gvk::Usage",
+   "alias_of": "D3D11_USAGE"
+  },
+  "D3D_USAGE_DEFAULT": {
+   "kind": "enumerator",
+   "gvk": "gvk::USAGE_DEFAULT",
+   "alias_of": "D3D11_USAGE_DEFAULT"
+  },
+  "D3D_USAGE_DYNAMIC": {
+   "kind": "enumerator",
+   "gvk": "gvk::USAGE_DYNAMIC",
+   "alias_of": "D3D11_USAGE_DYNAMIC"
+  },
+  "D3D_USAGE_IMMUTABLE": {
+   "kind": "enumerator",
+   "gvk": "gvk::USAGE_IMMUTABLE",
+   "alias_of": "D3D11_USAGE_IMMUTABLE"
+  },
+  "D3D_USAGE_STAGING": {
+   "kind": "enumerator",
+   "gvk": "gvk::USAGE_STAGING",
+   "alias_of": "D3D11_USAGE_STAGING"
+  },
+  "DXGI_ERROR_DEVICE_HUNG": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_DEVICE_HUNG"
+  },
+  "DXGI_ERROR_DEVICE_REMOVED": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_DEVICE_REMOVED"
+  },
+  "DXGI_ERROR_DEVICE_RESET": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_DEVICE_RESET"
+  },
+  "DXGI_ERROR_DRIVER_INTERNAL_ERROR": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_DRIVER_INTERNAL_ERROR"
+  },
+  "DXGI_ERROR_FRAME_STATISTICS_DISJOINT": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_FRAME_STATISTICS_DISJOINT"
+  },
+  "DXGI_ERROR_INVALID_CALL": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_INVALID_CALL"
+  },
+  "DXGI_ERROR_MORE_DATA": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_MORE_DATA"
+  },
+  "DXGI_ERROR_NOT_FOUND": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_NOT_FOUND"
+  },
+  "DXGI_ERROR_UNSUPPORTED": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_UNSUPPORTED"
+  },
+  "DXGI_ERROR_WAS_STILL_DRAWING": {
+   "kind": "constant",
+   "gvk": "gvk::ERR_WAS_STILL_DRAWING"
+  },
+  "DXGI_FEATURE_PRESENT_ALLOW_TEARING": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_PRESENT_ALLOW_TEARING"
+  },
+  "DXGI_FORMAT": {
+   "kind": "enum",
+   "gvk": "gvk::Format"
+  },
+  "DXGI_FORMAT_A8_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_A8_UNORM"
+  },
+  "DXGI_FORMAT_B4G4R4A4_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B4G4R4A4_UNORM"
+  },
+  "DXGI_FORMAT_B5G5R5A1_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B5G5R5A1_UNORM"
+  },
+  "DXGI_FORMAT_B5G6R5_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B5G6R5_UNORM"
+  },
+  "DXGI_FORMAT_B8G8R8A8_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B8G8R8A8_TYPELESS"
+  },
+  "DXGI_FORMAT_B8G8R8A8_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B8G8R8A8_UNORM"
+  },
+  "DXGI_FORMAT_B8G8R8A8_UNORM_SRGB": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B8G8R8A8_UNORM_SRGB"
+  },
+  "DXGI_FORMAT_B8G8R8X8_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B8G8R8X8_TYPELESS"
+  },
+  "DXGI_FORMAT_B8G8R8X8_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B8G8R8X8_UNORM"
+  },
+  "DXGI_FORMAT_B8G8R8X8_UNORM_SRGB": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_B8G8R8X8_UNORM_SRGB"
+  },
+  "DXGI_FORMAT_BC1_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC1_TYPELESS"
+  },
+  "DXGI_FORMAT_BC1_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC1_UNORM"
+  },
+  "DXGI_FORMAT_BC1_UNORM_SRGB": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC1_UNORM_SRGB"
+  },
+  "DXGI_FORMAT_BC2_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC2_TYPELESS"
+  },
+  "DXGI_FORMAT_BC2_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC2_UNORM"
+  },
+  "DXGI_FORMAT_BC2_UNORM_SRGB": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC2_UNORM_SRGB"
+  },
+  "DXGI_FORMAT_BC3_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC3_TYPELESS"
+  },
+  "DXGI_FORMAT_BC3_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC3_UNORM"
+  },
+  "DXGI_FORMAT_BC3_UNORM_SRGB": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC3_UNORM_SRGB"
+  },
+  "DXGI_FORMAT_BC4_SNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC4_SNORM"
+  },
+  "DXGI_FORMAT_BC4_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC4_TYPELESS"
+  },
+  "DXGI_FORMAT_BC4_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC4_UNORM"
+  },
+  "DXGI_FORMAT_BC5_SNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC5_SNORM"
+  },
+  "DXGI_FORMAT_BC5_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC5_TYPELESS"
+  },
+  "DXGI_FORMAT_BC5_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC5_UNORM"
+  },
+  "DXGI_FORMAT_BC6H_SF16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC6H_SF16"
+  },
+  "DXGI_FORMAT_BC6H_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC6H_TYPELESS"
+  },
+  "DXGI_FORMAT_BC6H_UF16": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC6H_UF16"
+  },
+  "DXGI_FORMAT_BC7_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC7_TYPELESS"
+  },
+  "DXGI_FORMAT_BC7_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC7_UNORM"
+  },
+  "DXGI_FORMAT_BC7_UNORM_SRGB": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_BC7_UNORM_SRGB"
+  },
+  "DXGI_FORMAT_D16_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_D16_UNORM"
+  },
+  "DXGI_FORMAT_D24_UNORM_S8_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_D24_UNORM_S8_UINT"
+  },
+  "DXGI_FORMAT_D32_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_D32_FLOAT"
+  },
+  "DXGI_FORMAT_D32_FLOAT_S8X24_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_D32_FLOAT_S8X24_UINT"
+  },
+  "DXGI_FORMAT_G8R8_G8B8_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_G8R8_G8B8_UNORM"
+  },
+  "DXGI_FORMAT_R10G10B10A2_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R10G10B10A2_TYPELESS"
+  },
+  "DXGI_FORMAT_R10G10B10A2_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R10G10B10A2_UINT"
+  },
+  "DXGI_FORMAT_R10G10B10A2_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R10G10B10A2_UNORM"
+  },
+  "DXGI_FORMAT_R11G11B10_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R11G11B10_FLOAT"
+  },
+  "DXGI_FORMAT_R16G16B16A16_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16B16A16_FLOAT"
+  },
+  "DXGI_FORMAT_R16G16B16A16_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16B16A16_SINT"
+  },
+  "DXGI_FORMAT_R16G16B16A16_SNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16B16A16_SNORM"
+  },
+  "DXGI_FORMAT_R16G16B16A16_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16B16A16_TYPELESS"
+  },
+  "DXGI_FORMAT_R16G16B16A16_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16B16A16_UINT"
+  },
+  "DXGI_FORMAT_R16G16B16A16_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16B16A16_UNORM"
+  },
+  "DXGI_FORMAT_R16G16_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16_FLOAT"
+  },
+  "DXGI_FORMAT_R16G16_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16_SINT"
+  },
+  "DXGI_FORMAT_R16G16_SNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16_SNORM"
+  },
+  "DXGI_FORMAT_R16G16_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16_TYPELESS"
+  },
+  "DXGI_FORMAT_R16G16_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16_UINT"
+  },
+  "DXGI_FORMAT_R16G16_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16G16_UNORM"
+  },
+  "DXGI_FORMAT_R16_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16_FLOAT"
+  },
+  "DXGI_FORMAT_R16_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16_SINT"
+  },
+  "DXGI_FORMAT_R16_SNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16_SNORM"
+  },
+  "DXGI_FORMAT_R16_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16_TYPELESS"
+  },
+  "DXGI_FORMAT_R16_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16_UINT"
+  },
+  "DXGI_FORMAT_R16_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R16_UNORM"
+  },
+  "DXGI_FORMAT_R24G8_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R24G8_TYPELESS"
+  },
+  "DXGI_FORMAT_R24_UNORM_X8_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R24_UNORM_X8_TYPELESS"
+  },
+  "DXGI_FORMAT_R32G32B32A32_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32B32A32_FLOAT"
+  },
+  "DXGI_FORMAT_R32G32B32A32_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32B32A32_SINT"
+  },
+  "DXGI_FORMAT_R32G32B32A32_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32B32A32_TYPELESS"
+  },
+  "DXGI_FORMAT_R32G32B32A32_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32B32A32_UINT"
+  },
+  "DXGI_FORMAT_R32G32B32_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32B32_FLOAT"
+  },
+  "DXGI_FORMAT_R32G32B32_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32B32_SINT"
+  },
+  "DXGI_FORMAT_R32G32B32_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32B32_TYPELESS"
+  },
+  "DXGI_FORMAT_R32G32B32_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32B32_UINT"
+  },
+  "DXGI_FORMAT_R32G32_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32_FLOAT"
+  },
+  "DXGI_FORMAT_R32G32_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32_SINT"
+  },
+  "DXGI_FORMAT_R32G32_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32_TYPELESS"
+  },
+  "DXGI_FORMAT_R32G32_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G32_UINT"
+  },
+  "DXGI_FORMAT_R32G8X24_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32G8X24_TYPELESS"
+  },
+  "DXGI_FORMAT_R32_FLOAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32_FLOAT"
+  },
+  "DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32_FLOAT_X8X24_TYPELESS"
+  },
+  "DXGI_FORMAT_R32_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32_SINT"
+  },
+  "DXGI_FORMAT_R32_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32_TYPELESS"
+  },
+  "DXGI_FORMAT_R32_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R32_UINT"
+  },
+  "DXGI_FORMAT_R8G8B8A8_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8B8A8_SINT"
+  },
+  "DXGI_FORMAT_R8G8B8A8_SNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8B8A8_SNORM"
+  },
+  "DXGI_FORMAT_R8G8B8A8_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8B8A8_TYPELESS"
+  },
+  "DXGI_FORMAT_R8G8B8A8_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8B8A8_UINT"
+  },
+  "DXGI_FORMAT_R8G8B8A8_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8B8A8_UNORM"
+  },
+  "DXGI_FORMAT_R8G8B8A8_UNORM_SRGB": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8B8A8_UNORM_SRGB"
+  },
+  "DXGI_FORMAT_R8G8_B8G8_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8_B8G8_UNORM"
+  },
+  "DXGI_FORMAT_R8G8_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8_SINT"
+  },
+  "DXGI_FORMAT_R8G8_SNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8_SNORM"
+  },
+  "DXGI_FORMAT_R8G8_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8_TYPELESS"
+  },
+  "DXGI_FORMAT_R8G8_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8_UINT"
+  },
+  "DXGI_FORMAT_R8G8_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8G8_UNORM"
+  },
+  "DXGI_FORMAT_R8_SINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8_SINT"
+  },
+  "DXGI_FORMAT_R8_SNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8_SNORM"
+  },
+  "DXGI_FORMAT_R8_TYPELESS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8_TYPELESS"
+  },
+  "DXGI_FORMAT_R8_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8_UINT"
+  },
+  "DXGI_FORMAT_R8_UNORM": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R8_UNORM"
+  },
+  "DXGI_FORMAT_R9G9B9E5_SHAREDEXP": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_R9G9B9E5_SHAREDEXP"
+  },
+  "DXGI_FORMAT_UNKNOWN": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_UNKNOWN"
+  },
+  "DXGI_FORMAT_X24_TYPELESS_G8_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_X24_TYPELESS_G8_UINT"
+  },
+  "DXGI_FORMAT_X32_TYPELESS_G8X24_UINT": {
+   "kind": "enumerator",
+   "gvk": "gvk::FORMAT_X32_TYPELESS_G8X24_UINT"
+  },
+  "DXGI_FRAME_STATISTICS": {
+   "kind": "struct",
+   "gvk": "gvk::FrameStatistics"
+  },
+  "DXGI_GAMMA_CONTROL": {
+   "kind": "struct",
+   "gvk": "gvk::GammaControl"
+  },
+  "DXGI_GAMMA_CONTROL_CAPABILITIES": {
+   "kind": "struct",
+   "gvk": "gvk::GammaControlCapabilities"
+  },
+  "DXGI_MODE_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::ModeDesc"
+  },
+  "DXGI_MODE_ROTATION": {
+   "kind": "enum",
+   "gvk": "gvk::ModeRotation"
+  },
+  "DXGI_MODE_ROTATION_IDENTITY": {
+   "kind": "enumerator",
+   "gvk": "gvk::MODE_ROTATION_IDENTITY"
+  },
+  "DXGI_OUTPUT_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::OutputDesc"
+  },
+  "DXGI_PRESENT_ALLOW_TEARING": {
+   "kind": "constant",
+   "gvk": "gvk::PRESENT_ALLOW_TEARING"
+  },
+  "DXGI_PRESENT_PARAMETERS": {
+   "kind": "struct",
+   "gvk": "gvk::PresentParameters"
+  },
+  "DXGI_PRESENT_TEST": {
+   "kind": "constant",
+   "gvk": "gvk::PRESENT_TEST"
+  },
+  "DXGI_RESIDENCY": {
+   "kind": "enum",
+   "gvk": "gvk::Residency"
+  },
+  "DXGI_RESIDENCY_FULLY_RESIDENT": {
+   "kind": "enumerator",
+   "gvk": "gvk::RESIDENCY_FULLY_RESIDENT"
+  },
+  "DXGI_RGB": {
+   "kind": "struct",
+   "gvk": "gvk::Rgb"
+  },
+  "DXGI_RGBA": {
+   "kind": "type",
+   "gvk": "gvk::Rgba"
+  },
+  "DXGI_SCALING_STRETCH": {
+   "kind": "enumerator",
+   "gvk": "gvk::SCALING_STRETCH"
+  },
+  "DXGI_SHARED_RESOURCE": {
+   "kind": "struct",
+   "gvk": "gvk::SharedResource"
+  },
+  "DXGI_STATUS_OCCLUDED": {
+   "kind": "constant",
+   "gvk": "gvk::STATUS_OCCLUDED"
+  },
+  "DXGI_SURFACE_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::SurfaceDesc"
+  },
+  "DXGI_SWAP_CHAIN_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::SwapChainDesc"
+  },
+  "DXGI_SWAP_CHAIN_DESC1": {
+   "kind": "struct",
+   "gvk": "gvk::SwapChainDesc1"
+  },
+  "DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH": {
+   "kind": "enumerator",
+   "gvk": "gvk::SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH"
+  },
+  "DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING": {
+   "kind": "enumerator",
+   "gvk": "gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING"
+  },
+  "DXGI_SWAP_CHAIN_FULLSCREEN_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::SwapChainFullscreenDesc"
+  },
+  "DXGI_SWAP_EFFECT_DISCARD": {
+   "kind": "enumerator",
+   "gvk": "gvk::SWAP_EFFECT_DISCARD"
+  },
+  "DXGI_SWAP_EFFECT_FLIP_DISCARD": {
+   "kind": "enumerator",
+   "gvk": "gvk::SWAP_EFFECT_FLIP_DISCARD"
+  },
+  "DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL": {
+   "kind": "enumerator",
+   "gvk": "gvk::SWAP_EFFECT_FLIP_SEQUENTIAL"
+  },
+  "DXGI_USAGE_RENDER_TARGET_OUTPUT": {
+   "kind": "constant",
+   "gvk": "gvk::USAGE_RENDER_TARGET_OUTPUT"
+  },
+  "DXGI_USAGE_UNORDERED_ACCESS": {
+   "kind": "constant",
+   "gvk": "gvk::USAGE_UNORDERED_ACCESS"
+  },
+  "ID3D11Asynchronous": {
+   "kind": "interface",
+   "gvk": "gvk::Asynchronous"
+  },
+  "ID3D11BlendState": {
+   "kind": "interface",
+   "gvk": "gvk::BlendState"
+  },
+  "ID3D11Buffer": {
+   "kind": "interface",
+   "gvk": "gvk::Buffer"
+  },
+  "ID3D11ClassInstance": {
+   "kind": "interface",
+   "gvk": "gvk::ClassInstance"
+  },
+  "ID3D11ClassLinkage": {
+   "kind": "interface",
+   "gvk": "gvk::ClassLinkage"
+  },
+  "ID3D11CommandList": {
+   "kind": "interface",
+   "gvk": "gvk::CommandList"
+  },
+  "ID3D11ComputeShader": {
+   "kind": "interface",
+   "gvk": "gvk::ComputeShader"
+  },
+  "ID3D11Counter": {
+   "kind": "interface",
+   "gvk": "gvk::Counter"
+  },
+  "ID3D11DepthStencilState": {
+   "kind": "interface",
+   "gvk": "gvk::DepthStencilState"
+  },
+  "ID3D11DepthStencilView": {
+   "kind": "interface",
+   "gvk": "gvk::DepthStencilView"
+  },
+  "ID3D11Device": {
+   "kind": "interface",
+   "gvk": "gvk::Device"
+  },
+  "ID3D11Device3": {
+   "kind": "interface",
+   "gvk": "gvk::Device"
+  },
+  "ID3D11DeviceChild": {
+   "kind": "interface",
+   "gvk": "gvk::DeviceChild"
+  },
+  "ID3D11DeviceContext": {
+   "kind": "interface",
+   "gvk": "gvk::Context"
+  },
+  "ID3D11DeviceContext1": {
+   "kind": "interface",
+   "gvk": "gvk::Context"
+  },
+  "ID3D11DomainShader": {
+   "kind": "interface",
+   "gvk": "gvk::DomainShader"
+  },
+  "ID3D11GeometryShader": {
+   "kind": "interface",
+   "gvk": "gvk::GeometryShader"
+  },
+  "ID3D11HullShader": {
+   "kind": "interface",
+   "gvk": "gvk::HullShader"
+  },
+  "ID3D11InfoQueue": {
+   "kind": "interface",
+   "gvk": "gvk::InfoQueue"
+  },
+  "ID3D11InputLayout": {
+   "kind": "interface",
+   "gvk": "gvk::InputLayout"
+  },
+  "ID3D11PixelShader": {
+   "kind": "interface",
+   "gvk": "gvk::PixelShader"
+  },
+  "ID3D11Predicate": {
+   "kind": "interface",
+   "gvk": "gvk::Predicate"
+  },
+  "ID3D11Query": {
+   "kind": "interface",
+   "gvk": "gvk::Query"
+  },
+  "ID3D11RasterizerState": {
+   "kind": "interface",
+   "gvk": "gvk::RasterizerState"
+  },
+  "ID3D11RenderTargetView": {
+   "kind": "interface",
+   "gvk": "gvk::RenderTargetView"
+  },
+  "ID3D11Resource": {
+   "kind": "interface",
+   "gvk": "gvk::Resource"
+  },
+  "ID3D11SamplerState": {
+   "kind": "interface",
+   "gvk": "gvk::SamplerState"
+  },
+  "ID3D11ShaderResourceView": {
+   "kind": "interface",
+   "gvk": "gvk::ShaderResourceView"
+  },
+  "ID3D11Texture1D": {
+   "kind": "interface",
+   "gvk": "gvk::Texture1D"
+  },
+  "ID3D11Texture2D": {
+   "kind": "interface",
+   "gvk": "gvk::Texture2D"
+  },
+  "ID3D11Texture3D": {
+   "kind": "interface",
+   "gvk": "gvk::Texture3D"
+  },
+  "ID3D11UnorderedAccessView": {
+   "kind": "interface",
+   "gvk": "gvk::UnorderedAccessView"
+  },
+  "ID3D11VertexShader": {
+   "kind": "interface",
+   "gvk": "gvk::VertexShader"
+  },
+  "ID3D11View": {
+   "kind": "interface",
+   "gvk": "gvk::View"
+  },
+  "ID3DBaseTexture": {
+   "kind": "interface",
+   "gvk": "gvk::Resource",
+   "alias_of": "ID3D11Resource"
+  },
+  "ID3DBlendState": {
+   "kind": "interface",
+   "gvk": "gvk::BlendState",
+   "alias_of": "ID3D11BlendState"
+  },
+  "ID3DBuffer": {
+   "kind": "interface",
+   "gvk": "gvk::Buffer",
+   "alias_of": "ID3D11Buffer"
+  },
+  "ID3DDepthStencilState": {
+   "kind": "interface",
+   "gvk": "gvk::DepthStencilState",
+   "alias_of": "ID3D11DepthStencilState"
+  },
+  "ID3DDepthStencilView": {
+   "kind": "interface",
+   "gvk": "gvk::DepthStencilView",
+   "alias_of": "ID3D11DepthStencilView"
+  },
+  "ID3DDevice": {
+   "kind": "interface",
+   "gvk": "gvk::Device",
+   "alias_of": "ID3D11Device"
+  },
+  "ID3DDeviceContext": {
+   "kind": "interface",
+   "gvk": "gvk::Context",
+   "alias_of": "ID3D11DeviceContext"
+  },
+  "ID3DGeometryShader": {
+   "kind": "interface",
+   "gvk": "gvk::GeometryShader",
+   "alias_of": "ID3D11GeometryShader"
+  },
+  "ID3DIndexBuffer": {
+   "kind": "interface",
+   "gvk": "gvk::Buffer",
+   "alias_of": "ID3D11Buffer"
+  },
+  "ID3DInputLayout": {
+   "kind": "interface",
+   "gvk": "gvk::InputLayout",
+   "alias_of": "ID3D11InputLayout"
+  },
+  "ID3DPixelShader": {
+   "kind": "interface",
+   "gvk": "gvk::PixelShader",
+   "alias_of": "ID3D11PixelShader"
+  },
+  "ID3DQuery": {
+   "kind": "interface",
+   "gvk": "gvk::Query",
+   "alias_of": "ID3D11Query"
+  },
+  "ID3DRasterizerState": {
+   "kind": "interface",
+   "gvk": "gvk::RasterizerState",
+   "alias_of": "ID3D11RasterizerState"
+  },
+  "ID3DRenderTargetView": {
+   "kind": "interface",
+   "gvk": "gvk::RenderTargetView",
+   "alias_of": "ID3D11RenderTargetView"
+  },
+  "ID3DResource": {
+   "kind": "interface",
+   "gvk": "gvk::Resource",
+   "alias_of": "ID3D11Resource"
+  },
+  "ID3DSamplerState": {
+   "kind": "interface",
+   "gvk": "gvk::SamplerState",
+   "alias_of": "ID3D11SamplerState"
+  },
+  "ID3DShaderResourceView": {
+   "kind": "interface",
+   "gvk": "gvk::ShaderResourceView",
+   "alias_of": "ID3D11ShaderResourceView"
+  },
+  "ID3DTexture1D": {
+   "kind": "interface",
+   "gvk": "gvk::Texture1D",
+   "alias_of": "ID3D11Texture1D"
+  },
+  "ID3DTexture2D": {
+   "kind": "interface",
+   "gvk": "gvk::Texture2D",
+   "alias_of": "ID3D11Texture2D"
+  },
+  "ID3DTexture3D": {
+   "kind": "interface",
+   "gvk": "gvk::Texture3D",
+   "alias_of": "ID3D11Texture3D"
+  },
+  "ID3DUserDefinedAnnotation": {
+   "kind": "interface",
+   "gvk": "gvk::UserDefinedAnnotation"
+  },
+  "ID3DVertexBuffer": {
+   "kind": "interface",
+   "gvk": "gvk::Buffer",
+   "alias_of": "ID3D11Buffer"
+  },
+  "ID3DVertexShader": {
+   "kind": "interface",
+   "gvk": "gvk::VertexShader",
+   "alias_of": "ID3D11VertexShader"
+  },
+  "IDXGIAdapter": {
+   "kind": "interface",
+   "gvk": "gvk::Adapter"
+  },
+  "IDXGIAdapter1": {
+   "kind": "interface",
+   "gvk": "gvk::Adapter"
+  },
+  "IDXGIFactory1": {
+   "kind": "interface",
+   "gvk": "gvk::Factory"
+  },
+  "IDXGIFactory2": {
+   "kind": "interface",
+   "gvk": "gvk::Factory"
+  },
+  "IDXGIFactory5": {
+   "kind": "interface",
+   "gvk": "gvk::Factory"
+  },
+  "IDXGIOutput": {
+   "kind": "interface",
+   "gvk": "gvk::Output"
+  },
+  "IDXGISurface": {
+   "kind": "interface",
+   "gvk": "gvk::Surface"
+  },
+  "IDXGISwapChain": {
+   "kind": "interface",
+   "gvk": "gvk::SwapChain"
+  },
+  "IDXGISwapChain1": {
+   "kind": "interface",
+   "gvk": "gvk::SwapChain"
+  },
+  "IDXGISwapChain2": {
+   "kind": "interface",
+   "gvk": "gvk::SwapChain"
+  }
+ },
+ "overrides": {
+  "CreateDXGIFactory1": {
+   "kind": "removed",
+   "gvk": null,
+   "why": "rewritten by hand (task A1, stages 2 and 3)"
+  },
+  "D3D10": {
+   "kind": "word",
+   "gvk": "Direct3D 10",
+   "comment_only": true,
+   "why": "a word of a comment"
+  },
+  "D3D10_INCLUDE_TYPE": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "the FXC compiler, allow-listed until S2"
+  },
+  "D3D11": {
+   "kind": "word",
+   "gvk": "Direct3D 11",
+   "comment_only": true,
+   "why": "a word of a comment"
+  },
+  "D3D11CalcSubresource": {
+   "kind": "function",
+   "gvk": "gvk::CalcSubresource",
+   "why": "an inline function of d3d11.h"
+  },
+  "D3D11_COUNTER": {
+   "kind": "enum",
+   "gvk": "gvk::CounterKind",
+   "why": "the interface is gvk::Counter, D3D11_COUNTER_TYPE is gvk::CounterType"
+  },
+  "D3D11_DEPTH_STENCILOP_DESC": {
+   "kind": "struct",
+   "gvk": "gvk::DepthStencilOpDesc",
+   "why": "Pascal case of the words"
+  },
+  "D3D11_FEATURE_D3D10_X_HARDWARE_OPTIONS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_HARDWARE_OPTIONS",
+   "why": "no API name inside"
+  },
+  "D3D11_FEATURE_D3D11_OPTIONS": {
+   "kind": "enumerator",
+   "gvk": "gvk::FEATURE_OPTIONS",
+   "why": "no API name inside"
+  },
+  "D3D11_FEATURE_DATA_D3D10_X_HARDWARE_OPTIONS": {
+   "kind": "struct",
+   "gvk": "gvk::FeatureDataHardwareOptions",
+   "why": "no API name inside"
+  },
+  "D3D11_FEATURE_DATA_D3D11_OPTIONS": {
+   "kind": "struct",
+   "gvk": "gvk::FeatureDataOptions",
+   "why": "no API name inside"
+  },
+  "D3D11_QUERY": {
+   "kind": "enum",
+   "gvk": "gvk::QueryType",
+   "why": "the interface ID3D11Query is gvk::Query"
+  },
+  "D3D12": {
+   "kind": "word",
+   "gvk": "Direct3D 12",
+   "comment_only": true,
+   "why": "a word of a comment"
+  },
+  "D3D12_SHADER_BUFFER_DESC": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D12_SHADER_DESC": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D12_SHADER_INPUT_BIND_DESC": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D12_SHADER_TYPE_DESC": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D12_SHADER_VARIABLE_DESC": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D12_SIGNATURE_PARAMETER_DESC": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3DBLEND": {
+   "kind": "enum",
+   "gvk": "gvk::LegacyBlend",
+   "why": "the Direct3D 11 type of the same word"
+  },
+  "D3DBLENDOP": {
+   "kind": "enum",
+   "gvk": "gvk::LegacyBlendOp",
+   "why": "the Direct3D 11 type of the same word"
+  },
+  "D3DBLENDOP_ADD": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLENDOP_ADD",
+   "why": "the Direct3D 11 family of the same words is gvk::BLENDOP_*"
+  },
+  "D3DBLENDOP_MAX": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLENDOP_MAX",
+   "why": "the Direct3D 11 family of the same words is gvk::BLENDOP_*"
+  },
+  "D3DBLENDOP_MIN": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLENDOP_MIN",
+   "why": "the Direct3D 11 family of the same words is gvk::BLENDOP_*"
+  },
+  "D3DBLENDOP_REVSUBTRACT": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLENDOP_REVSUBTRACT",
+   "why": "the Direct3D 11 family of the same words is gvk::BLENDOP_*"
+  },
+  "D3DBLENDOP_SUBTRACT": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLENDOP_SUBTRACT",
+   "why": "the Direct3D 11 family of the same words is gvk::BLENDOP_*"
+  },
+  "D3DBLEND_BLENDFACTOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_BLENDFACTOR",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_BOTHINVSRCALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_BOTHINVSRCALPHA",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_BOTHSRCALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_BOTHSRCALPHA",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_DESTALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_DESTALPHA",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_DESTCOLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_DESTCOLOR",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_INVBLENDFACTOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_INVBLENDFACTOR",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_INVDESTALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_INVDESTALPHA",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_INVDESTCOLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_INVDESTCOLOR",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_INVSRCALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_INVSRCALPHA",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_INVSRCCOLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_INVSRCCOLOR",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_INVSRCCOLOR2": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_INVSRCCOLOR2",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_ONE": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_ONE",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_SRCALPHA": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_SRCALPHA",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_SRCALPHASAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_SRCALPHASAT",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_SRCCOLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_SRCCOLOR",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_SRCCOLOR2": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_SRCCOLOR2",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DBLEND_ZERO": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_BLEND_ZERO",
+   "why": "the Direct3D 11 family of the same words is gvk::BLEND_*"
+  },
+  "D3DCLEAR_STENCIL": {
+   "kind": "constant",
+   "gvk": "gvk::LEGACY_CLEAR_STENCIL",
+   "why": "the Direct3D 11 family of the same words is gvk::CLEAR_*"
+  },
+  "D3DCLEAR_ZBUFFER": {
+   "kind": "constant",
+   "gvk": "gvk::LEGACY_CLEAR_ZBUFFER",
+   "why": "the Direct3D 11 family of the same words is gvk::CLEAR_*"
+  },
+  "D3DCMPFUNC": {
+   "kind": "enum",
+   "gvk": "gvk::CmpFunc",
+   "why": "Pascal case of two words"
+  },
+  "D3DCOLOR": {
+   "kind": "type",
+   "gvk": "u32",
+   "why": "ARCHITECTURE 5.2: a packed colour is the engine's u32"
+  },
+  "D3DCUBEMAP_FACES": {
+   "kind": "enum",
+   "gvk": "gvk::CubemapFaces",
+   "why": "Pascal case of two words"
+  },
+  "D3DCULL": {
+   "kind": "enum",
+   "gvk": "gvk::LegacyCull",
+   "why": "the Direct3D 11 type of the same word"
+  },
+  "D3DCULL_CCW": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_CULL_CCW",
+   "why": "the Direct3D 11 family of the same words is gvk::CULL_*"
+  },
+  "D3DCULL_CW": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_CULL_CW",
+   "why": "the Direct3D 11 family of the same words is gvk::CULL_*"
+  },
+  "D3DCULL_NONE": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_CULL_NONE",
+   "why": "the Direct3D 11 family of the same words is gvk::CULL_*"
+  },
+  "D3DCompile": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "the FXC compiler, allow-listed until S2"
+  },
+  "D3DCompileFunc": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "the FXC compiler, allow-listed until S2"
+  },
+  "D3DDECLMETHOD": {
+   "kind": "enum",
+   "gvk": "gvk::DeclMethod",
+   "why": "Pascal case of two words"
+  },
+  "D3DDECLTYPE": {
+   "kind": "enum",
+   "gvk": "gvk::DeclType",
+   "why": "Pascal case of two words"
+  },
+  "D3DDECLTYPE_D3DCOLOR": {
+   "kind": "enumerator",
+   "gvk": "gvk::DECLTYPE_COLOR",
+   "why": "the type name inside the enumerator goes"
+  },
+  "D3DDECLUSAGE": {
+   "kind": "enum",
+   "gvk": "gvk::DeclUsage",
+   "why": "Pascal case of two words"
+  },
+  "D3DFILLMODE": {
+   "kind": "enum",
+   "gvk": "gvk::LegacyFillMode",
+   "why": "D3D11_FILL_MODE is gvk::FillMode"
+  },
+  "D3DFILL_SOLID": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_FILL_SOLID",
+   "why": "the Direct3D 11 family of the same words is gvk::FILL_*"
+  },
+  "D3DFILL_WIREFRAME": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_FILL_WIREFRAME",
+   "why": "the Direct3D 11 family of the same words is gvk::FILL_*"
+  },
+  "D3DFMT_D32S8X24": {
+   "kind": "constant",
+   "gvk": "FMT_D32S8X24",
+   "why": "the tree's own FOURCC format (dx11TextureUtils.h)"
+  },
+  "D3DFORMAT": {
+   "kind": "enum",
+   "gvk": "gvk::LegacyFormat",
+   "why": "DXGI_FORMAT is gvk::Format"
+  },
+  "D3DPRIMITIVETYPE": {
+   "kind": "enum",
+   "gvk": "gvk::PrimitiveType",
+   "why": "Pascal case of two words"
+  },
+  "D3DRENDERSTATETYPE": {
+   "kind": "enum",
+   "gvk": "gvk::RenderStateType",
+   "why": "Pascal case of three words"
+  },
+  "D3DReflect": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "the FXC compiler, allow-listed until S2"
+  },
+  "D3DSAMPLERSTATETYPE": {
+   "kind": "enum",
+   "gvk": "gvk::SamplerStateType",
+   "why": "Pascal case of three words"
+  },
+  "D3DSTENCILOP": {
+   "kind": "enum",
+   "gvk": "gvk::LegacyStencilOp",
+   "why": "the Direct3D 11 type of the same word"
+  },
+  "D3DSTENCILOP_DECR": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_STENCILOP_DECR",
+   "why": "the Direct3D 11 family of the same words is gvk::STENCILOP_*"
+  },
+  "D3DSTENCILOP_DECRSAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_STENCILOP_DECRSAT",
+   "why": "the Direct3D 11 family of the same words is gvk::STENCILOP_*"
+  },
+  "D3DSTENCILOP_INCR": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_STENCILOP_INCR",
+   "why": "the Direct3D 11 family of the same words is gvk::STENCILOP_*"
+  },
+  "D3DSTENCILOP_INCRSAT": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_STENCILOP_INCRSAT",
+   "why": "the Direct3D 11 family of the same words is gvk::STENCILOP_*"
+  },
+  "D3DSTENCILOP_INVERT": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_STENCILOP_INVERT",
+   "why": "the Direct3D 11 family of the same words is gvk::STENCILOP_*"
+  },
+  "D3DSTENCILOP_KEEP": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_STENCILOP_KEEP",
+   "why": "the Direct3D 11 family of the same words is gvk::STENCILOP_*"
+  },
+  "D3DSTENCILOP_REPLACE": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_STENCILOP_REPLACE",
+   "why": "the Direct3D 11 family of the same words is gvk::STENCILOP_*"
+  },
+  "D3DSTENCILOP_ZERO": {
+   "kind": "enumerator",
+   "gvk": "gvk::LEGACY_STENCILOP_ZERO",
+   "why": "the Direct3D 11 family of the same words is gvk::STENCILOP_*"
+  },
+  "D3DTEXTUREADDRESS": {
+   "kind": "enum",
+   "gvk": "gvk::TextureAddress",
+   "why": "Pascal case of two words"
+  },
+  "D3DTEXTUREFILTERTYPE": {
+   "kind": "enum",
+   "gvk": "gvk::TextureFilterType",
+   "why": "Pascal case of three words"
+  },
+  "D3DTEXTUREOP": {
+   "kind": "enum",
+   "gvk": "gvk::TextureOp",
+   "why": "Pascal case of two words"
+  },
+  "D3DTEXTURESTAGESTATETYPE": {
+   "kind": "enum",
+   "gvk": "gvk::TextureStageStateType",
+   "why": "Pascal case of four words"
+  },
+  "D3DUSAGE_DEPTHSTENCIL": {
+   "kind": "constant",
+   "gvk": "gvk::LEGACY_USAGE_DEPTHSTENCIL",
+   "why": "the Direct3D 11 family of the same words is gvk::USAGE_*"
+  },
+  "D3DUSAGE_RENDERTARGET": {
+   "kind": "constant",
+   "gvk": "gvk::LEGACY_USAGE_RENDERTARGET",
+   "why": "the Direct3D 11 family of the same words is gvk::USAGE_*"
+  },
+  "D3DVERTEXELEMENT9": {
+   "kind": "struct",
+   "gvk": "gvk::VertexElement",
+   "why": "ARCHITECTURE 5.2"
+  },
+  "D3D_CBUFFER_TYPE": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_CT_CBUFFER": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_CT_TBUFFER": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_DEBUG_INFO": {
+   "kind": "removed",
+   "gvk": null,
+   "why": "rewritten by hand (task A1, stages 2 and 3)"
+  },
+  "D3D_MAPPED_TEXTURE2D": {
+   "kind": "struct",
+   "gvk": "gvk::MappedSubresource",
+   "why": "alias of D3D11_MAPPED_SUBRESOURCE"
+  },
+  "D3D_MAPPED_TEXTURE3D": {
+   "kind": "struct",
+   "gvk": "gvk::MappedSubresource",
+   "why": "alias of D3D11_MAPPED_SUBRESOURCE"
+  },
+  "D3D_NAME": {
+   "kind": "enum",
+   "gvk": "gvk::SystemValueName",
+   "why": "a bare gvk::Name says nothing"
+  },
+  "D3D_QUERY": {
+   "kind": "enum",
+   "gvk": "gvk::QueryType",
+   "why": "alias of D3D11_QUERY"
+  },
+  "D3D_SHADER_BUFFER_DESC": {
+   "kind": "sdk",
+   "gvk": "D3D12_SHADER_BUFFER_DESC",
+   "why": "alias of the D3D12 reflection structure; DXIL reflection stays until S2"
+  },
+  "D3D_SHADER_DESC": {
+   "kind": "sdk",
+   "gvk": "D3D12_SHADER_DESC",
+   "why": "alias of the D3D12 reflection structure; DXIL reflection stays until S2"
+  },
+  "D3D_SHADER_INPUT_BIND_DESC": {
+   "kind": "sdk",
+   "gvk": "D3D12_SHADER_INPUT_BIND_DESC",
+   "why": "alias of the D3D12 reflection structure; DXIL reflection stays until S2"
+  },
+  "D3D_SHADER_TYPE_DESC": {
+   "kind": "sdk",
+   "gvk": "D3D12_SHADER_TYPE_DESC",
+   "why": "alias of the D3D12 reflection structure; DXIL reflection stays until S2"
+  },
+  "D3D_SHADER_VARIABLE_DESC": {
+   "kind": "sdk",
+   "gvk": "D3D12_SHADER_VARIABLE_DESC",
+   "why": "alias of the D3D12 reflection structure; DXIL reflection stays until S2"
+  },
+  "D3D_SIGNATURE_PARAMETER_DESC": {
+   "kind": "sdk",
+   "gvk": "D3D12_SIGNATURE_PARAMETER_DESC",
+   "why": "alias of the D3D12 reflection structure; DXIL reflection stays until S2"
+  },
+  "D3D_SIT_CBUFFER": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_SAMPLER": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_TEXTURE": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_UAV_APPEND_STRUCTURED": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_UAV_CONSUME_STRUCTURED": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_UAV_FEEDBACKTEXTURE": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_UAV_RWBYTEADDRESS": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_UAV_RWSTRUCTURED": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_UAV_RWSTRUCTURED_WITH_COUNTER": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SIT_UAV_RWTYPED": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVC_MATRIX_COLUMNS": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVC_MATRIX_ROWS": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVC_OBJECT": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVC_SCALAR": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVC_STRUCT": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVC_VECTOR": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVT_BOOL": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVT_FLOAT": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_SVT_INT": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "D3D_VIEWPORT": {
+   "kind": "class",
+   "gvk": "RenderViewport",
+   "why": "the tree's viewport with a converting constructor (CommonTypes.h)"
+  },
+  "DXGI_ADAPTER_DESC1": {
+   "kind": "struct",
+   "gvk": "gvk::AdapterDesc",
+   "why": "versioned structures of one thing fold like the interfaces"
+  },
+  "DXGI_USAGE": {
+   "kind": "type",
+   "gvk": "gvk::SwapChainUsage",
+   "why": "D3D11_USAGE is gvk::Usage"
+  },
+  "ID3D10Blob": {
+   "kind": "interface",
+   "gvk": "gvk::Blob",
+   "why": "the versioned name of ID3DBlob"
+  },
+  "ID3D10ShaderReflectionConstantBuffer": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "ID3D12Resource": {
+   "kind": "word",
+   "gvk": "Direct3D 12 resource",
+   "comment_only": true,
+   "why": "a word of a comment"
+  },
+  "ID3D12ShaderReflection": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "ID3D12ShaderReflectionConstantBuffer": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "ID3D12ShaderReflectionType": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "ID3D12ShaderReflectionVariable": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "DXIL reflection, allow-listed until S2"
+  },
+  "ID3DBlob": {
+   "kind": "interface",
+   "gvk": "gvk::Blob",
+   "why": "ID3DBlob is a typedef of ID3D10Blob"
+  },
+  "ID3DInclude": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "the FXC compiler, allow-listed until S2"
+  },
+  "ID3DShaderReflection": {
+   "kind": "sdk",
+   "gvk": "ID3D12ShaderReflection",
+   "why": "alias of the D3D12 reflection interface; DXIL reflection stays until S2"
+  },
+  "ID3DShaderReflectionConstantBuffer": {
+   "kind": "sdk",
+   "gvk": "ID3D12ShaderReflectionConstantBuffer",
+   "why": "alias of the D3D12 reflection interface; DXIL reflection stays until S2"
+  },
+  "ID3DShaderReflectionType": {
+   "kind": "sdk",
+   "gvk": "ID3D12ShaderReflectionType",
+   "why": "alias of the D3D12 reflection interface; DXIL reflection stays until S2"
+  },
+  "ID3DShaderReflectionVariable": {
+   "kind": "sdk",
+   "gvk": "ID3D12ShaderReflectionVariable",
+   "why": "alias of the D3D12 reflection interface; DXIL reflection stays until S2"
+  },
+  "ID3DState": {
+   "kind": "class",
+   "gvk": "dx11State",
+   "why": "alias of the tree's state class (CommonTypes.h)"
+  },
+  "ID3DxxBlendState": {
+   "kind": "interface",
+   "gvk": "gvk::BlendState",
+   "why": "a comment's placeholder for the interface of either API"
+  },
+  "ID3DxxBuffer": {
+   "kind": "interface",
+   "gvk": "gvk::Buffer",
+   "why": "a comment's placeholder for the interface of either API"
+  },
+  "ID3DxxDepthStencilState": {
+   "kind": "interface",
+   "gvk": "gvk::DepthStencilState",
+   "why": "a comment's placeholder for the interface of either API"
+  },
+  "ID3DxxRasterizerState": {
+   "kind": "interface",
+   "gvk": "gvk::RasterizerState",
+   "why": "a comment's placeholder for the interface of either API"
+  },
+  "ID3DxxTexture3D": {
+   "kind": "interface",
+   "gvk": "gvk::Texture3D",
+   "why": "a comment's placeholder for the interface of either API"
+  },
+  "IDXGIDevice": {
+   "kind": "interface",
+   "gvk": "gvk::SystemDevice",
+   "why": "ID3D11Device is gvk::Device"
+  },
+  "IDXGIDeviceSubObject": {
+   "kind": "interface",
+   "gvk": "gvk::SystemDeviceSubObject",
+   "why": "kept apart from gvk::DeviceChild"
+  },
+  "IDXGIObject": {
+   "kind": "interface",
+   "gvk": "gvk::SystemObject",
+   "why": "gvk::Object is the root of the project's objects"
+  },
+  "IID_ID3DShaderReflection": {
+   "kind": "sdk",
+   "gvk": null,
+   "why": "the FXC compiler, allow-listed until S2"
+  },
+  "IID_PPV_ARGS": {
+   "kind": "removed",
+   "gvk": null,
+   "why": "rewritten by hand (task A1, stages 2 and 3)"
+  },
+  "MAXD3DDECLLENGTH": {
+   "kind": "constant",
+   "gvk": "gvk::MAX_DECL_LENGTH",
+   "why": "the rule leaves the API name inside"
+  },
+  "WKPDID_D3DDebugObjectName": {
+   "kind": "removed",
+   "gvk": null,
+   "why": "rewritten by hand (task A1, stages 2 and 3)"
+  }
+ }
+}

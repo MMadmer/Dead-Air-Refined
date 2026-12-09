@@ -32,7 +32,7 @@ void CRenderTarget::phase_hdao()
         GroupTexelDimensionAfterOverlap;
     RCache.Compute(groupsX, groupsY, 1);
 
-    ID3D11UnorderedAccessView* uav = nullptr;
+    gvk::UnorderedAccessView* uav = nullptr;
     context->CSSetUnorderedAccessViews(0, 1, &uav, &UAVInitialCounts);
     RCache.clear_CS_resources();
 }

@@ -130,11 +130,11 @@ struct SSmokeVertex
 
 VertexElement smoke_decl[] =
 {
-    {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-    {0, 12, D3DDECLTYPE_D3DCOLOR, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_COLOR, 0},
-    {0, 16, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-    {0, 24, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 1},
-    D3DDECL_END()
+    {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+    {0, 12, gvk::DECLTYPE_COLOR, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_COLOR, 0},
+    {0, 16, gvk::DECLTYPE_FLOAT2, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0},
+    {0, 24, gvk::DECLTYPE_FLOAT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 1},
+    gvk::DECL_END()
 };
 
 // The fires nearest the camera run on grids (r__fire_fluid_grids of them, the manager keeps a volume per fire and
@@ -409,16 +409,16 @@ bool CDaFireEffect::fluid_voxelize()
     if (!marked)
         return false;
 
-    D3D_TEXTURE3D_DESC desc{};
+    gvk::Texture3DDesc desc{};
     desc.Width = W;
     desc.Height = H;
     desc.Depth = D;
     desc.MipLevels = 1;
-    desc.Format = DXGI_FORMAT_R8_UNORM;
-    desc.Usage = D3D_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+    desc.Format = gvk::FORMAT_R8_UNORM;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
 
-    D3D_SUBRESOURCE_DATA init{};
+    gvk::SubresourceData init{};
     init.pSysMem = vox.data();
     init.SysMemPitch = UINT(W);
     init.SysMemSlicePitch = UINT(W * H);
@@ -527,16 +527,16 @@ bool CDaFireEffect::fluid_ground()
     //  over a drop, or in mid air. The volume is then simply all air, and the fireball is a
     //  free one. What must not happen is the effect being cancelled for it.
 
-    D3D_TEXTURE3D_DESC desc{};
+    gvk::Texture3DDesc desc{};
     desc.Width = W;
     desc.Height = H;
     desc.Depth = D;
     desc.MipLevels = 1;
-    desc.Format = DXGI_FORMAT_R8_UNORM;
-    desc.Usage = D3D_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+    desc.Format = gvk::FORMAT_R8_UNORM;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
 
-    D3D_SUBRESOURCE_DATA init{};
+    gvk::SubresourceData init{};
     init.pSysMem = vox.data();
     init.SysMemPitch = UINT(W);
     init.SysMemSlicePitch = UINT(W * H);
@@ -1297,7 +1297,7 @@ void CDaFireEffect::render_flame(CBackend& cmd_list, float fade)
     cmd_list.set_xform_world(Fidentity);
     cmd_list.set_Geometry(geom);
     cmd_list.set_CullMode(CULL_NONE);
-    cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
     cmd_list.set_CullMode(CULL_CCW);
 }
 
@@ -1391,7 +1391,7 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
     cmd_list.set_xform_world(Fidentity);
     cmd_list.set_Geometry(m_smoke_geom);
     cmd_list.set_CullMode(CULL_NONE);
-    cmd_list.Render(D3DPT_TRIANGLELIST, offset, 0, count * 4, 0, count * 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, count * 4, 0, count * 2);
     cmd_list.set_CullMode(CULL_CCW);
 }
 

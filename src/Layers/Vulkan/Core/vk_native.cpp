@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The D3D11-path extensions of vk_api.h: indirect draws with a GPU count, mesh draws, variable rate
-// shading and the UAV overlap hint. Engine draws keep using the D3D11 API; these change how they execute.
+// The Direct3D 11-path extensions of vk_api.h: indirect draws with a GPU count, mesh draws, variable rate
+// shading and the UAV overlap hint. Engine draws keep using the Direct3D 11 API; these change how they execute.
 #include "vk_layer.h"
 
 #include <chrono>
@@ -12,7 +12,7 @@ namespace xrvk
 namespace
 {
 // The context a call works on at once: the recording thread catches up first when the engine writes ahead.
-Context* ContextOf(ID3D11DeviceContext* context)
+Context* ContextOf(gvk::Context* context)
 {
     const ContextRef ref = ResolveContext(context);
     return ref.front ? ref.front->Synced() : ref.direct;
@@ -20,7 +20,7 @@ Context* ContextOf(ID3D11DeviceContext* context)
 
 // A call that only records: a command of the stream when the engine writes ahead, else at once.
 template <class F>
-bool Record(ID3D11DeviceContext* context, F&& f)
+bool Record(gvk::Context* context, F&& f)
 {
     const ContextRef ref = ResolveContext(context);
     if (ref.front && ref.device->Ahead())
@@ -35,25 +35,25 @@ bool Record(ID3D11DeviceContext* context, F&& f)
     return true;
 }
 
-Device* DeviceOf(ID3D11DeviceContext* context)
+Device* DeviceOf(gvk::Context* context)
 {
     return ResolveContext(context).device;
 }
 } // namespace
 
-void DrawIndexedIndirectCount(ID3D11DeviceContext* context, ID3D11Buffer* args, UINT offset, UINT maxCount,
-    ID3D11Buffer* count, UINT countOffset)
+void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
+    gvk::Buffer* count, UINT countOffset)
 {
     Record(context, [=](Context* c) { c->IndirectCount(true, args, offset, maxCount, count, countOffset); });
 }
 
-void DrawInstancedIndirectCount(ID3D11DeviceContext* context, ID3D11Buffer* args, UINT offset, UINT maxCount,
-    ID3D11Buffer* count, UINT countOffset)
+void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
+    gvk::Buffer* count, UINT countOffset)
 {
     Record(context, [=](Context* c) { c->IndirectCount(false, args, offset, maxCount, count, countOffset); });
 }
 
-bool DispatchMesh(ID3D11DeviceContext* context, UINT x, UINT y, UINT z)
+bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z)
 {
     const ContextRef ref = ResolveContext(context);
     Device* d = ref.device;
@@ -78,13 +78,13 @@ bool DispatchMesh(ID3D11DeviceContext* context, UINT x, UINT y, UINT z)
     return c && draw(c);
 }
 
-bool WaitQuery(ID3D11DeviceContext* context, ID3D11Asynchronous* query, UINT timeoutMs)
+bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)
 {
     const ContextRef ref = ResolveContext(context);
     Device* dev = ref.device;
     if (!dev || !query || dev->lost)
         return false;
-    auto* q = static_cast<Query*>(static_cast<ID3D11Query*>(query));
+    auto* q = static_cast<Query*>(static_cast<gvk::Query*>(query));
     const auto start = std::chrono::steady_clock::now();
     if (ref.front)
     {
@@ -116,9 +116,9 @@ bool WaitQuery(ID3D11DeviceContext* context, ID3D11Asynchronous* query, UINT tim
     return dev->timeline.Wait(dev->vk, value, budget > spent ? budget - spent : 0);
 }
 
-static void ApplyShadingRate(Context* c, UINT baseRate, UINT imageCombiner, ID3D11Resource* rateImage);
+static void ApplyShadingRate(Context* c, UINT baseRate, UINT imageCombiner, gvk::Resource* rateImage);
 
-void SetShadingRate(ID3D11DeviceContext* context, UINT baseRate, UINT imageCombiner, ID3D11Resource* rateImage)
+void SetShadingRate(gvk::Context* context, UINT baseRate, UINT imageCombiner, gvk::Resource* rateImage)
 {
     Device* d = DeviceOf(context);
     if (!d || !d->caps.shadingRate)
@@ -126,7 +126,7 @@ void SetShadingRate(ID3D11DeviceContext* context, UINT baseRate, UINT imageCombi
     Record(context, [=](Context* c) { ApplyShadingRate(c, baseRate, imageCombiner, rateImage); });
 }
 
-static void ApplyShadingRate(Context* c, UINT baseRate, UINT imageCombiner, ID3D11Resource* rateImage)
+static void ApplyShadingRate(Context* c, UINT baseRate, UINT imageCombiner, gvk::Resource* rateImage)
 {
     const bool useImage = imageCombiner != 0 && rateImage;
     if (c->shadingRate != baseRate || c->rateCombiner != imageCombiner)
@@ -135,7 +135,7 @@ static void ApplyShadingRate(Context* c, UINT baseRate, UINT imageCombiner, ID3D
         c->rateCombiner = imageCombiner;
         c->applied.rateDirty = true;
     }
-    ID3D11Resource* image = useImage ? rateImage : nullptr;
+    gvk::Resource* image = useImage ? rateImage : nullptr;
     if (c->shadingRateImage != useImage || c->rateImage != image)
     {
         if (image)
@@ -152,36 +152,36 @@ static void ApplyShadingRate(Context* c, UINT baseRate, UINT imageCombiner, ID3D
     }
 }
 
-void SaveComputeSection(ID3D11DeviceContext* context, UINT srvs, UINT uavs)
+void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs)
 {
     Record(context, [srvs, uavs](Context* c) { c->SaveSection(srvs, uavs); });
 }
 
-void RestoreComputeSection(ID3D11DeviceContext* context)
+void RestoreComputeSection(gvk::Context* context)
 {
     Record(context, [](Context* c) { c->RestoreSection(); });
 }
 
-void BeginUavOverlap(ID3D11DeviceContext* context)
+void BeginUavOverlap(gvk::Context* context)
 {
     Record(context, [](Context* c) { ++c->uavOverlap; });
 }
 
-void EndUavOverlap(ID3D11DeviceContext* context)
+void EndUavOverlap(gvk::Context* context)
 {
     Record(context, [](Context* c) {
         if (!c->uavOverlap)
             return;
         if (--c->uavOverlap == 0)
         {
-            // D3D11 serialization again: the next UAV access waits for what the overlapped run wrote.
+            // Direct3D 11 serialization again: the next UAV access waits for what the overlapped run wrote.
             c->applied.hazardsDirty = true;
             c->applied.computeHazardsDirty = true;
         }
     });
 }
 
-void UavBarrier(ID3D11DeviceContext* context, ID3D11Resource* /*resource*/)
+void UavBarrier(gvk::Context* context, gvk::Resource* /*resource*/)
 {
     Record(context, [](Context* c) {
         // Folded into the merged memory barrier the next draw or dispatch flushes.
@@ -196,7 +196,7 @@ void UavBarrier(ID3D11DeviceContext* context, ID3D11Resource* /*resource*/)
     });
 }
 
-bool GetNativeDevice(ID3D11Device* device, NativeDeviceInfo& out, void** getDeviceProcAddr)
+bool GetNativeDevice(gvk::Device* device, NativeDeviceInfo& out, void** getDeviceProcAddr)
 {
     out = {};
     if (!IsLayerDevice(device))
@@ -214,7 +214,7 @@ bool GetNativeDevice(ID3D11Device* device, NativeDeviceInfo& out, void** getDevi
     return true;
 }
 
-int SubmitToQueue(ID3D11Device* device, Queue queue, UINT count, const void* submits, void* fence)
+int SubmitToQueue(gvk::Device* device, Queue queue, UINT count, const void* submits, void* fence)
 {
     if (!IsLayerDevice(device))
         return VK_ERROR_INITIALIZATION_FAILED;
@@ -230,7 +230,7 @@ int SubmitToQueue(ID3D11Device* device, Queue queue, UINT count, const void* sub
     return result;
 }
 
-void* NativeQueue(ID3D11Device* device, Queue queue)
+void* NativeQueue(gvk::Device* device, Queue queue)
 {
     if (!IsLayerDevice(device))
         return nullptr;
@@ -238,7 +238,7 @@ void* NativeQueue(ID3D11Device* device, Queue queue)
     return queue == Queue::Compute && d->computeQueue ? d->computeQueue : d->graphicsQueue;
 }
 
-bool PrepareNativeImage(ID3D11DeviceContext* context, ID3D11Resource* resource, bool write, NativeImage& out)
+bool PrepareNativeImage(gvk::Context* context, gvk::Resource* resource, bool write, NativeImage& out)
 {
     out = {};
     Context* c = ContextOf(context);
@@ -281,7 +281,7 @@ bool PrepareNativeImage(ID3D11DeviceContext* context, ID3D11Resource* resource, 
     return true;
 }
 
-void* BeginNative(ID3D11DeviceContext* context)
+void* BeginNative(gvk::Context* context)
 {
     Context* c = ContextOf(context);
     if (!c || c->IsDeferred() || c->device()->lost)
@@ -295,17 +295,17 @@ void* BeginNative(ID3D11DeviceContext* context)
     return cmd;
 }
 
-void EndNative(ID3D11DeviceContext* context)
+void EndNative(gvk::Context* context)
 {
     if (Context* c = ContextOf(context))
         c->InvalidateApplied();
 }
 
-void* PersistentData(ID3D11Buffer* buffer)
+void* PersistentData(gvk::Buffer* buffer)
 {
     if (!buffer)
         return nullptr;
-    ID3D11Device* device = nullptr;
+    gvk::Device* device = nullptr;
     buffer->GetDevice(&device);
     const bool ours = IsLayerDevice(device);
     if (device)
@@ -313,10 +313,10 @@ void* PersistentData(ID3D11Buffer* buffer)
     if (!ours)
         return nullptr;
     Resource* r = Resource::From(buffer);
-    return r->usage == D3D11_USAGE_STAGING && (r->cpuAccess & D3D11_CPU_ACCESS_WRITE) ? r->memory.cpu : nullptr;
+    return r->usage == gvk::USAGE_STAGING && (r->cpuAccess & gvk::CPU_ACCESS_WRITE) ? r->memory.cpu : nullptr;
 }
 
-bool QueryVideoMemory(ID3D11Device* device, UINT64& budget, UINT64& usage)
+bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage)
 {
     budget = usage = 0;
     if (!IsLayerDevice(device))

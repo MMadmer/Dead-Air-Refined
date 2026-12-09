@@ -12,7 +12,7 @@ void CDetailManager::soft_Load()
     R_ASSERT(RImplementation.Vertex.Buffer());
     R_ASSERT(RImplementation.Index.Buffer());
     // Vertex Stream
-    soft_Geom.create(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
+    soft_Geom.create(gvk::FVF_XYZ | gvk::FVF_DIFFUSE | gvk::FVF_TEX1, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
 }
 
 void CDetailManager::soft_Unload() { soft_Geom.destroy(); }
@@ -148,7 +148,7 @@ void CDetailManager::soft_Render(const CFrustum* frustum, u32 context_id)
                 // Render
                 u32 dwNumPrimitives = iCount_Lock / 3;
                 RCache.set_Geometry(soft_Geom);
-                RCache.Render(D3DPT_TRIANGLELIST, vBase, 0, vCount_Lock, iBase, dwNumPrimitives);
+                RCache.Render(gvk::PT_TRIANGLELIST, vBase, 0, vCount_Lock, iBase, dwNumPrimitives);
             }
         }
     }

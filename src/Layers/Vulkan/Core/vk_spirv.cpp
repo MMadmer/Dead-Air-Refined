@@ -2,14 +2,14 @@
 // Released under the MIT licence, see License.txt
 //
 // SPIR-V of xrVulkan: the shader container, the DXC arguments, reflection of the modules DXC writes and
-// the patching that makes them match the D3D11 binding model the engine speaks.
+// the patching that makes them match the Direct3D 11 binding model the engine speaks.
 //
-// Bindings. The engine binds by D3D11 register (its constant tables come from the DXIL reflection). DXC
+// Bindings. The engine binds by Direct3D 11 register (its constant tables come from the DXIL reflection). DXC
 // numbers SPIR-V bindings on its own, so every resource variable is renumbered from the container's table
 // (HLSL name -> class + register): binding = class base + register, descriptor set = the stage's.
 // Stage I/O. DXC gives locations in declaration order per stage; a vertex shader and the pixel shader it
 // feeds may declare their structs differently. Inputs are matched by semantic at pipeline creation
-// (RelinkInputs), like D3D11 matches signatures.
+// (RelinkInputs), like Direct3D 11 matches signatures.
 #include "vk_layer.h"
 
 #include <algorithm>
@@ -675,7 +675,7 @@ bool RelinkInputs(const Shader& producer, const Shader& consumer, std::vector<u3
             location = match->location;
         else
         {
-            // D3D11 reads an unwritten input as undefined: give it a location nothing writes.
+            // Direct3D 11 reads an unwritten input as undefined: give it a location nothing writes.
             location = nextFree;
             nextFree += in.locations;
         }

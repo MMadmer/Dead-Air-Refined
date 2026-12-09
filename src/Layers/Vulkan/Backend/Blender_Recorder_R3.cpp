@@ -15,26 +15,26 @@ void fix_texture_name(pstr fn);
 
 void CBlender_Compile::r_Stencil(BOOL Enable, u32 Func, u32 Mask, u32 WriteMask, u32 Fail, u32 Pass, u32 ZFail)
 {
-    RS.SetRS(D3DRS_STENCILENABLE, BC(Enable));
+    RS.SetRS(gvk::RS_STENCILENABLE, BC(Enable));
     if (!Enable)
         return;
-    RS.SetRS(D3DRS_STENCILFUNC, Func);
-    RS.SetRS(D3DRS_STENCILMASK, Mask);
-    RS.SetRS(D3DRS_STENCILWRITEMASK, WriteMask);
-    RS.SetRS(D3DRS_STENCILFAIL, Fail);
-    RS.SetRS(D3DRS_STENCILPASS, Pass);
-    RS.SetRS(D3DRS_STENCILZFAIL, ZFail);
+    RS.SetRS(gvk::RS_STENCILFUNC, Func);
+    RS.SetRS(gvk::RS_STENCILMASK, Mask);
+    RS.SetRS(gvk::RS_STENCILWRITEMASK, WriteMask);
+    RS.SetRS(gvk::RS_STENCILFAIL, Fail);
+    RS.SetRS(gvk::RS_STENCILPASS, Pass);
+    RS.SetRS(gvk::RS_STENCILZFAIL, ZFail);
     //	Since we never really support different options for
     //	CW/CCW stencil use it to mimic DX9 behaviour for
     //	single-sided stencil
-    RS.SetRS(D3DRS_CCW_STENCILFUNC, Func);
-    RS.SetRS(D3DRS_CCW_STENCILFAIL, Fail);
-    RS.SetRS(D3DRS_CCW_STENCILPASS, Pass);
-    RS.SetRS(D3DRS_CCW_STENCILZFAIL, ZFail);
+    RS.SetRS(gvk::RS_CCW_STENCILFUNC, Func);
+    RS.SetRS(gvk::RS_CCW_STENCILFAIL, Fail);
+    RS.SetRS(gvk::RS_CCW_STENCILPASS, Pass);
+    RS.SetRS(gvk::RS_CCW_STENCILZFAIL, ZFail);
 }
 
-void CBlender_Compile::r_StencilRef(u32 Ref) { RS.SetRS(D3DRS_STENCILREF, Ref); }
-void CBlender_Compile::r_CullMode(D3DCULL Mode) { RS.SetRS(D3DRS_CULLMODE, (u32)Mode); }
+void CBlender_Compile::r_StencilRef(u32 Ref) { RS.SetRS(gvk::RS_STENCILREF, Ref); }
+void CBlender_Compile::r_CullMode(gvk::LegacyCull Mode) { RS.SetRS(gvk::RS_CULLMODE, (u32)Mode); }
 void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture, bool recursive /*= false*/)
 {
     if (ctable.dx9compatibility && !recursive)
@@ -101,62 +101,62 @@ u32 CBlender_Compile::r_dx11Sampler(LPCSTR ResourceName)
 
     //	init defaults here:
 
-    //	Use D3DTADDRESS_CLAMP,	D3DTEXF_POINT,			D3DTEXF_NONE,	D3DTEXF_POINT
+    //	Use gvk::TADDRESS_CLAMP,	gvk::TEXF_POINT,			gvk::TEXF_NONE,	gvk::TEXF_POINT
     if (0 == xr_strcmp(ResourceName, "smp_nofilter"))
     {
-        i_Address(stage, D3DTADDRESS_CLAMP);
-        i_Filter(stage, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
+        i_Address(stage, gvk::TADDRESS_CLAMP);
+        i_Filter(stage, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
     }
 
-    //	Use D3DTADDRESS_CLAMP,	D3DTEXF_LINEAR,			D3DTEXF_NONE,	D3DTEXF_LINEAR
+    //	Use gvk::TADDRESS_CLAMP,	gvk::TEXF_LINEAR,			gvk::TEXF_NONE,	gvk::TEXF_LINEAR
     else if (0 == xr_strcmp(ResourceName, "smp_rtlinear"))
     {
-        i_Address(stage, D3DTADDRESS_CLAMP);
-        i_Filter(stage, D3DTEXF_LINEAR, D3DTEXF_NONE, D3DTEXF_LINEAR);
+        i_Address(stage, gvk::TADDRESS_CLAMP);
+        i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
     }
 
-    //	Use	D3DTADDRESS_WRAP,	D3DTEXF_LINEAR,			D3DTEXF_LINEAR,	D3DTEXF_LINEAR
+    //	Use	gvk::TADDRESS_WRAP,	gvk::TEXF_LINEAR,			gvk::TEXF_LINEAR,	gvk::TEXF_LINEAR
     else if (0 == xr_strcmp(ResourceName, "smp_linear"))
     {
-        i_Address(stage, D3DTADDRESS_WRAP);
-        i_Filter(stage, D3DTEXF_LINEAR, D3DTEXF_LINEAR, D3DTEXF_LINEAR);
+        i_Address(stage, gvk::TADDRESS_WRAP);
+        i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR);
     }
 
-    //	Use D3DTADDRESS_WRAP,	D3DTEXF_ANISOTROPIC, 	D3DTEXF_LINEAR,	D3DTEXF_ANISOTROPIC
+    //	Use gvk::TADDRESS_WRAP,	gvk::TEXF_ANISOTROPIC, 	gvk::TEXF_LINEAR,	gvk::TEXF_ANISOTROPIC
     else if (0 == xr_strcmp(ResourceName, "smp_base"))
     {
-        i_Address(stage, D3DTADDRESS_WRAP);
+        i_Address(stage, gvk::TADDRESS_WRAP);
         i_dx11FilterAnizo(stage, TRUE);
-        // i_Filter(stage, D3DTEXF_LINEAR, D3DTEXF_LINEAR, D3DTEXF_LINEAR);
+        // i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR, gvk::TEXF_LINEAR);
     }
 
-    //	Use D3DTADDRESS_CLAMP,	D3DTEXF_LINEAR,			D3DTEXF_NONE,	D3DTEXF_LINEAR
+    //	Use gvk::TADDRESS_CLAMP,	gvk::TEXF_LINEAR,			gvk::TEXF_NONE,	gvk::TEXF_LINEAR
     else if (0 == xr_strcmp(ResourceName, "smp_material"))
     {
-        i_Address(stage, D3DTADDRESS_CLAMP);
-        i_Filter(stage, D3DTEXF_LINEAR, D3DTEXF_NONE, D3DTEXF_LINEAR);
-        RS.SetSAMP(stage, D3DSAMP_ADDRESSW, D3DTADDRESS_WRAP);
+        i_Address(stage, gvk::TADDRESS_CLAMP);
+        i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
+        RS.SetSAMP(stage, gvk::SAMP_ADDRESSW, gvk::TADDRESS_WRAP);
     }
 
     else if (0 == xr_strcmp(ResourceName, "smp_smap"))
     {
-        i_Address(stage, D3DTADDRESS_CLAMP);
-        i_Filter(stage, D3DTEXF_LINEAR, D3DTEXF_NONE, D3DTEXF_LINEAR);
+        i_Address(stage, gvk::TADDRESS_CLAMP);
+        i_Filter(stage, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
         RS.SetSAMP(stage, XRDX11SAMP_COMPARISONFILTER, TRUE);
-        RS.SetSAMP(stage, XRDX11SAMP_COMPARISONFUNC, (u32)D3D_COMPARISON_LESS_EQUAL);
+        RS.SetSAMP(stage, XRDX11SAMP_COMPARISONFUNC, (u32)gvk::COMPARISON_LESS_EQUAL);
     }
 
     else if (0 == xr_strcmp(ResourceName, "smp_jitter"))
     {
-        i_Address(stage, D3DTADDRESS_WRAP);
-        i_Filter(stage, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
+        i_Address(stage, gvk::TADDRESS_WRAP);
+        i_Filter(stage, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
     }
 
     return stage;
 }
 
 void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _gs, LPCSTR _ps, bool bFog, BOOL bZtest, BOOL bZwrite, BOOL bABlend,
-                              D3DBLEND abSRC, D3DBLEND abDST, BOOL aTest, u32 aRef)
+                              gvk::LegacyBlend abSRC, gvk::LegacyBlend abDST, BOOL aTest, u32 aRef)
 {
     RS.Invalidate();
     ctable.clear();
@@ -174,7 +174,7 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _gs, LPCSTR _ps, bool bFog, BOO
     SPS* ps = RImplementation.Resources->_CreatePS(_ps);
     u32 flags = 0;
     if (ps->constants.dx9compatibility)
-        flags |= D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+        flags |= gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
     SVS* vs = RImplementation.Resources->_CreateVS(_vs, flags);
     SGS* gs = RImplementation.Resources->_CreateGS(_gs);
     dest.ps = ps;
@@ -191,13 +191,13 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _gs, LPCSTR _ps, bool bFog, BOO
     // Last Stage - disable
     if (0 == xr_stricmp(_ps, "null"))
     {
-        RS.SetTSS(0, D3DTSS_COLOROP, D3DTOP_DISABLE);
-        RS.SetTSS(0, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+        RS.SetTSS(0, gvk::TSS_COLOROP, gvk::TOP_DISABLE);
+        RS.SetTSS(0, gvk::TSS_ALPHAOP, gvk::TOP_DISABLE);
     }
 }
 
 void CBlender_Compile::r_TessPass(LPCSTR vs, LPCSTR hs, LPCSTR ds, LPCSTR gs, LPCSTR ps, bool bFog, BOOL bZtest,
-    BOOL bZwrite, BOOL bABlend, D3DBLEND abSRC, D3DBLEND abDST, BOOL aTest, u32 aRef)
+    BOOL bZwrite, BOOL bABlend, gvk::LegacyBlend abSRC, gvk::LegacyBlend abDST, BOOL aTest, u32 aRef)
 {
     r_Pass(vs, gs, ps, bFog, bZtest, bZwrite, bABlend, abSRC, abDST, aTest, aRef);
 

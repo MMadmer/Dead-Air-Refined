@@ -271,7 +271,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                         // One stored copy drawn dwBatch times instead of dwBatch baked
                         // copies: the shader takes the matrix index from SV_InstanceID.
                         u32 dwCNT_verts = dwBatch * Object.number_vertices;
-                        cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, vOffset, 0,
+                        cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, vOffset, 0,
                             Object.number_vertices, iOffset, Object.number_indices / 3, dwBatch);
                         cmd_list.stat.r.s_details.add(dwCNT_verts);
 
@@ -294,7 +294,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                 if (collectStats)
                     RImplementation.BasicStats.DetailCount += dwBatch;
                 u32 dwCNT_verts = dwBatch * Object.number_vertices;
-                cmd_list.RenderInstanced(D3DPT_TRIANGLELIST, vOffset, 0,
+                cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, vOffset, 0,
                     Object.number_vertices, iOffset, Object.number_indices / 3, dwBatch);
                 cmd_list.stat.r.s_details.add(dwCNT_verts);
             }

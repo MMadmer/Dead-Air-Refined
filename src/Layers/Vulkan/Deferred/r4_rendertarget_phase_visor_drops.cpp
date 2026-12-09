@@ -15,7 +15,7 @@ namespace xray::render::RENDER_NAMESPACE
 // to nothing else.
 static float g_visor_acc = 0.f; // fixed-step accumulator
 static u32 g_visor_step = 0; // steps since the target was primed; the spawn hash's clock
-static ID3DTexture2D* g_visor_primed = nullptr; // the surface the clear below was applied to
+static gvk::Texture2D* g_visor_primed = nullptr; // the surface the clear below was applied to
 // Where the eye was last frame, so the air the visor is travelling through can be worked out.
 // Differenced here rather than asked of the game: the camera is what the glass is attached to,
 // and the renderer already has it.
@@ -236,7 +236,7 @@ void CRenderTarget::phase_visor_drops()
 
     for (int s = 0; s < steps; ++s)
     {
-        u_setrt(RCache, rt_VisorDropsTmp, nullptr, nullptr, (ID3DDepthStencilView*)nullptr);
+        u_setrt(RCache, rt_VisorDropsTmp, nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
         // u_setrt binds the target and leaves the viewport alone, and this one is not screen
         // sized: without this the quad rasterizes at screen size and only a corner of it lands.
         RCache.SetViewport({ 0.f, 0.f, rt_w, rt_h, 0.f, 1.f });
@@ -265,7 +265,7 @@ void CRenderTarget::phase_visor_drops()
         RCache.set_c("da_visor_wipe", wiping ? wipe_prev : -1.f, wipe_now, wipe_dir, env.visor.qa_blob);
         wipe_prev = wipe_now;
         RCache.set_c("da_visor_dim", 1.f / rt_w, 1.f / rt_h, rt_w, rt_h);
-        RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
         RCache.set_RT(nullptr, 0);
         // The step just drawn becomes the state every reader binds, under the one name.
@@ -317,13 +317,13 @@ void da_visor_drops_stats()
         return;
     }
     const ref_rt& rt = RImplementation.Target->rt_VisorDrops;
-    D3D11_TEXTURE2D_DESC desc;
+    gvk::Texture2DDesc desc;
     rt->pSurface->GetDesc(&desc);
-    desc.Usage = D3D11_USAGE_STAGING;
+    desc.Usage = gvk::USAGE_STAGING;
     desc.BindFlags = 0;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     desc.MiscFlags = 0;
-    ID3D11Texture2D* staging = nullptr;
+    gvk::Texture2D* staging = nullptr;
     if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &staging)) || !staging)
     {
         Msg("* [visor] no staging copy");
@@ -331,8 +331,8 @@ void da_visor_drops_stats()
     }
     auto* ctx = HW.get_context(RCache.context_id);
     ctx->CopyResource(staging, rt->pSurface);
-    D3D11_MAPPED_SUBRESOURCE mapped;
-    if (SUCCEEDED(ctx->Map(staging, 0, D3D11_MAP_READ, 0, &mapped)))
+    gvk::MappedSubresource mapped;
+    if (SUCCEEDED(ctx->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
     {
         double sum = 0.0, film = 0.0;
         float max_h = 0.f, max_v = 0.f, max_film = 0.f;

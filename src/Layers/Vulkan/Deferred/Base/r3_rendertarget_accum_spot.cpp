@@ -200,7 +200,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
             //	Transform frustum to clip space
             Fmatrix PlaneTransform;
             PlaneTransform.transpose(Device.mInvFullTransform);
-            // HW.pDevice->SetRenderState(D3DRS_CLIPPLANEENABLE, 0x3F);
+            // HW.pDevice->SetRenderState(gvk::RS_CLIPPLANEENABLE, 0x3F);
 
             for (int i = 0; i < 6; ++i)
             {
@@ -225,7 +225,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
             //	Transform frustum to clip space
             Fmatrix PlaneTransform;
             PlaneTransform.transpose(Device.mInvFullTransform);
-            HW.pDevice->SetRenderState(D3DRS_CLIPPLANEENABLE, 0x3F);
+            HW.pDevice->SetRenderState(gvk::RS_CLIPPLANEENABLE, 0x3F);
 
             for ( int i=0; i<6; ++i)
             {
@@ -251,16 +251,16 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
         //#			define FOURCC_GET4  MAKEFOURCC('G','E','T','4')
-        //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET4 );
+        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET4 );
         //		}
 
-        cmd_list.set_ColorWriteEnable(D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+        cmd_list.set_ColorWriteEnable(gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN | gvk::COLORWRITEENABLE_BLUE);
 
         cmd_list.set_Geometry(g_accum_volumetric);
         //	Igor: no need to do it per sub-sample. Plain AA will go just fine.
         {
             da_vrs_scope vrs(cmd_list, VrsPass::LightsVolumetric);
-            cmd_list.Render(D3DPT_TRIANGLELIST, 0, 0, VOLUMETRIC_SLICES * 4, 0, VOLUMETRIC_SLICES * 2);
+            cmd_list.Render(gvk::PT_TRIANGLELIST, 0, 0, VOLUMETRIC_SLICES * 4, 0, VOLUMETRIC_SLICES * 2);
         }
 
         cmd_list.set_ColorWriteEnable();
@@ -269,7 +269,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         //		if (RImplementation.o.HW_smap_FETCH4)	{
         //. we hacked the shader to force smap on S0
         //#			define FOURCC_GET1  MAKEFOURCC('G','E','T','1')
-        //			HW.pDevice->SetSamplerState	( 0, D3DSAMP_MIPMAPLODBIAS, FOURCC_GET1 );
+        //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
         //		}
 
         //	Restore clip planes

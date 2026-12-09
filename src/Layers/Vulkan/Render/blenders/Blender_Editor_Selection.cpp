@@ -40,13 +40,13 @@ void CBlender_Editor_Selection::CompileForEditor(CBlender_Compile& C)
     C.PassBegin();
     {
         C.PassSET_ZB(true, false);
-        C.PassSET_Blend(true, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA, false, 0);
+        C.PassSET_Blend(true, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA, false, 0);
 
         // Stage0 - Base texture
         C.StageBegin();
-        C.StageSET_Address(D3DTADDRESS_CLAMP);
-        C.StageSET_Color(D3DTA_TFACTOR, D3DTOP_MODULATE, D3DTA_DIFFUSE);
-        C.StageSET_Alpha(D3DTA_TFACTOR, D3DTOP_MODULATE, D3DTA_DIFFUSE);
+        C.StageSET_Address(gvk::TADDRESS_CLAMP);
+        C.StageSET_Color(gvk::TA_TFACTOR, gvk::TOP_MODULATE, gvk::TA_DIFFUSE);
+        C.StageSET_Alpha(gvk::TA_TFACTOR, gvk::TOP_MODULATE, gvk::TA_DIFFUSE);
         C.Stage_Texture(oT_Name);
         C.Stage_Matrix(oT_xform, 0);
         C.Stage_Constant("$null");
@@ -71,7 +71,7 @@ void CBlender_Editor_Selection::Compile(CBlender_Compile& C)
 
         C.PassSET_LightFog(false, true);
         C.PassSET_ZB(true, false);
-        C.PassSET_ablend_mode(true, D3DBLEND_SRCALPHA, D3DBLEND_INVSRCALPHA);
+        C.PassSET_ablend_mode(true, gvk::LEGACY_BLEND_SRCALPHA, gvk::LEGACY_BLEND_INVSRCALPHA);
     }
     C.PassEnd();
 }

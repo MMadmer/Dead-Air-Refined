@@ -23,10 +23,10 @@ LPCSTR dx113DFluidRenderer::m_pResourceRTNames[RRT_NumRT] = {"rayDataTex", "rayD
 
 dx113DFluidRenderer::dx113DFluidRenderer() : m_bInited(false)
 {
-    RTFormats[RRT_RayDataTex] = D3DFMT_A32B32G32R32F;
-    RTFormats[RRT_RayDataTexSmall] = D3DFMT_A32B32G32R32F;
-    RTFormats[RRT_RayCastTex] = D3DFMT_A32B32G32R32F;
-    RTFormats[RRT_EdgeTex] = D3DFMT_R32F;
+    RTFormats[RRT_RayDataTex] = gvk::FMT_A32B32G32R32F;
+    RTFormats[RRT_RayDataTexSmall] = gvk::FMT_A32B32G32R32F;
+    RTFormats[RRT_RayCastTex] = gvk::FMT_A32B32G32R32F;
+    RTFormats[RRT_EdgeTex] = gvk::FMT_R32F;
 }
 
 dx113DFluidRenderer::~dx113DFluidRenderer() { Destroy(); }
@@ -156,8 +156,8 @@ void dx113DFluidRenderer::CreateGridBox()
     m_pGridBoxIndexBuffer.Unmap(true);
 
     // Define the input layout
-    static D3DVERTEXELEMENT9 layout[] = {
-        {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0}, D3DDECL_END()};
+    static gvk::VertexElement layout[] = {
+        {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
 
     // Create the input layout
     m_GeomGridBox.create(layout, m_pGridBoxVertexBuffer, m_pGridBoxIndexBuffer);
@@ -166,8 +166,8 @@ void dx113DFluidRenderer::CreateGridBox()
 void dx113DFluidRenderer::CreateScreenQuad()
 {
     // Create our quad input layout
-    static D3DVERTEXELEMENT9 quadlayout[] = {
-        {0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0}, D3DDECL_END()};
+    static gvk::VertexElement quadlayout[] = {
+        {0, 0, gvk::DECLTYPE_FLOAT3, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
 
     // Create a screen quad for all render to texture operations
     VsInput svQuad[4]
@@ -193,25 +193,25 @@ void dx113DFluidRenderer::CreateJitterTexture()
         data[i] = (unsigned char)(rand() / float(RAND_MAX) * 256);
     }
 
-    D3D_TEXTURE2D_DESC desc;
+    gvk::Texture2DDesc desc;
     desc.Width = 256;
     desc.Height = 256;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8_UNORM;
+    desc.Format = gvk::FORMAT_R8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.SampleDesc.Quality = 0;
-    desc.Usage = D3D_USAGE_DEFAULT;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
 
     desc.CPUAccessFlags = 0;
     desc.MiscFlags = 0;
 
-    D3D_SUBRESOURCE_DATA dataDesc;
+    gvk::SubresourceData dataDesc;
     dataDesc.pSysMem = data;
     dataDesc.SysMemPitch = 256;
 
-    ID3DTexture2D* NoiseTexture = nullptr;
+    gvk::Texture2D* NoiseTexture = nullptr;
 
     CHK_DX(HW.pDevice->CreateTexture2D(&desc, &dataDesc, &NoiseTexture));
 
@@ -253,21 +253,21 @@ void dx113DFluidRenderer::CreateHHGGTexture()
     //	Max value is +1
     PackedVector::XMConvertFloatToHalfStream(converted, sizeof(PackedVector::HALF), data, sizeof(float), std::size(data));
 
-    D3D_TEXTURE1D_DESC desc;
+    gvk::Texture1DDesc desc;
     desc.Width = iNumSamples;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
-    desc.Usage = D3D_USAGE_DEFAULT;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+    desc.Format = gvk::FORMAT_R16G16B16A16_FLOAT;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
     desc.CPUAccessFlags = 0;
     desc.MiscFlags = 0;
 
-    D3D_SUBRESOURCE_DATA dataDesc;
+    gvk::SubresourceData dataDesc;
     dataDesc.pSysMem = converted;
     dataDesc.SysMemPitch = sizeof(converted);
 
-    ID3DTexture1D* HHGGTexture = nullptr;
+    gvk::Texture1D* HHGGTexture = nullptr;
 
     CHK_DX(HW.pDevice->CreateTexture1D(&desc, &dataDesc, &HHGGTexture));
 
@@ -470,13 +470,13 @@ void dx113DFluidRenderer::ComputeEdgeTexture(const dx113DFluidData &FluidData)
 void dx113DFluidRenderer::DrawScreenQuad()
 {
     RCache.set_Geometry(m_GeomQuadVertex);
-    RCache.Render(D3DPT_TRIANGLESTRIP, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLESTRIP, 0, 2);
 }
 
 void dx113DFluidRenderer::DrawBox()
 {
     RCache.set_Geometry(m_GeomGridBox);
-    RCache.Render(D3DPT_TRIANGLELIST, 0, 0, m_iGridBoxVertNum, 0, m_iGridBoxFaceNum);
+    RCache.Render(gvk::PT_TRIANGLELIST, 0, 0, m_iGridBoxVertNum, 0, m_iGridBoxFaceNum);
 }
 
 void dx113DFluidRenderer::CalculateLighting(const dx113DFluidData& FluidData, FogLighting& LightData)

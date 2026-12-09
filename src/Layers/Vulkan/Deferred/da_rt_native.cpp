@@ -23,7 +23,7 @@ struct DaRtSizeQuery
 
 namespace
 {
-ID3D11Buffer* native(const DaRtBuffer* b) { return reinterpret_cast<ID3D11Buffer*>(const_cast<DaRtBuffer*>(b)); }
+gvk::Buffer* native(const DaRtBuffer* b) { return reinterpret_cast<gvk::Buffer*>(const_cast<DaRtBuffer*>(b)); }
 xrvk::Accel* native(const DaRtAccel* a) { return reinterpret_cast<xrvk::Accel*>(const_cast<DaRtAccel*>(a)); }
 
 void triangles_of(const DaRtTriangles* geometry, u32 count, xr_vector<xrvk::AccelTriangles>& out)
@@ -59,7 +59,7 @@ bool da_rt_sizes(const DaRtTriangles* geometry, u32 count, u32 flags, DaRtSizes&
 
 DaRtBuffer* da_rt_buffer_create(u64 size, pcstr name)
 {
-    ID3D11Buffer* buffer = nullptr;
+    gvk::Buffer* buffer = nullptr;
     if (FAILED(xrvk::CreateRtBuffer(HW.pDevice, size, nullptr, name, &buffer)))
         return nullptr;
     return reinterpret_cast<DaRtBuffer*>(buffer);
@@ -96,9 +96,9 @@ DaRtAddress da_rt_address(const DaRtAccel* accel)
     return xrvk::AccelAddress(native(accel));
 }
 
-ID3D11ShaderResourceView* da_rt_accel_view(DaRtAccel* accel)
+gvk::ShaderResourceView* da_rt_accel_view(DaRtAccel* accel)
 {
-    ID3D11ShaderResourceView* view = nullptr;
+    gvk::ShaderResourceView* view = nullptr;
     if (!accel || FAILED(xrvk::CreateAccelView(native(accel), &view)))
         return nullptr;
     return view;
@@ -151,7 +151,7 @@ bool da_rt_read_sizes(DaRtSizeQuery* query, u64* sizes, u32 count)
     return xrvk::ReadCompactedSizes(query->query, sizes, count);
 }
 
-DaRtAddress da_rt_engine_address(ID3D11Buffer* buffer, bool* tracked)
+DaRtAddress da_rt_engine_address(gvk::Buffer* buffer, bool* tracked)
 {
     if (tracked)
         *tracked = false;
@@ -166,12 +166,12 @@ u32 da_rt_bindless_alloc(u32 count)
     return index == xrvk::kBindlessInvalid ? da_rt_bindless_invalid : index;
 }
 
-void da_rt_bindless_texture(u32 index, ID3D11ShaderResourceView* view)
+void da_rt_bindless_texture(u32 index, gvk::ShaderResourceView* view)
 {
     xrvk::WriteBindless(HW.pDevice, index, view);
 }
 
-void da_rt_bindless_buffer(u32 index, ID3D11Buffer* buffer)
+void da_rt_bindless_buffer(u32 index, gvk::Buffer* buffer)
 {
     xrvk::WriteBindlessBuffer(HW.pDevice, index, buffer);
 }
@@ -199,7 +199,7 @@ bool da_rt_video_memory(u64& budget, u64& usage)
 
 void da_rt_flush_wait()
 {
-    ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
+    gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
     xrvk::Flush(context, true);
 }
 
@@ -210,7 +210,7 @@ DaRtBuffer* DaRtSection::upload_buffer(const void* data, u64 size, pcstr name)
     if (!m_open || !size)
         return nullptr;
     // Filled through the layer's creation uploads, which the next submission waits for.
-    ID3D11Buffer* buffer = nullptr;
+    gvk::Buffer* buffer = nullptr;
     if (FAILED(xrvk::CreateRtBuffer(HW.pDevice, size, data, name, &buffer)))
         return nullptr;
     return reinterpret_cast<DaRtBuffer*>(buffer);
@@ -281,7 +281,7 @@ void DaRtSection::copy_sizes(DaRtSizeQuery* query, u32 count)
     xrvk::WriteCompactedSizes(m_context, query->query, query->built.data(), 0, count);
 }
 
-void DaRtSection::require_read(ID3D11Resource* const* resources, u32 count)
+void DaRtSection::require_read(gvk::Resource* const* resources, u32 count)
 {
     if (!m_open || !resources || !count)
         return;

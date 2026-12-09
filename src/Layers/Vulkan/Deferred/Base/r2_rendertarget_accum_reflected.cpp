@@ -64,20 +64,20 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
 
         if (!RImplementation.o.msaa)
         {
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
             draw_volume(cmd_list, L);
         }
         else // checked Holger
         {
             // per pixel
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x81, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0x00);
             draw_volume(cmd_list, L);
 
             // per sample
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Shader(s_accum_reflected_msaa[0]);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0x00);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
                 if (bIntersect)
                     cmd_list.set_CullMode(CULL_CW); // back
                 else
@@ -89,7 +89,7 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
                 for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
                 {
                     cmd_list.set_Shader(s_accum_reflected_msaa[i]);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0x00);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
                     if (bIntersect)
                         cmd_list.set_CullMode(CULL_CW); // back
                     else
@@ -111,19 +111,19 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
         if (!RImplementation.o.msaa)
         {
             // per pixel
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
             draw_volume(cmd_list, L);
         }
         else // checked holger
         {
             // per pixel
-            cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x01, 0x81, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x01, 0x81, 0x00);
             draw_volume(cmd_list, L);
             // per sample
             if (RImplementation.o.msaa_opt)
             {
                 cmd_list.set_Element(s_accum_mask_msaa[0]->E[SE_MASK_ACCUM_VOL]);
-                cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0x00);
+                cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
                 draw_volume(cmd_list, L);
             }
             else // checked holger
@@ -131,13 +131,13 @@ void CRenderTarget::accum_reflected(CBackend& cmd_list, light* L)
                 for (u32 i = 0; i < RImplementation.o.msaa_samples; ++i)
                 {
                     cmd_list.set_Element(s_accum_mask_msaa[i]->E[SE_MASK_ACCUM_VOL]);
-                    cmd_list.set_Stencil(TRUE, D3DCMP_EQUAL, 0x81, 0x81, 0x00);
+                    cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, 0x81, 0x81, 0x00);
                     cmd_list.StateManager.SetSampleMask(u32(1) << i);
                     draw_volume(cmd_list, L);
                 }
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
-            cmd_list.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00);
+            cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);
         }
     }
 

@@ -22,13 +22,13 @@ void CRenderTarget::mark_msaa_edges()
     u_setrt(RCache, nullptr, nullptr, nullptr, rt_MSAADepth);
     RCache.set_Element(s_mark_msaa_edges->E[0]);
     RCache.set_Geometry(g_combine_2UV);
-    RCache.set_Stencil(TRUE, D3DCMP_ALWAYS, 0x80, 0xFF, 0x80,
-        D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+    RCache.set_Stencil(TRUE, gvk::CMP_ALWAYS, 0x80, 0xFF, 0x80,
+        gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
     RCache.set_ColorWriteEnable(FALSE);
-    RCache.set_ZFunc(D3DCMP_ALWAYS);
+    RCache.set_ZFunc(gvk::CMP_ALWAYS);
     RCache.set_Z(FALSE);
-    RCache.set_CullMode(D3DCULL_NONE);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.set_CullMode(gvk::LEGACY_CULL_NONE);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     RCache.set_ColorWriteEnable();
 }
 } // namespace xray::render::RENDER_NAMESPACE

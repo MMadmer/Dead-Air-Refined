@@ -87,7 +87,7 @@ void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode 
     }
 
     cmd_list.set_Geometry(g_combine);
-    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 
 // 2D texgen (texture adjustment matrix)
@@ -277,18 +277,18 @@ CRenderTarget::CRenderTarget()
         // An upscaler reads the scene depth while the base depth is written from it, so the two are
         // separate targets then even at a 1:1 ratio.
         if (options.msaa)
-            rt_MSAADepth.create(r2_RT_MSAAdepth, w, h, D3DFMT_D24S8, SampleCount);
+            rt_MSAADepth.create(r2_RT_MSAAdepth, w, h, gvk::FMT_D24S8, SampleCount);
         else if (upscale)
             rt_MSAADepth.create(r2_RT_MSAAdepth, w, h, HW.Caps.fDepth, 1);
         else
             rt_MSAADepth = rt_Base_Depth;
         rt_Render_Depth = options.msaa ? rt_Base_Depth : rt_MSAADepth;
 
-        rt_Position.create(r2_RT_P, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+        rt_Position.create(r2_RT_P, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
         // Scene-grab target for water SSLR ("$user$ssr", bound to s_image by effects_water.s).
         // ALWAYS single-sampled: with MSAA off the lit frame is CopyResource'd into it, with
         // MSAA on it is ResolveSubresource'd - both require a non-MSAA destination.
-        rt_SSR.create(r2_RT_SSR, w, h, D3DFMT_A8R8G8B8, 1);
+        rt_SSR.create(r2_RT_SSR, w, h, gvk::FMT_A8R8G8B8, 1);
         // The baked water map is the answer to "is there water at this XZ, at what height, over
         // what bed, how far is the bank" that the surface, the underwater pass, the caustics and
         // the ripple boundaries all need. It is NOT a render target - nothing draws into it - so
@@ -306,9 +306,9 @@ CRenderTarget::CRenderTarget()
             // buffers the spectral solver ping-pongs through (da_ripple_fft.h). All three 32-bit:
             // an FFT in half precision is noise after a few hundred steps, and the readers filter
             // this format fine on feature level 11. The scratch pair is written by compute.
-            rt_WaterRipple.create(r2_RT_water_ripple "0", ripple_dim, ripple_dim, D3DFMT_G32R32F, 1);
-            rt_WaterRippleFFT[0].create(r2_RT_water_ripple_fft "a", ripple_dim, ripple_dim, D3DFMT_G32R32F, 1, { CRT::CreateUAV });
-            rt_WaterRippleFFT[1].create(r2_RT_water_ripple_fft "b", ripple_dim, ripple_dim, D3DFMT_G32R32F, 1, { CRT::CreateUAV });
+            rt_WaterRipple.create(r2_RT_water_ripple "0", ripple_dim, ripple_dim, gvk::FMT_G32R32F, 1);
+            rt_WaterRippleFFT[0].create(r2_RT_water_ripple_fft "a", ripple_dim, ripple_dim, gvk::FMT_G32R32F, 1, { CRT::CreateUAV });
+            rt_WaterRippleFFT[1].create(r2_RT_water_ripple_fft "b", ripple_dim, ripple_dim, gvk::FMT_G32R32F, 1, { CRT::CreateUAV });
             // A fresh target holds whatever the allocator left in it: one texel that decodes to
             // a NaN spreads over the whole field within a step of the solver. The sim primes
             // them as well; this covers the frames before it runs.
@@ -332,8 +332,8 @@ CRenderTarget::CRenderTarget()
         if (visor_w)
         {
             const u32 visor_h = std::max(8u, (visor_w * h + w / 2) / w) & ~3u;
-            rt_VisorDrops.create(r2_RT_visor_drops "0", visor_w, visor_h, D3DFMT_A16B16G16R16F, 1);
-            rt_VisorDropsTmp.create(r2_RT_visor_drops "n", visor_w, visor_h, D3DFMT_A16B16G16R16F, 1);
+            rt_VisorDrops.create(r2_RT_visor_drops "0", visor_w, visor_h, gvk::FMT_A16B16G16R16F, 1);
+            rt_VisorDropsTmp.create(r2_RT_visor_drops "n", visor_w, visor_h, gvk::FMT_A16B16G16R16F, 1);
             RCache.ClearRT(rt_VisorDrops, {});
             RCache.ClearRT(rt_VisorDropsTmp, {});
             ps_r__visor_drops_active = int(visor_w);
@@ -341,14 +341,14 @@ CRenderTarget::CRenderTarget()
         else
             ps_r__visor_drops_active = 0;
         if (!options.gbuffer_opt)
-            rt_Normal.create(r2_RT_N, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+            rt_Normal.create(r2_RT_N, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
 
         // select albedo & accum
         if (options.mrtmixdepth)
         {
             // NV50
-            rt_Color.create(r2_RT_albedo, w, h, D3DFMT_A8R8G8B8, SampleCount);
-            rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+            rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, SampleCount);
+            rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
         }
         else
         {
@@ -359,30 +359,30 @@ CRenderTarget::CRenderTarget()
                 if (!options.gbuffer_opt)
                 {
                     rt_Color.create(
-                        r2_RT_albedo, w, h, D3DFMT_A16B16G16R16F, SampleCount); // expand to full
-                    rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+                        r2_RT_albedo, w, h, gvk::FMT_A16B16G16R16F, SampleCount); // expand to full
+                    rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
                 }
                 else
                 {
                     rt_Color.create(
-                        r2_RT_albedo, w, h, D3DFMT_A8R8G8B8, SampleCount); // expand to full
-                    rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+                        r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, SampleCount); // expand to full
+                    rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
                 }
             }
             else
             {
                 // R4xx, no-fp-blend,-> albedo_wo
                 VERIFY(options.albedo_wo);
-                rt_Color.create(r2_RT_albedo, w, h, D3DFMT_A8R8G8B8, SampleCount); // normal
-                rt_Accumulator.create(r2_RT_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount);
-                rt_Accumulator_temp.create(r2_RT_accum_temp, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+                rt_Color.create(r2_RT_albedo, w, h, gvk::FMT_A8R8G8B8, SampleCount); // normal
+                rt_Accumulator.create(r2_RT_accum, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
+                rt_Accumulator_temp.create(r2_RT_accum_temp, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
             }
         }
 
         // generic(LDR) RTs
-        rt_Generic_0.create(r2_RT_generic0, w, h, D3DFMT_A8R8G8B8, 1);
-        rt_Generic_1.create(r2_RT_generic1, w, h, D3DFMT_A8R8G8B8, 1);
-        rt_Generic.create(r2_RT_generic, w, h, D3DFMT_A8R8G8B8, 1);
+        rt_Generic_0.create(r2_RT_generic0, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_Generic_1.create(r2_RT_generic1, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_Generic.create(r2_RT_generic, w, h, gvk::FMT_A8R8G8B8, 1);
         // 3D PDA UI target is created LAZILY in BeforeWorldRender on first demand: a full
         // device-size RGBA8 (~14.7 MB at 1440p) that only 3D-PDA-capable installs ever
         // sample must not tax everyone else. Full device size on purpose - the UI canvas,
@@ -390,19 +390,19 @@ CRenderTarget::CRenderTarget()
         // Device.dwWidth/dwHeight (see the pda-3d port plan).
         // The cloud deck field: 512 texels over a 6 km square is ~12 m per texel, which is
         // finer than any cloud edge the field produces. One megabyte.
-        rt_cloud_map.create(r2_RT_cloud_map, 1024, 1024, D3DFMT_A8R8G8B8, 1);
+        rt_cloud_map.create(r2_RT_cloud_map, 1024, 1024, gvk::FMT_A8R8G8B8, 1);
         // Same format as the base depth so CopyResource works; the light accumulation reads
         // it to tell first-person pixels apart (see da_hud_light.h).
         if (!options.msaa)
             rt_depth_copy.create(r2_RT_depth_copy, w, h, HW.Caps.fDepth, 1);
-        rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, D3DFMT_A8R8G8B8, 1);
-        rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, D3DFMT_A8R8G8B8, 1);
-        rt_SunShaftsPass0.create(r2_RT_SunShaftsPass0, w, h, D3DFMT_A8R8G8B8, 1);
+        rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_SunShaftsPass0.create(r2_RT_SunShaftsPass0, w, h, gvk::FMT_A8R8G8B8, 1);
         // SMAA working targets. RGBA8 like the donor's R2 flavour: edge mask lives in RG,
         // blend weights use all four channels. Always single-sampled - the pass reads and
         // writes the already-resolved LDR frame.
-        rt_smaa_edges.create(r2_RT_smaa_edges, w, h, D3DFMT_A8R8G8B8, 1);
-        rt_smaa_blend.create(r2_RT_smaa_blend, w, h, D3DFMT_A8R8G8B8, 1);
+        rt_smaa_edges.create(r2_RT_smaa_edges, w, h, gvk::FMT_A8R8G8B8, 1);
+        rt_smaa_blend.create(r2_RT_smaa_blend, w, h, gvk::FMT_A8R8G8B8, 1);
         // Camera-TAA history pair, 10-bit: with the 0.12 update gain of the resolve an 8-bit
         // history rounds away every correction under ~4/255 and never converges back to the
         // sharp frame once the camera stops. The resolve writes rt_taa_resolve as its second
@@ -410,28 +410,28 @@ CRenderTarget::CRenderTarget()
         // The pass reads the deferred position as a plain 2D surface, so not under MSAA.
         if (!RImplementation.o.msaa)
         {
-            rt_taa_history.create(r2_RT_taa_history, w, h, D3DFMT_A2B10G10R10, 1);
-            rt_taa_resolve.create(r2_RT_taa_resolve, w, h, D3DFMT_A2B10G10R10, 1);
+            rt_taa_history.create(r2_RT_taa_history, w, h, gvk::FMT_A2B10G10R10, 1);
+            rt_taa_resolve.create(r2_RT_taa_resolve, w, h, gvk::FMT_A2B10G10R10, 1);
         }
         // The reactive mask at render size: the upscalers read it, and native TAA too (the pixels the
         // forward passes painted over the opaque scene take the current frame's weight).
         if (upscale || !RImplementation.o.msaa)
         {
             // Streamline's Vulkan side has no R8_UNORM among the formats it describes images by.
-            rt_Reactive.create(r2_RT_reactive, w, h, D3DFMT_R16F, 1);
+            rt_Reactive.create(r2_RT_reactive, w, h, gvk::FMT_R16F, 1);
         }
         // The upscale slot (da_upscaler.h): the upscaler's output, and the display-size frame combine_2
         // and the flares draw into for phase_pp.
         if (upscale)
         {
-            rt_Upscaled.create(r2_RT_upscaled, dw, dh, D3DFMT_A16B16G16R16F, 1, { CRT::CreateUAV });
-            rt_PostDisplay.create(r2_RT_post_display, dw, dh, D3DFMT_A8R8G8B8, 1);
+            rt_Upscaled.create(r2_RT_upscaled, dw, dh, gvk::FMT_A16B16G16R16F, 1, { CRT::CreateUAV });
+            rt_PostDisplay.create(r2_RT_post_display, dw, dh, gvk::FMT_A8R8G8B8, 1);
         }
         // The motion vectors: MRT 2 of the packed G-buffer on the frames that want them (see
         // phase_scene_begin), read by TAA, the upscalers and frame generation. The unpacked
         // layout has no free slot and MSAA has no temporal filter, so neither gets one.
         if (!options.msaa && options.gbuffer_opt)
-            rt_Velocity.create(r2_RT_velocity, w, h, D3DFMT_G16R16F, 1);
+            rt_Velocity.create(r2_RT_velocity, w, h, gvk::FMT_G16R16F, 1);
         t_velocity.create(r2_RT_velocity);
 
         // The DirectX 12 features' targets, which read the velocity target.
@@ -445,14 +445,14 @@ CRenderTarget::CRenderTarget()
         }
         else
         {
-            rt_Generic_0_r.create(r2_RT_generic0_r, w, h, D3DFMT_A8R8G8B8, SampleCount);
-            rt_Generic_1_r.create(r2_RT_generic1_r, w, h, D3DFMT_A8R8G8B8, SampleCount);
+            rt_Generic_0_r.create(r2_RT_generic0_r, w, h, gvk::FMT_A8R8G8B8, SampleCount);
+            rt_Generic_1_r.create(r2_RT_generic1_r, w, h, gvk::FMT_A8R8G8B8, SampleCount);
         }
         //	Igor: for volumetric lights
-        // rt_Generic_2.create			(r2_RT_generic2,w,h,D3DFMT_A8R8G8B8		);
+        // rt_Generic_2.create			(r2_RT_generic2,w,h,gvk::FMT_A8R8G8B8		);
         //	temp: for higher quality blends
         if (options.advancedpp)
-            rt_Generic_2.create(r2_RT_generic2, w, h, D3DFMT_A16B16G16R16F, SampleCount);
+            rt_Generic_2.create(r2_RT_generic2, w, h, gvk::FMT_A16B16G16R16F, SampleCount);
     }
 
     // OCCLUSION
@@ -466,8 +466,8 @@ CRenderTarget::CRenderTarget()
     {
         const u32 smapsize = options.smapsize;
 
-        D3DFORMAT depth_format = D3DFMT_D24X8;
-        D3DFORMAT surf_format = D3DFMT_R32F;
+        gvk::LegacyFormat depth_format = gvk::FMT_D24X8;
+        gvk::LegacyFormat surf_format = gvk::FMT_R32F;
 
         Flags32 flags{};
         if (!options.HW_smap)
@@ -477,17 +477,17 @@ CRenderTarget::CRenderTarget()
         }
         else
         {
-            depth_format = (D3DFORMAT)options.HW_smap_FORMAT;
+            depth_format = (gvk::LegacyFormat)options.HW_smap_FORMAT;
             if (options.nullrt) // use nullrt if possible
-                surf_format = (D3DFORMAT)MAKEFOURCC('N', 'U', 'L', 'L');
+                surf_format = (gvk::LegacyFormat)MAKEFOURCC('N', 'U', 'L', 'L');
             else
-                surf_format = D3DFMT_R5G6B5;
+                surf_format = gvk::FMT_R5G6B5;
         }
 
         // We only need to create rt_smap_surf on DX9, on DX10+ it's always a NULL render target
         // TODO: OGL: Don't create a color buffer for the shadow map.
 
-        // Create D3DFMT_D24X8 depth-stencil surface if HW smap is not supported,
+        // Create gvk::FMT_D24X8 depth-stencil surface if HW smap is not supported,
         // otherwise - create texture with specified HW_smap_FORMAT
         const auto num_slices = RImplementation.o.support_rt_arrays ? R__NUM_SUN_CASCADES : 1;
         rt_smap_depth.create(r2_RT_smap_depth, smapsize, smapsize, depth_format, 1, num_slices, flags);
@@ -523,7 +523,7 @@ CRenderTarget::CRenderTarget()
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
         if (options.minmax_sm)
         {
-            rt_smap_depth_minmax.create(r2_RT_smap_depth_minmax, smapsize / 4, smapsize / 4, D3DFMT_R32F);
+            rt_smap_depth_minmax.create(r2_RT_smap_depth_minmax, smapsize / 4, smapsize / 4, gvk::FMT_R32F);
             CBlender_createminmax b_create_minmax;
             s_create_minmax_sm.create(&b_create_minmax, "null");
         }
@@ -620,15 +620,15 @@ CRenderTarget::CRenderTarget()
     // POINT (the volumes: the light volumes draw them on DirectX 11, 12 and Vulkan, da_light_volumes.cpp)
     {
         accum_point_geom_create();
-        g_accum_point.create(D3DFVF_XYZ, g_accum_point_vb, g_accum_point_ib);
+        g_accum_point.create(gvk::FVF_XYZ, g_accum_point_vb, g_accum_point_ib);
         accum_omnip_geom_create();
-        g_accum_omnipart.create(D3DFVF_XYZ, g_accum_omnip_vb, g_accum_omnip_ib);
+        g_accum_omnipart.create(gvk::FVF_XYZ, g_accum_omnip_vb, g_accum_omnip_ib);
     }
 
     // SPOT
     {
         accum_spot_geom_create();
-        g_accum_spot.create(D3DFVF_XYZ, g_accum_spot_vb, g_accum_spot_ib);
+        g_accum_spot.create(gvk::FVF_XYZ, g_accum_spot_vb, g_accum_spot_ib);
     }
 
     // SPOT VOLUMETRIC
@@ -638,7 +638,7 @@ CRenderTarget::CRenderTarget()
         manually_assign_texture(s_accum_volume, "s_smap", smapTarget);
         s_accum_volume_unshadowed.create("accum_volumetric_unshadowed", "lights" DELIMITER "lights_spot01");
         accum_volumetric_geom_create();
-        g_accum_volumetric.create(D3DFVF_XYZ, g_accum_volumetric_vb, g_accum_volumetric_ib);
+        g_accum_volumetric.create(gvk::FVF_XYZ, g_accum_volumetric_vb, g_accum_volumetric_ib);
     }
 
     // REFLECTED
@@ -657,13 +657,13 @@ CRenderTarget::CRenderTarget()
 
     // BLOOM
     {
-        D3DFORMAT fmt = D3DFMT_A8R8G8B8; // D3DFMT_X8R8G8B8;
+        gvk::LegacyFormat fmt = gvk::FMT_A8R8G8B8; // gvk::FMT_X8R8G8B8;
         u32 w = BLOOM_size_X, h = BLOOM_size_Y;
-        constexpr u32 fvf_build = D3DFVF_XYZRHW | D3DFVF_TEX4 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE2(1) |
-            D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3);
-        constexpr u32 fvf_filter = (u32)D3DFVF_XYZRHW | D3DFVF_TEX8 | D3DFVF_TEXCOORDSIZE4(0) | D3DFVF_TEXCOORDSIZE4(1) |
-            D3DFVF_TEXCOORDSIZE4(2) | D3DFVF_TEXCOORDSIZE4(3) | D3DFVF_TEXCOORDSIZE4(4) | D3DFVF_TEXCOORDSIZE4(5) |
-            D3DFVF_TEXCOORDSIZE4(6) | D3DFVF_TEXCOORDSIZE4(7);
+        constexpr u32 fvf_build = gvk::FVF_XYZRHW | gvk::FVF_TEX4 | gvk::FVF_TEXCOORDSIZE2(0) | gvk::FVF_TEXCOORDSIZE2(1) |
+            gvk::FVF_TEXCOORDSIZE2(2) | gvk::FVF_TEXCOORDSIZE2(3);
+        constexpr u32 fvf_filter = (u32)gvk::FVF_XYZRHW | gvk::FVF_TEX8 | gvk::FVF_TEXCOORDSIZE4(0) | gvk::FVF_TEXCOORDSIZE4(1) |
+            gvk::FVF_TEXCOORDSIZE4(2) | gvk::FVF_TEXCOORDSIZE4(3) | gvk::FVF_TEXCOORDSIZE4(4) | gvk::FVF_TEXCOORDSIZE4(5) |
+            gvk::FVF_TEXCOORDSIZE4(6) | gvk::FVF_TEXCOORDSIZE4(7);
         rt_Bloom_1.create(r2_RT_bloom1, w, h, fmt);
         rt_Bloom_2.create(r2_RT_bloom2, w, h, fmt);
         g_bloom_build.create(fvf_build, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
@@ -705,7 +705,7 @@ CRenderTarget::CRenderTarget()
             h = Device.dwRenderHeight;
         }
 
-        D3DFORMAT fmt = HW.Caps.id_vendor == 0x10DE ? D3DFMT_R32F : D3DFMT_R16F;
+        gvk::LegacyFormat fmt = HW.Caps.id_vendor == 0x10DE ? gvk::FMT_R32F : gvk::FMT_R16F;
         rt_half_depth.create(r2_RT_half_depth, w, h, fmt);
 
         CBlender_SSAO_noMSAA b_ssao;
@@ -717,7 +717,7 @@ CRenderTarget::CRenderTarget()
     // The async GTAO filter writes the final AO through a UAV: R16F with one, made before the blur
     // branch below could make the target G16R16F without it.
     if (gtao_targets)
-        rt_ssao_temp.create(r2_RT_ssao_temp, Device.dwRenderWidth, Device.dwRenderHeight, D3DFMT_R16F, 1, { CRT::CreateUAV });
+        rt_ssao_temp.create(r2_RT_ssao_temp, Device.dwRenderWidth, Device.dwRenderHeight, gvk::FMT_R16F, 1, { CRT::CreateUAV });
 
     // HDAO/SSAO
     const bool ssao_blur_on = options.ssao_blur_on;
@@ -739,7 +739,7 @@ CRenderTarget::CRenderTarget()
                 CBlender_CS_HDAO b_hdao_cs;
                 s_hdao_cs.create(&b_hdao_cs, "r2" DELIMITER "ssao");
             }
-            rt_ssao_temp.create(r2_RT_ssao_temp, w, h, D3DFMT_R16F, 1, { CRT::CreateUAV });
+            rt_ssao_temp.create(r2_RT_ssao_temp, w, h, gvk::FMT_R16F, 1, { CRT::CreateUAV });
         }
         else if (ssao_blur_on)
         {
@@ -755,7 +755,7 @@ CRenderTarget::CRenderTarget()
                     s_ssao_msaa[i].create(&b_ssao_msaa, "null");
                 }
             }*/
-            rt_ssao_temp.create(r2_RT_ssao_temp, w, h, D3DFMT_G16R16F, SampleCount);
+            rt_ssao_temp.create(r2_RT_ssao_temp, w, h, gvk::FMT_G16R16F, SampleCount);
         }
     }
 
@@ -770,15 +770,15 @@ CRenderTarget::CRenderTarget()
         // x = linear view-z (the filter guide), y = raw AO. The donor packed the same
         // two halves into R32_UINT; our RT system has no uint formats and G16R16F
         // stores identical values. DirectX 12 adds the UAV of the async render pass.
-        rt_gtao.create(r2_RT_gtao, gw, gh, D3DFMT_G16R16F, 1, { CRT::CreateUAV });
+        rt_gtao.create(r2_RT_gtao, gw, gh, gvk::FMT_G16R16F, 1, { CRT::CreateUAV });
 
         // The blur path did not run, so the final-AO target may not exist yet.
         if (!rt_ssao_temp)
-            rt_ssao_temp.create(r2_RT_ssao_temp, gw, gh, D3DFMT_R16F);
+            rt_ssao_temp.create(r2_RT_ssao_temp, gw, gh, gvk::FMT_R16F);
         // The filter's output and the temporal pass's history (gtao_temporal.ps).
-        rt_gtao_cur.create(r2_RT_gtao_cur, gw, gh, D3DFMT_R16F, 1, { CRT::CreateUAV });
-        rt_gtao_hist[0].create(r2_RT_gtao_hist0, gw, gh, D3DFMT_G16R16F);
-        rt_gtao_hist[1].create(r2_RT_gtao_hist1, gw, gh, D3DFMT_G16R16F);
+        rt_gtao_cur.create(r2_RT_gtao_cur, gw, gh, gvk::FMT_R16F, 1, { CRT::CreateUAV });
+        rt_gtao_hist[0].create(r2_RT_gtao_hist0, gw, gh, gvk::FMT_G16R16F);
+        rt_gtao_hist[1].create(r2_RT_gtao_hist1, gw, gh, gvk::FMT_G16R16F);
 
         CBlender_gtao b_gtao;
         s_gtao.create(&b_gtao, "r2" DELIMITER "gtao");
@@ -793,8 +793,8 @@ CRenderTarget::CRenderTarget()
 
     // TONEMAP
     {
-        rt_LUM_64.create(r2_RT_luminance_t64, 64, 64, D3DFMT_A16B16G16R16F);
-        rt_LUM_8.create(r2_RT_luminance_t8, 8, 8, D3DFMT_A16B16G16R16F);
+        rt_LUM_64.create(r2_RT_luminance_t64, 64, 64, gvk::FMT_A16B16G16R16F);
+        rt_LUM_8.create(r2_RT_luminance_t8, 8, 8, gvk::FMT_A16B16G16R16F);
 
         CBlender_luminance b_luminance;
         s_luminance.create(&b_luminance, "r2" DELIMITER "luminance");
@@ -808,7 +808,7 @@ CRenderTarget::CRenderTarget()
         {
             string256 name;
             xr_sprintf(name, "%s_%d", r2_RT_luminance_pool, it);
-            rt_LUM_pool[it].create(name, 1, 1, D3DFMT_R32F);
+            rt_LUM_pool[it].create(name, 1, 1, gvk::FMT_R32F);
             RCache.ClearRT(rt_LUM_pool[it], 0x7f7f7f7f);
         }
         u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, get_base_zb());
@@ -816,10 +816,10 @@ CRenderTarget::CRenderTarget()
 
     // COMBINE
     {
-        static D3DVERTEXELEMENT9 dwDecl[] =
+        static gvk::VertexElement dwDecl[] =
         {
-            { 0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 }, // pos+uv
-            D3DDECL_END()
+            { 0, 0, gvk::DECLTYPE_FLOAT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0 }, // pos+uv
+            gvk::DECL_END()
         };
 
         CBlender_combine b_combine;
@@ -843,8 +843,8 @@ CRenderTarget::CRenderTarget()
         s_cloud_map.create("da_cloud_map");
         // The volumetric deck: marched at half resolution into clouds0, clouds1 keeps the
         // previous frame for the temporal blend; the composite lays it over the sky.
-        rt_clouds[0].create(r2_RT_clouds0, Device.dwRenderWidth / 2, Device.dwRenderHeight / 2, D3DFMT_A16B16G16R16F, 1);
-        rt_clouds[1].create(r2_RT_clouds1, Device.dwRenderWidth / 2, Device.dwRenderHeight / 2, D3DFMT_A16B16G16R16F, 1);
+        rt_clouds[0].create(r2_RT_clouds0, Device.dwRenderWidth / 2, Device.dwRenderHeight / 2, gvk::FMT_A16B16G16R16F, 1);
+        rt_clouds[1].create(r2_RT_clouds1, Device.dwRenderWidth / 2, Device.dwRenderHeight / 2, gvk::FMT_A16B16G16R16F, 1);
         s_clouds_march.create("da_clouds_march");
         s_clouds_composite.create("da_clouds");
 
@@ -886,13 +886,13 @@ CRenderTarget::CRenderTarget()
         g_combine_2UV.create(FVF::F_TL2uv, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
         g_combine_cuboid.create(dwDecl, RImplementation.Vertex.Buffer(), RImplementation.Index.Buffer());
 
-        constexpr u32 fvf_aa_blur = D3DFVF_XYZRHW | D3DFVF_TEX4 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE2(1) |
-            D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3);
+        constexpr u32 fvf_aa_blur = gvk::FVF_XYZRHW | gvk::FVF_TEX4 | gvk::FVF_TEXCOORDSIZE2(0) | gvk::FVF_TEXCOORDSIZE2(1) |
+            gvk::FVF_TEXCOORDSIZE2(2) | gvk::FVF_TEXCOORDSIZE2(3);
         g_aa_blur.create(fvf_aa_blur, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
 
-        constexpr u32 fvf_aa_AA = D3DFVF_XYZRHW | D3DFVF_TEX7 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE2(1) |
-            D3DFVF_TEXCOORDSIZE2(2) | D3DFVF_TEXCOORDSIZE2(3) | D3DFVF_TEXCOORDSIZE2(4) | D3DFVF_TEXCOORDSIZE4(5) |
-            D3DFVF_TEXCOORDSIZE4(6);
+        constexpr u32 fvf_aa_AA = gvk::FVF_XYZRHW | gvk::FVF_TEX7 | gvk::FVF_TEXCOORDSIZE2(0) | gvk::FVF_TEXCOORDSIZE2(1) |
+            gvk::FVF_TEXCOORDSIZE2(2) | gvk::FVF_TEXCOORDSIZE2(3) | gvk::FVF_TEXCOORDSIZE2(4) | gvk::FVF_TEXCOORDSIZE4(5) |
+            gvk::FVF_TEXCOORDSIZE4(6);
         g_aa_AA.create(fvf_aa_AA, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
     }
 
@@ -901,7 +901,7 @@ CRenderTarget::CRenderTarget()
 
     // PP
     s_postprocess.create("postprocess");
-    g_postprocess.create(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX3,
+    g_postprocess.create(gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_SPECULAR | gvk::FVF_TEX3,
         RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
     if (!options.msaa)
         s_postprocess_msaa = s_postprocess;
@@ -998,7 +998,7 @@ void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)
         RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
         cmd_list.set_Element(s_occq->E[2]);
         cmd_list.set_Geometry(g_combine);
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 }
 

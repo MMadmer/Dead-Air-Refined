@@ -759,7 +759,7 @@ void CResourceManager::SyncTextureSeason()
     constexpr size_t chunkSize = 128;
     if (!textures.empty() && !uploadPool)
         uploadPool = xr_new<TextureUploadPool>();
-    xr_vector<ID3DShaderResourceView*> held;
+    xr_vector<gvk::ShaderResourceView*> held;
     held.reserve(chunkSize);
     for (size_t first = 0; first < textures.size(); first += chunkSize)
     {
@@ -768,7 +768,7 @@ void CResourceManager::SyncTextureSeason()
         for (size_t index = first; index < textures.size() && index < first + chunkSize; ++index)
         {
             CTexture* texture = textures[index];
-            if (ID3DShaderResourceView* view = texture->get_SRView())
+            if (gvk::ShaderResourceView* view = texture->get_SRView())
             {
                 view->AddRef();
                 held.push_back(view);
@@ -779,7 +779,7 @@ void CResourceManager::SyncTextureSeason()
         const size_t workerCount = texture_upload_worker_count(chunk.size());
         uploadPool->Run(std::move(chunk), workerCount, "season");
         da_rt_textures_replaced();
-        for (ID3DShaderResourceView* view : held)
+        for (gvk::ShaderResourceView* view : held)
             view->Release();
         held.clear();
     }

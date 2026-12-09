@@ -38,27 +38,27 @@ void release(T*& object)
 struct Texture
 {
     ref_texture named;
-    ID3D11Texture2D* surface = nullptr;
-    ID3D11UnorderedAccessView* uav = nullptr;
+    gvk::Texture2D* surface = nullptr;
+    gvk::UnorderedAccessView* uav = nullptr;
     u32 width = 0, height = 0;
-    DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    gvk::Format format = gvk::FORMAT_UNKNOWN;
 
     bool live() const { return surface && width > 1; }
-    ID3D11ShaderResourceView* srv() const { return named ? named->get_SRView() : nullptr; }
+    gvk::ShaderResourceView* srv() const { return named ? named->get_SRView() : nullptr; }
 
-    bool create(pcstr name, u32 w, u32 h, DXGI_FORMAT fmt, bool with_uav, const void* data = nullptr, u32 pitch = 0)
+    bool create(pcstr name, u32 w, u32 h, gvk::Format fmt, bool with_uav, const void* data = nullptr, u32 pitch = 0)
     {
         drop();
-        D3D11_TEXTURE2D_DESC desc{};
+        gvk::Texture2DDesc desc{};
         desc.Width = w;
         desc.Height = h;
         desc.MipLevels = 1;
         desc.ArraySize = 1;
         desc.Format = fmt;
         desc.SampleDesc.Count = 1;
-        desc.Usage = with_uav || !data ? D3D11_USAGE_DEFAULT : D3D11_USAGE_IMMUTABLE;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | (with_uav ? D3D11_BIND_UNORDERED_ACCESS : 0u);
-        D3D11_SUBRESOURCE_DATA init{data, pitch, 0};
+        desc.Usage = with_uav || !data ? gvk::USAGE_DEFAULT : gvk::USAGE_IMMUTABLE;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE | (with_uav ? gvk::BIND_UNORDERED_ACCESS : 0u);
+        gvk::SubresourceData init{data, pitch, 0};
         if (FAILED(HW.pDevice->CreateTexture2D(&desc, data ? &init : nullptr, &surface)) || !surface)
         {
             surface = nullptr;
@@ -80,7 +80,7 @@ struct Texture
     }
 
     // A zero 1 x 1 surface: the name resolves and every read of it is "no data".
-    void placeholder(pcstr name, DXGI_FORMAT fmt)
+    void placeholder(pcstr name, gvk::Format fmt)
     {
         const u32 zero[4]{};
         create(name, 1, 1, fmt, false, zero, sizeof(zero));
@@ -108,8 +108,8 @@ struct Texture
 // A DEFAULT buffer filled with UpdateSubresource (the DirectX 12 layer has no SRVs on DYNAMIC buffers).
 struct Buffer
 {
-    ID3D11Buffer* buffer = nullptr;
-    ID3D11ShaderResourceView* srv = nullptr;
+    gvk::Buffer* buffer = nullptr;
+    gvk::ShaderResourceView* srv = nullptr;
     u32 capacity = 0; // elements
     u32 stride = 0;   // 0 = raw (ByteAddressBuffer, 4-byte words)
 
@@ -119,24 +119,24 @@ struct Buffer
             return true;
         destroy();
         const u32 count = std::max(elements, 64u);
-        D3D11_BUFFER_DESC desc{};
+        gvk::BufferDesc desc{};
         desc.ByteWidth = count * element_stride;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        desc.MiscFlags = raw ? D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS : D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        desc.MiscFlags = raw ? gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS : gvk::RESOURCE_MISC_BUFFER_STRUCTURED;
         desc.StructureByteStride = raw ? 0 : element_stride;
-        D3D11_SHADER_RESOURCE_VIEW_DESC view{};
+        gvk::ShaderResourceViewDesc view{};
         if (raw)
         {
-            view.Format = DXGI_FORMAT_R32_TYPELESS;
-            view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
-            view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+            view.Format = gvk::FORMAT_R32_TYPELESS;
+            view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
+            view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
             view.BufferEx.NumElements = desc.ByteWidth / 4;
         }
         else
         {
-            view.Format = DXGI_FORMAT_UNKNOWN;
-            view.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+            view.Format = gvk::FORMAT_UNKNOWN;
+            view.ViewDimension = gvk::SRV_DIMENSION_BUFFER;
             view.Buffer.NumElements = count;
         }
         if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)) || !buffer ||
@@ -154,7 +154,7 @@ struct Buffer
     {
         if (!buffer || !elements)
             return;
-        const D3D11_BOX box{0, 0, 0, elements * stride, 1, 1};
+        const gvk::Box box{0, 0, 0, elements * stride, 1, 1};
         HW.get_context(cmd.context_id)->UpdateSubresource(buffer, 0, &box, data, 0, 0);
     }
 
@@ -222,8 +222,8 @@ struct Compute
 
 // A dispatch with its SRVs at fixed registers and its UAVs from u0, everything unbound again after.
 inline void dispatch(CBackend& cmd, const Compute& pass, u32 gx, u32 gy, u32 gz,
-    std::initializer_list<std::pair<u32, ID3D11ShaderResourceView*>> srvs,
-    std::initializer_list<ID3D11UnorderedAccessView*> uavs, const std::function<void()>& constants)
+    std::initializer_list<std::pair<u32, gvk::ShaderResourceView*>> srvs,
+    std::initializer_list<gvk::UnorderedAccessView*> uavs, const std::function<void()>& constants)
 {
     if (!gx || !gy || !gz)
         return;
@@ -236,15 +236,15 @@ inline void dispatch(CBackend& cmd, const Compute& pass, u32 gx, u32 gy, u32 gz,
     constants();
     for (const auto& [slot, srv] : srvs)
         cmd.SRVSManager.SetCSResource(slot, srv);
-    ID3D11DeviceContext* context = HW.get_context(cmd.context_id);
-    ID3D11UnorderedAccessView* bound[4]{};
+    gvk::Context* context = HW.get_context(cmd.context_id);
+    gvk::UnorderedAccessView* bound[4]{};
     const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
     u32 count = 0;
-    for (ID3D11UnorderedAccessView* uav : uavs)
+    for (gvk::UnorderedAccessView* uav : uavs)
         bound[count++] = uav;
     context->CSSetUnorderedAccessViews(0, count, bound, initial);
     cmd.Compute(gx, gy, gz);
-    ID3D11UnorderedAccessView* none[4]{};
+    gvk::UnorderedAccessView* none[4]{};
     context->CSSetUnorderedAccessViews(0, count, none, initial);
     for (const auto& [slot, srv] : srvs)
         cmd.SRVSManager.SetCSResource(slot, nullptr);

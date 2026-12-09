@@ -35,17 +35,17 @@ void CRenderTarget::build_textures()
 {
     // Texture for async sreenshots
     {
-        D3D_TEXTURE2D_DESC desc;
+        gvk::Texture2DDesc desc;
         desc.Width = Device.dwWidth;
         desc.Height = Device.dwHeight;
         desc.MipLevels = 1;
         desc.ArraySize = 1;
         desc.SampleDesc.Count = 1;
         desc.SampleDesc.Quality = 0;
-        desc.Format = DXGI_FORMAT_R8G8B8A8_SNORM;
-        desc.Usage = D3D_USAGE_STAGING;
+        desc.Format = gvk::FORMAT_R8G8B8A8_SNORM;
+        desc.Usage = gvk::USAGE_STAGING;
         desc.BindFlags = 0;
-        desc.CPUAccessFlags = D3D_CPU_ACCESS_READ;
+        desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
         desc.MiscFlags = 0;
 
         R_CHK(HW.pDevice->CreateTexture2D(&desc, 0, &t_ss_async));
@@ -55,22 +55,22 @@ void CRenderTarget::build_textures()
         // Surface
         // Create immutable texture.
         // So we need to init data _before_ the creation.
-        // Use DXGI_FORMAT_R8G8_UNORM
+        // Use gvk::FORMAT_R8G8_UNORM
 
         u16 tempData[TEX_material_LdotN * TEX_material_LdotH * TEX_material_Count];
 
-        D3D_TEXTURE3D_DESC desc;
+        gvk::Texture3DDesc desc;
         desc.Width = TEX_material_LdotN;
         desc.Height = TEX_material_LdotH;
         desc.Depth = TEX_material_Count;
         desc.MipLevels = 1;
-        desc.Format = DXGI_FORMAT_R8G8_UNORM;
-        desc.Usage = D3D_USAGE_IMMUTABLE;
-        desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+        desc.Format = gvk::FORMAT_R8G8_UNORM;
+        desc.Usage = gvk::USAGE_IMMUTABLE;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         desc.CPUAccessFlags = 0;
         desc.MiscFlags = 0;
 
-        D3D_SUBRESOURCE_DATA subData;
+        gvk::SubresourceData subData;
 
         subData.pSysMem = tempData;
         subData.SysMemPitch = desc.Width * 2;
@@ -134,7 +134,7 @@ void CRenderTarget::build_textures()
             }
         }
 
-        ID3DTexture3D* t_material_surf;
+        gvk::Texture3D* t_material_surf;
         R_CHK(HW.pDevice->CreateTexture3D(&desc, &subData, &t_material_surf));
         t_material = RImplementation.Resources->_CreateTexture(r2_material);
         t_material->surface_set(t_material_surf);
@@ -144,26 +144,26 @@ void CRenderTarget::build_textures()
     // Build noise table
     {
         // Surfaces
-        // Use DXGI_FORMAT_R8G8B8A8_SNORM
+        // Use gvk::FORMAT_R8G8B8A8_SNORM
 
         static const int sampleSize = 4;
         u32 tempData[TEX_jitter_count][TEX_jitter * TEX_jitter];
 
-        D3D_TEXTURE2D_DESC desc;
+        gvk::Texture2DDesc desc;
         desc.Width = TEX_jitter;
         desc.Height = TEX_jitter;
         desc.MipLevels = 1;
         desc.ArraySize = 1;
         desc.SampleDesc.Count = 1;
         desc.SampleDesc.Quality = 0;
-        desc.Format = DXGI_FORMAT_R8G8B8A8_SNORM;
-        // desc.Usage = D3D_USAGE_IMMUTABLE;
-        desc.Usage = D3D_USAGE_DEFAULT;
-        desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+        desc.Format = gvk::FORMAT_R8G8B8A8_SNORM;
+        // desc.Usage = gvk::USAGE_IMMUTABLE;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         desc.CPUAccessFlags = 0;
         desc.MiscFlags = 0;
 
-        D3D_SUBRESOURCE_DATA subData[TEX_jitter_count];
+        gvk::SubresourceData subData[TEX_jitter_count];
 
         for (int it = 0; it < TEX_jitter_count - 1; it++)
         {
@@ -187,7 +187,7 @@ void CRenderTarget::build_textures()
             }
         }
 
-        ID3DTexture2D* t_noise_surf[TEX_jitter_count]{};
+        gvk::Texture2D* t_noise_surf[TEX_jitter_count]{};
 
         for (int it = 0; it < TEX_jitter_count - 1; it++)
         {
@@ -201,17 +201,17 @@ void CRenderTarget::build_textures()
         float tempDataHBAO[TEX_jitter * TEX_jitter * 4];
 
         // generate HBAO jitter texture (last)
-        D3D_TEXTURE2D_DESC descHBAO;
+        gvk::Texture2DDesc descHBAO;
         descHBAO.Width = TEX_jitter;
         descHBAO.Height = TEX_jitter;
         descHBAO.MipLevels = 1;
         descHBAO.ArraySize = 1;
         descHBAO.SampleDesc.Count = 1;
         descHBAO.SampleDesc.Quality = 0;
-        descHBAO.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-        // desc.Usage = D3D_USAGE_IMMUTABLE;
-        descHBAO.Usage = D3D_USAGE_DEFAULT;
-        descHBAO.BindFlags = D3D_BIND_SHADER_RESOURCE;
+        descHBAO.Format = gvk::FORMAT_R32G32B32A32_FLOAT;
+        // desc.Usage = gvk::USAGE_IMMUTABLE;
+        descHBAO.Usage = gvk::USAGE_DEFAULT;
+        descHBAO.BindFlags = gvk::BIND_SHADER_RESOURCE;
         descHBAO.CPUAccessFlags = 0;
         descHBAO.MiscFlags = 0;
 
@@ -253,7 +253,7 @@ void CRenderTarget::build_textures()
         //	Create noise mipped
         {
             //	Autogen mipmaps
-            ID3DTexture2D* t_noise_surf_mipped{};
+            gvk::Texture2D* t_noise_surf_mipped{};
             DirectX::ScratchImage mippedNoise;
             DirectX::Image img
             {
@@ -270,7 +270,7 @@ void CRenderTarget::build_textures()
             GenerateMipMaps(img, DirectX::TEX_FILTER_POINT | DirectX::TEX_FILTER_FORCE_NON_WIC, 0, mippedNoise);
 
             R_CHK(CreateTexture(HW.pDevice, mippedNoise.GetImages(), mippedNoise.GetImageCount(),
-                mippedNoise.GetMetadata(), (ID3D11Resource**)&t_noise_surf_mipped));
+                mippedNoise.GetMetadata(), (gvk::Resource**)&t_noise_surf_mipped));
 
             t_noise_mipped = RImplementation.Resources->_CreateTexture(r2_jitter_mipped);
             t_noise_mipped->surface_set(t_noise_surf_mipped);
@@ -280,21 +280,21 @@ void CRenderTarget::build_textures()
         // gtao_noise.h. R8G8: x = slice-angle jitter, y = step jitter. Built
         // unconditionally like the jitter set - one 32 KB texture.
         {
-            D3D_TEXTURE2D_DESC descBlue{};
+            gvk::Texture2DDesc descBlue{};
             descBlue.Width = GTAO_NOISE_SIZE;
             descBlue.Height = GTAO_NOISE_SIZE;
             descBlue.MipLevels = 1;
             descBlue.ArraySize = 1;
             descBlue.SampleDesc.Count = 1;
-            descBlue.Format = DXGI_FORMAT_R8G8_UNORM;
-            descBlue.Usage = D3D_USAGE_DEFAULT;
-            descBlue.BindFlags = D3D_BIND_SHADER_RESOURCE;
+            descBlue.Format = gvk::FORMAT_R8G8_UNORM;
+            descBlue.Usage = gvk::USAGE_DEFAULT;
+            descBlue.BindFlags = gvk::BIND_SHADER_RESOURCE;
 
-            D3D_SUBRESOURCE_DATA blueData{};
+            gvk::SubresourceData blueData{};
             blueData.pSysMem = GTAO_NOISE_RG;
             blueData.SysMemPitch = GTAO_NOISE_SIZE * 2;
 
-            ID3DTexture2D* t_blue_surf{};
+            gvk::Texture2D* t_blue_surf{};
             R_CHK(HW.pDevice->CreateTexture2D(&descBlue, &blueData, &t_blue_surf));
             t_blue_noise = RImplementation.Resources->_CreateTexture(r2_blue_noise);
             t_blue_noise->surface_set(t_blue_surf);
@@ -309,27 +309,27 @@ void CRenderTarget::build_textures()
 
     // SMAA lookup tables, baked into the binary (smaa_luts.h) - no gamedata dependency
     {
-        D3D_TEXTURE2D_DESC desc;
+        gvk::Texture2DDesc desc;
         desc.MipLevels = 1;
         desc.ArraySize = 1;
         desc.SampleDesc.Count = 1;
         desc.SampleDesc.Quality = 0;
-        desc.Usage = D3D_USAGE_IMMUTABLE;
-        desc.BindFlags = D3D_BIND_SHADER_RESOURCE;
+        desc.Usage = gvk::USAGE_IMMUTABLE;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         desc.CPUAccessFlags = 0;
         desc.MiscFlags = 0;
 
-        D3D_SUBRESOURCE_DATA subData;
+        gvk::SubresourceData subData;
         subData.SysMemSlicePitch = 0;
 
         // Area LUT: 160x560, two bytes per texel (the shader reads .rg)
         desc.Width = SMAA_AREATEX_WIDTH;
         desc.Height = SMAA_AREATEX_HEIGHT;
-        desc.Format = DXGI_FORMAT_R8G8_UNORM;
+        desc.Format = gvk::FORMAT_R8G8_UNORM;
         subData.pSysMem = smaa_area_tex;
         subData.SysMemPitch = desc.Width * 2;
 
-        ID3DTexture2D* t_area_surf{};
+        gvk::Texture2D* t_area_surf{};
         R_CHK(HW.pDevice->CreateTexture2D(&desc, &subData, &t_area_surf));
         t_smaa_area = RImplementation.Resources->_CreateTexture(r2_smaa_area);
         t_smaa_area->surface_set(t_area_surf);
@@ -338,11 +338,11 @@ void CRenderTarget::build_textures()
         // Search LUT: 64x16, one byte per texel (the shader reads .r)
         desc.Width = SMAA_SEARCHTEX_WIDTH;
         desc.Height = SMAA_SEARCHTEX_HEIGHT;
-        desc.Format = DXGI_FORMAT_R8_UNORM;
+        desc.Format = gvk::FORMAT_R8_UNORM;
         subData.pSysMem = smaa_search_tex;
         subData.SysMemPitch = desc.Width;
 
-        ID3DTexture2D* t_search_surf{};
+        gvk::Texture2D* t_search_surf{};
         R_CHK(HW.pDevice->CreateTexture2D(&desc, &subData, &t_search_surf));
         t_smaa_search = RImplementation.Resources->_CreateTexture(r2_smaa_search);
         t_smaa_search->surface_set(t_search_surf);

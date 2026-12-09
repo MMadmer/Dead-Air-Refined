@@ -11,9 +11,9 @@ void CBlender_accum_reflected::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
     BOOL blend = RImplementation.o.fp16_blend;
-    D3DBLEND dest = blend ? D3DBLEND_ONE : D3DBLEND_ZERO;
+    gvk::LegacyBlend dest = blend ? gvk::LEGACY_BLEND_ONE : gvk::LEGACY_BLEND_ZERO;
 
-    C.r_Pass("accum_volume", "accum_indirect_nomsaa", false, FALSE, FALSE, blend, D3DBLEND_ONE, dest);
+    C.r_Pass("accum_volume", "accum_indirect_nomsaa", false, FALSE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
     // C.r_Sampler_rtf		("s_position",		r2_RT_P);
     // C.r_Sampler_rtf		("s_normal",		r2_RT_N);
     // C.r_Sampler_clw		("s_material",		r2_material);
@@ -33,14 +33,14 @@ void CBlender_accum_reflected_msaa::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);
     BOOL blend = RImplementation.o.fp16_blend;
-    D3DBLEND dest = blend ? D3DBLEND_ONE : D3DBLEND_ZERO;
+    gvk::LegacyBlend dest = blend ? gvk::LEGACY_BLEND_ONE : gvk::LEGACY_BLEND_ZERO;
 
     if (Name)
         RImplementation.m_MSAASample = atoi(Definition);
     else
         RImplementation.m_MSAASample = -1;
 
-    C.r_Pass("accum_volume", "accum_indirect_msaa", false, FALSE, FALSE, blend, D3DBLEND_ONE, dest);
+    C.r_Pass("accum_volume", "accum_indirect_msaa", false, FALSE, FALSE, blend, gvk::LEGACY_BLEND_ONE, dest);
     // C.r_Sampler_rtf		("s_position",		r2_RT_P);
     // C.r_Sampler_rtf		("s_normal",		r2_RT_N);
     // C.r_Sampler_clw		("s_material",		r2_material);

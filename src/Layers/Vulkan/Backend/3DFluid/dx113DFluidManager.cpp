@@ -49,17 +49,17 @@ dx113DFluidManager::dx113DFluidManager()
 {
     ZeroMemory(pRenderTargetViews, sizeof(pRenderTargetViews));
 
-    // RenderTargetFormats [RENDER_TARGET_VELOCITY0] = DXGI_FORMAT_R16G16B16A16_FLOAT;
-    RenderTargetFormats[RENDER_TARGET_VELOCITY1] = DXGI_FORMAT_R16G16B16A16_FLOAT;
-    // RenderTargetFormats [RENDER_TARGET_PRESSURE] = DXGI_FORMAT_R16_FLOAT;
+    // RenderTargetFormats [RENDER_TARGET_VELOCITY0] = gvk::FORMAT_R16G16B16A16_FLOAT;
+    RenderTargetFormats[RENDER_TARGET_VELOCITY1] = gvk::FORMAT_R16G16B16A16_FLOAT;
+    // RenderTargetFormats [RENDER_TARGET_PRESSURE] = gvk::FORMAT_R16_FLOAT;
     //	(temperature, fuel, burn, soot) for the campfire; the stock volumes use x alone.
-    RenderTargetFormats[RENDER_TARGET_COLOR] = DXGI_FORMAT_R16G16B16A16_FLOAT;
-    RenderTargetFormats[RENDER_TARGET_OBSTACLES] = DXGI_FORMAT_R8_UNORM;
-    RenderTargetFormats[RENDER_TARGET_OBSTVELOCITY] = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    RenderTargetFormats[RENDER_TARGET_COLOR] = gvk::FORMAT_R16G16B16A16_FLOAT;
+    RenderTargetFormats[RENDER_TARGET_OBSTACLES] = gvk::FORMAT_R8_UNORM;
+    RenderTargetFormats[RENDER_TARGET_OBSTVELOCITY] = gvk::FORMAT_R16G16B16A16_FLOAT;
     // RENDER_TARGET_TEMPSCALAR: for AdvectBFECC and for Jacobi (for pressure projection)
-    RenderTargetFormats[RENDER_TARGET_TEMPSCALAR] = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    RenderTargetFormats[RENDER_TARGET_TEMPSCALAR] = gvk::FORMAT_R16G16B16A16_FLOAT;
     // RENDER_TARGET_TEMPVECTOR: for Advect2, Divergence, and Vorticity
-    RenderTargetFormats[RENDER_TARGET_TEMPVECTOR] = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    RenderTargetFormats[RENDER_TARGET_TEMPVECTOR] = gvk::FORMAT_R16G16B16A16_FLOAT;
 }
 
 dx113DFluidManager::~dx113DFluidManager() { Destroy(); }
@@ -77,19 +77,19 @@ void dx113DFluidManager::Initialize(int width, int height, int depth)
 
     InitShaders();
 
-    D3D_TEXTURE3D_DESC desc;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE | D3D_BIND_RENDER_TARGET;
+    gvk::Texture3DDesc desc;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_RENDER_TARGET;
     desc.CPUAccessFlags = 0;
     desc.MipLevels = 1;
     desc.MiscFlags = 0;
-    desc.Usage = D3D_USAGE_DEFAULT;
+    desc.Usage = gvk::USAGE_DEFAULT;
     desc.Width = width;
     desc.Height = height;
     desc.Depth = depth;
 
-    D3D_SHADER_RESOURCE_VIEW_DESC SRVDesc;
+    gvk::ShaderResourceViewDesc SRVDesc;
     ZeroMemory(&SRVDesc, sizeof(SRVDesc));
-    SRVDesc.ViewDimension = D3D_SRV_DIMENSION_TEXTURE3D;
+    SRVDesc.ViewDimension = gvk::SRV_DIMENSION_TEXTURE3D;
     SRVDesc.Texture3D.MipLevels = 1;
     SRVDesc.Texture3D.MostDetailedMip = 0;
 
@@ -160,12 +160,12 @@ void dx113DFluidManager::RebindResources()
             PrepareTexture(rtIndex);
     }
 
-    D3D_TEXTURE3D_DESC desc;
-    desc.BindFlags = D3D_BIND_SHADER_RESOURCE | D3D_BIND_RENDER_TARGET;
+    gvk::Texture3DDesc desc;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_RENDER_TARGET;
     desc.CPUAccessFlags = 0;
     desc.MipLevels = 1;
     desc.MiscFlags = 0;
-    desc.Usage = D3D_USAGE_DEFAULT;
+    desc.Usage = gvk::USAGE_DEFAULT;
     desc.Width = m_iTextureWidth;
     desc.Height = m_iTextureHeight;
     desc.Depth = m_iTextureDepth;
@@ -253,18 +253,18 @@ void dx113DFluidManager::PrepareTexture(size_t rtIndex)
     pRTTextures[rtIndex] = RImplementation.Resources->_CreateTexture(m_pEngineTextureNames[rtIndex]);
 }
 
-void dx113DFluidManager::CreateRTTextureAndViews(size_t rtIndex, D3D_TEXTURE3D_DESC TexDesc)
+void dx113DFluidManager::CreateRTTextureAndViews(size_t rtIndex, gvk::Texture3DDesc TexDesc)
 {
     // Resources must be already released by Destroy().
 
-    ID3DTexture3D* pRT;
+    gvk::Texture3D* pRT;
 
     // Create the texture
     CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &pRT));
     // Create the render target view
-    D3D_RENDER_TARGET_VIEW_DESC DescRT;
+    gvk::RenderTargetViewDesc DescRT;
     DescRT.Format = TexDesc.Format;
-    DescRT.ViewDimension = D3D_RTV_DIMENSION_TEXTURE3D;
+    DescRT.ViewDimension = gvk::RTV_DIMENSION_TEXTURE3D;
     DescRT.Texture3D.FirstWSlice = 0;
     DescRT.Texture3D.MipSlice = 0;
     DescRT.Texture3D.WSize = TexDesc.Depth;
@@ -282,7 +282,7 @@ void dx113DFluidManager::CreateRTTextureAndViews(size_t rtIndex, D3D_TEXTURE3D_D
     if (rtIndex == RENDER_TARGET_COLOR)
         m_pColorSurface = pRT;
 
-    // CTexture owns ID3DxxTexture3D interface
+    // CTexture owns gvk::Texture3D interface
     pRT->Release();
 }
 void dx113DFluidManager::DestroyRTTextureAndViews(size_t rtIndex)
@@ -315,7 +315,7 @@ void dx113DFluidManager::Update(dx113DFluidData& FluidData, float timestep)
     AttachFluidData(FluidData);
 
     // All drawing will take place to a viewport with the dimensions of a 3D texture slice
-    D3D_VIEWPORT rtViewport;
+    RenderViewport rtViewport;
     rtViewport.TopLeftX = 0;
     rtViewport.TopLeftY = 0;
     rtViewport.Width = (float)m_iTextureWidth;
@@ -351,7 +351,7 @@ void dx113DFluidManager::Update(dx113DFluidData& FluidData, float timestep)
     bool bObstaclesLent = false;
     if (bDaFire)
     {
-        if (ID3DTexture3D* pStatic = FluidData.GetStaticObstacles())
+        if (gvk::Texture3D* pStatic = FluidData.GetStaticObstacles())
         {
             pRTTextures[RENDER_TARGET_OBSTACLES]->surface_set(pStatic);
             bObstaclesLent = true;
@@ -434,7 +434,7 @@ void dx113DFluidManager::AttachFluidData(dx113DFluidData& FluidData)
 
     for (size_t i = 0; i < dx113DFluidData::VP_NUM_TARGETS; ++i)
     {
-        ID3DTexture3D* pT = FluidData.GetTexture((dx113DFluidData::eVolumePrivateRT)i);
+        gvk::Texture3D* pT = FluidData.GetTexture((dx113DFluidData::eVolumePrivateRT)i);
         pRTTextures[RENDER_TARGET_VELOCITY0 + i]->surface_set(pT);
         _RELEASE(pT);
 
@@ -447,8 +447,8 @@ void dx113DFluidManager::DetachAndSwapFluidData(dx113DFluidData& FluidData)
 {
     PIX_EVENT(DetachAndSwapFluidData);
 
-    ID3DTexture3D* pTTarg = m_pColorSurface;
-    ID3DTexture3D* pTSrc = FluidData.GetTexture(dx113DFluidData::VP_COLOR);
+    gvk::Texture3D* pTTarg = m_pColorSurface;
+    gvk::Texture3D* pTSrc = FluidData.GetTexture(dx113DFluidData::VP_COLOR);
     if (!pTTarg || !pTSrc)
     {
         //  A volume built against a renderer that has since been torn down and made again.
@@ -461,7 +461,7 @@ void dx113DFluidManager::DetachAndSwapFluidData(dx113DFluidData& FluidData)
     m_pColorSurface = pTSrc;
     _RELEASE(pTSrc);
 
-    ID3DRenderTargetView* pV = FluidData.GetView(dx113DFluidData::VP_COLOR);
+    gvk::RenderTargetView* pV = FluidData.GetView(dx113DFluidData::VP_COLOR);
     FluidData.SetView(dx113DFluidData::VP_COLOR, pRenderTargetViews[RENDER_TARGET_COLOR]);
     _RELEASE(pRenderTargetViews[RENDER_TARGET_COLOR]);
     pRenderTargetViews[RENDER_TARGET_COLOR] = pV;
@@ -721,8 +721,8 @@ void dx113DFluidManager::ComputePressure(float /*timestep*/, int iterations)
 
     RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {}); // black
 
-    // ID3DxxTexture3D  *pTemp = (ID3DxxTexture3D*) pRTTextures[RENDER_TARGET_TEMPSCALAR]->surface_get();
-    // ID3DxxTexture3D  *pPressure = (ID3DxxTexture3D*) pRTTextures[RENDER_TARGET_PRESSURE]->surface_get();
+    // gvk::Texture3D  *pTemp = (gvk::Texture3D*) pRTTextures[RENDER_TARGET_TEMPSCALAR]->surface_get();
+    // gvk::Texture3D  *pPressure = (gvk::Texture3D*) pRTTextures[RENDER_TARGET_PRESSURE]->surface_get();
 
     // unbind this variable from the other technique that may have used it
     // pShaderResourceVariables[RENDER_TARGET_TEMPSCALAR]->SetResource( NULL );
@@ -909,7 +909,7 @@ void dx113DFluidManager::RenderFluid(dx113DFluidData& FluidData)
     PIX_EVENT(render_fluid);
 
     //  Bind input texture
-    ID3DTexture3D* pT = FluidData.GetTexture(dx113DFluidData::VP_COLOR);
+    gvk::Texture3D* pT = FluidData.GetTexture(dx113DFluidData::VP_COLOR);
     pRTTextures[RENDER_TARGET_COLOR_IN]->surface_set(pT);
     _RELEASE(pT);
 

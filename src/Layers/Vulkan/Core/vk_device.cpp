@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Device: ID3D11Device over a Vulkan 1.3 device - instance and device creation, queues, frames, state
+// Device: gvk::Device over a Vulkan 1.3 device - instance and device creation, queues, frames, state
 // object caches, shaders, input layout validation, capabilities and the creation part of vk_api.h.
 #include "vk_layer.h"
 
@@ -134,7 +134,7 @@ struct SignatureInput
     const char* name;
     u32 nameLength;
     u32 index;
-    u32 systemValue; // D3D_NAME
+    u32 systemValue; // gvk::SystemValueName
 };
 constexpr u32 kMaxSignatureInputs = 64;
 
@@ -207,14 +207,14 @@ u32 Bits(float value)
     return std::bit_cast<u32>(value);
 }
 
-std::array<u32, 2 + 8 * 8> KeyOf(const D3D11_BLEND_DESC& d)
+std::array<u32, 2 + 8 * 8> KeyOf(const gvk::BlendDesc& d)
 {
     std::array<u32, 2 + 8 * 8> k{};
     k[0] = d.AlphaToCoverageEnable;
     k[1] = d.IndependentBlendEnable;
     for (u32 i = 0; i < 8; ++i)
     {
-        const D3D11_RENDER_TARGET_BLEND_DESC& r = d.RenderTarget[i];
+        const gvk::RenderTargetBlendDesc& r = d.RenderTarget[i];
         u32* p = &k[2 + i * 8];
         p[0] = r.BlendEnable;
         p[1] = r.SrcBlend;
@@ -228,7 +228,7 @@ std::array<u32, 2 + 8 * 8> KeyOf(const D3D11_BLEND_DESC& d)
     return k;
 }
 
-std::array<u32, 14> KeyOf(const D3D11_DEPTH_STENCIL_DESC& d)
+std::array<u32, 14> KeyOf(const gvk::DepthStencilDesc& d)
 {
     return {u32(d.DepthEnable), u32(d.DepthWriteMask), u32(d.DepthFunc), u32(d.StencilEnable), d.StencilReadMask,
         d.StencilWriteMask, u32(d.FrontFace.StencilFailOp), u32(d.FrontFace.StencilDepthFailOp),
@@ -236,96 +236,96 @@ std::array<u32, 14> KeyOf(const D3D11_DEPTH_STENCIL_DESC& d)
         u32(d.BackFace.StencilDepthFailOp), u32(d.BackFace.StencilPassOp), u32(d.BackFace.StencilFunc)};
 }
 
-std::array<u32, 10> KeyOf(const D3D11_RASTERIZER_DESC& d)
+std::array<u32, 10> KeyOf(const gvk::RasterizerDesc& d)
 {
     return {u32(d.FillMode), u32(d.CullMode), u32(d.FrontCounterClockwise), u32(d.DepthBias), Bits(d.DepthBiasClamp),
         Bits(d.SlopeScaledDepthBias), u32(d.DepthClipEnable), u32(d.ScissorEnable), u32(d.MultisampleEnable),
         u32(d.AntialiasedLineEnable)};
 }
 
-std::array<u32, 13> KeyOf(const D3D11_SAMPLER_DESC& d)
+std::array<u32, 13> KeyOf(const gvk::SamplerDesc& d)
 {
     return {u32(d.Filter), u32(d.AddressU), u32(d.AddressV), u32(d.AddressW), Bits(d.MipLODBias), d.MaxAnisotropy,
         u32(d.ComparisonFunc), Bits(d.BorderColor[0]), Bits(d.BorderColor[1]), Bits(d.BorderColor[2]),
         Bits(d.BorderColor[3]), Bits(d.MinLOD), Bits(d.MaxLOD)};
 }
 
-VkBlendFactor BlendFactor(D3D11_BLEND blend, bool alpha)
+VkBlendFactor BlendFactor(gvk::Blend blend, bool alpha)
 {
     switch (blend)
     {
-    case D3D11_BLEND_ZERO: return VK_BLEND_FACTOR_ZERO;
-    case D3D11_BLEND_ONE: return VK_BLEND_FACTOR_ONE;
-    case D3D11_BLEND_SRC_COLOR: return alpha ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_SRC_COLOR;
-    case D3D11_BLEND_INV_SRC_COLOR: return alpha ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
-    case D3D11_BLEND_SRC_ALPHA: return VK_BLEND_FACTOR_SRC_ALPHA;
-    case D3D11_BLEND_INV_SRC_ALPHA: return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    case D3D11_BLEND_DEST_ALPHA: return VK_BLEND_FACTOR_DST_ALPHA;
-    case D3D11_BLEND_INV_DEST_ALPHA: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
-    case D3D11_BLEND_DEST_COLOR: return alpha ? VK_BLEND_FACTOR_DST_ALPHA : VK_BLEND_FACTOR_DST_COLOR;
-    case D3D11_BLEND_INV_DEST_COLOR: return alpha ? VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
-    case D3D11_BLEND_SRC_ALPHA_SAT: return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
-    case D3D11_BLEND_BLEND_FACTOR: return alpha ? VK_BLEND_FACTOR_CONSTANT_ALPHA : VK_BLEND_FACTOR_CONSTANT_COLOR;
-    case D3D11_BLEND_INV_BLEND_FACTOR:
+    case gvk::BLEND_ZERO: return VK_BLEND_FACTOR_ZERO;
+    case gvk::BLEND_ONE: return VK_BLEND_FACTOR_ONE;
+    case gvk::BLEND_SRC_COLOR: return alpha ? VK_BLEND_FACTOR_SRC_ALPHA : VK_BLEND_FACTOR_SRC_COLOR;
+    case gvk::BLEND_INV_SRC_COLOR: return alpha ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
+    case gvk::BLEND_SRC_ALPHA: return VK_BLEND_FACTOR_SRC_ALPHA;
+    case gvk::BLEND_INV_SRC_ALPHA: return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    case gvk::BLEND_DEST_ALPHA: return VK_BLEND_FACTOR_DST_ALPHA;
+    case gvk::BLEND_INV_DEST_ALPHA: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
+    case gvk::BLEND_DEST_COLOR: return alpha ? VK_BLEND_FACTOR_DST_ALPHA : VK_BLEND_FACTOR_DST_COLOR;
+    case gvk::BLEND_INV_DEST_COLOR: return alpha ? VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
+    case gvk::BLEND_SRC_ALPHA_SAT: return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
+    case gvk::BLEND_BLEND_FACTOR: return alpha ? VK_BLEND_FACTOR_CONSTANT_ALPHA : VK_BLEND_FACTOR_CONSTANT_COLOR;
+    case gvk::BLEND_INV_BLEND_FACTOR:
         return alpha ? VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
-    case D3D11_BLEND_SRC1_COLOR: return alpha ? VK_BLEND_FACTOR_SRC1_ALPHA : VK_BLEND_FACTOR_SRC1_COLOR;
-    case D3D11_BLEND_INV_SRC1_COLOR: return alpha ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR;
-    case D3D11_BLEND_SRC1_ALPHA: return VK_BLEND_FACTOR_SRC1_ALPHA;
-    case D3D11_BLEND_INV_SRC1_ALPHA: return VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA;
+    case gvk::BLEND_SRC1_COLOR: return alpha ? VK_BLEND_FACTOR_SRC1_ALPHA : VK_BLEND_FACTOR_SRC1_COLOR;
+    case gvk::BLEND_INV_SRC1_COLOR: return alpha ? VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA : VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR;
+    case gvk::BLEND_SRC1_ALPHA: return VK_BLEND_FACTOR_SRC1_ALPHA;
+    case gvk::BLEND_INV_SRC1_ALPHA: return VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA;
     default: return VK_BLEND_FACTOR_ONE;
     }
 }
 
-VkBlendOp BlendOp(D3D11_BLEND_OP op)
+VkBlendOp BlendOp(gvk::BlendOp op)
 {
     switch (op)
     {
-    case D3D11_BLEND_OP_SUBTRACT: return VK_BLEND_OP_SUBTRACT;
-    case D3D11_BLEND_OP_REV_SUBTRACT: return VK_BLEND_OP_REVERSE_SUBTRACT;
-    case D3D11_BLEND_OP_MIN: return VK_BLEND_OP_MIN;
-    case D3D11_BLEND_OP_MAX: return VK_BLEND_OP_MAX;
+    case gvk::BLEND_OP_SUBTRACT: return VK_BLEND_OP_SUBTRACT;
+    case gvk::BLEND_OP_REV_SUBTRACT: return VK_BLEND_OP_REVERSE_SUBTRACT;
+    case gvk::BLEND_OP_MIN: return VK_BLEND_OP_MIN;
+    case gvk::BLEND_OP_MAX: return VK_BLEND_OP_MAX;
     default: return VK_BLEND_OP_ADD;
     }
 }
 
-VkCompareOp CompareOp(D3D11_COMPARISON_FUNC func)
+VkCompareOp CompareOp(gvk::ComparisonFunc func)
 {
     switch (func)
     {
-    case D3D11_COMPARISON_NEVER: return VK_COMPARE_OP_NEVER;
-    case D3D11_COMPARISON_LESS: return VK_COMPARE_OP_LESS;
-    case D3D11_COMPARISON_EQUAL: return VK_COMPARE_OP_EQUAL;
-    case D3D11_COMPARISON_LESS_EQUAL: return VK_COMPARE_OP_LESS_OR_EQUAL;
-    case D3D11_COMPARISON_GREATER: return VK_COMPARE_OP_GREATER;
-    case D3D11_COMPARISON_NOT_EQUAL: return VK_COMPARE_OP_NOT_EQUAL;
-    case D3D11_COMPARISON_GREATER_EQUAL: return VK_COMPARE_OP_GREATER_OR_EQUAL;
+    case gvk::COMPARISON_NEVER: return VK_COMPARE_OP_NEVER;
+    case gvk::COMPARISON_LESS: return VK_COMPARE_OP_LESS;
+    case gvk::COMPARISON_EQUAL: return VK_COMPARE_OP_EQUAL;
+    case gvk::COMPARISON_LESS_EQUAL: return VK_COMPARE_OP_LESS_OR_EQUAL;
+    case gvk::COMPARISON_GREATER: return VK_COMPARE_OP_GREATER;
+    case gvk::COMPARISON_NOT_EQUAL: return VK_COMPARE_OP_NOT_EQUAL;
+    case gvk::COMPARISON_GREATER_EQUAL: return VK_COMPARE_OP_GREATER_OR_EQUAL;
     default: return VK_COMPARE_OP_ALWAYS;
     }
 }
 
-VkStencilOp StencilOp(D3D11_STENCIL_OP op)
+VkStencilOp StencilOp(gvk::StencilOp op)
 {
     switch (op)
     {
-    case D3D11_STENCIL_OP_ZERO: return VK_STENCIL_OP_ZERO;
-    case D3D11_STENCIL_OP_REPLACE: return VK_STENCIL_OP_REPLACE;
-    case D3D11_STENCIL_OP_INCR_SAT: return VK_STENCIL_OP_INCREMENT_AND_CLAMP;
-    case D3D11_STENCIL_OP_DECR_SAT: return VK_STENCIL_OP_DECREMENT_AND_CLAMP;
-    case D3D11_STENCIL_OP_INVERT: return VK_STENCIL_OP_INVERT;
-    case D3D11_STENCIL_OP_INCR: return VK_STENCIL_OP_INCREMENT_AND_WRAP;
-    case D3D11_STENCIL_OP_DECR: return VK_STENCIL_OP_DECREMENT_AND_WRAP;
+    case gvk::STENCIL_OP_ZERO: return VK_STENCIL_OP_ZERO;
+    case gvk::STENCIL_OP_REPLACE: return VK_STENCIL_OP_REPLACE;
+    case gvk::STENCIL_OP_INCR_SAT: return VK_STENCIL_OP_INCREMENT_AND_CLAMP;
+    case gvk::STENCIL_OP_DECR_SAT: return VK_STENCIL_OP_DECREMENT_AND_CLAMP;
+    case gvk::STENCIL_OP_INVERT: return VK_STENCIL_OP_INVERT;
+    case gvk::STENCIL_OP_INCR: return VK_STENCIL_OP_INCREMENT_AND_WRAP;
+    case gvk::STENCIL_OP_DECR: return VK_STENCIL_OP_DECREMENT_AND_WRAP;
     default: return VK_STENCIL_OP_KEEP;
     }
 }
 
-VkSamplerAddressMode AddressMode(D3D11_TEXTURE_ADDRESS_MODE mode)
+VkSamplerAddressMode AddressMode(gvk::TextureAddressMode mode)
 {
     switch (mode)
     {
-    case D3D11_TEXTURE_ADDRESS_MIRROR: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
-    case D3D11_TEXTURE_ADDRESS_CLAMP: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    case D3D11_TEXTURE_ADDRESS_BORDER: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
-    case D3D11_TEXTURE_ADDRESS_MIRROR_ONCE: return VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE;
+    case gvk::TEXTURE_ADDRESS_MIRROR: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+    case gvk::TEXTURE_ADDRESS_CLAMP: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    case gvk::TEXTURE_ADDRESS_BORDER: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+    case gvk::TEXTURE_ADDRESS_MIRROR_ONCE: return VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE;
     default: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
     }
 }
@@ -351,7 +351,7 @@ HRESULT CachedState(std::mutex& lock, std::unordered_map<u64, State*>& cache, co
         const HRESULT hr = create(object);
         if (FAILED(hr) || !object)
             return FAILED(hr) ? hr : E_FAIL;
-        // The cache keeps one reference: identical descriptions return the same object (D3D11 does too).
+        // The cache keeps one reference: identical descriptions return the same object (Direct3D 11 does too).
         cache.emplace(hash, object);
         if (!out)
             return S_FALSE;
@@ -503,10 +503,10 @@ VkPhysicalDevice PickPhysicalDevice(VkInstance instance, const LUID& luid)
 } // namespace
 
 // ============================================================================================
-// IDXGIDevice shim
+// gvk::SystemDevice shim
 // ============================================================================================
 
-class Device::DxgiDevice final : public IDXGIDevice
+class Device::DxgiDevice final : public gvk::SystemDevice
 {
 public:
     explicit DxgiDevice(Device* owner) : m_owner(owner) {}
@@ -515,9 +515,9 @@ public:
     {
         if (!object)
             return E_POINTER;
-        if (riid == __uuidof(IDXGIDevice) || riid == __uuidof(IDXGIObject))
+        if (riid == __uuidof(gvk::SystemDevice) || riid == __uuidof(gvk::SystemObject))
         {
-            *object = static_cast<IDXGIDevice*>(this);
+            *object = static_cast<gvk::SystemDevice*>(this);
             AddRef();
             return S_OK;
         }
@@ -546,7 +546,7 @@ public:
             return E_FAIL;
         return m_owner->adapter->QueryInterface(riid, parent);
     }
-    HRESULT STDMETHODCALLTYPE GetAdapter(IDXGIAdapter** adapter) override
+    HRESULT STDMETHODCALLTYPE GetAdapter(gvk::Adapter::IDXGIAdapter** adapter) override
     {
         if (!adapter)
             return E_INVALIDARG;
@@ -556,20 +556,20 @@ public:
         (*adapter)->AddRef();
         return S_OK;
     }
-    HRESULT STDMETHODCALLTYPE CreateSurface(const DXGI_SURFACE_DESC*, UINT, DXGI_USAGE, const DXGI_SHARED_RESOURCE*,
-        IDXGISurface** surface) override
+    HRESULT STDMETHODCALLTYPE CreateSurface(const gvk::SurfaceDesc*, UINT, gvk::SwapChainUsage, const gvk::SharedResource*,
+        gvk::Surface** surface) override
     {
         if (surface)
             *surface = nullptr;
         Unsupported("IDXGIDevice::CreateSurface");
         return E_NOTIMPL;
     }
-    HRESULT STDMETHODCALLTYPE QueryResourceResidency(IUnknown* const* resources, DXGI_RESIDENCY* status, UINT count) override
+    HRESULT STDMETHODCALLTYPE QueryResourceResidency(IUnknown* const* resources, gvk::Residency* status, UINT count) override
     {
         if (count && (!resources || !status))
             return E_INVALIDARG;
         for (UINT i = 0; i < count; ++i)
-            status[i] = DXGI_RESIDENCY_FULLY_RESIDENT;
+            status[i] = gvk::RESIDENCY_FULLY_RESIDENT;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE SetGPUThreadPriority(INT priority) override
@@ -597,15 +597,15 @@ HRESULT STDMETHODCALLTYPE Device::QueryInterface(REFIID riid, void** object)
     if (!object)
         return E_POINTER;
     *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(ID3D11Device))
+    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::Device))
     {
-        *object = static_cast<ID3D11Device*>(this);
+        *object = static_cast<gvk::Device*>(this);
         AddRef();
         return S_OK;
     }
-    if ((riid == __uuidof(IDXGIDevice) || riid == __uuidof(IDXGIObject)) && m_dxgiDevice)
+    if ((riid == __uuidof(gvk::SystemDevice) || riid == __uuidof(gvk::SystemObject)) && m_dxgiDevice)
     {
-        *object = static_cast<IDXGIDevice*>(m_dxgiDevice);
+        *object = static_cast<gvk::SystemDevice*>(m_dxgiDevice);
         AddRef();
         return S_OK;
     }
@@ -637,7 +637,7 @@ ULONG STDMETHODCALLTYPE Device::Release()
 namespace
 {
 template <class Object, class Desc, class Iface>
-HRESULT CreateResource(Device* device, const Desc* desc, const D3D11_SUBRESOURCE_DATA* data, Iface** out)
+HRESULT CreateResource(Device* device, const Desc* desc, const gvk::SubresourceData* data, Iface** out)
 {
     if (out)
         *out = nullptr;
@@ -653,7 +653,7 @@ HRESULT CreateResource(Device* device, const Desc* desc, const D3D11_SUBRESOURCE
 }
 
 template <class Object, class Desc, class Iface>
-HRESULT CreateView(Device* device, ID3D11Resource* resource, const Desc* desc, Iface** out)
+HRESULT CreateView(Device* device, gvk::Resource* resource, const Desc* desc, Iface** out)
 {
     if (out)
         *out = nullptr;
@@ -669,7 +669,7 @@ HRESULT CreateView(Device* device, ID3D11Resource* resource, const Desc* desc, I
 }
 
 template <class Object, class Iface>
-HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage,
+HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage,
     Iface** out)
 {
     if (out)
@@ -755,47 +755,47 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
 }
 } // namespace
 
-HRESULT STDMETHODCALLTYPE Device::CreateBuffer(const D3D11_BUFFER_DESC* desc, const D3D11_SUBRESOURCE_DATA* data, ID3D11Buffer** buffer)
+HRESULT STDMETHODCALLTYPE Device::CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer)
 {
     return CreateResource<Buffer>(this, desc, data, buffer);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateTexture1D(const D3D11_TEXTURE1D_DESC* desc, const D3D11_SUBRESOURCE_DATA* data, ID3D11Texture1D** texture)
+HRESULT STDMETHODCALLTYPE Device::CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture)
 {
     return CreateResource<Texture1D>(this, desc, data, texture);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateTexture2D(const D3D11_TEXTURE2D_DESC* desc, const D3D11_SUBRESOURCE_DATA* data, ID3D11Texture2D** texture)
+HRESULT STDMETHODCALLTYPE Device::CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture)
 {
     return CreateResource<Texture2D>(this, desc, data, texture);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateTexture3D(const D3D11_TEXTURE3D_DESC* desc, const D3D11_SUBRESOURCE_DATA* data, ID3D11Texture3D** texture)
+HRESULT STDMETHODCALLTYPE Device::CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture)
 {
     return CreateResource<Texture3D>(this, desc, data, texture);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateShaderResourceView(ID3D11Resource* resource, const D3D11_SHADER_RESOURCE_VIEW_DESC* desc, ID3D11ShaderResourceView** view)
+HRESULT STDMETHODCALLTYPE Device::CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, gvk::ShaderResourceView** view)
 {
     return CreateView<ShaderResourceView>(this, resource, desc, view);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateUnorderedAccessView(ID3D11Resource* resource, const D3D11_UNORDERED_ACCESS_VIEW_DESC* desc, ID3D11UnorderedAccessView** view)
+HRESULT STDMETHODCALLTYPE Device::CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, gvk::UnorderedAccessView** view)
 {
     return CreateView<UnorderedAccessView>(this, resource, desc, view);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateRenderTargetView(ID3D11Resource* resource, const D3D11_RENDER_TARGET_VIEW_DESC* desc, ID3D11RenderTargetView** view)
+HRESULT STDMETHODCALLTYPE Device::CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view)
 {
     return CreateView<RenderTargetView>(this, resource, desc, view);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilView(ID3D11Resource* resource, const D3D11_DEPTH_STENCIL_VIEW_DESC* desc, ID3D11DepthStencilView** view)
+HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view)
 {
     return CreateView<DepthStencilView>(this, resource, desc, view);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateQuery(const D3D11_QUERY_DESC* desc, ID3D11Query** query)
+HRESULT STDMETHODCALLTYPE Device::CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query)
 {
     if (query)
         *query = nullptr;
@@ -810,7 +810,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateQuery(const D3D11_QUERY_DESC* desc, ID3D
     });
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreatePredicate(const D3D11_QUERY_DESC*, ID3D11Predicate** predicate)
+HRESULT STDMETHODCALLTYPE Device::CreatePredicate(const gvk::QueryDesc*, gvk::Predicate** predicate)
 {
     if (predicate)
         *predicate = nullptr;
@@ -818,7 +818,7 @@ HRESULT STDMETHODCALLTYPE Device::CreatePredicate(const D3D11_QUERY_DESC*, ID3D1
     return E_NOTIMPL;
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateCounter(const D3D11_COUNTER_DESC*, ID3D11Counter** counter)
+HRESULT STDMETHODCALLTYPE Device::CreateCounter(const gvk::CounterDesc*, gvk::Counter** counter)
 {
     if (counter)
         *counter = nullptr;
@@ -838,12 +838,12 @@ HRESULT STDMETHODCALLTYPE Device::OpenSharedResource(HANDLE, REFIID, void** obje
 // Input layouts
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const D3D11_INPUT_ELEMENT_DESC* elements, UINT count, const void* bytecode,
-    SIZE_T size, ID3D11InputLayout** layout)
+HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode,
+    SIZE_T size, gvk::InputLayout** layout)
 {
     if (layout)
         *layout = nullptr;
-    if (!count || !elements || count > D3D11_IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT || !bytecode || !size)
+    if (!count || !elements || count > gvk::IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT || !bytecode || !size)
         return E_INVALIDARG;
 
     // The engine passes the DXIL twin's signature (D3DGetInputSignatureBlob) or the container itself.
@@ -865,15 +865,15 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const D3D11_INPUT_ELEMENT_DE
     }
     for (UINT i = 0; i < count; ++i)
     {
-        const D3D11_INPUT_ELEMENT_DESC& e = elements[i];
+        const gvk::InputElementDesc& e = elements[i];
         if (!e.SemanticName || !*e.SemanticName || e.InputSlot >= kMaxVBs)
             return E_INVALIDARG;
-        if (e.InputSlotClass == D3D11_INPUT_PER_VERTEX_DATA)
+        if (e.InputSlotClass == gvk::INPUT_PER_VERTEX_DATA)
         {
             if (e.InstanceDataStepRate)
                 return E_INVALIDARG;
         }
-        else if (e.InputSlotClass != D3D11_INPUT_PER_INSTANCE_DATA)
+        else if (e.InputSlotClass != gvk::INPUT_PER_INSTANCE_DATA)
             return E_INVALIDARG;
         const FormatInfo& fmt = Format(e.Format);
         if (fmt.format == VK_FORMAT_UNDEFINED || fmt.compressed || fmt.depth)
@@ -891,7 +891,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const D3D11_INPUT_ELEMENT_DE
     }
     for (u32 i = 0; i < inputCount; ++i)
     {
-        if (inputs[i].systemValue != D3D_NAME_UNDEFINED)
+        if (inputs[i].systemValue != gvk::NAME_UNDEFINED)
             continue;
         bool found = false;
         for (UINT j = 0; j < count && !found; ++j)
@@ -919,7 +919,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const D3D11_INPUT_ELEMENT_DE
             u64 hash = Hash64(&count, sizeof(count), kSeedInputLayout);
             for (UINT i = 0; i < count; ++i)
             {
-                const D3D11_INPUT_ELEMENT_DESC& s = elements[i];
+                const gvk::InputElementDesc& s = elements[i];
                 InputLayout::Element& t = object->elements[i];
                 t.semantic = s.SemanticName;
                 for (char& c : t.semantic)
@@ -928,7 +928,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const D3D11_INPUT_ELEMENT_DE
                 t.format = Format(s.Format).format;
                 t.slot = s.InputSlot;
                 const u32 bytes = Format(s.Format).blockBytes;
-                if (s.AlignedByteOffset == D3D11_APPEND_ALIGNED_ELEMENT)
+                if (s.AlignedByteOffset == gvk::APPEND_ALIGNED_ELEMENT)
                 {
                     const u32 align = (std::min)(4u, bytes ? bytes : 4u);
                     t.offset = (slotOffset[t.slot] + align - 1) / align * align;
@@ -936,7 +936,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const D3D11_INPUT_ELEMENT_DE
                 else
                     t.offset = s.AlignedByteOffset;
                 slotOffset[t.slot] = t.offset + bytes;
-                t.instance = s.InputSlotClass == D3D11_INPUT_PER_INSTANCE_DATA;
+                t.instance = s.InputSlotClass == gvk::INPUT_PER_INSTANCE_DATA;
                 t.stepRate = s.InstanceDataStepRate;
                 object->slotMask |= 1u << t.slot;
                 object->slotInstance[t.slot] = t.instance;
@@ -960,18 +960,18 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const D3D11_INPUT_ELEMENT_DE
 // Shaders
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CreateVertexShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11VertexShader** shader)
+HRESULT STDMETHODCALLTYPE Device::CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader)
 {
     return CreateShader<VertexShader>(this, Stage::VS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateGeometryShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11GeometryShader** shader)
+HRESULT STDMETHODCALLTYPE Device::CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader)
 {
     return CreateShader<GeometryShader>(this, Stage::GS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateGeometryShaderWithStreamOutput(const void*, SIZE_T, const D3D11_SO_DECLARATION_ENTRY*, UINT,
-    const UINT*, UINT, UINT, ID3D11ClassLinkage*, ID3D11GeometryShader** shader)
+HRESULT STDMETHODCALLTYPE Device::CreateGeometryShaderWithStreamOutput(const void*, SIZE_T, const gvk::SoDeclarationEntry*, UINT,
+    const UINT*, UINT, UINT, gvk::ClassLinkage*, gvk::GeometryShader** shader)
 {
     if (shader)
         *shader = nullptr;
@@ -979,27 +979,27 @@ HRESULT STDMETHODCALLTYPE Device::CreateGeometryShaderWithStreamOutput(const voi
     return E_NOTIMPL;
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreatePixelShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11PixelShader** shader)
+HRESULT STDMETHODCALLTYPE Device::CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader)
 {
     return CreateShader<PixelShader>(this, Stage::PS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateHullShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11HullShader** shader)
+HRESULT STDMETHODCALLTYPE Device::CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader)
 {
     return CreateShader<HullShader>(this, Stage::HS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateDomainShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11DomainShader** shader)
+HRESULT STDMETHODCALLTYPE Device::CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader)
 {
     return CreateShader<DomainShader>(this, Stage::DS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateComputeShader(const void* bytecode, SIZE_T size, ID3D11ClassLinkage* linkage, ID3D11ComputeShader** shader)
+HRESULT STDMETHODCALLTYPE Device::CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader)
 {
     return CreateShader<ComputeShader>(this, Stage::CS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateClassLinkage(ID3D11ClassLinkage** linkage)
+HRESULT STDMETHODCALLTYPE Device::CreateClassLinkage(gvk::ClassLinkage** linkage)
 {
     if (linkage)
         *linkage = nullptr;
@@ -1011,7 +1011,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateClassLinkage(ID3D11ClassLinkage** linkag
 // State objects
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CreateBlendState(const D3D11_BLEND_DESC* desc, ID3D11BlendState** state)
+HRESULT STDMETHODCALLTYPE Device::CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state)
 {
     if (state)
         *state = nullptr;
@@ -1024,7 +1024,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateBlendState(const D3D11_BLEND_DESC* desc,
             object->alphaToCoverage = desc->AlphaToCoverageEnable != FALSE;
             for (u32 i = 0; i < kMaxRTVs; ++i)
             {
-                const D3D11_RENDER_TARGET_BLEND_DESC& r = desc->RenderTarget[desc->IndependentBlendEnable ? i : 0];
+                const gvk::RenderTargetBlendDesc& r = desc->RenderTarget[desc->IndependentBlendEnable ? i : 0];
                 VkPipelineColorBlendAttachmentState& a = object->attachments[i];
                 a.blendEnable = r.BlendEnable ? VK_TRUE : VK_FALSE;
                 a.srcColorBlendFactor = BlendFactor(r.SrcBlend, false);
@@ -1049,7 +1049,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateBlendState(const D3D11_BLEND_DESC* desc,
         state);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilState(const D3D11_DEPTH_STENCIL_DESC* desc, ID3D11DepthStencilState** state)
+HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state)
 {
     if (state)
         *state = nullptr;
@@ -1060,10 +1060,10 @@ HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilState(const D3D11_DEPTH_STEN
             DepthStencilState* object = new DepthStencilState(this);
             object->desc11 = *desc;
             object->depthTest = desc->DepthEnable != FALSE;
-            object->depthWrite = object->depthTest && desc->DepthWriteMask == D3D11_DEPTH_WRITE_MASK_ALL;
+            object->depthWrite = object->depthTest && desc->DepthWriteMask == gvk::DEPTH_WRITE_MASK_ALL;
             object->depthCompare = object->depthTest ? CompareOp(desc->DepthFunc) : VK_COMPARE_OP_ALWAYS;
             object->stencilTest = desc->StencilEnable != FALSE;
-            auto face = [&](const D3D11_DEPTH_STENCILOP_DESC& s, VkStencilOpState& t) {
+            auto face = [&](const gvk::DepthStencilOpDesc& s, VkStencilOpState& t) {
                 t.failOp = StencilOp(s.StencilFailOp);
                 t.passOp = StencilOp(s.StencilPassOp);
                 t.depthFailOp = StencilOp(s.StencilDepthFailOp);
@@ -1082,7 +1082,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilState(const D3D11_DEPTH_STEN
         state);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateRasterizerState(const D3D11_RASTERIZER_DESC* desc, ID3D11RasterizerState** state)
+HRESULT STDMETHODCALLTYPE Device::CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state)
 {
     if (state)
         *state = nullptr;
@@ -1092,9 +1092,9 @@ HRESULT STDMETHODCALLTYPE Device::CreateRasterizerState(const D3D11_RASTERIZER_D
         [&](RasterizerState*& out) -> HRESULT {
             RasterizerState* object = new RasterizerState(this);
             object->desc11 = *desc;
-            object->polygon = desc->FillMode == D3D11_FILL_WIREFRAME ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
-            object->cull = desc->CullMode == D3D11_CULL_NONE ? VK_CULL_MODE_NONE :
-                desc->CullMode == D3D11_CULL_FRONT ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
+            object->polygon = desc->FillMode == gvk::FILL_WIREFRAME ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL;
+            object->cull = desc->CullMode == gvk::CULL_NONE ? VK_CULL_MODE_NONE :
+                desc->CullMode == gvk::CULL_FRONT ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
             // With the negative-height viewport, D3D's winding maps 1:1.
             object->front = desc->FrontCounterClockwise ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
             object->depthBias = desc->DepthBias != 0 || desc->SlopeScaledDepthBias != 0.f;
@@ -1109,11 +1109,11 @@ HRESULT STDMETHODCALLTYPE Device::CreateRasterizerState(const D3D11_RASTERIZER_D
         state);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateSamplerState(const D3D11_SAMPLER_DESC* desc, ID3D11SamplerState** state)
+HRESULT STDMETHODCALLTYPE Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state)
 {
     if (state)
         *state = nullptr;
-    if (!desc || desc->MaxAnisotropy > u32(D3D11_REQ_MAXANISOTROPY))
+    if (!desc || desc->MaxAnisotropy > u32(gvk::REQ_MAXANISOTROPY))
         return E_INVALIDARG;
     return CachedState(stateLock, samplerStates, KeyOf(*desc), kSeedSampler,
         [&](SamplerState*& out) -> HRESULT {
@@ -1197,7 +1197,7 @@ void SamplerState::Destroy()
 // Contexts
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CreateDeferredContext(UINT, ID3D11DeviceContext** context)
+HRESULT STDMETHODCALLTYPE Device::CreateDeferredContext(UINT, gvk::Context** context)
 {
     if (!context)
         return E_INVALIDARG;
@@ -1214,12 +1214,12 @@ HRESULT STDMETHODCALLTYPE Device::CreateDeferredContext(UINT, ID3D11DeviceContex
     });
 }
 
-void STDMETHODCALLTYPE Device::GetImmediateContext(ID3D11DeviceContext** context)
+void STDMETHODCALLTYPE Device::GetImmediateContext(gvk::Context** context)
 {
     if (!context)
         return;
     // The engine drives the front while the recording thread runs: its calls become the thread's commands.
-    ID3D11DeviceContext* out = front ? static_cast<ID3D11DeviceContext*>(front) : immediate;
+    gvk::Context* out = front ? static_cast<gvk::Context*>(front) : immediate;
     *context = out;
     if (out)
         out->AddRef();
@@ -1229,7 +1229,7 @@ void STDMETHODCALLTYPE Device::GetImmediateContext(ID3D11DeviceContext** context
 // Capabilities
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CheckFormatSupport(DXGI_FORMAT format, UINT* support)
+HRESULT STDMETHODCALLTYPE Device::CheckFormatSupport(gvk::Format format, UINT* support)
 {
     if (!support)
         return E_INVALIDARG;
@@ -1245,48 +1245,48 @@ HRESULT STDMETHODCALLTYPE Device::CheckFormatSupport(DXGI_FORMAT format, UINT* s
     // A typeless depth format answers for its texture use; its typed views for sampling.
     if (opt & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)
     {
-        s |= D3D11_FORMAT_SUPPORT_TEXTURE1D | D3D11_FORMAT_SUPPORT_TEXTURE2D | D3D11_FORMAT_SUPPORT_TEXTURE3D |
-            D3D11_FORMAT_SUPPORT_TEXTURECUBE | D3D11_FORMAT_SUPPORT_SHADER_LOAD | D3D11_FORMAT_SUPPORT_MIP |
-            D3D11_FORMAT_SUPPORT_CPU_LOCKABLE | D3D11_FORMAT_SUPPORT_CAST_WITHIN_BIT_LAYOUT;
+        s |= gvk::FORMAT_SUPPORT_TEXTURE1D | gvk::FORMAT_SUPPORT_TEXTURE2D | gvk::FORMAT_SUPPORT_TEXTURE3D |
+            gvk::FORMAT_SUPPORT_TEXTURECUBE | gvk::FORMAT_SUPPORT_SHADER_LOAD | gvk::FORMAT_SUPPORT_MIP |
+            gvk::FORMAT_SUPPORT_CPU_LOCKABLE | gvk::FORMAT_SUPPORT_CAST_WITHIN_BIT_LAYOUT;
         if (opt & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT)
-            s |= D3D11_FORMAT_SUPPORT_SHADER_SAMPLE | D3D11_FORMAT_SUPPORT_SHADER_GATHER;
+            s |= gvk::FORMAT_SUPPORT_SHADER_SAMPLE | gvk::FORMAT_SUPPORT_SHADER_GATHER;
         if (fmt.depth)
-            s |= D3D11_FORMAT_SUPPORT_SHADER_SAMPLE_COMPARISON | D3D11_FORMAT_SUPPORT_SHADER_GATHER_COMPARISON |
-                D3D11_FORMAT_SUPPORT_SHADER_SAMPLE;
+            s |= gvk::FORMAT_SUPPORT_SHADER_SAMPLE_COMPARISON | gvk::FORMAT_SUPPORT_SHADER_GATHER_COMPARISON |
+                gvk::FORMAT_SUPPORT_SHADER_SAMPLE;
     }
-    if (fmt.depth && fmt.format == VK_FORMAT_D32_SFLOAT_S8_UINT && format != DXGI_FORMAT_D32_FLOAT_S8X24_UINT &&
-        format != DXGI_FORMAT_R32G8X24_TYPELESS)
-        s |= D3D11_FORMAT_SUPPORT_TEXTURE2D; // D24S8 stand-in
+    if (fmt.depth && fmt.format == VK_FORMAT_D32_SFLOAT_S8_UINT && format != gvk::FORMAT_D32_FLOAT_S8X24_UINT &&
+        format != gvk::FORMAT_R32G8X24_TYPELESS)
+        s |= gvk::FORMAT_SUPPORT_TEXTURE2D; // D24S8 stand-in
     if (opt & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT)
-        s |= D3D11_FORMAT_SUPPORT_RENDER_TARGET | D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET |
-            D3D11_FORMAT_SUPPORT_MULTISAMPLE_LOAD | D3D11_FORMAT_SUPPORT_MULTISAMPLE_RESOLVE;
+        s |= gvk::FORMAT_SUPPORT_RENDER_TARGET | gvk::FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET |
+            gvk::FORMAT_SUPPORT_MULTISAMPLE_LOAD | gvk::FORMAT_SUPPORT_MULTISAMPLE_RESOLVE;
     if (opt & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT)
-        s |= D3D11_FORMAT_SUPPORT_BLENDABLE;
+        s |= gvk::FORMAT_SUPPORT_BLENDABLE;
     if (opt & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT)
-        s |= D3D11_FORMAT_SUPPORT_DEPTH_STENCIL | D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET |
-            D3D11_FORMAT_SUPPORT_MULTISAMPLE_LOAD;
+        s |= gvk::FORMAT_SUPPORT_DEPTH_STENCIL | gvk::FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET |
+            gvk::FORMAT_SUPPORT_MULTISAMPLE_LOAD;
     if ((opt & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (opt & VK_FORMAT_FEATURE_BLIT_DST_BIT) &&
         (opt & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT))
-        s |= D3D11_FORMAT_SUPPORT_MIP_AUTOGEN;
+        s |= gvk::FORMAT_SUPPORT_MIP_AUTOGEN;
     if (opt & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT)
-        s |= D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW;
+        s |= gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW;
     if (buf & (VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT | VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT))
-        s |= D3D11_FORMAT_SUPPORT_BUFFER;
+        s |= gvk::FORMAT_SUPPORT_BUFFER;
     if (buf & VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT)
-        s |= D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW;
+        s |= gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW;
     if (buf & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT)
-        s |= D3D11_FORMAT_SUPPORT_IA_VERTEX_BUFFER;
-    if (format == DXGI_FORMAT_R16_UINT || format == DXGI_FORMAT_R32_UINT)
-        s |= D3D11_FORMAT_SUPPORT_IA_INDEX_BUFFER;
-    if (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM ||
-        format == DXGI_FORMAT_R10G10B10A2_UNORM || format == DXGI_FORMAT_R16G16B16A16_FLOAT ||
-        format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
-        s |= D3D11_FORMAT_SUPPORT_DISPLAY;
+        s |= gvk::FORMAT_SUPPORT_IA_VERTEX_BUFFER;
+    if (format == gvk::FORMAT_R16_UINT || format == gvk::FORMAT_R32_UINT)
+        s |= gvk::FORMAT_SUPPORT_IA_INDEX_BUFFER;
+    if (format == gvk::FORMAT_R8G8B8A8_UNORM || format == gvk::FORMAT_B8G8R8A8_UNORM ||
+        format == gvk::FORMAT_R10G10B10A2_UNORM || format == gvk::FORMAT_R16G16B16A16_FLOAT ||
+        format == gvk::FORMAT_R8G8B8A8_UNORM_SRGB || format == gvk::FORMAT_B8G8R8A8_UNORM_SRGB)
+        s |= gvk::FORMAT_SUPPORT_DISPLAY;
     *support = s;
     return s ? S_OK : E_FAIL;
 }
 
-HRESULT STDMETHODCALLTYPE Device::CheckMultisampleQualityLevels(DXGI_FORMAT format, UINT samples, UINT* levels)
+HRESULT STDMETHODCALLTYPE Device::CheckMultisampleQualityLevels(gvk::Format format, UINT samples, UINT* levels)
 {
     if (!levels)
         return E_INVALIDARG;
@@ -1311,56 +1311,56 @@ HRESULT STDMETHODCALLTYPE Device::CheckMultisampleQualityLevels(DXGI_FORMAT form
     return S_OK;
 }
 
-void STDMETHODCALLTYPE Device::CheckCounterInfo(D3D11_COUNTER_INFO* info)
+void STDMETHODCALLTYPE Device::CheckCounterInfo(gvk::CounterInfo* info)
 {
     if (!info)
         return;
-    info->LastDeviceDependentCounter = D3D11_COUNTER(0);
+    info->LastDeviceDependentCounter = gvk::CounterKind(0);
     info->NumSimultaneousCounters = 0;
     info->NumDetectableParallelUnits = 1;
 }
 
-HRESULT STDMETHODCALLTYPE Device::CheckCounter(const D3D11_COUNTER_DESC*, D3D11_COUNTER_TYPE*, UINT*, LPSTR, UINT*, LPSTR, UINT*,
+HRESULT STDMETHODCALLTYPE Device::CheckCounter(const gvk::CounterDesc*, gvk::CounterType*, UINT*, LPSTR, UINT*, LPSTR, UINT*,
     LPSTR, UINT*)
 {
     Unsupported("CheckCounter");
     return E_NOTIMPL;
 }
 
-HRESULT STDMETHODCALLTYPE Device::CheckFeatureSupport(D3D11_FEATURE feature, void* data, UINT size)
+HRESULT STDMETHODCALLTYPE Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
 {
     if (!data)
         return E_INVALIDARG;
     switch (feature)
     {
-    case D3D11_FEATURE_THREADING:
+    case gvk::FEATURE_THREADING:
     {
-        if (size != sizeof(D3D11_FEATURE_DATA_THREADING))
+        if (size != sizeof(gvk::FeatureDataThreading))
             return E_INVALIDARG;
-        auto* out = static_cast<D3D11_FEATURE_DATA_THREADING*>(data);
+        auto* out = static_cast<gvk::FeatureDataThreading*>(data);
         out->DriverConcurrentCreates = TRUE;
         out->DriverCommandLists = TRUE;
         return S_OK;
     }
-    case D3D11_FEATURE_DOUBLES:
+    case gvk::FEATURE_DOUBLES:
     {
-        if (size != sizeof(D3D11_FEATURE_DATA_DOUBLES))
+        if (size != sizeof(gvk::FeatureDataDoubles))
             return E_INVALIDARG;
-        static_cast<D3D11_FEATURE_DATA_DOUBLES*>(data)->DoublePrecisionFloatShaderOps = shaderFeatures.float64;
+        static_cast<gvk::FeatureDataDoubles*>(data)->DoublePrecisionFloatShaderOps = shaderFeatures.float64;
         return S_OK;
     }
-    case D3D11_FEATURE_FORMAT_SUPPORT:
+    case gvk::FEATURE_FORMAT_SUPPORT:
     {
-        if (size != sizeof(D3D11_FEATURE_DATA_FORMAT_SUPPORT))
+        if (size != sizeof(gvk::FeatureDataFormatSupport))
             return E_INVALIDARG;
-        auto* out = static_cast<D3D11_FEATURE_DATA_FORMAT_SUPPORT*>(data);
+        auto* out = static_cast<gvk::FeatureDataFormatSupport*>(data);
         return CheckFormatSupport(out->InFormat, &out->OutFormatSupport);
     }
-    case D3D11_FEATURE_FORMAT_SUPPORT2:
+    case gvk::FEATURE_FORMAT_SUPPORT2:
     {
-        if (size != sizeof(D3D11_FEATURE_DATA_FORMAT_SUPPORT2))
+        if (size != sizeof(gvk::FeatureDataFormatSupport2))
             return E_INVALIDARG;
-        auto* out = static_cast<D3D11_FEATURE_DATA_FORMAT_SUPPORT2*>(data);
+        auto* out = static_cast<gvk::FeatureDataFormatSupport2*>(data);
         out->OutFormatSupport2 = 0;
         const FormatInfo& fmt = Format(out->InFormat);
         if (fmt.format == VK_FORMAT_UNDEFINED)
@@ -1368,27 +1368,27 @@ HRESULT STDMETHODCALLTYPE Device::CheckFeatureSupport(D3D11_FEATURE feature, voi
         VkFormatProperties props{};
         g_vk.vkGetPhysicalDeviceFormatProperties(physical, fmt.format, &props);
         if (props.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_ATOMIC_BIT)
-            out->OutFormatSupport2 |= D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_ADD | D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_BITWISE_OPS |
-                D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_COMPARE_STORE_OR_COMPARE_EXCHANGE |
-                D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_EXCHANGE | D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_SIGNED_MIN_OR_MAX |
-                D3D11_FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX;
+            out->OutFormatSupport2 |= gvk::FORMAT_SUPPORT2_UAV_ATOMIC_ADD | gvk::FORMAT_SUPPORT2_UAV_ATOMIC_BITWISE_OPS |
+                gvk::FORMAT_SUPPORT2_UAV_ATOMIC_COMPARE_STORE_OR_COMPARE_EXCHANGE |
+                gvk::FORMAT_SUPPORT2_UAV_ATOMIC_EXCHANGE | gvk::FORMAT_SUPPORT2_UAV_ATOMIC_SIGNED_MIN_OR_MAX |
+                gvk::FORMAT_SUPPORT2_UAV_ATOMIC_UNSIGNED_MIN_OR_MAX;
         if ((props.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) && shaderFeatures.readWithoutFormat)
-            out->OutFormatSupport2 |= D3D11_FORMAT_SUPPORT2_UAV_TYPED_LOAD | D3D11_FORMAT_SUPPORT2_UAV_TYPED_STORE;
+            out->OutFormatSupport2 |= gvk::FORMAT_SUPPORT2_UAV_TYPED_LOAD | gvk::FORMAT_SUPPORT2_UAV_TYPED_STORE;
         return S_OK;
     }
-    case D3D11_FEATURE_D3D10_X_HARDWARE_OPTIONS:
+    case gvk::FEATURE_HARDWARE_OPTIONS:
     {
-        if (size != sizeof(D3D11_FEATURE_DATA_D3D10_X_HARDWARE_OPTIONS))
+        if (size != sizeof(gvk::FeatureDataHardwareOptions))
             return E_INVALIDARG;
-        static_cast<D3D11_FEATURE_DATA_D3D10_X_HARDWARE_OPTIONS*>(data)->ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x = TRUE;
+        static_cast<gvk::FeatureDataHardwareOptions*>(data)->ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x = TRUE;
         return S_OK;
     }
-    case D3D11_FEATURE_D3D11_OPTIONS:
+    case gvk::FEATURE_OPTIONS:
     {
-        if (size != sizeof(D3D11_FEATURE_DATA_D3D11_OPTIONS))
+        if (size != sizeof(gvk::FeatureDataOptions))
             return E_INVALIDARG;
         // What this layer implements: no 11.1 context API.
-        auto* out = static_cast<D3D11_FEATURE_DATA_D3D11_OPTIONS*>(data);
+        auto* out = static_cast<gvk::FeatureDataOptions*>(data);
         std::memset(out, 0, sizeof(*out));
         out->SAD4ShaderInstructions = TRUE;
         out->ExtendedDoublesShaderInstructions = shaderFeatures.float64;
@@ -1420,7 +1420,7 @@ HRESULT STDMETHODCALLTYPE Device::SetPrivateDataInterface(REFGUID guid, const IU
 
 HRESULT STDMETHODCALLTYPE Device::GetDeviceRemovedReason()
 {
-    return lost ? DXGI_ERROR_DEVICE_REMOVED : S_OK;
+    return lost ? gvk::ERR_DEVICE_REMOVED : S_OK;
 }
 
 void Device::ReportLost(VkResult result)
@@ -1469,7 +1469,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (!g_vk.LoadLoader())
     {
         Log("! vulkan-1.dll is not available");
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
     // An SDK sharing the device (Streamline) tells what the instance and the device must have.
     ExternalRequirements external;
@@ -1483,7 +1483,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (loaderVersion < VK_API_VERSION_1_3)
     {
         Log("! the Vulkan loader is %s, 1.3 is required", VersionText(loaderVersion).c_str());
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
     ExtensionList instanceExtensions;
     {
@@ -1498,7 +1498,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         if (!instanceExtensions.Has(name))
         {
             Log("! the Vulkan instance lacks %s", name);
-            return DXGI_ERROR_UNSUPPORTED;
+            return gvk::ERR_UNSUPPORTED;
         }
     }
     for (const char* name : {VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME,
@@ -1565,7 +1565,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (result != VK_SUCCESS)
     {
         Log("! vkCreateInstance failed: %s", ResultText(result));
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
     g_vk.LoadInstance(instance);
     if (!layers.empty() && g_vk.vkCreateDebugUtilsMessengerEXT)
@@ -1583,7 +1583,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (!physical)
     {
         Log("! no Vulkan 1.3 device");
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
     ExtensionList ext;
     {
@@ -1595,7 +1595,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (!ext.Has(VK_KHR_SWAPCHAIN_EXTENSION_NAME))
     {
         Log("! the device has no VK_KHR_swapchain");
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
 
     // Properties.
@@ -1633,7 +1633,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (props.apiVersion < VK_API_VERSION_1_3)
     {
         Log("! %s offers Vulkan %s, 1.3 is required (update the driver)", props.deviceName, VersionText(props.apiVersion).c_str());
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
 
     // Features: query what exists, then enable the subset the layer uses.
@@ -1721,10 +1721,10 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
             have.drawIndirectFirstInstance ? "" : "drawIndirectFirstInstance ",
             have.shaderStorageImageReadWithoutFormat && have.shaderStorageImageWriteWithoutFormat ? "" : "storageImageWithoutFormat");
         Log("! %s lacks features the Vulkan renderer needs: %s", props.deviceName, missing);
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
 
-    // Enabled set. Core features: the D3D11 feature level 11_1 equivalents.
+    // Enabled set. Core features: the Direct3D 11 feature level 11_1 equivalents.
     VkPhysicalDeviceFeatures& en = features2.features;
     const VkPhysicalDeviceFeatures supported = have;
     en = VkPhysicalDeviceFeatures{};
@@ -2041,7 +2041,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (graphicsFamily == ~0u)
     {
         Log("! the device has no graphics queue");
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
     if (disabledFeatures & NativeFeatureAsyncCompute)
         computeFamily = ~0u;
@@ -2121,7 +2121,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     if (result != VK_SUCCESS)
     {
         Log("! vkCreateDevice failed: %s", ResultText(result));
-        return DXGI_ERROR_UNSUPPORTED;
+        return gvk::ERR_UNSUPPORTED;
     }
     g_vk.LoadDevice(vk);
     g_vk.vkGetDeviceQueue(vk, graphicsFamily, 0, &graphicsQueue);
@@ -2342,7 +2342,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         "multi draw %s, D24S8 %s",
         nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no", mesh ? "yes" : "no",
         rayQuery ? "yes" : "no", caps.presentWait ? "yes" : "no", caps.multiDraw ? "yes" : "no",
-        Format(DXGI_FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8");
+        Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8");
     return S_OK;
 }
 
@@ -2560,8 +2560,8 @@ void Device::WaitIdle()
 // Public API (vk_api.h)
 // ============================================================================================
 
-HRESULT CreateDevice(const DeviceCreateInfo& info, ID3D11Device** device, ID3D11DeviceContext** immediate,
-    D3D_FEATURE_LEVEL* featureLevel)
+HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Context** immediate,
+    gvk::FeatureLevel* featureLevel)
 {
     if (device)
         *device = nullptr;
@@ -2650,37 +2650,37 @@ bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize)
     return ok;
 }
 
-bool IsLayerDevice(ID3D11Device* device)
+bool IsLayerDevice(gvk::Device* device)
 {
     if (!device)
         return false;
     std::lock_guard lock(g_devicesLock);
     for (const DeviceRecord& record : g_devices)
     {
-        if (static_cast<ID3D11Device*>(record.device) == device)
+        if (static_cast<gvk::Device*>(record.device) == device)
             return record.ready;
     }
     return false;
 }
 
-void SavePipelineCache(ID3D11Device* device)
+void SavePipelineCache(gvk::Device* device)
 {
     if (IsLayerDevice(device))
         Device::From(device)->pipelines.Save();
 }
 
-void PrewarmPipelines(ID3D11Device* device, const void* shipped, size_t shippedSize)
+void PrewarmPipelines(gvk::Device* device, const void* shipped, size_t shippedSize)
 {
     if (IsLayerDevice(device))
         Device::From(device)->pipelines.Prewarm(shipped, shippedSize);
 }
 
-const NativeCaps* GetNativeCaps(ID3D11Device* device)
+const NativeCaps* GetNativeCaps(gvk::Device* device)
 {
     return IsLayerDevice(device) ? &Device::From(device)->caps : nullptr;
 }
 
-void Flush(ID3D11DeviceContext* immediate, bool wait)
+void Flush(gvk::Context* immediate, bool wait)
 {
     const ContextRef ref = ResolveContext(immediate);
     if (ref.front)

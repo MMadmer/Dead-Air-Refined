@@ -67,7 +67,7 @@ struct v_skybox
         uv[1] = _tc;
     }
 };
-constexpr u32 v_skybox_fvf = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX2 | D3DFVF_TEXCOORDSIZE3(0) | D3DFVF_TEXCOORDSIZE3(1);
+constexpr u32 v_skybox_fvf = gvk::FVF_XYZ | gvk::FVF_DIFFUSE | gvk::FVF_TEX2 | gvk::FVF_TEXCOORDSIZE3(0) | gvk::FVF_TEXCOORDSIZE3(1);
 struct v_clouds
 {
     Fvector3 p;
@@ -80,7 +80,7 @@ struct v_clouds
         intensity = _i;
     }
 };
-const u32 v_clouds_fvf = D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_SPECULAR;
+const u32 v_clouds_fvf = gvk::FVF_XYZ | gvk::FVF_DIFFUSE | gvk::FVF_SPECULAR;
 #pragma pack(pop)
 
 class CBlender_skybox : public IBlender
@@ -120,7 +120,7 @@ void acquire_weather_texture(ref_texture& texture, const shared_str& name, const
         return;
 
     texture->Load();
-    ID3DBaseTexture* surface = texture->surface_get();
+    gvk::Resource* surface = texture->surface_get();
     const bool valid = surface;
     _RELEASE(surface);
     R_ASSERT4(valid, "Failed to load weather texture resource", owner.m_identifier.c_str(), context);
@@ -224,7 +224,7 @@ void dxEnvironmentRender::RenderSky(CEnvironment& env)
     mSky.translate_over(Device.vCameraPosition);
 
     u32 i_offset, v_offset;
-    // D3DCOLOR is declared as R8G8B8A8 on DX11 (dx11BufferUtils.cpp) and the sky shader reads
+    // u32 is declared as R8G8B8A8 on DX11 (dx11BufferUtils.cpp) and the sky shader reads
     // the colour unswizzled, so the byte order has to be written the way the shader expects:
     // blue first. Packing the "correct" way handed the shader the sky's R and B swapped.
     u32 C = color_rgba(iFloor(env.CurrentEnv.sky_color.z * 255.f), iFloor(env.CurrentEnv.sky_color.y * 255.f),
@@ -246,7 +246,7 @@ void dxEnvironmentRender::RenderSky(CEnvironment& env)
     RCache.set_Geometry(sh_2geom);
     RCache.set_Shader(sh_2sky);
     RCache.set_Textures(&sky_r_textures);
-    RCache.Render(D3DPT_TRIANGLELIST, v_offset, 0, 12, i_offset, 20);
+    RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, 12, i_offset, 20);
 
 
     // Sun
@@ -305,7 +305,7 @@ void dxEnvironmentRender::RenderClouds(CEnvironment& env)
     RCache.set_Geometry(clouds_geom);
     RCache.set_Shader(clouds_sh);
     RCache.set_Textures(&clouds_r_textures);
-    RCache.Render(D3DPT_TRIANGLELIST, v_offset, 0, env.CloudsVerts.size(), i_offset, env.CloudsIndices.size() / 3);
+    RCache.Render(gvk::PT_TRIANGLELIST, v_offset, 0, env.CloudsVerts.size(), i_offset, env.CloudsIndices.size() / 3);
 
     RImplementation.rmNormal(RCache);
 }

@@ -8,7 +8,7 @@ void CRenderTarget::phase_scene_prepare()
     PIX_EVENT(phase_scene_prepare);
     // Clear depth & stencil
     // u_setrt	( Device.dwWidth,Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb() );
-    // CHK_DX	( HW.pDevice->Clear	( 0L, NULL, D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL, 0x0, 1.0f, 0L) );
+    // CHK_DX	( HW.pDevice->Clear	( 0L, NULL, gvk::LEGACY_CLEAR_ZBUFFER|gvk::LEGACY_CLEAR_STENCIL, 0x0, 1.0f, 0L) );
     //	Igor: soft particles
 
     const auto& env = g_pGamePersistent->Environment().CurrentEnv;
@@ -97,11 +97,11 @@ void CRenderTarget::phase_scene_begin()
 
     // Stencil - write 0x1 at pixel pos
     RCache.set_Stencil(
-        TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+        TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
 
     // Misc		- draw only front-faces
     //	TODO: DX11: siable two-sided stencil here
-    // CHK_DX(HW.pDevice->SetRenderState	( D3DRS_TWOSIDEDSTENCILMODE,FALSE				));
+    // CHK_DX(HW.pDevice->SetRenderState	( gvk::RS_TWOSIDEDSTENCILMODE,FALSE				));
     RCache.set_CullMode(CULL_CCW);
     RCache.set_ColorWriteEnable();
 }
@@ -125,7 +125,7 @@ void CRenderTarget::phase_scene_begin_parallel(CBackend& cmd_list, bool velocity
     }
     RImplementation.rmNormal(cmd_list);
     cmd_list.set_Stencil(
-        TRUE, D3DCMP_ALWAYS, 0x01, 0xff, 0x7f, D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+        TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
     cmd_list.set_CullMode(CULL_CCW);
     cmd_list.set_ColorWriteEnable();
 }
@@ -135,7 +135,7 @@ void CRenderTarget::disable_aniso()
     // Disable ANISO
     //	TODO: DX11: disable aniso here
     // for (u32 i=0; i<HW.Caps.raster.dwStages; i++)
-    //	CHK_DX(HW.pDevice->SetSamplerState( i, D3DSAMP_MAXANISOTROPY, 1	));
+    //	CHK_DX(HW.pDevice->SetSamplerState( i, gvk::SAMP_MAXANISOTROPY, 1	));
 }
 
 // end
@@ -157,10 +157,10 @@ void CRenderTarget::phase_scene_end()
     // transfer from "rt_Accumulator" into "rt_Color"
     u_setrt(RCache, rt_Color, nullptr, nullptr, rt_MSAADepth);
     RCache.set_CullMode(CULL_NONE);
-    RCache.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
+    RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
     if (RImplementation.o.nvstencil)
         u_stencil_optimize(RCache, CRenderTarget::SO_Combine);
-    RCache.set_Stencil(TRUE, D3DCMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
+    RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00); // stencil should be >= 1
     RCache.set_ColorWriteEnable();
 
     // common calc for quad-rendering
@@ -188,6 +188,6 @@ void CRenderTarget::phase_scene_end()
     // if (stencil>=1 && aref_pass)	stencil = light_id
     RCache.set_Element(s_accum_mask->E[SE_MASK_ALBEDO]); // masker
     RCache.set_Geometry(g_combine);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 } // namespace xray::render::RENDER_NAMESPACE

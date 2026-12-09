@@ -10,7 +10,7 @@ namespace xray::render::RENDER_NAMESPACE
 void fix_texture_name(pstr fn);
 
 void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _ps, bool bFog, BOOL bZtest, BOOL bZwrite,
-    BOOL bABlend, D3DBLEND abSRC, D3DBLEND abDST, BOOL aTest, u32 aRef)
+    BOOL bABlend, gvk::LegacyBlend abSRC, gvk::LegacyBlend abDST, BOOL aTest, u32 aRef)
 {
     RS.Invalidate();
     ctable.clear();
@@ -29,7 +29,7 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _ps, bool bFog, BOOL bZtest, BO
         dest.ps = RImplementation.Resources->_CreatePS(_ps);
         u32 flags = 0;
         if (dest.ps->constants.dx9compatibility)
-            flags |= D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+            flags |= gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
         dest.vs = RImplementation.Resources->_CreateVS(_vs, flags);
         dest.gs = RImplementation.Resources->_CreateGS("null");
         dest.hs = RImplementation.Resources->_CreateHS("null");
@@ -44,8 +44,8 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _ps, bool bFog, BOOL bZtest, BO
     // Last Stage - disable
     if (0 == xr_stricmp(_ps, "null"))
     {
-        RS.SetTSS(0, D3DTSS_COLOROP, D3DTOP_DISABLE);
-        RS.SetTSS(0, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+        RS.SetTSS(0, gvk::TSS_COLOROP, gvk::TOP_DISABLE);
+        RS.SetTSS(0, gvk::TSS_ALPHAOP, gvk::TOP_DISABLE);
     }
 }
 
@@ -65,15 +65,15 @@ void CBlender_Compile::r_Constant(LPCSTR name, R_constant_setup* s)
 void CBlender_Compile::r_ColorWriteEnable(bool cR, bool cG, bool cB, bool cA)
 {
     u8 Mask = 0;
-    Mask |= cR ? D3DCOLORWRITEENABLE_RED : 0;
-    Mask |= cG ? D3DCOLORWRITEENABLE_GREEN : 0;
-    Mask |= cB ? D3DCOLORWRITEENABLE_BLUE : 0;
-    Mask |= cA ? D3DCOLORWRITEENABLE_ALPHA : 0;
+    Mask |= cR ? gvk::COLORWRITEENABLE_RED : 0;
+    Mask |= cG ? gvk::COLORWRITEENABLE_GREEN : 0;
+    Mask |= cB ? gvk::COLORWRITEENABLE_BLUE : 0;
+    Mask |= cA ? gvk::COLORWRITEENABLE_ALPHA : 0;
 
-    RS.SetRS(D3DRS_COLORWRITEENABLE, Mask);
-    RS.SetRS(D3DRS_COLORWRITEENABLE1, Mask);
-    RS.SetRS(D3DRS_COLORWRITEENABLE2, Mask);
-    RS.SetRS(D3DRS_COLORWRITEENABLE3, Mask);
+    RS.SetRS(gvk::RS_COLORWRITEENABLE, Mask);
+    RS.SetRS(gvk::RS_COLORWRITEENABLE1, Mask);
+    RS.SetRS(gvk::RS_COLORWRITEENABLE2, Mask);
+    RS.SetRS(gvk::RS_COLORWRITEENABLE3, Mask);
 }
 
 u32 CBlender_Compile::i_Sampler(LPCSTR _name) const
@@ -104,22 +104,22 @@ void CBlender_Compile::i_Texture(u32 s, LPCSTR name)
 void CBlender_Compile::i_Projective(u32 s, bool b)
 {
     if (b)
-        RS.SetTSS(s, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE | D3DTTFF_PROJECTED);
+        RS.SetTSS(s, gvk::TSS_TEXTURETRANSFORMFLAGS, gvk::TTFF_DISABLE | gvk::TTFF_PROJECTED);
     else
-        RS.SetTSS(s, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+        RS.SetTSS(s, gvk::TSS_TEXTURETRANSFORMFLAGS, gvk::TTFF_DISABLE);
 }
 
 void CBlender_Compile::i_Address(u32 s, u32 address)
 {
-    RS.SetSAMP(s, D3DSAMP_ADDRESSU, address);
-    RS.SetSAMP(s, D3DSAMP_ADDRESSV, address);
-    RS.SetSAMP(s, D3DSAMP_ADDRESSW, address);
+    RS.SetSAMP(s, gvk::SAMP_ADDRESSU, address);
+    RS.SetSAMP(s, gvk::SAMP_ADDRESSV, address);
+    RS.SetSAMP(s, gvk::SAMP_ADDRESSW, address);
 }
-void CBlender_Compile::i_BorderColor(u32 s, u32 color) { RS.SetSAMP(s, D3DSAMP_BORDERCOLOR, color); }
-void CBlender_Compile::i_Filter_Min(u32 s, u32 f) { RS.SetSAMP(s, D3DSAMP_MINFILTER, f); }
-void CBlender_Compile::i_Filter_Mip(u32 s, u32 f) { RS.SetSAMP(s, D3DSAMP_MIPFILTER, f); }
-void CBlender_Compile::i_Filter_Mag(u32 s, u32 f) { RS.SetSAMP(s, D3DSAMP_MAGFILTER, f); }
-void CBlender_Compile::i_Filter_Aniso(u32 s, u32 f) { RS.SetSAMP(s, D3DSAMP_MAXANISOTROPY, f); }
+void CBlender_Compile::i_BorderColor(u32 s, u32 color) { RS.SetSAMP(s, gvk::SAMP_BORDERCOLOR, color); }
+void CBlender_Compile::i_Filter_Min(u32 s, u32 f) { RS.SetSAMP(s, gvk::SAMP_MINFILTER, f); }
+void CBlender_Compile::i_Filter_Mip(u32 s, u32 f) { RS.SetSAMP(s, gvk::SAMP_MIPFILTER, f); }
+void CBlender_Compile::i_Filter_Mag(u32 s, u32 f) { RS.SetSAMP(s, gvk::SAMP_MAGFILTER, f); }
+void CBlender_Compile::i_Filter_Aniso(u32 s, u32 f) { RS.SetSAMP(s, gvk::SAMP_MAXANISOTROPY, f); }
 void CBlender_Compile::i_Filter(u32 s, u32 _min, u32 _mip, u32 _mag)
 {
     i_Filter_Min(s, _min);
@@ -136,31 +136,31 @@ u32 CBlender_Compile::r_Sampler(
         r_dx11Texture(_name, texture, true);
 
         // force ANISO-TF for "s_base"
-        if ((0 == xr_strcmp(_name, "s_base")) && (fmin == D3DTEXF_LINEAR))
+        if ((0 == xr_strcmp(_name, "s_base")) && (fmin == gvk::TEXF_LINEAR))
         {
-            fmin = D3DTEXF_ANISOTROPIC;
-            fmag = D3DTEXF_ANISOTROPIC;
+            fmin = gvk::TEXF_ANISOTROPIC;
+            fmag = gvk::TEXF_ANISOTROPIC;
         }
 
         if (0 == xr_strcmp(_name, "s_base_hud"))
         {
-            fmin = D3DTEXF_GAUSSIANQUAD; // D3DTEXF_PYRAMIDALQUAD; //D3DTEXF_ANISOTROPIC; //D3DTEXF_LINEAR;
-            // //D3DTEXF_POINT; //D3DTEXF_NONE
-            fmag = D3DTEXF_GAUSSIANQUAD; // D3DTEXF_PYRAMIDALQUAD; //D3DTEXF_ANISOTROPIC; //D3DTEXF_LINEAR;
-            // //D3DTEXF_POINT; //D3DTEXF_NONE;
+            fmin = gvk::TEXF_GAUSSIANQUAD; // gvk::TEXF_PYRAMIDALQUAD; //gvk::TEXF_ANISOTROPIC; //gvk::TEXF_LINEAR;
+            // //gvk::TEXF_POINT; //gvk::TEXF_NONE
+            fmag = gvk::TEXF_GAUSSIANQUAD; // gvk::TEXF_PYRAMIDALQUAD; //gvk::TEXF_ANISOTROPIC; //gvk::TEXF_LINEAR;
+            // //gvk::TEXF_POINT; //gvk::TEXF_NONE;
         }
 
-        if ((0 == xr_strcmp(_name, "s_detail")) && (fmin == D3DTEXF_LINEAR))
+        if ((0 == xr_strcmp(_name, "s_detail")) && (fmin == gvk::TEXF_LINEAR))
         {
-            fmin = D3DTEXF_ANISOTROPIC;
-            fmag = D3DTEXF_ANISOTROPIC;
+            fmin = gvk::TEXF_ANISOTROPIC;
+            fmag = gvk::TEXF_ANISOTROPIC;
         }
 
 
         // Sampler states
         i_Address(dwStage, address);
         i_Filter(dwStage, fmin, fmip, fmag);
-        //.i_Filter				(dwStage,D3DTEXF_POINT,D3DTEXF_POINT,D3DTEXF_POINT); // show pixels
+        //.i_Filter				(dwStage,gvk::TEXF_POINT,gvk::TEXF_POINT,gvk::TEXF_POINT); // show pixels
         if (dwStage < 4)
             i_Projective(dwStage, b_ps1x_ProjectiveDivide);
     }
@@ -169,18 +169,18 @@ u32 CBlender_Compile::r_Sampler(
 
 void CBlender_Compile::r_Sampler_rtf(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide)
 {
-    r_Sampler(name, texture, b_ps1x_ProjectiveDivide, D3DTADDRESS_CLAMP, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
+    r_Sampler(name, texture, b_ps1x_ProjectiveDivide, gvk::TADDRESS_CLAMP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
 }
 void CBlender_Compile::r_Sampler_clf(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide)
 {
-    r_Sampler(name, texture, b_ps1x_ProjectiveDivide, D3DTADDRESS_CLAMP, D3DTEXF_LINEAR, D3DTEXF_NONE, D3DTEXF_LINEAR);
+    r_Sampler(name, texture, b_ps1x_ProjectiveDivide, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
 }
 void CBlender_Compile::r_Sampler_clw(LPCSTR name, LPCSTR texture, bool b_ps1x_ProjectiveDivide)
 {
     u32 s = r_Sampler(
-        name, texture, b_ps1x_ProjectiveDivide, D3DTADDRESS_CLAMP, D3DTEXF_LINEAR, D3DTEXF_NONE, D3DTEXF_LINEAR);
+        name, texture, b_ps1x_ProjectiveDivide, gvk::TADDRESS_CLAMP, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
     if (u32(-1) != s)
-        RS.SetSAMP(s, D3DSAMP_ADDRESSW, D3DTADDRESS_WRAP);
+        RS.SetSAMP(s, gvk::SAMP_ADDRESSW, gvk::TADDRESS_WRAP);
 }
 
 void CBlender_Compile::r_End()

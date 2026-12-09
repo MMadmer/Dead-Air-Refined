@@ -65,10 +65,10 @@ constexpr pcstr k_name_shore = "$user$da_ground_shore";
 struct Ground
 {
     // The collision mesh: GPU copies, and the level's own arrays the index points into.
-    ID3D11Buffer* verts = nullptr;
-    ID3D11ShaderResourceView* verts_srv = nullptr;
-    ID3D11Buffer* tris = nullptr;
-    ID3D11ShaderResourceView* tris_srv = nullptr;
+    gvk::Buffer* verts = nullptr;
+    gvk::ShaderResourceView* verts_srv = nullptr;
+    gvk::Buffer* tris = nullptr;
+    gvk::ShaderResourceView* tris_srv = nullptr;
     u32 tri_count = 0;
     Fbox bounds{};
     const Fvector* cpu_verts = nullptr;
@@ -103,8 +103,8 @@ struct Ground
         Fbox box;
         u32 base_vertex, vcount, first_index, tris;
     };
-    ID3D11Buffer* shell_vb = nullptr;
-    ID3D11Buffer* shell_ib = nullptr;
+    gvk::Buffer* shell_vb = nullptr;
+    gvk::Buffer* shell_ib = nullptr;
     ref_geom shell_geom;
     xr_vector<ShellChunk> shell_chunks;
     u32 shell_field = u32(-1);
@@ -357,18 +357,18 @@ void build_index(const xr_vector<u32>& rows)
     g.mark = 0;
 }
 
-bool raw_buffer(const void* data, u32 bytes, ID3D11Buffer*& buffer, ID3D11ShaderResourceView*& srv)
+bool raw_buffer(const void* data, u32 bytes, gvk::Buffer*& buffer, gvk::ShaderResourceView*& srv)
 {
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = (bytes + 3) & ~3u;
-    desc.Usage = D3D11_USAGE_IMMUTABLE;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-    const D3D11_SUBRESOURCE_DATA init{data, 0, 0};
-    D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-    view.Format = DXGI_FORMAT_R32_TYPELESS;
-    view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
-    view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+    const gvk::SubresourceData init{data, 0, 0};
+    gvk::ShaderResourceViewDesc view{};
+    view.Format = gvk::FORMAT_R32_TYPELESS;
+    view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
+    view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = desc.ByteWidth / 4;
     return SUCCEEDED(HW.pDevice->CreateBuffer(&desc, &init, &buffer)) && buffer &&
         SUCCEEDED(HW.pDevice->CreateShaderResourceView(buffer, &view, &srv));
@@ -399,12 +399,12 @@ void release_cdb()
 
 void window_placeholders()
 {
-    g.raw_solid.placeholder(k_name_raw_solid, DXGI_FORMAT_R32_UINT);
-    g.raw_water.placeholder(k_name_raw_water, DXGI_FORMAT_R32_UINT);
-    g.raw_low.placeholder(k_name_raw_low, DXGI_FORMAT_R32_UINT);
-    g.top.placeholder(k_name_top, DXGI_FORMAT_R32_FLOAT);
-    g.base.placeholder(k_name_base, DXGI_FORMAT_R32G32B32A32_FLOAT);
-    g.shore.placeholder(k_name_shore, DXGI_FORMAT_R32G32B32A32_FLOAT);
+    g.raw_solid.placeholder(k_name_raw_solid, gvk::FORMAT_R32_UINT);
+    g.raw_water.placeholder(k_name_raw_water, gvk::FORMAT_R32_UINT);
+    g.raw_low.placeholder(k_name_raw_low, gvk::FORMAT_R32_UINT);
+    g.top.placeholder(k_name_top, gvk::FORMAT_R32_FLOAT);
+    g.base.placeholder(k_name_base, gvk::FORMAT_R32G32B32A32_FLOAT);
+    g.shore.placeholder(k_name_shore, gvk::FORMAT_R32G32B32A32_FLOAT);
     g.n = 0;
     g.texel = 0.f;
     g.valid = false;
@@ -413,12 +413,12 @@ void window_placeholders()
 bool window_create()
 {
     const WindowSize& ws = k_sizes[g.preset];
-    const bool ok = g.raw_solid.create(k_name_raw_solid, ws.n, ws.n, DXGI_FORMAT_R32_UINT, true) &&
-        g.raw_water.create(k_name_raw_water, ws.n, ws.n, DXGI_FORMAT_R32_UINT, true) &&
-        g.raw_low.create(k_name_raw_low, ws.n, ws.n, DXGI_FORMAT_R32_UINT, true) &&
-        g.top.create(k_name_top, ws.n, ws.n, DXGI_FORMAT_R32_FLOAT, true) &&
-        g.base.create(k_name_base, ws.n, ws.n, DXGI_FORMAT_R32G32B32A32_FLOAT, true) &&
-        g.shore.create(k_name_shore, ws.n, ws.n, DXGI_FORMAT_R32G32B32A32_FLOAT, true);
+    const bool ok = g.raw_solid.create(k_name_raw_solid, ws.n, ws.n, gvk::FORMAT_R32_UINT, true) &&
+        g.raw_water.create(k_name_raw_water, ws.n, ws.n, gvk::FORMAT_R32_UINT, true) &&
+        g.raw_low.create(k_name_raw_low, ws.n, ws.n, gvk::FORMAT_R32_UINT, true) &&
+        g.top.create(k_name_top, ws.n, ws.n, gvk::FORMAT_R32_FLOAT, true) &&
+        g.base.create(k_name_base, ws.n, ws.n, gvk::FORMAT_R32G32B32A32_FLOAT, true) &&
+        g.shore.create(k_name_shore, ws.n, ws.n, gvk::FORMAT_R32G32B32A32_FLOAT, true);
     if (!ok)
     {
         Msg("! [ground] the %ux%u window could not be created", ws.n, ws.n);
@@ -1045,15 +1045,15 @@ void shells_build(const SSnowField& f)
     // 5. The buffers.
     if (!verts.empty() && !indices.empty())
     {
-        D3D11_BUFFER_DESC desc{};
-        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        gvk::BufferDesc desc{};
+        desc.Usage = gvk::USAGE_IMMUTABLE;
         desc.ByteWidth = UINT(verts.size() * sizeof(ShellVert));
-        desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-        const D3D11_SUBRESOURCE_DATA vdata{verts.data(), 0, 0};
-        D3D11_BUFFER_DESC idesc = desc;
+        desc.BindFlags = gvk::BIND_VERTEX_BUFFER;
+        const gvk::SubresourceData vdata{verts.data(), 0, 0};
+        gvk::BufferDesc idesc = desc;
         idesc.ByteWidth = UINT(indices.size() * sizeof(u16));
-        idesc.BindFlags = D3D11_BIND_INDEX_BUFFER;
-        const D3D11_SUBRESOURCE_DATA idata{indices.data(), 0, 0};
+        idesc.BindFlags = gvk::BIND_INDEX_BUFFER;
+        const gvk::SubresourceData idata{indices.data(), 0, 0};
         if (FAILED(HW.pDevice->CreateBuffer(&desc, &vdata, &g.shell_vb)) || FAILED(HW.pDevice->CreateBuffer(&idesc, &idata, &g.shell_ib)))
         {
             Msg("! [ground] the snow shells (%u vertices) could not be uploaded", u32(verts.size()));
@@ -1061,9 +1061,9 @@ void shells_build(const SSnowField& f)
             return;
         }
         static const VertexElement decl[] = {
-            {0, 0, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0},
-            {0, 16, D3DDECLTYPE_FLOAT4, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 0},
-            D3DDECL_END()};
+            {0, 0, gvk::DECLTYPE_FLOAT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+            {0, 16, gvk::DECLTYPE_FLOAT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0},
+            gvk::DECL_END()};
         g.shell_geom.create(decl, g.shell_vb, g.shell_ib);
     }
     Msg("* [ground] snow shells: %u of %u faces in %u of %u islands, %u open edges, %u vertices (%u under a cover), %u "
@@ -1126,7 +1126,7 @@ void da_ground_level_unload()
 
 // QA (r__snow_window_probe x z dx dz count): the window's texels along a line read back next frame - the raw top, the
 // snow base, its taper, shelter and opened top.
-ID3D11Texture2D* da_snow_fine_surface();
+gvk::Texture2D* da_snow_fine_surface();
 float da_snow_cap();
 Fvector4 da_snow_fine_xf();
 
@@ -1139,26 +1139,26 @@ struct SProbeReq
 } g_probe_req{};
 bool g_probe_pending = false;
 
-float read_texel(ID3D11Texture2D* src, DXGI_FORMAT fmt, int ax, int az, u32 comp)
+float read_texel(gvk::Texture2D* src, gvk::Format fmt, int ax, int az, u32 comp)
 {
-    D3D11_TEXTURE2D_DESC d{};
+    gvk::Texture2DDesc d{};
     d.Width = 1;
     d.Height = 1;
     d.MipLevels = 1;
     d.ArraySize = 1;
     d.Format = fmt;
     d.SampleDesc.Count = 1;
-    d.Usage = D3D11_USAGE_STAGING;
-    d.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    ID3D11Texture2D* st = nullptr;
+    d.Usage = gvk::USAGE_STAGING;
+    d.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+    gvk::Texture2D* st = nullptr;
     if (FAILED(HW.pDevice->CreateTexture2D(&d, nullptr, &st)) || !st)
         return -99999.f;
-    ID3D11DeviceContext* ctx = HW.get_context(HW.IMM_CTX_ID);
-    D3D11_BOX box{u32(ax), u32(az), 0, u32(ax) + 1, u32(az) + 1, 1};
+    gvk::Context* ctx = HW.get_context(HW.IMM_CTX_ID);
+    gvk::Box box{u32(ax), u32(az), 0, u32(ax) + 1, u32(az) + 1, 1};
     ctx->CopySubresourceRegion(st, 0, 0, 0, 0, src, 0, &box);
     float v = -99999.f;
-    D3D11_MAPPED_SUBRESOURCE m{};
-    if (SUCCEEDED(ctx->Map(st, 0, D3D11_MAP_READ, 0, &m)))
+    gvk::MappedSubresource m{};
+    if (SUCCEEDED(ctx->Map(st, 0, gvk::MAP_READ, 0, &m)))
     {
         v = static_cast<const float*>(m.pData)[comp];
         ctx->Unmap(st, 0);
@@ -1180,17 +1180,17 @@ void window_probe()
         const float x = g_probe_req.x + g_probe_req.dx * float(i), z = g_probe_req.z + g_probe_req.dz * float(i);
         const int tx = iFloor(x / g.texel), tz = iFloor(z / g.texel), n = int(g.n);
         const int ax = ((tx % n) + n) % n, az = ((tz % n) + n) % n;
-        const float top = read_texel(g.top.surface, DXGI_FORMAT_R32_FLOAT, ax, az, 0);
+        const float top = read_texel(g.top.surface, gvk::FORMAT_R32_FLOAT, ax, az, 0);
         float b[4];
         for (u32 c = 0; c < 4; ++c)
-            b[c] = read_texel(g.base.surface, DXGI_FORMAT_R32G32B32A32_FLOAT, ax, az, c);
+            b[c] = read_texel(g.base.surface, gvk::FORMAT_R32G32B32A32_FLOAT, ax, az, c);
         // the fine depth there (low 16 bits, unorm over the cap)
         float fine = -1.f;
         const Fvector4 fx = da_snow_fine_xf();
-        if (ID3D11Texture2D* fs = da_snow_fine_surface(); fs && fx.y > 1.f)
+        if (gvk::Texture2D* fs = da_snow_fine_surface(); fs && fx.y > 1.f)
         {
             const int fn = int(fx.y), fxi = iFloor(x * fx.x), fzi = iFloor(z * fx.x);
-            const float raw = read_texel(fs, DXGI_FORMAT_R32_UINT, ((fxi % fn) + fn) % fn, ((fzi % fn) + fn) % fn, 0);
+            const float raw = read_texel(fs, gvk::FORMAT_R32_UINT, ((fxi % fn) + fn) % fn, ((fzi % fn) + fn) % fn, 0);
             u32 bits;
             std::memcpy(&bits, &raw, 4);
             fine = float(bits & 0xFFFFu) * da_snow_cap() / 65535.f;
@@ -1296,7 +1296,7 @@ u32 da_ground_shells_render(CBackend& cmd_list, float reach)
         u32 mask = FRUSTUM_P_LRTB | FRUSTUM_P_FAR;
         if (frustum.testAABB(&box.vMin.x, mask) == fcvNone)
             continue;
-        cmd_list.Render(D3DPT_TRIANGLELIST, c.base_vertex, 0, c.vcount, c.first_index, c.tris);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, c.base_vertex, 0, c.vcount, c.first_index, c.tris);
         ++drawn;
     }
     return drawn;
@@ -1313,7 +1313,7 @@ bool da_ground_cdb(DaGroundCdb& out)
     return true;
 }
 
-ID3D11ShaderResourceView* da_ground_top_srv() { return g.top.srv(); }
+gvk::ShaderResourceView* da_ground_top_srv() { return g.top.srv(); }
 
 Fvector4 da_ground_top_xf()
 {
@@ -1321,7 +1321,7 @@ Fvector4 da_ground_top_xf()
     return {w, w, 0.f, 0.f};
 }
 
-ID3D11ShaderResourceView* da_ground_base_srv() { return g.base.srv(); }
+gvk::ShaderResourceView* da_ground_base_srv() { return g.base.srv(); }
 
 bool da_ground_window(Fvector4& win, Fvector4& win2)
 {

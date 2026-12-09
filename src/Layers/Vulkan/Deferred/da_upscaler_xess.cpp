@@ -12,7 +12,7 @@
 
 #include "da_upscaler.h"
 #include "da_xess.h"
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -121,7 +121,7 @@ public:
         if (!m_context)
             return;
         // Recorded and in-flight work still references the context's resources.
-        if (ID3D11DeviceContext* imm = HW.get_context(CHW::IMM_CTX_ID))
+        if (gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID))
         {
             xrvk::Flush(imm, true);
         }
@@ -160,7 +160,7 @@ public:
         // convention too: render pixels, y down, the offset the projection carried.
         xess->SetVelocityScale(m_context, -0.5f * float(frame.renderW), 0.5f * float(frame.renderH));
 
-        ID3D11DeviceContext* imm = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         xess_result_t result;
         // The inputs in SHADER_READ_ONLY_OPTIMAL, the output in GENERAL, as XeSS expects them.
         xrvk::NativeImage color, depth, velocity, reactive, output;

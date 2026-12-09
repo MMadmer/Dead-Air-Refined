@@ -25,10 +25,10 @@ void CGammaControl::GenLUT(u16* r, u16* g, u16* b, u16 count) const
     }
 }
 
-void CGammaControl::GenLUT(const DXGI_GAMMA_CONTROL_CAPABILITIES& GC, DXGI_GAMMA_CONTROL& G) const
+void CGammaControl::GenLUT(const gvk::GammaControlCapabilities& GC, gvk::GammaControl& G) const
 {
-    constexpr DXGI_RGB Offset = { 0, 0, 0 };
-    constexpr DXGI_RGB Scale  = { 1, 1, 1 };
+    constexpr gvk::Rgb Offset = { 0, 0, 0 };
+    constexpr gvk::Rgb Scale  = { 1, 1, 1 };
     G.Offset = Offset;
     G.Scale = Scale;
 
@@ -58,9 +58,9 @@ void CGammaControl::Update() const
 {
     if (HW.pDevice)
     {
-        DXGI_GAMMA_CONTROL_CAPABILITIES GC;
-        DXGI_GAMMA_CONTROL G;
-        IDXGIOutput* pOutput{};
+        gvk::GammaControlCapabilities GC;
+        gvk::GammaControl G;
+        gvk::Output* pOutput{};
 
         HRESULT hr = HW.m_pSwapChain->GetContainingOutput(&pOutput);
         // Метод выполнится успешно только в полноэкранном режиме.

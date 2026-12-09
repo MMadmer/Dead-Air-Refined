@@ -98,7 +98,7 @@ public:
         C.r_dx11Sampler("smp_base");
         C.r_dx11Sampler("smp_linear");
         C.r_dx11Sampler("smp_rtlinear");
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.r_End();
     }
 };
@@ -146,30 +146,30 @@ bool files_present(const pcstr (&files)[N])
 // level, a view of them all.
 struct MipTex
 {
-    ID3D11Texture2D* tex{};
-    xr_vector<ID3D11RenderTargetView*> rtv;
-    xr_vector<ID3D11ShaderResourceView*> srv;
-    ID3D11ShaderResourceView* all{};
+    gvk::Texture2D* tex{};
+    xr_vector<gvk::RenderTargetView*> rtv;
+    xr_vector<gvk::ShaderResourceView*> srv;
+    gvk::ShaderResourceView* all{};
     u32 w{}, h{}, levels{};
 
-    bool create(u32 width, u32 height, u32 mips, DXGI_FORMAT fmt)
+    bool create(u32 width, u32 height, u32 mips, gvk::Format fmt)
     {
         release();
-        D3D11_TEXTURE2D_DESC desc{};
+        gvk::Texture2DDesc desc{};
         desc.Width = width;
         desc.Height = height;
         desc.MipLevels = mips;
         desc.ArraySize = 1;
         desc.Format = fmt;
         desc.SampleDesc.Count = 1;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_RENDER_TARGET | gvk::BIND_SHADER_RESOURCE;
         if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &tex)))
             return false;
         return views();
     }
 
-    bool wrap(ID3D11Texture2D* t)
+    bool wrap(gvk::Texture2D* t)
     {
         release();
         if (!t)
@@ -181,7 +181,7 @@ struct MipTex
 
     bool views()
     {
-        D3D11_TEXTURE2D_DESC desc;
+        gvk::Texture2DDesc desc;
         tex->GetDesc(&desc);
         w = desc.Width;
         h = desc.Height;
@@ -190,13 +190,13 @@ struct MipTex
         srv.assign(levels, nullptr);
         for (u32 m = 0; m < levels; ++m)
         {
-            D3D11_RENDER_TARGET_VIEW_DESC r{};
+            gvk::RenderTargetViewDesc r{};
             r.Format = desc.Format;
-            r.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+            r.ViewDimension = gvk::RTV_DIMENSION_TEXTURE2D;
             r.Texture2D.MipSlice = m;
-            D3D11_SHADER_RESOURCE_VIEW_DESC s{};
+            gvk::ShaderResourceViewDesc s{};
             s.Format = desc.Format;
-            s.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+            s.ViewDimension = gvk::SRV_DIMENSION_TEXTURE2D;
             s.Texture2D.MostDetailedMip = m;
             s.Texture2D.MipLevels = 1;
             if (FAILED(HW.pDevice->CreateRenderTargetView(tex, &r, &rtv[m])) || FAILED(HW.pDevice->CreateShaderResourceView(tex, &s, &srv[m])))
@@ -205,9 +205,9 @@ struct MipTex
                 return false;
             }
         }
-        D3D11_SHADER_RESOURCE_VIEW_DESC s{};
+        gvk::ShaderResourceViewDesc s{};
         s.Format = desc.Format;
-        s.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+        s.ViewDimension = gvk::SRV_DIMENSION_TEXTURE2D;
         s.Texture2D.MipLevels = levels;
         if (FAILED(HW.pDevice->CreateShaderResourceView(tex, &s, &all)))
         {
@@ -219,9 +219,9 @@ struct MipTex
 
     void release()
     {
-        for (ID3D11RenderTargetView*& v : rtv)
+        for (gvk::RenderTargetView*& v : rtv)
             _RELEASE(v);
-        for (ID3D11ShaderResourceView*& v : srv)
+        for (gvk::ShaderResourceView*& v : srv)
             _RELEASE(v);
         rtv.clear();
         srv.clear();
@@ -233,21 +233,21 @@ struct MipTex
 
 struct DepthTex
 {
-    ID3D11Texture2D* tex{};
-    ID3D11DepthStencilView* dsv{};
+    gvk::Texture2D* tex{};
+    gvk::DepthStencilView* dsv{};
 
     bool create(u32 width, u32 height)
     {
         release();
-        D3D11_TEXTURE2D_DESC desc{};
+        gvk::Texture2DDesc desc{};
         desc.Width = width;
         desc.Height = height;
         desc.MipLevels = 1;
         desc.ArraySize = 1;
-        desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+        desc.Format = gvk::FORMAT_D24_UNORM_S8_UINT;
         desc.SampleDesc.Count = 1;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_DEPTH_STENCIL;
         return SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &tex)) && SUCCEEDED(HW.pDevice->CreateDepthStencilView(tex, nullptr, &dsv));
     }
 
@@ -351,7 +351,7 @@ bool gpu()
         return g_sh.gpu;
     if (!shaders())
         return false;
-    const DXGI_FORMAT rgba = DXGI_FORMAT_R8G8B8A8_UNORM, rg = DXGI_FORMAT_R8G8_UNORM;
+    const gvk::Format rgba = gvk::FORMAT_R8G8B8A8_UNORM, rg = gvk::FORMAT_R8G8_UNORM;
     bool ok = g_sh.ss_d.create(kSSize, kSSize, 1, rgba) && g_sh.ss_nm.create(kSSize, kSSize, 1, rgba) && g_sh.ss_m.create(kSSize, kSSize, 1, rg) &&
         g_sh.ss_z.create(kSSize, kSSize) && g_sh.stage_d.create(kStage, kStage, kLevels, rgba) &&
         g_sh.stage_nm.create(kStage, kStage, kLevels, rgba) && g_sh.stage_m.create(kStage, kStage, kLevels, rg) &&
@@ -368,7 +368,7 @@ bool gpu()
         for (u16 e = 0; e < 64; ++e)
             for (const u16 i : {0, 1, 2, 2, 1, 3})
                 indices.push_back(u16(e * 4 + i));
-        static const VertexElement decl[] = {{0, 0, D3DDECLTYPE_FLOAT1, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0}, D3DDECL_END()};
+        static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
         g_sh.vb.Create(256 * sizeof(float));
         ZeroMemory(g_sh.vb.Map(), 256 * sizeof(float));
         g_sh.vb.Unmap(true);
@@ -414,7 +414,7 @@ void upload(CBackend& cmd, const GpuBuffer& b, u32 offset, const void* data, u32
 {
     if (!bytes || !b.buf || offset + bytes > b.bytes)
         return;
-    const D3D11_BOX box{offset, 0, 0, offset + bytes, 1, 1};
+    const gvk::Box box{offset, 0, 0, offset + bytes, 1, 1};
     HW.get_context(cmd.context_id)->UpdateSubresource(b.buf, 0, &box, data, 0, 0);
 }
 
@@ -444,7 +444,7 @@ void draw_quads_own(CBackend& cmd, u32 first, u32 count)
     cmd.SRVSManager.SetVSResource(0, g_sh.quads_b.srv);
     cmd.SRVSManager.Apply(cmd.context_id);
     cmd.set_Geometry(g_sh.geom);
-    cmd.RenderInstanced(D3DPT_TRIANGLELIST, 0, 0, 256, 0, 128, (count + 63) / 64);
+    cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, 256, 0, 128, (count + 63) / 64);
 }
 
 // ======================================================================================================
@@ -591,15 +591,15 @@ void chain(CBackend& cmd, u32 w, u32 h, u32 levels)
     upload(cmd, g_sh.quads_b, 0, q.data(), u32(q.size() * sizeof(QuadRec)));
     // (The views a pass reads, from slot 0: the level, its normal, the filled level above, its normal, the foliage of the
     // level, of the level above - da_tree_bake_chain.ps.)
-    const auto pass = [&](u32 m, ID3D11RenderTargetView* rd, ID3D11RenderTargetView* rn, ID3D11RenderTargetView* rm,
-                          std::initializer_list<ID3D11ShaderResourceView*> srv, float mode) {
+    const auto pass = [&](u32 m, gvk::RenderTargetView* rd, gvk::RenderTargetView* rn, gvk::RenderTargetView* rm,
+                          std::initializer_list<gvk::ShaderResourceView*> srv, float mode) {
         const u32 size = std::max(kStage >> m, 1u);
         RImplementation.Target->u_setrt(cmd, size, size, rd, rn, rm, nullptr);
         cmd.SetViewport({0.f, 0.f, float(size), float(size), 0.f, 1.f});
         cmd.set_Element(g_sh.s_chain->E[0]);
         cmd.set_c("da_tree_bake_m", float(m), mode, 0.f, 0.f);
         u32 slot = 0;
-        for (ID3D11ShaderResourceView* v : srv)
+        for (gvk::ShaderResourceView* v : srv)
             cmd.SRVSManager.SetPSResource(slot++, v);
         draw_quads_own(cmd, m, 1);
         unbind(cmd);
@@ -632,11 +632,11 @@ void cover(CBackend& cmd, const xr_vector<u32>& cells, u32 levels, bool stock)
     cmd.SRVSManager.SetCSResource(0, g_sh.stage_d.all);
     cmd.SRVSManager.SetCSResource(1, g_sh.cells_b.srv);
     cmd.SRVSManager.Apply(cmd.context_id);
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g_sh.k_b.uav, &initial);
     cmd.Compute(levels, n, 1);
-    ID3D11UnorderedAccessView* none = nullptr;
+    gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
     unbind(cmd);
     cmd.clear_CS_resources();
@@ -664,7 +664,7 @@ void resolve(CBackend& cmd, u32 x, u32 y, u32 w, u32 h, u32 ss, float mode, u32 
 void begin_view(CBackend& cmd, u32 w, u32 h, u32 ss)
 {
     RImplementation.Target->u_setrt(cmd, kSSize, kSSize, g_sh.ss_d.rtv[0], g_sh.ss_nm.rtv[0], g_sh.ss_m.rtv[0], g_sh.ss_z.dsv);
-    for (ID3D11RenderTargetView* v : {g_sh.ss_d.rtv[0], g_sh.ss_nm.rtv[0], g_sh.ss_m.rtv[0]})
+    for (gvk::RenderTargetView* v : {g_sh.ss_d.rtv[0], g_sh.ss_nm.rtv[0], g_sh.ss_m.rtv[0]})
         cmd.ClearRT(v, Fcolor{0.f, 0.f, 0.f, 0.f});
     cmd.ClearZB(g_sh.ss_z.dsv, 1.f, 0);
     cmd.SetViewport({0.f, 0.f, float(w * ss), float(h * ss), 0.f, 1.f});
@@ -673,7 +673,7 @@ void begin_view(CBackend& cmd, u32 w, u32 h, u32 ss)
 void clear_stage(CBackend& cmd)
 {
     RImplementation.Target->u_setrt(cmd, kStage, kStage, g_sh.stage_d.rtv[0], g_sh.stage_nm.rtv[0], g_sh.stage_m.rtv[0], nullptr);
-    for (ID3D11RenderTargetView* v : {g_sh.stage_d.rtv[0], g_sh.stage_nm.rtv[0], g_sh.stage_m.rtv[0]})
+    for (gvk::RenderTargetView* v : {g_sh.stage_d.rtv[0], g_sh.stage_nm.rtv[0], g_sh.stage_m.rtv[0]})
         cmd.ClearRT(v, Fcolor{0.f, 0.f, 0.f, 0.f});
 }
 
@@ -796,8 +796,8 @@ bool tree_attach(const DaTreeBbAtlas& info)
         return true;
     const bool again = g_tb.attached;
     tree_release();
-    g_tb.rt_d.create(info.albedo, info.width, info.height, D3DFMT_A8R8G8B8);
-    g_tb.rt_nm.create(info.normal, info.width, info.height, D3DFMT_A8R8G8B8);
+    g_tb.rt_d.create(info.albedo, info.width, info.height, gvk::FMT_A8R8G8B8);
+    g_tb.rt_nm.create(info.normal, info.width, info.height, gvk::FMT_A8R8G8B8);
     if (!g_tb.rt_d || !g_tb.rt_nm || !g_tb.rt_d->pSurface || !g_tb.rt_nm->pSurface || !g_tb.d.wrap(g_tb.rt_d->pSurface) ||
         !g_tb.nm.wrap(g_tb.rt_nm->pSurface) || g_tb.d.levels < level_count(info.cell) || g_tb.d.w != info.width)
     {
@@ -805,7 +805,7 @@ bool tree_attach(const DaTreeBbAtlas& info)
         return false;
     }
     // (Without it the billboards write lod.ps's material: no leaves.)
-    if (info.material && g_tb.mtl.create(info.width / 2, info.height / 2, g_tb.d.levels - 1, DXGI_FORMAT_R8G8_UNORM))
+    if (info.material && g_tb.mtl.create(info.width / 2, info.height / 2, g_tb.d.levels - 1, gvk::FORMAT_R8G8_UNORM))
     {
         g_tb.mtl_ref = RImplementation.Resources->_CreateTexture(info.material);
         g_tb.mtl_ref->surface_set(g_tb.mtl.tex);
@@ -1026,7 +1026,7 @@ void tree_finish(CBackend& cmd)
     {
         const u32 wm = std::max(g_tb.info.width >> m, 1u), hm = std::max(g_tb.info.height >> m, 1u);
         // (The foliage atlas's level a level of the pair's down: none for the top.)
-        ID3D11RenderTargetView* rm = m && m - 1 < g_tb.mtl.levels ? g_tb.mtl.rtv[m - 1] : nullptr;
+        gvk::RenderTargetView* rm = m && m - 1 < g_tb.mtl.levels ? g_tb.mtl.rtv[m - 1] : nullptr;
         RImplementation.Target->u_setrt(cmd, wm, hm, g_tb.d.rtv[m], g_tb.nm.rtv[m], rm, nullptr);
         cmd.SetViewport({0.f, 0.f, float(wm), float(hm), 0.f, 1.f});
         cmd.set_Element((rm ? g_sh.s_mip : g_sh.s_mip_top)->E[0]);
@@ -1233,7 +1233,7 @@ struct LodsAtlas
     MipTex composed;
     const DaSeasonLatch* latch{};
     // The copy's view as the texture made it (held: no view made after it can take its address).
-    ID3D11ShaderResourceView* bound{};
+    gvk::ShaderResourceView* bound{};
     bool calibrated{}, failed{};
     float gain[3]{1.f, 1.f, 1.f};
     xr_vector<float> lut; // its coverages, then its alphas
@@ -1361,7 +1361,7 @@ void lods_init()
 }
 
 // A texture loaded from its file as it is (the base set: a latched look of it is another file); its view (and texture).
-ID3D11ShaderResourceView* load_file(pcstr folder, pcstr name, ID3D11Texture2D** tex_out = nullptr)
+gvk::ShaderResourceView* load_file(pcstr folder, pcstr name, gvk::Texture2D** tex_out = nullptr)
 {
     string_path fn;
     if (!FS.exist(fn, folder, name, ".dds"))
@@ -1386,20 +1386,20 @@ ID3D11ShaderResourceView* load_file(pcstr folder, pcstr name, ID3D11Texture2D** 
     DirectX::ScratchImage image;
     if (FAILED(DirectX::LoadFromDDSMemory(bytes.data(), bytes.size(), DirectX::DDS_FLAGS_PERMISSIVE, &meta, image)))
         return nullptr;
-    ID3D11Resource* res = nullptr;
+    gvk::Resource* res = nullptr;
     if (FAILED(DirectX::CreateTexture(HW.pDevice, image.GetImages(), image.GetImageCount(), meta, &res)))
         return nullptr;
-    ID3D11ShaderResourceView* srv = nullptr;
+    gvk::ShaderResourceView* srv = nullptr;
     if (FAILED(HW.pDevice->CreateShaderResourceView(res, nullptr, &srv)))
         srv = nullptr;
     if (tex_out && srv)
-        res->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(tex_out));
+        res->QueryInterface(__uuidof(gvk::Texture2D), reinterpret_cast<void**>(tex_out));
     res->Release();
     return srv;
 }
 
 // A texture the engine holds, loaded; its view.
-ID3D11ShaderResourceView* engine_srv(CTexture* t)
+gvk::ShaderResourceView* engine_srv(CTexture* t)
 {
     if (!t)
         return nullptr;
@@ -1455,7 +1455,7 @@ bool lods_pack(const LodsAtlas& A, const xr_vector<std::pair<u32, u32>>& todo, u
 }
 
 // One view of a cell set drawn from its parts (their cards by name), resolved into the staging at its slot.
-void lods_view(CBackend& cmd, const LodsAtlas& A, const LodsSlot& slot, const xr_map<shared_str, ID3D11ShaderResourceView*>& cards, float mode)
+void lods_view(CBackend& cmd, const LodsAtlas& A, const LodsSlot& slot, const xr_map<shared_str, gvk::ShaderResourceView*>& cards, float mode)
 {
     const LodsSet& S = A.sets[slot.set];
     const u32* c = S.cell[slot.view];
@@ -1489,7 +1489,7 @@ void lods_view(CBackend& cmd, const LodsAtlas& A, const LodsSlot& slot, const xr
         cmd.SRVSManager.SetPSResource(0, it->second);
         cmd.SRVSManager.Apply(cmd.context_id);
         cmd.set_Geometry(&*part.visual->rm_geom);
-        cmd.Render(D3DPT_TRIANGLELIST, w.base_vertex, 0, w.vertex_count, w.start_index, w.primitive_count);
+        cmd.Render(gvk::PT_TRIANGLELIST, w.base_vertex, 0, w.vertex_count, w.start_index, w.primitive_count);
         unbind(cmd);
     }
     cmd.set_xform_world(Fidentity);
@@ -1497,7 +1497,7 @@ void lods_view(CBackend& cmd, const LodsAtlas& A, const LodsSlot& slot, const xr
 }
 
 // The level's cards: the latched ones the engine holds, or the base set's files (the calibration).
-void lods_cards(const LodsAtlas& A, bool base, xr_map<shared_str, ID3D11ShaderResourceView*>& out, xr_vector<ID3D11ShaderResourceView*>& owned)
+void lods_cards(const LodsAtlas& A, bool base, xr_map<shared_str, gvk::ShaderResourceView*>& out, xr_vector<gvk::ShaderResourceView*>& owned)
 {
     const DaSeasonLatch* latch = texture_season();
     for (const LodsSet& S : A.sets)
@@ -1506,7 +1506,7 @@ void lods_cards(const LodsAtlas& A, bool base, xr_map<shared_str, ID3D11ShaderRe
             if (out.find(p.card) != out.end())
                 continue;
             string_path scratch;
-            ID3D11ShaderResourceView* v = nullptr;
+            gvk::ShaderResourceView* v = nullptr;
             if (base && texture_season_overlay(p.card.c_str(), latch, scratch))
             {
                 v = load_file("$game_textures$", p.card.c_str());
@@ -1525,20 +1525,20 @@ void lods_cards(const LodsAtlas& A, bool base, xr_map<shared_str, ID3D11ShaderRe
 void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, u32>>& todo)
 {
     A.calibrated = true;
-    xr_map<shared_str, ID3D11ShaderResourceView*> cards;
-    xr_vector<ID3D11ShaderResourceView*> owned;
+    xr_map<shared_str, gvk::ShaderResourceView*> cards;
+    xr_vector<gvk::ShaderResourceView*> owned;
     lods_cards(A, true, cards, owned);
     // CPU copies of the staging's level 0 (the cells drawn) and the filled copy's (Dead Air's cells packed beside them).
-    D3D11_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = desc.Height = kStage;
     desc.MipLevels = desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_STAGING;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    ID3D11Texture2D *cpu_mine = nullptr, *cpu_da = nullptr;
+    desc.Usage = gvk::USAGE_STAGING;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+    gvk::Texture2D *cpu_mine = nullptr, *cpu_da = nullptr;
     const bool made = SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &cpu_mine)) && SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, nullptr, &cpu_da));
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     constexpr u32 kBins = 4096;
     xr_vector<u64> h_mine(kBins, 0), h_da(kBins, 0);
     double sum_mine[3]{}, sum_da[3]{};
@@ -1571,10 +1571,10 @@ void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, 
         unbind(cmd);
         ctx->CopySubresourceRegion(cpu_mine, 0, 0, 0, 0, g_sh.stage_d.tex, 0, nullptr);
         ctx->CopySubresourceRegion(cpu_da, 0, 0, 0, 0, g_sh.fill_d.tex, 0, nullptr);
-        D3D11_MAPPED_SUBRESOURCE mm{}, md{};
-        if (FAILED(ctx->Map(cpu_mine, 0, D3D11_MAP_READ, 0, &mm)))
+        gvk::MappedSubresource mm{}, md{};
+        if (FAILED(ctx->Map(cpu_mine, 0, gvk::MAP_READ, 0, &mm)))
             break;
-        if (FAILED(ctx->Map(cpu_da, 0, D3D11_MAP_READ, 0, &md)))
+        if (FAILED(ctx->Map(cpu_da, 0, gvk::MAP_READ, 0, &md)))
         {
             ctx->Unmap(cpu_mine, 0);
             break;
@@ -1609,7 +1609,7 @@ void lods_calibrate(CBackend& cmd, LodsAtlas& A, const xr_vector<std::pair<u32, 
     }
     _RELEASE(cpu_mine);
     _RELEASE(cpu_da);
-    for (ID3D11ShaderResourceView* v : owned)
+    for (gvk::ShaderResourceView* v : owned)
         v->Release();
     if (!n_all)
         return;
@@ -1653,8 +1653,8 @@ bool lods_base(CBackend& cmd, LodsAtlas& A)
     CTexture* tex = &*A.tex;
     // Dead Air's bake: the texture's file when a look of it is latched or the texture holds a copy of ours, else its surface.
     string_path scratch;
-    ID3D11Texture2D* base_tex = nullptr;
-    ID3D11ShaderResourceView* base = nullptr;
+    gvk::Texture2D* base_tex = nullptr;
+    gvk::ShaderResourceView* base = nullptr;
     bool owned = false;
     const bool ours = A.bound && engine_srv(tex) == A.bound;
     if (ours || texture_season_overlay(tex->cName.c_str(), texture_season(), scratch))
@@ -1665,16 +1665,16 @@ bool lods_base(CBackend& cmd, LodsAtlas& A)
     if (!base && !ours)
     {
         base = engine_srv(tex);
-        if (ID3DBaseTexture* surf = tex->surface_get())
+        if (gvk::Resource* surf = tex->surface_get())
         {
-            surf->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&base_tex));
+            surf->QueryInterface(__uuidof(gvk::Texture2D), reinterpret_cast<void**>(&base_tex));
             surf->Release();
         }
     }
-    D3D11_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     if (base_tex)
         base_tex->GetDesc(&desc);
-    const bool ok = base && base_tex && desc.Width && A.composed.create(desc.Width, desc.Height, std::max(desc.MipLevels, 1u), DXGI_FORMAT_R8G8B8A8_UNORM);
+    const bool ok = base && base_tex && desc.Width && A.composed.create(desc.Width, desc.Height, std::max(desc.MipLevels, 1u), gvk::FORMAT_R8G8B8A8_UNORM);
     if (ok)
     {
         xr_vector<QuadRec> q;
@@ -1754,8 +1754,8 @@ void lods_compose(CBackend& cmd, LodsAtlas& A, u8 stand)
     if (!A.calibrated && !todo.empty())
         lods_calibrate(cmd, A, todo);
     upload(cmd, g_sh.lut_b, 0, A.lut.data(), u32(A.lut.size() * 4));
-    xr_map<shared_str, ID3D11ShaderResourceView*> cards;
-    xr_vector<ID3D11ShaderResourceView*> owned;
+    xr_map<shared_str, gvk::ShaderResourceView*> cards;
+    xr_vector<gvk::ShaderResourceView*> owned;
     lods_cards(A, false, cards, owned);
     u32 at = 0;
     xr_vector<LodsSlot> slots;
@@ -1812,7 +1812,7 @@ void lods_compose(CBackend& cmd, LodsAtlas& A, u8 stand)
         }
         A.cells += u32(slots.size());
     }
-    for (ID3D11ShaderResourceView* v : owned)
+    for (gvk::ShaderResourceView* v : owned)
         v->Release();
     // The copy is the texture now: the stock billboards (details\lod, render_lods) draw with it.
     tex->surface_set(A.composed.tex);
@@ -1910,7 +1910,7 @@ void level_name(string_path& out)
         memmove(out, last + 1, xr_strlen(last + 1) + 1);
 }
 
-void dump_texture(CBackend& cmd, ID3D11Resource* res, pcstr name)
+void dump_texture(CBackend& cmd, gvk::Resource* res, pcstr name)
 {
     if (!res)
         return;
@@ -1939,8 +1939,8 @@ void dump_texture(CBackend& cmd, ID3D11Resource* res, pcstr name)
     // (The PNG of the top level as RGBA: WIC writes no two-channel image - the foliage atlas's dump failed.)
     DirectX::ScratchImage rgba;
     const DirectX::Image* top = image.GetImage(0, 0, 0);
-    if (image.GetMetadata().format != DXGI_FORMAT_R8G8B8A8_UNORM &&
-        SUCCEEDED(DirectX::Convert(*top, DXGI_FORMAT_R8G8B8A8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, rgba)))
+    if (image.GetMetadata().format != gvk::FORMAT_R8G8B8A8_UNORM &&
+        SUCCEEDED(DirectX::Convert(*top, gvk::FORMAT_R8G8B8A8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, rgba)))
         top = rgba.GetImage(0, 0, 0);
     const bool ok_png = SUCCEEDED(DirectX::SaveToWICFile(*top, DirectX::WIC_FLAGS_NONE, DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), w_png));
     Msg("* [trees] dump: %s, %zu levels -> %s%s", name, image.GetMetadata().mipLevels, dds, ok_dds && ok_png ? "" : " (FAILED)");

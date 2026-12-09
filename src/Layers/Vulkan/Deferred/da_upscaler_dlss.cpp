@@ -55,8 +55,8 @@ class dlss_upscaler final : public IUpscaler
     bool m_evaluated{};
     // 1x1 R32F holding 1.0: the input is tonemapped. Without an exposure texture DLSS runs its own
     // auto-exposure, and one black first frame (a renderer reset) left it at NaN for good - the
-    // output stayed black on D3D11 until the feature was created again.
-    ID3D11Texture2D* m_exposure{};
+    // output stayed black on Direct3D 11 until the feature was created again.
+    gvk::Texture2D* m_exposure{};
 
     // Last frame's camera, unjittered (the constants reproject through it).
     Fmatrix m_prevView{}, m_prevProject{};
@@ -67,15 +67,15 @@ class dlss_upscaler final : public IUpscaler
     {
         if (m_exposure)
             return true;
-        D3D11_TEXTURE2D_DESC desc{};
+        gvk::Texture2DDesc desc{};
         desc.Width = desc.Height = 1;
         desc.MipLevels = desc.ArraySize = 1;
-        desc.Format = DXGI_FORMAT_R32_FLOAT;
+        desc.Format = gvk::FORMAT_R32_FLOAT;
         desc.SampleDesc.Count = 1;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         static constexpr float one = 1.f;
-        const D3D11_SUBRESOURCE_DATA data{ &one, sizeof(one), sizeof(one) };
+        const gvk::SubresourceData data{ &one, sizeof(one), sizeof(one) };
         if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &m_exposure)))
         {
             m_exposure = nullptr;
@@ -179,11 +179,11 @@ public:
             return false;
         }
 
-        ID3D11DeviceContext* immediate = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* immediate = HW.get_context(CHW::IMM_CTX_ID);
         // The layer puts the inputs into SHADER_READ_ONLY_OPTIMAL and the output into GENERAL for the
         // evaluate's compute work; Streamline gets each image with that layout.
         xrvk::NativeImage images[6]{};
-        ID3D11Resource* const sources[6] = { frame.color, frame.depth, frame.velocity, frame.output, m_exposure, frame.reactive };
+        gvk::Resource* const sources[6] = { frame.color, frame.depth, frame.velocity, frame.output, m_exposure, frame.reactive };
         for (u32 i = 0; i < std::size(sources); ++i)
         {
             if (sources[i] && !xrvk::PrepareNativeImage(immediate, sources[i], i == 3, images[i]))

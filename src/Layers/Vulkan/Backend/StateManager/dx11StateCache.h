@@ -42,9 +42,9 @@ private:
     std::shared_mutex m_lock;
 };
 
-extern dx11StateCache<ID3DRasterizerState, D3D_RASTERIZER_DESC> RSManager;
-extern dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC> DSSManager;
-extern dx11StateCache<ID3DBlendState, D3D_BLEND_DESC> BSManager;
+extern dx11StateCache<gvk::RasterizerState, gvk::RasterizerDesc> RSManager;
+extern dx11StateCache<gvk::DepthStencilState, gvk::DepthStencilDesc> DSSManager;
+extern dx11StateCache<gvk::BlendState, gvk::BlendDesc> BSManager;
 } // namespace xray::render::RENDER_NAMESPACE
 
 #include "dx11StateCacheImpl.h"

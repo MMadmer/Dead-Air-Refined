@@ -104,7 +104,7 @@ constexpr u32 ddsPixelFormatSize = 32;
 constexpr u32 ddsFourCcDx10 = 0x30315844;
 
 HRESULT create_texture_from_block_compressed_dds(
-    const u8* data, size_t size, int requestedLod, ID3DBaseTexture** result, size_t& loadedMipCount)
+    const u8* data, size_t size, int requestedLod, gvk::Resource** result, size_t& loadedMipCount)
 {
     if (!data || !result || size < 128)
         return E_INVALIDARG;
@@ -138,7 +138,7 @@ HRESULT create_texture_from_block_compressed_dds(
     const size_t outputMipCount = metadata.mipLevels - skippedMips;
     const size_t itemCount = metadata.dimension == DirectX::TEX_DIMENSION_TEXTURE3D ? 1 : metadata.arraySize;
 
-    xr_vector<D3D11_SUBRESOURCE_DATA> subresources;
+    xr_vector<gvk::SubresourceData> subresources;
     subresources.reserve(outputMipCount * itemCount);
     const u8* source = data + dataOffset;
     const u8* const sourceEnd = data + size;
@@ -163,7 +163,7 @@ HRESULT create_texture_from_block_compressed_dds(
 
             if (mip >= skippedMips)
             {
-                D3D11_SUBRESOURCE_DATA& subresource = subresources.emplace_back();
+                gvk::SubresourceData& subresource = subresources.emplace_back();
                 subresource.pSysMem = source;
                 subresource.SysMemPitch = static_cast<UINT>(rowPitch);
                 subresource.SysMemSlicePitch = static_cast<UINT>(slicePitch);
@@ -195,46 +195,46 @@ HRESULT create_texture_from_block_compressed_dds(
     {
     case DirectX::TEX_DIMENSION_TEXTURE1D:
     {
-        D3D11_TEXTURE1D_DESC description{};
+        gvk::Texture1DDesc description{};
         description.Width = outputWidth;
         description.MipLevels = static_cast<UINT>(outputMipCount);
         description.ArraySize = static_cast<UINT>(metadata.arraySize);
         description.Format = metadata.format;
-        description.Usage = D3D11_USAGE_IMMUTABLE;
-        description.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        ID3D11Texture1D* texture = nullptr;
+        description.Usage = gvk::USAGE_IMMUTABLE;
+        description.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        gvk::Texture1D* texture = nullptr;
         createResult = HW.pDevice->CreateTexture1D(&description, subresources.data(), &texture);
         *result = texture;
         break;
     }
     case DirectX::TEX_DIMENSION_TEXTURE2D:
     {
-        D3D11_TEXTURE2D_DESC description{};
+        gvk::Texture2DDesc description{};
         description.Width = outputWidth;
         description.Height = outputHeight;
         description.MipLevels = static_cast<UINT>(outputMipCount);
         description.ArraySize = static_cast<UINT>(metadata.arraySize);
         description.Format = metadata.format;
         description.SampleDesc.Count = 1;
-        description.Usage = D3D11_USAGE_IMMUTABLE;
-        description.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        description.MiscFlags = metadata.IsCubemap() ? D3D11_RESOURCE_MISC_TEXTURECUBE : 0;
-        ID3D11Texture2D* texture = nullptr;
+        description.Usage = gvk::USAGE_IMMUTABLE;
+        description.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        description.MiscFlags = metadata.IsCubemap() ? gvk::RESOURCE_MISC_TEXTURECUBE : 0;
+        gvk::Texture2D* texture = nullptr;
         createResult = HW.pDevice->CreateTexture2D(&description, subresources.data(), &texture);
         *result = texture;
         break;
     }
     case DirectX::TEX_DIMENSION_TEXTURE3D:
     {
-        D3D11_TEXTURE3D_DESC description{};
+        gvk::Texture3DDesc description{};
         description.Width = outputWidth;
         description.Height = outputHeight;
         description.Depth = outputDepth;
         description.MipLevels = static_cast<UINT>(outputMipCount);
         description.Format = metadata.format;
-        description.Usage = D3D11_USAGE_IMMUTABLE;
-        description.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        ID3D11Texture3D* texture = nullptr;
+        description.Usage = gvk::USAGE_IMMUTABLE;
+        description.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        gvk::Texture3D* texture = nullptr;
         createResult = HW.pDevice->CreateTexture3D(&description, subresources.data(), &texture);
         *result = texture;
         break;
@@ -252,7 +252,7 @@ HRESULT create_texture_from_block_compressed_dds(
 class TexloadProbe
 {
 public:
-    explicit TexloadProbe(ID3DBaseTexture* const& result) : m_result(result), m_start(da_texload_ticks()) {}
+    explicit TexloadProbe(gvk::Resource* const& result) : m_result(result), m_start(da_texload_ticks()) {}
     TexloadProbe(const TexloadProbe&) = delete;
     TexloadProbe& operator=(const TexloadProbe&) = delete;
 
@@ -266,7 +266,7 @@ public:
     DaTexloadSample sample;
 
 private:
-    ID3DBaseTexture* const& m_result;
+    gvk::Resource* const& m_result;
     const u64 m_start;
 };
 }
@@ -322,12 +322,12 @@ bool texture_resolve_name(pcstr fRName, string_path& fn, bool quiet)
     return FS.exist(fn, "$game_textures$", "ed\\ed_not_existing_texture", ".dds");
 }
 
-ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
+gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 {
     ret_msize = 0;
     R_ASSERT1_CURE(fRName && fRName[0], { return nullptr; });
 
-    ID3DBaseTexture* pTexture2D{};
+    gvk::Resource* pTexture2D{};
     TexloadProbe probe(pTexture2D);
     if (da_texload_take_fallback())
         probe.sample.path = DaTexPath::DsFailed;
@@ -426,7 +426,7 @@ ID3DBaseTexture* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 
         const u64 createStart = da_texload_ticks();
         hresult = CreateTextureEx(HW.pDevice, texture.GetImages() + mip_lod, texture.GetImageCount(), IMG,
-            D3D_USAGE_IMMUTABLE, D3D_BIND_SHADER_RESOURCE, 0, IMG.miscFlags, DirectX::CREATETEX_DEFAULT,
+            gvk::USAGE_IMMUTABLE, gvk::BIND_SHADER_RESOURCE, 0, IMG.miscFlags, DirectX::CREATETEX_DEFAULT,
             &pTexture2D);
         probe.sample.create_ms += da_texload_ms_since(createStart);
 

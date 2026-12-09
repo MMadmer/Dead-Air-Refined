@@ -23,13 +23,13 @@ void CRenderTarget::create_minmax_SM(CBackend& cmd_list)
     u_setrt(cmd_list, rt_smap_depth_minmax, 0, 0, 0);
     cmd_list.set_Element(s_create_minmax_sm->E[0]);
     cmd_list.set_Geometry(g_combine_2UV);
-    cmd_list.set_Stencil(FALSE, D3DCMP_ALWAYS, 0x80, 0xFF, 0x80,
-        D3DSTENCILOP_KEEP, D3DSTENCILOP_REPLACE, D3DSTENCILOP_KEEP);
+    cmd_list.set_Stencil(FALSE, gvk::CMP_ALWAYS, 0x80, 0xFF, 0x80,
+        gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
     cmd_list.set_ColorWriteEnable();
-    cmd_list.set_ZFunc(D3DCMP_ALWAYS);
+    cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
     cmd_list.set_Z(FALSE);
-    cmd_list.set_CullMode(D3DCULL_NONE);
-    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    cmd_list.set_CullMode(gvk::LEGACY_CULL_NONE);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
     cmd_list.set_ColorWriteEnable();
 }

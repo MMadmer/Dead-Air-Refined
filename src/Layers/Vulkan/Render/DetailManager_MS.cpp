@@ -171,7 +171,7 @@ u32 OrderFor(u32 rows)
 std::atomic_bool s_refused{false};
 bool s_refusal_handled = false;
 
-// render-grass-mesh.cache (PLAN C21): a refusal is stored under the adapter, its driver, the D3D12
+// render-grass-mesh.cache (PLAN C21): a refusal is stored under the adapter, its driver, the Direct3D 12
 // runtime and the game version, so the next start picks the base preset column at once and a new
 // driver or release tries again.
 constexpr u32 kVerdictMagic = 0x3147534d; // "MSG1"
@@ -182,7 +182,7 @@ u32 VerdictSignature()
     u32 signature = crc32(&kVerdictVersion, sizeof(kVerdictVersion));
     if (HW.m_pAdapter)
     {
-        DXGI_ADAPTER_DESC1 description{};
+        gvk::AdapterDesc description{};
         LARGE_INTEGER driver{};
         // The stable fields only: AdapterLuid changes on every boot.
         if (SUCCEEDED(HW.m_pAdapter->GetDesc1(&description)))
@@ -193,7 +193,7 @@ u32 VerdictSignature()
             signature = crc32(description.Description, u32(name * sizeof(wchar_t)), signature);
             signature = crc32(&description.DedicatedVideoMemory, sizeof(description.DedicatedVideoMemory), signature);
         }
-        HW.m_pAdapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &driver);
+        HW.m_pAdapter->CheckInterfaceSupport(__uuidof(gvk::SystemDevice), &driver);
         signature = crc32(&driver, sizeof(driver), signature);
     }
     wchar_t path[MAX_PATH]{};
@@ -337,15 +337,15 @@ struct CDetailManager::MeshPath
     };
     Model models[dm_max_objects];
 
-    ID3D11Buffer* vertices{};
-    ID3D11ShaderResourceView* vertices_srv{};
-    ID3D11Buffer* indices{};
-    ID3D11ShaderResourceView* indices_srv{};
-    ID3D11Buffer* pool{};
-    ID3D11ShaderResourceView* pool_srv{};
-    ID3D11Buffer* list{};
-    ID3D11ShaderResourceView* list_srv{};
-    ID3D11Buffer* ring{}; // STAGING, written through PersistentData
+    gvk::Buffer* vertices{};
+    gvk::ShaderResourceView* vertices_srv{};
+    gvk::Buffer* indices{};
+    gvk::ShaderResourceView* indices_srv{};
+    gvk::Buffer* pool{};
+    gvk::ShaderResourceView* pool_srv{};
+    gvk::Buffer* list{};
+    gvk::ShaderResourceView* list_srv{};
+    gvk::Buffer* ring{}; // STAGING, written through PersistentData
     u8* ring_cpu{};
 
     u32 pool_units{};
@@ -387,8 +387,8 @@ struct CDetailManager::MeshPath
         };
         u32 state{Idle};
         u32 frame{};
-        ID3D11Buffer* pool_staging{};
-        ID3D11Buffer* list_staging{};
+        gvk::Buffer* pool_staging{};
+        gvk::Buffer* list_staging{};
         u32 list_entries{};
         struct Part
         {
@@ -413,12 +413,12 @@ struct CDetailManager::MeshPath
     // hooks (per context), and the ones waiting for their read-back.
     struct AbTarget
     {
-        ID3D11Texture2D* source{};
+        gvk::Texture2D* source{};
         u32 subresource{};
-        ID3D11Texture2D* scratch{};
-        ID3D11Texture2D* a{};
-        ID3D11Texture2D* b{};
-        D3D11_TEXTURE2D_DESC desc{}; // one subresource
+        gvk::Texture2D* scratch{};
+        gvk::Texture2D* a{};
+        gvk::Texture2D* b{};
+        gvk::Texture2DDesc desc{}; // one subresource
         bool depth{};
         u32 slot{};
     };
@@ -594,48 +594,48 @@ void CDetailManager::ms_Load()
     m->list_capacity = std::min(m->pool_units * kUnitRows, kMaxListEntries);
     m->buddy.Init(m->pool_units);
 
-    ID3D11Device* device = HW.pDevice;
+    gvk::Device* device = HW.pDevice;
     bool ok = true;
     {
-        D3D11_BUFFER_DESC desc{};
+        gvk::BufferDesc desc{};
         desc.ByteWidth = UINT(vertices.size() * sizeof(DetailVertex));
-        desc.Usage = D3D11_USAGE_IMMUTABLE;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+        desc.Usage = gvk::USAGE_IMMUTABLE;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_STRUCTURED;
         desc.StructureByteStride = sizeof(DetailVertex);
-        const D3D11_SUBRESOURCE_DATA data{vertices.data(), 0, 0};
-        D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-        view.Format = DXGI_FORMAT_UNKNOWN;
-        view.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+        const gvk::SubresourceData data{vertices.data(), 0, 0};
+        gvk::ShaderResourceViewDesc view{};
+        view.Format = gvk::FORMAT_UNKNOWN;
+        view.ViewDimension = gvk::SRV_DIMENSION_BUFFER;
         view.Buffer.NumElements = UINT(vertices.size());
         ok = ok && SUCCEEDED(device->CreateBuffer(&desc, &data, &m->vertices)) &&
             SUCCEEDED(device->CreateShaderResourceView(m->vertices, &view, &m->vertices_srv));
     }
     {
-        D3D11_BUFFER_DESC desc{};
+        gvk::BufferDesc desc{};
         desc.ByteWidth = UINT(indices.size() * sizeof(u16));
-        desc.Usage = D3D11_USAGE_IMMUTABLE;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
-        const D3D11_SUBRESOURCE_DATA data{indices.data(), 0, 0};
-        D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-        view.Format = DXGI_FORMAT_R32_TYPELESS;
-        view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
+        desc.Usage = gvk::USAGE_IMMUTABLE;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+        const gvk::SubresourceData data{indices.data(), 0, 0};
+        gvk::ShaderResourceViewDesc view{};
+        view.Format = gvk::FORMAT_R32_TYPELESS;
+        view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
         view.BufferEx.NumElements = desc.ByteWidth / 4;
-        view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+        view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
         ok = ok && SUCCEEDED(device->CreateBuffer(&desc, &data, &m->indices)) &&
             SUCCEEDED(device->CreateShaderResourceView(m->indices, &view, &m->indices_srv));
     }
-    const auto structured = [device](u32 elements, u32 stride, ID3D11Buffer*& buffer, ID3D11ShaderResourceView*& srv) {
-        D3D11_BUFFER_DESC desc{};
+    const auto structured = [device](u32 elements, u32 stride, gvk::Buffer*& buffer, gvk::ShaderResourceView*& srv) {
+        gvk::BufferDesc desc{};
         desc.ByteWidth = elements * stride;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_STRUCTURED;
         desc.StructureByteStride = stride;
-        D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-        view.Format = DXGI_FORMAT_UNKNOWN;
-        view.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+        gvk::ShaderResourceViewDesc view{};
+        view.Format = gvk::FORMAT_UNKNOWN;
+        view.ViewDimension = gvk::SRV_DIMENSION_BUFFER;
         view.Buffer.NumElements = elements;
         return SUCCEEDED(device->CreateBuffer(&desc, nullptr, &buffer)) &&
             SUCCEEDED(device->CreateShaderResourceView(buffer, &view, &srv));
@@ -645,10 +645,10 @@ void CDetailManager::ms_Load()
     if (ok)
     {
         // A staging buffer the copies read from; its bytes stay mapped, the CPU never reads them.
-        D3D11_BUFFER_DESC desc{};
+        gvk::BufferDesc desc{};
         desc.ByteWidth = kRingSlots * kRingSlotBytes;
-        desc.Usage = D3D11_USAGE_STAGING;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        desc.Usage = gvk::USAGE_STAGING;
+        desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
         ok = SUCCEEDED(device->CreateBuffer(&desc, nullptr, &m->ring));
         m->ring_cpu = ok ? static_cast<u8*>(xrvk::PersistentData(m->ring)) : nullptr;
         ok = ok && m->ring_cpu;
@@ -882,20 +882,20 @@ void CDetailManager::ms_FramePrepare(CBackend& cmd_list)
     if (!m->batch_pending)
         return;
     ZoneScoped;
-    ID3D11DeviceContext* context = HW.get_context(cmd_list.context_id);
+    gvk::Context* context = HW.get_context(cmd_list.context_id);
     {
-        // D3D11 copies out of the staging ring: the layer orders them against the passes reading the pool.
+        // Direct3D 11 copies out of the staging ring: the layer orders them against the passes reading the pool.
         const u32 ring_base = m->ring_slot * kRingSlotBytes;
         for (const MeshPath::Upload& upload : m->uploads)
         {
             const u32 src = ring_base + upload.src_offset;
-            const D3D11_BOX box{src, 0, 0, src + upload.rows * kRowBytes, 1, 1};
+            const gvk::Box box{src, 0, 0, src + upload.rows * kRowBytes, 1, 1};
             context->CopySubresourceRegion(m->pool, 0, upload.dst_row * kRowBytes, 0, 0, m->ring, 0, &box);
         }
         if (!m->row_list.empty())
         {
             const u32 src = ring_base + m->list_offset;
-            const D3D11_BOX box{src, 0, 0, src + u32(m->row_list.size() * sizeof(u32)), 1, 1};
+            const gvk::Box box{src, 0, 0, src + u32(m->row_list.size() * sizeof(u32)), 1, 1};
             context->CopySubresourceRegion(m->list, 0, 0, 0, 0, m->ring, 0, &box);
         }
     }
@@ -1190,15 +1190,15 @@ void CheckSnapshot(CDetailManager& dm, CBackend& cmd_list)
         }
     }
     c.list_entries = u32(m.row_list.size());
-    ID3D11Device* device = HW.pDevice;
-    const auto staging = [device](ID3D11Buffer* source, ID3D11Buffer*& copy) {
-        D3D11_BUFFER_DESC desc{};
+    gvk::Device* device = HW.pDevice;
+    const auto staging = [device](gvk::Buffer* source, gvk::Buffer*& copy) {
+        gvk::BufferDesc desc{};
         source->GetDesc(&desc);
-        desc.Usage = D3D11_USAGE_STAGING;
+        desc.Usage = gvk::USAGE_STAGING;
         desc.BindFlags = 0;
         desc.MiscFlags = 0;
         desc.StructureByteStride = 0;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
         return SUCCEEDED(device->CreateBuffer(&desc, nullptr, &copy));
     };
     if (!staging(m.pool, c.pool_staging) || !staging(m.list, c.list_staging))
@@ -1207,7 +1207,7 @@ void CheckSnapshot(CDetailManager& dm, CBackend& cmd_list)
         c.Release();
         return;
     }
-    ID3D11DeviceContext* context = HW.get_context(cmd_list.context_id);
+    gvk::Context* context = HW.get_context(cmd_list.context_id);
     context->CopyResource(c.pool_staging, m.pool);
     context->CopyResource(c.list_staging, m.list);
     c.frame = Device.dwFrame;
@@ -1218,10 +1218,10 @@ void CheckReport(CDetailManager& dm)
 {
     CDetailManager::MeshPath& m = *dm.m_mesh;
     CDetailManager::MeshPath::Check& c = m.check;
-    ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
-    D3D11_MAPPED_SUBRESOURCE pool{}, list{};
-    const bool mapped = SUCCEEDED(context->Map(c.pool_staging, 0, D3D11_MAP_READ, 0, &pool)) && pool.pData &&
-        SUCCEEDED(context->Map(c.list_staging, 0, D3D11_MAP_READ, 0, &list)) && list.pData;
+    gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
+    gvk::MappedSubresource pool{}, list{};
+    const bool mapped = SUCCEEDED(context->Map(c.pool_staging, 0, gvk::MAP_READ, 0, &pool)) && pool.pData &&
+        SUCCEEDED(context->Map(c.list_staging, 0, gvk::MAP_READ, 0, &list)) && list.pData;
     if (!mapped)
     {
         if (pool.pData)
@@ -1274,14 +1274,14 @@ using AbTarget = CDetailManager::MeshPath::AbTarget;
 using AbJob = CDetailManager::MeshPath::AbJob;
 
 // Depth formats have no staging form: the copy goes to the typeless format of their group.
-DXGI_FORMAT StagingFormat(DXGI_FORMAT format)
+gvk::Format StagingFormat(gvk::Format format)
 {
     switch (format)
     {
-    case DXGI_FORMAT_D24_UNORM_S8_UINT: return DXGI_FORMAT_R24G8_TYPELESS;
-    case DXGI_FORMAT_D32_FLOAT: return DXGI_FORMAT_R32_TYPELESS;
-    case DXGI_FORMAT_D32_FLOAT_S8X24_UINT: return DXGI_FORMAT_R32G8X24_TYPELESS;
-    case DXGI_FORMAT_D16_UNORM: return DXGI_FORMAT_R16_TYPELESS;
+    case gvk::FORMAT_D24_UNORM_S8_UINT: return gvk::FORMAT_R24G8_TYPELESS;
+    case gvk::FORMAT_D32_FLOAT: return gvk::FORMAT_R32_TYPELESS;
+    case gvk::FORMAT_D32_FLOAT_S8X24_UINT: return gvk::FORMAT_R32G8X24_TYPELESS;
+    case gvk::FORMAT_D16_UNORM: return gvk::FORMAT_R16_TYPELESS;
     default: return format;
     }
 }
@@ -1302,15 +1302,15 @@ bool ViewSubresource(View* view, u32 mips, u32 dim_2d, u32 dim_2d_array, u32& su
     }
     else
         return false;
-    subresource = D3D11CalcSubresource(mip, slice, mips);
+    subresource = gvk::CalcSubresource(mip, slice, mips);
     return true;
 }
 
 // False with one log line naming the step that failed; the job goes on with its other targets.
-bool AbCapture(ID3D11DeviceContext* context, ID3D11View* view, bool depth, u32 slot, pcstr name, AbTarget& t)
+bool AbCapture(gvk::Context* context, gvk::View* view, bool depth, u32 slot, pcstr name, AbTarget& t)
 {
     const pcstr what = depth ? "depth" : "rt";
-    ID3D11Resource* resource = nullptr;
+    gvk::Resource* resource = nullptr;
     view->GetResource(&resource);
     if (!resource)
     {
@@ -1324,13 +1324,13 @@ bool AbCapture(ID3D11DeviceContext* context, ID3D11View* view, bool depth, u32 s
         Msg("! [grass-ab] %s %s%u: not a 2D texture", name, what, slot);
         return false;
     }
-    D3D11_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     t.source->GetDesc(&desc);
     const bool covered = depth ?
-        ViewSubresource<ID3D11DepthStencilView, D3D11_DEPTH_STENCIL_VIEW_DESC>(static_cast<ID3D11DepthStencilView*>(view),
-            desc.MipLevels, D3D11_DSV_DIMENSION_TEXTURE2D, D3D11_DSV_DIMENSION_TEXTURE2DARRAY, t.subresource) :
-        ViewSubresource<ID3D11RenderTargetView, D3D11_RENDER_TARGET_VIEW_DESC>(static_cast<ID3D11RenderTargetView*>(view),
-            desc.MipLevels, D3D11_RTV_DIMENSION_TEXTURE2D, D3D11_RTV_DIMENSION_TEXTURE2DARRAY, t.subresource);
+        ViewSubresource<gvk::DepthStencilView, gvk::DepthStencilViewDesc>(static_cast<gvk::DepthStencilView*>(view),
+            desc.MipLevels, gvk::DSV_DIMENSION_TEXTURE2D, gvk::DSV_DIMENSION_TEXTURE2DARRAY, t.subresource) :
+        ViewSubresource<gvk::RenderTargetView, gvk::RenderTargetViewDesc>(static_cast<gvk::RenderTargetView*>(view),
+            desc.MipLevels, gvk::RTV_DIMENSION_TEXTURE2D, gvk::RTV_DIMENSION_TEXTURE2DARRAY, t.subresource);
     if (!covered || desc.SampleDesc.Count != 1)
     {
         Msg("! [grass-ab] %s %s%u: a view of dimension/samples the tool does not copy (%u samples)", name, what, slot,
@@ -1345,16 +1345,16 @@ bool AbCapture(ID3D11DeviceContext* context, ID3D11View* view, bool depth, u32 s
     t.desc.ArraySize = 1;
     t.desc.MiscFlags = 0;
     t.desc.CPUAccessFlags = 0;
-    t.desc.Usage = D3D11_USAGE_DEFAULT;
-    t.desc.BindFlags = desc.BindFlags & (D3D11_BIND_RENDER_TARGET | D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE);
+    t.desc.Usage = gvk::USAGE_DEFAULT;
+    t.desc.BindFlags = desc.BindFlags & (gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_SHADER_RESOURCE);
     t.depth = depth;
     t.slot = slot;
-    D3D11_TEXTURE2D_DESC staging = t.desc;
-    staging.Usage = D3D11_USAGE_STAGING;
+    gvk::Texture2DDesc staging = t.desc;
+    staging.Usage = gvk::USAGE_STAGING;
     staging.BindFlags = 0;
-    staging.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    staging.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     staging.Format = StagingFormat(t.desc.Format);
-    ID3D11Device* device = HW.pDevice;
+    gvk::Device* device = HW.pDevice;
     HRESULT hr = device->CreateTexture2D(&t.desc, nullptr, &t.scratch);
     pcstr step = "scratch copy";
     if (SUCCEEDED(hr))
@@ -1396,21 +1396,21 @@ void AbBegin(CDetailManager& dm, CBackend& cmd_list, pcstr name)
 {
     CDetailManager::MeshPath& m = *dm.m_mesh;
     const u32 id = cmd_list.context_id;
-    ID3D11DeviceContext* context = HW.get_context(id);
+    gvk::Context* context = HW.get_context(id);
     AbJob* job = xr_new<AbJob>();
     xr_strcpy(job->name, name);
     job->frame = Device.dwFrame;
-    const auto capture = [&](ID3D11View* view, bool depth, u32 slot) {
+    const auto capture = [&](gvk::View* view, bool depth, u32 slot) {
         AbTarget t;
         if (AbCapture(context, view, depth, slot, name, t))
             job->targets.push_back(t);
     };
     for (u32 slot = 0; slot < 4; ++slot)
     {
-        if (ID3D11RenderTargetView* rtv = cmd_list.get_RT(slot))
+        if (gvk::RenderTargetView* rtv = cmd_list.get_RT(slot))
             capture(rtv, false, slot);
     }
-    if (ID3D11DepthStencilView* dsv = cmd_list.get_ZB())
+    if (gvk::DepthStencilView* dsv = cmd_list.get_ZB())
         capture(dsv, true, 0);
     if (job->targets.empty())
     {
@@ -1432,7 +1432,7 @@ void AbEnd(CDetailManager& dm, CBackend& cmd_list, const CFrustum* frustum)
     if (!job)
         return;
     m.ab_open[id] = nullptr;
-    ID3D11DeviceContext* context = HW.get_context(id);
+    gvk::Context* context = HW.get_context(id);
     for (AbTarget& t : job->targets)
     {
         context->CopySubresourceRegion(t.a, 0, 0, 0, 0, t.source, t.subresource, nullptr);
@@ -1479,18 +1479,18 @@ float HalfToFloat(u16 h)
 
 struct Mapped
 {
-    ID3D11Texture2D* texture{};
+    gvk::Texture2D* texture{};
     u32 sub{};
-    D3D11_MAPPED_SUBRESOURCE data{};
+    gvk::MappedSubresource data{};
 
-    bool Map(ID3D11DeviceContext* context, ID3D11Texture2D* t, u32 s)
+    bool Map(gvk::Context* context, gvk::Texture2D* t, u32 s)
     {
         texture = t;
         sub = s;
-        return SUCCEEDED(context->Map(t, s, D3D11_MAP_READ, 0, &data)) && data.pData;
+        return SUCCEEDED(context->Map(t, s, gvk::MAP_READ, 0, &data)) && data.pData;
     }
 
-    void Unmap(ID3D11DeviceContext* context)
+    void Unmap(gvk::Context* context)
     {
         if (data.pData)
             context->Unmap(texture, sub);
@@ -1501,27 +1501,27 @@ struct Mapped
 };
 
 // One colour texel pair: the largest difference and whether it is over the tolerance.
-void CompareTexel(DXGI_FORMAT f, const u8* ta, const u8* tb, u32 texel, u32 width, u32 height, double& diff, bool& beyond)
+void CompareTexel(gvk::Format f, const u8* ta, const u8* tb, u32 texel, u32 width, u32 height, double& diff, bool& beyond)
 {
     diff = 0.0;
     beyond = false;
     switch (f)
     {
-    case DXGI_FORMAT_R8G8B8A8_UNORM:
-    case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
-    case DXGI_FORMAT_R8G8B8A8_TYPELESS:
-    case DXGI_FORMAT_B8G8R8A8_UNORM:
-    case DXGI_FORMAT_B8G8R8A8_TYPELESS:
-    case DXGI_FORMAT_B8G8R8X8_UNORM:
+    case gvk::FORMAT_R8G8B8A8_UNORM:
+    case gvk::FORMAT_R8G8B8A8_UNORM_SRGB:
+    case gvk::FORMAT_R8G8B8A8_TYPELESS:
+    case gvk::FORMAT_B8G8R8A8_UNORM:
+    case gvk::FORMAT_B8G8R8A8_TYPELESS:
+    case gvk::FORMAT_B8G8R8X8_UNORM:
         for (u32 c = 0; c < 4; ++c)
             diff = std::max(diff, double(std::abs(int(ta[c]) - int(tb[c]))));
         beyond = diff > 2.0;
         return;
-    case DXGI_FORMAT_R16G16B16A16_FLOAT:
-    case DXGI_FORMAT_R16G16_FLOAT:
-    case DXGI_FORMAT_R16_FLOAT:
+    case gvk::FORMAT_R16G16B16A16_FLOAT:
+    case gvk::FORMAT_R16G16_FLOAT:
+    case gvk::FORMAT_R16_FLOAT:
     {
-        const u32 channels = f == DXGI_FORMAT_R16G16B16A16_FLOAT ? 4 : f == DXGI_FORMAT_R16G16_FLOAT ? 2 : 1;
+        const u32 channels = f == gvk::FORMAT_R16G16B16A16_FLOAT ? 4 : f == gvk::FORMAT_R16G16_FLOAT ? 2 : 1;
         for (u32 c = 0; c < channels; ++c)
         {
             u16 ha, hb;
@@ -1529,7 +1529,7 @@ void CompareTexel(DXGI_FORMAT f, const u8* ta, const u8* tb, u32 texel, u32 widt
             std::memcpy(&hb, tb + c * 2, 2);
             const double va = HalfToFloat(ha), vb = HalfToFloat(hb);
             const double d = std::abs(va - vb);
-            if (f == DXGI_FORMAT_R16G16_FLOAT)
+            if (f == gvk::FORMAT_R16G16_FLOAT)
             {
                 // Velocity: NDC, in pixels of the target.
                 const double px = d * (c ? height : width) * 0.5;
@@ -1553,20 +1553,20 @@ void CompareTexel(DXGI_FORMAT f, const u8* ta, const u8* tb, u32 texel, u32 widt
     }
 }
 
-u32 TexelBytes(DXGI_FORMAT f)
+u32 TexelBytes(gvk::Format f)
 {
     switch (f)
     {
-    case DXGI_FORMAT_R32G32B32A32_FLOAT:
-    case DXGI_FORMAT_R32G32B32A32_UINT: return 16;
-    case DXGI_FORMAT_R16G16B16A16_FLOAT:
-    case DXGI_FORMAT_R16G16B16A16_UNORM:
-    case DXGI_FORMAT_R32G32_FLOAT: return 8;
-    case DXGI_FORMAT_R16G16_FLOAT: return 4;
-    case DXGI_FORMAT_R16_FLOAT:
-    case DXGI_FORMAT_R16_UNORM:
-    case DXGI_FORMAT_R8G8_UNORM: return 2;
-    case DXGI_FORMAT_R8_UNORM: return 1;
+    case gvk::FORMAT_R32G32B32A32_FLOAT:
+    case gvk::FORMAT_R32G32B32A32_UINT: return 16;
+    case gvk::FORMAT_R16G16B16A16_FLOAT:
+    case gvk::FORMAT_R16G16B16A16_UNORM:
+    case gvk::FORMAT_R32G32_FLOAT: return 8;
+    case gvk::FORMAT_R16G16_FLOAT: return 4;
+    case gvk::FORMAT_R16_FLOAT:
+    case gvk::FORMAT_R16_UNORM:
+    case gvk::FORMAT_R8G8_UNORM: return 2;
+    case gvk::FORMAT_R8_UNORM: return 1;
     default: return 4;
     }
 }
@@ -1574,7 +1574,7 @@ u32 TexelBytes(DXGI_FORMAT f)
 // Compares one job's A and B and logs it (render thread, a few frames after the pass).
 void AbReport(const AbJob& job)
 {
-    ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
+    gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
     const AbTarget* depth_target = nullptr;
     u32 width = 0, height = 0, colour_targets = 0;
     for (const AbTarget& t : job.targets)
@@ -1605,7 +1605,7 @@ void AbReport(const AbJob& job)
             pass = false;
             continue;
         }
-        const DXGI_FORMAT f = t.desc.Format;
+        const gvk::Format f = t.desc.Format;
         const u32 texel = TexelBytes(f);
         u32 over = 0, changed = 0;
         double max_diff = 0.0;
@@ -1629,8 +1629,8 @@ void AbReport(const AbJob& job)
         }
         a.Unmap(context);
         b.Unmap(context);
-        const pcstr unit = f == DXGI_FORMAT_R16G16_FLOAT ? " px (velocity)" :
-            (f == DXGI_FORMAT_R16G16B16A16_FLOAT || f == DXGI_FORMAT_R16_FLOAT) ? " rel" :
+        const pcstr unit = f == gvk::FORMAT_R16G16_FLOAT ? " px (velocity)" :
+            (f == gvk::FORMAT_R16G16B16A16_FLOAT || f == gvk::FORMAT_R16_FLOAT) ? " rel" :
             texel == 4 ? "/255" : "";
         Msg("* [grass-ab] %s rt%u (format %u): over the tolerance %.4f%% (%u px), changed at all %.4f%%, max %.4f%s", job.name, t.slot,
             unsigned(f), 100.0 * over / pixels, over, 100.0 * changed / pixels, max_diff, unit);
@@ -1642,11 +1642,11 @@ void AbReport(const AbJob& job)
     if (depth_target)
     {
         const AbTarget& t = *depth_target;
-        const DXGI_FORMAT f = t.desc.Format;
-        const bool d24 = f == DXGI_FORMAT_D24_UNORM_S8_UINT || f == DXGI_FORMAT_R24G8_TYPELESS;
-        const bool d32 = f == DXGI_FORMAT_D32_FLOAT || f == DXGI_FORMAT_R32_TYPELESS || f == DXGI_FORMAT_D32_FLOAT_S8X24_UINT ||
-            f == DXGI_FORMAT_R32G8X24_TYPELESS;
-        const bool stencil = d24 || f == DXGI_FORMAT_D32_FLOAT_S8X24_UINT || f == DXGI_FORMAT_R32G8X24_TYPELESS;
+        const gvk::Format f = t.desc.Format;
+        const bool d24 = f == gvk::FORMAT_D24_UNORM_S8_UINT || f == gvk::FORMAT_R24G8_TYPELESS;
+        const bool d32 = f == gvk::FORMAT_D32_FLOAT || f == gvk::FORMAT_R32_TYPELESS || f == gvk::FORMAT_D32_FLOAT_S8X24_UINT ||
+            f == gvk::FORMAT_R32G8X24_TYPELESS;
+        const bool stencil = d24 || f == gvk::FORMAT_D32_FLOAT_S8X24_UINT || f == gvk::FORMAT_R32G8X24_TYPELESS;
         Mapped a, b, sa, sb;
         if ((d24 || d32) && a.Map(context, t.a, 0) && b.Map(context, t.b, 0))
         {

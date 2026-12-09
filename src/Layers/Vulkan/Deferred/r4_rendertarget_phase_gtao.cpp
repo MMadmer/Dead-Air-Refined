@@ -34,7 +34,7 @@ void CRenderTarget::phase_gtao(CBackend& cmd_list)
 
     // Fullscreen quad in the da_fullscreen.vs layout: xy = clip pos, zw = texcoord.
     // Same vertices as phase_da_puddle_refl - a layout that does not match the VS is
-    // dropped by D3D11 without a message.
+    // dropped by Direct3D 11 without a message.
     u32 Offset = 0;
     FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
     pv->set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f); pv++;
@@ -47,25 +47,25 @@ void CRenderTarget::phase_gtao(CBackend& cmd_list)
         PIX_EVENT_CTX(cmd_list, gtao_render);
         // No clear: the pass writes every pixel, sky included (the shader parks sky at
         // "far away, unoccluded" so the filter can reject it by depth).
-        u_setrt(cmd_list, rt_gtao, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+        u_setrt(cmd_list, rt_gtao, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
         cmd_list.set_CullMode(CULL_NONE);
         cmd_list.set_Stencil(FALSE);
 
         cmd_list.set_Element(s_gtao->E[0]);
         cmd_list.set_Geometry(g_combine);
         cmd_list.set_c("gtao_parameters", gtao_params(p_scale));
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 
     {
         PIX_EVENT_CTX(cmd_list, gtao_filter);
-        u_setrt(cmd_list, rt_gtao_cur, nullptr, nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+        u_setrt(cmd_list, rt_gtao_cur, nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
         cmd_list.set_CullMode(CULL_NONE);
         cmd_list.set_Stencil(FALSE);
 
         cmd_list.set_Element(s_gtao->E[1]);
         cmd_list.set_Geometry(g_combine);
-        cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+        cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     }
 }
 
@@ -91,7 +91,7 @@ void CRenderTarget::phase_gtao_temporal(CBackend& cmd_list)
     pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f); pv++;
     RImplementation.Vertex.Unlock(4, g_combine->vb_stride);
 
-    u_setrt(cmd_list, rt_ssao_temp, rt_gtao_hist[write], nullptr, static_cast<ID3DDepthStencilView*>(nullptr));
+    u_setrt(cmd_list, rt_ssao_temp, rt_gtao_hist[write], nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
     cmd_list.SetViewport({ 0.f, 0.f, float(rt_ssao_temp->dwWidth), float(rt_ssao_temp->dwHeight), 0.f, 1.f });
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(FALSE);
@@ -99,7 +99,7 @@ void CRenderTarget::phase_gtao_temporal(CBackend& cmd_list)
     cmd_list.set_Geometry(g_combine);
     cmd_list.set_c("m_gtao_reproj", reproj);
     cmd_list.set_c("gtao_temporal", history ? 1.f : 0.f, ps_r__gtao_blend, 0.f, 0.f);
-    cmd_list.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
     m_gtao_hist = write;
     m_gtao_frame = Device.dwFrame;
@@ -148,7 +148,7 @@ bool CRenderTarget::phase_gtao_cs(CBackend& cmd_list, bool verify)
     const u32 groups_x = (Device.dwRenderWidth + 7) / 8;
     const u32 groups_y = (Device.dwRenderHeight + 7) / 8;
     auto* ctx = HW.get_context(cmd_list.context_id);
-    const auto dispatch = [&](u32 element, ID3D11UnorderedAccessView* out) {
+    const auto dispatch = [&](u32 element, gvk::UnorderedAccessView* out) {
         SPass& P = *s_gtao_cs->E[element]->passes[0];
         cmd_list.set_States(P.state);
         cmd_list.set_CS(P.cs);
@@ -159,7 +159,7 @@ bool CRenderTarget::phase_gtao_cs(CBackend& cmd_list, bool verify)
         u32 initial = 1;
         ctx->CSSetUnorderedAccessViews(0, 1, &out, &initial);
         cmd_list.Compute(groups_x, groups_y, 1);
-        ID3D11UnorderedAccessView* none = nullptr;
+        gvk::UnorderedAccessView* none = nullptr;
         ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
         cmd_list.clear_CS_resources();
     };

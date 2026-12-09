@@ -11,7 +11,7 @@ IC void CBackend::set_xform(u32 ID, const Fmatrix& M)
     // VERIFY(!"Implement CBackend::set_xform");
 }
 
-IC void CBackend::set_RT(ID3DRenderTargetView* RT, u32 ID)
+IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
 {
     if (RT != pRT[ID])
     {
@@ -29,7 +29,7 @@ IC void CBackend::set_RT(ID3DRenderTargetView* RT, u32 ID)
     }
 }
 
-IC void CBackend::set_ZB(ID3DDepthStencilView* ZB)
+IC void CBackend::set_ZB(gvk::DepthStencilView* ZB)
 {
     if (ZB != pZB)
     {
@@ -45,23 +45,23 @@ IC void CBackend::set_ZB(ID3DDepthStencilView* ZB)
     }
 }
 
-IC void CBackend::get_ZB_dimensions(ID3DDepthStencilView* ZB, bool msaa, u32& width, u32& height)
+IC void CBackend::get_ZB_dimensions(gvk::DepthStencilView* ZB, bool msaa, u32& width, u32& height)
 {
     VERIFY(ZB);
     if (depth_dimensions_zb != ZB)
     {
-        D3D_DEPTH_STENCIL_VIEW_DESC viewDescription;
+        gvk::DepthStencilViewDesc viewDescription;
         ZB->GetDesc(&viewDescription);
         if (!msaa)
         {
-            VERIFY(viewDescription.ViewDimension == D3D_DSV_DIMENSION_TEXTURE2D ||
-                viewDescription.ViewDimension == D3D_DSV_DIMENSION_TEXTURE2DARRAY);
+            VERIFY(viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2D ||
+                viewDescription.ViewDimension == gvk::DSV_DIMENSION_TEXTURE2DARRAY);
         }
 
-        ID3DResource* resource;
+        gvk::Resource* resource;
         ZB->GetResource(&resource);
-        auto* texture = static_cast<ID3DTexture2D*>(resource);
-        D3D_TEXTURE2D_DESC textureDescription;
+        auto* texture = static_cast<gvk::Texture2D*>(resource);
+        gvk::Texture2DDesc textureDescription;
         texture->GetDesc(&textureDescription);
         _RELEASE(resource);
 
@@ -74,45 +74,25 @@ IC void CBackend::get_ZB_dimensions(ID3DDepthStencilView* ZB, bool msaa, u32& wi
     height = depth_dimensions_height;
 }
 
-IC void CBackend::ClearRT(ID3DRenderTargetView* rt, const Fcolor& color)
+IC void CBackend::ClearRT(gvk::RenderTargetView* rt, const Fcolor& color)
 {
     HW.get_context(context_id)->ClearRenderTargetView(rt, reinterpret_cast<const FLOAT*>(&color));
 }
 
-IC void CBackend::ClearZB(ID3DDepthStencilView* zb, float depth)
+IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth)
 {
-    HW.get_context(context_id)->ClearDepthStencilView(zb, D3D_CLEAR_DEPTH, depth, 0);
+    HW.get_context(context_id)->ClearDepthStencilView(zb, gvk::CLEAR_DEPTH, depth, 0);
 }
 
-IC void CBackend::ClearZB(ID3DDepthStencilView* zb, float depth, u8 stencil)
+IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil)
 {
-    HW.get_context(context_id)->ClearDepthStencilView(zb, D3D_CLEAR_DEPTH | D3D_CLEAR_STENCIL, depth, stencil);
+    HW.get_context(context_id)->ClearDepthStencilView(zb, gvk::CLEAR_DEPTH | gvk::CLEAR_STENCIL, depth, stencil);
 }
 
-IC bool CBackend::ClearRTRect(ID3DRenderTargetView* rt, const Fcolor& color, size_t numRects, const Irect* rects)
-{
-    if (HW.pContext1)
-    {
-        HW.pContext1->ClearView(rt, reinterpret_cast<const FLOAT*>(&color),
-            reinterpret_cast<const D3D_RECT*>(rects), numRects);
-        return true;
-    }
+// The Vulkan device has no ClearView: the callers clear the rectangles by a draw.
+IC bool CBackend::ClearRTRect(gvk::RenderTargetView*, const Fcolor&, size_t, const Irect*) { return false; }
 
-    return false;
-}
-
-IC bool CBackend::ClearZBRect(ID3DDepthStencilView* zb, float depth, size_t numRects, const Irect* rects)
-{
-    if (HW.pContext1)
-    {
-        Fcolor color = { depth, depth, depth, depth };
-        HW.pContext1->ClearView(zb, reinterpret_cast<FLOAT*>(&color),
-            reinterpret_cast<const D3D_RECT*>(rects), numRects);
-        return true;
-    }
-
-    return false;
-}
+IC bool CBackend::ClearZBRect(gvk::DepthStencilView*, float, size_t, const Irect*) { return false; }
 
 ICF void CBackend::set_Format(SDeclaration* _decl)
 {
@@ -131,7 +111,7 @@ ICF bool CBackend::stage_forced([[maybe_unused]] u8 stage)
     return forced;
 }
 
-ICF void CBackend::set_PS(ID3DPixelShader* _ps, LPCSTR _n)
+ICF void CBackend::set_PS(gvk::PixelShader* _ps, LPCSTR _n)
 {
     if (stage_forced(1u << 0) || ps != _ps)
     {
@@ -146,7 +126,7 @@ ICF void CBackend::set_PS(ID3DPixelShader* _ps, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_GS(ID3DGeometryShader* _gs, LPCSTR _n)
+ICF void CBackend::set_GS(gvk::GeometryShader* _gs, LPCSTR _n)
 {
     if (stage_forced(1u << 1) || gs != _gs)
     {
@@ -161,7 +141,7 @@ ICF void CBackend::set_GS(ID3DGeometryShader* _gs, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_HS(ID3D11HullShader* _hs, LPCSTR _n)
+ICF void CBackend::set_HS(gvk::HullShader* _hs, LPCSTR _n)
 {
     if (stage_forced(1u << 2) || hs != _hs)
     {
@@ -176,7 +156,7 @@ ICF void CBackend::set_HS(ID3D11HullShader* _hs, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_DS(ID3D11DomainShader* _ds, LPCSTR _n)
+ICF void CBackend::set_DS(gvk::DomainShader* _ds, LPCSTR _n)
 {
     if (stage_forced(1u << 3) || ds != _ds)
     {
@@ -191,7 +171,7 @@ ICF void CBackend::set_DS(ID3D11DomainShader* _ds, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_CS(ID3D11ComputeShader* _cs, LPCSTR _n)
+ICF void CBackend::set_CS(gvk::ComputeShader* _cs, LPCSTR _n)
 {
     if (stage_forced(1u << 4) || cs != _cs)
     {
@@ -206,9 +186,9 @@ ICF void CBackend::set_CS(ID3D11ComputeShader* _cs, LPCSTR _n)
     }
 }
 
-ICF bool CBackend::is_TessEnabled() { return HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0 && (ds != 0 || hs != 0); }
+ICF bool CBackend::is_TessEnabled() { return HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && (ds != 0 || hs != 0); }
 
-ICF void CBackend::set_VS(ID3DVertexShader* _vs, LPCSTR _n)
+ICF void CBackend::set_VS(gvk::VertexShader* _vs, LPCSTR _n)
 {
     if (stage_forced(1u << 5) || vs != _vs)
     {
@@ -221,7 +201,7 @@ ICF void CBackend::set_VS(ID3DVertexShader* _vs, LPCSTR _n)
     }
 }
 
-ICF void CBackend::set_Vertices(ID3DVertexBuffer* _vb, u32 _vb_stride)
+ICF void CBackend::set_Vertices(gvk::Buffer* _vb, u32 _vb_stride)
 {
     if ((vb != _vb) || (vb_stride != _vb_stride))
     {
@@ -231,13 +211,13 @@ ICF void CBackend::set_Vertices(ID3DVertexBuffer* _vb, u32 _vb_stride)
         vb_stride = _vb_stride;
         // CHK_DX           (HW.pDevice->SetStreamSource(0,vb,0,vb_stride));
         // UINT StreamNumber,
-        // ID3DVertexBuffer * pStreamData,
+        // gvk::Buffer * pStreamData,
         // UINT OffsetInBytes,
         // UINT Stride
 
         // UINT StartSlot,
         // UINT NumBuffers,
-        // ID3DxxBuffer *const *ppVertexBuffers,
+        // gvk::Buffer *const *ppVertexBuffers,
         // const UINT *pStrides,
         // const UINT *pOffsets
         u32 iOffset = 0;
@@ -245,48 +225,48 @@ ICF void CBackend::set_Vertices(ID3DVertexBuffer* _vb, u32 _vb_stride)
     }
 }
 
-ICF void CBackend::set_Indices(ID3DIndexBuffer* _ib)
+ICF void CBackend::set_Indices(gvk::Buffer* _ib)
 {
     if (ib != _ib)
     {
         PGO(Msg("PGO:IB:%x", _ib));
         stat.ib++;
         ib = _ib;
-        HW.get_context(context_id)->IASetIndexBuffer(ib, DXGI_FORMAT_R16_UINT, 0);
+        HW.get_context(context_id)->IASetIndexBuffer(ib, gvk::FORMAT_R16_UINT, 0);
     }
 }
 
-IC D3D_PRIMITIVE_TOPOLOGY TranslateTopology(D3DPRIMITIVETYPE T)
+IC gvk::PrimitiveTopology TranslateTopology(gvk::PrimitiveType T)
 {
-    static D3D_PRIMITIVE_TOPOLOGY translateTable[] = {
-        D3D_PRIMITIVE_TOPOLOGY_UNDEFINED, // None
-        D3D_PRIMITIVE_TOPOLOGY_POINTLIST, // D3DPT_POINTLIST = 1,
-        D3D_PRIMITIVE_TOPOLOGY_LINELIST, // D3DPT_LINELIST = 2,
-        D3D_PRIMITIVE_TOPOLOGY_LINESTRIP, // D3DPT_LINESTRIP = 3,
-        D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, // D3DPT_TRIANGLELIST = 4,
-        D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, // D3DPT_TRIANGLESTRIP = 5,
-        D3D_PRIMITIVE_TOPOLOGY_UNDEFINED, // D3DPT_TRIANGLEFAN = 6,
+    static gvk::PrimitiveTopology translateTable[] = {
+        gvk::PRIMITIVE_TOPOLOGY_UNDEFINED, // None
+        gvk::PRIMITIVE_TOPOLOGY_POINTLIST, // gvk::PT_POINTLIST = 1,
+        gvk::PRIMITIVE_TOPOLOGY_LINELIST, // gvk::PT_LINELIST = 2,
+        gvk::PRIMITIVE_TOPOLOGY_LINESTRIP, // gvk::PT_LINESTRIP = 3,
+        gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST, // gvk::PT_TRIANGLELIST = 4,
+        gvk::PRIMITIVE_TOPOLOGY_TRIANGLESTRIP, // gvk::PT_TRIANGLESTRIP = 5,
+        gvk::PRIMITIVE_TOPOLOGY_UNDEFINED, // gvk::PT_TRIANGLEFAN = 6,
     };
 
     VERIFY(T < sizeof(translateTable) / sizeof(translateTable[0]));
     VERIFY(T >= 0);
 
-    D3D_PRIMITIVE_TOPOLOGY result = translateTable[T];
+    gvk::PrimitiveTopology result = translateTable[T];
 
-    VERIFY(result != D3D_PRIMITIVE_TOPOLOGY_UNDEFINED);
+    VERIFY(result != gvk::PRIMITIVE_TOPOLOGY_UNDEFINED);
 
     return result;
 }
 
-IC u32 GetIndexCount(D3DPRIMITIVETYPE T, u32 iPrimitiveCount)
+IC u32 GetIndexCount(gvk::PrimitiveType T, u32 iPrimitiveCount)
 {
     switch (T)
     {
-    case D3DPT_POINTLIST: return iPrimitiveCount;
-    case D3DPT_LINELIST: return iPrimitiveCount * 2;
-    case D3DPT_LINESTRIP: return iPrimitiveCount + 1;
-    case D3DPT_TRIANGLELIST: return iPrimitiveCount * 3;
-    case D3DPT_TRIANGLESTRIP: return iPrimitiveCount + 2;
+    case gvk::PT_POINTLIST: return iPrimitiveCount;
+    case gvk::PT_LINELIST: return iPrimitiveCount * 2;
+    case gvk::PT_LINESTRIP: return iPrimitiveCount + 1;
+    case gvk::PT_TRIANGLELIST: return iPrimitiveCount * 3;
+    case gvk::PT_TRIANGLESTRIP: return iPrimitiveCount + 2;
     default: NODEFAULT;
 #ifdef DEBUG
         return 0;
@@ -294,7 +274,7 @@ IC u32 GetIndexCount(D3DPRIMITIVETYPE T, u32 iPrimitiveCount)
     }
 }
 
-IC void CBackend::ApplyPrimitieTopology(D3D_PRIMITIVE_TOPOLOGY Topology)
+IC void CBackend::ApplyPrimitieTopology(gvk::PrimitiveTopology Topology)
 {
     if (m_PrimitiveTopology != Topology)
     {
@@ -317,7 +297,7 @@ IC void CBackend::Compute(u32 ThreadGroupCountX, u32 ThreadGroupCountY, u32 Thre
     HW.get_context(context_id)->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
 }
 
-IC void CBackend::ComputeIndirect(ID3D11Buffer* args, u32 offset)
+IC void CBackend::ComputeIndirect(gvk::Buffer* args, u32 offset)
 {
     stat.compute.calls++;
 
@@ -328,20 +308,20 @@ IC void CBackend::ComputeIndirect(ID3D11Buffer* args, u32 offset)
     HW.get_context(context_id)->DispatchIndirect(args, offset);
 }
 
-IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
+IC void CBackend::Render(gvk::PrimitiveType T, u32 baseV, u32 startV, u32 countV, u32 startI, u32 PC)
 {
     // VERIFY(vs);
     // HW.pDevice->VSSetShader(vs);
     // HW.pDevice->GSSetShader(0);
 
-    D3D_PRIMITIVE_TOPOLOGY Topology = TranslateTopology(T);
+    gvk::PrimitiveTopology Topology = TranslateTopology(T);
     u32 iIndexCount = GetIndexCount(T, PC);
 
 //!!! HACK !!!
     if (hs != 0 || ds != 0)
     {
-        R_ASSERT(Topology == D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        Topology = D3D11_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
+        R_ASSERT(Topology == gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        Topology = gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
     }
 
     stat.render.calls++;
@@ -351,7 +331,7 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, 
     ApplyPrimitieTopology(Topology);
 
     // CHK_DX(HW.pDevice->DrawIndexedPrimitive(T,baseV, startV, countV,startI,PC));
-    // D3DPRIMITIVETYPE Type,
+    // gvk::PrimitiveType Type,
     // INT BaseVertexIndex,
     // UINT MinIndex,
     // UINT NumVertices,
@@ -377,18 +357,18 @@ IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 baseV, u32 startV, u32 countV, 
 }
 
 IC void CBackend::RenderInstanced(
-    D3DPRIMITIVETYPE T, u32 baseV, u32 /*startV*/, u32 countV, u32 startI, u32 PC,
+    gvk::PrimitiveType T, u32 baseV, u32 /*startV*/, u32 countV, u32 startI, u32 PC,
     u32 instanceCount)
 {
     VERIFY(instanceCount);
 
-    D3D_PRIMITIVE_TOPOLOGY topology = TranslateTopology(T);
+    gvk::PrimitiveTopology topology = TranslateTopology(T);
     const u32 indexCount = GetIndexCount(T, PC);
 
     if (hs || ds)
     {
-        R_ASSERT(topology == D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        topology = D3D11_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
+        R_ASSERT(topology == gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        topology = gvk::PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST;
     }
 
     stat.render.calls++;
@@ -408,16 +388,16 @@ IC void CBackend::RenderInstanced(
     PGO(Msg("PGO:DIP:%dv/%df", countV * instanceCount, PC * instanceCount));
 }
 
-IC void CBackend::Render(D3DPRIMITIVETYPE T, u32 startV, u32 PC)
+IC void CBackend::Render(gvk::PrimitiveType T, u32 startV, u32 PC)
 {
     //  TODO: DX11: Remove triangle fan usage from the engine
-    if (T == D3DPT_TRIANGLEFAN)
+    if (T == gvk::PT_TRIANGLEFAN)
         return;
 
     // VERIFY(vs);
     // HW.pDevice->VSSetShader(vs);
 
-    D3D_PRIMITIVE_TOPOLOGY Topology = TranslateTopology(T);
+    gvk::PrimitiveTopology Topology = TranslateTopology(T);
     u32 iVertexCount = GetIndexCount(T, PC);
 
     stat.render.calls++;
@@ -459,7 +439,7 @@ IC void CBackend::set_Scissor(const Irect* R)
             return;
         }
 
-        // CHK_DX       (HW.pDevice->SetRenderState(D3DRS_SCISSORTESTENABLE,TRUE));
+        // CHK_DX       (HW.pDevice->SetRenderState(gvk::RS_SCISSORTESTENABLE,TRUE));
         StateManager.EnableScissoring();
         const RECT* clip = reinterpret_cast<const RECT*>(R);
         HW.get_context(context_id)->RSSetScissorRects(1, clip);
@@ -472,7 +452,7 @@ IC void CBackend::set_Scissor(const Irect* R)
         if (scissor_valid && !scissor_enabled)
             return;
 
-        // CHK_DX       (HW.pDevice->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE));
+        // CHK_DX       (HW.pDevice->SetRenderState(gvk::RS_SCISSORTESTENABLE,FALSE));
         StateManager.EnableScissoring(FALSE);
         HW.get_context(context_id)->RSSetScissorRects(0, 0);
         scissor_enabled = false;
@@ -480,7 +460,7 @@ IC void CBackend::set_Scissor(const Irect* R)
     }
 }
 
-IC void CBackend::SetViewport(const D3D_VIEWPORT& viewport) const
+IC void CBackend::SetViewport(const RenderViewport& viewport) const
 {
     if (viewport_valid &&
         viewport_cache.TopLeftX == viewport.TopLeftX && viewport_cache.TopLeftY == viewport.TopLeftY &&
@@ -501,28 +481,28 @@ IC void CBackend::set_Stencil(
     StateManager.SetStencil(_enable, _func, _ref, _mask, _writemask, _fail, _pass, _zfail);
     // Simple filter
     // if (stencil_enable       != _enable)     { stencil_enable=_enable;       CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILENABLE,     _enable             )); }
+    // gvk::RS_STENCILENABLE,     _enable             )); }
     // if (!stencil_enable)                 return;
     // if (stencil_func     != _func)       { stencil_func=_func;           CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILFUNC,
+    // gvk::RS_STENCILFUNC,
     // _func                )); }
     // if (stencil_ref          != _ref)        { stencil_ref=_ref;             CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILREF,
+    // gvk::RS_STENCILREF,
     // _ref
     // )); }
     // if (stencil_mask     != _mask)       { stencil_mask=_mask;           CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILMASK,
+    // gvk::RS_STENCILMASK,
     // _mask                )); }
     // if (stencil_writemask    != _writemask)  { stencil_writemask=_writemask; CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILWRITEMASK,  _writemask          )); }
+    // gvk::RS_STENCILWRITEMASK,  _writemask          )); }
     // if (stencil_fail     != _fail)       { stencil_fail=_fail;           CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILFAIL,
+    // gvk::RS_STENCILFAIL,
     // _fail                )); }
     // if (stencil_pass     != _pass)       { stencil_pass=_pass;           CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILPASS,
+    // gvk::RS_STENCILPASS,
     // _pass                )); }
     // if (stencil_zfail        != _zfail)      { stencil_zfail=_zfail;         CHK_DX(HW.pDevice->SetRenderState   (
-    // D3DRS_STENCILZFAIL,
+    // gvk::RS_STENCILZFAIL,
     // _zfail               )); }
 }
 
@@ -532,7 +512,7 @@ IC void CBackend::set_Z(u32 _enable)
     // if (z_enable != _enable)
     //{
     //  z_enable=_enable;
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_ZENABLE, _enable ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_ZENABLE, _enable ));
     //}
 }
 
@@ -542,7 +522,7 @@ IC void CBackend::set_ZFunc(u32 _func)
     // if (z_func!=_func)
     //{
     //  z_func = _func;
-    //  CHK_DX(HW.pDevice->SetRenderState( D3DRS_ZFUNC, _func));
+    //  CHK_DX(HW.pDevice->SetRenderState( gvk::RS_ZFUNC, _func));
     //}
 }
 
@@ -553,7 +533,7 @@ IC void CBackend::set_AlphaRef(u32 _value)
     // if (alpha_ref != _value)
     //{
     //  alpha_ref = _value;
-    //  CHK_DX(HW.pDevice->SetRenderState(D3DRS_ALPHAREF,_value));
+    //  CHK_DX(HW.pDevice->SetRenderState(gvk::RS_ALPHAREF,_value));
     //}
 }
 
@@ -567,10 +547,10 @@ IC void CBackend::set_ColorWriteEnable(u32 _mask)
     StateManager.SetColorWriteEnable(_mask);
     // if (colorwrite_mask      != _mask)       {
     //  colorwrite_mask=_mask;
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_COLORWRITEENABLE,   _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_COLORWRITEENABLE1,  _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_COLORWRITEENABLE2,  _mask   ));
-    //  CHK_DX(HW.pDevice->SetRenderState   ( D3DRS_COLORWRITEENABLE3,  _mask   ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE,   _mask   ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE1,  _mask   ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE2,  _mask   ));
+    //  CHK_DX(HW.pDevice->SetRenderState   ( gvk::RS_COLORWRITEENABLE3,  _mask   ));
     //}
 }
 ICF void CBackend::set_CullMode(u32 _mode)
@@ -621,7 +601,7 @@ IC bool CBackend::ApplyVertexLayout()
         // frame bound an empty layout and drew nothing. DX9 read missing shader inputs as
         // zeros; DX11 demands an exact match and refuses, which is why the same level data
         // rendered fine on the original 32-bit engine (the Cordon mast case).
-        ID3DInputLayout* pLayout = nullptr;
+        gvk::InputLayout* pLayout = nullptr;
 
         const HRESULT hr = HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0],
             decl->dx11_dcl_code.size() - 1, m_pInputSignature->GetBufferPointer(),
@@ -637,11 +617,11 @@ IC bool CBackend::ApplyVertexLayout()
         // geometry, but the shape and placement come back.
         if ((FAILED(hr) || !pLayout) && vs_name && strstr(vs_name, "_lmh"))
         {
-            xr_vector<D3D_INPUT_ELEMENT_DESC> patched;
+            xr_vector<gvk::InputElementDesc> patched;
             patched.reserve(decl->dx11_dcl_code.size() + 1);
 
             bool has_tc1 = false;
-            const D3D_INPUT_ELEMENT_DESC* tc0 = nullptr;
+            const gvk::InputElementDesc* tc0 = nullptr;
             for (size_t i = 0; i + 1 < decl->dx11_dcl_code.size(); ++i)
             {
                 const auto& e = decl->dx11_dcl_code[i];
@@ -656,11 +636,11 @@ IC bool CBackend::ApplyVertexLayout()
 
             if (!has_tc1 && tc0)
             {
-                D3D_INPUT_ELEMENT_DESC extra = *tc0;
+                gvk::InputElementDesc extra = *tc0;
                 extra.SemanticIndex = 1;
                 patched.push_back(extra);
 
-                ID3DInputLayout* patched_layout = nullptr;
+                gvk::InputLayout* patched_layout = nullptr;
                 if (SUCCEEDED(HW.pDevice->CreateInputLayout(&patched[0], (UINT)patched.size(),
                         m_pInputSignature->GetBufferPointer(), m_pInputSignature->GetBufferSize(),
                         &patched_layout)) &&
@@ -702,7 +682,7 @@ IC bool CBackend::ApplyVertexLayout()
             pLayout = nullptr;
         }
 
-        it = layouts.insert(std::pair<ID3DBlob*, ID3DInputLayout*>(m_pInputSignature, pLayout)).first;
+        it = layouts.insert(std::pair<gvk::Blob*, gvk::InputLayout*>(m_pInputSignature, pLayout)).first;
     }
 
     m_pInputLayoutDecl = decl;
@@ -781,7 +761,7 @@ IC void CBackend::set_Constants(R_constant_table* C)
         static_assert(MaxCBuffers == R_constant_table::ConstantBufferCount);
         const R_constant_table::cb_binding_layout& bindings = C->getConstantBufferBindings(context_id);
 
-        ID3DBuffer* tempBuffer[MaxCBuffers];
+        gvk::Buffer* tempBuffer[MaxCBuffers];
 
         u32 uiMin;
         u32 uiMax;
@@ -966,7 +946,7 @@ IC void CBackend::set_pass_targets(const ref_rt& _1, const ref_rt& _2, const ref
     set_RT(_3 ? _3->pRT : nullptr, 2);
     set_ZB(zb ? zb->pZRT[context_id] : nullptr);
 
-    const D3D_VIEWPORT viewport = { 0, 0, curr_rt_width, curr_rt_height, 0.f, 1.f };
+    const RenderViewport viewport = { 0, 0, curr_rt_width, curr_rt_height, 0.f, 1.f };
     SetViewport(viewport);
 }
 } // namespace xray::render::RENDER_NAMESPACE

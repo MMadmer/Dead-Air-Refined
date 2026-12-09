@@ -755,10 +755,10 @@ void CRender::create()
     {
         //	For ATI it's much faster on DX11 to use D32F format
         if (HW.Caps.id_vendor == 0x1002)
-            o.HW_smap_FORMAT = D3DFMT_D32F_LOCKABLE;
+            o.HW_smap_FORMAT = gvk::FMT_D32F_LOCKABLE;
         else
         {
-            o.HW_smap_FORMAT = D3DFMT_D24X8;
+            o.HW_smap_FORMAT = gvk::FMT_D24X8;
         }
         Msg("* HWDST/PCF supported and used");
     }
@@ -862,7 +862,7 @@ void CRender::create()
     // UAV bind flag is only granted at feature level 11.0 (dx11SH_RT). A 10.x device still reports
     // ComputeShadersSupported for CS 4.x, so without this guard phase_hdao would bind a null UAV
     // and dispatch against it - undefined for the driver, and the device is lost mid-frame.
-    o.ssao_ultra = HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0 && HW.ComputeShadersSupported &&
+    o.ssao_ultra = HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && HW.ComputeShadersSupported &&
         ssao_hdao_cs_shaders_exist();
     o.ssao_hbao = !o.ssao_hdao && ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HBAO) && (ps_r_ssao != 0);
 
@@ -873,19 +873,19 @@ void CRender::create()
         o.hbao_vectorized = false;
 
     o.dx11_sm4_1 = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-    o.dx11_sm4_1 = o.dx11_sm4_1 && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
+    o.dx11_sm4_1 = o.dx11_sm4_1 && (HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_1);
 
     //	MSAA option dependencies
     o.msaa = !!ps_r3_msaa;
     o.msaa_samples = (1 << ps_r3_msaa);
 
     o.msaa_opt = ps_r2_ls_flags.test(R3FLAG_MSAA_OPT);
-    o.msaa_opt = o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1) ||
-        o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0);
+    o.msaa_opt = o.msaa_opt && o.msaa && (HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_1) ||
+        o.msaa && (HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0);
 
     // o.msaa_hybrid	= ps_r2_ls_flags.test(R3FLAG_MSAA_HYBRID);
     o.msaa_hybrid = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-    o.msaa_hybrid &= !o.msaa_opt && o.msaa && (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1);
+    o.msaa_hybrid &= !o.msaa_opt && o.msaa && (HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_1);
     //	Allow alpha test MSAA for DX10.0
 
     // o.msaa_alphatest= ps_r2_ls_flags.test((u32)R3FLAG_MSAA_ALPHATEST);
@@ -916,7 +916,7 @@ void CRender::create()
     o.minmax_sm_screenarea_threshold = 1600 * 1200;
 
     o.tessellation =
-        HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0 && ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
+        HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
     o.support_rt_arrays = true;
 
     if (o.minmax_sm == MMSM_AUTODETECT)
@@ -1360,20 +1360,20 @@ void CRender::add_SkeletonWallmark(
 
 void CRender::rmNear(CBackend& cmd_list)
 {
-    const D3D_VIEWPORT viewport = {
+    const RenderViewport viewport = {
         0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, r2_hud_depth_limit };
     cmd_list.SetViewport(viewport);
 }
 
 void CRender::rmFar(CBackend& cmd_list)
 {
-    const D3D_VIEWPORT viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.99999f, 1.f };
+    const RenderViewport viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.99999f, 1.f };
     cmd_list.SetViewport(viewport);
 }
 
 void CRender::rmNormal(CBackend& cmd_list)
 {
-    const D3D_VIEWPORT viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, 1.f };
+    const RenderViewport viewport = { 0, 0, Target->get_width(cmd_list), Target->get_height(cmd_list), 0.f, 1.f };
     cmd_list.SetViewport(viewport);
 }
 

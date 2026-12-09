@@ -3,7 +3,7 @@
 //
 // The ray tracing part of xrVulkan (vk_api.h, "ray tracing"): the device's bindless set, the lane's buffers and
 // upload memory by device address, acceleration structures with their builds, compacting copies and compacted sizes.
-// The lane's passes are ordinary compute dispatches of the D3D11 path; what they read by address or through the
+// The lane's passes are ordinary compute dispatches of the Direct3D 11 path; what they read by address or through the
 // bindless set the layer cannot track, so the lane orders it with AccelBarrier.
 #include "vk_layer.h"
 
@@ -13,7 +13,7 @@ namespace xrvk
 {
 namespace
 {
-Device* RtDevice(ID3D11Device* device)
+Device* RtDevice(gvk::Device* device)
 {
     if (!IsLayerDevice(device))
         return nullptr;
@@ -35,7 +35,7 @@ Context* OutsideRendering(Context* c)
 // Records `f(Context*)` on the immediate context of a ray tracing device: a command of the recording thread when
 // the engine writes ahead of it, else at once.
 template <class F>
-void RtRecord(ID3D11DeviceContext* context, F&& f)
+void RtRecord(gvk::Context* context, F&& f)
 {
     const ContextRef ref = ResolveContext(context);
     if (!ref.device || !ref.device->caps.rayQuery || !ref.device->bindless.set || ref.device->lost)
@@ -125,7 +125,7 @@ class Accel
 {
 public:
     Device* device = nullptr;
-    ID3D11Buffer* storage = nullptr; // AddRef'd
+    gvk::Buffer* storage = nullptr; // AddRef'd
     VkAccelerationStructureKHR handle = VK_NULL_HANDLE;
     VkDeviceAddress address = 0;
     UINT64 size = 0;
@@ -205,7 +205,7 @@ void Device::ShutdownBindless()
     bindless.free.clear();
 }
 
-UINT AllocateBindless(ID3D11Device* device, UINT count)
+UINT AllocateBindless(gvk::Device* device, UINT count)
 {
     Device* d = RtDevice(device);
     if (!d || !count)
@@ -227,7 +227,7 @@ UINT AllocateBindless(ID3D11Device* device, UINT count)
     return kBindlessInvalid;
 }
 
-void FreeBindless(ID3D11Device* device, UINT index, UINT count)
+void FreeBindless(gvk::Device* device, UINT index, UINT count)
 {
     Device* d = RtDevice(device);
     if (!d || index == kBindlessInvalid || !count)
@@ -251,7 +251,7 @@ void FreeBindless(ID3D11Device* device, UINT index, UINT count)
     });
 }
 
-void WriteBindless(ID3D11Device* device, UINT index, ID3D11ShaderResourceView* view)
+void WriteBindless(gvk::Device* device, UINT index, gvk::ShaderResourceView* view)
 {
     Device* d = RtDevice(device);
     if (!d || index >= d->bindless.capacity)
@@ -276,7 +276,7 @@ void WriteBindless(ID3D11Device* device, UINT index, ID3D11ShaderResourceView* v
     g_vk.vkUpdateDescriptorSets(d->vk, 1, &w, 0, nullptr);
 }
 
-void WriteBindlessBuffer(ID3D11Device* device, UINT index, ID3D11Buffer* buffer)
+void WriteBindlessBuffer(gvk::Device* device, UINT index, gvk::Buffer* buffer)
 {
     Device* d = RtDevice(device);
     if (!d || index >= d->bindless.capacity)
@@ -298,7 +298,7 @@ void WriteBindlessBuffer(ID3D11Device* device, UINT index, ID3D11Buffer* buffer)
 
 // ---- push constants, buffers, upload memory, read states ------------------------------------------------------------
 
-void SetComputePushConstants(ID3D11DeviceContext* context, const void* data, UINT size)
+void SetComputePushConstants(gvk::Context* context, const void* data, UINT size)
 {
     if (!context || !data || size > kRtPushConstantBytes)
         return;
@@ -316,18 +316,18 @@ void SetComputePushConstants(ID3D11DeviceContext* context, const void* data, UIN
         apply(c);
 }
 
-HRESULT CreateRtBuffer(ID3D11Device* device, UINT64 size, const void* data, const char* name, ID3D11Buffer** out)
+HRESULT CreateRtBuffer(gvk::Device* device, UINT64 size, const void* data, const char* name, gvk::Buffer** out)
 {
     *out = nullptr;
     Device* d = RtDevice(device);
     if (!d || !size || size > 0xFFFFFFF0ull)
         return E_INVALIDARG;
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = UINT(AlignUp(size, 16));
-    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.Usage = gvk::USAGE_DEFAULT;
     desc.MiscFlags = kMiscRtBuffer;
     std::vector<u8> padded;
-    D3D11_SUBRESOURCE_DATA initial{};
+    gvk::SubresourceData initial{};
     if (data)
     {
         // The upload copies the whole (aligned) width.
@@ -344,11 +344,11 @@ HRESULT CreateRtBuffer(ID3D11Device* device, UINT64 size, const void* data, cons
     return hr;
 }
 
-UINT64 BufferAddress(ID3D11Buffer* buffer)
+UINT64 BufferAddress(gvk::Buffer* buffer)
 {
     if (!buffer)
         return 0;
-    ID3D11Device* device = nullptr;
+    gvk::Device* device = nullptr;
     buffer->GetDevice(&device);
     const bool ours = IsLayerDevice(device);
     if (device)
@@ -359,7 +359,7 @@ UINT64 BufferAddress(ID3D11Buffer* buffer)
     return r->IsBuffer() && !r->Versioned() && r->address ? r->address + r->bufferOffset : 0;
 }
 
-UploadSpan AllocateUpload(ID3D11DeviceContext* context, UINT64 size, UINT64 alignment)
+UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment)
 {
     UploadSpan out;
     const ContextRef ref = ResolveContext(context);
@@ -379,7 +379,7 @@ UploadSpan AllocateUpload(ID3D11DeviceContext* context, UINT64 size, UINT64 alig
     return out;
 }
 
-void RequireRead(ID3D11DeviceContext* context, ID3D11Resource* const* resources, UINT count)
+void RequireRead(gvk::Context* context, gvk::Resource* const* resources, UINT count)
 {
     if (!resources || !count)
         return;
@@ -403,14 +403,14 @@ void RequireRead(ID3D11DeviceContext* context, ID3D11Resource* const* resources,
     });
 }
 
-UINT64 TextureWriteGeneration(ID3D11Device* device)
+UINT64 TextureWriteGeneration(gvk::Device* device)
 {
     return IsLayerDevice(device) ? Device::From(device)->textureWrites.load(std::memory_order_relaxed) : 0;
 }
 
 // ---- acceleration structures ------------------------------------------------------------------------------------
 
-bool AccelBuildSizes(ID3D11Device* device, const AccelTriangles* geometry, UINT count, UINT flags, AccelSizes& out)
+bool AccelBuildSizes(gvk::Device* device, const AccelTriangles* geometry, UINT count, UINT flags, AccelSizes& out)
 {
     out = {};
     Device* d = RtDevice(device);
@@ -433,18 +433,18 @@ bool AccelBuildSizes(ID3D11Device* device, const AccelTriangles* geometry, UINT 
     return out.result != 0;
 }
 
-Accel* CreateAccel(ID3D11Device* device, bool top, UINT64 size, const char* name)
+Accel* CreateAccel(gvk::Device* device, bool top, UINT64 size, const char* name)
 {
     Device* d = RtDevice(device);
     if (!d || !size || size > 0xFFFFFFF0ull)
         return nullptr;
     // A raw SRV over its bytes carries the structure to the passes (CreateAccelView).
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = UINT(AlignUp(size, 256));
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | kMiscAccelStorage;
-    ID3D11Buffer* storage = nullptr;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | kMiscAccelStorage;
+    gvk::Buffer* storage = nullptr;
     if (FAILED(d->CreateBuffer(&desc, nullptr, &storage)))
         return nullptr;
     Resource* r = Resource::From(storage);
@@ -498,23 +498,23 @@ void ReleaseAccel(Accel* accel)
 
 UINT64 AccelAddress(const Accel* accel) { return accel ? accel->address : 0; }
 
-HRESULT CreateAccelView(Accel* accel, ID3D11ShaderResourceView** view)
+HRESULT CreateAccelView(Accel* accel, gvk::ShaderResourceView** view)
 {
     *view = nullptr;
     if (!accel || !accel->storage)
         return E_INVALIDARG;
-    D3D11_SHADER_RESOURCE_VIEW_DESC desc{};
-    desc.Format = DXGI_FORMAT_R32_TYPELESS;
-    desc.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
+    gvk::ShaderResourceViewDesc desc{};
+    desc.Format = gvk::FORMAT_R32_TYPELESS;
+    desc.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
     desc.BufferEx.NumElements = UINT(AlignUp(accel->size, 256) / 4);
-    desc.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+    desc.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     const HRESULT hr = accel->device->CreateShaderResourceView(accel->storage, &desc, view);
     if (SUCCEEDED(hr))
         View::From(*view)->accel = accel->handle;
     return hr;
 }
 
-void BuildAccel(ID3D11DeviceContext* context, const AccelBuild& build)
+void BuildAccel(gvk::Context* context, const AccelBuild& build)
 {
     if (!build.dst || !build.scratch || (build.update && !build.src))
         return;
@@ -536,7 +536,7 @@ void BuildAccel(ID3D11DeviceContext* context, const AccelBuild& build)
     });
 }
 
-void CopyAccelCompact(ID3D11DeviceContext* context, Accel* dst, Accel* src)
+void CopyAccelCompact(gvk::Context* context, Accel* dst, Accel* src)
 {
     if (!dst || !src)
         return;
@@ -547,7 +547,7 @@ void CopyAccelCompact(ID3D11DeviceContext* context, Accel* dst, Accel* src)
     RtRecord(context, [info](Context* c) { g_vk.vkCmdCopyAccelerationStructureKHR(c->Cmd(), &info); });
 }
 
-void AccelBarrier(ID3D11DeviceContext* context)
+void AccelBarrier(gvk::Context* context)
 {
     RtRecord(context, [](Context* c) {
         VkMemoryBarrier2 barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
@@ -565,7 +565,7 @@ void AccelBarrier(ID3D11DeviceContext* context)
     });
 }
 
-AccelSizeQuery* CreateAccelSizeQuery(ID3D11Device* device, UINT count)
+AccelSizeQuery* CreateAccelSizeQuery(gvk::Device* device, UINT count)
 {
     Device* d = RtDevice(device);
     if (!d || !count)
@@ -589,7 +589,7 @@ AccelSizeQuery* CreateAccelSizeQuery(ID3D11Device* device, UINT count)
     return query;
 }
 
-void WriteCompactedSizes(ID3D11DeviceContext* context, AccelSizeQuery* query, Accel* const* accels, UINT first, UINT count)
+void WriteCompactedSizes(gvk::Context* context, AccelSizeQuery* query, Accel* const* accels, UINT first, UINT count)
 {
     if (!query || !accels || first + count > query->count)
         return;

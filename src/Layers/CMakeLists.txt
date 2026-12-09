@@ -5,8 +5,7 @@ if (WIN32)
     # DirectX 12: the xrD3D12 library and the renderer module built on it from the R4 sources.
     add_subdirectory(xrRenderDX12)
     add_subdirectory(xrRenderPC_R5)
-    # Vulkan: the xrVulkan library and the renderer module built on it from a tree of its own.
-    add_subdirectory(xrRenderVK)
+    # Vulkan: the renderer module and its core (Vulkan/Core, xrVulkanCore) in a tree of their own.
     add_subdirectory(Vulkan)
 endif()
 

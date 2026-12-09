@@ -43,7 +43,7 @@ u32 DepthAtMip(const Resource& r, u32 mip)
     return (std::max)(1u, r.depth >> mip);
 }
 
-void SetResourceCommon(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dimension, D3D11_USAGE usage, UINT bind,
+void SetResourceCommon(Device* device, Resource& r, gvk::ResourceDimension dimension, gvk::Usage usage, UINT bind,
     UINT cpu, UINT misc)
 {
     r.dimension = dimension;
@@ -67,36 +67,36 @@ u32 SharingFamilies(Device* device, bool async, bool transfer, u32 (&families)[3
     return count;
 }
 
-bool IsTypeless(DXGI_FORMAT format)
+bool IsTypeless(gvk::Format format)
 {
     switch (format)
     {
-    case DXGI_FORMAT_R32G32B32A32_TYPELESS:
-    case DXGI_FORMAT_R32G32B32_TYPELESS:
-    case DXGI_FORMAT_R16G16B16A16_TYPELESS:
-    case DXGI_FORMAT_R32G32_TYPELESS:
-    case DXGI_FORMAT_R32G8X24_TYPELESS:
-    case DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS:
-    case DXGI_FORMAT_X32_TYPELESS_G8X24_UINT:
-    case DXGI_FORMAT_R10G10B10A2_TYPELESS:
-    case DXGI_FORMAT_R8G8B8A8_TYPELESS:
-    case DXGI_FORMAT_R16G16_TYPELESS:
-    case DXGI_FORMAT_R32_TYPELESS:
-    case DXGI_FORMAT_R24G8_TYPELESS:
-    case DXGI_FORMAT_R24_UNORM_X8_TYPELESS:
-    case DXGI_FORMAT_X24_TYPELESS_G8_UINT:
-    case DXGI_FORMAT_R8G8_TYPELESS:
-    case DXGI_FORMAT_R16_TYPELESS:
-    case DXGI_FORMAT_R8_TYPELESS:
-    case DXGI_FORMAT_BC1_TYPELESS:
-    case DXGI_FORMAT_BC2_TYPELESS:
-    case DXGI_FORMAT_BC3_TYPELESS:
-    case DXGI_FORMAT_BC4_TYPELESS:
-    case DXGI_FORMAT_BC5_TYPELESS:
-    case DXGI_FORMAT_B8G8R8A8_TYPELESS:
-    case DXGI_FORMAT_B8G8R8X8_TYPELESS:
-    case DXGI_FORMAT_BC6H_TYPELESS:
-    case DXGI_FORMAT_BC7_TYPELESS:
+    case gvk::FORMAT_R32G32B32A32_TYPELESS:
+    case gvk::FORMAT_R32G32B32_TYPELESS:
+    case gvk::FORMAT_R16G16B16A16_TYPELESS:
+    case gvk::FORMAT_R32G32_TYPELESS:
+    case gvk::FORMAT_R32G8X24_TYPELESS:
+    case gvk::FORMAT_R32_FLOAT_X8X24_TYPELESS:
+    case gvk::FORMAT_X32_TYPELESS_G8X24_UINT:
+    case gvk::FORMAT_R10G10B10A2_TYPELESS:
+    case gvk::FORMAT_R8G8B8A8_TYPELESS:
+    case gvk::FORMAT_R16G16_TYPELESS:
+    case gvk::FORMAT_R32_TYPELESS:
+    case gvk::FORMAT_R24G8_TYPELESS:
+    case gvk::FORMAT_R24_UNORM_X8_TYPELESS:
+    case gvk::FORMAT_X24_TYPELESS_G8_UINT:
+    case gvk::FORMAT_R8G8_TYPELESS:
+    case gvk::FORMAT_R16_TYPELESS:
+    case gvk::FORMAT_R8_TYPELESS:
+    case gvk::FORMAT_BC1_TYPELESS:
+    case gvk::FORMAT_BC2_TYPELESS:
+    case gvk::FORMAT_BC3_TYPELESS:
+    case gvk::FORMAT_BC4_TYPELESS:
+    case gvk::FORMAT_BC5_TYPELESS:
+    case gvk::FORMAT_B8G8R8A8_TYPELESS:
+    case gvk::FORMAT_B8G8R8X8_TYPELESS:
+    case gvk::FORMAT_BC6H_TYPELESS:
+    case gvk::FORMAT_BC7_TYPELESS:
         return true;
     default:
         return false;
@@ -105,17 +105,17 @@ bool IsTypeless(DXGI_FORMAT format)
 
 // The Vulkan format of a texture: depth-capable typeless formats become their depth format when the
 // texture is a depth target.
-VkFormat ImageFormat(DXGI_FORMAT format, UINT bind)
+VkFormat ImageFormat(gvk::Format format, UINT bind)
 {
-    if (bind & D3D11_BIND_DEPTH_STENCIL)
+    if (bind & gvk::BIND_DEPTH_STENCIL)
     {
         switch (format)
         {
-        case DXGI_FORMAT_R32_TYPELESS:
-        case DXGI_FORMAT_R32_FLOAT:
+        case gvk::FORMAT_R32_TYPELESS:
+        case gvk::FORMAT_R32_FLOAT:
             return VK_FORMAT_D32_SFLOAT;
-        case DXGI_FORMAT_R16_TYPELESS:
-        case DXGI_FORMAT_R16_UNORM:
+        case gvk::FORMAT_R16_TYPELESS:
+        case gvk::FORMAT_R16_UNORM:
             return VK_FORMAT_D16_UNORM;
         default:
             break;
@@ -207,7 +207,7 @@ HRESULT PrivateData::Get(REFGUID guid, UINT* size, void* data)
         if (*size < needed)
         {
             *size = needed;
-            return DXGI_ERROR_MORE_DATA;
+            return gvk::ERR_MORE_DATA;
         }
         *size = needed;
         if (e.object)
@@ -220,7 +220,7 @@ HRESULT PrivateData::Get(REFGUID guid, UINT* size, void* data)
         return S_OK;
     }
     *size = 0;
-    return DXGI_ERROR_NOT_FOUND;
+    return gvk::ERR_NOT_FOUND;
 }
 
 HRESULT PrivateData::Set(REFGUID guid, UINT size, const void* data)
@@ -320,18 +320,18 @@ PrivateData::~PrivateData()
 
 Resource::~Resource() = default;
 
-Resource* Resource::From(ID3D11Resource* resource)
+Resource* Resource::From(gvk::Resource* resource)
 {
     if (!resource)
         return nullptr;
-    D3D11_RESOURCE_DIMENSION dim = D3D11_RESOURCE_DIMENSION_UNKNOWN;
+    gvk::ResourceDimension dim = gvk::RESOURCE_DIMENSION_UNKNOWN;
     resource->GetType(&dim);
     switch (dim)
     {
-    case D3D11_RESOURCE_DIMENSION_BUFFER: return static_cast<Buffer*>(static_cast<ID3D11Buffer*>(resource));
-    case D3D11_RESOURCE_DIMENSION_TEXTURE1D: return static_cast<Texture1D*>(static_cast<ID3D11Texture1D*>(resource));
-    case D3D11_RESOURCE_DIMENSION_TEXTURE2D: return static_cast<Texture2D*>(static_cast<ID3D11Texture2D*>(resource));
-    case D3D11_RESOURCE_DIMENSION_TEXTURE3D: return static_cast<Texture3D*>(static_cast<ID3D11Texture3D*>(resource));
+    case gvk::RESOURCE_DIMENSION_BUFFER: return static_cast<Buffer*>(static_cast<gvk::Buffer*>(resource));
+    case gvk::RESOURCE_DIMENSION_TEXTURE1D: return static_cast<Texture1D*>(static_cast<gvk::Texture1D*>(resource));
+    case gvk::RESOURCE_DIMENSION_TEXTURE2D: return static_cast<Texture2D*>(static_cast<gvk::Texture2D*>(resource));
+    case gvk::RESOURCE_DIMENSION_TEXTURE3D: return static_cast<Texture3D*>(static_cast<gvk::Texture3D*>(resource));
     default: return nullptr;
     }
 }
@@ -370,16 +370,16 @@ void ReleaseResourceStorage(Device* device, Resource& r)
     });
 }
 
-HRESULT Buffer::Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D11_SUBRESOURCE_DATA* data, Buffer** out)
+HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::SubresourceData* data, Buffer** out)
 {
     *out = nullptr;
     if (!desc.ByteWidth)
         return E_INVALIDARG;
-    if (desc.Usage == D3D11_USAGE_IMMUTABLE && (!data || !data->pSysMem))
+    if (desc.Usage == gvk::USAGE_IMMUTABLE && (!data || !data->pSysMem))
         return E_INVALIDARG;
-    if ((desc.BindFlags & D3D11_BIND_CONSTANT_BUFFER) && desc.ByteWidth > D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16)
+    if ((desc.BindFlags & gvk::BIND_CONSTANT_BUFFER) && desc.ByteWidth > gvk::REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16)
         return E_INVALIDARG;
-    if (desc.BindFlags & D3D11_BIND_STREAM_OUTPUT)
+    if (desc.BindFlags & gvk::BIND_STREAM_OUTPUT)
     {
         static constexpr char kFormat[] = "! stream output buffers are not supported by the Vulkan renderer";
         LogOnce(kFormat, kFormat);
@@ -389,14 +389,14 @@ HRESULT Buffer::Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D1
     if (!b)
         return E_OUTOFMEMORY;
     b->m_desc = desc;
-    SetResourceCommon(device, *b, D3D11_RESOURCE_DIMENSION_BUFFER, desc.Usage, desc.BindFlags, desc.CPUAccessFlags,
+    SetResourceCommon(device, *b, gvk::RESOURCE_DIMENSION_BUFFER, desc.Usage, desc.BindFlags, desc.CPUAccessFlags,
         desc.MiscFlags);
     b->byteWidth = desc.ByteWidth;
 
     // Dynamic buffers live in upload memory, version by version; so do constant buffers the engine updates
     // with UpdateSubresource (no copy, no split of the rendering).
-    b->renamed = desc.Usage == D3D11_USAGE_DEFAULT && desc.BindFlags == D3D11_BIND_CONSTANT_BUFFER;
-    if (desc.Usage == D3D11_USAGE_DYNAMIC || b->renamed)
+    b->renamed = desc.Usage == gvk::USAGE_DEFAULT && desc.BindFlags == gvk::BIND_CONSTANT_BUFFER;
+    if (desc.Usage == gvk::USAGE_DYNAMIC || b->renamed)
     {
         if (b->renamed)
             b->shadow.assign(desc.ByteWidth, 0);
@@ -426,24 +426,24 @@ HRESULT Buffer::Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D1
     VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     info.size = AlignUp(desc.ByteWidth, 4);
     info.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-    if (desc.BindFlags & D3D11_BIND_VERTEX_BUFFER)
+    if (desc.BindFlags & gvk::BIND_VERTEX_BUFFER)
         info.usage |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
-    if (desc.BindFlags & D3D11_BIND_INDEX_BUFFER)
+    if (desc.BindFlags & gvk::BIND_INDEX_BUFFER)
         info.usage |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-    if (desc.BindFlags & D3D11_BIND_CONSTANT_BUFFER)
+    if (desc.BindFlags & gvk::BIND_CONSTANT_BUFFER)
         info.usage |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-    if (desc.BindFlags & D3D11_BIND_SHADER_RESOURCE)
+    if (desc.BindFlags & gvk::BIND_SHADER_RESOURCE)
         info.usage |= VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-    if (desc.BindFlags & D3D11_BIND_UNORDERED_ACCESS)
+    if (desc.BindFlags & gvk::BIND_UNORDERED_ACCESS)
         info.usage |= VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-    if (desc.MiscFlags & D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS)
+    if (desc.MiscFlags & gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS)
         info.usage |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
     if (device->caps.rayQuery)
     {
         info.usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
         // Vertex and index data feed bottom-level acceleration structures as they are, and the RT lane reads them as
         // bindless raw buffers.
-        if (desc.BindFlags & (D3D11_BIND_VERTEX_BUFFER | D3D11_BIND_INDEX_BUFFER | D3D11_BIND_SHADER_RESOURCE))
+        if (desc.BindFlags & (gvk::BIND_VERTEX_BUFFER | gvk::BIND_INDEX_BUFFER | gvk::BIND_SHADER_RESOURCE))
             info.usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
         // The RT lane's own buffers (vk_raytracing.cpp).
         if (desc.MiscFlags & kMiscRtBuffer)
@@ -452,7 +452,7 @@ HRESULT Buffer::Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D1
             info.usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR;
     }
     u32 families[3];
-    const bool staging = desc.Usage == D3D11_USAGE_STAGING;
+    const bool staging = desc.Usage == gvk::USAGE_STAGING;
     const u32 familyCount = staging ? 1 : SharingFamilies(device, true, true, families);
     if (familyCount > 1)
     {
@@ -472,7 +472,7 @@ HRESULT Buffer::Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D1
     if (desc.MiscFlags & (kMiscRtBuffer | kMiscAccelStorage))
         req.alignment = (std::max)(req.alignment, VkDeviceSize(256));
     const MemoryClass cls = !staging ? MemoryClass::Device :
-        (desc.CPUAccessFlags & D3D11_CPU_ACCESS_READ) ? MemoryClass::Readback : MemoryClass::Staging;
+        (desc.CPUAccessFlags & gvk::CPU_ACCESS_READ) ? MemoryClass::Readback : MemoryClass::Staging;
     if (!device->memory.Allocate(req, cls, false, VK_NULL_HANDLE, b->buffer, b->memory) ||
         g_vk.vkBindBufferMemory(device->vk, b->buffer, b->memory.memory, b->memory.offset) != VK_SUCCESS)
     {
@@ -485,7 +485,7 @@ HRESULT Buffer::Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D1
         addr.buffer = b->buffer;
         b->address = g_vk.vkGetBufferDeviceAddress(device->vk, &addr);
     }
-    b->gpuWritten = (desc.BindFlags & D3D11_BIND_UNORDERED_ACCESS) != 0;
+    b->gpuWritten = (desc.BindFlags & gvk::BIND_UNORDERED_ACCESS) != 0;
     if (data && data->pSysMem)
     {
         if (staging)
@@ -495,7 +495,7 @@ HRESULT Buffer::Create(Device* device, const D3D11_BUFFER_DESC& desc, const D3D1
     }
     else if (!staging && !(desc.MiscFlags & kMiscAccelStorage))
     {
-        // D3D11 buffers start zeroed; UAV counters and accumulation buffers rely on it (a structure's storage is
+        // Direct3D 11 buffers start zeroed; UAV counters and accumulation buffers rely on it (a structure's storage is
         // written by its build).
         device->init.ZeroBuffer(b->buffer);
     }
@@ -516,13 +516,13 @@ void Buffer::OnDebugName(const char* name)
         m_device->Name(VK_OBJECT_TYPE_BUFFER, u64(buffer), name);
 }
 
-HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u32 width, u32 height, u32 depth,
-    u32 mips, u32 arraySize, DXGI_FORMAT format, u32 samples, D3D11_USAGE usage, UINT bind, UINT cpu, UINT misc,
-    const D3D11_SUBRESOURCE_DATA* data)
+HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32 width, u32 height, u32 depth,
+    u32 mips, u32 arraySize, gvk::Format format, u32 samples, gvk::Usage usage, UINT bind, UINT cpu, UINT misc,
+    const gvk::SubresourceData* data)
 {
     if (!width || !height || !depth || !arraySize)
         return E_INVALIDARG;
-    if (usage == D3D11_USAGE_IMMUTABLE && (!data || !data->pSysMem))
+    if (usage == gvk::USAGE_IMMUTABLE && (!data || !data->pSysMem))
         return E_INVALIDARG;
     const FormatInfo& fmt = Format(format);
     if (fmt.format == VK_FORMAT_UNDEFINED)
@@ -538,13 +538,13 @@ HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u
     r.depth = depth;
     r.arraySize = arraySize;
     r.samples = (std::max)(1u, samples);
-    r.mipLevels = mips ? mips : FullMipCount(width, dim == D3D11_RESOURCE_DIMENSION_TEXTURE1D ? 1 : height,
-        dim == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? depth : 1);
-    if (usage == D3D11_USAGE_STAGING)
+    r.mipLevels = mips ? mips : FullMipCount(width, dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? 1 : height,
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1);
+    if (usage == gvk::USAGE_STAGING)
     {
         // CPU-side texture: linear memory only, copies go through it.
         const HRESULT hr = CreateLinear(device, r,
-            (cpu & D3D11_CPU_ACCESS_READ) ? MemoryClass::Readback : MemoryClass::Staging);
+            (cpu & gvk::CPU_ACCESS_READ) ? MemoryClass::Readback : MemoryClass::Staging);
         if (FAILED(hr))
             return hr;
         if (data)
@@ -569,33 +569,33 @@ HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u
 
     VkImageCreateInfo& info = r.imageInfo;
     info = VkImageCreateInfo{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-    info.imageType = dim == D3D11_RESOURCE_DIMENSION_TEXTURE1D ? VK_IMAGE_TYPE_1D :
-        dim == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
+    info.imageType = dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? VK_IMAGE_TYPE_1D :
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
     info.format = ImageFormat(format, bind);
-    info.extent = {width, dim == D3D11_RESOURCE_DIMENSION_TEXTURE1D ? 1u : height,
-        dim == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? depth : 1u};
+    info.extent = {width, dim == gvk::RESOURCE_DIMENSION_TEXTURE1D ? 1u : height,
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? depth : 1u};
     info.mipLevels = r.mipLevels;
-    info.arrayLayers = dim == D3D11_RESOURCE_DIMENSION_TEXTURE3D ? 1u : arraySize;
+    info.arrayLayers = dim == gvk::RESOURCE_DIMENSION_TEXTURE3D ? 1u : arraySize;
     info.samples = VkSampleCountFlagBits(r.samples);
     info.tiling = VK_IMAGE_TILING_OPTIMAL;
     info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     r.aspect = AspectOf(info.format);
     const bool depthImage = (r.aspect & VK_IMAGE_ASPECT_DEPTH_BIT) != 0;
-    if ((misc & D3D11_RESOURCE_MISC_TEXTURECUBE) && arraySize >= 6)
+    if ((misc & gvk::RESOURCE_MISC_TEXTURECUBE) && arraySize >= 6)
         info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
-    if (dim == D3D11_RESOURCE_DIMENSION_TEXTURE3D && (bind & (D3D11_BIND_RENDER_TARGET | D3D11_BIND_UNORDERED_ACCESS)))
+    if (dim == gvk::RESOURCE_DIMENSION_TEXTURE3D && (bind & (gvk::BIND_RENDER_TARGET | gvk::BIND_UNORDERED_ACCESS)))
         info.flags |= VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT;
     // Typeless colour textures take views of other formats of their class.
     if (IsTypeless(format) && !depthImage)
         info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
     info.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    if ((bind & D3D11_BIND_SHADER_RESOURCE) || !depthImage)
+    if ((bind & gvk::BIND_SHADER_RESOURCE) || !depthImage)
         info.usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
-    if (bind & D3D11_BIND_RENDER_TARGET)
+    if (bind & gvk::BIND_RENDER_TARGET)
         info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if (bind & D3D11_BIND_DEPTH_STENCIL)
+    if (bind & gvk::BIND_DEPTH_STENCIL)
         info.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-    if (bind & D3D11_BIND_UNORDERED_ACCESS)
+    if (bind & gvk::BIND_UNORDERED_ACCESS)
     {
         info.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
         // sRGB formats cannot be storage images: their UNORM twin is (the UAV views it so).
@@ -603,15 +603,15 @@ HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u
             info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT | VK_IMAGE_CREATE_EXTENDED_USAGE_BIT;
     }
     // The engine's shading rate image (R8_UINT, one texel per tile) is used as the rate attachment.
-    if (device->caps.shadingRate && format == DXGI_FORMAT_R8_UINT && (bind & D3D11_BIND_UNORDERED_ACCESS) &&
-        dim == D3D11_RESOURCE_DIMENSION_TEXTURE2D && r.samples == 1)
+    if (device->caps.shadingRate && format == gvk::FORMAT_R8_UINT && (bind & gvk::BIND_UNORDERED_ACCESS) &&
+        dim == gvk::RESOURCE_DIMENSION_TEXTURE2D && r.samples == 1)
         info.usage |= VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
     if (r.samples > 1)
         info.usage &= ~VkImageUsageFlags(VK_IMAGE_USAGE_STORAGE_BIT);
 
     const bool initialData = data && data->pSysMem;
     u32 families[3];
-    const bool async = (bind & D3D11_BIND_UNORDERED_ACCESS) != 0;
+    const bool async = (bind & gvk::BIND_UNORDERED_ACCESS) != 0;
     const bool viaTransfer = initialData && !depthImage;
     const u32 familyCount = SharingFamilies(device, async, viaTransfer, families);
     if (familyCount > 1)
@@ -633,7 +633,7 @@ HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u
     VkImageMemoryRequirementsInfo2 reqInfo{VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2};
     reqInfo.image = r.image;
     g_vk.vkGetImageMemoryRequirements2(device->vk, &reqInfo, &req2);
-    const bool attachment = (bind & (D3D11_BIND_RENDER_TARGET | D3D11_BIND_DEPTH_STENCIL)) != 0;
+    const bool attachment = (bind & (gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL)) != 0;
     // Render targets get their own allocation where the driver wants it (better compression on NVIDIA).
     const bool dedicated = dedicatedReq.requiresDedicatedAllocation ||
         (dedicatedReq.prefersDedicatedAllocation && attachment) || req2.memoryRequirements.size >= kDedicatedThreshold;
@@ -652,14 +652,14 @@ HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u
 
     // Initial layout and contents.
     VkImageLayout layout;
-    if (bind & D3D11_BIND_UNORDERED_ACCESS)
+    if (bind & gvk::BIND_UNORDERED_ACCESS)
         layout = VK_IMAGE_LAYOUT_GENERAL;
     else if (attachment)
         layout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
     else
         layout = VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
     if (initialData && !attachment)
-        layout = (bind & D3D11_BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
+        layout = (bind & gvk::BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL;
     r.states.assign(1, ImageState{layout});
     r.uniform = true;
     if (initialData)
@@ -667,7 +667,7 @@ HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u
     else
         device->GraphicsInit().InitialLayout(r, layout, true);
 
-    if (usage == D3D11_USAGE_DYNAMIC)
+    if (usage == gvk::USAGE_DYNAMIC)
     {
         // Map(DISCARD) writes go to frame memory and are copied in at Unmap; the footprints give the pitches.
         const FormatInfo& f = Format(format);
@@ -691,14 +691,14 @@ HRESULT InitTexture(Device* device, Resource& r, D3D11_RESOURCE_DIMENSION dim, u
     return S_OK;
 }
 
-HRESULT Texture1D::Create(Device* device, const D3D11_TEXTURE1D_DESC& desc, const D3D11_SUBRESOURCE_DATA* data, Texture1D** out)
+HRESULT Texture1D::Create(Device* device, const gvk::Texture1DDesc& desc, const gvk::SubresourceData* data, Texture1D** out)
 {
     *out = nullptr;
     Texture1D* t = new (std::nothrow) Texture1D(device);
     if (!t)
         return E_OUTOFMEMORY;
     t->m_desc = desc;
-    const HRESULT hr = InitTexture(device, *t, D3D11_RESOURCE_DIMENSION_TEXTURE1D, desc.Width, 1, 1, desc.MipLevels,
+    const HRESULT hr = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE1D, desc.Width, 1, 1, desc.MipLevels,
         desc.ArraySize, desc.Format, 1, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags, data);
     if (FAILED(hr))
     {
@@ -722,14 +722,14 @@ void Texture1D::OnDebugName(const char* name)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
 
-HRESULT Texture2D::Create(Device* device, const D3D11_TEXTURE2D_DESC& desc, const D3D11_SUBRESOURCE_DATA* data, Texture2D** out)
+HRESULT Texture2D::Create(Device* device, const gvk::Texture2DDesc& desc, const gvk::SubresourceData* data, Texture2D** out)
 {
     *out = nullptr;
     Texture2D* t = new (std::nothrow) Texture2D(device);
     if (!t)
         return E_OUTOFMEMORY;
     t->m_desc = desc;
-    const HRESULT hr = InitTexture(device, *t, D3D11_RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
+    const HRESULT hr = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE2D, desc.Width, desc.Height, 1,
         desc.MipLevels, desc.ArraySize, desc.Format, desc.SampleDesc.Count, desc.Usage, desc.BindFlags,
         desc.CPUAccessFlags, desc.MiscFlags, data);
     if (FAILED(hr))
@@ -743,13 +743,13 @@ HRESULT Texture2D::Create(Device* device, const D3D11_TEXTURE2D_DESC& desc, cons
     return S_OK;
 }
 
-Texture2D* Texture2D::CreateForSwapChain(Device* device, VkImage image, const D3D11_TEXTURE2D_DESC& desc)
+Texture2D* Texture2D::CreateForSwapChain(Device* device, VkImage image, const gvk::Texture2DDesc& desc)
 {
     Texture2D* t = new (std::nothrow) Texture2D(device);
     if (!t)
         return nullptr;
     t->m_desc = desc;
-    SetResourceCommon(device, *t, D3D11_RESOURCE_DIMENSION_TEXTURE2D, D3D11_USAGE_DEFAULT, desc.BindFlags, 0, 0);
+    SetResourceCommon(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE2D, gvk::USAGE_DEFAULT, desc.BindFlags, 0, 0);
     t->format = desc.Format;
     t->width = desc.Width;
     t->height = desc.Height;
@@ -788,14 +788,14 @@ void Texture2D::OnDebugName(const char* name)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
 
-HRESULT Texture3D::Create(Device* device, const D3D11_TEXTURE3D_DESC& desc, const D3D11_SUBRESOURCE_DATA* data, Texture3D** out)
+HRESULT Texture3D::Create(Device* device, const gvk::Texture3DDesc& desc, const gvk::SubresourceData* data, Texture3D** out)
 {
     *out = nullptr;
     Texture3D* t = new (std::nothrow) Texture3D(device);
     if (!t)
         return E_OUTOFMEMORY;
     t->m_desc = desc;
-    const HRESULT hr = InitTexture(device, *t, D3D11_RESOURCE_DIMENSION_TEXTURE3D, desc.Width, desc.Height, desc.Depth,
+    const HRESULT hr = InitTexture(device, *t, gvk::RESOURCE_DIMENSION_TEXTURE3D, desc.Width, desc.Height, desc.Depth,
         desc.MipLevels, 1, desc.Format, 1, desc.Usage, desc.BindFlags, desc.CPUAccessFlags, desc.MiscFlags, data);
     if (FAILED(hr))
     {
@@ -861,17 +861,17 @@ bool WRange(const Resource& r, u32 mip, UINT first, UINT& size)
     return size && size <= depth - first;
 }
 
-// The format and aspect a view of `r` uses for D3D11 view format `viewFormat`.
-bool ViewFormatOf(const Resource& r, DXGI_FORMAT viewFormat, bool depthView, VkFormat& format, VkImageAspectFlags& aspect,
+// The format and aspect a view of `r` uses for Direct3D 11 view format `viewFormat`.
+bool ViewFormatOf(const Resource& r, gvk::Format viewFormat, bool depthView, VkFormat& format, VkImageAspectFlags& aspect,
     VkComponentMapping& components)
 {
     components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
         VK_COMPONENT_SWIZZLE_IDENTITY};
-    if (viewFormat == DXGI_FORMAT_UNKNOWN)
+    if (viewFormat == gvk::FORMAT_UNKNOWN)
         viewFormat = r.format;
     if (r.aspect & (VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT))
     {
-        // Depth images are viewed with their own format; the D3D11 format picks the plane.
+        // Depth images are viewed with their own format; the Direct3D 11 format picks the plane.
         format = r.imageInfo.format;
         if (depthView)
         {
@@ -880,8 +880,8 @@ bool ViewFormatOf(const Resource& r, DXGI_FORMAT viewFormat, bool depthView, VkF
         }
         switch (viewFormat)
         {
-        case DXGI_FORMAT_X24_TYPELESS_G8_UINT:
-        case DXGI_FORMAT_X32_TYPELESS_G8X24_UINT:
+        case gvk::FORMAT_X24_TYPELESS_G8_UINT:
+        case gvk::FORMAT_X32_TYPELESS_G8X24_UINT:
             aspect = VK_IMAGE_ASPECT_STENCIL_BIT;
             // D3D reads stencil in .g, Vulkan returns it in .r.
             components = {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_ZERO,
@@ -899,10 +899,10 @@ bool ViewFormatOf(const Resource& r, DXGI_FORMAT viewFormat, bool depthView, VkF
         return false;
     format = f.format;
     aspect = VK_IMAGE_ASPECT_COLOR_BIT;
-    if (viewFormat == DXGI_FORMAT_A8_UNORM)
+    if (viewFormat == gvk::FORMAT_A8_UNORM)
         components = {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_R};
-    else if (viewFormat == DXGI_FORMAT_B8G8R8X8_UNORM || viewFormat == DXGI_FORMAT_B8G8R8X8_UNORM_SRGB ||
-        viewFormat == DXGI_FORMAT_B8G8R8X8_TYPELESS)
+    else if (viewFormat == gvk::FORMAT_B8G8R8X8_UNORM || viewFormat == gvk::FORMAT_B8G8R8X8_UNORM_SRGB ||
+        viewFormat == gvk::FORMAT_B8G8R8X8_TYPELESS)
         components.a = VK_COMPONENT_SWIZZLE_ONE;
     return true;
 }
@@ -937,7 +937,7 @@ HRESULT MakeImageView(Device* device, View& view, VkImage image, VkImageViewType
     return S_OK;
 }
 
-void AttachResource(View& view, ViewKind kind, ID3D11Resource* iface, Resource* r, Device* device)
+void AttachResource(View& view, ViewKind kind, gvk::Resource* iface, Resource* r, Device* device)
 {
     view.kind = kind;
     view.resourceIface = iface;
@@ -946,13 +946,13 @@ void AttachResource(View& view, ViewKind kind, ID3D11Resource* iface, Resource* 
     view.id = device->nextObjectId.fetch_add(1, std::memory_order_relaxed);
 }
 
-HRESULT ViewResource(ID3D11Resource* iface, UINT bind, const char* kind, Resource*& out)
+HRESULT ViewResource(gvk::Resource* iface, UINT bind, const char* kind, Resource*& out)
 {
     out = nullptr;
     Resource* r = Resource::From(iface);
     if (!r)
         return E_INVALIDARG;
-    if (r->usage == D3D11_USAGE_STAGING || !(r->bindFlags & bind))
+    if (r->usage == gvk::USAGE_STAGING || !(r->bindFlags & bind))
         return E_INVALIDARG;
     if (r->IsBuffer() && r->Versioned())
     {
@@ -963,43 +963,43 @@ HRESULT ViewResource(ID3D11Resource* iface, UINT bind, const char* kind, Resourc
     return S_OK;
 }
 
-u32 BufferElementSize(DXGI_FORMAT format)
+u32 BufferElementSize(gvk::Format format)
 {
     switch (TypelessOf(format))
     {
-    case DXGI_FORMAT_R32G32B32A32_TYPELESS: return 16;
-    case DXGI_FORMAT_R32G32B32_TYPELESS: return 12;
-    case DXGI_FORMAT_R16G16B16A16_TYPELESS:
-    case DXGI_FORMAT_R32G32_TYPELESS: return 8;
-    case DXGI_FORMAT_R10G10B10A2_TYPELESS:
-    case DXGI_FORMAT_R8G8B8A8_TYPELESS:
-    case DXGI_FORMAT_B8G8R8A8_TYPELESS:
-    case DXGI_FORMAT_R16G16_TYPELESS:
-    case DXGI_FORMAT_R32_TYPELESS: return 4;
-    case DXGI_FORMAT_R8G8_TYPELESS:
-    case DXGI_FORMAT_R16_TYPELESS: return 2;
-    case DXGI_FORMAT_R8_TYPELESS: return 1;
+    case gvk::FORMAT_R32G32B32A32_TYPELESS: return 16;
+    case gvk::FORMAT_R32G32B32_TYPELESS: return 12;
+    case gvk::FORMAT_R16G16B16A16_TYPELESS:
+    case gvk::FORMAT_R32G32_TYPELESS: return 8;
+    case gvk::FORMAT_R10G10B10A2_TYPELESS:
+    case gvk::FORMAT_R8G8B8A8_TYPELESS:
+    case gvk::FORMAT_B8G8R8A8_TYPELESS:
+    case gvk::FORMAT_R16G16_TYPELESS:
+    case gvk::FORMAT_R32_TYPELESS: return 4;
+    case gvk::FORMAT_R8G8_TYPELESS:
+    case gvk::FORMAT_R16_TYPELESS: return 2;
+    case gvk::FORMAT_R8_TYPELESS: return 1;
     default: break;
     }
-    return format == DXGI_FORMAT_R11G11B10_FLOAT ? 4 : 0;
+    return format == gvk::FORMAT_R11G11B10_FLOAT ? 4 : 0;
 }
 
 // Element size of a buffer view: structured (the stride), raw (4 bytes, R32_TYPELESS) or typed.
-bool BufferViewLayout(const Buffer& b, DXGI_FORMAT format, bool raw, u32& elementSize, bool& structuredOut)
+bool BufferViewLayout(const Buffer& b, gvk::Format format, bool raw, u32& elementSize, bool& structuredOut)
 {
-    const D3D11_BUFFER_DESC& desc = b.Desc();
-    const bool structured = (desc.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED) != 0;
+    const gvk::BufferDesc& desc = b.Desc();
+    const bool structured = (desc.MiscFlags & gvk::RESOURCE_MISC_BUFFER_STRUCTURED) != 0;
     structuredOut = raw || structured;
     if (raw)
     {
-        if (structured || !(desc.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS) || format != DXGI_FORMAT_R32_TYPELESS)
+        if (structured || !(desc.MiscFlags & gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS) || format != gvk::FORMAT_R32_TYPELESS)
             return false;
         elementSize = 4;
         return true;
     }
     if (structured)
     {
-        if (format != DXGI_FORMAT_UNKNOWN)
+        if (format != gvk::FORMAT_UNKNOWN)
             return false;
         elementSize = desc.StructureByteStride;
         return elementSize != 0;
@@ -1008,7 +1008,7 @@ bool BufferViewLayout(const Buffer& b, DXGI_FORMAT format, bool raw, u32& elemen
     return elementSize && !IsTypeless(format);
 }
 
-HRESULT MakeBufferView(Device* device, View& view, Buffer& b, DXGI_FORMAT format, bool raw, UINT first, UINT count,
+HRESULT MakeBufferView(Device* device, View& view, Buffer& b, gvk::Format format, bool raw, UINT first, UINT count,
     bool storage)
 {
     u32 elementSize = 0;
@@ -1129,32 +1129,32 @@ Device* View::Owner() const
     return owner;
 }
 
-View* View::From(ID3D11ShaderResourceView* view)
+View* View::From(gvk::ShaderResourceView* view)
 {
     return view ? static_cast<ShaderResourceView*>(view) : nullptr;
 }
 
-View* View::From(ID3D11RenderTargetView* view)
+View* View::From(gvk::RenderTargetView* view)
 {
     return view ? static_cast<RenderTargetView*>(view) : nullptr;
 }
 
-View* View::From(ID3D11DepthStencilView* view)
+View* View::From(gvk::DepthStencilView* view)
 {
     return view ? static_cast<DepthStencilView*>(view) : nullptr;
 }
 
-View* View::From(ID3D11UnorderedAccessView* view)
+View* View::From(gvk::UnorderedAccessView* view)
 {
     return view ? static_cast<UnorderedAccessView*>(view) : nullptr;
 }
 
-HRESULT ShaderResourceView::Create(Device* device, ID3D11Resource* resource, const D3D11_SHADER_RESOURCE_VIEW_DESC* desc,
+HRESULT ShaderResourceView::Create(Device* device, gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc,
     ShaderResourceView** out)
 {
     *out = nullptr;
     Resource* r = nullptr;
-    HRESULT hr = ViewResource(resource, D3D11_BIND_SHADER_RESOURCE, "SRV", r);
+    HRESULT hr = ViewResource(resource, gvk::BIND_SHADER_RESOURCE, "SRV", r);
     if (FAILED(hr))
         return hr;
     ShaderResourceView* v = new (std::nothrow) ShaderResourceView(device);
@@ -1165,34 +1165,34 @@ HRESULT ShaderResourceView::Create(Device* device, ID3D11Resource* resource, con
 
     if (r->IsBuffer())
     {
-        D3D11_SHADER_RESOURCE_VIEW_DESC d{};
+        gvk::ShaderResourceViewDesc d{};
         Buffer& b = *static_cast<Buffer*>(r);
         if (desc)
             d = *desc;
         else
         {
-            const D3D11_BUFFER_DESC& bd = b.Desc();
-            if (!(bd.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED) || !bd.StructureByteStride)
+            const gvk::BufferDesc& bd = b.Desc();
+            if (!(bd.MiscFlags & gvk::RESOURCE_MISC_BUFFER_STRUCTURED) || !bd.StructureByteStride)
             {
                 v->Release();
                 return E_INVALIDARG;
             }
-            d.Format = DXGI_FORMAT_UNKNOWN;
-            d.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
+            d.Format = gvk::FORMAT_UNKNOWN;
+            d.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
             d.BufferEx.NumElements = bd.ByteWidth / bd.StructureByteStride;
         }
         UINT first = 0, count = 0;
         bool raw = false;
-        if (d.ViewDimension == D3D11_SRV_DIMENSION_BUFFER)
+        if (d.ViewDimension == gvk::SRV_DIMENSION_BUFFER)
         {
             first = d.Buffer.FirstElement;
             count = d.Buffer.NumElements;
         }
-        else if (d.ViewDimension == D3D11_SRV_DIMENSION_BUFFEREX)
+        else if (d.ViewDimension == gvk::SRV_DIMENSION_BUFFEREX)
         {
             first = d.BufferEx.FirstElement;
             count = d.BufferEx.NumElements;
-            raw = (d.BufferEx.Flags & D3D11_BUFFEREX_SRV_FLAG_RAW) != 0;
+            raw = (d.BufferEx.Flags & gvk::BUFFEREX_SRV_FLAG_RAW) != 0;
         }
         else
         {
@@ -1210,7 +1210,7 @@ HRESULT ShaderResourceView::Create(Device* device, ID3D11Resource* resource, con
         return S_OK;
     }
 
-    D3D11_SHADER_RESOURCE_VIEW_DESC d{};
+    gvk::ShaderResourceViewDesc d{};
     if (desc)
         d = *desc;
     else
@@ -1218,84 +1218,84 @@ HRESULT ShaderResourceView::Create(Device* device, ID3D11Resource* resource, con
         d.Format = r->format;
         switch (r->dimension)
         {
-        case D3D11_RESOURCE_DIMENSION_TEXTURE1D:
-            d.ViewDimension = r->arraySize > 1 ? D3D11_SRV_DIMENSION_TEXTURE1DARRAY : D3D11_SRV_DIMENSION_TEXTURE1D;
+        case gvk::RESOURCE_DIMENSION_TEXTURE1D:
+            d.ViewDimension = r->arraySize > 1 ? gvk::SRV_DIMENSION_TEXTURE1DARRAY : gvk::SRV_DIMENSION_TEXTURE1D;
             d.Texture1DArray.MipLevels = UINT(-1);
             d.Texture1DArray.ArraySize = r->arraySize;
             break;
-        case D3D11_RESOURCE_DIMENSION_TEXTURE2D:
-            if ((r->miscFlags & D3D11_RESOURCE_MISC_TEXTURECUBE) && r->arraySize >= 6 && r->samples == 1)
+        case gvk::RESOURCE_DIMENSION_TEXTURE2D:
+            if ((r->miscFlags & gvk::RESOURCE_MISC_TEXTURECUBE) && r->arraySize >= 6 && r->samples == 1)
             {
-                d.ViewDimension = r->arraySize > 6 ? D3D11_SRV_DIMENSION_TEXTURECUBEARRAY : D3D11_SRV_DIMENSION_TEXTURECUBE;
+                d.ViewDimension = r->arraySize > 6 ? gvk::SRV_DIMENSION_TEXTURECUBEARRAY : gvk::SRV_DIMENSION_TEXTURECUBE;
                 d.TextureCubeArray.MipLevels = UINT(-1);
                 d.TextureCubeArray.NumCubes = r->arraySize / 6;
             }
             else if (r->samples > 1)
             {
-                d.ViewDimension = r->arraySize > 1 ? D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY : D3D11_SRV_DIMENSION_TEXTURE2DMS;
+                d.ViewDimension = r->arraySize > 1 ? gvk::SRV_DIMENSION_TEXTURE2DMSARRAY : gvk::SRV_DIMENSION_TEXTURE2DMS;
                 d.Texture2DMSArray.ArraySize = r->arraySize;
             }
             else
             {
-                d.ViewDimension = r->arraySize > 1 ? D3D11_SRV_DIMENSION_TEXTURE2DARRAY : D3D11_SRV_DIMENSION_TEXTURE2D;
+                d.ViewDimension = r->arraySize > 1 ? gvk::SRV_DIMENSION_TEXTURE2DARRAY : gvk::SRV_DIMENSION_TEXTURE2D;
                 d.Texture2DArray.MipLevels = UINT(-1);
                 d.Texture2DArray.ArraySize = r->arraySize;
             }
             break;
         default:
-            d.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE3D;
+            d.ViewDimension = gvk::SRV_DIMENSION_TEXTURE3D;
             d.Texture3D.MipLevels = UINT(-1);
             break;
         }
     }
 
-    const bool is1D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE1D;
-    const bool is2D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
-    const bool is2DMS = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
-    const bool is3D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D;
+    const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
+    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
+    const bool is2DMS = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
+    const bool is3D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
     SubRange range;
     VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
     bool ok = true;
     switch (d.ViewDimension)
     {
-    case D3D11_SRV_DIMENSION_TEXTURE1D:
+    case gvk::SRV_DIMENSION_TEXTURE1D:
         ok = is1D && MipRange(*r, d.Texture1D.MostDetailedMip, d.Texture1D.MipLevels, range);
         type = VK_IMAGE_VIEW_TYPE_1D;
         break;
-    case D3D11_SRV_DIMENSION_TEXTURE1DARRAY:
+    case gvk::SRV_DIMENSION_TEXTURE1DARRAY:
         ok = is1D && MipRange(*r, d.Texture1DArray.MostDetailedMip, d.Texture1DArray.MipLevels, range) &&
             SliceRange(*r, d.Texture1DArray.FirstArraySlice, d.Texture1DArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_1D_ARRAY;
         break;
-    case D3D11_SRV_DIMENSION_TEXTURE2D:
+    case gvk::SRV_DIMENSION_TEXTURE2D:
         ok = is2D && MipRange(*r, d.Texture2D.MostDetailedMip, d.Texture2D.MipLevels, range);
         type = VK_IMAGE_VIEW_TYPE_2D;
         break;
-    case D3D11_SRV_DIMENSION_TEXTURE2DARRAY:
+    case gvk::SRV_DIMENSION_TEXTURE2DARRAY:
         ok = is2D && MipRange(*r, d.Texture2DArray.MostDetailedMip, d.Texture2DArray.MipLevels, range) &&
             SliceRange(*r, d.Texture2DArray.FirstArraySlice, d.Texture2DArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
-    case D3D11_SRV_DIMENSION_TEXTURE2DMS:
+    case gvk::SRV_DIMENSION_TEXTURE2DMS:
         ok = is2DMS;
         type = VK_IMAGE_VIEW_TYPE_2D;
         break;
-    case D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY:
+    case gvk::SRV_DIMENSION_TEXTURE2DMSARRAY:
         ok = is2DMS && SliceRange(*r, d.Texture2DMSArray.FirstArraySlice, d.Texture2DMSArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
-    case D3D11_SRV_DIMENSION_TEXTURE3D:
+    case gvk::SRV_DIMENSION_TEXTURE3D:
         ok = is3D && MipRange(*r, d.Texture3D.MostDetailedMip, d.Texture3D.MipLevels, range);
         type = VK_IMAGE_VIEW_TYPE_3D;
         break;
-    case D3D11_SRV_DIMENSION_TEXTURECUBE:
+    case gvk::SRV_DIMENSION_TEXTURECUBE:
         ok = is2D && r->arraySize >= 6 && (r->imageInfo.flags & VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT) &&
             MipRange(*r, d.TextureCube.MostDetailedMip, d.TextureCube.MipLevels, range);
         range.firstLayer = 0;
         range.layerCount = 6;
         type = VK_IMAGE_VIEW_TYPE_CUBE;
         break;
-    case D3D11_SRV_DIMENSION_TEXTURECUBEARRAY:
+    case gvk::SRV_DIMENSION_TEXTURECUBEARRAY:
     {
         const UINT first = d.TextureCubeArray.First2DArrayFace;
         UINT cubes = d.TextureCubeArray.NumCubes;
@@ -1335,7 +1335,7 @@ HRESULT ShaderResourceView::Create(Device* device, ID3D11Resource* resource, con
     return S_OK;
 }
 
-void STDMETHODCALLTYPE ShaderResourceView::GetResource(ID3D11Resource** out)
+void STDMETHODCALLTYPE ShaderResourceView::GetResource(gvk::Resource** out)
 {
     *out = resourceIface;
     if (resourceIface)
@@ -1348,12 +1348,12 @@ void ShaderResourceView::Destroy()
     delete this;
 }
 
-HRESULT RenderTargetView::Create(Device* device, ID3D11Resource* resource, const D3D11_RENDER_TARGET_VIEW_DESC* desc,
+HRESULT RenderTargetView::Create(Device* device, gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc,
     RenderTargetView** out)
 {
     *out = nullptr;
     Resource* r = Resource::From(resource);
-    if (!r || r->IsBuffer() || !(r->bindFlags & D3D11_BIND_RENDER_TARGET))
+    if (!r || r->IsBuffer() || !(r->bindFlags & gvk::BIND_RENDER_TARGET))
         return E_INVALIDARG;
     RenderTargetView* v = new (std::nothrow) RenderTargetView(device);
     if (!v)
@@ -1361,68 +1361,68 @@ HRESULT RenderTargetView::Create(Device* device, ID3D11Resource* resource, const
     v->owner = device;
     AttachResource(*v, ViewKind::RTV, resource, r, device);
 
-    D3D11_RENDER_TARGET_VIEW_DESC d{};
+    gvk::RenderTargetViewDesc d{};
     if (desc)
         d = *desc;
     else
     {
         d.Format = r->format;
-        if (r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D)
+        if (r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D)
         {
-            d.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE3D;
+            d.ViewDimension = gvk::RTV_DIMENSION_TEXTURE3D;
             d.Texture3D.WSize = r->depth;
         }
-        else if (r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE1D)
+        else if (r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D)
         {
-            d.ViewDimension = r->arraySize > 1 ? D3D11_RTV_DIMENSION_TEXTURE1DARRAY : D3D11_RTV_DIMENSION_TEXTURE1D;
+            d.ViewDimension = r->arraySize > 1 ? gvk::RTV_DIMENSION_TEXTURE1DARRAY : gvk::RTV_DIMENSION_TEXTURE1D;
             d.Texture1DArray.ArraySize = r->arraySize;
         }
         else if (r->samples > 1)
         {
-            d.ViewDimension = r->arraySize > 1 ? D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY : D3D11_RTV_DIMENSION_TEXTURE2DMS;
+            d.ViewDimension = r->arraySize > 1 ? gvk::RTV_DIMENSION_TEXTURE2DMSARRAY : gvk::RTV_DIMENSION_TEXTURE2DMS;
             d.Texture2DMSArray.ArraySize = r->arraySize;
         }
         else
         {
-            d.ViewDimension = r->arraySize > 1 ? D3D11_RTV_DIMENSION_TEXTURE2DARRAY : D3D11_RTV_DIMENSION_TEXTURE2D;
+            d.ViewDimension = r->arraySize > 1 ? gvk::RTV_DIMENSION_TEXTURE2DARRAY : gvk::RTV_DIMENSION_TEXTURE2D;
             d.Texture2DArray.ArraySize = r->arraySize;
         }
     }
-    const bool is1D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE1D;
-    const bool is2D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
-    const bool is2DMS = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
-    const bool is3D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D;
+    const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
+    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
+    const bool is2DMS = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
+    const bool is3D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
     SubRange range;
     VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
     bool ok = true;
     switch (d.ViewDimension)
     {
-    case D3D11_RTV_DIMENSION_TEXTURE1D:
+    case gvk::RTV_DIMENSION_TEXTURE1D:
         ok = is1D && MipRange(*r, d.Texture1D.MipSlice, 1, range);
         type = VK_IMAGE_VIEW_TYPE_1D;
         break;
-    case D3D11_RTV_DIMENSION_TEXTURE1DARRAY:
+    case gvk::RTV_DIMENSION_TEXTURE1DARRAY:
         ok = is1D && MipRange(*r, d.Texture1DArray.MipSlice, 1, range) &&
             SliceRange(*r, d.Texture1DArray.FirstArraySlice, d.Texture1DArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_1D_ARRAY;
         break;
-    case D3D11_RTV_DIMENSION_TEXTURE2D:
+    case gvk::RTV_DIMENSION_TEXTURE2D:
         ok = is2D && MipRange(*r, d.Texture2D.MipSlice, 1, range);
         type = VK_IMAGE_VIEW_TYPE_2D;
         break;
-    case D3D11_RTV_DIMENSION_TEXTURE2DARRAY:
+    case gvk::RTV_DIMENSION_TEXTURE2DARRAY:
         ok = is2D && MipRange(*r, d.Texture2DArray.MipSlice, 1, range) &&
             SliceRange(*r, d.Texture2DArray.FirstArraySlice, d.Texture2DArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
-    case D3D11_RTV_DIMENSION_TEXTURE2DMS:
+    case gvk::RTV_DIMENSION_TEXTURE2DMS:
         ok = is2DMS;
         break;
-    case D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY:
+    case gvk::RTV_DIMENSION_TEXTURE2DMSARRAY:
         ok = is2DMS && SliceRange(*r, d.Texture2DMSArray.FirstArraySlice, d.Texture2DMSArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
-    case D3D11_RTV_DIMENSION_TEXTURE3D:
+    case gvk::RTV_DIMENSION_TEXTURE3D:
     {
         UINT size = d.Texture3D.WSize;
         ok = is3D && MipRange(*r, d.Texture3D.MipSlice, 1, range) && WRange(*r, range.firstMip, d.Texture3D.FirstWSlice, size);
@@ -1461,7 +1461,7 @@ HRESULT RenderTargetView::Create(Device* device, ID3D11Resource* resource, const
     return S_OK;
 }
 
-void STDMETHODCALLTYPE RenderTargetView::GetResource(ID3D11Resource** out)
+void STDMETHODCALLTYPE RenderTargetView::GetResource(gvk::Resource** out)
 {
     *out = resourceIface;
     if (resourceIface)
@@ -1474,74 +1474,74 @@ void RenderTargetView::Destroy()
     delete this;
 }
 
-HRESULT DepthStencilView::Create(Device* device, ID3D11Resource* resource, const D3D11_DEPTH_STENCIL_VIEW_DESC* desc,
+HRESULT DepthStencilView::Create(Device* device, gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc,
     DepthStencilView** out)
 {
     *out = nullptr;
     Resource* r = Resource::From(resource);
-    if (!r || r->IsBuffer() || !(r->bindFlags & D3D11_BIND_DEPTH_STENCIL) || r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D)
+    if (!r || r->IsBuffer() || !(r->bindFlags & gvk::BIND_DEPTH_STENCIL) || r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D)
         return E_INVALIDARG;
     DepthStencilView* v = new (std::nothrow) DepthStencilView(device);
     if (!v)
         return E_OUTOFMEMORY;
     v->owner = device;
     AttachResource(*v, ViewKind::DSV, resource, r, device);
-    D3D11_DEPTH_STENCIL_VIEW_DESC d{};
+    gvk::DepthStencilViewDesc d{};
     if (desc)
         d = *desc;
     else
     {
         d.Format = r->format;
-        if (r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE1D)
+        if (r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D)
         {
-            d.ViewDimension = r->arraySize > 1 ? D3D11_DSV_DIMENSION_TEXTURE1DARRAY : D3D11_DSV_DIMENSION_TEXTURE1D;
+            d.ViewDimension = r->arraySize > 1 ? gvk::DSV_DIMENSION_TEXTURE1DARRAY : gvk::DSV_DIMENSION_TEXTURE1D;
             d.Texture1DArray.ArraySize = r->arraySize;
         }
         else if (r->samples > 1)
         {
-            d.ViewDimension = r->arraySize > 1 ? D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY : D3D11_DSV_DIMENSION_TEXTURE2DMS;
+            d.ViewDimension = r->arraySize > 1 ? gvk::DSV_DIMENSION_TEXTURE2DMSARRAY : gvk::DSV_DIMENSION_TEXTURE2DMS;
             d.Texture2DMSArray.ArraySize = r->arraySize;
         }
         else
         {
-            d.ViewDimension = r->arraySize > 1 ? D3D11_DSV_DIMENSION_TEXTURE2DARRAY : D3D11_DSV_DIMENSION_TEXTURE2D;
+            d.ViewDimension = r->arraySize > 1 ? gvk::DSV_DIMENSION_TEXTURE2DARRAY : gvk::DSV_DIMENSION_TEXTURE2D;
             d.Texture2DArray.ArraySize = r->arraySize;
         }
     }
-    if (d.Flags & ~UINT(D3D11_DSV_READ_ONLY_DEPTH | D3D11_DSV_READ_ONLY_STENCIL))
+    if (d.Flags & ~UINT(gvk::DSV_READ_ONLY_DEPTH | gvk::DSV_READ_ONLY_STENCIL))
     {
         v->Release();
         return E_INVALIDARG;
     }
-    const bool is1D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE1D;
-    const bool is2D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
-    const bool is2DMS = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
+    const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
+    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
+    const bool is2DMS = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples > 1;
     SubRange range;
     VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
     bool ok = true;
     switch (d.ViewDimension)
     {
-    case D3D11_DSV_DIMENSION_TEXTURE1D:
+    case gvk::DSV_DIMENSION_TEXTURE1D:
         ok = is1D && MipRange(*r, d.Texture1D.MipSlice, 1, range);
         type = VK_IMAGE_VIEW_TYPE_1D;
         break;
-    case D3D11_DSV_DIMENSION_TEXTURE1DARRAY:
+    case gvk::DSV_DIMENSION_TEXTURE1DARRAY:
         ok = is1D && MipRange(*r, d.Texture1DArray.MipSlice, 1, range) &&
             SliceRange(*r, d.Texture1DArray.FirstArraySlice, d.Texture1DArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_1D_ARRAY;
         break;
-    case D3D11_DSV_DIMENSION_TEXTURE2D:
+    case gvk::DSV_DIMENSION_TEXTURE2D:
         ok = is2D && MipRange(*r, d.Texture2D.MipSlice, 1, range);
         break;
-    case D3D11_DSV_DIMENSION_TEXTURE2DARRAY:
+    case gvk::DSV_DIMENSION_TEXTURE2DARRAY:
         ok = is2D && MipRange(*r, d.Texture2DArray.MipSlice, 1, range) &&
             SliceRange(*r, d.Texture2DArray.FirstArraySlice, d.Texture2DArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
-    case D3D11_DSV_DIMENSION_TEXTURE2DMS:
+    case gvk::DSV_DIMENSION_TEXTURE2DMS:
         ok = is2DMS;
         break;
-    case D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY:
+    case gvk::DSV_DIMENSION_TEXTURE2DMSARRAY:
         ok = is2DMS && SliceRange(*r, d.Texture2DMSArray.FirstArraySlice, d.Texture2DMSArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
@@ -1572,7 +1572,7 @@ HRESULT DepthStencilView::Create(Device* device, ID3D11Resource* resource, const
     return S_OK;
 }
 
-void STDMETHODCALLTYPE DepthStencilView::GetResource(ID3D11Resource** out)
+void STDMETHODCALLTYPE DepthStencilView::GetResource(gvk::Resource** out)
 {
     *out = resourceIface;
     if (resourceIface)
@@ -1585,12 +1585,12 @@ void DepthStencilView::Destroy()
     delete this;
 }
 
-HRESULT UnorderedAccessView::Create(Device* device, ID3D11Resource* resource, const D3D11_UNORDERED_ACCESS_VIEW_DESC* desc,
+HRESULT UnorderedAccessView::Create(Device* device, gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc,
     UnorderedAccessView** out)
 {
     *out = nullptr;
     Resource* r = nullptr;
-    HRESULT hr = ViewResource(resource, D3D11_BIND_UNORDERED_ACCESS, "UAV", r);
+    HRESULT hr = ViewResource(resource, gvk::BIND_UNORDERED_ACCESS, "UAV", r);
     if (FAILED(hr))
         return hr;
     UnorderedAccessView* v = new (std::nothrow) UnorderedAccessView(device);
@@ -1602,34 +1602,34 @@ HRESULT UnorderedAccessView::Create(Device* device, ID3D11Resource* resource, co
     if (r->IsBuffer())
     {
         Buffer& b = *static_cast<Buffer*>(r);
-        D3D11_UNORDERED_ACCESS_VIEW_DESC d{};
+        gvk::UnorderedAccessViewDesc d{};
         if (desc)
             d = *desc;
         else
         {
-            const D3D11_BUFFER_DESC& bd = b.Desc();
-            if (!(bd.MiscFlags & D3D11_RESOURCE_MISC_BUFFER_STRUCTURED) || !bd.StructureByteStride)
+            const gvk::BufferDesc& bd = b.Desc();
+            if (!(bd.MiscFlags & gvk::RESOURCE_MISC_BUFFER_STRUCTURED) || !bd.StructureByteStride)
             {
                 v->Release();
                 return E_INVALIDARG;
             }
-            d.Format = DXGI_FORMAT_UNKNOWN;
-            d.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+            d.Format = gvk::FORMAT_UNKNOWN;
+            d.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
             d.Buffer.NumElements = bd.ByteWidth / bd.StructureByteStride;
         }
-        if (d.ViewDimension != D3D11_UAV_DIMENSION_BUFFER)
+        if (d.ViewDimension != gvk::UAV_DIMENSION_BUFFER)
         {
             v->Release();
             return E_INVALIDARG;
         }
-        if (d.Buffer.Flags & (D3D11_BUFFER_UAV_FLAG_APPEND | D3D11_BUFFER_UAV_FLAG_COUNTER))
+        if (d.Buffer.Flags & (gvk::BUFFER_UAV_FLAG_APPEND | gvk::BUFFER_UAV_FLAG_COUNTER))
         {
             static constexpr char kFormat[] = "! append/counter buffer UAVs are not supported; view refused";
             LogOnce(kFormat, kFormat);
             v->Release();
             return E_NOTIMPL;
         }
-        hr = MakeBufferView(device, *v, b, d.Format, (d.Buffer.Flags & D3D11_BUFFER_UAV_FLAG_RAW) != 0,
+        hr = MakeBufferView(device, *v, b, d.Format, (d.Buffer.Flags & gvk::BUFFER_UAV_FLAG_RAW) != 0,
             d.Buffer.FirstElement, d.Buffer.NumElements, true);
         if (FAILED(hr))
         {
@@ -1642,54 +1642,54 @@ HRESULT UnorderedAccessView::Create(Device* device, ID3D11Resource* resource, co
         return S_OK;
     }
 
-    D3D11_UNORDERED_ACCESS_VIEW_DESC d{};
+    gvk::UnorderedAccessViewDesc d{};
     if (desc)
         d = *desc;
     else
     {
         d.Format = r->format;
-        if (r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D)
+        if (r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D)
         {
-            d.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE3D;
+            d.ViewDimension = gvk::UAV_DIMENSION_TEXTURE3D;
             d.Texture3D.WSize = r->depth;
         }
-        else if (r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE1D)
+        else if (r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D)
         {
-            d.ViewDimension = r->arraySize > 1 ? D3D11_UAV_DIMENSION_TEXTURE1DARRAY : D3D11_UAV_DIMENSION_TEXTURE1D;
+            d.ViewDimension = r->arraySize > 1 ? gvk::UAV_DIMENSION_TEXTURE1DARRAY : gvk::UAV_DIMENSION_TEXTURE1D;
             d.Texture1DArray.ArraySize = r->arraySize;
         }
         else
         {
-            d.ViewDimension = r->arraySize > 1 ? D3D11_UAV_DIMENSION_TEXTURE2DARRAY : D3D11_UAV_DIMENSION_TEXTURE2D;
+            d.ViewDimension = r->arraySize > 1 ? gvk::UAV_DIMENSION_TEXTURE2DARRAY : gvk::UAV_DIMENSION_TEXTURE2D;
             d.Texture2DArray.ArraySize = r->arraySize;
         }
     }
-    const bool is1D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE1D;
-    const bool is2D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
-    const bool is3D = r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE3D;
+    const bool is1D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D;
+    const bool is2D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D && r->samples == 1;
+    const bool is3D = r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE3D;
     SubRange range;
     VkImageViewType type = VK_IMAGE_VIEW_TYPE_2D;
     bool ok = true;
     switch (d.ViewDimension)
     {
-    case D3D11_UAV_DIMENSION_TEXTURE1D:
+    case gvk::UAV_DIMENSION_TEXTURE1D:
         ok = is1D && MipRange(*r, d.Texture1D.MipSlice, 1, range);
         type = VK_IMAGE_VIEW_TYPE_1D;
         break;
-    case D3D11_UAV_DIMENSION_TEXTURE1DARRAY:
+    case gvk::UAV_DIMENSION_TEXTURE1DARRAY:
         ok = is1D && MipRange(*r, d.Texture1DArray.MipSlice, 1, range) &&
             SliceRange(*r, d.Texture1DArray.FirstArraySlice, d.Texture1DArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_1D_ARRAY;
         break;
-    case D3D11_UAV_DIMENSION_TEXTURE2D:
+    case gvk::UAV_DIMENSION_TEXTURE2D:
         ok = is2D && MipRange(*r, d.Texture2D.MipSlice, 1, range);
         break;
-    case D3D11_UAV_DIMENSION_TEXTURE2DARRAY:
+    case gvk::UAV_DIMENSION_TEXTURE2DARRAY:
         ok = is2D && MipRange(*r, d.Texture2DArray.MipSlice, 1, range) &&
             SliceRange(*r, d.Texture2DArray.FirstArraySlice, d.Texture2DArray.ArraySize, range);
         type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
         break;
-    case D3D11_UAV_DIMENSION_TEXTURE3D:
+    case gvk::UAV_DIMENSION_TEXTURE3D:
     {
         UINT size = d.Texture3D.WSize;
         ok = is3D && MipRange(*r, d.Texture3D.MipSlice, 1, range) && WRange(*r, range.firstMip, d.Texture3D.FirstWSlice, size);
@@ -1731,7 +1731,7 @@ HRESULT UnorderedAccessView::Create(Device* device, ID3D11Resource* resource, co
     return S_OK;
 }
 
-void STDMETHODCALLTYPE UnorderedAccessView::GetResource(ID3D11Resource** out)
+void STDMETHODCALLTYPE UnorderedAccessView::GetResource(gvk::Resource** out)
 {
     *out = resourceIface;
     if (resourceIface)
@@ -1778,25 +1778,25 @@ void ShaderObject<Iface, S>::Destroy()
     delete this;
 }
 
-template class ShaderObject<ID3D11VertexShader, Stage::VS>;
-template class ShaderObject<ID3D11HullShader, Stage::HS>;
-template class ShaderObject<ID3D11DomainShader, Stage::DS>;
-template class ShaderObject<ID3D11GeometryShader, Stage::GS>;
-template class ShaderObject<ID3D11PixelShader, Stage::PS>;
-template class ShaderObject<ID3D11ComputeShader, Stage::CS>;
+template class ShaderObject<gvk::VertexShader, Stage::VS>;
+template class ShaderObject<gvk::HullShader, Stage::HS>;
+template class ShaderObject<gvk::DomainShader, Stage::DS>;
+template class ShaderObject<gvk::GeometryShader, Stage::GS>;
+template class ShaderObject<gvk::PixelShader, Stage::PS>;
+template class ShaderObject<gvk::ComputeShader, Stage::CS>;
 
-Shader* Shader::From(ID3D11DeviceChild* shader, Stage stage)
+Shader* Shader::From(gvk::DeviceChild* shader, Stage stage)
 {
     if (!shader)
         return nullptr;
     switch (stage)
     {
-    case Stage::VS: return static_cast<VertexShader*>(static_cast<ID3D11VertexShader*>(shader));
-    case Stage::HS: return static_cast<HullShader*>(static_cast<ID3D11HullShader*>(shader));
-    case Stage::DS: return static_cast<DomainShader*>(static_cast<ID3D11DomainShader*>(shader));
-    case Stage::GS: return static_cast<GeometryShader*>(static_cast<ID3D11GeometryShader*>(shader));
-    case Stage::PS: return static_cast<PixelShader*>(static_cast<ID3D11PixelShader*>(shader));
-    case Stage::CS: return static_cast<ComputeShader*>(static_cast<ID3D11ComputeShader*>(shader));
+    case Stage::VS: return static_cast<VertexShader*>(static_cast<gvk::VertexShader*>(shader));
+    case Stage::HS: return static_cast<HullShader*>(static_cast<gvk::HullShader*>(shader));
+    case Stage::DS: return static_cast<DomainShader*>(static_cast<gvk::DomainShader*>(shader));
+    case Stage::GS: return static_cast<GeometryShader*>(static_cast<gvk::GeometryShader*>(shader));
+    case Stage::PS: return static_cast<PixelShader*>(static_cast<gvk::PixelShader*>(shader));
+    case Stage::CS: return static_cast<ComputeShader*>(static_cast<gvk::ComputeShader*>(shader));
     default: return nullptr;
     }
 }
@@ -1818,7 +1818,7 @@ VkShaderStageFlagBits VkStageOf(Stage stage, bool mesh)
 // Queries
 // ============================================================================================
 
-HRESULT Query::Create(Device* device, const D3D11_QUERY_DESC& desc, Query** out)
+HRESULT Query::Create(Device* device, const gvk::QueryDesc& desc, Query** out)
 {
     *out = nullptr;
     Query* q = new (std::nothrow) Query(device);
@@ -1827,11 +1827,11 @@ HRESULT Query::Create(Device* device, const D3D11_QUERY_DESC& desc, Query** out)
     q->m_desc = desc;
     switch (desc.Query)
     {
-    case D3D11_QUERY_OCCLUSION:
-    case D3D11_QUERY_OCCLUSION_PREDICATE:
-    case D3D11_QUERY_TIMESTAMP:
-    case D3D11_QUERY_EVENT:
-    case D3D11_QUERY_TIMESTAMP_DISJOINT:
+    case gvk::QUERY_OCCLUSION:
+    case gvk::QUERY_OCCLUSION_PREDICATE:
+    case gvk::QUERY_TIMESTAMP:
+    case gvk::QUERY_EVENT:
+    case gvk::QUERY_TIMESTAMP_DISJOINT:
         break;
     default:
         LogOnce("Query.type", "query type %u is not implemented, its data reads as zeros", unsigned(desc.Query));
@@ -1845,22 +1845,22 @@ UINT STDMETHODCALLTYPE Query::GetDataSize()
 {
     switch (m_desc.Query)
     {
-    case D3D11_QUERY_OCCLUSION:
-    case D3D11_QUERY_TIMESTAMP: return sizeof(UINT64);
-    case D3D11_QUERY_TIMESTAMP_DISJOINT: return sizeof(D3D11_QUERY_DATA_TIMESTAMP_DISJOINT);
-    case D3D11_QUERY_EVENT:
-    case D3D11_QUERY_OCCLUSION_PREDICATE:
-    case D3D11_QUERY_SO_OVERFLOW_PREDICATE:
-    case D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM0:
-    case D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM1:
-    case D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM2:
-    case D3D11_QUERY_SO_OVERFLOW_PREDICATE_STREAM3: return sizeof(BOOL);
-    case D3D11_QUERY_PIPELINE_STATISTICS: return sizeof(D3D11_QUERY_DATA_PIPELINE_STATISTICS);
-    case D3D11_QUERY_SO_STATISTICS:
-    case D3D11_QUERY_SO_STATISTICS_STREAM0:
-    case D3D11_QUERY_SO_STATISTICS_STREAM1:
-    case D3D11_QUERY_SO_STATISTICS_STREAM2:
-    case D3D11_QUERY_SO_STATISTICS_STREAM3: return sizeof(D3D11_QUERY_DATA_SO_STATISTICS);
+    case gvk::QUERY_OCCLUSION:
+    case gvk::QUERY_TIMESTAMP: return sizeof(UINT64);
+    case gvk::QUERY_TIMESTAMP_DISJOINT: return sizeof(gvk::QueryDataTimestampDisjoint);
+    case gvk::QUERY_EVENT:
+    case gvk::QUERY_OCCLUSION_PREDICATE:
+    case gvk::QUERY_SO_OVERFLOW_PREDICATE:
+    case gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM0:
+    case gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM1:
+    case gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM2:
+    case gvk::QUERY_SO_OVERFLOW_PREDICATE_STREAM3: return sizeof(BOOL);
+    case gvk::QUERY_PIPELINE_STATISTICS: return sizeof(gvk::QueryDataPipelineStatistics);
+    case gvk::QUERY_SO_STATISTICS:
+    case gvk::QUERY_SO_STATISTICS_STREAM0:
+    case gvk::QUERY_SO_STATISTICS_STREAM1:
+    case gvk::QUERY_SO_STATISTICS_STREAM2:
+    case gvk::QUERY_SO_STATISTICS_STREAM3: return sizeof(gvk::QueryDataSoStatistics);
     default: return 0;
     }
 }
@@ -1868,7 +1868,7 @@ UINT STDMETHODCALLTYPE Query::GetDataSize()
 void Query::FreeSlots()
 {
     Device* device = m_device;
-    const VkQueryType type = m_desc.Query == D3D11_QUERY_TIMESTAMP ? VK_QUERY_TYPE_TIMESTAMP : VK_QUERY_TYPE_OCCLUSION;
+    const VkQueryType type = m_desc.Query == gvk::QUERY_TIMESTAMP ? VK_QUERY_TYPE_TIMESTAMP : VK_QUERY_TYPE_OCCLUSION;
     std::vector<QueryPoolSet::Slot> slots = std::move(parts);
     parts.clear();
     if (slot.pool)
@@ -1946,9 +1946,9 @@ void ReleaseStagingReferences(std::vector<Resource*>& resources)
         // Staging resources of the list were AddRef'd through their interface when recorded.
         if (r->IsBuffer())
             static_cast<Buffer*>(r)->Release();
-        else if (r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE1D)
+        else if (r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE1D)
             static_cast<Texture1D*>(r)->Release();
-        else if (r->dimension == D3D11_RESOURCE_DIMENSION_TEXTURE2D)
+        else if (r->dimension == gvk::RESOURCE_DIMENSION_TEXTURE2D)
             static_cast<Texture2D*>(r)->Release();
         else
             static_cast<Texture3D*>(r)->Release();

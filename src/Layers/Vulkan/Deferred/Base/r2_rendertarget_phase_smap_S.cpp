@@ -26,7 +26,7 @@ void CRenderTarget::phase_smap_spot(CBackend& cmd_list, light* L)
         nullptr,
         rt_smap_depth
     );
-    const D3D_VIEWPORT viewport = { L->X.S.posX, L->X.S.posY, L->X.S.size, L->X.S.size, 0.f, 1.f };
+    const RenderViewport viewport = { L->X.S.posX, L->X.S.posY, L->X.S.size, L->X.S.size, 0.f, 1.f };
     cmd_list.SetViewport(viewport);
 
     // Misc		- draw only front-faces //back-faces

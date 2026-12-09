@@ -2,7 +2,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, ID3DDepthStencilView* zb)
+void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, gvk::DepthStencilView* zb)
 {
     VERIFY(_1 || zb);
     if (_1)
@@ -29,7 +29,7 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
     //	RImplementation.rmNormal				();
 }
 
-void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, ID3DDepthStencilView* zb)
+void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, gvk::DepthStencilView* zb)
 {
     VERIFY(_1 || zb);
     if (_1)
@@ -52,8 +52,8 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
     //	RImplementation.rmNormal				();
 }
 
-void CRenderTarget::u_setrt(CBackend& cmd_list, u32 W, u32 H, ID3DRenderTargetView* _1, ID3DRenderTargetView* _2, ID3DRenderTargetView* _3,
-    ID3DDepthStencilView* zb)
+void CRenderTarget::u_setrt(CBackend& cmd_list, u32 W, u32 H, gvk::RenderTargetView* _1, gvk::RenderTargetView* _2, gvk::RenderTargetView* _3,
+    gvk::DepthStencilView* zb)
 {
     // VERIFY									(_1);
     dwWidth[cmd_list.context_id] = W;

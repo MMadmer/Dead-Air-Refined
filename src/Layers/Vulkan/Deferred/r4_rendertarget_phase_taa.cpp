@@ -41,14 +41,14 @@ void CRenderTarget::phase_taa(const Fmatrix& reproject, bool smaa_in_generic)
     const float jitter_v = jitter.y / float(Device.dwRenderHeight);
 
     const ref_rt& history_out = m_taa_history_in_resolve ? rt_taa_history : rt_taa_resolve;
-    u_setrt(RCache, smaa_in_generic ? rt_Generic_0 : rt_Generic, history_out, static_cast<ID3DDepthStencilView*>(nullptr));
+    u_setrt(RCache, smaa_in_generic ? rt_Generic_0 : rt_Generic, history_out, static_cast<gvk::DepthStencilView*>(nullptr));
     RCache.set_Element(s_taa->E[(smaa_in_generic ? 2 : 0) + (m_taa_history_in_resolve ? 1 : 0)]);
     RCache.set_Geometry(g_combine);
     RCache.set_c("m_taa_previous", reproject);
     RCache.set_c("da_taa_params", velocity ? 1.f : 0.f, da_history_reset() ? 1.f : 0.f, jitter_u, jitter_v);
     // x: the reactive mask was drawn this frame.
     RCache.set_c("da_taa_reactive", m_taa_reactive ? 1.f : 0.f, 0.f, 0.f, 0.f);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
     m_taa_history_in_resolve = !m_taa_history_in_resolve;
 
     if (!smaa_in_generic)
@@ -94,6 +94,6 @@ void CRenderTarget::phase_velocity_debug()
     RCache.set_Stencil(FALSE);
     RCache.set_Shader(s_velocity_debug);
     RCache.set_Geometry(g_combine);
-    RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 }
 } // namespace xray::render::RENDER_NAMESPACE

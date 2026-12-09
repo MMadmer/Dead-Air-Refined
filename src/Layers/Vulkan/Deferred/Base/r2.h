@@ -345,7 +345,7 @@ public:
     // Global vertex-buffer container
     xr_vector<FSlideWindowItem> SWIs;
     xr_vector<ref_shader> Shaders;
-    typedef svector<VertexElement, MAXD3DDECLLENGTH + 1> VertexDeclarator;
+    typedef svector<VertexElement, gvk::MAX_DECL_LENGTH + 1> VertexDeclarator;
     xr_vector<VertexDeclarator> nDC, xDC;
     xr_vector<VertexStagingBuffer> nVB, xVB;
     xr_vector<IndexStagingBuffer> nIB, xIB;
@@ -520,7 +520,7 @@ public:
     bool is_sun_static() override { return o.sunstatic; }
 
     BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::Vulkan; }
-    u32 get_dx_level() override { return HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_1 ? 0x000A0001 : 0x000A0000; }
+    u32 get_dx_level() override { return HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_1 ? 0x000A0001 : 0x000A0000; }
     pcstr getShaderPath() override { return "r3\\"; }
 
     [[nodiscard]]
@@ -538,7 +538,7 @@ public:
     void level_Load(IReader*) override;
     void level_Unload() override;
 
-    ID3DBaseTexture* texture_load(pcstr fname, u32& msize);
+    gvk::Resource* texture_load(pcstr fname, u32& msize);
 
     HRESULT shader_compile(pcstr name, IReader* fs,
         pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result) override;
@@ -625,7 +625,7 @@ public:
     void clearAllShaderOptions() { m_ShaderOptions.clear(); }
 
 private:
-    xr_vector<D3D_SHADER_MACRO> m_ShaderOptions;
+    xr_vector<gvk::ShaderMacro> m_ShaderOptions;
 
     IRender_Sector::sector_id_t largest_sector_id{ IRender_Sector::INVALID_SECTOR_ID };
 };

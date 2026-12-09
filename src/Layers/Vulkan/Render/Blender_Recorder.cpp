@@ -162,15 +162,15 @@ void CBlender_Compile::PassBegin()
 
     // Set default pipeline state
     PassSET_ZB(true, true);
-    PassSET_Blend(false, D3DBLEND_ONE, D3DBLEND_ZERO, false, 0);
+    PassSET_Blend(false, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO, false, 0);
     PassSET_LightFog(false, false);
 }
 
 void CBlender_Compile::PassEnd()
 {
     // Last Stage - disable
-    RS.SetTSS(Stage(), D3DTSS_COLOROP, D3DTOP_DISABLE);
-    RS.SetTSS(Stage(), D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+    RS.SetTSS(Stage(), gvk::TSS_COLOROP, gvk::TOP_DISABLE);
+    RS.SetTSS(Stage(), gvk::TSS_ALPHAOP, gvk::TOP_DISABLE);
 
     // Create pass
     if (!dest.vs) // XXX: remove
@@ -200,7 +200,7 @@ void CBlender_Compile::PassSET_Shaders(pcstr _vs, pcstr _ps, pcstr _gs /*= nullp
         dest.ps = RImplementation.Resources->_CreatePS(_ps);
         u32 flags = 0;
         if (dest.ps->constants.dx9compatibility)
-            flags |= D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
+            flags |= gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
         dest.vs = RImplementation.Resources->_CreateVS(_vs, flags);
         dest.gs = RImplementation.Resources->_CreateGS(_gs);
         dest.hs = RImplementation.Resources->_CreateHS(_hs);
@@ -220,36 +220,36 @@ void CBlender_Compile::PassSET_ZB(BOOL bZTest, BOOL bZWrite, BOOL bInvertZTest)
 {
     if (Pass())
         bZWrite = FALSE;
-    RS.SetRS(D3DRS_ZFUNC, bZTest ? (bInvertZTest ? D3DCMP_GREATER : D3DCMP_LESSEQUAL) : D3DCMP_ALWAYS);
-    RS.SetRS(D3DRS_ZWRITEENABLE, BC(bZWrite));
+    RS.SetRS(gvk::RS_ZFUNC, bZTest ? (bInvertZTest ? gvk::CMP_GREATER : gvk::CMP_LESSEQUAL) : gvk::CMP_ALWAYS);
+    RS.SetRS(gvk::RS_ZWRITEENABLE, BC(bZWrite));
     /*
-    if (bZWrite || bZTest)				RS.SetRS	(D3DRS_ZENABLE,	D3DZB_TRUE);
-    else								RS.SetRS	(D3DRS_ZENABLE,	D3DZB_FALSE);
+    if (bZWrite || bZTest)				RS.SetRS	(gvk::RS_ZENABLE,	gvk::ZB_TRUE);
+    else								RS.SetRS	(gvk::RS_ZENABLE,	gvk::ZB_FALSE);
     */
 }
 
 void CBlender_Compile::PassSET_ablend_mode(BOOL bABlend, u32 abSRC, u32 abDST)
 {
-    if (bABlend && D3DBLEND_ONE == abSRC && D3DBLEND_ZERO == abDST)
+    if (bABlend && gvk::LEGACY_BLEND_ONE == abSRC && gvk::LEGACY_BLEND_ZERO == abDST)
         bABlend = FALSE;
-    RS.SetRS(D3DRS_ALPHABLENDENABLE, BC(bABlend));
-    RS.SetRS(D3DRS_SRCBLEND, bABlend ? abSRC : D3DBLEND_ONE);
-    RS.SetRS(D3DRS_DESTBLEND, bABlend ? abDST : D3DBLEND_ZERO);
+    RS.SetRS(gvk::RS_ALPHABLENDENABLE, BC(bABlend));
+    RS.SetRS(gvk::RS_SRCBLEND, bABlend ? abSRC : gvk::LEGACY_BLEND_ONE);
+    RS.SetRS(gvk::RS_DESTBLEND, bABlend ? abDST : gvk::LEGACY_BLEND_ZERO);
 
-    //	Since in our engine D3DRS_SEPARATEALPHABLENDENABLE state is
+    //	Since in our engine gvk::RS_SEPARATEALPHABLENDENABLE state is
     //	always set to false and in DirectX 10 blend functions for
     //	color and alpha are always independent, assign blend options for
     //	alpha in DX11 identical to color.
     // XXX: do we want to change this behaviour?
-    RS.SetRS(D3DRS_SRCBLENDALPHA, bABlend ? abSRC : D3DBLEND_ONE);
-    RS.SetRS(D3DRS_DESTBLENDALPHA, bABlend ? abDST : D3DBLEND_ZERO);
+    RS.SetRS(gvk::RS_SRCBLENDALPHA, bABlend ? abSRC : gvk::LEGACY_BLEND_ONE);
+    RS.SetRS(gvk::RS_DESTBLENDALPHA, bABlend ? abDST : gvk::LEGACY_BLEND_ZERO);
 }
 void CBlender_Compile::PassSET_ablend_aref(BOOL bATest, u32 aRef)
 {
     clamp(aRef, 0u, 255u);
-    RS.SetRS(D3DRS_ALPHATESTENABLE, BC(bATest));
+    RS.SetRS(gvk::RS_ALPHATESTENABLE, BC(bATest));
     if (bATest)
-        RS.SetRS(D3DRS_ALPHAREF, u32(aRef));
+        RS.SetRS(gvk::RS_ALPHAREF, u32(aRef));
 }
 
 void CBlender_Compile::PassSET_Blend(BOOL bABlend, u32 abSRC, u32 abDST, BOOL bATest, u32 aRef)
@@ -267,26 +267,26 @@ void CBlender_Compile::PassSET_Blend(BOOL bABlend, u32 abSRC, u32 abDST, BOOL bA
 
 void CBlender_Compile::PassSET_LightFog(BOOL bLight, BOOL bFog)
 {
-    RS.SetRS(D3DRS_LIGHTING, BC(bLight));
-    RS.SetRS(D3DRS_FOGENABLE, BC(bFog));
+    RS.SetRS(gvk::RS_LIGHTING, BC(bLight));
+    RS.SetRS(gvk::RS_FOGENABLE, BC(bFog));
     // SH->Flags.bLighting				|= !!bLight;
 }
 
 //
 void CBlender_Compile::StageBegin()
 {
-    StageSET_Address(D3DTADDRESS_WRAP); // Wrapping enabled by default
+    StageSET_Address(gvk::TADDRESS_WRAP); // Wrapping enabled by default
 }
 void CBlender_Compile::StageEnd() { dwStage++; }
 void CBlender_Compile::StageSET_Address(u32 adr)
 {
-    RS.SetSAMP(Stage(), D3DSAMP_ADDRESSU, adr);
-    RS.SetSAMP(Stage(), D3DSAMP_ADDRESSV, adr);
+    RS.SetSAMP(Stage(), gvk::SAMP_ADDRESSU, adr);
+    RS.SetSAMP(Stage(), gvk::SAMP_ADDRESSV, adr);
 }
 void CBlender_Compile::StageSET_XForm(u32 tf, u32 tc)
 {
-    RS.SetTSS(Stage(), D3DTSS_TEXTURETRANSFORMFLAGS, tf);
-    RS.SetTSS(Stage(), D3DTSS_TEXCOORDINDEX, tc);
+    RS.SetTSS(Stage(), gvk::TSS_TEXTURETRANSFORMFLAGS, tf);
+    RS.SetTSS(Stage(), gvk::TSS_TEXCOORDINDEX, tc);
 }
 void CBlender_Compile::StageSET_Color(u32 a1, u32 op, u32 a2) { RS.SetColor(Stage(), a1, op, a2); }
 void CBlender_Compile::StageSET_Color3(u32 a1, u32 op, u32 a2, u32 a3) { RS.SetColor3(Stage(), a1, op, a2, a3); }
@@ -300,9 +300,9 @@ void CBlender_Compile::StageSET_TMC(LPCSTR T, LPCSTR M, LPCSTR C, int UVW_channe
 
 void CBlender_Compile::StageTemplate_LMAP0()
 {
-    StageSET_Address(D3DTADDRESS_CLAMP);
-    StageSET_Color(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
-    StageSET_Alpha(D3DTA_TEXTURE, D3DTOP_SELECTARG1, D3DTA_DIFFUSE);
+    StageSET_Address(gvk::TADDRESS_CLAMP);
+    StageSET_Color(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
+    StageSET_Alpha(gvk::TA_TEXTURE, gvk::TOP_SELECTARG1, gvk::TA_DIFFUSE);
     StageSET_TMC("$base1", "$null", "$null", 1);
 }
 
@@ -334,17 +334,17 @@ void CBlender_Compile::Stage_Matrix(LPCSTR name, int iChannel)
     {
         switch (M->dwMode)
         {
-        case CMatrix::modeProgrammable: StageSET_XForm(D3DTTFF_COUNT3, D3DTSS_TCI_CAMERASPACEPOSITION | ID); break;
-        case CMatrix::modeTCM: StageSET_XForm(D3DTTFF_COUNT2, D3DTSS_TCI_PASSTHRU | iChannel); break;
-        case CMatrix::modeC_refl: StageSET_XForm(D3DTTFF_COUNT3, D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR | ID); break;
-        case CMatrix::modeS_refl: StageSET_XForm(D3DTTFF_COUNT2, D3DTSS_TCI_CAMERASPACENORMAL | ID); break;
-        default: StageSET_XForm(D3DTTFF_DISABLE, D3DTSS_TCI_PASSTHRU | iChannel); break;
+        case CMatrix::modeProgrammable: StageSET_XForm(gvk::TTFF_COUNT3, gvk::TSS_TCI_CAMERASPACEPOSITION | ID); break;
+        case CMatrix::modeTCM: StageSET_XForm(gvk::TTFF_COUNT2, gvk::TSS_TCI_PASSTHRU | iChannel); break;
+        case CMatrix::modeC_refl: StageSET_XForm(gvk::TTFF_COUNT3, gvk::TSS_TCI_CAMERASPACEREFLECTIONVECTOR | ID); break;
+        case CMatrix::modeS_refl: StageSET_XForm(gvk::TTFF_COUNT2, gvk::TSS_TCI_CAMERASPACENORMAL | ID); break;
+        default: StageSET_XForm(gvk::TTFF_DISABLE, gvk::TSS_TCI_PASSTHRU | iChannel); break;
         }
     }
     else
     {
         // No XForm at all
-        StageSET_XForm(D3DTTFF_DISABLE, D3DTSS_TCI_PASSTHRU | iChannel);
+        StageSET_XForm(gvk::TTFF_DISABLE, gvk::TSS_TCI_PASSTHRU | iChannel);
     }
 }
 void CBlender_Compile::Stage_Constant(LPCSTR name)
@@ -358,33 +358,33 @@ void CBlender_Compile::SetupSampler(u32 stage, pcstr sampler)
 {
     VERIFY(stage != InvalidStage);
 
-    u32 minFliter   = D3DTEXF_LINEAR;
-    u32 mipFilter   = D3DTEXF_LINEAR;
-    u32 magFilter   = D3DTEXF_LINEAR;
-    u32 addressMode = D3DTADDRESS_WRAP;
+    u32 minFliter   = gvk::TEXF_LINEAR;
+    u32 mipFilter   = gvk::TEXF_LINEAR;
+    u32 magFilter   = gvk::TEXF_LINEAR;
+    u32 addressMode = gvk::TADDRESS_WRAP;
 
     if (xr_strcmp(sampler, "smp_nofilter") == 0)
     {
-        addressMode = D3DTADDRESS_CLAMP;
-        minFliter   = D3DTEXF_POINT;
-        mipFilter   = D3DTEXF_NONE;
-        magFilter   = D3DTEXF_POINT;
+        addressMode = gvk::TADDRESS_CLAMP;
+        minFliter   = gvk::TEXF_POINT;
+        mipFilter   = gvk::TEXF_NONE;
+        magFilter   = gvk::TEXF_POINT;
     }
     else if (xr_strcmp(sampler, "smp_rtlinear") == 0)
     {
-        addressMode = D3DTADDRESS_CLAMP;
-        mipFilter   = D3DTEXF_NONE;
+        addressMode = gvk::TADDRESS_CLAMP;
+        mipFilter   = gvk::TEXF_NONE;
     }
     else if ((xr_strcmp(sampler, "s_detail") == 0) || (xr_strcmp(sampler, "s_base") == 0))
     {
-        minFliter = D3DTEXF_ANISOTROPIC;
-        magFilter = D3DTEXF_ANISOTROPIC;
+        minFliter = gvk::TEXF_ANISOTROPIC;
+        magFilter = gvk::TEXF_ANISOTROPIC;
     }
     else if (xr_strcmp(sampler, "smp_material") == 0)
     {
-        addressMode = D3DTADDRESS_CLAMP;
-        mipFilter   = D3DTEXF_NONE;
-        RS.SetSAMP(stage, D3DSAMP_ADDRESSW, D3DTADDRESS_WRAP);
+        addressMode = gvk::TADDRESS_CLAMP;
+        mipFilter   = gvk::TEXF_NONE;
+        RS.SetSAMP(stage, gvk::SAMP_ADDRESSW, gvk::TADDRESS_WRAP);
     }
 
     i_Address(stage, addressMode);

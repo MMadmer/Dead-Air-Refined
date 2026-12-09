@@ -190,7 +190,7 @@ struct ParentSurgery
 
 struct Stream
 {
-    ID3D11Buffer* buffer{};
+    gvk::Buffer* buffer{};
     u32 cursor{};
     u32 frame{kNone};
 };
@@ -226,16 +226,16 @@ struct ContextData
     xr_vector<std::pair<u32, u32>> group_records; // (group, records)
 
     // The GPU cull (r__gpu_driven 1)
-    ID3D11Buffer* counts_buffer{};
-    ID3D11UnorderedAccessView* counts_uav{};
-    ID3D11Buffer* vis{};
-    ID3D11UnorderedAccessView* vis_uav{};
-    ID3D11Buffer* args{};
-    ID3D11UnorderedAccessView* args_uav{};
-    ID3D11Buffer* refs{};
-    ID3D11UnorderedAccessView* refs_uav{};
-    ID3D11Buffer* list{};
-    ID3D11ShaderResourceView* list_srv{};
+    gvk::Buffer* counts_buffer{};
+    gvk::UnorderedAccessView* counts_uav{};
+    gvk::Buffer* vis{};
+    gvk::UnorderedAccessView* vis_uav{};
+    gvk::Buffer* args{};
+    gvk::UnorderedAccessView* args_uav{};
+    gvk::Buffer* refs{};
+    gvk::UnorderedAccessView* refs_uav{};
+    gvk::Buffer* list{};
+    gvk::ShaderResourceView* list_srv{};
     u32 list_capacity{};
     View view;
 };
@@ -274,37 +274,37 @@ struct Registry
     xr_vector<u32> ancestor_slots;
     u32 refs_total{};
 
-    ID3D11Buffer* inst_buffer{};
-    ID3D11ShaderResourceView* inst_srv{};
-    ID3D11Buffer* root_buffer{};
-    ID3D11ShaderResourceView* root_srv{};
-    ID3D11UnorderedAccessView* root_uav{};
+    gvk::Buffer* inst_buffer{};
+    gvk::ShaderResourceView* inst_srv{};
+    gvk::Buffer* root_buffer{};
+    gvk::ShaderResourceView* root_srv{};
+    gvk::UnorderedAccessView* root_uav{};
     xr_vector<float> root_upload;
 
     // The GPU cull's static data
-    ID3D11Buffer* cull_buffer{};
-    ID3D11ShaderResourceView* cull_srv{};
-    ID3D11Buffer* node_buffer{};
-    ID3D11ShaderResourceView* node_srv{};
-    ID3D11Buffer* filter_buffer{};
-    ID3D11ShaderResourceView* filter_srv{};
-    ID3D11Buffer* anc_buffer{};
-    ID3D11ShaderResourceView* anc_srv{};
-    ID3D11Buffer* kind_buffer{};
-    ID3D11ShaderResourceView* kind_srv{};
-    ID3D11Buffer* bin_buffer{};
-    ID3D11ShaderResourceView* bin_srv{};
-    ID3D11Buffer* root_static{};
-    ID3D11ShaderResourceView* root_static_srv{};
-    ID3D11Buffer* valuable{};
-    ID3D11UnorderedAccessView* valuable_uav{};
-    ID3D11Buffer* stats{};
-    ID3D11UnorderedAccessView* stats_uav{};
-    ID3D11Buffer* stats_staging[3]{};
+    gvk::Buffer* cull_buffer{};
+    gvk::ShaderResourceView* cull_srv{};
+    gvk::Buffer* node_buffer{};
+    gvk::ShaderResourceView* node_srv{};
+    gvk::Buffer* filter_buffer{};
+    gvk::ShaderResourceView* filter_srv{};
+    gvk::Buffer* anc_buffer{};
+    gvk::ShaderResourceView* anc_srv{};
+    gvk::Buffer* kind_buffer{};
+    gvk::ShaderResourceView* kind_srv{};
+    gvk::Buffer* bin_buffer{};
+    gvk::ShaderResourceView* bin_srv{};
+    gvk::Buffer* root_static{};
+    gvk::ShaderResourceView* root_static_srv{};
+    gvk::Buffer* valuable{};
+    gvk::UnorderedAccessView* valuable_uav{};
+    gvk::Buffer* stats{};
+    gvk::UnorderedAccessView* stats_uav{};
+    gvk::Buffer* stats_staging[3]{};
     u32 stats_copied[3]{kNone, kNone, kNone};
-    ID3D11Buffer* wind_dbg{};
-    ID3D11UnorderedAccessView* wind_dbg_uav{};
-    ID3D11Buffer* wind_dbg_staging[3]{};
+    gvk::Buffer* wind_dbg{};
+    gvk::UnorderedAccessView* wind_dbg_uav{};
+    gvk::Buffer* wind_dbg_staging[3]{};
     u32 wind_dbg_copied[3]{kNone, kNone, kNone};
     float wind_dbg_next{};
 
@@ -392,7 +392,7 @@ bool signature_has_gdref(const SVS* vs)
     // The semantic names are plain strings in the signature part of both DXBC (ISGN) and DXIL (ISG1).
     if (!vs || !vs->sh || !vs->signature || !vs->signature->signature)
         return false;
-    ID3DBlob* blob = vs->signature->signature;
+    gvk::Blob* blob = vs->signature->signature;
     const char* data = static_cast<const char*>(blob->GetBufferPointer());
     const size_t size = blob->GetBufferSize();
     static constexpr char name[] = "GDREF";
@@ -414,7 +414,7 @@ ref_pass make_gd_pass(SPass* pass)
 
     string_path name;
     strconcat(sizeof(name), name, source, "(DA_TREE_GD,)");
-    const u32 flags = pass->ps->constants.dx9compatibility ? D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY : 0;
+    const u32 flags = pass->ps->constants.dx9compatibility ? gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY : 0;
     // The blenders' way of an option in the name (uber_deffer.cpp): the define reaches the compiler
     // and its cache key, the name keeps the variant apart in the shader map.
     RImplementation.addShaderOption("DA_TREE_GD", "1");
@@ -506,18 +506,18 @@ bool visual_eligible(FTreeVisual* tree)
 
 bool is_tree(const dxRender_Visual* visual) { return visual->Type == MT_TREE_ST || visual->Type == MT_TREE_PM; }
 
-u32 stream_write(ID3D11DeviceContext* context, Stream& stream, const void* data, u32 bytes)
+u32 stream_write(gvk::Context* context, Stream& stream, const void* data, u32 bytes)
 {
     if (!stream.buffer || bytes > kStreamBytes)
         return kNone;
-    D3D11_MAP type = D3D11_MAP_WRITE_NO_OVERWRITE;
+    gvk::Map type = gvk::MAP_WRITE_NO_OVERWRITE;
     if (stream.frame != Device.dwFrame || stream.cursor + bytes > kStreamBytes)
     {
-        type = D3D11_MAP_WRITE_DISCARD;
+        type = gvk::MAP_WRITE_DISCARD;
         stream.cursor = 0;
         stream.frame = Device.dwFrame;
     }
-    D3D11_MAPPED_SUBRESOURCE mapped{};
+    gvk::MappedSubresource mapped{};
     if (FAILED(context->Map(stream.buffer, 0, type, 0, &mapped)))
         return kNone;
     CopyMemory(static_cast<u8*>(mapped.pData) + stream.cursor, data, bytes);
@@ -690,65 +690,65 @@ void fill_cull_rows(xr_vector<u32>& rows)
 }
 
 template <typename T>
-bool raw_buffer(const xr_vector<T>& data, u32 bytes, UINT bind, UINT misc, D3D11_USAGE usage, ID3D11Buffer** out)
+bool raw_buffer(const xr_vector<T>& data, u32 bytes, UINT bind, UINT misc, gvk::Usage usage, gvk::Buffer** out)
 {
     // Views need a non-empty buffer; the shaders never read past the data.
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = std::max((bytes + 15) & ~15u, 16u);
     desc.Usage = usage;
     desc.BindFlags = bind;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | misc;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS | misc;
     xr_vector<u8> padded(desc.ByteWidth, 0);
     if (!data.empty())
         CopyMemory(padded.data(), data.data(), std::min<size_t>(data.size() * sizeof(T), bytes));
-    const D3D11_SUBRESOURCE_DATA init{padded.data(), 0, 0};
+    const gvk::SubresourceData init{padded.data(), 0, 0};
     return SUCCEEDED(HW.pDevice->CreateBuffer(&desc, &init, out));
 }
 
-bool raw_srv(ID3D11Buffer* buffer, ID3D11ShaderResourceView** out)
+bool raw_srv(gvk::Buffer* buffer, gvk::ShaderResourceView** out)
 {
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     buffer->GetDesc(&desc);
-    D3D11_SHADER_RESOURCE_VIEW_DESC view{};
-    view.Format = DXGI_FORMAT_R32_TYPELESS;
-    view.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
-    view.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+    gvk::ShaderResourceViewDesc view{};
+    view.Format = gvk::FORMAT_R32_TYPELESS;
+    view.ViewDimension = gvk::SRV_DIMENSION_BUFFEREX;
+    view.BufferEx.Flags = gvk::BUFFEREX_SRV_FLAG_RAW;
     view.BufferEx.NumElements = desc.ByteWidth / 4;
     return SUCCEEDED(HW.pDevice->CreateShaderResourceView(buffer, &view, out));
 }
 
-bool raw_uav(ID3D11Buffer* buffer, ID3D11UnorderedAccessView** out)
+bool raw_uav(gvk::Buffer* buffer, gvk::UnorderedAccessView** out)
 {
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     buffer->GetDesc(&desc);
-    D3D11_UNORDERED_ACCESS_VIEW_DESC view{};
-    view.Format = DXGI_FORMAT_R32_TYPELESS;
-    view.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
-    view.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+    gvk::UnorderedAccessViewDesc view{};
+    view.Format = gvk::FORMAT_R32_TYPELESS;
+    view.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
+    view.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
     view.Buffer.NumElements = desc.ByteWidth / 4;
     return SUCCEEDED(HW.pDevice->CreateUnorderedAccessView(buffer, &view, out));
 }
 
-bool staging_buffer(u32 bytes, ID3D11Buffer** out)
+bool staging_buffer(u32 bytes, gvk::Buffer** out)
 {
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = bytes;
-    desc.Usage = D3D11_USAGE_STAGING;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    desc.Usage = gvk::USAGE_STAGING;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     return SUCCEEDED(HW.pDevice->CreateBuffer(&desc, nullptr, out));
 }
 
 // What both paths draw with: the instance rows, the root rows, the CPU cull's streams.
 bool create_buffers()
 {
-    ID3D11Device* device = HW.pDevice;
+    gvk::Device* device = HW.pDevice;
     const u32 instances = u32(g_gd.instances.size());
     const u32 roots = u32(g_gd.roots.size());
 
     xr_vector<u32> rows;
     fill_instance_rows(rows);
     // DEFAULT: da_gpu_trees_refresh_flags rewrites the flags when the ray tracing lane reclassifies.
-    if (!raw_buffer(rows, instances * kInstStride, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_USAGE_DEFAULT, &g_gd.inst_buffer) ||
+    if (!raw_buffer(rows, instances * kInstStride, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_DEFAULT, &g_gd.inst_buffer) ||
         !raw_srv(g_gd.inst_buffer, &g_gd.inst_srv))
         return false;
 
@@ -761,22 +761,22 @@ bool create_buffers()
         const u32 unsettled = kNone;
         CopyMemory(&row[11], &unsettled, sizeof(unsettled));
     }
-    if (!raw_buffer(g_gd.root_upload, roots * kRootStride, D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS, 0,
-            D3D11_USAGE_DEFAULT, &g_gd.root_buffer) ||
+    if (!raw_buffer(g_gd.root_upload, roots * kRootStride, gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS, 0,
+            gvk::USAGE_DEFAULT, &g_gd.root_buffer) ||
         !raw_srv(g_gd.root_buffer, &g_gd.root_srv) || !raw_uav(g_gd.root_buffer, &g_gd.root_uav))
         return false;
 
-    D3D11_BUFFER_DESC stream{};
+    gvk::BufferDesc stream{};
     stream.ByteWidth = kStreamBytes;
-    stream.Usage = D3D11_USAGE_DYNAMIC;
-    stream.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    stream.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    stream.Usage = gvk::USAGE_DYNAMIC;
+    stream.BindFlags = gvk::BIND_VERTEX_BUFFER;
+    stream.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
     for (ContextData& context : g_gd.contexts)
     {
         stream.MiscFlags = 0;
         if (FAILED(device->CreateBuffer(&stream, nullptr, &context.refs_stream.buffer)))
             return false;
-        stream.MiscFlags = D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS;
+        stream.MiscFlags = gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS;
         if (FAILED(device->CreateBuffer(&stream, nullptr, &context.args_stream.buffer)))
             return false;
     }
@@ -815,7 +815,7 @@ bool create_gpu_path(pcstr& reason)
 
     xr_vector<u32> rows;
     fill_cull_rows(rows);
-    if (!raw_buffer(rows, instances * kCullStride, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_USAGE_DEFAULT, &g_gd.cull_buffer) ||
+    if (!raw_buffer(rows, instances * kCullStride, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_DEFAULT, &g_gd.cull_buffer) ||
         !raw_srv(g_gd.cull_buffer, &g_gd.cull_srv))
         return false;
 
@@ -844,7 +844,7 @@ bool create_gpu_path(pcstr& reason)
         u[13] = node.first_ancestor;
         u[14] = node.ancestor_count;
     }
-    if (!raw_buffer(rows, nodes * kNodeStride, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_USAGE_IMMUTABLE, &g_gd.node_buffer) ||
+    if (!raw_buffer(rows, nodes * kNodeStride, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_IMMUTABLE, &g_gd.node_buffer) ||
         !raw_srv(g_gd.node_buffer, &g_gd.node_srv))
         return false;
 
@@ -858,10 +858,10 @@ bool create_gpu_path(pcstr& reason)
         spheres[s * 4 + 2] = sphere.P.z;
         spheres[s * 4 + 3] = sphere.R;
     }
-    if (!raw_buffer(spheres, slots * 16, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_USAGE_IMMUTABLE, &g_gd.filter_buffer) ||
+    if (!raw_buffer(spheres, slots * 16, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_IMMUTABLE, &g_gd.filter_buffer) ||
         !raw_srv(g_gd.filter_buffer, &g_gd.filter_srv) ||
-        !raw_buffer(g_gd.ancestor_slots, u32(g_gd.ancestor_slots.size() * 4), D3D11_BIND_SHADER_RESOURCE, 0,
-            D3D11_USAGE_IMMUTABLE, &g_gd.anc_buffer) ||
+        !raw_buffer(g_gd.ancestor_slots, u32(g_gd.ancestor_slots.size() * 4), gvk::BIND_SHADER_RESOURCE, 0,
+            gvk::USAGE_IMMUTABLE, &g_gd.anc_buffer) ||
         !raw_srv(g_gd.anc_buffer, &g_gd.anc_srv))
         return false;
 
@@ -873,7 +873,7 @@ bool create_gpu_path(pcstr& reason)
         CopyMemory(u, kind.bins, sizeof(kind.bins));
         u[6] = g_gd.protos[kind.proto].window_count;
     }
-    if (!raw_buffer(rows, u32(g_gd.kinds.size()) * kKindStride, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_USAGE_IMMUTABLE,
+    if (!raw_buffer(rows, u32(g_gd.kinds.size()) * kKindStride, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_IMMUTABLE,
             &g_gd.kind_buffer) ||
         !raw_srv(g_gd.kind_buffer, &g_gd.kind_srv))
         return false;
@@ -893,7 +893,7 @@ bool create_gpu_path(pcstr& reason)
         u[4] = bin.window;
         u[5] = b - bin.window;
     }
-    if (!raw_buffer(rows, bins * kBinStride, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_USAGE_IMMUTABLE, &g_gd.bin_buffer) ||
+    if (!raw_buffer(rows, bins * kBinStride, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_IMMUTABLE, &g_gd.bin_buffer) ||
         !raw_srv(g_gd.bin_buffer, &g_gd.bin_srv))
         return false;
 
@@ -909,19 +909,19 @@ bool create_gpu_path(pcstr& reason)
         f[3] = sample->wind_height();
         f[4] = sample->rigid() ? 0.f : 1.f;
     }
-    if (!raw_buffer(statics, roots * kRootStaticStride, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_USAGE_IMMUTABLE, &g_gd.root_static) ||
+    if (!raw_buffer(statics, roots * kRootStaticStride, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_IMMUTABLE, &g_gd.root_static) ||
         !raw_srv(g_gd.root_static, &g_gd.root_static_srv))
         return false;
 
     const xr_vector<u32> none;
-    if (!raw_buffer(none, slots * R__NUM_CONTEXTS * 4, D3D11_BIND_UNORDERED_ACCESS, 0, D3D11_USAGE_DEFAULT, &g_gd.valuable) ||
+    if (!raw_buffer(none, slots * R__NUM_CONTEXTS * 4, gvk::BIND_UNORDERED_ACCESS, 0, gvk::USAGE_DEFAULT, &g_gd.valuable) ||
         !raw_uav(g_gd.valuable, &g_gd.valuable_uav))
         return false;
 
     // Statistics (4 frames x 8 counters) and the wind_dbg row, read back three frames later.
-    if (!raw_buffer(none, 4 * 32, D3D11_BIND_UNORDERED_ACCESS, 0, D3D11_USAGE_DEFAULT, &g_gd.stats) ||
+    if (!raw_buffer(none, 4 * 32, gvk::BIND_UNORDERED_ACCESS, 0, gvk::USAGE_DEFAULT, &g_gd.stats) ||
         !raw_uav(g_gd.stats, &g_gd.stats_uav) ||
-        !raw_buffer(none, 32, D3D11_BIND_UNORDERED_ACCESS, 0, D3D11_USAGE_DEFAULT, &g_gd.wind_dbg) ||
+        !raw_buffer(none, 32, gvk::BIND_UNORDERED_ACCESS, 0, gvk::USAGE_DEFAULT, &g_gd.wind_dbg) ||
         !raw_uav(g_gd.wind_dbg, &g_gd.wind_dbg_uav))
         return false;
     for (u32 i = 0; i < 3; ++i)
@@ -932,17 +932,17 @@ bool create_gpu_path(pcstr& reason)
     const u32 list_bytes = std::max(kListMinBytes, (nodes * 4 + 4096 + 15) & ~15u);
     for (ContextData& context : g_gd.contexts)
     {
-        if (!raw_buffer(none, (bins + 1) * 4, D3D11_BIND_UNORDERED_ACCESS, 0, D3D11_USAGE_DEFAULT, &context.counts_buffer) ||
+        if (!raw_buffer(none, (bins + 1) * 4, gvk::BIND_UNORDERED_ACCESS, 0, gvk::USAGE_DEFAULT, &context.counts_buffer) ||
             !raw_uav(context.counts_buffer, &context.counts_uav) ||
-            !raw_buffer(none, instances * 2 * kVisStride, D3D11_BIND_UNORDERED_ACCESS, 0, D3D11_USAGE_DEFAULT, &context.vis) ||
+            !raw_buffer(none, instances * 2 * kVisStride, gvk::BIND_UNORDERED_ACCESS, 0, gvk::USAGE_DEFAULT, &context.vis) ||
             !raw_uav(context.vis, &context.vis_uav) ||
-            !raw_buffer(none, bins * kArgsStride, D3D11_BIND_UNORDERED_ACCESS, D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS,
-                D3D11_USAGE_DEFAULT, &context.args) ||
+            !raw_buffer(none, bins * kArgsStride, gvk::BIND_UNORDERED_ACCESS, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS,
+                gvk::USAGE_DEFAULT, &context.args) ||
             !raw_uav(context.args, &context.args_uav) ||
-            !raw_buffer(none, g_gd.refs_total * 4, D3D11_BIND_UNORDERED_ACCESS | D3D11_BIND_VERTEX_BUFFER, 0,
-                D3D11_USAGE_DEFAULT, &context.refs) ||
+            !raw_buffer(none, g_gd.refs_total * 4, gvk::BIND_UNORDERED_ACCESS | gvk::BIND_VERTEX_BUFFER, 0,
+                gvk::USAGE_DEFAULT, &context.refs) ||
             !raw_uav(context.refs, &context.refs_uav) ||
-            !raw_buffer(none, list_bytes, D3D11_BIND_SHADER_RESOURCE, 0, D3D11_USAGE_DEFAULT, &context.list) ||
+            !raw_buffer(none, list_bytes, gvk::BIND_SHADER_RESOURCE, 0, gvk::USAGE_DEFAULT, &context.list) ||
             !raw_srv(context.list, &context.list_srv))
             return false;
         context.list_capacity = list_bytes;
@@ -1360,7 +1360,7 @@ void build_registry()
 // ---- GPU passes ---------------------------------------------------------------------------------------
 
 void compute(CBackend& cmd_list, const ref_shader& shader, u32 groups_x, u32 groups_y,
-    std::initializer_list<ID3D11ShaderResourceView*> srvs, std::initializer_list<ID3D11UnorderedAccessView*> uavs,
+    std::initializer_list<gvk::ShaderResourceView*> srvs, std::initializer_list<gvk::UnorderedAccessView*> uavs,
     const std::function<void()>& constants)
 {
     SPass& P = *shader->E[0]->passes[0];
@@ -1371,17 +1371,17 @@ void compute(CBackend& cmd_list, const ref_shader& shader, u32 groups_x, u32 gro
         cmd_list.set_Textures(P.T);
     constants();
     u32 slots = 0;
-    for (ID3D11ShaderResourceView* srv : srvs)
+    for (gvk::ShaderResourceView* srv : srvs)
         cmd_list.SRVSManager.SetCSResource(slots++, srv);
-    ID3D11DeviceContext* context = HW.get_context(cmd_list.context_id);
-    ID3D11UnorderedAccessView* bound[8]{};
+    gvk::Context* context = HW.get_context(cmd_list.context_id);
+    gvk::UnorderedAccessView* bound[8]{};
     const UINT initial[8] = {~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u};
     u32 count = 0;
-    for (ID3D11UnorderedAccessView* uav : uavs)
+    for (gvk::UnorderedAccessView* uav : uavs)
         bound[count++] = uav;
     context->CSSetUnorderedAccessViews(0, count, bound, initial);
     cmd_list.Compute(groups_x, groups_y, 1);
-    ID3D11UnorderedAccessView* none[8]{};
+    gvk::UnorderedAccessView* none[8]{};
     context->CSSetUnorderedAccessViews(0, count, none, initial);
     for (u32 slot = 0; slot < slots; ++slot)
         cmd_list.SRVSManager.SetCSResource(slot, nullptr);
@@ -1445,9 +1445,9 @@ void print_stats(u32 frame)
     const u32 slot = (frame + 1) % 3;
     if (g_gd.stats_copied[slot] != frame - 2)
         return;
-    ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(context->Map(g_gd.stats_staging[slot], 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped)))
+    gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
+    gvk::MappedSubresource mapped{};
+    if (FAILED(context->Map(g_gd.stats_staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
         return;
     u32 counters[8];
     CopyMemory(counters, static_cast<const u8*>(mapped.pData) + ((frame - 3) & 3) * 32, sizeof(counters));
@@ -1458,15 +1458,15 @@ void print_stats(u32 frame)
         counters[2], counters[5], counters[3], counters[4]);
 }
 
-void wind_debug(ID3D11DeviceContext* context, u32 frame)
+void wind_debug(gvk::Context* context, u32 frame)
 {
     if (!ps_e_wind_dbg)
         return;
     const u32 slot = (frame + 1) % 3;
     if (g_gd.wind_dbg_copied[slot] == frame - 2 && Device.fTimeGlobal >= g_gd.wind_dbg_next)
     {
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        if (SUCCEEDED(context->Map(g_gd.wind_dbg_staging[slot], 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped)))
+        gvk::MappedSubresource mapped{};
+        if (SUCCEEDED(context->Map(g_gd.wind_dbg_staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
         {
             float row[5];
             CopyMemory(row, mapped.pData, sizeof(row));
@@ -1555,7 +1555,7 @@ void da_gpu_trees_frame_begin(CBackend& cmd_list)
     if (!g_gd.applied)
         return;
 
-    ID3D11DeviceContext* context = HW.get_context(cmd_list.context_id);
+    gvk::Context* context = HW.get_context(cmd_list.context_id);
     if (gpu_cull() && g_pGamePersistent)
     {
         wind_pass(cmd_list, frame);
@@ -1564,7 +1564,7 @@ void da_gpu_trees_frame_begin(CBackend& cmd_list)
         context->CopyResource(g_gd.stats_staging[frame % 3], g_gd.stats);
         g_gd.stats_copied[frame % 3] = frame;
         const u32 zero[8]{};
-        const D3D11_BOX box{(frame & 3) * 32, 0, 0, (frame & 3) * 32 + 32, 1, 1};
+        const gvk::Box box{(frame & 3) * 32, 0, 0, (frame & 3) * 32 + 32, 1, 1};
         context->UpdateSubresource(g_gd.stats, 0, &box, zero, 0, 0);
         return;
     }
@@ -1597,7 +1597,7 @@ void da_gpu_trees_refresh_flags()
     }
     if (!changed)
         return;
-    ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
+    gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
     xr_vector<u32> rows;
     if (g_gd.inst_buffer)
     {
@@ -1670,7 +1670,7 @@ bool da_gpu_trees_draw_pass(CBackend& cmd_list, SPass* pass, R_dsgraph::mapNorma
     for (const auto& [bin, index] : ctx.items)
         ctx.refs_data[ctx.fill[bin]++] = index;
 
-    ID3D11DeviceContext* context = HW.get_context(cmd_list.context_id);
+    gvk::Context* context = HW.get_context(cmd_list.context_id);
     const u32 refs_at = stream_write(context, ctx.refs_stream, ctx.refs_data.data(), total * sizeof(u32));
     if (refs_at == kNone)
     {
@@ -1930,7 +1930,7 @@ void da_gpu_trees_view_render(R_dsgraph_structure& graph)
     view.serial = 0;
 
     CBackend& cmd_list = graph.cmd_list;
-    ID3D11DeviceContext* context = HW.get_context(cmd_list.context_id);
+    gvk::Context* context = HW.get_context(cmd_list.context_id);
     const u32 bins = u32(g_gd.bins.size());
     {
         // The main view's cull, records and refs: the gd field of r__gpu_log.
@@ -1938,7 +1938,7 @@ void da_gpu_trees_view_render(R_dsgraph_structure& graph)
         if (view.main && cmd_list.context_id == CHW::IMM_CTX_ID)
             timer.emplace(dx11GpuTimers::GdCull);
 
-        const D3D11_BOX box{0, 0, 0, u32(view.data.size() * 4), 1, 1};
+        const gvk::Box box{0, 0, 0, u32(view.data.size() * 4), 1, 1};
         context->UpdateSubresource(ctx.list, 0, &box, view.data.data(), 0, 0);
         const UINT zero[4]{};
         context->ClearUnorderedAccessViewUint(ctx.counts_uav, zero);

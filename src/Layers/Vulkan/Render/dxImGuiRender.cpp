@@ -7,7 +7,7 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 // Dear ImGui on the Vulkan module. ImGui's DX11 backend (in xrEngine) compiles its shaders with FXC, and
-// Vulkan runs no DXBC: this is the same renderer over the same D3D11 interfaces, its shaders through DXC.
+// Vulkan runs no DXBC: this is the same renderer over the same Direct3D 11 interfaces, its shaders through DXC.
 namespace
 {
 constexpr char imgui_vs[] = R"(
@@ -31,26 +31,26 @@ float4 main(v2p i) : SV_Target { return i.col * t_imgui.Sample(s_imgui, i.uv); }
 
 struct ImGuiVkTexture
 {
-    ID3D11Texture2D* texture{};
-    ID3D11ShaderResourceView* view{};
+    gvk::Texture2D* texture{};
+    gvk::ShaderResourceView* view{};
 };
 
 struct ImGuiVk
 {
-    ID3D11VertexShader* vs{};
-    ID3D11PixelShader* ps{};
-    ID3D11InputLayout* layout{};
-    ID3D11Buffer* constants{};
-    ID3D11Buffer* vertices{};
-    ID3D11Buffer* indices{};
+    gvk::VertexShader* vs{};
+    gvk::PixelShader* ps{};
+    gvk::InputLayout* layout{};
+    gvk::Buffer* constants{};
+    gvk::Buffer* vertices{};
+    gvk::Buffer* indices{};
     int vertex_capacity{};
     int index_capacity{};
-    ID3D11BlendState* blend{};
-    ID3D11RasterizerState* raster{};
-    ID3D11DepthStencilState* depth{};
-    ID3D11SamplerState* linear{};
-    ID3D11SamplerState* nearest{};
-    ID3D11DeviceContext* drawing{}; // the context while Render runs (the sampler callbacks)
+    gvk::BlendState* blend{};
+    gvk::RasterizerState* raster{};
+    gvk::DepthStencilState* depth{};
+    gvk::SamplerState* linear{};
+    gvk::SamplerState* nearest{};
+    gvk::Context* drawing{}; // the context while Render runs (the sampler callbacks)
 } g_imgui;
 
 template <typename T>
@@ -77,7 +77,7 @@ bool imgui_shader(pcstr name, pcstr source, pcstr target, xr_vector<u8>& code)
 
 bool imgui_create_objects()
 {
-    ID3D11Device* device = HW.pDevice;
+    gvk::Device* device = HW.pDevice;
     xr_vector<u8> vs, ps;
     if (!imgui_shader("imgui_vs.hlsl", imgui_vs, "vs_6_0", vs) || !imgui_shader("imgui_ps.hlsl", imgui_ps, "ps_6_0", ps) ||
         FAILED(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &g_imgui.vs)) ||
@@ -86,53 +86,53 @@ bool imgui_create_objects()
         Msg("! [imgui] the Vulkan renderer's ImGui shaders could not be made");
         return false;
     }
-    const D3D11_INPUT_ELEMENT_DESC elements[] = {
-        {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, UINT(offsetof(ImDrawVert, pos)), D3D11_INPUT_PER_VERTEX_DATA, 0},
-        {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, UINT(offsetof(ImDrawVert, uv)), D3D11_INPUT_PER_VERTEX_DATA, 0},
-        {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, UINT(offsetof(ImDrawVert, col)), D3D11_INPUT_PER_VERTEX_DATA, 0},
+    const gvk::InputElementDesc elements[] = {
+        {"POSITION", 0, gvk::FORMAT_R32G32_FLOAT, 0, UINT(offsetof(ImDrawVert, pos)), gvk::INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 0, gvk::FORMAT_R32G32_FLOAT, 0, UINT(offsetof(ImDrawVert, uv)), gvk::INPUT_PER_VERTEX_DATA, 0},
+        {"COLOR", 0, gvk::FORMAT_R8G8B8A8_UNORM, 0, UINT(offsetof(ImDrawVert, col)), gvk::INPUT_PER_VERTEX_DATA, 0},
     };
     device->CreateInputLayout(elements, UINT(std::size(elements)), vs.data(), vs.size(), &g_imgui.layout);
 
-    D3D11_BUFFER_DESC cb{};
+    gvk::BufferDesc cb{};
     cb.ByteWidth = sizeof(float) * 16;
-    cb.Usage = D3D11_USAGE_DYNAMIC;
-    cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-    cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    cb.Usage = gvk::USAGE_DYNAMIC;
+    cb.BindFlags = gvk::BIND_CONSTANT_BUFFER;
+    cb.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
     device->CreateBuffer(&cb, nullptr, &g_imgui.constants);
 
-    D3D11_BLEND_DESC blend{};
-    D3D11_RENDER_TARGET_BLEND_DESC& rt = blend.RenderTarget[0];
+    gvk::BlendDesc blend{};
+    gvk::RenderTargetBlendDesc& rt = blend.RenderTarget[0];
     rt.BlendEnable = TRUE;
-    rt.SrcBlend = D3D11_BLEND_SRC_ALPHA;
-    rt.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
-    rt.BlendOp = D3D11_BLEND_OP_ADD;
-    rt.SrcBlendAlpha = D3D11_BLEND_ONE;
-    rt.DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
-    rt.BlendOpAlpha = D3D11_BLEND_OP_ADD;
-    rt.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    rt.SrcBlend = gvk::BLEND_SRC_ALPHA;
+    rt.DestBlend = gvk::BLEND_INV_SRC_ALPHA;
+    rt.BlendOp = gvk::BLEND_OP_ADD;
+    rt.SrcBlendAlpha = gvk::BLEND_ONE;
+    rt.DestBlendAlpha = gvk::BLEND_INV_SRC_ALPHA;
+    rt.BlendOpAlpha = gvk::BLEND_OP_ADD;
+    rt.RenderTargetWriteMask = gvk::COLOR_WRITE_ENABLE_ALL;
     device->CreateBlendState(&blend, &g_imgui.blend);
 
-    D3D11_RASTERIZER_DESC raster{};
-    raster.FillMode = D3D11_FILL_SOLID;
-    raster.CullMode = D3D11_CULL_NONE;
+    gvk::RasterizerDesc raster{};
+    raster.FillMode = gvk::FILL_SOLID;
+    raster.CullMode = gvk::CULL_NONE;
     raster.ScissorEnable = TRUE;
     raster.DepthClipEnable = TRUE;
     device->CreateRasterizerState(&raster, &g_imgui.raster);
 
-    D3D11_DEPTH_STENCIL_DESC depth{};
-    depth.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
-    depth.DepthFunc = D3D11_COMPARISON_ALWAYS;
-    depth.FrontFace.StencilFailOp = depth.FrontFace.StencilDepthFailOp = depth.FrontFace.StencilPassOp = D3D11_STENCIL_OP_KEEP;
-    depth.FrontFace.StencilFunc = D3D11_COMPARISON_ALWAYS;
+    gvk::DepthStencilDesc depth{};
+    depth.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL;
+    depth.DepthFunc = gvk::COMPARISON_ALWAYS;
+    depth.FrontFace.StencilFailOp = depth.FrontFace.StencilDepthFailOp = depth.FrontFace.StencilPassOp = gvk::STENCIL_OP_KEEP;
+    depth.FrontFace.StencilFunc = gvk::COMPARISON_ALWAYS;
     depth.BackFace = depth.FrontFace;
     device->CreateDepthStencilState(&depth, &g_imgui.depth);
 
-    D3D11_SAMPLER_DESC sampler{};
-    sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
-    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-    sampler.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
+    gvk::SamplerDesc sampler{};
+    sampler.Filter = gvk::FILTER_MIN_MAG_MIP_LINEAR;
+    sampler.AddressU = sampler.AddressV = sampler.AddressW = gvk::TEXTURE_ADDRESS_CLAMP;
+    sampler.ComparisonFunc = gvk::COMPARISON_ALWAYS;
     device->CreateSamplerState(&sampler, &g_imgui.linear);
-    sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
+    sampler.Filter = gvk::FILTER_MIN_MAG_MIP_POINT;
     device->CreateSamplerState(&sampler, &g_imgui.nearest);
     return g_imgui.layout && g_imgui.constants && g_imgui.blend && g_imgui.raster && g_imgui.depth && g_imgui.linear &&
         g_imgui.nearest;
@@ -181,16 +181,16 @@ void imgui_update_texture(ImTextureData* tex)
     if (tex->Status == ImTextureStatus_WantCreate)
     {
         auto* backend = IM_NEW(ImGuiVkTexture)();
-        D3D11_TEXTURE2D_DESC desc{};
+        gvk::Texture2DDesc desc{};
         desc.Width = UINT(tex->Width);
         desc.Height = UINT(tex->Height);
         desc.MipLevels = 1;
         desc.ArraySize = 1;
-        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.Format = gvk::FORMAT_R8G8B8A8_UNORM;
         desc.SampleDesc.Count = 1;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-        const D3D11_SUBRESOURCE_DATA data{tex->GetPixels(), desc.Width * 4, 0};
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        const gvk::SubresourceData data{tex->GetPixels(), desc.Width * 4, 0};
         HW.pDevice->CreateTexture2D(&desc, &data, &backend->texture);
         if (backend->texture)
             HW.pDevice->CreateShaderResourceView(backend->texture, nullptr, &backend->view);
@@ -201,10 +201,10 @@ void imgui_update_texture(ImTextureData* tex)
     else if (tex->Status == ImTextureStatus_WantUpdates)
     {
         auto* backend = static_cast<ImGuiVkTexture*>(tex->BackendUserData);
-        ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
         for (const ImTextureRect& r : tex->Updates)
         {
-            const D3D11_BOX box{UINT(r.x), UINT(r.y), 0, UINT(r.x + r.w), UINT(r.y + r.h), 1};
+            const gvk::Box box{UINT(r.x), UINT(r.y), 0, UINT(r.x + r.w), UINT(r.y + r.h), 1};
             if (backend && backend->texture)
                 context->UpdateSubresource(backend->texture, 0, &box, tex->GetPixelsAt(r.x, r.y), UINT(tex->GetPitch()), 0);
         }
@@ -214,13 +214,13 @@ void imgui_update_texture(ImTextureData* tex)
         imgui_destroy_texture(tex);
 }
 
-void imgui_setup_state(const ImDrawData* data, ID3D11DeviceContext* context)
+void imgui_setup_state(const ImDrawData* data, gvk::Context* context)
 {
-    const D3D11_VIEWPORT viewport{0.f, 0.f, data->DisplaySize.x * data->FramebufferScale.x,
+    const gvk::Viewport viewport{0.f, 0.f, data->DisplaySize.x * data->FramebufferScale.x,
         data->DisplaySize.y * data->FramebufferScale.y, 0.f, 1.f};
     context->RSSetViewports(1, &viewport);
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (SUCCEEDED(context->Map(g_imgui.constants, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+    gvk::MappedSubresource mapped{};
+    if (SUCCEEDED(context->Map(g_imgui.constants, 0, gvk::MAP_WRITE_DISCARD, 0, &mapped)))
     {
         const float L = data->DisplayPos.x, R = data->DisplayPos.x + data->DisplaySize.x;
         const float T = data->DisplayPos.y, B = data->DisplayPos.y + data->DisplaySize.y;
@@ -236,8 +236,8 @@ void imgui_setup_state(const ImDrawData* data, ID3D11DeviceContext* context)
     const UINT stride = sizeof(ImDrawVert), offset = 0;
     context->IASetInputLayout(g_imgui.layout);
     context->IASetVertexBuffers(0, 1, &g_imgui.vertices, &stride, &offset);
-    context->IASetIndexBuffer(g_imgui.indices, sizeof(ImDrawIdx) == 2 ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT, 0);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    context->IASetIndexBuffer(g_imgui.indices, sizeof(ImDrawIdx) == 2 ? gvk::FORMAT_R16_UINT : gvk::FORMAT_R32_UINT, 0);
+    context->IASetPrimitiveTopology(gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     context->VSSetShader(g_imgui.vs, nullptr, 0);
     context->VSSetConstantBuffers(0, 1, &g_imgui.constants);
     context->PSSetShader(g_imgui.ps, nullptr, 0);
@@ -251,17 +251,17 @@ void imgui_setup_state(const ImDrawData* data, ID3D11DeviceContext* context)
     context->RSSetState(g_imgui.raster);
 }
 
-bool imgui_grow(ID3D11Buffer*& buffer, int& capacity, int needed, int spare, UINT stride, UINT bind)
+bool imgui_grow(gvk::Buffer*& buffer, int& capacity, int needed, int spare, UINT stride, UINT bind)
 {
     if (buffer && capacity >= needed)
         return true;
     imgui_release(buffer);
     capacity = needed + spare;
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = UINT(capacity) * stride;
-    desc.Usage = D3D11_USAGE_DYNAMIC;
+    desc.Usage = gvk::USAGE_DYNAMIC;
     desc.BindFlags = bind;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
     return SUCCEEDED(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer));
 }
 
@@ -279,14 +279,14 @@ void imgui_render(ImDrawData* data)
     }
     if (!data->TotalVtxCount || !data->TotalIdxCount)
         return;
-    if (!imgui_grow(g_imgui.vertices, g_imgui.vertex_capacity, data->TotalVtxCount, 5000, sizeof(ImDrawVert), D3D11_BIND_VERTEX_BUFFER) ||
-        !imgui_grow(g_imgui.indices, g_imgui.index_capacity, data->TotalIdxCount, 10000, sizeof(ImDrawIdx), D3D11_BIND_INDEX_BUFFER))
+    if (!imgui_grow(g_imgui.vertices, g_imgui.vertex_capacity, data->TotalVtxCount, 5000, sizeof(ImDrawVert), gvk::BIND_VERTEX_BUFFER) ||
+        !imgui_grow(g_imgui.indices, g_imgui.index_capacity, data->TotalIdxCount, 10000, sizeof(ImDrawIdx), gvk::BIND_INDEX_BUFFER))
         return;
-    ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
-    D3D11_MAPPED_SUBRESOURCE vtx{}, idx{};
-    if (FAILED(context->Map(g_imgui.vertices, 0, D3D11_MAP_WRITE_DISCARD, 0, &vtx)))
+    gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
+    gvk::MappedSubresource vtx{}, idx{};
+    if (FAILED(context->Map(g_imgui.vertices, 0, gvk::MAP_WRITE_DISCARD, 0, &vtx)))
         return;
-    if (FAILED(context->Map(g_imgui.indices, 0, D3D11_MAP_WRITE_DISCARD, 0, &idx)))
+    if (FAILED(context->Map(g_imgui.indices, 0, gvk::MAP_WRITE_DISCARD, 0, &idx)))
     {
         context->Unmap(g_imgui.vertices, 0);
         return;
@@ -306,31 +306,31 @@ void imgui_render(ImDrawData* data)
     // The engine's state comes back as it was: its backend caches what it set on the context.
     struct Saved
     {
-        UINT scissor_count = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-        UINT viewport_count = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-        D3D11_RECT scissors[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
-        D3D11_VIEWPORT viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
-        ID3D11RasterizerState* raster{};
-        ID3D11BlendState* blend{};
+        UINT scissor_count = gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+        UINT viewport_count = gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
+        gvk::Rect scissors[gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
+        gvk::Viewport viewports[gvk::VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
+        gvk::RasterizerState* raster{};
+        gvk::BlendState* blend{};
         FLOAT factor[4]{};
         UINT mask{};
         UINT stencil_ref{};
-        ID3D11DepthStencilState* depth{};
-        ID3D11ShaderResourceView* srv{};
-        ID3D11SamplerState* sampler{};
-        ID3D11PixelShader* ps{};
-        ID3D11VertexShader* vs{};
-        ID3D11GeometryShader* gs{};
-        ID3D11HullShader* hs{};
-        ID3D11DomainShader* ds{};
-        ID3D11Buffer* vs_cb{};
-        D3D11_PRIMITIVE_TOPOLOGY topology{};
-        ID3D11Buffer* ib{};
-        DXGI_FORMAT ib_format{};
+        gvk::DepthStencilState* depth{};
+        gvk::ShaderResourceView* srv{};
+        gvk::SamplerState* sampler{};
+        gvk::PixelShader* ps{};
+        gvk::VertexShader* vs{};
+        gvk::GeometryShader* gs{};
+        gvk::HullShader* hs{};
+        gvk::DomainShader* ds{};
+        gvk::Buffer* vs_cb{};
+        gvk::PrimitiveTopology topology{};
+        gvk::Buffer* ib{};
+        gvk::Format ib_format{};
         UINT ib_offset{};
-        ID3D11Buffer* vb{};
+        gvk::Buffer* vb{};
         UINT vb_stride{}, vb_offset{};
-        ID3D11InputLayout* layout{};
+        gvk::InputLayout* layout{};
     } old;
     context->RSGetScissorRects(&old.scissor_count, old.scissors);
     context->RSGetViewports(&old.viewport_count, old.viewports);
@@ -370,9 +370,9 @@ void imgui_render(ImDrawData* data)
             const ImVec2 hi((cmd.ClipRect.z - clip_off.x) * clip_scale.x, (cmd.ClipRect.w - clip_off.y) * clip_scale.y);
             if (hi.x <= lo.x || hi.y <= lo.y)
                 continue;
-            const D3D11_RECT scissor{LONG(lo.x), LONG(lo.y), LONG(hi.x), LONG(hi.y)};
+            const gvk::Rect scissor{LONG(lo.x), LONG(lo.y), LONG(hi.x), LONG(hi.y)};
             context->RSSetScissorRects(1, &scissor);
-            auto* srv = reinterpret_cast<ID3D11ShaderResourceView*>(cmd.GetTexID());
+            auto* srv = reinterpret_cast<gvk::ShaderResourceView*>(cmd.GetTexID());
             context->PSSetShaderResources(0, 1, &srv);
             context->DrawIndexed(cmd.ElemCount, cmd.IdxOffset + idx_offset, INT(cmd.VtxOffset + vtx_offset));
         }
@@ -429,8 +429,8 @@ void dxImGuiRender::SetState(ImDrawData* data)
     unsigned int offset = 0;
     ctx->IASetInputLayout(bd->pInputLayout);
     ctx->IASetVertexBuffers(0, 1, &bd->pVB, &stride, &offset);
-    ctx->IASetIndexBuffer(bd->pIB, sizeof(ImDrawIdx) == 2 ? DXGI_FORMAT_R16_UINT : DXGI_FORMAT_R32_UINT, 0);
-    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ctx->IASetIndexBuffer(bd->pIB, sizeof(ImDrawIdx) == 2 ? gvk::FORMAT_R16_UINT : gvk::FORMAT_R32_UINT, 0);
+    ctx->IASetPrimitiveTopology(gvk::PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ctx->VSSetShader(bd->pVertexShader, nullptr, 0);
     ctx->VSSetConstantBuffers(0, 1, &bd->pVertexConstantBuffer);
     ctx->PSSetShader(bd->pPixelShader, nullptr, 0);
@@ -477,7 +477,7 @@ void dxImGuiRender::OnDeviceCreate(ImGuiContext* context)
 
     io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset | ImGuiBackendFlags_RendererHasTextures;
     ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
-    platform.Renderer_TextureMaxWidth = platform.Renderer_TextureMaxHeight = D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION;
+    platform.Renderer_TextureMaxWidth = platform.Renderer_TextureMaxHeight = gvk::REQ_TEXTURE2D_U_OR_V_DIMENSION;
     platform.DrawCallback_ResetRenderState = imgui_reset_state;
     platform.DrawCallback_SetSamplerLinear = imgui_sampler_linear;
     platform.DrawCallback_SetSamplerNearest = imgui_sampler_nearest;

@@ -14,11 +14,11 @@ namespace xray::render::RENDER_NAMESPACE
 // the backends reach the native ones through xrd3d12::NativeResource.
 struct UpscaleFrame
 {
-    ID3D11Resource* color{};    // render size, RGBA8, tonemapped (LDR), jittered
-    ID3D11Resource* depth{};    // render size, R24G8 typeless, standard Z (0 = near), jittered
-    ID3D11Resource* velocity{}; // render size, R16G16F: NDC(current) - NDC(previous), unjittered, y up; may be null
-    ID3D11Resource* reactive{}; // render size, R8: 0 = opaque, towards 1 = transparent/particles
-    ID3D11Resource* output{};   // display size, RGBA16F, UAV (and RTV)
+    gvk::Resource* color{};    // render size, RGBA8, tonemapped (LDR), jittered
+    gvk::Resource* depth{};    // render size, R24G8 typeless, standard Z (0 = near), jittered
+    gvk::Resource* velocity{}; // render size, R16G16F: NDC(current) - NDC(previous), unjittered, y up; may be null
+    gvk::Resource* reactive{}; // render size, R8: 0 = opaque, towards 1 = transparent/particles
+    gvk::Resource* output{};   // display size, RGBA16F, UAV (and RTV)
     u32 renderW{}, renderH{};
     u32 displayW{}, displayH{};
     float jitterX{}, jitterY{}; // render pixels, the offset the projection carried (y down)
@@ -88,7 +88,7 @@ struct UpscalerCaps
     bool hags{};       // hardware-accelerated GPU scheduling is on
     // DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.6), filled by da_native_caps.cpp.
     bool rt{};         // ray tracing usable this session
-    u32 rt_tier{};     // DXR tier 0/10/11/12 (R4: the adapter's, from the D3D12 probe)
+    u32 rt_tier{};     // DXR tier 0/10/11/12 (R4: the adapter's, from the Direct3D 12 probe)
     u32 vrs_tier{};    // variable rate shading tier 0/1/2
     u32 vrs_tile{};    // tier 2: the rate image's tile size
     bool vrs{};        // variable rate shading runs

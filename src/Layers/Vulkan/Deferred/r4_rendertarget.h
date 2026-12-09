@@ -151,7 +151,7 @@ public:
     ref_rt rt_smap_hud; // first-person hands and item, for self-shadowing only
 
     //	Igor: for async screenshots
-    ID3DTexture2D* t_ss_async; // 32bit		(r,g,b,a) is situated in the system memory
+    gvk::Texture2D* t_ss_async; // 32bit		(r,g,b,a) is situated in the system memory
 
     // Textures
     ref_texture t_material;
@@ -277,7 +277,7 @@ private:
     ref_shader s_clouds_march;
     ref_shader s_clouds_composite;
     ref_rt rt_depth_copy; // depth as the g-buffer left it, readable during light accumulation
-    ID3DTexture2D* cloud_readback[2]{}; // one texel of the cloud map, the sun's column, two frames deep
+    gvk::Texture2D* cloud_readback[2]{}; // one texel of the cloud map, the sun's column, two frames deep
     ref_shader s_cloud_map;
     ref_geom g_fxaa;
     // The upscale slot: 0 the identity stretch, 1 the depth upscale, 2 the reactive mask.
@@ -366,22 +366,22 @@ public:
     void accum_volumetric_geom_create();
     void accum_volumetric_geom_destroy();
 
-    ID3DRenderTargetView* get_base_rt() { return rt_Base[HW.CurrentBackBuffer]->pRT; }
-    ID3DDepthStencilView* get_base_zb() { return rt_Base_Depth->pZRT[CHW::IMM_CTX_ID]; }
+    gvk::RenderTargetView* get_base_rt() { return rt_Base[HW.CurrentBackBuffer]->pRT; }
+    gvk::DepthStencilView* get_base_zb() { return rt_Base_Depth->pZRT[CHW::IMM_CTX_ID]; }
 
-    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, ID3DDepthStencilView* zb);
+    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, gvk::DepthStencilView* zb);
     void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, const ref_rt& _zb)
     {
         u_setrt(cmd_list, _1, _2, _3, _zb ? _zb->pZRT[cmd_list.context_id] : nullptr);
     }
-    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, ID3DDepthStencilView* zb);
+    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, gvk::DepthStencilView* zb);
     void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _zb)
     {
         u_setrt(cmd_list, _1, _2, _zb ? _zb->pZRT[cmd_list.context_id] : nullptr);
     }
-    void u_setrt(CBackend& cmd_list, u32 W, u32 H, ID3DRenderTargetView* _1, ID3DRenderTargetView* _2, ID3DRenderTargetView* _3,
-        ID3DDepthStencilView* zb);
-    void u_setrt(CBackend& cmd_list, u32 W, u32 H, ID3DRenderTargetView* _1, ID3DRenderTargetView* _2, ID3DRenderTargetView* _3,
+    void u_setrt(CBackend& cmd_list, u32 W, u32 H, gvk::RenderTargetView* _1, gvk::RenderTargetView* _2, gvk::RenderTargetView* _3,
+        gvk::DepthStencilView* zb);
+    void u_setrt(CBackend& cmd_list, u32 W, u32 H, gvk::RenderTargetView* _1, gvk::RenderTargetView* _2, gvk::RenderTargetView* _3,
         const ref_rt& _zb)
     {
         u_setrt(cmd_list, W, H, _1, _2, _3, _zb ? _zb->pZRT[cmd_list.context_id] : nullptr);

@@ -141,7 +141,7 @@ void CResourceManager::_DeleteCS(const SCS* CS) { DestroyShader(CS); }
 
 //--------------------------------------------------------------------------------------------------------------
 
-SDeclaration* CResourceManager::_CreateDecl(const D3DVERTEXELEMENT9* dcl)
+SDeclaration* CResourceManager::_CreateDecl(const gvk::VertexElement* dcl)
 {
     // Search equal code
     for (SDeclaration* D : v_declarations)
@@ -169,8 +169,8 @@ SDeclaration* CResourceManager::_CreateDeclGD(const SDeclaration* base)
     // no D3D9 usage can produce.
     constexpr BYTE gdref_usage = 0xE7;
     xr_vector<VertexElement> code(base->dcl_code.begin(), base->dcl_code.end() - 1);
-    code.push_back({1, 0, D3DDECLTYPE_UNUSED, D3DDECLMETHOD_DEFAULT, gdref_usage, 0});
-    code.push_back(D3DDECL_END());
+    code.push_back({1, 0, gvk::DECLTYPE_UNUSED, gvk::DECLMETHOD_DEFAULT, gdref_usage, 0});
+    code.push_back(gvk::DECL_END());
 
     for (SDeclaration* D : v_declarations)
     {
@@ -181,7 +181,7 @@ SDeclaration* CResourceManager::_CreateDeclGD(const SDeclaration* base)
     SDeclaration* D = v_declarations.emplace_back(xr_new<SDeclaration>());
     D->dcl_code = std::move(code);
     D->dx11_dcl_code.assign(base->dx11_dcl_code.begin(), base->dx11_dcl_code.end() - 1);
-    D->dx11_dcl_code.push_back({"GDREF", 0, DXGI_FORMAT_R32_UINT, 1, 0, D3D11_INPUT_PER_INSTANCE_DATA, 1});
+    D->dx11_dcl_code.push_back({"GDREF", 0, gvk::FORMAT_R32_UINT, 1, 0, gvk::INPUT_PER_INSTANCE_DATA, 1});
     D->dx11_dcl_code.push_back({});
     D->dwFlags |= xr_resource_flagged::RF_REGISTERED;
     return D;
@@ -205,7 +205,7 @@ SGeometry* CResourceManager::CreateGeomGD(SDeclaration* dcl, VertexBufferHandle 
 // [dx12:gd] end decl
 
 //--------------------------------------------------------------------------------------------------------------
-dx11ConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, ID3DShaderReflectionConstantBuffer* pTable)
+dx11ConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, ID3D12ShaderReflectionConstantBuffer* pTable)
 {
     VERIFY(pTable);
     dx11ConstantBuffer* pTempBuffer = xr_new<dx11ConstantBuffer>(context_id, pTable);
@@ -236,7 +236,7 @@ void CResourceManager::_DeleteConstantBuffer(u32 context_id, const dx11ConstantB
 }
 
 //--------------------------------------------------------------------------------------------------------------
-SInputSignature* CResourceManager::_CreateInputSignature(ID3DBlob* pBlob)
+SInputSignature* CResourceManager::_CreateInputSignature(gvk::Blob* pBlob)
 {
     VERIFY(pBlob);
 

@@ -79,7 +79,7 @@ class DaAsyncBatch
     u32 m_context{ R_dsgraph_structure::INVALID_CONTEXT_ID };
 
     // The recording ends without a job; true = there was one.
-    bool finish([[maybe_unused]] ID3D11CommandList** list)
+    bool finish([[maybe_unused]] gvk::CommandList** list)
     {
         return false;
     }
@@ -107,7 +107,7 @@ public:
     // Nothing was recorded (the pass had no work): no job, no fork.
     void drop()
     {
-        ID3D11CommandList* list = nullptr;
+        gvk::CommandList* list = nullptr;
         if (finish(&list))
             _RELEASE(list);
     }
@@ -155,21 +155,21 @@ struct DaAsyncVerify
     struct Kept
     {
         shared_str name;
-        ID3DTexture2D* copy{};
+        gvk::Texture2D* copy{};
     };
     struct Result
     {
         u32 output{};
         u32 texels{};
-        ID3DTexture2D* staging{};
+        gvk::Texture2D* staging{};
     };
     xr_vector<Kept> kept;
     xr_vector<Result> results;
     // Schedule stage: kept name -> the job's result, compared after this frame's join.
-    xr_vector<std::pair<shared_str, ID3DTexture2D*>> expected;
+    xr_vector<std::pair<shared_str, gvk::Texture2D*>> expected;
     // x = 0: differing texels, x = 1: the largest difference as float bits.
-    ID3DTexture2D* counter{};
-    ID3D11UnorderedAccessView* counter_uav{};
+    gvk::Texture2D* counter{};
+    gvk::UnorderedAccessView* counter_uav{};
     ref_texture kept_alias[std::size(da_async_verify_outputs)];
     ref_texture live_alias[std::size(da_async_verify_outputs)];
 };
@@ -254,18 +254,18 @@ bool da_async_verify_start(CRenderTarget& target, bool schedule)
             return false;
     }
 
-    D3D11_TEXTURE2D_DESC desc{};
+    gvk::Texture2DDesc desc{};
     desc.Width = 2;
     desc.Height = 1;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R32_UINT;
+    desc.Format = gvk::FORMAT_R32_UINT;
     desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_UNORDERED_ACCESS;
-    D3D11_UNORDERED_ACCESS_VIEW_DESC view{};
-    view.Format = DXGI_FORMAT_R32_UINT;
-    view.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_UNORDERED_ACCESS;
+    gvk::UnorderedAccessViewDesc view{};
+    view.Format = gvk::FORMAT_R32_UINT;
+    view.ViewDimension = gvk::UAV_DIMENSION_TEXTURE2D;
     if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &g_verify.counter)) ||
         FAILED(HW.pDevice->CreateUnorderedAccessView(g_verify.counter, &view, &g_verify.counter_uav)))
     {
@@ -300,8 +300,8 @@ void da_async_verify_report()
     {
         pcstr name = da_async_verify_outputs[r.output];
         compared[r.output] = true;
-        D3D11_MAPPED_SUBRESOURCE mapped;
-        if (FAILED(ctx->Map(r.staging, 0, D3D11_MAP_READ, 0, &mapped)))
+        gvk::MappedSubresource mapped;
+        if (FAILED(ctx->Map(r.staging, 0, gvk::MAP_READ, 0, &mapped)))
         {
             Msg("! [async] verify %s %s: the result could not be read back", stage, name);
             continue;
@@ -518,32 +518,32 @@ void da_async_verify_request()
 
 bool da_async_verify_schedule() { return g_verify.stage == DaAsyncVerify::Stage::Schedule; }
 
-ID3DTexture2D* da_async_verify_kept(pcstr name)
+gvk::Texture2D* da_async_verify_kept(pcstr name)
 {
     const DaAsyncVerify::Kept* kept = da_async_verify_find(name);
     return kept ? kept->copy : nullptr;
 }
 
-void da_async_verify_expect(pcstr name, ID3DTexture2D* live)
+void da_async_verify_expect(pcstr name, gvk::Texture2D* live)
 {
     if (da_async_verify_schedule() && live)
         g_verify.expected.emplace_back(name, live);
 }
 
-void da_async_verify_keep(CBackend& cmd_list, pcstr name, ID3DTexture2D* source)
+void da_async_verify_keep(CBackend& cmd_list, pcstr name, gvk::Texture2D* source)
 {
     if (!da_async_verify_running() || !source)
         return;
     const DaAsyncVerify::Kept* kept = da_async_verify_find(name);
     if (!kept)
     {
-        D3D11_TEXTURE2D_DESC desc;
+        gvk::Texture2DDesc desc;
         source->GetDesc(&desc);
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
         desc.CPUAccessFlags = 0;
         desc.MiscFlags = 0;
-        ID3DTexture2D* copy = nullptr;
+        gvk::Texture2D* copy = nullptr;
         if (FAILED(HW.pDevice->CreateTexture2D(&desc, nullptr, &copy)) || !copy)
         {
             Msg("! [async] verify: no copy of %s", name);
@@ -554,7 +554,7 @@ void da_async_verify_keep(CBackend& cmd_list, pcstr name, ID3DTexture2D* source)
     HW.get_context(cmd_list.context_id)->CopyResource(kept->copy, source);
 }
 
-void da_async_verify_restore(CBackend& cmd_list, pcstr name, ID3DTexture2D* target)
+void da_async_verify_restore(CBackend& cmd_list, pcstr name, gvk::Texture2D* target)
 {
     if (!da_async_verify_running() || !target)
         return;
@@ -562,7 +562,7 @@ void da_async_verify_restore(CBackend& cmd_list, pcstr name, ID3DTexture2D* targ
         HW.get_context(cmd_list.context_id)->CopyResource(target, kept->copy);
 }
 
-void da_async_verify_compare(CBackend& cmd_list, pcstr name, ID3DTexture2D* live)
+void da_async_verify_compare(CBackend& cmd_list, pcstr name, gvk::Texture2D* live)
 {
     if (!da_async_verify_running() || !live)
         return;
@@ -573,18 +573,18 @@ void da_async_verify_compare(CBackend& cmd_list, pcstr name, ID3DTexture2D* live
     if (output >= std::size(da_async_verify_outputs) || !kept || !target.s_async_compare || !g_verify.counter_uav)
         return;
 
-    D3D11_TEXTURE2D_DESC desc;
+    gvk::Texture2DDesc desc;
     live->GetDesc(&desc);
-    D3D11_TEXTURE2D_DESC staging_desc{};
+    gvk::Texture2DDesc staging_desc{};
     staging_desc.Width = 2;
     staging_desc.Height = 1;
     staging_desc.MipLevels = 1;
     staging_desc.ArraySize = 1;
-    staging_desc.Format = DXGI_FORMAT_R32_UINT;
+    staging_desc.Format = gvk::FORMAT_R32_UINT;
     staging_desc.SampleDesc.Count = 1;
-    staging_desc.Usage = D3D11_USAGE_STAGING;
-    staging_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    ID3DTexture2D* staging = nullptr;
+    staging_desc.Usage = gvk::USAGE_STAGING;
+    staging_desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+    gvk::Texture2D* staging = nullptr;
     if (FAILED(HW.pDevice->CreateTexture2D(&staging_desc, nullptr, &staging)) || !staging)
     {
         Msg("! [async] verify: no read-back texture for %s", name);
@@ -598,7 +598,7 @@ void da_async_verify_compare(CBackend& cmd_list, pcstr name, ID3DTexture2D* live
     g_verify.live_alias[output]->surface_set(live);
     // Nothing compared may still be bound for output, and the backend must bind the aliases anew.
     // The targets come back afterwards: the combine draws on into the targets it bound.
-    ID3DRenderTargetView* bound[4];
+    gvk::RenderTargetView* bound[4];
     for (u32 slot = 0; slot < 4; ++slot)
     {
         bound[slot] = cmd_list.get_RT(slot);
@@ -615,7 +615,7 @@ void da_async_verify_compare(CBackend& cmd_list, pcstr name, ID3DTexture2D* live
     UINT initial = 1;
     ctx->CSSetUnorderedAccessViews(0, 1, &g_verify.counter_uav, &initial);
     cmd_list.Compute((desc.Width + 7) / 8, (desc.Height + 7) / 8, 1);
-    ID3D11UnorderedAccessView* none = nullptr;
+    gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
     cmd_list.clear_CS_resources();
     for (u32 slot = 0; slot < 4; ++slot)

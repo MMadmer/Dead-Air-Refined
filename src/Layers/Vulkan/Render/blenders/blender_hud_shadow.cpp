@@ -17,8 +17,8 @@ void CBlender_hud_shadow::Compile(CBlender_Compile& C)
         // the shadow factor darkens exactly the sun and nothing else. Z-test stays on - the
         // quad is issued at the HUD depth limit with an inverted compare, which is what
         // restricts the pass to first-person pixels.
-        C.r_Pass("stub_notransform_t", "hud_shadow", false, TRUE, FALSE, TRUE, D3DBLEND_ZERO, D3DBLEND_SRCCOLOR);
-        C.r_CullMode(D3DCULL_NONE);
+        C.r_Pass("stub_notransform_t", "hud_shadow", false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ZERO, gvk::LEGACY_BLEND_SRCCOLOR);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.PassSET_ZB(TRUE, FALSE);
 
         C.r_dx11Texture("s_position", r2_RT_P);

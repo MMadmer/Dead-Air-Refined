@@ -22,7 +22,7 @@ class CSkeletonX
 protected:
     enum
     {
-        vertRenderFVF = D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_TEX1
+        vertRenderFVF = gvk::FVF_XYZ | gvk::FVF_NORMAL | gvk::FVF_TEX1
     };
     enum
     {

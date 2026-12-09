@@ -194,7 +194,7 @@ void dxFontRender::OnRender(CGameFont& owner)
         if (vCount)
         {
             RCache.set_Geometry(pGeom);
-            RCache.Render(D3DPT_TRIANGLELIST, vOffset, 0, vCount, 0, vCount / 2);
+            RCache.Render(gvk::PT_TRIANGLELIST, vOffset, 0, vCount, 0, vCount / 2);
         }
     }
 }

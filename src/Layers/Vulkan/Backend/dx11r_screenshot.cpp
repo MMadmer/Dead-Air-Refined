@@ -39,10 +39,10 @@ struct GamesaveGpuCapture
         _RELEASE(staging);
     }
 
-    ID3D11Texture2D* staging{};
-    ID3D11Query* ready{};
+    gvk::Texture2D* staging{};
+    gvk::Query* ready{};
     std::string name;
-    DXGI_FORMAT format{DXGI_FORMAT_UNKNOWN};
+    gvk::Format format{gvk::FORMAT_UNKNOWN};
     u32 width{};
     u32 height{};
     bool videoFrame{};
@@ -88,13 +88,13 @@ public:
         drained.wait(lock, [&] { return jobs.size() + encoding <= most; });
     }
 
-    bool enqueue_gpu_capture(ID3D11Resource* source, pcstr name, bool videoFrame = false, bool cine = false)
+    bool enqueue_gpu_capture(gvk::Resource* source, pcstr name, bool videoFrame = false, bool cine = false)
     {
-        ID3D11Texture2D* sourceTexture = nullptr;
-        if (FAILED(source->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&sourceTexture))))
+        gvk::Texture2D* sourceTexture = nullptr;
+        if (FAILED(source->QueryInterface(__uuidof(gvk::Texture2D), reinterpret_cast<void**>(&sourceTexture))))
             return false;
 
-        D3D11_TEXTURE2D_DESC sourceDescription;
+        gvk::Texture2DDesc sourceDescription;
         sourceTexture->GetDesc(&sourceDescription);
 
         auto capture = std::make_unique<GamesaveGpuCapture>();
@@ -105,31 +105,31 @@ public:
         capture->videoFrame = videoFrame;
         capture->cine = cine;
 
-        D3D11_TEXTURE2D_DESC stagingDescription = sourceDescription;
+        gvk::Texture2DDesc stagingDescription = sourceDescription;
         stagingDescription.MipLevels = 1;
         stagingDescription.ArraySize = 1;
         stagingDescription.SampleDesc.Count = 1;
         stagingDescription.SampleDesc.Quality = 0;
-        stagingDescription.Usage = D3D11_USAGE_STAGING;
+        stagingDescription.Usage = gvk::USAGE_STAGING;
         stagingDescription.BindFlags = 0;
-        stagingDescription.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        stagingDescription.CPUAccessFlags = gvk::CPU_ACCESS_READ;
         stagingDescription.MiscFlags = 0;
 
         HRESULT result = HW.pDevice->CreateTexture2D(&stagingDescription, nullptr, &capture->staging);
-        ID3D11Texture2D* resolvedTexture = nullptr;
+        gvk::Texture2D* resolvedTexture = nullptr;
         if (SUCCEEDED(result) && sourceDescription.SampleDesc.Count > 1)
         {
-            D3D11_TEXTURE2D_DESC resolvedDescription = stagingDescription;
-            resolvedDescription.Usage = D3D11_USAGE_DEFAULT;
+            gvk::Texture2DDesc resolvedDescription = stagingDescription;
+            resolvedDescription.Usage = gvk::USAGE_DEFAULT;
             resolvedDescription.CPUAccessFlags = 0;
             result = HW.pDevice->CreateTexture2D(&resolvedDescription, nullptr, &resolvedTexture);
         }
 
-        D3D11_QUERY_DESC queryDescription{D3D11_QUERY_EVENT, 0};
+        gvk::QueryDesc queryDescription{gvk::QUERY_EVENT, 0};
         if (SUCCEEDED(result))
             result = HW.pDevice->CreateQuery(&queryDescription, &capture->ready);
 
-        ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
         if (SUCCEEDED(result))
         {
             if (resolvedTexture)
@@ -155,10 +155,10 @@ public:
         if (gpuCaptures.empty())
             return;
 
-        ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
         GamesaveGpuCapture& capture = *gpuCaptures.front();
         const HRESULT state =
-            context->GetData(capture.ready, nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+            context->GetData(capture.ready, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH);
         if (state == S_FALSE)
             return;
         if (FAILED(state))
@@ -175,19 +175,19 @@ public:
         if (gpuCaptures.empty())
             return;
 
-        ID3D11DeviceContext* context = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
         context->Flush();
         while (!gpuCaptures.empty())
             complete_front_gpu_capture(context);
     }
 
 private:
-    void complete_front_gpu_capture(ID3D11DeviceContext* context)
+    void complete_front_gpu_capture(gvk::Context* context)
     {
         GamesaveGpuCapture& capture = *gpuCaptures.front();
 
-        D3D11_MAPPED_SUBRESOURCE mapped;
-        if (FAILED(context->Map(capture.staging, 0, D3D11_MAP_READ, 0, &mapped)))
+        gvk::MappedSubresource mapped;
+        if (FAILED(context->Map(capture.staging, 0, gvk::MAP_READ, 0, &mapped)))
         {
             gpuCaptures.pop_front();
             return;
@@ -277,7 +277,7 @@ private:
             return;
 
         DirectX::ScratchImage compressed;
-        if (FAILED(Compress(*resized.GetImage(0, 0, 0), DXGI_FORMAT_BC1_UNORM,
+        if (FAILED(Compress(*resized.GetImage(0, 0, 0), gvk::FORMAT_BC1_UNORM,
                 DirectX::TEX_COMPRESS_DEFAULT | DirectX::TEX_COMPRESS_PARALLEL, 0.f, compressed)))
             return;
 
@@ -347,7 +347,7 @@ GamesaveScreenshotQueue& gamesave_screenshot_queue()
 
 void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nullptr*/)
 {
-    ID3DResource* pSrcTexture;
+    gvk::Resource* pSrcTexture;
     Target->get_base_rt()->GetResource(&pSrcTexture);
 
     if (!pSrcTexture)
@@ -425,16 +425,16 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         VERIFY(name);
         strconcat(sizeof(buf), buf, name, ".tga");
 
-        ID3DTexture2D* pTex = Target->t_ss_async;
+        gvk::Texture2D* pTex = Target->t_ss_async;
         HW.get_context(CHW::IMM_CTX_ID)->CopyResource(pTex, pSrcTexture);
 
-        D3D_MAPPED_TEXTURE2D MappedData;
-        if (FAILED(HW.get_context(CHW::IMM_CTX_ID)->Map(pTex, 0, D3D_MAP_READ, 0, &MappedData)))
+        gvk::MappedSubresource MappedData;
+        if (FAILED(HW.get_context(CHW::IMM_CTX_ID)->Map(pTex, 0, gvk::MAP_READ, 0, &MappedData)))
         {
             Log("! Failed to make a screenshot: couldn't map the capture texture");
             goto _end_;
         }
-        // Mapped rows are RowPitch apart (a D3D12 readback aligns them to 256 bytes): repack them
+        // Mapped rows are RowPitch apart (a Direct3D 12 readback aligns them to 256 bytes): repack them
         // tightly for the resampler. Swap r and b, but don't kill alpha
         u32* pixels = (u32*)xr_malloc(Device.dwWidth * Device.dwHeight * 4);
         for (u32 y = 0; y < Device.dwHeight; ++y)
@@ -549,7 +549,7 @@ void CRender::VideoCaptureTick()
             nextFrameTime = video_capture_clock();
     }
 
-    ID3DResource* source;
+    gvk::Resource* source;
     Target->get_base_rt()->GetResource(&source);
     if (!source)
         return;

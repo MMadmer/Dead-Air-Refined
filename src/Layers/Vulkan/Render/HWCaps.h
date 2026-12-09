@@ -45,8 +45,8 @@ public:
     u32 iGPUNum;
 
     // device format
-    D3DFORMAT fTarget;
-    D3DFORMAT fDepth;
+    gvk::LegacyFormat fTarget;
+    gvk::LegacyFormat fDepth;
     u32 dwRefreshRate;
 
     // caps itself
@@ -68,7 +68,7 @@ public:
     BOOL bTableFog; //
 
     // some precalculated values
-    D3DSTENCILOP soDec, soInc; // best stencil OPs for shadows
+    gvk::LegacyStencilOp soDec, soInc; // best stencil OPs for shadows
     u32 dwMaxStencilValue; // maximum value the stencil buffer can hold
 
     bool hasFixedPipeline{};     // device has support for fixed pipeline

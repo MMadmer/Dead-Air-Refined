@@ -8,7 +8,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// da_fullscreen on every pass: its input layout is the FVF::F_TL quad the phases draw, and D3D11
+// da_fullscreen on every pass: its input layout is the FVF::F_TL quad the phases draw, and Direct3D 11
 // drops a draw whose layout does not match the vertex shader without a word.
 void CBlender_da_upscale::Compile(CBlender_Compile& C)
 {

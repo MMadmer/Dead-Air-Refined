@@ -13,7 +13,7 @@
 
 // The DXC service of xrD3D12 serves both native modules; Vulkan reflects the DXIL twin of every shader.
 #include "Layers/xrRenderDX12/d12_api.h"
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 #include <d3d12shader.h>
 
@@ -241,7 +241,7 @@ bool da_dxc_native_include(void* /*user*/, const char* file, std::string& text)
 }
 
 // The registers the DXIL reflection gave every resource of space 0: the layer binds the SPIR-V twin's
-// resources of the same names there, so the engine's D3D11 slots mean the same for both.
+// resources of the same names there, so the engine's Direct3D 11 slots mean the same for both.
 bool da_dxc_binding_table(const xr_vector<u8>& reflection, xr_vector<xrvk::ShaderBinding>& table)
 {
     table.clear();
@@ -306,7 +306,7 @@ bool da_dxc_spirv(const xrd3d12::ShaderCompile& base, const xr_vector<u8>& dxil,
     // The SPIR-V-only paths of the shaders (da_raw_buffer.h); the DXIL twin gives the reflection without them.
     args.push_back(L"-D");
     args.push_back(L"GRIZZLY_SPIRV=1");
-    // RWTexture2D<float> is any single-channel UAV in D3D11 (R8, R16F, R32F...): storage images take the view's
+    // RWTexture2D<float> is any single-channel UAV in Direct3D 11 (R8, R16F, R32F...): storage images take the view's
     // format. Image atomics need theirs in the shader: such a shader compiles again with the HLSL types' formats.
     args.push_back(L"-fspv-use-unknown-image-format");
     xrd3d12::ShaderCompile compile = base;
@@ -456,7 +456,7 @@ void da_dxc_selftest()
 }
 } // namespace
 
-void da_dxc_init(ID3D11Device* device)
+void da_dxc_init(gvk::Device* device)
 {
     g_dxc = DaDxcSetup{};
     const CHWNativeCaps& native = HW.native;
@@ -743,7 +743,7 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode, 
     return true;
 }
 
-bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const D3D_SHADER_MACRO* macros,
+bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gvk::ShaderMacro* macros,
     ID3DInclude* include, pcstr entry, pcstr target, xr_vector<u8>& object, xr_vector<u8>& reflection,
     xr_string& error)
 {
@@ -766,8 +766,8 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const D3
 
     // 1. FXC's preprocessor with the engine's includer and macros (dxc.md 3.3 step 1): a nested
     // include resolves from the shader root exactly as under FXC.
-    xr_vector<D3D_SHADER_MACRO> defines;
-    for (const D3D_SHADER_MACRO* macro = macros; macro && macro->Name; ++macro)
+    xr_vector<gvk::ShaderMacro> defines;
+    for (const gvk::ShaderMacro* macro = macros; macro && macro->Name; ++macro)
         defines.push_back(*macro);
     defines.push_back({"GRIZZLY_DXC", "1"});
     // What has no Vulkan equivalent (pow2 tessellation partitioning) picks its nearest under it.
@@ -778,8 +778,8 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const D3
     if (g_dxc.min16 && !g_dxc.plain)
         defines.push_back({"GRIZZLY_MIN16", "1"});
     defines.push_back({nullptr, nullptr});
-    ID3DBlob* text = nullptr;
-    ID3DBlob* messages = nullptr;
+    gvk::Blob* text = nullptr;
+    gvk::Blob* messages = nullptr;
     const HRESULT hr = D3DPreprocess(source, size, name, defines.data(), include, &text, &messages);
     if (FAILED(hr) || !text)
     {

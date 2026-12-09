@@ -166,8 +166,8 @@ struct State
 
     // The frame's pools.
     GpuBuffer counts_b, visible_b, second_b, args_b, inst_b, table_b;
-    ID3D11Buffer* indices{};
-    ID3D11UnorderedAccessView* indices_uav{};
+    gvk::Buffer* indices{};
+    gvk::UnorderedAccessView* indices_uav{};
     bool pools{};
     bool pools_failed{};
     std::atomic<u32> view_alloc{0}, draw_alloc{0}, inst_alloc{0}, table_alloc{0}, visible_alloc{0}, second_alloc{0};
@@ -182,7 +182,7 @@ struct State
 
     // Stats of the frame (CPU side) and a readback of the counters.
     std::atomic<u32> st_views{0}, st_instances{0}, st_candidates{0}, st_draws{0}, st_full{0};
-    ID3D11Buffer* staging{};
+    gvk::Buffer* staging{};
     int readback{0};
     u32 readback_frame{};
     u32 readback_views{};
@@ -221,7 +221,7 @@ bool parse_decl(const VertexElement* dcl, u32 len, u32& pos_offset, xr_vector<At
         const VertexElement& el = dcl[e];
         if (el.Stream != 0)
             continue;
-        if (el.Usage == D3DDECLUSAGE_POSITION && el.Type == D3DDECLTYPE_FLOAT3)
+        if (el.Usage == gvk::DECLUSAGE_POSITION && el.Type == gvk::DECLTYPE_FLOAT3)
         {
             pos_offset = el.Offset;
             continue;
@@ -229,38 +229,38 @@ bool parse_decl(const VertexElement* dcl, u32 len, u32& pos_offset, xr_vector<At
         AttrDecl a{el.Offset, el.Type, 0, {da_mesh::akIgnore, da_mesh::akIgnore, da_mesh::akIgnore, da_mesh::akIgnore}};
         switch (el.Type)
         {
-        case D3DDECLTYPE_FLOAT1: a.floats = 1; break;
-        case D3DDECLTYPE_FLOAT2:
-        case D3DDECLTYPE_SHORT2:
-        case D3DDECLTYPE_SHORT2N:
-        case D3DDECLTYPE_USHORT2N:
-        case D3DDECLTYPE_FLOAT16_2: a.floats = 2; break;
-        case D3DDECLTYPE_FLOAT3: a.floats = 3; break;
-        case D3DDECLTYPE_FLOAT4:
-        case D3DDECLTYPE_D3DCOLOR:
-        case D3DDECLTYPE_UBYTE4:
-        case D3DDECLTYPE_UBYTE4N:
-        case D3DDECLTYPE_SHORT4:
-        case D3DDECLTYPE_SHORT4N:
-        case D3DDECLTYPE_USHORT4N:
-        case D3DDECLTYPE_FLOAT16_4: a.floats = 4; break;
+        case gvk::DECLTYPE_FLOAT1: a.floats = 1; break;
+        case gvk::DECLTYPE_FLOAT2:
+        case gvk::DECLTYPE_SHORT2:
+        case gvk::DECLTYPE_SHORT2N:
+        case gvk::DECLTYPE_USHORT2N:
+        case gvk::DECLTYPE_FLOAT16_2: a.floats = 2; break;
+        case gvk::DECLTYPE_FLOAT3: a.floats = 3; break;
+        case gvk::DECLTYPE_FLOAT4:
+        case gvk::DECLTYPE_COLOR:
+        case gvk::DECLTYPE_UBYTE4:
+        case gvk::DECLTYPE_UBYTE4N:
+        case gvk::DECLTYPE_SHORT4:
+        case gvk::DECLTYPE_SHORT4N:
+        case gvk::DECLTYPE_USHORT4N:
+        case gvk::DECLTYPE_FLOAT16_4: a.floats = 4; break;
         default: continue;
         }
         switch (el.Usage)
         {
-        case D3DDECLUSAGE_NORMAL:
+        case gvk::DECLUSAGE_NORMAL:
             a.kinds[0] = a.kinds[1] = a.kinds[2] = da_mesh::akNormal;
             a.kinds[3] = da_mesh::akColor;
             break;
-        case D3DDECLUSAGE_TANGENT:
-        case D3DDECLUSAGE_BINORMAL: a.kinds[0] = a.kinds[1] = a.kinds[2] = da_mesh::akTangent; break;
-        case D3DDECLUSAGE_TEXCOORD:
+        case gvk::DECLUSAGE_TANGENT:
+        case gvk::DECLUSAGE_BINORMAL: a.kinds[0] = a.kinds[1] = a.kinds[2] = da_mesh::akTangent; break;
+        case gvk::DECLUSAGE_TEXCOORD:
             // A pair a set: the first two of a four-component set (the lightmap's second pair is the stock's hemi there).
             a.kinds[0] = a.kinds[1] = da_mesh::akUV;
             if (a.floats > 2)
                 a.kinds[2] = a.kinds[3] = da_mesh::akColor;
             break;
-        case D3DDECLUSAGE_COLOR: a.kinds[0] = a.kinds[1] = a.kinds[2] = a.kinds[3] = da_mesh::akColor; break;
+        case gvk::DECLUSAGE_COLOR: a.kinds[0] = a.kinds[1] = a.kinds[2] = a.kinds[3] = da_mesh::akColor; break;
         default: continue;
         }
         attrs.push_back(a);
@@ -282,20 +282,20 @@ void decode_attr(const u8* v, const AttrDecl& a, float* out)
     const u8* p = v + a.offset;
     switch (a.type)
     {
-    case D3DDECLTYPE_FLOAT1:
-    case D3DDECLTYPE_FLOAT2:
-    case D3DDECLTYPE_FLOAT3:
-    case D3DDECLTYPE_FLOAT4: std::memcpy(out, p, a.floats * 4); break;
-    case D3DDECLTYPE_D3DCOLOR:
-    case D3DDECLTYPE_UBYTE4N:
-    case D3DDECLTYPE_UBYTE4:
+    case gvk::DECLTYPE_FLOAT1:
+    case gvk::DECLTYPE_FLOAT2:
+    case gvk::DECLTYPE_FLOAT3:
+    case gvk::DECLTYPE_FLOAT4: std::memcpy(out, p, a.floats * 4); break;
+    case gvk::DECLTYPE_COLOR:
+    case gvk::DECLTYPE_UBYTE4N:
+    case gvk::DECLTYPE_UBYTE4:
         for (u32 k = 0; k < 4; ++k)
             out[k] = a.kinds[k] == da_mesh::akColor ? p[k] / 255.f : p[k] / 127.5f - 1.f;
         break;
-    case D3DDECLTYPE_SHORT2:
-    case D3DDECLTYPE_SHORT4:
-    case D3DDECLTYPE_SHORT2N:
-    case D3DDECLTYPE_SHORT4N:
+    case gvk::DECLTYPE_SHORT2:
+    case gvk::DECLTYPE_SHORT4:
+    case gvk::DECLTYPE_SHORT2N:
+    case gvk::DECLTYPE_SHORT4N:
         for (u32 k = 0; k < a.floats; ++k)
         {
             s16 s;
@@ -303,8 +303,8 @@ void decode_attr(const u8* v, const AttrDecl& a, float* out)
             out[k] = float(s);
         }
         break;
-    case D3DDECLTYPE_USHORT2N:
-    case D3DDECLTYPE_USHORT4N:
+    case gvk::DECLTYPE_USHORT2N:
+    case gvk::DECLTYPE_USHORT4N:
         for (u32 k = 0; k < a.floats; ++k)
         {
             u16 s;
@@ -312,8 +312,8 @@ void decode_attr(const u8* v, const AttrDecl& a, float* out)
             out[k] = float(s);
         }
         break;
-    case D3DDECLTYPE_FLOAT16_2:
-    case D3DDECLTYPE_FLOAT16_4:
+    case gvk::DECLTYPE_FLOAT16_2:
+    case gvk::DECLTYPE_FLOAT16_4:
         for (u32 k = 0; k < a.floats; ++k)
         {
             u16 h;
@@ -361,10 +361,10 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
     {
         const u32 count = fs->r_u32();
         out.vbs.resize(count);
-        constexpr size_t decl_bytes = (MAXD3DDECLLENGTH + 1) * sizeof(VertexElement);
+        constexpr size_t decl_bytes = (gvk::MAX_DECL_LENGTH + 1) * sizeof(VertexElement);
         for (u32 b = 0; b < count && !g.cancel; ++b)
         {
-            VertexElement dcl[MAXD3DDECLLENGTH + 1];
+            VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
             fs->r(dcl, decl_bytes);
             fs->advance(-int(decl_bytes));
             const u32 dcl_len = GetDeclLength(dcl) + 1;
@@ -709,34 +709,34 @@ bool make_pools()
     if (!make_buffer(g.counts_b, (kCountsHead + kMaxDraws) * 4, nullptr, true, true) ||
         !make_buffer(g.visible_b, kMaxVisible * 12, nullptr, true, true) ||
         !make_buffer(g.second_b, kMaxSecond * 8, nullptr, true, true) ||
-        !make_buffer(g.args_b, kArgsDraws + kMaxDraws * 20, nullptr, true, true, D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS) ||
+        !make_buffer(g.args_b, kArgsDraws + kMaxDraws * 20, nullptr, true, true, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS) ||
         !make_buffer(g.inst_b, kMaxInstances * 16, nullptr, false, true) ||
         !make_buffer(g.table_b, kMaxTable * 8, nullptr, false, true))
         return false;
     // The index pool: the draws' index buffer and the expansion's raw target.
-    D3D11_BUFFER_DESC desc{};
+    gvk::BufferDesc desc{};
     desc.ByteWidth = kPoolIndices * 2;
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_INDEX_BUFFER | D3D11_BIND_UNORDERED_ACCESS;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
+    desc.Usage = gvk::USAGE_DEFAULT;
+    desc.BindFlags = gvk::BIND_INDEX_BUFFER | gvk::BIND_UNORDERED_ACCESS;
+    desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS;
     if (FAILED(HW.pDevice->CreateBuffer(&desc, nullptr, &g.indices)))
         return false;
-    D3D11_UNORDERED_ACCESS_VIEW_DESC uav{};
-    uav.Format = DXGI_FORMAT_R32_TYPELESS;
-    uav.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+    gvk::UnorderedAccessViewDesc uav{};
+    uav.Format = gvk::FORMAT_R32_TYPELESS;
+    uav.ViewDimension = gvk::UAV_DIMENSION_BUFFER;
     uav.Buffer.NumElements = desc.ByteWidth / 4;
-    uav.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+    uav.Buffer.Flags = gvk::BUFFER_UAV_FLAG_RAW;
     if (FAILED(HW.pDevice->CreateUnorderedAccessView(g.indices, &uav, &g.indices_uav)))
         return false;
-    D3D11_BUFFER_DESC st{};
+    gvk::BufferDesc st{};
     st.ByteWidth = kCountsHead * 4;
-    st.Usage = D3D11_USAGE_STAGING;
-    st.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    st.Usage = gvk::USAGE_STAGING;
+    st.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     HW.pDevice->CreateBuffer(&st, nullptr, &g.staging);
     // A deferred context's UpdateSubresource with a box needs the driver's own command lists (or the runtime offsets the
     // source wrongly): without them the views on worker contexts keep the stock path.
-    D3D11_FEATURE_DATA_THREADING threading{};
-    if (SUCCEEDED(HW.pDevice->CheckFeatureSupport(D3D11_FEATURE_THREADING, &threading, sizeof(threading))))
+    gvk::FeatureDataThreading threading{};
+    if (SUCCEEDED(HW.pDevice->CheckFeatureSupport(gvk::FEATURE_THREADING, &threading, sizeof(threading))))
         g.driver_lists = threading.DriverCommandLists != FALSE;
     g.driver_lists = true;
     g.pools = true;
@@ -816,13 +816,13 @@ void upload()
     g.build_state = 3;
 }
 
-void update(ID3D11DeviceContext* ctx, ID3D11Buffer* buf, u32 offset, const void* data, u32 bytes)
+void update(gvk::Context* ctx, gvk::Buffer* buf, u32 offset, const void* data, u32 bytes)
 {
-    const D3D11_BOX box{offset, 0, 0, offset + bytes, 1, 1};
+    const gvk::Box box{offset, 0, 0, offset + bytes, 1, 1};
     ctx->UpdateSubresource(buf, 0, &box, data, 0, 0);
 }
 
-void barrier(ID3D11DeviceContext* ctx)
+void barrier(gvk::Context* ctx)
 {
     xrnative::UavBarrier(ctx, nullptr);
 }
@@ -857,9 +857,9 @@ void set_pass(CBackend& cmd, ref_shader& s)
     cmd.set_Constants(S.constants);
 }
 
-void clear_cs(CBackend& cmd, ID3D11DeviceContext* ctx, u32 srvs, u32 uavs)
+void clear_cs(CBackend& cmd, gvk::Context* ctx, u32 srvs, u32 uavs)
 {
-    ID3D11UnorderedAccessView* none[4]{};
+    gvk::UnorderedAccessView* none[4]{};
     const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
     ctx->CSSetUnorderedAccessViews(0, uavs, none, initial);
     for (u32 slot = 0; slot < srvs; ++slot)
@@ -1015,11 +1015,11 @@ void da_clusters_frame_begin(CBackend& cmd)
 {
     if (g.build_state != 3 || !g.pools || !g.shaders_ok)
         return;
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     if (g.readback == 2 && Device.dwFrame > g.readback_frame + 2)
     {
-        D3D11_MAPPED_SUBRESOURCE m{};
-        if (SUCCEEDED(ctx->Map(g.staging, 0, D3D11_MAP_READ, 0, &m)))
+        gvk::MappedSubresource m{};
+        if (SUCCEEDED(ctx->Map(g.staging, 0, gvk::MAP_READ, 0, &m)))
         {
             const u32* c = static_cast<const u32*>(m.pData);
             u32 kept = 0, hidden = 0;
@@ -1037,7 +1037,7 @@ void da_clusters_frame_begin(CBackend& cmd)
     // (The counters still hold the last frame's: every view of it ran before this.)
     if (g.readback == 1)
     {
-        const D3D11_BOX box{0, 0, 0, kCountsHead * 4, 1, 1};
+        const gvk::Box box{0, 0, 0, kCountsHead * 4, 1, 1};
         ctx->CopySubresourceRegion(g.staging, 0, 0, 0, 0, g.counts_b.buf, 0, &box);
         g.readback = 2;
     }
@@ -1205,7 +1205,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     g.st_draws += n_draws;
 
     CBackend& cmd = g_.cmd_list;
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     update(ctx, g.inst_b.buf, inst_first * 16, V.inst.data(), n_inst * 16);
     update(ctx, g.table_b.buf, table_first * 8, V.table.data(), n_table * 8);
 
@@ -1258,7 +1258,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
         cmd.SRVSManager.SetCSResource(1, g.inst_b.srv);
         cmd.SRVSManager.SetCSResource(2, g.table_b.srv);
-        ID3D11UnorderedAccessView* uavs[3] = {g.counts_b.uav, g.visible_b.uav, g.second_b.uav};
+        gvk::UnorderedAccessView* uavs[3] = {g.counts_b.uav, g.visible_b.uav, g.second_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 3, uavs, initial);
         cmd.Compute(gx, gy, 1);
         clear_cs(cmd, ctx, 4, 3);
@@ -1269,7 +1269,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         set_pass(cmd, g.s_args);
         cmd.set_c("da_cl_view", float(draw_first), float(n_draws), float(kPoolIndices), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), float(kArgsDraws), float(candidates), float(V.second_room));
-        ID3D11UnorderedAccessView* uavs[2] = {g.counts_b.uav, g.args_b.uav};
+        gvk::UnorderedAccessView* uavs[2] = {g.counts_b.uav, g.args_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
         cmd.Compute(1, 1, 1);
         clear_cs(cmd, ctx, 0, 2);
@@ -1334,7 +1334,7 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         return;
     V.second_done = true;
     CBackend& cmd = g_.cmd_list;
-    ID3D11DeviceContext* ctx = HW.get_context(cmd.context_id);
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
     // The pyramid of the frame's own first draws, then the clusters the last frame's pyramid hid against it.
     if (!da_hzb_build(cmd))
     {
@@ -1351,7 +1351,7 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         cmd.set_c("da_cl_view4", 0.f, 0.f, 0.f, 0.f);
         da_hzb_bind(cmd, 3, true);
         cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
-        ID3D11UnorderedAccessView* uavs[3] = {g.counts_b.uav, g.visible_b.uav, g.second_b.uav};
+        gvk::UnorderedAccessView* uavs[3] = {g.counts_b.uav, g.visible_b.uav, g.second_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 3, uavs, initial);
         cmd.ComputeIndirect(g.args_b.buf, V.slot * 32 + 16);
         clear_cs(cmd, ctx, 4, 3);
@@ -1361,7 +1361,7 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         set_pass(cmd, g.s_args);
         cmd.set_c("da_cl_view", float(V.draw_first + V.draw_count), float(V.draw_count), float(kPoolIndices), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), float(kArgsDraws), float(V.visible_room), 0.f);
-        ID3D11UnorderedAccessView* uavs[2] = {g.counts_b.uav, g.args_b.uav};
+        gvk::UnorderedAccessView* uavs[2] = {g.counts_b.uav, g.args_b.uav};
         ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
         cmd.Compute(1, 1, 1);
         clear_cs(cmd, ctx, 0, 2);

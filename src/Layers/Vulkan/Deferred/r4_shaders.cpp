@@ -11,19 +11,19 @@ namespace xray::render::RENDER_NAMESPACE
 {
 void CRender::addShaderOption(const char* name, const char* value)
 {
-    D3D_SHADER_MACRO macro = {name, value};
+    gvk::ShaderMacro macro = {name, value};
     m_ShaderOptions.push_back(macro);
 }
 
 // The shader's reflection: R5 and R6 through xrD3D12 (DXBC, DXIL and the Vulkan container's DXIL twin alike,
-// D3D12 interfaces), R4 D3DReflect.
-static HRESULT reflect_shader(const void* data, size_t size, ID3DShaderReflection** reflection)
+// Direct3D 12 interfaces), R4 D3DReflect.
+static HRESULT reflect_shader(const void* data, size_t size, ID3D12ShaderReflection** reflection)
 {
     return xrnative::Reflect(data, size, IID_ID3DShaderReflection, reinterpret_cast<void**>(reflection));
 }
 
 template <typename T>
-static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, ID3DShaderReflection* reflection,
+static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, ID3D12ShaderReflection* reflection,
     LPCSTR const file_name, T*& result, bool const dx9compatibility, bool const dxil)
 {
     HRESULT _hr = ShaderTypeTraits<T>::CreateHWShader(buffer, buffer_size, result->sh);
@@ -60,7 +60,7 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
     const void* reflection_data, size_t reflection_size, LPCSTR const file_name, void*& result, bool const disasm,
     bool const dx9compatibility, bool const dxil)
 {
-    ID3DShaderReflection* reflection = nullptr;
+    ID3D12ShaderReflection* reflection = nullptr;
     const HRESULT reflected = reflection_data ? reflect_shader(reflection_data, reflection_size, &reflection) :
                                                 reflect_shader(buffer, buffer_size, &reflection);
     if (FAILED(reflected) || !reflection)
@@ -91,7 +91,7 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
             const void* signature_source = buffer;
             size_t signature_size = buffer_size;
             xrnative::ShaderBytecode(signature_source, signature_size);
-            ID3DBlob* pSignatureBlob;
+            gvk::Blob* pSignatureBlob;
             CHK_DX(D3DGetInputSignatureBlob(signature_source, signature_size, &pSignatureBlob));
             VERIFY(pSignatureBlob);
 
@@ -104,15 +104,15 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
             if (svs_result->signature)
             {
                 bool position_only = true;
-                D3D_SHADER_DESC shader_desc{};
+                D3D12_SHADER_DESC shader_desc{};
                 if (SUCCEEDED(reflection->GetDesc(&shader_desc)))
                 {
                     for (UINT i = 0; i < shader_desc.InputParameters && position_only; ++i)
                     {
-                        D3D_SIGNATURE_PARAMETER_DESC param{};
+                        D3D12_SIGNATURE_PARAMETER_DESC param{};
                         if (FAILED(reflection->GetInputParameterDesc(i, &param)) || !param.SemanticName)
                             continue;
-                        if (param.SystemValueType != D3D_NAME_UNDEFINED)
+                        if (param.SystemValueType != gvk::NAME_UNDEFINED)
                             continue;
                         if (xr_stricmp(param.SemanticName, "POSITION") != 0)
                             position_only = false;
@@ -191,13 +191,13 @@ public:
 
         *ppData = data;
         *pBytes = UINT(size);
-        return D3D_OK;
+        return gvk::OK;
     }
     HRESULT __stdcall Close(LPCVOID pData)
     {
         auto mutableData = const_cast<LPVOID>(pData);
         xr_free(mutableData);
-        return D3D_OK;
+        return gvk::OK;
     }
 };
 
@@ -238,10 +238,10 @@ public:
 class shader_options_holder
 {
     size_t pos{};
-    D3D_SHADER_MACRO m_options[128];
+    gvk::ShaderMacro m_options[128];
 
 public:
-    void add(const xr_vector<D3D_SHADER_MACRO>& macros)
+    void add(const xr_vector<gvk::ShaderMacro>& macros)
     {
         for (auto macro : macros)
         {
@@ -261,7 +261,7 @@ public:
         m_options[pos] = { nullptr, nullptr };
     }
 
-    D3D_SHADER_MACRO* data() { return m_options; }
+    gvk::ShaderMacro* data() { return m_options; }
 };
 
 // The release's own copy of the cache (gamedata\shaders_cache_pack in the mod's archive, a QA sweep of the presets on
@@ -283,7 +283,7 @@ constexpr char k_native_cache_root[] = "r6_spirv";
 // An engine shader through DXC with its r5_dxil cache (dxc.md 3.3, 3.5); on Vulkan a container of DXIL and
 // SPIR-V in r6_spirv.
 static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader* fs, u32 fileCrc, pcstr entry,
-    pcstr target, const D3D_SHADER_MACRO* options, bool disasm, void*& result)
+    pcstr target, const gvk::ShaderMacro* options, bool disasm, void*& result)
 {
     // The name the layer reports refused pipelines by, the cache file and its copy in the release's pack.
     string_path shader_name, cache_file, pack_file;
@@ -320,7 +320,7 @@ static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader*
     {
         da_dxc_note_refusal(cache_file, fileCrc);
         Msg("! [dxc] %s: %s", shader_name, error.c_str());
-        for (const D3D_SHADER_MACRO* m = options; m && m->Name; ++m)
+        for (const gvk::ShaderMacro* m = options; m && m->Name; ++m)
             Msg("!   with define: %s=%s", m->Name, m->Definition ? m->Definition : "");
         return E_FAIL;
     }
@@ -577,7 +577,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     appendShaderOption(o.dx11_sm4_1, "SM_4_1", "1");
 
     // Shader Model 5.0
-    appendShaderOption(HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0, "SM_5", "1");
+    appendShaderOption(HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0, "SM_5", "1");
 
     // Double precision
     appendShaderOption(HW.DoublePrecisionFloatShaderOps, "DOUBLE_PRECISION", "1");
@@ -657,7 +657,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         sh_name.append(static_cast<u32>(0)); // DX10_1_NATIVE off
     }
 
-    // D3D12 cannot view a slice past the first of the sun cascade array as a Texture2D, so the
+    // Direct3D 12 cannot view a slice past the first of the sun cascade array as a Texture2D, so the
     // shaders read s_smap as an array (shadow.h). Every R5 and R6 shader has it (one array view
     // binds on Vulkan as well): the cache directory below tells the permutations apart.
     options.add("SMAP_ARRAY", "1");
@@ -672,9 +672,9 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     strncpy_s(extension, pTarget, 2);
 
     pcstr renderer;
-    if (HW.FeatureLevel >= D3D_FEATURE_LEVEL_11_0)
+    if (HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0)
         renderer = "r4" DELIMITER;
-    else if (HW.FeatureLevel >= D3D_FEATURE_LEVEL_10_0)
+    else if (HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_0)
         renderer = "r3" DELIMITER;
     else
     {

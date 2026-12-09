@@ -15,8 +15,8 @@ class CBackend;
 // (liquid and passable), bit 18 road (asphalt / gravel / concrete, rails excluded).
 struct DaGroundCdb
 {
-    ID3D11ShaderResourceView* verts = nullptr;
-    ID3D11ShaderResourceView* tris = nullptr;
+    gvk::ShaderResourceView* verts = nullptr;
+    gvk::ShaderResourceView* tris = nullptr;
     u32 tri_count = 0;
     Fbox bounds{};
 };
@@ -32,7 +32,7 @@ void da_ground_frame_prepare(CBackend& cmd_list);
 bool da_ground_cdb(DaGroundCdb& out);
 // The near Htop window (world y of the topmost non-passable surface, R32F, toroidal), never null while a
 // level is loaded; uv = frac(world.xz * xf.xy + xf.zw).
-ID3D11ShaderResourceView* da_ground_top_srv();
+gvk::ShaderResourceView* da_ground_top_srv();
 Fvector4 da_ground_top_xf();
 
 // ---- additions of the snow stage (da_ground.cpp) ------------------------------------------------------
@@ -43,7 +43,7 @@ Fvector4 da_ground_top_xf();
 // metre from it; -1 - taper under a water surface); z = the shelter of a cover; w = the opened Htop itself. Htop is $user$da_ground_top. The waterline's continuous quantities are $user$da_ground_shore
 // (RGBA32F, toroidal): x the opened solid surface under the water too, y the highest water surface within 8 texels
 // (-10000: none), z how far inside that reach the texel lies (1 up to half of it, 0 at its end).
-ID3D11ShaderResourceView* da_ground_base_srv();
+gvk::ShaderResourceView* da_ground_base_srv();
 // QA: the window's texels along a line, read back on the next frame (r__snow_window_probe x z dx dz count).
 void da_ground_window_probe(pcstr args);
 // Constants of the window for the snow shaders: win = (centre x, centre z, half-size the window holds

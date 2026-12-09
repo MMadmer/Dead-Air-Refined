@@ -17,9 +17,9 @@ public:
     void UnmapConstants();
 
     //	Set appropriate state. The fastest method. Prefer this code.
-    void SetRasterizerState(ID3DRasterizerState* pRState);
-    void SetDepthStencilState(ID3DDepthStencilState* pDSState);
-    void SetBlendState(ID3DBlendState* pBlendState);
+    void SetRasterizerState(gvk::RasterizerState* pRState);
+    void SetDepthStencilState(gvk::DepthStencilState* pDSState);
+    void SetBlendState(gvk::BlendState* pBlendState);
     void SetStencilRef(u32 uiStencilRef);
     void SetAlphaRef(u32 uiAlphaRef);
 
@@ -62,9 +62,9 @@ private:
 
 private:
     //	All states are supposed to live along all application lifetime
-    ID3DRasterizerState* m_pRState; //	Weak link
-    ID3DDepthStencilState* m_pDepthStencilState; //	Weak link
-    ID3DBlendState* m_pBlendState; //	Weak link
+    gvk::RasterizerState* m_pRState; //	Weak link
+    gvk::DepthStencilState* m_pDepthStencilState; //	Weak link
+    gvk::BlendState* m_pBlendState; //	Weak link
 
     u32 m_uiStencilRef;
     u32 m_uiAlphaRef;
@@ -91,9 +91,9 @@ private:
 
     //	Cached state descriptions
     //	Valid only if *Valid flag is set
-    D3D_RASTERIZER_DESC m_RDesc;
-    D3D_DEPTH_STENCIL_DESC m_DSDesc;
-    D3D_BLEND_DESC m_BDesc;
+    gvk::RasterizerDesc m_RDesc;
+    gvk::DepthStencilDesc m_DSDesc;
+    gvk::BlendDesc m_BDesc;
 
     bool m_bOverrideScissoring;
     BOOL m_bOverrideScissoringValue;

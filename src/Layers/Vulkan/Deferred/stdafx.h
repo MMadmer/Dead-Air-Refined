@@ -39,6 +39,7 @@
 #endif
 
 #include <tracy/TracyD3D11.hpp>
+#include "Layers/Vulkan/Core/gvk_alias.h"
 
 #define R_GL 0
 #define R_R1 1
@@ -71,10 +72,10 @@ namespace xray::render::RENDER_NAMESPACE
 {
 IC void jitter(CBlender_Compile& C)
 {
-    //	C.r_Sampler	("jitter0",	JITTER(0), true, D3DTADDRESS_WRAP, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
-    //	C.r_Sampler	("jitter1",	JITTER(1), true, D3DTADDRESS_WRAP, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
-    //	C.r_Sampler	("jitter2",	JITTER(2), true, D3DTADDRESS_WRAP, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
-    //	C.r_Sampler	("jitter3",	JITTER(3), true, D3DTADDRESS_WRAP, D3DTEXF_POINT, D3DTEXF_NONE, D3DTEXF_POINT);
+    //	C.r_Sampler	("jitter0",	JITTER(0), true, gvk::TADDRESS_WRAP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
+    //	C.r_Sampler	("jitter1",	JITTER(1), true, gvk::TADDRESS_WRAP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
+    //	C.r_Sampler	("jitter2",	JITTER(2), true, gvk::TADDRESS_WRAP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
+    //	C.r_Sampler	("jitter3",	JITTER(3), true, gvk::TADDRESS_WRAP, gvk::TEXF_POINT, gvk::TEXF_NONE, gvk::TEXF_POINT);
     C.r_dx11Texture("jitter0", JITTER(0));
     C.r_dx11Texture("jitter1", JITTER(1));
     C.r_dx11Texture("jitter2", JITTER(2));

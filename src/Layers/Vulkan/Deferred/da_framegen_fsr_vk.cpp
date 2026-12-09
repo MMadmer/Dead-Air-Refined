@@ -249,16 +249,16 @@ fsr_vk_swapchain_provider g_fsr_vk_swapchain;
 // The format of the back buffer the hudless copy is made of (the layer's GetBuffer(0)).
 VkFormat fsr_fg_backbuffer_format()
 {
-    DXGI_SWAP_CHAIN_DESC desc{};
+    gvk::SwapChainDesc desc{};
     if (!HW.m_pSwapChain || FAILED(HW.m_pSwapChain->GetDesc(&desc)))
         return VK_FORMAT_R8G8B8A8_UNORM;
     switch (desc.BufferDesc.Format)
     {
-    case DXGI_FORMAT_B8G8R8A8_UNORM: return VK_FORMAT_B8G8R8A8_UNORM;
-    case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB: return VK_FORMAT_B8G8R8A8_SRGB;
-    case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB: return VK_FORMAT_R8G8B8A8_SRGB;
-    case DXGI_FORMAT_R10G10B10A2_UNORM: return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
-    case DXGI_FORMAT_R16G16B16A16_FLOAT: return VK_FORMAT_R16G16B16A16_SFLOAT;
+    case gvk::FORMAT_B8G8R8A8_UNORM: return VK_FORMAT_B8G8R8A8_UNORM;
+    case gvk::FORMAT_B8G8R8A8_UNORM_SRGB: return VK_FORMAT_B8G8R8A8_SRGB;
+    case gvk::FORMAT_R8G8B8A8_UNORM_SRGB: return VK_FORMAT_R8G8B8A8_SRGB;
+    case gvk::FORMAT_R10G10B10A2_UNORM: return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+    case gvk::FORMAT_R16G16B16A16_FLOAT: return VK_FORMAT_R16G16B16A16_SFLOAT;
     default: return VK_FORMAT_R8G8B8A8_UNORM;
     }
 }
@@ -423,7 +423,7 @@ public:
             ffx->Dispatch(swapchain, &wait.header);
         }
         // Recorded and in-flight work still references the context's resources.
-        if (ID3D11DeviceContext* imm = HW.get_context(CHW::IMM_CTX_ID))
+        if (gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID))
             xrvk::Flush(imm, true);
         if (ffx)
         {
@@ -462,7 +462,7 @@ public:
 
         // The inputs read by compute in SHADER_READ_ONLY_OPTIMAL; the hudless copy stays there until the
         // generation reads it inside Present.
-        ID3D11DeviceContext* imm = HW.get_context(CHW::IMM_CTX_ID);
+        gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         xrvk::NativeImage depth, velocity, hudless;
         if (!xrvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
             !xrvk::PrepareNativeImage(imm, frame.velocity, false, velocity) ||

@@ -29,15 +29,15 @@ public:
 
     void SetColor(SimulatorStates& container, u32 S, u32 A1, u32 OP, u32 A2)
     {
-        Set(container, S, D3DTSS_COLOROP, OP);
+        Set(container, S, gvk::TSS_COLOROP, OP);
         switch (OP)
         {
-        case D3DTOP_DISABLE: break;
-        case D3DTOP_SELECTARG1: Set(container, S, D3DTSS_COLORARG1, A1); break;
-        case D3DTOP_SELECTARG2: Set(container, S, D3DTSS_COLORARG2, A2); break;
+        case gvk::TOP_DISABLE: break;
+        case gvk::TOP_SELECTARG1: Set(container, S, gvk::TSS_COLORARG1, A1); break;
+        case gvk::TOP_SELECTARG2: Set(container, S, gvk::TSS_COLORARG2, A2); break;
         default:
-            Set(container, S, D3DTSS_COLORARG1, A1);
-            Set(container, S, D3DTSS_COLORARG2, A2);
+            Set(container, S, gvk::TSS_COLORARG1, A1);
+            Set(container, S, gvk::TSS_COLORARG2, A2);
             break;
         }
     }
@@ -45,20 +45,20 @@ public:
     void SetColor3(SimulatorStates& container, u32 S, u32 A1, u32 OP, u32 A2, u32 A3)
     {
         SetColor(container, S, A1, OP, A2);
-        Set(container, S, D3DTSS_COLORARG0, A3);
+        Set(container, S, gvk::TSS_COLORARG0, A3);
     }
 
     void SetAlpha(SimulatorStates& container, u32 S, u32 A1, u32 OP, u32 A2)
     {
-        Set(container, S, D3DTSS_ALPHAOP, OP);
+        Set(container, S, gvk::TSS_ALPHAOP, OP);
         switch (OP)
         {
-        case D3DTOP_DISABLE: break;
-        case D3DTOP_SELECTARG1: Set(container, S, D3DTSS_ALPHAARG1, A1); break;
-        case D3DTOP_SELECTARG2: Set(container, S, D3DTSS_ALPHAARG2, A2); break;
+        case gvk::TOP_DISABLE: break;
+        case gvk::TOP_SELECTARG1: Set(container, S, gvk::TSS_ALPHAARG1, A1); break;
+        case gvk::TOP_SELECTARG2: Set(container, S, gvk::TSS_ALPHAARG2, A2); break;
         default:
-            Set(container, S, D3DTSS_ALPHAARG1, A1);
-            Set(container, S, D3DTSS_ALPHAARG2, A2);
+            Set(container, S, gvk::TSS_ALPHAARG1, A1);
+            Set(container, S, gvk::TSS_ALPHAARG2, A2);
             break;
         }
     }
@@ -66,7 +66,7 @@ public:
     void SetAlpha3(SimulatorStates& container, u32 S, u32 A1, u32 OP, u32 A2, u32 A3)
     {
         SetAlpha(container, S, A1, OP, A2);
-        Set(container, S, D3DTSS_ALPHAARG0, A3);
+        Set(container, S, gvk::TSS_ALPHAARG0, A3);
     }
 };
 

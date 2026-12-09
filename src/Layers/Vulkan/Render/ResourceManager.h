@@ -167,16 +167,16 @@ public:
     R_constant_table* _CreateConstantTable(R_constant_table& C);
     void _DeleteConstantTable(const R_constant_table* C);
 
-    dx11ConstantBuffer* _CreateConstantBuffer(u32 context_id, ID3DShaderReflectionConstantBuffer* pTable);
+    dx11ConstantBuffer* _CreateConstantBuffer(u32 context_id, ID3D12ShaderReflectionConstantBuffer* pTable);
     void _DeleteConstantBuffer(u32 context_id, const dx11ConstantBuffer* pBuffer);
 
-    SInputSignature* _CreateInputSignature(ID3DBlob* pBlob);
+    SInputSignature* _CreateInputSignature(gvk::Blob* pBlob);
     void _DeleteInputSignature(const SInputSignature* pSignature);
 
-    CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, D3DFORMAT f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});
+    CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});
     void _DeleteRT(const CRT* RT);
 
-//	DX10 cut CRTC*							_CreateRTC			(LPCSTR Name, u32 size,	D3DFORMAT f);
+//	DX10 cut CRTC*							_CreateRTC			(LPCSTR Name, u32 size,	gvk::LegacyFormat f);
 //	DX10 cut void							_DeleteRTC			(const CRTC*	RT	);
 
 

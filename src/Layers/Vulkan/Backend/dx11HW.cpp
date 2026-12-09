@@ -10,7 +10,7 @@
 #include <SDL_syswm.h>
 #include <d3d11sdklayers.h>
 
-#include "Layers/xrRenderVK/vk_api.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_xess.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_native_caps.h"
@@ -21,12 +21,12 @@ extern ENGINE_API int g_pause_in_background;
 
 // Diagnostics (-dxdebug): validator message queue of the debug-layer device. Drained into
 // the engine log once per frame from the renderer, so live pipeline errors are named.
-static ID3D11InfoQueue* s_dx11_info_queue = nullptr;
+static gvk::InfoQueue* s_dx11_info_queue = nullptr;
 
-void dx11_debug_bind_info_queue(ID3D11Device* device)
+void dx11_debug_bind_info_queue(gvk::Device* device)
 {
     if (device)
-        device->QueryInterface(__uuidof(ID3D11InfoQueue), reinterpret_cast<void**>(&s_dx11_info_queue));
+        device->QueryInterface(__uuidof(gvk::InfoQueue), reinterpret_cast<void**>(&s_dx11_info_queue));
     if (s_dx11_info_queue)
         Msg("* -dxdebug: D3D11 debug layer active, validator messages will be logged");
 }
@@ -54,7 +54,7 @@ void dx11_debug_drain_messages(pcstr tag)
         SIZE_T length = 0;
         if (FAILED(s_dx11_info_queue->GetMessage(i, nullptr, &length)) || !length)
             continue;
-        auto* message = static_cast<D3D11_MESSAGE*>(xr_malloc(length));
+        auto* message = static_cast<gvk::Message*>(xr_malloc(length));
         if (SUCCEEDED(s_dx11_info_queue->GetMessage(i, message, &length)))
         {
             bool found = false;
@@ -185,7 +185,7 @@ void CHW::CreateD3D()
     // Минимально поддерживаемая версия Windows => Windows Vista SP2 или Windows 7.
     const auto createDXGIFactory = static_cast<decltype(&CreateDXGIFactory1)>(hDXGI->GetProcAddress("CreateDXGIFactory1"));
     if (createDXGIFactory)
-        createDXGIFactory(__uuidof(IDXGIFactory1), (void**)(&m_pFactory));
+        createDXGIFactory(__uuidof(gvk::Factory), (void**)(&m_pFactory));
 
     if (m_pFactory)
         m_pFactory->EnumAdapters1(0, &m_pAdapter);
@@ -214,10 +214,10 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     if (!Valid)
         return;
 
-    m_DriverType = Caps.bForceGPU_REF ? D3D_DRIVER_TYPE_REFERENCE : D3D_DRIVER_TYPE_HARDWARE;
+    m_DriverType = Caps.bForceGPU_REF ? gvk::DRIVER_TYPE_REFERENCE : gvk::DRIVER_TYPE_HARDWARE;
 
     // Display the name of video board
-    DXGI_ADAPTER_DESC1 Desc{};
+    gvk::AdapterDesc Desc{};
     if (FAILED(m_pAdapter->GetDesc1(&Desc)))
         Msg("! [%s] failed to retrieve adapter description", __FUNCTION__);
     //  Warning: Desc.Description is wide string
@@ -231,7 +231,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     if (ThisInstanceIsGlobal())
         da_streamline_init(m_pAdapter);
 
-    // Vulkan through xrVulkan: the device comes back behind the D3D11 interfaces like the DX12 one.
+    // Vulkan through xrVulkan: the device comes back behind the Direct3D 11 interfaces like the DX12 one.
     // -vkdebug: validation layer (needs the Vulkan SDK), -vksync: synchronization validation as well,
     // -vkstats: the layer's work counters, -vklabels: debug labels for capture tools.
     HRESULT R;
@@ -274,11 +274,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     if (SUCCEEDED(R))
     {
 
-        pContext->QueryInterface(__uuidof(ID3D11DeviceContext1), reinterpret_cast<void**>(&pContext1));
-#ifdef HAS_DX11_3
-        pDevice->QueryInterface(__uuidof(ID3D11Device3), reinterpret_cast<void**>(&pDevice3));
-#endif
-        if (FeatureLevel >= D3D_FEATURE_LEVEL_11_0)
+        if (FeatureLevel >= gvk::FEATURE_LEVEL_11_0)
         {
             D3DCompile = &::D3DCompile;
             ComputeShadersSupported = true;
@@ -295,16 +291,16 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
                 D3DCompile = &::D3DCompile;
             }
 
-            D3D11_FEATURE_DATA_D3D10_X_HARDWARE_OPTIONS data;
-            pDevice->CheckFeatureSupport(D3D11_FEATURE_D3D10_X_HARDWARE_OPTIONS,
+            gvk::FeatureDataHardwareOptions data;
+            pDevice->CheckFeatureSupport(gvk::FEATURE_HARDWARE_OPTIONS,
                 &data, sizeof(data));
             ComputeShadersSupported = data.ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x;
         }
-        D3D11_FEATURE_DATA_D3D11_OPTIONS options;
-        pDevice->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS, &options, sizeof(options));
+        gvk::FeatureDataOptions options;
+        pDevice->CheckFeatureSupport(gvk::FEATURE_OPTIONS, &options, sizeof(options));
 
-        D3D11_FEATURE_DATA_DOUBLES doubles;
-        pDevice->CheckFeatureSupport(D3D11_FEATURE_DOUBLES, &doubles, sizeof(doubles));
+        gvk::FeatureDataDoubles doubles;
+        pDevice->CheckFeatureSupport(gvk::FEATURE_DOUBLES, &doubles, sizeof(doubles));
 
         DoublePrecisionFloatShaderOps = doubles.DoublePrecisionFloatShaderOps;
         SAD4ShaderInstructions = options.SAD4ShaderInstructions;
@@ -385,13 +381,13 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     }
 
     // Select depth-stencil format
-    constexpr DXGI_FORMAT formats[] =
+    constexpr gvk::Format formats[] =
     {
-        //DXGI_FORMAT_D32_FLOAT_S8X24_UINT,
-        DXGI_FORMAT_D24_UNORM_S8_UINT,
+        //gvk::FORMAT_D32_FLOAT_S8X24_UINT,
+        gvk::FORMAT_D24_UNORM_S8_UINT,
     };
-    const DXGI_FORMAT selectedFormat = SelectFormat(D3D_FORMAT_SUPPORT_DEPTH_STENCIL, formats);
-    if (selectedFormat == DXGI_FORMAT_UNKNOWN)
+    const gvk::Format selectedFormat = SelectFormat(gvk::FORMAT_SUPPORT_DEPTH_STENCIL, formats);
+    if (selectedFormat == gvk::FORMAT_UNKNOWN)
     {
         Valid = false;
         if (!ThisInstanceIsGlobal())
@@ -409,73 +405,11 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     string256 adapterName{};
     WideCharToMultiByte(CP_ACP, 0, Desc.Description, -1, adapterName, std::size(adapterName), nullptr, nullptr);
     LARGE_INTEGER driverVersion{};
-    m_pAdapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &driverVersion);
+    m_pAdapter->CheckInterfaceSupport(__uuidof(gvk::SystemDevice), &driverVersion);
     CrashReporter::SetGpuInfo(adapterName, Desc.VendorId, Desc.DeviceId,
         Desc.DedicatedVideoMemory, Desc.SharedSystemMemory, FeatureLevel, driverVersion.QuadPart);
 }
 
-bool CHW::CreateSwapChain(HWND hwnd)
-{
-    ZoneScoped;
-
-    // Set up the presentation parameters
-    DXGI_SWAP_CHAIN_DESC& sd = m_ChainDesc;
-    ZeroMemory(&sd, sizeof(sd));
-
-    // Back buffer
-    sd.BufferDesc.Width = Device.dwWidth;
-    sd.BufferDesc.Height = Device.dwHeight;
-
-    //  TODO: DX11: implement dynamic format selection
-    constexpr DXGI_FORMAT formats[] =
-    {
-        //DXGI_FORMAT_R16G16B16A16_FLOAT, // Do we even need this?
-        //DXGI_FORMAT_R10G10B10A2_UNORM, // D3DX11SaveTextureToMemory fails on this format
-        DXGI_FORMAT_R8G8B8A8_UNORM,
-    };
-
-    // Select back-buffer format
-    sd.BufferDesc.Format = SelectFormat(D3D_FORMAT_SUPPORT_DISPLAY, formats);
-    Caps.fTarget = dx11TextureUtils::ConvertTextureFormat(sd.BufferDesc.Format);
-
-    // Buffering
-    BackBufferCount = 1;
-    sd.BufferCount = BackBufferCount;
-    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-
-    // Multisample
-    sd.SampleDesc.Count = 1;
-    sd.SampleDesc.Quality = 0;
-
-    // Windoze
-    /* XXX:
-       Probably the reason of weird tearing
-       glitches reported by Shoker in windowed
-       mode with VSync enabled.
-       XXX: Fix this windoze stuff!!!
-    */
-    sd.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
-
-    sd.OutputWindow = hwnd;
-
-    // Windowed in every window mode (CreateSwapChain2).
-    sd.Windowed = TRUE;
-
-    //  Additional set up
-    sd.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
-
-    const auto hr = m_pFactory->CreateSwapChain(pDevice, &sd, &m_pSwapChain);
-    if (FAILED(hr))
-        return false;
-
-    // sd already describes what was asked for, so a failed refresh is not fatal here.
-    UpdateChainDesc();
-    return true;
-}
-
-// m_ChainDesc drives every later fullscreen decision (OnAppActivate, OnAppDeactivate, teardown),
-// so it has to mirror the swap chain rather than the request that was made of it: DXGI is free to
-// refuse exclusive fullscreen, and it silently leaves it when the display mode changes underneath.
 bool CHW::UpdateChainDesc()
 {
     if (!m_pSwapChain || FAILED(m_pSwapChain->GetDesc(&m_ChainDesc)))
@@ -499,54 +433,54 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     ZoneScoped;
 
 #ifdef HAS_DX11_2
-    IDXGIFactory2* pFactory2{};
-    m_pAdapter->GetParent(__uuidof(IDXGIFactory2), (void**)&pFactory2);
+    gvk::Factory* pFactory2{};
+    m_pAdapter->GetParent(__uuidof(gvk::Factory), (void**)&pFactory2);
     if (!pFactory2)
         return false;
 
     // Set up the presentation parameters
-    DXGI_SWAP_CHAIN_DESC1 desc{};
+    gvk::SwapChainDesc1 desc{};
 
     // Back buffer
     desc.Width = Device.dwWidth;
     desc.Height = Device.dwHeight;
 
-    constexpr DXGI_FORMAT formats[] =
+    constexpr gvk::Format formats[] =
     {
-        //DXGI_FORMAT_R16G16B16A16_FLOAT,
-        //DXGI_FORMAT_R10G10B10A2_UNORM,
-        DXGI_FORMAT_R8G8B8A8_UNORM,
+        //gvk::FORMAT_R16G16B16A16_FLOAT,
+        //gvk::FORMAT_R10G10B10A2_UNORM,
+        gvk::FORMAT_R8G8B8A8_UNORM,
     };
 
     // Select back-buffer format
-    desc.Format = SelectFormat(D3D11_FORMAT_SUPPORT_DISPLAY, formats);
+    desc.Format = SelectFormat(gvk::FORMAT_SUPPORT_DISPLAY, formats);
     Caps.fTarget = dx11TextureUtils::ConvertTextureFormat(desc.Format);
 
     // Buffering. Only buffer 0 is ever rendered into; the flip model needs a second one to hand
     // to the display while the game draws, and DXGI rotates them internally.
     BackBufferCount = 1;
-    desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    desc.BufferUsage = gvk::USAGE_RENDER_TARGET_OUTPUT;
 
     // Multisample
     desc.SampleDesc.Count = 1;
     desc.SampleDesc.Quality = 0;
 
-    desc.Scaling = DXGI_SCALING_STRETCH;
+    desc.Scaling = gvk::SCALING_STRETCH;
 
     // Fullscreen belongs to SDL (CRenderDevice::UpdateWindowProps): the window takes the output in the chosen
     // display mode and the chain stays windowed, which Windows 10 presents by independent flip as it would an
     // exclusive one. DXGI's exclusive mode fought SDL over the display mode, dropped out on every focus change and,
     // on DirectX 12 and Vulkan (whose chains are flip chains whatever they are asked), had every reset rebuild the
     // chain without its frame generation: players saw no working fullscreen.
-    DXGI_SWAP_CHAIN_FULLSCREEN_DESC fulldesc{};
+    gvk::SwapChainFullscreenDesc fulldesc{};
     fulldesc.Windowed = TRUE;
 
     // Copy-based chain: the shape every release before the flip model shipped with, and the
     // fallback whenever a flip chain cannot be created. These must be set unconditionally -
     // leaving BufferCount at zero makes creation fail outright.
-    desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+    desc.SwapEffect = gvk::SWAP_EFFECT_DISCARD;
     desc.BufferCount = 1;
-    desc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+    desc.Flags = gvk::SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
 
     // Flip presentation lets the game drive the display directly instead of routing every
     // windowed frame through the desktop compositor. That is what makes variable refresh work in
@@ -567,12 +501,12 @@ bool CHW::CreateSwapChain2(HWND hwnd)
 #ifdef HAS_DXGI1_5
         // Tearing support doubles as the "this is a modern DXGI" probe, and the flag is what
         // allows an uncapped frame to reach the panel without waiting for the next refresh.
-        IDXGIFactory5* pFactory5{};
-        if (SUCCEEDED(pFactory2->QueryInterface(__uuidof(IDXGIFactory5), (void**)&pFactory5)))
+        gvk::Factory* pFactory5{};
+        if (SUCCEEDED(pFactory2->QueryInterface(__uuidof(gvk::Factory), (void**)&pFactory5)))
         {
             BOOL allowTearing = FALSE;
             if (SUCCEEDED(pFactory5->CheckFeatureSupport(
-                DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing))))
+                gvk::FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing))))
                 m_tearingSupported = allowTearing != FALSE;
             _RELEASE(pFactory5);
         }
@@ -580,16 +514,16 @@ bool CHW::CreateSwapChain2(HWND hwnd)
         // Three buffers: with two, a vsync'd frame slower than the refresh waits a whole refresh for the
         // buffer the display still shows. Paced on the frame latency object, so the third one never queues
         // more than the frame rate allows (present_pacing.h).
-        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        desc.SwapEffect = gvk::SWAP_EFFECT_FLIP_DISCARD;
         desc.BufferCount = 3;
 #ifdef HAS_DXGI1_5
         if (m_tearingSupported)
-            desc.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+            desc.Flags |= gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING;
 #endif
     }
 
-    IDXGISwapChain1* swapchain{};
-    // A VkSwapchainKHR of the window behind IDXGISwapChain1 (flip semantics, three images).
+    gvk::SwapChain* swapchain{};
+    // A VkSwapchainKHR of the window behind gvk::SwapChain (flip semantics, three images).
     HRESULT result = xrvk::CreateSwapChainForHwnd(pDevice, pFactory2, hwnd, &desc,
         fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
 
@@ -599,9 +533,9 @@ bool CHW::CreateSwapChain2(HWND hwnd)
         // dropping to the legacy DXGI 1.1 path.
         flipModel = false;
         m_tearingSupported = false;
-        desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+        desc.SwapEffect = gvk::SWAP_EFFECT_DISCARD;
         desc.BufferCount = 1;
-        desc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
+        desc.Flags = gvk::SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
         result = xrvk::CreateSwapChainForHwnd(pDevice, pFactory2, hwnd, &desc,
             fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
     }
@@ -621,15 +555,12 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     {
     }
 
-    m_pSwapChain->QueryInterface(__uuidof(IDXGISwapChain2), reinterpret_cast<void**>(&m_pSwapChain2));
-
     if (ThisInstanceIsGlobal())
         Msg("* Presentation: %s%s%s", flipModel ? "flip" : "copy (legacy)",
             m_tearingSupported ? ", tearing allowed" : "", m_pacer.Attached() ? ", vsync paced" : "");
 
     if (!UpdateChainDesc())
     {
-        _RELEASE(m_pSwapChain2);
         _RELEASE(m_pSwapChain);
         return false;
     }
@@ -673,25 +604,18 @@ void CHW::DestroyDevice()
         m_pSwapChain->SetFullscreenState(FALSE, NULL);
     m_pacer.Detach();
     m_adaptiveClock.Reset();
-#ifdef HAS_DX11_2
-    _RELEASE(m_pSwapChain2);
-#endif
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
 
     if (profiler_ctx)
         TracyD3D11Destroy(profiler_ctx);
 
-    _RELEASE(pContext1);
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)
     {
         _SHOW_REF("refCount:pContext", d3d_contexts_pool[id]);
         _RELEASE(d3d_contexts_pool[id]);
     }
 
-#ifdef HAS_DX11_3
-    _RELEASE(pDevice3);
-#endif
     _SHOW_REF("refCount:pDevice:", pDevice);
     _RELEASE(pDevice);
     DestroyD3D();
@@ -708,7 +632,7 @@ void CHW::Reset()
     SetBackgroundPreviewEnabled(false);
     ReleaseBackgroundPreviewResources();
 
-    DXGI_SWAP_CHAIN_DESC& cd = m_ChainDesc;
+    gvk::SwapChainDesc& cd = m_ChainDesc;
     // The chain is windowed in every window mode (CreateSwapChain2); one left exclusive by an earlier build or a
     // driver is taken out of it below.
     constexpr bool bWindowed = true;
@@ -733,13 +657,13 @@ void CHW::Reset()
     if (m_tearingSupported)
     {
         if (bWindowed)
-            cd.Flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+            cd.Flags |= gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING;
         else
-            cd.Flags &= ~UINT(DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING);
+            cd.Flags &= ~UINT(gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING);
     }
 #endif
 
-    DXGI_MODE_DESC& desc = m_ChainDesc.BufferDesc;
+    gvk::ModeDesc& desc = m_ChainDesc.BufferDesc;
     desc.Width = Device.dwWidth;
     desc.Height = Device.dwHeight;
 
@@ -755,7 +679,7 @@ void CHW::SetPrimaryAttributes(u32& /*windowFlags*/)
 
 }
 
-bool CHW::CheckFormatSupport(const DXGI_FORMAT format, const u32 feature) const
+bool CHW::CheckFormatSupport(const gvk::Format format, const u32 feature) const
 {
     u32 supports;
 
@@ -768,20 +692,20 @@ bool CHW::CheckFormatSupport(const DXGI_FORMAT format, const u32 feature) const
     return false;
 }
 
-DXGI_FORMAT CHW::SelectFormat(D3D_FORMAT_SUPPORT feature, const DXGI_FORMAT formats[], size_t count) const
+gvk::Format CHW::SelectFormat(gvk::FormatSupport feature, const gvk::Format formats[], size_t count) const
 {
     for (size_t i = 0; i < count; ++i)
         if (CheckFormatSupport(formats[i], feature))
             return formats[i];
 
-    return DXGI_FORMAT_UNKNOWN;
+    return gvk::FORMAT_UNKNOWN;
 }
 
 bool CHW::UsingFlipPresentationModel() const
 {
-    return m_ChainDesc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL
+    return m_ChainDesc.SwapEffect == gvk::SWAP_EFFECT_FLIP_SEQUENTIAL
 #ifdef HAS_DXGI1_4
-        || m_ChainDesc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD
+        || m_ChainDesc.SwapEffect == gvk::SWAP_EFFECT_FLIP_DISCARD
 #endif
     ;
 }
@@ -846,23 +770,23 @@ void CHW::Present()
     UINT presentFlags = 0;
 #ifdef HAS_DXGI1_5
     if (!bUseVSync && m_tearingSupported && m_ChainDesc.Windowed)
-        presentFlags |= DXGI_PRESENT_ALLOW_TEARING;
+        presentFlags |= gvk::PRESENT_ALLOW_TEARING;
 #endif
 
     m_pacer.BeforePresent(bUseVSync);
 
     switch (m_pSwapChain->Present(bUseVSync ? 1 : 0, presentFlags))
     {
-    case DXGI_STATUS_OCCLUDED:
+    case gvk::STATUS_OCCLUDED:
         if (g_pause_in_background)
             presentTestState = PresentTestState::Occluded;
         break;
 
-    case DXGI_ERROR_DEVICE_RESET:
+    case gvk::ERR_DEVICE_RESET:
         presentTestState = PresentTestState::DeviceReset;
         break;
 
-    case DXGI_ERROR_DEVICE_REMOVED:
+    case gvk::ERR_DEVICE_REMOVED:
         presentTestState = PresentTestState::DeviceRemoved;
         break;
     }
@@ -892,12 +816,12 @@ DeviceState CHW::GetDeviceState()
         pcstr description;
         switch (reason)
         {
-        case DXGI_ERROR_DEVICE_HUNG: description = "the GPU stopped responding to commands"; break;
-        case DXGI_ERROR_DEVICE_RESET: description = "the GPU was reset"; break;
-        case DXGI_ERROR_DRIVER_INTERNAL_ERROR: description = "an internal graphics driver error"; break;
-        case DXGI_ERROR_INVALID_CALL: description = "an invalid rendering command"; break;
+        case gvk::ERR_DEVICE_HUNG: description = "the GPU stopped responding to commands"; break;
+        case gvk::ERR_DEVICE_RESET: description = "the GPU was reset"; break;
+        case gvk::ERR_DRIVER_INTERNAL_ERROR: description = "an internal graphics driver error"; break;
+        case gvk::ERR_INVALID_CALL: description = "an invalid rendering command"; break;
         case E_OUTOFMEMORY: description = "the graphics driver ran out of memory"; break;
-        case DXGI_ERROR_DEVICE_REMOVED: description = "the device was removed"; break;
+        case gvk::ERR_DEVICE_REMOVED: description = "the device was removed"; break;
         default: description = "an unknown reason"; break;
         }
         FATAL_F("Rendering device lost: %s (DXGI reason 0x%08X).\n"
@@ -915,21 +839,21 @@ DeviceState CHW::GetDeviceState()
             return DeviceState::Normal;
         }
 
-        switch (m_pSwapChain->Present(0, DXGI_PRESENT_TEST))
+        switch (m_pSwapChain->Present(0, gvk::PRESENT_TEST))
         {
         case S_OK:
             presentTestState = PresentTestState::None;
             break;
 
-        case DXGI_STATUS_OCCLUDED:
+        case gvk::STATUS_OCCLUDED:
             // Do not render until we become visible again
             return DeviceState::Lost;
 
-        case DXGI_ERROR_DEVICE_RESET:
+        case gvk::ERR_DEVICE_RESET:
             presentTestState = PresentTestState::DeviceReset;
             return DeviceState::NeedReset;
 
-        case DXGI_ERROR_DEVICE_REMOVED:
+        case gvk::ERR_DEVICE_REMOVED:
             // Reported by the latched path above on the next poll, which names the real DXGI
             // reason. Returning Normal here would have sent the frame loop on to render against
             // a device that is already gone.
@@ -1040,16 +964,16 @@ void CHW::UpdateBackgroundPreview()
     if (!enabled)
         return;
 
-    ID3D11DeviceContext* context = get_context(CHW::IMM_CTX_ID);
+    gvk::Context* context = get_context(CHW::IMM_CTX_ID);
     if (backgroundPreviewCopyPending)
     {
         // Never stall the render thread for a taskbar preview readback.
         const HRESULT copyState = context->GetData(
-            backgroundPreviewReady, nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH);
+            backgroundPreviewReady, nullptr, 0, gvk::ASYNC_GETDATA_DONOTFLUSH);
         if (copyState == S_OK)
         {
-            D3D11_MAPPED_SUBRESOURCE mapped{};
-            if (SUCCEEDED(context->Map(backgroundPreviewStaging, 0, D3D11_MAP_READ, 0, &mapped)))
+            gvk::MappedSubresource mapped{};
+            if (SUCCEEDED(context->Map(backgroundPreviewStaging, 0, gvk::MAP_READ, 0, &mapped)))
             {
                 auto* destination = static_cast<u8*>(backgroundPreviewBits);
                 for (u32 row = 0; row < backgroundPreviewHeight; ++row)
@@ -1058,8 +982,8 @@ void CHW::UpdateBackgroundPreview()
                     auto* target = destination + row * backgroundPreviewWidth * 4;
                     for (u32 column = 0; column < backgroundPreviewWidth; ++column)
                     {
-                        if (backgroundPreviewFormat == DXGI_FORMAT_R8G8B8A8_UNORM ||
-                            backgroundPreviewFormat == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)
+                        if (backgroundPreviewFormat == gvk::FORMAT_R8G8B8A8_UNORM ||
+                            backgroundPreviewFormat == gvk::FORMAT_R8G8B8A8_UNORM_SRGB)
                         {
                             target[0] = source[2];
                             target[1] = source[1];
@@ -1090,9 +1014,9 @@ void CHW::UpdateBackgroundPreview()
         now - backgroundPreviewLastCapture < 33)
         return;
 
-    ID3D11Texture2D* backBuffer{};
+    gvk::Texture2D* backBuffer{};
     if (FAILED(m_pSwapChain->GetBuffer(
-            CurrentBackBuffer, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&backBuffer))))
+            CurrentBackBuffer, __uuidof(gvk::Texture2D), reinterpret_cast<void**>(&backBuffer))))
         return;
 
     if (EnsureBackgroundPreviewResources(backBuffer))
@@ -1125,14 +1049,14 @@ void CHW::SetBackgroundPreviewEnabled(const bool enabled)
         ReleaseBackgroundPreviewResources();
 }
 
-bool CHW::EnsureBackgroundPreviewResources(ID3D11Texture2D* source)
+bool CHW::EnsureBackgroundPreviewResources(gvk::Texture2D* source)
 {
-    D3D11_TEXTURE2D_DESC sourceDescription{};
+    gvk::Texture2DDesc sourceDescription{};
     source->GetDesc(&sourceDescription);
-    const bool supportedFormat = sourceDescription.Format == DXGI_FORMAT_R8G8B8A8_UNORM ||
-        sourceDescription.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ||
-        sourceDescription.Format == DXGI_FORMAT_B8G8R8A8_UNORM ||
-        sourceDescription.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+    const bool supportedFormat = sourceDescription.Format == gvk::FORMAT_R8G8B8A8_UNORM ||
+        sourceDescription.Format == gvk::FORMAT_R8G8B8A8_UNORM_SRGB ||
+        sourceDescription.Format == gvk::FORMAT_B8G8R8A8_UNORM ||
+        sourceDescription.Format == gvk::FORMAT_B8G8R8A8_UNORM_SRGB;
     if (!supportedFormat)
         return false;
 
@@ -1143,19 +1067,19 @@ bool CHW::EnsureBackgroundPreviewResources(ID3D11Texture2D* source)
 
     ReleaseBackgroundPreviewResources();
 
-    D3D11_TEXTURE2D_DESC stagingDescription = sourceDescription;
+    gvk::Texture2DDesc stagingDescription = sourceDescription;
     stagingDescription.MipLevels = 1;
     stagingDescription.ArraySize = 1;
     stagingDescription.SampleDesc.Count = 1;
     stagingDescription.SampleDesc.Quality = 0;
-    stagingDescription.Usage = D3D11_USAGE_STAGING;
+    stagingDescription.Usage = gvk::USAGE_STAGING;
     stagingDescription.BindFlags = 0;
-    stagingDescription.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    stagingDescription.CPUAccessFlags = gvk::CPU_ACCESS_READ;
     stagingDescription.MiscFlags = 0;
     if (FAILED(pDevice->CreateTexture2D(&stagingDescription, nullptr, &backgroundPreviewStaging)))
         return false;
 
-    D3D11_QUERY_DESC queryDescription{D3D11_QUERY_EVENT, 0};
+    gvk::QueryDesc queryDescription{gvk::QUERY_EVENT, 0};
     if (FAILED(pDevice->CreateQuery(&queryDescription, &backgroundPreviewReady)))
     {
         ReleaseBackgroundPreviewResources();
@@ -1192,7 +1116,7 @@ void CHW::ReleaseBackgroundPreviewResources()
         DeleteObject(backgroundPreviewBitmap);
     backgroundPreviewBitmap = nullptr;
     backgroundPreviewBits = nullptr;
-    backgroundPreviewFormat = DXGI_FORMAT_UNKNOWN;
+    backgroundPreviewFormat = gvk::FORMAT_UNKNOWN;
     backgroundPreviewWidth = 0;
     backgroundPreviewHeight = 0;
     backgroundPreviewLastCapture = 0;

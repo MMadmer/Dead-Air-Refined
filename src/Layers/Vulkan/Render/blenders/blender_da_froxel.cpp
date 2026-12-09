@@ -30,7 +30,7 @@ void CBlender_da_froxel::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case 2:
-        C.r_Pass("da_fullscreen", "da_froxel_apply", FALSE, FALSE, FALSE, TRUE, D3DBLEND_ONE, D3DBLEND_ONE);
+        C.r_Pass("da_fullscreen", "da_froxel_apply", FALSE, FALSE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
         C.r_dx11Texture("s_position", r2_RT_P);
         C.r_dx11Texture("s_froxel_int", da_froxel_int_rt);
         C.r_dx11Sampler("smp_nofilter");

@@ -1,8 +1,8 @@
 #pragma once
 
-// 128x128 blue-noise tile for the GTAO jitter, DXGI_FORMAT_R8G8_UNORM.
+// 128x128 blue-noise tile for the GTAO jitter, gvk::FORMAT_R8G8_UNORM.
 // Extracted from IX-Ray's gamedata/textures/shaders/blue_noise_3x3.dds
-// (128x128x32 volume, D3DFMT_A8R8G8B8; the GTAO shader reads slice 0 and
+// (128x128x32 volume, gvk::FMT_A8R8G8B8; the GTAO shader reads slice 0 and
 // only the .xy channels - R goes to the slice-angle jitter, G to the step
 // jitter). Row-major, two bytes per texel: R, G.
 

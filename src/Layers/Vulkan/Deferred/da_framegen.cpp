@@ -286,7 +286,7 @@ void da_framegen_frame()
     if (!fg.initialised || !target)
         return;
 
-    ID3DBaseTexture* velocity = target->t_velocity ? target->t_velocity->surface_get() : nullptr;
+    gvk::Resource* velocity = target->t_velocity ? target->t_velocity->surface_get() : nullptr;
     if (!velocity || !da_fg_can_generate() || !target->rt_Render_Depth || !target->rt_Render_Depth->pSurface)
     {
         _RELEASE(velocity);
@@ -299,7 +299,7 @@ void da_framegen_frame()
     // The hudless frame: the back buffer before the UI goes on it. The back buffer may not stay
     // bound while it is the source of the copy.
     target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, nullptr, nullptr, nullptr,
-        static_cast<ID3DDepthStencilView*>(nullptr));
+        static_cast<gvk::DepthStencilView*>(nullptr));
     HW.get_context(CHW::IMM_CTX_ID)->CopyResource(fg.hudless->pSurface, target->rt_Base[HW.CurrentBackBuffer]->pSurface);
 
     FrameGenFrame frame;

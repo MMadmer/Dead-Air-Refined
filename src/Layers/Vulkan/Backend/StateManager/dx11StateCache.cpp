@@ -3,9 +3,9 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-dx11StateCache<ID3DRasterizerState, D3D_RASTERIZER_DESC> RSManager;
-dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC> DSSManager;
-dx11StateCache<ID3DBlendState, D3D_BLEND_DESC> BSManager;
+dx11StateCache<gvk::RasterizerState, gvk::RasterizerDesc> RSManager;
+dx11StateCache<gvk::DepthStencilState, gvk::DepthStencilDesc> DSSManager;
+dx11StateCache<gvk::BlendState, gvk::BlendDesc> BSManager;
 
 template <class IDeviceState, class StateDecs>
 dx11StateCache<IDeviceState, StateDecs>::dx11StateCache()
@@ -44,8 +44,8 @@ void dx11StateCache<IDeviceState, StateDecs>::ClearStateArray()
 }
 
 template <>
-void dx11StateCache<ID3DRasterizerState, D3D_RASTERIZER_DESC>::CreateState(
-    D3D_RASTERIZER_DESC desc, ID3DRasterizerState** ppIState)
+void dx11StateCache<gvk::RasterizerState, gvk::RasterizerDesc>::CreateState(
+    gvk::RasterizerDesc desc, gvk::RasterizerState** ppIState)
 {
     CHK_DX(HW.pDevice->CreateRasterizerState(&desc, ppIState));
 
@@ -56,8 +56,8 @@ void dx11StateCache<ID3DRasterizerState, D3D_RASTERIZER_DESC>::CreateState(
 }
 
 template <>
-void dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC>::CreateState(
-    D3D_DEPTH_STENCIL_DESC desc, ID3DDepthStencilState** ppIState)
+void dx11StateCache<gvk::DepthStencilState, gvk::DepthStencilDesc>::CreateState(
+    gvk::DepthStencilDesc desc, gvk::DepthStencilState** ppIState)
 {
     CHK_DX(HW.pDevice->CreateDepthStencilState(&desc, ppIState));
 
@@ -68,7 +68,7 @@ void dx11StateCache<ID3DDepthStencilState, D3D_DEPTH_STENCIL_DESC>::CreateState(
 }
 
 template <>
-void dx11StateCache<ID3DBlendState, D3D_BLEND_DESC>::CreateState(D3D_BLEND_DESC desc, ID3DBlendState** ppIState)
+void dx11StateCache<gvk::BlendState, gvk::BlendDesc>::CreateState(gvk::BlendDesc desc, gvk::BlendState** ppIState)
 {
     CHK_DX(HW.pDevice->CreateBlendState(&desc, ppIState));
 
@@ -81,11 +81,11 @@ void dx11StateCache<ID3DBlendState, D3D_BLEND_DESC>::CreateState(D3D_BLEND_DESC 
 /*
 template <>
 void
-dx11StateCache<ID3DxxRasterizerState, D3D_RASTERIZER_DESC>
-::ResetDescription( D3D_RASTERIZER_DESC &desc )
+dx11StateCache<gvk::RasterizerState, gvk::RasterizerDesc>
+::ResetDescription( gvk::RasterizerDesc &desc )
 {
     ZeroMemory(&desc, sizeof(desc));
-    desc.FillMode = D3D_FILL_SOLID;
+    desc.FillMode = gvk::FILL_SOLID;
     desc.CullMode = D3Dxx_CULL_BACK;
     desc.FrontCounterClockwise = FALSE;
     desc.DepthBias = 0;
@@ -99,12 +99,12 @@ dx11StateCache<ID3DxxRasterizerState, D3D_RASTERIZER_DESC>
 
 template <>
 void
-dx11StateCache<ID3DxxDepthStencilState, D3D_DEPTH_STENCIL_DESC>
-::ResetDescription( D3D_DEPTH_STENCIL_DESC &desc )
+dx11StateCache<gvk::DepthStencilState, gvk::DepthStencilDesc>
+::ResetDescription( gvk::DepthStencilDesc &desc )
 {
     ZeroMemory(&desc, sizeof(desc));
     desc.DepthEnable = TRUE;
-    desc.DepthWriteMask = D3D_DEPTH_WRITE_MASK_ALL;
+    desc.DepthWriteMask = gvk::DEPTH_WRITE_MASK_ALL;
     desc.DepthFunc = D3Dxx_COMPARISON_LESS;
     desc.StencilEnable = TRUE;
     desc.StencilReadMask = 0xFF;
@@ -123,8 +123,8 @@ dx11StateCache<ID3DxxDepthStencilState, D3D_DEPTH_STENCIL_DESC>
 
 template <>
 void
-dx11StateCache< ID3DxxBlendState , D3D_BLEND_DESC >
-::ResetDescription( D3D_BLEND_DESC &desc )
+dx11StateCache< gvk::BlendState , gvk::BlendDesc >
+::ResetDescription( gvk::BlendDesc &desc )
 {
     ZeroMemory(&desc, sizeof(desc));
 
