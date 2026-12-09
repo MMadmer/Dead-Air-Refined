@@ -452,5 +452,14 @@ ranked; the architect fixes them and proves each with a targeted check. No secon
 | S1 shader front | done | (with the fork) | `pack_convert --check-only`: 782 shaders, 0 unexplained; `--prove-all`: 2,466 resources, 0 differ |
 | Speed design | done | (with the fork) | `PERF_DESIGN.md` |
 | F1 the fork | done | (with the fork) | gate 5 PASS against three references of the build before it; the frozen renderers' units unchanged |
-| A1 | handed out |  |  |
-| S2, I2, M1, E1, P1-P4, B1, B2, C1 | waiting |  |  |
+| A1 stage 1: the rename | done | 2f09a4297 | gate 5 PASS; names gate: interface 976 -> 72, d3d 2239 -> 536 |
+| S2 shaders into the tree | done | c6af68920 | offline: 484 shaders, constant tables, resources and bindings identical; gate 3 clean |
+| I2 images, M1 math and NVAPI | done | 7ab7d866e | gate 5 PASS; the load log has no texture or shader failure |
+| A1 stages 2-4: own types, no DXGI, file names | handed out |  |  |
+| E1, P1-P4, B1, B2, C1 | waiting |  |  |
+
+The order changed on 2026-12-09: S2, I2 and M1 ran before A1's stages 2-4, on the alias names of
+stage 1, so that the project's own types replace the aliases in a tree that no longer needs
+DirectXTex, the Direct3D reflection or DirectXMath, and no temporary bridge between the two type
+sets is written. Baseline of gate 6 (2026-12-09, ray traced occlusion off on both): DirectX 11
+36.0 FPS, Vulkan 34.7 FPS (-3.6 %); the goal is 43.2.
