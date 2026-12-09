@@ -14,6 +14,8 @@
 #include "Include/xrRender/xrRender.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrEngine/da_loading_presenter.h"
+#include "Layers/Vulkan/Core/gvk_loading.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -79,6 +81,8 @@ public:
 #endif
         xrRender_initconsole();
         CrashReporter::SetGpuMemoryProvider(&vulkan_gpu_memory);
+        // the loading screen on a thread and a device of its own, as the DirectX renderers show it
+        da_loading_presenter_register(&gvk::MakeLoadingBackend);
     }
 
     void ClearEnv() override

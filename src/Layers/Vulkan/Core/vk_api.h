@@ -160,6 +160,10 @@ void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
 // Creates and destroys a throw-away instance and device; `reason` gets a short text when it cannot.
 bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize);
 
+// The deviceUUID of the physical device the last CreateDevice chose; false before any. The loading screen's
+// presenter (gvk_loading.cpp) makes a device of its own on the same adapter.
+bool ChosenDeviceUuid(uint8_t uuid[16]);
+
 // True for objects created by this library.
 bool IsLayerDevice(gvk::Device* device);
 

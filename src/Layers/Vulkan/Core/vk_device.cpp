@@ -413,7 +413,29 @@ VkPhysicalDevice PickPhysicalDevice(VkInstance instance, const LUID& luid)
     }
     return discrete ? discrete : any;
 }
+
+std::mutex g_chosenLock;
+uint8_t g_chosenUuid[VK_UUID_SIZE]{};
+bool g_chosen = false;
+
+void NoteChosenDevice(VkPhysicalDevice physical)
+{
+    VkPhysicalDeviceIDProperties id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
+    VkPhysicalDeviceProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &id};
+    g_vk.vkGetPhysicalDeviceProperties2(physical, &props);
+    std::lock_guard lock(g_chosenLock);
+    std::memcpy(g_chosenUuid, id.deviceUUID, VK_UUID_SIZE);
+    g_chosen = true;
+}
 } // namespace
+
+bool ChosenDeviceUuid(uint8_t uuid[16])
+{
+    std::lock_guard lock(g_chosenLock);
+    if (g_chosen)
+        std::memcpy(uuid, g_chosenUuid, VK_UUID_SIZE);
+    return g_chosen;
+}
 
 // ============================================================================================
 // gvk::Object
@@ -1285,6 +1307,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         Log("! no Vulkan 1.3 device");
         return gvk::ERR_UNSUPPORTED;
     }
+    NoteChosenDevice(physical);
     ExtensionList ext;
     {
         u32 count = 0;

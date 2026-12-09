@@ -5,6 +5,10 @@
 com src/Layers/Vulkan/Shader/gvk_shader_compile.cpp
 include src/Layers/Vulkan/Shader/gvk_shader_compile.cpp
 header src/Layers/Vulkan/Shader/gvk_shader_compile.cpp
+com src/Layers/Vulkan/Core/gvk_loading.cpp
+wic src/Layers/Vulkan/Core/gvk_loading.cpp
+include src/Layers/Vulkan/Core/gvk_loading.cpp
+header src/Layers/Vulkan/Core/gvk_loading.cpp
 
 # File formats the renderer reads name their numbers by the SDK that defined them: the DXGI_FORMAT values of a
 # DDS file's DX10 header, the Direct3D 9 formats of old DDS files and the system-value numbers of a shader
