@@ -17,7 +17,6 @@
 #if defined(XR_PLATFORM_WINDOWS)
 #include <bcrypt.h>
 #include <dbghelp.h>
-#include <dxgi1_4.h>
 #include <intrin.h>
 #include <tlhelp32.h>
 
@@ -1593,67 +1592,19 @@ xr_string cpu_name()
     return result.substr(first, last - first + 1);
 }
 
+// The active renderer's provider (SetGpuMemoryProvider): read here, set once the renderer started.
+std::atomic<CrashGpuMemoryProvider> gpu_memory_provider{};
+
 void query_gpu_memory(const RuntimeContext& context, SystemSnapshot& snapshot)
 {
-    HMODULE dxgi = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!dxgi)
+    const CrashGpuMemoryProvider provider = gpu_memory_provider.load(std::memory_order_acquire);
+    CrashGpuMemory figures;
+    if (!provider || !provider(context.gpuVendorId, context.gpuDeviceId, figures))
         return;
-
-    using CreateFactoryFunction = HRESULT(WINAPI*)(REFIID, void**);
-    const auto createFactory =
-        reinterpret_cast<CreateFactoryFunction>(GetProcAddress(dxgi, "CreateDXGIFactory1"));
-    if (!createFactory)
-    {
-        FreeLibrary(dxgi);
-        return;
-    }
-
-    IDXGIFactory1* factory = nullptr;
-    if (FAILED(createFactory(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory))))
-    {
-        FreeLibrary(dxgi);
-        return;
-    }
-
-    for (UINT index = 0;; ++index)
-    {
-        IDXGIAdapter1* adapter = nullptr;
-        if (factory->EnumAdapters1(index, &adapter) == DXGI_ERROR_NOT_FOUND)
-            break;
-        if (!adapter)
-            continue;
-
-        DXGI_ADAPTER_DESC1 description{};
-        const bool matched = SUCCEEDED(adapter->GetDesc1(&description)) &&
-            (!context.gpuVendorId ||
-                (description.VendorId == context.gpuVendorId && description.DeviceId == context.gpuDeviceId));
-        if (matched)
-        {
-            IDXGIAdapter3* adapter3 = nullptr;
-            if (SUCCEEDED(adapter->QueryInterface(__uuidof(IDXGIAdapter3), reinterpret_cast<void**>(&adapter3))))
-            {
-                DXGI_QUERY_VIDEO_MEMORY_INFO local{};
-                DXGI_QUERY_VIDEO_MEMORY_INFO nonLocal{};
-                if (SUCCEEDED(adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &local)))
-                {
-                    snapshot.gpuLocalBudget = local.Budget;
-                    snapshot.gpuLocalUsage = local.CurrentUsage;
-                }
-                if (SUCCEEDED(adapter3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL, &nonLocal)))
-                {
-                    snapshot.gpuNonLocalBudget = nonLocal.Budget;
-                    snapshot.gpuNonLocalUsage = nonLocal.CurrentUsage;
-                }
-                adapter3->Release();
-            }
-            adapter->Release();
-            break;
-        }
-        adapter->Release();
-    }
-
-    factory->Release();
-    FreeLibrary(dxgi);
+    snapshot.gpuLocalBudget = figures.localBudget;
+    snapshot.gpuLocalUsage = figures.localUsage;
+    snapshot.gpuNonLocalBudget = figures.nonLocalBudget;
+    snapshot.gpuNonLocalUsage = figures.nonLocalUsage;
 }
 
 SystemSnapshot capture_system_snapshot(const RuntimeContext& context)
@@ -2452,6 +2403,11 @@ void CrashReporter::SetRenderer(pcstr renderer)
     });
 }
 
+void CrashReporter::SetGpuMemoryProvider(CrashGpuMemoryProvider provider)
+{
+    gpu_memory_provider.store(provider, std::memory_order_release);
+}
+
 void CrashReporter::SetGpuInfo(pcstr name, u32 vendorId, u32 deviceId, u64 dedicatedBytes, u64 sharedBytes,
     u32 featureLevel, u64 driverVersion)
 {
@@ -2631,6 +2587,7 @@ bool CrashReporter::MarkCrashReportHandled(pcstr reportPath)
 void CrashReporter::Initialize() {}
 void CrashReporter::OnFilesystemInitialized() {}
 void CrashReporter::SetRenderer(pcstr) {}
+void CrashReporter::SetGpuMemoryProvider(CrashGpuMemoryProvider) {}
 void CrashReporter::SetGpuInfo(pcstr, u32, u32, u64, u64, u32, u64) {}
 void CrashReporter::SetLocation(pcstr) {}
 void CrashReporter::BeginOperation(pcstr) {}

@@ -331,4 +331,53 @@ bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage)
     }
     return budget != 0;
 }
+
+namespace
+{
+// The last figures NoteVideoMemory read: plain atomics, so a crashed process reads them with no lock and no call.
+std::atomic<u64> s_memory[4]{}; // local budget, local usage, non-local budget, non-local usage
+std::atomic<u32> s_memoryVendor{}, s_memoryDevice{};
+std::atomic<u64> s_memoryNoted{}; // GetTickCount64 of the last reading, 0 before the first
+} // namespace
+
+void NoteVideoMemory(gvk::Device* device)
+{
+    if (!IsLayerDevice(device))
+        return;
+    // Once a second: the call asks the driver, and the figures only feed a report.
+    const u64 now = GetTickCount64();
+    const u64 noted = s_memoryNoted.load(std::memory_order_relaxed);
+    if (noted && now - noted < 1000)
+        return;
+    Device* d = Device::From(device);
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT budgets{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
+    VkPhysicalDeviceMemoryProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2};
+    if (d->caps.memoryBudget)
+        props.pNext = &budgets;
+    g_vk.vkGetPhysicalDeviceMemoryProperties2(d->physical, &props);
+    u64 figures[4]{};
+    for (u32 i = 0; i < props.memoryProperties.memoryHeapCount; ++i)
+    {
+        const bool local = props.memoryProperties.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT;
+        figures[local ? 0 : 2] += d->caps.memoryBudget ? budgets.heapBudget[i] : props.memoryProperties.memoryHeaps[i].size;
+        figures[local ? 1 : 3] += d->caps.memoryBudget ? budgets.heapUsage[i] : 0;
+    }
+    for (u32 i = 0; i < 4; ++i)
+        s_memory[i].store(figures[i], std::memory_order_relaxed);
+    s_memoryVendor.store(d->props.vendorID, std::memory_order_relaxed);
+    s_memoryDevice.store(d->props.deviceID, std::memory_order_relaxed);
+    s_memoryNoted.store(now, std::memory_order_release);
+}
+
+bool NotedVideoMemory(UINT vendorId, UINT deviceId, UINT64 figures[4])
+{
+    if (!s_memoryNoted.load(std::memory_order_acquire))
+        return false;
+    if (vendorId && (vendorId != s_memoryVendor.load(std::memory_order_relaxed) ||
+            deviceId != s_memoryDevice.load(std::memory_order_relaxed)))
+        return false;
+    for (u32 i = 0; i < 4; ++i)
+        figures[i] = s_memory[i].load(std::memory_order_relaxed);
+    return true;
+}
 } // namespace gvk::impl

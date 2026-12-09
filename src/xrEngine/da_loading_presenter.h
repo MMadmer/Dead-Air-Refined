@@ -68,3 +68,26 @@ ENGINE_API void da_loading_presenter_hide();
 ENGINE_API bool da_loading_presenter_shown();
 // The application's end: the thread and its device go.
 void da_loading_presenter_shutdown();
+
+// What draws the screen: a backend of the active renderer's, with a thread, a device and a window of its own over the
+// game's. The engine keeps the interface above and names no graphics interface; the renderer registers its backend when
+// its mode is set up. Without one the game draws the loading screen itself between its steps.
+class XR_NOVTABLE DaLoadingBackend
+{
+public:
+    virtual ~DaLoadingBackend() = default;
+    // The thread and its device for the game's window; false where none can be had.
+    virtual bool start(void* gameWindow) = 0;
+    virtual void stop() = 0;
+    // The layers; the first publish of a loading shows the window. captureDir: where loading_screen_capture's frames
+    // go, null while none are asked for.
+    virtual void publish(const DaLoadingScene& scene, pcstr captureDir) = 0;
+    virtual void progress(float progress) = 0;
+    virtual void hide() = 0;
+    virtual bool shown() = 0;
+};
+
+using DaLoadingBackendFactory = DaLoadingBackend* (*)();
+ENGINE_API void da_loading_presenter_register(DaLoadingBackendFactory factory);
+// The music's volume a video of the screen plays at, 0..1.
+ENGINE_API float da_loading_presenter_volume();

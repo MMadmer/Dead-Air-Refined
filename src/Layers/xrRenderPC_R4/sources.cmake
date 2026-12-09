@@ -8,6 +8,8 @@ set(XRAY_RENDER_R4_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/../xrRenderDX11/3DFluid/dx113DFluidRenderer.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../xrRenderDX11/3DFluid/dx113DFluidVolume.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../xrRenderDX11/Blender_Recorder_R3.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/../xrRenderDX11/da_directx_engine.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/../xrRenderDX11/da_loading_d3d11.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../xrRenderDX11/dx11r_screenshot.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../xrRenderDX11/StateManager/dx11StateCache.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/../xrRender/blenders/Blender_BmmD_deferred.cpp"

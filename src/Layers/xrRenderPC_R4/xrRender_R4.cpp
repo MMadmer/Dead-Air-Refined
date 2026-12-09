@@ -4,6 +4,7 @@
 #include "Layers/xrRender/dxUIRender.h"
 #include "Layers/xrRender/dxDebugRender.h"
 #include "Layers/xrRender/D3DUtils.h"
+#include "Layers/xrRenderDX11/da_directx_engine.h"
 
 #include "Include/xrRender/xrRender.h"
 
@@ -104,6 +105,7 @@ public:
         rdebug_render->Register();
 #endif
         xrRender_initconsole();
+        da_directx_engine_register();
     }
 
     void ClearEnv() override

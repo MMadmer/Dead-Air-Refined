@@ -12,6 +12,8 @@
 #include "Layers/Vulkan/Render/DrawUtilities.h"
 
 #include "Include/xrRender/xrRender.h"
+#include "Layers/Vulkan/Core/vk_api.h"
+#include "xrCore/Debug/CrashReport.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -20,6 +22,19 @@ constexpr pcstr RENDERER_R6_MODE = "renderer_r6"; // id 8
 
 // r2_test_hw.cpp: whether the engine's adapter passes gvk::ProbeAdapter (cached per hardware).
 bool xrRender_test_vulkan();
+
+// The crash report's video memory lines: the figures the core keeps (gvk::NoteVideoMemory), safe in a crashed process.
+bool vulkan_gpu_memory(u32 vendorId, u32 deviceId, CrashGpuMemory& figures)
+{
+    UINT64 noted[4];
+    if (!gvk::NotedVideoMemory(vendorId, deviceId, noted))
+        return false;
+    figures.localBudget = noted[0];
+    figures.localUsage = noted[1];
+    figures.nonLocalBudget = noted[2];
+    figures.nonLocalUsage = noted[3];
+    return true;
+}
 
 class R6RendererModule final : public RendererModule
 {
@@ -63,6 +78,7 @@ public:
         rdebug_render->Register();
 #endif
         xrRender_initconsole();
+        CrashReporter::SetGpuMemoryProvider(&vulkan_gpu_memory);
     }
 
     void ClearEnv() override

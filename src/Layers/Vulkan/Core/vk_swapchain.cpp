@@ -498,6 +498,7 @@ HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
     if (allowThread != dev->submitter.Running())
         dev->SetSubmitThread(allowThread);
     Context* imm = dev->immediate;
+    NoteVideoMemory(dev);
     syncInterval = (std::min)(syncInterval, 1u);
     if (syncInterval != m_syncInterval)
     {
