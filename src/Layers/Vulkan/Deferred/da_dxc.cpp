@@ -503,7 +503,7 @@ void da_dxc_init(gvk::Device* device)
     if (const u32 switches = gvk_switch::mask(); switches != gvk_switch::All)
     {
         crc = crc32(&switches, sizeof(switches), crc);
-        Msg("* [gvk] speed switches: %03x of %03x", switches, u32(gvk_switch::All));
+        Msg("* [gvk] speed switches: %04x of %04x", switches, u32(gvk_switch::All));
     }
     xr_sprintf(g_dxc.tag, "sm%X-w%u-m%u-%08x", g_dxc.engine_model, g_dxc.wave_lanes, g_dxc.min16 ? 16 : 32, crc);
 

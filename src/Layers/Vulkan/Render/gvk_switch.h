@@ -21,7 +21,11 @@ enum : u32
     HzbSingle = 1u << 7,   // V1: the depth pyramid in one dispatch
     WoodOpaque = 1u << 8,  // V2: wood drawn without discard
     VegPrepass = 1u << 9,  // V3: a depth pass for alpha-tested vegetation
-    All = (1u << 10) - 1,
+    // One more saving per card, found by its engineer inside the card's own files.
+    FrameExtra = 1u << 10, // P1 / P4: clouds, fire, the geometry buffer's reads
+    SunExtra = 1u << 11,   // P2: the sun
+    VegExtra = 1u << 12,   // P3: vegetation
+    All = (1u << 13) - 1,
 };
 
 struct Macro
@@ -35,7 +39,8 @@ inline constexpr Macro k_macros[] = {
     {CloudSkip, "GVK_CLOUD_SKIP"}, {FireScissor, "GVK_FIRE_SCISSOR"}, {FireCompute, "GVK_FIRE_COMPUTE"},
     {AnisoLod, "GVK_ANISO_LOD"},   {SunEarly, "GVK_SUN_EARLY"},       {SunMerge, "GVK_SUN_MERGE"},
     {SunCache, "GVK_SUN_CACHE"},   {HzbSingle, "GVK_HZB_SINGLE"},     {WoodOpaque, "GVK_WOOD_OPAQUE"},
-    {VegPrepass, "GVK_VEG_PREPASS"},
+    {VegPrepass, "GVK_VEG_PREPASS"}, {FrameExtra, "GVK_FRAME_EXTRA"}, {SunExtra, "GVK_SUN_EXTRA"},
+    {VegExtra, "GVK_VEG_EXTRA"},
 };
 
 inline u32 mask()
