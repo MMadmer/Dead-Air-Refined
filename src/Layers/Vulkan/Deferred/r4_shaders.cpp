@@ -30,7 +30,7 @@ static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, cons
     // The Vulkan layer names refused pipelines by these.
     if (result->sh)
     {
-        result->sh->SetPrivateData(WKPDID_D3DDebugObjectName, u32(xr_strlen(file_name)), file_name);
+        result->sh->SetDebugName(file_name);
     }
 
     result->dxil = dxil;

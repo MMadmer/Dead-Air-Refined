@@ -1462,41 +1462,29 @@ bool Context::PrepareDispatch()
 // Draws and dispatches
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
+void Context::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
 {
     if (indexCount && PrepareDraw(true))
         g_vk.vkCmdDrawIndexed(m_cmd, indexCount, 1, startIndex, baseVertex, 0);
 }
 
-void STDMETHODCALLTYPE Context::Draw(UINT vertexCount, UINT startVertex)
+void Context::Draw(UINT vertexCount, UINT startVertex)
 {
     if (vertexCount && PrepareDraw(false))
         g_vk.vkCmdDraw(m_cmd, vertexCount, 1, startVertex, 0);
 }
 
-void STDMETHODCALLTYPE Context::DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex,
+void Context::DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex,
     INT baseVertex, UINT startInstance)
 {
     if (indexCountPerInstance && instanceCount && PrepareDraw(true))
         g_vk.vkCmdDrawIndexed(m_cmd, indexCountPerInstance, instanceCount, startIndex, baseVertex, startInstance);
 }
 
-void STDMETHODCALLTYPE Context::DrawInstanced(UINT vertexCountPerInstance, UINT instanceCount, UINT startVertex,
-    UINT startInstance)
-{
-    if (vertexCountPerInstance && instanceCount && PrepareDraw(false))
-        g_vk.vkCmdDraw(m_cmd, vertexCountPerInstance, instanceCount, startVertex, startInstance);
-}
-
-void STDMETHODCALLTYPE Context::Dispatch(UINT x, UINT y, UINT z)
+void Context::Dispatch(UINT x, UINT y, UINT z)
 {
     if (x && y && z && PrepareDispatch())
         g_vk.vkCmdDispatch(m_cmd, x, y, z);
-}
-
-void STDMETHODCALLTYPE Context::DrawAuto()
-{
-    Once("! DrawAuto (stream output) is not supported; the draw is skipped");
 }
 
 namespace
@@ -1518,30 +1506,7 @@ bool ArgumentBuffer(Context& c, gvk::Buffer* args, UINT offset, UINT bytes, VkBu
 }
 } // namespace
 
-void STDMETHODCALLTYPE Context::DrawIndexedInstancedIndirect(gvk::Buffer* args, UINT offset)
-{
-    VkBuffer buffer;
-    VkDeviceSize at;
-    if (!Cmd() || !ArgumentBuffer(*this, args, offset, 20, buffer, at))
-        return;
-    // A barrier for the arguments ends the rendering inside PrepareDraw.
-    applied.hazardsDirty = true;
-    if (PrepareDraw(true))
-        g_vk.vkCmdDrawIndexedIndirect(m_cmd, buffer, at, 1, 20);
-}
-
-void STDMETHODCALLTYPE Context::DrawInstancedIndirect(gvk::Buffer* args, UINT offset)
-{
-    VkBuffer buffer;
-    VkDeviceSize at;
-    if (!Cmd() || !ArgumentBuffer(*this, args, offset, 16, buffer, at))
-        return;
-    applied.hazardsDirty = true;
-    if (PrepareDraw(false))
-        g_vk.vkCmdDrawIndirect(m_cmd, buffer, at, 1, 16);
-}
-
-void STDMETHODCALLTYPE Context::DispatchIndirect(gvk::Buffer* args, UINT offset)
+void Context::DispatchIndirect(gvk::Buffer* args, UINT offset)
 {
     VkBuffer buffer;
     VkDeviceSize at;
@@ -1582,7 +1547,7 @@ void Context::IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT m
 // Input assembler
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::IASetInputLayout(gvk::InputLayout* layout)
+void Context::IASetInputLayout(gvk::InputLayout* layout)
 {
     if (Assign(inputLayout, layout))
     {
@@ -1592,7 +1557,7 @@ void STDMETHODCALLTYPE Context::IASetInputLayout(gvk::InputLayout* layout)
     }
 }
 
-void STDMETHODCALLTYPE Context::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides,
+void Context::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides,
     const UINT* offsets)
 {
     if (!ClampRange(start, num, kMaxVBs, "vertex buffer"))
@@ -1622,7 +1587,7 @@ void STDMETHODCALLTYPE Context::IASetVertexBuffers(UINT start, UINT num, gvk::Bu
     }
 }
 
-void STDMETHODCALLTYPE Context::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset)
+void Context::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset)
 {
     bool changed = Assign(indexBuffer, buffer);
     if (changed)
@@ -1635,17 +1600,17 @@ void STDMETHODCALLTYPE Context::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Forma
         applied.ibDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::IASetPrimitiveTopology(gvk::PrimitiveTopology newTopology)
+void Context::IASetPrimitiveTopology(gvk::PrimitiveTopology newTopology)
 {
     topology = newTopology;
 }
 
-void STDMETHODCALLTYPE Context::IAGetInputLayout(gvk::InputLayout** layout)
+void Context::IAGetInputLayout(gvk::InputLayout** layout)
 {
     GetInterface(inputLayout, layout);
 }
 
-void STDMETHODCALLTYPE Context::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
+void Context::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
 {
     for (UINT i = 0; i < num; ++i)
     {
@@ -1664,7 +1629,7 @@ void STDMETHODCALLTYPE Context::IAGetVertexBuffers(UINT start, UINT num, gvk::Bu
     }
 }
 
-void STDMETHODCALLTYPE Context::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
+void Context::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
 {
     GetInterface(indexBuffer, buffer);
     if (format)
@@ -1673,7 +1638,7 @@ void STDMETHODCALLTYPE Context::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Form
         *offset = indexOffset;
 }
 
-void STDMETHODCALLTYPE Context::IAGetPrimitiveTopology(gvk::PrimitiveTopology* outTopology)
+void Context::IAGetPrimitiveTopology(gvk::PrimitiveTopology* outTopology)
 {
     if (outTopology)
         *outTopology = topology;
@@ -1683,35 +1648,35 @@ void STDMETHODCALLTYPE Context::IAGetPrimitiveTopology(gvk::PrimitiveTopology* o
 // Shader stages
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::VS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::HS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::DS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::GS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::PS, start, num, buffers); }
-void STDMETHODCALLTYPE Context::CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::CS, start, num, buffers); }
+void Context::VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::VS, start, num, buffers); }
+void Context::HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::HS, start, num, buffers); }
+void Context::DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::DS, start, num, buffers); }
+void Context::GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::GS, start, num, buffers); }
+void Context::PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::PS, start, num, buffers); }
+void Context::CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) { SetConstantBuffers(*this, Stage::CS, start, num, buffers); }
 
-void STDMETHODCALLTYPE Context::VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::VS, start, num, views); }
-void STDMETHODCALLTYPE Context::HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::HS, start, num, views); }
-void STDMETHODCALLTYPE Context::DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::DS, start, num, views); }
-void STDMETHODCALLTYPE Context::GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::GS, start, num, views); }
-void STDMETHODCALLTYPE Context::PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::PS, start, num, views); }
-void STDMETHODCALLTYPE Context::CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::CS, start, num, views); }
+void Context::VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::VS, start, num, views); }
+void Context::HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::HS, start, num, views); }
+void Context::DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::DS, start, num, views); }
+void Context::GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::GS, start, num, views); }
+void Context::PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::PS, start, num, views); }
+void Context::CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) { SetShaderResources(*this, Stage::CS, start, num, views); }
 
-void STDMETHODCALLTYPE Context::VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::VS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::HS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::DS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::GS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::PS, start, num, samplers); }
-void STDMETHODCALLTYPE Context::CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::CS, start, num, samplers); }
+void Context::VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::VS, start, num, samplers); }
+void Context::HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::HS, start, num, samplers); }
+void Context::DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::DS, start, num, samplers); }
+void Context::GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::GS, start, num, samplers); }
+void Context::PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::PS, start, num, samplers); }
+void Context::CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) { SetSamplers(*this, Stage::CS, start, num, samplers); }
 
-void STDMETHODCALLTYPE Context::VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::VS, shader, numInst); }
-void STDMETHODCALLTYPE Context::HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::HS, shader, numInst); }
-void STDMETHODCALLTYPE Context::DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::DS, shader, numInst); }
-void STDMETHODCALLTYPE Context::GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::GS, shader, numInst); }
-void STDMETHODCALLTYPE Context::PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::PS, shader, numInst); }
-void STDMETHODCALLTYPE Context::CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::CS, shader, numInst); }
+void Context::VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::VS, shader, numInst); }
+void Context::HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::HS, shader, numInst); }
+void Context::DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::DS, shader, numInst); }
+void Context::GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::GS, shader, numInst); }
+void Context::PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::PS, shader, numInst); }
+void Context::CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const*, UINT numInst) { SetShader(*this, Stage::CS, shader, numInst); }
 
-void STDMETHODCALLTYPE Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
+void Context::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
     const UINT* counts)
 {
     if (!ClampRange(start, num, kMaxUAVs, "compute unordered access"))
@@ -1751,35 +1716,23 @@ void STDMETHODCALLTYPE Context::CSSetUnorderedAccessViews(UINT start, UINT num, 
     }
 }
 
-void STDMETHODCALLTYPE Context::VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::VS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::HSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::HS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::DSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::DS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::GSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::GS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::PSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::PS)].cb, kMaxCBs, start, num, buffers); }
-void STDMETHODCALLTYPE Context::CSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::CS)].cb, kMaxCBs, start, num, buffers); }
+void Context::VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::VS)].cb, kMaxCBs, start, num, buffers); }
+void Context::CSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) { GetRange(stages[u32(Stage::CS)].cb, kMaxCBs, start, num, buffers); }
 
-void STDMETHODCALLTYPE Context::VSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::VS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::HSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::HS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::DSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::DS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::GSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::GS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::PS)].srv, kMaxSRVs, start, num, views); }
-void STDMETHODCALLTYPE Context::CSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::CS)].srv, kMaxSRVs, start, num, views); }
+void Context::PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::PS)].srv, kMaxSRVs, start, num, views); }
+void Context::CSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) { GetRange(stages[u32(Stage::CS)].srv, kMaxSRVs, start, num, views); }
 
-void STDMETHODCALLTYPE Context::VSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::VS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::HSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::HS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::DSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::DS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::GSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::GS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::PS)].samplers, kMaxSamplers, start, num, samplers); }
-void STDMETHODCALLTYPE Context::CSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::CS)].samplers, kMaxSamplers, start, num, samplers); }
+void Context::PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::PS)].samplers, kMaxSamplers, start, num, samplers); }
+void Context::CSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) { GetRange(stages[u32(Stage::CS)].samplers, kMaxSamplers, start, num, samplers); }
 
-void STDMETHODCALLTYPE Context::VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::VS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::HSGetShader(gvk::HullShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::HS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::DS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::GS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::PS)], shader, numInst); }
-void STDMETHODCALLTYPE Context::CSGetShader(gvk::ComputeShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::CS)], shader, numInst); }
+void Context::VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::VS)], shader, numInst); }
+void Context::HSGetShader(gvk::HullShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::HS)], shader, numInst); }
+void Context::DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::DS)], shader, numInst); }
+void Context::GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::GS)], shader, numInst); }
+void Context::PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::PS)], shader, numInst); }
+void Context::CSGetShader(gvk::ComputeShader** shader, gvk::ClassInstance**, UINT* numInst) { GetShader(stages[u32(Stage::CS)], shader, numInst); }
 
-void STDMETHODCALLTYPE Context::CSGetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView** uavs)
+void Context::CSGetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView** uavs)
 {
     GetRange(csUavs, kMaxUAVs, start, num, uavs);
 }
@@ -1788,7 +1741,7 @@ void STDMETHODCALLTYPE Context::CSGetUnorderedAccessViews(UINT start, UINT num, 
 // Rasterizer
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::RSSetState(gvk::RasterizerState* state)
+void Context::RSSetState(gvk::RasterizerState* state)
 {
     if (state == rasterState)
         return;
@@ -1803,7 +1756,7 @@ void STDMETHODCALLTYPE Context::RSSetState(gvk::RasterizerState* state)
         applied.pipelineDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::RSSetViewports(UINT num, const gvk::Viewport* newViewports)
+void Context::RSSetViewports(UINT num, const gvk::Viewport* newViewports)
 {
     if (!newViewports)
         num = 0;
@@ -1820,7 +1773,7 @@ void STDMETHODCALLTYPE Context::RSSetViewports(UINT num, const gvk::Viewport* ne
     applied.viewportDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::RSSetScissorRects(UINT num, const gvk::Rect* rects)
+void Context::RSSetScissorRects(UINT num, const gvk::Rect* rects)
 {
     if (!rects)
         num = 0;
@@ -1837,12 +1790,12 @@ void STDMETHODCALLTYPE Context::RSSetScissorRects(UINT num, const gvk::Rect* rec
     applied.viewportDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::RSGetState(gvk::RasterizerState** state)
+void Context::RSGetState(gvk::RasterizerState** state)
 {
     GetInterface(rasterState, state);
 }
 
-void STDMETHODCALLTYPE Context::RSGetViewports(UINT* num, gvk::Viewport* outViewports)
+void Context::RSGetViewports(UINT* num, gvk::Viewport* outViewports)
 {
     if (!num)
         return;
@@ -1856,7 +1809,7 @@ void STDMETHODCALLTYPE Context::RSGetViewports(UINT* num, gvk::Viewport* outView
         *num = numViewports;
 }
 
-void STDMETHODCALLTYPE Context::RSGetScissorRects(UINT* num, gvk::Rect* rects)
+void Context::RSGetScissorRects(UINT* num, gvk::Rect* rects)
 {
     if (!num)
         return;
@@ -1913,7 +1866,7 @@ void BindTargets(Context& c, UINT num, gvk::RenderTargetView* const* newRtvs, gv
 }
 } // namespace
 
-void STDMETHODCALLTYPE Context::OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* newRtvs, gvk::DepthStencilView* newDsv)
+void Context::OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* newRtvs, gvk::DepthStencilView* newDsv)
 {
     bool changed = false;
     BindTargets(*this, num, newRtvs, newDsv, changed);
@@ -1927,38 +1880,7 @@ void STDMETHODCALLTYPE Context::OMSetRenderTargets(UINT num, gvk::RenderTargetVi
     applied.multisampleDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::OMSetRenderTargetsAndUnorderedAccessViews(UINT newNumRTVs, gvk::RenderTargetView* const* newRtvs,
-    gvk::DepthStencilView* newDsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView* const* uavs, const UINT* counts)
-{
-    if (newNumRTVs != gvk::KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)
-        OMSetRenderTargets(newNumRTVs, newRtvs, newDsv);
-    if (numUAVs == gvk::KEEP_UNORDERED_ACCESS_VIEWS)
-        return;
-    (void)counts;
-    // The call replaces the whole UAV set: slots outside [uavStart, uavStart + numUAVs) are unbound.
-    gvk::UnorderedAccessView* next[kMaxUAVs]{};
-    UINT first = uavStart, count = numUAVs;
-    if (ClampRange(first, count, kMaxUAVs, "OM unordered access"))
-    {
-        for (UINT i = 0; i < count; ++i)
-            next[first + i] = uavs ? uavs[i] : nullptr;
-    }
-    for (u32 slot = 0; slot < kMaxUAVs; ++slot)
-    {
-        if (!Assign(psUavs[slot], next[slot]))
-            continue;
-        stages[u32(Stage::PS)].dirty = true;
-        applied.hazardsDirty = true;
-        if (next[slot])
-        {
-            View* v = AsView(next[slot]);
-            UnbindSrvsOf(v->resource, v->range);
-            UnbindCsUavsOf(*this, v->resource, v->range);
-        }
-    }
-}
-
-void STDMETHODCALLTYPE Context::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT mask)
+void Context::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT mask)
 {
     if (Assign(blendState, state))
     {
@@ -1983,7 +1905,7 @@ void STDMETHODCALLTYPE Context::OMSetBlendState(gvk::BlendState* state, const FL
     }
 }
 
-void STDMETHODCALLTYPE Context::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT ref)
+void Context::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT ref)
 {
     if (Assign(depthState, state))
         applied.depthDirty = true;
@@ -1994,21 +1916,13 @@ void STDMETHODCALLTYPE Context::OMSetDepthStencilState(gvk::DepthStencilState* s
     }
 }
 
-void STDMETHODCALLTYPE Context::OMGetRenderTargets(UINT num, gvk::RenderTargetView** outRtvs, gvk::DepthStencilView** outDsv)
+void Context::OMGetRenderTargets(UINT num, gvk::RenderTargetView** outRtvs, gvk::DepthStencilView** outDsv)
 {
     GetRange(rtvs, kMaxRTVs, 0, num, outRtvs);
     GetInterface(dsv, outDsv);
 }
 
-void STDMETHODCALLTYPE Context::OMGetRenderTargetsAndUnorderedAccessViews(UINT num, gvk::RenderTargetView** outRtvs,
-    gvk::DepthStencilView** outDsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView** uavs)
-{
-    GetRange(rtvs, kMaxRTVs, 0, num, outRtvs);
-    GetInterface(dsv, outDsv);
-    GetRange(psUavs, kMaxUAVs, uavStart, numUAVs, uavs);
-}
-
-void STDMETHODCALLTYPE Context::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* mask)
+void Context::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* mask)
 {
     GetInterface(blendState, state);
     if (factor)
@@ -2017,7 +1931,7 @@ void STDMETHODCALLTYPE Context::OMGetBlendState(gvk::BlendState** state, FLOAT f
         *mask = sampleMask;
 }
 
-void STDMETHODCALLTYPE Context::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* ref)
+void Context::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* ref)
 {
     GetInterface(depthState, state);
     if (ref)
@@ -2028,56 +1942,11 @@ void STDMETHODCALLTYPE Context::OMGetDepthStencilState(gvk::DepthStencilState** 
 // Stream output, predication, context type
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::SOSetTargets(UINT num, gvk::Buffer* const* targets, const UINT*)
-{
-    if (!targets)
-        return;
-    for (UINT i = 0; i < num; ++i)
-    {
-        if (targets[i])
-        {
-            Once("stream output is not supported; SOSetTargets ignored");
-            return;
-        }
-    }
-}
-
-void STDMETHODCALLTYPE Context::SOGetTargets(UINT num, gvk::Buffer** targets)
-{
-    if (!targets)
-        return;
-    for (UINT i = 0; i < num; ++i)
-        targets[i] = nullptr;
-}
-
-void STDMETHODCALLTYPE Context::SetPredication(gvk::Predicate* predicate, BOOL)
-{
-    if (predicate)
-        Once("predication is not supported; draws run unconditionally");
-}
-
-void STDMETHODCALLTYPE Context::GetPredication(gvk::Predicate** predicate, BOOL* value)
-{
-    if (predicate)
-        *predicate = nullptr;
-    if (value)
-        *value = FALSE;
-}
-
-gvk::DeviceContextType STDMETHODCALLTYPE Context::GetType()
+gvk::DeviceContextType Context::GetType()
 {
     return m_deferred ? gvk::DEVICE_CONTEXT_DEFERRED : gvk::DEVICE_CONTEXT_IMMEDIATE;
 }
 
-void STDMETHODCALLTYPE Context::SetResourceMinLOD(gvk::Resource*, FLOAT)
-{
-    Once("SetResourceMinLOD is not supported; ignored");
-}
-
-FLOAT STDMETHODCALLTYPE Context::GetResourceMinLOD(gvk::Resource*)
-{
-    return 0.f;
-}
 // ---- sections of the native passes (vk_api.h SaveComputeSection) ---------------------------------
 
 void Context::SaveSection(UINT srvs, UINT uavs)

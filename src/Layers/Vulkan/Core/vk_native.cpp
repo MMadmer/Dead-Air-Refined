@@ -305,12 +305,7 @@ void* PersistentData(gvk::Buffer* buffer)
 {
     if (!buffer)
         return nullptr;
-    gvk::Device* device = nullptr;
-    buffer->GetDevice(&device);
-    const bool ours = IsLayerDevice(device);
-    if (device)
-        device->Release();
-    if (!ours)
+    if (!IsLayerDevice(static_cast<Buffer*>(buffer)->Owner()))
         return nullptr;
     Resource* r = Resource::From(buffer);
     return r->usage == gvk::USAGE_STAGING && (r->cpuAccess & gvk::CPU_ACCESS_WRITE) ? r->memory.cpu : nullptr;

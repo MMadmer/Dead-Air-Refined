@@ -9,7 +9,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location)
+void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location)
 {
     if (GEnv.isDedicatedServer)
         return;
@@ -19,7 +19,7 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DP
     memory_usage_summary[type][location] += size;
 }
 
-void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location, void* buff_ptr)
+void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr)
 {
     if (GEnv.isDedicatedServer)
         return;
@@ -45,7 +45,7 @@ void stats_manager::increment_stats_rtarget(gvk::Texture2D* buff)
     if (buff == nullptr || GEnv.isDedicatedServer)
         return;
 
-    _D3DPOOL pool = gvk::POOL_DEFAULT;
+    gvk::Pool pool = gvk::POOL_DEFAULT;
     gvk::Texture2DDesc desc;
     buff->GetDesc(&desc);
 
@@ -83,7 +83,7 @@ void stats_manager::decrement_stats_rtarget(gvk::Texture2D* buff)
     if ((refcnt = buff->Release()) > 1)
         return;
 
-    _D3DPOOL pool = gvk::POOL_DEFAULT;
+    gvk::Pool pool = gvk::POOL_DEFAULT;
     gvk::Texture2DDesc desc;
     buff->GetDesc(&desc);
 
@@ -121,7 +121,7 @@ void stats_manager::decrement_stats_ib(gvk::Buffer* buff)
     decrement_stats(desc.ByteWidth, enum_stats_buffer_type_index, gvk::POOL_MANAGED, buff);
 }
 
-void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location)
+void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location)
 {
     if (GEnv.isDedicatedServer)
         return;
@@ -131,7 +131,7 @@ void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, _D3DP
     memory_usage_summary[type][location] -= size;
 }
 
-void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, _D3DPOOL location, void* buff_ptr)
+void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr)
 {
     if (buff_ptr == nullptr || GEnv.isDedicatedServer)
         return;

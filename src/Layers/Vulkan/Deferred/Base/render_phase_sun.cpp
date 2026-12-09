@@ -393,7 +393,6 @@ void render_sun::render()
     {
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
         {
-            //TracyD3D11Zone(HW.profiler_ctx, "render_sun::render_cascade");
 
             // Same skip as in calculate(): the slice already holds the cached map, and
             // phase_smap_direct would clear it first thing.
@@ -514,7 +513,6 @@ void render_sun::flush()
 
 void render_sun::accumulate_cascade(u32 cascade_ind)
 {
-    //TracyD3D11Zone(HW.profiler_ctx, "render_sun::accumulate_cascade");
 
     auto* target  = RImplementation.Target;
     auto& dsgraph = RImplementation.get_context(contexts_ids[cascade_ind]);

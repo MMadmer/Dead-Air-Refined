@@ -42,10 +42,8 @@ void CHWCaps::Update()
         break;
     case gvk::FEATURE_LEVEL_11_0:
     case gvk::FEATURE_LEVEL_11_1:
-#ifdef HAS_DX11_3
     case gvk::FEATURE_LEVEL_12_0:
     case gvk::FEATURE_LEVEL_12_1:
-#endif
         geometry_profile = "vs_5_0";
         geometry_major = 5;
         geometry_minor = 0;
@@ -77,10 +75,8 @@ void CHWCaps::Update()
         break;
     case gvk::FEATURE_LEVEL_11_0:
     case gvk::FEATURE_LEVEL_11_1:
-#ifdef HAS_DX11_3
     case gvk::FEATURE_LEVEL_12_0:
     case gvk::FEATURE_LEVEL_12_1:
-#endif
         raster_profile = "ps_5_0";
         raster_major = 5;
         raster_minor = 0;

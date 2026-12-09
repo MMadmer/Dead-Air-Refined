@@ -141,7 +141,7 @@ bool da_rt_probe()
     gvk::ShaderResourceView* input_view = nullptr;
     gvk::UnorderedAccessView* output_view = nullptr;
     const auto release = [&] {
-        for (IUnknown* object : std::initializer_list<IUnknown*>{input_view, output_view, input, output, staging})
+        for (gvk::Object* object : std::initializer_list<gvk::Object*>{input_view, output_view, input, output, staging})
         {
             if (object)
                 object->Release();

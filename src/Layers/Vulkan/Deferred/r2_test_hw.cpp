@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "xrEngine/XR_IOConsole.h"
+#include "Layers/Vulkan/Core/gvk_system.h"
 #include "xrEngine/xr_ioc_cmd.h"
 
 #include "da_upscaler.h"

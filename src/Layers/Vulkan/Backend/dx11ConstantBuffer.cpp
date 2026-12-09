@@ -51,7 +51,7 @@ dx11ConstantBuffer::dx11ConstantBuffer(u32 contextId, const gvk::shader::Constan
 #ifdef DEBUG
     if (m_pBuffer)
     {
-        m_pBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, u32(table.name.size()), table.name.c_str());
+        m_pBuffer->SetDebugName(table.name.c_str());
     }
 #endif
 }

@@ -141,7 +141,6 @@ public:
 #if !defined(_MAYA_EXPORT)
     stats_manager stats_manager;
 #endif
-    TracyD3D11Ctx profiler_ctx{}; // TODO: this should be one per d3d11 context
 private:
     enum class PresentTestState : u8
     {

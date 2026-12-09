@@ -1416,7 +1416,8 @@ gvk::ShaderResourceView* load_file(pcstr folder, pcstr name, gvk::Texture2D** te
     if (FAILED(HW.pDevice->CreateShaderResourceView(res, nullptr, &srv)))
         srv = nullptr;
     if (tex_out && srv)
-        res->QueryInterface(__uuidof(gvk::Texture2D), reinterpret_cast<void**>(tex_out));
+        if ((*tex_out = res->AsTexture2D()))
+            (*tex_out)->AddRef();
     res->Release();
     return srv;
 }
@@ -1690,7 +1691,8 @@ bool lods_base(CBackend& cmd, LodsAtlas& A)
         base = engine_srv(tex);
         if (gvk::Resource* surf = tex->surface_get())
         {
-            surf->QueryInterface(__uuidof(gvk::Texture2D), reinterpret_cast<void**>(&base_tex));
+            if ((base_tex = surf->AsTexture2D()))
+                base_tex->AddRef();
             surf->Release();
         }
     }

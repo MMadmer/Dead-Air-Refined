@@ -1,20 +1,17 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// xrVulkan: a native Vulkan backend behind the Direct3D 11 interfaces the renderer is written against
+// xrVulkan: a native Vulkan backend behind the object interfaces of gvk.h the renderer is written against
 // (docs/dead-air/VULKAN_RENDERER.md). The renderer module built with it (xrRender_R6) runs the same render
 // code as the DX11 and DX12 modules; every command becomes Vulkan work - pipelines with the state the
 // device lets be dynamic, descriptor sets written per stage, batched synchronization2 barriers, dynamic
 // rendering begun lazily with clears folded into load operations, and real parallel command buffers for
 // the deferred contexts. Shaders are SPIR-V compiled by DXC from the same HLSL.
 //
-// The library depends on the Windows SDK, the Vulkan headers and the C++ standard library only.
+// The library depends on the Windows headers, the Vulkan headers and the C++ standard library only.
 #pragma once
 
-#include <d3d11.h>
-#include <d3d11_1.h>
-#include <dxgi1_6.h>
-#include "gvk_alias.h"
+#include "gvk.h"
 
 #include <cstdint>
 #include <string>

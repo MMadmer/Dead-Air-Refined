@@ -96,7 +96,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
             u32 idx;
             char const* str = strrchr(Name, '_');
             sscanf(++str, "%u", &idx);
-            R_CHK(HW.m_pSwapChain->GetBuffer(idx, __uuidof(gvk::Texture2D), (LPVOID*)&pSurface));
+            R_CHK(HW.m_pSwapChain->GetBuffer(idx, &pSurface));
         }
     }
 
@@ -154,7 +154,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
     if (pSurface)
     {
         HW.stats_manager.increment_stats_rtarget(pSurface);
-        pSurface->SetPrivateData(WKPDID_D3DDebugObjectName, cName.size(), cName.c_str());
+        pSurface->SetDebugName(cName.c_str());
         Msg("* created RT(%s), %dx%d, format = %d samples = %d", Name, w, h, desc.Format, SampleCount);
     }
 #endif
@@ -204,7 +204,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
         {
             char name[128];
             xr_sprintf(name, "%s:all", Name);
-            dsv_all->SetPrivateData(WKPDID_D3DDebugObjectName, xr_strlen(name), name);
+            dsv_all->SetDebugName(name);
         }
 #endif
 
@@ -226,7 +226,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
             {
                 char name[128];
                 xr_sprintf(name, "%s:s%d", Name, idx);
-                dsv_per_slice[idx]->SetPrivateData(WKPDID_D3DDebugObjectName, xr_strlen(name), name);
+                dsv_per_slice[idx]->SetDebugName(name);
             }
 #endif
         }

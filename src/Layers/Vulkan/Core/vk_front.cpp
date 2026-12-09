@@ -15,7 +15,7 @@ namespace
 constexpr UINT kMaxArray = gvk::COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT; // 128
 
 template <class T>
-using ArraySetter = void (STDMETHODCALLTYPE Context::*)(UINT, UINT, T* const*);
+using ArraySetter = void (Context::*)(UINT, UINT, T* const*);
 
 template <class T, ArraySetter<T> M>
 struct SetArray final : StreamCommand
@@ -82,20 +82,17 @@ struct Label
 
 // ---- annotation ---------------------------------------------------------------------------------
 
-class FrontContext::Annotation final : public gvk::UserDefinedAnnotation
+class FrontContext::Labels final : public gvk::UserDefinedAnnotation
 {
 public:
-    explicit Annotation(FrontContext* owner) : m_owner(owner) {}
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override { return m_owner->QueryInterface(riid, object); }
-    ULONG STDMETHODCALLTYPE AddRef() override { return m_owner->AddRef(); }
-    ULONG STDMETHODCALLTYPE Release() override { return m_owner->Release(); }
-    INT STDMETHODCALLTYPE BeginEvent(LPCWSTR name) override
+    explicit Labels(FrontContext* owner) : m_owner(owner) {}
+    INT BeginEvent(LPCWSTR name) override
     {
         if (Wanted())
             m_owner->m_stream->Run([label = Label(name)](Context& c) { c.PushLabel(label.text); });
         return m_depth++;
     }
-    INT STDMETHODCALLTYPE EndEvent() override
+    INT EndEvent() override
     {
         if (!m_depth)
             return -1;
@@ -104,12 +101,11 @@ public:
             m_owner->m_stream->Run([](Context& c) { c.PopLabel(); });
         return m_depth;
     }
-    void STDMETHODCALLTYPE SetMarker(LPCWSTR name) override
+    void SetMarker(LPCWSTR name) override
     {
         if (m_owner->m_device->labels)
             m_owner->m_stream->Run([label = Label(name)](Context& c) { c.Marker(label.text); });
     }
-    BOOL STDMETHODCALLTYPE GetStatus() override { return m_owner->m_device->labels && g_vk.vkCmdBeginDebugUtilsLabelEXT; }
 
 private:
     // Labels name command buffer regions for capture tools and the scopes of -vkstats; nothing else reads them.
@@ -124,7 +120,12 @@ FrontContext::FrontContext(Device* device, Context* target, CommandStream* strea
     : m_device(device), m_target(target), m_stream(stream)
 {
     m_upload.Init(&device->uploadPages);
-    m_annotation = new (std::nothrow) Annotation(this);
+    m_annotation = new (std::nothrow) Labels(this);
+}
+
+gvk::UserDefinedAnnotation* FrontContext::Annotation()
+{
+    return m_annotation;
 }
 
 FrontContext::~FrontContext()
@@ -132,65 +133,22 @@ FrontContext::~FrontContext()
     delete m_annotation;
 }
 
-HRESULT STDMETHODCALLTYPE FrontContext::QueryInterface(REFIID riid, void** object)
-{
-    if (!object)
-        return E_POINTER;
-    *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::DeviceChild) || riid == __uuidof(gvk::Context))
-    {
-        *object = static_cast<gvk::Context*>(this);
-        AddRef();
-        return S_OK;
-    }
-    if (riid == __uuidof(gvk::UserDefinedAnnotation) && m_annotation)
-    {
-        *object = static_cast<gvk::UserDefinedAnnotation*>(m_annotation);
-        AddRef();
-        return S_OK;
-    }
-    return E_NOINTERFACE;
-}
-
-ULONG STDMETHODCALLTYPE FrontContext::AddRef()
+ULONG FrontContext::AddRef()
 {
     return m_refs.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
-ULONG STDMETHODCALLTYPE FrontContext::Release()
+ULONG FrontContext::Release()
 {
     // The device owns the front (it goes with the recording thread at the device's shutdown).
     const ULONG refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
     return refs;
 }
 
-void STDMETHODCALLTYPE FrontContext::GetDevice(gvk::Device** device)
-{
-    if (!device)
-        return;
-    *device = m_device;
-    m_device->AddRef();
-}
-
-HRESULT STDMETHODCALLTYPE FrontContext::GetPrivateData(REFGUID guid, UINT* size, void* data)
-{
-    return m_target->GetPrivateData(guid, size, data);
-}
-
-HRESULT STDMETHODCALLTYPE FrontContext::SetPrivateData(REFGUID guid, UINT size, const void* data)
-{
-    return m_target->SetPrivateData(guid, size, data);
-}
-
-HRESULT STDMETHODCALLTYPE FrontContext::SetPrivateDataInterface(REFGUID guid, const IUnknown* data)
-{
-    return m_target->SetPrivateDataInterface(guid, data);
-}
-
 // ---- bindings -----------------------------------------------------------------------------------
 
 #define XRVK_FRONT_ARRAY(Name, Type)                                                                                  \
-    void STDMETHODCALLTYPE FrontContext::Name(UINT start, UINT num, Type* const* items)                               \
+    void FrontContext::Name(UINT start, UINT num, Type* const* items)                               \
     {                                                                                                                \
         PushArray<Type, &Context::Name>(m_stream, start, num, items);                                                \
     }
@@ -216,7 +174,7 @@ XRVK_FRONT_ARRAY(CSSetSamplers, gvk::SamplerState)
 
 // Class instances are not supported by the layer: the shader alone goes over.
 #define XRVK_FRONT_SHADER(Name, Type)                                                                                 \
-    void STDMETHODCALLTYPE FrontContext::Name(Type* shader, gvk::ClassInstance* const*, UINT)                       \
+    void FrontContext::Name(Type* shader, gvk::ClassInstance* const*, UINT)                       \
     {                                                                                                                \
         m_stream->Run([shader](Context& c) { c.Context::Name(shader, nullptr, 0); });                                \
     }
@@ -228,12 +186,12 @@ XRVK_FRONT_SHADER(DSSetShader, gvk::DomainShader)
 XRVK_FRONT_SHADER(CSSetShader, gvk::ComputeShader)
 #undef XRVK_FRONT_SHADER
 
-void STDMETHODCALLTYPE FrontContext::IASetInputLayout(gvk::InputLayout* layout)
+void FrontContext::IASetInputLayout(gvk::InputLayout* layout)
 {
     m_stream->Run([layout](Context& c) { c.Context::IASetInputLayout(layout); });
 }
 
-void STDMETHODCALLTYPE FrontContext::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides,
+void FrontContext::IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides,
     const UINT* offsets)
 {
     struct Cmd final : StreamCommand
@@ -262,30 +220,17 @@ void STDMETHODCALLTYPE FrontContext::IASetVertexBuffers(UINT start, UINT num, gv
     m_stream->Commit(cmd, sizeof(Cmd));
 }
 
-void STDMETHODCALLTYPE FrontContext::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset)
+void FrontContext::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset)
 {
     m_stream->Run([buffer, format, offset](Context& c) { c.Context::IASetIndexBuffer(buffer, format, offset); });
 }
 
-void STDMETHODCALLTYPE FrontContext::IASetPrimitiveTopology(gvk::PrimitiveTopology topology)
+void FrontContext::IASetPrimitiveTopology(gvk::PrimitiveTopology topology)
 {
     m_stream->Run([topology](Context& c) { c.Context::IASetPrimitiveTopology(topology); });
 }
 
-void STDMETHODCALLTYPE FrontContext::SOSetTargets(UINT num, gvk::Buffer* const* targets, const UINT* offsets)
-{
-    std::array<gvk::Buffer*, gvk::SO_BUFFER_SLOT_COUNT> t{};
-    std::array<UINT, gvk::SO_BUFFER_SLOT_COUNT> o{};
-    num = (std::min)(num, UINT(gvk::SO_BUFFER_SLOT_COUNT));
-    for (UINT i = 0; i < num; ++i)
-    {
-        t[i] = targets ? targets[i] : nullptr;
-        o[i] = offsets ? offsets[i] : 0;
-    }
-    m_stream->Run([num, t, o](Context& c) { c.Context::SOSetTargets(num, t.data(), o.data()); });
-}
-
-void STDMETHODCALLTYPE FrontContext::OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv)
+void FrontContext::OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv)
 {
     struct Cmd final : StreamCommand
     {
@@ -308,44 +253,7 @@ void STDMETHODCALLTYPE FrontContext::OMSetRenderTargets(UINT num, gvk::RenderTar
     m_stream->Commit(cmd, sizeof(Cmd));
 }
 
-void STDMETHODCALLTYPE FrontContext::OMSetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, gvk::RenderTargetView* const* rtvs,
-    gvk::DepthStencilView* dsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView* const* uavs, const UINT* initialCounts)
-{
-    struct State
-    {
-        UINT numRTVs, uavStart, numUAVs;
-        gvk::DepthStencilView* dsv;
-        gvk::RenderTargetView* rtvs[kMaxRTVs];
-        gvk::UnorderedAccessView* uavs[gvk::UAV_SLOT_COUNT];
-        UINT counts[gvk::UAV_SLOT_COUNT];
-        bool hasCounts;
-    };
-    State s;
-    s.numRTVs = numRTVs == gvk::KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL ? numRTVs : (std::min)(numRTVs, kMaxRTVs);
-    s.dsv = dsv;
-    if (s.numRTVs != gvk::KEEP_RENDER_TARGETS_AND_DEPTH_STENCIL)
-    {
-        for (UINT i = 0; i < s.numRTVs; ++i)
-            s.rtvs[i] = rtvs ? rtvs[i] : nullptr;
-    }
-    s.uavStart = uavStart;
-    s.numUAVs = numUAVs == gvk::KEEP_UNORDERED_ACCESS_VIEWS ? numUAVs : (std::min)(numUAVs, UINT(gvk::UAV_SLOT_COUNT));
-    s.hasCounts = initialCounts != nullptr;
-    if (s.numUAVs != gvk::KEEP_UNORDERED_ACCESS_VIEWS)
-    {
-        for (UINT i = 0; i < s.numUAVs; ++i)
-        {
-            s.uavs[i] = uavs ? uavs[i] : nullptr;
-            s.counts[i] = initialCounts ? initialCounts[i] : ~0u;
-        }
-    }
-    m_stream->Run([s](Context& c) {
-        c.Context::OMSetRenderTargetsAndUnorderedAccessViews(s.numRTVs, s.rtvs, s.dsv, s.uavStart, s.numUAVs, s.uavs,
-            s.hasCounts ? s.counts : nullptr);
-    });
-}
-
-void STDMETHODCALLTYPE FrontContext::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
+void FrontContext::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
     const UINT* initialCounts)
 {
     struct Cmd final : StreamCommand
@@ -374,7 +282,7 @@ void STDMETHODCALLTYPE FrontContext::CSSetUnorderedAccessViews(UINT start, UINT 
     m_stream->Commit(cmd, sizeof(Cmd));
 }
 
-void STDMETHODCALLTYPE FrontContext::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask)
+void FrontContext::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask)
 {
     std::array<FLOAT, 4> f{1.f, 1.f, 1.f, 1.f};
     if (factor)
@@ -382,17 +290,17 @@ void STDMETHODCALLTYPE FrontContext::OMSetBlendState(gvk::BlendState* state, con
     m_stream->Run([state, f, sampleMask](Context& c) { c.Context::OMSetBlendState(state, f.data(), sampleMask); });
 }
 
-void STDMETHODCALLTYPE FrontContext::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef)
+void FrontContext::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef)
 {
     m_stream->Run([state, stencilRef](Context& c) { c.Context::OMSetDepthStencilState(state, stencilRef); });
 }
 
-void STDMETHODCALLTYPE FrontContext::RSSetState(gvk::RasterizerState* state)
+void FrontContext::RSSetState(gvk::RasterizerState* state)
 {
     m_stream->Run([state](Context& c) { c.Context::RSSetState(state); });
 }
 
-void STDMETHODCALLTYPE FrontContext::RSSetViewports(UINT num, const gvk::Viewport* viewports)
+void FrontContext::RSSetViewports(UINT num, const gvk::Viewport* viewports)
 {
     if (!viewports)
         num = 0;
@@ -408,7 +316,7 @@ void STDMETHODCALLTYPE FrontContext::RSSetViewports(UINT num, const gvk::Viewpor
     m_stream->Run([num, v](Context& c) { c.Context::RSSetViewports(num, v.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::RSSetScissorRects(UINT num, const gvk::Rect* rects)
+void FrontContext::RSSetScissorRects(UINT num, const gvk::Rect* rects)
 {
     if (!rects)
         num = 0;
@@ -424,24 +332,19 @@ void STDMETHODCALLTYPE FrontContext::RSSetScissorRects(UINT num, const gvk::Rect
     m_stream->Run([num, r](Context& c) { c.Context::RSSetScissorRects(num, r.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::SetPredication(gvk::Predicate* predicate, BOOL value)
-{
-    m_stream->Run([predicate, value](Context& c) { c.Context::SetPredication(predicate, value); });
-}
-
 // ---- draws and dispatches -----------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::Draw(UINT vertexCount, UINT startVertex)
+void FrontContext::Draw(UINT vertexCount, UINT startVertex)
 {
     m_stream->Run([vertexCount, startVertex](Context& c) { c.Context::Draw(vertexCount, startVertex); });
 }
 
-void STDMETHODCALLTYPE FrontContext::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
+void FrontContext::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
 {
     m_stream->Run([indexCount, startIndex, baseVertex](Context& c) { c.Context::DrawIndexed(indexCount, startIndex, baseVertex); });
 }
 
-void STDMETHODCALLTYPE FrontContext::DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex,
+void FrontContext::DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex,
     INT baseVertex, UINT startInstance)
 {
     m_stream->Run([=](Context& c) {
@@ -449,40 +352,19 @@ void STDMETHODCALLTYPE FrontContext::DrawIndexedInstanced(UINT indexCountPerInst
     });
 }
 
-void STDMETHODCALLTYPE FrontContext::DrawInstanced(UINT vertexCountPerInstance, UINT instanceCount, UINT startVertex,
-    UINT startInstance)
-{
-    m_stream->Run([=](Context& c) { c.Context::DrawInstanced(vertexCountPerInstance, instanceCount, startVertex, startInstance); });
-}
-
-void STDMETHODCALLTYPE FrontContext::DrawAuto()
-{
-    m_stream->Run([](Context& c) { c.Context::DrawAuto(); });
-}
-
-void STDMETHODCALLTYPE FrontContext::DrawIndexedInstancedIndirect(gvk::Buffer* args, UINT offset)
-{
-    m_stream->Run([args, offset](Context& c) { c.Context::DrawIndexedInstancedIndirect(args, offset); });
-}
-
-void STDMETHODCALLTYPE FrontContext::DrawInstancedIndirect(gvk::Buffer* args, UINT offset)
-{
-    m_stream->Run([args, offset](Context& c) { c.Context::DrawInstancedIndirect(args, offset); });
-}
-
-void STDMETHODCALLTYPE FrontContext::Dispatch(UINT x, UINT y, UINT z)
+void FrontContext::Dispatch(UINT x, UINT y, UINT z)
 {
     m_stream->Run([x, y, z](Context& c) { c.Context::Dispatch(x, y, z); });
 }
 
-void STDMETHODCALLTYPE FrontContext::DispatchIndirect(gvk::Buffer* args, UINT offset)
+void FrontContext::DispatchIndirect(gvk::Buffer* args, UINT offset)
 {
     m_stream->Run([args, offset](Context& c) { c.Context::DispatchIndirect(args, offset); });
 }
 
 // ---- clears, copies -----------------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4])
+void FrontContext::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4])
 {
     std::array<FLOAT, 4> v{};
     if (color)
@@ -490,7 +372,7 @@ void STDMETHODCALLTYPE FrontContext::ClearRenderTargetView(gvk::RenderTargetView
     m_stream->Run([rtv, v](Context& c) { c.Context::ClearRenderTargetView(rtv, v.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
+void FrontContext::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
 {
     std::array<UINT, 4> v{};
     if (values)
@@ -498,7 +380,7 @@ void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewUint(gvk::Unordered
     m_stream->Run([uav, v](Context& c) { c.Context::ClearUnorderedAccessViewUint(uav, v.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4])
+void FrontContext::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4])
 {
     std::array<FLOAT, 4> v{};
     if (values)
@@ -506,7 +388,7 @@ void STDMETHODCALLTYPE FrontContext::ClearUnorderedAccessViewFloat(gvk::Unordere
     m_stream->Run([uav, v](Context& c) { c.Context::ClearUnorderedAccessViewFloat(uav, v.data()); });
 }
 
-void STDMETHODCALLTYPE FrontContext::ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil)
+void FrontContext::ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil)
 {
     m_stream->Run([=](Context& c) { c.Context::ClearDepthStencilView(dsv, flags, depth, stencil); });
 }
@@ -518,7 +400,7 @@ void FrontContext::NoteStagingWrite(gvk::Resource* dst)
         r->csWritePosition = m_stream->LastPosition();
 }
 
-void STDMETHODCALLTYPE FrontContext::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
+void FrontContext::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
     gvk::Resource* src, UINT srcSub, const gvk::Box* box)
 {
     const bool hasBox = box != nullptr;
@@ -527,42 +409,21 @@ void STDMETHODCALLTYPE FrontContext::CopySubresourceRegion(gvk::Resource* dst, U
     NoteStagingWrite(dst);
 }
 
-void STDMETHODCALLTYPE FrontContext::CopyResource(gvk::Resource* dst, gvk::Resource* src)
+void FrontContext::CopyResource(gvk::Resource* dst, gvk::Resource* src)
 {
     m_stream->Run([dst, src](Context& c) { c.Context::CopyResource(dst, src); });
     NoteStagingWrite(dst);
 }
 
-void STDMETHODCALLTYPE FrontContext::CopyStructureCount(gvk::Buffer* dst, UINT offset, gvk::UnorderedAccessView* src)
-{
-    m_stream->Run([dst, offset, src](Context& c) { c.Context::CopyStructureCount(dst, offset, src); });
-    NoteStagingWrite(dst);
-}
-
-void STDMETHODCALLTYPE FrontContext::ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub,
+void FrontContext::ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub,
     gvk::Format format)
 {
     m_stream->Run([=](Context& c) { c.Context::ResolveSubresource(dst, dstSub, src, srcSub, format); });
 }
 
-void STDMETHODCALLTYPE FrontContext::GenerateMips(gvk::ShaderResourceView* srv)
-{
-    m_stream->Run([srv](Context& c) { c.Context::GenerateMips(srv); });
-}
-
-void STDMETHODCALLTYPE FrontContext::SetResourceMinLOD(gvk::Resource* resource, FLOAT minLod)
-{
-    m_stream->Run([resource, minLod](Context& c) { c.Context::SetResourceMinLOD(resource, minLod); });
-}
-
-FLOAT STDMETHODCALLTYPE FrontContext::GetResourceMinLOD(gvk::Resource* resource)
-{
-    return m_target->GetResourceMinLOD(resource);
-}
-
 // ---- updates and maps ---------------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
+void FrontContext::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
     UINT rowPitch, UINT depthPitch)
 {
     if (!dst || !data)
@@ -620,7 +481,7 @@ void STDMETHODCALLTYPE FrontContext::UpdateSubresource(gvk::Resource* dst, UINT 
     }
 }
 
-HRESULT STDMETHODCALLTYPE FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
+HRESULT FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
     gvk::MappedSubresource* mapped)
 {
     if (mapped)
@@ -764,7 +625,7 @@ HRESULT FrontContext::MapStaging(gvk::Resource* resource, Resource* r, UINT sub,
     return S_OK;
 }
 
-void STDMETHODCALLTYPE FrontContext::Unmap(gvk::Resource* resource, UINT subresource)
+void FrontContext::Unmap(gvk::Resource* resource, UINT subresource)
 {
     Resource* r = resource ? Resource::From(resource) : nullptr;
     if (!r || r->usage != gvk::USAGE_DYNAMIC || r->IsBuffer())
@@ -794,7 +655,7 @@ void FrontContext::RequestSubmit(u64 position)
 
 // ---- queries ------------------------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::Begin(gvk::Asynchronous* async)
+void FrontContext::Begin(gvk::Asynchronous* async)
 {
     if (!async)
         return;
@@ -815,7 +676,7 @@ void STDMETHODCALLTYPE FrontContext::Begin(gvk::Asynchronous* async)
     m_stream->Run([async](Context& c) { c.Context::Begin(async); });
 }
 
-void STDMETHODCALLTYPE FrontContext::End(gvk::Asynchronous* async)
+void FrontContext::End(gvk::Asynchronous* async)
 {
     if (!async)
         return;
@@ -831,7 +692,7 @@ void STDMETHODCALLTYPE FrontContext::End(gvk::Asynchronous* async)
         m_stream->Flush();
 }
 
-HRESULT STDMETHODCALLTYPE FrontContext::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
+HRESULT FrontContext::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
 {
     if (!async)
         return E_INVALIDARG;
@@ -858,7 +719,7 @@ HRESULT STDMETHODCALLTYPE FrontContext::GetData(gvk::Asynchronous* async, void* 
 
 // ---- command lists, state -----------------------------------------------------------------------
 
-void STDMETHODCALLTYPE FrontContext::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
+void FrontContext::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
 {
     if (!list)
         return;
@@ -878,19 +739,19 @@ void STDMETHODCALLTYPE FrontContext::ExecuteCommandList(gvk::CommandList* list, 
     }
 }
 
-void STDMETHODCALLTYPE FrontContext::ClearState()
+void FrontContext::ClearState()
 {
     m_stream->Run([](Context& c) { c.Context::ClearState(); });
 }
 
-void STDMETHODCALLTYPE FrontContext::Flush()
+void FrontContext::Flush()
 {
     m_stream->Run([](Context& c) { c.Context::Flush(); });
     m_submitAsked = m_stream->LastPosition();
     m_stream->Flush();
 }
 
-HRESULT STDMETHODCALLTYPE FrontContext::FinishCommandList(BOOL, gvk::CommandList** list)
+HRESULT FrontContext::FinishCommandList(BOOL, gvk::CommandList** list)
 {
     if (!list)
         return E_INVALIDARG;
@@ -901,33 +762,17 @@ HRESULT STDMETHODCALLTYPE FrontContext::FinishCommandList(BOOL, gvk::CommandList
 // ---- state queries: the recording thread catches up first ----------------------------------------
 
 #define XRVK_FRONT_GET_ARRAY(Name, Type)                                                                              \
-    void STDMETHODCALLTYPE FrontContext::Name(UINT start, UINT num, Type** items)                                    \
+    void FrontContext::Name(UINT start, UINT num, Type** items)                                    \
     {                                                                                                                \
         Synced()->Name(start, num, items);                                                                           \
     }
 XRVK_FRONT_GET_ARRAY(VSGetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_GET_ARRAY(PSGetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_GET_ARRAY(GSGetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_GET_ARRAY(HSGetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_GET_ARRAY(DSGetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_GET_ARRAY(CSGetConstantBuffers, gvk::Buffer)
-XRVK_FRONT_GET_ARRAY(VSGetShaderResources, gvk::ShaderResourceView)
 XRVK_FRONT_GET_ARRAY(PSGetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(GSGetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(HSGetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(DSGetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(CSGetShaderResources, gvk::ShaderResourceView)
-XRVK_FRONT_GET_ARRAY(VSGetSamplers, gvk::SamplerState)
 XRVK_FRONT_GET_ARRAY(PSGetSamplers, gvk::SamplerState)
-XRVK_FRONT_GET_ARRAY(GSGetSamplers, gvk::SamplerState)
-XRVK_FRONT_GET_ARRAY(HSGetSamplers, gvk::SamplerState)
-XRVK_FRONT_GET_ARRAY(DSGetSamplers, gvk::SamplerState)
-XRVK_FRONT_GET_ARRAY(CSGetSamplers, gvk::SamplerState)
-XRVK_FRONT_GET_ARRAY(CSGetUnorderedAccessViews, gvk::UnorderedAccessView)
 #undef XRVK_FRONT_GET_ARRAY
 
 #define XRVK_FRONT_GET_SHADER(Name, Type)                                                                             \
-    void STDMETHODCALLTYPE FrontContext::Name(Type** shader, gvk::ClassInstance** inst, UINT* numInst)              \
+    void FrontContext::Name(Type** shader, gvk::ClassInstance** inst, UINT* numInst)              \
     {                                                                                                                \
         Synced()->Name(shader, inst, numInst);                                                                       \
     }
@@ -936,71 +781,49 @@ XRVK_FRONT_GET_SHADER(PSGetShader, gvk::PixelShader)
 XRVK_FRONT_GET_SHADER(GSGetShader, gvk::GeometryShader)
 XRVK_FRONT_GET_SHADER(HSGetShader, gvk::HullShader)
 XRVK_FRONT_GET_SHADER(DSGetShader, gvk::DomainShader)
-XRVK_FRONT_GET_SHADER(CSGetShader, gvk::ComputeShader)
 #undef XRVK_FRONT_GET_SHADER
 
-void STDMETHODCALLTYPE FrontContext::IAGetInputLayout(gvk::InputLayout** layout)
+void FrontContext::IAGetInputLayout(gvk::InputLayout** layout)
 {
     Synced()->IAGetInputLayout(layout);
 }
 
-void STDMETHODCALLTYPE FrontContext::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
+void FrontContext::IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets)
 {
     Synced()->IAGetVertexBuffers(start, num, buffers, strides, offsets);
 }
 
-void STDMETHODCALLTYPE FrontContext::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
+void FrontContext::IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset)
 {
     Synced()->IAGetIndexBuffer(buffer, format, offset);
 }
 
-void STDMETHODCALLTYPE FrontContext::IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology)
+void FrontContext::IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology)
 {
     Synced()->IAGetPrimitiveTopology(topology);
 }
 
-void STDMETHODCALLTYPE FrontContext::GetPredication(gvk::Predicate** predicate, BOOL* value)
-{
-    Synced()->GetPredication(predicate, value);
-}
-
-void STDMETHODCALLTYPE FrontContext::OMGetRenderTargets(UINT num, gvk::RenderTargetView** rtvs, gvk::DepthStencilView** dsv)
-{
-    Synced()->OMGetRenderTargets(num, rtvs, dsv);
-}
-
-void STDMETHODCALLTYPE FrontContext::OMGetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, gvk::RenderTargetView** rtvs,
-    gvk::DepthStencilView** dsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView** uavs)
-{
-    Synced()->OMGetRenderTargetsAndUnorderedAccessViews(numRTVs, rtvs, dsv, uavStart, numUAVs, uavs);
-}
-
-void STDMETHODCALLTYPE FrontContext::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* sampleMask)
+void FrontContext::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* sampleMask)
 {
     Synced()->OMGetBlendState(state, factor, sampleMask);
 }
 
-void STDMETHODCALLTYPE FrontContext::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef)
+void FrontContext::OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef)
 {
     Synced()->OMGetDepthStencilState(state, stencilRef);
 }
 
-void STDMETHODCALLTYPE FrontContext::SOGetTargets(UINT num, gvk::Buffer** targets)
-{
-    Synced()->SOGetTargets(num, targets);
-}
-
-void STDMETHODCALLTYPE FrontContext::RSGetState(gvk::RasterizerState** state)
+void FrontContext::RSGetState(gvk::RasterizerState** state)
 {
     Synced()->RSGetState(state);
 }
 
-void STDMETHODCALLTYPE FrontContext::RSGetViewports(UINT* num, gvk::Viewport* viewports)
+void FrontContext::RSGetViewports(UINT* num, gvk::Viewport* viewports)
 {
     Synced()->RSGetViewports(num, viewports);
 }
 
-void STDMETHODCALLTYPE FrontContext::RSGetScissorRects(UINT* num, gvk::Rect* rects)
+void FrontContext::RSGetScissorRects(UINT* num, gvk::Rect* rects)
 {
     Synced()->RSGetScissorRects(num, rects);
 }
@@ -1012,19 +835,18 @@ ContextRef ResolveContext(gvk::Context* context)
     ContextRef out;
     if (!context)
         return out;
-    gvk::Device* device = nullptr;
-    context->GetDevice(&device);
-    const bool ours = IsLayerDevice(device);
-    if (device)
-        device->Release();
-    if (!ours)
-        return out;
-    Device* d = Device::From(device);
-    out.device = d;
-    if (d->front && context == static_cast<gvk::Context*>(d->front))
+    // Every context is either a device's writer of the recording thread or a Context of this library.
+    if (Device* d = FrontOwner(context))
+    {
+        out.device = d;
         out.front = d->front;
-    else
-        out.direct = static_cast<Context*>(context);
+        return out;
+    }
+    Context* direct = static_cast<Context*>(context);
+    if (!IsLayerDevice(direct->Owner()))
+        return out;
+    out.device = direct->Owner();
+    out.direct = direct;
     return out;
 }
 } // namespace xrvk

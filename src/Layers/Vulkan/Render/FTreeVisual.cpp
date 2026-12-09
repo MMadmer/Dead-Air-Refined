@@ -5,7 +5,6 @@
 #include "xrEngine/Environment.h"
 #include "xrCore/FMesh.hpp"
 #include "FTreeVisual.h"
-#include "Common/OGF_GContainer_Vertices.hpp"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "Layers/Vulkan/Render/da_temporal.h"
 

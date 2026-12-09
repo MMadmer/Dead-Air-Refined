@@ -6,6 +6,7 @@
 #include "vk_layer.h"
 
 #include <algorithm>
+#include "gvk_system.h"
 #include <array>
 #include <bit>
 #include <chrono>
@@ -416,121 +417,15 @@ VkPhysicalDevice PickPhysicalDevice(VkInstance instance, const LUID& luid)
 } // namespace
 
 // ============================================================================================
-// gvk::SystemDevice shim
+// gvk::Object
 // ============================================================================================
 
-class Device::DxgiDevice final : public gvk::SystemDevice
-{
-public:
-    explicit DxgiDevice(Device* owner) : m_owner(owner) {}
-
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override
-    {
-        if (!object)
-            return E_POINTER;
-        if (riid == __uuidof(gvk::SystemDevice) || riid == __uuidof(gvk::SystemObject))
-        {
-            *object = static_cast<gvk::SystemDevice*>(this);
-            AddRef();
-            return S_OK;
-        }
-        return m_owner->QueryInterface(riid, object);
-    }
-    ULONG STDMETHODCALLTYPE AddRef() override { return m_owner->AddRef(); }
-    ULONG STDMETHODCALLTYPE Release() override { return m_owner->Release(); }
-    HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID guid, UINT size, const void* data) override
-    {
-        return Guarded([&] { return m_owner->m_private.Set(guid, size, data); });
-    }
-    HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(REFGUID guid, const IUnknown* data) override
-    {
-        return Guarded([&] { return m_owner->m_private.SetInterface(guid, data); });
-    }
-    HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID guid, UINT* size, void* data) override
-    {
-        return Guarded([&] { return m_owner->m_private.Get(guid, size, data); });
-    }
-    HRESULT STDMETHODCALLTYPE GetParent(REFIID riid, void** parent) override
-    {
-        if (!parent)
-            return E_POINTER;
-        *parent = nullptr;
-        if (!m_owner->adapter)
-            return E_FAIL;
-        return m_owner->adapter->QueryInterface(riid, parent);
-    }
-    HRESULT STDMETHODCALLTYPE GetAdapter(gvk::Adapter::IDXGIAdapter** adapter) override
-    {
-        if (!adapter)
-            return E_INVALIDARG;
-        *adapter = m_owner->adapter;
-        if (!*adapter)
-            return E_FAIL;
-        (*adapter)->AddRef();
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE CreateSurface(const gvk::SurfaceDesc*, UINT, gvk::SwapChainUsage, const gvk::SharedResource*,
-        gvk::Surface** surface) override
-    {
-        if (surface)
-            *surface = nullptr;
-        Unsupported("IDXGIDevice::CreateSurface");
-        return E_NOTIMPL;
-    }
-    HRESULT STDMETHODCALLTYPE QueryResourceResidency(IUnknown* const* resources, gvk::Residency* status, UINT count) override
-    {
-        if (count && (!resources || !status))
-            return E_INVALIDARG;
-        for (UINT i = 0; i < count; ++i)
-            status[i] = gvk::RESIDENCY_FULLY_RESIDENT;
-        return S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE SetGPUThreadPriority(INT priority) override
-    {
-        return priority < -7 || priority > 7 ? E_INVALIDARG : S_OK;
-    }
-    HRESULT STDMETHODCALLTYPE GetGPUThreadPriority(INT* priority) override
-    {
-        if (!priority)
-            return E_POINTER;
-        *priority = 0;
-        return S_OK;
-    }
-
-private:
-    Device* m_owner;
-};
-
-// ============================================================================================
-// IUnknown
-// ============================================================================================
-
-HRESULT STDMETHODCALLTYPE Device::QueryInterface(REFIID riid, void** object)
-{
-    if (!object)
-        return E_POINTER;
-    *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::Device))
-    {
-        *object = static_cast<gvk::Device*>(this);
-        AddRef();
-        return S_OK;
-    }
-    if ((riid == __uuidof(gvk::SystemDevice) || riid == __uuidof(gvk::SystemObject)) && m_dxgiDevice)
-    {
-        *object = static_cast<gvk::SystemDevice*>(m_dxgiDevice);
-        AddRef();
-        return S_OK;
-    }
-    return E_NOINTERFACE;
-}
-
-ULONG STDMETHODCALLTYPE Device::AddRef()
+ULONG Device::AddRef()
 {
     return m_refs.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
-ULONG STDMETHODCALLTYPE Device::Release()
+ULONG Device::Release()
 {
     const ULONG refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
     if (refs == 0)
@@ -667,47 +562,47 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
 }
 } // namespace
 
-HRESULT STDMETHODCALLTYPE Device::CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer)
+HRESULT Device::CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer)
 {
     return CreateResource<Buffer>(this, desc, data, buffer);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture)
+HRESULT Device::CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture)
 {
     return CreateResource<Texture1D>(this, desc, data, texture);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture)
+HRESULT Device::CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture)
 {
     return CreateResource<Texture2D>(this, desc, data, texture);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture)
+HRESULT Device::CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture)
 {
     return CreateResource<Texture3D>(this, desc, data, texture);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, gvk::ShaderResourceView** view)
+HRESULT Device::CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, gvk::ShaderResourceView** view)
 {
     return CreateView<ShaderResourceView>(this, resource, desc, view);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, gvk::UnorderedAccessView** view)
+HRESULT Device::CreateUnorderedAccessView(gvk::Resource* resource, const gvk::UnorderedAccessViewDesc* desc, gvk::UnorderedAccessView** view)
 {
     return CreateView<UnorderedAccessView>(this, resource, desc, view);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view)
+HRESULT Device::CreateRenderTargetView(gvk::Resource* resource, const gvk::RenderTargetViewDesc* desc, gvk::RenderTargetView** view)
 {
     return CreateView<RenderTargetView>(this, resource, desc, view);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view)
+HRESULT Device::CreateDepthStencilView(gvk::Resource* resource, const gvk::DepthStencilViewDesc* desc, gvk::DepthStencilView** view)
 {
     return CreateView<DepthStencilView>(this, resource, desc, view);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query)
+HRESULT Device::CreateQuery(const gvk::QueryDesc* desc, gvk::Query** query)
 {
     if (query)
         *query = nullptr;
@@ -722,35 +617,11 @@ HRESULT STDMETHODCALLTYPE Device::CreateQuery(const gvk::QueryDesc* desc, gvk::Q
     });
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreatePredicate(const gvk::QueryDesc*, gvk::Predicate** predicate)
-{
-    if (predicate)
-        *predicate = nullptr;
-    Unsupported("predication");
-    return E_NOTIMPL;
-}
-
-HRESULT STDMETHODCALLTYPE Device::CreateCounter(const gvk::CounterDesc*, gvk::Counter** counter)
-{
-    if (counter)
-        *counter = nullptr;
-    Unsupported("counters");
-    return E_NOTIMPL;
-}
-
-HRESULT STDMETHODCALLTYPE Device::OpenSharedResource(HANDLE, REFIID, void** object)
-{
-    if (object)
-        *object = nullptr;
-    Unsupported("shared resources");
-    return E_NOTIMPL;
-}
-
 // ============================================================================================
 // Input layouts
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode,
+HRESULT Device::CreateInputLayout(const gvk::InputElementDesc* elements, UINT count, const void* bytecode,
     SIZE_T size, gvk::InputLayout** layout)
 {
     if (layout)
@@ -868,58 +739,41 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const gvk::InputElementDesc*
 // Shaders
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader)
+HRESULT Device::CreateVertexShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::VertexShader** shader)
 {
     return CreateShader<VertexShader>(this, Stage::VS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader)
+HRESULT Device::CreateGeometryShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::GeometryShader** shader)
 {
     return CreateShader<GeometryShader>(this, Stage::GS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateGeometryShaderWithStreamOutput(const void*, SIZE_T, const gvk::SoDeclarationEntry*, UINT,
-    const UINT*, UINT, UINT, gvk::ClassLinkage*, gvk::GeometryShader** shader)
-{
-    if (shader)
-        *shader = nullptr;
-    Unsupported("stream output");
-    return E_NOTIMPL;
-}
-
-HRESULT STDMETHODCALLTYPE Device::CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader)
+HRESULT Device::CreatePixelShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::PixelShader** shader)
 {
     return CreateShader<PixelShader>(this, Stage::PS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader)
+HRESULT Device::CreateHullShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::HullShader** shader)
 {
     return CreateShader<HullShader>(this, Stage::HS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader)
+HRESULT Device::CreateDomainShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::DomainShader** shader)
 {
     return CreateShader<DomainShader>(this, Stage::DS, bytecode, size, linkage, shader);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader)
+HRESULT Device::CreateComputeShader(const void* bytecode, SIZE_T size, gvk::ClassLinkage* linkage, gvk::ComputeShader** shader)
 {
     return CreateShader<ComputeShader>(this, Stage::CS, bytecode, size, linkage, shader);
-}
-
-HRESULT STDMETHODCALLTYPE Device::CreateClassLinkage(gvk::ClassLinkage** linkage)
-{
-    if (linkage)
-        *linkage = nullptr;
-    Unsupported("CreateClassLinkage");
-    return E_NOTIMPL;
 }
 
 // ============================================================================================
 // State objects
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state)
+HRESULT Device::CreateBlendState(const gvk::BlendDesc* desc, gvk::BlendState** state)
 {
     if (state)
         *state = nullptr;
@@ -957,7 +811,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateBlendState(const gvk::BlendDesc* desc, g
         state);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state)
+HRESULT Device::CreateDepthStencilState(const gvk::DepthStencilDesc* desc, gvk::DepthStencilState** state)
 {
     if (state)
         *state = nullptr;
@@ -990,7 +844,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateDepthStencilState(const gvk::DepthStenci
         state);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state)
+HRESULT Device::CreateRasterizerState(const gvk::RasterizerDesc* desc, gvk::RasterizerState** state)
 {
     if (state)
         *state = nullptr;
@@ -1017,7 +871,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateRasterizerState(const gvk::RasterizerDes
         state);
 }
 
-HRESULT STDMETHODCALLTYPE Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state)
+HRESULT Device::CreateSamplerState(const gvk::SamplerDesc* desc, gvk::SamplerState** state)
 {
     if (state)
         *state = nullptr;
@@ -1105,7 +959,7 @@ void SamplerState::Destroy()
 // Contexts
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CreateDeferredContext(UINT, gvk::Context** context)
+HRESULT Device::CreateDeferredContext(UINT, gvk::Context** context)
 {
     if (!context)
         return E_INVALIDARG;
@@ -1122,7 +976,7 @@ HRESULT STDMETHODCALLTYPE Device::CreateDeferredContext(UINT, gvk::Context** con
     });
 }
 
-void STDMETHODCALLTYPE Device::GetImmediateContext(gvk::Context** context)
+void Device::GetImmediateContext(gvk::Context** context)
 {
     if (!context)
         return;
@@ -1137,7 +991,7 @@ void STDMETHODCALLTYPE Device::GetImmediateContext(gvk::Context** context)
 // Capabilities
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::CheckFormatSupport(gvk::Format format, UINT* support)
+HRESULT Device::CheckFormatSupport(gvk::Format format, UINT* support)
 {
     if (!support)
         return E_INVALIDARG;
@@ -1194,48 +1048,7 @@ HRESULT STDMETHODCALLTYPE Device::CheckFormatSupport(gvk::Format format, UINT* s
     return s ? S_OK : E_FAIL;
 }
 
-HRESULT STDMETHODCALLTYPE Device::CheckMultisampleQualityLevels(gvk::Format format, UINT samples, UINT* levels)
-{
-    if (!levels)
-        return E_INVALIDARG;
-    *levels = 0;
-    if (samples == 1)
-    {
-        *levels = 1;
-        return S_OK;
-    }
-    if (!samples || samples > 64 || (samples & (samples - 1)))
-        return S_OK;
-    const FormatInfo& fmt = Format(format);
-    if (fmt.format == VK_FORMAT_UNDEFINED)
-        return E_INVALIDARG;
-    VkImageFormatProperties props{};
-    const VkImageUsageFlags usage = fmt.depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    if (g_vk.vkGetPhysicalDeviceImageFormatProperties(physical, fmt.format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
-            usage | VK_IMAGE_USAGE_SAMPLED_BIT, 0, &props) != VK_SUCCESS)
-        return S_OK;
-    if (props.sampleCounts & samples)
-        *levels = 1;
-    return S_OK;
-}
-
-void STDMETHODCALLTYPE Device::CheckCounterInfo(gvk::CounterInfo* info)
-{
-    if (!info)
-        return;
-    info->LastDeviceDependentCounter = gvk::CounterKind(0);
-    info->NumSimultaneousCounters = 0;
-    info->NumDetectableParallelUnits = 1;
-}
-
-HRESULT STDMETHODCALLTYPE Device::CheckCounter(const gvk::CounterDesc*, gvk::CounterType*, UINT*, LPSTR, UINT*, LPSTR, UINT*,
-    LPSTR, UINT*)
-{
-    Unsupported("CheckCounter");
-    return E_NOTIMPL;
-}
-
-HRESULT STDMETHODCALLTYPE Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
+HRESULT Device::CheckFeatureSupport(gvk::Feature feature, void* data, UINT size)
 {
     if (!data)
         return E_INVALIDARG;
@@ -1311,22 +1124,7 @@ HRESULT STDMETHODCALLTYPE Device::CheckFeatureSupport(gvk::Feature feature, void
 // Private data, loss
 // ============================================================================================
 
-HRESULT STDMETHODCALLTYPE Device::GetPrivateData(REFGUID guid, UINT* size, void* data)
-{
-    return Guarded([&] { return m_private.Get(guid, size, data); });
-}
-
-HRESULT STDMETHODCALLTYPE Device::SetPrivateData(REFGUID guid, UINT size, const void* data)
-{
-    return Guarded([&] { return m_private.Set(guid, size, data); });
-}
-
-HRESULT STDMETHODCALLTYPE Device::SetPrivateDataInterface(REFGUID guid, const IUnknown* data)
-{
-    return Guarded([&] { return m_private.SetInterface(guid, data); });
-}
-
-HRESULT STDMETHODCALLTYPE Device::GetDeviceRemovedReason()
+HRESULT Device::GetDeviceRemovedReason()
 {
     return lost ? gvk::ERR_DEVICE_REMOVED : S_OK;
 }
@@ -2201,7 +1999,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     }
     try
     {
-        m_dxgiDevice = new DxgiDevice(this);
         immediate = new Context(this, false, kImmediateContextIndex);
     }
     catch (...)
@@ -2327,8 +2124,6 @@ void Device::Shutdown()
     if (instance)
         g_vk.vkDestroyInstance(instance, nullptr);
     instance = VK_NULL_HANDLE;
-    delete m_dxgiDevice;
-    m_dxgiDevice = nullptr;
     if (adapter)
         adapter->Release();
     adapter = nullptr;
@@ -2569,6 +2364,19 @@ bool IsLayerDevice(gvk::Device* device)
             return record.ready;
     }
     return false;
+}
+
+Device* FrontOwner(gvk::Context* context)
+{
+    if (!context)
+        return nullptr;
+    std::lock_guard lock(g_devicesLock);
+    for (const DeviceRecord& record : g_devices)
+    {
+        if (record.ready && record.device->front && static_cast<gvk::Context*>(record.device->front) == context)
+            return record.device;
+    }
+    return nullptr;
 }
 
 void SavePipelineCache(gvk::Device* device)

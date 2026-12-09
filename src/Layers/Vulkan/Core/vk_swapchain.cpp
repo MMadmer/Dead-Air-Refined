@@ -12,6 +12,7 @@
 #include "vk_layer.h"
 
 #include <algorithm>
+#include "gvk_system.h"
 #include <cstring>
 
 namespace xrvk
@@ -431,29 +432,14 @@ bool SwapChain::Acquire()
 }
 
 
-// ---- IUnknown / gvk::SystemObject ---------------------------------------------------------------------
+// ---- gvk::Object ---------------------------------------------------------------------------------------
 
-HRESULT STDMETHODCALLTYPE SwapChain::QueryInterface(REFIID riid, void** object)
-{
-    if (!object)
-        return E_POINTER;
-    *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::SystemObject) || riid == __uuidof(gvk::SystemDeviceSubObject) ||
-        riid == __uuidof(gvk::SwapChain) || riid == __uuidof(gvk::SwapChain))
-    {
-        *object = static_cast<gvk::SwapChain*>(this);
-        AddRef();
-        return S_OK;
-    }
-    return E_NOINTERFACE;
-}
-
-ULONG STDMETHODCALLTYPE SwapChain::AddRef()
+ULONG SwapChain::AddRef()
 {
     return m_refs.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
-ULONG STDMETHODCALLTYPE SwapChain::Release()
+ULONG SwapChain::Release()
 {
     const ULONG refs = m_refs.fetch_sub(1, std::memory_order_acq_rel) - 1;
     if (refs)
@@ -480,26 +466,9 @@ ULONG STDMETHODCALLTYPE SwapChain::Release()
     return 0;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::SetPrivateData(REFGUID guid, UINT size, const void* data) { return m_private.Set(guid, size, data); }
-HRESULT STDMETHODCALLTYPE SwapChain::SetPrivateDataInterface(REFGUID guid, const IUnknown* data) { return m_private.SetInterface(guid, data); }
-HRESULT STDMETHODCALLTYPE SwapChain::GetPrivateData(REFGUID guid, UINT* size, void* data) { return m_private.Get(guid, size, data); }
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetParent(REFIID riid, void** parent)
-{
-    if (!parent)
-        return E_POINTER;
-    *parent = nullptr;
-    return m_factory ? m_factory->QueryInterface(riid, parent) : E_NOINTERFACE;
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetDevice(REFIID riid, void** device)
-{
-    return m_device ? m_device->QueryInterface(riid, device) : E_FAIL;
-}
-
 // ---- presentation -------------------------------------------------------------------------------
 
-HRESULT STDMETHODCALLTYPE SwapChain::Present(UINT syncInterval, UINT flags)
+HRESULT SwapChain::Present(UINT syncInterval, UINT flags)
 {
     Device* dev = m_device;
     if (dev->lost)
@@ -669,12 +638,7 @@ void SwapChain::PresentFromThread(const SubmitJob& job)
     m_presentPending.store(false, std::memory_order_release);
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::Present1(UINT syncInterval, UINT flags, const gvk::PresentParameters*)
-{
-    return Present(syncInterval, flags);
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetBuffer(UINT buffer, REFIID riid, void** surface)
+HRESULT SwapChain::GetBuffer(UINT buffer, gvk::Texture2D** surface)
 {
     if (!surface)
         return E_POINTER;
@@ -684,10 +648,14 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetBuffer(UINT buffer, REFIID riid, void** 
         static constexpr char kFormat[] = "~ GetBuffer(%u): only the current back buffer (0) exists for the engine";
         LogOnce(kFormat, kFormat, buffer);
     }
-    return m_backBuffer ? m_backBuffer->QueryInterface(riid, surface) : E_FAIL;
+    if (!m_backBuffer)
+        return E_FAIL;
+    m_backBuffer->AddRef();
+    *surface = m_backBuffer;
+    return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::SetFullscreenState(BOOL fullscreen, gvk::Output*)
+HRESULT SwapChain::SetFullscreenState(BOOL fullscreen, gvk::Output*)
 {
     // Borderless flip presentation is as fast as exclusive fullscreen on Windows 10+ (independent
     // flip); the state is kept for the engine, the window stays as it set it up.
@@ -695,7 +663,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::SetFullscreenState(BOOL fullscreen, gvk::Ou
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetFullscreenState(BOOL* fullscreen, gvk::Output** target)
+HRESULT SwapChain::GetFullscreenState(BOOL* fullscreen, gvk::Output** target)
 {
     if (fullscreen)
         *fullscreen = m_fullscreen;
@@ -704,7 +672,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetFullscreenState(BOOL* fullscreen, gvk::O
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetDesc(gvk::SwapChainDesc* desc)
+HRESULT SwapChain::GetDesc(gvk::SwapChainDesc* desc)
 {
     if (!desc)
         return E_INVALIDARG;
@@ -728,7 +696,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetDesc(gvk::SwapChainDesc* desc)
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetDesc1(gvk::SwapChainDesc1* desc)
+HRESULT SwapChain::GetDesc1(gvk::SwapChainDesc1* desc)
 {
     if (!desc)
         return E_INVALIDARG;
@@ -737,24 +705,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetDesc1(gvk::SwapChainDesc1* desc)
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetFullscreenDesc(gvk::SwapChainFullscreenDesc* desc)
-{
-    if (!desc)
-        return E_INVALIDARG;
-    *desc = m_fullscreenDesc;
-    desc->Windowed = !m_fullscreen;
-    return S_OK;
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetHwnd(HWND* hwnd)
-{
-    if (!hwnd)
-        return E_INVALIDARG;
-    *hwnd = m_hwnd;
-    return S_OK;
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags)
+HRESULT SwapChain::ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags)
 {
     if (CommandStream* stream = m_device->Ahead())
         stream->Sync();
@@ -775,7 +726,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::ResizeBuffers(UINT count, UINT width, UINT 
     return CreateBackBuffer();
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::ResizeTarget(const gvk::ModeDesc* params)
+HRESULT SwapChain::ResizeTarget(const gvk::ModeDesc* params)
 {
     if (!params)
         return E_INVALIDARG;
@@ -795,7 +746,7 @@ HRESULT STDMETHODCALLTYPE SwapChain::ResizeTarget(const gvk::ModeDesc* params)
     return S_OK;
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetContainingOutput(gvk::Output** output)
+HRESULT SwapChain::GetContainingOutput(gvk::Output** output)
 {
     if (!output)
         return E_INVALIDARG;
@@ -819,53 +770,6 @@ HRESULT STDMETHODCALLTYPE SwapChain::GetContainingOutput(gvk::Output** output)
     return adapter->EnumOutputs(0, output);
 }
 
-HRESULT STDMETHODCALLTYPE SwapChain::GetFrameStatistics(gvk::FrameStatistics* stats)
-{
-    if (stats)
-        *stats = {};
-    return gvk::ERR_FRAME_STATISTICS_DISJOINT;
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetLastPresentCount(UINT* count)
-{
-    if (!count)
-        return E_INVALIDARG;
-    *count = m_presentCount;
-    return S_OK;
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetCoreWindow(REFIID, void** unk)
-{
-    if (unk)
-        *unk = nullptr;
-    return gvk::ERR_INVALID_CALL;
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetRestrictToOutput(gvk::Output** output)
-{
-    if (output)
-        *output = nullptr;
-    return S_OK;
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::SetBackgroundColor(const gvk::Rgba*) { return S_OK; }
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetBackgroundColor(gvk::Rgba* color)
-{
-    if (color)
-        *color = {};
-    return S_OK;
-}
-
-HRESULT STDMETHODCALLTYPE SwapChain::SetRotation(gvk::ModeRotation) { return S_OK; }
-
-HRESULT STDMETHODCALLTYPE SwapChain::GetRotation(gvk::ModeRotation* rotation)
-{
-    if (rotation)
-        *rotation = gvk::MODE_ROTATION_IDENTITY;
-    return S_OK;
-}
-
 // ================================================================================================
 // Public API
 // ================================================================================================
@@ -877,12 +781,8 @@ SwapChain* LayerChain(gvk::SwapChain* chain)
 {
     if (!chain)
         return nullptr;
-    gvk::Device* device = nullptr;
-    chain->GetDevice(__uuidof(gvk::Device), reinterpret_cast<void**>(&device));
-    const bool ours = IsLayerDevice(device);
-    if (device)
-        device->Release();
-    return ours ? static_cast<SwapChain*>(static_cast<gvk::SwapChain*>(chain)) : nullptr;
+    SwapChain* own = static_cast<SwapChain*>(chain);
+    return IsLayerDevice(own->Owner()) ? own : nullptr;
 }
 } // namespace
 

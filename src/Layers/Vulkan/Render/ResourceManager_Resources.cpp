@@ -1,7 +1,5 @@
 #include "stdafx.h"
 
-#include <FlexibleVertexFormat.h>
-
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace texture_residency
@@ -204,7 +202,7 @@ SGeometry* CResourceManager::CreateGeom(u32 FVF, VertexBufferHandle vb, IndexBuf
     thread_local xr_vector<VertexElement> decl;
     // On failure the thread_local still holds the previous call's layout, and that is what used
     // to be cached under this FVF - a foreign vertex format, with no log line. Name it instead.
-    if (!::FVF::CreateDeclFromFVF(FVF, decl))
+    if (!gvk::DeclFromFvf(FVF, decl))
     {
         Msg("! CreateGeom: no vertex declaration for FVF 0x%08X", FVF);
         return nullptr;

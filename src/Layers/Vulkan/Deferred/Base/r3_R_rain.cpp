@@ -282,7 +282,6 @@ void render_rain::render()
 {
     if (o.active)
     {
-        //TracyD3D11Zone(HW.profiler_ctx, "render_rain::render");
 
         auto& dsgraph = RImplementation.get_context(context_id);
 
@@ -308,7 +307,6 @@ void render_rain::flush()
 {
     if (o.active)
     {
-    //TracyD3D11Zone(HW.profiler_ctx, "render_rain::flush - submit and release");
         auto& dsgraph = RImplementation.get_context(context_id);
 
         dsgraph.cmd_list.submit();
@@ -343,7 +341,6 @@ void render_rain::flush()
 
     auto& cmd_list_imm = RImplementation.get_imm_context().cmd_list;
 
-    //TracyD3D11Zone(HW.profiler_ctx, "render_rain::flush - accumulate");
 
     cmd_list_imm.Invalidate();
 

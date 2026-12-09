@@ -10,35 +10,7 @@
 
 #include "xrParticles/psystem.h"
 
-#ifdef _DEBUG
-#define D3D_DEBUG_INFO
-#endif
-#include <D3D9.h>
-
-#include <D3D11.h>
-
-#if __has_include(<dxgi1_4.h>)
-#include <dxgi1_4.h>
-#define HAS_DXGI1_4
-#endif
-
-#if __has_include(<dxgi1_5.h>)
-#include <dxgi1_5.h>
-#define HAS_DXGI1_5
-#endif
-
-#if __has_include(<d3d11_2.h>)
-#include <d3d11_2.h>
-#define HAS_DX11_2
-#endif
-
-#if __has_include(<d3d11_3.h>)
-#include <d3d11_3.h>
-#define HAS_DX11_3
-#endif
-
-#include <tracy/TracyD3D11.hpp>
-#include "Layers/Vulkan/Core/gvk_alias.h"
+#include "Layers/Vulkan/Core/gvk.h"
 
 #define R_GL 0
 #define R_R1 1

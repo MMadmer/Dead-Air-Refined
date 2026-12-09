@@ -701,7 +701,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             cmd_list.set_ZFunc(gvk::CMP_LESS);
 
         u32 st_mask = 0xFE;
-        _D3DSTENCILOP st_pass = gvk::LEGACY_STENCILOP_ZERO;
+        gvk::LegacyStencilOp st_pass = gvk::LEGACY_STENCILOP_ZERO;
 
         if (sub_phase == SE_SUN_FAR)
         {

@@ -12,6 +12,7 @@
 #include "stdafx.h"
 
 #include "da_framegen.h"
+#include "Layers/Vulkan/Core/gvk_system.h"
 #include "da_ffx_vk.h"
 
 #include <ffx_framegeneration.h>

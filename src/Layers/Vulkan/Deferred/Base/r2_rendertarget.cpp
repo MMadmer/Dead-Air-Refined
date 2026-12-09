@@ -479,7 +479,7 @@ CRenderTarget::CRenderTarget()
         {
             depth_format = (gvk::LegacyFormat)options.HW_smap_FORMAT;
             if (options.nullrt) // use nullrt if possible
-                surf_format = (gvk::LegacyFormat)MAKEFOURCC('N', 'U', 'L', 'L');
+                surf_format = (gvk::LegacyFormat)gvk::FourCC('N', 'U', 'L', 'L');
             else
                 surf_format = gvk::FMT_R5G6B5;
         }

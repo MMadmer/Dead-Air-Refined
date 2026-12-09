@@ -1,23 +1,21 @@
 #include "stdafx.h"
 #include "Layers/Vulkan/Render/BufferUtils.h"
 
-#include <FlexibleVertexFormat.h>
-
 namespace xray::render::RENDER_NAMESPACE
 {
 u32 GetFVFVertexSize(u32 FVF)
 {
-    return static_cast<u32>(::FVF::ComputeVertexSize(FVF));
+    return static_cast<u32>(gvk::FvfVertexSize(FVF));
 }
 
 u32 GetDeclVertexSize(const VertexElement* decl, u32 Stream)
 {
-    return static_cast<u32>(::FVF::ComputeVertexSize(decl, Stream));
+    return static_cast<u32>(gvk::DeclVertexSize(decl, Stream));
 }
 
 u32 GetDeclLength(const VertexElement* decl)
 {
-    return static_cast<u32>(::FVF::GetDeclLength(decl));
+    return static_cast<u32>(gvk::DeclLength(decl));
 }
 
 static HRESULT CreateBuffer(gvk::Buffer** ppBuffer, const void* pData, u32 dataSize,

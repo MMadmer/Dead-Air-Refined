@@ -164,9 +164,10 @@ public:
 
     bool enqueue_gpu_capture(gvk::Resource* source, pcstr name, bool videoFrame = false, bool cine = false)
     {
-        gvk::Texture2D* sourceTexture = nullptr;
-        if (FAILED(source->QueryInterface(__uuidof(gvk::Texture2D), reinterpret_cast<void**>(&sourceTexture))))
+        gvk::Texture2D* sourceTexture = source->AsTexture2D();
+        if (!sourceTexture)
             return false;
+        sourceTexture->AddRef();
 
         gvk::Texture2DDesc sourceDescription;
         sourceTexture->GetDesc(&sourceDescription);

@@ -152,7 +152,6 @@ struct demoted_shadow_guard
 
 void CRender::RenderMenu()
 {
-    TracyD3D11Zone(HW.profiler_ctx, "render_menu");
     PIX_EVENT(render_menu);
     //	Globals
     RCache.set_CullMode(CULL_CCW);
@@ -211,7 +210,6 @@ extern u32 g_r;
 void CRender::Render()
 {
     ZoneScoped;
-    TracyD3D11Zone(HW.profiler_ctx, "Render");
     PIX_EVENT(CRender_Render);
 
     g_r = 1;
@@ -686,14 +684,6 @@ void CRender::Render()
         dsgraph.render_emissive();
     }
 
-    // Diagnostics (-dxdebug): messages accumulated up to the sun belong to earlier phases.
-    static const bool drainDebugMessages = !!strstr(Core.Params, "-dxdebug");
-    if (drainDebugMessages)
-    {
-        extern void dx11_debug_drain_messages(pcstr tag);
-        dx11_debug_drain_messages("pre_lights");
-    }
-
     GpuTimers.Begin(dx11GpuTimers::Lights);
     // Lighting, non dependant on OCCQ
     {
@@ -711,13 +701,6 @@ void CRender::Render()
         render_lights(LP_pending);
     }
     GpuTimers.End(dx11GpuTimers::Lights);
-
-    // Diagnostics (-dxdebug): drain the Direct3D 11 debug-layer validator messages into the log.
-    if (drainDebugMessages)
-    {
-        extern void dx11_debug_drain_messages(pcstr tag);
-        dx11_debug_drain_messages("lights");
-    }
 
     // Postprocess
     {

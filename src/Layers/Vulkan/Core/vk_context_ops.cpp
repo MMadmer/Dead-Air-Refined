@@ -35,7 +35,7 @@ inline View* AsView(gvk::RenderTargetView* v) { return static_cast<RenderTargetV
 inline View* AsView(gvk::DepthStencilView* v) { return static_cast<DepthStencilView*>(v); }
 inline View* AsView(gvk::UnorderedAccessView* v) { return static_cast<UnorderedAccessView*>(v); }
 
-IUnknown* ComOf(Resource* r)
+gvk::Object* ComOf(Resource* r)
 {
     switch (r->dimension)
     {
@@ -181,14 +181,11 @@ const char kLostFormat[] = "! the device is lost: %s skipped";
 // Annotations (gvk::UserDefinedAnnotation: the engine's PIX scopes become debug labels)
 // ================================================================================================
 
-class Context::Annotation final : public gvk::UserDefinedAnnotation
+class Context::Labels final : public gvk::UserDefinedAnnotation
 {
 public:
-    explicit Annotation(Context* owner) : m_owner(owner) {}
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override { return m_owner->QueryInterface(riid, object); }
-    ULONG STDMETHODCALLTYPE AddRef() override { return m_owner->AddRef(); }
-    ULONG STDMETHODCALLTYPE Release() override { return m_owner->Release(); }
-    INT STDMETHODCALLTYPE BeginEvent(LPCWSTR name) override
+    explicit Labels(Context* owner) : m_owner(owner) {}
+    INT BeginEvent(LPCWSTR name) override
     {
         char text[256];
         const int n = name ? WideCharToMultiByte(CP_UTF8, 0, name, -1, text, sizeof(text) - 1, nullptr, nullptr) : 0;
@@ -205,7 +202,7 @@ public:
             Begin(m_owner->Cmd(), text);
         return INT(m_owner->openLabels.size()) - 1;
     }
-    INT STDMETHODCALLTYPE EndEvent() override
+    INT EndEvent() override
     {
         if (m_owner->openLabels.empty())
             return -1;
@@ -214,7 +211,7 @@ public:
             g_vk.vkCmdEndDebugUtilsLabelEXT(m_owner->Cmd());
         return INT(m_owner->openLabels.size());
     }
-    void STDMETHODCALLTYPE SetMarker(LPCWSTR name) override
+    void SetMarker(LPCWSTR name) override
     {
         if (!Enabled() || !m_owner->HasOpenCmd() || !g_vk.vkCmdInsertDebugUtilsLabelEXT)
             return;
@@ -225,7 +222,6 @@ public:
         label.pLabelName = text;
         g_vk.vkCmdInsertDebugUtilsLabelEXT(m_owner->Cmd(), &label);
     }
-    BOOL STDMETHODCALLTYPE GetStatus() override { return Enabled(); }
 
     bool Enabled() const { return m_owner->device()->labels && g_vk.vkCmdBeginDebugUtilsLabelEXT; }
     void Begin(VkCommandBuffer cmd, const char* text)
@@ -266,30 +262,15 @@ void Context::PopLabel()
         annotation->EndEvent();
 }
 
+gvk::UserDefinedAnnotation* Context::Annotation()
+{
+    return annotation;
+}
+
 void Context::Marker(const wchar_t* name)
 {
     if (annotation)
         annotation->SetMarker(name);
-}
-
-HRESULT STDMETHODCALLTYPE Context::QueryInterface(REFIID riid, void** object)
-{
-    if (!object)
-        return E_POINTER;
-    *object = nullptr;
-    if (riid == __uuidof(IUnknown) || riid == __uuidof(gvk::DeviceChild) || riid == __uuidof(gvk::Context))
-    {
-        *object = static_cast<gvk::Context*>(this);
-        AddRef();
-        return S_OK;
-    }
-    if (riid == __uuidof(gvk::UserDefinedAnnotation) && annotation)
-    {
-        *object = static_cast<gvk::UserDefinedAnnotation*>(annotation);
-        AddRef();
-        return S_OK;
-    }
-    return E_NOINTERFACE;
 }
 
 // ================================================================================================
@@ -460,7 +441,7 @@ Context::Context(Device* device, bool deferred, u32 index) : DeviceChild(device)
     tracker.Init(this, deferred);
     dynamicHeap = new (std::nothrow) DynamicHeap(device);
     listSerial = device->listSerials.fetch_add(1, std::memory_order_relaxed);
-    annotation = new (std::nothrow) Annotation(this);
+    annotation = new (std::nothrow) Labels(this);
     VkCommandPoolCreateInfo info{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT | VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
     info.queueFamilyIndex = device->graphicsFamily;
@@ -1478,7 +1459,7 @@ HRESULT MapStaging(Context& c, Resource* r, UINT sub, gvk::Map type, UINT flags,
 }
 } // namespace
 
-HRESULT STDMETHODCALLTYPE Context::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
+HRESULT Context::Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags,
     gvk::MappedSubresource* mapped)
 {
     if (mapped)
@@ -1509,7 +1490,7 @@ HRESULT STDMETHODCALLTYPE Context::Map(gvk::Resource* resource, UINT subresource
     }
 }
 
-void STDMETHODCALLTYPE Context::Unmap(gvk::Resource* resource, UINT subresource)
+void Context::Unmap(gvk::Resource* resource, UINT subresource)
 {
     Resource* r = Resource::From(resource);
     if (!r || r->usage != gvk::USAGE_DYNAMIC || r->IsBuffer())
@@ -1749,7 +1730,7 @@ void CopyRegion(Context& c, Resource* d, u32 dstSub, u32 dx, u32 dy, u32 dz, Res
 }
 } // namespace
 
-void STDMETHODCALLTYPE Context::CopyResource(gvk::Resource* dst, gvk::Resource* src)
+void Context::CopyResource(gvk::Resource* dst, gvk::Resource* src)
 {
     if (!dst || !src || dst == src)
         return;
@@ -1771,7 +1752,7 @@ void STDMETHODCALLTYPE Context::CopyResource(gvk::Resource* dst, gvk::Resource* 
         CopyRegion(*this, d, sub, 0, 0, 0, s, sub, nullptr);
 }
 
-void STDMETHODCALLTYPE Context::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
+void Context::CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z,
     gvk::Resource* src, UINT srcSub, const gvk::Box* box)
 {
     if (!dst || !src)
@@ -1952,7 +1933,7 @@ void Context::FlushRetired()
     retiring.clear();
 }
 
-void STDMETHODCALLTYPE Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
+void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
     UINT rowPitch, UINT depthPitch)
 {
     if (!dst || !data)
@@ -2009,16 +1990,11 @@ void STDMETHODCALLTYPE Context::UpdateSubresource(gvk::Resource* dst, UINT dstSu
     }
 }
 
-void STDMETHODCALLTYPE Context::CopyStructureCount(gvk::Buffer*, UINT, gvk::UnorderedAccessView*)
-{
-    Once("CopyStructureCount is not supported (append/counter UAVs are not either)");
-}
-
 // ================================================================================================
 // Clears
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4])
+void Context::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4])
 {
     if (!rtv || !color || !Cmd())
         return;
@@ -2065,7 +2041,7 @@ void STDMETHODCALLTYPE Context::ClearRenderTargetView(gvk::RenderTargetView* rtv
     }
 }
 
-void STDMETHODCALLTYPE Context::ClearDepthStencilView(gvk::DepthStencilView* dsvIn, UINT flags, FLOAT depthValue, UINT8 stencil)
+void Context::ClearDepthStencilView(gvk::DepthStencilView* dsvIn, UINT flags, FLOAT depthValue, UINT8 stencil)
 {
     if (!dsvIn || !Cmd())
         return;
@@ -2166,13 +2142,13 @@ void ClearUav(Context& c, gvk::UnorderedAccessView* uav, const UINT* uints, cons
 }
 } // namespace
 
-void STDMETHODCALLTYPE Context::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
+void Context::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
 {
     if (values)
         ClearUav(*this, uav, values, nullptr);
 }
 
-void STDMETHODCALLTYPE Context::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4])
+void Context::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4])
 {
     if (values)
         ClearUav(*this, uav, nullptr, values);
@@ -2182,34 +2158,7 @@ void STDMETHODCALLTYPE Context::ClearUnorderedAccessViewFloat(gvk::UnorderedAcce
 // Mips, resolves
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::GenerateMips(gvk::ShaderResourceView* srv)
-{
-    if (!srv || !PrepareTransfer(*this))
-        return;
-    View* v = AsView(srv);
-    Resource* r = v->resource;
-    if (!r->image || v->range.mipCount < 2 || !(r->miscFlags & gvk::RESOURCE_MISC_GENERATE_MIPS))
-        return;
-    for (u32 mip = v->range.firstMip + 1; mip < v->range.firstMip + v->range.mipCount; ++mip)
-    {
-        const SubRange srcRange{mip - 1, 1, v->range.firstLayer, v->range.layerCount};
-        const SubRange dstRange{mip, 1, v->range.firstLayer, v->range.layerCount};
-        RequireImage(r, srcRange, TransferLayout(r, false), VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-        RequireImage(r, dstRange, TransferLayout(r, true), VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-        FlushBarriers();
-        const VkExtent3D from = MipExtent(r, mip - 1), to = MipExtent(r, mip);
-        VkImageBlit blit{};
-        blit.srcSubresource = {r->aspect, mip - 1, v->range.firstLayer, v->range.layerCount};
-        blit.srcOffsets[1] = {i32(from.width), i32(from.height), i32(from.depth)};
-        blit.dstSubresource = {r->aspect, mip, v->range.firstLayer, v->range.layerCount};
-        blit.dstOffsets[1] = {i32(to.width), i32(to.height), i32(to.depth)};
-        g_vk.vkCmdBlitImage(m_cmd, r->image, TransferLayout(r, false), r->image, TransferLayout(r, true), 1, &blit,
-            VK_FILTER_LINEAR);
-    }
-    NoteWrite(*this);
-}
-
-void STDMETHODCALLTYPE Context::ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format)
+void Context::ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format)
 {
     if (!dst || !src || !PrepareTransfer(*this))
         return;
@@ -2239,7 +2188,7 @@ void STDMETHODCALLTYPE Context::ResolveSubresource(gvk::Resource* dst, UINT dstS
 // Queries
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::Begin(gvk::Asynchronous* async)
+void Context::Begin(gvk::Asynchronous* async)
 {
     if (!async)
         return;
@@ -2283,7 +2232,7 @@ void STDMETHODCALLTYPE Context::Begin(gvk::Asynchronous* async)
     }
 }
 
-void STDMETHODCALLTYPE Context::End(gvk::Asynchronous* async)
+void Context::End(gvk::Asynchronous* async)
 {
     if (!async)
         return;
@@ -2340,7 +2289,7 @@ void STDMETHODCALLTYPE Context::End(gvk::Asynchronous* async)
         Submit();
 }
 
-HRESULT STDMETHODCALLTYPE Context::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
+HRESULT Context::GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags)
 {
     if (!async)
         return E_INVALIDARG;
@@ -2452,7 +2401,7 @@ HRESULT ReadQueryResult(Device* device, Query* q, void* data, UINT size)
 // Command lists, ClearState, Flush
 // ================================================================================================
 
-void STDMETHODCALLTYPE Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
+void Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
 {
     if (!list)
         return;
@@ -2553,7 +2502,7 @@ void STDMETHODCALLTYPE Context::ExecuteCommandList(gvk::CommandList* list, BOOL 
         ClearState();
 }
 
-HRESULT STDMETHODCALLTYPE Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
+HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
 {
     if (!out)
         return E_INVALIDARG;
@@ -2592,7 +2541,7 @@ HRESULT STDMETHODCALLTYPE Context::FinishCommandList(BOOL restoreState, gvk::Com
     }
 }
 
-void STDMETHODCALLTYPE Context::ClearState()
+void Context::ClearState()
 {
     ReleaseBindings();
     // The open command buffer keeps what it has bound; the next draw applies everything again.
@@ -2604,7 +2553,7 @@ void STDMETHODCALLTYPE Context::ClearState()
     m_targetsDirty = true;
 }
 
-void STDMETHODCALLTYPE Context::Flush()
+void Context::Flush()
 {
     if (!m_deferred)
         Submit();

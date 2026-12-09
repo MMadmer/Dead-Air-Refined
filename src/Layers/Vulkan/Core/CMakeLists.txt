@@ -1,9 +1,14 @@
-# xrVulkanCore: the native Vulkan backend behind the Direct3D 11 interfaces the renderer uses. Linked
+# xrVulkanCore: the native Vulkan backend behind the gvk interfaces (gvk.h) the renderer uses. Linked
 # statically into xrRender_R6.dll. vulkan-1.dll is loaded at runtime, so the module (a static import of
 # the exe) still loads where Vulkan is absent. The Vulkan headers come with SDL (Externals/SDL).
 add_library(xrVulkanCore STATIC)
 
 target_sources(xrVulkanCore PRIVATE
+    gvk.h
+    gvk_format.h
+    gvk_system.h
+    gvk_types.h
+    gvk_vertex.h
     vk_api.h
     vk_layer.h
     vk_loader.h

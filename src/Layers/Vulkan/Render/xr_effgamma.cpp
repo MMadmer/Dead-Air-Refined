@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xr_effgamma.h"
+#include "Layers/Vulkan/Core/gvk_system.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -25,7 +26,10 @@ void CGammaControl::GenLUT(u16* r, u16* g, u16* b, u16 count) const
     }
 }
 
-void CGammaControl::GenLUT(const gvk::GammaControlCapabilities& GC, gvk::GammaControl& G) const
+namespace
+{
+void GenOutputLUT(float fGamma, float fBrightness, float fContrast, const Fcolor& cBalance,
+    const gvk::GammaControlCapabilities& GC, gvk::GammaControl& G)
 {
     constexpr gvk::Rgb Offset = { 0, 0, 0 };
     constexpr gvk::Rgb Scale  = { 1, 1, 1 };
@@ -53,6 +57,7 @@ void CGammaControl::GenLUT(const gvk::GammaControlCapabilities& GC, gvk::GammaCo
         clamp(G.GammaCurve[i].Blue, GC.MinConvertedValue, GC.MaxConvertedValue);
     }
 }
+} // namespace
 
 void CGammaControl::Update() const
 {
@@ -69,7 +74,7 @@ void CGammaControl::Update() const
             hr = pOutput->GetGammaControlCapabilities(&GC);
             if (SUCCEEDED(hr))
             {
-                GenLUT(GC, G);
+                GenOutputLUT(fGamma, fBrightness, fContrast, cBalance, GC, G);
                 hr = pOutput->SetGammaControl(&G);
             }
         }

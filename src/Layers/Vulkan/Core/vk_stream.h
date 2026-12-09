@@ -200,6 +200,9 @@ private:
 class FrontContext final : public gvk::Context
 {
 public:
+    // The core's context, not the interface this class implements.
+    using Context = xrvk::Context;
+
     FrontContext(Device* device, Context* target, CommandStream* stream);
     ~FrontContext();
 
@@ -212,128 +215,90 @@ public:
         return m_target;
     }
 
-    // ---- IUnknown, gvk::DeviceChild ----
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override;
-    ULONG STDMETHODCALLTYPE AddRef() override;
-    ULONG STDMETHODCALLTYPE Release() override;
-    void STDMETHODCALLTYPE GetDevice(gvk::Device** device) override;
-    HRESULT STDMETHODCALLTYPE GetPrivateData(REFGUID guid, UINT* size, void* data) override;
-    HRESULT STDMETHODCALLTYPE SetPrivateData(REFGUID guid, UINT size, const void* data) override;
-    HRESULT STDMETHODCALLTYPE SetPrivateDataInterface(REFGUID guid, const IUnknown* data) override;
+    // ---- gvk::Object, gvk::DeviceChild ----
+    ULONG AddRef() override;
+    ULONG Release() override;
+    void SetDebugName(const char*) override {}
+    gvk::UserDefinedAnnotation* Annotation() override;
 
     // ---- gvk::Context ----
-    void STDMETHODCALLTYPE VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
-    void STDMETHODCALLTYPE Draw(UINT vertexCount, UINT startVertex) override;
-    HRESULT STDMETHODCALLTYPE Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
-    void STDMETHODCALLTYPE Unmap(gvk::Resource* resource, UINT subresource) override;
-    void STDMETHODCALLTYPE PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE IASetInputLayout(gvk::InputLayout* layout) override;
-    void STDMETHODCALLTYPE IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
-    void STDMETHODCALLTYPE IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset) override;
-    void STDMETHODCALLTYPE DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
-    void STDMETHODCALLTYPE DrawInstanced(UINT vertexCountPerInstance, UINT instanceCount, UINT startVertex, UINT startInstance) override;
-    void STDMETHODCALLTYPE GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
-    void STDMETHODCALLTYPE VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE Begin(gvk::Asynchronous* async) override;
-    void STDMETHODCALLTYPE End(gvk::Asynchronous* async) override;
-    HRESULT STDMETHODCALLTYPE GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
-    void STDMETHODCALLTYPE SetPredication(gvk::Predicate* predicate, BOOL value) override;
-    void STDMETHODCALLTYPE GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv) override;
-    void STDMETHODCALLTYPE OMSetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, gvk::RenderTargetView* const* rtvs,
-        gvk::DepthStencilView* dsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView* const* uavs, const UINT* initialCounts) override;
-    void STDMETHODCALLTYPE OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask) override;
-    void STDMETHODCALLTYPE OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef) override;
-    void STDMETHODCALLTYPE SOSetTargets(UINT num, gvk::Buffer* const* targets, const UINT* offsets) override;
-    void STDMETHODCALLTYPE DrawAuto() override;
-    void STDMETHODCALLTYPE DrawIndexedInstancedIndirect(gvk::Buffer* args, UINT offset) override;
-    void STDMETHODCALLTYPE DrawInstancedIndirect(gvk::Buffer* args, UINT offset) override;
-    void STDMETHODCALLTYPE Dispatch(UINT x, UINT y, UINT z) override;
-    void STDMETHODCALLTYPE DispatchIndirect(gvk::Buffer* args, UINT offset) override;
-    void STDMETHODCALLTYPE RSSetState(gvk::RasterizerState* state) override;
-    void STDMETHODCALLTYPE RSSetViewports(UINT num, const gvk::Viewport* viewports) override;
-    void STDMETHODCALLTYPE RSSetScissorRects(UINT num, const gvk::Rect* rects) override;
-    void STDMETHODCALLTYPE CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z, gvk::Resource* src,
+    void VSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void PSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void PSSetShader(gvk::PixelShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void PSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void VSSetShader(gvk::VertexShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex) override;
+    void Draw(UINT vertexCount, UINT startVertex) override;
+    HRESULT Map(gvk::Resource* resource, UINT subresource, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped) override;
+    void Unmap(gvk::Resource* resource, UINT subresource) override;
+    void PSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void IASetInputLayout(gvk::InputLayout* layout) override;
+    void IASetVertexBuffers(UINT start, UINT num, gvk::Buffer* const* buffers, const UINT* strides, const UINT* offsets) override;
+    void IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, UINT offset) override;
+    void DrawIndexedInstanced(UINT indexCountPerInstance, UINT instanceCount, UINT startIndex, INT baseVertex, UINT startInstance) override;
+    void GSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void GSSetShader(gvk::GeometryShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void IASetPrimitiveTopology(gvk::PrimitiveTopology topology) override;
+    void VSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void Begin(gvk::Asynchronous* async) override;
+    void End(gvk::Asynchronous* async) override;
+    HRESULT GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
+    void GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv) override;
+    void OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask) override;
+    void OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef) override;
+    void Dispatch(UINT x, UINT y, UINT z) override;
+    void DispatchIndirect(gvk::Buffer* args, UINT offset) override;
+    void RSSetState(gvk::RasterizerState* state) override;
+    void RSSetViewports(UINT num, const gvk::Viewport* viewports) override;
+    void RSSetScissorRects(UINT num, const gvk::Rect* rects) override;
+    void CopySubresourceRegion(gvk::Resource* dst, UINT dstSub, UINT x, UINT y, UINT z, gvk::Resource* src,
         UINT srcSub, const gvk::Box* box) override;
-    void STDMETHODCALLTYPE CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
-    void STDMETHODCALLTYPE UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
+    void CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
+    void UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
         UINT rowPitch, UINT depthPitch) override;
-    void STDMETHODCALLTYPE CopyStructureCount(gvk::Buffer* dst, UINT offset, gvk::UnorderedAccessView* src) override;
-    void STDMETHODCALLTYPE ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
-    void STDMETHODCALLTYPE ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4]) override;
-    void STDMETHODCALLTYPE ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4]) override;
-    void STDMETHODCALLTYPE ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
-    void STDMETHODCALLTYPE GenerateMips(gvk::ShaderResourceView* srv) override;
-    void STDMETHODCALLTYPE SetResourceMinLOD(gvk::Resource* resource, FLOAT minLod) override;
-    FLOAT STDMETHODCALLTYPE GetResourceMinLOD(gvk::Resource* resource) override;
-    void STDMETHODCALLTYPE ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format format) override;
-    void STDMETHODCALLTYPE ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
-    void STDMETHODCALLTYPE HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
-    void STDMETHODCALLTYPE CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* initialCounts) override;
-    void STDMETHODCALLTYPE CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
-    void STDMETHODCALLTYPE CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void STDMETHODCALLTYPE CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
-    void STDMETHODCALLTYPE VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
-    void STDMETHODCALLTYPE PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
-    void STDMETHODCALLTYPE VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE PSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
-    void STDMETHODCALLTYPE IAGetInputLayout(gvk::InputLayout** layout) override;
-    void STDMETHODCALLTYPE IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets) override;
-    void STDMETHODCALLTYPE IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset) override;
-    void STDMETHODCALLTYPE GSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
-    void STDMETHODCALLTYPE GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology) override;
-    void STDMETHODCALLTYPE VSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE VSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
-    void STDMETHODCALLTYPE GetPredication(gvk::Predicate** predicate, BOOL* value) override;
-    void STDMETHODCALLTYPE GSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE GSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
-    void STDMETHODCALLTYPE OMGetRenderTargets(UINT num, gvk::RenderTargetView** rtvs, gvk::DepthStencilView** dsv) override;
-    void STDMETHODCALLTYPE OMGetRenderTargetsAndUnorderedAccessViews(UINT numRTVs, gvk::RenderTargetView** rtvs,
-        gvk::DepthStencilView** dsv, UINT uavStart, UINT numUAVs, gvk::UnorderedAccessView** uavs) override;
-    void STDMETHODCALLTYPE OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* sampleMask) override;
-    void STDMETHODCALLTYPE OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef) override;
-    void STDMETHODCALLTYPE SOGetTargets(UINT num, gvk::Buffer** targets) override;
-    void STDMETHODCALLTYPE RSGetState(gvk::RasterizerState** state) override;
-    void STDMETHODCALLTYPE RSGetViewports(UINT* num, gvk::Viewport* viewports) override;
-    void STDMETHODCALLTYPE RSGetScissorRects(UINT* num, gvk::Rect* rects) override;
-    void STDMETHODCALLTYPE HSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE HSGetShader(gvk::HullShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE HSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
-    void STDMETHODCALLTYPE HSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
-    void STDMETHODCALLTYPE DSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE DSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
-    void STDMETHODCALLTYPE DSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
-    void STDMETHODCALLTYPE CSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
-    void STDMETHODCALLTYPE CSGetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView** uavs) override;
-    void STDMETHODCALLTYPE CSGetShader(gvk::ComputeShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
-    void STDMETHODCALLTYPE CSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
-    void STDMETHODCALLTYPE CSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
-    void STDMETHODCALLTYPE ClearState() override;
-    void STDMETHODCALLTYPE Flush() override;
-    gvk::DeviceContextType STDMETHODCALLTYPE GetType() override { return gvk::DEVICE_CONTEXT_IMMEDIATE; }
-    UINT STDMETHODCALLTYPE GetContextFlags() override { return 0; }
-    HRESULT STDMETHODCALLTYPE FinishCommandList(BOOL restoreState, gvk::CommandList** list) override;
+    void ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
+    void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4]) override;
+    void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4]) override;
+    void ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
+    void ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format format) override;
+    void ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
+    void HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void HSSetShader(gvk::HullShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void HSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void HSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void DSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void DSSetShader(gvk::DomainShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void DSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void DSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void CSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
+    void CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs, const UINT* initialCounts) override;
+    void CSSetShader(gvk::ComputeShader* shader, gvk::ClassInstance* const* inst, UINT numInst) override;
+    void CSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
+    void CSSetConstantBuffers(UINT start, UINT num, gvk::Buffer* const* buffers) override;
+    void VSGetConstantBuffers(UINT start, UINT num, gvk::Buffer** buffers) override;
+    void PSGetShaderResources(UINT start, UINT num, gvk::ShaderResourceView** views) override;
+    void PSGetShader(gvk::PixelShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void PSGetSamplers(UINT start, UINT num, gvk::SamplerState** samplers) override;
+    void VSGetShader(gvk::VertexShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void IAGetInputLayout(gvk::InputLayout** layout) override;
+    void IAGetVertexBuffers(UINT start, UINT num, gvk::Buffer** buffers, UINT* strides, UINT* offsets) override;
+    void IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset) override;
+    void GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology) override;
+    void OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* sampleMask) override;
+    void OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef) override;
+    void RSGetState(gvk::RasterizerState** state) override;
+    void RSGetViewports(UINT* num, gvk::Viewport* viewports) override;
+    void RSGetScissorRects(UINT* num, gvk::Rect* rects) override;
+    void HSGetShader(gvk::HullShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void DSGetShader(gvk::DomainShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
+    void ClearState() override;
+    void Flush() override;
+    gvk::DeviceContextType GetType() override { return gvk::DEVICE_CONTEXT_IMMEDIATE; }
+    HRESULT FinishCommandList(BOOL restoreState, gvk::CommandList** list) override;
 
     // ---- writer services of the native API and the swap chain ----
     // Frame memory the recording thread uses in the frame being written.
@@ -348,14 +313,14 @@ public:
     void RequestSubmit(u64 position);
 
 private:
-    class Annotation;
+    class Labels;
     HRESULT MapStaging(gvk::Resource* resource, Resource* r, UINT sub, gvk::Map type, UINT flags, gvk::MappedSubresource* mapped);
     void NoteStagingWrite(gvk::Resource* dst);
 
     Device* m_device;
     Context* m_target;
     CommandStream* m_stream;
-    Annotation* m_annotation = nullptr;
+    Labels* m_annotation = nullptr;
     std::atomic<ULONG> m_refs{1};
     UploadAllocator m_upload;
     struct TextureMap

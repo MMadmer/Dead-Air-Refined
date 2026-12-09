@@ -535,7 +535,7 @@ void CBackend::OnDeviceCreate()
 {
     ZoneScoped;
 
-    HW.get_context(context_id)->QueryInterface(__uuidof(gvk::UserDefinedAnnotation), reinterpret_cast<void**>(&pAnnotation));
+    pAnnotation = HW.get_context(context_id)->Annotation();
     m_annotationContext = context_id;
 
     // Debug Draw
@@ -549,8 +549,8 @@ void CBackend::OnDeviceCreate()
 // on its own deferred context would sit in a list nobody executes (and block an async job's recording).
 void CBackend::rebind_annotation()
 {
-    _RELEASE(pAnnotation);
-    HW.get_context(context_id)->QueryInterface(__uuidof(gvk::UserDefinedAnnotation), reinterpret_cast<void**>(&pAnnotation));
+    pAnnotation = nullptr;
+    pAnnotation = HW.get_context(context_id)->Annotation();
     m_annotationContext = context_id;
 }
 
@@ -562,7 +562,7 @@ void CBackend::OnDeviceDestroy()
     //  Destroy state managers
     StateManager.Reset();
 
-    _RELEASE(pAnnotation);
+    pAnnotation = nullptr;
 }
 
 void CBackend::apply_lmaterial()

@@ -348,12 +348,7 @@ UINT64 BufferAddress(gvk::Buffer* buffer)
 {
     if (!buffer)
         return 0;
-    gvk::Device* device = nullptr;
-    buffer->GetDevice(&device);
-    const bool ours = IsLayerDevice(device);
-    if (device)
-        device->Release();
-    if (!ours)
+    if (!IsLayerDevice(static_cast<Buffer*>(buffer)->Owner()))
         return 0;
     const Resource* r = Resource::From(buffer);
     return r->IsBuffer() && !r->Versioned() && r->address ? r->address + r->bufferOffset : 0;

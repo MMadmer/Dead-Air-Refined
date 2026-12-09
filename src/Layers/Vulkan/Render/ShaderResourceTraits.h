@@ -144,10 +144,8 @@ struct ShaderTypeTraits<SGS>
             return "gs_4_1";
         case gvk::FEATURE_LEVEL_11_0:
         case gvk::FEATURE_LEVEL_11_1:
-#       ifdef HAS_DX11_3
         case gvk::FEATURE_LEVEL_12_0:
         case gvk::FEATURE_LEVEL_12_1:
-#       endif
             return "gs_5_0";
         }
         NODEFAULT;
@@ -270,10 +268,8 @@ struct ShaderTypeTraits<SCS>
             return "cs_4_1";
         case gvk::FEATURE_LEVEL_11_0:
         case gvk::FEATURE_LEVEL_11_1:
-#       ifdef HAS_DX11_3
         case gvk::FEATURE_LEVEL_12_0:
         case gvk::FEATURE_LEVEL_12_1:
-#       endif
             return "cs_5_0";
         }
 

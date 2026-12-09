@@ -217,7 +217,7 @@ void dxUIRender::StartPrimitive(u32 iMaxVerts, ePrimitiveType primType, ePointTy
 void dxUIRender::FlushPrimitive()
 {
     u32 primCount = 0;
-    _D3DPRIMITIVETYPE d3dPrimType = gvk::PT_FORCE_DWORD;
+    gvk::PrimitiveType d3dPrimType = gvk::PT_FORCE_DWORD;
     std::ptrdiff_t p_cnt = 0;
 
     switch (m_PointType)

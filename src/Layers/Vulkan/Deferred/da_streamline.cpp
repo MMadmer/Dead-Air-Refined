@@ -9,6 +9,7 @@
 #include "stdafx.h"
 
 #include "da_streamline_sl.h"
+#include "Layers/Vulkan/Core/gvk_system.h"
 #include "da_upscaler.h"
 #include "xrCore/ProductVersion.h"
 

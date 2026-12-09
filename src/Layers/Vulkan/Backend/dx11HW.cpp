@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "Layers/Vulkan/Core/gvk_system.h"
 
 #include "dx11HW.h"
 
@@ -8,7 +9,6 @@
 
 #include <dwmapi.h>
 #include <SDL_syswm.h>
-#include <d3d11sdklayers.h>
 
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_xess.h"
@@ -18,71 +18,6 @@
 #include "Layers/Vulkan/Deferred/da_dstorage.h"
 
 extern ENGINE_API int g_pause_in_background;
-
-// Diagnostics (-dxdebug): validator message queue of the debug-layer device. Drained into
-// the engine log once per frame from the renderer, so live pipeline errors are named.
-static gvk::InfoQueue* s_dx11_info_queue = nullptr;
-
-void dx11_debug_bind_info_queue(gvk::Device* device)
-{
-    if (device)
-        device->QueryInterface(__uuidof(gvk::InfoQueue), reinterpret_cast<void**>(&s_dx11_info_queue));
-    if (s_dx11_info_queue)
-        Msg("* -dxdebug: D3D11 debug layer active, validator messages will be logged");
-}
-
-void dx11_debug_drain_messages(pcstr tag)
-{
-    if (!s_dx11_info_queue)
-        return;
-
-    // Deduplicate within the drain: frames repeat the same handful of complaints hundreds
-    // of times, and the counts per unique message carry all the signal.
-    struct entry
-    {
-        int id;
-        int severity;
-        u32 count;
-        string512 text;
-    };
-    static xr_vector<entry> unique;
-    unique.clear();
-
-    const u64 stored = s_dx11_info_queue->GetNumStoredMessages();
-    for (u64 i = 0; i < stored; ++i)
-    {
-        SIZE_T length = 0;
-        if (FAILED(s_dx11_info_queue->GetMessage(i, nullptr, &length)) || !length)
-            continue;
-        auto* message = static_cast<gvk::Message*>(xr_malloc(length));
-        if (SUCCEEDED(s_dx11_info_queue->GetMessage(i, message, &length)))
-        {
-            bool found = false;
-            for (entry& e : unique)
-            {
-                if (e.id == int(message->ID))
-                {
-                    ++e.count;
-                    found = true;
-                    break;
-                }
-            }
-            if (!found && unique.size() < 32)
-            {
-                entry& e = unique.emplace_back();
-                e.id = int(message->ID);
-                e.severity = int(message->Severity);
-                e.count = 1;
-                xr_strcpy(e.text, message->pDescription);
-            }
-        }
-        xr_free(message);
-    }
-    for (const entry& e : unique)
-        Msg("# DXDBG f=%u [%s] sev=%d id=%d x%u %s", Device.dwFrame, tag, e.severity, e.id,
-            e.count, e.text);
-    s_dx11_info_queue->ClearStoredMessages();
-}
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -421,7 +356,6 @@ bool CHW::CreateSwapChain2(HWND hwnd)
 
     ZoneScoped;
 
-#ifdef HAS_DX11_2
     gvk::Factory* pFactory2{};
     m_pAdapter->GetParent(__uuidof(gvk::Factory), (void**)&pFactory2);
     if (!pFactory2)
@@ -487,7 +421,6 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     bool flipModel = flipAllowed;
     if (flipModel)
     {
-#ifdef HAS_DXGI1_5
         // Tearing support doubles as the "this is a modern DXGI" probe, and the flag is what
         // allows an uncapped frame to reach the panel without waiting for the next refresh.
         gvk::Factory* pFactory5{};
@@ -499,16 +432,13 @@ bool CHW::CreateSwapChain2(HWND hwnd)
                 m_tearingSupported = allowTearing != FALSE;
             _RELEASE(pFactory5);
         }
-#endif
         // Three buffers: with two, a vsync'd frame slower than the refresh waits a whole refresh for the
         // buffer the display still shows. Paced on the frame latency object, so the third one never queues
         // more than the frame rate allows (present_pacing.h).
         desc.SwapEffect = gvk::SWAP_EFFECT_FLIP_DISCARD;
         desc.BufferCount = 3;
-#ifdef HAS_DXGI1_5
         if (m_tearingSupported)
             desc.Flags |= gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING;
-#endif
     }
 
     gvk::SwapChain* swapchain{};
@@ -555,9 +485,6 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     }
 
     return true;
-#else // #ifdef HAS_DX11_2
-    UNUSED(hwnd);
-#endif
 
     return false;
 }
@@ -596,8 +523,6 @@ void CHW::DestroyDevice()
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
 
-    if (profiler_ctx)
-        TracyD3D11Destroy(profiler_ctx);
 
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)
     {
@@ -639,7 +564,6 @@ void CHW::Reset()
                 bWindowed ? "leave" : "enter", fullscreenResult);
     }
 
-#ifdef HAS_DXGI1_5
     // A chain that was born windowed may now be going exclusive fullscreen, where the tearing
     // flag is not legal. Carrying it across the transition is the same defect as creating a
     // tearing chain in fullscreen: presentation silently stops reaching the display.
@@ -650,7 +574,6 @@ void CHW::Reset()
         else
             cd.Flags &= ~UINT(gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING);
     }
-#endif
 
     gvk::ModeDesc& desc = m_ChainDesc.BufferDesc;
     desc.Width = Device.dwWidth;
@@ -693,9 +616,7 @@ gvk::Format CHW::SelectFormat(gvk::FormatSupport feature, const gvk::Format form
 bool CHW::UsingFlipPresentationModel() const
 {
     return m_ChainDesc.SwapEffect == gvk::SWAP_EFFECT_FLIP_SEQUENTIAL
-#ifdef HAS_DXGI1_4
         || m_ChainDesc.SwapEffect == gvk::SWAP_EFFECT_FLIP_DISCARD
-#endif
     ;
 }
 
@@ -757,10 +678,8 @@ void CHW::Present()
     // tearing is acceptable - which is exactly what "vsync off" asks for. Exclusive fullscreen
     // must not carry the flag.
     UINT presentFlags = 0;
-#ifdef HAS_DXGI1_5
     if (!bUseVSync && m_tearingSupported && m_ChainDesc.Windowed)
         presentFlags |= gvk::PRESENT_ALLOW_TEARING;
-#endif
 
     m_pacer.BeforePresent(bUseVSync);
 
@@ -1004,8 +923,7 @@ void CHW::UpdateBackgroundPreview()
         return;
 
     gvk::Texture2D* backBuffer{};
-    if (FAILED(m_pSwapChain->GetBuffer(
-            CurrentBackBuffer, __uuidof(gvk::Texture2D), reinterpret_cast<void**>(&backBuffer))))
+    if (FAILED(m_pSwapChain->GetBuffer(CurrentBackBuffer, &backBuffer)))
         return;
 
     if (EnsureBackgroundPreviewResources(backBuffer))

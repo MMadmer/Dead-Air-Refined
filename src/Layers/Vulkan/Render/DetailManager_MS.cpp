@@ -15,6 +15,7 @@
 #include "stdafx.h"
 
 #include "DetailManager.h"
+#include "Layers/Vulkan/Core/gvk_system.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_offload.h"
 
@@ -1317,7 +1318,8 @@ bool AbCapture(gvk::Context* context, gvk::View* view, bool depth, u32 slot, pcs
         Msg("! [grass-ab] %s %s%u: the view has no resource", name, what, slot);
         return false;
     }
-    resource->QueryInterface(IID_PPV_ARGS(&t.source));
+    if ((t.source = resource->AsTexture2D()))
+        t.source->AddRef();
     resource->Release();
     if (!t.source)
     {

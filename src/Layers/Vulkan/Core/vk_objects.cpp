@@ -186,135 +186,6 @@ HRESULT CreateLinear(Device* device, Resource& r, MemoryClass cls)
 } // namespace
 
 // ============================================================================================
-// PrivateData
-// ============================================================================================
-
-HRESULT PrivateData::Get(REFGUID guid, UINT* size, void* data)
-{
-    if (!size)
-        return E_INVALIDARG;
-    std::lock_guard lock(m_lock);
-    for (const Entry& e : m_entries)
-    {
-        if (!IsEqualGUID(e.guid, guid))
-            continue;
-        const UINT needed = e.object ? UINT(sizeof(IUnknown*)) : UINT(e.bytes.size());
-        if (!data)
-        {
-            *size = needed;
-            return S_OK;
-        }
-        if (*size < needed)
-        {
-            *size = needed;
-            return gvk::ERR_MORE_DATA;
-        }
-        *size = needed;
-        if (e.object)
-        {
-            e.object->AddRef();
-            *static_cast<IUnknown**>(data) = e.object;
-        }
-        else if (needed)
-            std::memcpy(data, e.bytes.data(), needed);
-        return S_OK;
-    }
-    *size = 0;
-    return gvk::ERR_NOT_FOUND;
-}
-
-HRESULT PrivateData::Set(REFGUID guid, UINT size, const void* data)
-{
-    if (!data && size)
-        return E_INVALIDARG;
-    IUnknown* dropped = nullptr;
-    try
-    {
-        std::lock_guard lock(m_lock);
-        auto it = m_entries.begin();
-        while (it != m_entries.end() && !IsEqualGUID(it->guid, guid))
-            ++it;
-        if (!data)
-        {
-            if (it != m_entries.end())
-            {
-                dropped = it->object;
-                m_entries.erase(it);
-            }
-        }
-        else
-        {
-            const u8* bytes = static_cast<const u8*>(data);
-            if (it == m_entries.end())
-                m_entries.push_back(Entry{guid, std::vector<u8>(bytes, bytes + size), nullptr});
-            else
-            {
-                it->bytes.assign(bytes, bytes + size);
-                dropped = it->object;
-                it->object = nullptr;
-            }
-        }
-    }
-    catch (const std::bad_alloc&)
-    {
-        return E_OUTOFMEMORY;
-    }
-    // Outside the lock: the object's Release may call back into us.
-    if (dropped)
-        dropped->Release();
-    return S_OK;
-}
-
-HRESULT PrivateData::SetInterface(REFGUID guid, const IUnknown* data)
-{
-    IUnknown* object = const_cast<IUnknown*>(data);
-    IUnknown* dropped = nullptr;
-    if (object)
-        object->AddRef();
-    try
-    {
-        std::lock_guard lock(m_lock);
-        auto it = m_entries.begin();
-        while (it != m_entries.end() && !IsEqualGUID(it->guid, guid))
-            ++it;
-        if (!object)
-        {
-            if (it != m_entries.end())
-            {
-                dropped = it->object;
-                m_entries.erase(it);
-            }
-        }
-        else if (it == m_entries.end())
-            m_entries.push_back(Entry{guid, {}, object});
-        else
-        {
-            dropped = it->object;
-            it->object = object;
-            it->bytes.clear();
-        }
-    }
-    catch (const std::bad_alloc&)
-    {
-        if (object)
-            object->Release();
-        return E_OUTOFMEMORY;
-    }
-    if (dropped)
-        dropped->Release();
-    return S_OK;
-}
-
-PrivateData::~PrivateData()
-{
-    for (Entry& e : m_entries)
-    {
-        if (e.object)
-            e.object->Release();
-    }
-}
-
-// ============================================================================================
 // Resources
 // ============================================================================================
 
@@ -1335,7 +1206,7 @@ HRESULT ShaderResourceView::Create(Device* device, gvk::Resource* resource, cons
     return S_OK;
 }
 
-void STDMETHODCALLTYPE ShaderResourceView::GetResource(gvk::Resource** out)
+void ShaderResourceView::GetResource(gvk::Resource** out)
 {
     *out = resourceIface;
     if (resourceIface)
@@ -1461,7 +1332,7 @@ HRESULT RenderTargetView::Create(Device* device, gvk::Resource* resource, const 
     return S_OK;
 }
 
-void STDMETHODCALLTYPE RenderTargetView::GetResource(gvk::Resource** out)
+void RenderTargetView::GetResource(gvk::Resource** out)
 {
     *out = resourceIface;
     if (resourceIface)
@@ -1572,7 +1443,7 @@ HRESULT DepthStencilView::Create(Device* device, gvk::Resource* resource, const 
     return S_OK;
 }
 
-void STDMETHODCALLTYPE DepthStencilView::GetResource(gvk::Resource** out)
+void DepthStencilView::GetResource(gvk::Resource** out)
 {
     *out = resourceIface;
     if (resourceIface)
@@ -1731,7 +1602,7 @@ HRESULT UnorderedAccessView::Create(Device* device, gvk::Resource* resource, con
     return S_OK;
 }
 
-void STDMETHODCALLTYPE UnorderedAccessView::GetResource(gvk::Resource** out)
+void UnorderedAccessView::GetResource(gvk::Resource** out)
 {
     *out = resourceIface;
     if (resourceIface)
@@ -1841,7 +1712,7 @@ HRESULT Query::Create(Device* device, const gvk::QueryDesc& desc, Query** out)
     return S_OK;
 }
 
-UINT STDMETHODCALLTYPE Query::GetDataSize()
+UINT Query::GetDataSize()
 {
     switch (m_desc.Query)
     {

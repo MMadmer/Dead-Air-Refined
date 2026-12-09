@@ -4,7 +4,6 @@ section 5.2), by the table tools/vulkan_native/names.json.
   python tools/vulkan_native/rename_api.py              apply the table to src/Layers/Vulkan
   python tools/vulkan_native/rename_api.py --check      change nothing; exit code 1 when a file would change
   python tools/vulkan_native/rename_api.py --scan       count every identifier of a DirectX pattern, table or not
-  python tools/vulkan_native/rename_api.py --alias OUT  write the alias header of the table (stage 1 of task A1)
 
 The files are read as bytes and decoded as latin-1, so any encoding and every line ending is written back as it was.
 Identifiers are replaced in code and in comments; string and character literals and the path of an include line are
@@ -19,8 +18,8 @@ import sys
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 TREE = os.path.join(REPO, "src", "Layers", "Vulkan")
 TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "names.json")
-# Shader/ and Image/ belong to other tasks, gvk_simd.h is the math task's; the alias and bridge headers name the SDK on purpose.
-EXCLUDED = ("Shader/", "Image/", "Core/gvk_simd.h", "Core/gvk_alias.h", "Core/gvk_sdk_bridge.h")
+# Shader/ and Image/ belong to other tasks, gvk_simd.h is the math task's; the system and bridge headers name the SDK on purpose.
+EXCLUDED = ("Shader/", "Image/", "Core/gvk_simd.h", "Core/gvk_system.h", "Core/gvk_sdk_bridge.h")
 SOURCE_EXT = (".h", ".hpp", ".inl", ".cpp", ".c")
 
 # The patterns of tools/vulkan_native/gates.py, rules interface, d3d, dxgi and com, as identifiers.
@@ -195,54 +194,12 @@ def scan():
         print("%6d %s" % (n, name))
 
 
-def alias_header(path, names):
-    """The stage-1 header of task A1: every gvk name an alias of the DirectX name it replaces."""
-    seen = {}
-    for name, row in sorted(names.items()):
-        target = row.get("gvk") or ""
-        if not target.startswith("gvk::") or row.get("tree") or row["kind"] in ("class", "word", "sdk", "removed"):
-            continue
-        short = target[len("gvk::"):]
-        # A folded interface is the version the core implements (the system factory: the newest the code names).
-        version = int(re.search(r"(\d*)$", name).group(1) or 0) if row["kind"] == "interface" else 0
-        version = {"ID3D11DeviceContext": 99, "ID3D11Device": 99, "IDXGISwapChain1": 99}.get(name, version)
-        if short not in seen or version > seen[short][2]:
-            seen[short] = (name, row["kind"], version)
-    lines = ["// Copyright (c) 2026 Grizzly", "// Released under the MIT licence, see License.txt", "//",
-             "// Stage 1 of task A1: the gvk names as aliases of the DirectX names they replace, so the build after",
-             "// the rename is the build before it. Written by tools/vulkan_native/rename_api.py --alias from names.json;",
-             "// stage 2 replaces it with the project's own definitions.",
-             "#pragma once", "", "#include <d3d11_4.h>", "#include <dxgi1_6.h>", "#include <d3d12.h>",
-             "#include <d3d9.h>", "#include <d3dcompiler.h>", "", "namespace gvk", "{"]
-    for short, (name, kind, _) in sorted(seen.items(), key=lambda kv: (kv[1][1], kv[0])):
-        if kind in ("interface", "struct", "enum", "type"):
-            lines.append("using %s = ::%s;" % (short, name))
-        elif kind in ("enumerator", "constant"):
-            lines.append("inline constexpr auto %s = %s;" % (short, name))
-        elif kind == "function":
-            lines.append("using ::%s;" % name)
-            lines.append("inline constexpr auto& %s = ::%s;" % (short, name))
-        elif kind == "macro":
-            if name == "D3DDECL_END":
-                lines.append("constexpr ::D3DVERTEXELEMENT9 %s() { return D3DDECL_END(); }" % short)
-            elif name.startswith("D3DCOLOR_"):
-                lines.append("constexpr ::D3DCOLOR %s(unsigned a, unsigned b, unsigned c, unsigned d) "
-                             "{ return %s(a, b, c, d); }" % (short, name))
-            else:
-                lines.append("constexpr ::DWORD %s(::DWORD index) { return %s(index); }" % (short, name))
-    lines += ["} // namespace gvk", ""]
-    open(path, "wb").write("\n".join(lines).encode("latin-1"))
-
-
 def main():
     args = sys.argv[1:]
     if "--scan" in args:
         scan()
         return
     names = load_table()
-    if "--alias" in args:
-        alias_header(args[args.index("--alias") + 1], names)
-        return
     check = "--check" in args
     table = targets(names)
     unknown, changed = {}, []
