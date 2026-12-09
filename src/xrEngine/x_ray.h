@@ -47,7 +47,7 @@ private:
 
 public:
     // Other
-    CApplication(pcstr commandLine, GameModule* game, const RendererModules& modules);
+    CApplication(pcstr commandLine, GameModule* game);
     ~CApplication();
 
     int Run();

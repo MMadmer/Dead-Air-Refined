@@ -5,8 +5,6 @@
 //****************************************************************************
 #pragma once
 
-#include <array>
-
 #include "xrCore/clsid.h"
 #include "xrEngine/Engine.h"
 
@@ -60,17 +58,17 @@ public:
     virtual void ClearEnv() = 0;
 };
 
-// The renderer modules the executable links: R4 (DirectX 11), R5 (DirectX 12), R6 (Vulkan).
-using RendererModules = std::array<RendererModule*, 3>;
-
 class ENGINE_API CEngineAPI
 {
-    xr_map<cpcstr, RendererModule*> renderModes;
+    // The mode list's modes, each with the index of the renderer module that offers it (EngineAPI.cpp). A module is
+    // loaded when one of its modes is chosen, or for the fallback when the chosen one cannot run.
+    xr_map<cpcstr, u32> renderModes;
 
     GameModule* gameModule{};
     RendererModule* selectedRenderer{};
 
     void SelectRenderer();
+    bool TryRenderMode(pcstr mode);
 
 public:
     Factory_Create*  pCreate;
@@ -81,7 +79,7 @@ public:
     ~CEngineAPI();
 
     // Call it in the main thread
-    void CreateRendererList(const RendererModules& modules);
+    void CreateRendererList();
     void Initialize(GameModule* game);
     void Destroy();
 };

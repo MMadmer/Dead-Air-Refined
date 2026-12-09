@@ -384,7 +384,7 @@ constexpr pcstr FRAME_MARK_APPLICATION_STARTUP = "Application startup";
 constexpr pcstr FRAME_MARK_APPLICATION_SHUTDOWN = "Application shutdown";
 constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 
-CApplication::CApplication(pcstr commandLine, GameModule* game, const RendererModules& modules)
+CApplication::CApplication(pcstr commandLine, GameModule* game)
 {
     TracySetProgramName("Grizzly");
     Threading::SetCurrentThreadName("Primary thread");
@@ -486,7 +486,7 @@ CApplication::CApplication(pcstr commandLine, GameModule* game, const RendererMo
     InitConsole();
     StartupProfileCheckpoint("Input, ImGui and console initialized");
 
-    Engine.Initialize(game, modules);
+    Engine.Initialize(game);
     StartupProfileCheckpoint("Renderer selected");
     Device.Initialize();
     StartupProfileCheckpoint("Application window initialized");

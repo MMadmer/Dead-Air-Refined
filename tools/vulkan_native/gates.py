@@ -2,7 +2,9 @@
 
   python tools/vulkan_native/gates.py names     no DirectX identifier in src/Layers/Vulkan
   python tools/vulkan_native/gates.py headers   no translation unit of the Vulkan targets reaches a DirectX header
-  python tools/vulkan_native/gates.py imports   xrRender_R6.dll imports no DirectX module
+  python tools/vulkan_native/gates.py imports   xrRender_R6.dll imports no DirectX module; the program imports no
+                                                renderer module; no module of the engine but the frozen renderers
+                                                imports or names a DirectX module
   python tools/vulkan_native/gates.py all
 
 Exit code 1 when a gate fails. The allow-list (gate_allow.txt beside this file) holds what a later wave
@@ -21,6 +23,12 @@ REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 TREE = os.path.join(REPO, "src", "Layers", "Vulkan")
 BUILD = os.path.join(REPO, "build", "ninja-x64")
 MODULE = os.path.join(REPO, "bin", "x64", "Release", "xrRender_R6.dll")
+PROGRAM = os.path.join(REPO, "bin", "x64", "Release", "xrEngine.exe")
+# The frozen renderers: loaded only when a DirectX mode is chosen (or for the fallback).
+FROZEN_MODULES = ("xrrender_r4.dll", "xrrender_r5.dll")
+# The DirectX modules of gate 4 (modules_gate.py): the engine's modules besides the frozen renderers name none.
+ENGINE_FORBIDDEN = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "d3dcompiler_47.dll", "dxil.dll",
+                    "dxcore.dll", "nvapi64.dll", "amd_ags_x64.dll", "dstorage.dll")
 SOURCE_EXT = (".h", ".hpp", ".inl", ".cpp", ".c", ".cmake", ".txt")
 
 NAME_RULES = [
@@ -204,7 +212,33 @@ def gate_imports():
     names = imports_of(MODULE)
     bad = sorted(set(n for n in names if n in FORBIDDEN_IMPORTS))
     print("imports: %d modules, %s" % (len(set(names)), ", ".join(bad) or "clean"))
-    return not bad
+    ok = not bad
+
+    # The program loads the renderer modules by name, the chosen one first: it imports none of them, nor DirectX.
+    if not os.path.exists(PROGRAM):
+        print("imports: %s does not exist" % PROGRAM)
+        return False
+    names = set(imports_of(PROGRAM))
+    bad = sorted(n for n in names if n in FORBIDDEN_IMPORTS or n in FROZEN_MODULES or n == "xrrender_r6.dll")
+    print("imports: %s %d modules, %s" % (os.path.basename(PROGRAM), len(names), ", ".join(bad) or "clean"))
+    ok = ok and not bad
+
+    # What the process holds on Vulkan whatever the choice - the program and every module of the engine but the
+    # frozen renderers - neither imports a DirectX module nor names one to load it at run time (gate 4's rule).
+    folder = os.path.dirname(MODULE)
+    named = []
+    for f in sorted(os.listdir(folder)):
+        low = f.lower()
+        if not (low.startswith("xr") and low.endswith((".dll", ".exe"))) or low in FROZEN_MODULES:
+            continue
+        path = os.path.join(folder, f)
+        data = open(path, "rb").read().lower()
+        hits = sorted(set(n for n in imports_of(path) if n in ENGINE_FORBIDDEN) |
+                      set(n for n in ENGINE_FORBIDDEN if n.encode("ascii") in data or n.encode("utf-16-le") in data))
+        if hits:
+            named.append("%s: %s" % (f, ", ".join(hits)))
+    print("imports: engine modules naming DirectX: %s" % ("; ".join(named) or "none"))
+    return ok and not named
 
 
 def main():

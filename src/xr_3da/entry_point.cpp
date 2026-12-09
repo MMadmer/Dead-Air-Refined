@@ -2,7 +2,6 @@
 
 #include "xrEngine/x_ray.h"
 #include "xrGame/xrGame.h"
-#include "Include/xrRender/xrRender.h"
 #include "xrContentSync/ContentPaths.h"
 
 #if !defined(XR_PLATFORM_WINDOWS)
@@ -21,15 +20,6 @@ XR_EXPORT u32 NvOptimusEnablement = 0x00000001; // NVIDIA Optimus
 // https://gpuopen.com/amdpowerxpressrequesthighperformance/
 XR_EXPORT u32 AmdPowerXpressRequestHighPerformance = 0x00000001; // PowerXpress or Hybrid Graphics
 }
-
-// DirectX 11 (R4), DirectX 12 (R5) and Vulkan (R6). The order is the mode list's order: R4 comes first
-// and stays the fallback. RendererModules (EngineAPI.h) has this list's size; xrEngine.def names it.
-RendererModules s_render_modules =
-{
-    xray::render::render_r4::GetRendererModule(),
-    xray::render::render_r5::GetRendererModule(),
-    xray::render::render_r6::GetRendererModule(),
-};
 
 struct tracy_raii
 {
@@ -60,7 +50,8 @@ int entry_point(pcstr commandLine)
 
     auto* game = strstr(commandLine, "-nogame") ? nullptr : &xrGame;
 
-    CApplication app{ commandLine, game, s_render_modules };
+    // The renderer modules are loaded by the engine, the chosen one first (CEngineAPI::SelectRenderer).
+    CApplication app{ commandLine, game };
 
     const int result = app.Run();
 
