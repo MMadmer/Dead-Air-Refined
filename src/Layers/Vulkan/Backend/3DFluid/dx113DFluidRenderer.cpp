@@ -4,12 +4,11 @@
 #include "Layers/Vulkan/Render/BufferUtils.h"
 #include "dx113DFluidData.h"
 
-#include <DirectXMath.h>
-#include <DirectXPackedVector.h>
+#include "Layers/Vulkan/Core/gvk_simd.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
-using namespace DirectX;
+using namespace gvk::simd;
 
 struct VsInput
 {
@@ -44,10 +43,10 @@ void dx113DFluidRenderer::Initialize(int gridWidth, int gridHeight, int gridDept
     {
         // Make a scale matrix to scale the unit-sided box to be unit-length on the
         //  side/s with maximum dimension
-        const auto scaleM = XMMatrixScaling(m_vGridDim[0] / m_fMaxDim, m_vGridDim[1] / m_fMaxDim, m_vGridDim[2] / m_fMaxDim);
+        const auto scaleM = Scaling(m_vGridDim[0] / m_fMaxDim, m_vGridDim[1] / m_fMaxDim, m_vGridDim[2] / m_fMaxDim);
         // offset grid to be centered at origin
-        const auto translationM = XMMatrixTranslation(-0.5, -0.5, -0.5);
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&m_gridMatrix), translationM * scaleM);
+        const auto translationM = Translation(-0.5, -0.5, -0.5);
+        StoreFloat4x4(reinterpret_cast<Float4x4*>(&m_gridMatrix), translationM * scaleM);
         // m_gridMatrix.scale(m_vGridDim[0] / m_fMaxDim, m_vGridDim[1] / m_fMaxDim, m_vGridDim[2] / m_fMaxDim);
         // m_gridMatrix.translate_over(-0.5, -0.5, -0.5);
     }
@@ -238,7 +237,7 @@ void dx113DFluidRenderer::CreateHHGGTexture()
 {
     static const int iNumSamples = 16;
     float data[4 * iNumSamples];
-    PackedVector::HALF converted[std::size(data)];
+    Half converted[std::size(data)];
 
     for (int i = 0; i < iNumSamples; i++)
     {
@@ -251,7 +250,7 @@ void dx113DFluidRenderer::CreateHHGGTexture()
 
     //	Min value is -1
     //	Max value is +1
-    PackedVector::XMConvertFloatToHalfStream(converted, sizeof(PackedVector::HALF), data, sizeof(float), std::size(data));
+    FloatToHalfStream(converted, sizeof(Half), data, sizeof(float), std::size(data));
 
     gvk::Texture1DDesc desc;
     desc.Width = iNumSamples;
@@ -564,47 +563,47 @@ void dx113DFluidRenderer::PrepareCBuffer(const dx113DFluidData &FluidData, u32 R
     RCache.set_c(strZNear, VIEWPORT_NEAR);
     RCache.set_c(strZFar, g_pGamePersistent->Environment().CurrentEnv.far_plane);
 
-    const XMMATRIX gridWorld = XMLoadFloat4x4(reinterpret_cast<const XMFLOAT4X4*>(&transform));
-    const XMMATRIX View      = XMLoadFloat4x4(reinterpret_cast<const XMFLOAT4X4*>(&RCache.xforms.m_v));
-    XMMATRIX WorldView       = gridWorld * View;
+    const Mat4 gridWorld = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&transform));
+    const Mat4 View      = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&RCache.xforms.m_v));
+    Mat4 WorldView       = gridWorld * View;
 
     // The length of one of the axis of the worldView matrix is the length of longest side of the box
     //  in view space. This is used to convert the length of a ray from view space to grid space.
-    float worldScale = XMVectorGetX(XMVector3Length(WorldView.r[0]));
+    float worldScale = GetX(Length3(WorldView.r[0]));
     RCache.set_c(strGridScaleFactor, worldScale);
 
     // We prepend the current world matrix with this other matrix which adds an offset (-0.5, -0.5, -0.5)
     //  and scale factors to account for unequal number of voxels on different sides of the volume box.
     // This is because we want to preserve the aspect ratio of the original simulation grid when
     //  raytracing through it.
-    const XMMATRIX gridMatrix = XMLoadFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&m_gridMatrix));
+    const Mat4 gridMatrix = LoadFloat4x4(reinterpret_cast<Float4x4*>(&m_gridMatrix));
     WorldView = gridMatrix * WorldView;
 
     // worldViewProjection is used to transform the volume box to screen space
-    const XMMATRIX Projection = XMLoadFloat4x4(reinterpret_cast<const XMFLOAT4X4*>(&RCache.xforms.m_p));
-    const XMMATRIX WorldViewProjection = WorldView * Projection;
+    const Mat4 Projection = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&RCache.xforms.m_p));
+    const Mat4 WorldViewProjection = WorldView * Projection;
     {
         Fmatrix temp;
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&temp), WorldViewProjection);
+        StoreFloat4x4(reinterpret_cast<Float4x4*>(&temp), WorldViewProjection);
         RCache.set_c(strWorldViewProjection, temp);
     }
 
     // invWorldViewProjection is used to transform positions in the "near" plane into grid space
     {
         Fmatrix temp;
-        const XMMATRIX InvWorldViewProjection = XMMatrixInverse(nullptr, WorldViewProjection);
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&temp), InvWorldViewProjection);
+        const Mat4 InvWorldViewProjection = Inverse(nullptr, WorldViewProjection);
+        StoreFloat4x4(reinterpret_cast<Float4x4*>(&temp), InvWorldViewProjection);
         RCache.set_c(strInvWorldViewProjection, temp);
     }
 
     {
         // Compute the inverse of the worldView matrix
-        const XMMATRIX WorldViewInv = XMMatrixInverse(nullptr, WorldView);
+        const Mat4 WorldViewInv = Inverse(nullptr, WorldView);
 
         // Compute the eye's position in "grid space" (the 0-1 texture coordinate cube)
-        const XMVECTOR EyeInGridSpace = XMVector3Transform(XMVectorSet(0, 0, 0, 0), WorldViewInv);
+        const Vec4 EyeInGridSpace = Transform3(Set(0, 0, 0, 0), WorldViewInv);
         Fvector4 temp;
-        XMStoreFloat4(reinterpret_cast<XMFLOAT4*>(&temp), EyeInGridSpace);
+        StoreFloat4(reinterpret_cast<Float4*>(&temp), EyeInGridSpace);
         RCache.set_c(strEyeOnGrid, temp);
     }
 

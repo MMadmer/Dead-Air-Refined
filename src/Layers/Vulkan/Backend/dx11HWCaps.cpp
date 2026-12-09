@@ -4,81 +4,14 @@
 #include "Layers/Vulkan/Render/HWCaps.h"
 #include "dx11HW.h"
 
-#if !defined(_EDITOR)
-#include <nvapi.h>
-#endif
-
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace
 {
-#if !defined(_EDITOR)
-u32 GetNVGpuNum()
-{
-    NvLogicalGpuHandle logicalGPUs[NVAPI_MAX_LOGICAL_GPUS];
-    NvU32 logicalGPUCount;
-    NvPhysicalGpuHandle physicalGPUs[NVAPI_MAX_PHYSICAL_GPUS];
-    NvU32 physicalGPUCount;
-
-    //	int result = NVAPI_OK;
-
-    int iGpuNum = 0;
-
-    NvAPI_Status status;
-    status = NvAPI_Initialize();
-
-    if (status != NVAPI_OK)
-    {
-        Msg("* NVAPI is missing.");
-        return iGpuNum;
-    }
-
-    // enumerate logical gpus
-    status = NvAPI_EnumLogicalGPUs(logicalGPUs, &logicalGPUCount);
-    if (status != NVAPI_OK)
-    {
-        Msg("* NvAPI_EnumLogicalGPUs failed!");
-        return iGpuNum;
-        // error
-    }
-
-    // enumerate physical gpus
-    status = NvAPI_EnumPhysicalGPUs(physicalGPUs, &physicalGPUCount);
-    if (status != NVAPI_OK)
-    {
-        Msg("* NvAPI_EnumPhysicalGPUs failed!");
-        return iGpuNum;
-        // error
-    }
-
-    Msg("* NVidia MGPU: Logical(%d), Physical(%d)", physicalGPUCount, logicalGPUCount);
-
-    //	Assume that we are running on logical GPU with most physical GPUs connected.
-    for (u32 i = 0; i < logicalGPUCount; ++i)
-    {
-        status = NvAPI_GetPhysicalGPUsFromLogicalGPU(logicalGPUs[i], physicalGPUs, &physicalGPUCount);
-        if (status == NVAPI_OK)
-            iGpuNum = _max(iGpuNum, physicalGPUCount);
-    }
-
-    if (iGpuNum > 1)
-        Msg("* NVidia MGPU: %d-Way SLI detected.", iGpuNum);
-
-    return iGpuNum;
-}
-
-u32 GetATIGpuNum()
-{
-    // AGS counts CrossFire GPUs through a temporary Direct3D 11 device; Direct3D 12 and Vulkan have no CrossFire AFR.
-    return 1;
-}
-
+// Direct3D 12 and Vulkan have no SLI or CrossFire alternate frame rendering: one device drives one GPU.
 u32 GetGpuNum()
 {
-    u32 res = GetNVGpuNum();
-    res = _max(res, GetATIGpuNum());
-    res = _max(res, 1);
-    res = _min(res, CHWCaps::MAX_GPUS);
+    u32 res = _min(1u, CHWCaps::MAX_GPUS);
 
     if (res == 0)
     {
@@ -90,9 +23,6 @@ u32 GetGpuNum()
 
     return res;
 }
-#else
-u32 GetGpuNum() { return 1; }
-#endif
 }
 
 void CHWCaps::Update()

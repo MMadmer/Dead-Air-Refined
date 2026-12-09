@@ -44,7 +44,7 @@
 
 #include "xrCore/Threading/ParallelFor.hpp"
 
-#include <DirectXPackedVector.h>
+#include "Layers/Vulkan/Core/gvk_simd.h"
 #include <atomic>
 #include <bit>
 #include <unordered_map>
@@ -61,7 +61,7 @@ Population* trees_population();
 namespace
 {
 using namespace da_veg;
-using namespace DirectX;
+using namespace gvk::simd;
 
 // The frame's bends (r3\da_shrub_bend.cs): a compute pass, one group a chunk.
 class CBlender_da_shrub_compute : public IBlender
@@ -283,7 +283,7 @@ float box_distance(const Fbox& b, const Fvector& p)
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-u32 f16(float v) { return PackedVector::XMConvertFloatToHalf(v); }
+u32 f16(float v) { return FloatToHalf(v); }
 
 u32 oct(const da_shrub::V3& n)
 {

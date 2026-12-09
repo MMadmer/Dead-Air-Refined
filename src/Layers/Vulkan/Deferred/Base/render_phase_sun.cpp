@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
-#include "r2_R_sun_support.h"
 #include "xrCore/Threading/ParallelFor.hpp"
+#include "r2_R_sun_support.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_snow.h"
@@ -127,8 +127,8 @@ void render_sun::calculate()
         view_dim / 2.f, view_dim / 2.f, 0.0f, 1.0f
     };
     Fmatrix m_viewport_inv;
-    XMStoreFloat4x4((XMFLOAT4X4*)&m_viewport_inv,
-        XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&m_viewport)));
+    StoreFloat4x4((Float4x4*)&m_viewport_inv,
+        Inverse(nullptr, LoadFloat4x4((Float4x4*)&m_viewport)));
 
     // Compute volume(s) - something like a frustum for infinite directional light
     // Also compute virtual light position and sector it is inside
@@ -191,7 +191,7 @@ void render_sun::calculate()
         }
 
         float map_size = m_sun_cascades[cascade_ind].size;
-        XMStoreFloat4x4((XMFLOAT4X4*)&mdir_Project, XMMatrixOrthographicOffCenterLH(
+        StoreFloat4x4((Float4x4*)&mdir_Project, OrthographicOffCenterLH(
             -map_size * 0.5f, map_size * 0.5f, -map_size * 0.5f,
             map_size * 0.5f, 0.1f, dist + /*sqrt(2)*/ 1.41421f * map_size)
         );

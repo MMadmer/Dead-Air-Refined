@@ -12,7 +12,6 @@
 #include "da_upscaler.h"
 #include "xrCore/ProductVersion.h"
 
-#include <nvapi.h>
 #include <sl_matrix_helpers.h>
 #include <vulkan/vulkan.h>
 #include <sl_helpers_vk.h>
@@ -170,29 +169,6 @@ bool query_hags(const LUID& luid)
     const close_adapter closing{ adapter.hAdapter };
     close(&closing);
     return known && (caps & kmt_hw_sch_enabled);
-}
-
-// Frames DLSS-G can generate by architecture when its state cannot tell: RTX 40 (Ada) 2x,
-// RTX 50 (Blackwell) up to 4x.
-u32 nvapi_dlssg_max()
-{
-    if (NvAPI_Initialize() != NVAPI_OK)
-        return 0;
-    NvPhysicalGpuHandle gpus[NVAPI_MAX_PHYSICAL_GPUS]{};
-    NvU32 count = 0;
-    if (NvAPI_EnumPhysicalGPUs(gpus, &count) != NVAPI_OK)
-        return 0;
-    NvU32 architecture = 0;
-    for (NvU32 i = 0; i < count; ++i)
-    {
-        NV_GPU_ARCH_INFO info{};
-        info.version = NV_GPU_ARCH_INFO_VER;
-        if (NvAPI_GPU_GetArchInfo(gpus[i], &info) == NVAPI_OK)
-            architecture = std::max(architecture, info.architecture);
-    }
-    if (architecture >= NV_GPU_ARCHITECTURE_GB200)
-        return 3;
-    return architecture >= NV_GPU_ARCHITECTURE_AD100 ? 1 : 0;
 }
 
 bool sl_load()

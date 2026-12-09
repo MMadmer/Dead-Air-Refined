@@ -8,9 +8,9 @@
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 
-#include "DirectXMath.h"
+#include "Layers/Vulkan/Core/gvk_simd.h"
 
-using namespace DirectX;
+using namespace gvk::simd;
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -98,8 +98,8 @@ void render_rain::calculate()
         const float fRainFar = ps_r3_dyn_wet_surf_far;
         ex_project.build_projection(deg2rad(Device.fFOV /* * Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR, fRainFar);
         ex_full.mul(ex_project, Device.mView);
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&ex_full_inverse),
-            XMMatrixInverse(nullptr, XMLoadFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&ex_full))));
+        StoreFloat4x4(reinterpret_cast<Float4x4*>(&ex_full_inverse),
+            Inverse(nullptr, LoadFloat4x4(reinterpret_cast<Float4x4*>(&ex_full))));
 
         //	Calculate view frustum were we can see dynamic rain radius
         {
@@ -211,8 +211,8 @@ void render_rain::calculate()
         bb.vMin.y = -fBoundingSphereRadius + vRectOffset.z;
         bb.vMax.y = fBoundingSphereRadius + vRectOffset.z;
 
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&mdir_Project),
-            XMMatrixOrthographicOffCenterLH(
+        StoreFloat4x4(reinterpret_cast<Float4x4*>(&mdir_Project),
+            OrthographicOffCenterLH(
                 bb.vMin.x, bb.vMax.x, bb.vMin.y, bb.vMax.y,
                 bb.vMin.z - tweak_rain_ortho_xform_initial_offs,
                 bb.vMin.z + 2 * tweak_rain_ortho_xform_initial_offs
@@ -234,8 +234,8 @@ void render_rain::calculate()
             view_dim / 2.f + fTexelOffs, view_dim / 2.f + fTexelOffs, 0.0f, 1.0f
         };
         Fmatrix m_viewport_inv;
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&m_viewport_inv),
-            XMMatrixInverse(nullptr, XMLoadFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&m_viewport))));
+        StoreFloat4x4(reinterpret_cast<Float4x4*>(&m_viewport_inv),
+            Inverse(nullptr, LoadFloat4x4(reinterpret_cast<Float4x4*>(&m_viewport))));
 
         // snap view-position to pixel
         //	snap zero point to pixel

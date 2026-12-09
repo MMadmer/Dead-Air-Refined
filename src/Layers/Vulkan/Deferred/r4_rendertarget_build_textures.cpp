@@ -1,11 +1,17 @@
 #include "stdafx.h"
 
-#include <DirectXTex.h>
+#include "Layers/Vulkan/Image/gvk_image.h"
 #include "smaa_luts.h"
 #include "gtao_noise.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
+// The image library's formats are the numbers of gvk::Format.
+static gvk::image::Format to_image_format(gvk::Format format)
+{
+    return static_cast<gvk::image::Format>(static_cast<u32>(format));
+}
+
 static void generate_jitter(u32* dest, u32 elem_count)
 {
     const int cmax = 8;
@@ -254,23 +260,22 @@ void CRenderTarget::build_textures()
         {
             //	Autogen mipmaps
             gvk::Texture2D* t_noise_surf_mipped{};
-            DirectX::ScratchImage mippedNoise;
-            DirectX::Image img
-            {
-                /*.width      =*/ TEX_jitter,
-                /*.height     =*/ TEX_jitter,
-                /*.format     =*/ desc.Format,
-                /*.rowPitch   =*/ desc.Width * sampleSize,
-                /*.slicePitch =*/ 0,
-                /*.pixels     =*/ (uint8_t*)tempData[0],
-            };
+            const gvk::image::ImageView img{ to_image_format(desc.Format), TEX_jitter, TEX_jitter,
+                desc.Width * sampleSize, reinterpret_cast<const u8*>(tempData[0]) };
 
             //	Update texture. Generate mips.
-            // WIC produces bad texture, non-WIC gives 100% identical texture as from D3DX11FilterTexture
-            GenerateMipMaps(img, DirectX::TEX_FILTER_POINT | DirectX::TEX_FILTER_FORCE_NON_WIC, 0, mippedNoise);
+            // The point filter of the image library gives the texture the old D3DX filter gave, bit for bit.
+            std::vector<gvk::image::Image> mips;
+            R_ASSERT(gvk::image::generate_mips_point(img, 0, mips));
 
-            R_CHK(CreateTexture(HW.pDevice, mippedNoise.GetImages(), mippedNoise.GetImageCount(),
-                mippedNoise.GetMetadata(), (gvk::Resource**)&t_noise_surf_mipped));
+            xr_vector<gvk::SubresourceData> levels;
+            levels.push_back({ img.pixels, static_cast<UINT>(img.row_pitch), 0 });
+            for (const gvk::image::Image& mip : mips)
+                levels.push_back({ mip.pixels.data(), static_cast<UINT>(mip.row_pitch), 0 });
+
+            gvk::Texture2DDesc descMipped = desc;
+            descMipped.MipLevels = static_cast<UINT>(levels.size());
+            R_CHK(HW.pDevice->CreateTexture2D(&descMipped, levels.data(), &t_noise_surf_mipped));
 
             t_noise_mipped = RImplementation.Resources->_CreateTexture(r2_jitter_mipped);
             t_noise_mipped->surface_set(t_noise_surf_mipped);

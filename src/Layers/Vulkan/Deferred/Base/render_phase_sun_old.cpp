@@ -48,18 +48,18 @@ void render_sun_old::init()
 void render_sun_old::render_sun()
 {
     PIX_EVENT(render_sun);
-    XMMATRIX m_LightViewProj;
+    Mat4 m_LightViewProj;
 
     // calculate view-frustum bounds in world space
     Fmatrix ex_project, ex_full;
-    XMMATRIX ex_full_inverse;
+    Mat4 ex_full_inverse;
     {
         float _far_ = std::min(ps_r2_sun_far, g_pGamePersistent->Environment().CurrentEnv.far_plane);
         // ex_project.build_projection	(deg2rad(Device.fFOV/* *Device.fASPECT*/),Device.fASPECT,ps_r2_sun_near,_far_);
         ex_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR, _far_);
         // VIEWPORT_NEAR
         ex_full.mul(ex_project, Device.mView);
-        ex_full_inverse = XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&ex_full));
+        ex_full_inverse = Inverse(nullptr, LoadFloat4x4((Float4x4*)&ex_full));
     }
 
     // Compute volume(s) - something like a frustum for infinite directional light
@@ -71,7 +71,7 @@ void render_sun_old::render_sun()
     {
         // Lets begin from base frustum
         Fmatrix fullxform_inv;
-        XMStoreFloat4x4((XMFLOAT4X4*)&fullxform_inv, ex_full_inverse);
+        StoreFloat4x4((Float4x4*)&fullxform_inv, ex_full_inverse);
         DumbConvexVolume<false> hull;
         {
             hull.points.reserve(std::size(sun::corners));
@@ -123,7 +123,7 @@ void render_sun_old::render_sun()
         }
         Fbox& bb = frustum_bb;
         bb.grow(EPS);
-        XMStoreFloat4x4((XMFLOAT4X4*)&mdir_Project, XMMatrixOrthographicOffCenterLH(bb.vMin.x, bb.vMax.x, bb.vMin.y, bb.vMax.y,
+        StoreFloat4x4((Float4x4*)&mdir_Project, OrthographicOffCenterLH(bb.vMin.x, bb.vMax.x, bb.vMin.y, bb.vMax.y,
             bb.vMin.z - tweak_ortho_xform_initial_offs, bb.vMax.z));
 
         // full-xform
@@ -162,9 +162,9 @@ void render_sun_old::render_sun()
     }
 
     //	Prepare to interact with D3DX code
-    const XMMATRIX m_View = XMLoadFloat4x4((XMFLOAT4X4*)(&Device.mView));
-    const XMFLOAT3 m_lightDir =
-        XMFLOAT3(-sun->direction.x, -sun->direction.y, -sun->direction.z);
+    const Mat4 m_View = LoadFloat4x4((Float4x4*)(&Device.mView));
+    const Float3 m_lightDir =
+        Float3(-sun->direction.x, -sun->direction.y, -sun->direction.z);
 
     //  these are the limits specified by the physical camera
     //  gamma is the "tilt angle" between the light and the view direction.
@@ -175,9 +175,9 @@ void render_sun_old::render_sun()
     if (_abs(m_fCosGamma) < 0.99f && ps_r2_ls_flags.test(R2FLAG_SUN_TSM))
     {
         //  get the near and the far plane (points) in eye space.
-        XMFLOAT3 frustumPnts[8];
+        Float3 frustumPnts[8];
 
-        Frustum eyeFrustum((XMFLOAT4X4*)&ex_project); // autocomputes all the extrema points
+        Frustum eyeFrustum((Float4x4*)&ex_project); // autocomputes all the extrema points
 
         for (int i = 0; i < 4; i++)
         {
@@ -190,22 +190,22 @@ void render_sun_old::render_sun()
         //   rotate/translate matrix, before constructing an ortho projection.
         //   this matrix is a variant of "light space" from LSPSMs, with the Y and Z axes permuted
 
-        XMVECTOR eyeVector = XMVectorSet(0.f, 0.f, -1.f, 0.f); //  eye is always -Z in eye space
+        Vec4 eyeVector = Set(0.f, 0.f, -1.f, 0.f); //  eye is always -Z in eye space
 
         //  code copied straight from BuildLSPSMProjectionMatrix
-        XMVECTOR upVector = XMVector3TransformNormal(XMLoadFloat3(&m_lightDir), m_View); // lightDir is defined in eye space, so xform it
-        XMVECTOR leftVector = XMVector3Normalize(XMVector3Cross(upVector, eyeVector));
-        XMVECTOR viewVector = XMVector3Cross(upVector, leftVector);
+        Vec4 upVector = TransformNormal3(LoadFloat3(&m_lightDir), m_View); // lightDir is defined in eye space, so xform it
+        Vec4 leftVector = Normalize3(Cross3(upVector, eyeVector));
+        Vec4 viewVector = Cross3(upVector, leftVector);
 
-        XMMATRIX lightSpaceBasis;
+        Mat4 lightSpaceBasis;
         lightSpaceBasis.r[0] = leftVector;
         lightSpaceBasis.r[1] = viewVector;
-        lightSpaceBasis.r[2] = XMVectorNegate(upVector);
-        lightSpaceBasis.r[3] = XMVectorSet(0.f, 0.f, 0.f, 1.f);
-        lightSpaceBasis = XMMatrixTranspose(lightSpaceBasis);
+        lightSpaceBasis.r[2] = Negate(upVector);
+        lightSpaceBasis.r[3] = Set(0.f, 0.f, 0.f, 1.f);
+        lightSpaceBasis = Transpose(lightSpaceBasis);
 
         //  rotate the view frustum into light space
-        XMVector3TransformCoordStream(frustumPnts, sizeof(XMFLOAT3), frustumPnts, sizeof(XMFLOAT3), std::size(frustumPnts), lightSpaceBasis);
+        TransformCoordStream3(frustumPnts, sizeof(Float3), frustumPnts, sizeof(Float3), std::size(frustumPnts), lightSpaceBasis);
 
         //  build an off-center ortho projection that translates and scales the eye frustum's 3D AABB to the unit cube
         BoundingBox frustumBox(frustumPnts, std::size(frustumPnts));
@@ -213,28 +213,28 @@ void render_sun_old::render_sun()
         //  also - transform the shadow caster bounding boxes into light projective space.  we want to translate along
         //  the Z axis so that
         //  all shadow casters are in front of the near plane.
-        XMFLOAT2 depthbounds = BuildTSMProjectionMatrix_caster_depth_bounds(lightSpaceBasis, s_casters);
+        Float2 depthbounds = BuildTSMProjectionMatrix_caster_depth_bounds(lightSpaceBasis, s_casters);
 
         float min_z = std::min(depthbounds.x, frustumBox.minPt.z);
         float max_z = std::max(depthbounds.y, frustumBox.maxPt.z);
 
         if (min_z <= 1.f) //?
         {
-            XMMATRIX lightSpaceTranslate = XMMatrixTranslation(0.f, 0.f, -min_z + 1.f);
+            Mat4 lightSpaceTranslate = Translation(0.f, 0.f, -min_z + 1.f);
             max_z = -min_z + max_z + 1.f;
             min_z = 1.f;
-            lightSpaceBasis = XMMatrixMultiply(lightSpaceBasis, lightSpaceTranslate);
-            XMVector3TransformCoordStream(frustumPnts, sizeof(XMFLOAT3), frustumPnts, sizeof(XMFLOAT3), std::size(frustumPnts), lightSpaceTranslate);
+            lightSpaceBasis = Mul(lightSpaceBasis, lightSpaceTranslate);
+            TransformCoordStream3(frustumPnts, sizeof(Float3), frustumPnts, sizeof(Float3), std::size(frustumPnts), lightSpaceTranslate);
             frustumBox = BoundingBox(frustumPnts, std::size(frustumPnts));
         }
 
-        XMMATRIX lightSpaceOrtho = XMMatrixOrthographicOffCenterLH(frustumBox.minPt.x, frustumBox.maxPt.x, frustumBox.minPt.y,
+        Mat4 lightSpaceOrtho = OrthographicOffCenterLH(frustumBox.minPt.x, frustumBox.maxPt.x, frustumBox.minPt.y,
             frustumBox.maxPt.y, min_z, max_z);
 
         //  transform the view frustum by the new matrix
-        XMVector3TransformCoordStream(frustumPnts, sizeof(XMFLOAT3), frustumPnts, sizeof(XMFLOAT3), std::size(frustumPnts), lightSpaceOrtho);
+        TransformCoordStream3(frustumPnts, sizeof(Float3), frustumPnts, sizeof(Float3), std::size(frustumPnts), lightSpaceOrtho);
 
-        XMFLOAT2 centerPts[2];
+        Float2 centerPts[2];
         //  near plane
         centerPts[0].x = 0.25f * (frustumPnts[4].x + frustumPnts[5].x + frustumPnts[6].x + frustumPnts[7].x);
         centerPts[0].y = 0.25f * (frustumPnts[4].y + frustumPnts[5].y + frustumPnts[6].y + frustumPnts[7].y);
@@ -242,30 +242,30 @@ void render_sun_old::render_sun()
         centerPts[1].x = 0.25f * (frustumPnts[0].x + frustumPnts[1].x + frustumPnts[2].x + frustumPnts[3].x);
         centerPts[1].y = 0.25f * (frustumPnts[0].y + frustumPnts[1].y + frustumPnts[2].y + frustumPnts[3].y);
 
-        XMFLOAT2 centerOrig((centerPts[0].x + centerPts[1].x) * 0.5f, (centerPts[0].y + centerPts[1].y) * 0.5f);
+        Float2 centerOrig((centerPts[0].x + centerPts[1].x) * 0.5f, (centerPts[0].y + centerPts[1].y) * 0.5f);
 
-        XMMATRIX trapezoid_space;
+        Mat4 trapezoid_space;
 
-        XMMATRIX xlate_center(
+        Mat4 xlate_center(
             1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, -centerOrig.x, -centerOrig.y, 0.f, 1.f);
 
-        XMVECTOR center_dirl = XMLoadFloat2(&centerPts[1]) - XMLoadFloat2(&centerOrig);
-        float half_center_len = XMVectorGetX(XMVector2Length(center_dirl));
+        Vec4 center_dirl = LoadFloat2(&centerPts[1]) - LoadFloat2(&centerOrig);
+        float half_center_len = GetX(Length2(center_dirl));
         float x_len = centerPts[1].x - centerOrig.x;
         float y_len = centerPts[1].y - centerOrig.y;
 
         float cos_theta = x_len / half_center_len;
         float sin_theta = y_len / half_center_len;
 
-        XMMATRIX rot_center(
+        Mat4 rot_center(
             cos_theta, -sin_theta, 0.f, 0.f, sin_theta, cos_theta, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f);
 
         //  this matrix transforms the center line to y=0.
         //  since Top and Base are orthogonal to Center, we can skip computing the convex hull, and instead
         //  just find the view frustum X-axis extrema.  The most negative is Top, the most positive is Base
         //  Point Q (trapezoid projection point) will be a point on the y=0 line.
-        trapezoid_space = XMMatrixMultiply(xlate_center, rot_center);
-        XMVector3TransformCoordStream(frustumPnts, sizeof(XMFLOAT3), frustumPnts, sizeof(XMFLOAT3), std::size(frustumPnts), trapezoid_space);
+        trapezoid_space = Mul(xlate_center, rot_center);
+        TransformCoordStream3(frustumPnts, sizeof(Float3), frustumPnts, sizeof(Float3), std::size(frustumPnts), trapezoid_space);
 
         BoundingBox frustumAABB2D(frustumPnts, std::size(frustumPnts));
 
@@ -275,9 +275,9 @@ void render_sun_old::render_sun()
         y_scale = 1.f / y_scale;
 
         //  maximize the area occupied by the bounding box
-        XMMATRIX scale_center(x_scale, 0.f, 0.f, 0.f, 0.f, y_scale, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f);
+        Mat4 scale_center(x_scale, 0.f, 0.f, 0.f, 0.f, y_scale, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f);
 
-        trapezoid_space = XMMatrixMultiply(trapezoid_space, scale_center);
+        trapezoid_space = Mul(trapezoid_space, scale_center);
 
         //  scale the frustum AABB up by these amounts (keep all values in the same space)
         frustumAABB2D.minPt.x *= x_scale;
@@ -292,7 +292,7 @@ void render_sun_old::render_sun()
         float eta = (lambda * delta_proj * (1.f + xi)) / (lambda * (1.f - xi) - 2.f * delta_proj);
 
         //  compute the projection point a distance eta from the top line.  this point is on the center line, y=0
-        XMFLOAT2 projectionPtQ(frustumAABB2D.maxPt.x + eta, 0.f);
+        Float2 projectionPtQ(frustumAABB2D.maxPt.x + eta, 0.f);
 
         //  find the maximum slope from the projection point to any point in the frustum.  this will be the
         //  projection field-of-view
@@ -301,7 +301,7 @@ void render_sun_old::render_sun()
 
         for (const auto& frustumPnt : frustumPnts)
         {
-            XMFLOAT2 tmp(frustumPnt.x * x_scale, frustumPnt.y * y_scale);
+            Float2 tmp(frustumPnt.x * x_scale, frustumPnt.y * y_scale);
             float x_dist = tmp.x - projectionPtQ.x;
             if (!(ALMOST_ZERO(tmp.y) || ALMOST_ZERO(x_dist)))
             {
@@ -313,39 +313,39 @@ void render_sun_old::render_sun()
         float xn = eta;
         float xf = lambda + eta;
 
-        XMMATRIX ptQ_xlate(
+        Mat4 ptQ_xlate(
             -1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, projectionPtQ.x, 0.f, 0.f, 1.f);
-        trapezoid_space = XMMatrixMultiply(trapezoid_space, ptQ_xlate);
+        trapezoid_space = Mul(trapezoid_space, ptQ_xlate);
 
         //  this shear balances the "trapezoid" around the y=0 axis (no change to the projection pt position)
         //  since we are redistributing the trapezoid, this affects the projection field of view (shear_amt)
         float shear_amt = (max_slope + _abs(min_slope)) * 0.5f - max_slope;
         max_slope = max_slope + shear_amt;
 
-        XMMATRIX trapezoid_shear(
+        Mat4 trapezoid_shear(
             1.f, shear_amt, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f);
 
-        trapezoid_space = XMMatrixMultiply(trapezoid_space, trapezoid_shear);
+        trapezoid_space = Mul(trapezoid_space, trapezoid_shear);
 
         float z_aspect = (frustumBox.maxPt.z - frustumBox.minPt.z) / (frustumAABB2D.maxPt.y - frustumAABB2D.minPt.y);
 
         //  perform a 2DH projection to 'unsqueeze' the top line.
-        XMMATRIX trapezoid_projection(xf / (xf - xn), 0.f, 0.f, 1.f, 0.f, 1.f / max_slope, 0.f, 0.f, 0.f, 0.f,
+        Mat4 trapezoid_projection(xf / (xf - xn), 0.f, 0.f, 1.f, 0.f, 1.f / max_slope, 0.f, 0.f, 0.f, 0.f,
             1.f / (z_aspect * max_slope), 0.f, -xn * xf / (xf - xn), 0.f, 0.f, 0.f);
 
-        trapezoid_space = XMMatrixMultiply(trapezoid_space, trapezoid_projection);
+        trapezoid_space = Mul(trapezoid_space, trapezoid_projection);
 
         //  the x axis is compressed to [0..1] as a result of the projection, so expand it to [-1,1]
-        XMMATRIX biasedScaleX(2.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, -1.f, 0.f, 0.f, 1.f);
-        trapezoid_space = XMMatrixMultiply(trapezoid_space, biasedScaleX);
+        Mat4 biasedScaleX(2.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, -1.f, 0.f, 0.f, 1.f);
+        trapezoid_space = Mul(trapezoid_space, biasedScaleX);
 
-        m_LightViewProj = XMMatrixMultiply(m_View, lightSpaceBasis);
-        m_LightViewProj = XMMatrixMultiply(m_LightViewProj, lightSpaceOrtho);
-        m_LightViewProj = XMMatrixMultiply(m_LightViewProj, trapezoid_space);
+        m_LightViewProj = Mul(m_View, lightSpaceBasis);
+        m_LightViewProj = Mul(m_LightViewProj, lightSpaceOrtho);
+        m_LightViewProj = Mul(m_LightViewProj, trapezoid_space);
     }
     else
     {
-        m_LightViewProj = XMLoadFloat4x4((XMFLOAT4X4*)(&cull_xform));
+        m_LightViewProj = LoadFloat4x4((Float4x4*)(&cull_xform));
     }
 
     // perform "refit" or "focusing" on relevant
@@ -354,12 +354,12 @@ void render_sun_old::render_sun()
         // create clipper
         DumbClipper view_clipper;
         Fmatrix xform;
-        XMStoreFloat4x4((XMFLOAT4X4*)&xform, m_LightViewProj);
+        StoreFloat4x4((Float4x4*)&xform, m_LightViewProj);
         view_clipper.frustum.CreateFromMatrix(ex_full, FRUSTUM_P_ALL);
         for (int p = 0; p < view_clipper.frustum.p_count; p++)
         {
             Fplane& P = view_clipper.frustum.planes[p];
-            view_clipper.planes.emplace_back(XMFLOAT4(P.n.x, P.n.y, P.n.z, P.d));
+            view_clipper.planes.emplace_back(Float4(P.n.x, P.n.y, P.n.z, P.d));
         }
 
         //
@@ -388,8 +388,8 @@ void render_sun_old::render_sun()
             x_project.build_projection(deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR,
                 ps_r2_sun_near + tweak_guaranteed_range);
             x_full.mul(x_project, Device.mView);
-            XMStoreFloat4x4((XMFLOAT4X4*)&x_full_inverse,
-                XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&x_full)));
+            StoreFloat4x4((Float4x4*)&x_full_inverse,
+                Inverse(nullptr, LoadFloat4x4((Float4x4*)&x_full)));
         }
         for (const auto& corner : sun::corners)
         {
@@ -431,14 +431,14 @@ void render_sun_old::render_sun()
         //  the divide by two's cancel out in the translation, but included for clarity
         float boxX = (b_receivers.vMax.x + b_receivers.vMin.x) / 2.f;
         float boxY = (b_receivers.vMax.y + b_receivers.vMin.y) / 2.f;
-        XMMATRIX trapezoidUnitCube(2.f / boxWidth, 0.f, 0.f, 0.f, 0.f, 2.f / boxHeight, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f,
+        Mat4 trapezoidUnitCube(2.f / boxWidth, 0.f, 0.f, 0.f, 0.f, 2.f / boxHeight, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f,
             -2.f * boxX / boxWidth, -2.f * boxY / boxHeight, 0.f, 1.f);
-        m_LightViewProj = XMMatrixMultiply(m_LightViewProj, trapezoidUnitCube);
+        m_LightViewProj = Mul(m_LightViewProj, trapezoidUnitCube);
         // D3DXMatrixMultiply( &trapezoid_space, &trapezoid_space, &trapezoidUnitCube );
     }
 
     // Finalize & Cleanup
-    XMStoreFloat4x4((XMFLOAT4X4*)&sun->X.D[SE_SUN_FAR].combine, m_LightViewProj);
+    StoreFloat4x4((Float4x4*)&sun->X.D[SE_SUN_FAR].combine, m_LightViewProj);
     s_receivers.clear();
     s_casters.clear();
 
@@ -500,12 +500,12 @@ void render_sun_old::render_sun_near()
 {
     // calculate view-frustum bounds in world space
     Fmatrix ex_project, ex_full;
-    XMMATRIX ex_full_inverse;
+    Mat4 ex_full_inverse;
     {
         ex_project.build_projection(
             deg2rad(Device.fFOV /* *Device.fASPECT*/), Device.fASPECT, VIEWPORT_NEAR, ps_r2_sun_near);
         ex_full.mul(ex_project, Device.mView);
-        ex_full_inverse = XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&ex_full));
+        ex_full_inverse = Inverse(nullptr, LoadFloat4x4((Float4x4*)&ex_full));
     }
 
     // Compute volume(s) - something like a frustum for infinite directional light
@@ -517,7 +517,7 @@ void render_sun_old::render_sun_near()
     {
         // Lets begin from base frustum
         Fmatrix fullxform_inv;
-        XMStoreFloat4x4((XMFLOAT4X4*)&fullxform_inv, ex_full_inverse);
+        StoreFloat4x4((Float4x4*)&fullxform_inv, ex_full_inverse);
 #ifdef _DEBUG
         typedef DumbConvexVolume<true> t_volume;
 #else
@@ -610,7 +610,7 @@ void render_sun_old::render_sun_near()
         }
         Fbox& bb = frustum_bb;
         bb.grow(EPS);
-        XMStoreFloat4x4((XMFLOAT4X4*)&mdir_Project, XMMatrixOrthographicOffCenterLH(
+        StoreFloat4x4((Float4x4*)&mdir_Project, OrthographicOffCenterLH(
             bb.vMin.x, bb.vMax.x, bb.vMin.y, bb.vMax.y,
             bb.vMin.z - tweak_ortho_xform_initial_offs, bb.vMax.z));
 
@@ -624,8 +624,8 @@ void render_sun_old::render_sun_near()
             view_dim / 2.f, view_dim / 2.f, 0.0f, 1.0f
         };
         Fmatrix m_viewport_inv;
-        XMStoreFloat4x4((XMFLOAT4X4*)&m_viewport_inv,
-            XMMatrixInverse(nullptr, XMLoadFloat4x4((XMFLOAT4X4*)&m_viewport)));
+        StoreFloat4x4((Float4x4*)&m_viewport_inv,
+            Inverse(nullptr, LoadFloat4x4((Float4x4*)&m_viewport)));
 
         // snap view-position to pixel
         cull_xform.mul(mdir_Project, mdir_View);

@@ -3,7 +3,7 @@
 #include "r__pixel_calculator.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 
-#   include <DirectXMath.h>
+#   include "Layers/Vulkan/Core/gvk_simd.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -37,7 +37,7 @@ extern Fvector cmDir [6];
 
 r_aabb_ssa r_pixel_calculator::calculate(dxRender_Visual* V)
 {
-    using namespace DirectX;
+    using namespace gvk::simd;
 
     r_aabb_ssa result = {0};
     float area = float(_sqr(rt_dimensions));
@@ -57,8 +57,8 @@ r_aabb_ssa r_pixel_calculator::calculate(dxRender_Visual* V)
         mView.build_camera_dir(vFrom.invert(cmDir[face]).mul(100.f), cmDir[face], cmNorm[face]);
         aabb.xform(V->vis.box, mView);
 
-        XMMATRIX project = XMMatrixOrthographicOffCenterLH(aabb.vMin.x, aabb.vMax.x, aabb.vMin.y, aabb.vMax.y, aabb.vMin.z, aabb.vMax.z);
-        XMStoreFloat4x4(reinterpret_cast<XMFLOAT4X4*>(&mProject), project);
+        Mat4 project = OrthographicOffCenterLH(aabb.vMin.x, aabb.vMax.x, aabb.vMin.y, aabb.vMax.y, aabb.vMin.z, aabb.vMax.z);
+        StoreFloat4x4(reinterpret_cast<Float4x4*>(&mProject), project);
 
         RCache.set_xform_world(Fidentity);
         RCache.set_xform_view(mView);

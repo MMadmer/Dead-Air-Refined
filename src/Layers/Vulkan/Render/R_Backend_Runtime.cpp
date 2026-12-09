@@ -4,7 +4,6 @@
 #include "LightTrack.h"
 #include "xrEngine/IRenderable.h"
 
-#include <DirectXMath.h>
 #include "Layers/Vulkan/Backend/dx11Native.h"
 
 namespace xray::render::RENDER_NAMESPACE

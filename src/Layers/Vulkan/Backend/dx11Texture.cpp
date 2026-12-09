@@ -1,9 +1,8 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include <DirectXTex.h>
-
 #include "Layers/Vulkan/Deferred/da_dstorage.h"
+#include "Layers/Vulkan/Image/gvk_image.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -76,164 +75,102 @@ u32 calc_texture_size(int lod, u32 mip_cnt, size_t orig_size)
     return iFloor(res);
 }
 
-//////////////////////////////////////////////////////////////////////
-// Utility pack
-//////////////////////////////////////////////////////////////////////
-
-IC void Reduce(size_t& w, size_t& h, size_t& l, int skip)
-{
-    while ((l > 1) && skip)
-    {
-        w /= 2;
-        h /= 2;
-        l -= 1;
-
-        skip--;
-    }
-    if (w < 1)
-        w = 1;
-    if (h < 1)
-        h = 1;
-}
-
 namespace
 {
-constexpr u32 ddsMagic = 0x20534444;
+namespace img = gvk::image;
+
 constexpr u32 ddsHeaderSize = 124;
 constexpr u32 ddsPixelFormatSize = 32;
-constexpr u32 ddsFourCcDx10 = 0x30315844;
 
-HRESULT create_texture_from_block_compressed_dds(
-    const u8* data, size_t size, int requestedLod, gvk::Resource** result, size_t& loadedMipCount)
+// The image library's formats are the numbers of gvk::Format.
+inline gvk::Format to_gvk_format(img::Format format) { return static_cast<gvk::Format>(static_cast<u32>(format)); }
+
+// The header of the direct path: the standard sizes. A header that needs the permissive reading goes the general way.
+bool has_standard_header(const u8* data, size_t size)
 {
-    if (!data || !result || size < 128)
-        return E_INVALIDARG;
-
-    u32 magic = 0;
+    if (size < 128)
+        return false;
     u32 headerSize = 0;
     u32 pixelFormatSize = 0;
-    u32 fourCc = 0;
-    memcpy(&magic, data, sizeof(magic));
     memcpy(&headerSize, data + 4, sizeof(headerSize));
     memcpy(&pixelFormatSize, data + 76, sizeof(pixelFormatSize));
-    memcpy(&fourCc, data + 84, sizeof(fourCc));
-    if (magic != ddsMagic || headerSize != ddsHeaderSize || pixelFormatSize != ddsPixelFormatSize)
-        return E_FAIL;
+    return headerSize == ddsHeaderSize && pixelFormatSize == ddsPixelFormatSize;
+}
 
-    DirectX::TexMetadata metadata;
-    const auto metadataResult =
-        DirectX::GetMetadataFromDDSMemory(data, size, DirectX::DDS_FLAGS_PERMISSIVE, metadata);
-    if (FAILED(metadataResult) || !DirectX::IsCompressed(metadata.format))
-        return E_FAIL;
-
-    size_t dataOffset = 128;
-    if (fourCc == ddsFourCcDx10)
-        dataOffset += 20;
-    if (dataOffset >= size || !metadata.mipLevels || !metadata.arraySize)
-        return E_FAIL;
-
-    const size_t skippedMips = metadata.IsCubemap() ?
-        0 :
-        std::min<size_t>(std::max(requestedLod, 0), metadata.mipLevels - 1);
-    const size_t outputMipCount = metadata.mipLevels - skippedMips;
-    const size_t itemCount = metadata.dimension == DirectX::TEX_DIMENSION_TEXTURE3D ? 1 : metadata.arraySize;
-
+// Creates the resource of a described file; `pixels` is the mapped file when the description is in place, the
+// decoded buffer otherwise. The subresources are listed by array layer, then by mip: the order of the device.
+HRESULT create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, UINT miscFlags, gvk::Resource** result)
+{
+    const img::DdsInfo& info = dds.info;
     xr_vector<gvk::SubresourceData> subresources;
-    subresources.reserve(outputMipCount * itemCount);
-    const u8* source = data + dataOffset;
-    const u8* const sourceEnd = data + size;
-
-    for (size_t item = 0; item < itemCount; ++item)
+    subresources.reserve(dds.subresources.size());
+    for (const img::Subresource& subresource : dds.subresources)
     {
-        size_t width = metadata.width;
-        size_t height = metadata.height;
-        size_t depth = metadata.depth;
-        for (size_t mip = 0; mip < metadata.mipLevels; ++mip)
-        {
-            size_t rowPitch = 0;
-            size_t slicePitch = 0;
-            const auto pitchResult =
-                DirectX::ComputePitch(metadata.format, width, height, rowPitch, slicePitch);
-            if (FAILED(pitchResult) || slicePitch > std::numeric_limits<UINT>::max())
-                return E_FAIL;
-
-            const size_t subresourceSize = slicePitch * depth;
-            if (subresourceSize > static_cast<size_t>(sourceEnd - source))
-                return HRESULT_FROM_WIN32(ERROR_HANDLE_EOF);
-
-            if (mip >= skippedMips)
-            {
-                gvk::SubresourceData& subresource = subresources.emplace_back();
-                subresource.pSysMem = source;
-                subresource.SysMemPitch = static_cast<UINT>(rowPitch);
-                subresource.SysMemSlicePitch = static_cast<UINT>(slicePitch);
-            }
-
-            source += subresourceSize;
-            width = std::max<size_t>(1, width >> 1);
-            height = std::max<size_t>(1, height >> 1);
-            depth = std::max<size_t>(1, depth >> 1);
-        }
+        if (subresource.slice_pitch > std::numeric_limits<UINT>::max())
+            return E_FAIL;
+        gvk::SubresourceData& data = subresources.emplace_back();
+        data.pSysMem = pixels + subresource.offset;
+        data.SysMemPitch = subresource.row_pitch;
+        data.SysMemSlicePitch = static_cast<UINT>(subresource.slice_pitch);
     }
 
-    UINT outputWidth = static_cast<UINT>(std::max<size_t>(1, metadata.width >> skippedMips));
-    UINT outputHeight = static_cast<UINT>(std::max<size_t>(1, metadata.height >> skippedMips));
-    const UINT outputDepth = static_cast<UINT>(std::max<size_t>(1, metadata.depth >> skippedMips));
+    UINT outputWidth = dds.kept_width;
+    UINT outputHeight = dds.kept_height;
     // A block-compressed top level has to be whole blocks: Direct3D 12 refuses a 1x1 or a 930x400 one outright (an
-    // error line per texture), Direct3D 11 on some drivers. A single level is stored in whole blocks already, so it
-    // just grows to them; a chain would change its blocks from the second level on and goes the general way.
-    if ((outputWidth | outputHeight) & 3u)
+    // error line per texture), Direct3D 11 on some drivers. The file stores whole blocks already, so it grows to them.
+    if (img::is_compressed(info.format))
     {
-        if (outputMipCount != 1)
-            return E_FAIL;
         outputWidth = (outputWidth + 3u) & ~3u;
         outputHeight = (outputHeight + 3u) & ~3u;
     }
+    const gvk::Format format = to_gvk_format(info.format);
     HRESULT createResult = E_FAIL;
 
-    switch (metadata.dimension)
+    switch (info.dimension)
     {
-    case DirectX::TEX_DIMENSION_TEXTURE1D:
+    case img::Dimension::Tex1D:
     {
         gvk::Texture1DDesc description{};
         description.Width = outputWidth;
-        description.MipLevels = static_cast<UINT>(outputMipCount);
-        description.ArraySize = static_cast<UINT>(metadata.arraySize);
-        description.Format = metadata.format;
+        description.MipLevels = dds.kept_mips;
+        description.ArraySize = info.array_size;
+        description.Format = format;
         description.Usage = gvk::USAGE_IMMUTABLE;
         description.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        description.MiscFlags = miscFlags;
         gvk::Texture1D* texture = nullptr;
         createResult = HW.pDevice->CreateTexture1D(&description, subresources.data(), &texture);
         *result = texture;
         break;
     }
-    case DirectX::TEX_DIMENSION_TEXTURE2D:
+    case img::Dimension::Tex2D:
     {
         gvk::Texture2DDesc description{};
         description.Width = outputWidth;
         description.Height = outputHeight;
-        description.MipLevels = static_cast<UINT>(outputMipCount);
-        description.ArraySize = static_cast<UINT>(metadata.arraySize);
-        description.Format = metadata.format;
+        description.MipLevels = dds.kept_mips;
+        description.ArraySize = info.array_size;
+        description.Format = format;
         description.SampleDesc.Count = 1;
         description.Usage = gvk::USAGE_IMMUTABLE;
         description.BindFlags = gvk::BIND_SHADER_RESOURCE;
-        description.MiscFlags = metadata.IsCubemap() ? gvk::RESOURCE_MISC_TEXTURECUBE : 0;
+        description.MiscFlags = miscFlags | (info.cube ? gvk::RESOURCE_MISC_TEXTURECUBE : 0);
         gvk::Texture2D* texture = nullptr;
         createResult = HW.pDevice->CreateTexture2D(&description, subresources.data(), &texture);
         *result = texture;
         break;
     }
-    case DirectX::TEX_DIMENSION_TEXTURE3D:
+    case img::Dimension::Tex3D:
     {
         gvk::Texture3DDesc description{};
         description.Width = outputWidth;
         description.Height = outputHeight;
-        description.Depth = outputDepth;
-        description.MipLevels = static_cast<UINT>(outputMipCount);
-        description.Format = metadata.format;
+        description.Depth = dds.kept_depth;
+        description.MipLevels = dds.kept_mips;
+        description.Format = format;
         description.Usage = gvk::USAGE_IMMUTABLE;
         description.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        description.MiscFlags = miscFlags;
         gvk::Texture3D* texture = nullptr;
         createResult = HW.pDevice->CreateTexture3D(&description, subresources.data(), &texture);
         *result = texture;
@@ -242,9 +179,6 @@ HRESULT create_texture_from_block_compressed_dds(
     default:
         return E_FAIL;
     }
-
-    if (SUCCEEDED(createResult))
-        loadedMipCount = outputMipCount;
     return createResult;
 }
 
@@ -350,47 +284,46 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
     Msg("* Loaded: %s[%zu]", fn, img_size);
 #endif // DEBUG
 
-    DirectX::DDS_FLAGS dds_flags{ DirectX::DDS_FLAGS_PERMISSIVE };
     xr_strlwr(fn);
     const int img_loaded_lod = get_texture_load_lod(fn);
-    size_t fastMipCount = 0;
+    const u8* const ddsData = static_cast<const u8*>(S->pointer());
+    img::DdsReadOptions options;
+    options.skip_mips = static_cast<u32>(std::max(img_loaded_lod, 0));
+    img::DdsImage dds;
+
+    // The direct path: a block-compressed file of a standard header is uploaded from the mapped file; a volume
+    // skips mips here too, and the header's misc flags are not passed on. A chain whose top is not whole blocks
+    // goes the general way.
     const u64 fastStart = da_texload_ticks();
-    auto fastResult = create_texture_from_block_compressed_dds(
-        static_cast<const u8*>(S->pointer()), img_size, img_loaded_lod, &pTexture2D, fastMipCount);
+    options.skip_volumes = true;
+    const bool fastLoaded = has_standard_header(ddsData, img_size) &&
+        img::describe_dds(ddsData, img_size, options, dds) && img::is_compressed(dds.info.format) &&
+        (!((dds.kept_width | dds.kept_height) & 3u) || dds.kept_mips == 1) &&
+        SUCCEEDED(create_texture_from_dds(ddsData, dds, 0, &pTexture2D));
     probe.sample.create_ms = da_texload_ms_since(fastStart);
-    if (SUCCEEDED(fastResult))
+    if (fastLoaded)
     {
-        ret_msize = calc_texture_size(img_loaded_lod, static_cast<u32>(fastMipCount), img_size);
+        ret_msize = calc_texture_size(img_loaded_lod, dds.kept_mips, img_size);
         FS.r_close(S);
         return pTexture2D;
     }
 
+    // The general path: any format the reader takes; a legacy format that needs a conversion is decoded once, into
+    // the buffer the upload reads. A cube map and a volume keep every mip.
+    options.skip_volumes = false;
+    xr_vector<u8> decoded;
     for (int i = 1; i <= 3; ++i) // 3 attempts
     {
-        DirectX::TexMetadata IMG;
-        DirectX::ScratchImage texture;
-        const u8* ddsData = static_cast<u8*>(S->pointer());
-        xr_vector<u8> normalizedDDS;
-
-        // Legacy D3DX accepted DDS_HEADER.dwSize including the four-byte magic.
-        if (img_size >= 8 && !memcmp(ddsData, "DDS ", 4))
+        img::Result loaded = img::describe_dds(ddsData, img_size, options, dds);
+        if (loaded && !dds.in_place)
         {
-            u32 headerSize;
-            memcpy(&headerSize, ddsData + 4, sizeof(headerSize));
-            if (headerSize == 128)
-            {
-                normalizedDDS.assign(ddsData, ddsData + img_size);
-                headerSize = 124;
-                memcpy(normalizedDDS.data() + 4, &headerSize, sizeof(headerSize));
-                ddsData = normalizedDDS.data();
-            }
+            decoded.resize(dds.decoded_size);
+            loaded = img::decode_dds(ddsData, img_size, dds, decoded.data(), decoded.size());
         }
 
-        auto hresult = LoadFromDDSMemory(ddsData, img_size, dds_flags, &IMG, texture);
-
-        if (FAILED(hresult))
+        if (!loaded)
         {
-            Msg("! DDS load failed: HRESULT=0x%08X, size=%zu, file=%s", static_cast<u32>(hresult), img_size, fn);
+            Msg("! DDS load failed: %s, size=%zu, file=%s", loaded.reason, img_size, fn);
             if (IWriter* dump = FS.w_open("$logs$", "failed_texture.dds"))
             {
                 dump->w(S->begin(), S->length());
@@ -398,49 +331,28 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
             }
         }
 
-        R_ASSERT3_CURE(SUCCEEDED(hresult), "Failed to load texture from memory", fn,
+        R_ASSERT3_CURE(loaded.ok(), "Failed to load texture from memory", fn,
         {
             FS.r_close(S);
             return nullptr;
         });
 
-        // A volume's images are laid out slice by slice within each mip, so the mip skip below
-        // (an offset into the image array, width/height halved) would shift it by SLICES and
-        // leave the depth untouched - the volume came out as garbage. Volumes keep every mip.
-        const bool is_volume = IMG.dimension == DirectX::TEX_DIMENSION_TEXTURE3D;
-        size_t mip_lod = 0;
-        if (img_loaded_lod && !IMG.IsCubemap() && !is_volume)
-        {
-            const auto old_mipmap_cnt = IMG.mipLevels;
-            Reduce(IMG.width, IMG.height, IMG.mipLevels, img_loaded_lod);
-            mip_lod = old_mipmap_cnt - IMG.mipLevels;
-        }
-
-        // DirectX requires compressed texture size to be
-        // a multiple of 4. Make sure to meet this requirement.
-        if (DirectX::IsCompressed(IMG.format))
-        {
-            IMG.width = (IMG.width + 3u) & ~0x3u;
-            IMG.height = (IMG.height + 3u) & ~0x3u;
-        }
-
         const u64 createStart = da_texload_ticks();
-        hresult = CreateTextureEx(HW.pDevice, texture.GetImages() + mip_lod, texture.GetImageCount(), IMG,
-            gvk::USAGE_IMMUTABLE, gvk::BIND_SHADER_RESOURCE, 0, IMG.miscFlags, DirectX::CREATETEX_DEFAULT,
-            &pTexture2D);
+        const HRESULT hresult =
+            create_texture_from_dds(dds.in_place ? ddsData : decoded.data(), dds, dds.info.misc_flags, &pTexture2D);
         probe.sample.create_ms += da_texload_ms_since(createStart);
 
         if (SUCCEEDED(hresult))
         {
             // OK
-            ret_msize = calc_texture_size(img_loaded_lod, u32(IMG.mipLevels), img_size);
+            ret_msize = calc_texture_size(img_loaded_lod, dds.kept_mips, img_size);
             break;
         }
 
         if (i == 1)
-            dds_flags |= DirectX::DDS_FLAGS::DDS_FLAGS_NO_16BPP; // System isn't WDDM 1.2 compliant
+            options.no_16bpp = true; // System isn't WDDM 1.2 compliant
         else if (i == 2)
-            dds_flags |= DirectX::DDS_FLAGS::DDS_FLAGS_FORCE_RGB; // Not even WDDM 1.1 compliant
+            options.force_rgb = true; // Not even WDDM 1.1 compliant
         else if (i == 3)
             Msg("! Could not load texture [%s] after %d attempts", fn, i);
         else

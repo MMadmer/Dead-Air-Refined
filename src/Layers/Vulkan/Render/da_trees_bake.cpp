@@ -38,7 +38,7 @@
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Backend/dx11GpuTimers.h"
 
-#include <DirectXTex.h>
+#include "Layers/Vulkan/Image/gvk_image.h"
 #include <atomic>
 #include <bit>
 #include <map>
@@ -51,6 +51,11 @@ namespace xray::render::RENDER_NAMESPACE
 namespace
 {
 using namespace da_veg;
+namespace img = gvk::image;
+
+// The image library's formats are the numbers of gvk::Format.
+gvk::Format to_gvk_format(img::Format format) { return static_cast<gvk::Format>(static_cast<u32>(format)); }
+img::Format to_image_format(gvk::Format format) { return static_cast<img::Format>(static_cast<u32>(format)); }
 
 // Samples a texel side (the offline bake's); the samples' targets (a 128-pixel cell at four); the staging's side and
 // levels (a 128-pixel cell down to its texel).
@@ -1369,26 +1374,44 @@ gvk::ShaderResourceView* load_file(pcstr folder, pcstr name, gvk::Texture2D** te
     IReader* r = FS.r_open(fn);
     if (!r)
         return nullptr;
-    xr_vector<u8> bytes(static_cast<const u8*>(r->pointer()), static_cast<const u8*>(r->pointer()) + r->length());
-    FS.r_close(r);
-    // (Legacy D3DX wrote the header's size with the magic: 128.)
-    if (bytes.size() >= 8 && !memcmp(bytes.data(), "DDS ", 4))
+    // The reader takes the header size legacy D3DX wrote (with the magic: 128). The bake samples 2D textures only:
+    // a file of another dimension is no texture of it.
+    const u8* const data = static_cast<const u8*>(r->pointer());
+    const size_t size = r->length();
+    img::DdsImage dds;
+    xr_vector<u8> decoded;
+    bool readable =
+        img::describe_dds(data, size, img::DdsReadOptions{}, dds) && dds.info.dimension == img::Dimension::Tex2D;
+    if (readable && !dds.in_place)
     {
-        u32 size;
-        memcpy(&size, bytes.data() + 4, 4);
-        if (size == 128)
-        {
-            size = 124;
-            memcpy(bytes.data() + 4, &size, 4);
-        }
+        decoded.resize(dds.decoded_size);
+        readable = img::decode_dds(data, size, dds, decoded.data(), decoded.size()).ok();
     }
-    DirectX::TexMetadata meta;
-    DirectX::ScratchImage image;
-    if (FAILED(DirectX::LoadFromDDSMemory(bytes.data(), bytes.size(), DirectX::DDS_FLAGS_PERMISSIVE, &meta, image)))
+    gvk::Texture2D* texture = nullptr;
+    if (readable)
+    {
+        const u8* const pixels = dds.in_place ? data : decoded.data();
+        xr_vector<gvk::SubresourceData> subresources;
+        subresources.reserve(dds.subresources.size());
+        for (const img::Subresource& sub : dds.subresources)
+            subresources.push_back({ pixels + sub.offset, sub.row_pitch, static_cast<UINT>(sub.slice_pitch) });
+        gvk::Texture2DDesc desc{};
+        desc.Width = dds.kept_width;
+        desc.Height = dds.kept_height;
+        desc.MipLevels = dds.kept_mips;
+        desc.ArraySize = dds.info.array_size;
+        desc.Format = to_gvk_format(dds.info.format);
+        desc.SampleDesc.Count = 1;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        desc.MiscFlags = dds.info.misc_flags | (dds.info.cube ? gvk::RESOURCE_MISC_TEXTURECUBE : 0);
+        if (FAILED(HW.pDevice->CreateTexture2D(&desc, subresources.data(), &texture)))
+            texture = nullptr;
+    }
+    FS.r_close(r);
+    if (!texture)
         return nullptr;
-    gvk::Resource* res = nullptr;
-    if (FAILED(DirectX::CreateTexture(HW.pDevice, image.GetImages(), image.GetImageCount(), meta, &res)))
-        return nullptr;
+    gvk::Resource* res = texture;
     gvk::ShaderResourceView* srv = nullptr;
     if (FAILED(HW.pDevice->CreateShaderResourceView(res, nullptr, &srv)))
         srv = nullptr;
@@ -1910,12 +1933,44 @@ void level_name(string_path& out)
         memmove(out, last + 1, xr_strlen(last + 1) + 1);
 }
 
-void dump_texture(CBackend& cmd, gvk::Resource* res, pcstr name)
+void dump_texture(CBackend& cmd, gvk::Texture2D* source, pcstr name)
 {
-    if (!res)
+    if (!source)
         return;
-    DirectX::ScratchImage image;
-    if (FAILED(DirectX::CaptureTexture(HW.pDevice, HW.get_context(cmd.context_id), res, image)))
+    // Every mip and layer read back, in file order.
+    gvk::Texture2DDesc desc;
+    source->GetDesc(&desc);
+    gvk::Texture2DDesc stagingDesc = desc;
+    stagingDesc.Usage = gvk::USAGE_STAGING;
+    stagingDesc.BindFlags = 0;
+    stagingDesc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+    stagingDesc.MiscFlags = 0;
+    gvk::Texture2D* staging = nullptr;
+    xr_vector<img::Image> images;
+    bool captured =
+        desc.SampleDesc.Count == 1 && SUCCEEDED(HW.pDevice->CreateTexture2D(&stagingDesc, nullptr, &staging));
+    if (captured)
+    {
+        gvk::Context* context = HW.get_context(cmd.context_id);
+        context->CopyResource(staging, source);
+        for (u32 layer = 0; captured && layer < desc.ArraySize; ++layer)
+        {
+            for (u32 mip = 0; captured && mip < desc.MipLevels; ++mip)
+            {
+                const u32 subresource = mip + layer * desc.MipLevels;
+                gvk::MappedSubresource mapped;
+                captured = SUCCEEDED(context->Map(staging, subresource, gvk::MAP_READ, 0, &mapped));
+                if (!captured)
+                    break;
+                const img::ImageView view{ to_image_format(desc.Format), std::max(1u, desc.Width >> mip),
+                    std::max(1u, desc.Height >> mip), mapped.RowPitch, static_cast<const u8*>(mapped.pData) };
+                captured = img::copy_image(view, images.emplace_back()).ok();
+                context->Unmap(staging, subresource);
+            }
+        }
+    }
+    _RELEASE(staging);
+    if (!captured)
     {
         Msg("! [trees] dump %s: the capture failed", name);
         return;
@@ -1927,23 +1982,29 @@ void dump_texture(CBackend& cmd, gvk::Resource* res, pcstr name)
     xr_sprintf(file, "%s.png", name);
     FS.update_path(png, "$screenshots$", file);
     VerifyPath(dds);
-    // as long as the paths may be; a path that does not convert is no file name, and nothing is saved
-    wchar_t w_dds[sizeof(string_path)], w_png[sizeof(string_path)];
-    if (!MultiByteToWideChar(CP_ACP, 0, dds, -1, w_dds, int(std::size(w_dds))) ||
-        !MultiByteToWideChar(CP_ACP, 0, png, -1, w_png, int(std::size(w_png))))
-    {
-        Msg("! [trees] dump %s: %s cannot be named for the image writer, nothing is saved", name, dds);
-        return;
-    }
-    const bool ok_dds = SUCCEEDED(DirectX::SaveToDDSFile(image.GetImages(), image.GetImageCount(), image.GetMetadata(), DirectX::DDS_FLAGS_NONE, w_dds));
-    // (The PNG of the top level as RGBA: WIC writes no two-channel image - the foliage atlas's dump failed.)
-    DirectX::ScratchImage rgba;
-    const DirectX::Image* top = image.GetImage(0, 0, 0);
-    if (image.GetMetadata().format != gvk::FORMAT_R8G8B8A8_UNORM &&
-        SUCCEEDED(DirectX::Convert(*top, gvk::FORMAT_R8G8B8A8_UNORM, DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, rgba)))
-        top = rgba.GetImage(0, 0, 0);
-    const bool ok_png = SUCCEEDED(DirectX::SaveToWICFile(*top, DirectX::WIC_FLAGS_NONE, DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), w_png));
-    Msg("* [trees] dump: %s, %zu levels -> %s%s", name, image.GetMetadata().mipLevels, dds, ok_dds && ok_png ? "" : " (FAILED)");
+    const auto save = [](pcstr path, const std::vector<u8>& bytes) {
+        IWriter* writer = FS.w_open(path);
+        if (!writer)
+            return false;
+        writer->w(bytes.data(), bytes.size());
+        FS.w_close(writer);
+        return true;
+    };
+
+    std::vector<img::ImageView> views;
+    for (const img::Image& image : images)
+        views.push_back(image.view());
+    const img::DdsWriteInfo info{ to_image_format(desc.Format), img::Dimension::Tex2D, desc.Width, desc.Height, 1,
+        desc.ArraySize, desc.MipLevels };
+    std::vector<u8> bytes;
+    const bool ok_dds = img::write_dds(info, views, img::DdsHeaderStyle::Default, bytes) && save(dds, bytes);
+    // (The PNG of the top level as RGBA: the PNG writer takes no two-channel image - the foliage atlas's dump failed.)
+    img::Image rgba;
+    img::ImageView top = images.front().view();
+    if (top.format != img::Format::R8G8B8A8_Unorm && img::convert_image(top, img::Format::R8G8B8A8_Unorm, rgba))
+        top = rgba.view();
+    const bool ok_png = img::write_png(top, bytes) && save(png, bytes);
+    Msg("* [trees] dump: %s, %u levels -> %s%s", name, desc.MipLevels, dds, ok_dds && ok_png ? "" : " (FAILED)");
 }
 
 std::atomic<bool> g_dump{}, g_rebake{};

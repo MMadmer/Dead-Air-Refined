@@ -1,8 +1,8 @@
 #pragma once
 
-#include <DirectXMath.h>
+#include "Layers/Vulkan/Core/gvk_simd.h"
 
-using namespace DirectX;
+using namespace gvk::simd;
 
 #define DW_AS_FLT(DW) (*(float*)&(DW))
 #define FLT_AS_DW(F) (*(u32*)&(F))
@@ -58,20 +58,20 @@ inline Fvector3 wform(Fmatrix const& m, Fvector3 const& v)
 
 struct BoundingBox
 {
-    XMFLOAT3 minPt;
-    XMFLOAT3 maxPt;
+    Float3 minPt;
+    Float3 maxPt;
 
     BoundingBox() : minPt(1e33f, 1e33f, 1e33f), maxPt(-1e33f, -1e33f, -1e33f) {}
 
     BoundingBox(const BoundingBox& other) : minPt(other.minPt), maxPt(other.maxPt) {}
 
-    explicit BoundingBox(const XMFLOAT3* points, u32 n) : minPt(1e33f, 1e33f, 1e33f), maxPt(-1e33f, -1e33f, -1e33f)
+    explicit BoundingBox(const Float3* points, u32 n) : minPt(1e33f, 1e33f, 1e33f), maxPt(-1e33f, -1e33f, -1e33f)
     {
         for (unsigned int i = 0; i < n; i++)
             Merge(&points[i]);
     }
 
-    explicit BoundingBox(const xr_vector<XMFLOAT3>* points)
+    explicit BoundingBox(const xr_vector<Float3>* points)
         : minPt(1e33f, 1e33f, 1e33f), maxPt(-1e33f, -1e33f, -1e33f)
     {
         for (unsigned int i = 0; i < points->size(); i++)
@@ -88,7 +88,7 @@ struct BoundingBox
         }
     }
 
-    void Merge(const XMFLOAT3* vec)
+    void Merge(const Float3* vec)
     {
         minPt.x = std::min(minPt.x, vec->x);
         minPt.y = std::min(minPt.y, vec->y);
@@ -104,22 +104,22 @@ struct BoundingBox
 //    computes the point where three planes intersect
 //    returns whether or not the point exists.
 inline bool PlaneIntersection(
-    XMVECTOR& intersectPt, FXMVECTOR n0, FXMVECTOR n1, FXMVECTOR n2)
+    Vec4& intersectPt, Vec4Arg n0, Vec4Arg n1, Vec4Arg n2)
 {
-    XMVECTOR n1_n2 = XMVector3Cross(n1, n2);
-    XMVECTOR n2_n0 = XMVector3Cross(n2, n0);
-    XMVECTOR n0_n1 = XMVector3Cross(n0, n1);
+    Vec4 n1_n2 = Cross3(n1, n2);
+    Vec4 n2_n0 = Cross3(n2, n0);
+    Vec4 n0_n1 = Cross3(n0, n1);
 
-    const float cosTheta = XMVectorGetX(XMVector3Dot(n0, n1_n2));
+    const float cosTheta = GetX(Dot3(n0, n1_n2));
 
     if (ALMOST_ZERO(cosTheta) || IS_SPECIAL(cosTheta))
         return false;
 
     const float secTheta = 1.f / cosTheta;
 
-    n1_n2 = n1_n2 * XMVectorGetW(n0);
-    n2_n0 = n2_n0 * XMVectorGetW(n1);
-    n0_n1 = n0_n1 * XMVectorGetW(n2);
+    n1_n2 = n1_n2 * GetW(n0);
+    n2_n0 = n2_n0 * GetW(n1);
+    n0_n1 = n0_n1 * GetW(n2);
 
     intersectPt = -(n1_n2 + n2_n0 + n0_n1) * secTheta;
     return true;
@@ -127,20 +127,20 @@ inline bool PlaneIntersection(
 
 struct Frustum
 {
-    XMFLOAT4 camPlanes[6];
+    Float4 camPlanes[6];
     int nVertexLUT[6];
-    XMFLOAT3 pntList[8];
+    Float3 pntList[8];
 
     //  build a frustum from a camera (projection, or viewProjection) matrix
-    Frustum(const XMFLOAT4X4* matrix)
+    Frustum(const Float4x4* matrix)
     {
         //  build a view frustum based on the current view & projection matrices...
-        const XMVECTOR column4 = XMVectorSet(matrix->_14, matrix->_24, matrix->_34, matrix->_44);
-        const XMVECTOR column1 = XMVectorSet(matrix->_11, matrix->_21, matrix->_31, matrix->_41);
-        const XMVECTOR column2 = XMVectorSet(matrix->_12, matrix->_22, matrix->_32, matrix->_42);
-        const XMVECTOR column3 = XMVectorSet(matrix->_13, matrix->_23, matrix->_33, matrix->_43);
+        const Vec4 column4 = Set(matrix->_14, matrix->_24, matrix->_34, matrix->_44);
+        const Vec4 column1 = Set(matrix->_11, matrix->_21, matrix->_31, matrix->_41);
+        const Vec4 column2 = Set(matrix->_12, matrix->_22, matrix->_32, matrix->_42);
+        const Vec4 column3 = Set(matrix->_13, matrix->_23, matrix->_33, matrix->_43);
 
-        XMVECTOR planes[6];
+        Vec4 planes[6];
         planes[0] = column4 - column1; // left
         planes[1] = column4 + column1; // right
         planes[2] = column4 - column2; // bottom
@@ -150,10 +150,10 @@ struct Frustum
         // ignore near & far plane
 
         for (int p = 0; p < 6; p++) // normalize the planes
-            planes[p] = XMVector3Normalize(planes[p]);
+            planes[p] = Normalize3(planes[p]);
 
         for (int p = 0; p < 6; p++)
-            XMStoreFloat4(&camPlanes[p], planes[p]);
+            StoreFloat4(&camPlanes[p], planes[p]);
 
         //  build a bit-field that will tell us the indices for the nearest and farthest vertices from each plane...
         for (int i = 0; i < 6; i++)
@@ -161,12 +161,12 @@ struct Frustum
 
         for (int i = 0; i < 8; i++) // compute extrema
         {
-            XMVECTOR intersect;
+            Vec4 intersect;
             PlaneIntersection(intersect,
                 (i & 1) ? planes[4] : planes[5],
                 (i & 2) ? planes[3] : planes[2],
                 (i & 4) ? planes[0] : planes[1]);
-            XMStoreFloat3(&pntList[i], intersect);
+            StoreFloat3(&pntList[i], intersect);
         }
     }
 };
@@ -178,49 +178,49 @@ struct Frustum
 struct DumbClipper
 {
     CFrustum frustum;
-    xr_vector<XMFLOAT4> planes;
-    bool clip(XMFLOAT3& p0, XMFLOAT3& p1) // returns true if result meaningfull
+    xr_vector<Float4> planes;
+    bool clip(Float3& p0, Float3& p1) // returns true if result meaningfull
     {
-        XMVECTOR v0 = XMLoadFloat3(&p0);
-        XMVECTOR v1 = XMLoadFloat3(&p1);
+        Vec4 v0 = LoadFloat3(&p0);
+        Vec4 v1 = LoadFloat3(&p1);
         for (auto& plane : planes)
         {
-            XMVECTOR P = XMLoadFloat4(&plane);
-            XMVECTOR cls0 = XMPlaneDotCoord(P, v0);
-            XMVECTOR cls1 = XMPlaneDotCoord(P, v1);
-            float cls0f = XMVectorGetX(cls0), cls1f = XMVectorGetX(cls1);
+            Vec4 P = LoadFloat4(&plane);
+            Vec4 cls0 = PlaneDotCoord(P, v0);
+            Vec4 cls1 = PlaneDotCoord(P, v1);
+            float cls0f = GetX(cls0), cls1f = GetX(cls1);
             if (cls0f > 0 && cls1f > 0)
                 return false; // fully outside
 
             if (cls0f > 0)
             {
                 // clip v0
-                XMVECTOR D = v1 - v0;
-                XMVECTOR denum = XMPlaneDotNormal(P, D);
-                if (XMVectorGetX(denum) != 0)
+                Vec4 D = v1 - v0;
+                Vec4 denum = PlaneDotNormal(P, D);
+                if (GetX(denum) != 0)
                 {
                     v0 += -D * cls0 / denum;
-                    XMStoreFloat3(&p0, v0);
+                    StoreFloat3(&p0, v0);
                 }
             }
             if (cls1f > 0)
             {
                 // clip v1
-                XMVECTOR D = v0 - v1;
-                XMVECTOR denum = XMPlaneDotNormal(P, D);
-                if (XMVectorGetX(denum) != 0)
+                Vec4 D = v0 - v1;
+                Vec4 denum = PlaneDotNormal(P, D);
+                if (GetX(denum) != 0)
                 {
                     v1 += -D * cls1 / denum;
-                    XMStoreFloat3(&p1, v1);
+                    StoreFloat3(&p1, v1);
                 }
             }
         }
         return true;
     }
 
-    XMFLOAT3 point(Fbox& bb, int i) const
+    Float3 point(Fbox& bb, int i) const
     {
-        return XMFLOAT3((i & 1) ? bb.vMin.x : bb.vMax.x, (i & 2) ? bb.vMin.y : bb.vMax.y, (i & 4) ? bb.vMin.z : bb.vMax.z);
+        return Float3((i & 1) ? bb.vMin.x : bb.vMax.x, (i & 2) ? bb.vMin.y : bb.vMax.y, (i & 4) ? bb.vMin.z : bb.vMax.z);
     }
 
     Fbox clipped_AABB(xr_vector<Fbox>& src, Fmatrix& xf)
@@ -238,7 +238,7 @@ struct DumbClipper
             case fcvFully:
                 for (int c = 0; c < 8; c++)
                 {
-                    XMFLOAT3 p0 = point(bb, c);
+                    Float3 p0 = point(bb, c);
                     Fvector x0 = wform(xf, *((Fvector*)(&p0)));
                     result.modify(x0);
                 }
@@ -250,8 +250,8 @@ struct DumbClipper
                     {
                         if (c0 == c1)
                             continue;
-                        XMFLOAT3 p0 = point(bb, c0);
-                        XMFLOAT3 p1 = point(bb, c1);
+                        Float3 p0 = point(bb, c0);
+                        Float3 p1 = point(bb, c1);
                         if (!clip(p0, p1))
                             continue;
                         Fvector x0 = wform(xf, *((Fvector*)(&p0)));
@@ -267,15 +267,15 @@ struct DumbClipper
     }
 };
 
-inline XMFLOAT2 BuildTSMProjectionMatrix_caster_depth_bounds(FXMMATRIX lightSpaceBasis, const xr_vector<Fbox>& casters)
+inline Float2 BuildTSMProjectionMatrix_caster_depth_bounds(Mat4Arg lightSpaceBasis, const xr_vector<Fbox>& casters)
 {
     float min_z = 1e32f, max_z = -1e32f;
 
     Fmatrix minmax_xform;
     {
-        XMMATRIX view      = XMLoadFloat4x4((XMFLOAT4X4*)&Device.mView);
-        XMMATRIX minmax_xf = XMMatrixMultiply(view, lightSpaceBasis);
-        XMStoreFloat4x4((XMFLOAT4X4*)&minmax_xform, minmax_xf);
+        Mat4 view      = LoadFloat4x4((Float4x4*)&Device.mView);
+        Mat4 minmax_xf = Mul(view, lightSpaceBasis);
+        StoreFloat4x4((Float4x4*)&minmax_xform, minmax_xf);
     }
     for (u32 c = 0; c < casters.size(); c++)
     {
@@ -288,7 +288,7 @@ inline XMFLOAT2 BuildTSMProjectionMatrix_caster_depth_bounds(FXMMATRIX lightSpac
             max_z = std::max(max_z, pt.z);
         }
     }
-    return XMFLOAT2(min_z, max_z);
+    return Float2(min_z, max_z);
 }
 
 //////////////////////////////////////////////////////////////////////////

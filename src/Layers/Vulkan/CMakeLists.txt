@@ -20,10 +20,9 @@ target_include_directories(xrRenderPC_R6
     "${CMAKE_CURRENT_SOURCE_DIR}/Deferred/Base"
     "${CMAKE_SOURCE_DIR}/Externals/imgui"
     "${CMAKE_SOURCE_DIR}/Externals/OpenAutomate/inc"
-    "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK"
     "${CMAKE_SOURCE_DIR}/sdk/include"
+    # FlexibleVertexFormat.h of Backend/dx11BufferUtils.cpp; goes with the vertex vocabulary of gvk_vertex.h.
     "${CMAKE_SOURCE_DIR}/sdk/include/DirectXMesh"
-    "${CMAKE_SOURCE_DIR}/sdk/include/nvapi"
 )
 
 target_link_libraries(xrRenderPC_R6
@@ -36,10 +35,6 @@ target_link_libraries(xrRenderPC_R6
     xrScriptEngine
     xrAPI
     xrMiscMath
-    DirectXMath
-    DirectXTex
-    NVIDIA::NvAPI
-    AMD::AGS
     AMD::FidelityFXAPI
     Intel::XeSS
     NVIDIA::Streamline
@@ -49,7 +44,6 @@ target_link_libraries(xrRenderPC_R6
     dxguid
     dwmapi
     gdi32
-    Microsoft::DirectStorageHeaders
 )
 
 target_compile_definitions(xrRenderPC_R6

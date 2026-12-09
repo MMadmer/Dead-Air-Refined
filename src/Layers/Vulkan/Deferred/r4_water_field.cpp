@@ -7,11 +7,11 @@
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Render/ResourceManager.h"
 
-#include <DirectXPackedVector.h>
+#include "Layers/Vulkan/Core/gvk_simd.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
-using namespace DirectX;
+using namespace gvk::simd;
 
 // r4_rendertarget_phase_water_ripple.cpp. A replaced bake means a different level, and the sim's
 // accumulator, step clock and priming flag all belong to the old one.
@@ -261,18 +261,18 @@ void da_water_field_update()
     const auto* src = env.water_field.data();
     for (size_t i = 0; i < field_texels; ++i)
     {
-        fill[i] = PackedVector::XMConvertFloatToHalf(has_fill ? env.puddle_fill[i] : 0.f);
+        fill[i] = FloatToHalf(has_fill ? env.puddle_fill[i] : 0.f);
         const CEnvironment::SWaterTexel& t = src[i];
         const bool wet = t.mask != 0;
         u16* d = &packed[i * 4];
         // Heights are zeroed where there is no coverage instead of carried through: the shader
         // reads them only behind the coverage test, and a defined zero cannot decode to a NaN.
-        d[0] = PackedVector::XMConvertFloatToHalf(wet ? t.surface : 0.f);
-        d[1] = PackedVector::XMConvertFloatToHalf(wet ? 1.f : 0.f);
-        d[2] = PackedVector::XMConvertFloatToHalf(wet ? t.bed : 0.f);
+        d[0] = FloatToHalf(wet ? t.surface : 0.f);
+        d[1] = FloatToHalf(wet ? 1.f : 0.f);
+        d[2] = FloatToHalf(wet ? t.bed : 0.f);
         // Written on dry texels too - that is what makes the bank distance readable from both
         // sides of the shoreline.
-        d[3] = PackedVector::XMConvertFloatToHalf(t.shore);
+        d[3] = FloatToHalf(t.shore);
     }
 
     publish(u32(field_dim), packed.data());

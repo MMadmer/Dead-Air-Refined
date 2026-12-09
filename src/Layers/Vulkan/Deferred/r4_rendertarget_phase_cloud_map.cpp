@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "stdafx.h"
-#include <DirectXTex.h>
+#include "Layers/Vulkan/Image/gvk_image.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Backend/dx11GpuTimers.h"
@@ -118,14 +118,56 @@ void CRenderTarget::phase_cloud_map()
 
 namespace
 {
-// A path of the fs as the wide name the image writer takes: as long as the path may be. A path
-// that does not convert is no file name, and nothing is saved under it.
-bool dump_name_of(pcstr path, wchar_t (&wide)[sizeof(string_path)])
+namespace img = gvk::image;
+
+// The image library's formats are the numbers of gvk::Format.
+img::Format to_image_format(gvk::Format format) { return static_cast<img::Format>(static_cast<u32>(format)); }
+
+// The top level of a render target read back at once, in its own pixel format.
+bool read_back(gvk::Texture2D* source, img::Image& out)
 {
-    if (MultiByteToWideChar(CP_ACP, 0, path, -1, wide, int(std::size(wide))) > 0)
-        return true;
-    Msg("! cloud map dump: %s cannot be named for the image writer, nothing is saved there", path);
-    return false;
+    gvk::Texture2DDesc description;
+    source->GetDesc(&description);
+    description.MipLevels = 1;
+    description.ArraySize = 1;
+    description.SampleDesc.Count = 1;
+    description.SampleDesc.Quality = 0;
+    description.Usage = gvk::USAGE_STAGING;
+    description.BindFlags = 0;
+    description.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+    description.MiscFlags = 0;
+
+    gvk::Texture2D* staging = nullptr;
+    if (FAILED(HW.pDevice->CreateTexture2D(&description, nullptr, &staging)))
+        return false;
+
+    gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
+    context->CopySubresourceRegion(staging, 0, 0, 0, 0, source, 0, nullptr);
+    bool copied = false;
+    gvk::MappedSubresource mapped;
+    if (SUCCEEDED(context->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
+    {
+        const img::ImageView view{ to_image_format(description.Format), description.Width, description.Height,
+            mapped.RowPitch, static_cast<const u8*>(mapped.pData) };
+        copied = img::copy_image(view, out).ok();
+        context->Unmap(staging, 0);
+    }
+    _RELEASE(staging);
+    return copied;
+}
+
+// A picture as a PNG file at a full path of the fs.
+bool save_png(const img::ImageView& picture, pcstr path)
+{
+    std::vector<u8> encoded;
+    if (!img::write_png(picture, encoded))
+        return false;
+    IWriter* file = FS.w_open(path);
+    if (!file)
+        return false;
+    file->w(encoded.data(), encoded.size());
+    FS.w_close(file);
+    return true;
 }
 } // namespace
 
@@ -135,50 +177,46 @@ void CRenderTarget::dump_cloud_map()
 {
     if (!rt_cloud_map || !rt_cloud_map->pSurface)
         return;
-    DirectX::ScratchImage image;
-    if (FAILED(DirectX::CaptureTexture(HW.pDevice, HW.get_context(CHW::IMM_CTX_ID), rt_cloud_map->pSurface, image)))
+    img::Image image;
+    if (!read_back(rt_cloud_map->pSurface, image))
     {
         Log("! cloud map dump: capture failed");
         return;
     }
     string_path path;
     FS.update_path(path, "$screenshots$", "cloud_map.png");
-    // the image writer makes no folder: a fresh app data has no screenshots folder yet
+    // the file writer makes no folder: a fresh app data has no screenshots folder yet
     VerifyPath(path);
-    wchar_t wpath[sizeof(string_path)];
-    if (!dump_name_of(path, wpath))
-        return;
-    const HRESULT hr = DirectX::SaveToWICFile(*image.GetImage(0, 0, 0), DirectX::WIC_FLAGS_NONE,
-        DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), wpath);
-    Msg("* cloud map dump -> %s (%s) centre=(%.0f, %.0f) extent=%.0f", path, SUCCEEDED(hr) ? "ok" : "FAILED",
+    const bool saved = save_png(image.view(), path);
+    Msg("* cloud map dump -> %s (%s) centre=(%.0f, %.0f) extent=%.0f", path, saved ? "ok" : "FAILED",
         g_da_cloud_map_center_x, g_da_cloud_map_center_z, g_da_cloud_map_extent);
 
     // The march buffer too (half-res RGBA16F -> 8-bit, alpha dropped: the colour is what shows).
     if (rt_clouds[0] && rt_clouds[0]->pSurface)
     {
-        DirectX::ScratchImage march, converted;
-        if (SUCCEEDED(DirectX::CaptureTexture(HW.pDevice, HW.get_context(CHW::IMM_CTX_ID), rt_clouds[0]->pSurface, march)) &&
-            SUCCEEDED(DirectX::Convert(*march.GetImage(0, 0, 0), gvk::FORMAT_B8G8R8X8_UNORM, DirectX::TEX_FILTER_DEFAULT, 0.f, converted)))
+        img::Image march, converted;
+        if (read_back(rt_clouds[0]->pSurface, march) &&
+            img::convert_image(march.view(), img::Format::B8G8R8X8_Unorm, converted))
         {
             static u32 dump_index = 0; string64 dump_name; xr_sprintf(dump_name, "cloud_march_%u.png", dump_index++); FS.update_path(path, "$screenshots$", dump_name);
-            if (!dump_name_of(path, wpath))
-                return;
-            const HRESULT hr2 = DirectX::SaveToWICFile(*converted.GetImage(0, 0, 0), DirectX::WIC_FLAGS_NONE,
-                DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), wpath);
-            Msg("* cloud march dump -> %s (%s)", path, SUCCEEDED(hr2) ? "ok" : "FAILED");
+            const bool saved2 = save_png(converted.view(), path);
+            Msg("* cloud march dump -> %s (%s)", path, saved2 ? "ok" : "FAILED");
             // The transmittance too, as grey: white = clear sky, black = opaque cloud.
-            DirectX::ScratchImage tgrey, tconv;
-            const HRESULT hr3 = DirectX::TransformImage(*march.GetImage(0, 0, 0),
-                [](DirectX::XMVECTOR* out, const DirectX::XMVECTOR* in, size_t w, size_t) {
-                    for (size_t x = 0; x < w; ++x)
-                        out[x] = DirectX::XMVectorSetW(DirectX::XMVectorSplatW(in[x]), 1.f);
+            img::Image tgrey, tconv;
+            const img::Result transformed = img::transform_scanlines(march.view(),
+                [](float* out, const float* in, uint32_t w, uint32_t) {
+                    for (uint32_t x = 0; x < w; ++x)
+                    {
+                        const float transmittance = in[x * 4 + 3];
+                        out[x * 4 + 0] = out[x * 4 + 1] = out[x * 4 + 2] = transmittance;
+                        out[x * 4 + 3] = 1.f;
+                    }
                 }, tgrey);
-            if (SUCCEEDED(hr3) && SUCCEEDED(DirectX::Convert(*tgrey.GetImage(0, 0, 0), gvk::FORMAT_B8G8R8X8_UNORM, DirectX::TEX_FILTER_DEFAULT, 0.f, tconv)))
+            if (transformed && img::convert_image(tgrey.view(), img::Format::B8G8R8X8_Unorm, tconv))
             {
                 xr_sprintf(dump_name, "cloud_march_t_%u.png", dump_index - 1);
                 FS.update_path(path, "$screenshots$", dump_name);
-                if (dump_name_of(path, wpath))
-                    DirectX::SaveToWICFile(*tconv.GetImage(0, 0, 0), DirectX::WIC_FLAGS_NONE, DirectX::GetWICCodec(DirectX::WIC_CODEC_PNG), wpath);
+                save_png(tconv.view(), path);
             }
         }
     }

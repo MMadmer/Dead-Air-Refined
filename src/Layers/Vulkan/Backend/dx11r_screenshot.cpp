@@ -5,8 +5,7 @@
 #include "xrCore/Media/Image.hpp"
 #include "xrEngine/xrImage_Resampler.h"
 
-#include <DirectXTex.h>
-#include <wincodec.h>
+#include "Layers/Vulkan/Image/gvk_image.h"
 
 #include <condition_variable>
 #include <deque>
@@ -19,9 +18,84 @@ namespace xray::render::RENDER_NAMESPACE
 
 namespace
 {
+namespace img = gvk::image;
+
+// The image library's formats are the numbers of gvk::Format.
+inline img::Format to_image_format(gvk::Format format) { return static_cast<img::Format>(static_cast<u32>(format)); }
+
+// JPEG of a picture of any colour format. The encoder takes 8-bit colour; WIC converted any other format itself, a
+// float one from linear light, so a float picture goes to sRGB and the rest keep their values.
+img::Result encode_jpeg(const img::Image& image, const img::JpegOptions& options, std::vector<u8>& out)
+{
+    const img::Result direct = img::write_jpeg(image.view(), options, out);
+    if (direct.status != img::Status::Unsupported)
+        return direct;
+    const bool floating = image.format == img::Format::R16G16B16A16_Float ||
+        image.format == img::Format::R32G32B32A32_Float || image.format == img::Format::R11G11B10_Float;
+    img::Image converted;
+    if (const img::Result result = img::convert_image(image.view(),
+            floating ? img::Format::R8G8B8A8_Unorm_Srgb : img::Format::R8G8B8A8_Unorm, converted);
+        !result)
+        return result;
+    return img::write_jpeg(converted.view(), options, out);
+}
+
+// The top level of a 2D texture read back at once (a multisampled one is resolved first).
+bool read_back_texture(gvk::Texture2D* sourceTexture, img::Image& out)
+{
+    gvk::Texture2DDesc sourceDescription;
+    sourceTexture->GetDesc(&sourceDescription);
+    gvk::Texture2DDesc stagingDescription = sourceDescription;
+    stagingDescription.MipLevels = 1;
+    stagingDescription.ArraySize = 1;
+    stagingDescription.SampleDesc.Count = 1;
+    stagingDescription.SampleDesc.Quality = 0;
+    stagingDescription.Usage = gvk::USAGE_STAGING;
+    stagingDescription.BindFlags = 0;
+    stagingDescription.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+    stagingDescription.MiscFlags = 0;
+
+    gvk::Texture2D* staging = nullptr;
+    gvk::Texture2D* resolved = nullptr;
+    HRESULT result = HW.pDevice->CreateTexture2D(&stagingDescription, nullptr, &staging);
+    if (SUCCEEDED(result) && sourceDescription.SampleDesc.Count > 1)
+    {
+        gvk::Texture2DDesc resolvedDescription = stagingDescription;
+        resolvedDescription.Usage = gvk::USAGE_DEFAULT;
+        resolvedDescription.CPUAccessFlags = 0;
+        result = HW.pDevice->CreateTexture2D(&resolvedDescription, nullptr, &resolved);
+    }
+
+    bool copied = false;
+    if (SUCCEEDED(result))
+    {
+        gvk::Context* context = HW.get_context(CHW::IMM_CTX_ID);
+        if (resolved)
+        {
+            context->ResolveSubresource(resolved, 0, sourceTexture, 0, sourceDescription.Format);
+            context->CopyResource(staging, resolved);
+        }
+        else
+            context->CopyResource(staging, sourceTexture);
+
+        gvk::MappedSubresource mapped;
+        if (SUCCEEDED(context->Map(staging, 0, gvk::MAP_READ, 0, &mapped)))
+        {
+            const img::ImageView view{ to_image_format(sourceDescription.Format), sourceDescription.Width,
+                sourceDescription.Height, mapped.RowPitch, static_cast<const u8*>(mapped.pData) };
+            copied = img::copy_image(view, out).ok();
+            context->Unmap(staging, 0);
+        }
+    }
+
+    _RELEASE(resolved);
+    _RELEASE(staging);
+    return copied;
+}
+
 struct GamesaveScreenshotJob
 {
-    DirectX::ScratchImage image;
+    img::Image image;
     std::string name;
     u64 id{};
     // Video-capture frames reuse the same async pipeline but save a full-size JPEG to an
@@ -66,7 +140,7 @@ public:
             extra.join();
     }
 
-    void enqueue(DirectX::ScratchImage&& image, pcstr name, bool videoFrame = false, bool cine = false)
+    void enqueue(img::Image&& image, pcstr name, bool videoFrame = false, bool cine = false)
     {
         {
             std::lock_guard lock(mutex);
@@ -193,22 +267,13 @@ private:
             return;
         }
 
-        DirectX::ScratchImage image;
-        const HRESULT initialized =
-            image.Initialize2D(capture.format, capture.width, capture.height, 1, 1);
-        if (SUCCEEDED(initialized))
-        {
-            const DirectX::Image* destination = image.GetImage(0, 0, 0);
-            const size_t rowSize = std::min(destination->rowPitch, static_cast<size_t>(mapped.RowPitch));
-            for (u32 row = 0; row < capture.height; ++row)
-            {
-                memcpy(destination->pixels + row * destination->rowPitch,
-                    static_cast<const u8*>(mapped.pData) + row * mapped.RowPitch, rowSize);
-            }
-        }
+        img::Image image;
+        const img::ImageView view{ to_image_format(capture.format), capture.width, capture.height, mapped.RowPitch,
+            static_cast<const u8*>(mapped.pData) };
+        const bool copied = img::copy_image(view, image).ok();
         context->Unmap(capture.staging, 0);
 
-        if (SUCCEEDED(initialized))
+        if (copied)
             enqueue(std::move(image), capture.name.c_str(), capture.videoFrame, capture.cine);
         gpuCaptures.pop_front();
     }
@@ -247,48 +312,30 @@ private:
         if (job.videoFrame)
         {
             // Full-size JPEG straight to the absolute path prepared by the capture tick.
-            DirectX::Blob saved;
-            HRESULT result;
-            if (job.cine)
-            {
-                result = SaveToWICMemory(*job.image.GetImage(0, 0, 0), DirectX::WIC_FLAGS_NONE,
-                    GUID_ContainerFormatJpeg, saved, &GUID_WICPixelFormat24bppBGR, [](IPropertyBag2* props) {
-                        PROPBAG2 options[2]{};
-                        options[0].pstrName = const_cast<LPOLESTR>(L"ImageQuality");
-                        options[1].pstrName = const_cast<LPOLESTR>(L"JpegYCrCbSubsampling");
-                        VARIANT values[2]{};
-                        values[0].vt = VT_R4;
-                        values[0].fltVal = 0.96f;
-                        values[1].vt = VT_UI1;
-                        values[1].bVal = WICJpegYCrCbSubsampling444;
-                        props->Write(2, options, values);
-                    });
-            }
-            else
-                result = SaveToWICMemory(*job.image.GetImage(0, 0, 0), DirectX::WIC_FLAGS_NONE, GUID_ContainerFormatJpeg, saved);
-            if (SUCCEEDED(result))
-                write_file(job.name.c_str(), saved.GetBufferPointer(), saved.GetBufferSize());
+            // A cine frame: quality 0.96 with full chroma; the rest at the encoder's defaults.
+            const img::JpegOptions options = job.cine ? img::JpegOptions{ 0.96f, true } : img::JpegOptions{};
+            std::vector<u8> saved;
+            if (encode_jpeg(job.image, options, saved))
+                write_file(job.name.c_str(), saved.data(), saved.size());
             return;
         }
 
-        DirectX::ScratchImage resized;
-        if (FAILED(Resize(*job.image.GetImage(0, 0, 0), GAMESAVE_SIZE, GAMESAVE_SIZE,
-                DirectX::TEX_FILTER_BOX, resized)))
+        img::Image resized;
+        if (!img::resize_box(job.image.view(), GAMESAVE_SIZE, GAMESAVE_SIZE, resized))
             return;
 
-        DirectX::ScratchImage compressed;
-        if (FAILED(Compress(*resized.GetImage(0, 0, 0), gvk::FORMAT_BC1_UNORM,
-                DirectX::TEX_COMPRESS_DEFAULT | DirectX::TEX_COMPRESS_PARALLEL, 0.f, compressed)))
+        img::Image compressed;
+        if (!img::compress_bc1(resized.view(), compressed))
             return;
 
-        DirectX::Blob saved;
-        if (FAILED(SaveToDDSMemory(
-                *compressed.GetImage(0, 0, 0), DirectX::DDS_FLAGS_FORCE_DX9_LEGACY, saved)))
+        const img::DdsWriteInfo info{ compressed.format, img::Dimension::Tex2D, compressed.width, compressed.height };
+        std::vector<u8> saved;
+        if (!img::write_dds(info, { compressed.view() }, img::DdsHeaderStyle::LegacyOnly, saved))
             return;
 
         const std::string temporaryName =
             job.name + "." + std::to_string(GetCurrentProcessId()) + "." + std::to_string(job.id) + ".tmp";
-        if (!write_file(temporaryName.c_str(), saved.GetBufferPointer(), saved.GetBufferSize()) ||
+        if (!write_file(temporaryName.c_str(), saved.data(), saved.size()) ||
             !MoveFileExA(temporaryName.c_str(), job.name.c_str(),
                 MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
         {
@@ -298,8 +345,6 @@ private:
 
     void run()
     {
-        // WIC (the JPEG encoder of the video path) needs COM on the calling thread.
-        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         for (;;)
         {
             GamesaveScreenshotJob job;
@@ -319,8 +364,6 @@ private:
             }
             drained.notify_all();
         }
-        if (SUCCEEDED(com))
-            CoUninitialize();
     }
 
     std::mutex mutex;
@@ -366,8 +409,8 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
     }
 
     // Load source texture
-    DirectX::ScratchImage image;
-    if (FAILED(CaptureTexture(HW.pDevice, HW.get_context(CHW::IMM_CTX_ID), pSrcTexture, image)))
+    img::Image image;
+    if (!read_back_texture(Target->rt_Base[HW.CurrentBackBuffer]->pSurface, image))
     {
         Log("! Failed to make a screenshot: couldn't capture texture");
         _RELEASE(pSrcTexture);
@@ -385,34 +428,33 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         string_path buf;
         xr_sprintf(buf, "ss_%s_%s_(%s).jpg", Core.UserName, timestamp(t_stemp), g_pGameLevel ? g_pGameLevel->name().c_str() : "mainmenu");
 
-        DirectX::Blob saved;
-        auto hr = SaveToWICMemory(*image.GetImage(0, 0, 0), DirectX::WIC_FLAGS_NONE, GUID_ContainerFormatJpeg, saved);
-        if (SUCCEEDED(hr))
+        std::vector<u8> saved;
+        const img::Result encoded = encode_jpeg(image, img::JpegOptions{}, saved);
+        if (encoded)
         {
             if (IWriter* fs = FS.w_open("$screenshots$", buf))
             {
-                fs->w(saved.GetBufferPointer(), saved.GetBufferSize());
+                fs->w(saved.data(), saved.size());
                 FS.w_close(fs);
             }
             else
                 Msg("! Failed to make a screenshot: couldn't open %s", buf);
         }
         else
-            Msg("! Failed to make a screenshot: JPEG encoding of format %u failed (0x%08x)",
-                u32(image.GetMetadata().format), u32(hr));
+            Msg("! Failed to make a screenshot: JPEG encoding of format %u failed (%s)", u32(image.format),
+                encoded.reason);
 
         // hq
         if (strstr(Core.Params, "-ss_tga"))
         {
             xr_sprintf(buf, "ssq_%s_%s_(%s).tga", Core.UserName, timestamp(t_stemp), g_pGameLevel ? g_pGameLevel->name().c_str() : "mainmenu");
 
-            hr = SaveToTGAMemory(*image.GetImage(0, 0, 0), saved);
-            if (FAILED(hr))
+            if (!img::write_tga(image.view(), saved))
                 goto _end_;
 
             if (IWriter* fs = FS.w_open("$screenshots$", buf))
             {
-                fs->w(saved.GetBufferPointer(), saved.GetBufferSize());
+                fs->w(saved.data(), saved.size());
                 FS.w_close(fs);
             }
         }
