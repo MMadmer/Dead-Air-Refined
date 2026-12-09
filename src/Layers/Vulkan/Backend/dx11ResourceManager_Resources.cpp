@@ -8,6 +8,7 @@
 #include "Layers/Vulkan/Render/BufferUtils.h"
 #include "Layers/Vulkan/Backend/dx11ConstantBuffer.h"
 #include "Layers/Vulkan/Render/ShaderResourceTraits.h"
+#include "gvk_shader.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -76,7 +77,7 @@ void CResourceManager::_DeleteVS(const SVS* vs)
             {
                 auto& layouts = iDecl->vs_to_layout[ctx];
 
-                const auto iLayout = layouts.find(vs->signature->signature);
+                const auto iLayout = layouts.find(&vs->signature->signature);
                 if (iLayout != layouts.end())
                 {
                     //	Release vertex layout
@@ -205,10 +206,9 @@ SGeometry* CResourceManager::CreateGeomGD(SDeclaration* dcl, VertexBufferHandle 
 // [dx12:gd] end decl
 
 //--------------------------------------------------------------------------------------------------------------
-dx11ConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, ID3D12ShaderReflectionConstantBuffer* pTable)
+dx11ConstantBuffer* CResourceManager::_CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind)
 {
-    VERIFY(pTable);
-    dx11ConstantBuffer* pTempBuffer = xr_new<dx11ConstantBuffer>(context_id, pTable);
+    dx11ConstantBuffer* pTempBuffer = xr_new<dx11ConstantBuffer>(context_id, table, kind);
 
     for (dx11ConstantBuffer* buf : v_constant_buffer[context_id])
     {
@@ -236,20 +236,32 @@ void CResourceManager::_DeleteConstantBuffer(u32 context_id, const dx11ConstantB
 }
 
 //--------------------------------------------------------------------------------------------------------------
-SInputSignature* CResourceManager::_CreateInputSignature(gvk::Blob* pBlob)
+SInputSignature* CResourceManager::_CreateInputSignature(const void* container, size_t size)
 {
-    VERIFY(pBlob);
+    gvk::shader::ContainerView view;
+    std::string error;
+    if (!gvk::shader::ReadContainer(container, size, view, error))
+        return nullptr;
+    // Vertex shaders that read the same inputs share one signature, and with it their input layouts.
+    xr_vector<u8> key;
+    const auto put = [&key](const void* data, size_t bytes) {
+        key.insert(key.end(), static_cast<const u8*>(data), static_cast<const u8*>(data) + bytes);
+    };
+    for (const gvk::shader::Signature& input : view.reflection.inputs)
+    {
+        put(input.semantic.c_str(), input.semantic.size() + 1);
+        const u32 fields[] = {input.index, input.location, input.locations, input.components, u32(input.type),
+            u32(input.systemValue)};
+        put(fields, sizeof(fields));
+    }
 
     for (SInputSignature* sign : v_input_signature)
     {
-        if ((pBlob->GetBufferSize() == sign->signature->GetBufferSize()) &&
-            (!(memcmp(pBlob->GetBufferPointer(), sign->signature->GetBufferPointer(), pBlob->GetBufferSize()))))
-        {
+        if (sign->key == key)
             return sign;
-        }
     }
 
-    SInputSignature* pSign = v_input_signature.emplace_back(xr_new<SInputSignature>(pBlob));
+    SInputSignature* pSign = v_input_signature.emplace_back(xr_new<SInputSignature>(container, size, std::move(key)));
     pSign->dwFlags |= xr_resource_flagged::RF_REGISTERED;
 
     return pSign;

@@ -38,6 +38,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Backend/dx11GpuTimers.h"
 #include "Layers/Vulkan/Backend/dx11Native.h"
+#include "gvk_shader.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 
@@ -389,14 +390,16 @@ bool compute_ready(const ref_shader& shader)
 
 bool signature_has_gdref(const SVS* vs)
 {
-    // The semantic names are plain strings in the signature part of both DXBC (ISGN) and DXIL (ISG1).
-    if (!vs || !vs->sh || !vs->signature || !vs->signature->signature)
+    // The signature is the vertex shader's container: its reflection lists the inputs the shader reads.
+    if (!vs || !vs->sh || !vs->signature || vs->signature->signature.empty())
         return false;
-    gvk::Blob* blob = vs->signature->signature;
-    const char* data = static_cast<const char*>(blob->GetBufferPointer());
-    const size_t size = blob->GetBufferSize();
-    static constexpr char name[] = "GDREF";
-    return std::search(data, data + size, name, name + sizeof(name)) != data + size;
+    const xr_vector<u8>& container = vs->signature->signature;
+    gvk::shader::ContainerView view;
+    std::string error;
+    if (!gvk::shader::ReadContainer(container.data(), container.size(), view, error))
+        return false;
+    return std::any_of(view.reflection.inputs.begin(), view.reflection.inputs.end(),
+        [](const gvk::shader::Signature& input) { return input.semantic == "GDREF"; });
 }
 
 // The GD variant of a dsgraph pass: its vertex shader with DA_TREE_GD, the same pixel shader, state,

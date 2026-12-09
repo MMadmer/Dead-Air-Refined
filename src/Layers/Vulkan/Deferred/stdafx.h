@@ -16,7 +16,6 @@
 #include <D3D9.h>
 
 #include <D3D11.h>
-#include <D3DCompiler.h>
 
 #if __has_include(<dxgi1_4.h>)
 #include <dxgi1_4.h>

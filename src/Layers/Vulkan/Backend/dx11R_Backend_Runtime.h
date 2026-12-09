@@ -604,8 +604,8 @@ IC bool CBackend::ApplyVertexLayout()
         gvk::InputLayout* pLayout = nullptr;
 
         const HRESULT hr = HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0],
-            decl->dx11_dcl_code.size() - 1, m_pInputSignature->GetBufferPointer(),
-            m_pInputSignature->GetBufferSize(), &pLayout);
+            decl->dx11_dcl_code.size() - 1, m_pInputSignature->data(),
+            m_pInputSignature->size(), &pLayout);
 
         // Repairing the missing uv set - ONLY for the _lmh family: the material declares a
         // lightmap so the blender picks the _lmh variant, but the geometry arrives in the
@@ -642,7 +642,7 @@ IC bool CBackend::ApplyVertexLayout()
 
                 gvk::InputLayout* patched_layout = nullptr;
                 if (SUCCEEDED(HW.pDevice->CreateInputLayout(&patched[0], (UINT)patched.size(),
-                        m_pInputSignature->GetBufferPointer(), m_pInputSignature->GetBufferSize(),
+                        m_pInputSignature->data(), m_pInputSignature->size(),
                         &patched_layout)) &&
                     patched_layout)
                 {
@@ -682,7 +682,7 @@ IC bool CBackend::ApplyVertexLayout()
             pLayout = nullptr;
         }
 
-        it = layouts.insert(std::pair<gvk::Blob*, gvk::InputLayout*>(m_pInputSignature, pLayout)).first;
+        it = layouts.insert(std::pair<const xr_vector<u8>*, gvk::InputLayout*>(m_pInputSignature, pLayout)).first;
     }
 
     m_pInputLayoutDecl = decl;
@@ -699,14 +699,14 @@ IC bool CBackend::ApplyVertexLayout()
 
 ICF void CBackend::set_VS(ref_vs& _vs)
 {
-    m_pInputSignature = _vs->signature->signature;
+    m_pInputSignature = &_vs->signature->signature;
     m_bVSPositionOnly = _vs->signature->position_only;
     set_VS(_vs->sh, _vs->cName.c_str());
 }
 
 ICF void CBackend::set_VS(SVS* _vs)
 {
-    m_pInputSignature = _vs->signature->signature;
+    m_pInputSignature = &_vs->signature->signature;
     m_bVSPositionOnly = _vs->signature->position_only;
     set_VS(_vs->sh, _vs->cName.c_str());
 }

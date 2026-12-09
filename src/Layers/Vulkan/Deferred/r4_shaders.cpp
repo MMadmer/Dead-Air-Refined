@@ -5,7 +5,7 @@
 #include "da_dxc.h"
 #include "xrEngine/da_watchdog.h"
 
-#include "Layers/Vulkan/Backend/dx11Native.h"
+#include "gvk_shader.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -15,15 +15,8 @@ void CRender::addShaderOption(const char* name, const char* value)
     m_ShaderOptions.push_back(macro);
 }
 
-// The shader's reflection: R5 and R6 through xrD3D12 (DXBC, DXIL and the Vulkan container's DXIL twin alike,
-// Direct3D 12 interfaces), R4 D3DReflect.
-static HRESULT reflect_shader(const void* data, size_t size, ID3D12ShaderReflection** reflection)
-{
-    return xrnative::Reflect(data, size, IID_ID3DShaderReflection, reinterpret_cast<void**>(reflection));
-}
-
 template <typename T>
-static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, ID3D12ShaderReflection* reflection,
+static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, const gvk::shader::Reflection& reflection,
     LPCSTR const file_name, T*& result, bool const dx9compatibility, bool const dxil)
 {
     HRESULT _hr = ShaderTypeTraits<T>::CreateHWShader(buffer, buffer_size, result->sh);
@@ -34,17 +27,10 @@ static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, ID3D
         return E_FAIL;
     }
 
-    // The DirectX 12 and Vulkan layers name refused pipelines by these.
+    // The Vulkan layer names refused pipelines by these.
     if (result->sh)
     {
         result->sh->SetPrivateData(WKPDID_D3DDebugObjectName, u32(xr_strlen(file_name)), file_name);
-    }
-
-    if (!reflection)
-    {
-        // The next attempt (FXC after DXC, a recompile after a stale cache entry) creates it anew.
-        _RELEASE(result->sh);
-        return E_FAIL;
     }
 
     result->dxil = dxil;
@@ -55,19 +41,18 @@ static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, ID3D
     return S_OK;
 }
 
-// `reflection_data`: DXC's reflection blob of a DXIL object; null for DXBC, which reflects itself.
+// `buffer` is a container v2 (SPIR-V with its reflection).
 static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t const buffer_size,
-    const void* reflection_data, size_t reflection_size, LPCSTR const file_name, void*& result, bool const disasm,
-    bool const dx9compatibility, bool const dxil)
+    LPCSTR const file_name, void*& result, bool const disasm, bool const dx9compatibility, bool const dxil)
 {
-    ID3D12ShaderReflection* reflection = nullptr;
-    const HRESULT reflected = reflection_data ? reflect_shader(reflection_data, reflection_size, &reflection) :
-                                                reflect_shader(buffer, buffer_size, &reflection);
-    if (FAILED(reflected) || !reflection)
+    gvk::shader::ContainerView view;
+    std::string error;
+    if (!gvk::shader::ReadContainer(buffer, buffer_size, view, error))
     {
-        Msg("! D3DReflectShader %s hr == 0x%08x", file_name, reflected);
-        reflection = nullptr;
+        Msg("! %s: the shader container does not read: %s", file_name, error.c_str());
+        return E_FAIL;
     }
+    const gvk::shader::Reflection& reflection = view.reflection;
 
     HRESULT _result = E_FAIL;
     pcstr extension = ".hlsl";
@@ -86,36 +71,22 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
         _result = create_shader(buffer, buffer_size, reflection, file_name, svs_result, dx9compatibility, dxil);
         if (SUCCEEDED(_result))
         {
-            //	Store input signature (need only for VS); DXIL carries one too (ISG1, empty for a mesh shader)
-            // On Vulkan the signature is the container's DXIL twin's.
-            const void* signature_source = buffer;
-            size_t signature_size = buffer_size;
-            xrnative::ShaderBytecode(signature_source, signature_size);
-            gvk::Blob* pSignatureBlob;
-            CHK_DX(D3DGetInputSignatureBlob(signature_source, signature_size, &pSignatureBlob));
-            VERIFY(pSignatureBlob);
-
-            svs_result->signature = RImplementation.Resources->_CreateInputSignature(pSignatureBlob);
-
-            _RELEASE(pSignatureBlob);
+            // The input signature is the container itself: its reflection names the inputs the shader reads.
+            svs_result->signature = RImplementation.Resources->_CreateInputSignature(buffer, buffer_size);
 
             // Classify the inputs once per signature: only POSITION and system values means
             // the position-only fast geometry may stand in for the full vertex format.
             if (svs_result->signature)
             {
                 bool position_only = true;
-                D3D12_SHADER_DESC shader_desc{};
-                if (SUCCEEDED(reflection->GetDesc(&shader_desc)))
+                for (const gvk::shader::Signature& input : reflection.inputs)
                 {
-                    for (UINT i = 0; i < shader_desc.InputParameters && position_only; ++i)
+                    if (input.systemValue != gvk::shader::SystemValue::None || input.location == ~0u)
+                        continue;
+                    if (input.semantic != "POSITION")
                     {
-                        D3D12_SIGNATURE_PARAMETER_DESC param{};
-                        if (FAILED(reflection->GetInputParameterDesc(i, &param)) || !param.SemanticName)
-                            continue;
-                        if (param.SystemValueType != gvk::NAME_UNDEFINED)
-                            continue;
-                        if (xr_stricmp(param.SemanticName, "POSITION") != 0)
-                            position_only = false;
+                        position_only = false;
+                        break;
                     }
                 }
                 svs_result->signature->position_only = position_only;
@@ -144,62 +115,21 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
     default:
         NODEFAULT;
     }
-    _RELEASE(reflection);
 
+    // The module as it is (spirv-dis or RenderDoc read it).
     if (disasm)
     {
         string_path dname;
-        strconcat(sizeof(dname), dname, "disasm" DELIMITER, file_name, extension, dxil ? ".dxil.txt" : "");
-        std::string text;
-        const void* listing_source = buffer;
-        size_t listing_size = buffer_size;
-        xrnative::ShaderBytecode(listing_source, listing_size);
-        if (SUCCEEDED(xrd3d12::Disassemble(listing_source, listing_size, text)) && !text.empty())
+        strconcat(sizeof(dname), dname, "disasm" DELIMITER, file_name, extension, ".spv");
+        if (IWriter* W = FS.w_open("$app_data_root$", dname))
         {
-            IWriter* W = FS.w_open("$app_data_root$", dname);
-            W->w(text.data(), text.size());
+            W->w(view.spirv, view.spirvWords * sizeof(u32));
             FS.w_close(W);
         }
     }
 
     return _result;
 }
-
-class includer : public ID3DInclude
-{
-public:
-    HRESULT __stdcall Open(
-        D3D10_INCLUDE_TYPE IncludeType, LPCSTR pFileName, LPCVOID pParentData, LPCVOID* ppData, UINT* pBytes)
-    {
-        string_path pname;
-        strconcat(pname, RImplementation.getShaderPath(), pFileName);
-        IReader* R = FS.r_open("$game_shaders$", pname);
-        if (nullptr == R)
-        {
-            // possibly in shared directory or somewhere else - open directly
-            R = FS.r_open("$game_shaders$", pFileName);
-            if (nullptr == R)
-                return E_FAIL;
-        }
-
-        // duplicate and zero-terminate
-        const size_t size = R->length();
-        u8* data = xr_alloc<u8>(size + 1);
-        CopyMemory(data, R->pointer(), size);
-        data[size] = 0;
-        FS.r_close(R);
-
-        *ppData = data;
-        *pBytes = UINT(size);
-        return gvk::OK;
-    }
-    HRESULT __stdcall Close(LPCVOID pData)
-    {
-        auto mutableData = const_cast<LPVOID>(pData);
-        xr_free(mutableData);
-        return gvk::OK;
-    }
-};
 
 class shader_name_holder
 {
@@ -264,24 +194,24 @@ public:
     gvk::ShaderMacro* data() { return m_options; }
 };
 
+
 // The release's own copy of the cache (gamedata\shaders_cache_pack in the mod's archive, a QA sweep of the presets on
 // every renderer, tools\package\build_shader_pack.ps1): read where the player's has no valid file. Every file
 // carries its source's CRC with the includes, so one a shader edit outdated compiles as before. Empty with
-// -no_shader_pack: the sweep that builds the pack compiles everything (the QA rig shares the live install's archive).
+// -no_shader_pack (da_dxc_pack_dir): the sweep that builds the pack compiles everything (the QA rig shares the live
+// install's archive).
 static void shader_pack_path(string_path& out, pcstr relative)
 {
-    static const bool disabled = !!strstr(Core.Params, "-no_shader_pack");
     out[0] = 0;
-    if (disabled)
+    if (!da_dxc_pack_dir()[0])
         return;
     string_path file;
-    strconcat(sizeof(file), file, "shaders_cache_pack" DELIMITER, relative);
+    strconcat(sizeof(file), file, "shaders_cache_pack" DELIMITER, da_dxc_pack_dir(), relative);
     FS.update_path(out, "$game_data$", file);
 }
 
 constexpr char k_native_cache_root[] = "r6_spirv";
-// An engine shader through DXC with its r5_dxil cache (dxc.md 3.3, 3.5); on Vulkan a container of DXIL and
-// SPIR-V in r6_spirv.
+// An engine shader through DXC with its cache (container v2 under r6_v2) and the release's pack.
 static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader* fs, u32 fileCrc, pcstr entry,
     pcstr target, const gvk::ShaderMacro* options, bool disasm, void*& result)
 {
@@ -291,32 +221,30 @@ static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader*
         strconcat(sizeof(shader_name), shader_name, k_native_cache_root, DELIMITER, name, ".", extension, DELIMITER,
             sh_name);
         string_path relative, file;
-        strconcat(sizeof(relative), relative, da_dxc_cache_dir(), name, ".", extension, DELIMITER, sh_name);
-        strconcat(sizeof(file), file, "shaders_cache_grizzly" DELIMITER, relative);
+        strconcat(sizeof(relative), relative, name, ".", extension, DELIMITER, sh_name);
+        strconcat(sizeof(file), file, "shaders_cache_grizzly" DELIMITER, da_dxc_cache_dir(), relative);
         FS.update_path(cache_file, "$app_data_root$", file);
         shader_pack_path(pack_file, relative);
     }
 
-    // Refused this session (DXC or the layer): straight to FXC, no cache probe, no recompile.
+    // Refused this session (DXC or the layer): no cache probe, no recompile.
     if (da_dxc_refused(cache_file, fileCrc))
         return E_FAIL;
 
-    xr_vector<u8> object, reflection;
-    if (da_dxc_cache_load(cache_file, fileCrc, object, reflection) ||
-        (pack_file[0] && da_dxc_cache_load(pack_file, fileCrc, object, reflection)))
+    xr_vector<u8> object;
+    if (da_dxc_cache_load(cache_file, fileCrc, object) ||
+        (pack_file[0] && da_dxc_cache_load(pack_file, fileCrc, object)))
     {
         const HRESULT hr = create_shader(target, reinterpret_cast<const DWORD*>(object.data()), object.size(),
-            reflection.data(), reflection.size(), shader_name, result, disasm, false, true);
+            shader_name, result, disasm, false, true);
         if (SUCCEEDED(hr))
             return hr;
     }
 
     string_path source_name;
     strconcat(sizeof(source_name), source_name, name, ".", extension);
-    includer Includer;
     xr_string error;
-    if (!da_dxc_compile_engine(source_name, fs->pointer(), fs->length(), options, &Includer, entry, target, object,
-            reflection, error))
+    if (!da_dxc_compile_engine(source_name, fs->pointer(), fs->length(), options, entry, target, object, error))
     {
         da_dxc_note_refusal(cache_file, fileCrc);
         Msg("! [dxc] %s: %s", shader_name, error.c_str());
@@ -326,13 +254,13 @@ static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader*
     }
     // Only an object the layer accepted is cached; a rejected one is refused like a compile error.
     const HRESULT hr = create_shader(target, reinterpret_cast<const DWORD*>(object.data()), object.size(),
-        reflection.data(), reflection.size(), shader_name, result, disasm, false, true);
+        shader_name, result, disasm, false, true);
     if (FAILED(hr))
     {
         da_dxc_note_refusal(cache_file, fileCrc);
         return hr;
     }
-    da_dxc_cache_store(cache_file, fileCrc, object, reflection);
+    da_dxc_cache_store(cache_file, fileCrc, object);
     return hr;
 }
 

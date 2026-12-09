@@ -90,93 +90,6 @@ void Reason(char* out, size_t size, const char* fmt, ...)
     va_end(args);
 }
 
-// ---- DXBC containers (the DXIL twin and signature blobs) ----------------------------------------
-
-constexpr u32 FourCC(char a, char b, char c, char d)
-{
-    return u32(u8(a)) | (u32(u8(b)) << 8) | (u32(u8(c)) << 16) | (u32(u8(d)) << 24);
-}
-
-u32 Read32(const u8* p)
-{
-    u32 value;
-    std::memcpy(&value, p, sizeof(value));
-    return value;
-}
-
-const u8* FindChunk(const void* blob, size_t size, u32 fourcc, u32& chunkSize)
-{
-    const u8* bytes = static_cast<const u8*>(blob);
-    if (!bytes || size < 32 || std::memcmp(bytes, "DXBC", 4) != 0)
-        return nullptr;
-    const u32 count = Read32(bytes + 28);
-    if (count > (size - 32) / 4)
-        return nullptr;
-    for (u32 i = 0; i < count; ++i)
-    {
-        const u32 offset = Read32(bytes + 32 + 4 * i);
-        if (offset > size - 8)
-            continue;
-        const u32 length = Read32(bytes + offset + 4);
-        if (length > size - 8 - offset)
-            continue;
-        if (Read32(bytes + offset) == fourcc)
-        {
-            chunkSize = length;
-            return bytes + offset + 8;
-        }
-    }
-    return nullptr;
-}
-
-struct SignatureInput
-{
-    const char* name;
-    u32 nameLength;
-    u32 index;
-    u32 systemValue; // gvk::SystemValueName
-};
-constexpr u32 kMaxSignatureInputs = 64;
-
-bool ReadInputSignature(const void* blob, size_t size, SignatureInput* out, u32& count)
-{
-    count = 0;
-    u32 length = 0;
-    u32 stride = 24;
-    u32 field = 0;
-    const u8* chunk = FindChunk(blob, size, FourCC('I', 'S', 'G', 'N'), length);
-    if (!chunk)
-    {
-        // ISG1 (SM 5.1+, DXIL) prefixes every element with its stream and appends the min precision.
-        chunk = FindChunk(blob, size, FourCC('I', 'S', 'G', '1'), length);
-        stride = 32;
-        field = 4;
-    }
-    constexpr u32 kFirstElement = 8;
-    if (!chunk || length < kFirstElement)
-        return false;
-    const u32 elements = Read32(chunk);
-    if (elements > kMaxSignatureInputs || elements > (length - kFirstElement) / stride)
-        return false;
-    for (u32 i = 0; i < elements; ++i)
-    {
-        const u8* element = chunk + kFirstElement + i * stride;
-        const u32 nameOffset = Read32(element + field);
-        if (nameOffset >= length)
-            return false;
-        const char* name = reinterpret_cast<const char*>(chunk + nameOffset);
-        const void* end = std::memchr(name, 0, length - nameOffset);
-        if (!end)
-            return false;
-        out[i].name = name;
-        out[i].nameLength = u32(static_cast<const char*>(end) - name);
-        out[i].index = Read32(element + field + 4);
-        out[i].systemValue = Read32(element + field + 8);
-    }
-    count = elements;
-    return true;
-}
-
 char Upper(char c)
 {
     return c >= 'a' && c <= 'z' ? char(c - 'a' + 'A') : c;
@@ -681,26 +594,25 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
         Unsupported("shader class linkage");
         return E_NOTIMPL;
     }
-    ShaderContainerView view;
-    if (!ParseShaderContainer(bytecode, size, view))
+    gvk::shader::ContainerView view;
+    std::string error;
+    if (!gvk::shader::ReadContainer(bytecode, size, view, error))
     {
-        static constexpr char kFormat[] = "! a shader without SPIR-V was created (FXC bytecode reaches the Vulkan "
-                                          "renderer only by mistake): refused";
-        LogOnce(kFormat, kFormat);
+        static constexpr char kFormat[] = "! a shader that is no container v2 was created (%s): refused";
+        LogOnce(&kFormat, kFormat, error.c_str());
         return E_INVALIDARG;
     }
     return Guarded([&]() -> HRESULT {
         Object* shader = new Object(device);
         try
         {
-            if (view.dxil)
+            // A vertex shader's container is its input signature (CreateInputLayout, the pipeline prewarm).
+            if (view.stage == gvk::shader::Stage::Vertex)
             {
-                const u8* bytes = static_cast<const u8*>(view.dxil);
-                shader->dxil.assign(bytes, bytes + view.dxilSize);
+                const u8* bytes = static_cast<const u8*>(bytecode);
+                shader->signature.assign(bytes, bytes + size);
             }
-            std::string error;
-            if (!PrepareSpirv(view.spirv, view.spirvWords, stage, view.bindings, view.bindingCount, shader->spirv,
-                    shader->iface, shader->entry, shader->mesh, error))
+            if (!PrepareShader(view, stage, shader->spirv, shader->iface, shader->entry, shader->mesh, error))
             {
                 Log("! a shader was refused: %s", error.c_str());
                 shader->Release();
@@ -719,7 +631,7 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
                 shader->Release();
                 return E_INVALIDARG;
             }
-            const std::string missing = MissingCapabilities(device, shader->spirv);
+            const std::string missing = MissingAbilities(device, view.reflection.abilities);
             if (!missing.empty())
             {
                 static constexpr char kFormat[] = "! a shader needs capabilities the device lacks (%s): refused";
@@ -846,21 +758,13 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const gvk::InputElementDesc*
     if (!count || !elements || count > gvk::IA_VERTEX_INPUT_STRUCTURE_ELEMENT_COUNT || !bytecode || !size)
         return E_INVALIDARG;
 
-    // The engine passes the DXIL twin's signature (D3DGetInputSignatureBlob) or the container itself.
-    const void* signature = bytecode;
-    size_t signatureSize = size;
-    ShaderContainerView view;
-    if (ParseShaderContainer(bytecode, size, view) && view.dxil)
+    // The signature is the vertex shader's container: its reflection names the inputs the shader reads.
+    gvk::shader::ContainerView view;
+    std::string error;
+    if (!gvk::shader::ReadContainer(bytecode, size, view, error))
     {
-        signature = view.dxil;
-        signatureSize = view.dxilSize;
-    }
-    SignatureInput inputs[kMaxSignatureInputs];
-    u32 inputCount = 0;
-    if (!ReadInputSignature(signature, signatureSize, inputs, inputCount))
-    {
-        static constexpr char kFormat[] = "! CreateInputLayout: the shader blob has no readable input signature";
-        LogOnce(kFormat, kFormat);
+        static constexpr char kFormat[] = "! CreateInputLayout: the signature is no shader container (%s)";
+        LogOnce(&kFormat, kFormat, error.c_str());
         return E_INVALIDARG;
     }
     for (UINT i = 0; i < count; ++i)
@@ -889,16 +793,20 @@ HRESULT STDMETHODCALLTYPE Device::CreateInputLayout(const gvk::InputElementDesc*
                 return E_INVALIDARG;
         }
     }
-    for (u32 i = 0; i < inputCount; ++i)
+    for (const gvk::shader::Signature& input : view.reflection.inputs)
     {
-        if (inputs[i].systemValue != gvk::NAME_UNDEFINED)
+        if (input.systemValue != gvk::shader::SystemValue::None || input.location == ~0u)
             continue;
-        bool found = false;
-        for (UINT j = 0; j < count && !found; ++j)
-            found = elements[j].SemanticIndex == inputs[i].index &&
-                SemanticEquals(elements[j].SemanticName, inputs[i].name, inputs[i].nameLength);
-        if (!found)
-            return E_INVALIDARG;
+        // A matrix or an array input takes one element per semantic index.
+        for (u32 k = 0; k < input.locations; ++k)
+        {
+            bool found = false;
+            for (UINT j = 0; j < count && !found; ++j)
+                found = elements[j].SemanticIndex == input.index + k &&
+                    SemanticEquals(elements[j].SemanticName, input.semantic.c_str(), u32(input.semantic.size()));
+            if (!found)
+                return E_INVALIDARG;
+        }
     }
     if (!layout)
         return S_FALSE;

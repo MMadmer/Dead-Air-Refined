@@ -14,7 +14,6 @@
 #include "da_dstorage.h"
 #include "da_rt.h"
 
-#include "Layers/xrRenderDX12/d12_api.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -109,7 +108,7 @@ void da_native_caps_on_device(gvk::Device* device)
         caps.meshShaderTier = native->meshShaders ? 10 : 0;
         // DXC's SPIR-V back end takes SM 6.6 HLSL; the device side is Vulkan 1.3 with the layer's features.
         caps.shaderModel = 0x66;
-        caps.dxcShaderModel = xrd3d12::DxcShaderModel();
+        caps.dxcShaderModel = da_dxc_compiler_model();
         caps.waveOps = native->subgroupArithmetic;
         caps.waveLanesMin = native->subgroupSizeMin;
         caps.waveLanesMax = native->subgroupSizeMax;

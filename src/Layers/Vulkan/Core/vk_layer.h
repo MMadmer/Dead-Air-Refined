@@ -9,7 +9,7 @@
 //   vk_loader.cpp          vulkan-1.dll and the function table
 //   vk_infra.cpp           log, hashing, formats, memory, upload pages, deferred releaser, descriptor layouts
 //                          and pools, null resources, pipeline cache, query pools
-//   vk_spirv.cpp           SPIR-V reflection and patching, the shader container, DXC arguments
+//   vk_spirv.cpp           a shader's interface from its container's reflection, stage linking, device abilities
 //   vk_device.cpp          Device (gvk::Device), instance/device creation, frames, state object caches,
 //                          input layouts, shaders, the creation part of vk_api.h
 //   vk_objects.cpp         resources, views, queries, command lists
@@ -22,6 +22,7 @@
 
 #include "vk_api.h"
 #include "vk_loader.h"
+#include "gvk_shader.h"
 #include "../../xrRender/present_pacing.h"
 #include "../../xrRender/submit_fifo.h"
 
@@ -70,13 +71,13 @@ constexpr u32 kMaxRTVs = gvk::SIMULTANEOUS_RENDER_TARGET_COUNT; // 8
 constexpr u32 kMaxVBs = 16;
 constexpr u32 kMaxViewports = 16;
 
-// SPIR-V bindings of the register classes (vk_spirv.cpp compiles with these shifts; all in set 0, which the
-// layer moves to the stage's set at shader creation).
+// SPIR-V bindings of the register classes (docs/dead-air/vulkan-native/SHADERS.md section 2: class base plus register,
+// all in set 0, which the layer moves to the stage's set at shader creation).
 constexpr u32 kBindingCB = 0;       // b0..b13
 constexpr u32 kBindingSRV = 16;     // t0..t31
 constexpr u32 kBindingSampler = 48; // s0..s15
 constexpr u32 kBindingUAV = 64;     // u0..u7
-constexpr u32 kBindingCounter = 72; // UAV counters, assigned by DXC above the UAVs
+constexpr u32 kBindingCounter = 72; // the counter of u<n> at 72 + n
 constexpr u32 kBindingLimit = 96;
 // The RT lane (vk_raytracing.cpp): compute layouts of shaders with bindless arrays carry the device's bindless set
 // at this index (the shaders' kBindlessSet is moved here).
@@ -1036,7 +1037,7 @@ public:
     Stage stage = Stage::VS;
     bool mesh = false;      // a mesh shader in the VS slot, a task shader in the GS slot
     std::vector<u32> spirv; // patched: the stage's descriptor set, semantic locations, no reflection decorations
-    std::vector<u8> dxil;   // the DXIL twin (input signature for CreateInputLayout)
+    std::vector<u8> signature; // a vertex shader's container (its input signature for CreateInputLayout)
     ShaderInterface iface;
     const SetLayout* setLayout = nullptr;
     VkShaderModule module = VK_NULL_HANDLE;
@@ -1121,16 +1122,16 @@ public:
 // SPIR-V (vk_spirv.cpp)
 // ============================================================================================
 
-// Reads the bindings, interface and workgroup size of a module DXC compiled with SpirvCompileArgs, moves its
-// descriptor set to the stage's, assigns stage I/O locations by semantic (a process-wide table, so a VS and
-// the PS it feeds agree whatever order each declared them in) and strips the reflection decorations.
-bool PrepareSpirv(const u32* words, size_t count, Stage stage, const ShaderBinding* table, size_t tableCount,
-    std::vector<u32>& out, ShaderInterface& iface, std::string& entry, bool& mesh, std::string& error);
+// The interface of a container's module from its reflection (bindings, stage inputs and outputs, workgroup size)
+// and its SPIR-V with every descriptor set of space 0 moved to the stage's and the bindless set to the compute
+// layout's. The bindings stay as compiled: class base plus register.
+bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vector<u32>& out, ShaderInterface& iface,
+    std::string& entry, bool& mesh, std::string& error);
 // A copy of `consumer`'s SPIR-V whose inputs sit at the locations `producer` writes the same semantics to;
 // false (and `out` untouched) when they already agree.
 bool RelinkInputs(const Shader& producer, const Shader& consumer, std::vector<u32>& out);
-// Capabilities the module declares that the device lacks (empty = fine).
-std::string MissingCapabilities(Device* device, const std::vector<u32>& spirv);
+// The abilities (gvk::shader::Ability) a module asks for that the device lacks (empty = fine).
+std::string MissingAbilities(Device* device, u64 abilities);
 
 // ============================================================================================
 // Pipelines (vk_infra.cpp)
@@ -1879,7 +1880,7 @@ public:
     bool debugUtils = false;
     bool labels = false;          // debug labels of the engine's annotation scopes (-vkdebug / capture tools)
     bool customBorderColor = false;
-    // Shader capabilities the device enabled (MissingCapabilities refuses modules that need more).
+    // Shader capabilities the device enabled (MissingAbilities refuses modules that need more).
     struct ShaderFeatures
     {
         bool geometry = false, tessellation = false, float16 = false, float64 = false, int64 = false,

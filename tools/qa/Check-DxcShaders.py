@@ -177,8 +177,8 @@ class Dxc(L.Dxc):
         return r.value if hr >= 0 else None
 
 
-# The SPIR-V compile of the Vulkan renderer: xrRenderVK/vk_spirv.cpp kSpirvArgs after the engine's arguments
-# without the DXIL-only ones (da_dxc.cpp da_dxc_spirv).
+# The SPIR-V compile of the first container (the arguments src/Layers/Vulkan/Shader's CompileArguments replaced,
+# docs/dead-air/vulkan-native/SHADERS.md section 3) after the engine's arguments without the DXIL-only ones.
 SPIRV_ARGS = ("-spirv", "-fspv-target-env=vulkan1.3", "-fvk-use-dx-layout", "-fvk-support-nonzero-base-vertex",
               "-fvk-support-nonzero-base-instance", "-fvk-use-dx-position-w", "-fvk-b-shift", "0", "0", "-fvk-t-shift", "16", "0",
               "-fvk-s-shift", "48", "0", "-fvk-u-shift", "64", "0", "-Wno-vk-ignored-features", "-Wno-vk-emulated-features")

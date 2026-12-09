@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "dx11ConstantBuffer.h"
+#include "gvk_shader.h"
 
 #include "Layers/Vulkan/Render/BufferUtils.h"
 
@@ -14,69 +15,43 @@ dx11ConstantBuffer::~dx11ConstantBuffer()
     xr_free(m_pCommittedData);
 }
 
-dx11ConstantBuffer::dx11ConstantBuffer(u32 contextId, ID3D12ShaderReflectionConstantBuffer* pTable)
+dx11ConstantBuffer::dx11ConstantBuffer(u32 contextId, const gvk::shader::ConstantBuffer& table, u32 kind)
     : m_contextId(contextId), m_pBuffer(nullptr), m_uiBufferSize(0), m_pBufferData(nullptr), m_pCommittedData(nullptr),
       m_bChanged(true), m_hasCommittedData(false), m_queuedForFlush(false), m_knownDifferent(false),
       m_dirtyBegin(0), m_dirtyEnd(0)
 {
-    D3D12_SHADER_BUFFER_DESC Desc;
-
-    CHK_DX(pTable->GetDesc(&Desc));
-
-    m_strBufferName._set(Desc.Name);
-    m_eBufferType = Desc.Type;
-    m_uiBufferSize = Desc.Size;
+    m_strBufferName._set(table.name.c_str());
+    m_eBufferType = kind;
+    m_uiBufferSize = table.size;
+    const u32 size = table.size;
 
     //	Fill member list with variable descriptions
-    m_MembersList.resize(Desc.Variables);
-    m_MembersNames.resize(Desc.Variables);
-    for (u32 i = 0; i < Desc.Variables; ++i)
+    // Layout fields of the top-level members only (a structure's own members follow it in the list): buffers with
+    // the same layout can contain totally different members, so the names are compared too.
+    for (const gvk::shader::Member& member : table.members)
     {
-        ID3D12ShaderReflectionVariable* pVar;
-        ID3D12ShaderReflectionType* pType;
-
-        D3D12_SHADER_VARIABLE_DESC var_desc;
-
-        pVar = pTable->GetVariableByIndex(i);
-        VERIFY(pVar);
-        pType = pVar->GetType();
-        VERIFY(pType);
-        D3D12_SHADER_TYPE_DESC type_desc;
-        CHK_DX(pType->GetDesc(&type_desc));
-        //	Buffers with the same layout can contain totally different members
-        CHK_DX(pVar->GetDesc(&var_desc));
-        m_MembersNames[i] = var_desc.Name;
-        // Layout fields only: the type name pointer differs between two reflections of the same buffer
-        // (and the padding is undefined), which kept Similar() from ever sharing equal buffers. Offset
-        // holds the variable's place in the buffer (a type's own Offset is 0 outside structs, which
-        // constant buffers here never contain), so explicit packing cannot make two layouts look equal.
-        D3D12_SHADER_TYPE_DESC& member = m_MembersList[i];
-        ZeroMemory(&member, sizeof(member));
-        member.Class = type_desc.Class;
-        member.Type = type_desc.Type;
-        member.Rows = type_desc.Rows;
-        member.Columns = type_desc.Columns;
-        member.Elements = type_desc.Elements;
-        member.Members = type_desc.Members;
-        member.Offset = var_desc.StartOffset;
+        if (member.parent >= 0)
+            continue;
+        m_MembersList.push_back({u32(member.cls), u32(member.type), member.rows, member.columns, member.elements,
+            member.members, member.offset});
+        m_MembersNames.emplace_back(member.name.c_str());
     }
 
-    m_uiMembersCRC = crc32(m_MembersList.data(), Desc.Variables * sizeof(D3D12_SHADER_TYPE_DESC));
-
-    R_CHK(BufferUtils::CreateConstantBuffer(&m_pBuffer, Desc.Size));
+    m_uiMembersCRC = crc32(m_MembersList.data(), u32(m_MembersList.size() * sizeof(Member)));
+    R_CHK(BufferUtils::CreateConstantBuffer(&m_pBuffer, size));
     VERIFY(m_pBuffer);
-    m_pBufferData = xr_malloc(Desc.Size);
+    m_pBufferData = xr_malloc(size);
     VERIFY(m_pBufferData);
-    m_pCommittedData = xr_malloc(Desc.Size);
+    m_pCommittedData = xr_malloc(size);
     VERIFY(m_pCommittedData);
-    ZeroMemory(m_pBufferData, Desc.Size);
-    ZeroMemory(m_pCommittedData, Desc.Size);
-    m_dirtyEnd = Desc.Size;
+    ZeroMemory(m_pBufferData, size);
+    ZeroMemory(m_pCommittedData, size);
+    m_dirtyEnd = size;
 
 #ifdef DEBUG
     if (m_pBuffer)
     {
-        m_pBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, xr_strlen(Desc.Name), Desc.Name);
+        m_pBuffer->SetPrivateData(WKPDID_D3DDebugObjectName, u32(table.name.size()), table.name.c_str());
     }
 #endif
 }
@@ -98,7 +73,7 @@ bool dx11ConstantBuffer::Similar(dx11ConstantBuffer& _in)
     if (m_MembersList.size() != _in.m_MembersList.size())
         return false;
 
-    if (memcmp(m_MembersList.data(), _in.m_MembersList.data(), m_MembersList.size() * sizeof(D3D12_SHADER_TYPE_DESC)))
+    if (memcmp(m_MembersList.data(), _in.m_MembersList.data(), m_MembersList.size() * sizeof(Member)))
         return false;
 
     VERIFY(m_MembersNames.size() == _in.m_MembersNames.size());

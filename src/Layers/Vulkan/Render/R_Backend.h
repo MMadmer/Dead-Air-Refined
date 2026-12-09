@@ -93,7 +93,7 @@ public:
     gvk::PrimitiveTopology m_PrimitiveTopology;
     gvk::InputLayout* m_pInputLayout;
     SDeclaration* m_pInputLayoutDecl;
-    gvk::Blob* m_pInputLayoutSignature;
+    const xr_vector<u8>* m_pInputLayoutSignature;
     u32 texture_slice_epoch{};
     u32 dummy1; // Padding to avoid warning
     u32 dummy2; // Padding to avoid warning
@@ -574,7 +574,7 @@ private:
         const R_constant_table::cb_stage_binding& desired, u32& uiMin, u32& uiMax);
 
 private:
-    gvk::Blob* m_pInputSignature{ nullptr };
+    const xr_vector<u8>* m_pInputSignature{ nullptr };
     bool m_bVSPositionOnly{ false };
     gvk::Buffer* m_instanceStream{};
     u32 m_instanceStride{};

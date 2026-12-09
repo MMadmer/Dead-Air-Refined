@@ -381,49 +381,6 @@ void* BeginNative(gvk::Context* context);
 // After the SDK recorded: the layer binds its own state again for the next draw or dispatch.
 void EndNative(gvk::Context* context);
 
-// ---- shaders --------------------------------------------------------------------------------------
-
-// The container the engine hands to Create*Shader on this renderer: SPIR-V for the device, the DXIL the
-// same source compiled to (its signature and reflection, which the engine's constant tables read) and the
-// registers the DXIL reflection gave each resource. The layer binds every SPIR-V resource at the register
-// of the same name, so the engine's Direct3D 11 slots mean the same on both.
-//   u32 magic 'GRZV', u32 version, u32 dxilSize, u32 spirvSize, u32 bindingCount,
-//   dxil bytes (padded to 4), spirv words, ShaderBinding[bindingCount]
-constexpr UINT kShaderContainerMagic = 0x565A5247; // "GRZV"
-constexpr UINT kShaderContainerVersion = 1;
-enum ShaderBindingClass : unsigned char
-{
-    ShaderBindingCB = 0,
-    ShaderBindingSRV = 1,
-    ShaderBindingSampler = 2,
-    ShaderBindingUAV = 3,
-};
-struct ShaderBinding
-{
-    char name[58]{};          // the HLSL name (reflection Name), zero-terminated
-    unsigned char cls = 0;    // ShaderBindingClass
-    unsigned char count = 1;  // array size
-    unsigned short reg = 0;   // register (BindPoint)
-    unsigned short pad = 0;
-};
-static_assert(sizeof(ShaderBinding) == 64);
-struct ShaderContainerView
-{
-    const void* dxil = nullptr;
-    size_t dxilSize = 0;
-    const uint32_t* spirv = nullptr;
-    size_t spirvWords = 0;
-    const ShaderBinding* bindings = nullptr;
-    size_t bindingCount = 0;
-};
-bool ParseShaderContainer(const void* blob, size_t size, ShaderContainerView& out);
-void BuildShaderContainer(const void* dxil, size_t dxilSize, const void* spirv, size_t spirvSize,
-    const ShaderBinding* bindings, size_t bindingCount, std::vector<unsigned char>& out);
-
-// The DXC arguments a SPIR-V compile for this layer needs (register shifts, layout, I/O semantics, Vulkan
-// conventions); the engine adds -E/-T/defines.
-const wchar_t* const* SpirvCompileArgs(UINT& count);
-
 // ---- submission ---------------------------------------------------------------------------------
 
 // Submits the immediate context's recorded work; with `wait` also waits until the GPU is idle.

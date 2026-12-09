@@ -12,12 +12,16 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 struct DaSeasonLatch;
+namespace gvk::shader
+{
+struct ConstantBuffer;
+}
 
 namespace xray::render::RENDER_NAMESPACE
 {
 class dx11ConstantBuffer;
 
-// Engine-private shader flag (never reaches D3DCompile): compile with FXC even in a DXC session
+// Engine-private shader flag (never reaches the compiler): compile with FXC even in a DXC session
 // (DXBC twins, dxc.md 3.6). The shader maps key such a shader with a "|fxc" suffix.
 constexpr u32 RSC_FXC = 1u << 31;
 
@@ -167,10 +171,11 @@ public:
     R_constant_table* _CreateConstantTable(R_constant_table& C);
     void _DeleteConstantTable(const R_constant_table* C);
 
-    dx11ConstantBuffer* _CreateConstantBuffer(u32 context_id, ID3D12ShaderReflectionConstantBuffer* pTable);
+    dx11ConstantBuffer* _CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind);
     void _DeleteConstantBuffer(u32 context_id, const dx11ConstantBuffer* pBuffer);
 
-    SInputSignature* _CreateInputSignature(gvk::Blob* pBlob);
+    // container is a vertex shader's container v2.
+    SInputSignature* _CreateInputSignature(const void* container, size_t size);
     void _DeleteInputSignature(const SInputSignature* pSignature);
 
     CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});

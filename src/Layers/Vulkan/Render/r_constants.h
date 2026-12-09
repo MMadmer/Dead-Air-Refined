@@ -4,6 +4,12 @@
 
 #include "Layers/Vulkan/Backend/dx11ConstantBuffer.h"
 
+namespace gvk::shader
+{
+struct ConstantBuffer;
+struct Reflection;
+}
+
 namespace xray::render::RENDER_NAMESPACE
 {
 class CBackend;
@@ -147,7 +153,7 @@ class ECORE_API R_constant_table : public xr_resource_flagged
 {
 public:
     bool dx9compatibility{};
-    // Parsed from DXIL: constant-buffer slots come from the bind points, not the reflection order.
+    // Parsed from a compiled module: constant-buffer slots are the registers.
     bool dxil{};
 
     typedef xr_vector<ref_constant> c_table;
@@ -183,8 +189,8 @@ private:
     cb_binding_layout m_CBBindings[R__NUM_CONTEXTS]{};
 
     void rebuildConstantBufferBindings();
-    BOOL parseConstants(ID3D12ShaderReflectionConstantBuffer* pTable, u32 destination);
-    BOOL parseResources(ID3D12ShaderReflection* pReflection, int ResNum, u32 destination);
+    BOOL parseConstants(const gvk::shader::ConstantBuffer& buffer, u32 destination);
+    BOOL parseResources(const gvk::shader::Reflection& reflection, u32 destination);
 
 public:
     R_constant_table() = default;
@@ -205,7 +211,8 @@ public:
     void refresh_handlers();
 
     void clear();
-    BOOL parse(void* desc, u32 destination);
+    // The reflection of a container v2 (gvk_shader.h).
+    BOOL parse(const gvk::shader::Reflection& reflection, u32 destination);
     void merge(R_constant_table* C);
     const cb_binding_layout& getConstantBufferBindings(u32 contextId) const
     {

@@ -1,8 +1,5 @@
 #pragma once
 
-// R5 reflects DXBC and DXIL through the Direct3D 12 interfaces (xrd3d12::Reflect, dxc.md 3.4).
-#include <d3d12shader.h>
-
 namespace xray::render::RENDER_NAMESPACE
 {
 class dx11State;
@@ -50,8 +47,6 @@ class dx11State;
 
 
 
-
-#define IID_ID3DShaderReflection __uuidof(ID3D12ShaderReflection)
 
 #define DX11_ONLY(expr) expr
 

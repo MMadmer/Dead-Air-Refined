@@ -38,6 +38,7 @@ target_compile_definitions(xrVulkanCore PRIVATE NOMINMAX)
 
 target_link_libraries(xrVulkanCore
     PUBLIC
+    xrVulkanShader
     dxguid
     dxgi
 )

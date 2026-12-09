@@ -6,8 +6,6 @@
 // that needs the API's own objects (DXR, the SDK integrations, DirectStorage) keeps code of its own.
 #pragma once
 
-// The Vulkan module uses xrD3D12's DXC service and reflection as well.
-#include "Layers/xrRenderDX12/d12_api.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xrnative
@@ -85,23 +83,4 @@ inline bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage)
     return xrvk::QueryVideoMemory(device, budget, usage);
 }
 
-// The reflection of an engine shader object (DXBC, DXIL or the Vulkan container's DXIL twin).
-inline HRESULT Reflect(const void* bytecode, size_t size, REFIID riid, void** reflection)
-{
-    xrvk::ShaderContainerView view;
-    if (xrvk::ParseShaderContainer(bytecode, size, view) && view.dxil)
-        return xrd3d12::Reflect(view.dxil, view.dxilSize, riid, reflection);
-    return xrd3d12::Reflect(bytecode, size, riid, reflection);
-}
-
-// The DXIL (or DXBC) inside an engine shader object: the input signature and disassembly read it.
-inline void ShaderBytecode(const void*& bytecode, size_t& size)
-{
-    xrvk::ShaderContainerView view;
-    if (xrvk::ParseShaderContainer(bytecode, size, view) && view.dxil)
-    {
-        bytecode = view.dxil;
-        size = view.dxilSize;
-    }
-}
 } // namespace xrnative

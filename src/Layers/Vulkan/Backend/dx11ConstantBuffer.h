@@ -1,5 +1,10 @@
 #pragma once
 
+namespace gvk::shader
+{
+struct ConstantBuffer;
+}
+
 namespace xray::render::RENDER_NAMESPACE
 {
 struct R_constant;
@@ -8,7 +13,8 @@ struct R_constant_load;
 class dx11ConstantBuffer : public xr_resource_named
 {
 public:
-    dx11ConstantBuffer(u32 contextId, ID3D12ShaderReflectionConstantBuffer* pTable);
+    // kind is the buffer's resource kind (gvk::shader::ResourceKind): a cbuffer or a tbuffer.
+    dx11ConstantBuffer(u32 contextId, const gvk::shader::ConstantBuffer& table, u32 kind);
     ~dx11ConstantBuffer();
 
     bool Similar(dx11ConstantBuffer& _in);
@@ -38,11 +44,16 @@ private:
 private:
     u32 m_contextId;
     shared_str m_strBufferName;
-    D3D_CBUFFER_TYPE m_eBufferType;
+    u32 m_eBufferType;
 
     //	Buffer data description
     u32 m_uiMembersCRC;
-    xr_vector<D3D12_SHADER_TYPE_DESC> m_MembersList;
+    // The layout of a top-level member: what makes two buffers of one name interchangeable.
+    struct Member
+    {
+        u32 cls, type, rows, columns, elements, members, offset;
+    };
+    xr_vector<Member> m_MembersList;
     xr_vector<shared_str> m_MembersNames;
 
     gvk::Buffer* m_pBuffer;

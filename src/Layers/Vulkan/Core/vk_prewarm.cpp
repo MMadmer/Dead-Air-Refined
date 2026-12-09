@@ -728,11 +728,11 @@ void PipelineCache::PrewarmOne(u64 key)
                     elements[i] = {s.name.c_str(), s.index, gvk::Format(s.format), s.slot, s.offset,
                         gvk::InputClassification(s.slotClass), s.stepRate};
                 }
-                // The input signature is the DXIL twin's.
+                // The input signature is the vertex shader's container.
                 const Shader* vs = refs[0].shader;
-                made = !vs->dxil.empty() &&
-                    SUCCEEDED(m_device->CreateInputLayout(elements.data(), UINT(elements.size()), vs->dxil.data(),
-                        vs->dxil.size(), &layout.object)) &&
+                made = !vs->signature.empty() &&
+                    SUCCEEDED(m_device->CreateInputLayout(elements.data(), UINT(elements.size()), vs->signature.data(),
+                        vs->signature.size(), &layout.object)) &&
                     static_cast<InputLayout*>(layout.object)->hash == f.layoutHash;
             }
             if (made && (f.objects & kHasBlend))

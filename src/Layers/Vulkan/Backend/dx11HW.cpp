@@ -276,21 +276,10 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
         if (FeatureLevel >= gvk::FEATURE_LEVEL_11_0)
         {
-            D3DCompile = &::D3DCompile;
             ComputeShadersSupported = true;
         }
         else
         {
-            if (ClearSkyMode)
-            {
-                hD3DCompiler = XRay::LoadModule("d3dcompiler_37");
-                D3DCompile = static_cast<D3DCompileFunc>(hD3DCompiler->GetProcAddress("D3DCompileFromMemory"));
-            }
-            else
-            {
-                D3DCompile = &::D3DCompile;
-            }
-
             gvk::FeatureDataHardwareOptions data;
             pDevice->CheckFeatureSupport(gvk::FEATURE_HARDWARE_OPTIONS,
                 &data, sizeof(data));

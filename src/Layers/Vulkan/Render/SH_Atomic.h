@@ -13,13 +13,16 @@ namespace xray::render::RENDER_NAMESPACE
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SInputSignature : public xr_resource_flagged
 {
-    gvk::Blob* signature;
+    // The vertex shader's container v2: its reflection names the inputs the shader reads (CreateInputLayout).
+    xr_vector<u8> signature;
+    // What makes two signatures one: the inputs (semantic, index, location, size, type, system value).
+    xr_vector<u8> key;
     // The vertex shader consumes POSITION (plus system values) and nothing else, so the
     // level's position-only fast geometry can feed it. Anything that also reads texture
     // coordinates (alpha-tested shadow casters) needs the full vertex format: the layout
     // for the stripped one cannot even be created.
     bool position_only{ false };
-    SInputSignature(gvk::Blob* pBlob);
+    SInputSignature(const void* container, size_t size, xr_vector<u8>&& inputs);
     ~SInputSignature();
 };
 typedef resptr_core<SInputSignature, resptr_base<SInputSignature>> ref_input_sign;
@@ -106,7 +109,7 @@ struct ECORE_API SDeclaration : public xr_resource_flagged
     // One cache per draw context: a shared tree is rebuilt on insert while other worker
     // backends may be walking it, so the first decl+shader pair after a level load could
     // crash a worker thread. Same split as v_constant_buffer and pZRT.
-    xr_map<gvk::Blob*, gvk::InputLayout*> vs_to_layout[R__NUM_CONTEXTS];
+    xr_map<const xr_vector<u8>*, gvk::InputLayout*> vs_to_layout[R__NUM_CONTEXTS];
     xr_vector<gvk::InputElementDesc> dx11_dcl_code;
 
     //	Use this for DirectX10 to cache DX9 declaration for comparison purpose only

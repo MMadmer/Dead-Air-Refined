@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// DXC / Shader Model 6 engine glue (da_dxc.h, docs/dead-air/dx12-features/dxc.md 3.2-3.8). The
-// compiler itself is the layer's service (xrRenderDX12/d12_dxc.cpp); this file decides what the
-// session compiles with, builds the argument lists, caches and counts.
+// The shader front's engine glue (da_dxc.h, docs/dead-air/vulkan-native/SHADERS.md). The compiler, the reflection
+// and the container are xrVulkanShader's (Shader/); this file decides what the session compiles with, builds the
+// argument lists, caches and counts.
 
 #include "stdafx.h"
 
@@ -11,47 +11,51 @@
 #include "da_native_caps.h"
 #include "r2.h"
 
-// The DXC service of xrD3D12 serves both native modules; Vulkan reflects the DXIL twin of every shader.
-#include "Layers/xrRenderDX12/d12_api.h"
 #include "Layers/Vulkan/Core/vk_api.h"
-
-#include <d3d12shader.h>
+#include "gvk_shader.h"
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <iterator>
 #include <mutex>
 
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace
 {
-// The shader caches of the Vulkan module: containers (DXIL twin + SPIR-V + registers), not plain DXIL.
-constexpr char k_cache_root[] = "r6_spirv";
+namespace gs = gvk::shader;
+
+// The caches of container v2. The first container's cache (r6_spirv) is removed at start; the release's pack keeps
+// that name, its files converted to container v2 (tools/vulkan_native/pack_convert).
+constexpr char k_cache_root[] = "r6_v2";
+constexpr char k_old_cache_root[] = "r6_spirv";
+constexpr char k_pack_root[] = "r6_spirv";
 // Engine shaders never target more: 6.7+ brings nothing they use, and every model is a cache
-// directory and an audit run (dxc.md 3.2).
+// directory and an audit run.
 constexpr u32 k_engine_model_cap = 0x66;
 constexpr u32 k_cache_magic = 0x314C5844; // "DXL1"
 
-// dxc.md 3.3 step 4. -E, -T, -HV and the strip flags come from xrd3d12::CompileShader.
+// The engine's arguments beside the library's own (gvk::shader::CompileArguments, which carries -Zpr). "-I ." makes
+// the shader root the fallback after the including file's folder.
 constexpr const wchar_t* k_engine_args[] = {
-    L"-Zpr", L"-flegacy-resource-reservation", L"-Wno-conversion", L"-Wno-for-redefinition", L"-Wno-effects-syntax"};
-// Native passes: DXC's preprocessor; "-I ." makes the shader root the fallback after the includer's folder.
-constexpr const wchar_t* k_native_args[] = {L"-Zpr", L"-I", L"."};
+    L"-Wno-conversion", L"-Wno-for-redefinition", L"-Wno-effects-syntax", L"-I", L"."};
+constexpr const wchar_t* k_native_args[] = {L"-I", L"."};
 
 struct DaDxcSetup
 {
-    bool engine{};         // engine shaders through DXC this session
+    bool engine{};         // engine shaders compile this session
     u32 engine_model{};    // 0x60..0x66
-    u32 native_model{};    // min(device, DXC), 0 = no service
+    u32 native_model{};    // min(device, DXC), 0 = no compiler
     u32 wave_lanes{};      // GRIZZLY_WAVE_LANES, 0 without wave ops
     bool min16{};          // GRIZZLY_MIN16
     bool plain{};          // -dxc_plain: engine shaders without GRIZZLY_WAVE_LANES / GRIZZLY_MIN16
-    bool all_bound{};      // -dxc_all_bound: engine shaders with -all-resources-bound
     bool fp16{};           // native 16-bit types
-    u32 flags{};           // xrd3d12::ShaderCompileFlags of every compile
-    bool optimize{};       // -O3 (not in debug builds)
+    u32 flags{};           // gvk::shader::CompileFlags of every compile
     string32 tag{};        // sm66-w32-m16-<crc>
-    string64 cache_dir{};  // "r5_dxil\<tag>[-plain][-arb]\" while engine shaders are DXIL ("r6_spirv\..." on Vulkan)
+    string64 cache_dir{};  // "r6_v2\<tag>[-plain]\"
+    string64 pack_dir{};   // "r6_spirv\<the pack's tag>\", "" without one
     string16 engine_sm{};  // GRIZZLY_SM of engine shaders ("66")
     string16 wave{};       // GRIZZLY_WAVE_LANES value
 };
@@ -59,7 +63,7 @@ DaDxcSetup g_dxc;
 
 struct DaDxcStats
 {
-    std::atomic<u32> compiled{}, cached{}, fxc{}, twins{}, failed{};
+    std::atomic<u32> compiled{}, cached{}, failed{};
     std::atomic<u32> native_compiled{}, native_cached{}, native_failed{};
     std::atomic<u64> compile_us{}, native_us{};
 };
@@ -71,8 +75,7 @@ u64 da_dxc_now_us()
     return u64(duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
-// "D:\game\dir\file.ps:85:1: error: ..." -> "file.ps:85:1: error: ...": FXC's #line markers name the
-// file relative to the working directory, which DXC makes absolute.
+// "D:\game\dir\file.ps:85:1: error: ..." -> "file.ps:85:1: error: ...": DXC names an included file by its full path.
 xr_string da_dxc_short_position(const std::string& line)
 {
     for (size_t colon = line.find(':', 2); colon != std::string::npos; colon = line.find(':', colon + 1))
@@ -106,8 +109,8 @@ xr_string da_dxc_first_error(const std::string& messages)
     return first.empty() ? xr_string("compilation failed") : first;
 }
 
-// Shaders DXC refused this session, by cache file and source CRC: they go to FXC again without a
-// second attempt and a second error line.
+// Shaders DXC or the device refused this session, by cache file and source CRC: they are not compiled again and
+// report no second error line.
 std::mutex g_refusals_lock;
 xr_vector<u64> g_refusals;
 
@@ -157,10 +160,10 @@ xr_string da_dxc_normalize(pcstr path)
     return out;
 }
 
-IReader* da_dxc_open(const xr_string& path)
+IReader* da_dxc_open(const xr_string& path, bool shader_path = true)
 {
     string_path name;
-    strconcat(sizeof(name), name, RImplementation.getShaderPath(), path.c_str());
+    strconcat(sizeof(name), name, shader_path ? RImplementation.getShaderPath() : "", path.c_str());
     for (char& c : name)
     {
         if (c == '/')
@@ -240,121 +243,54 @@ bool da_dxc_native_include(void* /*user*/, const char* file, std::string& text)
     return true;
 }
 
-// The registers the DXIL reflection gave every resource of space 0: the layer binds the SPIR-V twin's
-// resources of the same names there, so the engine's Direct3D 11 slots mean the same for both.
-bool da_dxc_binding_table(const xr_vector<u8>& reflection, xr_vector<xrvk::ShaderBinding>& table)
+// The engine's includer: a name under the renderer's shader folder, else under the shader root itself (a shared
+// file). DXC offers the path relative to the including file first, then the root ("-I ."): the files the cache key
+// hashes (getFileCrc32 walks every include from its includer's folder).
+bool da_dxc_engine_include(void* /*user*/, const char* file, std::string& text)
 {
-    table.clear();
-    ID3D12ShaderReflection* shader = nullptr;
-    if (FAILED(xrd3d12::Reflect(reflection.data(), reflection.size(), __uuidof(ID3D12ShaderReflection),
-            reinterpret_cast<void**>(&shader))) ||
-        !shader)
+    const xr_string path = da_dxc_normalize(file);
+    if (path.empty())
         return false;
-    D3D12_SHADER_DESC desc{};
-    shader->GetDesc(&desc);
-    for (UINT i = 0; i < desc.BoundResources; ++i)
-    {
-        D3D12_SHADER_INPUT_BIND_DESC b{};
-        if (FAILED(shader->GetResourceBindingDesc(i, &b)) || !b.Name || b.Space != 0 || !b.BindCount)
-            continue;
-        xrvk::ShaderBinding e{};
-        switch (b.Type)
-        {
-        case D3D_SIT_CBUFFER: e.cls = xrvk::ShaderBindingCB; break;
-        case D3D_SIT_SAMPLER: e.cls = xrvk::ShaderBindingSampler; break;
-        case D3D_SIT_UAV_RWTYPED:
-        case D3D_SIT_UAV_RWSTRUCTURED:
-        case D3D_SIT_UAV_RWBYTEADDRESS:
-        case D3D_SIT_UAV_APPEND_STRUCTURED:
-        case D3D_SIT_UAV_CONSUME_STRUCTURED:
-        case D3D_SIT_UAV_RWSTRUCTURED_WITH_COUNTER:
-        case D3D_SIT_UAV_FEEDBACKTEXTURE: e.cls = xrvk::ShaderBindingUAV; break;
-        default: e.cls = xrvk::ShaderBindingSRV; break;
-        }
-        strncpy_s(e.name, b.Name, sizeof(e.name) - 1);
-        e.reg = u16(b.BindPoint);
-        e.count = u8(std::min(b.BindCount, 255u));
-        table.push_back(e);
-    }
-    shader->Release();
+    IReader* reader = da_dxc_open(path);
+    if (!reader)
+        reader = da_dxc_open(path, false);
+    if (!reader)
+        return false;
+    text.assign(static_cast<const char*>(reader->pointer()), reader->length());
+    FS.r_close(reader);
     return true;
 }
 
-// The SPIR-V twin of a DXIL compile (same source, defines and target) and the container the layer
-// takes: DXIL for the signature and reflection, SPIR-V for the device, the registers of the resources.
-bool da_dxc_spirv(const xrd3d12::ShaderCompile& base, const xr_vector<u8>& dxil, const xr_vector<u8>& reflection,
-    xr_vector<u8>& object, xr_string& error)
+// ---- the compile ----
+
+// One compile through xrVulkanShader to container v2: SPIR-V and the reflection read from it.
+bool da_dxc_compile(const gs::CompileRequest& request, xr_vector<u8>& object, std::string& messages)
 {
-    xr_vector<xrvk::ShaderBinding> table;
-    if (!da_dxc_binding_table(reflection, table))
+    object.clear();
+    gs::CompileResult result;
+    if (!gs::Compile(request, result))
     {
-        error = "the DXIL reflection of the shader cannot be read";
+        messages = std::move(result.messages);
         return false;
     }
-    UINT spirv_count = 0;
-    const wchar_t* const* spirv_args = xrvk::SpirvCompileArgs(spirv_count);
-    xr_vector<const wchar_t*> args;
-    args.reserve(base.argCount + spirv_count);
-    for (UINT i = 0; i < base.argCount; ++i)
+    gs::Reflection reflection;
+    std::string error;
+    if (!gs::Reflect(result.spirv.data(), result.spirv.size(), reflection, error))
     {
-        // DXIL-only switches: register reservation and resource binding assumptions mean nothing in SPIR-V.
-        if (base.args[i] && wcscmp(base.args[i], L"-flegacy-resource-reservation") &&
-            wcscmp(base.args[i], L"-all-resources-bound"))
-            args.push_back(base.args[i]);
-    }
-    args.insert(args.end(), spirv_args, spirv_args + spirv_count);
-    // The SPIR-V-only paths of the shaders (da_raw_buffer.h); the DXIL twin gives the reflection without them.
-    args.push_back(L"-D");
-    args.push_back(L"GRIZZLY_SPIRV=1");
-    // RWTexture2D<float> is any single-channel UAV in Direct3D 11 (R8, R16F, R32F...): storage images take the view's
-    // format. Image atomics need theirs in the shader: such a shader compiles again with the HLSL types' formats.
-    args.push_back(L"-fspv-use-unknown-image-format");
-    xrd3d12::ShaderCompile compile = base;
-    compile.args = args.data();
-    compile.argCount = UINT(args.size());
-    compile.flags = (compile.flags & ~u32(xrd3d12::CompileKeepReflection)) | xrd3d12::CompileSpirv;
-    xrd3d12::ShaderOutput output;
-    bool ok = xrd3d12::CompileShader(compile, output);
-    if (!ok && output.messages.find("OpImageTexelPointer") != std::string::npos)
-    {
-        compile.argCount = UINT(args.size() - 1);
-        ok = xrd3d12::CompileShader(compile, output);
-    }
-    if (!ok)
-    {
-        error = "SPIR-V: ";
-        error += da_dxc_first_error(output.messages);
+        messages = "error: the module's reflection: " + error;
         return false;
     }
-    std::vector<unsigned char> container;
-    xrvk::BuildShaderContainer(dxil.data(), dxil.size(), output.object.data(), output.object.size(), table.data(),
-        table.size(), container);
+    std::vector<uint8_t> container;
+    gs::WriteContainer(reflection, result.spirv.data(), result.spirv.size(), container);
     object.assign(container.begin(), container.end());
+    messages = std::move(result.messages);
     return true;
 }
 
-// DXC_OUT_REFLECTION is a bare STAT part (fourcc, size, module). Wrapped into a one-part container
-// it is what xrd3d12::Reflect and every other reflector takes.
-void da_dxc_contain(xr_vector<u8>& reflection)
-{
-    constexpr u32 header = 36; // magic, digest, version, size, part count, one part offset
-    if (reflection.size() < 8 || !memcmp(reflection.data(), "DXBC", 4))
-        return;
-    const u32 version = 1, size = header + u32(reflection.size()), parts = 1;
-    xr_vector<u8> container(size, 0);
-    memcpy(container.data(), "DXBC", 4);
-    memcpy(&container[20], &version, 4);
-    memcpy(&container[24], &size, 4);
-    memcpy(&container[28], &parts, 4);
-    memcpy(&container[32], &header, 4);
-    memcpy(&container[header], reflection.data(), reflection.size());
-    reflection = std::move(container);
-}
+// ---- cache files: u32 'DXL1', u32 source crc, u32 object size, u32 reflection size (0), u32 crc32(object),
+// object ----
 
-// ---- cache files: u32 'DXL1', u32 source crc, u32 object size, u32 reflection size,
-// u32 crc32(object + reflection), object, reflection ----
-
-bool da_dxc_cache_read(pcstr file, u32 source_crc, xr_vector<u8>& object, xr_vector<u8>& reflection)
+bool da_dxc_cache_read(pcstr file, u32 source_crc, xr_vector<u8>& object)
 {
     if (!FS.exist(file))
         return false;
@@ -367,13 +303,12 @@ bool da_dxc_cache_read(pcstr file, u32 source_crc, xr_vector<u8>& object, xr_vec
         const u32 object_size = reader->r_u32();
         const u32 reflection_size = reader->r_u32();
         const u32 saved_crc = reader->r_u32();
-        if (object_size && u64(object_size) + reflection_size == u64(reader->elapsed()) &&
-            crc32(reader->pointer(), object_size + reflection_size) == saved_crc)
+        const u8* data = static_cast<const u8*>(reader->pointer());
+        // A file of the first container (a reflection part, no container v2) is a miss.
+        if (object_size && !reflection_size && u64(object_size) == u64(reader->elapsed()) &&
+            crc32(data, object_size) == saved_crc && gs::IsContainer(data, object_size))
         {
-            const u8* data = static_cast<const u8*>(reader->pointer());
             object.assign(data, data + object_size);
-            reflection.assign(data + object_size, data + object_size + reflection_size);
-            da_dxc_contain(reflection);
             ok = true;
         }
     }
@@ -381,23 +316,66 @@ bool da_dxc_cache_read(pcstr file, u32 source_crc, xr_vector<u8>& object, xr_vec
     return ok;
 }
 
-void da_dxc_cache_write(pcstr file, u32 source_crc, const xr_vector<u8>& object, const xr_vector<u8>& reflection)
+void da_dxc_cache_write(pcstr file, u32 source_crc, const xr_vector<u8>& object)
 {
     IWriter* writer = FS.w_open(file);
     if (!writer)
         return;
-    u32 crc = crc32(object.data(), u32(object.size()));
-    if (!reflection.empty())
-        crc = crc32(reflection.data(), u32(reflection.size()), crc);
     writer->w_u32(k_cache_magic);
     writer->w_u32(source_crc);
     writer->w_u32(u32(object.size()));
-    writer->w_u32(u32(reflection.size()));
-    writer->w_u32(crc);
+    writer->w_u32(0);
+    writer->w_u32(crc32(object.data(), u32(object.size())));
     writer->w(object.data(), object.size());
-    if (!reflection.empty())
-        writer->w(reflection.data(), reflection.size());
     FS.w_close(writer);
+}
+
+// The first container's cache is never read again: removed at start.
+void da_dxc_remove_old_cache()
+{
+    string_path folder;
+    FS.update_path(folder, "$app_data_root$", "shaders_cache_grizzly" DELIMITER);
+    xr_strcat(folder, k_old_cache_root);
+    std::error_code ec;
+    const std::filesystem::path path(folder);
+    if (!std::filesystem::is_directory(path, ec))
+        return;
+    const std::uintmax_t removed = std::filesystem::remove_all(path, ec);
+    if (ec)
+        Msg("! [dxc] the old shader cache %s was not removed: %s", folder, ec.message().c_str());
+    else
+        Msg("* [dxc] the old shader cache %s was removed (%u entries)", folder, u32(removed));
+}
+
+// The release's pack keeps the folder it was built in: the one of this device class (shader model, wave lanes,
+// min16 and -dxc_plain), whatever compiler tag it was built with. Its files are checked by their source CRC.
+void da_dxc_find_pack()
+{
+    g_dxc.pack_dir[0] = 0;
+    if (strstr(Core.Params, "-no_shader_pack"))
+        return;
+    string_path root, relative;
+    xr_sprintf(relative, "shaders_cache_pack" DELIMITER "%s" DELIMITER, k_pack_root);
+    FS.update_path(root, "$game_data$", relative);
+    xr_strlwr(root);
+    string64 prefix;
+    xr_sprintf(prefix, "sm%x-w%u-m%u-", g_dxc.engine_model, g_dxc.wave_lanes, g_dxc.min16 ? 16 : 32);
+    xr_vector<pstr>* folders = FS.file_list_open(root, FS_ListFolders | FS_RootOnly);
+    if (!folders)
+        return;
+    for (pstr entry : *folders)
+    {
+        xr_string name = entry;
+        while (!name.empty() && (name.back() == '\\' || name.back() == '/'))
+            name.pop_back();
+        const bool plain = name.size() > 6 && name.compare(name.size() - 6, 6, "-plain") == 0;
+        if (name.compare(0, xr_strlen(prefix), prefix) == 0 && plain == g_dxc.plain)
+        {
+            xr_sprintf(g_dxc.pack_dir, "%s" DELIMITER "%s" DELIMITER, k_pack_root, name.c_str());
+            break;
+        }
+    }
+    FS.file_list_close(folders);
 }
 
 void da_dxc_selftest()
@@ -423,140 +401,126 @@ void da_dxc_selftest()
     request.target = "cs_6_0";
     const u32 cached = g_stats.native_cached;
     const u64 start = da_dxc_now_us();
-    xr_vector<u8> object, reflection;
-    if (!da_dxc_compile_native(request, object, &reflection))
+    xr_vector<u8> object;
+    if (!da_dxc_compile_native(request, object))
     {
         Msg("! [dxc] native self-test failed: %s %s", request.path, request.target);
         return;
     }
     const float ms = float(da_dxc_now_us() - start) / 1000.f;
-    UINT bindings = 0;
-    ID3D12ShaderReflection* shader = nullptr;
-    if (SUCCEEDED(xrd3d12::Reflect(reflection.data(), reflection.size(), __uuidof(ID3D12ShaderReflection),
-            reinterpret_cast<void**>(&shader))) && shader)
-    {
-        D3D12_SHADER_DESC desc{};
-        if (SUCCEEDED(shader->GetDesc(&desc)))
-            bindings = desc.BoundResources;
-        shader->Release();
-    }
-    xrvk::ShaderContainerView view;
-    const bool dxil = xrvk::ParseShaderContainer(object.data(), object.size(), view) && view.dxil && view.spirv &&
-        xrd3d12::IsDxil(view.dxil, view.dxilSize);
-    if (!dxil || bindings != 1)
+    gs::ContainerView view;
+    std::string error;
+    const bool read = gs::ReadContainer(object.data(), object.size(), view, error);
+    const u32 bindings = read ? u32(view.reflection.resources.size()) : 0;
+    if (!read || view.stage != gs::Stage::Compute || bindings != 1 ||
+        view.reflection.resources[0].binding != gs::kBindingUav)
     {
         Msg("! [dxc] native self-test: %s %s gave %s with %u binding(s)", request.path, request.target,
-            dxil ? "DXIL" : "no DXIL", bindings);
+            read ? "a container v2" : error.c_str(), bindings);
         return;
     }
-    Msg("* [dxc] native self-test: %s %s %s, %u bytes of %s, %u binding, %.1f ms", request.path, request.target,
-        g_stats.native_cached != cached ? "from the cache" : "compiled", u32(object.size()),
-        "DXIL + SPIR-V",
-        bindings, ms);
+    Msg("* [dxc] native self-test: %s %s %s, %u bytes of container v2, %u binding, %.1f ms", request.path,
+        request.target, g_stats.native_cached != cached ? "from the cache" : "compiled", u32(object.size()), bindings,
+        ms);
 }
 } // namespace
+
+u32 da_dxc_compiler_model()
+{
+    static const u32 model = [] {
+        std::string reason;
+        if (!gs::LoadCompiler(nullptr, reason))
+        {
+            Msg("! [dxc] the shader compiler did not load: %s", reason.c_str());
+            return 0u;
+        }
+        // "1.8.2505.1" -> 1.8: DXC 1.x targets shader model 6.x.
+        u32 major = 0, minor = 0;
+        if (sscanf_s(gs::CompilerVersion(), "%u.%u", &major, &minor) != 2 || major != 1)
+            return 0u;
+        return 0x60 + std::min(minor, 0xFu);
+    }();
+    return model;
+}
 
 void da_dxc_init(gvk::Device* device)
 {
     g_dxc = DaDxcSetup{};
     const CHWNativeCaps& native = HW.native;
-    // No FXC on Vulkan: the compiler is the only way to SPIR-V, loaded here (the DX12 layer loads it
-    // with its device).
-    char load_reason[256]{};
-    const bool loaded = xrd3d12::LoadShaderCompiler(nullptr, load_reason, sizeof(load_reason));
     const xrvk::NativeCaps* caps = device ? xrvk::GetNativeCaps(device) : nullptr;
-    if (loaded && caps)
-        g_dxc.native_model = std::min(k_engine_model_cap, xrd3d12::DxcShaderModel());
-    if (!loaded)
-        Msg("! [dxc] the shader compiler did not load: %s - the Vulkan renderer cannot build shaders", load_reason);
-
-    pcstr reason = nullptr;
-    if (!caps)
-        reason = "not a Vulkan device";
-    else if (!loaded)
-        reason = "the DXC service is not up";
-
+    const u32 compiler_model = da_dxc_compiler_model();
+    if (!compiler_model)
+        Msg("! [dxc] no usable shader compiler - the Vulkan renderer cannot build shaders");
+    if (compiler_model && caps)
+        g_dxc.native_model = std::min(k_engine_model_cap, compiler_model);
     if (!g_dxc.native_model)
     {
-        Msg("* [dxc] engine shaders stay on FXC: %s", reason ? reason : "no shader model 6");
+        Msg("! [dxc] engine shaders do not compile: %s", caps ? "no shader model 6 compiler" : "not a Vulkan device");
         return;
     }
 
     g_dxc.engine_model = std::min(g_dxc.native_model, k_engine_model_cap);
     g_dxc.wave_lanes = native.waveOps ? native.waveLanesMin : 0;
     // min16float is RelaxedPrecision in SPIR-V: drivers keep full precision where 16 bits do not pay.
-    g_dxc.min16 = caps != nullptr;
+    g_dxc.min16 = true;
     g_dxc.fp16 = native.native16Bit;
-    g_dxc.optimize = true;
 #ifdef DEBUG
-    g_dxc.flags |= xrd3d12::CompileSkipOptimization | xrd3d12::CompileDebugInfo;
-    g_dxc.optimize = false;
+    g_dxc.flags |= gs::CompileSkipOptimization | gs::CompileDebugInfo;
+#else
+    g_dxc.flags |= gs::CompileOptimizeMore;
 #endif
-    // Source-level debugging in PIX / Nsight.
+    // Source-level debugging in RenderDoc / Nsight.
     if (strstr(Core.Params, "-dxc_debug"))
-        g_dxc.flags |= xrd3d12::CompileDebugInfo;
+        g_dxc.flags |= gs::CompileDebugInfo;
     if (strstr(Core.Params, "-shader_warnings_as_errors"))
-        g_dxc.flags |= xrd3d12::CompileWarningsAsErrors;
+        g_dxc.flags |= gs::CompileWarningsAsErrors;
     // The wave, quad and min16 paths of the engine shaders off (dxc.md 6.4): their A/B inside one
     // binary, and the way around a driver that mishandles them. Native passes keep the macros.
     if (strstr(Core.Params, "-dxc_plain"))
         g_dxc.plain = true;
-    // The layer fills every declared table slot (null descriptors for unbound ones), so the driver may
-    // take all resources as bound; its A/B against the default (dxc.md 6.4).
-    if (strstr(Core.Params, "-dxc_all_bound"))
-        g_dxc.all_bound = true;
     xr_sprintf(g_dxc.engine_sm, "%X", g_dxc.engine_model);
     if (g_dxc.wave_lanes)
         xr_sprintf(g_dxc.wave, "%u", g_dxc.wave_lanes);
 
-    // The tag names everything that changes the bytecode: compiler version, arguments, flags.
-    pcstr version = xrd3d12::DxcVersion();
+    // The tag names everything that changes the bytecode: compiler version, arguments, flags, container.
+    pcstr version = gs::CompilerVersion();
     u32 crc = crc32(version, u32(xr_strlen(version)));
+    {
+        u32 count = 0;
+        const wchar_t* const* library = gs::CompileArguments(count);
+        for (u32 i = 0; i < count; ++i)
+            crc = crc32(library[i], u32(wcslen(library[i]) * sizeof(wchar_t)), crc);
+    }
     for (const wchar_t* arg : k_engine_args)
         crc = crc32(arg, u32(wcslen(arg) * sizeof(wchar_t)), crc);
     for (const wchar_t* arg : k_native_args)
         crc = crc32(arg, u32(wcslen(arg) * sizeof(wchar_t)), crc);
-    {
-        UINT spirv_count = 0;
-        const wchar_t* const* spirv_args = xrvk::SpirvCompileArgs(spirv_count);
-        for (UINT i = 0; i < spirv_count; ++i)
-            crc = crc32(spirv_args[i], u32(wcslen(spirv_args[i]) * sizeof(wchar_t)), crc);
-        const u32 container = xrvk::kShaderContainerVersion;
-        crc = crc32(&container, sizeof(container), crc);
-        constexpr char vulkan_define[] = "GRIZZLY_VULKAN -fspv-use-unknown-image-format";
-        crc = crc32(vulkan_define, sizeof(vulkan_define) - 1, crc);
-    }
+    const u32 container = gs::kContainerVersion;
+    crc = crc32(&container, sizeof(container), crc);
     crc = crc32(&g_dxc.flags, sizeof(g_dxc.flags), crc);
     xr_sprintf(g_dxc.tag, "sm%X-w%u-m%u-%08x", g_dxc.engine_model, g_dxc.wave_lanes, g_dxc.min16 ? 16 : 32, crc);
 
+    g_dxc.engine = true;
+    xr_sprintf(g_dxc.cache_dir, "%s" DELIMITER "%s%s" DELIMITER, k_cache_root, g_dxc.tag, g_dxc.plain ? "-plain" : "");
+    da_dxc_remove_old_cache();
+    da_dxc_find_pack();
+
     const u32 device_model = g_dxc.native_model;
-    if (reason)
+    if (g_dxc.wave_lanes)
     {
-        Msg("* [dxc] engine shaders stay on FXC: %s (native passes: dxcompiler %s, SM %u.%u)", reason, version,
-            g_dxc.native_model >> 4, g_dxc.native_model & 0xF);
+        Msg("* [dxc] dxcompiler %s, engine shaders SM %u.%u (device %u.%u), waves %u-%u, min16 %s", version,
+            g_dxc.engine_model >> 4, g_dxc.engine_model & 0xF, device_model >> 4, device_model & 0xF,
+            native.waveLanesMin, native.waveLanesMax, g_dxc.min16 ? "yes" : "no");
     }
     else
     {
-        g_dxc.engine = true;
-        xr_sprintf(g_dxc.cache_dir, "%s" DELIMITER "%s%s%s" DELIMITER, k_cache_root, g_dxc.tag, g_dxc.plain ? "-plain" : "",
-            g_dxc.all_bound ? "-arb" : "");
-        if (g_dxc.wave_lanes)
-        {
-            Msg("* [dxc] dxcompiler %s, engine shaders SM %u.%u (device %u.%u), waves %u-%u, min16 %s", version,
-                g_dxc.engine_model >> 4, g_dxc.engine_model & 0xF, device_model >> 4, device_model & 0xF,
-                native.waveLanesMin, native.waveLanesMax, g_dxc.min16 ? "yes" : "no");
-        }
-        else
-        {
-            Msg("* [dxc] dxcompiler %s, engine shaders SM %u.%u (device %u.%u), no wave ops, min16 %s", version,
-                g_dxc.engine_model >> 4, g_dxc.engine_model & 0xF, device_model >> 4, device_model & 0xF,
-                g_dxc.min16 ? "yes" : "no");
-        }
-        if (g_dxc.plain)
-            Msg("* [dxc] -dxc_plain: engine shaders without the wave, quad and min16 paths");
-        if (g_dxc.all_bound)
-            Msg("* [dxc] -dxc_all_bound: engine shaders compiled with -all-resources-bound");
+        Msg("* [dxc] dxcompiler %s, engine shaders SM %u.%u (device %u.%u), no wave ops, min16 %s", version,
+            g_dxc.engine_model >> 4, g_dxc.engine_model & 0xF, device_model >> 4, device_model & 0xF,
+            g_dxc.min16 ? "yes" : "no");
     }
+    Msg("* [dxc] shader cache %s, pack %s", g_dxc.cache_dir, g_dxc.pack_dir[0] ? g_dxc.pack_dir : "none");
+    if (g_dxc.plain)
+        Msg("* [dxc] -dxc_plain: engine shaders without the wave, quad and min16 paths");
     da_dxc_selftest();
 }
 
@@ -568,23 +532,23 @@ u32 da_dxc_native_model() { return g_dxc.native_model; }
 
 pcstr da_dxc_cache_dir() { return g_dxc.cache_dir; }
 
+pcstr da_dxc_pack_dir() { return g_dxc.pack_dir; }
+
 void da_dxc_log_stats()
 {
-    const u32 compiled = g_stats.compiled, cached = g_stats.cached, fxc = g_stats.fxc, twins = g_stats.twins,
-              failed = g_stats.failed;
+    const u32 compiled = g_stats.compiled, cached = g_stats.cached, failed = g_stats.failed;
     const u32 native_compiled = g_stats.native_compiled, native_cached = g_stats.native_cached,
               native_failed = g_stats.native_failed;
     string64 refused{}, native_errors{};
     if (failed)
-        xr_sprintf(refused, ", %u refused by DXC", failed);
+        xr_sprintf(refused, ", %u refused", failed);
     if (native_failed)
         xr_sprintf(native_errors, ", %u failed", native_failed);
     if (g_dxc.engine)
     {
-        Msg("* [dxc] shaders: %u compiled (%.1f s), %u cached, %u on FXC, %u twins%s; native %u compiled (%.1f s), "
-            "%u cached%s",
-            compiled, float(g_stats.compile_us) / 1e6f, cached, fxc, twins, refused, native_compiled,
-            float(g_stats.native_us) / 1e6f, native_cached, native_errors);
+        Msg("* [dxc] shaders: %u compiled (%.1f s), %u cached%s; native %u compiled (%.1f s), %u cached%s", compiled,
+            float(g_stats.compile_us) / 1e6f, cached, refused, native_compiled, float(g_stats.native_us) / 1e6f,
+            native_cached, native_errors);
     }
     else if (native_compiled || native_cached || native_failed)
     {
@@ -593,16 +557,21 @@ void da_dxc_log_stats()
     }
 }
 
-bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode, xr_vector<u8>* reflection)
+bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode)
 {
     bytecode.clear();
-    if (reflection)
-        reflection->clear();
     if (!request.path || !request.target)
         return false;
     if (!g_dxc.native_model)
     {
         Msg("! [dxc] native %s: no DXC this session", request.path);
+        return false;
+    }
+    // Libraries (DXR state objects) have no Vulkan form: the RT passes are compute shaders.
+    if (!request.entry)
+    {
+        Msg("! [dxc] native %s: libraries are not compiled for Vulkan", request.path);
+        ++g_stats.native_failed;
         return false;
     }
     const u32 model = da_dxc_target_model(request.target);
@@ -637,8 +606,7 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode, 
     }
     const bool fp16 = (request.flags & DaDxcNative16BitTypes) && g_dxc.fp16;
     u32 key = crc32(request.target, u32(xr_strlen(request.target)));
-    if (request.entry)
-        key = crc32(request.entry, u32(xr_strlen(request.entry)), key);
+    key = crc32(request.entry, u32(xr_strlen(request.entry)), key);
     key = crc32(&fp16, sizeof(fp16), key);
     for (u32 i = 0; i < request.define_count; ++i)
     {
@@ -661,23 +629,20 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode, 
         }
         string_path file;
         xr_sprintf(file, "shaders_cache_grizzly" DELIMITER "%s" DELIMITER "%s" DELIMITER "native" DELIMITER "%s.%s.%s" DELIMITER "%08x",
-            k_cache_root, g_dxc.tag, relative.c_str(), request.entry ? request.entry : "lib", request.target, key);
+            k_cache_root, g_dxc.tag, relative.c_str(), request.entry, request.target, key);
         FS.update_path(cache_file, "$app_data_root$", file);
     }
 
-    xr_vector<u8> cached_reflection;
-    if (da_dxc_cache_read(cache_file, source_crc, bytecode, cached_reflection))
+    if (da_dxc_cache_read(cache_file, source_crc, bytecode))
     {
         ++g_stats.native_cached;
-        if (reflection)
-            *reflection = std::move(cached_reflection);
         return true;
     }
 
     string16 sm;
     xr_sprintf(sm, "%X", model);
-    xr_vector<xrd3d12::ShaderDefine> defines;
-    defines.reserve(request.define_count + 5);
+    xr_vector<gs::Define> defines;
+    defines.reserve(request.define_count + 6);
     for (u32 i = 0; i < request.define_count; ++i)
     {
         if (request.defines[i].name)
@@ -692,63 +657,41 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode, 
         defines.push_back({"GRIZZLY_MIN16", "1"});
     defines.push_back({"SMAP_ARRAY", "1"});
 
-    xr_vector<const wchar_t*> args(std::begin(k_native_args), std::end(k_native_args));
-    if (g_dxc.optimize)
-        args.push_back(L"-O3");
-
-    xrd3d12::ShaderCompile compile;
+    gs::CompileRequest compile;
     compile.source = text.c_str();
     compile.size = text.size();
     compile.name = path.c_str();
     compile.entry = request.entry;
     compile.target = request.target;
     compile.defines = defines.data();
-    compile.defineCount = UINT(defines.size());
-    compile.flags = g_dxc.flags | (fp16 ? xrd3d12::Compile16BitTypes : 0u);
+    compile.defineCount = u32(defines.size());
+    compile.flags = g_dxc.flags | (fp16 ? gs::Compile16BitTypes : 0u);
     compile.hlsl = 2021;
-    compile.args = args.data();
-    compile.argCount = UINT(args.size());
+    compile.args = k_native_args;
+    compile.argCount = u32(std::size(k_native_args));
     compile.include = &da_dxc_native_include;
 
     const u64 start = da_dxc_now_us();
-    xrd3d12::ShaderOutput output;
-    const bool ok = xrd3d12::CompileShader(compile, output);
+    std::string messages;
+    const bool ok = da_dxc_compile(compile, bytecode, messages);
     g_stats.native_us += da_dxc_now_us() - start;
     if (!ok)
     {
         ++g_stats.native_failed;
-        Msg("! [dxc] native %s %s: %s", path.c_str(), request.target, da_dxc_first_error(output.messages).c_str());
+        Msg("! [dxc] native %s %s: %s", path.c_str(), request.target, da_dxc_first_error(messages).c_str());
         return false;
     }
-    if (!output.messages.empty() && strstr(Core.Params, "-log_shader_warnings"))
-        Msg("! [dxc] native %s %s warnings:\n%s", path.c_str(), request.target, output.messages.c_str());
+    if (!messages.empty() && strstr(Core.Params, "-log_shader_warnings"))
+        Msg("! [dxc] native %s %s warnings:\n%s", path.c_str(), request.target, messages.c_str());
     ++g_stats.native_compiled;
-    bytecode.assign(output.object.begin(), output.object.end());
-    xr_vector<u8> blob(output.reflection.begin(), output.reflection.end());
-    da_dxc_contain(blob);
-    {
-        // Libraries (DXR state objects) have no Vulkan twin: the RT passes are compute shaders.
-        xr_string error;
-        if (!request.entry || !da_dxc_spirv(compile, bytecode, blob, bytecode, error))
-        {
-            ++g_stats.native_failed;
-            Msg("! [dxc] native %s %s: %s", path.c_str(), request.target, request.entry ? error.c_str() : "libraries have no SPIR-V twin");
-            bytecode.clear();
-            return false;
-        }
-    }
-    da_dxc_cache_write(cache_file, source_crc, bytecode, blob);
-    if (reflection)
-        *reflection = std::move(blob);
+    da_dxc_cache_write(cache_file, source_crc, bytecode);
     return true;
 }
 
-bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gvk::ShaderMacro* macros,
-    ID3DInclude* include, pcstr entry, pcstr target, xr_vector<u8>& object, xr_vector<u8>& reflection,
-    xr_string& error)
+bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gvk::ShaderMacro* macros, pcstr entry,
+    pcstr target, xr_vector<u8>& object, xr_string& error)
 {
     object.clear();
-    reflection.clear();
     error.clear();
     if (!g_dxc.engine || !target || xr_strlen(target) < 2)
     {
@@ -764,11 +707,10 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gv
     }
     const u64 start = da_dxc_now_us();
 
-    // 1. FXC's preprocessor with the engine's includer and macros (dxc.md 3.3 step 1): a nested
-    // include resolves from the shader root exactly as under FXC.
-    xr_vector<gvk::ShaderMacro> defines;
+    // The engine's macros and the session's; DXC's own preprocessor with the engine's includer.
+    xr_vector<gs::Define> defines;
     for (const gvk::ShaderMacro* macro = macros; macro && macro->Name; ++macro)
-        defines.push_back(*macro);
+        defines.push_back({macro->Name, macro->Definition ? macro->Definition : ""});
     defines.push_back({"GRIZZLY_DXC", "1"});
     // What has no Vulkan equivalent (pow2 tessellation partitioning) picks its nearest under it.
     defines.push_back({"GRIZZLY_VULKAN", "1"});
@@ -777,94 +719,61 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gv
         defines.push_back({"GRIZZLY_WAVE_LANES", g_dxc.wave});
     if (g_dxc.min16 && !g_dxc.plain)
         defines.push_back({"GRIZZLY_MIN16", "1"});
-    defines.push_back({nullptr, nullptr});
-    gvk::Blob* text = nullptr;
-    gvk::Blob* messages = nullptr;
-    const HRESULT hr = D3DPreprocess(source, size, name, defines.data(), include, &text, &messages);
-    if (FAILED(hr) || !text)
-    {
-        error = messages ? da_dxc_first_error(std::string(static_cast<pcstr>(messages->GetBufferPointer()),
-                                              messages->GetBufferSize())).c_str()
-                         : "preprocessing failed";
-        _RELEASE(text);
-        _RELEASE(messages);
-        ++g_stats.failed;
-        return false;
-    }
-    _RELEASE(messages);
-    pcstr preprocessed = static_cast<pcstr>(text->GetBufferPointer());
-    size_t length = text->GetBufferSize();
-    while (length && !preprocessed[length - 1])
-        --length;
 
-    // 2. Stage letters of the engine's target, the session's model (vs_5_0 -> vs_6_6).
+    // Stage letters of the engine's target, the session's model (vs_5_0 -> vs_6_6).
     string16 dxc_target;
     xr_sprintf(dxc_target, "%c%c_6_%u", target[0], target[1], g_dxc.engine_model & 0xF);
 
-    xr_vector<const wchar_t*> args(std::begin(k_engine_args), std::end(k_engine_args));
-    if (g_dxc.optimize)
-        args.push_back(L"-O3");
-    if (g_dxc.all_bound)
-        args.push_back(L"-all-resources-bound");
+    // The source is named by its leaf: its own includes resolve from the shader root, as the cache key walks them.
+    pcstr leaf = name;
+    for (pcstr p = name; *p; ++p)
+    {
+        if (*p == '/' || *p == '\\')
+            leaf = p + 1;
+    }
 
-    xrd3d12::ShaderCompile compile;
-    compile.source = preprocessed;
-    compile.size = length;
-    compile.name = name;
+    gs::CompileRequest compile;
+    compile.source = static_cast<pcstr>(source);
+    compile.size = size;
+    compile.name = leaf;
     compile.entry = entry;
     compile.target = dxc_target;
+    compile.defines = defines.data();
+    compile.defineCount = u32(defines.size());
     compile.flags = g_dxc.flags;
     // New-only extensions (mesh, amplification) are written for 2021; the legacy base needs 2018.
     compile.hlsl = mesh ? 2021 : 2018;
-    compile.args = args.data();
-    compile.argCount = UINT(args.size());
-    compile.preprocessed = true;
+    compile.args = k_engine_args;
+    compile.argCount = u32(std::size(k_engine_args));
+    compile.include = &da_dxc_engine_include;
 
-    xrd3d12::ShaderOutput output;
-    const bool ok = xrd3d12::CompileShader(compile, output);
-    if (!ok || output.reflection.empty())
-    {
-        _RELEASE(text);
-        g_stats.compile_us += da_dxc_now_us() - start;
-        ++g_stats.failed;
-        error = ok ? "no reflection" : da_dxc_first_error(output.messages);
-        return false;
-    }
-    if (!output.messages.empty() && strstr(Core.Params, "-log_shader_warnings"))
-        Msg("! [dxc] %s warnings:\n%s", name, output.messages.c_str());
-    object.assign(output.object.begin(), output.object.end());
-    reflection.assign(output.reflection.begin(), output.reflection.end());
-    da_dxc_contain(reflection);
-    // The same preprocessed text once more, to SPIR-V; the container carries both.
-    const bool twin = da_dxc_spirv(compile, object, reflection, object, error);
-    _RELEASE(text);
+    std::string messages;
+    const bool ok = da_dxc_compile(compile, object, messages);
     g_stats.compile_us += da_dxc_now_us() - start;
-    if (!twin)
+    if (!ok)
     {
         ++g_stats.failed;
-        object.clear();
-        reflection.clear();
+        error = da_dxc_first_error(messages);
         return false;
     }
+    if (!messages.empty() && strstr(Core.Params, "-log_shader_warnings"))
+        Msg("! [dxc] %s warnings:\n%s", name, messages.c_str());
     ++g_stats.compiled;
     return true;
 }
 
-bool da_dxc_cache_load(pcstr file, u32 source_crc, xr_vector<u8>& object, xr_vector<u8>& reflection)
+bool da_dxc_cache_load(pcstr file, u32 source_crc, xr_vector<u8>& object)
 {
-    if (!da_dxc_cache_read(file, source_crc, object, reflection))
+    if (!da_dxc_cache_read(file, source_crc, object))
         return false;
     ++g_stats.cached;
     return true;
 }
 
-void da_dxc_cache_store(pcstr file, u32 source_crc, const xr_vector<u8>& object, const xr_vector<u8>& reflection)
+void da_dxc_cache_store(pcstr file, u32 source_crc, const xr_vector<u8>& object)
 {
-    da_dxc_cache_write(file, source_crc, object, reflection);
+    da_dxc_cache_write(file, source_crc, object);
 }
-
-void da_dxc_note_fxc() { ++g_stats.fxc; }
-void da_dxc_note_twins(u32 stages) { g_stats.twins += stages; }
 
 bool da_dxc_refused(pcstr file, u32 source_crc)
 {
@@ -880,7 +789,6 @@ void da_dxc_note_refusal(pcstr file, u32 source_crc)
     if (std::find(g_refusals.begin(), g_refusals.end(), key) == g_refusals.end())
         g_refusals.push_back(key);
 }
-
 
 bool da_dxc_compile_native(pcstr path, pcstr entry, pcstr target, const DaDxcDefine* defines, u32 define_count,
     xr_vector<u8>& bytecode)

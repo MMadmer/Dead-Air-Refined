@@ -9,6 +9,10 @@
 # the device's shader model, wave size and 16-bit support: the rig's card fills the NVIDIA ones. The pipeline
 # journals of r5 and r6 come along.
 #
+# The Vulkan renderer's sweep compiles container v2 (docs/dead-air/vulkan-native/SHADERS.md) into the cache's r6_v2;
+# the pack keeps the folder name of the first container's, r6_spirv, which the engine reads it from (da_dxc_pack_dir).
+# A pack of the first container is converted without a sweep by tools\vulkan_native\pack_convert.
+#
 #   pwsh -File tools\package\build_shader_pack.ps1 [-Renderers r4,r5,r6] [-Save qa_meadow] [-Seconds 900]
 [CmdletBinding()]
 param(
@@ -46,6 +50,8 @@ New-Item -ItemType Directory -Path $pack -Force | Out-Null
 # go in: the first start's prewarm builds the pipelines the sweep met (d12_prewarm.cpp, vk_prewarm.cpp).
 Get-ChildItem -LiteralPath $cache -Directory | Copy-Item -Destination $pack -Recurse
 Get-ChildItem -LiteralPath $pack -Recurse -File -Include "pipelines.bin", "*.vkcache", "*.tmp" | Remove-Item -Force
+$vulkan = Join-Path $pack "r6_v2"
+if (Test-Path -LiteralPath $vulkan) { Rename-Item -LiteralPath $vulkan -NewName "r6_spirv" }
 $files = Get-ChildItem -LiteralPath $pack -Recurse -File
 $bytes = ($files | Measure-Object -Property Length -Sum).Sum
 Write-Host ("shader pack: {0} files, {1:N1} MB in {2}" -f $files.Count, ($bytes / 1MB), $pack)

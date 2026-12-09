@@ -88,16 +88,13 @@ SCS::~SCS()
 
 ///////////////////////////////////////////////////////////////////////
 //	SInputSignature
-SInputSignature::SInputSignature(gvk::Blob* pBlob)
+SInputSignature::SInputSignature(const void* container, size_t size, xr_vector<u8>&& inputs)
+    : signature(static_cast<const u8*>(container), static_cast<const u8*>(container) + size), key(std::move(inputs))
 {
-    VERIFY(pBlob);
-    signature = pBlob;
-    signature->AddRef();
-};
+}
 
 SInputSignature::~SInputSignature()
 {
-    _RELEASE(signature);
     RImplementation.Resources->_DeleteInputSignature(this);
 }
 
