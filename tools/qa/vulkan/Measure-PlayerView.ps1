@@ -20,6 +20,8 @@ param(
     [int]$Seconds = 300,
     # A folder of engine modules to stage in place of bind\Release (a kept build, the live game).
     [string]$Bin = '',
+    # Command line arguments added to every run (a switch under measurement).
+    [string]$Extra = '',
     [string]$PlayerSettings = 'D:\Games\Dead Air\appdata\user.ltx',
     [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
     [string]$Out = 'D:\Games\Dead Air\_work\dx12-features-20260928\qa'
@@ -46,7 +48,7 @@ try {
                 '--query-gpu=power.draw,utilization.gpu,temperature.gpu,enforced.power.limit', '--format=csv,noheader,nounits', '-lms', '500'
             try {
                 $with = @{
-                    Name = $name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "$a -always_active"
+                    Name = $name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "$a -always_active $Extra".Trim()
                     Globals = $globals; PreCommands = $commands; Out = $Out; Rig = $Rig
                 }
                 if ($Bin) { $with.Bin = $Bin }

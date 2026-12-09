@@ -8,6 +8,7 @@
 #include "stdafx.h"
 
 #include "da_dxc.h"
+#include "Layers/Vulkan/Render/gvk_switch.h"
 #include "da_native_caps.h"
 #include "r2.h"
 
@@ -498,6 +499,12 @@ void da_dxc_init(gvk::Device* device)
     const u32 container = gs::kContainerVersion;
     crc = crc32(&container, sizeof(container), crc);
     crc = crc32(&g_dxc.flags, sizeof(g_dxc.flags), crc);
+    // TEMP-DIAG: the speed wave's switches (gvk_switch.h); a full set leaves the tag as it was.
+    if (const u32 switches = gvk_switch::mask(); switches != gvk_switch::All)
+    {
+        crc = crc32(&switches, sizeof(switches), crc);
+        Msg("* [gvk] speed switches: %03x of %03x", switches, u32(gvk_switch::All));
+    }
     xr_sprintf(g_dxc.tag, "sm%X-w%u-m%u-%08x", g_dxc.engine_model, g_dxc.wave_lanes, g_dxc.min16 ? 16 : 32, crc);
 
     g_dxc.engine = true;
@@ -650,6 +657,12 @@ bool da_dxc_compile_native(const DaDxcNative& request, xr_vector<u8>& bytecode)
     }
     defines.push_back({"GRIZZLY_DXC", "1"});
     defines.push_back({"GRIZZLY_VULKAN", "1"});
+    // TEMP-DIAG: the speed wave's switches (gvk_switch.h).
+    for (const gvk_switch::Macro& macro : gvk_switch::k_macros)
+    {
+        if (gvk_switch::on(macro.bit))
+            defines.push_back({macro.name, "1"});
+    }
     defines.push_back({"GRIZZLY_SM", sm});
     if (g_dxc.wave_lanes)
         defines.push_back({"GRIZZLY_WAVE_LANES", g_dxc.wave});
@@ -714,6 +727,12 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gv
     defines.push_back({"GRIZZLY_DXC", "1"});
     // What has no Vulkan equivalent (pow2 tessellation partitioning) picks its nearest under it.
     defines.push_back({"GRIZZLY_VULKAN", "1"});
+    // TEMP-DIAG: the speed wave's switches (gvk_switch.h).
+    for (const gvk_switch::Macro& macro : gvk_switch::k_macros)
+    {
+        if (gvk_switch::on(macro.bit))
+            defines.push_back({macro.name, "1"});
+    }
     defines.push_back({"GRIZZLY_SM", g_dxc.engine_sm});
     if (g_dxc.wave_lanes && !g_dxc.plain)
         defines.push_back({"GRIZZLY_WAVE_LANES", g_dxc.wave});

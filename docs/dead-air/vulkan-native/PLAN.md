@@ -403,10 +403,16 @@ their section describes them, and nothing else. Common rules:
   `python tools\qa\Check-DxcShaders.py --filter <name> --spirv`, C++ files with `Check-Compile.ps1`.
 - The picture does not change. Every proposal says why; the agent states in its report, per
   proposal, the argument for its own implementation and the cases it could not argue.
-- Every proposal sits behind a console switch `r__gvk_<name>` (default on) for the length of the
-  wave, so the architect measures each alone on the reference scene; the switches of proposals
-  that are kept are removed at the end of the wave, a proposal that returns nothing is removed
-  with its code.
+- Every proposal sits behind its bit of `gvk_switch` (`src/Layers/Vulkan/Render/gvk_switch.h`:
+  on unless the command line says `-gvk_off <hexadecimal mask>`) for the length of the wave: C++
+  asks `gvk_switch::on(bit)`, a shader tests the macro of the same name (`GVK_<NAME>`, defined
+  while the proposal is on; the shader cache's tag follows the mask). A console variable would
+  be read after the cache's tag is made, hence the command line. The architect measures each
+  proposal alone on the reference scene; the switches of proposals that are kept are removed
+  at the end of the wave, a proposal that returns nothing is removed with its code.
+- The conditions of S2 and V3 are not measured first: both are implemented behind their bits
+  and judged by what they return. S2 keeps the rule that the shadow of vegetation follows its
+  sway: what the wind moves is drawn every frame, only geometry that cannot move is kept.
 - The agent starts no game. The architect builds, measures with
   `tools\qaulkan\Measure-PlayerView.ps1` and compares frames with `tools\qa\Compare-Frames.py`.
 
@@ -455,8 +461,9 @@ ranked; the architect fixes them and proves each with a targeted check. No secon
 | A1 stage 1: the rename | done | 2f09a4297 | gate 5 PASS; names gate: interface 976 -> 72, d3d 2239 -> 536 |
 | S2 shaders into the tree | done | c6af68920 | offline: 484 shaders, constant tables, resources and bindings identical; gate 3 clean |
 | I2 images, M1 math and NVAPI | done | 7ab7d866e | gate 5 PASS; the load log has no texture or shader failure |
-| A1 stages 2-4: own types, no DXGI, file names | handed out |  |  |
-| E1, P1-P4, B1, B2, C1 | waiting |  |  |
+| A1 stages 2-4: own types, no DXGI, file names | done | 014365ab5, 5fcbc7aeb, 4d4c6ee90 | gates 1-3 clean (allow-list: the DXC front, format numbers in comments); gate 5 PASS; gate 6: 35.6 FPS before it |
+| E1, P1-P4 | handed out |  |  |
+| B1, B2, C1 | waiting |  |  |
 
 The order changed on 2026-12-09: S2, I2 and M1 ran before A1's stages 2-4, on the alias names of
 stage 1, so that the project's own types replace the aliases in a tree that no longer needs

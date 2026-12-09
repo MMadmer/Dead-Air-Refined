@@ -80,6 +80,11 @@ Targets: `xrVulkanCore` (static, was `xrVulkan`), `xrVulkanShader`, `xrVulkanIma
 The shared tree (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`) is compiled by
 `xrRender_R4` and `xrRender_R5` only. `xrRenderPC_R6` and `xrRenderVK` are gone from it.
 
+The classes that implement the engine's render interfaces keep the names the engine knows them by
+(`dxRenderFactory`, `dxRainRender`, `dxFontRender`, `dxRender_Visual` and the like, with their files): the
+engine's headers befriend them by name in each renderer's namespace, and the prefix names a role, not an
+interface of DirectX. Goal G1 is about types, headers, libraries and modules; gate 1 does not count these names.
+
 ## 5. The core (`gvk`)
 
 ### 5.1 What stays as it is
