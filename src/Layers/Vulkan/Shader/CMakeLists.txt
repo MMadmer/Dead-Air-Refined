@@ -3,7 +3,7 @@
 #
 # xrVulkanShader: the shader front of the Vulkan renderer - HLSL to SPIR-V through DXC, the reflection of SPIR-V
 # modules and container v2 (docs/dead-air/vulkan-native/SHADERS.md). dxcompiler.dll is loaded at run time; no
-# Direct3D header is used. Not yet added to the parent build (docs/dead-air/vulkan-native/PLAN.md, card S2).
+# Direct3D header is used.
 add_library(xrVulkanShader STATIC)
 
 target_sources(xrVulkanShader PRIVATE

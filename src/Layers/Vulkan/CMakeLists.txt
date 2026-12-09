@@ -3,6 +3,9 @@
 # sources.cmake is that script's list. The core it renders through is xrVulkanCore (Core/); xrD3D12 is linked for its DXC
 # service and the DXIL reflection the constant tables are built from, and d3d12.dll is never loaded here.
 add_subdirectory(Core)
+# The shader front (HLSL to SPIR-V, reflection, the shader container) and the image library.
+add_subdirectory(Shader)
+add_subdirectory(Image)
 
 add_library(xrRenderPC_R6)
 
@@ -41,6 +44,8 @@ target_link_libraries(xrRenderPC_R6
     Intel::XeSS
     NVIDIA::Streamline
     xrVulkanCore
+    xrVulkanShader
+    xrVulkanImage
     xrD3D12
     d3dcompiler
     dxguid
