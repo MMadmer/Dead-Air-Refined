@@ -6,9 +6,6 @@
 
 #ifdef XR_PLATFORM_WINDOWS
 #include <SDL_syswm.h>
-#include <d3d11.h>
-#include <d3dcompiler.h>
-#include <dxgi1_2.h>
 #endif
 
 #include <algorithm>
@@ -31,7 +28,7 @@ struct GrizzlyStroke
 
 constexpr u32 stroke_count = u32(std::size(grizzly_strokes));
 
-// The look, one formula for the shader and the CPU. Lengths are in the emblem's frame (1 = half the window's
+// The look, one formula for every pixel. Lengths are in the emblem's frame (1 = half the window's
 // height): the tube's half-width and the glow's near and far falloffs with their weights; the tube's core is
 // nearly white, its glow violet.
 constexpr float half_width = 0.0072f;
@@ -120,120 +117,154 @@ void draw_cpu(SDL_Window* window)
 }
 
 #ifdef XR_PLATFORM_WINDOWS
-// The pixel shader of the same formula, with the strokes as its constants and the trace in time: a stroke grows
-// from its first end over grizzly_stroke_seconds from its start.
-std::string shader_source()
+// The animated splash drawn on the CPU into a bitmap the window's device context takes (GDI): no graphics device, so it
+// is the same whichever renderer the game starts next. A stroke grows from its first end over grizzly_stroke_seconds from
+// its start, so the distance to the emblem only shrinks as it is traced: every frame brings the distance of the pixels
+// near the strokes still growing up to date, and the tube's light of those pixels with it; the colours of the frame come
+// from that light through a table made for the frame's brightness.
+class SplashCanvas
 {
-    std::string s;
-    string256 line;
-    s += "cbuffer View : register(b0) { float4 g_view; };  // x, y: the size in pixels; z: the second; w: brightness\n";
-    xr_sprintf(line, "static const uint N = %u;\nstatic const float STROKE = %.5f;\n", stroke_count, grizzly_stroke_seconds);
-    s += line;
-    s += "static const float4 S[N] = {\n";
-    for (const GrizzlyStroke& k : grizzly_strokes)
-    {
-        xr_sprintf(line, "    float4(%.5f, %.5f, %.5f, %.5f),\n", k.x0, k.y0, k.x1, k.y1);
-        s += line;
-    }
-    s += "};\nstatic const float T[N] = {\n";
-    for (const GrizzlyStroke& k : grizzly_strokes)
-    {
-        xr_sprintf(line, "    %.5f,\n", k.start);
-        s += line;
-    }
-    s += "};\n";
-    xr_sprintf(line, "static const float HW = %.5f, GN = %.5f, GNK = %.5f, GF = %.5f, GFK = %.5f, EXPOSURE = %.5f;\n",
-        half_width, glow_near, glow_near_k, glow_far, glow_far_k, exposure);
-    s += line;
-    xr_sprintf(line, "static const float3 HOT = float3(%.5f, %.5f, %.5f), NEON = float3(%.5f, %.5f, %.5f);\n", hot[0],
-        hot[1], hot[2], neon[0], neon[1], neon[2]);
-    s += line;
-    s += R"(
-float4 vs_main(uint id : SV_VertexID) : SV_Position
-{
-    const float2 uv = float2((id << 1) & 2, id & 2);
-    return float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
-}
+    // Beyond this distance (the emblem's frame) the glow adds less than half a step of 8 bits.
+    static constexpr float reach = 0.3f;
+    // the tube's light per channel in steps of 1/scale, and the colour table over it
+    static constexpr float scale = 512.f;
+    static constexpr u32 levels = 2048;
 
-float4 ps_main(float4 pos : SV_Position) : SV_Target
-{
-    const float unit = g_view.y * 0.5;
-    const float2 p = float2(pos.x - g_view.x * 0.5, g_view.y * 0.5 - pos.y) / unit;
-    float d = 1e9;
-    [loop] for (uint i = 0; i < N; ++i)
+    HWND m_window;
+    HDC m_target{};
+    HDC m_memory{};
+    HBITMAP m_bitmap{};
+    HGDIOBJ m_previous{};
+    u32* m_pixels{};
+    int m_width, m_height;
+    float m_unit, m_aa;
+    std::vector<float> m_distance;
+    std::vector<u16> m_light; // three per pixel: red, green, blue
+    bool m_done[stroke_count]{};
+    u8 m_table[levels]{};
+
+public:
+    SplashCanvas(HWND window, int width, int height)
+        : m_window(window), m_width(width), m_height(height), m_unit(float(height) * 0.5f), m_aa(1.f / m_unit),
+          m_distance(size_t(width) * height, 1e9f), m_light(size_t(width) * height * 3, 0)
     {
-        const float k = saturate((g_view.z - T[i]) / STROKE);
-        [branch] if (k > 0.0)
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = width;
+        bi.bmiHeader.biHeight = -height;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        m_target = GetDC(window);
+        m_memory = m_target ? CreateCompatibleDC(m_target) : nullptr;
+        void* bits = nullptr;
+        m_bitmap = m_memory ? CreateDIBSection(m_memory, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+        if (m_bitmap)
         {
-            const float2 a = S[i].xy;
-            const float2 ba = (S[i].zw - a) * k;
-            const float2 pa = p - a;
-            const float h = saturate(dot(pa, ba) / max(dot(ba, ba), 1e-8));
-            d = min(d, length(pa - ba * h));
+            m_previous = SelectObject(m_memory, m_bitmap);
+            m_pixels = static_cast<u32*>(bits);
         }
     }
-    const float aa = 1.0 / unit;
-    const float core = saturate((HW + aa - d) / (2.0 * aa));
-    const float glow = GNK * exp(-d / GN) + GFK * exp(-d / GF);
-    return float4(1.0 - exp(-(core * HOT + glow * NEON) * EXPOSURE * g_view.w), 1.0);
-}
-)";
-    return s;
-}
 
-// -splash_capture (QA): the frames at these seconds into splash_<ms>.bmp in the working folder - a flip-model
-// window on the QA rig's hidden desktop cannot be captured from outside.
-void capture(ID3D11Device* device, ID3D11DeviceContext* context, IDXGISwapChain1* chain, float t)
-{
-    ID3D11Texture2D* back{};
-    if (FAILED(chain->GetBuffer(0, IID_PPV_ARGS(&back))))
-        return;
-    D3D11_TEXTURE2D_DESC desc{};
-    back->GetDesc(&desc);
-    desc.Usage = D3D11_USAGE_STAGING;
-    desc.BindFlags = 0;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-    desc.MiscFlags = 0;
-    ID3D11Texture2D* staging{};
-    if (SUCCEEDED(device->CreateTexture2D(&desc, nullptr, &staging)))
+    ~SplashCanvas()
     {
-        context->CopyResource(staging, back);
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        if (SUCCEEDED(context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped)))
+        if (m_previous)
+            SelectObject(m_memory, m_previous);
+        if (m_bitmap)
+            DeleteObject(m_bitmap);
+        if (m_memory)
+            DeleteDC(m_memory);
+        if (m_target)
+            ReleaseDC(m_window, m_target);
+    }
+
+    explicit operator bool() const { return m_pixels != nullptr; }
+
+    // The strokes traced up to the second t.
+    void trace(float t)
+    {
+        for (u32 i = 0; i < stroke_count; ++i)
         {
-            char name[64];
-            std::snprintf(name, sizeof(name), "splash_%05d.bmp", int(t * 1000.f));
-            if (FILE* f = std::fopen(name, "wb"))
+            if (m_done[i])
+                continue;
+            const GrizzlyStroke& s = grizzly_strokes[i];
+            const float k = std::clamp((t - s.start) / grizzly_stroke_seconds, 0.f, 1.f);
+            if (k <= 0.f)
+                continue;
+            add_segment(s.x0, s.y0, s.x0 + (s.x1 - s.x0) * k, s.y0 + (s.y1 - s.y0) * k);
+            m_done[i] = k >= 1.f;
+        }
+    }
+
+    // The frame at the brightness w, shown in the window.
+    void show(float w)
+    {
+        for (u32 i = 0; i < levels; ++i)
+            m_table[i] = u8(std::clamp(1.f - std::exp(-(float(i) / scale) * w), 0.f, 1.f) * 255.f + 0.5f);
+        const size_t count = size_t(m_width) * m_height;
+        const u16* light = m_light.data();
+        for (size_t p = 0; p < count; ++p, light += 3)
+            m_pixels[p] = 0xFF000000u | u32(m_table[light[0]]) << 16 | u32(m_table[light[1]]) << 8 | u32(m_table[light[2]]);
+        GdiFlush();
+        BitBlt(m_target, 0, 0, m_width, m_height, m_memory, 0, 0, SRCCOPY);
+    }
+
+    // -splash_capture (QA): the frame into splash_<ms>.bmp in the working folder.
+    void capture(float t) const
+    {
+        char name[64];
+        std::snprintf(name, sizeof(name), "splash_%05d.bmp", int(t * 1000.f));
+        FILE* f = std::fopen(name, "wb");
+        if (!f)
+            return;
+        const u32 row = u32(m_width) * 4, size = row * u32(m_height);
+        BITMAPFILEHEADER fh{ 0x4D42, DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + size), 0, 0,
+            DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER)) };
+        BITMAPINFOHEADER ih{ sizeof(BITMAPINFOHEADER), LONG(m_width), -LONG(m_height), 1, 32, BI_RGB, size };
+        std::fwrite(&fh, sizeof(fh), 1, f);
+        std::fwrite(&ih, sizeof(ih), 1, f);
+        std::fwrite(m_pixels, size, 1, f);
+        std::fclose(f);
+    }
+
+private:
+    // The pixels within reach of the segment a-b take its distance where it is nearer, and their light.
+    void add_segment(float ax, float ay, float bx, float by)
+    {
+        const float half_w = float(m_width) * 0.5f, half_h = float(m_height) * 0.5f;
+        const int x0 = std::max(int(std::floor((std::min(ax, bx) - reach) * m_unit + half_w)), 0);
+        const int x1 = std::min(int(std::ceil((std::max(ax, bx) + reach) * m_unit + half_w)), m_width);
+        const int y0 = std::max(int(std::floor(half_h - (std::max(ay, by) + reach) * m_unit)), 0);
+        const int y1 = std::min(int(std::ceil(half_h - (std::min(ay, by) - reach) * m_unit)), m_height);
+        const float sx = bx - ax, sy = by - ay;
+        const float inv = 1.f / std::max(sx * sx + sy * sy, 1e-8f);
+        for (int y = y0; y < y1; ++y)
+        {
+            const float py = (half_h - float(y) - 0.5f) / m_unit;
+            for (int x = x0; x < x1; ++x)
             {
-                const u32 row = desc.Width * 4, size = row * desc.Height;
-                BITMAPFILEHEADER fh{ 0x4D42, DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + size), 0, 0,
-                    DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER)) };
-                BITMAPINFOHEADER ih{ sizeof(BITMAPINFOHEADER), LONG(desc.Width), -LONG(desc.Height), 1, 32, BI_RGB, size };
-                std::fwrite(&fh, sizeof(fh), 1, f);
-                std::fwrite(&ih, sizeof(ih), 1, f);
-                for (u32 y = 0; y < desc.Height; ++y)
-                    std::fwrite(static_cast<const u8*>(mapped.pData) + y * mapped.RowPitch, row, 1, f);
-                std::fclose(f);
+                const float px = (float(x) + 0.5f - half_w) / m_unit;
+                const float qx = px - ax, qy = py - ay;
+                const float h = std::clamp((qx * sx + qy * sy) * inv, 0.f, 1.f);
+                const float d = std::hypot(qx - sx * h, qy - sy * h);
+                const size_t p = size_t(y) * m_width + x;
+                if (d >= m_distance[p])
+                    continue;
+                m_distance[p] = d;
+                const float core = std::clamp((half_width + m_aa - d) / (2.f * m_aa), 0.f, 1.f);
+                const float glow = glow_near_k * std::exp(-d / glow_near) + glow_far_k * std::exp(-d / glow_far);
+                for (int c = 0; c < 3; ++c)
+                {
+                    const float light = (core * hot[c] + glow * neon[c]) * exposure * scale + 0.5f;
+                    m_light[p * 3 + c] = u16(std::min(light, float(levels - 1)));
+                }
             }
-            context->Unmap(staging, 0);
         }
-        staging->Release();
     }
-    back->Release();
-}
+};
 
-template <class T>
-void release(T*& p)
-{
-    if (p)
-    {
-        p->Release();
-        p = nullptr;
-    }
-}
-
-// The animated splash through a Direct3D 11 device of its own; false where there is none (nothing is drawn then).
-bool run_d3d11(SDL_Window* window, const std::atomic_bool& should_exit, const std::function<void()>& idle)
+// The animated splash; false where the window cannot be drawn into this way (the finished frame is drawn once then).
+bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit, const std::function<void()>& idle)
 {
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
@@ -242,154 +273,47 @@ bool run_d3d11(SDL_Window* window, const std::atomic_bool& should_exit, const st
     const HWND hwnd = info.info.win.window;
     RECT rc{};
     GetClientRect(hwnd, &rc);
-    const UINT width = UINT(rc.right - rc.left), height = UINT(rc.bottom - rc.top);
-    if (!width || !height)
+    const int width = int(rc.right - rc.left), height = int(rc.bottom - rc.top);
+    if (width <= 0 || height <= 0)
+        return false;
+    SplashCanvas canvas(hwnd, width, height);
+    if (!canvas)
         return false;
 
-    const HMODULE d3d11 = LoadLibraryExW(L"d3d11.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    const HMODULE compiler = LoadLibraryW(L"d3dcompiler_47.dll");
-    const auto create = d3d11 ? reinterpret_cast<PFN_D3D11_CREATE_DEVICE>(GetProcAddress(d3d11, "D3D11CreateDevice")) : nullptr;
-    const auto compile = compiler ? reinterpret_cast<decltype(&D3DCompile)>(GetProcAddress(compiler, "D3DCompile")) : nullptr;
+    // A frame per composition of the desktop, as a swap chain presenting with a sync interval of one would.
+    using DwmFlushFunction = HRESULT(WINAPI*)();
+    const HMODULE dwm = LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    const auto dwm_flush = dwm ? reinterpret_cast<DwmFlushFunction>(GetProcAddress(dwm, "DwmFlush")) : nullptr;
 
-    ID3D11Device* device{};
-    ID3D11DeviceContext* context{};
-    IDXGIFactory2* factory{};
-    IDXGISwapChain1* chain{};
-    ID3D11RenderTargetView* target{};
-    ID3D11VertexShader* vs{};
-    ID3D11PixelShader* ps{};
-    ID3D11Buffer* view{};
-    bool ok = false;
-    do
+    const float lit = lit_at();
+    // (the command line straight from Windows: the engine has not parsed it yet)
+    const bool captures = strstr(GetCommandLineA(), "-splash_capture") != nullptr;
+    const float capture_at[] = { 0.45f, 0.9f, lit - 0.05f, lit + 0.1f, lit + 1.0f };
+    u32 captured = 0;
+    const auto started = std::chrono::steady_clock::now();
+    auto idled = started;
+    while (!should_exit.load(std::memory_order_acquire))
     {
-        if (!create || !compile)
-            break;
-        const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0 };
-        // The game's renderer (Direct3D 11 or 12) does not exist yet: the splash has a small device of its own. Any
-        // GPU with Direct3D 12 drivers runs Direct3D 11 too; without a usable GPU Windows' software rasterizer (WARP).
-        if (FAILED(create(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
-                UINT(std::size(levels)), D3D11_SDK_VERSION, &device, nullptr, &context)) &&
-            FAILED(create(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
-                UINT(std::size(levels)), D3D11_SDK_VERSION, &device, nullptr, &context)))
-            break;
+        const auto now = std::chrono::steady_clock::now();
+        const float t = std::chrono::duration<float>(now - started).count();
+        canvas.trace(t);
+        canvas.show(brightness(t, lit));
+        if (captures && captured < std::size(capture_at) && t >= capture_at[captured])
+            canvas.capture(capture_at[captured++]);
+        if (!dwm_flush || FAILED(dwm_flush()))
+            std::this_thread::sleep_until(now + std::chrono::microseconds(16667));
+        if (now - idled >= std::chrono::milliseconds(30))
         {
-            IDXGIDevice* dxgi{};
-            IDXGIAdapter* adapter{};
-            const bool got = SUCCEEDED(device->QueryInterface(IID_PPV_ARGS(&dxgi))) &&
-                SUCCEEDED(dxgi->GetAdapter(&adapter)) && SUCCEEDED(adapter->GetParent(IID_PPV_ARGS(&factory)));
-            release(adapter);
-            release(dxgi);
-            if (!got)
-                break;
+            idle();
+            idled = now;
         }
-        DXGI_SWAP_CHAIN_DESC1 desc{};
-        desc.Width = width;
-        desc.Height = height;
-        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-        desc.SampleDesc.Count = 1;
-        desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-        desc.BufferCount = 2;
-        desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-        if (FAILED(factory->CreateSwapChainForHwnd(device, hwnd, &desc, nullptr, nullptr, &chain)))
-            break;
-        factory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
-        {
-            ID3D11Texture2D* back{};
-            if (SUCCEEDED(chain->GetBuffer(0, IID_PPV_ARGS(&back))))
-                device->CreateRenderTargetView(back, nullptr, &target);
-            release(back);
-            if (!target)
-                break;
-        }
-        const std::string source = shader_source();
-        ID3DBlob* vs_code{};
-        ID3DBlob* ps_code{};
-        ID3DBlob* errors{};
-        const bool built =
-            SUCCEEDED(compile(source.data(), source.size(), "grizzly_splash", nullptr, nullptr, "vs_main", "vs_4_0",
-                D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vs_code, &errors)) &&
-            SUCCEEDED(compile(source.data(), source.size(), "grizzly_splash", nullptr, nullptr, "ps_main", "ps_4_0",
-                D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &ps_code, &errors));
-        if (!built && errors)
-            OutputDebugStringA(static_cast<pcstr>(errors->GetBufferPointer()));
-        if (built)
-        {
-            device->CreateVertexShader(vs_code->GetBufferPointer(), vs_code->GetBufferSize(), nullptr, &vs);
-            device->CreatePixelShader(ps_code->GetBufferPointer(), ps_code->GetBufferSize(), nullptr, &ps);
-        }
-        release(vs_code);
-        release(ps_code);
-        release(errors);
-        if (!vs || !ps)
-            break;
-        D3D11_BUFFER_DESC cb{};
-        cb.ByteWidth = 16;
-        cb.Usage = D3D11_USAGE_DYNAMIC;
-        cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-        cb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-        if (FAILED(device->CreateBuffer(&cb, nullptr, &view)))
-            break;
-        ok = true;
-    } while (false);
-
-    if (ok)
-    {
-        const float lit = lit_at();
-        // (the command line straight from Windows: the engine has not parsed it yet)
-        const bool captures = strstr(GetCommandLineA(), "-splash_capture") != nullptr;
-        const float capture_at[] = { 0.45f, 0.9f, lit - 0.05f, lit + 0.1f, lit + 1.0f };
-        u32 captured = 0;
-        const auto started = std::chrono::steady_clock::now();
-        auto idled = started;
-        const D3D11_VIEWPORT viewport{ 0.f, 0.f, float(width), float(height), 0.f, 1.f };
-        while (!should_exit.load(std::memory_order_acquire))
-        {
-            const auto now = std::chrono::steady_clock::now();
-            const float t = std::chrono::duration<float>(now - started).count();
-            D3D11_MAPPED_SUBRESOURCE mapped{};
-            if (SUCCEEDED(context->Map(view, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
-            {
-                const float values[4] = { float(width), float(height), t, brightness(t, lit) };
-                CopyMemory(mapped.pData, values, sizeof(values));
-                context->Unmap(view, 0);
-            }
-            context->OMSetRenderTargets(1, &target, nullptr);
-            context->RSSetViewports(1, &viewport);
-            context->IASetInputLayout(nullptr);
-            context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            context->VSSetShader(vs, nullptr, 0);
-            context->PSSetShader(ps, nullptr, 0);
-            context->PSSetConstantBuffers(0, 1, &view);
-            context->Draw(3, 0);
-            if (captures && captured < std::size(capture_at) && t >= capture_at[captured])
-                capture(device, context, chain, capture_at[captured++]);
-            chain->Present(1, 0);
-            if (now - idled >= std::chrono::milliseconds(30))
-            {
-                idle();
-                idled = now;
-            }
-            // (Once lit, a breath at a few frames a second is all it shows: the loading behind gets the machine.)
-            if (t > lit + 0.6f)
-                std::this_thread::sleep_for(std::chrono::milliseconds(30));
-        }
+        // (Once lit, a breath at a few frames a second is all it shows: the loading behind gets the machine.)
+        if (t > lit + 0.6f)
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
     }
-
-    if (context)
-        context->ClearState();
-    release(view);
-    release(ps);
-    release(vs);
-    release(target);
-    release(chain);
-    release(factory);
-    release(context);
-    release(device);
-    if (compiler)
-        FreeLibrary(compiler);
-    if (d3d11)
-        FreeLibrary(d3d11);
-    return ok;
+    if (dwm)
+        FreeLibrary(dwm);
+    return true;
 }
 #endif
 } // namespace
@@ -411,7 +335,7 @@ void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit,
 {
     ZoneScopedN("Grizzly splash");
 #ifdef XR_PLATFORM_WINDOWS
-    if (run_d3d11(window, should_exit, idle))
+    if (run_gdi(window, should_exit, idle))
         return;
 #endif
     draw_cpu(window);
