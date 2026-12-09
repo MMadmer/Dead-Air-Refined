@@ -8,7 +8,7 @@
 
 #include "da_vrs.h"
 
-#include "Layers/Vulkan/Backend/dx11Native.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {

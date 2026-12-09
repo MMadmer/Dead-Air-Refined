@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "xrCore/Debug/CrashReport.h"
-#include "Layers/Vulkan/Core/gvk_system.h"
 
 #include "dx11HW.h"
 
@@ -15,7 +14,6 @@
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_native_caps.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
-#include "Layers/Vulkan/Deferred/da_dstorage.h"
 
 extern ENGINE_API int g_pause_in_background;
 
@@ -24,7 +22,7 @@ namespace xray::render::RENDER_NAMESPACE
 namespace
 {
 // What the SDKs sharing the Vulkan device need of the instance: Streamline's, then XeSS's.
-void da_vk_requirements(xrvk::ExternalRequirements& out)
+void da_vk_requirements(gvk::ExternalRequirements& out)
 {
     da_streamline_vk_requirements(out);
     da_xess_vk_instance_extensions(out.instanceExtensions);
@@ -42,16 +40,16 @@ UINT xrRender_vulkan_disabled_features()
         UINT bit;
     };
     static constexpr Switch switches[] = {
-        {"-vk_no_async", xrvk::NativeFeatureAsyncCompute},
-        {"-vk_no_transfer", xrvk::NativeFeatureTransferQueue},
-        {"-vk_no_eds3", xrvk::NativeFeatureDynamicState3},
-        {"-vk_no_vertex_input", xrvk::NativeFeatureVertexInput},
-        {"-vk_no_rebar", xrvk::NativeFeatureRebar},
-        {"-vk_no_vrs", xrvk::NativeFeatureShadingRate},
-        {"-vk_no_ms", xrvk::NativeFeatureMeshShaders},
-        {"-vk_no_gpl", xrvk::NativeFeaturePipelineLibrary},
-        {"-vk_no_multidraw", xrvk::NativeFeatureMultiDraw},
-        {"-vk_no_d24", xrvk::NativeFeatureDepth24},
+        {"-vk_no_async", gvk::NativeFeatureAsyncCompute},
+        {"-vk_no_transfer", gvk::NativeFeatureTransferQueue},
+        {"-vk_no_eds3", gvk::NativeFeatureDynamicState3},
+        {"-vk_no_vertex_input", gvk::NativeFeatureVertexInput},
+        {"-vk_no_rebar", gvk::NativeFeatureRebar},
+        {"-vk_no_vrs", gvk::NativeFeatureShadingRate},
+        {"-vk_no_ms", gvk::NativeFeatureMeshShaders},
+        {"-vk_no_gpl", gvk::NativeFeaturePipelineLibrary},
+        {"-vk_no_multidraw", gvk::NativeFeatureMultiDraw},
+        {"-vk_no_d24", gvk::NativeFeatureDepth24},
     };
     UINT bits = 0;
     for (const Switch& s : switches)
@@ -108,33 +106,16 @@ void CHW::CreateD3D()
 {
     ZoneScoped;
 
-    // Driver workers can outlive device teardown and still execute runtime callbacks.
-    hDXGI = XRay::LoadModule("dxgi", true);
-    hD3D = XRay::LoadModule("d3d11", true);
-    if (!hD3D->IsLoaded() || !hDXGI->IsLoaded())
-    {
-        Valid = false;
-        return;
-    }
-
-    // Минимально поддерживаемая версия Windows => Windows Vista SP2 или Windows 7.
-    const auto createDXGIFactory = static_cast<decltype(&CreateDXGIFactory1)>(hDXGI->GetProcAddress("CreateDXGIFactory1"));
-    if (createDXGIFactory)
-        createDXGIFactory(__uuidof(gvk::Factory), (void**)(&m_pFactory));
-
-    if (m_pFactory)
-        m_pFactory->EnumAdapters1(0, &m_pAdapter);
-
-    Valid = m_pAdapter;
+    std::vector<gvk::AdapterDesc> adapters;
+    m_adapterFound = gvk::EnumerateAdapters(adapters) && !adapters.empty();
+    m_adapter = m_adapterFound ? adapters.front() : gvk::AdapterDesc{};
+    Valid = m_adapterFound;
 }
 
 void CHW::DestroyD3D()
 {
-    _SHOW_REF("refCount:m_pAdapter", m_pAdapter);
-    _RELEASE(m_pAdapter);
-
-    _SHOW_REF("refCount:m_pFactory", m_pFactory);
-    _RELEASE(m_pFactory);
+    m_adapter = {};
+    m_adapterFound = false;
 }
 
 void CHW::CreateDevice(SDL_Window* sdlWnd)
@@ -152,9 +133,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     m_DriverType = Caps.bForceGPU_REF ? gvk::DRIVER_TYPE_REFERENCE : gvk::DRIVER_TYPE_HARDWARE;
 
     // Display the name of video board
-    gvk::AdapterDesc Desc{};
-    if (FAILED(m_pAdapter->GetDesc1(&Desc)))
-        Msg("! [%s] failed to retrieve adapter description", __FUNCTION__);
+    const gvk::AdapterDesc& Desc = m_adapter;
     //  Warning: Desc.Description is wide string
     Msg("* GPU [vendor:%X]-[device:%X]: %S", Desc.VendorId, Desc.DeviceId, Desc.Description);
 
@@ -164,7 +143,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     // NVIDIA Streamline (DLSS, Reflex) is initialised before the device exists; its Vulkan side hooks
     // the instance and device the layer creates (da_streamline.cpp).
     if (ThisInstanceIsGlobal())
-        da_streamline_init(m_pAdapter);
+        da_streamline_init(Desc);
 
     // Vulkan through xrVulkan: the device comes back behind the Direct3D 11 interfaces like the DX12 one.
     // -vkdebug: validation layer (needs the Vulkan SDK), -vksync: synchronization validation as well,
@@ -181,9 +160,8 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         wchar_t pipelineCacheW[sizeof(string_path)]{};
         MultiByteToWideChar(CP_ACP, 0, pipelineCache, -1, pipelineCacheW, int(std::size(pipelineCacheW)));
 
-        xrvk::DeviceCreateInfo info;
+        gvk::DeviceCreateInfo info;
         info.adapterLuid = Desc.AdapterLuid;
-        info.adapter = m_pAdapter;
         info.validation = !!strstr(Core.Params, "-vkdebug");
         info.syncValidation = !!strstr(Core.Params, "-vksync");
         info.stats = !!strstr(Core.Params, "-vkstats");
@@ -203,7 +181,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             // AMD FSR frame generation presents and acquires on queues of its own.
             info.presentQueues = 2;
         }
-        R = xrvk::CreateDevice(info, &pDevice, &pContext, &FeatureLevel);
+        R = gvk::CreateDevice(info, &pDevice, &pContext, &FeatureLevel);
     }
 
     if (SUCCEEDED(R))
@@ -328,8 +306,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
     string256 adapterName{};
     WideCharToMultiByte(CP_ACP, 0, Desc.Description, -1, adapterName, std::size(adapterName), nullptr, nullptr);
-    LARGE_INTEGER driverVersion{};
-    m_pAdapter->CheckInterfaceSupport(__uuidof(gvk::SystemDevice), &driverVersion);
+    const LARGE_INTEGER driverVersion = Desc.DriverVersion;
     CrashReporter::SetGpuInfo(adapterName, Desc.VendorId, Desc.DeviceId,
         Desc.DedicatedVideoMemory, Desc.SharedSystemMemory, FeatureLevel, driverVersion.QuadPart);
 }
@@ -355,11 +332,6 @@ bool CHW::CreateSwapChain2(HWND hwnd)
 {
 
     ZoneScoped;
-
-    gvk::Factory* pFactory2{};
-    m_pAdapter->GetParent(__uuidof(gvk::Factory), (void**)&pFactory2);
-    if (!pFactory2)
-        return false;
 
     // Set up the presentation parameters
     gvk::SwapChainDesc1 desc{};
@@ -421,17 +393,9 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     bool flipModel = flipAllowed;
     if (flipModel)
     {
-        // Tearing support doubles as the "this is a modern DXGI" probe, and the flag is what
-        // allows an uncapped frame to reach the panel without waiting for the next refresh.
-        gvk::Factory* pFactory5{};
-        if (SUCCEEDED(pFactory2->QueryInterface(__uuidof(gvk::Factory), (void**)&pFactory5)))
-        {
-            BOOL allowTearing = FALSE;
-            if (SUCCEEDED(pFactory5->CheckFeatureSupport(
-                gvk::FEATURE_PRESENT_ALLOW_TEARING, &allowTearing, sizeof(allowTearing))))
-                m_tearingSupported = allowTearing != FALSE;
-            _RELEASE(pFactory5);
-        }
+        // Every system the game runs on (Windows 10 and later) lets an uncapped frame reach the panel at once;
+        // the swap chain still presents without tearing where the surface offers no such mode.
+        m_tearingSupported = true;
         // Three buffers: with two, a vsync'd frame slower than the refresh waits a whole refresh for the
         // buffer the display still shows. Paced on the frame latency object, so the third one never queues
         // more than the frame rate allows (present_pacing.h).
@@ -443,7 +407,7 @@ bool CHW::CreateSwapChain2(HWND hwnd)
 
     gvk::SwapChain* swapchain{};
     // A VkSwapchainKHR of the window behind gvk::SwapChain (flip semantics, three images).
-    HRESULT result = xrvk::CreateSwapChainForHwnd(pDevice, pFactory2, hwnd, &desc,
+    HRESULT result = gvk::CreateSwapChainForHwnd(pDevice, hwnd, &desc,
         fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
 
     if (FAILED(result) && flipModel)
@@ -455,11 +419,9 @@ bool CHW::CreateSwapChain2(HWND hwnd)
         desc.SwapEffect = gvk::SWAP_EFFECT_DISCARD;
         desc.BufferCount = 1;
         desc.Flags = gvk::SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
-        result = xrvk::CreateSwapChainForHwnd(pDevice, pFactory2, hwnd, &desc,
+        result = gvk::CreateSwapChainForHwnd(pDevice, hwnd, &desc,
             fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
     }
-
-    _RELEASE(pFactory2);
 
     if (FAILED(result))
         return false;
@@ -499,12 +461,10 @@ void CHW::DestroyDevice()
     RestoreWindowProc();
     ReleaseBackgroundPreviewResources();
 
-    // DirectStorage drains its queues on the device, then Streamline goes before the swap chain and
-    // the device it was given.
+    // Streamline goes before the swap chain and the device it was given.
     if (ThisInstanceIsGlobal())
     {
         da_dxc_log_stats(); // [dx12:dxc] hook
-        da_dstorage_shutdown();
         da_streamline_shutdown();
     }
 
@@ -636,7 +596,7 @@ void CHW::SavePipelines()
 {
     if (pDevice)
     {
-        xrvk::SavePipelineCache(pDevice);
+        gvk::SavePipelineCache(pDevice);
     }
 }
 
@@ -657,7 +617,7 @@ void CHW::PrewarmPipelines()
     }
     const void* data = shipped ? shipped->pointer() : nullptr;
     const size_t size = shipped ? size_t(shipped->length()) : 0;
-    xrvk::PrewarmPipelines(pDevice, data, size);
+    gvk::PrewarmPipelines(pDevice, data, size);
     if (shipped)
         FS.r_close(shipped);
 }
@@ -669,8 +629,8 @@ void CHW::Present()
     // DXGI decided here from the present rate. Frame generation paces its own presents: adaptive is vsync there.
     bool bUseVSync = psDeviceFlags.test(rsVSync);
     const bool adaptive = bUseVSync && psVSyncMode == VSyncAdaptive;
-    xrvk::SetSubmitThread(pDevice, ps_r__submit_thread != 0);
-    xrvk::SetAdaptiveVsync(m_pSwapChain, adaptive);
+    gvk::SetSubmitThread(pDevice, ps_r__submit_thread != 0);
+    gvk::SetAdaptiveVsync(m_pSwapChain, adaptive);
 
     UpdateBackgroundPreview();
 

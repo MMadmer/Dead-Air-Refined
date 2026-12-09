@@ -9,7 +9,7 @@
 #include <cstring>
 #include <new>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -1826,4 +1826,4 @@ void ReleaseStagingReferences(std::vector<Resource*>& resources)
     }
     resources.clear();
 }
-} // namespace xrvk
+} // namespace gvk::impl

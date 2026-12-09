@@ -7,7 +7,7 @@
 
 #include <chrono>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -331,4 +331,4 @@ bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage)
     }
     return budget != 0;
 }
-} // namespace xrvk
+} // namespace gvk::impl

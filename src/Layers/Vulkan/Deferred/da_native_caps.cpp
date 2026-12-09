@@ -11,7 +11,6 @@
 #include "da_dxc.h"
 #include "da_vrs.h"
 #include "da_gpu_trees.h"
-#include "da_dstorage.h"
 #include "da_rt.h"
 
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -20,7 +19,6 @@ namespace xray::render::RENDER_NAMESPACE
 {
 namespace
 {
-DaNativeProbeReader g_da_probe_reader = nullptr;
 
 // gvk::ShaderModel (0x60..0x69) as the two digits r__caps prints.
 u32 da_shader_model_digits(u32 model) { return model >= 0x60 ? 60 + (model - 0x60) : 50; }
@@ -42,7 +40,6 @@ void da_native_caps_hook(UpscalerCaps& caps)
     caps.vrs = da_vrs_supported();
     caps.dxc = da_dxc_active();
     caps.gd = da_gpu_trees_live();
-    caps.dstorage = da_dstorage_available();
 }
 
 const struct da_native_caps_registrar
@@ -92,14 +89,13 @@ u32 da_native_disabled_features()
     return disabled;
 }
 
-void da_native_caps_register_probe_reader(DaNativeProbeReader reader) { g_da_probe_reader = reader; }
 
 void da_native_caps_on_device(gvk::Device* device)
 {
     CHWNativeCaps caps{};
     // The Vulkan device in the Direct3D 12 terms the render code reads: attachment and pipeline rates are
     // VRS tier 2, VK_EXT_mesh_shader is mesh tier 1.0, ray queries are DXR 1.1 (inline only).
-    if (const xrvk::NativeCaps* native = device ? xrvk::GetNativeCaps(device) : nullptr)
+    if (const gvk::NativeCaps* native = device ? gvk::GetNativeCaps(device) : nullptr)
     {
         caps.raytracingTier = native->rayQuery ? 11 : 0;
         caps.vrsTier = native->shadingRate ? 2 : 0;

@@ -22,7 +22,7 @@
 #include <thread>
 #include <unordered_set>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -784,4 +784,4 @@ void PipelineCache::PrewarmOne(u64 key)
             ref.object->Release();
     }
 }
-} // namespace xrvk
+} // namespace gvk::impl

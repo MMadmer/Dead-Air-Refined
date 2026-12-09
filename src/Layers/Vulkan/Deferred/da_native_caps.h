@@ -22,9 +22,4 @@ u32 da_native_disabled_features();
 
 // Fills HW.native once the device exists (CHW::CreateDevice, both modules).
 void da_native_caps_on_device(gvk::Device* device);
-
-// R4: the adapter's tiers from the Direct3D 12 probe's cache (render-caps-d3d12.cache). The reader lives
-// with the probe (r2_test_hw.cpp) and registers itself; da_native_caps_on_device applies the masks.
-using DaNativeProbeReader = void (*)(CHWNativeCaps& caps);
-void da_native_caps_register_probe_reader(DaNativeProbeReader reader);
 } // namespace xray::render::RENDER_NAMESPACE

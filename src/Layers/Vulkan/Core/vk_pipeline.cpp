@@ -19,7 +19,7 @@
 #include <deque>
 #include <thread>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -1027,4 +1027,4 @@ VkPipeline PipelineCache::Compute(Shader* cs, const PipelineLayout* layout)
         m_count.fetch_add(1, std::memory_order_relaxed);
     return it->second;
 }
-} // namespace xrvk
+} // namespace gvk::impl

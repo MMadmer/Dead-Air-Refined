@@ -5,7 +5,7 @@
 #include "stdafx.h"
 #include "da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
-#include "Layers/Vulkan/Backend/dx11Native.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -146,7 +146,7 @@ bool da_hzb_build(CBackend& cmd)
         const Fvector4 src = k ? g.lv[k - 1] : Fvector4{-1.f, 0.f, float(w), float(h)};
         // Each level reads the one before from the same texture.
         if (k)
-            xrnative::UavBarrier(ctx, nullptr);
+            gvk::UavBarrier(ctx, nullptr);
         cmd.set_States(pass->state);
         cmd.set_CS(pass->cs);
         cmd.set_Constants(pass->constants);

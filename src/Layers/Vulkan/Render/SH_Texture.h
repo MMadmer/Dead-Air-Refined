@@ -9,7 +9,6 @@ enum class DaMediaKind;
 
 namespace xray::render::RENDER_NAMESPACE
 {
-struct DaDsTicket; // da_dstorage.cpp
 
 class ECORE_API CTexture : public xr_resource_named
 {
@@ -65,12 +64,6 @@ public:
     void Unload();
     // void Apply(u32 dwStage);
 
-    // DirectStorage (da_dstorage.h): a texture of a running upload batch that it is still writing has no
-    // surface yet. Finishes it (waits for its requests, falls back to today's path when they failed);
-    // true when it was pending.
-    bool ds_finish();
-    [[nodiscard]] bool ds_pending() const { return !!ds_ticket.load(std::memory_order_acquire); }
-
     void surface_set(gvk::Resource* surf);
     [[nodiscard]] gvk::Resource* surface_get() const;
 
@@ -107,8 +100,6 @@ public:
     {
         if (!flags.bLoaded)
             Load();
-        else if (ds_pending())
-            ds_finish();
         return reinterpret_cast<ImTextureID>(m_pSRView);
     }
 
@@ -120,8 +111,6 @@ private:
 
     void desc_enshure()
     {
-        if (ds_pending())
-            ds_finish();
         if (!desc_valid())
             desc_update();
     }
@@ -180,10 +169,6 @@ private:
     gvk::Resource* m_altSurface{ nullptr };
     gvk::ShaderResourceView* m_altAll{ nullptr };
     xr_vector<gvk::ShaderResourceView*> m_altSlices;
-
-    // The request of a pending DirectStorage load (set by a batch worker's Load, cleared by ds_finish once
-    // the surface is set).
-    std::atomic<DaDsTicket*> ds_ticket{};
 
     gvk::ShaderResourceView* m_pSRView{ nullptr };
     gvk::ShaderResourceView* srv_all{ nullptr };

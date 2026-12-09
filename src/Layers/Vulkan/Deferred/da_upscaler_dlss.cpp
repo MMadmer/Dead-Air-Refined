@@ -93,7 +93,7 @@ class dlss_upscaler final : public IUpscaler
             sl::DLSSOptions off{};
             off.mode = sl::DLSSMode::eOff;
             fn.dlssSetOptions(sl::ViewportHandle{ da_sl_viewport_id }, off);
-            xrvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
+            gvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
             if (m_evaluated)
             {
                 const sl::Result result = slFreeResources(sl::kFeatureDLSS, sl::ViewportHandle{ da_sl_viewport_id });
@@ -182,14 +182,14 @@ public:
         gvk::Context* immediate = HW.get_context(CHW::IMM_CTX_ID);
         // The layer puts the inputs into SHADER_READ_ONLY_OPTIMAL and the output into GENERAL for the
         // evaluate's compute work; Streamline gets each image with that layout.
-        xrvk::NativeImage images[6]{};
+        gvk::NativeImage images[6]{};
         gvk::Resource* const sources[6] = { frame.color, frame.depth, frame.velocity, frame.output, m_exposure, frame.reactive };
         for (u32 i = 0; i < std::size(sources); ++i)
         {
-            if (sources[i] && !xrvk::PrepareNativeImage(immediate, sources[i], i == 3, images[i]))
+            if (sources[i] && !gvk::PrepareNativeImage(immediate, sources[i], i == 3, images[i]))
                 return false;
         }
-        sl::CommandBuffer* command = xrvk::BeginNative(immediate);
+        sl::CommandBuffer* command = gvk::BeginNative(immediate);
         if (!command)
             return false;
         static bool formatsLogged = false;
@@ -226,7 +226,7 @@ public:
             inputs[inputCount++] = &tags[i];
 
         result = slEvaluateFeature(sl::kFeatureDLSS, *token, inputs, inputCount, command);
-        xrvk::EndNative(immediate);
+        gvk::EndNative(immediate);
         // The engine's cached state is invalidated by the caller (phase_upscale).
         if (result != sl::Result::eOk)
         {

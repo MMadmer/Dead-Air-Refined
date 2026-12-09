@@ -4,7 +4,7 @@
 #include "LightTrack.h"
 #include "xrEngine/IRenderable.h"
 
-#include "Layers/Vulkan/Backend/dx11Native.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -56,7 +56,7 @@ void CBackend::Invalidate()
     state = nullptr;
     ps = 0;
     vs = 0;
-    DX11_ONLY(gs = NULL);
+    gs = NULL;
     hs = 0;
     ds = 0;
     cs = 0;
@@ -165,7 +165,7 @@ void CBackend::RenderIndirect(gvk::Buffer* args, u32 offset, u32 maxCount)
         return;
     StateManager.Apply();
     constants.flush();
-    xrnative::DrawIndexedIndirectCount(HW.get_context(context_id), args, offset, maxCount);
+    gvk::DrawIndexedIndirectCount(HW.get_context(context_id), args, offset, maxCount, nullptr, 0);
 }
 
 void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
@@ -179,7 +179,7 @@ void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
     m_shadingRateBase = base;
     m_shadingRateCombiner = combiner;
     m_shadingRateImage = image;
-    xrnative::SetShadingRate(HW.get_context(context_id), base, combiner, image);
+    gvk::SetShadingRate(HW.get_context(context_id), base, image ? combiner : 0, image);
 }
 
 bool CBackend::RenderMesh(u32 x, u32 y, u32 z)
@@ -190,7 +190,7 @@ bool CBackend::RenderMesh(u32 x, u32 y, u32 z)
     StateManager.Apply();
     //  State manager may alter constants
     constants.flush();
-    return xrnative::DispatchMesh(HW.get_context(context_id), x, y, z);
+    return gvk::DispatchMesh(HW.get_context(context_id), x, y, z);
 }
 
 void CBackend::set_ClipPlanes(u32 _enable, Fplane* _planes /*=NULL */, u32 count /* =0*/)

@@ -16,7 +16,7 @@
 #include <windows.h>
 #include <vulkan/vulkan.h>
 
-namespace xrvk
+namespace gvk::impl
 {
 // clang-format off
 #define XRVK_GLOBAL_FUNCTIONS(X) \
@@ -238,4 +238,4 @@ extern Api g_vk;
 
 // Result text for logs ("VK_ERROR_DEVICE_LOST").
 const char* ResultText(VkResult result);
-} // namespace xrvk
+} // namespace gvk::impl

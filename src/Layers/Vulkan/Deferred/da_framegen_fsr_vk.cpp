@@ -3,7 +3,7 @@
 //
 // AMD FSR frame generation on Vulkan (docs/dead-air/VULKAN_RENDERER.md, 7) through the AMD FSR SDK 2.4 signed DLLs
 // (amd_fidelityfx_framegeneration_vk.dll behind the loader): FFX's frame interpolation swap chain takes the place of the layer's VkSwapchainKHR
-// (xrvk::SwapChainProvider) and presents a generated frame between every two rendered ones from its own presenter
+// (gvk::SwapChainProvider) and presents a generated frame between every two rendered ones from its own presenter
 // thread, on two graphics-family queues the device keeps for it. The frame generation context prepares from the
 // scene depth and the motion vectors on the immediate command buffer; the UI is told apart from the scene by the
 // difference between the back buffer and its hudless copy. Per frame: ffxConfigure -> PrepareV2 (here) -> the
@@ -12,7 +12,6 @@
 #include "stdafx.h"
 
 #include "da_framegen.h"
-#include "Layers/Vulkan/Core/gvk_system.h"
 #include "da_ffx_vk.h"
 
 #include <ffx_framegeneration.h>
@@ -41,16 +40,16 @@ ffxReturnCode_t fsr_fg_generate(ffxDispatchDescFrameGeneration* params, void* co
 // FFX submits to the layer's queues from its presenter thread too: under the layer's locks.
 VkResult fsr_fg_submit_graphics(uint32_t count, const VkSubmitInfo* submits, VkFence fence)
 {
-    return VkResult(xrvk::SubmitToQueue(HW.pDevice, xrvk::Queue::Graphics, count, submits, fence));
+    return VkResult(gvk::SubmitToQueue(HW.pDevice, gvk::Queue::Graphics, count, submits, fence));
 }
 
 VkResult fsr_fg_submit_compute(uint32_t count, const VkSubmitInfo* submits, VkFence fence)
 {
-    return VkResult(xrvk::SubmitToQueue(HW.pDevice, xrvk::Queue::Compute, count, submits, fence));
+    return VkResult(gvk::SubmitToQueue(HW.pDevice, gvk::Queue::Compute, count, submits, fence));
 }
 
 // An image as ffx-api describes it (the format it was made with is the one it is read as).
-FfxApiResource fsr_fg_resource(const xrvk::NativeImage& image, uint32_t state)
+FfxApiResource fsr_fg_resource(const gvk::NativeImage& image, uint32_t state)
 {
     if (!image.image)
         return {};
@@ -70,7 +69,7 @@ FfxApiResource fsr_fg_resource(const xrvk::NativeImage& image, uint32_t state)
 // chain goes (da_framegen.h). One context and one chain for the life of the provider: a resize or a vsync change
 // remakes the chain in place (SDK 2.4: the replacement create takes the existing chain), only the last Destroy
 // takes the context and then the chain with it.
-class fsr_vk_swapchain_provider final : public xrvk::SwapChainProvider
+class fsr_vk_swapchain_provider final : public gvk::SwapChainProvider
 {
     ffxContext m_context{};
     VkDevice m_device{};
@@ -114,9 +113,9 @@ public:
         VkSwapchainKHR& out = *static_cast<VkSwapchainKHR*>(swapchain);
         out = VK_NULL_HANDLE;
         const ffxFunctions* ffx = da_ffx_vk();
-        xrvk::NativeDeviceInfo device;
+        gvk::NativeDeviceInfo device;
         const PFN_vkGetDeviceProcAddr proc = da_ffx_vk_device_proc();
-        if (!ffx || !proc || !xrvk::GetNativeDevice(HW.pDevice, device, nullptr))
+        if (!ffx || !proc || !gvk::GetNativeDevice(HW.pDevice, device, nullptr))
             return VK_ERROR_INITIALIZATION_FAILED;
         m_device = static_cast<VkDevice>(device.device);
 
@@ -157,9 +156,9 @@ public:
         create.swapchain = &chain;
         create.allocator = nullptr;
         create.createInfo = info;
-        create.gameQueue = { static_cast<VkQueue>(xrvk::NativeQueue(HW.pDevice, xrvk::Queue::Graphics)),
+        create.gameQueue = { static_cast<VkQueue>(gvk::NativeQueue(HW.pDevice, gvk::Queue::Graphics)),
             device.graphicsFamily, &fsr_fg_submit_graphics };
-        create.asyncComputeQueue = { static_cast<VkQueue>(xrvk::NativeQueue(HW.pDevice, xrvk::Queue::Compute)),
+        create.asyncComputeQueue = { static_cast<VkQueue>(gvk::NativeQueue(HW.pDevice, gvk::Queue::Compute)),
             device.computeFamily, &fsr_fg_submit_compute };
         create.presentQueue = { present, device.graphicsFamily, nullptr };
         create.imageAcquireQueue = { acquire, device.graphicsFamily, nullptr };
@@ -277,7 +276,7 @@ class fsr_vk_framegen final : public IFrameGen
     string64 m_name{ "AMD FSR FG (Vulkan)" };
 
     // The swap chain learns whether to generate, what to call for it and where the UI is.
-    bool Configure(bool enabled, const xrvk::NativeImage* hudless)
+    bool Configure(bool enabled, const gvk::NativeImage* hudless)
     {
         const ffxFunctions* ffx = da_ffx_vk();
         if (!ffx || !m_context)
@@ -324,15 +323,15 @@ public:
 
     pcstr Name() const override { return m_name; }
 
-    xrvk::SwapChainProvider* Provider() override { return &g_fsr_vk_swapchain; }
+    gvk::SwapChainProvider* Provider() override { return &g_fsr_vk_swapchain; }
 
     bool Init(u32 displayW, u32 displayH, u32 generated) override
     {
         Shutdown();
         const ffxFunctions* ffx = da_ffx_vk();
         const PFN_vkGetDeviceProcAddr proc = da_ffx_vk_device_proc();
-        xrvk::NativeDeviceInfo device;
-        if (!ffx || !proc || !xrvk::GetNativeDevice(HW.pDevice, device, nullptr) || !displayW || !displayH)
+        gvk::NativeDeviceInfo device;
+        if (!ffx || !proc || !gvk::GetNativeDevice(HW.pDevice, device, nullptr) || !displayW || !displayH)
             return false;
         // FSR generates one frame per rendered one.
         if (generated != 1)
@@ -425,7 +424,7 @@ public:
         }
         // Recorded and in-flight work still references the context's resources.
         if (gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID))
-            xrvk::Flush(imm, true);
+            gvk::Flush(imm, true);
         if (ffx)
         {
             const ffxReturnCode_t code = ffx->DestroyContext(&m_context, nullptr);
@@ -464,10 +463,10 @@ public:
         // The inputs read by compute in SHADER_READ_ONLY_OPTIMAL; the hudless copy stays there until the
         // generation reads it inside Present.
         gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
-        xrvk::NativeImage depth, velocity, hudless;
-        if (!xrvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
-            !xrvk::PrepareNativeImage(imm, frame.velocity, false, velocity) ||
-            !xrvk::PrepareNativeImage(imm, frame.hudless, false, hudless))
+        gvk::NativeImage depth, velocity, hudless;
+        if (!gvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
+            !gvk::PrepareNativeImage(imm, frame.velocity, false, velocity) ||
+            !gvk::PrepareNativeImage(imm, frame.hudless, false, hudless))
         {
             Fail("an input is missing");
             return;
@@ -481,7 +480,7 @@ public:
             Fail("configure failed");
             return;
         }
-        void* command = xrvk::BeginNative(imm);
+        void* command = gvk::BeginNative(imm);
         if (!command)
         {
             Fail("no command buffer");
@@ -520,7 +519,7 @@ public:
 
         const ffxReturnCode_t code = ffx->Dispatch(&m_context, &prepare.header);
         // FSR bound its own pipelines and descriptor sets: the layer applies the engine's again.
-        xrvk::EndNative(imm);
+        gvk::EndNative(imm);
         if (code != FFX_API_RETURN_OK)
         {
             Fail("prepare failed");
@@ -539,8 +538,8 @@ IFrameGen* fsr_vk_fg_create() { return xr_new<fsr_vk_framegen>(); }
 // The runtime is there and the device kept the presenter's queues.
 bool fsr_vk_fg_supported()
 {
-    xrvk::NativeDeviceInfo device;
-    return da_ffx_vk() && xrvk::GetNativeDevice(HW.pDevice, device, nullptr) && device.presentQueueCount >= 2;
+    gvk::NativeDeviceInfo device;
+    return da_ffx_vk() && gvk::GetNativeDevice(HW.pDevice, device, nullptr) && device.presentQueueCount >= 2;
 }
 
 const da_framegen_registrar s_fsr_vk_fg{ { 1, "AMD FSR FG (Vulkan)", &fsr_vk_fg_create, &fsr_vk_fg_supported, nullptr } };

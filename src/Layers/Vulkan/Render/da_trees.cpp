@@ -2149,8 +2149,6 @@ public:
             return nullptr;
         if (!t->flags.bLoaded)
             t->Load();
-        else if (t->ds_pending())
-            t->ds_finish();
         return t->get_SRView();
     }
 

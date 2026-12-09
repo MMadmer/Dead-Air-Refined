@@ -26,7 +26,7 @@
 #include "xrEngine/Environment.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
-#include "Layers/Vulkan/Backend/dx11Native.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 #include <algorithm>
 #include <atomic>
@@ -2822,7 +2822,7 @@ void da_grass_generate(CBackend& cmd)
     const bool occlusion = (ps_r__grass_occlusion & 2) && g.group_count && da_hzb_build(cmd);
     const UINT zero[4]{};
     ctx->ClearUnorderedAccessViewUint(g.counts_b.uav, zero);
-    xrnative::UavBarrier(ctx, nullptr);
+    gvk::UavBarrier(ctx, nullptr);
     const Latch& L = g.latch;
     if (g.group_count)
         dispatch(cmd, g.s_gen, g.group_count, 1,

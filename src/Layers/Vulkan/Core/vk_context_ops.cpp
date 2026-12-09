@@ -19,7 +19,7 @@
 #include <new>
 #include <numeric>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -2558,4 +2558,4 @@ void Context::Flush()
     if (!m_deferred)
         Submit();
 }
-} // namespace xrvk
+} // namespace gvk::impl

@@ -36,7 +36,7 @@ public:
     // The swap chain this backend presents through (null = a plain one). It must stay valid until the
     // module unloads: the swap chain keeps presenting through it after the backend is deleted
     // (renderer destroy) and destroys it only with the device - a static object.
-    virtual xrvk::SwapChainProvider* Provider() = 0;
+    virtual gvk::SwapChainProvider* Provider() = 0;
     // generated = frames generated per rendered frame (1 = 2x, 2 = 3x, 3 = 4x). Called after the
     // swap chain runs through Provider(), and again after Shutdown on every renderer reset (a new
     // display size or `generated`).

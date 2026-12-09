@@ -15,7 +15,7 @@
 #include <numeric>
 #include <unordered_set>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -2576,4 +2576,4 @@ void QueryPoolSet::Free(VkQueryType type, const Slot& slot)
         }
     }
 }
-} // namespace xrvk
+} // namespace gvk::impl

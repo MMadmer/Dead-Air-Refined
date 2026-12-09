@@ -267,7 +267,7 @@ DaRtSection::DaRtSection()
     m_open = true;
     // The layer keeps the compute bindings and the targets until the section closes: reading them back here would
     // wait for its recording thread every frame.
-    xrvk::SaveComputeSection(m_context, da_rt_max_inputs + 1, da_rt_max_outputs);
+    gvk::SaveComputeSection(m_context, da_rt_max_inputs + 1, da_rt_max_outputs);
     m_context->CSSetSamplers(0, 4, g_rt_device.samplers);
     // The passes read the depth and targets the frame still has bound for output: Direct3D 11 would read such an input as
     // null (the native DX12 section never sees the rule). The outputs come back when the section closes.
@@ -277,7 +277,7 @@ DaRtSection::DaRtSection()
 DaRtSection::~DaRtSection()
 {
     if (m_open)
-        xrvk::RestoreComputeSection(m_context);
+        gvk::RestoreComputeSection(m_context);
 }
 
 bool DaRtSection::dispatch(const DaRtDispatch& d)
@@ -317,7 +317,7 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
     m_context->CSSetConstantBuffers(0, 1, &g_rt_device.constants);
     m_context->CSSetUnorderedAccessViews(0, da_rt_max_outputs, outputs, nullptr);
     m_context->CSSetShaderResources(0, da_rt_max_inputs + 1, inputs);
-    xrvk::SetComputePushConstants(m_context, &push, sizeof(push));
+    gvk::SetComputePushConstants(m_context, &push, sizeof(push));
     m_context->Dispatch(d.groups_x, d.groups_y, d.groups_z);
     return true;
 }
@@ -325,7 +325,7 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
 void DaRtSection::uav_barrier(gvk::Resource* resource)
 {
     if (m_open)
-        xrvk::UavBarrier(m_context, resource);
+        gvk::UavBarrier(m_context, resource);
 }
 
 void da_rt_device_create()

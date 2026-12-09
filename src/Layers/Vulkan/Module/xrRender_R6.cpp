@@ -18,7 +18,7 @@ namespace xray::render::RENDER_NAMESPACE
 // Id 8: scripts compare renderer ids; 6 was OpenGL, 7 is DirectX 12, anything from 4 up takes the R3+ paths.
 constexpr pcstr RENDERER_R6_MODE = "renderer_r6"; // id 8
 
-// r2_test_hw.cpp: whether the engine's adapter passes xrvk::ProbeAdapter (cached per hardware).
+// r2_test_hw.cpp: whether the engine's adapter passes gvk::ProbeAdapter (cached per hardware).
 bool xrRender_test_vulkan();
 
 class R6RendererModule final : public RendererModule

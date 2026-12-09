@@ -375,21 +375,21 @@ void CRender::Render()
             da_clusters_cull(dsgraph, da_clusters_main_view());
         }
         {
-            DX11_ONLY(dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets));
+            dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets);
             Target->phase_scene_begin();
         }
         details_job.start();
         {
-            DX11_ONLY(dx11GpuTimerScope gpu_hud(dx11GpuTimers::SceneHud));
+            dx11GpuTimerScope gpu_hud(dx11GpuTimers::SceneHud);
             dsgraph.render_hud();
         }
         dsgraph.render_graph(0);
         {
-            DX11_ONLY(dx11GpuTimerScope gpu_lods(dx11GpuTimers::SceneLods));
+            dx11GpuTimerScope gpu_lods(dx11GpuTimers::SceneLods);
             dsgraph.render_lods(true, true);
         }
         render_details();
-        DX11_ONLY(dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets));
+        dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets);
         Target->phase_scene_end();
     }
     else
@@ -401,7 +401,7 @@ void CRender::Render()
             da_clusters_cull(dsgraph, da_clusters_main_view());
         }
         {
-            DX11_ONLY(dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets));
+            dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets);
             Target->phase_scene_begin();
         }
         details_job.start();
@@ -413,7 +413,7 @@ void CRender::Render()
 
     //******* Occlusion testing of volume-limited light-sources
     {
-        DX11_ONLY(dx11GpuTimerScope gpu_occlusion(dx11GpuTimers::Occlusion));
+        dx11GpuTimerScope gpu_occlusion(dx11GpuTimers::Occlusion);
         Target->phase_occq();
     }
     LP_normal.clear();
@@ -425,7 +425,7 @@ void CRender::Render()
     demoted_shadow_guard demoted;
     {
         PIX_EVENT(DEFER_TEST_LIGHT_VIS);
-        DX11_ONLY(dx11GpuTimerScope gpu_occlusion(dx11GpuTimers::Occlusion));
+        dx11GpuTimerScope gpu_occlusion(dx11GpuTimers::Occlusion);
         light_Package& LP = Lights.package;
 
         // Keep only the most prominent shadow-map faces and demote the rest to unshadowed
@@ -566,7 +566,7 @@ void CRender::Render()
 
     if (g_pGameLevel->pHUD && g_pGameLevel->pHUD->RenderActiveItemUIQuery())
     {
-        DX11_ONLY(dx11GpuTimerScope gpu_wallmarks(dx11GpuTimers::Wallmarks));
+        dx11GpuTimerScope gpu_wallmarks(dx11GpuTimers::Wallmarks);
         Target->phase_wallmarks();
         dsgraph.render_hud_ui();
     }
@@ -575,7 +575,7 @@ void CRender::Render()
     if (Wallmarks)
     {
         PIX_EVENT(DEFER_WALLMARKS);
-        DX11_ONLY(dx11GpuTimerScope gpu_wallmarks(dx11GpuTimers::Wallmarks));
+        dx11GpuTimerScope gpu_wallmarks(dx11GpuTimers::Wallmarks);
         Target->phase_wallmarks();
         g_r = 0;
         Wallmarks->Render(); // wallmarks has priority as normal geometry
@@ -586,7 +586,7 @@ void CRender::Render()
     if (o.msaa)
     {
         PIX_EVENT(MARK_MSAA_EDGES);
-        DX11_ONLY(dx11GpuTimerScope gpu_msaa(dx11GpuTimers::MsaaEdges));
+        dx11GpuTimerScope gpu_msaa(dx11GpuTimers::MsaaEdges);
         Target->mark_msaa_edges();
     }
 
@@ -650,7 +650,7 @@ void CRender::Render()
             render_hud_shadow();
         }
         {
-            DX11_ONLY(dx11GpuTimerScope gpu_blend(dx11GpuTimers::SunBlend));
+            dx11GpuTimerScope gpu_blend(dx11GpuTimers::SunBlend);
             Target->accum_direct_blend(dsgraph.cmd_list);
         }
         // A frame without the sun's pass (a moonless night): the froxel volume still carries the player's torch.
@@ -663,7 +663,7 @@ void CRender::Render()
 
     {
         PIX_EVENT(DEFER_SELF_ILLUM);
-        DX11_ONLY(dx11GpuTimerScope gpu_emissive(dx11GpuTimers::Emissive));
+        dx11GpuTimerScope gpu_emissive(dx11GpuTimers::Emissive);
         Target->phase_accumulator(dsgraph.cmd_list);
         // Render emissive geometry, stencil - write 0x0 at pixel pos
         dsgraph.cmd_list.set_xform_project(da_jitter_project(Device.mProject));
@@ -749,15 +749,15 @@ void CRender::render_forward()
         //	Igor: we don't want to render old lods on next frame.
         dsgraph.mapLOD.clear();
         {
-            DX11_ONLY(dx11GpuTimerScope gpu_level(dx11GpuTimers::FwdLevel));
+            dx11GpuTimerScope gpu_level(dx11GpuTimers::FwdLevel);
             dsgraph.render_graph(1); // normal level, secondary priority
             dsgraph.PortalTraverser.fade_render(); // faded-portals
         }
         {
-            DX11_ONLY(dx11GpuTimerScope gpu_sorted(dx11GpuTimers::FwdSorted));
+            dx11GpuTimerScope gpu_sorted(dx11GpuTimers::FwdSorted);
             dsgraph.render_sorted(); // strict-sorted geoms
         }
-        DX11_ONLY(dx11GpuTimerScope gpu_rain(dx11GpuTimers::FwdRain));
+        dx11GpuTimerScope gpu_rain(dx11GpuTimers::FwdRain);
         g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
     }
 }

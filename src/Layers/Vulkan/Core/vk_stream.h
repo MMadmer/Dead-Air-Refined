@@ -29,7 +29,7 @@
 #include <deque>
 #include <thread>
 
-namespace xrvk
+namespace gvk::impl
 {
 class Context;
 class Device;
@@ -201,7 +201,7 @@ class FrontContext final : public gvk::Context
 {
 public:
     // The core's context, not the interface this class implements.
-    using Context = xrvk::Context;
+    using Context = impl::Context;
 
     FrontContext(Device* device, Context* target, CommandStream* stream);
     ~FrontContext();
@@ -335,4 +335,4 @@ private:
     std::vector<Resource*> m_listReadbacks;
     std::vector<Query*> m_listQueries;
 };
-} // namespace xrvk
+} // namespace gvk::impl

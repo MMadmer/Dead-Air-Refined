@@ -136,9 +136,9 @@ PFN_vkGetDeviceProcAddr da_ffx_vk_device_proc()
 {
     if (!s_device_proc)
     {
-        xrvk::NativeDeviceInfo device;
+        gvk::NativeDeviceInfo device;
         void* proc = nullptr;
-        if (!HW.pDevice || !xrvk::GetNativeDevice(HW.pDevice, device, &proc) || !proc)
+        if (!HW.pDevice || !gvk::GetNativeDevice(HW.pDevice, device, &proc) || !proc)
             return nullptr;
         s_device_proc = reinterpret_cast<PFN_vkGetDeviceProcAddr>(proc);
     }

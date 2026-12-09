@@ -9,7 +9,7 @@
 
 #include <algorithm>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -634,4 +634,4 @@ void ReleaseAccelSizeQuery(AccelSizeQuery* query)
     Defer(d, [d, pool] { g_vk.vkDestroyQueryPool(d->vk, pool, nullptr); });
     delete query;
 }
-} // namespace xrvk
+} // namespace gvk::impl

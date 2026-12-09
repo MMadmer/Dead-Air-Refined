@@ -213,7 +213,7 @@ void da_framegen_switch()
 
     // Nothing holds a back buffer view here: the target is gone and its surfaces are released.
     // A chain the provider could not make is the layer's own again: the old backend's is gone.
-    const HRESULT hr = xrvk::SetSwapChainProvider(HW.m_pSwapChain, next ? next->Provider() : nullptr) ? S_OK : E_FAIL;
+    const HRESULT hr = gvk::SetSwapChainProvider(HW.m_pSwapChain, next ? next->Provider() : nullptr) ? S_OK : E_FAIL;
     const bool refused = false;
     if (FAILED(hr))
     {

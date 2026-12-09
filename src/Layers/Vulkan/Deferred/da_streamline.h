@@ -19,11 +19,11 @@ namespace xray::render::RENDER_NAMESPACE
 
 // Verifies and loads sl.interposer.dll next to the executable and runs slInit for this adapter.
 // Before the device exists. -no_streamline skips it.
-void da_streamline_init(gvk::Adapter* adapter);
-// xrvk::DeviceCreateInfo hooks (manual hooking): what DLSS needs the instance and the device to have, asked
+void da_streamline_init(const gvk::AdapterDesc& desc);
+// gvk::DeviceCreateInfo hooks (manual hooking): what DLSS needs the instance and the device to have, asked
 // before either exists, then slSetVulkanInfo on the native objects.
-void da_streamline_vk_requirements(xrvk::ExternalRequirements& out);
-void da_streamline_vk_device_created(const xrvk::NativeDeviceInfo& device);
+void da_streamline_vk_requirements(gvk::ExternalRequirements& out);
+void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device);
 // Streamline's entry points (the interposer's exports) for the calls it has to see: the swap chain's
 // (every present) and image creation (the formats of the images it is handed). Null without Streamline.
 void* da_streamline_vk_device_proc(const char* name);

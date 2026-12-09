@@ -7,10 +7,6 @@
 
 #include "gvk_vertex.h"
 
-struct IDXGIAdapter1;
-struct IDXGIFactory5;
-struct IDXGIOutput;
-
 namespace gvk
 {
 class DeviceChild;
@@ -44,10 +40,7 @@ class Device;
 class SwapChain;
 class ClassLinkage;
 class ClassInstance;
-
-using Adapter = ::IDXGIAdapter1;
-using Factory = ::IDXGIFactory5;
-using Output = ::IDXGIOutput;
+class Output;
 
 // The root of the core's objects: a count of references kept in the object; the last Release destroys it.
 class Object
@@ -416,7 +409,6 @@ public:
     virtual HRESULT GetDesc(gvk::SwapChainDesc* pDesc) = 0;
     virtual HRESULT ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, gvk::Format NewFormat, UINT SwapChainFlags) = 0;
     virtual HRESULT ResizeTarget(const gvk::ModeDesc* pNewTargetParameters) = 0;
-    virtual HRESULT GetContainingOutput(gvk::Output** ppOutput) = 0;
     virtual HRESULT GetDesc1(gvk::SwapChainDesc1* pDesc) = 0;
     // A buffer of the chain (0: the current back buffer), with a reference added.
     virtual HRESULT GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;

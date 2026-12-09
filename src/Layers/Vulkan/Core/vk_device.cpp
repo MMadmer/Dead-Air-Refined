@@ -6,7 +6,6 @@
 #include "vk_layer.h"
 
 #include <algorithm>
-#include "gvk_system.h"
 #include <array>
 #include <bit>
 #include <chrono>
@@ -16,7 +15,7 @@
 #include <cstring>
 #include <new>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -1163,11 +1162,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     createInfo = info;
     disabledFeatures = info.disabledFeatures;
     stats = info.stats;
-    if (info.adapter)
-    {
-        adapter = info.adapter;
-        adapter->AddRef();
-    }
     {
         std::lock_guard lock(g_devicesLock);
         g_devices.push_back({this, false, 0});
@@ -2124,9 +2118,6 @@ void Device::Shutdown()
     if (instance)
         g_vk.vkDestroyInstance(instance, nullptr);
     instance = VK_NULL_HANDLE;
-    if (adapter)
-        adapter->Release();
-    adapter = nullptr;
     std::lock_guard lock(g_devicesLock);
     for (size_t i = 0; i < g_devices.size(); ++i)
     {
@@ -2419,4 +2410,4 @@ void Flush(gvk::Context* immediate, bool wait)
         Log("! Flush failed");
     }
 }
-} // namespace xrvk
+} // namespace gvk::impl

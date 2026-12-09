@@ -12,10 +12,9 @@
 #include "vk_layer.h"
 
 #include <algorithm>
-#include "gvk_system.h"
 #include <cstring>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -57,7 +56,7 @@ VkFormat UnormOf(VkFormat format)
 }
 } // namespace
 
-HRESULT SwapChain::Create(Device* device, gvk::Factory* factory, HWND hwnd, const gvk::SwapChainDesc1& desc,
+HRESULT SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc,
     const gvk::SwapChainFullscreenDesc* fullscreen, SwapChain** out)
 {
     *out = nullptr;
@@ -66,9 +65,6 @@ HRESULT SwapChain::Create(Device* device, gvk::Factory* factory, HWND hwnd, cons
         return E_OUTOFMEMORY;
     chain->m_device = device;
     device->AddRef();
-    chain->m_factory = factory;
-    if (factory)
-        factory->AddRef();
     chain->m_hwnd = hwnd;
     chain->m_desc = desc;
     // Only the first buffer is ever rendered into; the rest is the layer's business.
@@ -458,8 +454,6 @@ ULONG SwapChain::Release()
         if (m_surface)
             g_vk.vkDestroySurfaceKHR(dev->instance, m_surface, nullptr);
     }
-    if (m_factory)
-        m_factory->Release();
     if (dev)
         dev->Release();
     delete this;
@@ -746,30 +740,6 @@ HRESULT SwapChain::ResizeTarget(const gvk::ModeDesc* params)
     return S_OK;
 }
 
-HRESULT SwapChain::GetContainingOutput(gvk::Output** output)
-{
-    if (!output)
-        return E_INVALIDARG;
-    *output = nullptr;
-    gvk::Adapter* adapter = m_device ? m_device->adapter : nullptr;
-    if (!adapter)
-        return gvk::ERR_NOT_FOUND;
-    // The output whose desktop holds most of the window.
-    const HMONITOR monitor = MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST);
-    gvk::Output* candidate = nullptr;
-    for (UINT i = 0; SUCCEEDED(adapter->EnumOutputs(i, &candidate)); ++i)
-    {
-        gvk::OutputDesc desc{};
-        if (SUCCEEDED(candidate->GetDesc(&desc)) && desc.Monitor == monitor)
-        {
-            *output = candidate;
-            return S_OK;
-        }
-        candidate->Release();
-    }
-    return adapter->EnumOutputs(0, output);
-}
-
 // ================================================================================================
 // Public API
 // ================================================================================================
@@ -861,7 +831,7 @@ bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive)
     return s->m_relaxedSupported;
 }
 
-HRESULT CreateSwapChainForHwnd(gvk::Device* device, gvk::Factory* factory, HWND hwnd, const gvk::SwapChainDesc1* desc,
+HRESULT CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
     const gvk::SwapChainFullscreenDesc* fullscreen, gvk::SwapChain** swapChain)
 {
     if (swapChain)
@@ -869,10 +839,10 @@ HRESULT CreateSwapChainForHwnd(gvk::Device* device, gvk::Factory* factory, HWND 
     if (!device || !hwnd || !desc || !swapChain || !IsLayerDevice(device))
         return E_INVALIDARG;
     SwapChain* chain = nullptr;
-    const HRESULT hr = SwapChain::Create(Device::From(device), factory, hwnd, *desc, fullscreen, &chain);
+    const HRESULT hr = SwapChain::Create(Device::From(device), hwnd, *desc, fullscreen, &chain);
     if (FAILED(hr))
         return hr;
     *swapChain = chain;
     return S_OK;
 }
-} // namespace xrvk
+} // namespace gvk::impl

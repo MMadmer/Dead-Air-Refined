@@ -41,7 +41,6 @@ target_link_libraries(xrRenderPC_R6
     xrVulkanCore
     xrVulkanShader
     xrVulkanImage
-    dxguid
     dwmapi
     gdi32
 )

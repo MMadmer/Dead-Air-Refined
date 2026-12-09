@@ -615,8 +615,6 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 {
     if (!t)
         return nullptr;
-    if (t->ds_pending())
-        t->ds_finish();
     return t->get_SRView();
 }
 

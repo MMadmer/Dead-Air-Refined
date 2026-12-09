@@ -12,7 +12,7 @@
 #include "Common/LevelStructure.hpp"
 #include "xrCore/stream_reader.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
-#include "Layers/Vulkan/Backend/dx11Native.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCore/FMesh.hpp"
 
 #include <atomic>
@@ -824,7 +824,7 @@ void update(gvk::Context* ctx, gvk::Buffer* buf, u32 offset, const void* data, u
 
 void barrier(gvk::Context* ctx)
 {
-    xrnative::UavBarrier(ctx, nullptr);
+    gvk::UavBarrier(ctx, nullptr);
 }
 
 // The view's frustum planes from its view-projection (rows as X-Ray multiplies: a point times the matrix), inside

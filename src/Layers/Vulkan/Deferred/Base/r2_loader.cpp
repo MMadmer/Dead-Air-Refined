@@ -42,7 +42,7 @@
 #include "Layers/Vulkan/Deferred/da_offload.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
-#include "Layers/Vulkan/Deferred/da_dstorage.h" // [dx12:ds] hook
+#include "Layers/Vulkan/Deferred/da_texload.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -427,8 +427,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
 
     R_ASSERT2(base_fs, "Could not load geometry. File not found.");
     Resources->Evict();
-    const DaGeometryTimer da_geometry_timer(alternative); // [dx12:ds] hook
-    if (da_dstorage_load_buffers(*this, base_fs, alternative)) return; // [dx12:ds] hook
+    const DaGeometryTimer da_geometry_timer(alternative);
     // Vertex buffers
     {
         ZoneScopedN("Load VBs");

@@ -13,7 +13,7 @@
 
 #include <algorithm>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -332,4 +332,4 @@ std::string MissingAbilities(Device* device, u64 abilities)
     need(gs::AbilityInterlock, f.interlock, "FragmentShaderInterlock");
     return missing;
 }
-} // namespace xrvk
+} // namespace gvk::impl

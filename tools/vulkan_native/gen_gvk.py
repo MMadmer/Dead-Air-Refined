@@ -655,16 +655,14 @@ INTERFACES = [
       "GetDeviceRemovedReason"], []),
     ("SwapChain", "Object", ["IDXGISwapChain", "IDXGISwapChain1"],
      ["Present", "SetFullscreenState", "GetFullscreenState", "GetDesc", "ResizeBuffers", "ResizeTarget",
-      "GetContainingOutput", "GetDesc1"],
+      "GetDesc1"],
      ["// A buffer of the chain (0: the current back buffer), with a reference added.",
       "virtual HRESULT GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;"]),
 ]
 # Interfaces the renderer names in signatures without calling a method of theirs.
-OPAQUE = ["ClassLinkage", "ClassInstance"]
-# The system's display objects: declared, not defined, until adapter enumeration is the project's own.
-SYSTEM_OBJECTS = [("Adapter", "IDXGIAdapter1"), ("Factory", "IDXGIFactory5"), ("Output", "IDXGIOutput")]
+OPAQUE = ["ClassLinkage", "ClassInstance", "Output"]
 SDK_INTERFACE_NAMES = {"ID3D11ClassLinkage": "ClassLinkage", "ID3D11ClassInstance": "ClassInstance",
-                       "IDXGIAdapter": "Adapter", "IDXGIOutput": "Output", "IDXGISurface": "Texture2D"}
+                       "IDXGIOutput": "Output", "IDXGISurface": "Texture2D"}
 
 
 def interface_name(sdk_name):
@@ -702,10 +700,8 @@ def write_interfaces(model):
 
     lines = HEADER + ["//", "// The object interfaces of the core: each with the methods the renderer calls.",
                       "// Written by tools/vulkan_native/gen_gvk.py; signatures and orders are the Windows SDK's.",
-                      "#pragma once", "", '#include "gvk_vertex.h"', "",
-                      "struct " + ";\nstruct ".join(sdk for _, sdk in SYSTEM_OBJECTS) + ";", "", "namespace gvk", "{"]
+                      "#pragma once", "", '#include "gvk_vertex.h"', "", "namespace gvk", "{"]
     lines += ["class %s;" % name for name, *_ in INTERFACES] + ["class %s;" % n for n in OPAQUE] + [""]
-    lines += ["using %s = ::%s;" % pair for pair in SYSTEM_OBJECTS] + [""]
     lines += ["// The root of the core's objects: a count of references kept in the object; the last Release destroys it.",
               "class Object", "{", "public:", "    virtual ULONG AddRef() = 0;", "    virtual ULONG Release() = 0;", "",
               "protected:", "    ~Object() = default;", "};", ""]

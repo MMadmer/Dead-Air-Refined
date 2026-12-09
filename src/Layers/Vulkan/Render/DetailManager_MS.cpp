@@ -15,14 +15,13 @@
 #include "stdafx.h"
 
 #include "DetailManager.h"
-#include "Layers/Vulkan/Core/gvk_system.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_offload.h"
 
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_wind_history.h"
 #include "Layers/Vulkan/Backend/dx11GpuTimers.h"
-#include "Layers/Vulkan/Backend/dx11Native.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 #include "xrCore/ProductVersion.h"
 
@@ -181,12 +180,10 @@ constexpr u32 kVerdictVersion = 1;
 u32 VerdictSignature()
 {
     u32 signature = crc32(&kVerdictVersion, sizeof(kVerdictVersion));
-    if (HW.m_pAdapter)
+    if (HW.m_adapterFound)
     {
-        gvk::AdapterDesc description{};
-        LARGE_INTEGER driver{};
+        const gvk::AdapterDesc& description = HW.m_adapter;
         // The stable fields only: AdapterLuid changes on every boot.
-        if (SUCCEEDED(HW.m_pAdapter->GetDesc1(&description)))
         {
             const u32 ids[] = {description.VendorId, description.DeviceId, description.SubSysId, description.Revision};
             const size_t name = wcsnlen(description.Description, std::size(description.Description));
@@ -194,8 +191,7 @@ u32 VerdictSignature()
             signature = crc32(description.Description, u32(name * sizeof(wchar_t)), signature);
             signature = crc32(&description.DedicatedVideoMemory, sizeof(description.DedicatedVideoMemory), signature);
         }
-        HW.m_pAdapter->CheckInterfaceSupport(__uuidof(gvk::SystemDevice), &driver);
-        signature = crc32(&driver, sizeof(driver), signature);
+        signature = crc32(&description.DriverVersion, sizeof(description.DriverVersion), signature);
     }
     wchar_t path[MAX_PATH]{};
     const UINT length = GetSystemDirectoryW(path, MAX_PATH);
@@ -588,7 +584,7 @@ void CDetailManager::ms_Load()
 
     // Pool: from the adapter's memory budget (mesh.md 3.2).
     UINT64 budget = 0, usage = 0;
-    xrnative::QueryVideoMemory(HW.pDevice, budget, usage);
+    gvk::QueryVideoMemory(HW.pDevice, budget, usage);
     constexpr UINT64 GB = 1ull << 30;
     const u32 pool_mb = budget && budget <= 4 * GB ? 24 : budget && budget <= 8 * GB ? 48 : 96;
     m->pool_units = pool_mb * (1u << 20) / (kUnitRows * kRowBytes);
@@ -651,7 +647,7 @@ void CDetailManager::ms_Load()
         desc.Usage = gvk::USAGE_STAGING;
         desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
         ok = SUCCEEDED(device->CreateBuffer(&desc, nullptr, &m->ring));
-        m->ring_cpu = ok ? static_cast<u8*>(xrvk::PersistentData(m->ring)) : nullptr;
+        m->ring_cpu = ok ? static_cast<u8*>(gvk::PersistentData(m->ring)) : nullptr;
         ok = ok && m->ring_cpu;
     }
     m_mesh = m;

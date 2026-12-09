@@ -54,8 +54,8 @@ bool da_sl_constants(const StreamlineCamera& camera);
 // resource with its current state on the DX12 module.
 sl::Resource da_sl_texture(gvk::Resource* resource, u32 d3d12State);
 // A texture of the Vulkan module as Streamline takes it: image, memory, view and the layout the layer put
-// it into for the evaluate (xrvk::PrepareNativeImage).
-sl::Resource da_sl_texture(const xrvk::NativeImage& image);
+// it into for the evaluate (gvk::PrepareNativeImage).
+sl::Resource da_sl_texture(const gvk::NativeImage& image);
 
 // Logs a failed call once per call site and result.
 void da_sl_report(pcstr what, sl::Result result);

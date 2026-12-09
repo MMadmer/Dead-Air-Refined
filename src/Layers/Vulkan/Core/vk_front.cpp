@@ -7,7 +7,7 @@
 
 #include <cstring>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -849,4 +849,4 @@ ContextRef ResolveContext(gvk::Context* context)
     out.direct = direct;
     return out;
 }
-} // namespace xrvk
+} // namespace gvk::impl

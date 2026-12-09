@@ -27,6 +27,7 @@ target_sources(xrVulkanCore PRIVATE
     vk_swapchain.cpp
     vk_native.cpp
     vk_raytracing.cpp
+    vk_system.cpp
     ../../xrRender/present_pacing.h
     ../../xrRender/submit_fifo.h
 )
@@ -44,8 +45,7 @@ target_compile_definitions(xrVulkanCore PRIVATE NOMINMAX)
 target_link_libraries(xrVulkanCore
     PUBLIC
     xrVulkanShader
-    dxguid
-    dxgi
+    setupapi
 )
 
 set_target_properties(xrVulkanCore PROPERTIES

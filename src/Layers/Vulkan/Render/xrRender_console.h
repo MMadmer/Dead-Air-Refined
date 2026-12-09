@@ -243,9 +243,6 @@ extern ECORE_API float ps_r__offload_recall; // seconds a path left stays rememb
 extern ECORE_API float ps_r__offload_smooth; // seconds of the timings' smoothing
 extern ECORE_API float ps_r__offload_warmup; // seconds of a level (or of a return to auto) not measured
 // [dx12:offload] end variables
-// [dx12:ds] begin variables
-// DirectStorage loads the textures wherever its runtime is up (-no_dstorage keeps it off).
-// [dx12:ds] end variables
 // [dx12:rt] begin variables
 // The RTX category of the Video tab: never written by a preset.
 extern ECORE_API int ps_r__rt_reflections;
@@ -515,5 +512,4 @@ extern void xrRender_sync_preset_derived();
 extern void xrRender_apply_preset();
 // r__aa -> the runtime switches of the passes (r2_fxaa, r__smaa, r__taa).
 extern void xrRender_apply_aa();
-extern BOOL xrRender_test_hw();
 } // namespace xray::render::RENDER_NAMESPACE

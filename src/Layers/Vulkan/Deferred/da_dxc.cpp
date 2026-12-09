@@ -447,7 +447,7 @@ void da_dxc_init(gvk::Device* device)
 {
     g_dxc = DaDxcSetup{};
     const CHWNativeCaps& native = HW.native;
-    const xrvk::NativeCaps* caps = device ? xrvk::GetNativeCaps(device) : nullptr;
+    const gvk::NativeCaps* caps = device ? gvk::GetNativeCaps(device) : nullptr;
     const u32 compiler_model = da_dxc_compiler_model();
     if (!compiler_model)
         Msg("! [dxc] no usable shader compiler - the Vulkan renderer cannot build shaders");

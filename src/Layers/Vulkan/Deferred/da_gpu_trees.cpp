@@ -37,7 +37,7 @@
 #include "Layers/Vulkan/Render/r__dsgraph_types.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Backend/dx11GpuTimers.h"
-#include "Layers/Vulkan/Backend/dx11Native.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 #include "gvk_shader.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
@@ -1945,7 +1945,7 @@ void da_gpu_trees_view_render(R_dsgraph_structure& graph)
         context->UpdateSubresource(ctx.list, 0, &box, view.data.data(), 0, 0);
         const UINT zero[4]{};
         context->ClearUnorderedAccessViewUint(ctx.counts_uav, zero);
-        xrnative::UavBarrier(context, nullptr);
+        gvk::UavBarrier(context, nullptr);
 
         const bool node_list = (view.flags & kFlagNodeList) != 0;
         float volume[5]{}, distance[5]{};

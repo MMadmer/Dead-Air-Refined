@@ -9,7 +9,6 @@
 #include "stdafx.h"
 
 #include "da_streamline_sl.h"
-#include "Layers/Vulkan/Core/gvk_system.h"
 #include "da_upscaler.h"
 #include "xrCore/ProductVersion.h"
 
@@ -335,11 +334,8 @@ const struct sl_caps_registrar
 
 // ---- lifetime -------------------------------------------------------------------------------
 
-void da_streamline_init(gvk::Adapter* adapter)
+void da_streamline_init(const gvk::AdapterDesc& desc)
 {
-    gvk::AdapterDesc desc{};
-    if (!adapter || FAILED(adapter->GetDesc1(&desc)))
-        return;
     g_sl.luid = desc.AdapterLuid;
     g_sl.hags = query_hags(desc.AdapterLuid);
     if (g_sl.initialised)
@@ -389,7 +385,7 @@ void da_streamline_init(gvk::Adapter* adapter)
 }
 
 
-void da_streamline_vk_requirements(xrvk::ExternalRequirements& out)
+void da_streamline_vk_requirements(gvk::ExternalRequirements& out)
 {
     if (!g_sl.initialised)
         return;
@@ -426,7 +422,7 @@ void da_streamline_vk_requirements(xrvk::ExternalRequirements& out)
     }
 }
 
-void da_streamline_vk_device_created(const xrvk::NativeDeviceInfo& device)
+void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device)
 {
     if (!g_sl.initialised)
         return;
@@ -461,7 +457,7 @@ void da_streamline_shutdown()
     if (!g_sl.initialised)
         return;
     if (g_sl.device)
-        xrvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
+        gvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
     const sl::Result result = slShutdown();
     if (result != sl::Result::eOk)
         Msg("! [Streamline] slShutdown failed (%s)", sl_result_text(result));
@@ -520,9 +516,9 @@ void da_streamline_frame_marker(IRender::FrameMarker marker)
     case Marker::PresentStart:
         // The latency markers name the frame by its token: the present carries the same id.
         if (g_sl.reflex && g_sl.token && HW.m_pSwapChain)
-            xrvk::SetNextPresentId(HW.m_pSwapChain, u64(uint32_t(*g_sl.token)));
+            gvk::SetNextPresentId(HW.m_pSwapChain, u64(uint32_t(*g_sl.token)));
         if (g_sl.pcl && g_sl.token && HW.m_pSwapChain)
-            xrvk::SetPresentMarker(HW.m_pSwapChain, sl_present_marker, g_sl.token);
+            gvk::SetPresentMarker(HW.m_pSwapChain, sl_present_marker, g_sl.token);
         break;
     case Marker::PresentEnd:
         break;
@@ -635,7 +631,7 @@ sl::Resource da_sl_texture(gvk::Resource* resource, u32 d3d12State)
     return texture;
 }
 
-sl::Resource da_sl_texture(const xrvk::NativeImage& image)
+sl::Resource da_sl_texture(const gvk::NativeImage& image)
 {
     sl::Resource texture(sl::ResourceType::eTex2d, image.image, image.memory, image.view, image.layout);
     texture.width = image.width;

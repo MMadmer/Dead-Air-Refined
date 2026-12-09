@@ -7,9 +7,8 @@
 #include "xrEngine/xrTheora_Surface.h"
 #include "xrEngine/da_media.h"
 
-#include <mutex>
 #include "StateManager/dx11ShaderResourceStateCache.h"
-#include "Layers/Vulkan/Deferred/da_dstorage.h"
+#include "Layers/Vulkan/Deferred/da_texload.h"
 
 #define PRIORITY_HIGH 12
 #define PRIORITY_NORMAL 8
@@ -21,14 +20,6 @@ namespace
 {
 std::atomic<u32> textureSliceEpoch{ 1 };
 std::atomic<u32> liveTextures{ 0 };
-
-// Serialises finishing pending DirectStorage textures (the batch's last worker against a thread that
-// needs one of them first).
-std::mutex& ds_finish_lock()
-{
-    static std::mutex lock;
-    return lock;
-}
 }
 
 u32 da_texload_live_textures() { return liveTextures.load(std::memory_order_relaxed); }
@@ -234,8 +225,6 @@ gvk::Resource* CTexture::surface_get() const
     // Direct surface consumers need the same lazy residency guarantee as shader binding.
     if (!flags.bLoaded && Device.b_is_Ready)
         const_cast<CTexture*>(this)->Load();
-    else if (ds_pending())
-        const_cast<CTexture*>(this)->ds_finish();
 
     if (pSurface)
         pSurface->AddRef();
@@ -260,33 +249,10 @@ void CTexture::apply_load(CBackend& cmd_list, u32 dwStage)
 {
     if (!flags.bLoaded)
         Load();
-    else if (!ds_finish())
+    else
         PostLoad();
     bind(cmd_list, dwStage);
 };
-
-bool CTexture::ds_finish()
-{
-    if (!ds_pending())
-        return false;
-    std::lock_guard guard(ds_finish_lock());
-    DaDsTicket* ticket = ds_ticket.load(std::memory_order_acquire);
-    if (!ticket)
-        return true;
-    u32 mem = 0;
-    pSurface = da_dstorage_end(ticket, mem);
-    if (!pSurface)
-        pSurface = RImplementation.texture_load(cName.c_str(), mem);
-    if (pSurface)
-    {
-        flags.MemoryUsage = mem;
-        CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
-    }
-    PostLoad();
-    // Cleared last: a thread that sees no ticket also sees the surface.
-    ds_ticket.store(nullptr, std::memory_order_release);
-    return true;
-}
 
 void CTexture::Apply(CBackend& cmd_list, u32 dwStage) const
 {
@@ -491,8 +457,6 @@ bool CTexture::load_media(DaMediaKind kind, pcstr fn)
 
 void CTexture::Load()
 {
-    if (ds_finish())
-        return;
     flags.bLoaded = true;
     desc_cache = 0;
     if (pSurface)
@@ -657,20 +621,9 @@ void CTexture::Load()
     }
     else
     {
-        // Normal texture: DirectStorage when it takes it (a batch worker leaves it pending), else today's path.
+        // Normal texture
         u32 mem = 0;
-        if (DaDsTicket* ticket = da_dstorage_begin(cName.c_str()))
-        {
-            if (da_dstorage_batch_thread())
-            {
-                ds_ticket.store(ticket, std::memory_order_release);
-                da_dstorage_batch_add(this);
-                return;
-            }
-            pSurface = da_dstorage_end(ticket, mem);
-        }
-        if (!pSurface)
-            pSurface = RImplementation.texture_load(cName.c_str(), mem);
+        pSurface = RImplementation.texture_load(cName.c_str(), mem);
 
         // Calc memory usage and preload into vid-mem
         if (pSurface)
@@ -693,8 +646,6 @@ void CTexture::Load()
 void CTexture::Unload()
 {
     ZoneScoped;
-    // DirectStorage must be done writing before the surface goes.
-    ds_finish();
 #ifdef DEBUG
     string_path msg_buff;
     xr_sprintf(msg_buff, sizeof(msg_buff), "* Unloading texture [%s] pSurface RefCount =", cName.c_str());

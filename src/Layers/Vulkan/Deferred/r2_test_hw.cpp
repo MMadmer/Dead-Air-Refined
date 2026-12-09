@@ -19,59 +19,14 @@ constexpr u32 HARDWARE_CACHE_VERSION = 1;
 
 bool GetHardwareSignature(u32& signature)
 {
-    HMODULE dxgi = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    if (!dxgi)
+    std::vector<gvk::AdapterDesc> adapters;
+    if (!gvk::EnumerateAdapters(adapters) || adapters.empty())
         return false;
-
-    using CreateFactoryFunction = HRESULT(WINAPI*)(REFIID, void**);
-    const auto createFactory =
-        reinterpret_cast<CreateFactoryFunction>(GetProcAddress(dxgi, "CreateDXGIFactory1"));
-    if (!createFactory)
-    {
-        FreeLibrary(dxgi);
-        return false;
-    }
-
-    gvk::Factory* factory{};
-    if (FAILED(createFactory(__uuidof(gvk::Factory), reinterpret_cast<void**>(&factory))))
-    {
-        FreeLibrary(dxgi);
-        return false;
-    }
 
     signature = crc32(&HARDWARE_CACHE_VERSION, sizeof(HARDWARE_CACHE_VERSION));
-    u32 adapterCount = 0;
-    bool valid = true;
-    for (UINT index = 0;; ++index)
-    {
-        gvk::Adapter* adapter{};
-        const HRESULT enumerationResult = factory->EnumAdapters1(index, &adapter);
-        if (enumerationResult == gvk::ERR_NOT_FOUND)
-            break;
-        if (FAILED(enumerationResult) || !adapter)
-        {
-            valid = false;
-            break;
-        }
-
-        gvk::AdapterDesc description{};
-        LARGE_INTEGER driverVersion{};
-        valid = SUCCEEDED(adapter->GetDesc1(&description));
-        adapter->CheckInterfaceSupport(__uuidof(gvk::SystemDevice), &driverVersion);
-        adapter->Release();
-        if (!valid)
-            break;
-
+    for (const gvk::AdapterDesc& description : adapters)
         signature = crc32(&description, sizeof(description), signature);
-        signature = crc32(&driverVersion, sizeof(driverVersion), signature);
-        ++adapterCount;
-    }
-
-    factory->Release();
-    FreeLibrary(dxgi);
-    if (!valid || !adapterCount)
-        return false;
-
+    const u32 adapterCount = u32(adapters.size());
     signature = crc32(&adapterCount, sizeof(adapterCount), signature);
     return true;
 }
@@ -116,65 +71,6 @@ void SaveHardwareCache(pcstr cachePath, u32 signature, BOOL result)
 }
 }
 
-class DX11TestHelper
-{
-    SDL_Window* m_window = nullptr;
-    CHW m_hw;
-
-public:
-    DX11TestHelper()
-    {
-        m_window = SDL_CreateWindow("TestDX11Window", 0, 0, 1, 1, SDL_WINDOW_HIDDEN);
-        if (!m_window)
-        {
-            Log("~ Cannot create helper window for DirectX 11 test:", SDL_GetError());
-            return;
-        }
-        m_hw.CreateDevice(m_window);
-    }
-
-    bool Successful() const
-    {
-        return m_window && m_hw.Valid;
-    }
-
-    const CHW& GetHW() const { return m_hw; }
-
-    ~DX11TestHelper()
-    {
-        m_hw.DestroyDevice();
-        SDL_DestroyWindow(m_window);
-    }
-};
-
-
-BOOL xrRender_test_hw()
-{
-    ZoneScoped;
-
-    string_path cachePath;
-    FS.update_path(cachePath, "$app_data_root$", "render-hardware.cache");
-    u32 signature = 0;
-    BOOL result = FALSE;
-    const bool signatureAvailable = GetHardwareSignature(signature);
-    if (signatureAvailable && LoadHardwareCache(cachePath, signature, result))
-        return result;
-
-    const DX11TestHelper helper;
-    if (!helper.Successful())
-        return FALSE;
-
-    const auto level = helper.GetHW().FeatureLevel;
-    if (level >= gvk::FEATURE_LEVEL_11_0)
-        result = TRUE + TRUE; // XXX: remove hack
-    else if (level >= gvk::FEATURE_LEVEL_10_0)
-        result = TRUE;
-
-    if (signatureAvailable)
-        SaveHardwareCache(cachePath, signature, result);
-    return result;
-}
-
 namespace
 {
 // r__caps "dx12": the DirectX 12 mode made the engine's renderer list (xrRender_R5's probe
@@ -194,99 +90,6 @@ const struct render_caps_dx12_registrar
 {
     render_caps_dx12_registrar() { da_upscaler_register_caps_hook(&render_caps_dx12); }
 } s_render_caps_dx12;
-} // namespace
-
-namespace
-{
-// An OS update that brings or replaces the Direct3D 12 runtime changes this, and the probe runs again.
-u32 GetD3D12RuntimeSignature(u32 signature)
-{
-    wchar_t path[MAX_PATH]{};
-    const UINT length = GetSystemDirectoryW(path, MAX_PATH);
-    WIN32_FILE_ATTRIBUTE_DATA data{};
-    if (length && length < MAX_PATH && wcscat_s(path, L"\\d3d12.dll") == 0 &&
-        GetFileAttributesExW(path, GetFileExInfoStandard, &data))
-    {
-        signature = crc32(&data.nFileSizeLow, sizeof(data.nFileSizeLow), signature);
-        signature = crc32(&data.ftLastWriteTime, sizeof(data.ftLastWriteTime), signature);
-    }
-    return signature;
-}
-
-// Creating a Direct3D 12 device takes long enough to matter at every start: the verdict is kept next
-// to render-hardware.cache, under the same hardware signature plus the Direct3D 12 runtime and the
-// game's version, so a new release, driver or Windows update tries DirectX 12 again. Without a
-// hardware signature the rest still keys it: a failure has to stick, or a machine whose device
-// creation fails every time would stop at it on every start.
-bool GetD3D12Cache(string_path& cachePath, u32& signature)
-{
-    constexpr u32 D3D12_CACHE_VERSION = 2;
-
-    FS.update_path(cachePath, "$app_data_root$", "render-hardware-d3d12.cache");
-    signature = 0;
-    GetHardwareSignature(signature);
-    signature = crc32(&D3D12_CACHE_VERSION, sizeof(D3D12_CACHE_VERSION), GetD3D12RuntimeSignature(signature));
-    signature = crc32(DAR_VERSION_STRING, sizeof(DAR_VERSION_STRING) - 1, signature);
-    return true;
-}
-
-// The adapter's DirectX 12 tiers as the probe found them (render-caps-d3d12.cache, same signature
-// as the verdict): the DX11 module learns from it what the adapter could do on DirectX 12, so the
-// menu says "needs DirectX 12" instead of "not supported" (infra.md 3.1).
-constexpr u32 CAPS_CACHE_MAGIC = 0x31434344; // "DCC1"
-constexpr u32 CAPS_CACHE_VERSION = 1;
-
-struct D3D12ProbeCaps
-{
-    u32 raytracingTier = 0;
-    u32 vrsTier = 0;
-    u32 meshShaderTier = 0;
-    u32 shaderModel = 0;
-};
-
-void GetCapsCachePath(string_path& path)
-{
-    FS.update_path(path, "$app_data_root$", "render-caps-d3d12.cache");
-}
-
-bool LoadCapsCache(u32 signature, D3D12ProbeCaps& caps)
-{
-    string_path path;
-    GetCapsCachePath(path);
-    IReader* reader = FS.r_open(path);
-    if (!reader)
-        return false;
-    bool valid = reader->elapsed() == static_cast<intptr_t>(sizeof(u32) * 7);
-    if (valid)
-    {
-        valid = reader->r_u32() == CAPS_CACHE_MAGIC;
-        valid = valid && reader->r_u32() == CAPS_CACHE_VERSION;
-        valid = valid && reader->r_u32() == signature;
-        caps.raytracingTier = reader->r_u32();
-        caps.vrsTier = reader->r_u32();
-        caps.meshShaderTier = reader->r_u32();
-        caps.shaderModel = reader->r_u32();
-        valid = valid && reader->eof();
-    }
-    FS.r_close(reader);
-    return valid;
-}
-
-// R4 (and R5 before the device exists): the tiers of the probe. Registered with da_native_caps,
-// which applies the -dx12_no_* masks; on DX11 only the ray tracing tier is reported (PLAN C7).
-void ReadProbeCaps(CHWNativeCaps& caps)
-{
-    string_path cachePath;
-    u32 signature;
-    D3D12ProbeCaps probe;
-    if (GetD3D12Cache(cachePath, signature) && LoadCapsCache(signature, probe))
-        caps.raytracingTier = probe.raytracingTier;
-}
-
-const struct probe_caps_registrar
-{
-    probe_caps_registrar() { da_native_caps_register_probe_reader(&ReadProbeCaps); }
-} s_probe_caps_registrar;
 } // namespace
 
 
@@ -322,28 +125,14 @@ bool GetVulkanCache(string_path& cachePath, u32& signature)
 
 bool ProbeVulkan(string256& reason)
 {
-    HMODULE dxgi = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    const auto createFactory = dxgi ?
-        reinterpret_cast<HRESULT(WINAPI*)(REFIID, void**)>(GetProcAddress(dxgi, "CreateDXGIFactory1")) :
-        nullptr;
-    gvk::Factory* factory{};
-    if (!createFactory || FAILED(createFactory(__uuidof(gvk::Factory), reinterpret_cast<void**>(&factory))))
+    // Adapter 0, the one the renderer creates its device on (dx11HW.cpp CreateD3D).
+    std::vector<gvk::AdapterDesc> adapters;
+    if (!gvk::EnumerateAdapters(adapters) || adapters.empty())
     {
-        xr_strcpy(reason, "no DXGI");
+        xr_strcpy(reason, "no Vulkan adapter");
         return false;
     }
-    // Adapter 0, the one the renderer creates its device on (dx11HW.cpp CreateD3D): its Vulkan twin by LUID.
-    gvk::Adapter* adapter{};
-    bool supported = false;
-    gvk::AdapterDesc desc{};
-    if (SUCCEEDED(factory->EnumAdapters1(0, &adapter)) && adapter && SUCCEEDED(adapter->GetDesc1(&desc)))
-        supported = xrvk::ProbeAdapter(desc.AdapterLuid, reason, sizeof(reason));
-    else
-        xr_strcpy(reason, "no adapter");
-    if (adapter)
-        adapter->Release();
-    factory->Release();
-    return supported;
+    return gvk::ProbeAdapter(adapters.front().AdapterLuid, reason, sizeof(reason));
 }
 } // namespace
 

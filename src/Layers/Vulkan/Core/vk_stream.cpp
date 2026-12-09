@@ -7,7 +7,7 @@
 #include <immintrin.h>
 #include <new>
 
-namespace xrvk
+namespace gvk::impl
 {
 CommandStream::~CommandStream()
 {
@@ -329,4 +329,4 @@ void CommandStream::Execute(Chunk* chunk)
     delete chunk;
     Progress();
 }
-} // namespace xrvk
+} // namespace gvk::impl

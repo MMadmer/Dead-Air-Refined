@@ -12,7 +12,7 @@
 #include "Blender.h"
 #include "Blender_Recorder.h"
 
-#include "Layers/Vulkan/Deferred/da_dstorage.h"
+#include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "da_temporal.h"
 
@@ -100,7 +100,6 @@ public:
         textures = std::move(batch);
         workerLimit = std::min(requestedWorkers, maximumWorkers);
         workersRemaining = workerLimit;
-        loopsRemaining.store(workerLimit, std::memory_order_relaxed);
         nextTexture.store(0, std::memory_order_relaxed);
         da_texload_batch_begin(label, textures.size(), workerLimit);
         ++generation;
@@ -165,9 +164,6 @@ private:
             {
                 (*batch)[index]->Load();
             }
-            // The last worker out completes what DirectStorage still loads before the batch counts as done.
-            if (loopsRemaining.fetch_sub(1, std::memory_order_acq_rel) == 1)
-                da_dstorage_batch_complete();
 
             lock.lock();
             if (!--workersRemaining)
@@ -187,7 +183,6 @@ private:
     std::condition_variable completed;
     xr_vector<CTexture*> textures;
     std::atomic_size_t nextTexture{};
-    std::atomic_size_t loopsRemaining{};
     size_t workerLimit{};
     size_t workersRemaining{};
     size_t generation{};

@@ -4,7 +4,7 @@
 
 #include <mutex>
 
-namespace xrvk
+namespace gvk::impl
 {
 Api g_vk;
 
@@ -85,4 +85,4 @@ const char* ResultText(VkResult result)
     default: return "VK_ERROR_UNKNOWN";
     }
 }
-} // namespace xrvk
+} // namespace gvk::impl

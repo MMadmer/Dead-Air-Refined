@@ -23,7 +23,7 @@
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
-#include "Layers/Vulkan/Deferred/da_dstorage.h"
+#include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_shrubs.h"
 #include "Layers/Vulkan/Render/da_veg.h"
@@ -1094,11 +1094,11 @@ public:
         // snprintf: a status that grew past TStatus is cut and reported once, never a crash.
         const int length = std::snprintf(S, sizeof(TStatus),
             "api=%u;dx12=%d;vk=%d;dlss=%d;dlssg=%d;dlssg_max=%u;fsr=%d;fsrfg=%d;xess=%d;hags=%d;rt=%d;rt_tier=%u;"
-            "vrs_tier=%u;vrs_tile=%u;vrs=%d;ms=%d;sm=%u;wave=%u;fp16=%d;eb=%d;acq=%d;dxc=%d;gd=%d;dstorage=%d",
+            "vrs_tier=%u;vrs_tile=%u;vrs=%d;ms=%d;sm=%u;wave=%u;fp16=%d;eb=%d;acq=%d;dxc=%d;gd=%d",
             caps.api, caps.dx12 ? 1 : 0, caps.vk ? 1 : 0, caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max, caps.fsr ? 1 : 0,
             caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
             caps.vrs ? 1 : 0, caps.ms ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0, caps.eb ? 1 : 0,
-            caps.acq ? 1 : 0, caps.dxc ? 1 : 0, caps.gd ? 1 : 0, caps.dstorage ? 1 : 0);
+            caps.acq ? 1 : 0, caps.dxc ? 1 : 0, caps.gd ? 1 : 0);
         static bool reported = false;
         if (length >= int(sizeof(TStatus)) && !reported)
         {
@@ -2469,7 +2469,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__offload_warmup", &ps_r__offload_warmup, 0.f, 120.f);
     // [dx12:offload] end commands
     // [dx12:ds] begin commands
-    CMD2(CCC_DaCall, "r__texload_stats", &da_dstorage_log_stats);
+    CMD2(CCC_DaCall, "r__texload_stats", &da_texload_log_stats);
     // [dx12:ds] end commands
     // [dx12:rt] begin commands
     CMD4(CCC_Integer, "r__rt_reflections", &ps_r__rt_reflections, 0, 1);

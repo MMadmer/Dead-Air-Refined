@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include "Layers/Vulkan/Deferred/da_dstorage.h"
+#include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Image/gvk_image.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -263,8 +263,6 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 
     gvk::Resource* pTexture2D{};
     TexloadProbe probe(pTexture2D);
-    if (da_texload_take_fallback())
-        probe.sample.path = DaTexPath::DsFailed;
     string_path fn;
     if (!texture_resolve_name(fRName, fn))
         return nullptr;

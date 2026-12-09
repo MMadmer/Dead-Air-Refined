@@ -31,8 +31,8 @@ xess_context_handle_t xess_create(const DaXess& xess, bool quiet)
 {
     xess_context_handle_t context = nullptr;
     xess_result_t result = XESS_RESULT_ERROR_UNKNOWN;
-    xrvk::NativeDeviceInfo device;
-    if (HW.pDevice && da_xess_vk_device_ready() && xrvk::GetNativeDevice(HW.pDevice, device, nullptr))
+    gvk::NativeDeviceInfo device;
+    if (HW.pDevice && da_xess_vk_device_ready() && gvk::GetNativeDevice(HW.pDevice, device, nullptr))
     {
         result = xess.CreateContext(static_cast<VkInstance>(device.instance),
             static_cast<VkPhysicalDevice>(device.physicalDevice), static_cast<VkDevice>(device.device), &context);
@@ -123,7 +123,7 @@ public:
         // Recorded and in-flight work still references the context's resources.
         if (gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID))
         {
-            xrvk::Flush(imm, true);
+            gvk::Flush(imm, true);
         }
         if (const DaXess* xess = da_xess())
         {
@@ -163,21 +163,21 @@ public:
         gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
         xess_result_t result;
         // The inputs in SHADER_READ_ONLY_OPTIMAL, the output in GENERAL, as XeSS expects them.
-        xrvk::NativeImage color, depth, velocity, reactive, output;
-        if (!xrvk::PrepareNativeImage(imm, frame.color, false, color) ||
-            !xrvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
-            !xrvk::PrepareNativeImage(imm, frame.output, true, output))
+        gvk::NativeImage color, depth, velocity, reactive, output;
+        if (!gvk::PrepareNativeImage(imm, frame.color, false, color) ||
+            !gvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
+            !gvk::PrepareNativeImage(imm, frame.output, true, output))
             return false;
-        if (frame.velocity && !xrvk::PrepareNativeImage(imm, frame.velocity, false, velocity))
+        if (frame.velocity && !gvk::PrepareNativeImage(imm, frame.velocity, false, velocity))
             return false;
-        if (frame.reactive && !xrvk::PrepareNativeImage(imm, frame.reactive, false, reactive))
+        if (frame.reactive && !gvk::PrepareNativeImage(imm, frame.reactive, false, reactive))
             return false;
         if (!(output.usage & VK_IMAGE_USAGE_STORAGE_BIT))
         {
             Msg("! [XeSS] the output target has no storage usage");
             return false;
         }
-        const auto view = [](const xrvk::NativeImage& image, VkImageAspectFlags aspect) {
+        const auto view = [](const gvk::NativeImage& image, VkImageAspectFlags aspect) {
             xess_vk_image_view_info info{};
             if (!image.image)
                 return info;
@@ -189,7 +189,7 @@ public:
             info.height = image.height;
             return info;
         };
-        void* command = xrvk::BeginNative(imm);
+        void* command = gvk::BeginNative(imm);
         if (!command)
             return false;
         xess_vk_execute_params_t p{};
@@ -206,7 +206,7 @@ public:
         p.inputHeight = frame.renderH;
         result = xess->Execute(m_context, static_cast<VkCommandBuffer>(command), &p);
         // XeSS bound its own pipelines and descriptor sets: the layer applies the engine's again.
-        xrvk::EndNative(imm);
+        gvk::EndNative(imm);
         if (result != XESS_RESULT_SUCCESS)
         {
             Msg("! [XeSS] execution failed (%d)", int(result));

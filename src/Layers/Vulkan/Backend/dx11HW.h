@@ -1,5 +1,35 @@
 #pragma once
 
+#include "Layers/Vulkan/Core/gvk.h"
+#include "Layers/Vulkan/Core/gvk_system.h"
+
+namespace xray::render::RENDER_NAMESPACE
+{
+class dx11State;
+
+struct RenderViewport : gvk::Viewport
+{
+    using gvk::Viewport::Viewport;
+
+    // Needed to suppress warnings
+    template <typename TopLeftCoords, typename Dimensions>
+    RenderViewport(TopLeftCoords x, TopLeftCoords y, Dimensions w, Dimensions h, float minZ, float maxZ)
+        : gvk::Viewport{
+            static_cast<float>(x), static_cast<float>(y),
+            static_cast<float>(w), static_cast<float>(h),
+            minZ, maxZ
+        }
+    {}
+};
+
+using VertexBufferHandle    = gvk::Buffer*;
+using IndexBufferHandle     = gvk::Buffer*;
+using ConstantBufferHandle  = gvk::Buffer*;
+using HostBufferHandle      = void*;
+
+using VertexElement         = gvk::VertexElement;
+using InputElementDesc      = gvk::InputElementDesc;
+} // namespace xray::render::RENDER_NAMESPACE
 #include "xrCore/ModuleLookup.hpp"
 
 #include "Layers/Vulkan/Render/HWCaps.h"
@@ -124,8 +154,9 @@ public:
 
     gvk::DriverType m_DriverType;
 
-    gvk::Factory* m_pFactory = nullptr;
-    gvk::Adapter* m_pAdapter = nullptr; // pD3D equivalent
+    // Adapter 0 of gvk::EnumerateAdapters, the one the device is made on; m_adapterFound when there is one.
+    gvk::AdapterDesc m_adapter{};
+    bool m_adapterFound = false;
     gvk::SwapChain* m_pSwapChain = nullptr;
     gvk::FeatureLevel FeatureLevel;
     bool Valid = true;
@@ -168,8 +199,6 @@ private:
     u64 backgroundPreviewLastCapture{};
     u64 backgroundPreviewRequestedUntil{};
 
-    XRay::Module hDXGI;
-    XRay::Module hD3D;
 };
 
 extern ECORE_API CHW HW;

@@ -3,7 +3,7 @@
 //
 // AMD FSR upscaling on Vulkan through the AMD FSR SDK 2.4 signed DLLs (ffx-api; Externals/fidelityfx-sdk/README.md):
 // the loader picks FSR 4.1 on RX 6000 and newer and FSR 3.1.6 elsewhere. Vulkan module only. The work is recorded on
-// the immediate context's command buffer between xrvk::BeginNative and xrvk::EndNative; FSR transitions what it
+// the immediate context's command buffer between gvk::BeginNative and gvk::EndNative; FSR transitions what it
 // touches and returns every image to the layout it was given.
 
 #include "stdafx.h"
@@ -39,7 +39,7 @@ void fsr_message(uint32_t type, const wchar_t* message)
 
 // An image as ffx-api describes it. The layer's typeless textures carry the mutable flag, which ffx-api takes
 // for "really sRGB": the format the image was made with is the one it is read as.
-FfxApiResource fsr_resource(const xrvk::NativeImage& image, uint32_t state)
+FfxApiResource fsr_resource(const gvk::NativeImage& image, uint32_t state)
 {
     if (!image.image)
         return {};
@@ -69,9 +69,9 @@ public:
     {
         Shutdown();
         const ffxFunctions* ffx = da_ffx_vk();
-        xrvk::NativeDeviceInfo device;
+        gvk::NativeDeviceInfo device;
         const PFN_vkGetDeviceProcAddr deviceProc = da_ffx_vk_device_proc();
-        if (!ffx || !deviceProc || !xrvk::GetNativeDevice(HW.pDevice, device, nullptr) || !displayW || !displayH)
+        if (!ffx || !deviceProc || !gvk::GetNativeDevice(HW.pDevice, device, nullptr) || !displayW || !displayH)
             return false;
 
         ffxCreateBackendVKDesc backend{};
@@ -122,7 +122,7 @@ public:
             return;
         // Recorded and in-flight work still references the context's resources.
         if (gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID))
-            xrvk::Flush(imm, true);
+            gvk::Flush(imm, true);
         if (const ffxFunctions* ffx = da_ffx_vk())
         {
             const ffxReturnCode_t code = ffx->DestroyContext(&m_context, nullptr);
@@ -154,21 +154,21 @@ public:
         // The inputs in SHADER_READ_ONLY_OPTIMAL, the output in GENERAL: FSR is told those layouts and gives
         // every image back in it.
         gvk::Context* imm = HW.get_context(CHW::IMM_CTX_ID);
-        xrvk::NativeImage color, depth, velocity, reactive, output;
-        if (!xrvk::PrepareNativeImage(imm, frame.color, false, color) ||
-            !xrvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
-            !xrvk::PrepareNativeImage(imm, frame.output, true, output))
+        gvk::NativeImage color, depth, velocity, reactive, output;
+        if (!gvk::PrepareNativeImage(imm, frame.color, false, color) ||
+            !gvk::PrepareNativeImage(imm, frame.depth, false, depth) ||
+            !gvk::PrepareNativeImage(imm, frame.output, true, output))
             return false;
-        if (frame.velocity && !xrvk::PrepareNativeImage(imm, frame.velocity, false, velocity))
+        if (frame.velocity && !gvk::PrepareNativeImage(imm, frame.velocity, false, velocity))
             return false;
-        if (frame.reactive && !xrvk::PrepareNativeImage(imm, frame.reactive, false, reactive))
+        if (frame.reactive && !gvk::PrepareNativeImage(imm, frame.reactive, false, reactive))
             return false;
         if (!(output.usage & VK_IMAGE_USAGE_STORAGE_BIT))
         {
             Msg("! [FSR] the output target has no storage usage");
             return false;
         }
-        void* command = xrvk::BeginNative(imm);
+        void* command = gvk::BeginNative(imm);
         if (!command)
             return false;
 
@@ -200,7 +200,7 @@ public:
 
         const ffxReturnCode_t code = ffx->Dispatch(&m_context, &d.header);
         // FSR bound its own pipelines and descriptor sets: the layer applies the engine's again.
-        xrvk::EndNative(imm);
+        gvk::EndNative(imm);
         if (code != FFX_API_RETURN_OK)
         {
             Msg("! [FSR] Vulkan dispatch failed (%u)", u32(code));

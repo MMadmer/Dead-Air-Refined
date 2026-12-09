@@ -12,7 +12,7 @@
 #include <bit>
 #include <cstring>
 
-namespace xrvk
+namespace gvk::impl
 {
 namespace
 {
@@ -1992,4 +1992,4 @@ void Context::RestoreSection()
         release(view);
 }
 
-} // namespace xrvk
+} // namespace gvk::impl

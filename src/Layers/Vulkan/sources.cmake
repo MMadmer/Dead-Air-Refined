@@ -62,7 +62,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/Base/render_phase_sun_old.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/R_Backend_LOD.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_async.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_dstorage.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_texload.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_dxc.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_ffx_vk.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_ffx_vk.h"

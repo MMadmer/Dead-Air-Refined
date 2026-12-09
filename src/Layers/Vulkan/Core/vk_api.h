@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace xrvk
+namespace gvk::impl
 {
 // ---- creation ---------------------------------------------------------------------------------
 
@@ -63,8 +63,7 @@ struct NativeDeviceInfo
 
 struct DeviceCreateInfo
 {
-    LUID adapterLuid{};             // the adapter the engine selected through DXGI; zero = the first discrete GPU
-    gvk::Adapter* adapter = nullptr; // handed back by gvk::SystemDevice::GetAdapter (ImGui walks it)
+    LUID adapterLuid{};             // the adapter the engine selected (gvk::EnumerateAdapters); zero = the first discrete GPU
     bool validation = false;        // -vkdebug: VK_LAYER_KHRONOS_validation, messages go to the log
     bool syncValidation = false;    // -vksync: synchronization validation as well (slow)
     bool stats = false;             // -vkstats: the layer's per-frame work counters in the log
@@ -100,8 +99,8 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
     gvk::FeatureLevel* featureLevel);
 
 // A swap chain of the window behind gvk::SwapChain. Any description is accepted; GetBuffer(0) always
-// means "the current back buffer". `factory` may be null (it is only handed back by GetParent).
-HRESULT CreateSwapChainForHwnd(gvk::Device* device, gvk::Factory* factory, HWND hwnd,
+// means "the current back buffer".
+HRESULT CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd,
     const gvk::SwapChainDesc1* desc, const gvk::SwapChainFullscreenDesc* fullscreen,
     gvk::SwapChain** swapChain);
 
@@ -382,4 +381,96 @@ void EndNative(gvk::Context* context);
 
 // Submits the immediate context's recorded work; with `wait` also waits until the GPU is idle.
 void Flush(gvk::Context* immediate, bool wait);
-} // namespace xrvk
+} // namespace gvk::impl
+
+// The library's interface as the renderer names it; the implementation stays in gvk::impl.
+namespace gvk
+{
+using impl::LogSink;
+using impl::NativeFeature;
+using impl::NativeFeatureAsyncCompute;
+using impl::NativeFeatureTransferQueue;
+using impl::NativeFeatureDynamicState3;
+using impl::NativeFeatureVertexInput;
+using impl::NativeFeatureRebar;
+using impl::NativeFeatureShadingRate;
+using impl::NativeFeatureMeshShaders;
+using impl::NativeFeaturePipelineLibrary;
+using impl::NativeFeatureMultiDraw;
+using impl::NativeFeatureDepth24;
+using impl::ExternalRequirements;
+using impl::NativeDeviceInfo;
+using impl::DeviceCreateInfo;
+using impl::CreateDevice;
+using impl::CreateSwapChainForHwnd;
+using impl::SwapChainProvider;
+using impl::SetSwapChainProvider;
+using impl::Queue;
+using impl::SubmitToQueue;
+using impl::NativeQueue;
+using impl::SetAdaptiveVsync;
+using impl::SetNextPresentId;
+using impl::SetSubmitThread;
+using impl::PresentMarker;
+using impl::SetPresentMarker;
+using impl::ProbeAdapter;
+using impl::IsLayerDevice;
+using impl::SavePipelineCache;
+using impl::PrewarmPipelines;
+using impl::NativeCaps;
+using impl::GetNativeCaps;
+using impl::DrawIndexedIndirectCount;
+using impl::DrawInstancedIndirectCount;
+using impl::DispatchMesh;
+using impl::SetShadingRate;
+using impl::BeginUavOverlap;
+using impl::EndUavOverlap;
+using impl::UavBarrier;
+using impl::WaitQuery;
+using impl::QueryVideoMemory;
+using impl::PersistentData;
+using impl::kBindlessSet;
+using impl::kBindlessInvalid;
+using impl::kRtPushConstantBytes;
+using impl::AllocateBindless;
+using impl::WriteBindless;
+using impl::WriteBindlessBuffer;
+using impl::FreeBindless;
+using impl::SetComputePushConstants;
+using impl::SaveComputeSection;
+using impl::RestoreComputeSection;
+using impl::CreateRtBuffer;
+using impl::BufferAddress;
+using impl::UploadSpan;
+using impl::AllocateUpload;
+using impl::RequireRead;
+using impl::TextureWriteGeneration;
+using impl::AccelTriangles;
+using impl::AccelFlags;
+using impl::AccelAllowUpdate;
+using impl::AccelCompaction;
+using impl::AccelFastTrace;
+using impl::AccelFastBuild;
+using impl::AccelSizes;
+using impl::AccelBuildSizes;
+using impl::Accel;
+using impl::CreateAccel;
+using impl::ReleaseAccel;
+using impl::AccelAddress;
+using impl::CreateAccelView;
+using impl::AccelBuild;
+using impl::BuildAccel;
+using impl::CopyAccelCompact;
+using impl::AccelBarrier;
+using impl::AccelSizeQuery;
+using impl::CreateAccelSizeQuery;
+using impl::WriteCompactedSizes;
+using impl::ReadCompactedSizes;
+using impl::ReleaseAccelSizeQuery;
+using impl::GetNativeDevice;
+using impl::NativeImage;
+using impl::PrepareNativeImage;
+using impl::BeginNative;
+using impl::EndNative;
+using impl::Flush;
+} // namespace gvk

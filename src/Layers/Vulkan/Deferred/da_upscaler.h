@@ -100,7 +100,6 @@ struct UpscalerCaps
     bool acq{};        // compute-queue jobs run on their own queue
     bool dxc{};        // engine shaders are DXIL this session
     bool gd{};         // the GPU-driven vegetation registry is live
-    bool dstorage{};   // DirectStorage runtime and queues are up
 };
 using UpscalerCapsHook = void (*)(UpscalerCaps& caps);
 void da_upscaler_register_caps_hook(UpscalerCapsHook hook);

@@ -39,7 +39,7 @@
 #include <unordered_set>
 #include <vector>
 
-namespace xrvk
+namespace gvk::impl
 {
 using u8 = std::uint8_t;
 using u16 = std::uint16_t;
@@ -1903,7 +1903,6 @@ public:
     std::atomic<bool> meshRefused{false};
 
     DeviceCreateInfo createInfo;
-    gvk::Adapter* adapter = nullptr; // AddRef'd
     VkSurfaceKHR TakeSurface(HWND hwnd);
 
     // Debug names (VK_EXT_debug_utils, only with -vkdebug).
@@ -1929,12 +1928,11 @@ public:
     HRESULT GetDesc(gvk::SwapChainDesc* desc) override;
     HRESULT ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags) override;
     HRESULT ResizeTarget(const gvk::ModeDesc* params) override;
-    HRESULT GetContainingOutput(gvk::Output** output) override;
     HRESULT GetDesc1(gvk::SwapChainDesc1* desc) override;
 
     // The only stage that waits for an acquired image: Present's copy of the back buffer into it.
     static constexpr VkPipelineStageFlags2 kAcquireStages = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    static HRESULT Create(Device* device, gvk::Factory* factory, HWND hwnd, const gvk::SwapChainDesc1& desc,
+    static HRESULT Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc,
         const gvk::SwapChainFullscreenDesc* fullscreen, SwapChain** out);
     // The submit thread's half of Present.
     void PresentFromThread(const SubmitJob& job);
@@ -1961,7 +1959,6 @@ private:
     bool Acquire();
     std::atomic<ULONG> m_refs{1};
     Device* m_device = nullptr;        // AddRef'd
-    gvk::Factory* m_factory = nullptr; // AddRef'd
     HWND m_hwnd = nullptr;
     VkSurfaceKHR m_surface = VK_NULL_HANDLE;
     VkSwapchainKHR m_swapchain = VK_NULL_HANDLE;
@@ -2032,11 +2029,11 @@ void DeviceChild<Iface>::SetDebugName(const char* name)
     if (name && *name)
         OnDebugName(name);
 }
-} // namespace xrvk
+} // namespace gvk::impl
 
 #include "vk_stream.h"
 
-namespace xrvk
+namespace gvk::impl
 {
 inline u64 Device::RecordFrame() const
 {
@@ -2064,4 +2061,4 @@ struct ContextRef
 ContextRef ResolveContext(gvk::Context* context);
 // The device whose writer of the recording thread context is (null for any other context).
 Device* FrontOwner(gvk::Context* context);
-} // namespace xrvk
+} // namespace gvk::impl
