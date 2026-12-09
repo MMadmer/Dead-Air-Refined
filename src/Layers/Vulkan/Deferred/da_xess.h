@@ -37,7 +37,7 @@ const DaXess* da_xess();
 xess_quality_settings_t da_xess_quality(int quality);
 
 // The instance extensions XeSS needs (before the instance exists) and the device extensions and features (between
-// the physical device's choice and vkCreateDevice), merged into the layer's own: dx11HW.cpp hands these to
+// the physical device's choice and vkCreateDevice), merged into the layer's own: HW.cpp hands these to
 // gvk::CreateDevice next to Streamline's.
 void da_xess_vk_instance_extensions(std::vector<const char*>& out);
 void da_xess_vk_device_extensions(void* instance, void* physicalDevice, std::vector<const char*>& out);

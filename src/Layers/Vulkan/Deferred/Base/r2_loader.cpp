@@ -28,8 +28,8 @@
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Render/r__sector.h"
 
-#include "Layers/Vulkan/Backend/3DFluid/dx113DFluidVolume.h"
-#include "Layers/Vulkan/Backend/3DFluid/dx113DFluidManager.h"
+#include "Layers/Vulkan/Backend/3DFluid/FluidVolume.h"
+#include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
 #include "xrEngine/da_season.h"
 #include "Layers/Vulkan/Render/da_ground.h"
 #include "Layers/Vulkan/Render/da_snow.h"
@@ -2565,7 +2565,7 @@ void CRender::Load3DFluid()
             u32 cnt = F->r_u32();
             for (u32 i = 0; i < cnt; ++i)
             {
-                dx113DFluidVolume* pVolume = xr_new<dx113DFluidVolume>();
+                CFluidVolume* pVolume = xr_new<CFluidVolume>();
                 pVolume->Load("", F, 0);
 
                 auto& dsgraph = get_imm_context();
@@ -2606,7 +2606,7 @@ void CRender::Load3DFluid()
         // a profile a module names is asked before it is read: the loader reads its keys without
         // asking, and one that is missing stops the game
         xr_string why;
-        if (!dx113DFluidData::ProfileReads(fog.profile, why))
+        if (!CFluidData::ProfileReads(fog.profile, why))
         {
             Msg("! [level things] the fog profile '%s' is no profile of a fog volume (%s): the volume is left out",
                 fog.profile.c_str(), why.c_str());
@@ -2623,7 +2623,7 @@ void CRender::Load3DFluid()
             record.w(&occluder, sizeof(occluder));
         }
         IReader stream(record.pointer(), record.size());
-        dx113DFluidVolume* volume = xr_new<dx113DFluidVolume>();
+        CFluidVolume* volume = xr_new<CFluidVolume>();
         volume->Load("", &stream, 0);
 
         // it hangs on the sector it stands in; a volume outside every sector is drawn by none

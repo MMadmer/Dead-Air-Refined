@@ -3,7 +3,7 @@
 #include "xrCore/xr_resource.h"
 #include "tss_def.h"
 
-#include "Layers/Vulkan/Backend/StateManager/dx11State.h"
+#include "Layers/Vulkan/Backend/StateManager/State.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -95,7 +95,7 @@ typedef resptr_core<SCS, resptr_base<SCS>> ref_cs;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SState : public xr_resource_flagged
 {
-    dx11State* state;
+    CRenderState* state;
     SimulatorStates state_code;
     SState() = default;
     ~SState();

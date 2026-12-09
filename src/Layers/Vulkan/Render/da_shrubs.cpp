@@ -25,7 +25,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCommon/xr_unordered_map.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 #include <unordered_map>
 #include <unordered_set>
@@ -811,7 +811,7 @@ public:
             return fail("dead_air_x64_shrubs.ltx not found");
         if (!shaders)
             return fail("the shaders or the textures are missing");
-        dx11GpuTimers::RegisterField("shrubs_cpu", [] {
+        CGpuTimers::RegisterField("shrubs_cpu", [] {
             Population* P = population(kPopShrubs);
             const u64 ticks = P ? P->cpu_ticks.exchange(0, std::memory_order_relaxed) : 0;
             const u32 frames = P ? P->cpu_frames.exchange(0, std::memory_order_relaxed) : 0;

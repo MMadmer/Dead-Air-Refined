@@ -173,7 +173,7 @@ void R_constant_table::rebuildConstantBufferBindings()
         for (const cb_table_record& record : m_CBTable[contextId])
         {
             const u32 index = record.first & CB_BufferIndexMask;
-            dx11ConstantBuffer* buffer = record.second._get();
+            CConstantBuffer* buffer = record.second._get();
             VERIFY(index < ConstantBufferCount);
             VERIFY(buffer);
 

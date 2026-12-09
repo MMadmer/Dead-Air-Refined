@@ -5,7 +5,7 @@
 #include "Layers/Vulkan/Image/gvk_image.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {

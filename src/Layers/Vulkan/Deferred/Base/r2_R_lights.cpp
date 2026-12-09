@@ -8,7 +8,7 @@
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -384,7 +384,7 @@ void CRender::render_lights(light_Package& LP)
         for (u32 b = 0; b < batches; ++b)
         {
             Stats.s_used++;
-            GpuTimers.Begin(dx11GpuTimers::LightSmap);
+            GpuTimers.Begin(CGpuTimers::LightSmap);
             Target->phase_smap_spot_clear(cmd_list);
             for (; next_unit < units.size() && units[next_unit].batch == b; ++next_unit)
             {
@@ -406,7 +406,7 @@ void CRender::render_lights(light_Package& LP)
                 else
                     Stats.s_finalclip++;
             }
-            GpuTimers.End(dx11GpuTimers::LightSmap);
+            GpuTimers.End(CGpuTimers::LightSmap);
 
             PIX_EVENT(UNSHADOWED_LIGHTS);
             Target->phase_accumulator(cmd_list);
@@ -418,7 +418,7 @@ void CRender::render_lights(light_Package& LP)
             PIX_EVENT(ACCUM_VOLUMETRIC);
             if (volumetricLightsEnabled)
             {
-                dx11GpuTimerScope gpu_fog(dx11GpuTimers::LightFog);
+                CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
                 for (light* p_light : L_spot_s)
                     Target->accum_volumetric(cmd_list, p_light);
             }
@@ -440,7 +440,7 @@ void CRender::render_lights(light_Package& LP)
         render_indirect(p_light);
     PIX_EVENT(ACCUM_VOLUMETRIC);
     {
-        dx11GpuTimerScope gpu_fog(dx11GpuTimers::LightFog);
+        CGpuTimerScope gpu_fog(CGpuTimers::LightFog);
         for (light* p_light : fog_spots)
             Target->accum_volumetric(cmd_list, p_light);
     }

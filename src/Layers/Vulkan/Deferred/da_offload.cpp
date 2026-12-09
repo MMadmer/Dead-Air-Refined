@@ -25,7 +25,7 @@
 
 #include "da_offload.h"
 
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrEngine/IGame_Persistent.h"
 
 #include <cmath>
@@ -126,7 +126,7 @@ void sample(u64 start, u64 waited, u64 now)
     const u64 span = now - start;
     const float frame = float(double(span) * to_ms);
     const float cpu = float(double(span - std::min(waited, span)) * to_ms);
-    const float gpu = std::min(GpuTimers.ms(dx11GpuTimers::Frame), frame);
+    const float gpu = std::min(GpuTimers.ms(CGpuTimers::Frame), frame);
     // Time-weighted smoothing; a long frame weighs at most one smoothing period.
     const float tau = ps_r__offload_smooth;
     const float k = c.primed ? 1.f - std::exp(-std::min(dt, tau) / tau) : 1.f;

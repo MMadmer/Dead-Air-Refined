@@ -80,7 +80,7 @@ void da_framegen_start();
 void da_framegen_destroy();
 // End of CRender::Render(): the back buffer holds the finished 3D frame and no UI yet.
 void da_framegen_frame();
-// Right before Present (D3DXRenderBase::End): a frame that was not prepared generates nothing.
+// Right before Present (CRenderBase::End): a frame that was not prepared generates nothing.
 void da_framegen_present();
 // A backend is initialised (generating or not): the motion vectors are rendered for it.
 bool da_framegen_running();

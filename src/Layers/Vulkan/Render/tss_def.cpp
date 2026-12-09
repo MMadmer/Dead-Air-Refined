@@ -3,15 +3,15 @@
 
 #include "tss_def.h"
 
-#include "Layers/Vulkan/Backend/dx11StateUtils.h"
+#include "Layers/Vulkan/Backend/StateUtils.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
 // TODO: DX11: Implement equivalent for SimulatorStates::record for DX11
-void SimulatorStates::record(dx11State*& state)
+void SimulatorStates::record(CRenderState*& state)
 {
     // VERIFY(!"SimulatorStates::record not implemented!");
-    state = dx11State::Create(*this);
+    state = CRenderState::Create(*this);
 }
 
 void SimulatorStates::set_RS(u32 a, u32 b)
@@ -82,7 +82,7 @@ BOOL SimulatorStates::equal(SimulatorStates& S)
 
 void SimulatorStates::clear() { States.clear(); }
 
-void SimulatorStates::UpdateState(dx11State& state) const
+void SimulatorStates::UpdateState(CRenderState& state) const
 {
     for (u32 it = 0; it < States.size(); it++)
     {
@@ -119,7 +119,7 @@ void SimulatorStates::UpdateDesc(gvk::RasterizerDesc& desc) const
                 break;
 
             case gvk::RS_CULLMODE:
-                desc.CullMode = dx11StateUtils::ConvertCullMode((gvk::LegacyCull)S.v2);
+                desc.CullMode = StateUtils::ConvertCullMode((gvk::LegacyCull)S.v2);
                 break;
             /*
             switch (S.v2)
@@ -189,7 +189,7 @@ void SimulatorStates::UpdateDesc(gvk::DepthStencilDesc& desc) const
                 desc.DepthWriteMask = S.v2 ? gvk::DEPTH_WRITE_MASK_ALL : gvk::DEPTH_WRITE_MASK_ZERO;
                 break;
 
-            case gvk::RS_ZFUNC: desc.DepthFunc = dx11StateUtils::ConvertCmpFunction((gvk::CmpFunc)S.v2); break;
+            case gvk::RS_ZFUNC: desc.DepthFunc = StateUtils::ConvertCmpFunction((gvk::CmpFunc)S.v2); break;
 
             case gvk::RS_STENCILENABLE: desc.StencilEnable = S.v2 ? 1 : 0; break;
 
@@ -198,35 +198,35 @@ void SimulatorStates::UpdateDesc(gvk::DepthStencilDesc& desc) const
             case gvk::RS_STENCILWRITEMASK: desc.StencilWriteMask = (u8)S.v2; break;
 
             case gvk::RS_STENCILFAIL:
-                desc.FrontFace.StencilFailOp = dx11StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
+                desc.FrontFace.StencilFailOp = StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
                 break;
 
             case gvk::RS_STENCILZFAIL:
-                desc.FrontFace.StencilDepthFailOp = dx11StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
+                desc.FrontFace.StencilDepthFailOp = StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
                 break;
 
             case gvk::RS_STENCILPASS:
-                desc.FrontFace.StencilPassOp = dx11StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
+                desc.FrontFace.StencilPassOp = StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
                 break;
 
             case gvk::RS_STENCILFUNC:
-                desc.FrontFace.StencilFunc = dx11StateUtils::ConvertCmpFunction((gvk::CmpFunc)S.v2);
+                desc.FrontFace.StencilFunc = StateUtils::ConvertCmpFunction((gvk::CmpFunc)S.v2);
                 break;
 
             case gvk::RS_CCW_STENCILFAIL:
-                desc.BackFace.StencilFailOp = dx11StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
+                desc.BackFace.StencilFailOp = StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
                 break;
 
             case gvk::RS_CCW_STENCILZFAIL:
-                desc.BackFace.StencilDepthFailOp = dx11StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
+                desc.BackFace.StencilDepthFailOp = StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
                 break;
 
             case gvk::RS_CCW_STENCILPASS:
-                desc.BackFace.StencilPassOp = dx11StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
+                desc.BackFace.StencilPassOp = StateUtils::ConvertStencilOp((gvk::LegacyStencilOp)S.v2);
                 break;
 
             case gvk::RS_CCW_STENCILFUNC:
-                desc.BackFace.StencilFunc = dx11StateUtils::ConvertCmpFunction((gvk::CmpFunc)S.v2);
+                desc.BackFace.StencilFunc = StateUtils::ConvertCmpFunction((gvk::CmpFunc)S.v2);
                 break;
             }
         }
@@ -256,51 +256,51 @@ void SimulatorStates::UpdateDesc(gvk::BlendDesc& desc) const
                 break;
 
             case XRDX11RS_SRCBLEND1:
-                desc.RenderTarget[1].SrcBlend = dx11StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
+                desc.RenderTarget[1].SrcBlend = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
             case XRDX11RS_DESTBLEND1:
-                desc.RenderTarget[1].DestBlend = dx11StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
+                desc.RenderTarget[1].DestBlend = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
             case XRDX11RS_SRCBLENDALPHA1:
-                desc.RenderTarget[1].SrcBlendAlpha = dx11StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
+                desc.RenderTarget[1].SrcBlendAlpha = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
             case XRDX11RS_DESTBLENDALPHA1:
-                desc.RenderTarget[1].DestBlendAlpha = dx11StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
+                desc.RenderTarget[1].DestBlendAlpha = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
             case gvk::RS_SRCBLEND:
                 for (int i = 0; i < 8; ++i)
-                    desc.RenderTarget[i].SrcBlend = dx11StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
+                    desc.RenderTarget[i].SrcBlend = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
             case gvk::RS_DESTBLEND:
                 for (int i = 0; i < 8; ++i)
-                    desc.RenderTarget[i].DestBlend = dx11StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
+                    desc.RenderTarget[i].DestBlend = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
             // gvk::RS_ALPHAFUNC
 
             case gvk::RS_BLENDOP:
                 for (int i = 0; i < 8; ++i)
-                    desc.RenderTarget[i].BlendOp = dx11StateUtils::ConvertBlendOp((gvk::LegacyBlendOp)S.v2);
+                    desc.RenderTarget[i].BlendOp = StateUtils::ConvertBlendOp((gvk::LegacyBlendOp)S.v2);
                 break;
 
             case gvk::RS_SRCBLENDALPHA:
                 for (int i = 0; i < 8; ++i)
-                    desc.RenderTarget[i].SrcBlendAlpha = dx11StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
+                    desc.RenderTarget[i].SrcBlendAlpha = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
             case gvk::RS_DESTBLENDALPHA:
                 for (int i = 0; i < 8; ++i)
-                    desc.RenderTarget[i].DestBlendAlpha = dx11StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
+                    desc.RenderTarget[i].DestBlendAlpha = StateUtils::ConvertBlendArg((gvk::LegacyBlend)S.v2);
                 break;
 
             case gvk::RS_BLENDOPALPHA:
                 for (int i = 0; i < 8; ++i)
-                    desc.RenderTarget[i].BlendOpAlpha = dx11StateUtils::ConvertBlendOp((gvk::LegacyBlendOp)S.v2);
+                    desc.RenderTarget[i].BlendOpAlpha = StateUtils::ConvertBlendOp((gvk::LegacyBlendOp)S.v2);
                 break;
 
             case gvk::RS_ALPHABLENDENABLE:
@@ -412,15 +412,15 @@ void SimulatorStates::UpdateDesc(gvk::SamplerDesc descArray[gvk::COMMONSHADER_SA
 
             // D3Dxx_TEXTURE_ADDRESS_MODE AddressU;
             case gvk::SAMP_ADDRESSU: /* gvk::TextureAddress for U coordinate */
-                desc.AddressU = dx11StateUtils::ConvertTextureAddressMode(gvk::TextureAddress(S.v3));
+                desc.AddressU = StateUtils::ConvertTextureAddressMode(gvk::TextureAddress(S.v3));
                 break;
 
             case gvk::SAMP_ADDRESSV: /* gvk::TextureAddress for V coordinate */
-                desc.AddressV = dx11StateUtils::ConvertTextureAddressMode(gvk::TextureAddress(S.v3));
+                desc.AddressV = StateUtils::ConvertTextureAddressMode(gvk::TextureAddress(S.v3));
                 break;
 
             case gvk::SAMP_ADDRESSW: /* gvk::TextureAddress for W coordinate */
-                desc.AddressW = dx11StateUtils::ConvertTextureAddressMode(gvk::TextureAddress(S.v3));
+                desc.AddressW = StateUtils::ConvertTextureAddressMode(gvk::TextureAddress(S.v3));
                 break;
 
             // FLOAT MipLODBias

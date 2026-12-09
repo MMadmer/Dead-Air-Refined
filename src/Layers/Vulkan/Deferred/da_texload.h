@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The [texload] numbers: how long texture loads take, in the upload pool's batches, while a level loads and
-// once it is in play; and the texture helpers texture_load shares (dx11Texture.cpp).
+// once it is in play; and the texture helpers texture_load shares (Texture.cpp).
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE
@@ -55,7 +55,7 @@ private:
     bool m_alternative;
 };
 
-// ---- shared with texture_load (dx11Texture.cpp) ---------------------------------------------------------
+// ---- shared with texture_load (Texture.cpp) ---------------------------------------------------------
 // The file texture_load opens for `name` (level, saves, game textures, bump fallbacks); false = none.
 // `quiet`: false instead of a logged fallback (default bump map, the "not existing" texture).
 bool texture_resolve_name(pcstr name, string_path& fn, bool quiet = false);

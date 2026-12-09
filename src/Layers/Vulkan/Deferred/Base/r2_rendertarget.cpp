@@ -13,11 +13,11 @@
 #include "Layers/Vulkan/Render/blenders/blender_luminance.h"
 #include "Layers/Vulkan/Render/blenders/blender_ssao.h"
 
-#include "Layers/Vulkan/Render/blenders/dx11MSAABlender.h"
-#include "Layers/Vulkan/Render/blenders/dx11RainBlender.h"
+#include "Layers/Vulkan/Render/blenders/MSAABlender.h"
+#include "Layers/Vulkan/Render/blenders/RainBlender.h"
 
-#include "Layers/Vulkan/Render/blenders/dx11MinMaxSMBlender.h"
-#    include "Layers/Vulkan/Render/blenders/dx11HDAOCSBlender.h"
+#include "Layers/Vulkan/Render/blenders/MinMaxSMBlender.h"
+#    include "Layers/Vulkan/Render/blenders/HDAOCSBlender.h"
 #    include "Layers/Vulkan/Render/blenders/blender_hud_shadow.h"
 #    include "Layers/Vulkan/Render/blenders/blender_gtao.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"

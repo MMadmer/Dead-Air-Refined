@@ -20,7 +20,7 @@
 
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_wind_history.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_dxc.h"
 #include "xrCore/ProductVersion.h"
@@ -509,7 +509,7 @@ void CDetailManager::ms_Load()
 {
     ms_Unload();
     // [gpu] line: the grass passes' CPU time per frame (every context) and which path drew them.
-    dx11GpuTimers::RegisterField("grass_cpu", [] {
+    CGpuTimers::RegisterField("grass_cpu", [] {
         CDetailManager* details = RImplementation.Details;
         if (!details)
             return 0.f;
@@ -517,7 +517,7 @@ void CDetailManager::ms_Load()
         const u32 frames = details->m_render_frames.exchange(0, std::memory_order_relaxed);
         return frames ? float(double(ticks) * 1000.0 / double(CPU::qpc_freq) / frames) : 0.f;
     });
-    dx11GpuTimers::RegisterField("grass_mesh", [] {
+    CGpuTimers::RegisterField("grass_mesh", [] {
         const CDetailManager* details = RImplementation.Details;
         return details && details->m_mesh_frame ? 1.f : 0.f;
     });

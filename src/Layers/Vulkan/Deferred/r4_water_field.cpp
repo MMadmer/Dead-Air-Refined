@@ -30,7 +30,7 @@ namespace
 // surface under it is made again per bake. That is not tidiness. Compiled shaders hold POINTERS
 // to this object in their pass texture lists, so dropping it and asking the registry for it
 // again across a level change is precisely the crash that was fixed in the fluid subsystem
-// (see the note above dx113DFluidManager::RebindResources).
+// (see the note above CFluidManager::RebindResources).
 ref_texture g_field_tex;
 
 // The puddle fill map, baked in the same sweep from the same heights and published beside the

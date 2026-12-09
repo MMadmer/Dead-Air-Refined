@@ -15,7 +15,7 @@
 #include "LightTrack.h"
 #include "FSkinned.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 extern ENGINE_API float psHUD_FOV;
 
@@ -755,7 +755,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     // The G-buffer's own view times its parts (r__gpu_log); every other view of this code is not timed.
     const bool timed = _priority == 0 && o.is_main_pass && o.phase == CRender::PHASE_NORMAL && context_id == IMM_CTX_ID;
     if (timed)
-        GpuTimers.Begin(dx11GpuTimers::SceneStatic);
+        GpuTimers.Begin(CGpuTimers::SceneStatic);
     if (_priority == 0)
         render_static_parallel(fade);
 
@@ -870,7 +870,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     if (_priority == 0)
         da_clusters_view_end(*this);
     if (timed)
-        GpuTimers.End(dx11GpuTimers::SceneStatic);
+        GpuTimers.End(CGpuTimers::SceneStatic);
     // The fill drew its statics; the moving casters wait for the live map.
     if (o.smap_draw == 1)
     {
@@ -883,7 +883,7 @@ void R_dsgraph_structure::render_graph(u32 _priority)
     // Sorting by SSA and changes minimizations
     // Render several passes
     if (timed)
-        GpuTimers.Begin(dx11GpuTimers::SceneDynamic);
+        GpuTimers.Begin(CGpuTimers::SceneDynamic);
     if (_priority != 0 || !render_matrix_parallel(fade))
     {
         ZoneScopedN("dsgraph_render_dynamic");
@@ -935,13 +935,13 @@ void R_dsgraph_structure::render_graph(u32 _priority)
             cmd_list.set_WindingFlip(false);
     }
     if (timed)
-        GpuTimers.End(dx11GpuTimers::SceneDynamic);
+        GpuTimers.End(CGpuTimers::SceneDynamic);
 
     // The GPU-driven trees of this view after every CPU-drawn object of priority 0: the depth already
     // holds the occluders when the crowns rasterise (and when the main view's Hi-Z is built).
     if (_priority == 0 && gd_view)
     {
-        dx11GpuTimerScope gpu_gd_trees(dx11GpuTimers::SceneGdTrees, timed);
+        CGpuTimerScope gpu_gd_trees(CGpuTimers::SceneGdTrees, timed);
         da_gpu_trees_view_render(*this);
     }
 

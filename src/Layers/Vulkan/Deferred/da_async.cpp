@@ -14,8 +14,8 @@
 #include "da_rt.h"
 
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
-#include "Layers/Vulkan/Backend/StateManager/dx11SamplerStateCache.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
 
 namespace xray::render::RENDER_NAMESPACE
@@ -118,10 +118,10 @@ public:
 // context takes no timestamps: its time is the cq_* field). A slot is issued once a frame.
 class DaInlineTimer
 {
-    std::optional<dx11GpuTimerScope> m_scope;
+    std::optional<CGpuTimerScope> m_scope;
 
 public:
-    DaInlineTimer(dx11GpuTimers::Slot slot, bool on, bool& issued)
+    DaInlineTimer(CGpuTimers::Slot slot, bool on, bool& issued)
     {
         if (on && !issued)
         {
@@ -439,7 +439,7 @@ bool da_async_fork_early(CBackend& cmd_list)
         std::optional<DaAsyncBatch> job;
         if (da_water_ripple_due(target))
             job.emplace(DaJob::Ripple, cmd_list);
-        DaInlineTimer timer(dx11GpuTimers::Ripple, !job || !job->is_job(), g_frame.ripple_timed);
+        DaInlineTimer timer(CGpuTimers::Ripple, !job || !job->is_job(), g_frame.ripple_timed);
         const int steps = target.phase_water_ripple_cs(job ? job->cmd() : cmd_list, check);
         g_frame.ripple_moved = steps >= 0;
         // A lost job's steps never ran: nothing to publish, the field keeps its window.
@@ -466,11 +466,11 @@ void da_async_fork_gtao(CBackend& cmd_list)
     // path runs them: after the G-buffer, before the sun.
     if (!g_frame.ripple_moved)
     {
-        DaInlineTimer timer(dx11GpuTimers::Ripple, true, g_frame.ripple_timed);
+        DaInlineTimer timer(CGpuTimers::Ripple, true, g_frame.ripple_timed);
         target.phase_water_ripple();
     }
     {
-        dx11GpuTimerScope timer(dx11GpuTimers::CloudsMarch);
+        CGpuTimerScope timer(CGpuTimers::CloudsMarch);
         target.phase_clouds_march();
     }
     // GTAO only when it is this frame's AO technique: not under RTAO (PLAN C18).
@@ -493,7 +493,7 @@ void da_async_join(CBackend& cmd_list)
     if (g_frame.path == DaAsyncPath::Pixel)
         return;
     // The direct queue's wait for the jobs: timed only where there are jobs to wait for.
-    dx11GpuTimerScope gpu(dx11GpuTimers::JoinWait);
+    CGpuTimerScope gpu(CGpuTimers::JoinWait);
     da_async_join_all(cmd_list);
 }
 

@@ -4610,6 +4610,96 @@
    "kind": "removed",
    "gvk": null,
    "why": "rewritten by hand (task A1, stages 2 and 3)"
+  },
+  "D3DXRenderBase": {
+   "kind": "class",
+   "gvk": "CRenderBase",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11ConstantBuffer": {
+   "kind": "class",
+   "gvk": "CConstantBuffer",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11GpuTimers": {
+   "kind": "class",
+   "gvk": "CGpuTimers",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11GpuTimerScope": {
+   "kind": "class",
+   "gvk": "CGpuTimerScope",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11SamplerStateCache": {
+   "kind": "class",
+   "gvk": "CSamplerStateCache",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11ShaderResourceStateCache": {
+   "kind": "class",
+   "gvk": "CShaderResourceStateCache",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11State": {
+   "kind": "class",
+   "gvk": "CRenderState",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11StateCache": {
+   "kind": "class",
+   "gvk": "CStateCache",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11StateManager": {
+   "kind": "class",
+   "gvk": "CStateManager",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx113DFluidData": {
+   "kind": "class",
+   "gvk": "CFluidData",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx113DFluidEmitters": {
+   "kind": "class",
+   "gvk": "CFluidEmitters",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx113DFluidGrid": {
+   "kind": "class",
+   "gvk": "CFluidGrid",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx113DFluidManager": {
+   "kind": "class",
+   "gvk": "CFluidManager",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx113DFluidObstacles": {
+   "kind": "class",
+   "gvk": "CFluidObstacles",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx113DFluidRenderer": {
+   "kind": "class",
+   "gvk": "CFluidRenderer",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx113DFluidVolume": {
+   "kind": "class",
+   "gvk": "CFluidVolume",
+   "why": "the renderer's own class, named after DirectX until task A1 stage 4"
+  },
+  "dx11StateUtils": {
+   "kind": "namespace",
+   "gvk": "StateUtils",
+   "why": "the renderer's own namespace, named after DirectX until task A1 stage 4"
+  },
+  "dx11TextureUtils": {
+   "kind": "namespace",
+   "gvk": "TextureUtils",
+   "why": "the renderer's own namespace, named after DirectX until task A1 stage 4"
   }
  }
 }

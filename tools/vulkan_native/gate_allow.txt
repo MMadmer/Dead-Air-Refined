@@ -1,0 +1,18 @@
+# The waivers of tools/vulkan_native/gates.py: "<rule> <path glob>", a repository path.
+
+# The shader compiler drives the DirectX Shader Compiler, whose interface is COM and whose header is dxcapi.h:
+# the one translation unit that names it.
+com src/Layers/Vulkan/Shader/gvk_shader_compile.cpp
+include src/Layers/Vulkan/Shader/gvk_shader_compile.cpp
+header src/Layers/Vulkan/Shader/gvk_shader_compile.cpp
+
+# File formats the renderer reads name their numbers by the SDK that defined them: the DXGI_FORMAT values of a
+# DDS file's DX10 header, the Direct3D 9 formats of old DDS files and the system-value numbers of a shader
+# signature. Comments only.
+dxgi src/Layers/Vulkan/Image/gvk_image.h
+d3d src/Layers/Vulkan/Image/gvk_pixels.h
+d3d src/Layers/Vulkan/Image/gvk_pixels.cpp
+d3d src/Layers/Vulkan/Shader/gvk_shader.h
+
+# Common/_d3d_extensions.h is the light structure the frozen renderers share with this one; its name is theirs.
+include src/Layers/Vulkan/Deferred/stdafx.h

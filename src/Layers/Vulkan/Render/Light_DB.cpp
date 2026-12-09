@@ -1,5 +1,4 @@
 #include "stdafx.h"
-#include "Common/_d3d_extensions.h"
 #include "Common/LevelStructure.hpp"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"

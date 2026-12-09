@@ -10,8 +10,8 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// Everything one upscale reads and writes. On the DX12 module the resources are xrD3D12 objects:
-// the backends reach the native ones through xrd3d12::NativeResource.
+// Everything one upscale reads and writes: the device's resources, which the backends reach natively through
+// the device layer.
 struct UpscaleFrame
 {
     gvk::Resource* color{};    // render size, RGBA8, tonemapped (LDR), jittered

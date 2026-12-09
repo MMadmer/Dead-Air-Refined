@@ -7,7 +7,7 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "Layers/Vulkan/Backend/StateManager/dx11SamplerStateCache.h"
+#include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -117,12 +117,7 @@ void da_upscaler_register_caps_hook(UpscalerCapsHook hook)
 
 u32 da_render_api()
 {
-    switch (RImplementation.GetBackendAPI())
-    {
-    case IRender::BackendAPI::D3D11: return 11;
-    case IRender::BackendAPI::Vulkan: return 13;
-    default: return 12;
-    }
+    return RImplementation.GetBackendAPI() == IRender::BackendAPI::Vulkan ? 13 : 12;
 }
 
 int da_upscaler_support(UpscalerKind kind)

@@ -15,7 +15,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// ---- device lifetime (dx11HW.cpp, global CHW only) ---------------------------------------------
+// ---- device lifetime (HW.cpp, global CHW only) ---------------------------------------------
 
 // Verifies and loads sl.interposer.dll next to the executable and runs slInit for this adapter.
 // Before the device exists. -no_streamline skips it.

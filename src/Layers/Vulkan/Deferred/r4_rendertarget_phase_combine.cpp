@@ -3,7 +3,7 @@
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Render/dxEnvironmentRender.h"
 #include "Layers/Vulkan/Render/xms_glows.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_async.h"
 #include "da_vrs.h"
 #include "da_rt.h"
@@ -160,7 +160,7 @@ void CRenderTarget::phase_combine()
     da_async_join(RCache);
 
     // The AO slot: ray traced AO, else GTAO already done as a job, else today's techniques.
-    GpuTimers.Begin(dx11GpuTimers::CombineAO);
+    GpuTimers.Begin(CGpuTimers::CombineAO);
     const bool rt_ao = da_rt_ao_pass(RCache);
     // The job's GTAO left its filtered AO for the temporal pass, as the inline one does.
     const bool async_ao = !rt_ao && da_async_ao_done();
@@ -194,7 +194,7 @@ void CRenderTarget::phase_combine()
             }
         }
     }
-    GpuTimers.End(dx11GpuTimers::CombineAO);
+    GpuTimers.End(CGpuTimers::CombineAO);
 
     // The ray traced light of the surroundings, which combine_1 reads in place of the sky's cube times the hemisphere.
     da_rt_gi_pass(RCache);
@@ -205,7 +205,7 @@ void CRenderTarget::phase_combine()
 
     // low/hi RTs (and the linear colour the next frame's glossy reflections reuse)
     {
-        dx11GpuTimerScope gpu_clear(dx11GpuTimers::CombineClear);
+        CGpuTimerScope gpu_clear(CGpuTimers::CombineClear);
         // Clear to zero
         RCache.ClearRT(rt_Generic_0_r, {});
         RCache.ClearRT(rt_Generic_1_r, {});
@@ -232,7 +232,7 @@ void CRenderTarget::phase_combine()
         // RCache.set_ColorWriteEnable					();
         //	Moved to shader!
         // RCache.set_Z(FALSE);
-        dx11GpuTimerScope gpu_clouds(dx11GpuTimers::Clouds);
+        CGpuTimerScope gpu_clouds(CGpuTimers::Clouds);
         g_pGamePersistent->Environment().RenderSky();
 
         // The deck: a full-screen pass over the sky pixels, in place of the stock cloud dome
@@ -272,7 +272,7 @@ void CRenderTarget::phase_combine()
     if (!_menu_pp)
     {
         PIX_EVENT(combine_1);
-        dx11GpuTimerScope gpu_combine1(dx11GpuTimers::Combine1);
+        CGpuTimerScope gpu_combine1(CGpuTimers::Combine1);
         // Compute params
         CEnvDescriptorMixer& envdesc = g_pGamePersistent->Environment().CurrentEnv;
         const float minamb = 0.001f;
@@ -422,7 +422,7 @@ void CRenderTarget::phase_combine()
     if (opaque_grab)
     {
         PIX_EVENT(scene_grab_for_SSLR);
-        dx11GpuTimerScope gpu_grab(dx11GpuTimers::CombineGrab);
+        CGpuTimerScope gpu_grab(CGpuTimers::CombineGrab);
         // rt_Generic_0(_r) is still bound from the combine above; Direct3D 11 will not copy from a
         // bound RT, so park the output on another RT first (re-bound right after).
         u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth);
@@ -450,12 +450,12 @@ void CRenderTarget::phase_combine()
     // drawn over them).
     {
         da_vrs_scope vrs(RCache, VrsPass::PuddleRefl);
-        dx11GpuTimerScope gpu_puddles(dx11GpuTimers::CombinePuddles);
+        CGpuTimerScope gpu_puddles(CGpuTimers::CombinePuddles);
         phase_da_puddle_refl();
     }
 
     // Forward rendering
-    GpuTimers.Begin(dx11GpuTimers::CombineForward);
+    GpuTimers.Begin(CGpuTimers::CombineForward);
     {
         PIX_EVENT(Forward_rendering);
         u_setrt(RCache, rt_Generic_0_r, nullptr, nullptr, rt_MSAADepth); // LDR RT
@@ -472,7 +472,7 @@ void CRenderTarget::phase_combine()
         }
         if (g_pGamePersistent)
         {
-            dx11GpuTimerScope gpu_ppui(dx11GpuTimers::FwdPPUI);
+            CGpuTimerScope gpu_ppui(CGpuTimers::FwdPPUI);
             g_pGamePersistent->OnRenderPPUI_main(); // PP-UI
         }
     }
@@ -482,13 +482,13 @@ void CRenderTarget::phase_combine()
     if (m_bHasActiveVolumetric)
     {
         da_vrs_scope vrs(RCache, VrsPass::VolumetricCombine);
-        dx11GpuTimerScope gpu_volumetric(dx11GpuTimers::FwdVolumetric);
+        CGpuTimerScope gpu_volumetric(CGpuTimers::FwdVolumetric);
         phase_combine_volumetric();
     }
-    GpuTimers.End(dx11GpuTimers::CombineForward);
+    GpuTimers.End(CGpuTimers::CombineForward);
 
     // The motion vectors the G-buffer does not carry: the sky, then the water surface over it.
-    GpuTimers.Begin(dx11GpuTimers::CombineVelocity);
+    GpuTimers.Begin(CGpuTimers::CombineVelocity);
     phase_sky_velocity();
     phase_water_velocity();
 
@@ -496,7 +496,7 @@ void CRenderTarget::phase_combine()
     // forward passes and the volumetric light); what follows is screen-space post.
     if (upscaling || (taa_reactive && rt_SSR))
         phase_reactive();
-    GpuTimers.End(dx11GpuTimers::CombineVelocity);
+    GpuTimers.End(CGpuTimers::CombineVelocity);
     m_taa_reactive = taa_reactive && rt_SSR;
 
     // Perform blooming filter and distortion if needed
@@ -510,10 +510,10 @@ void CRenderTarget::phase_combine()
     }
 
     // for msaa we need a resolved color buffer - Holger
-    GpuTimers.Begin(dx11GpuTimers::CombineBloom);
+    GpuTimers.Begin(CGpuTimers::CombineBloom);
     phase_bloom(); // HDR RT invalidated here
     phase_da_bloom(opaque_grab);
-    GpuTimers.End(dx11GpuTimers::CombineBloom);
+    GpuTimers.End(CGpuTimers::CombineBloom);
 
     // RImplementation.rmNormal();
     // u_setrt(rt_Generic_1,0,0,get_base_zb());
@@ -527,7 +527,7 @@ void CRenderTarget::phase_combine()
         if (bDistort)
         {
             PIX_EVENT(render_distort_objects);
-            dx11GpuTimerScope gpu_distort(dx11GpuTimers::CombineDistort);
+            CGpuTimerScope gpu_distort(CGpuTimers::CombineDistort);
             u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth); // Now RT is a distortion mask
             RCache.ClearRT(rt_Generic_1_r, color_rgba(127, 127, 0, 127));
             RCache.set_CullMode(CULL_CCW);
@@ -541,7 +541,7 @@ void CRenderTarget::phase_combine()
 
     // An upscaler is the anti-aliasing while it runs: nothing spatial goes before it, and there
     // is exactly one temporal filter.
-    GpuTimers.Begin(dx11GpuTimers::CombineAA);
+    GpuTimers.Begin(CGpuTimers::CombineAA);
     bool taa_ran = false; // the native temporal pass resolved this frame (combine_2 sharpens after it)
     if (!upscaling)
     {
@@ -564,14 +564,14 @@ void CRenderTarget::phase_combine()
             phase_taa(m_previous, ps_r__smaa != 0);
         taa_ran = taa;
     }
-    GpuTimers.End(dx11GpuTimers::CombineAA);
-    GpuTimers.Begin(dx11GpuTimers::CombinePost);
+    GpuTimers.End(CGpuTimers::CombineAA);
+    GpuTimers.Begin(CGpuTimers::CombinePost);
 
     // Off, the five passes still ran with shaders compiled down to a copy of the scene - a full
     // frame of fill paid for nothing. The copy they ended in is what rt_Generic_0 already holds.
     if (!_menu_pp && RImplementation.o.advancedpp && ps_r2_sss_enable)
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::PostShafts);
+        CGpuTimerScope gpu(CGpuTimers::PostShafts);
         phase_sunshafts();
     }
 
@@ -585,7 +585,7 @@ void CRenderTarget::phase_combine()
     // frame never leaves the one size and this is not reached.
     if (upscaling)
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::PostUpscale);
+        CGpuTimerScope gpu(CGpuTimers::PostUpscale);
         phase_upscale();
     }
     // The temporal pass has resolved the jitter: the flares and the tracers drawn after it are
@@ -596,10 +596,10 @@ void CRenderTarget::phase_combine()
 
     // The motion blur's tiles, for combine_2's gather.
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::PostMblur);
+        CGpuTimerScope gpu(CGpuTimers::PostMblur);
         phase_da_mblur(m_previous);
     }
-    GpuTimers.Begin(dx11GpuTimers::PostFinal);
+    GpuTimers.Begin(CGpuTimers::PostFinal);
 
     // PP enabled ?
     //	Render to RT texture to be able to copy RT even in windowed mode.
@@ -775,18 +775,18 @@ void CRenderTarget::phase_combine()
     // XMS: the modules' glows, under the lens flares
     xms_glows_render();
     g_pGamePersistent->Environment().RenderFlares(); // lens-flares
-    GpuTimers.End(dx11GpuTimers::PostFinal);
+    GpuTimers.End(CGpuTimers::PostFinal);
 
     //	PP-if required
     if (PP_Complex)
     {
         PIX_EVENT(phase_pp);
-        dx11GpuTimerScope gpu(dx11GpuTimers::PostPP);
+        CGpuTimerScope gpu(CGpuTimers::PostPP);
         phase_pp();
     }
     // QA: the shading rates over the finished frame (r__vrs_debug).
     da_vrs_debug_pass(RCache);
-    GpuTimers.End(dx11GpuTimers::CombinePost);
+    GpuTimers.End(CGpuTimers::CombinePost);
 
     // QA: the motion vectors over the finished frame (r__motion_vectors).
     if (ps_r__motion_vectors && !_menu_pp)
@@ -937,7 +937,7 @@ void CRenderTarget::phase_wallmarks_gbuf()
     RCache.set_CullMode(CULL_CCW);
 }
 
-// After the pass is set: its blend state discards any mask set before it (dx11StateManager::SetBlendState).
+// After the pass is set: its blend state discards any mask set before it (CStateManager::SetBlendState).
 void CRenderTarget::phase_wallmarks_gbuf_masks()
 {
     const bool opt = RImplementation.o.gbuffer_opt;

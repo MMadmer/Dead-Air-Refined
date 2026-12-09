@@ -6,7 +6,8 @@
   python tools/vulkan_native/gates.py all
 
 Exit code 1 when a gate fails. The allow-list (gate_allow.txt beside this file) holds what a later wave
-removes: lines of "<rule> <path glob>", "#" starts a comment. It is empty when the work is done, but for the
+removes: lines of "<rule> <path glob>", "#" starts a comment. The glob is a repository path: of a file for
+a rule of the names gate, of a translation unit's source for the rule header of the headers gate. It is empty when the work is done, but for the
 one translation unit that names dxcapi.h.
 """
 import fnmatch
@@ -26,7 +27,8 @@ NAME_RULES = [
     ("interface", r"\bI(?:D3D|DXGI)\w+"),
     ("d3d", r"\bD3D(?:9|10|11|12)?_\w+|\bD3D1[012]\w*|\bD3DX\w+|\bD3DFMT_\w+|\bD3DDECL\w+|\bD3D(?:VERTEXELEMENT9|FORMAT|COLOR|MATRIX)\b"),
     ("dxgi", r"\bDXGI_\w+|\bCreateDXGIFactory\w*"),
-    ("math", r"\bDirectX::|\bXM[A-Z]\w+"),
+    # XMS_ (the module system) and XMMWORD (an x86 operand size) are no DirectX math.
+    ("math", r"\bDirectX::|\bXM(?!S_|MWORD\b)[A-Z]\w+"),
     ("vendor", r"\bNvAPI_\w+|\bags[A-Z]\w+"),
     ("wic", r"\bIWIC\w+|\bCLSID_WIC\w+"),
     ("com", r"\bComPtr\b|__uuidof\b|\bIID_\w+|\bQueryInterface\b|\bIUnknown\b"),
@@ -40,6 +42,9 @@ HEADER_RULE = re.compile(
 FORBIDDEN_IMPORTS = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "d3dcompiler_47.dll", "dxcompiler.dll",
                      "dxil.dll", "nvapi64.dll", "amd_ags_x64.dll", "dstorage.dll", "windowscodecs.dll")
 STRING = re.compile(r'"(?:\\.|[^"\\\n])*"')
+# The translation units of the renderer and of the three libraries of its own.
+UNIT_TARGETS = re.compile(r"(?i)/(?:xrRenderPC_R6|xrVulkanCore|xrVulkanShader|xrVulkanImage)\.dir/")
+INCLUDE_LINE = re.compile(r'\s*#\s*include\s*[<"]([^>"]+)[>"]')
 
 
 def allow_list():
@@ -98,28 +103,65 @@ def ninja_path():
     return "ninja"
 
 
+def unit_source(obj):
+    """The source of an object file of ninja's deps (repository-relative), or the object itself for a generated one."""
+    m = re.match(r"(.*?)/CMakeFiles/[^/]+\.dir/[^/]+/(.+)\.obj$", obj)
+    if m and not m.group(2).startswith("cmake_pch"):
+        return m.group(1) + "/" + m.group(2)
+    return obj
+
+
+def include_lines(path, cache):
+    """The names a file includes, read from its text: ninja records no header of the system's folders, so a
+    Windows SDK header is found here, by the include line of the project's file that names it."""
+    if path not in cache:
+        names = []
+        try:
+            for line in open(path, encoding="utf-8", errors="replace"):
+                m = INCLUDE_LINE.match(line)
+                if m:
+                    names.append(m.group(1).replace("\\", "/"))
+        except OSError:
+            pass
+        cache[path] = names
+    return cache[path]
+
+
 def gate_headers():
     rows = allow_list()
     out = subprocess.run([ninja_path(), "-C", BUILD, "-t", "deps"], capture_output=True, text=True, errors="replace").stdout
-    target, bad, waived, units = None, {}, 0, 0
+    units = {}
+    unit = None
     for line in out.split("\n"):
         if line and not line.startswith(" "):
             obj = line.split(":", 1)[0].replace("\\", "/")
-            target = obj if re.search(r"(?i)/(xrRenderPC_R6|xrVulkan\w*)\.dir/", "/" + obj) else None
-            units += 1 if target else 0
-        elif target and HEADER_RULE.search(line.strip()):
-            header = os.path.basename(line.strip())
-            if allowed(rows, "header:" + header.lower(), target):
+            unit = unit_source(obj) if UNIT_TARGETS.search("/" + obj) else None
+            if unit:
+                units[unit] = [os.path.join(REPO, unit) if not unit.endswith(".obj") else None]
+        elif unit and line.strip():
+            dep = line.strip()
+            units[unit].append(dep if os.path.isabs(dep) else os.path.normpath(os.path.join(BUILD, dep)))
+    bad, waived, cache = {}, 0, {}
+    for unit, files in units.items():
+        found = set()
+        for path in filter(None, files):
+            if HEADER_RULE.search(path.replace("\\", "/")):
+                found.add(os.path.basename(path).lower())
+            for name in include_lines(path, cache):
+                if HEADER_RULE.search("/" + name):
+                    found.add(os.path.basename(name).lower())
+        for header in found:
+            if allowed(rows, "header", unit):
                 waived += 1
             else:
-                bad.setdefault(header.lower(), set()).add(target)
+                bad.setdefault(header, set()).add(unit)
     print("headers: %d translation units, %s%s" % (
-        units, ", ".join("%s in %d" % (h, len(t)) for h, t in sorted(bad.items())) or "clean",
+        len(units), ", ".join("%s in %d" % (h, len(t)) for h, t in sorted(bad.items())) or "clean",
         "; waived %d" % waived if waived else ""))
     for header, targets in sorted(bad.items()):
         for t in sorted(targets)[:3]:
             print("  %s <- %s" % (header, t))
-    return units > 0 and not bad
+    return len(units) > 0 and not bad
 
 
 def imports_of(path):

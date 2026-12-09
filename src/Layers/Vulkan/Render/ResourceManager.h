@@ -19,7 +19,7 @@ struct ConstantBuffer;
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class dx11ConstantBuffer;
+class CConstantBuffer;
 
 // Engine-private shader flag (never reaches the compiler): compile with FXC even in a DXC session
 // (DXBC twins, dxc.md 3.6). The shader maps key such a shader with a "|fxc" suffix.
@@ -106,7 +106,7 @@ private:
     xr_vector<SGeometry*> v_geoms;
     xr_vector<R_constant_table*> v_constant_tables;
 
-    xr_vector<dx11ConstantBuffer*> v_constant_buffer[R__NUM_CONTEXTS];
+    xr_vector<CConstantBuffer*> v_constant_buffer[R__NUM_CONTEXTS];
     xr_vector<SInputSignature*> v_input_signature;
 
     // lists
@@ -171,8 +171,8 @@ public:
     R_constant_table* _CreateConstantTable(R_constant_table& C);
     void _DeleteConstantTable(const R_constant_table* C);
 
-    dx11ConstantBuffer* _CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind);
-    void _DeleteConstantBuffer(u32 context_id, const dx11ConstantBuffer* pBuffer);
+    CConstantBuffer* _CreateConstantBuffer(u32 context_id, const gvk::shader::ConstantBuffer& table, u32 kind);
+    void _DeleteConstantBuffer(u32 context_id, const CConstantBuffer* pBuffer);
 
     // container is a vertex shader's container v2.
     SInputSignature* _CreateInputSignature(const void* container, size_t size);

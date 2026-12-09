@@ -36,7 +36,7 @@
 #include "xrCommon/xr_unordered_map.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_gpu_trees.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 
 // The wind field's maths, shared with the vertex shaders (one file, two compilers).
@@ -2093,7 +2093,7 @@ void bend_dispatch(CBackend& cmd, const Population& P, u32 first, u32 count)
     cmd.clear_CS_resources();
 }
 
-dx11GpuTimers::Slot bend_timer(u32 pi) { return pi == kPopShrubs ? dx11GpuTimers::ShrubsBend : dx11GpuTimers::TreesBend; }
+CGpuTimers::Slot bend_timer(u32 pi) { return pi == kPopShrubs ? CGpuTimers::ShrubsBend : CGpuTimers::TreesBend; }
 
 // The trees' GPU cut's lists of the frame: each draw's room the elements of the candidates that may take it (whole
 // instances), one after another past the chunk records; the candidates' routes to the GPU.
@@ -2292,7 +2292,7 @@ void da_veg_level_load()
 {
     release_all();
     g.failed = false;
-    dx11GpuTimers::RegisterField("veg_wait", [] {
+    CGpuTimers::RegisterField("veg_wait", [] {
         const u64 ticks = g_wait_ticks.exchange(0, std::memory_order_relaxed);
         const u32 frames = g_wait_frames.exchange(0, std::memory_order_relaxed);
         return frames ? float(double(ticks) * 1000.0 / double(CPU::qpc_freq) / frames) : 0.f;
@@ -2463,13 +2463,13 @@ void da_veg_bend(CBackend& cmd)
     for (const BendBlock& b : g.bend_blocks)
         if (const Population* P = pop(b.pop))
         {
-            dx11GpuTimerScope gpu(bend_timer(b.pop));
+            CGpuTimerScope gpu(bend_timer(b.pop));
             bend_dispatch(cmd, *P, b.first, b.count);
         }
     for (u32 pi = 0; pi < kPops; ++pi)
         if (const Population* P = pop(pi); P && g.axis_jobs_count[pi])
         {
-            dx11GpuTimerScope gpu(bend_timer(pi));
+            CGpuTimerScope gpu(bend_timer(pi));
             axis_dispatch(cmd, *P, g.axis_jobs_first[pi], g.axis_jobs_count[pi]);
         }
 }
@@ -2485,7 +2485,7 @@ void da_veg_render_gbuffer(CBackend& cmd)
         if (!pop_on(P))
             continue;
         {
-            dx11GpuTimerScope gpu(pi == kPopShrubs ? dx11GpuTimers::Shrubs : dx11GpuTimers::Trees);
+            CGpuTimerScope gpu(pi == kPopShrubs ? CGpuTimers::Shrubs : CGpuTimers::Trees);
             // The trees' cut in two phases: the near trees against the depth the opaque world left, drawn with every chunk
             // the CPU chose; then the far ones against it with the near crowns in it - what a wall, a hill or a near
             // crown hides runs no vertex.
@@ -2660,7 +2660,7 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
                 // (The lights' bends add to their population's: the timers sum a slot's brackets.)
                 if (cmd.context_id == HW.IMM_CTX_ID)
                 {
-                    dx11GpuTimerScope gpu(bend_timer(b.pop));
+                    CGpuTimerScope gpu(bend_timer(b.pop));
                     bend_dispatch(cmd, *P, b.first, b.count);
                 }
                 else

@@ -12,11 +12,11 @@
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "Layers/Vulkan/Render/dxWallMarkArray.h"
 #include "Layers/Vulkan/Render/dxUIShader.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
 
-#include "Layers/Vulkan/Backend/3DFluid/dx113DFluidManager.h"
+#include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
@@ -483,7 +483,7 @@ static class cl_da_grade_params : public R_constant_setup
 
 // Gamma/brightness/contrast for the final combine, packed the way CGammaControl::GenLUT
 // consumes them. w flags "the hardware ramp is not in charge", which is every window mode now that the
-// swap chain is never exclusive (dx11HW.cpp): the shader applies the sliders itself.
+// swap chain is never exclusive (HW.cpp): the shader applies the sliders itself.
 static class cl_da_gamma : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
@@ -1410,7 +1410,7 @@ CRender::~CRender() {}
 
 void CRender::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
-    D3DXRenderBase::DumpStatistics(font, alert);
+    CRenderBase::DumpStatistics(font, alert);
     Stats.FrameEnd();
     font.OutNext("Lights:");
     font.OutNext("- total:      %u", Stats.l_total);

@@ -9,9 +9,9 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/Environment.h"
 #include "xrCDB/xrCDB.h"
-#include "Layers/Vulkan/Backend/3DFluid/dx113DFluidData.h"
-#include "Layers/Vulkan/Backend/3DFluid/dx113DFluidManager.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/3DFluid/FluidData.h"
+#include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 #include <algorithm>
 #include <mutex>
@@ -290,15 +290,15 @@ void CDaFireEffect::fluid_create()
     translate.translate(m_fluid_centre);
     transform.mul(translate, scale);
 
-    dx113DFluidData::Settings settings;
-    settings.m_SimulationType = dx113DFluidData::ST_DA_FIRE;
+    CFluidData::Settings settings;
+    settings.m_SimulationType = CFluidData::ST_DA_FIRE;
     settings.m_fHemi = 0.35f;
     settings.m_fConfinementScale = m_preset->fl_vort;
     //  Every channel fades on its own terms inside the shader, so nothing is scaled here.
     settings.m_fDecay = 1.f;
     settings.m_fGravityBuoyancy = 0.f;
 
-    m_fluid = std::make_unique<dx113DFluidData>();
+    m_fluid = std::make_unique<CFluidData>();
     m_fluid->InitProcedural(transform, settings);
     m_fluid->SetStaticObstacles(m_fluid_obst);
     m_fluid_retry = 0.f;
@@ -559,8 +559,8 @@ void CDaFireEffect::fluid_params()
     const Fvector C = m_fluid_centre;
     const Fvector O = origin();
 
-    dx113DFluidData::Settings settings = m_fluid->GetSettings();
-    dx113DFluidData::DaFireParams& f = settings.m_DaFire;
+    CFluidData::Settings settings = m_fluid->GetSettings();
+    CFluidData::DaFireParams& f = settings.m_DaFire;
 
     const float srcY = O.y + (P.blast ? P.bl_lift : P.fl_base);
     f.m_vSource.set((O.x - C.x) / cell + float(W) * 0.5f, float(H) * 0.5f - (srcY - C.y) / cell,
@@ -727,9 +727,9 @@ void CDaFireEffect::fluid_render_copy(float fade)
     }
     if (!best)
         return;
-    dx113DFluidData& data = *best->m_fluid;
+    CFluidData& data = *best->m_fluid;
     const Fmatrix keep = data.GetTransform();
-    dx113DFluidData::Settings settings = data.GetSettings();
+    CFluidData::Settings settings = data.GetSettings();
     const float keep_fade = settings.m_DaFire.m_fFade;
     fluid_place(best->m_fluid_cell);
     Fmatrix moved = keep;
@@ -738,7 +738,7 @@ void CDaFireEffect::fluid_render_copy(float fade)
     settings.m_DaFire.m_fFade = fade;
     data.SetSettings(settings);
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::Fire);
+        CGpuTimerScope gpu(CGpuTimers::Fire);
         FluidManager.RenderFluid(data);
     }
     settings.m_DaFire.m_fFade = keep_fade;
@@ -765,14 +765,14 @@ void CDaFireEffect::fluid_render(CBackend& cmd_list, bool draw)
         m_fluid_time += g_fluid_step;
         ++steps;
         fluid_params();
-        dx11GpuTimerScope gpu(dx11GpuTimers::FireSim);
+        CGpuTimerScope gpu(CGpuTimers::FireSim);
         FluidManager.Update(*m_fluid, 1.f);
     }
     if (!steps)
         fluid_params();
     if (draw)
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::Fire);
+        CGpuTimerScope gpu(CGpuTimers::Fire);
         FluidManager.RenderFluid(*m_fluid);
     }
 }

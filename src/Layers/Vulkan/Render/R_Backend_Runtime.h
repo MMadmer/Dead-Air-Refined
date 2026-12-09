@@ -7,7 +7,7 @@
 
 #include "Layers/Vulkan/Render/Debug/dxPixEventWrapper.h"
 
-#include "Layers/Vulkan/Backend/dx11R_Backend_Runtime.h"
+#include "Layers/Vulkan/Backend/R_Backend_Runtime_device.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {

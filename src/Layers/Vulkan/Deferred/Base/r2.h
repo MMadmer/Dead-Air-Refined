@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Layers/Vulkan/Render/D3DXRenderBase.h"
+#include "Layers/Vulkan/Render/RenderBase.h"
 #include "Layers/Vulkan/Render/r__occlusion.h"
 #include "Layers/Vulkan/Render/r__sync_point.h"
 
@@ -197,7 +197,7 @@ struct render_sun_old : public i_render_phase
 //----
 
 // definition
-class CRender final : public D3DXRenderBase
+class CRender final : public CRenderBase
 {
 public:
     enum

@@ -16,9 +16,9 @@
 #include "R_Backend_tree.h"
 
 #include "Layers/Vulkan/Deferred/R_Backend_LOD.h"
-#include "Layers/Vulkan/Backend/StateManager/dx11StateManager.h"
-#include "Layers/Vulkan/Backend/StateManager/dx11ShaderResourceStateCache.h"
-#include "Layers/Vulkan/Backend/StateManager/dx11StateCache.h"
+#include "Layers/Vulkan/Backend/StateManager/StateManager.h"
+#include "Layers/Vulkan/Backend/StateManager/ShaderResourceStateCache.h"
+#include "Layers/Vulkan/Backend/StateManager/StateCache.h"
 
 #include "FVF.h"
 
@@ -117,7 +117,7 @@ private:
     R_constant* lmaterial_base_constant;
 
     // Shaders/State
-    dx11State* state;
+    CRenderState* state;
     gvk::PixelShader* ps;
     gvk::VertexShader* vs;
     gvk::GeometryShader* gs;
@@ -593,8 +593,8 @@ private:
     bool m_bChangedRTorZB;
 
 public:
-    dx11StateManager StateManager;
-    dx11ShaderResourceStateCache SRVSManager;
+    CStateManager StateManager;
+    CShaderResourceStateCache SRVSManager;
 };
 #pragma warning(pop)
 

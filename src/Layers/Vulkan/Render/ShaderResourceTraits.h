@@ -444,18 +444,10 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
             c_target = mesh_target;
             c_entry = "main";
         }
-#if defined(USE_D3DX)
-#   ifdef NDEBUG
-        flags |= D3DXSHADER_PACKMATRIX_ROWMAJOR;
-#   else
-        flags |= D3DXSHADER_PACKMATRIX_ROWMAJOR | (xrDebug::DebuggerIsPresent() ? D3DXSHADER_DEBUG : 0);
-#   endif
-#else
-#   ifdef NDEBUG
+#ifdef NDEBUG
         flags |= gvk::COMPILE_PACK_MATRIX_ROW_MAJOR | gvk::COMPILE_OPTIMIZATION_LEVEL3;
-#   else
+#else
         flags |= gvk::COMPILE_PACK_MATRIX_ROW_MAJOR | gvk::COMPILE_DEBUG;
-#   endif
 #endif
 
         // Compile

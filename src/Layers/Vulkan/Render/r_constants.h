@@ -2,7 +2,7 @@
 
 #include "xrCore/xr_resource.h"
 
-#include "Layers/Vulkan/Backend/dx11ConstantBuffer.h"
+#include "Layers/Vulkan/Backend/ConstantBuffer.h"
 
 namespace gvk::shader
 {
@@ -170,7 +170,7 @@ public:
     // and set_Constants walked all fourteen per stage on every constant-table switch.
     struct cb_stage_binding
     {
-        dx11ConstantBuffer* buffers[ConstantBufferCount]{};
+        CConstantBuffer* buffers[ConstantBufferCount]{};
         u32 count{};
     };
 
@@ -230,4 +230,4 @@ private:
 typedef resptr_core<R_constant_table, resptr_base<R_constant_table>> ref_ctable;
 } // namespace xray::render::RENDER_NAMESPACE
 
-#include "../Backend/dx11ConstantBuffer_impl.h"
+#include "../Backend/ConstantBuffer_impl.h"

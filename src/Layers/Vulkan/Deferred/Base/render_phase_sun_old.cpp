@@ -417,15 +417,6 @@ void render_sun_old::render_sun()
         if (b_casters.vMax.z > +1)
             b_casters.vMax.z = +1;
 
-        // refit?
-        /*
-        const float EPS				= 0.001f;
-        D3DXMATRIX					refit;
-        D3DXMatrixOrthoOffCenterLH	( &refit, b_receivers.vMin.x, b_receivers.vMax.x, b_receivers.vMin.y,
-        b_receivers.vMax.y, b_casters.vMin.z-EPS, b_casters.vMax.z+EPS );
-        D3DXMatrixMultiply			( &m_LightViewProj, &m_LightViewProj, &refit);
-        */
-
         float boxWidth = b_receivers.vMax.x - b_receivers.vMin.x;
         float boxHeight = b_receivers.vMax.y - b_receivers.vMin.y;
         //  the divide by two's cancel out in the translation, but included for clarity
@@ -434,7 +425,6 @@ void render_sun_old::render_sun()
         Mat4 trapezoidUnitCube(2.f / boxWidth, 0.f, 0.f, 0.f, 0.f, 2.f / boxHeight, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f,
             -2.f * boxX / boxWidth, -2.f * boxY / boxHeight, 0.f, 1.f);
         m_LightViewProj = Mul(m_LightViewProj, trapezoidUnitCube);
-        // D3DXMatrixMultiply( &trapezoid_space, &trapezoid_space, &trapezoidUnitCube );
     }
 
     // Finalize & Cleanup
@@ -569,37 +559,6 @@ void render_sun_old::render_sun_near()
         mdir_View.build_camera_dir(L_pos, L_dir, L_up);
 
         // projection: box
-        /*
-        //	Original
-        float	_D					= ps_r2_sun_near;
-        float	a0					= deg2rad(Device.fFOV*Device.fASPECT)/2.f;
-        float	a1					= deg2rad(Device.fFOV)/2.f;
-        float	c0					= _D/_cos(a0);
-        float	c1					= _D/_cos(a1);
-        float	k0					= 2.f*c0*_sin(a0);
-        float	k1					= 2.f*c1*_sin(a1);
-        float	borderalpha			= (Device.fFOV-10) / (90-10);
-
-        float	nearborder			= 1*borderalpha + 1.136363636364f*(1-borderalpha);
-        float	spherical_range		= ps_r2_sun_near_border * nearborder * _max(_max(c0,c1),
-        _max(k0,k1)*1.414213562373f );
-        Fbox	frustum_bb;			frustum_bb.invalidate	();
-        hull.points.emplace_back		(Device.vCameraPosition);
-        for (const auto& point : hull.points)	{
-        Fvector	xf	= wform		(mdir_View,point);
-        frustum_bb.modify		(xf);
-        }
-        float	size_x				= frustum_bb.vMax.x - frustum_bb.vMin.x;
-        float	size_y				= frustum_bb.vMax.y - frustum_bb.vMin.y;
-        float	diff_x				= (spherical_range - size_x)/2.f;	//VERIFY(diff_x>=0);
-        float	diff_y				= (spherical_range - size_y)/2.f;	//VERIFY(diff_y>=0);
-        frustum_bb.vMin.x -= diff_x; frustum_bb.vMax.x += diff_x;
-        frustum_bb.vMin.y -= diff_y; frustum_bb.vMax.y += diff_y;
-        Fbox&	bb					= frustum_bb;
-        D3DXMatrixOrthoOffCenterLH	((D3DXMATRIX*)&mdir_Project,bb.vMin.x,bb.vMax.x,  bb.vMin.y,bb.vMax.y,
-        bb.vMin.z-tweak_ortho_xform_initial_offs,bb.vMax.z);
-        */
-
         //	Simple
         Fbox frustum_bb;
         frustum_bb.invalidate();

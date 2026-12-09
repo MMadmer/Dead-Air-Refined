@@ -15,7 +15,7 @@
 #include "Layers/Vulkan/Render/du_sphere.h"
 #include "Layers/Vulkan/Render/du_sphere_part.h"
 #include "Layers/Vulkan/Render/light.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -382,7 +382,7 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
         constexpr u32 faces[kTypes] = { DU_SPHERE_NUMFACES, DU_CONE_NUMFACES, DU_SPHERE_PART_NUMFACES };
 
         da_vrs_scope vrs(cmd_list, VrsPass::Lights);
-        GpuTimers.Begin(dx11GpuTimers::LightVolumes);
+        GpuTimers.Begin(CGpuTimers::LightVolumes);
         for (u32 side : { kOutside, kInside })
         {
             bool bound = false;
@@ -400,7 +400,7 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
                 cmd_list.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vertices[t], 0, faces[t], count[t][side]);
             }
         }
-        GpuTimers.End(dx11GpuTimers::LightVolumes);
+        GpuTimers.End(CGpuTimers::LightVolumes);
     }
 
     gvk::ShaderResourceView* none[2 + kProjectorSlots + kRtMasks]{};

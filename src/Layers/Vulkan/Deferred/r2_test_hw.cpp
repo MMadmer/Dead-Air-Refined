@@ -125,7 +125,7 @@ bool GetVulkanCache(string_path& cachePath, u32& signature)
 
 bool ProbeVulkan(string256& reason)
 {
-    // Adapter 0, the one the renderer creates its device on (dx11HW.cpp CreateD3D).
+    // Adapter 0, the one the renderer creates its device on (HW.cpp CreateD3D).
     std::vector<gvk::AdapterDesc> adapters;
     if (!gvk::EnumerateAdapters(adapters) || adapters.empty())
     {

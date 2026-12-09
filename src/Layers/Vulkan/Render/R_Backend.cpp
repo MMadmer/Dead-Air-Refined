@@ -3,7 +3,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-void D3DXRenderBase::CreateQuadIB()
+void CRenderBase::CreateQuadIB()
 {
     ZoneScoped;
 

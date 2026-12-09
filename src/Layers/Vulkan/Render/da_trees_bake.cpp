@@ -36,7 +36,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 #include "Layers/Vulkan/Image/gvk_image.h"
 #include <atomic>
@@ -568,14 +568,14 @@ struct Restore
 struct Work
 {
     CBackend& cmd;
-    std::optional<dx11GpuTimerScope> timer;
+    std::optional<CGpuTimerScope> timer;
     std::optional<Restore> restore;
     explicit Work(CBackend& c) : cmd(c) {}
     void begin()
     {
         if (restore)
             return;
-        timer.emplace(dx11GpuTimers::TreesBake);
+        timer.emplace(CGpuTimers::TreesBake);
         restore.emplace(cmd);
     }
 };
@@ -2083,7 +2083,7 @@ void da_trees_bake_frame(CBackend& cmd)
     }
     // (The GPU's last bake frame, a few frames old: the cost of a view for the progressive budget - not a frame a full
     // bake or a level_lods composition went into.)
-    if (const float ms = GpuTimers.ms(dx11GpuTimers::TreesBake); ms > 0.f)
+    if (const float ms = GpuTimers.ms(CGpuTimers::TreesBake); ms > 0.f)
     {
         g_tb.gpu_ms = ms;
         u32 sum = 0, n = 0;

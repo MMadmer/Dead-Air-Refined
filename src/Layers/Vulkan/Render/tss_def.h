@@ -47,8 +47,8 @@ public:
     void set_SAMP(u32 a, u32 b, u32 c);
     BOOL equal(SimulatorStates& S);
     void clear();
-    void record(dx11State*& state);
-    void UpdateState(dx11State& state) const;
+    void record(CRenderState*& state);
+    void UpdateState(CRenderState& state) const;
     void UpdateDesc(gvk::RasterizerDesc& desc) const;
     void UpdateDesc(gvk::DepthStencilDesc& desc) const;
     void UpdateDesc(gvk::BlendDesc& desc) const;

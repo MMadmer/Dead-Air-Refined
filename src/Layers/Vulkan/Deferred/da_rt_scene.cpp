@@ -36,7 +36,7 @@
 #pragma warning(pop)
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/da_veg.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/CustomHUD.h"
@@ -1116,7 +1116,7 @@ bool da_rt_scene_build()
 
     // 5. The tables and every bottom-level build, the sizes copied back.
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::RtScene);
+        CGpuTimerScope gpu(CGpuTimers::RtScene);
         DaRtSection section;
         if (!section)
         {
@@ -1175,7 +1175,7 @@ bool da_rt_scene_build()
         xr_vector<u64> compacted(count, 0);
         if (!da_rt_read_sizes(sizes, compacted.data(), count))
             std::fill(compacted.begin(), compacted.end(), 0ull);
-        dx11GpuTimerScope gpu(dx11GpuTimers::RtScene);
+        CGpuTimerScope gpu(CGpuTimers::RtScene);
         DaRtSection section;
         if (!section)
         {
@@ -2369,7 +2369,7 @@ void da_rt_frame_scene(CBackend& cmd_list)
 
     // Moving objects: every effect traces them now, the sun's shadow rays included.
     const bool track = da_rt_moving_wanted();
-    dx11GpuTimerScope gpu(dx11GpuTimers::RtScene);
+    CGpuTimerScope gpu(CGpuTimers::RtScene);
     DaRtSection section;
     if (!section)
         return;

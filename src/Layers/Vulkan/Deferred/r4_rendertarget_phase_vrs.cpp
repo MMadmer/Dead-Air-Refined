@@ -11,7 +11,7 @@
 
 #include "da_vrs.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -363,7 +363,7 @@ gvk::Texture2D* da_vrs_build_image(DaVrsTargets& s, CBackend& cmd_list, int mode
         return nullptr;
 
     PIX_EVENT(phase_vrs_rate);
-    dx11GpuTimerScope gpu(dx11GpuTimers::VrsRate);
+    CGpuTimerScope gpu(CGpuTimers::VrsRate);
     CRenderTarget& target = *RImplementation.Target;
     const u32 current = frame & 1;
     const bool prev_valid = s.image_frame + 1 == frame;
@@ -451,7 +451,7 @@ void da_vrs_luma(CBackend& cmd_list, bool upscaled)
     if (s->width != Device.dwRenderWidth || s->height != Device.dwRenderHeight)
         return;
     PIX_EVENT(phase_vrs_luma);
-    dx11GpuTimerScope gpu(dx11GpuTimers::VrsLuma);
+    CGpuTimerScope gpu(CGpuTimers::VrsLuma);
     da_vrs_unbind_targets(cmd_list);
     // A group covers 32x32 pixels (da_vrs_luma.cs).
     da_vrs_compute(cmd_list, upscaled ? s->s_luma_upscaled : s->s_luma, s->contrast->pUAView, nullptr,

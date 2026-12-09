@@ -7,14 +7,14 @@
 
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 #include "r__pixel_calculator.h"
 
-#include "Layers/Vulkan/Backend/StateManager/dx11SamplerStateCache.h"
+#include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
 #   ifndef MASTER_GOLD
-#   include "Layers/Vulkan/Backend/3DFluid/dx113DFluidManager.h"
+#   include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
 #   endif // MASTER_GOLD
 
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -1061,7 +1061,7 @@ public:
 
 // r__caps: what this adapter and module can do, for the options menu
 // (get_console():get_string("r__caps")). Read-only and never saved.
-bool da_renderdoc_capture(); // D3DXRenderBase.cpp
+bool da_renderdoc_capture(); // RenderBase.cpp
 
 class CCC_GpuCapture final : public IConsole_Command
 {
@@ -1241,7 +1241,7 @@ public:
 float ps_r__capture_stop_at = 0.f;
 float ps_r__capture_fps = 20.f;
 u32 ps_r__capture_cine_frames = 0;
-float video_capture_clock(); // dx11r_screenshot.cpp
+float video_capture_clock(); // r_screenshot.cpp
 
 class CCC_VideoCapture final : public IConsole_Command
 {
@@ -1812,9 +1812,9 @@ public:
             return;
         }
         Msg("* [gpu] frame=%.3f scene=%.3f sun=%.3f lights=%.3f clouds=%.3f combine=%.3f ms",
-            GpuTimers.ms(dx11GpuTimers::Frame), GpuTimers.ms(dx11GpuTimers::Scene),
-            GpuTimers.ms(dx11GpuTimers::Sun), GpuTimers.ms(dx11GpuTimers::Lights),
-            GpuTimers.ms(dx11GpuTimers::Clouds), GpuTimers.ms(dx11GpuTimers::Combine));
+            GpuTimers.ms(CGpuTimers::Frame), GpuTimers.ms(CGpuTimers::Scene),
+            GpuTimers.ms(CGpuTimers::Sun), GpuTimers.ms(CGpuTimers::Lights),
+            GpuTimers.ms(CGpuTimers::Clouds), GpuTimers.ms(CGpuTimers::Combine));
     }
 };
 

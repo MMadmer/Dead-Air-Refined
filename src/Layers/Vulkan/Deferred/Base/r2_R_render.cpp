@@ -22,8 +22,8 @@
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_offload.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
-#include "Layers/Vulkan/Backend/StateManager/dx11SamplerStateCache.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -274,25 +274,25 @@ void CRender::Render()
     GpuTimers.FrameBegin();
     // The GPU-driven trees' wind state of this frame, before any view draws them.
     {
-        dx11GpuTimerScope gpu_prep(dx11GpuTimers::Prep);
+        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_gpu_trees_frame_begin(RCache);
     }
 
     // The grass rows the calc task produced go to the GPU.
     {
-        dx11GpuTimerScope gpu_prep(dx11GpuTimers::Prep);
+        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_grass_mesh_frame_prepare(RCache);
     }
     // The season's ground window, snow depth and the blades' tiles and push field, in this order: the snow sits on
     // the window, the blades read both (da_grass_frame_prepare waits for the detail calc task). The blades
     // themselves grow in the G-buffer stage, against its depth (render_details).
     {
-        dx11GpuTimerScope gpu_snow(dx11GpuTimers::SnowPrep);
+        CGpuTimerScope gpu_snow(CGpuTimers::SnowPrep);
         da_ground_frame_prepare(RCache);
         da_snow_frame_prepare(RCache);
     }
     {
-        dx11GpuTimerScope gpu_grass_gen(dx11GpuTimers::GrassGen);
+        CGpuTimerScope gpu_grass_gen(CGpuTimers::GrassGen);
         da_grass_frame_prepare(RCache);
     }
     // The vegetation's frame (the shrubs, the trees) is built in Calculate, before the sun and rain passes that draw it;
@@ -311,7 +311,7 @@ void CRender::Render()
     const bool async_early = da_async_fork_early(RCache);
 
     {
-        dx11GpuTimerScope gpu_scene_prep(dx11GpuTimers::ScenePrep);
+        CGpuTimerScope gpu_scene_prep(CGpuTimers::ScenePrep);
         // The cluster hierarchy's frame: a finished build to the GPU, the frame's pools empty (before any view culls).
         da_clusters_frame_begin(RCache);
         // The models' finished automatic levels of detail to the GPU.
@@ -335,7 +335,7 @@ void CRender::Render()
         split_the_scene_to_minimize_wait = TRUE;
 
     //******* Main render :: PART-0	-- first
-    GpuTimers.Begin(dx11GpuTimers::Scene);
+    GpuTimers.Begin(CGpuTimers::Scene);
     // The G-buffer grass, once per frame, the mesh/vertex A/B tool around it: the stock detail
     // cards, then the blades, then the near snow grid over both (contract order, before
     // phase_scene_end).
@@ -347,11 +347,11 @@ void CRender::Render()
         da_veg_render_gbuffer(dsgraph.cmd_list);
         // The blades grow against the depth all of it left: what a wall, a fence or a barrel hides grows no blade.
         {
-            dx11GpuTimerScope gpu_grass_gen(dx11GpuTimers::GrassGen);
+            CGpuTimerScope gpu_grass_gen(CGpuTimers::GrassGen);
             da_grass_generate(dsgraph.cmd_list);
         }
         {
-            dx11GpuTimerScope gpu_grass(dx11GpuTimers::Grass);
+            CGpuTimerScope gpu_grass(CGpuTimers::Grass);
             da_grass_ab_gbuffer_begin();
             if (!details_job.finish(dsgraph.cmd_list) && Details)
                 Details->Render(dsgraph.cmd_list, true);
@@ -362,7 +362,7 @@ void CRender::Render()
             da_grass_render_gbuffer(dsgraph.cmd_list);
             da_grass_ab_gbuffer_end();
         }
-        dx11GpuTimerScope gpu_snow(dx11GpuTimers::SnowGrid);
+        CGpuTimerScope gpu_snow(CGpuTimers::SnowGrid);
         da_snow_render_grid(dsgraph.cmd_list);
     };
     if (!split_the_scene_to_minimize_wait)
@@ -371,25 +371,25 @@ void CRender::Render()
         // level, DO NOT SPLIT
         // The main view's clusters culled before its targets are set (da_clusters.h).
         {
-            dx11GpuTimerScope gpu_cull(dx11GpuTimers::SceneCull);
+            CGpuTimerScope gpu_cull(CGpuTimers::SceneCull);
             da_clusters_cull(dsgraph, da_clusters_main_view());
         }
         {
-            dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets);
+            CGpuTimerScope gpu_targets(CGpuTimers::SceneTargets);
             Target->phase_scene_begin();
         }
         details_job.start();
         {
-            dx11GpuTimerScope gpu_hud(dx11GpuTimers::SceneHud);
+            CGpuTimerScope gpu_hud(CGpuTimers::SceneHud);
             dsgraph.render_hud();
         }
         dsgraph.render_graph(0);
         {
-            dx11GpuTimerScope gpu_lods(dx11GpuTimers::SceneLods);
+            CGpuTimerScope gpu_lods(CGpuTimers::SceneLods);
             dsgraph.render_lods(true, true);
         }
         render_details();
-        dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets);
+        CGpuTimerScope gpu_targets(CGpuTimers::SceneTargets);
         Target->phase_scene_end();
     }
     else
@@ -397,11 +397,11 @@ void CRender::Render()
         PIX_EVENT(DEFER_PART0_SPLIT);
         // level, SPLIT
         {
-            dx11GpuTimerScope gpu_cull(dx11GpuTimers::SceneCull);
+            CGpuTimerScope gpu_cull(CGpuTimers::SceneCull);
             da_clusters_cull(dsgraph, da_clusters_main_view());
         }
         {
-            dx11GpuTimerScope gpu_targets(dx11GpuTimers::SceneTargets);
+            CGpuTimerScope gpu_targets(CGpuTimers::SceneTargets);
             Target->phase_scene_begin();
         }
         details_job.start();
@@ -409,11 +409,11 @@ void CRender::Render()
         Target->disable_aniso();
     }
 
-    GpuTimers.End(dx11GpuTimers::Scene);
+    GpuTimers.End(CGpuTimers::Scene);
 
     //******* Occlusion testing of volume-limited light-sources
     {
-        dx11GpuTimerScope gpu_occlusion(dx11GpuTimers::Occlusion);
+        CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
         Target->phase_occq();
     }
     LP_normal.clear();
@@ -425,7 +425,7 @@ void CRender::Render()
     demoted_shadow_guard demoted;
     {
         PIX_EVENT(DEFER_TEST_LIGHT_VIS);
-        dx11GpuTimerScope gpu_occlusion(dx11GpuTimers::Occlusion);
+        CGpuTimerScope gpu_occlusion(CGpuTimers::Occlusion);
         light_Package& LP = Lights.package;
 
         // Keep only the most prominent shadow-map faces and demote the rest to unshadowed
@@ -566,7 +566,7 @@ void CRender::Render()
 
     if (g_pGameLevel->pHUD && g_pGameLevel->pHUD->RenderActiveItemUIQuery())
     {
-        dx11GpuTimerScope gpu_wallmarks(dx11GpuTimers::Wallmarks);
+        CGpuTimerScope gpu_wallmarks(CGpuTimers::Wallmarks);
         Target->phase_wallmarks();
         dsgraph.render_hud_ui();
     }
@@ -575,7 +575,7 @@ void CRender::Render()
     if (Wallmarks)
     {
         PIX_EVENT(DEFER_WALLMARKS);
-        dx11GpuTimerScope gpu_wallmarks(dx11GpuTimers::Wallmarks);
+        CGpuTimerScope gpu_wallmarks(CGpuTimers::Wallmarks);
         Target->phase_wallmarks();
         g_r = 0;
         Wallmarks->Render(); // wallmarks has priority as normal geometry
@@ -586,7 +586,7 @@ void CRender::Render()
     if (o.msaa)
     {
         PIX_EVENT(MARK_MSAA_EDGES);
-        dx11GpuTimerScope gpu_msaa(dx11GpuTimers::MsaaEdges);
+        CGpuTimerScope gpu_msaa(CGpuTimers::MsaaEdges);
         Target->mark_msaa_edges();
     }
 
@@ -594,7 +594,7 @@ void CRender::Render()
 
     // The snow layer rewrites the G-buffer over every opaque surface, the rain's wet look included.
     {
-        dx11GpuTimerScope gpu_snow(dx11GpuTimers::SnowLayer);
+        CGpuTimerScope gpu_snow(CGpuTimers::SnowLayer);
         da_snow_apply_layer(RCache);
     }
     // Fork B: the G-buffer is final, GTAO may run as a job.
@@ -607,13 +607,13 @@ void CRender::Render()
     if (!async_early)
     {
         da_water_field_update();
-        dx11GpuTimerScope gpu_ripple(dx11GpuTimers::Ripple);
+        CGpuTimerScope gpu_ripple(CGpuTimers::Ripple);
         Target->phase_water_ripple();
     }
     // The visor is read at the very end of the frame, in the combine, but its field is stepped
     // here with the other fixed-step simulations: one place in the frame owns the clock.
     {
-        dx11GpuTimerScope gpu_visor(dx11GpuTimers::Visor);
+        CGpuTimerScope gpu_visor(CGpuTimers::Visor);
         Target->phase_visor_drops();
     }
 
@@ -622,10 +622,10 @@ void CRender::Render()
     if (!async_early)
     {
         {
-            dx11GpuTimerScope gpu_cloud_map(dx11GpuTimers::CloudMap);
+            CGpuTimerScope gpu_cloud_map(CGpuTimers::CloudMap);
             Target->phase_cloud_map();
         }
-        dx11GpuTimerScope gpu_march(dx11GpuTimers::CloudsMarch);
+        CGpuTimerScope gpu_march(CGpuTimers::CloudsMarch);
         Target->phase_clouds_march();
     }
 
@@ -636,7 +636,7 @@ void CRender::Render()
     // Directional light - fucking sun
     {
         PIX_EVENT(DEFER_SUN);
-        dx11GpuTimerScope gpu_sun(dx11GpuTimers::Sun);
+        CGpuTimerScope gpu_sun(CGpuTimers::Sun);
         Stats.l_visible++;
         if (!RImplementation.o.oldshadowcascades)
             r_sun.sync();
@@ -646,24 +646,24 @@ void CRender::Render()
         // nothing else, which is the only point where the first-person self-shadow can be
         // applied to sunlight alone.
         {
-            dx11GpuTimerScope gpu_hud_shadow(dx11GpuTimers::SunHudShadow);
+            CGpuTimerScope gpu_hud_shadow(CGpuTimers::SunHudShadow);
             render_hud_shadow();
         }
         {
-            dx11GpuTimerScope gpu_blend(dx11GpuTimers::SunBlend);
+            CGpuTimerScope gpu_blend(CGpuTimers::SunBlend);
             Target->accum_direct_blend(dsgraph.cmd_list);
         }
         // A frame without the sun's pass (a moonless night): the froxel volume still carries the player's torch.
         if (!Target->froxels_ran())
         {
-            dx11GpuTimerScope gpu_froxels(dx11GpuTimers::SunFroxels);
+            CGpuTimerScope gpu_froxels(CGpuTimers::SunFroxels);
             Target->phase_froxels(dsgraph.cmd_list);
         }
     }
 
     {
         PIX_EVENT(DEFER_SELF_ILLUM);
-        dx11GpuTimerScope gpu_emissive(dx11GpuTimers::Emissive);
+        CGpuTimerScope gpu_emissive(CGpuTimers::Emissive);
         Target->phase_accumulator(dsgraph.cmd_list);
         // Render emissive geometry, stencil - write 0x0 at pixel pos
         dsgraph.cmd_list.set_xform_project(da_jitter_project(Device.mProject));
@@ -684,12 +684,12 @@ void CRender::Render()
         dsgraph.render_emissive();
     }
 
-    GpuTimers.Begin(dx11GpuTimers::Lights);
+    GpuTimers.Begin(CGpuTimers::Lights);
     // Lighting, non dependant on OCCQ
     {
         PIX_EVENT(DEFER_LIGHT_NO_OCCQ);
         {
-            dx11GpuTimerScope gpu_hud_depth(dx11GpuTimers::LightHudDepth);
+            CGpuTimerScope gpu_hud_depth(CGpuTimers::LightHudDepth);
             Target->copy_depth_for_hud();
         }
         render_lights(LP_normal);
@@ -700,14 +700,14 @@ void CRender::Render()
         PIX_EVENT(DEFER_LIGHT_OCCQ);
         render_lights(LP_pending);
     }
-    GpuTimers.End(dx11GpuTimers::Lights);
+    GpuTimers.End(CGpuTimers::Lights);
 
     // Postprocess
     {
         PIX_EVENT(DEFER_LIGHT_COMBINE);
-        GpuTimers.Begin(dx11GpuTimers::Combine);
+        GpuTimers.Begin(CGpuTimers::Combine);
         Target->phase_combine();
-        GpuTimers.End(dx11GpuTimers::Combine);
+        GpuTimers.End(CGpuTimers::Combine);
     }
 
     // r__screenshot_every N: the finished 3D frame, before the HUD and the stats text, so a
@@ -718,7 +718,7 @@ void CRender::Render()
     // Frame generation: the hudless copy of this finished 3D frame and the backend's Prepare,
     // before the UI goes on the back buffer.
     {
-        dx11GpuTimerScope gpu_framegen(dx11GpuTimers::FrameGen);
+        CGpuTimerScope gpu_framegen(CGpuTimers::FrameGen);
         da_framegen_frame();
     }
 
@@ -728,8 +728,8 @@ void CRender::Render()
     if (ps_r__gpu_log > 0 && GpuTimers.valid() && (Device.dwFrame % u32(ps_r__gpu_log)) == 0)
         GpuTimers.LogLine();
 
-    // After the frame's own span (dx11GpuTimers::After), on the frames that log.
-    dx11GpuTimerScope gpu_hzb(dx11GpuTimers::AfterHzb);
+    // After the frame's own span (CGpuTimers::After), on the frames that log.
+    CGpuTimerScope gpu_hzb(CGpuTimers::AfterHzb);
     // This frame's view-projections become the previous ones of the next frame's motion vectors.
     da_temporal_frame_end();
     // The frame's last depth pyramid, the next frame's previous one (the cluster hierarchy's first pass).
@@ -749,15 +749,15 @@ void CRender::render_forward()
         //	Igor: we don't want to render old lods on next frame.
         dsgraph.mapLOD.clear();
         {
-            dx11GpuTimerScope gpu_level(dx11GpuTimers::FwdLevel);
+            CGpuTimerScope gpu_level(CGpuTimers::FwdLevel);
             dsgraph.render_graph(1); // normal level, secondary priority
             dsgraph.PortalTraverser.fade_render(); // faded-portals
         }
         {
-            dx11GpuTimerScope gpu_sorted(dx11GpuTimers::FwdSorted);
+            CGpuTimerScope gpu_sorted(CGpuTimers::FwdSorted);
             dsgraph.render_sorted(); // strict-sorted geoms
         }
-        dx11GpuTimerScope gpu_rain(dx11GpuTimers::FwdRain);
+        CGpuTimerScope gpu_rain(CGpuTimers::FwdRain);
         g_pGamePersistent->Environment().RenderLast(); // rain/thunder-bolts
     }
 }

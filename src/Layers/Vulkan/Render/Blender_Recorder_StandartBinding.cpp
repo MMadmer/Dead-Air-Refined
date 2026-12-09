@@ -700,7 +700,7 @@ static class cl_da_cloud_params2 : public R_constant_setup
 // Wind motors for the vegetation shaders: 8 point sources packed as two 4x4 matrices each
 // (row per motor). pos rows = (xyz, radius), par rows = (bend amp, ring radius, ring width, 0);
 // info.x = number of live motors so the shader loop is free when the world is quiet.
-// ⚠️ dx11ConstantBuffer::set(Fmatrix) TRANSPOSES on write (column-major cbuffer layout for
+// ⚠️ CConstantBuffer::set(Fmatrix) TRANSPOSES on write (column-major cbuffer layout for
 // the mul(v,M) convention). Row-per-motor packing therefore needs a PRE-transpose, or the
 // shader's da_wm_pos0[i] reads a column - the x-coordinates of four different motors instead
 // of motor i. That scramble is exactly why trampling and blast rings never showed while the

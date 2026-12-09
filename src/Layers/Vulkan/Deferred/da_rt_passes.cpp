@@ -19,7 +19,7 @@
 #if defined(DA_RT_LANE)
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_veg.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -486,7 +486,7 @@ void da_rt_sun_pass(CBackend& cmd_list)
     const bool history = tier.sun_filter && rt->sun_frame + 1 == frame && !da_history_reset();
     const u32 cur = rt->sun_current, prev = cur ^ 1u;
 
-    dx11GpuTimerScope gpu(dx11GpuTimers::RtSun);
+    CGpuTimerScope gpu(CGpuTimers::RtSun);
     DaRtSection section;
     if (!section)
         return;
@@ -572,7 +572,7 @@ bool da_rt_ao_pass(CBackend& cmd_list)
     const u32 tw = rt->ao_width, th = rt->ao_height;
     const float scale = rt->ao_half ? 2.f : 1.f;
 
-    dx11GpuTimerScope gpu(dx11GpuTimers::RtAO);
+    CGpuTimerScope gpu(CGpuTimers::RtAO);
     bool traced = false;
     {
         DaRtSection section;
@@ -706,7 +706,7 @@ void da_rt_gloss_pass(CBackend& cmd_list)
 
     bool done;
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::RtGloss);
+        CGpuTimerScope gpu(CGpuTimers::RtGloss);
         DaRtSection section;
         if (!section)
             return;
@@ -810,7 +810,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
 
     bool done;
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::RtGI);
+        CGpuTimerScope gpu(CGpuTimers::RtGI);
         DaRtSection section;
         if (!section)
             return;
@@ -1090,7 +1090,7 @@ void da_rt_lamps_pass(CBackend& cmd_list)
     c.count[2] = (g_rt_lamps.count + 3) / 4;
     bool done = false;
     {
-        dx11GpuTimerScope gpu(dx11GpuTimers::RtLamps);
+        CGpuTimerScope gpu(CGpuTimers::RtLamps);
         DaRtSection section;
         if (section)
         {
@@ -1169,7 +1169,7 @@ void da_rt_reflections_pass(CBackend& cmd_list)
             d.groups_y = da_rt_groups(Device.dwRenderHeight);
             bool traced;
             {
-                dx11GpuTimerScope gpu(dx11GpuTimers::RtRefl);
+                CGpuTimerScope gpu(CGpuTimers::RtRefl);
                 DaRtSection section;
                 if (section)
                     da_rt_require_geometry(section);

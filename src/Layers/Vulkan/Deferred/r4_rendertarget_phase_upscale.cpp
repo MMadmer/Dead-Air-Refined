@@ -6,7 +6,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "Layers/Vulkan/Backend/StateManager/dx11SamplerStateCache.h"
+#include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 #include "da_upscaler.h"
 
 namespace xray::render::RENDER_NAMESPACE

@@ -8,7 +8,7 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -492,12 +492,12 @@ void render_sun::flush()
             {
                 CBackend& map = RImplementation.get_context(contexts_ids[cascade_ind]).cmd_list;
                 {
-                    dx11GpuTimerScope gpu_map(dx11GpuTimers::Slot(dx11GpuTimers::SunMap0 + cascade_ind));
+                    CGpuTimerScope gpu_map(CGpuTimers::Slot(CGpuTimers::SunMap0 + cascade_ind));
                     map.submit();
                 }
                 map.Invalidate();
             }
-            dx11GpuTimerScope gpu_accum(dx11GpuTimers::Slot(dx11GpuTimers::SunAccum0 + cascade_ind));
+            CGpuTimerScope gpu_accum(CGpuTimers::Slot(CGpuTimers::SunAccum0 + cascade_ind));
             accumulate_cascade(cascade_ind);
         }
     }

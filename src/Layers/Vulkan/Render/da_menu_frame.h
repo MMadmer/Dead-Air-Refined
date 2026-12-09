@@ -9,7 +9,7 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 void da_menu_frame_request();
-// D3DXRenderBase::End, before the frame is presented: copies the asked-for frame.
+// CRenderBase::End, before the frame is presented: copies the asked-for frame.
 void da_menu_frame_capture();
 // CRender::destroy: the texture goes while the resource manager is alive.
 void da_menu_frame_destroy();

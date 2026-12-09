@@ -1,4 +1,7 @@
-"""Forks the sources of the Vulkan renderer module into a tree of its own
+"""Historical: the tree was forked once (card F1) and has been the project's own since; task A1 stage 4 renamed its
+files (tools/vulkan_native/file_names.txt), so a run of this script no longer matches it. Kept as the record of the fork.
+
+Forks the sources of the Vulkan renderer module into a tree of its own
 (docs/dead-air/vulkan-native/ARCHITECTURE.md section 4, PLAN.md card F1).
 
   python tools/vulkan_native/fork_tree.py --rev <commit> [--out src/Layers/Vulkan]

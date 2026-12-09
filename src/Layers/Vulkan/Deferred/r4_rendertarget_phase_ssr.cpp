@@ -12,7 +12,7 @@
 #include "Layers/Vulkan/Render/blenders/blender_da_ssr.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrEngine/IGame_Persistent.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -115,7 +115,7 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
         return;
     DaSsr& s = *m_ssr;
     PIX_EVENT_CTX(cmd_list, phase_ssr);
-    dx11GpuTimerScope gpu(dx11GpuTimers::Ssr);
+    CGpuTimerScope gpu(CGpuTimers::Ssr);
 
     s.phase = (s.phase + 1) & 1023u;
     const bool history = s.hist_frame && s.hist_frame + 1 == Device.dwFrame && !da_history_reset();

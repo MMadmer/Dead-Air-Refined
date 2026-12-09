@@ -36,7 +36,7 @@
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/r__dsgraph_types.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "gvk_shader.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -1937,9 +1937,9 @@ void da_gpu_trees_view_render(R_dsgraph_structure& graph)
     const u32 bins = u32(g_gd.bins.size());
     {
         // The main view's cull, records and refs: the gd field of r__gpu_log.
-        std::optional<dx11GpuTimerScope> timer;
+        std::optional<CGpuTimerScope> timer;
         if (view.main && cmd_list.context_id == CHW::IMM_CTX_ID)
-            timer.emplace(dx11GpuTimers::GdCull);
+            timer.emplace(CGpuTimers::GdCull);
 
         const gvk::Box box{0, 0, 0, u32(view.data.size() * 4), 1, 1};
         context->UpdateSubresource(ctx.list, 0, &box, view.data.data(), 0, 0);

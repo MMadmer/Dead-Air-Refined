@@ -224,7 +224,7 @@ void dxEnvironmentRender::RenderSky(CEnvironment& env)
     mSky.translate_over(Device.vCameraPosition);
 
     u32 i_offset, v_offset;
-    // u32 is declared as R8G8B8A8 on DX11 (dx11BufferUtils.cpp) and the sky shader reads
+    // u32 is declared as R8G8B8A8 on DX11 (BufferUtils.cpp) and the sky shader reads
     // the colour unswizzled, so the byte order has to be written the way the shader expects:
     // blue first. Packing the "correct" way handed the shader the sky's R and B swapped.
     u32 C = color_rgba(iFloor(env.CurrentEnv.sky_color.z * 255.f), iFloor(env.CurrentEnv.sky_color.y * 255.f),

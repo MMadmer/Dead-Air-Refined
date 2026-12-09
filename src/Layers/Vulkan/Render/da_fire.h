@@ -8,7 +8,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-class dx113DFluidData;
+class CFluidData;
 }
 
 namespace xray::render::RENDER_NAMESPACE::PS
@@ -139,7 +139,7 @@ class CDaFireEffect final : public CParticleEffect
     float m_seed{};
     // The fluid grid behind the flame while the fire is near: built and torn down on the
     // render thread (its textures are cleared through the immediate context).
-    std::unique_ptr<dx113DFluidData> m_fluid;
+    std::unique_ptr<CFluidData> m_fluid;
     bool m_fluid_wanted{};
     float m_fluid_fade{};       // 0 = the marched flame, 1 = the grid; they cross over
     float m_copy_fade{};        // another fire's volume drawn here while this one has no grid shown (fluid_render_copy)

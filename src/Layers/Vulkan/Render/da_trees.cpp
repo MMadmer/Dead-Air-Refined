@@ -30,7 +30,7 @@
 #include "xrEngine/Environment.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCommon/xr_unordered_map.h"
-#include "Layers/Vulkan/Backend/dx11GpuTimers.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 // The wind field's maths, shared with the vertex shaders (one file, two compilers).
 #include "../../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_wind_core.h"
@@ -2235,7 +2235,7 @@ public:
         bb_drawn = 0;
         if (bb_frame.empty() || !bb_ready || (ps_r__dbg_trees & 256))
             return;
-        dx11GpuTimerScope gpu(dx11GpuTimers::TreesBb);
+        CGpuTimerScope gpu(CGpuTimers::TreesBb);
         std::sort(bb_frame.begin(), bb_frame.end(), [](const BbItem& a, const BbItem& b) { return a.d < b.d; });
         const Latch& L = latch();
         const FLOD* first = static_cast<const FLOD*>(placements[instances[bb_frame.front().inst].placement].flod);
@@ -2348,7 +2348,7 @@ public:
             failed = true;
             return false;
         }
-        dx11GpuTimers::RegisterField("trees_cpu", [] {
+        CGpuTimers::RegisterField("trees_cpu", [] {
             Population* P = population(kPopTrees);
             const u64 ticks = P ? P->cpu_ticks.exchange(0, std::memory_order_relaxed) : 0;
             const u32 frames = P ? P->cpu_frames.exchange(0, std::memory_order_relaxed) : 0;
