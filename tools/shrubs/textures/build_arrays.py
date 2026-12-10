@@ -24,7 +24,10 @@ the shrubs'); this script
 A species' leaves are its layers a..b (one by each leaf's hash, r3/da_shrub_common.h shrub_leaf_layer): a photographed
 species' are the leaves its grown trees carry (a compound or palmate species' leaflets one by one, or its whole leaves
 where grown.json says so; a conifer's needle tufts), its card the spray card (a compound species', a whole leaf), and
-every photographed layer's square is its element (leaf_fit 1/0.968, 1/0.94, 0.016/0.968).
+every photographed layer's square is its element (leaf_fit 1/0.968, 1/0.94, 0.016/0.968). Every leaf of a species is
+one element (its layers' mean length over width, as build_grown.py sizes the grown leaves) and a card the far mass's
+box (r3/da_shrub_mass.h clump_card): a layer of other proportions is drawn into it at its own (build/arrays/even), a
+narrower one centred across it, a broader one shortened toward its petiole.
 
 usage: build_arrays.py [--tools <DirectXTex bin>] [--src <dir with the manifests and build/>] [--repin-shrubs]
 """
@@ -58,6 +61,11 @@ import bark_table as BT  # noqa: E402
 # The trees' photographed leaf layers (tools/trees/textures/leaf_layers.py's work folder).
 GROWN = os.path.normpath(os.path.join(HERE, '..', '..', 'trees', 'grove', 'grown.json'))
 LEAF_WORK = os.path.normpath(os.environ.get('DAR_TREE_LEAF_WORK') or os.path.join(BT.WORK, '..', 'leaf'))
+EVEN = os.path.join(WORK, 'even')
+# A photographed layer's element in its square (tools/trees/textures/leaf_layers.py): v from the petiole's end, u.
+V0, V1, U0, U1 = 0.016, 0.984, 0.03, 0.97
+# The far mass's spray card box (r3/da_shrub_mass.h clump_card: 0.76 by 0.72 cells), its length over its width.
+CARD_ASPECT = 0.76 / 0.72
 
 
 def load(name):
@@ -96,10 +104,51 @@ def with_tree_barks(bark):
     return dict(bark, types=types, species=species, species_upper=upper), files
 
 
+def evened(name, src, aspect, target):
+    """A photographed layer (src: its files without _d.png / _n.png) in an element of the target's length over width,
+    drawn at its own (aspect): a narrower one centred across the element, a broader one shortened toward its petiole's
+    end, its relief steeper by as much as it is squeezed (build/arrays/even/<name>). Returns the files' stem: src itself
+    where the proportions agree."""
+    s = target / aspect
+    if abs(s - 1.0) < 0.02:
+        return src
+    across = s < 1.0
+    k = s if across else 1.0 / s
+    out = []
+    for suffix, empty in (('_d', (128, 0, 0, 0)), ('_n', (128, 128, 128, 128))):
+        a = np.asarray(Image.open(src + suffix + '.png').convert('RGBA'))
+        n = a.shape[0]
+        w, h = (int(round(n * k)), n) if across else (n, int(round(n * k)))
+        # (Each channel on its own: the alpha and the colour channels are data, as in sized.)
+        ch = [np.asarray(Image.fromarray(np.ascontiguousarray(a[..., c])).resize((w, h), Image.LANCZOS), np.float64)
+              for c in range(4)]
+        if suffix == '_n':
+            x, y = ch[0] / 127.5 - 1.0, ch[1] / 127.5 - 1.0
+            z = np.sqrt(np.clip(1.0 - x * x - y * y, 0.0, 1.0))
+            if across:
+                x = x / k
+            else:
+                y = y / k
+            m = np.sqrt(x * x + y * y + z * z) + 1e-9
+            ch[0], ch[1] = (x / m + 1.0) * 127.5, (y / m + 1.0) * 127.5
+        sq = np.empty((n, n, 4), np.uint8)
+        sq[...] = empty
+        x0 = (n - w) // 2 if across else 0
+        y0 = 0 if across else int(round(V0 * (1.0 - k) * n))
+        sq[y0:y0 + h, x0:x0 + w] = np.clip(np.round(np.dstack(ch)), 0, 255).astype(np.uint8)
+        out.append(sq)
+    os.makedirs(EVEN, exist_ok=True)
+    dst = os.path.join(EVEN, name)
+    for suffix, a in zip(('_d', '_n'), out):
+        Image.fromarray(a, 'RGBA').save(dst + suffix + '.png', optimize=False)
+    return dst
+
+
 def with_photo_leaves(leaf):
     """The shrubs' leaf manifest with each layer's files (`file`, without _d.png / _n.png) and the trees' photographed
     layers after the shrubs': per tree species (tree_leaf_botany.ORDER) its leaves a..b in a row and its card - the
-    layers its grown trees' leaves are (grown.json's "leaves": a compound species' leaflets, or its whole leaves)."""
+    layers its grown trees' leaves are (grown.json's "leaves": a compound species' leaflets, or its whole leaves) -,
+    each evened to the species' element or the card's box, the species' hull fitted to them."""
     sys.path.insert(0, HERE)
     import tree_leaf_botany as TB
     out = [dict(l, file=os.path.join(SRC, 'build', 'leaf', l['name'])) for l in leaf['layers']]
@@ -117,23 +166,33 @@ def with_photo_leaves(leaf):
             raise SystemExit('%s: no photographed leaf layers (%s)' % (sid, os.path.join(LEAF_WORK, 'layers.json')))
         whole = grown.get(sid, {}).get('layers') == 'whole'
         if whole:
-            run, kind, card = p['leaf'], 'simple', None
+            run, kind, card = p['leaf'], 'simple', p['leaf'][0]
         elif p.get('leaflet'):
             run, kind, card = p['leaflet'], 'simple', p['leaf'][0]
         elif p.get('needles'):
             run, kind, card = p['needles'], 'needles', None
         else:
             run, kind, card = p['leaf'], 'simple', (p.get('card') or [None])[0]
+        # (The element: the run's mean length over width, build_grown.py leaf_target's.)
+        target = sum(by_name[n]['length_cm'] / by_name[n]['width_cm'] for n in run) / len(run)
         a = len(out)
-        for name in run + ([card] if card else []):
+        hw = None
+        for name, is_card in [(n, False) for n in run] + ([(card, True)] if card else []):
             r = by_name[name]
-            out.append(dict(name=name, species=sid, kind='card' if name == card else kind, box_mm=r['box_mm'],
-                            hull=r['hull'], fit=r['fit'], length_cm=r['length_cm'], width_cm=r['width_cm'], photo=True,
-                            file=os.path.join(LEAF_WORK, 'layers', name)))
-        hull = photo['species'][sid]['hull']
-        species[sid] = dict(a=a, b=a + len(run) - 1, card=a if whole else (a + len(run) if card else -1), leaflet=-1,
-                            photo=True, hull=hull['leaf'] if whole else
-                            hull.get('leaflet') or hull.get('needles') or hull.get('leaf'))
+            aspect, t = r['length_cm'] / r['width_cm'], CARD_ASPECT if is_card else target
+            # (A whole leaf is the leaves' layer and the card's: the card is a slice of its own.)
+            own = name + '_box' if is_card and name in run else name
+            f = evened(own, os.path.join(LEAF_WORK, 'layers', name), aspect, t)
+            ln, wd = (r['length_cm'], r['length_cm'] / t) if aspect >= t else (r['width_cm'] * t, r['width_cm'])
+            alpha = np.asarray(Image.open(f + '_d.png'))[..., 3]
+            out.append(dict(name=own, species=sid, kind='card' if is_card else kind,
+                            box_mm=[round(ln * 10.0 / (V1 - V0), 1), round(wd * 10.0 / (U1 - U0), 1)],
+                            hull=fit_hull(half_widths(alpha)), fit=r['fit'][:3], length_cm=round(ln, 2),
+                            width_cm=round(wd, 2), photo=True, file=f))
+            if not is_card:
+                hw = half_widths(alpha) if hw is None else np.maximum(hw, half_widths(alpha))
+        species[sid] = dict(a=a, b=a + len(run) - 1, card=a + len(run) if card else -1, leaflet=-1, photo=True,
+                            hull=fit_hull(hw))
         if kind == 'needles':
             species[sid]['needles'] = a
     for sid, src in TB.SHARED.items():
@@ -250,7 +309,8 @@ def tree_layers(leaf, bark, hull, cover, bark_mean):
     species its leaf layers (a, b, the spray card, a compound leaf's leaflet, a conifer's needle tuft), its bark and
     upper bark with their tiles' scales, the near leaf's hull, the textures' squares over its elements (leaf_fit:
     length, width, start behind the element's base, the clusters' layer's coverage; card_fit the same for the spray
-    card), the element sizes these are reckoned for; the trees' layers' coverage and bark means."""
+    card; a photographed species' card_cover its card's coverage), the element sizes these are reckoned for; the
+    trees' layers' coverage and bark means."""
     sys.path.insert(0, HERE)
     import tree_leaf_botany as TB
     layers = leaf['layers']
@@ -284,6 +344,7 @@ def tree_layers(leaf, bark, hull, cover, bark_mean):
                 leaf_kind=kind, shared_with=None, photo=True, leaf_hull=e['hull'],
                 leaf_fit=[round(x, 4) for x in layers[a]['fit'][:3] + [cov]],
                 card_fit=[round(x, 4) for x in layers[card]['fit'][:3]] if card >= 0 else [1.0, 1.0, 0.0],
+                card_cover=cover.get(layers[card]['name'], 0.0) if card >= 0 else 0.0,
                 element=el(a), card_element=el(card))
             continue
         pet = a_.get('petiole', 0.01)
@@ -299,7 +360,7 @@ def tree_layers(leaf, bark, hull, cover, bark_mean):
                 fit = [bl / le, bw / we, (0.006 * bl + pet) / le]
             elif kind == 'palmate':
                 # (The leaflets fan from the petiole's tip: the element is the middle leaflet's length and the fan's
-                # breadth, about 1.15 of it for the horse chestnut's seven - make_leaf_textures.py PALMATE.)
+                # breadth, about 1.15 of it for the horse chestnut's seven - tree_leaf_botany.py PALMATE.)
                 le = ll
                 we = max(1.15 * ll, lw)
                 fit = [bl / le, bw / we, (0.006 * bl + pet) / le]

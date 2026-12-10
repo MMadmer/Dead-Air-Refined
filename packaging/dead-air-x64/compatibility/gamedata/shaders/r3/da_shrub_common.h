@@ -117,8 +117,8 @@ float4	shrub_t4	(uint f4)	{ return asfloat(da_shrub_tables.Load4(f4 * 16)); }
 // 18 the share of its leaves a sapling keeps withered through the winter (trees: marcescence, young oaks, hornbeam),
 //    the bark tiles' stretch along the stem (1 square), the upper bark's tile size over 6 cm and its contrast (row 14
 //    w's and row 13 w's when it has none of its own)
-// 19 how far one plant's crop falls short of the best one's (shrub_fruit_keep), unused; trees: the upper bark's value
-//    and chroma against its layer's
+// 19 how far one plant's crop falls short of the best one's (shrub_fruit_keep), the spray card's own coverage of its
+//    square (0: row 11 w's), unused, unused
 float4	shrub_prof	(uint s, uint r)	{ return shrub_t4(SHRUB_T_PROF + s * SHRUB_PROF_F4 + r); }
 
 // ---- Textures (tools/shrubs/textures: our own procedural sets, one layer a leaf or a bark) -----------------

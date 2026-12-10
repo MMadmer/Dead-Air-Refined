@@ -7,8 +7,11 @@ Runs inside Blender:
   blender --background --factory-startup --python dtgr_blend.py -- --all [<out dir>]
 
 The scene holds two objects: `wood` (a tube per axis, bark tiled in metres, the lower bark blended into the upper one
-over the species' bark zone) and `leaves` (one quad per leaf, laid so that the layer's blade lands on the element).
-The images are linked by absolute path, nothing is packed.
+over the species' bark zone) and `leaves` (one quad per leaf, laid so that the layer's blade lands on the element at
+its own proportions, as the game's evened layers draw it - tools/shrubs/textures/build_arrays.py evened -, the layer
+and the mirror picked as r3/da_shrub_common.h shrub_leaf_layer and da_shrub_leaf_vs.h do, over a hash of the leaf's
+index: the game's comes from its generator). The images are linked by absolute path, nothing is packed.
+The asset source is DAR_ASSETS, else Dead-Air-Refined_Assets beside the repository's folder.
 """
 import argparse
 import json
@@ -21,12 +24,12 @@ import time
 import bpy
 import numpy as np
 
-ASSETS = r'D:\Games\Dead-Air-Refined_Assets'
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
+ASSETS = os.environ.get('DAR_ASSETS') or os.path.normpath(os.path.join(REPO, '..', '..', 'Dead-Air-Refined_Assets'))
 TREES_SRC = os.path.join(ASSETS, 'source', 'gamedata', 'meshes', 'da', 'trees')
 LEAF_ROOT = os.path.join(ASSETS, 'work', 'trees', 'textures', 'leaf')
 BARK_ROOT = os.path.join(ASSETS, 'work', 'trees', 'textures', 'bark')
 DEFAULT_OUT = os.path.join(ASSETS, 'work', 'trees', 'grove')
-REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..'))
 GROWN_JSON = os.path.join(REPO, 'tools', 'trees', 'grove', 'grown.json')
 TREE_LAYERS = os.path.join(REPO, 'tools', 'shrubs', 'textures', 'out', 'tree_layers.json')
 TREES_LTX = os.path.join(REPO, 'packaging', 'dead-air-x64', 'compatibility', 'gamedata', 'configs',
@@ -72,7 +75,9 @@ class Library:
     """What the project knows of a species: its leaf layers, its barks and its bark zone."""
 
     def __init__(self):
-        self.leaf_layers = load_json(os.path.join(LEAF_ROOT, 'layers.json'))['species']
+        photo = load_json(os.path.join(LEAF_ROOT, 'layers.json'))
+        self.leaf_layers = photo['species']
+        self.aspect = {r['name']: r['length_cm'] / r['width_cm'] for r in photo['layers']}
         self.tree_layers = load_json(TREE_LAYERS)
         self.bark_by_index = {v['index']: k for k, v in self.tree_layers['bark_types'].items()}
         self.bark_metres = {b['name']: b['metres'] for b in load_json(os.path.join(BARK_ROOT, 'layers.json'))}
@@ -197,22 +202,31 @@ def build_wood(axes, points):
     return (np.concatenate(verts), np.concatenate(normals), np.concatenate(uvs), np.concatenate(quads))
 
 
-def build_leaves(leaves, cells):
-    """Four vertices and a quad per leaf, its uv the rect of the layer it wears (a stable hash of its index)."""
+def build_leaves(leaves, cells, aspects):
+    """Four vertices and a quad per leaf, its uv the rect of the layer it wears. A layer of other proportions than the
+    element (aspects: each cell's length over width, None for the element's own) is drawn at its own: a narrower one
+    across the element's middle, a broader one shortened toward the petiole."""
     n = len(leaves)
     base = to_blender(leaves['base'].astype(np.float64))
     dr = to_blender(leaves['dir'].astype(np.float64))
     side = to_blender(leaves['side'].astype(np.float64))
-    length = leaves['len'].astype(np.float64)[:, None] / BLADE_V
-    width = leaves['wid'].astype(np.float64)[:, None] / BLADE_U
+    # (The game's leaf hash is a byte; shrub_leaf_layer and the mirror read it the same way.)
+    idx = np.arange(n, dtype=np.uint64)
+    h = ((((idx * np.uint64(2654435761)) >> np.uint64(11)) & np.uint64(255)).astype(np.float64) + 0.5) / 256.0
+    pick = np.minimum(np.floor(np.modf(h * 5.37)[0] * len(cells)), len(cells) - 1).astype(np.int64)
+    mirror = np.modf(h * 11.3)[0] < 0.5
+    target = np.mean([a for a in aspects if a]) if any(aspects) else 1.0
+    s = np.array([target / a if a else 1.0 for a in aspects])[pick]
+    ku, kv = np.minimum(s, 1.0)[:, None], np.minimum(1.0 / s, 1.0)[:, None]
+    length = leaves['len'].astype(np.float64)[:, None] / BLADE_V * kv
+    width = leaves['wid'].astype(np.float64)[:, None] / BLADE_U * ku
     origin = base - dr * (BLADE_V0 * length)
     half = side * (width / 2)
     far = origin + dr * length
     v = np.stack([origin - half, origin + half, far + half, far - half], axis=1)
-    idx = np.arange(n, dtype=np.uint64)
-    pick = ((idx * np.uint64(2654435761)) >> np.uint64(7)) % np.uint64(len(cells))
-    rect = np.asarray(cells, np.float64)[pick.astype(np.int64)]
+    rect = np.asarray(cells, np.float64)[pick]
     u0, v0, u1, v1 = rect[:, 0], rect[:, 1], rect[:, 2], rect[:, 3]
+    u0, u1 = np.where(mirror, u1, u0), np.where(mirror, u0, u1)
     # (v runs down the picture in the atlas, up in Blender.)
     uv = np.stack([np.stack([u0, 1 - v0], 1), np.stack([u1, 1 - v0], 1),
                    np.stack([u1, 1 - v1], 1), np.stack([u0, 1 - v1], 1)], axis=1)
@@ -449,11 +463,12 @@ def build(lib, dtgr, out, sid, which=None):
         if lset:
             stem, names = lset
             atlas = load_json(os.path.join(LEAF_ROOT, 'pbr', sid, 'atlas.json'))['cells']
-            cells = [atlas[n] for n in names if n in atlas]
+            names = [n for n in names if n in atlas]
+            cells, aspects = [atlas[n] for n in names], [lib.aspect.get(n) for n in names]
         else:
-            stem, cells = None, [[0.0, 0.0, 1.0, 1.0]]
+            stem, cells, aspects = None, [[0.0, 0.0, 1.0, 1.0]], [None]
             notes.append(f'{sid}: no master leaf set, plain green leaves')
-        lv, luv = build_leaves(leaves, cells)
+        lv, luv = build_leaves(leaves, cells, aspects)
         lquads = np.arange(len(lv), dtype=np.int32).reshape(-1, 4)
         lmesh = make_mesh('leaves', lv, lquads, 'uv', luv)
         lmesh.materials.append(leaf_material(lib, sid, stem))
@@ -461,6 +476,8 @@ def build(lib, dtgr, out, sid, which=None):
         scene.collection.objects.link(lobj)
 
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    # (No .blend1 beside a scene written again.)
+    bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=out, relative_remap=False, compress=True)
     return notes
 

@@ -7,7 +7,8 @@ Every branch The Grove kept is an axis of the file as it grew - its nodes (simpl
 within a tenth of their radius) and its radii unchanged -, the trunk first, each branch after its parent and attached
 where it leaves it. Dead branches thinner than --dead-r are left out. A branch that ends thick (a broken or shed limb's
 stub, a cut top) is closed by a rounded end of bark. Each twig instance's stem is an axis on the living branch it grows
-from (the nearest point of the wood to the stem's foot), its leaves the file's leaves. Blender's axes (z up) become the
+from (the nearest point of the wood to the stem's foot), as thick as the stem at its foot, its leaves the file's
+leaves. Blender's axes (z up) become the
 engine's (y up).
 
 A conifer's needles are gathered into tufts along their shoots (--tufts: the species' tuft length, m), the elements the
@@ -16,9 +17,9 @@ engine draws a conifer's needles as.
 The leaves take the size and the proportions of the layers the engine draws them with (a twig's leaves are often
 another species', or a whole compound leaf where the species' layers are its leaflets): --leaf-len scales every leaf
 about its petiole so that their median length is that (m), --leaf-aspect makes each one that many times longer than
-wide, and --leaf-scale grows them all by a factor beyond that (a crown The Grove grew sparser than the photographs).
---leaf-keep keeps that share of the leaves, alike along every twig (a crown denser than the photographs: a twig whose
-small leaves are drawn as whole compound leaves).
+wide (a conifer's tuft keeps its area), and --leaf-scale grows them all by a factor beyond that (a crown The Grove grew
+sparser than the photographs). --leaf-keep keeps that share of the leaves, alike along every twig (a crown denser than
+the photographs: a twig whose small leaves are drawn as whole compound leaves).
 
 Usage: python -I grove_convert.py <raw.json> <out.dtgr> [--dead-r 0.006] [--tufts 0.1] [--leaf-len 0.08]
        [--leaf-aspect 2] [--leaf-scale 1] [--leaf-keep 1] [--stats <stats.json>]"""
@@ -37,6 +38,8 @@ BLADE_FILL = 0.67
 LEVEL_R = (0.04, 0.012)
 # A branch whose last radius is this (m) or more ends in a rounded end, not an open tube.
 NUB_R = 0.0035
+# How far (m) from a twig's origin its stem is measured, and the thickest stem (m, a radius) a twig is given.
+FOOT, STEM_R = 0.015, 0.006
 # The wood's sample spacing (m) for finding a twig's branch.
 SAMPLE = 0.02
 
@@ -94,10 +97,10 @@ def project(p, q):
 
 
 def twig_parts(mesh, tuft=0.0):
-    """A twig mesh's stem (the largest wood part: a centre line by slices along the twig's x from the end at the twig's
-    origin, with radii) and its leaves (base, midrib, upper side, length, width; the base the end nearer the wood), in
-    the twig's space. With tuft (m) its needles are gathered into tufts instead: a piece of that length of the shoot
-    nearest their bases is one element."""
+    """A twig mesh's stem (the wood part at the twig's origin: a centre line by slices along the twig's x from the end
+    at the origin, with radii) and its leaves (base, midrib, upper side, length, width; the base the end nearer the
+    wood), in the twig's space. With tuft (m) its needles are gathered into tufts instead: a piece of that length of
+    the shoot nearest their bases is one element."""
     v = np.array(mesh['v'], float)
     tris = mesh['tris']
     parent = list(range(len(v)))
@@ -131,21 +134,27 @@ def twig_parts(mesh, tuft=0.0):
     x0, x1 = sv[:, 0].min(), sv[:, 0].max()
     # (Three slices: a twig's stem is short and nearly straight, and every segment is a tube drawn.)
     edges = np.linspace(x0, x1, 4)
-    pts, rad = [], []
+    pts = []
     for k in range(3):
         m = (sv[:, 0] >= edges[k]) & (sv[:, 0] <= edges[k + 1])
-        if m.sum() < 3:
-            continue
-        c = sv[m].mean(0)
-        pts.append(c)
-        rad.append(float(np.mean(np.linalg.norm(sv[m][:, 1:] - c[1:], axis=1))))
+        if m.sum() >= 3:
+            pts.append(sv[m].mean(0))
     pts = np.array(pts)
     # (The ends: the stem's first and last slices pushed to its ends along their own line; the foot is the end at the
     # twig's origin, where the instance sits on its branch.)
     pts[0] = pts[0] + unit(pts[0] - pts[1]) * abs(pts[0][0] - x0)
     pts[-1] = pts[-1] + unit(pts[-1] - pts[-2]) * abs(x1 - pts[-1][0])
     if np.linalg.norm(pts[-1]) < np.linalg.norm(pts[0]):
-        pts, rad = pts[::-1].copy(), rad[::-1]
+        pts = pts[::-1].copy()
+    # The radius is the stem's at its foot, where it is a plain tube (further on a twig pack's stem may fork, bend or
+    # carry its pods, buds and needles in one part): the median distance of the vertices there from the stem's line,
+    # tapering to seven tenths at the tip.
+    near = np.linalg.norm(sv, axis=1)
+    foot = sv[near <= max(FOOT, np.sort(near)[min(23, len(near) - 1)])]
+    d = unit(pts[1] - pts[0])
+    rel = foot - foot.mean(0)
+    r0 = float(np.median(np.linalg.norm(rel - np.outer(rel @ d, d), axis=1)))
+    rad = list(min(max(r0, 0.0008), STEM_R) * (1.0 - 0.3 * np.arange(len(pts)) / max(len(pts) - 1, 1)))
     wood_v = cKDTree(v[sorted({i for ts in wood for t in ts for i in t[0]})])
     blades = []
     for ts in comps.values():
@@ -318,7 +327,12 @@ def main():
             # (cross(dir, side) is the blade's upper side, as the generator's leaves.)
             side = unit(np.cross(up, dr))
             leaves.append((p, dr, side, f['len'], f['wid'], twig, project(stem, p)[0]))
-    if leaves and (o.leaf_len > 0.0 or o.leaf_aspect > 0.0 or o.leaf_scale != 1.0):
+    if leaves and o.tufts > 0.0 and o.leaf_aspect > 0.0:
+        # (A tuft keeps its area and takes the proportions of the needle layers it is drawn with.)
+        leaves = [(p, dr, side, math.sqrt(ln * wd * o.leaf_aspect) * o.leaf_scale,
+                   math.sqrt(ln * wd / o.leaf_aspect) * o.leaf_scale, twig, at)
+                  for p, dr, side, ln, wd, twig, at in leaves]
+    elif leaves and (o.leaf_len > 0.0 or o.leaf_aspect > 0.0 or o.leaf_scale != 1.0):
         k = o.leaf_scale * (o.leaf_len / float(np.median([l[3] for l in leaves])) if o.leaf_len > 0.0 else 1.0)
         leaves = [(p, dr, side, ln * k, ln * k / o.leaf_aspect if o.leaf_aspect > 0.0 else wd * k, twig, at)
                   for p, dr, side, ln, wd, twig, at in leaves]
@@ -341,7 +355,8 @@ def main():
     allp = np.array([q for q, _ in points])
     la = np.array([[l[3], l[4]] for l in leaves]) if leaves else np.zeros((1, 2))
     levels = [sum(1 for a in axes[:n_wood] if a[1] == lv) for lv in range(4)]
-    stats = dict(bytes=len(data), wood_axes=n_wood, levels=levels, twigs=len(raw['instances']), twigs_far_from_wood=int(far),
+    stats = dict(bytes=len(data), wood_axes=n_wood, levels=levels, twigs=len(raw['instances']),
+                 twigs_far_from_wood=int(far),
                  points=len(points), leaves=len(leaves),
                  leaf_len=[round(float(x), 4) for x in np.quantile(la[:, 0], [0.05, 0.5, 0.95])],
                  leaf_wid=[round(float(x), 4) for x in np.quantile(la[:, 1], [0.05, 0.5, 0.95])],

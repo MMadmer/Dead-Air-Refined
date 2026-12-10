@@ -1049,9 +1049,17 @@ struct Builder
             for (uint32_t i = 0; i < T.leaves.size(); ++i)
                 order[i] = {T.leaves[i].light + 0.2f * rng.u01(), i};
             std::sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+            // (A tree's kept leaves grow by as much as the crown lost, a third at the most: its cover holds.)
+            const float k = tree ? std::min(std::sqrt(float(T.leaves.size()) / float(leaf_cap)), 1.3f) : 1.f;
             std::vector<Leaf> kept(leaf_cap);
             for (uint32_t i = 0; i < leaf_cap; ++i)
-                kept[i] = T.leaves[order[i].second];
+            {
+                Leaf f = T.leaves[order[i].second];
+                f.len *= k;
+                f.wid *= k;
+                f.area *= k * k;
+                kept[i] = f;
+            }
             T.leaves.swap(kept);
         }
         const auto by_axis = [](const auto& a, const auto& b) { return a.axis != b.axis ? a.axis < b.axis : a.s < b.s; };

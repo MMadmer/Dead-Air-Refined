@@ -31,7 +31,12 @@ are - a compound or palmate species' leaflets one by one, or its whole leaves wh
 whole compound leaves (`grown.json`'s `leaves`); a grown leaf takes their mean size and proportions. The far
 crown's clumps draw the spray card: a simple-leaved species' leaves composed round its spray's stretch of shoot by the
 phyllotaxis (`compose_spray`, the leaves' size and the spray's from `tree_leaf_botany.py`), a compound species' whole
-leaf (its leaflets along the rachis, or fanned from the petiole). A leaf's colour is the species' July colour
+leaf (its leaflets along the rachis, or fanned from the petiole), a species whose grown leaves are whole its first leaf.
+`build_arrays.py` evens the layers to what draws them (`build/arrays/even`): a species' leaves to one element, their
+mean length over width, and a card to the far clumps' box (0.76 by 0.72, `da_shrub_mass.h`), each at its own
+proportions - a narrower one centred across the square, a broader one shortened toward the petiole, its relief steeper
+by as much as it is squeezed; a leaf that is also the card gets a slice of its own (`<name>_box`). The card's own
+coverage goes to the data as `card_cover` (the far mass's leaf area per clump). A leaf's colour is the species' July colour
 (`tree_photo_colours.json`) under the season tables.
 
 | species | source | leaves |
@@ -138,8 +143,9 @@ Written by `build_arrays.py` for `tools/trees/make_trees.py`, per tree species (
 cherry `t_pru_cer`): `leaf_a`, `leaf_b` (the species' leaves are the layers a..b), `card`, `leaflet`, `needles` (-1
 none), `bark`, `bark_upper` and their tiles' scales (`bark_scale`, `bark_upper_scale`), `leaf_hull` (the near leaf's
 hull over the layers a..b), `leaf_fit` (the leaf square's length and width over the element's, its start behind the
-element's base, the layers' mean coverage) and `card_fit` exactly as `make_shrubs.py` writes them, `photo` (a
-photographed species: its squares are its leaves, whatever their size), the size of layer a and of the card
+element's base, the layers' mean coverage) and `card_fit` exactly as `make_shrubs.py` writes them, `card_cover` (a
+photographed species' card's coverage of its square), `photo` (a photographed species: its squares are its leaves,
+whatever their size), the size of layer a and of the card
 (`element`, `card_element`), `leaf_kind`; and the trees' layers' `leaf_cover` and `bark_mean` (the formats of
 `texture_stats.json`), `bark_types` (index, scale, wearers), `leaf_layer_info` (index, kind, box, hull).
 `out/leaf_layers.json` is the leaf arrays' layer list as built (each layer's name, species, kind, box), which

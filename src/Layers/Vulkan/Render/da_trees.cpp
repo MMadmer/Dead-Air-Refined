@@ -55,7 +55,7 @@ using namespace da_veg;
 
 constexpr u32 kCommunities = 24;
 // The generator's version in the disk cache's names: a template another one grew is grown again.
-constexpr u32 kGenVer = 40;
+constexpr u32 kGenVer = 41;
 // The trees' leaf elements over a level's templates at most (with their wood and far tiers some 400 MB of buffers),
 // shared out among them.
 constexpr double kLeafBudget = 9.0e6;
@@ -934,7 +934,9 @@ public:
     s32 tier{-1};   // r__trees_force_tier (QA): 0 hulls .. 4 blobs, 5 the billboard, -1 by distance
     bool prepared{};
     u64 kind_pin{}; // QA: only this kind is upgraded
-    u32 species_pin{}; // QA: species + 1 every tree grows
+    // QA: the species every tree grows, by name (resolved at the level load). Plain characters: the population is a
+    // static that outlives the string pool.
+    string64 species_pin{};
     xr_vector<Placement> placements;
     xr_vector<Hull> hulls; // a template's collision
     xr_map<shared_str, Grown> grown;
@@ -1203,13 +1205,17 @@ public:
     // The placements' species: the kind's own, else its community's (the Red Forest's for the red stock, else the grass
     // community under the root, else the class's) by share: of those of the kind's look (a conifer or not) whose grown
     // trees reach its height, else of its look, else any; a share of them standing dead; at most
-    // kinds_per_level_species species a kind on the level (the rest take the kind's most frequent of the same look).
+    // kinds_per_level_species species a kind on the level (the rest take the kind's most frequent of the same look
+    // whose grown trees reach their height, else of the same look).
     void pick_species()
     {
+        const s32 pinned = species_pin[0] ? species_by_name(species_pin) : -1;
+        if (species_pin[0] && pinned < 0)
+            Msg("! [trees] species pin: no species '%s'", species_pin);
         for (Placement& P : placements)
         {
             const Kind& k = *P.k;
-            P.species = species_pin ? s32(species_pin - 1) : k.species;
+            P.species = pinned >= 0 ? pinned : k.species;
             if (P.species >= 0)
                 continue;
             const u32 h = pos_hash(P.xf.c);
@@ -1273,14 +1279,21 @@ public:
                 if (std::any_of(ranked.begin(), ranked.end(), [&P](const auto& r) { return r.second == P.species; }))
                     continue;
                 const bool conifer = conifer_species(g_data.species[P.species]);
-                s32 to = ranked.front().second;
+                const float height = P.k->h > 0.5f ? P.k->h : P.top;
+                s32 to = -1, look = -1;
                 for (const auto& r : ranked)
-                    if (conifer_species(g_data.species[r.second]) == conifer)
+                {
+                    if (conifer_species(g_data.species[r.second]) != conifer)
+                        continue;
+                    if (look < 0)
+                        look = r.second;
+                    if (reaches(u32(r.second), height))
                     {
                         to = r.second;
                         break;
                     }
-                P.species = to;
+                }
+                P.species = to >= 0 ? to : look >= 0 ? look : ranked.front().second;
             }
         }
         for (Placement& P : placements)
@@ -2367,7 +2380,11 @@ public:
         string256 mtls{};
         for (const auto& [m, count] : by_mtl)
             if (const SGameMtl* M = GMLib.GetMaterialByIdx(m); M && xr_strlen(mtls) < 200)
-                xr_sprintf(mtls, "%s%s%s %u", mtls, mtls[0] ? ", " : "", M->m_Name.c_str(), count);
+            {
+                string128 one;
+                xr_sprintf(one, "%s%s %u", mtls[0] ? ", " : "", M->m_Name.c_str(), count);
+                xr_strcat(mtls, one);
+            }
         Msg("* [trees] collision: %u stock triangles of %u tree-material ones left (%s), %u grown trees came in as %u triangles, "
             "%.0f ms",
             u32(removed.size()), u32(candidates.size()), mtls[0] ? mtls : "none", grown, u32(add_tris.size()),
@@ -2404,6 +2421,12 @@ public:
         detached = detach;
         if (announce)
             Msg("* [trees] %s", detached ? "the upgraded trees stand in for the stock trees" : "the stock trees are back (QA)");
+    }
+
+    void drop_data() override
+    {
+        g_data.~Data();
+        new (&g_data) Data();
     }
 
     void release() override
@@ -3009,19 +3032,16 @@ void da_trees_pin_species(pcstr name)
 {
     TreePopulation& P = trees();
     const pcstr arg = name ? skip_space(name) : "";
-    u32 pin = 0;
-    if (*arg && xr_stricmp(arg, "off") && xr_stricmp(arg, "0"))
+    const bool on = *arg && xr_stricmp(arg, "off") && xr_stricmp(arg, "0");
+    // (A name given before the data is read - user.ltx at the start - is checked at the level load.)
+    const bool read = std::any_of(std::begin(g_data.species), std::end(g_data.species), [](const Species& s) { return s.used; });
+    if (on && ((read && species_by_name(arg) < 0) || xr_strlen(arg) >= sizeof(P.species_pin)))
     {
-        const s32 sp = species_by_name(arg);
-        if (sp < 0)
-        {
-            Msg("! [trees] species pin: no species '%s'", arg);
-            return;
-        }
-        pin = u32(sp) + 1;
+        Msg("! [trees] species pin: no species '%s'", arg);
+        return;
     }
-    P.species_pin = pin;
-    Msg("* [trees] species pin: %s (from the next level load)", pin ? g_data.species[pin - 1].name.c_str() : "off (the data decides)");
+    xr_strcpy(P.species_pin, on ? arg : "");
+    Msg("* [trees] species pin: %s (from the next level load)", on ? arg : "off (the data decides)");
 }
 
 void da_trees_pin_kind(pcstr key)

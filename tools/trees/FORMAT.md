@@ -32,13 +32,19 @@ Little-endian, model space: metres, y up, the root at the origin. In this order:
 
 ## The converter
 
-`grove_convert.py <raw.json> <out.dtgr> [--dead-r 0.006] [--stats <file>]`:
+`grove_convert.py <raw.json> <out.dtgr> [--dead-r 0.006] [--tufts 0.1] [--leaf-len 0.08] [--leaf-aspect 2]
+[--leaf-scale 1] [--leaf-keep 1] [--stats <file>]`:
 
 - The branches kept are the living ones and the dead ones from `--dead-r` (m) at the base, each under a kept parent.
 - Each polyline is simplified (Ramer-Douglas-Peucker, a tolerance of a tenth of the local radius, 3 mm at the least);
   the radii are kept as grown (0.8 mm at the least).
 - An axis' level: 1 for a base of 4 cm and more, 2 from 1.2 cm, 3 below; never below its parent's, the trunk 0.
 - The twigs' leaves: each twig instance is put on the nearest point of the living wood (sampled every 2 cm), as an
-  axis of its own from that point (a level below its host, 3 at most); its leaves are cut from the twig mesh's
-  pieces (a blade's base, midrib and breadth from its vertices).
+  axis of its own from that point (a level below its host, 3 at most), as thick as the twig mesh's stem within
+  1.5 cm of its origin (6 mm at the most) and seven tenths of that at its tip; its leaves are cut from the twig mesh's
+  pieces (a blade's base, midrib and breadth from its vertices), a conifer's needles gathered into tufts along their
+  shoots (`--tufts`, m).
+- The leaves' size: `--leaf-len` scales every leaf about its petiole to that median length (m), `--leaf-aspect` makes
+  each that many times longer than wide (a tuft keeps its area), `--leaf-scale` grows them all by that factor and
+  `--leaf-keep` keeps that share of them, alike along every twig.
 - `--stats` writes the variant's height, wood axes by level, leaves and their sizes, the twigs off the wood.

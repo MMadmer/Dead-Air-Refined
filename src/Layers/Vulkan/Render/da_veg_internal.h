@@ -270,7 +270,7 @@ struct Species
     // hornbeam's; an old tree keeps a twelfth of it); the upper bark's tile scale (-1: the lower's).
     float marcescent{}, bark_scale_upper{-1.f};
     // Row 19 x: how far one plant's crop falls short of the best one's (0 every plant alike .. 0.95: some next to bare).
-    float crop_spread{};
+    float crop_spread{}, card_cover{};
     DaSeasonCurve keys[skCount];
     DaColourCurve colours[scCount];
 };
@@ -565,6 +565,9 @@ public:
     virtual bool pending() const = 0;
     virtual void finish_load() = 0;
     virtual void release() = 0;
+    // The renderer's end: the species data goes too (its names are pooled strings, and the pool goes before the
+    // module's statics).
+    virtual void drop_data() = 0;
     // r__shrubs / r__trees: its stock models stand replaced (out of their hierarchies) or back (QA).
     virtual bool wanted() const = 0;
     virtual void set_detached(bool detach, bool announce) = 0;

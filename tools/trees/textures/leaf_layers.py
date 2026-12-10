@@ -851,8 +851,8 @@ def compose_compound(sid, els, a, var, spec):
 
 
 def compose_palmate(sid, els, a, var, spec):
-    """A palmately compound leaf (make_leaf_textures.py scene_palmate): the petiole and its leaflets fanning from its
-    tip, the middle one the largest."""
+    """A palmately compound leaf (tree_leaf_botany.py PALMATE): the petiole and its leaflets fanning from its tip, the
+    middle one the largest."""
     pm = a['palmate']
     n = pm['n'][0 if var == 'a' else 1]
     rng = np.random.default_rng(zlib.crc32(('palmate %s %s' % (sid, var)).encode()))

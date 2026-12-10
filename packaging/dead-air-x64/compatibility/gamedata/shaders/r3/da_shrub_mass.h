@@ -218,7 +218,10 @@ shrub_mass	shrub_mass_at	(float2 p, float4 part, float4 dens, float4 misc, float
 	const float minor = clump_card ? 0.72f : lerp(max(0.68f * ratio, 0.07f), 0.7f, ck);
 	// A leaf's area in cells: its texture's coverage of the square the ellipse's box maps it to (the ellipse's own
 	// without the data, or for a clump).
-	const float cov_tex = shrub_prof(sp, 11).w;
+	// (A card's own where the data gives it: a photographed species' card is drawn into the box at its own
+	// proportions.)
+	const float cov_card = shrub_prof(sp, 19).y;
+	const float cov_tex = clump_card && cov_card > 0.0f ? cov_card : shrub_prof(sp, 11).w;
 	const float cov = lerp(cov_tex > 0.0f ? cov_tex : 0.785f, 0.785f, ck);
 	const float f_leaf = 4.0f * major * minor * cov;
 	const float tau = -log(1.0f - min(dens.x, 0.97f));

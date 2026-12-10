@@ -463,17 +463,16 @@ def mean(v):
 # ======================================================================================================
 # The leaf elements: the texture layers' own (tools/shrubs/textures/tree_leaf_botany.py)
 # ======================================================================================================
-# The leaf, needle and spray-card layers are drawn at the sizes tree_leaf_botany.py gives them, and their squares
-# (leaf_fit, card_fit) are fitted to those elements: the generator's elements need the same sizes for the fits to hold
-# (a compound leaf's or a tuft's other proportions stretch the drawing). The botany's sizes are the drawn ones and lie
+# A grown tree's leaves are its photographed layers at their own size and proportions (build_grown.py, grown.json
+# "leaves"; leaflet_ratio is theirs). The species' leaf keys stay the texture botany's (tree_leaf_botany.py), which lie
 # inside the species' ranges of the floras, so every species takes them: its leaf (length, width, petiole), a compound
-# leaf's leaflets, rachis and leaflet angle (its leaflets' width over their length), a palmate leaf's fan, a conifer's
-# tuft (the needles' length, the stretch of shoot), a simple leaf's spray - the leaves on it, their spacing, pairs,
-# phyllotaxis and angle, as its card shows them (the big-leaved maples and the red oak too: they grow in sprays like
-# the rest). The branching and a compound species' leaf spacing stay its own (where its leaves stand on the shoots).
+# leaf's leaflets, rachis and leaflet angle, a palmate leaf's fan, a conifer's tuft (the needles' length, the stretch
+# of shoot), a simple leaf's spray - the leaves on it, their spacing, pairs, phyllotaxis and angle (the big-leaved
+# maples and the red oak too: they grow in sprays like the rest). The branching and a compound species' leaf spacing
+# stay its own (where its leaves stand on the shoots).
 SPRAY_KEYS = ('leaflets', 'leaf_spacing', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle', 'spray_len')
 # (The palmate fan: the generator's compound element is 2 * leaflet * sin(leaflet_angle) wide; the botany's is 1.15
-# leaflets - make_leaf_textures.py PALMATE - with no rachis.)
+# leaflets - tree_leaf_botany.py PALMATE - with no rachis.)
 PALMATE_ANGLE = round(math.degrees(math.asin(1.15 / 2.0)), 1)
 BOTANY = {}
 
@@ -518,8 +517,7 @@ def align_to_botany():
                 new.update(leaflets=b['leaflets'], rachis=0.0, leaflet_angle=PALMATE_ANGLE)
             elif b.get('spray_len'):
                 # (A simple leaf with a spray card grows in sprays: the generator's spray element is the card's own
-                # stretch of shoot - a single leaf's far card would be the generator's eight-leaf stretch instead,
-                # tree_cards, several times the drawn card's length.)
+                # stretch of shoot, sprays_on.)
                 new.update({k: (list(b[k]) if isinstance(b[k], (list, tuple)) else b[k]) for k in SPRAY_KEYS if k in b})
                 new['leaf_kind'] = 'spray'
         diff = {k: (a.get(k), v) for k, v in new.items() if a.get(k) != v}
@@ -1100,7 +1098,7 @@ def tree_entry(sid):
            'bark_upper': _pick(e, names, 'bark_upper', 'upper', 'bark_top'),
            'fit': e.get('leaf_fit') or e.get('fit_leaf'), 'card_fit': e.get('card_fit') or e.get('fit_card'),
            'hull': e.get('leaf_hull') or e.get('hull'),
-           'cover': e.get('cover', e.get('coverage', e.get('leaf_cover')))}
+           'cover': e.get('cover', e.get('coverage', e.get('leaf_cover'))), 'card_cover': e.get('card_cover', 0.0)}
     if isinstance(out['cover'], dict):
         out['cover'] = None
     if out['bark'] < 0:
@@ -1200,6 +1198,9 @@ def texture_lines(sid):
             'leaf_fit = %s' % fmt([round(x, 4) for x in fit + [cover]]),
             'card_fit = %s' % fmt([round(x, 4) for x in card]),
             'young_relief = %s' % fmt(ex.get('young_relief', 0.25)), 'bark_scale = %s' % fmt(layer_scale(t.get('scale_layer', t['bark'])))]
+    if t['card_cover'] > 0.0:
+        lines += ['; the spray card\'s own coverage of its square (the far mass\'s clumps)',
+                  'card_cover = %s' % fmt(round(t['card_cover'], 4))]
     up = upper_bark_scale(upper) if upper != t['bark'] else None
     if up:
         lines += ['; the upper bark\'s own tile scale', 'bark_scale_upper = %s' % fmt(up)]
@@ -1567,6 +1568,8 @@ def burnt_variants():
 # tools/trees/grove/grown.json (build_grown.py): per species its grown trees of several heights, each the file
 # gamedata/meshes/da/trees/<name>.dtgr of the asset source. A variant species (dead, burnt, charred) wears its base's.
 GROWN = _json(os.path.join(HERE, 'grove', 'grown.json')).get('models', {})
+# Per species the layers its grown leaves are drawn with and their length over width (build_grown.py leaf_target).
+GROWN_LEAVES = _json(os.path.join(HERE, 'grove', 'grown.json')).get('leaves', {})
 
 
 def models_of(sid):
@@ -1763,6 +1766,9 @@ def species_section(n, sid):
     if a.get('leaf_kind') == 'needles' and 0 <= sprig < len(layers):
         bl, bw = layers[sprig]['box_mm']
         ratio = round(min(max(bw / bl, 0.08), 0.95), 3)
+    if GROWN_LEAVES.get(base, {}).get('aspect'):
+        # (A grown tree's leaves are drawn at its photographed layers' proportions.)
+        ratio = round(min(max(1.0 / GROWN_LEAVES[base]['aspect'], 0.08), 1.6), 3)
     fold = d['fold']
     if a.get('leaf_kind') == 'compound':
         fold = max(fold, 0.25)
@@ -1819,7 +1825,7 @@ def write_bytes(path, data):
 def elements(sid):
     """The generator's leaf element (da_shrub_gen.cpp leaf_at, tufts_on) and spray element (sprays_on) of a species at
     its mean sizes, (length, width) m; the spray's None where the species has no sprays (a simple or compound species'
-    far cards are the generator's own stretches of its shoots, tree_cards)."""
+    far cards are the generator's own stretches of its shoots)."""
     a = SP[sid]['arch']
     kind = a.get('leaf_kind', 'simple')
     ll = mean(a['leaf_len']) if a.get('leaf_len') else 0.05
@@ -2087,7 +2093,8 @@ def write_docs(ids, decisions, kinds, fams):
          '## Inputs a re-run picks up', '',
          '- `tools/shrubs/textures/out/tree_layers.json` (the tree layers in the shrubs\' arrays): `species` - per '
          'species id the layers `leaf_a`, `leaf_b`, `card`, `leaflet`, `needles`, `bark`, `bark_upper` with '
-         '`leaf_fit`, `card_fit`, `leaf_hull` (computed from the layers\' `box_mm` as the shrubs\' are where an entry '
+         '`leaf_fit`, `card_fit`, `leaf_hull`, a photographed species\' `card_cover` (its card\'s coverage of its '
+         'square, the species\' `card_cover` key) (computed from the layers\' `box_mm` as the shrubs\' are where an entry '
          'has none); `bark_types` - the `char` layer of the burnt variants and every bark layer\'s tile scale (the '
          'species\' `bark_scale`: its lower bark\'s, a burnt variant\'s main bark\'s, a snag\'s char\'s); the far '
          'tiers\' bark from `texture_stats.json`. `bark_types` gives the dead barks too (`deadwood_bark`, '

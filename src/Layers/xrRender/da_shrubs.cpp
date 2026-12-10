@@ -857,6 +857,12 @@ public:
             float(CPU::QPC() - t0) * 1000.f / float(CPU::qpc_freq));
     }
 
+    void drop_data() override
+    {
+        g_data.~Data();
+        new (&g_data) Data();
+    }
+
     void release() override
     {
         set_detached(false, false);

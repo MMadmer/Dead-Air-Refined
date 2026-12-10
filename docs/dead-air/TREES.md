@@ -528,7 +528,8 @@ youth, dead, red, the hemisphere ratio) and `da_trees_bb_mark` (cleared: its cel
 - `r__trees_stats`: the preset's tiers, the trees, templates and memory, this frame's tiers, elements and chunks per
   draw and pass, the GPU cut's candidates and - read back, logged a frame or two later - the elements each of its draws
   took, the billboards drawn, the trees per species and kind, the dead, red, sapling and growing trees.
-- `r__trees_species_pin <name|off>` (QA): every tree grows that species, from the next level load.
+- `r__trees_species_pin <name|off>` (QA): every tree grows that species, from the next level load (a load of the level
+  that is up keeps its trees: give it in `user.ltx`, read before the level, or load another level).
 - `r__trees_kind_pin <kind key|off>` (QA): only that stock kind is upgraded, from the next level load.
 - `r__trees_probe` (QA): the ten trees nearest the camera - kind, species, distance, position, height, youth,
   template (its bucket and leaves), tier, dead, red, and its trunk's wind (the stock root's oscillator, the wind's

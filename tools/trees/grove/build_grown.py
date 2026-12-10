@@ -5,22 +5,25 @@
 Each recipe (tools/trees/grove/recipes/<species>.json) names its variants; export_grove.py has grown each into
 <work>/grove/<species>/<variant>_raw.json. Every such variant is converted by grove_convert.py into the asset source's
 grown tree file <assets>/meshes/da/trees/<variant>.dtgr (a variant whose file is newer than its raw export, the
-converter, the recipe and the leaf layers is kept as it is; a conifer's recipe names its needle tufts' length, `tufts`,
-m), and listed in grown.json under "models": per species its variants with their height (m), leaves and wood axes,
-which make_trees.py writes into the species' `models` key.
+converter, this script, the recipe and the leaf layers is kept as it is; a conifer's recipe names its needle tufts'
+length, `tufts`, m), and listed in grown.json under "models": per species its variants with their height (m), leaves
+and wood axes, which make_trees.py writes into the species' `models` key.
 
 A broadleaf's leaves take the size and proportions of the photographed layers they are drawn with (the leaf work
 folder's layers.json, tools/trees/textures/leaf_layers.py): its leaves, a compound species' leaflets - or its whole
 leaves where the recipe says `"leaf_layers": "whole"` (a twig whose leaf is a whole compound leaf) -, their mean length
 and length over width; `leaf_scale` (of the recipe or of a variant) grows them beyond that, and `leaf_keep` keeps that
-share of them (a crown denser than the photographs). grown.json's "leaves" says per species which layers its leaves
-are and their size (tools/shrubs/textures/build_arrays.py draws them so). A .dtgr file of that folder no recipe lists
+share of them (a crown denser than the photographs). A conifer's tufts keep their area and take the proportions of its
+needle layers. tools/shrubs/textures/build_arrays.py draws each layer at its own proportions inside that mean element,
+which covers less of it: the leaves grow by as much (`grow`), so a species' leaf area is its layers'. grown.json's
+"leaves" says per species which layers its leaves are and their size. A .dtgr file of that folder no recipe lists
 any more is removed.
 
 Usage: python -I build_grown.py [--work DIR] [--assets DIR] [--only sp1,sp2] [--force] [--jobs N]"""
 import argparse
 import concurrent.futures
 import json
+import math
 import os
 import subprocess
 import sys
@@ -35,22 +38,30 @@ LEAF_LAYERS = os.path.join(WORK, 'textures', 'leaf', 'layers.json')
 
 
 def leaf_target(recipe, photo):
-    """The species' leaves: which of its photographed layers they are drawn with and their mean length (m) and length
-    over width; None for a conifer, a species without photographed layers or one that shares another's."""
+    """The species' leaves: which of its photographed layers they are drawn with, their mean length (m; 0 for a
+    conifer's tufts, which keep their area) and length over width, and how much they grow to keep the layers' area
+    drawn at their own proportions in that element (build_arrays.py evened); None for a species without photographed
+    layers or one that shares another's."""
     ly = photo['species'].get(recipe['species'], {}).get('layers', {})
-    if not ly or ly.get('needles'):
+    if not ly:
         return None
-    kind = 'whole' if recipe.get('leaf_layers') == 'whole' else ('leaflet' if ly.get('leaflet') else 'leaf')
-    run = set(ly['leaf'] if kind in ('whole', 'leaf') else ly['leaflet'])
+    if ly.get('needles'):
+        kind = 'needles'
+    else:
+        kind = 'whole' if recipe.get('leaf_layers') == 'whole' else ('leaflet' if ly.get('leaflet') else 'leaf')
+    run = set(ly['leaf'] if kind in ('whole', 'leaf') else ly[kind])
     sizes = [(l['length_cm'], l['width_cm']) for l in photo['layers'] if l['name'] in run]
-    return dict(layers=kind, length=round(sum(a for a, _ in sizes) / len(sizes) / 100.0, 4),
-                aspect=round(sum(a / b for a, b in sizes) / len(sizes), 3))
+    length = 0.0 if kind == 'needles' else round(sum(a for a, _ in sizes) / len(sizes) / 100.0, 4)
+    aspect = sum(a / b for a, b in sizes) / len(sizes)
+    share = sum(min(aspect * b / a, a / (aspect * b)) for a, b in sizes) / len(sizes)
+    return dict(layers=kind, length=length, aspect=round(aspect, 3), grow=round(1.0 / math.sqrt(share), 4))
 
 
 def convert(raw, out, stats, tufts, leaves, leaf_scale, leaf_keep):
     """Runs the converter on one variant; its stats (read back from the file it writes)."""
+    grow = leaves['grow'] if leaves else 1.0
     cmd = [sys.executable, '-I', os.path.join(HERE, 'grove_convert.py'), raw, out, '--stats', stats,
-           '--tufts', str(tufts), '--leaf-scale', str(leaf_scale), '--leaf-keep', str(leaf_keep)]
+           '--tufts', str(tufts), '--leaf-scale', str(round(leaf_scale * grow, 4)), '--leaf-keep', str(leaf_keep)]
     if leaves:
         cmd += ['--leaf-len', str(leaves['length']), '--leaf-aspect', str(leaves['aspect'])]
     run = subprocess.run(cmd, capture_output=True, text=True)
@@ -75,7 +86,8 @@ def main():
         grown = json.load(f)
     models = grown.get('models', {})
 
-    converter = max(os.path.getmtime(os.path.join(HERE, 'grove_convert.py')), os.path.getmtime(LEAF_LAYERS))
+    converter = max(os.path.getmtime(os.path.join(HERE, 'grove_convert.py')), os.path.getmtime(LEAF_LAYERS),
+                    os.path.getmtime(os.path.abspath(__file__)))
     with open(LEAF_LAYERS, encoding='utf-8') as f:
         photo = json.load(f)
     todo, listed, missing, leaves = [], set(), [], {}

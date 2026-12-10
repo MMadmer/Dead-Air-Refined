@@ -977,137 +977,176 @@
   "ace_neg": {
    "layers": "leaflet",
    "length": 0.0863,
-   "aspect": 2.522
+   "aspect": 2.522,
+   "grow": 1.0517
   },
   "ace_pla": {
    "layers": "leaf",
    "length": 0.1218,
-   "aspect": 0.898
+   "aspect": 0.898,
+   "grow": 1.0308
   },
   "ace_pse": {
    "layers": "leaf",
    "length": 0.1515,
-   "aspect": 1.24
+   "aspect": 1.24,
+   "grow": 1.0621
   },
   "aes_hip": {
    "layers": "leaflet",
    "length": 0.1706,
-   "aspect": 2.056
+   "aspect": 2.056,
+   "grow": 1.0007
   },
   "aln_glu": {
    "layers": "leaf",
    "length": 0.0832,
-   "aspect": 1.238
+   "aspect": 1.238,
+   "grow": 1.0102
   },
   "bet_pen": {
    "layers": "leaf",
    "length": 0.0726,
-   "aspect": 1.873
+   "aspect": 1.873,
+   "grow": 1.0278
   },
   "bet_pub": {
    "layers": "leaf",
    "length": 0.0592,
-   "aspect": 1.938
+   "aspect": 1.938,
+   "grow": 1.099
   },
   "car_bet": {
    "layers": "leaf",
    "length": 0.091,
-   "aspect": 1.857
+   "aspect": 1.857,
+   "grow": 1.0278
   },
   "fra_exc": {
    "layers": "whole",
    "length": 0.3208,
-   "aspect": 2.124
+   "aspect": 2.124,
+   "grow": 1.0027
   },
   "fra_pen": {
    "layers": "whole",
    "length": 0.2812,
-   "aspect": 1.67
+   "aspect": 1.67,
+   "grow": 1.022
   },
   "jug_reg": {
    "layers": "leaflet",
    "length": 0.1131,
-   "aspect": 2.28
+   "aspect": 2.28,
+   "grow": 1.035
   },
   "mal_dom": {
    "layers": "leaf",
    "length": 0.0875,
-   "aspect": 2.257
+   "aspect": 2.257,
+   "grow": 1.0755
+  },
+  "pic_abi": {
+   "layers": "needles",
+   "length": 0.0,
+   "aspect": 1.975,
+   "grow": 1.0376
+  },
+  "pin_syl": {
+   "layers": "needles",
+   "length": 0.0,
+   "aspect": 1.233,
+   "grow": 1.0086
   },
   "pop_alb": {
    "layers": "leaf",
    "length": 0.1179,
-   "aspect": 1.731
+   "aspect": 1.731,
+   "grow": 1.0369
   },
   "pop_can": {
    "layers": "leaf",
    "length": 0.1051,
-   "aspect": 1.2
+   "aspect": 1.2,
+   "grow": 1.1695
   },
   "pop_nig": {
    "layers": "leaf",
    "length": 0.1084,
-   "aspect": 1.916
+   "aspect": 1.916,
+   "grow": 1.0804
   },
   "pop_tre": {
    "layers": "leaf",
    "length": 0.0932,
-   "aspect": 1.766
+   "aspect": 1.766,
+   "grow": 1.0316
   },
   "pru_dom": {
    "layers": "leaf",
    "length": 0.0804,
-   "aspect": 2.536
+   "aspect": 2.536,
+   "grow": 1.0496
   },
   "pyr_com": {
    "layers": "leaf",
    "length": 0.0874,
-   "aspect": 2.153
+   "aspect": 2.153,
+   "grow": 1.0871
   },
   "que_rob": {
    "layers": "leaf",
    "length": 0.1056,
-   "aspect": 1.898
+   "aspect": 1.898,
+   "grow": 1.0512
   },
   "que_rub": {
    "layers": "leaf",
    "length": 0.2076,
-   "aspect": 1.628
+   "aspect": 1.628,
+   "grow": 1.0072
   },
   "rob_pse": {
    "layers": "whole",
    "length": 0.2375,
-   "aspect": 3.096
+   "aspect": 3.096,
+   "grow": 1.002
   },
   "sal_alb": {
    "layers": "leaf",
    "length": 0.0986,
-   "aspect": 3.967
+   "aspect": 3.967,
+   "grow": 1.0404
   },
   "sal_fra": {
    "layers": "leaf",
    "length": 0.124,
-   "aspect": 3.647
+   "aspect": 3.647,
+   "grow": 1.0016
   },
   "sor_auc": {
    "layers": "whole",
    "length": 0.1912,
-   "aspect": 2.306
+   "aspect": 2.306,
+   "grow": 1.0036
   },
   "til_cor": {
    "layers": "leaf",
    "length": 0.0689,
-   "aspect": 1.367
+   "aspect": 1.367,
+   "grow": 1.0402
   },
   "ulm_lae": {
    "layers": "leaf",
    "length": 0.095,
-   "aspect": 1.79
+   "aspect": 1.79,
+   "grow": 1.0166
   },
   "ulm_min": {
    "layers": "leaf",
    "length": 0.0629,
-   "aspect": 1.8
+   "aspect": 1.8,
+   "grow": 1.0189
   }
  }
 }

@@ -33,6 +33,7 @@
 #include "Layers/xrRenderPC_R4/da_framegen.h"
 #include "Layers/xrRenderPC_R4/da_rt.h"
 #include "Layers/xrRenderPC_R4/da_particle_light.h"
+#include "Layers/xrRenderPC_R4/da_light_volumes.h"
 #endif
 
 // Declared BEFORE the render namespace opens: a block-scope extern inside it binds to the
@@ -1105,6 +1106,9 @@ void CRender::destroy()
     // resource manager that made them is alive.
     da_trees_bake_destroy();
     da_veg_destroy();
+    // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
+    // the resource manager after it was gone).
+    da_lv_reset();
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();

@@ -100,4 +100,3 @@ in `Dead-Air-Refined_Assets\source\cc0`.
 - FDDA's Anomaly version window, MCM pages, `script_light`, `wallmarks_manager` paths.
 - Nothing that spawns: no new weapons, items or NPCs. Every added config section is a hud
   section (hands seat, item model, cycle names), and saves stay compatible with the original.
- model, cycle names), and saves stay compatible with the original.

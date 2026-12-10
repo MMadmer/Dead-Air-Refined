@@ -468,6 +468,8 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     sp.twig_r = std::clamp(sp.twig_r, 0.f, 0.1f);
     read_float(s, "crop_spread", sp.crop_spread);
     sp.crop_spread = std::clamp(sp.crop_spread, 0.f, 0.95f);
+    read_float(s, "card_cover", sp.card_cover);
+    sp.card_cover = std::clamp(sp.card_cover, 0.f, 1.f);
     sp.droop = sp.arch.leaf_droop;
     for (u32 k = 0; k < skCount; ++k)
         if (pcstr v = da_ini_value(s, kKeyNames[k]))
@@ -527,7 +529,7 @@ void fill_profile(const Species& S, float elem_area, Fvector4* r)
     r[16].set(elem_area, S.far_value, S.far_chroma, S.twig_r);
     r[17].set(S.bark_tex_upper, S.bark_zone[0], S.bark_zone[1], S.bark_zone_age);
     r[18].set(S.marcescent, 0.f, S.bark_scale_upper > 0.f ? std::clamp(S.bark_scale_upper, 0.25f, 12.f) : S.bark_scale, 0.f);
-    r[19].set(S.crop_spread, 0.f, 0.f, 0.f);
+    r[19].set(S.crop_spread, S.card_cover, 0.f, 0.f);
 }
 
 void fill_season(const Species& S, float day, Fvector4* r, float lead)
@@ -2437,6 +2439,9 @@ void da_veg_level_unload()
 void da_veg_destroy()
 {
     release_all();
+    for (u32 pi = 0; pi < kPops; ++pi)
+        if (Population* P = pop(pi))
+            P->drop_data();
     g.failed = false;
 }
 
