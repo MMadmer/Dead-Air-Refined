@@ -437,34 +437,42 @@ struct SdkQueue
 VkResult WaitForQueues(Device& d, const SdkQueue* queues, size_t count)
 {
     VkResult result = VK_SUCCESS;
+    const auto keep = [&](VkResult r) {
+        if (result == VK_SUCCESS)
+            result = r;
+    };
     VkFence fences[8]{};
     u32 submitted = 0;
-    for (size_t i = 0; i < count && result == VK_SUCCESS && submitted < std::size(fences); ++i)
+    for (size_t i = 0; i < count; ++i)
     {
         if (!queues[i].lock)
             continue;
         VkFenceCreateInfo info{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
         VkFence fence = VK_NULL_HANDLE;
-        result = g_vk.vkCreateFence(d.vk, &info, nullptr, &fence);
-        if (result != VK_SUCCESS)
-            break;
+        if (submitted < std::size(fences) && g_vk.vkCreateFence(d.vk, &info, nullptr, &fence) == VK_SUCCESS)
         {
-            std::lock_guard held(*queues[i].lock);
-            result = g_vk.vkQueueSubmit(queues[i].queue, 0, nullptr, fence);
-        }
-        if (result == VK_SUCCESS)
-            fences[submitted++] = fence;
-        else
+            VkResult sent;
+            {
+                std::lock_guard held(*queues[i].lock);
+                sent = g_vk.vkQueueSubmit(queues[i].queue, 0, nullptr, fence);
+            }
+            if (sent == VK_SUCCESS)
+            {
+                fences[submitted++] = fence;
+                continue;
+            }
             g_vk.vkDestroyFence(d.vk, fence, nullptr);
+        }
+        // No fence to wait on: the queue is waited for under its lock, as a plain idle wait would.
+        std::lock_guard held(*queues[i].lock);
+        keep(g_vk.vkQueueWaitIdle(queues[i].queue));
     }
-    for (size_t i = 0; i < count && result == VK_SUCCESS; ++i)
+    for (size_t i = 0; i < count; ++i)
         if (!queues[i].lock)
-            result = g_vk.vkQueueWaitIdle(queues[i].queue);
+            keep(g_vk.vkQueueWaitIdle(queues[i].queue));
     if (submitted)
     {
-        const VkResult waited = g_vk.vkWaitForFences(d.vk, submitted, fences, VK_TRUE, UINT64_MAX);
-        if (result == VK_SUCCESS)
-            result = waited;
+        keep(g_vk.vkWaitForFences(d.vk, submitted, fences, VK_TRUE, UINT64_MAX));
         for (u32 i = 0; i < submitted; ++i)
             g_vk.vkDestroyFence(d.vk, fences[i], nullptr);
     }
@@ -543,6 +551,7 @@ bool GetLoadingDevice(LoadingDeviceInfo& out)
     out.queue = d->loadingQueue ? d->loadingQueue : d->graphicsQueue;
     out.queueLock = d->loadingQueue ? nullptr : &d->graphicsQueueLock;
     out.quietLock = &d->quietLock;
+    out.quietChanging = &d->quietChanging;
     out.pushDescriptors = d->pushDescriptors;
     return true;
 }

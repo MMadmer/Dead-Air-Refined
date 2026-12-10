@@ -56,15 +56,32 @@ VkFormat UnormOf(VkFormat format)
 }
 
 // The device kept quiet for a swap chain's change. The loading screen's presenter holds it for a submit or a present
-// at a time; one that does not let it go is not waited for: the game never stops for its loading screen.
-std::unique_lock<std::recursive_mutex> QuietForChange(Device* dev)
+// at a time; one that does not let it go is not waited for: the game never stops for its loading screen. The change
+// is marked meanwhile, so the presenter does not come back in the middle of it.
+class QuietForChange
 {
-    constexpr UINT kLimitMs = 250;
-    auto quiet = LockPumping(dev->quietLock, kLimitMs);
-    if (!quiet.owns_lock())
-        Log("! the loading screen's presenter has kept the device for %u ms: the swap chain changes without it", kLimitMs);
-    return quiet;
-}
+public:
+    explicit QuietForChange(Device* dev) : m_dev(dev)
+    {
+        constexpr UINT kLimitMs = 250;
+        ++dev->quietChanging;
+        m_quiet = LockPumping(dev->quietLock, kLimitMs);
+        if (!m_quiet.owns_lock())
+            Log("! the loading screen's presenter has kept the device for %u ms: the swap chain changes without it", kLimitMs);
+    }
+    ~QuietForChange()
+    {
+        if (m_quiet.owns_lock())
+            m_quiet.unlock();
+        --m_dev->quietChanging;
+    }
+    QuietForChange(const QuietForChange&) = delete;
+    QuietForChange& operator=(const QuietForChange&) = delete;
+
+private:
+    Device* m_dev;
+    std::unique_lock<std::recursive_mutex> m_quiet;
+};
 } // namespace
 
 HRESULT SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc,

@@ -13,6 +13,7 @@
 
 #include "gvk.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <mutex>
@@ -181,6 +182,7 @@ struct LoadingDeviceInfo
     UINT family = 0;
     std::mutex* queueLock = nullptr; // null for a queue of its own
     std::recursive_mutex* quietLock = nullptr; // held around every use of the queue, before queueLock (LockPumping)
+    std::atomic<int>* quietChanging = nullptr; // a swap chain's change under way: quietLock is not to be taken
     bool pushDescriptors = false;
 };
 bool GetLoadingDevice(LoadingDeviceInfo& out);

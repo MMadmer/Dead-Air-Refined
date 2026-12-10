@@ -160,7 +160,7 @@ measurement of the recording thread asks for it.
 - Every optional ability has a flag in `Caps`, a refusal path and a line in the start log.
 - Nothing waits on the graphics card on the game thread except an explicit read-back.
 - A validation layer run of the reference scene has no error (`-vkdebug`, the SDK's layer on the
-  loader's path through `VK_ADD_LAYER_PATH`). Known and accepted, three reports:
+  loader's path through `VK_ADD_LAYER_PATH`). Known and accepted, four reports:
   - `vkResetQueryPool` per pool while a command buffer in flight names another slot of that
     pool: the core tracks slots, each returned through the timeline (checked 2026-12-08);
   - Reflex's calls on the game and recording threads (`vkSetLatencyMarkerNV`,
@@ -176,7 +176,14 @@ measurement of the recording thread asks for it.
   - AMD FSR's runtime writes three components into a four-component storage image
     (`rw_output`, a compute shader of the prebuilt `amd_fidelityfx_framegeneration_vk.dll`;
     checked 2026-12-10 with FSR SDK 2.4.0, frame generation 4.0.2). The SPIR-V is AMD's and
-    the alpha of that image is not shown; it goes away with a runtime that writes four.
+    the alpha of that image is not shown; it goes away with a runtime that writes four;
+  - at the game's exit, objects still alive when the device goes (checked 2026-12-10, the same
+    17 after one reset or five): three semaphores of AMD FSR frame generation's swap chain,
+    which the runtime keeps although its context and its chain were destroyed through its own
+    calls; the overlay of RivaTuner Statistics Server's Vulkan layer (a render pass, two
+    pipelines and their descriptors), when it runs; and four shader modules of the engine's
+    screen and sun shaders, held by objects the engine has not freed when its device goes. Nothing of it
+    grows while the game runs.
   With its frame generation on, that runtime receives the presented image in
   `SHADER_READ_ONLY_OPTIMAL` (`SwapChainProvider::ReadsPresentedImage`: its own passes compose
   it) and makes its composition pipelines with a static line width of 0, which the device's
@@ -251,9 +258,13 @@ and XeSS stay: each is used through its Vulkan interface.
   and the presenter holds it around every use of its queue; both take it answering their
   windows, since a present and a swap chain's change may each wait for the other thread's
   window. The game never waits for the presenter without a limit: a swap chain's change waits
-  250 ms for the lock and then goes on without it, a hide 100 ms, the shutdown 3 s; a presenter
-  that has not gone round its loop for 2 s counts as not shown, so the game draws its loading
-  screen itself; and the hang watchdog logs the presenter's stack beside the main thread's. A
+  250 ms for the lock and then goes on without it, marked so that the presenter does not come
+  back in the middle of it; a hide waits 100 ms, the shutdown 8 s (longer than any of the
+  presenter's own bounded waits), after which the thread is left behind and touches nothing of
+  the device again. The presenter's own idle wait is an empty submit and a fence waited for
+  with no lock held. A presenter that has not gone round its loop for 2 s counts as not shown:
+  the game draws its loading screen itself and the presenter's window is cloaked. The hang
+  watchdog logs the presenter's stack beside the main thread's. A
   presenter stuck in a present under an overlay's hooks (RivaTuner Statistics Server) once
   kept the lock, and the next device reset stopped the game for good. A module's screens look
   on Vulkan as they do on DirectX 11.

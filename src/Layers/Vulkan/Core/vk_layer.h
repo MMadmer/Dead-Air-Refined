@@ -1793,6 +1793,9 @@ public:
     // SDK's own waits are the layer's (SdkWaitFunction) and never take it: such a wait may last until the game goes
     // on. Recursive, as the game's thread holds it across an SDK's code.
     std::recursive_mutex quietLock;
+    // How many swap chain changes are under way on the game's thread: the presenter does not take quietLock while
+    // one is, also when the change went on without the lock.
+    std::atomic<int> quietChanging{ 0 };
     std::mutex graphicsQueueLock; // the immediate context, the init uploader (no transfer queue) and present
     std::mutex transferQueueLock;
     std::mutex computeQueueLock;

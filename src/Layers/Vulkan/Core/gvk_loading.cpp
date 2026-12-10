@@ -35,6 +35,7 @@
 #include <mfmediaengine.h>
 #pragma pop_macro("WINVER")
 #include <wincodec.h>
+#include <dwmapi.h>
 
 #include <atomic>
 #include <cmath>
@@ -241,6 +242,9 @@ public:
     // holds around a swap chain's change (vk_layer.h, Device::quietLock)
     std::mutex* queueLock{};
     std::recursive_mutex* quietLock{};
+    std::atomic<int>* quietChanging{};
+    // set when the game left this thread behind: the device may be gone, nothing of it is touched again
+    const std::atomic<bool>* abandoned{};
     u32 family{};
     VkPhysicalDeviceMemoryProperties memory{};
     VkDeviceSize uniformAlign{ 256 };
@@ -286,8 +290,17 @@ public:
         Held held;
         while (true)
         {
+            park_if_abandoned();
             if (quietLock)
+            {
                 held.quiet = LockPumping(*quietLock);
+                if (quietChanging && quietChanging->load() > 0)
+                {
+                    held.quiet = {};
+                    WaitForSentMessages();
+                    continue;
+                }
+            }
             if (!queueLock)
                 return held;
             held.queue = std::unique_lock(*queueLock, std::try_to_lock);
@@ -296,6 +309,13 @@ public:
             held.quiet = {};
             WaitForSentMessages();
         }
+    }
+
+    void park_if_abandoned() const
+    {
+        if (abandoned && abandoned->load())
+            for (;;)
+                Sleep(INFINITE);
     }
 
     // ---- objects retired while the queue may still read them ----
@@ -313,13 +333,37 @@ public:
         m_garbage.erase(it, m_garbage.end());
     }
 
-    // The presenter's queue only: the device is the renderer's, whose queues others submit to meanwhile.
+    // The presenter's queue only: the device is the renderer's, whose queues others submit to meanwhile. The queue is
+    // held for an empty submit and its fence waited for with no lock held; a wait that does not end in 5 s counts as
+    // a lost device, and what the queue may still read is then left as it is.
     void idle()
     {
         if (queue)
         {
-            const auto held = hold();
-            check(vk.vkQueueWaitIdle(queue), "vkQueueWaitIdle");
+            VkFenceCreateInfo fi{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+            VkFence fence{};
+            if (vk.vkCreateFence(device, &fi, nullptr, &fence) != VK_SUCCESS)
+            {
+                const auto held = hold();
+                check(vk.vkQueueWaitIdle(queue), "vkQueueWaitIdle");
+            }
+            else
+            {
+                VkResult result;
+                {
+                    const auto held = hold();
+                    result = vk.vkQueueSubmit(queue, 0, nullptr, fence);
+                }
+                if (result == VK_SUCCESS)
+                    result = vk.vkWaitForFences(device, 1, &fence, VK_TRUE, 5'000'000'000ull);
+                if (result == VK_TIMEOUT)
+                {
+                    check(VK_ERROR_DEVICE_LOST, "the queue's idle wait");
+                    return;
+                }
+                check(result, "the queue's idle wait");
+                vk.vkDestroyFence(device, fence, nullptr);
+            }
         }
         completed = submitted;
         collect(true);
@@ -1031,8 +1075,10 @@ public:
     // the thread is releasing what it made, or is gone; or it was left behind, stuck, and must touch nothing on return
     bool closing{};
     bool exited{};
-    bool abandoned{};
+    std::atomic<bool> abandoned{};
     std::atomic<bool> dead{};
+    // the presenter's window, while it has one
+    HWND window{};
     // when the thread last went round its loop: one that has not for a while is stuck in a call that does not come back
     std::atomic<ULONGLONG> aliveAt{};
     std::atomic<float> progress{ 0.f };
@@ -1109,19 +1155,26 @@ public:
             std::unique_lock guard(lock);
             quit = true;
             wake.notify_all();
-            abandoned = !wake.wait_for(guard, std::chrono::seconds(3), [&] { return closing || exited; });
+            abandoned = !wake.wait_for(guard, std::chrono::seconds(kStopSeconds), [&] { return closing || exited; });
         }
         if (!abandoned)
             m_thread.join();
         else
         {
-            Msg("! [loading] the loading screen's own thread did not end in 3 s: it is left behind");
+            Msg("! [loading] the loading screen's own thread did not end in %u s: it is left behind", kStopSeconds);
             m_thread.detach();
         }
     }
 
-    bool alive() const { return GetTickCount64() - aliveAt.load(std::memory_order_relaxed) < kAliveMs; }
+    bool alive() const
+    {
+        const ULONGLONG at = aliveAt.load(std::memory_order_relaxed);
+        const ULONGLONG now = GetTickCount64();
+        return now < at || now - at < kAliveMs;
+    }
     static constexpr ULONGLONG kAliveMs = 2000;
+    // longer than any of the thread's own bounded waits (5 s for a fence)
+    static constexpr u32 kStopSeconds = 8;
 
 private:
     static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -1198,6 +1251,8 @@ private:
         m_gpu.queue = static_cast<VkQueue>(shared.queue);
         m_gpu.queueLock = shared.queueLock;
         m_gpu.quietLock = shared.quietLock;
+        m_gpu.quietChanging = shared.quietChanging;
+        m_gpu.abandoned = &abandoned;
         m_gpu.bc = true;
         vk().LoadDevice(m_gpu.device);
         m_gpu.resetCommandBuffer = reinterpret_cast<PFN_vkResetCommandBuffer>(vk().vkGetDeviceProcAddr(m_gpu.device, "vkResetCommandBuffer"));
@@ -2060,6 +2115,7 @@ private:
 
     bool wait_frame(Frame& f)
     {
+        m_gpu.park_if_abandoned();
         const VkResult result = vk().vkWaitForFences(m_gpu.device, 1, &f.fence, VK_TRUE, 5'000'000'000ull);
         if (result != VK_SUCCESS)
         {
@@ -2252,6 +2308,7 @@ private:
     // A lost device ends the backend: the game draws its loading screens itself from now on.
     void die()
     {
+        m_gpu.park_if_abandoned();
         dead.store(true);
         if (m_window)
             ShowWindow(m_window, SW_HIDE);
@@ -2270,6 +2327,7 @@ private:
             std::lock_guard guard(lock);
             failed = !ok;
             ready = ok;
+            window = ok ? m_window : nullptr;
         }
         wake.notify_all();
         if (!ok)
@@ -2282,6 +2340,7 @@ private:
         da_watchdog_watch("loading screen presenter");
         while (true)
         {
+            m_gpu.park_if_abandoned();
             aliveAt.store(GetTickCount64(), std::memory_order_relaxed);
             bool shown;
             {
@@ -2365,6 +2424,7 @@ private:
             if (abandoned)
                 return;
             closing = true;
+            window = nullptr;
         }
         wake.notify_all();
         shutdown();
@@ -2430,9 +2490,18 @@ public:
         if (!m_presenter.want || m_presenter.dead.load())
             return false;
         const bool alive = m_presenter.alive();
-        if (!alive && !m_stalled)
-            Msg("! [loading] the loading screen's own thread has not drawn for %llu s: the game draws its loading screen "
-                "itself", Presenter::kAliveMs / 1000);
+        if (alive == m_stalled)
+        {
+            if (!alive)
+                Msg("! [loading] the loading screen's own thread has not drawn for %llu s: the game draws its loading "
+                    "screen itself", Presenter::kAliveMs / 1000);
+            // A stuck thread's window would keep its last frame over the game: it is cloaked, by a thread of its own,
+            // in case the system asks the window's thread anything.
+            if (const HWND window = m_presenter.window)
+                std::thread([window, cloak = BOOL(!alive)] {
+                    DwmSetWindowAttribute(window, DWMWA_CLOAK, &cloak, sizeof(cloak));
+                }).detach();
+        }
         m_stalled = !alive;
         return alive;
     }
