@@ -237,8 +237,8 @@ public:
     VkPhysicalDevice physical{};
     VkDevice device{};
     VkQueue queue{};
-    // the renderer's graphics queue's lock when the presenter has no queue of its own, and the lock a device-wide wait
-    // of the renderer's takes (vk_layer.h, Device::quietLock)
+    // the renderer's graphics queue's lock when the presenter has no queue of its own, and the lock the game's thread
+    // holds around a swap chain's change (vk_layer.h, Device::quietLock)
     std::mutex* queueLock{};
     std::recursive_mutex* quietLock{};
     u32 family{};
@@ -274,7 +274,8 @@ public:
         }
     }
 
-    // The queue to itself for a submit, a present or a wait.
+    // The queue to itself for a submit, a present or a wait. It answers its window while it waits and never waits for
+    // the queue's lock holding the device's: the game's thread may hold either while its own window waits for this one.
     struct Held
     {
         std::unique_lock<std::recursive_mutex> quiet;
@@ -283,11 +284,18 @@ public:
     Held hold()
     {
         Held held;
-        if (quietLock)
-            held.quiet = std::unique_lock(*quietLock);
-        if (queueLock)
-            held.queue = std::unique_lock(*queueLock);
-        return held;
+        while (true)
+        {
+            if (quietLock)
+                held.quiet = LockPumping(*quietLock);
+            if (!queueLock)
+                return held;
+            held.queue = std::unique_lock(*queueLock, std::try_to_lock);
+            if (held.queue.owns_lock())
+                return held;
+            held.quiet = {};
+            WaitForSentMessages();
+        }
     }
 
     // ---- objects retired while the queue may still read them ----
@@ -1020,7 +1028,13 @@ public:
     bool failed{};
     // the window went and the swap chain with it, after a hide
     bool hiddenAck{ true };
+    // the thread is releasing what it made, or is gone; or it was left behind, stuck, and must touch nothing on return
+    bool closing{};
+    bool exited{};
+    bool abandoned{};
     std::atomic<bool> dead{};
+    // when the thread last went round its loop: one that has not for a while is stuck in a call that does not come back
+    std::atomic<ULONGLONG> aliveAt{};
     std::atomic<float> progress{ 0.f };
     HWND game{};
     string_path captureDir{};
@@ -1072,22 +1086,42 @@ private:
 public:
     bool start()
     {
-        m_thread = std::thread([this] { run(); });
+        aliveAt.store(GetTickCount64());
+        m_thread = std::thread([this] {
+            run();
+            {
+                std::lock_guard guard(lock);
+                exited = true;
+            }
+            wake.notify_all();
+        });
         std::unique_lock guard(lock);
         wake.wait(guard, [&] { return ready || failed; });
         return !failed;
     }
 
+    // A thread stuck in a call that never comes back is left behind: the game does not wait for its loading screen.
     void stop()
     {
+        if (!m_thread.joinable())
+            return;
         {
-            std::lock_guard guard(lock);
+            std::unique_lock guard(lock);
             quit = true;
+            wake.notify_all();
+            abandoned = !wake.wait_for(guard, std::chrono::seconds(3), [&] { return closing || exited; });
         }
-        wake.notify_all();
-        if (m_thread.joinable())
+        if (!abandoned)
             m_thread.join();
+        else
+        {
+            Msg("! [loading] the loading screen's own thread did not end in 3 s: it is left behind");
+            m_thread.detach();
+        }
     }
+
+    bool alive() const { return GetTickCount64() - aliveAt.load(std::memory_order_relaxed) < kAliveMs; }
+    static constexpr ULONGLONG kAliveMs = 2000;
 
 private:
     static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
@@ -2245,8 +2279,10 @@ private:
             return;
         }
 
+        da_watchdog_watch("loading screen presenter");
         while (true)
         {
+            aliveAt.store(GetTickCount64(), std::memory_order_relaxed);
             bool shown;
             {
                 std::unique_lock guard(lock);
@@ -2323,6 +2359,14 @@ private:
                 die();
             }
         }
+        da_watchdog_unwatch();
+        {
+            std::lock_guard guard(lock);
+            if (abandoned)
+                return;
+            closing = true;
+        }
+        wake.notify_all();
         shutdown();
     }
 
@@ -2331,10 +2375,18 @@ private:
 
 class Backend final : public DaLoadingBackend
 {
-    Presenter m_presenter;
+    // A presenter whose thread was left behind is never freed: the thread may still come back to it.
+    Presenter& m_presenter = *new Presenter;
     u32 m_version{};
+    bool m_stalled{}; // said once per stall, under the presenter's lock
 
 public:
+    ~Backend() override
+    {
+        if (!m_presenter.abandoned)
+            delete &m_presenter;
+    }
+
     bool start(void* gameWindow) override
     {
         m_presenter.game = static_cast<HWND>(gameWindow);
@@ -2371,10 +2423,18 @@ public:
         m_presenter.wake.wait_for(guard, std::chrono::milliseconds(100), [&] { return m_presenter.hiddenAck; });
     }
 
+    // A presenter that has not gone round its loop for a while draws nothing: the game draws its loading screen itself.
     bool shown() override
     {
         std::lock_guard guard(m_presenter.lock);
-        return m_presenter.want && !m_presenter.dead.load();
+        if (!m_presenter.want || m_presenter.dead.load())
+            return false;
+        const bool alive = m_presenter.alive();
+        if (!alive && !m_stalled)
+            Msg("! [loading] the loading screen's own thread has not drawn for %llu s: the game draws its loading screen "
+                "itself", Presenter::kAliveMs / 1000);
+        m_stalled = !alive;
+        return alive;
     }
 };
 } // namespace

@@ -1787,10 +1787,11 @@ public:
     u32 presentQueueIndex = 0, presentQueueCount = 0; // graphics-family queues for an SDK's presenter
     VkQueue loadingQueue = VK_NULL_HANDLE; // the loading screen's presenter's, when the family had one to spare
     bool loadingShared = false;            // the loading screen's presenter shares this device
-    // Held by the loading screen's presenter around every use of its queue, by an SDK's own device-wide waits
-    // (SdkWaitFunction) and around the calls an SDK may wait for the whole device in where its waits are not ours (a
-    // swap chain's creation and destruction): a device-wide wait excludes every queue's use. Recursive: an SDK waits
-    // inside such a call.
+    // Held by the loading screen's presenter around every use of its queue and by the game's thread around a swap
+    // chain's creation and destruction, where an SDK's proxy or the driver may wait for the whole device. Both take
+    // it answering their windows (LockPumping); the presenter waits for nothing but its own queue's work under it. An
+    // SDK's own waits are the layer's (SdkWaitFunction) and never take it: such a wait may last until the game goes
+    // on. Recursive, as the game's thread holds it across an SDK's code.
     std::recursive_mutex quietLock;
     std::mutex graphicsQueueLock; // the immediate context, the init uploader (no transfer queue) and present
     std::mutex transferQueueLock;

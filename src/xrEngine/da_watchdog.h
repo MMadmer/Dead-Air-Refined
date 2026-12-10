@@ -11,5 +11,9 @@ void da_watchdog_start();
 void da_watchdog_stop();
 // A frame is on its way: the main loop's, or the loading screen presenter's.
 ENGINE_API void da_watchdog_beat();
+// The calling thread's stack goes into the log beside the main thread's when the game stops, until it unwatches
+// itself (the loading screen's presenter: the main thread may be waiting for it).
+ENGINE_API void da_watchdog_watch(pcstr name);
+ENGINE_API void da_watchdog_unwatch();
 // dar_watchdog (saved): 0 keeps the watchdog quiet.
 extern int g_dar_watchdog;

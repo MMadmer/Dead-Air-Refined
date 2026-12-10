@@ -54,6 +54,17 @@ VkFormat UnormOf(VkFormat format)
     default: return format;
     }
 }
+
+// The device kept quiet for a swap chain's change. The loading screen's presenter holds it for a submit or a present
+// at a time; one that does not let it go is not waited for: the game never stops for its loading screen.
+std::unique_lock<std::recursive_mutex> QuietForChange(Device* dev)
+{
+    constexpr UINT kLimitMs = 250;
+    auto quiet = LockPumping(dev->quietLock, kLimitMs);
+    if (!quiet.owns_lock())
+        Log("! the loading screen's presenter has kept the device for %u ms: the swap chain changes without it", kLimitMs);
+    return quiet;
+}
 } // namespace
 
 HRESULT SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc,
@@ -273,13 +284,13 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
         m_switchModes = false;
         DestroyNative();
         info.oldSwapchain = VK_NULL_HANDLE;
-        std::lock_guard quiet(dev->quietLock);
+        const auto quiet = QuietForChange(dev);
         result = VkResult(m_provider->Create(&info, &created));
     }
     else
     {
         // An SDK's proxy may wait for the whole device (Device::quietLock).
-        std::lock_guard quiet(dev->quietLock);
+        const auto quiet = QuietForChange(dev);
         result = g_vk.vkCreateSwapchainKHR(dev->vk, &info, nullptr, &created);
         if (result != VK_SUCCESS && (info.flags & VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR))
         {
@@ -373,7 +384,7 @@ void SwapChain::DestroyNative(bool last)
     m_renderDone.clear();
     if (m_swapchain)
     {
-        std::lock_guard quiet(dev->quietLock);
+        const auto quiet = QuietForChange(dev);
         if (m_chainProvider)
             m_chainProvider->Destroy(m_swapchain, last);
         else

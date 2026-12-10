@@ -240,11 +240,22 @@ and XeSS stay: each is used through its Vulkan interface.
   renderer's device: a graphics-family queue kept for it (`DeviceCreateInfo::loadingQueue`,
   `GetLoadingDevice`), or the graphics queue under its lock where the family has none to spare.
   One device in the process: with a second one, an overlay that hooks the presents (RivaTuner
-  Statistics Server) crashed the driver presenting the loading screen. A device-wide wait
-  excludes every queue's use, so the presenter's queue keeps still under `Device::quietLock`
-  while an SDK waits for the whole device: AMD FSR's own idle waits are handed the layer's
-  (`SdkWaitFunction`, through its device functions and its imports), and a swap chain is made
-  and destroyed under that lock, where Streamline's proxies may wait. A module's screens look
+  Statistics Server) crashed the driver presenting the loading screen. An SDK's own idle waits
+  are the layer's (`SdkWaitFunction`, handed to AMD FSR through its device functions and its
+  imports): an empty batch with a fence on each queue of the renderer's under the queue's lock,
+  the SDK's own queues waited for as they are, the fences waited for with no lock held - such a
+  wait may last until the game goes on (FSR's presenter waits for the game's next frame), and a
+  lock held across it stopped the game for good when frame generation was switched off. The
+  loading screen's queue holds nothing of an SDK's and is left out. A swap chain is made and
+  destroyed under `Device::quietLock`, where Streamline's proxies may wait for the whole device,
+  and the presenter holds it around every use of its queue; both take it answering their
+  windows, since a present and a swap chain's change may each wait for the other thread's
+  window. The game never waits for the presenter without a limit: a swap chain's change waits
+  250 ms for the lock and then goes on without it, a hide 100 ms, the shutdown 3 s; a presenter
+  that has not gone round its loop for 2 s counts as not shown, so the game draws its loading
+  screen itself; and the hang watchdog logs the presenter's stack beside the main thread's. A
+  presenter stuck in a present under an overlay's hooks (RivaTuner Statistics Server) once
+  kept the lock, and the next device reset stopped the game for good. A module's screens look
   on Vulkan as they do on DirectX 11.
 - **Renderer modules are loaded on demand.** Today the process holds all three renderer modules
   whatever the choice (measured 2026-12-08: on Vulkan `xrRender_R4.dll` and `xrRender_R5.dll`

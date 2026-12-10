@@ -13,6 +13,7 @@
 
 #include "gvk.h"
 
+#include <chrono>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -179,14 +180,34 @@ struct LoadingDeviceInfo
     void* queue = nullptr;          // VkQueue
     UINT family = 0;
     std::mutex* queueLock = nullptr; // null for a queue of its own
-    std::recursive_mutex* quietLock = nullptr; // held around every use of the queue, before queueLock
+    std::recursive_mutex* quietLock = nullptr; // held around every use of the queue, before queueLock (LockPumping)
     bool pushDescriptors = false;
 };
 bool GetLoadingDevice(LoadingDeviceInfo& out);
 
+// Takes a lock without leaving the calling thread's windows unanswered: what another thread sends them meanwhile is
+// handled, since the holder may be waiting for exactly that (a present or a swap chain's change reaches windows).
+// With a time limit the lock may come back not held.
+void WaitForSentMessages();
+template <class Lock>
+std::unique_lock<Lock> LockPumping(Lock& lock, UINT limitMs = ~0u)
+{
+    std::unique_lock held(lock, std::defer_lock);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(limitMs);
+    while (!held.try_lock())
+    {
+        if (limitMs != ~0u && std::chrono::steady_clock::now() >= deadline)
+            break;
+        WaitForSentMessages();
+    }
+    return held;
+}
+
 // The waits an SDK makes itself, for the Vulkan names "vkDeviceWaitIdle" and "vkQueueWaitIdle", to hand it in place of
-// the loader's (null for another name or a device that is not this library's): a device-wide wait keeps the loading
-// screen's presenter still, a queue's wait takes the lock the layer submits to that queue with.
+// the loader's (null for another name or a device that is not this library's). Each queue the layer submits to gets
+// an empty batch with a fence under the queue's lock, and the fences are waited for with no lock held: such a wait
+// may last until the game goes on (an SDK's presenter waits for the game's next frame), so the game must be free to.
+// The SDK's own queues are its to keep still, and the loading screen's queue never holds anything of an SDK's.
 void* SdkWaitFunction(gvk::Device* device, const char* name);
 
 // True for objects created by this library.
@@ -438,6 +459,8 @@ using impl::SetSwapChainProvider;
 using impl::Queue;
 using impl::SubmitToQueue;
 using impl::SdkWaitFunction;
+using impl::LockPumping;
+using impl::WaitForSentMessages;
 using impl::NativeQueue;
 using impl::SetAdaptiveVsync;
 using impl::SetNextPresentId;

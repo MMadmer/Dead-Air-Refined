@@ -59,7 +59,7 @@ void VKAPI_PTR fsr_no_label_end(VkCommandBuffer) {}
 // is tried next, and labels fall back to no-ops.
 PFN_vkVoidFunction VKAPI_PTR fsr_device_proc(VkDevice device, const char* name)
 {
-    // Its waits go through the layer's locks: the loading screen draws meanwhile.
+    // Its idle waits are the layer's: no lock held while they wait (gvk::SdkWaitFunction).
     if (void* wait = gvk::SdkWaitFunction(HW.pDevice, name))
         return reinterpret_cast<PFN_vkVoidFunction>(wait);
     if (const PFN_vkVoidFunction f = s_device_proc(device, name))
@@ -135,7 +135,7 @@ void da_ffx_vk_route_swapchain()
     if (patched)
         Msg("* [FFX] the runtime's swap chain calls go through Streamline (%u)", patched);
     if (waits)
-        Msg("* [FFX] the runtime's idle waits go through the layer's locks (%u)", waits);
+        Msg("* [FFX] the runtime's idle waits are the layer's (%u)", waits);
 }
 
 PFN_vkGetDeviceProcAddr da_ffx_vk_device_proc()

@@ -425,36 +425,109 @@ Device* RendererDevice(VkDevice vk)
     return g_renderer && g_renderer->vk == vk ? g_renderer : nullptr;
 }
 
+// A queue an SDK may wait for, with the lock the layer submits to it under (null for the SDK's own).
+struct SdkQueue
+{
+    VkQueue queue;
+    std::mutex* lock;
+};
+
+// The layer's queues first, an empty batch with a fence each (it signals once all submitted before is done), then
+// the SDK's own queues, then the fences: no lock is held while anything is waited for (vk_api.h, SdkWaitFunction).
+VkResult WaitForQueues(Device& d, const SdkQueue* queues, size_t count)
+{
+    VkResult result = VK_SUCCESS;
+    VkFence fences[8]{};
+    u32 submitted = 0;
+    for (size_t i = 0; i < count && result == VK_SUCCESS && submitted < std::size(fences); ++i)
+    {
+        if (!queues[i].lock)
+            continue;
+        VkFenceCreateInfo info{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+        VkFence fence = VK_NULL_HANDLE;
+        result = g_vk.vkCreateFence(d.vk, &info, nullptr, &fence);
+        if (result != VK_SUCCESS)
+            break;
+        {
+            std::lock_guard held(*queues[i].lock);
+            result = g_vk.vkQueueSubmit(queues[i].queue, 0, nullptr, fence);
+        }
+        if (result == VK_SUCCESS)
+            fences[submitted++] = fence;
+        else
+            g_vk.vkDestroyFence(d.vk, fence, nullptr);
+    }
+    for (size_t i = 0; i < count && result == VK_SUCCESS; ++i)
+        if (!queues[i].lock)
+            result = g_vk.vkQueueWaitIdle(queues[i].queue);
+    if (submitted)
+    {
+        const VkResult waited = g_vk.vkWaitForFences(d.vk, submitted, fences, VK_TRUE, UINT64_MAX);
+        if (result == VK_SUCCESS)
+            result = waited;
+        for (u32 i = 0; i < submitted; ++i)
+            g_vk.vkDestroyFence(d.vk, fences[i], nullptr);
+    }
+    return result;
+}
+
+std::mutex* QueueLock(Device& d, VkQueue queue)
+{
+    if (queue == d.graphicsQueue)
+        return &d.graphicsQueueLock;
+    if (queue == d.computeQueue)
+        return &d.computeQueueLock;
+    if (queue == d.transferQueue)
+        return &d.transferQueueLock;
+    return nullptr;
+}
+
 VkResult VKAPI_PTR SdkDeviceWaitIdle(VkDevice vk)
 {
     Device* d = RendererDevice(vk);
     if (!d)
         return g_vk.vkDeviceWaitIdle(vk);
-    std::lock_guard quiet(d->quietLock);
-    return g_vk.vkDeviceWaitIdle(vk);
+    // every queue but the loading screen's: the renderer's under their locks, the presenter queues an SDK was given
+    SdkQueue queues[8]{};
+    size_t count = 0;
+    const auto add = [&](VkQueue queue) {
+        if (!queue || count == std::size(queues) ||
+            std::any_of(queues, queues + count, [&](const SdkQueue& q) { return q.queue == queue; }))
+            return;
+        queues[count++] = { queue, QueueLock(*d, queue) };
+    };
+    add(d->graphicsQueue);
+    add(d->computeQueue);
+    add(d->transferQueue);
+    for (u32 i = 0; i < d->presentQueueCount; ++i)
+    {
+        VkQueue queue = VK_NULL_HANDLE;
+        g_vk.vkGetDeviceQueue(d->vk, d->graphicsFamily, d->presentQueueIndex + i, &queue);
+        add(queue);
+    }
+    return WaitForQueues(*d, queues, count);
 }
 
 VkResult VKAPI_PTR SdkQueueWaitIdle(VkQueue queue)
 {
-    std::mutex* lock = nullptr;
+    Device* d = nullptr;
     {
         std::lock_guard registry(g_rendererLock);
-        if (Device* d = g_renderer; d && queue)
-        {
-            if (queue == d->graphicsQueue)
-                lock = &d->graphicsQueueLock;
-            else if (queue == d->computeQueue)
-                lock = &d->computeQueueLock;
-            else if (queue == d->transferQueue)
-                lock = &d->transferQueueLock;
-        }
+        d = g_renderer;
     }
-    if (!lock)
+    const SdkQueue wait{ queue, d && queue ? QueueLock(*d, queue) : nullptr };
+    if (!wait.lock)
         return g_vk.vkQueueWaitIdle(queue);
-    std::lock_guard held(*lock);
-    return g_vk.vkQueueWaitIdle(queue);
+    return WaitForQueues(*d, &wait, 1);
 }
 } // namespace
+
+void WaitForSentMessages()
+{
+    MsgWaitForMultipleObjectsEx(0, nullptr, 1, QS_SENDMESSAGE, 0);
+    MSG msg;
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+}
 
 bool GetLoadingDevice(LoadingDeviceInfo& out)
 {
