@@ -680,6 +680,7 @@ public:
             T.variant = jobs[i].variant;
             pack_template(jobs[i].T, T, elems, axes);
         }
+        build_on_tables(*this, elems);
         double e_area[kShrubSpecies]{}, e_count[kShrubSpecies]{};
         for (const Job& j : jobs)
         {
@@ -888,6 +889,7 @@ public:
         const Latch& L = latch();
         const Instance& I = instances[i];
         const Template& T = templates[I.tmpl];
+        Foliage fo(*this, I);
         const Species& S = g_data.species[I.species];
         const float scale = I.scale_h;
         const bool leaves = !I.dead && leafy(I.species);
@@ -961,11 +963,11 @@ public:
                 const float fn = tier >= 0 ? fb : smoothstep(0.5f * d0 * (1.f - kBand), 0.5f * d0, d);
                 const float lo = std::max(needles ? fn : fb, f1);
                 if (near_draw == far_draw)
-                    emit_thinned(*this, 0, far_draw, rec, T.first[kKindLeaf], n, keep, keep, f1, 1.f);
+                    emit_foliage(*this, fo, 0, far_draw, rec, T, kKindLeaf, keep, keep, f1, 1.f);
                 else
                 {
-                    emit_thinned(*this, 0, near_draw, rec, T.first[kKindLeaf], n, keep, keep, lo, 1.f);
-                    emit_thinned(*this, 0, far_draw, rec, T.first[kKindLeaf], n, keep, keep, f1, lo);
+                    emit_foliage(*this, fo, 0, near_draw, rec, T, kKindLeaf, keep, keep, lo, 1.f);
+                    emit_foliage(*this, fo, 0, far_draw, rec, T, kKindLeaf, keep, keep, f1, lo);
                 }
             }
             if (blooms)
@@ -975,14 +977,14 @@ public:
         if (f1 > 0.f && f2 < 1.f)
         {
             const float keep = floor_keep(2.f * T.cluster_r * scale, px, cols.kpx * 2.f);
-            emit_thinned(*this, 0, drCluster, rec, T.first[kKindCluster], T.count[kKindCluster], keep, keep, f2, f1);
+            emit_foliage(*this, fo, 0, drCluster, rec, T, kKindCluster, keep, keep, f2, f1);
             if (blooms)
                 emit_thinned(*this, 0, drBloom, rec, T.first[kKindBloom], T.count[kKindBloom], keep * 0.5f, 1.f, f2, f1);
         }
         if (f2 > 0.f)
         {
             const float keep = floor_keep(2.f * T.blob_r * scale, px, cols.kpx * 3.f);
-            emit_thinned(*this, 0, drBlob, rec, T.first[kKindBlob], T.count[kKindBlob], keep, keep, 0.f, std::min(f2, fR));
+            emit_foliage(*this, fo, 0, drBlob, rec, T, kKindBlob, keep, keep, 0.f, std::min(f2, fR));
         }
     }
 
@@ -992,6 +994,7 @@ public:
     {
         const Instance& I = instances[i];
         const Template& T = templates[I.tmpl];
+        Foliage fo(*this, I);
         const Species& S = g_data.species[I.species];
         const float scale = I.scale_h;
         const u32 rec = frame_record(*this, i);
@@ -1004,19 +1007,19 @@ public:
             {
                 const float keep = floor_keep(T.leaf_len * scale, px, 1.5f);
                 const u32 draw = S.arch.leaf_kind != da_shrub::lkSimple || S.lobes > 0.5f ? drLeafCut : drLeaf4;
-                emit_thinned(*this, 1 + c, draw, rec, T.first[kKindLeaf], T.count[kKindLeaf], keep, keep, 0.f, 1.f);
+                emit_foliage(*this, fo, 1 + c, draw, rec, T, kKindLeaf, keep, keep, 0.f, 1.f);
             }
         }
         else if (c == 1)
         {
             emit(*this, 1 + c, drWood, rec, T.first[kKindWood], T.wood_level[1], 1.f, 0.f, 1.f);
             const float keep = floor_keep(2.f * T.cluster_r * scale, px, 2.f);
-            emit_thinned(*this, 1 + c, drCluster, rec, T.first[kKindCluster], T.count[kKindCluster], keep, keep, 0.f, 1.f);
+            emit_foliage(*this, fo, 1 + c, drCluster, rec, T, kKindCluster, keep, keep, 0.f, 1.f);
         }
         else
         {
             const float keep = floor_keep(2.f * T.blob_r * scale, px, 2.f);
-            emit_thinned(*this, 1 + c, drBlob, rec, T.first[kKindBlob], T.count[kKindBlob], keep, keep, 0.f, 1.f);
+            emit_foliage(*this, fo, 1 + c, drBlob, rec, T, kKindBlob, keep, keep, 0.f, 1.f);
         }
     }
 
@@ -1035,12 +1038,13 @@ public:
     {
         const Instance& I = instances[i];
         const Template& T = templates[I.tmpl];
+        Foliage fo(*this, I);
         const u32 rec = frame_record(*this, i);
         emit(*this, 0, drWood, rec, T.first[kKindWood], T.wood_level[1], 1.f, 0.f, 1.f);
         if (!I.dead && leafy(I.species))
         {
             const float keep = floor_keep(2.f * T.cluster_r * I.scale_h, 1.f / std::max(texel, 1e-3f), 2.f);
-            emit_thinned(*this, 0, drCluster, rec, T.first[kKindCluster], T.count[kKindCluster], keep, keep, 0.f, 1.f);
+            emit_foliage(*this, fo, 0, drCluster, rec, T, kKindCluster, keep, keep, 0.f, 1.f);
         }
     }
 

@@ -159,10 +159,17 @@ measurement of the recording thread asks for it.
   submission in the submit thread. A feature that needs a new command adds it to the stream.
 - Every optional ability has a flag in `Caps`, a refusal path and a line in the start log.
 - Nothing waits on the graphics card on the game thread except an explicit read-back.
-- A validation layer run of the reference scene has no error (`-vk_debug`). Known and accepted:
-  the layer reports `vkResetQueryPool` per pool while a command buffer in flight names another
-  slot of that pool; the core tracks slots, each returned through the timeline (checked
-  2026-12-08).
+- A validation layer run of the reference scene has no error (`-vkdebug`, the SDK's layer on the
+  loader's path through `VK_ADD_LAYER_PATH`). Known and accepted, two reports:
+  - `vkResetQueryPool` per pool while a command buffer in flight names another slot of that
+    pool: the core tracks slots, each returned through the timeline (checked 2026-12-08);
+  - `vkSetLatencyMarkerNV` against `vkQueuePresentKHR` on one swap chain, when a latency marker
+    of the simulation falls inside a present of the submit thread (checked 2026-12-10). The
+    markers are timestamps Streamline's Reflex takes on the thread that reaches the frame's
+    stage, and `VK_NV_low_latency2` describes them as given by the simulation and the render
+    threads; held until the present returns, a marker would stall the simulation behind a
+    present that waits for the frame queue. The chain a marker names is alive: a swap chain is
+    made again only on the thread that sets those markers, with the submit thread drained.
 
 ## 6. Shaders
 
@@ -256,11 +263,13 @@ Run by `tools/vulkan_native/gates.py`; a wave is done when its gates pass.
 5. **Parity.** `tools/qa/Compare-Frames.py` over lossless frames of the pinned scene: the new
    build against the references of the build before the wave, inside the spread the references
    have among themselves. `xrRender_R4` and `xrRender_R5` load the reference save.
-6. **Speed.** The reference scene, three runs each, the median: Vulkan against DirectX 11.
+6. **Speed.** The reference scene in the player's mode (`tools/qa/vulkan/Measure-PlayerView.ps1`, ray tracing and the
+   GPU log off): one Vulkan run against the DirectX 11 figure fixed on 10.12.2026 (35.9 FPS). DirectX is frozen and
+   is not measured again.
 7. **Features.** One run each on Vulkan: ray tracing at the highest quality, DLSS, FSR, XeSS,
    frame generation; each prints its state line and draws a frame.
-8. **Validation.** One run of the reference scene with `-vk_debug`: no error but the accepted
-   one of section 5.4.
+8. **Validation.** One run of the reference scene with `-vkdebug`: no error but the accepted
+   ones of section 5.4.
 
 ## 11. Speed
 

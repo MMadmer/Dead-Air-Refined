@@ -102,6 +102,7 @@ public:
         SunHudShadow, // the first-person self-shadow on the sun term
         SunBlend, // the sun term blended into the accumulator
         SunFroxels, // the froxel volume of a frame without the sun's pass
+        SunMinMax, // the cascades' depth ranges of the exact early-out
         Emissive, // the accumulator set and the self-illuminated geometry
         LightHudDepth, // the depth copy the first-person lights read
         LightFog, // the volumetric light of the shadowed spots
@@ -117,6 +118,7 @@ public:
         FwdPPUI, // the post-process UI
         FwdVolumetric, // the volumetric light's composite
         FrameGen, // frame generation's hudless copy and preparation
+        HzbBuild, // the depth pyramid's builds (da_hzb.cpp), every one of the frame, inside the slots that ask for them
         After, // outside the frame: from the end of CRender::Render to the present (the UI above all)
         AfterHzb, // the temporal state and the depth pyramid kept for the next frame
         PresentPrep, // the pause menu's capture and frame generation's present

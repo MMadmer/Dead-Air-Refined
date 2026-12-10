@@ -2184,10 +2184,12 @@ void Device::EndFrame(u64 lastValue)
         for (u32 i = 0; i < StatCount; ++i)
             s[i] = statCounters[i].exchange(0, std::memory_order_relaxed) / kStatsFrames;
         Log("* stats per frame: %llu draws, %llu dispatches, %llu pipeline binds (%llu new per %u frames), %llu sets, "
-            "%llu offset-only rebinds, %llu barriers in %llu batches, %llu renderings, %llu maps, %llu submissions, "
+            "%llu offset-only rebinds, %llu barriers in %llu batches, %llu renderings, %llu clears outside a load operation, "
+            "%llu maps, %llu submissions, "
             "%llu creation-time upload flushes (%llu KB), %llu submissions waiting for them, %llu set cache restarts per %u frames",
             s[StatDraws], s[StatDispatches], s[StatPipelineBinds], s[StatPipelines] * kStatsFrames, kStatsFrames, s[StatSets],
-            s[StatOffsetsOnly], s[StatBarriers], s[StatBarrierBatches], s[StatRenderings], s[StatMaps], s[StatSubmits],
+            s[StatOffsetsOnly], s[StatBarriers], s[StatBarrierBatches], s[StatRenderings], s[StatOwnClears], s[StatMaps],
+            s[StatSubmits],
             s[StatInitFlushes], s[StatInitKB], s[StatInitWaits], s[StatSetFlushes] * kStatsFrames, kStatsFrames);
         Log("* sync per frame: %llu query polls not ready, %llu submissions for queries, %llu for staging maps, "
             "%llu staging map waits, %.2f ms waiting for the GPU at the frame limit",

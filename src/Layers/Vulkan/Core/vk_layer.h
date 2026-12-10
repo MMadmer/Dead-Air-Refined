@@ -1333,6 +1333,8 @@ struct ImageUpload
     VkExtent3D extent{};
     UploadAlloc staging;
 };
+// A colour clear's value as the view's format takes it.
+VkClearColorValue ColorValue(VkFormat format, const FLOAT color[4]);
 // Copies UpdateSubresource data of a texture into `upload` (any thread with its own allocator).
 bool StageImageUpload(Resource* d, UINT dstSub, const gvk::Box* box, const void* data, UINT rowPitch, UINT depthPitch,
     UploadAllocator& upload, u64 frame, ImageUpload& out);
@@ -1363,7 +1365,8 @@ public:
     void VSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
     void GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv) override;
+    void BeginPass(const gvk::PassDesc& desc) override;
+    void EndPass() override;
     void OMSetBlendState(gvk::BlendState* state, const FLOAT blendFactor[4], UINT sampleMask) override;
     void OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef) override;
     void Dispatch(UINT x, UINT y, UINT z) override;
@@ -1394,7 +1397,6 @@ public:
     void IAGetIndexBuffer(gvk::Buffer** buffer, gvk::Format* format, UINT* offset) override;
     void GSGetShader(gvk::GeometryShader** shader, gvk::ClassInstance** inst, UINT* numInst) override;
     void IAGetPrimitiveTopology(gvk::PrimitiveTopology* topology) override;
-    void OMGetRenderTargets(UINT num, gvk::RenderTargetView** rtvs, gvk::DepthStencilView** dsv);
     void OMGetBlendState(gvk::BlendState** state, FLOAT blendFactor[4], UINT* sampleMask) override;
     void OMGetDepthStencilState(gvk::DepthStencilState** state, UINT* stencilRef) override;
     void RSGetState(gvk::RasterizerState** state) override;
@@ -1419,10 +1421,10 @@ public:
     void CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
     void UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box,
         const void* data, UINT rowPitch, UINT depthPitch) override;
-    void ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
+    void ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
     void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4]) override;
     void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4]) override;
-    void ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
+    void ClearView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
     void ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format format) override;
     void ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
     void ClearState() override;
@@ -1447,7 +1449,6 @@ public:
     void EndRendering();
     bool BeginRendering();
     bool InRendering() const { return m_rendering; }
-    void MarkTargetsDirty() { m_targetsDirty = true; }
     // Barriers: tracked images to a layout, GPU-written buffers by one merged memory barrier; all
     // collected and recorded in one vkCmdPipelineBarrier2 by FlushBarriers (DOOM's batching).
     void RequireImage(Resource* resource, const SubRange& range, VkImageLayout layout, VkPipelineStageFlags2 stages,
@@ -1467,6 +1468,8 @@ public:
     void UnbindSrvsOf(Resource* resource, const SubRange& range);
     bool IsBoundAsOutput(Resource* resource, const SubRange& range) const;
     void IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT maxCount, gvk::Buffer* count, UINT countOffset);
+    // A mesh draw whose group counts stand in `args` (three words). False = the pipeline was refused.
+    bool MeshIndirect(gvk::Buffer* args, UINT offset);
     void ReleaseBindings();
 
     // ---- Direct3D 11-level state ----
@@ -1497,11 +1500,48 @@ public:
     gvk::DepthStencilView* dsv = nullptr;          // AddRef'd
     gvk::UnorderedAccessView* csUavs[kMaxUAVs]{};  // AddRef'd
     gvk::UnorderedAccessView* psUavs[kMaxUAVs]{};  // AddRef'd (OM UAVs, by register)
-    // vk_api.h state.
+    // The open pass's shading rate.
     UINT shadingRate = 0;                           // gvk::ShadingRate value
     bool shadingRateImage = false;
     UINT rateCombiner = 0;                          // gvk::ShadingRateCombiner of the image
     gvk::Resource* rateImage = nullptr;            // AddRef'd
+    // The rate the last pass began with (the image AddRef'd): a pass that begins with it again changes nothing.
+    gvk::PassRate begunRate;
+    void SetPassRate(const gvk::PassRate& rate);
+    // What the open pass asks of its attachments: the load operations no rendering carried out yet (the first
+    // begin takes them) and the planes it does not keep.
+    struct PassOps
+    {
+        u32 colorClear = 0;                         // a bit per colour attachment
+        u32 colorDiscard = 0;
+        VkClearValue color[kMaxRTVs]{};
+        VkImageAspectFlags depthClear = 0;
+        VkImageAspectFlags depthDiscard = 0;
+        VkClearValue depth{};
+        u32 colorDontStore = 0;
+        VkImageAspectFlags depthDontStore = 0;
+        bool LoadsPending() const { return colorClear || colorDiscard || depthClear || depthDiscard; }
+    } pass;
+    // Carries out the open pass's clears no rendering took: in the rendering of its attachments when one is open,
+    // else on their own.
+    void FlushPassLoads();
+    // The clears of a pass that ended before a rendering took them. The pass that names their views next begins
+    // with them (a clear and its draws set up as two changes of the targets); anything else that records carries
+    // them out first, on their own.
+    struct KeptClear
+    {
+        gvk::Object* iface = nullptr; // AddRef'd: keeps `view` alive
+        View* view = nullptr;
+        VkImageAspectFlags aspects = 0;
+        VkClearValue value{};
+    };
+    KeptClear keptClears[kMaxRTVs + 1];
+    u32 keptCount = 0;
+    void KeepClear(gvk::Object* iface, View* view, VkImageAspectFlags aspects, const VkClearValue& value);
+    void KeepPassLoads();
+    void TakeKeptClears();
+    void FlushKeptClears();
+    void DropKeptClears();
     u32 uavOverlap = 0;                             // BeginUavOverlap depth
     u8 computePush[kRtPushConstantBytes]{};         // SetComputePushConstants
     u32 computePushSize = 0;
@@ -1542,6 +1582,8 @@ public:
         bool topologyDirty = true;
         bool vertexInputDirty = true;
         bool rateDirty = true;
+        VkExtent2D rateSize{};                      // what the command buffer's rate was set to last
+        VkFragmentShadingRateCombinerOpKHR rateImageOp = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR;
         u64 vertexInputKey = 0;
         VkPrimitiveTopology vkTopology = VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
         bool restart = false;
@@ -1572,17 +1614,6 @@ public:
         u32 rowPitch = 0, depthPitch = 0;
     };
     std::vector<TextureMap> textureMaps;
-    // Clears that wait for the rendering of their attachment to fold into its load operation.
-    struct PendingClear
-    {
-        View* view = nullptr;    // kept alive by `iface`
-        gvk::Object* iface = nullptr; // AddRef'd
-        bool color = true;
-        VkClearValue value{};
-        VkImageAspectFlags aspects = 0;
-    };
-    std::vector<PendingClear> pendingClears;
-    void FlushPendingClears(Resource* only = nullptr); // records them now (outside rendering)
     // The recording half of an update whose data the caller already put into upload memory.
     void UploadBuffer(Resource* d, VkDeviceSize from, VkDeviceSize size, const UploadAlloc& staging);
     void UploadImage(Resource* d, const ImageUpload& upload);
@@ -1612,6 +1643,8 @@ public:
         std::array<gvk::UnorderedAccessView*, kMaxUAVs> uavs{};
         std::array<gvk::SamplerState*, 4> samplers{};
         std::array<gvk::RenderTargetView*, kMaxRTVs> rtvs{};
+        UINT rtvCount = 0;
+        gvk::PassRate rate;                         // the image AddRef'd
     };
     std::vector<SavedSection> sections;
     // Draws and dispatches recorded since the last submission.
@@ -1828,7 +1861,7 @@ public:
         StatDraws, StatDispatches, StatPipelines, StatPipelineBinds, StatSets, StatOffsetsOnly, StatBarriers,
         StatBarrierBatches, StatRenderings, StatSubmits, StatMaps, StatPools, StatLayoutChanges, StatDepthLayoutChanges,
         StatInitFlushes, StatInitKB, StatInitWaits, StatQueryNotReady, StatQuerySubmits, StatMapSubmits, StatMapWaits,
-        StatFrameWaitUs, StatSetFlushes,
+        StatFrameWaitUs, StatSetFlushes, StatOwnClears,
         StatCount
     };
     static constexpr u32 kStatsFrames = 300;

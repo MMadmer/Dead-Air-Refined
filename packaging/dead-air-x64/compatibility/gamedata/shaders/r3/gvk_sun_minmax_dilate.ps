@@ -1,0 +1,25 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The exact early-out of the sun's filter (shadow.h gvk_sun_uniform): the depth range over the
+// 3x3 blocks round each block, so a block's value bounds every texel a filter centred in it can gather.
+Texture2D<float2> s_sun_tile;
+
+// x: the cascade's first row in the target, y: the blocks per side.
+uniform float4 gvk_sun_mm;
+
+float2 main( float2 tc : TEXCOORD0, float4 hpos : SV_Position ) : SV_Target
+{
+	const int last = int( gvk_sun_mm.y ) - 1;
+	const int2 b = int2( hpos.xy ) - int2( 0, int( gvk_sun_mm.x ) );
+	float2 r = float2( 2.0, -1.0 );
+	[unroll] for ( int j = -1; j <= 1; ++j )
+	{
+		[unroll] for ( int i = -1; i <= 1; ++i )
+		{
+			const float2 m = s_sun_tile.Load( int3( clamp( b + int2( i, j ), 0, last ), 0 ) );
+			r = float2( min( r.x, m.x ), max( r.y, m.y ) );
+		}
+	}
+	return r;
+}

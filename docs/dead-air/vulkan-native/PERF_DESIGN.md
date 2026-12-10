@@ -356,3 +356,37 @@ measurement of each.
 Proposals 1-8 together: 2.5-4.5 ms at low or medium risk; with 9 and 10, 3.4-6.6 ms; the 0.38 ms of fewer fire steps
 comes on top. The target of about 5.5 ms therefore needs V3 or S2 to deliver near their estimates; their first
 measurements decide early whether the plan holds.
+
+## 10. What the wave returned
+
+The wave is closed (`PLAN.md`, section 3). The reference scene in the player's mode - the quick save of the first
+measurement at 2560x1440, FXAA, no upscaler, no frame generation, the GPU log off - runs at 43.7 FPS on Vulkan
+against DirectX 11's 35.9 (1.22; the goal was 1.20). Before the wave Vulkan ran 34.7 against 36.0.
+
+**How it is measured.** The player's mode is the reference: `r__gpu_log 0`. With the log on a frame's work is read
+per slot, and a frame of that mode once skipped a pass the player's frame draws, so its total flattered the frame;
+the pass is back, and the two modes now agree inside the run-to-run spread (43.4-44.0 with the timers, 43.7-43.8
+without). A run is one launch of about a minute (`tools/qa/vulkan/Measure-PlayerView.ps1`, one run a
+configuration); the DirectX 11 figure is the baseline of the wave and is not taken again.
+
+**Kept** (each runs always now; what is left of the old path is the fallback of a device or a missing resource):
+C1 the clouds' march leaving texels under geometry early; F1 the fire's draw bound to its box; F2 the fluid's
+steps as compute, the pressure's iterations through a one-channel volume with the boundary mask beside the
+divergence; S1 the exact early-out of the sun's accumulation, ahead of the stock reject, with the minimum/maximum
+map read where the pass has it (the accumulation stays one pass a cascade: `accum_sun_all*.ps` are those passes'
+elements with the read); V1 the depth pyramid in
+one dispatch; V2 wood drawn without discard; and, beyond the first list, the near leaves through mesh shaders (the
+GPU cut writes the mesh draws' arguments; a device without mesh shaders, or one that refuses the pipeline, keeps
+the vertex shader's path).
+
+**Not kept.** S2 (the far cascades' static casters kept between frames), S3 (one accumulation after the three
+maps) and V3 (a depth pass for alpha-tested vegetation) did not return time on this scene; G1 (an explicit level
+for the geometry buffer's anisotropic reads) returned little and changed the picture - another filtering of the
+textures, 99.45 % of the frame's pixels inside the tolerance against 99.92 % -, so the geometry buffer reads its
+textures as it did. None of the four is in the tree; V4 and V5 were not needed. The second queue (section 8) stays
+unused.
+
+**Two facts the wave found.** The minimum/maximum pass of the sun's maps ran with a viewport left by the pass
+before it; it sets its own now, and the direct accumulation no longer restores one behind itself. And the frame
+is the graphics card's: 22.7 of its 22.8 ms are the card working, three submissions a frame, no idle gap between
+them - what is left to win on this scene is shading, not the command stream.

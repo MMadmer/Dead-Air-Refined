@@ -230,27 +230,14 @@ void FrontContext::IASetPrimitiveTopology(gvk::PrimitiveTopology topology)
     m_stream->Run([topology](Context& c) { c.Context::IASetPrimitiveTopology(topology); });
 }
 
-void FrontContext::OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv)
+void FrontContext::BeginPass(const gvk::PassDesc& desc)
 {
-    struct Cmd final : StreamCommand
-    {
-        UINT num = 0;
-        gvk::DepthStencilView* dsv = nullptr;
-        gvk::RenderTargetView* rtvs[kMaxRTVs];
-        static void Exec(Context& c, StreamCommand* self)
-        {
-            auto* cmd = static_cast<Cmd*>(self);
-            c.Context::OMSetRenderTargets(cmd->num, cmd->rtvs, cmd->dsv);
-        }
-    };
-    num = (std::min)(num, kMaxRTVs);
-    auto* cmd = new (m_stream->Reserve(sizeof(Cmd))) Cmd();
-    cmd->run = &Cmd::Exec;
-    cmd->num = num;
-    cmd->dsv = dsv;
-    for (UINT i = 0; i < num; ++i)
-        cmd->rtvs[i] = rtvs ? rtvs[i] : nullptr;
-    m_stream->Commit(cmd, sizeof(Cmd));
+    m_stream->Run([desc](Context& c) { c.Context::BeginPass(desc); });
+}
+
+void FrontContext::EndPass()
+{
+    m_stream->Run([](Context& c) { c.Context::EndPass(); });
 }
 
 void FrontContext::CSSetUnorderedAccessViews(UINT start, UINT num, gvk::UnorderedAccessView* const* uavs,
@@ -364,12 +351,12 @@ void FrontContext::DispatchIndirect(gvk::Buffer* args, UINT offset)
 
 // ---- clears, copies -----------------------------------------------------------------------------
 
-void FrontContext::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4])
+void FrontContext::ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4])
 {
     std::array<FLOAT, 4> v{};
     if (color)
         std::memcpy(v.data(), color, sizeof(v));
-    m_stream->Run([rtv, v](Context& c) { c.Context::ClearRenderTargetView(rtv, v.data()); });
+    m_stream->Run([rtv, v](Context& c) { c.Context::ClearView(rtv, v.data()); });
 }
 
 void FrontContext::ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4])
@@ -388,9 +375,9 @@ void FrontContext::ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, 
     m_stream->Run([uav, v](Context& c) { c.Context::ClearUnorderedAccessViewFloat(uav, v.data()); });
 }
 
-void FrontContext::ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil)
+void FrontContext::ClearView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil)
 {
-    m_stream->Run([=](Context& c) { c.Context::ClearDepthStencilView(dsv, flags, depth, stencil); });
+    m_stream->Run([=](Context& c) { c.Context::ClearView(dsv, flags, depth, stencil); });
 }
 
 void FrontContext::NoteStagingWrite(gvk::Resource* dst)

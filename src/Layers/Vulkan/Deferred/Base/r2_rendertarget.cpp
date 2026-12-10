@@ -202,6 +202,125 @@ void manually_assign_texture(ref_shader& shader, pcstr textureName, pcstr render
     pass.T->create_texture(index, rendertargetTextureName, false);
 }
 
+namespace
+{
+constexpr pcstr gvk_RT_sun_tile = "$user$gvk_sun_tile";
+constexpr pcstr gvk_RT_sun_mm = "$user$gvk_sun_mm";
+
+// The sun's accumulation with the exact early-out. Elements 0-2 are the stock near (and middle), near min-max and far
+// accumulations of a single-sampled frame with the new cascades (CBlender_accum_direct), over accum_sun_all*.ps: the
+// min/max blocks bound. 3 and 4 build the blocks.
+class CBlender_gvk_sun final : public IBlender
+{
+public:
+    LPCSTR getComment() override { return "INTERNAL: the sun accumulation with the exact early-out"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+
+    void Compile(CBlender_Compile& C) override
+    {
+        IBlender::Compile(C);
+
+        const auto lighting = [&C](bool is_far)
+        {
+            C.r_CullMode(gvk::LEGACY_CULL_NONE);
+            if (!is_far)
+                C.PassSET_ZB(TRUE, FALSE, TRUE);
+            C.r_dx11Texture("s_position", r2_RT_P);
+            C.r_dx11Texture("s_normal", r2_RT_N);
+            C.r_dx11Texture("s_diffuse", r2_RT_albedo);
+            C.r_dx11Texture("s_material", r2_material);
+            C.r_dx11Texture("s_accumulator", r2_RT_accum);
+            C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
+            C.r_dx11Texture("s_smap", r2_RT_smap_depth);
+            C.r_dx11Texture("s_rt_sun", r2_RT_rt_sun);
+            if (!is_far)
+                C.r_dx11Texture("s_smap_minmax", r2_RT_smap_depth_minmax);
+            C.r_dx11Texture("s_sun_mm", gvk_RT_sun_mm);
+            C.r_dx11Sampler("smp_nofilter");
+            C.r_dx11Sampler("smp_material");
+            C.r_dx11Sampler("smp_linear");
+            jitter(C);
+            const u32 s = C.r_dx11Sampler("smp_smap");
+            if (is_far && s != u32(-1))
+            {
+                C.i_Address(s, gvk::TADDRESS_BORDER);
+                C.i_BorderColor(s, gvk::COLOR_ARGB(255, 255, 255, 255));
+            }
+            C.r_End();
+        };
+
+        switch (C.iElement)
+        {
+        case 0:
+            C.r_Pass("accum_sun", "accum_sun_all", false, TRUE, FALSE, FALSE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO);
+            lighting(false);
+            break;
+        case 1:
+            C.r_Pass("accum_sun", "accum_sun_all_minmax", false, TRUE, FALSE, FALSE, gvk::LEGACY_BLEND_ONE,
+                gvk::LEGACY_BLEND_ZERO);
+            lighting(false);
+            break;
+        case 2:
+            C.r_Pass("accum_sun", "accum_sun_all_far", false, TRUE, FALSE, FALSE, gvk::LEGACY_BLEND_ONE,
+                gvk::LEGACY_BLEND_ZERO);
+            lighting(true);
+            break;
+        case 3:
+            C.r_Pass("da_fullscreen", "gvk_sun_minmax", FALSE, FALSE, FALSE);
+            C.r_dx11Texture("s_smap", r2_RT_smap_depth);
+            C.r_dx11Sampler("smp_nofilter");
+            C.r_End();
+            break;
+        case 4:
+            C.r_Pass("da_fullscreen", "gvk_sun_minmax_dilate", FALSE, FALSE, FALSE);
+            C.r_dx11Texture("s_sun_tile", gvk_RT_sun_tile);
+            C.r_End();
+            break;
+        }
+    }
+};
+
+// The sun in two passes, a near or middle cascade's: its seam's discard alone
+// (element 2, the stencil's mark), then its light without a discard (0, and 1 with the stock min-max map) under early
+// depth and stencil tests. In one pass the discard held the tests back until the whole filter had run for every pixel
+// the cascade's box covers on the screen, most of them another cascade's.
+class CBlender_gvk_sun_split final : public IBlender
+{
+public:
+    LPCSTR getComment() override { return "INTERNAL: the sun accumulation, the seam apart"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+
+    void Compile(CBlender_Compile& C) override
+    {
+        IBlender::Compile(C);
+        static constexpr pcstr k_pixel[] = {"accum_sun_all_light", "accum_sun_all_light_minmax", "accum_sun_all_seam"};
+        if (C.iElement >= std::size(k_pixel))
+            return;
+        C.r_Pass("accum_sun", k_pixel[C.iElement], false, TRUE, FALSE, FALSE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
+        C.PassSET_ZB(TRUE, FALSE, TRUE);
+        C.r_dx11Texture("s_position", r2_RT_P);
+        C.r_dx11Texture("s_normal", r2_RT_N);
+        C.r_dx11Texture("s_diffuse", r2_RT_albedo);
+        C.r_dx11Texture("s_material", r2_material);
+        C.r_dx11Texture("s_accumulator", r2_RT_accum);
+        C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
+        C.r_dx11Texture("s_smap", r2_RT_smap_depth);
+        C.r_dx11Texture("s_rt_sun", r2_RT_rt_sun);
+        C.r_dx11Texture("s_smap_minmax", r2_RT_smap_depth_minmax);
+        C.r_dx11Texture("s_sun_mm", gvk_RT_sun_mm);
+        C.r_dx11Sampler("smp_nofilter");
+        C.r_dx11Sampler("smp_material");
+        C.r_dx11Sampler("smp_linear");
+        jitter(C);
+        C.r_dx11Sampler("smp_smap");
+        C.r_End();
+    }
+};
+} // namespace
+
 CRenderTarget::CRenderTarget()
 {
     ZoneScoped;
@@ -526,6 +645,20 @@ CRenderTarget::CRenderTarget()
             rt_smap_depth_minmax.create(r2_RT_smap_depth_minmax, smapsize / 4, smapsize / 4, gvk::FMT_R32F);
             CBlender_createminmax b_create_minmax;
             s_create_minmax_sm.create(&b_create_minmax, "null");
+        }
+        // The sun's exact early-out (r4_rendertarget.h): only for the single-sampled hardware maps of the new cascades.
+        const bool gvk_sun = options.HW_smap && options.support_rt_arrays && !options.msaa && !options.sunfilter &&
+            !options.oldshadowcascades;
+        if (gvk_sun)
+        {
+            const u32 blocks = smapsize / 8;
+            rt_gvk_sun_tile.create(gvk_RT_sun_tile, blocks, blocks, gvk::FMT_G32R32F);
+            rt_gvk_sun_mm.create(gvk_RT_sun_mm, blocks, blocks * R__NUM_SUN_CASCADES, gvk::FMT_G32R32F);
+            CBlender_gvk_sun b_gvk_sun;
+            s_gvk_sun.create(&b_gvk_sun, "r2" DELIMITER "gvk_sun");
+            m_gvk_sun_read = options.advancedpp && ps_r_sun_quality > 2;
+            CBlender_gvk_sun_split b_gvk_sun_split;
+            s_gvk_sun_split.create(&b_gvk_sun_split, "r2" DELIMITER "gvk_sun_split");
         }
 
         // First-person self-shadow. The map is its own, tight one instead of a slot in the sun

@@ -346,7 +346,7 @@ const wchar_t* const* CompileArguments(uint32_t& count);
 // Loads dxcompiler.dll from `folder` (null: the executable's folder) once per process. Compile calls it with null
 // when nothing is loaded yet. False with `reason` when the library or its entry point is missing.
 bool LoadCompiler(const wchar_t* folder, std::string& reason);
-// "1.9.0.5402"-style version of the loaded compiler, "" without one.
+// "1.10.2611.19"-style version of the loaded compiler, "" without one.
 const char* CompilerVersion();
 // Thread-safe; one DXC instance per thread. False with the compiler's messages on failure.
 bool Compile(const CompileRequest& request, CompileResult& result);

@@ -98,9 +98,8 @@ public:
     u32 dummy1; // Padding to avoid warning
     u32 dummy2; // Padding to avoid warning
 private:
-    // Render-targets
-    gvk::RenderTargetView* pRT[4];
-    gvk::DepthStencilView* pZB;
+    // The pass of the draws that follow: four colour targets, the depth and the rate.
+    gvk::PassDesc m_pass;
     gvk::DepthStencilView* depth_dimensions_zb{};
     u32 depth_dimensions_width{};
     u32 depth_dimensions_height{};
@@ -466,6 +465,8 @@ public:
     // The shading rate of the draws that follow: a gvk::ShadingRate, the image combiner and the
     // rate image (null = none). Cached per context, forgotten by Invalidate.
     void set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image);
+    // Ends the context's pass now, so that its targets can be read before the next draw begins it again.
+    IC void end_pass();
     // The rate set last; false while none is known.
     bool get_ShadingRate(u8& base, u8& combiner, gvk::Texture2D*& image) const
     {
@@ -477,12 +478,15 @@ public:
     // A mesh-shader dispatch with the bound mesh (VS slot), amplification (GS slot) and pixel
     // shaders; false = the layer refused the pipeline and the caller draws its vertex path.
     bool RenderMesh(u32 x, u32 y, u32 z);
+    // The same with the group counts read from `args` at `offset` (three words).
+    bool RenderMeshIndirect(gvk::Buffer* args, u32 offset);
 
     ICF void submit()
     {
         VERIFY(context_id != CHW::IMM_CTX_ID);
         gvk::CommandList* pCommandList{ nullptr };
         CHK_DX(HW.get_context(context_id)->FinishCommandList(false, &pCommandList));
+        forget_pass();
         HW.get_context(CHW::IMM_CTX_ID)->ExecuteCommandList(pCommandList, false);
         _RELEASE(pCommandList);
     }
@@ -493,6 +497,7 @@ public:
         VERIFY(context_id != CHW::IMM_CTX_ID);
         gvk::CommandList* list{ nullptr };
         CHK_DX(HW.get_context(context_id)->FinishCommandList(false, &list));
+        forget_pass();
         return list;
     }
 
@@ -569,6 +574,17 @@ private:
     // the caller must not issue the draw (a null layout is not a legal draw state)
     bool ApplyVertexLayout();
     void ApplyRTandZB();
+    // Hands the pass to the context; its load operations apply to that begin only.
+    IC void begin_pass();
+    // The context ended the pass with its command list: the next pass is said anew.
+    void forget_pass()
+    {
+        m_pass = {};
+        m_pass.colorCount = 4;
+        m_passOpen = false;
+        m_bChangedRTorZB = false;
+        m_shadingRateValid = false;
+    }
     void ApplyPrimitieTopology(gvk::PrimitiveTopology Topology);
     bool UpdateConstantBuffers(ref_cbuffer current[MaxCBuffers], u32& currentCount,
         const R_constant_table::cb_stage_binding& desired, u32& uiMin, u32& uiMax);
@@ -590,7 +606,10 @@ private:
     void rebind_annotation();
     gvk::UserDefinedAnnotation* pAnnotation{ nullptr };
 
+    // The pass differs from the one the context has.
     bool m_bChangedRTorZB;
+    // The context may hold a pass of this backend: a change of a target ends it, so a former target can be read.
+    bool m_passOpen{};
 
 public:
     CStateManager StateManager;

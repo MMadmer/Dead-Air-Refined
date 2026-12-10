@@ -79,8 +79,8 @@ bool da_rt_reflection_requests(CBackend& cmd_list, CRenderTarget& target, DaRtTa
         return false;
 
     PIX_EVENT(DA_rt_reflection_requests);
-    cmd_list.ClearRT(rt.refl_req, {});
     target.u_setrt(cmd_list, rt.refl_req, nullptr, nullptr, target.rt_MSAADepth);
+    cmd_list.ClearRT(rt.refl_req, {});
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(FALSE);
     cmd_list.set_ColorWriteEnable();

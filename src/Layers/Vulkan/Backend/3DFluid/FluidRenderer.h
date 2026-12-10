@@ -38,6 +38,7 @@ private:
         RS_CompRayData_Back = 0,
         RS_CompRayData_Front,
         RS_QuadDownSampleRayDataTexture,
+        RS_QuadClear, // zero inside the scissor rectangle (PERF_DESIGN.md F1)
 
         RS_QuadEdgeDetect,
         RS_QuadRaycastFog,
@@ -76,6 +77,7 @@ private:
 
     void DrawScreenQuad();
     void DrawBox();
+    bool ComputeScreenRects(const CFluidData& FluidData);
 
     void CalculateLighting(const CFluidData& FluidData, FogLighting& LightData);
     void SetDaFireConstants(const CFluidData::DaFireParams& p, const FogLighting& light);
@@ -97,6 +99,12 @@ private:
     static LPCSTR m_pResourceRTNames[RRT_NumRT];
 
     ref_selement m_RendererTechnique[RS_NumShaders];
+
+    // The volume's box on the screen (PERF_DESIGN.md F1): its rectangle on the full-size targets, its
+    // rectangle on the small ones and the full-size rectangle the small passes read; valid while
+    // m_bScissor is set during Draw.
+    bool m_bScissor{};
+    Irect m_rcFull{}, m_rcSmall{}, m_rcClear{};
 
     ref_texture m_JitterTexture;
     ref_texture m_HHGGTexture;

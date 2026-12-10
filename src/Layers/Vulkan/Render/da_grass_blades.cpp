@@ -2819,7 +2819,7 @@ void da_grass_generate(CBackend& cmd)
         return;
     g.generated_frame = Device.dwFrame;
     gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const bool occlusion = (ps_r__grass_occlusion & 2) && g.group_count && da_hzb_build(cmd);
+    const bool occlusion = (ps_r__grass_occlusion & 2) && g.group_count && da_hzb_build_stage(cmd);
     const UINT zero[4]{};
     ctx->ClearUnorderedAccessViewUint(g.counts_b.uav, zero);
     gvk::UavBarrier(ctx, nullptr);

@@ -1132,6 +1132,204 @@ void emit_thinned(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float 
     thinned_runs(n, share, keep, [&](u32 a, u32 c, float k) { emit(P, p, d, rec, first + a, c, k, lo, hi, flags); });
 }
 
+namespace
+{
+// The bins' edges in 64ths of a list: fine where the smallest prefixes end.
+constexpr u32 kOnEdge64[kOnBins + 1] = {0, 1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64};
+// (A list under half a chunk is never thinned to a prefix worth a map.)
+constexpr u32 kOnMin = 32;
+constexpr u32 kOnKinds[3] = {kKindLeaf, kKindCluster, kKindBlob};
+
+float on_look(const u8 (&row)[kOnKnots], float v)
+{
+    const float x = std::clamp(v, 0.f, 1.f) * float(kOnKnots - 1);
+    const u32 j = std::min(u32(x), kOnKnots - 2);
+    return (float(row[j]) + (float(row[j + 1]) - float(row[j])) * (x - float(j))) * (1.f / 255.f);
+}
+} // namespace
+
+void build_on_tables(Population& P, const xr_vector<u32>& elems)
+{
+    // (A tree's element carries its orders in the top bytes of two words, a shrub's in one: r3\da_shrub_common.h.)
+    const bool wide = P.index == kPopTrees;
+    constexpr size_t words = kRec / 4;
+    P.on_tables.clear();
+    P.on_index.assign(P.templates.size() * 3, ~0u);
+    for (u32 t = 0; t < P.templates.size(); ++t)
+    {
+        const Template& T = P.templates[t];
+        for (u32 s = 0; s < 3; ++s)
+        {
+            const u32 first = T.first[kOnKinds[s]], n = T.count[kOnKinds[s]];
+            if (n < kOnMin || (size_t(first) + n) * words > elems.size())
+                continue;
+            OnTable tab;
+            for (u32 b = 0; b <= kOnBins; ++b)
+                tab.edge[b] = u32((u64(n) * kOnEdge64[b] + 32) / 64);
+            for (u32 b = 0; b < kOnBins; ++b)
+            {
+                const u32 e0 = tab.edge[b], e1 = tab.edge[b + 1];
+                if (e1 <= e0)
+                    continue;
+                u32 ha[256]{}, hb[256]{};
+                for (u32 e = e0; e < e1; ++e)
+                {
+                    const u32* w = &elems[(size_t(first) + e) * words];
+                    ++ha[wide ? w[3] >> 24 : (w[3] >> 16) & 0xFFu];
+                    ++hb[wide ? w[4] >> 24 : w[3] >> 24];
+                }
+                const float inv = 255.f / float(e1 - e0);
+                for (u32 j = 0; j < kOnKnots; ++j)
+                {
+                    const float v = float(j) / float(kOnKnots - 1);
+                    float out = 0.f, stay = 0.f;
+                    for (u32 q = 0; q < 256; ++q)
+                    {
+                        const float x = float(q) * (1.f / 255.f);
+                        // (A leaf is out under its rank and stays over its fall order; a part's leaves spread a
+                        // quarter round its own.)
+                        if (s == 0)
+                        {
+                            out += x < v ? float(ha[q]) : 0.f;
+                            stay += x > v ? float(hb[q]) : 0.f;
+                        }
+                        else
+                        {
+                            out += float(ha[q]) * std::clamp((v - x + 0.25f) * 2.f, 0.f, 1.f);
+                            stay += float(hb[q]) * std::clamp((x - v + 0.25f) * 2.f, 0.f, 1.f);
+                        }
+                    }
+                    tab.out[b][j] = u8(std::min(std::ceil(out * inv), 255.f));
+                    tab.stay[b][j] = u8(std::min(std::ceil(stay * inv), 255.f));
+                }
+            }
+            P.on_index[t * 3 + s] = u32(P.on_tables.size());
+            P.on_tables.push_back(tab);
+        }
+    }
+}
+
+u32 OnMap::at(u32 k) const
+{
+    if (k < n)
+    {
+        const float x = float(k);
+        for (u32 b = 0; b < kOnBins; ++b)
+        {
+            if (x < cum[b + 1])
+                return edge[b] + u32(float(edge[b + 1] - edge[b]) * std::max(x - cum[b], 0.f) / (cum[b + 1] - cum[b]));
+        }
+    }
+    // (Past the last element on: the end of the last bin that holds one.)
+    for (u32 b = kOnBins; b-- > 0;)
+    {
+        if (cum[b + 1] > cum[b])
+            return edge[b + 1];
+    }
+    return edge[0];
+}
+
+Foliage::Foliage(const Population& P, const Instance& I)
+    : Foliage(P, I.tmpl, I.species, I.dead, I.red, I.youth, float(I.lead) * (1.f / 255.f), float(I.pheno) * (1.f / 127.f))
+{}
+
+Foliage::Foliage(const Population& P, u32 tmpl, u32 species, bool dead, bool red, float youth, float lead, float pheno) : P(P), tmpl(tmpl)
+{
+    const bool tree = P.index == kPopTrees;
+    // (A dead plant draws no foliage, a Red Forest pine all of it; QA r__veg_soft without bit 8: the lists' own first
+    // elements.)
+    if (!(ps_r__veg_soft & 8) || dead || (tree && red) || species >= kSpecies)
+        return;
+    const Fvector4* S = &g.tables[kTabSeas + species * kSeasF4];
+    out = S[0].x;
+    fall = S[0].w;
+    // (A young tree's spring lead: shrub_seas_lead.)
+    if (lead > 0.f)
+    {
+        out += (S[3].w - out) * lead;
+        fall += (S[5].w - fall) * lead;
+    }
+    // Every leaf out and none down: the lists as they are.
+    if (out > 0.975f && fall < 0.025f)
+        return;
+    const Fvector4* R = &g.tables[species * kProfF4];
+    early = pheno * R[7].x * (1.f / 120.f);
+    marc = tree ? R[18].x * (0.08f + 0.92f * std::clamp(youth, 0.f, 1.f)) : 0.f;
+    whole = false;
+}
+
+const OnMap* Foliage::of(u32 kind)
+{
+    const u32 s = kind == kKindLeaf ? 0u : (kind == kKindCluster ? 1u : (kind == kKindBlob ? 2u : 3u));
+    if (whole || s > 2)
+        return nullptr;
+    if (made[s])
+        return made[s] == 1 ? &maps[s] : nullptr;
+    const u32 slot = tmpl * 3 + s < P.on_index.size() ? P.on_index[tmpl * 3 + s] : ~0u;
+    if (slot == ~0u)
+    {
+        made[s] = 2;
+        return nullptr;
+    }
+    const OnTable& T = P.on_tables[slot];
+    OnMap& M = maps[s];
+    M.edge = T.edge;
+    const bool winter = out < 0.02f;
+    float cum = 0.f;
+    for (u32 b = 0; b < kOnBins; ++b)
+    {
+        M.cum[b] = cum;
+        float on;
+        if (s == 0)
+        {
+            // A leaf: out under its rank and staying over its fall order, the orders held inside the keys' ends; a
+            // tree's last leaves to fall hang on withered from their fall through the winter.
+            const float o = out > 0.975f ? 1.f : (out <= 0.025f ? 0.f : on_look(T.out[b], out + early));
+            const float st = fall < 0.025f ? 1.f : (fall >= 0.975f ? 0.f : on_look(T.stay[b], fall + early * 0.5f));
+            const float m = marc > 0.f ? on_look(T.stay[b], 1.f - marc) : 0.f;
+            on = winter ? m : o * st + std::max(m - st, 0.f);
+        }
+        else
+        {
+            // A part: the share of its leaves on (shrub_mass_frame's on_share).
+            const float r = on_look(T.stay[b], fall + early * 0.5f);
+            const float o = out < 0.025f ? 0.f : on_look(T.out[b], out + early);
+            const float st = fall > 0.975f ? 0.f : r;
+            const float kept = marc * (winter ? 1.f : (fall > 0.01f ? 1.f - r : 0.f));
+            on = std::max(o * st, kept);
+        }
+        cum += on * float(T.edge[b + 1] - T.edge[b]);
+    }
+    M.cum[kOnBins] = cum;
+    M.n = u32(cum + 0.5f);
+    made[s] = 1;
+    return &M;
+}
+
+void thinned_runs(const OnMap* on, u32 n, float share, float keep, const std::function<void(u32 first, u32 count, float keep)>& run)
+{
+    if (!on)
+    {
+        thinned_runs(n, share, keep, run);
+        return;
+    }
+    thinned_runs(on->n, share, keep, [&](u32 a, u32 c, float k) {
+        const u32 i0 = on->at(a), i1 = on->at(a + c);
+        if (i1 > i0)
+            run(i0, i1 - i0, k);
+    });
+}
+
+void emit_foliage(Population& P, Foliage& fo, u32 p, u32 d, u32 rec, const Template& T, u32 kind, float share, float keep, float lo, float hi,
+    u32 flags)
+{
+    if (hi <= lo)
+        return;
+    // (Unthinned: the whole list, each element by its own orders.)
+    thinned_runs(share < 1.f ? fo.of(kind) : nullptr, T.count[kind], share, keep,
+        [&](u32 a, u32 c, float k) { emit(P, p, d, rec, T.first[kind] + a, c, k, lo, hi, flags); });
+}
+
 // The population a phase of the cut culls (the trees' near and far phases, the shrubs').
 u32 cut_owner(u32 phase) { return phase == kCutShrubs ? kPopShrubs : kPopTrees; }
 

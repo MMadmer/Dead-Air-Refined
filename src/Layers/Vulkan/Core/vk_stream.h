@@ -246,7 +246,8 @@ public:
     HRESULT GetData(gvk::Asynchronous* async, void* data, UINT size, UINT flags) override;
     void GSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;
     void GSSetSamplers(UINT start, UINT num, gvk::SamplerState* const* samplers) override;
-    void OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* rtvs, gvk::DepthStencilView* dsv) override;
+    void BeginPass(const gvk::PassDesc& desc) override;
+    void EndPass() override;
     void OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT sampleMask) override;
     void OMSetDepthStencilState(gvk::DepthStencilState* state, UINT stencilRef) override;
     void Dispatch(UINT x, UINT y, UINT z) override;
@@ -259,10 +260,10 @@ public:
     void CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
     void UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box* box, const void* data,
         UINT rowPitch, UINT depthPitch) override;
-    void ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
+    void ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4]) override;
     void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* uav, const UINT values[4]) override;
     void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* uav, const FLOAT values[4]) override;
-    void ClearDepthStencilView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
+    void ClearView(gvk::DepthStencilView* dsv, UINT flags, FLOAT depth, UINT8 stencil) override;
     void ResolveSubresource(gvk::Resource* dst, UINT dstSub, gvk::Resource* src, UINT srcSub, gvk::Format format) override;
     void ExecuteCommandList(gvk::CommandList* list, BOOL restoreState) override;
     void HSSetShaderResources(UINT start, UINT num, gvk::ShaderResourceView* const* views) override;

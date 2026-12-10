@@ -126,14 +126,14 @@ DaVrsTargets* da_vrs_state()
 }
 
 // Neither the depth nor the frame may stay bound for output while a compute pass reads it. The
-// backend's cache records the unbinding, the context gets it now (a pending change would only
+// backend's cache records the unbinding, the context's pass ends now (a pending change would only
 // reach it at the next draw).
 void da_vrs_unbind_targets(CBackend& cmd_list)
 {
     for (u32 i = 0; i < 4; ++i)
         cmd_list.set_RT(nullptr, i);
     cmd_list.set_ZB(nullptr);
-    HW.get_context(cmd_list.context_id)->OMSetRenderTargets(0, nullptr, nullptr);
+    cmd_list.end_pass();
 }
 
 void da_vrs_point_alias(DaVrsTargets& s, gvk::Texture2D* surface)

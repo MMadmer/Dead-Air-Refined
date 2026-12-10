@@ -4,6 +4,7 @@
 #include "FluidManager.h"
 #include "FluidRenderer.h"
 
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace
@@ -405,6 +406,10 @@ void CBlender_fluid_raydata::Compile(CBlender_Compile& C)
         C.r_Pass("fluid_raycast_quad", "null", "fluid_raydatacopy_quad", false, FALSE, FALSE, FALSE);
         C.r_CullMode(gvk::LEGACY_CULL_CCW); //	Back
         break;
+    case 3: // QuadClear: the ray data cleared inside the box's rectangle (PERF_DESIGN.md F1)
+        C.r_Pass("fluid_raycast_quad", "null", "dumb", false, FALSE, FALSE, FALSE);
+        C.r_CullMode(gvk::LEGACY_CULL_NONE);
+        break;
     }
 
     // C.PassSET_ZB(FALSE,FALSE);
@@ -414,6 +419,19 @@ void CBlender_fluid_raydata::Compile(CBlender_Compile& C)
     SetupTextures(C);
 
     //	Constants must be bound before r_End()
+    C.r_End();
+}
+
+void CBlender_fluid_compute::Compile(CBlender_Compile& C)
+{
+    IBlender::Compile(C);
+    if (C.iElement > 0)
+        return;
+
+    C.r_ComputePass(m_kernel);
+    BindConstants(C);
+    SetupSamplers(C);
+    SetupTextures(C);
     C.r_End();
 }
 

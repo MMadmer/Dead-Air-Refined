@@ -579,8 +579,9 @@ float ps_r__autolod_scale = 1.f;
 int ps_r__shrubs_cut = 1;
 // QA: the vegetation's soft switches (bits, all on by default; off: the hard switch, an A/B) - 1 the thinned prefixes'
 // soft ends (da_veg.cpp emit_thinned), 2 the crowns' wood prefixes' (da_veg_internal.h wood_runs), 4 the trees' stock
-// wood morphs (the ring levels and the patches' tessellation, da_trees.cpp).
-int ps_r__veg_soft = 7;
+// wood morphs (the ring levels and the patches' tessellation, da_trees.cpp), 8 the thinned prefixes taken from the
+// foliage on now (da_veg.cpp Foliage; off: the lists' own first elements).
+int ps_r__veg_soft = 15;
 // QA: the plants with more elements to bend than axes bent once an axis (da_veg.cpp choose_axis_bends); 0 for an A/B.
 int ps_r__veg_axis_bends = 1;
 // QA: the wood's bark in false colour (TREES.md; da_shrub_wood.ps, its main's last block and shrub_dbg_*): 1 what draws
@@ -2448,7 +2449,7 @@ void xrRender_initconsole()
         extern int ps_r__veg_mt;
         CMD4(CCC_RuntimeInteger, "r__veg_mt", &ps_r__veg_mt, 0, 1);
     }
-    CMD4(CCC_RuntimeInteger, "r__veg_soft", &ps_r__veg_soft, 0, 7);
+    CMD4(CCC_RuntimeInteger, "r__veg_soft", &ps_r__veg_soft, 0, 15);
     CMD4(CCC_RuntimeInteger, "r__veg_axis_bends", &ps_r__veg_axis_bends, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__dbg_wood", &ps_r__dbg_wood, 0, 6);
     CMD4(CCC_RuntimeFloat, "r__trees_lod_scale", &ps_r__trees_lod_scale, 0.05f, 20.f);

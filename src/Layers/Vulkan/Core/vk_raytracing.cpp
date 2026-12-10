@@ -27,7 +27,7 @@ Context* OutsideRendering(Context* c)
     if (!c || c->IsDeferred() || c->device()->lost || !c->Cmd())
         return nullptr;
     c->EndRendering();
-    c->FlushPendingClears(nullptr);
+    c->FlushPassLoads();
     c->FlushBarriers();
     return c;
 }

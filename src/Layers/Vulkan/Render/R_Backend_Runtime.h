@@ -84,12 +84,12 @@ IC gvk::RenderTargetView* CBackend::get_RT(u32 ID)
 {
     VERIFY((ID >= 0) && (ID < 4));
 
-    return pRT[ID];
+    return m_pass.color[ID].view;
 }
 
 IC gvk::DepthStencilView* CBackend::get_ZB()
 {
-    return pZB;
+    return m_pass.depth.view;
 }
 ICF void CBackend::set_States(SState* _state)
 {

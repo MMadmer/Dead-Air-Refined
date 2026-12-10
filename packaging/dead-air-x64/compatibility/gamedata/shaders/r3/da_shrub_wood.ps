@@ -467,8 +467,14 @@ void	shrub_end_grain	(p_shrub_wood I, float3 n, float3 dpx, float3 dpy, float3 t
 	}
 }
 
+// SHRUB_WOOD_SOLID (da_shrub_wood_solid.ps): the draw's elements are whole, none widened to the floor - no cut, and
+// with no discard in the shader the depth test stands before it.
+#ifdef SHRUB_WOOD_SOLID
+[earlydepthstencil]
+#endif
 f_deffer	main	(p_shrub_wood I)
 {
+#ifndef SHRUB_WOOD_SOLID
 	// A widened twig: the square root of its true width over the floor's (the vertex shader stood its axis by the same
 	// share: the two make the ratio).
 	[branch] if (I.misc.w < 0.999f)
@@ -476,6 +482,7 @@ f_deffer	main	(p_shrub_wood I)
 		const float2 q = I.hpos.xy + float2(29.0f, 7.0f) + 7.13f * (da_shrub_time.z > 0.5f ? da_shrub_fwd.w : 0.0f);
 		clip(sqrt(saturate(I.misc.w)) - frac(52.9829189f * frac(dot(q, float2(0.06711056f, 0.00583715f)))) - 1e-3f);
 	}
+#endif
 	const float twig = I.misc.y;
 	const float young_k = I.bark2.x;
 	// The young growth keeps the species' share of the bark's relief and detail; the old wood all of it.

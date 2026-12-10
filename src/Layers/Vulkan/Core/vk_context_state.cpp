@@ -684,6 +684,9 @@ void Context::ReleaseBindings()
     shadingRateImage = false;
     rateCombiner = 0;
     Assign(rateImage, static_cast<gvk::Resource*>(nullptr));
+    Assign(begunRate.image, static_cast<gvk::Resource*>(nullptr));
+    begunRate = gvk::PassRate{};
+    pass = PassOps{};
     uavOverlap = 0;
     m_targetsDirty = true;
 }
@@ -731,28 +734,11 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         m_targetsDirty = false;
     }
 
-    // ---- clears of views that are not this rendering's attachments run first ----
-    if (!pendingClears.empty())
-    {
-        bool foreign = false;
-        for (const PendingClear& pc : pendingClears)
-        {
-
-            const View* v = pc.view;
-            bool isTarget = v == (dsv ? AsView(dsv) : nullptr);
-            for (u32 i = 0; i < numRTVs && !isTarget; ++i)
-                isTarget = rtvs[i] && AsView(rtvs[i]) == v;
-            foreign |= !isTarget;
-        }
-        if (foreign || m_rendering)
-        {
-            // Inside a rendering the attachment clears become vkCmdClearAttachments (FlushPendingClears
-            // knows); outside, everything is cleared now except what the next rendering folds in.
-            if (foreign)
-                EndRendering();
-            FlushPendingClears(nullptr);
-        }
-    }
+    // ---- a rendering of the pass's attachments that goes on clears them in place ----
+    if (keptCount)
+        FlushKeptClears();
+    if (m_rendering && pass.LoadsPending())
+        FlushPassLoads();
 
     // ---- requirements of everything the draw reads and writes ----
     if (applied.hazardsDirty || !m_rendering)
@@ -1110,7 +1096,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         applied.patchPoints = patchPoints;
         applied.topologyDirty = false;
     }
-    if (applied.rateDirty && dev->caps.shadingRate)
+    if (dev->caps.shadingRate)
     {
         // Direct3D 12 rate values: log2(width) << 2 | log2(height), the same encoding as a rate image.
         VkExtent2D size{1u << ((shadingRate >> 2) & 3), 1u << (shadingRate & 3)};
@@ -1130,9 +1116,16 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
                 !dev->shadingRateProperties.fragmentShadingRateNonTrivialCombinerOps)
                 image = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_REPLACE_KHR;
         }
-        const VkFragmentShadingRateCombinerOpKHR ops[2] = {VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR, image};
-        g_vk.vkCmdSetFragmentShadingRateKHR(m_cmd, &size, ops);
-        applied.rateDirty = false;
+        // Set again only when it differs: passes that end and begin with one rate leave it as it is.
+        if (applied.rateDirty || size.width != applied.rateSize.width || size.height != applied.rateSize.height ||
+            image != applied.rateImageOp)
+        {
+            const VkFragmentShadingRateCombinerOpKHR ops[2] = {VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR, image};
+            g_vk.vkCmdSetFragmentShadingRateKHR(m_cmd, &size, ops);
+            applied.rateSize = size;
+            applied.rateImageOp = image;
+            applied.rateDirty = false;
+        }
     }
 
     // ---- vertex input ----
@@ -1340,8 +1333,7 @@ bool Context::PrepareDispatch()
         return false;
     Device* dev = m_device;
     EndRendering();
-    if (!pendingClears.empty())
-        FlushPendingClears(nullptr);
+    FlushPassLoads();
 
     if (applied.computeHazardsDirty)
     {
@@ -1541,6 +1533,20 @@ void Context::IndirectCount(bool indexed, gvk::Buffer* args, UINT offset, UINT m
         g_vk.vkCmdDrawIndexedIndirect(m_cmd, buffer, at, maxCount, stride);
     else
         g_vk.vkCmdDrawIndirect(m_cmd, buffer, at, maxCount, stride);
+}
+
+bool Context::MeshIndirect(gvk::Buffer* args, UINT offset)
+{
+    VkBuffer buffer;
+    VkDeviceSize at;
+    // (Nothing to draw from is no refusal of the pipeline.)
+    if (!Cmd() || !ArgumentBuffer(*this, args, offset, sizeof(VkDrawMeshTasksIndirectCommandEXT), buffer, at))
+        return true;
+    applied.hazardsDirty = true;
+    if (!PrepareDraw(false, true))
+        return false;
+    g_vk.vkCmdDrawMeshTasksIndirectEXT(m_cmd, buffer, at, 1, sizeof(VkDrawMeshTasksIndirectCommandEXT));
+    return true;
 }
 
 // ================================================================================================
@@ -1866,18 +1872,129 @@ void BindTargets(Context& c, UINT num, gvk::RenderTargetView* const* newRtvs, gv
 }
 } // namespace
 
-void Context::OMSetRenderTargets(UINT num, gvk::RenderTargetView* const* newRtvs, gvk::DepthStencilView* newDsv)
+void Context::BeginPass(const gvk::PassDesc& desc)
 {
+    const u32 count = (std::min)(u32(desc.colorCount), kMaxRTVs);
+    gvk::RenderTargetView* views[kMaxRTVs]{};
+    for (u32 i = 0; i < count; ++i)
+        views[i] = desc.color[i].view;
+    // The clears the pass before left without a rendering are this pass's first loads where it names their views;
+    // the rest are carried out before its attachments go.
+    if (m_rendering && !m_targetsDirty)
+        FlushPassLoads();
+    else
+        KeepPassLoads();
+    pass = PassOps{};
     bool changed = false;
-    BindTargets(*this, num, newRtvs, newDsv, changed);
-    if (!changed)
-        return;
-    m_targetsDirty = true;
-    applied.pipelineDirty = true;
-    applied.hazardsDirty = true;
-    applied.depthDirty = true;     // depth test follows whether a DSV is bound
-    applied.blendDirty = true;     // attachment count
-    applied.multisampleDirty = true;
+    BindTargets(*this, count, views, desc.depth.view, changed);
+    TakeKeptClears();
+    if (changed)
+    {
+        m_targetsDirty = true;
+        applied.pipelineDirty = true;
+        applied.hazardsDirty = true;
+        applied.depthDirty = true;     // depth test follows whether a DSV is bound
+        applied.blendDirty = true;     // attachment count
+        applied.multisampleDirty = true;
+    }
+    SetPassRate(desc.rate);
+    for (u32 i = 0; i < count; ++i)
+    {
+        const gvk::PassColor& c = desc.color[i];
+        if (!c.view)
+            continue;
+        if (c.load == gvk::LoadOp::Clear)
+        {
+            View* v = AsView(c.view);
+            const VkFormat format = v->viewInfo.format ? v->viewInfo.format : v->resource->imageInfo.format;
+            pass.colorClear |= 1u << i;
+            pass.color[i].color = ColorValue(format, c.clear);
+        }
+        else if (c.load == gvk::LoadOp::Discard)
+        {
+            pass.colorClear &= ~(1u << i);
+            pass.colorDiscard |= 1u << i;
+        }
+        if (c.store == gvk::StoreOp::Discard)
+            pass.colorDontStore |= 1u << i;
+    }
+    if (const gvk::PassDepth& d = desc.depth; d.view)
+    {
+        const VkImageAspectFlags aspects = AsView(d.view)->resource->aspect;
+        const auto plane = [&](VkImageAspectFlagBits bit, gvk::LoadOp load, gvk::StoreOp store) {
+            if (!(aspects & bit))
+                return;
+            if (load == gvk::LoadOp::Clear)
+            {
+                pass.depthClear |= bit;
+                if (bit == VK_IMAGE_ASPECT_DEPTH_BIT)
+                    pass.depth.depthStencil.depth = std::clamp(d.clearDepth, 0.f, 1.f);
+                else
+                    pass.depth.depthStencil.stencil = d.clearStencil;
+            }
+            else if (load == gvk::LoadOp::Discard)
+            {
+                pass.depthClear &= ~VkImageAspectFlags(bit);
+                pass.depthDiscard |= bit;
+            }
+            if (store == gvk::StoreOp::Discard)
+                pass.depthDontStore |= bit;
+        };
+        plane(VK_IMAGE_ASPECT_DEPTH_BIT, d.depthLoad, d.depthStore);
+        plane(VK_IMAGE_ASPECT_STENCIL_BIT, d.stencilLoad, d.stencilStore);
+    }
+    // Attachments a rendering still open renders to: their clears go into it now.
+    if (m_rendering && !m_targetsDirty)
+        FlushPassLoads();
+}
+
+void Context::EndPass()
+{
+    // A clear no rendering took waits for the pass that names its view next.
+    if (m_rendering && !m_targetsDirty)
+        FlushPassLoads();
+    else
+        KeepPassLoads();
+    pass = PassOps{};
+    bool changed = false;
+    BindTargets(*this, 0, nullptr, nullptr, changed);
+    if (changed)
+    {
+        m_targetsDirty = true;
+        applied.pipelineDirty = true;
+        applied.hazardsDirty = true;
+        applied.depthDirty = true;
+        applied.blendDirty = true;
+        applied.multisampleDirty = true;
+    }
+    // Nothing of the rate outlives its pass; the command buffer's rate is set again only when a draw needs another.
+    shadingRate = 0;
+    rateCombiner = 0;
+    shadingRateImage = false;
+    if (Assign(rateImage, static_cast<gvk::Resource*>(nullptr)))
+        m_targetsDirty = true;
+}
+
+void Context::SetPassRate(const gvk::PassRate& in)
+{
+    const gvk::PassRate rate = m_device->caps.shadingRate ? in : gvk::PassRate{};
+    gvk::Resource* image = rate.combiner != 0 ? rate.image : nullptr;
+    if (begunRate.base != rate.base || begunRate.combiner != rate.combiner)
+        applied.rateDirty = true;
+    if (Assign(begunRate.image, image))
+    {
+        // The rate image is an attachment of the rendering: a new one begins a new rendering.
+        applied.rateDirty = true;
+        applied.pipelineDirty = true;
+        applied.hazardsDirty = true;
+    }
+    begunRate.base = rate.base;
+    begunRate.combiner = rate.combiner;
+    shadingRate = rate.base;
+    rateCombiner = rate.combiner;
+    shadingRateImage = image != nullptr;
+    if (Assign(rateImage, image))
+        m_targetsDirty = true;
 }
 
 void Context::OMSetBlendState(gvk::BlendState* state, const FLOAT factor[4], UINT mask)
@@ -1914,12 +2031,6 @@ void Context::OMSetDepthStencilState(gvk::DepthStencilState* state, UINT ref)
         stencilRef = ref;
         applied.stencilRefDirty = true;
     }
-}
-
-void Context::OMGetRenderTargets(UINT num, gvk::RenderTargetView** outRtvs, gvk::DepthStencilView** outDsv)
-{
-    GetRange(rtvs, kMaxRTVs, 0, num, outRtvs);
-    GetInterface(dsv, outDsv);
 }
 
 void Context::OMGetBlendState(gvk::BlendState** state, FLOAT factor[4], UINT* mask)
@@ -1959,7 +2070,19 @@ void Context::SaveSection(UINT srvs, UINT uavs)
     CSGetUnorderedAccessViews(0, s.uavCount, s.uavs.data());
     CSGetConstantBuffers(0, 1, &s.constants);
     CSGetSamplers(0, UINT(s.samplers.size()), s.samplers.data());
-    OMGetRenderTargets(kMaxRTVs, s.rtvs.data(), &s.dsv);
+    for (u32 i = 0; i < kMaxRTVs; ++i)
+    {
+        s.rtvs[i] = rtvs[i];
+        if (s.rtvs[i])
+            s.rtvs[i]->AddRef();
+    }
+    s.rtvCount = numRTVs;
+    s.dsv = dsv;
+    if (s.dsv)
+        s.dsv->AddRef();
+    s.rate = {rateImage, shadingRate, rateCombiner};
+    if (s.rate.image)
+        s.rate.image->AddRef();
 }
 
 void Context::RestoreSection()
@@ -1974,7 +2097,19 @@ void Context::RestoreSection()
     CSSetConstantBuffers(0, 1, &s.constants);
     CSSetSamplers(0, UINT(s.samplers.size()), s.samplers.data());
     CSSetShader(s.shader, nullptr, 0);
-    OMSetRenderTargets(kMaxRTVs, s.rtvs.data(), s.dsv);
+    // The pass the section interrupted goes on with its attachments and its rate.
+    bool changed = false;
+    BindTargets(*this, s.rtvCount, s.rtvs.data(), s.dsv, changed);
+    if (changed)
+    {
+        m_targetsDirty = true;
+        applied.pipelineDirty = true;
+        applied.hazardsDirty = true;
+        applied.depthDirty = true;
+        applied.blendDirty = true;
+        applied.multisampleDirty = true;
+    }
+    SetPassRate(s.rate);
     const auto release = [](auto* object) {
         if (object)
             object->Release();
@@ -1982,6 +2117,7 @@ void Context::RestoreSection()
     release(s.shader);
     release(s.constants);
     release(s.dsv);
+    release(s.rate.image);
     for (auto* view : s.srvs)
         release(view);
     for (auto* view : s.uavs)

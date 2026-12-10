@@ -56,6 +56,8 @@ uniform float4	da_shrub_draw;	// x vertices per element, y kind, z draw (da_veg_
 uniform float4	da_shrub_chunk0;	// x the draw's first chunk (a cut draw's first word), y the wood's QA view (r__dbg_wood,
 								// 0 off), z 1: a draw of the trees' GPU cut, w 1: QA, the patches without their runs
 								// (r__dbg_trees 32768)
+uniform float4	da_shrub_class;	// x: the wood's elements the draw takes (Vulkan, da_veg.cpp draw_range) - 0 every one, 1 the
+								// whole ones alone (none of their rings under the pixel floor), 2 the rest alone
 uniform float4	da_shrub_cam;	// xyz camera (world), w metres of a render pixel per metre of view depth
 uniform float4	da_shrub_fwd;	// xyz camera forward, w frame & 63
 uniform float4	da_shrub_time;	// x time, y previous time, z 1 = motion vectors, w shadow texel (m) of a cascade pass
@@ -185,6 +187,11 @@ float	shrub_fruit_keep	(uint sp, uint seed)
 #define SHRUB_LEAF_SPRAY	3u
 // The leaves a near spray stands as (da_shrubs.cpp kSprayLeaves).
 #define SHRUB_SPRAY_LEAVES	6u
+// The leaves a mesh group of the triangle leaves' draws stands as (da_shrub_leaf.ms; da_veg_internal.h mesh_group); it
+// divides both chunks' leaves (64 and 384). Measured on the reference view (the trees' draws, ms): 16 leaves 4.44, 32
+// leaves 4.12, 64 leaves 5.47 - a group has a cost of its own, and past some 12 KB of output a group the driver slows
+// down (64 leaves without the view position, 15 KB: 4.78).
+#define SHRUB_LEAF_GROUP	32
 
 // A leaf's flags (the leaf shaders' tex.w): its kind (SHRUB_LEAF_*), 8 if mirrored, 16 x its bite (0..15).
 float	shrub_leaf_flags	(uint kind, float mirror, float hash)
@@ -830,6 +837,80 @@ void	shrub_bend	(inout float3 q, inout float3 n, inout float3 t, uint slot, uint
 	q = shrub_qrot(Q, q) + T;
 	n = shrub_qrot(Q, n);
 	t = shrub_qrot(Q, t);
+}
+
+// The same bend in two steps, for several points of one element (a leaf's corners): its record's loads and its own
+// turn once, then the points.
+struct shrub_bend_rec
+{
+	uint	mode;		// 0 none, 1 the frame's record, 2 the chain walked a point
+	bool	turn;		// the element's own turn about its axis
+	float3	base, k;
+	float	sn, cs;
+	float4	Q;
+	float3	T;
+};
+
+shrub_bend_rec	shrub_bend_of	(uint slot, uint axis, float s, shrub_inst I, bool prev)
+{
+	shrub_bend_rec B = (shrub_bend_rec)0;
+	[branch] if (slot == SHRUB_SLOT_RIGID || da_shrub_draw.w > 3.5f)
+		return B;
+	uint b;
+	[branch] if (slot == SHRUB_SLOT_AXIS)
+	{
+		const uint r = I.axis_bend + axis;
+		[branch] if (I.axis_bend == 0xFFFFFFFFu || axis >= I.axis_count || r >= uint(prev ? da_shrub_bend_axis.z : da_shrub_bend_axis.y))
+		{
+			B.mode = 2u;
+			return B;
+		}
+		b = (uint(da_shrub_bend_axis.x) + (prev ? uint(da_shrub_bend_axis.y) : 0u) + r) * SHRUB_BEND_REC;
+	}
+	else
+	{
+		const uint cap = uint(prev ? da_shrub_bend_cap.y : da_shrub_bend_cap.x);
+		[branch] if (slot >= cap)
+		{
+			B.mode = 2u;
+			return B;
+		}
+		b = (prev ? uint(da_shrub_bend_cap.x) + slot : slot) * SHRUB_BEND_REC;
+	}
+	B.mode = 1u;
+	B.Q = asfloat(da_shrub_bend.Load4(b));
+	B.T = asfloat(da_shrub_bend.Load3(b + 16u));
+	const uint2 kA = da_shrub_bend.Load2(b + 28u);
+	const float A = asfloat(kA.y);
+	B.turn = A > 0.0f;
+	[branch] if (B.turn)
+	{
+		const shrub_axis X = shrub_axis_load(I.axis0 + axis);
+		B.base = shrub_world(I, X.base);
+		B.k = shrub_oct(kA.x);
+		sincos(A * sqrt(saturate(s / max(X.len, 1e-3f))), B.sn, B.cs);
+	}
+	return B;
+}
+
+void	shrub_bend_by	(shrub_bend_rec B, inout float3 q, inout float3 n, inout float3 t, uint axis, float s, shrub_inst I, bool prev)
+{
+	[branch] if (B.mode == 2u)
+	{
+		shrub_bend_chain(q, n, t, axis, s, I, prev);
+		return;
+	}
+	[branch] if (B.mode == 0u)
+		return;
+	[branch] if (B.turn)
+	{
+		q = B.base + shrub_rotate(q - B.base, B.k, B.sn, B.cs);
+		n = shrub_rotate(n, B.k, B.sn, B.cs);
+		t = shrub_rotate(t, B.k, B.sn, B.cs);
+	}
+	q = shrub_qrot(B.Q, q) + B.T;
+	n = shrub_qrot(B.Q, n);
+	t = shrub_qrot(B.Q, t);
 }
 
 // A tree's trunk sway (docs/dead-air/TREES.md): the stock tree's bend (da_tree_bend.h) on its root's oscillator - the

@@ -13,36 +13,47 @@ IC void CBackend::set_xform(u32 ID, const Fmatrix& M)
 
 IC void CBackend::set_RT(gvk::RenderTargetView* RT, u32 ID)
 {
-    if (RT != pRT[ID])
+    if (RT != m_pass.color[ID].view)
     {
         PGO(Msg("PGO:setRT"));
         stat.target_rt++;
-        pRT[ID] = RT;
-        //  Mark RT array dirty
-        // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, 0);
-        // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, pZB);
-        //  Reset all RT's here to allow RT to be bounded as input
-        if (!m_bChangedRTorZB)
-            HW.get_context(context_id)->OMSetRenderTargets(0, 0, 0);
-
+        m_pass.color[ID] = gvk::PassColor{RT};
+        //  End the pass here to allow RT to be bounded as input
+        if (m_passOpen)
+            end_pass();
         m_bChangedRTorZB = true;
     }
 }
 
 IC void CBackend::set_ZB(gvk::DepthStencilView* ZB)
 {
-    if (ZB != pZB)
+    if (ZB != m_pass.depth.view)
     {
         PGO(Msg("PGO:setZB"));
         stat.target_zb++;
-        pZB = ZB;
-        // HW.pDevice->OMSetRenderTargets(0, 0, pZB);
-        // HW.pDevice->OMSetRenderTargets(sizeof(pRT)/sizeof(pRT[0]), pRT, pZB);
-        //  Reset all RT's here to allow RT to be bounded as input
-        if (!m_bChangedRTorZB)
-            HW.get_context(context_id)->OMSetRenderTargets(0, 0, 0);
+        m_pass.depth = gvk::PassDepth{ZB};
+        //  End the pass here to allow RT to be bounded as input
+        if (m_passOpen)
+            end_pass();
         m_bChangedRTorZB = true;
     }
+}
+
+IC void CBackend::end_pass()
+{
+    HW.get_context(context_id)->EndPass();
+    m_passOpen = false;
+    m_bChangedRTorZB = true;
+}
+
+IC void CBackend::begin_pass()
+{
+    m_bChangedRTorZB = false;
+    m_passOpen = true;
+    HW.get_context(context_id)->BeginPass(m_pass);
+    for (gvk::PassColor& color : m_pass.color)
+        color.load = gvk::LoadOp::Load;
+    m_pass.depth.depthLoad = m_pass.depth.stencilLoad = gvk::LoadOp::Load;
 }
 
 IC void CBackend::get_ZB_dimensions(gvk::DepthStencilView* ZB, bool msaa, u32& width, u32& height)
@@ -74,19 +85,52 @@ IC void CBackend::get_ZB_dimensions(gvk::DepthStencilView* ZB, bool msaa, u32& w
     height = depth_dimensions_height;
 }
 
+// A clear of a target of the pass is the load operation of the pass begun at once: before its draws the context
+// folds it into their rendering, after them it clears in the rendering it continues. The context keeps it, so a
+// clear is never lost and never moves past a command recorded around the backend. Any other view is cleared on
+// its own.
 IC void CBackend::ClearRT(gvk::RenderTargetView* rt, const Fcolor& color)
 {
-    HW.get_context(context_id)->ClearRenderTargetView(rt, reinterpret_cast<const FLOAT*>(&color));
+    if (!rt)
+        return;
+    bool attachment = false;
+    for (gvk::PassColor& target : m_pass.color)
+    {
+        if (target.view != rt)
+            continue;
+        target.load = gvk::LoadOp::Clear;
+        std::memcpy(target.clear, &color, sizeof(target.clear));
+        attachment = true;
+    }
+    if (attachment)
+        begin_pass();
+    else
+        HW.get_context(context_id)->ClearView(rt, reinterpret_cast<const FLOAT*>(&color));
 }
 
 IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth)
 {
-    HW.get_context(context_id)->ClearDepthStencilView(zb, gvk::CLEAR_DEPTH, depth, 0);
+    if (zb && zb == m_pass.depth.view)
+    {
+        m_pass.depth.depthLoad = gvk::LoadOp::Clear;
+        m_pass.depth.clearDepth = depth;
+        begin_pass();
+    }
+    else
+        HW.get_context(context_id)->ClearView(zb, gvk::CLEAR_DEPTH, depth, 0);
 }
 
 IC void CBackend::ClearZB(gvk::DepthStencilView* zb, float depth, u8 stencil)
 {
-    HW.get_context(context_id)->ClearDepthStencilView(zb, gvk::CLEAR_DEPTH | gvk::CLEAR_STENCIL, depth, stencil);
+    if (zb && zb == m_pass.depth.view)
+    {
+        m_pass.depth.depthLoad = m_pass.depth.stencilLoad = gvk::LoadOp::Clear;
+        m_pass.depth.clearDepth = depth;
+        m_pass.depth.clearStencil = stencil;
+        begin_pass();
+    }
+    else
+        HW.get_context(context_id)->ClearView(zb, gvk::CLEAR_DEPTH | gvk::CLEAR_STENCIL, depth, stencil);
 }
 
 // The Vulkan device has no ClearView: the callers clear the rectangles by a draw.
@@ -432,6 +476,10 @@ IC void CBackend::set_Scissor(const Irect* R)
 {
     if (R)
     {
+        // A pass's own rasterizer state takes the test off again (CStateManager::SetRasterizerState), so the test is
+        // asked for on every call and only the rectangle is cached: the same rectangle set again after another
+        // pass left its draw without the test.
+        StateManager.EnableScissoring();
         if (scissor_valid && scissor_enabled &&
             scissor_cache.left == R->left && scissor_cache.top == R->top &&
             scissor_cache.right == R->right && scissor_cache.bottom == R->bottom)
@@ -439,8 +487,6 @@ IC void CBackend::set_Scissor(const Irect* R)
             return;
         }
 
-        // CHK_DX       (HW.pDevice->SetRenderState(gvk::RS_SCISSORTESTENABLE,TRUE));
-        StateManager.EnableScissoring();
         const RECT* clip = reinterpret_cast<const RECT*>(R);
         HW.get_context(context_id)->RSSetScissorRects(1, clip);
         scissor_cache = *R;
@@ -890,10 +936,7 @@ IC void CBackend::set_Constants(R_constant_table* C)
 ICF void CBackend::ApplyRTandZB()
 {
     if (m_bChangedRTorZB)
-    {
-        m_bChangedRTorZB = false;
-        HW.get_context(context_id)->OMSetRenderTargets(sizeof(pRT) / sizeof(pRT[0]), pRT, pZB);
-    }
+        begin_pass();
 }
 
 IC void CBackend::get_ConstantDirect(const shared_str& n, size_t DataSize, void** pVData, void** pGData, void** pPData)

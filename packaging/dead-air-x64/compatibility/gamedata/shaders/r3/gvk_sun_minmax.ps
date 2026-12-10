@@ -1,0 +1,29 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The exact early-out of the sun's filter (shadow.h gvk_sun_uniform): the least and the
+// greatest depth of every 8x8 block of the cascade's map, read with the very sampler and texels the filter gathers.
+Texture2DArray s_smap;
+SamplerState smp_nofilter;
+
+// y: the blocks per side, w: the map's size in texels.
+uniform float4 gvk_sun_mm;
+
+float2 main( float2 tc : TEXCOORD0, float4 hpos : SV_Position ) : SV_Target
+{
+	const float2 base = floor( hpos.xy ) * 8.0;
+	const float inv = 1.0 / gvk_sun_mm.w;
+	float lo = 2.0;
+	float hi = -1.0;
+	[unroll] for ( int j = 0; j < 4; ++j )
+	{
+		[unroll] for ( int i = 0; i < 4; ++i )
+		{
+			// The point between texels 2i and 2i+1 (and rows 2j, 2j+1): one gather takes the four.
+			const float4 d = s_smap.Gather( smp_nofilter, float3( ( base + float2( 2 * i + 1, 2 * j + 1 ) ) * inv, 0 ) );
+			lo = min( lo, min( min( d.x, d.y ), min( d.z, d.w ) ) );
+			hi = max( hi, max( max( d.x, d.y ), max( d.z, d.w ) ) );
+		}
+	}
+	return float2( lo, hi );
+}

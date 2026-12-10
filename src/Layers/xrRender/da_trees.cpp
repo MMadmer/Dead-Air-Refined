@@ -52,7 +52,7 @@ using namespace da_veg;
 
 constexpr u32 kCommunities = 24;
 // The generator's version in the disk cache's names: a template another one grew is grown again.
-constexpr u32 kGenVer = 36;
+constexpr u32 kGenVer = 37;
 // The trees' leaf elements over a level's templates at most (with their wood and far tiers some 400 MB of buffers),
 // shared out among them.
 constexpr double kLeafBudget = 9.0e6;
@@ -1697,6 +1697,25 @@ public:
                 jobs[order[k]].leaf_cap = u32(c);
                 rest = std::max(rest - c, 0.0);
             }
+            // (A need carries the generator's 1.1 margin: a template holds its whole leaf area from need / 1.1. A dead or
+            // charred species draws no leaves.)
+            u32 capped = 0;
+            double least = 1.0;
+            for (u32 i = 0; i < jobs.size(); ++i)
+            {
+                const auto& name = g_data.species[jobs[i].species].name;
+                if (name.size() > 5 && (strstr(name.c_str(), "_dead") || strstr(name.c_str(), "_char")))
+                    continue;
+                const double share = double(jobs[i].leaf_cap) * 1.1 / double(need[i]);
+                if (share < 1.0)
+                {
+                    ++capped;
+                    least = std::min(least, share);
+                }
+            }
+            if (capped)
+                Msg("* [trees] the leaf budget holds %u of %u templates under their species' leaf area (the least at %.0f %% of it)",
+                    capped, u32(jobs.size()), least * 100.0);
         }
         string_path dir;
         FS.update_path(dir, "$app_data_root$", "cache" DELIMITER "trees" DELIMITER);
@@ -1784,6 +1803,7 @@ public:
         }
         for (u32 s = 0; s < kTreeSpecies; ++s)
             elem_area[s] = e_count[s] > 0.0 ? float(e_area[s] / e_count[s]) : 0.f;
+        build_on_tables(*this, elems);
         // (Every stock ring and patch vertex a tube or a patch names lies inside its template's aux range, finite and
         // within reach of its box: a stale record would throw a vertex across the sky. A template that fails leaves its
         // trees stock.)
@@ -2663,6 +2683,7 @@ public:
         const Latch& L = latch();
         const Instance& I = instances[i];
         const Template& T = templates[I.tmpl];
+        Foliage fo(*this, I);
         const Species& S = g_data.species[I.species - kShrubSpecies];
         // The billboard's alpha rises over the band the tree dissolves in (a template the atlas had no room for keeps its
         // blobs out to the far plane).
@@ -2793,20 +2814,28 @@ public:
             if (gpu && n == nq && keep == qkeep)
             {
                 const Draw dl[4] = {Draw(near_d), Draw(quad_d), Draw(far_d), Draw(far_d)};
-                cut(*this, ccLeaf, dl, rec, T.first[kKindLeaf], n, keep, fc, 1.f, 0u, spray ? 0.6f * dt[0] : dt[0], spray ? 0.6f * dt[1] : dt[1],
-                    fc);
+                // (A thinned crown: the first of its leaves on now.)
+                u32 lf = 0, ln = n;
+                if (const OnMap* on = keep < 1.f ? fo.of(kKindLeaf) : nullptr)
+                {
+                    lf = on->at(0);
+                    ln = on->at(kept(on->n, keep)) - lf;
+                }
+                if (ln)
+                    cut(*this, ccLeaf, dl, rec, T.first[kKindLeaf] + lf, ln, keep, fc, 1.f, 0u, spray ? 0.6f * dt[0] : dt[0],
+                        spray ? 0.6f * dt[1] : dt[1], fc);
             }
             else
             {
                 // (Every thinned prefix ends softly: emit_thinned.)
-                emit_thinned(*this, 0, near_d, rec, T.first[kKindLeaf], all, keep, keep, fhs, 1.f);
+                emit_foliage(*this, fo, 0, near_d, rec, T, kKindLeaf, keep, keep, fhs, 1.f);
                 if (quad_d == far_d)
-                    emit_thinned(*this, 0, quad_d, rec, T.first[kKindLeaf], all, qkeep, qkeep, fc, fhs);
+                    emit_foliage(*this, fo, 0, quad_d, rec, T, kKindLeaf, qkeep, qkeep, fc, fhs);
                 else
                 {
                     const float fs = std::min(spray ? smoothstep(0.6f * dt[1] * (1.f - kBand), 0.6f * dt[1], d) : fq, fhs);
-                    emit_thinned(*this, 0, quad_d, rec, T.first[kKindLeaf], all, qkeep, qkeep, fs, fhs);
-                    emit_thinned(*this, 0, far_d, rec, T.first[kKindLeaf], all, qkeep, qkeep, fc, fs);
+                    emit_foliage(*this, fo, 0, quad_d, rec, T, kKindLeaf, qkeep, qkeep, fs, fhs);
+                    emit_foliage(*this, fo, 0, far_d, rec, T, kKindLeaf, qkeep, qkeep, fc, fs);
                 }
             }
         }
@@ -2819,28 +2848,28 @@ public:
         }
         // The clusters and the blobs: through the GPU cut each part out of the view or behind what is drawn by its own
         // place (a forest's far crowns behind its near ones), the thinned set's runs alike.
-        const auto mass = [&](Draw md, u32 first, u32 n, float share, float keep, float lo, float hi, u32 flags) {
+        const auto mass = [&](Draw md, u32 kind, float share, float keep, float lo, float hi, u32 flags) {
             if (!gpu)
             {
-                emit_thinned(*this, 0, md, rec, first, n, share, keep, lo, hi, flags);
+                emit_foliage(*this, fo, 0, md, rec, T, kind, share, keep, lo, hi, flags);
                 return;
             }
             const Draw dm[4] = {md, md, md, md};
-            thinned_runs(n, share, keep, [&](u32 a, u32 c, float k) {
-                cut(*this, ccMass, dm, rec, first + a, c, k, lo, hi, flags, float(kDrawKind[md]));
+            thinned_runs(share < 1.f ? fo.of(kind) : nullptr, T.count[kind], share, keep, [&](u32 a, u32 c, float k) {
+                cut(*this, ccMass, dm, rec, T.first[kind] + a, c, k, lo, hi, flags, float(kDrawKind[md]));
             });
         };
         if (fc > 0.f && fl < 1.f)
         {
             const float keep = floor_keep(2.f * T.cluster_r * I.scale, px, cols.kpx * 2.f);
             const float thin = view_thin(2.f * T.cluster_r * I.scale * px, 12.f);
-            mass(drCluster, T.first[kKindCluster], T.count[kKindCluster], keep * thin, keep, fl, std::min(fc, fR), thin_flags(thin));
+            mass(drCluster, kKindCluster, keep * thin, keep, fl, std::min(fc, fR), thin_flags(thin));
         }
         if (fl > 0.f)
         {
             const float keep = floor_keep(2.f * T.blob_r * I.scale, px, cols.kpx * 3.f);
             const float thin = view_thin(2.f * T.blob_r * I.scale * px, 18.f);
-            mass(drBlob, T.first[kKindBlob], T.count[kKindBlob], keep * thin, keep, 0.f, std::min(fl, fR), kChunkRigid | thin_flags(thin));
+            mass(drBlob, kKindBlob, keep * thin, keep, 0.f, std::min(fl, fR), kChunkRigid | thin_flags(thin));
         }
     }
 
@@ -2855,6 +2884,7 @@ public:
         const Latch& L = latch();
         const Instance& I = instances[i];
         const Template& T = templates[I.tmpl];
+        Foliage fo(*this, I);
         const Species& S = g_data.species[I.species - kShrubSpecies];
         const u32 rec = frame_record(*this, i);
         const bool leaves = !I.dead && (I.red || leafy(I.species));
@@ -2890,12 +2920,12 @@ public:
                 u32 near_d, quad_d, far_d;
                 leaf_draws(S, near_d, quad_d, far_d);
                 const float keep = floor_keep(leaf_size(I, T, S), px, cols.shadow_kpx);
-                emit_thinned(*this, 1, far_d, rec, T.first[kKindLeaf], T.count[kKindLeaf], keep, keep, fc, 1.f);
+                emit_foliage(*this, fo, 1, far_d, rec, T, kKindLeaf, keep, keep, fc, 1.f);
             }
             if (leaves && fc > 0.f)
             {
                 const float keep = floor_keep(2.f * T.cluster_r * I.scale, px, 2.f);
-                emit_thinned(*this, 1, drCluster, rec, T.first[kKindCluster], T.count[kKindCluster], keep * shadow_thin(1), keep, 0.f, fc,
+                emit_foliage(*this, fo, 1, drCluster, rec, T, kKindCluster, keep * shadow_thin(1), keep, 0.f, fc,
                     thin_flags(shadow_thin(1)));
             }
         }
@@ -2908,7 +2938,7 @@ public:
             if (!leaves)
                 emit(*this, 1 + c, drWood, rec, w0, key_prefix(T.cut.wood[0], n1, half_tx), 1.f, 0.f, 1.f);
             const float keep = floor_keep(2.f * T.cluster_r * I.scale, px, 2.f);
-            emit_thinned(*this, 1 + c, drCluster, rec, T.first[kKindCluster], T.count[kKindCluster], keep * shadow_thin(1 + c), keep, 0.f, 1.f,
+            emit_foliage(*this, fo, 1 + c, drCluster, rec, T, kKindCluster, keep * shadow_thin(1 + c), keep, 0.f, 1.f,
                 thin_flags(shadow_thin(1 + c)));
         }
         else
@@ -2918,7 +2948,7 @@ public:
             // (A blob a dozen texels across at the least, the survivors grown: the far map's tens of thousands of blobs cast
             // the same crowns' shadows - a half of them past that, their cover made up.)
             const float keep = floor_keep(2.f * T.blob_r * I.scale, px, 12.f);
-            emit_thinned(*this, 1 + c, drBlob, rec, T.first[kKindBlob], T.count[kKindBlob], keep * shadow_thin(1 + c), keep, 0.f, 1.f,
+            emit_foliage(*this, fo, 1 + c, drBlob, rec, T, kKindBlob, keep * shadow_thin(1 + c), keep, 0.f, 1.f,
                 kChunkRigid | thin_flags(shadow_thin(1 + c)));
         }
     }
@@ -2940,6 +2970,7 @@ public:
     {
         const Instance& I = instances[i];
         const Template& T = templates[I.tmpl];
+        Foliage fo(*this, I);
         const u32 rec = frame_record(*this, i);
         const float half_tx = floor_of(I, texel);
         emit(*this, 0, drStock8, rec, T.first[kKindStock] + T.stock_lod_first[2], key_prefix(T.cut.stock[2], T.stock_lod_count[2], 0.5f * half_tx),
@@ -2948,7 +2979,7 @@ public:
         {
             // (Drawn as the near cascade's pass: its thinning.)
             const float keep = floor_keep(2.f * T.cluster_r * I.scale, 1.f / std::max(texel, 1e-3f), 2.f);
-            emit_thinned(*this, 0, drCluster, rec, T.first[kKindCluster], T.count[kKindCluster], keep * shadow_thin(1), keep, 0.f, 1.f,
+            emit_foliage(*this, fo, 0, drCluster, rec, T, kKindCluster, keep * shadow_thin(1), keep, 0.f, 1.f,
                 thin_flags(shadow_thin(1)));
         }
         else

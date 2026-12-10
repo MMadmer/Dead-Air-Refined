@@ -93,6 +93,8 @@ enum VertexClass : u32
 };
 // The most leaves a near spray stands as (r3\da_shrub_leaf_vs.h).
 constexpr u32 kSprayLeaves = 6;
+// The most groups a mesh draw takes.
+constexpr u32 kMeshGroupsMax = 65535;
 struct VertexClassInfo
 {
     u32 verts, indices, first;
@@ -130,6 +132,9 @@ constexpr u32 kDrawKind[drCount] = {kKindWood, kKindLeaf, kKindLeaf, kKindLeaf, 
     kKindLeaf, kKindLeaf, kKindWood, kKindLeaf, kKindWood, kKindStock, kKindStock, kKindStock, kKindPatch, kKindWood, kKindStock, kKindPatch};
 constexpr VertexClass kDrawClass[drCount] = {vcTube, vcLeaf8, vcQuad, vcTri, vcQuad, vcQuad, vcQuad, vcSpray, vcSpray,
     vcSpray3, vcTube8, vcQuad2, vcTube16, vcTube32, vcTube16, vcTube8, vcTri, vcTube, vcTube8, vcTri};
+// The leaves a mesh group of a draw stands as (r3\da_shrub_common.h SHRUB_LEAF_GROUP): the draws whose elements stand as
+// triangles, a leaf each; 0 the rest.
+constexpr u32 mesh_group(u32 d) { return d == drLeafCut || d == drSpray4 ? 32u : 0u; }
 // The order a pass's draws take the frame's chunks in: a full chunk buffer cuts the last ones, so the stock wood and its
 // patches come first, the wood next, the foliage after (cut in the enum's order, a near tree lost its trunk and limbs
 // and kept its twigs floating).
@@ -485,6 +490,30 @@ FrameSink* frame_sink();
 
 // One population of the core: its templates on the GPU, its instances and their grid, its frame's chunk lists. The
 // core walks the grid and calls the population for each instance a pass needs.
+// ---- The foliage on now ---------------------------------------------------------------------------------------
+// A thinned tier draws the first of a kind's elements - the list runs from the lit outer ones in - grown to stand for
+// all of them, and each element drawn still decides by its own season orders whether it is on. Those orders follow the
+// light as the list does (an old tree's lit leaves fall last, a shrub's first), so through the leaf fall the first
+// elements were not the crown's mix: a crown stood full from afar and bare at hand. A thinned tier therefore draws the
+// first of the elements on now.
+// A template's elements of a foliage kind in bins along their list: each bin's share out under a leaf-out rank and
+// staying over a fall order at the knots (255: all of them, rounded up; a part's as its soft shares,
+// r3\da_shrub_mass.h).
+constexpr u32 kOnBins = 20, kOnKnots = 17;
+struct OnTable
+{
+    u32 edge[kOnBins + 1]{};
+    u8 out[kOnBins][kOnKnots]{}, stay[kOnBins][kOnKnots]{};
+};
+// An instance's elements on now as a map from their ranks to the list's places.
+struct OnMap
+{
+    u32 n{};
+    const u32* edge{};
+    float cum[kOnBins + 1]{};
+    u32 at(u32 k) const;
+};
+
 class Population
 {
 public:
@@ -494,6 +523,10 @@ public:
     const u32 index;
     bool loaded{}, active{}, detached{}, failed{};
     xr_vector<Template> templates;
+    // The season tables of the templates' foliage kinds (build_on_tables): a template's leaves, clusters and blobs
+    // (~0u: none).
+    xr_vector<OnTable> on_tables;
+    xr_vector<u32> on_index;
     xr_vector<Instance> instances;
     xr_vector<Cell> cells;
     xr_vector<u32> cell_items;
@@ -643,6 +676,31 @@ inline u32 kept(u32 n, float keep) { return n ? std::max(u32(std::ceil(float(n) 
 // The season tables of the species row (CPU side): its leaves are on, it blooms, fruits or carries catkins.
 bool leafy(u32 species);
 bool blooming(u32 species);
+// An instance's foliage now, as the shaders decide it (r3\da_shrub_leaf_vs.h, r3\da_shrub_mass.h: change both or
+// neither); a kind's map made on its first use. No map: the list as it is - every element on, none, or a list too
+// short to thin.
+class Foliage
+{
+public:
+    Foliage(const Population& P, const Instance& I);
+    Foliage(const Population& P, u32 tmpl, u32 species, bool dead, bool red, float youth, float lead, float pheno);
+    const OnMap* of(u32 kind);
+
+private:
+    const Population& P;
+    u32 tmpl{};
+    bool whole{true};
+    float out{1.f}, fall{}, early{}, marc{};
+    OnMap maps[3];
+    u8 made[3]{};
+};
+// The tables of a population's templates, from its element buffer's words.
+void build_on_tables(Population& P, const xr_vector<u32>& elems);
+// A thinned set of a template's foliage kind (emit_thinned): the first of its elements on now.
+void emit_foliage(Population& P, Foliage& fo, u32 p, u32 d, u32 rec, const Template& T, u32 kind, float share, float keep, float lo, float hi,
+    u32 flags = 0);
+// thinned_runs over the elements on now (no map: the list's own).
+void thinned_runs(const OnMap* on, u32 n, float share, float keep, const std::function<void(u32 first, u32 count, float keep)>& run);
 // A cascade's box (render_phase_sun.cpp), the rain map's reach.
 float cascade_size(u32 c);
 float rain_reach();

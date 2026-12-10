@@ -42,6 +42,59 @@ class ClassLinkage;
 class ClassInstance;
 class Output;
 
+// A pass said outright (Context::BeginPass): its attachments, what each holds when the pass begins and whether
+// its contents are kept when the pass ends. Load operations and clear values apply when the pass first begins.
+enum class LoadOp : UINT8
+{
+    Load,
+    Clear,
+    Discard,
+};
+
+enum class StoreOp : UINT8
+{
+    Store,
+    Discard,
+};
+
+struct PassColor
+{
+    gvk::RenderTargetView* view = nullptr;
+    LoadOp load = LoadOp::Load;
+    StoreOp store = StoreOp::Store;
+    FLOAT clear[4]{};
+};
+
+struct PassDepth
+{
+    gvk::DepthStencilView* view = nullptr;
+    LoadOp depthLoad = LoadOp::Load;
+    LoadOp stencilLoad = LoadOp::Load;
+    StoreOp depthStore = StoreOp::Store;
+    StoreOp stencilStore = StoreOp::Store;
+    FLOAT clearDepth = 0.f;
+    UINT8 clearStencil = 0;
+};
+
+// The shading rate of the pass's draws: a gvk::ShadingRate base (0x0 1x1, 0x1 1x2, 0x4 2x1, 0x5 2x2, 0x6 2x4,
+// 0x9 4x2, 0xA 4x4) and a rate image (R8_UINT, one texel per shading rate tile, the same values) combined with it
+// by a gvk::ShadingRateCombiner (0 passthrough, 1 override, 2 min, 3 max, 4 sum). Image null: the base alone; all
+// zero: none. A rate image made for targets of another size is not attached. Ignored without the feature.
+struct PassRate
+{
+    gvk::Resource* image = nullptr;
+    UINT base = 0;
+    UINT combiner = 0;
+};
+
+struct PassDesc
+{
+    UINT colorCount = 0;
+    PassColor color[SIMULTANEOUS_RENDER_TARGET_COUNT];
+    PassDepth depth;
+    PassRate rate;
+};
+
 // The root of the core's objects: a count of references kept in the object; the last Release destroys it.
 class Object
 {
@@ -310,7 +363,10 @@ public:
     virtual HRESULT GetData(gvk::Asynchronous* pAsync, void* pData, UINT DataSize, UINT GetDataFlags) = 0;
     virtual void GSSetShaderResources(UINT StartSlot, UINT NumViews, gvk::ShaderResourceView* const* ppShaderResourceViews) = 0;
     virtual void GSSetSamplers(UINT StartSlot, UINT NumSamplers, gvk::SamplerState* const* ppSamplers) = 0;
-    virtual void OMSetRenderTargets(UINT NumViews, gvk::RenderTargetView* const* ppRenderTargetViews, gvk::DepthStencilView* pDepthStencilView) = 0;
+    // Ends the open pass and makes `desc` the attachments of the draws that follow.
+    virtual void BeginPass(const gvk::PassDesc& desc) = 0;
+    // Ends the open pass: its clears are carried out and its attachments unbound, so they can be read.
+    virtual void EndPass() = 0;
     virtual void OMSetBlendState(gvk::BlendState* pBlendState, const FLOAT BlendFactor[4], UINT SampleMask) = 0;
     virtual void OMSetDepthStencilState(gvk::DepthStencilState* pDepthStencilState, UINT StencilRef) = 0;
     virtual void Dispatch(UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ) = 0;
@@ -321,10 +377,11 @@ public:
     virtual void CopySubresourceRegion(gvk::Resource* pDstResource, UINT DstSubresource, UINT DstX, UINT DstY, UINT DstZ, gvk::Resource* pSrcResource, UINT SrcSubresource, const gvk::Box* pSrcBox) = 0;
     virtual void CopyResource(gvk::Resource* pDstResource, gvk::Resource* pSrcResource) = 0;
     virtual void UpdateSubresource(gvk::Resource* pDstResource, UINT DstSubresource, const gvk::Box* pDstBox, const void* pSrcData, UINT SrcRowPitch, UINT SrcDepthPitch) = 0;
-    virtual void ClearRenderTargetView(gvk::RenderTargetView* pRenderTargetView, const FLOAT ColorRGBA[4]) = 0;
+    // Clears a view at once; a view that is an attachment of the open pass is cleared in its pass.
+    virtual void ClearView(gvk::RenderTargetView* pRenderTargetView, const FLOAT ColorRGBA[4]) = 0;
     virtual void ClearUnorderedAccessViewUint(gvk::UnorderedAccessView* pUnorderedAccessView, const UINT Values[4]) = 0;
     virtual void ClearUnorderedAccessViewFloat(gvk::UnorderedAccessView* pUnorderedAccessView, const FLOAT Values[4]) = 0;
-    virtual void ClearDepthStencilView(gvk::DepthStencilView* pDepthStencilView, UINT ClearFlags, FLOAT Depth, UINT8 Stencil) = 0;
+    virtual void ClearView(gvk::DepthStencilView* pDepthStencilView, UINT ClearFlags, FLOAT Depth, UINT8 Stencil) = 0;
     virtual void ResolveSubresource(gvk::Resource* pDstResource, UINT DstSubresource, gvk::Resource* pSrcResource, UINT SrcSubresource, gvk::Format Format) = 0;
     virtual void ExecuteCommandList(gvk::CommandList* pCommandList, BOOL RestoreContextState) = 0;
     virtual void HSSetShaderResources(UINT StartSlot, UINT NumViews, gvk::ShaderResourceView* const* ppShaderResourceViews) = 0;

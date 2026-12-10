@@ -381,6 +381,13 @@ void da_async_targets_create(CRenderTarget& target)
 {
     auto* state = xr_new<DaAsyncTargets>();
     target.m_da_async = state;
+    // The march's early-out reads the depth the G-buffer wrote (PLAN.md C14, PERF_DESIGN.md C1); an MSAA
+    // depth is multisampled and keeps the full march.
+    if (!RImplementation.o.msaa && target.rt_Render_Depth && target.rt_Render_Depth->pSurface)
+    {
+        state->cloud_depth.create(da_cloud_depth_name);
+        state->cloud_depth->surface_set(target.rt_Render_Depth->pSurface);
+    }
 }
 
 void da_async_targets_destroy(CRenderTarget& target)

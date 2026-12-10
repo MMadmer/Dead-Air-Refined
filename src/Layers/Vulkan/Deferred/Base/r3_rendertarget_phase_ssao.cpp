@@ -6,11 +6,9 @@ void CRenderTarget::phase_ssao()
 {
     u32 Offset = 0;
 
-    // Clear to zero
-    RCache.ClearRT(rt_ssao_temp, {});
-
-    // low/hi RTs
+    // low/hi RTs, cleared to zero
     u_setrt(RCache, rt_ssao_temp, nullptr, nullptr, nullptr /*rt_MSAADepth*/);
+    RCache.ClearRT(rt_ssao_temp, {});
 
     RCache.set_Stencil(FALSE);
 

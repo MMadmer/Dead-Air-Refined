@@ -3,6 +3,8 @@
 #include "FluidRenderer.h"
 #include "FluidData.h"
 
+#include <functional>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 class CFluidGrid;
@@ -20,6 +22,9 @@ public:
         RENDER_TARGET_OBSTVELOCITY,
         RENDER_TARGET_TEMPSCALAR,
         RENDER_TARGET_TEMPVECTOR,
+        // The pressure's own second volume: one channel, where the four-channel temporary scalar carried four times
+        // the bytes its iterations read and write.
+        RENDER_TARGET_TEMPPRESSURE,
         NUM_OWN_RENDER_TARGETS, //	Owns render targets only upt to this id.
         RENDER_TARGET_VELOCITY0 = NUM_OWN_RENDER_TARGETS, //	For textures generated from local data
         RENDER_TARGET_PRESSURE,
@@ -89,6 +94,24 @@ private:
         SS_NumShaders
     };
 
+    //	The campfire's step as compute (PERF_DESIGN.md F2): one kernel per pixel shader.
+    enum ComputeKernel
+    {
+        CK_Advect = 0,
+        CK_DaFireAdvect,
+        CK_DaFireAdvectVel,
+        CK_Vorticity,
+        CK_Confinement,
+        CK_DaFireDivergence,
+        CK_Jacobi,
+        CK_Project,
+        CK_Num,
+        // The pressure's own pair: used when both are there.
+        CK_DivergenceMask = CK_Num,
+        CK_JacobiFast,
+        CK_Total
+    };
+
 private:
     //		Initialization
     void InitShaders();
@@ -121,6 +144,12 @@ private:
     void AdvectVelocityDaFire(float timestep, const CFluidData::DaFireParams& p);
     void ComputeVelocityDivergenceDaFire(const CFluidData::DaFireParams& p);
 
+    //	The campfire's step as compute
+    bool ComputeReady() const;
+    void SimulateDaFireCompute(float timestep, const CFluidData::DaFireParams& p);
+    void DispatchKernel(ComputeKernel kernel, size_t target, const std::function<void()>& setup);
+    void BindKernelTexture(ComputeKernel kernel, const shared_str& name, size_t source);
+
 private:
     bool m_bInited;
 
@@ -138,6 +167,9 @@ private:
     static LPCSTR m_pShaderTextureNames[NUM_RENDER_TARGETS];
 
     ref_selement m_SimulationTechnique[SS_NumShaders];
+    //	The compute step's kernels and the storage views of the volumes it writes; empty where the kernels did not compile.
+    ref_shader m_ComputeKernel[CK_Total];
+    gvk::UnorderedAccessView* pUAViews[NUM_RENDER_TARGETS]{};
 
     //
     CFluidGrid* m_pGrid;

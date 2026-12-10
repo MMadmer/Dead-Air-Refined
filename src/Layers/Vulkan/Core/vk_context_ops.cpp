@@ -88,6 +88,8 @@ bool IsSignedInteger(VkFormat f)
     }
 }
 
+} // namespace
+
 VkClearColorValue ColorValue(VkFormat format, const FLOAT color[4])
 {
     VkClearColorValue v{};
@@ -107,6 +109,8 @@ VkClearColorValue ColorValue(VkFormat format, const FLOAT color[4])
     return v;
 }
 
+namespace
+{
 VkImageSubresourceRange RangeOf(const Resource* r, const SubRange& range, VkImageAspectFlags aspect)
 {
     // A 3D image has one layer: a view's W slices are depth, not layers.
@@ -465,6 +469,7 @@ Context::~Context()
     while (!sections.empty())
         RestoreSection();
     ReleaseBindings();
+    DropKeptClears();
     if (!renamed.empty() || !listRetired.empty())
     {
         // An open list nobody will finish.
@@ -488,9 +493,6 @@ Context::~Context()
     for (Resource* r : pendingReadback)
         ReleaseResource(r);
     pendingReadback.clear();
-    for (PendingClear& pc : pendingClears)
-        pc.iface->Release();
-    pendingClears.clear();
     Device* dev = m_device;
     // Queued buffers of other contexts go back to them; ours die with the pool.
     {
@@ -714,7 +716,7 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
         return timeline.NextValue() - 1;
     }
     if (m_cmd)
-        FlushPendingClears(nullptr);
+        FlushPassLoads();
     const u64 initValue = dev->init.Flush();
     const u64 initGraphicsValue = dev->transferQueue ? dev->initGraphics.Flush() : 0;
     std::unique_lock queuedLock(m_queuedLock);
@@ -995,20 +997,16 @@ bool Context::BeginRendering()
         a.imageView = key.color[i];
         a.imageLayout = (r->bindFlags & gvk::BIND_UNORDERED_ACCESS) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
         a.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-        a.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        // A pending clear of this view is the load operation (no separate clear pass).
-        for (size_t c = 0; c < pendingClears.size(); ++c)
+        a.storeOp = (pass.colorDontStore >> i & 1) ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+        if (pass.colorClear >> i & 1)
         {
-            if (pendingClears[c].view == v && pendingClears[c].color)
-            {
-                a.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-                a.clearValue = pendingClears[c].value;
-                pendingClears[c].iface->Release();
-                pendingClears.erase(pendingClears.begin() + c);
-                break;
-            }
+            a.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+            a.clearValue = pass.color[i];
         }
+        else if (pass.colorDiscard >> i & 1)
+            a.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     }
+    pass.colorClear = pass.colorDiscard = 0;
     VkRenderingAttachmentInfo depth{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
     VkRenderingAttachmentInfo stencil{VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
     bool hasDepth = false, hasStencil = false;
@@ -1041,28 +1039,30 @@ bool Context::BeginRendering()
             depth.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
         if (stencilRO)
             stencil.storeOp = VK_ATTACHMENT_STORE_OP_NONE;
-        for (size_t c = 0; c < pendingClears.size(); ++c)
+        if (pass.depthDontStore & VK_IMAGE_ASPECT_DEPTH_BIT)
+            depth.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        if (pass.depthDontStore & VK_IMAGE_ASPECT_STENCIL_BIT)
+            stencil.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        if (pass.depthClear & VK_IMAGE_ASPECT_DEPTH_BIT)
         {
-            PendingClear& pc = pendingClears[c];
-            if (pc.view != v || pc.color)
-                continue;
-            if ((pc.aspects & VK_IMAGE_ASPECT_DEPTH_BIT) && hasDepth)
-            {
-                depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-                depth.clearValue = pc.value;
-                depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-            }
-            if ((pc.aspects & VK_IMAGE_ASPECT_STENCIL_BIT) && hasStencil)
-            {
-                stencil.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-                stencil.clearValue = pc.value;
-                stencil.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-            }
-            pc.iface->Release();
-            pendingClears.erase(pendingClears.begin() + c);
-            break;
+            depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+            depth.clearValue = pass.depth;
+            depth.storeOp = (pass.depthDontStore & VK_IMAGE_ASPECT_DEPTH_BIT) ? VK_ATTACHMENT_STORE_OP_DONT_CARE :
+                                                                                  VK_ATTACHMENT_STORE_OP_STORE;
         }
+        else if (pass.depthDiscard & VK_IMAGE_ASPECT_DEPTH_BIT)
+            depth.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        if (pass.depthClear & VK_IMAGE_ASPECT_STENCIL_BIT)
+        {
+            stencil.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+            stencil.clearValue = pass.depth;
+            stencil.storeOp = (pass.depthDontStore & VK_IMAGE_ASPECT_STENCIL_BIT) ? VK_ATTACHMENT_STORE_OP_DONT_CARE :
+                                                                                  VK_ATTACHMENT_STORE_OP_STORE;
+        }
+        else if (pass.depthDiscard & VK_IMAGE_ASPECT_STENCIL_BIT)
+            stencil.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     }
+    pass.depthClear = pass.depthDiscard = 0;
     VkRenderingInfo info{VK_STRUCTURE_TYPE_RENDERING_INFO};
     info.renderArea = {{0, 0}, {key.width, key.height}};
     info.layerCount = key.layers;
@@ -1139,75 +1139,200 @@ void Context::ResumeQueries()
     }
 }
 
-void Context::FlushPendingClears(Resource* only)
+void Context::KeepClear(gvk::Object* iface, View* view, VkImageAspectFlags aspects, const VkClearValue& value)
 {
-    if (pendingClears.empty() || !Cmd())
+    for (u32 k = 0; k < keptCount; ++k)
+    {
+        KeptClear& kc = keptClears[k];
+        if (kc.view != view)
+            continue;
+        // The later clear of a plane stands.
+        if (aspects & VK_IMAGE_ASPECT_COLOR_BIT)
+            kc.value = value;
+        if (aspects & VK_IMAGE_ASPECT_DEPTH_BIT)
+            kc.value.depthStencil.depth = value.depthStencil.depth;
+        if (aspects & VK_IMAGE_ASPECT_STENCIL_BIT)
+            kc.value.depthStencil.stencil = value.depthStencil.stencil;
+        kc.aspects |= aspects;
         return;
-    // Inside a rendering its own attachments clear in place.
-    if (m_rendering)
+    }
+    if (keptCount == std::size(keptClears))
+        FlushKeptClears();
+    iface->AddRef();
+    keptClears[keptCount++] = KeptClear{iface, view, aspects, value};
+}
+
+void Context::KeepPassLoads()
+{
+    // (Contents a pass discards are undefined until it writes them: nothing to keep.)
+    for (u32 i = 0; i < numRTVs; ++i)
+    {
+        if ((pass.colorClear >> i & 1) && rtvs[i])
+            KeepClear(rtvs[i], AsView(rtvs[i]), VK_IMAGE_ASPECT_COLOR_BIT, pass.color[i]);
+    }
+    if (pass.depthClear && dsv)
+        KeepClear(dsv, AsView(dsv), pass.depthClear, pass.depth);
+    pass.colorClear = pass.colorDiscard = 0;
+    pass.depthClear = pass.depthDiscard = 0;
+}
+
+void Context::TakeKeptClears()
+{
+    for (u32 k = 0; k < keptCount;)
+    {
+        KeptClear& kc = keptClears[k];
+        bool taken = false;
+        if (kc.aspects & VK_IMAGE_ASPECT_COLOR_BIT)
+        {
+            for (u32 i = 0; i < numRTVs && !taken; ++i)
+            {
+                if (!rtvs[i] || AsView(rtvs[i]) != kc.view)
+                    continue;
+                pass.colorClear |= 1u << i;
+                pass.colorDiscard &= ~(1u << i);
+                pass.color[i] = kc.value;
+                taken = true;
+            }
+        }
+        else if (dsv && AsView(dsv) == kc.view)
+        {
+            pass.depthClear |= kc.aspects;
+            pass.depthDiscard &= ~kc.aspects;
+            if (kc.aspects & VK_IMAGE_ASPECT_DEPTH_BIT)
+                pass.depth.depthStencil.depth = kc.value.depthStencil.depth;
+            if (kc.aspects & VK_IMAGE_ASPECT_STENCIL_BIT)
+                pass.depth.depthStencil.stencil = kc.value.depthStencil.stencil;
+            taken = true;
+        }
+        if (!taken)
+        {
+            ++k;
+            continue;
+        }
+        kc.iface->Release();
+        kc = keptClears[--keptCount];
+        keptClears[keptCount] = KeptClear{};
+    }
+    if (keptCount)
+        FlushKeptClears();
+}
+
+void Context::DropKeptClears()
+{
+    for (u32 k = 0; k < keptCount; ++k)
+    {
+        keptClears[k].iface->Release();
+        keptClears[k] = KeptClear{};
+    }
+    keptCount = 0;
+}
+
+void Context::FlushKeptClears()
+{
+    if (!keptCount)
+        return;
+    if (!Cmd())
+    {
+        DropKeptClears();
+        return;
+    }
+    EndRendering();
+    for (u32 k = 0; k < keptCount; ++k)
+    {
+        const KeptClear& kc = keptClears[k];
+        Resource* r = kc.view->resource;
+        RequireImage(r, kc.view->range, TransferLayout(r, true), VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    }
+    FlushBarriers();
+    for (u32 k = 0; k < keptCount; ++k)
+    {
+        const KeptClear& kc = keptClears[k];
+        Resource* r = kc.view->resource;
+        const VkImageSubresourceRange range = RangeOf(r, kc.view->range, kc.aspects);
+        const VkImageLayout layout = TransferLayout(r, true);
+        if (kc.aspects & VK_IMAGE_ASPECT_COLOR_BIT)
+            g_vk.vkCmdClearColorImage(m_cmd, r->image, layout, &kc.value.color, 1, &range);
+        else
+            g_vk.vkCmdClearDepthStencilImage(m_cmd, r->image, layout, &kc.value.depthStencil, 1, &range);
+    }
+    Stat(Device::StatOwnClears, keptCount);
+    DropKeptClears();
+    applied.hazardsDirty = true;
+    applied.computeHazardsDirty = true;
+}
+
+void Context::FlushPassLoads()
+{
+    if (keptCount)
+        FlushKeptClears();
+    if (!pass.LoadsPending())
+        return;
+    // Contents a pass discards are undefined until it writes them: nothing to record.
+    pass.colorDiscard = 0;
+    pass.depthDiscard = 0;
+    if (!pass.colorClear && !pass.depthClear)
+        return;
+    if (!Cmd())
+        return;
+    // Inside the rendering of its attachments a pass clears them in place.
+    if (m_rendering && !m_targetsDirty)
     {
         VkClearAttachment attachments[kMaxRTVs + 1];
         u32 count = 0;
-        for (size_t c = 0; c < pendingClears.size();)
+        for (u32 i = 0; i < numRTVs; ++i)
         {
-            PendingClear& pc = pendingClears[c];
-            int slot = -1;
-            if (pc.color)
-            {
-                for (u32 i = 0; i < numRTVs; ++i)
-                {
-                    if (rtvs[i] && AsView(rtvs[i]) == pc.view)
-                        slot = int(i);
-                }
-            }
-            const bool isDepth = !pc.color && dsv && AsView(dsv) == pc.view;
-            if (slot < 0 && !isDepth)
-            {
-                ++c;
-                continue;
-            }
-            VkClearAttachment& a = attachments[count++];
-            a.aspectMask = pc.color ? VK_IMAGE_ASPECT_COLOR_BIT : pc.aspects;
-            a.colorAttachment = slot < 0 ? 0 : u32(slot);
-            a.clearValue = pc.value;
-            pc.iface->Release();
-            pendingClears.erase(pendingClears.begin() + c);
+            if ((pass.colorClear >> i & 1) && rtvs[i])
+                attachments[count++] = {VK_IMAGE_ASPECT_COLOR_BIT, i, pass.color[i]};
         }
+        if (pass.depthClear && dsv)
+            attachments[count++] = {pass.depthClear, 0, pass.depth};
+        pass.colorClear = 0;
+        pass.depthClear = 0;
         if (count)
         {
             const VkClearRect rect{{{0, 0}, {m_renderingKey.width, m_renderingKey.height}}, 0, m_renderingKey.layers};
             g_vk.vkCmdClearAttachments(m_cmd, count, attachments, 1, &rect);
+            Stat(Device::StatOwnClears, count);
         }
-        if (pendingClears.empty())
-            return;
-        EndRendering();
+        return;
     }
-    std::vector<PendingClear> clears;
-    clears.swap(pendingClears);
-    for (PendingClear& pc : clears)
+    EndRendering();
+    struct Target
     {
-        Resource* r = pc.view->resource;
-        if (only && r != only)
-        {
-            pendingClears.push_back(pc);
-            continue;
-        }
-        RequireImage(r, pc.view->range, TransferLayout(r, true), VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        View* view;
+        VkImageAspectFlags aspects;
+        VkClearValue value;
+    };
+    Target targets[kMaxRTVs + 1];
+    u32 count = 0;
+    for (u32 i = 0; i < numRTVs; ++i)
+    {
+        if ((pass.colorClear >> i & 1) && rtvs[i])
+            targets[count++] = {AsView(rtvs[i]), VK_IMAGE_ASPECT_COLOR_BIT, pass.color[i]};
+    }
+    if (pass.depthClear && dsv)
+        targets[count++] = {AsView(dsv), pass.depthClear, pass.depth};
+    pass.colorClear = 0;
+    pass.depthClear = 0;
+    for (u32 i = 0; i < count; ++i)
+    {
+        Resource* r = targets[i].view->resource;
+        RequireImage(r, targets[i].view->range, TransferLayout(r, true), VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     }
     FlushBarriers();
-    for (PendingClear& pc : clears)
+    for (u32 i = 0; i < count; ++i)
     {
-        Resource* r = pc.view->resource;
-        if (only && r != only)
-            continue;
-        const VkImageSubresourceRange range = RangeOf(r, pc.view->range, pc.color ? VK_IMAGE_ASPECT_COLOR_BIT : pc.aspects);
+        const Target& t = targets[i];
+        Resource* r = t.view->resource;
+        const VkImageSubresourceRange range = RangeOf(r, t.view->range, t.aspects);
         const VkImageLayout layout = TransferLayout(r, true);
-        if (pc.color)
-            g_vk.vkCmdClearColorImage(m_cmd, r->image, layout, &pc.value.color, 1, &range);
+        if (t.aspects & VK_IMAGE_ASPECT_COLOR_BIT)
+            g_vk.vkCmdClearColorImage(m_cmd, r->image, layout, &t.value.color, 1, &range);
         else
-            g_vk.vkCmdClearDepthStencilImage(m_cmd, r->image, layout, &pc.value.depthStencil, 1, &range);
-        pc.iface->Release();
+            g_vk.vkCmdClearDepthStencilImage(m_cmd, r->image, layout, &t.value.depthStencil, 1, &range);
     }
+    if (count)
+        Stat(Device::StatOwnClears, count);
     applied.hazardsDirty = true;
     applied.computeHazardsDirty = true;
 }
@@ -1513,7 +1638,7 @@ void Context::UploadMappedTexture(Resource* r, u32 subresource, const UploadAllo
     if (subresource >= r->footprints.size() || !Cmd())
         return;
     EndRendering();
-    FlushPendingClears(nullptr);
+    FlushPassLoads();
     const SubRange range = RangeOfSub(r, subresource);
     RequireImage(r, range, TransferLayout(r, true), VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     FlushBarriers();
@@ -1556,7 +1681,7 @@ bool PrepareTransfer(Context& c)
     if (c.device()->lost || !c.Cmd())
         return false;
     c.EndRendering();
-    c.FlushPendingClears(nullptr);
+    c.FlushPassLoads();
     return true;
 }
 
@@ -1994,7 +2119,44 @@ void Context::UpdateSubresource(gvk::Resource* dst, UINT dstSub, const gvk::Box*
 // Clears
 // ================================================================================================
 
-void Context::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT color[4])
+namespace
+{
+// A clear of one image on its own, outside any rendering.
+void ClearImage(Context& c, View* v, VkImageAspectFlags aspects, const VkClearValue& value)
+{
+    c.EndRendering();
+    Resource* r = v->resource;
+    const VkImageLayout layout = Context::TransferLayout(r, true);
+    c.RequireImage(r, v->range, layout, VK_PIPELINE_STAGE_2_CLEAR_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    c.FlushBarriers();
+    const VkImageSubresourceRange range = RangeOf(r, v->range, aspects);
+    if (aspects & VK_IMAGE_ASPECT_COLOR_BIT)
+        g_vk.vkCmdClearColorImage(c.Cmd(), r->image, layout, &value.color, 1, &range);
+    else
+        g_vk.vkCmdClearDepthStencilImage(c.Cmd(), r->image, layout, &value.depthStencil, 1, &range);
+    c.Stat(Device::StatOwnClears);
+    c.applied.hazardsDirty = true;
+    c.applied.computeHazardsDirty = true;
+}
+
+// The open pass still clears an attachment of `r` at its first begin: a clear of another view of it goes after.
+bool PassClears(const Context& c, const Resource* r)
+{
+    for (u32 i = 0; i < c.numRTVs; ++i)
+    {
+        if ((c.pass.colorClear >> i & 1) && c.rtvs[i] && AsView(c.rtvs[i])->resource == r)
+            return true;
+    }
+    for (u32 k = 0; k < c.keptCount; ++k)
+    {
+        if (c.keptClears[k].view->resource == r)
+            return true;
+    }
+    return c.pass.depthClear && c.dsv && AsView(c.dsv)->resource == r;
+}
+} // namespace
+
+void Context::ClearView(gvk::RenderTargetView* rtv, const FLOAT color[4])
 {
     if (!rtv || !color || !Cmd())
         return;
@@ -2002,46 +2164,30 @@ void Context::ClearRenderTargetView(gvk::RenderTargetView* rtv, const FLOAT colo
     Resource* r = v->resource;
     const VkFormat format = v->viewInfo.format ? v->viewInfo.format : r->imageInfo.format;
     const VkClearValue value{.color = ColorValue(format, color)};
-    // Inside a rendering of this view: cleared in place.
-    if (m_rendering)
+    for (u32 i = 0; i < numRTVs; ++i)
     {
-        for (u32 i = 0; i < numRTVs; ++i)
+        if (rtvs[i] != rtv)
+            continue;
+        // An attachment of the open pass: cleared in its rendering, or by the load operation of its first begin.
+        if (m_rendering && !m_targetsDirty)
         {
-            if (rtvs[i] != rtv)
-                continue;
             VkClearAttachment a{VK_IMAGE_ASPECT_COLOR_BIT, i, value};
             const VkClearRect rect{{{0, 0}, {m_renderingKey.width, m_renderingKey.height}}, 0, m_renderingKey.layers};
             g_vk.vkCmdClearAttachments(m_cmd, 1, &a, 1, &rect);
+            Stat(Device::StatOwnClears);
             return;
         }
+        pass.colorClear |= 1u << i;
+        pass.colorDiscard &= ~(1u << i);
+        pass.color[i] = value;
+        return;
     }
-    // Otherwise it waits to become the load operation of the next rendering of the view.
-    for (PendingClear& pc : pendingClears)
-    {
-        if (pc.view == v && pc.color)
-        {
-            pc.value = value;
-            return;
-        }
-    }
-    try
-    {
-        PendingClear pc;
-        pc.view = v;
-        pc.iface = rtv;
-        pc.color = true;
-        pc.value = value;
-        pc.aspects = VK_IMAGE_ASPECT_COLOR_BIT;
-        rtv->AddRef();
-        pendingClears.push_back(pc);
-    }
-    catch (...)
-    {
-        rtv->Release();
-    }
+    if (PassClears(*this, r))
+        FlushPassLoads();
+    ClearImage(*this, v, VK_IMAGE_ASPECT_COLOR_BIT, value);
 }
 
-void Context::ClearDepthStencilView(gvk::DepthStencilView* dsvIn, UINT flags, FLOAT depthValue, UINT8 stencil)
+void Context::ClearView(gvk::DepthStencilView* dsvIn, UINT flags, FLOAT depthValue, UINT8 stencil)
 {
     if (!dsvIn || !Cmd())
         return;
@@ -2056,40 +2202,28 @@ void Context::ClearDepthStencilView(gvk::DepthStencilView* dsvIn, UINT flags, FL
         return;
     VkClearValue value{};
     value.depthStencil = {std::clamp(depthValue, 0.f, 1.f), stencil};
-    if (m_rendering && dsv == dsvIn)
+    if (dsv == dsvIn)
     {
-        VkClearAttachment a{aspects, 0, value};
-        const VkClearRect rect{{{0, 0}, {m_renderingKey.width, m_renderingKey.height}}, 0, m_renderingKey.layers};
-        g_vk.vkCmdClearAttachments(m_cmd, 1, &a, 1, &rect);
-        return;
-    }
-    for (PendingClear& pc : pendingClears)
-    {
-        if (pc.view != v || pc.color)
-            continue;
+        if (m_rendering && !m_targetsDirty)
+        {
+            VkClearAttachment a{aspects, 0, value};
+            const VkClearRect rect{{{0, 0}, {m_renderingKey.width, m_renderingKey.height}}, 0, m_renderingKey.layers};
+            g_vk.vkCmdClearAttachments(m_cmd, 1, &a, 1, &rect);
+            Stat(Device::StatOwnClears);
+            return;
+        }
         // A second clear of the same view merges (depth of one, stencil of the other).
         if (aspects & VK_IMAGE_ASPECT_DEPTH_BIT)
-            pc.value.depthStencil.depth = value.depthStencil.depth;
+            pass.depth.depthStencil.depth = value.depthStencil.depth;
         if (aspects & VK_IMAGE_ASPECT_STENCIL_BIT)
-            pc.value.depthStencil.stencil = value.depthStencil.stencil;
-        pc.aspects |= aspects;
+            pass.depth.depthStencil.stencil = value.depthStencil.stencil;
+        pass.depthClear |= aspects;
+        pass.depthDiscard &= ~aspects;
         return;
     }
-    try
-    {
-        PendingClear pc;
-        pc.view = v;
-        pc.iface = dsvIn;
-        pc.color = false;
-        pc.value = value;
-        pc.aspects = aspects;
-        dsvIn->AddRef();
-        pendingClears.push_back(pc);
-    }
-    catch (...)
-    {
-        dsvIn->Release();
-    }
+    if (PassClears(*this, r))
+        FlushPassLoads();
+    ClearImage(*this, v, aspects, value);
 }
 
 namespace
@@ -2433,7 +2567,7 @@ void Context::ExecuteCommandList(gvk::CommandList* list, BOOL restoreState)
         else if (Cmd())
         {
             EndRendering();
-            FlushPendingClears(nullptr);
+            FlushPassLoads();
             // The list's entry requirements: one barrier batch at the end of the immediate buffer.
             for (const CommandList::Requirement& req : cl->requirements)
             {
@@ -2513,7 +2647,10 @@ HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
     {
         if (!Cmd())
             return m_device->lost ? gvk::ERR_DEVICE_REMOVED : E_OUTOFMEMORY;
-        FlushPendingClears(nullptr);
+        // A pass does not span command lists, and a clear no rendering took belongs to this one: kept, it would run at
+        // the start of whatever this context records next.
+        FlushPassLoads();
+        EndPass();
         auto* cl = new CommandList(m_device);
         const VkCommandBuffer cmd = CloseOwn();
         if (!cmd)
@@ -2543,6 +2680,8 @@ HRESULT Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out)
 
 void Context::ClearState()
 {
+    // The open pass ends with its bindings: a clear it said is still carried out.
+    FlushPassLoads();
     ReleaseBindings();
     // The open command buffer keeps what it has bound; the next draw applies everything again.
     const bool rendering = m_rendering;

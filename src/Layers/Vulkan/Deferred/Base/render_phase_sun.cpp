@@ -496,6 +496,17 @@ void render_sun::flush()
                     map.submit();
                 }
                 map.Invalidate();
+                // The exact early-out's depth ranges apart from the accumulation, to be timed.
+                if (RImplementation.Target->gvk_sun_ranges_due(cascade_ind, m_smap_render[cascade_ind]))
+                {
+                    {
+                        CGpuTimerScope gpu_mm(CGpuTimers::SunMinMax);
+                        RImplementation.Target->gvk_sun_minmax(map, cascade_ind);
+                        map.submit();
+                    }
+                    map.Invalidate();
+                    m_gvk_mm_done[cascade_ind] = true;
+                }
             }
             CGpuTimerScope gpu_accum(CGpuTimers::Slot(CGpuTimers::SunAccum0 + cascade_ind));
             accumulate_cascade(cascade_ind);
@@ -516,6 +527,10 @@ void render_sun::accumulate_cascade(u32 cascade_ind)
 
     auto* target  = RImplementation.Target;
     auto& dsgraph = RImplementation.get_context(contexts_ids[cascade_ind]);
+
+    if (!m_gvk_mm_done[cascade_ind] && target->gvk_sun_ranges_due(cascade_ind, m_smap_render[cascade_ind]))
+        target->gvk_sun_minmax(dsgraph.cmd_list, cascade_ind);
+    m_gvk_mm_done[cascade_ind] = false;
 
     if ((cascade_ind == SE_SUN_NEAR) && target->use_minmax_sm_this_frame())
     {

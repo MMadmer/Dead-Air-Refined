@@ -10,11 +10,12 @@
 
 RWByteAddressBuffer	da_tree_cut_chunks	: register(u0);	// the chunk buffer, the lists past SHRUB_CUT_WORDS
 RWByteAddressBuffer	da_tree_cut_counts	: register(u1);
-RWByteAddressBuffer	da_tree_cut_args	: register(u2);	// 20 bytes a draw
+RWByteAddressBuffer	da_tree_cut_args	: register(u2);	// 20 bytes a draw, then the mesh and the spill arguments
 
 uniform float4	da_tree_cut_reg[SHRUB_DRAWS];	// x its list's first word, y its room (whole instances), z indices an
 												// instance, w the class's first index
-uniform float4	da_tree_cut1;					// x the phase's first count and arguments (draws)
+uniform float4	da_tree_cut1;					// x the phase's first count and arguments (draws), y the mesh arguments' first byte (0 none), z the spill arguments'
+uniform float4	da_tree_cut_mesh[SHRUB_DRAWS / 4];	// a draw's mesh groups an instance (0: no mesh draw of it)
 
 [numthreads(SHRUB_CHUNK, 1, 1)]
 void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
@@ -29,5 +30,18 @@ void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
 	{
 		da_tree_cut_args.Store4(at * 20u, uint4(uint(reg.z), inst, uint(reg.w), 0u));
 		da_tree_cut_args.Store(at * 20u + 16u, 0u);
+#ifdef GRIZZLY_VULKAN
+		// The same list as mesh groups (da_shrub_leaf.ms: the draws whose elements stand as triangles, a leaf each). One
+		// record holds 65535 groups: a list past them goes to the vertex draw of the spill arguments, which every other
+		// list leaves empty.
+		[branch] if (da_tree_cut1.y > 0.5f)
+		{
+			const uint groups = inst * uint(da_tree_cut_mesh[d >> 2u][d & 3u]);
+			const bool fits = groups <= 65535u;
+			da_tree_cut_args.Store3(uint(da_tree_cut1.y) + at * 12u, uint3(fits ? groups : 0u, 1u, 1u));
+			da_tree_cut_args.Store4(uint(da_tree_cut1.z) + at * 20u, uint4(uint(reg.z), fits ? 0u : inst, uint(reg.w), 0u));
+			da_tree_cut_args.Store(uint(da_tree_cut1.z) + at * 20u + 16u, 0u);
+		}
+#endif
 	}
 }

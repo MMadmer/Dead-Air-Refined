@@ -7,8 +7,27 @@
 #include "FluidObstacles.h"
 #include "FluidEmitters.h"
 
+
 namespace xray::render::RENDER_NAMESPACE
 {
+IReader* open_shader(pcstr shader);
+
+namespace
+{
+// The compute kernels of the campfire's step, in the order of CFluidManager::ComputeKernel (PERF_DESIGN.md F2).
+constexpr pcstr fluid_kernel_names[] = {"fluid_step_advect", "fluid_step_advect_dafire", "fluid_step_advect_vel_dafire",
+    "fluid_step_vorticity", "fluid_step_confinement", "fluid_step_divergence_dafire", "fluid_step_jacobi",
+    "fluid_step_project", "fluid_step_divergence_mask", "fluid_step_jacobi_fast"};
+
+// The volumes the compute step writes as storage images; the others are only read.
+bool fluid_written_by_compute(size_t rtIndex)
+{
+    return rtIndex == CFluidManager::RENDER_TARGET_VELOCITY1 || rtIndex == CFluidManager::RENDER_TARGET_COLOR ||
+        rtIndex == CFluidManager::RENDER_TARGET_TEMPSCALAR || rtIndex == CFluidManager::RENDER_TARGET_TEMPVECTOR ||
+        rtIndex == CFluidManager::RENDER_TARGET_TEMPPRESSURE;
+}
+} // namespace
+
 CFluidManager FluidManager;
 
 LPCSTR CFluidManager::m_pEngineTextureNames[NUM_RENDER_TARGETS] = {
@@ -19,6 +38,7 @@ LPCSTR CFluidManager::m_pEngineTextureNames[NUM_RENDER_TARGETS] = {
     "$user$Texture_obstvelocity", //RENDER_TARGET_OBSTVELOCITY,
     "$user$Texture_tempscalar", //RENDER_TARGET_TEMPSCALAR,
     "$user$Texture_tempvector", // RENDER_TARGET_TEMPVECTOR,
+    "$user$Texture_temppressure", // RENDER_TARGET_TEMPPRESSURE,
     // For textures generated from local data
     "$user$Texture_velocity0", //RENDER_TARGET_VELOCITY0 = NUM_OWN_RENDER_TARGETS,
     "$user$Texture_pressure", //RENDER_TARGET_PRESSURE,
@@ -33,6 +53,7 @@ LPCSTR CFluidManager::m_pShaderTextureNames[NUM_RENDER_TARGETS] = {
     "Texture_obstvelocity", //RENDER_TARGET_OBSTVELOCITY,
     "Texture_tempscalar", //RENDER_TARGET_TEMPSCALAR,
     "Texture_tempvector", //RENDER_TARGET_TEMPVECTOR,
+    "Texture_temppressure", // RENDER_TARGET_TEMPPRESSURE,
     // For textures generated from local data
     "Texture_velocity0", //RENDER_TARGET_VELOCITY0 = NUM_OWN_RENDER_TARGETS,
     "Texture_pressure", //  RENDER_TARGET_PRESSURE,
@@ -60,6 +81,7 @@ CFluidManager::CFluidManager()
     RenderTargetFormats[RENDER_TARGET_TEMPSCALAR] = gvk::FORMAT_R16G16B16A16_FLOAT;
     // RENDER_TARGET_TEMPVECTOR: for Advect2, Divergence, and Vorticity
     RenderTargetFormats[RENDER_TARGET_TEMPVECTOR] = gvk::FORMAT_R16G16B16A16_FLOAT;
+    RenderTargetFormats[RENDER_TARGET_TEMPPRESSURE] = gvk::FORMAT_R16_FLOAT;
 }
 
 CFluidManager::~CFluidManager() { Destroy(); }
@@ -155,6 +177,7 @@ void CFluidManager::RebindResources()
         if (rtIndex == RENDER_TARGET_COLOR)
             m_pColorSurface = nullptr;
         _RELEASE(pRenderTargetViews[rtIndex]);
+        _RELEASE(pUAViews[rtIndex]);
         //  Only if the subsystem never got one: an existing texture is deliberately kept.
         if (!pRTTextures[rtIndex])
             PrepareTexture(rtIndex);
@@ -237,6 +260,32 @@ void CFluidManager::InitShaders()
         for (size_t i = 0; i < 3; ++i)
             m_SimulationTechnique[SS_DaFireAdvect + i] = shader->E[i];
     }
+
+    //  The step as compute: every kernel or none, so a missing file keeps the draw path.
+    const auto there = [](size_t first, size_t last) {
+        bool present = true;
+        for (size_t i = first; i < last; ++i)
+        {
+            string_path file;
+            xr_sprintf(file, "%s.cs", fluid_kernel_names[i]);
+            IReader* reader = open_shader(file);
+            present = present && reader;
+            FS.r_close(reader);
+        }
+        return present;
+    };
+    static_assert(std::size(fluid_kernel_names) == CK_Total);
+    if (there(0, CK_Num))
+    {
+        const size_t count = there(CK_Num, CK_Total) ? CK_Total : CK_Num;
+        for (size_t i = 0; i < count; ++i)
+        {
+            CBlender_fluid_compute Blender(fluid_kernel_names[i]);
+            m_ComputeKernel[i].create(&Blender, "null");
+        }
+    }
+    else
+        Msg("! [fluid] the compute kernels are missing: the simulation keeps its draws");
 }
 
 void CFluidManager::DestroyShaders()
@@ -246,6 +295,8 @@ void CFluidManager::DestroyShaders()
         //  Release shader's element.
         m_SimulationTechnique[i] = nullptr;
     }
+    for (ref_shader& kernel : m_ComputeKernel)
+        kernel = nullptr;
 }
 
 void CFluidManager::PrepareTexture(size_t rtIndex)
@@ -259,6 +310,11 @@ void CFluidManager::CreateRTTextureAndViews(size_t rtIndex, gvk::Texture3DDesc T
 
     gvk::Texture3D* pRT;
 
+    // The compute step writes these volumes as storage images (PERF_DESIGN.md F2).
+    const bool storage = fluid_written_by_compute(rtIndex);
+    if (storage)
+        TexDesc.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
+
     // Create the texture
     CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &pRT));
     // Create the render target view
@@ -270,6 +326,9 @@ void CFluidManager::CreateRTTextureAndViews(size_t rtIndex, gvk::Texture3DDesc T
     DescRT.Texture3D.WSize = TexDesc.Depth;
 
     CHK_DX(HW.pDevice->CreateRenderTargetView(pRT, &DescRT, &pRenderTargetViews[rtIndex]));
+    // Without the view the step keeps its draws (ComputeReady).
+    if (storage && FAILED(HW.pDevice->CreateUnorderedAccessView(pRT, nullptr, &pUAViews[rtIndex])))
+        pUAViews[rtIndex] = nullptr;
 
     pRTTextures[rtIndex]->surface_set(pRT);
 
@@ -294,6 +353,7 @@ void CFluidManager::DestroyRTTextureAndViews(size_t rtIndex)
     // pRTTextures[rtIndex]->surface_set(0);
     pRTTextures[rtIndex] = nullptr;
     _RELEASE(pRenderTargetViews[rtIndex]);
+    _RELEASE(pUAViews[rtIndex]);
 }
 
 void CFluidManager::Reset()
@@ -388,12 +448,17 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
     {
         const CFluidData::DaFireParams& fire = VolumeSettings.m_DaFire;
 
-        AdvectDaFire(timestep, fire);
-        AdvectVelocityDaFire(timestep, fire);
-        ApplyVorticityConfinement(timestep);
-        ComputeVelocityDivergenceDaFire(fire);
-        ComputePressure(timestep, fire.m_iIterations);
-        ProjectVelocity(timestep);
+        if (ComputeReady())
+            SimulateDaFireCompute(timestep, fire);
+        else
+        {
+            AdvectDaFire(timestep, fire);
+            AdvectVelocityDaFire(timestep, fire);
+            ApplyVorticityConfinement(timestep);
+            ComputeVelocityDivergenceDaFire(fire);
+            ComputePressure(timestep, fire.m_iIterations);
+            ProjectVelocity(timestep);
+        }
     }
     else
     {
@@ -440,6 +505,8 @@ void CFluidManager::AttachFluidData(CFluidData& FluidData)
 
         VERIFY(!pRenderTargetViews[RENDER_TARGET_VELOCITY0 + i]);
         pRenderTargetViews[RENDER_TARGET_VELOCITY0 + i] = FluidData.GetView((CFluidData::eVolumePrivateRT)i);
+        _RELEASE(pUAViews[RENDER_TARGET_VELOCITY0 + i]);
+        pUAViews[RENDER_TARGET_VELOCITY0 + i] = FluidData.GetUAV((CFluidData::eVolumePrivateRT)i);
     }
 }
 
@@ -466,10 +533,17 @@ void CFluidManager::DetachAndSwapFluidData(CFluidData& FluidData)
     _RELEASE(pRenderTargetViews[RENDER_TARGET_COLOR]);
     pRenderTargetViews[RENDER_TARGET_COLOR] = pV;
 
+    //  The storage views follow the colour textures through the swap.
+    gvk::UnorderedAccessView* pU = FluidData.GetUAV(CFluidData::VP_COLOR);
+    FluidData.SetUAV(CFluidData::VP_COLOR, pUAViews[RENDER_TARGET_COLOR]);
+    _RELEASE(pUAViews[RENDER_TARGET_COLOR]);
+    pUAViews[RENDER_TARGET_COLOR] = pU;
+
     for (size_t i = 0; i < CFluidData::VP_NUM_TARGETS; ++i)
     {
         pRTTextures[RENDER_TARGET_VELOCITY0 + i]->surface_set(0);
         _RELEASE(pRenderTargetViews[RENDER_TARGET_VELOCITY0 + i]);
+        _RELEASE(pUAViews[RENDER_TARGET_VELOCITY0 + i]);
     }
 }
 
@@ -483,10 +557,8 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
     PIX_EVENT(AdvectColorBFECC);
 
     // Clear to zero
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {});
-
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
     if (bTeperature)
         RCache.set_Element(m_SimulationTechnique[SS_AdvectTemp]);
     else
@@ -508,6 +580,7 @@ void CFluidManager::AdvectColorBFECC(float timestep, bool bTeperature)
 
     // Advect back to get \bar{\phi}
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR]);
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {});
     ref_selement AdvectElement;
     if (bTeperature)
         AdvectElement = m_SimulationTechnique[SS_AdvectTemp];
@@ -656,11 +729,10 @@ void CFluidManager::ApplyVorticityConfinement(float timestep)
     PIX_EVENT(ApplyVorticityConfinement);
 
     // Compute vorticity
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {}); // black
-
     // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource( NULL );
     // SetRenderTarget( RENDER_TARGET_TEMPVECTOR );
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {}); // black
     // TechniqueVorticity->GetPassByIndex(0)->Apply(0);
     RCache.set_Element(m_SimulationTechnique[SS_Vorticity]);
     m_pGrid->DrawSlices();
@@ -700,9 +772,8 @@ void CFluidManager::ComputeVelocityDivergence(float /*timestep*/)
 {
     PIX_EVENT(ComputeVelocityDivergence);
 
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {}); // black
-
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {}); // black
     RCache.set_Element(m_SimulationTechnique[SS_Divergence]);
 
     // pShaderResourceVariables[RENDER_TARGET_TEMPVECTOR]->SetResource( NULL );
@@ -839,10 +910,8 @@ void CFluidManager::AdvectDaFire(float timestep, const CFluidData::DaFireParams&
 
     PIX_EVENT(AdvectDaFire);
 
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {});
-
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
     RCache.set_Element(m_SimulationTechnique[SS_Advect]);
     RCache.set_c(strTimeStep, timestep);
     RCache.set_c(strModulate, 1.0f);
@@ -850,6 +919,7 @@ void CFluidManager::AdvectDaFire(float timestep, const CFluidData::DaFireParams&
     m_pGrid->DrawSlices();
 
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR]);
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {});
     ref_selement AdvectElement = m_SimulationTechnique[SS_Advect];
     RCache.set_Element(AdvectElement);
     {
@@ -894,12 +964,136 @@ void CFluidManager::ComputeVelocityDivergenceDaFire(const CFluidData::DaFirePara
 {
     PIX_EVENT(ComputeVelocityDivergenceDaFire);
 
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
-
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR]);
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
     RCache.set_Element(m_SimulationTechnique[SS_DaFireDivergence]);
     SetDaFireConstants(p);
     m_pGrid->DrawSlices();
+}
+
+bool CFluidManager::ComputeReady() const
+{
+    for (size_t i = 0; i < CK_Num; ++i)
+    {
+        if (!m_ComputeKernel[i])
+            return false;
+    }
+    constexpr size_t written[] = {RENDER_TARGET_VELOCITY1, RENDER_TARGET_COLOR, RENDER_TARGET_TEMPSCALAR,
+        RENDER_TARGET_TEMPVECTOR, RENDER_TARGET_TEMPPRESSURE, RENDER_TARGET_VELOCITY0, RENDER_TARGET_PRESSURE};
+    for (size_t rtIndex : written)
+    {
+        if (!pUAViews[rtIndex])
+            return false;
+    }
+    return true;
+}
+
+//	One kernel over the cells the slice draws cover (1..size-2 on every axis), four by four by four.
+void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const std::function<void()>& setup)
+{
+    SPass& P = *m_ComputeKernel[kernel]->E[0]->passes[0];
+    RCache.set_States(P.state);
+    RCache.set_CS(P.cs);
+    RCache.set_Constants(P.constants);
+    RCache.set_Textures(P.T);
+    if (setup)
+        setup();
+
+    auto* ctx = HW.get_context(RCache.context_id);
+    gvk::UnorderedAccessView* uav = pUAViews[target];
+    const UINT initial = ~0u;
+    ctx->CSSetUnorderedAccessViews(0, 1, &uav, &initial);
+    RCache.Compute(u32(m_iTextureWidth + 1) / 4, u32(m_iTextureHeight + 1) / 4, u32(m_iTextureDepth + 1) / 4);
+    gvk::UnorderedAccessView* none = nullptr;
+    ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
+    RCache.clear_CS_resources();
+}
+
+//	The draw path's texture patch (find_texture_stage), on the kernel's own list.
+void CFluidManager::BindKernelTexture(ComputeKernel kernel, const shared_str& name, size_t source)
+{
+    STextureList* T = &*(m_ComputeKernel[kernel]->E[0]->passes[0]->T);
+    pRTTextures[source]->bind(RCache, T->find_texture_stage(name));
+}
+
+//	The campfire's step as compute: the passes of AdvectDaFire, AdvectVelocityDaFire, ApplyVorticityConfinement,
+//	ComputeVelocityDivergenceDaFire, ComputePressure and ProjectVelocity in their order, with the same clears and
+//	constants, each pixel shader run by a kernel over the same cells (PERF_DESIGN.md F2).
+void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFireParams& p)
+{
+    static shared_str strModulate("modulate");
+    static shared_str strTimeStep("timestep");
+    static shared_str strForward("forward");
+    static shared_str strEpsilon("epsilon");
+    static shared_str strColorName(m_pEngineTextureNames[RENDER_TARGET_COLOR_IN]);
+    static shared_str strPressureName(m_pEngineTextureNames[RENDER_TARGET_PRESSURE]);
+
+    PIX_EVENT(simulate_fluid_compute);
+
+    //  No volume may stay bound for output while a kernel reads or writes it; the context's pass
+    //  ends now (a pending change would only reach it at the next draw).
+    for (u32 i = 0; i < 4; ++i)
+        RCache.set_RT(nullptr, i);
+    RCache.set_ZB(nullptr);
+    RCache.end_pass();
+
+    //  AdvectDaFire: the forward and backward plain advections, then the campfire's own.
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {});
+    DispatchKernel(CK_Advect, RENDER_TARGET_TEMPVECTOR, [&] {
+        RCache.set_c(strTimeStep, timestep);
+        RCache.set_c(strModulate, 1.0f);
+        RCache.set_c(strForward, 1.0f);
+    });
+    DispatchKernel(CK_Advect, RENDER_TARGET_TEMPSCALAR, [&] {
+        BindKernelTexture(CK_Advect, strColorName, RENDER_TARGET_TEMPVECTOR);
+        RCache.set_c(strTimeStep, timestep);
+        RCache.set_c(strModulate, 1.0f);
+        RCache.set_c(strForward, -1.0f);
+    });
+    DispatchKernel(CK_DaFireAdvect, RENDER_TARGET_COLOR, [&] {
+        SetDaFireConstants(p);
+        RCache.set_c(strTimeStep, timestep);
+        RCache.set_c(strModulate, m_fDecay);
+        RCache.set_c(strForward, 1.0f);
+    });
+
+    //  AdvectVelocityDaFire
+    DispatchKernel(CK_DaFireAdvectVel, RENDER_TARGET_VELOCITY1, [&] {
+        SetDaFireConstants(p);
+        RCache.set_c(strTimeStep, timestep);
+        RCache.set_c(strModulate, 1.0f);
+        RCache.set_c(strForward, 1.0f);
+    });
+
+    //  ApplyVorticityConfinement: the confinement kernel adds its force to the velocity, as the draw's
+    //  additive blend did.
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
+    DispatchKernel(CK_Vorticity, RENDER_TARGET_TEMPVECTOR, {});
+    DispatchKernel(CK_Confinement, RENDER_TARGET_VELOCITY1, [&] {
+        RCache.set_c(strEpsilon, m_fConfinementScale);
+        RCache.set_c(strTimeStep, timestep);
+    });
+
+    //  ComputeVelocityDivergenceDaFire and ComputePressure: the Jacobi pairs ping-pong through a second volume. With
+    //  the pressure's own pair that volume has the pressure's one channel, the divergence carries the six
+    //  neighbours' boundary bits beside it and an iteration reads them there (the obstacles do not change within a
+    //  step): eight reads a cell where there were fourteen, the same arithmetic.
+    const bool fast = m_ComputeKernel[CK_DivergenceMask] && m_ComputeKernel[CK_JacobiFast];
+    const ComputeKernel divergence = fast ? CK_DivergenceMask : CK_DaFireDivergence;
+    const ComputeKernel jacobi = fast ? CK_JacobiFast : CK_Jacobi;
+    const size_t pressure_temp = fast ? RENDER_TARGET_TEMPPRESSURE : RENDER_TARGET_TEMPSCALAR;
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
+    DispatchKernel(divergence, RENDER_TARGET_TEMPVECTOR, [&] { SetDaFireConstants(p); });
+    RCache.ClearRT(pRenderTargetViews[pressure_temp], {});
+    for (int iteration = 0; iteration < p.m_iIterations / 2; iteration++)
+    {
+        DispatchKernel(jacobi, pressure_temp, [&] { BindKernelTexture(jacobi, strPressureName, RENDER_TARGET_PRESSURE); });
+        DispatchKernel(jacobi, RENDER_TARGET_PRESSURE, [&] { BindKernelTexture(jacobi, strPressureName, pressure_temp); });
+    }
+
+    //  ProjectVelocity
+    DispatchKernel(CK_Project, RENDER_TARGET_VELOCITY0, [&] { RCache.set_c(strModulate, 1.0f); });
 }
 
 void CFluidManager::RenderFluid(CFluidData& FluidData)
@@ -929,11 +1123,10 @@ void CFluidManager::UpdateObstacles(const CFluidData& FluidData, float timestep)
 {
     PIX_EVENT(Fluid_update_obstacles);
     //  Reset data
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_OBSTACLES], {}); // black
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_OBSTVELOCITY], {}); // black
-
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_OBSTACLES], 0);
     RCache.set_RT(pRenderTargetViews[RENDER_TARGET_OBSTVELOCITY], 1);
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_OBSTACLES], {}); // black
+    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_OBSTVELOCITY], {}); // black
 
     m_pObstaclesHandler->ProcessObstacles(FluidData, timestep);
 

@@ -1,0 +1,11 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The sun's accumulation in two passes (r2_rendertarget.cpp CBlender_gvk_sun_split): accum_sun_all.ps without the
+// seam's discard, under early depth and stencil tests (the seam marked the stencil: accum_sun_all_seam.ps).
+#define GVK_SUN_MM_READ
+#define GVK_SUN_SPLIT_LIGHT
+
+#undef MSAA_OPTIMIZATION
+#undef USE_MINMAX_SM
+#include "accum_sun_near.ps"

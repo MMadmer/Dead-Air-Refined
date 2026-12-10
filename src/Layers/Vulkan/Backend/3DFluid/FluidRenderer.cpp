@@ -96,6 +96,7 @@ void CFluidRenderer::InitShaders()
         shader.create(&Blender, "null");
         for (size_t i = 0; i < 3; ++i)
             m_RendererTechnique[RS_CompRayData_Back + i] = shader->E[i];
+        m_RendererTechnique[RS_QuadClear] = shader->E[3];
     }
 
     {
@@ -335,6 +336,8 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
 
     CalculateLighting(FluidData, LightData);
 
+    m_bScissor = m_RendererTechnique[RS_QuadClear] && ComputeScreenRects(FluidData);
+
     //	Set shader element to set up all necessary constants to constant buffer
     //	If you change constant buffer layout make sure this hack works ok.
     RCache.set_Element(m_RendererTechnique[RS_CompRayData_Back]);
@@ -354,9 +357,10 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
 
     // Raycast into the temporary render target:
     //  raycasting is done at the smaller resolution, using a fullscreen quad
-    RCache.ClearRT(RT[RRT_RayCastTex], {}); // black
-
+    //  Bound to its rectangle the quad still writes every texel the passes below read: no clear.
     pTarget->u_setrt(RCache, RT[RRT_RayCastTex], nullptr, nullptr, nullptr); // LDR RT
+    if (!m_bScissor)
+        RCache.ClearRT(RT[RRT_RayCastTex], {}); // black
 
     RImplementation.rmNormal(RCache);
 
@@ -370,6 +374,8 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
     PrepareCBuffer(FluidData, m_iRenderTextureWidth, m_iRenderTextureHeight);
     if (bRenderDaFire)
         SetDaFireConstants(VolumeSettings.m_DaFire, LightData);
+    if (m_bScissor)
+        RCache.set_Scissor(&m_rcSmall);
     DrawScreenQuad();
 
     // Render to the back buffer sampling from the raycast texture that we just created
@@ -392,7 +398,92 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
     if (bRenderDaFire)
         SetDaFireConstants(VolumeSettings.m_DaFire, LightData);
 
+    if (m_bScissor)
+        RCache.set_Scissor(&m_rcFull);
     DrawScreenQuad();
+    if (m_bScissor)
+    {
+        RCache.set_Scissor(nullptr);
+        m_bScissor = false;
+    }
+}
+
+// F1 (PERF_DESIGN.md 4.3). Outside the grid box the ray data is zero, and every pass of the draw
+// then writes what a zero ray gives, which the composite adds as nothing. So each pass is bound to
+// the box's rectangle on its target, widened until every texel a pass reads inside its rectangle
+// was written this frame by the pass before it: the composite reads the small targets one texel
+// around its own position (bilinear taps), the edge detection one texel around (its 3x3 kernel),
+// and the small passes read the full-size ray data at their own position. False leaves the draw
+// unbound: a corner on or behind the eye plane (the box may then cover any part of the screen), or
+// a box off the screen.
+bool CFluidRenderer::ComputeScreenRects(const CFluidData& FluidData)
+{
+    const int width = int(RT[RRT_RayDataTex]->dwWidth);
+    const int height = int(RT[RRT_RayDataTex]->dwHeight);
+    const int small_width = m_iRenderTextureWidth;
+    const int small_height = m_iRenderTextureHeight;
+    if (width <= 0 || height <= 0 || small_width <= 0 || small_height <= 0)
+        return false;
+
+    // The transform of the box's vertices exactly as PrepareCBuffer hands it to the shaders.
+    const Mat4 gridWorld = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&FluidData.GetTransform()));
+    const Mat4 View = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&RCache.xforms.m_v));
+    const Mat4 Projection = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&RCache.xforms.m_p));
+    const Mat4 gridMatrix = LoadFloat4x4(reinterpret_cast<const Float4x4*>(&m_gridMatrix));
+    const Mat4 WorldViewProjection = (gridMatrix * (gridWorld * View)) * Projection;
+
+    float min_x = flt_max, min_y = flt_max, max_x = -flt_max, max_y = -flt_max;
+    for (u32 corner = 0; corner < 8; ++corner)
+    {
+        Fvector4 clip;
+        StoreFloat4(reinterpret_cast<Float4*>(&clip),
+            Transform3(Set(float(corner & 1), float((corner >> 1) & 1), float((corner >> 2) & 1), 1.f),
+                WorldViewProjection));
+        if (!(clip.w > 1e-4f))
+            return false;
+        const float x = (clip.x / clip.w * 0.5f + 0.5f) * float(width);
+        const float y = (0.5f - clip.y / clip.w * 0.5f) * float(height);
+        min_x = _min(min_x, x);
+        max_x = _max(max_x, x);
+        min_y = _min(min_y, y);
+        max_y = _max(max_y, y);
+    }
+    // The projected corners are far outside the screen for a box close to the eye plane: keep the
+    // integers sane before rounding.
+    constexpr float limit = 1048576.f;
+    min_x = std::clamp(min_x, -limit, limit);
+    max_x = std::clamp(max_x, -limit, limit);
+    min_y = std::clamp(min_y, -limit, limit);
+    max_y = std::clamp(max_y, -limit, limit);
+
+    // Two pixels beyond the rounded box for the rounding of the projection.
+    constexpr int pad = 2;
+    m_rcFull.left = std::clamp(int(floorf(min_x)) - pad, 0, width);
+    m_rcFull.top = std::clamp(int(floorf(min_y)) - pad, 0, height);
+    m_rcFull.right = std::clamp(int(ceilf(max_x)) + pad, 0, width);
+    m_rcFull.bottom = std::clamp(int(ceilf(max_y)) + pad, 0, height);
+    if (m_rcFull.left >= m_rcFull.right || m_rcFull.top >= m_rcFull.bottom)
+        return false;
+
+    // Three texels around on the small targets: one for the composite's taps, one for the edge
+    // kernel's, one for the rounding between the two sizes.
+    constexpr int margin = 3;
+    const auto to_small = [](int v, int from, int to) { return int((s64(v) * to) / from); };
+    const auto to_small_up = [](int v, int from, int to) { return int((s64(v) * to + from - 1) / from); };
+    m_rcSmall.left = std::clamp(to_small(m_rcFull.left, width, small_width) - margin, 0, small_width);
+    m_rcSmall.top = std::clamp(to_small(m_rcFull.top, height, small_height) - margin, 0, small_height);
+    m_rcSmall.right = std::clamp(to_small_up(m_rcFull.right, width, small_width) + margin, 0, small_width);
+    m_rcSmall.bottom = std::clamp(to_small_up(m_rcFull.bottom, height, small_height) + margin, 0, small_height);
+
+    // The full-size ray data the small passes read (point taps at their texels' centres), and the
+    // composite's own rectangle.
+    m_rcClear.left = _min(m_rcFull.left, std::clamp(to_small(m_rcSmall.left, small_width, width) - 1, 0, width));
+    m_rcClear.top = _min(m_rcFull.top, std::clamp(to_small(m_rcSmall.top, small_height, height) - 1, 0, height));
+    m_rcClear.right =
+        _max(m_rcFull.right, std::clamp(to_small_up(m_rcSmall.right, small_width, width) + 1, 0, width));
+    m_rcClear.bottom =
+        _max(m_rcFull.bottom, std::clamp(to_small_up(m_rcSmall.bottom, small_height, height) + 1, 0, height));
+    return true;
 }
 
 //	The look of the campfire's volume: how hard the hot soot radiates, how much the plume
@@ -417,14 +508,24 @@ void CFluidRenderer::SetDaFireConstants(const CFluidData::DaFireParams& p, const
 
 void CFluidRenderer::ComputeRayData(const CFluidData &FluidData)
 {
-    // Clear the color buffer to zero
-    RCache.ClearRT(RT[RRT_RayDataTex], {});
-
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, RT[RRT_RayDataTex], nullptr, nullptr, nullptr); // LDR RT
-    RCache.set_Element(m_RendererTechnique[RS_CompRayData_Back]);
 
+    // Clear the color buffer to zero: the whole of it, or the rectangle every pass below reads.
+    pTarget->u_setrt(RCache, RT[RRT_RayDataTex], nullptr, nullptr, nullptr); // LDR RT
+    if (!m_bScissor)
+        RCache.ClearRT(RT[RRT_RayDataTex], {});
     RImplementation.rmNormal(RCache);
+    if (m_bScissor)
+    {
+        RCache.set_Element(m_RendererTechnique[RS_QuadClear]);
+        PrepareCBuffer(FluidData, Device.dwRenderWidth, Device.dwRenderHeight);
+        RCache.set_Scissor(&m_rcClear);
+        DrawScreenQuad();
+        // The box's faces are drawn as they always were: they lie inside the rectangle.
+        RCache.set_Scissor(nullptr);
+    }
+
+    RCache.set_Element(m_RendererTechnique[RS_CompRayData_Back]);
 
     PrepareCBuffer(FluidData, Device.dwRenderWidth, Device.dwRenderHeight);
 
@@ -455,6 +556,8 @@ void CFluidRenderer::ComputeEdgeTexture(const CFluidData &FluidData)
     PrepareCBuffer(FluidData, m_iRenderTextureWidth, m_iRenderTextureHeight);
 
     // Downsample the rayDataTexture to a new small texture, simply using point sample (no filtering)
+    if (m_bScissor)
+        RCache.set_Scissor(&m_rcSmall);
     DrawScreenQuad();
 
     // Create an edge texture, performing edge detection on 'rayDataTexSmall'
@@ -462,7 +565,10 @@ void CFluidRenderer::ComputeEdgeTexture(const CFluidData &FluidData)
     RCache.set_Element(m_RendererTechnique[RS_QuadEdgeDetect]);
     PrepareCBuffer(FluidData, m_iRenderTextureWidth, m_iRenderTextureHeight);
 
-    // Render
+    // Render (the element took the scissor test off: the edges inside the volume's box again, as the texture they
+    // are found in)
+    if (m_bScissor)
+        RCache.set_Scissor(&m_rcSmall);
     DrawScreenQuad();
 }
 

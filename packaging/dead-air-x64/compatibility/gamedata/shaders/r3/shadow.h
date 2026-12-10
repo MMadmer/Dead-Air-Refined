@@ -656,9 +656,43 @@ bool cheap_reject( float3 tc, inout bool full_light )
 
 #endif	//	SM_MINMAX
 
+#if defined(GRIZZLY_VULKAN) && defined(GVK_SUN_MM_READ)
+//	The exact early-out of the sun's filter (gvk_sun_minmax*.ps). s_sun_mm holds, per 8x8 block
+//	of a cascade, the depth range of the 3x3 blocks round it: texels [8b-8, 8b+15], which holds every texel the 7x7
+//	([tcs-4, tcs+3]) and the fused 11x11 ([tcs-6, tcs+5]) filters gather. A receiver nearer than all of them is lit
+//	by every tap, one beyond all of them is shadowed by every tap, and the filter answers 1 or 0 then. The blocks at
+//	the map's border are left to the filter: there the sampler's addressing decides.
+Texture2D<float2>	s_sun_mm;
+//	x: the cascade's first row in s_sun_mm, y: the blocks per side.
+uniform float4		gvk_sun_mm;
+
+//	1 lit, 0 shadowed, -1 the filter decides.
+float gvk_sun_uniform( float3 tc )
+{
+   const float2 tcs = floor( ( SMAP_size * tc.xy ) + float2( 0.5, 0.5 ) );
+   const int2   b   = int2( floor( tcs * 0.125 ) );
+   const int    n   = int( gvk_sun_mm.y );
+   [branch] if( any( b < 1 ) || any( b > n - 2 ) )
+      return -1.0;
+   const float2 r = s_sun_mm.Load( int3( b.x, b.y + int( gvk_sun_mm.x ), 0 ) );
+   //	The margin keeps the answer the filter's when the compiler computes tc.z another way by an ulp.
+   [branch] if( tc.z <= r.x - 2e-6 )
+      return 1.0;
+   [branch] if( tc.z - 0.0001 > r.y + 2e-6 )
+      return 0.0;
+   return -1.0;
+}
+#endif
+
 float shadow_hw_hq( float4 tc )
 {
 #ifdef SM_MINMAX
+#if defined(GRIZZLY_VULKAN) && defined(GVK_SUN_MM_READ)
+   //	The exact answer first: where the blocks decide, the stock reject below says the same after four gathers.
+   const float gvk_u = gvk_sun_uniform( tc.xyz / tc.w );
+   [branch] if( gvk_u >= 0.0 )
+      return gvk_u;
+#endif
    bool   full_light = false;
    bool   cheap_path = cheap_reject( tc.xyz / tc.w, full_light );
 
@@ -682,6 +716,11 @@ float shadow_hw_hq( float4 tc )
 #endif //SUN_QUALITY==4
    }
 #else //	SM_MINMAX
+#if defined(GRIZZLY_VULKAN) && defined(GVK_SUN_MM_READ)
+      const float gvk_u = gvk_sun_uniform( tc.xyz / tc.w );
+      [branch] if( gvk_u >= 0.0 )
+         return gvk_u;
+#endif
 #if SUN_QUALITY>=4 // extreme quality
       return shadow_extreme_quality_fused( tc.xyz / tc.w );
 #else // SUN_QUALITY<4

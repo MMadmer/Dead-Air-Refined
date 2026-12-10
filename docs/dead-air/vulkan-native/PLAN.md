@@ -403,25 +403,27 @@ their section describes them, and nothing else. Common rules:
   `python tools\qa\Check-DxcShaders.py --filter <name> --spirv`, C++ files with `Check-Compile.ps1`.
 - The picture does not change. Every proposal says why; the agent states in its report, per
   proposal, the argument for its own implementation and the cases it could not argue.
-- Every proposal sits behind its bit of `gvk_switch` (`src/Layers/Vulkan/Render/gvk_switch.h`:
-  on unless the command line says `-gvk_off <hexadecimal mask>`) for the length of the wave: C++
-  asks `gvk_switch::on(bit)`, a shader tests the macro of the same name (`GVK_<NAME>`, defined
-  while the proposal is on; the shader cache's tag follows the mask). A console variable would
-  be read after the cache's tag is made, hence the command line. The architect measures each
-  proposal alone on the reference scene; the switches of proposals that are kept are removed
-  at the end of the wave, a proposal that returns nothing is removed with its code.
+- For the length of the wave every proposal sat behind its bit of a command-line switch
+  (`-gvk_off <hexadecimal mask>`; a console variable would have been read after the shader
+  cache's tag was made), so the architect measured each proposal alone on the reference scene.
+  The wave is closed: the switch, its header and its macros are removed, the proposals that
+  returned time run always, and a proposal that returned nothing went with its code. What is
+  left of the old paths is what a device or a missing resource still needs: the clouds' march
+  under MSAA, the fire without a scissor, the fluid's simulation in pixel shaders, the
+  four-channel Jacobi, the stock sun passes, the depth pyramid level by level, the wood in one
+  draw, the leaves in a vertex shader where a device has no mesh shaders or refuses the pipeline.
 - The conditions of S2 and V3 are not measured first: both are implemented behind their bits
   and judged by what they return. S2 keeps the rule that the shadow of vegetation follows its
   sway: what the wind moves is drawn every frame, only geometry that cannot move is kept.
 - The agent starts no game. The architect builds, measures with
-  `tools\qaulkan\Measure-PlayerView.ps1` and compares frames with `tools\qa\Compare-Frames.py`.
+  `tools\qa\vulkan\Measure-PlayerView.ps1` and compares frames with `tools\qa\Compare-Frames.py`.
 
 | Card | Proposals | Owns | Must return (ms, reference scene) |
 |---|---|---|---|
 | P1 clouds and fire | C1, F1, then F2 | `Deferred/da_async.cpp`, the clouds phase and `da_clouds_march.h`, the fluid files of `Backend/`, new `fluid_*.cs` | 0.8 (C1 + F1), 1.2 with F2 |
-| P2 the sun | S1, S3; S2 if the architect's sub-slots show a static share of cascades 1-2 above 0.4 | the sun phase, the direct accumulation, `shadow.h`, `accum_sun*.ps`, new `accum_sun_all.ps`, the minimum/maximum pass | 0.55, 0.85 with S2 |
+| P2 the sun | S1, S3 (not kept); S2 if the architect's sub-slots show a static share of cascades 1-2 above 0.4 (not kept) | the sun phase, the direct accumulation, `shadow.h`, `accum_sun*.ps`, new `accum_sun_all.ps`, the minimum/maximum pass | 0.55, 0.85 with S2 |
 | P3 vegetation | V1, V2; V3 if the architect's overdraw figure is 1.5 or more | `da_hzb.cpp`, new `da_hzb_spd.cs`, `da_veg.cpp`, `da_tree_cut.cs`, `da_grass_blades.cpp`, the wood, leaf, mass, bloom and grass shaders | 0.4, 1.0 with V3 |
-| P4 the geometry buffer's reads | G1 | `sload.h` and the level's G-buffer shaders | 0.3 |
+| P4 the geometry buffer's reads | G1 (not kept: it changed the textures' filtering) | `sload.h` and the level's G-buffer shaders | 0.3 |
 
 V4 and V5 are taken only if the sum of what the four cards return leaves the goal unmet.
 
@@ -433,6 +435,29 @@ calls around them) call it; the core's pending-clear and output-hazard guessing 
 no caller is left. B2: `gvk::PipelineState` made once per shader pass; the per-draw hash of four
 state objects goes. Each: a recording-thread and game-thread time measurement before and after
 (`r__stats` of the core), gates 5 and 6.
+
+B1 is done. `gvk::Context` has `BeginPass(PassDesc)` / `EndPass()` and `ClearView`; the calls that
+set targets, read them back, marked them dirty and cleared a view on its own are gone from the
+core, and so are the pending clears and the separate shading-rate call (the rate image is the
+pass's). The renderer's back end (`R_Backend_Runtime_device.h`) keeps one pass description:
+`set_RT` / `set_ZB` edit it, a clear of one of its views becomes that attachment's load
+operation, any other clear is a `ClearView`. A clear said before its draws' targets are whole -
+the renderer names a pass in several calls - waits by view for the pass that names it next and
+begins that pass as its load; anything else that records carries it out first. On the reference
+frame the command stream is the one before it (1410 draws, 99 renderings, 413 barriers in 220
+batches, 3 submissions; before: 1408, 99, 414 in 218), 13 clears a frame stay outside a load
+operation (targets cleared and not drawn into at once: the fluid's volumes, the visor's drops,
+the water's ripples), the speed is the same (43.9 FPS) and gate 5's frame differs from the
+references by what two frames of one build differ by.
+
+B2 is not taken: its premise did not survive the code. A draw does not hash four state objects.
+The pipeline's description is made again only after a call that marks it dirty (a shader, a
+target format, a state object where the device lacks the dynamic state for it), it is compared
+with the bound one before anything is hashed, and with the extended dynamic state the blend,
+rasteriser and depth states are no part of the key at all: 428 pipelines are bound a frame for
+1,410 draws and none is created after the first frames. The reference frame is limited by the
+graphics card (22.7 of its 22.8 ms), so a state object made per shader pass would return
+nothing that can be measured, at the price of every blender's code.
 
 ### C1. The critic (Fable; once, after T5)
 
@@ -462,8 +487,12 @@ ranked; the architect fixes them and proves each with a targeted check. No secon
 | S2 shaders into the tree | done | c6af68920 | offline: 484 shaders, constant tables, resources and bindings identical; gate 3 clean |
 | I2 images, M1 math and NVAPI | done | 7ab7d866e | gate 5 PASS; the load log has no texture or shader failure |
 | A1 stages 2-4: own types, no DXGI, file names | done | 014365ab5, 5fcbc7aeb, 4d4c6ee90 | gates 1-3 clean (allow-list: the DXC front, format numbers in comments); gate 5 PASS; gate 6: 35.6 FPS before it |
-| E1, P1-P4 | handed out |  |  |
-| B1, B2, C1 | waiting |  |  |
+| E1 the engine without a graphics device of its own | done | 17ede0ab5, 89860faf8, b531ae942, da09c6c74 | the loading screens' QA on Vulkan; the renderer modules loaded on demand |
+| P1-P4 the speed wave, closed | done | (with the wave) | gate 6 in the player's mode: Vulkan 43.7 FPS against DirectX 11's 35.9 (1.22); gate 5 PASS per proposal |
+| B1 passes said outright | done | (with the passes) | the reference frame's command stream unchanged, 43.9 FPS, gate 5 inside the run-to-run spread |
+| B2 pipeline states | not taken |  | section 3, B2: the lookup is not per draw |
+| C1 the final review | done | (with its fixes) | one pass over the whole change: a clear kept past a command list's end, the mesh draw's bound of groups, the casters of kept cascades, the depth ranges built unread, the documents' kept and not-kept lists; all fixed |
+| T6 the gates of the final build | done | (with the review's fixes) | gates 1-4 clean; gate 5 PASS, the frame inside the spread of three references; gate 6 in the player's mode: 43.1-43.5 FPS over four runs against DirectX 11's 35.9 (1.20-1.21); gate 7: ray tracing at the highest quality with its three effects 22.9 FPS, DLSS 55.0, FSR 56.2, XeSS 61.4, FSR frame generation over FSR; gate 8: the two accepted reports of ARCHITECTURE.md 5.4 and no other error |
 
 The order changed on 2026-12-09: S2, I2 and M1 ran before A1's stages 2-4, on the alias names of
 stage 1, so that the project's own types replace the aliases in a tree that no longer needs

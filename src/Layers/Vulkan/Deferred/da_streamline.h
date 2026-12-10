@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// NVIDIA Streamline 2.14.1 (docs/dead-air/DX12_RENDERER.md, 1): the core both renderer modules
+// NVIDIA Streamline 2.14.16 (docs/dead-air/DX12_RENDERER.md, 1): the core both renderer modules
 // share - loading the signed interposer, slInit in manual-hooking mode, the device and swap chain
 // hand-over, one frame token per frame, the Reflex/PCL latency markers, and what the adapter runs
 // (DLSS, DLSS frame generation, Reflex). Everything is optional: a missing or unsigned DLL, a

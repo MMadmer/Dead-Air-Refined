@@ -69,6 +69,9 @@ CFluidData::~CFluidData()
 
 void CFluidData::CreateRTTextureAndViews(int rtIndex, gvk::Texture3DDesc TexDesc)
 {
+    // The compute step writes every private volume as a storage image (PERF_DESIGN.md F2).
+    TexDesc.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
+
     // Create the texture
     CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &m_pRTTextures[rtIndex]));
     // Create the render target view
@@ -81,6 +84,9 @@ void CFluidData::CreateRTTextureAndViews(int rtIndex, gvk::Texture3DDesc TexDesc
     DescRT.Texture3D.WSize = TexDesc.Depth;
 
     CHK_DX(HW.pDevice->CreateRenderTargetView(m_pRTTextures[rtIndex], &DescRT, &m_pRenderTargetViews[rtIndex]));
+    // Without the view the manager keeps the draw path for this volume.
+    if (FAILED(HW.pDevice->CreateUnorderedAccessView(m_pRTTextures[rtIndex], nullptr, &m_pUAViews[rtIndex])))
+        m_pUAViews[rtIndex] = nullptr;
 
     // Clear to zero
     RCache.ClearRT(m_pRenderTargetViews[rtIndex], {});
@@ -90,6 +96,7 @@ void CFluidData::DestroyRTTextureAndViews(int rtIndex)
 {
     _RELEASE(m_pRTTextures[rtIndex]);
     _RELEASE(m_pRenderTargetViews[rtIndex]);
+    _RELEASE(m_pUAViews[rtIndex]);
 }
 
 void CFluidData::Load(IReader* data)

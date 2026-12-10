@@ -41,11 +41,10 @@ void CBackend::Invalidate()
     constants.discard_pending();
     texture_slice_epoch = 0;
 
-    pRT[0] = 0;
-    pRT[1] = 0;
-    pRT[2] = 0;
-    pRT[3] = 0;
-    pZB = 0;
+    m_pass = {};
+    m_pass.colorCount = 4;
+    // Unknown until set again: the first change of a target ends whatever pass the context has.
+    m_passOpen = true;
     depth_dimensions_zb = nullptr;
 
     decl = nullptr;
@@ -179,7 +178,9 @@ void CBackend::set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image)
     m_shadingRateBase = base;
     m_shadingRateCombiner = combiner;
     m_shadingRateImage = image;
-    gvk::SetShadingRate(HW.get_context(context_id), base, image ? combiner : 0, image);
+    // The rate belongs to the pass: a change begins it again at the next draw, loading what it holds.
+    m_pass.rate = {image, base, image ? u32(combiner) : 0u};
+    m_bChangedRTorZB = true;
 }
 
 bool CBackend::RenderMesh(u32 x, u32 y, u32 z)
@@ -191,6 +192,19 @@ bool CBackend::RenderMesh(u32 x, u32 y, u32 z)
     //  State manager may alter constants
     constants.flush();
     return gvk::DispatchMesh(HW.get_context(context_id), x, y, z);
+}
+
+bool CBackend::RenderMeshIndirect(gvk::Buffer* args, u32 offset)
+{
+    if (!args)
+        return false;
+    stat.render.calls++;
+    SRVSManager.Apply(context_id);
+    ApplyRTandZB();
+    StateManager.Apply();
+    //  State manager may alter constants
+    constants.flush();
+    return gvk::DispatchMeshIndirect(HW.get_context(context_id), args, offset);
 }
 
 void CBackend::set_ClipPlanes(u32 _enable, Fplane* _planes /*=NULL */, u32 count /* =0*/)

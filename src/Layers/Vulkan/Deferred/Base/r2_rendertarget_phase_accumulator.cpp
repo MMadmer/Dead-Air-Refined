@@ -27,7 +27,10 @@ void CRenderTarget::phase_accumulator(CBackend& cmd_list)
         //	Need for MSAA to work correctly.
         if (RImplementation.o.msaa)
         {
-            HW.get_context(CHW::IMM_CTX_ID)->OMSetRenderTargets(1, &(rt_Accumulator->pRT), 0); // TODO: id
+            gvk::PassDesc accumulator;
+            accumulator.colorCount = 1;
+            accumulator.color[0].view = rt_Accumulator->pRT;
+            HW.get_context(CHW::IMM_CTX_ID)->BeginPass(accumulator); // TODO: id
         }
         cmd_list.ClearRT(rt_Accumulator, {}); // black
 

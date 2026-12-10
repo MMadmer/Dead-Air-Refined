@@ -145,6 +145,12 @@ struct State
     u32 preset{2};
     Census census;
     ref_shader s_draw[drCount], s_shadow[drCount], s_bend;
+    // The view's wood draws under the pixel shader without the widened twig's cut (draw_range).
+    ref_shader s_solid[drCount];
+    // The view's triangle leaves as mesh groups (draw_range; r3\da_shrub_leaf.ms). mesh_refused: the layer refused the
+    // pipeline, the vertex draws stand.
+    ref_shader s_mesh[drCount];
+    bool mesh_refused{};
     GpuBuffer inst_b, chunks_b, tables_b, dummy_b;
     // The frame's bends (kBendRec bytes a chunk slot): bend_chunks chunks' slots of this frame, then bend_view_chunks of
     // the view a frame back; grown in Calculate only (the cascades' tasks bind it from then on), never to fail twice on
@@ -1132,6 +1138,204 @@ void emit_thinned(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float 
     thinned_runs(n, share, keep, [&](u32 a, u32 c, float k) { emit(P, p, d, rec, first + a, c, k, lo, hi, flags); });
 }
 
+namespace
+{
+// The bins' edges in 64ths of a list: fine where the smallest prefixes end.
+constexpr u32 kOnEdge64[kOnBins + 1] = {0, 1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64};
+// (A list under half a chunk is never thinned to a prefix worth a map.)
+constexpr u32 kOnMin = 32;
+constexpr u32 kOnKinds[3] = {kKindLeaf, kKindCluster, kKindBlob};
+
+float on_look(const u8 (&row)[kOnKnots], float v)
+{
+    const float x = std::clamp(v, 0.f, 1.f) * float(kOnKnots - 1);
+    const u32 j = std::min(u32(x), kOnKnots - 2);
+    return (float(row[j]) + (float(row[j + 1]) - float(row[j])) * (x - float(j))) * (1.f / 255.f);
+}
+} // namespace
+
+void build_on_tables(Population& P, const xr_vector<u32>& elems)
+{
+    // (A tree's element carries its orders in the top bytes of two words, a shrub's in one: r3\da_shrub_common.h.)
+    const bool wide = P.index == kPopTrees;
+    constexpr size_t words = kRec / 4;
+    P.on_tables.clear();
+    P.on_index.assign(P.templates.size() * 3, ~0u);
+    for (u32 t = 0; t < P.templates.size(); ++t)
+    {
+        const Template& T = P.templates[t];
+        for (u32 s = 0; s < 3; ++s)
+        {
+            const u32 first = T.first[kOnKinds[s]], n = T.count[kOnKinds[s]];
+            if (n < kOnMin || (size_t(first) + n) * words > elems.size())
+                continue;
+            OnTable tab;
+            for (u32 b = 0; b <= kOnBins; ++b)
+                tab.edge[b] = u32((u64(n) * kOnEdge64[b] + 32) / 64);
+            for (u32 b = 0; b < kOnBins; ++b)
+            {
+                const u32 e0 = tab.edge[b], e1 = tab.edge[b + 1];
+                if (e1 <= e0)
+                    continue;
+                u32 ha[256]{}, hb[256]{};
+                for (u32 e = e0; e < e1; ++e)
+                {
+                    const u32* w = &elems[(size_t(first) + e) * words];
+                    ++ha[wide ? w[3] >> 24 : (w[3] >> 16) & 0xFFu];
+                    ++hb[wide ? w[4] >> 24 : w[3] >> 24];
+                }
+                const float inv = 255.f / float(e1 - e0);
+                for (u32 j = 0; j < kOnKnots; ++j)
+                {
+                    const float v = float(j) / float(kOnKnots - 1);
+                    float out = 0.f, stay = 0.f;
+                    for (u32 q = 0; q < 256; ++q)
+                    {
+                        const float x = float(q) * (1.f / 255.f);
+                        // (A leaf is out under its rank and stays over its fall order; a part's leaves spread a
+                        // quarter round its own.)
+                        if (s == 0)
+                        {
+                            out += x < v ? float(ha[q]) : 0.f;
+                            stay += x > v ? float(hb[q]) : 0.f;
+                        }
+                        else
+                        {
+                            out += float(ha[q]) * std::clamp((v - x + 0.25f) * 2.f, 0.f, 1.f);
+                            stay += float(hb[q]) * std::clamp((x - v + 0.25f) * 2.f, 0.f, 1.f);
+                        }
+                    }
+                    tab.out[b][j] = u8(std::min(std::ceil(out * inv), 255.f));
+                    tab.stay[b][j] = u8(std::min(std::ceil(stay * inv), 255.f));
+                }
+            }
+            P.on_index[t * 3 + s] = u32(P.on_tables.size());
+            P.on_tables.push_back(tab);
+        }
+    }
+}
+
+u32 OnMap::at(u32 k) const
+{
+    if (k < n)
+    {
+        const float x = float(k);
+        for (u32 b = 0; b < kOnBins; ++b)
+        {
+            if (x < cum[b + 1])
+                return edge[b] + u32(float(edge[b + 1] - edge[b]) * std::max(x - cum[b], 0.f) / (cum[b + 1] - cum[b]));
+        }
+    }
+    // (Past the last element on: the end of the last bin that holds one.)
+    for (u32 b = kOnBins; b-- > 0;)
+    {
+        if (cum[b + 1] > cum[b])
+            return edge[b + 1];
+    }
+    return edge[0];
+}
+
+Foliage::Foliage(const Population& P, const Instance& I)
+    : Foliage(P, I.tmpl, I.species, I.dead, I.red, I.youth, float(I.lead) * (1.f / 255.f), float(I.pheno) * (1.f / 127.f))
+{}
+
+Foliage::Foliage(const Population& P, u32 tmpl, u32 species, bool dead, bool red, float youth, float lead, float pheno) : P(P), tmpl(tmpl)
+{
+    const bool tree = P.index == kPopTrees;
+    // (A dead plant draws no foliage, a Red Forest pine all of it; QA r__veg_soft without bit 8: the lists' own first
+    // elements.)
+    if (!(ps_r__veg_soft & 8) || dead || (tree && red) || species >= kSpecies)
+        return;
+    const Fvector4* S = &g.tables[kTabSeas + species * kSeasF4];
+    out = S[0].x;
+    fall = S[0].w;
+    // (A young tree's spring lead: shrub_seas_lead.)
+    if (lead > 0.f)
+    {
+        out += (S[3].w - out) * lead;
+        fall += (S[5].w - fall) * lead;
+    }
+    // Every leaf out and none down: the lists as they are.
+    if (out > 0.975f && fall < 0.025f)
+        return;
+    const Fvector4* R = &g.tables[species * kProfF4];
+    early = pheno * R[7].x * (1.f / 120.f);
+    marc = tree ? R[18].x * (0.08f + 0.92f * std::clamp(youth, 0.f, 1.f)) : 0.f;
+    whole = false;
+}
+
+const OnMap* Foliage::of(u32 kind)
+{
+    const u32 s = kind == kKindLeaf ? 0u : (kind == kKindCluster ? 1u : (kind == kKindBlob ? 2u : 3u));
+    if (whole || s > 2)
+        return nullptr;
+    if (made[s])
+        return made[s] == 1 ? &maps[s] : nullptr;
+    const u32 slot = tmpl * 3 + s < P.on_index.size() ? P.on_index[tmpl * 3 + s] : ~0u;
+    if (slot == ~0u)
+    {
+        made[s] = 2;
+        return nullptr;
+    }
+    const OnTable& T = P.on_tables[slot];
+    OnMap& M = maps[s];
+    M.edge = T.edge;
+    const bool winter = out < 0.02f;
+    float cum = 0.f;
+    for (u32 b = 0; b < kOnBins; ++b)
+    {
+        M.cum[b] = cum;
+        float on;
+        if (s == 0)
+        {
+            // A leaf: out under its rank and staying over its fall order, the orders held inside the keys' ends; a
+            // tree's last leaves to fall hang on withered from their fall through the winter.
+            const float o = out > 0.975f ? 1.f : (out <= 0.025f ? 0.f : on_look(T.out[b], out + early));
+            const float st = fall < 0.025f ? 1.f : (fall >= 0.975f ? 0.f : on_look(T.stay[b], fall + early * 0.5f));
+            const float m = marc > 0.f ? on_look(T.stay[b], 1.f - marc) : 0.f;
+            on = winter ? m : o * st + std::max(m - st, 0.f);
+        }
+        else
+        {
+            // A part: the share of its leaves on (shrub_mass_frame's on_share).
+            const float r = on_look(T.stay[b], fall + early * 0.5f);
+            const float o = out < 0.025f ? 0.f : on_look(T.out[b], out + early);
+            const float st = fall > 0.975f ? 0.f : r;
+            const float kept = marc * (winter ? 1.f : (fall > 0.01f ? 1.f - r : 0.f));
+            on = std::max(o * st, kept);
+        }
+        cum += on * float(T.edge[b + 1] - T.edge[b]);
+    }
+    M.cum[kOnBins] = cum;
+    M.n = u32(cum + 0.5f);
+    made[s] = 1;
+    return &M;
+}
+
+void thinned_runs(const OnMap* on, u32 n, float share, float keep, const std::function<void(u32 first, u32 count, float keep)>& run)
+{
+    if (!on)
+    {
+        thinned_runs(n, share, keep, run);
+        return;
+    }
+    thinned_runs(on->n, share, keep, [&](u32 a, u32 c, float k) {
+        const u32 i0 = on->at(a), i1 = on->at(a + c);
+        if (i1 > i0)
+            run(i0, i1 - i0, k);
+    });
+}
+
+void emit_foliage(Population& P, Foliage& fo, u32 p, u32 d, u32 rec, const Template& T, u32 kind, float share, float keep, float lo, float hi,
+    u32 flags)
+{
+    if (hi <= lo)
+        return;
+    // (Unthinned: the whole list, each element by its own orders.)
+    thinned_runs(share < 1.f ? fo.of(kind) : nullptr, T.count[kind], share, keep,
+        [&](u32 a, u32 c, float k) { emit(P, p, d, rec, T.first[kind] + a, c, k, lo, hi, flags); });
+}
+
 // The population a phase of the cut culls (the trees' near and far phases, the shrubs').
 u32 cut_owner(u32 phase) { return phase == kCutShrubs ? kPopShrubs : kPopTrees; }
 
@@ -1477,6 +1681,22 @@ void build_frame()
         const float away_len = std::sqrt(away_x * away_x + away_z * away_z);
         away_x = away_len > 1e-4f ? away_x / away_len : 0.f;
         away_z = away_len > 1e-4f ? away_z / away_len : 0.f;
+        // ... and whose shadow can reach the view: its bound swept along the light over the
+        // shadow's length - half as much again for ground that falls away, two metres round it for the filter's reach -
+        // lies on the inner side of every plane of the view somewhere. A caster the view's planes turn away shades no
+        // pixel and no froxel of the frame (the grass holds its casting tiles the same way: da_grass_blades.cpp).
+        const float sweep = 1.5f * shadow / std::max(std::sqrt(1.f - elev * elev), 0.05f) + 5.f;
+        const auto casts_into_view = [&](const Instance& I) {
+            Fvector end;
+            end.mad(I.bound.P, L.sun, -sweep);
+            const float r = I.bound.R + 2.f;
+            for (size_t k = 0; k < view.p_count; ++k)
+                if (view.planes[k].classify(I.bound.P) > r && view.planes[k].classify(end) > r)
+                    return false;
+            return true;
+        };
+        // A kept cascade (r__sun_cache_ms) is read by later views: only the cascade drawn every frame is culled by this one.
+        const bool kept_maps = ps_r__sun_cache_ms > 0 && RImplementation.o.support_rt_arrays;
         // The view's instances go near to far (their chunks in that order within each draw): the near crowns' leaves
         // fill the depth buffer first and the alpha-tested leaves behind them fail the early depth test instead of
         // being shaded. They take their instance records before the ones only the cascades see (at the record cap a
@@ -1501,12 +1721,28 @@ void build_frame()
                 const float ax = L.cam.x - I.bound.P.x, az = L.cam.z - I.bound.P.z;
                 const float u = std::clamp(ax * away_x + az * away_z, 0.f, shadow);
                 const float gap = std::sqrt((ax - away_x * u) * (ax - away_x * u) + (az - away_z * u) * (az - away_z * u));
+                bool cast = false, cast_known = false;
                 for (u32 c = 0; c < P->cascades; ++c)
                     if (d < reach[c] && gap < 0.75f * cascade_size(c) + I.bound.R)
-                        P->cascade_order.push_back({c, i});
+                    {
+                        if (!cast_known)
+                        {
+                            cast = casts_into_view(I);
+                            cast_known = true;
+                        }
+                        if (cast || (kept_maps && c > 0))
+                            P->cascade_order.push_back({c, i});
+                    }
             }
         });
         std::sort(P->view_order.begin(), P->view_order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        // A cascade's plants from the sun's side on: the map's depth test turns the texels of the ones behind away before
+        // their shader runs. A map is the same in any order.
+        std::stable_sort(P->cascade_order.begin(), P->cascade_order.end(), [P, &L](const auto& a, const auto& b) {
+            if (a.first != b.first)
+                return a.first < b.first;
+            return P->instances[a.second].bound.P.dotproduct(L.sun) > P->instances[b.second].bound.P.dotproduct(L.sun);
+        });
     };
     if (mt)
         xr_parallel_for(TaskRange<u32>(0, kPops, 1), [&](const TaskRange<u32>& range) {
@@ -1694,14 +1930,23 @@ void set_bend_caps(CBackend& cmd)
 
 // The shaders' constants and resources, then `count` chunks from `first` of draw d of population P. pass: 0 the view,
 // else a shadow map's (sun: the side its quads turn to, texel: its texel in metres, the wood's floor).
-void draw_range(CBackend& cmd, const Population& P, const ref_shader& shader, u32 first, u32 count, u32 pass, u32 d, const Fvector& sun,
-    float texel, s32 cut_phase = -1)
+bool ready(const ref_shader& s);
+
+// The mesh arguments of a cut list's draw (r3\da_tree_cut_args.cs): past the indexed draws' own. Then the spill
+// arguments: an indexed draw's again, of the lists whose groups are past one mesh record's bound and empty otherwise.
+constexpr u32 kCutMeshArgs = kCutPhases * drCount * 20;
+constexpr u32 kCutSpillArgs = kCutMeshArgs + kCutPhases * drCount * 12;
+
+// (wood: the wood's elements the draw takes - r3\da_shrub_common.h da_shrub_class. mesh: `shader` is the draw's mesh
+// shader; false when the layer refused its pipeline. spill: a cut list's vertex draw by the spill arguments.)
+bool draw_range_class(CBackend& cmd, const Population& P, const ref_shader& shader, u32 first, u32 count, u32 pass, u32 d,
+    const Fvector& sun, float texel, s32 cut_phase, u32 wood, bool mesh = false, bool spill = false)
 {
     const bool cut = cut_phase >= 0;
     if (!count || !shader)
-        return;
+        return true;
     if (P.skip_draw(d, pass))
-        return;
+        return true;
     const Latch& L = g.latch;
     const VertexClassInfo& vc = g.vclass[kDrawClass[d]];
     cmd.set_Element(shader->E[0]);
@@ -1709,6 +1954,7 @@ void draw_range(CBackend& cmd, const Population& P, const ref_shader& shader, u3
     cmd.set_c("da_shrub_draw", float(vc.verts / kChunk), float(kDrawKind[d]), float(d), float(pass));
     cmd.set_c("da_shrub_chunk0", float(first), float(ps_r__dbg_wood), cut ? 1.f : 0.f,
         (ps_r__dbg_trees & 65536) ? 2.f : ((ps_r__dbg_trees & 32768) ? 1.f : 0.f));
+    cmd.set_c("da_shrub_class", float(wood), 0.f, 0.f, 0.f);
     cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
     cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, float(Device.dwFrame & 63u));
     cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, texel);
@@ -1726,14 +1972,78 @@ void draw_range(CBackend& cmd, const Population& P, const ref_shader& shader, u3
     cmd.SRVSManager.SetVSResource(6, P.aux_b.srv ? P.aux_b.srv : g.dummy_b.srv);
     set_bend_caps(cmd);
     cmd.SRVSManager.SetPSResource(4, g.tables_b.srv);
-    if (cut)
-        cmd.RenderIndirect(g.cut_args_b.buf, (u32(cut_phase) * drCount + d) * 20, 1);
+    bool drawn = true;
+    if (mesh)
+    {
+        // A chunk's leaves in the draw's groups.
+        const u32 groups = vc.indices / (3 * mesh_group(d));
+        if (cut)
+            drawn = cmd.RenderMeshIndirect(g.cut_args_b.buf, kCutMeshArgs + (u32(cut_phase) * drCount + d) * 12);
+        else
+        {
+            const u32 step = kMeshGroupsMax / groups;
+            for (u32 at = 0; at < count && drawn; at += step)
+            {
+                cmd.set_c("da_shrub_chunk0", float(first + at), float(ps_r__dbg_wood), 0.f,
+                    (ps_r__dbg_trees & 65536) ? 2.f : ((ps_r__dbg_trees & 32768) ? 1.f : 0.f));
+                drawn = cmd.RenderMesh(std::min(step, count - at) * groups, 1, 1);
+            }
+        }
+    }
+    else if (cut)
+        cmd.RenderIndirect(g.cut_args_b.buf, (spill ? kCutSpillArgs : 0u) + (u32(cut_phase) * drCount + d) * 20, 1);
     else
         cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, count);
     for (u32 slot = 0; slot < 7; ++slot)
         cmd.SRVSManager.SetVSResource(slot, nullptr);
     cmd.SRVSManager.SetPSResource(4, nullptr);
     cmd.SRVSManager.Apply(cmd.context_id);
+    return drawn;
+}
+
+// The trees' stock wood twice in the view: a pixel shader that can discard has its depth test after it, and the
+// bark's is the dearest in the frame - every triangle of a trunk behind a wall, of a patch under its tube, of a branch
+// behind the crown's leaves paid for all of it. So the elements nothing widened to the pixel floor go under the same
+// shader without the widened twig's cut (r3\da_shrub_wood_solid.ps), its depth test before it, and the rest under the
+// one with it; the vertex shaders tell the two apart by the element (da_shrub_class) and drop the other draw's early.
+// A stock patch is never under the floor: one draw. (The thin wood stays one draw: the vertices its second draw only
+// threw away cost more than its early tests gave.)
+//
+// The view's triangle leaves as mesh groups: the vertex draw works a leaf out once a corner - the
+// frame's two million leaf vertices were over a millisecond of its vertex shader -, a mesh group's thread once a leaf.
+// (The stock patches lost by it: their vertices are three times a leaf's, and the mesh draw of them cost 0.45 ms more.)
+void draw_range(CBackend& cmd, const Population& P, const ref_shader& shader, u32 first, u32 count, u32 pass, u32 d, const Fvector& sun,
+    float texel, s32 cut_phase = -1)
+{
+    const bool view = !pass && shader._get() == g.s_draw[d]._get();
+    // A cut list's mesh draw is one indirect record of kMeshGroupsMax groups at the most. A list with room for more is
+    // drawn twice: the arguments' shader (r3\da_tree_cut_args.cs) gives the frame's list to the mesh record while its
+    // groups fit and to the vertex draw of the spill arguments past them, and leaves the other record empty.
+    bool spill = false;
+    if (view && !g.mesh_refused && ready(g.s_mesh[d]))
+    {
+        if (draw_range_class(cmd, P, g.s_mesh[d], first, count, pass, d, sun, texel, cut_phase, 0u, true))
+        {
+            spill = cut_phase >= 0 && mesh_group(d) &&
+                g.cut_reg[cut_phase][d][1] / kChunk * (g.vclass[kDrawClass[d]].indices / (3 * mesh_group(d))) > kMeshGroupsMax;
+            if (!spill)
+                return;
+        }
+        else
+        {
+            g.mesh_refused = true;
+            Msg("! [veg] the leaves' mesh draw was refused: their vertex draws stand");
+        }
+    }
+    if (view && ready(g.s_solid[d]))
+    {
+        const bool patch = d == drPatch;
+        draw_range_class(cmd, P, g.s_solid[d], first, count, pass, d, sun, texel, cut_phase, patch ? 0u : 1u, false, spill);
+        if (!patch)
+            draw_range_class(cmd, P, shader, first, count, pass, d, sun, texel, cut_phase, 2u, false, spill);
+        return;
+    }
+    draw_range_class(cmd, P, shader, first, count, pass, d, sun, texel, cut_phase, 0u, false, spill);
 }
 
 // The frame's chunks of draw d of population P in pass `pass` (the view, a sun cascade, the rain map).
@@ -1818,7 +2128,17 @@ bool create_shaders(bool trees)
     g.s_draw[drWood].create(&b_wood, "r2" DELIMITER "da_shrub_wood");
     g.s_draw[drWood8] = g.s_draw[drWood];
     g.s_draw[drWood16] = g.s_draw[drWood];
+    // The view's whole wood under early depth tests (draw_range).
+    const bool wood_early = da_async_shader_exists("da_shrub_wood_solid.ps");
     g.s_draw[drLeaf8].create(&b_leaf, "r2" DELIMITER "da_shrub_leaf");
+    // The view's triangle leaves as mesh groups (draw_range).
+    g.mesh_refused = false;
+    if (HW.native.meshShaderTier && da_async_shader_exists("da_shrub_leaf.ms"))
+    {
+        static CBlender_da_shrub b_leaf_mesh("da_shrub_leaf#ms", "da_shrub_leaf", false);
+        g.s_mesh[drLeafCut].create(&b_leaf_mesh, "r2" DELIMITER "da_shrub_leaf_mesh");
+        g.s_mesh[drSpray4] = g.s_mesh[drLeafCut];
+    }
     g.s_draw[drLeaf4] = g.s_draw[drLeaf8];
     g.s_draw[drSpray] = g.s_draw[drLeaf8];
     g.s_draw[drLeafCut] = g.s_draw[drLeaf8];
@@ -1859,6 +2179,15 @@ bool create_shaders(bool trees)
         g.s_draw[drStock16] = g.s_draw[drStock32];
         g.s_draw[drStock8] = g.s_draw[drStock32];
         g.s_draw[drPatch].create(&b_patch, "r2" DELIMITER "da_tree_patch");
+        if (wood_early)
+        {
+            static CBlender_da_shrub b_stock_solid("da_tree_stock", "da_shrub_wood_solid", false),
+                b_patch_solid("da_tree_patch", "da_shrub_wood_solid", false);
+            g.s_solid[drStock32].create(&b_stock_solid, "r2" DELIMITER "da_tree_stock_solid");
+            g.s_solid[drStock16] = g.s_solid[drStock32];
+            g.s_solid[drStock8] = g.s_solid[drStock32];
+            g.s_solid[drPatch].create(&b_patch_solid, "r2" DELIMITER "da_tree_patch_solid");
+        }
         g.s_shadow[drStock32].create(&s_stock, "r2" DELIMITER "da_tree_stock_shadow");
         g.s_shadow[drStock16] = g.s_shadow[drStock32];
         g.s_shadow[drStock8] = g.s_shadow[drStock32];
@@ -1964,6 +2293,8 @@ void release_gpu()
     {
         g.s_draw[d].destroy();
         g.s_shadow[d].destroy();
+        g.s_solid[d].destroy();
+        g.s_mesh[d].destroy();
     }
     g.s_bend.destroy();
     g.s_axis_bend.destroy();
@@ -2168,7 +2499,7 @@ void cut_dispatch(CBackend& cmd, u32 phase)
     const Population* P = pop(cut_owner(phase));
     if (!g.cut_n[phase] || !pop_on(P))
         return;
-    const bool hzb = ps_r__trees_occlusion && da_hzb_build(cmd);
+    const bool hzb = ps_r__trees_occlusion && da_hzb_build_stage(cmd);
     const Latch& L = g.latch;
     static constexpr u32 zero[drCount]{};
     {
@@ -2181,7 +2512,12 @@ void cut_dispatch(CBackend& cmd, u32 phase)
             const u32(&r)[4] = g.cut_reg[phase][d];
             cmd.set_ca("da_tree_cut_reg", d, float(r[0]), float(r[1]), float(r[2]), float(r[3]));
         }
-        cmd.set_c("da_tree_cut1", float(phase * drCount), 0.f, 0.f, 0.f);
+        cmd.set_c("da_tree_cut1", float(phase * drCount), float(kCutMeshArgs), float(kCutSpillArgs), 0.f);
+        for (u32 d = 0; d < drCount; d += 4)
+        {
+            const auto groups = [](u32 k) { return mesh_group(k) ? float(g.vclass[kDrawClass[k]].indices / (3 * mesh_group(k))) : 0.f; };
+            cmd.set_ca("da_tree_cut_mesh", d / 4, groups(d), groups(d + 1), groups(d + 2), groups(d + 3));
+        }
     };
     u32 first = 0;
     for (u32 q = 0; q < phase; ++q)
@@ -2340,7 +2676,8 @@ void da_veg_level_load()
     }
     else
     {
-        static constexpr u32 zero_args[kCutPhases * drCount * 5]{};
+        // (An indexed draw's five words a list, then a mesh draw's three, then the spill draw's five.)
+        static constexpr u32 zero_args[kCutPhases * drCount * 13]{};
         gvk::BufferDesc staging{};
         staging.ByteWidth = kCutPhases * drCount * 4;
         staging.Usage = gvk::USAGE_STAGING;

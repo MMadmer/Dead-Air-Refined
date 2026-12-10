@@ -265,7 +265,10 @@ grid; any other size is refused (the kind stands stock, with a log line). `gener
 A template is a kind, a species and a tilt bucket: every placement of them draws it on its own transform. The level's
 templates are grown on the task pool, their leaf elements capped by the level's budget (9 million elements shared
 out on Extreme, 0.85 / 0.7 / 0.5 / 0.35 of it on High / Default / Low / Minimum from the next level load, 160000 to
-20000 a template in steps of two), packed into the trees' element, axis and aux buffers and kept on disk. A template's
+20000 a template in steps of two), packed into the trees' element, axis and aux buffers and kept on disk. A crown's
+far parts - its clusters, and from them its blobs and billboards - stand at the leaf area of the leaves the template
+holds, so the budget thins a crown alike at every distance; the level's log says how many templates the budget
+holds under their species' leaf area and the least share one keeps (`[trees] the leaf budget holds ...`). A template's
 aux, in 32-byte slots from its first: a header (the patch vertices' first slot and count, their sidecar's slot, the
 rings' first slot; the junction table's slot and length, the junction records' slot and count), the grafted axes'
 junction table (a u16 an axis: its record + 1), the junction records (two slots each: the parent's axis point and
@@ -301,7 +304,15 @@ the hulls, the clusters and the blobs draw a prefix of their elements, the lit o
 to keep the area; the flowers and fruit at twice it (a cherry's fruit were tens of thousands of elements a tree).
 Every such prefix - the view's and the shadows' - ends softly (`emit_thinned`, `SHRUBS.md`): its last 30 % shrinks
 away by rank. With a hard end each leaf at the end of a thinned crown's prefix popped in and out, grown, as the
-distance moved it - thousands a second as one walked toward a tree, its crown's inside blinking. The leaves' floor
+distance moved it - thousands a second as one walked toward a tree, its crown's inside blinking. **The prefix is
+taken from the foliage on now** (`da_veg.cpp`, `Foliage`): the list runs by the light, and so do the season orders
+(`autumn_order`: an old tree's lit leaves fall last, a maple's and an oak's first, a pine sheds its inner needles),
+so through the leaf fall the first elements of the list were not the crown's mix - grown to stand for the whole
+crown they kept it full from afar while it thinned at hand, or bared it early. Every template's leaves, clusters and
+blobs have a table of their season orders in bins along the list (`build_on_tables`), an instance's state (its
+species' season row with its spring lead, its own days early or late, its marcescent share) gives the count on in
+each bin, and a thinned tier - the view's, the shadows', the lights', the billboards' clusters - draws the first of
+those. With every leaf out and none down, and for an unthinned tier, the list is taken as it is. The leaves' floor
 (`leaf_kpx`) holds the thinned tier's survivors to about 2.2 times their size at its end (at 5 px on Extreme a third
 of an oak's leaves stood at 25 m grown to 5 px: big flat confetti floating round a bare crown, its twigs under a
 pixel). The crowns' fine detail (`crown`): the leaves' floor past the quads and a leafy crown's wood floors (its
@@ -693,9 +704,9 @@ youth, dead, red, the hemisphere ratio) and `da_trees_bb_mark` (cleared: its cel
 - `r__trees_detail <0.25..8>` (QA, default 1): multiplies the preset's crown detail (the leaves' floor and a leafy
   crown's wood floors divided by it); `r__trees_far_detail <0.25..4>` (QA, default 1): the thinned leaves' and the
   clusters' tiers end at their leaf pixels divided by it (0.5: the tiers before 1.6.0's fix round).
-- `r__veg_soft <0..7>` (QA, default 7): the vegetation's soft switches, bits - 1 the thinned prefixes' soft ends, 2 the
-  crowns' wood prefixes', 4 the stock wood's morphs (the ring levels and the patches' tessellation); off, the hard
-  switch (an A/B).
+- `r__veg_soft <0..15>` (QA, default 15): the vegetation's soft switches, bits - 1 the thinned prefixes' soft ends, 2
+  the crowns' wood prefixes', 4 the stock wood's morphs (the ring levels and the patches' tessellation), 8 the thinned
+  prefixes taken from the foliage on now; off, the hard switch or the list's own first elements (an A/B).
 - `r__dbg_trees <mask>` (QA): hides draws - 1 the stock tubes, 2 the patches, 4 the grafted wood, 8 the leaves, 32 the
   blooms, 64 the clusters, 128 the blobs, 256 the billboards, 512 every shadow map and the rain map; 1024, 2048, 4096,
   8192 the trees in the leaves', the thinned leaves', the clusters' or the blobs' tier (the view); 16384 the clusters and
@@ -718,13 +729,14 @@ youth, dead, red, the hemisphere ratio) and `da_trees_bb_mark` (cleared: its cel
   - red the leaves' share, green their translucency -, `level_lods_<level>`: DDS, and level 0 as PNG).
 - `r__trees_bb_rebake` (QA): every billboard drawn again next frame, the stock path's calibration too.
 
-The generator's version is `kGenVer` (`da_trees.cpp`, now 35: the rings' morph table and the patches' third sidecar,
+The generator's version is `kGenVer` (`da_trees.cpp`, now 37: the rings' morph table and the patches' third sidecar,
 the tessellation's lift; the patch cover seen from the axis with a step back per
 sixteenth and the hidden stretches, the patches' tessellation, the leaf orders' quantiles, the whole LAI, the
 islands, the wires, the bare limbs, the apical dominance, the misfit rings held, the patches' uv in metres, the
 caps' end grain and the open cut ends' fans, nothing grafted on a cut end's face nor on a conifer's limb without a
 card branch, a conifer's bare grafted rods dropped, the stock's flat strips of bark grown as thin dead branches, a
-conifer's blobs smaller and up to 2048, the far parts at the whole leaf area where the budget thinned the leaves; the
+conifer's blobs smaller and up to 2048, the far parts at the leaves the tree holds (a crown the budget thinned stood in them at the leaf area the cap left
+out too, up to three times the near leaves': full from afar, thinning out as one walked up to it); the
 aux header, the junctions and the sidecars; the strips by their places welded; the patches tessellated by places, their
 borders laid onto the tubes, their bark by two tubes - their feet between the rings' planes, weighted by their fit, the world's projection
 where both smear, eased over the patch, a parent's against its tube, a place's pairs alike -, the caps' one normal, a

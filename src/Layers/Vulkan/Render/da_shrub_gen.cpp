@@ -4328,18 +4328,9 @@ void generate_on_skeleton(const Arch& arch_in, const Skeleton& skel, uint32_t se
     b.mechanics();
     b.bounds();
     b.clusters();
-    // A crown the budget thinned (a forty-metre spruce's tufts: a twentieth of its leaf area, a bare pole with a few dots
-    // from 150 m) stands in its far parts at its whole leaf area: the clusters' and so the blobs' cover from the leaf area
-    // the cap left out too, three times the near leaves' at the most.
-    if (!arch.max_leaves_set && by_area > b.leaf_cap)
-    {
-        double have = 0.0;
-        for (const Leaf& f : out.leaves)
-            have += f.area;
-        const float k = have > 1e-6 ? clampf(float(double(b.leaf_target()) / have), 1.f, 3.f) : 1.f;
-        for (Cluster& c : out.clusters)
-            c.area *= k;
-    }
+    // (The far parts stand at the leaves the tree holds: a crown the level's budget thinned had its clusters, and so its
+    // blobs and billboards, at the leaf area the cap left out too - up to three times the near leaves' -, a crown full
+    // from afar that thinned out as one walked up to it.)
     b.blobs();
     out.climb_top = ts.climb_top;
 }

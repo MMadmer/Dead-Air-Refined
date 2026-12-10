@@ -78,6 +78,28 @@ bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z)
     return c && draw(c);
 }
 
+bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset)
+{
+    const ContextRef ref = ResolveContext(context);
+    Device* d = ref.device;
+    if (!d || !d->caps.meshShaders || !args || !g_vk.vkCmdDrawMeshTasksIndirectEXT || d->meshRefused.load(std::memory_order_relaxed))
+        return false;
+    const auto draw = [args, offset](Context* c) {
+        if (c->MeshIndirect(args, offset))
+            return true;
+        c->Owner()->meshRefused.store(true, std::memory_order_relaxed);
+        return false;
+    };
+    // Written ahead, the refusal reaches the caller with its next call: one frame late.
+    if (ref.front && d->Ahead())
+    {
+        ref.front->Stream()->Run([draw](Context& c) { draw(&c); });
+        return true;
+    }
+    Context* c = ref.front ? ref.front->Target() : ref.direct;
+    return c && draw(c);
+}
+
 bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)
 {
     const ContextRef ref = ResolveContext(context);
@@ -114,42 +136,6 @@ bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs)
     const u64 spent = u64(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
     const u64 budget = u64(timeoutMs) * 1000000ull;
     return dev->timeline.Wait(dev->vk, value, budget > spent ? budget - spent : 0);
-}
-
-static void ApplyShadingRate(Context* c, UINT baseRate, UINT imageCombiner, gvk::Resource* rateImage);
-
-void SetShadingRate(gvk::Context* context, UINT baseRate, UINT imageCombiner, gvk::Resource* rateImage)
-{
-    Device* d = DeviceOf(context);
-    if (!d || !d->caps.shadingRate)
-        return;
-    Record(context, [=](Context* c) { ApplyShadingRate(c, baseRate, imageCombiner, rateImage); });
-}
-
-static void ApplyShadingRate(Context* c, UINT baseRate, UINT imageCombiner, gvk::Resource* rateImage)
-{
-    const bool useImage = imageCombiner != 0 && rateImage;
-    if (c->shadingRate != baseRate || c->rateCombiner != imageCombiner)
-    {
-        c->shadingRate = baseRate;
-        c->rateCombiner = imageCombiner;
-        c->applied.rateDirty = true;
-    }
-    gvk::Resource* image = useImage ? rateImage : nullptr;
-    if (c->shadingRateImage != useImage || c->rateImage != image)
-    {
-        if (image)
-            image->AddRef();
-        if (c->rateImage)
-            c->rateImage->Release();
-        c->rateImage = image;
-        c->shadingRateImage = useImage && image;
-        // The rate image is an attachment of the rendering: a new one begins a new rendering.
-        c->MarkTargetsDirty();
-        c->applied.rateDirty = true;
-        c->applied.pipelineDirty = true;
-        c->applied.hazardsDirty = true;
-    }
 }
 
 void SaveComputeSection(gvk::Context* context, UINT srvs, UINT uavs)
@@ -247,7 +233,7 @@ bool PrepareNativeImage(gvk::Context* context, gvk::Resource* resource, bool wri
         return false;
     // Clears folded into later load operations land now: none may follow the SDK's write.
     c->EndRendering();
-    c->FlushPendingClears(nullptr);
+    c->FlushPassLoads();
     const VkImageLayout layout = write ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     const VkAccessFlags2 access = write ? VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT :
                                           VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
@@ -290,7 +276,7 @@ void* BeginNative(gvk::Context* context)
     if (!cmd)
         return nullptr;
     c->EndRendering();
-    c->FlushPendingClears(nullptr);
+    c->FlushPassLoads();
     c->FlushBarriers();
     return cmd;
 }

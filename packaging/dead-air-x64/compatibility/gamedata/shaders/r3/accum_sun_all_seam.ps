@@ -1,0 +1,11 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The sun's accumulation in two passes (r2_rendertarget.cpp CBlender_gvk_sun_split): the seam of a cascade's pass
+// alone. It marks the stencil for the pass of the light after it (accum_sun_all_light*.ps), which then has no discard
+// and is shaded only where the stencil and the depth let it.
+#define GVK_SUN_SPLIT_MASK
+
+#undef MSAA_OPTIMIZATION
+#undef USE_MINMAX_SM
+#include "accum_sun_near.ps"

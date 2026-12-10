@@ -6,6 +6,7 @@
 #include "da_hzb.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Backend/GpuTimers.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -13,6 +14,26 @@ namespace
 {
 // Levels of the pyramid (r3\da_hzb.h da_hzb_lv): down to one texel for a depth of 16384 pixels.
 constexpr u32 kLevels = 14;
+// The depth attachment as the one-dispatch pass reads it.
+constexpr pcstr kDepthName = "$user$da_hzb_depth";
+
+// The pyramid in one dispatch (r3\da_hzb_spd.cs): the depth read where the G-buffer leaves it, no copy.
+class CBlender_da_hzb_spd : public IBlender
+{
+public:
+    LPCSTR getComment() override { return "INTERNAL: depth pyramid, one dispatch"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override
+    {
+        IBlender::Compile(C);
+        if (C.iElement > 0)
+            return;
+        C.r_ComputePass("da_hzb_spd");
+        C.r_dx11Texture("s_depth_src", kDepthName);
+        C.r_End();
+    }
+};
 
 // Its pass (r3\da_hzb.cs): the first level reads the depth as the G-buffer left it, copied (CRenderTarget::copy_depth)
 // since the depth stays bound for the draws.
@@ -51,6 +72,12 @@ struct State
     u32 prev_frame{u32(-1)};
     u32 prev_w{}, prev_h{};
     Fmatrix prev_view{}, prev_project{};
+    // The one-dispatch pass: its shader, the depth's view, the groups' counter (one texel, zero between dispatches).
+    ref_shader spd;
+    bool spd_tried{};
+    ref_texture depth;
+    gvk::Texture2D* count_tex{};
+    gvk::UnorderedAccessView* count_uav{};
 };
 State g;
 
@@ -115,10 +142,96 @@ bool make_texture(u32 w, u32 h)
     g.h = h;
     return true;
 }
+
+void release_spd()
+{
+    _RELEASE(g.count_uav);
+    _RELEASE(g.count_tex);
+    if (g.depth)
+        g.depth->surface_set(nullptr);
+    ref_texture().swap(g.depth);
+    g.spd.destroy();
+    g.spd_tried = false;
+}
+
+// The pyramid of the texture made for w x h: the same levels as the pass per level, from the depth
+// attachment in one dispatch. False, with nothing recorded, where the per-level pass would run instead; it runs where the
+// depth copy could be made (it exists without MSAA, r2_rendertarget.cpp), so the pyramid exists on the same frames.
+bool build_single(CBackend& cmd, u32 w, u32 h)
+{
+    CRenderTarget* T = RImplementation.Target;
+    if (RImplementation.o.msaa || !T->rt_Render_Depth || !T->rt_Render_Depth->pSurface)
+        return false;
+    if (!g.spd_tried)
+    {
+        g.spd_tried = true;
+        if (!da_async_shader_exists("da_hzb_spd.cs"))
+            return false;
+        gvk::Texture2DDesc desc{};
+        desc.Width = desc.Height = desc.MipLevels = desc.ArraySize = 1;
+        desc.Format = gvk::FORMAT_R32_UINT;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_UNORDERED_ACCESS;
+        const u32 zero = 0;
+        gvk::SubresourceData data{};
+        data.pSysMem = &zero;
+        data.SysMemPitch = sizeof(zero);
+        if (FAILED(HW.pDevice->CreateTexture2D(&desc, &data, &g.count_tex)) ||
+            FAILED(HW.pDevice->CreateUnorderedAccessView(g.count_tex, nullptr, &g.count_uav)))
+        {
+            _RELEASE(g.count_uav);
+            _RELEASE(g.count_tex);
+            return false;
+        }
+        g.depth.create(kDepthName);
+        g.depth->surface_set(T->rt_Render_Depth->pSurface);
+        static CBlender_da_hzb_spd blender;
+        g.spd.create(&blender, "r2" DELIMITER "da_hzb_spd");
+    }
+    SPass* pass = g.spd && g.spd->E[0] && !g.spd->E[0]->passes.empty() ? &*g.spd->E[0]->passes[0] : nullptr;
+    if (!pass || !pass->cs || !pass->cs->sh || !g.count_uav)
+        return false;
+    // The depth is read where it is, so it leaves the output merger first: an input aliasing a bound output binds as
+    // null. Every caller sets the G-buffer's targets again after its compute work.
+    cmd.set_ZB(nullptr);
+    // (The same surface again is no change: the view stands.)
+    g.depth->surface_set(T->rt_Render_Depth->pSurface);
+    const u32 gx = (u32(g.lv[0].z) + 63) / 64, gy = (u32(g.lv[0].w) + 63) / 64;
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
+    const UINT initial[2] = {~0u, ~0u};
+    gvk::UnorderedAccessView* none[2]{};
+    cmd.set_States(pass->state);
+    cmd.set_CS(pass->cs);
+    cmd.set_Constants(pass->constants);
+    if (pass->T)
+        cmd.set_Textures(pass->T);
+    cmd.set_c("da_hzb_spd", float(g.levels), float(gx * gy), float(w), float(h));
+    for (u32 k = 0; k < kLevels; ++k)
+        cmd.set_ca("da_hzb_spd_lv", k, g.lv[k]);
+    gvk::UnorderedAccessView* uavs[2] = {g.uav, g.count_uav};
+    ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
+    cmd.Compute(gx, gy, 1);
+    ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
+    cmd.clear_CS_resources();
+    cmd.SRVSManager.Apply(cmd.context_id);
+    return true;
+}
 } // namespace
 
 bool da_hzb_build(CBackend& cmd)
 {
+    // (The timer's brackets are the immediate context's: a build recorded on another list is not timed.)
+    CGpuTimerScope gpu(CGpuTimers::HzbBuild, cmd.context_id == HW.IMM_CTX_ID);
+    {
+        const u32 w = std::max(Device.dwRenderWidth ? Device.dwRenderWidth : Device.dwWidth, 1u);
+        const u32 h = std::max(Device.dwRenderHeight ? Device.dwRenderHeight : Device.dwHeight, 1u);
+        if (((g.tex && g.w == w && g.h == h) || make_texture(w, h)) && build_single(cmd, w, h))
+        {
+            g.frame = Device.dwFrame;
+            return true;
+        }
+    }
     if (!g.shader_tried)
     {
         g.shader_tried = true;
@@ -162,6 +275,16 @@ bool da_hzb_build(CBackend& cmd)
     }
     g.frame = Device.dwFrame;
     return true;
+}
+
+// The vegetation stage's pyramid: its cuts and the grass generation hide by one build of the frame - the stage's
+// first, or the clusters' second pass's - where each built its own over the plants drawn before it. An older pyramid
+// hides less, never more: the picture is the same.
+bool da_hzb_build_stage(CBackend& cmd)
+{
+    if (g.srv && g.frame == Device.dwFrame)
+        return true;
+    return da_hzb_build(cmd);
 }
 
 void da_hzb_bind(CBackend& cmd, u32 slot, bool on)
@@ -219,6 +342,7 @@ void da_hzb_unbind(CBackend& cmd, u32 slot)
 void da_hzb_destroy()
 {
     release_texture();
+    release_spd();
     g.shader.destroy();
     g.shader_tried = false;
     g.frame = u32(-1);

@@ -59,10 +59,16 @@ float2	shrub_leaf_corner	(uint corner, bool quad, uint s, bool tri)
 	return float2((corner & 1u) != 0u ? vw.y : -vw.y, vw.x);
 }
 
-v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
+// The corners a call works out: the vertex draw's own one, a mesh thread's three (da_shrub_leaf.ms).
+#ifndef SHRUB_LEAF_CORNERS
+#define SHRUB_LEAF_CORNERS	1
+#endif
+
+// A leaf's vertices from vertex V on (V.corner the first of them): what the leaf is once, then its corners.
+void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS])
 {
 	v2p_shrub_leaf O = (v2p_shrub_leaf)0;
-	shrub_vtx V = shrub_vertex(vid, iid, SHRUB_K_LEAF);
+	uint ci;
 	const uint sp = V.I.species;
 	const float4 P0 = shrub_prof(sp, 0), P1 = shrub_prof(sp, 1), P5 = shrub_prof(sp, 5);
 	// (A young tree's spring ahead of the old trees'.)
@@ -79,7 +85,7 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	const uint draw_id = uint(da_shrub_draw.z + 0.5f);
 	const bool cut = draw_id == SHRUB_DR_LEAF_CUT || draw_id == SHRUB_DR_SPRAY_CUT;
 	const bool cross2 = draw_id == SHRUB_DR_NEEDLE2;
-	const uint corner = spray3 ? V.corner - j * lv : (cross2 ? V.corner & 3u : V.corner);
+	const uint corner0 = spray3 ? V.corner - j * lv : (cross2 ? V.corner & 3u : V.corner);
 	const float hash = spray3 ? frac(V.hash * 7.31f + float(j) * 0.618034f) : V.hash;
 	// This bush's place in the season: its own few days early or late (the species' spread between bushes).
 	const float early = shrub_early(V.I, sp);
@@ -105,7 +111,9 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	if (!V.valid || V.I.dead || out_k * stay_k <= 0.0f || (spray3 && float(j) >= max(round(P0.z), 1.0f)))
 	{
 		O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
-		return O;
+		for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
+			Ov[ci] = O;
+		return;
 	}
 	const shrub_elem E = V.E;
 	const shrub_inst I = V.I;
@@ -117,7 +125,9 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		if (shrub_out_of_view(I, shrub_world(I, E.p), 2.2f * max(lw.x, lw.y) * I.scale * max(V.grow, 1.0f)))
 		{
 			O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
-			return O;
+			for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
+				Ov[ci] = O;
+			return;
 		}
 	}
 #endif
@@ -214,24 +224,20 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	// (The far quads' and a far spray's leaves: one triangle each, half a quad's primitives - a leaf of a few pixels was
 	// a pair of triangles, and the leaves cost their setting up more than their pixels.)
 	const bool tri = (spray3 ? lv : per) == 3u;
-	const float2 c = shrub_leaf_corner(corner, cut || cross2 || (spray3 ? lv : per) == 4u, sp, tri);
+	const bool quad = cut || cross2 || (spray3 ? lv : per) == 4u;
 	// The blade's shape: the midrib drooping to the tip. Its fold along the midrib (a compound leaf's along its rachis)
 	// is shaded (the pixel shader turns each half's normal up toward the midrib): the hull has no vertex on the midrib
 	// to fold the geometry about, and a quad's lifted halves floated the leaf off its petiole.
 	const float droop = round_kind ? 0.0f : P5.x;
 	const float fold = round_kind ? 0.0f : P1.w;
-	// (A triangle's plane droops to the tip as the leaf does: its apex past the tip a straight line on.)
-	float3 off = dir * (c.y * Ll) - nrm * (droop * Ll * c.y * (tri ? 1.0f : c.y)) + side * (c.x * 0.5f * Wl);
 	// The texture: the species' leaf a or b (a far spray's billboard its card), mirrored by the leaf's own hash.
 	const float layer = card ? T8.z : shrub_leaf_layer(sp, hash);
 	const float mirror = frac(hash * 11.3f) < 0.5f ? -1.0f : 1.0f;
-	const float2 uv = float2(0.5f + 0.5f * c.x * mirror, c.y);
 #ifndef SHRUB_SHADOW
 	// Small and edge-on, a leaf turns a little toward the camera (it never thins below the floor).
 	const float view_z = max(dot(lbase - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f);
 	const float px_w = Wl / max(da_shrub_cam.w * view_z, 1e-5f);
 	const float edge = (1.0f - abs(dot(nrm, to_eye))) * saturate(1.0f - px_w / 6.0f);
-	off += cross(dir, to_eye) * (c.x * 0.5f * Wl * 0.6f * edge);
 #endif
 
 	// Flutter about the petiole (pitch about the side, roll about the midrib) in the wind's eddies.
@@ -240,22 +246,51 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	float sp1, cp1, sr1, cr1;
 	sincos(fl.x, sp1, cp1);
 	sincos(fl.y, sr1, cr1);
-	float3 o1 = shrub_rotate(shrub_rotate(off, side, sp1, cp1), dir, sr1, cr1);
-	float3 q = lbase + o1;
-	float3 n = shrub_rotate(shrub_rotate((round_kind && sprayish) || cross2 ? nrm_lit : nrm, side, sp1, cp1), dir, sr1, cr1);
-	float3 t = shrub_rotate(cross2 ? side_lit : side, dir, sr1, cr1);
-	const float h_rest = shrub_root_height(I, q);
-	shrub_bend(q, n, t, V.slot, E.axis, s_axis, I, false);
-	[branch] if (I.tree)
-		q = shrub_tree_sway(q, I, h_rest, false);
+	const float3 n0 = shrub_rotate(shrub_rotate((round_kind && sprayish) || cross2 ? nrm_lit : nrm, side, sp1, cp1), dir, sr1, cr1);
+	const float3 t0 = shrub_rotate(cross2 ? side_lit : side, dir, sr1, cr1);
+	float3 n = n0, t = t0;
+	// The corners: each its place on the blade, fluttered, bent by the element's bend (its loads and turn once) and
+	// swayed with the tree. The leaf's normal and side bend with its first.
+	const shrub_bend_rec B = shrub_bend_of(V.slot, E.axis, s_axis, I, false);
+	float3 off[SHRUB_LEAF_CORNERS], q[SHRUB_LEAF_CORNERS];
+	float2 uv[SHRUB_LEAF_CORNERS];
+	float h_rest[SHRUB_LEAF_CORNERS];
+	for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
+	{
+		const float2 c = shrub_leaf_corner(corner0 + ci, quad, sp, tri);
+		// (A triangle's plane droops to the tip as the leaf does: its apex past the tip a straight line on.)
+		float3 o = dir * (c.y * Ll) - nrm * (droop * Ll * c.y * (tri ? 1.0f : c.y)) + side * (c.x * 0.5f * Wl);
+#ifndef SHRUB_SHADOW
+		o += cross(dir, to_eye) * (c.x * 0.5f * Wl * 0.6f * edge);
+#endif
+		off[ci] = o;
+		uv[ci] = float2(0.5f + 0.5f * c.x * mirror, c.y);
+		float3 qc = lbase + shrub_rotate(shrub_rotate(o, side, sp1, cp1), dir, sr1, cr1);
+		h_rest[ci] = shrub_root_height(I, qc);
+		float3 nb = n0, tb = t0;
+		shrub_bend_by(B, qc, nb, tb, E.axis, s_axis, I, false);
+		if (ci == 0u)
+		{
+			n = nb;
+			t = tb;
+		}
+		[branch] if (I.tree)
+			qc = shrub_tree_sway(qc, I, h_rest[ci], false);
+		q[ci] = qc;
+	}
 
 #ifdef SHRUB_SHADOW
-	O.hpos = mul(m_WVP, float4(q, 1.0f));
-	O.tex = float4(uv, layer, shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash));
-	return O;
+	for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
+	{
+		O.hpos = mul(m_WVP, float4(q[ci], 1.0f));
+		O.tex = float4(uv[ci], layer, shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash));
+		Ov[ci] = O;
+	}
 #else
 	// The same leaf on the previous frame: the previous wind and flutter, the same shape.
-	float3 qp = q;
+	float3 qp[SHRUB_LEAF_CORNERS];
+	for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
+		qp[ci] = q[ci];
 	[branch] if (shrub_mv_deform(lbase))
 	{
 		const shrub_wind Wp = shrub_wind_at(I, true);
@@ -263,17 +298,17 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		float a, b, e, f;
 		sincos(flp.x, a, b);
 		sincos(flp.y, e, f);
-		qp = lbase + shrub_rotate(shrub_rotate(off, side, a, b), dir, e, f);
-		float3 np = nrm, tp = side;
-		shrub_bend(qp, np, tp, V.slot, E.axis, s_axis, I, true);
-		[branch] if (I.tree)
-			qp = shrub_tree_sway(qp, I, h_rest, true);
+		const shrub_bend_rec Bp = shrub_bend_of(V.slot, E.axis, s_axis, I, true);
+		for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
+		{
+			float3 qc = lbase + shrub_rotate(shrub_rotate(off[ci], side, a, b), dir, e, f);
+			float3 np = nrm, tp = side;
+			shrub_bend_by(Bp, qc, np, tp, E.axis, s_axis, I, true);
+			[branch] if (I.tree)
+				qc = shrub_tree_sway(qc, I, h_rest[ci], true);
+			qp[ci] = qc;
+		}
 	}
-	O.hpos = mul(m_WVP, float4(q, 1.0f));
-	O.hpos_cur = mul(m_WVP_nojit, float4(q, 1.0f)).xyw;
-	O.hpos_prev = mul(m_WVP_prev, float4(qp, 1.0f)).xyw;
-	O.pv = mul(m_WV, float4(q, 1.0f)).xyz;
-	O.uv = uv;
 
 	// Colour: the season's, per leaf; the underside lighter and, for the willows' silvery ones, bluer.
 	float4 col = shrub_leaf_colour_k(sp, K0, rank, fall, light, hash, 0.0f);
@@ -312,6 +347,23 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	const uint flags = uint(shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash) + 0.5f);
 	O.b = uint4(und_t, (shrub_leaf_u8x4(shrub_to_albedo(shrub_seas(sp, 10).rgb * cl.yzw * far_k), 0.0f) & 0xFFFFFFu) | (uint(layer + 0.5f) << 24),
 		f32tof16(px_w) | (f32tof16(gloss) << 16), flags | (f32tof16(fold) << 16));
-	return O;
+	for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
+	{
+		O.hpos = mul(m_WVP, float4(q[ci], 1.0f));
+		O.hpos_cur = mul(m_WVP_nojit, float4(q[ci], 1.0f)).xyw;
+		O.hpos_prev = mul(m_WVP_prev, float4(qp[ci], 1.0f)).xyw;
+		O.pv = mul(m_WV, float4(q[ci], 1.0f)).xyz;
+		O.uv = uv[ci];
+		Ov[ci] = O;
+	}
 #endif
 }
+
+#ifndef SHRUB_LEAF_MESH
+v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
+{
+	v2p_shrub_leaf O[SHRUB_LEAF_CORNERS];
+	shrub_leaf_vertices(shrub_vertex(vid, iid, SHRUB_K_LEAF), O);
+	return O[0];
+}
+#endif

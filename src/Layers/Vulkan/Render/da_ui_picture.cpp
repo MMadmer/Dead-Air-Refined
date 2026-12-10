@@ -96,9 +96,8 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
     for (u32 pass = 0; pass < 2; ++pass)
     {
         const float c = pass ? 1.f : 0.f;
-        const float clear[4] = { c, c, c, 0.f };
         Target->u_setrt(RCache, w, h, targets.view, nullptr, nullptr, nullptr);
-        context->ClearRenderTargetView(targets.view, clear);
+        RCache.ClearRT(targets.view, Fcolor(c, c, c, 0.f));
         draw();
         context->CopySubresourceRegion(targets.staging[pass], 0, 0, 0, 0, targets.target, 0, &box);
     }

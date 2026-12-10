@@ -93,4 +93,18 @@ public:
     virtual BOOL canBeLMAPped() { return FALSE; }
     virtual void Compile(CBlender_Compile& C);
 };
+
+// One step of the simulation as a compute kernel (PERF_DESIGN.md F2): the pixel shader's
+// textures, samplers and constants, bound in element 0 only.
+class CBlender_fluid_compute : public IBlender
+{
+    pcstr m_kernel;
+
+public:
+    explicit CBlender_fluid_compute(pcstr kernel) : m_kernel(kernel) {}
+    virtual LPCSTR getComment() { return "INTERNAL: 3dfluid compute step"; }
+    virtual BOOL canBeDetailed() { return FALSE; }
+    virtual BOOL canBeLMAPped() { return FALSE; }
+    virtual void Compile(CBlender_Compile& C);
+};
 } // namespace xray::render::RENDER_NAMESPACE

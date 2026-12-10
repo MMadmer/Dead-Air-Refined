@@ -140,6 +140,22 @@ public:
         m_pRenderTargetViews[id]->AddRef();
         return m_pRenderTargetViews[id];
     }
+    // The storage views of the compute step; null where its kernels did not compile. They travel with
+    // the textures through the colour swap, as the render target views do.
+    void SetUAV(eVolumePrivateRT id, gvk::UnorderedAccessView* pV)
+    {
+        if (pV)
+            pV->AddRef();
+        if (m_pUAViews[id])
+            m_pUAViews[id]->Release();
+        m_pUAViews[id] = pV;
+    }
+    gvk::UnorderedAccessView* GetUAV(eVolumePrivateRT id) const
+    {
+        if (m_pUAViews[id])
+            m_pUAViews[id]->AddRef();
+        return m_pUAViews[id];
+    }
     const Fmatrix& GetTransform() const { return m_Transform; }
     const xr_vector<Fmatrix>& GetObstaclesList() const { return m_Obstacles; }
     const xr_vector<CFluidEmitters::CEmitter>& GetEmittersList() const { return m_Emitters; }
@@ -176,6 +192,7 @@ private:
 
     gvk::RenderTargetView* m_pRenderTargetViews[VP_NUM_TARGETS];
     gvk::Texture3D* m_pRTTextures[VP_NUM_TARGETS];
+    gvk::UnorderedAccessView* m_pUAViews[VP_NUM_TARGETS]{};
 
     //	Not owned: the effect that built it keeps it alive.
     gvk::Texture3D* m_pStaticObstacles{};

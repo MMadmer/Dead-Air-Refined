@@ -881,8 +881,17 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     const DaTreeBbTemplate& tb = it.tb;
     const float px = bake_px_per_m() / std::max(g_tb.info.R, 1.f);
     const float keep_c = floor_keep(2.f * T.cluster_r, px, std::max(g_tb.info.kpx, 0.5f) * 2.f);
-    const u32 firsts[3] = {T.first[kKindStock] + T.stock_lod_first[2], T.first[kKindPatch] + T.count[kKindPatch], T.first[kKindCluster]};
-    const u32 counts[3] = {T.stock_lod_count[2], T.patch_far, kept(T.count[kKindCluster], keep_c)};
+    // (The clusters on now, as the view's far tier draws them: the record's look below.)
+    u32 c_first = 0, c_count = kept(T.count[kKindCluster], keep_c);
+    Foliage fo(P, tb.tmpl, tb.species, tb.dead, tb.red, tb.youth, float(u8f(tb.youth * 0.8f)) * (1.f / 255.f), 0.f);
+    if (const OnMap* on = keep_c < 1.f ? fo.of(kKindCluster) : nullptr)
+    {
+        c_first = on->at(0);
+        c_count = on->at(kept(on->n, keep_c)) - c_first;
+    }
+    const u32 firsts[3] = {T.first[kKindStock] + T.stock_lod_first[2], T.first[kKindPatch] + T.count[kKindPatch],
+        T.first[kKindCluster] + c_first};
+    const u32 counts[3] = {T.stock_lod_count[2], T.patch_far, c_count};
     const float keeps[3] = {1.f, 1.f, keep_c};
     size_t need = 0;
     for (const u32 c : counts)

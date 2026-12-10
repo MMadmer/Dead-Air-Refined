@@ -148,6 +148,21 @@ public:
     bool m_wmark_gbuf_ok = false;
     ref_rt rt_smap_rain;
     ref_rt rt_smap_depth_minmax; //	is used for min/max sm
+    // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
+    // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
+    // accumulation's elements.
+    ref_rt rt_gvk_sun_tile;
+    ref_rt rt_gvk_sun_mm;
+    ref_shader s_gvk_sun;
+    ref_shader s_gvk_sun_split;
+    bool gvk_sun_early() const;
+    void gvk_sun_minmax(CBackend& cmd_list, u32 cascade);
+    // Whether a cascade's ranges are to be built: the filter that reads them is compiled in from the sun quality the
+    // shaders were made with (shadow.h, SUN_QUALITY > 2), and a cascade kept from an earlier frame keeps the rows
+    // built with it.
+    bool gvk_sun_ranges_due(u32 cascade, bool map_drawn) const { return gvk_sun_early() && m_gvk_sun_read && (map_drawn || !m_gvk_sun_built[cascade]); }
+    bool m_gvk_sun_read{};
+    bool m_gvk_sun_built[R__NUM_SUN_CASCADES]{};
     ref_rt rt_smap_hud; // first-person hands and item, for self-shadowing only
 
     //	Igor: for async screenshots

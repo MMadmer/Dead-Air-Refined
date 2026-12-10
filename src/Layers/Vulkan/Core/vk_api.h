@@ -224,12 +224,8 @@ void DrawInstancedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT o
 // Mesh draw with the bound mesh shader (VS slot), task shader (GS slot) and pixel shader. False when the
 // pipeline was refused, so the caller can draw its vertex path instead.
 bool DispatchMesh(gvk::Context* context, UINT x, UINT y, UINT z);
-
-// Shading rate of the following draws (gvk::ShadingRate values: 0x0 1x1, 0x1 1x2, 0x4 2x1, 0x5 2x2, 0x6 2x4,
-// 0x9 4x2, 0xA 4x4) combined with an attachment rate image (R8_UINT, one texel per shadingRateTexel pixels,
-// same values) by `imageCombiner` (gvk::ShadingRateCombiner: 0 passthrough, 1 override, 2 min, 3 max,
-// 4 sum) when `rateImage` is set. Context state like any Direct3D 11 state. Ignored without the feature.
-void SetShadingRate(gvk::Context* context, UINT baseRate, UINT imageCombiner, gvk::Resource* rateImage);
+// The same with the group counts read from `args` at `offset` (three words: x, y, z).
+bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset);
 
 // Hint around a run of dispatches/draws whose UAV writes do not overlap (DXVK's BeginUAVOverlap): no barrier
 // is inserted between them. Context state; End restores Direct3D 11 serialization.
@@ -431,7 +427,7 @@ using impl::GetNativeCaps;
 using impl::DrawIndexedIndirectCount;
 using impl::DrawInstancedIndirectCount;
 using impl::DispatchMesh;
-using impl::SetShadingRate;
+using impl::DispatchMeshIndirect;
 using impl::BeginUavOverlap;
 using impl::EndUavOverlap;
 using impl::UavBarrier;

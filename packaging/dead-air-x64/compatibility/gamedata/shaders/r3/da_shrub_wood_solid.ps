@@ -1,0 +1,9 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The wood's G-buffer pixel shader for the draws whose every element is whole (da_veg.cpp draw_range: the view's
+// tubes, patches and segments no ring of which the wire rule widened): da_shrub_wood.ps without the widened twig's
+// cut. A shader that can discard has its depth test after it - every triangle of a trunk behind a wall, of a patch
+// under its tube, of a branch behind the crown's leaves paid for the whole bark; this one's stands before it.
+#define SHRUB_WOOD_SOLID
+#include "da_shrub_wood.ps"

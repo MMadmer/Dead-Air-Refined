@@ -270,8 +270,8 @@ DaRtSection::DaRtSection()
     gvk::SaveComputeSection(m_context, da_rt_max_inputs + 1, da_rt_max_outputs);
     m_context->CSSetSamplers(0, 4, g_rt_device.samplers);
     // The passes read the depth and targets the frame still has bound for output: Direct3D 11 would read such an input as
-    // null (the native DX12 section never sees the rule). The outputs come back when the section closes.
-    m_context->OMSetRenderTargets(0, nullptr, nullptr);
+    // null (the native DX12 section never sees the rule). The pass's outputs come back when the section closes.
+    m_context->EndPass();
 }
 
 DaRtSection::~DaRtSection()

@@ -206,17 +206,17 @@ void CRenderTarget::phase_combine()
     // low/hi RTs (and the linear colour the next frame's glossy reflections reuse)
     {
         CGpuTimerScope gpu_clear(CGpuTimers::CombineClear);
-        // Clear to zero
-        RCache.ClearRT(rt_Generic_0_r, {});
-        RCache.ClearRT(rt_Generic_1_r, {});
         static const ref_rt none;
         // One copy of the frame, read next frame: the traced glossy reflections', else the screen-space reflections'.
         const ref_rt* gloss_scene = _menu_pp ? nullptr : da_rt_gloss_scene_target();
         if (!gloss_scene && !_menu_pp)
             gloss_scene = ssr_scene_target();
+        u_setrt(RCache, rt_Generic_0_r, rt_Generic_1_r, gloss_scene ? *gloss_scene : none, rt_MSAADepth);
+        // Clear to zero
+        RCache.ClearRT(rt_Generic_0_r, {});
+        RCache.ClearRT(rt_Generic_1_r, {});
         if (gloss_scene)
             RCache.ClearRT((*gloss_scene)->pRT, {});
-        u_setrt(RCache, rt_Generic_0_r, rt_Generic_1_r, gloss_scene ? *gloss_scene : none, rt_MSAADepth);
     }
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);

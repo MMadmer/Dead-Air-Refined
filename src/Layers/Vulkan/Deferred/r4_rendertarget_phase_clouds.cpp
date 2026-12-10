@@ -78,11 +78,13 @@ static void da_cloud_march_constants(CBackend& cmd_list, int tier, const ref_rt&
 
 // da_cloud_early (da_clouds_hist.h): x = this march skips hidden texels, y = the march targets may
 // hold its sentinels. Without the depth alias (DirectX 11, MSAA) both are 0 and every read is the
-// plain bilinear one of Gate 0.
+// plain bilinear one of Gate 0. An odd render size marches every texel: the half-size target is its
+// floor, and the composite's taps then reach a pixel past the 4x4 the hidden test covers.
 static void da_cloud_set_early(CBackend& cmd_list, const DaAsyncTargets* state, bool skip_hidden)
 {
     const bool alias = state && state->cloud_depth;
-    cmd_list.set_c("da_cloud_early", skip_hidden && alias ? 1.f : 0.f, alias ? 1.f : 0.f, 0.f, 0.f);
+    const bool even = !((Device.dwRenderWidth | Device.dwRenderHeight) & 1u);
+    cmd_list.set_c("da_cloud_early", skip_hidden && alias && even ? 1.f : 0.f, alias ? 1.f : 0.f, 0.f, 0.f);
 }
 
 // This frame becomes the history of the next.
@@ -128,8 +130,8 @@ void CRenderTarget::phase_clouds_march()
     cmd_list.set_Element(s_clouds_march->E[0]);
     da_cloud_march_constants(cmd_list, tier, rt_clouds[0]);
     // Texels whose whole footprint the G-buffer covered are not marched (they hold a sentinel the
-    // history and the composite leave out): only with this frame's depth under its alias, which
-    // exists on DirectX 12 only.
+    // history and the composite leave out): only with this frame's depth under its alias
+    // (da_async_targets_create).
     da_cloud_set_early(cmd_list, m_da_async, true);
     da_cloud_draw_quad(cmd_list, g_combine);
     cmd_list.set_Textures(&g_da_cloud_no_textures);

@@ -174,6 +174,10 @@ struct render_sun : public i_render_phase
     bool m_smap_render[R__NUM_SUN_CASCADES]{};
 
     bool cascade_cache_expired(u32 cascade_ind) const;
+
+    // The sun's exact early-out (render_phase_sun.cpp). Set by flush: the cascade's depth ranges
+    // were recorded and submitted apart, to be timed.
+    bool m_gvk_mm_done[R__NUM_SUN_CASCADES]{};
 };
 
 struct render_sun_old : public i_render_phase

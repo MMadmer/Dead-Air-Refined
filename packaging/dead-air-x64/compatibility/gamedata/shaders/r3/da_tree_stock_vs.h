@@ -125,6 +125,21 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	// vertex's place) and its sides off its neighbour's.
 	const float3 Ca = shrub_world(I, tree_ring_c(slot_a)), Cb = shrub_world(I, tree_ring_c(slot_b));
 	const float r_seg = max(tree_ring_r0(slot_a), tree_ring_r0(slot_b)) * I.scale;
+#if defined(GRIZZLY_VULKAN) && !defined(SHRUB_SHADOW) && !defined(SHRUB_WOOD_FAR)
+	// The view's tubes in two draws (da_shrub_class): the whole ones under the pixel shader without the widened twig's
+	// cut (da_shrub_wood_solid.ps), the rest under the one with it. A tube is whole where nothing shrinks it - its size
+	// factor one at the least, its radius the floor's or over it then (misc.w below never under one) - and both its
+	// rings have a radius to speak of (under 10 um the ratio's own floor stands in).
+	[branch] if (da_shrub_class.x > 0.5f)
+	{
+		const bool whole = V.grow >= 1.0f && min(tree_ring_r0(slot_a), tree_ring_r0(slot_b)) * I.scale >= 2e-5f;
+		if (whole != (da_shrub_class.x < 1.5f))
+		{
+			O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
+			return O;
+		}
+	}
+#endif
 #ifndef SHRUB_SHADOW
 	[branch] if (!shrub_cut_draw())
 	{
