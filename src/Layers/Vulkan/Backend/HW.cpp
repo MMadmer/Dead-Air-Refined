@@ -180,6 +180,8 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
             info.deviceProc = &da_streamline_vk_device_proc;
             // AMD FSR frame generation presents and acquires on queues of its own.
             info.presentQueues = 2;
+            // The loading screen's presenter draws its window with this device (gvk_loading.cpp).
+            info.loadingQueue = true;
         }
         R = gvk::CreateDevice(info, &pDevice, &pContext, &FeatureLevel);
     }

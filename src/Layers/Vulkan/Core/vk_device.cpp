@@ -414,27 +414,27 @@ VkPhysicalDevice PickPhysicalDevice(VkInstance instance, const LUID& luid)
     return discrete ? discrete : any;
 }
 
-std::mutex g_chosenLock;
-uint8_t g_chosenUuid[VK_UUID_SIZE]{};
-bool g_chosen = false;
-
-void NoteChosenDevice(VkPhysicalDevice physical)
-{
-    VkPhysicalDeviceIDProperties id{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
-    VkPhysicalDeviceProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &id};
-    g_vk.vkGetPhysicalDeviceProperties2(physical, &props);
-    std::lock_guard lock(g_chosenLock);
-    std::memcpy(g_chosenUuid, id.deviceUUID, VK_UUID_SIZE);
-    g_chosen = true;
-}
+// The device the loading screen's presenter shares (GetLoadingDevice).
+std::mutex g_loadingLock;
+Device* g_loadingDevice = nullptr;
 } // namespace
 
-bool ChosenDeviceUuid(uint8_t uuid[16])
+bool GetLoadingDevice(LoadingDeviceInfo& out)
 {
-    std::lock_guard lock(g_chosenLock);
-    if (g_chosen)
-        std::memcpy(uuid, g_chosenUuid, VK_UUID_SIZE);
-    return g_chosen;
+    out = {};
+    std::lock_guard lock(g_loadingLock);
+    Device* d = g_loadingDevice;
+    if (!d)
+        return false;
+    out.instance = d->instance;
+    out.physicalDevice = d->physical;
+    out.device = d->vk;
+    out.family = d->graphicsFamily;
+    out.queue = d->loadingQueue ? d->loadingQueue : d->graphicsQueue;
+    out.queueLock = d->loadingQueue ? nullptr : &d->graphicsQueueLock;
+    out.quietLock = &d->quietLock;
+    out.pushDescriptors = d->pushDescriptors;
+    return true;
 }
 
 // ============================================================================================
@@ -1307,7 +1307,6 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         Log("! no Vulkan 1.3 device");
         return gvk::ERR_UNSUPPORTED;
     }
-    NoteChosenDevice(physical);
     ExtensionList ext;
     {
         u32 count = 0;
@@ -1380,6 +1379,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     VkPhysicalDevicePresentWaitFeaturesKHR fPresentWait{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
     VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fInterlock{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT};
     VkPhysicalDeviceMultiDrawFeaturesEXT fMultiDraw{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTI_DRAW_FEATURES_EXT};
+    VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR fDerivatives{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
     VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT fSwapMaint{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT};
     VkPhysicalDeviceFeatures2 features2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &f13};
 
@@ -1395,6 +1395,11 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     const bool hasPresentWait = ext.Has(VK_KHR_PRESENT_ID_EXTENSION_NAME) && ext.Has(VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
     const bool hasInterlock = ext.Has(VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME);
     const bool hasMultiDraw = ext.Has(VK_EXT_MULTI_DRAW_EXTENSION_NAME);
+    // A compute shader that samples with implicit derivatives (Shader Model 6.6) declares them; NVIDIA's older name
+    // carries the same structure.
+    const char* derivativesExt = ext.Has(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME) ? VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME :
+        ext.Has(VK_NV_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME)                           ? VK_NV_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME :
+                                                                                              nullptr;
     const bool hasStencilExport = ext.Has(VK_EXT_SHADER_STENCIL_EXPORT_EXTENSION_NAME);
     const bool hasPushDescriptor = ext.Has(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
     const bool hasSwapMaint = surfaceMaintenance && ext.Has(VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME);
@@ -1425,6 +1430,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     chain(hasPresentWait, fPresentWait);
     chain(hasInterlock, fInterlock);
     chain(hasMultiDraw, fMultiDraw);
+    chain(derivativesExt != nullptr, fDerivatives);
     chain(hasSwapMaint, fSwapMaint);
     g_vk.vkGetPhysicalDeviceFeatures2(physical, &features2);
 
@@ -1697,6 +1703,10 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     }
     else
         fInterlock = VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT{fInterlock.sType, fInterlock.pNext};
+    if (derivativesExt && (fDerivatives.computeDerivativeGroupLinear || fDerivatives.computeDerivativeGroupQuads))
+        dext.push_back(derivativesExt);
+    else
+        fDerivatives = VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR{fDerivatives.sType, fDerivatives.pNext};
     caps.multiDraw = hasMultiDraw && fMultiDraw.multiDraw && !(disabledFeatures & NativeFeatureMultiDraw);
     if (caps.multiDraw)
         dext.push_back(VK_EXT_MULTI_DRAW_EXTENSION_NAME);
@@ -1790,7 +1800,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     const u32 computeHome = computeFamily != ~0u ? computeFamily : graphicsFamily;
     // A presenter's queues come last in the graphics family.
     const u32 presentBase = 1 + external.graphicsQueues + (computeHome == graphicsFamily ? external.computeQueues : 0);
-    const u32 graphicsCount = addQueue(graphicsFamily, presentBase + info.presentQueues, kPriorities);
+    // The loading screen's presenter's queue after them, where the family has one more.
+    const u32 loadingIndex = presentBase + info.presentQueues;
+    const u32 graphicsCount = addQueue(graphicsFamily, loadingIndex + (info.loadingQueue ? 1u : 0u), kPriorities);
     presentQueueIndex = presentBase;
     presentQueueCount = graphicsCount > presentBase ? (std::min)(graphicsCount - presentBase, info.presentQueues) : 0;
     native.presentQueueIndex = presentQueueIndex;
@@ -1848,6 +1860,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     }
     g_vk.LoadDevice(vk);
     g_vk.vkGetDeviceQueue(vk, graphicsFamily, 0, &graphicsQueue);
+    if (info.loadingQueue && graphicsCount > loadingIndex)
+        g_vk.vkGetDeviceQueue(vk, graphicsFamily, loadingIndex, &loadingQueue);
+    loadingShared = info.loadingQueue;
     if (computeFamily != ~0u)
         g_vk.vkGetDeviceQueue(vk, computeFamily, 0, &computeQueue);
     if (transferFamily != ~0u)
@@ -2074,6 +2089,11 @@ void Device::Shutdown()
         std::lock_guard lock(g_devicesLock);
         if (DeviceRecord* record = FindRecord(this))
             record->ready = false;
+    }
+    {
+        std::lock_guard lock(g_loadingLock);
+        if (g_loadingDevice == this)
+            g_loadingDevice = nullptr;
     }
     if (vk)
     {
@@ -2309,6 +2329,11 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
         *featureLevel = created->GetFeatureLevel();
     if (immediate)
         created->GetImmediateContext(immediate);
+    if (created->loadingShared)
+    {
+        std::lock_guard lock(g_loadingLock);
+        g_loadingDevice = created;
+    }
     *device = created;
     return S_OK;
 }

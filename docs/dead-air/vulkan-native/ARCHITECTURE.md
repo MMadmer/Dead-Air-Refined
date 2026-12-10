@@ -163,8 +163,10 @@ measurement of the recording thread asks for it.
   loader's path through `VK_ADD_LAYER_PATH`). Known and accepted, two reports:
   - `vkResetQueryPool` per pool while a command buffer in flight names another slot of that
     pool: the core tracks slots, each returned through the timeline (checked 2026-12-08);
-  - `vkSetLatencyMarkerNV` against `vkQueuePresentKHR` on one swap chain, when a latency marker
-    of the simulation falls inside a present of the submit thread (checked 2026-12-10). The
+  - Reflex's calls on the game thread (`vkSetLatencyMarkerNV`, `vkLatencySleepNV`) against the
+    swap chain's use on the recording and submit threads (`vkAcquireNextImageKHR`,
+    `vkQueuePresentKHR`), when a marker or the sleep of the simulation falls inside an acquire
+    or a present (checked 2026-12-10). The
     markers are timestamps Streamline's Reflex takes on the thread that reaches the frame's
     stage, and `VK_NV_low_latency2` describes them as given by the simulation and the render
     threads; held until the present returns, a marker would stall the simulation behind a
@@ -225,8 +227,12 @@ and XeSS stay: each is used through its Vulkan interface.
   the picture is made by a backend the active renderer provides. The Direct3D 11 backend is
   the present code, used by the frozen renderers. The Vulkan backend lives in the core: its
   own thread composes the layers (picture, animated picture, video frames decoded to system
-  memory, shader, HTML drawn once) and hands its submissions to the submit thread, which owns
-  the queue and the swap chain. A module's screens look on Vulkan as they do on DirectX 11.
+  memory, shader, HTML drawn once) into a window and a swap chain of its own, with the
+  renderer's device: a graphics-family queue kept for it (`DeviceCreateInfo::loadingQueue`,
+  `GetLoadingDevice`), or the graphics queue under its lock where the family has none to spare.
+  One device in the process: with a second one, an overlay that hooks the presents (RivaTuner
+  Statistics Server) crashed the driver presenting the loading screen. A module's screens look
+  on Vulkan as they do on DirectX 11.
 - **Renderer modules are loaded on demand.** Today the process holds all three renderer modules
   whatever the choice (measured 2026-12-08: on Vulkan `xrRender_R4.dll` and `xrRender_R5.dll`
   are loaded and bring `d3dcompiler_47.dll` with them). The module of the mode that was asked

@@ -81,7 +81,7 @@ public:
 #endif
         xrRender_initconsole();
         CrashReporter::SetGpuMemoryProvider(&vulkan_gpu_memory);
-        // the loading screen on a thread and a device of its own, as the DirectX renderers show it
+        // the loading screen on a thread and a window of its own, drawn with the renderer's device
         da_loading_presenter_register(&gvk::MakeLoadingBackend);
     }
 

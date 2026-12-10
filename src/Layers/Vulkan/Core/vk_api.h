@@ -14,6 +14,7 @@
 #include "gvk.h"
 
 #include <cstdint>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -85,6 +86,9 @@ struct DeviceCreateInfo
     // Graphics-family queues nobody else submits to, for a presenter thread (AMD FSR frame generation presents
     // and acquires on its own queues). As many as the family has.
     UINT presentQueues = 0;
+    // The loading screen's presenter shares the device (GetLoadingDevice): a graphics-family queue of its own past
+    // the presenters' above, where the family has one.
+    bool loadingQueue = false;
     // An SDK that asks more of the device once the physical device is chosen (Intel XeSS): its extensions, and - only
     // when the device has every one of them - the features it writes into the chain (VkPhysicalDeviceFeatures2,
     // structures added where the chain lacks them; the head it returns goes to vkCreateDevice, null = keep the
@@ -160,9 +164,22 @@ void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
 // Creates and destroys a throw-away instance and device; `reason` gets a short text when it cannot.
 bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize);
 
-// The deviceUUID of the physical device the last CreateDevice chose; false before any. The loading screen's
-// presenter (gvk_loading.cpp) makes a device of its own on the same adapter.
-bool ChosenDeviceUuid(uint8_t uuid[16]);
+// The device the loading screen's presenter (gvk_loading.cpp) draws its own window with: one device in the process, so
+// what hooks the device's presents (an overlay) sees no second one. Its queue nobody else submits to, or the graphics
+// queue under the queue's lock where the family had none to spare. From the creation of a device made with
+// DeviceCreateInfo::loadingQueue until its shutdown; the engine stops the presenter first.
+struct LoadingDeviceInfo
+{
+    void* instance = nullptr;       // VkInstance
+    void* physicalDevice = nullptr; // VkPhysicalDevice
+    void* device = nullptr;         // VkDevice
+    void* queue = nullptr;          // VkQueue
+    UINT family = 0;
+    std::mutex* queueLock = nullptr; // null for a queue of its own
+    std::mutex* quietLock = nullptr; // held around every use of the queue, before queueLock
+    bool pushDescriptors = false;
+};
+bool GetLoadingDevice(LoadingDeviceInfo& out);
 
 // True for objects created by this library.
 bool IsLayerDevice(gvk::Device* device);

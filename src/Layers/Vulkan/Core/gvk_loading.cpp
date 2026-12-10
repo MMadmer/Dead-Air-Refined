@@ -237,6 +237,10 @@ public:
     VkPhysicalDevice physical{};
     VkDevice device{};
     VkQueue queue{};
+    // the renderer's graphics queue's lock when the presenter has no queue of its own, and the lock a device-wide wait
+    // of the renderer's takes (vk_layer.h, Device::quietLock)
+    std::mutex* queueLock{};
+    std::mutex* quietLock{};
     u32 family{};
     VkPhysicalDeviceMemoryProperties memory{};
     VkDeviceSize uniformAlign{ 256 };
@@ -266,8 +270,23 @@ public:
         if (result == VK_ERROR_DEVICE_LOST && !lost)
         {
             lost = true;
-            Msg("! [loading] the loading screen's own device was lost (%s): the game draws it between its steps", what);
+            Msg("! [loading] the device was lost (%s): the game draws its loading screens between its steps", what);
         }
+    }
+
+    // The queue to itself for a submit, a present or a wait.
+    struct Held
+    {
+        std::unique_lock<std::mutex> quiet, queue;
+    };
+    Held hold()
+    {
+        Held held;
+        if (quietLock)
+            held.quiet = std::unique_lock(*quietLock);
+        if (queueLock)
+            held.queue = std::unique_lock(*queueLock);
+        return held;
     }
 
     // ---- objects retired while the queue may still read them ----
@@ -285,10 +304,14 @@ public:
         m_garbage.erase(it, m_garbage.end());
     }
 
+    // The presenter's queue only: the device is the renderer's, whose queues others submit to meanwhile.
     void idle()
     {
-        if (device)
-            check(vk.vkDeviceWaitIdle(device), "vkDeviceWaitIdle");
+        if (queue)
+        {
+            const auto held = hold();
+            check(vk.vkQueueWaitIdle(queue), "vkQueueWaitIdle");
+        }
         completed = submitted;
         collect(true);
     }
@@ -483,7 +506,11 @@ public:
         si.commandBufferInfoCount = 1;
         si.pCommandBufferInfos = &cb;
         vk.vkResetFences(device, 1, &setupFence);
-        VkResult result = vk.vkQueueSubmit2(queue, 1, &si, setupFence);
+        VkResult result;
+        {
+            const auto held = hold();
+            result = vk.vkQueueSubmit2(queue, 1, &si, setupFence);
+        }
         if (result == VK_SUCCESS)
             result = vk.vkWaitForFences(device, 1, &setupFence, VK_TRUE, 5'000'000'000ull);
         check(result == VK_TIMEOUT ? VK_ERROR_DEVICE_LOST : result, "an upload");
@@ -1078,9 +1105,9 @@ private:
     bool fail(pcstr what, VkResult result = VK_SUCCESS)
     {
         if (result != VK_SUCCESS)
-            Msg("! [loading] the loading screen's own device: %s failed (%s)", what, ResultText(result));
+            Msg("! [loading] the loading screen's presenter: %s failed (%s)", what, ResultText(result));
         else
-            Msg("! [loading] the loading screen's own device: %s", what);
+            Msg("! [loading] the loading screen's presenter: %s", what);
         return false;
     }
 
@@ -1102,126 +1129,47 @@ private:
         return m_window != nullptr;
     }
 
-    VkPhysicalDevice pick_physical()
-    {
-        u32 count = 0;
-        vk().vkEnumeratePhysicalDevices(m_gpu.instance, &count, nullptr);
-        xr_vector<VkPhysicalDevice> devices(count);
-        if (count)
-            vk().vkEnumeratePhysicalDevices(m_gpu.instance, &count, devices.data());
-        uint8_t chosen[VK_UUID_SIZE];
-        const bool known = impl::ChosenDeviceUuid(chosen);
-        VkPhysicalDevice discrete = VK_NULL_HANDLE, any = VK_NULL_HANDLE;
-        for (VkPhysicalDevice physical : devices)
-        {
-            VkPhysicalDeviceIDProperties id{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES };
-            VkPhysicalDeviceProperties2 props{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &id };
-            vk().vkGetPhysicalDeviceProperties2(physical, &props);
-            if (props.properties.apiVersion < VK_API_VERSION_1_3)
-                continue;
-            // the renderer's adapter; without one noted, the renderer's own rule
-            if (known && !std::memcmp(id.deviceUUID, chosen, VK_UUID_SIZE))
-                return physical;
-            if (!any)
-                any = physical;
-            if (!discrete && props.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
-                discrete = physical;
-        }
-        return discrete ? discrete : any;
-    }
-
     bool init_vulkan()
     {
-        if (!impl::g_vk.LoadLoader())
-            return fail("vulkan-1.dll is not available");
-        // A table of its own: the renderer's is loaded for the renderer's device and reloaded when that one is made again.
+        // The renderer's device: a second one in the process broke an overlay's hook of the presents (RivaTuner
+        // Statistics Server crashed the driver presenting this window's frames on a device of its own).
+        impl::LoadingDeviceInfo shared;
+        if (!impl::GetLoadingDevice(shared))
+            return fail("the renderer's device is not available");
+        if (!shared.pushDescriptors)
+            return fail(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
+        // A table of its own over the loader's entry points: the renderer's carries an SDK's swap chain calls.
         vk().vkGetInstanceProcAddr = impl::g_vk.vkGetInstanceProcAddr;
 #define GVK_LOADING_GLOBAL(name) vk().name = reinterpret_cast<PFN_##name>(vk().vkGetInstanceProcAddr(nullptr, #name));
         XRVK_GLOBAL_FUNCTIONS(GVK_LOADING_GLOBAL)
 #undef GVK_LOADING_GLOBAL
-        if (!vk().vkCreateInstance)
-            return fail("the Vulkan loader has no vkCreateInstance");
-
-        const char* instanceExtensions[] = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
-        VkApplicationInfo app{ VK_STRUCTURE_TYPE_APPLICATION_INFO };
-        app.pApplicationName = "Dead Air: Refined loading screen";
-        app.pEngineName = "Grizzly";
-        app.apiVersion = VK_API_VERSION_1_3;
-        VkInstanceCreateInfo ici{ VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
-        ici.pApplicationInfo = &app;
-        ici.enabledExtensionCount = u32(std::size(instanceExtensions));
-        ici.ppEnabledExtensionNames = instanceExtensions;
-        VkResult result = vk().vkCreateInstance(&ici, nullptr, &m_gpu.instance);
-        if (result != VK_SUCCESS)
-            return fail("vkCreateInstance", result);
+        m_gpu.instance = static_cast<VkInstance>(shared.instance);
+        m_gpu.physical = static_cast<VkPhysicalDevice>(shared.physicalDevice);
+        m_gpu.family = shared.family;
         vk().LoadInstance(m_gpu.instance);
 
         VkWin32SurfaceCreateInfoKHR sci{ VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR };
         sci.hinstance = GetModuleHandleW(nullptr);
         sci.hwnd = m_window;
+        VkResult result = VK_SUCCESS;
         if (!vk().vkCreateWin32SurfaceKHR || (result = vk().vkCreateWin32SurfaceKHR(m_gpu.instance, &sci, nullptr, &m_surface)) != VK_SUCCESS)
             return fail("vkCreateWin32SurfaceKHR", result);
+        VkBool32 present = VK_FALSE;
+        vk().vkGetPhysicalDeviceSurfaceSupportKHR(m_gpu.physical, m_gpu.family, m_surface, &present);
+        if (!present)
+            return fail("the renderer's queue does not present to the window");
 
-        m_gpu.physical = pick_physical();
-        if (!m_gpu.physical)
-            return fail("no Vulkan 1.3 device");
-
-        // a queue that draws and presents to the window
-        u32 families = 0;
-        vk().vkGetPhysicalDeviceQueueFamilyProperties(m_gpu.physical, &families, nullptr);
-        xr_vector<VkQueueFamilyProperties> props(families);
-        vk().vkGetPhysicalDeviceQueueFamilyProperties(m_gpu.physical, &families, props.data());
-        m_gpu.family = ~0u;
-        for (u32 i = 0; i < families && m_gpu.family == ~0u; ++i)
-        {
-            VkBool32 present = VK_FALSE;
-            vk().vkGetPhysicalDeviceSurfaceSupportKHR(m_gpu.physical, i, m_surface, &present);
-            if ((props[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && present)
-                m_gpu.family = i;
-        }
-        if (m_gpu.family == ~0u)
-            return fail("no queue presents to the window");
-
-        u32 count = 0;
-        vk().vkEnumerateDeviceExtensionProperties(m_gpu.physical, nullptr, &count, nullptr);
-        xr_vector<VkExtensionProperties> available(count);
-        vk().vkEnumerateDeviceExtensionProperties(m_gpu.physical, nullptr, &count, available.data());
-        const char* deviceExtensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME };
-        for (const char* name : deviceExtensions)
-            if (std::none_of(available.begin(), available.end(), [&](const VkExtensionProperties& e) { return !strcmp(e.extensionName, name); }))
-                return fail(name);
-
-        VkPhysicalDeviceVulkan13Features has13{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
-        VkPhysicalDeviceFeatures2 has{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &has13 };
-        vk().vkGetPhysicalDeviceFeatures2(m_gpu.physical, &has);
-        if (!has13.dynamicRendering || !has13.synchronization2)
-            return fail("the device lacks dynamic rendering or synchronization2");
-        m_gpu.bc = has.features.textureCompressionBC;
-
-        VkPhysicalDeviceVulkan13Features use13{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
-        use13.dynamicRendering = VK_TRUE;
-        use13.synchronization2 = VK_TRUE;
-        VkPhysicalDeviceFeatures2 use{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &use13 };
-        use.features.textureCompressionBC = has.features.textureCompressionBC;
-        const float priority = 1.f;
-        VkDeviceQueueCreateInfo qi{ VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO };
-        qi.queueFamilyIndex = m_gpu.family;
-        qi.queueCount = 1;
-        qi.pQueuePriorities = &priority;
-        VkDeviceCreateInfo dci{ VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, &use };
-        dci.queueCreateInfoCount = 1;
-        dci.pQueueCreateInfos = &qi;
-        dci.enabledExtensionCount = u32(std::size(deviceExtensions));
-        dci.ppEnabledExtensionNames = deviceExtensions;
-        if ((result = vk().vkCreateDevice(m_gpu.physical, &dci, nullptr, &m_gpu.device)) != VK_SUCCESS)
-            return fail("vkCreateDevice", result);
+        m_gpu.device = static_cast<VkDevice>(shared.device);
+        m_gpu.queue = static_cast<VkQueue>(shared.queue);
+        m_gpu.queueLock = shared.queueLock;
+        m_gpu.quietLock = shared.quietLock;
+        m_gpu.bc = true;
         vk().LoadDevice(m_gpu.device);
         m_gpu.resetCommandBuffer = reinterpret_cast<PFN_vkResetCommandBuffer>(vk().vkGetDeviceProcAddr(m_gpu.device, "vkResetCommandBuffer"));
         m_gpu.cmdSetViewport = reinterpret_cast<PFN_vkCmdSetViewport>(vk().vkGetDeviceProcAddr(m_gpu.device, "vkCmdSetViewport"));
         m_gpu.cmdSetScissor = reinterpret_cast<PFN_vkCmdSetScissor>(vk().vkGetDeviceProcAddr(m_gpu.device, "vkCmdSetScissor"));
         if (!m_gpu.resetCommandBuffer || !m_gpu.cmdSetViewport || !m_gpu.cmdSetScissor)
             return fail("the device's functions");
-        vk().vkGetDeviceQueue(m_gpu.device, m_gpu.family, 0, &m_gpu.queue);
         vk().vkGetPhysicalDeviceMemoryProperties(m_gpu.physical, &m_gpu.memory);
         VkPhysicalDeviceProperties dp;
         vk().vkGetPhysicalDeviceProperties(m_gpu.physical, &dp);
@@ -1344,14 +1292,12 @@ private:
             if (m_vs)
                 vk().vkDestroyShaderModule(m_gpu.device, m_vs, nullptr);
             m_gpu.collect(true);
-            vk().vkDestroyDevice(m_gpu.device, nullptr);
             m_gpu.device = VK_NULL_HANDLE;
+            m_gpu.queue = VK_NULL_HANDLE;
         }
         if (m_surface)
             vk().vkDestroySurfaceKHR(m_gpu.instance, m_surface, nullptr);
         m_surface = VK_NULL_HANDLE;
-        if (m_gpu.instance)
-            vk().vkDestroyInstance(m_gpu.instance, nullptr);
         m_gpu.instance = VK_NULL_HANDLE;
         if (m_window)
             DestroyWindow(m_window);
@@ -2198,7 +2144,10 @@ private:
         si.pCommandBufferInfos = &cb;
         si.signalSemaphoreInfoCount = 1;
         si.pSignalSemaphoreInfos = &signal;
-        result = vk().vkQueueSubmit2(m_gpu.queue, 1, &si, f.fence);
+        {
+            const auto held = m_gpu.hold();
+            result = vk().vkQueueSubmit2(m_gpu.queue, 1, &si, f.fence);
+        }
         if (result != VK_SUCCESS)
         {
             m_gpu.check(result, "vkQueueSubmit2");
@@ -2212,7 +2161,10 @@ private:
         pi.swapchainCount = 1;
         pi.pSwapchains = &m_chain;
         pi.pImageIndices = &index;
-        result = vk().vkQueuePresentKHR(m_gpu.queue, &pi);
+        {
+            const auto held = m_gpu.hold();
+            result = vk().vkQueuePresentKHR(m_gpu.queue, &pi);
+        }
         if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || suboptimal)
             m_stale = true;
         else if (result != VK_SUCCESS)
@@ -2287,7 +2239,7 @@ private:
         wake.notify_all();
         if (!ok)
         {
-            Msg("! [loading] the loading screen's own device is not available: the game draws it between its steps");
+            Msg("! [loading] the loading screen's presenter is not available: the game draws its loading screens between its steps");
             shutdown();
             return;
         }

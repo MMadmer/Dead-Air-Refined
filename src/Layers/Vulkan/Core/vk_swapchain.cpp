@@ -273,10 +273,13 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
         m_switchModes = false;
         DestroyNative();
         info.oldSwapchain = VK_NULL_HANDLE;
+        std::lock_guard quiet(dev->quietLock);
         result = VkResult(m_provider->Create(&info, &created));
     }
     else
     {
+        // An SDK's proxy may wait for the whole device (Device::quietLock).
+        std::lock_guard quiet(dev->quietLock);
         result = g_vk.vkCreateSwapchainKHR(dev->vk, &info, nullptr, &created);
         if (result != VK_SUCCESS && (info.flags & VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR))
         {
@@ -368,10 +371,14 @@ void SwapChain::DestroyNative(bool last)
             g_vk.vkDestroySemaphore(dev->vk, s, nullptr);
     }
     m_renderDone.clear();
-    if (m_swapchain && m_chainProvider)
-        m_chainProvider->Destroy(m_swapchain, last);
-    else if (m_swapchain)
-        g_vk.vkDestroySwapchainKHR(dev->vk, m_swapchain, nullptr);
+    if (m_swapchain)
+    {
+        std::lock_guard quiet(dev->quietLock);
+        if (m_chainProvider)
+            m_chainProvider->Destroy(m_swapchain, last);
+        else
+            g_vk.vkDestroySwapchainKHR(dev->vk, m_swapchain, nullptr);
+    }
     m_swapchain = VK_NULL_HANDLE;
     m_chainProvider = nullptr;
     m_acquired = false;

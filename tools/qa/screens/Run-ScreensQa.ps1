@@ -28,7 +28,9 @@ param(
     [string]$ExtraId = 'extra_characters',
     # The renderer the game is started on: -r4, -r5 or -r6.
     [ValidateSet('-r4', '-r5', '-r6')]
-    [string]$Api = '-r4'
+    [string]$Api = '-r4',
+    # More switches of the command line (-vkdebug with VK_ADD_LAYER_PATH naming the validation layer's folder)
+    [string]$Extra = ''
 )
 
 Set-StrictMode -Version Latest
@@ -160,6 +162,7 @@ function Invoke-Engine {
     $launcherFile = Join-Path $resultRoot "$Phase-launcher.pid"
     Remove-Item -LiteralPath $pidFile, $launcherFile -Force -ErrorAction SilentlyContinue
     $arguments = "-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog $Api -nointro"
+    if ($Extra) { $arguments += " $Extra" }
     if ($Start) { $arguments += " -start `"$Start`"" }
     Write-Host "== [$Phase] xrEngine.exe $arguments"
     $engine = $null
