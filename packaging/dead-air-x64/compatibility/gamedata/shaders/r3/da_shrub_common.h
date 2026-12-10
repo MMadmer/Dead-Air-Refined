@@ -3,7 +3,7 @@
 //
 // Procedural vegetation (docs/dead-air/SHRUBS.md, TREES.md): what the vegetation vertex shaders share - the layouts
 // of the engine's buffers (da_veg_internal.h mirrors every number here), the records of a template (axes, wood,
-// leaves, blooms, clusters, blobs; the trees' stock tubes, patches and spray cards), the frame's instances and
+// leaves, blooms, clusters, blobs; the trees' junctions), the frame's instances and
 // chunks, the species and season tables, the element's fate in a chunk (the pixel floor's survivors and a tier's
 // crossfade, both by the element's own hash, the survivors grown to keep the area), the bend of the axis hierarchy
 // under the wind service's field and motors, and a tree's trunk sway on its stock root's oscillator. SM5 only (FXC
@@ -24,7 +24,7 @@ ByteAddressBuffer	da_shrub_chunks	: register(t3);	// the frame's chunks, 16 byte
 													// GPU cut's lists (da_tree_cut.cs), a word an element
 ByteAddressBuffer	da_shrub_tables	: register(t4);	// species and season tables, float4 units
 ByteAddressBuffer	da_shrub_bend	: register(t5);	// the frame's bends, SHRUB_BEND_REC bytes a chunk slot (da_shrub_bend.cs)
-ByteAddressBuffer	da_shrub_aux	: register(t6);	// the trees' rings and patch vertices, SHRUB_AUX_SLOT bytes a slot
+ByteAddressBuffer	da_shrub_aux	: register(t6);	// the trees' junction records, SHRUB_AUX_SLOT bytes a slot
 
 #define SHRUB_REC			32
 #define SHRUB_AXIS_REC		32
@@ -32,7 +32,7 @@ ByteAddressBuffer	da_shrub_aux	: register(t6);	// the trees' rings and patch ver
 #define SHRUB_CHUNK			64		// elements per chunk
 #define SHRUB_BEND_REC		36		// a chunk slot's bend (the frame's slots, then the view's a frame back)
 #define SHRUB_BLOB_GROW		1.4f	// a blob's radius over its clusters' spread (da_shrub_gen.cpp kBlobGrow)
-#define SHRUB_AUX_SLOT		32		// a ring is two slots, a patch vertex one
+#define SHRUB_AUX_SLOT		32		// a junction record is two slots
 // The cut's lists in the chunk buffer: past its chunk records (da_veg_internal.h kMaxChunks of them: a vertex shader
 // has eight resource slots, the far wood's bark array the last).
 #define SHRUB_CUT_WORDS		4194304u
@@ -43,19 +43,17 @@ ByteAddressBuffer	da_shrub_aux	: register(t6);	// the trees' rings and patch ver
 #define SHRUB_K_BLOOM		2u
 #define SHRUB_K_CLUSTER		3u
 #define SHRUB_K_BLOB		4u
-#define SHRUB_K_STOCK		5u
-#define SHRUB_K_PATCH		6u
 
 // Draws the shaders tell apart (da_veg_internal.h Draw), and how many there are.
-#define SHRUB_DRAWS			20
+#define SHRUB_DRAWS			15
 #define SHRUB_DR_LEAF_CUT	3u
 #define SHRUB_DR_SPRAY_CUT	8u
 #define SHRUB_DR_NEEDLE2	11u
 
 uniform float4	da_shrub_draw;	// x vertices per element, y kind, z draw (da_veg_internal.h Draw), w pass (0 view, 1.. cascade)
 uniform float4	da_shrub_chunk0;	// x the draw's first chunk (a cut draw's first word), y the wood's QA view (r__dbg_wood,
-								// 0 off), z 1: a draw of the trees' GPU cut, w 1: QA, the patches without their runs
-								// (r__dbg_trees 32768)
+								// 0 off), z 1: a draw of the trees' GPU cut, w 2: QA, the leaves' and the clusters'
+								// pixels discarded at once (r__dbg_trees 65536)
 uniform float4	da_shrub_class;	// x: the wood's elements the draw takes (Vulkan, da_veg.cpp draw_range) - 0 every one, 1 the
 								// whole ones alone (none of their rings under the pixel floor), 2 the rest alone
 uniform float4	da_shrub_cam;	// xyz camera (world), w metres of a render pixel per metre of view depth
@@ -78,7 +76,7 @@ uniform float4	da_shrub_bend_axis;	// the plants bent by their axes (da_shrub_ax
 // ---- Tables ----------------------------------------------------------------------------------------------
 // The shrubs' species rows 0..47, the trees' 48..127.
 #define SHRUB_SPECIES		128
-#define SHRUB_PROF_F4		22
+#define SHRUB_PROF_F4		20
 #define SHRUB_SEAS_F4		16
 #define SHRUB_T_PROF		0
 #define SHRUB_T_SEAS		(SHRUB_SPECIES * SHRUB_PROF_F4)
@@ -119,9 +117,7 @@ float4	shrub_t4	(uint f4)	{ return asfloat(da_shrub_tables.Load4(f4 * 16)); }
 // 18 the share of its leaves a sapling keeps withered through the winter (trees: marcescence, young oaks, hornbeam),
 //    the bark tiles' stretch along the stem (1 square), the upper bark's tile size over 6 cm and its contrast (row 14
 //    w's and row 13 w's when it has none of its own)
-// 19 trees: the wood a cut end shows - the sapwood's colour (linear rgb), the heartwood's share of the radius
-// 20 the heartwood's colour (linear rgb: the sapwood's where it has none), a year's ring width (m)
-// 21 how far one plant's crop falls short of the best one's (shrub_fruit_keep), unused; trees: the upper bark's value
+// 19 how far one plant's crop falls short of the best one's (shrub_fruit_keep), unused; trees: the upper bark's value
 //    and chroma against its layer's
 float4	shrub_prof	(uint s, uint r)	{ return shrub_t4(SHRUB_T_PROF + s * SHRUB_PROF_F4 + r); }
 
@@ -167,10 +163,10 @@ float4	shrub_seas	(uint s, uint r)	{ return shrub_t4(SHRUB_T_SEAS + s * SHRUB_SE
 // The share of its fruits a fruit group of bush `seed` carries today: the species' season row (the fruits a
 // corymb or a cyme sets of its flowers, then the birds' toll through the winter - a hawthorn's haws are eaten
 // by January, a guelder rose's bitter berries stay) times the bush's own crop (one hawthorn laden, the next with
-// a few clusters: row 21 x, how far a crop falls short of the best one's).
+// a few clusters: row 19 x, how far a crop falls short of the best one's).
 float	shrub_fruit_keep	(uint sp, uint seed)
 {
-	const float spread = shrub_prof(sp, 21).x;
+	const float spread = shrub_prof(sp, 19).x;
 	return shrub_seas(sp, 2).w * (1.0f - spread * frac(float(seed) * (7.31f / 65536.0f) + 0.13f));
 }
 
@@ -295,17 +291,14 @@ float3	shrub_leaf_side	(float3 dir, uint roll8)
 }
 
 // ---- Records ---------------------------------------------------------------------------------------------
-// An axis (32 bytes): a base xyz, w parent (24 bits, 0xFFFFFF none) | level (8: the level in the low six bits, 0x40 a
-// fixed axis - a tree's stock wood, no bend of its own); b x direction (oct), y length | attach (f16), z flex |
-// frequency (f16), w base radius (f16) | phase (16).
+// An axis (32 bytes): a base xyz, w parent (24 bits, 0xFFFFFF none) | level (8); b x direction (oct), y length |
+// attach (f16), z flex | frequency (f16), w base radius (f16) | phase (16).
 #define SHRUB_NO_AXIS		0xFFFFFFu
-#define SHRUB_AXIS_FIXED	0x40u
 struct shrub_axis
 {
 	float3	base;
 	uint	parent;
 	uint	level;
-	bool	fixed;
 	float3	dir;
 	float	len;
 	float	attach;
@@ -323,7 +316,6 @@ shrub_axis	shrub_axis_load	(uint index)
 	X.base = asfloat(a.xyz);
 	X.parent = a.w & SHRUB_NO_AXIS;
 	X.level = a.w >> 24;
-	X.fixed = (X.level & SHRUB_AXIS_FIXED) != 0u;
 	X.dir = shrub_oct(b.x);
 	const float2 la = shrub_h2(b.y), ff = shrub_h2(b.z);
 	X.len = la.x; X.attach = la.y; X.flex = ff.x; X.freq = ff.y;
@@ -346,12 +338,7 @@ shrub_axis	shrub_axis_load	(uint index)
 // A tree's elements (the wide layout: a template of a million axes): w axis (24) | a (8); the leaves', spray cards',
 // clusters' and blobs' x their direction or crown normal at twelve bits (oct12) | b (8); the wood's and blooms' x as
 // above (a wood's a: bit 0 within its axis's junction's reach - the template's junction table names its record; a bloom
-// has no b). Its own kinds:
-//  stock   a centroid of its first ring; w axis (24) | flags (8: its level of detail); b x the first ring's aux slot,
-//          y the next ring's, z light (8) | level (8: 0x80 a dead stretch of a limb, weathered grey) | hash (16), w
-//          climbable (8: 0..255) | its junction record's first aux slot (24: 0 none; within the junction's reach)
-//  patch   a its first vertex; w axis (24) | flags (8); b x, y, z the triangle's three vertices' aux slots, w light (8)
-//          | weathered grey (bit 8: a cut end's cap, a dead stretch of a limb) | hash (16) << 16
+// has no b).
 struct shrub_elem
 {
 	float3	p;
@@ -389,15 +376,11 @@ float	shrub_elem_hash	(shrub_elem E, uint kind)
 {
 	if (kind == SHRUB_K_WOOD)
 		return float(E.w.w >> 16) / 65536.0f;
-	if (kind == SHRUB_K_STOCK)
-		return float(E.w.z >> 16) / 65536.0f;
 	if (kind == SHRUB_K_LEAF)
 		return (float(E.w.w >> 24) + 0.5f) / 256.0f;
 	if (kind == SHRUB_K_BLOOM)
 		return float(E.w.z >> 8) / 16777216.0f;
 	if (kind == SHRUB_K_CLUSTER)
-		return float(E.w.w >> 16) / 65536.0f;
-	if (kind == SHRUB_K_PATCH)
 		return float(E.w.w >> 16) / 65536.0f;
 	return float(E.w.z >> 16) / 65536.0f;
 }
@@ -408,7 +391,8 @@ float	shrub_elem_hash	(shrub_elem E, uint kind)
 // template's first axis, z hemi (8) | sun (8) | a tree's ground at its trunk over its root (16, signed cm), w the element
 // sizes' scale (f16) | seed (16); then the wind at its root (heading, push) now and a frame back (f16 pairs); then a
 // tree's trunk sway on its stock root's oscillator (da_trees.cpp record_tail): x the downwind push per metre now, y a
-// frame back (f16 pairs), z the tree's height above its root | its climbable top (f16), w the template's first aux slot
+// frame back (f16 pairs), z the tree's height above its root | the top of its wood on the collision (f16), w the
+// template's first aux slot
 // (24) | its youth (8); then x the plant's first record in the frame's axis bends (da_shrub_axis_bend.cs, all ones
 // none: its chunks bend by their slots), y its template's axes, zw unused.
 struct shrub_inst
@@ -431,7 +415,7 @@ struct shrub_inst
 	float2		wdir, wdir_prev;
 	float2		push, push_prev;
 	// A tree's trunk sway (shrub_tree_sway): the push per metre of height now and a frame back, its height, the top of
-	// its climbable wood, its first aux slot.
+	// its wood on the collision, its first aux slot.
 	float2		tpush, tpush_prev;
 	float		tree_h, climb_top;
 	uint		aux0;
@@ -528,13 +512,11 @@ float3	shrub_world_nrm	(shrub_inst I, float3 n)
 
 // ---- The element of a vertex -------------------------------------------------------------------------------
 // A chunk (16 bytes): x instance record, y first element, z count (8) | crossfade lo (8) | hi (8) | flags (8: 0x80
-// rigid - its elements ride fixed axes, no bend; 0x40 the far path - a stock patch's bark without its runs; the low six
-// k: the share 1 - k/63 of its parts kept past the floor, their cover made up - da_shrub_cluster_vs.h), w keep
+// rigid - no bend of their own, a tree's trunk sway alone; the low six k: the share 1 - k/63 of its parts kept past the floor, their cover made up - da_shrub_cluster_vs.h), w keep
 // (f16): the share of the instance's elements the pixel floor kept (the survivors grow by 1/sqrt(keep) to hold the area)
 // | its bend slot (16: the frame's chunks that bend numbered in order, da_veg.cpp number_bends - the rigid ones take
 // none).
 #define SHRUB_CHUNK_RIGID	0x80000000u
-#define SHRUB_CHUNK_FAR		0x40000000u
 #define SHRUB_SLOT_RIGID	0xFFFFFFFFu
 // A chunk of a plant bent by its axes: its slot field all ones, its elements read their axis's record.
 #define SHRUB_CHUNK_AXES	0xFFFFu
@@ -557,8 +539,6 @@ struct shrub_vtx
 	float		thin;		// the share of the parts kept past the floor (their cover made up: da_shrub_cluster_vs.h)
 	float		hash;
 	uint		slot;		// the element's slot in the frame's chunks (its bend record; SHRUB_SLOT_RIGID none)
-	bool		far;		// the chunk's far path (SHRUB_CHUNK_FAR)
-	float		aux;		// a rigid chunk's keep word's upper half (the trees' stock wood: its morphs, da_trees.cpp emit_stock)
 };
 
 // A draw of the trees' GPU cut: its elements are in the view and over the wire rule already (the vertex shaders' own
@@ -585,8 +565,6 @@ shrub_vtx	shrub_vertex	(uint vid, uint iid, uint kind)
 	}
 	const uint4 C = da_shrub_chunks.Load4(chunk * 16u);
 	V.slot = shrub_chunk_slot(C, local);
-	V.aux = (C.z & SHRUB_CHUNK_RIGID) != 0u ? f16tof32(C.w >> 16) : 0.0f;
-	V.far = (C.z & SHRUB_CHUNK_FAR) != 0u;
 	V.thin = 1.0f - float((C.z >> 24) & 0x3Fu) / 63.0f;
 	if (local >= (C.z & 0xFFu))
 		return V;
@@ -752,8 +730,7 @@ static const float SHRUB_CHAIN_TURN = 0.6f;
 
 // The bend of a point attached to axis `axis` at arclength s by walking its chain of axes from its own out (the
 // slots the bend buffer has no room for: a frame of more chunks than it grew to); seven at most (a shrub's five - a
-// thorn on a shoot of a hawthorn's third level -, a tree's leaf on a filling shoot of its third grafted level on a
-// stock limb), stopping at a tree's fixed stock axes (they move with the trunk's sway alone).
+// thorn on a shoot of a hawthorn's third level -, a tree's leaf on a shoot of its third level).
 void	shrub_bend_chain	(inout float3 q, inout float3 n, inout float3 t, uint axis, float s, shrub_inst I, bool prev)
 {
 	const shrub_wind W = shrub_wind_at(I, prev);
@@ -763,8 +740,6 @@ void	shrub_bend_chain	(inout float3 q, inout float3 n, inout float3 t, uint axis
 	[loop] for (uint lvl = 0u; lvl < 7u; ++lvl)
 	{
 		const shrub_axis X = shrub_axis_load(I.axis0 + a);
-		if (X.fixed)
-			break;
 		float3 base, k;
 		float A;
 		shrub_axis_turn_of(X, I, W, base, k, A);
@@ -916,8 +891,8 @@ void	shrub_bend_by	(shrub_bend_rec B, inout float3 q, inout float3 n, inout floa
 // A tree's trunk sway (docs/dead-air/TREES.md): the stock tree's bend (da_tree_bend.h) on its root's oscillator - the
 // downwind push per metre that the CPU takes from FTreeVisual's wind state (da_trees.cpp record_tail) times the
 // point's height and its share of the tree's (the stock trunk's profile), the tree rule's motors, the stock soft cap at
-// half the height and the drop that keeps the length. While the player may be in the tree, its climbable stock wood
-// is held to a few centimetres (its collision does not move: a climber's handholds), the wood above it swaying on
+// half the height and the drop that keeps the length. While the player may be in the tree, its wood on the collision
+// is held to a few centimetres (the collision does not move: a climber's handholds), the wood above it swaying on
 // from there. h: the point's rest height above the root (world), q: its bent position; the same in every pass.
 float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)
 {
@@ -927,9 +902,9 @@ float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)
 	const float H = max(I.tree_h, 1.0f);
 	const float hh = max(h, 0.0f);
 	float2 d = push * (hh * saturate(hh / H));
-	// The climbable wood holds still only while the player may be on it - the camera within a few metres of the trunk
-	// and up off the ground there; seen from the ground the tree sways whole, as the stock trees did. (Held always, a
-	// tree whose stock wood is climbable most of its height stood still in a gale.)
+	// The wood on the collision holds still only while the player may be on it - the camera within a few metres of the
+	// trunk and up off the ground there; seen from the ground the tree sways whole. (Held always, a tree whose collision
+	// reaches most of its height stood still in a gale.)
 	const float3 root = float3(I.xf[0].w, I.xf[1].w, I.xf[2].w);
 	const float climber = (1.0f - smoothstep(4.0f, 8.0f, length(da_shrub_cam.xz - root.xz))) * smoothstep(2.2f, 3.0f, da_shrub_cam.y - root.y);
 	[branch] if (I.climb_top > 0.0f && climber > 0.0f)

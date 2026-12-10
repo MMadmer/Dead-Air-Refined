@@ -43,7 +43,7 @@ immediate context before any list draws vegetation. They depend on the wind and 
    trees' elements against the frustum and the pyramid, writing chunk lists) and `da_tree_cut_args.cs`;
 2. the view draws of every draw class (`draw` -> `draw_range`: `RenderInstanced` of the CPU's chunks plus one
    `RenderIndirect` of the cut's list) into the G-buffer (`f_deffer`: position/normal, colour/gloss, velocity), with
-   `da_shrub_wood`, `da_tree_stock`, `da_tree_patch` (tessellated near patches), `da_shrub_leaf`, `da_shrub_bloom`,
+   `da_shrub_wood`, `da_shrub_leaf`, `da_shrub_bloom`,
    `da_shrub_cluster` (clusters and blobs: `da_shrub_mass.h`), the `*_far` wood;
 3. `cut_dispatch(cmd, 1)`: **a second pyramid build** (now with the near crowns in the depth) and the far trees' cut;
 4. the far trees' indirect draws.

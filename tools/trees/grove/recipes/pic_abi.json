@@ -1,0 +1,87 @@
+{
+ "species": "pic_abi",
+ "tufts": 0.25,
+ "preset": "Conifer - Spruce",
+ "twig": "PacificSilverFirTwig.blend",
+ "params": {
+  "simulation_flushes": 2,
+  "simulation_scale": 2.0,
+  "bend_weight": 0.6,
+  "bend_end_weight": 0.3,
+  "turn_up": 0.05,
+  "turn_up_in_shade": 0.05,
+  "twig_longevity": 6,
+  "twig_density": 0.3,
+  "drop_shaded": 0.1
+ },
+ "variants": [
+  {
+   "name": "pic_abi_y1",
+   "height": 7,
+   "max_years": 80,
+   "seed": 11,
+   "params": {
+    "simulation_flushes": 1
+   }
+  },
+  {
+   "name": "pic_abi_y2",
+   "height": 7,
+   "max_years": 80,
+   "seed": 12,
+   "params": {
+    "simulation_flushes": 1,
+    "surround_enabled": true,
+    "surround_density": 0.4,
+    "surround_distance": 3.5
+   }
+  },
+  {
+   "name": "pic_abi_m1",
+   "height": 18,
+   "max_years": 150,
+   "seed": 1,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.2,
+    "surround_distance": 6.0
+   }
+  },
+  {
+   "name": "pic_abi_m2",
+   "height": 18,
+   "max_years": 150,
+   "seed": 2,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.5,
+    "surround_distance": 4.5,
+    "drop_shaded": 0.15
+   }
+  },
+  {
+   "name": "pic_abi_t1",
+   "height": 28,
+   "max_years": 200,
+   "seed": 6,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.3,
+    "surround_distance": 6.0,
+    "twig_longevity": 5
+   }
+  },
+  {
+   "name": "pic_abi_t2",
+   "height": 28,
+   "max_years": 200,
+   "seed": 4,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.35,
+    "surround_distance": 6.0,
+    "twig_longevity": 5
+   }
+  }
+ ]
+}

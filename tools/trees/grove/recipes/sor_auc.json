@@ -1,0 +1,55 @@
+{
+ "species": "sor_auc",
+ "preset": "Ash",
+ "twig": "\\OakLeafMountainAshTwig.blend",
+ "params": {
+  "auto_prune_enabled": false,
+  "drop_stick_around": 0.1,
+  "twig_longevity": 2,
+  "add_side_branches": "1",
+  "add_only_on_end": 0.0,
+  "add_regenerate": 0.03,
+  "add_angle": 0.75,
+  "bend_weight": 2.0,
+  "bend_reaction": 0.2,
+  "drop_shaded": 0.2,
+  "turn_random": 0.05,
+  "twig_density": 0.8
+ },
+ "variants": [
+  {
+   "name": "sor_auc_y1",
+   "height": 5,
+   "max_years": 250,
+   "seed": 61,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.6
+   }
+  },
+  {
+   "name": "sor_auc_m1",
+   "height": 8,
+   "max_years": 250,
+   "seed": 62,
+   "params": {
+    "simulation_flushes": 4,
+    "surround_enabled": true,
+    "surround_grow": true,
+    "surround_density": 0.3
+   }
+  },
+  {
+   "name": "sor_auc_t1",
+   "height": 12,
+   "max_years": 250,
+   "seed": 63,
+   "params": {
+    "simulation_flushes": 4,
+    "surround_enabled": true,
+    "surround_grow": true,
+    "surround_density": 0.25
+   }
+  }
+ ]
+}

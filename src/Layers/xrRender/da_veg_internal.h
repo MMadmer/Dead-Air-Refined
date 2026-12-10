@@ -29,10 +29,9 @@ namespace da_veg
 constexpr u32 kRec = 32, kAxisRec = 32, kInstRec = 112, kChunkRec = 16, kChunk = 64;
 // The species rows of the one tables buffer: the shrubs' first, the trees' after them (a record's species is 8 bits).
 constexpr u32 kShrubSpecies = 48, kTreeSpecies = 80, kSpecies = kShrubSpecies + kTreeSpecies;
-constexpr u32 kProfF4 = 22, kSeasF4 = 16;
+constexpr u32 kProfF4 = 20, kSeasF4 = 16;
 constexpr u32 kTabSeas = kSpecies * kProfF4, kTabTotal = kTabSeas + kSpecies * kSeasF4;
-// Element kinds: the shrubs use the first five; the trees add their stock wood (tubes on the stock rings) and the stock
-// triangles kept as they are (patches).
+// Element kinds (the shrubs' and the trees' alike).
 enum ElemKind : u32
 {
     kKindWood,
@@ -40,8 +39,6 @@ enum ElemKind : u32
     kKindBloom,
     kKindCluster,
     kKindBlob,
-    kKindStock,
-    kKindPatch,
     kKinds
 };
 // The frame's instances and chunks at most (shared by the populations).
@@ -62,21 +59,19 @@ constexpr float kCell = 32.f;
 // Forest pine's dead rust-red needles kept all year; the word's top byte a young tree's spring lead (its share of the
 // trees' policy's, r3\da_shrub_common.h shrub_spring).
 constexpr u32 kInstDead = 1, kInstTree = 2, kInstRed = 4;
-// A chunk's third word: count (8) | crossfade lo (8) | hi (8) | flags; rigid: its elements ride fixed axes (no bend);
-// far: the far path (a stock patch's bark without its runs: its tile under two pixels).
-constexpr u32 kChunkRigid = 0x80000000u, kChunkFar = 0x40000000u;
+// A chunk's third word: count (8) | crossfade lo (8) | hi (8) | flags; rigid: its elements take no bend of their own
+// (a tree's clusters and blobs: the trunk's sway alone).
+constexpr u32 kChunkRigid = 0x80000000u;
 // The flags byte's low six bits: a chunk's thinning past the pixel floor - the share 1 - k/63 of its parts kept (a prefix:
 // they go by importance, the outer ones first), their cover made up by the vertex shader (r3\da_shrub_cluster_vs.h).
 inline u32 thin_flags(float share) { return u32(std::lround((1.f - std::clamp(share, 0.f, 1.f)) * 63.f)) << 24; }
-// An axis record's level byte: 0x40 a fixed axis (the stock wood: no bend of its own, the chain stops there).
-constexpr u32 kAxisFixed = 0x40;
-// The aux buffer's slot (a ring is two, a patch vertex one).
+// The aux buffer's slot (a junction record is two).
 constexpr u32 kAuxSlot = 32;
 
 // The vertex classes of the index buffer, one chunk (64 elements) each: five-, eight-, sixteen- and thirty-two-sided
-// tube segments (two rings, each closing on a copy of its first vertex for the bark's wrap), a leaf's hull (base,
-// three pairs, tip), a quad, a near spray's six hulls, a near needle sprig's two crossed quads, a triangle (the trees'
-// stock patches, a far leaf: r3\da_shrub_leaf_vs.h shrub_leaf_corner), a spray's six far leaves' triangles.
+// tube segments (two rings, each closing on a copy of its first vertex for the bark's wrap), a leaf's hull (base, three pairs, tip), a
+// quad, a near spray's six hulls, a near needle sprig's two crossed quads, a triangle (a far leaf:
+// r3\da_shrub_leaf_vs.h shrub_leaf_corner), a spray's six far leaves' triangles.
 enum VertexClass : u32
 {
     vcTube,
@@ -113,28 +108,19 @@ enum Draw : u32
     drSpray4,   // a spray past d0: its own leaves, a textured triangle each
     drWood8,    // the wood within d0: eight-sided tubes
     drNeedle2,  // a needle sprig near: two crossed quads, a brush round its shoot
-    // The trees': the grafted wood of sixteen sides near, the stock wood's tubes (its rings with their profiles) of
-    // thirty-two, sixteen and eight sides, the stock triangles kept as they are.
-    drWood16,
-    drStock32,
-    drStock16,
-    drStock8,
-    drPatch,
-    // The far wood (r3\da_shrub_wood_far.ps): the grafted wood, the stock tubes, the patches - the bark's mean.
-    drWoodFar,
-    drStockFar,
-    drPatchFar,
+    drWood16,   // the trees' wood near: sixteen-sided tubes
+    drWood32,   // a tree's trunk and main limbs at arm's length: thirty-two-sided tubes
+    drWoodFar,  // the trees' far wood (r3\da_shrub_wood_far.ps): the bark's mean
     drCount
 };
 constexpr u32 kDrawKind[drCount] = {kKindWood, kKindLeaf, kKindLeaf, kKindLeaf, kKindBloom, kKindCluster, kKindBlob, kKindLeaf,
-    kKindLeaf, kKindLeaf, kKindWood, kKindLeaf, kKindWood, kKindStock, kKindStock, kKindStock, kKindPatch, kKindWood, kKindStock, kKindPatch};
+    kKindLeaf, kKindLeaf, kKindWood, kKindLeaf, kKindWood, kKindWood, kKindWood};
 constexpr VertexClass kDrawClass[drCount] = {vcTube, vcLeaf8, vcQuad, vcTri, vcQuad, vcQuad, vcQuad, vcSpray, vcSpray,
-    vcSpray3, vcTube8, vcQuad2, vcTube16, vcTube32, vcTube16, vcTube8, vcTri, vcTube, vcTube8, vcTri};
-// The order a pass's draws take the frame's chunks in: a full chunk buffer cuts the last ones, so the stock wood and its
-// patches come first, the wood next, the foliage after (cut in the enum's order, a near tree lost its trunk and limbs
-// and kept its twigs floating).
-constexpr Draw kAppendOrder[drCount] = {drStock32, drStock16, drStock8, drStockFar, drPatch, drPatchFar, drWood16, drWood8, drWood,
-    drWoodFar, drLeaf8, drNeedle2, drSpray, drLeaf4, drLeafCut, drSprayCut, drSpray4, drBloom, drCluster, drBlob};
+    vcSpray3, vcTube8, vcQuad2, vcTube16, vcTube32, vcTube};
+// The order a pass's draws take the frame's chunks in: a full chunk buffer cuts the last ones, so the wood comes first,
+// the foliage after (cut in the enum's order, a near tree lost its trunk and limbs and kept its twigs floating).
+constexpr Draw kAppendOrder[drCount] = {drWood32, drWood16, drWood8, drWood, drWoodFar, drLeaf8, drNeedle2, drSpray, drLeaf4, drLeafCut,
+    drSprayCut, drSpray4, drBloom, drCluster, drBlob};
 // Passes: the view, the sun cascades, the rain's occlusion map (the crowns from above).
 constexpr u32 kCascades = 3, kRainPass = 1 + kCascades, kPasses = kRainPass + 1;
 // The local lights (flashlights, lamps, fires) the vegetation casts into: the shadowed ones within this distance of the
@@ -145,16 +131,14 @@ constexpr float kBand = 0.15f;
 // A cut's table: its key at every 32nd of its elements, the last one's too.
 constexpr u32 kRq = 33;
 // The trees' GPU cut of the view (r3\da_tree_cut.cs): a candidate chunk's class - its leaves (near, quads, far by their
-// own distance), its grafted wood and its stock tubes (four draws by the sides each element needs at its own depth), its
-// stock patches (near or far by their bark's tile), its clusters and blobs (one draw) -, its route's bytes (the class and
-// four draws, three parameters), the candidate chunks a frame and the lists' words at the most (the lists past the chunk
+// own distance), its wood and its trunk with its main limbs (four draws by the sides each element needs at its own
+// depth: the trunk's up to thirty-two), its clusters and blobs (one draw) -, its route's bytes (the class and four draws, three parameters), the candidate chunks a frame and the lists' words at the most (the lists past the chunk
 // records in the chunk buffer: r3\da_shrub_common.h SHRUB_CUT_WORDS).
 enum CutClass : u32
 {
     ccLeaf,
     ccWood,
-    ccStock,
-    ccPatch,
+    ccTrunk,
     ccMass,
     // A shrub's element in the draw the CPU chose (p0: 0 a leaf or a spray, 1 a flower or a fruit group, 2 the wood): the
     // cut leaves out only what the vertex shaders would throw away.
@@ -167,15 +151,14 @@ constexpr u32 kCutRoute = 16, kMaxCutChunks = 1u << 16, kMaxCutWords = 1u << 22;
 constexpr u32 kCutPhases = 3, kCutShrubs = 2;
 
 // Trees: the tables a view or a cascade cuts the wood by (da_trees.cpp pack_tree), each a set's radii falling in its
-// elements' order - the grafted wood's three groups (levels 0-1, 2, 3) axis by axis by its thickest mean radius (a
-// segment's ring is shared with the next one's beside it), the stock tubes' three levels of detail by their thicker
-// ring's, the patches near and far by their limb's -; and each grafted group's thickest mean radius. Template metres:
+// elements' order - the wood's three groups (levels 0-1, 2, 3) axis by axis by its thickest mean radius (a segment's
+// ring is shared with the next one's beside it) -; and each group's thickest mean radius. Template metres:
 // the prefix over a pass's floor over the tree's scale is every element the shaders would stand (their wire rules by
 // the radius at half the floor: sub-pixel wood was most of the trees' cost, its vertices run to be thrown away), and a
 // split of it by radius gives each part the sides its silhouette needs.
 struct WoodCut
 {
-    float wood[3][kRq]{}, stock[3][kRq]{}, patch[2][kRq]{};
+    float wood[3][kRq]{};
     float wood_r[3]{};
 };
 
@@ -279,16 +262,9 @@ struct Species
     // first (bark_zone_order ridges: a poplar's smooth bark over its rough foot, the fissures left as dark lenses).
     float bark_tex_upper{-1.f}, bark_zone[2]{4.f, 7.f}, bark_zone_age{};
     // Row 18: the share of its leaves a sapling keeps withered through the winter, the last to fall (a young oak's, a
-    // hornbeam's; an old tree keeps a twelfth of it); the bark tiles' stretch along the stem (an aspen's rhombs taller
-    // than wide); the upper bark's tile scale and contrast (-1: the lower's).
-    float marcescent{}, bark_stretch{1.f}, bark_scale_upper{-1.f}, bark_contrast_upper{-1.f};
-    // Rows 19, 20 (trees): the wood a cut end shows - the sapwood's colour (linear rgb), the heartwood's (its own or the
-    // sapwood's) and its share of the radius, a year's ring width (m).
-    float wood_sap[3]{0.73f, 0.58f, 0.36f}, wood_heart[4]{-1.f, -1.f, -1.f, 0.f}, ring_width{0.003f};
-    // Row 21 (trees, z and w): the upper bark's value and chroma against its layer's (a pine's mirror bark less
-    // saturated than its painted tile).
-    float bark_value_upper{1.f}, bark_chroma_upper{1.f};
-    // Row 21 x: how far one plant's crop falls short of the best one's (0 every plant alike .. 0.95: some next to bare).
+    // hornbeam's; an old tree keeps a twelfth of it); the upper bark's tile scale (-1: the lower's).
+    float marcescent{}, bark_scale_upper{-1.f};
+    // Row 19 x: how far one plant's crop falls short of the best one's (0 every plant alike .. 0.95: some next to bare).
     float crop_spread{};
     DaSeasonCurve keys[skCount];
     DaColourCurve colours[scCount];
@@ -332,20 +308,16 @@ struct Template
     Fvector centre{};    // the bounding sphere (template space)
     float radius{};
     float leaf_len{}, cluster_r{}, blob_r{}; // mean sizes, for the pixel floor
-    // Trees: the stock tubes' levels of detail inside the stock range (the rings every 6, 12 and 25 degrees of bend),
-    // the template's first slot in the aux buffer (its rings and patch vertices), the top of its climbable wood
-    // (template space), the stock kind and tilt bucket it was built for.
-    u32 stock_lod_first[3]{}, stock_lod_count[3]{};
+    // Trees: the template's first slot in the aux buffer (its junction records), the top of its wood on the collision
+    // (template space: da_trees.cpp collide), the stock kind and the species' grown model it was made for.
     u32 aux_first{};
     float climb_top{};
     float leaf_area{};
     u64 kind{};
-    u32 bucket{};
-    // Trees: the template's box (template space), its stock wood's thickest ring, the stock triangles as the stock has
-    // them after the patch range's tessellated ones (the far levels of detail').
+    u32 model{};
+    // Trees: the template's box (template space), its trunk's radius at the root.
     Fvector lo{}, hi{};
-    float stock_r{};
-    u32 patch_far{};
+    float trunk_r{};
     WoodCut cut{};
 };
 
@@ -411,7 +383,8 @@ struct Instance
     Fbox box{};
     float row[3][4]{}; // template -> world
     // Trees: the element sizes' scale (the cube root of the transform's determinant), the stock parts' wind root, the
-    // tree's height above its root (the stock trunk profile's), the top of its climbable wood above the root (world).
+    // tree's height above its root (the stock trunk profile's), the top of its wood on the collision above the root
+    // (world).
     float scale{1.f};
     const FTreeVisual* wind{};
     float tree_h{}, climb_top{};
@@ -470,7 +443,7 @@ struct FrameSink
         u32 rec, first, n;
         float keep, lo, hi;
         u32 flags;
-        float p0, p1, p2, aux;
+        float p0, p1, p2;
         u32 phase;
     };
     xr_vector<ChunkRec> chunks[kPasses][drCount];
@@ -641,9 +614,9 @@ const Latch& latch();
 u32 frame_record(Population& P, u32 i);
 bool record_room(const Population& P, u32 i);
 // The chunks of n elements of record rec from element `first` into draw d of pass p: the share kept (its area made up
-// by the shaders), the crossfade's window [lo, hi) of the element hashes, the chunk flags (kChunkRigid); a rigid chunk's
-// keep word carries `aux` in its upper half (a non-rigid one's bend slot goes there: the trees' stock wood its morphs).
-void emit(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags = 0, float aux = 0.f);
+// by the shaders), the crossfade's window [lo, hi) of the element hashes, the chunk flags (kChunkRigid; a non-rigid
+// chunk's bend slot goes into its keep word's upper half, da_veg.cpp number_bends).
+void emit(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags = 0);
 // A thinned set's soft end. The pixel floor draws a prefix of a set whose elements go by importance (the lit outer
 // ones first); with a hard end each element at the prefix's end popped in and out, grown, as the distance moved it - a
 // near crown's leaves blinking by thousands as one walked. The last kThinBand of the prefix shrinks away by rank instead.
@@ -658,11 +631,11 @@ void thinned_runs(u32 n, float share, float keep, const std::function<void(u32 f
 // The trees' GPU cut stands (its shaders and buffers made, r__trees_cut); the chunks of n elements of record rec from
 // element `first` as the view's candidates for it: class cls, the draws its elements may take (d: by the class's rules),
 // the share kept, the crossfade's window (the leaves' its lower end alone), the chunk flags and the class's parameters
-// (leaves: the hulls' and the quads' ends, metres; wood, stock, patches: the bark's scale). Past the cut's room the
-// CPU's choice stands (d[1], a patch's d[0]).
+// (leaves: the hulls' and the quads' ends, metres; wood: the bark's scale). Past the cut's room the CPU's choice stands
+// (d[1]).
 bool cut_on();
 void cut(Population& P, CutClass cls, const Draw (&d)[4], u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags, float p0,
-    float p1 = 0.f, float p2 = 0.f, float aux = 0.f);
+    float p1 = 0.f, float p2 = 0.f);
 // QA: the words each of the cut's lists takes, read back and logged a frame or two later (r__trees_stats).
 void cut_readback_request();
 // The share of the elements the pixel floor keeps for an element of `size` metres at `px` pixels a metre.
@@ -763,8 +736,6 @@ inline u32 sn16(float v) { return u32(u16(s16(std::lround(std::clamp(v, -1.f, 1.
 // (shrub_oct12: 24 bits).
 u32 oct(const da_shrub::V3& n);
 u32 oct12(const da_shrub::V3& n);
-// The same at eight bits a coordinate (16 bits: r3\da_tree_patch_vs.h tree_oct8).
-u32 oct8(const da_shrub::V3& n);
 // A leaf's side as its roll about the midrib from the level side across it, eight bits over a turn.
 u32 leaf_roll8(const da_shrub::V3& dir, const da_shrub::V3& side);
 u32 hash32(u32 x);

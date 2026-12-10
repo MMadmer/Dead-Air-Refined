@@ -19,8 +19,7 @@ void	bend_record	(uint b, uint axis, shrub_inst I, bool prev)
 	float A0;
 	shrub_axis_turn_of(X0, I, W, base0, k0, A0);
 	// The axes it hangs from (a shrub's four at most: a chain of five from the stem out - a thorn on a hawthorn's shoot;
-	// a tree's six, up to its fixed stock axes, which move with the trunk's sway alone), each turning the composed motion
-	// of the ones inside it about its own base.
+	// a tree's six), each turning the composed motion of the ones inside it about its own base.
 	float4 Q = float4(0.0f, 0.0f, 0.0f, 1.0f);
 	float3 T = float3(0.0f, 0.0f, 0.0f);
 	uint a = X0.parent;
@@ -29,8 +28,6 @@ void	bend_record	(uint b, uint axis, shrub_inst I, bool prev)
 	[loop] for (uint lvl = 1u; lvl < 7u && a != SHRUB_NO_AXIS; ++lvl)
 	{
 		const shrub_axis X = shrub_axis_load(I.axis0 + a);
-		if (X.fixed)
-			break;
 		float3 base, k;
 		float A;
 		shrub_axis_turn_of(X, I, W, base, k, A);

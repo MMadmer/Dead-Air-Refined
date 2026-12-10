@@ -1,0 +1,103 @@
+{
+ "species": "aln_glu",
+ "preset": "Alder",
+ "twig": "Black AlderTwig Release 2",
+ "params": {
+  "add_regenerate": 0.0,
+  "auto_prune_enabled": false,
+  "turn_to_light": 0.05,
+  "surround_enabled": true,
+  "surround_grow": true,
+  "simulation_flushes": 4,
+  "thicken_tips": 0.003,
+  "bend_weight": 0.0918,
+  "bend_end_weight": 0.0,
+  "bend_fatigue": 0.0,
+  "bend_weight_solidify": 1.0,
+  "twig_longevity": 6,
+  "turn_random": 0.02,
+  "favor_bright": 0.7,
+  "turn_to_horizon": 0.2,
+  "turn_up": 0.2,
+  "add_fork": 0.0,
+  "drop_stick_around": 0.3
+ },
+ "variants": [
+  {
+   "name": "aln_glu_y1",
+   "height": 7,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "simulation_flushes": 3,
+    "surround_density": 0.6,
+    "surround_distance": 2.5,
+    "internode_gain": 0.0001
+   }
+  },
+  {
+   "name": "aln_glu_y2",
+   "height": 7,
+   "max_years": 250,
+   "seed": 2,
+   "params": {
+    "simulation_flushes": 3,
+    "surround_density": 0.5,
+    "surround_distance": 3.0,
+    "internode_gain": 0.0001
+   }
+  },
+  {
+   "name": "aln_glu_m1",
+   "height": 18,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "surround_density": 0.75,
+    "surround_distance": 4.5,
+    "drop_obsolete": 0.9,
+    "favor_bright": 0.6,
+    "twig_density": 0.6
+   }
+  },
+  {
+   "name": "aln_glu_m2",
+   "height": 18,
+   "max_years": 250,
+   "seed": 2,
+   "params": {
+    "surround_density": 0.7,
+    "surround_distance": 4.5,
+    "drop_obsolete": 0.8,
+    "favor_bright": 0.5,
+    "twig_density": 0.4
+   }
+  },
+  {
+   "name": "aln_glu_t1",
+   "height": 24,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "surround_density": 0.75,
+    "surround_distance": 4.5,
+    "drop_obsolete": 0.9,
+    "favor_bright": 0.6,
+    "twig_density": 0.5
+   }
+  },
+  {
+   "name": "aln_glu_t2",
+   "height": 24,
+   "max_years": 250,
+   "seed": 4,
+   "params": {
+    "surround_density": 0.7,
+    "surround_distance": 5.0,
+    "drop_obsolete": 0.9,
+    "favor_bright": 0.5,
+    "twig_density": 0.3
+   }
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+{
+ "species": "jug_reg",
+ "preset": "Walnut",
+ "twig": "WalnutTwig",
+ "params": {
+  "simulation_flushes": 1,
+  "add_regenerate": 0.0,
+  "drop_stick_around": 0.2,
+  "turn_random": 0.15,
+  "twig_longevity": 1,
+  "twig_density": 0.05,
+  "bend_weight": 0.5,
+  "add_fork": 0.3
+ },
+ "variants": [
+  {
+   "name": "jug_reg_y1",
+   "height": 7,
+   "max_years": 80,
+   "seed": 1,
+   "params": {}
+  },
+  {
+   "name": "jug_reg_m1",
+   "height": 15,
+   "max_years": 160,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.8,
+    "grow_nodes": 3,
+    "twig_density": 0.4,
+    "twig_longevity": 2,
+    "auto_prune_low": 4.0,
+    "add_angle": 1.0
+   }
+  },
+  {
+   "name": "jug_reg_t1",
+   "height": 24,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 2.4,
+    "grow_nodes": 3,
+    "twig_density": 0.5,
+    "twig_longevity": 2,
+    "auto_prune_low": 4.0
+   }
+  }
+ ]
+}

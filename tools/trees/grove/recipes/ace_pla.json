@@ -1,0 +1,57 @@
+{
+ "species": "ace_pla",
+ "preset": "Maple",
+ "twig": "CappadocianMapleTwig",
+ "params": {
+  "simulation_flushes": 1,
+  "add_regenerate": 0.0,
+  "drop_stick_around": 0.2,
+  "turn_random": 0.1,
+  "twig_longevity": 1,
+  "favor_end": 0.5,
+  "add_angle": 0.7,
+  "turn_up": 0.3,
+  "bend_weight": 0.5,
+  "twig_density": 0.1
+ },
+ "variants": [
+  {
+   "name": "ace_pla_y1",
+   "height": 7,
+   "max_years": 80,
+   "seed": 1,
+   "params": {}
+  },
+  {
+   "name": "ace_pla_m1",
+   "height": 15,
+   "max_years": 160,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.2,
+    "surround_enabled": true,
+    "surround_density": 0.3,
+    "surround_distance": 5.0,
+    "twig_density": 0.03,
+    "drop_shaded": 0.3
+   }
+  },
+  {
+   "name": "ace_pla_t1",
+   "height": 24,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.5,
+    "surround_enabled": true,
+    "surround_density": 0.3,
+    "surround_distance": 5.0,
+    "twig_density": 0.05,
+    "auto_prune_low": 8.0,
+    "add_angle": 0.55,
+    "turn_up": 0.5,
+    "drop_shaded": 0.33
+   }
+  }
+ ]
+}

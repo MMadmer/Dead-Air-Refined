@@ -1,0 +1,44 @@
+{
+ "species": "t_pru_cer",
+ "preset": "Cherry - Japanese",
+ "twig": "\\JapaneseCherryTwig.blend",
+ "params": {
+  "auto_prune_enabled": true,
+  "auto_prune_low": 1.0,
+  "auto_prune_keep_thick": 0.5,
+  "drop_stick_around": 0.1,
+  "twig_longevity": 2,
+  "add_regenerate": 0.1,
+  "turn_random": 0.1,
+  "twig_density": 0.5
+ },
+ "variants": [
+  {
+   "name": "t_pru_cer_y1",
+   "height": 4,
+   "max_years": 250,
+   "seed": 91,
+   "params": {
+    "simulation_flushes": 3
+   }
+  },
+  {
+   "name": "t_pru_cer_m1",
+   "height": 6,
+   "max_years": 250,
+   "seed": 92,
+   "params": {
+    "simulation_flushes": 4
+   }
+  },
+  {
+   "name": "t_pru_cer_t1",
+   "height": 9,
+   "max_years": 250,
+   "seed": 93,
+   "params": {
+    "simulation_flushes": 4
+   }
+  }
+ ]
+}

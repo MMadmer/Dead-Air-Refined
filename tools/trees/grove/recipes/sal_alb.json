@@ -1,0 +1,56 @@
+{
+ "species": "sal_alb",
+ "preset": "Willow",
+ "twig": "\\AshOneLeafTwig.blend",
+ "params": {
+  "auto_prune_enabled": false,
+  "drop_stick_around": 0.1,
+  "twig_longevity": 2,
+  "add_regenerate": 0.1,
+  "turn_random": 0.04,
+  "add_fork": 0.35,
+  "add_angle": 0.75,
+  "turn_up": 0.6,
+  "bend_weight": 0.9,
+  "bend_reaction": 0.1,
+  "bend_end_weight": 0.3,
+  "add_chance": 0.85,
+  "drop_shaded": 0.3,
+  "twig_density": 0.32
+ },
+ "variants": [
+  {
+   "name": "sal_alb_y1",
+   "height": 7,
+   "max_years": 250,
+   "seed": 11,
+   "params": {
+    "simulation_flushes": 3
+   }
+  },
+  {
+   "name": "sal_alb_m1",
+   "height": 15,
+   "max_years": 250,
+   "seed": 12,
+   "params": {
+    "simulation_flushes": 4
+   }
+  },
+  {
+   "name": "sal_alb_t1",
+   "height": 24,
+   "max_years": 250,
+   "seed": 13,
+   "params": {
+    "simulation_flushes": 4,
+    "shade_samples": 32,
+    "twig_density": 0.12,
+    "add_fork": 0.55,
+    "add_angle": 0.9,
+    "turn_up": 0.45,
+    "bend_reaction": 0.0
+   }
+  }
+ ]
+}

@@ -148,17 +148,12 @@ struct Arch
     float zig{0.14f};            // the young shoots' kink at every node (rad, side to side; a hawthorn's zigzag 0.3)
     float prickle_young{0.f};    // > 0: only on the young growth - a branch's last metres (this many), every twig
                                  // (hawthorn, sea buckthorn); 0: along the stems and branches (roses, gooseberry)
-    // Trees (generate_on_skeleton, docs/dead-air/TREES.md): the grafted levels on the stock axes (l1 .. l3; 0: `levels`),
-    // the share of the crown field the grafted shoots fill (its cells by a noise), how closely the grafted first level
-    // follows the stock card branches' axes, the autumn's order inside the crown (the weight of the height: the top
+    // Trees (generate_grown, docs/dead-air/TREES.md): the autumn's order inside the crown (the weight of the height: the top
     // first; of the shade: + the inner leaves first - birch, aspen, poplar, willow -, - the outer ones: maple, oak;
     // autumn_inside 0/1 sets the shade's alone), the cones at the shoot tips (the bloom keys' when those give no
     // flowers: share, length - cone_len or cone_size -, droop); the apical dominance (apex_cone: the share of the
     // crown's height under the apex narrowed to a cone from it, the branches shortening linearly toward the top;
     // apex_leader: the top metres that are the leader and its short whorls - a spruce's spire).
-    uint32_t graft_levels{0};
-    float crown_fill{1.f};
-    float stock_card_follow{0.5f};
     float apex_cone{0.f}, apex_leader{1.25f};
     float autumn_order[2]{0.4f, 0.f};
     float cone_share{0.f}, cone_len{0.f}, cone_droop{0.5f};
@@ -179,18 +174,6 @@ struct Axis
     float freq{};           // natural frequency (Hz)
     bool dead{};            // a dead stub of the stool: no children, leaves or shoots, grey weathered wood
     bool leafless{};        // a dead stub or a prickle: no children, leaves or shoots
-    // A tree's stock axis (the trunk, a modelled limb): fixed where the stock model has it (no bend of its own), its
-    // rings in the template's (first_ring, n_rings: every one, the spine's subdivisions too), the share of it on the
-    // collision (climbable).
-    bool fixed{};
-    uint32_t first_ring{}, n_rings{};
-    float climbable{};
-    // A stock axis's wood from this arclength on is dead (a conifer's self-pruned limb, a broadleaf's limb bare past the
-    // crown): no young growth on it.
-    float dead_from{1e9f};
-    // A stock axis whose end is cut or broken (the skeleton's skaCut), closed by a stock cut-end cap (skaCap) or by one
-    // the generator lays across its last ring (tree_cut_caps): its end grain shows; nothing grows on from it.
-    bool cut_end{}, capped{};
 };
 
 // A segment of an axis: a tapered cylinder from a to b.
@@ -262,53 +245,6 @@ struct Blob
     float pull{}; // how far it was drawn in toward the crown's middle (the shadow maps cast it from where it was)
 };
 
-// A ring of a tree's stock axis (template space): one of the skeleton's, or one the spine's centripetal Catmull-Rom
-// subdivision added between two of them (stock_sides 0). Its cross-section r(th) = r0 (1 + sum ak cos k th + bk sin
-// k th) about its reference normal n (th grows toward cross(t, n)); lod bit l: it stands in level of detail l (0 every
-// 6 degrees of the spine's bend, 1 every 12, 2 every 25).
-struct Ring
-{
-    V3 c, t, n;
-    float s{}, r0{};
-    float f[6]{}; // a1 b1 a2 b2 a3 b3
-    uint32_t axis{};
-    float climbable{};
-    uint32_t lod{};
-    uint32_t stock_sides{};
-    float fit_err{};
-    // The sixteenths of its turn (bit j at j / 16 of it from n toward cross(t, n)) the stock patches lie over, seen from
-    // the axis (the ray through the tube's own point there and half way to the neighbouring sixteenths and rings; the
-    // point alone where it stands out past the patch by more than the tolerance or the fit error is over it): its tube
-    // steps back under them there. Bit 16 (kRingHidden): the patches cover the whole ring - a tube
-    // stretch between two such rings is not drawn.
-    uint32_t cover{};
-    // How far the tube steps back under each covered sixteenth, four bits a sixteenth (bits 4j..4j+3, 0 where it is not
-    // covered): level L the skeleton's tolerance and ((L - 1) / 14)^2 of the rest of the profile's radius there
-    // (ring_step_back), the least that takes the tube a centimetre under the patch there.
-    uint64_t back{};
-};
-
-// A vertex of the stock triangles a tree keeps as they are (a patch: a fork, a cap, a cut end), skinned to its axis:
-// its arclength on it, its turn about it (rad, from the axis's reference normal there), its distance from it and the
-// axis's ring radius there (the tube's own: its bark's tiles round it). A bark vertex's bark lies by two tubes
-// (tree_patch_pairs): that first axis's and a second's (axis2, none: all ones) by the second's weight w2, the pair in
-// the axes' order; w3 the weight of the world's projection where both smear; gap1 and gap2 its distances out of the two
-// tubes' profiles (the pairs' own, not packed).
-struct PatchVert
-{
-    V3 p, n;
-    float uv[2]{};
-    uint32_t axis{};
-    float s{}, theta{}, r{}, ring_r{};
-    uint32_t axis2{~0u};
-    float s2{}, theta2{}, ring_r2{}, w2{}, w3{};
-    float gap1{}, gap2{};
-    // A tessellated vertex's stock facet: the stock triangle's corners it rose from and their first two weights (the
-    // third the rest), ~0u a stock vertex - its lift over the facet's plane eases in near the trunk (the shaders).
-    uint32_t facet[3]{~0u, ~0u, ~0u};
-    float facet_w[2]{};
-};
-
 struct Template
 {
     std::vector<Axis> axes;
@@ -320,125 +256,19 @@ struct Template
     V3 bmin, bmax;
     float height{}, width{};
     float leaf_area{};
-    // Trees: the stock axes' rings, the stock triangles kept (their vertices and three indices a triangle), the top of
-    // the climbable stock wood (template space).
-    bool tree{};
-    std::vector<Ring> rings;
-    std::vector<PatchVert> patch_verts;
-    std::vector<uint32_t> patch_tris;
-    uint32_t patch_bark_tris{}; // the bark's triangles first, then the cut ends' caps (end grain: flat, never tessellated)
-    // The stock triangles as the stock has them (the far levels of detail: the near ones are patch_tris, the stock
-    // facets rounded by tessellation) over the same vertices (the stock's are the first ones), bark first.
-    std::vector<uint32_t> patch_tris_far;
-    uint32_t patch_bark_tris_far{};
-    float climb_top{};
+    bool tree{}; // a tree's (generate_grown)
 };
 
 // One bush of the species at height h and width w (m), the seed choosing its variant.
 void generate(const Arch& arch, float h, float w, uint32_t seed, Template& out);
 
-// ---- Trees (docs/dead-air/TREES.md) ----------------------------------------------------------------------
-// A stock kind's skeleton, gamedata/meshes/da/trees/<skel>.dtsk (little-endian, version 1; the model space of the stock
-// kind: metres, y up, the root at its pivot): its axes (0 the trunk, 1 a modelled limb, 2 a card branch's axis), their
-// rings, the stock triangles the rings do not fit, the crown cards and the crown's occupancy grid.
-// Ring::cover's bit: the stock patches cover the whole ring.
-constexpr uint32_t kRingHidden = 0x10000u;
-
-// A covered sixteenth's step back (its level in Ring::back; 0 where it is not covered) at the profile's radius rad
-// there, 15 % of it left at the least - as the stock tubes' vertex shader takes it (r3\da_tree_stock_vs.h).
-inline float ring_step_back(const Ring& r, uint32_t j, float rad)
-{
-    const uint32_t level = uint32_t(r.back >> (4u * (j & 15u))) & 15u;
-    if (!level)
-        return 0.f;
-    const float tol = std::max(0.02f, 0.05f * r.r0), q = float(level - 1u) / 14.f;
-    return std::min(tol + q * q * std::max(rad - tol, 0.f), 0.85f * rad);
-}
-
-enum SkelFlags : uint32_t
-{
-    skelConifer = 1,
-    skelDead = 2,
-    skelBrokenTop = 4,
-    skelCutStump = 8,
-    skelProcedural = 16, // synthetic axes only (a kind without bark: no stock wood to keep, no patches)
-};
-enum SkelAxisFlags : uint32_t
-{
-    skaFromCards = 1, // a card branch's axis: no stock wood
-    skaCut = 2,       // a cut or broken end
-    skaCap = 4,
-};
-struct SkelAxis
-{
-    int32_t parent{-1};
-    uint32_t level{};
-    float attach{};
-    uint32_t first_ring{}, n_rings{};
-    float climbable{};
-    uint32_t flags{};
-};
-struct SkelRing
-{
-    V3 c, t, n;
-    float s{}, r0{};
-    float f[6]{};
-    uint32_t stock_sides{};
-    float fit_err{};
-};
-struct SkelPatchVert
-{
-    V3 p, n;
-    float uv[2]{};
-    uint32_t axis{};
-    float s{};
-};
-struct SkelCard
-{
-    V3 base, dir, up;
-    float len{}, width{};
-    uint32_t axis{0xFFFFFFFFu};
-};
-struct Skeleton
-{
-    uint32_t version{}, flags{};
-    uint64_t trunk_key{};
-    V3 bmin, bmax;
-    uint32_t nx{}, ny{}, nz{};
-    V3 origin;
-    float cell{};
-    std::vector<SkelAxis> axes;
-    std::vector<SkelRing> rings;
-    std::vector<SkelPatchVert> patch_verts;
-    std::vector<uint32_t> patch_tris;
-    uint32_t bark_tris{}; // the patch triangles of the stock bark come first, the cut ends' caps after them
-    std::vector<SkelCard> cards;
-    std::vector<uint8_t> grid; // nx * ny * nz, x fastest, then z, then y
-    uint32_t rings_tamed{};    // misfit rings held: profiles at 0.6 of the mean radius (a thin twig's made round), radii past
-                               // their axis's bound
-};
-// Parses a .dtsk file's bytes; false (why: the reason) for a malformed one.
-bool read_skeleton(const void* data, size_t bytes, Skeleton& out, const char** why = nullptr);
-
-// One tree of the species on a stock skeleton (CONTRACT 2): the stock axes fixed where they are (their rings, the
-// spine through them subdivided, the stock triangles kept), the species' grafted levels on them inside the crown field
-// by the pipe model's budget, kept off the stock wood and too thin to stand on wherever the player could reach them,
-// then the leaves, sprays or needles by its leaf area index over the crown, its flowers, catkins, fruit and cones, the
-// light inside the crown, the mechanics, the clusters and blobs. up: the vertical in the model's space
-// (a tilted stock tree's tilt bucket; (0, 1, 0) upright), elem_cap: the most leaf elements the level's budget leaves it.
-void generate_on_skeleton(const Arch& arch, const Skeleton& skel, uint32_t seed, V3 up, uint32_t elem_cap, Template& out);
-// The leaf elements a tree on the skeleton asks for its whole leaf area (its crown field's projection at the species'
-// LAI over its mean element: the level's budget is shared by these).
-uint32_t tree_leaf_need(const Arch& arch, const Skeleton& skel, V3 up);
-
 // ---- Grown trees (docs/dead-air/TREES.md, "Grown trees"; tools/trees/FORMAT.md, "Grown tree file") ----------------
-// A tree a growth simulator made whole (tools/trees/grove): gamedata/meshes/da/trees/<name>.dtgr holds a skeleton of its
-// trunk and limbs (a .dtsk: rings, no patches, no cards, its crown grid from its leaves), the rest of its wood as
-// polylines and every leaf as it grew. Axis indices below n_skel_axes are the skeleton's axes, the rest this file's.
+// A tree a growth simulator made whole (tools/trees/grove): gamedata/meshes/da/trees/<name>.dtgr holds its wood as
+// polylines with radii (the trunk an axis without a parent, every other axis after its parent) and every leaf as it grew.
 struct GrownAxis
 {
     int32_t parent{-1};
-    uint32_t level{1};
+    uint32_t level{};
     float attach{};
     uint32_t first_point{}, n_points{};
     uint32_t flags{}; // 1: dead wood (grey, bare)
@@ -457,17 +287,20 @@ struct GrownLeaf
 };
 struct GrownWood
 {
-    uint32_t n_skel_axes{};
     std::vector<GrownAxis> axes;
     std::vector<GrownPoint> points;
     std::vector<GrownLeaf> leaves;
+    V3 bmin, bmax; // the wood's and the leaves' box
 };
-// Parses a .dtgr file's bytes into its skeleton and its grown wood; false (why: the reason) for a malformed one.
-bool read_grown(const void* data, size_t bytes, Skeleton& skel, GrownWood& out, const char** why = nullptr);
-// The grown tree as a template: the skeleton's axes the stock wood (generate_on_skeleton's), the grown wood and leaves as
-// the file has them, then the same light, seasonal order, mechanics, clusters and blobs as a generated tree;
-// elem_cap: the most leaf elements the level's budget leaves it (the least lit go first).
-void generate_grown(const Arch& arch, const Skeleton& skel, const GrownWood& wood, uint32_t seed, uint32_t elem_cap, Template& out);
+// Parses a .dtgr file's bytes; false (why: the reason) for a malformed one.
+bool read_grown(const void* data, size_t bytes, GrownWood& out, const char** why = nullptr);
+// The grown tree fitted to a stock model it replaces: scaled about its root, then each height's slice moved across so
+// the trunk follows the stock trunk's centre line (trunk: its points from the root up, n of them; none: upright).
+void fit_grown(GrownWood& wood, float scale, const V3* trunk, uint32_t n);
+// The grown tree as a template: its wood and leaves as the file has them, its species' flowers, fruit, catkins and cones
+// on its leafy shoots, then the light inside its crown (a grid of its leaves), the seasonal order, the mechanics, the
+// clusters and blobs; elem_cap: the most leaf elements the level's budget leaves it (the least lit go first).
+void generate_grown(const Arch& arch, const GrownWood& wood, uint32_t seed, uint32_t elem_cap, Template& out);
 
 // Sets one architecture key of a species section (dead_air_x64_shrubs.ltx: href, envelope, stems, l2_angle,
 // leaf_kind, ...) from its text value; false for a key that is not an architecture key.

@@ -1,0 +1,62 @@
+{
+ "species": "bet_pub",
+ "preset": "Birch - Silver",
+ "twig": "Release 2\\PaperBirchTwig.blend",
+ "params": {
+  "simulation_flushes": 2,
+  "simulation_scale": 1.4,
+  "turn_random": 0.06,
+  "favor_end": 0.35,
+  "turn_up": 0.3,
+  "add_angle": 0.85,
+  "twig_density": 0.2,
+  "drop_shaded": 0.15,
+  "drop_weak": 0.15,
+  "drop_stick_around": 0.3,
+  "add_chance": 0.85,
+  "add_fork": 0.08,
+  "bend_end_weight": 0.0,
+  "bend_reaction": 0.9,
+  "bend_weight": 0.3,
+  "turn_up_in_shade": 0.3,
+  "add_up": 0.2
+ },
+ "variants": [
+  {
+   "name": "bet_pub_y1",
+   "height": 7,
+   "max_years": 40,
+   "seed": 11,
+   "params": {
+    "simulation_flushes": 1,
+    "turn_up": 0.35,
+    "twig_density": 0.25,
+    "thicken_join": 1.0,
+    "internode_gain": 0.00015,
+    "simulation_scale": 1.15
+   }
+  },
+  {
+   "name": "bet_pub_m1",
+   "height": 12,
+   "max_years": 100,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.15
+   }
+  },
+  {
+   "name": "bet_pub_t1",
+   "height": 19,
+   "max_years": 150,
+   "seed": 2,
+   "params": {
+    "simulation_scale": 1.15,
+    "surround_enabled": true,
+    "surround_density": 0.2,
+    "surround_distance": 7.0,
+    "drop_shaded": 0.2
+   }
+  }
+ ]
+}

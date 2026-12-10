@@ -114,6 +114,10 @@ public:
     void build(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc = nullptr, void* bcp = nullptr);
 
     void set_model_crc32(u32 value) { model_crc32 = value; }
+    [[nodiscard]]
+    u32 get_model_crc32() const { return model_crc32; }
+    // Lets the arrays and the tree go: the model is to be built or loaded again.
+    void clear();
     void load_geom(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt);
     bool serialize(pcstr fileName, serialize_callback callback = nullptr) const;
     bool deserialize(pcstr fileName, bool skipCrc32Check = false, deserialize_callback callback = nullptr);

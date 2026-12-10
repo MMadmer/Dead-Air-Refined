@@ -1,0 +1,101 @@
+{
+ "species": "ace_neg",
+ "preset": "Maple - Field",
+ "twig": "Ash Twig",
+ "params": {
+  "simulation_flushes": 1,
+  "add_regenerate": 0.0,
+  "drop_stick_around": 0.2,
+  "turn_random": 0.2,
+  "twig_longevity": 1,
+  "add_fork": 0.5,
+  "turn_to_light": 0.5,
+  "twig_density": 0.0,
+  "grow_nodes": 2,
+  "add_chance": 0.8,
+  "drop_weak": 0.1,
+  "favor_end": 0.0,
+  "bend_weight": 0.4
+ },
+ "variants": [
+  {
+   "name": "ace_neg_y1",
+   "height": 6,
+   "max_years": 80,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 2.2,
+    "favor_end": 0.5,
+    "turn_up": 0.5,
+    "add_angle": 0.6,
+    "add_chance": 1.0
+   }
+  },
+  {
+   "name": "ace_neg_m1",
+   "height": 10,
+   "max_years": 160,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 2.8
+   }
+  },
+  {
+   "name": "ace_neg_t1",
+   "height": 16,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 4.2
+   }
+  },
+  {
+   "name": "ace_neg_m1c",
+   "height": 10,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 2.8,
+    "bend_weight": 1.0,
+    "turn_random": 0.12,
+    "bend_reaction": 0.1
+   }
+  },
+  {
+   "name": "ace_neg_m1d",
+   "height": 10,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 2.6,
+    "bend_weight": 0.85,
+    "turn_random": 0.12,
+    "internode_gain": 0.002
+   }
+  },
+  {
+   "name": "ace_neg_t1c",
+   "height": 16,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 3.4,
+    "bend_weight": 0.8,
+    "turn_random": 0.12,
+    "bend_reaction": 0.1
+   }
+  },
+  {
+   "name": "ace_neg_t1d",
+   "height": 16,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 3.6,
+    "bend_weight": 0.8,
+    "turn_random": 0.12,
+    "internode_gain": 0.002
+   }
+  }
+ ]
+}

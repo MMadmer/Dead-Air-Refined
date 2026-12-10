@@ -1,0 +1,98 @@
+{
+ "species": "pin_syl",
+ "tufts": 0.08,
+ "preset": "Conifer - Pine - Scots",
+ "twig": "ScotsPineTwig.blend",
+ "params": {
+  "simulation_flushes": 2,
+  "peak_height": 34,
+  "turn_random": 0.06,
+  "bend_weight": 0.8,
+  "bend_end_weight": 0.1,
+  "favor_end": 0.3,
+  "turn_up": 0.28,
+  "drop_shaded": 0.3,
+  "twig_density": 1.0,
+  "twig_longevity": 5
+ },
+ "variants": [
+  {
+   "name": "pin_syl_y1",
+   "height": 7,
+   "max_years": 60,
+   "seed": 12,
+   "params": {
+    "twig_density": 0.3,
+    "twig_longevity": 2,
+    "grow_length": 0.4,
+    "drop_shaded": 0.3,
+    "favor_rising": 0.7,
+    "surround_enabled": true,
+    "surround_density": 0.4,
+    "surround_distance": 3.5
+   }
+  },
+  {
+   "name": "pin_syl_y2",
+   "height": 7,
+   "max_years": 60,
+   "seed": 13,
+   "params": {
+    "twig_density": 0.3,
+    "twig_longevity": 2,
+    "grow_length": 0.4,
+    "drop_shaded": 0.3,
+    "favor_rising": 0.7,
+    "surround_enabled": true,
+    "surround_density": 0.5,
+    "surround_distance": 3.0
+   }
+  },
+  {
+   "name": "pin_syl_m1",
+   "height": 15,
+   "max_years": 150,
+   "seed": 1,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.6,
+    "surround_distance": 4.5
+   }
+  },
+  {
+   "name": "pin_syl_m2",
+   "height": 15,
+   "max_years": 150,
+   "seed": 3,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.6,
+    "surround_distance": 4.5
+   }
+  },
+  {
+   "name": "pin_syl_t1",
+   "height": 28,
+   "max_years": 200,
+   "seed": 1,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.5,
+    "surround_distance": 5.0
+   }
+  },
+  {
+   "name": "pin_syl_t2",
+   "height": 28,
+   "max_years": 200,
+   "seed": 4,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.45,
+    "surround_distance": 5.0,
+    "twig_density": 0.6,
+    "twig_longevity": 4
+   }
+  }
+ ]
+}

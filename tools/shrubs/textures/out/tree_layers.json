@@ -1,7 +1,7 @@
 {
  "note": "tools/shrubs/textures/build_arrays.py: the trees' layers in textures/da/shrub_leaf_d|n and shrub_bark_d|n (appended after the shrubs' layers); leaf_fit, card_fit and leaf_hull as make_shrubs.py writes them; bark tiles are 6 cm x the type's scale (bark_scale)",
  "leaf_layers": 188,
- "bark_layers": 55,
+ "bark_layers": 61,
  "tree_leaf_first": 94,
  "tree_bark_first": 19,
  "species": {
@@ -13,8 +13,8 @@
    "needles": 94,
    "bark": 19,
    "bark_upper": 20,
-   "bark_scale": 8.0,
-   "bark_upper_scale": 4.0,
+   "bark_scale": 8.3333,
+   "bark_upper_scale": 2.0,
    "leaf_kind": "needles",
    "shared_with": null,
    "leaf_hull": [
@@ -53,8 +53,8 @@
    "needles": 97,
    "bark": 21,
    "bark_upper": 21,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark_scale": 4.1667,
+   "bark_upper_scale": 4.1667,
    "leaf_kind": "needles",
    "shared_with": null,
    "leaf_hull": [
@@ -93,8 +93,8 @@
    "needles": -1,
    "bark": 23,
    "bark_upper": 22,
-   "bark_scale": 4.0,
-   "bark_upper_scale": 3.0,
+   "bark_scale": 5.8333,
+   "bark_upper_scale": 2.1667,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -133,8 +133,8 @@
    "needles": -1,
    "bark": 24,
    "bark_upper": 22,
-   "bark_scale": 5.0,
-   "bark_upper_scale": 3.0,
+   "bark_scale": 7.5,
+   "bark_upper_scale": 2.1667,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -171,10 +171,10 @@
    "card": 108,
    "leaflet": -1,
    "needles": -1,
-   "bark": 26,
+   "bark": 29,
    "bark_upper": 25,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark_scale": 5.6667,
+   "bark_upper_scale": 2.1667,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -211,10 +211,10 @@
    "card": 111,
    "leaflet": -1,
    "needles": -1,
-   "bark": 29,
-   "bark_upper": 30,
-   "bark_scale": 6.0,
-   "bark_upper_scale": 2.0,
+   "bark": 31,
+   "bark_upper": 38,
+   "bark_scale": 4.5,
+   "bark_upper_scale": 3.6667,
    "leaf_kind": "lobed",
    "shared_with": null,
    "leaf_hull": [
@@ -251,10 +251,10 @@
    "card": 114,
    "leaflet": -1,
    "needles": -1,
-   "bark": 32,
-   "bark_upper": 32,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark": 39,
+   "bark_upper": 39,
+   "bark_scale": 2.5,
+   "bark_upper_scale": 2.5,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -293,8 +293,8 @@
    "needles": -1,
    "bark": 33,
    "bark_upper": 33,
-   "bark_scale": 2.5,
-   "bark_upper_scale": 2.5,
+   "bark_scale": 6.6667,
+   "bark_upper_scale": 6.6667,
    "leaf_kind": "lobed",
    "shared_with": null,
    "leaf_hull": [
@@ -331,10 +331,10 @@
    "card": 120,
    "leaflet": -1,
    "needles": -1,
-   "bark": 36,
-   "bark_upper": 36,
-   "bark_scale": 4.0,
-   "bark_upper_scale": 4.0,
+   "bark": 35,
+   "bark_upper": 35,
+   "bark_scale": 8.3333,
+   "bark_upper_scale": 8.3333,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -371,10 +371,10 @@
    "card": 124,
    "leaflet": 123,
    "needles": -1,
-   "bark": 37,
+   "bark": 36,
    "bark_upper": 38,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 2.0,
+   "bark_scale": 9.1667,
+   "bark_upper_scale": 3.6667,
    "leaf_kind": "compound",
    "shared_with": null,
    "leaf_hull": [
@@ -411,10 +411,10 @@
    "card": 127,
    "leaflet": -1,
    "needles": -1,
-   "bark": 39,
-   "bark_upper": 39,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark": 40,
+   "bark_upper": 40,
+   "bark_scale": 6.3333,
+   "bark_upper_scale": 6.3333,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -451,10 +451,10 @@
    "card": 130,
    "leaflet": -1,
    "needles": -1,
-   "bark": 39,
-   "bark_upper": 39,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark": 41,
+   "bark_upper": 41,
+   "bark_scale": 5.0,
+   "bark_upper_scale": 5.0,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -491,10 +491,10 @@
    "card": 134,
    "leaflet": 133,
    "needles": -1,
-   "bark": 40,
-   "bark_upper": 40,
-   "bark_scale": 2.0,
-   "bark_upper_scale": 2.0,
+   "bark": 43,
+   "bark_upper": 42,
+   "bark_scale": 5.8333,
+   "bark_upper_scale": 1.8333,
    "leaf_kind": "compound",
    "shared_with": null,
    "leaf_hull": [
@@ -531,10 +531,10 @@
    "card": 137,
    "leaflet": -1,
    "needles": -1,
-   "bark": 41,
-   "bark_upper": 42,
-   "bark_scale": 4.5,
-   "bark_upper_scale": 2.0,
+   "bark": 45,
+   "bark_upper": 44,
+   "bark_scale": 5.0,
+   "bark_upper_scale": 3.3333,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -571,10 +571,10 @@
    "card": 140,
    "leaflet": -1,
    "needles": -1,
-   "bark": 43,
-   "bark_upper": 43,
-   "bark_scale": 5.0,
-   "bark_upper_scale": 5.0,
+   "bark": 46,
+   "bark_upper": 46,
+   "bark_scale": 7.5,
+   "bark_upper_scale": 7.5,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -611,10 +611,10 @@
    "card": 143,
    "leaflet": -1,
    "needles": -1,
-   "bark": 43,
-   "bark_upper": 43,
-   "bark_scale": 5.0,
-   "bark_upper_scale": 5.0,
+   "bark": 47,
+   "bark_upper": 47,
+   "bark_scale": 7.5,
+   "bark_upper_scale": 7.5,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -651,10 +651,10 @@
    "card": 146,
    "leaflet": -1,
    "needles": -1,
-   "bark": 28,
-   "bark_upper": 28,
-   "bark_scale": 8.0,
-   "bark_upper_scale": 8.0,
+   "bark": 27,
+   "bark_upper": 27,
+   "bark_scale": 9.1667,
+   "bark_upper_scale": 9.1667,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -691,10 +691,10 @@
    "card": 149,
    "leaflet": -1,
    "needles": -1,
-   "bark": 26,
-   "bark_upper": 27,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark": 30,
+   "bark_upper": 26,
+   "bark_scale": 9.1667,
+   "bark_upper_scale": 5.8333,
    "leaf_kind": "lobed",
    "shared_with": null,
    "leaf_hull": [
@@ -733,8 +733,8 @@
    "needles": -1,
    "bark": 28,
    "bark_upper": 28,
-   "bark_scale": 8.0,
-   "bark_upper_scale": 8.0,
+   "bark_scale": 9.1667,
+   "bark_upper_scale": 9.1667,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -771,10 +771,10 @@
    "card": 156,
    "leaflet": 155,
    "needles": -1,
-   "bark": 44,
-   "bark_upper": 44,
-   "bark_scale": 6.0,
-   "bark_upper_scale": 6.0,
+   "bark": 51,
+   "bark_upper": 51,
+   "bark_scale": 6.6667,
+   "bark_upper_scale": 6.6667,
    "leaf_kind": "compound",
    "shared_with": null,
    "leaf_hull": [
@@ -811,10 +811,10 @@
    "card": 160,
    "leaflet": 159,
    "needles": -1,
-   "bark": 35,
-   "bark_upper": 35,
-   "bark_scale": 2.5,
-   "bark_upper_scale": 2.5,
+   "bark": 52,
+   "bark_upper": 52,
+   "bark_scale": 4.1667,
+   "bark_upper_scale": 4.1667,
    "leaf_kind": "compound",
    "shared_with": null,
    "leaf_hull": [
@@ -853,8 +853,8 @@
    "needles": -1,
    "bark": 34,
    "bark_upper": 34,
-   "bark_scale": 4.0,
-   "bark_upper_scale": 4.0,
+   "bark_scale": 8.3333,
+   "bark_upper_scale": 8.3333,
    "leaf_kind": "lobed",
    "shared_with": null,
    "leaf_hull": [
@@ -891,10 +891,10 @@
    "card": 167,
    "leaflet": 166,
    "needles": -1,
-   "bark": 45,
-   "bark_upper": 45,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark": 48,
+   "bark_upper": 49,
+   "bark_scale": 7.5,
+   "bark_upper_scale": 2.1667,
    "leaf_kind": "palmate",
    "shared_with": null,
    "leaf_hull": [
@@ -931,10 +931,10 @@
    "card": 170,
    "leaflet": -1,
    "needles": -1,
-   "bark": 31,
-   "bark_upper": 31,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark": 32,
+   "bark_upper": 32,
+   "bark_scale": 8.3333,
+   "bark_upper_scale": 8.3333,
    "leaf_kind": "lobed",
    "shared_with": null,
    "leaf_hull": [
@@ -972,9 +972,9 @@
    "leaflet": 173,
    "needles": -1,
    "bark": 37,
-   "bark_upper": 37,
-   "bark_scale": 3.0,
-   "bark_upper_scale": 3.0,
+   "bark_upper": 38,
+   "bark_scale": 9.1667,
+   "bark_upper_scale": 3.6667,
    "leaf_kind": "compound",
    "shared_with": null,
    "leaf_hull": [
@@ -1011,10 +1011,10 @@
    "card": 177,
    "leaflet": -1,
    "needles": -1,
-   "bark": 46,
-   "bark_upper": 46,
-   "bark_scale": 2.5,
-   "bark_upper_scale": 2.5,
+   "bark": 53,
+   "bark_upper": 53,
+   "bark_scale": 5.0,
+   "bark_upper_scale": 5.0,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -1051,10 +1051,10 @@
    "card": 180,
    "leaflet": -1,
    "needles": -1,
-   "bark": 47,
-   "bark_upper": 47,
-   "bark_scale": 2.5,
-   "bark_upper_scale": 2.5,
+   "bark": 54,
+   "bark_upper": 54,
+   "bark_scale": 4.5,
+   "bark_upper_scale": 4.5,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -1091,10 +1091,10 @@
    "card": 80,
    "leaflet": -1,
    "needles": -1,
-   "bark": 48,
-   "bark_upper": 48,
-   "bark_scale": 2.5,
-   "bark_upper_scale": 2.5,
+   "bark": 50,
+   "bark_upper": 50,
+   "bark_scale": 6.6667,
+   "bark_upper_scale": 6.6667,
    "leaf_kind": "spray",
    "shared_with": "pru_cer",
    "leaf_hull": [
@@ -1131,10 +1131,10 @@
    "card": 183,
    "leaflet": -1,
    "needles": -1,
-   "bark": 49,
-   "bark_upper": 49,
-   "bark_scale": 2.5,
-   "bark_upper_scale": 2.5,
+   "bark": 55,
+   "bark_upper": 55,
+   "bark_scale": 2.0,
+   "bark_upper_scale": 2.0,
    "leaf_kind": "simple",
    "shared_with": null,
    "leaf_hull": [
@@ -1171,10 +1171,10 @@
    "card": 187,
    "leaflet": 186,
    "needles": -1,
-   "bark": 50,
-   "bark_upper": 51,
-   "bark_scale": 3.5,
-   "bark_upper_scale": 2.0,
+   "bark": 56,
+   "bark_upper": 57,
+   "bark_scale": 3.8333,
+   "bark_upper_scale": 2.3333,
    "leaf_kind": "compound",
    "shared_with": null,
    "leaf_hull": [
@@ -1209,7 +1209,7 @@
  "bark_types": {
   "pine_plates": {
    "index": 19,
-   "scale": 8.0,
+   "scale": 8.3333,
    "species": [
     "pin_syl"
    ],
@@ -1217,7 +1217,7 @@
   },
   "pine_mirror": {
    "index": 20,
-   "scale": 4.0,
+   "scale": 2.0,
    "species": [],
    "upper": [
     "pin_syl"
@@ -1225,7 +1225,7 @@
   },
   "spruce": {
    "index": 21,
-   "scale": 3.0,
+   "scale": 4.1667,
    "species": [
     "pic_abi"
    ],
@@ -1233,7 +1233,7 @@
   },
   "birch_white": {
    "index": 22,
-   "scale": 3.0,
+   "scale": 2.1667,
    "species": [],
    "upper": [
     "bet_pen",
@@ -1242,7 +1242,7 @@
   },
   "birch_base": {
    "index": 23,
-   "scale": 4.0,
+   "scale": 5.8333,
    "species": [
     "bet_pen"
    ],
@@ -1250,7 +1250,7 @@
   },
   "birch_downy_base": {
    "index": 24,
-   "scale": 5.0,
+   "scale": 7.5,
    "species": [
     "bet_pub"
    ],
@@ -1258,73 +1258,71 @@
   },
   "aspen_smooth": {
    "index": 25,
-   "scale": 3.0,
+   "scale": 2.1667,
    "species": [],
    "upper": [
     "pop_tre"
    ]
   },
-  "aspen_base": {
-   "index": 26,
-   "scale": 3.0,
-   "species": [
-    "pop_tre",
-    "pop_alb"
-   ],
-   "upper": []
-  },
   "poplar_white": {
-   "index": 27,
-   "scale": 3.0,
+   "index": 26,
+   "scale": 5.8333,
    "species": [],
    "upper": [
     "pop_alb"
    ]
   },
   "poplar_black": {
-   "index": 28,
-   "scale": 8.0,
+   "index": 27,
+   "scale": 9.1667,
    "species": [
-    "pop_nig",
+    "pop_nig"
+   ],
+   "upper": []
+  },
+  "poplar_hybrid": {
+   "index": 28,
+   "scale": 9.1667,
+   "species": [
     "pop_can"
    ],
    "upper": []
   },
-  "oak": {
+  "aspen_base": {
    "index": 29,
-   "scale": 6.0,
+   "scale": 5.6667,
+   "species": [
+    "pop_tre"
+   ],
+   "upper": []
+  },
+  "poplar_white_base": {
+   "index": 30,
+   "scale": 9.1667,
+   "species": [
+    "pop_alb"
+   ],
+   "upper": []
+  },
+  "oak": {
+   "index": 31,
+   "scale": 4.5,
    "species": [
     "que_rob"
    ],
    "upper": []
   },
-  "oak_young": {
-   "index": 30,
-   "scale": 2.0,
-   "species": [],
-   "upper": [
-    "que_rob"
-   ]
-  },
   "red_oak": {
-   "index": 31,
-   "scale": 3.0,
+   "index": 32,
+   "scale": 8.3333,
    "species": [
     "que_rub"
    ],
    "upper": []
   },
-  "hornbeam": {
-   "index": 32,
-   "scale": 3.0,
-   "species": [
-    "car_bet"
-   ],
-   "upper": []
-  },
   "maple": {
    "index": 33,
-   "scale": 2.5,
+   "scale": 6.6667,
    "species": [
     "ace_pla"
    ],
@@ -1332,174 +1330,221 @@
   },
   "sycamore": {
    "index": 34,
-   "scale": 4.0,
+   "scale": 8.3333,
    "species": [
     "ace_pse"
    ],
    "upper": []
   },
-  "box_elder": {
-   "index": 35,
-   "scale": 2.5,
-   "species": [
-    "ace_neg"
-   ],
-   "upper": []
-  },
   "lime": {
-   "index": 36,
-   "scale": 4.0,
+   "index": 35,
+   "scale": 8.3333,
    "species": [
     "til_cor"
    ],
    "upper": []
   },
-  "ash": {
-   "index": 37,
-   "scale": 3.0,
+  "ash_old": {
+   "index": 36,
+   "scale": 9.1667,
    "species": [
-    "fra_exc",
+    "fra_exc"
+   ],
+   "upper": []
+  },
+  "ash_green": {
+   "index": 37,
+   "scale": 9.1667,
+   "species": [
     "fra_pen"
    ],
    "upper": []
   },
   "ash_young": {
    "index": 38,
-   "scale": 2.0,
+   "scale": 3.6667,
    "species": [],
    "upper": [
-    "fra_exc"
+    "fra_exc",
+    "fra_pen",
+    "que_rob"
    ]
   },
-  "elm": {
+  "hornbeam": {
    "index": 39,
-   "scale": 3.0,
+   "scale": 2.5,
    "species": [
-    "ulm_lae",
+    "car_bet"
+   ],
+   "upper": []
+  },
+  "elm_white": {
+   "index": 40,
+   "scale": 6.3333,
+   "species": [
+    "ulm_lae"
+   ],
+   "upper": []
+  },
+  "elm_field": {
+   "index": 41,
+   "scale": 5.0,
+   "species": [
     "ulm_min"
    ],
    "upper": []
   },
+  "rowan_young": {
+   "index": 42,
+   "scale": 1.8333,
+   "species": [],
+   "upper": [
+    "sor_auc"
+   ]
+  },
   "rowan": {
-   "index": 40,
-   "scale": 2.0,
+   "index": 43,
+   "scale": 5.8333,
    "species": [
     "sor_auc"
    ],
    "upper": []
   },
-  "alder": {
-   "index": 41,
-   "scale": 4.5,
-   "species": [
-    "aln_glu"
-   ],
-   "upper": []
-  },
   "alder_young": {
-   "index": 42,
-   "scale": 2.0,
+   "index": 44,
+   "scale": 3.3333,
    "species": [],
    "upper": [
     "aln_glu"
    ]
   },
-  "willow_tree": {
-   "index": 43,
+  "alder_old": {
+   "index": 45,
    "scale": 5.0,
    "species": [
-    "sal_alb",
+    "aln_glu"
+   ],
+   "upper": []
+  },
+  "willow_white": {
+   "index": 46,
+   "scale": 7.5,
+   "species": [
+    "sal_alb"
+   ],
+   "upper": []
+  },
+  "willow_crack": {
+   "index": 47,
+   "scale": 7.5,
+   "species": [
     "sal_fra"
    ],
    "upper": []
   },
-  "robinia": {
-   "index": 44,
-   "scale": 6.0,
-   "species": [
-    "rob_pse"
-   ],
-   "upper": []
-  },
   "horse_chestnut": {
-   "index": 45,
-   "scale": 3.0,
+   "index": 48,
+   "scale": 7.5,
    "species": [
     "aes_hip"
    ],
    "upper": []
   },
+  "horse_chestnut_young": {
+   "index": 49,
+   "scale": 2.1667,
+   "species": [],
+   "upper": [
+    "aes_hip"
+   ]
+  },
+  "cherry_tree": {
+   "index": 50,
+   "scale": 6.6667,
+   "species": [
+    "t_pru_cer"
+   ],
+   "upper": []
+  },
+  "robinia": {
+   "index": 51,
+   "scale": 6.6667,
+   "species": [
+    "rob_pse"
+   ],
+   "upper": []
+  },
+  "box_elder": {
+   "index": 52,
+   "scale": 4.1667,
+   "species": [
+    "ace_neg"
+   ],
+   "upper": []
+  },
   "apple": {
-   "index": 46,
-   "scale": 2.5,
+   "index": 53,
+   "scale": 5.0,
    "species": [
     "mal_dom"
    ],
    "upper": []
   },
   "pear": {
-   "index": 47,
-   "scale": 2.5,
+   "index": 54,
+   "scale": 4.5,
    "species": [
     "pyr_com"
    ],
    "upper": []
   },
-  "cherry_trunk": {
-   "index": 48,
-   "scale": 2.5,
-   "species": [
-    "t_pru_cer"
-   ],
-   "upper": []
-  },
   "plum": {
-   "index": 49,
-   "scale": 2.5,
+   "index": 55,
+   "scale": 2.0,
    "species": [
     "pru_dom"
    ],
    "upper": []
   },
   "walnut": {
-   "index": 50,
-   "scale": 3.5,
+   "index": 56,
+   "scale": 3.8333,
    "species": [
     "jug_reg"
    ],
    "upper": []
   },
   "walnut_young": {
-   "index": 51,
-   "scale": 2.0,
+   "index": 57,
+   "scale": 2.3333,
    "species": [],
    "upper": [
     "jug_reg"
    ]
   },
   "deadwood_bark": {
-   "index": 52,
-   "scale": 4.0,
+   "index": 58,
+   "scale": 10.0,
    "species": [],
    "upper": []
   },
   "deadwood_bare": {
-   "index": 53,
-   "scale": 3.0,
+   "index": 59,
+   "scale": 10.0,
    "species": [],
    "upper": []
   },
   "char": {
-   "index": 54,
-   "scale": 4.0,
+   "index": 60,
+   "scale": 8.3333,
    "species": [],
    "upper": []
   }
  },
  "special_bark": {
-  "deadwood_bark": 52,
-  "deadwood_bare": 53,
-  "char": 54
+  "deadwood_bark": 58,
+  "deadwood_bare": 59,
+  "char": 60
  },
  "leaf_layer_info": {
   "pin_syl_a": {
@@ -2927,41 +2972,47 @@
   "jug_reg_card": 0.217
  },
  "bark_mean": {
-  "pine_plates": "#5F5C62",
-  "pine_mirror": "#B66F57",
-  "spruce": "#716A69",
-  "birch_white": "#BFBFB9",
-  "birch_base": "#413D38",
-  "birch_downy_base": "#928F87",
-  "aspen_smooth": "#979B8D",
-  "aspen_base": "#3E3B35",
-  "poplar_white": "#B9BDB7",
-  "poplar_black": "#666D6A",
-  "oak": "#676F6E",
-  "oak_young": "#827F73",
-  "red_oak": "#75726A",
-  "hornbeam": "#838279",
-  "maple": "#6D6962",
-  "sycamore": "#857C71",
-  "box_elder": "#796F62",
-  "lime": "#706C64",
-  "ash": "#747169",
-  "ash_young": "#818172",
-  "elm": "#675E54",
-  "rowan": "#767369",
-  "alder": "#6C6D74",
-  "alder_young": "#676354",
-  "willow_tree": "#646056",
-  "robinia": "#6E6554",
-  "horse_chestnut": "#786E61",
-  "apple": "#6A5E51",
-  "pear": "#6A6258",
-  "cherry_trunk": "#52433E",
-  "plum": "#534A42",
-  "walnut": "#898277",
-  "walnut_young": "#9C978D",
-  "deadwood_bark": "#A0998D",
-  "deadwood_bare": "#A29A8F",
-  "char": "#2D2B28"
+  "pine_plates": "#70685D",
+  "pine_mirror": "#7F5741",
+  "spruce": "#766F68",
+  "birch_white": "#BABAB4",
+  "birch_base": "#695D54",
+  "birch_downy_base": "#7A7063",
+  "aspen_smooth": "#8A8A83",
+  "poplar_white": "#9C978B",
+  "poplar_black": "#625A4B",
+  "poplar_hybrid": "#746F5E",
+  "aspen_base": "#7D7669",
+  "poplar_white_base": "#6D6A64",
+  "oak": "#878276",
+  "red_oak": "#7A7368",
+  "maple": "#91897E",
+  "sycamore": "#675A48",
+  "lime": "#73645C",
+  "ash_old": "#847D70",
+  "ash_green": "#7D746F",
+  "ash_young": "#8B8981",
+  "hornbeam": "#948E83",
+  "elm_white": "#6D625B",
+  "elm_field": "#5B5546",
+  "rowan_young": "#8B8D86",
+  "rowan": "#6C614D",
+  "alder_young": "#756A5F",
+  "alder_old": "#73685B",
+  "willow_white": "#726857",
+  "willow_crack": "#767070",
+  "horse_chestnut": "#65563E",
+  "horse_chestnut_young": "#5F4E3B",
+  "cherry_tree": "#95897E",
+  "robinia": "#8C836C",
+  "box_elder": "#665D5A",
+  "apple": "#5B5148",
+  "pear": "#81786A",
+  "plum": "#685440",
+  "walnut": "#9C9082",
+  "walnut_young": "#A49B93",
+  "deadwood_bark": "#A39588",
+  "deadwood_bare": "#A19787",
+  "char": "#454444"
  }
 }

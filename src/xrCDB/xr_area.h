@@ -38,6 +38,9 @@ class XRCDB_API CObjectSpace : protected CObjectSpaceData, public Noncopyable
     ISpatial_DB* SpatialSpace{};
     CDB::MODEL Static;
     Fbox m_BoundingVolume;
+    // The game's cache callbacks of the level's load, for a change of the model after it (Edit).
+    CDB::serialize_callback* m_serialize{};
+    CDB::deserialize_callback* m_deserialize{};
 
 public:
 #ifdef DEBUG
@@ -82,6 +85,13 @@ public:
                 CDB::deserialize_callback deserialize_callback,
                 CDB::remapping_materials_callback remapping_materials_callback,
                 IReader* cacheStream = nullptr);
+
+    // A change of the level's collision once the renderer knows the level's visuals (the upgraded trees standing in
+    // for the stock ones, da_trees.cpp): the triangles of `removed` (ascending indices) left out, `tris` over `verts`
+    // added (their materials already the game's indices), the model built again - or read back from the level's cache
+    // of changed models, keyed by the base model's crc and `hash`. Every triangle index of the model changes: run it
+    // before anything keeps one (the renderer's ground, snow and grass load after it; the physics world is made later).
+    void Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>& verts, const xr_vector<CDB::TRI>& tris, u32 hash);
 
     // Occluded/No
     bool RayTest(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt,

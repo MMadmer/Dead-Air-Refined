@@ -1,5 +1,391 @@
 {
-  "layers": {},
-  "species": {},
-  "trees": {}
+ "layers": {},
+ "species": {},
+ "trees": {},
+ "models": {
+  "aln_glu": [
+   {
+    "name": "aln_glu_m1",
+    "height": 18.14,
+    "leaves": 22030,
+    "axes": 1958
+   },
+   {
+    "name": "aln_glu_m2",
+    "height": 18.09,
+    "leaves": 82535,
+    "axes": 8320
+   },
+   {
+    "name": "aln_glu_t1",
+    "height": 24.08,
+    "leaves": 50325,
+    "axes": 4978
+   },
+   {
+    "name": "aln_glu_t2",
+    "height": 24.11,
+    "leaves": 135980,
+    "axes": 15769
+   },
+   {
+    "name": "aln_glu_y1",
+    "height": 7.67,
+    "leaves": 10275,
+    "axes": 688
+   },
+   {
+    "name": "aln_glu_y2",
+    "height": 7.65,
+    "leaves": 13660,
+    "axes": 938
+   }
+  ],
+  "bet_pen": [
+   {
+    "name": "bet_pen_m1",
+    "height": 16.55,
+    "leaves": 45408,
+    "axes": 2232
+   },
+   {
+    "name": "bet_pen_m2",
+    "height": 16.78,
+    "leaves": 15534,
+    "axes": 718
+   },
+   {
+    "name": "bet_pen_t1",
+    "height": 24.52,
+    "leaves": 74868,
+    "axes": 3333
+   },
+   {
+    "name": "bet_pen_t2",
+    "height": 25.11,
+    "leaves": 66100,
+    "axes": 3079
+   },
+   {
+    "name": "bet_pen_y1",
+    "height": 7.35,
+    "leaves": 5806,
+    "axes": 180
+   },
+   {
+    "name": "bet_pen_y2",
+    "height": 7.35,
+    "leaves": 5134,
+    "axes": 157
+   }
+  ],
+  "bet_pub": [
+   {
+    "name": "bet_pub_m1",
+    "height": 13.58,
+    "leaves": 39192,
+    "axes": 1399
+   },
+   {
+    "name": "bet_pub_t1",
+    "height": 19.46,
+    "leaves": 53450,
+    "axes": 1933
+   },
+   {
+    "name": "bet_pub_y1",
+    "height": 7.77,
+    "leaves": 7160,
+    "axes": 248
+   }
+  ],
+  "car_bet": [
+   {
+    "name": "car_bet_m1",
+    "height": 14.82,
+    "leaves": 160826,
+    "axes": 30566
+   },
+   {
+    "name": "car_bet_y1",
+    "height": 7.08,
+    "leaves": 16292,
+    "axes": 3101
+   }
+  ],
+  "fra_exc": [
+   {
+    "name": "fra_exc_m1",
+    "height": 15.83,
+    "leaves": 32552,
+    "axes": 532
+   },
+   {
+    "name": "fra_exc_t1",
+    "height": 24.26,
+    "leaves": 20536,
+    "axes": 332
+   },
+   {
+    "name": "fra_exc_y1",
+    "height": 7.82,
+    "leaves": 3792,
+    "axes": 77
+   }
+  ],
+  "fra_pen": [
+   {
+    "name": "fra_pen_m1",
+    "height": 16.05,
+    "leaves": 77808,
+    "axes": 1310
+   },
+   {
+    "name": "fra_pen_t1",
+    "height": 20.37,
+    "leaves": 78640,
+    "axes": 1223
+   },
+   {
+    "name": "fra_pen_y1",
+    "height": 7.26,
+    "leaves": 3992,
+    "axes": 60
+   }
+  ],
+  "mal_dom": [
+   {
+    "name": "mal_dom_m1",
+    "height": 6.42,
+    "leaves": 23848,
+    "axes": 1983
+   },
+   {
+    "name": "mal_dom_y1",
+    "height": 4.58,
+    "leaves": 33762,
+    "axes": 2102
+   }
+  ],
+  "pic_abi": [
+   {
+    "name": "pic_abi_m1",
+    "height": 19.27,
+    "leaves": 87444,
+    "axes": 5090
+   },
+   {
+    "name": "pic_abi_m2",
+    "height": 18.18,
+    "leaves": 36540,
+    "axes": 2110
+   },
+   {
+    "name": "pic_abi_t1",
+    "height": 28.93,
+    "leaves": 109606,
+    "axes": 6362
+   },
+   {
+    "name": "pic_abi_t2",
+    "height": 28.91,
+    "leaves": 102788,
+    "axes": 5980
+   },
+   {
+    "name": "pic_abi_y1",
+    "height": 7.49,
+    "leaves": 22288,
+    "axes": 1257
+   },
+   {
+    "name": "pic_abi_y2",
+    "height": 7.51,
+    "leaves": 13356,
+    "axes": 747
+   }
+  ],
+  "pin_syl": [
+   {
+    "name": "pin_syl_m1",
+    "height": 15.84,
+    "leaves": 23420,
+    "axes": 1610
+   },
+   {
+    "name": "pin_syl_m2",
+    "height": 15.8,
+    "leaves": 20124,
+    "axes": 1436
+   },
+   {
+    "name": "pin_syl_t1",
+    "height": 28.29,
+    "leaves": 35900,
+    "axes": 2495
+   },
+   {
+    "name": "pin_syl_t2",
+    "height": 28.29,
+    "leaves": 42960,
+    "axes": 4438
+   },
+   {
+    "name": "pin_syl_y1",
+    "height": 7.33,
+    "leaves": 8900,
+    "axes": 1605
+   },
+   {
+    "name": "pin_syl_y2",
+    "height": 7.38,
+    "leaves": 7448,
+    "axes": 1350
+   }
+  ],
+  "pop_tre": [
+   {
+    "name": "pop_tre_m1",
+    "height": 19.2,
+    "leaves": 12994,
+    "axes": 1168
+   },
+   {
+    "name": "pop_tre_m2",
+    "height": 18.12,
+    "leaves": 26522,
+    "axes": 2339
+   },
+   {
+    "name": "pop_tre_t1",
+    "height": 24.19,
+    "leaves": 22854,
+    "axes": 2000
+   },
+   {
+    "name": "pop_tre_t2",
+    "height": 24.17,
+    "leaves": 24748,
+    "axes": 2182
+   },
+   {
+    "name": "pop_tre_y1",
+    "height": 7.39,
+    "leaves": 4116,
+    "axes": 380
+   },
+   {
+    "name": "pop_tre_y2",
+    "height": 7.39,
+    "leaves": 7758,
+    "axes": 721
+   }
+  ],
+  "pru_dom": [
+   {
+    "name": "pru_dom_m1",
+    "height": 7.7,
+    "leaves": 28960,
+    "axes": 2412
+   }
+  ],
+  "pyr_com": [
+   {
+    "name": "pyr_com_m1",
+    "height": 11.33,
+    "leaves": 63116,
+    "axes": 5306
+   }
+  ],
+  "que_rob": [
+   {
+    "name": "que_rob_m1",
+    "height": 18.17,
+    "leaves": 19482,
+    "axes": 1685
+   },
+   {
+    "name": "que_rob_m2",
+    "height": 18.16,
+    "leaves": 66993,
+    "axes": 5833
+   },
+   {
+    "name": "que_rob_t1",
+    "height": 26.6,
+    "leaves": 55503,
+    "axes": 4898
+   },
+   {
+    "name": "que_rob_t2",
+    "height": 26.15,
+    "leaves": 67971,
+    "axes": 6017
+   },
+   {
+    "name": "que_rob_y1",
+    "height": 7.31,
+    "leaves": 13569,
+    "axes": 1245
+   },
+   {
+    "name": "que_rob_y2",
+    "height": 7.09,
+    "leaves": 11010,
+    "axes": 992
+   }
+  ],
+  "que_rub": [
+   {
+    "name": "que_rub_m1",
+    "height": 20.82,
+    "leaves": 41400,
+    "axes": 2871
+   },
+   {
+    "name": "que_rub_t1",
+    "height": 25.87,
+    "leaves": 31140,
+    "axes": 2159
+   },
+   {
+    "name": "que_rub_y1",
+    "height": 7.66,
+    "leaves": 11340,
+    "axes": 755
+   }
+  ],
+  "sal_alb": [
+   {
+    "name": "sal_alb_m1",
+    "height": 15.94,
+    "leaves": 555874,
+    "axes": 2645
+   }
+  ],
+  "sal_fra": [
+   {
+    "name": "sal_fra_m1",
+    "height": 15.24,
+    "leaves": 425557,
+    "axes": 2097
+   }
+  ],
+  "sor_auc": [
+   {
+    "name": "sor_auc_m1",
+    "height": 9.61,
+    "leaves": 42210,
+    "axes": 1401
+   }
+  ],
+  "t_pru_cer": [
+   {
+    "name": "t_pru_cer_m1",
+    "height": 6.58,
+    "leaves": 23870,
+    "axes": 2081
+   }
+  ]
+ }
 }

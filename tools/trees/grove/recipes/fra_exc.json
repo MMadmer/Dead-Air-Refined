@@ -1,0 +1,74 @@
+{
+ "species": "fra_exc",
+ "preset": "Ash",
+ "twig": "AshOneLeafTwig",
+ "params": {
+  "add_regenerate": 0.0,
+  "auto_prune_enabled": false,
+  "turn_to_light": 0.05,
+  "surround_enabled": true,
+  "surround_grow": true,
+  "simulation_flushes": 4,
+  "thicken_tips": 0.007,
+  "bend_weight": 0.49,
+  "bend_end_weight": 0.0,
+  "bend_fatigue": 0.3,
+  "bend_reaction": 0.2,
+  "twig_longevity": 8,
+  "turn_random": 0.04,
+  "drop_weak": 0.1,
+  "drop_shaded": 0.25,
+  "shade_area": 12,
+  "add_chance": 0.85,
+  "favor_bright": 0.6,
+  "twig_density": 1.0,
+  "drop_obsolete": 1.0,
+  "drop_stick_around": 0.2,
+  "add_fork": 0.0,
+  "turn_up": 0.4
+ },
+ "variants": [
+  {
+   "name": "fra_exc_y1",
+   "height": 7,
+   "max_years": 250,
+   "seed": 3,
+   "params": {
+    "simulation_flushes": 3,
+    "thicken_join": 1.0,
+    "twig_longevity": 5,
+    "drop_weak": 0.15,
+    "drop_shaded": 0.3,
+    "shade_area": 16,
+    "add_chance": 0.8,
+    "turn_up": 1.0,
+    "surround_density": 0.6,
+    "surround_distance": 2.5,
+    "internode_gain": 0.0001
+   }
+  },
+  {
+   "name": "fra_exc_m1",
+   "height": 15,
+   "max_years": 250,
+   "seed": 3,
+   "params": {
+    "surround_density": 0.7,
+    "surround_distance": 6.0
+   }
+  },
+  {
+   "name": "fra_exc_t1",
+   "height": 24,
+   "max_years": 250,
+   "seed": 2,
+   "params": {
+    "surround_density": 0.7,
+    "surround_distance": 5.5,
+    "turn_up": 0.7,
+    "turn_random": 0.03,
+    "bend_reaction": 0.35
+   }
+  }
+ ]
+}

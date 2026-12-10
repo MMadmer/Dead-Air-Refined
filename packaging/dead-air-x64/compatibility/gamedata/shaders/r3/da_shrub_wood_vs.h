@@ -12,9 +12,8 @@
 // held a pixel wide drew the crown's twigs many times their area, a web the far tiers then lost); the bark darkens
 // inside the crown, the young growth takes the twig colour, the upper side takes the snow. SHRUB_SHADOW: the sun
 // cascades, at least a texel thick, depth only. A tree's grafted wood (docs/dead-air/TREES.md) is drawn the same way,
-// its normals through the stock placement's uneven scale, its bark in the species' zones, swaying with its trunk;
-// the trees' stock tubes and patches (da_tree_stock_vs.h, da_tree_patch.vs) take the same bark outputs
-// (shrub_wood_outputs) with SHRUB_WOOD_NO_MAIN. Where a tree's limb or thick branch leaves its parent the child's tube
+// its normals through the stock placement's uneven scale, its bark in the species' zones, swaying with its trunk. Where
+// a tree's limb or thick branch leaves its parent the child's tube
 // wears the parent's bark toward the parent's surface (a second mapping and its weight, shrub_join_map) and the parent's
 // light, zone and age: the two meet without a seam. SHRUB_WOOD_FAR: the far wood (da_shrub_wood_far.ps) - the bark's
 // mean worked out per vertex, five interpolants.
@@ -50,40 +49,27 @@ struct v2p_shrub_wood
 	float4	n_u			: TEXCOORD3;	// view-space normal, the turn round the stem (0..1 from the axis's phase)
 	float4	t_v			: TEXCOORD4;	// view-space axis direction, the bark's v (tiles along)
 	float4	alb_h		: TEXCOORD5;	// the young twig colour (linear), hemi x occlusion
-	float4	lit			: TEXCOORD6;	// the crown's light on the albedo (shrub_crown_light yzw), w a stock patch's world
-									// projection's tile (the species', world metres)
+	float4	lit			: TEXCOORD6;	// the crown's light on the albedo (shrub_crown_light yzw), w the species' bark tile
+									// (world metres)
 	float4	misc		: TEXCOORD7;	// x bark layer, y young twig (0..1), z snow on the branch's top, w radius over the floor
-	float4	moss		: TEXCOORD8;	// x the lichen's share here, y tiles round the axis's base (a stock patch: its world
-									// projection's weight), z handedness (-1 mirrored), w algae
+	float4	moss		: TEXCOORD8;	// x the lichen's share here, y tiles round the axis's base, z handedness (-1
+									// mirrored), w algae
 	nointerpolation float4	bark	: TEXCOORD9;	// the species' bark tint (linear rgb), its contrast
 	nointerpolation float4	bark2	: TEXCOORD10;	// the young growth's share of the bark's detail, the tile's mean luminance,
 												// the tiles round the segment's first and last ring
-	float	ring		: TEXCOORD11;	// 0 at the segment's first ring .. 1 at its last; a stock patch's ring coordinate
-									// from the first ring its triangle's runs span; a cut end's place along its
-									// axis (m)
-	float4	zone		: TEXCOORD12;	// a tree's upper bark: x its layer (-1 none or a cut end's), y its share
-									// here (a cut end's: its rim gauge, 1 on the border, 0 inside, -2 none), z its
-									// tile's mean luminance (negative: it takes the lower's ridges first; a cut
-									// end's: 1 a flat cut, 0 a break); w the bark's
-									// mapping: 0 round the axis,
-									// 1 a stock patch's by its two tubes, 2 a cut end's end grain
-	nointerpolation float4	bark3	: TEXCOORD13;	// the upper bark's contrast, its tiles per the lower's, its value and
-												// chroma; a cut end's: its species, seed, mean rim radius (m) and callus
-												// (1 a living tree)
+	float	ring		: TEXCOORD11;	// 0 at the segment's first ring .. 1 at its last
+	float4	zone		: TEXCOORD12;	// a tree's upper bark: x its layer (-1 none), y its share here, z its tile's
+									// mean luminance (negative: it takes the lower's ridges first); w 0
+	nointerpolation float	upper_tiles	: TEXCOORD13;	// the upper bark's tiles per the lower's
 	float3	pr			: TEXCOORD14;	// the rest position (m from the root, the instance's own offset): the bark's noises
-	float3	jn			: TEXCOORD15;	// a second bark mapping: on a stock patch its second axis's (the turn round it, its
-										// tiles along it, its weight); near a junction the parent's - the place against the
+	float3	jn			: TEXCOORD15;	// a second bark mapping near a junction, the parent's - the place against the
 										// junction (along the child's way out, across it, along the parent; template metres:
 										// linear, the turn and the weight the pixel shader's)
-	float	jw			: TEXCOORD16;	// a patch's second axis's ring coordinate (as ring); a junction's: the parent
-										// segment's fraction there
+	float	jw			: TEXCOORD16;	// a junction's: the parent segment's fraction there
 	nointerpolation float4	jc0	: TEXCOORD17;	// a junction's: the turn's offset, the tiles' offset and scale along the
-												// parent, the parent segment's first ring's count of tiles round it; a
-												// stock patch's: its second axis's count round the first ring its
-												// triangle's runs span and the steps after it
+												// parent, the parent segment's first ring's count of tiles round it
 	nointerpolation float4	jc1	: TEXCOORD18;	// a junction's: the parent's profile radius toward the child, the blend's
-												// length, the junction's reach (0: no junction), the last ring's count; a
-												// stock patch's: its first axis's counts as jc0's
+												// length, the junction's reach (0: no junction), the last ring's count
 #endif
 };
 #endif
@@ -126,12 +112,9 @@ shrub_join_rec	shrub_join_load	(uint slot)
 	const uint4 a = da_shrub_aux.Load4(slot * SHRUB_AUX_SLOT), b = da_shrub_aux.Load4(slot * SHRUB_AUX_SLOT + 16u);
 	const uint4 e = da_shrub_aux.Load4(slot * SHRUB_AUX_SLOT + 32u);
 	shrub_join_rec J;
-	// (A stock parent's radii in full - words 11 and 12 -, as its tube counts its tiles round them; a grafted parent's
-	// in halves, as its own segment holds them.)
 	const float2 seg_r = shrub_h2(e.x);
-	const float ra_full = asfloat(e.w), rb_full = asfloat(da_shrub_aux.Load(slot * SHRUB_AUX_SLOT + 48u));
-	J.ra = ra_full > 0.0f ? ra_full : seg_r.x;
-	J.rb = ra_full > 0.0f ? rb_full : seg_r.y;
+	J.ra = seg_r.x;
+	J.rb = seg_r.y;
 	J.sa = asfloat(e.y);
 	J.sb = asfloat(e.z);
 	J.c = asfloat(a.xyz);
@@ -148,7 +131,7 @@ shrub_join_rec	shrub_join_load	(uint slot)
 }
 
 // The whole count of tiles round a ring (r: its radius, template metres; tile: its axis's, world metres) - the tube's,
-// its junctions' and its patches' alike (one expression: two rounded apart by an ulp about a half and seamed there).
+// its junctions' alike (one expression: two rounded apart by an ulp about a half and seamed there).
 float	shrub_ring_count	(float r, float scale, float tile)
 {
 	return max(round(6.2831853f * r * scale / tile), 1.0f);
@@ -185,7 +168,7 @@ void	shrub_join_vertex	(shrub_inst I, shrub_join_rec J, shrub_axis P, float chil
 	jn = float3(dot(d, J.d0), dot(d, cross(J.t, J.d0)), dot(d, J.t));
 	float wraps0;
 	const float tile = shrub_axis_tile(I, P.r, wraps0);
-	const float vs = I.scale / (tile * max(shrub_prof(I.species, 18).y, 0.25f));
+	const float vs = I.scale / tile;
 	jc0 = float4(J.turn + P.phase, J.s * vs + P.phase * 7.0f, vs, shrub_ring_count(J.ra, I.scale, tile));
 	jc1 = float4(J.r_out * 1.02f, blend, reach, shrub_ring_count(J.rb, I.scale, tile));
 	jf = (jn.z - J.sa) / max(J.sb - J.sa, 1e-4f);
@@ -220,15 +203,13 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 	// the stem (0..1) times the count of the segment's first and of its last ring and blends the two along it where
 	// they differ (one count interpolated between them seamed and twisted the bark; a count blended about each half
 	// double-exposed every stem whose girth asked about a half); each axis's pattern turned and shifted its own way (no
-	// two stems alike). A stock patch and a child near its junction take the very counts of their tube's rings.
+	// two stems alike). A child near its junction takes the very counts of its parent's rings.
 	float wraps0;
 	const float tile = shrub_axis_tile(I, axis_r, wraps0);
 	const float wraps_a = shrub_ring_count(r_a, I.scale, tile);
 	const float wraps_b = shrub_ring_count(r_b, I.scale, tile);
-	const float4 P18 = shrub_prof(I.species, 18);
 	O.n_u = float4(mul((float3x3)m_WV, n), u);
-	// (Along the stem by the species' stretch: an aspen's rhombs taller than wide.)
-	O.t_v = float4(mul((float3x3)m_WV, t), s * I.scale / (tile * max(P18.y, 0.25f)) + axis_phase * 7.0f);
+	O.t_v = float4(mul((float3x3)m_WV, t), s * I.scale / tile + axis_phase * 7.0f);
 	O.ring = ring != 0u ? 1.0f : 0.0f;
 
 	// Bark on the stems and branches, the twig colour on the young growth (the tip of a branch, every twig and
@@ -262,7 +243,7 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 	O.alb_h = float4(prickle && dot(prickle_c, prickle_c) > 0.0f ? prickle_c : young_c, saturate(I.hemi) * ao);
 	// (A tree's old wood takes a third of the crown's tint: a big spruce's trunk inside its crown took its needles' green
 	// into its bark, an olive-brown felt - the light round a trunk is the stand's gaps' and the ground's as much as the
-	// crown's. w: the species' tile, world metres - a stock patch's world projection, the upper bark's tongues.)
+	// crown's. w: the species' tile, world metres - the upper bark's tongues.)
 	const float3 tint = I.tree ? lerp(cl.yzw, 1.0f, 0.67f * (1.0f - twig)) : cl.yzw;
 	O.lit = float4(tint * shrub_far_shade(light, view_z), SHRUB_BARK_TILE * max(shrub_prof(I.species, 14).w, 0.25f));
 	// (A tree's widened wood stands whole: its pixels at the ratio itself, the pixel shader's root of its square.)
@@ -278,15 +259,15 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 		determinant((float3x3)I.xf) < 0.0f ? -1.0f : 1.0f, shrub_prof(I.species, 10).w * old_k * foot * shade_side);
 	// The bark as the species wears it (da_shrub_wood.ps) - a thin dead stub's at half its value, easing back by 4 cm
 	// across by its true radius (not the pixel floor's: the same at every distance; a thin dead twig keeps its weathered
-	// bark: its tile shrunk to its girth reads its mean, without its fissures' shade a pale dowel; a dead limb or its
-	// patches keep theirs) -, and
+	// bark: its tile shrunk to its girth reads its mean, without its fissures' shade a pale dowel; a dead limb keeps
+	// its) -, and
 	// its tile's mean luminance (the last mip's texel; the texture quality setting may load fewer mips).
 	uint tw, th, tn, mips;
 	s_shrub_bark_d.GetDimensions(0u, tw, th, tn, mips);
 	const float3 bark_mean = pow(max(s_shrub_bark_d.Load(int4(0, 0, int(O.misc.x + 0.5f), int(mips) - 1)).rgb, 0.0f), 2.2f);
 	O.bark = shrub_prof(I.species, 13);
 	O.bark.rgb *= stub ? lerp(0.55f, 1.0f, smoothstep(0.012f, 0.02f, (ring != 0u ? r_b : r_a) * I.scale)) : 1.0f;
-	O.bark3 = float4(P18.w, max(shrub_prof(I.species, 14).w, 0.25f) / max(P18.z, 0.25f), shrub_prof(I.species, 21).zw);
+	O.upper_tiles = max(shrub_prof(I.species, 14).w, 0.25f) / max(shrub_prof(I.species, 18).z, 0.25f);
 	O.bark2 = float4(shrub_prof(I.species, 12).w, max(dot(bark_mean, float3(0.2126f, 0.7152f, 0.0722f)), 1e-4f), wraps_a, wraps_b);
 	// A tree's upper bark (pine's flaky orange above its plated base, a birch's white above its black fissured foot): its
 	// zone by the height above the ground at its trunk, by its share of the tree's height there (a young tree's rough
@@ -366,11 +347,8 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 			const float x = age ? r_true : (mode > 1.5f ? hg / max(I.tree_h - I.ground, 1.0f) : hg);
 			const float zd = Z.z - Z.y + (Z.z >= Z.y ? 1e-4f : -1e-4f);
 			zone_k = level >= 2u && !stub ? 1.0f : smoothstep(0.0f, 1.0f, saturate((x - Z.y) / zd));
-			// (The upper bark's value and chroma against its tile's, shrub_prof row 21.)
 			const float4 upper = s_shrub_bark_d.Load(int4(0, 0, int(Z.x + 0.5f), int(mips) - 1));
-			const float4 P21 = shrub_prof(I.species, 21);
 			bark_up = pow(max(upper.rgb, 0.0f), 2.2f);
-			bark_up = lerp(dot(bark_up, float3(0.2126f, 0.7152f, 0.0722f)).xxx, bark_up, P21.w) * P21.z;
 			cavity_up = upper.a;
 		}
 	}
@@ -443,7 +421,6 @@ shrub_ring	shrub_ring_at	(uint index, shrub_elem E, float3 dir, float len, float
 	return R;
 }
 
-#ifndef SHRUB_WOOD_NO_MAIN
 v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
 	v2p_shrub_wood O = (v2p_shrub_wood)0;
@@ -491,6 +468,23 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
 		return O;
 	}
+#if defined(GRIZZLY_VULKAN) && !defined(SHRUB_SHADOW) && !defined(SHRUB_WOOD_FAR)
+	// The view's thick wood in two draws (da_shrub_class): the whole segments under the pixel shader without the widened
+	// twig's cut (da_shrub_wood_solid.ps), the rest under the one with it. A segment is whole where both its rings stand
+	// over the pixel floor there (misc.w never under one; a hundredth to spare for a ring a joint moves).
+	[branch] if (da_shrub_class.x > 0.5f)
+	{
+		const float za = max(dot(shrub_world(I, E.p) - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f);
+		const float zb = max(dot(shrub_world(I, E.p + dir * lr.x) - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f);
+		const float fl = 0.505f * da_shrub_cam.w;
+		const bool whole = lr.y * I.scale >= fl * za && rs.x * I.scale >= fl * zb;
+		if (whole != (da_shrub_class.x < 1.5f))
+		{
+			O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
+			return O;
+		}
+	}
+#endif
 	const shrub_axis X = shrub_axis_load(I.axis0 + E.axis);
 	// The ring: square to the joint's mean direction, its frame the axis's (the same at both sides of a joint) - within
 	// d0, past it on the stems and branches (their joints' wedges opened pale rings onto the tubes' insides at thirty
@@ -568,8 +562,8 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	// (A dead tree's wood is all old: no young twig on it.)
 	const float twig = I.tree && I.dead ? 0.0f : max(level >= 3u ? 1.0f : smoothstep(X.len - 0.45f, X.len - 0.1f, s),
 		twig_r > 0.0f ? 1.0f - smoothstep(0.6f * twig_r, twig_r, r_tmpl) : 0.0f);
-	// A thick grafted branch near its parent (the element's a, bit 0: da_trees.cpp pack_tree): its junction record by
-	// the template's junction table (aux header's second half: the table's slot and length, the records' slot).
+	// A thick branch near its parent (the element's a, bit 0: da_trees.cpp pack_tree): its junction record by the
+	// template's junction table (the aux header: the table's slot and length, the records' slot and count).
 	shrub_join J = shrub_join_none();
 	float3 jn = 0.0f;
 	float jw = 1.0f;
@@ -577,7 +571,7 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 #ifndef SHRUB_WOOD_FAR
 	[branch] if (I.tree && (uint(E.a * 255.0f + 0.5f) & 1u) != 0u)
 	{
-		const uint4 H = da_shrub_aux.Load4(I.aux0 * SHRUB_AUX_SLOT + 16u);
+		const uint4 H = da_shrub_aux.Load4(I.aux0 * SHRUB_AUX_SLOT);
 		const uint word = E.axis < H.y ? da_shrub_aux.Load((I.aux0 + H.x) * SHRUB_AUX_SLOT + (E.axis >> 1) * 4u) : 0u;
 		const uint j = (E.axis & 1u) != 0u ? word >> 16 : word & 0xFFFFu;
 		[branch] if (j != 0u && j <= H.w)
@@ -602,4 +596,3 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	return O;
 #endif
 }
-#endif

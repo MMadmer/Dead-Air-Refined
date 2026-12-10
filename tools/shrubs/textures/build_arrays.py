@@ -3,11 +3,13 @@
 """Builds the shrubs' and the trees' texture arrays from the generators' layers (docs/dead-air/SHRUBS.md,
 docs/dead-air/TREES_TEXTURES.md).
 
-make_leaf_textures.py and make_bark_textures.py write PNG layers and their manifests; this script
+make_leaf_textures.py and make_bark_textures.py write PNG layers and their manifests, the trees' barks are the
+photographed tiles of tools/trees/textures/bark_make.py (its work folder's layers.json); this script
 - fits each species' near leaf hull (r3/da_shrub_leaf_vs.h: four rows of a pair) to the coverage of its leaf
   layers a and b together and writes leaf_hulls.json (make_shrubs.py puts it into the data),
 - compresses each layer to BC7 with a full mip chain (the leaves' coverage kept at the alpha test's 0.5 in every
-  mip, the bark's mips filtered as the tile wraps) and assembles the layers in manifest order into texture arrays;
+  mip, the bark's mips filtered as the tile wraps) and assembles the layers in manifest order into texture arrays
+  (a layer smaller than an array's largest is resampled to it first: the shrubs' bark tiles to the trees');
   a layer's compressed slice is cached under the hash of its PNG, the encoder's arguments and texconv.exe
   (build/arrays/cache), so only the changed layers are encoded again, and the shrubs' slices are checked against
   the ones pinned at the first build (build/arrays/shrub_slices.json: the shrub data references them),
@@ -44,6 +46,8 @@ TOOLS = os.path.join(os.environ.get('DAR_ASSET_TOOLS', r'D:\Tools\asset-pipeline
 SRC = HERE
 # The grown trees' leaf layers (tools/trees/grove/grove_layers.py): after the manifest's, in their names' order.
 GROWN = os.path.join(REPO, 'tools', 'trees', 'grove')
+sys.path.insert(0, os.path.join(REPO, 'tools', 'trees', 'textures'))
+import bark_table as BT  # noqa: E402
 
 
 def grown_layers():
@@ -55,6 +59,59 @@ def grown_layers():
 
 def load(name):
     return load_json(os.path.join(SRC, name))
+
+
+def with_tree_barks(bark):
+    """The bark manifest with the trees' photographed barks after the shrubs' types (layers.json of
+    tools/trees/textures/bark_make.py): a texture of zone base or all is its species' lower bark, of zone upper or all
+    their upper bark (a species without an upper one wears its lower one all the way up), dead and burnt ones belong to
+    no species; a tile's scale is its side over the shrubs' tile. Returns the manifest and each type's layer files
+    (without _d.png / _n.png)."""
+    types = list(bark['types'])
+    files = [os.path.join(SRC, 'build', 'bark', t['name']) for t in types]
+    species, upper = dict(bark['species']), {}
+    names = {t['name'] for t in types}
+    for t in load_json(os.path.join(BT.WORK, 'layers.json')):
+        if t['name'] in names:
+            raise SystemExit('tree bark %s: a shrub bark has the name' % t['name'])
+        i = len(types)
+        lower = t['species'] if t['zone'] in ('base', 'all') else []
+        up = t['species'] if t['zone'] == 'upper' else []
+        types.append(dict(name=t['name'], species=lower, upper=up, scale=round(t['metres'] / bark['metres'], 4),
+                          tree=True))
+        files.append(os.path.join(BT.WORK, 'layer', t['name']))
+        for s in lower:
+            species[s] = i
+        for s in up:
+            upper[s] = i
+    for t in types:
+        for s in t.get('species', []) if t.get('tree') else []:
+            upper.setdefault(s, species[s])
+    for s in upper:
+        if s not in species:
+            raise SystemExit('tree bark: %s has an upper bark and no lower one' % s)
+    return dict(bark, types=types, species=species, species_upper=upper), files
+
+
+def sized(png, size, wrap):
+    """The layer at the array's slice size: itself, or resampled (Lanczos, each channel on its own - the alpha is data;
+    a wrapping tile resampled over its neighbours, so its edges still join) into build/arrays/sized."""
+    im = Image.open(png)
+    if im.size == (size, size):
+        return png
+    a = np.asarray(im.convert('RGBA'))
+    h, w = a.shape[:2]
+    big = np.tile(a, (3, 3, 1)) if wrap else a
+    k = 3 if wrap else 1
+    out = np.dstack([np.asarray(Image.fromarray(np.ascontiguousarray(big[..., c])).resize((k * size, k * size),
+                     Image.LANCZOS)) for c in range(4)])
+    if wrap:
+        out = out[size:2 * size, size:2 * size]
+    dst = os.path.join(WORK, 'sized', os.path.basename(png))
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    Image.fromarray(np.ascontiguousarray(out), 'RGBA').save(dst + '.tmp', format='PNG')
+    os.replace(dst + '.tmp', dst)
+    return dst
 
 
 def load_json(path):
@@ -274,6 +331,8 @@ def array(tools, tid, files, out_name, pins, shrubs, coverage=False, wrap=False,
         args += ['--keep-coverage', '0.5']
     if wrap:
         args += ['-wrap']
+    size = max(max(Image.open(f).size) for f in files)
+    files = [sized(f, size, wrap) for f in files]
     keys = [slice_key(f, args, tid) for f in files]
     pinned = pins.get(out_name)
     if pinned is None or repin:
@@ -315,7 +374,8 @@ def main():
     args = ap.parse_args()
     global SRC
     SRC = os.path.abspath(args.src)
-    leaf, bark = load('leaf_manifest.json'), load('bark_manifest.json')
+    leaf = load('leaf_manifest.json')
+    bark, bt = with_tree_barks(load('bark_manifest.json'))
     hull = hulls(leaf)
     write_text(os.path.join(SRC, 'leaf_hulls.json'), json.dumps(hull, indent=1, sort_keys=True))
     print('hulls: %d species' % len(hull))
@@ -326,8 +386,8 @@ def main():
         a = np.asarray(Image.open(os.path.join(SRC, 'build', 'leaf', l['name'] + '_d.png')))[..., 3]
         cover[l['name']] = round(float(a.mean()) / 255.0, 4)
     bark_mean = {}
-    for t in bark['types']:
-        c = np.asarray(Image.open(os.path.join(SRC, 'build', 'bark', t['name'] + '_d.png')).convert('RGB'), dtype=np.float64)
+    for t, f in zip(bark['types'], bt):
+        c = np.asarray(Image.open(f + '_d.png').convert('RGB'), dtype=np.float64)
         bark_mean[t['name']] = '#%02X%02X%02X' % tuple(int(round(x)) for x in c.reshape(-1, 3).mean(axis=0))
     write_text(os.path.join(SRC, 'texture_stats.json'), json.dumps({'leaf_cover': cover, 'bark_mean': bark_mean}, indent=1,
         sort_keys=True))
@@ -337,7 +397,6 @@ def main():
     print('tree_layers: %d species, leaf layers %d.., bark layers %d..' % (len(tl['species']), tl['tree_leaf_first'],
                                                                           tl['tree_bark_first']))
     lp = [os.path.join(SRC, 'build', 'leaf', l['name']) for l in leaf['layers']] + grown_layers()
-    bt = [os.path.join(SRC, 'build', 'bark', t['name']) for t in bark['types']]
     for f in lp + bt:
         for suffix in ('_d.png', '_n.png'):
             if not os.path.exists(f + suffix):

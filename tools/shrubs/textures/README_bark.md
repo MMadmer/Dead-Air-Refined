@@ -36,13 +36,7 @@ cavity / gloss / lichen). A partial run writes `*_partial.png` sheets instead.
 
 ## Trees
 
-`TREE_TYPES` (after the shrubs' `TYPES`, so their layers keep their indices): 36 types drawn in real millimetres over
-a tile of 6 cm x the type's `scale` (the species' `bark_scale`), each type built in its own worker; the manifest's
-tree entries carry `scale`, `species` (the base bark) and `upper` (the upper trunk's), and `species_upper` maps the
-zone pairs. The old barks are relief systems: `fissured_bark` (V-shaped fissures round plates or ridges on warped
-Voronoi borders, strata and splits on the ridges; `TREE_FISSURED`), `flaking_bark` (flakes over one another on the
-under-bark, lifted rims with shadow lines; `TREE_FLAKING`), `scaly_bark` (`TREE_SCALY`) and the pine's jigsaw plates,
-each with a crust at the texel scale (`micro`); the distance fields come from a periodic exact distance transform
-(`edt`, jump flooding). Review: `build/bark_sheet_trees.png`, and against photo packs `review_trees.py` (with the
-grazing-light view and the scale measures: docs/dead-air/TREES_TEXTURES.md).
-docs/dead-air/TREES_TEXTURES.md
+The trees wear photographed barks, not these: `tools/trees/textures/bark_make.py` makes their layers in the same
+channels (`_d`, `_n` above) at 1024 px, each tile its own physical size (the species' `bark_scale` is the tile's
+side over these 6 cm), and `build_arrays.py` appends them to the shrubs' types in the bark arrays, resampling
+every slice to the largest one's size (docs/dead-air/TREES_TEXTURES.md, "Bark").

@@ -1,0 +1,59 @@
+{
+ "species": "pop_alb",
+ "preset": "Poplar - Grey",
+ "twig": "\\GreyPoplarTwig.blend",
+ "params": {
+  "auto_prune_enabled": false,
+  "drop_stick_around": 0.1,
+  "twig_longevity": 2,
+  "simulation_scale": 1.8,
+  "thicken_join": 0.45,
+  "add_regenerate": 0.03,
+  "add_angle": 0.9,
+  "add_fork": 0.3,
+  "favor_end": 0.4,
+  "turn_up": 0.45,
+  "bend_weight": 0.9,
+  "bend_reaction": 0.15,
+  "turn_random": 0.04,
+  "drop_shaded": 0.3,
+  "twig_density": 0.1
+ },
+ "variants": [
+  {
+   "name": "pop_alb_y1",
+   "height": 7,
+   "max_years": 250,
+   "seed": 41,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.05,
+    "add_chance": 0.85
+   }
+  },
+  {
+   "name": "pop_alb_m1",
+   "height": 20,
+   "max_years": 250,
+   "seed": 42,
+   "params": {
+    "simulation_flushes": 5,
+    "surround_enabled": true,
+    "surround_grow": true,
+    "surround_density": 0.15,
+    "shade_samples": 32
+   }
+  },
+  {
+   "name": "pop_alb_t1",
+   "height": 29,
+   "max_years": 250,
+   "seed": 43,
+   "params": {
+    "simulation_flushes": 5,
+    "shade_samples": 32,
+    "twig_density": 0.05
+   }
+  }
+ ]
+}

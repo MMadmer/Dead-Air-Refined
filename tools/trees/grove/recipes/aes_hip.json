@@ -1,0 +1,49 @@
+{
+ "species": "aes_hip",
+ "preset": "Horse Chestnut",
+ "twig": "SweetChestnutTwig",
+ "params": {
+  "simulation_flushes": 1,
+  "add_regenerate": 0.0,
+  "drop_stick_around": 0.2,
+  "turn_random": 0.09,
+  "twig_longevity": 2,
+  "twig_density": 0.5,
+  "bend_weight": 1.0,
+  "add_fork": 0.6,
+  "grow_nodes": 3
+ },
+ "variants": [
+  {
+   "name": "aes_hip_y1",
+   "height": 7,
+   "max_years": 80,
+   "seed": 1,
+   "params": {}
+  },
+  {
+   "name": "aes_hip_m1",
+   "height": 20,
+   "max_years": 160,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 2.8,
+    "auto_prune_low": 4.0,
+    "twig_density": 1.0
+   }
+  },
+  {
+   "name": "aes_hip_t1",
+   "height": 25,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 3.2,
+    "auto_prune_low": 4.0,
+    "twig_density": 1.0,
+    "drop_shaded": 0.3,
+    "twig_longevity": 3
+   }
+  }
+ ]
+}

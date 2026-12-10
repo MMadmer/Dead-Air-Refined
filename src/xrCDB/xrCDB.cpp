@@ -36,6 +36,17 @@ MODEL::~MODEL()
     xr_delete(pcs);
 }
 
+void MODEL::clear()
+{
+    syncronize();
+    xr_delete(tree);
+    xr_free(tris);
+    tris_count = 0;
+    xr_free(verts);
+    verts_count = 0;
+    std::atomic_ref(status).store(S_INIT, std::memory_order_release);
+}
+
 void MODEL::syncronize_impl() const
 {
     Log("! WARNING: syncronized CDB::query");

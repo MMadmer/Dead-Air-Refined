@@ -1,0 +1,59 @@
+{
+ "species": "pop_can",
+ "preset": "Poplar - Grey",
+ "twig": "\\AspenTwig.blend",
+ "params": {
+  "auto_prune_enabled": false,
+  "drop_stick_around": 0.1,
+  "twig_longevity": 6,
+  "simulation_scale": 1.5,
+  "thicken_join": 0.4,
+  "add_regenerate": 0.03,
+  "add_angle": 0.7,
+  "favor_end": 0.45,
+  "turn_up": 0.5,
+  "bend_weight": 0.6,
+  "bend_reaction": 0.1,
+  "turn_random": 0.03,
+  "add_fork": 0.1,
+  "drop_shaded": 0.35,
+  "twig_density": 1.0
+ },
+ "variants": [
+  {
+   "name": "pop_can_y1",
+   "height": 8,
+   "max_years": 250,
+   "seed": 51,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.8
+   }
+  },
+  {
+   "name": "pop_can_m1",
+   "height": 25,
+   "max_years": 250,
+   "seed": 52,
+   "params": {
+    "simulation_flushes": 5,
+    "surround_enabled": true,
+    "surround_grow": true,
+    "surround_density": 0.35,
+    "shade_samples": 32
+   }
+  },
+  {
+   "name": "pop_can_t1",
+   "height": 34,
+   "max_years": 250,
+   "seed": 53,
+   "params": {
+    "simulation_flushes": 5,
+    "shade_samples": 32,
+    "twig_density": 0.8,
+    "drop_shaded": 0.2
+   }
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "species": "fra_pen",
+ "preset": "Ash",
+ "twig": "AshOneLeafTwig",
+ "params": {
+  "add_regenerate": 0.0,
+  "auto_prune_enabled": false,
+  "turn_to_light": 0.05,
+  "surround_enabled": true,
+  "surround_grow": true,
+  "simulation_flushes": 4,
+  "thicken_tips": 0.006,
+  "bend_weight": 0.36,
+  "bend_end_weight": 0.0,
+  "bend_fatigue": 0.3,
+  "bend_reaction": 0.2,
+  "twig_longevity": 8,
+  "turn_random": 0.06,
+  "drop_weak": 0.1,
+  "drop_shaded": 0.25,
+  "shade_area": 12,
+  "add_chance": 0.85,
+  "favor_bright": 0.6,
+  "twig_density": 1.0,
+  "drop_obsolete": 1.0,
+  "drop_stick_around": 0.2,
+  "add_fork": 0.4,
+  "turn_up": 0.4,
+  "favor_end": 0.1
+ },
+ "variants": [
+  {
+   "name": "fra_pen_y1",
+   "height": 7,
+   "max_years": 250,
+   "seed": 3,
+   "params": {
+    "simulation_flushes": 3,
+    "thicken_join": 1.0,
+    "twig_longevity": 5,
+    "drop_weak": 0.15,
+    "drop_shaded": 0.3,
+    "shade_area": 16,
+    "add_chance": 0.8,
+    "turn_up": 1.0,
+    "surround_density": 0.5,
+    "surround_distance": 3.0,
+    "add_fork": 0.15,
+    "favor_end": 0.3
+   }
+  },
+  {
+   "name": "fra_pen_m1",
+   "height": 15,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "surround_density": 0.5,
+    "surround_distance": 6.5
+   }
+  },
+  {
+   "name": "fra_pen_t1",
+   "height": 20,
+   "max_years": 250,
+   "seed": 2,
+   "params": {
+    "surround_density": 0.5,
+    "surround_distance": 7.0,
+    "turn_random": 0.03,
+    "bend_weight": 0.22
+   }
+  }
+ ]
+}

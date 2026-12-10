@@ -1,0 +1,47 @@
+{
+ "species": "mal_dom",
+ "preset": "Plum",
+ "twig": "\\BirdCherryTwig.blend",
+ "params": {
+  "auto_prune_enabled": true,
+  "auto_prune_low": 1.0,
+  "auto_prune_keep_thick": 0.5,
+  "drop_stick_around": 0.1,
+  "twig_longevity": 2,
+  "drop_shaded": 0.45,
+  "add_chance": 0.7,
+  "add_regenerate": 0.25,
+  "add_angle": 1.1,
+  "turn_random": 0.12,
+  "twig_density": 0.45
+ },
+ "variants": [
+  {
+   "name": "mal_dom_y1",
+   "height": 4,
+   "max_years": 250,
+   "seed": 71,
+   "params": {
+    "simulation_flushes": 3
+   }
+  },
+  {
+   "name": "mal_dom_m1",
+   "height": 6,
+   "max_years": 250,
+   "seed": 72,
+   "params": {
+    "simulation_flushes": 4
+   }
+  },
+  {
+   "name": "mal_dom_t1",
+   "height": 9,
+   "max_years": 250,
+   "seed": 73,
+   "params": {
+    "simulation_flushes": 4
+   }
+  }
+ ]
+}

@@ -78,88 +78,69 @@ of shoot, `out/tree_layers.json`). The bloom shaders draw catkins, cones and fru
 
 ## Bark
 
-36 tree types, each a seamless 512 px tile of **6 cm x its scale** of bark (`TREE_TYPES`: the scale is the species'
-`bark_scale`, 2-6: an old pine's plates 4-15 cm, a black poplar's furrows 5-8 cm apart), drawn in real millimetres as
-a relief with its colour (the normals, the cavity and the lichen mask follow from the relief). An old bark is built
-as a relief system, not a pattern of lines, and every old bark carries a crust at the texel scale (`micro`: flakes
-about three texels across, each its own brightness, and soft isotropic grit - no drawn lines):
+42 photographed barks (`tools/trees/textures`), one per species and zone: the old lower trunk (`base`), the young bark
+of the upper trunk and the limbs (`upper`), the whole stem (`all`), and the dead and burnt trees' (`dead`, `burnt`).
+Each is a seamless, delit tile of its own physical size, 11-60 cm a side (the tile's side over the shrubs' 6 cm is the
+species' `bark_scale`, 1.8-10; the engine takes 0.25-12):
 
-- **fissured barks** (`fissured_bark`, parameters in `TREE_FISSURED`: the willows, black locust, the red oak, ash,
-  walnut, lime, box elder, plum, the downy birch's base): plates or ridges between V-shaped
-  fissures on the borders of warped Voronoi cells (rows offset: pointed plates in a diamond net; some borders healed,
-  so the plates come in many sizes); the fissure's walls keep the bark's colour, lit on one side and shaded on the
-  other by the light, darkening toward an AO-dark floor; the ridges domed across their own width, each its own tone,
-  their surface layered (`strata`: thin flakes stepping down, each layer its own tone, fresher at its edge) and split
-  along the fibres (`splits`), rough and flaky at a few millimetres (`rough_bark`), mottled with lichen and dirt
-  flecks; a birch's islands carry its white bark and lenticels between corky black walls;
-- **flaking barks** (`flaking_bark`, `TREE_FLAKING`: the pine's mirror bark, spruce, sycamore, apple): flakes lying
-  over one another over the under-bark (a dead-leaves model: the fewer over a spot, the fresher it is), each flake's
-  rim lifting on one side (a spruce's scales at their lower edge, like roof tiles) with a light cut edge and a thin
-  shadow line on the flake below; weathered patches and whole grey flakes; the pine's mirror bark also in patches of
-  flakes of one age a few centimetres to a decimetre across (`patches`: rustier, paler and yellower - the mottle that
-  still reads from ten metres, where its flakes are under a pixel and it read as a flat salmon tube) and dark brown
-  scabs of the old scaly bark left on it (`scabs`, 13 %, a few centimetres to a decimetre), the patches a stem's width;
-- **scaly bark** (`scaly_bark`, `TREE_SCALY`: horse chestnut): thin plates between narrow cracks, each lifting on one
-  side of its rim over a shadow line, a few fallen to the browner under-bark;
-- **the aspen's and white poplar's foot** (`t_aspen_base`): long furrows grown as the pine's, broad rough grey ridges
-  between them;
-- **furrowed barks** (`furrowed_bark`, parameters in `TREE_FURROWED`: the oak, the black poplar, the alder): long
-  furrows grown as the pine's, each running on into an older one it nears or into its own older part round the tile
-  (`meet`: a net round long lens-shaped ridges, not strokes ending side by side), the ridges between them with edges
-  jagged along the fibres, broken across here and there by a short crack (`cross_breaks`), rough lumpy layered tops,
-  the furrows' floors near black (the black poplar's and the alder's regular nets of Voronoi plates read as wallpaper,
-  twins and dried mud);
-- **the pine's plates** (`t_pine_plates`): long furrows grown along the stem as drying checks (`crack_net`: wandering,
-  each running on into an older one it nears, `meet`), domed plates between them broken across by a few short cracks
-  across the stem (`cross_breaks`: short checks at a right angle - the zero lines of a noise drew loose arcs that read
-  as hairs), their shoulders stepping
-  down into the furrow in thin layers, their tops a jigsaw of thin lobed scales over one another (pinkish-buff where
-  fresh, grey where weathered, each plate its own cast) with rusty edges, the furrows' walls in reddish-brown strata,
-  powdery lichen in the cracks (a Voronoi net of fissures read as a diamond net or as cracks in paint);
-- the dead and burnt barks (`t_deadwood_bark`: weathered plates loosening off the silver wood, a third fallen;
-  `t_deadwood_bare`: the grain, long drying checks grown along it, weathering streaks; `t_char`), the cherry's glossy
-  bark with bands of transverse lenticels and horizontal peeling strips, and the smooth young barks with their
-  lenticels and peeling skins. Maple, elm and pear keep the first round's net of lens-shaped furrows (`lens_net`) and
-  plates (`plates`).
+| texture | side (m) | zone | species | source |
+| --- | --- | --- | --- | --- |
+| pine_plates | 0.50 | base | Scots pine | ambientCG scan |
+| pine_mirror | 0.12 | upper | Scots pine | Commons photograph |
+| spruce | 0.25 | all | Norway spruce | Commons photograph |
+| birch_white | 0.13 | upper | both birches | The Grove scan |
+| birch_base | 0.35 | base | silver birch | The Grove scan |
+| birch_downy_base | 0.45 | base | downy birch | The Grove scan |
+| aspen_smooth / aspen_base | 0.13 / 0.34 | upper / base | aspen | The Grove scan / Commons photograph |
+| poplar_white / poplar_white_base | 0.35 / 0.55 | upper / base | white poplar | The Grove scans |
+| poplar_black | 0.55 | all | black poplar | The Grove scan |
+| poplar_hybrid | 0.55 | all | hybrid poplar | The Grove scan |
+| oak | 0.27 | base | pedunculate oak | Commons photograph |
+| red_oak | 0.50 | all | red oak | The Grove scan |
+| maple | 0.40 | all | Norway maple | The Grove scan |
+| sycamore | 0.50 | all | sycamore | The Grove scan |
+| box_elder | 0.25 | all | box elder | Commons photograph |
+| lime | 0.50 | all | small-leaved lime | The Grove scan |
+| ash_old / ash_green | 0.55 | base | ash / green ash | The Grove scans |
+| ash_young | 0.22 | upper | both ashes, pedunculate oak | The Grove scan |
+| hornbeam | 0.15 | all | hornbeam | Commons photograph |
+| elm_white / elm_field | 0.38 / 0.30 | all | European white elm / field elm | Commons photographs |
+| rowan_young / rowan | 0.11 / 0.35 | upper / base | rowan | Commons photograph / The Grove scan |
+| alder_young / alder_old | 0.20 / 0.30 | upper / base | black alder | Commons photograph / The Grove scan |
+| willow_white / willow_crack | 0.45 | all | white / crack willow | The Grove scan / Poly Haven scan |
+| horse_chestnut_young / horse_chestnut | 0.13 / 0.45 | upper / base | horse chestnut | The Grove scans |
+| robinia | 0.40 | all | black locust | Commons photograph |
+| apple, pear, plum | 0.30, 0.27, 0.12 | all | apple, pear, plum | Commons photographs |
+| cherry_tree | 0.40 | all | sour cherry (tree) | Poly Haven scan |
+| walnut_young / walnut | 0.14 / 0.23 | upper / base | walnut | Commons photographs |
+| deadwood_bark, deadwood_bare | 0.60 | dead | the dead variants (bark, bare upper trunk) | The Grove scans |
+| char | 0.50 | burnt | the burnt variants | The Grove scan |
 
-| type | scale | look | wearers (base / upper) |
-| --- | --- | --- | --- |
-| pine_plates | 8 | long dark furrows 1-2 cm wide wandering along the stem, merging and parting in a connected net round long plates (grown as drying checks), pinkish-grey domed plates between them broken across by a few short cracks, each plate its own cast, a jigsaw of large thin scales with rusty edges, stepped rusty shoulders, layered reddish-brown furrow walls, powdery lichen | Scots pine (base) |
-| pine_mirror | 4 | red-orange papery flakes 2-8 cm, smooth, each its own tone over a red-orange under-bark, curling up at an edge over a thin shadow, rustier and paler patches of them a decimetre across, a third of them pale apricot (peeling), a few soft brown scabs of the old scaly bark (dark ones read as chocolate chips from 20 m) | Scots pine (upper) |
-| spruce | 3 | pale grey to grey-brown rounded scales 1.5-4 cm of many sizes overlapping like roof tiles, their lower edges lifting over a dark shadow, the dark reddish-brown under-bark in the gaps, greyer and browner patches a hand across, a little algae | Norway spruce |
-| birch_white | 3 | chalk-white papery bark, transverse dark lenticels, peeling strips, a few black marks | both birches (upper) |
-| birch_base | 4 | broad black-brown corky ridges, a shallow split along their middle (a deep one left the two edges as a thin black fishnet in the zone), round small tall lens-shaped islands of the white lenticelled bark | silver birch (base) |
-| birch_downy_base | 5 | greyer and less furrowed: shallow dark cracks between whitish-grey patches, few lenticels | downy birch (base) |
-| aspen_smooth | 3 | smooth green-grey with dark diamond lenticels | aspen (upper) |
-| aspen_base | 3 | long near-black furrows 1.5-3 cm wide wandering up the stem, merging and parting (grown as drying checks like the pine's: a Voronoi net of lens cells read as a woven diamond net, its small cracks as ladders of dashes under a high sun), dark rough grey ridges flaky at a few millimetres between them (the photos' foot a third to three fifths of the upper bark's value), a few short cross cracks, algae in the furrows | aspen, white poplar (base) |
-| poplar_white | 3 | whitish, black diamond lenticels in rows | white poplar (upper) |
-| poplar_black | 8 | deep near-black furrows 1.5-3 cm wide interlacing round thick rough grey ridges 4-7 cm wide, long and leaning each way (an X-net), layered and split along the fibres, algae in the furrows | black and hybrid poplar |
-| oak / oak_young | 6 / 2 | long grey ridges 2-4 cm wide, wavy, merging and parting round long near-black furrows 0.8-1.4 cm wide, their edges jagged along the fibres, a short crack across here and there, rough lumpy layered tops / smooth silver-grey 'mirror' | pedunculate oak |
-| red_oak | 3 | wide flat-topped light grey ridges ('ski tracks') between shallow darker fissures | red oak |
-| hornbeam | 3 | smooth grey, darker wavy streaks over the fluting, mottling | hornbeam |
-| maple | 2.5 | grey, dense net of narrow ridges, fine fissures | Norway maple |
-| sycamore | 4 | grey to pinkish-grey plates flaking off a buff to pinkish under-bark, shadows under their lifted edges | sycamore |
-| box_elder | 2.5 | light grey-brown shallow interlacing ridges | box elder |
-| lime | 4 | shallow fibrous grey-brown ridges in a long net | lime |
-| ash / ash_young | 3 / 2 | grey diamond net of narrow ridges / smooth olive-grey | ash (both), green ash (net) |
-| elm | 3 | corky ridges broken into flaking plates | both elms |
-| rowan | 2 | smooth glossy grey, transverse lenticels | rowan |
-| alder / alder_young | 4.5 / 2 | olive-grey plates 2-5 cm wide and taller than wide with rough layered tops between dark fissures / smooth olive-brown, pale lenticels | black alder |
-| willow_tree | 5 | very coarse thick corky ridges round deep wide furrows, split along the fibres, algae | white and crack willow |
-| robinia | 6 | deep interlacing furrows round long rope-like fibrous ridges, orange-brown furrow floors | black locust |
-| horse_chestnut | 3 | lighter grey-brown thin irregular plates lifting at an edge, browner under-bark where one fell | horse chestnut |
-| apple | 2.5 | grey-brown thin flakes curling over an orange-brown under-bark | apple |
-| pear | 2.5 | small square blocks, deep cracks | pear |
-| cherry_trunk | 2.5 | an old trunk: dull dark red-brown weathered grey-brown in patches, mottled at three scales, bands of pale transverse lenticels, horizontal peeling strips, shallow cracks across and splits along; little gloss (a flat glossy red-brown read as painted plastic, salmon-pink in the light; the species' tint cools it, `bark_tint` 0.8 0.9 1) | sour cherry (tree) |
-| plum | 2.5 | dark grey-brown, fissured and flaking in small plates | plum |
-| walnut / walnut_young | 3.5 / 2 | silver-grey flat ridges in a vertical net round deep dark fissures / smooth silver-grey | walnut |
-| deadwood_bark | 4 | a dead pine's bleached plates loosening off the silver wood, a third fallen | the dead pines (data) |
-| deadwood_bare | 3 | silver-grey weathered wood, fine grain, long checks along it, darker weathering streaks | the dead pines' bare upper trunk (data) |
-| char | 4 | charred trunk after a ground fire: black alligator-checked char on the furrows, ash in the checks, glossy burnt resin, a few dull brown unburnt flecks | the burnt variants (data) |
+Sources (`bark_table.py`, each texture's crop, scale and grade with the reason it was chosen): The Grove 11's bark scans
+(the user's licence; a strip covers a third of the scanned trunk's girth, its diameter in the file name), Poly Haven
+and ambientCG scans (CC0, their stated sizes; `bark_fetch.py`) and, for the barks no scan has, Wikimedia Commons
+photographs (`bark_commons.py`, each measured on its trunk's width); `sources.json` in the work folder lists every
+source with its url, licence and author.
 
-`bark_manifest.json` lists every type with its `scale`, its `species` (the base bark, `bark_tex`) and its `upper`
-wearers (`bark_tex_upper`), and maps `species` / `species_upper` (a species with no zone pair wears its bark all the
-way up). The dead and burnt types belong to no species: the data's dead and burnt variants take them.
+`bark_make.py` makes each tile: the crop with the least large-scale blotching in the zone's window, scaled to the
+tile's millimetres; the relief from the scan's normals (Poisson integration) or, for a photograph, from its
+luminance; the photograph's light taken out (the directional shading the normals explain, the occlusion the relief
+explains, the gradients and blotches over a fifth of the tile); the tile made seamless by minimum-error cuts through an
+overlap on both axes, which follow the fissures and plate edges; then the maps from the periodic tile (the relief
+integrated again, the occlusion by horizons, the roughness, the lichen mask) and the albedo graded toward the
+species' photographed bark (`tools/trees/data/tree_photo_colours.json`). Out of it, into the asset source's
+`work/trees/textures/bark` (outside the repository):
+
+- `master/<name>.png`, `_n.png`, `_rma.png` at 2048 px and the same as KTX2 (`tools/graphics/ktx2.py`: BC7 sRGB
+  colour, BC5 normal, BC7 linear `_rma`) - the material set of `TEXTURE_MAPS.md`, what the tile is in any tool
+  (Blender opens it as it is);
+- `layer/<name>_d.png`, `_n.png` at 1024 px: the engine's bark layer (`tools/shrubs/textures/README_bark.md`: albedo
+  and cavity; normal, gloss and lichen), which `build_arrays.py` appends to the shrubs' bark types;
+- `layers.json` (name, species, zone, metres, mean colour) and `measures.json` (what each tile measures).
+
+The bark arrays stay DDS (BC7, every mip): the Direct3D renderers read no KTX2, and the arrays are the same slices
+for every renderer. A bark slice is 1024 px: a tree's trunk is seen at arm's length when a player takes cover behind
+it; the shrubs' 512 px layers are resampled to it (Lanczos, wrapping).
 
 ## The binding (`out/tree_layers.json`)
 
@@ -174,54 +155,18 @@ layers' `leaf_cover` and `bark_mean` (the formats of `texture_stats.json`), `bar
 
 ## Review against photo packs
 
-`out/review_trees/leaves_NN.png`: per species its layers lit as the engine lights them at their real proportions,
-beside photos of its leaves (needles: shoots); `bark_NN.png`: per type the lit tile, a 30 cm trunk lit near, the
-same in a low grazing light from the side (the relief in relief) and at about three metres, beside photos of the
-species' bark (the close-ups first), with the measures of both (`bark_measures.json`): the bark's median colour, the
-fissure contrast (linear luminance p20 / p80), the dark share (under half the median) and the anisotropy (horizontal
-over vertical gradients); and the scale measures, at 1 px/mm on both: the ridges' or plates' **spacing** across the
-stem (twice the first minimum of the rows' autocorrelation) and the fissures' **width** (the mean dark run across
-the stem), of the tile lit flat and in the ambient light against the pack's photos whose trunk is annotated
-(`pack/measure.json`: the trunk's edges at a height or two, its diameter, the bark's zone; the trunk unwrapped to a
-strip; photos under 0.6 px/mm left out). The packs - 16-24 photos per species
-and kind from Wikimedia Commons categories (`Category:<taxon> (leaves)`, `(bark)`, ...; dead and burnt trees from
-`Dead Pinus sylvestris`, `Trees damaged by fire`, `Fire scars in trees`, `Wildfires in Ukraine`) - stay outside the
-repository; `out/review_trees/sources.json` lists every photo's title and url (the sheets themselves are build
-products, ignored by git as `build/` is).
+The leaves: `review_trees.py` writes `out/review_trees/leaves_NN.png`, per species its layers lit as the engine
+lights them at their real proportions beside photos of its leaves (needles: shoots). The packs - 16-24 photos per
+species and kind from Wikimedia Commons categories (`Category:<taxon> (leaves)`, ...) - stay outside the repository;
+`out/review_trees/sources.json` lists every photo's title and url (the sheets themselves are build products).
 
-Calibration of the scale (the tile lit flat against the photos at scale; `bark_measures.json` has every value):
-within a quarter of the packs' medians in both spacing and fissure width - red oak (-20 %, +11 %), box elder (-9 %,
--5 %), ash (-20 %, +22 %), willow (-17 %, -8 %), black locust (+4 %, -6 %), walnut (0 %, +13 %), sycamore (-24 %,
--21 %), the spruce (+3 %, -9 %), and on one or two photos at scale lime (-21 %, +2 %) and apple (-25 %, -8 %); the
-furrowed barks and the pine in spacing - oak -11 %, black poplar -23 %, alder -12 % (+6 % in fissure), pine plates
--28 %, aspen's foot -7 % -, their furrows drawn half again to twice as wide as the packs' mean dark run on purpose (their floors still read at a pixel or two from a few
-metres, where the trunks are mostly seen); further off: the birch bases (two photos each; the silver birch's furrows wider by design), the horse chestnut (-57 %:
-plates of a few centimetres as described, the three photos at scale are old trunks with long ridges), plum (one
-photo), the dead and burnt trees (one each) and the cherry's lenticel bands; the pine's mirror bark has no photo at
-scale. The value contrast of the tile in the engine's ambient light (albedo x the cavity's two factors): the
-fissured barks at a p20 / p80 of 0.18-0.29 and a dark share of 0.21-0.29 (the research's close-ups 0.12-0.27 and
-0.18-0.33) - the fissures are no longer inked into the albedo: their depth darkens the cavity, the colour follows
-the relief over the fissures' width (`tint` 0.3) and a crust at the texel scale (`micro`) gives the surface its grain;
-the plated and flaking barks at 0.24-0.46 (pine 0.37, spruce 0.31, apple 0.30, horse chestnut 0.35, sycamore 0.46:
-light plates as described, their cracks and lifted edges dark); the anisotropy 1.05-1.66 (black locust and lime
-1.86: rope-like ridges), the photos 1.0-1.5; the smooth and young barks with their lenticels and mottling stay at
-0.66-0.85: their value contrast is the species' `bark_contrast` (a power of the luminance ratio about the tile's
-mean in `r3/da_shrub_wood.ps`), as for the shrubs.
-
-The colour against the packs' bark (the masked pixels' median, `tools/trees/data/tree_photo_colours.json`; the
-tile's median with its cavity in the ambient light; then the game's frames' red over blue against the packs' under a
-neutral grey of the same frame, each frame balanced to its own sky): `TREE_GRADE` scales a type's finished albedo
-channel by channel - the pine's plates two fifths too light, red and olive (r/b 1.36 against 1.07, g/b 1.25 against
-1.02), the alder's and black poplar's dark bark half the photos' value and red (r/b 1.55 against 1.07, 1.51 against
-1.18), the oak's red (1.46 against 1.13), the spruce's (1.40 against 1.19) - round four put the oak's and the black
-poplar's tiles at r/b 1.15 and 1.01, the pine's plates pinkish-grey (their tiles' larger: pine plates and black poplar 8,
-oak 6, the same millimetres - more of the bark between two repeats) -, the pine's mirror bark a deeper red-orange (in
-the game r/g 1.9 and r/b 5.1 against an upper trunk's 3.0 and 4.0 under an overcast sky of the frame's own balance; its
-upper chroma 1) -; their r/g and b/g now within 5 % of the packs', the value within 0.65-1.25 of them
-(the photos' own exposure). The aspen's foot is drawn grey as its pack (median 0.11 linear, its furrows near black),
-the oak's and spruce's tiles redrawn against their packs (long ridges, domed scales). Round nineteen redrew the oak on
-long furrows, the spruce's scales small and matte and the pine's furrows into a net: their factors put the new tiles'
-median in the ambient light back on the old ones' (`#5d5850`, `#6a635a`), which the frames had been measured with.
+The barks: `tools/trees/textures/bark_review.py render` puts the master set on cylinders of 30 cm (the base bark) and
+4 cm (the upper bark) under a low sun and under an overcast sky (Cycles, `bark_review_blender.py`), and `sheets`
+lays per species the tile 2 x 2 (its repetition), the same lit by its normal map in a grazing light (what the
+engine's maps make of the relief), the two renders, two photographs of the species' trunk scaled to the cylinder's
+millimetres and the upper bark's cylinder and tile; under them the tile's and the photographs' bark colour (the
+masked trunk's median). The photographs are `bark_commons.py`'s packs, with each trunk's edges and diameter in the
+review's table. The sheets go into the work folder's `review/`.
 
 ## Cost
 

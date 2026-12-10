@@ -1,0 +1,57 @@
+{
+ "species": "til_cor",
+ "preset": "Linden",
+ "twig": "CommonLindenTwig",
+ "params": {
+  "simulation_flushes": 1,
+  "add_regenerate": 0.0,
+  "drop_stick_around": 0.2,
+  "turn_random": 0.1,
+  "twig_longevity": 1,
+  "twig_density": 0.3,
+  "favor_end": 0.5,
+  "add_angle": 0.8
+ },
+ "variants": [
+  {
+   "name": "til_cor_y1",
+   "height": 7,
+   "max_years": 80,
+   "seed": 1,
+   "params": {
+    "add_chance": 1.0,
+    "drop_shaded": 0.2,
+    "bend_weight": 0.4,
+    "favor_end": 0.8,
+    "add_angle": 0.7,
+    "turn_up": 0.2,
+    "twig_density": 0.3
+   }
+  },
+  {
+   "name": "til_cor_m1",
+   "height": 15,
+   "max_years": 160,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.4
+   }
+  },
+  {
+   "name": "til_cor_t1",
+   "height": 24,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.8,
+    "surround_enabled": true,
+    "surround_density": 0.5,
+    "surround_distance": 4.0,
+    "auto_prune_low": 10.0,
+    "drop_shaded": 0.15,
+    "twig_density": 0.5,
+    "twig_longevity": 2
+   }
+  }
+ ]
+}

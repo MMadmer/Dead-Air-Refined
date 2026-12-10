@@ -2,11 +2,10 @@
 // Released under the MIT licence, see License.txt
 //
 // The upgraded level trees (docs/dead-air/TREES.md). A stock level tree of a kind the data knows (its FLOD of tree
-// parts, keyed like the shrubs' bushes) stands where it stood, its exact placement kept: its stock trunk and limbs
-// rebuilt on the skeleton taken from its own mesh (gamedata/meshes/da/trees/*.dtsk, tubes with the stock rings'
-// profiles, the stock triangles where they do not fit), new branches of a real ChEZ species grafted on them inside its
-// crown, real leaves, needles, flowers, catkins, fruit and cones on them following the species' year day by day. Far
-// out its own stock billboard's eight views from the module's atlas. The trees are a population of the vegetation core
+// parts, keyed like the shrubs' bushes) stands where it stood, its exact placement kept, replaced by a grown tree of a
+// real ChEZ species (gamedata/meshes/da/trees/*.dtgr) of its height, its trunk fitted to the stock trunk: real leaves,
+// needles, flowers, catkins, fruit and cones following the species' year day by day, a collision of its own. Far out
+// its own billboard's eight views from the module's atlas. The trees are a population of the vegetation core
 // (da_veg.h: the hooks of every pass, da_trees.cpp: the population).
 #pragma once
 

@@ -1,18 +1,20 @@
-"""Grows a tree of The Grove 11 to a height and exports its branches, its twig instances and the twig meshes.
+"""Grows one variant of a species' recipe in The Grove 11 and exports its branches, its twig instances and the twig
+meshes (tools/trees/grove/README.md).
 
-    blender --background --factory-startup --python export_grove.py -- <add-on folder> <out folder> <height m>
-        <max years> [<preset> [<twig> [<twigs folder>]]]
+    blender --background --factory-startup --python export_grove.py -- <add-on folder> <recipe.json> <variant> <out folder>
+        [--twigs <twigs folder>]
 
-Writes <out>/<name>_raw.json (read by grove_convert.py) and <out>/<name>.blend, where <name> is grove_<preset>.
-The defaults: the Oak preset with the European oak twig from D:\\Programs\\The Grove - Twigs.
+The recipe (tools/trees/grove/recipes/<species>.json) names The Grove's preset, the twig, the properties set over
+the preset's, and its variants, each with its height, its growth limit in years, its random seed and properties of
+its own over the recipe's. Writes <out>/<variant>_raw.json (read by grove_convert.py) and <out>/<variant>.blend (the
+grown tree built with its twigs, for the previews).
 """
-import sys, time, json, bpy, addon_utils
+import sys, time, json, random, bpy, addon_utils
 args = sys.argv[sys.argv.index("--") + 1:]
-ADDON, OUT, TARGET_H, MAX_YEARS = args[0], args[1], float(args[2]), int(args[3])
-PRESET = args[4] if len(args) > 4 else "Oak"
-TWIG = args[5] if len(args) > 5 else "OakEuropeanTwig"
-TWIGS = args[6] if len(args) > 6 else r"D:\Programs\The Grove - Twigs"
-NAME = "grove_" + PRESET.lower().replace(" ", "_")
+ADDON, RECIPE, VARIANT, OUT = args[0], args[1], args[2], args[3]
+TWIGS = args[args.index("--twigs") + 1] if "--twigs" in args else r"D:\Programs\The Grove - Twigs"
+recipe = json.load(open(RECIPE, encoding="utf-8"))
+variant = [v for v in recipe["variants"] if v["name"] == VARIANT][0]
 sys.path.insert(0, ADDON)
 addon_utils.enable("TheGrove11", default_set=True, handle_error=lambda e: (_ for _ in ()).throw(e))
 prefs = bpy.context.preferences.addons["TheGrove11"].preferences
@@ -23,11 +25,25 @@ for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 bpy.ops.the_grove.the_grove_11_add()
 props = bpy.context.collection.THEGROVE11_Properties
-props.presets_menu = PRESET
+props.presets_menu = recipe["preset"]
 from TheGrove11.Twigs import list_twigs
-twig = [t[0] for t in list_twigs(bpy.context) if TWIG in t[0]][0]
+twig = [t[0] for t in list_twigs(bpy.context) if recipe["twig"] in t[0]][0]
 props.twig_menu = twig
-print(f"[ex] preset {props.presets_menu}, twig {twig}, years per step {props.simulation_flushes}, scale {props.simulation_scale}")
+# The recipe's properties over the preset's, then the variant's own over those.
+for key, value in list(recipe.get("params", {}).items()) + list(variant.get("params", {}).items()):
+    if not hasattr(props, key):
+        raise SystemExit(f"[ex] unknown property {key}")
+    setattr(props, key, value)
+seed = int(variant.get("seed", 1))
+random.seed(seed)
+try:
+    import numpy
+    numpy.random.seed(seed)
+except ImportError:
+    pass
+TARGET_H, MAX_YEARS = float(variant["height"]), int(variant.get("max_years", 150))
+print(f"[ex] {VARIANT}: preset {props.presets_menu}, twig {twig}, seed {seed}, years per step {props.simulation_flushes}, "
+      f"scale {props.simulation_scale}")
 import TheGrove11.Operators.OperatorGrow as G
 ctx = bpy.context
 years, t0 = 0, time.time()
@@ -46,6 +62,8 @@ scale = props.simulation_scale
 
 # The branches: every branch's nodes (world metres, Blender axes) and radii, its parent and the parent's node it leaves.
 branches = []
+
+
 def walk(br, parent, node_index):
     me = len(branches)
     branches.append(dict(parent=parent, node=node_index, trunk=bool(br.is_trunk), dead=bool(br.dead),
@@ -54,10 +72,13 @@ def walk(br, parent, node_index):
     for i, n in enumerate(br.nodes):
         for sb in n.sub_branches:
             walk(sb, me, i)
+
+
 for tree in grove:
     walk(tree, -1, 0)
 
-# The twig instances the geometry nodes made, and the meshes they instance (local space).
+# The twig instances the geometry nodes made, and the meshes they instance (local space), with the pictures their
+# materials wear.
 dg = ctx.evaluated_depsgraph_get()
 inst, twig_names = [], set()
 for i in dg.object_instances:
@@ -66,19 +87,27 @@ for i in dg.object_instances:
         inst.append(dict(o=i.object.original.name, m=[list(r) for r in i.matrix_world]))
 meshes = {}
 for name in twig_names:
-    me = bpy.data.objects[name].data
+    ob = bpy.data.objects[name]
+    me = ob.data
     me.calc_loop_triangles()
     uv = me.uv_layers.active.data
+    images = {}
+    for m in me.materials:
+        if m and m.use_nodes:
+            images[m.name] = sorted({bpy.path.abspath(n.image.filepath) for n in m.node_tree.nodes
+                                     if n.type == 'TEX_IMAGE' and n.image})
     meshes[name] = dict(v=[list(v.co) for v in me.vertices],
-                        tris=[[list(t.vertices), [list(uv[l].uv) for l in t.loops], t.material_index, t.polygon_index] for t in me.loop_triangles],
-                        mats=[m.name if m else "" for m in me.materials])
+                        tris=[[list(t.vertices), [list(uv[l].uv) for l in t.loops], t.material_index, t.polygon_index]
+                              for t in me.loop_triangles],
+                        mats=[m.name if m else "" for m in me.materials], images=images)
 tree_obj = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in twig_names and len(o.data.vertices) > 1000][0]
 bb = [tree_obj.matrix_world @ __import__("mathutils").Vector(c) for c in tree_obj.bound_box]
-info = dict(years=years, height=props['height'] * scale, scale=scale, preset=props.presets_menu, twig=twig,
+info = dict(species=recipe["species"], variant=VARIANT, seed=seed, years=years, height=props['height'] * scale,
+            scale=scale, preset=props.presets_menu, twig=twig,
             mesh_box=[[min(v[k] for v in bb) for k in range(3)], [max(v[k] for v in bb) for k in range(3)]],
             mesh_verts=len(tree_obj.data.vertices), mesh_faces=len(tree_obj.data.polygons))
-json.dump(dict(info=info, branches=branches, instances=inst, meshes=meshes), open(OUT + "/" + NAME + "_raw.json", "w"))
+json.dump(dict(info=info, branches=branches, instances=inst, meshes=meshes), open(OUT + "/" + VARIANT + "_raw.json", "w"))
 nodes = sum(len(b['p']) for b in branches)
 print(f"[ex] done: {years} years, height {info['height']:.2f} m, {len(branches)} branches, {nodes} nodes, "
       f"{len(inst)} twig instances of {sorted(twig_names)}, mesh box {info['mesh_box']}, {time.time() - t0:.0f} s")
-bpy.ops.wm.save_as_mainfile(filepath=OUT + "/" + NAME + ".blend")
+bpy.ops.wm.save_as_mainfile(filepath=OUT + "/" + VARIANT + ".blend")

@@ -1,0 +1,104 @@
+{
+ "species": "pop_tre",
+ "preset": "Poplar - Aspen",
+ "twig": "AspenTwig",
+ "params": {
+  "add_regenerate": 0.0,
+  "auto_prune_enabled": false,
+  "turn_to_light": 0.05,
+  "surround_enabled": true,
+  "surround_grow": true,
+  "simulation_flushes": 4,
+  "thicken_tips": 0.003,
+  "bend_weight": 0.15,
+  "bend_end_weight": 0.0,
+  "bend_fatigue": 0.3,
+  "bend_reaction": 0.4,
+  "twig_longevity": 6,
+  "turn_random": 0.03,
+  "favor_bright": 0.6,
+  "drop_stick_around": 0.0
+ },
+ "variants": [
+  {
+   "name": "pop_tre_y1",
+   "height": 7,
+   "max_years": 250,
+   "seed": 3,
+   "params": {
+    "simulation_flushes": 3,
+    "thicken_join": 1.0,
+    "internode_gain": 0.0001,
+    "favor_end": 0.6,
+    "twig_longevity": 3,
+    "add_angle": 0.7,
+    "bend_weight": 0.08,
+    "turn_random": 0.05,
+    "drop_stick_around": 0.2,
+    "surround_density": 0.6,
+    "surround_distance": 2.5
+   }
+  },
+  {
+   "name": "pop_tre_y2",
+   "height": 7,
+   "max_years": 250,
+   "seed": 2,
+   "params": {
+    "simulation_flushes": 3,
+    "thicken_join": 1.0,
+    "internode_gain": 0.0001,
+    "favor_end": 0.6,
+    "twig_longevity": 3,
+    "add_angle": 0.7,
+    "bend_weight": 0.08,
+    "turn_random": 0.05,
+    "drop_stick_around": 0.2,
+    "surround_density": 0.5,
+    "surround_distance": 3.0
+   }
+  },
+  {
+   "name": "pop_tre_m1",
+   "height": 18,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "surround_density": 0.6,
+    "surround_distance": 4.5
+   }
+  },
+  {
+   "name": "pop_tre_m2",
+   "height": 18,
+   "max_years": 250,
+   "seed": 3,
+   "params": {
+    "surround_density": 0.45,
+    "surround_distance": 5.5
+   }
+  },
+  {
+   "name": "pop_tre_t1",
+   "height": 24,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "surround_density": 0.5,
+    "surround_distance": 5.0,
+    "twig_longevity": 7
+   }
+  },
+  {
+   "name": "pop_tre_t2",
+   "height": 24,
+   "max_years": 250,
+   "seed": 2,
+   "params": {
+    "surround_density": 0.4,
+    "surround_distance": 6.0,
+    "twig_longevity": 7
+   }
+  }
+ ]
+}

@@ -15,7 +15,7 @@ RWByteAddressBuffer	da_tree_cut_args	: register(u2);	// 20 bytes a draw, then th
 uniform float4	da_tree_cut_reg[SHRUB_DRAWS];	// x its list's first word, y its room (whole instances), z indices an
 												// instance, w the class's first index
 uniform float4	da_tree_cut1;					// x the phase's first count and arguments (draws), y the mesh arguments' first byte (0 none), z the spill arguments'
-uniform float4	da_tree_cut_mesh[SHRUB_DRAWS / 4];	// a draw's mesh groups an instance (0: no mesh draw of it)
+uniform float4	da_tree_cut_mesh[(SHRUB_DRAWS + 3) / 4];	// a draw's mesh groups an instance (0: no mesh draw of it)
 
 [numthreads(SHRUB_CHUNK, 1, 1)]
 void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)

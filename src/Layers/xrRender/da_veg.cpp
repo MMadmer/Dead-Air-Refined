@@ -153,7 +153,7 @@ struct State
     GpuBuffer bend_b;
     u32 bend_chunks{}, bend_view_chunks{}, bend_view_end{};
     // The bend slots the frame's chunks took (a chunk that bends takes the next one, its keep word's top half: the rigid
-    // ones - stock tubes, patches, blobs, hundreds a near tree - none), the view's of them.
+    // ones - a tree's clusters and blobs, hundreds a near tree - none), the view's of them.
     u32 bend_n{}, bend_view_n{};
     bool bend_failed{}, bend_ready{};
     xr_vector<BendBlock> bend_blocks;
@@ -314,21 +314,6 @@ u32 oct12(const da_shrub::V3& n)
     return q(px) | (q(pz) << 12);
 }
 
-u32 oct8(const da_shrub::V3& n)
-{
-    const float l1 = std::abs(n.x) + std::abs(n.y) + std::abs(n.z);
-    float px = l1 > 0.f ? n.x / l1 : 0.f, pz = l1 > 0.f ? n.z / l1 : 0.f;
-    if (n.y < 0.f)
-    {
-        const float ox = (1.f - std::abs(pz)) * (px >= 0.f ? 1.f : -1.f);
-        const float oz = (1.f - std::abs(px)) * (pz >= 0.f ? 1.f : -1.f);
-        px = ox;
-        pz = oz;
-    }
-    const auto q = [](float v) { return u32(std::lround((std::clamp(v, -1.f, 1.f) * 0.5f + 0.5f) * 255.f)); };
-    return q(px) | (q(pz) << 8);
-}
-
 u32 leaf_roll8(const da_shrub::V3& dir, const da_shrub::V3& side)
 {
     using namespace da_shrub;
@@ -463,7 +448,7 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     read_float(s, "bark_contrast", sp.bark_contrast);
     read_floats(s, "prickle_colour", sp.prickle_colour, 3);
     read_float(s, "bark_scale", sp.bark_scale);
-    sp.bark_scale = std::clamp(sp.bark_scale, 0.25f, 8.f);
+    sp.bark_scale = std::clamp(sp.bark_scale, 0.25f, 12.f);
     read_floats(s, "twig_blush", sp.twig_blush, 4);
     read_float(s, "far_value", sp.far_value);
     sp.far_value = std::clamp(sp.far_value, 0.25f, 4.f);
@@ -479,19 +464,8 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     read_float(s, "marcescent", sp.marcescent);
     sp.marcescent = std::clamp(sp.marcescent, 0.f, 1.f);
     read_float(s, "bark_scale_upper", sp.bark_scale_upper);
-    read_float(s, "bark_contrast_upper", sp.bark_contrast_upper);
     read_float(s, "twig_r", sp.twig_r);
     sp.twig_r = std::clamp(sp.twig_r, 0.f, 0.1f);
-    read_floats(s, "wood_sap", sp.wood_sap, 3);
-    read_floats(s, "wood_heart", sp.wood_heart, 4);
-    read_float(s, "ring_width", sp.ring_width);
-    sp.ring_width = std::clamp(sp.ring_width, 0.0005f, 0.02f);
-    read_float(s, "bark_stretch", sp.bark_stretch);
-    sp.bark_stretch = std::clamp(sp.bark_stretch, 0.25f, 4.f);
-    read_float(s, "bark_value_upper", sp.bark_value_upper);
-    sp.bark_value_upper = std::clamp(sp.bark_value_upper, 0.25f, 4.f);
-    read_float(s, "bark_chroma_upper", sp.bark_chroma_upper);
-    sp.bark_chroma_upper = std::clamp(sp.bark_chroma_upper, 0.f, 2.f);
     read_float(s, "crop_spread", sp.crop_spread);
     sp.crop_spread = std::clamp(sp.crop_spread, 0.f, 0.95f);
     sp.droop = sp.arch.leaf_droop;
@@ -552,13 +526,8 @@ void fill_profile(const Species& S, float elem_area, Fvector4* r)
     r[15].set(S.twig_blush[0], S.twig_blush[1], S.twig_blush[2], S.twig_blush[3]);
     r[16].set(elem_area, S.far_value, S.far_chroma, S.twig_r);
     r[17].set(S.bark_tex_upper, S.bark_zone[0], S.bark_zone[1], S.bark_zone_age);
-    r[18].set(S.marcescent, S.bark_stretch, S.bark_scale_upper > 0.f ? std::clamp(S.bark_scale_upper, 0.25f, 8.f) : S.bark_scale,
-        S.bark_contrast_upper > 0.f ? S.bark_contrast_upper : S.bark_contrast);
-    const bool heart = S.wood_heart[0] >= 0.f && S.wood_heart[1] >= 0.f && S.wood_heart[2] >= 0.f;
-    r[19].set(S.wood_sap[0], S.wood_sap[1], S.wood_sap[2], heart ? std::clamp(S.wood_heart[3], 0.f, 0.95f) : 0.f);
-    r[20].set(heart ? S.wood_heart[0] : S.wood_sap[0], heart ? S.wood_heart[1] : S.wood_sap[1], heart ? S.wood_heart[2] : S.wood_sap[2],
-        S.ring_width);
-    r[21].set(S.crop_spread, 0.f, S.bark_value_upper, S.bark_chroma_upper);
+    r[18].set(S.marcescent, 0.f, S.bark_scale_upper > 0.f ? std::clamp(S.bark_scale_upper, 0.25f, 12.f) : S.bark_scale, 0.f);
+    r[19].set(S.crop_spread, 0.f, 0.f, 0.f);
 }
 
 void fill_season(const Species& S, float day, Fvector4* r, float lead)
@@ -1056,17 +1025,17 @@ u32 frame_record(Population& P, u32 i)
 }
 
 // The chunks of draw d straight into pass p's list (the CPU's choice draws them all).
-void emit_direct(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags, float aux)
+void emit_direct(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags)
 {
     FrameSink* sink = frame_sink();
     xr_vector<ChunkRec>& list = sink ? sink->chunks[p][d] : P.pass_chunks[p][d];
     const u32 window = u8f(lo) << 8 | u8f(hi) << 16 | flags;
     for (u32 k = 0; k < n; k += kChunk)
-        list.push_back(ChunkRec{rec, first + k, std::min(kChunk, n - k) | window, h2(keep, aux)});
+        list.push_back(ChunkRec{rec, first + k, std::min(kChunk, n - k) | window, h2(keep, 0.f)});
     (sink ? sink->elements[d] : P.elements[d]) += n;
 }
 
-void emit(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags, float aux)
+void emit(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags)
 {
     if (!n || hi <= lo)
         return;
@@ -1081,13 +1050,13 @@ void emit(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, fl
         const Draw dd = Draw(d);
         const Draw ds[4] = {dd, dd, dd, dd};
         if (kind == kKindCluster || kind == kKindBlob)
-            cut(P, ccMass, ds, rec, first, n, keep, lo, hi, flags, float(kind), 0.f, 0.f, aux);
+            cut(P, ccMass, ds, rec, first, n, keep, lo, hi, flags, float(kind));
         else
-            cut(P, ccKeep, ds, rec, first, n, keep, lo, hi, flags, kind == kKindWood ? 2.f : (kind == kKindBloom ? 1.f : 0.f), 0.f, 0.f,
-                aux);
+            cut(P, ccKeep, ds, rec, first, n, keep, lo, hi, flags,
+                kind == kKindWood ? 2.f : (kind == kKindBloom ? 1.f : 0.f));
         return;
     }
-    emit_direct(P, p, d, rec, first, n, keep, lo, hi, flags, aux);
+    emit_direct(P, p, d, rec, first, n, keep, lo, hi, flags);
 }
 
 void thinned_runs(u32 n, float share, float keep, const std::function<void(u32 first, u32 count, float keep)>& run)
@@ -1339,14 +1308,14 @@ bool cut_on()
 }
 
 void cut(Population& P, CutClass cls, const Draw (&d)[4], u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags, float p0,
-    float p1, float p2, float aux)
+    float p1, float p2)
 {
     if (!n || hi <= lo)
         return;
     // The cut's room is spent in the walk's order: a worker's run replays its calls at the merge.
     if (FrameSink* sink = frame_sink())
     {
-        sink->cuts.push_back(FrameSink::Cut{cls, {d[0], d[1], d[2], d[3]}, rec, first, n, keep, lo, hi, flags, p0, p1, p2, aux, sink->cut_phase});
+        sink->cuts.push_back(FrameSink::Cut{cls, {d[0], d[1], d[2], d[3]}, rec, first, n, keep, lo, hi, flags, p0, p1, p2, sink->cut_phase});
         return;
     }
     // Each draw it may take holds its elements once more (whole instances), in its phase's lists.
@@ -1363,7 +1332,7 @@ void cut(Population& P, CutClass cls, const Draw (&d)[4], u32 rec, u32 first, u3
     if (words > kMaxCutWords || g.cut_chunk_total + chunks > kMaxCutChunks)
     {
         P.cut_fallback += n;
-        emit_direct(P, 0, d[cls == ccPatch || cls == ccMass || cls == ccKeep ? 0 : 1], rec, first, n, keep, lo, hi, flags, aux);
+        emit_direct(P, 0, d[cls == ccMass || cls == ccKeep ? 0 : 1], rec, first, n, keep, lo, hi, flags);
         return;
     }
     g.cut_words = words;
@@ -1377,7 +1346,7 @@ void cut(Population& P, CutClass cls, const Draw (&d)[4], u32 rec, u32 first, u3
     const u32 window = u8f(lo) << 8 | u8f(hi) << 16 | flags;
     for (u32 k = 0; k < n; k += kChunk)
     {
-        P.cut_chunks[ph].push_back(ChunkRec{rec, first + k, std::min(kChunk, n - k) | window, h2(keep, aux)});
+        P.cut_chunks[ph].push_back(ChunkRec{rec, first + k, std::min(kChunk, n - k) | window, h2(keep, 0.f)});
         P.cut_routes[ph].insert(P.cut_routes[ph].end(), {route, std::bit_cast<u32>(p0), std::bit_cast<u32>(p1), std::bit_cast<u32>(p2)});
     }
     P.cut_elements += n;
@@ -1604,7 +1573,7 @@ void walk_parallel(bool cascades, float smap)
             for (const FrameSink::Cut& c : sink.cuts)
             {
                 P->cut_phase = c.phase;
-                cut(*P, c.cls, c.d, c.rec, c.first, c.n, c.keep, c.lo, c.hi, c.flags, c.p0, c.p1, c.p2, c.aux);
+                cut(*P, c.cls, c.d, c.rec, c.first, c.n, c.keep, c.lo, c.hi, c.flags, c.p0, c.p1, c.p2);
             }
             P->merge_sink(k);
         }
@@ -1906,7 +1875,7 @@ void draw_range(CBackend& cmd, const Population& P, const ref_shader& shader, u3
     cmd.set_Geometry(g.geom);
     cmd.set_c("da_shrub_draw", float(vc.verts / kChunk), float(kDrawKind[d]), float(d), float(pass));
     cmd.set_c("da_shrub_chunk0", float(first), float(ps_r__dbg_wood), cut ? 1.f : 0.f,
-        (ps_r__dbg_trees & 65536) ? 2.f : ((ps_r__dbg_trees & 32768) ? 1.f : 0.f));
+        (ps_r__dbg_trees & 65536) ? 2.f : 0.f);
     cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
     cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, float(Device.dwFrame & 63u));
     cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, texel);
@@ -1972,11 +1941,10 @@ constexpr pcstr kShaderFiles[] = {"da_shrub_wood.vs", "da_shrub_wood.ps", "da_sh
     "da_shrub_bloom.vs", "da_shrub_bloom.ps", "da_shrub_cluster.vs", "da_shrub_cluster.ps",
     "da_shrub_wood_shadow.vs", "da_shrub_leaf_shadow.vs", "da_shrub_leaf_shadow.ps", "da_shrub_cluster_shadow.vs",
     "da_shrub_cluster_shadow.ps", "da_shrub_bend.cs", "da_shrub_axis_bend.cs", "da_shrub_bend_rec.h"};
-// The trees' own (their stock tubes and patches, their billboard atlas's fill; everything else is the shrubs', the
+// The trees' own (their far wood, their billboard atlas's fill and its bake; everything else is the shrubs', the
 // billboards the stock lod shaders).
-constexpr pcstr kTreeShaderFiles[] = {"da_tree_stock.vs", "da_tree_stock_shadow.vs", "da_tree_patch.vs", "da_tree_patch_shadow.vs",
-    "da_tree_bb_copy.vs", "da_tree_bb_copy.ps", "da_tree_lod.ps", "da_shrub_wood_far.vs", "da_shrub_wood_far.ps", "da_tree_stock_far.vs",
-    "da_tree_patch_far.vs", "da_tree_cut.cs", "da_tree_cut_args.cs"};
+constexpr pcstr kTreeShaderFiles[] = {"da_tree_bb_copy.vs", "da_tree_bb_copy.ps", "da_tree_lod.ps", "da_shrub_wood_far.vs",
+    "da_shrub_wood_far.ps", "da_tree_cut.cs", "da_tree_cut_args.cs"};
 
 constexpr pcstr kTextureFiles[] = {"da\\shrub_leaf_d.dds", "da\\shrub_leaf_n.dds", "da\\shrub_bark_d.dds",
     "da\\shrub_bark_n.dds"};
@@ -2016,6 +1984,7 @@ bool create_shaders(bool trees)
     g.s_draw[drWood].create(&b_wood, "r2" DELIMITER "da_shrub_wood");
     g.s_draw[drWood8] = g.s_draw[drWood];
     g.s_draw[drWood16] = g.s_draw[drWood];
+    g.s_draw[drWood32] = g.s_draw[drWood];
     g.s_draw[drLeaf8].create(&b_leaf, "r2" DELIMITER "da_shrub_leaf");
     g.s_draw[drLeaf4] = g.s_draw[drLeaf8];
     g.s_draw[drSpray] = g.s_draw[drLeaf8];
@@ -2029,6 +1998,7 @@ bool create_shaders(bool trees)
     g.s_shadow[drWood].create(&s_wood, "r2" DELIMITER "da_shrub_wood_shadow");
     g.s_shadow[drWood8] = g.s_shadow[drWood];
     g.s_shadow[drWood16] = g.s_shadow[drWood];
+    g.s_shadow[drWood32] = g.s_shadow[drWood];
     g.s_shadow[drLeaf4].create(&s_leaf, "r2" DELIMITER "da_shrub_leaf_shadow");
     g.s_shadow[drLeafCut] = g.s_shadow[drLeaf4];
     g.s_shadow[drCluster].create(&s_cluster, "r2" DELIMITER "da_shrub_cluster_shadow");
@@ -2050,23 +2020,9 @@ bool create_shaders(bool trees)
             return false;
     if (trees)
     {
-        // The trees' stock wood: its tubes on the stock rings and the stock triangles, with the shrubs' bark shader.
-        static CBlender_da_shrub b_stock("da_tree_stock", "da_shrub_wood", false), b_patch("da_tree_patch", "da_shrub_wood", false);
-        static CBlender_da_shrub s_stock("da_tree_stock_shadow", "null", true), s_patch("da_tree_patch_shadow", "null", true);
-        g.s_draw[drStock32].create(&b_stock, "r2" DELIMITER "da_tree_stock");
-        g.s_draw[drStock16] = g.s_draw[drStock32];
-        g.s_draw[drStock8] = g.s_draw[drStock32];
-        g.s_draw[drPatch].create(&b_patch, "r2" DELIMITER "da_tree_patch");
-        g.s_shadow[drStock32].create(&s_stock, "r2" DELIMITER "da_tree_stock_shadow");
-        g.s_shadow[drStock16] = g.s_shadow[drStock32];
-        g.s_shadow[drStock8] = g.s_shadow[drStock32];
-        g.s_shadow[drPatch].create(&s_patch, "r2" DELIMITER "da_tree_patch_shadow");
         // The far wood: the bark's mean worked out per vertex (r3\da_shrub_wood_far.ps).
-        static CBlender_da_shrub b_wood_far("da_shrub_wood_far", "da_shrub_wood_far", false),
-            b_stock_far("da_tree_stock_far", "da_shrub_wood_far", false), b_patch_far("da_tree_patch_far", "da_shrub_wood_far", false);
+        static CBlender_da_shrub b_wood_far("da_shrub_wood_far", "da_shrub_wood_far", false);
         g.s_draw[drWoodFar].create(&b_wood_far, "r2" DELIMITER "da_shrub_wood_far");
-        g.s_draw[drStockFar].create(&b_stock_far, "r2" DELIMITER "da_tree_stock_far");
-        g.s_draw[drPatchFar].create(&b_patch_far, "r2" DELIMITER "da_tree_patch_far");
         // The view's GPU cut and its draws' arguments (optional: without them the CPU's cut stands).
         static CBlender_da_shrub_compute b_cut("da_tree_cut"), b_cut_args("da_tree_cut_args");
         g.s_cut.create(&b_cut, "r2" DELIMITER "da_tree_cut");
@@ -2080,8 +2036,7 @@ bool create_shaders(bool trees)
 
 bool trees_ready()
 {
-    return ready(g.s_draw[drStock32]) && ready(g.s_draw[drPatch]) && ready(g.s_shadow[drStock32]) && ready(g.s_shadow[drPatch]) &&
-        ready(g.s_draw[drWoodFar]) && ready(g.s_draw[drStockFar]) && ready(g.s_draw[drPatchFar]);
+    return ready(g.s_draw[drWoodFar]);
 }
 
 // The static geometry: per vertex class one chunk of 64 elements as an index list (values element x V + local); the
@@ -2126,7 +2081,7 @@ bool create_geometry()
             for (const u16 i : one)
                 indices.push_back(u16(e * 8 * kSprayLeaves + i));
     }
-    // The trees' near tubes (a trunk's silhouette at arm's length) and their stock triangles (and a far leaf's triangle).
+    // The trees' near tubes (a trunk's silhouette at arm's length) and a far leaf's triangle.
     add_tube(vcTube16, 16);
     add_tube(vcTube32, 32);
     add_class(vcTri, 3, {0, 1, 2});
@@ -2341,8 +2296,7 @@ void cut_dispatch(CBackend& cmd, u32 phase)
         if (SUCCEEDED(ctx->Map(g.cut_staging, 0, D3D11_MAP_READ, 0, &m)))
         {
             static constexpr pcstr names[drCount] = {"wood", "leaf 8", "leaf 4", "leaf cut", "bloom", "cluster", "blob", "spray",
-                "spray cut", "spray 4", "wood 8", "needle 2", "wood 16", "stock 32", "stock 16", "stock 8", "patch", "wood far",
-                "stock far", "patch far"};
+                "spray cut", "spray 4", "wood 8", "needle 2", "wood 16", "wood 32", "wood far"};
             const u32* took = static_cast<const u32*>(m.pData);
             for (u32 q = 0; q < kCutPhases; ++q)
             {

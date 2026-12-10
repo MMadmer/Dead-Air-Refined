@@ -29,18 +29,17 @@ uniform float4	da_tree_cut_planes[6];			// the view's frustum (world): out where
 uniform float4	da_tree_cut_reg[SHRUB_DRAWS];	// a draw's list: x its first word, y its room
 
 // The classes (da_veg_internal.h CutClass): a tree's leaves - near, quads, far by their own distance (y, z: the hulls'
-// and the quads' ends, metres; w: the clusters' share of the hashes, the tree's) -, its grafted wood and its stock tubes -
-// four draws by the sides their silhouette needs (y: the bark's scale) -, its stock patches (a draw near, one far), its
-// clusters and blobs (one draw; y: the draw's kind).
+// and the quads' ends, metres; w: the clusters' share of the hashes, the tree's) -, its branches and its trunk with its
+// main limbs - four draws by the sides their silhouette needs (y: the bark's scale) -, its clusters and blobs (one draw;
+// y: the draw's kind).
 #define CUT_LEAF	0u
 #define CUT_WOOD	1u
-#define CUT_STOCK	2u
-#define CUT_PATCH	3u
-#define CUT_MASS	4u
+#define CUT_TRUNK	2u
+#define CUT_MASS	3u
 // The shrubs' (the cut's last phase): the draw the CPU chose for the element (its tier by the bush's distance), the cut
 // only leaving out what the vertex shaders would throw away - out of the view by its own bent place, behind the depth drawn
 // so far, the wood's wire rule. y: what it is (CUT_K_*).
-#define CUT_KEEP	5u
+#define CUT_KEEP	4u
 #define CUT_K_LEAF	0u
 #define CUT_K_BLOOM	1u
 #define CUT_K_WOOD	2u
@@ -103,7 +102,7 @@ void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
 			s = f16tof32(E.w.w & 0xFFFFu);
 			hash = (float(E.w.w >> 24) + 0.5f) / 256.0f;
 		}
-		else if (cls == CUT_WOOD || cls == CUT_KEEP)
+		else if (cls == CUT_WOOD || cls == CUT_TRUNK || cls == CUT_KEEP)
 		{
 			const float3 dir = shrub_oct(E.w.x);
 			const float2 lr = shrub_h2(E.w.y), rs = shrub_h2(E.w.z);
@@ -114,7 +113,7 @@ void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
 			s = rs.y + 0.5f * lr.x;
 			hash = float(E.w.w >> 16) / 65536.0f;
 		}
-		else if (cls == CUT_MASS)
+		else
 		{
 			// A cluster's or a blob's quad turned to the eye (da_shrub_cluster_vs.h): its corner reaches its radius times the
 			// square root of two (a needle brush's a tenth more), grown by the floor's keep; a cluster bends with its shoot.
@@ -125,29 +124,11 @@ void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
 			s = kind == SHRUB_K_BLOB ? f16tof32(E.w.w & 0xFFFFu) : f16tof32(E.w.z & 0xFFFFu);
 			hash = shrub_elem_hash(E, kind);
 		}
-		else if (cls == CUT_STOCK)
-		{
-			const uint sa = (I.aux0 + E.w.x) * SHRUB_AUX_SLOT, sb = (I.aux0 + E.w.y) * SHRUB_AUX_SLOT;
-			const float3 ca = asfloat(da_shrub_aux.Load3(sa)), cb = asfloat(da_shrub_aux.Load3(sb));
-			r_max = r_mean = max(asfloat(da_shrub_aux.Load(sa + 24u)), asfloat(da_shrub_aux.Load(sb + 24u)));
-			c = 0.5f * (ca + cb);
-			reach = 0.5f * length(cb - ca) + 1.6f * r_max;
-			hash = float(E.w.z >> 16) / 65536.0f;
-		}
-		else
-		{
-			const float3 a = asfloat(da_shrub_aux.Load3((I.aux0 + E.w.x) * SHRUB_AUX_SLOT));
-			const float3 b = asfloat(da_shrub_aux.Load3((I.aux0 + E.w.y) * SHRUB_AUX_SLOT));
-			const float3 e = asfloat(da_shrub_aux.Load3((I.aux0 + E.w.z) * SHRUB_AUX_SLOT));
-			c = (a + b + e) * (1.0f / 3.0f);
-			reach = sqrt(max(max(dot(a - c, a - c), dot(b - c, b - c)), dot(e - c, e - c))) + 0.01f;
-			hash = float(E.w.w >> 16) / 65536.0f;
-		}
-		// Bent as its vertices are (its chain's record; the stock wood the trunk's sway alone), then in the view or not
+		// Bent as its vertices are (its chain's record; a rigid chunk the trunk's sway alone), then in the view or not
 		// with all its reach.
 		const float3 w_rest = shrub_world(I, c);
 		float3 w = w_rest;
-		[branch] if ((cls <= CUT_WOOD || cls == CUT_MASS || cls == CUT_KEEP) && (C.z & SHRUB_CHUNK_RIGID) == 0u)
+		[branch] if ((C.z & SHRUB_CHUNK_RIGID) == 0u)
 		{
 			float3 n = float3(0.0f, 1.0f, 0.0f), t = float3(1.0f, 0.0f, 0.0f);
 			shrub_bend(w, n, t, shrub_chunk_slot(C, local), E.axis, s, I, false);
@@ -193,15 +174,14 @@ void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
 			{
 				fade = cut_fade(hash, float((C.z >> 8) & 0xFFu) / 255.0f, float((C.z >> 16) & 0xFFu) / 255.0f);
 				// The wire rule (the vertex shaders'): a segment under a quarter of the pixel there stands nowhere.
-				const bool wire = cls != CUT_PATCH && r_mean * I.scale < 0.25f * px;
+				const bool wire = r_mean * I.scale < 0.25f * px;
 				// The far wood where the bark's tile is under four pixels (a zoned species' hem its pixel shader's too);
-				// else the sides the silhouette needs at half a pixel of error (32 from a 26 px radius, 16 from 6.6, 8
-				// from 2.6, five under it, the far wood under one and a half) - the route's draws hold a group's cap.
+				// else the sides the silhouette needs at half a pixel of error (32 from a 26 px radius - the trunk's -,
+				// 16 from 6.6, 8 from 2.6, five under it, the far wood under one and a half) - the route's draws hold a
+				// group's cap.
 				const bool far_bark = 0.06f * max(asfloat(R.y), 0.25f) < 4.0f * px;
 				const float rp = r_max * I.scale / px_sides;
-				if (cls == CUT_PATCH)
-					pick = far_bark ? 1u : 0u;
-				else if (cls == CUT_STOCK)
+				if (cls == CUT_TRUNK)
 					pick = far_bark || rp < 1.5f ? 3u : (rp >= 26.0f ? 0u : (rp >= 6.57f ? 1u : 2u));
 				else
 					pick = far_bark || rp < 1.5f ? 3u : (rp >= 6.57f ? 0u : (rp >= 2.62f ? 1u : 2u));

@@ -1,0 +1,51 @@
+{
+ "species": "rob_pse",
+ "preset": "Locust",
+ "twig": "HoneyLocustTwig",
+ "params": {
+  "simulation_flushes": 1,
+  "add_regenerate": 0.0,
+  "drop_stick_around": 0.2,
+  "turn_random": 0.25,
+  "twig_longevity": 2,
+  "add_fork": 0.4,
+  "twig_density": 0.5,
+  "add_angle": 0.6,
+  "favor_end": 0.4
+ },
+ "variants": [
+  {
+   "name": "rob_pse_y1",
+   "height": 7,
+   "max_years": 80,
+   "seed": 1,
+   "params": {}
+  },
+  {
+   "name": "rob_pse_m1",
+   "height": 12,
+   "max_years": 160,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.4,
+    "surround_enabled": true,
+    "surround_density": 0.2,
+    "surround_distance": 7.0,
+    "twig_density": 0.7
+   }
+  },
+  {
+   "name": "rob_pse_t1",
+   "height": 19,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.8,
+    "surround_enabled": true,
+    "surround_density": 0.3,
+    "surround_distance": 6.0,
+    "twig_density": 0.7
+   }
+  }
+ ]
+}

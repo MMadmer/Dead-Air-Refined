@@ -406,6 +406,8 @@ void CObjectSpace::Load(IReader* F,
     ZoneScoped;
 
     static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
+    m_serialize = serialize_callback;
+    m_deserialize = deserialize_callback;
     // crc over the WHOLE file, captured before the cursor moves
     const u32 base_crc = use_cache ? (knownSourceCrc ? knownSourceCrc : crc32(F->pointer(), F->length())) : 0;
 
@@ -566,6 +568,60 @@ void CObjectSpace::Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H,
     }
 
     m_BoundingVolume.set(H.aabb);
+}
+
+void CObjectSpace::Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>& add_verts,
+    const xr_vector<CDB::TRI>& add_tris, u32 hash)
+{
+    ZoneScoped;
+
+    static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
+    static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
+    const u32 nv = u32(Static.get_verts_count()), nt = u32(Static.get_tris_count());
+    xr_vector<Fvector> verts;
+    verts.reserve(size_t(nv) + add_verts.size());
+    verts.assign(Static.get_verts(), Static.get_verts() + nv);
+    verts.insert(verts.end(), add_verts.begin(), add_verts.end());
+    xr_vector<CDB::TRI> tris;
+    tris.reserve(size_t(nt) + add_tris.size());
+    auto gone = removed.begin();
+    for (u32 i = 0; i < nt; ++i)
+    {
+        if (gone != removed.end() && *gone == i)
+        {
+            ++gone;
+            continue;
+        }
+        tris.push_back(Static.get_tris()[i]);
+    }
+    for (CDB::TRI t : add_tris)
+    {
+        for (u32& v : t.verts)
+            v += nv;
+        tris.push_back(t);
+    }
+    for (const Fvector& v : add_verts)
+        m_BoundingVolume.modify(v);
+
+    string_path file_name;
+    strconcat(file_name, "cdb_cache" DELIMITER, FS.get_path("$level$")->m_Add, "objspace_edit.bin");
+    FS.update_path(file_name, "$app_data_root$", file_name);
+    const u32 crc = use_cache ? Static.get_model_crc32() ^ hash : 0;
+    Static.clear();
+    Static.set_model_crc32(crc);
+    if (use_cache && FS.exist(file_name) && Static.deserialize(file_name, skip_crc32_check, m_deserialize))
+    {
+#ifndef MASTER_GOLD
+        Msg("* Loaded the changed ObjectSpace from its cache (%s)", file_name);
+#endif
+        return;
+    }
+    // (The triangles carry the game's material indices already: no build callback.)
+    Static.clear();
+    Static.set_model_crc32(crc);
+    Static.build(verts.data(), u32(verts.size()), tris.data(), u32(tris.size()));
+    if (use_cache)
+        Static.serialize(file_name, m_serialize);
 }
 
 //----------------------------------------------------------------------

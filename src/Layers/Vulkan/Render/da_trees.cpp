@@ -4,10 +4,10 @@
 // The upgraded level trees (docs/dead-air/TREES.md): the trees' population of the vegetation core (da_veg.cpp).
 //
 // Level load: the species, communities, kinds and policy of dead_air_x64_trees.ltx; every stock tree the core's census
-// keyed (an FLOD of tree parts) whose kind the data names a TREE or a YOUNG tree with a readable skeleton
-// (gamedata/meshes/da/trees/<skel>.dtsk) becomes a placement on its exact stock transform, its species the kind's or
-// one of its community's; one template per kind, species and tilt bucket is grown on the task pool by
-// generate_on_skeleton (or read back from the disk cache), packed into the trees' element, axis and aux buffers; the
+// keyed (an FLOD of tree parts) whose kind the data names a TREE or a YOUNG tree becomes a placement on its exact stock
+// transform, its species the kind's or one of its community's; one template per kind and species - the species' grown
+// tree (gamedata/meshes/da/trees/<model>.dtgr) of the stock model's height, fitted to its trunk - is made on the task
+// pool by generate_grown (or read back from the disk cache), packed into the trees' element, axis and aux buffers; the
 // stock FLOD leaves its hierarchy whole, its parts staying alive as wind roots and ray tracing stand-ins. Per frame a tree
 // in the view takes its tiers by the on-screen size of its species' leaf - hulls, quads, spray cards, clusters, blobs,
 // then its own stock billboard from the module's atlas -, each sun cascade its own tier, the rain map its crown, the
@@ -27,7 +27,10 @@
 #include "FLOD.h"
 #include "xrRender_console.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/IGame_Level.h"
 #include "xrEngine/Environment.h"
+#include "xrCDB/xr_area.h"
+#include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrCommon/xr_unordered_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -52,10 +55,12 @@ using namespace da_veg;
 
 constexpr u32 kCommunities = 24;
 // The generator's version in the disk cache's names: a template another one grew is grown again.
-constexpr u32 kGenVer = 37;
+constexpr u32 kGenVer = 40;
 // The trees' leaf elements over a level's templates at most (with their wood and far tiers some 400 MB of buffers),
 // shared out among them.
 constexpr double kLeafBudget = 9.0e6;
+// A grown tree fitted to a stock model of another height: scaled by their heights' ratio within these.
+constexpr float kFitScale[2] = {0.6f, 1.4f};
 // The billboards' atlas: its width and its cell (px), the cell halved when the level's templates do not fit 4096 lines.
 constexpr u32 kBbWidth = 4096, kBbCell = 128;
 // The atlas pair's names (the facet shader's s_base and s_hemi) and the bake's foliage atlas's (its s_tree_mtl).
@@ -65,7 +70,7 @@ constexpr pcstr kBbAlbedo = "$user$da_tree_bb", kBbNormal = "$user$da_tree_bb_nm
 enum TreeClass : u8
 {
     tcNone,
-    tcTree,  // a stock tree on its skeleton
+    tcTree,  // a standing tree: a grown tree of its species
     tcYoung, // an oversize bush model grown as a young tree
     tcStock, // stays stock
     tcCount
@@ -95,13 +100,17 @@ u32 class_bits(pcstr v)
 }
 
 // A stock model the data names: its class, its look (dead, the Red Forest's red, a conifer, a sapling), its species or
-// community, its skeleton.
+// community, its height (m) and its trunk's centre line from the root up with the trunk's radius at each point (model
+// space): the grown tree that stands for it is its species' model of the nearest height, fitted to them (da_shrub
+// fit_grown); the stock trunk's collision is found along that line.
 struct Kind
 {
     TreeClass cls{tcNone};
     bool dead{}, red{}, conifer{}, sapling{};
     s32 species{-1}, community{-1};
-    shared_str skel;
+    float h{};
+    xr_vector<da_shrub::V3> trunk;
+    xr_vector<float> trunk_r;
 };
 
 struct Data
@@ -109,13 +118,13 @@ struct Data
     bool file{};
     Species species[kTreeSpecies];
     u64 species_hash[kTreeSpecies]{}; // its section's text (the disk cache's key)
+    xr_vector<shared_str> models[kTreeSpecies]; // its grown trees (`models`), of several heights
     Community communities[kCommunities];
     xr_unordered_map<u64, Kind> kinds;
     std::unordered_multimap<u64, FamilyRow> families;
-    // [tree_policy]: the tilt over which the grafted growth takes its tilt bucket's vertical, the smallest scale, the
-    // species templates of one kind on a level at most; a tree's youth by its height (young_h0: a sapling up to it,
-    // young_h1: grown from it), the days a sapling's spring leads the old trees' by.
-    float max_tilt_graft{15.f}, min_scale{0.05f}, young_lead{8.f};
+    // [tree_policy]: the smallest scale, the species templates of one kind on a level at most; a tree's youth by its
+    // height (young_h0: a sapling up to it, young_h1: grown from it), the days a sapling's spring leads the old trees' by.
+    float min_scale{0.05f}, young_lead{8.f};
     float young_h[2]{4.f, 10.f};
     u32 kinds_per_level_species{3};
     s8 red_comm{-1};
@@ -166,6 +175,13 @@ void data_reload()
         parse_species(s, g_data.species[i], &class_bits);
         pcstr id = da_ini_value(s, "name");
         g_data.species[i].name = id ? skip_space(id) : name;
+        if (pcstr m = da_ini_value(s, "models"))
+        {
+            string256 item;
+            for (u32 k = 0, n = _GetItemCount(m); k < n; ++k)
+                if (pcstr v = skip_space(_GetItem(m, k, item)); *v)
+                    g_data.models[i].emplace_back(v);
+        }
         u64 h = kFnvOffset;
         for (const CInifile::Item& item : s.Data)
         {
@@ -217,7 +233,6 @@ void data_reload()
     if (ini.section_exist("tree_policy"))
     {
         const CInifile::Sect& s = ini.r_section("tree_policy");
-        read_float(s, "max_tilt_graft", g_data.max_tilt_graft);
         read_float(s, "min_scale", g_data.min_scale);
         read_float(s, "young_lead", g_data.young_lead);
         g_data.young_lead = std::clamp(g_data.young_lead, 0.f, 60.f);
@@ -230,7 +245,7 @@ void data_reload()
         if (pcstr v = da_ini_value(s, "red_community"))
             g_data.red_comm = s8(community_by_name(skip_space(v)));
     }
-    // The stock models: "<kind key> = CLASS[, dead][, red][, conifer][, sapling][, species=<id>|community=<name>][, skel=<file>]".
+    // The stock models: "<kind key> = CLASS[, dead][, red][, conifer][, sapling][, species=<id>|community=<name>][, h=<m>]".
     if (ini.section_exist("tree_kinds"))
         for (const CInifile::Item& item : ini.r_section("tree_kinds").Data)
         {
@@ -259,10 +274,44 @@ void data_reload()
                     k.species = species_by_name(skip_space(f + 8));
                 else if (!_strnicmp(f, "community=", 10))
                     k.community = community_by_name(skip_space(f + 10));
-                else if (!_strnicmp(f, "skel=", 5))
-                    k.skel = skip_space(f + 5);
+                else if (!_strnicmp(f, "h=", 2))
+                    k.h = float(atof(f + 2));
             }
             g_data.kinds[u64(strtoull(item.first.c_str(), nullptr, 16))] = k;
+        }
+    // Their trunks' centre lines: "<kind key> = x y z r, x y z r, ..." from the root up.
+    if (ini.section_exist("tree_trunks"))
+        for (const CInifile::Item& item : ini.r_section("tree_trunks").Data)
+        {
+            if (!item.first.c_str() || !item.second.c_str())
+                continue;
+            const auto it = g_data.kinds.find(u64(strtoull(item.first.c_str(), nullptr, 16)));
+            if (it == g_data.kinds.end())
+                continue;
+            float v[4];
+            u32 k = 0;
+            for (pcstr c = item.second.c_str(); *c;)
+            {
+                char* end = nullptr;
+                const float f = std::strtof(c, &end);
+                if (end == c)
+                {
+                    ++c;
+                    continue;
+                }
+                c = end;
+                v[k++] = f;
+                if (k == 4)
+                {
+                    // (A line that sinks is no trunk's: its points climb.)
+                    if (it->second.trunk.empty() || v[1] > it->second.trunk.back().y)
+                    {
+                        it->second.trunk.push_back(da_shrub::v3(v[0], v[1], v[2]));
+                        it->second.trunk_r.push_back(v[3]);
+                    }
+                    k = 0;
+                }
+            }
         }
     if (ini.section_exist("tree_families"))
         parse_families(ini.r_section("tree_families"), g_data.families);
@@ -275,15 +324,12 @@ void data_reload()
         u32(g_data.kinds.size()), u32(g_data.families.size()));
 }
 
-// A kind's skeleton, read once a level.
-struct Skel
+// A species' grown tree (.dtgr), read once a level.
+struct Grown
 {
     bool tried{}, ok{};
-    da_shrub::Skeleton S;
-    u64 hash{};
-    // A grown tree's file (.dtgr): its skeleton above, its grown wood and leaves here (da_shrub_gen.h generate_grown).
-    bool grown{};
     da_shrub::GrownWood G;
+    u64 hash{};
 };
 
 // The columns of preset 0..4 (minimum..extreme): where each foliage tier ends by its species' leaf on the screen (the
@@ -313,15 +359,12 @@ constexpr PresetColumns kPresets[5] = {{40.f, 14.f, 4.f, 2.f, 110.f, 3.f, 8.f, 7
 constexpr float kBbTreeHeight = 20.f;
 // The trees nearer than this (m) take the GPU cut's first phase: in a stand the crowns of the first rows hide the rest.
 constexpr float kCutNearPhase = 40.f;
-// The stock wood's morphs. A ring level's switch moved a trunk's silhouette at once (level 1 drops the spline's rings
-// between bends of 12 degrees: a bent pine's trunk turned from a curve into kinks at eight metres), so over the last
-// kRingBand of its range a level's dropped rings move onto the coarser level's tube. The patches' tessellation lifts
-// its points by up to 4 cm (the stock's facets rounded): it eases in from kTessFar to kTessNear of the trunk's lower
-// part, the stock's own facets at kTessFar (an angular trunk turned smooth at once at 2.5 m).
-constexpr float kRingBand = 0.3f, kTessNear = 1.75f, kTessFar = 3.5f;
+// A wood group's draws by the sides its silhouette needs (r3\da_tree_cut.cs takes the same caps): the trunk and the
+// main limbs up to thirty-two sides, the twigs eight at the most, the shoots five; the far wood past them.
+constexpr Draw kWoodDraws[3][4] = {{drWood32, drWood16, drWood8, drWoodFar}, {drWood8, drWood8, drWood, drWoodFar},
+    {drWood, drWood, drWood, drWoodFar}};
 
-// A stock tree's placement: its FLOD, its exact transform, its wind root, its light, its kind, skeleton and tilt bucket,
-// its species.
+// A stock tree's placement: its FLOD, its exact transform, its wind root, its light, its kind, its species.
 struct Placement
 {
     u32 candidate{};
@@ -329,18 +372,84 @@ struct Placement
     dxRender_Visual* flod{};
     u64 kind{};
     const Kind* k{};
-    Skel* skel{};
     const FTreeVisual* wind{};
     Fmatrix xf{};
     float hemi{1.f}, sun{1.f};
     float top{};
-    u32 bucket{};
-    da_shrub::V3 up{0.f, 1.f, 0.f};
     s32 species{-1};
     bool dead{}, red{};
     float youth{};
     u32 tmpl{~0u};
 };
+
+// The collision of a grown tree, model space: its trunk and its thickest limbs as chains of rings (x y z r), a ring where
+// the line has gone a few radii on, each chain ending where the wood thins below its floor. The stock tree's own
+// triangles give way to it in the level's collision (Trees::collide).
+struct Hull
+{
+    xr_vector<Fvector4> rings;
+    xr_vector<u32> chains; // the first ring of each chain, then the end
+};
+// The floors (m): a trunk's wood collides down to 3 cm, a limb's from 5 cm; at most kHullLimbs limbs a tree, the
+// largest by their wood's volume.
+constexpr float kHullTrunkR = 0.03f, kHullLimbR = 0.05f;
+constexpr u32 kHullLimbs = 16;
+
+void make_hull(const da_shrub::GrownWood& W, Hull& out)
+{
+    out = Hull{};
+    struct Chain
+    {
+        u32 axis, n;
+        float volume;
+        bool root;
+    };
+    xr_vector<Chain> chains;
+    for (u32 a = 0; a < W.axes.size(); ++a)
+    {
+        const da_shrub::GrownAxis& A = W.axes[a];
+        const bool root = A.parent < 0;
+        const float floor = root ? kHullTrunkR : kHullLimbR;
+        const da_shrub::GrownPoint* q = &W.points[A.first_point];
+        u32 n = 0;
+        float volume = 0.f;
+        while (n < A.n_points && q[n].r >= floor)
+        {
+            if (n)
+            {
+                const da_shrub::V3 d = q[n].p - q[n - 1].p;
+                volume += q[n].r * q[n].r * std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            }
+            ++n;
+        }
+        if (n >= 2)
+            chains.push_back({a, n, volume, root});
+    }
+    std::stable_sort(chains.begin(), chains.end(), [](const Chain& a, const Chain& b) {
+        return a.root != b.root ? a.root : a.volume > b.volume;
+    });
+    u32 limbs = 0;
+    for (const Chain& c : chains)
+    {
+        if (!c.root && limbs++ >= kHullLimbs)
+            break;
+        const da_shrub::GrownPoint* q = &W.points[W.axes[c.axis].first_point];
+        out.chains.push_back(u32(out.rings.size()));
+        out.rings.push_back(Fvector4{q[0].p.x, q[0].p.y, q[0].p.z, q[0].r});
+        float run = 0.f;
+        for (u32 k = 1; k < c.n; ++k)
+        {
+            const da_shrub::V3 d = q[k].p - q[k - 1].p;
+            run += std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+            if (run >= std::clamp(2.5f * out.rings.back().w, 0.3f, 1.5f) || k + 1 == c.n)
+            {
+                out.rings.push_back(Fvector4{q[k].p.x, q[k].p.y, q[k].p.z, q[k].r});
+                run = 0.f;
+            }
+        }
+    }
+    out.chains.push_back(u32(out.rings.size()));
+}
 
 // A view of a template's billboard: its facet's rect in the module's atlas (its cell inset by the gutter), the stock cell
 // its facet had in the level's atlas (uv rects u0 v0 u1 v1), the facet's quad in the template's model space (the stock
@@ -418,10 +527,9 @@ Fvector2 trunk_push(const Fvector4& s, const Fvector4& wave, const Fvector4& win
 // ======================================================================================================
 // Templates
 // ======================================================================================================
-// One generated tree into the trees' element, axis and aux buffers (the wide layout, r3\da_shrub_common.h): the axes
-// (the stock ones fixed); the stock rings (two aux slots each) and the patch vertices (one); the grafted wood ordered
-// by level; the stock tubes by their level of detail; the patches; the leaves and the spray cards by importance; the
-// blooms from the top; the clusters by importance; the blobs by area. The element words reference the aux slots from
+// One generated tree into the trees' element, axis and aux buffers (the wide layout, r3\da_shrub_common.h): the axes;
+// the junction records (two aux slots each); the wood ordered by group; the leaves and the spray cards by importance;
+// the blooms from the top; the clusters by importance; the blobs by area. The element words reference the aux slots from
 // the template's first (the record's aux0), the axes from its first (axis0): the arrays are position-free (the disk
 // cache keeps them as they are).
 void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems, xr_vector<u32>& axes, xr_vector<u32>& aux, u32 salt)
@@ -431,59 +539,20 @@ void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems
     {
         const Axis& a = T.axes[i];
         const u32 parent = a.parent < 0 ? 0xFFFFFFu : u32(a.parent);
-        const u32 level = std::min(a.level, 63u) | (a.fixed ? kAxisFixed : 0u);
+        const u32 level = std::min(a.level, 63u);
         put(axes, a.base, parent | (level << 24), oct(a.dir), h2(a.length, a.attach), h2(a.flex, a.freq),
             f16(a.r_base) | ((hash32(i * 2654435761u + salt) >> 16) << 16));
     }
-    // Aux (r3\da_shrub_wood_vs.h, da_tree_stock_vs.h, da_tree_patch_vs.h), from the template's first slot: a header (where
-    // the parts start: the patch vertices and their count, their sidecar, the rings; the junction table and its length,
-    // the junction records and their count), the grafted axes' junction table (u16 an axis: its record + 1, 0 none), the
-    // junction records, the stock rings (two slots each), the patch vertices (one), the caps' copies (one), the patch
-    // vertices' sidecar (a word each) and second sidecar (two words each).
+    // Aux (r3\da_shrub_wood_vs.h), from the template's first slot: a header (the junction table and its length, the
+    // junction records and their count), the axes' junction table (u16 an axis: its record + 1, 0 none), the junction
+    // records.
     const auto aux_put = [&aux](std::initializer_list<u32> words) { aux.insert(aux.end(), words); };
     const size_t aux_at = aux.size();
     const auto aux_slot = [&aux, aux_at] { return u32((aux.size() - aux_at) / 8); };
-    // The sky a stock segment sees (the generator's per segment): by its first ring.
-    xr_vector<float> ring_vis(T.rings.size(), 0.6f);
-    for (const Segment& sg : T.segments)
-        if (T.axes[sg.axis].fixed)
-            for (u32 k = T.axes[sg.axis].first_ring; k < T.axes[sg.axis].first_ring + T.axes[sg.axis].n_rings; ++k)
-                if (std::abs(T.rings[k].s - sg.s0) < 1e-4f)
-                {
-                    ring_vis[k] = sg.vis;
-                    break;
-                }
-    // An axis's frame at an arclength as its tube draws it - a stock axis's by its rings (the centre, the tangent, the
-    // profile's reference normal: the turn's zero, the mean radius), a grafted one's by its segment there (the wood's
-    // reference: its base direction across the segment) -, its sky, its level byte (the wood's outputs' level: a stock
-    // axis's 0, 0x80 on a dead stretch) and the segment there (its first and last ring's radii and arclengths: the tiles
-    // round it step between them; a stock axis's first ring's index, ~0u a grafted axis).
-    const auto frame_at = [&](const Axis& ax, float s, V3& c, V3& t, V3& n, float& r, float& vis, u32& lvl, float (&seg)[4], u32& ring) {
-        if (ax.fixed)
-        {
-            if (!ax.n_rings || ax.first_ring + ax.n_rings > T.rings.size())
-                return false;
-            u32 k = ax.first_ring;
-            const u32 last = ax.first_ring + ax.n_rings - 1;
-            while (k < last && T.rings[k + 1].s <= s)
-                ++k;
-            const Ring& A = T.rings[k];
-            const Ring& B = T.rings[std::min(k + 1, last)];
-            const float u = B.s > A.s ? std::clamp((s - A.s) / (B.s - A.s), 0.f, 1.f) : 0.f;
-            c = A.c + (B.c - A.c) * u;
-            t = normalize(A.t + (B.t - A.t) * u, A.t);
-            n = A.n + (B.n - A.n) * u;
-            n = normalize(n - t * dot(n, t), normalize(cross(t, std::abs(t.y) < 0.9f ? v3(0.f, 1.f, 0.f) : v3(1.f, 0.f, 0.f))));
-            r = A.r0 + (B.r0 - A.r0) * u;
-            vis = ring_vis[k];
-            lvl = s >= ax.dead_from ? 0x80u : 0u;
-            seg[0] = A.r0;
-            seg[1] = B.r0;
-            seg[2] = A.s;
-            seg[3] = B.s;
-            ring = k;
-            return true;
-        }
+    // An axis's frame at an arclength as its tube draws it - its segment's there (the wood's reference: its base
+    // direction across the segment) -, its sky, its level byte and the segment (its first and last ring's radii and
+    // arclengths: the tiles round it step between them).
+    const auto frame_at = [&](const Axis& ax, float s, V3& c, V3& t, V3& n, float& r, float& vis, u32& lvl, float (&seg)[4]) {
         if (!ax.segs || ax.first_seg + ax.segs > T.segments.size())
             return false;
         u32 g = ax.first_seg;
@@ -503,86 +572,47 @@ void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems
         seg[1] = S.rb;
         seg[2] = S.s0;
         seg[3] = S.s0 + len;
-        ring = ~0u;
         return true;
     };
-    // The junctions: where a stock limb or a thick grafted branch (8 mm and more, the first two levels) leaves its parent,
-    // the parent's frame at the attach - its axis's point and tangent, the child's way out across it (the zero of the
-    // child's turn round the parent: the child's own reach stays within half a turn of it), the parent's mean radius (its
-    // bark's tiles round it) and its profile's toward the child (its surface there: the blend starts on it), its
-    // arclength there, the turn of the way out in the parent's own bark, its sky and level byte; then the parent's segment
-    // there (its rings' radii and arclengths from the attach: the parent's tiles round it step along it as its tube's
-    // do). The blend's length is the shaders' (80 % of the child's radius, 1.2 .. 25 cm). Near the parent the child's tube
-    // wears the parent's bark (the pixel shader: the child's place against the junction's frame, its turn round the
-    // parent and its weight per pixel), light and zone: no seam where the two meet. A stock limb whose foot the patches
-    // wrap (more than six sixteenths of a ring within reach) has its junction in the patch's border; a child leaving
-    // its parent where a patch covers the parent toward it (its sixteenth or the next ones) has none - the patch shows
-    // its own bark round it. Two slots a record.
+    // The junctions: where a branch of 8 mm and more leaves its parent, the parent's frame at the attach - its axis's
+    // point and tangent, the child's way out across it (the zero of the child's turn round the parent: the child's own
+    // reach stays within half a turn of it), the parent's radius (its bark's tiles round it, its surface there: the blend
+    // starts on it), its arclength there, the turn of the way out in the parent's own bark, its sky and level byte; then
+    // the parent's segment there (its rings' radii and arclengths from the attach: the parent's tiles round it step along
+    // it as its tube's do). The blend's length is the shaders' (80 % of the child's radius, 1.2 .. 25 cm). Near the
+    // parent the child's tube wears the parent's bark (the pixel shader: the child's place against the junction's frame,
+    // its turn round the parent and its weight per pixel), light and zone: no seam where the two meet. Two slots a record.
     struct Junction
     {
         V3 c, t, d0;
-        float r{}, r_out{}, s{}, reach{};
+        float r{}, s{}, reach{};
         float seg[4]{};
         u32 tail{};
-        bool stock{};
     };
     xr_vector<Junction> joins;
     xr_vector<u32> join_of(T.axes.size(), ~0u);
     for (u32 i = 0; i < T.axes.size() && joins.size() < 0xFFFFu; ++i)
     {
         const Axis& a = T.axes[i];
-        if (a.parent < 0 || u32(a.parent) >= T.axes.size() || u32(a.parent) == i || a.r_base < 0.008f || (!a.fixed && a.level > 2))
+        if (a.parent < 0 || u32(a.parent) >= T.axes.size() || u32(a.parent) == i || a.r_base < 0.008f)
             continue;
         V3 c, t, n;
         float r = 0.f, vis = 0.6f, seg[4]{};
-        u32 lvl = 0, ring = ~0u;
-        if (!frame_at(T.axes[a.parent], a.attach, c, t, n, r, vis, lvl, seg, ring) || r < 0.015f || length(a.base - c) > r + 2.f * a.r_base + 0.05f)
+        u32 lvl = 0;
+        if (!frame_at(T.axes[a.parent], a.attach, c, t, n, r, vis, lvl, seg) || r < 0.015f || length(a.base - c) > r + 2.f * a.r_base + 0.05f)
             continue;
         Junction J;
         std::copy(std::begin(seg), std::end(seg), J.seg);
-        J.stock = ring != ~0u;
         J.reach = 2.f * (r + std::clamp(0.8f * a.r_base, 0.012f, 0.25f)) + 0.05f;
-        bool wrapped = false;
-        if (a.fixed)
-            for (u32 k = a.first_ring; k < a.first_ring + a.n_rings && k < T.rings.size() && !wrapped; ++k)
-                if (length(T.rings[k].c - c) - T.rings[k].r0 < J.reach)
-                    wrapped = (T.rings[k].cover & da_shrub::kRingHidden) != 0u || std::popcount(T.rings[k].cover & 0xFFFFu) > 6;
         V3 d0 = a.dir - t * dot(a.dir, t);
         if (dot(d0, d0) < 1e-6f)
             d0 = (a.base - c) - t * dot(a.base - c, t);
         J.c = c;
         J.t = t;
         J.d0 = normalize(d0, n);
-        J.r = J.r_out = r;
+        J.r = r;
         J.s = a.attach;
         const float th = std::atan2(dot(J.d0, cross(t, n)), dot(J.d0, n)), turn = th * (1.f / 6.2831853f);
-        // (The parent's patches toward the child: its sixteenth there and the next ones, on the rings either side.)
-        if (ring != ~0u)
-        {
-            const u32 j = u32(std::lround((turn - std::floor(turn)) * 16.f)) & 15u;
-            const u32 last = T.axes[a.parent].first_ring + T.axes[a.parent].n_rings - 1;
-            for (const u32 k : {ring, std::min(ring + 1, last)})
-                for (const u32 q : {(j + 15u) & 15u, j, (j + 1u) & 15u})
-                    wrapped |= (T.rings[k].cover & da_shrub::kRingHidden) != 0u || ((T.rings[k].cover >> q) & 1u) != 0u;
-        }
-        if (wrapped)
-            continue;
-        // (A stock parent's profile toward the child: its rings' harmonics there.)
-        if (const Axis& pa = T.axes[a.parent]; pa.fixed)
-        {
-            u32 k = pa.first_ring;
-            const u32 last = pa.first_ring + pa.n_rings - 1;
-            while (k < last && T.rings[k + 1].s <= a.attach)
-                ++k;
-            const Ring& A = T.rings[k];
-            const Ring& B = T.rings[std::min(k + 1, last)];
-            const float u = B.s > A.s ? std::clamp((a.attach - A.s) / (B.s - A.s), 0.f, 1.f) : 0.f;
-            float f[6];
-            for (u32 h = 0; h < 6; ++h)
-                f[h] = A.f[h] + (B.f[h] - A.f[h]) * u;
-            J.r_out = r * std::max(1.f + f[0] * std::cos(th) + f[1] * std::sin(th) + f[2] * std::cos(2.f * th) + f[3] * std::sin(2.f * th) +
-                f[4] * std::cos(3.f * th) + f[5] * std::sin(3.f * th), 0.5f);
-        }
         J.tail = (u32(std::lround((turn - std::floor(turn)) * 65536.f)) & 0xFFFFu) | (u8f(vis) << 16) | (lvl << 24);
         join_of[i] = u32(joins.size());
         joins.push_back(J);
@@ -596,298 +626,31 @@ void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems
     };
     u32 jtab_len = 0;
     for (u32 i = 0; i < T.axes.size(); ++i)
-        if (join_of[i] != ~0u && !T.axes[i].fixed)
+        if (join_of[i] != ~0u)
             jtab_len = i + 1;
-    const u32 nv = u32(T.patch_verts.size());
     // The header (filled below), the junction table and records.
     aux.resize(aux.size() + 8, 0u);
     const u32 jtab_slot0 = aux_slot();
     for (u32 i = 0; i < jtab_len; i += 2)
     {
-        const auto entry = [&](u32 k) { return k < jtab_len && join_of[k] != ~0u && !T.axes[k].fixed ? join_of[k] + 1u : 0u; };
+        const auto entry = [&](u32 k) { return k < jtab_len && join_of[k] != ~0u ? join_of[k] + 1u : 0u; };
         aux.push_back(entry(i) | (entry(i + 1) << 16));
     }
     aux.resize(aux_at + (aux.size() - aux_at + 7) / 8 * 8, 0u);
     const u32 jrec_slot0 = aux_slot();
-    // (A stock parent's segment's radii in full in words 11 and 12 too: its tube counts its tiles round the full float
-    // radii, and the halves rounded a count apart at about a half in one case of seven hundred.)
     for (const Junction& J : joins)
-        aux_put({std::bit_cast<u32>(J.c.x), std::bit_cast<u32>(J.c.y), std::bit_cast<u32>(J.c.z), oct(J.t), oct(J.d0), h2(J.r, J.r_out),
+        aux_put({std::bit_cast<u32>(J.c.x), std::bit_cast<u32>(J.c.y), std::bit_cast<u32>(J.c.z), oct(J.t), oct(J.d0), h2(J.r, J.r),
             std::bit_cast<u32>(J.s), J.tail, h2(J.seg[0], J.seg[1]), std::bit_cast<u32>(J.seg[2] - J.s), std::bit_cast<u32>(J.seg[3] - J.s),
-            J.stock ? std::bit_cast<u32>(J.seg[0]) : 0u, J.stock ? std::bit_cast<u32>(J.seg[1]) : 0u, 0u, 0u, 0u});
-    // The rings' morph table (the junction records' end, aux header words 6 and 7, tells where it starts): a word a ring -
-    // how many rings back and on its axis's rings kept by level 1 (bits 0..7, 8..15) and by level 2 (16..23, 24..31)
-    // stand round it, 0 back where it is kept itself: a level's tube eases its dropped rings onto the next level's tube
-    // between those two before it switches (r3\da_tree_stock_vs.h).
-    xr_vector<u32> ring_morph(T.rings.size(), 0u);
-    for (const Axis& ax : T.axes)
-    {
-        if (!ax.fixed || !ax.n_rings)
-            continue;
-        const u32 r0 = ax.first_ring, r1 = ax.first_ring + ax.n_rings;
-        for (u32 k = r0; k < r1 && k < ring_morph.size(); ++k)
-        {
-            u32 word = 0;
-            for (u32 l = 1; l < 3; ++l)
-            {
-                if (T.rings[k].lod & (1u << l))
-                    continue;
-                u32 a = k, b = k;
-                while (a > r0 && !(T.rings[a].lod & (1u << l)))
-                    --a;
-                while (b + 1 < r1 && !(T.rings[b].lod & (1u << l)))
-                    ++b;
-                // (A dropped ring always has kept ones round it - the axis's ends are kept -, within 255 for the code.)
-                if ((T.rings[a].lod & (1u << l)) && (T.rings[b].lod & (1u << l)) && k - a <= 255u && b - k <= 255u)
-                    word |= ((k - a) | ((b - k) << 8)) << (16u * (l - 1u));
-            }
-            ring_morph[k] = word;
-        }
-    }
-    aux.insert(aux.end(), ring_morph.begin(), ring_morph.end());
-    aux.resize(aux_at + (aux.size() - aux_at + 7) / 8 * 8, 0u);
-    // The rings, then the patch vertices.
-    const u32 ring_slot0 = aux_slot();
-    for (const Ring& r : T.rings)
-    {
-        aux_put({std::bit_cast<u32>(r.c.x), std::bit_cast<u32>(r.c.y), std::bit_cast<u32>(r.c.z), std::bit_cast<u32>(r.s), oct(r.t),
-            oct(r.n), std::bit_cast<u32>(r.r0), u8f(r.climbable) | ((r.lod & 0xFFu) << 8) | (std::min(r.stock_sides, 0xFFFFu) << 16),
-            std::bit_cast<u32>(r.f[0]), std::bit_cast<u32>(r.f[1]), std::bit_cast<u32>(r.f[2]), std::bit_cast<u32>(r.f[3]),
-            std::bit_cast<u32>(r.f[4]), std::bit_cast<u32>(r.f[5]), u32(r.back), u32(r.back >> 32)});
-        out.stock_r = std::max(out.stock_r, r.r0);
-    }
-    const u32 patch_slot0 = aux_slot();
-    // The patch vertices: the first axis's arclength, the second's turn (0..1) and the first's run (da_shrub_gen.cpp
-    // tree_patch_pairs: the bark by two tubes). A run: the stretch of the axis the place's arclength falls in - the
-    // template's ring before it (16 bits, 0xFFFF none) and its share of the way to the next (16 bits) -, so the patch
-    // takes the very counts of tiles its tube takes round those rings and steps them where the tube does.
-    const auto turn_of = [](float theta) {
-        const float t = theta * (1.f / 6.2831853f);
-        return t - std::floor(t);
-    };
-    const auto run_of = [&T](u32 axis, float s) {
-        if (axis >= T.axes.size() || !T.axes[axis].fixed || T.axes[axis].n_rings < 2)
-            return 0xFFFFu;
-        const Axis& ax = T.axes[axis];
-        u32 k = ax.first_ring;
-        while (k + 2 < ax.first_ring + ax.n_rings && T.rings[k + 1].s <= s)
-            ++k;
-        const float u = std::clamp((s - T.rings[k].s) / std::max(T.rings[k + 1].s - T.rings[k].s, 1e-6f), 0.f, 1.f);
-        return k < 0xFFFFu ? k | (u32(std::lround(u * 65535.f)) << 16) : 0xFFFFu;
-    };
-    for (const PatchVert& v : T.patch_verts)
-        aux_put({std::bit_cast<u32>(v.p.x), std::bit_cast<u32>(v.p.y), std::bit_cast<u32>(v.p.z), oct(v.n), v.axis & 0xFFFFFFu,
-            std::bit_cast<u32>(v.s), std::bit_cast<u32>(v.axis2 != ~0u ? turn_of(v.theta2) : 0.f), run_of(v.axis, v.s)});
-    // The cut ends' caps (the triangles past the bark's: the same in both lists) wear their end grain: each cap - its
-    // triangles joined by their vertices and by their places, a stock cap's uv seams - gets copies of its vertices with
-    // the cross-section's coordinates in place of the bark's (metres from the cap's centroid, square to its axis there:
-    // an oblique cut shows its rings as ellipses), in place of the arclength a pair of halves: its rim gauge (1 on the
-    // cap's open border, 0 inside - a cap is a fan or a pyramid round its inner vertices, so the gauge runs linearly out
-    // to the border along its rays: the bark round the rim and the callus follow the cut's outline, its straight edges
-    // too; -2 on a cap with no inner vertex, which keeps its mean) and its place along its own axis (metres from the
-    // centroid: a break's fibres run along it), and the mean rim radius in the axis word's top byte (4 mm steps); every
-    // copy the cap's own normal (its triangles' by their areas, outward as its vertices' - a stock cap of two faces read
-    // as two lids along their crease); a cap standing off its own plane by more than a fifth of its radius (a gable, a
-    // cone: a break more than a saw's cut) keeps its own normals and is marked by 4 added to its gauge: its faces fold
-    // along their triangles' edges, hidden by the smooth normals, and the rings - cylinders round the pith - kinked into
-    // nested chevrons at every fold, so it shows its torn fibres without rings (drawn by the cross-section alone, they
-    // read as a paper fan).
-    xr_vector<u32> cap_slot(T.patch_verts.size(), ~0u);
-    {
-        const size_t c0 = size_t(T.patch_bark_tris) * 3, c1 = T.patch_tris.size() - T.patch_tris.size() % 3;
-        xr_vector<u32> up(T.patch_verts.size()), place(T.patch_verts.size(), ~0u);
-        std::iota(up.begin(), up.end(), 0u);
-        const auto find = [&up](u32 i) {
-            while (up[i] != i)
-                i = up[i] = up[up[i]];
-            return i;
-        };
-        const auto join = [&](u32 a, u32 b) { up[find(a)] = find(b); };
-        xr_unordered_map<u64, u32> at_place;
-        for (size_t i = c0; i < c1; ++i)
-        {
-            const u32 v = T.patch_tris[i];
-            if (i % 3)
-                join(v, T.patch_tris[i - 1]);
-            const V3 p = T.patch_verts[v].p;
-            const auto q21 = [](float x) { return u64(u32(s32(std::lround(x * 1e3f))) & 0x1FFFFFu); };
-            const auto [it, fresh] = at_place.try_emplace((q21(p.x) << 42) | (q21(p.y) << 21) | q21(p.z), v);
-            place[v] = it->second;
-            if (!fresh)
-                join(v, it->second);
-        }
-        // (The open border: an edge one cap triangle alone has, by the places of its ends.)
-        xr_unordered_map<u64, u32> edge_uses;
-        for (size_t i = c0; i + 2 < c1; i += 3)
-            for (u32 e = 0; e < 3; ++e)
-            {
-                const u32 a = place[T.patch_tris[i + e]], b = place[T.patch_tris[i + (e + 1) % 3]];
-                ++edge_uses[(u64(std::min(a, b)) << 32) | std::max(a, b)];
-            }
-        xr_vector<u8> on_rim(T.patch_verts.size(), 0);
-        for (const auto& [key, uses] : edge_uses)
-            if (uses == 1)
-                on_rim[u32(key >> 32)] = on_rim[u32(key)] = 1;
-        struct Cap
-        {
-            V3 sum{}, nrm{}, vn{};
-            float area{};
-            u32 axis_votes[4]{};
-            u32 axis[4]{~0u, ~0u, ~0u, ~0u};
-            u32 axis_best{~0u};
-            V3 t{}, e1{}, e2{}, c{};
-            float rim_sum{}, rim_max{}, off{};
-            u32 rim_n{}, inner_n{};
-            float rim() const { return rim_n ? rim_sum / float(rim_n) : rim_max; }
-        };
-        xr_unordered_map<u32, Cap> caps;
-        for (size_t i = c0; i + 2 < c1; i += 3)
-        {
-            const PatchVert& a = T.patch_verts[T.patch_tris[i]];
-            const PatchVert& b = T.patch_verts[T.patch_tris[i + 1]];
-            const PatchVert& c = T.patch_verts[T.patch_tris[i + 2]];
-            Cap& K = caps[find(T.patch_tris[i])];
-            const V3 g = cross(b.p - a.p, c.p - a.p);
-            const float ar = 0.5f * length(g);
-            K.sum = K.sum + (a.p + b.p + c.p) * (ar / 3.f);
-            K.nrm = K.nrm + g;
-            K.vn = K.vn + a.n + b.n + c.n;
-            K.area += ar;
-            for (const PatchVert* v : {&a, &b, &c})
-                for (u32 k = 0; k < 4; ++k)
-                    if (K.axis[k] == v->axis || K.axis[k] == ~0u)
-                    {
-                        K.axis[k] = v->axis;
-                        ++K.axis_votes[k];
-                        break;
-                    }
-        }
-        for (auto& [root, K] : caps)
-        {
-            if (K.area < 1e-8f)
-                continue;
-            K.c = K.sum * (1.f / K.area);
-            const V3 n_cap = normalize(K.nrm, v3(0.f, 1.f, 0.f));
-            // (Its axis's tangent at the ring nearest the cap; the cap's own normal where the two disagree badly.)
-            const u32 best = u32(std::max_element(std::begin(K.axis_votes), std::end(K.axis_votes)) - std::begin(K.axis_votes));
-            K.axis_best = K.axis[best];
-            K.t = n_cap;
-            if (K.axis[best] < T.axes.size() && T.axes[K.axis[best]].fixed)
-            {
-                const da_shrub::Axis& ax = T.axes[K.axis[best]];
-                float d_best = 1e30f;
-                V3 t_best = n_cap;
-                for (u32 k = ax.first_ring; k < ax.first_ring + ax.n_rings && k < T.rings.size(); ++k)
-                    if (const float d = length(T.rings[k].c - K.c); d < d_best)
-                    {
-                        d_best = d;
-                        t_best = T.rings[k].t;
-                    }
-                if (std::abs(dot(t_best, n_cap)) >= 0.3f)
-                    K.t = normalize(t_best, n_cap);
-            }
-            K.e1 = normalize(cross(K.t, std::abs(K.t.y) < 0.9f ? v3(0.f, 1.f, 0.f) : v3(1.f, 0.f, 0.f)));
-            K.e2 = cross(K.t, K.e1);
-        }
-        // (Each cap's standing off its plane - the plane through its centroid square to its normal.)
-        for (size_t i = c0; i < c1; ++i)
-            if (const auto it = caps.find(find(T.patch_tris[i])); it != caps.end() && it->second.area >= 1e-8f)
-            {
-                Cap& K = it->second;
-                K.off = std::max(K.off, std::abs(dot(T.patch_verts[T.patch_tris[i]].p - K.c, normalize(K.nrm, K.t))));
-            }
-        const auto across = [](const Cap& K, V3 p) {
-            const V3 q = p - K.c;
-            return std::pair{dot(q, K.e1), dot(q, K.e2)};
-        };
-        xr_vector<u8> seen(T.patch_verts.size(), 0);
-        for (size_t i = c0; i < c1; ++i)
-        {
-            const u32 v = T.patch_tris[i];
-            const auto it = caps.find(find(v));
-            if (seen[v] || it == caps.end() || it->second.area < 1e-8f)
-                continue;
-            seen[v] = 1;
-            const auto [x, y] = across(it->second, T.patch_verts[v].p);
-            const float d = std::sqrt(x * x + y * y);
-            it->second.rim_max = std::max(it->second.rim_max, d);
-            if (on_rim[place[v]])
-            {
-                it->second.rim_sum += d;
-                ++it->second.rim_n;
-            }
-            else
-                ++it->second.inner_n;
-        }
-        const u32 slot0 = patch_slot0 + u32(T.patch_verts.size());
-        u32 copies = 0;
-        for (size_t i = c0; i < c1; ++i)
-        {
-            const u32 v = T.patch_tris[i];
-            const auto it = caps.find(find(v));
-            if (cap_slot[v] != ~0u || it == caps.end() || it->second.area < 1e-8f || it->second.rim() < 0.001f)
-                continue;
-            const Cap& K = it->second;
-            const PatchVert& P = T.patch_verts[v];
-            const auto [x, y] = across(K, P.p);
-            const bool off_plane = K.off > 0.2f * K.rim();
-            const float gauge = K.inner_n ? (on_rim[place[v]] ? 1.f : 0.f) : -2.f;
-            const u32 rim_q = u32(std::clamp(std::lround(K.rim() / 0.004f), 1l, 255l));
-            // (A flat cap's one normal outward as its vertices'; a cap off its plane its own stock normals as they are;
-            // every copy the cap's axis - its end grain's seed: a cap whose vertices were skinned to two axes drew
-            // its rings round two piths, broken along its triangles' edges.)
-            const V3 nc = normalize(K.nrm, P.n);
-            const u32 cap_axis = K.axis_best != ~0u ? K.axis_best : P.axis;
-            aux_put({std::bit_cast<u32>(P.p.x), std::bit_cast<u32>(P.p.y), std::bit_cast<u32>(P.p.z),
-                oct(off_plane ? P.n : dot(nc, K.vn) < 0.f ? nc * -1.f : nc), (cap_axis & 0xFFFFFFu) | (rim_q << 24),
-                h2(gauge + (off_plane ? 4.f : 0.f), dot(P.p - K.c, K.t)),
-                std::bit_cast<u32>(x), std::bit_cast<u32>(y)});
-            cap_slot[v] = slot0 + copies++;
-        }
-    }
-    // The patch vertices' sidecar: a word each - the turn round its first axis (12 bits), the second mapping's weight
-    // (8 bits, from bit 24); then the second sidecar, two words each: the second axis (24 bits, all ones: none) and the
-    // world projection's weight (8 bits), the second axis's run.
-    const u32 side_slot0 = aux_slot();
-    for (u32 v = 0; v < nv; ++v)
-    {
-        const PatchVert& P = T.patch_verts[v];
-        aux.push_back((u32(std::lround(turn_of(P.theta) * 4096.f)) & 0xFFFu) | (u8f(P.axis2 != ~0u ? P.w2 : 0.f) << 24));
-    }
-    aux.resize(aux_at + (aux.size() - aux_at + 7) / 8 * 8, 0u);
-    for (u32 v = 0; v < nv; ++v)
-    {
-        const PatchVert& P = T.patch_verts[v];
-        aux_put({(P.axis2 != ~0u ? P.axis2 & 0xFFFFFFu : 0xFFFFFFu) | (u8f(P.w3) << 24), P.axis2 != ~0u ? run_of(P.axis2, P.s2) : 0xFFFFu});
-    }
-    aux.resize(aux_at + (aux.size() - aux_at + 7) / 8 * 8, 0u);
-    // The third sidecar, two words each: a tessellated vertex's lift over its stock facet (the far set's surface under it:
-    // the corners' places by their weights) - x and y, z halves - and the facet's normal there (octahedral, eight bits a
-    // coordinate); a stock vertex none. The shaders ease the tessellation in near the trunk (r3\da_tree_patch_vs.h).
-    for (u32 v = 0; v < nv; ++v)
-    {
-        const PatchVert& P = T.patch_verts[v];
-        V3 lift = v3(0.f, 0.f, 0.f), fn = P.n;
-        if (P.facet[0] < nv && P.facet[1] < nv && P.facet[2] < nv)
-        {
-            const PatchVert &A = T.patch_verts[P.facet[0]], &B = T.patch_verts[P.facet[1]], &C = T.patch_verts[P.facet[2]];
-            const float w0 = P.facet_w[0], w1 = P.facet_w[1], w2 = 1.f - w0 - w1;
-            lift = P.p - (A.p * w0 + B.p * w1 + C.p * w2);
-            fn = normalize(A.n * w0 + B.n * w1 + C.n * w2, P.n);
-        }
-        aux_put({h2(lift.x, lift.y), f16(lift.z) | (oct8(fn) << 16)});
-    }
-    aux.resize(aux_at + (aux.size() - aux_at + 7) / 8 * 8, 0u);
-    const u32 header[8] = {patch_slot0, nv, side_slot0, ring_slot0, jtab_slot0, jtab_len, jrec_slot0, u32(joins.size())};
+            0u, 0u, 0u, 0u, 0u});
+    const u32 header[8] = {jtab_slot0, jtab_len, jrec_slot0, u32(joins.size()), 0u, 0u, 0u, 0u};
     std::copy(std::begin(header), std::end(header), aux.begin() + ptrdiff_t(aux_at));
     xr_vector<u32> order;
     xr_vector<float> imp;
-    // The grafted wood by group - levels 0-1, 2, 3 -, each axis by axis (the vertex shader shares a joint's ring with the
+    // The wood by group - levels 0-1, 2, 3 -, each axis by axis (the vertex shader shares a joint's ring with the
     // next segment beside it), its axes by their thickest mean radius falling (WoodCut); each group's table.
     out.first[kKindWood] = u32(elems.size() / 8);
     for (u32 i = 0; i < T.segments.size(); ++i)
-        if (!T.axes[T.segments[i].axis].fixed)
-            order.push_back(i);
+        order.push_back(i);
     const auto group_of = [&T](u32 i) { return std::clamp(T.axes[T.segments[i].axis].level, 1u, 3u) - 1u; };
     xr_vector<float> axis_key(T.axes.size(), 0.f);
     for (u32 i : order)
@@ -927,105 +690,6 @@ void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems
             level | (ax.dead ? 0x80u : 0u) | (ax.leafless && !ax.dead ? 0x40u : 0u) | (u8f(sg.vis) << 8) | ((hash32(i + salt) >> 16) << 16));
     }
     out.count[kKindWood] = u32(order.size());
-    // The stock tubes: each level of detail's ring pairs along every stock axis, by their thicker ring's radius falling
-    // (WoodCut); each level's table.
-    out.first[kKindStock] = u32(elems.size() / 8);
-    u32 stock = 0;
-    for (u32 l = 0; l < 3; ++l)
-    {
-        out.stock_lod_first[l] = stock;
-        struct Tube
-        {
-            u32 a, prev, k;
-            float key;
-        };
-        xr_vector<Tube> tubes;
-        for (u32 a = 0; a < T.axes.size(); ++a)
-        {
-            const Axis& ax = T.axes[a];
-            if (!ax.fixed || ax.n_rings < 2)
-                continue;
-            u32 prev = ~0u;
-            for (u32 k = ax.first_ring; k < ax.first_ring + ax.n_rings; ++k)
-            {
-                if (!(T.rings[k].lod & (1u << l)))
-                    continue;
-                // (A stretch whose rings the patches all wrap whole: only the patches show there.)
-                bool hidden = prev != ~0u;
-                for (u32 q = prev; hidden && q <= k; ++q)
-                    hidden = (T.rings[q].cover & da_shrub::kRingHidden) != 0u;
-                // (The far level's tubes all along the axis: it draws whole, without the patches - kChunkFar.)
-                if (prev != ~0u && (!hidden || l == 2))
-                    tubes.push_back({a, prev, k, std::max(T.rings[prev].r0, T.rings[k].r0)});
-                prev = k;
-            }
-        }
-        std::stable_sort(tubes.begin(), tubes.end(), [](const Tube& x, const Tube& y) { return x.key > y.key; });
-        xr_vector<float> keys;
-        for (const Tube& t : tubes)
-        {
-            const Axis& ax = T.axes[t.a];
-            // (The level byte's top bit: a dead stretch of a limb, weathered grey.)
-            const u32 dead = T.rings[t.prev].s >= ax.dead_from ? 0x8000u : 0u;
-            // (w: the climbable share; its junction record's slot within the junction's reach.)
-            const u32 js = join_near(t.a, T.rings[t.prev].c, T.rings[t.prev].r0) ? jrec_slot0 + 2u * join_of[t.a] : 0u;
-            put(elems, T.rings[t.prev].c, (t.a & 0xFFFFFFu) | (l << 24), ring_slot0 + t.prev * 2u, ring_slot0 + t.k * 2u,
-                u8f(ring_vis[t.prev]) | dead | ((hash32(t.prev * 977u + t.k + salt) >> 16) << 16),
-                u8f(T.rings[t.prev].climbable) | (js << 8));
-            keys.push_back(t.key);
-            ++stock;
-        }
-        fill_rq(out.cut.stock[l], keys);
-        out.stock_lod_count[l] = stock - out.stock_lod_first[l];
-    }
-    out.count[kKindStock] = stock;
-    // The stock triangles kept: tessellated (the near level of detail), then as the stock has them (the far ones), each
-    // set by its limb's radius falling (WoodCut; a vertex's limb the thickest of its rings and its own distance from its
-    // axis - a cap's or a gnarl's stands out of it -, none known: kept).
-    out.first[kKindPatch] = u32(elems.size() / 8);
-    const auto limb_r = [&T](u32 v) {
-        const PatchVert& P = T.patch_verts[v];
-        const float r = std::max({P.r, P.ring_r, P.ring_r2});
-        return r > 0.f ? r : 1e3f;
-    };
-    const auto put_patches = [&](const auto& tris, u32 bark_tris, float (&rq)[kRq]) {
-        xr_vector<u32> by_r(tris.size() / 3);
-        xr_vector<float> tri_r(by_r.size()), keys;
-        for (u32 t = 0; t < by_r.size(); ++t)
-        {
-            by_r[t] = t;
-            tri_r[t] = std::max({limb_r(tris[3 * t]), limb_r(tris[3 * t + 1]), limb_r(tris[3 * t + 2])});
-        }
-        std::stable_sort(by_r.begin(), by_r.end(), [&tri_r](u32 a, u32 b) { return tri_r[a] > tri_r[b]; });
-        for (const u32 tt : by_r)
-        {
-            const size_t t = size_t(tt) * 3;
-            keys.push_back(tri_r[tt]);
-            const u32 a = tris[t], b = tris[t + 1], c = tris[t + 2];
-            const PatchVert& v = T.patch_verts[a];
-            // (The sky by its axis's ring at the vertex's arclength.)
-            float vis = 0.6f;
-            if (v.axis < T.axes.size())
-            {
-                const Axis& ax = T.axes[v.axis];
-                for (u32 k = ax.first_ring; k < ax.first_ring + ax.n_rings; ++k)
-                    if (T.rings[k].s <= v.s)
-                        vis = ring_vis[k];
-            }
-            // (Bit 8: old wood, no young growth's colour - a dead stretch of a limb; bit 9: a cut end's cap, its end
-            // grain from its own copies of the vertices.)
-            const bool dead = v.axis < T.axes.size() && v.s >= T.axes[v.axis].dead_from;
-            const bool cap = t / 3 >= bark_tris && cap_slot[a] != ~0u && cap_slot[b] != ~0u && cap_slot[c] != ~0u;
-            put(elems, v.p, v.axis & 0xFFFFFFu, cap ? cap_slot[a] : patch_slot0 + a, cap ? cap_slot[b] : patch_slot0 + b,
-                cap ? cap_slot[c] : patch_slot0 + c,
-                u8f(vis) | (dead || t / 3 >= bark_tris ? 0x100u : 0u) | (cap ? 0x200u : 0u) | ((hash32(u32(t) * 31u + salt) >> 16) << 16));
-        }
-        fill_rq(rq, keys);
-    };
-    put_patches(T.patch_tris, T.patch_bark_tris, out.cut.patch[0]);
-    out.count[kKindPatch] = u32(T.patch_tris.size() / 3);
-    put_patches(T.patch_tris_far, T.patch_bark_tris_far, out.cut.patch[1]);
-    out.patch_far = u32(T.patch_tris_far.size() / 3);
     // The crown's normal: the gradient of the ellipsoid of the foliage's bounds (the tiers are lit alike).
     V3 flo{1e9f, 1e9f, 1e9f}, fhi{-1e9f, -1e9f, -1e9f};
     for (const Leaf& f : T.leaves)
@@ -1123,7 +787,6 @@ void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems
     out.hi.set(T.bmax.x, T.bmax.y, T.bmax.z);
     out.height = T.height;
     out.width = T.width;
-    out.climb_top = T.climb_top;
     out.leaf_area = T.leaf_area;
 }
 
@@ -1134,12 +797,11 @@ struct CacheHeader
     u32 version{kGenVer};
     u64 hash{};
     u32 counts[kKinds]{}, firsts[kKinds]{};
-    u32 wood_level[4]{}, stock_lod_first[3]{}, stock_lod_count[3]{};
+    u32 wood_level[4]{};
     float centre[3]{}, radius{}, lo[3]{}, hi[3]{};
-    float leaf_len{}, cluster_r{}, blob_r{}, stock_r{}, height{}, width{}, climb_top{}, leaf_area{};
+    float leaf_len{}, cluster_r{}, blob_r{}, height{}, width{}, leaf_area{};
     u32 leaves{};
     u32 n_axes{}, n_elems{}, n_aux{};
-    u32 patch_far{};
     WoodCut cut{};
 };
 
@@ -1175,21 +837,16 @@ bool cache_read(pcstr path, u64 hash, Template& T, xr_vector<u32>& elems, xr_vec
     const u32 n_rec = h.n_elems / 8;
     ok = ok && h.n_elems % 8 == 0 && h.n_axes % 8 == 0 && h.n_aux % 8 == 0;
     for (u32 k = 0; ok && k < kKinds; ++k)
-        ok = u64(h.firsts[k]) + h.counts[k] + (k == kKindPatch ? h.patch_far : 0u) <= n_rec;
+        ok = u64(h.firsts[k]) + h.counts[k] <= n_rec;
     for (u32 l = 0; ok && l < 4; ++l)
         ok = h.wood_level[l] <= h.counts[kKindWood];
-    for (u32 l = 0; ok && l < 3; ++l)
-        ok = u64(h.stock_lod_first[l]) + h.stock_lod_count[l] <= h.counts[kKindStock];
     const float measures[] = {h.centre[0], h.centre[1], h.centre[2], h.radius, h.lo[0], h.lo[1], h.lo[2], h.hi[0], h.hi[1], h.hi[2],
-        h.leaf_len, h.cluster_r, h.blob_r, h.stock_r, h.height, h.width, h.climb_top, h.leaf_area};
+        h.leaf_len, h.cluster_r, h.blob_r, h.height, h.width, h.leaf_area};
     for (const float m : measures)
         ok = ok && std::isfinite(m);
     for (u32 q = 0; ok && q < kRq; ++q)
-    {
         for (u32 g = 0; g < 3; ++g)
-            ok = ok && std::isfinite(h.cut.wood[g][q]) && std::isfinite(h.cut.stock[g][q]);
-        ok = ok && std::isfinite(h.cut.patch[0][q]) && std::isfinite(h.cut.patch[1][q]);
-    }
+            ok = ok && std::isfinite(h.cut.wood[g][q]);
     for (const float r : h.cut.wood_r)
         ok = ok && std::isfinite(r);
     if (!ok)
@@ -1200,8 +857,6 @@ bool cache_read(pcstr path, u64 hash, Template& T, xr_vector<u32>& elems, xr_vec
         T.first[k] = h.firsts[k];
     }
     std::copy(std::begin(h.wood_level), std::end(h.wood_level), std::begin(T.wood_level));
-    std::copy(std::begin(h.stock_lod_first), std::end(h.stock_lod_first), std::begin(T.stock_lod_first));
-    std::copy(std::begin(h.stock_lod_count), std::end(h.stock_lod_count), std::begin(T.stock_lod_count));
     T.centre.set(h.centre[0], h.centre[1], h.centre[2]);
     T.radius = h.radius;
     T.lo.set(h.lo[0], h.lo[1], h.lo[2]);
@@ -1209,12 +864,9 @@ bool cache_read(pcstr path, u64 hash, Template& T, xr_vector<u32>& elems, xr_vec
     T.leaf_len = h.leaf_len;
     T.cluster_r = h.cluster_r;
     T.blob_r = h.blob_r;
-    T.stock_r = h.stock_r;
     T.height = h.height;
     T.width = h.width;
-    T.climb_top = h.climb_top;
     T.leaf_area = h.leaf_area;
-    T.patch_far = h.patch_far;
     T.cut = h.cut;
     leaves = h.leaves;
     return true;
@@ -1231,8 +883,6 @@ void cache_write(pcstr path, u64 hash, const Template& T, const xr_vector<u32>& 
         h.firsts[k] = T.first[k];
     }
     std::copy(std::begin(T.wood_level), std::end(T.wood_level), std::begin(h.wood_level));
-    std::copy(std::begin(T.stock_lod_first), std::end(T.stock_lod_first), std::begin(h.stock_lod_first));
-    std::copy(std::begin(T.stock_lod_count), std::end(T.stock_lod_count), std::begin(h.stock_lod_count));
     h.centre[0] = T.centre.x;
     h.centre[1] = T.centre.y;
     h.centre[2] = T.centre.z;
@@ -1246,12 +896,9 @@ void cache_write(pcstr path, u64 hash, const Template& T, const xr_vector<u32>& 
     h.leaf_len = T.leaf_len;
     h.cluster_r = T.cluster_r;
     h.blob_r = T.blob_r;
-    h.stock_r = T.stock_r;
     h.height = T.height;
     h.width = T.width;
-    h.climb_top = T.climb_top;
     h.leaf_area = T.leaf_area;
-    h.patch_far = T.patch_far;
     h.cut = T.cut;
     h.leaves = leaves;
     h.n_axes = u32(axes.size());
@@ -1289,7 +936,8 @@ public:
     u64 kind_pin{}; // QA: only this kind is upgraded
     u32 species_pin{}; // QA: species + 1 every tree grows
     xr_vector<Placement> placements;
-    xr_map<shared_str, Skel> skels;
+    xr_vector<Hull> hulls; // a template's collision
+    xr_map<shared_str, Grown> grown;
     std::unordered_set<const dxRender_Visual*> replaced;
     xr_unordered_map<const dxRender_Visual*, u32> stand; // a stand-in -> its instance
     float elem_area[kTreeSpecies]{};
@@ -1362,17 +1010,17 @@ public:
         cols.clu_px /= ps_r__trees_far_detail;
         tier = ps_r__trees_force_tier;
         // The billboard's distance: where the reference tree stands the preset's pixels tall on the render (the
-        // upscaler's input) - a blob tier on to 360 m drew a hundred trees' trunks, patches and blobs for a few pixels.
+        // upscaler's input) - a blob tier on to 360 m drew a hundred trees' trunks and blobs for a few pixels.
         R = kBbTreeHeight * latch().px_per_m / cols.bb_px * lod;
         bb_frame.clear();
     }
 
     bool skip_draw(u32 d, u32 pass) const override
     {
-        // QA (r__dbg_trees): 1 the stock tubes, 2 the stock patches, 4 the grafted wood, 8 the leaves, 32 the blooms, 64
-        // the clusters, 128 the blobs, 512 every shadow map and the rain map (256 the billboards: render_extra; 1024 ..
-        // 8192 the trees by their tier: view).
-        static constexpr u32 kDbgBit[drCount] = {4, 8, 8, 8, 32, 64, 128, 8, 8, 8, 4, 8, 4, 1, 1, 1, 2, 4, 1, 2};
+        // QA (r__dbg_trees): 1 the wood of sixteen sides and more (the trunks and main limbs near), 4 the rest of the
+        // wood, 8 the leaves, 32 the blooms, 64 the clusters, 128 the blobs, 512 every shadow map and the rain map (256 the
+        // billboards: render_extra; 1024 .. 8192 the trees by their tier: view).
+        static constexpr u32 kDbgBit[drCount] = {4, 8, 8, 8, 32, 64, 128, 8, 8, 8, 4, 8, 1, 1, 4};
         return (ps_r__dbg_trees & kDbgBit[d]) || (pass && (ps_r__dbg_trees & 512));
     }
 
@@ -1427,43 +1075,62 @@ public:
     }
 
     // ---- Level load ----
-    Skel* skeleton(const shared_str& name)
+    const Grown* grown_model(const shared_str& name)
     {
-        Skel& e = skels[name];
+        Grown& e = grown[name];
         if (e.tried)
             return e.ok ? &e : nullptr;
         e.tried = true;
         string_path file;
-        xr_sprintf(file, "da" DELIMITER "trees" DELIMITER "%s%s", name.c_str(), strext(name.c_str()) ? "" : ".dtsk");
+        xr_sprintf(file, "da" DELIMITER "trees" DELIMITER "%s.dtgr", name.c_str());
         IReader* r = FS.r_open("$game_meshes$", file);
         if (!r)
         {
-            Msg("! [trees] skeleton %s not found: the trees of its kinds stand stock", file);
+            Msg("! [trees] grown tree %s not found", file);
             return nullptr;
         }
         pcstr why = nullptr;
-        e.grown = !xr_stricmp(strext(file) ? strext(file) : "", ".dtgr");
-        e.ok = e.grown ? da_shrub::read_grown(r->pointer(), size_t(r->length()), e.S, e.G, &why)
-                       : da_shrub::read_skeleton(r->pointer(), size_t(r->length()), e.S, &why);
+        e.ok = da_shrub::read_grown(r->pointer(), size_t(r->length()), e.G, &why);
         e.hash = fnv(r->pointer(), size_t(r->length()));
         FS.r_close(r);
         if (!e.ok)
-            Msg("! [trees] skeleton %s: %s, the trees of its kinds stand stock", file, why ? why : "unreadable");
-        else if (e.S.rings_tamed)
-            Msg("~ [trees] skeleton %s: %u misfit rings held (profiles past 0.6 of the radius, radii past their axis's bound)", file, e.S.rings_tamed);
-        if (e.ok && e.grown)
-            Msg("* [trees] grown tree %s: %u skeleton axes, %u grown axes, %u leaves", file, u32(e.S.axes.size()), u32(e.G.axes.size()),
-                u32(e.G.leaves.size()));
+            Msg("! [trees] grown tree %s: %s", file, why ? why : "unreadable");
         return e.ok ? &e : nullptr;
     }
 
-    // Every stock tree of the level the shrubs did not take: the census's FLODs whose content the data names a tree with
-    // a skeleton; each one placement on its exact transform (rotation, the uneven scale, the tilt, the translation), its
-    // wind root (a part with foliage), its baked light, its tilt bucket.
+    // The grown tree that stands for a kind in a species: the species' model nearest the kind's height (of two as near -
+    // two seeds of one size - the kind's own pick), scaled to it within kFitScale.
+    bool pick_model(const Kind& K, u64 kind, u32 species, float top, const Grown*& model, u32& variant, float& scale)
+    {
+        const float h = K.h > 0.5f ? K.h : top;
+        float best = 1e9f;
+        xr_vector<std::pair<float, u32>> fit;
+        for (u32 v = 0; v < g_data.models[species].size(); ++v)
+            if (const Grown* G = grown_model(g_data.models[species][v]); G && G->G.bmax.y > 0.5f)
+            {
+                const float d = std::abs(std::log(h / G->G.bmax.y));
+                fit.emplace_back(d, v);
+                best = std::min(best, d);
+            }
+        if (fit.empty())
+            return false;
+        xr_vector<u32> alike;
+        for (const auto& [d, v] : fit)
+            if (d <= best + 0.08f)
+                alike.push_back(v);
+        variant = alike[u32(kind ^ (kind >> 29)) * 2654435761u % alike.size()];
+        model = grown_model(g_data.models[species][variant]);
+        scale = std::clamp(h / model->G.bmax.y, kFitScale[0], kFitScale[1]);
+        return true;
+    }
+
+    // Every stock tree of the level the shrubs did not take: the census's FLODs whose content the data names a TREE or
+    // a YOUNG tree; each one placement on its exact transform (rotation, the uneven scale, the tilt, the translation), its
+    // wind root (a part with foliage), its baked light.
     void collect_placements()
     {
         Census& C = census();
-        u32 known = 0, stock = 0, lying = 0, no_skel = 0, tiny = 0, grown_shown = 0;
+        u32 known = 0, stock = 0, lying = 0, tiny = 0;
         const float sbc = ps_r__Tree_SBC * 1.3333f;
         for (u32 ci = 0; ci < C.candidates.size(); ++ci)
         {
@@ -1488,12 +1155,6 @@ public:
                 ++lying;
                 continue;
             }
-            Skel* S = k.skel.size() ? skeleton(k.skel) : nullptr;
-            if (!S)
-            {
-                ++no_skel;
-                continue;
-            }
             // (Every part of a stock tree shares its wind root: the first stands for them.)
             const FTreeVisual* first = C.parts[c.parts[0]].visual;
             const Fmatrix& xf = first->world();
@@ -1509,7 +1170,6 @@ public:
             P.flod = c.flod;
             P.kind = key;
             P.k = &k;
-            P.skel = S;
             P.xf = xf;
             P.wind = first;
             P.top = std::max(first->wind_height(), 1.f);
@@ -1517,19 +1177,6 @@ public:
             const FTreeVisualColors col = P.wind->colors();
             P.hemi = std::clamp(sbc * (col.scale.w * 0.7f + col.bias.w) * 1.4f, 0.f, 1.f);
             P.sun = std::clamp(sbc * (col.sun_scale * 0.7f + col.sun_bias), 0.f, 1.f);
-            // The world's vertical in the model: past max_tilt_graft the grafted growth takes its bucket's (eight
-            // headings by fifteen degrees of tilt), so a leaning tree's new branches still grow up toward the light.
-            Fvector up = model_dir(xf, Fvector{0.f, 1.f, 0.f});
-            up.normalize_safe();
-            const float tilt = rad2deg(std::acos(std::clamp(up.y, -1.f, 1.f)));
-            if (tilt > g_data.max_tilt_graft)
-            {
-                const u32 t = std::min(u32(std::lround(tilt / 15.f)), 6u);
-                const u32 a = u32(std::lround(std::atan2(up.z, up.x) / (PI / 4.f)) + 8) & 7u;
-                P.bucket = 1 + t * 8 + a;
-                const float T = deg2rad(15.f * float(t)), A = float(a) * (PI / 4.f);
-                P.up = da_shrub::v3(std::sin(T) * std::cos(A), std::cos(T), std::sin(T) * std::sin(A));
-            }
             // A dead tree stands bare and grey; the Red Forest's dead pines keep their rust-red needles all year. A sapling
             // (a YOUNG model, a sapling kind) is wholly young; a tree by its height between the policy's young heights.
             P.red = k.dead && k.red;
@@ -1537,13 +1184,10 @@ public:
             P.youth = (k.sapling || k.cls == tcYoung) ? 1.f
                                                        : std::clamp((g_data.young_h[1] - P.top) / (g_data.young_h[1] - g_data.young_h[0]), 0.f, 1.f);
             placements.push_back(P);
-            // (Where a grown tree stands, the first few: a test of one is walked up to.)
-            if (S->grown && ++grown_shown <= 12)
-                Msg("* [trees] grown tree %s stands at %.1f %.1f %.1f", k.skel.c_str(), xf.c.x, xf.c.y, xf.c.z);
         }
         Msg("* [trees] %u FLODs of tree parts, %u stock trees of the data: %u placements, %u kept stock by class, %u lying, "
-            "%u without a skeleton, %u too small",
-            u32(C.candidates.size()), known, u32(placements.size()), stock, lying, no_skel, tiny);
+            "%u too small",
+            u32(C.candidates.size()), known, u32(placements.size()), stock, lying, tiny);
     }
 
     // The placements' species: the kind's own, else its community's (the Red Forest's for the red stock, else the grass
@@ -1631,18 +1275,21 @@ public:
                 P.dead = P.dead || hash01(pos_hash(P.xf.c) ^ 0x5bd1e995u) < g_data.species[P.species].dead;
     }
 
-    // The templates the placements need (a kind, a species, a tilt bucket), grown on the task pool or read back from the
-    // disk cache, packed; the instances on the placements' exact transforms.
+    // The templates the placements need (a kind and a species: the species' grown tree fitted to the kind), made on the
+    // task pool or read back from the disk cache, packed; the instances on the placements' exact transforms. A kind
+    // whose species has no grown tree stays stock.
     bool build()
     {
-        using TKey = std::tuple<u64, s32, u32>;
+        using TKey = std::pair<u64, s32>;
         std::map<TKey, u32> tmpl_of;
         struct Job
         {
             u64 kind;
-            u32 species, bucket;
-            da_shrub::V3 up;
-            Skel* skel;
+            u32 species;
+            const Kind* k;
+            const Grown* model;
+            u32 variant;
+            float scale;
             u32 seed, leaf_cap;
             u64 hash;
             string_path path;
@@ -1650,27 +1297,28 @@ public:
             xr_vector<u32> elems, axes, aux;
             u32 leaves{};
             bool ok{}, cached{};
+            Hull hull;
         };
         xr_vector<Job> jobs;
         for (Placement& P : placements)
         {
             if (P.species < 0)
                 continue;
-            // (A grown tree is one model whatever kind wears it and however it leans: one template per file and species.)
-            const bool grown = P.skel && P.skel->grown;
-            const u64 kind = grown ? P.skel->hash : P.kind;
-            const u32 bucket = grown ? 0u : P.bucket;
-            const TKey key{kind, P.species, bucket};
-            const auto [it, fresh] = tmpl_of.try_emplace(key, u32(jobs.size()));
-            if (fresh)
+            const TKey key{P.kind, P.species};
+            auto it = tmpl_of.find(key);
+            if (it == tmpl_of.end())
             {
                 Job j{};
-                j.kind = kind;
+                j.kind = P.kind;
                 j.species = u32(P.species);
-                j.bucket = bucket;
-                j.up = P.up;
-                j.skel = P.skel;
-                j.seed = u32(kind ^ (kind >> 32)) * 2654435761u + u32(P.species) * 7919u + bucket * 104729u;
+                j.k = P.k;
+                if (!pick_model(*P.k, P.kind, j.species, P.top, j.model, j.variant, j.scale))
+                {
+                    tmpl_of.emplace(key, ~0u);
+                    continue;
+                }
+                j.seed = u32(P.kind ^ (P.kind >> 32)) * 2654435761u + u32(P.species) * 7919u;
+                it = tmpl_of.emplace(key, u32(jobs.size())).first;
                 jobs.push_back(std::move(j));
             }
             P.tmpl = it->second;
@@ -1693,8 +1341,7 @@ public:
                     const Species& S = g_data.species[jobs[i].species];
                     const bool leafless = S.name.size() > 5 && (strstr(S.name.c_str(), "_dead") || strstr(S.name.c_str(), "_char"));
                     // (A grown tree asks for its own leaves, with the generator's margin.)
-                    const Skel& K = *jobs[i].skel;
-                    const u32 n = K.grown ? u32(double(K.G.leaves.size()) * 1.1) : da_shrub::tree_leaf_need(S.arch, K.S, jobs[i].up);
+                    const u32 n = u32(double(jobs[i].model->G.leaves.size()) * 1.1);
                     need[i] = leafless ? std::min(n, 16000u) : n;
                 }
             });
@@ -1709,7 +1356,7 @@ public:
                 const double fair = rest / double(order.size() - k);
                 double c = std::clamp(std::min(double(need[order[k]]), fair), 4000.0, 640000.0);
                 // (Down to a quarter step of its power of two; a grown tree that fits keeps every leaf of its file.)
-                if (!jobs[order[k]].skel->grown || double(need[order[k]]) > c)
+                if (double(need[order[k]]) > c)
                 {
                     const double step = std::exp2(std::floor(std::log2(c))) / 4.0;
                     c = std::max(std::floor(c / step) * step, 4000.0);
@@ -1736,11 +1383,6 @@ public:
             if (capped)
                 Msg("* [trees] the leaf budget holds %u of %u templates under their species' leaf area (the least at %.0f %% of it)",
                     capped, u32(jobs.size()), least * 100.0);
-            for (const Job& j : jobs)
-                if (j.skel->grown)
-                    Msg("* [trees] grown tree template (species %s): %u of its %u leaves under the leaf budget",
-                        g_data.species[j.species].name.c_str(), std::min(j.leaf_cap, u32(j.skel->G.leaves.size())),
-                        u32(j.skel->G.leaves.size()));
         }
         string_path dir;
         FS.update_path(dir, "$app_data_root$", "cache" DELIMITER "trees" DELIMITER);
@@ -1771,8 +1413,8 @@ public:
         }
         for (Job& j : jobs)
         {
-            const u64 parts[] = {g_data.species_hash[j.species], j.skel->hash, j.kind, u64(j.bucket), u64(j.leaf_cap), u64(kGenVer),
-                u64(sizeof(CacheHeader))};
+            const u64 parts[] = {g_data.species_hash[j.species], j.model->hash, j.kind, u64(j.variant), u64(std::bit_cast<u32>(j.scale)),
+                fnv(j.k->trunk.data(), j.k->trunk.size() * sizeof(da_shrub::V3)), u64(j.leaf_cap), u64(kGenVer), u64(sizeof(CacheHeader))};
             j.hash = fnv(parts, sizeof(parts));
             cache_path(j.path, j.kind, g_data.species[j.species].name.c_str(), j.hash);
         }
@@ -1782,6 +1424,13 @@ public:
                 for (size_t i = range.begin(); i != range.end(); ++i)
                 {
                     Job& j = jobs[i];
+                    {
+                        da_shrub::GrownWood wood;
+                        wood.axes = j.model->G.axes;
+                        wood.points = j.model->G.points;
+                        da_shrub::fit_grown(wood, j.scale, j.k->trunk.data(), u32(j.k->trunk.size()));
+                        make_hull(wood, j.hull);
+                    }
                     if ((j.cached = cache_read(j.path, j.hash, j.meta, j.elems, j.axes, j.aux, j.leaves)))
                     {
                         j.ok = true;
@@ -1792,10 +1441,9 @@ public:
                     j.axes.clear();
                     j.aux.clear();
                     da_shrub::Template T;
-                    if (j.skel->grown)
-                        da_shrub::generate_grown(g_data.species[j.species].arch, j.skel->S, j.skel->G, j.seed, j.leaf_cap, T);
-                    else
-                        da_shrub::generate_on_skeleton(g_data.species[j.species].arch, j.skel->S, j.seed, j.up, j.leaf_cap, T);
+                    da_shrub::GrownWood W = j.model->G;
+                    da_shrub::fit_grown(W, j.scale, j.k->trunk.data(), u32(j.k->trunk.size()));
+                    da_shrub::generate_grown(g_data.species[j.species].arch, W, j.seed, j.leaf_cap, T);
                     pack_tree(T, j.meta, j.elems, j.axes, j.aux, j.seed);
                     j.leaves = u32(T.leaves.size());
                     j.ok = true;
@@ -1806,6 +1454,9 @@ public:
         // One element, axis and aux buffer for the level's trees.
         xr_vector<u32> elems, axes, aux;
         templates.assign(jobs.size(), Template{});
+        hulls.resize(jobs.size());
+        for (u32 i = 0; i < jobs.size(); ++i)
+            hulls[i] = std::move(jobs[i].hull);
         u32 cached = 0;
         double e_area[kTreeSpecies]{}, e_count[kTreeSpecies]{};
         for (u32 i = 0; i < jobs.size(); ++i)
@@ -1813,9 +1464,13 @@ public:
             const Job& j = jobs[i];
             Template& T = templates[i];
             T = j.meta;
+            // (The trunk's radius at its root and the top of the wood on the collision: the hull's.)
+            for (const Fvector4& r : hulls[i].rings)
+                T.climb_top = std::max(T.climb_top, r.y);
+            T.trunk_r = hulls[i].rings.empty() ? 0.f : hulls[i].rings[0].w;
             T.species = kShrubSpecies + j.species;
             T.kind = j.kind;
-            T.bucket = j.bucket;
+            T.model = j.variant;
             T.axis_first = u32(axes.size() / 8);
             T.axis_count = u32(j.axes.size() / 8);
             T.aux_first = u32(aux.size() / 8);
@@ -1832,11 +1487,11 @@ public:
         for (u32 s = 0; s < kTreeSpecies; ++s)
             elem_area[s] = e_count[s] > 0.0 ? float(e_area[s] / e_count[s]) : 0.f;
         build_on_tables(*this, elems);
-        // (Every stock ring and patch vertex a tube or a patch names lies inside its template's aux range, finite and
-        // within reach of its box: a stale record would throw a vertex across the sky. A template that fails leaves its
-        // trees stock.)
+        // (Every junction record lies inside its template's aux range, finite and within reach of its box, and the
+        // junction table names records that are there: a stale record would throw a branch's foot across the sky. A
+        // template that fails leaves its trees stock.)
         {
-            u32 checked = 0, bad = 0, bad_patch = 0;
+            u32 checked = 0, bad = 0;
             xr_vector<u8> rejected(jobs.size(), 0);
             const auto finite_in = [](const u32* w, u32 n, float lim) {
                 for (u32 k = 0; k < n; ++k)
@@ -1854,61 +1509,29 @@ public:
                     rejected[i] = 1;
                     if (bad++ >= 8)
                         return;
-                    const auto f = [&](u32 k) {
-                        return size_t(slot) * 8 + k < size_t(slots) * 8 ? std::bit_cast<float>(aux[size_t(T.aux_first + slot) * 8 + k]) : 0.f;
-                    };
-                    Msg("! [trees] check: template %u (kind %016llx, %s) %s element %u names aux slot %u of %u: %g %g %g | %g | %g %g %g %g %g %g",
-                        i, T.kind, g_data.species[jobs[i].species].name.c_str(), what, e, slot, slots, f(0), f(1), f(2), f(6), f(8), f(9),
-                        f(10), f(11), f(12), f(13));
+                    Msg("! [trees] check: template %u (kind %016llx, %s): %s %u at aux slot %u of %u", i, T.kind,
+                        g_data.species[jobs[i].species].name.c_str(), what, e, slot, slots);
                 };
                 // (The header's parts inside the template's slots, the junction table's records among the records.)
                 const u32* H = slots ? &aux[size_t(T.aux_first) * 8] : nullptr;
                 const auto within = [slots](u32 first, u64 n) { return first <= slots && u64(first) + n <= slots; };
-                if (!H || !within(H[0], H[1]) || !within(H[2], (u64(H[1]) + 7) / 8 + (u64(H[1]) * 2 + 7) / 8) || !within(H[3], 0) || !within(H[4], (u64(H[5]) + 15) / 16) ||
-                    !within(H[6], u64(H[7]) * 2))
+                if (!H || !within(H[0], (u64(H[1]) + 15) / 16) || !within(H[2], u64(H[3]) * 2))
+                {
                     report("header", 0, 0);
-                else
-                    for (u32 k = 0; k < (H[5] + 1) / 2; ++k)
-                        if (const u32 w = aux[size_t(T.aux_first + H[4]) * 8 + k]; (w & 0xFFFFu) > H[7] || (w >> 16) > H[7])
-                        {
-                            report("junction table", k, H[4]);
-                            break;
-                        }
-                for (u32 e = T.first[kKindStock]; e < T.first[kKindStock] + T.count[kKindStock]; ++e, ++checked)
-                {
-                    for (const u32 k : {4u, 5u})
-                    {
-                        const u32 slot = elems[size_t(e) * 8 + k];
-                        const u32* r = slot + 1 < slots ? &aux[size_t(T.aux_first + slot) * 8] : nullptr;
-                        if (!r || !finite_in(r, 3, lim) || !finite_in(r + 6, 1, 50.f) || !finite_in(r + 8, 6, 8.f))
-                            report("stock", e - T.first[kKindStock], slot);
-                    }
-                    if (const u32 js = elems[size_t(e) * 8 + 7] >> 8; js && (!H || js < H[6] || js + 2 > H[6] + 2 * H[7] || (js - H[6]) % 2))
-                        report("stock (junction)", e - T.first[kKindStock], js);
+                    continue;
                 }
-                for (u32 e = T.first[kKindPatch]; e < T.first[kKindPatch] + T.count[kKindPatch] + T.patch_far; ++e, ++checked)
-                {
-                    for (const u32 k : {4u, 5u, 6u})
+                for (u32 k = 0; k < (H[1] + 1) / 2; ++k)
+                    if (const u32 w = aux[size_t(T.aux_first + H[0]) * 8 + k]; (w & 0xFFFFu) > H[3] || (w >> 16) > H[3])
                     {
-                        const u32 slot = elems[size_t(e) * 8 + k];
-                        const u32* v = slot < slots ? &aux[size_t(T.aux_first + slot) * 8] : nullptr;
-                        if (!v || !finite_in(v, 3, lim))
-                        {
-                            ++bad_patch;
-                            report("patch", e - T.first[kKindPatch], slot);
-                        }
+                        report("junction table word", k, H[0]);
+                        break;
                     }
-                    // (The element's own position is its first vertex's: a slot off by any amount shows here.)
-                    const u32 s0 = elems[size_t(e) * 8 + 4];
-                    if (s0 < slots)
-                        for (u32 k = 0; k < 3; ++k)
-                            if (std::abs(std::bit_cast<float>(aux[size_t(T.aux_first + s0) * 8 + k]) -
-                                    std::bit_cast<float>(elems[size_t(e) * 8 + k])) > 1e-4f)
-                            {
-                                ++bad_patch;
-                                report("patch (first vertex moved)", e - T.first[kKindPatch], s0);
-                                break;
-                            }
+                for (u32 r = 0; r < H[3]; ++r, ++checked)
+                {
+                    const u32 slot = H[2] + 2 * r;
+                    const u32* w = &aux[size_t(T.aux_first + slot) * 8];
+                    if (!finite_in(w, 3, lim) || !finite_in(w + 6, 1, lim) || !finite_in(w + 9, 2, lim))
+                        report("junction record", r, slot);
                 }
             }
             u32 left_stock = 0;
@@ -1918,9 +1541,8 @@ public:
                     P.tmpl = ~0u;
                     ++left_stock;
                 }
-            Msg("%c [trees] check: %u stock and patch elements, %u bad references (%u of patches); %u templates rejected, %u trees left "
-                "stock",
-                bad ? '!' : '*', checked, bad, bad_patch, u32(std::count(rejected.begin(), rejected.end(), u8(1))), left_stock);
+            Msg("%c [trees] check: %u junction records, %u bad; %u templates rejected, %u trees left stock", bad ? '!' : '*', checked, bad,
+                u32(std::count(rejected.begin(), rejected.end(), u8(1))), left_stock);
         }
         tables_dirty();
         // (A record carries its template's first aux slot in 24 bits.)
@@ -1929,7 +1551,7 @@ public:
         if (!make_buffer(elems_b, u32(elems.size() * 4), elems.data()) || !make_buffer(axes_b, u32(axes.size() * 4), axes.data()) ||
             !make_buffer(aux_b, u32(std::max<size_t>(aux.size(), 8) * 4), aux.empty() ? nullptr : aux.data()))
             return false;
-        Msg("* [trees] %u templates (%u from the disk cache), %u KB of elements, %u KB of axes, %u KB of rings and patches",
+        Msg("* [trees] %u templates (%u from the disk cache), %u KB of elements, %u KB of axes, %u KB of junctions",
             u32(templates.size()), cached, u32(elems.size() * 4) >> 10, u32(axes.size() * 4) >> 10, u32(aux.size() * 4) >> 10);
         g_pGamePersistent->LoadPump();
         // The instances: the stock placement's transform as it is.
@@ -1966,7 +1588,7 @@ public:
             // The ground round the trunk: the median of the level's static ground at four points a hand past its widest
             // ring, within three metres of its root, past the trees' own collision (a low limb's over the ground).
             {
-                const float rr = T.stock_r * I.scale + 0.3f;
+                const float rr = T.trunk_r * I.scale + 0.3f;
                 float hit[4];
                 u32 hits = 0;
                 for (u32 k = 0; k < 4; ++k)
@@ -2442,6 +2064,7 @@ public:
             failed = true;
             return;
         }
+        collide();
         if (wanted())
             set_detached(true, false);
         u32 elems = 0;
@@ -2451,6 +2074,291 @@ public:
         Msg("* [trees] %u trees of %u placements, %u templates, %u elements (%u KB), billboard atlas %ux%u (%u px cells), %.0f ms",
             u32(instances.size()), u32(placements.size()), u32(templates.size()), elems,
             (elems_b.bytes + axes_b.bytes + aux_b.bytes) >> 10, bb_w, bb_h, bb_cell, float(CPU::QPC() - t0) * 1000.f / float(CPU::qpc_freq));
+    }
+
+    // The level's collision of the trees that stand in for stock ones (CObjectSpace::Edit), made once a level load: every
+    // triangle of a tree material goes to the stock tree it belongs to - among the trees whose boxes hold it, the one on
+    // whose trunk it lies, else the nearest (a replaced tree by its trunk line, the others by their boxes, a tie theirs) -,
+    // the replaced trees' leave, and each replaced tree's grown wood comes in as prisms along its hull's chains, of the
+    // material and in the sector its stock trunk had. The stock models shown again (r__trees 0) keep the new collision.
+    void collide()
+    {
+        if (!g_pGameLevel || instances.empty())
+            return;
+        CObjectSpace& space = g_pGameLevel->ObjectSpace;
+        const CDB::MODEL* model = space.GetStaticModel();
+        const CDB::TRI* tris = space.GetStaticTris();
+        const Fvector* verts = space.GetStaticVerts();
+        if (!model || !tris || !verts)
+            return;
+        const u64 start = CPU::QPC();
+        const u32 n_tris = u32(model->get_tris_count());
+        // The tree materials by their names (ground_at's rule); the wood a tree without a stock trunk is given: a
+        // trunk's, else any solid tree material.
+        xr_vector<u8> tree_mtl;
+        u16 wood = u16(-1);
+        for (auto I = GMLib.FirstMaterial(); I != GMLib.LastMaterial(); ++I)
+        {
+            const pcstr name = (*I)->m_Name.c_str();
+            const bool tree = name && strstr(name, "tree");
+            const bool solid = tree && !(*I)->Flags.test(SGameMtl::flPassable);
+            if (solid && (wood == u16(-1) || (strstr(name, "trunk") && !strstr(GMLib.GetMaterialByIdx(wood)->m_Name.c_str(), "trunk"))))
+                wood = u16(tree_mtl.size());
+            tree_mtl.push_back(tree ? 1 : 0);
+        }
+        const auto solid_mtl = [](u32 m) {
+            const SGameMtl* M = GMLib.GetMaterialByIdx(u16(m));
+            return M && !M->Flags.test(SGameMtl::flPassable);
+        };
+        // The owners: every stock model of tree parts, a replaced one with its instance and its trunk line.
+        Census& C = census();
+        struct Owner
+        {
+            Fmatrix inv;
+            Fbox box;
+            float scale{1.f};
+            s32 inst{-1};
+            const Kind* k{};
+        };
+        xr_vector<Owner> owners(C.candidates.size());
+        xr_vector<s32> inst_of(placements.size(), -1);
+        for (u32 i = 0; i < instances.size(); ++i)
+            inst_of[instances[i].placement] = s32(i);
+        for (u32 pi = 0; pi < placements.size(); ++pi)
+            if (inst_of[pi] >= 0)
+            {
+                owners[placements[pi].candidate].inst = inst_of[pi];
+                owners[placements[pi].candidate].k = placements[pi].k;
+            }
+        constexpr float kCell = 8.f, kMargin = 0.5f;
+        const auto cell_key = [](int x, int z) { return (u64(u32(x)) << 32) | u64(u32(z)); };
+        xr_unordered_map<u64, xr_vector<u32>> grid;
+        for (u32 ci = 0; ci < C.candidates.size(); ++ci)
+        {
+            const Candidate& c = C.candidates[ci];
+            if (c.parts.empty())
+                continue;
+            const Fmatrix& xf = C.parts[c.parts[0]].visual->world();
+            Owner& o = owners[ci];
+            o.inv.invert(xf);
+            o.scale = std::max(std::cbrt(std::abs(det3(xf))), 1e-3f);
+            o.box.invalidate();
+            for (const u32 p : c.parts)
+                o.box.merge(C.parts[p].box);
+            o.box.grow(kMargin / o.scale);
+            Fbox wb;
+            wb.xform(o.box, xf);
+            for (int x = iFloor(wb.vMin.x / kCell); x <= iFloor(wb.vMax.x / kCell); ++x)
+                for (int z = iFloor(wb.vMin.z / kCell); z <= iFloor(wb.vMax.z / kCell); ++z)
+                    grid[cell_key(x, z)].push_back(ci);
+        }
+        // A model point's distance (m) past a replaced tree's stock trunk surface (its line and radii).
+        const auto past_trunk = [](const Owner& o, const Fvector& m) {
+            const Kind& K = *o.k;
+            float best = flt_max;
+            for (u32 i = 0; i + 1 < K.trunk.size(); ++i)
+            {
+                const Fvector a{K.trunk[i].x, K.trunk[i].y, K.trunk[i].z}, b{K.trunk[i + 1].x, K.trunk[i + 1].y, K.trunk[i + 1].z};
+                Fvector ab, am;
+                ab.sub(b, a);
+                am.sub(m, a);
+                const float t = std::clamp(am.dotproduct(ab) / std::max(ab.square_magnitude(), 1e-8f), 0.f, 1.f);
+                Fvector q;
+                q.mad(a, ab, t);
+                const float r = K.trunk_r[i] + (K.trunk_r[i + 1] - K.trunk_r[i]) * t;
+                best = std::min(best, std::max(q.distance_to(m) - r, 0.f));
+            }
+            return best * o.scale;
+        };
+        // Each tree triangle's owner: the replaced instance it goes with, or -1 (it stays).
+        xr_vector<u32> candidates;
+        for (u32 t = 0; t < n_tris; ++t)
+            if (tris[t].material < tree_mtl.size() && tree_mtl[tris[t].material])
+                candidates.push_back(t);
+        xr_vector<s32> goes(candidates.size(), -1);
+        xr_parallel_for(TaskRange<size_t>(0, candidates.size(), 4096), [&](const TaskRange<size_t>& range) {
+            for (size_t i = range.begin(); i != range.end(); ++i)
+            {
+                const CDB::TRI& T = tris[candidates[i]];
+                Fvector cw;
+                cw.add(verts[T.verts[0]], verts[T.verts[1]]).add(verts[T.verts[2]]).div(3.f);
+                const auto it = grid.find(cell_key(iFloor(cw.x / kCell), iFloor(cw.z / kCell)));
+                if (it == grid.end())
+                    continue;
+                float best = flt_max;
+                s32 owner = -1;
+                bool on_trunk = false;
+                for (const u32 ci : it->second)
+                {
+                    const Owner& o = owners[ci];
+                    Fvector m;
+                    o.inv.transform_tiny(m, cw);
+                    if (!o.box.contains(m))
+                        continue;
+                    if (o.inst >= 0 && o.k && o.k->trunk.size() >= 2)
+                    {
+                        const float d = past_trunk(o, m);
+                        // (On a replaced tree's trunk it is that tree's, whatever else stands there.)
+                        if (d < 0.1f && (!on_trunk || d < best))
+                        {
+                            on_trunk = true;
+                            best = d;
+                            owner = o.inst;
+                        }
+                        else if (!on_trunk && d < best)
+                        {
+                            best = d;
+                            owner = o.inst;
+                        }
+                        continue;
+                    }
+                    if (on_trunk)
+                        continue;
+                    // (A model that is not replaced by its box: inside it, it keeps the triangle.)
+                    Fvector q;
+                    q.set(std::clamp(m.x, o.box.vMin.x, o.box.vMax.x), std::clamp(m.y, o.box.vMin.y, o.box.vMax.y),
+                        std::clamp(m.z, o.box.vMin.z, o.box.vMax.z));
+                    const float d = q.distance_to(m) * o.scale;
+                    if (d <= best)
+                    {
+                        best = d;
+                        owner = o.inst;
+                    }
+                }
+                goes[i] = owner;
+            }
+        });
+        // What leaves, and each replaced tree's material and sector: its first solid stock triangle's.
+        struct Look
+        {
+            u16 material{u16(-1)};
+            u16 sector{};
+            bool known{};
+        };
+        xr_vector<Look> look(instances.size());
+        xr_vector<u32> removed;
+        xr_unordered_map<u16, u32> by_mtl;
+        for (size_t i = 0; i < candidates.size(); ++i)
+        {
+            if (goes[i] < 0)
+                continue;
+            const CDB::TRI& T = tris[candidates[i]];
+            removed.push_back(candidates[i]);
+            ++by_mtl[u16(T.material)];
+            Look& L = look[goes[i]];
+            if (!L.known && solid_mtl(T.material))
+                L = {u16(T.material), u16(T.sector), true};
+        }
+        // The grown wood: rings around each chain (8 sides a chain from 15 cm, else 6), every face turned outward, the
+        // chain's thin end closed.
+        xr_vector<Fvector> add_verts;
+        xr_vector<CDB::TRI> add_tris;
+        u32 grown = 0;
+        CDB::COLLIDER ray;
+        for (u32 i = 0; i < instances.size(); ++i)
+        {
+            const Placement& P = placements[instances[i].placement];
+            if (P.tmpl >= hulls.size() || hulls[P.tmpl].rings.empty())
+                continue;
+            const Hull& H = hulls[P.tmpl];
+            Look L = look[i];
+            const float scale = std::cbrt(std::abs(det3(P.xf)));
+            if (!L.known)
+            {
+                // (A stock tree that stood without collision takes it only for a trunk a player cannot walk through:
+                // a sapling grove stays open.)
+                if (wood == u16(-1) || H.rings[0].w * scale < 0.08f)
+                    continue;
+                // (The sector of the ground under the trunk.)
+                Fvector base;
+                P.xf.transform_tiny(base, Fvector{H.rings[0].x, H.rings[0].y + 1.5f, H.rings[0].z});
+                ray.ray_query(CDB::OPT_ONLYNEAREST, model, base, Fvector{0.f, -1.f, 0.f}, 20.f);
+                L = {wood, ray.r_count() ? u16(tris[ray.r_begin()->id].sector) : u16(0), true};
+            }
+            const SGameMtl* M = GMLib.GetMaterialByIdx(L.material);
+            CDB::TRI proto{};
+            proto.material = L.material;
+            proto.sector = L.sector;
+            proto.suppress_shadows = M && M->Flags.is(SGameMtl::flSuppressShadows);
+            proto.suppress_wm = M && M->Flags.is(SGameMtl::flSuppressWallmarks);
+            const auto face = [&](u32 a, u32 b, u32 c, const Fvector& out) {
+                Fvector e1, e2, n;
+                e1.sub(add_verts[b], add_verts[a]);
+                e2.sub(add_verts[c], add_verts[a]);
+                n.crossproduct(e1, e2);
+                CDB::TRI t = proto;
+                t.verts[0] = a;
+                t.verts[1] = n.dotproduct(out) >= 0.f ? b : c;
+                t.verts[2] = n.dotproduct(out) >= 0.f ? c : b;
+                add_tris.push_back(t);
+            };
+            for (u32 ch = 0; ch + 1 < H.chains.size(); ++ch)
+            {
+                const u32 r0 = H.chains[ch], r1 = H.chains[ch + 1];
+                if (r1 - r0 < 2)
+                    continue;
+                xr_vector<Fvector> c(r1 - r0);
+                xr_vector<float> rad(r1 - r0);
+                for (u32 j = r0; j < r1; ++j)
+                {
+                    P.xf.transform_tiny(c[j - r0], Fvector{H.rings[j].x, H.rings[j].y, H.rings[j].z});
+                    rad[j - r0] = H.rings[j].w * scale;
+                }
+                const u32 n = u32(c.size()), sides = rad[0] >= 0.15f ? 8 : 6;
+                Fvector u{};
+                const u32 first = u32(add_verts.size());
+                for (u32 j = 0; j < n; ++j)
+                {
+                    Fvector t;
+                    t.sub(c[std::min(j + 1, n - 1)], c[j > 0 ? j - 1 : 0]).normalize_safe();
+                    if (!j)
+                        u.crossproduct(t, std::abs(t.y) < 0.95f ? Fvector{0.f, 1.f, 0.f} : Fvector{1.f, 0.f, 0.f});
+                    else
+                        u.mad(u, t, -t.dotproduct(u));
+                    u.normalize_safe();
+                    Fvector v;
+                    v.crossproduct(t, u);
+                    for (u32 k = 0; k < sides; ++k)
+                    {
+                        const float a = PI_MUL_2 * float(k) / float(sides);
+                        Fvector q;
+                        q.mad(c[j], u, std::cos(a) * rad[j]).mad(v, std::sin(a) * rad[j]);
+                        add_verts.push_back(q);
+                    }
+                }
+                for (u32 j = 0; j + 1 < n; ++j)
+                    for (u32 k = 0; k < sides; ++k)
+                    {
+                        const u32 a = first + j * sides + k, b = first + j * sides + (k + 1) % sides;
+                        const u32 d = a + sides, e = b + sides;
+                        Fvector out;
+                        out.sub(add_verts[a], c[j]).add(Fvector().sub(add_verts[b], c[j]));
+                        face(a, b, e, out);
+                        face(a, e, d, out);
+                    }
+                Fvector tip;
+                tip.sub(c[n - 1], c[n - 2]).normalize_safe();
+                const u32 centre = u32(add_verts.size());
+                add_verts.push_back(c[n - 1]);
+                for (u32 k = 0; k < sides; ++k)
+                    face(centre, first + (n - 1) * sides + k, first + (n - 1) * sides + (k + 1) % sides, tip);
+            }
+            ++grown;
+        }
+        if (removed.empty() && add_tris.empty())
+            return;
+        u32 hash = crc32(removed.data(), u32(removed.size() * sizeof(u32)), 0x7472u);
+        hash = crc32(add_verts.data(), u32(add_verts.size() * sizeof(Fvector)), hash);
+        hash = crc32(add_tris.data(), u32(add_tris.size() * sizeof(CDB::TRI)), hash);
+        space.Edit(removed, add_verts, add_tris, hash);
+        string256 mtls{};
+        for (const auto& [m, count] : by_mtl)
+            if (const SGameMtl* M = GMLib.GetMaterialByIdx(m); M && xr_strlen(mtls) < 200)
+                xr_sprintf(mtls, "%s%s%s %u", mtls, mtls[0] ? ", " : "", M->m_Name.c_str(), count);
+        Msg("* [trees] collision: %u stock triangles of %u tree-material ones left (%s), %u grown trees came in as %u triangles, "
+            "%.0f ms",
+            u32(removed.size()), u32(candidates.size()), mtls[0] ? mtls : "none", grown, u32(add_tris.size()),
+            float(CPU::QPC() - start) * 1000.f / float(CPU::qpc_freq));
     }
 
     // The stock trees the trees replace leave (or rejoin) their parent hierarchy, whole: every consumer of the sector
@@ -2502,11 +2410,12 @@ public:
         bb_ready = bb_cleared = false;
         bb_w = bb_h = bb_cell = 0;
         templates.clear();
+        hulls.clear();
         instances.clear();
         cells.clear();
         cell_items.clear();
         placements.clear();
-        skels.clear();
+        grown.clear();
         replaced.clear();
         stand.clear();
         frame_slot.clear();
@@ -2521,7 +2430,7 @@ public:
     }
 
     // ---- The frame ----
-    // The trunk's sway on the stock root's oscillator now and a frame back, the tree's height and climbable top, the
+    // The trunk's sway on the stock root's oscillator now and a frame back, the tree's height and its collision's top, the
     // template's first aux slot and the tree's youth (record words 20..23).
     void record_tail(u32 i, u32* w) const override
     {
@@ -2568,111 +2477,9 @@ public:
         for (u32 k = 0; k < 4; ++k)
         {
             const u32 end = k < 3 ? std::clamp(key_prefix(rq, n, r[k]), at, e) : e;
-            emit(*this, pass, d[k], rec, first + at, end - at, keep, lo, hi, flags, aux);
+            emit(*this, pass, d[k], rec, first + at, end - at, keep, lo, hi, flags);
             at = end;
         }
-    }
-
-    // The stock wood of a level of detail and its patches into pass `pass`, each set's prefix over its floor (WoodCut;
-    // half_px: the pass's half pixel or texel over the tree's scale - the tubes' wire rule, the patches under half of it
-    // none: a limb under half a pixel across) (hi: the crossfade's upper end; tess: the patches tessellated - near the
-    // trunk -, else as the stock has them), the tubes by their sides' radii (d, r: emit_sides), the patches under r[2] the
-    // far wood's; morph: the tubes' share of the way onto the next level's (their chunks' aux), flat: the tessellation's
-    // lift eased out (1 the stock's facets). The far level (2) is its tubes alone, whole along the axes and round them
-    // (kChunkFar: no step back under a patch) - a far trunk's patches were a thousand triangles a tree for a few pixels.
-    void emit_stock(u32 pass, u32 rec, const Template& T, u32 level, const Draw (&d)[4], const float (&r)[3], float half_px, float hi = 1.f,
-        bool tess = false, float morph = 0.f, float flat = 0.f)
-    {
-        const u32 ns = T.stock_lod_count[level];
-        emit_sides(pass, d, r, rec, T.first[kKindStock] + T.stock_lod_first[level], ns, 0, key_prefix(T.cut.stock[level], ns, 0.5f * half_px),
-            T.cut.stock[level], 0.f, hi, kChunkRigid | (level == 2 ? kChunkFar : 0u), 1.f, level < 2 ? morph : 0.f);
-        if (level == 2)
-            return;
-        constexpr Draw pd[4] = {drPatch, drPatch, drPatch, drPatchFar};
-        const float pr[3] = {r[2], r[2], r[2]};
-        if (tess || !T.patch_far)
-        {
-            const u32 np = T.count[kKindPatch];
-            emit_sides(pass, pd, pr, rec, T.first[kKindPatch], np, 0, key_prefix(T.cut.patch[0], np, 0.5f * half_px), T.cut.patch[0], 0.f,
-                hi, kChunkRigid, 1.f, tess ? flat : 0.f);
-        }
-        else
-            emit_sides(pass, pd, pr, rec, T.first[kKindPatch] + T.count[kKindPatch], T.patch_far, 0,
-                key_prefix(T.cut.patch[1], T.patch_far, 0.5f * half_px), T.cut.patch[1], 0.f, hi, kChunkRigid);
-    }
-
-    // The view's stock wood of a level of detail through the GPU cut (r3\da_tree_cut.cs): its tubes' prefix over the
-    // floor, each by the sides it needs at its own depth (morph: their way onto the next level's); its patches near
-    // (tessellated near the trunk: tess, their lift eased out by flat) or far by their bark's tile there, the ones under the
-    // far wood's radius (r_far, template metres) far; bark: the species' bark scale (its tile's).
-    void cut_stock(u32 rec, const Template& T, u32 level, float half_px, float hi, bool tess, float r_far, float bark, float morph, float flat)
-    {
-        constexpr Draw ds[4] = {drStock32, drStock16, drStock8, drStockFar};
-        cut(*this, ccStock, ds, rec, T.first[kKindStock] + T.stock_lod_first[level],
-            key_prefix(T.cut.stock[level], T.stock_lod_count[level], 0.5f * half_px), 1.f, 0.f, hi,
-            kChunkRigid | (level == 2 ? kChunkFar : 0u), bark, 0.f, 0.f, level < 2 ? morph : 0.f);
-        if (level == 2)
-            return;
-        constexpr Draw dp[4] = {drPatch, drPatchFar, drPatchFar, drPatchFar}, df[4] = {drPatchFar, drPatchFar, drPatchFar, drPatchFar};
-        const bool near_set = tess || !T.patch_far;
-        const float(&rq)[kRq] = T.cut.patch[near_set ? 0 : 1];
-        const u32 first = T.first[kKindPatch] + (near_set ? 0u : T.count[kKindPatch]);
-        const u32 all = near_set ? T.count[kKindPatch] : T.patch_far;
-        const u32 n = key_prefix(rq, all, 0.5f * half_px);
-        const u32 n_near = std::min(key_prefix(rq, all, r_far), n);
-        const float aux = tess ? flat : 0.f;
-        cut(*this, ccPatch, dp, rec, first, n_near, 1.f, 0.f, hi, kChunkRigid, bark, 0.f, 0.f, aux);
-        cut(*this, ccPatch, df, rec, first + n_near, n - n_near, 1.f, 0.f, hi, kChunkRigid, bark, 0.f, 0.f, aux);
-    }
-
-    // The same in one draw (the shadow passes: no far wood there).
-    void emit_stock(u32 pass, u32 rec, const Template& T, u32 level, Draw d, float half_px, float hi = 1.f, bool tess = false, float morph = 0.f,
-        float flat = 0.f)
-    {
-        const Draw ds[4] = {d, d, d, d};
-        constexpr float none[3] = {0.f, 0.f, 0.f};
-        emit_stock(pass, rec, T, level, ds, none, half_px, hi, tess, morph, flat);
-    }
-
-    // The stock wood's level of detail at view distance d (the tier distances dt): every ring to the quads' end, the
-    // middle level to the clusters', the far level past them - and its morph onto the next level over the last kRingBand
-    // of its range (the view and the near cascade alike: a coarser caster stood out of the view's tube).
-    static void stock_level(float d, const float (&dt)[4], u32& level, float& morph)
-    {
-        level = d < dt[1] ? 0u : (d < dt[3] ? 1u : 2u);
-        morph = level == 0 ? smoothstep(dt[1] * (1.f - kRingBand), dt[1], d) : (level == 1 ? smoothstep(dt[3] * (1.f - kRingBand), dt[3], d) : 0.f);
-        // (QA r__veg_soft without bit 4: the levels switch as they stand.)
-        if (!(ps_r__veg_soft & 4))
-            morph = 0.f;
-    }
-
-    // The stock patches tessellated (the near set) where the camera is within kTessFar of the trunk's lower three fifths,
-    // its flare and its forks - at touching distance, where the 4 cm of its bulge are ten pixels of a silhouette -, the
-    // lift eased in from kTessFar to kTessNear (flat: 1 the stock's own facets, where the far set takes over unseen); past
-    // it the stock's own triangles (4^2 .. 4^4 fewer). By the hull tier, a big crown took its tessellated patches with its
-    // trunk 9 m off: tens of thousands of triangles a tree, a vertex shader each corner - a millisecond a tree.
-    bool near_patches(const Instance& I, const Template& T, float& flat) const
-    {
-        flat = 1.f;
-        // (QA, r__dbg_trees 131072: the stock's own triangles everywhere - the tessellation's look against them.)
-        if (ps_r__dbg_trees & 131072)
-            return false;
-        const Fvector& cam = latch().cam;
-        const Fvector root{I.row[0][3], I.row[1][3], I.row[2][3]};
-        Fvector seg{I.row[0][1], I.row[1][1], I.row[2][1]}, rc;
-        seg.mul(0.6f * T.height);
-        rc.sub(cam, root);
-        Fvector at;
-        at.mad(root, seg, std::clamp(rc.dotproduct(seg) / std::max(seg.square_magnitude(), 1e-6f), 0.f, 1.f));
-        const float gap = at.distance_to(cam) - T.stock_r * I.scale;
-        // (QA r__veg_soft without bit 4: the tessellation whole within 2.5 m, as it switched before.)
-        if (!(ps_r__veg_soft & 4))
-        {
-            flat = 0.f;
-            return gap < 2.5f;
-        }
-        flat = smoothstep(kTessNear, kTessFar, gap);
-        return gap < kTessFar;
     }
 
     // A pass's floor: half its pixel or texel (m) over the tree's scale, a hair under the shaders' (their radii are half
@@ -2697,9 +2504,8 @@ public:
     }
 
     // One tree in the view at distance d: the billboard over the last 15 % before R and on to the far plane; nearer, the
-    // stock wood (its tubes by the silhouette's need, its rings by the tier, its patches), the grafted wood by group (the
-    // shoots past the hulls, the twigs past the quads - a bare crown's a tier later -, the branches past the clusters and
-    // a half), every wood's prefix over the floor at the tree's nearest depth (WoodCut: the shaders' wire rules - a leafy
+    // wood by group, each by the sides its silhouette needs (the trunk and main limbs, the branches past the clusters and
+    // a half; the twigs past the quads, the shoots past the hulls - a bare crown's a tier later), every wood's prefix over the floor at the tree's nearest depth (WoodCut: the shaders' wire rules - a leafy
     // crown's branches at three times it, its twigs at four: under the leaves), the leaves - hulls, then quads, on to the
     // clusters thinned to the leaf floor, their survivors grown (a crown keeps its leaves' look: the spray cards between
     // read as fern fronds) -, the blooms, the clusters, the blobs, each tier crossfading into the next over the last kBand
@@ -2733,9 +2539,7 @@ public:
         float dt[4];
         tiers(I, T, leaves, dt);
         // (A tree with its billboard keeps its clusters on to it - the billboard is baked from them: from blobs a far
-        // crown stood as flat daubs -, its blobs only in the shadows and the rain map; its stock wood takes its far level
-        // where the clusters ended.)
-        const float dt_stock[4] = {dt[0], dt[1], dt[2], dt[3]};
+        // crown stood as flat daubs -, its blobs only in the shadows and the rain map.)
         if (bbs)
             dt[3] = std::max(dt[3], R * 1.05f);
         float fh = smoothstep(dt[0] * (1.f - kBand), dt[0], d), fq = smoothstep(dt[1] * (1.f - kBand), dt[1], d);
@@ -2766,32 +2570,19 @@ public:
         const bool far_tree = 0.06f * std::max(S.bark_scale, 0.25f) * L.px_per_m < 4.f * zmin;
         // The sides by the silhouette's need there (half a pixel of error: 32 sides from a 26 px radius, 16 from 6.6, 8
         // from 2.6, five under it; the depth a metre and a half at the least - inside a crown its nearest point is the
-        // eye's own), a group's twigs eight at the most, its shoots five; the far wood under a pixel and a half (template
-        // metres; all of a far tree's).
+        // eye's own): the trunk and the main limbs up to 32 (under 2.6 px eight still: a few segments), the branches up
+        // to 16, the twigs eight at the most, the shoots five; the far wood under a pixel and a half (template metres;
+        // all of a far tree's).
         const float px1 = 2.f * half_px * std::max(1.5f / zmin, 1.f), rf = far_tree ? 1e9f : 1.5f * px1;
-        const float rs[3] = {far_tree ? 1e9f : 26.f * px1, far_tree ? 1e9f : 6.57f * px1, rf};
-        const float rw[3][3] = {{far_tree ? 1e9f : 6.57f * px1, far_tree ? 1e9f : 2.62f * px1, rf}, {1e9f, far_tree ? 1e9f : 2.62f * px1, rf},
+        const float rw[3][3] = {{far_tree ? 1e9f : 26.f * px1, far_tree ? 1e9f : 6.57f * px1, rf}, {1e9f, far_tree ? 1e9f : 2.62f * px1, rf},
             {1e9f, 1e9f, rf}};
-        constexpr Draw ds[4] = {drStock32, drStock16, drStock8, drStockFar}, dw[4] = {drWood16, drWood8, drWood, drWoodFar};
         // The GPU cut (r3\da_tree_cut.cs) takes the wood and the near leaves past the CPU's prefixes: each element out of
         // the view by its own bent place, its sides, its far wood and its tier by its own depth - a near tree's far side
         // drew at its near side's detail, and its crown out of the view ran the vertex shaders (QA's forced tiers: the
         // CPU's cut alone).
         const bool gpu = tier < 0 && cut_on();
         const float bark = std::max(S.bark_scale, 0.25f);
-        // The stock wood (dissolving into the billboard over its band); its patches tessellated near its trunk.
-        // (A leafy crown's limbs past its leaves at twice the floor - under the clusters' foliage only the thick ones
-        // show -, eased over the clusters' band.)
-        const float ks = leaves ? std::max(1.f, (1.f + fc) / detail) : 1.f;
-        u32 level;
-        float morph, flat;
-        stock_level(d, dt_stock, level, morph);
-        const bool tess = near_patches(I, T, flat);
-        if (gpu)
-            cut_stock(rec, T, level, ks * half_px, fR, tess, rf, bark, morph, flat);
-        else
-            emit_stock(0, rec, T, level, ds, rs, ks * half_px, fR, tess, morph, flat);
-        // The grafted wood by group: a leafy crown's twigs end with its quads and its shoots with its hulls (the leaves
+        // The wood by group: a leafy crown's twigs end with its quads and its shoots with its hulls (the leaves
         // cover them past there); a bare crown keeps them a tier longer, its twigs are its silhouette. A leafy crown's
         // branches at twice the floor among its leaves, four times under its clusters (eased over their band), its twigs
         // at two and a half - each group's prefix ending softly (wood_runs: the limbs at its end shrink away by their
@@ -2808,16 +2599,13 @@ public:
             const float(&rq)[kRq] = T.cut.wood[g];
             if (gpu)
             {
-                // (A group's cap: the twigs eight sides at the most, the shoots five.)
-                constexpr Draw dw1[4] = {drWood8, drWood8, drWood, drWoodFar}, dw2[4] = {drWood, drWood, drWood, drWoodFar};
-                const Draw(&dg)[4] = g == 0 ? dw : (g == 1 ? dw1 : dw2);
                 wood_runs(rq, g_n[g], g_cut[g], [&](u32 a, u32 c, float keep) {
-                    cut(*this, ccWood, dg, rec, g_first[g] + a, c, keep, g_lo[g], fR, 0u, bark);
+                    cut(*this, g == 0 ? ccTrunk : ccWood, kWoodDraws[g], rec, g_first[g] + a, c, keep, g_lo[g], fR, 0u, bark);
                 });
             }
             else
                 wood_runs(rq, g_n[g], g_cut[g], [&](u32 a, u32 c, float keep) {
-                    emit_sides(0, dw, rw[g], rec, g_first[g], g_n[g], a, a + c, rq, g_lo[g], fR, 0u, keep);
+                    emit_sides(0, kWoodDraws[g], rw[g], rec, g_first[g], g_n[g], a, a + c, rq, g_lo[g], fR, 0u, keep);
                 });
         }
         // The foliage: a leafy crown's, or a bare one's withered leaves hanging on through the winter (a marcescent oak's,
@@ -2919,18 +2707,15 @@ public:
         float dt[4];
         tiers(I, T, leaves, dt);
         const u32 w0 = T.first[kKindWood], n1 = T.wood_level[1];
-        // (The near cascade takes the stock rings, their morph and the patches the view draws - tessellated near the trunk:
-        // the stock's flat facets over a concave stretch stood in front of the view's rounded surface and shadowed it, a
-        // dark band down a pine's trunk; the two differ by a centimetre or two, no step in a shadow.)
+        // (A leafy crown's main limbs at three times the floor: inside the crown the leaves' shadow covers the thin ones.)
+        const u32 n0 = key_prefix(T.cut.wood[0], n1, (leaves ? 3.f : 1.f) * half_tx);
+        // (The near cascade's trunk and main limbs by the sides their outline needs there - a five-sided caster's flats
+        // shadowed the view's rounded surface, a dark band down a trunk -, its thin wood five-sided.)
         if (c == 0)
         {
-            u32 level;
-            float morph, flat;
-            stock_level(d, dt, level, morph);
-            const bool tess = near_patches(I, T, flat);
-            emit_stock(1, rec, T, level, drStock16, half_tx, 1.f, tess, morph, flat);
-            // (A leafy crown's branches at three times the floor: inside the crown the leaves' shadow covers the thin ones.)
-            emit(*this, 1, drWood, rec, w0, key_prefix(T.cut.wood[0], n1, (leaves ? 3.f : 1.f) * half_tx), 1.f, 0.f, 1.f);
+            constexpr Draw dsh[4] = {drWood16, drWood8, drWood, drWood};
+            const float t1 = 2.f * half_tx, rsh[3] = {6.57f * t1, 2.62f * t1, 0.f};
+            emit_sides(1, dsh, rsh, rec, w0, n1, 0, n0, T.cut.wood[0], 0.f, 1.f);
             if (!leaves)
             {
                 emit(*this, 1, drWood, rec, w0 + n1, key_prefix(T.cut.wood[1], T.wood_level[2] - n1, half_tx), 1.f, 0.f, 1.f);
@@ -2938,8 +2723,8 @@ public:
                     0.f, 1.f);
             }
             // (The leaves within 22 m, the clusters past them, crossfading over the outer half of it: a tree farther off
-            // casts into the twenty-metre map only at a low sun, its shadow there long and soft - over the stock band's 3 m
-            // its shadow on the ground at one's feet turned from blots to leaves at once as one walked toward it.)
+            // casts into the twenty-metre map only at a low sun, its shadow there long and soft - over a band of 3 m its
+            // shadow on the ground at one's feet turned from blots to leaves at once as one walked toward it.)
             const float l0 = std::min(dt[2], 22.f), fc = smoothstep(l0 * 0.5f, l0, d);
             if ((leaves || (!I.dead && S.marcescent > 0.f)) && fc < 1.f)
             {
@@ -2957,20 +2742,15 @@ public:
         }
         else if (c == 1)
         {
-            // (The far level: its tubes whole, no patches - a forest's patches were tens of thousands of triangles in the
-            // middle map for a texel or two of difference.)
-            emit_stock(1 + c, rec, T, 2u, drStock8, half_tx);
-            // (A leafy crown's shadow there is its clusters'; its grafted branches only when bare.)
-            if (!leaves)
-                emit(*this, 1 + c, drWood, rec, w0, key_prefix(T.cut.wood[0], n1, half_tx), 1.f, 0.f, 1.f);
+            // (A leafy crown's shadow there is its clusters' and its trunk's with the thick limbs.)
+            emit(*this, 1 + c, drWood8, rec, w0, n0, 1.f, 0.f, 1.f);
             const float keep = floor_keep(2.f * T.cluster_r * I.scale, px, 2.f);
             emit_foliage(*this, fo, 1 + c, drCluster, rec, T, kKindCluster, keep * shadow_thin(1 + c), keep, 0.f, 1.f,
                 thin_flags(shadow_thin(1 + c)));
         }
         else
         {
-            emit(*this, 1 + c, drStock8, rec, T.first[kKindStock] + T.stock_lod_first[2], key_prefix(T.cut.stock[2], T.stock_lod_count[2], half_tx),
-                1.f, 0.f, 1.f, kChunkRigid | kChunkFar);
+            emit(*this, 1 + c, drWood, rec, w0, n0, 1.f, 0.f, 1.f);
             // (A blob a dozen texels across at the least, the survivors grown: the far map's tens of thousands of blobs cast
             // the same crowns' shadows - a half of them past that, their cover made up.)
             const float keep = floor_keep(2.f * T.blob_r * I.scale, px, 12.f);
@@ -2989,9 +2769,8 @@ public:
         emit(*this, kRainPass, drBlob, frame_record(*this, i), T.first[kKindBlob], T.count[kKindBlob], 1.f, 0.f, 1.f, kChunkRigid);
     }
 
-    // A shadowed local light: the stock wood's far level (its tubes whole, no patches: a lamp's map is a few centimetres a
-    // texel at the least, and a fork's patches were most of the trees' cost there - three hundred thousand triangles in
-    // a village's lamps), a bare crown's branches and a leafy one's clusters, kept by the light's texel.
+    // A shadowed local light: the trunk and the main limbs (a leafy crown's thick ones alone) and a leafy crown's
+    // clusters, kept by the light's texel - a lamp's map is a few centimetres a texel at the least.
     void light(u32 i, float texel) override
     {
         const Instance& I = instances[i];
@@ -2999,9 +2778,10 @@ public:
         Foliage fo(*this, I);
         const u32 rec = frame_record(*this, i);
         const float half_tx = floor_of(I, texel);
-        emit(*this, 0, drStock8, rec, T.first[kKindStock] + T.stock_lod_first[2], key_prefix(T.cut.stock[2], T.stock_lod_count[2], 0.5f * half_tx),
-            1.f, 0.f, 1.f, kChunkRigid | kChunkFar);
-        if (!I.dead && (I.red || leafy(I.species)))
+        const bool leaves = !I.dead && (I.red || leafy(I.species));
+        emit(*this, 0, drWood8, rec, T.first[kKindWood], key_prefix(T.cut.wood[0], T.wood_level[1], (leaves ? 3.f : 0.5f) * half_tx), 1.f, 0.f,
+            1.f);
+        if (leaves)
         {
             // (Drawn as the near cascade's pass: its thinning.)
             const float keep = floor_keep(2.f * T.cluster_r * I.scale, 1.f / std::max(texel, 1e-3f), 2.f);
@@ -3021,13 +2801,13 @@ TreePopulation& trees()
     if (!g_trees)
     {
         g_trees = &P;
-        // The G-buffer's order, near to far for early-Z: the stock wood, the leaves, the cards, the blooms, the clusters
-        // and blobs, then the grafted and thin wood; the shadow maps' draws. Most of a crown's branches and forks stand
-        // behind its leaves and fail the depth test there instead of running the bark's shader; the trunks stay first,
-        // they hide the crowns behind them.
-        P.draws_view = {drStock32, drStock16, drStock8, drStockFar, drLeaf8, drNeedle2, drSpray, drSprayCut, drSpray4, drLeaf4,
-            drLeafCut, drBloom, drCluster, drBlob, drPatch, drPatchFar, drWood16, drWood8, drWood, drWoodFar};
-        P.draws_shadow = {drStock32, drStock16, drStock8, drPatch, drWood, drLeaf4, drLeafCut, drCluster, drBlob};
+        // The G-buffer's order, near to far for early-Z: the trunks and main limbs, the leaves, the cards, the blooms, the
+        // clusters and blobs, then the branches and the thin wood; the shadow maps' draws. Most of a crown's branches and
+        // forks stand behind its leaves and fail the depth test there instead of running the bark's shader; the trunks
+        // stay first, they hide the crowns behind them.
+        P.draws_view = {drWood32, drWood16, drLeaf8, drNeedle2, drSpray, drSprayCut, drSpray4, drLeaf4, drLeafCut, drBloom, drCluster, drBlob,
+            drWood8, drWood, drWoodFar};
+        P.draws_shadow = {drWood16, drWood8, drWood, drLeaf4, drLeafCut, drCluster, drBlob};
     }
     return P;
 }
@@ -3062,8 +2842,7 @@ void da_trees_stats()
         frame_records(), frame_chunks(), frame_bends(), bend_capacity(), bend_view_capacity(), axis_bend_plants(), axis_bend_records(),
         axis_bend_view_records());
     static constexpr pcstr names[drCount] = {"wood", "leaf 8", "leaf 4", "leaf cut", "bloom", "cluster", "blob", "spray",
-        "spray cut", "spray 4", "wood 8", "needle 2", "wood 16", "stock 32", "stock 16", "stock 8", "patch", "wood far", "stock far",
-        "patch far"};
+        "spray cut", "spray 4", "wood 8", "needle 2", "wood 16", "wood 32", "wood far"};
     for (u32 d = 0; d < drCount; ++d)
         if (P.elements[d])
             Msg("* [trees]   %-9s %8u elements, view %5u chunks, cascades %5u / %5u / %5u, rain %5u", names[d], P.elements[d],
@@ -3112,11 +2891,11 @@ void da_trees_probe(pcstr args)
         for (u32 t = 0; t < P.templates.size(); ++t)
         {
             const Template& T = P.templates[t];
-            Msg("* [trees] template %2u: kind %016llx %-12s bucket %u, %.1f m tall, %.1f m wide, leaf area %.0f m2, %u leaves, %u "
-                "clusters (r %.2f), %u blobs (r %.2f), %u stock and %u patch elements, %u trees (one at %.0f %.0f %.0f)",
-                t, (unsigned long long)T.kind, g_data.species[T.species - kShrubSpecies].name.c_str(), T.bucket, T.height, T.width,
+            Msg("* [trees] template %2u: kind %016llx %-12s model %u, %.1f m tall, %.1f m wide, leaf area %.0f m2, %u leaves, %u "
+                "clusters (r %.2f), %u blobs (r %.2f), %u wood segments, %u trees (one at %.0f %.0f %.0f)",
+                t, (unsigned long long)T.kind, g_data.species[T.species - kShrubSpecies].name.c_str(), T.model, T.height, T.width,
                 T.leaf_area, T.count[kKindLeaf], T.count[kKindCluster], T.cluster_r, T.count[kKindBlob], T.blob_r,
-                T.count[kKindStock], T.count[kKindPatch], wearers[t], first[t] != ~0u ? P.instances[first[t]].bound.P.x : 0.f,
+                T.count[kKindWood], wearers[t], first[t] != ~0u ? P.instances[first[t]].bound.P.x : 0.f,
                 first[t] != ~0u ? P.instances[first[t]].box.vMin.y : 0.f, first[t] != ~0u ? P.instances[first[t]].bound.P.z : 0.f);
         }
         return;
@@ -3149,21 +2928,62 @@ void da_trees_probe(pcstr args)
         float dt[4];
         P.tiers(I, T, !I.dead, dt);
         pcstr tier = d < dt[0] ? "hulls" : d < dt[1] ? "quads" : d < dt[2] ? "thinned quads" : d < dt[3] ? "clusters" : d < P.R ? "blobs" : "billboard";
-        Msg("* [trees] probe %2u: kind %016llx %-10s at %5.1f m (%6.1f %5.1f %6.1f), %.1f m tall, youth %.2f, template %u (bucket %u, "
+        Msg("* [trees] probe %2u: kind %016llx %-10s at %5.1f m (%6.1f %5.1f %6.1f), %.1f m tall, youth %.2f, template %u (model %u, "
             "%u leaves), %s%s%s",
             u32(k), (unsigned long long)T.kind, g_data.species[I.species - kShrubSpecies].name.c_str(), d, I.bound.P.x, I.box.vMin.y,
-            I.bound.P.z, I.tree_h, I.youth, I.tmpl, T.bucket, T.count[kKindLeaf], tier, I.dead ? ", dead" : "", I.red ? ", red needles" : "");
+            I.bound.P.z, I.tree_h, I.youth, I.tmpl, T.model, T.count[kKindLeaf], tier, I.dead ? ", dead" : "", I.red ? ", red needles" : "");
         // The trunk's sway this frame: the stock root's oscillator and the push per metre the shader takes.
         if (I.wind)
         {
             const FTreeVisualWind s = I.wind->wind_state();
             const Latch& L = latch();
             const Fvector2 push = trunk_push(s.now, L.tree_wave, L.tree_wind, L.wind_field, Fvector{I.row[0][3], I.row[1][3], I.row[2][3]}, s.gate);
-            Msg("* [trees] probe %2u: wind root, gate %.0f, q %.2f, freq %.2f, field %.2f, push %.3f per m, climbable to %.1f m", u32(k),
-                s.gate, s.now.x, s.now.y, L.wind_field.z, std::sqrt(push.x * push.x + push.y * push.y), I.climb_top);
+            Msg("* [trees] probe %2u: wind root, gate %.0f, q %.2f, freq %.2f, field %.2f, push %.3f per m", u32(k), s.gate, s.now.x,
+                s.now.y, L.wind_field.z, std::sqrt(push.x * push.x + push.y * push.y));
         }
         else
             Msg("* [trees] probe %2u: no wind root - the trunk stands still", u32(k));
+        // The trunk's collision at breast height: four level rays from 2 m off its bark toward its centre (the hull's
+        // trunk ring nearest 1.3 m above its root); each hit's distance (2 m: on the bark) and the level's material.
+        if (g_pGameLevel && I.tmpl < P.hulls.size() && P.hulls[I.tmpl].chains.size() >= 2)
+        {
+            const Hull& H = P.hulls[I.tmpl];
+            const auto world = [&I](const Fvector& m) {
+                return Fvector{I.row[0][0] * m.x + I.row[0][1] * m.y + I.row[0][2] * m.z + I.row[0][3],
+                    I.row[1][0] * m.x + I.row[1][1] * m.y + I.row[1][2] * m.z + I.row[1][3],
+                    I.row[2][0] * m.x + I.row[2][1] * m.y + I.row[2][2] * m.z + I.row[2][3]};
+            };
+            const Fvector4& r0 = H.rings[H.chains[0]];
+            const float y0 = world(Fvector{r0.x, r0.y, r0.z}).y;
+            u32 best = H.chains[0];
+            for (u32 q = H.chains[0]; q < H.chains[1]; ++q)
+                if (std::abs(world(Fvector{H.rings[q].x, H.rings[q].y, H.rings[q].z}).y - y0 - 1.3f) <
+                    std::abs(world(Fvector{H.rings[best].x, H.rings[best].y, H.rings[best].z}).y - y0 - 1.3f))
+                    best = q;
+            const Fvector c = world(Fvector{H.rings[best].x, H.rings[best].y, H.rings[best].z});
+            const float rad = H.rings[best].w * I.scale;
+            string256 hits{};
+            for (u32 d = 0; d < 4; ++d)
+            {
+                const float a = float(d) * PI_DIV_2;
+                const Fvector out{std::cos(a), 0.f, std::sin(a)};
+                Fvector from, dir;
+                from.mad(c, out, rad + 2.f);
+                dir.invert(out);
+                collide::rq_result R{};
+                string64 one;
+                if (g_pGameLevel->ObjectSpace.RayPick(from, dir, rad + 4.f, collide::rqtStatic, R, nullptr) && R.element >= 0)
+                {
+                    const CDB::TRI& t = g_pGameLevel->ObjectSpace.GetStaticTris()[R.element];
+                    const SGameMtl* m = GMLib.GetMaterialByIdx(u16(t.material));
+                    xr_sprintf(one, " %.2f (%s)", R.range, m ? m->m_Name.c_str() : "?");
+                }
+                else
+                    xr_strcpy(one, " miss");
+                xr_strcat(hits, one);
+            }
+            Msg("* [trees] probe %2u: collision at %.1f m, bark radius %.2f m, rays from 2 m:%s", u32(k), c.y - y0, rad, hits);
+        }
         if (ray)
             Msg("* [trees] probe %2u: %u clusters (r %.2f m), %u blobs (r %.2f m), leaf area %.0f m2, scale %.2f, tiers "
                 "%.0f %.0f %.0f %.0f m, R %.0f m",

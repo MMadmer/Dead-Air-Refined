@@ -1,0 +1,106 @@
+{
+ "species": "bet_pen",
+ "preset": "Birch - Silver",
+ "twig": "Release 2\\PaperBirchTwig.blend",
+ "params": {
+  "simulation_flushes": 2,
+  "simulation_scale": 1.4,
+  "turn_random": 0.02,
+  "favor_end": 0.5,
+  "turn_up": 0.15,
+  "add_angle": 0.72,
+  "twig_density": 0.12,
+  "drop_shaded": 0.12,
+  "drop_weak": 0.1,
+  "drop_stick_around": 0.3,
+  "add_chance": 0.9,
+  "bend_end_weight": 0.15,
+  "bend_end_weight_solidify": 0.3,
+  "bend_reaction": 0.9
+ },
+ "variants": [
+  {
+   "name": "bet_pen_y1",
+   "height": 7,
+   "max_years": 40,
+   "seed": 11,
+   "params": {
+    "bend_end_weight": 0.05,
+    "turn_up": 0.25,
+    "simulation_flushes": 1,
+    "twig_density": 0.3,
+    "thicken_join": 1.0,
+    "internode_gain": 0.00025,
+    "simulation_scale": 1.15
+   }
+  },
+  {
+   "name": "bet_pen_y2",
+   "height": 7,
+   "max_years": 40,
+   "seed": 12,
+   "params": {
+    "bend_end_weight": 0.05,
+    "turn_up": 0.25,
+    "surround_enabled": true,
+    "surround_density": 0.4,
+    "surround_distance": 4.0,
+    "simulation_flushes": 1,
+    "twig_density": 0.3,
+    "thicken_join": 1.0,
+    "internode_gain": 0.00025,
+    "simulation_scale": 1.15
+   }
+  },
+  {
+   "name": "bet_pen_m1",
+   "height": 16,
+   "max_years": 120,
+   "seed": 1,
+   "params": {
+    "add_chance": 0.72,
+    "twig_density": 0.08
+   }
+  },
+  {
+   "name": "bet_pen_m2",
+   "height": 16,
+   "max_years": 120,
+   "seed": 3,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.5,
+    "surround_distance": 5.0,
+    "drop_shaded": 0.18
+   }
+  },
+  {
+   "name": "bet_pen_t1",
+   "height": 24,
+   "max_years": 150,
+   "seed": 5,
+   "params": {
+    "bend_end_weight": 0.05,
+    "turn_up": 0.35,
+    "surround_enabled": true,
+    "surround_density": 0.25,
+    "surround_distance": 7.0,
+    "drop_shaded": 0.15
+   }
+  },
+  {
+   "name": "bet_pen_t2",
+   "height": 24,
+   "max_years": 150,
+   "seed": 4,
+   "params": {
+    "surround_enabled": true,
+    "surround_density": 0.25,
+    "surround_distance": 7.0,
+    "bend_end_weight": 0.08,
+    "turn_up": 0.2,
+    "twig_density": 0.1
+   }
+  }
+ ]
+}

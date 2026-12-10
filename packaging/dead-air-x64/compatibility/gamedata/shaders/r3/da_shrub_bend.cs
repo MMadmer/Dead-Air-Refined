@@ -29,8 +29,8 @@ void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
 	const uint4 C = da_shrub_chunks.Load4(chunk * 16u);
 	// (The chunk's own bend slot: the ones that bend numbered in order.)
 	const uint slot = (C.w >> 16) * SHRUB_CHUNK + tid.x;
-	// (A rigid chunk rides a tree's fixed stock axes: its vertex shaders bend nothing. A plant bent by its axes has their
-	// records: da_shrub_axis_bend.cs.)
+	// (A rigid chunk moves with a tree's trunk sway alone: its vertex shaders bend nothing. A plant bent by its axes has
+	// their records: da_shrub_axis_bend.cs.)
 	if (tid.x >= (C.z & 0xFFu) || slot >= uint(da_shrub_bend_cap.x) || (C.z & SHRUB_CHUNK_RIGID) != 0u || (C.w >> 16) == SHRUB_CHUNK_AXES)
 		return;
 	const shrub_inst I = shrub_inst_load(C.x);

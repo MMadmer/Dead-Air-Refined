@@ -5,7 +5,7 @@
 //
 // The trees' atlas pair (da_trees.h: $user$da_tree_bb and _nm, a cell set's eight views a row of cells - a template's
 // own, and the dead look of a template some of whose trees stand dead among living ones): each set drawn from its
-// template's own far tiers as the G-buffer has them at the billboards' distance R - the stock wood and its patches, the
+// template's own far tiers as the G-buffer has them at the billboards' distance R - its trunk and main limbs, the
 // clusters, the day's species tables, the snow, the dead and the red needles -, eight orthographic views along its stock
 // facets' normals, four by four samples a texel; resolved into a staging chain (the coverage, the albedo, the normal in
 // the bake camera's view space, the hemisphere light, the foliage), its empty texels filled from the coarser levels,
@@ -70,7 +70,7 @@ constexpr float kBudgetMs = 0.3f, kDaySteps = 2.f;
 constexpr pcstr kCommonFiles[] = {"da_tree_bake.h", "da_tree_bake_quad.vs", "da_tree_bake_resolve.ps", "da_tree_bake_chain.ps",
     "da_tree_bake_cover.cs"};
 constexpr pcstr kTreeFiles[] = {"da_tree_bake_mass.ps", "da_tree_bake_wood.ps", "da_tree_bake_mip.ps", "da_tree_bake_mip_top.ps",
-    "da_shrub_cluster.vs", "da_tree_stock.vs", "da_tree_patch.vs", "da_shrub_cluster.ps", "da_shrub_wood.ps"};
+    "da_shrub_cluster.vs", "da_shrub_wood.vs", "da_shrub_cluster.ps", "da_shrub_wood.ps"};
 constexpr pcstr kLodsFiles[] = {"da_tree_bake_lods.ps", "da_tree_bake_stock.vs", "da_tree_bake_stock.ps"};
 
 // The bake's passes: no stencil, both sides, the depth only for the views; the vegetation's texture arrays and the
@@ -289,7 +289,7 @@ QuadRec quad(float x0, float y0, float x1, float y1, float w, float h, float s0,
 struct Shared
 {
     bool tried{}, common{}, trees{}, lods{}, gpu{}, gpu_failed{};
-    ref_shader s_mass, s_stock, s_patch, s_resolve, s_chain, s_mip, s_mip_top, s_lods, s_part, s_cover;
+    ref_shader s_mass, s_wood, s_resolve, s_chain, s_mip, s_mip_top, s_lods, s_part, s_cover;
     // An empty texture list: set, the backend unbinds the textures it bound and forgets them (unbind).
     ref_texture_list no_tex;
     MipTex ss_d, ss_nm, ss_m, stage_d, stage_nm, stage_m, fill_d, fill_nm, fill_m;
@@ -321,15 +321,13 @@ bool shaders()
     g_sh.common = ready(g_sh.s_resolve) && ready(g_sh.s_chain) && ready(g_sh.s_cover);
     if (g_sh.common && files_present(kTreeFiles))
     {
-        static CBlender_tree_bake b_mass("da_shrub_cluster", "da_tree_bake_mass", true), b_stock("da_tree_stock", "da_tree_bake_wood", true),
-            b_patch("da_tree_patch", "da_tree_bake_wood", true), b_mip("da_tree_bake_quad", "da_tree_bake_mip", false),
-            b_mip_top("da_tree_bake_quad", "da_tree_bake_mip_top", false);
+        static CBlender_tree_bake b_mass("da_shrub_cluster", "da_tree_bake_mass", true), b_wood("da_shrub_wood", "da_tree_bake_wood", true),
+            b_mip("da_tree_bake_quad", "da_tree_bake_mip", false), b_mip_top("da_tree_bake_quad", "da_tree_bake_mip_top", false);
         g_sh.s_mass.create(&b_mass, "r2" DELIMITER "da_tree_bake_mass");
-        g_sh.s_stock.create(&b_stock, "r2" DELIMITER "da_tree_bake_stock_wood");
-        g_sh.s_patch.create(&b_patch, "r2" DELIMITER "da_tree_bake_patch");
+        g_sh.s_wood.create(&b_wood, "r2" DELIMITER "da_tree_bake_wood");
         g_sh.s_mip.create(&b_mip, "r2" DELIMITER "da_tree_bake_mip");
         g_sh.s_mip_top.create(&b_mip_top, "r2" DELIMITER "da_tree_bake_mip_top");
-        g_sh.trees = ready(g_sh.s_mass) && ready(g_sh.s_stock) && ready(g_sh.s_patch) && ready(g_sh.s_mip) && ready(g_sh.s_mip_top);
+        g_sh.trees = ready(g_sh.s_mass) && ready(g_sh.s_wood) && ready(g_sh.s_mip) && ready(g_sh.s_mip_top);
     }
     if (g_sh.common && files_present(kLodsFiles))
     {
@@ -403,7 +401,7 @@ void release_gpu()
 
 void release_shaders()
 {
-    for (ref_shader* s : {&g_sh.s_mass, &g_sh.s_stock, &g_sh.s_patch, &g_sh.s_resolve, &g_sh.s_chain, &g_sh.s_mip, &g_sh.s_mip_top, &g_sh.s_lods,
+    for (ref_shader* s : {&g_sh.s_mass, &g_sh.s_wood, &g_sh.s_resolve, &g_sh.s_chain, &g_sh.s_mip, &g_sh.s_mip_top, &g_sh.s_lods,
              &g_sh.s_part, &g_sh.s_cover})
         s->destroy();
     g_sh.no_tex = ref_texture_list{};
@@ -730,12 +728,12 @@ struct TreeBake
     // Each cell set's state (a template's, then the dead looks', da_trees.h).
     xr_vector<TmplState> st;
     // The batch in the works: its cell sets (a row of the staging each), its views done; each set's API view, chunk
-    // ranges (drStock8, drPatch, drCluster), views, hemisphere light's scale and season.
+    // ranges (drWood8, drCluster), views, hemisphere light's scale and season.
     struct Item
     {
         u32 set{};
         DaTreeBbTemplate tb{};
-        u32 first[3]{}, count[3]{};
+        u32 first[2]{}, count[2]{};
         ViewXf view[8]{};
         bool ok[8]{};
         float hscale{};
@@ -867,8 +865,7 @@ u64 tree_season(u32 species)
 }
 
 // A cell set's batch item (record `row`): its template's record in the set's look, its chunks (the far tiers at R: the
-// stock wood's coarsest rings, its patches as the stock has them - the far list, not the near one's tessellation -, the
-// clusters the pixel floor keeps, unthinned: the view's clusters run on to R and dissolve into the billboard, so it
+// trunk and the main limbs over the pixel floor - the view's last wood there -, the clusters the pixel floor keeps, unthinned: the view's clusters run on to R and dissolve into the billboard, so it
 // shows what they show - baked from the blobs, a poplar's billboard stood as flat daubs with the sky between them),
 // its views. False: no item; `later` with it: its chunks do not fit the batch's room beside the items before it (it
 // waits for the next batch whole - a cut one baked half a tree).
@@ -889,10 +886,9 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
         c_first = on->at(0);
         c_count = on->at(kept(on->n, keep_c)) - c_first;
     }
-    const u32 firsts[3] = {T.first[kKindStock] + T.stock_lod_first[2], T.first[kKindPatch] + T.count[kKindPatch],
-        T.first[kKindCluster] + c_first};
-    const u32 counts[3] = {T.stock_lod_count[2], T.patch_far, c_count};
-    const float keeps[3] = {1.f, 1.f, keep_c};
+    const u32 firsts[2] = {T.first[kKindWood], T.first[kKindCluster] + c_first};
+    const u32 counts[2] = {key_prefix(T.cut.wood[0], T.wood_level[1], 0.495f / px), c_count};
+    const float keeps[2] = {1.f, keep_c};
     size_t need = 0;
     for (const u32 c : counts)
         need += (c + kChunk - 1) / kChunk;
@@ -919,13 +915,13 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     rec[19] = h2(0.f, 0.f);
     rec[20] = h2(0.f, 0.f);
     rec[21] = h2(0.f, 0.f);
-    rec[22] = h2(T.height, T.climb_top);
+    rec[22] = h2(T.height, 0.f);
     rec[23] = (T.aux_first & 0xFFFFFFu) | (u8f(tb.youth) << 24);
     // (No axis records: the bake's chunks are rigid.)
     rec[24] = ~0u;
     rec[25] = T.axis_count;
     recs.insert(recs.end(), std::begin(rec), std::end(rec));
-    for (u32 k = 0; k < 3; ++k)
+    for (u32 k = 0; k < 2; ++k)
     {
         it.first[k] = u32(chunks.size());
         for (u32 e = 0; e < counts[k]; e += kChunk)
@@ -963,9 +959,9 @@ void tree_draw_view(CBackend& cmd, const Population& P, const TreeBake::Item& it
     // far tiers' sizes on the screen, their wire rule and their leaves' clumps decide as they do at the switch.
     const Latch& L = latch();
     const float m_px = std::max(g_tb.info.R, 1.f) / std::max(bake_px_per_m(), 1.f) / std::max(vx.depth, 1.f);
-    static constexpr u32 kDraws[3] = {drStock8, drPatch, drCluster};
-    const ref_shader* progs[3] = {&g_sh.s_stock, &g_sh.s_patch, &g_sh.s_mass};
-    for (u32 k = 0; k < 3; ++k)
+    static constexpr u32 kDraws[2] = {drWood8, drCluster};
+    const ref_shader* progs[2] = {&g_sh.s_wood, &g_sh.s_mass};
+    for (u32 k = 0; k < 2; ++k)
     {
         if (!it.count[k])
             continue;
@@ -977,7 +973,7 @@ void tree_draw_view(CBackend& cmd, const Population& P, const TreeBake::Item& it
         // is its mean blot, a disc as wide as the root of its cover, and a thin crown's discs stood apart as dots and
         // dashes with the sky between them - and clipped against the dither, the bake's samples averaging both into the
         // crown's true cover; the wood keeps a runtime pixel at R.)
-        cmd.set_c("da_shrub_cam", vx.eye.x, vx.eye.y, vx.eye.z, k == 2 ? m_px / kBakeLeafZoom : m_px);
+        cmd.set_c("da_shrub_cam", vx.eye.x, vx.eye.y, vx.eye.z, k == 1 ? m_px / kBakeLeafZoom : m_px);
         cmd.set_c("da_shrub_fwd", vx.fwd.x, vx.fwd.y, vx.fwd.z, 0.f);
         cmd.set_c("da_shrub_time", 0.f, 0.f, 0.f, 0.f);
         // (The sun straight ahead of the camera: the leaves' translucency at its full value, the billboard's shader turns

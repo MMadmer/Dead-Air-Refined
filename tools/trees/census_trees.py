@@ -16,11 +16,6 @@ Inputs (read-only):
 
     python tools/trees/census_trees.py [--levels DIR] [--inventory DIR] [--species DIR]
 
-The skeleton id of a kind is the content key of its wood (the flora\\trunk_wave parts: bark and cut ends): one part's
-key as it is, several hashed together like a kind key (FNV-1a 64 over the sorted keys as little-endian u64). Kinds
-without wood and the oversize bushes grown as young trees get `p<kind key>` (procedural). The other plausible
-readings are kept as `skel_candidates`; make_trees.py takes the first one that has a .dtsk file once the skeletons
-exist.
 """
 import argparse
 import collections
@@ -352,7 +347,7 @@ SPECIES_RULES = [('sosnodub', 'pine'), ('atp_birch', 'birch'), ('bereza', 'birch
                  ('atp_spruce', 'spruce'), ('elka', 'spruce'), ('orex', 'walnut')]
 TREE_SET = ('TREE', 'BUSH_KEPT_STOCK', 'FALLEN', 'LOG', 'STUMP', 'DEBRIS')
 # Stay stock (CONTRACT 2): the lying and dead-wood categories, leafy or not. Every standing tree is upgraded, the
-# anomaly-sculpted and the charred ones too (the skeletons keep the stock triangles where the rings miss the sculpting).
+# anomaly-sculpted and the charred ones too.
 STOCK_CATEGORIES = ('FALLEN', 'LOG', 'STUMP', 'DEBRIS')
 # A standing anomaly's or burnt tree's crown is alive when its main cards carry foliage (green, dried or the Red
 # Forest's red leaves); bare twigs, dead cards or no cards at all make it a dead tree.
@@ -369,24 +364,6 @@ def hint_of(name):
         if k in name:
             return sp
     return None
-
-
-def skeleton_ids(key, sidecar_parts):
-    """The skeleton id of a kind and the other readings of the rule (see the module notes)."""
-    wood = [p for p in sidecar_parts if p['blender'].lower() == 'flora\\trunk_wave']
-    bark = [p for p in wood if p['role'] != 'cap']
-    keys = sorted(int(p['part_key'], 16) for p in wood)
-    bkeys = sorted(int(p['part_key'], 16) for p in bark)
-    if not keys:
-        return 'p%016x' % key, []
-    cands = []
-    for c in (keys[0] if len(keys) == 1 else kind_key(keys), kind_key(keys),
-              bkeys[0] if len(bkeys) == 1 else (kind_key(bkeys) if bkeys else None), kind_key(bkeys) if bkeys else None,
-              max(bark or wood, key=lambda p: p['tris'])['part_key']):
-        c = c if isinstance(c, str) else ('%016x' % c if c is not None else None)
-        if c and c not in cands:
-            cands.append(c)
-    return cands[0], cands[1:]
 
 
 def live_log_parity(path, kinds, shrub_kinds, max_top):
@@ -502,17 +479,6 @@ def census(args):
                     h = hint_of(tex_of(p['shader']))
                     if h:
                         card_area[h] += p['area_m2']
-        if side:
-            skel, cands = skeleton_ids(key, side['parts'])
-        else:
-            skel, cands = 'p%016x' % key, []
-        if cls == 'YOUNG':
-            skel, cands = 'p%016x' % key, []
-        wood = []
-        if side:
-            for p in side['parts']:
-                if p['blender'].lower() == 'flora\\trunk_wave':
-                    wood.append({'key': p['part_key'], 'role': p['role'], 'texture': tex_of(p['shader']), 'tris': p['tris']})
         # Placements: the census's own (the shrubs' size rule for the oversize bushes).
         levels = collections.Counter()
         tops, tilts, scales = [], [], []
@@ -546,7 +512,6 @@ def census(args):
             'species_hint': f.get('species') or [], 'card_area': {h: round(a, 2) for h, a in card_area.most_common()},
             'main_cards': f.get('main_cards') or [], 'cards': f.get('cards') or {}, 'barks': f.get('barks') or [],
             'flags': flags, 'bush_class': bush_cls if f['category'] == 'BUSH_KEPT_STOCK' else None,
-            'skel': skel, 'skel_candidates': cands, 'wood_parts': wood,
             'signature': sig, 'family_rows': rows,
             'levels': dict(sorted(levels.items(), key=lambda kv: -kv[1])), 'placements': sum(levels.values()),
             'top': {'p10': q(tops, 10), 'p50': q(tops, 50), 'p90': q(tops, 90), 'max': q(tops, 100)},
@@ -655,8 +620,6 @@ def main():
                           'FNV-1a 64 of the lower-case shader string, its zero, the u32 triangle count of the full-detail '
                           'window and the wrapping sum of the triangles\' hashes (vertices as mm positions and uv mod 2048, '
                           'sorted per triangle); kind key = FNV-1a 64 over the sorted part keys (u64 LE)',
-        'skeleton_rule': 'the wood parts (flora\\trunk_wave: bark and cut ends): one part\'s key, several hashed like a '
-                         'kind key; no wood or a young tree: p<kind key>',
         'signature_rule': '[shrub_families] format: FNV-1a 64 over the parts sorted by shader (lower-case string + zero + '
                           'u32 triangles); rows <member key>:<box mm min xyz>:<box mm max xyz>:<area m2>',
         'classes': dict(cnt), 'parity': parity,

@@ -1,34 +1,36 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""A tree The Grove grew (export_grove.py's raw export) as a grown tree file, .dtgr (tools/trees/FORMAT.md, "Grown tree
-file"; docs/dead-air/TREES.md, "Grown trees").
+"""A tree The Grove grew (export_grove.py's raw export) as a grown tree file, .dtgr version 2 (tools/trees/FORMAT.md,
+"Grown tree file"; docs/dead-air/TREES.md, "Grown trees").
 
-The trunk and the limbs from --skeleton-r on (their base radius, metres) go into the file's skeleton as ring axes (the
-engine draws them as the stock wood is drawn); the thinner branches, the twigs' stems and every leaf follow as the file's
-own axes and leaves. Dead branches thinner than --dead-r are left out. The radii of the thick wood are eased toward
---butt-r at the trunk's base (The Grove's pipe model grows a trunk twice as thick as the stock trees the kind replaces);
-wood under 5 cm keeps its radius. Blender's axes (z up) become the engine's (y up).
+Every branch The Grove kept is an axis of the file as it grew - its nodes (simplified where they lie on a straight line
+within a tenth of their radius) and its radii unchanged -, the trunk first, each branch after its parent and attached
+where it leaves it. Dead branches thinner than --dead-r are left out. A branch that ends thick (a broken or shed limb's
+stub, a cut top) is closed by a rounded end of bark. Each twig instance's stem is an axis on the living branch it grows
+from (the nearest point of the wood to the stem's foot), its leaves the file's leaves. Blender's axes (z up) become the
+engine's (y up).
 
-Usage: python -I grove_convert.py <raw.json> <out.dtgr> [--butt-r 0.85] [--skeleton-r 0.04] [--dead-r 0.01]
-                                  [--stats <stats.json>]"""
+A conifer's needles are gathered into tufts along their shoots (--tufts: the species' tuft length, m), the elements the
+engine draws a conifer's needles as.
+
+Usage: python -I grove_convert.py <raw.json> <out.dtgr> [--dead-r 0.006] [--tufts 0.1] [--stats <stats.json>]"""
 import argparse
-import hashlib
 import json
 import math
 import os
 import struct
-import sys
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'skeleton'))
-import dtsk  # noqa: E402
-
 # The generator's blade fill (da_shrub_gen.cpp kBladeFill): a leaf's area from its element's length and width.
 BLADE_FILL = 0.67
-EASE_FROM = 0.05
-CELL = 0.5
+# The base radii (m) from which a branch is the engine's level 1 (a limb) and level 2 (a branch); thinner ones are 3.
+LEVEL_R = (0.04, 0.012)
+# A branch whose last radius is this (m) or more ends in a rounded end, not an open tube.
+NUB_R = 0.0035
+# The wood's sample spacing (m) for finding a twig's branch.
+SAMPLE = 0.02
 
 
 def to_engine(p):
@@ -83,9 +85,11 @@ def project(p, q):
     return float(s[k] + t[k] * np.linalg.norm(ab[k])), float(d[k])
 
 
-def twig_parts(mesh):
-    """A twig mesh's stem (the largest wood part: a centre line by slices along the twig's x, with radii) and its leaves
-    (base, midrib, upper side, length, width; the base the end nearer the stem), in the twig's space."""
+def twig_parts(mesh, tuft=0.0):
+    """A twig mesh's stem (the largest wood part: a centre line by slices along the twig's x from the end at the twig's
+    origin, with radii) and its leaves (base, midrib, upper side, length, width; the base the end nearer the wood), in
+    the twig's space. With tuft (m) its needles are gathered into tufts instead: a piece of that length of the shoot
+    nearest their bases is one element."""
     v = np.array(mesh['v'], float)
     tris = mesh['tris']
     parent = list(range(len(v)))
@@ -103,9 +107,18 @@ def twig_parts(mesh):
     comps = {}
     for t in tris:
         comps.setdefault(find(t[0][0]), []).append(t)
-    mats = mesh['mats']
-    wood = [ts for ts in comps.values() if mats[ts[0][2]] == 'Twig']
-    stem_tris = max(wood, key=len)
+    # (A twig pack names its materials its own way: the wood's name says twig, bark, wood, stem or branch; the rest are
+    # leaves or needles.)
+    # A conifer pack may give its needles the wood's material: a needle is a part of a few faces, a shoot a tube of
+    # hundreds.
+    mats = [any(w in m.lower() for w in ('twig', 'bark', 'wood', 'stem', 'branch')) for m in mesh['mats']]
+
+    def is_wood(ts):
+        return mats[ts[0][2]] and (tuft <= 0.0 or len(ts) >= 24)
+
+    wood = [ts for ts in comps.values() if is_wood(ts)]
+    # (The stem is the wood part at the twig's origin, where the instance sits on its branch.)
+    stem_tris = min(wood, key=lambda ts: np.linalg.norm(v[[i for t in ts for i in t[0]]], axis=1).min())
     sv = v[sorted({i for t in stem_tris for i in t[0]})]
     x0, x1 = sv[:, 0].min(), sv[:, 0].max()
     # (Three slices: a twig's stem is short and nearly straight, and every segment is a tube drawn.)
@@ -119,153 +132,172 @@ def twig_parts(mesh):
         pts.append(c)
         rad.append(float(np.mean(np.linalg.norm(sv[m][:, 1:] - c[1:], axis=1))))
     pts = np.array(pts)
-    # (The ends: the stem's first and last slices pushed to its ends along their own line.)
+    # (The ends: the stem's first and last slices pushed to its ends along their own line; the foot is the end at the
+    # twig's origin, where the instance sits on its branch.)
     pts[0] = pts[0] + unit(pts[0] - pts[1]) * abs(pts[0][0] - x0)
     pts[-1] = pts[-1] + unit(pts[-1] - pts[-2]) * abs(x1 - pts[-1][0])
-    leaves = []
+    if np.linalg.norm(pts[-1]) < np.linalg.norm(pts[0]):
+        pts, rad = pts[::-1].copy(), rad[::-1]
+    wood_v = cKDTree(v[sorted({i for ts in wood for t in ts for i in t[0]})])
+    blades = []
     for ts in comps.values():
-        if mats[ts[0][2]] != 'Leaves':
+        if is_wood(ts):
             continue
         p = v[sorted({i for t in ts for i in t[0]})]
         c = p.mean(0)
         _, sv_, vt = np.linalg.svd(p - c, full_matrices=False)
-        # (The acorns and their cups are round, their stalks two faces: a leaf is long.)
-        if sv_[0] / math.sqrt(len(p)) < 0.015 or len(ts) < 20:
-            continue
         ax, across = vt[0], vt[1]
+        u = (p - c) @ ax
+        w = (p - c) @ across
+        if tuft > 0.0:
+            # (A needle, or a pair of them, is long and thin whatever its triangles.)
+            if u.max() - u.min() < 2.0 * (w.max() - w.min()):
+                continue
+        # (Fruit and their cups are round, their stalks two faces: a leaf is long. The engine sets the species' own
+        # fruit.)
+        elif sv_[0] / math.sqrt(len(p)) < 0.015 or len(ts) < 20:
+            continue
         n = np.zeros(3)
         for t in ts:
             a, b, cc = v[t[0]]
             n += np.cross(b - a, cc - a)
-        up = vt[2] if vt[2] @ n >= 0.0 else -vt[2]
-        u = (p - c) @ ax
-        w = (p - c) @ across
+        up = vt[2] if len(vt) > 2 and vt[2] @ n >= 0.0 else (-vt[2] if len(vt) > 2 else unit(np.cross(ax, across)))
         ends = [c + ax * u.min(), c + ax * u.max()]
-        dist = [project(pts, e)[1] for e in ends]
-        if dist[1] < dist[0]:
+        if wood_v.query(ends[1])[0] < wood_v.query(ends[0])[0]:
             ax, u = -ax, -u
         mid = c + across * (0.5 * (w.min() + w.max()))
         base = mid + ax * u.min()
-        leaves.append(dict(p=base, dir=ax, up=up, len=float(u.max() - u.min()), wid=float(w.max() - w.min())))
-    return dict(stem=pts, r=np.maximum(np.array(rad), 0.0008), leaves=leaves)
+        blades.append(dict(p=base, dir=ax, up=up, len=float(u.max() - u.min()), wid=float(w.max() - w.min())))
+    if tuft <= 0.0 or not blades:
+        return dict(stem=pts, r=np.maximum(np.array(rad), 0.0008), leaves=blades)
+
+    # The tufts: each needle on the shoot nearest its base, each shoot cut into pieces of the tuft's length along its
+    # own line; a piece's needles are one element along the shoot from its first base, as long as its needles reach
+    # along it and as wide as their tips reach round it.
+    shoot_v = [v[sorted({i for t in ts for i in t[0]})] for ts in wood]
+    label = np.concatenate([np.full(len(q), k) for k, q in enumerate(shoot_v)])
+    near = cKDTree(np.vstack(shoot_v))
+    by_shoot = {}
+    for f in blades:
+        by_shoot.setdefault(int(label[near.query(f['p'])[1]]), []).append(f)
+    tufts = []
+    for k, group in by_shoot.items():
+        q = shoot_v[k]
+        c = q.mean(0)
+        line = np.linalg.svd(q - c, full_matrices=False)[2][0]
+        # (Along the shoot away from the twig's origin.)
+        if (q @ line).argmax() == np.linalg.norm(q, axis=1).argmin():
+            line = -line
+        b = np.array([f['p'] for f in group])
+        tips = np.array([f['p'] + f['dir'] * f['len'] for f in group])
+        tb = (b - c) @ line
+        piece = np.floor((tb - tb.min()) / tuft).astype(int)
+        for j in np.unique(piece):
+            m = piece == j
+            ends = np.vstack([b[m], tips[m]])
+            t = (ends - c) @ line
+            start = c + line * t.min()
+            rel = tips[m] - start
+            across = np.linalg.norm(rel - np.outer(rel @ line, line), axis=1)
+            up = unit(np.mean([f['up'] for f, mm in zip(group, m) if mm], 0))
+            up = unit(up - line * (up @ line), unit(np.cross(line, [0.0, 0.0, 1.0])))
+            width = max(2.0 * float(np.quantile(across, 0.9)), 0.004)
+            tufts.append(dict(p=start, dir=line, up=up, len=float(max(t.max() - t.min(), 0.01)), wid=min(width, 0.99)))
+    return dict(stem=pts, r=np.maximum(np.array(rad), 0.0008), leaves=tufts)
 
 
-def frames(c):
-    """Unit tangents and normals carried along a polyline (parallel transport)."""
-    t = np.zeros_like(c)
-    t[1:-1] = c[2:] - c[:-2]
-    t[0] = c[1] - c[0]
-    t[-1] = c[-1] - c[-2]
-    t = np.array([unit(x) for x in t])
-    n = np.zeros_like(c)
-    a = np.array([1.0, 0.0, 0.0]) if abs(t[0][1]) < 0.9 else np.array([0.0, 0.0, 1.0])
-    n[0] = unit(np.cross(t[0], np.cross(a, t[0])))
-    for i in range(1, len(c)):
-        m = n[i - 1] - t[i] * (n[i - 1] @ t[i])
-        n[i] = unit(m, np.cross(t[i], [0.0, 1.0, 0.0]))
-    return t, n
+def rounded_end(c, r):
+    """A branch that ends thick closed by a rounded end of bark: a quarter circle of points past its last one."""
+    if r[-1] < NUB_R or len(c) < 2:
+        return c, r
+    d = unit(c[-1] - c[-2])
+    tail_p, tail_r = [], []
+    for t in (0.5, 0.8, 0.95):
+        tail_p.append(c[-1] + d * (r[-1] * t * 0.85))
+        tail_r.append(max(r[-1] * math.sqrt(1.0 - t * t), 0.0008))
+    return np.vstack([c, tail_p]), np.concatenate([r, tail_r])
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('raw')
     ap.add_argument('out')
-    ap.add_argument('--butt-r', type=float, default=0.85)
-    ap.add_argument('--skeleton-r', type=float, default=0.04)
-    ap.add_argument('--dead-r', type=float, default=0.01)
+    ap.add_argument('--dead-r', type=float, default=0.006)
+    ap.add_argument('--tufts', type=float, default=0.0)
     ap.add_argument('--stats')
     o = ap.parse_args()
     raw = json.load(open(o.raw))
     br = raw['branches']
+    if not br or br[0]['parent'] >= 0:
+        raise SystemExit('no trunk first')
 
-    # The branches kept: the living, the dead from --dead-r on, each under a kept parent.
+    # The branches kept: the living, the dead from --dead-r on, each under a kept parent (a parent precedes its child).
     kept = [False] * len(br)
     for i, b in enumerate(br):
-        kept[i] = (not b['dead'] or b['r'][0] >= o.dead_r) and (b['parent'] < 0 or kept[b['parent']])
-    trunk = [i for i, b in enumerate(br) if b['parent'] < 0]
-    r_butt = br[trunk[0]]['r'][0]
-    ease = math.log(o.butt_r / EASE_FROM) / math.log(max(r_butt, EASE_FROM * 1.01) / EASE_FROM) if r_butt > o.butt_r else 1.0
+        kept[i] = (len(b['p']) >= 2 and (not b['dead'] or b['r'][0] >= o.dead_r) and
+                   (b['parent'] < 0 or (b['parent'] < i and kept[b['parent']])))
+    if not kept[0]:
+        raise SystemExit('the trunk has no wood')
 
-    def eased(r):
-        r = np.asarray(r, float)
-        return np.where(r > EASE_FROM, EASE_FROM * (np.maximum(r, EASE_FROM) / EASE_FROM) ** ease, r)
-
-    # Each kept branch simplified (engine space).
-    poly = {}
-    for i, b in enumerate(br):
-        if not kept[i] or len(b['p']) < 2:
-            kept[i] = False
-            continue
-        p = to_engine(b['p'])
-        r = eased(b['r'])
-        keep = rdp(p, r, 0.2, 0.006)
-        poly[i] = (p[keep], r[keep])
-    for i, b in enumerate(br):
-        if kept[i] and b['parent'] >= 0 and not kept[b['parent']]:
-            kept[i] = False
-    # (A skeleton limb hangs from the skeleton: a thick branch under a thin one is grown wood with it.)
-    is_skel = {}
+    # Each kept branch simplified (engine space), its level, its place on its parent.
+    poly, level, index, axes, points = {}, {}, {}, [], []
     for i, b in enumerate(br):
         if not kept[i]:
             continue
-        is_skel[i] = b['parent'] < 0 or (poly[i][1][0] >= o.skeleton_r and is_skel.get(b['parent'], False))
-    skel = [i for i in range(len(br)) if is_skel.get(i)]
-    grown = [i for i in range(len(br)) if kept[i] and not is_skel[i]]
-    index = {}
-    for k, i in enumerate(skel):
-        index[i] = k
-    for k, i in enumerate(grown):
-        index[i] = len(skel) + k
-
-    # The skeleton.
-    sk = dtsk.Skeleton()
-    sk.trunk_key = int.from_bytes(hashlib.sha256(os.path.basename(o.out).encode()).digest()[:8], 'little')
-    rings, axes = [], []
-    for i in skel:
-        c, r = poly[i]
-        t, n = frames(c)
-        s = arclen(c)
-        b = br[i]
-        parent = index[b['parent']] if b['parent'] >= 0 else -1
-        attach = project(poly[b['parent']][0], c[0])[0] if b['parent'] >= 0 else 0.0
-        axes.append(dict(parent=parent, level=0 if parent < 0 else 1, attach=attach, first_ring=len(rings),
-                         n_rings=len(c), climbable=0.0, flags=0, reserved=dtsk.NO_AXIS))
-        for k in range(len(c)):
-            rings.append((c[k], t[k], n[k], s[k], r[k], np.zeros(6), 0, 0.0))
-    sk.axes = axes
-    sk.rings = np.array(rings, dtsk.RING)
-
-    # The grown axes: the thin branches, then the twigs' stems (each on the kept branch nearest its base).
-    g_axes, g_pts = [], []
-    level = {i: (0 if br[i]['parent'] < 0 else 1) for i in skel}
-    for i in grown:
-        c, r = poly[i]
-        b = br[i]
-        lv = min(level[b['parent']] + 1, 3)
+        p = to_engine(b['p'])
+        r = np.maximum(np.asarray(b['r'], float), 0.0008)
+        keep = rdp(p, r, 0.1, 0.003)
+        c, rr = p[keep], r[keep]
+        if b['parent'] < 0:
+            lv, parent, attach = 0, -1, 0.0
+        else:
+            pp = poly[b['parent']][0]
+            cls = 1 if rr[0] >= LEVEL_R[0] else 2 if rr[0] >= LEVEL_R[1] else 3
+            lv = max(cls, level[b['parent']], 1)
+            parent, attach = index[b['parent']], project(pp, c[0])[0]
+        poly[i] = (c, rr)
         level[i] = lv
-        g_axes.append([index[b['parent']], lv, project(poly[b['parent']][0], c[0])[0], len(g_pts), len(c), 1 if b['dead'] else 0])
-        g_pts += [(c[k], max(float(r[k]), 0.0008)) for k in range(len(c))]
-    owner, pts = [], []
-    for i in skel + grown:
+        index[i] = len(axes)
+        c, rr = rounded_end(c, rr)
+        axes.append([parent, lv, attach, len(points), len(c), 1 if b['dead'] else 0])
+        points += [(c[k], float(rr[k])) for k in range(len(c))]
+    n_wood = len(axes)
+
+    # The living wood sampled along its centre lines: a twig grows from the branch nearest its stem's foot.
+    owner, at, samp = [], [], []
+    for i, (c, rr) in poly.items():
         if br[i]['dead']:
             continue
-        for q in to_engine(br[i]['p']):
-            owner.append(i)
-            pts.append(q)
-    tree = cKDTree(np.array(pts))
-    parts = {name: twig_parts(m) for name, m in raw['meshes'].items()}
+        s = arclen(c)
+        for k in range(len(c) - 1):
+            n = max(int(math.ceil((s[k + 1] - s[k]) / SAMPLE)), 1)
+            for j in range(n):
+                t = j / n
+                samp.append(c[k] + (c[k + 1] - c[k]) * t)
+                owner.append(i)
+                at.append(s[k] + (s[k + 1] - s[k]) * t)
+        samp.append(c[-1])
+        owner.append(i)
+        at.append(s[-1])
+    tree = cKDTree(np.array(samp))
+    parts = {name: twig_parts(m, o.tufts) for name, m in raw['meshes'].items()}
     leaves = []
     far = 0
     for inst in raw['instances']:
         m = np.array(inst['m'])
         part = parts[inst['o']]
         stem = to_engine(part['stem'] @ m[:3, :3].T + m[:3, 3])
+        rad = [float(x) for x in part['r']]
         d, k = tree.query(stem[0])
         host = owner[k]
         far += d > 0.05
-        twig = len(skel) + len(g_axes)
-        g_axes.append([index[host], min(level[host] + 1, 3), project(poly[host][0], stem[0])[0], len(g_pts), len(stem), 0])
-        g_pts += [(stem[j], float(part['r'][j])) for j in range(len(stem))]
+        # (The stem starts inside its branch: from the branch's centre line where it leaves it.)
+        if d > 0.002:
+            stem = np.vstack([samp[k], stem])
+            rad = [rad[0]] + rad
+        twig = len(axes)
+        axes.append([index[host], min(level[host] + 1, 3), float(at[k]), len(points), len(stem), 0])
+        points += [(stem[j], rad[j]) for j in range(len(stem))]
         for f in part['leaves']:
             p = to_engine(m[:3, :3] @ f['p'] + m[:3, 3])
             dr = unit(to_engine(m[:3, :3] @ f['dir']))
@@ -274,42 +306,29 @@ def main():
             # (cross(dir, side) is the blade's upper side, as the generator's leaves.)
             side = unit(np.cross(up, dr))
             leaves.append((p, dr, side, f['len'], f['wid'], twig, project(stem, p)[0]))
-
-    # The box and the crown grid: the leaf area per cell of half a metre.
-    allp = np.concatenate([sk.rings['c'], np.array([q for q, _ in g_pts]), np.array([l[0] for l in leaves])])
-    bmin, bmax = allp.min(0) - 0.05, allp.max(0) + 0.05
-    sk.bmin, sk.bmax = bmin, bmax
-    nxyz = np.maximum(np.ceil((bmax - bmin) / CELL).astype(int), 1)
-    area = np.zeros((nxyz[1], nxyz[2], nxyz[0]))
-    for l in leaves:
-        q = l[0] + l[1] * (0.5 * l[3])
-        x, y, z = np.clip(((q - bmin) / CELL).astype(int), 0, nxyz - 1)
-        area[y, z, x] += l[3] * l[4] * BLADE_FILL
-    occ = 1.0 - np.exp(-area / (CELL * CELL))
-    sk.crown = {'n': tuple(int(x) for x in nxyz), 'origin': bmin, 'cell': CELL, 'reserved': 0}
-    sk.grid = np.round(occ * 255.0).astype(np.uint8).tobytes()
-    bad = dtsk.validate(sk)
+    bad = [l for l in leaves if not (0.0 < l[3] < 1.0 and 0.0 < l[4] < 1.0)]
     if bad:
-        raise SystemExit('skeleton: ' + '; '.join(bad[:6]))
-    blob = dtsk.pack(sk)
+        raise SystemExit(f'{len(bad)} leaves of a bad size')
 
-    head = struct.pack('<4s7I', b'DTGR', 1, len(blob), len(g_axes), len(g_pts), len(leaves), 0, 0)
-    ax = b''.join(struct.pack('<iIfIII', *a) for a in g_axes)
-    pt = np.array([(*q, r) for q, r in g_pts], '<f4').tobytes()
+    head = struct.pack('<4s7I', b'DTGR', 2, len(axes), len(points), len(leaves), 0, 0, 0)
+    ax = b''.join(struct.pack('<iIfIII', *a) for a in axes)
+    pt = np.array([(*q, r) for q, r in points], '<f4').tobytes()
     lf = b''.join(struct.pack('<3f3f3fffIf', *l[0], *l[1], *l[2], l[3], l[4], l[5], l[6]) for l in leaves)
-    data = head + blob + ax + pt + lf
+    data = head + ax + pt + lf
     os.makedirs(os.path.dirname(os.path.abspath(o.out)), exist_ok=True)
     with open(o.out + '.tmp', 'wb') as f:
         f.write(data)
     os.replace(o.out + '.tmp', o.out)
-    la = np.array([[l[3], l[4]] for l in leaves])
-    stats = dict(bytes=len(data), skeleton_axes=len(skel), rings=len(sk.rings), grown_axes=len(g_axes), points=len(g_pts),
-                 twigs=len(raw['instances']), twigs_far_from_wood=int(far), leaves=len(leaves),
+    allp = np.array([q for q, _ in points])
+    la = np.array([[l[3], l[4]] for l in leaves]) if leaves else np.zeros((1, 2))
+    levels = [sum(1 for a in axes[:n_wood] if a[1] == lv) for lv in range(4)]
+    stats = dict(bytes=len(data), wood_axes=n_wood, levels=levels, twigs=len(raw['instances']), twigs_far_from_wood=int(far),
+                 points=len(points), leaves=len(leaves),
                  leaf_len=[round(float(x), 4) for x in np.quantile(la[:, 0], [0.05, 0.5, 0.95])],
                  leaf_wid=[round(float(x), 4) for x in np.quantile(la[:, 1], [0.05, 0.5, 0.95])],
                  leaf_area=round(float((la[:, 0] * la[:, 1]).sum() * BLADE_FILL), 1),
-                 butt_r=[round(r_butt, 3), round(float(sk.rings['r0'][0]), 3)], ease=round(ease, 3),
-                 box=[[round(float(x), 2) for x in bmin], [round(float(x), 2) for x in bmax]], crown=list(sk.crown['n']))
+                 butt_r=round(float(points[0][1]), 3), height=round(float(allp[:, 1].max()), 2),
+                 box=[[round(float(x), 2) for x in allp.min(0)], [round(float(x), 2) for x in allp.max(0)]])
     print(json.dumps(stats))
     if o.stats:
         with open(o.stats, 'w') as f:

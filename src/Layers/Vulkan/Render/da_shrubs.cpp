@@ -454,7 +454,7 @@ public:
     bool skip_draw(u32 d, u32 pass) const override
     {
         // QA (r__dbg_shrubs): a kind of element or every shadow map left out.
-        static constexpr u32 kDbgBit[drCount] = {1, 2 | 64, 2 | 64, 2 | 128, 4, 8, 16, 2 | 256, 2 | 256, 2 | 256, 1, 2 | 64, 1, 1, 1, 1, 1, 1, 1, 1};
+        static constexpr u32 kDbgBit[drCount] = {1, 2 | 64, 2 | 64, 2 | 128, 4, 8, 16, 2 | 256, 2 | 256, 2 | 256, 1, 2 | 64, 1, 1, 1};
         return (ps_r__dbg_shrubs & kDbgBit[d]) || (pass && (ps_r__dbg_shrubs & 32));
     }
 
@@ -1091,8 +1091,7 @@ void da_shrubs_stats()
         u32(P.instances.size()), u32(P.placements.size()), u32(P.templates.size()), P.seen[0], P.seen[1], P.seen[2],
         frame_records(), frame_chunks());
     static constexpr pcstr names[drCount] = {"wood", "leaf 8", "leaf 4", "leaf cut", "bloom", "cluster", "blob", "spray",
-        "spray cut", "spray 4", "wood 8", "needle 2", "wood 16", "stock 32", "stock 16", "stock 8", "patch", "wood far", "stock far",
-        "patch far"};
+        "spray cut", "spray 4", "wood 8", "needle 2", "wood 16", "wood 32", "wood far"};
     for (u32 d = 0; d < drCount; ++d)
     {
         if (d > drNeedle2)

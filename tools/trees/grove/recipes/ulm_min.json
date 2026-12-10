@@ -1,0 +1,51 @@
+{
+ "species": "ulm_min",
+ "preset": "Elm",
+ "twig": "FieldElmTwig",
+ "params": {
+  "simulation_flushes": 1,
+  "add_regenerate": 0.0,
+  "drop_stick_around": 0.2,
+  "turn_random": 0.1,
+  "twig_longevity": 1,
+  "add_angle": 0.9,
+  "favor_end": 0.6,
+  "twig_density": 0.5
+ },
+ "variants": [
+  {
+   "name": "ulm_min_y1",
+   "height": 5,
+   "max_years": 80,
+   "seed": 1,
+   "params": {
+    "add_horizontal": 0.5,
+    "add_angle": 0.6,
+    "turn_up": 0.4,
+    "favor_end": 0.6,
+    "twig_density": 0.6
+   }
+  },
+  {
+   "name": "ulm_min_m1",
+   "height": 9,
+   "max_years": 160,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.2
+   }
+  },
+  {
+   "name": "ulm_min_t1",
+   "height": 15,
+   "max_years": 240,
+   "seed": 1,
+   "params": {
+    "simulation_scale": 1.2,
+    "surround_enabled": true,
+    "surround_density": 0.2,
+    "surround_distance": 5.0
+   }
+  }
+ ]
+}

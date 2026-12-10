@@ -149,16 +149,6 @@ void CRender::level_Load(IReader* fs)
         // Details
         g_pGamePersistent->LoadTitle("st_loading_details");
         Details->Load();
-#if RENDER == R_R4
-        // The collision mesh on the GPU, then the snow fields on it, then the blades over both.
-        // (Between these long steps the loading screen gets a frame: LoadPump.)
-        g_pGamePersistent->LoadPump();
-        da_ground_level_load();
-        g_pGamePersistent->LoadPump();
-        da_snow_level_load();
-        g_pGamePersistent->LoadPump();
-        da_grass_level_load();
-#endif
     }
 
     // Sectors
@@ -185,6 +175,18 @@ void CRender::level_Load(IReader* fs)
     // The stock bushes and trees the procedural vegetation stands in for, before the GPU registry leaves them out.
     da_veg_level_load();
     g_pGamePersistent->LoadPump();
+    // The collision mesh on the GPU, then the snow fields on it, then the blades over both: after the trees, whose
+    // collision changes the level's (da_trees.cpp collide; every triangle index moves). (Between these long steps the
+    // loading screen gets a frame: LoadPump.)
+    if (!GEnv.isDedicatedServer)
+    {
+        da_ground_level_load();
+        g_pGamePersistent->LoadPump();
+        da_snow_level_load();
+        g_pGamePersistent->LoadPump();
+        da_grass_level_load();
+        g_pGamePersistent->LoadPump();
+    }
     // The stock reeds the blades' reed beds stand in for (the same census), before the GPU registry leaves them out.
     da_reeds_level_load();
     g_pGamePersistent->LoadPump();

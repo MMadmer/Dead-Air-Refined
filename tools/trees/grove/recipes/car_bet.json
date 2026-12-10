@@ -1,0 +1,63 @@
+{
+ "species": "car_bet",
+ "preset": "Hornbeam",
+ "twig": "EuropeanBeechSummerTwig",
+ "params": {
+  "add_regenerate": 0.0,
+  "auto_prune_enabled": false,
+  "turn_to_light": 0.05,
+  "surround_enabled": true,
+  "surround_grow": true,
+  "simulation_flushes": 4,
+  "thicken_tips": 0.003,
+  "bend_weight": 0.288,
+  "bend_end_weight": 0.0,
+  "bend_fatigue": 0.2,
+  "bend_weight_solidify": 1.0,
+  "twig_longevity": 6,
+  "turn_random": 0.06,
+  "turn_up": 0.4,
+  "add_chance": 0.8,
+  "drop_weak": 0.15,
+  "twig_density": 0.6,
+  "favor_bright": 0.4,
+  "drop_shaded": 0.32,
+  "drop_obsolete": 1.0,
+  "drop_stick_around": 0.0
+ },
+ "variants": [
+  {
+   "name": "car_bet_y1",
+   "height": 7,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "simulation_flushes": 3,
+    "surround_density": 0.6,
+    "surround_distance": 2.5
+   }
+  },
+  {
+   "name": "car_bet_m1",
+   "height": 14,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "surround_density": 0.75,
+    "surround_distance": 4.0,
+    "bend_weight_solidify": 0.6
+   }
+  },
+  {
+   "name": "car_bet_t1",
+   "height": 19,
+   "max_years": 250,
+   "seed": 1,
+   "params": {
+    "surround_density": 0.75,
+    "surround_distance": 4.0,
+    "bend_weight_solidify": 0.6
+   }
+  }
+ ]
+}

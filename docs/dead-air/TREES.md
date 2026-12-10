@@ -1,40 +1,37 @@
-# Upgraded level trees (1.6.0)
+# Level trees: grown trees (1.7.0)
 
 The trees of the Zone are no longer the stock card models. Every placed tree of a kind the data knows stands where it
-stood, its exact stock placement kept - the rotation, the uneven scale, the lean and the root -, but it is rebuilt: its
-stock trunk and modelled limbs become tubes on the rings the skeleton builder took from its own mesh (each ring's
-cross-section a Fourier profile fitted to the stock wood, the stock triangles kept where no tube fits them: forks,
-gnarled bases, cut ends), and new branches, twigs and shoots of a real ChEZ species are grafted on that wood inside the
-stock crown's own volume - along the stock card branches where the stock crown had them -, carrying real leaves,
-sprays, needles, flowers, catkins, fruit and cones that follow the species' year day by day. Far out a tree is its own
-stock billboard, its eight views drawn by the engine from the tree itself for the day (no billboard atlas ships). The
-pipeline follows the production vegetation tools and the
-shipped open-world games: a stock skeleton with procedural growth grafted on it (the SpeedTree workflow of a modelled
-trunk with generated branches), the pipe model's cross-sections down every fork (Shinozaki; Lindenmayer), the
-rule-based branching of Weber and Penn, the leafy shoots filling the crown's lit shell, the light inside the crown
-baked per element, foliage tiers by the size of the species' own leaf on the screen (leaf hulls, quads, the quads
-thinned to a leaf floor, clusters, blobs, then the billboard), crossfaded by element hash, the wood cut on the CPU by
-the shaders' own wire rules and the view's wood and near leaves each on the GPU by its own place, depth and distance
-(the GPU-driven culling of the shipped engines), and a skeletal wind on the stock tree's own root
-oscillator, the same in the view and in every shadow map. DirectX 11 (R4, FXC SM5) and DirectX 12 (R5, DXC SM 6.x) run
-the same code.
+stood, its exact stock placement kept - the rotation, the uneven scale, the lean and the root -, but it is a whole tree
+of a real ChEZ species grown offline (`meshes/da/trees/<model>.dtgr`): its trunk, limbs, branches and twigs as they
+grew, carrying real leaves, needles, flowers, catkins, fruit and cones that follow the species' year day by day. The
+species' model nearest the stock tree's height is scaled to it and its trunk bent onto the stock trunk's centre line,
+so the lower trunk stands where the stock trunk stood; the tree collides by its own wood. Far out a tree is its own
+billboard, its eight views drawn by the engine from the tree itself for the day (no billboard atlas ships). The
+pipeline follows the production vegetation tools and the shipped open-world games: whole trees grown in a growth
+modeller from photo-scanned bark and leaves (the SpeedTree and The Grove workflow), the light inside the crown baked per
+element, foliage tiers by the size of the species' own leaf on the screen (leaf hulls, quads, the quads thinned to a
+leaf floor, clusters, blobs, then the billboard), crossfaded by element hash, the wood cut on the CPU by the shaders'
+own wire rules and the view's wood and near leaves each on the GPU by its own place, depth and distance (the
+GPU-driven culling of the shipped engines), and a skeletal wind on the stock tree's own root oscillator, the same in
+the view and in every shadow map. DirectX 11 (R4, FXC SM5), DirectX 12 (R5, DXC SM 6.x) and Vulkan (R6) run the same
+code.
 
 Data: `configs/dead_air_x64_trees.ltx` (written by `tools/trees/make_trees.py`, the generated tables in
-`TREE_DATA.md`); the skeletons `meshes/da/trees/<skel>.dtsk` (written by `tools/trees/skeleton/build.py`, the format
-in `tools/trees/FORMAT.md`); the leaf and bark layers in the shrubs' texture arrays (`tools/shrubs/textures`); the
-season day `D`: `SEASONS.md`. Sources: `src/Layers/xrRender/da_veg.{h,cpp}` and `da_veg_internal.h` (the vegetation
-core both populations share: the frame's buffers, the latch, the culling grid, the chunk emission, the bend pass, the
-draws of every pass), `da_trees.{h,cpp}` (the trees' population: the data, the placements, the templates, the tiers,
-the billboards), `da_shrub_gen.{h,cpp}` (`read_skeleton`, `generate_on_skeleton`: the generator, no engine types),
-`da_trees_bake.{h,cpp}` (the billboards' bake: the trees' atlas and the stock path's `level_lods`); shaders
-`r3/da_shrub_*` (shared with the shrubs, the wide element layout by the instance's tree flag), `r3/da_tree_stock*` (the
-stock tubes), `r3/da_tree_patch*` (the stock triangles kept), `r3/da_tree_cut*` (the view's GPU cut),
-`r3/da_shrub_wood_far.*` and the `_far` vertex shaders (the far wood), `r3/da_tree_bake*` (the bake), `r3/da_tree_bb_copy.*`
-(the stock cells' copy where the bake cannot run), the stock `lod.vs` and `r3/da_tree_lod.ps` (`lod.ps` writing the
-foliage material: the billboards). Hooks: the shrubs' (`r2_loader.cpp`,
-`r2_R_calculate.cpp`, `r2_R_render.cpp`, `render_phase_sun.cpp`, `render_phase_sun_old.cpp`, `r2_R_lights.cpp`,
-`r3_R_rain.cpp`, `da_rt_scene.cpp`). Tools: `tools/shrubs/preview/shrub_preview --skel` (one tree of a species on a
-skeleton, written as OBJ), `tools/trees/`.
+`TREE_DATA.md`); the grown trees `meshes/da/trees/<model>.dtgr` (written by `tools/trees/grove/build_grown.py`, the
+format in `tools/trees/FORMAT.md`); the leaf and bark layers in the shrubs' texture arrays (`tools/shrubs/textures`,
+`tools/trees/textures`); the season day `D`: `SEASONS.md`. Sources: `src/Layers/xrRender/da_veg.{h,cpp}` and
+`da_veg_internal.h` (the vegetation core both populations share: the frame's buffers, the latch, the culling grid, the
+chunk emission, the bend pass, the draws of every pass), `da_trees.{h,cpp}` (the trees' population: the data, the
+placements, the templates, the collision, the tiers, the billboards), `da_shrub_gen.{h,cpp}` (`read_grown`,
+`fit_grown`, `generate_grown`: the generator, no engine types), `da_trees_bake.{h,cpp}` (the billboards' bake: the
+trees' atlas and the stock path's `level_lods`); the same files under `src/Layers/Vulkan/Render` for R6. Shaders
+`r3/da_shrub_*` (shared with the shrubs, the wide element layout by the instance's tree flag), `r3/da_tree_cut*` (the
+view's GPU cut), `r3/da_shrub_wood_far.*` (the far wood), `r3/da_tree_bake*` (the bake), `r3/da_tree_bb_copy.*` (the
+stock cells' copy where the bake cannot run), the stock `lod.vs` and `r3/da_tree_lod.ps` (`lod.ps` writing the foliage
+material: the billboards). Hooks: the shrubs' (`r2_loader.cpp`, `r2_R_calculate.cpp`, `r2_R_render.cpp`,
+`render_phase_sun.cpp`, `render_phase_sun_old.cpp`, `r2_R_lights.cpp`, `r3_R_rain.cpp`, `da_rt_scene.cpp`). Tools:
+`tools/shrubs/preview/shrub_preview --grown` (the template of one grown tree in a species, written as OBJ),
+`tools/trees/`.
 
 ## The vegetation core
 
@@ -47,9 +44,8 @@ its youth), the chunks (64 elements of one draw each), the bend records, one tab
 occlusion test, one chunk emission and the same draws in every pass. Each population has its own element, axis and
 aux buffers and its own tier rules; the frame lays out every population's view chunks first, then each population's
 shadow passes in one run, so the bend pass is one dispatch per run with that population's buffers. A tree's elements
-take the wide layout (an axis index of 24 bits, the leaves' directions at twelve bits a coordinate); its fixed axes
-(the stock wood) end the chain of bends; its chunks of stock wood, patches and blobs are rigid (no bend record: the
-trunk's sway alone). The records are capped at 16384 a frame for both populations; a tree past its billboard distance
+take the wide layout (an axis index of 24 bits, the leaves' directions at twelve bits a coordinate); its chunks of
+blobs are rigid (no bend record: the trunk's sway alone). The records are capped at 16384 a frame for both populations; a tree past its billboard distance
 needs none.
 
 ## Which models are replaced
@@ -57,16 +53,20 @@ needs none.
 A stock tree is a multiple-use model under an `FLOD` node of a sector hierarchy, its parts `MT_TREE_ST`/`MT_TREE_PM`
 visuals - the trunk (`flora\trunk_wave`), the crown cards (`flora\leaf_wave`). The core's census keys every such FLOD
 once a level (the shrubs' content key, `SHRUBS.md`); the shrubs take theirs first (their size policy leaves the
-oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG` and whose skeleton (`skel=`) reads:
+oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
 
-- **TREE**: a standing tree, alive, dead, broken, burnt or anomaly-sculpted, on its stock skeleton. **YOUNG**: an
-  oversize stock bush grown whole as a young tree (a procedural skeleton, `skel=p<kind>`). **STOCK** (logs, windfalls,
-  stumps, debris) and any model the data does not name - a mod's tree - stay stock. Another compile of a known model
-  is found by its signature in `[tree_families]`.
+- **TREE**: a standing tree, alive, dead, broken, burnt or anomaly-sculpted. **YOUNG**: an oversize stock bush, grown
+  as a young tree of its species. **STOCK** (logs, windfalls, stumps, debris) and any model the data does not name - a
+  mod's tree - stay stock. Another compile of a known model is found by its signature in `[tree_families]`. A species
+  without a grown model leaves its trees stock (the log's `trees left stock`).
+- **The model**: the species' `models` (the `.dtgr` files of its section) nearest the kind's stock height (`h=`, by the
+  logarithm of the ratio; of models within 0.08 of the nearest - two seeds of one size - the kind's own pick by its
+  key), scaled to that height within 0.6 .. 1.4 (`kFitScale`). Then `fit_grown` moves each height's slice of the tree
+  across so its trunk follows the stock trunk's centre line (`[tree_trunks]`: each kind's stock trunk as points and
+  radii from the root up, read from the stock models): a leaning, crooked or forked stock trunk is followed by the
+  grown one, and over the stock line's top every slice moves as that top does.
 - **Placement**: the stock FLOD's first part's transform as it is, the element sizes scaled by the cube root of its
-  determinant; a model under `min_scale` of its size stays stock. Past `max_tilt_graft` degrees of lean the grafted
-  growth takes its tilt bucket's vertical (fifteen-degree rings by eight headings: a leaning tree's new shoots still
-  grow up toward the light); the stock wood keeps the stock lean.
+  determinant; a model under `min_scale` of its size stays stock.
 - **Out of every pass at no cost per frame.** While the trees stand (`r__trees 1`) a replaced tree's FLOD leaves its
   parent hierarchy whole at level load: the views, the cascades, the lights, the rain map, the LOD billboards, the
   GPU-driven registry and the ray tracing scene never meet it. Its parts stay alive: they are the trees' wind roots
@@ -81,15 +81,17 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG` a
   they unfold) - in the species' mean leaf colour now over the card's own mean (`rt_veg_colour`, kept in step with
   `shrub_leaf_colour_mean`), the snow on the tree's tops; a dead one's stand-in stays as it is, the conifers' needles
   all year. A stand-in's trunk occludes the ray traced ambient occlusion from outside only (its front faces,
-  `rt_ao.hlsl`): the upgraded tree's own wood lies a few centimetres inside it - the tubes within the skeleton's
-  tolerance, the patches' borders laid onto them -, and its rays leave the stand-in through its back faces (they
-  blackened the wood under the stock's skin near the root). DirectX 11 has no ray tracing scene and no change.
-- **Gameplay is untouched.** The level's collision, the AI graph and the cover points keep the stock tree. The tubes
-  are the stock wood within the skeleton builder's tolerance (2 cm or 5 % of the radius; the visible wood beside the
-  climbable trunk collision within 3 cm of it, `tools/trees/FORMAT.md`), the patches the stock triangles. The grafted
-  wood has no collision: it keeps its radius and 2 cm clear of the stock wood, and wood eight centimetres thick and
-  more grows only where a player cannot reach it - not within two metres of the ground, nor within two metres above
-  and a metre and a half round a stock limb one can stand on.
+  `rt_ao.hlsl`): the grown trunk follows the stock trunk's line and its rays would otherwise leave the stand-in through
+  its back faces. DirectX 11 has no ray tracing scene and no change.
+- **The collision is the grown tree's** (`Trees::collide`, once a level load through `CObjectSpace::Edit`). Every
+  triangle of a tree material in the level's collision goes to the stock tree it belongs to - among the trees whose
+  boxes hold it, the one on whose stock trunk line it lies, else the nearest -; a replaced tree's triangles leave, and
+  its grown wood comes in as prisms along its hull: the trunk down to 3 cm thick and its 16 thickest limbs from 5 cm
+  (`make_hull`: chains of rings a few radii apart), of the material and in the sector its stock trunk had. A stock tree
+  that stood without collision takes one only for a trunk eight centimetres thick and more, so a sapling grove stays
+  open. The climbable top and the trunk's radius (the push a walker gets) come from the hull. The stock models shown
+  again (`r__trees 0`) keep the new collision. The AI graph and the cover points keep the stock tree: the grown trunk
+  stands on the stock trunk's line.
 
 ## Species, communities, youth
 
@@ -104,7 +106,7 @@ passes a fortieth of its height) takes its community's thick-trunked species ins
 willows, the alder: the one of them alone where it holds four fifths of them, else `<community>_thick`
 (`tools/trees/make_trees.py thick_pick`).
 
-- **Dead** (`dead`): bare, the grafted twigs grey and weathered, no leaves, flowers or fruit. **The Red Forest**
+- **Dead** (`dead`): bare, the twigs grey and weathered, no leaves, flowers or fruit. **The Red Forest**
   (`dead, red`): the pines killed in 1986 keep their dead needles all year in the species' `c_dead` (rust-red), no
   flush, no fall, the snow on them in winter.
 - **Youth** `y` (0 a grown tree .. 1 a sapling): 1 for a `YOUNG` kind or a `sapling` kind, else
@@ -120,195 +122,64 @@ willows, the alder: the one of them alone where it holds four fifths of them, el
     in the dead colour; the far tiers keep the same share.
   - **The juvenile phase**: a tree bears `1 - y` of its flowers, fruit and cones (a sapling none).
 
-## The skeleton and the generator
+## Grown trees and the generator
 
-`read_skeleton` reads `tools/trees/FORMAT.md` version 1: the header and the crown block (the grid, its origin and
-cell, the count of the stock bark's patch triangles before the cut ends' caps), the axes, the rings (76 bytes; the
-contract's 72-byte record, without `fit_err`, is read too), the patch vertices and triangles, the cards and the crown
-grid; any other size is refused (the kind stands stock, with a log line). `generate_on_skeleton` grows one tree:
+A grown tree is a file (`tools/trees/FORMAT.md`, version 2): every piece of its wood as a polyline with radii - the
+trunk, the limbs, the branches, the twigs and the current shoots, levels 0 to 3 -, every leaf as it grew, dead wood
+flagged. `read_grown` checks it (a size its counts do not give, a part out of range: the model is left out with a
+log line and its species' trees stand stock), `fit_grown` fits it to the stock tree (above), and `generate_grown`
+makes the template; it grows no wood of its own:
 
-- **The stock wood**: every axis but the card branches' fixed where the stock has it, its rings subdivided where the
-  spine turns more than six degrees or runs over a metre (eight at most) by the file's own reconstruction - the
-  centripetal Catmull-Rom spine through the centroids, the tangent and the reference normal lerped, the radius the
-  monotone cubic Hermite over the arclengths, the profiles lerped -, three levels of detail of its rings (every ring;
-  every 12 degrees, 3 m or a quarter of the radius; every 25 degrees, 8 m or the same), the stock triangles kept and
-  skinned to their nearest axis (their turn about it and their distance from it), the top of the climbable wood (an
-  axis a quarter on the trunk collision and more).
-- **The crown field**: the skeleton's occupancy grid (an opaque card's cell `1 - exp(-area / cell^2)`, the closing's
-  cells at least 64/255, the enclosed ones 40/255 - room for branches); the crown is its cells from 0.12 up, their
-  chamfer depth from the nearest empty cell, the projections from above and the side; a kind without cards (a bare
-  dead tree) takes an ellipsoid in the upper four fifths of its box. Its islands go (the 6-connected parts under 2 %
-  of the crown's cells, or under 15 % and more than 1.5 m from the rest): a stray card's lone cell grew a shoot at
-  the end of a long bare wire. Apical dominance (`apex_cone`, `apex_leader`): the field's top share narrowed to a cone
-  from the apex - its radius linear from the crown's own where the cone starts to the leader's at the top - and its
-  top metres to the leader's short whorls (15 cm round it, 15 more a metre down), so the branches growing in it shorten
-  toward the top: a spruce's spire (`apex_cone = 0.33`, `apex_leader = 1.25`), not the stock cards' rounded head.
-- **The grafted levels** (`graft_levels`, the species' `l1_..l3_` keys): the first along the stock axes and along the
-  stock card branches' axes (`stock_card_follow`: how closely), the next on them; every child's cross-section from
-  the pipe model (exponent 2.15, from the tip down, the stock children's first), the wood kept inside the crown field
-  and off the stock wood, thin where a player could reach it (above). A last-level shoot is its leafy growth and a
-  short bare run at most (`shoot_len + max(8 leaf_spacing, 0.25 m)`); once the leaves are on, a shoot whose first
-  leaf stands past `max(8 leaf_spacing, 0.25 m, 0.7 of it)` and a twig whose first child stands past
-  `max(3 / l3_density, 0.6 m, 0.8 of it)` go with what they carry (long thin wires to a lone tuft).
-- **Bare stock limbs**: a stock limb whose leaves end a metre and a quarter of its length short of its tip (or that
-  carries none) - a conifer's self-pruned limbs below its crown - is dead from its last leaf on (grey, the stock
-  element's level bit `0x80` and its patches' weathered bit), with short dead stubs every 0.2-0.45 m; a broadleaf's
-  whose tip comes within 1.5 m of the crown field grows short leafy twigs on its outer third instead.
-- **The leaves** by the species' LAI over the crown's larger projection (from above, or three fifths of the side's:
-  a narrow crown is seen from the side), all of it - `crown_fill` places the shoots (clumps and gaps), it does not
-  take leaves off -, the fill shoots in the field's lit shell, the spurs along the older wood; their count by the
-  level's budget (below). Then the flowers, catkins, fruit and cones (`cone_share`, `cone_len` or `cone_size`,
-  `cone_droop`, where the bloom keys give no flowers), the light inside the crown on a grid of about half a metre (64
-  cells a side at most), the mechanics (the stock axes no bend of their own), the clusters (a metre at most) and the
-  blobs (64 to 512 by the leaf area). The autumn's order: the height (the top first) and the shade
-  (`autumn_order`'s two weights; `autumn_inside` 1 the inner leaves first, 0 the outer); the leaf-out and the fall
-  orders are then each leaf's quantile by leaf area, so `leaf_out` and `fallen` are the shares of the leaves the crown
-  shows out and down (a birch's raw fall order spanned 0.30 to 0.86: a third down showed three per cent gone).
-- **The stock patches tessellated**: the stock's coarse facets (a hexagonal trunk thicker than ~0.45 m fits no
-  k <= 3 profile within the tolerance and stays stock triangles: 68 % of the bark's area) are rounded by Phong
-  tessellation from the stock normals (Boubekeur and Alexa 2008): every patch triangle split into 4^L by halving its
-  edges, L 2..4 by the bark's edge length (its 90th percentile over 15 cm), the template's triangles 64k at the most
-  and one L for all; each new point lifted toward its places' tangent planes by alpha - a bark triangle's own keeps
-  its bulge within 3 cm on climbable wood and min(5 % r, 4 cm) elsewhere, a place takes the least of its triangles', a
-  cut-end cap's none (the caps stay flat, the rim on them) -, the stock uvs and normals interpolated, the new vertices
-  skinned to their axes again. The places are welded to a millimetre: a stock soup's copies of one place (its uv
-  seams, a crease's two sides) stand as one and lift along their normals' mean, so an edge two triangles share by place
-  alone splits alike on both and no crack opens along it. The tessellated triangles stand where the camera is within
-  3.5 m of the trunk's lower three fifths (its flare and forks; `near_patches`: at touching distance its 4 cm of bulge
-  are ten pixels of a silhouette), the stock's own past it (`Template::patch_far`; the white poplar's fork and foot read
-  the same from 2 m, `r__dbg_trees 131072`): by the hull tier a big crown drew its tessellated patches with its trunk
-  9 m off - tens of thousands of triangles a tree, each corner a vertex shader of its own (a patch's corners share
-  nothing), a millisecond a tree. The lift eases in from 3.5 to 1.75 m (`kTessFar`, `kTessNear`): each tessellated
-  vertex keeps its stock facet (the corners it rose from and their weights), the pack its lift over the facet's plane
-  and the facet's normal there (the third sidecar), and the chunk's keep word's upper half the share eased out - at
-  3.5 m the near set lies on the stock's facets, where the far set takes over unseen (switched there at once, an
-  angular trunk turned smooth a step from it).
-- **The patches' borders laid onto the tubes** (`tree_patch_feather`): a patch keeps whole each stock triangle the
-  refit tube misses anywhere by more than the tolerance, so where its border meets the tube the stock stood off it by
-  up to that (a step, a ledge under a fork's limb) and a long sliver of a trunk's mesh stood out along it (a fin).
-  Each place of the bark patches goes along its ray from the nearest tube's axis toward 4 mm under that tube's profile
-  by 1 - m: m 0 on an open border of the patches over a tube (off it by twice the tolerance and a centimetre at the
-  most), easing to 1 a blend's length in along the edges (60 % of the ring's radius, 4 .. 25 cm), and 0 wherever the
-  stock keeps within half the tolerance of the tube, easing to 1 at one and a half; a border's pull fades on places off
-  the tube by more than its reach (stock wood inside another limb, a crotch's far side), the weights eased over the
-  edges (three rounds). The nearest tube: the feet on the stock stretches round the place (across each stretch's chord
-  - a kinked stock ring's tangent may lean far off it -, past its ends no further than a bend's outer wedge), the least
-  gap; a place about as near another axis's (within the tolerance) is a crotch's and keeps its stock but by a border;
-  a place a cap shares stays. A place laid on a tube takes its skinning, its normals leaning to the profile's. Offline
-  (`tree_probe`, eight species' skeletons): the border places standing out of the profile by more than a centimetre
-  44-85 % -> 0-14 % (the rest stock pieces with no tube near: a root's underground edge, a broken limb's), the moves'
-  99th percentile 3-6 cm.
-- **The patches' bark by two tubes** (`tree_patch_pairs`): the stock uv laid the bark at its own scale and turned its
-  own way on each island - a decal round a fork, a mitre where two islands met, streaks where it stretched -, so each
-  bark vertex takes the two nearest stock axes' mappings instead (the turn round each and its arclength, as their tubes
-  lay them) and the second's weight: a half where the two tubes' surfaces stand as near, none a blend's width (a third
-  of the thinner radius, 2 .. 15 cm) nearer the first. The pair is in the axes' order (the lower first), so a
-  triangle's corners on one pair interpolate alike; a triangle whose corners keep different pairs gets copies of them
-  on the two axes its corners weigh most (offline: 15-25 % more patch vertices; a few dozen of 26 000 triangles keep two
-  pairs, all at a second weight near 0). A
-  place's foot on an axis lies between the two rings' planes (the tube's own cross-sections, so the patch lays the bark
-  as the tube does, one foot from both sides of a joint - by the chord across it a bend's outer wedge took the joint's
-  arclength whole and smeared a texel over the triangle). Each mapping's fit on a vertex's triangles (the singular
-  values of the map to the turn's arc and the arclength: under a quarter a texel smeared, past four the bark squeezed;
-  by the near list's triangles - a stock corner both lists share took the far list's coarse triangles' poorer fit near
-  by) moves the weight to the one that lays the bark there, and where the better still smears (a saddle looking along
-  both limbs: on a pedunculate oak 2.6 m2 of 91; from a fit of 0.65 down - a crotch's face half smeared along a limb drew
-  pale ribs) the world's projection takes over by a third weight - the bark from the
-  rest position (each instance's offset under 64 m: the coordinates a few hundred tiles, the fp32 texel exact) along the
-  world's three axes at the species' tile, by the interpolated normal's facing in the world (no step at a facet's
-  edge), the three met by their heights about their weights and the whole met with the tubes' bark the same way (cross-
-  faded, two and three barks averaged into a flat brown smear round an oak's joins), the grain upright on the sides;
-  the tubes' mappings are not sampled under it whole. Both weights are eased over the patch - three rounds of each
-  place's half toward its neighbours' mean along the triangles' edges of its pair, the vertices welded by their places
-  (the stock splits every vertex at its uv seams), a place on an open edge held (a vertex's fit is its worst
-  triangle's: the second mapping came in blocks a triangle wide) -, then bound by the fits (a mapping keeps no more
-  weight than its fit there allows, the other the rest, eased once more within the bounds: the easing carried a
-  limb's weight half over a crotch's faces the trunk's mapping smears into stripes, a pale zebra wedge where a limb
-  leaves its trunk), the projection's weight steepened after (none under a third, all past four fifths: eased out, it
-  covered good bark round it). Before the easing, on a pair of a
-  parent and its child the parent's mapping takes the place against the parent's tube - all of it on the profile,
-  none 1.3 of the child's radius out (5 .. 35 cm; at half of it the grain turned along a straight line round a limb's
-  foot) as far as its fit lays the bark there (on a limb's own face by the crotch the trunk's mapping smears into
-  stripes; forced there, it drew the seam along the crease), the projection as the fit put it (upright on the trunk's
-  sides as the trunk's grain): a limb's patch runs into
-  its trunk's tube along their seam, and the trunk's patch round a limb's foot meets the limb's tube, whose junction
-  record turns it to the trunk's bark; and where a place's copies keep different pairs (the triangles round it settled
-  on different axes, each showing its own first axis's bark: a straight seam in one patch) every copy takes the axis
-  the pairs share, else the world's projection, and one projection's weight, the most of its copies' - both sides of
-  the edge alike, in both lists -, held while the easing carries it in.
-  The pixel shader wobbles the second weight where it blends by a noise of the rest position six centimetres to a
-  decimetre and a half across (interpolated over the patch's triangles it met the two barks along straight lines).
-- **The stock patches over the tubes**: each stock ring keeps the sixteenths of its turn the stock patches lie over,
-  seen from its axis - the ray from the ring's centre out through the tube's point there meets an outward stock
-  triangle first, 15 cm past the point at the most (any axis's: a fork's patch hangs on the parent), and so do the
-  rays half way to the neighbouring sixteenths and rings (a patch's border meets good tube: no dent past it); the own
-  ray alone where the point stands out past that triangle by more than the tolerance `max(2 cm, 5 % of the ring)` or
-  the ring's fit error is over it (the patches carry its shape, `tools/trees/FORMAT.md`), an axis's end rings only
-  where they stand out so. Each covered sixteenth steps back on its own (four bits of the ring's record a sixteenth):
-  as far as it and the middles of the quads round it stand out along their rays and a centimetre - level L the
-  tolerance and ((L - 1) / 14)^2 of the rest of the profile's radius there, 15 % of the radius left at the least.
-  Then the bark patches' points the tube as drawn still buries by more than the tolerance (a fork's crotch, where the
-  rays run on inside the other limb) take in the two sixteenths round them and the two beside those on both rings of
-  their stretch, where that stays out of sight (the corner under a patch or inside another limb's tube; a tube of
-  sixteen sides or fewer steps a vertex back by the least level of the three sixteenths it spans, and the pair alone
-  stepped none). A stretch between two rings covered all
-  round is not drawn at all; so the patch shows and the two never fight for the depth (offline, a pine, a birch and
-  three oak skeletons, `shrub_preview --overlap`: the drawn tube's samples under a patch standing out past it by more
-  than the tolerance 0-0.3 % instead of 3.2-5.4 % as the tubes were built; the bark patches' points buried deeper than
-  the tolerance 0.2-1.7 % instead of 3.0-6.9 %, within 2 mm of the tube 0.4-3.2 % instead of 1.5-13.8 %; 4-400
-  tube samples stepped back by more than the tolerance in sight, 2-4 % of those stepped back so).
-- **Limits**: 2^24 axes and aux slots a template, a bend chain of seven axes (a fixed axis ends it), 80 tree species,
-  arclengths in f32, 16384 records a frame for both populations.
+- **The crown field from the leaves**: the leaf area per cell of half a metre (256 cells a side at most) as a cover,
+  `1 - exp(-area / cell^2)`; the crown is its cells from 0.12 up, their chamfer depth from the nearest empty cell, the
+  projections from above and the side. Its islands go (the 6-connected parts under 2 % of the crown's cells, or under
+  15 % and more than 1.5 m from the rest). Apical dominance (`apex_cone`, `apex_leader`): the field's top share
+  narrowed to a cone from the apex - its radius linear from the crown's own where the cone starts to the leader's at
+  the top - and its top metres to the leader's short whorls, for the seasonal order and the light below.
+- **The wood**: every axis of the file in order, each following its parent; dead wood (flag 1) grey and weathered,
+  no leaves or shoots on it.
+- **The leaves** as they grew, each its seasonal order from its place in the crown: the autumn's order by the height
+  (the top first) and the shade (`autumn_order`'s two weights; `autumn_inside` 1 the inner leaves first, 0 the outer);
+  the leaf-out and the fall orders are then each leaf's quantile by leaf area, so `leaf_out` and `fallen` are the
+  shares of the leaves the crown shows out and down. Over the template's leaf cap (below) the least lit go first.
+- **The flowers, catkins, fruit and cones** on the leafy shoots by the species' bloom keys (`bloom_place`,
+  `bloom_share`, `bloom_size`, `fruit_size`, `catkin_*`); a conifer whose keys give no flowers bears cones at its shoot
+  tips (`cone_share`, `cone_len` or `cone_size`, `cone_droop`).
+- Then the light inside the crown on a grid of about half a metre (64 cells a side at most), the sky each element
+  sees past the leaves (`sky_visibility`), the mechanics (each axis's bend and natural frequency under the reference
+  wind), the clusters (a metre at most) and the blobs (64 to 512 by the leaf area).
+- **Limits**: 2^24 axes and aux slots a template, a bend chain of seven axes, 80 tree species, arclengths in f32,
+  16384 records a frame for both populations.
 
-## Grown trees
-
-A kind may wear a whole tree made in a tree modeller instead of the generator's growth: `skel=<name>.dtgr` in its
-`[tree_kinds]` line (the file in `meshes\da\trees`, its format in `tools/trees/FORMAT.md`, "Grown tree file"). The
-stock tree still stands for the collision and the placement; the file's skeleton takes the stock's axes in order,
-and its wood and leaves are drawn as they were grown - no grafting, trimming or pruning. Seasons, wind, the tiers,
-the billboards and the shadows treat the template like any other.
-
-- **One template per file and species**, whichever kinds wear it and however they lean (`da_trees.cpp`, `build`).
-- **The leaf budget**: the template asks for its file's leaves with the generator's margin and keeps every one of
-  them when they fit its share; over it, the least lit leaves go first, as in a grown template.
-- **Its species** (`tools/trees/grove/grown.json`, read by `make_trees.py`) copies the base species' growth, phenology
-  and drawing with `leaf_kind = simple` and the leaf layers the file was made with (`grove_layers.py` cuts them from
-  the modeller's leaf scans and appends them to `shrub_leaf_d/_n.dds`).
-- **The pipeline**: `tools/trees/grove/export_grove.py` grows the tree in Blender with The Grove and writes its
-  branches and twigs as JSON; `grove_convert.py` makes the `.dtgr` of it (the trunk and limbs over 4 cm as the
-  skeleton, the twigs' leaves as leaves); `grove_layers.py` makes the layers; `make_trees.py` writes the kinds and
-  the species.
-- The log names each grown file as it is read, where its first trees stand (`grown tree ... stands at`) and how many
-  of its leaves the budget kept.
+**The pipeline** (`tools/trees/grove`): a recipe per species (`recipes/<species>.json`: its variants - young, middle
+and old trees, two seeds of a size -, The Grove's growth settings and the twigs it wears) grown in Blender with The
+Grove by `export_grove.py` (its wood and leaves as raw JSON); `grove_convert.py` writes the `.dtgr` of each (the
+polylines simplified, the levels by the base radius, the dead wood kept from 6 mm); `build_grown.py` converts every
+species' variants into the asset source's `gamedata/meshes/da/trees` and lists them in `grown.json`, which
+`make_trees.py` writes into each species' `models`; `grove_layers.py` cuts the leaf and needle layers from the
+modeller's twig scans. The bark layers are made from photo scans by `tools/trees/textures`. Every variant's Blender
+scene, grown with its bark and leaves, stays in the asset source (`work/trees/grove/<species>/<variant>.blend`).
 
 ## Templates and the disk cache
 
-A template is a kind, a species and a tilt bucket: every placement of them draws it on its own transform. The level's
-templates are grown on the task pool, their leaf elements capped by the level's budget (9 million elements shared
-out on Extreme, 0.85 / 0.7 / 0.5 / 0.35 of it on High / Default / Low / Minimum from the next level load, 160000 to
-20000 a template in steps of two), packed into the trees' element, axis and aux buffers and kept on disk. A crown's
-far parts - its clusters, and from them its blobs and billboards - stand at the leaf area of the leaves the template
-holds, so the budget thins a crown alike at every distance; the level's log says how many templates the budget
-holds under their species' leaf area and the least share one keeps (`[trees] the leaf budget holds ...`). A template's
-aux, in 32-byte slots from its first: a header (the patch vertices' first slot and count, their sidecar's slot, the
-rings' first slot; the junction table's slot and length, the junction records' slot and count), the grafted axes'
-junction table (a u16 an axis: its record + 1), the junction records (two slots each: the parent's axis point and
-tangent at the attach, the child's way out across it, the parent's mean radius and its profile's toward the child, its
-arclength there, the way out's turn in the parent's bark, its sky and level byte; the parent's segment there - its
-rings' radii and arclengths), the rings' morph table (a word a ring: how many rings back and on levels 1 and 2 keep
-round it, 0 back where it is kept itself), the stock rings (two slots), the
-patch vertices (one: the first axis and its arclength, the turn round the second axis, the first axis's run - the
-stretch its arclength falls in: the template's ring before it, 16 bits, 0xFFFF none, and its share of the way to the
-next, 16 bits), the caps' copies (one), the patch vertices' sidecar (a word each: the turn round the first axis, the
-second mapping's weight) and second sidecar (two words each: the second axis - 24 bits, all ones none - and the world
-projection's weight, the second axis's run) and third sidecar (two words each: a tessellated vertex's lift over its
-stock facet, three halves, and the facet's normal, eight bits a coordinate). A stock tube's segment
-names its
-junction record in its last word's upper bits, a grafted segment flags it in its axis word's top byte (the table
-names it). On disk:
+A template is a kind and a species: every placement of them draws it on its own transform. The level's templates are
+made on the task pool, their leaf elements capped by the level's budget (9 million elements shared out on Extreme,
+0.85 / 0.7 / 0.5 / 0.35 of it on High / Default / Low / Minimum from the next level load: the templates that ask little
+take what they ask - a grown tree its file's leaves and a tenth more -, the large ones share the rest alike, each cap
+from 4000 to 640000 in quarter steps of its power of two, a dead species' 16000), packed into the trees' element, axis
+and aux buffers and kept on disk. A crown's far parts - its clusters, and from them its blobs and billboards - stand at
+the leaf area of the leaves the template holds, so the budget thins a crown alike at every distance; the level's log
+says how many templates the budget holds under their leaf area and the least share one keeps (`[trees] the leaf budget
+holds ...`). A template's aux, in 32-byte slots from its first: a header (the junction table's slot and length, the
+junction records' slot and count), the axes' junction table (a u16 an axis: its record + 1, 0 none) and the junction
+records - where a branch of 8 mm and more leaves its parent, the parent's frame at the attach (its axis's point and
+tangent, the child's way out across it, the parent's radius, its arclength there, the way out's turn in the parent's
+bark, its sky and level byte) and the parent's segment there (its rings' radii and arclengths), two slots a record. A
+segment of an axis with a junction flags it in its axis word's top byte (the table names it). On disk:
 `$app_data_root$\cache\trees\<kind>_<species>_<hash>_<genver>.bin`, the hash over the species section's text, the
-skeleton's bytes, the kind, the bucket, the cap and the generator's version (`kGenVer` in `da_trees.cpp`: raise it
-when the generator changes). A torn or stale file is grown again.
+model file, the kind, the variant, the scale, the stock trunk line, the cap, the generator's version (`kGenVer` in
+`da_trees.cpp`: raise it when the generator or the layout changes) and the header's size. A torn or stale file is made
+again; the files of other versions are removed at the first level load.
 
 ## Drawing
 
@@ -319,7 +190,7 @@ pixels, grown to hold the crown's cover: it keeps its leaves' look on to the clu
 there read as fern fronds), the clusters to `clu_px` - and on to the billboard for a tree that has one: it is baked
 from them (below) -, the blobs under it, then the billboard from `R` - where a 20 m tree stands `bb_px` render pixels
 tall (the atlas's cells are 128 px; a blob tier on to 360 m drew a hundred trees'
-trunks, patches and blobs for a few pixels) -, each tier crossfading into the next over the last 15 % of its distance
+trunks and blobs for a few pixels) -, each tier crossfading into the next over the last 15 % of its distance
 by the elements' hashes; a bare tree keeps its finer tiers a third longer (its twigs). Under the pixel floor (`kpx`)
 the hulls, the clusters and the blobs draw a prefix of their elements, the lit outer ones first, the survivors grown
 to keep the area; the flowers and fruit at twice it (a cherry's fruit were tens of thousands of elements a tree).
@@ -364,9 +235,9 @@ its sharpening crisper): their cut-out is hashed now under a temporal resolve (S
 same cover, soft. A lower leaf floor changed nothing there (they stand over it) for +0.2 ms.
 
 - **The wood's cut** (`WoodCut`, `da_veg_internal.h`): the template's wood sets ordered by their radius falling, a
-  table of their radii at every 32nd - the grafted wood's three groups (levels 0-1, 2, 3) axis by axis by an axis's
-  thickest mean radius (the vertex shader shares a joint's ring with the next segment beside it), the stock tubes' three
-  levels by their thicker ring's, the patches near and far by their limb's. The shaders' wire rules by the radius alone
+  table of their radii at every 32nd - the wood's three groups (levels 0-1, 2, 3 and on) axis by axis by an axis's
+  thickest mean radius (the vertex shader shares a joint's ring with the next segment beside it). The shaders' wire
+  rules by the radius alone
   (a tree's segment under a quarter of the pixel at its own depth, or of the texel, stands nowhere; over it it grows to
   half a pixel, its pixels kept at the ratio - by the hash the CPU could not split a crown's thin twigs off its thick
   ones), so a view or a cascade draws the prefix over its floor - a quarter of its pixel at the tree's nearest depth,
@@ -377,14 +248,14 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   prefix ends softly (`wood_runs`, `da_veg_internal.h`): the axes whose key passes the cut by half again stand whole,
   the ones down to it shrink away by their key read off the table, in runs of their own - with a hard end whole
   limbs a pixel wide blinked in and out at it, a 32nd of the group at once (the table's step).
-- **The GPU cut** (`r3/da_tree_cut.cs`, `da_tree_cut_args.cs`; `da_veg.cpp` `cut`): the view's stock tubes and patches,
-  grafted wood and near leaves (a crown thinned alike for its hulls and its quads) go past the CPU's prefixes to the GPU
+- **The GPU cut** (`r3/da_tree_cut.cs`, `da_tree_cut_args.cs`; `da_veg.cpp` `cut`): the view's wood and near leaves (a crown thinned alike for its hulls and its quads) go past the CPU's prefixes to the GPU
   as candidate chunks, each with its route - its class, the four draws it may take, its parameters. After the frame's
   bends one lane an element decides alone: out of the view by its own bent and swayed place and reach (a near crown
   above the screen ran the vertex shaders for nothing: the per-vertex test held the wind's reach of a shrub, 0.9 of the
-  height); under the wire rule at its own depth; the wood's sides by its own radius on the screen at its own depth (32
-  from 26 px, 16 from 6.6, 8 from 2.6, five under it - a group's cap kept: the twigs eight at the most, the shoots
-  five -; the far wood under one and a half, or where the bark's tile is under four pixels); a
+  height); under the wire rule at its own depth; the wood's sides by its own radius on the screen at its own depth - the
+  trunk and the limbs (levels 0-1, the cut's `ccTrunk`) 32 from 26 px, 16 from 6.6, 8 under it, the branches (level 2)
+  eight at the most, the twigs and the shoots five -; the far wood under one and a half, or where the bark's tile is
+  under four pixels); a
   leaf's tier by its own distance (the hulls', the quads' and the far quad's windows of the hashes by its own distance,
   the clusters' share the tree's); and joins its draw's list, a word an element (the chunk, its element, its crossfade's
   shrink) past the chunk records in the chunk buffer (a vertex shader has no resource slot to spare). A group counts its
@@ -406,85 +277,22 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   elements drawn 1465 k -> 1115 k, facing the houses 272 k -> 98 k and the trees' GPU 2.24 -> 1.61 ms; where the near
   trees fill the view and nothing stands before them, the same (the two pyramids and the second cut some 0.05-0.1 ms).
 
-- **The stock wood**: tubes of 32, 16 or 8 sides by the thickest ring's silhouette at the distance (half a pixel of
-  error: `n = ceil(pi / acos(1 - 0.5 p / r))`), each ring collapsing its class's vertices to its own need - the need by
-  the ring's own radius and depth, so both segments sharing a ring build it alike (a need per segment opened gaps
-  where it flipped); a segment in view or culled, under the wire rule or not, as one (the wire rule by its radius: a
-  limb thins from its tip, whole); the rings of the level of detail of the tier - every ring to the quads' end, the
-  middle level to the clusters', the far level past them -, a level's dropped rings moving onto the next level's
-  tube over the last 30 % of its range (`stock_level`; the chunk's keep word's upper half the share of the way, the
-  rings' morph table - a word a ring past the junction records: how many rings back and on the next level keeps
-  round it - names the strip of the coarser tube the vertex goes to, at its arclength and the same vertex of its
-  ring), so the switch moves nothing: a bent pine's trunk turned from a curve into kinks at once at eight metres; the
-  profile
-  `r(th) = r0 (1 + sum ak cos k th + bk sin k th)` about the ring's reference normal, the angle toward `cross(t, n)`,
-  its covered sixteenths stepped back - a vertex by the least level of the sixteenths its two edges run over (one on
-  a covered sixteenth's border stepped back by the side its rounding fell on, the shader compilers apart, and opened a
-  dark crack under the patch's border laid onto the tube); the normals through the transform's cofactors (the stock
-  scale is uneven). The patches: the stock triangles (a triangle culled as one; never thinned by the wire rule - not
-  widened to the pixel floor, and its dither cut holes in a thin fork's patches far off), the species' bark by their
-  two tubes' mappings - the first axis's turn and arclength, the tube's own whole counts of tiles round the rings the triangle's
-  runs span stepped where the tube steps them (nointerpolation: the count round the first ring of the span and the
-  steps after it - up to six, each its stretch from that ring and its change, or where more steps of one count each
-  run over up to 36 stretches two bits a stretch; past both the rest's change on the sixth, a root's flare over many
-  stretches seamed there -, and each corner's ring coordinate from that ring, every count by one expression of the
-  ring's radius - two rounded apart by an ulp about a half: the patch and the tube meet without a seam; a count per ring
-  of three
-  rings from the triangle's lowest took the axis's base count over wider triangles - a fifth of an oak's patches, up to
-  28 stretches - and their arclength nought, the second mapping in streaks along its axis; the counts go to the pixel
-  shader nointerpolation, so the triangle's first vertex alone runs their loop), each turn unwrapped to the
-  triangle's first vertex's, the second axis's the same by its weight -, the pixel shader's frame from the mapping's
-  derivatives (a count blended about each half of the girth's own, tried for one way to step everywhere,
-  double-exposed every stem whose girth asked about a half); the two met by their heights about the weight
-  (one bark's ridges over the other's fissures: a fork's limbs' barks interlocking where they meet, not cross-faded),
-  the plain weight at its ends. A limb or a thick grafted branch near its parent wears the parent's bark
-  toward the parent's surface - per pixel, from the child's place against the junction's frame (interpolated, the
-  turn and the weight went wrong across the child's first segment, which crosses the parent's surface far along it):
-  the turn round the parent from the child's way out, the parent's arclength and its segment's counts of tiles
-  stepping along it as its tube's do, the weight 1 on the parent's surface to 0 a blend's length out (80 % of the
-  child's radius, 1.2 .. 25 cm) and nothing past the junction's reach - and the parent's sky, level and zone (per
-  vertex, over a wider blend), and only as far as the parent's mapping lies on the child as the child's own does (the
-  singular values of the one's screen derivatives over the other's: past a stretch of 1.6 it fades out by 2.5 - a
-  co-dominant leader running off along its parent drew the parent's turn along it in streaks); a limb whose foot the
-  patches wrap has its bark from the patches' pair, and a child leaving its parent where a patch covers the parent
-  toward it has none. The cut ends' caps - the stock `trees_spil` caps and,
-  across an open cut end the stock left hollow, a fan the generator lays over its last ring - show their end grain
-  (`shrub_end_grain`, `da_shrub_wood.ps`): never tessellated, each cap's vertices copied with its cross-section's
-  coordinates (square to its axis: an oblique cut's rings are ellipses), its rim gauge (1 on its open border, 0 at
-  its fan's centre - the stock caps are fans and pyramids round their inner vertices, so the border lies at the
-  centre's distance over the gauge along the fan's rays, its straight edges too) and its place along its own axis,
-  the rings nested
-  about an off-centre pith, a third along the cut's outline near the rim only (the rim's radius is interpolated over the
-  cap's triangles: rings sized by it inside kinked into chevrons along their edges), at the
-  species' year width (`ring_width`), the latewood darker and
-  raised, the years in groups of a few lighter or darker (still read from metres), the heartwood's core (`wood_heart`)
-  in the sapwood (`wood_sap`), five to eight open checks from the rim inward, nearly straight with ragged edges and
-  widening to the bark (a smooth wavy check read as a pen stroke), the dark pith, the bark round the rim over its inner bark, a living tree's callus rolled over the edge; the
-  Zone's thirty-year-old cuts weathered most of the way to a dark silver-grey (a dead tree's more), a rotten browner
-  core on some; a cap standing off its own plane by more than a fifth of its radius (a gable, a cone: a break more than
-  a saw's cut) its own stock normals and no rings, checks, pith or heartwood - its wood torn through its fibres
-  instead: bundles a centimetre across, raised splinters and recesses between them, and the fibres a few millimetres
-  across on them, both drawn out along the cap's own axis (value noise of the cross-section's coordinates and, ten
-  times slower, of the place along the axis, the patch shader's ring slot), their relief bent into the normal (marked
-  by 4 added to its rim gauge: its faces fold along their triangles' edges, which the smooth normals hide, and the
-  rings, cylinders round the pith, kinked into nested chevrons at every fold; without them the face read as putty,
-  splinters by the cross-section alone as a paper fan and the zero lines of a noise as a maze of worms); a flat cap's
-  rings stretched into
-  ellipses on an oblique cut, fading to the weathered grain only where its face stands nearly along the axis (by a
-  pixel's area in the cross-section over its area on the face); the bark round the rim and the callus by the rim
-  gauge (a cap with no inner vertex by its mean radius); any flat cap one normal (its
-  triangles' by their areas, outward: a stock cap of two faces
-  read as two lids along their crease; a cap's triangles one cap by their places to a millimetre); the wood weathered
-  to a quarter of its value (at nearly half the cut stood twice as light as the bark round it, a plaster cast), the
-  years' groups as low ridges (the earlywood weathered out between them), the face's grain of pits and fibres a few
-  millimetres and blotches a few centimetres across; the tube's end ring
-  stepped back wherever its cap crosses it past the patch's 4 mm out along the face's normal (a gable's low face poked
-  a bark scrap through the cut); every copy of a cap its voted axis (its rings' seed: a cap skinned to two axes drew
-  its rings round two piths);
-  rings, checks and pith fading to their
-  mean as they near a pixel; the rim's bark as the species wears it. A thin dead stub's bark at half its value, easing
-  back by 4 cm across by its true radius - the same at every distance - (its tile shrunk to a thin twig's girth reads
-  its mean, without its fissures' shade a pale dowel; a dead limb keeps its own). The bark: the
+- **The wood**: tubes between the axes' points, their sides by the thickest segment's silhouette at the distance (half
+  a pixel of error: `n = ceil(pi / acos(1 - 0.5 p / r))`), each joint's ring shared by the two segments beside it; a
+  segment in view or culled, under the wire rule or not, as one (the wire rule by its radius: a limb thins from its tip,
+  whole); the normals through the transform's cofactors (the stock scale is uneven). A limb or a branch near its parent
+  wears the parent's bark toward the parent's surface - per pixel, from the child's place against the junction's frame
+  (interpolated, the turn and the weight went wrong across the child's first segment, which crosses the parent's
+  surface far along it): the turn round the parent from the child's way out, the parent's arclength and its segment's
+  counts of tiles stepping along it as its tube's do, the weight 1 on the parent's surface to 0 a blend's length out
+  (80 % of the child's radius, 1.2 .. 25 cm) and nothing past the junction's reach - and the parent's sky, level and
+  zone (per vertex, over a wider blend), and only as far as the parent's mapping lies on the child as the child's own
+  does (the singular values of the one's screen derivatives over the other's: past a stretch of 1.6 it fades out by
+  2.5 - a co-dominant leader running off along its parent drew the parent's turn along it in streaks); the two barks
+  met by their heights about the weight (one bark's ridges over the other's fissures, not cross-faded). A thin dead
+  stub's bark at half its value, easing back by 4 cm across by its true radius - the same at every distance - (its
+  tile shrunk to a thin twig's girth reads its mean, without its fissures' shade a pale dowel; a dead limb keeps its
+  own). The bark: the
   species' layer without its tile's repeat (hex tiling: the plane of tiles cut into equilateral
   triangles a tile on a side, one side along the turn - a whole number of them round the stem -, each corner reading
   the tile at its own offset, half of them mirrored round the stem and each at its own scale (0.9 .. 1.1 each way) and
@@ -494,8 +302,8 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   layer (`bark_tex_upper`) over its zone (`bark_zone`: two shares of the tree's height above the ground at the trunk
   with `bark_zone_mode = share` - a young tree's rough foot as low as its height asks; two heights above it in metres
   with `height` - the ground the mean of the level's round the trunk, a tree on a slope or sunk into it by the level
-  stands its root a metre and more under its foot -, or two radii with `age`) at its own tile size and contrast
-  (`bark_scale_upper`, `bark_contrast_upper`: the smooth young upper barks at 1), taking over in patches: the zone's
+  stands its root a metre and more under its foot -, or two radii with `age`) at its own tile size
+  (`bark_scale_upper`), taking over in patches: the zone's
   height share shifted by the boundary's run (a noise of the rest position stretched along the stem, at the species'
   tile - an aspen's tongues a hand wide, a pine's a forearm: at one size for all a thin aspen's foot rose in a rounded
   sock -, three times as tall: at seven a pine's ran down its trunk as a ruler-straight stripe -: tongues of the lower
@@ -512,29 +320,25 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   the bark's value and the lichen's blotches by noises of the rest position too (one over every seam); the wood under
   the species'
   `twig_r` in the young twig's skin (a birch's twigs dark under its white limbs); dead wood as its layers paint it
-  (nothing bleaches it: a dead tree wears its own weathered layers, a living one's dead stretch its bark). The tiles'
-  stretch along the stem (`bark_stretch`, 1 by default), the upper layer's value and chroma against its tile
-  (`bark_value_upper`, `bark_chroma_upper`). The crown's tint (`shrub_crown_light`: its leaves' chroma in its shade)
+  (nothing bleaches it: a dead tree wears its own weathered layers, a living one's dead stretch its bark). The barks
+  are photographed tiles graded to their species' photographs (`TREES_TEXTURES.md`): the trees set no tint or contrast
+  of their own. The crown's tint (`shrub_crown_light`: its leaves' chroma in its shade)
   on a tree's old wood a third of the shrubs' (a big spruce's trunk inside its crown took its needles' green into its
   bark, an olive-brown felt; the light round a trunk is the stand's gaps' and the ground's as much as the crown's).
-- **The far level**: in the blob tier, the middle and the far cascades and the local lights the stock wood is its far
-  level's tubes alone, whole along every axis and round it (`kChunkFar`: no step back under a patch), without the
-  patches (a far trunk's were a thousand triangles a tree for a few pixels).
-- **The far wood** (`r3/da_shrub_wood_far.ps`, `da_shrub_wood_far.vs`, `da_tree_stock_far.vs`, `da_tree_patch_far.vs`):
+- **The far wood** (`r3/da_shrub_wood_far.ps`, `da_shrub_wood_far.vs`):
   the bark as its mean worked out per vertex - its tile's last mip in the species' tint, the cavity's, the lichen's and
   the algae's means, the snow, the crown's light - and a zoned tree's two barks both, their hem the pixel shader's: the
   zone's share at the vertex shifted by the near bark's own boundary run (`shrub_zone_run`, the same noises of the same
   rest position: the tongues where the near bark has them - by the vertex alone a white poplar's dark foot was a smooth
   gradient between two rings at 25 m); seven interpolants for the near wood's seventeen to twenty (a far tree's wood paid
-  the near bark's attributes for a bark under a pixel); the patches without their runs and their second mapping. Where
+  the near bark's attributes for a bark under a pixel). Where
   the bark's tile is under four pixels or the wood under one and a half across (the GPU cut's, per element; the CPU's cut
   a whole tree by its nearest depth); the near bark there blends its two barks by the same run, its lenses under a pixel.
-- **The grafted wood** by group: the branches past one and a half cluster distances, a leafy crown's twigs past the
-  quads and its shoots past the hulls (a bare tree's a tier later); sixteen, eight or five sides by the thickest
-  branch's silhouette (half a pixel of error); every group's prefix over the floor - a leafy crown's branches at twice
-  it among its leaves and four times under its clusters (eased over their band: under the foliage only the thick ones
-  show), its twigs at two and a half, a leafy crown's stock limbs at up to twice; a bare crown's at the wire rule's
-  own.
+- **The wood by group**: the trunk and the limbs at every distance to `R` (32, 16 or 8 sides), the branches (eight at
+  the most) past one and a half cluster distances, a leafy crown's twigs and shoots (five) past the quads (a bare
+  tree's a tier later); every group's prefix over the floor - a leafy crown's branches at twice it among its leaves and
+  four times under its clusters (eased over their band: under the foliage only the thick ones show), its twigs at two
+  and a half, its limbs at up to twice; a bare crown's at the wire rule's own.
 - **The foliage**: the leaves' hulls, their quads (a lobed or compound leaf's cut quads, a spray's leaves, a needle
   sprig's crossed quads near), the quads thinned to the leaf floor (a spray's far quad its whole spray), the blooms,
   the clusters, the blobs; each tier dissolving into the next, the whole tree into its billboard over the last 15 %
@@ -549,8 +353,9 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   shrubs (`r2_R_render.cpp`, `da_veg_render_gbuffer`): their trunks and crowns hide the grass and the bushes behind them
   from their pixel shaders, as the stock trees drawn with the level did (drawn after them, the trees cost the grass and
   the shrubs half a millisecond more).
-- **Shadows**: every wood's prefix over the texel's floor. The near cascade: the stock wood at the view's level and
-  patches (a coarser caster stood in front of the view's surface: a dark band down a pine's trunk), the branches (a leafy
+- **Shadows**: every wood's prefix over the texel's floor. The near cascade: the trunk and the limbs by the sides
+  their outline needs there, up to 16 (a five-sided caster's flats shadowed the view's rounded surface: a dark band down
+  a trunk), the thinner wood five-sided, the branches (a leafy
   crown's at three times the floor: inside it the leaves' shadow covers the thin ones) - a bare crown's twigs and shoots
   too, its shadow's lace -, the leaves within 22 m (and the view's leaf tiers) thinned to
   `shadow_kpx` texels, the clusters past them, crossfading over the outer half of those 22 m (over the stock band's
@@ -558,8 +363,7 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   caster switches by the camera's distance near the eye (the twigs at the hulls' end and the cards at the quads'
   stepped the shadows round the player as one walked). The seams between the cascades are bands, not lines
   (`MODDING.md`, `r__sun_cascade_blend`): each map holds its own casters. The middle one: the
-  far level's tubes (no patches: tens of thousands of triangles in the middle map for a texel or two of difference), a
-  bare crown's branches and the clusters, their leaves gathered into round clumps three texels across where a leaf is
+  trunk and the thick limbs at eight sides, a bare crown's branches and the clusters, their leaves gathered into round clumps three texels across where a leaf is
   under three (`da_shrub_mass.h` `shrub_mass_dapple`: the near cascade's leaves cast a dapple, a solid blot stepped at
   the seam). A cluster's or a blob's quad whose leaf cells stand three texels and more casts round clumps (`shrub_mass_dapple`,
   a clump a cell, Beer-Lambert's cover of the part; `da_shrub_cluster_shadow.ps`, 1.6.3): a part casts from past the near
@@ -572,9 +376,10 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   complex numbers, the clumps' chance, the needle bristles), drops a texel past the outline's widest reach before any
   work (a fifth of the quad), skips the outline inside its least, and takes the rim's waves as powers of the texel's
   direction and its ramps from the quad's derivatives - an arc tangent, three sines and two derivative pairs a texel
-  were most of its cost: 0.2-0.3 ms less a heading. The far one: the trunk's far level and the blobs. The rain map: the crowns' blobs (a dead tree shelters
-  little). The shadowed local lights within 40 m: the far level's tubes, a bare crown's branches, a leafy crown's
-  clusters (a village's lamps drew three hundred thousand of the forks' patches). The clusters a shadow pass draws
+  were most of its cost: 0.2-0.3 ms less a heading. The far one: the trunk and the thick limbs at five sides and the
+  blobs. The rain map: the crowns' blobs (a dead tree shelters little). The shadowed local lights within 40 m: the trunk
+  and the limbs at eight sides (a leafy crown's thick ones alone), a bare crown's branches, a leafy crown's clusters.
+  The clusters a shadow pass draws
   past the pixel floor are thinned - the middle cascade's to two fifths, the near one's (a far crown's past the leaves'
   22 m) and the lights' to two thirds, the far cascade's blobs to a half -, their cover made up (below): a crown's clusters stood ten deep along the sun,
   each of the middle map's texels shaded as often; the share of the leaves on is the vertex shader's there (the same
@@ -593,9 +398,9 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   to 6 m tall, 0.18 from 20 m: the top's asymptote about 16 and 10 degrees; at half the height every tree leaned 30 in a
   storm, 1.6.2), the length kept by the drop; the stock trees, their impostors and the rain map take the same; while
   the player may be in the tree (the camera within 4-8 m of the trunk and 2.2-3 m up over its root) the climbable wood
-  moves a few centimetres at most (3 cm times 1 + 4 wind^2) up to its top and the rest on from there - held always, a
-  tree whose stock wood is climbable most of its height stood still in a gale;
-  the tree motors as the stock trees'; the grafted axes bend on top through their chain - each by its soft limit of
+  (the collision hull's, up to its top) moves a few centimetres at most (3 cm times 1 + 4 wind^2) up to its top and the
+  rest on from there - held always, a tree climbable most of its height stood still in a gale; the tree motors as the
+  stock trees'; the limbs, branches and twigs bend on top through their chain - each by its soft limit of
   0.6 rad times the sine between it and the wind and never past the wind's heading, the chain's turns adding up to
   `SHRUB_CHAIN_TURN` (0.6 rad) at most (1.6.2: an axis turned its full 50 degrees whatever its heading, six levels of
   them on top of one another). The same in the view, every
@@ -628,8 +433,8 @@ No billboard atlas ships: the engine draws every far picture of the vegetation i
 
 **A template's views.** Eight orthographic views, each along its facet's normal from the facet's near side, framing the
 facet's quad in the template's model space (its corners on their texels by a least-squares affine map, the gutter round
-them), the template drawn on itself as the G-buffer draws it at the switch distance `R`: its stock wood's coarsest rings
-on eight sides and its patches, the clusters the pixel floor keeps there (the preset's `kpx`), unthinned - the view's
+them), the template drawn on itself as the G-buffer draws it at the switch distance `R`: its trunk and limbs on eight
+sides (the prefix over the floor at `R`), the clusters the pixel floor keeps there (the preset's `kpx`), unthinned - the view's
 clusters run on to `R` and dissolve into the billboard, so it shows what they show (baked from the blobs, a poplar's
 billboard stood as rows of flat daubs with the sky between them) -, the wood's sizes on the screen and its wire rule a
 runtime pixel's at `R`, the clusters' pixels sixteen times finer (`kBakeLeafZoom`: their leaves resolved into cells -
@@ -645,8 +450,7 @@ and whether the sample is a leaf with its translucency (the material code taken 
 looking into the sun: the leaf's full value). One billboard stands for trees turned every way, so the
 parts' darkening of their sunlit side (`SHRUB_SUNLIT`) is left out of the bake and taken by `da_tree_lod.ps` under the
 frame's sun on the texel's share of leaves (a mean over the sun's headings left the billboards' lit side a fifth
-lighter and warmer than the blobs' at a low sun). The patches baked are the far list (the stock's own triangles, as
-the G-buffer draws them at `R`); a batch takes a template's chunks whole or leaves it for the next batch. Four by
+lighter and warmer than the blobs' at a low sun). A batch takes a template's chunks whole or leaves it for the next batch. Four by
 four samples a texel, resolved into a staging chain - the coverage the samples' share, the rest their mean over the
 covered ones -, its empty texels filled from the levels above (the offline bake's push-pull fill: the filtering meets
 the leaves' colours, not black). Each level's alpha is scaled so the billboards' alpha test at the preset's reference
@@ -726,22 +530,19 @@ youth, dead, red, the hemisphere ratio) and `da_trees_bb_mark` (cleared: its cel
   crown's wood floors divided by it); `r__trees_far_detail <0.25..4>` (QA, default 1): the thinned leaves' and the
   clusters' tiers end at their leaf pixels divided by it (0.5: the tiers before 1.6.0's fix round).
 - `r__veg_soft <0..15>` (QA, default 15): the vegetation's soft switches, bits - 1 the thinned prefixes' soft ends, 2
-  the crowns' wood prefixes', 4 the stock wood's morphs (the ring levels and the patches' tessellation), 8 the thinned
-  prefixes taken from the foliage on now; off, the hard switch or the list's own first elements (an A/B).
-- `r__dbg_trees <mask>` (QA): hides draws - 1 the stock tubes, 2 the patches, 4 the grafted wood, 8 the leaves, 32 the
+  the crowns' wood prefixes', 8 the thinned prefixes taken from the foliage on now; off, the hard switch or the list's
+  own first elements (an A/B).
+- `r__dbg_trees <mask>` (QA): hides draws - 1 the wood of 16 and 32 sides, 4 the other wood, 8 the leaves, 32 the
   blooms, 64 the clusters, 128 the blobs, 256 the billboards, 512 every shadow map and the rain map; 1024, 2048, 4096,
   8192 the trees in the leaves', the thinned leaves', the clusters' or the blobs' tier (the view); 16384 the clusters and
-  the blobs unthinned past the floor; 32768 the patches without their runs (their bark's seams: the runs' cost); 65536
-  the clusters', the blobs' and the leaves' pixels out at once (their pixels' cost: behind the near poplar on Cordon
-  the trees' leaves are 1.08 ms, 0.82 of it their vertices and rasterizing); 131072 the stock patches untessellated
-  everywhere.
+  the blobs unthinned past the floor; 65536 the clusters', the blobs' and the leaves' pixels out at once (their pixels'
+  cost: behind the near poplar on Cordon the trees' leaves are 1.08 ms, 0.82 of it their vertices and rasterizing).
 - `r__trees_cut 0|1` (QA, default 1): 0 draws the view as the CPU cut it, without the GPU cut - an A/B.
 - `r__veg_axis_bends 0|1` (QA, default 1): 0 bends every plant by its chunks' slots, none once an axis (SHRUBS.md, "Bends
   by axis"); `r__trees_stats` prints the frame's plants bent by their axes and their axis records.
 - `r__dbg_wood 0..6` (QA): the wood's bark in false colour (`da_shrub_wood.ps`, its main's last block and
-  `shrub_dbg_*`) - 1 what draws it (a
-  tube or grafted wood green, a stock patch red, a cut end white; the second mapping's weight blue over it, a patch's
-  world projection yellow), 2 its counts of tiles round the stem (a colour each whole count), 3 the upper bark's zone
+  `shrub_dbg_*`) - 1 the wood green, the second mapping's weight (a parent's bark near a junction) blue over it, 2 its
+  counts of tiles round the stem (a colour each whole count), 3 the upper bark's zone
   (red its share there, green the upper bark's), 4 and 5 the first and the second mapping in a checker of half tiles
   (the turn's wrap red), 6 the snow line (red the snow, green the stem's top - the highest its normal points -, blue
   the shading normal's up; SHRUBS.md, phenology); 0 off.
@@ -750,37 +551,18 @@ youth, dead, red, the hemisphere ratio) and `da_trees_bb_mark` (cleared: its cel
   - red the leaves' share, green their translucency -, `level_lods_<level>`: DDS, and level 0 as PNG).
 - `r__trees_bb_rebake` (QA): every billboard drawn again next frame, the stock path's calibration too.
 
-The generator's version is `kGenVer` (`da_trees.cpp`, now 37: the rings' morph table and the patches' third sidecar,
-the tessellation's lift; the patch cover seen from the axis with a step back per
-sixteenth and the hidden stretches, the patches' tessellation, the leaf orders' quantiles, the whole LAI, the
-islands, the wires, the bare limbs, the apical dominance, the misfit rings held, the patches' uv in metres, the
-caps' end grain and the open cut ends' fans, nothing grafted on a cut end's face nor on a conifer's limb without a
-card branch, a conifer's bare grafted rods dropped, the stock's flat strips of bark grown as thin dead branches, a
-conifer's blobs smaller and up to 2048, the far parts at the leaves the tree holds (a crown the budget thinned stood in them at the leaf area the cap left
-out too, up to three times the near leaves': full from afar, thinning out as one walked up to it); the
-aux header, the junctions and the sidecars; the strips by their places welded; the patches tessellated by places, their
-borders laid onto the tubes, their bark by two tubes - their feet between the rings' planes, weighted by their fit, the world's projection
-where both smear, eased over the patch, a parent's against its tube, a place's pairs alike -, the caps' one normal, a
-cap off its plane's own
-normals and one axis and its mark, the caps' rim gauge and place along their own axis, its tube's end ring under it,
-a stock parent's junction
-radii in full, the patches' runs; the wood's cut tables and orders (by radius), the far level's tubes all along, the
-spray cards gone; raise
-it whenever
-the generator's or the pack's output changes - the cache of its other versions is deleted at the level's load. The level's leaf budget is shared by what each template asks
-(its crown field's leaf area over its species' element, `tree_leaf_need`): the small ones take theirs, the large ones
-share the rest alike, a dead tree's species 16k at the most.
-The disk cache's key takes the header's size too, and a cache whose ranges or measures do not hold is generated again.
+The generator's version is `kGenVer` (`da_trees.cpp`, now 40: the grown trees - the species' models fitted to the
+stock trunk, the crown field from their leaves, the wood in three groups by level, the junctions' records, the
+collision hull, the aux header of the junctions alone); raise it whenever the generator's or the pack's output
+changes - the cache of its other versions is deleted at the level's load. The disk cache's key takes the header's size
+too, and a cache whose ranges or measures do not hold is made again.
 
-`read_skeleton` takes no file whose numbers are not finite, whose points lie outside its box and a quarter of it, whose
-box is past 200 m or whose crown grid's cell is not in (0, 2] m, whose axis comes before its parent or whose patch
-vertex names no axis; it holds the misfits: a ring profile's harmonics past 0.6 of its radius (a thin twig made round),
-an arclength running back, a ring past its axis's bound (a limb's two and a half times its parent's widest ring, the
-trunk's half the box across: the median of its axis's rings within the bound) - the level log's `misfit rings held`
-line. Before that check (1.6.2): a stock ring of fewer than 8 sides drops its third harmonic (fitted on 7 vertices it
-is a three-lobed zigzag, blended toward the next ring's lobes the limb read as twisted into itself), the first harmonic
-moves into the ring's centre, and along each axis the second and third harmonics are evened out 1-2-1, so no lobe
-turns by half its width between two rings (the misfits went down four to seven times on new_military's trees). The templates' check after the level's build rejects a template with a bad reference: its trees stay stock.
+`read_grown` takes no file whose size its counts do not give, with no wood or more than a million axes or four
+million points or leaves, whose numbers are not finite or lie 100 m or more off the root, whose axis comes before its
+parent, has fewer than two points or a level out of 0..3, whose radius is not in (0, 2) m, or whose leaf is not a unit
+midrib and side with a length and width in (0, 1) m on an axis of the file: the model is left out with its reason in
+the log. The templates' check after the level's build (`[trees] check: J junction records, B bad; R templates
+rejected, S trees left stock`) rejects a template with a bad reference: its trees stay stock.
 
 The level log prints `* [trees] data: ...`, the census line, `* [trees] T templates (C from the disk cache), ...` and
 `* [trees] N trees of M placements, T templates, E elements (K KB), billboard atlas WxH (P px cells), ms`;
@@ -820,22 +602,23 @@ wood 0.6, their leaves 0.2. The billboards' bake (`trees_bake`) runs only on a m
 
 ## The data file
 
-`[tree_species_N]` (N up to 80): every key of a shrub species (`SHRUBS.md`) and the trees' own - `graft_levels`, the
-`l1_..l3_` level keys, `crown_fill`, `stock_card_follow`, `autumn_order` (the height's and the shade's weights) or
+`[tree_species_N]` (N up to 80): every key of a shrub species (`SHRUBS.md`) and the trees' own - `models` (the grown
+models of the species, `.dtgr` names in `meshes\da\trees`), `autumn_order` (the height's and the shade's weights) or
 `autumn_inside` (0/1), `cone_share`, `cone_len` (or `cone_size`), `cone_droop`, `bark_tex_upper`, `bark_zone`,
-`bark_zone_mode` (`share`, `height` or `age`), `bark_zone_order` (`fissures` by default; `ridges`: the upper bark takes the
-lower's ridges first, a poplar's smooth bark over its rough foot), `bark_scale_upper` and `bark_contrast_upper` (the upper layer's tile scale and
-contrast, the lower's by default), `bark_value_upper` and `bark_chroma_upper` (1 by default), `bark_stretch` (the bark
-tiles' stretch along the stem, default 1), `marcescent`, `wood_sap`, `wood_heart` (linear rgb and the heartwood's share of the radius) and `ring_width` (m: a cut end's wood),
-`twig_r` (the radius in metres under which the wood wears the young twig's skin, default 0), `apex_cone` and
-`apex_leader` (the apical dominance: the share of the crown's height under the apex shaped to a cone, the leader's
-top metres; 0 and 1.25 by default); no `max_leaves` (a tree's leaves go with its crown).
+`bark_zone_mode` (`share`, `height` or `age`), `bark_zone_order` (`fissures` by default; `ridges`: the upper bark takes
+the lower's ridges first, a poplar's smooth bark over its rough foot), `bark_scale_upper` (the upper layer's tile
+scale, the lower's by default), `marcescent`, `twig_r` (the radius in
+metres under which the wood wears the young twig's skin, default 0), `apex_cone` and `apex_leader` (the apical
+dominance: the share of the crown's height under the apex shaped to a cone, the leader's top metres; 0 and 1.25 by
+default); no `max_leaves` (a tree's leaves are its model's).
 `[tree_community_N]` (`name`, `species = id:share, ...`), `[tree_grass_community]` (grass community = tree
-community), `[tree_class_community]` (class = community), `[tree_policy]` (`max_tilt_graft`, `min_scale`,
-`kinds_per_level_species`, `young_lead`, `young_h0`, `young_h1`, `red_community`), `[tree_kinds]`
-(`key = TREE|YOUNG|STOCK[, dead][, red][, conifer][, sapling][, species=<id>|community=<name>][, skel=<file>]`),
-`[tree_families]` (`signature = key:x0:y0:z0:x1:y1:z1:area, ...`, the box in mm). Edit `tools/trees/make_trees.py`,
-not the ltx.
+community), `[tree_class_community]` (class = community), `[tree_policy]` (`min_scale`, `kinds_per_level_species`,
+`young_lead`, `young_h0`, `young_h1`, `red_community`), `[tree_kinds]`
+(`key = TREE|YOUNG|STOCK[, dead][, red][, conifer][, sapling][, species=<id>|community=<name>][, h=<m>]`: `h` the
+stock model's height, which picks and scales its grown model), `[tree_trunks]` (`key = x y z r, ...`: the stock
+trunk's centre line and radius from the root up in model space, metres - the line `fit_grown` bends the grown trunk
+onto and the collision's trunk line), `[tree_families]` (`signature = key:x0:y0:z0:x1:y1:z1:area, ...`, the box in
+mm). Edit `tools/trees/make_trees.py`, not the ltx.
 
 <!-- tree data: tools/trees/make_trees.py -->
 ## Data
