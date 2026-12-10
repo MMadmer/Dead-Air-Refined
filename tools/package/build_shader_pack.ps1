@@ -44,8 +44,13 @@ foreach ($renderer in $Renderers) {
 # A sweep that took its shaders from somewhere else compiled few: the old pack stays.
 $swept = @(Get-ChildItem -LiteralPath $cache -Recurse -File).Count
 if ($swept -lt 500) { throw "the sweep left $swept files in ${cache}: the pack is kept as it was" }
-if (Test-Path -LiteralPath $pack) { Remove-Item -LiteralPath $pack -Recurse -Force }
+# The swept renderers' folders are made anew; a renderer that was not swept keeps the files of its last sweep (a
+# file whose source changed since is refused by its checksum and compiled by the player).
 New-Item -ItemType Directory -Path $pack -Force | Out-Null
+foreach ($renderer in $Renderers) {
+    Get-ChildItem -LiteralPath $pack -Directory | Where-Object { $_.Name -eq $renderer -or $_.Name -like "${renderer}_*" } |
+        Remove-Item -Recurse -Force
+}
 # The pipeline libraries are the driver's, not bytecode: they stay out. The journals (pipelines.journal, by content)
 # go in: the first start's prewarm builds the pipelines the sweep met (d12_prewarm.cpp, vk_prewarm.cpp).
 Get-ChildItem -LiteralPath $cache -Directory | Copy-Item -Destination $pack -Recurse

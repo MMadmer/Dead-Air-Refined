@@ -22,6 +22,8 @@ param(
     [string]$Bin = '',
     # Command line arguments added to every run (a switch under measurement).
     [string]$Extra = '',
+    # Lua assignments for the scenario beside its timings (qa_render_cmds = {...}: console commands once the level stands).
+    [string]$Set = '',
     [string]$PlayerSettings = 'D:\Games\Dead Air\appdata\user.ltx',
     [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
     [string]$Out = 'D:\Games\Dead Air\_work\dx12-features-20260928\qa'
@@ -34,6 +36,7 @@ $kept = Join-Path ([IO.Path]::GetTempPath()) ("probe-backup-{0}.ltx" -f [guid]::
 $commands = 'rs_always_active on;r__framegen st_fg_off;rs_v_sync off;r__gpu_log 200'
 if ($Pre) { $commands = "$commands;$Pre" }
 $globals = "qa_fps_ms = $FpsMs; qa_settle_ms = $SettleMs"
+if ($Set) { $globals = "$globals; $Set" }
 
 Copy-Item -LiteralPath $pristine -Destination $kept -Force
 $rows = @()

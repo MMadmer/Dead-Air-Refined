@@ -53,6 +53,10 @@ $overlayDir = if ($Overlay) { $Overlay } else { Join-Path $repo 'packaging\dead-
 
 function Get-BinaryList([string]$dir) {
     $files = foreach ($m in $modules) { foreach ($ext in '.dll', '.pdb') { Join-Path $dir "$m$ext" } }
+    # The program and every other engine module of the folder go with them: they share headers, and a rig
+    # that mixes two builds may not start.
+    $files += Join-Path $dir 'xrEngine.exe'
+    $files += Get-ChildItem -LiteralPath $dir -Filter 'xr*.dll' -File | Where-Object { $_.BaseName -notin $modules } | ForEach-Object FullName
     $files += $runtime | ForEach-Object { Join-Path $dir $_ }
     $files | Where-Object { Test-Path -LiteralPath $_ }
 }

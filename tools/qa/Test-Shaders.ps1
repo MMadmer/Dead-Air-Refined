@@ -46,7 +46,7 @@ if (-not $fxc) { throw "fxc.exe not found - install the Windows SDK" }
 
 $dxcPath = $null
 if ($Dxc) {
-    $candidates = @($DxcExe, $env:DXC_EXE, "D:\Games\Dead Air\_work\sdk-downloads\dxc-1.9.2607\extracted\bin\x64\dxc.exe") +
+    $candidates = @($DxcExe, $env:DXC_EXE, "D:\Tools\dxc\v1.10.2611\x\bin\x64\dxc.exe") +
         @(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter dxc.exe -Recurse -ErrorAction SilentlyContinue |
             Where-Object { $_.DirectoryName -like "*\x64" } | Sort-Object FullName -Descending | ForEach-Object FullName)
     $dxcPath = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1

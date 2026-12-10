@@ -154,6 +154,8 @@ class Tree:
         self.files = {}
         for layer in ARCHIVE_LAYERS:
             self._add(unpack / layer / "shaders" / "r3", layer)
+        # A flat extraction of the archives' merged folder serves as well as the layers.
+        self._add(unpack / "r3", "flat")
         self._add(loose, "loose")
 
     def _add(self, root, tag):

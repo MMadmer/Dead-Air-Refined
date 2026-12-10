@@ -370,6 +370,11 @@ class Auditor:
         self.args = tuple(L.DXC_ENGINE_ARGS if args.engine_args else ("-Zpr", "-O3", "-Qstrip_debug", "-Qstrip_reflect")) + \
             tuple(args.dxc_arg)
         self.xfr = L.dxc_macros(args.sm, args.wave_lanes, not args.no_min16)
+        # The Vulkan renderer's own macros: without them a check never sees code under GRIZZLY_VULKAN.
+        extra = list(args.define)
+        if args.vulkan:
+            extra.append("GRIZZLY_VULKAN")
+        self.xfr = list(self.xfr) + [tuple(d.split("=", 1)) if "=" in d else (d, "1") for d in extra]
         self.spirv = args.spirv
         self.spirv_args = tuple(a for a in self.args if a not in DXIL_ONLY_ARGS) + SPIRV_ARGS
         self.lock = threading.Lock()
@@ -532,6 +537,9 @@ def main():
     ap.add_argument("--console-extras", action="store_true", help="also the console-only switches, one at a time")
     ap.add_argument("--preprocess", choices=("dxc", "fxc"), default="fxc", help="who expands includes and macros")
     ap.add_argument("--compare-raw", action="store_true", help="with --preprocess fxc: also compile the raw file, compare the DXIL")
+    ap.add_argument("--define", action="append", default=[], help="extra macro of the DXC text, NAME or NAME=VALUE (repeatable)")
+    ap.add_argument("--vulkan", action="store_true",
+                    help="the Vulkan renderer's macro: GRIZZLY_VULKAN")
     ap.add_argument("--spirv", action="store_true", help="also compile every DXIL shader to SPIR-V as the Vulkan renderer does")
     args = ap.parse_args()
 
