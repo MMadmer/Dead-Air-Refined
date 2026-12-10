@@ -1,4 +1,4 @@
-# Microsoft DirectX Shader Compiler 1.9.2607 (vendored subset)
+# Microsoft DirectX Shader Compiler 1.10.2611 (vendored subset)
 
 The shader compiler of the DirectX 12 renderer (`xrRender_R5.dll`): engine shaders as DXIL / Shader
 Model 6, native passes (ray tracing, mesh shaders). Plain vendor drop, not a submodule; nothing here
@@ -6,9 +6,9 @@ is modified. `xrRender_R4.dll` keeps FXC (`d3dcompiler_47.dll`) and never loads 
 
 | | |
 | --- | --- |
-| Version | 1.9.2607 ("DX Compiler Release for July 2026"), file version 1.9.0.5402 |
-| Source | https://github.com/microsoft/DirectXShaderCompiler/releases (asset `dxc_2026_07_29.zip`) |
-| Archive | SHA-256 `a1dfb116ba3eeae6a1582291b53a8e7bf65ad760676bd3194685c8f7367cd241` (checked after download) |
+| Version | 1.10.2611 (tag `v1.10.2611`, released 2026-12-02), file version 1.10.2611.19 |
+| Source | https://github.com/microsoft/DirectXShaderCompiler/releases (asset `dxc_2026_11_26.zip`, 32,522,444 bytes: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip) |
+| Archive | SHA-256 `c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113` (checked after download) |
 | Licences | `dxcompiler.dll`: University of Illinois/NCSA (`LICENSE-LLVM.txt`) and MIT (`LICENCE-MIT.txt`); `dxil.dll` and the distributables: Microsoft Software License Terms (`LICENSE-MS.txt`) |
 
 ## What was taken
@@ -18,10 +18,10 @@ is modified. `xrRender_R4.dll` keeps FXC (`d3dcompiler_47.dll`) and never loads 
 
 | File | Bytes | File version | SHA-256 |
 | --- | ---: | --- | --- |
-| `dxcompiler.dll` | 28,079,968 | 1.9.0.5402 | `9a5100511e127c6a2fc78edf984f95074a76d35b90c90c4d342430a5ae160e9b` |
-| `dxil.dll` | 3,831,600 | 1.9.0.5402 | `feb57253eff0a622561e29b44cedbe86b89fc9a5bc8dc00fa2f98fafd712c2d8` |
+| `dxcompiler.dll` | 22,462,304 | 1.10.2611.19 | `518cca724267f5d89e1ab5610b70cdcb29311ed65bb9f20ce956f451e7245238` |
+| `dxil.dll` | 2,070,824 | 1.10.2611.19 | `5f85c590a2580c261c8969d1667b8ffeb9bd4bb4e983e067ec880ae4e7039b85` |
 
-Together 31,911,568 bytes (30.4 MiB) added to the game package.
+Together 24,533,128 bytes (23.4 MiB) added to the game package.
 
 - Licence files: `LICENSE-MS.txt`, `LICENSE-LLVM.txt`, `LICENCE-MIT.txt`, unchanged.
 

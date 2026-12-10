@@ -495,7 +495,7 @@ These let features change how the engine's existing draws execute without native
 
 ### 3.6 Shader compilation (DXC)
 
-- **Runtime**: `Externals/dxc/` vendors DXC 1.9.2607 (`bin/x64/dxcompiler.dll`, `bin/x64/dxil.dll`,
+- **Runtime**: `Externals/dxc/` vendored DXC 1.9.2607 in this wave - 1.10.2611 since 1.6.9, `docs/dead-air/DEPENDENCIES.md` - (`bin/x64/dxcompiler.dll`, `bin/x64/dxil.dll`,
   `LICENSE-MS.txt`, `LICENSE-LLVM.txt`, `LICENCE-MIT.txt`, `README.md`; headers `dxcapi.h` and
   `d3d12shader.h` come from the Windows SDK 10.0.26100) from `_work/sdk-downloads/dxc-1.9.2607`,
   vendored by `core` (PLAN C1). Both DLLs are staged by
@@ -588,7 +588,8 @@ they are.
 - Caches: native root signatures (tens), stream PSOs in `pipelines.bin`, DXIL files under
   `shaders_cache_grizzly/r5/native` and the `dxil` permutations of engine shaders.
 - Files: `render-caps-d3d12.cache` next to `render-hardware-d3d12.cache`.
-- Binaries: `dxcompiler.dll` (28 MB) + `dxil.dll` (3.8 MB) of DXC 1.9.2607 in the game's bin folder.
+- Binaries: `dxcompiler.dll` (28 MB) + `dxil.dll` (3.8 MB) of DXC 1.9.2607 in the game's bin folder (22.5 MB + 2.1 MB of
+  1.10.2611 since 1.6.9).
 
 ## 6. Shaders
 

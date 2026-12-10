@@ -1,13 +1,13 @@
-# NVIDIA Streamline 2.14.1 (vendored subset)
+# NVIDIA Streamline 2.14.16 (vendored subset)
 
 DLSS Super Resolution and DLAA (D3D11 and D3D12), DLSS Frame Generation (D3D12 only) and Reflex
 for the Dead Air: Refined renderers. Plain vendor drop, not a submodule; nothing here is modified.
 
 | | |
 | --- | --- |
-| Version | 2.14.1 (`include/sl_version.h`), tag `v2.14.1`, released 2026-09-08 |
-| Source | https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.1/streamline-sdk-v2.14.1.zip |
-| Archive | 275,994,000 bytes, SHA-256 `92c4d954631a1710da86ca3fa8d5034f2b9503838c95fc4ae977ae149319781b` (checked after download) |
+| Version | 2.14.16 (`include/sl_version.h`), tag `v2.14.16`, released 2026-10-16 |
+| Source | https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip |
+| Archive | 276,016,170 bytes, SHA-256 `32041e51db0cab709a271b72a352281b690c2abbd669a827809401a5dd23956b` (checked after download) |
 | Licences | Streamline: MIT (`license.txt`, `3rd-party-licenses.md`). `nvngx_dlss.dll`, `nvngx_dlssg.dll`: NVIDIA RTX SDKs licence (`bin/x64/nvngx_dlss.license.txt`). Reflex: `bin/x64/reflex.license.txt`. |
 
 ## What was taken
@@ -19,16 +19,16 @@ for the Dead Air: Refined renderers. Plain vendor drop, not a submodule; nothing
 
 | File | Bytes | File version | SHA-256 |
 | --- | ---: | --- | --- |
-| `sl.interposer.dll` | 652,928 | 2.14.1.0 | `8c87c9499461da561edd529aa9bf7831d67d7b94ebb1c1a5ed54ef4934e1ea4c` |
-| `sl.common.dll` | 843,392 | 2.14.1.0 | `82924a8954dd671e09351c5de0eb87ad0eb25b944cc9f9ab955ca1d9950de15d` |
-| `sl.pcl.dll` | 360,064 | 2.14.1.0 | `f13d51cfa05f4cd514df2026049e2db8adf359221713170ad386fd499915b582` |
-| `sl.reflex.dll` | 388,736 | 2.14.1.0 | `0ce9725e3e03ea9e7f81d008b57f33ee365973d2e349131c8b1c3e3378fe2db0` |
-| `sl.dlss.dll` | 422,016 | 2.14.1.0 | `73bf52c0cfaa5900a8f3f4a91306e4625e7cca696dfb305aae44c9f97b582e1f` |
-| `sl.dlss_g.dll` | 636,032 | 2.14.1.0 | `f4a6b2b14dcc0b1485989e430d3b4e3a44ac1800b92ba1ad74f476e64fb2b09c` |
-| `nvngx_dlss.dll` | 58,956,912 | 310.9.1.0 | `3975567b8943c53acce397f2b72380092f84f162d00b0d2c7d08a1025c563983` |
-| `nvngx_dlssg.dll` | 7,460,976 | 310.9.1.0 | `ff6e90eb78b827927dff5b4ecc6b1c870c2e9bca29ed9f48c7d348cc9e170b82` |
+| `sl.interposer.dll` | 652,928 | 2.14.16.0 | `b1d7395aebd7b9722841d64dcf7433680020b6a8e421f851c16d5ba0c2182edf` |
+| `sl.common.dll` | 843,904 | 2.14.16.0 | `38eea3b4209afc455636ea372b5933d65fcc13becec6c84d101dcfc4d8648f75` |
+| `sl.pcl.dll` | 360,064 | 2.14.16.0 | `5698c38e722318681f215c9fe68e45b9bedd51378acc699d8eee26e961e57770` |
+| `sl.reflex.dll` | 388,736 | 2.14.16.0 | `443577e869352436ff7ec8f4d9c90418d3e95368436ce219261e0f4f07a38122` |
+| `sl.dlss.dll` | 422,016 | 2.14.16.0 | `18871eea87c90345da97d8109faa81ea7d5840e8d99b51b55b0e46cfa177f84e` |
+| `sl.dlss_g.dll` | 637,056 | 2.14.16.0 | `3ed9538df724993bea8a050195a6a78b9c8c8a566d5b05ade477aab3c390e90f` |
+| `nvngx_dlss.dll` | 58,956,912 | 310.9.16.0 | `d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e` |
+| `nvngx_dlssg.dll` | 7,506,544 | 310.9.16.0 | `8d59d49b36410dd6b62fef2503a5871d347415bd85d943fa0848563a95dd50c7` |
 
-Together 69,721,056 bytes (66.5 MiB) added to the game package.
+Together 69,768,160 bytes (66.5 MiB) added to the game package.
 
 - Licence files: `license.txt` (MIT), `3rd-party-licenses.md`, `bin/x64/nvngx_dlss.license.txt`,
   `bin/x64/reflex.license.txt`.

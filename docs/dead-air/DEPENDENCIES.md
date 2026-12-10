@@ -87,6 +87,7 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | GLAD | 2.0.8 | Vendored under `sdk/include/glad`; compiled only by the OpenGL renderer target, which is removed from the build (sources retained, not built). |
 | DirectXMesh | may2026 `8c6fdb1c` | Pinned `FlexibleVertexFormat.h` with the existing X-Ray integration retained. |
 | NVAPI | `cd6918f6` | Pinned public SDK headers and x64 import library. |
+| Khronos Vulkan-Headers | `v1.4.370` (`VK_HEADER_VERSION 370`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
 
 ## Built and packaged x64 libraries
 
@@ -125,9 +126,9 @@ so the installer ships them and the uninstaller removes them.
 
 | Component | Version | Location | Licence | Runtime files (package size) |
 | --- | --- | --- | --- | --- |
-| NVIDIA Streamline | 2.14.1 (release zip, SHA-256 `92c4d954631a1710da86ca3fa8d5034f2b9503838c95fc4ae977ae149319781b`) | `Externals/streamline` | MIT (`license.txt`, `3rd-party-licenses.md`) | `sl.interposer.dll`, `sl.common.dll`, `sl.pcl.dll`, `sl.reflex.dll`, `sl.dlss.dll`, `sl.dlss_g.dll`: 3,303,168 bytes |
-| NVIDIA DLSS Super Resolution and Frame Generation (NGX) | 310.9.1, as bundled with Streamline 2.14.1 | `Externals/streamline/bin/x64` | NVIDIA RTX SDKs licence (`nvngx_dlss.license.txt`) | `nvngx_dlss.dll` 58,956,912 bytes, `nvngx_dlssg.dll` 7,460,976 bytes |
-| NVIDIA Reflex | through `sl.reflex` / `sl.pcl` of Streamline 2.14.1 | `Externals/streamline` | Streamline MIT; Reflex SDK licence (`reflex.license.txt`) | included above |
+| NVIDIA Streamline | 2.14.16 (release zip `streamline-sdk-v2.14.16.zip`, SHA-256 `32041e51db0cab709a271b72a352281b690c2abbd669a827809401a5dd23956b`) | `Externals/streamline` | MIT (`license.txt`, `3rd-party-licenses.md`) | `sl.interposer.dll`, `sl.common.dll`, `sl.pcl.dll`, `sl.reflex.dll`, `sl.dlss.dll`, `sl.dlss_g.dll`: 3,304,704 bytes |
+| NVIDIA DLSS Super Resolution and Frame Generation (NGX) | 310.9.16, as bundled with Streamline 2.14.16 | `Externals/streamline/bin/x64` | NVIDIA RTX SDKs licence (`nvngx_dlss.license.txt`) | `nvngx_dlss.dll` 58,956,912 bytes, `nvngx_dlssg.dll` 7,506,544 bytes |
+| NVIDIA Reflex | through `sl.reflex` / `sl.pcl` of Streamline 2.14.16 | `Externals/streamline` | Streamline MIT; Reflex SDK licence (`reflex.license.txt`) | included above |
 | AMD FSR SDK (ffx-api) | 2.4.0: upscaler 4.1.2 (FSR 4.1 / FSR 3.1.6 providers), frame generation 4.0.2 / swap chain 4.0.0, DX12 and Vulkan | `Externals/fidelityfx-sdk` | MIT section of `license.md` (every file taken is in its MIT list), `3rdpartynotice.md` | `amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_upscaler_dx12.dll`, `amd_fidelityfx_framegeneration_dx12.dll`, `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`, `amd_fidelityfx_framegeneration_vk.dll`: 160,364,640 bytes |
 | FidelityFX-SDK-DX11 (FSR 3.1.2 upscaler, DX11 backend) | optiscaler fork, commit `9b04fa49a` + `fidelityfx-sdk-dx11-msvc.patch` | `Externals/fidelityfx-dx11` | MIT (AMD, `LICENSE.txt`); `md5.c` under the RSA Data Security MD5 licence | none: static libraries, about 3.4 MB inside the module that links them |
 | Intel XeSS SDK (XeSS Super Resolution) | 3.0.2 (release zip, SHA-256 `88b8a373f30e33f3558a77a93e634f11b8132fc3047ea1a8edeead32b8471990`), XeSS-SR 2.0.2 | `Externals/xess` | Intel Simplified Software License (`LICENSE.txt`: binary redistribution unmodified), `third-party-programs.txt` | `libxess.dll` 77,795,704 bytes, `libxess_dx11.dll` 156,016 bytes |
@@ -180,10 +181,10 @@ without them runs DirectX 12 with FXC shaders and the classic texture loader.
 
 | Component | Version | Location | Licence | Runtime files (package size) |
 | --- | --- | --- | --- | --- |
-| Microsoft DirectX Shader Compiler | 1.9.2607 (release zip `dxc_2026_07_29.zip`, SHA-256 `a1dfb116ba3eeae6a1582291b53a8e7bf65ad760676bd3194685c8f7367cd241`), file version 1.9.0.5402 | `Externals/dxc` | `dxcompiler.dll`: NCSA (`LICENSE-LLVM.txt`) and MIT (`LICENCE-MIT.txt`); `dxil.dll`: Microsoft Software License Terms (`LICENSE-MS.txt`) | `dxcompiler.dll` 28,079,968 bytes, `dxil.dll` 3,831,600 bytes |
+| Microsoft DirectX Shader Compiler | 1.10.2611 (release zip `dxc_2026_11_26.zip`, SHA-256 `c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113`), file version 1.10.2611.19 | `Externals/dxc` | `dxcompiler.dll`: NCSA (`LICENSE-LLVM.txt`) and MIT (`LICENCE-MIT.txt`); `dxil.dll`: Microsoft Software License Terms (`LICENSE-MS.txt`) | `dxcompiler.dll` 22,462,304 bytes, `dxil.dll` 2,070,824 bytes |
 | Microsoft DirectStorage | 1.3.0 (NuGet `Microsoft.Direct3D.DirectStorage`, SHA-256 `8ab6c1082537565388b79050d94fdd7f5f437cd0f1d909e7b19f786042b97177`), file version 1.3.2506.2501 | `Externals/DirectStorage` | binaries: Microsoft Software License Terms, DirectStorage SDK (`LICENSE.txt`), third-party notices `NOTICES.txt`; headers: MIT (`LICENSE-CODE.txt`) | `dstorage.dll` 206,904 bytes, `dstoragecore.dll` 1,482,784 bytes |
 
-The package grows by 33,601,256 bytes (32.0 MiB) uncompressed. CMake: `XRAY_DXC_RUNTIME_FILES`,
+The package grows by 26,222,816 bytes (25.0 MiB) uncompressed. CMake: `XRAY_DXC_RUNTIME_FILES`,
 `XRAY_DSTORAGE_RUNTIME_FILES` (staged by `xray_stage_windows_runtime`) and
 `Microsoft::DirectStorageHeaders` (headers only; the renderer resolves `DStorageGetFactory` and
 `DStorageSetConfiguration1` itself). The DXC headers (`dxcapi.h`, `d3d12shader.h`) come from the

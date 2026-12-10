@@ -56,7 +56,7 @@ if (WIN32)
         INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK"
     )
 
-    # NVIDIA Streamline 2.14.1: DLSS, DLSS Frame Generation, Reflex (Externals/streamline/README.md).
+    # NVIDIA Streamline 2.14.16: DLSS, DLSS Frame Generation, Reflex (Externals/streamline/README.md).
     # NVIDIA::StreamlineHeaders suits a module that loads sl.interposer.dll itself and resolves the
     # entry points with GetProcAddress. NVIDIA::Streamline adds the import library as a delay-load:
     # the module loads without the DLL, and the first sl* call binds to the copy the module has
@@ -147,7 +147,7 @@ if (WIN32)
     )
 
     # [dx12:core] begin vendored-dx12
-    # Microsoft DirectX Shader Compiler 1.9.2607 (Externals/dxc/README.md): the DX12 layer loads
+    # Microsoft DirectX Shader Compiler 1.10.2611 (Externals/dxc/README.md): the DX12 layer loads
     # dxcompiler.dll from the executable's directory by its full path; dxil.dll signs the DXIL next
     # to it. Headers come from the Windows SDK.
     set(XRAY_DXC_DIR "${CMAKE_SOURCE_DIR}/Externals/dxc")

@@ -332,7 +332,7 @@ New runtime files (top level, `runtime-files.txt`): `xrRender_R5.dll`, `sl.inter
 `sl.common.dll`, `sl.pcl.dll`, `sl.reflex.dll`, `sl.dlss.dll`, `sl.dlss_g.dll`, `nvngx_dlss.dll`,
 `nvngx_dlssg.dll`, `amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_upscaler_dx12.dll`,
 `amd_fidelityfx_framegeneration_dx12.dll`, and for the DirectX 12-only features (section 6)
-`dxcompiler.dll`, `dxil.dll` (Microsoft DirectX Shader Compiler 1.9.2607) and `dstorage.dll`,
+`dxcompiler.dll`, `dxil.dll` (Microsoft DirectX Shader Compiler 1.10.2611) and `dstorage.dll`,
 `dstoragecore.dll` (Microsoft DirectStorage 1.3.0). SDKs are vendored under `Externals/` (headers, import
 libs, the FSR DX11 static libs) with their licences; third-party notices in
 `docs/dead-air/DEPENDENCIES.md`. No DirectX Agility SDK ships: everything runs on the in-box D3D12 runtime
@@ -383,7 +383,7 @@ tests: `tools\qa\d3d12layer`, 81 scenarios, debug layer and GPU-based validation
 
 ### 6.2 Shader compiler: DXC and Shader Model 6.6 (`dxc.md`)
 
-On R5 every engine shader is compiled by DXC 1.9.2607 into DXIL at `min(device, DXC, 6.6)`: FXC's
+On R5 every engine shader is compiled by DXC 1.10.2611 into DXIL at `min(device, DXC, 6.6)`: FXC's
 preprocessor with the engine's includer and macros, then HLSL 2018, `-Zpr -O3
 -flegacy-resource-reservation`, the three legacy warning classes silenced, macros `GRIZZLY_DXC`, `GRIZZLY_SM`,
 `GRIZZLY_WAVE_LANES` (wave ops), `GRIZZLY_MIN16` (16-bit min precision). Native passes (RT, self-test) compile
@@ -398,7 +398,7 @@ DXC refuses falls back to FXC and its pass to DXBC twins (a pipeline is all DXIL
 refuses a mix with a named log line). Mesh grass and ray tracing need DXIL, so FXC (`r__dxc 0`,
 `-dx12_no_sm6`) switches them off. Measured: no pass slower than under FXC; cold start with an empty
 cache 61 s against 108 s on `qa_pedro` Extreme; the TAA pass 3-5 % faster with quad-shared moments
-(`-dxc_plain` compiles without the wave/quad/min16 paths). Log: `* [dxc] dxcompiler 1.9.0.5402, engine
+(`-dxc_plain` compiles without the wave/quad/min16 paths). Log: `* [dxc] dxcompiler 1.10.2611.19, engine
 shaders SM 6.6 (device 6.8), waves 32-32, min16 yes` and `* [dxc] shaders: N compiled, M cached, 0 on
 FXC, 0 twins`.
 

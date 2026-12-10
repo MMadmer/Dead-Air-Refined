@@ -1,6 +1,8 @@
 # xrVulkanCore: the native Vulkan backend behind the gvk interfaces (gvk.h) the renderer uses. Linked
 # statically into xrRender_R6.dll. vulkan-1.dll is loaded at runtime, so the module (a static import of
-# the exe) still loads where Vulkan is absent. The Vulkan headers come with SDL (Externals/SDL).
+# the exe) still loads where Vulkan is absent. The Vulkan headers are the vendored Khronos
+# Vulkan-Headers (Externals/Vulkan-Headers), published to every target that links the core; SDL keeps its own
+# bundled copy for its own sources.
 add_library(xrVulkanCore STATIC)
 
 target_sources(xrVulkanCore PRIVATE
@@ -37,7 +39,7 @@ target_sources(xrVulkanCore PRIVATE
 target_include_directories(xrVulkanCore
     PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_SOURCE_DIR}/Externals/SDL/src/video/khronos"
+    "${CMAKE_SOURCE_DIR}/Externals/Vulkan-Headers/include"
 )
 
 # The loading screen's presenter is the engine's DaLoadingBackend: it sees the engine's headers.
