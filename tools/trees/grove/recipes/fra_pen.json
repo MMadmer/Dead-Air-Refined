@@ -2,6 +2,7 @@
  "species": "fra_pen",
  "preset": "Ash",
  "twig": "AshOneLeafTwig",
+ "leaf_layers": "whole",
  "params": {
   "add_regenerate": 0.0,
   "auto_prune_enabled": false,
@@ -47,7 +48,8 @@
     "surround_distance": 3.0,
     "add_fork": 0.15,
     "favor_end": 0.3
-   }
+   },
+   "leaf_keep": 0.292
   },
   {
    "name": "fra_pen_s2",
@@ -67,7 +69,8 @@
     "surround_distance": 3.0,
     "add_fork": 0.15,
     "favor_end": 0.3
-   }
+   },
+   "leaf_keep": 0.268
   },
   {
    "name": "fra_pen_y1",
@@ -87,7 +90,8 @@
     "surround_distance": 3.0,
     "add_fork": 0.15,
     "favor_end": 0.3
-   }
+   },
+   "leaf_keep": 0.33
   },
   {
    "name": "fra_pen_m1",
@@ -97,7 +101,8 @@
    "params": {
     "surround_density": 0.5,
     "surround_distance": 6.5
-   }
+   },
+   "leaf_keep": 0.229
   },
   {
    "name": "fra_pen_t1",
@@ -109,7 +114,8 @@
     "surround_distance": 7.0,
     "turn_random": 0.03,
     "bend_weight": 0.22
-   }
+   },
+   "leaf_keep": 0.186
   }
  ]
 }

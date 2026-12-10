@@ -26,7 +26,8 @@
     "simulation_flushes": 3,
     "add_chance": 1.0,
     "drop_shaded": 0.25
-   }
+   },
+   "leaf_scale": 1.205
   },
   {
    "name": "pru_dom_m1",
@@ -34,8 +35,12 @@
    "max_years": 250,
    "seed": 102,
    "params": {
-    "simulation_flushes": 4
-   }
+    "simulation_flushes": 4,
+    "drop_shaded": 0.122,
+    "twig_longevity": 6,
+    "twig_density": 0.9
+   },
+   "leaf_keep": 0.542
   },
   {
    "name": "pru_dom_t1",
@@ -46,8 +51,12 @@
     "simulation_flushes": 4,
     "add_angle": 0.5,
     "bend_weight": 1.0,
-    "favor_end": 0.6
-   }
+    "favor_end": 0.6,
+    "drop_shaded": 0.122,
+    "twig_longevity": 6,
+    "twig_density": 0.9
+   },
+   "leaf_keep": 0.311
   }
  ]
 }

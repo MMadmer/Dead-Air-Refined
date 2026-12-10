@@ -1,7 +1,4 @@
 {
- "layers": {},
- "species": {},
- "trees": {},
  "models": {
   "ace_neg": [
    {
@@ -13,25 +10,25 @@
    {
     "name": "ace_neg_s1",
     "height": 3.82,
-    "leaves": 5324,
+    "leaves": 3514,
     "axes": 49
    },
    {
     "name": "ace_neg_s2",
     "height": 4.04,
-    "leaves": 7260,
+    "leaves": 4828,
     "axes": 70
    },
    {
     "name": "ace_neg_t1",
-    "height": 16.72,
-    "leaves": 98494,
-    "axes": 979
+    "height": 16.84,
+    "leaves": 182952,
+    "axes": 1045
    },
    {
     "name": "ace_neg_y1",
     "height": 6.28,
-    "leaves": 19965,
+    "leaves": 10842,
     "axes": 179
    }
   ],
@@ -39,31 +36,31 @@
    {
     "name": "ace_pla_m1",
     "height": 15.16,
-    "leaves": 76160,
+    "leaves": 26276,
     "axes": 2201
    },
    {
     "name": "ace_pla_s1",
     "height": 3.58,
-    "leaves": 6120,
+    "leaves": 810,
     "axes": 138
    },
    {
     "name": "ace_pla_s2",
     "height": 3.63,
-    "leaves": 4658,
+    "leaves": 680,
     "axes": 101
    },
    {
     "name": "ace_pla_t1",
     "height": 24.2,
-    "leaves": 126684,
+    "leaves": 65876,
     "axes": 3703
    },
    {
     "name": "ace_pla_y1",
     "height": 7.25,
-    "leaves": 25772,
+    "leaves": 3969,
     "axes": 589
    }
   ],
@@ -77,13 +74,13 @@
    {
     "name": "ace_pse_s1",
     "height": 3.68,
-    "leaves": 2064,
+    "leaves": 1029,
     "axes": 89
    },
    {
     "name": "ace_pse_s2",
     "height": 3.67,
-    "leaves": 3339,
+    "leaves": 1085,
     "axes": 144
    },
    {
@@ -95,7 +92,7 @@
    {
     "name": "ace_pse_y1",
     "height": 7.35,
-    "leaves": 23034,
+    "leaves": 10341,
     "axes": 943
    }
   ],
@@ -109,13 +106,13 @@
    {
     "name": "aes_hip_s1",
     "height": 3.84,
-    "leaves": 4632,
+    "leaves": 1280,
     "axes": 101
    },
    {
     "name": "aes_hip_s2",
     "height": 3.71,
-    "leaves": 3504,
+    "leaves": 1766,
     "axes": 75
    },
    {
@@ -127,16 +124,16 @@
    {
     "name": "aes_hip_y1",
     "height": 7.37,
-    "leaves": 24408,
+    "leaves": 7396,
     "axes": 464
    }
   ],
   "aln_glu": [
    {
     "name": "aln_glu_m1",
-    "height": 18.14,
-    "leaves": 22030,
-    "axes": 1958
+    "height": 18.15,
+    "leaves": 106175,
+    "axes": 12653
    },
    {
     "name": "aln_glu_m2",
@@ -158,9 +155,9 @@
    },
    {
     "name": "aln_glu_t1",
-    "height": 24.08,
-    "leaves": 50325,
-    "axes": 4978
+    "height": 24.04,
+    "leaves": 93270,
+    "axes": 7110
    },
    {
     "name": "aln_glu_t2",
@@ -184,15 +181,15 @@
   "bet_pen": [
    {
     "name": "bet_pen_m1",
-    "height": 16.55,
-    "leaves": 45408,
-    "axes": 2232
+    "height": 16.34,
+    "leaves": 112018,
+    "axes": 2986
    },
    {
     "name": "bet_pen_m2",
-    "height": 16.78,
-    "leaves": 15534,
-    "axes": 718
+    "height": 16.5,
+    "leaves": 66906,
+    "axes": 1241
    },
    {
     "name": "bet_pen_s1",
@@ -241,13 +238,13 @@
    {
     "name": "bet_pub_s1",
     "height": 4.23,
-    "leaves": 7062,
+    "leaves": 4230,
     "axes": 135
    },
    {
     "name": "bet_pub_s2",
     "height": 4.23,
-    "leaves": 6152,
+    "leaves": 3969,
     "axes": 109
    },
    {
@@ -266,64 +263,64 @@
   "car_bet": [
    {
     "name": "car_bet_m1",
-    "height": 14.61,
-    "leaves": 29678,
-    "axes": 4447
+    "height": 14.91,
+    "leaves": 168714,
+    "axes": 21270
    },
    {
     "name": "car_bet_s1",
-    "height": 3.6,
-    "leaves": 1178,
-    "axes": 177
+    "height": 3.56,
+    "leaves": 6048,
+    "axes": 762
    },
    {
     "name": "car_bet_s2",
-    "height": 4.2,
-    "leaves": 1896,
-    "axes": 279
+    "height": 4.49,
+    "leaves": 10712,
+    "axes": 1278
    },
    {
     "name": "car_bet_t1",
-    "height": 19.16,
-    "leaves": 40768,
-    "axes": 6012
+    "height": 20.43,
+    "leaves": 247704,
+    "axes": 43963
    },
    {
     "name": "car_bet_y1",
-    "height": 7.65,
-    "leaves": 8420,
-    "axes": 1302
+    "height": 8.21,
+    "leaves": 43654,
+    "axes": 5535
    }
   ],
   "fra_exc": [
    {
     "name": "fra_exc_m1",
     "height": 15.83,
-    "leaves": 32552,
+    "leaves": 13445,
     "axes": 532
    },
    {
     "name": "fra_exc_s1",
     "height": 4.2,
-    "leaves": 3328,
+    "leaves": 740,
     "axes": 52
    },
    {
     "name": "fra_exc_s2",
     "height": 4.92,
-    "leaves": 3208,
+    "leaves": 611,
     "axes": 54
    },
    {
     "name": "fra_exc_t1",
     "height": 24.26,
-    "leaves": 20536,
+    "leaves": 6285,
     "axes": 332
    },
    {
     "name": "fra_exc_y1",
     "height": 7.82,
-    "leaves": 3792,
+    "leaves": 1161,
     "axes": 77
    }
   ],
@@ -331,31 +328,31 @@
    {
     "name": "fra_pen_m1",
     "height": 16.05,
-    "leaves": 77808,
+    "leaves": 17819,
     "axes": 1310
    },
    {
     "name": "fra_pen_s1",
     "height": 3.78,
-    "leaves": 3120,
+    "leaves": 911,
     "axes": 54
    },
    {
     "name": "fra_pen_s2",
     "height": 3.84,
-    "leaves": 2168,
+    "leaves": 582,
     "axes": 39
    },
    {
     "name": "fra_pen_t1",
     "height": 20.37,
-    "leaves": 78640,
+    "leaves": 14628,
     "axes": 1223
    },
    {
     "name": "fra_pen_y1",
     "height": 7.26,
-    "leaves": 3992,
+    "leaves": 1317,
     "axes": 60
    }
   ],
@@ -368,9 +365,9 @@
    },
    {
     "name": "jug_reg_t1",
-    "height": 24.29,
-    "leaves": 97580,
-    "axes": 2119
+    "height": 24.28,
+    "leaves": 307886,
+    "axes": 6981
    },
    {
     "name": "jug_reg_y1",
@@ -382,21 +379,21 @@
   "mal_dom": [
    {
     "name": "mal_dom_m1",
-    "height": 7.14,
-    "leaves": 29842,
-    "axes": 2352
+    "height": 6.99,
+    "leaves": 91048,
+    "axes": 6956
    },
    {
     "name": "mal_dom_t1",
-    "height": 9.91,
-    "leaves": 59014,
-    "axes": 4675
+    "height": 9.78,
+    "leaves": 162130,
+    "axes": 12728
    },
    {
     "name": "mal_dom_y1",
-    "height": 4.6,
-    "leaves": 9848,
-    "axes": 760
+    "height": 4.64,
+    "leaves": 37948,
+    "axes": 2225
    }
   ],
   "pic_abi": [
@@ -502,9 +499,9 @@
   "pop_alb": [
    {
     "name": "pop_alb_m1",
-    "height": 21.34,
-    "leaves": 83584,
-    "axes": 2777
+    "height": 20.45,
+    "leaves": 264719,
+    "axes": 16492
    },
    {
     "name": "pop_alb_s1",
@@ -520,9 +517,9 @@
    },
    {
     "name": "pop_alb_t1",
-    "height": 32.18,
-    "leaves": 118368,
-    "axes": 4318
+    "height": 30.77,
+    "leaves": 483712,
+    "axes": 10660
    },
    {
     "name": "pop_alb_y1",
@@ -534,15 +531,15 @@
   "pop_can": [
    {
     "name": "pop_can_m1",
-    "height": 26.92,
-    "leaves": 63936,
-    "axes": 2108
+    "height": 27.51,
+    "leaves": 187097,
+    "axes": 10456
    },
    {
     "name": "pop_can_t1",
-    "height": 36.3,
-    "leaves": 112608,
-    "axes": 4048
+    "height": 34.8,
+    "leaves": 221654,
+    "axes": 13931
    },
    {
     "name": "pop_can_y1",
@@ -636,15 +633,15 @@
   "pru_dom": [
    {
     "name": "pru_dom_m1",
-    "height": 8.07,
-    "leaves": 26378,
-    "axes": 2112
+    "height": 7.31,
+    "leaves": 34200,
+    "axes": 3801
    },
    {
     "name": "pru_dom_t1",
-    "height": 12.25,
-    "leaves": 31222,
-    "axes": 2519
+    "height": 11.67,
+    "leaves": 55017,
+    "axes": 10524
    },
    {
     "name": "pru_dom_y1",
@@ -662,9 +659,9 @@
    },
    {
     "name": "pyr_com_t1",
-    "height": 19.18,
-    "leaves": 88630,
-    "axes": 8199
+    "height": 18.84,
+    "leaves": 319342,
+    "axes": 24185
    },
    {
     "name": "pyr_com_y1",
@@ -676,21 +673,21 @@
   "que_rob": [
    {
     "name": "que_rob_m1",
-    "height": 18.17,
-    "leaves": 19482,
-    "axes": 1685
+    "height": 18.85,
+    "leaves": 210492,
+    "axes": 14527
    },
    {
     "name": "que_rob_m2",
-    "height": 18.16,
-    "leaves": 66993,
-    "axes": 5833
+    "height": 18.82,
+    "leaves": 356442,
+    "axes": 24653
    },
    {
     "name": "que_rob_s1",
-    "height": 3.79,
-    "leaves": 1803,
-    "axes": 167
+    "height": 4.27,
+    "leaves": 18204,
+    "axes": 1744
    },
    {
     "name": "que_rob_s2",
@@ -700,27 +697,27 @@
    },
    {
     "name": "que_rob_t1",
-    "height": 26.6,
-    "leaves": 55503,
-    "axes": 4898
+    "height": 26.25,
+    "leaves": 183516,
+    "axes": 12647
    },
    {
     "name": "que_rob_t2",
-    "height": 26.15,
-    "leaves": 67971,
-    "axes": 6017
+    "height": 26.54,
+    "leaves": 308577,
+    "axes": 49377
    },
    {
     "name": "que_rob_y1",
-    "height": 7.31,
-    "leaves": 13569,
-    "axes": 1245
+    "height": 7.29,
+    "leaves": 72502,
+    "axes": 12299
    },
    {
     "name": "que_rob_y2",
-    "height": 7.09,
-    "leaves": 11010,
-    "axes": 992
+    "height": 7.63,
+    "leaves": 58082,
+    "axes": 10458
    }
   ],
   "que_rub": [
@@ -746,41 +743,41 @@
   "rob_pse": [
    {
     "name": "rob_pse_m1",
-    "height": 12.41,
-    "leaves": 54748,
-    "axes": 3403
+    "height": 12.19,
+    "leaves": 55888,
+    "axes": 4657
    },
    {
     "name": "rob_pse_s1",
     "height": 3.62,
-    "leaves": 1017,
+    "leaves": 535,
     "axes": 53
    },
    {
     "name": "rob_pse_s2",
     "height": 3.72,
-    "leaves": 1437,
+    "leaves": 530,
     "axes": 76
    },
    {
     "name": "rob_pse_t1",
-    "height": 19.19,
-    "leaves": 87904,
-    "axes": 7098
+    "height": 19.54,
+    "leaves": 207833,
+    "axes": 14894
    },
    {
     "name": "rob_pse_y1",
-    "height": 7.28,
-    "leaves": 14844,
-    "axes": 1060
+    "height": 7.11,
+    "leaves": 23780,
+    "axes": 2732
    }
   ],
   "sal_alb": [
    {
     "name": "sal_alb_m1",
-    "height": 16.55,
-    "leaves": 65928,
-    "axes": 4757
+    "height": 15.41,
+    "leaves": 129304,
+    "axes": 5599
    },
    {
     "name": "sal_alb_s1",
@@ -790,21 +787,21 @@
    },
    {
     "name": "sal_alb_s2",
-    "height": 4.19,
-    "leaves": 2728,
-    "axes": 210
+    "height": 4.25,
+    "leaves": 6632,
+    "axes": 239
    },
    {
     "name": "sal_alb_t1",
-    "height": 26.33,
-    "leaves": 73152,
-    "axes": 5613
+    "height": 26.03,
+    "leaves": 119320,
+    "axes": 5219
    },
    {
     "name": "sal_alb_y1",
-    "height": 7.98,
-    "leaves": 29288,
-    "axes": 1993
+    "height": 7.68,
+    "leaves": 43200,
+    "axes": 1834
    }
   ],
   "sal_fra": [
@@ -843,31 +840,31 @@
    {
     "name": "sor_auc_m1",
     "height": 9.81,
-    "leaves": 57729,
+    "leaves": 12529,
     "axes": 1408
    },
    {
     "name": "sor_auc_s1",
     "height": 4.81,
-    "leaves": 16401,
+    "leaves": 2067,
     "axes": 461
    },
    {
     "name": "sor_auc_s2",
     "height": 4.7,
-    "leaves": 14259,
+    "leaves": 1754,
     "axes": 398
    },
    {
     "name": "sor_auc_t1",
     "height": 13.15,
-    "leaves": 116004,
+    "leaves": 22968,
     "axes": 2885
    },
    {
     "name": "sor_auc_y1",
     "height": 6.13,
-    "leaves": 23100,
+    "leaves": 3604,
     "axes": 644
    }
   ],
@@ -886,17 +883,17 @@
    },
    {
     "name": "t_pru_cer_y1",
-    "height": 4.54,
-    "leaves": 15659,
-    "axes": 925
+    "height": 4.43,
+    "leaves": 50190,
+    "axes": 2080
    }
   ],
   "til_cor": [
    {
     "name": "til_cor_m1",
-    "height": 15.37,
-    "leaves": 93718,
-    "axes": 7880
+    "height": 15.26,
+    "leaves": 275548,
+    "axes": 20888
    },
    {
     "name": "til_cor_s1",
@@ -912,9 +909,9 @@
    },
    {
     "name": "til_cor_t1",
-    "height": 24.4,
-    "leaves": 149776,
-    "axes": 12243
+    "height": 24.36,
+    "leaves": 326994,
+    "axes": 23550
    },
    {
     "name": "til_cor_y1",
@@ -944,9 +941,9 @@
    },
    {
     "name": "ulm_lae_t1",
-    "height": 24.41,
-    "leaves": 109768,
-    "axes": 11151
+    "height": 24.24,
+    "leaves": 331223,
+    "axes": 22007
    },
    {
     "name": "ulm_lae_y1",
@@ -958,22 +955,159 @@
   "ulm_min": [
    {
     "name": "ulm_min_m1",
-    "height": 9.17,
-    "leaves": 44182,
-    "axes": 2171
+    "height": 9.23,
+    "leaves": 139815,
+    "axes": 8484
    },
    {
     "name": "ulm_min_t1",
-    "height": 15.45,
-    "leaves": 71263,
-    "axes": 3575
+    "height": 15.18,
+    "leaves": 265889,
+    "axes": 18005
    },
    {
     "name": "ulm_min_y1",
-    "height": 5.5,
-    "leaves": 10210,
-    "axes": 474
+    "height": 5.19,
+    "leaves": 30832,
+    "axes": 1915
    }
   ]
+ },
+ "leaves": {
+  "ace_neg": {
+   "layers": "leaflet",
+   "length": 0.0863,
+   "aspect": 2.522
+  },
+  "ace_pla": {
+   "layers": "leaf",
+   "length": 0.1218,
+   "aspect": 0.898
+  },
+  "ace_pse": {
+   "layers": "leaf",
+   "length": 0.1515,
+   "aspect": 1.24
+  },
+  "aes_hip": {
+   "layers": "leaflet",
+   "length": 0.1706,
+   "aspect": 2.056
+  },
+  "aln_glu": {
+   "layers": "leaf",
+   "length": 0.0832,
+   "aspect": 1.238
+  },
+  "bet_pen": {
+   "layers": "leaf",
+   "length": 0.0726,
+   "aspect": 1.873
+  },
+  "bet_pub": {
+   "layers": "leaf",
+   "length": 0.0592,
+   "aspect": 1.938
+  },
+  "car_bet": {
+   "layers": "leaf",
+   "length": 0.091,
+   "aspect": 1.857
+  },
+  "fra_exc": {
+   "layers": "whole",
+   "length": 0.3208,
+   "aspect": 2.124
+  },
+  "fra_pen": {
+   "layers": "whole",
+   "length": 0.2812,
+   "aspect": 1.67
+  },
+  "jug_reg": {
+   "layers": "leaflet",
+   "length": 0.1131,
+   "aspect": 2.28
+  },
+  "mal_dom": {
+   "layers": "leaf",
+   "length": 0.0875,
+   "aspect": 2.257
+  },
+  "pop_alb": {
+   "layers": "leaf",
+   "length": 0.1179,
+   "aspect": 1.731
+  },
+  "pop_can": {
+   "layers": "leaf",
+   "length": 0.1051,
+   "aspect": 1.2
+  },
+  "pop_nig": {
+   "layers": "leaf",
+   "length": 0.1084,
+   "aspect": 1.916
+  },
+  "pop_tre": {
+   "layers": "leaf",
+   "length": 0.0932,
+   "aspect": 1.766
+  },
+  "pru_dom": {
+   "layers": "leaf",
+   "length": 0.0804,
+   "aspect": 2.536
+  },
+  "pyr_com": {
+   "layers": "leaf",
+   "length": 0.0874,
+   "aspect": 2.153
+  },
+  "que_rob": {
+   "layers": "leaf",
+   "length": 0.1056,
+   "aspect": 1.898
+  },
+  "que_rub": {
+   "layers": "leaf",
+   "length": 0.2076,
+   "aspect": 1.628
+  },
+  "rob_pse": {
+   "layers": "whole",
+   "length": 0.2375,
+   "aspect": 3.096
+  },
+  "sal_alb": {
+   "layers": "leaf",
+   "length": 0.0986,
+   "aspect": 3.967
+  },
+  "sal_fra": {
+   "layers": "leaf",
+   "length": 0.124,
+   "aspect": 3.647
+  },
+  "sor_auc": {
+   "layers": "whole",
+   "length": 0.1912,
+   "aspect": 2.306
+  },
+  "til_cor": {
+   "layers": "leaf",
+   "length": 0.0689,
+   "aspect": 1.367
+  },
+  "ulm_lae": {
+   "layers": "leaf",
+   "length": 0.095,
+   "aspect": 1.79
+  },
+  "ulm_min": {
+   "layers": "leaf",
+   "length": 0.0629,
+   "aspect": 1.8
+  }
  }
 }

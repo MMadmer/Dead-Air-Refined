@@ -9,7 +9,8 @@ Sources (tools/trees/data, written by census_trees.py):
   tree_photo_colours.json  the 30 ChEZ tree species' measured colours per calendar month and role (the species
                            research of 08.10.2026, METHOD_TREES.md)
 Texture layers: tools/shrubs/textures/out/tree_layers.json (the tree layers in the shrubs' arrays: the species' leaf,
-card and bark layers with their fits; bark_types: every tree bark with its tile's scale) with the shrubs' manifests
+card and bark layers with their fits; bark_types: every tree bark with its tile's scale), out/leaf_layers.json (the
+leaf arrays' layers as built: the trees' photographed leaves in place of the generator's) with the shrubs' bark manifest
 and texture_stats.json.
 Grown trees: the species' models (gamedata/meshes/da/trees/<model>.dtgr in the asset source, tools/trees/grove).
 
@@ -994,7 +995,8 @@ def _json(path):
         return json.load(f)
 
 
-LEAF_TEX = _json(os.path.join(TEX_DIR, 'leaf_manifest.json'))
+# (The leaf arrays' layers as build_arrays.py built them; the generator's manifest before the first build.)
+LEAF_TEX = _json(os.path.join(TEX_DIR, 'out', 'leaf_layers.json')) or _json(os.path.join(TEX_DIR, 'leaf_manifest.json'))
 LEAF_HULLS = _json(os.path.join(TEX_DIR, 'leaf_hulls.json'))
 TEX_STATS = _json(os.path.join(TEX_DIR, 'texture_stats.json'))
 BARK_TEX = _json(os.path.join(TEX_DIR, 'bark_manifest.json'))
@@ -1136,8 +1138,9 @@ def texture_lines(sid):
     layers = LEAF_TEX.get('layers', [])
     tex = list(t['tex'])
     a = tex[0]
-    # (Leaf b is drawn in a's square: a b of another size goes, as the shrubs'.)
-    if 0 <= tex[1] < len(layers) and tex[1] != a and 0 <= a < len(layers):
+    # (Leaf b is drawn in a's square: a b of another size goes, as the shrubs'. A photographed layer's square is its
+    # element, whatever its size.)
+    if 0 <= tex[1] < len(layers) and tex[1] != a and 0 <= a < len(layers) and not layers[a].get('photo'):
         ba, bb = layers[a]['box_mm'], layers[tex[1]]['box_mm']
         if any(abs(bb[i] - ba[i]) > 0.12 * ba[i] for i in range(2)):
             tex[1] = a
@@ -1843,7 +1846,8 @@ def check_fits():
     card_element); where a leaf element differs (over 1 %) its fit is reckoned again from the layers' boxes."""
     for sid in SP:
         e = TREE_TEX.get(sid)
-        if not isinstance(e, dict) or 'element' not in e:
+        # (A photographed species' squares are its grown trees' leaves, each at its own size.)
+        if not isinstance(e, dict) or 'element' not in e or e.get('photo'):
             continue
         leaf, spray = elements(sid)
         el, ce = e.get('element') or {}, e.get('card_element') or {}

@@ -19,7 +19,10 @@
    "max_years": 250,
    "seed": 91,
    "params": {
-    "simulation_flushes": 3
+    "simulation_flushes": 3,
+    "drop_shaded": 0.2,
+    "twig_longevity": 4,
+    "twig_density": 0.75
    }
   },
   {
@@ -29,7 +32,8 @@
    "seed": 92,
    "params": {
     "simulation_flushes": 4
-   }
+   },
+   "leaf_scale": 1.3
   },
   {
    "name": "t_pru_cer_t1",
@@ -38,7 +42,8 @@
    "seed": 93,
    "params": {
     "simulation_flushes": 4
-   }
+   },
+   "leaf_scale": 1.3
   }
  ]
 }

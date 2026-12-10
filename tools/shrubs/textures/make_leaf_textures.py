@@ -1,21 +1,20 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""Leaf texture layers of the procedural shrubs and trees (docs/dead-air/SHRUBS.md, docs/dead-air/TREES_TEXTURES.md;
-the shrubs' sizes from tools/shrubs/make_shrubs.py, the trees' from tree_leaf_botany.py).
+"""Leaf texture layers of the procedural shrubs (docs/dead-air/SHRUBS.md; the sizes from tools/shrubs/make_shrubs.py).
+The trees' layers are photographed ones (tools/trees/textures/leaf_layers.py); only the sour cherry tree's alias
+(tree_leaf_botany.SHARED) is written here: it wears the shrub's layers.
 
 Every species' leaf is drawn from its botany - outline, margin, venation architecture, surface - in physical
 millimetres at 512 x SS texels and box-filtered to 512 (README_leaf.md: the channels, the coordinates):
 
   build/leaf/<layer>_d.png   R upper luminance x0.5, G vein mask, B transmission, A coverage
   build/leaf/<layer>_n.png   RG upper tangent normal (0.5 + 0.5 n), B gloss, A underside luminance x0.5
-  leaf_manifest.json         the layers in array order (the shrubs', then the trees'), each species' a / b / card /
-                             leaflet layer (a conifer's needles too)
+  leaf_manifest.json         the layers in array order, each species' a / b / card / leaflet layer
   build/leaf_sheet.png       review: every layer lit as the engine lights it, and its coverage
   build/leaf_review_*.png    review pages: lit, at the object's real proportions, underside, coverage
   build/leaf_crop_*.png      review: full-resolution crops
 
-usage: make_leaf_textures.py [--only sid,sid] [--ss 3] [--workers N] [--fresh-trees]
-  --fresh-trees  the trees' boxes from their drawing alone (the manifest's own otherwise only grow)
+usage: make_leaf_textures.py [--only sid,sid] [--ss 3] [--workers N]
 """
 import argparse
 import json
@@ -35,9 +34,8 @@ import make_shrubs as MS  # noqa: E402
 sys.path.insert(0, HERE)
 import tree_leaf_botany as TB  # noqa: E402
 
-# Every species the layers are drawn for: the shrubs', then the trees' (their own sizes, the same keys).
+# Every species the layers are drawn for (the shrubs' sizes).
 SPEC = dict(MS.SP)
-SPEC.update(TB.TREES)
 
 BUILD = os.path.join(HERE, 'build')
 OUT = os.path.join(BUILD, 'leaf')
@@ -395,154 +393,7 @@ M = {
                     tert=None, areole=0.0, wmid=0.014, rug=0.0, vimp=0.03, gloss=0.55, hair=0.0, mottle=0.025,
                     scales=1.0, rust=1.0, revolute=0.06, under=1.45, uvein=0.5, pet_r=0.35),
 }
-# The trees' leaves (tree_leaf_botany.py: their sizes): outline, margin, venation and surface by the same keys as
-# the shrubs'. A compound or palmate species' entry is its leaflet.
-M_TREES = {
-    # Birches: rhombic to ovate, doubly serrate, craspedodromous straight secondaries.
-    'bet_pen': dict(relief=0.25, cav=0.08, vtone=1.04, smax=0.35, eb=0.9, ea=1.0, full=1.25,
-                    acu=(0.2, 0.06, 2.2), margin='doubly', tooth=1.5, sub=2, sub_h=0.45, t_from=0.15, t_to=0.9,
-                    pt=0.75, irr=0.3, grad=0.2, vtype='cras', nsec=(6, 8), s0=0.08, s1=0.82, ang=(45, 38),
-                    curv=0.1, abmed=1, tert='perc', tsp=1.4, areole=0.7, wmid=0.011, wsec=0.25, wter=0.08,
-                    rug=0.02, vimp=0.04, gloss=0.45, hair=0.0, mottle=0.025, under=1.15, uvein=1.05, pet_r=0.4),
-    'bet_pub': dict(relief=0.27, cav=0.1, vtone=0.99, smax=0.42, eb=0.55, ea=1.2, full=1.2, acu=(0.1, 0.12, 1.2),
-                    cord=(0.015, 0.02), margin='doubly', tooth=0.9, sub=1, sub_h=0.5, t_from=0.15, pt=0.68, irr=0.4,
-                    vtype='cras', nsec=(5, 7), s0=0.1, s1=0.8, ang=(50, 40), curv=0.12, abmed=1, tert='perc',
-                    tsp=1.5, areole=0.75, wsec=0.24, wter=0.08, rug=0.05, vimp=0.05, gloss=0.3, hair=0.5,
-                    under=1.25, uvein=1.15, pet_r=0.5),
-    # Aspen: nearly round, sinuate-crenate, a strong basal pair of veins.
-    'pop_tre': dict(relief=0.25, cav=0.06, vtone=1.05, smax=0.45, eb=0.55, ea=0.7, full=1.0,
-                    acu=(0.06, 0.08, 1.0, 0.04), cord=(0.015, 0.02), margin='crenate', tooth=0.9, period=5.0, pt=0.55,
-                    irr=0.45, t_from=0.12,
-                    t_to=0.94, vtype='broch', acro=[(0.0, 0.55, 0.62, 0.9, 0.55)], nsec=(3, 5), s0=0.22, s1=0.75,
-                    ang=(55, 45), elbow=0.75, tert='ret', tret=2.0, areole=0.8, wsec=0.26, wter=0.08, rug=0.02,
-                    vimp=0.04, gloss=0.5, hair=0.0, under=1.12, pet_r=0.7, pet_groove=0.0),
-    # Oaks: the lobes' own outline (LOBES), entire (robur) or bristle-toothed (rubra).
-    'que_rob': dict(relief=0.27, cav=0.08, vtone=1.03, smax=0.62, eb=0.9, ea=0.6, full=1.3, asym=0.04,
-                    cord=(0.05, 0.025),
-                    margin='entire', wavy=0.3, wavy_len=14.0, wavy_z=0.25, vtype='broch', nsec=(2, 4), s0=0.15,
-                    s1=0.8, ang=(50, 40), elbow=0.75, curv=0.25, tert='ret', tret=1.8, areole=0.75, wmid=0.012,
-                    wsec=0.25, wter=0.08, rug=0.04, vimp=0.05, gloss=0.5, hair=0.05, under=1.15, pet_r=0.9),
-    'que_rub': dict(relief=0.25, cav=0.06, vtone=1.04, smax=0.55, eb=0.8, ea=0.9, full=1.1, acu=(0.12, 0.04, 1.8),
-                    margin='aristate', tooth=3.2, period=13.0, pt=0.6, irr=0.45, t_from=0.5, t_to=0.9,
-                    vtype='broch', nsec=(2, 4), s0=0.2, s1=0.75, ang=(50, 40), elbow=0.75, tert='ret', tret=1.8,
-                    areole=0.75, wmid=0.01, wsec=0.22, wter=0.07, rug=0.03, vimp=0.04, gloss=0.35, under=1.15,
-                    pet_r=0.9, ksin_k=0.02),
-    # Hornbeam: oblong-ovate, doubly serrate, many straight parallel secondaries, pleated between them.
-    'car_bet': dict(dshade=0.3, gwide=2.2, relief=0.42, cav=0.18, cush=0.01, vtone=0.95, smax=0.45, eb=0.55, ea=1.3,
-                    full=1.15, acu=(0.12, 0.08, 1.4, 0.06), cord=(0.02, 0.02), asym=0.06, margin='doubly', tooth=0.9,
-                    sub=2,
-                    sub_h=0.4, t_from=0.06, pt=0.75, irr=0.25, vtype='cras', nsec=(10, 14), s0=0.05, s1=0.88,
-                    ang=(45, 40), curv=0.08, abmed=1, tert='perc', tsp=1.2, areole=0.7, wsec=0.3, wter=0.09,
-                    rug=0.35, vimp=0.08, gloss=0.35, hair=0.2, under=1.12, uvein=1.2, pet_r=0.6),
-    # Maples: palmately lobed (LOBES), Norway maple's lobes with long sharp teeth, sycamore's coarsely crenate.
-    'ace_pla': dict(relief=0.25, cav=0.06, vtone=1.04, smax=0.4, eb=0.6, ea=1.0, full=1.15, acu=(0.16, 0.05, 1.6),
-                    margin='dentate', tooth=6.5, period=22.0, pt=0.62, irr=0.5, t_from=0.35, t_to=0.85,
-                    vtype='broch', nsec=(3, 5), s0=0.12, s1=0.8, ang=(55, 45), elbow=0.75, tert='ret', tret=2.0,
-                    areole=0.8, wmid=0.01, wsec=0.24, wter=0.08, rug=0.02, vimp=0.04, gloss=0.55, under=1.1,
-                    pet_r=1.0, ksin_k=0.04),
-    'ace_pse': dict(relief=0.3, cav=0.12, vtone=0.97, smax=0.42, eb=0.6, ea=1.0, full=1.15, acu=(0.06, 0.08, 1.2),
-                    margin='crenserr', tooth=2.2, period=7.5, pt=0.6, irr=0.6, t_from=0.25, t_to=0.9,
-                    vtype='cras', nsec=(4, 6), s0=0.12, s1=0.8, ang=(55, 45), curv=0.15, tert='ret', tret=1.8,
-                    areole=0.75, wmid=0.011, wsec=0.28, wter=0.09, rug=0.08, vimp=0.06, gloss=0.3, hair=0.1,
-                    under=1.35, uvein=1.15, pet_r=1.1, ksin_k=0.008),
-    # Lime: heart-shaped, oblique, abruptly acuminate, finely serrate, glaucous beneath.
-    'til_cor': dict(relief=0.25, cav=0.06, vtone=1.04, smax=0.36, eb=0.4, ea=1.15, full=1.35, acu=(0.12, 0.05, 1.8),
-                    cord=(0.13, 0.09), asym=0.14, margin='serrate', tooth=0.6, period=2.2, pt=0.72, irr=0.3,
-                    t_from=0.08, vtype='broch', acro=[(0.0, 0.45, 0.65, 0.8, 0.6)], nsec=(4, 6), s0=0.2, s1=0.8,
-                    ang=(50, 40), elbow=0.78, tert='perc', tsp=1.5, areole=0.7, wsec=0.24, wter=0.08, rug=0.02,
-                    vimp=0.04, gloss=0.5, under=1.25, uvein=1.1, pet_r=0.6),
-    # Elms: oblique base, doubly serrate, many straight secondaries, some forking.
-    'ulm_lae': dict(dshade=0.25, gwide=2.0, relief=0.33, cav=0.14, vtone=0.97, smax=0.55, eb=0.7, ea=1.2, full=1.15,
-                    acu=(0.1, 0.07, 1.5, 0.06), asym=0.28, margin='doubly', tooth=1.3, sub=1, sub_h=0.5, t_from=0.1,
-                    pt=0.78, irr=0.3, vtype='cras', nsec=(13, 17), s0=0.06, s1=0.88, ang=(48, 42), curv=0.08,
-                    abmed=1, tert='perc', tsp=1.3, areole=0.65, wsec=0.28, wter=0.08, rug=0.12, vimp=0.07,
-                    gloss=0.35, hair=0.3, under=1.2, uvein=1.15, pet_r=0.6),
-    'ulm_min': dict(relief=0.28, cav=0.1, vtone=1.0, smax=0.5, eb=0.7, ea=1.1, full=1.15, acu=(0.08, 0.07, 1.4, 0.05),
-                    asym=0.25, margin='doubly', tooth=0.9, sub=1, sub_h=0.5, t_from=0.1, pt=0.75, irr=0.3,
-                    vtype='cras', nsec=(9, 12), s0=0.07, s1=0.86, ang=(48, 42), curv=0.1, abmed=1, tert='perc',
-                    tsp=1.2, areole=0.6, wsec=0.24, wter=0.07, rug=0.04, vimp=0.05, gloss=0.75, hair=0.05,
-                    under=1.1, pet_r=0.5),
-    # Alder: obovate, notched apex, irregularly doubly serrate, straight secondaries, glossy.
-    'aln_glu': dict(relief=0.28, cav=0.08, vtone=1.02, smax=0.6, eb=0.8, ea=0.35, full=1.3, emarg=(0.06, 0.08),
-                    margin='doubly', tooth=0.8, sub=1, sub_h=0.5, pt=0.65, irr=0.5, t_from=0.22, t_to=0.95,
-                    vtype='cras', nsec=(5, 8), s0=0.1, s1=0.85, ang=(50, 42), curv=0.1, tert='perc', tsp=1.5,
-                    areole=0.7, wsec=0.26, wter=0.08, rug=0.03, vimp=0.05, gloss=0.8, hair=0.1, under=1.1,
-                    glands_under=0.3, pet_r=0.6),
-    # Willows: lanceolate; white willow silky-silver, crack willow glossy and coarsely glandular-serrate.
-    'sal_alb': dict(vtone=0.98, gwide=1.8, relief=0.25, cav=0.1, smax=0.45, eb=0.95, ea=1.6, full=1.35,
-                    margin='glandular', tooth=0.15, period=1.3, pt=0.75, irr=0.2, nsec=(14, 20), s0=0.04, s1=0.9,
-                    ang=(58, 46), elbow=0.75, tert='ret', tret=1.1, areole=0.5, wmid=0.012, wsec=0.12, wter=0.05,
-                    rug=0.01, vimp=0.025, gloss=0.25, hair=0.8, mottle=0.025, under=1.6, uvein=0.6, pet_r=0.45),
-    'sal_fra': dict(vtone=0.98, gwide=1.8, relief=0.27, cav=0.12, smax=0.42, eb=0.85, ea=1.7, full=1.3, bend=0.04,
-                    margin='glandular', tooth=0.35, period=2.5, pt=0.78, irr=0.2, nsec=(12, 16), s0=0.04, s1=0.9,
-                    ang=(58, 46), elbow=0.78, tert='ret', tret=1.3, areole=0.6, wmid=0.012, wsec=0.15, wter=0.06,
-                    rug=0.015, vimp=0.03, gloss=0.9, hair=0.0, under=1.25, uvein=0.9, pet_r=0.55),
-    # Poplars: black and hybrid triangular on flattened petioles, white poplar lobed and white-felted beneath.
-    'pop_nig': dict(relief=0.22, cav=0.05, vtone=1.04, smax=0.3, eb=0.75, ea=1.0, full=1.25, acu=(0.2, 0.06, 2.0),
-                    margin='crenserr', tooth=0.9, period=4.0, pt=0.6, irr=0.3, t_from=0.1, vtype='broch',
-                    acro=[(0.0, 0.4, 0.6, 0.85, 0.6)], nsec=(5, 7), s0=0.15, s1=0.8, ang=(50, 40), elbow=0.75,
-                    tert='ret', tret=1.6, areole=0.7, wsec=0.22, wter=0.07, rug=0.02, vimp=0.03, gloss=0.7,
-                    under=1.05, pet_r=0.65, pet_groove=0.0),
-    'pop_alb': dict(relief=0.25, cav=0.06, vtone=1.03, smax=0.45, eb=0.6, ea=0.9, full=1.15, margin='crenate',
-                    tooth=2.5, period=10.0, pt=0.55, irr=0.7, t_from=0.25, t_to=0.9, vtype='broch', nsec=(2, 4),
-                    s0=0.15, s1=0.8, ang=(50, 40), elbow=0.75, tert='ret', tret=1.8, areole=0.8, wsec=0.24,
-                    wter=0.08, rug=0.03, vimp=0.04, gloss=0.35, hair=0.3, under=2.2, uvein=0.4, pet_r=0.8,
-                    ksin_k=0.03),
-    'pop_can': dict(relief=0.22, cav=0.05, vtone=1.04, smax=0.2, eb=0.45, ea=1.1, full=1.25, acu=(0.16, 0.07, 2.0),
-                    margin='crenserr', tooth=0.9, period=4.2, pt=0.62, irr=0.3, t_from=0.08, vtype='broch',
-                    acro=[(0.0, 0.35, 0.6, 0.85, 0.6)], nsec=(5, 7), s0=0.15, s1=0.8, ang=(50, 40), elbow=0.75,
-                    tert='ret', tret=1.6, areole=0.7, wsec=0.22, wter=0.07, rug=0.02, vimp=0.03, gloss=0.65,
-                    under=1.05, pet_r=0.7, pet_groove=0.0),
-    # Fruit trees.
-    'mal_dom': dict(relief=0.3, cav=0.1, vtone=0.98, smax=0.45, eb=0.6, ea=1.2, full=1.15, acu=(0.08, 0.1, 1.3),
-                    margin='crenserr', tooth=0.6, period=2.6, pt=0.6, irr=0.35, nsec=(5, 7), s0=0.08, s1=0.82,
-                    ang=(55, 45), elbow=0.8, tert='ret', tret=1.6, areole=0.7, wsec=0.24, wter=0.08, rug=0.06,
-                    vimp=0.05, gloss=0.3, hair=0.4, under=1.4, uvein=1.15, pet_r=0.6),
-    'pyr_com': dict(relief=0.24, cav=0.05, vtone=1.08, smax=0.45, eb=0.5, ea=1.0, full=1.25, acu=(0.06, 0.1, 1.2),
-                    margin='crenserr', tooth=0.35, period=1.8, pt=0.6, irr=0.3, t_from=0.15, nsec=(6, 9), s0=0.08,
-                    s1=0.82, ang=(55, 45), elbow=0.75, tert='ret', tret=1.5, areole=0.65, wsec=0.22, wter=0.07,
-                    rug=0.02, vimp=0.04, gloss=0.95, hair=0.0, under=1.1, pet_r=0.6),
-    'pru_dom': dict(dshade=0.25, gwide=2.0, relief=0.33, cav=0.15, tgroove=0.5, vtone=0.96, smax=0.58, eb=0.9,
-                    ea=0.9, full=1.15, acu=(0.06, 0.12, 1.2), margin='crenserr', tooth=0.5, period=2.2, sub=1,
-                    sub_h=0.5, pt=0.6, irr=0.35, nsec=(5, 7), s0=0.08, s1=0.82, ang=(55, 45), elbow=0.8, tert='ret',
-                    tret=1.4, areole=0.6, wsec=0.24, wter=0.08, rug=0.15, vimp=0.09, gloss=0.25, hair=0.3,
-                    under=1.3, uvein=1.2, pet_glands=2, pet_r=0.6),
-    # Compound leaves: the leaflet.
-    'fra_exc': dict(relief=0.25, cav=0.06, vtone=1.03, smax=0.42, eb=0.85, ea=1.6, full=1.25,
-                    acu=(0.1, 0.05, 1.5, 0.06),
-                    margin='serrate', tooth=0.45, period=3.0, pt=0.72, irr=0.3, t_from=0.15, nsec=(9, 13),
-                    s0=0.06, s1=0.86, ang=(55, 45), elbow=0.8, tert='ret', tret=1.5, areole=0.6, wsec=0.18,
-                    wter=0.06, rug=0.02, vimp=0.035, gloss=0.5, under=1.1, pet_r=0.5),
-    'fra_pen': dict(relief=0.25, cav=0.06, vtone=1.03, smax=0.45, eb=0.8, ea=1.3, full=1.2, acu=(0.1, 0.06, 1.4, 0.06),
-                    margin='serrate', tooth=0.25, period=4.0, pt=0.7, irr=0.4, t_from=0.45, nsec=(7, 10),
-                    s0=0.07, s1=0.85, ang=(55, 45), elbow=0.8, tert='ret', tret=1.5, areole=0.6, wsec=0.18,
-                    wter=0.06, rug=0.02, vimp=0.035, gloss=0.55, hair=0.2, under=1.15, pet_r=0.5),
-    'sor_auc': dict(relief=0.28, cav=0.08, vtone=1.0, smax=0.5, eb=0.4, ea=0.9, full=1.4, asym=0.12,
-                    margin='serrate', tooth=0.6, period=2.2, pt=0.75, irr=0.3, t_from=0.3, vtype='cras',
-                    nsec=(10, 14), s0=0.06, s1=0.86, ang=(52, 44), curv=0.2, tert='ret', tret=1.2, areole=0.55,
-                    wsec=0.14, wter=0.05, rug=0.04, vimp=0.05, gloss=0.35, hair=0.3, under=1.3, pet_r=0.4),
-    'rob_pse': dict(relief=0.2, cav=0.04, vtone=1.02, smax=0.5, eb=0.55, ea=0.55, full=1.25, mucro=0.04,
-                    margin='entire', nsec=(5, 7), s0=0.1, s1=0.8, ang=(55, 45), elbow=0.7, tert='ret', tret=1.2,
-                    areole=0.55, wmid=0.012, wsec=0.12, wter=0.05, rug=0.01, vimp=0.02, gloss=0.25, under=1.25,
-                    pet_r=0.4),
-    'ace_neg': dict(relief=0.25, cav=0.06, vtone=1.02, smax=0.4, eb=0.55, ea=1.3, full=1.15,
-                    acu=(0.12, 0.06, 1.4, 0.07),
-                    asym=0.08, margin='dentate', tooth=2.5, period=9.0, pt=0.6, irr=0.8, t_from=0.35, t_to=0.88,
-                    vtype='cras', nsec=(5, 7), s0=0.1, s1=0.82, ang=(52, 42), curv=0.15, tert='ret', tret=1.6,
-                    areole=0.7, wsec=0.22, wter=0.07, rug=0.03, vimp=0.04, gloss=0.4, under=1.15, pet_r=0.6),
-    'jug_reg': dict(relief=0.26, cav=0.06, vtone=1.04, smax=0.5, eb=0.6, ea=1.0, full=1.2, acu=(0.06, 0.08, 1.3),
-                    asym=0.06, margin='entire', wavy=0.3, wavy_len=16.0, wavy_z=0.2, nsec=(11, 16), s0=0.05,
-                    s1=0.88, ang=(60, 50), elbow=0.82, tert='perc', tsp=1.6, areole=0.7, wsec=0.26, wter=0.08,
-                    rug=0.02, vimp=0.04, gloss=0.55, under=1.1, pet_r=0.7),
-    'aes_hip': dict(dshade=0.25, gwide=2.0, relief=0.35, cav=0.15, tgroove=0.4, vtone=0.97, smax=0.7, eb=1.7, ea=0.5,
-                    full=1.5, acu=(0.06, 0.05, 1.5, 0.04), margin='doubly', tooth=0.8, sub=1, sub_h=0.5, pt=0.62,
-                    irr=0.3,
-                    t_from=0.25, vtype='cras', nsec=(16, 22), s0=0.06, s1=0.9, ang=(60, 50), curv=0.1, tert='perc',
-                    tsp=1.6, areole=0.7, wsec=0.3, wter=0.09, rug=0.18, vimp=0.08, gloss=0.35, hair=0.15,
-                    under=1.2, uvein=1.15, pet_r=1.4),
-}
-
-MORPH = {sid: dict(BASE, **over) for sid, over in list(M.items()) + list(M_TREES.items())}
+MORPH = {sid: dict(BASE, **over) for sid, over in M.items()}
 
 # Lobed leaves: lobes from the junction (palmate) or the midrib (pinnatifid): origin (shares of the length), angle
 # to the midrib (deg), length and width (shares of the length), the inner and outer sides' scale; mirrored.
@@ -562,43 +413,6 @@ LOBES = {
                 dict(a0=0.42, psi=32, len=0.52, wid=0.2, mirror=True, P=dict(smax=0.6, eb=0.8, ea=1.0, t_from=0.5)),
                 dict(a0=0.14, psi=48, len=0.5, wid=0.19, mirror=True, P=dict(smax=0.6, eb=0.8, ea=1.0, t_from=0.5))],
 }
-LOBES_TREES = {
-    # Pedunculate oak: five pairs of rounded lobes along the midrib, the broadest above the middle, ear-like at the
-    # base.
-    'que_rob': [dict(psi=0, len=1.0, wid=0.17, P=dict(smax=0.75, eb=1.2, ea=0.6, nsec=(2, 3), s0=0.6, s1=0.85)),
-                dict(a0=0.74, psi=38, len=0.22, wid=0.13, mirror=True),
-                dict(a0=0.58, psi=48, len=0.28, wid=0.15, mirror=True),
-                dict(a0=0.42, psi=55, len=0.29, wid=0.15, mirror=True),
-                dict(a0=0.27, psi=60, len=0.24, wid=0.13, mirror=True),
-                dict(a0=0.14, psi=66, len=0.16, wid=0.1, mirror=True, P=dict(nsec=(1, 2)))],
-    # Red oak: four pairs of long lobes reaching half way to the midrib, bristle-toothed at their ends.
-    'que_rub': [dict(psi=0, len=1.0, wid=0.24, P=dict(smax=0.62, eb=1.3, ea=1.0, nsec=(2, 3), s0=0.55, s1=0.85,
-                                                      t_from=0.7)),
-                dict(a0=0.68, psi=42, len=0.42, wid=0.14, mirror=True),
-                dict(a0=0.48, psi=52, len=0.46, wid=0.15, mirror=True),
-                dict(a0=0.28, psi=62, len=0.36, wid=0.13, mirror=True),
-                dict(a0=0.1, psi=72, len=0.2, wid=0.1, mirror=True, P=dict(nsec=(1, 2), t_from=0.6))],
-    # Norway maple: five (seven) lobes from the junction, each long-acuminate with a few long sharp teeth.
-    'ace_pla': [dict(psi=0, len=1.0, wid=0.6),
-                dict(psi=54, len=0.92, wid=0.58, sides=(0.95, 1.05), mirror=True),
-                dict(psi=110, len=0.6, wid=0.42, sides=(1.0, 1.0), mirror=True, P=dict(nsec=(2, 3), t_from=0.5))],
-    # Sycamore: five ovate lobes in narrow sinuses, coarsely crenate-serrate.
-    'ace_pse': [dict(psi=0, len=1.0, wid=0.52),
-                dict(psi=54, len=0.86, wid=0.5, sides=(0.95, 1.05), mirror=True),
-                dict(psi=108, len=0.52, wid=0.36, mirror=True, P=dict(nsec=(2, 3)))],
-    # White poplar, a long shoot's leaf: three to five broad lobes, coarse blunt teeth.
-    'pop_alb': [dict(psi=0, len=1.0, wid=0.55),
-                dict(psi=58, len=0.7, wid=0.45, sides=(0.9, 1.05), mirror=True, P=dict(nsec=(2, 3))),
-                dict(psi=115, len=0.38, wid=0.3, mirror=True, P=dict(nsec=(1, 2), t_from=0.4))],
-}
-# A species' second leaf of another form (white poplar's short-shoot leaf: ovate, shallowly lobed, sinuate-toothed).
-LOBES_B = {
-    'pop_alb': [dict(psi=0, len=1.0, wid=0.78, P=dict(smax=0.42, eb=0.5, ea=0.9, nsec=(4, 5))),
-                dict(psi=55, len=0.5, wid=0.42, mirror=True, P=dict(nsec=(1, 2)))],
-}
-
-LOBES.update(LOBES_TREES)
-
 # Compound leaves: leaflets of the layers, the size of the pairs from the base up, the terminal's, the leaflets'
 # stalk (shares of the leaflet's length), stipules.
 COMPOUND = {
@@ -611,18 +425,6 @@ COMPOUND = {
     'sam_rac': dict(n=(5, 7), sizes=(0.86, 1.0), term=1.08, stalk=0.04, tstalk=0.1),
     'amo_fru': dict(n=(17, 13), sizes=(0.75, 1.0), term=0.95, stalk=0.08, tstalk=0.12),
 }
-COMPOUND_TREES = {
-    'fra_exc': dict(n=(11, 9), sizes=(0.72, 1.0), term=1.0, stalk=0.0, tstalk=0.08),
-    'fra_pen': dict(n=(7, 9), sizes=(0.8, 1.0), term=1.05, stalk=0.04, tstalk=0.1),
-    'sor_auc': dict(n=(13, 15), sizes=(0.85, 1.0), term=0.9, stalk=0.0, tstalk=0.06),
-    'rob_pse': dict(n=(15, 13), sizes=(0.85, 1.0), term=0.95, stalk=0.08, tstalk=0.1),
-    'ace_neg': dict(n=(5, 3), sizes=(0.85, 1.0), term=1.15, stalk=0.08, tstalk=0.18, lobed_lateral=(False, True)),
-    'jug_reg': dict(n=(7, 9), sizes=(0.62, 1.0), term=1.15, stalk=0.0, tstalk=0.12),
-}
-# Palmately compound leaves: leaflets fanning from the petiole's tip (the middle largest), their spread.
-PALMATE = {'aes_hip': dict(n=(7, 5), spread=88.0, sizes=(1.0, 0.85, 0.66, 0.46))}
-
-COMPOUND.update(COMPOUND_TREES)
 # Trifoliate spray leaves (the brooms): petiole and three leaflets.
 TRIFOLIATE = {'cyt_sco': dict(ratio=0.42, spread=40.0), 'cha_rut': dict(ratio=0.45, spread=44.0)}
 # The cards' shoots: twig radius (mm), its bark, buds, stipules (length mm), thorns.
@@ -638,23 +440,6 @@ CARD = {
     'cyt_sco': dict(r=1.0, tex='ridged', bud=0.0), 'cha_rut': dict(r=0.9, tex='hair', bud=0.0),
     'hip_rha': dict(r=1.2, tex='scales', bud=1.6, thorn=9.0),
 }
-CARD_TREES = {
-    'bet_pen': dict(r=1.0, tex='lent', bud=4.0), 'bet_pub': dict(r=1.1, tex='hair', bud=4.0),
-    'pop_tre': dict(r=1.6, tex='gloss', bud=7.0), 'que_rob': dict(r=1.8, tex='lent', bud=4.0),
-    'car_bet': dict(r=1.0, tex='lent', bud=6.0), 'ace_pla': dict(r=2.2, tex='gloss', bud=6.0),
-    'til_cor': dict(r=1.3, tex='gloss', bud=5.0), 'ulm_lae': dict(r=1.2, tex='hair', bud=4.0),
-    'ulm_min': dict(r=1.0, tex='bark', bud=3.0), 'aln_glu': dict(r=1.4, tex='lent', bud=6.0),
-    'sal_alb': dict(r=1.3, tex='hair', bud=3.0), 'sal_fra': dict(r=1.6, tex='gloss', bud=4.0),
-    'pop_nig': dict(r=1.8, tex='gloss', bud=8.0), 'pop_alb': dict(r=1.8, tex='hair', bud=5.0),
-    'pop_can': dict(r=2.0, tex='ridged', bud=8.0), 'ace_pse': dict(r=2.4, tex='gloss', bud=7.0),
-    'que_rub': dict(r=2.0, tex='gloss', bud=5.0), 'mal_dom': dict(r=1.6, tex='hair', bud=4.0),
-    'pyr_com': dict(r=1.6, tex='gloss', bud=4.0), 'pru_dom': dict(r=1.4, tex='gloss', bud=3.0),
-    'fra_exc': dict(r=3.2, tex='gloss', bud=8.0), 'fra_pen': dict(r=2.8, tex='gloss', bud=6.0),
-    'sor_auc': dict(r=2.4, tex='hair', bud=8.0), 'rob_pse': dict(r=2.0, tex='ridged', bud=0.0, thorn=9.0),
-    'ace_neg': dict(r=2.6, tex='gloss', bud=4.0), 'jug_reg': dict(r=4.0, tex='gloss', bud=8.0),
-    'aes_hip': dict(r=4.0, tex='lent', bud=12.0),
-}
-CARD.update(CARD_TREES)
 # The spray species with a second leaf layer (all of them).
 B_SPRAY = {'sal_cin', 'sal_pen', 'sal_cap', 'sal_tri', 'sal_vim', 'sal_acu', 'fra_aln', 'euo_eur', 'pad_avi',
            'pru_cer', 'lon_xyl', 'cra_mon', 'ame_spi', 'hip_rha', 'euo_ver', 'sal_aur', 'sal_ros', 'cyt_sco',
@@ -2099,7 +1884,7 @@ def petiole_props(P, seed):
 
 
 def add_leaf(parts, sid, x, y, theta, fa=1.0, fb=1.0, flip=False, nb=(0.0, 0.0, 1.0), scale=1.0, seed=0, z=0.0,
-             blem=0, petiole=True, chlor=0.0, brown=False, form_b=False):
+             blem=0, petiole=True, chlor=0.0, brown=False):
     """One leaf of the species (its petiole and blade; a trifoliate leaf's three leaflets) at (x, y)."""
     P = MORPH[sid]
     L, W, pet = species_dims(sid, scale)
@@ -2125,7 +1910,7 @@ def add_leaf(parts, sid, x, y, theta, fa=1.0, fb=1.0, flip=False, nb=(0.0, 0.0, 
                           np.array([0.6, 0.45]) * P['pet_r'], petiole_props(P, seed + q)))
             parts.append(('blade', z + 0.01 + 0.001 * q, bl, Pose(bx + sdx * st, by + sdy * st, th, fa, fb, flip, nb)))
         return
-    lobes = (LOBES_B.get(sid) if form_b else None) or LOBES.get(sid)
+    lobes = LOBES.get(sid)
     bl = build_blade(P, L, W, seed, lobes=lobes, blem=blem, chlor=chlor, brown=brown)
     if lobes:
         # A lobed leaf keeps its lobes' angles; its width comes part way toward the species' own.
@@ -2161,7 +1946,7 @@ def scene_leaf(sid, var):
     # Blemishes, pale patches and browned margins on the b layers only.
     b = var == 'b'
     add_leaf(parts, sid, 0.0, 0.0, 0.0, seed=seed, blem=(1 if b else 0), chlor=(0.6 if b else 0.0),
-             brown=(b and rng.random() < 0.5), form_b=b)
+             brown=(b and rng.random() < 0.5))
     kind = 'lobed' if sid in LOBES else 'simple'
     return dict(parts=parts, hull=(kind == 'simple'), kind=kind)
 
@@ -2409,480 +2194,10 @@ def scene_needles(var):
     return dict(parts=parts, hull=False, kind='needles')
 
 
-def compose_pose(R, t, scale, pose):
-    """A part's pose carried into a card: the card's rotation R (2x2, det +-1), offset t (mm) and scale over the
-    part's own (an exact rotation and scale; a foreshortened leaf keeps its own fa and fb)."""
-    o = R @ np.array([pose.ox, pose.oy]) * scale + t
-    d2 = R @ np.array(pose.d)
-    n2 = R @ np.array(pose.n)
-    th = math.atan2(d2[0], d2[1])
-    flip = bool(n2[0] * math.cos(th) - n2[1] * math.sin(th) < 0.0)
-    nb = np.array(pose.nb, float)
-    nb[:2] = R @ nb[:2]
-    return Pose(o[0], o[1], th, pose.fa * scale, pose.fb * scale, flip, tuple(nb))
-
-
-def carry(parts, R, t, scale, z0=0.0):
-    """A scene's parts carried into a card by the rotation R, offset t and scale (tubes exactly, blades by their
-    poses)."""
-    out = []
-    for p in parts:
-        if p[0] == 'blade':
-            _, z, bl, pose = p
-            out.append(('blade', z0 + 0.001 * z, bl, compose_pose(R, t, scale, pose)))
-        elif p[0] == 'tube':
-            _, z, pts, rad, pr = p
-            q = (R @ (np.asarray(pts, float).T * scale)).T + t
-            out.append(('tube', z0 + 0.001 * z, q, np.asarray(rad, float) * scale, pr))
-    return out
-
-
-def scene_palmate(sid, var):
-    """A palmately compound leaf (horse chestnut): the petiole and its leaflets fanning from its tip, the middle one
-    the largest."""
-    P = MORPH[sid]
-    a = SPEC[sid]['arch']
-    pm = PALMATE[sid]
-    n = pm['n'][0 if var == 'a' else 1]
-    seed = seed_of(sid, var, 'palmate')
-    rng = np.random.default_rng(seed)
-    ll = mm(mean2(a['leaf_len']))
-    ratio = SPEC[sid]['draw'].get('leaflet_ratio', 0.4)
-    pet = mm(a['petiole'])
-    parts = []
-    rr = P['pet_r']
-    pts = tube_pts(0.0, 0.0, rng.uniform(-0.02, 0.02), pet + 1.0, 14, rng.uniform(-0.03, 0.03))
-    parts.append(('tube', 0.0, pts, np.linspace(rr * 1.3, rr * 1.0, 14), petiole_props(P, seed)))
-    tip = pts[-2]
-    half = n // 2
-    for j in range(n):
-        k = j - half
-        rank = min(abs(k), len(pm['sizes']) - 1)
-        sc = pm['sizes'][rank] * rng.uniform(0.95, 1.05)
-        ang = (k / max(half, 1)) * pm['spread'] * rng.uniform(0.92, 1.05)
-        L = ll * sc
-        mark = rng.random()
-        bl = build_blade(P, L, L * ratio, seed_of(seed, j), blem=(1 if var == 'b' and mark < 0.4 else 0),
-                         chlor=(0.4 if var == 'b' else 0.0), brown=(var == 'b' and mark > 0.75))
-        th = ang * DEG
-        parts.append(('blade', 0.3 + 0.01 * (half - abs(k)), bl, Pose(tip[0] + math.sin(th) * 3.0,
-                                                                         tip[1] + math.cos(th) * 3.0, th,
-                                                                         flip=(k < 0))))
-    return dict(parts=parts, hull=False, kind='compound')
-
-
-def scene_compound_card(sid):
-    """A compound-leaved species' spray for the far tiers: a stretch of shoot with its leaves (pairs or alternate),
-    each a whole compound leaf turned out and foreshortened by its own angle, its buds."""
-    a = SPEC[sid]['arch']
-    c = CARD[sid]
-    seed = seed_of(sid, 'card')
-    rng = np.random.default_rng(seed)
-    n = int(a.get('card_leaves', 4))
-    per = int(a.get('card_per_node', 1))
-    spacing = mm(a.get('card_spacing', 0.05))
-    nodes = int(math.ceil(n / per))
-    r_tw = c['r']
-    length = spacing * (nodes + 0.6)
-    yy = np.linspace(-0.5, length, 40)
-    xx = 0.15 * r_tw * np.sin(yy / max(spacing, 1.0) * math.pi)
-    parts = [('tube', 0.0, np.stack([xx, yy], 1), np.linspace(r_tw, 0.8 * r_tw, 40), twig_props(sid, seed))]
-    builder = scene_palmate if sid in PALMATE else scene_compound
-    for j in range(n):
-        node = j // per
-        m = j % per
-        y = spacing * (node + 0.35) + rng.uniform(-0.08, 0.08) * spacing
-        if per == 2:
-            sgn = 1.0 if m == 0 else -1.0
-        else:
-            sgn = 1.0 if j % 2 == 0 else -1.0
-        # The leaf's spread from the shoot (the top ones more upright) and its turn about its own axis.
-        ang = (68.0 - 28.0 * node / max(nodes - 1, 1) + rng.uniform(-10.0, 10.0)) * DEG
-        sub = builder(sid, 'a' if (j % 2 == 0) else 'b')['parts']
-        th = sgn * ang
-        R = np.array([[math.cos(th), math.sin(th)], [-math.sin(th), math.cos(th)]])
-        sc = rng.uniform(0.85, 1.0)
-        x0 = float(np.interp(y, yy, xx)) + sgn * r_tw * 0.6
-        parts += carry(sub, R, np.array([x0, y]), sc, z0=0.1 + 0.1 * j)
-        if c.get('bud', 0.0) > 0.0:
-            bl_ = c['bud'] * rng.uniform(0.8, 1.1)
-            parts.append(('tube', 0.05, tube_pts(x0, y + 0.5, sgn * 20.0 * DEG, bl_, 6),
-                          np.array([0.45, 0.6, 0.62, 0.55, 0.35, 0.05]) * bl_ / 2.6,
-                          dict(R=0.8, G=1.0, B=0.0, gl=0.45, tex='bud', scale_len=bl_ * 0.45, streak=0.03,
-                               seed=seed + j)))
-    if c.get('bud', 0.0) > 0.0:
-        bl_ = c['bud'] * 1.3
-        parts.append(('tube', 0.05, tube_pts(float(xx[-1]), length - 0.5, 0.0, bl_, 6),
-                      np.array([0.5, 0.66, 0.68, 0.6, 0.4, 0.05]) * bl_ / 2.6,
-                      dict(R=0.8, G=1.0, B=0.0, gl=0.45, tex='bud', scale_len=bl_ * 0.45, streak=0.03, seed=seed)))
-    if c.get('thorn'):
-        for k in range(nodes):
-            y = spacing * (k + 0.35)
-            for sg in (-1.0, 1.0):
-                th = sg * rng.uniform(35.0, 55.0) * DEG
-                x0 = float(np.interp(y, yy, xx))
-                ln = c['thorn'] * rng.uniform(0.7, 1.1)
-                parts.append(('tube', 0.002, tube_pts(x0, y - 1.0, th, ln, 8, 0.05 * sg),
-                              np.linspace(0.6 * r_tw, 0.04, 8), twig_props(sid, seed + 99 + k)))
-    return dict(parts=parts, hull=False, kind='card')
-
-
-# ------------------------------------------------------------------------------------------------------
-# Needles of the trees: Scots pine's pairs in their sheaths, Norway spruce's single needles on their pegs
-# ------------------------------------------------------------------------------------------------------
-# A needle tuft is a stretch of shoot in its needles drawn from a 3D model and projected as seen `tilt` degrees off
-# the shoot's side (the near tier crosses two such quads about the shoot, the far tiers turn one to the eye): the
-# shoot's tip comes toward the viewer, so the needles in front cross the ones behind.
-# (A Scots pine's needles stand out wide all round the shoot, a bottle brush - at 24-58 degrees and seen at 35 the
-# tufts and the far cards read as a fir's flat fishbone; the far crown a mass of stars.)
-PINE = dict(shoot=110.0, r0=2.4, L=(45.0, 72.0), W=(1.2, 1.6), twist=(0.35, 0.9), step=(1.25, 1.95),
-            ang_tip=40.0, ang_base=75.0, jit=18.0, pair=(6.0, 18.0), bow=(0.02, 0.12), tilt=42.0, sheath=5.0)
-SPRUCE = dict(shoot=72.0, r0=1.1, L=(14.0, 22.0), W=(0.9, 1.1), step=(0.36, 0.52), ang_tip=48.0, ang_base=72.0,
-              jit=12.0, bow=(0.02, 0.08), tilt=40.0, gain=1.2)
-# (gain: the short needles' brush is deep in its own shade; their mean brought to the layers' 1.)
-
-
-def view_point(p, tilt):
-    """A shoot-frame point (side, along, toward the viewer) seen with the shoot's tip turned `tilt` toward the
-    viewer: (X, Y) on the card and the depth Z."""
-    ct, st = math.cos(tilt), math.sin(tilt)
-    return np.array([p[0], p[1] * ct - p[2] * st]), p[1] * st + p[2] * ct
-
-
-def needle_curve(base, d, L, bow_v, bow, k=9):
-    """A needle's 3D centreline from its base along d, bowed by bow of its length toward bow_v."""
-    t = np.linspace(0.0, 1.0, k)[:, None]
-    return base[None, :] + L * t * d[None, :] + (4.0 * bow * L) * (t * (1.0 - t)) * bow_v[None, :]
-
-
-def stroke_part(curve3, rad, half_w, tilt, shade, phase, twist, kind, r_axis, z_ref, band=1.0):
-    """A needle as a tapered stroke on the card: its projected centreline, half widths, depths, the turn of its flat
-    face (pine: twisted along it), its self-shade."""
-    pts, zs = [], []
-    for p in curve3:
-        q, z = view_point(p, tilt)
-        pts.append(q)
-        zs.append(z)
-    pts = np.array(pts)
-    zs = np.array(zs)
-    n = len(pts)
-    u = np.linspace(0.0, 1.0, n)
-    hw = half_w * np.clip((1.0 - u) / 0.16, 0.0, 1.0) ** 0.8 * (0.82 + 0.18 * np.clip(u / 0.06, 0.0, 1.0))
-    hw[-1] = 0.0
-    return ('stroke', float(zs.mean()), dict(pts=pts, hw=hw, z=zs, rad=rad, shade=shade, phase=phase, twist=twist,
-                                              kind=kind, r_axis=r_axis, z_ref=z_ref, band=band))
-
-
-def render_stroke(cv, nd):
-    """A needle's stroke: the nearest point of its centreline under each texel, its width tapering to a sharp tip;
-    the section's normal across it (round, a ridge along it), the pine's flat glaucous face where its twist turns it
-    to the viewer (stomatal bands, paler and duller), darker deep in the brush and behind the shoot."""
-    pts, hw = nd['pts'], nd['hw']
-    rmax = float(hw.max())
-    bb = cv.bbox(np.concatenate([pts[:, 0] - rmax, pts[:, 0] + rmax]),
-                 np.concatenate([pts[:, 1] - rmax, pts[:, 1] + rmax]), pad_px=3)
-    if bb is None:
-        return
-    X, Y = cv.grid(*bb)
-    shape = (bb[1] - bb[0], bb[3] - bb[2])
-    best = np.full(shape, 1e9, F32)
-    E = np.zeros(shape, F32)
-    U = np.zeros(shape, F32)
-    RR = np.full(shape, 1e-3, F32)
-    PX = np.ones(shape, F32)
-    PY = np.zeros(shape, F32)
-    AA = np.ones(shape, F32)
-    D = np.full(shape, 1e9, F32)
-    seg = np.hypot(*np.diff(pts, axis=0).T)
-    cum = np.concatenate([[0.0], np.cumsum(seg)])
-    tot = max(cum[-1], 1e-6)
-    for k in range(len(pts) - 1):
-        p0, p1 = pts[k], pts[k + 1]
-        r0, r1 = hw[k], hw[k + 1]
-        ex, ey = p1 - p0
-        ln = math.hypot(ex, ey)
-        if ln < 1e-6:
-            continue
-        ux, uy = ex / ln, ey / ln
-        px_, py_ = uy, -ux
-        R_ = max(r0, r1) + 2.0 * max(cv.dx, cv.dy)
-        c0 = (min(p0[0], p1[0]) - R_) / cv.dx + cv.n * 0.5 - 0.5 - bb[2]
-        c1 = (max(p0[0], p1[0]) + R_) / cv.dx + cv.n * 0.5 - 0.5 - bb[2]
-        q0 = (min(p0[1], p1[1]) - R_) / cv.dy - 0.5 - bb[0]
-        q1 = (max(p0[1], p1[1]) + R_) / cv.dy - 0.5 - bb[0]
-        ja, jb = max(int(c0) - 1, 0), min(int(c1) + 2, shape[1])
-        ia, ib = max(int(q0) - 1, 0), min(int(q1) + 2, shape[0])
-        if ja >= jb or ia >= ib:
-            continue
-        sl = (slice(ia, ib), slice(ja, jb))
-        Xs = X[:, ja:jb] - F32(p0[0])
-        Ys = Y[ia:ib, :] - F32(p0[1])
-        t = np.clip((Xs * F32(ux) + Ys * F32(uy)) * F32(1.0 / ln), 0.0, 1.0)
-        qx = Xs - t * F32(ex)
-        qy = Ys - t * F32(ey)
-        d = np.sqrt(qx * qx + qy * qy)
-        r = F32(r0) + F32(r1 - r0) * t
-        key = d - r
-        upd = key < best[sl]
-        best[sl] = np.where(upd, key, best[sl])
-        D[sl] = np.where(upd, d, D[sl])
-        E[sl] = np.where(upd, qx * F32(px_) + qy * F32(py_), E[sl])
-        U[sl] = np.where(upd, (F32(cum[k]) + t * F32(ln)) * F32(1.0 / tot), U[sl])
-        RR[sl] = np.where(upd, np.maximum(r, F32(1e-3)), RR[sl])
-        PX[sl] = np.where(upd, F32(px_), PX[sl])
-        PY[sl] = np.where(upd, F32(py_), PY[sl])
-        AA[sl] = np.where(upd, F32(math.hypot(px_ * cv.dx, py_ * cv.dy)), AA[sl])
-    cov = band_cov(D, 2.0 * RR, AA)
-    if not cov.any():
-        return
-    e = np.clip(E / RR, -1.0, 1.0)
-    nzv = np.interp(U, np.linspace(0.0, 1.0, len(nd['z'])), nd['z']).astype(F32)
-    radv = np.interp(U, np.linspace(0.0, 1.0, len(nd['rad'])), nd['rad']).astype(F32)
-    if nd['kind'] == 'pine':
-        # The flat inner face with its white stomatal lines shows where the twist turns it to the viewer.
-        psi = F32(nd['phase']) + F32(2.0 * math.pi * nd['twist']) * U
-        face = np.cos(psi)
-        flat = sstep(0.15, 0.55, face) * (1.0 - sstep(0.75, 0.95, np.abs(e)))
-        # The rounded back: a ridge of light along it; the flat face: flat, its normal toward the viewer.
-        ee = e * (1.0 - 0.75 * flat)
-        stom = flat * (0.7 + 0.3 * np.cos(e * F32(9.0) + F32(nd['phase'])) ** 2) * F32(nd['band'])
-        gl = F32(0.62) - F32(0.3) * flat
-    else:
-        # A four-sided needle: a keel along its middle, faint stomatal lines on every face.
-        ee = np.sign(e) * np.abs(e) ** 0.6 * 0.85
-        stom = F32(0.18 * nd['band']) * (0.5 + 0.5 * np.cos(e * F32(7.0))) * sstep(0.05, 0.2, U)
-        gl = np.full(shape, 0.66, F32)
-    ee = np.clip(ee, -0.95, 0.95)
-    nzz = np.sqrt(1.0 - ee * ee)
-    nx = ee * PX
-    ny = ee * PY
-    # Self-shade: deep inside the brush (near the shoot) and behind the shoot darker.
-    inner = (1.0 - F32(0.32) * np.exp(-radv * F32(1.0 / 4.0))) * F32(nd['shade'])
-    behind = F32(0.86) + F32(0.14) * np.clip((nzv - F32(nd['z_ref'])) * F32(1.0 / 12.0) + 0.5, 0.0, 1.0)
-    base = F32(0.9) + F32(0.08) * np.cos(U * F32(3.0) + F32(nd['phase']))
-    R = (base + F32(0.55) * stom) * inner * behind
-    un = (base + F32(0.35) * stom) * inner * (F32(1.86) - behind)
-    cv.over(bb, cov, dict(R=R, G=np.zeros(shape, F32), B=F32(0.28) - F32(0.08) * stom, nx=nx, ny=ny, nz=nzz,
-                          gl=np.clip(gl, 0.0, 1.0), un=un))
-
-
-def shoot_parts(L, r0, tilt, kind, seed, z_ref=0.0, x0=0.0, y0=0.0, bend=0.0, k=24):
-    """A shoot along v, its tip toward the viewer by `tilt`: tube segments each at its own depth (the needles round
-    it sort in front of or behind it), the bark of a young shoot (twig flag on: the species' twig colour)."""
-    parts = []
-    ys = np.linspace(0.0, L, k + 1)
-    for i in range(k):
-        a3 = np.array([x0 + bend * (ys[i] / L) ** 2 * L, y0 + ys[i], 0.0])
-        b3 = np.array([x0 + bend * (ys[i + 1] / L) ** 2 * L, y0 + ys[i + 1], 0.0])
-        qa, za = view_point(a3, tilt)
-        qb, zb = view_point(b3, tilt)
-        r = r0 * (1.0 - 0.25 * ys[i] / L)
-        parts.append(('tube', 0.5 * (za + zb), np.stack([qa, qb]), np.array([r, r * 0.98]),
-                      dict(R=0.85, G=1.0, B=0.0, gl=0.3, tex=kind, streak=0.08, seed=seed + i)))
-    return parts
-
-
-def pine_brush(rng, L, r0, tilt, older=False, x0=0.0, y0=0.0, axis_turn=0.0, seed=0, buds=True, scale=1.0):
-    """A Scots pine shoot in its needles (shoot frame: side, along, toward the viewer): pairs in grey-brown sheaths
-    every few millimetres round the shoot by the golden angle, the young needles near the tip forward, the older ones
-    spread; each needle 4-7 cm, twisted, gently bowed; the bud cluster at the tip."""
-    Pn = PINE
-    parts = []
-    ca, sa = math.cos(axis_turn), math.sin(axis_turn)
-
-    def to_frame(p):
-        # The shoot turned in the card plane by axis_turn and placed at (x0, y0).
-        return np.array([x0 + p[0] * ca + p[1] * sa, y0 - p[0] * sa + p[1] * ca, p[2]])
-
-    # The shoot itself.
-    ns = 18
-    for i in range(ns):
-        a3, b3 = to_frame(np.array([0.0, L * i / ns, 0.0])), to_frame(np.array([0.0, L * (i + 1) / ns, 0.0]))
-        qa, za = view_point(a3, tilt)
-        qb, zb = view_point(b3, tilt)
-        r = r0 * (1.0 - 0.3 * i / ns) * scale
-        parts.append(('tube', 0.5 * (za + zb) - 0.5, np.stack([qa, qb]), np.array([r, r * 0.98]),
-                      dict(R=0.82, G=1.0, B=0.0, gl=0.3, tex='scales', streak=0.08, seed=seed + i)))
-    y = rng.uniform(4.0, 8.0)
-    az = rng.uniform(0.0, 2.0 * math.pi)
-    step_k = 1.25 if older else 1.0
-    while y < L - 3.0:
-        s = y / L
-        ang = (Pn['ang_base'] + (Pn['ang_tip'] - Pn['ang_base']) * s ** 0.8) * DEG
-        if older:
-            ang = ang + rng.uniform(5.0, 18.0) * DEG
-        if older and rng.random() < 0.12:
-            y += rng.uniform(*Pn['step']) * step_k
-            az += 137.5 * DEG
-            continue
-        base_shoot = np.array([0.0, y, 0.0])
-        Ln = rng.uniform(*Pn['L']) * (0.85 + 0.15 * min(s * 1.5, 1.0)) * scale
-        pair = rng.uniform(*Pn['pair']) * DEG
-        for q in (-1.0, 1.0):
-            phi = az + q * 0.5 * pair + rng.normal(0.0, 0.05)
-            a_ = ang + q * rng.uniform(0.0, 4.0) * DEG + rng.normal(0.0, Pn['jit'] * DEG * 0.5)
-            radial = np.array([math.cos(phi), 0.0, math.sin(phi)])
-            d = math.cos(a_) * np.array([0.0, 1.0, 0.0]) + math.sin(a_) * radial
-            # Bowed a little, some toward the shoot's tip, some out.
-            bow_v = np.array([0.0, 1.0, 0.0]) - d * d[1]
-            bow_v = bow_v / max(np.linalg.norm(bow_v), 1e-6) * rng.choice([-1.0, 1.0])
-            base = base_shoot + radial * r0 * scale
-            c3 = needle_curve(base + d * Pn['sheath'] * 0.4 * scale, d, Ln, bow_v, rng.uniform(*Pn['bow']))
-            rad = np.hypot(c3[:, 0], c3[:, 2])
-            c3 = np.array([to_frame(p) for p in c3])
-            parts.append(stroke_part(c3, rad, 0.5 * rng.uniform(*Pn['W']) * scale, tilt, rng.uniform(0.9, 1.06),
-                                     rng.uniform(0.0, 2.0 * math.pi), rng.uniform(*Pn['twist']), 'pine',
-                                     r0, view_point(to_frame(base_shoot), tilt)[1]))
-        # The sheath binding the pair at its base.
-        sb = base_shoot + np.array([math.cos(az), 0.0, math.sin(az)]) * r0 * scale
-        sd = math.cos(ang) * np.array([0.0, 1.0, 0.0]) + math.sin(ang) * np.array([math.cos(az), 0.0, math.sin(az)])
-        s0, z0 = view_point(to_frame(sb), tilt)
-        s1, z1 = view_point(to_frame(sb + sd * Pn['sheath'] * scale), tilt)
-        parts.append(('tube', 0.5 * (z0 + z1) + 0.01, np.stack([s0, s1]), np.array([0.75, 0.55]) * scale,
-                      dict(R=0.78, G=1.0, B=0.0, gl=0.25, tex='bark', streak=0.05, seed=seed + int(y * 10))))
-        y += rng.uniform(*Pn['step']) * step_k
-        az += 137.5 * DEG
-    if buds:
-        # The bud cluster: a leading bud and a few round it, resinous red-brown scales.
-        tipb = np.array([0.0, L - 1.0, 0.0])
-        for j, (blen, ang) in enumerate([(10.0, 0.0)] + [(6.5, 28.0)] * int(rng.integers(2, 5))):
-            phi = rng.uniform(0.0, 2.0 * math.pi)
-            d = math.cos(ang * DEG) * np.array([0.0, 1.0, 0.0]) + math.sin(ang * DEG) * np.array(
-                [math.cos(phi), 0.0, math.sin(phi)])
-            pts3 = np.array([to_frame(tipb + d * blen * scale * t) for t in np.linspace(0.0, 1.0, 6)])
-            q = np.array([view_point(p, tilt)[0] for p in pts3])
-            z = float(np.mean([view_point(p, tilt)[1] for p in pts3]))
-            parts.append(('tube', z + 0.2, q, np.array([1.6, 2.4, 2.5, 2.2, 1.4, 0.15]) * scale * blen / 10.0,
-                          dict(R=0.82, G=1.0, B=0.0, gl=0.55, tex='bud', scale_len=2.2, streak=0.03,
-                               seed=seed + 500 + j)))
-    return parts
-
-
-def spruce_brush(rng, L, r0, tilt, flat=False, x0=0.0, y0=0.0, axis_turn=0.0, seed=0, scale=1.0, buds=True):
-    """A Norway spruce twig in its needles: single four-sided needles 1.5-2.5 cm on pegs all round the twig, densest
-    and longest on top, pointing forward; `flat`: a shade shoot's needles parted to the sides (a comb)."""
-    Sp = SPRUCE
-    parts = []
-    ca, sa = math.cos(axis_turn), math.sin(axis_turn)
-
-    def to_frame(p):
-        return np.array([x0 + p[0] * ca + p[1] * sa, y0 - p[0] * sa + p[1] * ca, p[2]])
-
-    ns = 14
-    for i in range(ns):
-        a3, b3 = to_frame(np.array([0.0, L * i / ns, 0.0])), to_frame(np.array([0.0, L * (i + 1) / ns, 0.0]))
-        qa, za = view_point(a3, tilt)
-        qb, zb = view_point(b3, tilt)
-        r = r0 * (1.0 - 0.3 * i / ns) * scale
-        parts.append(('tube', 0.5 * (za + zb) - 0.3, np.stack([qa, qb]), np.array([r, r * 0.98]),
-                      dict(R=0.85, G=1.0, B=0.0, gl=0.35, tex='ridged', streak=0.08, seed=seed + i)))
-    y = rng.uniform(2.0, 4.0)
-    az = rng.uniform(0.0, 2.0 * math.pi)
-    while y < L - 1.5:
-        s = y / L
-        ang = (Sp['ang_base'] + (Sp['ang_tip'] - Sp['ang_base']) * s) * DEG + rng.normal(0.0, Sp['jit'] * DEG * 0.5)
-        phi = az
-        if flat:
-            # Parted to the sides: the azimuth pulled toward the shoot's flanks (0 and 180 deg), the lower side's
-            # needles turned up and out.
-            phi = math.atan2(0.45 * math.sin(phi), math.cos(phi))
-        top = 0.5 + 0.5 * math.sin(phi)
-        Ln = rng.uniform(*Sp['L']) * (0.85 + 0.2 * top) * scale
-        radial = np.array([math.cos(phi), 0.0, math.sin(phi)])
-        d = math.cos(ang) * np.array([0.0, 1.0, 0.0]) + math.sin(ang) * radial
-        bow_v = np.array([0.0, 1.0, 0.0]) - d * d[1]
-        bow_v = bow_v / max(np.linalg.norm(bow_v), 1e-6)
-        base_shoot = np.array([0.0, y, 0.0])
-        c3 = needle_curve(base_shoot + radial * r0 * scale, d, Ln, bow_v, rng.uniform(*Sp['bow']), k=7)
-        rad = np.hypot(c3[:, 0], c3[:, 2])
-        c3 = np.array([to_frame(p) for p in c3])
-        parts.append(stroke_part(c3, rad, 0.5 * rng.uniform(*Sp['W']) * scale, tilt,
-                                 Sp['gain'] * rng.uniform(0.9, 1.06),
-                                 rng.uniform(0.0, 2.0 * math.pi), 0.0, 'spruce', r0,
-                                 view_point(to_frame(base_shoot), tilt)[1]))
-        y += rng.uniform(*Sp['step'])
-        az += 137.5 * DEG
-    if buds:
-        tipb = np.array([0.0, L - 0.5, 0.0])
-        pts3 = np.array([to_frame(tipb + np.array([0.0, 1.0, 0.0]) * 5.0 * scale * t) for t in np.linspace(0, 1, 5)])
-        q = np.array([view_point(p, tilt)[0] for p in pts3])
-        z = float(np.mean([view_point(p, tilt)[1] for p in pts3]))
-        parts.append(('tube', z + 0.2, q, np.array([1.0, 1.5, 1.5, 1.0, 0.1]) * scale,
-                      dict(R=0.82, G=1.0, B=0.0, gl=0.45, tex='bud', scale_len=1.2, streak=0.03, seed=seed + 900)))
-    return parts
-
-
-def scene_pine(var):
-    """A Scots pine needle tuft: a: a young shoot's end with its bud cluster; b: an older stretch, needles spread
-    wider, a few gone."""
-    seed = seed_of('pin_syl', var, 'tuft')
-    rng = np.random.default_rng(seed)
-    Pn = PINE
-    parts = pine_brush(rng, Pn['shoot'], Pn['r0'], Pn['tilt'] * DEG, older=(var == 'b'), seed=seed % 100000,
-                       buds=(var == 'a'))
-    return dict(parts=parts, hull=False, kind='needles')
-
-
-def scene_spruce(var):
-    """A Norway spruce needle tuft: a: a twig with its needles all round it; b: a shade shoot, its needles parted to
-    the sides."""
-    seed = seed_of('pic_abi', var, 'tuft')
-    rng = np.random.default_rng(seed)
-    Sp = SPRUCE
-    parts = spruce_brush(rng, Sp['shoot'], Sp['r0'], Sp['tilt'] * DEG, flat=(var == 'b'), seed=seed % 100000)
-    return dict(parts=parts, hull=False, kind='needles')
-
-
-def scene_pine_card():
-    """A Scots pine branch's tip for the far tiers: last year's leader and the whorl of laterals at its foot, the
-    older stretch below, each a brush of needles, seen a little from above."""
-    seed = seed_of('pin_syl', 'card')
-    rng = np.random.default_rng(seed)
-    # (Turned well toward the eye: the tufts read as the brushes they are, not as combs side on.)
-    tilt = 40.0 * DEG
-    parts = []
-    # The older stretch (two-year), then the whorl: the leader on, three laterals out.
-    parts += pine_brush(rng, 120.0, 3.2, tilt, older=True, seed=seed % 1000, buds=False)
-    parts += pine_brush(rng, 140.0, 2.6, tilt, x0=0.0, y0=118.0, seed=seed % 1000 + 100)
-    for j, ang in enumerate((-48.0, 42.0, -8.0 + rng.uniform(-6, 6))):
-        if j == 2 and rng.random() < 0.5:
-            continue
-        parts += pine_brush(rng, rng.uniform(85.0, 110.0), 2.1, tilt, x0=0.0, y0=120.0, axis_turn=ang * DEG,
-                            seed=seed % 1000 + 200 + 50 * j, scale=0.92)
-    return dict(parts=parts, hull=False, kind='card')
-
-
-def scene_spruce_card():
-    """A Norway spruce branchlet for the far tiers: a flattened spray, the axis with its alternate laterals spreading
-    in one plane (the comb's hanging curtains), each in its needles, seen from above."""
-    seed = seed_of('pic_abi', 'card')
-    rng = np.random.default_rng(seed)
-    tilt = 12.0 * DEG
-    parts = spruce_brush(rng, 250.0, 1.8, tilt, flat=True, seed=seed % 1000)
-    y = 22.0
-    side = 1.0
-    while y < 215.0:
-        Ll = (115.0 - 0.38 * y) * rng.uniform(0.85, 1.1)
-        ang = side * rng.uniform(48.0, 62.0)
-        parts += spruce_brush(rng, Ll, 1.2, tilt, flat=True, x0=0.0, y0=y, axis_turn=ang * DEG,
-                              seed=seed % 1000 + int(y), scale=0.95)
-        y += rng.uniform(17.0, 24.0)
-        side = -side
-    return dict(parts=parts, hull=False, kind='card')
-
-
 def build_scene(sid, var):
     kind = SPEC[sid]['arch'].get('leaf_kind', 'simple')
     if sid == 'jun_com':
         return scene_needles(var)
-    if sid == 'pin_syl':
-        return scene_pine_card() if var == 'card' else scene_pine(var)
-    if sid == 'pic_abi':
-        return scene_spruce_card() if var == 'card' else scene_spruce(var)
-    if var == 'card' and kind in ('compound', 'palmate'):
-        return scene_compound_card(sid)
-    if kind == 'palmate' and var in ('a', 'b'):
-        return scene_palmate(sid, var)
     if var == 'card':
         return scene_card(sid)
     if var == 'leaflet':
@@ -2904,11 +2219,6 @@ def part_extent(p):
         _, _, bl, pose = p
         X, Y = pose.to_canvas(bl.opts[:, 0], bl.opts[:, 1])
         return np.asarray(X), np.asarray(Y)
-    if p[0] == 'stroke':
-        nd = p[2]
-        h = float(nd['hw'].max())
-        return np.concatenate([nd['pts'][:, 0] - h, nd['pts'][:, 0] + h]), np.concatenate([nd['pts'][:, 1] - h,
-                                                                                          nd['pts'][:, 1] + h])
     if p[0] == 'needle':
         nd = p[2]
         h = nd['hwp']
@@ -2943,10 +2253,6 @@ def shift(p, dy):
         _, z, bl, pose = p
         pose.oy += dy
         return p
-    if p[0] == 'stroke':
-        nd = dict(p[2])
-        nd['pts'] = nd['pts'] + np.array([0.0, dy])
-        return ('stroke', p[1], nd)
     if p[0] == 'needle':
         nd = dict(p[2])
         nd['P0'] = nd['P0'] + np.array([0.0, dy])
@@ -3109,7 +2415,6 @@ def load_prev_boxes():
 
 
 PREV_BOX = load_prev_boxes()
-FRESH_TREES = '--fresh-trees' in sys.argv
 
 
 def layer_metrics(d, n):
@@ -3154,7 +2459,7 @@ def run_layer(job):
         shared = other[:2]
         names = ['a', 'b']
     # The manifest's box stays (the engine sizes the elements by it): a layer may only grow it.
-    for nm in (names if not (FRESH_TREES and sid in TB.TREES) else []):
+    for nm in names:
         old = PREV_BOX.get('%s_%s' % (sid, nm))
         if old:
             shared = (max(old[0], shared[0]), max(old[1], shared[1])) if shared else tuple(old)
@@ -3166,8 +2471,6 @@ def run_layer(job):
             render_blade(cv, p[2], p[3])
         elif p[0] == 'needle':
             render_needle(cv, p[2])
-        elif p[0] == 'stroke':
-            render_stroke(cv, p[2])
         else:
             render_tube(cv, p[2], p[3], p[4])
     d, n, cov = finalize(cv, ss)
@@ -3206,14 +2509,6 @@ def layer_jobs():
             jobs.append((sid, 'card'))
         else:
             jobs += [(sid, 'a'), (sid, 'b')]
-    for sid in TB.ORDER:
-        if sid not in TB.TREES:
-            continue
-        kind = TB.TREES[sid]['arch']['leaf_kind']
-        jobs += [(sid, 'a'), (sid, 'b')]
-        if kind in ('compound', 'palmate'):
-            jobs.append((sid, 'leaflet'))
-        jobs.append((sid, 'card'))
     return jobs
 
 
@@ -3325,8 +2620,6 @@ def write_manifest(results):
     for sid, sp in species.items():
         if sp['b'] < 0:
             sp['b'] = sp['a']
-        if SPEC.get(sid, {}).get('arch', {}).get('leaf_kind') == 'needles' and sid in TB.TREES:
-            sp['needles'] = sp['a']
     for sid, src in TB.SHARED.items():
         if src in species:
             species[sid] = dict(species[src])
@@ -3352,7 +2645,6 @@ def main():
     ap.add_argument('--ss', type=int, default=3)
     ap.add_argument('--workers', type=int, default=int(os.environ.get('DA_THREADS') or os.cpu_count() or 4))
     ap.add_argument('--crops', default='cor_ave_a,fra_aln_a,sal_cin_a')
-    ap.add_argument('--fresh-trees', action='store_true')
     args = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
     jobs = layer_jobs()
@@ -3363,7 +2655,7 @@ def main():
     order = {j: i for i, j in enumerate(jobs)}
     # The slow layers first.
     heavy = sorted(jobs, key=lambda j: (j[1] not in ('card', 'b', 'a'),
-                                       SPEC[j[0]]['arch'].get('leaf_kind') not in ('compound', 'palmate', 'needles')))
+                                       SPEC[j[0]]['arch'].get('leaf_kind') not in ('compound', 'needles')))
     with ProcessPoolExecutor(max_workers=args.workers) as ex:
         res = list(ex.map(run_layer, [(s, v, args.ss) for s, v in heavy]))
     res.sort(key=lambda r: order[(r['species'], r['var'])])

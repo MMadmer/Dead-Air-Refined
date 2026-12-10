@@ -344,7 +344,8 @@ the element's base (`leaf_fit`, `card_fit`) put it on the element. The near leaf
 fitted to the coverage of the species' a and b leaves together (`build_arrays.py`), so the alpha test cuts little
 and the outline is the texture's, not the polygon's; the mips keep the coverage at the test's half (texconv
 `--keep-coverage`), so a far leaf neither thins nor swells, and the tests are hard (no dithered edge for the
-temporal resolve to haze). A leaf picks a or b by its hash and is mirrored by it; a few in ten have one or two
+temporal resolve to haze). A leaf picks one of its species' layers a..b (a shrub's a and b, a photographed tree's several) by
+its hash and is mirrored by it; a few in ten have one or two
 scalloped notches eaten from the margin by the pixel shader, each its own (the textures carry no holes: one baked
 hole on every leaf of a species read as polka dots). **Bark**: 19 types of a 6 cm
 tile (lenticels of hazel, alder buckthorn and the cherries, the willows' fissures, elder's corky furrows, the warty

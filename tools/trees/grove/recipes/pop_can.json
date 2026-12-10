@@ -46,8 +46,12 @@
     "surround_grow": true,
     "surround_density": 0.35,
     "shade_samples": 32,
-    "simulation_scale": 1.7
-   }
+    "simulation_scale": 1.7,
+    "drop_shaded": 0.21,
+    "twig_longevity": 4,
+    "twig_density": 0.3
+   },
+   "leaf_keep": 0.436
   },
   {
    "name": "pop_can_t1",
@@ -58,8 +62,12 @@
     "simulation_flushes": 5,
     "shade_samples": 32,
     "simulation_scale": 1.8,
-    "add_chance": 0.65
-   }
+    "add_chance": 0.65,
+    "drop_shaded": 0.21,
+    "twig_longevity": 4,
+    "twig_density": 0.3
+   },
+   "leaf_keep": 0.377
   }
  ]
 }

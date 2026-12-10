@@ -34,7 +34,10 @@
    "params": {
     "simulation_flushes": 3,
     "surround_density": 0.6,
-    "surround_distance": 2.5
+    "surround_distance": 2.5,
+    "drop_shaded": 0.112,
+    "twig_longevity": 10,
+    "twig_density": 1.0
    }
   },
   {
@@ -45,7 +48,10 @@
    "params": {
     "simulation_flushes": 3,
     "surround_density": 0.6,
-    "surround_distance": 2.5
+    "surround_distance": 2.5,
+    "drop_shaded": 0.112,
+    "twig_longevity": 10,
+    "twig_density": 1.0
    }
   },
   {
@@ -56,7 +62,10 @@
    "params": {
     "simulation_flushes": 3,
     "surround_density": 0.6,
-    "surround_distance": 2.5
+    "surround_distance": 2.5,
+    "drop_shaded": 0.192,
+    "twig_longevity": 8,
+    "twig_density": 0.9
    }
   },
   {
@@ -67,7 +76,10 @@
    "params": {
     "surround_density": 0.75,
     "surround_distance": 4.0,
-    "bend_weight_solidify": 0.6
+    "bend_weight_solidify": 0.6,
+    "drop_shaded": 0.192,
+    "twig_longevity": 8,
+    "twig_density": 0.9
    }
   },
   {
@@ -78,8 +90,12 @@
    "params": {
     "surround_density": 0.75,
     "surround_distance": 4.0,
-    "bend_weight_solidify": 0.6
-   }
+    "bend_weight_solidify": 0.6,
+    "drop_shaded": 0.112,
+    "twig_longevity": 10,
+    "twig_density": 1.0
+   },
+   "leaf_keep": 0.675
   }
  ]
 }

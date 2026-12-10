@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""The trees' leaves and needles as the texture generator draws them (docs/dead-air/TREES_TEXTURES.md): per tree
+"""The trees' leaves and needles (docs/dead-air/TREES_TEXTURES.md; the layers are photographed, made by
+tools/trees/textures/leaf_layers.py): per tree
 species its leaf kind, the sizes (m) the layers are drawn at and the element sizes their squares are fitted to (the
 same keys the shrubs' species carry in tools/shrubs/make_shrubs.py, so tools/trees/make_trees.py can take them as
 they are), and its spray - the stretch of shoot with its leaves the spray card shows for the far tiers.
@@ -93,6 +94,19 @@ TREES = {
 
 # Tree species wearing a shrub species' leaf layers (the same species grown as a tree).
 SHARED = {'t_pru_cer': 'pru_cer'}
+
+# Compound leaves: leaflets of the layers, the size of the pairs from the base up, the terminal's, the leaflets'
+# stalk (shares of the leaflet's length).
+COMPOUND = {
+    'fra_exc': dict(n=(11, 9), sizes=(0.72, 1.0), term=1.0, stalk=0.0, tstalk=0.08),
+    'fra_pen': dict(n=(7, 9), sizes=(0.8, 1.0), term=1.05, stalk=0.04, tstalk=0.1),
+    'sor_auc': dict(n=(13, 15), sizes=(0.85, 1.0), term=0.9, stalk=0.0, tstalk=0.06),
+    'rob_pse': dict(n=(15, 13), sizes=(0.85, 1.0), term=0.95, stalk=0.08, tstalk=0.1),
+    'ace_neg': dict(n=(5, 3), sizes=(0.85, 1.0), term=1.15, stalk=0.08, tstalk=0.18, lobed_lateral=(False, True)),
+    'jug_reg': dict(n=(7, 9), sizes=(0.62, 1.0), term=1.15, stalk=0.0, tstalk=0.12),
+}
+# Palmately compound leaves: leaflets fanning from the petiole's tip (the middle largest), their spread.
+PALMATE = {'aes_hip': dict(n=(7, 5), spread=88.0, sizes=(1.0, 0.85, 0.66, 0.46))}
 
 # Every tree species of the research, in its order (tree_colours.json), the shared ones included.
 ORDER = ['pin_syl', 'pic_abi', 'bet_pen', 'bet_pub', 'pop_tre', 'que_rob', 'car_bet', 'ace_pla', 'til_cor', 'fra_exc',

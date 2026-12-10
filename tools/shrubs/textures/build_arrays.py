@@ -4,7 +4,9 @@
 docs/dead-air/TREES_TEXTURES.md).
 
 make_leaf_textures.py and make_bark_textures.py write PNG layers and their manifests, the trees' barks are the
-photographed tiles of tools/trees/textures/bark_make.py (its work folder's layers.json); this script
+photographed tiles of tools/trees/textures/bark_make.py (its work folder's layers.json) and the trees' leaves, needles
+and spray cards the photographed layers of tools/trees/textures/leaf_layers.py (its work folder's layers.json, after
+the shrubs'); this script
 - fits each species' near leaf hull (r3/da_shrub_leaf_vs.h: four rows of a pair) to the coverage of its leaf
   layers a and b together and writes leaf_hulls.json (make_shrubs.py puts it into the data),
 - compresses each layer to BC7 with a full mip chain (the leaves' coverage kept at the alpha test's 0.5 in every
@@ -14,9 +16,15 @@ photographed tiles of tools/trees/textures/bark_make.py (its work folder's layer
   (build/arrays/cache), so only the changed layers are encoded again, and the shrubs' slices are checked against
   the ones pinned at the first build (build/arrays/shrub_slices.json: the shrub data references them),
 - writes da/shrub_leaf_d, shrub_leaf_n, shrub_bark_d and shrub_bark_n.dds into the asset source (Dead-Air-Refined_Assets),
-- writes out/tree_layers.json: each tree species' layers, hull and squares over its elements (the keys
-  tools/trees/make_trees.py writes into its species, as make_shrubs.py does for the shrubs), the trees' layers'
-  coverage and bark means.
+- writes out/leaf_layers.json (the leaf arrays' layers in their order, each species' layers: the shrubs' manifest
+  with the trees' photographed layers after it) and out/tree_layers.json: each tree species' layers, hull and squares
+  over its elements (the keys tools/trees/make_trees.py writes into its species, as make_shrubs.py does for the
+  shrubs), the trees' layers' coverage and bark means.
+
+A species' leaves are its layers a..b (one by each leaf's hash, r3/da_shrub_common.h shrub_leaf_layer): a photographed
+species' are the leaves its grown trees carry (a compound or palmate species' leaflets one by one, or its whole leaves
+where grown.json says so; a conifer's needle tufts), its card the spray card (a compound species', a whole leaf), and
+every photographed layer's square is its element (leaf_fit 1/0.968, 1/0.94, 0.016/0.968).
 
 usage: build_arrays.py [--tools <DirectXTex bin>] [--src <dir with the manifests and build/>] [--repin-shrubs]
 """
@@ -44,17 +52,12 @@ TOOLS = os.path.join(os.environ.get('DAR_ASSET_TOOLS', r'D:\Tools\asset-pipeline
 
 
 SRC = HERE
-# The grown trees' leaf layers (tools/trees/grove/grove_layers.py): after the manifest's, in their names' order.
-GROWN = os.path.join(REPO, 'tools', 'trees', 'grove')
 sys.path.insert(0, os.path.join(REPO, 'tools', 'trees', 'textures'))
 import bark_table as BT  # noqa: E402
 
-
-def grown_layers():
-    path = os.path.join(GROWN, 'grown.json')
-    if not os.path.exists(path):
-        return []
-    return [os.path.join(GROWN, 'build', 'layers', n) for n in sorted(load_json(path).get('layers', {}))]
+# The trees' photographed leaf layers (tools/trees/textures/leaf_layers.py's work folder).
+GROWN = os.path.normpath(os.path.join(HERE, '..', '..', 'trees', 'grove', 'grown.json'))
+LEAF_WORK = os.path.normpath(os.environ.get('DAR_TREE_LEAF_WORK') or os.path.join(BT.WORK, '..', 'leaf'))
 
 
 def load(name):
@@ -91,6 +94,52 @@ def with_tree_barks(bark):
         if s not in species:
             raise SystemExit('tree bark: %s has an upper bark and no lower one' % s)
     return dict(bark, types=types, species=species, species_upper=upper), files
+
+
+def with_photo_leaves(leaf):
+    """The shrubs' leaf manifest with each layer's files (`file`, without _d.png / _n.png) and the trees' photographed
+    layers after the shrubs': per tree species (tree_leaf_botany.ORDER) its leaves a..b in a row and its card - the
+    layers its grown trees' leaves are (grown.json's "leaves": a compound species' leaflets, or its whole leaves)."""
+    sys.path.insert(0, HERE)
+    import tree_leaf_botany as TB
+    out = [dict(l, file=os.path.join(SRC, 'build', 'leaf', l['name'])) for l in leaf['layers']]
+    if any(l['species'] in TB.TREES for l in out):
+        raise SystemExit('leaf manifest: tree layers among the shrubs\'')
+    photo = load_json(os.path.join(LEAF_WORK, 'layers.json'))
+    by_name = {l['name']: l for l in photo['layers']}
+    species = {s: e for s, e in leaf['species'].items() if s not in TB.TREES}
+    grown = load_json(GROWN).get('leaves', {})
+    for sid in TB.ORDER:
+        if sid in TB.SHARED:
+            continue
+        p = photo['species'].get(sid, {}).get('layers')
+        if not p:
+            raise SystemExit('%s: no photographed leaf layers (%s)' % (sid, os.path.join(LEAF_WORK, 'layers.json')))
+        whole = grown.get(sid, {}).get('layers') == 'whole'
+        if whole:
+            run, kind, card = p['leaf'], 'simple', None
+        elif p.get('leaflet'):
+            run, kind, card = p['leaflet'], 'simple', p['leaf'][0]
+        elif p.get('needles'):
+            run, kind, card = p['needles'], 'needles', None
+        else:
+            run, kind, card = p['leaf'], 'simple', (p.get('card') or [None])[0]
+        a = len(out)
+        for name in run + ([card] if card else []):
+            r = by_name[name]
+            out.append(dict(name=name, species=sid, kind='card' if name == card else kind, box_mm=r['box_mm'],
+                            hull=r['hull'], fit=r['fit'], length_cm=r['length_cm'], width_cm=r['width_cm'], photo=True,
+                            file=os.path.join(LEAF_WORK, 'layers', name)))
+        hull = photo['species'][sid]['hull']
+        species[sid] = dict(a=a, b=a + len(run) - 1, card=a if whole else (a + len(run) if card else -1), leaflet=-1,
+                            photo=True, hull=hull['leaf'] if whole else
+                            hull.get('leaflet') or hull.get('needles') or hull.get('leaf'))
+        if kind == 'needles':
+            species[sid]['needles'] = a
+    for sid, src in TB.SHARED.items():
+        if sid in leaf['species']:
+            species[sid] = leaf['species'][sid]
+    return dict(leaf, layers=out, species=species)
 
 
 def sized(png, size, wrap):
@@ -177,12 +226,15 @@ def hulls(manifest):
     out = {}
     layers = manifest['layers']
     for sid, e in sorted(manifest['species'].items()):
+        if e.get('hull'):
+            out[sid] = e['hull']
+            continue
         idx = sorted({e['a'], e.get('b', e['a'])})
         if any(layers[i].get('kind') != 'simple' for i in idx):
             continue
         hw = None
         for i in idx:
-            a = np.asarray(Image.open(os.path.join(SRC, 'build', 'leaf', layers[i]['name'] + '_d.png')))[..., 3]
+            a = np.asarray(Image.open(layers[i]['file'] + '_d.png'))[..., 3]
             h = half_widths(a)
             hw = h if hw is None else np.maximum(hw, h)
         out[sid] = fit_hull(hw)
@@ -217,6 +269,23 @@ def tree_layers(leaf, bark, hull, cover, bark_mean):
             a_ = MS.SP[src]['arch']
         kind = a_.get('leaf_kind', 'simple')
         a, b, card, leaflet = e['a'], e.get('b', e['a']), e.get('card', -1), e.get('leaflet', -1)
+        if e.get('photo'):
+            # (A photographed layer's square is its element: a grown tree's leaf is drawn at its own size.)
+            run = range(a, b + 1)
+            cov = round(float(np.mean([cover.get(layers[i]['name'], 0.0) for i in run])), 4)
+            el = lambda i: dict(length=round(layers[i]['length_cm'] / 100.0, 4),  # noqa: E731
+                                width=round(layers[i]['width_cm'] / 100.0, 4)) if i >= 0 else {}
+            bi = bark['species'].get(sid, -1)
+            bu = bark.get('species_upper', {}).get(sid, bi)
+            out_sp[sid] = dict(
+                leaf_a=a, leaf_b=b, card=card, leaflet=leaflet, needles=e.get('needles', -1), bark=bi, bark_upper=bu,
+                bark_scale=types[bi].get('scale', 1.0) if bi >= 0 else 1.0,
+                bark_upper_scale=types[bu].get('scale', 1.0) if bu >= 0 else 1.0,
+                leaf_kind=kind, shared_with=None, photo=True, leaf_hull=e['hull'],
+                leaf_fit=[round(x, 4) for x in layers[a]['fit'][:3] + [cov]],
+                card_fit=[round(x, 4) for x in layers[card]['fit'][:3]] if card >= 0 else [1.0, 1.0, 0.0],
+                element=el(a), card_element=el(card))
+            continue
         pet = a_.get('petiole', 0.01)
         ll = mean(a_['leaf_len']) if a_.get('leaf_len') else 0.05
         lw = mean(a_['leaf_wid']) if a_.get('leaf_wid') else 0.03
@@ -374,7 +443,7 @@ def main():
     args = ap.parse_args()
     global SRC
     SRC = os.path.abspath(args.src)
-    leaf = load('leaf_manifest.json')
+    leaf = with_photo_leaves(load('leaf_manifest.json'))
     bark, bt = with_tree_barks(load('bark_manifest.json'))
     hull = hulls(leaf)
     write_text(os.path.join(SRC, 'leaf_hulls.json'), json.dumps(hull, indent=1, sort_keys=True))
@@ -383,7 +452,7 @@ def main():
     # mean colour (sRGB: the far tiers' and the bare cells' bark).
     cover = {}
     for l in leaf['layers']:
-        a = np.asarray(Image.open(os.path.join(SRC, 'build', 'leaf', l['name'] + '_d.png')))[..., 3]
+        a = np.asarray(Image.open(l['file'] + '_d.png'))[..., 3]
         cover[l['name']] = round(float(a.mean()) / 255.0, 4)
     bark_mean = {}
     for t, f in zip(bark['types'], bt):
@@ -392,11 +461,15 @@ def main():
     write_text(os.path.join(SRC, 'texture_stats.json'), json.dumps({'leaf_cover': cover, 'bark_mean': bark_mean}, indent=1,
         sort_keys=True))
     os.makedirs(os.path.join(SRC, 'out'), exist_ok=True)
+    write_text(os.path.join(SRC, 'out', 'leaf_layers.json'), json.dumps(dict(
+        note='tools/shrubs/textures/build_arrays.py: the leaf arrays\' layers in their order (shrub_leaf_d|n)',
+        layers=[{k: v for k, v in l.items() if k != 'file'} for l in leaf['layers']],
+        species=leaf['species']), indent=1))
     tl = tree_layers(leaf, bark, hull, cover, bark_mean)
     write_text(os.path.join(SRC, 'out', 'tree_layers.json'), json.dumps(tl, indent=1))
     print('tree_layers: %d species, leaf layers %d.., bark layers %d..' % (len(tl['species']), tl['tree_leaf_first'],
                                                                           tl['tree_bark_first']))
-    lp = [os.path.join(SRC, 'build', 'leaf', l['name']) for l in leaf['layers']] + grown_layers()
+    lp = [l['file'] for l in leaf['layers']]
     for f in lp + bt:
         for suffix in ('_d.png', '_n.png'):
             if not os.path.exists(f + suffix):

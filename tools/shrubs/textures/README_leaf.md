@@ -67,8 +67,9 @@ underside, coverage), `build/leaf_crop_*.png` (full resolution, lit and undersid
 
 ## Trees
 
-The trees' layers follow the shrubs' in the same array (the shrubs' indices never move): `tree_leaf_botany.py` holds
-their sizes and sprays, the generator their morphology (`M_TREES`, `LOBES_TREES`, `COMPOUND_TREES`, `PALMATE`,
-`CARD_TREES`) and two needle tufts drawn as curved twisted strokes (`scene_pine`, `scene_spruce`, their branch-tip
-cards). A compound species gets a card of whole compound leaves too; the sour cherry grown as a tree shares the
-shrub's layers. `--fresh-trees` lets the trees' boxes shrink while they are tuned. docs/dead-air/TREES_TEXTURES.md
+The trees' leaves, needles and spray cards are not drawn by the generator: they are photographed layers made by
+`tools/trees/textures/leaf_layers.py` (its work folder's `layers.json`): per species several leaves a..b, a spray
+card and, for the compound species, the leaflets. Every layer's square is its element (v 0.016..0.984, u 0.03..0.97).
+`build_arrays.py` places them in the same arrays after the shrubs' layers (the shrubs' indices never move). The sour
+cherry grown as a tree keeps the shrub's layers: `leaf_manifest.json` holds its alias entry
+(`tree_leaf_botany.SHARED`). The trees' sizes, orders and compound layouts are `tree_leaf_botany.py`'s.

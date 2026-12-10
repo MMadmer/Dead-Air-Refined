@@ -2,6 +2,7 @@
  "species": "rob_pse",
  "preset": "Locust",
  "twig": "HoneyLocustTwig",
+ "leaf_layers": "whole",
  "params": {
   "simulation_flushes": 1,
   "add_regenerate": 0.0,
@@ -26,7 +27,8 @@
     "add_fork": 0.2,
     "twig_density": 1.0,
     "twig_longevity": 3
-   }
+   },
+   "leaf_keep": 0.526
   },
   {
    "name": "rob_pse_s2",
@@ -40,14 +42,20 @@
     "add_fork": 0.2,
     "twig_density": 1.0,
     "twig_longevity": 3
-   }
+   },
+   "leaf_keep": 0.369
   },
   {
    "name": "rob_pse_y1",
    "height": 7,
    "max_years": 80,
    "seed": 1,
-   "params": {}
+   "params": {
+    "drop_shaded": 0.2,
+    "twig_longevity": 4,
+    "twig_density": 0.75
+   },
+   "leaf_keep": 0.537
   },
   {
    "name": "rob_pse_m1",
@@ -60,10 +68,11 @@
     "surround_density": 0.2,
     "surround_distance": 7.0,
     "twig_density": 1.0,
-    "twig_longevity": 3,
-    "drop_shaded": 0.3,
+    "twig_longevity": 5,
+    "drop_shaded": 0.18,
     "auto_prune_low": 3.0
-   }
+   },
+   "leaf_keep": 0.693
   },
   {
    "name": "rob_pse_t1",
@@ -76,8 +85,8 @@
     "surround_density": 0.3,
     "surround_distance": 6.0,
     "twig_density": 1.0,
-    "twig_longevity": 3,
-    "drop_shaded": 0.3,
+    "twig_longevity": 5,
+    "drop_shaded": 0.18,
     "auto_prune_low": 3.0
    }
   }

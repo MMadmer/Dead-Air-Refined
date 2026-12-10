@@ -37,7 +37,8 @@
    "seed": 82,
    "params": {
     "simulation_flushes": 4
-   }
+   },
+   "leaf_scale": 1.267
   },
   {
    "name": "pyr_com_t1",
@@ -46,13 +47,15 @@
    "seed": 83,
    "params": {
     "simulation_flushes": 4,
-    "twig_density": 0.2,
+    "twig_density": 0.5,
     "simulation_scale": 1.3,
     "add_angle": 0.62,
     "favor_rising": 0.15,
     "favor_end": 0.5,
     "turn_up": 0.75,
-    "bend_weight": 1.2
+    "bend_weight": 1.2,
+    "drop_shaded": 0.105,
+    "twig_longevity": 6
    }
   }
  ]

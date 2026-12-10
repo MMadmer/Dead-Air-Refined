@@ -2,6 +2,7 @@
  "species": "sor_auc",
  "preset": "Ash",
  "twig": "\\OakLeafMountainAshTwig.blend",
+ "leaf_layers": "whole",
  "params": {
   "auto_prune_enabled": false,
   "drop_stick_around": 0.1,
@@ -25,7 +26,8 @@
    "params": {
     "simulation_flushes": 3,
     "twig_density": 0.6
-   }
+   },
+   "leaf_keep": 0.126
   },
   {
    "name": "sor_auc_s2",
@@ -35,7 +37,8 @@
    "params": {
     "simulation_flushes": 3,
     "twig_density": 0.6
-   }
+   },
+   "leaf_keep": 0.123
   },
   {
    "name": "sor_auc_y1",
@@ -45,7 +48,8 @@
    "params": {
     "simulation_flushes": 3,
     "twig_density": 0.6
-   }
+   },
+   "leaf_keep": 0.156
   },
   {
    "name": "sor_auc_m1",
@@ -57,7 +61,8 @@
     "surround_enabled": true,
     "surround_grow": true,
     "surround_density": 0.3
-   }
+   },
+   "leaf_keep": 0.217
   },
   {
    "name": "sor_auc_t1",
@@ -69,7 +74,8 @@
     "surround_enabled": true,
     "surround_grow": true,
     "surround_density": 0.25
-   }
+   },
+   "leaf_keep": 0.198
   }
  ]
 }

@@ -27,6 +27,53 @@ the sets are used unchanged.
 | 3D PDA | Gunslinger team | See `README.md` | `meshes/dynamics/devices/dev_pda`, `pda_hands_animation.omf`, `textures/item/item_kpk*`, `textures/ui/ui_deadpda*`, `ui_pda_loadscreen*`, `meshes/gwr`, `textures/gwr` |
 | 3D PDA hand motions on the Dead Air hands rig | **Dead Air: Weapons Evolution** addon | Part of the addon | the show, holster and walk clips of `pda_hands_animation.omf` (the rest of the set is carried over by `tools/animation/pda_hands_da.py`, calibrated on the addon's rest pose); the device scale and its seat in the palms; the aim zoom of the game's weapons (`configs/dead_air_x64_aim_zoom.ltx`) |
 
+## Tree photographs (1.7.0)
+
+The trees' leaf, needle and bark layers (`textures/da/shrub_leaf_d|n`, `shrub_bark_d|n`) are made from scans and
+photographs (`TREES_TEXTURES.md`): The Grove 11's bark scans and The Grove - Twigs' twig atlases (the author's licences
+of the add-ons: the files themselves are not shipped, the game's own layers are made from them); CC0 scans of
+ambientCG (Lennart Demes: Bark 004), Poly Haven (Charlotte Baglioni: bark_willow_02, sakura_bark) and Wikimedia
+Commons (AnRo0002: 20140217Ulmus_minor1); and the Wikimedia Commons files below, each under the licence named - the
+game's layers made from them are shared under the same terms. `sources.json` in the asset source's work folders
+(`work/trees/textures/bark`, `.../leaf`) holds every source with its url.
+
+| File (Wikimedia Commons) | Author | Licence | Used for |
+| --- | --- | --- | --- |
+| [2021-03-03 10 37 16 Box Elder bark along Terrace Boulevard in the Parkway Village section of Ewing Township, Mercer County, New Jersey.jpg](https://commons.wikimedia.org/wiki/File:2021-03-03_10_37_16_Box_Elder_bark_along_Terrace_Boulevard_in_the_Parkway_Village_section_of_Ewing_Township%2C_Mercer_County%2C_New_Jersey.jpg) | Famartin | CC BY-SA 4.0 | bark |
+| [2023-03-24 16 09 01 Norway Spruce bark along Aquetong Lane in the Mountainview section of Ewing Township, Mercer County, New Jersey.jpg](https://commons.wikimedia.org/wiki/File:2023-03-24_16_09_01_Norway_Spruce_bark_along_Aquetong_Lane_in_the_Mountainview_section_of_Ewing_Township%2C_Mercer_County%2C_New_Jersey.jpg) | Famartin | CC BY-SA 4.0 | bark |
+| [2023-06-19 11 18 53 Bark on a large Black Locust within the forest in Ann M. Banchoff Park in the Mountainview section of Ewing Township, Mercer County, New Jersey.jpg](https://commons.wikimedia.org/wiki/File:2023-06-19_11_18_53_Bark_on_a_large_Black_Locust_within_the_forest_in_Ann_M._Banchoff_Park_in_the_Mountainview_section_of_Ewing_Township%2C_Mercer_County%2C_New_Jersey.jpg) | Famartin | CC BY-SA 4.0 | bark |
+| [2024-10-05 14 22 50 Apple tree bark along Westwood Drive in the Mountainview section of Ewing Township, Mercer County, New Jersey.jpg](https://commons.wikimedia.org/wiki/File:2024-10-05_14_22_50_Apple_tree_bark_along_Westwood_Drive_in_the_Mountainview_section_of_Ewing_Township%2C_Mercer_County%2C_New_Jersey.jpg) | Famartin | CC BY-SA 4.0 | bark |
+| [Carpinus betulus trunk 01 by Line1.jpg](https://commons.wikimedia.org/wiki/File:Carpinus_betulus_trunk_01_by_Line1.jpg) | Liné1 | CC BY-SA 3.0 | bark |
+| [Efremov Grove - 2026 - Oak bark.jpg](https://commons.wikimedia.org/wiki/File:Efremov_Grove_-_2026_-_Oak_bark.jpg) | Юрий Д.К. | CC BY 4.0 | bark |
+| [Escorça de prunera per les Eres, Gata.jpg](https://commons.wikimedia.org/wiki/File:Escor%C3%A7a_de_prunera_per_les_Eres%2C_Gata.jpg) | Joanbanjo | CC BY-SA 4.0 | bark |
+| [Juglans regia 03.JPG](https://commons.wikimedia.org/wiki/File:Juglans_regia_03.JPG) | Dalgial | CC BY-SA 3.0 | bark |
+| [Kalchbühler Borke.JPG](https://commons.wikimedia.org/wiki/File:Kalchb%C3%BChler_Borke.JPG) | Joris Egger | CC BY-SA 3.0 | bark |
+| [Kleve-Warbeyen Schaarweg 56 Walnussallee Hohe Weide PM19-04.jpg](https://commons.wikimedia.org/wiki/File:Kleve-Warbeyen_Schaarweg_56_Walnussallee_Hohe_Weide_PM19-04.jpg) | Pieter Delicaat | CC BY-SA 4.0 | bark |
+| [Lenticels on Rowan bark, Chapeltoun, North Ayrshire.jpg](https://commons.wikimedia.org/wiki/File:Lenticels_on_Rowan_bark%2C_Chapeltoun%2C_North_Ayrshire.jpg) | Rosser1954 | CC BY 4.0 | bark |
+| [Pinus sylvestris bark 2025.jpg](https://commons.wikimedia.org/wiki/File:Pinus_sylvestris_bark_2025.jpg) | Akkbula | CC BY-SA 4.0 | bark |
+| [Ruhland, Gartenanlage Hundemeile, Schwarzerle am Schwarzwasser-Ufer, Rinde, Winter, 03.jpg](https://commons.wikimedia.org/wiki/File:Ruhland%2C_Gartenanlage_Hundemeile%2C_Schwarzerle_am_Schwarzwasser-Ufer%2C_Rinde%2C_Winter%2C_03.jpg) | Wilhelm Zimmerling PAR | CC BY-SA 4.0 | bark |
+| [Бял бряст – кора 2.jpg](https://commons.wikimedia.org/wiki/File:%D0%91%D1%8F%D0%BB_%D0%B1%D1%80%D1%8F%D1%81%D1%82_%E2%80%93_%D0%BA%D0%BE%D1%80%D0%B0_2.jpg) | Димитър Найденов / Dimìtar Nàydenov | CC BY-SA 4.0 | bark |
+| [Трепетлика – кора 6.jpg](https://commons.wikimedia.org/wiki/File:%D0%A2%D1%80%D0%B5%D0%BF%D0%B5%D1%82%D0%BB%D0%B8%D0%BA%D0%B0_%E2%80%93_%D0%BA%D0%BE%D1%80%D0%B0_6.jpg) | Utar Sigmal | CC BY-SA 4.0 | bark |
+| [00553a02.tif](https://commons.wikimedia.org/wiki/File:00553a02.tif) | Klaus Rassinger (Museum Wiesbaden) | CC BY-SA 4.0 | leaves |
+| [2020 year. Herbarium. Acer negundo. img-022.jpg](https://commons.wikimedia.org/wiki/File:2020_year._Herbarium._Acer_negundo._img-022.jpg) | Dmitry Makeev | CC BY-SA 4.0 | leaves |
+| [2020 year. Herbarium. Acer negundo. img-024.jpg](https://commons.wikimedia.org/wiki/File:2020_year._Herbarium._Acer_negundo._img-024.jpg) | Dmitry Makeev | CC BY-SA 4.0 | leaves |
+| [2020 year. Herbarium. Salix alba. img-007.jpg](https://commons.wikimedia.org/wiki/File:2020_year._Herbarium._Salix_alba._img-007.jpg) | Dmitry Makeev | CC BY-SA 4.0 | leaves |
+| [2020 year. Herbarium. Salix alba. img-015.jpg](https://commons.wikimedia.org/wiki/File:2020_year._Herbarium._Salix_alba._img-015.jpg) | Dmitry Makeev | CC BY-SA 4.0 | leaves |
+| [2020 year. Herbarium. Salix alba. img-019.jpg](https://commons.wikimedia.org/wiki/File:2020_year._Herbarium._Salix_alba._img-019.jpg) | Dmitry Makeev | CC BY-SA 4.0 | leaves |
+| [2020 year. Herbarium. Sorbus aucuparia. img-032.jpg](https://commons.wikimedia.org/wiki/File:2020_year._Herbarium._Sorbus_aucuparia._img-032.jpg) | Dmitry Makeev | CC BY-SA 4.0 | leaves |
+| [2020 year. Herbarium. Sorbus aucuparia. img-036.jpg](https://commons.wikimedia.org/wiki/File:2020_year._Herbarium._Sorbus_aucuparia._img-036.jpg) | Dmitry Makeev | CC BY-SA 4.0 | leaves |
+| [Aesculus hippocastanum scanned leaf.png](https://commons.wikimedia.org/wiki/File:Aesculus_hippocastanum_scanned_leaf.png) | Andrikkos | CC BY-SA 3.0 | leaves |
+| [Hering 02.023.jpg](https://commons.wikimedia.org/wiki/File:Hering_02.023.jpg) | Klaus Rassinger (Museum Wiesbaden) | CC BY-SA 4.0 | leaves |
+| [Hering 19.362.jpg](https://commons.wikimedia.org/wiki/File:Hering_19.362.jpg) | Klaus Rassinger (Museum Wiesbaden) | CC BY-SA 4.0 | leaves |
+| [Korina 2021-01-29 Robinia pseudoacacia.jpg](https://commons.wikimedia.org/wiki/File:Korina_2021-01-29_Robinia_pseudoacacia.jpg) | korina.info | CC BY-SA 4.0 | leaves |
+| [Populus × canadensis (5002310169).jpg](https://commons.wikimedia.org/wiki/File:Populus_%C3%97_canadensis_%285002310169%29.jpg) | Matt Lavin from Bozeman, Montana, USA | CC BY-SA 2.0 | leaves |
+| [Salix fragilis (s. str.) sl11.jpg](https://commons.wikimedia.org/wiki/File:Salix_fragilis_%28s._str.%29_sl11.jpg) | Stefan.lefnaer | CC BY-SA 4.0 | leaves |
+| [Stellwaag 00174a01.jpg](https://commons.wikimedia.org/wiki/File:Stellwaag_00174a01.jpg) | Klaus Rassinger (Museum Wiesbaden) | CC BY-SA 4.0 | leaves |
+| [Stellwaag 00176a01.jpg](https://commons.wikimedia.org/wiki/File:Stellwaag_00176a01.jpg) | Klaus Rassinger (Museum Wiesbaden) | CC BY-SA 4.0 | leaves |
+| [Stellwaag 00486a02.jpg](https://commons.wikimedia.org/wiki/File:Stellwaag_00486a02.jpg) | Klaus Rassinger (Museum Wiesbaden) | CC BY-SA 4.0 | leaves |
+| [Stellwaag 00550a02.tif](https://commons.wikimedia.org/wiki/File:Stellwaag_00550a02.tif) | Klaus Rassinger (Museum Wiesbaden) | CC BY-SA 4.0 | leaves |
+| [Stellwaag 00587a01.tif](https://commons.wikimedia.org/wiki/File:Stellwaag_00587a01.tif) | Klaus Rassinger (Museum Wiesbaden) | CC BY-SA 4.0 | leaves |
+
 ## Who has to be notified
 
 No set in the content bundles asks for a notification.
@@ -53,3 +100,4 @@ in `Dead-Air-Refined_Assets\source\cc0`.
 - FDDA's Anomaly version window, MCM pages, `script_light`, `wallmarks_manager` paths.
 - Nothing that spawns: no new weapons, items or NPCs. Every added config section is a hud
   section (hands seat, item model, cycle names), and saves stay compatible with the original.
+ model, cycle names), and saves stay compatible with the original.

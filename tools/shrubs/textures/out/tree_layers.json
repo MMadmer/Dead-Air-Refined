@@ -1,6 +1,6 @@
 {
  "note": "tools/shrubs/textures/build_arrays.py: the trees' layers in textures/da/shrub_leaf_d|n and shrub_bark_d|n (appended after the shrubs' layers); leaf_fit, card_fit and leaf_hull as make_shrubs.py writes them; bark tiles are 6 cm x the type's scale (bark_scale)",
- "leaf_layers": 188,
+ "leaf_layers": 202,
  "bark_layers": 61,
  "tree_leaf_first": 94,
  "tree_bark_first": 19,
@@ -8,7 +8,7 @@
   "pin_syl": {
    "leaf_a": 94,
    "leaf_b": 95,
-   "card": 96,
+   "card": -1,
    "leaflet": -1,
    "needles": 94,
    "bark": 19,
@@ -17,6 +17,7 @@
    "bark_upper_scale": 2.0,
    "leaf_kind": "needles",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -26,37 +27,35 @@
     1.0
    ],
    "leaf_fit": [
-    1.5801,
-    1.3395,
-    0.0095,
-    0.2126
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2281
    ],
    "card_fit": [
-    0.9306,
-    0.9856,
-    0.0056
+    1.0,
+    1.0,
+    0.0
    ],
    "element": {
-    "length": 0.11,
-    "width": 0.104
+    "length": 0.1338,
+    "width": 0.1067
    },
-   "card_element": {
-    "length": 0.32,
-    "width": 0.26
-   }
+   "card_element": {}
   },
   "pic_abi": {
-   "leaf_a": 97,
-   "leaf_b": 98,
-   "card": 99,
+   "leaf_a": 96,
+   "leaf_b": 97,
+   "card": -1,
    "leaflet": -1,
-   "needles": 97,
+   "needles": 96,
    "bark": 21,
    "bark_upper": 21,
    "bark_scale": 4.1667,
    "bark_upper_scale": 4.1667,
    "leaf_kind": "needles",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -66,29 +65,26 @@
     1.0
    ],
    "leaf_fit": [
-    1.0106,
-    1.113,
-    0.0061,
-    0.3302
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2546
    ],
    "card_fit": [
-    0.8732,
-    1.1256,
-    0.0052
+    1.0,
+    1.0,
+    0.0
    ],
    "element": {
-    "length": 0.077,
-    "width": 0.04
+    "length": 0.1001,
+    "width": 0.0472
    },
-   "card_element": {
-    "length": 0.3,
-    "width": 0.2
-   }
+   "card_element": {}
   },
   "bet_pen": {
-   "leaf_a": 100,
-   "leaf_b": 101,
-   "card": 102,
+   "leaf_a": 98,
+   "leaf_b": 100,
+   "card": 101,
    "leaflet": -1,
    "needles": -1,
    "bark": 23,
@@ -97,36 +93,37 @@
    "bark_upper_scale": 2.1667,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.0585,
-    0.2812,
-    0.9761,
-    0.5,
-    0.9579,
-    0.0521
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.475,
-    1.136,
-    0.4426,
-    0.2927
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4295
    ],
    "card_fit": [
-    1.0484,
-    1.0855,
-    0.0063
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.0525,
-    "width": 0.0375
+    "length": 0.0656,
+    "width": 0.0378
    },
    "card_element": {
-    "length": 0.09,
-    "width": 0.1235
+    "length": 0.1077,
+    "width": 0.1035
    }
   },
   "bet_pub": {
-   "leaf_a": 103,
+   "leaf_a": 102,
    "leaf_b": 104,
    "card": 105,
    "leaflet": -1,
@@ -137,38 +134,39 @@
    "bark_upper_scale": 2.1667,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.0988,
-    0.25,
-    0.9971,
-    0.625,
-    0.9296,
-    0.0352
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.3907,
-    1.1274,
-    0.3556,
-    0.3996
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4474
    ],
    "card_fit": [
-    1.0506,
-    0.8282,
-    0.0063
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.045,
-    "width": 0.035
+    "length": 0.0713,
+    "width": 0.0431
    },
    "card_element": {
-    "length": 0.09,
-    "width": 0.1087
+    "length": 0.096,
+    "width": 0.0759
    }
   },
   "pop_tre": {
    "leaf_a": 106,
-   "leaf_b": 107,
-   "card": 108,
+   "leaf_b": 109,
+   "card": 110,
    "leaflet": -1,
    "needles": -1,
    "bark": 29,
@@ -177,38 +175,39 @@
    "bark_upper_scale": 2.1667,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.0974,
-    0.4062,
-    0.1081,
-    0.4688,
-    0.9376,
-    0.962
+    0.5233,
+    0.2812,
+    0.2439,
+    0.3438,
+    0.9524,
+    0.9623
    ],
    "leaf_fit": [
-    1.9794,
-    1.1246,
-    0.9317,
-    0.3523
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3463
    ],
    "card_fit": [
-    1.5377,
-    1.3582,
-    0.0092
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.05,
-    "width": 0.05
+    "length": 0.1127,
+    "width": 0.0627
    },
    "card_element": {
-    "length": 0.048,
-    "width": 0.1387
+    "length": 0.0829,
+    "width": 0.1232
    }
   },
   "que_rob": {
-   "leaf_a": 109,
-   "leaf_b": 110,
-   "card": 111,
+   "leaf_a": 111,
+   "leaf_b": 114,
+   "card": 115,
    "leaflet": -1,
    "needles": -1,
    "bark": 31,
@@ -217,6 +216,7 @@
    "bark_upper_scale": 3.6667,
    "leaf_kind": "lobed",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -226,29 +226,29 @@
     1.0
    ],
    "leaf_fit": [
-    1.0808,
-    1.1013,
-    0.0591,
-    0.4896
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4108
    ],
    "card_fit": [
-    1.3789,
-    0.8185,
-    0.0083
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.095,
-    "width": 0.055
+    "length": 0.1132,
+    "width": 0.0684
    },
    "card_element": {
-    "length": 0.072,
-    "width": 0.2106
+    "length": 0.0997,
+    "width": 0.1725
    }
   },
   "car_bet": {
-   "leaf_a": 112,
-   "leaf_b": 113,
-   "card": 114,
+   "leaf_a": 116,
+   "leaf_b": 119,
+   "card": 120,
    "leaflet": -1,
    "needles": -1,
    "bark": 39,
@@ -257,38 +257,39 @@
    "bark_upper_scale": 2.5,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.0817,
-    0.0938,
-    0.9849,
-    0.6875,
-    0.9388,
-    0.0551
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.1803,
-    1.149,
-    0.1522,
-    0.5454
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5466
    ],
    "card_fit": [
-    1.0379,
-    1.0248,
-    0.0062
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.075,
-    "width": 0.04
+    "length": 0.0889,
+    "width": 0.0499
    },
    "card_element": {
-    "length": 0.15,
-    "width": 0.1699
+    "length": 0.1582,
+    "width": 0.0905
    }
   },
   "ace_pla": {
-   "leaf_a": 115,
-   "leaf_b": 116,
-   "card": 117,
+   "leaf_a": 121,
+   "leaf_b": 123,
+   "card": 124,
    "leaflet": -1,
    "needles": -1,
    "bark": 33,
@@ -297,6 +298,7 @@
    "bark_upper_scale": 6.6667,
    "leaf_kind": "lobed",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -306,29 +308,29 @@
     1.0
    ],
    "leaf_fit": [
-    1.8017,
-    1.1385,
-    0.7727,
-    0.2206
+    1.0331,
+    1.0638,
+    0.0165,
+    0.436
    ],
    "card_fit": [
-    2.2734,
-    1.0181,
-    0.0136
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.105,
-    "width": 0.13
+    "length": 0.1287,
+    "width": 0.1327
    },
    "card_element": {
-    "length": 0.08,
-    "width": 0.302
+    "length": 0.1593,
+    "width": 0.1943
    }
   },
   "til_cor": {
-   "leaf_a": 118,
-   "leaf_b": 119,
-   "card": 120,
+   "leaf_a": 125,
+   "leaf_b": 127,
+   "card": 128,
    "leaflet": -1,
    "needles": -1,
    "bark": 35,
@@ -337,46 +339,7 @@
    "bark_upper_scale": 8.3333,
    "leaf_kind": "simple",
    "shared_with": null,
-   "leaf_hull": [
-    0.1047,
-    0.2812,
-    0.9976,
-    0.7188,
-    0.9241,
-    0.0391
-   ],
-   "leaf_fit": [
-    1.6095,
-    1.1362,
-    0.5712,
-    0.3595
-   ],
-   "card_fit": [
-    1.0393,
-    0.5041,
-    0.0062
-   ],
-   "element": {
-    "length": 0.055,
-    "width": 0.05
-   },
-   "card_element": {
-    "length": 0.15,
-    "width": 0.1453
-   }
-  },
-  "fra_exc": {
-   "leaf_a": 121,
-   "leaf_b": 122,
-   "card": 124,
-   "leaflet": 123,
-   "needles": -1,
-   "bark": 36,
-   "bark_upper": 38,
-   "bark_scale": 9.1667,
-   "bark_upper_scale": 3.6667,
-   "leaf_kind": "compound",
-   "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -386,29 +349,70 @@
     1.0
    ],
    "leaf_fit": [
-    1.2507,
-    1.1181,
-    0.2036,
-    0.5176
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4938
    ],
    "card_fit": [
-    1.0163,
+    1.0331,
     1.0638,
-    0.0061
+    0.0165
    ],
    "element": {
-    "length": 0.255,
-    "width": 0.1299
+    "length": 0.0854,
+    "width": 0.0569
    },
    "card_element": {
-    "length": 0.3234,
-    "width": 0.5628
+    "length": 0.156,
+    "width": 0.0785
+   }
+  },
+  "fra_exc": {
+   "leaf_a": 129,
+   "leaf_b": 130,
+   "card": 129,
+   "leaflet": -1,
+   "needles": -1,
+   "bark": 36,
+   "bark_upper": 38,
+   "bark_scale": 9.1667,
+   "bark_upper_scale": 3.6667,
+   "leaf_kind": "compound",
+   "shared_with": null,
+   "photo": true,
+   "leaf_hull": [
+    0.1593,
+    0.0938,
+    0.2167,
+    0.1562,
+    0.9543,
+    0.9595
+   ],
+   "leaf_fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.1779
+   ],
+   "card_fit": [
+    1.0331,
+    1.0638,
+    0.0165
+   ],
+   "element": {
+    "length": 0.3215,
+    "width": 0.1506
+   },
+   "card_element": {
+    "length": 0.3215,
+    "width": 0.1506
    }
   },
   "ulm_lae": {
-   "leaf_a": 125,
-   "leaf_b": 126,
-   "card": 127,
+   "leaf_a": 131,
+   "leaf_b": 133,
+   "card": 134,
    "leaflet": -1,
    "needles": -1,
    "bark": 40,
@@ -417,38 +421,39 @@
    "bark_upper_scale": 6.3333,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.0737,
-    0.0625,
-    0.9865,
-    0.7188,
-    0.9641,
-    0.0982
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.1022,
-    1.1872,
-    0.0765,
-    0.5218
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5536
    ],
    "card_fit": [
-    1.0701,
-    0.4984,
-    0.0064
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.085,
-    "width": 0.0475
+    "length": 0.0977,
+    "width": 0.052
    },
    "card_element": {
-    "length": 0.132,
-    "width": 0.1947
+    "length": 0.1622,
+    "width": 0.1847
    }
   },
   "ulm_min": {
-   "leaf_a": 128,
-   "leaf_b": 129,
-   "card": 130,
+   "leaf_a": 135,
+   "leaf_b": 137,
+   "card": 138,
    "leaflet": -1,
    "needles": -1,
    "bark": 41,
@@ -457,46 +462,7 @@
    "bark_upper_scale": 5.0,
    "leaf_kind": "simple",
    "shared_with": null,
-   "leaf_hull": [
-    0.0856,
-    0.0938,
-    0.9896,
-    0.7188,
-    0.9534,
-    0.0924
-   ],
-   "leaf_fit": [
-    1.1463,
-    1.2284,
-    0.1183,
-    0.4995
-   ],
-   "card_fit": [
-    1.1057,
-    0.5858,
-    0.0066
-   ],
-   "element": {
-    "length": 0.06,
-    "width": 0.0335
-   },
-   "card_element": {
-    "length": 0.105,
-    "width": 0.1374
-   }
-  },
-  "sor_auc": {
-   "leaf_a": 131,
-   "leaf_b": 132,
-   "card": 134,
-   "leaflet": 133,
-   "needles": -1,
-   "bark": 43,
-   "bark_upper": 42,
-   "bark_scale": 5.8333,
-   "bark_upper_scale": 1.8333,
-   "leaf_kind": "compound",
-   "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -506,29 +472,70 @@
     1.0
    ],
    "leaf_fit": [
-    1.1999,
-    1.1001,
-    0.1918,
-    0.623
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5787
    ],
    "card_fit": [
-    1.0163,
+    1.0331,
     1.0638,
-    0.0061
+    0.0165
    ],
    "element": {
-    "length": 0.1625,
-    "width": 0.0799
+    "length": 0.0831,
+    "width": 0.0437
    },
    "card_element": {
-    "length": 0.2368,
-    "width": 0.3363
+    "length": 0.111,
+    "width": 0.0822
+   }
+  },
+  "sor_auc": {
+   "leaf_a": 139,
+   "leaf_b": 140,
+   "card": 139,
+   "leaflet": -1,
+   "needles": -1,
+   "bark": 43,
+   "bark_upper": 42,
+   "bark_scale": 5.8333,
+   "bark_upper_scale": 1.8333,
+   "leaf_kind": "compound",
+   "shared_with": null,
+   "photo": true,
+   "leaf_hull": [
+    0.1898,
+    0.0625,
+    0.1611,
+    0.125,
+    0.9276,
+    0.9564
+   ],
+   "leaf_fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4596
+   ],
+   "card_fit": [
+    1.0331,
+    1.0638,
+    0.0165
+   ],
+   "element": {
+    "length": 0.1923,
+    "width": 0.0828
+   },
+   "card_element": {
+    "length": 0.1923,
+    "width": 0.0828
    }
   },
   "aln_glu": {
-   "leaf_a": 135,
-   "leaf_b": 136,
-   "card": 137,
+   "leaf_a": 141,
+   "leaf_b": 144,
+   "card": 145,
    "leaflet": -1,
    "needles": -1,
    "bark": 45,
@@ -537,38 +544,39 @@
    "bark_upper_scale": 3.3333,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.0702,
-    0.1875,
-    0.425,
-    0.25,
-    0.9619,
-    0.9431
+    0.3113,
+    0.1562,
+    0.4618,
+    0.2188,
+    0.976,
+    0.9389
    ],
    "leaf_fit": [
-    1.2825,
-    1.1167,
-    0.2513,
-    0.5868
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5478
    ],
    "card_fit": [
-    1.1394,
-    0.8929,
-    0.0068
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.065,
-    "width": 0.055
+    "length": 0.1027,
+    "width": 0.0846
    },
    "card_element": {
-    "length": 0.1,
-    "width": 0.1646
+    "length": 0.1136,
+    "width": 0.1575
    }
   },
   "sal_alb": {
-   "leaf_a": 138,
-   "leaf_b": 139,
-   "card": 140,
+   "leaf_a": 146,
+   "leaf_b": 148,
+   "card": 149,
    "leaflet": -1,
    "needles": -1,
    "bark": 46,
@@ -577,38 +585,39 @@
    "bark_upper_scale": 7.5,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.1825,
+    0.5816,
     0.0625,
-    0.3721,
-    0.125,
-    0.9945,
-    0.8986
+    0.8909,
+    0.1562,
+    0.9969,
+    0.9102
    ],
    "leaf_fit": [
-    1.1173,
-    1.1271,
-    0.0929,
-    0.546
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4823
    ],
    "card_fit": [
-    1.2416,
-    1.1678,
-    0.0074
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.08,
-    "width": 0.014
+    "length": 0.1218,
+    "width": 0.0282
    },
    "card_element": {
-    "length": 0.096,
-    "width": 0.1168
+    "length": 0.1298,
+    "width": 0.1353
    }
   },
   "sal_fra": {
-   "leaf_a": 141,
-   "leaf_b": 142,
-   "card": 143,
+   "leaf_a": 150,
+   "leaf_b": 151,
+   "card": 152,
    "leaflet": -1,
    "needles": -1,
    "bark": 47,
@@ -617,38 +626,39 @@
    "bark_upper_scale": 7.5,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.1327,
-    0.0938,
-    0.9975,
-    0.75,
-    0.9194,
-    0.1719
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.1246,
-    1.1462,
-    0.1013,
-    0.5331
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5587
    ],
    "card_fit": [
-    1.4362,
-    0.9798,
-    0.0086
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.12,
-    "width": 0.0225
+    "length": 0.1284,
+    "width": 0.0351
    },
    "card_element": {
-    "length": 0.105,
-    "width": 0.1922
+    "length": 0.1506,
+    "width": 0.1854
    }
   },
   "pop_nig": {
-   "leaf_a": 144,
-   "leaf_b": 145,
-   "card": 146,
+   "leaf_a": 153,
+   "leaf_b": 156,
+   "card": 157,
    "leaflet": -1,
    "needles": -1,
    "bark": 27,
@@ -657,38 +667,39 @@
    "bark_upper_scale": 9.1667,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.0831,
-    0.3438,
-    0.9925,
-    0.5312,
-    0.9367,
-    0.0391
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.6344,
-    1.0874,
-    0.5976,
-    0.2544
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3473
    ],
    "card_fit": [
-    1.5825,
-    1.0066,
-    0.0095
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.07,
-    "width": 0.065
+    "length": 0.1166,
+    "width": 0.0745
    },
    "card_element": {
-    "length": 0.06,
-    "width": 0.1831
+    "length": 0.0951,
+    "width": 0.1499
    }
   },
   "pop_alb": {
-   "leaf_a": 147,
-   "leaf_b": 148,
-   "card": 149,
+   "leaf_a": 158,
+   "leaf_b": 161,
+   "card": 162,
    "leaflet": -1,
    "needles": -1,
    "bark": 30,
@@ -697,6 +708,7 @@
    "bark_upper_scale": 5.8333,
    "leaf_kind": "lobed",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -706,29 +718,29 @@
     1.0
    ],
    "leaf_fit": [
-    1.5029,
-    1.2175,
-    0.4757,
-    0.4732
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3725
    ],
    "card_fit": [
-    1.4035,
-    0.9125,
-    0.0084
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.075,
-    "width": 0.0675
+    "length": 0.1582,
+    "width": 0.0866
    },
    "card_element": {
-    "length": 0.072,
-    "width": 0.194
+    "length": 0.1541,
+    "width": 0.2092
    }
   },
   "pop_can": {
-   "leaf_a": 150,
-   "leaf_b": 151,
-   "card": 152,
+   "leaf_a": 163,
+   "leaf_b": 164,
+   "card": 165,
    "leaflet": -1,
    "needles": -1,
    "bark": 28,
@@ -737,39 +749,40 @@
    "bark_upper_scale": 9.1667,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.0917,
-    0.375,
-    0.9933,
-    0.5938,
-    0.9409,
-    0.0511
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.6505,
-    1.106,
-    0.6146,
-    0.3219
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4634
    ],
    "card_fit": [
-    1.5983,
-    0.9472,
-    0.0096
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.085,
-    "width": 0.08
+    "length": 0.0994,
+    "width": 0.1191
    },
    "card_element": {
-    "length": 0.072,
-    "width": 0.2234
+    "length": 0.1273,
+    "width": 0.1464
    }
   },
   "rob_pse": {
-   "leaf_a": 153,
-   "leaf_b": 154,
-   "card": 156,
-   "leaflet": 155,
+   "leaf_a": 166,
+   "leaf_b": 167,
+   "card": 166,
+   "leaflet": -1,
    "needles": -1,
    "bark": 51,
    "bark_upper": 51,
@@ -777,6 +790,7 @@
    "bark_upper_scale": 6.6667,
    "leaf_kind": "compound",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -786,30 +800,30 @@
     1.0
    ],
    "leaf_fit": [
-    1.1763,
-    1.2537,
-    0.1534,
-    0.7018
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3083
    ],
    "card_fit": [
-    1.0163,
+    1.0331,
     1.0638,
-    0.0061
+    0.0165
    ],
    "element": {
-    "length": 0.205,
-    "width": 0.0676
+    "length": 0.2397,
+    "width": 0.0771
    },
    "card_element": {
-    "length": 0.3026,
-    "width": 0.4203
+    "length": 0.2397,
+    "width": 0.0771
    }
   },
   "ace_neg": {
-   "leaf_a": 157,
-   "leaf_b": 158,
-   "card": 160,
-   "leaflet": 159,
+   "leaf_a": 168,
+   "leaf_b": 170,
+   "card": 171,
+   "leaflet": -1,
    "needles": -1,
    "bark": 52,
    "bark_upper": 52,
@@ -817,6 +831,7 @@
    "bark_upper_scale": 4.1667,
    "leaf_kind": "compound",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -826,29 +841,29 @@
     1.0
    ],
    "leaf_fit": [
-    1.5973,
-    1.09,
-    0.3905,
-    0.561
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4933
    ],
    "card_fit": [
-    1.0163,
+    1.0331,
     1.0638,
-    0.0061
+    0.0165
    ],
    "element": {
-    "length": 0.1575,
-    "width": 0.127
+    "length": 0.0982,
+    "width": 0.0437
    },
    "card_element": {
-    "length": 0.2719,
-    "width": 0.4442
+    "length": 0.2573,
+    "width": 0.1448
    }
   },
   "ace_pse": {
-   "leaf_a": 161,
-   "leaf_b": 162,
-   "card": 163,
+   "leaf_a": 172,
+   "leaf_b": 174,
+   "card": 175,
    "leaflet": -1,
    "needles": -1,
    "bark": 34,
@@ -857,39 +872,40 @@
    "bark_upper_scale": 8.3333,
    "leaf_kind": "lobed",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    1.0,
-    0.3333,
-    1.0,
-    0.6667,
-    1.0,
-    1.0
+    0.4698,
+    0.0938,
+    0.3534,
+    0.1562,
+    0.9683,
+    0.9441
    ],
    "leaf_fit": [
-    1.706,
-    1.1522,
-    0.6769,
-    0.3478
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3704
    ],
    "card_fit": [
-    1.9941,
-    1.0166,
-    0.012
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.105,
-    "width": 0.12
+    "length": 0.1711,
+    "width": 0.1196
    },
    "card_element": {
-    "length": 0.09,
-    "width": 0.292
+    "length": 0.1821,
+    "width": 0.2979
    }
   },
   "aes_hip": {
-   "leaf_a": 164,
-   "leaf_b": 165,
-   "card": 167,
-   "leaflet": 166,
+   "leaf_a": 176,
+   "leaf_b": 177,
+   "card": 178,
+   "leaflet": -1,
    "needles": -1,
    "bark": 48,
    "bark_upper": 49,
@@ -897,38 +913,39 @@
    "bark_upper_scale": 2.1667,
    "leaf_kind": "palmate",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    1.0,
-    0.3333,
-    1.0,
-    0.6667,
-    1.0,
-    1.0
+    0.7092,
+    0.1875,
+    0.7697,
+    0.25,
+    0.983,
+    0.942
    ],
    "leaf_fit": [
-    1.8536,
-    1.303,
-    0.8111,
-    0.5702
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4569
    ],
    "card_fit": [
-    1.0163,
+    1.0331,
     1.0638,
-    0.0061
+    0.0165
    ],
    "element": {
-    "length": 0.15,
-    "width": 0.1725
+    "length": 0.184,
+    "width": 0.0896
    },
    "card_element": {
-    "length": 0.33,
-    "width": 0.4834
+    "length": 0.2942,
+    "width": 0.1871
    }
   },
   "que_rub": {
-   "leaf_a": 168,
-   "leaf_b": 169,
-   "card": 170,
+   "leaf_a": 179,
+   "leaf_b": 181,
+   "card": 182,
    "leaflet": -1,
    "needles": -1,
    "bark": 32,
@@ -937,39 +954,40 @@
    "bark_upper_scale": 8.3333,
    "leaf_kind": "lobed",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    1.0,
-    0.3333,
-    1.0,
-    0.6667,
-    1.0,
-    1.0
+    0.7433,
+    0.1562,
+    0.6254,
+    0.2188,
+    0.9621,
+    0.9511
    ],
    "leaf_fit": [
-    1.2451,
-    1.1257,
-    0.2262,
-    0.238
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3577
    ],
    "card_fit": [
-    1.8879,
-    0.9757,
-    0.0113
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.16,
-    "width": 0.105
+    "length": 0.2439,
+    "width": 0.1512
    },
    "card_element": {
-    "length": 0.1,
-    "width": 0.3671
+    "length": 0.188,
+    "width": 0.2653
    }
   },
   "fra_pen": {
-   "leaf_a": 171,
-   "leaf_b": 172,
-   "card": 174,
-   "leaflet": 173,
+   "leaf_a": 183,
+   "leaf_b": 184,
+   "card": 183,
+   "leaflet": -1,
    "needles": -1,
    "bark": 37,
    "bark_upper": 38,
@@ -977,38 +995,39 @@
    "bark_upper_scale": 3.6667,
    "leaf_kind": "compound",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    1.0,
-    0.3333,
-    1.0,
-    0.6667,
-    1.0,
-    1.0
+    0.1476,
+    0.0938,
+    0.1309,
+    0.1562,
+    0.968,
+    0.9535
    ],
    "leaf_fit": [
-    1.3052,
-    1.0635,
-    0.2171,
-    0.5488
+    1.0331,
+    1.0638,
+    0.0165,
+    0.196
    ],
    "card_fit": [
-    1.0163,
+    1.0331,
     1.0638,
-    0.0061
+    0.0165
    ],
    "element": {
-    "length": 0.215,
-    "width": 0.1393
+    "length": 0.282,
+    "width": 0.1765
    },
    "card_element": {
-    "length": 0.2574,
-    "width": 0.4443
+    "length": 0.282,
+    "width": 0.1765
    }
   },
   "mal_dom": {
-   "leaf_a": 175,
-   "leaf_b": 176,
-   "card": 177,
+   "leaf_a": 185,
+   "leaf_b": 188,
+   "card": 189,
    "leaflet": -1,
    "needles": -1,
    "bark": 53,
@@ -1017,38 +1036,39 @@
    "bark_upper_scale": 5.0,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.1104,
-    0.2188,
-    0.9976,
-    0.8438,
-    0.9223,
-    0.043
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.3498,
-    1.1031,
-    0.3179,
-    0.4304
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4944
    ],
    "card_fit": [
-    1.962,
-    0.7833,
-    0.0118
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.0675,
-    "width": 0.0425
+    "length": 0.1002,
+    "width": 0.0385
    },
    "card_element": {
-    "length": 0.04,
-    "width": 0.1496
+    "length": 0.0978,
+    "width": 0.1159
    }
   },
   "pyr_com": {
-   "leaf_a": 178,
-   "leaf_b": 179,
-   "card": 180,
+   "leaf_a": 190,
+   "leaf_b": 192,
+   "card": 193,
    "leaflet": -1,
    "needles": -1,
    "bark": 54,
@@ -1057,32 +1077,33 @@
    "bark_upper_scale": 4.5,
    "leaf_kind": "simple",
    "shared_with": null,
+   "photo": true,
    "leaf_hull": [
-    0.1464,
-    0.2812,
-    0.1876,
-    0.3438,
-    0.9635,
-    0.934
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ],
    "leaf_fit": [
-    1.6095,
-    1.0931,
-    0.5712,
-    0.4078
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4068
    ],
    "card_fit": [
-    2.0497,
-    0.9417,
-    0.0123
+    1.0331,
+    1.0638,
+    0.0165
    ],
    "element": {
-    "length": 0.055,
-    "width": 0.0375
+    "length": 0.0914,
+    "width": 0.0407
    },
    "card_element": {
-    "length": 0.04,
-    "width": 0.1248
+    "length": 0.0984,
+    "width": 0.145
    }
   },
   "t_pru_cer": {
@@ -1126,9 +1147,9 @@
    }
   },
   "pru_dom": {
-   "leaf_a": 181,
-   "leaf_b": 182,
-   "card": 183,
+   "leaf_a": 194,
+   "leaf_b": 196,
+   "card": 197,
    "leaflet": -1,
    "needles": -1,
    "bark": 55,
@@ -1137,46 +1158,7 @@
    "bark_upper_scale": 2.0,
    "leaf_kind": "simple",
    "shared_with": null,
-   "leaf_hull": [
-    0.1002,
-    0.1875,
-    0.9995,
-    0.8125,
-    0.9345,
-    0.043
-   ],
-   "leaf_fit": [
-    1.2646,
-    1.1176,
-    0.2345,
-    0.4332
-   ],
-   "card_fit": [
-    1.4453,
-    0.9016,
-    0.0087
-   ],
-   "element": {
-    "length": 0.07,
-    "width": 0.0375
-   },
-   "card_element": {
-    "length": 0.06,
-    "width": 0.1486
-   }
-  },
-  "jug_reg": {
-   "leaf_a": 184,
-   "leaf_b": 185,
-   "card": 187,
-   "leaflet": 186,
-   "needles": -1,
-   "bark": 56,
-   "bark_upper": 57,
-   "bark_scale": 3.8333,
-   "bark_upper_scale": 2.3333,
-   "leaf_kind": "compound",
-   "shared_with": null,
+   "photo": true,
    "leaf_hull": [
     1.0,
     0.3333,
@@ -1186,23 +1168,64 @@
     1.0
    ],
    "leaf_fit": [
-    1.3499,
-    1.0757,
-    0.2186,
-    0.5531
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5594
    ],
    "card_fit": [
-    1.0163,
+    1.0331,
     1.0638,
-    0.0061
+    0.0165
    ],
    "element": {
-    "length": 0.285,
-    "width": 0.1903
+    "length": 0.0901,
+    "width": 0.0358
    },
    "card_element": {
-    "length": 0.3604,
-    "width": 0.6405
+    "length": 0.0877,
+    "width": 0.1237
+   }
+  },
+  "jug_reg": {
+   "leaf_a": 198,
+   "leaf_b": 200,
+   "card": 201,
+   "leaflet": -1,
+   "needles": -1,
+   "bark": 56,
+   "bark_upper": 57,
+   "bark_scale": 3.8333,
+   "bark_upper_scale": 2.3333,
+   "leaf_kind": "compound",
+   "shared_with": null,
+   "photo": true,
+   "leaf_hull": [
+    0.5697,
+    0.0625,
+    0.8973,
+    0.125,
+    0.9819,
+    0.9238
+   ],
+   "leaf_fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.6227
+   ],
+   "card_fit": [
+    1.0331,
+    1.0638,
+    0.0165
+   ],
+   "element": {
+    "length": 0.1413,
+    "width": 0.0561
+   },
+   "card_element": {
+    "length": 0.3864,
+    "width": 0.1908
    }
   }
  },
@@ -1551,1425 +1574,1840 @@
    "index": 94,
    "kind": "needles",
    "box_mm": [
-    173.81,
-    139.31
+    138.3,
+    113.6
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
   "pin_syl_b": {
    "index": 95,
    "kind": "needles",
    "box_mm": [
-    173.81,
-    139.31
+    130.7,
+    111.1
    ],
-   "hull": null
-  },
-  "pin_syl_card": {
-   "index": 96,
-   "kind": "card",
-   "box_mm": [
-    297.79,
-    256.26
-   ],
-   "hull": null
+   "hull": [
+    0.3372,
+    0.0625,
+    0.44,
+    0.125,
+    0.9579,
+    0.9527
+   ]
   },
   "pic_abi_a": {
+   "index": 96,
+   "kind": "needles",
+   "box_mm": [
+    103.4,
+    50.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pic_abi_b": {
    "index": 97,
    "kind": "needles",
    "box_mm": [
-    77.82,
-    44.52
-   ],
-   "hull": null
-  },
-  "pic_abi_b": {
-   "index": 98,
-   "kind": "needles",
-   "box_mm": [
-    77.82,
-    44.52
-   ],
-   "hull": null
-  },
-  "pic_abi_card": {
-   "index": 99,
-   "kind": "card",
-   "box_mm": [
-    261.97,
-    225.13
-   ],
-   "hull": null
-  },
-  "bet_pen_a": {
-   "index": 100,
-   "kind": "simple",
-   "box_mm": [
-    77.44,
-    42.6
+    86.5,
+    48.8
    ],
    "hull": [
-    [
-     0.46094,
-     0.93722
-    ],
-    [
-     0.50781,
-     0.95332
-    ],
-    [
-     0.99219,
-     0.02986
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "bet_pen_a": {
+   "index": 98,
+   "kind": "simple",
+   "box_mm": [
+    67.8,
+    40.2
+   ],
+   "hull": [
+    0.4162,
+    0.1875,
+    0.9983,
+    0.6875,
+    0.9258,
+    0.1406
    ]
   },
   "bet_pen_b": {
-   "index": 101,
+   "index": 99,
    "kind": "simple",
    "box_mm": [
-    77.44,
-    42.6
+    65.0,
+    33.0
    ],
    "hull": [
-    [
-     0.34375,
-     0.64551
-    ],
-    [
-     0.46875,
-     0.99239
-    ],
-    [
-     0.99219,
-     0.02226
-    ]
+    0.6349,
+    0.2188,
+    0.199,
+    0.2812,
+    0.9441,
+    0.9777
+   ]
+  },
+  "bet_pen_c": {
+   "index": 100,
+   "kind": "simple",
+   "box_mm": [
+    92.2,
+    51.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "bet_pen_card": {
-   "index": 102,
+   "index": 101,
    "kind": "card",
    "box_mm": [
-    94.36,
-    134.07
-   ],
-   "hull": null
-  },
-  "bet_pub_a": {
-   "index": 103,
-   "kind": "simple",
-   "box_mm": [
-    62.58,
-    39.46
+    111.3,
+    110.2
    ],
    "hull": [
-    [
-     0.41406,
-     0.88887
-    ],
-    [
-     0.55469,
-     0.97676
-    ],
-    [
-     0.99219,
-     0.0249
-    ]
+    0.5581,
+    0.0625,
+    0.5655,
+    0.125,
+    0.9044,
+    0.9986
+   ]
+  },
+  "bet_pub_a": {
+   "index": 102,
+   "kind": "simple",
+   "box_mm": [
+    73.6,
+    45.8
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "bet_pub_b": {
+   "index": 103,
+   "kind": "simple",
+   "box_mm": [
+    56.7,
+    35.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "bet_pub_c": {
    "index": 104,
    "kind": "simple",
    "box_mm": [
-    62.58,
-    39.46
+    53.0,
+    21.8
    ],
    "hull": [
-    [
-     0.375,
-     0.80377
-    ],
-    [
-     0.55469,
-     0.98457
-    ],
-    [
-     0.96875,
-     0.07833
-    ]
+    0.4552,
+    0.1875,
+    0.2583,
+    0.25,
+    0.9658,
+    0.9636
    ]
   },
   "bet_pub_card": {
    "index": 105,
    "kind": "card",
    "box_mm": [
-    94.55,
-    90.05
+    99.2,
+    80.8
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
   "pop_tre_a": {
    "index": 106,
    "kind": "simple",
    "box_mm": [
-    98.97,
-    56.23
+    116.4,
+    66.7
    ],
    "hull": [
-    [
-     0.00977,
-     0.02651
-    ],
-    [
-     0.70312,
-     0.98457
-    ],
-    [
-     0.89062,
-     0.79708
-    ]
+    0.1778,
+    0.375,
+    0.064,
+    0.4375,
+    0.9426,
+    0.9665
    ]
   },
   "pop_tre_b": {
    "index": 107,
    "kind": "simple",
    "box_mm": [
-    98.97,
-    56.23
+    116.7,
+    69.2
    ],
    "hull": [
-    [
-     0.00977,
-     0.02687
-    ],
-    [
-     0.67969,
-     0.96895
-    ],
-    [
-     0.88281,
-     0.90254
-    ]
+    0.2304,
+    0.375,
+    0.097,
+    0.4375,
+    0.9686,
+    0.938
+   ]
+  },
+  "pop_tre_c": {
+   "index": 108,
+   "kind": "simple",
+   "box_mm": [
+    65.1,
+    34.3
+   ],
+   "hull": [
+    0.2263,
+    0.375,
+    0.3337,
+    0.4375,
+    0.9956,
+    0.9117
+   ]
+  },
+  "pop_tre_d": {
+   "index": 109,
+   "kind": "simple",
+   "box_mm": [
+    87.0,
+    57.0
+   ],
+   "hull": [
+    0.5233,
+    0.2812,
+    0.2087,
+    0.3438,
+    0.96,
+    0.9425
    ]
   },
   "pop_tre_card": {
-   "index": 108,
+   "index": 110,
    "kind": "card",
    "box_mm": [
-    73.81,
-    188.38
+    85.6,
+    131.0
    ],
-   "hull": null
+   "hull": [
+    0.109,
+    0.125,
+    0.9863,
+    0.9375,
+    0.9242,
+    0.4375
+   ]
   },
   "que_rob_a": {
-   "index": 109,
-   "kind": "lobed",
+   "index": 111,
+   "kind": "simple",
    "box_mm": [
-    102.68,
-    60.57
+    116.9,
+    72.7
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
   "que_rob_b": {
-   "index": 110,
-   "kind": "lobed",
-   "box_mm": [
-    102.68,
-    60.57
-   ],
-   "hull": null
-  },
-  "que_rob_card": {
-   "index": 111,
-   "kind": "card",
-   "box_mm": [
-    99.28,
-    172.41
-   ],
-   "hull": null
-  },
-  "car_bet_a": {
    "index": 112,
    "kind": "simple",
    "box_mm": [
-    88.52,
-    45.96
+    123.1,
+    59.6
    ],
    "hull": [
-    [
-     0.32031,
-     0.87536
-    ],
-    [
-     0.67969,
-     1.0
-    ],
-    [
-     0.99219,
-     0.04286
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "car_bet_b": {
+  "que_rob_c": {
    "index": 113,
    "kind": "simple",
    "box_mm": [
-    88.52,
-    45.96
+    78.0,
+    39.2
    ],
    "hull": [
-    [
-     0.33594,
-     0.93638
-    ],
-    [
-     0.67969,
-     0.89082
-    ],
-    [
-     0.99219,
-     0.04233
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "car_bet_card": {
+  "que_rob_d": {
    "index": 114,
-   "kind": "card",
+   "kind": "simple",
    "box_mm": [
-    155.68,
-    174.11
+    118.4,
+    69.2
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "ace_pla_a": {
+  "que_rob_card": {
    "index": 115,
-   "kind": "lobed",
-   "box_mm": [
-    189.18,
-    148.0
-   ],
-   "hull": null
-  },
-  "ace_pla_b": {
-   "index": 116,
-   "kind": "lobed",
-   "box_mm": [
-    189.18,
-    148.0
-   ],
-   "hull": null
-  },
-  "ace_pla_card": {
-   "index": 117,
    "kind": "card",
    "box_mm": [
-    181.87,
-    307.49
+    103.0,
+    183.5
    ],
-   "hull": null
+   "hull": [
+    0.3703,
+    0.1875,
+    0.422,
+    0.25,
+    0.981,
+    0.9332
+   ]
   },
-  "til_cor_a": {
+  "car_bet_a": {
+   "index": 116,
+   "kind": "simple",
+   "box_mm": [
+    91.9,
+    53.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "car_bet_b": {
+   "index": 117,
+   "kind": "simple",
+   "box_mm": [
+    91.3,
+    47.1
+   ],
+   "hull": [
+    0.3134,
+    0.125,
+    0.3105,
+    0.1875,
+    0.9423,
+    0.9843
+   ]
+  },
+  "car_bet_c": {
    "index": 118,
    "kind": "simple",
    "box_mm": [
-    88.52,
-    56.81
+    84.8,
+    45.4
    ],
    "hull": [
-    [
-     0.42188,
-     0.90422
-    ],
-    [
-     0.57812,
-     0.9377
-    ],
-    [
-     0.99219,
-     0.03194
-    ]
+    0.45,
+    0.0938,
+    0.2445,
+    0.1562,
+    0.9605,
+    0.9706
    ]
   },
-  "til_cor_b": {
+  "car_bet_d": {
    "index": 119,
    "kind": "simple",
    "box_mm": [
-    88.52,
-    56.81
+    107.8,
+    64.2
    ],
    "hull": [
-    [
-     0.40625,
-     0.87317
-    ],
-    [
-     0.58594,
-     0.98457
-    ],
-    [
-     0.71875,
-     0.51582
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "til_cor_card": {
+  "car_bet_card": {
    "index": 120,
    "kind": "card",
    "box_mm": [
-    155.9,
-    73.23
+    163.4,
+    96.3
    ],
-   "hull": null
+   "hull": [
+    0.1563,
+    0.0625,
+    0.9875,
+    0.875,
+    0.9132,
+    0.6445
+   ]
   },
-  "fra_exc_a": {
+  "ace_pla_a": {
    "index": 121,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    318.94,
-    145.25
+    133.0,
+    141.2
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "fra_exc_b": {
+  "ace_pla_b": {
    "index": 122,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    318.94,
-    145.25
+    149.1,
+    169.0
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "fra_exc_leaflet": {
+  "ace_pla_c": {
    "index": 123,
    "kind": "simple",
    "box_mm": [
-    80.81,
-    25.69
+    95.3,
+    120.3
    ],
    "hull": [
-    [
-     0.28906,
-     0.91023
-    ],
-    [
-     0.57812,
-     0.96895
-    ],
-    [
-     0.99219,
-     0.07576
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "fra_exc_card": {
+  "ace_pla_card": {
    "index": 124,
    "kind": "card",
    "box_mm": [
-    328.65,
-    598.77
+    164.5,
+    206.7
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "ulm_lae_a": {
+  "til_cor_a": {
    "index": 125,
    "kind": "simple",
    "box_mm": [
-    93.69,
-    56.39
+    88.2,
+    60.5
    ],
    "hull": [
-    [
-     0.27344,
-     0.82105
-    ],
-    [
-     0.71875,
-     1.0
-    ],
-    [
-     0.98438,
-     0.11999
-    ]
+    0.074,
+    0.1562,
+    0.9842,
+    0.625,
+    0.9582,
+    0.1105
    ]
   },
-  "ulm_lae_b": {
+  "til_cor_b": {
    "index": 126,
    "kind": "simple",
    "box_mm": [
-    93.69,
-    56.39
+    76.1,
+    56.1
    ],
    "hull": [
-    [
-     0.29688,
-     0.84268
-    ],
-    [
-     0.69531,
-     1.0
-    ],
-    [
-     0.96875,
-     0.15124
-    ]
+    0.3215,
+    0.0625,
+    0.245,
+    0.125,
+    0.9663,
+    0.9373
    ]
   },
-  "ulm_lae_card": {
+  "til_cor_c": {
    "index": 127,
-   "kind": "card",
-   "box_mm": [
-    141.25,
-    97.06
-   ],
-   "hull": null
-  },
-  "ulm_min_a": {
-   "index": 128,
    "kind": "simple",
    "box_mm": [
-    68.78,
-    41.15
+    49.2,
+    42.0
    ],
    "hull": [
-    [
-     0.10938,
-     0.44867
-    ],
-    [
-     0.47656,
-     0.99239
-    ],
-    [
-     0.84375,
-     0.81153
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "ulm_min_b": {
+  "til_cor_card": {
+   "index": 128,
+   "kind": "card",
+   "box_mm": [
+    161.2,
+    83.5
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "fra_exc_a": {
    "index": 129,
    "kind": "simple",
    "box_mm": [
-    68.78,
-    41.15
+    332.1,
+    160.2
    ],
    "hull": [
-    [
-     0.28125,
-     0.82701
-    ],
-    [
-     0.69531,
-     0.98457
-    ],
-    [
-     0.95312,
-     0.29127
-    ]
+    0.155,
+    0.0625,
+    0.1577,
+    0.125,
+    0.9708,
+    0.9525
    ]
   },
-  "ulm_min_card": {
+  "fra_exc_b": {
    "index": 130,
-   "kind": "card",
+   "kind": "simple",
    "box_mm": [
-    116.1,
-    80.5
+    330.6,
+    161.1
    ],
-   "hull": null
+   "hull": [
+    0.0934,
+    0.1562,
+    0.9912,
+    0.7812,
+    0.9525,
+    0.1406
+   ]
   },
-  "sor_auc_a": {
+  "ulm_lae_a": {
    "index": 131,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    194.98,
-    87.87
+    100.9,
+    55.4
    ],
-   "hull": null
+   "hull": [
+    0.1589,
+    0.0625,
+    0.9997,
+    0.9375,
+    0.9229,
+    0.082
+   ]
   },
-  "sor_auc_b": {
+  "ulm_lae_b": {
    "index": 132,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    194.98,
-    87.87
+    123.8,
+    71.4
    ],
-   "hull": null
+   "hull": [
+    0.3846,
+    0.0938,
+    0.499,
+    0.1562,
+    0.9474,
+    0.9581
+   ]
   },
-  "sor_auc_leaflet": {
+  "ulm_lae_c": {
    "index": 133,
    "kind": "simple",
    "box_mm": [
-    45.85,
-    17.02
+    69.7,
+    42.1
    ],
    "hull": [
-    [
-     0.0625,
-     0.50541
-    ],
-    [
-     0.4375,
-     0.96114
-    ],
-    [
-     0.88281,
-     0.93227
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "sor_auc_card": {
+  "ulm_lae_card": {
    "index": 134,
    "kind": "card",
    "box_mm": [
-    240.61,
-    357.75
+    167.6,
+    196.5
    ],
-   "hull": null
+   "hull": [
+    0.0775,
+    0.0625,
+    0.7396,
+    0.1562,
+    0.9514,
+    0.9456
+   ]
   },
-  "aln_glu_a": {
+  "ulm_min_a": {
    "index": 135,
    "kind": "simple",
    "box_mm": [
-    83.36,
-    61.42
+    85.8,
+    46.5
    ],
    "hull": [
-    [
-     0.45312,
-     0.87372
-    ],
-    [
-     0.75781,
-     0.96895
-    ],
-    [
-     0.96875,
-     0.81158
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "aln_glu_b": {
+  "ulm_min_b": {
    "index": 136,
    "kind": "simple",
    "box_mm": [
-    83.36,
-    61.42
+    65.1,
+    39.3
    ],
    "hull": [
-    [
-     0.45312,
-     0.89038
-    ],
-    [
-     0.78125,
-     0.96895
-    ],
-    [
-     0.96875,
-     0.82953
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "aln_glu_card": {
+  "ulm_min_c": {
    "index": 137,
-   "kind": "card",
-   "box_mm": [
-    113.94,
-    147.01
-   ],
-   "hull": null
-  },
-  "sal_alb_a": {
-   "index": 138,
    "kind": "simple",
    "box_mm": [
-    89.38,
-    15.78
+    44.0,
+    25.4
    ],
    "hull": [
-    [
-     0.01758,
-     0.08971
-    ],
-    [
-     0.39844,
-     1.0
-    ],
-    [
-     0.86719,
-     0.82548
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "sal_alb_b": {
+  "ulm_min_card": {
+   "index": 138,
+   "kind": "card",
+   "box_mm": [
+    114.7,
+    87.5
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "sor_auc_a": {
    "index": 139,
    "kind": "simple",
    "box_mm": [
-    89.38,
-    15.78
+    198.6,
+    88.1
    ],
    "hull": [
-    [
-     0.17188,
-     0.85957
-    ],
-    [
-     0.59375,
-     1.0
-    ],
-    [
-     0.97656,
-     0.32442
-    ]
+    0.1601,
+    0.125,
+    0.9925,
+    0.8125,
+    0.9473,
+    0.1149
    ]
   },
-  "sal_alb_card": {
+  "sor_auc_b": {
    "index": 140,
-   "kind": "card",
+   "kind": "simple",
    "box_mm": [
-    119.19,
-    136.45
+    196.3,
+    88.3
    ],
-   "hull": null
+   "hull": [
+    0.1898,
+    0.0625,
+    0.1611,
+    0.125,
+    0.9473,
+    0.9448
+   ]
   },
-  "sal_fra_a": {
+  "aln_glu_a": {
    "index": 141,
    "kind": "simple",
    "box_mm": [
-    134.95,
-    25.79
+    106.0,
+    90.0
    ],
    "hull": [
-    [
-     0.21875,
-     0.84524
-    ],
-    [
-     0.625,
-     1.0
-    ],
-    [
-     0.99219,
-     0.1878
-    ]
+    0.1908,
+    0.1875,
+    0.3068,
+    0.25,
+    0.9593,
+    0.9488
    ]
   },
-  "sal_fra_b": {
+  "aln_glu_b": {
    "index": 142,
    "kind": "simple",
    "box_mm": [
-    134.95,
-    25.79
+    103.5,
+    83.4
    ],
    "hull": [
-    [
-     0.21875,
-     0.85812
-    ],
-    [
-     0.5625,
-     1.0
-    ],
-    [
-     0.97656,
-     0.34676
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "sal_fra_card": {
+  "aln_glu_c": {
    "index": 143,
-   "kind": "card",
+   "kind": "simple",
    "box_mm": [
-    150.8,
-    188.32
+    66.8,
+    55.1
    ],
-   "hull": null
+   "hull": [
+    0.2879,
+    0.1562,
+    0.3098,
+    0.2188,
+    0.9142,
+    0.986
+   ]
   },
-  "pop_nig_a": {
+  "aln_glu_d": {
    "index": 144,
    "kind": "simple",
    "box_mm": [
-    114.41,
-    70.68
+    67.1,
+    57.1
    ],
    "hull": [
-    [
-     0.38281,
-     0.71895
-    ],
-    [
-     0.47656,
-     0.99239
-    ],
-    [
-     0.99219,
-     0.03002
-    ]
+    0.2761,
+    0.125,
+    0.3172,
+    0.1875,
+    0.9715,
+    0.9421
    ]
   },
-  "pop_nig_b": {
+  "aln_glu_card": {
    "index": 145,
-   "kind": "simple",
-   "box_mm": [
-    114.41,
-    70.68
-   ],
-   "hull": [
-    [
-     0.00977,
-     0.0292
-    ],
-    [
-     0.21094,
-     0.03926
-    ],
-    [
-     0.46875,
-     0.99915
-    ]
-   ]
-  },
-  "pop_nig_card": {
-   "index": 146,
    "kind": "card",
    "box_mm": [
-    94.95,
-    184.29
+    117.3,
+    167.6
    ],
-   "hull": null
+   "hull": [
+    0.4999,
+    0.0625,
+    0.4922,
+    0.125,
+    0.9366,
+    0.9561
+   ]
   },
-  "pop_alb_a": {
+  "sal_alb_a": {
+   "index": 146,
+   "kind": "simple",
+   "box_mm": [
+    125.8,
+    30.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "sal_alb_b": {
    "index": 147,
-   "kind": "lobed",
+   "kind": "simple",
    "box_mm": [
-    112.72,
-    82.18
+    84.8,
+    21.4
    ],
-   "hull": null
+   "hull": [
+    0.5621,
+    0.0625,
+    0.9231,
+    0.1875,
+    0.9968,
+    0.8584
+   ]
   },
-  "pop_alb_b": {
+  "sal_alb_c": {
    "index": 148,
-   "kind": "lobed",
+   "kind": "simple",
    "box_mm": [
-    112.72,
-    82.18
+    95.1,
+    28.0
    ],
-   "hull": null
+   "hull": [
+    0.4662,
+    0.0625,
+    0.5357,
+    0.125,
+    0.9622,
+    0.9514
+   ]
   },
-  "pop_alb_card": {
+  "sal_alb_card": {
    "index": 149,
    "kind": "card",
    "box_mm": [
-    101.05,
-    177.03
+    134.1,
+    144.0
    ],
-   "hull": null
+   "hull": [
+    0.0816,
+    0.0938,
+    0.9331,
+    0.6562,
+    0.936,
+    0.9908
+   ]
   },
-  "pop_can_a": {
+  "sal_fra_a": {
    "index": 150,
    "kind": "simple",
    "box_mm": [
-    140.29,
-    88.48
+    132.7,
+    37.4
    ],
    "hull": [
-    [
-     0.35938,
-     0.66761
-    ],
-    [
-     0.46094,
-     0.96114
-    ],
-    [
-     0.64062,
-     0.89864
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "pop_can_b": {
+  "sal_fra_b": {
    "index": 151,
    "kind": "simple",
    "box_mm": [
-    140.29,
-    88.48
+    123.6,
+    35.0
    ],
    "hull": [
-    [
-     0.47656,
-     0.95159
-    ],
-    [
-     0.60156,
-     0.9377
-    ],
-    [
-     0.99219,
-     0.02821
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "pop_can_card": {
+  "sal_fra_card": {
    "index": 152,
    "kind": "card",
    "box_mm": [
-    115.08,
-    211.58
+    155.6,
+    197.3
    ],
-   "hull": null
+   "hull": [
+    0.1945,
+    0.125,
+    0.9951,
+    0.5312,
+    0.9387,
+    0.9897
+   ]
   },
-  "rob_pse_a": {
+  "pop_nig_a": {
    "index": 153,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    241.15,
-    84.77
+    120.5,
+    79.3
    ],
-   "hull": null
+   "hull": [
+    0.1091,
+    0.25,
+    0.9909,
+    0.5938,
+    0.9442,
+    0.1172
+   ]
   },
-  "rob_pse_b": {
+  "pop_nig_b": {
    "index": 154,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    241.15,
-    84.77
+    113.1,
+    64.0
    ],
-   "hull": null
+   "hull": [
+    0.1053,
+    0.3438,
+    0.2725,
+    0.4062,
+    0.9688,
+    0.9031
+   ]
   },
-  "rob_pse_leaflet": {
+  "pop_nig_c": {
    "index": 155,
    "kind": "simple",
    "box_mm": [
-    37.79,
-    20.72
+    98.8,
+    40.0
    ],
    "hull": [
-    [
-     0.14844,
-     0.75822
-    ],
-    [
-     0.5,
-     1.0
-    ],
-    [
-     0.9375,
-     0.81901
-    ]
+    0.2809,
+    0.375,
+    0.4506,
+    0.4375,
+    0.9395,
+    0.9963
    ]
   },
-  "rob_pse_card": {
+  "pop_nig_d": {
    "index": 156,
+   "kind": "simple",
+   "box_mm": [
+    115.5,
+    68.6
+   ],
+   "hull": [
+    0.2613,
+    0.3125,
+    0.2749,
+    0.375,
+    0.984,
+    0.861
+   ]
+  },
+  "pop_nig_card": {
+   "index": 157,
    "kind": "card",
    "box_mm": [
-    307.53,
-    447.13
+    98.2,
+    159.5
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "ace_neg_a": {
-   "index": 157,
-   "kind": "compound",
-   "box_mm": [
-    251.57,
-    138.4
-   ],
-   "hull": null
-  },
-  "ace_neg_b": {
+  "pop_alb_a": {
    "index": 158,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    251.57,
-    138.4
+    163.5,
+    92.2
    ],
-   "hull": null
+   "hull": [
+    0.5143,
+    0.3125,
+    0.1888,
+    0.375,
+    0.9727,
+    0.931
+   ]
   },
-  "ace_neg_leaflet": {
+  "pop_alb_b": {
    "index": 159,
    "kind": "simple",
    "box_mm": [
-    83.54,
-    49.17
+    149.5,
+    99.1
    ],
    "hull": [
-    [
-     0.17969,
-     0.86597
-    ],
-    [
-     0.65625,
-     0.98457
-    ],
-    [
-     0.99219,
-     0.04285
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "ace_neg_card": {
+  "pop_alb_c": {
    "index": 160,
-   "kind": "card",
+   "kind": "simple",
    "box_mm": [
-    276.3,
-    472.56
+    100.0,
+    54.6
    ],
-   "hull": null
+   "hull": [
+    0.6458,
+    0.25,
+    0.1249,
+    0.3125,
+    0.9424,
+    0.9867
+   ]
   },
-  "ace_pse_a": {
+  "pop_alb_d": {
    "index": 161,
-   "kind": "lobed",
+   "kind": "simple",
    "box_mm": [
-    179.13,
-    138.27
+    74.4,
+    46.3
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "ace_pse_b": {
+  "pop_alb_card": {
    "index": 162,
-   "kind": "lobed",
-   "box_mm": [
-    179.13,
-    138.27
-   ],
-   "hull": null
-  },
-  "ace_pse_card": {
-   "index": 163,
    "kind": "card",
    "box_mm": [
-    179.47,
-    296.88
+    159.2,
+    222.6
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "aes_hip_a": {
+  "pop_can_a": {
+   "index": 163,
+   "kind": "simple",
+   "box_mm": [
+    102.7,
+    126.7
+   ],
+   "hull": [
+    0.9755,
+    0.4375,
+    0.9975,
+    0.9375,
+    0.0559,
+    0.03
+   ]
+  },
+  "pop_can_b": {
    "index": 164,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    278.04,
-    224.77
+    114.5,
+    75.4
    ],
-   "hull": null
+   "hull": [
+    0.1091,
+    0.25,
+    0.9909,
+    0.5938,
+    0.9442,
+    0.1172
+   ]
   },
-  "aes_hip_b": {
+  "pop_can_card": {
    "index": 165,
-   "kind": "compound",
+   "kind": "card",
    "box_mm": [
-    278.04,
-    224.77
+    131.5,
+    155.7
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "aes_hip_leaflet": {
+  "rob_pse_a": {
    "index": 166,
    "kind": "simple",
    "box_mm": [
-    161.81,
-    62.79
+    247.6,
+    82.0
    ],
    "hull": [
-    [
-     0.04102,
-     0.08809
-    ],
-    [
-     0.51562,
-     0.9377
-    ],
-    [
-     0.88281,
-     0.96218
-    ]
+    0.0777,
+    0.0938,
+    0.9818,
+    0.8438,
+    0.9431,
+    0.0742
    ]
   },
-  "aes_hip_card": {
+  "rob_pse_b": {
    "index": 167,
-   "kind": "card",
+   "kind": "simple",
    "box_mm": [
-    335.36,
-    514.25
+    243.1,
+    81.1
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "que_rub_a": {
+  "ace_neg_leaflet": {
    "index": 168,
-   "kind": "lobed",
+   "kind": "simple",
    "box_mm": [
-    199.22,
-    118.2
+    101.4,
+    46.5
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "que_rub_b": {
+  "ace_neg_leaflet_b": {
    "index": 169,
-   "kind": "lobed",
+   "kind": "simple",
    "box_mm": [
-    199.22,
-    118.2
+    88.3,
+    37.8
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "que_rub_card": {
+  "ace_neg_leaflet_c": {
    "index": 170,
+   "kind": "simple",
+   "box_mm": [
+    77.6,
+    27.4
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "ace_neg_a": {
+   "index": 171,
    "kind": "card",
    "box_mm": [
-    188.79,
-    358.2
+    265.8,
+    154.1
    ],
-   "hull": null
+   "hull": [
+    0.0779,
+    0.2188,
+    0.9797,
+    0.7188,
+    0.9487,
+    0.0508
+   ]
   },
-  "fra_pen_a": {
-   "index": 171,
-   "kind": "compound",
-   "box_mm": [
-    280.62,
-    148.1
-   ],
-   "hull": null
-  },
-  "fra_pen_b": {
+  "ace_pse_a": {
    "index": 172,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    280.62,
-    148.1
+    176.7,
+    127.2
    ],
-   "hull": null
+   "hull": [
+    0.3007,
+    0.3125,
+    0.0891,
+    0.375,
+    0.9483,
+    0.9724
+   ]
   },
-  "fra_pen_leaflet": {
+  "ace_pse_b": {
    "index": 173,
    "kind": "simple",
    "box_mm": [
-    91.55,
-    32.97
+    134.1,
+    136.0
    ],
    "hull": [
-    [
-     0.28906,
-     0.89806
-    ],
-    [
-     0.59375,
-     0.98457
-    ],
-    [
-     0.99219,
-     0.07921
-    ]
+    0.4464,
+    0.0938,
+    0.2952,
+    0.1562,
+    0.9465,
+    0.9571
    ]
   },
-  "fra_pen_card": {
+  "ace_pse_c": {
    "index": 174,
-   "kind": "card",
-   "box_mm": [
-    261.54,
-    472.68
-   ],
-   "hull": null
-  },
-  "mal_dom_a": {
-   "index": 175,
    "kind": "simple",
    "box_mm": [
-    91.11,
-    46.88
+    158.8,
+    128.4
    ],
    "hull": [
-    [
-     0.33594,
-     0.81605
-    ],
-    [
-     0.61719,
-     1.0
-    ],
-    [
-     0.99219,
-     0.03112
-    ]
+    0.2958,
+    0.1875,
+    0.146,
+    0.25,
+    0.9208,
+    0.9769
    ]
   },
-  "mal_dom_b": {
+  "ace_pse_card": {
+   "index": 175,
+   "kind": "card",
+   "box_mm": [
+    188.2,
+    316.9
+   ],
+   "hull": [
+    0.5014,
+    0.0938,
+    0.6262,
+    0.1562,
+    0.9424,
+    0.9699
+   ]
+  },
+  "aes_hip_leaflet": {
    "index": 176,
    "kind": "simple",
    "box_mm": [
-    91.11,
-    46.88
+    190.1,
+    95.3
    ],
    "hull": [
-    [
-     0.00977,
-     0.02595
-    ],
-    [
-     0.49219,
-     0.96114
-    ],
-    [
-     0.70312,
-     0.9403
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "mal_dom_card": {
+  "aes_hip_leaflet_b": {
    "index": 177,
-   "kind": "card",
-   "box_mm": [
-    78.48,
-    117.19
-   ],
-   "hull": null
-  },
-  "pyr_com_a": {
-   "index": 178,
    "kind": "simple",
    "box_mm": [
-    88.52,
-    40.99
+    162.3,
+    81.2
    ],
    "hull": [
-    [
-     0.00977,
-     0.03133
-    ],
-    [
-     0.54688,
-     0.9377
-    ],
-    [
-     0.72656,
-     0.96041
-    ]
+    0.7212,
+    0.2188,
+    0.7893,
+    0.2812,
+    0.9861,
+    0.9375
    ]
   },
-  "pyr_com_b": {
+  "aes_hip_a": {
+   "index": 178,
+   "kind": "card",
+   "box_mm": [
+    303.9,
+    199.1
+   ],
+   "hull": [
+    0.1521,
+    0.3438,
+    0.9843,
+    0.8125,
+    0.9182,
+    0.25
+   ]
+  },
+  "que_rub_a": {
    "index": 179,
    "kind": "simple",
    "box_mm": [
-    88.52,
-    40.99
+    252.0,
+    160.9
    ],
    "hull": [
-    [
-     0.00977,
-     0.03092
-    ],
-    [
-     0.53906,
-     0.96114
-    ],
-    [
-     0.75781,
-     0.92859
-    ]
+    0.1865,
+    0.1875,
+    0.9798,
+    0.7812,
+    0.9457,
+    0.0898
    ]
   },
-  "pyr_com_card": {
+  "que_rub_b": {
    "index": 180,
-   "kind": "card",
+   "kind": "simple",
    "box_mm": [
-    81.99,
-    117.49
+    233.7,
+    144.7
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "pru_dom_a": {
+  "que_rub_c": {
    "index": 181,
    "kind": "simple",
    "box_mm": [
-    88.52,
-    41.91
+    157.9,
+    101.1
    ],
    "hull": [
-    [
-     0.00977,
-     0.02865
-    ],
-    [
-     0.57031,
-     0.92989
-    ],
-    [
-     0.72656,
-     0.96027
-    ]
+    0.4789,
+    0.1562,
+    0.5535,
+    0.2188,
+    0.9559,
+    0.9478
    ]
   },
-  "pru_dom_b": {
+  "que_rub_card": {
    "index": 182,
-   "kind": "simple",
-   "box_mm": [
-    88.52,
-    41.91
-   ],
-   "hull": [
-    [
-     0.00977,
-     0.02659
-    ],
-    [
-     0.49219,
-     0.92989
-    ],
-    [
-     0.72656,
-     0.95723
-    ]
-   ]
-  },
-  "pru_dom_card": {
-   "index": 183,
    "kind": "card",
    "box_mm": [
-    86.72,
-    133.95
+    194.2,
+    282.2
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
   },
-  "jug_reg_a": {
+  "fra_pen_a": {
+   "index": 183,
+   "kind": "simple",
+   "box_mm": [
+    291.4,
+    187.7
+   ],
+   "hull": [
+    0.1476,
+    0.0938,
+    0.1309,
+    0.1562,
+    0.9667,
+    0.9522
+   ]
+  },
+  "fra_pen_b": {
    "index": 184,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    384.71,
-    204.73
+    289.5,
+    171.1
    ],
-   "hull": null
+   "hull": [
+    0.0662,
+    0.1562,
+    0.9872,
+    0.8125,
+    0.9562,
+    0.0391
+   ]
   },
-  "jug_reg_b": {
+  "mal_dom_a": {
    "index": 185,
-   "kind": "compound",
+   "kind": "simple",
    "box_mm": [
-    384.71,
-    204.73
+    103.5,
+    41.0
    ],
-   "hull": null
+   "hull": [
+    0.3683,
+    0.2812,
+    0.7131,
+    0.3438,
+    0.9497,
+    0.9721
+   ]
   },
-  "jug_reg_leaflet": {
+  "mal_dom_b": {
    "index": 186,
    "kind": "simple",
    "box_mm": [
-    113.14,
-    54.48
+    94.0,
+    37.8
    ],
    "hull": [
-    [
-     0.1875,
-     0.8236
-    ],
-    [
-     0.57812,
-     0.99239
-    ],
-    [
-     0.99219,
-     0.0361
-    ]
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
-  "jug_reg_card": {
+  "mal_dom_c": {
    "index": 187,
+   "kind": "simple",
+   "box_mm": [
+    69.5,
+    36.3
+   ],
+   "hull": [
+    0.1365,
+    0.1875,
+    0.2092,
+    0.25,
+    0.9435,
+    0.9763
+   ]
+  },
+  "mal_dom_d": {
+   "index": 188,
+   "kind": "simple",
+   "box_mm": [
+    94.7,
+    51.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "mal_dom_card": {
+   "index": 189,
    "kind": "card",
    "box_mm": [
-    366.26,
-    681.39
+    101.1,
+    123.3
    ],
-   "hull": null
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pyr_com_a": {
+   "index": 190,
+   "kind": "simple",
+   "box_mm": [
+    94.4,
+    43.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pyr_com_b": {
+   "index": 191,
+   "kind": "simple",
+   "box_mm": [
+    91.3,
+    36.1
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pyr_com_c": {
+   "index": 192,
+   "kind": "simple",
+   "box_mm": [
+    85.3,
+    54.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pyr_com_card": {
+   "index": 193,
+   "kind": "card",
+   "box_mm": [
+    101.7,
+    154.2
+   ],
+   "hull": [
+    0.109,
+    0.125,
+    0.8392,
+    0.375,
+    0.9538,
+    0.9501
+   ]
+  },
+  "pru_dom_a": {
+   "index": 194,
+   "kind": "simple",
+   "box_mm": [
+    93.1,
+    38.1
+   ],
+   "hull": [
+    0.6889,
+    0.125,
+    0.7222,
+    0.1875,
+    0.942,
+    0.979
+   ]
+  },
+  "pru_dom_b": {
+   "index": 195,
+   "kind": "simple",
+   "box_mm": [
+    84.7,
+    40.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pru_dom_c": {
+   "index": 196,
+   "kind": "simple",
+   "box_mm": [
+    71.3,
+    25.2
+   ],
+   "hull": [
+    0.6678,
+    0.125,
+    0.9407,
+    0.375,
+    0.8791,
+    0.9852
+   ]
+  },
+  "pru_dom_card": {
+   "index": 197,
+   "kind": "card",
+   "box_mm": [
+    90.6,
+    131.6
+   ],
+   "hull": [
+    0.5581,
+    0.0625,
+    0.5538,
+    0.125,
+    0.9519,
+    0.9484
+   ]
+  },
+  "jug_reg_leaflet": {
+   "index": 198,
+   "kind": "simple",
+   "box_mm": [
+    146.0,
+    59.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "jug_reg_leaflet_b": {
+   "index": 199,
+   "kind": "simple",
+   "box_mm": [
+    105.8,
+    50.9
+   ],
+   "hull": [
+    0.3617,
+    0.0625,
+    0.8902,
+    0.1562,
+    0.982,
+    0.9105
+   ]
+  },
+  "jug_reg_leaflet_c": {
+   "index": 200,
+   "kind": "simple",
+   "box_mm": [
+    98.8,
+    46.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "jug_reg_a": {
+   "index": 201,
+   "kind": "card",
+   "box_mm": [
+    399.2,
+    202.9
+   ],
+   "hull": [
+    0.2132,
+    0.0625,
+    0.2232,
+    0.125,
+    0.9421,
+    0.9594
+   ]
   }
  },
  "leaf_cover": {
-  "pin_syl_a": 0.2126,
-  "pin_syl_b": 0.1805,
-  "pin_syl_card": 0.2181,
-  "pic_abi_a": 0.3302,
-  "pic_abi_b": 0.3669,
-  "pic_abi_card": 0.2807,
-  "bet_pen_a": 0.2927,
-  "bet_pen_b": 0.2884,
-  "bet_pen_card": 0.2653,
-  "bet_pub_a": 0.3996,
-  "bet_pub_b": 0.4046,
-  "bet_pub_card": 0.3219,
-  "pop_tre_a": 0.3523,
-  "pop_tre_b": 0.3591,
-  "pop_tre_card": 0.3547,
-  "que_rob_a": 0.4896,
-  "que_rob_b": 0.4797,
-  "que_rob_card": 0.4923,
-  "car_bet_a": 0.5454,
-  "car_bet_b": 0.5321,
-  "car_bet_card": 0.3769,
-  "ace_pla_a": 0.2206,
-  "ace_pla_b": 0.2206,
-  "ace_pla_card": 0.2899,
-  "til_cor_a": 0.3595,
-  "til_cor_b": 0.3599,
-  "til_cor_card": 0.3648,
-  "fra_exc_a": 0.2044,
-  "fra_exc_b": 0.174,
-  "fra_exc_leaflet": 0.5176,
-  "fra_exc_card": 0.1476,
-  "ulm_lae_a": 0.5218,
-  "ulm_lae_b": 0.5254,
-  "ulm_lae_card": 0.5606,
-  "ulm_min_a": 0.4995,
-  "ulm_min_b": 0.5016,
-  "ulm_min_card": 0.5301,
-  "sor_auc_a": 0.3254,
-  "sor_auc_b": 0.3653,
-  "sor_auc_leaflet": 0.623,
-  "sor_auc_card": 0.2625,
-  "aln_glu_a": 0.5868,
-  "aln_glu_b": 0.59,
-  "aln_glu_card": 0.4638,
-  "sal_alb_a": 0.546,
-  "sal_alb_b": 0.5454,
-  "sal_alb_card": 0.2644,
-  "sal_fra_a": 0.5331,
-  "sal_fra_b": 0.5257,
-  "sal_fra_card": 0.2302,
-  "pop_nig_a": 0.2544,
-  "pop_nig_b": 0.252,
-  "pop_nig_card": 0.2745,
-  "pop_alb_a": 0.4732,
-  "pop_alb_b": 0.4783,
-  "pop_alb_card": 0.4462,
-  "pop_can_a": 0.3219,
-  "pop_can_b": 0.3209,
-  "pop_can_card": 0.3828,
-  "rob_pse_a": 0.3464,
-  "rob_pse_b": 0.2976,
-  "rob_pse_leaflet": 0.7018,
-  "rob_pse_card": 0.176,
-  "ace_neg_a": 0.3221,
-  "ace_neg_b": 0.2131,
-  "ace_neg_leaflet": 0.561,
-  "ace_neg_card": 0.2613,
-  "ace_pse_a": 0.3478,
-  "ace_pse_b": 0.3377,
-  "ace_pse_card": 0.3745,
-  "aes_hip_a": 0.3146,
-  "aes_hip_b": 0.2927,
-  "aes_hip_leaflet": 0.5702,
-  "aes_hip_card": 0.3573,
-  "que_rub_a": 0.238,
-  "que_rub_b": 0.2312,
-  "que_rub_card": 0.2114,
-  "fra_pen_a": 0.2573,
-  "fra_pen_b": 0.3136,
-  "fra_pen_leaflet": 0.5488,
-  "fra_pen_card": 0.3022,
-  "mal_dom_a": 0.4304,
-  "mal_dom_b": 0.429,
-  "mal_dom_card": 0.4464,
-  "pyr_com_a": 0.4078,
-  "pyr_com_b": 0.4147,
-  "pyr_com_card": 0.3888,
-  "pru_dom_a": 0.4332,
-  "pru_dom_b": 0.4705,
-  "pru_dom_card": 0.3843,
-  "jug_reg_a": 0.2441,
-  "jug_reg_b": 0.2964,
-  "jug_reg_leaflet": 0.5531,
-  "jug_reg_card": 0.217
+  "pin_syl_a": 0.2312,
+  "pin_syl_b": 0.225,
+  "pic_abi_a": 0.2438,
+  "pic_abi_b": 0.2655,
+  "bet_pen_a": 0.4163,
+  "bet_pen_b": 0.44,
+  "bet_pen_c": 0.4321,
+  "bet_pen_card": 0.4207,
+  "bet_pub_a": 0.4525,
+  "bet_pub_b": 0.4799,
+  "bet_pub_c": 0.4098,
+  "bet_pub_card": 0.4281,
+  "pop_tre_a": 0.3377,
+  "pop_tre_b": 0.3455,
+  "pop_tre_c": 0.3502,
+  "pop_tre_d": 0.3519,
+  "pop_tre_card": 0.3344,
+  "que_rob_a": 0.403,
+  "que_rob_b": 0.4234,
+  "que_rob_c": 0.4138,
+  "que_rob_d": 0.4029,
+  "que_rob_card": 0.4632,
+  "car_bet_a": 0.5686,
+  "car_bet_b": 0.5205,
+  "car_bet_c": 0.5381,
+  "car_bet_d": 0.5591,
+  "car_bet_card": 0.515,
+  "ace_pla_a": 0.473,
+  "ace_pla_b": 0.431,
+  "ace_pla_c": 0.4039,
+  "ace_pla_card": 0.4322,
+  "til_cor_a": 0.4779,
+  "til_cor_b": 0.4526,
+  "til_cor_c": 0.5509,
+  "til_cor_card": 0.426,
+  "fra_exc_a": 0.1938,
+  "fra_exc_b": 0.1619,
+  "ulm_lae_a": 0.5406,
+  "ulm_lae_b": 0.5277,
+  "ulm_lae_c": 0.5924,
+  "ulm_lae_card": 0.4583,
+  "ulm_min_a": 0.5631,
+  "ulm_min_b": 0.5924,
+  "ulm_min_c": 0.5807,
+  "ulm_min_card": 0.508,
+  "sor_auc_a": 0.4352,
+  "sor_auc_b": 0.484,
+  "aln_glu_a": 0.5077,
+  "aln_glu_b": 0.5738,
+  "aln_glu_c": 0.5547,
+  "aln_glu_d": 0.555,
+  "aln_glu_card": 0.5599,
+  "sal_alb_a": 0.4738,
+  "sal_alb_b": 0.4944,
+  "sal_alb_c": 0.4788,
+  "sal_alb_card": 0.3386,
+  "sal_fra_a": 0.5645,
+  "sal_fra_b": 0.5529,
+  "sal_fra_card": 0.3788,
+  "pop_nig_a": 0.4293,
+  "pop_nig_b": 0.3049,
+  "pop_nig_c": 0.2896,
+  "pop_nig_d": 0.3656,
+  "pop_nig_card": 0.4626,
+  "pop_alb_a": 0.3836,
+  "pop_alb_b": 0.2821,
+  "pop_alb_c": 0.4026,
+  "pop_alb_d": 0.4217,
+  "pop_alb_card": 0.3566,
+  "pop_can_a": 0.4975,
+  "pop_can_b": 0.4293,
+  "pop_can_card": 0.4665,
+  "rob_pse_a": 0.3313,
+  "rob_pse_b": 0.2852,
+  "ace_neg_leaflet": 0.4255,
+  "ace_neg_leaflet_b": 0.4975,
+  "ace_neg_leaflet_c": 0.557,
+  "ace_neg_a": 0.197,
+  "ace_pse_a": 0.34,
+  "ace_pse_b": 0.4042,
+  "ace_pse_c": 0.367,
+  "ace_pse_card": 0.4079,
+  "aes_hip_leaflet": 0.4591,
+  "aes_hip_leaflet_b": 0.4548,
+  "aes_hip_a": 0.3723,
+  "que_rub_a": 0.3651,
+  "que_rub_b": 0.3492,
+  "que_rub_c": 0.3588,
+  "que_rub_card": 0.4115,
+  "fra_pen_a": 0.1668,
+  "fra_pen_b": 0.2251,
+  "mal_dom_a": 0.4831,
+  "mal_dom_b": 0.4704,
+  "mal_dom_c": 0.5028,
+  "mal_dom_d": 0.5213,
+  "mal_dom_card": 0.4384,
+  "pyr_com_a": 0.3765,
+  "pyr_com_b": 0.457,
+  "pyr_com_c": 0.387,
+  "pyr_com_card": 0.3137,
+  "pru_dom_a": 0.5246,
+  "pru_dom_b": 0.6759,
+  "pru_dom_c": 0.4778,
+  "pru_dom_card": 0.4764,
+  "jug_reg_leaflet": 0.6246,
+  "jug_reg_leaflet_b": 0.6483,
+  "jug_reg_leaflet_c": 0.5952,
+  "jug_reg_a": 0.271
  },
  "bark_mean": {
   "pine_plates": "#70685D",

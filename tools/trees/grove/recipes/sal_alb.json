@@ -40,8 +40,12 @@
     "simulation_flushes": 3,
     "favor_end": 0.6,
     "add_angle": 0.62,
-    "bend_weight": 0.4
-   }
+    "bend_weight": 0.4,
+    "drop_shaded": 0.105,
+    "twig_longevity": 6,
+    "twig_density": 0.64
+   },
+   "leaf_scale": 1.267
   },
   {
    "name": "sal_alb_y1",
@@ -49,7 +53,10 @@
    "max_years": 250,
    "seed": 11,
    "params": {
-    "simulation_flushes": 3
+    "simulation_flushes": 3,
+    "drop_shaded": 0.105,
+    "twig_longevity": 6,
+    "twig_density": 0.64
    }
   },
   {
@@ -58,8 +65,12 @@
    "max_years": 250,
    "seed": 12,
    "params": {
-    "simulation_flushes": 4
-   }
+    "simulation_flushes": 4,
+    "drop_shaded": 0.105,
+    "twig_longevity": 6,
+    "twig_density": 0.64
+   },
+   "leaf_scale": 1.271
   },
   {
    "name": "sal_alb_t1",
@@ -70,8 +81,11 @@
     "simulation_flushes": 4,
     "shade_samples": 32,
     "simulation_scale": 1.5,
-    "drop_shaded": 0.2
-   }
+    "drop_shaded": 0.07,
+    "twig_longevity": 6,
+    "twig_density": 0.64
+   },
+   "leaf_scale": 1.3
   }
  ]
 }

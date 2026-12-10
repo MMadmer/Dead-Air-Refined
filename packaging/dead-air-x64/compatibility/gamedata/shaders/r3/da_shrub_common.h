@@ -131,11 +131,11 @@ Texture2DArray	s_shrub_bark_d;		// rgb albedo (gamma), a cavity
 Texture2DArray	s_shrub_bark_n;		// rg normal, b gloss, a lichen mask
 #define SHRUB_BARK_TILE		0.06f
 
-// A leaf's layer: the species' leaf a or b by the leaf's hash.
+// A leaf's layer: one of the species' leaves a..b (a photographed tree's several, a shrub's a and b) by the leaf's hash.
 float	shrub_leaf_layer	(uint s, float h)
 {
 	const float4 T = shrub_prof(s, 8);
-	return frac(h * 5.37f) < 0.5f ? T.x : T.y;
+	return T.x + min(floor(frac(h * 5.37f) * (max(T.y - T.x, 0.0f) + 1.0f)), max(T.y - T.x, 0.0f));
 }
 
 // A tangent-space normal from a texture's rg (z positive).

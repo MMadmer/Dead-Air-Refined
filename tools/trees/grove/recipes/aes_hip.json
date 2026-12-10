@@ -19,21 +19,24 @@
    "height": 3.5,
    "max_years": 80,
    "seed": 21,
-   "params": {}
+   "params": {},
+   "leaf_keep": 0.276
   },
   {
    "name": "aes_hip_s2",
    "height": 3.5,
    "max_years": 80,
    "seed": 22,
-   "params": {}
+   "params": {},
+   "leaf_keep": 0.504
   },
   {
    "name": "aes_hip_y1",
    "height": 7,
    "max_years": 80,
    "seed": 1,
-   "params": {}
+   "params": {},
+   "leaf_keep": 0.303
   },
   {
    "name": "aes_hip_m1",

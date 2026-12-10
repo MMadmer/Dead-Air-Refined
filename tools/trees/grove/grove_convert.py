@@ -13,7 +13,15 @@ engine's (y up).
 A conifer's needles are gathered into tufts along their shoots (--tufts: the species' tuft length, m), the elements the
 engine draws a conifer's needles as.
 
-Usage: python -I grove_convert.py <raw.json> <out.dtgr> [--dead-r 0.006] [--tufts 0.1] [--stats <stats.json>]"""
+The leaves take the size and the proportions of the layers the engine draws them with (a twig's leaves are often
+another species', or a whole compound leaf where the species' layers are its leaflets): --leaf-len scales every leaf
+about its petiole so that their median length is that (m), --leaf-aspect makes each one that many times longer than
+wide, and --leaf-scale grows them all by a factor beyond that (a crown The Grove grew sparser than the photographs).
+--leaf-keep keeps that share of the leaves, alike along every twig (a crown denser than the photographs: a twig whose
+small leaves are drawn as whole compound leaves).
+
+Usage: python -I grove_convert.py <raw.json> <out.dtgr> [--dead-r 0.006] [--tufts 0.1] [--leaf-len 0.08]
+       [--leaf-aspect 2] [--leaf-scale 1] [--leaf-keep 1] [--stats <stats.json>]"""
 import argparse
 import json
 import math
@@ -224,6 +232,10 @@ def main():
     ap.add_argument('out')
     ap.add_argument('--dead-r', type=float, default=0.006)
     ap.add_argument('--tufts', type=float, default=0.0)
+    ap.add_argument('--leaf-len', type=float, default=0.0)
+    ap.add_argument('--leaf-aspect', type=float, default=0.0)
+    ap.add_argument('--leaf-scale', type=float, default=1.0)
+    ap.add_argument('--leaf-keep', type=float, default=1.0)
     ap.add_argument('--stats')
     o = ap.parse_args()
     raw = json.load(open(o.raw))
@@ -306,6 +318,13 @@ def main():
             # (cross(dir, side) is the blade's upper side, as the generator's leaves.)
             side = unit(np.cross(up, dr))
             leaves.append((p, dr, side, f['len'], f['wid'], twig, project(stem, p)[0]))
+    if leaves and (o.leaf_len > 0.0 or o.leaf_aspect > 0.0 or o.leaf_scale != 1.0):
+        k = o.leaf_scale * (o.leaf_len / float(np.median([l[3] for l in leaves])) if o.leaf_len > 0.0 else 1.0)
+        leaves = [(p, dr, side, ln * k, ln * k / o.leaf_aspect if o.leaf_aspect > 0.0 else wd * k, twig, at)
+                  for p, dr, side, ln, wd, twig, at in leaves]
+    if o.leaf_keep < 1.0:
+        # (A golden-ratio sequence over the leaves in their twigs' order takes the same share of every twig.)
+        leaves = [l for i, l in enumerate(leaves) if (i * 0.6180339887) % 1.0 < o.leaf_keep]
     bad = [l for l in leaves if not (0.0 < l[3] < 1.0 and 0.0 < l[4] < 1.0)]
     if bad:
         raise SystemExit(f'{len(bad)} leaves of a bad size')

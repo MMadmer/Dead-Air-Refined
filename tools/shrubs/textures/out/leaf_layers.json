@@ -1,0 +1,5063 @@
+{
+ "note": "tools/shrubs/textures/build_arrays.py: the leaf arrays' layers in their order (shrub_leaf_d|n)",
+ "layers": [
+  {
+   "name": "sal_cin_a",
+   "species": "sal_cin",
+   "kind": "simple",
+   "hull": [
+    [
+     0.01758,
+     0.06035
+    ],
+    [
+     0.49219,
+     0.96114
+    ],
+    [
+     0.89062,
+     0.939
+    ]
+   ],
+   "box_mm": [
+    73.94,
+    25.19
+   ]
+  },
+  {
+   "name": "sal_cin_b",
+   "species": "sal_cin",
+   "kind": "simple",
+   "hull": [
+    [
+     0.00977,
+     0.04235
+    ],
+    [
+     0.53125,
+     0.98457
+    ],
+    [
+     0.89062,
+     0.88514
+    ]
+   ],
+   "box_mm": [
+    73.94,
+    25.19
+   ]
+  },
+  {
+   "name": "sal_cin_card",
+   "species": "sal_cin",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    105.29,
+    85.42
+   ]
+  },
+  {
+   "name": "sal_aur_a",
+   "species": "sal_aur",
+   "kind": "simple",
+   "hull": [
+    [
+     0.01758,
+     0.05089
+    ],
+    [
+     0.60938,
+     0.97676
+    ],
+    [
+     0.9375,
+     0.90035
+    ]
+   ],
+   "box_mm": [
+    42.89,
+    22.76
+   ]
+  },
+  {
+   "name": "sal_aur_b",
+   "species": "sal_aur",
+   "kind": "simple",
+   "hull": [
+    [
+     0.00977,
+     0.03714
+    ],
+    [
+     0.58594,
+     0.96895
+    ],
+    [
+     0.9375,
+     0.8933
+    ]
+   ],
+   "box_mm": [
+    42.89,
+    22.76
+   ]
+  },
+  {
+   "name": "sal_aur_card",
+   "species": "sal_aur",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    95.34,
+    66.06
+   ]
+  },
+  {
+   "name": "sal_pen_a",
+   "species": "sal_pen",
+   "kind": "simple",
+   "hull": [
+    [
+     0.30469,
+     0.91887
+    ],
+    [
+     0.625,
+     0.97676
+    ],
+    [
+     0.99219,
+     0.09038
+    ]
+   ],
+   "box_mm": [
+    96.73,
+    33.51
+   ]
+  },
+  {
+   "name": "sal_pen_b",
+   "species": "sal_pen",
+   "kind": "simple",
+   "hull": [
+    [
+     0.3125,
+     0.9377
+    ],
+    [
+     0.60938,
+     0.92989
+    ],
+    [
+     0.99219,
+     0.05986
+    ]
+   ],
+   "box_mm": [
+    96.73,
+    33.51
+   ]
+  },
+  {
+   "name": "sal_pen_card",
+   "species": "sal_pen",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    110.36,
+    187.82
+   ]
+  },
+  {
+   "name": "sal_cap_a",
+   "species": "sal_cap",
+   "kind": "simple",
+   "hull": [
+    [
+     0.34375,
+     0.93901
+    ],
+    [
+     0.67188,
+     0.92207
+    ],
+    [
+     0.92969,
+     0.45996
+    ]
+   ],
+   "box_mm": [
+    95.75,
+    46.87
+   ]
+  },
+  {
+   "name": "sal_cap_b",
+   "species": "sal_cap",
+   "kind": "simple",
+   "hull": [
+    [
+     0.35156,
+     0.93005
+    ],
+    [
+     0.6875,
+     0.96895
+    ],
+    [
+     0.9375,
+     0.51062
+    ]
+   ],
+   "box_mm": [
+    95.75,
+    46.87
+   ]
+  },
+  {
+   "name": "sal_cap_card",
+   "species": "sal_cap",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    110.92,
+    141.73
+   ]
+  },
+  {
+   "name": "sal_acu_a",
+   "species": "sal_acu",
+   "kind": "simple",
+   "hull": [
+    [
+     0.10156,
+     0.77458
+    ],
+    [
+     0.5,
+     1.0
+    ],
+    [
+     0.98438,
+     0.32786
+    ]
+   ],
+   "box_mm": [
+    109.01,
+    10.7
+   ]
+  },
+  {
+   "name": "sal_acu_b",
+   "species": "sal_acu",
+   "kind": "simple",
+   "hull": [
+    [
+     0.11719,
+     0.85399
+    ],
+    [
+     0.53906,
+     1.0
+    ],
+    [
+     0.99219,
+     0.1038
+    ]
+   ],
+   "box_mm": [
+    109.01,
+    10.7
+   ]
+  },
+  {
+   "name": "sal_acu_card",
+   "species": "sal_acu",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    135.83,
+    142.4
+   ]
+  },
+  {
+   "name": "sal_tri_a",
+   "species": "sal_tri",
+   "kind": "simple",
+   "hull": [
+    [
+     0.19531,
+     0.86527
+    ],
+    [
+     0.63281,
+     1.0
+    ],
+    [
+     0.98438,
+     0.09135
+    ]
+   ],
+   "box_mm": [
+    85.3,
+    19.27
+   ]
+  },
+  {
+   "name": "sal_tri_b",
+   "species": "sal_tri",
+   "kind": "simple",
+   "hull": [
+    [
+     0.20312,
+     0.89975
+    ],
+    [
+     0.6875,
+     0.99239
+    ],
+    [
+     0.99219,
+     0.10842
+    ]
+   ],
+   "box_mm": [
+    85.3,
+    19.27
+   ]
+  },
+  {
+   "name": "sal_tri_card",
+   "species": "sal_tri",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    113.2,
+    126.62
+   ]
+  },
+  {
+   "name": "sal_vim_a",
+   "species": "sal_vim",
+   "kind": "simple",
+   "hull": [
+    [
+     0.10156,
+     0.83541
+    ],
+    [
+     0.625,
+     1.0
+    ],
+    [
+     0.98438,
+     0.25684
+    ]
+   ],
+   "box_mm": [
+    151.42,
+    11.18
+   ]
+  },
+  {
+   "name": "sal_vim_b",
+   "species": "sal_vim",
+   "kind": "simple",
+   "hull": [
+    [
+     0.10156,
+     0.85203
+    ],
+    [
+     0.65625,
+     1.0
+    ],
+    [
+     0.98438,
+     0.21635
+    ]
+   ],
+   "box_mm": [
+    151.42,
+    11.18
+   ]
+  },
+  {
+   "name": "sal_vim_card",
+   "species": "sal_vim",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    178.47,
+    219.98
+   ]
+  },
+  {
+   "name": "sal_ros_a",
+   "species": "sal_ros",
+   "kind": "simple",
+   "hull": [
+    [
+     0.01758,
+     0.13461
+    ],
+    [
+     0.35938,
+     1.0
+    ],
+    [
+     0.91406,
+     0.8755
+    ]
+   ],
+   "box_mm": [
+    38.58,
+    6.19
+   ]
+  },
+  {
+   "name": "sal_ros_b",
+   "species": "sal_ros",
+   "kind": "simple",
+   "hull": [
+    [
+     0.11719,
+     0.80586
+    ],
+    [
+     0.69531,
+     1.0
+    ],
+    [
+     0.97656,
+     0.29895
+    ]
+   ],
+   "box_mm": [
+    38.58,
+    6.19
+   ]
+  },
+  {
+   "name": "sal_ros_card",
+   "species": "sal_ros",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    73.66,
+    38.59
+   ]
+  },
+  {
+   "name": "fra_aln_a",
+   "species": "fra_aln",
+   "kind": "simple",
+   "hull": [
+    [
+     0.01758,
+     0.05145
+    ],
+    [
+     0.50781,
+     0.99239
+    ],
+    [
+     0.82031,
+     0.86869
+    ]
+   ],
+   "box_mm": [
+    67.86,
+    37.39
+   ]
+  },
+  {
+   "name": "fra_aln_b",
+   "species": "fra_aln",
+   "kind": "simple",
+   "hull": [
+    [
+     0.00977,
+     0.03154
+    ],
+    [
+     0.5625,
+     0.99239
+    ],
+    [
+     0.85938,
+     0.86739
+    ]
+   ],
+   "box_mm": [
+    67.86,
+    37.39
+   ]
+  },
+  {
+   "name": "fra_aln_card",
+   "species": "fra_aln",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    114.01,
+    113.39
+   ]
+  },
+  {
+   "name": "cor_ave_a",
+   "species": "cor_ave",
+   "kind": "simple",
+   "hull": [
+    [
+     0.17969,
+     0.74388
+    ],
+    [
+     0.6875,
+     1.0
+    ],
+    [
+     0.97656,
+     0.10148
+    ]
+   ],
+   "box_mm": [
+    111.61,
+    90.72
+   ]
+  },
+  {
+   "name": "cor_ave_b",
+   "species": "cor_ave",
+   "kind": "simple",
+   "hull": [
+    [
+     0.07031,
+     0.323
+    ],
+    [
+     0.39844,
+     0.89864
+    ],
+    [
+     0.72656,
+     0.93547
+    ]
+   ],
+   "box_mm": [
+    111.61,
+    90.72
+   ]
+  },
+  {
+   "name": "euo_eur_a",
+   "species": "euo_eur",
+   "kind": "simple",
+   "hull": [
+    [
+     0.00977,
+     0.03598
+    ],
+    [
+     0.42188,
+     1.0
+    ],
+    [
+     0.77344,
+     0.86869
+    ]
+   ],
+   "box_mm": [
+    76.07,
+    27.34
+   ]
+  },
+  {
+   "name": "euo_eur_b",
+   "species": "euo_eur",
+   "kind": "simple",
+   "hull": [
+    [
+     0.28125,
+     0.92431
+    ],
+    [
+     0.67969,
+     0.95332
+    ],
+    [
+     0.99219,
+     0.08135
+    ]
+   ],
+   "box_mm": [
+    76.07,
+    27.34
+   ]
+  },
+  {
+   "name": "euo_eur_card",
+   "species": "euo_eur",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    95.3,
+    106.88
+   ]
+  },
+  {
+   "name": "euo_ver_a",
+   "species": "euo_ver",
+   "kind": "simple",
+   "hull": [
+    [
+     0.30469,
+     0.95201
+    ],
+    [
+     0.64844,
+     0.94551
+    ],
+    [
+     0.96875,
+     0.11129
+    ]
+   ],
+   "box_mm": [
+    45.93,
+    24.29
+   ]
+  },
+  {
+   "name": "euo_ver_b",
+   "species": "euo_ver",
+   "kind": "simple",
+   "hull": [
+    [
+     0.35156,
+     0.95444
+    ],
+    [
+     0.65625,
+     0.9377
+    ],
+    [
+     0.99219,
+     0.05438
+    ]
+   ],
+   "box_mm": [
+    45.93,
+    24.29
+   ]
+  },
+  {
+   "name": "euo_ver_card",
+   "species": "euo_ver",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    64.25,
+    77.59
+   ]
+  },
+  {
+   "name": "vib_opu_a",
+   "species": "vib_opu",
+   "kind": "lobed",
+   "hull": null,
+   "box_mm": [
+    112.9,
+    94.94
+   ]
+  },
+  {
+   "name": "vib_opu_b",
+   "species": "vib_opu",
+   "kind": "lobed",
+   "hull": null,
+   "box_mm": [
+    112.9,
+    94.94
+   ]
+  },
+  {
+   "name": "lon_xyl_a",
+   "species": "lon_xyl",
+   "kind": "simple",
+   "hull": [
+    [
+     0.36719,
+     0.89194
+    ],
+    [
+     0.6875,
+     0.99239
+    ],
+    [
+     0.9375,
+     0.58854
+    ]
+   ],
+   "box_mm": [
+    53.28,
+    32.47
+   ]
+  },
+  {
+   "name": "lon_xyl_b",
+   "species": "lon_xyl",
+   "kind": "simple",
+   "hull": [
+    [
+     0.35938,
+     0.87322
+    ],
+    [
+     0.70312,
+     0.97676
+    ],
+    [
+     0.92969,
+     0.52035
+    ]
+   ],
+   "box_mm": [
+    53.28,
+    32.47
+   ]
+  },
+  {
+   "name": "lon_xyl_card",
+   "species": "lon_xyl",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    76.41,
+    93.86
+   ]
+  },
+  {
+   "name": "pad_avi_a",
+   "species": "pad_avi",
+   "kind": "simple",
+   "hull": [
+    [
+     0.01758,
+     0.0432
+    ],
+    [
+     0.5,
+     0.94551
+    ],
+    [
+     0.75781,
+     0.95296
+    ]
+   ],
+   "box_mm": [
+    104.02,
+    46.59
+   ]
+  },
+  {
+   "name": "pad_avi_b",
+   "species": "pad_avi",
+   "kind": "simple",
+   "hull": [
+    [
+     0.00977,
+     0.02605
+    ],
+    [
+     0.49219,
+     0.95332
+    ],
+    [
+     0.75781,
+     0.95296
+    ]
+   ],
+   "box_mm": [
+    104.02,
+    46.59
+   ]
+  },
+  {
+   "name": "pad_avi_card",
+   "species": "pad_avi",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    141.03,
+    169.82
+   ]
+  },
+  {
+   "name": "ame_spi_a",
+   "species": "ame_spi",
+   "kind": "simple",
+   "hull": [
+    [
+     0.4375,
+     0.93809
+    ],
+    [
+     0.71875,
+     0.94551
+    ],
+    [
+     0.94531,
+     0.52528
+    ]
+   ],
+   "box_mm": [
+    54.77,
+    38.09
+   ]
+  },
+  {
+   "name": "ame_spi_b",
+   "species": "ame_spi",
+   "kind": "simple",
+   "hull": [
+    [
+     0.4375,
+     0.9377
+    ],
+    [
+     0.75781,
+     0.96114
+    ],
+    [
+     0.95312,
+     0.55902
+    ]
+   ],
+   "box_mm": [
+    54.77,
+    38.09
+   ]
+  },
+  {
+   "name": "ame_spi_card",
+   "species": "ame_spi",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    94.55,
+    62.97
+   ]
+  },
+  {
+   "name": "rub_ida_a",
+   "species": "rub_ida",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    164.22,
+    105.38
+   ]
+  },
+  {
+   "name": "rub_ida_b",
+   "species": "rub_ida",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    164.22,
+    105.38
+   ]
+  },
+  {
+   "name": "rub_ida_leaflet",
+   "species": "rub_ida",
+   "kind": "simple",
+   "hull": [
+    [
+     0.26562,
+     0.94443
+    ],
+    [
+     0.60938,
+     0.95332
+    ],
+    [
+     0.97656,
+     0.068
+    ]
+   ],
+   "box_mm": [
+    75.56,
+    47.78
+   ]
+  },
+  {
+   "name": "rub_cae_a",
+   "species": "rub_cae",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    132.77,
+    87.33
+   ]
+  },
+  {
+   "name": "rub_cae_b",
+   "species": "rub_cae",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    132.77,
+    87.33
+   ]
+  },
+  {
+   "name": "rub_cae_leaflet",
+   "species": "rub_cae",
+   "kind": "simple",
+   "hull": [
+    [
+     0.21875,
+     0.89015
+    ],
+    [
+     0.57812,
+     0.99239
+    ],
+    [
+     0.89062,
+     0.52885
+    ]
+   ],
+   "box_mm": [
+    59.39,
+    43.04
+   ]
+  },
+  {
+   "name": "ros_can_a",
+   "species": "ros_can",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    102.87,
+    50.94
+   ]
+  },
+  {
+   "name": "ros_can_b",
+   "species": "ros_can",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    102.87,
+    50.94
+   ]
+  },
+  {
+   "name": "ros_can_leaflet",
+   "species": "ros_can",
+   "kind": "simple",
+   "hull": [
+    [
+     0.23438,
+     0.88128
+    ],
+    [
+     0.59375,
+     0.99239
+    ],
+    [
+     0.86719,
+     0.63757
+    ]
+   ],
+   "box_mm": [
+    26.04,
+    15.79
+   ]
+  },
+  {
+   "name": "ros_maj_a",
+   "species": "ros_maj",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    90.52,
+    50.47
+   ]
+  },
+  {
+   "name": "ros_maj_b",
+   "species": "ros_maj",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    90.52,
+    50.47
+   ]
+  },
+  {
+   "name": "ros_maj_leaflet",
+   "species": "ros_maj",
+   "kind": "simple",
+   "hull": [
+    [
+     0.21875,
+     0.88141
+    ],
+    [
+     0.6875,
+     1.0
+    ],
+    [
+     0.91406,
+     0.66036
+    ]
+   ],
+   "box_mm": [
+    27.09,
+    14.03
+   ]
+  },
+  {
+   "name": "cra_mon_a",
+   "species": "cra_mon",
+   "kind": "lobed",
+   "hull": null,
+   "box_mm": [
+    59.02,
+    38.04
+   ]
+  },
+  {
+   "name": "cra_mon_b",
+   "species": "cra_mon",
+   "kind": "lobed",
+   "hull": null,
+   "box_mm": [
+    59.02,
+    38.04
+   ]
+  },
+  {
+   "name": "cra_mon_card",
+   "species": "cra_mon",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    127.05,
+    114.99
+   ]
+  },
+  {
+   "name": "sam_nig_a",
+   "species": "sam_nig",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    307.2,
+    177.53
+   ]
+  },
+  {
+   "name": "sam_nig_b",
+   "species": "sam_nig",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    307.2,
+    177.53
+   ]
+  },
+  {
+   "name": "sam_nig_leaflet",
+   "species": "sam_nig",
+   "kind": "simple",
+   "hull": [
+    [
+     0.26562,
+     0.93868
+    ],
+    [
+     0.57812,
+     0.95332
+    ],
+    [
+     0.99219,
+     0.07523
+    ]
+   ],
+   "box_mm": [
+    97.21,
+    42.43
+   ]
+  },
+  {
+   "name": "sam_rac_a",
+   "species": "sam_rac",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    245.25,
+    155.64
+   ]
+  },
+  {
+   "name": "sam_rac_b",
+   "species": "sam_rac",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    245.25,
+    155.64
+   ]
+  },
+  {
+   "name": "sam_rac_leaflet",
+   "species": "sam_rac",
+   "kind": "simple",
+   "hull": [
+    [
+     0.21875,
+     0.90047
+    ],
+    [
+     0.5625,
+     0.98457
+    ],
+    [
+     0.99219,
+     0.06804
+    ]
+   ],
+   "box_mm": [
+    81.02,
+    31.07
+   ]
+  },
+  {
+   "name": "syr_vul_a",
+   "species": "syr_vul",
+   "kind": "simple",
+   "hull": [
+    [
+     0.33594,
+     0.95407
+    ],
+    [
+     0.57031,
+     0.94551
+    ],
+    [
+     0.99219,
+     0.02882
+    ]
+   ],
+   "box_mm": [
+    104.38,
+    64.68
+   ]
+  },
+  {
+   "name": "syr_vul_b",
+   "species": "syr_vul",
+   "kind": "simple",
+   "hull": [
+    [
+     0.34375,
+     0.90379
+    ],
+    [
+     0.52344,
+     0.96114
+    ],
+    [
+     0.6875,
+     0.80098
+    ]
+   ],
+   "box_mm": [
+    104.38,
+    64.68
+   ]
+  },
+  {
+   "name": "phi_cor_a",
+   "species": "phi_cor",
+   "kind": "simple",
+   "hull": [
+    [
+     0.32812,
+     0.93184
+    ],
+    [
+     0.58594,
+     0.95332
+    ],
+    [
+     0.99219,
+     0.05208
+    ]
+   ],
+   "box_mm": [
+    74.97,
+    35.66
+   ]
+  },
+  {
+   "name": "phi_cor_b",
+   "species": "phi_cor",
+   "kind": "simple",
+   "hull": [
+    [
+     0.32031,
+     0.94245
+    ],
+    [
+     0.60156,
+     0.95332
+    ],
+    [
+     0.99219,
+     0.04779
+    ]
+   ],
+   "box_mm": [
+    74.97,
+    35.66
+   ]
+  },
+  {
+   "name": "rib_nig_a",
+   "species": "rib_nig",
+   "kind": "lobed",
+   "hull": null,
+   "box_mm": [
+    97.48,
+    64.88
+   ]
+  },
+  {
+   "name": "rib_nig_b",
+   "species": "rib_nig",
+   "kind": "lobed",
+   "hull": null,
+   "box_mm": [
+    97.48,
+    64.88
+   ]
+  },
+  {
+   "name": "rib_uva_a",
+   "species": "rib_uva",
+   "kind": "lobed",
+   "hull": null,
+   "box_mm": [
+    48.97,
+    40.18
+   ]
+  },
+  {
+   "name": "rib_uva_b",
+   "species": "rib_uva",
+   "kind": "lobed",
+   "hull": null,
+   "box_mm": [
+    48.97,
+    40.18
+   ]
+  },
+  {
+   "name": "amo_fru_a",
+   "species": "amo_fru",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    213.5,
+    66.42
+   ]
+  },
+  {
+   "name": "amo_fru_b",
+   "species": "amo_fru",
+   "kind": "compound",
+   "hull": null,
+   "box_mm": [
+    213.5,
+    66.42
+   ]
+  },
+  {
+   "name": "amo_fru_leaflet",
+   "species": "amo_fru",
+   "kind": "simple",
+   "hull": [
+    [
+     0.19531,
+     0.87322
+    ],
+    [
+     0.71094,
+     1.0
+    ],
+    [
+     0.96094,
+     0.65319
+    ]
+   ],
+   "box_mm": [
+    29.8,
+    12.54
+   ]
+  },
+  {
+   "name": "pru_cer_a",
+   "species": "pru_cer",
+   "kind": "simple",
+   "hull": [
+    [
+     0.03125,
+     0.08502
+    ],
+    [
+     0.49219,
+     0.99239
+    ],
+    [
+     0.84375,
+     0.80749
+    ]
+   ],
+   "box_mm": [
+    69.93,
+    35.88
+   ]
+  },
+  {
+   "name": "pru_cer_b",
+   "species": "pru_cer",
+   "kind": "simple",
+   "hull": [
+    [
+     0.33594,
+     0.91354
+    ],
+    [
+     0.69531,
+     0.97676
+    ],
+    [
+     0.99219,
+     0.04903
+    ]
+   ],
+   "box_mm": [
+    69.93,
+    35.88
+   ]
+  },
+  {
+   "name": "pru_cer_card",
+   "species": "pru_cer",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    96.57,
+    120.1
+   ]
+  },
+  {
+   "name": "cyt_sco_a",
+   "species": "cyt_sco",
+   "kind": "simple",
+   "hull": [
+    [
+     0.39062,
+     0.83857
+    ],
+    [
+     0.61719,
+     0.98457
+    ],
+    [
+     0.97656,
+     0.14288
+    ]
+   ],
+   "box_mm": [
+    17.7,
+    17.3
+   ],
+   "form": "trifoliate"
+  },
+  {
+   "name": "cyt_sco_b",
+   "species": "cyt_sco",
+   "kind": "simple",
+   "hull": [
+    [
+     0.40625,
+     0.87074
+    ],
+    [
+     0.67969,
+     0.99239
+    ],
+    [
+     0.98438,
+     0.13716
+    ]
+   ],
+   "box_mm": [
+    17.7,
+    17.3
+   ],
+   "form": "trifoliate"
+  },
+  {
+   "name": "cyt_sco_leaflet",
+   "species": "cyt_sco",
+   "kind": "simple",
+   "hull": [
+    [
+     0.01758,
+     0.06805
+    ],
+    [
+     0.625,
+     0.99239
+    ],
+    [
+     0.9375,
+     0.88537
+    ]
+   ],
+   "box_mm": [
+    15.27,
+    6.24
+   ]
+  },
+  {
+   "name": "cyt_sco_card",
+   "species": "cyt_sco",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    82.16,
+    24.85
+   ]
+  },
+  {
+   "name": "cha_rut_a",
+   "species": "cha_rut",
+   "kind": "simple",
+   "hull": [
+    [
+     0.35156,
+     0.75355
+    ],
+    [
+     0.66406,
+     1.0
+    ],
+    [
+     0.98438,
+     0.19725
+    ]
+   ],
+   "box_mm": [
+    26.72,
+    22.94
+   ],
+   "form": "trifoliate"
+  },
+  {
+   "name": "cha_rut_b",
+   "species": "cha_rut",
+   "kind": "simple",
+   "hull": [
+    [
+     0.00977,
+     0.02476
+    ],
+    [
+     0.61719,
+     1.0
+    ],
+    [
+     0.89062,
+     0.64608
+    ]
+   ],
+   "box_mm": [
+    26.72,
+    22.94
+   ],
+   "form": "trifoliate"
+  },
+  {
+   "name": "cha_rut_leaflet",
+   "species": "cha_rut",
+   "kind": "simple",
+   "hull": [
+    [
+     0.00977,
+     0.03853
+    ],
+    [
+     0.60156,
+     1.0
+    ],
+    [
+     0.9375,
+     0.87201
+    ]
+   ],
+   "box_mm": [
+    19.07,
+    8.5
+   ]
+  },
+  {
+   "name": "cha_rut_card",
+   "species": "cha_rut",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    84.01,
+    42.69
+   ]
+  },
+  {
+   "name": "hip_rha_a",
+   "species": "hip_rha",
+   "kind": "simple",
+   "hull": [
+    [
+     0.10938,
+     0.88045
+    ],
+    [
+     0.74219,
+     0.92989
+    ],
+    [
+     0.96094,
+     0.30434
+    ]
+   ],
+   "box_mm": [
+    56.72,
+    6.83
+   ]
+  },
+  {
+   "name": "hip_rha_b",
+   "species": "hip_rha",
+   "kind": "simple",
+   "hull": [
+    [
+     0.10938,
+     0.89416
+    ],
+    [
+     0.75,
+     0.96895
+    ],
+    [
+     0.97656,
+     0.41161
+    ]
+   ],
+   "box_mm": [
+    56.72,
+    6.83
+   ]
+  },
+  {
+   "name": "hip_rha_card",
+   "species": "hip_rha",
+   "kind": "card",
+   "hull": null,
+   "box_mm": [
+    94.74,
+    66.9
+   ]
+  },
+  {
+   "name": "jun_com_a",
+   "species": "jun_com",
+   "kind": "needles",
+   "hull": null,
+   "box_mm": [
+    67.62,
+    32.11
+   ]
+  },
+  {
+   "name": "jun_com_b",
+   "species": "jun_com",
+   "kind": "needles",
+   "hull": null,
+   "box_mm": [
+    67.62,
+    32.11
+   ]
+  },
+  {
+   "name": "pin_syl_a",
+   "species": "pin_syl",
+   "kind": "needles",
+   "box_mm": [
+    138.3,
+    113.6
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2312
+   ],
+   "length_cm": 13.38,
+   "width_cm": 10.67,
+   "photo": true
+  },
+  {
+   "name": "pin_syl_b",
+   "species": "pin_syl",
+   "kind": "needles",
+   "box_mm": [
+    130.7,
+    111.1
+   ],
+   "hull": [
+    0.3372,
+    0.0625,
+    0.44,
+    0.125,
+    0.9579,
+    0.9527
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.225
+   ],
+   "length_cm": 12.65,
+   "width_cm": 10.44,
+   "photo": true
+  },
+  {
+   "name": "pic_abi_a",
+   "species": "pic_abi",
+   "kind": "needles",
+   "box_mm": [
+    103.4,
+    50.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2438
+   ],
+   "length_cm": 10.01,
+   "width_cm": 4.72,
+   "photo": true
+  },
+  {
+   "name": "pic_abi_b",
+   "species": "pic_abi",
+   "kind": "needles",
+   "box_mm": [
+    86.5,
+    48.8
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2655
+   ],
+   "length_cm": 8.38,
+   "width_cm": 4.58,
+   "photo": true
+  },
+  {
+   "name": "bet_pen_a",
+   "species": "bet_pen",
+   "kind": "simple",
+   "box_mm": [
+    67.8,
+    40.2
+   ],
+   "hull": [
+    0.4162,
+    0.1875,
+    0.9983,
+    0.6875,
+    0.9258,
+    0.1406
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4163
+   ],
+   "length_cm": 6.56,
+   "width_cm": 3.78,
+   "photo": true
+  },
+  {
+   "name": "bet_pen_b",
+   "species": "bet_pen",
+   "kind": "simple",
+   "box_mm": [
+    65.0,
+    33.0
+   ],
+   "hull": [
+    0.6349,
+    0.2188,
+    0.199,
+    0.2812,
+    0.9441,
+    0.9777
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.44
+   ],
+   "length_cm": 6.29,
+   "width_cm": 3.1,
+   "photo": true
+  },
+  {
+   "name": "bet_pen_c",
+   "species": "bet_pen",
+   "kind": "simple",
+   "box_mm": [
+    92.2,
+    51.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4321
+   ],
+   "length_cm": 8.92,
+   "width_cm": 4.81,
+   "photo": true
+  },
+  {
+   "name": "bet_pen_card",
+   "species": "bet_pen",
+   "kind": "card",
+   "box_mm": [
+    111.3,
+    110.2
+   ],
+   "hull": [
+    0.5581,
+    0.0625,
+    0.5655,
+    0.125,
+    0.9044,
+    0.9986
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4207
+   ],
+   "length_cm": 10.77,
+   "width_cm": 10.35,
+   "photo": true
+  },
+  {
+   "name": "bet_pub_a",
+   "species": "bet_pub",
+   "kind": "simple",
+   "box_mm": [
+    73.6,
+    45.8
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4525
+   ],
+   "length_cm": 7.13,
+   "width_cm": 4.31,
+   "photo": true
+  },
+  {
+   "name": "bet_pub_b",
+   "species": "bet_pub",
+   "kind": "simple",
+   "box_mm": [
+    56.7,
+    35.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4799
+   ],
+   "length_cm": 5.49,
+   "width_cm": 3.31,
+   "photo": true
+  },
+  {
+   "name": "bet_pub_c",
+   "species": "bet_pub",
+   "kind": "simple",
+   "box_mm": [
+    53.0,
+    21.8
+   ],
+   "hull": [
+    0.4552,
+    0.1875,
+    0.2583,
+    0.25,
+    0.9658,
+    0.9636
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4098
+   ],
+   "length_cm": 5.13,
+   "width_cm": 2.05,
+   "photo": true
+  },
+  {
+   "name": "bet_pub_card",
+   "species": "bet_pub",
+   "kind": "card",
+   "box_mm": [
+    99.2,
+    80.8
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4281
+   ],
+   "length_cm": 9.6,
+   "width_cm": 7.59,
+   "photo": true
+  },
+  {
+   "name": "pop_tre_a",
+   "species": "pop_tre",
+   "kind": "simple",
+   "box_mm": [
+    116.4,
+    66.7
+   ],
+   "hull": [
+    0.1778,
+    0.375,
+    0.064,
+    0.4375,
+    0.9426,
+    0.9665
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3377
+   ],
+   "length_cm": 11.27,
+   "width_cm": 6.27,
+   "photo": true
+  },
+  {
+   "name": "pop_tre_b",
+   "species": "pop_tre",
+   "kind": "simple",
+   "box_mm": [
+    116.7,
+    69.2
+   ],
+   "hull": [
+    0.2304,
+    0.375,
+    0.097,
+    0.4375,
+    0.9686,
+    0.938
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3455
+   ],
+   "length_cm": 11.3,
+   "width_cm": 6.5,
+   "photo": true
+  },
+  {
+   "name": "pop_tre_c",
+   "species": "pop_tre",
+   "kind": "simple",
+   "box_mm": [
+    65.1,
+    34.3
+   ],
+   "hull": [
+    0.2263,
+    0.375,
+    0.3337,
+    0.4375,
+    0.9956,
+    0.9117
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3502
+   ],
+   "length_cm": 6.3,
+   "width_cm": 3.22,
+   "photo": true
+  },
+  {
+   "name": "pop_tre_d",
+   "species": "pop_tre",
+   "kind": "simple",
+   "box_mm": [
+    87.0,
+    57.0
+   ],
+   "hull": [
+    0.5233,
+    0.2812,
+    0.2087,
+    0.3438,
+    0.96,
+    0.9425
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3519
+   ],
+   "length_cm": 8.42,
+   "width_cm": 5.36,
+   "photo": true
+  },
+  {
+   "name": "pop_tre_card",
+   "species": "pop_tre",
+   "kind": "card",
+   "box_mm": [
+    85.6,
+    131.0
+   ],
+   "hull": [
+    0.109,
+    0.125,
+    0.9863,
+    0.9375,
+    0.9242,
+    0.4375
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3344
+   ],
+   "length_cm": 8.29,
+   "width_cm": 12.32,
+   "photo": true
+  },
+  {
+   "name": "que_rob_a",
+   "species": "que_rob",
+   "kind": "simple",
+   "box_mm": [
+    116.9,
+    72.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.403
+   ],
+   "length_cm": 11.32,
+   "width_cm": 6.84,
+   "photo": true
+  },
+  {
+   "name": "que_rob_b",
+   "species": "que_rob",
+   "kind": "simple",
+   "box_mm": [
+    123.1,
+    59.6
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4234
+   ],
+   "length_cm": 11.91,
+   "width_cm": 5.61,
+   "photo": true
+  },
+  {
+   "name": "que_rob_c",
+   "species": "que_rob",
+   "kind": "simple",
+   "box_mm": [
+    78.0,
+    39.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4138
+   ],
+   "length_cm": 7.55,
+   "width_cm": 3.68,
+   "photo": true
+  },
+  {
+   "name": "que_rob_d",
+   "species": "que_rob",
+   "kind": "simple",
+   "box_mm": [
+    118.4,
+    69.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4029
+   ],
+   "length_cm": 11.46,
+   "width_cm": 6.5,
+   "photo": true
+  },
+  {
+   "name": "que_rob_card",
+   "species": "que_rob",
+   "kind": "card",
+   "box_mm": [
+    103.0,
+    183.5
+   ],
+   "hull": [
+    0.3703,
+    0.1875,
+    0.422,
+    0.25,
+    0.981,
+    0.9332
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4632
+   ],
+   "length_cm": 9.97,
+   "width_cm": 17.25,
+   "photo": true
+  },
+  {
+   "name": "car_bet_a",
+   "species": "car_bet",
+   "kind": "simple",
+   "box_mm": [
+    91.9,
+    53.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5686
+   ],
+   "length_cm": 8.89,
+   "width_cm": 4.99,
+   "photo": true
+  },
+  {
+   "name": "car_bet_b",
+   "species": "car_bet",
+   "kind": "simple",
+   "box_mm": [
+    91.3,
+    47.1
+   ],
+   "hull": [
+    0.3134,
+    0.125,
+    0.3105,
+    0.1875,
+    0.9423,
+    0.9843
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5205
+   ],
+   "length_cm": 8.84,
+   "width_cm": 4.43,
+   "photo": true
+  },
+  {
+   "name": "car_bet_c",
+   "species": "car_bet",
+   "kind": "simple",
+   "box_mm": [
+    84.8,
+    45.4
+   ],
+   "hull": [
+    0.45,
+    0.0938,
+    0.2445,
+    0.1562,
+    0.9605,
+    0.9706
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5381
+   ],
+   "length_cm": 8.21,
+   "width_cm": 4.27,
+   "photo": true
+  },
+  {
+   "name": "car_bet_d",
+   "species": "car_bet",
+   "kind": "simple",
+   "box_mm": [
+    107.8,
+    64.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5591
+   ],
+   "length_cm": 10.44,
+   "width_cm": 6.04,
+   "photo": true
+  },
+  {
+   "name": "car_bet_card",
+   "species": "car_bet",
+   "kind": "card",
+   "box_mm": [
+    163.4,
+    96.3
+   ],
+   "hull": [
+    0.1563,
+    0.0625,
+    0.9875,
+    0.875,
+    0.9132,
+    0.6445
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.515
+   ],
+   "length_cm": 15.82,
+   "width_cm": 9.05,
+   "photo": true
+  },
+  {
+   "name": "ace_pla_a",
+   "species": "ace_pla",
+   "kind": "simple",
+   "box_mm": [
+    133.0,
+    141.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.473
+   ],
+   "length_cm": 12.87,
+   "width_cm": 13.27,
+   "photo": true
+  },
+  {
+   "name": "ace_pla_b",
+   "species": "ace_pla",
+   "kind": "simple",
+   "box_mm": [
+    149.1,
+    169.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.431
+   ],
+   "length_cm": 14.44,
+   "width_cm": 15.89,
+   "photo": true
+  },
+  {
+   "name": "ace_pla_c",
+   "species": "ace_pla",
+   "kind": "simple",
+   "box_mm": [
+    95.3,
+    120.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4039
+   ],
+   "length_cm": 9.23,
+   "width_cm": 11.31,
+   "photo": true
+  },
+  {
+   "name": "ace_pla_card",
+   "species": "ace_pla",
+   "kind": "card",
+   "box_mm": [
+    164.5,
+    206.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4322
+   ],
+   "length_cm": 15.93,
+   "width_cm": 19.43,
+   "photo": true
+  },
+  {
+   "name": "til_cor_a",
+   "species": "til_cor",
+   "kind": "simple",
+   "box_mm": [
+    88.2,
+    60.5
+   ],
+   "hull": [
+    0.074,
+    0.1562,
+    0.9842,
+    0.625,
+    0.9582,
+    0.1105
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4779
+   ],
+   "length_cm": 8.54,
+   "width_cm": 5.69,
+   "photo": true
+  },
+  {
+   "name": "til_cor_b",
+   "species": "til_cor",
+   "kind": "simple",
+   "box_mm": [
+    76.1,
+    56.1
+   ],
+   "hull": [
+    0.3215,
+    0.0625,
+    0.245,
+    0.125,
+    0.9663,
+    0.9373
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4526
+   ],
+   "length_cm": 7.36,
+   "width_cm": 5.28,
+   "photo": true
+  },
+  {
+   "name": "til_cor_c",
+   "species": "til_cor",
+   "kind": "simple",
+   "box_mm": [
+    49.2,
+    42.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5509
+   ],
+   "length_cm": 4.76,
+   "width_cm": 3.95,
+   "photo": true
+  },
+  {
+   "name": "til_cor_card",
+   "species": "til_cor",
+   "kind": "card",
+   "box_mm": [
+    161.2,
+    83.5
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.426
+   ],
+   "length_cm": 15.6,
+   "width_cm": 7.85,
+   "photo": true
+  },
+  {
+   "name": "fra_exc_a",
+   "species": "fra_exc",
+   "kind": "simple",
+   "box_mm": [
+    332.1,
+    160.2
+   ],
+   "hull": [
+    0.155,
+    0.0625,
+    0.1577,
+    0.125,
+    0.9708,
+    0.9525
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.1938
+   ],
+   "length_cm": 32.15,
+   "width_cm": 15.06,
+   "photo": true
+  },
+  {
+   "name": "fra_exc_b",
+   "species": "fra_exc",
+   "kind": "simple",
+   "box_mm": [
+    330.6,
+    161.1
+   ],
+   "hull": [
+    0.0934,
+    0.1562,
+    0.9912,
+    0.7812,
+    0.9525,
+    0.1406
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.1619
+   ],
+   "length_cm": 32.0,
+   "width_cm": 15.15,
+   "photo": true
+  },
+  {
+   "name": "ulm_lae_a",
+   "species": "ulm_lae",
+   "kind": "simple",
+   "box_mm": [
+    100.9,
+    55.4
+   ],
+   "hull": [
+    0.1589,
+    0.0625,
+    0.9997,
+    0.9375,
+    0.9229,
+    0.082
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5406
+   ],
+   "length_cm": 9.77,
+   "width_cm": 5.2,
+   "photo": true
+  },
+  {
+   "name": "ulm_lae_b",
+   "species": "ulm_lae",
+   "kind": "simple",
+   "box_mm": [
+    123.8,
+    71.4
+   ],
+   "hull": [
+    0.3846,
+    0.0938,
+    0.499,
+    0.1562,
+    0.9474,
+    0.9581
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5277
+   ],
+   "length_cm": 11.98,
+   "width_cm": 6.71,
+   "photo": true
+  },
+  {
+   "name": "ulm_lae_c",
+   "species": "ulm_lae",
+   "kind": "simple",
+   "box_mm": [
+    69.7,
+    42.1
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5924
+   ],
+   "length_cm": 6.75,
+   "width_cm": 3.96,
+   "photo": true
+  },
+  {
+   "name": "ulm_lae_card",
+   "species": "ulm_lae",
+   "kind": "card",
+   "box_mm": [
+    167.6,
+    196.5
+   ],
+   "hull": [
+    0.0775,
+    0.0625,
+    0.7396,
+    0.1562,
+    0.9514,
+    0.9456
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4583
+   ],
+   "length_cm": 16.22,
+   "width_cm": 18.47,
+   "photo": true
+  },
+  {
+   "name": "ulm_min_a",
+   "species": "ulm_min",
+   "kind": "simple",
+   "box_mm": [
+    85.8,
+    46.5
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5631
+   ],
+   "length_cm": 8.31,
+   "width_cm": 4.37,
+   "photo": true
+  },
+  {
+   "name": "ulm_min_b",
+   "species": "ulm_min",
+   "kind": "simple",
+   "box_mm": [
+    65.1,
+    39.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5924
+   ],
+   "length_cm": 6.3,
+   "width_cm": 3.69,
+   "photo": true
+  },
+  {
+   "name": "ulm_min_c",
+   "species": "ulm_min",
+   "kind": "simple",
+   "box_mm": [
+    44.0,
+    25.4
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5807
+   ],
+   "length_cm": 4.26,
+   "width_cm": 2.38,
+   "photo": true
+  },
+  {
+   "name": "ulm_min_card",
+   "species": "ulm_min",
+   "kind": "card",
+   "box_mm": [
+    114.7,
+    87.5
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.508
+   ],
+   "length_cm": 11.1,
+   "width_cm": 8.22,
+   "photo": true
+  },
+  {
+   "name": "sor_auc_a",
+   "species": "sor_auc",
+   "kind": "simple",
+   "box_mm": [
+    198.6,
+    88.1
+   ],
+   "hull": [
+    0.1601,
+    0.125,
+    0.9925,
+    0.8125,
+    0.9473,
+    0.1149
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4352
+   ],
+   "length_cm": 19.23,
+   "width_cm": 8.28,
+   "photo": true
+  },
+  {
+   "name": "sor_auc_b",
+   "species": "sor_auc",
+   "kind": "simple",
+   "box_mm": [
+    196.3,
+    88.3
+   ],
+   "hull": [
+    0.1898,
+    0.0625,
+    0.1611,
+    0.125,
+    0.9473,
+    0.9448
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.484
+   ],
+   "length_cm": 19.0,
+   "width_cm": 8.3,
+   "photo": true
+  },
+  {
+   "name": "aln_glu_a",
+   "species": "aln_glu",
+   "kind": "simple",
+   "box_mm": [
+    106.0,
+    90.0
+   ],
+   "hull": [
+    0.1908,
+    0.1875,
+    0.3068,
+    0.25,
+    0.9593,
+    0.9488
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5077
+   ],
+   "length_cm": 10.27,
+   "width_cm": 8.46,
+   "photo": true
+  },
+  {
+   "name": "aln_glu_b",
+   "species": "aln_glu",
+   "kind": "simple",
+   "box_mm": [
+    103.5,
+    83.4
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5738
+   ],
+   "length_cm": 10.02,
+   "width_cm": 7.84,
+   "photo": true
+  },
+  {
+   "name": "aln_glu_c",
+   "species": "aln_glu",
+   "kind": "simple",
+   "box_mm": [
+    66.8,
+    55.1
+   ],
+   "hull": [
+    0.2879,
+    0.1562,
+    0.3098,
+    0.2188,
+    0.9142,
+    0.986
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5547
+   ],
+   "length_cm": 6.47,
+   "width_cm": 5.18,
+   "photo": true
+  },
+  {
+   "name": "aln_glu_d",
+   "species": "aln_glu",
+   "kind": "simple",
+   "box_mm": [
+    67.1,
+    57.1
+   ],
+   "hull": [
+    0.2761,
+    0.125,
+    0.3172,
+    0.1875,
+    0.9715,
+    0.9421
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.555
+   ],
+   "length_cm": 6.5,
+   "width_cm": 5.36,
+   "photo": true
+  },
+  {
+   "name": "aln_glu_card",
+   "species": "aln_glu",
+   "kind": "card",
+   "box_mm": [
+    117.3,
+    167.6
+   ],
+   "hull": [
+    0.4999,
+    0.0625,
+    0.4922,
+    0.125,
+    0.9366,
+    0.9561
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5599
+   ],
+   "length_cm": 11.36,
+   "width_cm": 15.75,
+   "photo": true
+  },
+  {
+   "name": "sal_alb_a",
+   "species": "sal_alb",
+   "kind": "simple",
+   "box_mm": [
+    125.8,
+    30.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4738
+   ],
+   "length_cm": 12.18,
+   "width_cm": 2.82,
+   "photo": true
+  },
+  {
+   "name": "sal_alb_b",
+   "species": "sal_alb",
+   "kind": "simple",
+   "box_mm": [
+    84.8,
+    21.4
+   ],
+   "hull": [
+    0.5621,
+    0.0625,
+    0.9231,
+    0.1875,
+    0.9968,
+    0.8584
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4944
+   ],
+   "length_cm": 8.21,
+   "width_cm": 2.01,
+   "photo": true
+  },
+  {
+   "name": "sal_alb_c",
+   "species": "sal_alb",
+   "kind": "simple",
+   "box_mm": [
+    95.1,
+    28.0
+   ],
+   "hull": [
+    0.4662,
+    0.0625,
+    0.5357,
+    0.125,
+    0.9622,
+    0.9514
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4788
+   ],
+   "length_cm": 9.2,
+   "width_cm": 2.63,
+   "photo": true
+  },
+  {
+   "name": "sal_alb_card",
+   "species": "sal_alb",
+   "kind": "card",
+   "box_mm": [
+    134.1,
+    144.0
+   ],
+   "hull": [
+    0.0816,
+    0.0938,
+    0.9331,
+    0.6562,
+    0.936,
+    0.9908
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3386
+   ],
+   "length_cm": 12.98,
+   "width_cm": 13.53,
+   "photo": true
+  },
+  {
+   "name": "sal_fra_a",
+   "species": "sal_fra",
+   "kind": "simple",
+   "box_mm": [
+    132.7,
+    37.4
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5645
+   ],
+   "length_cm": 12.84,
+   "width_cm": 3.51,
+   "photo": true
+  },
+  {
+   "name": "sal_fra_b",
+   "species": "sal_fra",
+   "kind": "simple",
+   "box_mm": [
+    123.6,
+    35.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5529
+   ],
+   "length_cm": 11.96,
+   "width_cm": 3.29,
+   "photo": true
+  },
+  {
+   "name": "sal_fra_card",
+   "species": "sal_fra",
+   "kind": "card",
+   "box_mm": [
+    155.6,
+    197.3
+   ],
+   "hull": [
+    0.1945,
+    0.125,
+    0.9951,
+    0.5312,
+    0.9387,
+    0.9897
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3788
+   ],
+   "length_cm": 15.06,
+   "width_cm": 18.54,
+   "photo": true
+  },
+  {
+   "name": "pop_nig_a",
+   "species": "pop_nig",
+   "kind": "simple",
+   "box_mm": [
+    120.5,
+    79.3
+   ],
+   "hull": [
+    0.1091,
+    0.25,
+    0.9909,
+    0.5938,
+    0.9442,
+    0.1172
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4293
+   ],
+   "length_cm": 11.66,
+   "width_cm": 7.45,
+   "photo": true
+  },
+  {
+   "name": "pop_nig_b",
+   "species": "pop_nig",
+   "kind": "simple",
+   "box_mm": [
+    113.1,
+    64.0
+   ],
+   "hull": [
+    0.1053,
+    0.3438,
+    0.2725,
+    0.4062,
+    0.9688,
+    0.9031
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3049
+   ],
+   "length_cm": 10.95,
+   "width_cm": 6.01,
+   "photo": true
+  },
+  {
+   "name": "pop_nig_c",
+   "species": "pop_nig",
+   "kind": "simple",
+   "box_mm": [
+    98.8,
+    40.0
+   ],
+   "hull": [
+    0.2809,
+    0.375,
+    0.4506,
+    0.4375,
+    0.9395,
+    0.9963
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2896
+   ],
+   "length_cm": 9.56,
+   "width_cm": 3.76,
+   "photo": true
+  },
+  {
+   "name": "pop_nig_d",
+   "species": "pop_nig",
+   "kind": "simple",
+   "box_mm": [
+    115.5,
+    68.6
+   ],
+   "hull": [
+    0.2613,
+    0.3125,
+    0.2749,
+    0.375,
+    0.984,
+    0.861
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3656
+   ],
+   "length_cm": 11.18,
+   "width_cm": 6.44,
+   "photo": true
+  },
+  {
+   "name": "pop_nig_card",
+   "species": "pop_nig",
+   "kind": "card",
+   "box_mm": [
+    98.2,
+    159.5
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4626
+   ],
+   "length_cm": 9.51,
+   "width_cm": 14.99,
+   "photo": true
+  },
+  {
+   "name": "pop_alb_a",
+   "species": "pop_alb",
+   "kind": "simple",
+   "box_mm": [
+    163.5,
+    92.2
+   ],
+   "hull": [
+    0.5143,
+    0.3125,
+    0.1888,
+    0.375,
+    0.9727,
+    0.931
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3836
+   ],
+   "length_cm": 15.82,
+   "width_cm": 8.66,
+   "photo": true
+  },
+  {
+   "name": "pop_alb_b",
+   "species": "pop_alb",
+   "kind": "simple",
+   "box_mm": [
+    149.5,
+    99.1
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2821
+   ],
+   "length_cm": 14.47,
+   "width_cm": 9.31,
+   "photo": true
+  },
+  {
+   "name": "pop_alb_c",
+   "species": "pop_alb",
+   "kind": "simple",
+   "box_mm": [
+    100.0,
+    54.6
+   ],
+   "hull": [
+    0.6458,
+    0.25,
+    0.1249,
+    0.3125,
+    0.9424,
+    0.9867
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4026
+   ],
+   "length_cm": 9.68,
+   "width_cm": 5.13,
+   "photo": true
+  },
+  {
+   "name": "pop_alb_d",
+   "species": "pop_alb",
+   "kind": "simple",
+   "box_mm": [
+    74.4,
+    46.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4217
+   ],
+   "length_cm": 7.21,
+   "width_cm": 4.35,
+   "photo": true
+  },
+  {
+   "name": "pop_alb_card",
+   "species": "pop_alb",
+   "kind": "card",
+   "box_mm": [
+    159.2,
+    222.6
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3566
+   ],
+   "length_cm": 15.41,
+   "width_cm": 20.92,
+   "photo": true
+  },
+  {
+   "name": "pop_can_a",
+   "species": "pop_can",
+   "kind": "simple",
+   "box_mm": [
+    102.7,
+    126.7
+   ],
+   "hull": [
+    0.9755,
+    0.4375,
+    0.9975,
+    0.9375,
+    0.0559,
+    0.03
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4975
+   ],
+   "length_cm": 9.94,
+   "width_cm": 11.91,
+   "photo": true
+  },
+  {
+   "name": "pop_can_b",
+   "species": "pop_can",
+   "kind": "simple",
+   "box_mm": [
+    114.5,
+    75.4
+   ],
+   "hull": [
+    0.1091,
+    0.25,
+    0.9909,
+    0.5938,
+    0.9442,
+    0.1172
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4293
+   ],
+   "length_cm": 11.08,
+   "width_cm": 7.08,
+   "photo": true
+  },
+  {
+   "name": "pop_can_card",
+   "species": "pop_can",
+   "kind": "card",
+   "box_mm": [
+    131.5,
+    155.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4665
+   ],
+   "length_cm": 12.73,
+   "width_cm": 14.64,
+   "photo": true
+  },
+  {
+   "name": "rob_pse_a",
+   "species": "rob_pse",
+   "kind": "simple",
+   "box_mm": [
+    247.6,
+    82.0
+   ],
+   "hull": [
+    0.0777,
+    0.0938,
+    0.9818,
+    0.8438,
+    0.9431,
+    0.0742
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3313
+   ],
+   "length_cm": 23.97,
+   "width_cm": 7.71,
+   "photo": true
+  },
+  {
+   "name": "rob_pse_b",
+   "species": "rob_pse",
+   "kind": "simple",
+   "box_mm": [
+    243.1,
+    81.1
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2852
+   ],
+   "length_cm": 23.53,
+   "width_cm": 7.63,
+   "photo": true
+  },
+  {
+   "name": "ace_neg_leaflet",
+   "species": "ace_neg",
+   "kind": "simple",
+   "box_mm": [
+    101.4,
+    46.5
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4255
+   ],
+   "length_cm": 9.82,
+   "width_cm": 4.37,
+   "photo": true
+  },
+  {
+   "name": "ace_neg_leaflet_b",
+   "species": "ace_neg",
+   "kind": "simple",
+   "box_mm": [
+    88.3,
+    37.8
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4975
+   ],
+   "length_cm": 8.55,
+   "width_cm": 3.55,
+   "photo": true
+  },
+  {
+   "name": "ace_neg_leaflet_c",
+   "species": "ace_neg",
+   "kind": "simple",
+   "box_mm": [
+    77.6,
+    27.4
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.557
+   ],
+   "length_cm": 7.51,
+   "width_cm": 2.58,
+   "photo": true
+  },
+  {
+   "name": "ace_neg_a",
+   "species": "ace_neg",
+   "kind": "card",
+   "box_mm": [
+    265.8,
+    154.1
+   ],
+   "hull": [
+    0.0779,
+    0.2188,
+    0.9797,
+    0.7188,
+    0.9487,
+    0.0508
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.197
+   ],
+   "length_cm": 25.73,
+   "width_cm": 14.48,
+   "photo": true
+  },
+  {
+   "name": "ace_pse_a",
+   "species": "ace_pse",
+   "kind": "simple",
+   "box_mm": [
+    176.7,
+    127.2
+   ],
+   "hull": [
+    0.3007,
+    0.3125,
+    0.0891,
+    0.375,
+    0.9483,
+    0.9724
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.34
+   ],
+   "length_cm": 17.11,
+   "width_cm": 11.96,
+   "photo": true
+  },
+  {
+   "name": "ace_pse_b",
+   "species": "ace_pse",
+   "kind": "simple",
+   "box_mm": [
+    134.1,
+    136.0
+   ],
+   "hull": [
+    0.4464,
+    0.0938,
+    0.2952,
+    0.1562,
+    0.9465,
+    0.9571
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4042
+   ],
+   "length_cm": 12.98,
+   "width_cm": 12.78,
+   "photo": true
+  },
+  {
+   "name": "ace_pse_c",
+   "species": "ace_pse",
+   "kind": "simple",
+   "box_mm": [
+    158.8,
+    128.4
+   ],
+   "hull": [
+    0.2958,
+    0.1875,
+    0.146,
+    0.25,
+    0.9208,
+    0.9769
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.367
+   ],
+   "length_cm": 15.37,
+   "width_cm": 12.07,
+   "photo": true
+  },
+  {
+   "name": "ace_pse_card",
+   "species": "ace_pse",
+   "kind": "card",
+   "box_mm": [
+    188.2,
+    316.9
+   ],
+   "hull": [
+    0.5014,
+    0.0938,
+    0.6262,
+    0.1562,
+    0.9424,
+    0.9699
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4079
+   ],
+   "length_cm": 18.21,
+   "width_cm": 29.79,
+   "photo": true
+  },
+  {
+   "name": "aes_hip_leaflet",
+   "species": "aes_hip",
+   "kind": "simple",
+   "box_mm": [
+    190.1,
+    95.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4591
+   ],
+   "length_cm": 18.4,
+   "width_cm": 8.96,
+   "photo": true
+  },
+  {
+   "name": "aes_hip_leaflet_b",
+   "species": "aes_hip",
+   "kind": "simple",
+   "box_mm": [
+    162.3,
+    81.2
+   ],
+   "hull": [
+    0.7212,
+    0.2188,
+    0.7893,
+    0.2812,
+    0.9861,
+    0.9375
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4548
+   ],
+   "length_cm": 15.71,
+   "width_cm": 7.63,
+   "photo": true
+  },
+  {
+   "name": "aes_hip_a",
+   "species": "aes_hip",
+   "kind": "card",
+   "box_mm": [
+    303.9,
+    199.1
+   ],
+   "hull": [
+    0.1521,
+    0.3438,
+    0.9843,
+    0.8125,
+    0.9182,
+    0.25
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3723
+   ],
+   "length_cm": 29.42,
+   "width_cm": 18.71,
+   "photo": true
+  },
+  {
+   "name": "que_rub_a",
+   "species": "que_rub",
+   "kind": "simple",
+   "box_mm": [
+    252.0,
+    160.9
+   ],
+   "hull": [
+    0.1865,
+    0.1875,
+    0.9798,
+    0.7812,
+    0.9457,
+    0.0898
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3651
+   ],
+   "length_cm": 24.39,
+   "width_cm": 15.12,
+   "photo": true
+  },
+  {
+   "name": "que_rub_b",
+   "species": "que_rub",
+   "kind": "simple",
+   "box_mm": [
+    233.7,
+    144.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3492
+   ],
+   "length_cm": 22.62,
+   "width_cm": 13.6,
+   "photo": true
+  },
+  {
+   "name": "que_rub_c",
+   "species": "que_rub",
+   "kind": "simple",
+   "box_mm": [
+    157.9,
+    101.1
+   ],
+   "hull": [
+    0.4789,
+    0.1562,
+    0.5535,
+    0.2188,
+    0.9559,
+    0.9478
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3588
+   ],
+   "length_cm": 15.28,
+   "width_cm": 9.5,
+   "photo": true
+  },
+  {
+   "name": "que_rub_card",
+   "species": "que_rub",
+   "kind": "card",
+   "box_mm": [
+    194.2,
+    282.2
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4115
+   ],
+   "length_cm": 18.8,
+   "width_cm": 26.53,
+   "photo": true
+  },
+  {
+   "name": "fra_pen_a",
+   "species": "fra_pen",
+   "kind": "simple",
+   "box_mm": [
+    291.4,
+    187.7
+   ],
+   "hull": [
+    0.1476,
+    0.0938,
+    0.1309,
+    0.1562,
+    0.9667,
+    0.9522
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.1668
+   ],
+   "length_cm": 28.2,
+   "width_cm": 17.65,
+   "photo": true
+  },
+  {
+   "name": "fra_pen_b",
+   "species": "fra_pen",
+   "kind": "simple",
+   "box_mm": [
+    289.5,
+    171.1
+   ],
+   "hull": [
+    0.0662,
+    0.1562,
+    0.9872,
+    0.8125,
+    0.9562,
+    0.0391
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.2251
+   ],
+   "length_cm": 28.03,
+   "width_cm": 16.08,
+   "photo": true
+  },
+  {
+   "name": "mal_dom_a",
+   "species": "mal_dom",
+   "kind": "simple",
+   "box_mm": [
+    103.5,
+    41.0
+   ],
+   "hull": [
+    0.3683,
+    0.2812,
+    0.7131,
+    0.3438,
+    0.9497,
+    0.9721
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4831
+   ],
+   "length_cm": 10.02,
+   "width_cm": 3.85,
+   "photo": true
+  },
+  {
+   "name": "mal_dom_b",
+   "species": "mal_dom",
+   "kind": "simple",
+   "box_mm": [
+    94.0,
+    37.8
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4704
+   ],
+   "length_cm": 9.1,
+   "width_cm": 3.55,
+   "photo": true
+  },
+  {
+   "name": "mal_dom_c",
+   "species": "mal_dom",
+   "kind": "simple",
+   "box_mm": [
+    69.5,
+    36.3
+   ],
+   "hull": [
+    0.1365,
+    0.1875,
+    0.2092,
+    0.25,
+    0.9435,
+    0.9763
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5028
+   ],
+   "length_cm": 6.73,
+   "width_cm": 3.41,
+   "photo": true
+  },
+  {
+   "name": "mal_dom_d",
+   "species": "mal_dom",
+   "kind": "simple",
+   "box_mm": [
+    94.7,
+    51.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5213
+   ],
+   "length_cm": 9.17,
+   "width_cm": 4.86,
+   "photo": true
+  },
+  {
+   "name": "mal_dom_card",
+   "species": "mal_dom",
+   "kind": "card",
+   "box_mm": [
+    101.1,
+    123.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4384
+   ],
+   "length_cm": 9.78,
+   "width_cm": 11.59,
+   "photo": true
+  },
+  {
+   "name": "pyr_com_a",
+   "species": "pyr_com",
+   "kind": "simple",
+   "box_mm": [
+    94.4,
+    43.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3765
+   ],
+   "length_cm": 9.14,
+   "width_cm": 4.07,
+   "photo": true
+  },
+  {
+   "name": "pyr_com_b",
+   "species": "pyr_com",
+   "kind": "simple",
+   "box_mm": [
+    91.3,
+    36.1
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.457
+   ],
+   "length_cm": 8.83,
+   "width_cm": 3.4,
+   "photo": true
+  },
+  {
+   "name": "pyr_com_c",
+   "species": "pyr_com",
+   "kind": "simple",
+   "box_mm": [
+    85.3,
+    54.3
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.387
+   ],
+   "length_cm": 8.26,
+   "width_cm": 5.11,
+   "photo": true
+  },
+  {
+   "name": "pyr_com_card",
+   "species": "pyr_com",
+   "kind": "card",
+   "box_mm": [
+    101.7,
+    154.2
+   ],
+   "hull": [
+    0.109,
+    0.125,
+    0.8392,
+    0.375,
+    0.9538,
+    0.9501
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.3137
+   ],
+   "length_cm": 9.84,
+   "width_cm": 14.5,
+   "photo": true
+  },
+  {
+   "name": "pru_dom_a",
+   "species": "pru_dom",
+   "kind": "simple",
+   "box_mm": [
+    93.1,
+    38.1
+   ],
+   "hull": [
+    0.6889,
+    0.125,
+    0.7222,
+    0.1875,
+    0.942,
+    0.979
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5246
+   ],
+   "length_cm": 9.01,
+   "width_cm": 3.58,
+   "photo": true
+  },
+  {
+   "name": "pru_dom_b",
+   "species": "pru_dom",
+   "kind": "simple",
+   "box_mm": [
+    84.7,
+    40.0
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.6759
+   ],
+   "length_cm": 8.2,
+   "width_cm": 3.76,
+   "photo": true
+  },
+  {
+   "name": "pru_dom_c",
+   "species": "pru_dom",
+   "kind": "simple",
+   "box_mm": [
+    71.3,
+    25.2
+   ],
+   "hull": [
+    0.6678,
+    0.125,
+    0.9407,
+    0.375,
+    0.8791,
+    0.9852
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4778
+   ],
+   "length_cm": 6.9,
+   "width_cm": 2.37,
+   "photo": true
+  },
+  {
+   "name": "pru_dom_card",
+   "species": "pru_dom",
+   "kind": "card",
+   "box_mm": [
+    90.6,
+    131.6
+   ],
+   "hull": [
+    0.5581,
+    0.0625,
+    0.5538,
+    0.125,
+    0.9519,
+    0.9484
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4764
+   ],
+   "length_cm": 8.77,
+   "width_cm": 12.37,
+   "photo": true
+  },
+  {
+   "name": "jug_reg_leaflet",
+   "species": "jug_reg",
+   "kind": "simple",
+   "box_mm": [
+    146.0,
+    59.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.6246
+   ],
+   "length_cm": 14.13,
+   "width_cm": 5.61,
+   "photo": true
+  },
+  {
+   "name": "jug_reg_leaflet_b",
+   "species": "jug_reg",
+   "kind": "simple",
+   "box_mm": [
+    105.8,
+    50.9
+   ],
+   "hull": [
+    0.3617,
+    0.0625,
+    0.8902,
+    0.1562,
+    0.982,
+    0.9105
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.6483
+   ],
+   "length_cm": 10.24,
+   "width_cm": 4.78,
+   "photo": true
+  },
+  {
+   "name": "jug_reg_leaflet_c",
+   "species": "jug_reg",
+   "kind": "simple",
+   "box_mm": [
+    98.8,
+    46.7
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.5952
+   ],
+   "length_cm": 9.57,
+   "width_cm": 4.39,
+   "photo": true
+  },
+  {
+   "name": "jug_reg_a",
+   "species": "jug_reg",
+   "kind": "card",
+   "box_mm": [
+    399.2,
+    202.9
+   ],
+   "hull": [
+    0.2132,
+    0.0625,
+    0.2232,
+    0.125,
+    0.9421,
+    0.9594
+   ],
+   "fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.271
+   ],
+   "length_cm": 38.64,
+   "width_cm": 19.08,
+   "photo": true
+  }
+ ],
+ "species": {
+  "sal_cin": {
+   "a": 0,
+   "b": 1,
+   "card": 2,
+   "leaflet": -1
+  },
+  "sal_aur": {
+   "a": 3,
+   "b": 4,
+   "card": 5,
+   "leaflet": -1
+  },
+  "sal_pen": {
+   "a": 6,
+   "b": 7,
+   "card": 8,
+   "leaflet": -1
+  },
+  "sal_cap": {
+   "a": 9,
+   "b": 10,
+   "card": 11,
+   "leaflet": -1
+  },
+  "sal_acu": {
+   "a": 12,
+   "b": 13,
+   "card": 14,
+   "leaflet": -1
+  },
+  "sal_tri": {
+   "a": 15,
+   "b": 16,
+   "card": 17,
+   "leaflet": -1
+  },
+  "sal_vim": {
+   "a": 18,
+   "b": 19,
+   "card": 20,
+   "leaflet": -1
+  },
+  "sal_ros": {
+   "a": 21,
+   "b": 22,
+   "card": 23,
+   "leaflet": -1
+  },
+  "fra_aln": {
+   "a": 24,
+   "b": 25,
+   "card": 26,
+   "leaflet": -1
+  },
+  "cor_ave": {
+   "a": 27,
+   "b": 28,
+   "card": -1,
+   "leaflet": -1
+  },
+  "euo_eur": {
+   "a": 29,
+   "b": 30,
+   "card": 31,
+   "leaflet": -1
+  },
+  "euo_ver": {
+   "a": 32,
+   "b": 33,
+   "card": 34,
+   "leaflet": -1
+  },
+  "vib_opu": {
+   "a": 35,
+   "b": 36,
+   "card": -1,
+   "leaflet": -1
+  },
+  "lon_xyl": {
+   "a": 37,
+   "b": 38,
+   "card": 39,
+   "leaflet": -1
+  },
+  "pad_avi": {
+   "a": 40,
+   "b": 41,
+   "card": 42,
+   "leaflet": -1
+  },
+  "ame_spi": {
+   "a": 43,
+   "b": 44,
+   "card": 45,
+   "leaflet": -1
+  },
+  "rub_ida": {
+   "a": 46,
+   "b": 47,
+   "card": -1,
+   "leaflet": 48
+  },
+  "rub_cae": {
+   "a": 49,
+   "b": 50,
+   "card": -1,
+   "leaflet": 51
+  },
+  "ros_can": {
+   "a": 52,
+   "b": 53,
+   "card": -1,
+   "leaflet": 54
+  },
+  "ros_maj": {
+   "a": 55,
+   "b": 56,
+   "card": -1,
+   "leaflet": 57
+  },
+  "cra_mon": {
+   "a": 58,
+   "b": 59,
+   "card": 60,
+   "leaflet": -1
+  },
+  "sam_nig": {
+   "a": 61,
+   "b": 62,
+   "card": -1,
+   "leaflet": 63
+  },
+  "sam_rac": {
+   "a": 64,
+   "b": 65,
+   "card": -1,
+   "leaflet": 66
+  },
+  "syr_vul": {
+   "a": 67,
+   "b": 68,
+   "card": -1,
+   "leaflet": -1
+  },
+  "phi_cor": {
+   "a": 69,
+   "b": 70,
+   "card": -1,
+   "leaflet": -1
+  },
+  "rib_nig": {
+   "a": 71,
+   "b": 72,
+   "card": -1,
+   "leaflet": -1
+  },
+  "rib_uva": {
+   "a": 73,
+   "b": 74,
+   "card": -1,
+   "leaflet": -1
+  },
+  "amo_fru": {
+   "a": 75,
+   "b": 76,
+   "card": -1,
+   "leaflet": 77
+  },
+  "pru_cer": {
+   "a": 78,
+   "b": 79,
+   "card": 80,
+   "leaflet": -1
+  },
+  "cyt_sco": {
+   "a": 81,
+   "b": 82,
+   "card": 84,
+   "leaflet": 83
+  },
+  "cha_rut": {
+   "a": 85,
+   "b": 86,
+   "card": 88,
+   "leaflet": 87
+  },
+  "hip_rha": {
+   "a": 89,
+   "b": 90,
+   "card": 91,
+   "leaflet": -1
+  },
+  "jun_com": {
+   "a": 92,
+   "b": 93,
+   "card": -1,
+   "leaflet": -1
+  },
+  "t_pru_cer": {
+   "a": 78,
+   "b": 79,
+   "card": 80,
+   "leaflet": -1
+  },
+  "pin_syl": {
+   "a": 94,
+   "b": 95,
+   "card": -1,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "needles": 94
+  },
+  "pic_abi": {
+   "a": 96,
+   "b": 97,
+   "card": -1,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "needles": 96
+  },
+  "bet_pen": {
+   "a": 98,
+   "b": 100,
+   "card": 101,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "bet_pub": {
+   "a": 102,
+   "b": 104,
+   "card": 105,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pop_tre": {
+   "a": 106,
+   "b": 109,
+   "card": 110,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.5233,
+    0.2812,
+    0.2439,
+    0.3438,
+    0.9524,
+    0.9623
+   ]
+  },
+  "que_rob": {
+   "a": 111,
+   "b": 114,
+   "card": 115,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "car_bet": {
+   "a": 116,
+   "b": 119,
+   "card": 120,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "ace_pla": {
+   "a": 121,
+   "b": 123,
+   "card": 124,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "til_cor": {
+   "a": 125,
+   "b": 127,
+   "card": 128,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "fra_exc": {
+   "a": 129,
+   "b": 130,
+   "card": 129,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.1593,
+    0.0938,
+    0.2167,
+    0.1562,
+    0.9543,
+    0.9595
+   ]
+  },
+  "ulm_lae": {
+   "a": 131,
+   "b": 133,
+   "card": 134,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "ulm_min": {
+   "a": 135,
+   "b": 137,
+   "card": 138,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "sor_auc": {
+   "a": 139,
+   "b": 140,
+   "card": 139,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.1898,
+    0.0625,
+    0.1611,
+    0.125,
+    0.9276,
+    0.9564
+   ]
+  },
+  "aln_glu": {
+   "a": 141,
+   "b": 144,
+   "card": 145,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.3113,
+    0.1562,
+    0.4618,
+    0.2188,
+    0.976,
+    0.9389
+   ]
+  },
+  "sal_alb": {
+   "a": 146,
+   "b": 148,
+   "card": 149,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.5816,
+    0.0625,
+    0.8909,
+    0.1562,
+    0.9969,
+    0.9102
+   ]
+  },
+  "sal_fra": {
+   "a": 150,
+   "b": 151,
+   "card": 152,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pop_nig": {
+   "a": 153,
+   "b": 156,
+   "card": 157,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pop_alb": {
+   "a": 158,
+   "b": 161,
+   "card": 162,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pop_can": {
+   "a": 163,
+   "b": 164,
+   "card": 165,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "rob_pse": {
+   "a": 166,
+   "b": 167,
+   "card": 166,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "ace_neg": {
+   "a": 168,
+   "b": 170,
+   "card": 171,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "ace_pse": {
+   "a": 172,
+   "b": 174,
+   "card": 175,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.4698,
+    0.0938,
+    0.3534,
+    0.1562,
+    0.9683,
+    0.9441
+   ]
+  },
+  "aes_hip": {
+   "a": 176,
+   "b": 177,
+   "card": 178,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.7092,
+    0.1875,
+    0.7697,
+    0.25,
+    0.983,
+    0.942
+   ]
+  },
+  "que_rub": {
+   "a": 179,
+   "b": 181,
+   "card": 182,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.7433,
+    0.1562,
+    0.6254,
+    0.2188,
+    0.9621,
+    0.9511
+   ]
+  },
+  "fra_pen": {
+   "a": 183,
+   "b": 184,
+   "card": 183,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.1476,
+    0.0938,
+    0.1309,
+    0.1562,
+    0.968,
+    0.9535
+   ]
+  },
+  "mal_dom": {
+   "a": 185,
+   "b": 188,
+   "card": 189,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pyr_com": {
+   "a": 190,
+   "b": 192,
+   "card": 193,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pru_dom": {
+   "a": 194,
+   "b": 196,
+   "card": 197,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "jug_reg": {
+   "a": 198,
+   "b": 200,
+   "card": 201,
+   "leaflet": -1,
+   "photo": true,
+   "hull": [
+    0.5697,
+    0.0625,
+    0.8973,
+    0.125,
+    0.9819,
+    0.9238
+   ]
+  }
+ }
+}

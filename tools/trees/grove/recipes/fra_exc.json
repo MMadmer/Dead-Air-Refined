@@ -2,6 +2,7 @@
  "species": "fra_exc",
  "preset": "Ash",
  "twig": "AshOneLeafTwig",
+ "leaf_layers": "whole",
  "params": {
   "add_regenerate": 0.0,
   "auto_prune_enabled": false,
@@ -45,7 +46,8 @@
     "surround_density": 0.6,
     "surround_distance": 2.5,
     "internode_gain": 0.0001
-   }
+   },
+   "leaf_keep": 0.222
   },
   {
    "name": "fra_exc_s2",
@@ -64,7 +66,8 @@
     "surround_density": 0.6,
     "surround_distance": 2.5,
     "internode_gain": 0.0001
-   }
+   },
+   "leaf_keep": 0.19
   },
   {
    "name": "fra_exc_y1",
@@ -83,7 +86,8 @@
     "surround_density": 0.6,
     "surround_distance": 2.5,
     "internode_gain": 0.0001
-   }
+   },
+   "leaf_keep": 0.306
   },
   {
    "name": "fra_exc_m1",
@@ -93,7 +97,8 @@
    "params": {
     "surround_density": 0.7,
     "surround_distance": 6.0
-   }
+   },
+   "leaf_keep": 0.413
   },
   {
    "name": "fra_exc_t1",
@@ -106,7 +111,8 @@
     "turn_up": 0.7,
     "turn_random": 0.03,
     "bend_reaction": 0.35
-   }
+   },
+   "leaf_keep": 0.306
   }
  ]
 }

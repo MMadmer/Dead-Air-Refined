@@ -22,7 +22,10 @@
    "max_years": 250,
    "seed": 71,
    "params": {
-    "simulation_flushes": 3
+    "simulation_flushes": 3,
+    "drop_shaded": 0.158,
+    "twig_longevity": 6,
+    "twig_density": 0.9
    }
   },
   {
@@ -31,8 +34,12 @@
    "max_years": 250,
    "seed": 72,
    "params": {
-    "simulation_flushes": 4
-   }
+    "simulation_flushes": 4,
+    "drop_shaded": 0.158,
+    "twig_longevity": 6,
+    "twig_density": 0.9
+   },
+   "leaf_keep": 0.741
   },
   {
    "name": "mal_dom_t1",
@@ -40,8 +47,12 @@
    "max_years": 250,
    "seed": 73,
    "params": {
-    "simulation_flushes": 4
-   }
+    "simulation_flushes": 4,
+    "drop_shaded": 0.158,
+    "twig_longevity": 6,
+    "twig_density": 0.9
+   },
+   "leaf_keep": 0.718
   }
  ]
 }

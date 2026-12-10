@@ -81,8 +81,11 @@
     "surround_distance": 4.5,
     "drop_obsolete": 0.9,
     "favor_bright": 0.6,
-    "twig_density": 0.6
-   }
+    "twig_density": 1.0,
+    "drop_shaded": 0.1,
+    "twig_longevity": 10
+   },
+   "leaf_keep": 0.552
   },
   {
    "name": "aln_glu_m2",
@@ -95,7 +98,8 @@
     "drop_obsolete": 0.8,
     "favor_bright": 0.5,
     "twig_density": 0.4
-   }
+   },
+   "leaf_scale": 1.259
   },
   {
    "name": "aln_glu_t1",
@@ -107,7 +111,9 @@
     "surround_distance": 4.5,
     "drop_obsolete": 0.9,
     "favor_bright": 0.6,
-    "twig_density": 0.5
+    "twig_density": 0.75,
+    "drop_shaded": 0.2,
+    "twig_longevity": 8
    }
   },
   {
@@ -121,7 +127,8 @@
     "drop_obsolete": 0.9,
     "favor_bright": 0.5,
     "twig_density": 0.3
-   }
+   },
+   "leaf_scale": 1.3
   }
  ]
 }

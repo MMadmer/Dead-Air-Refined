@@ -154,14 +154,24 @@ makes the template; it grows no wood of its own:
   16384 records a frame for both populations.
 
 **The pipeline** (`tools/trees/grove`): a recipe per species (`recipes/<species>.json`: its variants - saplings of
-3.5 m where the levels hold young trees that small, young, middle and old trees, two seeds of a size -, The Grove's growth settings and the twigs it wears) grown in Blender with The
-Grove by `export_grove.py` (its wood and leaves as raw JSON; a variant grows the same tree every time: its seed
-goes in before the modeller draws its first number, and each process keeps its simulation in a file of its own); `grove_convert.py` writes the `.dtgr` of each (the
-polylines simplified, the levels by the base radius, the dead wood kept from 6 mm); `build_grown.py` converts every
-species' variants into the asset source's `gamedata/meshes/da/trees` and lists them in `grown.json`, which
-`make_trees.py` writes into each species' `models`; `grove_layers.py` cuts the leaf and needle layers from the
-modeller's twig scans. The bark layers are made from photo scans by `tools/trees/textures`. Every variant's Blender
-scene, grown with its bark and leaves, stays in the asset source (`work/trees/grove/<species>/<variant>.blend`).
+3.5 m where the levels hold young trees that small, young, middle and old trees, two seeds of a size -, The Grove's
+growth settings and the twigs it wears) grown in Blender with The Grove by `export_grove.py` (its wood and leaves as raw
+JSON; a variant grows the same tree every time: its seed goes in before the modeller draws its first number, and each
+process keeps its simulation in a file of its own); `grove_convert.py` writes the `.dtgr` of each (the polylines
+simplified, the levels by the base radius, the dead wood kept from 6 mm, the leaves the size and proportions of the
+photographed layers they are drawn with - the species' leaves, a compound species' leaflets, or its whole leaves where
+the twig carries whole leaves (`"leaf_layers": "whole"`) -, grown further by `leaf_scale` where the crown came out
+sparser than the photographs); `build_grown.py` converts every species' variants into the asset source's
+`gamedata/meshes/da/trees` and lists them in `grown.json` (with each species' leaf layers and size), which
+`make_trees.py` writes into each species' `models`. The leaf, needle and bark layers are made from photo scans by
+`tools/trees/textures` (`TREES_TEXTURES.md`). Every variant's Blender scene, grown with its bark and leaves, stays in
+the asset source (`work/trees/grove/<species>/<variant>.blend`).
+
+The game's own tree is a Blender scene as well: `tools/trees/grove/dtgr_blend.py` (run inside Blender, headless) reads a
+`.dtgr` and writes `<variant>_game.blend` beside the variant's own scene - the `wood` (a tube per axis, the bark tiled in
+metres, the lower bark blended into the upper one over the species' bark zone) and the `leaves` (a quad per leaf, laid
+so that the layer's photographed blade lands on the element), in materials made of the project's master texture sets
+(`work/trees/textures`), linked by path. `--all [<out dir>]` writes every variant of `grown.json`.
 
 ## Templates and the disk cache
 

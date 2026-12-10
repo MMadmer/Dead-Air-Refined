@@ -23,8 +23,11 @@
     "add_angle": 0.6,
     "turn_up": 0.4,
     "favor_end": 0.6,
-    "twig_density": 0.6
-   }
+    "twig_density": 1.0,
+    "drop_shaded": 0.105,
+    "twig_longevity": 5
+   },
+   "leaf_keep": 0.438
   },
   {
    "name": "ulm_min_m1",
@@ -32,8 +35,12 @@
    "max_years": 160,
    "seed": 1,
    "params": {
-    "simulation_scale": 1.2
-   }
+    "simulation_scale": 1.2,
+    "drop_shaded": 0.105,
+    "twig_longevity": 5,
+    "twig_density": 1.0
+   },
+   "leaf_keep": 0.411
   },
   {
    "name": "ulm_min_t1",
@@ -44,8 +51,12 @@
     "simulation_scale": 1.2,
     "surround_enabled": true,
     "surround_density": 0.2,
-    "surround_distance": 5.0
-   }
+    "surround_distance": 5.0,
+    "drop_shaded": 0.105,
+    "twig_longevity": 5,
+    "twig_density": 1.0
+   },
+   "leaf_keep": 0.368
   }
  ]
 }

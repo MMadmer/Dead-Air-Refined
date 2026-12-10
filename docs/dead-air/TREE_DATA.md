@@ -160,36 +160,36 @@ The generator's elements at the species' mean sizes against the ones the layers'
 
 | species | taken from the botany | leaf element | layers' | spray | layers' card | bark (scale) |
 |---|---|---|---|---|---|---|
-| pin_syl | leaf_spacing, needle_len | 0.110 x 0.104 | 0.110 x 0.104 | - | 0.320 x 0.260 | pine_plates / pine_mirror (8.3333 / 2) |
-| pic_abi | leaf_spacing | 0.077 x 0.040 | 0.077 x 0.040 | - | 0.300 x 0.200 | spruce (4.1667) |
-| bet_pen | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, spray_len | 0.053 x 0.037 | 0.052 x 0.037 | 0.090 x 0.124 | 0.090 x 0.123 | birch_base / birch_white (5.8333 / 2.1667) |
-| bet_pub | leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, spray_len | 0.045 x 0.035 | 0.045 x 0.035 | 0.090 x 0.109 | 0.090 x 0.109 | birch_downy_base / birch_white (7.5 / 2.1667) |
-| pop_tre | leaf_angle, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | 0.050 x 0.050 | 0.050 x 0.050 | 0.048 x 0.139 | 0.048 x 0.139 | aspen_base / aspen_smooth (5.6667 / 2.1667) |
-| que_rob | leaf_angle, leaf_len, leaf_phyllo, leaf_wid, leaflets, spray_len | 0.095 x 0.055 | 0.095 x 0.055 | 0.072 x 0.211 | 0.072 x 0.211 | oak / ash_young (4.5 / 3.6667) |
-| car_bet | leaf_angle, leaf_len | 0.075 x 0.040 | 0.075 x 0.040 | 0.150 x 0.170 | 0.150 x 0.170 | hornbeam (2.5) |
-| ace_pla | leaf_angle, leaf_kind, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | 0.105 x 0.130 | 0.105 x 0.130 | 0.080 x 0.302 | 0.080 x 0.302 | maple (6.6667) |
-| til_cor | leaf_angle, leaf_len, leaf_spacing, leaf_wid, spray_len | 0.055 x 0.050 | 0.055 x 0.050 | 0.150 x 0.145 | 0.150 x 0.145 | lime (8.3333) |
-| fra_exc | leaf_len, leaflet_angle | 0.255 x 0.130 | 0.255 x 0.130 | - | 0.323 x 0.563 | ash_old / ash_young (9.1667 / 3.6667) |
-| ulm_lae | leaf_angle, leaf_len, leaf_spacing, leaf_wid, petiole, spray_len | 0.085 x 0.048 | 0.085 x 0.048 | 0.132 x 0.195 | 0.132 x 0.195 | elm_white (6.3333) |
-| ulm_min | leaf_angle, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | 0.060 x 0.034 | 0.060 x 0.034 | 0.105 x 0.137 | 0.105 x 0.137 | elm_field (5) |
-| sor_auc | leaf_len, leaflet_angle, leaflet_ratio, rachis | 0.162 x 0.080 | 0.163 x 0.080 | - | 0.237 x 0.336 | rowan / rowan_young (5.8333 / 1.8333) |
-| aln_glu | leaf_angle, leaf_phyllo, leaf_spacing, leaf_wid, petiole, spray_len | 0.065 x 0.055 | 0.065 x 0.055 | 0.100 x 0.165 | 0.100 x 0.165 | alder_old / alder_young (5 / 3.3333) |
-| sal_alb | leaf_len, leaf_spacing, leaf_wid, leaflets, spray_len | 0.080 x 0.014 | 0.080 x 0.014 | 0.096 x 0.117 | 0.096 x 0.117 | willow_white (7.5) |
-| sal_fra | leaf_angle, leaf_spacing, spray_len | 0.120 x 0.022 | 0.120 x 0.022 | 0.105 x 0.192 | 0.105 x 0.192 | willow_crack (7.5) |
-| pop_nig | leaf_len, leaf_spacing, leaf_wid, leaflets, spray_len | 0.070 x 0.065 | 0.070 x 0.065 | 0.060 x 0.183 | 0.060 x 0.183 | poplar_black (9.1667) |
-| pop_alb | leaf_len, leaf_spacing, leaf_wid, petiole, spray_len | 0.075 x 0.068 | 0.075 x 0.068 | 0.072 x 0.194 | 0.072 x 0.194 | poplar_white_base / poplar_white (9.1667 / 5.8333) |
-| pop_can | leaf_spacing, leaf_wid, spray_len | 0.085 x 0.080 | 0.085 x 0.080 | 0.072 x 0.223 | 0.072 x 0.223 | poplar_hybrid (9.1667) |
-| rob_pse | leaf_len, leaf_wid, leaflet_ratio, rachis | 0.205 x 0.068 | 0.205 x 0.068 | - | 0.303 x 0.420 | robinia (6.6667) |
-| ace_neg | leaf_len, leaf_wid, leaflet_angle | 0.158 x 0.127 | 0.158 x 0.127 | - | 0.272 x 0.444 | box_elder (4.1667) |
-| ace_pse | leaf_angle, leaf_kind, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | 0.105 x 0.120 | 0.105 x 0.120 | 0.090 x 0.292 | 0.090 x 0.292 | sycamore (8.3333) |
-| aes_hip | leaf_len, leaf_wid, leaflet_angle, leaflet_ratio, rachis | 0.150 x 0.173 | 0.150 x 0.172 | - | 0.330 x 0.483 | horse_chestnut / horse_chestnut_young (7.5 / 2.1667) |
-| que_rub | leaf_angle, leaf_kind, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | 0.160 x 0.105 | 0.160 x 0.105 | 0.100 x 0.367 | 0.100 x 0.367 | red_oak (8.3333) |
-| fra_pen | leaf_len, leaflet_angle, leaflet_ratio, petiole | 0.215 x 0.139 | 0.215 x 0.139 | - | 0.257 x 0.444 | ash_green (9.1667) |
-| mal_dom | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, spray_len | 0.068 x 0.042 | 0.068 x 0.043 | 0.040 x 0.150 | 0.040 x 0.150 | apple (5) |
-| pyr_com | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, spray_len | 0.055 x 0.038 | 0.055 x 0.037 | 0.040 x 0.125 | 0.040 x 0.125 | pear (4.5) |
+| pin_syl | leaf_spacing, needle_len | - | - | - | - | pine_plates / pine_mirror (8.3333 / 2) |
+| pic_abi | leaf_spacing | - | - | - | - | spruce (4.1667) |
+| bet_pen | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | birch_base / birch_white (5.8333 / 2.1667) |
+| bet_pub | leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | birch_downy_base / birch_white (7.5 / 2.1667) |
+| pop_tre | leaf_angle, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | aspen_base / aspen_smooth (5.6667 / 2.1667) |
+| que_rob | leaf_angle, leaf_len, leaf_phyllo, leaf_wid, leaflets, spray_len | - | - | - | - | oak / ash_young (4.5 / 3.6667) |
+| car_bet | leaf_angle, leaf_len | - | - | - | - | hornbeam (2.5) |
+| ace_pla | leaf_angle, leaf_kind, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | maple (6.6667) |
+| til_cor | leaf_angle, leaf_len, leaf_spacing, leaf_wid, spray_len | - | - | - | - | lime (8.3333) |
+| fra_exc | leaf_len, leaflet_angle | - | - | - | - | ash_old / ash_young (9.1667 / 3.6667) |
+| ulm_lae | leaf_angle, leaf_len, leaf_spacing, leaf_wid, petiole, spray_len | - | - | - | - | elm_white (6.3333) |
+| ulm_min | leaf_angle, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | elm_field (5) |
+| sor_auc | leaf_len, leaflet_angle, leaflet_ratio, rachis | - | - | - | - | rowan / rowan_young (5.8333 / 1.8333) |
+| aln_glu | leaf_angle, leaf_phyllo, leaf_spacing, leaf_wid, petiole, spray_len | - | - | - | - | alder_old / alder_young (5 / 3.3333) |
+| sal_alb | leaf_len, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | willow_white (7.5) |
+| sal_fra | leaf_angle, leaf_spacing, spray_len | - | - | - | - | willow_crack (7.5) |
+| pop_nig | leaf_len, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | poplar_black (9.1667) |
+| pop_alb | leaf_len, leaf_spacing, leaf_wid, petiole, spray_len | - | - | - | - | poplar_white_base / poplar_white (9.1667 / 5.8333) |
+| pop_can | leaf_spacing, leaf_wid, spray_len | - | - | - | - | poplar_hybrid (9.1667) |
+| rob_pse | leaf_len, leaf_wid, leaflet_ratio, rachis | - | - | - | - | robinia (6.6667) |
+| ace_neg | leaf_len, leaf_wid, leaflet_angle | - | - | - | - | box_elder (4.1667) |
+| ace_pse | leaf_angle, leaf_kind, leaf_len, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | sycamore (8.3333) |
+| aes_hip | leaf_len, leaf_wid, leaflet_angle, leaflet_ratio, rachis | - | - | - | - | horse_chestnut / horse_chestnut_young (7.5 / 2.1667) |
+| que_rub | leaf_angle, leaf_kind, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, petiole, spray_len | - | - | - | - | red_oak (8.3333) |
+| fra_pen | leaf_len, leaflet_angle, leaflet_ratio, petiole | - | - | - | - | ash_green (9.1667) |
+| mal_dom | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, spray_len | - | - | - | - | apple (5) |
+| pyr_com | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, spray_len | - | - | - | - | pear (4.5) |
 | t_pru_cer | leaf_angle, leaf_spacing, leaflets, spray_len | 0.055 x 0.033 | 0.055 x 0.033 | 0.090 x 0.125 | 0.090 x 0.125 | cherry_tree (6.6667) |
-| pru_dom | leaf_angle, leaf_len, leaf_spacing, spray_len | 0.070 x 0.038 | 0.070 x 0.037 | 0.060 x 0.149 | 0.060 x 0.149 | plum (2) |
-| jug_reg | leaf_len, leaf_wid, leaflet_angle, leaflet_ratio, petiole, rachis | 0.285 x 0.190 | 0.285 x 0.190 | - | 0.360 x 0.640 | walnut / walnut_young (3.8333 / 2.3333) |
+| pru_dom | leaf_angle, leaf_len, leaf_spacing, spray_len | - | - | - | - | plum (2) |
+| jug_reg | leaf_len, leaf_wid, leaflet_angle, leaflet_ratio, petiole, rachis | - | - | - | - | walnut / walnut_young (3.8333 / 2.3333) |
 
 ### Kinds
 

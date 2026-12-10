@@ -16,14 +16,16 @@
    "height": 3.5,
    "max_years": 80,
    "seed": 21,
-   "params": {}
+   "params": {},
+   "leaf_scale": 1.248
   },
   {
    "name": "ulm_lae_s2",
    "height": 3.5,
    "max_years": 80,
    "seed": 22,
-   "params": {}
+   "params": {},
+   "leaf_scale": 1.255
   },
   {
    "name": "ulm_lae_y1",
@@ -57,10 +59,10 @@
     "surround_enabled": true,
     "surround_density": 0.35,
     "surround_distance": 6.0,
-    "twig_density": 0.15,
+    "twig_density": 0.3,
     "add_regenerate": 0.05,
-    "twig_longevity": 1,
-    "drop_shaded": 0.25
+    "twig_longevity": 3,
+    "drop_shaded": 0.15
    }
   }
  ]

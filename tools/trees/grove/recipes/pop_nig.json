@@ -30,7 +30,8 @@
     "simulation_flushes": 3,
     "twig_density": 0.05,
     "drop_shaded": 0.55
-   }
+   },
+   "leaf_scale": 1.3
   },
   {
    "name": "pop_nig_s2",
@@ -41,7 +42,8 @@
     "simulation_flushes": 3,
     "twig_density": 0.05,
     "drop_shaded": 0.55
-   }
+   },
+   "leaf_scale": 1.283
   },
   {
    "name": "pop_nig_y1",
@@ -52,7 +54,8 @@
     "simulation_flushes": 3,
     "twig_density": 0.05,
     "drop_shaded": 0.55
-   }
+   },
+   "leaf_scale": 1.3
   },
   {
    "name": "pop_nig_m1",
@@ -66,7 +69,8 @@
     "surround_density": 0.15,
     "shade_samples": 32,
     "bend_weight": 0.7
-   }
+   },
+   "leaf_scale": 1.3
   },
   {
    "name": "pop_nig_t1",

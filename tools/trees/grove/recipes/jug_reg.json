@@ -32,7 +32,8 @@
     "twig_longevity": 2,
     "auto_prune_low": 4.0,
     "add_angle": 1.0
-   }
+   },
+   "leaf_scale": 1.3
   },
   {
    "name": "jug_reg_t1",
@@ -42,10 +43,12 @@
    "params": {
     "simulation_scale": 2.4,
     "grow_nodes": 3,
-    "twig_density": 0.5,
-    "twig_longevity": 2,
-    "auto_prune_low": 4.0
-   }
+    "twig_density": 1.0,
+    "twig_longevity": 6,
+    "auto_prune_low": 4.0,
+    "drop_shaded": 0.105
+   },
+   "leaf_keep": 0.569
   }
  ]
 }
