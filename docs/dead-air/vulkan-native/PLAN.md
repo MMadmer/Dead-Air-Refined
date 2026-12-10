@@ -59,7 +59,7 @@ are disjoint run together without the build slot; the architect builds when all 
 | T3 | S2, I2, M1, E1 (disjoint files) | architect, after all | gates 1-5, 7, 8; commit |
 | T4 | P1...P4 as the frame table orders them (disjoint files) | architect | gate 6 after each; commits |
 | T5 | B1, then B2 (serial) | each in turn | gates 5, 6; commits |
-| T6 | C1, the fixes, every gate, the deploy | architect | the release state of 1.6.9 |
+| T6 | C1, the fixes, every gate, the deploy | architect | the release state of 1.7.0 |
 
 ## 3. Task cards
 

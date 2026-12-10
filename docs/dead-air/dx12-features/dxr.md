@@ -14,7 +14,7 @@ setting, because on it the settings are inert.
 
 Implemented by the `rt` lane (milestones R0-R6 of `PLAN.md` 4.6; phases 4 and 5 are in scope).
 These points supersede the text below where they differ (ids refer to `PLAN.md` section 1):
-- **C1**: DXC is **1.9.2607**, one copy in `Externals/dxc` vendored by `core` (K1); not 1.8.2502. (1.10.2611 since 1.6.9.)
+- **C1**: DXC is **1.9.2607**, one copy in `Externals/dxc` vendored by `core` (K1); not 1.8.2502. (1.10.2611 since 1.7.0.)
 - **C2**: `da_dxc` belongs to the `dxc` lane (`dxc.md`): the loader is the layer service
   `d12_dxc.cpp`, RT shaders compile through `da_dxc_compile_native` (HLSL 2021, FS include handler),
   cached under `shaders_cache_grizzly/r5_dxil/<tag>/native/rt/...`, not `r5/rt/`. This lane owns no

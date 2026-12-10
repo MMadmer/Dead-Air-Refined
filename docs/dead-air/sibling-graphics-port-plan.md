@@ -73,7 +73,7 @@ captures) -> commit.
 - [x] POM overhaul: distance-scaled step count, SampleGrad (divergent-flow
       mips), [loop] guard, 5-step binary refinement, sun-march self-shadow
       into albedo+gloss, r__parallax_* tuned (8/12/0.0105/shadow 4/32/2/8);
-      1.6.9: the height reads take one explicit level a pixel (what the
+      1.7.0: the height reads take one explicit level a pixel (what the
       samplers' anisotropic filtering would pick, two levels blended only in the middle
       40 % between them) instead of SampleGrad through the anisotropic
       sampler - up to 46 anisotropic reads a pixel cost 2.8 ms on Vulkan, whose

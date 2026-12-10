@@ -1,4 +1,4 @@
-# Vulkan renderer (R6, 1.6.0; recording thread 1.6.9)
+# Vulkan renderer (R6, 1.6.0; recording thread 1.7.0)
 
 Status: shipped in the 1.6.0 tree (16.10.2026). The third renderer module next to DirectX 11 (R4) and
 DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
@@ -45,7 +45,7 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   event query (its throttle point, so the GPU gets the frame's start early) and at Present. Deferred
   contexts record their own command buffers on the renderer's worker threads (sun cascades, rain, HUD
   shadow); `ExecuteCommandList` stitches them in with the layout requirements they collected.
-- **Recording thread (1.6.9).** The immediate context the engine sees is a front (`vk_front.cpp`) that writes
+- **Recording thread (1.7.0).** The immediate context the engine sees is a front (`vk_front.cpp`) that writes
   every call into a stream of 32 KB chunks (`vk_stream.h`); a thread of its own runs them on the real immediate
   context, so the barriers, pipelines, descriptor sets and Vulkan calls run beside the engine's thread, which
   pays a few dozen nanoseconds per call (`-vk_no_rthread` records on the engine's thread as before). The front
@@ -57,13 +57,13 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   thread: the engine's per-frame rings and the deferred contexts' pools count on frames ending in turn. An
   object released while a command still names it is buried (`Device::Bury`): destroyed after the chunk handed
   over after its last Release, and only if no binding the thread made since holds it (D3D11 lets the engine
-  release a view right after binding it; 1.6.9 QA: without that check the heap broke in the first frames).
+  release a view right after binding it; 1.7.0 QA: without that check the heap broke in the first frames).
   A deferred context records at the moment of the call, so it reads the same versions the writer does: it
   binds and maps a dynamic buffer through the writer's view (`Resource::Version(ahead)`), never through the
   one the thread replays. The engine's shared vertex and index streams are mapped through the front and drawn
   from deferred contexts too (the sun's accumulation is recorded into a cascade's context): bound through the
   thread's view, the quad came from the version of before the last DISCARD until the thread caught up, and the
-  sun's light dropped out for two frames in ten (1.6.9 QA, `tools\qarame_flips.py`). A version such a context
+  sun's light dropped out for two frames in ten (1.7.0 QA, `tools\qarame_flips.py`). A version such a context
   makes itself is carried by its command list (`CommandList::renames`, `retired`): the thread takes it as its
   own when the list executes, and what the list replaced is retired there, after the draws that read it.
   The engine's CPU/GPU throttle (`R_sync_point::Wait`) sleeps on the timeline semaphore (`xrvk::WaitQuery`)
@@ -275,7 +275,7 @@ shader resource views a frame (`CTexture::surface_set` of the same surface), and
 made every frame (they now swap with their surfaces). With frame generation under vsync the stand rendered 31
 frames a second on Vulkan against 37.6 without it (measured before these changes, right after the load).
 
-## 11. Measured for 1.6.9 (08.12.2026, RTX 3070 Laptop, i7-11800H, 1920x1080)
+## 11. Measured for 1.7.0 (08.12.2026, RTX 3070 Laptop, i7-11800H, 1920x1080)
 
 Stand: `Invoke-Dx12Stand.ps1`, scenario `render_check` on `qa_pedro` (the walk outdoors), weather pinned, the
 climate held at -5 C (`qa_air_temp -5`: snow on the ground), FSR, DLSS, frame generation and vsync off, 150 s.
@@ -284,12 +284,12 @@ it), so a pair is run back to back and its clocks are logged (`nvidia-smi`); run
 
 | | DirectX 11 | Vulkan |
 | --- | ---: | ---: |
-| before 1.6.9 | 91.8-95.1 | 79.9-84.1 |
-| 1.6.9, one pair at equal power | 100.9 | 102.0 |
-| 1.6.9, final pair | 88.9 (GPU limit 58 W) | 95.8 (GPU limit 86 W) |
+| before 1.7.0 | 91.8-95.1 | 79.9-84.1 |
+| 1.7.0, one pair at equal power | 100.9 | 102.0 |
+| 1.7.0, final pair | 88.9 (GPU limit 58 W) | 95.8 (GPU limit 86 W) |
 
 Both APIs were GPU-bound: with `-vkstats` the GPU idles 0.03 ms a frame between Vulkan's submissions, so the
-recording thread feeds it in time. The gap before 1.6.9 was the steep parallax of the G-buffer
+recording thread feeds it in time. The gap before 1.7.0 was the steep parallax of the G-buffer
 (`sload.h`): up to 46 height reads a pixel through the anisotropic sampler cost about 2.8 ms on Vulkan, where
 the driver filters exactly as asked, against about 0.8 ms on DirectX 11, where it applies its own filtering
 optimisations (the G-buffer's GPU time with parallax off: 1.04 ms on Vulkan). The reads now take one explicit

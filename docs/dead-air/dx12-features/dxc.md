@@ -340,7 +340,7 @@ e.g. `* [dxc] shaders: 412 compiled (23.1 s), 2051 cached, 0 on FXC, 0 twins` at
 
 ## 5. Data and resources
 
-- `Externals/dxc/` (as this wave left it; 1.10.2611 since 1.6.9, `docs/dead-air/DEPENDENCIES.md`): DXC v1.9.2607 (GitHub release "DX Compiler Release for July 2026", zip SHA-256
+- `Externals/dxc/` (as this wave left it; 1.10.2611 since 1.7.0, `docs/dead-air/DEPENDENCIES.md`): DXC v1.9.2607 (GitHub release "DX Compiler Release for July 2026", zip SHA-256
   `a1dfb116ba3eeae6a1582291b53a8e7bf65ad760676bd3194685c8f7367cd241`): `bin/x64/dxcompiler.dll`
   (28.1 MB, SHA-256 `9a510051...0e9b`), `bin/x64/dxil.dll` (3.8 MB, `feb57253...c2d8`),
   `LICENSE-MS.txt` (dxil.dll and the distributables, redistribution allowed with an application),

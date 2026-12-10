@@ -274,12 +274,12 @@ flame's shape and motion: offered only as a lower fire preset, not counted towar
 `dsgraph.render_graph(0)` after `da_clusters_cull` (the clusters' two-pass GPU cull against the last frame's and
 this frame's pyramid, `da_clusters.cpp`), `render_hud`, `render_lods`, then `render_details`. The level's shaders read
 albedo, normals and detail textures through the anisotropic samplers; the steep parallax reads take one explicit
-level since 1.6.9 (`sload.h`). The time above DirectX 11 (+0.45) is section 7's. Proposal G1 is the measurement
+level since 1.7.0 (`sload.h`). The time above DirectX 11 (+0.45) is section 7's. Proposal G1 is the measurement
 `r__tf_aniso 1` against 16 on both APIs on the reference view: if the Vulkan `static` falls to the DirectX 11 value,
 the remaining reads (albedo, detail, bump of `sload.h`) take the same explicit-level treatment the parallax took,
 under `GVK`: the level the anisotropic filter would choose, a plain bilinear-trilinear read where the footprint's
 anisotropy is under two (which is what the DirectX driver's filtering optimisation does). Saving: up to the gap,
-0.3-0.45 ms; risk low; the picture is held by the stand's image comparison as in 1.6.9.
+0.3-0.45 ms; risk low; the picture is held by the stand's image comparison as in 1.7.0.
 
 ## 6. The rest above 0.3 ms
 
@@ -307,7 +307,7 @@ anisotropy is under two (which is what the DirectX driver's filtering optimisati
 
 How to test each cause without guessing:
 - **Anisotropic filtering**: one run pair with `r__tf_aniso 1`; a gap that closes is the sampler's.
-- **Explicit level**: the 1.6.9 experience (parallax: 2.8 ms against 0.8) shows the NVIDIA Vulkan driver applies none
+- **Explicit level**: the 1.7.0 experience (parallax: 2.8 ms against 0.8) shows the NVIDIA Vulkan driver applies none
   of its DirectX filtering shortcuts; the fix is per read, under `GVK`.
 - **DXC's code**: compile the slot's heaviest shader for both back ends and compare the driver's own statistics
   (NVIDIA Nsight's shader profiler: registers, occupancy, instruction count); the arguments of `kSpirvArgs`
