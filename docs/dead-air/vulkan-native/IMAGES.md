@@ -103,7 +103,7 @@ Build and run (scratch folder of your choice, never inside the repository):
 ```
 cmake -S tools/vulkan_native/image_check -B <scratch>/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build <scratch>/build
-<scratch>/build/image_check.exe [--verbose] [--only dds|pixels|writers] [--sample N] <dds files or folders>
+<scratch>/build/image_check.exe [--verbose] [--only dds|ktx2|pixels|writers] [--sample N] <dds files or folders>
 ```
 
 Exit code 0 means no difference; known and documented deviations are printed as `note: (known)`.
@@ -112,3 +112,47 @@ Last result: 62 real DDS files (the texture trees of the repository: gli data, t
 and 3637 made buffers. Description 14908 of 14908 equal, pixels 14908 of 14908 equal, DDS writer 1620 of 1620,
 acceptance 18495 compared with 0 different (237 documented: video formats refused, the option applied to DX10
 headers), conversions, mips, transform, BC1 and the PNG, JPEG and TGA writers 0 different. 60 formats were met.
+
+
+`--only ktx2` takes every `.ktx2` file of the folders that has a `.dds` file of the same name beside it (made by
+`tools/graphics/ktx2.py wrap`): the KTX2 description must equal the DDS one (formats compared without their colour
+space) and every subresource's bytes must be equal, plain, with one mip skipped and with three skipped under
+`srgb_as_linear`; nine damaged headers must be refused and 400 mutated ones per file must be refused or described
+inside the file. Last result: the rig's 36 loose textures (2D, arrays of 188 layers, volumes; BC1, BC3, BC7, RGBA)
+and two wrapped as sRGB, 38 pairs, 0 different.
+
+## 6. KTX2
+
+The library reads the Khronos KTX2 container beside DDS (`gvk_ktx2.cpp`: `is_ktx2`, `describe_ktx2`, and
+`describe_texture`, which picks the reader by the magic). A KTX2 file is described in the DDS reader's terms
+(`DdsImage`), always in place: the pixels are what the GPU samples, so nothing is decoded.
+
+- **What is read.** 1D, 2D, cube, volume and array textures with their mip chains; the Vulkan formats R8, R8G8,
+  R8G8B8A8, B8G8R8A8, A2B10G10R10, R16, R16G16 and R16G16B16A16 as unorm and float, R32, R32G32 and R32G32B32A32
+  as float, B10G11R11, E5B9G9R9 and BC1-BC7 with their sRGB forms. A Vulkan BC1 without alpha reads as BC1 (they differ only in the alpha of a punch-through
+  block). A level count of 0 is the top level alone.
+- **What is refused, by name.** A supercompressed file (BasisLZ, Zstandard, zlib: the game's archives compress
+  their entries already), a file without a Vulkan format (Basis Universal), an array of volumes, more levels than a
+  chain of the size has, a level whose length is not the size of its images, anything past the file's end, the
+  DDS reader's size limits.
+- **Order and skipping.** The subresources are listed by layer (a cube's six faces as six layers), then by mip, as
+  the DDS reader lists them; `skip_mips` and `skip_volumes` act as they do there.
+- **Colour space.** The files tag a colour map's format as sRGB, because that is what its values are.
+  `DdsReadOptions::srgb_as_linear` describes such a format as its linear twin, and the renderer's loader
+  (`texture_load`) and the trees' bake set it: the renderer shades the stored values as they are, the way it shades
+  every DDS colour map, until it samples colour maps as sRGB. A DDS file keeps its format.
+- **Which file of a name.** `texture_file` (`da_texload.h`) is the lookup of a texture's file in a folder alias:
+  of `<name>.dds` and `<name>.ktx2`, the one the file system registered last (`CLocatorAPI::exist_newest`, by the
+  order every entry gets when it is registered). So a later archive, a loose file in `gamedata` and a module
+  replace a texture in either container, exactly as two files of one name replace each other, and the module
+  ledger names the container that lost (`xms_core.cpp`, `mount_entry`). One place - a folder, an archive, a
+  module - holds one container of a name: of two there, the later entry wins, and that is the order of the walk
+  (the KTX2 in a folder listed by name, an archive's own order inside it). The texture loader, the seasons'
+  overlays, the trees' bake and the vegetation's check of its texture arrays use it. A tool that reads the
+  game's textures by name follows the same rule.
+- **Where it is not.** The loading screen's own pictures (`gvk_loading.cpp`), a level piece's textures (made by
+  the editor), the level compiler's `build_details` and the deprecated Direct3D renderers read DDS alone. A module
+  ships DDS: the editor bakes DDS and the module catalog's list of extensions has no `.ktx2`.
+- **The tool.** `tools/graphics/ktx2.py` makes the files: `make` compresses a PNG, JPEG, TGA or BMP with its
+  whole chain (texconv), `wrap` puts a DDS file's pixels into KTX2 as they are, `info` prints what the game reads.
+  The maps a material is made of and how each is stored are `docs/dead-air/TEXTURE_MAPS.md`.

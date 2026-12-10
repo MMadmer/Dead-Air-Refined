@@ -3,7 +3,9 @@
 //
 // image_check: runs the image library of the Vulkan renderer against DirectXTex and WIC.
 //
-//   image_check [--verbose] [--only dds|pixels|writers] [--sample N] <DDS file or folder>...
+//   image_check [--verbose] [--only dds|ktx2|pixels|writers] [--sample N] <DDS file or folder>...
+//
+// ktx2: every .ktx2 file of the folders with a .dds file of the same name beside it (tools/graphics/ktx2.py wrap).
 //
 // The DDS files of the given folders (and a corpus the tool makes itself) are described and decoded by both
 // readers and compared; the pixel services and the writers run on pictures the tool makes. Exit code 0 when
@@ -143,13 +145,28 @@ int main(int argc, char** argv)
             compare_dds(item, report);
         synthetic_files = corpus.size();
     }
+    size_t ktx2_files = 0;
+    if (want("ktx2"))
+        for (const fs::path& root : roots)
+        {
+            std::error_code error;
+            for (const auto& entry : fs::recursive_directory_iterator(root, fs::directory_options::skip_permission_denied, error))
+            {
+                fs::path dds = entry.path();
+                if (!entry.is_regular_file() || dds.extension() != ".ktx2" || !fs::exists(dds.replace_extension(".dds")))
+                    continue;
+                compare_ktx2(entry.path().generic_string(), read_file(dds), read_file(entry.path()), report);
+                ++ktx2_files;
+            }
+        }
     if (want("pixels"))
         check_pixels(report);
     if (want("writers"))
         check_writers(report);
 
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
-    std::printf("image_check: %zu real DDS files, %zu made ones, %.1f s\n", real_files, synthetic_files, seconds);
+    std::printf("image_check: %zu real DDS files, %zu made ones, %zu KTX2 pairs, %.1f s\n", real_files, synthetic_files,
+        ktx2_files, seconds);
     size_t different = 0;
     for (const auto& [name, counter] : report.counters)
     {

@@ -23,6 +23,7 @@
 // base cards), bound as the level_lods texture's surface; again whenever the texture latch moves.
 
 #include "stdafx.h"
+#include "Layers/Vulkan/Deferred/da_texload.h"
 #include "da_trees_bake.h"
 #include "da_trees.h"
 #include "da_veg.h"
@@ -1380,7 +1381,7 @@ void lods_init()
 gvk::ShaderResourceView* load_file(pcstr folder, pcstr name, gvk::Texture2D** tex_out = nullptr)
 {
     string_path fn;
-    if (!FS.exist(fn, folder, name, ".dds"))
+    if (!texture_file(fn, folder, name))
         return nullptr;
     IReader* r = FS.r_open(fn);
     if (!r)
@@ -1391,8 +1392,10 @@ gvk::ShaderResourceView* load_file(pcstr folder, pcstr name, gvk::Texture2D** te
     const size_t size = r->length();
     img::DdsImage dds;
     xr_vector<u8> decoded;
+    img::DdsReadOptions options;
+    options.srgb_as_linear = true;
     bool readable =
-        img::describe_dds(data, size, img::DdsReadOptions{}, dds) && dds.info.dimension == img::Dimension::Tex2D;
+        img::describe_texture(data, size, options, dds) && dds.info.dimension == img::Dimension::Tex2D;
     if (readable && !dds.in_place)
     {
         decoded.resize(dds.decoded_size);

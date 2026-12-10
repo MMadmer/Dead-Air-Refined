@@ -8,6 +8,8 @@
 //   DDS reader   describe_dds / decode_dds   a file described in place (offsets and pitches into the mapped
 //                                            file); the legacy pixel formats that need a conversion are
 //                                            decoded into a buffer of the caller's
+//   KTX2 reader  describe_ktx2               the same description of a KTX2 file, always in place
+//                describe_texture            either container, told by its magic
 //   pixels       convert_image / resize_box / generate_mips_point / transform_scanlines
 //   BC encoder   compress_bc1                a vendored encoder (Externals/stb/stb_dxt.h)
 //   writers      write_png / write_jpeg / write_tga / write_dds
@@ -134,6 +136,9 @@ struct DdsReadOptions
     // skips only with skip_volumes. At least one mip stays.
     uint32_t skip_mips = 0;
     bool skip_volumes = false;
+    // A KTX2 file's sRGB format is described as its linear twin: the renderer shades the colours as they are
+    // stored until it samples sRGB textures (IMAGES.md, section 6). A DDS file keeps its format.
+    bool srgb_as_linear = false;
 };
 
 // One stored subresource of an array item, or of a volume mip with all its slices (depth > 1: the slices
@@ -197,6 +202,16 @@ Result describe_dds(const void* data, size_t size, const DdsReadOptions& options
 
 // Writes the pixels of a description that is not in place into `destination` (decoded_size bytes).
 Result decode_dds(const void* data, size_t size, const DdsImage& image, void* destination, size_t destination_size);
+
+// -------------------------------------------------------------------------------------------------------------
+// KTX2 reader
+// True when the data starts with the KTX2 identifier.
+bool is_ktx2(const void* data, size_t size) noexcept;
+// Describes a KTX2 file in place, in the DDS reader's terms (the options' skip rules included). A file whose pixels
+// are not stored as the GPU samples them is refused: a supercompressed one, one without a Vulkan format.
+Result describe_ktx2(const void* data, size_t size, const DdsReadOptions& options, DdsImage& out);
+// describe_ktx2 for a KTX2 file, describe_dds for anything else.
+Result describe_texture(const void* data, size_t size, const DdsReadOptions& options, DdsImage& out);
 
 // -------------------------------------------------------------------------------------------------------------
 // Images in memory

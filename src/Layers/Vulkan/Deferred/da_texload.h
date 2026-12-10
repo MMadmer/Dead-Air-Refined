@@ -59,6 +59,9 @@ private:
 // The file texture_load opens for `name` (level, saves, game textures, bump fallbacks); false = none.
 // `quiet`: false instead of a logged fallback (default bump map, the "not existing" texture).
 bool texture_resolve_name(pcstr name, string_path& fn, bool quiet = false);
+// The file of `name` in `folder` in either container, DDS or KTX2: of two, the one the file system mounted last,
+// so a module's or a loose DDS replaces an archive's KTX2 as a file of the same name would (IMAGES.md, section 6).
+FileStatus texture_file(string_path& fn, pcstr folder, pcstr name);
 // CTexture objects alive now (the leak check of a level change, r__texload_stats).
 u32 da_texload_live_textures();
 int get_texture_load_lod(LPCSTR fn);

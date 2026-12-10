@@ -12,6 +12,7 @@ if (NOT TARGET xrVulkanImage)
         gvk_format.cpp
         gvk_pixels.cpp
         gvk_dds.cpp
+        gvk_ktx2.cpp
         gvk_mips.cpp
         gvk_bc.cpp
         gvk_image_write.cpp)

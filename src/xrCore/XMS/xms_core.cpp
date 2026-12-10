@@ -1168,16 +1168,26 @@ void mount_entry(const Module& m, pcstr phys, pcstr virt, u32 size, u32 modif)
     overlay.layer = m.layer;
 
     // ledger: someone already owns this virtual path
-    if (const CLocatorAPI::file* prev = FS.GetFileDesc(overlay.vpath.c_str()))
+    const auto note_loser = [&](pcstr vpath) {
+        const CLocatorAPI::file* prev = FS.GetFileDesc(vpath);
+        if (!prev || (!prev->size_real && prev->vfs == kStandardVfs)) // skip folder placeholders
+            return;
+        pcstr prev_phys = ResolvePhysical(prev->name);
+        xr_string loser = prev_phys ? prev_phys : prev->name;
+        if (!prev_phys && prev->vfs != kStandardVfs)
+            loser = xr_string("archive entry: ") + prev->name;
+        AddConflict(ConflictKind::File, overlay.vpath.c_str(), loser.c_str(), overlay.phys.c_str());
+    };
+    note_loser(overlay.vpath.c_str());
+
+    // A texture is one name in two containers: the one registered last is read (CLocatorAPI::exist_newest),
+    // so the other container of the name loses as well.
+    const size_t dot = overlay.vpath.rfind('.');
+    if (dot != xr_string::npos)
     {
-        if (prev->size_real || prev->vfs != kStandardVfs) // skip folder placeholders
-        {
-            pcstr prev_phys = ResolvePhysical(prev->name);
-            xr_string loser = prev_phys ? prev_phys : prev->name;
-            if (!prev_phys && prev->vfs != kStandardVfs)
-                loser = xr_string("archive entry: ") + prev->name;
-            AddConflict(ConflictKind::File, overlay.vpath.c_str(), loser.c_str(), overlay.phys.c_str());
-        }
+        const xr_string ext = overlay.vpath.substr(dot);
+        if (ext == ".dds" || ext == ".ktx2")
+            note_loser((overlay.vpath.substr(0, dot) + (ext == ".dds" ? ".ktx2" : ".dds")).c_str());
     }
 
     const CLocatorAPI::file* registered =

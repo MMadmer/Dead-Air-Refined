@@ -344,6 +344,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     desc.size_real = size_real;
     desc.size_compressed = size_compressed;
     desc.modif = modif & ~u32(0x3);
+    desc.order = ++m_registered;
     // Msg("registering file %s - %d", name, size_real);
     // if file already exist - update info
     files_it I = m_files.find(desc);
@@ -1457,6 +1458,29 @@ FileStatus CLocatorAPI::exist(
     strconcat(sizeof nm, nm, name, ext);
     update_path(fn, path, nm);
     return exist(fn, fsType);
+}
+
+FileStatus CLocatorAPI::exist_newest(
+    string_path& fn, pcstr path, pcstr name, std::initializer_list<pcstr> extensions, FSType fsType)
+{
+    FileStatus found(false, false);
+    u32 newest = 0;
+    for (pcstr ext : extensions)
+    {
+        string_path candidate;
+        const FileStatus status = exist(candidate, path, name, ext, fsType);
+        if (!status)
+            continue;
+        const file* desc = status.External ? nullptr : GetFileDesc(candidate);
+        const u32 order = desc ? desc->order : 0;
+        if (!found || order > newest)
+        {
+            found = status;
+            newest = order;
+            xr_strcpy(fn, candidate);
+        }
+    }
+    return found;
 }
 
 xr_vector<pstr>* CLocatorAPI::file_list_open(pcstr initial, pcstr folder, u32 flags)

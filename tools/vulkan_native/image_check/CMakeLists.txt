@@ -33,5 +33,5 @@ if (MSVC)
     target_compile_options(dxtex_ref PRIVATE /W1)
 endif ()
 
-add_executable(image_check main.cpp check_dds.cpp check_pixels.cpp check.h)
+add_executable(image_check main.cpp check_dds.cpp check_ktx2.cpp check_pixels.cpp check.h)
 target_link_libraries(image_check PRIVATE xrVulkanImage dxtex_ref ole32 windowscodecs uuid)

@@ -13,6 +13,7 @@
 
 #include "stdafx.h"
 #include "da_veg.h"
+#include "Layers/Vulkan/Deferred/da_texload.h"
 #include "da_hzb.h"
 #include "da_veg_internal.h"
 #include "da_reeds.h"
@@ -2090,8 +2091,8 @@ constexpr pcstr kTreeShaderFiles[] = {"da_tree_stock.vs", "da_tree_stock_shadow.
     "da_tree_bb_copy.vs", "da_tree_bb_copy.ps", "da_tree_lod.ps", "da_shrub_wood_far.vs", "da_shrub_wood_far.ps", "da_tree_stock_far.vs",
     "da_tree_patch_far.vs", "da_tree_cut.cs", "da_tree_cut_args.cs"};
 
-constexpr pcstr kTextureFiles[] = {"da\\shrub_leaf_d.dds", "da\\shrub_leaf_n.dds", "da\\shrub_bark_d.dds",
-    "da\\shrub_bark_n.dds"};
+// the texture arrays, by name: either container (texture_file)
+constexpr pcstr kTextureFiles[] = {"da\\shrub_leaf_d", "da\\shrub_leaf_n", "da\\shrub_bark_d", "da\\shrub_bark_n"};
 
 bool shaders_present()
 {
@@ -2099,8 +2100,11 @@ bool shaders_present()
         if (!da_async_shader_exists(file))
             return false;
     for (pcstr file : kTextureFiles)
-        if (!FS.exist("$game_textures$", file))
+    {
+        string_path fn;
+        if (!texture_file(fn, "$game_textures$", file))
             return false;
+    }
     return true;
 }
 

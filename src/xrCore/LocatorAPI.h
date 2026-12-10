@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <initializer_list>
 
 #pragma warning(push)
 #pragma warning(disable : 4995)
@@ -93,6 +94,8 @@ public:
         u32 size_real; //
         u32 size_compressed; // if (size_real==size_compressed) - uncompressed
         u32 modif; // for editor
+        // When the entry was registered last: of two names, the later one comes from the source mounted later
+        u32 order{};
     };
 
     struct archive
@@ -160,6 +163,7 @@ private:
     void check_pathes();
 
     files_set m_files;
+    u32 m_registered{};
     bool bNoRecurse{ true };
 
     Lock* m_auth_lock;
@@ -247,6 +251,10 @@ public:
     FileStatus exist(pcstr path, pcstr name, FSType fsType = FSType::Virtual);
     FileStatus exist(string_path& fn, pcstr path, pcstr name, FSType fsType = FSType::Virtual);
     FileStatus exist(string_path& fn, pcstr path, pcstr name, pcstr ext, FSType fsType = FSType::Virtual);
+    // The one of `name` + each extension that the file system registered last (a later archive, a loose file, a
+    // module): two containers of one picture replace each other as two files of one name do.
+    FileStatus exist_newest(string_path& fn, pcstr path, pcstr name, std::initializer_list<pcstr> extensions,
+        FSType fsType = FSType::Virtual);
 
     bool can_write_to_folder(pcstr path);
     bool can_write_to_alias(pcstr path);

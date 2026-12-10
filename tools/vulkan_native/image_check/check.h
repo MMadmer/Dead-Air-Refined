@@ -51,6 +51,9 @@ void compare_dds(const DdsCase& item, Report& report);
 // The made files: DirectXTex's own writer in every format and shape, the legacy headers by hand, damaged files.
 std::vector<DdsCase> synthetic_corpus();
 
+// The KTX2 reader against the DDS reader: a KTX2 file wrapped from a DDS file, then damaged and mutated copies.
+void compare_ktx2(const std::string& name, const std::vector<uint8_t>& dds, const std::vector<uint8_t>& ktx,
+    Report& report);
 // Pixel services and writers against DirectXTex and WIC.
 void check_pixels(Report& report);
 void check_writers(Report& report);

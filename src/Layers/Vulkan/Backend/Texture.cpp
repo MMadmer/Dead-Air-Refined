@@ -9,8 +9,8 @@ namespace xray::render::RENDER_NAMESPACE
 void fix_texture_name(pstr fn)
 {
     pstr _ext = strext(fn);
-    if (_ext && (!xr_stricmp(_ext, ".tga") || !xr_stricmp(_ext, ".dds") || !xr_stricmp(_ext, ".bmp") ||
-        !xr_stricmp(_ext, ".ogm")))
+    if (_ext && (!xr_stricmp(_ext, ".tga") || !xr_stricmp(_ext, ".dds") || !xr_stricmp(_ext, ".ktx2") ||
+        !xr_stricmp(_ext, ".bmp") || !xr_stricmp(_ext, ".ogm")))
     {
         *_ext = 0;
     }
@@ -205,6 +205,11 @@ private:
 };
 }
 
+FileStatus texture_file(string_path& fn, pcstr folder, pcstr name)
+{
+    return FS.exist_newest(fn, folder, name, { ".dds", ".ktx2" });
+}
+
 bool texture_resolve_name(pcstr fRName, string_path& fn, bool quiet)
 {
     string_path fname;
@@ -224,7 +229,7 @@ bool texture_resolve_name(pcstr fRName, string_path& fn, bool quiet)
     if (isBump)
     {
         string_path gameTexturePath;
-        if (!FS.exist(gameTexturePath, "$game_textures$", fname, ".dds"))
+        if (!texture_file(gameTexturePath, "$game_textures$", fname))
         {
             if (quiet)
                 return false;
@@ -236,8 +241,7 @@ bool texture_resolve_name(pcstr fRName, string_path& fn, bool quiet)
         }
         else
         {
-            if (!FS.exist(fn, "$level$", fname, ".dds") &&
-                !FS.exist(fn, "$game_saves$", fname, ".dds"))
+            if (!texture_file(fn, "$level$", fname) && !texture_file(fn, "$game_saves$", fname))
             {
                 xr_strcpy(fn, gameTexturePath);
             }
@@ -247,7 +251,7 @@ bool texture_resolve_name(pcstr fRName, string_path& fn, bool quiet)
 
     for (cpcstr folder : { "$level$", "$game_saves$", "$game_textures$" })
     {
-        if (FS.exist(fn, folder, fname, ".dds"))
+        if (texture_file(fn, folder, fname))
             return true;
     }
     if (quiet)
@@ -287,15 +291,16 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
     const u8* const ddsData = static_cast<const u8*>(S->pointer());
     img::DdsReadOptions options;
     options.skip_mips = static_cast<u32>(std::max(img_loaded_lod, 0));
+    options.srgb_as_linear = true;
     img::DdsImage dds;
 
-    // The direct path: a block-compressed file of a standard header is uploaded from the mapped file; a volume
-    // skips mips here too, and the header's misc flags are not passed on. A chain whose top is not whole blocks
-    // goes the general way.
+    // The direct path: a block-compressed file of a standard header (or a KTX2 file) is uploaded from the mapped
+    // file; a volume skips mips here too, and the header's misc flags are not passed on. A chain whose top is not
+    // whole blocks goes the general way.
     const u64 fastStart = da_texload_ticks();
     options.skip_volumes = true;
-    const bool fastLoaded = has_standard_header(ddsData, img_size) &&
-        img::describe_dds(ddsData, img_size, options, dds) && img::is_compressed(dds.info.format) &&
+    const bool fastLoaded = (img::is_ktx2(ddsData, img_size) || has_standard_header(ddsData, img_size)) &&
+        img::describe_texture(ddsData, img_size, options, dds) && img::is_compressed(dds.info.format) &&
         (!((dds.kept_width | dds.kept_height) & 3u) || dds.kept_mips == 1) &&
         SUCCEEDED(create_texture_from_dds(ddsData, dds, 0, &pTexture2D));
     probe.sample.create_ms = da_texload_ms_since(fastStart);
@@ -312,7 +317,7 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
     xr_vector<u8> decoded;
     for (int i = 1; i <= 3; ++i) // 3 attempts
     {
-        img::Result loaded = img::describe_dds(ddsData, img_size, options, dds);
+        img::Result loaded = img::describe_texture(ddsData, img_size, options, dds);
         if (loaded && !dds.in_place)
         {
             decoded.resize(dds.decoded_size);
@@ -321,8 +326,8 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
 
         if (!loaded)
         {
-            Msg("! DDS load failed: %s, size=%zu, file=%s", loaded.reason, img_size, fn);
-            if (IWriter* dump = FS.w_open("$logs$", "failed_texture.dds"))
+            Msg("! Texture load failed: %s, size=%zu, file=%s", loaded.reason, img_size, fn);
+            if (IWriter* dump = FS.w_open("$logs$", img::is_ktx2(ddsData, img_size) ? "failed_texture.ktx2" : "failed_texture.dds"))
             {
                 dump->w(S->begin(), S->length());
                 FS.w_close(dump);

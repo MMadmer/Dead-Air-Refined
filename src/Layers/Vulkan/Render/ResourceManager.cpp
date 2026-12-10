@@ -257,14 +257,14 @@ bool texture_season_overlay(pcstr name, const DaSeasonLatch* latch, string_path&
         return false;
     string_path overlay;
     // Lightmaps, LOD atlases and the other level folder textures repeat their names from level to level.
-    if (level[0] && FS.exist(fn, "$level$", name, ".dds"))
+    if (level[0] && texture_file(fn, "$level$", name))
     {
         strconcat(overlay, "seasons" DELIMITER, season, DELIMITER "levels" DELIMITER, level, DELIMITER, name);
-        if (FS.exist(fn, "$game_textures$", overlay, ".dds"))
+        if (texture_file(fn, "$game_textures$", overlay))
             return true;
     }
     strconcat(overlay, "seasons" DELIMITER, season, DELIMITER, name);
-    return FS.exist(fn, "$game_textures$", overlay, ".dds");
+    return texture_file(fn, "$game_textures$", overlay);
 }
 
 //	Already defined in Texture.cpp
