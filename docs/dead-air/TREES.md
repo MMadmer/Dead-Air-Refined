@@ -98,7 +98,9 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
 A placement's species is its kind's own (`species=`), else one of its community's by share - the kind's
 `community=`, the Red Forest's (`red_community`, default `red_forest`) for a red kind, the grass community under the
 root (`[tree_grass_community]`), the class's (`[tree_class_community]`) -, a `conifer` kind among the community's
-conifers and any other among its broadleaves, by the root's hash. At most `kinds_per_level_species` species of one
+conifers and any other among its broadleaves, of those first whose grown trees reach the kind's height within
+`kFitScale` (a tenth either way allowed: an eighteen-metre stock tree of an orchard's community is never a cherry of
+thirteen), by the root's hash. At most `kinds_per_level_species` species of one
 kind stand on a level (the rest take the kind's most frequent of the same look). A share `dead` of each species
 stands dead. A living generic broadleaf kind whose stock trunk is thick for its height (0.6 m and more at breast
 height in the game and over 0.045 of its height: the stock giants stand 1.2-3.3 m thick, a birch's trunk rarely
@@ -151,9 +153,10 @@ makes the template; it grows no wood of its own:
 - **Limits**: 2^24 axes and aux slots a template, a bend chain of seven axes, 80 tree species, arclengths in f32,
   16384 records a frame for both populations.
 
-**The pipeline** (`tools/trees/grove`): a recipe per species (`recipes/<species>.json`: its variants - young, middle
-and old trees, two seeds of a size -, The Grove's growth settings and the twigs it wears) grown in Blender with The
-Grove by `export_grove.py` (its wood and leaves as raw JSON); `grove_convert.py` writes the `.dtgr` of each (the
+**The pipeline** (`tools/trees/grove`): a recipe per species (`recipes/<species>.json`: its variants - saplings of
+3.5 m where the levels hold young trees that small, young, middle and old trees, two seeds of a size -, The Grove's growth settings and the twigs it wears) grown in Blender with The
+Grove by `export_grove.py` (its wood and leaves as raw JSON; a variant grows the same tree every time: its seed
+goes in before the modeller draws its first number, and each process keeps its simulation in a file of its own); `grove_convert.py` writes the `.dtgr` of each (the
 polylines simplified, the levels by the base radius, the dead wood kept from 6 mm); `build_grown.py` converts every
 species' variants into the asset source's `gamedata/meshes/da/trees` and lists them in `grown.json`, which
 `make_trees.py` writes into each species' `models`; `grove_layers.py` cuts the leaf and needle layers from the

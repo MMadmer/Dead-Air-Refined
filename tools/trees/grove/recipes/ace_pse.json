@@ -15,6 +15,20 @@
  },
  "variants": [
   {
+   "name": "ace_pse_s1",
+   "height": 3.5,
+   "max_years": 80,
+   "seed": 21,
+   "params": {}
+  },
+  {
+   "name": "ace_pse_s2",
+   "height": 3.5,
+   "max_years": 80,
+   "seed": 22,
+   "params": {}
+  },
+  {
    "name": "ace_pse_y1",
    "height": 7,
    "max_years": 80,

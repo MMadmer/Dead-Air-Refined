@@ -1190,10 +1190,20 @@ public:
             u32(C.candidates.size()), known, u32(placements.size()), stock, lying, tiny);
     }
 
+    // Whether a species' grown trees fitted within kFitScale reach a height (m), a tenth either way allowed.
+    bool reaches(u32 species, float h)
+    {
+        for (const shared_str& name : g_data.models[species])
+            if (const Grown* G = grown_model(name); G && G->G.bmax.y > 0.5f && h >= G->G.bmax.y * kFitScale[0] * 0.9f &&
+                h <= G->G.bmax.y * kFitScale[1] * 1.1f)
+                return true;
+        return false;
+    }
+
     // The placements' species: the kind's own, else its community's (the Red Forest's for the red stock, else the grass
-    // community under the root, else the class's), a conifer kind among its conifers, by share; a share of them standing
-    // dead; at most kinds_per_level_species species a kind on the level (the rest take the kind's most frequent of the
-    // same look).
+    // community under the root, else the class's) by share: of those of the kind's look (a conifer or not) whose grown
+    // trees reach its height, else of its look, else any; a share of them standing dead; at most
+    // kinds_per_level_species species a kind on the level (the rest take the kind's most frequent of the same look).
     void pick_species()
     {
         for (Placement& P : placements)
@@ -1216,13 +1226,16 @@ public:
             if (comm < 0 || !g_data.communities[comm].used)
                 continue;
             const Community& C = g_data.communities[comm];
-            for (u32 pass = 0; pass < 2 && P.species < 0; ++pass)
+            const float height = k.h > 0.5f ? k.h : P.top;
+            for (u32 pass = 0; pass < 3 && P.species < 0; ++pass)
             {
                 float total = 0.f, w[16]{};
                 for (u32 i = 0; i < C.count; ++i)
                 {
                     const Species& S = g_data.species[C.species[i]];
-                    if (pass == 0 && conifer_species(S) != k.conifer)
+                    if (pass < 2 && conifer_species(S) != k.conifer)
+                        continue;
+                    if (pass == 0 && !reaches(C.species[i], height))
                         continue;
                     w[i] = C.share[i];
                     total += w[i];

@@ -30,6 +30,46 @@
  },
  "variants": [
   {
+   "name": "fra_pen_s1",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 21,
+   "params": {
+    "simulation_flushes": 3,
+    "thicken_join": 1.0,
+    "twig_longevity": 5,
+    "drop_weak": 0.15,
+    "drop_shaded": 0.3,
+    "shade_area": 16,
+    "add_chance": 0.8,
+    "turn_up": 1.0,
+    "surround_density": 0.5,
+    "surround_distance": 3.0,
+    "add_fork": 0.15,
+    "favor_end": 0.3
+   }
+  },
+  {
+   "name": "fra_pen_s2",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 22,
+   "params": {
+    "simulation_flushes": 3,
+    "thicken_join": 1.0,
+    "twig_longevity": 5,
+    "drop_weak": 0.15,
+    "drop_shaded": 0.3,
+    "shade_area": 16,
+    "add_chance": 0.8,
+    "turn_up": 1.0,
+    "surround_density": 0.5,
+    "surround_distance": 3.0,
+    "add_fork": 0.15,
+    "favor_end": 0.3
+   }
+  },
+  {
    "name": "fra_pen_y1",
    "height": 7,
    "max_years": 250,

@@ -27,6 +27,28 @@
  },
  "variants": [
   {
+   "name": "car_bet_s1",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 21,
+   "params": {
+    "simulation_flushes": 3,
+    "surround_density": 0.6,
+    "surround_distance": 2.5
+   }
+  },
+  {
+   "name": "car_bet_s2",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 22,
+   "params": {
+    "simulation_flushes": 3,
+    "surround_density": 0.6,
+    "surround_distance": 2.5
+   }
+  },
+  {
    "name": "car_bet_y1",
    "height": 7,
    "max_years": 250,

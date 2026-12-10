@@ -19,6 +19,32 @@
  },
  "variants": [
   {
+   "name": "sal_fra_s1",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 21,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.1,
+    "favor_end": 0.6,
+    "add_angle": 0.62,
+    "bend_weight": 0.4
+   }
+  },
+  {
+   "name": "sal_fra_s2",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 22,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.1,
+    "favor_end": 0.6,
+    "add_angle": 0.62,
+    "bend_weight": 0.4
+   }
+  },
+  {
    "name": "sal_fra_y1",
    "height": 7,
    "max_years": 250,

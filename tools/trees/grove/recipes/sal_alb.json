@@ -20,6 +20,30 @@
  },
  "variants": [
   {
+   "name": "sal_alb_s1",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 21,
+   "params": {
+    "simulation_flushes": 3,
+    "favor_end": 0.6,
+    "add_angle": 0.62,
+    "bend_weight": 0.4
+   }
+  },
+  {
+   "name": "sal_alb_s2",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 22,
+   "params": {
+    "simulation_flushes": 3,
+    "favor_end": 0.6,
+    "add_angle": 0.62,
+    "bend_weight": 0.4
+   }
+  },
+  {
    "name": "sal_alb_y1",
    "height": 7,
    "max_years": 250,
@@ -45,11 +69,8 @@
    "params": {
     "simulation_flushes": 4,
     "shade_samples": 32,
-    "twig_density": 0.12,
-    "add_fork": 0.55,
-    "add_angle": 0.9,
-    "turn_up": 0.45,
-    "bend_reaction": 0.0
+    "simulation_scale": 1.5,
+    "drop_shaded": 0.2
    }
   }
  ]

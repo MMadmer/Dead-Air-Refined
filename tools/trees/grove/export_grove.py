@@ -23,6 +23,19 @@ prefs.textures_path = TWIGS + r"\TheGroveBarkTexturesPartA"
 prefs.use_geometry_nodes = True
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
+# The seed goes in before the add operator, which already draws from random (the first branch's phyllotaxis), so a
+# variant grows the same tree every time. The grove's file id is the process's: the add operator names it by the
+# clock in hundredths of a second, and processes started together shared one file.
+seed = int(variant.get("seed", 1))
+random.seed(seed)
+try:
+    import numpy
+    numpy.random.seed(seed)
+except ImportError:
+    pass
+import os
+import TheGrove11.Operators.OperatorAdd as OA
+OA.time = lambda: os.getpid() / 100.0
 bpy.ops.the_grove.the_grove_11_add()
 props = bpy.context.collection.THEGROVE11_Properties
 props.presets_menu = recipe["preset"]
@@ -34,13 +47,6 @@ for key, value in list(recipe.get("params", {}).items()) + list(variant.get("par
     if not hasattr(props, key):
         raise SystemExit(f"[ex] unknown property {key}")
     setattr(props, key, value)
-seed = int(variant.get("seed", 1))
-random.seed(seed)
-try:
-    import numpy
-    numpy.random.seed(seed)
-except ImportError:
-    pass
 TARGET_H, MAX_YEARS = float(variant["height"]), int(variant.get("max_years", 150))
 print(f"[ex] {VARIANT}: preset {props.presets_menu}, twig {twig}, seed {seed}, years per step {props.simulation_flushes}, "
       f"scale {props.simulation_scale}")
@@ -111,3 +117,8 @@ nodes = sum(len(b['p']) for b in branches)
 print(f"[ex] done: {years} years, height {info['height']:.2f} m, {len(branches)} branches, {nodes} nodes, "
       f"{len(inst)} twig instances of {sorted(twig_names)}, mesh box {info['mesh_box']}, {time.time() - t0:.0f} s")
 bpy.ops.wm.save_as_mainfile(filepath=OUT + "/" + VARIANT + ".blend")
+# The simulation's own file is scratch: a variant grows again from its recipe and seed.
+import TheGrove11.File as GF
+scratch = GF.get_grove_path(props.unique_id)
+if scratch and os.path.isfile(scratch):
+    os.remove(scratch)

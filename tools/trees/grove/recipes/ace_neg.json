@@ -19,6 +19,32 @@
  },
  "variants": [
   {
+   "name": "ace_neg_s1",
+   "height": 3.5,
+   "max_years": 80,
+   "seed": 21,
+   "params": {
+    "simulation_scale": 2.2,
+    "favor_end": 0.5,
+    "turn_up": 0.5,
+    "add_angle": 0.6,
+    "add_chance": 1.0
+   }
+  },
+  {
+   "name": "ace_neg_s2",
+   "height": 3.5,
+   "max_years": 80,
+   "seed": 22,
+   "params": {
+    "simulation_scale": 2.2,
+    "favor_end": 0.5,
+    "turn_up": 0.5,
+    "add_angle": 0.6,
+    "add_chance": 1.0
+   }
+  },
+  {
    "name": "ace_neg_y1",
    "height": 6,
    "max_years": 80,
@@ -37,36 +63,6 @@
    "max_years": 160,
    "seed": 1,
    "params": {
-    "simulation_scale": 2.8
-   }
-  },
-  {
-   "name": "ace_neg_t1",
-   "height": 16,
-   "max_years": 240,
-   "seed": 1,
-   "params": {
-    "simulation_scale": 4.2
-   }
-  },
-  {
-   "name": "ace_neg_m1c",
-   "height": 10,
-   "max_years": 240,
-   "seed": 1,
-   "params": {
-    "simulation_scale": 2.8,
-    "bend_weight": 1.0,
-    "turn_random": 0.12,
-    "bend_reaction": 0.1
-   }
-  },
-  {
-   "name": "ace_neg_m1d",
-   "height": 10,
-   "max_years": 240,
-   "seed": 1,
-   "params": {
     "simulation_scale": 2.6,
     "bend_weight": 0.85,
     "turn_random": 0.12,
@@ -74,19 +70,7 @@
    }
   },
   {
-   "name": "ace_neg_t1c",
-   "height": 16,
-   "max_years": 240,
-   "seed": 1,
-   "params": {
-    "simulation_scale": 3.4,
-    "bend_weight": 0.8,
-    "turn_random": 0.12,
-    "bend_reaction": 0.1
-   }
-  },
-  {
-   "name": "ace_neg_t1d",
+   "name": "ace_neg_t1",
    "height": 16,
    "max_years": 240,
    "seed": 1,

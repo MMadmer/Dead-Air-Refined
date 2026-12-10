@@ -18,6 +18,26 @@
  },
  "variants": [
   {
+   "name": "sor_auc_s1",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 21,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.6
+   }
+  },
+  {
+   "name": "sor_auc_s2",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 22,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.6
+   }
+  },
+  {
    "name": "sor_auc_y1",
    "height": 5,
    "max_years": 250,

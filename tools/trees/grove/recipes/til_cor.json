@@ -14,6 +14,36 @@
  },
  "variants": [
   {
+   "name": "til_cor_s1",
+   "height": 3.5,
+   "max_years": 80,
+   "seed": 21,
+   "params": {
+    "add_chance": 1.0,
+    "drop_shaded": 0.2,
+    "bend_weight": 0.4,
+    "favor_end": 0.8,
+    "add_angle": 0.7,
+    "turn_up": 0.2,
+    "twig_density": 0.3
+   }
+  },
+  {
+   "name": "til_cor_s2",
+   "height": 3.5,
+   "max_years": 80,
+   "seed": 22,
+   "params": {
+    "add_chance": 1.0,
+    "drop_shaded": 0.2,
+    "bend_weight": 0.4,
+    "favor_end": 0.8,
+    "add_angle": 0.7,
+    "turn_up": 0.2,
+    "twig_density": 0.3
+   }
+  },
+  {
    "name": "til_cor_y1",
    "height": 7,
    "max_years": 80,

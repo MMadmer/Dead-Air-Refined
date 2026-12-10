@@ -1,11 +1,11 @@
 {
  "species": "pop_can",
  "preset": "Poplar - Grey",
- "twig": "\\AspenTwig.blend",
+ "twig": "\\GreyPoplarTwig.blend",
  "params": {
   "auto_prune_enabled": false,
   "drop_stick_around": 0.1,
-  "twig_longevity": 6,
+  "twig_longevity": 2,
   "simulation_scale": 1.5,
   "thicken_join": 0.4,
   "add_regenerate": 0.03,
@@ -17,7 +17,8 @@
   "turn_random": 0.03,
   "add_fork": 0.1,
   "drop_shaded": 0.35,
-  "twig_density": 1.0
+  "add_chance": 0.85,
+  "twig_density": 0.0
  },
  "variants": [
   {
@@ -27,7 +28,11 @@
    "seed": 51,
    "params": {
     "simulation_flushes": 3,
-    "twig_density": 0.8
+    "twig_density": 0.05,
+    "drop_shaded": 0.55,
+    "add_chance": 0.75,
+    "turn_up": 0.7,
+    "bend_weight": 0.4
    }
   },
   {
@@ -40,7 +45,8 @@
     "surround_enabled": true,
     "surround_grow": true,
     "surround_density": 0.35,
-    "shade_samples": 32
+    "shade_samples": 32,
+    "simulation_scale": 1.7
    }
   },
   {
@@ -51,8 +57,8 @@
    "params": {
     "simulation_flushes": 5,
     "shade_samples": 32,
-    "twig_density": 0.8,
-    "drop_shaded": 0.2
+    "simulation_scale": 1.8,
+    "add_chance": 0.65
    }
   }
  ]

@@ -1,11 +1,11 @@
 {
  "species": "pop_nig",
  "preset": "Poplar - Grey",
- "twig": "\\AspenTwig.blend",
+ "twig": "\\GreyPoplarTwig.blend",
  "params": {
   "auto_prune_enabled": false,
   "drop_stick_around": 0.1,
-  "twig_longevity": 6,
+  "twig_longevity": 2,
   "simulation_scale": 1.5,
   "thicken_join": 0.42,
   "add_regenerate": 0.03,
@@ -17,9 +17,32 @@
   "bend_reaction": 0.2,
   "turn_random": 0.04,
   "drop_shaded": 0.4,
-  "twig_density": 1.0
+  "add_chance": 0.85,
+  "twig_density": 0.0
  },
  "variants": [
+  {
+   "name": "pop_nig_s1",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 21,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.05,
+    "drop_shaded": 0.55
+   }
+  },
+  {
+   "name": "pop_nig_s2",
+   "height": 3.5,
+   "max_years": 250,
+   "seed": 22,
+   "params": {
+    "simulation_flushes": 3,
+    "twig_density": 0.05,
+    "drop_shaded": 0.55
+   }
+  },
   {
    "name": "pop_nig_y1",
    "height": 7,
@@ -27,9 +50,8 @@
    "seed": 31,
    "params": {
     "simulation_flushes": 3,
-    "twig_density": 0.8,
-    "drop_shaded": 0.55,
-    "add_chance": 0.85
+    "twig_density": 0.05,
+    "drop_shaded": 0.55
    }
   },
   {
@@ -42,7 +64,8 @@
     "surround_enabled": true,
     "surround_grow": true,
     "surround_density": 0.15,
-    "shade_samples": 32
+    "shade_samples": 32,
+    "bend_weight": 0.7
    }
   },
   {
@@ -53,7 +76,8 @@
    "params": {
     "simulation_flushes": 5,
     "shade_samples": 32,
-    "twig_density": 0.8
+    "add_chance": 1.0,
+    "twig_density": 0.12
    }
   }
  ]

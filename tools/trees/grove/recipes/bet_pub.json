@@ -23,6 +23,34 @@
  },
  "variants": [
   {
+   "name": "bet_pub_s1",
+   "height": 3.5,
+   "max_years": 40,
+   "seed": 21,
+   "params": {
+    "simulation_flushes": 1,
+    "turn_up": 0.35,
+    "twig_density": 0.6,
+    "thicken_join": 1.0,
+    "internode_gain": 0.00015,
+    "simulation_scale": 0.8
+   }
+  },
+  {
+   "name": "bet_pub_s2",
+   "height": 3.5,
+   "max_years": 40,
+   "seed": 22,
+   "params": {
+    "simulation_flushes": 1,
+    "turn_up": 0.35,
+    "twig_density": 0.6,
+    "thicken_join": 1.0,
+    "internode_gain": 0.00015,
+    "simulation_scale": 0.8
+   }
+  },
+  {
    "name": "bet_pub_y1",
    "height": 7,
    "max_years": 40,

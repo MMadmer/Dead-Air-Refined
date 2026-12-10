@@ -20,6 +20,39 @@
  },
  "variants": [
   {
+   "name": "bet_pen_s1",
+   "height": 3.5,
+   "max_years": 40,
+   "seed": 21,
+   "params": {
+    "bend_end_weight": 0.05,
+    "turn_up": 0.25,
+    "simulation_flushes": 1,
+    "twig_density": 0.6,
+    "thicken_join": 1.0,
+    "internode_gain": 0.00025,
+    "simulation_scale": 0.8
+   }
+  },
+  {
+   "name": "bet_pen_s2",
+   "height": 3.5,
+   "max_years": 40,
+   "seed": 22,
+   "params": {
+    "bend_end_weight": 0.05,
+    "turn_up": 0.25,
+    "surround_enabled": true,
+    "surround_density": 0.4,
+    "surround_distance": 4.0,
+    "simulation_flushes": 1,
+    "twig_density": 0.6,
+    "thicken_join": 1.0,
+    "internode_gain": 0.00025,
+    "simulation_scale": 0.8
+   }
+  },
+  {
    "name": "bet_pen_y1",
    "height": 7,
    "max_years": 40,

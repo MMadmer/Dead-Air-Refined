@@ -15,6 +15,34 @@
  },
  "variants": [
   {
+   "name": "rob_pse_s1",
+   "height": 3.5,
+   "max_years": 80,
+   "seed": 21,
+   "params": {
+    "turn_random": 0.1,
+    "turn_up": 0.3,
+    "bend_weight": 0.1,
+    "add_fork": 0.2,
+    "twig_density": 1.0,
+    "twig_longevity": 3
+   }
+  },
+  {
+   "name": "rob_pse_s2",
+   "height": 3.5,
+   "max_years": 80,
+   "seed": 22,
+   "params": {
+    "turn_random": 0.1,
+    "turn_up": 0.3,
+    "bend_weight": 0.1,
+    "add_fork": 0.2,
+    "twig_density": 1.0,
+    "twig_longevity": 3
+   }
+  },
+  {
    "name": "rob_pse_y1",
    "height": 7,
    "max_years": 80,
@@ -31,7 +59,10 @@
     "surround_enabled": true,
     "surround_density": 0.2,
     "surround_distance": 7.0,
-    "twig_density": 0.7
+    "twig_density": 1.0,
+    "twig_longevity": 3,
+    "drop_shaded": 0.3,
+    "auto_prune_low": 3.0
    }
   },
   {
@@ -44,7 +75,10 @@
     "surround_enabled": true,
     "surround_density": 0.3,
     "surround_distance": 6.0,
-    "twig_density": 0.7
+    "twig_density": 1.0,
+    "twig_longevity": 3,
+    "drop_shaded": 0.3,
+    "auto_prune_low": 3.0
    }
   }
  ]

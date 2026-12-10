@@ -170,4 +170,5 @@ review's table. The sheets go into the work folder's `review/`.
 
 ## Cost
 
-The leaf arrays grew from 94 to 188 layers (62.7 MB each, BC7 with mips), the bark arrays from 19 to 55 (18.3 MB each).
+The leaf arrays hold 188 layers at 512 px (62.7 MB each, BC7 with mips), the bark arrays 61 at 1024 px - the shrubs'
+19 and the trees' 42 (81.3 MB each): 288 MB of video memory for the four.

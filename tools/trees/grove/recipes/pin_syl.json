@@ -17,6 +17,38 @@
  },
  "variants": [
   {
+   "name": "pin_syl_s1",
+   "height": 3.5,
+   "max_years": 60,
+   "seed": 21,
+   "params": {
+    "twig_density": 0.3,
+    "twig_longevity": 2,
+    "grow_length": 0.4,
+    "drop_shaded": 0.3,
+    "favor_rising": 0.7,
+    "surround_enabled": true,
+    "surround_density": 0.4,
+    "surround_distance": 3.5
+   }
+  },
+  {
+   "name": "pin_syl_s2",
+   "height": 3.5,
+   "max_years": 60,
+   "seed": 22,
+   "params": {
+    "twig_density": 0.3,
+    "twig_longevity": 2,
+    "grow_length": 0.4,
+    "drop_shaded": 0.3,
+    "favor_rising": 0.7,
+    "surround_enabled": true,
+    "surround_density": 0.5,
+    "surround_distance": 3.0
+   }
+  },
+  {
    "name": "pin_syl_y1",
    "height": 7,
    "max_years": 60,

@@ -28,6 +28,7 @@
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
+#include "Layers/Vulkan/Deferred/da_light_volumes.h"
 
 // Declared BEFORE the render namespace opens: a block-scope extern inside it binds to the
 // enclosing namespace and dies at link. These live in the engine (xr_ioc_cmd.cpp).
@@ -1024,6 +1025,9 @@ void CRender::destroy()
     // resource manager that made them is alive.
     da_trees_bake_destroy();
     da_veg_destroy();
+    // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
+    // the resource manager after it was gone).
+    da_lv_reset();
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
