@@ -549,7 +549,9 @@ HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
             g_vk.vkCmdBlitImage(imm->Cmd(), source->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image->image,
                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, sameSize ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
         }
-        imm->RequireImageAll(image, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
+        const VkImageLayout handover = m_chainProvider && m_chainProvider->ReadsPresentedImage() ?
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        imm->RequireImageAll(image, handover, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
         imm->FlushBarriers();
     }
     const VkSemaphore done = m_renderDone[m_current];

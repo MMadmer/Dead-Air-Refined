@@ -235,6 +235,9 @@ public:
         return m_fn.pOutQueuePresentKHR(static_cast<VkQueue>(queue), static_cast<const VkPresentInfoKHR*>(presentInfo));
     }
 
+    // The swap chain composes the presented image with the UI and the generated frame in passes of its own.
+    bool ReadsPresentedImage() const override { return true; }
+
     ffxContext* Context() { return m_context ? &m_context : nullptr; }
     VkSwapchainKHR Chain() const { return m_chain; }
     VkFormat Format() const { return m_format; }

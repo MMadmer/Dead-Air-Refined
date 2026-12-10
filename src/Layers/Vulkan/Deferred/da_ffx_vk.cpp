@@ -59,6 +59,9 @@ void VKAPI_PTR fsr_no_label_end(VkCommandBuffer) {}
 // is tried next, and labels fall back to no-ops.
 PFN_vkVoidFunction VKAPI_PTR fsr_device_proc(VkDevice device, const char* name)
 {
+    // Its waits go through the layer's locks: the loading screen draws meanwhile.
+    if (void* wait = gvk::SdkWaitFunction(HW.pDevice, name))
+        return reinterpret_cast<PFN_vkVoidFunction>(wait);
     if (const PFN_vkVoidFunction f = s_device_proc(device, name))
         return f;
     const size_t length = xr_strlen(name);
@@ -95,8 +98,8 @@ void da_ffx_vk_route_swapchain()
     if (!fg)
         return;
     static constexpr pcstr names[] = { "vkCreateSwapchainKHR", "vkDestroySwapchainKHR", "vkGetSwapchainImagesKHR",
-        "vkAcquireNextImageKHR", "vkQueuePresentKHR" };
-    u32 patched = 0;
+        "vkAcquireNextImageKHR", "vkQueuePresentKHR", "vkDeviceWaitIdle", "vkQueueWaitIdle" };
+    u32 patched = 0, waits = 0;
     BYTE* base = reinterpret_cast<BYTE*>(fg);
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
@@ -117,7 +120,8 @@ void da_ffx_vk_route_swapchain()
             const char* name = reinterpret_cast<const char*>(byName->Name);
             if (std::none_of(std::begin(names), std::end(names), [&](pcstr n) { return !xr_strcmp(n, name); }))
                 continue;
-            void* proxy = da_streamline_vk_device_proc(name);
+            void* wait = gvk::SdkWaitFunction(HW.pDevice, name);
+            void* proxy = wait ? wait : da_streamline_vk_device_proc(name);
             if (!proxy)
                 continue;
             DWORD old = 0;
@@ -125,11 +129,13 @@ void da_ffx_vk_route_swapchain()
                 continue;
             slot->u1.Function = reinterpret_cast<ULONG_PTR>(proxy);
             VirtualProtect(&slot->u1.Function, sizeof(slot->u1.Function), old, &old);
-            ++patched;
+            ++(wait ? waits : patched);
         }
     }
     if (patched)
         Msg("* [FFX] the runtime's swap chain calls go through Streamline (%u)", patched);
+    if (waits)
+        Msg("* [FFX] the runtime's idle waits go through the layer's locks (%u)", waits);
 }
 
 PFN_vkGetDeviceProcAddr da_ffx_vk_device_proc()

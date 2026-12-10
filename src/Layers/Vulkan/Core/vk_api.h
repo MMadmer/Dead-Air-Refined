@@ -126,6 +126,9 @@ public:
     virtual int GetImages(void* swapchain, UINT* count, void* images) = 0;
     virtual int Acquire(void* swapchain, UINT64 timeout, void* semaphore, UINT* index) = 0;
     virtual int Present(void* queue, const void* presentInfo) = 0;
+    // The provider's own passes read the presented image: it is handed over in SHADER_READ_ONLY_OPTIMAL instead of
+    // PRESENT_SRC_KHR.
+    virtual bool ReadsPresentedImage() const { return false; }
 };
 
 // Makes the chain again, now, through `provider` (null: the layer's own). No buffer of the chain may be held.
@@ -176,10 +179,15 @@ struct LoadingDeviceInfo
     void* queue = nullptr;          // VkQueue
     UINT family = 0;
     std::mutex* queueLock = nullptr; // null for a queue of its own
-    std::mutex* quietLock = nullptr; // held around every use of the queue, before queueLock
+    std::recursive_mutex* quietLock = nullptr; // held around every use of the queue, before queueLock
     bool pushDescriptors = false;
 };
 bool GetLoadingDevice(LoadingDeviceInfo& out);
+
+// The waits an SDK makes itself, for the Vulkan names "vkDeviceWaitIdle" and "vkQueueWaitIdle", to hand it in place of
+// the loader's (null for another name or a device that is not this library's): a device-wide wait keeps the loading
+// screen's presenter still, a queue's wait takes the lock the layer submits to that queue with.
+void* SdkWaitFunction(gvk::Device* device, const char* name);
 
 // True for objects created by this library.
 bool IsLayerDevice(gvk::Device* device);
@@ -429,6 +437,7 @@ using impl::SwapChainProvider;
 using impl::SetSwapChainProvider;
 using impl::Queue;
 using impl::SubmitToQueue;
+using impl::SdkWaitFunction;
 using impl::NativeQueue;
 using impl::SetAdaptiveVsync;
 using impl::SetNextPresentId;

@@ -1787,9 +1787,11 @@ public:
     u32 presentQueueIndex = 0, presentQueueCount = 0; // graphics-family queues for an SDK's presenter
     VkQueue loadingQueue = VK_NULL_HANDLE; // the loading screen's presenter's, when the family had one to spare
     bool loadingShared = false;            // the loading screen's presenter shares this device
-    // Held by the loading screen's presenter around every use of its queue, and around the calls an SDK may wait for
-    // the whole device in (its swap chain's creation and destruction): a device-wide wait excludes every queue's use.
-    std::mutex quietLock;
+    // Held by the loading screen's presenter around every use of its queue, by an SDK's own device-wide waits
+    // (SdkWaitFunction) and around the calls an SDK may wait for the whole device in where its waits are not ours (a
+    // swap chain's creation and destruction): a device-wide wait excludes every queue's use. Recursive: an SDK waits
+    // inside such a call.
+    std::recursive_mutex quietLock;
     std::mutex graphicsQueueLock; // the immediate context, the init uploader (no transfer queue) and present
     std::mutex transferQueueLock;
     std::mutex computeQueueLock;

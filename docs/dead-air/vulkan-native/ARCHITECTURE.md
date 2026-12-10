@@ -160,18 +160,27 @@ measurement of the recording thread asks for it.
 - Every optional ability has a flag in `Caps`, a refusal path and a line in the start log.
 - Nothing waits on the graphics card on the game thread except an explicit read-back.
 - A validation layer run of the reference scene has no error (`-vkdebug`, the SDK's layer on the
-  loader's path through `VK_ADD_LAYER_PATH`). Known and accepted, two reports:
+  loader's path through `VK_ADD_LAYER_PATH`). Known and accepted, three reports:
   - `vkResetQueryPool` per pool while a command buffer in flight names another slot of that
     pool: the core tracks slots, each returned through the timeline (checked 2026-12-08);
-  - Reflex's calls on the game thread (`vkSetLatencyMarkerNV`, `vkLatencySleepNV`) against the
-    swap chain's use on the recording and submit threads (`vkAcquireNextImageKHR`,
-    `vkQueuePresentKHR`), when a marker or the sleep of the simulation falls inside an acquire
-    or a present (checked 2026-12-10). The
+  - Reflex's calls on the game and recording threads (`vkSetLatencyMarkerNV`,
+    `vkLatencySleepNV`) against the swap chain's use on another thread - the recording and
+    submit threads, AMD FSR frame generation's presenter thread (`vkAcquireNextImageKHR`,
+    `vkQueuePresentKHR`) - when a marker or the sleep falls inside an acquire or a present
+    (checked 2026-12-10). The
     markers are timestamps Streamline's Reflex takes on the thread that reaches the frame's
     stage, and `VK_NV_low_latency2` describes them as given by the simulation and the render
     threads; held until the present returns, a marker would stall the simulation behind a
     present that waits for the frame queue. The chain a marker names is alive: a swap chain is
-    made again only on the thread that sets those markers, with the submit thread drained.
+    made again only on the thread that sets those markers, with the submit thread drained;
+  - AMD FSR's runtime writes three components into a four-component storage image
+    (`rw_output`, a compute shader of the prebuilt `amd_fidelityfx_framegeneration_vk.dll`;
+    checked 2026-12-10 with FSR SDK 2.4.0, frame generation 4.0.2). The SPIR-V is AMD's and
+    the alpha of that image is not shown; it goes away with a runtime that writes four.
+  With its frame generation on, that runtime receives the presented image in
+  `SHADER_READ_ONLY_OPTIMAL` (`SwapChainProvider::ReadsPresentedImage`: its own passes compose
+  it) and makes its composition pipelines with a static line width of 0, which the device's
+  `wideLines` allows.
 
 ## 6. Shaders
 
@@ -231,7 +240,11 @@ and XeSS stay: each is used through its Vulkan interface.
   renderer's device: a graphics-family queue kept for it (`DeviceCreateInfo::loadingQueue`,
   `GetLoadingDevice`), or the graphics queue under its lock where the family has none to spare.
   One device in the process: with a second one, an overlay that hooks the presents (RivaTuner
-  Statistics Server) crashed the driver presenting the loading screen. A module's screens look
+  Statistics Server) crashed the driver presenting the loading screen. A device-wide wait
+  excludes every queue's use, so the presenter's queue keeps still under `Device::quietLock`
+  while an SDK waits for the whole device: AMD FSR's own idle waits are handed the layer's
+  (`SdkWaitFunction`, through its device functions and its imports), and a swap chain is made
+  and destroyed under that lock, where Streamline's proxies may wait. A module's screens look
   on Vulkan as they do on DirectX 11.
 - **Renderer modules are loaded on demand.** Today the process holds all three renderer modules
   whatever the choice (measured 2026-12-08: on Vulkan `xrRender_R4.dll` and `xrRender_R5.dll`

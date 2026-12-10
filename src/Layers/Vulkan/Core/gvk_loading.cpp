@@ -240,7 +240,7 @@ public:
     // the renderer's graphics queue's lock when the presenter has no queue of its own, and the lock a device-wide wait
     // of the renderer's takes (vk_layer.h, Device::quietLock)
     std::mutex* queueLock{};
-    std::mutex* quietLock{};
+    std::recursive_mutex* quietLock{};
     u32 family{};
     VkPhysicalDeviceMemoryProperties memory{};
     VkDeviceSize uniformAlign{ 256 };
@@ -277,7 +277,8 @@ public:
     // The queue to itself for a submit, a present or a wait.
     struct Held
     {
-        std::unique_lock<std::mutex> quiet, queue;
+        std::unique_lock<std::recursive_mutex> quiet;
+        std::unique_lock<std::mutex> queue;
     };
     Held hold()
     {

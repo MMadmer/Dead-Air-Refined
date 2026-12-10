@@ -414,17 +414,54 @@ VkPhysicalDevice PickPhysicalDevice(VkInstance instance, const LUID& luid)
     return discrete ? discrete : any;
 }
 
-// The device the loading screen's presenter shares (GetLoadingDevice).
-std::mutex g_loadingLock;
-Device* g_loadingDevice = nullptr;
+// The renderer's device: the loading screen's presenter shares it (GetLoadingDevice) and an SDK's own waits name it
+// (SdkWaitFunction).
+std::mutex g_rendererLock;
+Device* g_renderer = nullptr;
+
+Device* RendererDevice(VkDevice vk)
+{
+    std::lock_guard lock(g_rendererLock);
+    return g_renderer && g_renderer->vk == vk ? g_renderer : nullptr;
+}
+
+VkResult VKAPI_PTR SdkDeviceWaitIdle(VkDevice vk)
+{
+    Device* d = RendererDevice(vk);
+    if (!d)
+        return g_vk.vkDeviceWaitIdle(vk);
+    std::lock_guard quiet(d->quietLock);
+    return g_vk.vkDeviceWaitIdle(vk);
+}
+
+VkResult VKAPI_PTR SdkQueueWaitIdle(VkQueue queue)
+{
+    std::mutex* lock = nullptr;
+    {
+        std::lock_guard registry(g_rendererLock);
+        if (Device* d = g_renderer; d && queue)
+        {
+            if (queue == d->graphicsQueue)
+                lock = &d->graphicsQueueLock;
+            else if (queue == d->computeQueue)
+                lock = &d->computeQueueLock;
+            else if (queue == d->transferQueue)
+                lock = &d->transferQueueLock;
+        }
+    }
+    if (!lock)
+        return g_vk.vkQueueWaitIdle(queue);
+    std::lock_guard held(*lock);
+    return g_vk.vkQueueWaitIdle(queue);
+}
 } // namespace
 
 bool GetLoadingDevice(LoadingDeviceInfo& out)
 {
     out = {};
-    std::lock_guard lock(g_loadingLock);
-    Device* d = g_loadingDevice;
-    if (!d)
+    std::lock_guard lock(g_rendererLock);
+    Device* d = g_renderer;
+    if (!d || !d->loadingShared)
         return false;
     out.instance = d->instance;
     out.physicalDevice = d->physical;
@@ -1467,6 +1504,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     en.depthClamp = supported.depthClamp;
     en.depthBiasClamp = supported.depthBiasClamp;
     en.fillModeNonSolid = supported.fillModeNonSolid;
+    // The renderer draws no lines; AMD FSR frame generation's swap chain makes its composition pipelines with a static
+    // line width of 0, which only wide lines allow.
+    en.wideLines = supported.wideLines;
     en.occlusionQueryPrecise = supported.occlusionQueryPrecise;
     en.vertexPipelineStoresAndAtomics = supported.vertexPipelineStoresAndAtomics;
     en.shaderImageGatherExtended = supported.shaderImageGatherExtended;
@@ -2091,9 +2131,9 @@ void Device::Shutdown()
             record->ready = false;
     }
     {
-        std::lock_guard lock(g_loadingLock);
-        if (g_loadingDevice == this)
-            g_loadingDevice = nullptr;
+        std::lock_guard lock(g_rendererLock);
+        if (g_renderer == this)
+            g_renderer = nullptr;
     }
     if (vk)
     {
@@ -2329,10 +2369,9 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
         *featureLevel = created->GetFeatureLevel();
     if (immediate)
         created->GetImmediateContext(immediate);
-    if (created->loadingShared)
     {
-        std::lock_guard lock(g_loadingLock);
-        g_loadingDevice = created;
+        std::lock_guard lock(g_rendererLock);
+        g_renderer = created;
     }
     *device = created;
     return S_OK;
@@ -2392,6 +2431,17 @@ bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize)
         g_vk = saved;
     }
     return ok;
+}
+
+void* SdkWaitFunction(gvk::Device* device, const char* name)
+{
+    if (!name || !IsLayerDevice(device))
+        return nullptr;
+    if (!strcmp(name, "vkDeviceWaitIdle"))
+        return reinterpret_cast<void*>(&SdkDeviceWaitIdle);
+    if (!strcmp(name, "vkQueueWaitIdle"))
+        return reinterpret_cast<void*>(&SdkQueueWaitIdle);
+    return nullptr;
 }
 
 bool IsLayerDevice(gvk::Device* device)
