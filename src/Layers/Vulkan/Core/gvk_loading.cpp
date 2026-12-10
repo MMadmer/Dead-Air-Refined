@@ -35,7 +35,6 @@
 #include <mfmediaengine.h>
 #pragma pop_macro("WINVER")
 #include <wincodec.h>
-#include <dwmapi.h>
 
 #include <atomic>
 #include <cmath>
@@ -1053,7 +1052,10 @@ struct Frame
 {
     VkCommandBuffer cmd{};
     VkFence fence{};
-    VkSemaphore acquired{};
+    // The image's release by the presentation engine, waited for on this thread: a queue that waited for it would
+    // stop for good when the window is hidden before the engine lets the image go, and every wait for the device
+    // (an overlay's present, an SDK) with it.
+    VkFence acquired{};
     Arena arena;
     u64 serial{};
 };
@@ -1077,8 +1079,6 @@ public:
     bool exited{};
     std::atomic<bool> abandoned{};
     std::atomic<bool> dead{};
-    // the presenter's window, while it has one
-    HWND window{};
     // when the thread last went round its loop: one that has not for a while is stuck in a call that does not come back
     std::atomic<ULONGLONG> aliveAt{};
     std::atomic<float> progress{ 0.f };
@@ -1099,6 +1099,8 @@ private:
     bool m_copyable{};
     bool m_stale{};
     Frame m_frames[kFrames];
+    // acquire fences the presentation engine never signalled, released with the device's objects
+    std::vector<VkFence> m_strayAcquires;
     u32 m_slot{};
     VkSampler m_clamp{}, m_wrap{}, m_point{};
     VkShaderModule m_vs{};
@@ -1123,6 +1125,8 @@ private:
     u32 m_opened{};
     // the frames of a loading: how many, the longest wait between two
     u32 m_frameCount{}, m_lastFrame{}, m_longest{}, m_slow{};
+    // the longest wait for an image's release, and the images never released
+    u32 m_acquireLongest{}, m_unreleased{};
     // a video's sound fading out after the window went
     u32 m_fadeFrom{};
     // loading_screen_capture: frames of its own saved four times a second, for the QA of what the game cannot
@@ -1291,13 +1295,13 @@ private:
             return fail("vkAllocateCommandBuffers", result);
         VkFenceCreateInfo fi{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
         fi.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-        const VkSemaphoreCreateInfo si{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
+        const VkFenceCreateInfo unsignaled{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
         for (u32 i = 0; i < kFrames; ++i)
         {
             m_frames[i].cmd = buffers[i];
             if (vk().vkCreateFence(m_gpu.device, &fi, nullptr, &m_frames[i].fence) != VK_SUCCESS ||
-                vk().vkCreateSemaphore(m_gpu.device, &si, nullptr, &m_frames[i].acquired) != VK_SUCCESS)
-                return fail("a frame's fence or semaphore");
+                vk().vkCreateFence(m_gpu.device, &unsignaled, nullptr, &m_frames[i].acquired) != VK_SUCCESS)
+                return fail("a frame's fences");
         }
         m_gpu.setupCmd = buffers[kFrames];
         if (vk().vkCreateFence(m_gpu.device, &fi, nullptr, &m_gpu.setupFence) != VK_SUCCESS)
@@ -1368,7 +1372,7 @@ private:
                 if (f.fence)
                     vk().vkDestroyFence(m_gpu.device, f.fence, nullptr);
                 if (f.acquired)
-                    vk().vkDestroySemaphore(m_gpu.device, f.acquired, nullptr);
+                    vk().vkDestroyFence(m_gpu.device, f.acquired, nullptr);
                 f = {};
             }
             m_gpu.destroy(m_gpu.setupArena.buffer);
@@ -1381,6 +1385,9 @@ private:
                     vk().vkDestroySampler(m_gpu.device, s, nullptr);
             if (m_vs)
                 vk().vkDestroyShaderModule(m_gpu.device, m_vs, nullptr);
+            for (VkFence stray : m_strayAcquires)
+                vk().vkDestroyFence(m_gpu.device, stray, nullptr);
+            m_strayAcquires.clear();
             m_gpu.collect(true);
             m_gpu.device = VK_NULL_HANDLE;
             m_gpu.queue = VK_NULL_HANDLE;
@@ -2136,7 +2143,8 @@ private:
         m_gpu.collect(false);
 
         u32 index = 0;
-        VkResult result = vk().vkAcquireNextImageKHR(m_gpu.device, m_chain, 100'000'000ull, f.acquired, VK_NULL_HANDLE, &index);
+        vk().vkResetFences(m_gpu.device, 1, &f.acquired);
+        VkResult result = vk().vkAcquireNextImageKHR(m_gpu.device, m_chain, 100'000'000ull, VK_NULL_HANDLE, f.acquired, &index);
         if (result == VK_ERROR_OUT_OF_DATE_KHR)
         {
             m_stale = true;
@@ -2150,6 +2158,24 @@ private:
             return;
         }
         const bool suboptimal = result == VK_SUBOPTIMAL_KHR;
+        // An image the engine does not let go of: its fence is put aside, still pending, and the chain made again.
+        const auto acquireFrom = std::chrono::steady_clock::now();
+        const VkResult released = vk().vkWaitForFences(m_gpu.device, 1, &f.acquired, VK_TRUE, 500'000'000ull);
+        m_acquireLongest = std::max(m_acquireLongest, u32(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                              std::chrono::steady_clock::now() - acquireFrom).count()));
+        if (released != VK_SUCCESS)
+        {
+            ++m_unreleased;
+            m_strayAcquires.push_back(f.acquired);
+            const VkFenceCreateInfo unsignaled{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+            m_stale = true;
+            if (vk().vkCreateFence(m_gpu.device, &unsignaled, nullptr, &f.acquired) != VK_SUCCESS)
+            {
+                f.acquired = VK_NULL_HANDLE;
+                die();
+            }
+            return;
+        }
 
         // progress eases after each step: half the way in about a tenth of a second
         const float dt = std::min(float(time - m_easedAt) * 0.001f, 0.25f);
@@ -2220,17 +2246,12 @@ private:
         m_gpu.frameCmd = VK_NULL_HANDLE;
         m_gpu.frameArena = nullptr;
 
-        VkSemaphoreSubmitInfo wait{ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO };
-        wait.semaphore = f.acquired;
-        wait.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
         VkSemaphoreSubmitInfo signal{ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO };
         signal.semaphore = m_rendered[index];
         signal.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
         VkCommandBufferSubmitInfo cb{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO };
         cb.commandBuffer = f.cmd;
         VkSubmitInfo2 si{ VK_STRUCTURE_TYPE_SUBMIT_INFO_2 };
-        si.waitSemaphoreInfoCount = 1;
-        si.pWaitSemaphoreInfos = &wait;
         si.commandBufferInfoCount = 1;
         si.pCommandBufferInfos = &cb;
         si.signalSemaphoreInfoCount = 1;
@@ -2327,7 +2348,6 @@ private:
             std::lock_guard guard(lock);
             failed = !ok;
             ready = ok;
-            window = ok ? m_window : nullptr;
         }
         wake.notify_all();
         if (!ok)
@@ -2372,14 +2392,15 @@ private:
                 clear_layers();
                 m_opened = m_easedAt = now;
                 m_eased = progress.load(std::memory_order_relaxed);
-                m_frameCount = m_longest = m_slow = 0;
+                m_frameCount = m_longest = m_slow = m_acquireLongest = m_unreleased = 0;
             }
             else if (!shown && m_shown)
             {
                 m_shown = false;
                 hide_window();
-                Msg("* [loading] its own thread drew %u frame(s); the longest wait between two %u ms, %u over 50 ms", m_frameCount,
-                    m_longest, m_slow);
+                Msg("* [loading] its own thread drew %u frame(s); the longest wait between two %u ms, %u over 50 ms; an image "
+                    "waited for at most %u ms, %u never released", m_frameCount, m_longest, m_slow, m_acquireLongest,
+                    m_unreleased);
                 m_fadeFrom = now;
             }
 
@@ -2424,7 +2445,6 @@ private:
             if (abandoned)
                 return;
             closing = true;
-            window = nullptr;
         }
         wake.notify_all();
         shutdown();
@@ -2490,18 +2510,9 @@ public:
         if (!m_presenter.want || m_presenter.dead.load())
             return false;
         const bool alive = m_presenter.alive();
-        if (alive == m_stalled)
-        {
-            if (!alive)
-                Msg("! [loading] the loading screen's own thread has not drawn for %llu s: the game draws its loading "
-                    "screen itself", Presenter::kAliveMs / 1000);
-            // A stuck thread's window would keep its last frame over the game: it is cloaked, by a thread of its own,
-            // in case the system asks the window's thread anything.
-            if (const HWND window = m_presenter.window)
-                std::thread([window, cloak = BOOL(!alive)] {
-                    DwmSetWindowAttribute(window, DWMWA_CLOAK, &cloak, sizeof(cloak));
-                }).detach();
-        }
+        if (!alive && !m_stalled)
+            Msg("! [loading] the loading screen's own thread has not drawn for %llu s: the game draws its loading screen "
+                "itself", Presenter::kAliveMs / 1000);
         m_stalled = !alive;
         return alive;
     }

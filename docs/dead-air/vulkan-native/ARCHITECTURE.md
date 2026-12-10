@@ -263,11 +263,15 @@ and XeSS stay: each is used through its Vulkan interface.
   presenter's own bounded waits), after which the thread is left behind and touches nothing of
   the device again. The presenter's own idle wait is an empty submit and a fence waited for
   with no lock held. A presenter that has not gone round its loop for 2 s counts as not shown:
-  the game draws its loading screen itself and the presenter's window is cloaked. The hang
-  watchdog logs the presenter's stack beside the main thread's. A
-  presenter stuck in a present under an overlay's hooks (RivaTuner Statistics Server) once
-  kept the lock, and the next device reset stopped the game for good. A module's screens look
-  on Vulkan as they do on DirectX 11.
+  the game draws its loading screen itself. The hang watchdog logs the presenter's stack beside
+  the main thread's. The presenter's queue never waits for its window: an image is acquired
+  with a fence its thread waits for (500 ms at most; one never released is put aside and the
+  chain made again), never with a semaphore its frame waits for. A window hidden at a loading's
+  end before the presentation engine let such an image go kept that semaphore unsignalled for
+  good: the presenter's queue stopped, and with it every wait for the device - the presenter's
+  own idle wait under the quiet lock, then an overlay's present hook (RivaTuner Statistics
+  Server) waiting for its fence on that queue -, and the game with them at the next device
+  reset. A module's screens look on Vulkan as they do on DirectX 11.
 - **Renderer modules are loaded on demand.** Today the process holds all three renderer modules
   whatever the choice (measured 2026-12-08: on Vulkan `xrRender_R4.dll` and `xrRender_R5.dll`
   are loaded and bring `d3dcompiler_47.dll` with them). The module of the mode that was asked
