@@ -9326,6 +9326,191 @@ c_fruit_unripe = 225:#5A6527
 c_fruit_ripe = 225:#9B322C
 c_catkin = 135:#CEDFCE
 
+[tree_species_53]
+name = que_rob_gr
+; Quercus robur L. - grown (The Grove 11, the Oak preset with the European oak twigs, 84 years)
+height = 20, 28
+width = 0.55, 0.9
+classes = TREE, YOUNG
+dead = 0
+spread_days = 5
+; architecture: the young tree grown whole (YOUNG) and the levels grafted on a stock skeleton (the
+; stock trunk, limbs and card branches are level 0; da_shrub_gen.h)
+href = 10
+envelope = ellipsoid
+env_base = 0.15
+stems = 1, 1
+root_r = 0.06
+stem_spread = 0, 6
+stem_len = 1, 1
+stem_up = 0.3
+stem_arch = 0
+stem_wobble = 0.15
+stem_radius = 0.1
+stem_seg = 0.3
+leader = 0
+whorl_step = 0
+levels = 3
+sag = 0.6
+zig = 0.3
+graft_levels = 3
+l1_density = 1.8
+l1_start = 0.25
+l1_end = 0.95
+l1_angle = 65, 50
+l1_phyllo = 137.5
+l1_per_node = 1
+l1_len = 0.45, 0.2
+l1_len_jitter = 0.3
+l1_up = 0.05
+l1_outward = 0.3
+l1_wobble = 0.3
+l1_radius = 0.5
+l1_seg_len = 0.2
+l1_min_len = 0.2
+l2_density = 4
+l2_start = 0.1
+l2_end = 1
+l2_angle = 60, 50
+l2_phyllo = 137.5
+l2_per_node = 1
+l2_len = 0.45, 0.25
+l2_len_jitter = 0.3
+l2_up = 0.1
+l2_outward = 0.15
+l2_wobble = 0.32
+l2_radius = 0.55
+l2_seg_len = 0.1
+l2_min_len = 0.06
+l3_density = 6
+l3_start = 0.4
+l3_end = 1
+l3_angle = 55, 45
+l3_phyllo = 137.5
+l3_per_node = 1
+l3_len = 0.35, 0.2
+l3_len_jitter = 0.3
+l3_up = 0.2
+l3_outward = 0.05
+l3_wobble = 0.3
+l3_radius = 0.6
+l3_seg_len = 0.05
+l3_min_len = 0.03
+leaf_kind = simple
+shoot_len = 0.25
+lai = 5.5
+fill_len = 0.12, 0.4
+fill_shell = 0.5
+fill_clump = 0.55
+fill_up = 0.2
+fill_from = 0.2
+spur_share = 0.25
+spur_leaves = 4, 6
+spray_len = 0.072
+leaf_spacing = 0.012
+leaf_per_node = 1
+leaf_phyllo = 144
+leaf_angle = 40, 70
+leaf_flat = 0.6
+leaf_droop = 0.08
+leaf_len = 0.07, 0.12
+leaf_wid = 0.04, 0.07
+petiole = 0.005
+tip_shrink = 0.7
+leaflets = 6
+bloom_place = axil
+bloom_share = 0.06
+bloom_size = 0.01
+bloom_droop = 0.6
+fruit_size = 0.025
+catkin_share = 0.2
+catkin_len = 0.05
+catkin_droop = 1
+; drawing (r3\da_shrub_common.h shrub_prof)
+leaf_outline = lobed
+leaflet_ratio = 0.579
+translucency = 0.45
+gloss = 0.15
+flutter = 0.1
+fold = 0.2
+underside = 1.25, 0.08
+jitter = 0.15, 0.06
+bloom_shape = none
+petals = 5
+fruit_shape = nut
+fruits = 2
+catkin_shape = hanging
+bark = 0.9, 0.15, 0.1
+needle_density = 1
+evergreen = 0
+lobes = 7
+autumn_mix = 0.378, 0.5, 0.3, 0.35
+; the crown: the share of the crown field the grafted shoots fill, how closely the grafted branches
+; follow the stock card branches; the autumn's order leaf by leaf: the weight of the height (the top
+; first) and of the shade (+: the inner leaves first - birch, aspen, poplars, willows, a conifer's old
+; needles; -: the outer ones - maples, oaks, lime; Kitao et al. 2022)
+crown_fill = 0.75
+stock_card_follow = 0.7
+autumn_order = 0.45, -0.3
+; the radius (m) under which its wood wears the young twig's skin, not its bark (a birch's white
+; bark on its limbs, its twigs dark)
+twig_r = 0.006
+; marcescence: the share of its leaves a young tree keeps withered through the winter, its last to
+; fall (an old tree a twelfth of it: the engine scales it by the tree's youth)
+marcescent = 0.6
+; the wood a cut end shows: the sapwood (linear rgb), the heartwood and its share of the radius, a
+; year's ring width (m)
+wood_sap = 0.7157, 0.5647, 0.3515
+wood_heart = 0.3968, 0.1878, 0.0685, 0.7
+ring_width = 0.0025
+; textures (tools/shrubs/textures; the tree layers):
+; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
+; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
+; the squares over the elements; the bark as the species wears it
+leaf_tex = 188, 189, 111, -1
+leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+bark_tex = 29
+bark_tex_upper = 30
+bark_zone = 0.1667, 0.4167
+bark_zone_mode = share
+bark_zone_order = fissures
+lichen = 0.3
+leaf_fit = 1.0331, 1.0638, 0.0165, 0.4411
+card_fit = 1.3789, 0.8185, 0.0083
+young_relief = 0.25
+bark_tint = 1.04, 1, 1
+bark_contrast = 1.25
+bark_scale = 6
+; the upper bark's own tile scale and contrast (a smooth young bark at 1)
+bark_scale_upper = 2
+bark_contrast_upper = 1
+; season keys (day of year: value; colours sRGB)
+leaf_out = 118:1, 119:0, 127:0.45, 150:1
+leaf_grow = 118:1, 119:0.3, 150:0.85, 170:1
+autumn = 118:1, 119:0, 285:0, 300:0.65, 320:1
+fallen = 118:1, 119:0, 300:0, 320:1
+bloom = 1:0
+bloom_stage = 1:0
+fruit = 140:0, 150:1, 287:1, 312:0
+ripe = 140:0, 225.4:0.7, 262:1, 292:1.25, 312:1.4
+catkin = 114:0, 122:1, 128:2, 140:2, 148:3, 154:0
+catkin_grow = 114:0.4, 130:1
+autumn_spread = 1:0.5
+fruit_keep = 1:1
+c_young = 127:#5D5A2E
+c_summer = 166:#39542B, 196.5:#375031, 227.5:#3A5431, 258:#354C2A, 288.5:#3E4C21
+c_autumn_a = 300:#6B5942
+c_autumn_b = 300:#6E4A2A
+c_dead = 320:#6B5D52
+c_under = 196.5:#485441
+c_bark = 15.5:#847F73
+c_twig = 15.5:#543E37
+c_petal = 126:#B8B150
+c_centre = 126:#D8B040
+c_fruit_unripe = 262:#4F5A27
+c_fruit_ripe = 262:#736747
+c_catkin = 126:#B8B150
+
 [tree_community_1]
 name = pine_forest
 species = pin_syl:86, bet_pen:9, que_rob:2, pop_tre:2, sor_auc:1
@@ -9437,7 +9622,7 @@ red_community = red_forest
 0608cd13dad2814f = TREE, red, sapling, community=red_forest, skel=b0e06d0449b3d874
 0819e8f8987fd1c0 = YOUNG, community=floodplain, skel=p0819e8f8987fd1c0
 085272e41e058d59 = TREE, conifer, species=pic_abi, skel=11ee8f622f196e64
-097dee071d192780 = TREE, species=que_rob, skel=dfa3653fef21d5cb
+097dee071d192780 = TREE, species=que_rob_gr, skel=grove_oak.dtgr
 0a3a7769a745d1a7 = TREE, dead, community=pine_forest_dead, skel=ecb240f8eb76d797
 0a4e533cc5baeded = YOUNG, community=floodplain, skel=p0a4e533cc5baeded
 0b76f69046562aee = TREE, red, species=que_rob, skel=6e8c7b1f5bcdd528
@@ -9554,7 +9739,7 @@ red_community = red_forest
 6119f7109b6d5e34 = TREE, conifer, species=pic_abi, skel=2bf11fa0301883c3
 613476605635b438 = TREE, species=t_pru_cer, skel=a3d54a4bc9cc7620
 6237125a8b93a2b3 = TREE, species=que_rob, skel=e4dee90158a5f503
-624af4ff2acf88d5 = TREE, species=que_rob, skel=dfa3653fef21d5cb
+624af4ff2acf88d5 = TREE, species=que_rob_gr, skel=grove_oak.dtgr
 630b27d73f32297e = TREE, community=pine_birch_thick, skel=3455e093ccce6fb0
 6394b374e8d032b5 = TREE, dead, community=pine_forest_dead, skel=6394b374e8d032b5
 63989f619adcadca = TREE, conifer, species=pic_abi, skel=ccd31e148f9e8a6f
@@ -9735,7 +9920,7 @@ c4247f032dea647b = TREE, sapling, species=que_rob, skel=2e24c60317bf9ac3
 c45efb8484c7e04a = TREE, dead, community=pine_birch_dead, skel=8f7bcb1b8316fc28
 c4d1a9e148ff6da7 = TREE, red, sapling, community=red_forest, skel=81219f324cb6cde0
 c638a9beac1dc806 = TREE, dead, community=birch_aspen_dead, skel=41fe2935e6696ee8
-c7bfd245c1f4305a = TREE, species=que_rob, skel=dfa3653fef21d5cb
+c7bfd245c1f4305a = TREE, species=que_rob_gr, skel=grove_oak.dtgr
 c7e61c73abcb6d51 = TREE, red, conifer, species=pic_abi, skel=ff60e46fda6d1484
 c82c84cb4a58341d = TREE, dead, red, conifer, species=pin_syl_dead, skel=a1db208cf7615425
 c887bb30e915ac99 = TREE, dead, conifer, species=pic_abi_dead, skel=bf772d83c78350c8

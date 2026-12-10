@@ -260,6 +260,27 @@ grid; any other size is refused (the kind stands stock, with a log line). `gener
 - **Limits**: 2^24 axes and aux slots a template, a bend chain of seven axes (a fixed axis ends it), 80 tree species,
   arclengths in f32, 16384 records a frame for both populations.
 
+## Grown trees
+
+A kind may wear a whole tree made in a tree modeller instead of the generator's growth: `skel=<name>.dtgr` in its
+`[tree_kinds]` line (the file in `meshes\da\trees`, its format in `tools/trees/FORMAT.md`, "Grown tree file"). The
+stock tree still stands for the collision and the placement; the file's skeleton takes the stock's axes in order,
+and its wood and leaves are drawn as they were grown - no grafting, trimming or pruning. Seasons, wind, the tiers,
+the billboards and the shadows treat the template like any other.
+
+- **One template per file and species**, whichever kinds wear it and however they lean (`da_trees.cpp`, `build`).
+- **The leaf budget**: the template asks for its file's leaves with the generator's margin and keeps every one of
+  them when they fit its share; over it, the least lit leaves go first, as in a grown template.
+- **Its species** (`tools/trees/grove/grown.json`, read by `make_trees.py`) copies the base species' growth, phenology
+  and drawing with `leaf_kind = simple` and the leaf layers the file was made with (`grove_layers.py` cuts them from
+  the modeller's leaf scans and appends them to `shrub_leaf_d/_n.dds`).
+- **The pipeline**: `tools/trees/grove/export_grove.py` grows the tree in Blender with The Grove and writes its
+  branches and twigs as JSON; `grove_convert.py` makes the `.dtgr` of it (the trunk and limbs over 4 cm as the
+  skeleton, the twigs' leaves as leaves); `grove_layers.py` makes the layers; `make_trees.py` writes the kinds and
+  the species.
+- The log names each grown file as it is read, where its first trees stand (`grown tree ... stands at`) and how many
+  of its leaves the budget kept.
+
 ## Templates and the disk cache
 
 A template is a kind, a species and a tilt bucket: every placement of them draws it on its own transform. The level's
@@ -819,5 +840,5 @@ not the ltx.
 <!-- tree data: tools/trees/make_trees.py -->
 ## Data
 
-`configs/dead_air_x64_trees.ltx` is written by `tools/trees/make_trees.py` (never edit the ltx) from the census `tools/trees/data/tree_kinds.json` (`tools/trees/census_trees.py`: the engine's keys on the raw levels, parity with every `[shrub_kinds]` key and `[shrub_families]` row) and the species research (`tools/trees/data/tree_photo_colours.json`), the leaf elements of the texture botany (`tools/shrubs/textures/tree_leaf_botany.py`) and the texture layers (`tools/shrubs/textures/out/tree_layers.json`). 52 species (`[tree_species_N]`: 30 of the research, 12 burnt variants `_brn`/`_char`, 10 dead variants `_dead`), 22 communities, kinds: STOCK 24 (515 placements), TREE 313 (19189 placements), YOUNG 48 (773 placements). Tables, rules and the keys beyond the shrubs': [TREE_DATA.md](TREE_DATA.md).
+`configs/dead_air_x64_trees.ltx` is written by `tools/trees/make_trees.py` (never edit the ltx) from the census `tools/trees/data/tree_kinds.json` (`tools/trees/census_trees.py`: the engine's keys on the raw levels, parity with every `[shrub_kinds]` key and `[shrub_families]` row) and the species research (`tools/trees/data/tree_photo_colours.json`), the leaf elements of the texture botany (`tools/shrubs/textures/tree_leaf_botany.py`) and the texture layers (`tools/shrubs/textures/out/tree_layers.json`). 53 species (`[tree_species_N]`: 30 of the research, 12 burnt variants `_brn`/`_char`, 10 dead variants `_dead`), 22 communities, kinds: STOCK 24 (515 placements), TREE 313 (19189 placements), YOUNG 48 (773 placements). Tables, rules and the keys beyond the shrubs': [TREE_DATA.md](TREE_DATA.md).
 <!-- end of tree data -->

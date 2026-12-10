@@ -236,8 +236,35 @@ snapped to a stock stem position within 2 m when the inventory lists stems; 5 ri
 + 1.2 cm (1.5-15 cm) tapering to 45 %; flags 8, `stock_sides` 0, `fit_err` 0, `climbable` 0; header flag 16; no
 patches. Cards, card axes and the crown field as above.
 
+## Grown tree file
+
+A `.dtgr` file is a whole tree made in a tree modeller (`tools/trees/grove/grove_convert.py` writes it from The Grove):
+a skeleton of the format above for its trunk and limbs, the rest of its wood as polylines and every leaf as it was
+grown. The engine draws the skeleton's axes as rings and the grown axes as segment tubes, and grows nothing of its own
+on it. Little-endian, in model space (metres, y up); in this order:
+
+| Part | Size | Content |
+|---|---|---|
+| Header | 32 B | `<4s7I`: magic `DTGR`, version 1, the skeleton's bytes, grown axes, points, leaves, flags (0), reserved (0) |
+| Skeleton | as said | a DTSK file of version 1 without cards or patches |
+| Grown axes | 24 B each | `<iIfIII`: parent, level, attach, first point, points, flags |
+| Points | 16 B each | `<4f`: position, radius |
+| Leaves | 52 B each | `<3f3f3fffIf`: base, direction, side, length, width, axis, s |
+
+- A file is exactly the sum of its parts.
+- **Axes** are numbered with the skeleton's first, then the grown ones in file order. A grown axis' parent is a lower
+  number than its own; `level` is 1..3, `attach` the arclength on the parent (clamped to its length), two points or
+  more. Flag 1 is dead wood: drawn, no leaves.
+- **Points** run from the axis' base to its tip; a radius is in (0, 2) m and does not grow along the axis (the
+  reader takes the smaller of two neighbours for a segment's end).
+- **Leaves**: `base` is where the petiole starts, `direction` the unit midrib towards the tip, `side` a unit vector
+  across the blade with `cross(direction, side)` its upper side; `length` and `width` in (0, 1) m are the blade's
+  extent along those; `axis` the wood it grows on, `s` its arclength there. The layer the leaf wears is its species'.
+- The reader refuses a file whose part is out of its range; a position more than four times the skeleton's box (or
+  40 m) off the origin counts as such.
+
 ## Reading
 
 `tools/trees/skeleton/dtsk.py` has the reference reader (`unpack`) and the validator (`validate`: parents first,
 ring ranges, unit and orthogonal t/n, increasing s from 0, attach inside the parent, patch indices, card axes, grid
-size).
+size). `grove_convert.py` checks its skeleton with the same validator.

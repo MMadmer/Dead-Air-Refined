@@ -1,0 +1,45 @@
+{
+ "layers": {
+  "grove_oak_a": {
+   "cover": 0.4415
+  },
+  "grove_oak_b": {
+   "cover": 0.4407
+  }
+ },
+ "species": {
+  "que_rob_gr": {
+   "base": "que_rob",
+   "layers": [
+    "grove_oak_a",
+    "grove_oak_b"
+   ],
+   "leaf_fit": [
+    1.0331,
+    1.0638,
+    0.0165,
+    0.4411
+   ],
+   "leaf_hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ],
+   "source": "The Grove 11, the Oak preset with the European oak twigs, 84 years"
+  }
+ },
+ "trees": {
+  "grove_oak": {
+   "file": "grove_oak.dtgr",
+   "kinds": [
+    "c7bfd245c1f4305a",
+    "097dee071d192780",
+    "624af4ff2acf88d5"
+   ],
+   "species": "que_rob_gr"
+  }
+ }
+}

@@ -4335,6 +4335,178 @@ void generate_on_skeleton(const Arch& arch_in, const Skeleton& skel, uint32_t se
     out.climb_top = ts.climb_top;
 }
 
+bool read_grown(const void* data, size_t bytes, Skeleton& skel, GrownWood& out, const char** why)
+{
+    out = GrownWood{};
+    const auto fail = [why](const char* reason) {
+        if (why)
+            *why = reason;
+        return false;
+    };
+    const uint8_t* p = static_cast<const uint8_t*>(data);
+    if (!p || bytes < 32 || std::memcmp(p, "DTGR", 4) != 0)
+        return fail("not a DTGR file");
+    const auto u32_at = [p](size_t at) {
+        uint32_t v;
+        std::memcpy(&v, p + at, 4);
+        return v;
+    };
+    const auto f32_at = [p](size_t at) {
+        float v;
+        std::memcpy(&v, p + at, 4);
+        return v;
+    };
+    const auto v3_at = [&f32_at](size_t at) { return v3(f32_at(at), f32_at(at + 4), f32_at(at + 8)); };
+    if (u32_at(4) != 1)
+        return fail("an unknown version");
+    const uint64_t skel_bytes = u32_at(8), na = u32_at(12), np = u32_at(16), nl = u32_at(20);
+    if (32 + skel_bytes + 24 * na + 16 * np + 52 * nl != bytes)
+        return fail("a size its counts do not give");
+    if (!read_skeleton(p + 32, size_t(skel_bytes), skel, why))
+        return false;
+    if (skel.cards.size() || skel.patch_verts.size())
+        return fail("a skeleton with cards or patches");
+    out.n_skel_axes = uint32_t(skel.axes.size());
+    const uint64_t total = out.n_skel_axes + na;
+    const float lim = 4.f * std::max({std::abs(skel.bmin.x), std::abs(skel.bmin.z), std::abs(skel.bmax.x), std::abs(skel.bmax.y),
+        std::abs(skel.bmax.z), 10.f});
+    const auto sane = [lim](V3 v) {
+        return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z) && std::abs(v.x) < lim && std::abs(v.y) < lim &&
+            std::abs(v.z) < lim;
+    };
+    size_t at = 32 + size_t(skel_bytes);
+    out.axes.resize(size_t(na));
+    for (uint32_t i = 0; i < na; ++i, at += 24)
+    {
+        GrownAxis& a = out.axes[i];
+        a.parent = int32_t(u32_at(at));
+        a.level = u32_at(at + 4);
+        a.attach = f32_at(at + 8);
+        a.first_point = u32_at(at + 12);
+        a.n_points = u32_at(at + 16);
+        a.flags = u32_at(at + 20);
+        // (A parent precedes its child: the skeleton's axes, then this file's in order.)
+        if (a.parent < 0 || uint64_t(a.parent) >= out.n_skel_axes + i || a.level < 1 || a.level > 3 || !std::isfinite(a.attach) ||
+            a.attach < 0.f || a.n_points < 2 || uint64_t(a.first_point) + a.n_points > np)
+            return fail("an axis with a bad parent, level or point range");
+    }
+    out.points.resize(size_t(np));
+    for (uint32_t i = 0; i < np; ++i, at += 16)
+    {
+        out.points[i] = {v3_at(at), f32_at(at + 12)};
+        if (!sane(out.points[i].p) || !(out.points[i].r > 0.f && out.points[i].r < 2.f))
+            return fail("a point out of reach or a bad radius");
+    }
+    out.leaves.resize(size_t(nl));
+    for (uint32_t i = 0; i < nl; ++i, at += 52)
+    {
+        GrownLeaf& f = out.leaves[i];
+        f.p = v3_at(at);
+        f.dir = v3_at(at + 12);
+        f.side = v3_at(at + 24);
+        f.len = f32_at(at + 36);
+        f.wid = f32_at(at + 40);
+        f.axis = u32_at(at + 44);
+        f.s = f32_at(at + 48);
+        if (!sane(f.p) || !sane(f.dir) || !sane(f.side) || std::abs(length(f.dir) - 1.f) > 0.01f || std::abs(length(f.side) - 1.f) > 0.01f ||
+            !(f.len > 0.f && f.len < 1.f) || !(f.wid > 0.f && f.wid < 1.f) || f.axis >= total || !(f.s >= 0.f && f.s < 100.f))
+            return fail("a leaf out of reach, of a bad size or on no axis");
+    }
+    return true;
+}
+
+void generate_grown(const Arch& arch, const Skeleton& skel, const GrownWood& wood, uint32_t seed, uint32_t elem_cap, Template& out)
+{
+    out = Template{};
+    out.tree = true;
+    TreeState ts;
+    ts.S = &skel;
+    const V3 ext = skel.bmax - skel.bmin;
+    Builder b(arch, out, seed, std::max(skel.bmax.y, 1.f), std::max(std::max(ext.x, ext.z), 0.5f));
+    b.tree = &ts;
+    b.tree_crown();
+    b.tree_stock();
+    // The template's axis of each of the file's: the skeleton's as tree_stock took them (every axis of rings), then the
+    // grown ones after them.
+    std::vector<int32_t> map(size_t(wood.n_skel_axes) + wood.axes.size(), -1);
+    int32_t next = 0;
+    for (uint32_t a = 0; a < wood.n_skel_axes; ++a)
+    {
+        const SkelAxis& X = skel.axes[a];
+        if (!(X.flags & skaFromCards) && X.n_rings >= 2 && size_t(X.first_ring) + X.n_rings <= skel.rings.size())
+            map[a] = next++;
+    }
+    if (size_t(next) != out.axes.size())
+        return;
+    for (uint32_t i = 0; i < wood.axes.size(); ++i)
+    {
+        const GrownAxis& G = wood.axes[i];
+        const int32_t parent = map[size_t(G.parent)];
+        if (parent < 0)
+            continue;
+        map[wood.n_skel_axes + i] = int32_t(out.axes.size());
+        Axis ax;
+        ax.parent = parent;
+        ax.attach = std::min(G.attach, out.axes[size_t(parent)].length);
+        ax.level = G.level;
+        ax.dead = ax.leafless = (G.flags & 1u) != 0;
+        ax.first_seg = uint32_t(out.segments.size());
+        const GrownPoint* P = wood.points.data() + G.first_point;
+        float s = 0.f;
+        for (uint32_t k = 0; k + 1 < G.n_points; ++k)
+        {
+            Segment g;
+            g.a = P[k].p;
+            g.b = P[k + 1].p;
+            g.ra = P[k].r;
+            g.rb = std::min(P[k + 1].r, P[k].r);
+            g.axis = uint32_t(out.axes.size());
+            g.s0 = s;
+            s += length(g.b - g.a);
+            out.segments.push_back(g);
+        }
+        ax.segs = uint32_t(out.segments.size()) - ax.first_seg;
+        ax.base = P[0].p;
+        ax.dir = normalize(P[1].p - P[0].p, kUp);
+        ax.length = std::max(s, 0.01f);
+        ax.r_base = P[0].r;
+        ax.r_tip = P[G.n_points - 1].r;
+        out.axes.push_back(ax);
+    }
+    b.wood_segments = uint32_t(out.segments.size());
+    // The leaves as they grew, each its seasonal order from its place in the crown (the cap drops the least lit).
+    out.leaves.reserve(wood.leaves.size());
+    for (const GrownLeaf& g : wood.leaves)
+    {
+        const int32_t axis = map[g.axis];
+        if (axis < 0)
+            continue;
+        const Order o = b.tree_order(g.p + g.dir * (0.5f * g.len));
+        Leaf f;
+        f.p = g.p;
+        f.dir = g.dir;
+        f.side = g.side;
+        f.len = g.len;
+        f.wid = g.wid;
+        f.area = g.len * g.wid * kBladeFill;
+        f.axis = uint32_t(axis);
+        f.s = std::min(g.s, out.axes[size_t(axis)].length);
+        f.rank = o.rank;
+        f.fall = o.fall;
+        f.light = o.light;
+        out.leaves.push_back(f);
+    }
+    b.leaf_cap = std::max(elem_cap, 1000u);
+    b.finish_leaves();
+    b.tree_order_quantiles();
+    b.sky_visibility();
+    b.mechanics();
+    b.bounds();
+    b.clusters();
+    b.blobs();
+    out.climb_top = ts.climb_top;
+}
+
 namespace
 {
 // Up to n numbers of a comma separated list.

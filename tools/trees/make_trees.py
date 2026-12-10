@@ -1716,6 +1716,9 @@ def kind_value(k):
     """[tree_kinds] value of a kind, and the decision for the docs."""
     cls = k['class']
     flags = []
+    if k['key'] in GROWN_KINDS:
+        sp, f = GROWN_KINDS[k['key']]
+        return 'TREE, species=%s, skel=%s' % (sp, f), sp, None, 'grown: the tree in %s (tools/trees/grove)' % f
     if cls == 'STOCK':
         return ', '.join(['STOCK'] + (['dead'] if k['dead'] else []) + (['red'] if k['red'] else []) +
                          (['conifer'] if k['conifer'] else [])), None, None, k['stock_reason']
@@ -1859,6 +1862,39 @@ def burnt_variants():
         TEXTURES[vid] = t
         BURNT_NOTES[vid] = dict(base=base, zone=zone, kinds=[k['key'] for k in ks], top=round(top, 2), char=csrc)
     return csrc
+
+
+# ======================================================================================================
+# Grown trees: kinds a growth simulator's tree stands as (tools/trees/grove, docs/dead-air/TREES.md "Grown trees")
+# ======================================================================================================
+GROWN = _json(os.path.join(HERE, 'grove', 'grown.json'))
+GROWN_KINDS = {}
+
+
+def grown_variants():
+    """Each grown tree's species: its base species drawing the leaves the file holds (simple leaves) on the grown
+    tree's own leaf layers - after the manifest's, in their names' order (grove_layers.py, build_arrays.py) -, and the
+    kinds that stand as the grown tree (skel=<file>.dtgr)."""
+    first = len(LEAF_TEX.get('layers', []))
+    order = sorted(GROWN.get('layers', {}))
+    for vid, g in sorted(GROWN.get('species', {}).items()):
+        base = g['base']
+        s = SP[base]
+        a = {k: (dict(v) if isinstance(v, dict) else list(v) if isinstance(v, list) else v) for k, v in s['arch'].items()}
+        a['leaf_kind'] = 'simple'
+        SP[vid] = dict(id=vid, latin='%s - grown (%s)' % (s['latin'], g.get('source', 'tools/trees/grove')), h=list(s['h']),
+                       w=list(s['w']), arch=a, draw=dict(s['draw']), extra=dict(s['extra']), base=base)
+        PHENO[vid] = PHENO[base]
+        t = dict(TEXTURES[base])
+        la, lb = (first + order.index(n) for n in (g['layers'] + g['layers'])[:2])
+        t['tex'] = [la, lb, t['tex'][2], -1]
+        t['hull'] = list(g['leaf_hull'])
+        t['fit'] = list(g['leaf_fit'])
+        t['cover'] = g['leaf_fit'][3]
+        TEXTURES[vid] = t
+    for tree in GROWN.get('trees', {}).values():
+        for key in tree['kinds']:
+            GROWN_KINDS[key] = (tree['species'], tree['file'])
 
 
 # ======================================================================================================
@@ -2197,6 +2233,7 @@ def main():
     check_fits()
     burnt_variants()
     dead_variants()
+    grown_variants()
     ids = list(SP.keys())
     assert len(ids) <= TREE_SPECIES_MAX, len(ids)
     for name, shares in COMMUNITIES.items():

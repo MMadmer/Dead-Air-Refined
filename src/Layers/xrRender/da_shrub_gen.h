@@ -431,6 +431,44 @@ void generate_on_skeleton(const Arch& arch, const Skeleton& skel, uint32_t seed,
 // LAI over its mean element: the level's budget is shared by these).
 uint32_t tree_leaf_need(const Arch& arch, const Skeleton& skel, V3 up);
 
+// ---- Grown trees (docs/dead-air/TREES.md, "Grown trees"; tools/trees/FORMAT.md, "Grown tree file") ----------------
+// A tree a growth simulator made whole (tools/trees/grove): gamedata/meshes/da/trees/<name>.dtgr holds a skeleton of its
+// trunk and limbs (a .dtsk: rings, no patches, no cards, its crown grid from its leaves), the rest of its wood as
+// polylines and every leaf as it grew. Axis indices below n_skel_axes are the skeleton's axes, the rest this file's.
+struct GrownAxis
+{
+    int32_t parent{-1};
+    uint32_t level{1};
+    float attach{};
+    uint32_t first_point{}, n_points{};
+    uint32_t flags{}; // 1: dead wood (grey, bare)
+};
+struct GrownPoint
+{
+    V3 p;
+    float r{};
+};
+struct GrownLeaf
+{
+    V3 p, dir, side; // the petiole's start, the midrib (unit), across the blade (unit; cross(dir, side) its upper side)
+    float len{}, wid{};
+    uint32_t axis{};
+    float s{};
+};
+struct GrownWood
+{
+    uint32_t n_skel_axes{};
+    std::vector<GrownAxis> axes;
+    std::vector<GrownPoint> points;
+    std::vector<GrownLeaf> leaves;
+};
+// Parses a .dtgr file's bytes into its skeleton and its grown wood; false (why: the reason) for a malformed one.
+bool read_grown(const void* data, size_t bytes, Skeleton& skel, GrownWood& out, const char** why = nullptr);
+// The grown tree as a template: the skeleton's axes the stock wood (generate_on_skeleton's), the grown wood and leaves as
+// the file has them, then the same light, seasonal order, mechanics, clusters and blobs as a generated tree;
+// elem_cap: the most leaf elements the level's budget leaves it (the least lit go first).
+void generate_grown(const Arch& arch, const Skeleton& skel, const GrownWood& wood, uint32_t seed, uint32_t elem_cap, Template& out);
+
 // Sets one architecture key of a species section (dead_air_x64_shrubs.ltx: href, envelope, stems, l2_angle,
 // leaf_kind, ...) from its text value; false for a key that is not an architecture key.
 bool arch_set(Arch& arch, const char* key, const char* value);

@@ -281,6 +281,9 @@ struct Skel
     bool tried{}, ok{};
     da_shrub::Skeleton S;
     u64 hash{};
+    // A grown tree's file (.dtgr): its skeleton above, its grown wood and leaves here (da_shrub_gen.h generate_grown).
+    bool grown{};
+    da_shrub::GrownWood G;
 };
 
 // The columns of preset 0..4 (minimum..extreme): where each foliage tier ends by its species' leaf on the screen (the
@@ -1439,13 +1442,18 @@ public:
             return nullptr;
         }
         pcstr why = nullptr;
-        e.ok = da_shrub::read_skeleton(r->pointer(), size_t(r->length()), e.S, &why);
+        e.grown = !xr_stricmp(strext(file) ? strext(file) : "", ".dtgr");
+        e.ok = e.grown ? da_shrub::read_grown(r->pointer(), size_t(r->length()), e.S, e.G, &why)
+                       : da_shrub::read_skeleton(r->pointer(), size_t(r->length()), e.S, &why);
         e.hash = fnv(r->pointer(), size_t(r->length()));
         FS.r_close(r);
         if (!e.ok)
             Msg("! [trees] skeleton %s: %s, the trees of its kinds stand stock", file, why ? why : "unreadable");
         else if (e.S.rings_tamed)
             Msg("~ [trees] skeleton %s: %u misfit rings held (profiles past 0.6 of the radius, radii past their axis's bound)", file, e.S.rings_tamed);
+        if (e.ok && e.grown)
+            Msg("* [trees] grown tree %s: %u skeleton axes, %u grown axes, %u leaves", file, u32(e.S.axes.size()), u32(e.G.axes.size()),
+                u32(e.G.leaves.size()));
         return e.ok ? &e : nullptr;
     }
 
@@ -1455,7 +1463,7 @@ public:
     void collect_placements()
     {
         Census& C = census();
-        u32 known = 0, stock = 0, lying = 0, no_skel = 0, tiny = 0;
+        u32 known = 0, stock = 0, lying = 0, no_skel = 0, tiny = 0, grown_shown = 0;
         const float sbc = ps_r__Tree_SBC * 1.3333f;
         for (u32 ci = 0; ci < C.candidates.size(); ++ci)
         {
@@ -1529,6 +1537,9 @@ public:
             P.youth = (k.sapling || k.cls == tcYoung) ? 1.f
                                                        : std::clamp((g_data.young_h[1] - P.top) / (g_data.young_h[1] - g_data.young_h[0]), 0.f, 1.f);
             placements.push_back(P);
+            // (Where a grown tree stands, the first few: a test of one is walked up to.)
+            if (S->grown && ++grown_shown <= 12)
+                Msg("* [trees] grown tree %s stands at %.1f %.1f %.1f", k.skel.c_str(), xf.c.x, xf.c.y, xf.c.z);
         }
         Msg("* [trees] %u FLODs of tree parts, %u stock trees of the data: %u placements, %u kept stock by class, %u lying, "
             "%u without a skeleton, %u too small",
@@ -1645,17 +1656,21 @@ public:
         {
             if (P.species < 0)
                 continue;
-            const TKey key{P.kind, P.species, P.bucket};
+            // (A grown tree is one model whatever kind wears it and however it leans: one template per file and species.)
+            const bool grown = P.skel && P.skel->grown;
+            const u64 kind = grown ? P.skel->hash : P.kind;
+            const u32 bucket = grown ? 0u : P.bucket;
+            const TKey key{kind, P.species, bucket};
             const auto [it, fresh] = tmpl_of.try_emplace(key, u32(jobs.size()));
             if (fresh)
             {
                 Job j{};
-                j.kind = P.kind;
+                j.kind = kind;
                 j.species = u32(P.species);
-                j.bucket = P.bucket;
+                j.bucket = bucket;
                 j.up = P.up;
                 j.skel = P.skel;
-                j.seed = u32(P.kind ^ (P.kind >> 32)) * 2654435761u + u32(P.species) * 7919u + P.bucket * 104729u;
+                j.seed = u32(kind ^ (kind >> 32)) * 2654435761u + u32(P.species) * 7919u + bucket * 104729u;
                 jobs.push_back(std::move(j));
             }
             P.tmpl = it->second;
@@ -1677,7 +1692,9 @@ public:
                 {
                     const Species& S = g_data.species[jobs[i].species];
                     const bool leafless = S.name.size() > 5 && (strstr(S.name.c_str(), "_dead") || strstr(S.name.c_str(), "_char"));
-                    const u32 n = da_shrub::tree_leaf_need(S.arch, jobs[i].skel->S, jobs[i].up);
+                    // (A grown tree asks for its own leaves, with the generator's margin.)
+                    const Skel& K = *jobs[i].skel;
+                    const u32 n = K.grown ? u32(double(K.G.leaves.size()) * 1.1) : da_shrub::tree_leaf_need(S.arch, K.S, jobs[i].up);
                     need[i] = leafless ? std::min(n, 16000u) : n;
                 }
             });
@@ -1691,9 +1708,12 @@ public:
             {
                 const double fair = rest / double(order.size() - k);
                 double c = std::clamp(std::min(double(need[order[k]]), fair), 4000.0, 640000.0);
-                // (Down to a quarter step of its power of two.)
-                const double step = std::exp2(std::floor(std::log2(c))) / 4.0;
-                c = std::max(std::floor(c / step) * step, 4000.0);
+                // (Down to a quarter step of its power of two; a grown tree that fits keeps every leaf of its file.)
+                if (!jobs[order[k]].skel->grown || double(need[order[k]]) > c)
+                {
+                    const double step = std::exp2(std::floor(std::log2(c))) / 4.0;
+                    c = std::max(std::floor(c / step) * step, 4000.0);
+                }
                 jobs[order[k]].leaf_cap = u32(c);
                 rest = std::max(rest - c, 0.0);
             }
@@ -1716,6 +1736,11 @@ public:
             if (capped)
                 Msg("* [trees] the leaf budget holds %u of %u templates under their species' leaf area (the least at %.0f %% of it)",
                     capped, u32(jobs.size()), least * 100.0);
+            for (const Job& j : jobs)
+                if (j.skel->grown)
+                    Msg("* [trees] grown tree template (species %s): %u of its %u leaves under the leaf budget",
+                        g_data.species[j.species].name.c_str(), std::min(j.leaf_cap, u32(j.skel->G.leaves.size())),
+                        u32(j.skel->G.leaves.size()));
         }
         string_path dir;
         FS.update_path(dir, "$app_data_root$", "cache" DELIMITER "trees" DELIMITER);
@@ -1767,7 +1792,10 @@ public:
                     j.axes.clear();
                     j.aux.clear();
                     da_shrub::Template T;
-                    da_shrub::generate_on_skeleton(g_data.species[j.species].arch, j.skel->S, j.seed, j.up, j.leaf_cap, T);
+                    if (j.skel->grown)
+                        da_shrub::generate_grown(g_data.species[j.species].arch, j.skel->S, j.skel->G, j.seed, j.leaf_cap, T);
+                    else
+                        da_shrub::generate_on_skeleton(g_data.species[j.species].arch, j.skel->S, j.seed, j.up, j.leaf_cap, T);
                     pack_tree(T, j.meta, j.elems, j.axes, j.aux, j.seed);
                     j.leaves = u32(T.leaves.size());
                     j.ok = true;

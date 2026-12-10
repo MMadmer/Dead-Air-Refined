@@ -97,6 +97,7 @@ The trees write no `max_leaves`: the generator sizes a tree's leaves by its own 
 | 50 | que_rob_dead | *Quercus robur L. - dead: the dead barks* | 20-28 | spray (6) lobed | 3 | none | nut | hanging | 127 / 150 | 126-140 | 262 | 300 | 320 | top 0.45, shade -0.3, marcescent 0.6 | 4-10 |
 | 51 | sal_fra_dead | *Salix x fragilis L. - dead: the dead barks* | 15-22 | spray (7) lanceolate | 3 | none | cotton | upright | 110 / 133 | 105-118 | 150 | 303 | 322 | top 0.45, shade +0.4 | 4-10 |
 | 52 | sor_auc_dead | *Sorbus aucuparia L. - dead: the dead barks* | 5-12 | compound (13) lanceolate | 3 | corymb | berry | none | 112 / 135 | 135-150 | 225 | 272 | 298 | top 0.4, shade +0.2 | 3-6 |
+| 53 | que_rob_gr | *Quercus robur L. - grown (The Grove 11, the Oak preset with the European oak twigs, 84 years)* | 20-28 | simple lobed | 3 | none | nut | hanging | 127 / 150 | 126-140 | 262 | 300 | 320 | top 0.45, shade -0.3, marcescent 0.6 | 4-10 |
 
 ### Communities
 
@@ -206,8 +207,8 @@ The generator's elements at the species' mean sizes against the ones the layers'
 | TREE | pin_syl_dead | 18 | 20 | 2305 | 18 |
 | TREE | pic_abi | 23 | 27 | 1897 | 0 |
 | TREE | pop_tre | 13 | 14 | 1752 | 0 |
-| TREE | que_rob | 36 | 41 | 1433 | 0 |
 | TREE | community birch_aspen | 6 | 6 | 1418 | 0 |
+| TREE | que_rob | 34 | 38 | 1354 | 0 |
 | TREE | community town | 6 | 6 | 1282 | 0 |
 | TREE | bet_pen | 19 | 19 | 1221 | 0 |
 | TREE | aln_glu | 14 | 17 | 1086 | 0 |
@@ -227,6 +228,7 @@ The generator's elements at the species' mean sizes against the ones the layers'
 | TREE | community pine_birch_dead | 5 | 5 | 100 | 5 |
 | TREE | community red_forest_thick | 7 | 7 | 90 | 0 |
 | TREE | community red_forest | 11 | 11 | 89 | 0 |
+| TREE | que_rob_gr | 2 | 3 | 79 | 0 |
 | TREE | jug_reg | 10 | 10 | 79 | 0 |
 | TREE | community pine_forest | 4 | 4 | 78 | 0 |
 | TREE | sal_alb | 5 | 6 | 44 | 0 |

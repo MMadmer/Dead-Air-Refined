@@ -1,4 +1,4 @@
-"""Put this checkout's build and its gamedata overlay into the live install (D:\\Games\\Dead Air).
+"""Put this checkout's build and its gamedata overlay into the live install (D:\\Games\\Dead Air), or the install given.
 
 Every file goes in by rename from a temp copy next to it, so a hardlink shared with the live game is
 replaced, never written through. Content bundles are deployed separately by deploy_dead_air_x64_content.ps1.
@@ -28,6 +28,10 @@ def sha(p):
 
 
 def main():
+    # (Another install - the QA rig - as the one argument.)
+    global DST
+    if len(sys.argv) > 1:
+        DST = sys.argv[1]
     rel_bin = os.path.join(REPO, 'bin', 'x64', 'Release')
     names = [l.strip() for l in open(os.path.join(REPO, 'packaging', 'dead-air-x64', 'installer', 'runtime-files.txt'), encoding='utf-8')
              if l.strip() and not l.startswith('#')]

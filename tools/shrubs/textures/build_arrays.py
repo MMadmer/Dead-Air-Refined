@@ -42,6 +42,15 @@ TOOLS = os.path.join(os.environ.get('DAR_ASSET_TOOLS', r'D:\Tools\asset-pipeline
 
 
 SRC = HERE
+# The grown trees' leaf layers (tools/trees/grove/grove_layers.py): after the manifest's, in their names' order.
+GROWN = os.path.join(REPO, 'tools', 'trees', 'grove')
+
+
+def grown_layers():
+    path = os.path.join(GROWN, 'grown.json')
+    if not os.path.exists(path):
+        return []
+    return [os.path.join(GROWN, 'build', 'layers', n) for n in sorted(load_json(path).get('layers', {}))]
 
 
 def load(name):
@@ -327,7 +336,7 @@ def main():
     write_text(os.path.join(SRC, 'out', 'tree_layers.json'), json.dumps(tl, indent=1))
     print('tree_layers: %d species, leaf layers %d.., bark layers %d..' % (len(tl['species']), tl['tree_leaf_first'],
                                                                           tl['tree_bark_first']))
-    lp = [os.path.join(SRC, 'build', 'leaf', l['name']) for l in leaf['layers']]
+    lp = [os.path.join(SRC, 'build', 'leaf', l['name']) for l in leaf['layers']] + grown_layers()
     bt = [os.path.join(SRC, 'build', 'bark', t['name']) for t in bark['types']]
     for f in lp + bt:
         for suffix in ('_d.png', '_n.png'):
