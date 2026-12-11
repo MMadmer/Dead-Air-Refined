@@ -6,10 +6,11 @@
 Every branch The Grove kept is an axis of the file as it grew - its nodes (simplified where they lie on a straight line
 within a tenth of their radius) and its radii unchanged -, the trunk first, each branch after its parent and attached
 where it leaves it. Dead branches thinner than --dead-r are left out. A branch that ends thick (a broken or shed limb's
-stub, a cut top) is closed by a rounded end of bark. Each twig instance's stem is an axis on the living branch it grows
-from (the nearest point of the wood to the stem's foot), as thick as the stem at its foot, its leaves the file's
-leaves. Blender's axes (z up) become the
-engine's (y up).
+stub, a cut top) is closed by a rounded end of bark. Each twig instance's wood is axes - every part of it, its forks
+too, as centre lines (wood_lines) -: its stem on the living branch it grows from (the nearest point of the wood to the
+stem's foot), its side shoots on the shoot they leave, each as thick as it is at its foot; its leaves are the file's
+leaves, each on the shoot nearest its base and drawn to within LEAF_REACH of it (a twig whose stem alone was kept hung
+a poplar's leaves a hand off any wood). Blender's axes (z up) become the engine's (y up).
 
 A conifer's needles are gathered into tufts along their shoots (--tufts: the species' tuft length, m), the elements the
 engine draws a conifer's needles as.
@@ -19,10 +20,13 @@ another species', or a whole compound leaf where the species' layers are its lea
 about its petiole so that their median length is that (m), --leaf-aspect makes each one that many times longer than
 wide (a conifer's tuft keeps its area), and --leaf-scale grows them all by a factor beyond that (a crown The Grove grew
 sparser than the photographs). --leaf-keep keeps that share of the leaves, alike along every twig (a crown denser than
-the photographs: a twig whose small leaves are drawn as whole compound leaves).
+the photographs: a twig whose small leaves are drawn as whole compound leaves). --leaves-per-m holds the leaves to
+that many a metre of the tree's height: whole twigs go, the crown's inner ones first, and the leaves left grow (by
+--leaf-grow-cap at most) to keep the crown's cover.
 
 Usage: python -I grove_convert.py <raw.json> <out.dtgr> [--dead-r 0.006] [--tufts 0.1] [--leaf-len 0.08]
-       [--leaf-aspect 2] [--leaf-scale 1] [--leaf-keep 1] [--stats <stats.json>]"""
+       [--leaf-aspect 2] [--leaf-scale 1] [--leaf-keep 1] [--leaves-per-m 0] [--leaf-grow-cap 1.6]
+       [--stats <stats.json>]"""
 import argparse
 import json
 import math
@@ -42,6 +46,9 @@ NUB_R = 0.0035
 FOOT, STEM_R = 0.015, 0.006
 # The wood's sample spacing (m) for finding a twig's branch.
 SAMPLE = 0.02
+# A twig's wood is sliced by the distance along its surface from its foot every SKEL_STEP (m); a side shoot shorter
+# than SKEL_MIN (m) is left to the shoot it grows from.
+SKEL_STEP, SKEL_MIN = 0.008, 0.03
 
 
 def to_engine(p):
@@ -96,10 +103,139 @@ def project(p, q):
     return float(s[k] + t[k] * np.linalg.norm(ab[k])), float(d[k])
 
 
+def wood_lines(v, parts):
+    """A twig's wood as centre lines: every part of it (a tube, or a stem that forks) sliced by the distance along its
+    surface from its foot - the part nearest the twig's origin first, from its end there, each other part from its end
+    nearest the lines made before it -, each slice's pieces a point of the line, the pieces joined slice to slice. From
+    the foot each line follows its longest way on, and every other way is a line of its own from the point it leaves.
+    Each line: points, radii and its parent line (-1 the twig's branch); a line's first point is where it leaves its
+    parent."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components, dijkstra
+    lines = []
+    todo = [np.array(sorted({j for t in ts for j in t[0]})) for ts in parts]
+    tris = list(parts)
+    while todo:
+        if lines:
+            near = cKDTree(np.vstack([ln['p'] for ln in lines]))
+            gap = [near.query(v[ids])[0] for ids in todo]
+        else:
+            gap = [np.linalg.norm(v[ids], axis=1) for ids in todo]
+        k = int(np.argmin([g.min() for g in gap]))
+        ids, ts, gk = todo.pop(k), tris.pop(k), gap.pop(k)
+        loc = {j: i for i, j in enumerate(ids)}
+        q = v[ids]
+        e = np.array([(loc[t[0][x]], loc[t[0][(x + 1) % 3]]) for t in ts for x in range(3)])
+        w = np.linalg.norm(q[e[:, 0]] - q[e[:, 1]], axis=1) + 1e-9
+        g = coo_matrix((np.concatenate([w, w]), (np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([e[:, 1], e[:, 0]]))),
+                       shape=(len(q), len(q))).tocsr()
+        # (The foot is the ring of the part's end, so its slices are rings round the tube, not bands across it.)
+        roots = np.nonzero(gk <= gk.min() + 0.004)[0]
+        dist = dijkstra(g, indices=roots, min_only=True)
+        dist[~np.isfinite(dist)] = 0.0
+        sl = np.floor(dist / SKEL_STEP).astype(int)
+        same = sl[e[:, 0]] == sl[e[:, 1]]
+        n_nodes, lab = connected_components(coo_matrix((np.ones(int(same.sum())), (e[same, 0], e[same, 1])),
+                                                       shape=(len(q), len(q))), directed=False)
+        cnt = np.bincount(lab, minlength=n_nodes).astype(float)
+        cen = np.stack([np.bincount(lab, weights=q[:, x], minlength=n_nodes) for x in range(3)], 1) / cnt[:, None]
+        rad = np.bincount(lab, weights=np.linalg.norm(q - cen[lab], axis=1), minlength=n_nodes) / cnt
+        node_sl = np.zeros(n_nodes, int)
+        node_sl[lab] = sl
+        # (A piece's parent: of the pieces of earlier slices it shares an edge with, the latest - a coarse tube's edge
+        # may span several slices -, and of those the one it shares the most edges with.)
+        step = ~same
+        a_, b_ = lab[e[step, 0]], lab[e[step, 1]]
+        hi = np.where(node_sl[a_] > node_sl[b_], a_, b_)
+        lo = np.where(node_sl[a_] > node_sl[b_], b_, a_)
+        votes = {}
+        for x, y in zip(hi.tolist(), lo.tolist()):
+            votes[(x, y)] = votes.get((x, y), 0) + 1
+        parent = np.full(n_nodes, -1)
+        best = np.full(n_nodes, -1.0)
+        for (x, y), c in votes.items():
+            key = node_sl[y] * 1e6 + c
+            if key > best[x]:
+                best[x], parent[x] = key, y
+        kids = [[] for _ in range(n_nodes)]
+        for x in range(n_nodes):
+            if parent[x] >= 0:
+                kids[parent[x]].append(x)
+        # (Each piece's longest way on, in slices.)
+        depth = np.zeros(n_nodes)
+        for x in sorted(range(n_nodes), key=lambda x: -node_sl[x]):
+            if kids[x]:
+                depth[x] = 1.0 + max(depth[c] for c in kids[x])
+        node_line = {}
+        stack = [(x, None) for x in range(n_nodes) if parent[x] < 0 and node_sl[x] == 0]
+        stack.sort(key=lambda t: depth[t[0]])
+        first = True
+        while stack:
+            x, frm = stack.pop()
+            chain = [x]
+            while kids[chain[-1]]:
+                ks = sorted(kids[chain[-1]], key=lambda c: -depth[c])
+                stack.extend((c, chain[-1]) for c in ks[1:])
+                chain.append(ks[0])
+            pts, rr = cen[chain], rad[chain]
+            if frm is None:
+                if not first:
+                    continue
+                first = False
+                par = -1
+                if lines:
+                    # (A part apart from the lines made before it: from the nearest point of them.)
+                    d, j = near.query(pts[0])
+                    offs = np.cumsum([0] + [len(ln['p']) for ln in lines])
+                    par = int(np.searchsorted(offs, j, side='right') - 1)
+                    pts = np.vstack([near.data[j], pts])
+                    rr = np.concatenate([[rr[0]], rr])
+            else:
+                if frm not in node_line:
+                    continue
+                par = node_line[frm]
+                pts = np.vstack([cen[frm], pts])
+                rr = np.concatenate([[rr[0]], rr])
+            if len(pts) < 2 or (lines and arclen(pts)[-1] < SKEL_MIN):
+                continue
+            for n in chain:
+                node_line[n] = len(lines)
+            lines.append(dict(p=pts, r=rr, parent=par))
+    for ln in lines:
+        # (A slice's radius is its piece's spread round its middle: the foot's for the line, tapering to seven
+        # tenths.)
+        s_ = arclen(ln['p'])
+        r0 = float(np.median(ln['r'][1:4] if len(ln['r']) > 3 else ln['r']))
+        ln['r'] = np.clip(r0 * (1.0 - 0.3 * s_ / max(s_[-1], 1e-6)), 0.0008, STEM_R)
+        keep = rdp(ln["p"], ln["r"], 1.0, 0.004)
+        ln['p'], ln['r'] = ln['p'][keep], ln['r'][keep]
+    return lines
+
+
+# The farthest (m) a leaf's base stands from its twig's wood: a stalk the wood lacks (a twig pack's petioles of their
+# own, too thin to be wood) would leave the blade in the air.
+LEAF_REACH = 0.012
+
+
+def on_lines(lines, leaves):
+    """Each leaf on the line nearest its base, its base drawn to within LEAF_REACH of it."""
+    for f in leaves:
+        d, i = min((project(ln['p'], f['p'])[1], i) for i, ln in enumerate(lines))
+        f['line'] = i
+        if d > LEAF_REACH:
+            p = lines[i]['p']
+            s = arclen(p)
+            at = project(p, f['p'])[0]
+            k = min(int(np.searchsorted(s, at, side='right')) - 1, len(p) - 2)
+            q = p[k] + (p[k + 1] - p[k]) * ((at - s[k]) / max(s[k + 1] - s[k], 1e-9))
+            f['p'] = q + (f['p'] - q) * (LEAF_REACH / d)
+    return leaves
+
+
 def twig_parts(mesh, tuft=0.0):
-    """A twig mesh's stem (the wood part at the twig's origin: a centre line by slices along the twig's x from the end
-    at the origin, with radii) and its leaves (base, midrib, upper side, length, width; the base the end nearer the
-    wood), in the twig's space. With tuft (m) its needles are gathered into tufts instead: a piece of that length of
+    """A twig mesh's wood as centre lines with radii (wood_lines: the first from the twig's origin) and its leaves
+    (base, midrib, upper side, length, width, the line nearest the base; the base the end nearer the wood), in the twig's
+    space. With tuft (m) its needles are gathered into tufts instead: a piece of that length of
     the shoot nearest their bases is one element."""
     v = np.array(mesh['v'], float)
     tris = mesh['tris']
@@ -128,33 +264,7 @@ def twig_parts(mesh, tuft=0.0):
         return mats[ts[0][2]] and (tuft <= 0.0 or len(ts) >= 24)
 
     wood = [ts for ts in comps.values() if is_wood(ts)]
-    # (The stem is the wood part at the twig's origin, where the instance sits on its branch.)
-    stem_tris = min(wood, key=lambda ts: np.linalg.norm(v[[i for t in ts for i in t[0]]], axis=1).min())
-    sv = v[sorted({i for t in stem_tris for i in t[0]})]
-    x0, x1 = sv[:, 0].min(), sv[:, 0].max()
-    # (Three slices: a twig's stem is short and nearly straight, and every segment is a tube drawn.)
-    edges = np.linspace(x0, x1, 4)
-    pts = []
-    for k in range(3):
-        m = (sv[:, 0] >= edges[k]) & (sv[:, 0] <= edges[k + 1])
-        if m.sum() >= 3:
-            pts.append(sv[m].mean(0))
-    pts = np.array(pts)
-    # (The ends: the stem's first and last slices pushed to its ends along their own line; the foot is the end at the
-    # twig's origin, where the instance sits on its branch.)
-    pts[0] = pts[0] + unit(pts[0] - pts[1]) * abs(pts[0][0] - x0)
-    pts[-1] = pts[-1] + unit(pts[-1] - pts[-2]) * abs(x1 - pts[-1][0])
-    if np.linalg.norm(pts[-1]) < np.linalg.norm(pts[0]):
-        pts = pts[::-1].copy()
-    # The radius is the stem's at its foot, where it is a plain tube (further on a twig pack's stem may fork, bend or
-    # carry its pods, buds and needles in one part): the median distance of the vertices there from the stem's line,
-    # tapering to seven tenths at the tip.
-    near = np.linalg.norm(sv, axis=1)
-    foot = sv[near <= max(FOOT, np.sort(near)[min(23, len(near) - 1)])]
-    d = unit(pts[1] - pts[0])
-    rel = foot - foot.mean(0)
-    r0 = float(np.median(np.linalg.norm(rel - np.outer(rel @ d, d), axis=1)))
-    rad = list(min(max(r0, 0.0008), STEM_R) * (1.0 - 0.3 * np.arange(len(pts)) / max(len(pts) - 1, 1)))
+    lines = wood_lines(v, wood)
     wood_v = cKDTree(v[sorted({i for ts in wood for t in ts for i in t[0]})])
     blades = []
     for ts in comps.values():
@@ -186,7 +296,7 @@ def twig_parts(mesh, tuft=0.0):
         base = mid + ax * u.min()
         blades.append(dict(p=base, dir=ax, up=up, len=float(u.max() - u.min()), wid=float(w.max() - w.min())))
     if tuft <= 0.0 or not blades:
-        return dict(stem=pts, r=np.maximum(np.array(rad), 0.0008), leaves=blades)
+        return dict(lines=lines, leaves=on_lines(lines, blades))
 
     # The tufts: each needle on the shoot nearest its base, each shoot cut into pieces of the tuft's length along its
     # own line; a piece's needles are one element along the shoot from its first base, as long as its needles reach
@@ -220,7 +330,7 @@ def twig_parts(mesh, tuft=0.0):
             up = unit(up - line * (up @ line), unit(np.cross(line, [0.0, 0.0, 1.0])))
             width = max(2.0 * float(np.quantile(across, 0.9)), 0.004)
             tufts.append(dict(p=start, dir=line, up=up, len=float(max(t.max() - t.min(), 0.01)), wid=min(width, 0.99)))
-    return dict(stem=pts, r=np.maximum(np.array(rad), 0.0008), leaves=tufts)
+    return dict(lines=lines, leaves=on_lines(lines, tufts))
 
 
 def rounded_end(c, r):
@@ -245,6 +355,8 @@ def main():
     ap.add_argument('--leaf-aspect', type=float, default=0.0)
     ap.add_argument('--leaf-scale', type=float, default=1.0)
     ap.add_argument('--leaf-keep', type=float, default=1.0)
+    ap.add_argument('--leaves-per-m', type=float, default=0.0)
+    ap.add_argument('--leaf-grow-cap', type=float, default=1.6)
     ap.add_argument('--stats')
     o = ap.parse_args()
     raw = json.load(open(o.raw))
@@ -304,21 +416,48 @@ def main():
     parts = {name: twig_parts(m, o.tufts) for name, m in raw['meshes'].items()}
     leaves = []
     far = 0
-    for inst in raw['instances']:
+    # The leaf budget (--leaves-per-m of the tree's height): over it whole twigs go, the crown's inner ones first (by
+    # their place in the ellipsoid of all the twigs, with a share of chance so that it does not thin to a shell), and
+    # the leaves left grow by up to --leaf-grow-cap to cover what the twigs gone covered.
+    insts = raw['instances']
+    n_leaf = np.array([len(parts[i['o']]['leaves']) for i in insts], float) * o.leaf_keep
+    ys = np.array([q[0][1] for q in points]) if points else np.zeros(1)
+    budget = o.leaves_per_m * float(ys.max() - ys.min()) if o.leaves_per_m > 0.0 else math.inf
+    keep_twig = np.ones(len(insts), bool)
+    grow = 1.0
+    if insts and n_leaf.sum() > budget:
+        pos = to_engine(np.array([np.array(i['m'])[:3, 3] for i in insts]))
+        c = pos.mean(0)
+        ext = np.maximum(np.quantile(np.abs(pos - c), 0.95, axis=0), 1e-3)
+        rng = np.random.default_rng(len(insts))
+        score = np.linalg.norm((pos - c) / ext, axis=1) + 0.6 * rng.random(len(insts))
+        order = np.argsort(-score)
+        keep_twig[order[np.cumsum(n_leaf[order]) > budget]] = False
+        grow = min(math.sqrt(n_leaf.sum() / max(n_leaf[keep_twig].sum(), 1.0)), o.leaf_grow_cap)
+        o.leaf_scale *= grow
+    for ii, inst in enumerate(insts):
+        if not keep_twig[ii]:
+            continue
         m = np.array(inst['m'])
         part = parts[inst['o']]
-        stem = to_engine(part['stem'] @ m[:3, :3].T + m[:3, 3])
-        rad = [float(x) for x in part['r']]
-        d, k = tree.query(stem[0])
+        lines = [to_engine(ln['p'] @ m[:3, :3].T + m[:3, 3]) for ln in part['lines']]
+        d, k = tree.query(lines[0][0])
         host = owner[k]
         far += d > 0.05
-        # (The stem starts inside its branch: from the branch's centre line where it leaves it.)
-        if d > 0.002:
-            stem = np.vstack([samp[k], stem])
-            rad = [rad[0]] + rad
-        twig = len(axes)
-        axes.append([index[host], min(level[host] + 1, 3), float(at[k]), len(points), len(stem), 0])
-        points += [(stem[j], rad[j]) for j in range(len(stem))]
+        ids = []
+        for li, (ln, pl) in enumerate(zip(part['lines'], lines)):
+            rad = [float(x) for x in ln['r']]
+            if ln['parent'] < 0:
+                # (The twig's stem starts inside its branch: from the branch's centre line where it leaves it.)
+                if d > 0.002:
+                    pl = lines[li] = np.vstack([samp[k], pl])
+                    rad = [rad[0]] + rad
+                axes.append([index[host], min(level[host] + 1, 3), float(at[k]), len(points), len(pl), 0])
+            else:
+                par = ids[ln['parent']]
+                axes.append([par, 3, project(lines[ln['parent']], pl[0])[0], len(points), len(pl), 0])
+            ids.append(len(axes) - 1)
+            points += [(pl[j], rad[j]) for j in range(len(pl))]
         for f in part['leaves']:
             p = to_engine(m[:3, :3] @ f['p'] + m[:3, 3])
             dr = unit(to_engine(m[:3, :3] @ f['dir']))
@@ -326,7 +465,7 @@ def main():
             up = unit(up - dr * (up @ dr))
             # (cross(dir, side) is the blade's upper side, as the generator's leaves.)
             side = unit(np.cross(up, dr))
-            leaves.append((p, dr, side, f['len'], f['wid'], twig, project(stem, p)[0]))
+            leaves.append((p, dr, side, f['len'], f['wid'], ids[f['line']], project(lines[f['line']], p)[0]))
     if leaves and o.tufts > 0.0 and o.leaf_aspect > 0.0:
         # (A tuft keeps its area and takes the proportions of the needle layers it is drawn with.)
         leaves = [(p, dr, side, math.sqrt(ln * wd * o.leaf_aspect) * o.leaf_scale,
@@ -356,6 +495,7 @@ def main():
     la = np.array([[l[3], l[4]] for l in leaves]) if leaves else np.zeros((1, 2))
     levels = [sum(1 for a in axes[:n_wood] if a[1] == lv) for lv in range(4)]
     stats = dict(bytes=len(data), wood_axes=n_wood, levels=levels, twigs=len(raw['instances']),
+                 twigs_kept=int(keep_twig.sum()), leaf_grow=round(grow, 3),
                  twigs_far_from_wood=int(far),
                  points=len(points), leaves=len(leaves),
                  leaf_len=[round(float(x), 4) for x in np.quantile(la[:, 0], [0.05, 0.5, 0.95])],

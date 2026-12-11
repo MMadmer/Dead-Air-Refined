@@ -160,7 +160,7 @@ The generator's elements at the species' mean sizes against the ones the layers'
 
 | species | taken from the botany | leaf element | layers' | spray | layers' card | bark (scale) |
 |---|---|---|---|---|---|---|
-| pin_syl | leaf_spacing, needle_len | - | - | - | - | pine_plates / pine_mirror (8.3333 / 2) |
+| pin_syl | leaf_spacing, needle_len | - | - | - | - | pine_plates / pine_mirror (8.3333 / 8) |
 | pic_abi | leaf_spacing | - | - | - | - | spruce (4.1667) |
 | bet_pen | leaf_angle, leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | birch_base / birch_white (5.8333 / 2.1667) |
 | bet_pub | leaf_len, leaf_phyllo, leaf_spacing, leaf_wid, leaflets, spray_len | - | - | - | - | birch_downy_base / birch_white (7.5 / 2.1667) |

@@ -157,11 +157,26 @@ makes the template; it grows no wood of its own:
 3.5 m where the levels hold young trees that small, young, middle and old trees, two seeds of a size -, The Grove's
 growth settings and the twigs it wears) grown in Blender with The Grove by `export_grove.py` (its wood and leaves as raw
 JSON; a variant grows the same tree every time: its seed goes in before the modeller draws its first number, and each
-process keeps its simulation in a file of its own); `grove_convert.py` writes the `.dtgr` of each (the polylines
-simplified, the levels by the base radius, the dead wood kept from 6 mm, the leaves the size and proportions of the
-photographed layers they are drawn with - the species' leaves, a compound species' leaflets, or its whole leaves where
-the twig carries whole leaves (`"leaf_layers": "whole"`) -, grown further by `leaf_scale` where the crown came out
-sparser than the photographs); `build_grown.py` converts every species' variants into the asset source's
+process keeps its simulation in a file of its own). The crown base is the recipe's (`crown_base`, a share of the
+tree's height, reached as the tree passes 8 m): every year of growth the tree sheds the branches under it as a tree in
+a stand does (The Grove's low pruning: a leader of half the trunk's radius and more, or one whose tip stands over its
+parent's, stays; a branch that bends down under the line is cut back), so no limb of a grown tree hangs over the
+ground. `grow.py` grows the variants on every core: a Blender process each, the tallest first, a variant whose raw
+export is newer than its recipe left as it is (`--force`, `--only`, `--variants`, `--previews` for the views of
+`render_views.py`); inside each process `grove_accel.py` replaces The Grove's light pass - the shade of every branch
+tip under the crown, a ray cast per tip against every tree's twigs and branches, in Python - with
+`accel/grove_accel.cpp` (a BVH over the same triangles, any-hit rays on a thread per core; built by
+`accel/build_accel.ps1` when missing or older than its source) and its deep copies of branches with slot copies: the
+same tree in a third less time. `grove_convert.py` writes the `.dtgr` of each (the polylines simplified, the levels by
+the base radius, the dead wood kept from 6 mm; a twig's wood its own skeleton - the wood mesh of the twig model sliced
+by the geodesic distance from its foot, its forks found where a slice splits, each stem an axis on its parent -, every
+leaf on the stem nearest it and no farther than 12 mm from it; the leaves the size and proportions of the photographed
+layers they are drawn with - the species' leaves, a compound species' leaflets, or its whole leaves where the twig
+carries whole leaves (`"leaf_layers": "whole"`) -, grown further by `leaf_scale` where the crown came out sparser than
+the photographs). A tree keeps `leaves_per_m` leaves a metre of its height (3500, a recipe's own over it): over that
+whole twigs go, the crown's inner ones first (their place in the crown's ellipsoid with a share of chance), and the
+leaves left grow by the root of the share kept, at most 1.6 times, so the crown keeps its cover with a fraction of the
+leaves; `build_grown.py` converts every species' variants into the asset source's
 `gamedata/meshes/da/trees` and lists them in `grown.json` (with each species' leaf layers and size), which
 `make_trees.py` writes into each species' `models`. The leaf, needle and bark layers are made from photo scans by
 `tools/trees/textures` (`TREES_TEXTURES.md`). Every variant's Blender scene, grown with its bark and leaves, stays in
@@ -276,6 +291,9 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   marks their tails). The tree's own choice drew a near crown's far side at its near side's detail: the two trees at
   the user's fork took 3 ms of the GPU's frame, 0.2 ms after. `r__trees_cut 0` (QA) draws the CPU's cut alone. The
   clusters and the blobs go through it too (`ccMass`: one draw, the thinned set's runs - `thinned_runs` - as candidates).
+  Its room (`da_veg_internal.h`): 131072 candidate chunks and 2^24 element words a frame, the view's and the cascades'
+  together; what finds no room is drawn as the CPU cut it, every element of its chunk - the grown crowns overflowed a
+  quarter of that room by 6.8 million elements a frame and took 9 ms of the GPU's frame more.
 - **The shrubs' phase** (1.6.3): the cut's third phase is the shrubs' view (SHRUBS.md, "The GPU cut"), after both of
   the trees' phases, against the pyramid with every tree drawn in.
 - **Occlusion** (1.6.2): the cut runs in the G-buffer stage (`da_veg_render_gbuffer`, not with the bends), in two
@@ -613,6 +631,13 @@ patches tessellated only at arm's length (1 ms a tree in the near tier), the mas
 the clusters' and the blobs' pixels: they were half the trees' pass). By the `r__dbg_trees` masks the rest at the fork:
 the clusters' and the blobs' pixels about 1.1 ms (their geometry 0.1), the near trunk's patches 0.6, the thinned crowns'
 wood 0.6, their leaves 0.2. The billboards' bake (`trees_bake`) runs only on a month's or a level's change.
+
+The grown trees on Vulkan (the same rig and settings, the `trees` save's eye at two headings a quarter turn apart,
+the grown trees and the stock ones twice each, interleaved): the frame 15.7 / 12.5 ms and 19.1 / 14.0 ms, `trees`
+2.8 and 3.7 ms, `trees_bend` 0.9, `trees_cpu` 1.1-1.3, the sun's shadows 0.6 ms over the stock trees'. Their first
+models cost 36.4 / 12.6 ms at the first heading (`trees` 14.7 ms): 9.2 million leaves over the 152 models (4.8 now), the GPU cut overflowing its
+room, the crowns grown wider and lower than the photographs - the leaf budget, the cut's room and the self-pruning
+(above) brought it down.
 
 ## The data file
 

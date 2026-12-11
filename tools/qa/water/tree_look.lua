@@ -5,11 +5,14 @@
 -- "[qa] tree shot <n> <step>" brackets the r__gpu_log lines that average it; r__trees_stats and the shot follow. A pinned July noon in clear weather, no wind.
 --   qa_tree_plan = "0;10;20;30;20|r__trees_force_tier 1;20|r__trees_force_tier 2;20|r__trees_force_tier 3"
 --   qa_tree_up = 0.3   metres over the eye's height
+--   qa_tree_eye = "x,y,z"   the eye in world metres instead of the save's (a trunk or a fork framed close)
+--   qa_tree_aim = "heading,pitch"   the view's heading and pitch in radians instead of the save's (pitch -0.03)
+-- Each shot also logs the ten trees nearest the camera (r__trees_probe: species, place, height), to aim the next run.
 --
 --   tools\qa\Run-WaterQa.ps1 -Name tree-look -Scenario tree_look -Save trees -KeepShaderCache -Seconds 120
 local c = get_console()
 local stage, t0, frames = "start", 0, 0
-local eye, dir0, aa0
+local eye, dir0, aa0, aim
 local plan, step, shots = {}, 0, 0
 
 local function cmd(s) c:execute(s) end
@@ -24,7 +27,8 @@ end
 local function place(fwd)
 	local flat = vector():set(dir0.x, 0, dir0.z):normalize()
 	local pos = vector():set(eye.x + flat.x * fwd, eye.y + (qa_tree_up or 0.3), eye.z + flat.z * fwd)
-	level.set_cam_custom_position_direction(pos, vector():set(dir0:getH(), -0.03, 0), 0, false, false)
+	level.set_cam_custom_position_direction(pos, vector():set(aim and aim[1] or dir0:getH(), aim and aim[2] or -0.03, 0), 0, false,
+		false)
 end
 
 local function on_update()
@@ -46,6 +50,18 @@ local function on_update()
 		to_hour(13)
 		eye = vector():set(device().cam_pos)
 		dir0 = vector():set(device().cam_dir)
+		local function numbers(text)
+			local t = {}
+			for x in string.gmatch(text or "", "[^,]+") do t[#t + 1] = tonumber(x) end
+			return t
+		end
+		local e = numbers(qa_tree_eye)
+		if #e == 3 then eye = vector():set(e[1], e[2], e[3]) end
+		local a = numbers(qa_tree_aim)
+		if #a == 2 then
+			aim = a
+			dir0 = vector():setHP(a[1], 0)
+		end
 		aa0 = c:get_token("r__aa")
 		cmd("r__gpu_log 30")
 		for item in string.gmatch(qa_tree_plan or "0;10;20;30;20|r__trees_force_tier 1;20|r__trees_force_tier 2;20|r__trees_force_tier 3", "[^;]+") do
@@ -77,6 +93,7 @@ local function on_update()
 		shots = shots + 1
 		say(string.format("[qa] tree shot %02d %s", shots, plan[step].label))
 		cmd("r__trees_stats")
+		cmd("r__trees_probe")
 		cmd("r__screenshot_every 1")
 		go("shot")
 	elseif stage == "shot" then

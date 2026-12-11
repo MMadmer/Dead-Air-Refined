@@ -13,11 +13,12 @@ A broadleaf's leaves take the size and proportions of the photographed layers th
 folder's layers.json, tools/trees/textures/leaf_layers.py): its leaves, a compound species' leaflets - or its whole
 leaves where the recipe says `"leaf_layers": "whole"` (a twig whose leaf is a whole compound leaf) -, their mean length
 and length over width; `leaf_scale` (of the recipe or of a variant) grows them beyond that, and `leaf_keep` keeps that
-share of them (a crown denser than the photographs). A conifer's tufts keep their area and take the proportions of its
-needle layers. tools/shrubs/textures/build_arrays.py draws each layer at its own proportions inside that mean element,
-which covers less of it: the leaves grow by as much (`grow`), so a species' leaf area is its layers'. grown.json's
-"leaves" says per species which layers its leaves are and their size. A .dtgr file of that folder no recipe lists
-any more is removed.
+share of them (a crown denser than the photographs). A variant's leaves are held to LEAVES_PER_M a metre of its height
+(a recipe's `leaves_per_m`): the converter drops whole twigs, the crown's inner ones first, and grows the leaves left.
+A conifer's tufts keep their area and take the proportions of its needle layers. tools/shrubs/textures/build_arrays.py
+draws each layer at its own proportions inside that mean element, which covers less of it: the leaves grow by as much
+(`grow`), so a species' leaf area is its layers'. grown.json's "leaves" says per species which layers its leaves are
+and their size. A .dtgr file of that folder no recipe lists any more is removed.
 
 Usage: python -I build_grown.py [--work DIR] [--assets DIR] [--only sp1,sp2] [--force] [--jobs N]"""
 import argparse
@@ -34,6 +35,9 @@ CONTENT = os.path.normpath(os.path.join(REPO, '..', '..', 'Dead-Air-Refined_Asse
 WORK = os.path.join(CONTENT, 'work', 'trees')
 ASSETS = os.environ.get('DAR_ASSETS_GAMEDATA', os.path.join(CONTENT, 'source', 'gamedata'))
 GROWN = os.path.join(HERE, 'grown.json')
+# A grown tree's leaves (a conifer's tufts) a metre of its height at most (grove_convert.py --leaves-per-m): the
+# frame's cost of the crowns; a recipe may set its own `leaves_per_m`.
+LEAVES_PER_M = 3500.0
 LEAF_LAYERS = os.path.join(WORK, 'textures', 'leaf', 'layers.json')
 
 
@@ -57,11 +61,12 @@ def leaf_target(recipe, photo):
     return dict(layers=kind, length=length, aspect=round(aspect, 3), grow=round(1.0 / math.sqrt(share), 4))
 
 
-def convert(raw, out, stats, tufts, leaves, leaf_scale, leaf_keep):
+def convert(raw, out, stats, tufts, leaves, leaf_scale, leaf_keep, per_m):
     """Runs the converter on one variant; its stats (read back from the file it writes)."""
     grow = leaves['grow'] if leaves else 1.0
     cmd = [sys.executable, '-I', os.path.join(HERE, 'grove_convert.py'), raw, out, '--stats', stats,
-           '--tufts', str(tufts), '--leaf-scale', str(round(leaf_scale * grow, 4)), '--leaf-keep', str(leaf_keep)]
+           '--tufts', str(tufts), '--leaf-scale', str(round(leaf_scale * grow, 4)), '--leaf-keep', str(leaf_keep),
+           '--leaves-per-m', str(per_m)]
     if leaves:
         cmd += ['--leaf-len', str(leaves['length']), '--leaf-aspect', str(leaves['aspect'])]
     run = subprocess.run(cmd, capture_output=True, text=True)
@@ -115,17 +120,18 @@ def main():
                      os.path.getmtime(out) >= max(os.path.getmtime(raw), converter, written))
             todo.append((sp, v['name'], raw, out, stats, fresh, float(recipe.get('tufts', 0.0)), target,
                          float(v.get('leaf_scale', recipe.get('leaf_scale', 1.0))),
-                         float(v.get('leaf_keep', recipe.get('leaf_keep', 1.0)))))
+                         float(v.get('leaf_keep', recipe.get('leaf_keep', 1.0))),
+                         float(recipe.get('leaves_per_m', LEAVES_PER_M))))
 
     found = {}
     with concurrent.futures.ThreadPoolExecutor(o.jobs) as pool:
         futures = {}
-        for sp, name, raw, out, stats, fresh, tufts, target, leaf_scale, leaf_keep in todo:
+        for sp, name, raw, out, stats, fresh, tufts, target, leaf_scale, leaf_keep, per_m in todo:
             if fresh:
                 with open(stats) as f:
                     found[(sp, name)] = json.load(f)
             else:
-                futures[pool.submit(convert, raw, out, stats, tufts, target, leaf_scale, leaf_keep)] = (sp, name)
+                futures[pool.submit(convert, raw, out, stats, tufts, target, leaf_scale, leaf_keep, per_m)] = (sp, name)
         failed = []
         for fut in concurrent.futures.as_completed(futures):
             try:

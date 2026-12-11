@@ -4,18 +4,20 @@
  "twig": "\\AshOneLeafTwig.blend",
  "params": {
   "auto_prune_enabled": false,
-  "drop_stick_around": 0.3,
+  "drop_stick_around": 0.1,
   "twig_longevity": 2,
   "add_regenerate": 0.1,
-  "turn_random": 0.05,
-  "add_fork": 0.45,
+  "turn_random": 0.03,
+  "add_fork": 0.25,
   "add_angle": 0.9,
-  "turn_up": 0.5,
-  "bend_weight": 0.9,
-  "bend_reaction": 0.1,
+  "turn_up": 0.3,
+  "bend_weight": 0.63,
+  "bend_reaction": 0.0,
   "add_chance": 0.7,
-  "drop_shaded": 0.3,
-  "twig_density": 0.3
+  "drop_shaded": 0.35,
+  "twig_density": 0.3,
+  "bend_fatigue": 0.2,
+  "favor_bright": 0.6
  },
  "variants": [
   {
@@ -24,11 +26,11 @@
    "max_years": 250,
    "seed": 21,
    "params": {
-    "simulation_flushes": 3,
+    "simulation_flushes": 1,
     "twig_density": 0.1,
     "favor_end": 0.6,
     "add_angle": 0.62,
-    "bend_weight": 0.4
+    "bend_weight": 0.28
    },
    "leaf_scale": 1.3
   },
@@ -38,11 +40,11 @@
    "max_years": 250,
    "seed": 22,
    "params": {
-    "simulation_flushes": 3,
+    "simulation_flushes": 1,
     "twig_density": 0.1,
     "favor_end": 0.6,
     "add_angle": 0.62,
-    "bend_weight": 0.4
+    "bend_weight": 0.28
    },
    "leaf_scale": 1.3
   },
@@ -52,7 +54,7 @@
    "max_years": 250,
    "seed": 21,
    "params": {
-    "simulation_flushes": 3,
+    "simulation_flushes": 1,
     "twig_density": 0.1
    },
    "leaf_scale": 1.3
@@ -71,15 +73,17 @@
    "name": "sal_fra_t1",
    "height": 21,
    "max_years": 250,
-   "seed": 23,
+   "seed": 25,
    "params": {
     "simulation_flushes": 4,
     "shade_samples": 32,
     "twig_density": 0.12,
-    "add_fork": 0.6,
-    "add_angle": 1.0
+    "add_fork": 0.25,
+    "add_angle": 1.0,
+    "bend_weight": 0.45
    },
    "leaf_scale": 1.3
   }
- ]
+ ],
+ "crown_base": 0.1
 }

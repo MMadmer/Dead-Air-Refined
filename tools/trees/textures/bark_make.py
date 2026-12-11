@@ -589,7 +589,8 @@ def collect():
         if not os.path.exists(p):
             continue
         r = json.load(open(p, encoding='utf-8'))
-        layers.append(dict(name=t['name'], species=t['species'], zone=t['zone'], metres=t['metres'], mean=r['mean']))
+        layers.append(dict(name=t['name'], species=t['species'], zone=t['zone'], metres=t['metres'] * t.get('laid', 1.0),
+                           mean=r['mean']))
         measures[t['name']] = r['measures']
     save_json(layers, os.path.join(WORK, 'layers.json'))
     save_json(measures, os.path.join(WORK, 'measures.json'))

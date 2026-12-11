@@ -10,12 +10,16 @@
   "add_side_branches": "1",
   "add_only_on_end": 0.0,
   "add_regenerate": 0.03,
-  "add_angle": 0.75,
-  "bend_weight": 2.0,
-  "bend_reaction": 0.2,
-  "drop_shaded": 0.2,
-  "turn_random": 0.05,
-  "twig_density": 0.8
+  "add_angle": 0.85,
+  "bend_weight": 1.4,
+  "bend_reaction": 0.05,
+  "drop_shaded": 0.25,
+  "turn_random": 0.03,
+  "twig_density": 0.8,
+  "add_fork": 0.2,
+  "bend_fatigue": 0.2477,
+  "turn_up": 0.5,
+  "favor_end": 0.1
  },
  "variants": [
   {
@@ -24,7 +28,7 @@
    "max_years": 250,
    "seed": 21,
    "params": {
-    "simulation_flushes": 3,
+    "simulation_flushes": 1,
     "twig_density": 0.6
    },
    "leaf_keep": 0.126
@@ -35,7 +39,7 @@
    "max_years": 250,
    "seed": 22,
    "params": {
-    "simulation_flushes": 3,
+    "simulation_flushes": 1,
     "twig_density": 0.6
    },
    "leaf_keep": 0.123
@@ -55,12 +59,12 @@
    "name": "sor_auc_m1",
    "height": 8,
    "max_years": 250,
-   "seed": 62,
+   "seed": 65,
    "params": {
     "simulation_flushes": 4,
     "surround_enabled": true,
     "surround_grow": true,
-    "surround_density": 0.3
+    "surround_density": 0.15
    },
    "leaf_keep": 0.217
   },
@@ -73,9 +77,10 @@
     "simulation_flushes": 4,
     "surround_enabled": true,
     "surround_grow": true,
-    "surround_density": 0.25
+    "surround_density": 0.15
    },
    "leaf_keep": 0.198
   }
- ]
+ ],
+ "crown_base": 0.2
 }

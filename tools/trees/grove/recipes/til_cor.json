@@ -6,11 +6,15 @@
   "simulation_flushes": 1,
   "add_regenerate": 0.0,
   "drop_stick_around": 0.2,
-  "turn_random": 0.1,
+  "turn_random": 0.06,
   "twig_longevity": 1,
   "twig_density": 0.3,
   "favor_end": 0.5,
-  "add_angle": 0.8
+  "add_angle": 0.8,
+  "add_fork": 0.05,
+  "bend_weight": 0.35,
+  "bend_fatigue": 0.5,
+  "drop_shaded": 0.35
  },
  "variants": [
   {
@@ -21,7 +25,7 @@
    "params": {
     "add_chance": 1.0,
     "drop_shaded": 0.2,
-    "bend_weight": 0.4,
+    "bend_weight": 0.28,
     "favor_end": 0.8,
     "add_angle": 0.7,
     "turn_up": 0.2,
@@ -33,11 +37,11 @@
    "name": "til_cor_s2",
    "height": 3.5,
    "max_years": 80,
-   "seed": 22,
+   "seed": 24,
    "params": {
     "add_chance": 1.0,
     "drop_shaded": 0.2,
-    "bend_weight": 0.4,
+    "bend_weight": 0.28,
     "favor_end": 0.8,
     "add_angle": 0.7,
     "turn_up": 0.2,
@@ -52,7 +56,7 @@
    "params": {
     "add_chance": 1.0,
     "drop_shaded": 0.2,
-    "bend_weight": 0.4,
+    "bend_weight": 0.28,
     "favor_end": 0.8,
     "add_angle": 0.7,
     "turn_up": 0.2,
@@ -68,7 +72,8 @@
     "simulation_scale": 1.4,
     "drop_shaded": 0.105,
     "twig_longevity": 5,
-    "twig_density": 0.6
+    "twig_density": 0.6,
+    "turn_random": 0.04
    }
   },
   {
@@ -84,8 +89,11 @@
     "auto_prune_low": 10.0,
     "drop_shaded": 0.052,
     "twig_density": 1.0,
-    "twig_longevity": 6
+    "twig_longevity": 6,
+    "turn_random": 0.04,
+    "bend_weight": 0.55
    }
   }
- ]
+ ],
+ "crown_base": 0.35
 }

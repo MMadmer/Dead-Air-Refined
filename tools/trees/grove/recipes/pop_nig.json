@@ -7,18 +7,20 @@
   "drop_stick_around": 0.1,
   "twig_longevity": 2,
   "simulation_scale": 1.5,
-  "thicken_join": 0.42,
+  "thicken_join": 0.6,
   "add_regenerate": 0.03,
-  "add_angle": 0.95,
-  "add_fork": 0.25,
+  "add_angle": 1.0,
+  "add_fork": 0.125,
   "favor_end": 0.4,
   "turn_up": 0.45,
-  "bend_weight": 1.0,
+  "bend_weight": 0.2,
   "bend_reaction": 0.2,
-  "turn_random": 0.04,
-  "drop_shaded": 0.4,
+  "turn_random": 0.024,
+  "drop_shaded": 0.2,
   "add_chance": 0.85,
-  "twig_density": 0.0
+  "twig_density": 0.0,
+  "bend_fatigue": 0.15,
+  "turn_up_in_shade": 0.15
  },
  "variants": [
   {
@@ -29,9 +31,10 @@
    "params": {
     "simulation_flushes": 3,
     "twig_density": 0.05,
-    "drop_shaded": 0.55
+    "drop_shaded": 0.2
    },
-   "leaf_scale": 1.3
+   "leaf_scale": 1.3,
+   "crown_base": 0.1
   },
   {
    "name": "pop_nig_s2",
@@ -41,9 +44,10 @@
    "params": {
     "simulation_flushes": 3,
     "twig_density": 0.05,
-    "drop_shaded": 0.55
+    "drop_shaded": 0.2
    },
-   "leaf_scale": 1.283
+   "leaf_scale": 1.283,
+   "crown_base": 0.1
   },
   {
    "name": "pop_nig_y1",
@@ -53,22 +57,22 @@
    "params": {
     "simulation_flushes": 3,
     "twig_density": 0.05,
-    "drop_shaded": 0.55
+    "drop_shaded": 0.2
    },
-   "leaf_scale": 1.3
+   "leaf_scale": 1.3,
+   "crown_base": 0.1
   },
   {
    "name": "pop_nig_m1",
    "height": 20,
    "max_years": 250,
-   "seed": 32,
+   "seed": 7,
    "params": {
     "simulation_flushes": 5,
     "surround_enabled": true,
     "surround_grow": true,
     "surround_density": 0.15,
-    "shade_samples": 32,
-    "bend_weight": 0.7
+    "shade_samples": 32
    },
    "leaf_scale": 1.3
   },
@@ -84,5 +88,6 @@
     "twig_density": 0.12
    }
   }
- ]
+ ],
+ "crown_base": 0.3
 }

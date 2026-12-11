@@ -81,7 +81,7 @@ species' `bark_scale`, 1.8-10; the engine takes 0.25-12):
 | texture | side (m) | zone | species | source |
 | --- | --- | --- | --- | --- |
 | pine_plates | 0.50 | base | Scots pine | ambientCG scan |
-| pine_mirror | 0.12 | upper | Scots pine | Commons photograph |
+| pine_mirror | 0.48 (photographed 0.12) | upper | Scots pine | Commons photograph |
 | spruce | 0.25 | all | Norway spruce | Commons photograph |
 | birch_white | 0.13 | upper | both birches | The Grove scan |
 | birch_base | 0.35 | base | silver birch | The Grove scan |
@@ -115,7 +115,10 @@ Sources (`bark_table.py`, each texture's crop, scale and grade with the reason i
 (the user's licence; a strip covers a third of the scanned trunk's girth, its diameter in the file name), Poly Haven
 and ambientCG scans (CC0, their stated sizes; `bark_fetch.py`) and, for the barks no scan has, Wikimedia Commons
 photographs (`bark_commons.py`, each measured on its trunk's width); `sources.json` in the work folder lists every
-source with its url, licence and author.
+source with its url, licence and author. A tile is laid at its photographed size but where the photographed stem's
+bark is finer than the trunk's that wears it (`laid`): the pine's upper bark comes from a 20 cm upper stem whose
+flakes, 1.8 cm, fell under a pixel a few metres off - the zone read as a painted pipe -, while a mature trunk's are 5
+to 8 cm; it is laid at four times its size.
 
 `bark_make.py` makes each tile: the crop with the least large-scale blotching in the zone's window, scaled to the
 tile's millimetres; the relief from the scan's normals (Poisson integration) or, for a photograph, from its

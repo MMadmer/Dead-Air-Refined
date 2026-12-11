@@ -6,9 +6,13 @@
   "simulation_flushes": 1,
   "add_regenerate": 0.0,
   "drop_stick_around": 0.2,
-  "turn_random": 0.1,
+  "turn_random": 0.06,
   "twig_longevity": 1,
-  "twig_density": 0.25
+  "twig_density": 0.25,
+  "add_fork": 0.05,
+  "bend_weight": 0.7,
+  "bend_fatigue": 0.3135,
+  "drop_shaded": 0.4
  },
  "variants": [
   {
@@ -46,7 +50,7 @@
     "surround_distance": 6.0,
     "twig_density": 0.3,
     "twig_longevity": 1,
-    "drop_shaded": 0.25
+    "drop_shaded": 0.18
    }
   },
   {
@@ -62,8 +66,9 @@
     "twig_density": 0.3,
     "add_regenerate": 0.05,
     "twig_longevity": 3,
-    "drop_shaded": 0.15
+    "drop_shaded": 0.12
    }
   }
- ]
+ ],
+ "crown_base": 0.3
 }

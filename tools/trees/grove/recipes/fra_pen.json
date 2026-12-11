@@ -11,22 +11,22 @@
   "surround_grow": true,
   "simulation_flushes": 4,
   "thicken_tips": 0.006,
-  "bend_weight": 0.36,
+  "bend_weight": 0.15,
   "bend_end_weight": 0.0,
-  "bend_fatigue": 0.3,
-  "bend_reaction": 0.2,
+  "bend_fatigue": 0.15,
+  "bend_reaction": 0.05,
   "twig_longevity": 8,
-  "turn_random": 0.06,
+  "turn_random": 0.036,
   "drop_weak": 0.1,
-  "drop_shaded": 0.25,
+  "drop_shaded": 0.35,
   "shade_area": 12,
   "add_chance": 0.85,
-  "favor_bright": 0.6,
+  "favor_bright": 0.5,
   "twig_density": 1.0,
   "drop_obsolete": 1.0,
   "drop_stick_around": 0.2,
-  "add_fork": 0.4,
-  "turn_up": 0.4,
+  "add_fork": 0.25,
+  "turn_up": 0.5,
   "favor_end": 0.1
  },
  "variants": [
@@ -36,18 +36,18 @@
    "max_years": 250,
    "seed": 21,
    "params": {
-    "simulation_flushes": 3,
+    "simulation_flushes": 1,
     "thicken_join": 1.0,
     "twig_longevity": 5,
     "drop_weak": 0.15,
-    "drop_shaded": 0.3,
+    "drop_shaded": 0.2,
     "shade_area": 16,
     "add_chance": 0.8,
     "turn_up": 1.0,
-    "surround_density": 0.5,
+    "surround_density": 0.2,
     "surround_distance": 3.0,
-    "add_fork": 0.15,
-    "favor_end": 0.3
+    "add_fork": 0.075,
+    "favor_end": 0.2
    },
    "leaf_keep": 0.292
   },
@@ -57,18 +57,18 @@
    "max_years": 250,
    "seed": 22,
    "params": {
-    "simulation_flushes": 3,
+    "simulation_flushes": 1,
     "thicken_join": 1.0,
     "twig_longevity": 5,
     "drop_weak": 0.15,
-    "drop_shaded": 0.3,
+    "drop_shaded": 0.2,
     "shade_area": 16,
     "add_chance": 0.8,
     "turn_up": 1.0,
-    "surround_density": 0.5,
+    "surround_density": 0.2,
     "surround_distance": 3.0,
-    "add_fork": 0.15,
-    "favor_end": 0.3
+    "add_fork": 0.075,
+    "favor_end": 0.2
    },
    "leaf_keep": 0.268
   },
@@ -78,29 +78,34 @@
    "max_years": 250,
    "seed": 3,
    "params": {
-    "simulation_flushes": 3,
+    "simulation_flushes": 1,
     "thicken_join": 1.0,
     "twig_longevity": 5,
-    "drop_weak": 0.15,
-    "drop_shaded": 0.3,
+    "drop_weak": 0.05,
+    "drop_shaded": 0.2,
     "shade_area": 16,
-    "add_chance": 0.8,
-    "turn_up": 1.0,
-    "surround_density": 0.5,
+    "add_chance": 1.0,
+    "turn_up": 0.6,
+    "surround_density": 0.2,
     "surround_distance": 3.0,
     "add_fork": 0.15,
-    "favor_end": 0.3
+    "favor_end": 0.1
    },
-   "leaf_keep": 0.33
+   "leaf_keep": 0.33,
+   "crown_base": 0.15
   },
   {
    "name": "fra_pen_m1",
    "height": 15,
    "max_years": 250,
-   "seed": 1,
+   "seed": 11,
    "params": {
-    "surround_density": 0.5,
-    "surround_distance": 6.5
+    "surround_density": 0.3,
+    "surround_distance": 8.0,
+    "add_fork": 0.1,
+    "turn_up": 0.8,
+    "turn_random": 0.018,
+    "bend_weight": 0.1
    },
    "leaf_keep": 0.229
   },
@@ -110,12 +115,15 @@
    "max_years": 250,
    "seed": 2,
    "params": {
-    "surround_density": 0.5,
-    "surround_distance": 7.0,
-    "turn_random": 0.03,
-    "bend_weight": 0.22
+    "surround_density": 0.3,
+    "surround_distance": 9.0,
+    "turn_random": 0.018,
+    "bend_weight": 0.1,
+    "add_fork": 0.1,
+    "turn_up": 0.8
    },
    "leaf_keep": 0.186
   }
- ]
+ ],
+ "crown_base": 0.3
 }

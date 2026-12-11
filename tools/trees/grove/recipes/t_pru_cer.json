@@ -9,8 +9,14 @@
   "drop_stick_around": 0.1,
   "twig_longevity": 2,
   "add_regenerate": 0.1,
-  "turn_random": 0.1,
-  "twig_density": 0.5
+  "turn_random": 0.06,
+  "twig_density": 0.5,
+  "add_fork": 0.1,
+  "bend_weight": 0.9,
+  "bend_fatigue": 0.1,
+  "drop_shaded": 0.4,
+  "add_angle": 0.95,
+  "turn_up": 0.4
  },
  "variants": [
   {
@@ -45,5 +51,6 @@
    },
    "leaf_scale": 1.3
   }
- ]
+ ],
+ "crown_base": 0.15
 }

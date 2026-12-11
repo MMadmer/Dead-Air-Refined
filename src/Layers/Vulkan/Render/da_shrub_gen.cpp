@@ -1980,10 +1980,29 @@ void fit_grown(GrownWood& w, float scale, const V3* trunk, uint32_t n)
                 const float h = std::min(y, top);
                 return across(trunk, n, h) - across(g.data(), uint32_t(g.size()), h);
             };
-            for (GrownPoint& q : w.points)
-                q.p = q.p + shift(q.p.y);
+            // The trunk follows the stock line slice by slice; every other axis moves whole with the point its limb
+            // leaves the trunk at (a limb moved by the slices of every height it crossed took the stock trunk's kinks).
+            std::vector<V3> by_axis(w.axes.size(), v3(0.f, 0.f, 0.f));
+            for (size_t i = 1; i < w.axes.size(); ++i)
+            {
+                const GrownAxis& a = w.axes[i];
+                const int32_t p = a.parent;
+                if (p > 0 && size_t(p) < i)
+                    by_axis[i] = by_axis[p];
+                else if (a.n_points)
+                    by_axis[i] = shift(w.points[a.first_point].p.y);
+            }
+            for (size_t i = 0; i < w.axes.size(); ++i)
+            {
+                const GrownAxis& a = w.axes[i];
+                for (uint32_t k = 0; k < a.n_points; ++k)
+                {
+                    GrownPoint& q = w.points[a.first_point + k];
+                    q.p = q.p + (i ? by_axis[i] : shift(q.p.y));
+                }
+            }
             for (GrownLeaf& f : w.leaves)
-                f.p = f.p + shift(f.p.y);
+                f.p = f.p + (f.axis ? by_axis[f.axis] : shift(f.p.y));
         }
     }
     V3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};

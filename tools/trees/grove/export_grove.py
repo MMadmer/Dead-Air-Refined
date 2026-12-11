@@ -1,15 +1,16 @@
 """Grows one variant of a species' recipe in The Grove 11 and exports its branches, its twig instances and the twig
-meshes (tools/trees/grove/README.md).
+meshes (docs/dead-air/TREES.md, "Grown trees and the generator").
 
     blender --background --factory-startup --python export_grove.py -- <add-on folder> <recipe.json> <variant> <out folder>
-        [--twigs <twigs folder>]
+        [--twigs <twigs folder>] [--threads <n>] [--no-accel]
 
 The recipe (tools/trees/grove/recipes/<species>.json) names The Grove's preset, the twig, the properties set over
 the preset's, and its variants, each with its height, its growth limit in years, its random seed and properties of
-its own over the recipe's. Writes <out>/<variant>_raw.json (read by grove_convert.py) and <out>/<variant>.blend (the
+its own over the recipe's; `crown_base` (of the recipe or a variant) is the share of the tree's height under which it
+sheds its branches as it grows (self_prune). Writes <out>/<variant>_raw.json (read by grove_convert.py) and <out>/<variant>.blend (the
 grown tree built with its twigs, for the previews).
 """
-import sys, time, json, random, bpy, addon_utils
+import os, sys, time, json, random, bpy, addon_utils
 args = sys.argv[sys.argv.index("--") + 1:]
 ADDON, RECIPE, VARIANT, OUT = args[0], args[1], args[2], args[3]
 TWIGS = args[args.index("--twigs") + 1] if "--twigs" in args else r"D:\Programs\The Grove - Twigs"
@@ -21,6 +22,11 @@ prefs = bpy.context.preferences.addons["TheGrove11"].preferences
 prefs.twigs_path = TWIGS
 prefs.textures_path = TWIGS + r"\TheGroveBarkTexturesPartA"
 prefs.use_geometry_nodes = True
+# The shade on every core (grove_accel.py); --no-accel grows with the add-on's own code, for a comparison.
+if "--no-accel" not in args:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import grove_accel
+    grove_accel.install(int(args[args.index("--threads") + 1]) if "--threads" in args else 0)
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 # The seed goes in before the add operator, which already draws from random (the first branch's phyllotaxis), so a
@@ -33,7 +39,6 @@ try:
     numpy.random.seed(seed)
 except ImportError:
     pass
-import os
 import TheGrove11.Operators.OperatorAdd as OA
 OA.time = lambda: os.getpid() / 100.0
 bpy.ops.the_grove.the_grove_11_add()
@@ -54,9 +59,29 @@ import TheGrove11.Operators.OperatorGrow as G
 ctx = bpy.context
 years, t0 = 0, time.time()
 grove = G.load_grove(props.unique_id)
+# The crown's self-pruning (`crown_base` of the variant or the recipe): each year the branches that leave below that
+# share of the tree's height go - a share that grows with the tree to its full value at CROWN_BASE_FULL m, a sapling
+# keeping its low shoots -, unless a branch is a leader (half the trunk's thickness at its foot, or its tip over its
+# parent's), and a branch that bends down below that height is cut back where it does (The Grove's own low pruning,
+# Branch.auto_prune_low). A stand's trees shed their shaded low limbs so; grown alone in the add-on's open field they
+# kept them, and their long low limbs swept the ground.
+CROWN_BASE = float(variant.get("crown_base", recipe.get("crown_base", 0.0)))
+CROWN_BASE_FULL = 8.0
+
+
+def self_prune():
+    for tree in grove:
+        base = tree.nodes[0].pos.z
+        h = (tree.find_highest_point(base) - base) * props.simulation_scale
+        share = CROWN_BASE * min(1.0, h / CROWN_BASE_FULL)
+        if share > 0.0:
+            tree.auto_prune_low(base + share * h / props.simulation_scale, tree.nodes[0].radius)
+
+
 while years < MAX_YEARS:
     G.simulate(grove, props, flushes=props.simulation_flushes)
     years += props.simulation_flushes
+    self_prune()
     h = grove[0].find_highest_point(0.0) * props.simulation_scale
     print(f"[ex] {years} years: height {h:.2f} m, {time.time() - t0:.0f} s", flush=True)
     if h >= TARGET_H:

@@ -55,7 +55,7 @@ using namespace da_veg;
 
 constexpr u32 kCommunities = 24;
 // The generator's version in the disk cache's names: a template another one grew is grown again.
-constexpr u32 kGenVer = 41;
+constexpr u32 kGenVer = 42;
 // The trees' leaf elements over a level's templates at most (with their wood and far tiers some 400 MB of buffers),
 // shared out among them.
 constexpr double kLeafBudget = 9.0e6;

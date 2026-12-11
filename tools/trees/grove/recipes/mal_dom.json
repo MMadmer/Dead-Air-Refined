@@ -11,9 +11,13 @@
   "drop_shaded": 0.45,
   "add_chance": 0.7,
   "add_regenerate": 0.25,
-  "add_angle": 1.1,
-  "turn_random": 0.12,
-  "twig_density": 0.45
+  "add_angle": 1.2,
+  "turn_random": 0.072,
+  "twig_density": 0.45,
+  "add_fork": 0.15,
+  "bend_weight": 1.2,
+  "bend_fatigue": 0.0,
+  "favor_end": 0.25
  },
  "variants": [
   {
@@ -54,5 +58,6 @@
    },
    "leaf_keep": 0.718
   }
- ]
+ ],
+ "crown_base": 0.2
 }

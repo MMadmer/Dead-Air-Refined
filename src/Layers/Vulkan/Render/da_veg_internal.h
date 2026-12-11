@@ -149,7 +149,7 @@ enum CutClass : u32
     // cut leaves out only what the vertex shaders would throw away.
     ccKeep
 };
-constexpr u32 kCutRoute = 16, kMaxCutChunks = 1u << 16, kMaxCutWords = 1u << 22;
+constexpr u32 kCutRoute = 16, kMaxCutChunks = 1u << 17, kMaxCutWords = 1u << 24;
 // The cut's phases of the view: the near trees first, culled against the depth the opaque world left, then the far
 // ones against it with the near trees' drawn in (a near crown hides the forest behind it; da_veg_render_gbuffer), then
 // the shrubs against it with every tree drawn in.

@@ -12,13 +12,14 @@
   "add_angle": 0.7,
   "favor_end": 0.45,
   "turn_up": 0.5,
-  "bend_weight": 0.6,
+  "bend_weight": 0.3,
   "bend_reaction": 0.1,
-  "turn_random": 0.03,
-  "add_fork": 0.1,
+  "turn_random": 0.018,
+  "add_fork": 0.05,
   "drop_shaded": 0.35,
   "add_chance": 0.85,
-  "twig_density": 0.0
+  "twig_density": 0.0,
+  "bend_fatigue": 0.15
  },
  "variants": [
   {
@@ -29,11 +30,12 @@
    "params": {
     "simulation_flushes": 3,
     "twig_density": 0.05,
-    "drop_shaded": 0.55,
+    "drop_shaded": 0.2,
     "add_chance": 0.75,
     "turn_up": 0.7,
-    "bend_weight": 0.4
-   }
+    "bend_weight": 0.28
+   },
+   "crown_base": 0.1
   },
   {
    "name": "pop_can_m1",
@@ -47,7 +49,7 @@
     "surround_density": 0.35,
     "shade_samples": 32,
     "simulation_scale": 1.7,
-    "drop_shaded": 0.21,
+    "drop_shaded": 0.15,
     "twig_longevity": 4,
     "twig_density": 0.3
    },
@@ -63,11 +65,12 @@
     "shade_samples": 32,
     "simulation_scale": 1.8,
     "add_chance": 0.65,
-    "drop_shaded": 0.21,
+    "drop_shaded": 0.15,
     "twig_longevity": 4,
     "twig_density": 0.3
    },
    "leaf_keep": 0.377
   }
- ]
+ ],
+ "crown_base": 0.45
 }

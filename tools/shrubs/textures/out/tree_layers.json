@@ -14,7 +14,7 @@
    "bark": 19,
    "bark_upper": 20,
    "bark_scale": 8.3333,
-   "bark_upper_scale": 2.0,
+   "bark_upper_scale": 8.0,
    "leaf_kind": "needles",
    "shared_with": null,
    "photo": true,
@@ -1269,7 +1269,7 @@
   },
   "pine_mirror": {
    "index": 20,
-   "scale": 2.0,
+   "scale": 8.0,
    "species": [],
    "upper": [
     "pin_syl"
@@ -3508,7 +3508,7 @@
  },
  "bark_mean": {
   "pine_plates": "#70685D",
-  "pine_mirror": "#7F5741",
+  "pine_mirror": "#815942",
   "spruce": "#766F68",
   "birch_white": "#BABAB4",
   "birch_base": "#695D54",

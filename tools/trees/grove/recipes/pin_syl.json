@@ -6,14 +6,18 @@
  "params": {
   "simulation_flushes": 2,
   "peak_height": 34,
-  "turn_random": 0.06,
-  "bend_weight": 0.8,
+  "turn_random": 0.036,
+  "bend_weight": 0.56,
   "bend_end_weight": 0.1,
-  "favor_end": 0.3,
-  "turn_up": 0.28,
-  "drop_shaded": 0.3,
+  "favor_end": 0.1,
+  "turn_up": 0.15,
+  "drop_shaded": 0.15,
   "twig_density": 1.0,
-  "twig_longevity": 5
+  "twig_longevity": 5,
+  "add_fork": 0.0,
+  "bend_fatigue": 0.1275,
+  "favor_rising": 0.2,
+  "bend_reaction": 0.3
  },
  "variants": [
   {
@@ -61,8 +65,10 @@
     "favor_rising": 0.7,
     "surround_enabled": true,
     "surround_density": 0.4,
-    "surround_distance": 3.5
-   }
+    "surround_distance": 3.5,
+    "turn_up": 0.28
+   },
+   "crown_base": 0.2
   },
   {
    "name": "pin_syl_y2",
@@ -77,8 +83,10 @@
     "favor_rising": 0.7,
     "surround_enabled": true,
     "surround_density": 0.5,
-    "surround_distance": 3.0
-   }
+    "surround_distance": 3.0,
+    "turn_up": 0.28
+   },
+   "crown_base": 0.2
   },
   {
    "name": "pin_syl_m1",
@@ -87,8 +95,8 @@
    "seed": 1,
    "params": {
     "surround_enabled": true,
-    "surround_density": 0.6,
-    "surround_distance": 4.5
+    "surround_density": 0.5,
+    "surround_distance": 5.0
    }
   },
   {
@@ -98,9 +106,10 @@
    "seed": 3,
    "params": {
     "surround_enabled": true,
-    "surround_density": 0.6,
-    "surround_distance": 4.5
-   }
+    "surround_density": 0.3,
+    "surround_distance": 6.0
+   },
+   "crown_base": 0.35
   },
   {
    "name": "pin_syl_t1",
@@ -111,7 +120,8 @@
     "surround_enabled": true,
     "surround_density": 0.5,
     "surround_distance": 5.0
-   }
+   },
+   "crown_base": 0.55
   },
   {
    "name": "pin_syl_t2",
@@ -120,11 +130,12 @@
    "seed": 4,
    "params": {
     "surround_enabled": true,
-    "surround_density": 0.45,
-    "surround_distance": 5.0,
-    "twig_density": 0.6,
-    "twig_longevity": 4
-   }
+    "surround_density": 0.3,
+    "surround_distance": 6.0,
+    "drop_shaded": 0.12
+   },
+   "crown_base": 0.4
   }
- ]
+ ],
+ "crown_base": 0.5
 }

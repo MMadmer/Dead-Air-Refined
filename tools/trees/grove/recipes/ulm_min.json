@@ -6,11 +6,15 @@
   "simulation_flushes": 1,
   "add_regenerate": 0.0,
   "drop_stick_around": 0.2,
-  "turn_random": 0.1,
+  "turn_random": 0.06,
   "twig_longevity": 1,
   "add_angle": 0.9,
   "favor_end": 0.6,
-  "twig_density": 0.5
+  "twig_density": 0.5,
+  "add_fork": 0.05,
+  "bend_weight": 0.7,
+  "bend_fatigue": 0.3135,
+  "drop_shaded": 0.4
  },
  "variants": [
   {
@@ -58,5 +62,6 @@
    },
    "leaf_keep": 0.368
   }
- ]
+ ],
+ "crown_base": 0.3
 }

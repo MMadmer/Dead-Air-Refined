@@ -10,20 +10,21 @@
   "surround_grow": true,
   "simulation_flushes": 4,
   "thicken_tips": 0.003,
-  "bend_weight": 0.288,
+  "bend_weight": 0.2016,
   "bend_end_weight": 0.0,
-  "bend_fatigue": 0.2,
+  "bend_fatigue": 0.1,
   "bend_weight_solidify": 1.0,
   "twig_longevity": 6,
-  "turn_random": 0.06,
+  "turn_random": 0.036,
   "turn_up": 0.4,
   "add_chance": 0.8,
   "drop_weak": 0.15,
   "twig_density": 0.6,
   "favor_bright": 0.4,
-  "drop_shaded": 0.32,
+  "drop_shaded": 0.35,
   "drop_obsolete": 1.0,
-  "drop_stick_around": 0.0
+  "drop_stick_around": 0.0,
+  "add_fork": 0.1
  },
  "variants": [
   {
@@ -58,12 +59,12 @@
    "name": "car_bet_y1",
    "height": 7,
    "max_years": 250,
-   "seed": 1,
+   "seed": 2,
    "params": {
     "simulation_flushes": 3,
-    "surround_density": 0.6,
+    "surround_density": 0.45,
     "surround_distance": 2.5,
-    "drop_shaded": 0.192,
+    "drop_shaded": 0.112,
     "twig_longevity": 8,
     "twig_density": 0.9
    }
@@ -74,12 +75,13 @@
    "max_years": 250,
    "seed": 1,
    "params": {
-    "surround_density": 0.75,
-    "surround_distance": 4.0,
+    "surround_density": 0.4,
+    "surround_distance": 5.0,
     "bend_weight_solidify": 0.6,
-    "drop_shaded": 0.192,
+    "drop_shaded": 0.112,
     "twig_longevity": 8,
-    "twig_density": 0.9
+    "twig_density": 0.9,
+    "bend_weight": 0.08
    }
   },
   {
@@ -88,14 +90,16 @@
    "max_years": 250,
    "seed": 1,
    "params": {
-    "surround_density": 0.75,
-    "surround_distance": 4.0,
+    "surround_density": 0.55,
+    "surround_distance": 5.0,
     "bend_weight_solidify": 0.6,
     "drop_shaded": 0.112,
     "twig_longevity": 10,
-    "twig_density": 1.0
+    "twig_density": 1.0,
+    "bend_weight": 0.08
    },
    "leaf_keep": 0.675
   }
- ]
+ ],
+ "crown_base": 0.35
 }

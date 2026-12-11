@@ -316,7 +316,7 @@ f_deffer	main	(p_shrub_wood I)
 	// angle, the weight by its distance from the parent's axis and from the junction's point, the parent segment's counts
 	// stepping along it as its tube's do; the turn's derivative by the angle's, which has no wrap) - and only as far as it
 	// lies on the child as its own does: past a stretch of 1.6 between the two (a co-dominant leader running off along the
-	// parent, the parent's turn drawn along it in streaks) it fades out.
+	// parent, the parent's turn drawn along it in streaks) it fades out but for a hem at the parent's surface.
 	float w_alt = 0.0f, alt_u = 0.0f, alt_v = 0.0f, alt_wa = 1.0f, alt_wb = 1.0f, alt_k = 0.0f;
 	float2 agx = 0.0f, agy = 0.0f;
 	[branch] if (I.jc1.z > 0.0f)
@@ -341,7 +341,11 @@ f_deffer	main	(p_shrub_wood I)
 			const float2x2 K = mul(float2x2(Mb._22, -Mb._12, -Mb._21, Mb._11) / db, Ma);
 			const float tr = dot(K[0], K[0]) + dot(K[1], K[1]), dk = determinant(K);
 			const float disc = sqrt(max(tr * tr - 4.0f * dk * dk, 0.0f));
-			w_alt *= smoothstep(0.4f, 0.62f, sqrt(max(tr - disc, 0.0f) / max(tr + disc, 1e-12f)));
+			// (A stretched mapping still holds at the parent's surface itself, where the two tubes cross: there it stays
+			// over a hem of a few centimetres - faded with the rest, a shallow fork's limb met its parent in a clean
+			// ellipse of another bark.)
+			const float hem = 1.0f - smoothstep(I.jc1.x, I.jc1.x + clamp(0.5f * I.jc1.y, 0.012f, 0.04f), sqrt(rq2));
+			w_alt *= max(smoothstep(0.4f, 0.62f, sqrt(max(tr - disc, 0.0f) / max(tr + disc, 1e-12f))), hem);
 		}
 	}
 	shrub_bark_px B;

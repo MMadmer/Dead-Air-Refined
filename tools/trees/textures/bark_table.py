@@ -15,7 +15,8 @@ downy birch's foot keeps its dark kind, its photographs' median being mostly the
 occ (how much of the occlusion is taken out of the colour); flat / flat_chroma (how much of the large-scale shading /
 colour blotching is taken out); nstr (the scan's normal strength); depth (the relief's depth
 p2-p98 in mm where the scan's normals misstate it); relief_mm / invert (a plain photograph: the relief from its
-luminance); why (how the source was chosen and its scale measured).
+luminance); laid (the tile laid on the stem at this many times its photographed size, where the photographed stem's
+bark is finer than the trunk's that wears it); why (how the source was chosen and its scale measured).
 
 Sources: grove:<file> (The Grove 11's bark scans, D:/Programs/The Grove 11/textures, the user's licence; the number in
 the file name is the scanned trunk's diameter in cm and a strip covers a third of its girth: mm per pixel = pi * D / 3
@@ -128,9 +129,12 @@ TEXTURES = [
          why='near species: an unnamed conifer scan whose pinkish-grey plates between dark furrows are the old Scots '
              'pine\'s; no CC0 scan of Pinus sylvestris found'),
     dict(name='pine_mirror', species=['pin_syl'], zone='upper', src='wm:pin_syl/054f', mm_px=0.135, metres=0.12,
-         region=(0.27, 0.02, 0.82, 0.98), target='#674532', rough=0.72, susc=0.15, relief_mm=1.2, clip_lo=1.8,
+         region=(0.27, 0.02, 0.82, 0.98), target='#674532', rough=0.72, susc=0.15, relief_mm=2.6, clip_lo=1.8, laid=4.0,
          why='Commons photograph of a Scots pine\'s upper stem: thin orange flakes; mm per pixel from the stem\'s '
-             'width (about 20 cm)'),
+             'width (about 20 cm). A mature trunk\'s zone, two or three times as thick, wears flakes of 5 to 8 cm curled '
+             'deeper (the photographs of the pack; laid at the photograph\'s size, 1.8 cm, the flakes fell under a pixel a '
+             'few metres off and the zone read as a painted pipe): laid at four times the size, the relief at twice '
+             'the depth'),
     # Norway spruce
     dict(name='spruce', species=['pic_abi'], zone='all', src='wm:pic_abi/002f', mm_px=0.17, metres=0.25,
          region=(0.04, 0.03, 0.96, 0.97), target='#6a645c', rough=0.88, susc=0.5, relief_mm=2.5,
