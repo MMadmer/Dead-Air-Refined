@@ -9,6 +9,7 @@
 
 #include "FLOD.h"
 #include "LightTrack.h"
+#include "da_texture_stream.h"
 #include "ParticleGroup.h"
 #include "FTreeVisual.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
@@ -249,6 +250,9 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
         return;
     if (!o.pmask[sh->flags.iPriority / 2])
         return;
+    // The mips its textures need at this size on the screen (da_texture_stream.h); the first-person ones all of them.
+    if (o.phase == CRender::PHASE_NORMAL)
+        da_texture_stream_want(*sh, pVisual->vis.sphere.R, hud ? 0.f : distSQ);
 
     if (hud)
     {
@@ -358,6 +362,9 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
         return;
     if (!o.pmask[sh->flags.iPriority / 2])
         return;
+    // The mips its textures need at this size on the screen (da_texture_stream.h).
+    if (o.phase == CRender::PHASE_NORMAL)
+        da_texture_stream_want(*sh, pVisual->vis.sphere.R, distSQ);
     // The lamp shadow cache holds this face's opaque statics (da_smap_cache.h); the swaying trees are drawn live, and
     // the fill notes them for the frames that skip the walk.
     const bool tree = pVisual->Type == MT_TREE_ST || pVisual->Type == MT_TREE_PM;

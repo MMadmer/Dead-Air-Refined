@@ -23,7 +23,9 @@ of the season, shared with `water.ps`).
 | lighting | `lmodel.h` -> `da_snow_light.h` | subsurface wrap for codes 31 and 1, the cool cast of shade, the glints' sun lobe on code 1 alone |
 
 Every pass is skipped while the level-mean depth of the frame is 0 (May to October), the near ground window's
-raster included.
+raster included, and the snow's video memory is not held then: the level fields, the yellow snow and the shells are
+made by a thread of their own when the season brings snow and go back to the driver a minute after it melted, the near
+ground window is made on the first snowy frame and goes with them (some 120 MB on Cordon).
 
 ## The frame
 
@@ -78,8 +80,11 @@ and pool passes read the same shaped depth (`da_sn_depth_smooth`), so a print si
 
 ## The level fields on the GPU
 
-The first frame after the level's bake (`da_snow_field()`; again whenever its stamp changes) uploads it, so snow
-arriving later in the session costs no frame:
+The first frame with snow after the level's bake (`da_snow_field()`; again whenever its stamp changes) starts a thread
+of its own (a task of the pool would outlive the slots the frame's tasks reuse) that reads the bake - holding it against a new bake or a reset, `da_snow_field_read_begin` - makes the
+fields, the yellow snow and the shells, lets the bake go and creates their textures and buffers; a later frame takes
+them in, and the snow is drawn from then on (the frames before draw none, as before the onset), so the snow's onset
+costs no frame:
 the class weights and factors as baked (RGBA8, `$user$da_snow_weights`, `$user$da_snow_factors`), the
 level's snow base: the bake's topmost surface opened with a 3 x 3 square, the terrain wherever that surface is a
 cover - more than 0.6 m over the bake's terrain (`R16_UNORM`, `$user$da_snow_base`; 0 is reserved for texels with
@@ -344,8 +349,9 @@ shader's), so before that the pixel shader read zeros - its shore and ice-front 
 
 ## Snow shells
 
-The snow on everything standing over the terrain is generated geometry (`da_ground.cpp`, once per bake, after
-the level fields' upload), not the height field: a heightfield cannot end at an eave, and the old grid hung
+The snow on everything standing over the terrain is generated geometry (`da_ground.cpp`, once per bake, by the
+task that makes the level fields: `da_ground_shells_build` reads the collision mesh's arrays, which a level change
+waits for, and `da_ground_shells_upload` makes the buffers once the bake is let go of), not the height field: a heightfield cannot end at an eave, and the old grid hung
 curtains, torn shards and stacked sheets there.
 
 - **Faces**: the collision's solid faces looking up (under 60 degrees), their middle 1.8 m over the bake's terrain

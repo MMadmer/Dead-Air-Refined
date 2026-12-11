@@ -303,6 +303,20 @@ bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs);
 
 // Local video memory of the adapter (VK_EXT_memory_budget; the heap sizes without it).
 bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage);
+// The calling thread's images go to blocks of their own (1): the chains the texture stream loads and lets go of, whose
+// holes would otherwise stay in the blocks of the level's long-lived resources (da_texture_stream.cpp); a move (2) takes
+// only the room those blocks have. 0: off.
+void StreamedAllocations(UINT mode);
+UINT StreamedAllocationsMode();
+// The stream's blocks are emptied one at a time, and the empty block goes back to the driver. StreamedEvacuation: the
+// block being emptied, nothing new placed in it, once per scan (0: none). StreamedEvacuationCandidate: the emptiest
+// block worth emptying while the blocks hold `minSlack` bytes of holes (0: none). StartStreamedEvacuation: the candidate
+// is emptied when `sizes` - its chains, all it holds - fit the other blocks' holes.
+UINT64 StreamedEvacuation(gvk::Device* device);
+UINT64 StreamedEvacuationCandidate(gvk::Device* device, UINT64 minSlack);
+bool StartStreamedEvacuation(gvk::Device* device, UINT64 block, const UINT64* sizes, UINT count);
+// The block a resource's memory lies in (0: memory of its own, or none).
+UINT64 ResourceBlock(gvk::Resource* resource);
 // Writes into the log what holds the video memory: the budget, the process's use, the allocator's blocks and every
 // resource with memory of its own by kind, by folder or name and the largest ones.
 void LogMemoryCensus(gvk::Device* device);
@@ -503,6 +517,12 @@ using impl::EndUavOverlap;
 using impl::UavBarrier;
 using impl::WaitQuery;
 using impl::QueryVideoMemory;
+using impl::StreamedAllocations;
+using impl::StreamedAllocationsMode;
+using impl::StreamedEvacuation;
+using impl::StreamedEvacuationCandidate;
+using impl::StartStreamedEvacuation;
+using impl::ResourceBlock;
 using impl::LogMemoryCensus;
 using impl::ResourceBytes;
 using impl::NoteVideoMemory;

@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
+#include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Image/gvk_image.h"
 
@@ -95,6 +96,125 @@ bool has_standard_header(const u8* data, size_t size)
     memcpy(&headerSize, data + 4, sizeof(headerSize));
     memcpy(&pixelFormatSize, data + 76, sizeof(pixelFormatSize));
     return headerSize == ddsHeaderSize && pixelFormatSize == ddsPixelFormatSize;
+}
+
+// A file without mips that a pass has not bound yet (DaTextureTail::placeholder): one texel - one block of a block
+// format - of its colour averaged over a sample of its top, with no alpha, so a sprite or a cut-out draws nothing
+// until its file comes. Null for a format whose channels this does not average: the file then loads whole.
+gvk::Resource* mipless_placeholder(const u8* file, const img::DdsImage& dds)
+{
+    if (!dds.in_place || dds.subresources.empty())
+        return nullptr;
+    const img::Subresource& top = dds.subresources.front();
+    const u8* const pixels = file + top.offset;
+    const bool compressed = img::is_compressed(dds.info.format);
+    // A grid of at most 128 x 128 samples (blocks of a block format, texels otherwise).
+    const u32 cols = compressed ? (top.width + 3) / 4 : top.width;
+    const u32 rows = compressed ? (top.height + 3) / 4 : top.height;
+    const u32 sx = std::max(1u, cols / 128), sy = std::max(1u, rows / 128);
+    const auto each = [&](u32 size, const auto& visit) {
+        for (u32 y = 0; y < rows; y += sy)
+            for (u32 x = 0; x < cols; x += sx)
+                visit(pixels + size_t(y) * top.row_pitch + size_t(x) * size);
+    };
+    u8 data[16]{};
+    u32 bytes = 0;
+    // The colour block of BC1-BC3: the endpoints' mean; `punch`, a BC1 block that cuts texels out.
+    const auto colour = [&](u32 size, u32 at, bool bc1, u8* out) {
+        u64 sum[3]{};
+        u64 n = 0;
+        bool punch = false;
+        each(size, [&](const u8* b) {
+            const u16 c[2] = {u16(b[at] | b[at + 1] << 8), u16(b[at + 2] | b[at + 3] << 8)};
+            for (const u16 v : c)
+            {
+                sum[0] += ((v >> 11) & 31u) * 255u / 31u;
+                sum[1] += ((v >> 5) & 63u) * 255u / 63u;
+                sum[2] += (v & 31u) * 255u / 31u;
+            }
+            n += 2;
+            if (bc1 && c[0] <= c[1])
+                for (u32 i = 0; i < 4 && !punch; ++i)
+                    for (u32 k = 0; k < 8 && !punch; k += 2)
+                        punch = ((b[at + 4 + i] >> k) & 3u) == 3u;
+        });
+        if (bc1 && punch)
+        {
+            // Both endpoints black and every index 3: transparent.
+            out[at + 4] = out[at + 5] = out[at + 6] = out[at + 7] = 0xFF;
+            return;
+        }
+        const u32 r = u32((sum[0] / n * 31 + 127) / 255), g = u32((sum[1] / n * 63 + 127) / 255), b = u32((sum[2] / n * 31 + 127) / 255);
+        const u16 v = u16(r << 11 | g << 5 | b);
+        out[at] = out[at + 2] = u8(v);
+        out[at + 1] = out[at + 3] = u8(v >> 8);
+    };
+    // A BC4 block's two endpoints' mean (an unsigned channel).
+    const auto channel = [&](u32 size, u32 at, u8* out) {
+        u64 sum = 0, n = 0;
+        each(size, [&](const u8* b) {
+            sum += b[at] + b[at + 1];
+            n += 2;
+        });
+        out[at] = out[at + 1] = u8(sum / n);
+    };
+    // Each byte of an 8-bit texel of `size` bytes on its own; `alpha`, the byte that is alpha.
+    const auto lanes = [&](u32 size, int alpha) {
+        u64 sum[4]{};
+        u64 n = 0;
+        each(size, [&](const u8* t) {
+            for (u32 i = 0; i < size; ++i)
+                sum[i] += t[i];
+            ++n;
+        });
+        for (u32 i = 0; i < size; ++i)
+            data[i] = int(i) == alpha ? 0 : u8(sum[i] / n);
+        bytes = size;
+    };
+    using F = img::Format;
+    switch (dds.info.format)
+    {
+    case F::BC1_Typeless:
+    case F::BC1_Unorm:
+    case F::BC1_Unorm_Srgb: colour(8, 0, true, data); bytes = 8; break;
+    // BC2's explicit alpha and BC3's alpha endpoints stay 0.
+    case F::BC2_Typeless:
+    case F::BC2_Unorm:
+    case F::BC2_Unorm_Srgb:
+    case F::BC3_Typeless:
+    case F::BC3_Unorm:
+    case F::BC3_Unorm_Srgb: colour(16, 8, false, data); bytes = 16; break;
+    case F::BC4_Typeless:
+    case F::BC4_Unorm: channel(8, 0, data); bytes = 8; break;
+    case F::BC5_Typeless:
+    case F::BC5_Unorm: channel(16, 0, data); channel(16, 8, data); bytes = 16; break;
+    case F::R8G8B8A8_Typeless:
+    case F::R8G8B8A8_Unorm:
+    case F::R8G8B8A8_Unorm_Srgb:
+    case F::B8G8R8A8_Typeless:
+    case F::B8G8R8A8_Unorm:
+    case F::B8G8R8A8_Unorm_Srgb: lanes(4, 3); break;
+    case F::B8G8R8X8_Typeless:
+    case F::B8G8R8X8_Unorm:
+    case F::B8G8R8X8_Unorm_Srgb: lanes(4, -1); break;
+    case F::R8G8_Typeless:
+    case F::R8G8_Unorm: lanes(2, -1); break;
+    case F::R8_Typeless:
+    case F::R8_Unorm: lanes(1, -1); break;
+    case F::A8_Unorm: lanes(1, 0); break;
+    default: return nullptr;
+    }
+    gvk::Texture2DDesc desc{};
+    desc.Width = desc.Height = compressed ? 4 : 1;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = to_gvk_format(dds.info.format);
+    desc.SampleDesc.Count = 1;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    const gvk::SubresourceData init{data, bytes, bytes};
+    gvk::Texture2D* texture = nullptr;
+    return SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, &init, &texture)) ? texture : nullptr;
 }
 
 // Creates the resource of a described file; `pixels` is the mapped file when the description is in place, the
@@ -260,7 +380,42 @@ bool texture_resolve_name(pcstr fRName, string_path& fn, bool quiet)
     return FS.exist(fn, "$game_textures$", "ed\\ed_not_existing_texture", ".dds");
 }
 
-gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
+// A streamed texture's tail (da_texture_stream.cpp): the chain from the first mip whose larger side fits tail.top, when
+// that leaves mips out, the top is whole blocks and the texture is one plain 2D image. `dds` describes the whole
+// chain on entry and the kept one on return.
+// The first mip of a chain whose larger side is at most the tail's top; 0 when the chain has no such level (a cube, a
+// volume, an array, a single level) or when a block-compressed one would start off whole blocks.
+static u32 tail_mip(const img::DdsImage& dds, u32 top)
+{
+    const img::DdsInfo& info = dds.info;
+    if (info.dimension != img::Dimension::Tex2D || info.cube || info.array_size != 1 || dds.kept_mips < 2)
+        return 0;
+    u32 mip = dds.first_mip;
+    const auto side = [&](u32 m, u32 v) { return std::max(v >> m, 1u); };
+    while (mip + 1 < info.mip_count && std::max(side(mip, info.width), side(mip, info.height)) > top)
+        ++mip;
+    const bool blocks = !img::is_compressed(info.format) ||
+        !((side(mip, info.width) | side(mip, info.height)) & 3u) || mip + 1 == info.mip_count;
+    return mip != dds.first_mip && blocks ? mip : 0;
+}
+
+static void describe_tail(const u8* data, size_t size, const img::DdsReadOptions& options, img::DdsImage& dds, DaTextureTail& tail)
+{
+    const u32 mip = tail_mip(dds, tail.top);
+    if (!mip)
+        return;
+    img::DdsReadOptions kept = options;
+    kept.skip_mips = mip;
+    img::DdsImage tailImage;
+    if (!img::describe_texture(data, size, kept, tailImage) || tailImage.first_mip != mip)
+        return;
+    tail.width = dds.kept_width;
+    tail.height = dds.kept_height;
+    tail.tail = true;
+    dds = std::move(tailImage);
+}
+
+gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize, DaTextureTail* tail)
 {
     ret_msize = 0;
     R_ASSERT1_CURE(fRName && fRName[0], { return nullptr; });
@@ -294,26 +449,64 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
     options.srgb_as_linear = true;
     img::DdsImage dds;
 
+    // A file without mips a pass has not bound yet: its placeholder.
+    if (tail && tail->top && tail->placeholder)
+    {
+        img::DdsImage whole;
+        if (img::describe_texture(ddsData, img_size, options, whole) && whole.info.dimension == img::Dimension::Tex2D &&
+            !whole.info.cube && whole.info.array_size == 1 && whole.kept_mips < 2 &&
+            std::max(whole.kept_width, whole.kept_height) > tail->top)
+        {
+            if (gvk::Resource* placeholder = mipless_placeholder(ddsData, whole))
+            {
+                tail->tail = true;
+                tail->whole_only = true;
+                tail->width = whole.kept_width;
+                tail->height = whole.kept_height;
+                ret_msize = 16;
+                FS.r_close(S);
+                pTexture2D = placeholder;
+                return pTexture2D;
+            }
+        }
+    }
+
     // The direct path: a block-compressed file of a standard header (or a KTX2 file) is uploaded from the mapped
     // file; a volume skips mips here too, and the header's misc flags are not passed on. A chain whose top is not
     // whole blocks goes the general way.
     const u64 fastStart = da_texload_ticks();
     options.skip_volumes = true;
-    const bool fastLoaded = (img::is_ktx2(ddsData, img_size) || has_standard_header(ddsData, img_size)) &&
-        img::describe_texture(ddsData, img_size, options, dds) && img::is_compressed(dds.info.format) &&
-        (!((dds.kept_width | dds.kept_height) & 3u) || dds.kept_mips == 1) &&
+    const bool described = (img::is_ktx2(ddsData, img_size) || has_standard_header(ddsData, img_size)) &&
+        img::describe_texture(ddsData, img_size, options, dds) && img::is_compressed(dds.info.format);
+    if (described && tail && tail->top)
+        describe_tail(ddsData, img_size, options, dds, *tail);
+    const bool fastLoaded = described && (!((dds.kept_width | dds.kept_height) & 3u) || dds.kept_mips == 1) &&
         SUCCEEDED(create_texture_from_dds(ddsData, dds, 0, &pTexture2D));
     probe.sample.create_ms = da_texload_ms_since(fastStart);
     if (fastLoaded)
     {
-        ret_msize = calc_texture_size(img_loaded_lod, dds.kept_mips, img_size);
+        ret_msize = calc_texture_size(int(dds.first_mip), dds.kept_mips, img_size);
         FS.r_close(S);
         return pTexture2D;
     }
 
     // The general path: any format the reader takes; a legacy format that needs a conversion is decoded once, into
-    // the buffer the upload reads. A cube map and a volume keep every mip.
+    // the buffer the upload reads. A cube map and a volume keep every mip; a plane streams as the direct path's do.
+    if (tail)
+        tail->tail = false;
     options.skip_volumes = false;
+    if (tail && tail->top)
+    {
+        img::DdsImage whole;
+        if (img::describe_texture(ddsData, img_size, options, whole))
+            if (const u32 mip = tail_mip(whole, tail->top))
+            {
+                options.skip_mips = mip;
+                tail->width = whole.kept_width;
+                tail->height = whole.kept_height;
+                tail->tail = true;
+            }
+    }
     xr_vector<u8> decoded;
     for (int i = 1; i <= 3; ++i) // 3 attempts
     {
@@ -348,9 +541,13 @@ gvk::Resource* CRender::texture_load(LPCSTR fRName, u32& ret_msize)
         if (SUCCEEDED(hresult))
         {
             // OK
-            ret_msize = calc_texture_size(img_loaded_lod, dds.kept_mips, img_size);
+            ret_msize = calc_texture_size(int(dds.first_mip), dds.kept_mips, img_size);
             break;
         }
+        // A chain the texture stream moves out of a block it empties takes only the room the other blocks have left:
+        // a refusal is no fault of the file.
+        if (gvk::StreamedAllocationsMode() == 2)
+            break;
 
         if (i == 1)
             options.no_16bpp = true; // System isn't WDDM 1.2 compliant

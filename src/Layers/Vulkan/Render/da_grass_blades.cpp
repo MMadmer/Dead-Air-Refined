@@ -2010,7 +2010,8 @@ void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, flo
     cmd.set_c("da_grass_vfwd", L.fwd.x, L.fwd.y, L.fwd.z, L.R);
     cmd.set_c("da_grass_vlod", L.d1, L.d2, L.time, L.time_prev);
     cmd.set_c("da_grass_vsun", L.sun.x, L.sun.y, L.sun.z, texel);
-    cmd.set_c("da_grass_vmisc", float(L.frame_mod), L.motion ? 1.f : 0.f, L.height, float(ps_r__dbg_grass));
+    cmd.set_c("da_grass_vmisc", float(L.frame_mod), L.motion ? (da_temporal_active() ? 2.f : 1.f) : 0.f, L.height,
+        float(ps_r__dbg_grass));
     cmd.set_c("da_grass_vshade", L.caster_reach, L.sun_share, 0.f, 0.f);
     cmd.SRVSManager.SetVSResource(0, g.blades_b.srv);
     cmd.SRVSManager.SetVSResource(1, g.tables_b.srv);
@@ -2566,7 +2567,7 @@ void da_grass_frame_latch()
         return;
     const bool continuous = L.frame + 1 == Device.dwFrame && !da_history_reset();
     L.frame = Device.dwFrame;
-    L.frame_mod = Device.dwFrame & 63u;
+    L.frame_mod = da_dither_frame();
     L.cam = Device.vCameraPosition;
     L.fwd = Device.vCameraDirection;
     L.view.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);

@@ -29,6 +29,9 @@ DirectX 11, DirectX 12 and Vulkan (`xrRender_R4/R5/R6`). The OpenGL renderer kee
   visibility comes from the traced masks at t29..t31 (`DA_LV_SHADOW_RT`, the record's third word the slot; dxr.md
   3.12), and their faces light after the batches.
 - The unshadowed lamps light with the last batch; a shadowed face whose map had no casters lights nothing, as before.
+- The hands and the weapon take a lamp's shadow as the world where they are does (1.7.0, Vulkan): the shadow map at
+  their position rebuilt in the world, or the traced rays left from there. They were lit unshadowed by the map's lamps,
+  and a lamp behind a wall made the weapon shine in a dark cellar.
   `lmodel.h`'s light model reads its one-mip LUT without gradients so the shader can call it after its early outs.
 
 ## 3. Shadow faces in parallel (`r2_R_lights.cpp`)

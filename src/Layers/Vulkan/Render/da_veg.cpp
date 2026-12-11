@@ -1880,6 +1880,8 @@ void latch_frame()
     L.time_prev = continuous ? L.time : now;
     L.time = now;
     L.motion = da_motion_vectors_active() || ps_r__motion_vectors;
+    // The shaders' flag: 0 no vectors, 1 vectors, 2 vectors a temporal filter sums with the frames.
+    L.motion_k = L.motion ? (da_temporal_active() ? 2.f : 1.f) : 0.f;
     const SSnowFrame& snow = da_snow_frame();
     // Snow holds on the branches while it is fresh, less as it settles and ages - a thin line on their tops stays
     // all winter (old snow at a fifth of it left the crowns bare through most of January).
@@ -1933,8 +1935,8 @@ bool draw_range_class(CBackend& cmd, const Population& P, const ref_shader& shad
         (ps_r__dbg_trees & 65536) ? 2.f : 0.f);
     cmd.set_c("da_shrub_class", float(wood), 0.f, 0.f, 0.f);
     cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
-    cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, float(Device.dwFrame & 63u));
-    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, texel);
+    cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, float(da_dither_frame()));
+    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, texel);
     cmd.set_c("da_shrub_sun", sun.x, sun.y, sun.z, L.snow);
     // (the world's up in this view: the pixel shaders turn their view-space normals to the world by it)
     Fvector up;
@@ -2358,7 +2360,7 @@ void axis_dispatch(CBackend& cmd, const Population& P, u32 first, u32 count)
     const u32 gx = std::min(count, 32768u), gy = (count + gx - 1) / gx;
     cmd.set_c("da_shrub_axis0", float(first), float(count), float(gx), 0.f);
     set_bend_caps(cmd);
-    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, 0.f);
+    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, 0.f);
     cmd.SRVSManager.SetCSResource(1, P.axes_b.srv);
     cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
     cmd.SRVSManager.SetCSResource(7, g.axis_jobs_b.srv);
@@ -2388,7 +2390,7 @@ void bend_dispatch(CBackend& cmd, const Population& P, u32 first, u32 count)
     const u32 gx = std::min(count, 32768u), gy = (count + gx - 1) / gx;
     cmd.set_c("da_shrub_bend0", float(first), float(count), float(gx), float(g.bend_view_end));
     set_bend_caps(cmd);
-    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, 0.f);
+    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, 0.f);
     cmd.SRVSManager.SetCSResource(0, P.elems_b.srv);
     cmd.SRVSManager.SetCSResource(1, P.axes_b.srv);
     cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
@@ -2518,7 +2520,7 @@ void cut_dispatch(CBackend& cmd, u32 phase)
         lists();
         cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
         cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, 0.f);
-        cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, 0.f);
+        cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, 0.f);
         set_bend_caps(cmd);
         da_hzb_bind(cmd, 8, hzb);
         cmd.SRVSManager.SetCSResource(0, P->elems_b.srv);

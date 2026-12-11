@@ -72,6 +72,8 @@ constexpr float kCamDist = 1000.f;
 constexpr float kLodScale = 3.1f;
 // The progressive bakes' GPU time a frame; the days the season moves before a changed look is baked again.
 constexpr float kBudgetMs = 0.3f, kDaySteps = 2.f;
+// A jump of the season's GPU time a frame: every stale cell set within a fraction of a second, no frame stalled.
+constexpr float kJumpBudgetMs = 6.f;
 // The shader files the bake ships (compiling a missing one is fatal).
 constexpr pcstr kCommonFiles[] = {"da_tree_bake.h", "da_tree_bake_quad.vs", "da_tree_bake_resolve.ps", "da_tree_bake_chain.ps",
     "da_tree_bake_cover.cs"};
@@ -751,6 +753,9 @@ struct TreeBake
     bool full{true};
     // The season's day the last frame saw (a jump past kDaySteps from it re-bakes everything at once).
     float seen_day{-1e9f};
+    // A jump's bake waits until the day stands, then takes every stale set within kJumpBudgetMs a frame.
+    bool jumped{}, hurry{};
+    u32 hurry_views{};
     // Nothing was stale at this day and look (the scan waits for either to move).
     bool idle{};
     float idle_day{-1.f};
@@ -788,6 +793,7 @@ void tree_release()
     g_tb.views_done = 0;
     g_tb.attached = false;
     g_tb.full = true;
+    g_tb.jumped = g_tb.hurry = false;
     g_tb.idle = false;
 }
 
@@ -1111,14 +1117,29 @@ u32 tree_frame(Work& work)
     const u64 look = tree_look(info);
     const float day = da_season_day();
     g_tb.look = look;
-    // (A jump of the season - a save of another day, a time skip, the QA pins - takes every cell set at once: within
-    // the progressive budget a January forest stood seconds in July's billboards.)
-    if (g_tb.seen_day > -1e8f && day_gap(g_tb.seen_day, day) > kDaySteps && !g_tb.full)
+    // (A jump of the season - a save of another day, a time skip, the QA pins - takes every stale cell set within a
+    // fraction of a second: within the progressive budget a January forest stood seconds in July's billboards, and
+    // all of them in one frame stalled it for a tenth of a second. A switch of the season glides over a second or
+    // two: the bake waits until the day stands, the last bake drawn meanwhile - baked on the way, each bake's long
+    // frame moved the day far enough for the next, and the forest took eight in a row.)
+    const float step = g_tb.seen_day > -1e8f ? day_gap(g_tb.seen_day, day) : 0.f;
+    if (step > kDaySteps)
     {
-        g_tb.full = true;
-        g_tb.reason = "a jump of the season";
+        if (!g_tb.full && !g_tb.hurry)
+        {
+            g_tb.reason = "a jump of the season";
+            g_tb.hurry_views = 0;
+        }
+        g_tb.hurry = true;
+        g_tb.jumped = true;
     }
     g_tb.seen_day = day;
+    if (g_tb.jumped)
+    {
+        if (step > kDaySteps * 0.125f)
+            return 0;
+        g_tb.jumped = false;
+    }
     if (g_tb.full)
     {
         g_tb.batch.clear();
@@ -1128,7 +1149,9 @@ u32 tree_frame(Work& work)
         return 0;
     g_tb.idle = false;
     const bool full = g_tb.full;
-    u32 budget = full ? ~0u : u32(std::clamp(kBudgetMs / std::max(g_tb.view_cost, 1e-3f), 1.f, 64.f));
+    const bool hurry = !full && g_tb.hurry;
+    u32 budget = full ? ~0u :
+        u32(std::clamp((hurry ? kJumpBudgetMs : kBudgetMs) / std::max(g_tb.view_cost, 1e-3f), 1.f, hurry ? 512.f : 64.f));
     const u32 rows = std::min(kStage / info.cell, kMaxInst);
     const u64 t0 = CPU::QPC();
     u32 views = 0;
@@ -1148,11 +1171,11 @@ u32 tree_frame(Work& work)
                 g_tb.idle_look = look;
                 break;
             }
-            if (!full)
+            if (!full && !hurry)
                 g_tb.reason = top >= 1000.f ? "a template asked for" : (top >= 500.f ? "the presets or the snow" : "the season's day");
             work.begin();
-            // A full bake fills the staging's rows; a progressive one a template at a time.
-            const u32 n = full ? std::min(u32(stale.size()), rows) : 1u;
+            // A full bake and a jump's fill the staging's rows; a progressive one a template at a time.
+            const u32 n = full || hurry ? std::min(u32(stale.size()), rows) : 1u;
             recs.clear();
             chunks.clear();
             for (u32 i = 0; i < stale.size() && g_tb.batch.size() < n; ++i)
@@ -1196,9 +1219,20 @@ u32 tree_frame(Work& work)
         if (g_tb.views_done >= total)
             tree_finish(cmd);
     }
+    if (hurry)
+    {
+        g_tb.hurry_views += views;
+        if (g_tb.idle)
+        {
+            g_tb.hurry = false;
+            Msg("* [trees] billboards baked (%s): %u views, %u a frame at most (%.1f ms of the GPU a view), day %.1f", g_tb.reason,
+                g_tb.hurry_views, u32(std::clamp(kJumpBudgetMs / std::max(g_tb.view_cost, 1e-3f), 1.f, 512.f)), g_tb.view_cost, day);
+        }
+    }
     if (full)
     {
         g_tb.full = false;
+        g_tb.hurry = false;
         if (views)
         {
             g_tb.full_ms = float(CPU::QPC() - t0) * 1000.f / float(CPU::qpc_freq);
@@ -1248,6 +1282,8 @@ struct LodsAtlas
     // The copy's view as the texture made it (held: no view made after it can take its address).
     gvk::ShaderResourceView* bound{};
     bool calibrated{}, failed{};
+    // Since when a copy made again waits for its cards (0: it does not).
+    u32 waiting{};
     float gain[3]{1.f, 1.f, 1.f};
     xr_vector<float> lut; // its coverages, then its alphas
     u32 lut_n{}, cells{}, models{}, composes{};
@@ -1437,8 +1473,16 @@ gvk::ShaderResourceView* engine_srv(CTexture* t)
 {
     if (!t)
         return nullptr;
-    if (!t->flags.bLoaded)
-        t->Load();
+    t->Pin();
+    return t->get_SRView();
+}
+
+// A card the bake draws from in this frame alone: its whole chain, which the texture stream takes back once it idles.
+gvk::ShaderResourceView* card_srv(CTexture* t)
+{
+    if (!t)
+        return nullptr;
+    t->Ready();
     return t->get_SRView();
 }
 
@@ -1546,9 +1590,28 @@ void lods_cards(const LodsAtlas& A, bool base, xr_map<shared_str, gvk::ShaderRes
                     owned.push_back(v);
             }
             if (!v)
-                v = engine_srv(RImplementation.Resources->_CreateTexture(p.card.c_str()));
+                v = card_srv(RImplementation.Resources->_CreateTexture(p.card.c_str()));
             out.emplace(p.card, v);
         }
+}
+
+// A copy made again (a season, a population) asks the texture stream for its cards and waits for them, the last copy
+// drawn meanwhile, two seconds at most; the level's first copy loads them at once.
+bool lods_cards_ready(LodsAtlas& A)
+{
+    if (!A.composed.tex || g_rebake_lods)
+        return true;
+    bool ready = true;
+    for (const LodsSet& S : A.sets)
+        for (const LodsPart& p : S.parts)
+            if (CTexture* t = RImplementation.Resources->_CreateTexture(p.card.c_str()); t && !t->Prepare())
+                ready = false;
+    if (!A.waiting)
+        A.waiting = std::max(Device.dwTimeGlobal, 1u);
+    if (!ready && Device.dwTimeGlobal - A.waiting < 2000)
+        return false;
+    A.waiting = 0;
+    return true;
 }
 
 // The calibration (once a level): the vegetation cells drawn with the base cards against Dead Air's own cells - the
@@ -1892,7 +1955,7 @@ bool lods_frame(Work& work)
     bool any = false;
     for (LodsAtlas& A : g_lb.atlases)
     {
-        if (!lods_due(A, stand))
+        if (!lods_due(A, stand) || !lods_cards_ready(A))
             continue;
         if (g_rebake_lods)
         {

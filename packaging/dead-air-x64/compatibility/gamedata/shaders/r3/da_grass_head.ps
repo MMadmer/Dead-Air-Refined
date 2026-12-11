@@ -188,8 +188,13 @@ f_deffer	main	(p_grass I)
 	const float2 pix = I.hpos.xy + float2(17.0f, 41.0f) + 7.13f * frame;
 	const float ign = frac(52.9829189f * frac(dot(pix, float2(0.06711056f, 0.00583715f))));
 	// A middle-distance head is spikelets and air: under TAA a new share of its pixels is cut every frame,
-	// which resolves into a see-through head; without the motion vectors it stays solid.
-	const float solid = (I.misc.z < 0.5f && da_grass_vmisc.y > 0.5f && I.sp2.w < 0.5f) ? 0.75f : 1.0f;
+	// which resolves into a see-through head; without a temporal filter (one frame of it is noise) it stays solid.
+#ifdef GRIZZLY_VULKAN
+	const bool resolved = da_grass_vmisc.y > 1.5f;
+#else
+	const bool resolved = da_grass_vmisc.y > 0.5f;
+#endif
+	const float solid = (I.misc.z < 0.5f && resolved && I.sp2.w < 0.5f) ? 0.75f : 1.0f;
 	// A cattail's velvet is whole (da_grass_head_vs.h).
 	const bool velvet = I.sp2.y < -0.5f;
 	if (!velvet)

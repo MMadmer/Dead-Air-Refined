@@ -241,6 +241,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_snow.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_snow.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_snow_gpu.h"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/da_texture_stream.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_trees.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_trees.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_trees_bake.cpp"

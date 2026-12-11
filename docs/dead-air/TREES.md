@@ -502,10 +502,14 @@ own looking into it (`shrub_translucency`) -, else `lod.ps`'s; the backlit glow 
 dead trees have none. `lod.ps` itself and the stock path's billboards are untouched.
 
 **When.** Every cell set at the level's first frame (the level log's `[trees] billboards baked` line, its CPU time),
-after a device reset (the pair made again), on `r__trees_bb_rebake` and on a jump of the season past two days (a save
-of another day, a time skip, the QA pins: every set at once - within the progressive budget a January forest stood
-seconds in July's billboards); then a set at a time, a few views a frame within about 0.3 ms of the GPU (the cost of a
-view measured by `r__gpu_log`'s `trees_bake`), whenever its species' season rows changed and the season's day moved
+after a device reset (the pair made again), and on `r__trees_bb_rebake`. A jump of the season past two days (a save of
+another day, a time skip, `r__season`, the QA pins) takes every stale set within a fraction of a second, in the full
+bake's batches at about 6 ms of the GPU a frame (`kJumpBudgetMs` over the measured cost of a view; the log's
+`billboards baked (a jump of the season)` line says how many views and how many a frame), once the day stands: a
+switch of `r__season` glides over a second or two, and the last bake is drawn meanwhile. Within the progressive budget
+a January forest stood seconds in July's billboards; all at once, a jump stalled a frame for a tenth of a second, and
+baked on the way of the glide, each bake's long frame moved the day far enough for the next - eight in a row. Then a
+set at a time, a few views a frame within about 0.3 ms of the GPU (the cost of a view measured by `r__gpu_log`'s `trees_bake`), whenever its species' season rows changed and the season's day moved
 two days since its bake, or the look of all of them moved: the snow (a tenth), the presets' alpha reference, the lod
 tuning, the billboards' pixels a metre at `R` (the render height and the field of view setting: not a scope's, nor the
 health's narrowing), the pixel floor - each a step once it moved three quarters of one past where it stands, so a value
@@ -527,7 +531,10 @@ texels both cover past 0.6 (each channel within 0.25 .. 2); every look is drawn 
 their coverage at the alpha reference. The copy is bound as the `level_lods` texture's surface
 (`CTexture::surface_set`): `details\lod` and `render_lods` draw it unchanged, on DirectX 11 and 12; `level_lods_nm`
 stays the base. Cars, ruins, rocks and every other cell keep Dead Air's pictures. It is drawn again whenever the texture
-latch moves or the texture reloads (`SyncTextureSeason`), and when a population's stock models come back.
+latch moves or the texture reloads (`SyncTextureSeason`), and when a population's stock models come back. The level's
+first copy loads its cards at once; a copy made again on Vulkan asks the texture stream for them (`CTexture::Prepare`)
+and waits for them, two seconds at most, the last copy drawn meanwhile, so a season's change loads no card on the main
+thread.
 
 **DirectX 12.** The atlases are bound through their textures' views at each draw (the trees' pair and foliage atlas by
 their billboard element, the stock FLOD's `level_lods` by its `details\lod` element in `render_lods`; the GPU-driven

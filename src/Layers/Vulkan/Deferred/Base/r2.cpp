@@ -15,6 +15,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
+#include "Layers/Vulkan/Render/da_temporal.h"
 
 #include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
 #include "Layers/Vulkan/Render/da_snow.h"
@@ -449,7 +450,7 @@ static class cl_da_pbr : public R_constant_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        cmd_list.set_c(C, ps_r__pbr_metal, 0.04f, float(Device.dwFrame & 63), 0.f);
+        cmd_list.set_c(C, ps_r__pbr_metal, 0.04f, float(da_dither_frame()), 0.f);
     }
 } binder_da_pbr;
 
@@ -469,7 +470,7 @@ static class cl_da_wmark : public R_constant_setup
     void setup(CBackend& cmd_list, R_constant* C) override
     {
         cmd_list.set_c(C, ps_r__wmark_gbuf > 1 ? -1.f : ps_r__wmark_bump, ps_r__wmark_gloss_blood, ps_r__wmark_gloss,
-            float(Device.dwFrame & 63));
+            float(da_dither_frame()));
     }
 } binder_da_wmark;
 
@@ -1024,6 +1025,7 @@ void CRender::CaptureMenuFrame() { da_menu_frame_request(); }
 void CRender::destroy()
 {
     flush_gamesave_screenshots();
+    da_texture_stream_shutdown();
     FluidManager.Destroy();
     q_sync_point.Destroy();
     HWOCC.occq_destroy();
@@ -1161,6 +1163,8 @@ void CRender::OnFrame()
     // The season latched other texture folders (a menu, a level load, a new choice): what they change
     // reloads before this frame binds anything. Grass, snow and details follow da_season_day() on their own.
     Resources->SyncTextureSeason();
+    // The whole mip chains loaded since are swapped in, those idle for long give way to their tails.
+    da_texture_stream_frame();
 
     ProcessGamesaveScreenshots();
     VideoCaptureTick();

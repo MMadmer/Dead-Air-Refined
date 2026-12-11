@@ -61,7 +61,11 @@ f_deffer	main	(p_shrub_leaf I)
 	// (TAA, DLSS, FSR) sums a soft leaf of its own outline and area where the hard cut drew a square of a few pixels - an
 	// upscaler's sharpening squared it more, and a crown at 20-40 m read as a mosaic of them. Hard without a temporal
 	// resolve (one frame of it is noise), and for a needle sprig (its fine mip above).
+#ifdef GRIZZLY_VULKAN
+	const float frame = da_shrub_time.z > 1.5f ? da_shrub_fwd.w : -1.0f;
+#else
 	const float frame = da_shrub_time.z > 0.5f ? da_shrub_fwd.w : -1.0f;
+#endif
 	const float soft = frame >= 0.0f && kind != SHRUB_LEAF_NEEDLES ? saturate((8.0f - px_w) / 5.0f) : 0.0f;
 	const float lod = s_shrub_leaf_d.CalculateLevelOfDetail(smp_linear, tc.xy);
 	const float2 nq = floor(I.hpos.xy) + float2(13.0f, 41.0f) + 7.13f * max(frame, 0.0f);

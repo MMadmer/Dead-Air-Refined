@@ -25,7 +25,10 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/da_snow_field.h"
 #include "xrCDB/Frustum.h"
-#include "xrCore/Threading/ParallelFor.hpp"
+
+#include <execution>
+#include <numeric>
+#include <shared_mutex>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -105,11 +108,14 @@ struct Ground
     };
     gvk::Buffer* shell_vb = nullptr;
     gvk::Buffer* shell_ib = nullptr;
+    // The level's collision model the shells cast their cover rays into.
+    CDB::MODEL* model = nullptr;
     ref_geom shell_geom;
     xr_vector<ShellChunk> shell_chunks;
-    u32 shell_field = u32(-1);
 };
 Ground g;
+// The collision mesh's arrays against a level change while the snow's builder reads them (da_ground_shells_prepare).
+std::shared_mutex g_cpu_readers;
 
 pcstr short_name(pcstr name)
 {
@@ -381,6 +387,7 @@ void release_cdb()
     release(g.tris_srv);
     release(g.tris);
     g.tri_count = 0;
+    g.model = nullptr;
     g.cpu_verts = nullptr;
     g.cpu_tris = nullptr;
     g.cells_x = g.cells_z = 0;
@@ -583,7 +590,6 @@ void shells_release()
     release(g.shell_ib);
     g.shell_geom = nullptr;
     g.shell_chunks.clear();
-    g.shell_field = u32(-1);
 }
 
 // A field at a world position, bilinear over the texel centres; nothing outside.
@@ -643,13 +649,26 @@ float seg_dist2(const Fvector& p, const Fvector& a, const Fvector& b, Fvector& q
     return p.distance_to_sqr(q);
 }
 
-void shells_build(const SSnowField& f)
+} // namespace
+
+struct DaGroundShells
 {
-    shells_release();
+    xr_vector<ShellVert> verts;
+    xr_vector<u16> indices;
+    gvk::Buffer* vb = nullptr;
+    gvk::Buffer* ib = nullptr;
+    xr_vector<Ground::ShellChunk> chunks;
+};
+
+namespace
+{
+// Off the main thread, the collision mesh's arrays held (g_cpu_readers): the shells into `out`.
+void shells_build(const SSnowField& f, DaGroundShells& out)
+{
     const size_t cells = size_t(f.dim_x) * f.dim_z;
     if (!g.cpu_tris || !g.cpu_verts || f.ground.size() != cells || f.top.size() != cells || g.tri_flags.size() != g.tri_count)
         return;
-    CDB::MODEL* model = g_pGameLevel ? g_pGameLevel->ObjectSpace.GetStaticModel() : nullptr;
+    CDB::MODEL* model = g.model;
     if (!model)
         return;
     CTimer timer;
@@ -895,7 +914,7 @@ void shells_build(const SSnowField& f)
         chunk.vcount = u32(verts.size()) - chunk.base_vertex;
         chunk.tris = (u32(indices.size()) - chunk.first_index) / 3;
         if (chunk.tris)
-            g.shell_chunks.push_back(chunk);
+            out.chunks.push_back(chunk);
     };
     chunk_begin();
     u32 cell = faces.front().cell;
@@ -1014,9 +1033,12 @@ void shells_build(const SSnowField& f)
 
     // 4. Per vertex: the normal, the distance to the nearest open edge and the way away from it; a vertex
     //    under another surface (a lower roof under an eave, a balcony under the roof) is an edge itself.
+    // (On the snow's own thread, no worker of the engine's pool: the system's pool takes the blocks.)
     std::atomic<u32> covered{0};
-    xr_parallel_for(TaskRange<size_t>(0, verts.size(), 1024), [&](const TaskRange<size_t>& range) {
-        for (size_t v = range.begin(); v != range.end(); ++v)
+    xr_vector<size_t> blocks((verts.size() + 1023) / 1024);
+    std::iota(blocks.begin(), blocks.end(), size_t(0));
+    std::for_each(std::execution::par, blocks.begin(), blocks.end(), [&](const size_t block) {
+        for (size_t v = block * 1024, end = std::min(v + 1024, verts.size()); v != end; ++v)
         {
             ShellVert& sv = verts[v];
             const auto shared = (vkey[v] >> 62) != 3 ? shared_n.find(vkey[v]) : shared_n.end();
@@ -1042,40 +1064,19 @@ void shells_build(const SSnowField& f)
         }
     });
 
-    // 5. The buffers.
-    if (!verts.empty() && !indices.empty())
-    {
-        gvk::BufferDesc desc{};
-        desc.Usage = gvk::USAGE_IMMUTABLE;
-        desc.ByteWidth = UINT(verts.size() * sizeof(ShellVert));
-        desc.BindFlags = gvk::BIND_VERTEX_BUFFER;
-        const gvk::SubresourceData vdata{verts.data(), 0, 0};
-        gvk::BufferDesc idesc = desc;
-        idesc.ByteWidth = UINT(indices.size() * sizeof(u16));
-        idesc.BindFlags = gvk::BIND_INDEX_BUFFER;
-        const gvk::SubresourceData idata{indices.data(), 0, 0};
-        if (FAILED(HW.pDevice->CreateBuffer(&desc, &vdata, &g.shell_vb)) || FAILED(HW.pDevice->CreateBuffer(&idesc, &idata, &g.shell_ib)))
-        {
-            Msg("! [ground] the snow shells (%u vertices) could not be uploaded", u32(verts.size()));
-            shells_release();
-            return;
-        }
-        static const VertexElement decl[] = {
-            {0, 0, gvk::DECLTYPE_FLOAT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
-            {0, 16, gvk::DECLTYPE_FLOAT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0},
-            gvk::DECL_END()};
-        g.shell_geom.create(decl, g.shell_vb, g.shell_ib);
-    }
     Msg("* [ground] snow shells: %u of %u faces in %u of %u islands, %u open edges, %u vertices (%u under a cover), %u "
         "triangles in %u chunks, %.1f MB, %.0f ms",
         u32(faces.size()), faces_all, kept_islands, u32(islands.size()), u32(open.size()), u32(verts.size()), covered.load(),
-        u32(indices.size() / 3), u32(g.shell_chunks.size()),
+        u32(indices.size() / 3), u32(out.chunks.size()),
         (verts.size() * sizeof(ShellVert) + indices.size() * 2) / (1024.f * 1024.f), timer.GetElapsed_sec() * 1000.f);
     if (capped)
         Msg("* [ground] snow shells: %u edges near an open edge cut at %d segments", capped, k_shell_max_segs);
     if (dropped)
         Msg("! [ground] snow shells: %u faces past the %u vertices' budget have no shell (the layer's cover there)", dropped,
             k_shell_max_verts);
+    // The buffers are made once the field is let go of (da_ground_shells_upload).
+    out.verts = std::move(verts);
+    out.indices = std::move(indices);
 }
 } // namespace
 
@@ -1088,6 +1089,7 @@ void da_ground_level_load()
     if (!model || !model->get_tris_count() || !model->get_verts_count())
         return;
 
+    std::unique_lock lock(g_cpu_readers);
     CTimer timer;
     timer.Start();
     g.bounds.invalidate();
@@ -1105,13 +1107,13 @@ void da_ground_level_load()
         return;
     }
     g.tri_count = u32(model->get_tris_count());
+    g.model = model;
     g.cpu_verts = verts;
     g.cpu_tris = model->get_tris();
     g.tri_flags.resize(g.tri_count);
     for (u32 i = 0; i < g.tri_count; ++i)
         g.tri_flags[i] = rows[size_t(i) * 4 + 3];
     build_index(rows);
-    window_create();
     Msg("* [ground] collision mesh: %u triangles, %u vertices, %.1f MB, index %u entries, %.0f ms", g.tri_count,
         vcount, (vcount * 12.f + g.tri_count * 16.f) / (1024.f * 1024.f), u32(g.cell_tris.size()),
         timer.GetElapsed_sec() * 1000.f);
@@ -1120,7 +1122,10 @@ void da_ground_level_load()
 void da_ground_level_unload()
 {
     shells_release();
-    release_cdb();
+    {
+        std::unique_lock lock(g_cpu_readers);
+        release_cdb();
+    }
     window_placeholders();
 }
 
@@ -1224,8 +1229,6 @@ void da_ground_frame_prepare(CBackend& cmd_list)
         g.valid = false;
         return;
     }
-    // (the bake may come before the collision mesh: the shells wait for both)
-    da_ground_shells_sync();
     const WindowSize& ws = k_sizes[g.preset];
     if ((ws.n != g.n || ws.texel != g.texel || !g.base.live()) && !window_create())
         return;
@@ -1263,16 +1266,73 @@ void da_ground_frame_prepare(CBackend& cmd_list)
         resolve_rect(cmd_list, strips[i], window);
 }
 
-void da_ground_shells_sync()
+DaGroundShells* da_ground_shells_build(const SSnowField& f)
 {
-    const u32 stamp = da_snow_field_stamp();
-    if (stamp == g.shell_field)
+    DaGroundShells* out = xr_new<DaGroundShells>();
+    std::shared_lock lock(g_cpu_readers);
+    shells_build(f, *out);
+    return out;
+}
+
+void da_ground_shells_upload(DaGroundShells* shells)
+{
+    if (!shells || shells->verts.empty() || shells->indices.empty())
         return;
-    const SSnowField* f = da_snow_field();
-    if (!f || !g.tris)
+    gvk::BufferDesc desc{};
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.ByteWidth = UINT(shells->verts.size() * sizeof(ShellVert));
+    desc.BindFlags = gvk::BIND_VERTEX_BUFFER;
+    const gvk::SubresourceData vdata{shells->verts.data(), 0, 0};
+    gvk::BufferDesc idesc = desc;
+    idesc.ByteWidth = UINT(shells->indices.size() * sizeof(u16));
+    idesc.BindFlags = gvk::BIND_INDEX_BUFFER;
+    const gvk::SubresourceData idata{shells->indices.data(), 0, 0};
+    if (FAILED(HW.pDevice->CreateBuffer(&desc, &vdata, &shells->vb)) ||
+        FAILED(HW.pDevice->CreateBuffer(&idesc, &idata, &shells->ib)))
+    {
+        Msg("! [ground] the snow shells (%u vertices) could not be uploaded", u32(shells->verts.size()));
+        release(shells->vb);
+        release(shells->ib);
+        shells->chunks.clear();
+    }
+    shells->verts = {};
+    shells->indices = {};
+}
+
+void da_ground_shells_adopt(DaGroundShells* shells)
+{
+    shells_release();
+    if (!shells)
         return;
-    shells_build(*f);
-    g.shell_field = stamp;
+    g.shell_vb = shells->vb;
+    g.shell_ib = shells->ib;
+    g.shell_chunks = std::move(shells->chunks);
+    if (g.shell_vb && g.shell_ib)
+    {
+        static const VertexElement decl[] = {
+            {0, 0, gvk::DECLTYPE_FLOAT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0},
+            {0, 16, gvk::DECLTYPE_FLOAT4, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_TEXCOORD, 0},
+            gvk::DECL_END()};
+        g.shell_geom.create(decl, g.shell_vb, g.shell_ib);
+    }
+    else
+        g.shell_chunks.clear();
+    xr_delete(shells);
+}
+
+void da_ground_shells_discard(DaGroundShells* shells)
+{
+    if (!shells)
+        return;
+    release(shells->vb);
+    release(shells->ib);
+    xr_delete(shells);
+}
+
+void da_ground_snow_release()
+{
+    shells_release();
+    window_placeholders();
 }
 
 u32 da_ground_shells_render(CBackend& cmd_list, float reach)
@@ -1341,7 +1401,10 @@ void da_ground_apply_preset(u32 preset) { g.preset = std::min(preset, 4u); }
 
 void da_ground_destroy()
 {
-    release_cdb();
+    {
+        std::unique_lock lock(g_cpu_readers);
+        release_cdb();
+    }
     shells_release();
     g.raw_solid.destroy();
     g.raw_water.destroy();

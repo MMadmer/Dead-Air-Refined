@@ -353,6 +353,29 @@ std::string CreatorOf(const void* address)
 }
 } // namespace
 
+UINT64 StreamedEvacuation(gvk::Device* device)
+{
+    return IsLayerDevice(device) ? Device::From(device)->memory.StreamedEvacuation() : 0;
+}
+
+UINT64 StreamedEvacuationCandidate(gvk::Device* device, UINT64 minSlack)
+{
+    return IsLayerDevice(device) ? Device::From(device)->memory.StreamedEvacuationCandidate(minSlack) : 0;
+}
+
+bool StartStreamedEvacuation(gvk::Device* device, UINT64 block, const UINT64* sizes, UINT count)
+{
+    static_assert(sizeof(UINT64) == sizeof(u64));
+    return IsLayerDevice(device) &&
+        Device::From(device)->memory.StartStreamedEvacuation(block, reinterpret_cast<const u64*>(sizes), count);
+}
+
+UINT64 ResourceBlock(gvk::Resource* resource)
+{
+    const Resource* r = resource ? Resource::From(resource) : nullptr;
+    return r && r->memory.block != ~0u ? u64(r->memory.memory) : 0;
+}
+
 UINT64 ResourceBytes(gvk::Resource* resource)
 {
     const Resource* r = resource ? Resource::From(resource) : nullptr;
@@ -416,6 +439,24 @@ void LogMemoryCensus(gvk::Device* device)
         "allocations of their own %.0f MB, upload pages %.0f MB",
         budget / kMB, usage / kMB, total / kMB, u32(rows.size()), blocks / kMB, used / kMB, own / kMB,
         d->uploadPages.BytesInUse() / kMB);
+    {
+        u32 n[8]{};
+        u64 size[8]{}, placed[8]{};
+        d->memory.CensusKinds(n, size, placed);
+        static constexpr const char* kKinds[8] = {"images", "buffers", "small images", "small buffers", "streamed images", "-",
+            "small streamed images", "-"};
+        std::string line;
+        for (u32 k = 0; k < 8; ++k)
+        {
+            if (!n[k])
+                continue;
+            char part[256];
+            snprintf(part, sizeof(part), "%s%s %u (%.0f of %.0f MB)", line.empty() ? "" : ", ", kKinds[k], n[k], placed[k] / kMB,
+                size[k] / kMB);
+            line += part;
+        }
+        Log("* [vram] blocks by kind: %s", line.c_str());
+    }
     Log("* [vram] textures %.0f MB (%u), targets and storage images %.0f MB (%u), buffers %.0f MB (%u)", sums[0] / kMB,
         u32(counts[0]), sums[1] / kMB, u32(counts[1]), sums[2] / kMB, u32(counts[2]));
     const auto top = [&](const char* title, const std::unordered_map<std::string, u64>& groups, size_t n) {

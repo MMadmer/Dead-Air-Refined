@@ -6,6 +6,8 @@
 // its own ground (the stock slot-box rule) from the same upload.
 #pragma once
 
+struct SSnowField;
+
 namespace xray::render::RENDER_NAMESPACE
 {
 class CBackend;
@@ -55,9 +57,20 @@ bool da_ground_window(Fvector4& win, Fvector4& win2);
 void da_ground_apply_preset(u32 preset);
 // Renderer shutdown (CRender::destroy): every GPU object and named texture goes. da_snow_destroy calls it.
 void da_ground_destroy();
-// The snow shells (the snow on roofs, decks, vehicles, crates): built from the collision's faces that look up
-// once per bake (da_snow.cpp calls it with the level's fields uploaded), drawn by chunks in the view and the
-// reach (the caller has set the shell pass and its constants). Returns the chunks drawn.
-void da_ground_shells_sync();
+// The snow shells (the snow on roofs, decks, vehicles, crates): built from the collision's faces that look up when
+// the snow comes (da_snow.cpp, off the main thread, while it holds the field: da_snow_field_read_begin), taken in on
+// the main thread, drawn by chunks in the view and the reach (the caller has set the shell pass and its constants).
+struct DaGroundShells;
+DaGroundShells* da_ground_shells_build(const SSnowField& f);
+// Off the main thread, the field let go of: the shells' buffers.
+void da_ground_shells_upload(DaGroundShells* shells);
+// The main thread: the shells take the drawn ones' place (and the object goes).
+void da_ground_shells_adopt(DaGroundShells* shells);
+// Any thread: shells nobody takes.
+void da_ground_shells_discard(DaGroundShells* shells);
+// The snow has gone (da_snow.cpp): its shells and the window go back to the driver; the window is made again on the
+// first snowy frame.
+void da_ground_snow_release();
+// Returns the chunks drawn.
 u32 da_ground_shells_render(CBackend& cmd_list, float reach);
 } // namespace xray::render::RENDER_NAMESPACE

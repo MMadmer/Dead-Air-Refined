@@ -79,6 +79,19 @@ struct Texture
         return true;
     }
 
+    // A surface made elsewhere (off the main thread) takes the name's place.
+    void adopt(pcstr name, gvk::Texture2D* made, u32 w, u32 h, gvk::Format fmt)
+    {
+        drop();
+        surface = made;
+        if (!named)
+            named = RImplementation.Resources->_CreateTexture(name);
+        named->surface_set(surface);
+        width = w;
+        height = h;
+        format = fmt;
+    }
+
     // A zero 1 x 1 surface: the name resolves and every read of it is "no data".
     void placeholder(pcstr name, gvk::Format fmt)
     {

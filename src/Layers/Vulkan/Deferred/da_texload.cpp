@@ -72,6 +72,8 @@ TexloadState& texload()
 }
 
 thread_local bool t_batch_worker = false;
+// A texture stream worker (da_texture_stream.cpp): its loads block no frame.
+thread_local bool t_stream_worker = false;
 
 double qpc_ticks_per_ms()
 {
@@ -186,6 +188,8 @@ float da_texload_ms_since(u64 ticks) { return ticks_to_ms(da_texload_ticks() - t
 
 void da_texload_note(const DaTexloadSample& sample)
 {
+    if (t_stream_worker)
+        return;
     TexloadState& s = texload();
     std::lock_guard guard(s.lock);
     if (t_batch_worker)
@@ -197,6 +201,8 @@ void da_texload_note(const DaTexloadSample& sample)
 }
 
 void da_texload_batch_worker() { t_batch_worker = true; }
+
+void da_texload_stream_worker() { t_stream_worker = true; }
 
 void da_texload_batch_begin(pcstr label, size_t textures, size_t workers)
 {

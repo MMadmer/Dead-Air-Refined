@@ -31,6 +31,8 @@ void da_texload_note(const DaTexloadSample& sample);
 // The texture upload pool (ResourceManager.cpp): every worker thread marks itself once; a batch is begun
 // by Start, ended by its last worker and reported (one line) by the first thread that joins it.
 void da_texload_batch_worker();
+// The calling thread streams textures beside the frames: its loads are no game load the statistics count.
+void da_texload_stream_worker();
 void da_texload_batch_begin(pcstr label, size_t textures, size_t workers);
 void da_texload_batch_end();
 void da_texload_batch_joined(float wait_ms);

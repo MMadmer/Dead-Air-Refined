@@ -8,6 +8,7 @@
 #include "xrEngine/da_loading_presenter.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_temporal.h"
+#include "da_texture_stream.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_framegen.h"
 #include "Layers/Vulkan/Deferred/da_offload.h"
@@ -390,6 +391,8 @@ bool CRenderBase::OwnFrameLimit(u32 fpsLimit)
 
 void CRenderBase::ResourcesDestroyNecessaryTextures()
 {
+    // What the precache's frames bound comes whole before the screen shows.
+    da_texture_stream_flush();
     Resources->DestroyNecessaryTextures();
     // The device calls this as a level's precache ends, behind the loading screen: what the precache created joins
     // the prewarm, and the pipelines built so far go to disk.

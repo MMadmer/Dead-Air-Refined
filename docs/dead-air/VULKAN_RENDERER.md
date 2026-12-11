@@ -370,10 +370,42 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 - **What it costs** (Cordon, Ultra, every traced effect, 2560x1440, before this section's changes): 5.7 GB of
   resources - 2.7 GB of textures, 1.8 GB of render targets, 1.2 GB of buffers, of which the grown trees and the shrubs
   are 0.7 GB (elements, axes, bends, the cut's lists) and their texture arrays some 0.3 GB.
-- **Every texture a level names is uploaded while it loads**, on purpose: a texture first met while playing would be
-  read from the disk in the middle of a frame. Some 0.65 GB of them are never drawn in a given place - the weapons and
-  items a level holds in stashes and on its people, the PDA's level maps, the stock trees the grown trees replace
-  (their stand-ins in the traced scene read those). That is the price of no hitch when they appear.
+- **Texture streaming** (`Render/da_texture_stream.cpp`, `.h`): a world texture loads its tail - the mips whose larger
+  side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
+  the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
+  distance) and they want the mip that gives it four texels a pixel (the room an atlas or a stretched mapping needs);
+  a pass with no gathered object behind it (a particle, a decal, a pass of its own) wants the whole chain. Two workers
+  load the chains asked for from the same files (any format the loader reads), and the main thread swaps them in
+  between frames, a few frames' worth at a time; until then the texture draws with the mips it has - a blur for a
+  moment, never a stall. A part of a chain that does not load is asked for whole once; a whole chain that does not
+  load leaves the texture with the mips it has. A level no draw
+  needed for 20 seconds steps one level down, a chain no pass bound for two minutes gives way to the tail at once
+  (the tail stays beside every chain); while the video memory is within 1 GB of its budget those waits are 5 and 15
+  seconds, the longest idle first, until 1.5 GB is free. The precache's frames ask for what the first view needs and
+  the loading screen waits for it. A texture of the traced scene's tables keeps at least its 512-texel mip
+  (`CTexture::stream_floor`): a texture only the rays see asks for that much. A stock tree the grown ones replace keeps
+  its tail; the trees' bake reads its whole chain for that frame alone (`CTexture::Ready`) and the stream takes it
+  back. Not streamed: the interface, fonts, the sky, the lightmaps, the terrain, the details, cube maps and volumes,
+  and the engine's own textures; a consumer that keeps a texture's view or surface itself (a projector, a colour
+  grading map, a ray traced pass's own texture) pins its whole chain (`CTexture::Pin`).
+- **A file without mips** has no tail: it loads as a placeholder - one texel, one block of a block format, of its
+  colour averaged over a sample of the file, its alpha 0, so a sprite or a cut-out draws nothing - and the first frame
+  a pass binds it the workers bring the whole file, which goes back to the placeholder after two minutes unbound
+  (`DaTextureTail::placeholder`, `CTexture::m_noLevels`). A format whose channels the loader does not average (BC6H,
+  BC7, the 16-bit and float ones) loads whole.
+- **The streamed chains' blocks** (`gvk::StreamedAllocations`): the chains the stream swaps in and out live in 16 MB
+  blocks of their own, so the holes they leave do not pin the blocks of the textures that stay. Once the holes add up
+  to 48 MB the emptiest such block, at most half full, is emptied: its chains are loaded again into the other blocks'
+  holes - never into a new block or system memory, and only when a fit of every one of them was found first - and the
+  empty block goes back to the driver (`StreamedEvacuation`). The census lists the blocks by kind.
+- **A season's change** (`CResourceManager::SyncTextureSeason`, `da_texture_stream_season`): a picture texture whose
+  file the season moves is loaded on the stream's workers - its new tail and the level that was bound - and takes the
+  old file's place between frames; the old season is drawn until then, the old file goes with the swap, and the
+  temporal history starts over. The stream loads nothing else for it meanwhile; a consumer that needs its whole chain
+  at once loads the new file then, and one that can wait asks for it (`CTexture::Prepare`: the stock path's far tree
+  copy made again for the season, TREES.md). A video, a GIF or a sequence reloads at once, as before.
+- **The snow's level fields, shells and ground window** (SNOW.md) are made by a thread of their own when the season brings
+  snow and given back a minute after it melts: before the onset the level holds none of their some 120 MB.
 - **What does not need its memory gives it back or never takes it**:
   - the traced lamps' visibility is two bits a lamp in one texel (dxr.md 3.12): 30 MB at 2560x1440 instead of 120;
   - the screen-space reflections' targets go after 60 frames in which the traced reflections answered, and come back
@@ -385,5 +417,10 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 - **The grass's ring** (`DetailManager_MS.cpp`): the stock grass's rows are copied each frame out of a ring of eight
   8 MB slots of system memory. Four were one frame short since the recording thread: the layer keeps three frames in
   flight, its writer replays up to a frame behind the game and the grass's calculation runs a frame ahead, so a moving
-  camera's rows overwrote a slot the GPU was still to copy, and grass blinked in and out on the move.
-
+  camera's rows could overwrite a slot the GPU was still to copy.
+- **Patterns that turn every frame** (`da_dither_frame`, `Render/da_temporal.h`): the dithers of the blades' heads, of
+  cut and fading leaves, of the trees' far cards, of a set's metal bit, of the wallmarks and of a fading LOD turn their
+  pattern each frame only while TAA or an upscaler sums the frames into a partial coverage; without one (FXAA, SMAA, no
+  filter) a frame of such a pattern is noise, so the pattern stands still. The motion vectors alone are no sign of a
+  temporal filter: the traced effects turn them on under FXAA, and the blades' heads, the shrubs' and the trees' leaves
+  then flickered pixel by pixel on every frame - the "grass blades appear and disappear" seen while walking.

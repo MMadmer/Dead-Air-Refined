@@ -281,6 +281,13 @@ public:
     // over and reloads every loaded texture whose category changed folder and that has an overlay in
     // either. Main thread, between frames.
     void SyncTextureSeason();
+    // Every texture held (the main thread's, between frames: da_texture_stream.cpp).
+    template <typename F>
+    void ForEachTexture(F&& f) const
+    {
+        for (const auto& [name, texture] : m_textures)
+            f(texture);
+    }
     static void ShutdownTextureUploadPool();
     void Evict();
     void StoreNecessaryTextures();

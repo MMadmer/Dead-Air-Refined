@@ -74,6 +74,8 @@ bool da_temporal_active() { return g_da_frame.active; }
 
 bool da_motion_vectors_active() { return g_da_frame.motion; }
 
+u32 da_dither_frame() { return g_da_frame.active ? Device.dwFrame & 63u : 0u; }
+
 Fvector2 da_jitter_px() { return g_da_frame.jitter_px; }
 
 Fvector2 da_jitter_clip() { return g_da_frame.jitter_clip; }

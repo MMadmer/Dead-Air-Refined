@@ -258,6 +258,12 @@ public:
     u64 BytesInUse(u32 heap) const;
     // Video memory in blocks (their size and what is suballocated in them) and in allocations of their own.
     void Census(u64& blocks, u64& used, u64& own) const;
+    // The local blocks by kind (Block::kind): their count, size and what is placed in them.
+    void CensusKinds(u32 (&count)[8], u64 (&size)[8], u64 (&used)[8]) const;
+    // The texture stream's emptying of its blocks (StreamedEvacuation in vk_api.h).
+    u64 StreamedEvacuation();
+    u64 StreamedEvacuationCandidate(u64 minSlack) const;
+    bool StartStreamedEvacuation(u64 block, const u64* sizes, u32 count);
     bool IsCoherent(u32 type) const { return type < m_props.memoryTypeCount && (m_props.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT); }
     bool hostVisibleDevice = false; // the Upload class lives in video memory
 
@@ -269,10 +275,13 @@ private:
         VkDeviceSize used = 0;
         u8* cpu = nullptr;
         u32 type = 0;
-        u32 kind = 0; // bit 0: buffers (else images), bit 1: small allocations
+        u32 kind = 0; // bit 0: buffers (else images), bit 1: small allocations, bit 2: streamed chains
+        bool evacuate = false; // nothing new is placed in it: its chains move out and it goes back to the driver
         std::vector<std::pair<VkDeviceSize, VkDeviceSize>> free; // (offset, size) sorted, coalesced
     };
     bool AllocateDedicated(const VkMemoryRequirements& req, u32 type, VkImage image, VkBuffer buffer, Allocation& out);
+    // A block of the streamed chains of large images in video memory.
+    bool StreamedBlock(const Block& b) const;
     bool AllocateInType(const VkMemoryRequirements& req, u32 type, bool dedicated, VkImage image, VkBuffer buffer,
         Allocation& out);
     // A type among `typeBits` outside video memory, for device resources once video memory is full (~0u when none).
@@ -283,6 +292,11 @@ private:
     VkDeviceSize m_bufferImageGranularity = 1;
     mutable std::mutex m_lock;
     std::vector<Block> m_blocks;
+    // The streamed block being emptied and the scans it had so far; the blocks refused or let be lately, and the scans.
+    VkDeviceMemory m_evacuating = VK_NULL_HANDLE;
+    u32 m_evacuateRounds = 0;
+    std::vector<VkDeviceMemory> m_evacuateRefused;
+    u32 m_evacuateScan = 0;
     std::atomic<u64> m_heapUse[VK_MAX_MEMORY_HEAPS]{};
     // The driver refused new memory in the heap; cleared when memory of it goes back
     std::atomic<bool> m_heapFull[VK_MAX_MEMORY_HEAPS]{};

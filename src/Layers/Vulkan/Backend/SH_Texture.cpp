@@ -9,6 +9,7 @@
 
 #include "StateManager/ShaderResourceStateCache.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
+#include "Layers/Vulkan/Render/da_texture_stream.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 
 #define PRIORITY_HIGH 12
@@ -91,6 +92,18 @@ void CTexture::surface_set(gvk::Resource* surf)
     xr_sprintf(msg_buff, sizeof(msg_buff), "* Changing texture [%s] current pSurface RefCount =", cName.c_str());
     _SHOW_REF(msg_buff, pSurface);
 #endif // DEBUG
+
+    // A surface set from outside is no streamed chain any more: the tail kept beside it goes, and so does a new season's
+    // file on its way (it would take the surface's place).
+    if (m_stream.load(std::memory_order_relaxed) || m_tail || m_seasonPending.load(std::memory_order_relaxed))
+    {
+        da_texture_stream_forget(this);
+        m_stream.store(0, std::memory_order_relaxed);
+        m_seasonPending.store(false, std::memory_order_relaxed);
+        m_noLevels = false;
+        _RELEASE(m_tailView);
+        _RELEASE(m_tail);
+    }
 
     // The same surface again (the environment hands its sky and env cubes over every frame, seven views each):
     // its views stand, only the slice goes back to the whole.
@@ -223,9 +236,11 @@ void CTexture::surface_set(gvk::Resource* surf)
 
 gvk::Resource* CTexture::surface_get() const
 {
-    // Direct surface consumers need the same lazy residency guarantee as shader binding.
+    // Direct surface consumers need the same lazy residency guarantee as shader binding, and the whole chain.
     if (!flags.bLoaded && Device.b_is_Ready)
         const_cast<CTexture*>(this)->Load();
+    if (m_stream.load(std::memory_order_relaxed))
+        const_cast<CTexture*>(this)->Pin();
 
     if (pSurface)
         pSurface->AddRef();
@@ -258,6 +273,19 @@ void CTexture::apply_load(CBackend& cmd_list, u32 dwStage)
 void CTexture::Apply(CBackend& cmd_list, u32 dwStage) const
 {
     m_bound_frame.store(Device.dwFrame, std::memory_order_relaxed);
+    m_drawnMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
+    if (m_stream.load(std::memory_order_relaxed))
+    {
+        // A pass with no gathered draw behind it this frame (a particle, a decal, a pass of its own) needs the whole.
+        const u64 w = m_want.load(std::memory_order_relaxed);
+        const u32 want = u32(w >> 32) == Device.dwFrame ? u32(w) : m_fullTop;
+        const u32 resident = m_residentTop.load(std::memory_order_relaxed);
+        if (want * 2 > resident)
+            m_needMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
+        // A level up is asked for while a mip above the bound one would serve the draw better.
+        if (resident < m_fullTop && resident * 2 <= want)
+            stream_ask(want);
+    }
     // if( !RImplementation.o.msaa )
     //   VERIFY( !((!pSurface)^(!m_pSRView)) );	//	Both present or both missing
     // else
@@ -394,7 +422,154 @@ void CTexture::apply_seq(CBackend& cmd_list, u32 dwStage)
     Apply(cmd_list, dwStage);
 }
 
-u64 CTexture::VideoBytes() const { return gvk::ResourceBytes(pSurface); }
+u64 CTexture::VideoBytes() const
+{
+    return gvk::ResourceBytes(pSurface) + (m_tail && m_tail != pSurface ? gvk::ResourceBytes(m_tail) : 0);
+}
+
+void CTexture::Pin()
+{
+    if (!flags.bLoaded)
+        Load();
+    if (m_stream.load(std::memory_order_relaxed))
+        da_texture_stream_pin(this);
+}
+
+void CTexture::Ready()
+{
+    if (!flags.bLoaded)
+        Load();
+    if (m_stream.load(std::memory_order_relaxed))
+        da_texture_stream_ready(this);
+}
+
+bool CTexture::Prepare()
+{
+    if (!flags.bLoaded)
+        Load();
+    if (!m_stream.load(std::memory_order_relaxed))
+        return true;
+    m_drawnMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
+    m_needMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
+    if (!m_seasonPending.load(std::memory_order_relaxed) && m_residentTop.load(std::memory_order_relaxed) >= m_fullTop)
+        return true;
+    stream_ask(m_fullTop);
+    return false;
+}
+
+void CTexture::stream_ask(u32 top) const
+{
+    u32 asked = m_askedTop.load(std::memory_order_relaxed);
+    while (top > asked && !m_askedTop.compare_exchange_weak(asked, top, std::memory_order_relaxed))
+    {
+    }
+    if (!asked)
+        da_texture_stream_ask(const_cast<CTexture*>(this));
+}
+
+void CTexture::stream_floor(u32 top) const
+{
+    if (!m_stream.load(std::memory_order_relaxed))
+        return;
+    top = std::min(top, m_fullTop);
+    u32 floor = m_floorTop.load(std::memory_order_relaxed);
+    while (top > floor && !m_floorTop.compare_exchange_weak(floor, top, std::memory_order_relaxed))
+    {
+    }
+    if (m_residentTop.load(std::memory_order_relaxed) < top)
+        stream_ask(top);
+}
+
+void CTexture::stream_swap(gvk::Resource* surface, gvk::ShaderResourceView* view, u32 top,
+    gvk::Resource*& old_surface, gvk::ShaderResourceView*& old_view)
+{
+    old_surface = pSurface;
+    old_view = m_pSRView;
+    pSurface = surface;
+    m_pSRView = view;
+    desc_cache = nullptr;
+    m_streamSince = Device.dwTimeGlobal;
+    m_needMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
+    m_residentTop.store(top, std::memory_order_relaxed);
+}
+
+void CTexture::stream_to_tail(gvk::Resource*& old_surface, gvk::ShaderResourceView*& old_view)
+{
+    m_tail->AddRef();
+    m_tailView->AddRef();
+    stream_swap(m_tail, m_tailView, m_tailTop, old_surface, old_view);
+}
+
+void CTexture::season_adopt(gvk::Resource* base, gvk::ShaderResourceView* base_view, bool tail, u32 whole_w,
+    u32 whole_h, bool no_levels, u32 mem, gvk::Resource* chain, gvk::ShaderResourceView* chain_view, u32 chain_top, bool pinned,
+    gvk::Resource*& old_surface, gvk::ShaderResourceView*& old_view, gvk::Resource*& old_tail,
+    gvk::ShaderResourceView*& old_tail_view)
+{
+    old_surface = pSurface;
+    old_view = m_pSRView;
+    old_tail = m_tail;
+    old_tail_view = m_tailView;
+    flags.MemoryUsage = mem;
+    if (tail)
+    {
+        // As Load holds it: the tail twice when it is bound too.
+        m_wholeWidth = whole_w;
+        m_wholeHeight = whole_h;
+        m_fullTop = std::max(whole_w, whole_h);
+        gvk::Texture2DDesc d;
+        static_cast<gvk::Texture2D*>(base)->GetDesc(&d);
+        m_tailTop = std::max(d.Width, d.Height);
+        m_tail = base;
+        m_tailView = base_view;
+        m_noLevels = no_levels;
+        if (chain)
+        {
+            pSurface = chain;
+            m_pSRView = chain_view;
+            m_residentTop.store(chain_top, std::memory_order_relaxed);
+        }
+        else
+        {
+            base->AddRef();
+            base_view->AddRef();
+            pSurface = base;
+            m_pSRView = base_view;
+            m_residentTop.store(m_tailTop, std::memory_order_relaxed);
+        }
+        m_stream.store(pinned && chain ? 0 : 1, std::memory_order_relaxed);
+    }
+    else
+    {
+        m_tail = nullptr;
+        m_tailView = nullptr;
+        m_noLevels = false;
+        pSurface = base;
+        m_pSRView = base_view;
+        m_stream.store(0, std::memory_order_relaxed);
+        if (chain)
+        {
+            chain_view->Release();
+            chain->Release();
+        }
+    }
+    desc_cache = nullptr;
+    m_streamSince = Device.dwTimeGlobal;
+    m_needMs.store(Device.dwTimeGlobal, std::memory_order_relaxed);
+}
+
+void CTexture::stream_want(u32 top) const
+{
+    const u64 frame = u64(Device.dwFrame) << 32;
+    u64 w = m_want.load(std::memory_order_relaxed);
+    for (;;)
+    {
+        const u64 same = (w & ~u64(0xffffffffu)) == frame;
+        if (same && u32(w) >= top)
+            return;
+        if (m_want.compare_exchange_weak(w, frame | top, std::memory_order_relaxed))
+            return;
+    }
+}
 
 void CTexture::apply_normal(CBackend& cmd_list, u32 dwStage) const
 {
@@ -625,15 +800,36 @@ void CTexture::Load()
     }
     else
     {
-        // Normal texture
+        // Normal texture: a world texture loads its tail, its whole chain once a pass binds it (da_texture_stream.h).
         u32 mem = 0;
-        pSurface = RImplementation.texture_load(cName.c_str(), mem);
+        DaTextureTail tail{da_texture_streams(cName.c_str()) ? da_texture_tail_top : 0u};
+        tail.placeholder = true;
+        pSurface = RImplementation.texture_load(cName.c_str(), mem, &tail);
 
         // Calc memory usage and preload into vid-mem
         if (pSurface)
         {
             flags.MemoryUsage = mem;
             CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
+            if (tail.tail)
+            {
+                // The tail is held twice: as the bound chain and as the texture's own, which stays while larger
+                // chains come and go.
+                m_wholeWidth = tail.width;
+                m_wholeHeight = tail.height;
+                m_fullTop = std::max(tail.width, tail.height);
+                gvk::Texture2DDesc d;
+                static_cast<gvk::Texture2D*>(pSurface)->GetDesc(&d);
+                m_tailTop = std::max(d.Width, d.Height);
+                m_tail = pSurface;
+                m_tailView = m_pSRView;
+                m_noLevels = tail.whole_only;
+                m_tail->AddRef();
+                m_tailView->AddRef();
+                m_residentTop.store(m_tailTop, std::memory_order_relaxed);
+                m_askedTop.store(0, std::memory_order_relaxed);
+                m_stream.store(1, std::memory_order_relaxed);
+            }
         }
     }
 
@@ -654,6 +850,15 @@ void CTexture::Unload()
 #endif // DEBUG
 
     flags.bLoaded = FALSE;
+    if (m_stream.load(std::memory_order_relaxed) || m_tail || m_seasonPending.load(std::memory_order_relaxed))
+    {
+        da_texture_stream_forget(this);
+        m_seasonPending.store(false, std::memory_order_relaxed);
+        m_noLevels = false;
+        m_stream.store(0, std::memory_order_relaxed);
+        _RELEASE(m_tailView);
+        _RELEASE(m_tail);
+    }
     release_surface_views();
     release_alt_surface();
     if (!seqDATA.empty())
@@ -693,6 +898,12 @@ void CTexture::desc_update()
             T->GetDesc(&desc);
             m_width = desc.Width;
             m_height = desc.Height;
+            // A streamed texture tells the size of its whole chain, whatever is bound.
+            if (m_stream.load(std::memory_order_relaxed))
+            {
+                m_width = m_wholeWidth;
+                m_height = m_wholeHeight;
+            }
         }
     }
 }

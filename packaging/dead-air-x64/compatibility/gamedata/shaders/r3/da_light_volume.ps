@@ -161,8 +161,13 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 	const float4 lit = plight_local(m, _P.xyz, _N.xyz, lpos.xyz, lpos.w, rsqr, gbd.gloss);
 
 	float s = 1.0f;
-	// The hands take a traced lamp's shadow too: its rays left from where they are in the world (rt_light_shadow.hlsl).
+	// The hands take a lamp's shadow as the world where they are does: the shadow map at their rebuilt position, or the
+	// rays left from there (rt_light_shadow.hlsl). Unshadowed, a lamp behind a wall lit the weapon in a dark cellar.
+#ifdef GRIZZLY_VULKAN
+	[branch] if ((info.y & DA_LV_SHADOW) != 0u)
+#else
 	[branch] if ((info.y & DA_LV_SHADOW) != 0u && !hud)
+#endif
 		s = shadow(PS);
 	else if ((info.y & DA_LV_SHADOW_RT) != 0u)
 		s = da_lv_rt_shadow(info.z, pos2d.xy);

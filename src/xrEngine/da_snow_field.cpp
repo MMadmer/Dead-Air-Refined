@@ -18,6 +18,7 @@
 
 #include <limits>
 #include <mutex>
+#include <shared_mutex>
 
 namespace
 {
@@ -321,6 +322,8 @@ float hash01(u32 x)
 SSnowField s_field;
 bool s_field_valid = false;
 u32 s_field_stamp = 0;
+// The readers off the main thread (da_snow_field_read_begin) against a new field or its reset.
+std::shared_mutex s_field_readers;
 float s_share[da_snow_classes]{}; // class shares of the snow-receiving texels
 
 SSnowFrame s_frame;
@@ -501,6 +504,17 @@ bool s_last_valid = false;
 const SSnowField* da_snow_field() { return s_field_valid ? &s_field : nullptr; }
 u32 da_snow_field_stamp() { return s_field_stamp; }
 
+bool da_snow_field_read_begin(u32 stamp)
+{
+    s_field_readers.lock_shared();
+    if (s_field_valid && s_field_stamp == stamp)
+        return true;
+    s_field_readers.unlock_shared();
+    return false;
+}
+
+void da_snow_field_read_end() { s_field_readers.unlock_shared(); }
+
 void da_snow_field_set(SSnowField&& field)
 {
     const size_t n = size_t(field.dim_x) * size_t(field.dim_z);
@@ -514,9 +528,12 @@ void da_snow_field_set(SSnowField&& field)
         da_snow_field_reset();
         return;
     }
-    s_field = std::move(field);
-    s_field_valid = true;
-    ++s_field_stamp;
+    {
+        std::unique_lock readers(s_field_readers);
+        s_field = std::move(field);
+        s_field_valid = true;
+        ++s_field_stamp;
+    }
 
     double sum[da_snow_classes]{};
     double total = 0.0;
@@ -541,9 +558,12 @@ void da_snow_field_set(SSnowField&& field)
 
 void da_snow_field_reset()
 {
-    s_field = {};
-    s_field_valid = false;
-    ++s_field_stamp;
+    {
+        std::unique_lock readers(s_field_readers);
+        s_field = {};
+        s_field_valid = false;
+        ++s_field_stamp;
+    }
     for (float& s : s_share)
         s = 0.f;
     {

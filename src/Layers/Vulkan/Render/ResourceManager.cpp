@@ -21,6 +21,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <optional>
+#include "da_texture_stream.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -663,11 +664,21 @@ void CResourceManager::LogTextureUse() const
     u32 heldN = 0, idleN = 0, neverN = 0;
     xr_map<xr_string, u64> folders;
     xr_vector<std::pair<u64, pcstr>> largest;
+    // The streamed ones (da_texture_stream.h) by what is bound: the tail, a part of the chain, the whole.
+    u64 streamBytes[3]{};
+    u32 streamN[3]{};
     for (const auto& [name, texture] : m_textures)
     {
         const u64 bytes = texture->flags.bUser || !texture->flags.bLoaded ? 0 : texture->VideoBytes();
         if (!bytes)
             continue;
+        if (texture->m_stream.load(std::memory_order_relaxed))
+        {
+            const u32 top = texture->m_residentTop.load(std::memory_order_relaxed);
+            const u32 k = top <= texture->m_tailTop ? 0 : (top < texture->m_fullTop ? 1 : 2);
+            streamBytes[k] += bytes;
+            ++streamN[k];
+        }
         const u32 bound = texture->m_bound_frame.load(std::memory_order_relaxed);
         held += bytes;
         ++heldN;
@@ -685,6 +696,8 @@ void CResourceManager::LogTextureUse() const
     }
     Msg("* [vram] textures: %.0f MB in %u loaded, %.0f MB in %u not bound for %u frames (%.0f MB in %u never)", held / kMB, heldN,
         idle / kMB, idleN, kIdleFrames, never / kMB, neverN);
+    Msg("* [vram] streamed: %.0f MB in %u at the tail, %.0f MB in %u in part, %.0f MB in %u whole", streamBytes[0] / kMB,
+        streamN[0], streamBytes[1] / kMB, streamN[1], streamBytes[2] / kMB, streamN[2]);
     xr_vector<std::pair<u64, xr_string>> byFolder;
     for (const auto& [folder, bytes] : folders)
         byFolder.emplace_back(bytes, folder);
@@ -774,7 +787,7 @@ void CResourceManager::SyncTextureSeason()
     // A loaded texture changes file when its category moved to another folder and either folder has an
     // overlay of it; the categories that kept their folder are not even looked up. $user$ and the other
     // engine-made names have no file: their owners set their surfaces.
-    xr_vector<CTexture*> textures;
+    xr_vector<CTexture*> textures, streamed;
     string_path scratch;
     for (const auto& [name, texture] : m_textures)
     {
@@ -784,10 +797,15 @@ void CResourceManager::SyncTextureSeason()
             continue;
         }
         if (texture_season_overlay(name, current, scratch) || texture_season_overlay(name, target, scratch))
-            textures.push_back(texture);
+            (texture->season_streams() ? streamed : textures).push_back(texture);
     }
     // Every load from here on resolves against the new season, the later ones of cold wrappers included.
     textureSeason.store(target, std::memory_order_release);
+
+    // A picture's new file is loaded on the stream's workers and takes the old one's place between frames: the old
+    // season is drawn until then, and the change costs the frame nothing. The old file goes as the new one comes.
+    for (CTexture* texture : streamed)
+        da_texture_stream_season(texture);
 
     // In chunks, each keeping the views it drops alive until its new ones exist: a new view never takes the
     // address of the one it replaces, which is how the ray tracing tables tell a reloaded texture. They move
@@ -825,10 +843,10 @@ void CResourceManager::SyncTextureSeason()
         da_history_request_reset("texture season");
 
     // The first sync of a session only names the folders; a reload is worth a line either way.
-    if (current || !textures.empty())
+    if (current || !textures.empty() || !streamed.empty())
     {
-        Msg("* Texture season #%u -> #%u (%s): %zu textures reloaded in %u ms", current ? current->id : 0,
-            target->id, target->name, textures.size(), u32(timer.GetElapsed_ms()));
+        Msg("* Texture season #%u -> #%u (%s): %zu textures reloaded in %u ms, %zu on the stream", current ? current->id : 0,
+            target->id, target->name, textures.size(), u32(timer.GetElapsed_ms()), streamed.size());
     }
 }
 

@@ -238,7 +238,13 @@ constexpr DaRtTier kTiers[4] = {
 
 gvk::ShaderResourceView* da_rt_srv(const ref_rt& rt) { return rt && rt->pTexture ? rt->pTexture->get_SRView() : nullptr; }
 
-gvk::ShaderResourceView* da_rt_srv(const ref_texture& t) { return t ? t->get_SRView() : nullptr; }
+gvk::ShaderResourceView* da_rt_srv(const ref_texture& t)
+{
+    if (!t)
+        return nullptr;
+    t->Pin();
+    return t->get_SRView();
+}
 
 u32 da_rt_groups(u32 size) { return (size + 7) / 8; }
 

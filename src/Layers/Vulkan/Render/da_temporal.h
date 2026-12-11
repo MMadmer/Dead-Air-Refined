@@ -15,6 +15,9 @@ bool da_upscaler_active();
 // them (then the projection stays unjittered). The velocity pass keys on this; TAA and the
 // upscalers on da_temporal_active().
 bool da_motion_vectors_active();
+// The turn (0..63) of the frame-varying dither patterns: the frame's index while TAA or an upscaler sums the
+// frames, else 0 - one frame of such a pattern is noise, a fixed one is a fixed screen door.
+u32 da_dither_frame();
 // This frame's jitter in render pixels, each axis in [-0.5, 0.5] (0 when nothing temporal runs).
 Fvector2 da_jitter_px();
 // The same offset in clip-space units, as added to the projection (x: +2*px/W, y: -2*py/H).

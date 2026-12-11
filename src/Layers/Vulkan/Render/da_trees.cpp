@@ -1839,13 +1839,13 @@ public:
         return bb_ready;
     }
 
-    // The stock atlas a facet drew with, as the stock billboards would bind it (loaded, its DirectStorage upload done).
+    // The stock atlas a facet drew with, as the stock billboards would bind it (loaded, its DirectStorage upload done):
+    // read by this frame's copy alone, so the texture stream takes its whole chain back once it idles.
     static gvk::ShaderResourceView* stock_srv(const ref_texture& t)
     {
         if (!t)
             return nullptr;
-        if (!t->flags.bLoaded)
-            t->Load();
+        t->Ready();
         return t->get_SRView();
     }
 
@@ -2019,7 +2019,7 @@ public:
             RImplementation.Vertex.Unlock(n * 4, stride);
             cmd.set_Element(s_bb->E[0]);
             // (The foliage codes' dither turns with the frame as the near tiers' does: da_tree_lod.ps.)
-            cmd.set_c("da_tree_lod", float(L.motion ? Device.dwFrame & 63u : 0u), 0.f, 0.f, 0.f);
+            cmd.set_c("da_tree_lod", float(da_dither_frame()), 0.f, 0.f, 0.f);
             // (The billboards' sway takes the trees' frame-wide wave and wind: no stock tree may have set them.)
             FTreeVisual::SetupInstancedGlobals(cmd);
             cmd.set_Geometry(&*first->geom);

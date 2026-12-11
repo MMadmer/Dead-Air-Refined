@@ -8,6 +8,7 @@
 
 #include "r2_types.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
+#include "Layers/Vulkan/Render/da_texture_stream.h"
 
 #include "Layers/Vulkan/Render/HOM.h"
 #include "Layers/Vulkan/Render/DetailManager.h"
@@ -542,7 +543,8 @@ public:
     void level_Load(IReader*) override;
     void level_Unload() override;
 
-    gvk::Resource* texture_load(pcstr fname, u32& msize);
+    // tail (da_texture_stream.h): asks for the resident tail of a streamed texture instead of its whole chain.
+    gvk::Resource* texture_load(pcstr fname, u32& msize, DaTextureTail* tail = nullptr);
 
     HRESULT shader_compile(pcstr name, IReader* fs,
         pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result) override;

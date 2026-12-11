@@ -100,10 +100,41 @@ public:
 
     ImTextureID GetImTextureID()
     {
-        if (!flags.bLoaded)
-            Load();
+        Pin();
         return reinterpret_cast<ImTextureID>(m_pSRView);
     }
+
+    // Mip streaming (da_texture_stream.h). A consumer that keeps the view or the surface past a frame: the whole
+    // chain, loaded now, and kept.
+    void Pin();
+    // A consumer that reads the view within this frame alone (a bake): the whole chain now; the stream takes it back
+    // once it idles.
+    void Ready();
+    // A consumer that can wait: the whole chain asked of the stream's workers; true once it is bound.
+    bool Prepare();
+    // The rays read it (the traced scene's tables): the bound chain never goes below the mip of larger side `top`.
+    void stream_floor(u32 top) const;
+    // The stream manager's swap, between frames: the chain of top mip side `top` takes the bound one's place, which is
+    // handed out for release. The tail is the texture's own and stays.
+    void stream_swap(gvk::Resource* surface, gvk::ShaderResourceView* view, u32 top, gvk::Resource*& old_surface,
+        gvk::ShaderResourceView*& old_view);
+    void stream_to_tail(gvk::Resource*& old_surface, gvk::ShaderResourceView*& old_view);
+    // The new season's file, between frames: `base` is its tail (`tail`, the whole chain `whole_w` x `whole_h`) or its
+    // whole chain, `chain` the level above the tail that was bound (or null); `pinned` keeps the texture out of the
+    // stream. The bound chain and the tail it replaces are handed out for release.
+    void season_adopt(gvk::Resource* base, gvk::ShaderResourceView* base_view, bool tail, u32 whole_w, u32 whole_h,
+        bool no_levels, u32 mem, gvk::Resource* chain, gvk::ShaderResourceView* chain_view, u32 chain_top, bool pinned,
+        gvk::Resource*& old_surface, gvk::ShaderResourceView*& old_view, gvk::Resource*& old_tail,
+        gvk::ShaderResourceView*& old_tail_view);
+    // A picture file's surface (no video, GIF or sequence): what a season's change loads on the stream.
+    [[nodiscard]] bool season_streams() const { return pSurface && !pAVI && !pTheora && !pMedia && seqDATA.empty(); }
+    // The bound chain, as it is: no load, no pin, no reference (the stream manager, on the main thread).
+    [[nodiscard]] gvk::Resource* stream_surface() const { return pSurface; }
+    [[nodiscard]] bool stream_has_tail() const { return m_tail; }
+    // A draw this frame needs the chain from the mip of larger side `top` (the scene's gathering, any thread).
+    void stream_want(u32 top) const;
+    // A level above the bound one is asked for, if none is on its way yet.
+    void stream_ask(u32 top) const;
 
 private:
     [[nodiscard]] BOOL desc_valid() const
@@ -152,6 +183,26 @@ public: //	Public class members (must be encapsulated further)
     int last_slice{ -1 };
     // The frame a pass last bound it (the memory census's idle textures).
     mutable std::atomic<u32> m_bound_frame{0};
+    // Mip streaming: 1 while its chain streams (0 not streamed, or pinned).
+    std::atomic<u8> m_stream{0};
+    // The new season's file is on its way (da_texture_stream_season): the stream loads nothing else for it.
+    std::atomic<bool> m_seasonPending{false};
+    // A file without mips: its tail is a placeholder, and nothing lies between it and the whole chain.
+    bool m_noLevels{false};
+    // The larger side of the bound chain's top mip, of the whole chain's and of the tail's.
+    std::atomic<u32> m_residentTop{0};
+    u32 m_fullTop{};
+    u32 m_tailTop{};
+    // The level a pass asked for that no load has brought yet (0: none).
+    mutable std::atomic<u32> m_askedTop{0};
+    // What this frame's draws need, (frame << 32) | top.
+    mutable std::atomic<u64> m_want{0};
+    // The game clock (Device.dwTimeGlobal): a pass last bound it, a pass last needed the bound level, the level came.
+    mutable std::atomic<u32> m_drawnMs{0};
+    mutable std::atomic<u32> m_needMs{0};
+    u32 m_streamSince{0};
+    // The level the rays keep (stream_floor; 0: none).
+    mutable std::atomic<u32> m_floorTop{0};
 
 private:
     gvk::Resource* pSurface{};
@@ -175,6 +226,11 @@ private:
     xr_vector<gvk::ShaderResourceView*> m_altSlices;
 
     gvk::ShaderResourceView* m_pSRView{ nullptr };
+    // A streamed texture's tail while its whole chain is bound, and the whole chain's top.
+    gvk::Resource* m_tail{ nullptr };
+    gvk::ShaderResourceView* m_tailView{ nullptr };
+    u32 m_wholeWidth{};
+    u32 m_wholeHeight{};
     gvk::ShaderResourceView* srv_all{ nullptr };
     xr_vector<gvk::ShaderResourceView*> srv_per_slice;
     // Sequence view data

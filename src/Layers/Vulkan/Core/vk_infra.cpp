@@ -31,6 +31,9 @@ constexpr u32 kSetsPerPool = 2048;
 // Small device allocations get their own blocks (DOOM's small-alloc heaps): they never fragment the
 // big blocks the render targets and textures live in.
 constexpr VkDeviceSize kSmallAllocation = 64 * 1024;
+// StreamedAllocations: 1 - the images of this thread go to the streamed chains' blocks; 2 - to the room those blocks
+// have, a move never makes a block.
+thread_local u32 t_streamed = 0;
 constexpr VkDeviceSize kSmallBlockSize = 16 * kMB;
 
 VkDeviceSize AlignUp(VkDeviceSize value, VkDeviceSize alignment)
@@ -285,6 +288,9 @@ constexpr VkAccessFlags2 kWriteAccess = VK_ACCESS_2_SHADER_WRITE_BIT | VK_ACCESS
     VK_ACCESS_2_TRANSFORM_FEEDBACK_WRITE_BIT_EXT | VK_ACCESS_2_TRANSFORM_FEEDBACK_COUNTER_WRITE_BIT_EXT |
     VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
 } // namespace
+
+void StreamedAllocations(UINT mode) { t_streamed = mode; }
+UINT StreamedAllocationsMode() { return t_streamed; }
 
 // ============================================================================================
 // Logging, hashing, formats
@@ -945,6 +951,8 @@ bool MemoryAllocator::Allocate(const VkMemoryRequirements& req, MemoryClass cls,
     }
     if (AllocateInType(req, type, dedicated, image, buffer, out))
         return true;
+    if (t_streamed == 2 && !buffer)
+        return false;
 
     // Video memory is full. A Direct3D 11 driver pages resources out to system memory by itself and the game only
     // slows down; Vulkan leaves that to the application, and failing here took the level load down with it on
@@ -973,9 +981,11 @@ bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, 
     // Buffers and images share no block: bufferImageGranularity never matters (DOOM aligns to it instead).
     const bool linear = buffer != VK_NULL_HANDLE;
     const bool isSmall = req.size <= kSmallAllocation;
-    const u32 kind = (linear ? 1u : 0u) | (isSmall ? 2u : 0u);
+    const u32 kind = (linear ? 1u : 0u) | (isSmall ? 2u : 0u) | (!linear && t_streamed ? 4u : 0u);
+    const bool move = !linear && t_streamed == 2;
     const VkDeviceSize heapSize = m_props.memoryHeaps[m_props.memoryTypes[type].heapIndex].size;
-    VkDeviceSize blockSize = isSmall ? kSmallBlockSize : (heapSize < 4096 * kMB ? kSmallHeapBlockSize : kBlockSize);
+    // The streamed chains come and go in a few blocks' worth: small blocks empty, and go back to the driver, sooner.
+    VkDeviceSize blockSize = isSmall || (kind & 4u) ? kSmallBlockSize : (heapSize < 4096 * kMB ? kSmallHeapBlockSize : kBlockSize);
     blockSize = (std::max)(blockSize, AlignUp(req.size, 64 * 1024));
     const VkDeviceSize alignment = (std::max)(req.alignment, VkDeviceSize(16));
 
@@ -988,7 +998,7 @@ bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, 
     for (u32 b = 0; b < m_blocks.size() && bestSpare; ++b)
     {
         const Block& block = m_blocks[b];
-        if (!block.memory || block.type != type || block.kind != kind)
+        if (!block.memory || block.type != type || block.kind != kind || block.evacuate)
             continue;
         for (size_t i = 0; i < block.free.size(); ++i)
         {
@@ -1044,7 +1054,9 @@ bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, 
         }
     }
 
-    // A new block.
+    // A new block; a move takes only the room there is.
+    if (move)
+        return false;
     VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     info.allocationSize = blockSize;
     info.memoryTypeIndex = type;
@@ -1160,6 +1172,7 @@ void MemoryAllocator::Free(const Allocation& allocation)
     // An empty block goes back to the driver unless it is the last of its kind (no churn at level loads).
     if (!block.used && free.size() == 1 && free[0].first == 0 && free[0].second == block.size)
     {
+        block.evacuate = false;
         u32 sameKind = 0;
         for (const Block& other : m_blocks)
             sameKind += other.memory && other.type == block.type && other.kind == block.kind;
@@ -1176,6 +1189,133 @@ void MemoryAllocator::Free(const Allocation& allocation)
 u64 MemoryAllocator::BytesInUse(u32 heap) const
 {
     return heap < VK_MAX_MEMORY_HEAPS ? m_heapUse[heap].load(std::memory_order_relaxed) : 0;
+}
+
+void MemoryAllocator::CensusKinds(u32 (&count)[8], u64 (&size)[8], u64 (&used)[8]) const
+{
+    std::lock_guard lock(m_lock);
+    for (const Block& block : m_blocks)
+    {
+        if (!block.memory || !(m_props.memoryHeaps[m_props.memoryTypes[block.type].heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT))
+            continue;
+        ++count[block.kind & 7];
+        size[block.kind & 7] += block.size;
+        used[block.kind & 7] += block.used;
+    }
+}
+
+bool MemoryAllocator::StreamedBlock(const Block& b) const
+{
+    return b.memory && b.kind == 4u &&
+        (m_props.memoryHeaps[m_props.memoryTypes[b.type].heapIndex].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT);
+}
+
+u64 MemoryAllocator::StreamedEvacuation()
+{
+    // About ten seconds of scans to empty a block; a block refused or let be is looked at again after half a minute.
+    constexpr u32 kRounds = 10;
+    constexpr u32 kRefusalScans = 30;
+    std::lock_guard lock(m_lock);
+    if (++m_evacuateScan % kRefusalScans == 0)
+        m_evacuateRefused.clear();
+    if (!m_evacuating)
+        return 0;
+    for (Block& b : m_blocks)
+    {
+        if (b.memory != m_evacuating || !b.evacuate)
+            continue;
+        if (++m_evacuateRounds <= kRounds)
+            return u64(b.memory);
+        b.evacuate = false;
+        m_evacuateRefused.push_back(b.memory);
+        break;
+    }
+    m_evacuating = VK_NULL_HANDLE;
+    m_evacuateRounds = 0;
+    return 0;
+}
+
+u64 MemoryAllocator::StreamedEvacuationCandidate(u64 minSlack) const
+{
+    std::lock_guard lock(m_lock);
+    if (m_evacuating)
+        return 0;
+    u64 size = 0, used = 0;
+    u32 count = 0;
+    const Block* best = nullptr;
+    for (const Block& b : m_blocks)
+    {
+        if (!StreamedBlock(b))
+            continue;
+        size += b.size;
+        used += b.used;
+        ++count;
+        if (b.used && std::find(m_evacuateRefused.begin(), m_evacuateRefused.end(), b.memory) == m_evacuateRefused.end() &&
+            (!best || b.used * best->size < best->used * b.size))
+            best = &b;
+    }
+    // The emptiest block, half empty at most, while the blocks' holes are worth the moves.
+    if (count < 2 || size - used < minSlack || !best || best->used * 2 > best->size)
+        return 0;
+    return u64(best->memory);
+}
+
+bool MemoryAllocator::StartStreamedEvacuation(u64 block, const u64* sizes, u32 count)
+{
+    std::lock_guard lock(m_lock);
+    Block* from = nullptr;
+    for (Block& b : m_blocks)
+        if (StreamedBlock(b) && u64(b.memory) == block && !b.evacuate)
+            from = &b;
+    if (!from || m_evacuating)
+        return false;
+    // Everything it holds is a chain the stream moves, and the chains fit the other blocks' holes: largest first, best
+    // fit, at the coarsest alignment an image asks for.
+    std::vector<u64> order(sizes, sizes + count);
+    u64 total = 0;
+    for (const u64 s : order)
+        total += s;
+    bool fits = total >= from->used;
+    if (fits)
+    {
+        std::sort(order.begin(), order.end(), std::greater<>());
+        std::vector<std::pair<VkDeviceSize, VkDeviceSize>> holes;
+        for (const Block& b : m_blocks)
+            if (StreamedBlock(b) && &b != from && !b.evacuate && b.type == from->type)
+                holes.insert(holes.end(), b.free.begin(), b.free.end());
+        for (const u64 s : order)
+        {
+            size_t pick = holes.size();
+            VkDeviceSize spare = ~VkDeviceSize(0);
+            for (size_t i = 0; i < holes.size(); ++i)
+            {
+                const VkDeviceSize start = AlignUp(holes[i].first, kLargeGranularity);
+                const VkDeviceSize end = holes[i].first + holes[i].second;
+                if (start + s <= end && end - start - s < spare)
+                {
+                    pick = i;
+                    spare = end - start - s;
+                }
+            }
+            if (pick == holes.size())
+            {
+                fits = false;
+                break;
+            }
+            const VkDeviceSize end = holes[pick].first + holes[pick].second;
+            holes[pick].first = AlignUp(holes[pick].first, kLargeGranularity) + s;
+            holes[pick].second = end - holes[pick].first;
+        }
+    }
+    if (!fits)
+    {
+        m_evacuateRefused.push_back(from->memory);
+        return false;
+    }
+    from->evacuate = true;
+    m_evacuating = from->memory;
+    m_evacuateRounds = 0;
+    return true;
 }
 
 void MemoryAllocator::Census(u64& blocks, u64& used, u64& own) const

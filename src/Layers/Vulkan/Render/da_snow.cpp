@@ -35,6 +35,10 @@
 #include "xrEngine/Environment.h"
 #include <unordered_set>
 
+#include <atomic>
+#include <memory>
+#include <thread>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 namespace
@@ -65,6 +69,8 @@ constexpr float k_shadow_reach = 28.f;
 // Within this far of the eye every pixel takes the first cascade (m): the second casts the grid from there out.
 constexpr float k_shadow_inner = 12.f;
 constexpr u32 k_max_tiles = 320;
+// How long the level fields stay after the season's snow went (ms).
+constexpr u32 k_gone_ms = 60000;
 constexpr u32 k_max_rings = 6;
 
 struct Preset
@@ -313,6 +319,7 @@ struct State
     xr_vector<Fvector4> stain_list; // for r__snow_stats
     Fvector4 stain_xf{}; // xy the stain grid's origin, z its cell (m), w cells per row (0: none)
     u32 terrain_version = 0; // counts the terrain uploads (da_snow_level_terrain)
+    u32 wanted_ms = 0;       // the clock (Device.dwTimeGlobal) the season last had snow
     bool level_fresh = true;
 
     // trails
@@ -554,7 +561,16 @@ void road_edges(const SSnowField& f, xr_vector<u8>& out)
 // rarely at a static object's or a wall's foot, never amid the houses (by the overhangs' density round it). A stain
 // stands a little off what it was made against, some 20 to 60 cm across its core (the photo pack: a darker amber core
 // melted into the snow, a pale lemon halo, a scatter of drops; at a tree's foot, a bench's leg, a path's edge).
-void stains_build(const SSnowField& f)
+struct StainBuild
+{
+    xr_vector<Fvector4> list, sorted;
+    xr_vector<u32> grid;
+    u32 gw = 0, gh = 0, trees = 0;
+    Fvector4 xf{};
+};
+
+// Off the main thread, the field held: `trees` is the tree list copied when the build started.
+void stains_build(const SSnowField& f, const xr_vector<Fvector>& trees, StainBuild& out)
 {
     const u32 w = f.dim_x, h = f.dim_z;
     const size_t cells = size_t(w) * h;
@@ -594,8 +610,7 @@ void stains_build(const SSnowField& f)
         list.push_back({x, z, r, hash(x, z, salt + 11u)});
     };
     // trees and stumps: one in twenty, in the open
-    if (g_pGamePersistent)
-        for (const Fvector& p : g_pGamePersistent->Environment().wind_veg_trees)
+    for (const Fvector& p : trees)
         {
             if (hash(p.x, p.z, 1u) > 0.05f || built(p.x, p.z) > 60u)
                 continue;
@@ -649,24 +664,50 @@ void stains_build(const SSnowField& f)
     }
     if (sorted.empty())
         sorted.push_back({0.f, 0.f, 0.f, 0.f});
-    const u32 sw = u32(sorted.size());
-    g.stain_list = list;
-    if (g.stain_cells.create(k_name_stain_cells, gw, gh, gvk::FORMAT_R32_UINT, false, grid.data(), gw * 4) &&
-        g.stains.create(k_name_stains, sw, 1, gvk::FORMAT_R32G32B32A32_FLOAT, false, sorted.data(), sw * 16))
-        g.stain_xf.set(f.origin.x, f.origin.y, k_stain_cell, float(gw));
-    Msg("* [snow] yellow snow: %u stain(s) (%u tree positions)", u32(list.size()),
-        g_pGamePersistent ? u32(g_pGamePersistent->Environment().wind_veg_trees.size()) : 0u);
+    out.list = std::move(list);
+    out.sorted = std::move(sorted);
+    out.grid = std::move(grid);
+    out.gw = gw;
+    out.gh = gh;
+    out.trees = u32(trees.size());
+    out.xf.set(f.origin.x, f.origin.y, k_stain_cell, float(gw));
 }
 
-bool upload_level()
+// The level fields, made off the main thread when the snow comes (build_start) and taken in by the next publish
+// (build_poll): the snow's 56 MB on Cordon and its shells stay out of video memory through the seasons without it.
+struct LevelBuild
 {
-    const SSnowField* f = da_snow_field();
-    if (!f)
-        return false;
-    CTimer timer;
-    timer.Start();
-    const u32 w = g.dim_x, h = g.dim_z;
-    const size_t cells = size_t(w) * h;
+    u32 stamp = 0;
+    u32 w = 0, h = 0;
+    float ymin = 0.f, yrange = 1.f;
+    xr_vector<u32> weights, factors;
+    xr_vector<u16> base, terrain, top, walk;
+    xr_vector<u8> road, shelter, overhang;
+    // weights, factors, base, road, terrain, shelter, top, walk, overhang
+    gvk::Texture2D* maps[9]{};
+    xr_vector<Fvector> trees;
+    StainBuild stains;
+    gvk::Texture2D* stain_maps[2]{};
+    DaGroundShells* shells = nullptr;
+    float ms = 0.f;
+    bool ok = false;
+    bool abandoned = false;
+    std::atomic<bool> finished{false};
+};
+constexpr pcstr k_map_names[9] = {k_name_weights, k_name_factors, k_name_base, k_name_road, k_name_terrain, k_name_shelter,
+    k_name_top, k_name_walk, k_name_overhang};
+constexpr gvk::Format k_map_formats[9] = {gvk::FORMAT_R8G8B8A8_UNORM, gvk::FORMAT_R8G8B8A8_UNORM, gvk::FORMAT_R16_UNORM,
+    gvk::FORMAT_R8_UNORM, gvk::FORMAT_R16_UNORM, gvk::FORMAT_R8_UNORM, gvk::FORMAT_R16_UNORM, gvk::FORMAT_R16_UNORM,
+    gvk::FORMAT_R8_UNORM};
+std::unique_ptr<LevelBuild> g_build;
+std::thread g_build_thread;
+
+// The CPU half, the field held (da_snow_field_read_begin).
+void build_fields(const SSnowField* f, LevelBuild& b)
+{
+    const size_t cells = size_t(b.w) * b.h;
+
+    const u32 w = b.w, h = b.h;
 
     xr_vector<float> top(cells), ground(cells);
     float lo = flt_max, hi = -flt_max;
@@ -733,7 +774,8 @@ bool upload_level()
     pass(snow_base, tmp, true, false);
     pass(tmp, snow_base, false, false);
     // the shelter: the cover mask eroded by one texel (a 3 x 3 minimum)
-    xr_vector<u8> shelter = baked ? f->shelter : xr_vector<u8>(cells, 0);
+    xr_vector<u8>& shelter = b.shelter;
+    shelter = baked ? f->shelter : xr_vector<u8>(cells, 0);
     for (u32 z = 1; !baked && z + 1 < h; ++z)
         for (u32 x = 1; x + 1 < w; ++x)
         {
@@ -745,13 +787,22 @@ bool upload_level()
             shelter[size_t(z) * w + x] = v;
         }
 
-    g.ymin = lo - 1.f;
-    g.yrange = std::max(hi - lo + 2.f, 1.f);
-    const auto encode = [](float y) { return u16(std::max(clampr((y - g.ymin) / g.yrange, 0.f, 1.f) * 65535.f + 0.5f, 1.f)); };
-    xr_vector<u16> base(cells), terrain(cells), top16(cells), walk(cells, 0);
+    b.ymin = lo - 1.f;
+    b.yrange = std::max(hi - lo + 2.f, 1.f);
+    const float ymin = b.ymin, yrange = b.yrange;
+    const auto encode = [ymin, yrange](float y) { return u16(std::max(clampr((y - ymin) / yrange, 0.f, 1.f) * 65535.f + 0.5f, 1.f)); };
+    xr_vector<u16>& base = b.base;
+    xr_vector<u16>& terrain = b.terrain;
+    xr_vector<u16>& top16 = b.top;
+    xr_vector<u16>& walk = b.walk;
+    base.resize(cells);
+    terrain.resize(cells);
+    top16.resize(cells);
+    walk.assign(cells, 0);
     // The covers' kinds (da_snow_cover_at) for the window's resolve - 255 an overhang (it shelters the ground under
     // it), 128 a solid object -, dilated by a texel: an eave's texels at the 1 m cell's edge are the roof's.
-    xr_vector<u8> overhang(cells, 0);
+    xr_vector<u8>& overhang = b.overhang;
+    overhang.assign(cells, 0);
     for (u32 z = 0; z < h; ++z)
         for (u32 x = 0; x < w; ++x)
         {
@@ -780,35 +831,163 @@ bool upload_level()
             walk[i] = encode(f->walk[i]);
     }
 
-    xr_vector<u8> road;
-    road_edges(*f, road);
+    road_edges(*f, b.road);
+    b.weights = f->weights;
+    b.factors = f->factors;
 
-    const bool ok = g.weights.create(k_name_weights, w, h, gvk::FORMAT_R8G8B8A8_UNORM, false, f->weights.data(), w * 4) &&
-        g.factors.create(k_name_factors, w, h, gvk::FORMAT_R8G8B8A8_UNORM, false, f->factors.data(), w * 4) &&
-        g.base.create(k_name_base, w, h, gvk::FORMAT_R16_UNORM, false, base.data(), w * 2) &&
-        g.road.create(k_name_road, w, h, gvk::FORMAT_R8_UNORM, false, road.data(), w) &&
-        g.terrain.create(k_name_terrain, w, h, gvk::FORMAT_R16_UNORM, false, terrain.data(), w * 2) &&
-        g.shelter.create(k_name_shelter, w, h, gvk::FORMAT_R8_UNORM, false, shelter.data(), w) &&
-        g.top.create(k_name_top, w, h, gvk::FORMAT_R16_UNORM, false, top16.data(), w * 2) &&
-        g.walk.create(k_name_walk, w, h, gvk::FORMAT_R16_UNORM, false, walk.data(), w * 2) &&
-        g.overhang.create(k_name_overhang, w, h, gvk::FORMAT_R8_UNORM, false, overhang.data(), w) &&
-        g.level.create(k_name_level, w, h, gvk::FORMAT_R32_UINT, true);
-    if (!ok)
+}
+
+gvk::Texture2D* make_map(u32 w, u32 h, gvk::Format fmt, const void* data, u32 pitch)
+{
+    gvk::Texture2DDesc desc{};
+    desc.Width = w;
+    desc.Height = h;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = fmt;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = gvk::USAGE_IMMUTABLE;
+    desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+    const gvk::SubresourceData init{data, pitch, 0};
+    gvk::Texture2D* surface = nullptr;
+    return SUCCEEDED(HW.pDevice->CreateTexture2D(&desc, &init, &surface)) ? surface : nullptr;
+}
+
+void build_run(LevelBuild* b)
+{
+    CTimer timer;
+    timer.Start();
+    if (da_snow_field_read_begin(b->stamp))
     {
-        Msg("! [snow] the %ux%u level fields could not be uploaded", w, h);
+        const SSnowField* f = da_snow_field();
+        if (f && size_t(f->dim_x) * f->dim_z == size_t(b->w) * b->h)
+        {
+            build_fields(f, *b);
+            stains_build(*f, b->trees, b->stains);
+            b->shells = da_ground_shells_build(*f);
+            b->ok = true;
+        }
+        da_snow_field_read_end();
+    }
+    if (b->ok)
+    {
+        const void* data[9] = {b->weights.data(), b->factors.data(), b->base.data(), b->road.data(), b->terrain.data(),
+            b->shelter.data(), b->top.data(), b->walk.data(), b->overhang.data()};
+        const u32 texel[9] = {4, 4, 2, 1, 2, 1, 2, 2, 1};
+        for (u32 i = 0; i < 9 && b->ok; ++i)
+            b->ok = (b->maps[i] = make_map(b->w, b->h, k_map_formats[i], data[i], b->w * texel[i])) != nullptr;
+        const StainBuild& s = b->stains;
+        if (b->ok && !s.grid.empty())
+        {
+            b->stain_maps[0] = make_map(s.gw, s.gh, gvk::FORMAT_R32_UINT, s.grid.data(), s.gw * 4);
+            b->stain_maps[1] =
+                make_map(u32(s.sorted.size()), 1, gvk::FORMAT_R32G32B32A32_FLOAT, s.sorted.data(), u32(s.sorted.size()) * 16);
+        }
+        da_ground_shells_upload(b->shells);
+    }
+    b->trees = {};
+    b->weights = {};
+    b->factors = {};
+    b->base = b->terrain = b->top = b->walk = {};
+    b->road = b->shelter = b->overhang = {};
+    b->ms = timer.GetElapsed_sec() * 1000.f;
+    b->finished.store(true, std::memory_order_release);
+}
+
+void build_discard(LevelBuild& b)
+{
+    for (gvk::Texture2D*& m : b.maps)
+        release(m);
+    for (gvk::Texture2D*& m : b.stain_maps)
+        release(m);
+    da_ground_shells_discard(b.shells);
+    b.shells = nullptr;
+}
+
+// A build for the field of now, unless one runs.
+void build_start()
+{
+    if (g_build)
+        return;
+    g_build = std::make_unique<LevelBuild>();
+    g_build->stamp = g.field_stamp;
+    g_build->w = g.dim_x;
+    g_build->h = g.dim_z;
+    if (g_pGamePersistent)
+        g_build->trees = g_pGamePersistent->Environment().wind_veg_trees;
+    // A thread of its own: a task of the pool runs past the slots the main thread's tasks reuse within a few frames.
+    g_build_thread = std::thread([b = g_build.get()] { build_run(b); });
+}
+
+// A build that ended: taken in when it is the current field's and nobody let it go.
+void build_poll()
+{
+    if (!g_build || !g_build->finished.load(std::memory_order_acquire))
+        return;
+    g_build_thread.join();
+    std::unique_ptr<LevelBuild> b = std::move(g_build);
+    const SSnowField* f = da_snow_field();
+    if (b->abandoned || !b->ok || !f || b->stamp != g.field_stamp)
+    {
+        if (!b->abandoned && !b->ok && b->stamp == g.field_stamp)
+        {
+            Msg("! [snow] the %ux%u level fields could not be uploaded", b->w, b->h);
+            g.field = false;
+        }
+        build_discard(*b);
+        return;
+    }
+    for (u32 i = 0; i < 9; ++i)
+    {
+        Texture* maps[9] = {&g.weights, &g.factors, &g.base, &g.road, &g.terrain, &g.shelter, &g.top, &g.walk, &g.overhang};
+        maps[i]->adopt(k_map_names[i], b->maps[i], b->w, b->h, k_map_formats[i]);
+        b->maps[i] = nullptr;
+    }
+    if (!g.level.create(k_name_level, b->w, b->h, gvk::FORMAT_R32_UINT, true))
+    {
+        Msg("! [snow] the %ux%u level depth could not be created", b->w, b->h);
+        build_discard(*b);
         level_release();
         g.field = false;
-        return false;
+        return;
     }
+    g.ymin = b->ymin;
+    g.yrange = b->yrange;
     g.uploaded = true;
     g.level_fresh = true;
     ++g.terrain_version;
-    stains_build(*f);
-    Msg("* [snow] level fields %ux%u at %.2f m, base %.1f..%.1f m, %.1f MB, %.0f ms", w, h, g.texel, g.ymin,
-        g.ymin + g.yrange, cells * 23.f / (1024.f * 1024.f), timer.GetElapsed_sec() * 1000.f);
-    // the snow on the covers, from the same bake
-    da_ground_shells_sync();
-    return true;
+    const StainBuild& s = b->stains;
+    if (b->stain_maps[0] && b->stain_maps[1])
+    {
+        g.stain_list = s.list;
+        g.stain_cells.adopt(k_name_stain_cells, b->stain_maps[0], s.gw, s.gh, gvk::FORMAT_R32_UINT);
+        g.stains.adopt(k_name_stains, b->stain_maps[1], u32(s.sorted.size()), 1, gvk::FORMAT_R32G32B32A32_FLOAT);
+        b->stain_maps[0] = b->stain_maps[1] = nullptr;
+        g.stain_xf = s.xf;
+        Msg("* [snow] yellow snow: %u stain(s) (%u tree positions)", u32(s.list.size()), s.trees);
+    }
+    da_ground_shells_adopt(b->shells);
+    b->shells = nullptr;
+    // A stain map made without its pair.
+    build_discard(*b);
+    Msg("* [snow] level fields %ux%u at %.2f m, base %.1f..%.1f m, %.1f MB, %.0f ms off the main thread", b->w, b->h,
+        g.texel, g.ymin, g.ymin + g.yrange, size_t(b->w) * b->h * 23.f / (1024.f * 1024.f), b->ms);
+}
+
+// The field changed or the renderer goes: a running build is let go of (or waited for, `wait`).
+void build_abandon(bool wait)
+{
+    if (!g_build)
+        return;
+    g_build->abandoned = true;
+    if (wait)
+    {
+        g_build_thread.join();
+        build_discard(*g_build);
+        g_build.reset();
+        return;
+    }
+    build_poll();
 }
 
 bool trails_create()
@@ -1327,10 +1506,21 @@ void da_snow_frame_publish()
         return;
     }
     sync_field();
-    // The fields go up with the bake, right after the level load, so snow arriving later (the QA year,
-    // a season change) costs no frame.
-    if (g.field && !g.uploaded)
-        upload_level();
+    // The fields are made off the main thread when the season brings snow, and go back to the driver a minute after
+    // it melted: the frames meanwhile draw no snow, as before the onset.
+    build_poll();
+    if (g.field && fr.mean_depth > 0.f)
+    {
+        g.wanted_ms = Device.dwTimeGlobal;
+        if (!g.uploaded)
+            build_start();
+    }
+    else if (g.uploaded && Device.dwTimeGlobal - g.wanted_ms > k_gone_ms)
+    {
+        level_release();
+        da_ground_snow_release();
+        Msg("* [snow] the season has no snow: the level fields and the shells are let go of");
+    }
     // A level-mean depth of 0 skips every snow pass (da_snow_field.h); the cover keys of the onset and
     // melt days ride on a small positive mean (the layer's dusting term).
     if (!g.field || !g.uploaded || fr.mean_depth <= 0.f)
@@ -1576,6 +1766,7 @@ Fvector4 da_snow_misc() { return g.misc; }
 
 void da_snow_destroy()
 {
+    build_abandon(true);
     g.fine.destroy();
     g.trod.destroy();
     g.roof.destroy();

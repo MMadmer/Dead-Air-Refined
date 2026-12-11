@@ -79,7 +79,7 @@ static void da_set_sun_blend(CBackend& cmd_list, u32 sub_phase, const Fmatrix& t
     xf.mul(texel_adjust, RImplementation.r_sun.m_sun_cascades[sub_phase == SE_SUN_NEAR ? 1 : 2].xform);
     m_next.mul(xf, Device.mInvView);
     cmd_list.set_c("m_shadow_next", m_next);
-    cmd_list.set_c("da_sun_blend", ps_r__sun_cascade_blend, da_temporal_active() ? float(Device.dwFrame & 63u) : 0.f, 1.f, 0.f);
+    cmd_list.set_c("da_sun_blend", ps_r__sun_cascade_blend, float(da_dither_frame()), 1.f, 0.f);
 }
 
 bool CRenderTarget::gvk_sun_early() const

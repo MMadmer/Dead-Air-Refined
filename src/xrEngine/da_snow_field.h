@@ -103,6 +103,10 @@ ENGINE_API const SSnowField* da_snow_field();  // null without a bake (no level,
 ENGINE_API u32 da_snow_field_stamp();           // changes on every new bake or reset
 ENGINE_API void da_snow_field_set(SSnowField&& field);
 ENGINE_API void da_snow_field_reset();
+// A reader off the main thread holds the field while it reads it: da_snow_field_set and da_snow_field_reset wait for
+// it to end. False, and nothing held, when the field is not the one of `stamp` any more.
+ENGINE_API bool da_snow_field_read_begin(u32 stamp);
+ENGINE_API void da_snow_field_read_end();
 
 ENGINE_API const SSnowFrame& da_snow_frame();   // valid after da_snow_frame_update() of this frame
 ENGINE_API void da_snow_frame_update();          // once per frame on the main thread, before rendering

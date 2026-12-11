@@ -419,6 +419,7 @@ struct Latch
     Fvector cam{}, fwd{}, sun{};
     float time{}, time_prev{};
     bool motion{};
+    float motion_k{};
     float px_per_m{}; // render pixels per metre at 1 m of view depth
     // The wind service's field as the shaders get it now and a frame back (da_wind_field, da_wind_field_prev) and its
     // heading (da_wind_state.xy).
