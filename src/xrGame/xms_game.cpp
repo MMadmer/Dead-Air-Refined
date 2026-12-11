@@ -1430,6 +1430,16 @@ bool model_missing(CSE_Abstract& object, string256& why)
         strconcat(sizeof(file), file, name, ".ogf");
     if (FS.exist("$game_meshes$", file))
         return false;
+    // the model pool also takes a model of the level the object stands on
+    CSE_ALifeObject* placed = smart_cast<CSE_ALifeObject*>(&object);
+    if (placed && ai().get_game_graph() && placed->m_tGraphID < ai().game_graph().header().vertex_count())
+    {
+        const GameGraph::_LEVEL_ID level = ai().game_graph().vertex(placed->m_tGraphID)->level_id();
+        string_path local;
+        strconcat(sizeof(local), local, ai().game_graph().header().level(level).name().c_str(), DELIMITER, file);
+        if (FS.exist("$game_levels$", local))
+            return false;
+    }
     xr_sprintf(why, "its model [%s] is not in the game", name);
     return true;
 }
@@ -1440,6 +1450,47 @@ void remove_loaded(CALifeObjectRegistry& registry, CSE_ALifeDynamicObject*& obje
     CSE_Abstract* abstract = object;
     F_entity_Destroy(abstract);
     object = nullptr;
+}
+
+// An older save keeps a present module's objects in .scop as well. One that wears a model the module no
+// longer ships would stop the level as it comes online, so it goes with what it holds, as a .scov record does.
+void drop_modelless(CALifeObjectRegistry& registry)
+{
+    xr_unordered_map<u16, xr_vector<u16>> children;
+    xr_vector<u16> found;
+    string256 why;
+    for (const auto& [id, object] : registry.objects())
+    {
+        const bool root = object->ID_Parent == kNoObject;
+        if (!root)
+            children[object->ID_Parent].push_back(id);
+        if (!smart_cast<CSE_ALifeCreatureActor*>(object) && base_owner(*object, root) != kGame && model_missing(*object, why))
+            found.push_back(id);
+    }
+    for (const u16 id : found)
+    {
+        CSE_ALifeDynamicObject* object = registry.object(id, true);
+        if (!object)
+            continue;
+        const u16 owner = base_owner(*object, object->ID_Parent == kNoObject);
+        model_missing(*object, why);
+        u32 count = 0;
+        xr_vector<u16> pending{id};
+        while (!pending.empty())
+        {
+            const u16 at = pending.back();
+            pending.pop_back();
+            if (const auto kids = children.find(at); kids != children.end())
+                pending.insert(pending.end(), kids->second.begin(), kids->second.end());
+            if (CSE_ALifeDynamicObject* gone = registry.object(at, true))
+            {
+                remove_loaded(registry, gone);
+                ++count;
+            }
+        }
+        Msg("! XMS: [%s] object %u of the save's .scop dropped with %u it held: %s",
+            owner >= kModule ? XMS::Modules()[owner - kModule].id.c_str() : "?", u32(id), count - 1, why);
+    }
 }
 
 // An older save keeps an absent module's spawn-layer objects in .scop: they become kept records
@@ -2155,6 +2206,7 @@ void OnObjectsLoaded(CALifeObjectRegistry& registry)
         Msg("* XMS: [%s] %u object(s) back from the save's .scov%s", module->id.c_str(), restored,
             dropped ? ", some dropped (above)" : "");
     }
+    drop_modelless(registry);
 
     // what is left: anchors, an absent module's placeholders - they stay and hold its ids -, and
     // placeholders whose object is lost

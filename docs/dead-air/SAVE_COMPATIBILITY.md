@@ -206,8 +206,9 @@ is dropped with one line saying why (`its section is gone from the module`,
 `its section's class is not the one it was written for`, `its owner is gone`,
 `its owner is no longer what it was`, `its placeholder is not in the save any more`,
 `its model [<name>] is not in the game`).
-A dropped object drops what was inside it. A placeholder of a present module without a
-record, and the anchor, are removed. What the game's objects carry of a module's data
+A dropped object drops what was inside it. An older save holds a present module's objects in
+the `.scop` itself; one of them that wears a model the game lacks goes the same way, with
+what it holds. A placeholder of a present module without a record, and the anchor, are removed. What the game's objects carry of a module's data
 comes back where the `.scop` field still holds what Refined wrote there (same id, same
 section CRC, the `written` value or CRC unchanged); otherwise the record is dropped with
 its line - so a weapon the base game reloaded keeps the ammo it was given there.
