@@ -31,7 +31,10 @@ def main():
     # (Another install - the QA rig - as the one argument.)
     global DST
     if len(sys.argv) > 1:
-        DST = sys.argv[1]
+        default, DST = DST, sys.argv[1]
+        # A flag is no install: `--help` once became a folder of that name holding the whole build.
+        if DST.startswith('-') or not os.path.isdir(DST):
+            sys.exit(f'deploy_live.py [install folder]: {DST!r} is not a folder; the default is {default}')
     rel_bin = os.path.join(REPO, 'bin', 'x64', 'Release')
     names = [l.strip() for l in open(os.path.join(REPO, 'packaging', 'dead-air-x64', 'installer', 'runtime-files.txt'), encoding='utf-8')
              if l.strip() and not l.startswith('#')]
