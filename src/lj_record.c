@@ -1528,6 +1528,67 @@ static int nommstr(jit_State *J, TRef key)
   return 1;  /* CANNOT be a metamethod name. */
 }
 
+/* A raw lookup of key in the table tab (runtime value tv) for rec_udfast(). */
+static void rec_udix(jit_State *J, RecordIndex *rix, RecordIndex *ix, TRef tab, GCtab *t)
+{
+  memset(rix, 0, sizeof(*rix));
+  rix->tab = tab; settabV(J->L, &rix->tabv, t);
+  rix->key = ix->key; copyTV(J->L, &rix->keyv, &ix->keyv);
+}
+
+/* Raw load of a member of a userdata of luaJIT_udata_fastindex(), guarded to stay what it was: a function is
+** specialized to itself, so a property can never take its place.
+*/
+static TRef rec_udload(jit_State *J, RecordIndex *rix, cTValue *tv)
+{
+  TRef tr = lj_record_idx(J, rix);
+  if (tvisfunc(tv))
+    emitir(IRTG(IR_EQ, IRT_FUNC), tr, lj_ir_kfunc(J, funcV(tv)));
+  return tr;
+}
+
+/* Record a member of a userdata whose __index or __newindex is a function of luaJIT_udata_fastindex() as the VM
+** looks it up (lj_meta_tget, lj_meta_tset), without the call. Returns 0 where a function must be called: the
+** metamethod, or the getter of a property the VM calls in its place (then ix->mobj is that getter).
+*/
+static int rec_udfast(jit_State *J, RecordIndex *ix, TRef *res)
+{
+  GCtab *env = tabref(udataV(&ix->tabv)->env), *mt = tabref(env->metatable);
+  cTValue *tv = lj_tab_get(J->L, env, &ix->keyv);
+  cTValue *mtv = tvisnil(tv) && mt ? lj_tab_get(J->L, mt, &ix->keyv) : NULL;
+  cTValue *get = NULL;
+  RecordIndex rix;
+  TRef envr, mtr;
+  if (lj_meta_isudprop(mtv ? mtv : tv) &&
+      (ix->val || (get = lj_meta_udgetter(mtv ? mtv : tv)) == NULL))
+    return 0;
+  if (ix->val && mt == NULL)
+    return 0;
+  emitir(IRTG(IR_EQ, IRT_FUNC), ix->mobj, lj_ir_kfunc(J, funcV(&ix->mobjv)));
+  envr = emitir(IRT(IR_FLOAD, IRT_TAB), ix->tab, IRFL_UDATA_ENV);
+  rec_udix(J, &rix, ix, envr, env);
+  *res = rec_udload(J, &rix, tv);
+  if (tvisnil(tv) || ix->val) {
+    mtr = emitir(IRT(IR_FLOAD, IRT_TAB), envr, IRFL_TAB_META);
+    emitir(IRTG(mt ? IR_NE : IR_EQ, IRT_TAB), mtr, lj_ir_knull(J, IRT_TAB));
+    if (mtv) {
+      rec_udix(J, &rix, ix, mtr, mt);
+      *res = rec_udload(J, &rix, mtv);
+    }
+  }
+  if (get) {  /* The property is guarded to itself, and so is its getter. */
+    ix->mobj = lj_ir_kfunc(J, funcV(get));
+    copyTV(J->L, &ix->mobjv, get);
+    return 0;
+  }
+  if (ix->val) {  /* Store into the environment, as rawset would. */
+    rec_udix(J, &rix, ix, envr, env);
+    rix.val = ix->val; copyTV(J->L, &rix.valv, &ix->valv);
+    *res = lj_record_idx(J, &rix);
+  }
+  return 1;
+}
+
 /* Record indexed load/store. */
 TRef lj_record_idx(jit_State *J, RecordIndex *ix)
 {
@@ -1544,9 +1605,19 @@ TRef lj_record_idx(jit_State *J, RecordIndex *ix)
       lj_trace_err(J, LJ_TRERR_NOMM);
   handlemm:
     if (tref_isfunc(ix->mobj)) {  /* Handle metamethod call. */
-      BCReg func = rec_mm_prep(J, ix->val ? lj_cont_nop : lj_cont_ra);
-      TRef *base = J->base + func + LJ_FR2;
-      TValue *tv = J->L->base + func + LJ_FR2;
+      BCReg func;
+      TRef *base;
+      TValue *tv;
+      if (tref_isudata(ix->tab) &&
+	  lj_meta_isudfn(funcV(&ix->mobjv),
+			 ix->val ? lj_meta_udnewindex : lj_meta_udindex)) {
+	TRef res = 0;
+	if (rec_udfast(J, ix, &res))
+	  return ix->val ? 0 : res;
+      }
+      func = rec_mm_prep(J, ix->val ? lj_cont_nop : lj_cont_ra);
+      base = J->base + func + LJ_FR2;
+      tv = J->L->base + func + LJ_FR2;
       base[-LJ_FR2] = ix->mobj; base[1] = ix->tab; base[2] = ix->key;
       setfuncV(J->L, tv-LJ_FR2, funcV(&ix->mobjv));
       copyTV(J->L, tv+1, &ix->tabv);

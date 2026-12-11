@@ -21,6 +21,17 @@ LJ_FUNC int lj_meta_tailcall(lua_State *L, cTValue *tv);
    lj_meta_cache(mt, mm, mmname_str(g, mm)))
 #define lj_meta_fast(L, mt, mm)	lj_meta_fastg(G(L), mt, mm)
 
+/* The index functions of luaJIT_udata_fastindex(). */
+LJ_DATA lua_CFunction lj_meta_udindex, lj_meta_udnewindex, lj_meta_udprop;
+
+/* Is fn the C function f (a registered one, never an unset NULL)? */
+#define lj_meta_isudfn(fn, cf) \
+  ((cf) != NULL && !isluafunc(fn) && (fn)->c.f == (cf))
+/* Is the member value tv a property, which only the metamethod serves? */
+LJ_FUNC cTValue *lj_meta_udgetter(cTValue *prop);
+#define lj_meta_isudprop(tv) \
+  (tvisfunc(tv) && lj_meta_isudfn(funcV(tv), lj_meta_udprop))
+
 /* C helpers for some instructions, called from assembler VM. */
 LJ_FUNCA cTValue *lj_meta_tget(lua_State *L, cTValue *o, cTValue *k);
 LJ_FUNCA TValue *lj_meta_tset(lua_State *L, cTValue *o, cTValue *k);

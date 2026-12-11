@@ -90,6 +90,16 @@ LUA_API void luaJIT_gcframe(lua_State *L, int budget_usec);
 /* The userdata at idx needs no finalizer. Call right after creating it. */
 LUA_API void luaJIT_udata_nofinalize(lua_State *L, int idx);
 
+/* Userdata whose __index is index (or __newindex is newindex) keep their members in their environment table and its
+** metatable: a member is looked up raw in the environment, then raw in the environment's metatable, and one whose
+** value is a C function of property is reached through the metamethod. The VM and the JIT look such a member up (and
+** store one into an environment that has a metatable) themselves instead of calling the metamethod. A property whose
+** third upvalue is true has a getter (its first upvalue) that the VM calls in place of __index, with the userdata and
+** the key. Call once.
+*/
+LUA_API void luaJIT_udata_fastindex(lua_CFunction index, lua_CFunction newindex,
+				    lua_CFunction property);
+
 /* Enforce (dynamic) linker error for version mismatches. Call from main. */
 LUA_API void LUAJIT_VERSION_SYM(void);
 

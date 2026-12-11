@@ -827,6 +827,14 @@ LUA_API void luaJIT_udata_nofinalize(lua_State *L, int idx)
   }
 }
 
+LUA_API void luaJIT_udata_fastindex(lua_CFunction index, lua_CFunction newindex,
+				    lua_CFunction property)
+{
+  lj_meta_udindex = index;
+  lj_meta_udnewindex = newindex;
+  lj_meta_udprop = property;
+}
+
 LUA_API void lua_concat(lua_State *L, int n)
 {
   lj_checkapi_slot(n);

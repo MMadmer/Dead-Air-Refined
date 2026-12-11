@@ -136,6 +136,56 @@ static TValue *mmcall(lua_State *L, ASMFunction cont, cTValue *mo,
 
 /* -- C helpers for some instructions, called from assembler VM ----------- */
 
+LJ_DATADEF lua_CFunction lj_meta_udindex, lj_meta_udnewindex, lj_meta_udprop;
+
+/* The member k of a userdata with the __index of luaJIT_udata_fastindex(); a property is its property function. */
+static cTValue *meta_udget(lua_State *L, GCudata *ud, cTValue *k)
+{
+  GCtab *env = tabref(ud->env);
+  cTValue *tv = lj_tab_get(L, env, k);
+  if (tvisnil(tv)) {
+    GCtab *mt = tabref(env->metatable);
+    if (mt == NULL)
+      return tv;
+    tv = lj_tab_get(L, mt, k);
+  }
+  return tv;
+}
+
+/* The getter of a property that may be called in place of __index, with the userdata and the key, or NULL. */
+cTValue *lj_meta_udgetter(cTValue *prop)
+{
+  GCfuncC *fn = &funcV(prop)->c;
+  if (fn->nupvalues >= 3 && tvistrue(&fn->upvalue[2]) && tvisfunc(&fn->upvalue[0]) &&
+      !isluafunc(funcV(&fn->upvalue[0])))
+    return &fn->upvalue[0];
+  return NULL;
+}
+
+/* The slot for the member k of a userdata with the __newindex of luaJIT_udata_fastindex(), or NULL where the
+** metamethod must run: a property, or an environment without a metatable (the metamethod gives the userdata a table
+** of its own first).
+*/
+static TValue *meta_udset(lua_State *L, GCudata *ud, cTValue *k)
+{
+  GCtab *env = tabref(ud->env), *mt = tabref(env->metatable);
+  cTValue *tv;
+  TValue tmp;
+  if (mt == NULL)
+    return NULL;
+  tv = lj_tab_get(L, env, k);
+  if (lj_meta_isudprop(tvisnil(tv) ? lj_tab_get(L, mt, k) : tv))
+    return NULL;
+  env->nomm = 0;  /* Invalidate negative metamethod cache. */
+  lj_gc_anybarriert(L, env);
+  if (tv != niltv(L))
+    return (TValue *)tv;
+  if (tvisnil(k)) lj_err_msg(L, LJ_ERR_NILIDX);
+  else if (tvisint(k)) { setnumV(&tmp, (lua_Number)intV(k)); k = &tmp; }
+  else if (tvisnum(k) && tvisnan(k)) lj_err_msg(L, LJ_ERR_NANIDX);
+  return lj_tab_newkey(L, env, k);
+}
+
 /* Helper for TGET*. __index chain and metamethod. */
 cTValue *lj_meta_tget(lua_State *L, cTValue *o, cTValue *k)
 {
@@ -153,6 +203,13 @@ cTValue *lj_meta_tget(lua_State *L, cTValue *o, cTValue *k)
       return NULL;  /* unreachable */
     }
     if (tvisfunc(mo)) {
+      if (tvisudata(o) && lj_meta_isudfn(funcV(mo), lj_meta_udindex)) {
+	cTValue *tv = meta_udget(L, udataV(o), k);
+	if (!lj_meta_isudprop(tv))
+	  return tv;
+	if ((tv = lj_meta_udgetter(tv)) != NULL)
+	  mo = tv;
+      }
       L->top = mmcall(L, lj_cont_ra, mo, o, k);
       return NULL;  /* Trigger metamethod call. */
     }
@@ -191,6 +248,10 @@ TValue *lj_meta_tset(lua_State *L, cTValue *o, cTValue *k)
       return NULL;  /* unreachable */
     }
     if (tvisfunc(mo)) {
+      if (tvisudata(o) && lj_meta_isudfn(funcV(mo), lj_meta_udnewindex)) {
+	TValue *tv = meta_udset(L, udataV(o), k);
+	if (tv) return tv;
+      }
       L->top = mmcall(L, lj_cont_nop, mo, o, k);
       /* L->top+2 = v filled in by caller. */
       return NULL;  /* Trigger metamethod call. */
