@@ -286,6 +286,12 @@ namespace luabind {
 
 		LUABIND_API void push_instance_metatable(lua_State* L)
 		{
+#ifdef LUAJIT_VERSION
+			// An instance's members are looked up the way get_instance_value and set_instance_value do it: LuaJIT does
+			// that itself, in the interpreter and in compiled traces, and calls them only for a property and for the
+			// first member stored on an instance that has no table of its own yet.
+			luaJIT_udata_fastindex(&get_instance_value, &set_instance_value, &property_tag);
+#endif
 			lua_newtable(L);
 
 			// This is used as a tag to determine if a userdata is a luabind

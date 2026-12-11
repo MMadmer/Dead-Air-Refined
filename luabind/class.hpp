@@ -368,17 +368,38 @@ namespace luabind {
 				return make_function(L, access_member_ptr<T, D>(mem_ptr), default_scope, signature_type(), SetPolicies());
 			}
 
+			// The property function with a third upvalue, true when the getter is a function of one overload made
+			// here: such a function ignores the arguments past its own, so LuaJIT calls it with the instance and the
+			// key in place of the instance's __index (luaJIT_udata_fastindex).
+			static object class_property(lua_State* L, object const& get_, object const* set_)
+			{
+				get_.push(L);
+				if(set_)
+					set_->push(L);
+				else
+					lua_pushnil(L);
+#ifndef XRAY_SCRIPTS_NO_BACKWARDS_COMPATIBILITY
+				lua_pushboolean(L, 1);
+#else
+				lua_pushboolean(L, 0);
+#endif
+				lua_pushcclosure(L, &detail::property_tag, 3);
+				detail::stack_pop pop(L, 1);
+				return object(from_stack(L, -1));
+			}
+
 			// if a setter was given
 			template <class SetterType>
 			void register_aux(lua_State* L, object const& context, object const& get_, SetterType const&, bool default_scope) const
 			{
-				context[name] = property(get_, make_set(L, set, default_scope, std::is_member_object_pointer<Set>()));
+				object const set_ = make_set(L, set, default_scope, std::is_member_object_pointer<Set>());
+				context[name] = class_property(L, get_, &set_);
 			}
 
 			// if no setter was given
-			void register_aux(lua_State*, object const& context, object const& get_, null_type, bool) const
+			void register_aux(lua_State* L, object const& context, object const& get_, null_type, bool) const
 			{
-				context[name] = property(get_);
+				context[name] = class_property(L, get_, nullptr);
 			}
 
 			// register entry

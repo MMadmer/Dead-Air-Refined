@@ -50,8 +50,9 @@ namespace luabind {
 			template<typename StackIndexList>
 			static void postcall(lua_State* L, int results, StackIndexList)
 			{
+				// The result replaced is the top of the stack, wherever the arguments end.
 				lua_pushvalue(L, (meta::get<StackIndexList, N>::value));
-				lua_replace(L, (meta::get<StackIndexList, 0>::value + results));
+				lua_replace(L, -2);
 			}
 
 			template<class T, class Direction>
