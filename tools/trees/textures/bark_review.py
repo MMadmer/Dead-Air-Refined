@@ -72,6 +72,11 @@ PHOTOS = {
 }
 
 
+def laid(t):
+    """The tile's side (m) as the game lays it: its photographed size times its `laid` (bark_table.py)."""
+    return t['metres'] * t.get('laid', 1.0)
+
+
 def textures_of(sp):
     base = upper = None
     for t in T.TEXTURES:
@@ -121,7 +126,8 @@ def render(only, jobs, diam=None):
             for light in ('sun', 'overcast'):
                 renders.append(dict(out=os.path.join(out, '%s_%s_%s.png' % (sp, tag, light)).replace('\\', '/'),
                                     basecolor=master(t['name'], ''), rma=master(t['name'], '_rma'),
-                                    metres=t['metres'], diameter=d, depth_mm=m.get('range_mm', 5.0), light=light))
+                                    metres=laid(t), diameter=d, depth_mm=m.get('range_mm', 5.0) * t.get('laid', 1.0),
+                                    light=light))
     procs = []
     for k in range(jobs):
         part = renders[k::jobs]
@@ -240,7 +246,7 @@ def sheets(only):
             continue
         panels, labels = [], []
         panels.append(tile2x2(base['name'], H))
-        labels.append('%s 2x2 (%.2f m tiles)' % (base['name'], base['metres']))
+        labels.append('%s 2x2 (%.2f m tiles)' % (base['name'], laid(base)))
         panels.append(lit_flat(base['name'], H))
         labels.append('normal map, grazing light')
         for light in ('sun', 'overcast'):
@@ -260,7 +266,7 @@ def sheets(only):
             labels.append('4 cm (%s), %s' % (upper['name'], 'low sun' if light == 'sun' else 'overcast'))
         if upper is not base:
             panels.append(tile2x2(upper['name'], H))
-            labels.append('%s 2x2 (%.2f m tiles)' % (upper['name'], upper['metres']))
+            labels.append('%s 2x2 (%.2f m tiles)' % (upper['name'], laid(upper)))
         W = len(panels) * (H + 6)
         sheet = Image.new('RGB', (W, H + 84), (24, 24, 24))
         dr = ImageDraw.Draw(sheet)

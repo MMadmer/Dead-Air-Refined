@@ -42,8 +42,8 @@ BLADE_FILL = 0.67
 LEVEL_R = (0.04, 0.012)
 # A branch whose last radius is this (m) or more ends in a rounded end, not an open tube.
 NUB_R = 0.0035
-# How far (m) from a twig's origin its stem is measured, and the thickest stem (m, a radius) a twig is given.
-FOOT, STEM_R = 0.015, 0.006
+# The thickest stem (m, a radius) a twig is given.
+STEM_R = 0.006
 # The wood's sample spacing (m) for finding a twig's branch.
 SAMPLE = 0.02
 # A twig's wood is sliced by the distance along its surface from its foot every SKEL_STEP (m); a side shoot shorter
@@ -126,9 +126,11 @@ def wood_lines(v, parts):
         loc = {j: i for i, j in enumerate(ids)}
         q = v[ids]
         e = np.array([(loc[t[0][x]], loc[t[0][(x + 1) % 3]]) for t in ts for x in range(3)])
-        w = np.linalg.norm(q[e[:, 0]] - q[e[:, 1]], axis=1) + 1e-9
-        g = coo_matrix((np.concatenate([w, w]), (np.concatenate([e[:, 0], e[:, 1]]), np.concatenate([e[:, 1], e[:, 0]]))),
-                       shape=(len(q), len(q))).tocsr()
+        # (Each edge once: a matrix sums repeated entries, and an edge two triangles share came out twice as long.)
+        eu = np.unique(np.sort(e, axis=1), axis=0)
+        w = np.linalg.norm(q[eu[:, 0]] - q[eu[:, 1]], axis=1) + 1e-9
+        ij = (np.concatenate([eu[:, 0], eu[:, 1]]), np.concatenate([eu[:, 1], eu[:, 0]]))
+        g = coo_matrix((np.concatenate([w, w]), ij), shape=(len(q), len(q))).tocsr()
         # (The foot is the ring of the part's end, so its slices are rings round the tube, not bands across it.)
         roots = np.nonzero(gk <= gk.min() + 0.004)[0]
         dist = dijkstra(g, indices=roots, min_only=True)
@@ -190,6 +192,11 @@ def wood_lines(v, parts):
                     par = int(np.searchsorted(offs, j, side='right') - 1)
                     pts = np.vstack([near.data[j], pts])
                     rr = np.concatenate([[rr[0]], rr])
+                elif len(pts) < 2:
+                    # (A twig's first part within one slice - a stub of wood shorter than a step: from its foot to its
+                    # farthest point, or the twig would have no line for its leaves.)
+                    pts = np.vstack([pts, q[int(np.argmax(dist))]])
+                    rr = np.concatenate([rr, rr])
             else:
                 if frm not in node_line:
                     continue

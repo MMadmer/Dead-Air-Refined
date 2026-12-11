@@ -16,6 +16,7 @@ import concurrent.futures
 import json
 import os
 import subprocess
+import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -90,6 +91,9 @@ def main():
 
     failed = []
     t0 = time.time()
+    if todo:
+        # The shade library built once, before the processes that load it start.
+        subprocess.run([sys.executable, '-I', os.path.join(HERE, 'grove_accel.py')], check=True)
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         for fut in concurrent.futures.as_completed([pool.submit(grow, t) for t in todo]):
             try:

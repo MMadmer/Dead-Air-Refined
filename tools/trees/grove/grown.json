@@ -79,7 +79,7 @@
    },
    {
     "name": "ace_pse_s2",
-    "height": 3.74,
+    "height": 3.73,
     "leaves": 945,
     "axes": 120
    },
@@ -263,7 +263,7 @@
   "car_bet": [
    {
     "name": "car_bet_m1",
-    "height": 15.64,
+    "height": 15.63,
     "leaves": 36334,
     "axes": 4599
    },
@@ -275,13 +275,13 @@
    },
    {
     "name": "car_bet_s2",
-    "height": 4.72,
+    "height": 4.71,
     "leaves": 5736,
     "axes": 685
    },
    {
     "name": "car_bet_t1",
-    "height": 20.13,
+    "height": 20.12,
     "leaves": 65962,
     "axes": 11551
    },
@@ -301,7 +301,7 @@
    },
    {
     "name": "fra_exc_s1",
-    "height": 4.86,
+    "height": 4.85,
     "leaves": 718,
     "axes": 43
    },
@@ -319,7 +319,7 @@
    },
    {
     "name": "fra_exc_y1",
-    "height": 7.91,
+    "height": 7.9,
     "leaves": 3671,
     "axes": 228
    }
@@ -391,7 +391,7 @@
    },
    {
     "name": "mal_dom_y1",
-    "height": 4.82,
+    "height": 4.81,
     "leaves": 13918,
     "axes": 852
    }
@@ -461,7 +461,7 @@
    },
    {
     "name": "pin_syl_s1",
-    "height": 4.38,
+    "height": 4.37,
     "leaves": 2224,
     "axes": 422
    },
@@ -473,7 +473,7 @@
    },
    {
     "name": "pin_syl_t1",
-    "height": 28.53,
+    "height": 28.52,
     "leaves": 98848,
     "axes": 8301
    },
@@ -485,7 +485,7 @@
    },
    {
     "name": "pin_syl_y1",
-    "height": 7.45,
+    "height": 7.44,
     "leaves": 9148,
     "axes": 1612
    },
@@ -557,13 +557,13 @@
    },
    {
     "name": "pop_nig_s1",
-    "height": 4.29,
+    "height": 4.28,
     "leaves": 13696,
     "axes": 499
    },
    {
     "name": "pop_nig_s2",
-    "height": 4.63,
+    "height": 4.62,
     "leaves": 14912,
     "axes": 472
    },
@@ -633,13 +633,13 @@
   "pru_dom": [
    {
     "name": "pru_dom_m1",
-    "height": 7.95,
+    "height": 7.94,
     "leaves": 26959,
     "axes": 4120
    },
    {
     "name": "pru_dom_t1",
-    "height": 11.42,
+    "height": 11.41,
     "leaves": 32867,
     "axes": 6543
    },
@@ -659,7 +659,7 @@
    },
    {
     "name": "pyr_com_t1",
-    "height": 18.59,
+    "height": 18.58,
     "leaves": 64204,
     "axes": 15230
    },
@@ -767,7 +767,7 @@
    },
    {
     "name": "rob_pse_y1",
-    "height": 7.35,
+    "height": 7.34,
     "leaves": 21912,
     "axes": 2454
    }
@@ -819,7 +819,7 @@
    },
    {
     "name": "sal_fra_s2",
-    "height": 3.87,
+    "height": 3.86,
     "leaves": 1392,
     "axes": 139
    },
@@ -909,7 +909,7 @@
    },
    {
     "name": "til_cor_t1",
-    "height": 24.74,
+    "height": 24.73,
     "leaves": 86128,
     "axes": 13817
    },

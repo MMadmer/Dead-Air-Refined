@@ -294,8 +294,9 @@ struct GrownWood
 };
 // Parses a .dtgr file's bytes; false (why: the reason) for a malformed one.
 bool read_grown(const void* data, size_t bytes, GrownWood& out, const char** why = nullptr);
-// The grown tree fitted to a stock model it replaces: scaled about its root, then each height's slice moved across so
-// the trunk follows the stock trunk's centre line (trunk: its points from the root up, n of them; none: upright).
+// The grown tree fitted to a stock model it replaces: scaled about its root, then the trunk's slices moved across so it
+// follows the stock trunk's centre line (trunk: its points from the root up, n of them; none: upright), every other
+// axis and its leaves moved whole by the shift where its limb leaves the trunk.
 void fit_grown(GrownWood& wood, float scale, const V3* trunk, uint32_t n);
 // The grown tree as a template: its wood and leaves as the file has them, its species' flowers, fruit, catkins and cones
 // on its leafy shoots, then the light inside its crown (a grid of its leaves), the seasonal order, the mechanics, the

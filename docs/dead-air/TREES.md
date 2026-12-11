@@ -61,10 +61,12 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
   without a grown model leaves its trees stock (the log's `trees left stock`).
 - **The model**: the species' `models` (the `.dtgr` files of its section) nearest the kind's stock height (`h=`, by the
   logarithm of the ratio; of models within 0.08 of the nearest - two seeds of one size - the kind's own pick by its
-  key), scaled to that height within 0.6 .. 1.4 (`kFitScale`). Then `fit_grown` moves each height's slice of the tree
-  across so its trunk follows the stock trunk's centre line (`[tree_trunks]`: each kind's stock trunk as points and
-  radii from the root up, read from the stock models): a leaning, crooked or forked stock trunk is followed by the
-  grown one, and over the stock line's top every slice moves as that top does.
+  key), scaled to that height within 0.6 .. 1.4 (`kFitScale`). Then `fit_grown` moves the trunk's slices across so it
+  follows the stock trunk's centre line (`[tree_trunks]`: each kind's stock trunk as points and radii from the root
+  up, read from the stock models; over the line's top a slice moves as that top does): a leaning, crooked or forked
+  stock trunk is followed by the grown one. Every other axis moves whole with its leaves, by the shift where its limb
+  leaves the trunk (inherited from its parent): moved slice by slice, a limb leaving the trunk low and climbing past a
+  bend of the stock line was bent with it.
 - **Placement**: the stock FLOD's first part's transform as it is, the element sizes scaled by the cube root of its
   determinant; a model under `min_scale` of its size stays stock.
 - **Out of every pass at no cost per frame.** While the trees stand (`r__trees 1`) a replaced tree's FLOD leaves its
@@ -164,7 +166,8 @@ parent's, stays; a branch that bends down under the line is cut back), so no lim
 ground. `grow.py` grows the variants on every core: a Blender process each, the tallest first, a variant whose raw
 export is newer than its recipe left as it is (`--force`, `--only`, `--variants`, `--previews` for the views of
 `render_views.py`); inside each process `grove_accel.py` replaces The Grove's light pass - the shade of every branch
-tip under the crown, a ray cast per tip against every tree's twigs and branches, in Python - with
+tip under the crown, `shade_samples` rays a tip against the twigs' leaf areas, the surrounding trees' ring and the
+environment object, in Python - with
 `accel/grove_accel.cpp` (a BVH over the same triangles, any-hit rays on a thread per core; built by
 `accel/build_accel.ps1` when missing or older than its source) and its deep copies of branches with slot copies: the
 same tree in a third less time. `grove_convert.py` writes the `.dtgr` of each (the polylines simplified, the levels by
@@ -291,8 +294,8 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   marks their tails). The tree's own choice drew a near crown's far side at its near side's detail: the two trees at
   the user's fork took 3 ms of the GPU's frame, 0.2 ms after. `r__trees_cut 0` (QA) draws the CPU's cut alone. The
   clusters and the blobs go through it too (`ccMass`: one draw, the thinned set's runs - `thinned_runs` - as candidates).
-  Its room (`da_veg_internal.h`): 131072 candidate chunks and 2^24 element words a frame, the view's and the cascades'
-  together; what finds no room is drawn as the CPU cut it, every element of its chunk - the grown crowns overflowed a
+  Its room (`da_veg_internal.h`): 131072 candidate chunks and 2^24 element words a frame, the view's three phases
+  together (the near trees, the far trees, the shrubs; the cascades draw without the cut); what finds no room is drawn as the CPU cut it, every element of its chunk - the grown crowns overflowed a
   quarter of that room by 6.8 million elements a frame and took 9 ms of the GPU's frame more.
 - **The shrubs' phase** (1.6.3): the cut's third phase is the shrubs' view (SHRUBS.md, "The GPU cut"), after both of
   the trees' phases, against the pyramid with every tree drawn in.
