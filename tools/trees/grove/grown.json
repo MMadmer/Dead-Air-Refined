@@ -231,33 +231,33 @@
   "bet_pub": [
    {
     "name": "bet_pub_m1",
-    "height": 12.86,
-    "leaves": 26422,
-    "axes": 910
+    "height": 12.58,
+    "leaves": 461,
+    "axes": 916
    },
    {
     "name": "bet_pub_s1",
-    "height": 4.24,
-    "leaves": 8958,
-    "axes": 272
+    "height": 3.95,
+    "leaves": 158,
+    "axes": 278
    },
    {
     "name": "bet_pub_s2",
-    "height": 4.24,
-    "leaves": 9034,
-    "axes": 246
+    "height": 3.95,
+    "leaves": 159,
+    "axes": 252
    },
    {
     "name": "bet_pub_t1",
-    "height": 19.54,
-    "leaves": 53700,
-    "axes": 1939
+    "height": 19.25,
+    "leaves": 1588,
+    "axes": 1579
    },
    {
     "name": "bet_pub_y1",
-    "height": 7.35,
-    "leaves": 14966,
-    "axes": 478
+    "height": 7.06,
+    "leaves": 395,
+    "axes": 484
    }
   ],
   "car_bet": [
@@ -449,51 +449,51 @@
   "pin_syl": [
    {
     "name": "pin_syl_m1",
-    "height": 15.35,
-    "leaves": 52756,
-    "axes": 12540
+    "height": 15.07,
+    "leaves": 7500,
+    "axes": 516
    },
    {
     "name": "pin_syl_m2",
-    "height": 15.37,
-    "leaves": 52800,
-    "axes": 7928
+    "height": 15.09,
+    "leaves": 7500,
+    "axes": 526
    },
    {
     "name": "pin_syl_s1",
-    "height": 4.37,
-    "leaves": 2224,
+    "height": 4.09,
+    "leaves": 223,
     "axes": 422
    },
    {
     "name": "pin_syl_s2",
-    "height": 4.32,
-    "leaves": 1820,
+    "height": 4.04,
+    "leaves": 183,
     "axes": 332
    },
    {
     "name": "pin_syl_t1",
-    "height": 28.47,
-    "leaves": 98656,
-    "axes": 11395
+    "height": 28.19,
+    "leaves": 7500,
+    "axes": 520
    },
    {
     "name": "pin_syl_t2",
     "height": 28.26,
-    "leaves": 98892,
-    "axes": 23016
+    "leaves": 7500,
+    "axes": 463
    },
    {
     "name": "pin_syl_y1",
-    "height": 7.44,
-    "leaves": 9148,
-    "axes": 1612
+    "height": 7.16,
+    "leaves": 919,
+    "axes": 1527
    },
    {
     "name": "pin_syl_y2",
-    "height": 7.29,
-    "leaves": 6916,
-    "axes": 1261
+    "height": 7.01,
+    "leaves": 694,
+    "axes": 1267
    }
   ],
   "pop_alb": [
@@ -743,33 +743,33 @@
   "rob_pse": [
    {
     "name": "rob_pse_m1",
-    "height": 12.63,
-    "leaves": 21975,
-    "axes": 1776
+    "height": 12.52,
+    "leaves": 2000,
+    "axes": 373
    },
    {
     "name": "rob_pse_s1",
-    "height": 3.77,
-    "leaves": 611,
+    "height": 3.64,
+    "leaves": 108,
     "axes": 57
    },
    {
     "name": "rob_pse_s2",
-    "height": 4.07,
-    "leaves": 681,
+    "height": 3.93,
+    "leaves": 169,
     "axes": 101
    },
    {
     "name": "rob_pse_t1",
-    "height": 19.88,
-    "leaves": 43482,
-    "axes": 3020
+    "height": 19.78,
+    "leaves": 4037,
+    "axes": 346
    },
    {
     "name": "rob_pse_y1",
-    "height": 7.34,
-    "leaves": 21912,
-    "axes": 2454
+    "height": 7.24,
+    "leaves": 2015,
+    "axes": 333
    }
   ],
   "sal_alb": [

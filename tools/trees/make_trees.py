@@ -1802,10 +1802,12 @@ def kind_lines():
 # ======================================================================================================
 # The file
 # ======================================================================================================
-# (The architecture keys a grown tree reads: da_shrub_gen.cpp generate_grown and the drawing's profile.)
+# (The architecture keys a grown tree reads: da_shrub_gen.cpp generate_grown - its branch cards' blooms reckon the
+# leaves or tufts a card stands for by the leaf's size, the node spacing and the shoot's length - and the drawing's
+# profile.)
 ARCH_ORDER = ['envelope', 'env_base']
-LEAF_ORDER = ['leaf_kind', 'spray_len', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle', 'leaf_droop', 'leaf_len',
-              'leaflets', 'leaflet_angle', 'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'fruit_size',
+LEAF_ORDER = ['leaf_kind', 'shoot_len', 'leaf_spacing', 'spray_len', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle',
+              'leaf_droop', 'leaf_len', 'leaf_wid', 'needle_len', 'leaflets', 'leaflet_angle', 'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'fruit_size',
               'catkin_share', 'catkin_len', 'catkin_droop']
 DRAW_ORDER = ['leaf_outline', 'leaflet_ratio', 'translucency', 'gloss', 'flutter', 'fold', 'underside', 'jitter',
               'bloom_shape', 'petals', 'fruit_shape', 'fruits', 'catkin_shape', 'bark', 'needle_density', 'evergreen',
@@ -1854,6 +1856,13 @@ def species_section(n, sid):
             a['leaf_kind'] = 'simple'
             for k in ('leaflets', 'rachis', 'leaflet_angle', 'spray_len'):
                 a.pop(k, None)
+        # Its leaf is the one its grown leaves are drawn with (grown.json: a compound species' whole leaves or its
+        # leaflets): the branch cards reckon their leaves, and with them their blooms, by its size.
+        grown_leaf = GROWN_LEAVES.get(s.get('base', sid), {})
+        if a.get('leaf_kind') != 'needles' and grown_leaf.get('length') and grown_leaf.get('aspect'):
+            length = float(grown_leaf['length'])
+            a['leaf_len'] = [round(0.85 * length, 4), round(1.15 * length, 4)]
+            a['leaf_wid'] = [round(0.85 * length / grown_leaf['aspect'], 4), round(1.15 * length / grown_leaf['aspect'], 4)]
     # A living stock tree stays alive: the levels' own dead models carry the Zone's standing dead wood (a random share
     # turned a landmark tree the player knows into a grey snag). The species' research share stays in its entry.
     lines.append('dead = 0')

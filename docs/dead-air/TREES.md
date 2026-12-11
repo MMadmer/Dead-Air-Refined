@@ -199,7 +199,10 @@ is dense, each on its twig's foot (within half its length of the kept wood) towa
 `leaf_cards` (the share of a card's element its leaves cover), and the engine draws each of these leaves as one quad of
 the card layer at every tier, turned to the eye about its stem like a far spray's card (`da_trees.cpp` `leaf_draws`;
 its tiers by the card's size); its flowers, fruit and catkins are scattered over the cards at the rates of the leaves
-and shoots each stands for (`da_shrub_gen.cpp` `card_blooms`).
+and shoots each stands for (`da_shrub_gen.cpp` `card_blooms`), reckoned by the leaf the species writes (`leaf_len`,
+`leaf_wid`: its grown leaves' size from `grown.json`; a conifer's `needle_len` and `leaf_spacing`, a tuft under a square
+centimetre taken as one) and the shoot (`shoot_len`). A template bears 100000 of them at most: over that they thin alike
+over every card.
 `build_grown.py` converts every species' variants into the asset source's
 `gamedata/meshes/da/trees` (a variant whose conversion - the converter, its settings, the raw export's stamp - is the
 one its file was made by left as it is, `<variant>_dtgr.stamp`; a file without one is converted again) and lists them in `grown.json` (with each species' leaf layers and size), which

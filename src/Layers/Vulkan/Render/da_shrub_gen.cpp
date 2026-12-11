@@ -38,6 +38,8 @@ constexpr float kPi = 3.14159265f;
 constexpr float kDeg = kPi / 180.f;
 // An ovate blade fills about two thirds of its length x width.
 constexpr float kBladeFill = 0.67f;
+// The most blooms a grown tree's branch cards bear (flowers, fruit, cones and catkins together).
+constexpr double kCardBlooms = 100000.0;
 const V3 kUp{0.f, 1.f, 0.f};
 
 // PCG32 (O'Neill 2014): small, fast, the same stream on every platform.
@@ -634,17 +636,29 @@ struct Builder
     void card_blooms(float size, float per)
     {
         const bool needles = A.leaf_kind == lkNeedles;
-        const float leaf_a = needles ? A.leaf_spacing * 2.f * A.needle_len * kBladeFill
-                                     : 0.25f * (A.leaf_len[0] + A.leaf_len[1]) * (A.leaf_wid[0] + A.leaf_wid[1]) * kBladeFill;
+        // (A leaf or a tuft under a square centimetre is a species without its sizes: a card would stand for a million
+        // of them, each with its share of blooms.)
+        const float leaf_a = std::max(needles ? A.leaf_spacing * 2.f * A.needle_len * kBladeFill
+                                              : 0.25f * (A.leaf_len[0] + A.leaf_len[1]) * (A.leaf_wid[0] + A.leaf_wid[1]) * kBladeFill,
+            1e-4f);
         const float shoot_leaves = std::max(A.shoot_len / std::max(A.leaf_spacing, 0.005f) * (needles ? 1.f : per), 1.f);
         const bool flowers = size > 0.f && A.bloom_share > 0.f, catkins = A.catkin_len > 0.f && A.catkin_share > 0.f;
         if (!flowers && !catkins)
             return;
+        // The flowers and the catkins a card of this leaf area bears.
+        const float flower_rate = !flowers ? 0.f : (A.bloom_place == bpAxil ? A.bloom_share / per : A.bloom_share / shoot_leaves) / leaf_a;
+        const float catkin_rate = catkins ? 0.55f * A.catkin_share / per / leaf_a : 0.f;
+        // (Over kCardBlooms a template's blooms thin alike over every card: a species whose sizes or rates are off must
+        // not fill the memory.)
+        double total = 0.0;
+        for (const Leaf& f : T.leaves)
+            total += double(f.area) * (flower_rate + catkin_rate);
+        const float thin = total > kCardBlooms ? float(kCardBlooms / total) : 1.f;
         const size_t n = T.leaves.size();
         for (size_t i = 0; i < n; ++i)
         {
             const Leaf f = T.leaves[i];
-            const float leaves = f.area / std::max(leaf_a, 1e-6f);
+            const float area = f.area * thin;
             const auto scatter = [&](float expect, float u0, float u1, float sz, BloomKind kind, float droop) {
                 for (int k = int(expect + rng.u01()); k > 0; --k)
                 {
@@ -653,13 +667,11 @@ struct Builder
                         f.axis, f.s, kind, droop);
                 }
             };
-            if (flowers && A.bloom_place == bpAxil)
-                scatter(leaves * A.bloom_share / per, 0.1f, 1.f, size, bkFlower, A.bloom_droop);
-            else if (flowers)
-                scatter(leaves / shoot_leaves * A.bloom_share, A.bloom_place == bpTip ? 0.6f : 0.1f,
-                    A.bloom_place == bpTip ? 1.f : 0.5f, size, bkFlower, A.bloom_droop);
+            if (flowers)
+                scatter(area * flower_rate, A.bloom_place == bpTip ? 0.6f : 0.1f, A.bloom_place == bpOldWood ? 0.5f : 1.f, size,
+                    bkFlower, A.bloom_droop);
             if (catkins)
-                scatter(0.55f * leaves * A.catkin_share / per, 0.45f, 1.f, A.catkin_len, bkCatkin, A.catkin_droop * 0.85f);
+                scatter(area * catkin_rate, 0.45f, 1.f, A.catkin_len, bkCatkin, A.catkin_droop * 0.85f);
         }
     }
 
@@ -1930,20 +1942,6 @@ void generate(const Arch& arch, float h, float w, uint32_t seed, Template& out)
     b.clusters();
     b.blobs();
 }
-
-namespace
-{
-// A species' mean leaf element (m2: a leaf, a compound leaf, a spray, a needle tuft).
-float leaf_element(const Arch& arch)
-{
-    const float leaf = std::max(0.25f * (arch.leaf_len[0] + arch.leaf_len[1]) * (arch.leaf_wid[0] + arch.leaf_wid[1]) * kBladeFill, 1e-5f);
-    if (arch.leaf_kind == lkCompound || arch.leaf_kind == lkSpray)
-        return leaf * std::max(std::round(arch.leaflets), 1.f);
-    if (arch.leaf_kind == lkNeedles)
-        return std::max(arch.leaf_spacing, 0.02f) * arch.needle_len;
-    return leaf;
-}
-} // namespace
 
 bool read_grown(const void* data, size_t bytes, GrownWood& out, const char** why)
 {
