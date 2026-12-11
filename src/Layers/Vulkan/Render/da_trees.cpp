@@ -1574,8 +1574,9 @@ public:
         // (A record carries its template's first aux slot in 24 bits.)
         if (aux.size() / 8 >= (1u << 24))
             return false;
-        if (!make_buffer(elems_b, u32(elems.size() * 4), elems.data()) || !make_buffer(axes_b, u32(axes.size() * 4), axes.data()) ||
-            !make_buffer(aux_b, u32(std::max<size_t>(aux.size(), 8) * 4), aux.empty() ? nullptr : aux.data()))
+        if (!make_buffer(elems_b, u32(elems.size() * 4), elems.data(), false, true, 0, "trees elements") ||
+            !make_buffer(axes_b, u32(axes.size() * 4), axes.data(), false, true, 0, "trees axes") ||
+            !make_buffer(aux_b, u32(std::max<size_t>(aux.size(), 8) * 4), aux.empty() ? nullptr : aux.data(), false, true, 0, "trees junctions"))
             return false;
         Msg("* [trees] %u templates (%u from the disk cache), %u KB of elements, %u KB of axes, %u KB of junctions",
             u32(templates.size()), cached, u32(elems.size() * 4) >> 10, u32(axes.size() * 4) >> 10, u32(aux.size() * 4) >> 10);

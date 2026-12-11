@@ -43,7 +43,10 @@ constexpr u32 kRowBytes = sizeof(CDetailManager::InstanceRows);
 constexpr u32 kUnitRows = 8;       // allocation unit of the pool
 constexpr u32 kGroupRows = 32;     // list entries per amplification group (GRASS_AS_THREADS)
 constexpr u32 kMaxOrder = 12;      // a block of up to 4096 units (32768 rows)
-constexpr u32 kRingSlots = 4;      // more than the layer's frames in flight
+// The CPU writes a frame's slot while the copies of earlier frames may not have run yet: the layer keeps three
+// frames in flight, its writer replays up to a frame behind the game and the calculation runs ahead of the writer. Four
+// slots let a moving camera's rows overwrite a slot the GPU was still to copy (grass blinking in and out on the move).
+constexpr u32 kRingSlots = 8;
 constexpr u32 kRingSlotBytes = 8u << 20;
 constexpr u32 kMaxGroups = 65535;  // DispatchMesh, per dimension
 constexpr u32 kMaxPlanes = 12;     // grass_planes (FRUSTUM_MAXPLANES)

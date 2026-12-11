@@ -32,10 +32,16 @@ Texture2D s_proj7 : register(t25);
 Texture2D s_proj8 : register(t26);
 Texture2D s_proj9 : register(t27);
 Texture2D s_proj10 : register(t28);
+#ifdef GRIZZLY_VULKAN
+// The ray traced lamps' visibility, two bits a lamp: the count of its rays that reached the pixel (da_rt_lamps_pass).
+Texture2D<uint2> s_rt_lamps : register(t29);
+#else
 // The ray traced lamps' visibility, four lamps a slice (da_rt_lamps_pass).
 Texture2DArray<float4> s_rt_lamps : register(t29);
+#endif
 
-uniform float4 da_lv_axes[3];	// the world's x, y and z in view space: the cube faces of the point lamps
+// The world's x, y and z in view space: the cube faces of the point lamps (Vulkan: [0].w the share of one traced ray).
+uniform float4 da_lv_axes[3];
 
 float4 da_lv_projector(uint slot, float2 uv, float2 dx, float2 dy)
 {
@@ -58,7 +64,12 @@ float4 da_lv_projector(uint slot, float2 uv, float2 dx, float2 dy)
 // A ray traced lamp's visibility at the pixel.
 float da_lv_rt_shadow(uint slot, float2 pos)
 {
+#ifdef GRIZZLY_VULKAN
+	const uint2 w = s_rt_lamps.Load(int3(pos, 0));
+	return float(((slot < 16u ? w.x : w.y) >> ((slot & 15u) * 2u)) & 3u) * da_lv_axes[0].w;
+#else
 	return s_rt_lamps.Load(int4(pos, slot >> 2, 0))[slot & 3u];
+#endif
 }
 
 // The cube face (0..5: +x, -x, +y, -y, +z, -z) a view-space vector from a point lamp falls in.

@@ -106,7 +106,9 @@ VkShaderStageFlagBits VkStageOf(Stage stage, bool mesh);
 constexpr u64 kEmergencyFrameBytes = 512ull << 20; // frame memory without a Present before a frame is forced
 constexpr u64 kUploadPageSize = 8ull << 20;      // per-context linear pages (constants, dynamic data, staging)
 constexpr u64 kInitUploadPageSize = 32ull << 20; // creation-time data
-constexpr u64 kBlockSize = 256ull << 20;         // device memory blocks of the suballocator
+// Device memory blocks of the suballocator. The last block of each kind is partly empty and a level's textures leave holes
+// as they come and go: at 256 MB blocks that was half a gigabyte of an 8 GB card that held nothing (the census, 1440p).
+constexpr u64 kBlockSize = 64ull << 20;
 constexpr u64 kSmallHeapBlockSize = 32ull << 20; // blocks on heaps under 4 GB (the 256 MB BAR)
 constexpr u64 kDedicatedThreshold = 64ull << 20; // bigger images get their own allocation
 
@@ -254,6 +256,8 @@ public:
         Allocation& out);
     void Free(const Allocation& allocation); // call through DeferredReleaser when the GPU may still use it
     u64 BytesInUse(u32 heap) const;
+    // Video memory in blocks (their size and what is suballocated in them) and in allocations of their own.
+    void Census(u64& blocks, u64& used, u64& own) const;
     bool IsCoherent(u32 type) const { return type < m_props.memoryTypeCount && (m_props.memoryTypes[type].propertyFlags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT); }
     bool hostVisibleDevice = false; // the Upload class lives in video memory
 
@@ -733,6 +737,10 @@ public:
     VkDeviceSize BufferBase(bool ahead) const { return Versioned() ? Version(ahead).alloc.offset : bufferOffset; }
 
     u64 id = 0; // unique, never reused (keys descriptor caches)
+    // The video memory census (LogMemoryCensus): the engine's name of the resource and whether the device counts it.
+    char censusName[48]{};
+    const void* creator = nullptr; // the engine's code that created it, for a resource without a name
+    bool counted = false;
     virtual ~Resource();
     static Resource* From(gvk::Resource* resource);
 };
@@ -1951,6 +1959,12 @@ public:
 
     // Debug names (VK_EXT_debug_utils, only with -vkdebug).
     void Name(VkObjectType type, u64 handle, const char* name);
+
+    // Every resource with video memory of its own, for the census of what holds the memory (vk_native.cpp).
+    std::mutex censusLock;
+    std::unordered_set<Resource*> census;
+    void Counted(Resource& r);
+    void Uncounted(Resource& r);
 
 private:
     std::atomic<ULONG> m_refs{1};

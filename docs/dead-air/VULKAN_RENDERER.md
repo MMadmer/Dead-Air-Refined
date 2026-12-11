@@ -105,7 +105,8 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 - **Queries.** Occlusion and timestamp results are read as soon as the GPU wrote them (availability),
   not when their submission ends; an event query completes with its own submission.
 - **Memory.** Own allocator with dedicated allocations for render targets; dynamic data in resizable
-  BAR memory where available (`-vk_no_rebar`).
+  BAR memory where available (`-vk_no_rebar`). Blocks of 64 MB, a request placed in the smallest free range that
+  holds it (best fit: the large ranges stay whole for the large resources); what holds the memory is section 13.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, mesh shaders, variable rate shading,
   the UAV overlap hint, persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
@@ -167,6 +168,7 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 | `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_ms`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
 | `-vsync_strict` | every vsync'd present waits for the previous one (all APIs; for pacing comparisons) |
 | `r__gpu_capture` | a RenderDoc frame capture on any API |
+| `r__vram_census` | the video memory by kind and by creator, the largest resources, and the textures loaded for drawing that no pass drew (section 13) |
 
 ## 7. Frame generation
 
@@ -353,3 +355,35 @@ stock picture did not have: what a material is fits the G-buffer as it was.
 - QA: `r__spec_ggx 4` draws a set's metalness (red) and its pixels (green), and the hue share of the stock
   metals (red); `tools/qa/water/pbr_check.lua` shoots an AK-74 in the hands lit, in that view and with the stock
   metals' hue off.
+
+## 13. Video memory (1.7.0)
+
+The Ultra preset with every traced effect fits an 8 GB card at 2560x1440 on the largest levels: the budget Vulkan grants
+the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desktop's and the other programs'.
+
+- **The census** (`r__vram_census`, `gvk::LogMemoryCensus`; also written by itself when the traced scene is refused for
+  memory): the budget and the process's use, the allocator's blocks against what is placed in them, every resource
+  by kind and by the code that made it (the creator's address, which `sym.py` of the debug tools turns into a line), the
+  largest ones by their debug names, and the textures: those loaded for drawing, those no pass bound for the last ten
+  seconds and, by folder, those no pass bound since they were loaded (`CResourceManager::LogTextureUse`, the frame
+  `CTexture::Apply` and the traced scene stamp). `tools/qa/water/vram_census.lua` writes it on the stand.
+- **What it costs** (Cordon, Ultra, every traced effect, 2560x1440, before this section's changes): 5.7 GB of
+  resources - 2.7 GB of textures, 1.8 GB of render targets, 1.2 GB of buffers, of which the grown trees and the shrubs
+  are 0.7 GB (elements, axes, bends, the cut's lists) and their texture arrays some 0.3 GB.
+- **Every texture a level names is uploaded while it loads**, on purpose: a texture first met while playing would be
+  read from the disk in the middle of a frame. Some 0.65 GB of them are never drawn in a given place - the weapons and
+  items a level holds in stashes and on its people, the PDA's level maps, the stock trees the grown trees replace
+  (their stand-ins in the traced scene read those). That is the price of no hitch when they appear.
+- **What does not need its memory gives it back or never takes it**:
+  - the traced lamps' visibility is two bits a lamp in one texel (dxr.md 3.12): 30 MB at 2560x1440 instead of 120;
+  - the screen-space reflections' targets go after 60 frames in which the traced reflections answered, and come back
+    the frame they are wanted (some 130 MB at 1440p);
+  - SMAA's, the motion blur's and the fluid volumes' targets are made the first frame that draws them;
+  - the trees' GPU cut takes the room its lists need (TREES.md), not the 64 MB of the most a frame may ask;
+  - the blade grass's ground window is 16 bits a texel (GRASS.md: 32 MB instead of 64 at the Maximum distance);
+  - the traced scene's reserve is 256 MB, and a scene refused for memory is built once the memory is free (dxr.md).
+- **The grass's ring** (`DetailManager_MS.cpp`): the stock grass's rows are copied each frame out of a ring of eight
+  8 MB slots of system memory. Four were one frame short since the recording thread: the layer keeps three frames in
+  flight, its writer replays up to a frame behind the game and the grass's calculation runs a frame ahead, so a moving
+  camera's rows overwrote a slot the GPU was still to copy, and grass blinked in and out on the move.
+

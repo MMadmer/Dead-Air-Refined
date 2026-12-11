@@ -356,8 +356,9 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
         cmd_list.set_xform_world(Fidentity);
         cmd_list.set_xform_view(Device.mView);
         cmd_list.set_xform_project(da_jitter_project(Device.mProject));
+        // (The first axis carries the share of one traced ray of a lamp's visibility.)
         for (u32 a = 0; a < 3; ++a)
-            cmd_list.set_ca("da_lv_axes", a, axes[a].x, axes[a].y, axes[a].z, 0.f);
+            cmd_list.set_ca("da_lv_axes", a, axes[a].x, axes[a].y, axes[a].z, a ? 0.f : 1.f / float(da_rt_lamp_rays()));
     };
     // The volume passes before leave their lamp's rect.
     cmd_list.set_Scissor(nullptr);

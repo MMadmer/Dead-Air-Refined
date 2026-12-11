@@ -980,17 +980,41 @@ bool MemoryAllocator::AllocateInType(const VkMemoryRequirements& req, u32 type, 
     const VkDeviceSize alignment = (std::max)(req.alignment, VkDeviceSize(16));
 
     std::lock_guard lock(m_lock);
-    for (u32 b = 0; b < m_blocks.size(); ++b)
+    // The best fit among the blocks of the kind: the smallest free range that holds the request leaves the large ones
+    // whole for the large requests to come.
+    u32 bestBlock = ~0u;
+    size_t bestRange = 0;
+    VkDeviceSize bestSpare = ~VkDeviceSize(0);
+    for (u32 b = 0; b < m_blocks.size() && bestSpare; ++b)
     {
-        Block& block = m_blocks[b];
+        const Block& block = m_blocks[b];
         if (!block.memory || block.type != type || block.kind != kind)
             continue;
         for (size_t i = 0; i < block.free.size(); ++i)
         {
-            auto& [offset, size] = block.free[i];
+            const auto& [offset, size] = block.free[i];
             const VkDeviceSize start = AlignUp(offset, alignment);
             if (start + req.size > offset + size)
                 continue;
+            const VkDeviceSize spare = offset + size - start - req.size;
+            if (spare < bestSpare)
+            {
+                bestSpare = spare;
+                bestBlock = b;
+                bestRange = i;
+                if (!spare)
+                    break;
+            }
+        }
+    }
+    if (bestBlock != ~0u)
+    {
+        const u32 b = bestBlock;
+        Block& block = m_blocks[b];
+        {
+            const size_t i = bestRange;
+            auto& [offset, size] = block.free[i];
+            const VkDeviceSize start = AlignUp(offset, alignment);
             const VkDeviceSize end = start + req.size;
             const VkDeviceSize tail = offset + size - end;
             const VkDeviceSize head = start - offset;
@@ -1152,6 +1176,27 @@ void MemoryAllocator::Free(const Allocation& allocation)
 u64 MemoryAllocator::BytesInUse(u32 heap) const
 {
     return heap < VK_MAX_MEMORY_HEAPS ? m_heapUse[heap].load(std::memory_order_relaxed) : 0;
+}
+
+void MemoryAllocator::Census(u64& blocks, u64& used, u64& own) const
+{
+    blocks = used = 0;
+    u64 heaps = 0;
+    const auto local = [this](u32 heap) { return (m_props.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0; };
+    {
+        std::lock_guard lock(m_lock);
+        for (const Block& block : m_blocks)
+        {
+            if (block.memory && local(m_props.memoryTypes[block.type].heapIndex))
+            {
+                blocks += block.size;
+                used += block.used;
+            }
+        }
+    }
+    for (u32 heap = 0; heap < m_props.memoryHeapCount; ++heap)
+        heaps += local(heap) ? BytesInUse(heap) : 0;
+    own = heaps > blocks ? heaps - blocks : 0;
 }
 
 // ============================================================================================

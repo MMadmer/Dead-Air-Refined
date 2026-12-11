@@ -294,7 +294,9 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   marks their tails). The tree's own choice drew a near crown's far side at its near side's detail: the two trees at
   the user's fork took 3 ms of the GPU's frame, 0.2 ms after. `r__trees_cut 0` (QA) draws the CPU's cut alone. The
   clusters and the blobs go through it too (`ccMass`: one draw, the thinned set's runs - `thinned_runs` - as candidates).
-  Its room (`da_veg_internal.h`): 131072 candidate chunks and 2^24 element words a frame, the view's three phases
+  Its room (`da_veg_internal.h`): 131072 candidate chunks and up to 2^24 element words a frame (on Vulkan the
+  chunk buffer starts with 2^22 and grows to what a frame asked for and a quarter more, `cut_reserve`: the frame that
+  outgrew it draws its excess as the CPU cut it, the next has the room), the view's three phases
   together (the near trees, the far trees, the shrubs; the cascades draw without the cut); what finds no room is drawn as the CPU cut it, every element of its chunk - the grown crowns overflowed a
   quarter of that room by 6.8 million elements a frame and took 9 ms of the GPU's frame more.
 - **The shrubs' phase** (1.6.3): the cut's third phase is the shrubs' view (SHRUBS.md, "The GPU cut"), after both of

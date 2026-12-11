@@ -70,8 +70,8 @@ struct DaRtTier
     // dxr.md 3.15
     bool gi_cache; // the world cache of the traced light (the light of the light: further bounces)
 };
-// The lamps' masks (rt/rt_light_shadow.hlsl): four lamps a slice of one array (two slices at least, an array view), one
-// slot of the light volumes.
+// The lamps the rays shade (rt/rt_light_shadow.hlsl): four a mask, two bits each in one texel of two words, one slot of the
+// light volumes.
 constexpr u32 kRtLampMasks = 8, kRtLampSlots = kRtLampMasks * 4;
 // The world cache of the traced light (rt/rt_cache.hlsli): cells of 32 bytes.
 constexpr u32 kRtGiCacheCells = 1u << 19;

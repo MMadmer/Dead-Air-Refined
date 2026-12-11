@@ -215,6 +215,8 @@ void ReleaseResourceStorage(Device* device, Resource& r)
     const Allocation memory = r.memory;
     const Allocation linearMemory = r.linearMemory;
     const bool ownsImage = image != VK_NULL_HANDLE;
+    if (r.counted)
+        device->Uncounted(r);
     const VkImageView rateView = r.rateView;
     const VkImageView nativeView = r.nativeView;
     r.rateView = r.nativeView = VK_NULL_HANDLE;
@@ -350,6 +352,8 @@ HRESULT Buffer::Create(Device* device, const gvk::BufferDesc& desc, const gvk::S
         b->Release();
         return E_OUTOFMEMORY;
     }
+    if (!staging)
+        device->Counted(*b);
     if (device->caps.rayQuery)
     {
         VkBufferDeviceAddressInfo addr{VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO};
@@ -383,6 +387,7 @@ void Buffer::Destroy()
 
 void Buffer::OnDebugName(const char* name)
 {
+    strncpy_s(censusName, name, _TRUNCATE);
     if (buffer)
         m_device->Name(VK_OBJECT_TYPE_BUFFER, u64(buffer), name);
 }
@@ -511,6 +516,7 @@ HRESULT InitTexture(Device* device, Resource& r, gvk::ResourceDimension dim, u32
     if (!device->memory.Allocate(req2.memoryRequirements, MemoryClass::Device, dedicated, r.image, VK_NULL_HANDLE, r.memory) ||
         g_vk.vkBindImageMemory(device->vk, r.image, r.memory.memory, r.memory.offset) != VK_SUCCESS)
         return E_OUTOFMEMORY;
+    device->Counted(r);
     // -vkstats: the targets with what may cost them compression (mutable formats, storage, concurrent sharing).
     if (device->stats && attachment)
     {
@@ -589,6 +595,7 @@ void Texture1D::Destroy()
 
 void Texture1D::OnDebugName(const char* name)
 {
+    strncpy_s(censusName, name, _TRUNCATE);
     if (image)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
@@ -655,6 +662,7 @@ void Texture2D::Destroy()
 
 void Texture2D::OnDebugName(const char* name)
 {
+    strncpy_s(censusName, name, _TRUNCATE);
     if (image && !m_swapChainImage)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }
@@ -686,6 +694,7 @@ void Texture3D::Destroy()
 
 void Texture3D::OnDebugName(const char* name)
 {
+    strncpy_s(censusName, name, _TRUNCATE);
     if (image)
         m_device->Name(VK_OBJECT_TYPE_IMAGE, u64(image), name);
 }

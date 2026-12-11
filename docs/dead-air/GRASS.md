@@ -205,7 +205,8 @@ Per frame:
    thousands of tiles in it). Worked out over every slot of every tile each frame (a 300 m reach is some 70 000 slots)
    the walk was the calc task's heaviest work: a fifth of a core on Cordon at the Maximum distance, a quarter of that
    now, the tiles, levels and lanes the same.
-3. **Ground window** (compute): a toroidal 1024², 2048² or 4096² R32F window of 0.25 m texels around the camera
+3. **Ground window** (compute): a toroidal 1024², 2048² or 4096² R32F window (on Vulkan R16 over the span of the
+   level's blade slots, a metre past each end: `da_grass_gy`, under 2 cm a step on any level) of 0.25 m texels around the camera
    (the reach of the grass distance row; at 0.5 m texels a 27-degree slope read as a kerb and lost its grass),
    exactly the stock decompress rule - the highest up-facing non-passable surface under the slot's top,
    nothing below its base. Only the strips the window moved onto (8 m steps) are rebaked.
@@ -717,7 +718,7 @@ and from above, with the record counts.
 
 The record budgets hold a full stand (presence no longer thins it by the palette), its basal pairs and litter
 and the forbs' leaves. Memory at Extreme: 56 MB of blade records, 0.75 MB of heads, the ground window 4, 16 or
-64 MB (the last at the Maximum distance), the push field 3 MB, the slots up to 10 MB, the triangle cells a few MB.
+64 MB (the last at the Maximum distance; half of that on Vulkan), the push field 3 MB, the slots up to 10 MB, the triangle cells a few MB.
 
 Measured with the species (l01_escape meadow at A, June, DX12, DLSS Balanced at 2560x1440, RTX 3070 Laptop,
 GPU timers `grass` + `grass_gen`): Minimum and Low 0.60 + 0.54 ms, Default 0.82 + 0.63 ms, High 1.34 + 0.86 ms

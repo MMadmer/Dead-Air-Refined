@@ -150,11 +150,12 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
         CHK_DX(HW.pDevice->CreateTexture2D(&desc, NULL, &pSurface));
     }
 
+    if (pSurface)
+        pSurface->SetDebugName(cName.c_str());
 #ifdef DEBUG
     if (pSurface)
     {
         HW.stats_manager.increment_stats_rtarget(pSurface);
-        pSurface->SetDebugName(cName.c_str());
         Msg("* created RT(%s), %dx%d, format = %d samples = %d", Name, w, h, desc.Format, SampleCount);
     }
 #endif

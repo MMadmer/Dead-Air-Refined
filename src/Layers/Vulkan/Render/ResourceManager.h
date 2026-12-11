@@ -272,6 +272,9 @@ public:
     void BeginDeferredUpload();
     void DeferredUpload();
     void DeferredUnload();
+    // Writes into the log the textures loaded for drawing, those no pass bound for the last ten seconds and, by folder,
+    // those no pass bound since they were loaded.
+    void LogTextureUse() const;
     void BeginLevelTextureTracking();
     void UnloadLevelTextures();
     // The season latched other texture folders since the textures were resolved: switches the resolver

@@ -691,7 +691,8 @@ public:
             elem_area[s] = e_count[s] > 0.0 ? float(e_area[s] / e_count[s]) : 0.f;
         // (The profile rows carry them: the tables are filled again.)
         tables_dirty();
-        if (!make_buffer(elems_b, u32(elems.size() * 4), elems.data()) || !make_buffer(axes_b, u32(axes.size() * 4), axes.data()))
+        if (!make_buffer(elems_b, u32(elems.size() * 4), elems.data(), false, true, 0, "shrubs elements") ||
+            !make_buffer(axes_b, u32(axes.size() * 4), axes.data(), false, true, 0, "shrubs axes"))
             return false;
         // The template scaled to the placement's height, its width within a fifth of the template's; half of them
         // mirrored (a template's every other bush is its mirror image).

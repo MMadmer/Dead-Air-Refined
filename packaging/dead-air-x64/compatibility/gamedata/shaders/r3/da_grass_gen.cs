@@ -132,10 +132,10 @@ bool	grass_ground	(float2 xz, out float y, out float3 n)
 	// The window is 1024, 2048 or 4096 texels: the toroidal wrap is a mask (two's complement covers negatives).
 	const int2 t00 = i0 & (size - 1);
 	const int2 t11 = (i0 + 1) & (size - 1);
-	const float h00 = da_grass_ground.Load(int3(t00.x, t00.y, 0));
-	const float h10 = da_grass_ground.Load(int3(t11.x, t00.y, 0));
-	const float h01 = da_grass_ground.Load(int3(t00.x, t11.y, 0));
-	const float h11 = da_grass_ground.Load(int3(t11.x, t11.y, 0));
+	const float h00 = grass_ground_decode(da_grass_ground.Load(int3(t00.x, t00.y, 0)));
+	const float h10 = grass_ground_decode(da_grass_ground.Load(int3(t11.x, t00.y, 0)));
+	const float h01 = grass_ground_decode(da_grass_ground.Load(int3(t00.x, t11.y, 0)));
+	const float h11 = grass_ground_decode(da_grass_ground.Load(int3(t11.x, t11.y, 0)));
 	const float lo = min(min(h00, h10), min(h01, h11));
 	const float hi = max(max(h00, h10), max(h01, h11));
 	if (lo < -1e20f || hi - lo > 0.25f)

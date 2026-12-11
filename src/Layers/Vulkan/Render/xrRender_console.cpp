@@ -20,6 +20,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "Layers/Vulkan/Deferred/da_native_selftest.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
@@ -1137,6 +1138,15 @@ public:
     void Execute(pcstr args) override { m_call(args); }
     void Save(IWriter*) override {}
 };
+
+// What holds the video memory, into the log (gvk::LogMemoryCensus).
+static void da_vram_census(pcstr)
+{
+    if (HW.pDevice)
+        gvk::LogMemoryCensus(HW.pDevice);
+    if (RImplementation.Resources)
+        RImplementation.Resources->LogTextureUse();
+}
 
 class CCC_tf_Aniso : public CCC_Integer
 {
@@ -2408,6 +2418,7 @@ void xrRender_initconsole()
     // QA: the state of the blade grass and of the snow passes in the log (GRASS.md, SNOW.md).
     CMD2(CCC_DaCall, "r__grass_blades_stats", &da_grass_stats);
     CMD2(CCC_DaCallArg, "r__grass_species_pin", &da_grass_pin_species);
+    CMD2(CCC_DaCallArg, "r__vram_census", &da_vram_census);
     CMD2(CCC_DaCall, "r__snow_stats", &da_snow_stats);
     // QA: the procedural shrubs (SHRUBS.md) - the stock bushes back for an A/B, the frame's numbers, one species everywhere.
     CMD4(CCC_RuntimeInteger, "r__shrubs", &ps_r__shrubs, 0, 1);

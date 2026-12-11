@@ -101,10 +101,10 @@ These points supersede the text below where they differ (ids refer to `PLAN.md` 
     geometry (window 0) instanced with `FTreeVisual::world()`; builds on the first frame that has an
     effect switched on whose targets exist, in scratch batches of <= 64 MB, compacted-size query, one
     `Flush(wait)`, compaction copies, then the top level (capacity: static + 512 moving instances).
-    Budget: prebuild sizes + scratch + tables against `QueryVideoMemory`; under 512 MB left, the
-    crowns and trunks are dropped (their structures are then not built; the saving counts each
+    Budget: prebuild sizes + scratch + tables against `QueryVideoMemory`; under 512 MB left (256 MB on
+    Vulkan), the crowns and trunks are dropped (their structures are then not built; the saving counts each
     structure that only crowns and trunks name, once, however many trees share it); still under, the scene is
-    refused for the level with one `!` line. Freed with the collection when every effect is off (walked
+    refused with one `!` line and tried again once the memory allows (below). Freed with the collection when every effect is off (walked
     again when one comes back); dropped at `level_Unload`. "Wanted" = setting on, pass pipelines and
     targets there. The pass pipelines are made with the targets of the first effect switched on on
     the device (renderer start or the restart an RT row asks for): a device that never traces pays
@@ -403,8 +403,8 @@ complete: `CLevel::net_start_client5` runs `ResourcesDeferredUpload`). Log:
 `* [rt] scene: <n> BLAS, <tris> tris, <MB> MB compacted (<MB> before), TLAS <k> instances,
 <ms> ms GPU, <ms> ms total`.
 **Memory budget (8 GB)**: estimate before building from prebuild info; if
-`QueryVideoMemoryInfo` budget - usage - estimate < 512 MB, drop FOLIAGE+TRUNK instances first
-(reflections lose trees), then refuse the scene (effects off for the level, one log line).
+`QueryVideoMemoryInfo` budget - usage - estimate < 512 MB (256 MB on Vulkan), drop FOLIAGE+TRUNK instances
+first (reflections lose trees), then refuse the scene (effects off until the memory allows, one log line).
 Expected on Cordon: static 1.5-3 M tris ≈ 50-130 MB compacted (26 B/tri measured on a
 heightfield, 30-45 B/tri assumed for real meshes), MU ≈ 1 M tris ≈ 35 MB, TLAS ≈ 3-9 MB,
 transient build peak ≈ 250 MB, RT targets ≤ 150 MB at native 1440p (≈ 70 MB at DLSS Quality).
@@ -610,7 +610,9 @@ The nearest shadowed lamps take their shadow from rays instead of the atlas (`da
   (`skinned_radius`). A face with a volumetric beam (the torch's, with the volumetric lights on) stays in
   the atlas for the beam's march, its surfaces lit through the traced mask all the same.
 - **Trace** (`rt/rt_light_shadow.hlsl`, render resolution, after the G-buffer; since 3.15 every lamp in one dispatch,
-  four lamps a slice of the RGBA8 array `$user$rt_lamps`): a ray from every pixel inside a lamp's reach toward a point
+  four lamps a slice of the RGBA8 array `$user$rt_lamps`; on Vulkan two bits a lamp in one R32G32_UINT texel - the
+  count of its rays that reached the pixel, the volume dividing by the rays, `da_lv_axes[0].w` -, 30 MB at 2560x1440
+  where the eight slices of Ultra took 120 MB): a ray from every pixel inside a lamp's reach toward a point
   of its bulb (radius 5 cm, jittered frame by frame; `lamp_rays` rays, 2 on Ultra) that stops 15 cm short of the fixture. Mask
   `RT_RAYS_SHADOW`; a lamp the player carries (`bNeverDemote`) is not shadowed by his own body.
 - **Consumer**: the light volumes (`da_light_volume.ps`): flag `DA_LV_SHADOW_RT`, the record's third word is the
@@ -679,7 +681,8 @@ that the bake never resolved. Now:
   a cut (`da_history_reset`).
 - **Every lamp casts a traced shadow**, the ones the stock lit unshadowed too (they lit through walls): the nearest
   `lamps_max` of all lamps (Medium 8, High 16, Ultra 32) into one RGBA8 array, a slice per four lamps of the quality the
-  renderer started with (`$user$rt_lamps`, t29 of the light volumes); one dispatch traces them all; a surface facing
+  renderer started with (`$user$rt_lamps`, t29 of the light volumes; on Vulkan one texel of two words for all of them,
+  two bits a lamp, 3.12); one dispatch traces them all; a surface facing
   away from a lamp traces nothing (but leaves and blades lit through and snow, whose light wraps); bulb 5 cm. A formerly
   unshadowed lamp's rays stop 6 % of its range short of it (15-60 cm): such lamps are often sunk into their ceiling.
 - **The first-person hands and what they hold** are in the traced light (`rt_hud_world`: the G-buffer's z through the
@@ -696,10 +699,13 @@ that the bake never resolved. Now:
   the crowns and a card test dims what lies beyond one (`gl_canopy`).
 - Debug views (`r__rt_debug`): 6 the bounced light, 7 the sky share, 8 the first lamps' visibility, 9 the sky the rays saw
   (red) against the baked hemisphere (green).
-- A scene refused for the video memory it would take (the 512 MB reserve) is tried again after 120 and 900 frames before
-  the level goes without (`g_rt_retry`): a restart's old targets and a load's textures settle over seconds. The scene's
-  log line gives the memory in use: an 8 GB card at Extreme on a large level (light_test) runs 6.6 GB on DirectX 12
-  after the build and some 100 MB more on Vulkan, which stays refused there.
+- A scene refused for the video memory it would take is tried again after 120 and 900 frames (`g_rt_retry`): a restart's
+  old targets and a load's textures settle over seconds. On Vulkan it is not given up after that: every 300 frames the
+  budget alone is asked, and the level is walked again only when the memory the refused build needed is free (another
+  program gave its memory back, a level's textures went). The reserve is 256 MB there: the budget is what the system
+  grants the process past what the desktop and the other programs hold, and the build's scratch and uncompacted
+  structures go back after it. An 8 GB card at 2560x1440 on Ultra (Cordon) holds 6.7 to 6.9 GB of its 7.25 GB granted
+  before the scene's 170 MB, which the 512 MB reserve refused.
 - Cost (RTX 3070 Laptop, the stand at 1920x1080, a house at night with the torch; frame / RT passes, ms): off 8.7; Low
   12.4 (sun 0.9, AO 0.7, GI 2.6); Medium 14.2 (sun 1.6, AO 0.7, glossy 0.2, GI 2.8, lamps 0.8); High 15.8 (AO 1.7, GI 3.5,
   lamps 0.7); Ultra 20.4 (sun 2.4, AO 1.6, glossy 1.5, GI 5.1, lamps 0.6). Vulkan within 10 % of DirectX 12.

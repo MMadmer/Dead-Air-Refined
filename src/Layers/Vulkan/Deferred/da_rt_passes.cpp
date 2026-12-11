@@ -380,6 +380,7 @@ void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
     DaRtDebugConstants c{};
     c.view = da_rt_view(0);
     c.debug[0] = u32(ps_r__rt_debug);
+    c.debug[1] = da_rt_lamp_rays();
     gvk::ShaderResourceView* inputs[10] = {da_rt_srv(rt.sun), da_rt_srv(DaRtAccess::ao_target(t)), da_rt_srv(rt.refl),
         da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Color), da_rt_srv(rt.gloss), da_rt_srv(rt.gi), da_rt_srv(rt.lamps),
         da_rt_srv(t.rt_Position), RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal)};
@@ -1049,6 +1050,8 @@ int da_rt_lamp_slot(const light* L)
     return -1;
 }
 
+u32 da_rt_lamp_rays() { return std::clamp(da_rt_tier().lamp_rays, 1u, 3u); }
+
 gvk::ShaderResourceView* da_rt_lamp_view()
 {
 #if defined(DA_RT_LANE)
@@ -1086,7 +1089,7 @@ void da_rt_lamps_pass(CBackend& cmd_list)
         c.info[i].set(tier.lamp_bulb, fixture, L->flags.bNeverDemote ? 1.f : 0.f, 0.f);
     }
     c.count[0] = g_rt_lamps.count;
-    c.count[1] = tier.lamp_rays;
+    c.count[1] = da_rt_lamp_rays();
     c.count[2] = (g_rt_lamps.count + 3) / 4;
     bool done = false;
     {
@@ -1113,11 +1116,12 @@ void da_rt_lamps_pass(CBackend& cmd_list)
         }
     }
     g_rt_lamps.traced = true;
-    // Not traced: the lamps light unshadowed rather than through a stale mask.
+    // Not traced: the lamps light unshadowed rather than through a stale mask (every lamp's two bits its ray count).
     if (!done && rt->lamps->pUAView)
     {
-        const float lit[4] = {1.f, 1.f, 1.f, 1.f};
-        HW.get_context(CHW::IMM_CTX_ID)->ClearUnorderedAccessViewFloat(rt->lamps->pUAView, lit);
+        const UINT lit = 0x55555555u * da_rt_lamp_rays();
+        const UINT words[4] = {lit, lit, lit, lit};
+        HW.get_context(CHW::IMM_CTX_ID)->ClearUnorderedAccessViewUint(rt->lamps->pUAView, words);
     }
     rt->lamps_frame = Device.dwFrame;
 #endif

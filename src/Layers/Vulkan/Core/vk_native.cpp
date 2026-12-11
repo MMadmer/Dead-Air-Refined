@@ -5,6 +5,7 @@
 // shading and the UAV overlap hint. Engine draws keep using the Direct3D 11 API; these change how they execute.
 #include "vk_layer.h"
 
+#include <algorithm>
 #include <chrono>
 
 namespace gvk::impl
@@ -316,6 +317,140 @@ bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage)
         usage += d->caps.memoryBudget ? budgets.heapUsage[i] : 0;
     }
     return budget != 0;
+}
+
+void Device::Counted(Resource& r)
+{
+    std::lock_guard lock(censusLock);
+    census.insert(&r);
+    r.counted = true;
+}
+
+void Device::Uncounted(Resource& r)
+{
+    std::lock_guard lock(censusLock);
+    census.erase(&r);
+    r.counted = false;
+}
+
+namespace
+{
+// The module and offset of the code that created an unnamed resource ("xrRender_R6.dll+0x1A2B3C", resolved offline with
+// the module's symbols).
+std::string CreatorOf(const void* address)
+{
+    HMODULE module = nullptr;
+    if (!address || !GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            static_cast<LPCSTR>(address), &module))
+        return "(unnamed)";
+    char path[MAX_PATH]{};
+    GetModuleFileNameA(module, path, MAX_PATH);
+    const char* file = strrchr(path, '\\');
+    char key[128];
+    sprintf_s(key, "@%s+0x%llX", file ? file + 1 : path,
+        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(address) - reinterpret_cast<uintptr_t>(module)));
+    return key;
+}
+} // namespace
+
+UINT64 ResourceBytes(gvk::Resource* resource)
+{
+    const Resource* r = resource ? Resource::From(resource) : nullptr;
+    return r ? r->memory.size : 0;
+}
+
+void LogMemoryCensus(gvk::Device* device)
+{
+    if (!IsLayerDevice(device))
+        return;
+    Device* d = Device::From(device);
+    struct Row
+    {
+        std::string name;
+        u64 size;
+        u32 width, height, depth, mips, layers, samples, format, bind;
+        bool buffer;
+    };
+    std::vector<Row> rows;
+    {
+        std::lock_guard lock(d->censusLock);
+        rows.reserve(d->census.size());
+        for (const Resource* r : d->census)
+        {
+            rows.push_back({*r->censusName ? std::string(r->censusName) : CreatorOf(r->creator), r->memory.size, r->width, r->height, r->depth, r->mipLevels, r->arraySize,
+                r->samples, u32(r->format), r->bindFlags, r->IsBuffer()});
+        }
+    }
+    constexpr double kMB = 1048576.0;
+    constexpr UINT kTargetBinds = gvk::BIND_RENDER_TARGET | gvk::BIND_DEPTH_STENCIL | gvk::BIND_UNORDERED_ACCESS;
+    u64 sums[3]{}, counts[3]{}, total = 0;
+    std::unordered_map<std::string, u64> folders, buffers;
+    for (const Row& row : rows)
+    {
+        total += row.size;
+        const u32 kind = row.buffer ? 2 : (row.bind & kTargetBinds) ? 1 : 0;
+        sums[kind] += row.size;
+        ++counts[kind];
+        if (kind == 0)
+        {
+            const size_t cut = row.name.find_first_of("\\/");
+            folders[row.name.empty() ? "(unnamed)" : row.name.substr(0, cut)] += row.size;
+        }
+        else if (kind == 2)
+        {
+            std::string key = row.name;
+            if (key.empty())
+            {
+                key = (row.bind & gvk::BIND_VERTEX_BUFFER) ? "(vertices)" : (row.bind & gvk::BIND_INDEX_BUFFER) ? "(indices)" :
+                    (row.bind & gvk::BIND_UNORDERED_ACCESS) ? "(unordered access)" : (row.bind & gvk::BIND_SHADER_RESOURCE) ?
+                    "(shader resource)" : "(other)";
+            }
+            buffers[key] += row.size;
+        }
+    }
+    UINT64 budget = 0, usage = 0;
+    QueryVideoMemory(device, budget, usage);
+    u64 blocks = 0, used = 0, own = 0;
+    d->memory.Census(blocks, used, own);
+    Log("* [vram] budget %.0f MB, the process %.0f MB; resources %.0f MB in %u, allocator blocks %.0f MB (%.0f MB used), "
+        "allocations of their own %.0f MB, upload pages %.0f MB",
+        budget / kMB, usage / kMB, total / kMB, u32(rows.size()), blocks / kMB, used / kMB, own / kMB,
+        d->uploadPages.BytesInUse() / kMB);
+    Log("* [vram] textures %.0f MB (%u), targets and storage images %.0f MB (%u), buffers %.0f MB (%u)", sums[0] / kMB,
+        u32(counts[0]), sums[1] / kMB, u32(counts[1]), sums[2] / kMB, u32(counts[2]));
+    const auto top = [&](const char* title, const std::unordered_map<std::string, u64>& groups, size_t n) {
+        std::vector<std::pair<std::string, u64>> sorted(groups.begin(), groups.end());
+        std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+        std::string line;
+        for (size_t i = 0; i < sorted.size() && i < n; ++i)
+        {
+            char item[96];
+            sprintf_s(item, "%s%s %.1f", i ? ", " : "", sorted[i].first.c_str(), sorted[i].second / kMB);
+            line += item;
+        }
+        Log("* [vram] %s (MB): %s", title, line.c_str());
+    };
+    top("textures by folder", folders, 24);
+    top("buffers by name", buffers, 24);
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.size > b.size; });
+    u32 listed = 0;
+    for (const Row& row : rows)
+    {
+        if (row.buffer || !(row.bind & kTargetBinds) || listed++ >= 60)
+            continue;
+        Log("* [vram] target %s: %ux%ux%u, format %u, %u mips, %u layers, %u samples, %.1f MB",
+            row.name.empty() ? "(unnamed)" : row.name.c_str(), row.width, row.height, row.depth, row.format, row.mips,
+            row.layers, row.samples, row.size / kMB);
+    }
+    listed = 0;
+    for (const Row& row : rows)
+    {
+        if (row.buffer || (row.bind & kTargetBinds) || listed++ >= 30)
+            continue;
+        Log("* [vram] texture %s: %ux%ux%u, format %u, %u mips, %u layers, %.1f MB",
+            row.name.empty() ? "(unnamed)" : row.name.c_str(), row.width, row.height, row.depth, row.format, row.mips,
+            row.layers, row.size / kMB);
+    }
 }
 
 namespace

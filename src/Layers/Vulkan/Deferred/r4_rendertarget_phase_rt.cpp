@@ -8,6 +8,7 @@
 
 #include "da_rt.h"
 #include "da_rt_device.h"
+#include "Layers/Vulkan/Backend/TextureUtils.h"
 #include "Layers/Vulkan/Render/r__dsgraph_types.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -206,11 +207,12 @@ void da_rt_targets_create(CRenderTarget& target)
     }
     // The clouds' shadow over the hits of the reflections and the global illumination.
     rt->t_clouds.create(r2_RT_cloud_map);
-    // The lamps' traced visibility, for the quality the renderer started with.
+    // The lamps' traced visibility, for the quality the renderer started with: two bits a lamp, the count of its rays
+    // that reached the pixel (rt_light_shadow.hlsl), every lamp in one texel.
     if (const u32 lamps = da_rt_tier_of(ps_r__rt_quality).lamps_max; ps_r__rt_shadows && lamps)
     {
-        rt->lamp_slices = std::clamp((lamps + 3) / 4, 2u, kRtLampMasks);
-        rt->lamps.create(r2_RT_rt_lamps, w, h, gvk::FMT_A8B8G8R8, 1, rt->lamp_slices, uav);
+        rt->lamp_slices = std::min((lamps + 3) / 4, kRtLampMasks);
+        rt->lamps.create(r2_RT_rt_lamps, w, h, FMT_G32R32UI, 1, 1, uav);
     }
     rt->t_env0.create(r2_T_envs0);
     rt->t_env1.create(r2_T_envs1);

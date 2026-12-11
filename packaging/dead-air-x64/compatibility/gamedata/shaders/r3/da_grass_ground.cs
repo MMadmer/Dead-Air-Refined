@@ -71,5 +71,5 @@ void main(uint3 id : SV_DispatchThreadID)
 		}
 	}
 	const int size = int(da_gg_win.y);
-	da_gg_out[uint2((wt % size + size) % size)] = result;
+	da_gg_out[uint2((wt % size + size) % size)] = grass_ground_encode(result);
 }

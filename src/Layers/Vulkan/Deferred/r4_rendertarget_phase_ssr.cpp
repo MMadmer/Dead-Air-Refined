@@ -29,6 +29,7 @@ struct DaSsr
     u32 hist_cur = 0; // the history it wrote
     u32 ran = 0; // the frame the result is of
     u32 phase = 0;
+    u32 idle = 0; // frames in a row the traced reflections answered instead
 };
 
 namespace
@@ -61,6 +62,20 @@ bool allocate(DaSsr& s)
     if (!s.ok)
         Msg("! [ssr] the %ux%u targets could not be created: glossy surfaces keep the sky's cube", s.w, s.h);
     return s.ok;
+}
+
+// The targets go while the traced reflections answer instead (some 130 MB at 1440p); the next frame without them makes
+// them again, and the frame after it reflects.
+void release(DaSsr& s)
+{
+    s.scene = nullptr;
+    s.raw = nullptr;
+    s.dist = nullptr;
+    s.hist[0] = nullptr;
+    s.hist[1] = nullptr;
+    s.result = nullptr;
+    s.ok = false;
+    s.scene_frame = s.hist_frame = s.ran = 0;
 }
 
 // The targets exist for this render size (made on first use: a preset without the reflections spends no memory).
@@ -101,6 +116,7 @@ const ref_rt* CRenderTarget::ssr_scene_target()
 {
     if (!m_ssr || !wanted(*m_ssr) || !ready(*m_ssr))
         return nullptr;
+    m_ssr->idle = 0;
     m_ssr->scene_frame = Device.dwFrame;
     m_ssr->scene_viewproj = Device.mFullTransform;
     return &m_ssr->scene;
@@ -110,6 +126,8 @@ void CRenderTarget::phase_ssr(CBackend& cmd_list)
 {
     // The traced reflections answer instead when they ran; without last frame's colour there is nothing to show.
     // A cut (a load, a teleport, back from the menu) leaves last frame's colour showing another view.
+    if (m_ssr && m_ssr->scene && m_ssr->scene_frame + 1 < Device.dwFrame && ++m_ssr->idle > 60)
+        release(*m_ssr);
     if (!m_ssr || !wanted(*m_ssr) || da_rt_constants().x > 1.5f || !ready(*m_ssr) ||
         m_ssr->scene_frame + 1 != Device.dwFrame || da_history_reset())
         return;

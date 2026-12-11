@@ -94,6 +94,8 @@ public:
     virtual ~CTexture();
 
     gvk::ShaderResourceView* get_SRView() const { return m_pSRView; }
+    // The video memory of its surface.
+    u64 VideoBytes() const;
     static u32 get_slice_epoch();
 
     ImTextureID GetImTextureID()
@@ -148,6 +150,8 @@ public: //	Public class members (must be encapsulated further)
 
     int curr_slice{ -1 };
     int last_slice{ -1 };
+    // The frame a pass last bound it (the memory census's idle textures).
+    mutable std::atomic<u32> m_bound_frame{0};
 
 private:
     gvk::Resource* pSurface{};

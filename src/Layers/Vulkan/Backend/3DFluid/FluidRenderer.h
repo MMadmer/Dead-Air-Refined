@@ -90,6 +90,8 @@ private:
 
     int m_iRenderTextureWidth;
     int m_iRenderTextureHeight;
+    // The screen the ray targets are made for by the first volume drawn (some 90 MB at 1440p a level without one spares).
+    int m_screenWidth{}, m_screenHeight{};
 
     Fmatrix m_gridMatrix;
 

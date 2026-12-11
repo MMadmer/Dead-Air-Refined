@@ -654,6 +654,48 @@ void CResourceManager::ShutdownTextureUploadPool()
     xr_delete(uploadPool);
 }
 
+void CResourceManager::LogTextureUse() const
+{
+    constexpr u32 kIdleFrames = 600;
+    constexpr double kMB = 1024.0 * 1024.0;
+    const u32 frame = Device.dwFrame;
+    u64 held = 0, idle = 0, never = 0;
+    u32 heldN = 0, idleN = 0, neverN = 0;
+    xr_map<xr_string, u64> folders;
+    xr_vector<std::pair<u64, pcstr>> largest;
+    for (const auto& [name, texture] : m_textures)
+    {
+        const u64 bytes = texture->flags.bUser || !texture->flags.bLoaded ? 0 : texture->VideoBytes();
+        if (!bytes)
+            continue;
+        const u32 bound = texture->m_bound_frame.load(std::memory_order_relaxed);
+        held += bytes;
+        ++heldN;
+        if (bound + kIdleFrames > frame)
+            continue;
+        idle += bytes;
+        ++idleN;
+        if (bound)
+            continue;
+        never += bytes;
+        ++neverN;
+        const pcstr cut = strpbrk(name, "\\/");
+        folders[cut ? xr_string(name, cut) : xr_string("(root)")] += bytes;
+        largest.emplace_back(bytes, name);
+    }
+    Msg("* [vram] textures: %.0f MB in %u loaded, %.0f MB in %u not bound for %u frames (%.0f MB in %u never)", held / kMB, heldN,
+        idle / kMB, idleN, kIdleFrames, never / kMB, neverN);
+    xr_vector<std::pair<u64, xr_string>> byFolder;
+    for (const auto& [folder, bytes] : folders)
+        byFolder.emplace_back(bytes, folder);
+    std::sort(byFolder.begin(), byFolder.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (size_t i = 0; i < byFolder.size() && i < 20; ++i)
+        Msg("*   never %-24s %7.1f MB", byFolder[i].second.c_str(), byFolder[i].first / kMB);
+    std::sort(largest.begin(), largest.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (size_t i = 0; i < largest.size() && i < 40; ++i)
+        Msg("*   never %-48s %6.1f MB", largest[i].second, largest[i].first / kMB);
+}
+
 void CResourceManager::DeferredUnload()
 {
     if (!Device.b_is_Ready)

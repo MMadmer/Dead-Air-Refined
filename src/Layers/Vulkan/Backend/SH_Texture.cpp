@@ -9,6 +9,7 @@
 
 #include "StateManager/ShaderResourceStateCache.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
+#include "Layers/Vulkan/Core/vk_api.h"
 
 #define PRIORITY_HIGH 12
 #define PRIORITY_NORMAL 8
@@ -256,6 +257,7 @@ void CTexture::apply_load(CBackend& cmd_list, u32 dwStage)
 
 void CTexture::Apply(CBackend& cmd_list, u32 dwStage) const
 {
+    m_bound_frame.store(Device.dwFrame, std::memory_order_relaxed);
     // if( !RImplementation.o.msaa )
     //   VERIFY( !((!pSurface)^(!m_pSRView)) );	//	Both present or both missing
     // else
@@ -391,6 +393,8 @@ void CTexture::apply_seq(CBackend& cmd_list, u32 dwStage)
     }
     Apply(cmd_list, dwStage);
 }
+
+u64 CTexture::VideoBytes() const { return gvk::ResourceBytes(pSurface); }
 
 void CTexture::apply_normal(CBackend& cmd_list, u32 dwStage) const
 {
@@ -633,12 +637,9 @@ void CTexture::Load()
         }
     }
 
-#ifdef DEBUG
+    // The name the video memory census reports (and the debug layer's name of the image).
     if (pSurface)
-    {
         pSurface->SetDebugName(cName.c_str());
-    }
-#endif
 
     PostLoad();
 }

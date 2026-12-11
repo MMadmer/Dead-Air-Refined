@@ -7,6 +7,8 @@
 // (InterlockedMax). A stamp more than a metre above or below the grass ground there (a roof, a cellar)
 // pushes nothing. da_grass_push_resolve.cs turns the frame's stamps into the decaying push field.
 
+#include "da_grass_common.h"
+
 ByteAddressBuffer	da_gp_stamps		: register(t0);	// 32 bytes: x, z, foot y, radius | push x, z, strength, 0
 Texture2D<float>	da_grass_ground		: register(t3);
 RWTexture2D<uint>	da_gp_target		: register(u0);
@@ -22,7 +24,7 @@ float	grass_ground_at	(float2 xz)
 	const int2 rel = t - int2(da_grass_gwin.xy);
 	if (any(rel < 0) || any(rel >= size))
 		return -1e30f;
-	return da_grass_ground.Load(int3((t % size + size) % size, 0));
+	return grass_ground_decode(da_grass_ground.Load(int3((t % size + size) % size, 0)));
 }
 
 [numthreads(8, 8, 1)]

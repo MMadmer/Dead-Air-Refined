@@ -73,6 +73,7 @@ TextureFormatPairs TextureFormatList[] = {
     { gvk::FMT_D16_LOCKABLE, gvk::FORMAT_D16_UNORM },
     { gvk::FMT_D32F_LOCKABLE, gvk::FORMAT_D32_FLOAT },
     { FMT_D32S8X24, gvk::FORMAT_D32_FLOAT_S8X24_UINT},
+    {FMT_G32R32UI, gvk::FORMAT_R32G32_UINT},
     // gvk::FMT_D24FS8 Not available
     // S1D15 Not available
     // S8D24 gvk::FORMAT_D24_UNORM_S8_UINT

@@ -47,11 +47,14 @@ if (Test-Path $log) { Remove-Item $log -Force }
 # On the hidden desktop, like the rest of the QA tooling. A minimised window is still a window:
 # it takes focus on creation and sits in the taskbar, which is unacceptable for something that
 # runs while somebody is working on the machine.
+# The models' prefetch is skipped unless -prefetch asks for it (a run that measures what the player's game holds).
+$prefetch = $ExtraArgs -match '(^|\s)-prefetch(\s|$)'
+$engineArgs = (("-nointro " + ($(if ($prefetch) { '' } else { '-noprefetch ' })) + ($ExtraArgs -replace '(^|\s)-prefetch(?=\s|$)', '')).Trim()) -replace '\s+', ' '
 $idFile = Join-Path ([IO.Path]::GetTempPath()) "dar-probe-engine.pid"
 Remove-Item -LiteralPath $idFile -Force -ErrorAction SilentlyContinue
 $launcherFile = Join-Path ([IO.Path]::GetTempPath()) "dar-probe-launcher.pid"
 & (Join-Path $PSScriptRoot "Start-DetachedHiddenDesktopProcess.ps1") `
-    -FilePath (Join-Path $Rig "xrEngine.exe") -Arguments ("-noprefetch -nointro " + $ExtraArgs).Trim() `
+    -FilePath (Join-Path $Rig "xrEngine.exe") -Arguments $engineArgs `
     -ProcessIdFile $idFile -LauncherIdFile $launcherFile -TimeoutSeconds $TimeoutSeconds | Out-Null
 
 # The launcher is detached, so the pid file appears a moment after it returns. Poll rather

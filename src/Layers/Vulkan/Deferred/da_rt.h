@@ -86,8 +86,10 @@ void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& un
 void da_rt_lamps_pass(CBackend& cmd_list);
 // A lamp face's slot in this frame's masks (its owner's, for a point lamp's face), -1 for one with its map.
 int da_rt_lamp_slot(const light* L);
-// This frame's masks, one array (null where none or not traced).
+// This frame's masks, two bits a lamp in one texel (null where none or not traced).
 gvk::ShaderResourceView* da_rt_lamp_view();
+// The rays a lamp traces a pixel this frame: a lamp's two bits count those that reached it.
+u32 da_rt_lamp_rays();
 
 // What the rest of the frame has to do for it.
 bool da_rt_wants_scene_grab();

@@ -517,11 +517,7 @@ CRenderTarget::CRenderTarget()
         rt_SunShaftsMask.create(r2_RT_SunShaftsMask, w, h, gvk::FMT_A8R8G8B8, 1);
         rt_SunShaftsMaskSmoothed.create(r2_RT_SunShaftsMaskSmoothed, w, h, gvk::FMT_A8R8G8B8, 1);
         rt_SunShaftsPass0.create(r2_RT_SunShaftsPass0, w, h, gvk::FMT_A8R8G8B8, 1);
-        // SMAA working targets. RGBA8 like the donor's R2 flavour: edge mask lives in RG,
-        // blend weights use all four channels. Always single-sampled - the pass reads and
-        // writes the already-resolved LDR frame.
-        rt_smaa_edges.create(r2_RT_smaa_edges, w, h, gvk::FMT_A8R8G8B8, 1);
-        rt_smaa_blend.create(r2_RT_smaa_blend, w, h, gvk::FMT_A8R8G8B8, 1);
+        // The SMAA working targets are made by its first pass (phase_smaa): another antialiasing spends no memory on them.
         // Camera-TAA history pair, 10-bit: with the 0.12 update gain of the resolve an 8-bit
         // history rounds away every correction under ~4/255 and never converges back to the
         // sharp frame once the camera stops. The resolve writes rt_taa_resolve as its second

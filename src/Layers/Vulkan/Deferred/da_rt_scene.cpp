@@ -131,7 +131,11 @@ constexpr u32 kSkinSourceStride = 64;
 
 constexpr float kCellSize = 256.f;
 constexpr u64 kScratchBatch = 64ull << 20;
-constexpr u64 kVramReserve = 512ull << 20;
+// What a scene leaves free of the budget. The budget is what the system grants this process already, past what the
+// desktop and the other programs hold, and the build's scratch and uncompacted structures go back after it: on a card of
+// 8 GB at 1440p the level's textures and targets take 6.7 GB of the 7.25 GB granted, and a reserve of 512 MB kept the
+// 170 MB a scene takes out of it.
+constexpr u64 kVramReserve = 256ull << 20;
 constexpr u32 kMaxDynamicInstances = 512;
 constexpr u32 kSkinRebuildFrames = 30;
 constexpr u32 kDynamicEvictFrames = 300;
@@ -556,17 +560,20 @@ struct DaRtScene
 };
 DaRtScene g_scene;
 
-// A scene refused for the video memory it would take: the frame of the next try (0: none) and the tries so far. A restart
-// of the renderer frees the old targets over the frames that follow it, and a level's textures settle after its load:
-// what does not fit at once often fits seconds later. A try walks the level again (a hitch): two more at most, then the
-// level goes without.
+// A scene refused for the video memory it would take: the frame of the next try (0: none), the tries so far and the free
+// memory the refused build needed. A restart of the renderer frees the old targets over the frames that follow it, a
+// level's textures settle after its load, another program gives its memory back: what does not fit at once often fits
+// seconds or minutes later. A try walks the level again (a hitch), so after the first two a try first asks the budget
+// alone and walks the level only when the memory the last one needed is free.
 struct DaRtRetry
 {
     bool memory_short{}; // set by the build that refused
     u32 frame{};
     u32 tries{};
+    u64 need{};
 } g_rt_retry;
 constexpr u32 kRetryFrames[2] = {120, 900};
+constexpr u32 kRetryIdleFrames = 300;
 constexpr u32 kRetryLogged = 3;
 #endif
 } // namespace
@@ -615,6 +622,8 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 {
     if (!t)
         return nullptr;
+    // (The rays read it: the census counts it as drawn.)
+    t->m_bound_frame.store(Device.dwFrame, std::memory_order_relaxed);
     return t->get_SRView();
 }
 
@@ -1014,6 +1023,7 @@ bool da_rt_scene_build()
                         "(%.0f MB in use)",
                         estimate / 1048576.0, kVramReserve / 1048576.0, budget / 1048576.0, usage / 1048576.0);
                 g_rt_retry.memory_short = true;
+                g_rt_retry.need = kept + kVramReserve;
                 return false;
             }
             Msg("~ [rt] scene: trees left out of the reflections to stay within the video memory budget");
@@ -2344,6 +2354,15 @@ void da_rt_frame_scene(CBackend& cmd_list)
         // Refused for the memory: another try once its frame comes; failed: none on this level.
         if (g_scene.refused && (!g_rt_retry.frame || Device.dwFrame < g_rt_retry.frame))
             return;
+        if (g_scene.refused && g_rt_retry.tries > 2 && g_rt_retry.need)
+        {
+            u64 budget = 0, usage = 0;
+            if (da_rt_video_memory(budget, usage) && budget && (budget > usage ? budget - usage : 0) < g_rt_retry.need)
+            {
+                g_rt_retry.frame = Device.dwFrame + kRetryIdleFrames;
+                return;
+            }
+        }
         if (!g_scene.collected)
             da_rt_collect();
         g_rt_retry.memory_short = false;
@@ -2353,9 +2372,16 @@ void da_rt_frame_scene(CBackend& cmd_list)
             const bool memory = g_rt_retry.memory_short;
             da_rt_scene_release();
             g_scene.refused = true;
-            const bool again = memory && g_rt_retry.tries < 2;
-            g_rt_retry.frame = again ? Device.dwFrame + kRetryFrames[g_rt_retry.tries] : 0;
-            Msg(again ? "~ [rt] no ray traced effects until the video memory allows" : "! [rt] no ray traced effects on this level");
+            g_rt_retry.frame =
+                memory ? Device.dwFrame + (g_rt_retry.tries < 2 ? kRetryFrames[g_rt_retry.tries] : kRetryIdleFrames) : 0;
+            if (!memory)
+                Msg("! [rt] no ray traced effects on this level");
+            else if (!g_rt_retry.tries)
+            {
+                Msg("~ [rt] no ray traced effects until the video memory allows");
+                gvk::LogMemoryCensus(HW.pDevice);
+                RImplementation.Resources->LogTextureUse();
+            }
             ++g_rt_retry.tries;
         }
         else

@@ -277,7 +277,13 @@ void CFluidRenderer::CreateHHGGTexture()
     _RELEASE(HHGGTexture);
 }
 
-void CFluidRenderer::SetScreenSize(int width, int height) { CreateRayDataResources(width, height); }
+void CFluidRenderer::SetScreenSize(int width, int height)
+{
+    m_screenWidth = width;
+    m_screenHeight = height;
+    for (ref_rt& rt : RT)
+        rt = nullptr;
+}
 void CFluidRenderer::CalculateRenderTextureSize(int screenWidth, int screenHeight)
 {
     int maxProjectedSide = _max(int(3.0 * _sqrt(3.0) * m_fMaxDim), _max(screenWidth, screenHeight) / 2);
@@ -335,6 +341,12 @@ void CFluidRenderer::Draw(const CFluidData& FluidData)
     FogLighting LightData;
 
     CalculateLighting(FluidData, LightData);
+
+    if (!RT[RRT_RayDataTex] && m_screenWidth && m_screenHeight)
+        CreateRayDataResources(m_screenWidth, m_screenHeight);
+    for (const ref_rt& rt : RT)
+        if (!rt || !rt->pRT)
+            return;
 
     m_bScissor = m_RendererTechnique[RS_QuadClear] && ComputeScreenRects(FluidData);
 

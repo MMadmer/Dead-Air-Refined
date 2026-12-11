@@ -10,7 +10,7 @@
 cbuffer rt_debug_constants : register( b0 )
 {
 	RtView	view;
-	uint4	debug;		// x mode
+	uint4	debug;		// x mode, y the rays a traced lamp takes (Vulkan)
 };
 
 Texture2D<float>	dbg_sun		: register( t0 );
@@ -20,7 +20,11 @@ Texture2D<float>	dbg_depth	: register( t3 );
 Texture2D<float4>	dbg_albedo	: register( t4 );
 Texture2D<float4>	dbg_gloss	: register( t5 );
 Texture2D<float4>	dbg_gi		: register( t6 );
+#ifdef GRIZZLY_VULKAN
+Texture2D<uint2>	dbg_lamps	: register( t7 );	// two bits a lamp: its rays that reached the pixel
+#else
 Texture2DArray<float4>	dbg_lamps	: register( t7 );
+#endif
 Texture2D<float4>	dbg_position	: register( t8 );
 Texture2D<float4>	dbg_normal	: register( t9 );
 
@@ -107,8 +111,15 @@ void main( uint3 id : SV_DispatchThreadID )
 		break;
 	}
 	case 8u:
+	{
+#ifdef GRIZZLY_VULKAN
+		const uint w = dbg_lamps.Load( int3( id.xy, 0 ) ).x;
+		c = float3( uint3( w, w >> 2, w >> 4 ) & 3u ) / float( max( debug.y, 1u ) );
+#else
 		c = dbg_lamps.Load( int4( id.xy, 0, 0 ) ).rgb;
+#endif
 		break;
+	}
 	case 9u:
 	{
 		const RtSurface s = rt_surface( dbg_position, dbg_normal, int2( id.xy ), view );

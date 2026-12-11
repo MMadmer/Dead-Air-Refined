@@ -821,6 +821,8 @@ struct State
     int gx{}, gz{};
     u32 gsize{};
     float gtexel{0.25f};
+    // The ground window's heights: the lowest and their span (sixteen bits a texel, da_grass_common.h).
+    float gy_lo{}, gy_span{1.f};
     bool gvalid{};
     // The tufts' window (update_tufts): first world texel; its contents are valid (false: the clumps changed).
     int tx{}, tz{};
@@ -2039,7 +2041,7 @@ void update_ground(CBackend& cmd)
     const u32 size = span <= 1024.f ? 1024u : (span <= 2048.f ? 2048u : 4096u);
     if (g.ground.size != size || g.gtexel != texel)
     {
-        if (!make_texture(g.ground, size, gvk::FORMAT_R32_FLOAT, 4, false))
+        if (!make_texture(g.ground, size, gvk::FORMAT_R16_UNORM, 2, false))
             return;
         g.gtexel = texel;
         g.gvalid = false;
@@ -2080,6 +2082,7 @@ void update_ground(CBackend& cmd)
             {g.ground.uav}, [&] {
                 cmd.set_c("da_gg_rect", float(r.x), float(r.z), float(r.w), float(r.h));
                 cmd.set_c("da_gg_win", texel, float(size), kCell, 0.f);
+                cmd.set_c("da_grass_gy", g.gy_lo, g.gy_span, 0.f, 0.f);
                 cmd.set_c("da_gg_grid", g.cells_origin.x, g.cells_origin.y, float(g.cells_x), float(g.cells_z));
                 cmd.set_c("da_grass_slot", float(g.offs_x), float(g.offs_z), float(g.size_x), float(g.size_z));
             });
@@ -2179,6 +2182,7 @@ void update_push(CBackend& cmd)
             cmd.set_c("da_gp_win", win_cur);
             cmd.set_c("da_gp_count", float(stamps), 0.f, 0.f, 0.f);
             cmd.set_c("da_grass_gwin", float(g.gx), float(g.gz), float(g.ground.size), g.gtexel);
+            cmd.set_c("da_grass_gy", g.gy_lo, g.gy_span, 0.f, 0.f);
         });
     }
     const float decay = std::exp(-Device.fTimeDelta / kPushTau);
@@ -2484,6 +2488,7 @@ void da_grass_level_load()
     g.tile_cache.clear();
     g.tile_kept = 0;
     bool any = false;
+    float y_lo = flt_max, y_hi = -flt_max;
     for (size_t i = 0; i < g.slot_info.size(); ++i)
     {
         const DetailSlot& s = g.slots[i];
@@ -2500,9 +2505,18 @@ void da_grass_level_load()
         }
         g.slot_info[i] = info;
         any = any || info;
+        if (info)
+        {
+            y_lo = std::min(y_lo, s.r_ybase());
+            y_hi = std::max(y_hi, s.r_ybase() + s.r_yheight());
+        }
     }
     if (!any)
         return fail("no slot of the level grows blade grass");
+    // The ground window's heights lie in the boxes of the slots that grow blades (da_grass_ground.cs): sixteen bits
+    // over their span, a metre of margin each side.
+    g.gy_lo = y_lo - 1.f;
+    g.gy_span = std::max(y_hi - y_lo + 2.f, 1.f);
 
     const UINT srv = gvk::BIND_SHADER_RESOURCE, uav = gvk::BIND_UNORDERED_ACCESS;
     const u32 zero_counts[kCountHidden + 4]{};
@@ -2839,6 +2853,7 @@ void da_grass_generate(CBackend& cmd)
                 cmd.set_c("da_grass_sh", L.shadow_near ? kNearReach : 0.f, L.shadow_mid ? L.mid_reach : 0.f, L.near_texel, L.mid_texel);
                 cmd.set_c("da_grass_slot", float(g.offs_x), float(g.offs_z), float(g.size_x), float(g.size_z));
                 cmd.set_c("da_grass_gwin", float(g.gx), float(g.gz), float(g.ground.size), g.gtexel);
+                cmd.set_c("da_grass_gy", g.gy_lo, g.gy_span, 0.f, 0.f);
                 cmd.set_c("da_grass_pwin", push_window(g.pcur));
                 cmd.set_c("da_grass_pwin_prev", push_window(g.pcur ^ 1u));
                 cmd.set_c("da_grass_snow", L.snow ? 1.f : 0.f, float(g.pin), float(ps_r__dbg_grass),

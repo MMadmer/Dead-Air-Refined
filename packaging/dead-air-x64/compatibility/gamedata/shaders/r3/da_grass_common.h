@@ -8,6 +8,24 @@
 #ifndef DA_GRASS_COMMON_H
 #define DA_GRASS_COMMON_H
 
+// ---- The ground window (da_grass_ground.cs) ----------------------------------------------------------
+#ifdef GRIZZLY_VULKAN
+// Sixteen bits a texel over the span of the level's blade slots: x its lowest height, y the span; 0 is no ground.
+uniform float4	da_grass_gy;
+float	grass_ground_encode	(float y)
+{
+	return y < -1e20f ? 0.0f : (1.0f + round(saturate((y - da_grass_gy.x) / da_grass_gy.y) * 65534.0f)) / 65535.0f;
+}
+float	grass_ground_decode	(float v)
+{
+	const float q = round(v * 65535.0f);
+	return q < 0.5f ? -1e30f : da_grass_gy.x + (q - 1.0f) * (da_grass_gy.y / 65534.0f);
+}
+#else
+float	grass_ground_encode	(float y)	{ return y; }
+float	grass_ground_decode	(float v)	{ return v; }
+#endif
+
 // ---- Draw bins (a fixed window of the blade or head buffer each, near to far) ------------------------
 #define GRASS_NBINS			16
 #define GRASS_BIN_LOD0		0	// 13-vertex blades, 2 distance bins

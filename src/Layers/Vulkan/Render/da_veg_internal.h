@@ -150,6 +150,8 @@ enum CutClass : u32
     ccKeep
 };
 constexpr u32 kCutRoute = 16, kMaxCutChunks = 1u << 17, kMaxCutWords = 1u << 24;
+// The lists' room the chunk buffer starts with; it grows to what a frame asked for (da_veg.cpp cut_reserve).
+constexpr u32 kCutWordsStart = 1u << 22;
 // The cut's phases of the view: the near trees first, culled against the depth the opaque world left, then the far
 // ones against it with the near trees' drawn in (a near crown hides the forest behind it; da_veg_render_gbuffer), then
 // the shrubs against it with every tree drawn in.
@@ -186,7 +188,7 @@ struct GpuBuffer
 };
 // A raw (ByteAddress) buffer the shaders read (srv) and a compute pass writes (uav), its misc flags (an indirect draw's
 // arguments); init may be null.
-bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav = false, bool srv = true, u32 misc = 0);
+bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav = false, bool srv = true, u32 misc = 0, pcstr name = nullptr);
 
 // ======================================================================================================
 // Species (dead_air_x64_shrubs.ltx [shrub_species_N], dead_air_x64_trees.ltx [tree_species_N])

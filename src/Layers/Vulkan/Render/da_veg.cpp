@@ -189,8 +189,10 @@ struct State
     u32 cut_reg[kCutPhases][drCount][4]{}, cut_room[kCutPhases][drCount]{};
     Fvector4 cut_planes[6]{};
     // The candidate chunks the cut took this frame (every population's: their routes share one buffer), and the words
-    // its lists hold (cut_room's, each list rounded up to whole chunks).
-    u32 cut_chunk_total{}, cut_words{};
+    // its lists hold (cut_room's, each list rounded up to whole chunks); the words the chunk buffer has room for and the
+    // words the frame asked for, those it drew without the cut included.
+    u32 cut_chunk_total{}, cut_words{}, cut_cap{}, cut_demand{};
+    bool cut_grow_failed{};
     VertexStagingBuffer vb;
     IndexStagingBuffer ib;
     ref_geom geom;
@@ -239,7 +241,7 @@ namespace da_veg
 {
 Population* population(u32 index) { return pop(index); }
 
-bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, u32 misc)
+bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, u32 misc, pcstr name)
 {
     b.release();
     gvk::BufferDesc desc{};
@@ -257,6 +259,8 @@ bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, 
     }
     if (FAILED(HW.pDevice->CreateBuffer(&desc, init ? &data : nullptr, &b.buf)))
         return false;
+    if (name)
+        b.buf->SetDebugName(name);
     b.bytes = desc.ByteWidth;
     gvk::ShaderResourceViewDesc view{};
     view.Format = gvk::FORMAT_R32_TYPELESS;
@@ -1337,8 +1341,9 @@ void cut(Population& P, CutClass cls, const Draw (&d)[4], u32 rec, u32 first, u3
     for (u32 k = 0; k < drCount; ++k)
         if ((mask >> k) & 1u)
             words += whole(g.cut_room[ph][k] + n) - whole(g.cut_room[ph][k]);
+    g.cut_demand += words - g.cut_words;
     const u32 chunks = (n + kChunk - 1) / kChunk;
-    if (words > kMaxCutWords || g.cut_chunk_total + chunks > kMaxCutChunks)
+    if (words > g.cut_cap || g.cut_chunk_total + chunks > kMaxCutChunks)
     {
         P.cut_fallback += n;
         emit_direct(P, 0, d[cls == ccMass || cls == ccKeep ? 0 : 1], rec, first, n, keep, lo, hi, flags);
@@ -1598,7 +1603,7 @@ void build_frame()
     g.rec_axes.clear();
     g.rec_axis.clear();
     g.rec_pop.clear();
-    g.cut_chunk_total = g.cut_words = 0;
+    g.cut_chunk_total = g.cut_words = g.cut_demand = 0;
     g.chunks.clear();
     g.bend_blocks.clear();
     g.bend_n = g.bend_view_n = 0;
@@ -2290,6 +2295,27 @@ void release_all()
 
 // The bend buffer holds this frame's chunks (and a quarter more for the local lights' chunks appended later) and the
 // view's a frame back: grown here only, in Calculate, before the cascades' tasks bind it.
+// The cut's lists take the room the last frame asked for and a quarter more, up to kMaxCutWords: what a frame found no
+// room for it drew without the cut, the next one has the room. The chunk records are uploaded after it.
+void cut_reserve()
+{
+    if (!g.cut_cap || g.cut_grow_failed || g.cut_demand <= g.cut_cap || g.cut_cap >= kMaxCutWords)
+        return;
+    const u32 cap = std::min(std::max(g.cut_demand + g.cut_demand / 4, g.cut_cap + g.cut_cap / 2), kMaxCutWords);
+    GpuBuffer grown;
+    if (!make_buffer(grown, kMaxChunks * kChunkRec + cap * 4, nullptr, true, true, 0, "veg chunks and cut lists"))
+    {
+        // The old room stays: the frames keep drawing their excess without the cut.
+        grown.release();
+        g.cut_grow_failed = true;
+        Msg("! [veg] the cut's lists could not grow to %u words", cap);
+        return;
+    }
+    g.chunks_b.release();
+    g.chunks_b = grown;
+    g.cut_cap = cap;
+}
+
 void bend_reserve()
 {
     if (g.bend_failed || !g.s_bend)
@@ -2304,7 +2330,7 @@ void bend_reserve()
     const u32 axis_cap = std::max(g.axis_cap, g.axis_n ? std::min(std::max(g.axis_n + g.axis_n / 4, 65536u), kAxisBendMax) : 0u);
     const u32 axis_view_cap =
         std::max(g.axis_view_cap, g.axis_view_n ? std::min(std::max(g.axis_view_n + g.axis_view_n / 4, 32768u), kAxisBendViewMax) : 0u);
-    if (!make_buffer(g.bend_b, ((cap + cap_view) * kChunk + axis_cap + axis_view_cap) * kBendRec, nullptr, true))
+    if (!make_buffer(g.bend_b, ((cap + cap_view) * kChunk + axis_cap + axis_view_cap) * kBendRec, nullptr, true, true, 0, "veg bends"))
     {
         Msg("! [veg] the bend buffer (%u + %u chunks, %u + %u axes) could not be created: the vertex shaders bend themselves", cap,
             cap_view, axis_cap, axis_view_cap);
@@ -2619,7 +2645,7 @@ void da_veg_level_load()
     }
     if (!create_geometry())
         return fail("the geometry could not be created");
-    if (!make_buffer(g.inst_b, kMaxInstances * kInstRec, nullptr) || !make_buffer(g.tables_b, kTabTotal * 16, nullptr) ||
+    if (!make_buffer(g.inst_b, kMaxInstances * kInstRec, nullptr, false, true, 0, "veg instances") || !make_buffer(g.tables_b, kTabTotal * 16, nullptr) ||
         !make_buffer(g.dummy_b, 64, nullptr))
         return fail("the frame buffers could not be created");
     // (The axis bends' jobs: without them every plant bends by its slots.)
@@ -2627,13 +2653,16 @@ void da_veg_level_load()
         g.s_axis_bend.destroy();
     // The chunk buffer: the frame's chunk records, the trees' GPU cut's lists past them (written by the cut: a vertex
     // shader has no resource slot to spare). Without the cut's room the records alone, the CPU's cut standing.
-    if (!g.s_cut || !make_buffer(g.chunks_b, kMaxChunks * kChunkRec + kMaxCutWords * 4, nullptr, true))
+    g.cut_cap = 0;
+    g.cut_grow_failed = false;
+    if (!g.s_cut || !make_buffer(g.chunks_b, kMaxChunks * kChunkRec + kCutWordsStart * 4, nullptr, true, true, 0, "veg chunks and cut lists"))
     {
-        if (!make_buffer(g.chunks_b, kMaxChunks * kChunkRec, nullptr))
+        if (!make_buffer(g.chunks_b, kMaxChunks * kChunkRec, nullptr, false, true, 0, "veg chunks"))
             return fail("the frame buffers could not be created");
     }
     else
     {
+        g.cut_cap = kCutWordsStart;
         // (An indexed draw's five words a list, then a mesh draw's three, then the spill draw's five.)
         static constexpr u32 zero_args[kCutPhases * drCount * 13]{};
         gvk::BufferDesc staging{};
@@ -2730,6 +2759,7 @@ void da_veg_frame_prepare(CBackend& cmd)
         const gvk::Box box{0, 0, 0, u32(g.inst_records.size()), 1, 1};
         ctx->UpdateSubresource(g.inst_b.buf, 0, &box, g.inst_records.data(), 0, 0);
     }
+    cut_reserve();
     if (!g.chunks.empty())
     {
         const gvk::Box box{0, 0, 0, u32(g.chunks.size()) * kChunkRec, 1, 1};

@@ -3,6 +3,7 @@
 //
 // Device: gvk::Device over a Vulkan 1.3 device - instance and device creation, queues, frames, state
 // object caches, shaders, input layout validation, capabilities and the creation part of vk_api.h.
+#include <intrin.h>
 #include "vk_layer.h"
 
 #include <algorithm>
@@ -770,22 +771,34 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
 
 HRESULT Device::CreateBuffer(const gvk::BufferDesc* desc, const gvk::SubresourceData* data, gvk::Buffer** buffer)
 {
-    return CreateResource<Buffer>(this, desc, data, buffer);
+    const HRESULT result = CreateResource<Buffer>(this, desc, data, buffer);
+    if (SUCCEEDED(result) && *buffer)
+        static_cast<Buffer*>(*buffer)->creator = _ReturnAddress();
+    return result;
 }
 
 HRESULT Device::CreateTexture1D(const gvk::Texture1DDesc* desc, const gvk::SubresourceData* data, gvk::Texture1D** texture)
 {
-    return CreateResource<Texture1D>(this, desc, data, texture);
+    const HRESULT result = CreateResource<Texture1D>(this, desc, data, texture);
+    if (SUCCEEDED(result) && *texture)
+        static_cast<Texture1D*>(*texture)->creator = _ReturnAddress();
+    return result;
 }
 
 HRESULT Device::CreateTexture2D(const gvk::Texture2DDesc* desc, const gvk::SubresourceData* data, gvk::Texture2D** texture)
 {
-    return CreateResource<Texture2D>(this, desc, data, texture);
+    const HRESULT result = CreateResource<Texture2D>(this, desc, data, texture);
+    if (SUCCEEDED(result) && *texture)
+        static_cast<Texture2D*>(*texture)->creator = _ReturnAddress();
+    return result;
 }
 
 HRESULT Device::CreateTexture3D(const gvk::Texture3DDesc* desc, const gvk::SubresourceData* data, gvk::Texture3D** texture)
 {
-    return CreateResource<Texture3D>(this, desc, data, texture);
+    const HRESULT result = CreateResource<Texture3D>(this, desc, data, texture);
+    if (SUCCEEDED(result) && *texture)
+        static_cast<Texture3D*>(*texture)->creator = _ReturnAddress();
+    return result;
 }
 
 HRESULT Device::CreateShaderResourceView(gvk::Resource* resource, const gvk::ShaderResourceViewDesc* desc, gvk::ShaderResourceView** view)

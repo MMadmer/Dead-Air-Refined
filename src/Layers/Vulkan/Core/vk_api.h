@@ -303,6 +303,11 @@ bool WaitQuery(gvk::Context* context, gvk::Asynchronous* query, UINT timeoutMs);
 
 // Local video memory of the adapter (VK_EXT_memory_budget; the heap sizes without it).
 bool QueryVideoMemory(gvk::Device* device, UINT64& budget, UINT64& usage);
+// Writes into the log what holds the video memory: the budget, the process's use, the allocator's blocks and every
+// resource with memory of its own by kind, by folder or name and the largest ones.
+void LogMemoryCensus(gvk::Device* device);
+// The video memory a resource holds (0 for none, or for memory of a block it shares with nothing).
+UINT64 ResourceBytes(gvk::Resource* resource);
 // The figures of all heaps kept for a crash report: NoteVideoMemory reads them (at most once a second; the swap chain's
 // present calls it), NotedVideoMemory hands the last ones over - local budget and usage, non-local budget and usage -
 // with no lock and no Vulkan call, false before the first reading or for another adapter's ids (0: any).
@@ -498,6 +503,8 @@ using impl::EndUavOverlap;
 using impl::UavBarrier;
 using impl::WaitQuery;
 using impl::QueryVideoMemory;
+using impl::LogMemoryCensus;
+using impl::ResourceBytes;
 using impl::NoteVideoMemory;
 using impl::NotedVideoMemory;
 using impl::PersistentData;
