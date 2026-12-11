@@ -59,9 +59,12 @@ void VKAPI_PTR fsr_no_label_end(VkCommandBuffer) {}
 // is tried next, and labels fall back to no-ops.
 PFN_vkVoidFunction VKAPI_PTR fsr_device_proc(VkDevice device, const char* name)
 {
-    // Its idle waits are the layer's: no lock held while they wait (gvk::SdkWaitFunction).
+    // Its idle waits are the layer's: no lock held while they wait (gvk::SdkWaitFunction). Its presents and swap
+    // chain changes go behind the process's gate (gvk::SwapChainGateFunction), however it asks for them.
     if (void* wait = gvk::SdkWaitFunction(HW.pDevice, name))
         return reinterpret_cast<PFN_vkVoidFunction>(wait);
+    if (void* gated = gvk::SwapChainGateFunction(HW.pDevice, name))
+        return reinterpret_cast<PFN_vkVoidFunction>(gated);
     if (const PFN_vkVoidFunction f = s_device_proc(device, name))
         return f;
     const size_t length = xr_strlen(name);
@@ -120,8 +123,10 @@ void da_ffx_vk_route_swapchain()
             const char* name = reinterpret_cast<const char*>(byName->Name);
             if (std::none_of(std::begin(names), std::end(names), [&](pcstr n) { return !xr_strcmp(n, name); }))
                 continue;
+            // its presenter thread's presents and chains wait their turn with every other of the process
             void* wait = gvk::SdkWaitFunction(HW.pDevice, name);
-            void* proxy = wait ? wait : da_streamline_vk_device_proc(name);
+            void* gated = wait ? nullptr : gvk::SwapChainGateFunction(HW.pDevice, name);
+            void* proxy = wait ? wait : gated ? gated : da_streamline_vk_device_proc(name);
             if (!proxy)
                 continue;
             DWORD old = 0;
@@ -133,7 +138,7 @@ void da_ffx_vk_route_swapchain()
         }
     }
     if (patched)
-        Msg("* [FFX] the runtime's swap chain calls go through Streamline (%u)", patched);
+        Msg("* [FFX] the runtime's swap chain calls go through the layer's gate or Streamline (%u)", patched);
     if (waits)
         Msg("* [FFX] the runtime's idle waits are the layer's (%u)", waits);
 }

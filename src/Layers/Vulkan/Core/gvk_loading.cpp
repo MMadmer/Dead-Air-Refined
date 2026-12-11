@@ -242,6 +242,8 @@ public:
     std::mutex* queueLock{};
     std::recursive_mutex* quietLock{};
     std::atomic<int>* quietChanging{};
+    // every present and swap chain change of the process, one at a time (vk_api.h, SwapChainGateFunction)
+    std::recursive_mutex* swapChainGate{};
     // set when the game left this thread behind: the device may be gone, nothing of it is touched again
     const std::atomic<bool>* abandoned{};
     u32 family{};
@@ -308,6 +310,12 @@ public:
             held.quiet = {};
             WaitForSentMessages();
         }
+    }
+
+    // Taken last, inside hold() where the queue is used too; past its limit the call goes on beside the holder.
+    std::unique_lock<std::recursive_mutex> gate() const
+    {
+        return swapChainGate ? LockPumping(*swapChainGate, kSwapChainGateLimitMs) : std::unique_lock<std::recursive_mutex>{};
     }
 
     void park_if_abandoned() const
@@ -1074,6 +1082,8 @@ public:
     bool failed{};
     // the window went and the swap chain with it, after a hide
     bool hiddenAck{ true };
+    // a frame of this loading is on the window: until then the game draws the screen itself, so it shows at once
+    std::atomic<bool> drawing{};
     // the thread is releasing what it made, or is gone; or it was left behind, stuck, and must touch nothing on return
     bool closing{};
     bool exited{};
@@ -1124,7 +1134,7 @@ private:
     u32 m_easedAt{};
     u32 m_opened{};
     // the frames of a loading: how many, the longest wait between two
-    u32 m_frameCount{}, m_lastFrame{}, m_longest{}, m_slow{};
+    u32 m_frameCount{}, m_lastFrame{}, m_longest{}, m_slow{}, m_firstFrame{};
     // the longest wait for an image's release, and the images never released
     u32 m_acquireLongest{}, m_unreleased{};
     // a video's sound fading out after the window went
@@ -1134,7 +1144,9 @@ private:
     u32 m_captured{}, m_capturedAt{};
 
 public:
-    bool start()
+    // The thread makes its window, its pipelines and Media Foundation by itself: the game waits for none of it, and
+    // draws its loading screen itself until the presenter is ready.
+    void start()
     {
         aliveAt.store(GetTickCount64());
         m_thread = std::thread([this] {
@@ -1145,9 +1157,6 @@ public:
             }
             wake.notify_all();
         });
-        std::unique_lock guard(lock);
-        wake.wait(guard, [&] { return ready || failed; });
-        return !failed;
     }
 
     // A thread stuck in a call that never comes back is left behind: the game does not wait for its loading screen.
@@ -1256,6 +1265,7 @@ private:
         m_gpu.queueLock = shared.queueLock;
         m_gpu.quietLock = shared.quietLock;
         m_gpu.quietChanging = shared.quietChanging;
+        m_gpu.swapChainGate = shared.swapChainGate;
         m_gpu.abandoned = &abandoned;
         m_gpu.bc = true;
         vk().LoadDevice(m_gpu.device);
@@ -1316,18 +1326,23 @@ private:
         // the quad and the picture
         std::vector<uint32_t> spirv;
         gs::Reflection vs;
+        // The device may be going by the time a compile ends (a game closed at once, a stop that gave up waiting): the
+        // thread parks before it makes anything more on it.
         if (!compile(quad_vs, xr_strlen(quad_vs), "loading_quad.vs", "vs_6_0", false, spirv, vs))
             return fail("the quad's vertex shader does not compile");
+        m_gpu.park_if_abandoned();
         m_vsOutputs = vs.outputs;
         m_vs = make_module(spirv);
         gs::Reflection ps;
         if (!m_vs || !compile(picture_ps, xr_strlen(picture_ps), "loading_picture.ps", "ps_6_0", false, spirv, ps))
             return fail("the picture's pixel shader does not compile");
+        m_gpu.park_if_abandoned();
         m_picture = make_program(spirv, ps, VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, {}, "loading_picture.ps");
         if (!m_picture)
             return fail("the picture's pipeline");
 
         // what a texture nothing gives reads: zero
+        m_gpu.park_if_abandoned();
         const u32 zero = 0;
         if (!m_gpu.make_texture(1, 1, VK_FORMAT_R8G8B8A8_UNORM, 1, m_blank) || !m_gpu.upload_now(m_blank, &zero, 4, 1))
             return fail("the blank texture");
@@ -1620,8 +1635,10 @@ private:
             return;
         const RECT r{ origin.x, origin.y, origin.x + client.right, origin.y + client.bottom };
         const bool hidden = IsIconic(game) || !IsWindowVisible(game) || r.right <= r.left || r.bottom <= r.top;
+        // Not on the screen, so not drawing: the game's own frames carry the screen until it is again.
         if (hidden)
         {
+            drawing.store(false, std::memory_order_release);
             if (IsWindowVisible(m_window))
                 ShowWindow(m_window, SW_HIDE);
             return;
@@ -1636,6 +1653,7 @@ private:
         }
         if (!m_chain)
         {
+            drawing.store(false, std::memory_order_release);
             if (IsWindowVisible(m_window))
                 ShowWindow(m_window, SW_HIDE);
             return;
@@ -1673,7 +1691,10 @@ private:
         m_gpu.idle();
         destroy_views();
         if (m_chain)
+        {
+            const auto gate = m_gpu.gate();
             vk().vkDestroySwapchainKHR(m_gpu.device, m_chain, nullptr);
+        }
         m_chain = VK_NULL_HANDLE;
         m_width = m_height = m_clientW = m_clientH = 0;
         m_stale = false;
@@ -1721,6 +1742,7 @@ private:
             ci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
             ci.clipped = VK_TRUE;
             ci.oldSwapchain = old;
+            const auto gate = m_gpu.gate();
             result = vk().vkCreateSwapchainKHR(m_gpu.device, &ci, nullptr, &m_chain);
             if (result != VK_SUCCESS)
             {
@@ -1731,13 +1753,19 @@ private:
             }
         }
         if (old)
+        {
+            const auto gate = m_gpu.gate();
             vk().vkDestroySwapchainKHR(m_gpu.device, old, nullptr);
+        }
         if (!m_chain)
             return;
         u32 count = 0;
-        vk().vkGetSwapchainImagesKHR(m_gpu.device, m_chain, &count, nullptr);
-        m_images.resize(count);
-        vk().vkGetSwapchainImagesKHR(m_gpu.device, m_chain, &count, m_images.data());
+        {
+            const auto gate = m_gpu.gate();
+            vk().vkGetSwapchainImagesKHR(m_gpu.device, m_chain, &count, nullptr);
+            m_images.resize(count);
+            vk().vkGetSwapchainImagesKHR(m_gpu.device, m_chain, &count, m_images.data());
+        }
         const VkSemaphoreCreateInfo si{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
         for (VkImage image : m_images)
         {
@@ -2275,6 +2303,7 @@ private:
         pi.pImageIndices = &index;
         {
             const auto held = m_gpu.hold();
+            const auto gate = m_gpu.gate();
             result = vk().vkQueuePresentKHR(m_gpu.queue, &pi);
         }
         if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || suboptimal)
@@ -2282,6 +2311,8 @@ private:
         else if (result != VK_SUCCESS)
             m_gpu.check(result == VK_ERROR_SURFACE_LOST_KHR ? VK_ERROR_DEVICE_LOST : result, "vkQueuePresentKHR");
         m_slot = (m_slot + 1) % kFrames;
+        if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)
+            drawing.store(true, std::memory_order_release);
 
         if (capture && wait_frame(f))
             capture_write(time);
@@ -2300,6 +2331,8 @@ private:
             m_longest = std::max(m_longest, time - m_lastFrame);
             m_slow += time - m_lastFrame > 50;
         }
+        else
+            m_firstFrame = time - m_opened;
         m_lastFrame = time;
     }
 
@@ -2316,6 +2349,7 @@ private:
     // The window goes, and the swap chain with it, before the game is told so.
     void hide_window()
     {
+        drawing.store(false, std::memory_order_release);
         if (m_window)
             ShowWindow(m_window, SW_HIDE);
         destroy_chain();
@@ -2331,6 +2365,7 @@ private:
     {
         m_gpu.park_if_abandoned();
         dead.store(true);
+        drawing.store(false, std::memory_order_release);
         if (m_window)
             ShowWindow(m_window, SW_HIDE);
         clear_layers();
@@ -2343,11 +2378,14 @@ private:
 
     void run()
     {
+        const auto began = std::chrono::steady_clock::now();
         const bool ok = init();
         {
             std::lock_guard guard(lock);
             failed = !ok;
             ready = ok;
+            if (!ok)
+                dead = true;
         }
         wake.notify_all();
         if (!ok)
@@ -2356,6 +2394,8 @@ private:
             shutdown();
             return;
         }
+        Msg("* [loading] the loading screen's presenter is ready in %lld ms",
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count()));
 
         da_watchdog_watch("loading screen presenter");
         while (true)
@@ -2392,15 +2432,15 @@ private:
                 clear_layers();
                 m_opened = m_easedAt = now;
                 m_eased = progress.load(std::memory_order_relaxed);
-                m_frameCount = m_longest = m_slow = m_acquireLongest = m_unreleased = 0;
+                m_frameCount = m_longest = m_slow = m_acquireLongest = m_unreleased = m_firstFrame = 0;
             }
             else if (!shown && m_shown)
             {
                 m_shown = false;
                 hide_window();
-                Msg("* [loading] its own thread drew %u frame(s); the longest wait between two %u ms, %u over 50 ms; an image "
-                    "waited for at most %u ms, %u never released", m_frameCount, m_longest, m_slow, m_acquireLongest,
-                    m_unreleased);
+                Msg("* [loading] its own thread drew %u frame(s), the first %u ms after it was asked for; the longest wait "
+                    "between two %u ms, %u over 50 ms; an image waited for at most %u ms, %u never released", m_frameCount,
+                    m_firstFrame, m_longest, m_slow, m_acquireLongest, m_unreleased);
                 m_fadeFrom = now;
             }
 
@@ -2470,7 +2510,8 @@ public:
     bool start(void* gameWindow) override
     {
         m_presenter.game = static_cast<HWND>(gameWindow);
-        return m_presenter.start();
+        m_presenter.start();
+        return true;
     }
 
     void stop() override { m_presenter.stop(); }
@@ -2503,11 +2544,14 @@ public:
         m_presenter.wake.wait_for(guard, std::chrono::milliseconds(100), [&] { return m_presenter.hiddenAck; });
     }
 
+    bool failed() const override { return m_presenter.dead.load(); }
+
     // A presenter that has not gone round its loop for a while draws nothing: the game draws its loading screen itself.
     bool shown() override
     {
         std::lock_guard guard(m_presenter.lock);
-        if (!m_presenter.want || m_presenter.dead.load())
+        if (!m_presenter.want || !m_presenter.ready || !m_presenter.drawing.load(std::memory_order_acquire) ||
+            m_presenter.dead.load())
             return false;
         const bool alive = m_presenter.alive();
         if (!alive && !m_stalled)

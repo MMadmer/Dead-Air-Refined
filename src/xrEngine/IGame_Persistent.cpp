@@ -22,6 +22,18 @@
 
 ENGINE_API IGame_Persistent* g_pGamePersistent = nullptr;
 
+namespace
+{
+// When the player asked for a level, and how long the menu and the level's object took before its loading began. The
+// next frame of the loading screen is the first one only once the level is made: the menu's close may reset the
+// device and draw a screen of its own before that.
+struct
+{
+    u32 at, menu, level;
+    bool armed;
+} g_load_asked{};
+} // namespace
+
 IGame_Persistent::IGame_Persistent()
 {
     ZoneScoped;
@@ -221,13 +233,17 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         pstr op_client = pstr(P2);
         Level_Current = u32(-1);
         R_ASSERT(nullptr == g_pGameLevel);
+        g_load_asked.at = da_media_time();
         Console->Execute("main_menu off");
         Console->Hide();
+        g_load_asked.menu = da_media_time() - g_load_asked.at;
         //-----------------------------------------------------------
         PreStart(op_server);
         //-----------------------------------------------------------
         g_pGameLevel = CreateLevel();
         R_ASSERT(g_pGameLevel);
+        g_load_asked.level = da_media_time() - g_load_asked.at;
+        g_load_asked.armed = true;
         LoadBegin();
         Start(op_server);
         g_pGameLevel->net_Start(op_server, op_client);
@@ -520,6 +536,12 @@ void IGame_Persistent::LoadDraw() const
         load_draw_internal();
 
     Device.RenderEnd();
+    if (g_load_asked.armed)
+    {
+        Msg("* [loading] the screen's first frame %u ms after the level was asked for (the menu closed in %u ms, the level made in %u ms)",
+            da_media_time() - g_load_asked.at, g_load_asked.menu, g_load_asked.level);
+        g_load_asked = {};
+    }
 }
 
 void IGame_Persistent::LoadPump() const

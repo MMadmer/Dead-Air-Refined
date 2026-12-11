@@ -183,6 +183,7 @@ struct LoadingDeviceInfo
     std::mutex* queueLock = nullptr; // null for a queue of its own
     std::recursive_mutex* quietLock = nullptr; // held around every use of the queue, before queueLock (LockPumping)
     std::atomic<int>* quietChanging = nullptr; // a swap chain's change under way: quietLock is not to be taken
+    std::recursive_mutex* swapChainGate = nullptr; // around its presents and swap chain changes, innermost (SwapChainGateFunction)
     bool pushDescriptors = false;
 };
 bool GetLoadingDevice(LoadingDeviceInfo& out);
@@ -211,6 +212,17 @@ std::unique_lock<Lock> LockPumping(Lock& lock, UINT limitMs = ~0u)
 // may last until the game goes on (an SDK's presenter waits for the game's next frame), so the game must be free to.
 // The SDK's own queues are its to keep still, and the loading screen's queue never holds anything of an SDK's.
 void* SdkWaitFunction(gvk::Device* device, const char* name);
+
+// The process's presents and swap chains made, read or destroyed go one at a time, for the Vulkan names
+// "vkQueuePresentKHR", "vkCreateSwapchainKHR", "vkGetSwapchainImagesKHR" and "vkDestroySwapchainKHR" handed to an SDK
+// that presents from a thread of its own (null for another name or a device that is not this library's). An overlay
+// that hooks them (RivaTuner Statistics Server) keeps state of its own across every chain of the process and crashed
+// the driver when the game's thread and the loading screen's presenter presented at once. The renderer's own calls go
+// through the same gate, and the presenter takes it (LoadingDeviceInfo::swapChainGate). It is the innermost lock:
+// nothing but the call itself is waited for under it. A call that waits for it longer than kSwapChainGateLimitMs goes
+// on without it, once said in the log: a holder stuck in the driver must not stop the game as well.
+inline constexpr UINT kSwapChainGateLimitMs = 3000;
+void* SwapChainGateFunction(gvk::Device* device, const char* name);
 
 // True for objects created by this library.
 bool IsLayerDevice(gvk::Device* device);
@@ -461,6 +473,8 @@ using impl::SetSwapChainProvider;
 using impl::Queue;
 using impl::SubmitToQueue;
 using impl::SdkWaitFunction;
+using impl::SwapChainGateFunction;
+using impl::kSwapChainGateLimitMs;
 using impl::LockPumping;
 using impl::WaitForSentMessages;
 using impl::NativeQueue;

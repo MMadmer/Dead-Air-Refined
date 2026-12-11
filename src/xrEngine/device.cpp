@@ -131,14 +131,16 @@ void CRenderDevice::RenderEnd(void)
 
     // The loading screen's own presenter gives the screen back: the precache is over and the game's frames show
     // the loading screen themselves (and what waits for a key), or a loading without a precache was over three
-    // frames ago.
+    // frames ago. Asked whether it has drawn or not yet: one still getting its first frame ready must not come up
+    // after the loading (a hide where nothing is shown costs a lock).
     static u32 framesAfterLoading = 0;
     if (precacheOver)
         da_loading_presenter_hide();
-    else if (da_loading_presenter_shown() && !load_screen_renderer.IsActive() && g_loading_events.empty() &&
-        g_pGamePersistent && g_pGamePersistent->IsLoaded())
+    else if (!load_screen_renderer.IsActive() && g_loading_events.empty() && g_pGamePersistent && g_pGamePersistent->IsLoaded())
     {
-        if (++framesAfterLoading >= 3)
+        if (framesAfterLoading < 3)
+            ++framesAfterLoading;
+        else
             da_loading_presenter_hide();
     }
     else

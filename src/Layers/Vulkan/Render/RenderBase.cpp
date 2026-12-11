@@ -5,6 +5,7 @@
 #include "dxUIRender.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
+#include "xrEngine/da_loading_presenter.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
@@ -270,6 +271,8 @@ void CRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& f
     fWidth_2 = float(dwWidth / 2);
     fHeight_2 = float(dwHeight / 2);
     Resources = xr_new<CResourceManager>();
+    // the loading screen's presenter shares the device: it gets ready beside the game's start
+    da_loading_presenter_prepare();
 }
 
 void CRenderBase::overdrawBegin()

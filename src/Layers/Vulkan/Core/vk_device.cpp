@@ -528,6 +528,71 @@ VkResult VKAPI_PTR SdkQueueWaitIdle(VkQueue queue)
         return g_vk.vkQueueWaitIdle(queue);
     return WaitForQueues(*d, &wait, 1);
 }
+
+// The process's presents and swap chain changes go one at a time (vk_api.h, SwapChainGateFunction).
+std::recursive_mutex g_swapChainGate;
+struct GatedCalls
+{
+    PFN_vkQueuePresentKHR present = nullptr;
+    PFN_vkCreateSwapchainKHR create = nullptr;
+    PFN_vkGetSwapchainImagesKHR images = nullptr;
+    PFN_vkDestroySwapchainKHR destroy = nullptr;
+} g_gated;
+
+std::unique_lock<std::recursive_mutex> TakeGate()
+{
+    auto gate = LockPumping(g_swapChainGate, kSwapChainGateLimitMs);
+    static std::atomic_flag said;
+    if (!gate.owns_lock() && !said.test_and_set())
+        Log("! [vulkan] a present or a swap chain's change waited %u ms for another's: it goes on beside it",
+            kSwapChainGateLimitMs);
+    return gate;
+}
+
+VkResult VKAPI_PTR GatedQueuePresent(VkQueue queue, const VkPresentInfoKHR* info)
+{
+    const auto gate = TakeGate();
+    return g_gated.present(queue, info);
+}
+
+VkResult VKAPI_PTR GatedCreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR* info,
+    const VkAllocationCallbacks* allocator, VkSwapchainKHR* swapchain)
+{
+    const auto gate = TakeGate();
+    return g_gated.create(device, info, allocator, swapchain);
+}
+
+VkResult VKAPI_PTR GatedGetSwapchainImages(VkDevice device, VkSwapchainKHR swapchain, uint32_t* count, VkImage* images)
+{
+    const auto gate = TakeGate();
+    return g_gated.images(device, swapchain, count, images);
+}
+
+void VKAPI_PTR GatedDestroySwapchain(VkDevice device, VkSwapchainKHR swapchain, const VkAllocationCallbacks* allocator)
+{
+    const auto gate = TakeGate();
+    g_gated.destroy(device, swapchain, allocator);
+}
+
+// The table's entry goes behind its wrapper once: a later device's table is wrapped again, never a wrapper.
+template <class Fn>
+void Gate(Fn& entry, Fn& gated, Fn wrapper)
+{
+    if (entry && entry != wrapper)
+    {
+        gated = entry;
+        entry = wrapper;
+    }
+}
+
+// The table's calls (an SDK's proxies or the driver's) go behind the gate.
+void GateSwapChainCalls()
+{
+    Gate(g_vk.vkQueuePresentKHR, g_gated.present, &GatedQueuePresent);
+    Gate(g_vk.vkCreateSwapchainKHR, g_gated.create, &GatedCreateSwapchain);
+    Gate(g_vk.vkGetSwapchainImagesKHR, g_gated.images, &GatedGetSwapchainImages);
+    Gate(g_vk.vkDestroySwapchainKHR, g_gated.destroy, &GatedDestroySwapchain);
+}
 } // namespace
 
 void WaitForSentMessages()
@@ -552,6 +617,7 @@ bool GetLoadingDevice(LoadingDeviceInfo& out)
     out.queueLock = d->loadingQueue ? nullptr : &d->graphicsQueueLock;
     out.quietLock = &d->quietLock;
     out.quietChanging = &d->quietChanging;
+    out.swapChainGate = &g_swapChainGate;
     out.pushDescriptors = d->pushDescriptors;
     return true;
 }
@@ -2013,6 +2079,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         take("vkCreateImage", g_vk.vkCreateImage);
         take("vkDestroyImage", g_vk.vkDestroyImage);
     }
+    GateSwapChainCalls();
 
     // ---- what the device enabled, as the rest of the layer reads it ----
     shaderFeatures.geometry = en.geometryShader;
@@ -2523,6 +2590,21 @@ void* SdkWaitFunction(gvk::Device* device, const char* name)
         return reinterpret_cast<void*>(&SdkDeviceWaitIdle);
     if (!strcmp(name, "vkQueueWaitIdle"))
         return reinterpret_cast<void*>(&SdkQueueWaitIdle);
+    return nullptr;
+}
+
+void* SwapChainGateFunction(gvk::Device* device, const char* name)
+{
+    if (!name || !IsLayerDevice(device))
+        return nullptr;
+    if (!strcmp(name, "vkQueuePresentKHR") && g_gated.present)
+        return reinterpret_cast<void*>(&GatedQueuePresent);
+    if (!strcmp(name, "vkCreateSwapchainKHR") && g_gated.create)
+        return reinterpret_cast<void*>(&GatedCreateSwapchain);
+    if (!strcmp(name, "vkGetSwapchainImagesKHR") && g_gated.images)
+        return reinterpret_cast<void*>(&GatedGetSwapchainImages);
+    if (!strcmp(name, "vkDestroySwapchainKHR") && g_gated.destroy)
+        return reinterpret_cast<void*>(&GatedDestroySwapchain);
     return nullptr;
 }
 

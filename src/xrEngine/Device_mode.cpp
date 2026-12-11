@@ -266,8 +266,33 @@ SDL_Window* CRenderDevice::GetApplicationWindow()
     return m_sdlWnd;
 }
 
+namespace
+{
+// A window answers its own thread: from another one each SDL call that changes it sends it a message and waits for the
+// answer, and the window's thread may be waiting for the very thread that failed (a renderer's thread that crashed).
+// From there the window is only asked to go, with no wait.
+bool on_window_thread(void* hwnd)
+{
+#ifdef XR_PLATFORM_WINDOWS
+    return !hwnd || GetWindowThreadProcessId(static_cast<HWND>(hwnd), nullptr) == GetCurrentThreadId();
+#else
+    return true;
+#endif
+}
+} // namespace
+
 void CRenderDevice::OnErrorDialog(bool beforeDialog)
 {
+    if (!on_window_thread(GetApplicationWindowHandle()))
+    {
+#ifdef XR_PLATFORM_WINDOWS
+        // Out of the dialog's way, and back once it is answered (an assert ignored, the game goes on).
+        if (beforeDialog)
+            ClipCursor(nullptr);
+        ShowWindowAsync(static_cast<HWND>(GetApplicationWindowHandle()), beforeDialog ? SW_MINIMIZE : SW_RESTORE);
+#endif
+        return;
+    }
     const bool restore = !beforeDialog;
     const bool needUpdateInput = pInput && pInput->IsExclusiveMode();
 
@@ -282,6 +307,13 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
 
 void CRenderDevice::OnFatalError()
 {
+    if (!on_window_thread(GetApplicationWindowHandle()))
+    {
+#ifdef XR_PLATFORM_WINDOWS
+        ShowWindowAsync(static_cast<HWND>(GetApplicationWindowHandle()), SW_HIDE);
+#endif
+        return;
+    }
     // make it sure window will hide in any way
     SDL_SetWindowFullscreen(m_sdlWnd, SDL_FALSE);
     SDL_SetWindowAlwaysOnTop(m_sdlWnd, SDL_FALSE);

@@ -49,15 +49,23 @@ AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode
     HWND hwnd = nullptr;
     if (windowHandler)
         hwnd = static_cast<HWND>(windowHandler->GetApplicationWindowHandle());
+    // A box owned by a window of another thread disables it, which waits for that thread: from a thread that failed
+    // while the window's thread waits for it, the box has no owner and stays on top.
+    UINT topmost = 0;
+    if (hwnd && GetWindowThreadProcessId(hwnd, nullptr) != GetCurrentThreadId())
+    {
+        hwnd = nullptr;
+        topmost = MB_TOPMOST | MB_SETFOREGROUND;
+    }
 
     if (simpleMode)
     {
-        MessageBox(hwnd, message, title, MB_OK | MB_ICONERROR | MB_SYSTEMMODAL);
+        MessageBox(hwnd, message, title, MB_OK | MB_ICONERROR | MB_SYSTEMMODAL | topmost);
         return AssertionResult::ok;
     }
 
     const int result = MessageBox(hwnd, message, title,
-        MB_CANCELTRYCONTINUE | MB_ICONERROR | MB_SYSTEMMODAL);
+        MB_CANCELTRYCONTINUE | MB_ICONERROR | MB_SYSTEMMODAL | topmost);
 
     switch (result)
     {

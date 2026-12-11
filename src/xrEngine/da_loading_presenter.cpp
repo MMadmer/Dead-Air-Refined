@@ -43,6 +43,12 @@ void da_loading_presenter_register(DaLoadingBackendFactory factory)
     presenter_factory.store(factory);
 }
 
+void da_loading_presenter_prepare()
+{
+    if (da_loading_presenter_usable())
+        get_presenter();
+}
+
 float da_loading_presenter_volume()
 {
     return std::clamp(psSoundVFactor * psSoundVMusic, 0.f, 1.f);
@@ -50,8 +56,9 @@ float da_loading_presenter_volume()
 
 bool da_loading_presenter_usable()
 {
+    const DaLoadingBackend* p = presenter;
     return psLoadingScreenAsync && !GEnv.isDedicatedServer && psDeviceMode.WindowStyle != rsFullscreen && !presenter_failed &&
-        presenter_factory.load() && Device.GetApplicationWindowHandle();
+        !(p && p->failed()) && presenter_factory.load() && Device.GetApplicationWindowHandle();
 }
 
 void da_loading_presenter_publish(const DaLoadingScene& scene)

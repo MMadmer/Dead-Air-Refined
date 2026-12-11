@@ -59,6 +59,9 @@ extern ENGINE_API int psLoadingScreenCapture;
 
 // The presenter can show the loading screen now: it is on, and there is a window to lie over.
 ENGINE_API bool da_loading_presenter_usable();
+// The renderer's device is there: a backend that gets ready by itself starts now, so that the first loading waits for
+// nothing of it. Otherwise the first publish starts it.
+ENGINE_API void da_loading_presenter_prepare();
 // The layers of the screen, from the main thread; the first publish of a loading shows the window.
 ENGINE_API void da_loading_presenter_publish(const DaLoadingScene& scene);
 // The loading's progress, 0..1, as it comes.
@@ -76,7 +79,8 @@ class XR_NOVTABLE DaLoadingBackend
 {
 public:
     virtual ~DaLoadingBackend() = default;
-    // The thread and its device for the game's window; false where none can be had.
+    // The thread and its device for the game's window; false where none can be had. A backend that gets ready on its
+    // thread returns at once and is not shown() until it is.
     virtual bool start(void* gameWindow) = 0;
     virtual void stop() = 0;
     // The layers; the first publish of a loading shows the window. captureDir: where loading_screen_capture's frames
@@ -85,6 +89,8 @@ public:
     virtual void progress(float progress) = 0;
     virtual void hide() = 0;
     virtual bool shown() = 0;
+    // It will draw nothing again (its start failed on its thread, its device was lost): the game draws the screen itself.
+    virtual bool failed() const { return false; }
 };
 
 using DaLoadingBackendFactory = DaLoadingBackend* (*)();

@@ -4235,8 +4235,9 @@ What a `.s` does beyond that - a render target, a script of its own - is not ava
 static is drawn as the game's picture of it. As the precache ends, the thread hands the screen back to the game's
 own frames (and to the key the game may wait for). In exclusive fullscreen, where no window can lie over the
 game's, and with `loading_screen_async 0`, the game draws the screen itself after each step and between the parts
-of the longest ones. The log tells how it went: `[loading] its own thread drew N frame(s); the longest wait between
-two M ms`. `loading_screen_capture <frames>` makes the thread save its own frames, four a second, into
+of the longest ones. The log tells how it went: `[loading] its own thread drew N frame(s), the first F ms after it was
+asked for; the longest wait between two M ms`. When the options apply as the menu closes, the screen comes up
+first and the renderer is reset under it. `loading_screen_capture <frames>` makes the thread save its own frames, four a second, into
 `screenshots\loading_<time>\` - the game's `r__capture` sees only the game's window.
 
 ## Screens and music
