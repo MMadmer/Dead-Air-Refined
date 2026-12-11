@@ -149,6 +149,13 @@ Apply-RequiredPatch `
         "char dependency_set_key;"
     )
 Apply-RequiredPatch `
+    -Repository (Join-Path $repositoryRoot "Externals\luabind") `
+    -Patch (Join-Path $repositoryRoot "patches\luabind-fast-index.patch") `
+    -AppliedFile "src\object_rep.cpp" `
+    -AppliedMarkers @(
+        "luaJIT_udata_fastindex(&get_instance_value, &set_instance_value, &property_tag);"
+    )
+Apply-RequiredPatch `
     -Repository (Join-Path $repositoryRoot "Externals\DirectXTex") `
     -Patch (Join-Path $repositoryRoot "patches\directxtex-cmake4-shader-command.patch") `
     -AppliedFile "CMakeLists.txt" `

@@ -9,6 +9,9 @@
 #pragma once
 
 #include "xrCommon/xr_unordered_map.h"
+#include <string>
+#include <string_view>
+#include <unordered_set>
 
 #include "xrCore/Containers/AssociativeVector.hpp"
 #include "xrCore/Threading/Lock.hpp"
@@ -69,8 +72,16 @@ private:
     lua_State* m_virtual_machine;
     CScriptThread* m_current_thread;
     bool m_reload_modules;
-    string128 m_last_no_file;
-    size_t m_last_no_file_length;
+    // The names the global table was asked for that name no script file: every miss used to search the file system
+    // again, and a script that checks a few optional globals a frame missed one after another.
+    struct NameHash
+    {
+        using is_transparent = void;
+        size_t operator()(std::string_view name) const { return std::hash<std::string_view>{}(name); }
+    };
+    std::unordered_set<std::string, NameHash, std::equal_to<>> m_no_files;
+    // The file system's files_added() the set was made at: a script file that appears later is found.
+    u32 m_no_files_stamp = 0;
     static string4096 g_ca_stdout;
     bool logReenterability = false;
     bool bindingsDumped = false;

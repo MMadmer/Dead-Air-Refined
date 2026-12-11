@@ -365,6 +365,7 @@ const CLocatorAPI::file* CLocatorAPI::Register(
 
     // otherwise insert file
     auto result = m_files.insert(desc).first;
+    m_files_added.fetch_add(1, std::memory_order_relaxed);
 
     // Try to register folder(s)
     string_path temp;
@@ -2251,6 +2252,7 @@ void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
         m_files.erase(S);
         new_desc.name = xr_fs_strlwr(xr_strdup(dest));
         m_files.insert(new_desc);
+        m_files_added.fetch_add(1, std::memory_order_relaxed);
     }
 }
 

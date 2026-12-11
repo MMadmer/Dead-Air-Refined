@@ -381,7 +381,7 @@ index 7dfbed8c..0868ede4 100644
 +}
 +#endif
 diff --git a/src/lj_api.c b/src/lj_api.c
-index f972a760..a1a7f6f2 100644
+index f972a760..a2af116c 100644
 --- a/src/lj_api.c
 +++ b/src/lj_api.c
 @@ -26,6 +26,55 @@
@@ -440,7 +440,7 @@ index f972a760..a1a7f6f2 100644
  /* -- Common helper functions --------------------------------------------- */
  
  #define lj_checkapi_slot(idx) \
-@@ -757,6 +806,27 @@ LUA_API void *lua_newuserdata(lua_State *L, size_t size)
+@@ -757,6 +806,35 @@ LUA_API void *lua_newuserdata(lua_State *L, size_t size)
    return uddata(ud);
  }
  
@@ -465,10 +465,18 @@ index f972a760..a1a7f6f2 100644
 +  }
 +}
 +
++LUA_API void luaJIT_udata_fastindex(lua_CFunction index, lua_CFunction newindex,
++				    lua_CFunction property)
++{
++  lj_meta_udindex = index;
++  lj_meta_udnewindex = newindex;
++  lj_meta_udprop = property;
++}
++
  LUA_API void lua_concat(lua_State *L, int n)
  {
    lj_checkapi_slot(n);
-@@ -1264,12 +1334,18 @@ LUA_API int lua_gc(lua_State *L, int what, int data)
+@@ -1264,12 +1342,18 @@ LUA_API int lua_gc(lua_State *L, int what, int data)
      GCSize a = (GCSize)data << 10;
      g->gc.threshold = (a <= g->gc.total) ? (g->gc.total - a) : 0;
      while (g->gc.total >= g->gc.threshold)
@@ -573,10 +581,10 @@ index 3316c2cf..dec9d0dc 100644
  #endif
  #if LJ_64
 diff --git a/src/lj_cconv.c b/src/lj_cconv.c
-index 091675c7..0da6eddd 100644
+index 327d8d47..75cd5f98 100644
 --- a/src/lj_cconv.c
 +++ b/src/lj_cconv.c
-@@ -199,7 +199,7 @@ void lj_cconv_ct_ct(CTState *cts, CType *d, CType *s,
+@@ -201,7 +201,7 @@ void lj_cconv_ct_ct(CTState *cts, CType *d, CType *s,
      /* The conversion must exactly match the semantics of JIT-compiled code! */
      if (dsize < 8) {
        int64_t i = lj_num2i64(n);  /* Always convert via int64_t. */
@@ -860,8 +868,20 @@ index 448cbca8..6eb32332 100644
  #endif
  LJ_FUNC void lj_gc_fullgc(lua_State *L);
  
+diff --git a/src/lj_ir.h b/src/lj_ir.h
+index 879196a5..8680d384 100644
+--- a/src/lj_ir.h
++++ b/src/lj_ir.h
+@@ -203,6 +203,7 @@ IRFPMDEF(FPMENUM)
+   _(TAB_HMASK,	offsetof(GCtab, hmask)) \
+   _(TAB_NOMM,	offsetof(GCtab, nomm)) \
+   _(UDATA_META,	offsetof(GCudata, metatable)) \
++  _(UDATA_ENV,	offsetof(GCudata, env)) \
+   _(UDATA_UDTYPE, offsetof(GCudata, udtype)) \
+   _(UDATA_FILE,	sizeof(GCudata)) \
+   _(SBUF_W,	sizeof(GCudata) + offsetof(SBufExt, w)) \
 diff --git a/src/lj_lex.c b/src/lj_lex.c
-index 4bbe1835..91ab2a13 100644
+index 7a9ab09d..8ad7b3f3 100644
 --- a/src/lj_lex.c
 +++ b/src/lj_lex.c
 @@ -42,6 +42,12 @@ TKDEF(TKSTR1, TKSTR2)
@@ -877,7 +897,7 @@ index 4bbe1835..91ab2a13 100644
  /* Get more input from reader. */
  static LJ_NOINLINE LexChar lex_more(LexState *ls)
  {
-@@ -260,6 +266,8 @@ static void lex_string(LexState *ls, TValue *tv)
+@@ -258,6 +264,8 @@ static void lex_string(LexState *ls, TValue *tv, LexChar delim)
        case '\\': case '\"': case '\'': break;
        case LEX_EOF: continue;
        default:
@@ -886,7 +906,7 @@ index 4bbe1835..91ab2a13 100644
  	if (!lj_char_isdigit(c))
  	  goto err_xesc;
  	c -= '0';  /* Decimal escape '\ddd'. */
-@@ -344,6 +352,27 @@ static LexToken lex_scan(LexState *ls, TValue *tv)
+@@ -397,6 +405,27 @@ static LexToken lex_scan(LexState *ls, TValue *tv)
        while (!lex_iseol(ls) && ls->c != LEX_EOF)
  	lex_next(ls);
        continue;
@@ -914,6 +934,114 @@ index 4bbe1835..91ab2a13 100644
      case '[': {
        int sep = lex_skipeq(ls);
        if (sep >= 0) {
+diff --git a/src/lj_meta.c b/src/lj_meta.c
+index 5a08cf94..ed3db563 100644
+--- a/src/lj_meta.c
++++ b/src/lj_meta.c
+@@ -136,6 +136,56 @@ static TValue *mmcall(lua_State *L, ASMFunction cont, cTValue *mo,
+ 
+ /* -- C helpers for some instructions, called from assembler VM ----------- */
+ 
++LJ_DATADEF lua_CFunction lj_meta_udindex, lj_meta_udnewindex, lj_meta_udprop;
++
++/* The member k of a userdata with the __index of luaJIT_udata_fastindex(); a property is its property function. */
++static cTValue *meta_udget(lua_State *L, GCudata *ud, cTValue *k)
++{
++  GCtab *env = tabref(ud->env);
++  cTValue *tv = lj_tab_get(L, env, k);
++  if (tvisnil(tv)) {
++    GCtab *mt = tabref(env->metatable);
++    if (mt == NULL)
++      return tv;
++    tv = lj_tab_get(L, mt, k);
++  }
++  return tv;
++}
++
++/* The getter of a property that may be called in place of __index, with the userdata and the key, or NULL. */
++cTValue *lj_meta_udgetter(cTValue *prop)
++{
++  GCfuncC *fn = &funcV(prop)->c;
++  if (fn->nupvalues >= 3 && tvistrue(&fn->upvalue[2]) && tvisfunc(&fn->upvalue[0]) &&
++      !isluafunc(funcV(&fn->upvalue[0])))
++    return &fn->upvalue[0];
++  return NULL;
++}
++
++/* The slot for the member k of a userdata with the __newindex of luaJIT_udata_fastindex(), or NULL where the
++** metamethod must run: a property, or an environment without a metatable (the metamethod gives the userdata a table
++** of its own first).
++*/
++static TValue *meta_udset(lua_State *L, GCudata *ud, cTValue *k)
++{
++  GCtab *env = tabref(ud->env), *mt = tabref(env->metatable);
++  cTValue *tv;
++  TValue tmp;
++  if (mt == NULL)
++    return NULL;
++  tv = lj_tab_get(L, env, k);
++  if (lj_meta_isudprop(tvisnil(tv) ? lj_tab_get(L, mt, k) : tv))
++    return NULL;
++  env->nomm = 0;  /* Invalidate negative metamethod cache. */
++  lj_gc_anybarriert(L, env);
++  if (tv != niltv(L))
++    return (TValue *)tv;
++  if (tvisnil(k)) lj_err_msg(L, LJ_ERR_NILIDX);
++  else if (tvisint(k)) { setnumV(&tmp, (lua_Number)intV(k)); k = &tmp; }
++  else if (tvisnum(k) && tvisnan(k)) lj_err_msg(L, LJ_ERR_NANIDX);
++  return lj_tab_newkey(L, env, k);
++}
++
+ /* Helper for TGET*. __index chain and metamethod. */
+ cTValue *lj_meta_tget(lua_State *L, cTValue *o, cTValue *k)
+ {
+@@ -153,6 +203,13 @@ cTValue *lj_meta_tget(lua_State *L, cTValue *o, cTValue *k)
+       return NULL;  /* unreachable */
+     }
+     if (tvisfunc(mo)) {
++      if (tvisudata(o) && lj_meta_isudfn(funcV(mo), lj_meta_udindex)) {
++	cTValue *tv = meta_udget(L, udataV(o), k);
++	if (!lj_meta_isudprop(tv))
++	  return tv;
++	if ((tv = lj_meta_udgetter(tv)) != NULL)
++	  mo = tv;
++      }
+       L->top = mmcall(L, lj_cont_ra, mo, o, k);
+       return NULL;  /* Trigger metamethod call. */
+     }
+@@ -191,6 +248,10 @@ TValue *lj_meta_tset(lua_State *L, cTValue *o, cTValue *k)
+       return NULL;  /* unreachable */
+     }
+     if (tvisfunc(mo)) {
++      if (tvisudata(o) && lj_meta_isudfn(funcV(mo), lj_meta_udnewindex)) {
++	TValue *tv = meta_udset(L, udataV(o), k);
++	if (tv) return tv;
++      }
+       L->top = mmcall(L, lj_cont_nop, mo, o, k);
+       /* L->top+2 = v filled in by caller. */
+       return NULL;  /* Trigger metamethod call. */
+diff --git a/src/lj_meta.h b/src/lj_meta.h
+index 28e6c8bb..fb1be8e3 100644
+--- a/src/lj_meta.h
++++ b/src/lj_meta.h
+@@ -21,6 +21,17 @@ LJ_FUNC int lj_meta_tailcall(lua_State *L, cTValue *tv);
+    lj_meta_cache(mt, mm, mmname_str(g, mm)))
+ #define lj_meta_fast(L, mt, mm)	lj_meta_fastg(G(L), mt, mm)
+ 
++/* The index functions of luaJIT_udata_fastindex(). */
++LJ_DATA lua_CFunction lj_meta_udindex, lj_meta_udnewindex, lj_meta_udprop;
++
++/* Is fn the C function f (a registered one, never an unset NULL)? */
++#define lj_meta_isudfn(fn, cf) \
++  ((cf) != NULL && !isluafunc(fn) && (fn)->c.f == (cf))
++/* Is the member value tv a property, which only the metamethod serves? */
++LJ_FUNC cTValue *lj_meta_udgetter(cTValue *prop);
++#define lj_meta_isudprop(tv) \
++  (tvisfunc(tv) && lj_meta_isudfn(funcV(tv), lj_meta_udprop))
++
+ /* C helpers for some instructions, called from assembler VM. */
+ LJ_FUNCA cTValue *lj_meta_tget(lua_State *L, cTValue *o, cTValue *k);
+ LJ_FUNCA TValue *lj_meta_tset(lua_State *L, cTValue *o, cTValue *k);
 diff --git a/src/lj_obj.h b/src/lj_obj.h
 index 30991a7e..83ca20ce 100644
 --- a/src/lj_obj.h
@@ -930,10 +1058,10 @@ index 30991a7e..83ca20ce 100644
  
  #define mainthread(g)	(&gcref(g->mainthref)->th)
 diff --git a/src/lj_opt_fold.c b/src/lj_opt_fold.c
-index 9d48aaa2..a77c697e 100644
+index 176ce9aa..ca3ff318 100644
 --- a/src/lj_opt_fold.c
 +++ b/src/lj_opt_fold.c
-@@ -314,7 +314,7 @@ LJFOLDF(kfold_intovarith)
+@@ -317,7 +317,7 @@ LJFOLDF(kfold_intovarith)
  {
    int64_t k = kfold_int64arith(J, (int64_t)fleft->i, (int64_t)fright->i,
  		(IROp)((int)fins->o - (int)IR_ADDOV + (int)IR_ADD));
@@ -943,10 +1071,10 @@ index 9d48aaa2..a77c697e 100644
  
  LJFOLD(BNOT KINT)
 diff --git a/src/lj_parse.c b/src/lj_parse.c
-index 0a626fbc..6b41baea 100644
+index 2de6edad..4c916e58 100644
 --- a/src/lj_parse.c
 +++ b/src/lj_parse.c
-@@ -1181,7 +1181,7 @@ static void var_add(LexState *ls, BCReg nvars)
+@@ -1188,7 +1188,7 @@ static void var_add(LexState *ls, BCReg nvars)
      v->slot = nactvar++;
      if (hash != -1) {
        v->prev = ls->vhash[hash];
@@ -955,6 +1083,101 @@ index 0a626fbc..6b41baea 100644
      }
    }
    fs->nactvar = nactvar;
+diff --git a/src/lj_record.c b/src/lj_record.c
+index 34fb2a92..a10a2b2d 100644
+--- a/src/lj_record.c
++++ b/src/lj_record.c
+@@ -1528,6 +1528,67 @@ static int nommstr(jit_State *J, TRef key)
+   return 1;  /* CANNOT be a metamethod name. */
+ }
+ 
++/* A raw lookup of key in the table tab (runtime value tv) for rec_udfast(). */
++static void rec_udix(jit_State *J, RecordIndex *rix, RecordIndex *ix, TRef tab, GCtab *t)
++{
++  memset(rix, 0, sizeof(*rix));
++  rix->tab = tab; settabV(J->L, &rix->tabv, t);
++  rix->key = ix->key; copyTV(J->L, &rix->keyv, &ix->keyv);
++}
++
++/* Raw load of a member of a userdata of luaJIT_udata_fastindex(), guarded to stay what it was: a function is
++** specialized to itself, so a property can never take its place.
++*/
++static TRef rec_udload(jit_State *J, RecordIndex *rix, cTValue *tv)
++{
++  TRef tr = lj_record_idx(J, rix);
++  if (tvisfunc(tv))
++    emitir(IRTG(IR_EQ, IRT_FUNC), tr, lj_ir_kfunc(J, funcV(tv)));
++  return tr;
++}
++
++/* Record a member of a userdata whose __index or __newindex is a function of luaJIT_udata_fastindex() as the VM
++** looks it up (lj_meta_tget, lj_meta_tset), without the call. Returns 0 where a function must be called: the
++** metamethod, or the getter of a property the VM calls in its place (then ix->mobj is that getter).
++*/
++static int rec_udfast(jit_State *J, RecordIndex *ix, TRef *res)
++{
++  GCtab *env = tabref(udataV(&ix->tabv)->env), *mt = tabref(env->metatable);
++  cTValue *tv = lj_tab_get(J->L, env, &ix->keyv);
++  cTValue *mtv = tvisnil(tv) && mt ? lj_tab_get(J->L, mt, &ix->keyv) : NULL;
++  cTValue *get = NULL;
++  RecordIndex rix;
++  TRef envr, mtr;
++  if (lj_meta_isudprop(mtv ? mtv : tv) &&
++      (ix->val || (get = lj_meta_udgetter(mtv ? mtv : tv)) == NULL))
++    return 0;
++  if (ix->val && mt == NULL)
++    return 0;
++  emitir(IRTG(IR_EQ, IRT_FUNC), ix->mobj, lj_ir_kfunc(J, funcV(&ix->mobjv)));
++  envr = emitir(IRT(IR_FLOAD, IRT_TAB), ix->tab, IRFL_UDATA_ENV);
++  rec_udix(J, &rix, ix, envr, env);
++  *res = rec_udload(J, &rix, tv);
++  if (tvisnil(tv) || ix->val) {
++    mtr = emitir(IRT(IR_FLOAD, IRT_TAB), envr, IRFL_TAB_META);
++    emitir(IRTG(mt ? IR_NE : IR_EQ, IRT_TAB), mtr, lj_ir_knull(J, IRT_TAB));
++    if (mtv) {
++      rec_udix(J, &rix, ix, mtr, mt);
++      *res = rec_udload(J, &rix, mtv);
++    }
++  }
++  if (get) {  /* The property is guarded to itself, and so is its getter. */
++    ix->mobj = lj_ir_kfunc(J, funcV(get));
++    copyTV(J->L, &ix->mobjv, get);
++    return 0;
++  }
++  if (ix->val) {  /* Store into the environment, as rawset would. */
++    rec_udix(J, &rix, ix, envr, env);
++    rix.val = ix->val; copyTV(J->L, &rix.valv, &ix->valv);
++    *res = lj_record_idx(J, &rix);
++  }
++  return 1;
++}
++
+ /* Record indexed load/store. */
+ TRef lj_record_idx(jit_State *J, RecordIndex *ix)
+ {
+@@ -1544,9 +1605,19 @@ TRef lj_record_idx(jit_State *J, RecordIndex *ix)
+       lj_trace_err(J, LJ_TRERR_NOMM);
+   handlemm:
+     if (tref_isfunc(ix->mobj)) {  /* Handle metamethod call. */
+-      BCReg func = rec_mm_prep(J, ix->val ? lj_cont_nop : lj_cont_ra);
+-      TRef *base = J->base + func + LJ_FR2;
+-      TValue *tv = J->L->base + func + LJ_FR2;
++      BCReg func;
++      TRef *base;
++      TValue *tv;
++      if (tref_isudata(ix->tab) &&
++	  lj_meta_isudfn(funcV(&ix->mobjv),
++			 ix->val ? lj_meta_udnewindex : lj_meta_udindex)) {
++	TRef res = 0;
++	if (rec_udfast(J, ix, &res))
++	  return ix->val ? 0 : res;
++      }
++      func = rec_mm_prep(J, ix->val ? lj_cont_nop : lj_cont_ra);
++      base = J->base + func + LJ_FR2;
++      tv = J->L->base + func + LJ_FR2;
+       base[-LJ_FR2] = ix->mobj; base[1] = ix->tab; base[2] = ix->key;
+       setfuncV(J->L, tv-LJ_FR2, funcV(&ix->mobjv));
+       copyTV(J->L, tv+1, &ix->tabv);
 diff --git a/src/lj_str.c b/src/lj_str.c
 index 2ece8ee0..f3e6f772 100644
 --- a/src/lj_str.c
@@ -1041,10 +1264,10 @@ index e659e100..1f5fd81d 100644
  #if defined(luajit_c)
  #define LUA_PROGNAME	"luajit"  /* Fallback frontend name. */
 diff --git a/src/luajit_rolling.h b/src/luajit_rolling.h
-index f0b64f2a..93abd24c 100644
+index f0b64f2a..818c90fd 100644
 --- a/src/luajit_rolling.h
 +++ b/src/luajit_rolling.h
-@@ -73,6 +73,23 @@ LUA_API void luaJIT_profile_stop(lua_State *L);
+@@ -73,6 +73,33 @@ LUA_API void luaJIT_profile_stop(lua_State *L);
  LUA_API const char *luaJIT_profile_dumpstack(lua_State *L, const char *fmt,
  					     int depth, size_t *len);
  
@@ -1064,6 +1287,16 @@ index f0b64f2a..93abd24c 100644
 +
 +/* The userdata at idx needs no finalizer. Call right after creating it. */
 +LUA_API void luaJIT_udata_nofinalize(lua_State *L, int idx);
++
++/* Userdata whose __index is index (or __newindex is newindex) keep their members in their environment table and its
++** metatable: a member is looked up raw in the environment, then raw in the environment's metatable, and one whose
++** value is a C function of property is reached through the metamethod. The VM and the JIT look such a member up (and
++** store one into an environment that has a metatable) themselves instead of calling the metamethod. A property whose
++** third upvalue is true has a getter (its first upvalue) that the VM calls in place of __index, with the userdata and
++** the key. Call once.
++*/
++LUA_API void luaJIT_udata_fastindex(lua_CFunction index, lua_CFunction newindex,
++				    lua_CFunction property);
 +
  /* Enforce (dynamic) linker error for version mismatches. Call from main. */
  LUA_API void LUAJIT_VERSION_SYM(void);

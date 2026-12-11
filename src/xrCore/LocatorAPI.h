@@ -197,7 +197,13 @@ public:
     u32 dwAllocGranularity;
     std::atomic<u32> dwOpenCounter;
 
+    // Grows whenever a file name the file system did not know appears: a cache of missing files is good while it
+    // stays the same.
+    u32 files_added() const { return m_files_added.load(std::memory_order_relaxed); }
+
 private:
+    std::atomic<u32> m_files_added{0};
+
     void check_cached_files(pstr fname, const size_t& fname_size, const file& desc, pcstr& source_name);
 
     void file_from_cache_impl(IReader*& R, pstr fname, const file& desc);

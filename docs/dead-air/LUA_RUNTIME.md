@@ -79,9 +79,45 @@ Every instance luabind returns looked its class up in the registry by name: a st
 are now also stored under keys of their own addresses. `destroy_instance` finds `__finalize` directly while the
 metatable's `__index` is luabind's own, instead of going through the VM.
 
+## Instance members without the call
+
+A luabind instance keeps its members in its environment table: the class table at first, a table of its own (whose
+metatable is the class table) once a script stores a member on it. Its `__index` and `__newindex` are C functions that
+read the environment raw, then the environment's metatable raw, and call a property's getter or setter. Every
+`self.x` was therefore a C call with a dozen API calls in it, and in a trace it was worse: a metamethod call into C
+cannot be compiled, so the trace ended at the first member of an instance, and the binders and evaluators ran
+interpreted.
+
+luabind now names these functions to LuaJIT (`luaJIT_udata_fastindex`, `patches/luabind-fast-index.patch`), and LuaJIT
+does the same lookup itself:
+
+- The interpreter (`lj_meta_tget`, `lj_meta_tset`) reads and stores a member directly. The metamethod still runs for a
+  property's setter and for the first member stored on an instance that has no table of its own yet. The getter of a
+  property a C++ class registers (`class_::property`, `def_readonly`, `def_readwrite`) is called directly, with the
+  instance and the key: luabind makes it a function of one overload, which ignores the arguments past its own, and
+  marks the property so (a third upvalue). The `dependency` and `return_reference_to` policies find the result at the
+  top of the stack, so a member of a class type (`matrix.c`, `Fbox.min`) still keeps its owner alive. A property a
+  script makes with `property()` still goes through `__index`.
+- The JIT compiles a member as raw table accesses: the instance's environment (`IRFL_UDATA_ENV`), its metatable and the
+  key, guarded so that a changed metamethod, a table of its own appearing, or a property taking the member's place
+  leaves the trace. A trace no longer ends at a member. A property's getter is recorded as the call the interpreter
+  makes; a call into C from a metamethod still ends the trace there.
+
+Nothing a script can observe changes: the lookups are the functions' own, in the same order, with the same errors.
+`tools/qa/water/udfast.lua` holds the members, the methods, the properties and a member stored on an engine object to
+the values plain tables give, compiled and interpreted, counts the calls a read costs, and wants every owner of a
+`matrix.c` alive after a collection.
+
+## Global misses
+
+Reading a global that does not exist asks `_G`'s `__index`, which looks for a script of that name. The engine
+remembered only the last name that had none, so two optional globals checked in turn searched the file system every
+time. It remembers every such name now (4,096 at most) while the file system knows no new file
+(`CLocatorAPI::files_added`): a script that appears later, from a rescan or a mounted module, is found.
+
 ## LuaJIT update
 
-LuaJIT is upstream v2.1 `dd3b2436` (2026-10-18) with the Dead Air changes merged on top (`DEPENDENCIES.md`). The CMake
+LuaJIT is upstream v2.1 `b82d612f` (2026-11-28) with the Dead Air changes merged on top (`DEPENDENCIES.md`). The CMake
 wrapper now rebuilds `buildvm` whenever a LuaJIT header changes: the VM's assembly bakes in the offsets of `lj_obj.h`,
 and a stale `buildvm` left a VM reading the old layout.
 
@@ -100,6 +136,20 @@ and a stale `buildvm` left a VM reading the old layout.
 
 DX12 (R5) went from 64.4 to 67.7 and DX11 (R4) from 76.8 to 80.6 with the pacing alone. A save and a load (the state
 closed with every finalizer, a new one opened) run without a script error.
+
+Instance members without the call, Escape from a save, R6, 20 s profiles of the game thread
+(`tools/qa/optimization/Run-Profile.ps1`), and the reads of `udfast.lua`:
+
+| | Before | Members | Members and getters |
+| --- | --- | --- | --- |
+| Frame rate | 96.5 | 103.8 | 107.9-108.4 |
+| Lua in the game thread | - | 14.7 % | 13.3-14.0 % |
+| A member read, interpreted / compiled | 38 / 29 ns | 13 / 2 ns | 13 / 2 ns |
+| A property read (`vector.x`), interpreted / compiled | 79 / 70 ns | 79 / 70 ns | 44 / 38 ns |
+| Calls a property read costs | 3 | 3 | 2 |
+
+`get_instance_value` fell from three quarters of the table lookups' time to 0.8 % of the thread. A save and a load
+with the new lookups run without a script error.
 
 ## What a mod may notice
 

@@ -153,6 +153,7 @@ void CScriptEngine::reinit()
     }
     m_gc_pace_set = 0;
     m_gc_pace_off = false;
+    m_no_files.clear();
     // LuaJIT FR1 requires its low-address allocator inside a 64-bit process.
 #if defined(_M_X64)
     m_virtual_machine = luaL_newstate();
@@ -654,8 +655,7 @@ CScriptEngine::CScriptEngine(bool is_editor, bool is_with_profiler)
     m_profiler = is_with_profiler && !is_editor ? xr_new<CScriptProfiler>(this) : nullptr;
     m_stack_level = 0;
     m_reload_modules = false;
-    m_last_no_file_length = 0;
-    *m_last_no_file = 0;
+    m_no_files.clear();
 #ifdef USE_DEBUGGER
 #ifndef USE_LUA_STUDIO
     static_assert(false, "Do not define USE_LUA_STUDIO macro without USE_DEBUGGER macro");
@@ -693,8 +693,7 @@ CScriptEngine::~CScriptEngine()
 void CScriptEngine::unload()
 {
     lua_settop(lua(), m_stack_level);
-    m_last_no_file_length = 0;
-    *m_last_no_file = 0;
+    m_no_files.clear();
 }
 
 int CScriptEngine::lua_panic(lua_State* L)
@@ -1165,15 +1164,25 @@ bool CScriptEngine::UnregisterState(lua_State* state)
 
 bool CScriptEngine::no_file_exists(pcstr file_name, size_t string_length)
 {
-    if (m_last_no_file_length != string_length)
+    if (m_no_files.empty())
         return false;
-    return !memcmp(m_last_no_file, file_name, string_length);
+    if (m_no_files_stamp != FS.files_added())
+    {
+        m_no_files.clear();
+        return false;
+    }
+    return m_no_files.contains(std::string_view(file_name, string_length));
 }
 
 void CScriptEngine::add_no_file(pcstr file_name, size_t string_length)
 {
-    m_last_no_file_length = string_length;
-    CopyMemory(m_last_no_file, file_name, string_length + 1);
+    // A script that makes up names without end must not grow the set without end.
+    if (m_no_files.size() >= 4096 || m_no_files_stamp != FS.files_added())
+    {
+        m_no_files.clear();
+        m_no_files_stamp = FS.files_added();
+    }
+    m_no_files.emplace(file_name, string_length);
 }
 
 void CScriptEngine::collect_all_garbage()

@@ -1,0 +1,102 @@
+diff --git a/luabind/class.hpp b/luabind/class.hpp
+index e29ee71..bc4508b 100644
+--- a/luabind/class.hpp
++++ b/luabind/class.hpp
+@@ -368,17 +368,38 @@ namespace luabind {
+ 				return make_function(L, access_member_ptr<T, D>(mem_ptr), default_scope, signature_type(), SetPolicies());
+ 			}
+ 
++			// The property function with a third upvalue, true when the getter is a function of one overload made
++			// here: such a function ignores the arguments past its own, so LuaJIT calls it with the instance and the
++			// key in place of the instance's __index (luaJIT_udata_fastindex).
++			static object class_property(lua_State* L, object const& get_, object const* set_)
++			{
++				get_.push(L);
++				if(set_)
++					set_->push(L);
++				else
++					lua_pushnil(L);
++#ifndef XRAY_SCRIPTS_NO_BACKWARDS_COMPATIBILITY
++				lua_pushboolean(L, 1);
++#else
++				lua_pushboolean(L, 0);
++#endif
++				lua_pushcclosure(L, &detail::property_tag, 3);
++				detail::stack_pop pop(L, 1);
++				return object(from_stack(L, -1));
++			}
++
+ 			// if a setter was given
+ 			template <class SetterType>
+ 			void register_aux(lua_State* L, object const& context, object const& get_, SetterType const&, bool default_scope) const
+ 			{
+-				context[name] = property(get_, make_set(L, set, default_scope, std::is_member_object_pointer<Set>()));
++				object const set_ = make_set(L, set, default_scope, std::is_member_object_pointer<Set>());
++				context[name] = class_property(L, get_, &set_);
+ 			}
+ 
+ 			// if no setter was given
+-			void register_aux(lua_State*, object const& context, object const& get_, null_type, bool) const
++			void register_aux(lua_State* L, object const& context, object const& get_, null_type, bool) const
+ 			{
+-				context[name] = property(get_);
++				context[name] = class_property(L, get_, nullptr);
+ 			}
+ 
+ 			// register entry
+diff --git a/luabind/dependency_policy.hpp b/luabind/dependency_policy.hpp
+index 58870a1..29904cc 100644
+--- a/luabind/dependency_policy.hpp
++++ b/luabind/dependency_policy.hpp
+@@ -57,7 +57,9 @@ namespace luabind {
+ 			template< unsigned int... StackIndices >
+ 			static void postcall(lua_State* L, int results, meta::index_list<StackIndices...>)
+ 			{
+-				const int nurse_index = meta::get<meta::index_list<StackIndices...>, 0>::value + results;
++				// The last result is the top of the stack: a function called with more arguments than it takes
++				// (a property's getter called by LuaJIT with the instance and the key) has them below its results.
++				const int nurse_index = lua_gettop(L);
+ 				object_rep* nurse = static_cast<object_rep*>(lua_touserdata(L, nurse_index));
+ 
+ 				// If the nurse isn't an object_rep, just make this a nop.
+@@ -81,7 +83,7 @@ namespace luabind {
+ 				if(nurse == 0)
+ 					return;
+ 
+-				nurse->add_dependency(L, nurse_index, meta::get<meta::index_list<StackIndices...>, 0>::value + results);
++				nurse->add_dependency(L, nurse_index, lua_gettop(L));
+ 			}
+ 		};
+ 
+diff --git a/luabind/return_reference_to_policy.hpp b/luabind/return_reference_to_policy.hpp
+index ea76fe5..6d38d6e 100644
+--- a/luabind/return_reference_to_policy.hpp
++++ b/luabind/return_reference_to_policy.hpp
+@@ -50,8 +50,9 @@ namespace luabind {
+ 			template<typename StackIndexList>
+ 			static void postcall(lua_State* L, int results, StackIndexList)
+ 			{
++				// The result replaced is the top of the stack, wherever the arguments end.
+ 				lua_pushvalue(L, (meta::get<StackIndexList, N>::value));
+-				lua_replace(L, (meta::get<StackIndexList, 0>::value + results));
++				lua_replace(L, -2);
+ 			}
+ 
+ 			template<class T, class Direction>
+diff --git a/src/object_rep.cpp b/src/object_rep.cpp
+index b9952b3..e59d100 100644
+--- a/src/object_rep.cpp
++++ b/src/object_rep.cpp
+@@ -286,6 +286,12 @@ namespace luabind {
+ 
+ 		LUABIND_API void push_instance_metatable(lua_State* L)
+ 		{
++#ifdef LUAJIT_VERSION
++			// An instance's members are looked up the way get_instance_value and set_instance_value do it: LuaJIT does
++			// that itself, in the interpreter and in compiled traces, and calls them only for a property and for the
++			// first member stored on an instance that has no table of its own yet.
++			luaJIT_udata_fastindex(&get_instance_value, &set_instance_value, &property_tag);
++#endif
+ 			lua_newtable(L);
+ 
+ 			// This is used as a tag to determine if a userdata is a luabind
