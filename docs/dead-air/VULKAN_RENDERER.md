@@ -26,6 +26,12 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 - **NVIDIA Reflex** and its PC latency stats through Streamline's Vulkan path (`VK_NV_low_latency2`, section 9).
 - Not on Vulkan: NVIDIA DLSS frame generation and async compute (section 9). Their settings are kept for the
   renderers that have them.
+- **Model geometry keeps the stock OGF** (measured 11.12.2026, `l01_escape`, rig of section 11): the level's
+  vertex and index buffers are 110 MB of the 7 GB the process holds after the load and are read in 0.33 s of a
+  load of some 25 s (the grown trees and bushes take 18 s of it); the models are 1.25 GB of the 19 GB of
+  archives. A compressed form (meshoptimizer's codecs, quantised vertices, meshlets) would save at most half of
+  that disk and a tenth of a second, while every player downloaded the models again and every reader of the
+  models read a second form for good. Meshlets have no consumer: the renderer draws through vertex shaders.
 
 ## 2. xrVulkan architecture (details in `vk_layer.h`)
 
@@ -303,3 +309,47 @@ snow grid +0.15 each, trees +0.16 (compute and pixel shaders as SPIR-V, and stri
 the remaining reads); lights -0.19, combine -0.24, sun shafts -0.29, light volumes -0.14, post -0.23. Not a
 cause, measured: the barrier batch at the start of every deferred command list (skipping it changed nothing),
 the CPU's waits (no spinning core is left on either API), asynchronous compute (no gain on this GPU).
+
+## 12. Materials (1.7.0)
+
+The Vulkan renderer shades by roughness and metalness (`da_pbr.h`), with no target and no texture read the
+stock picture did not have: what a material is fits the G-buffer as it was.
+
+- **Roughness is the gloss.** The light model has been DOOM Eternal's GGX since 1.6 (`lmodel.h`): smoothness
+  s = saturate(gloss · `r__spec_smooth`), perceptual roughness 1 - 0.8 s, so 0.2 is the smoothest a surface gets.
+  A material set writes its roughness r as the gloss that gives it back (`da_pbr_gloss`), and everything that
+  reads the gloss - the lights, the sky's reflection, the screen-space and the traced reflections, rain and
+  wetness - reads the set's roughness.
+- **A set and its metal live in bits no other writer combines so.** The optimised G-buffer's position target packs
+  the hemisphere, the material code and flags into the bits of its fourth channel (`gbuffer_pack.h`). Bit 25
+  (`USABLE_BIT_13`) is the code's fifth bit, which bit 31 carries as well, and bit 26 (`_14`) the guard that keeps the
+  FP16 exponent off its all-ones value: every other writer stores bit 25 as bit 31 and the guard exactly when bit 25
+  is clear. A set writes code 3, no guard and its metal in bit 25, so its word is the one with bits 26 and 31 clear -
+  told from every other material whatever its code (`lod.ps` and the sky store code 0 as well) - and never an
+  infinity. A set's fractional
+  metalness (a blend) is dithered into the bit by interleaved gradient noise over the frames and resolved by the
+  temporal antialiasing. The other layout (`r3_gbuffer_opt off`) has no bit to spare: a set is lit there as a stock
+  material of its gloss.
+- **A material set reflects by the metallic workflow.** Its dielectric reflects at f0 0.04, its metal at its linear
+  base colour and with no diffuse - the workflow of the engines that use it (Unreal's `ComputeF0`: lerp(dielectric,
+  base colour, metalness)). Its diffuse is slice 0's of the light model's table: code 3 is that slice's middle
+  (code 0, which `lod.ps` and the sky store, reads the table where it wraps, Metal and OrenNayar half and half).
+  Under thin snow (a cover between a tenth and a half) a set's metal goes over to the dielectric pixel by pixel.
+- **The stock content converts by itself and keeps its picture.** A stock texture's material value (its `.thm`)
+  picks a pair of slices of the light model's table (OrenNayar, Blinn, Phong, Metal); the share of the Metal slice
+  in that pair, times `r__pbr_metal` (0.5), gives the pixel's reflection the hue of its base colour at the
+  luminance the stock reflection had. Its diffuse stays: the stock textures were painted for the stock light
+  model, and taking it away would darken every metal of the game. Foliage and snow are not touched.
+- **The hue reaches every reflection.** The light passes accumulate the specular as one number, computed with f0's
+  luminance; `combine_1.ps` turns it into the colour of Schlick's Fresnel per channel over Schlick's at f0's
+  luminance, taken where the lobe peaks (H on N, so l.h is n.v): the hue of f0 face-on, a white grazing reflection,
+  the luminance the light passes gave. The sky's reflection, and with it the
+  screen-space and traced reflections, take the environment BRDF per channel of f0 (A (1 - f0) + B f0, the form
+  Unreal's `EnvBRDF` has as F0 A + F90 B).
+- **A model wears a set through `models\pbr`** (`models_pbr.s`, `deffer_pbr.ps`; `models\pbr_aref` tests the
+  coverage): the base colour is the surface's texture, its normal and surface maps are the same name with `_n`
+  and `_rma` (TEXTURE_MAPS.md). The set's ambient occlusion darkens what the sky lights. DirectX keeps the gloss
+  and drops the metalness.
+- QA: `r__spec_ggx 4` draws a set's metalness (red) and its pixels (green), and the hue share of the stock
+  metals (red); `tools/qa/water/pbr_check.lua` shoots an AK-74 in the hands lit, in that view and with the stock
+  metals' hue off.

@@ -90,7 +90,7 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 	const float2 tc = pos2d.xy * pos_decompression_params2.zw;
 	gbuffer_data gbd = gbuffer_load_data(GLD_P(tc, pos2d, ISAMPLE));
 
-	da_spec_aa(gbd.N);	// the lobe widened by the normal's spread over the pixel (lmodel.h)
+	da_spec_aa(gbd.N); DA_PBR_PIXEL( gbd );	// the lobe widened by the normal's spread over the pixel (lmodel.h)
 
 	// A point lamp's pixel falls in the cube face of the surface itself, the one the meshes are drawn against: the
 	// virtual offset below moved the test 1.5 cm off it, a strip along every face's edge that no mesh covered.

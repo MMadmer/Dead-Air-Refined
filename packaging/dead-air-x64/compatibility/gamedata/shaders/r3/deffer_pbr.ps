@@ -1,0 +1,46 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// A model that wears a material set (docs/dead-air/TEXTURE_MAPS.md), bound by models_pbr.s: the base colour <name>
+// (coverage in alpha), the normal <name>_n (X along +U, Y along +V down the picture, Z rebuilt) and the surface
+// <name>_rma (roughness, metalness, ambient occlusion, height). On Vulkan the roughness and the metalness reach the
+// G-buffer as such (da_pbr.h); on DirectX, which shades by the stock gloss alone, the roughness becomes that gloss
+// and the metalness is dropped. DA_PBR_AREF (deffer_pbr_aref.ps) tests the coverage.
+#include "common.h"
+#include "lmodel.h"
+#include "da_fade.h"	// the dithered fade across the draw distance
+
+Texture2D s_pbr_n;
+Texture2D s_pbr_rma;
+
+f_deffer main( p_bumped I, float4 hpos : SV_Position )
+{
+	da_fade_clip( I.hpos_cur );
+
+	const float4 base = s_base.Sample( smp_base, I.tcdh.xy );
+#ifdef DA_PBR_AREF
+	clip( base.a - def_aref );
+#endif
+	const float2 nxy = s_pbr_n.Sample( smp_base, I.tcdh.xy ).rg * 2.0f - 1.0f;
+	const float3 Nt = float3( nxy, sqrt( saturate( 1.0f - dot( nxy, nxy ) ) ) );
+	const float4 rma = s_pbr_rma.Sample( smp_base, I.tcdh.xy );
+	const float3 Ne = normalize( mul( float3x3( I.M1, I.M2, I.M3 ), Nt ) );
+
+	// The set's occlusion darkens what the sky lights, as the stock models' hemi term does.
+	const float h = I.position.w * rma.b;
+#ifdef GRIZZLY_VULKAN
+	const float gloss = da_pbr_gloss( rma.r );
+	da_gbuf_set = 1u;
+	da_gbuf_metal = da_pbr_metal_bit( rma.g, hpos.xy );
+#else
+	// The stock smoothness per unit of gloss (r__spec_smooth's default) is 3.
+	const float gloss = saturate( ( 1.0f - rma.r ) * 1.25f ) / 3.0f;
+#endif
+	f_deffer O = pack_gbuffer(
+		float4( Ne, h * H_MODELS ),
+		float4( I.position.xyz, da_mtl_from_code( DA_MTL_PBR ) ),
+		float4( base.rgb, gloss ) );
+
+	O.velocity = da_velocity( I.hpos_cur, I.hpos_prev );
+	return O;
+}

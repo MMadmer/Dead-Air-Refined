@@ -126,6 +126,10 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 
         // static sun
 	float mtl = P.w;
+#ifdef GRIZZLY_VULKAN
+	gbd.gloss = D.w;	// as FORCE_GLOSS left it
+#endif
+	DA_PBR_PIXEL( gbd );	// the pixel's metalness and f0 (da_pbr.h)
 
 #ifdef USE_R2_STATIC_SUN
 	float sun_occ = P.w*2;
@@ -237,6 +241,11 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 		else [branch] if ( da_ssr.x > 0.5f )
 			mirror = s_ssr.Load( int3( I.pos2d.xy, 0 ) );
 		hspecular = env_s * ( ( 1.0f - mirror.a ) * spec_w ) + mirror.rgb * spec_e;
+#ifdef GRIZZLY_VULKAN
+		// A metal reflects its surroundings in its base colour's hue: the environment BRDF per channel of f0 (da_pbr.h).
+		[branch] if ( da_px_hued && da_spec_ggx_on( mtl ) )
+			hspecular *= ( da_env_a + ( da_env_b - da_env_a ) * da_px_f0_rgb ) / max( spec_e, 1e-5f );
+#endif
 	}
 //      hmodel		(hdiffuse, hspecular, mtl, 1, D.w, P.xyz, N.xyz);
 //	hdiffuse*=hdiffuse;			//. high contrast hemi
@@ -281,12 +290,24 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 
         float4         light       = float4         (L.rgb + hdiffuse, L.w)        ;
         float4         C           = D*light       ;                             // rgb.gloss * light(diffuse.specular)
+#ifdef GRIZZLY_VULKAN
+	C.rgb *= 1.0f - da_px_metal;	// a metal has no diffuse (da_pbr.h)
+#endif
 //        float3         spec        = (C.rgb*.5h + .5h)*C.w + hspecular + hspecular + hspecular;			// replicated specular
 	float3         spec        = C.www*L_spec*5         + hspecular;      // replicated specular
 	// Under the GGX model the lights' specular carries its own Fresnel (lmodel.h): the light's hue at its strength,
 	// not the gloss times the diffuse sum, which squared the light's intensity and took the albedo's tint of it.
 	[branch] if ( da_spec_ggx_on( mtl ) )
 		spec = L.w * ( 1.0f / LIGHT_MUL1 ) * da_spec_hue( L.rgb ) + hspecular;
+#ifdef GRIZZLY_VULKAN
+	// A metal's lights: the light passes reflected them at the luminance of its f0, the hue is f0's toward a white
+	// grazing reflection (da_pbr.h).
+	[branch] if ( da_px_hued && da_spec_ggx_on( mtl ) )
+	{
+		const float nv = saturate( dot( N.xyz, -P.xyz * rsqrt( max( dot( P.xyz, P.xyz ), 1e-8f ) ) ) );
+		spec = L.w * ( 1.0f / LIGHT_MUL1 ) * da_spec_hue( L.rgb ) * da_pbr_light_tint( nv ) + hspecular;
+	}
+#endif
 	const float3 qa_spec = float3( dot( spec - hspecular, LUMINANCE_VECTOR ), dot( hspecular, LUMINANCE_VECTOR ), 0.0f );
 
 #ifdef         USE_SUPER_SPECULAR
@@ -379,6 +400,12 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 	// snow black).
 	[branch] if ( da_spec.x > 1.5f )
 		o.low.rgb = ( da_is_foliage( mtl ) || da_is_snowy( mtl ) ) ? 0.0f : ( da_spec.x > 2.5f ? qa_spec * 4.0f : D.w.xxx );
+#ifdef GRIZZLY_VULKAN
+	// QA (r__spec_ggx 4): red a set's metalness or the hue share of a stock material's reflection, green a set's pixels
+	// (da_pbr.h).
+	[branch] if ( da_spec.x > 3.5f )
+		o.low.rgb = da_px_set > 0.5f ? float3( da_px_metal, 1.0f, 0.0f ) : float3( da_pbr.x * da_code_metal( mtl ), 0.0f, 0.0f );
+#endif
                         o.low.a         = skyblend	;
 						o.high.a		= skyblend	;
 //		o.low	= skyblend;

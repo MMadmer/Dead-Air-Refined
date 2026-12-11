@@ -270,6 +270,10 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample 
    // reconstruct hemi
    gbd.hemi = gbuf_unpack_hemi( P.w );
    gbd.ground = gbuf_unpack_ground( P.w );
+#ifdef GRIZZLY_VULKAN
+   gbd.set = gbuf_unpack_set( P.w );
+   gbd.metal = gbuf_unpack_metal( P.w );
+#endif
 
 #ifndef USE_MSAA
    float4	C	= s_diffuse.Sample( smp_nofilter, tc );
@@ -317,6 +321,11 @@ gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, uint iSample )
 	// the sign of the material carries the ground flag in this layout (see pack_gbuffer)
 	gbd.mtl		= abs( P.w );
 	gbd.ground	= P.w < 0.0 ? 1.0 : 0.0;
+#ifdef GRIZZLY_VULKAN
+	// This layout has no bit left for a material set: such a pixel is lit as a stock material of its gloss.
+	gbd.set		= 0.0;
+	gbd.metal	= 0.0;
+#endif
 
 #ifndef USE_MSAA
 	float4 N	= s_normal.Sample( smp_nofilter, tc );

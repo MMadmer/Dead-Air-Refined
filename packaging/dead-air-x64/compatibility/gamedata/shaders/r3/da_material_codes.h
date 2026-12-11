@@ -5,7 +5,10 @@
 // gbuf_pack_hemi_mtl() stores uint((mtl / 1.333333333) * 31): stock textures write (m + 0.5) / 4 with
 // m in [0, 4], i.e. codes 2..26. Codes 27-31 are unreachable by stock content and survive the FP16 pack
 // bit-exactly: 27-30 = two-sided foliage with translucency 0.30 / 0.517 / 0.733 / 0.95, 31 = snow. Code 1,
-// below the stock range, is a glint of the snow (da_snow_layer.ps): snow whose normal mirrors the sun.
+// below the stock range, is a glint of the snow (da_snow_layer.ps): snow whose normal mirrors the sun. Code 0 is what
+// lod.ps and a cleared pixel (the sky) store: s_material wraps on its slices, so it reads Metal and OrenNayar half and
+// half. A material set writes code 3, the middle of slice 0 (OrenNayar) and under 16 as its bits want; a set is told
+// by those bits (gbuffer_pack.h), not by its code.
 // Never round-trip .w through an unpacked float: a naive re-pack turns 27 into 26.
 #ifndef DA_MATERIAL_CODES_H
 #define DA_MATERIAL_CODES_H
@@ -13,6 +16,7 @@
 #define DA_MTL_FOLIAGE0 27u
 #define DA_MTL_SNOW 31u
 #define DA_MTL_GLINT 1u
+#define DA_MTL_PBR 3u
 #define DA_FOLIAGE_TR_MIN 0.30
 #define DA_FOLIAGE_TR_STEP 0.2166667
 

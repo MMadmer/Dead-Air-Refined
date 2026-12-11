@@ -32,7 +32,27 @@ bool da_spec_ggx_on(float m) { return da_spec.x > 0.5f && !da_is_foliage(m) && !
 // Perceptual smoothness 0..1 from the G-buffer gloss.
 float da_spec_smoothness(float gloss) { return saturate(gloss * da_spec.w); }
 
-float da_spec_f0(float gloss) { return min(gloss * da_spec.y, da_spec.z); }
+#ifdef GRIZZLY_VULKAN
+// The f0 of the pixel a light pass is shading (da_pbr.h, da_pbr_pixel), else the gloss's.
+static float da_px_f0 = -1.0f;
+#endif
+
+float da_spec_f0(float gloss)
+{
+#ifdef GRIZZLY_VULKAN
+	[flatten] if (da_px_f0 >= 0.0f)
+		return da_px_f0;
+#endif
+	return min(gloss * da_spec.y, da_spec.z);
+}
+
+#ifdef GRIZZLY_VULKAN
+#include "da_pbr.h"
+// A light pass hands the pixel's material to the light model after it read the G-buffer.
+#define DA_PBR_PIXEL(gbd) da_pbr_pixel(gbd)
+#else
+#define DA_PBR_PIXEL(gbd)
+#endif
 
 // Geometric specular antialiasing (Kaplanyan & Tokuyoshi 2019): what the normal turns across the pixel's quad - the
 // G-buffer's, a normal map's ripple at a distance, an edge - widens the lobe by its variance, so a highlight thinner

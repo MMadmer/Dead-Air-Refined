@@ -1186,6 +1186,14 @@ models load too, keeps its speed and flags, and the log says so.
 A game that reads descriptions states `asset-descriptions` in its version resources'
 `EngineAbilities`; an older game never looks for the files and loads the containers as they are.
 
+**A material set** (`TEXTURE_MAPS.md`) is three textures by one name: the base colour `<name>`, the
+normal `<name>_n` and the surface `<name>_rma` (roughness, metalness, ambient occlusion, height), as
+DDS or KTX2. A surface of a model the game loads (an `.ogf`, not level geometry) wears one when its
+shader is `models\pbr` (`models\pbr_aref` cuts it out by the base colour's coverage) and its texture is
+`<name>`; the Vulkan renderer shades it by its roughness and metalness, DirectX by its roughness alone.
+These shaders are scripts of the renderer: a level's compiler takes the shaders of `shaders.xr` and
+compiles no level geometry with them.
+
 ### PDA layouts - a module's own PDA interface
 
 A module can give the PDA its own screens: pages, buttons, lists, menus, and a slot for

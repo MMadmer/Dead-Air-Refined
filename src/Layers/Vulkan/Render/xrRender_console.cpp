@@ -349,6 +349,9 @@ int ps_r__grass_occlusion = 7;
 float ps_r__spec_f0 = 0.8f;
 float ps_r__spec_f0_max = 0.16f;
 float ps_r__spec_smooth = 3.f;
+// The hue of the base colour a stock material's reflection takes per unit of its texture's metal slices (da_pbr.h), a
+// look constant.
+float ps_r__pbr_metal = 0.5f;
 // Middle/far sun cascade reuse TTL in ms, 0 = rebuild every frame (default). The cascade
 // volume is fitted to the camera frustum, but cache validity never checks the view direction,
 // so any turn or walk applies sun light through a stale volume: the newly revealed part of
@@ -1603,6 +1606,7 @@ void xrRender_sync_preset_derived()
     ps_r__spec_f0 = 0.8f;
     ps_r__spec_f0_max = 0.16f;
     ps_r__spec_smooth = 3.f;
+    ps_r__pbr_metal = 0.5f;
     ps_r__fade_time = 0.35f;
     ps_r__grass_fade_start = grass_fade_by_preset[ps_Preset];
     ps_r__grass_fade_flat = grass_flat_by_preset[ps_Preset];
@@ -2142,7 +2146,9 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__mblur_shutter", &ps_r__mblur_shutter, 0.f, 1.f);
     CMD4(CCC_RuntimeFloat, "r__froxel_strength", &ps_r__froxel_strength, 0.f, 100.f);
     CMD4(CCC_RuntimeFloat, "r__froxel_torch", &ps_r__froxel_torch, 0.f, 100.f);
-    CMD4(CCC_RuntimeInteger, "r__spec_ggx", &ps_r__spec_ggx, 0, 3); // QA: 2 the gloss as grey, 3 the lights' and the sky's specular
+    // QA: 2 the gloss as grey, 3 the lights' and the sky's specular, 4 the metalness (red) and a material set (green)
+    CMD4(CCC_RuntimeInteger, "r__spec_ggx", &ps_r__spec_ggx, 0, 4);
+    CMD4(CCC_RuntimeFloat, "r__pbr_metal", &ps_r__pbr_metal, 0.f, 1.f);
     CMD4(CCC_RuntimeFloat, "r__spec_f0", &ps_r__spec_f0, 0.f, 4.f);
     CMD4(CCC_RuntimeInteger, "r__particle_light", &ps_r__particle_light, 0, 3);
     CMD4(CCC_Integer, "r__ssr", &ps_r__ssr, 0, 2);

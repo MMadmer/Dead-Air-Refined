@@ -123,6 +123,7 @@ extern ECORE_API int ps_r__grass_occlusion;
 extern ECORE_API float ps_r__spec_f0;
 extern ECORE_API float ps_r__spec_f0_max;
 extern ECORE_API float ps_r__spec_smooth;
+extern ECORE_API float ps_r__pbr_metal;
 extern ECORE_API int ps_r__sun_cache_ms;
 
 extern ECORE_API float ps_r__Detail_l_ambient;

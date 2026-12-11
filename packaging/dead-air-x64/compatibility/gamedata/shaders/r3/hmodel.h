@@ -19,6 +19,13 @@ TextureCube		sky_s1;
 uniform float4	env_color;        // color.w  = lerp factor
 uniform float3x4	m_v2w;
 
+#ifdef GRIZZLY_VULKAN
+// DOOM's analytic environment BRDF of the last hmodel_parts, spec_e = A (1 - f0) + B f0: combine_1.ps takes it per
+// channel for a metal's coloured f0 (da_pbr.h).
+static float da_env_a = 0.0f;
+static float da_env_b = 0.0f;
+#endif
+
 // The specular term in its two factors: the sky's cube in the mirror direction (env_s) and its weight by the
 // material and the gloss (hspecular = env_s * spec_w). combine_1 puts the traced or screen-space reflection in place of
 // the cube, at spec_e: the same weight without the sky the point sees (h), which a reflection of what is really there
@@ -82,6 +89,10 @@ void hmodel_parts
 		const float B = 0.4f + 0.6f * ( 1.0f - exp2( -9.5f * smooth * nv ) );
 		const float f0 = da_spec_f0( s );
 		spec_e = A * ( 1.0f - f0 ) + B * f0;
+#ifdef GRIZZLY_VULKAN
+		da_env_a = A;
+		da_env_b = B;
+#endif
 		spec_w = spec_e * saturate( hscale );
 	}
 }

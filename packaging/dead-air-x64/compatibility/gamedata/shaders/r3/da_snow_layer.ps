@@ -1030,5 +1030,16 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	// a stock material under little snow keeps its word bit for bit (the ground flag goes under snow)
 	[branch] if (!snow_code && k <= 0.1)
 		o.g0.w = P.w;
+#if defined(GRIZZLY_VULKAN) && defined(GBUFFER_OPTIMIZATION)
+	// A material set's metal under thin snow: the albedo blended toward the snow is no metal's base colour, so the
+	// pixels go over to the dielectric by interleaved gradient noise as the cover rises, all kept at a tenth, none
+	// at a half (gbuffer_pack.h).
+	[branch] if (!snow_code && k > 0.1 && gbuf_unpack_set(P.w) > 0.5)
+	{
+		const float ign = frac(52.9829189 * frac(dot(pos2d.xy, float2(0.06711056, 0.00583715))));
+		[flatten] if ((k - 0.1) * 2.5 > ign)
+			o.g0.w = asfloat(asuint(o.g0.w) & ~USABLE_BIT_13);
+	}
+#endif
 	return o;
 }

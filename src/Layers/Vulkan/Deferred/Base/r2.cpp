@@ -443,6 +443,16 @@ static class cl_da_spec : public R_constant_setup
     }
 } binder_da_spec;
 
+// The materials (da_pbr.h): the hue a stock metal's reflection takes, a material set's dielectric f0, the frame & 63
+// (the dither of a set's metal bit).
+static class cl_da_pbr : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        cmd_list.set_c(C, ps_r__pbr_metal, 0.04f, float(Device.dwFrame & 63), 0.f);
+    }
+} binder_da_pbr;
+
 // The local lights' falloff (da_light_falloff.h): the share of the inverse-square shape, its core, its gain.
 static class cl_da_light_falloff : public R_constant_setup
 {
@@ -961,6 +971,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_cloud_shadow", &binder_da_cloud_shadow);
     Resources->RegisterConstantSetup("da_tonemap_params", &binder_da_tonemap_params);
     Resources->RegisterConstantSetup("da_spec", &binder_da_spec);
+    Resources->RegisterConstantSetup("da_pbr", &binder_da_pbr);
     Resources->RegisterConstantSetup("da_light_falloff", &binder_da_light_falloff);
     Resources->RegisterConstantSetup("da_wmark", &binder_da_wmark);
     da_particle_light_register(*Resources);

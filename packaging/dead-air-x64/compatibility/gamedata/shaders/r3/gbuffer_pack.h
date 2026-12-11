@@ -78,6 +78,17 @@ float3 gbuf_unpack_normal( float2 norm )
 // level the depth around it looks from afar.
 static uint da_gbuf_ground = 0u;
 
+#ifdef GRIZZLY_VULKAN
+// Raised by a shader of a material set (da_pbr.h): da_gbuf_set on its every pixel, da_gbuf_metal on a metal one. Bit 25
+// is the fifth bit of the material code, which bit 31 carries as well (the unpack reads it there), and bit 26 the guard
+// below, which keeps the FP16 exponent off its all-ones value: every other writer stores bit 25 as bit 31 and bit 26
+// exactly when bit 25 is clear. A set writes a code under 16 (bit 31 clear) and no guard, its metal in bit 25: the
+// word of a set is the one with bits 26 and 31 both clear, whatever its code, and never an infinity. A blend between
+// metal and not is dithered by the writer.
+static uint da_gbuf_set = 0u;
+static uint da_gbuf_metal = 0u;
+#endif
+
 float gbuf_pack_hemi_mtl( float hemi, float mtl )
 {
    uint packed_mtl = uint( ( mtl / 1.333333333 ) * 31.0 );
@@ -85,7 +96,11 @@ float gbuf_pack_hemi_mtl( float hemi, float mtl )
 	// the low FP16 mantissa bit, carries the ground flag.
 	uint packed = ( MUST_BE_SET + ( uint( saturate(hemi) * 127.9 ) << 14 ) + ( ( packed_mtl & uint( 31 ) ) << 21 )
 		+ ( da_gbuf_ground != 0u ? USABLE_BIT_1 : 0u ) );
-
+#ifdef GRIZZLY_VULKAN
+	if( da_gbuf_set != 0u )
+		packed |= da_gbuf_metal != 0u ? USABLE_BIT_13 : 0u;
+	else
+#endif
    if( ( packed & USABLE_BIT_13 ) == 0 )
       packed |= USABLE_BIT_14;
 
@@ -104,6 +119,22 @@ float gbuf_unpack_ground( float mtl_hemi )
 {
 	return ( asuint( mtl_hemi ) & USABLE_BIT_1 ) != 0u ? 1.0 : 0.0;
 }
+
+#ifdef GRIZZLY_VULKAN
+// A word of a material set: the bit every word has, with neither the guard nor the code's fifth bit (see above). A
+// cleared pixel has none of the three.
+float gbuf_unpack_set( float mtl_hemi )
+{
+	return ( asuint( mtl_hemi ) & ( MUST_BE_SET | USABLE_BIT_14 | USABLE_BIT_15 ) ) == MUST_BE_SET ? 1.0 : 0.0;
+}
+
+// The metal of a set's pixel (only a set's: on another word bit 25 is its code's fifth bit).
+
+float gbuf_unpack_metal( float mtl_hemi )
+{
+	return ( asuint( mtl_hemi ) & USABLE_BIT_13 ) != 0u ? 1.0 : 0.0;
+}
+#endif
 
 float gbuf_unpack_mtl( float mtl_hemi )
 {

@@ -23,6 +23,11 @@ PNG, JPEG, TGA or BMP pictures by `tools/graphics/ktx2.py make`. The stock conte
 - A season's look of a material is the same set under `textures\seasons\<season>\` by the same names, as for a
   DDS texture (`texture_season_overlay`). A map the season does not change is not repeated there.
 - Which shader reads which map is the shader's: the stock shaders read the stock pairs; a shader made for this set
-  binds these files by these names. Until the renderer shades by roughness and metalness, such a shader takes the
-  gloss of the stock lighting as 1 - roughness and reads the base colour as it is stored (the loader describes
-  the sRGB tag as linear, IMAGES.md section 6).
+  binds these files by these names. A model the game loads (an `.ogf`; level geometry is compiled with the shaders
+  of `shaders.xr` and cannot) wears a set through the engine shader `models\pbr` (`models\pbr_aref`
+  when the base colour's coverage cuts it out): the surface's texture is the base colour, and `_n` and `_rma` beside
+  it are read by name. The Vulkan renderer shades it by its roughness and metalness (VULKAN_RENDERER.md, section 12);
+  a roughness under 0.2 is taken as 0.2, and the height is not read yet. The base colour is read as it is stored
+  (the loader describes the sRGB tag as linear, IMAGES.md section 6).
+- A module ships a set as DDS by the same names (BC7 or BC1 for the base colour, BC5 for the normal, BC7 for the
+  surface): the loader finds a texture by its name, whatever its container.
