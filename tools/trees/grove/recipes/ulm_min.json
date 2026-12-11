@@ -24,12 +24,16 @@
    "seed": 1,
    "params": {
     "add_horizontal": 0.5,
-    "add_angle": 0.6,
-    "turn_up": 0.4,
-    "favor_end": 0.6,
+    "add_angle": 0.78,
+    "turn_up": 0.08,
+    "favor_end": 0.18,
     "twig_density": 1.0,
-    "drop_shaded": 0.105,
-    "twig_longevity": 5
+    "drop_shaded": 0.042,
+    "twig_longevity": 8,
+    "surround_enabled": false,
+    "shade_area": 4.0,
+    "favor_bright": 0.3,
+    "turn_to_horizon": 0.4
    },
    "leaf_keep": 0.438
   },
@@ -40,11 +44,15 @@
    "seed": 1,
    "params": {
     "simulation_scale": 1.2,
-    "drop_shaded": 0.105,
-    "twig_longevity": 5,
-    "twig_density": 1.0
+    "drop_shaded": 0.063,
+    "twig_longevity": 8,
+    "twig_density": 1.0,
+    "surround_enabled": false,
+    "shade_area": 4.0,
+    "favor_bright": 0.3
    },
-   "leaf_keep": 0.411
+   "leaf_keep": 0.411,
+   "crown_base": 0.2
   },
   {
    "name": "ulm_min_t1",
@@ -53,15 +61,16 @@
    "seed": 1,
    "params": {
     "simulation_scale": 1.2,
-    "surround_enabled": true,
-    "surround_density": 0.2,
-    "surround_distance": 5.0,
-    "drop_shaded": 0.105,
-    "twig_longevity": 5,
-    "twig_density": 1.0
+    "surround_enabled": false,
+    "drop_shaded": 0.063,
+    "twig_longevity": 8,
+    "twig_density": 1.0,
+    "shade_area": 4.0,
+    "favor_bright": 0.3
    },
-   "leaf_keep": 0.368
+   "leaf_keep": 0.368,
+   "crown_base": 0.2
   }
  ],
- "crown_base": 0.3
+ "crown_base": 0.2
 }

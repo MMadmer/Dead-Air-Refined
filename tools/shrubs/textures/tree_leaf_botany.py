@@ -4,14 +4,15 @@
 tools/trees/textures/leaf_layers.py): per tree
 species its leaf kind, the sizes (m) the layers are drawn at and the element sizes their squares are fitted to (the
 same keys the shrubs' species carry in tools/shrubs/make_shrubs.py, so tools/trees/make_trees.py can take them as
-they are), and its spray - the stretch of shoot with its leaves the spray card shows for the far tiers.
+they are), its spray - the stretch of shoot with its leaves, whose internodes, leaves a node and angles the branch
+card's shoots carry - and BRANCH, the branch card's branchlet.
 
 Ids are tree_colours.json's (the trees' research); one colliding with a shrub id takes a 't_' prefix (t_pru_cer, the
 sour cherry grown as a tree: it wears the shrub's own leaf layers - one species, one leaf).
 
 arch keys: leaf_kind simple | lobed | compound | palmate | needles; leaf_len, leaf_wid [min, max] (a simple leaf's
 blade, a compound leaf's leaflet); petiole; compound: leaflets, rachis, leaflet_angle (deg); needles: needle_len,
-leaf_spacing (the tuft's stretch of shoot); the spray (far tiers, cards): leaflets (leaves on it; a compound
+leaf_spacing (the tuft's stretch of shoot); the spray (the branch card's shoots): leaflets (leaves on it; a compound
 species' spray: card_leaves), leaf_spacing, leaf_per_node, leaf_phyllo (deg), leaf_angle [min, max] (deg from the
 shoot), spray_len.
 """
@@ -107,6 +108,21 @@ COMPOUND = {
 }
 # Palmately compound leaves: leaflets fanning from the petiole's tip (the middle largest), their spread.
 PALMATE = {'aes_hip': dict(n=(7, 5), spread=88.0, sizes=(1.0, 0.85, 0.66, 0.46))}
+
+# The branch card (tools/trees/textures/leaf_layers.py branch_card), the grown crowns' foliage: the length (m) of the
+# branchlet one card shows, from its shoot's base to its farthest leaf - longer for larger leaves, a compound or
+# palmate species' whole leaves the longest -, and its form where it is no leafy spray: a pine's whorled shoots in
+# their needle brushes, a spruce's flat frond.
+BRANCH = {
+    'pin_syl': dict(len=0.5, form='whorled'), 'pic_abi': dict(len=0.5, form='frond'),
+    'bet_pen': dict(len=0.45), 'bet_pub': dict(len=0.45), 'pop_tre': dict(len=0.5), 'que_rob': dict(len=0.52),
+    'car_bet': dict(len=0.48), 'ace_pla': dict(len=0.56), 'til_cor': dict(len=0.5), 'fra_exc': dict(len=0.64),
+    'ulm_lae': dict(len=0.5), 'ulm_min': dict(len=0.46), 'sor_auc': dict(len=0.55), 'aln_glu': dict(len=0.5),
+    'sal_alb': dict(len=0.45), 'sal_fra': dict(len=0.48), 'pop_nig': dict(len=0.5), 'pop_alb': dict(len=0.52),
+    'pop_can': dict(len=0.55), 'rob_pse': dict(len=0.55), 'ace_neg': dict(len=0.56), 'ace_pse': dict(len=0.58),
+    'aes_hip': dict(len=0.72), 'que_rub': dict(len=0.58), 'fra_pen': dict(len=0.58), 'mal_dom': dict(len=0.48),
+    'pyr_com': dict(len=0.48), 'pru_dom': dict(len=0.48), 'jug_reg': dict(len=0.75),
+}
 
 # Every tree species of the research, in its order (tree_colours.json), the shared ones included.
 ORDER = ['pin_syl', 'pic_abi', 'bet_pen', 'bet_pub', 'pop_tre', 'que_rob', 'car_bet', 'ace_pla', 'til_cor', 'fra_exc',

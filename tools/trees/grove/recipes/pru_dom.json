@@ -29,9 +29,19 @@
    "params": {
     "simulation_flushes": 3,
     "add_chance": 1.0,
-    "drop_shaded": 0.25
+    "drop_shaded": 0.15,
+    "surround_enabled": false,
+    "twig_density": 0.85,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.08,
+    "add_angle": 0.975,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.06
    },
-   "leaf_scale": 1.205
+   "leaf_scale": 1.205,
+   "leaf_keep": 1.0
   },
   {
    "name": "pru_dom_m1",
@@ -40,9 +50,16 @@
    "seed": 102,
    "params": {
     "simulation_flushes": 4,
-    "drop_shaded": 0.122,
-    "twig_longevity": 6,
-    "twig_density": 0.9
+    "drop_shaded": 0.073,
+    "twig_longevity": 9,
+    "twig_density": 0.9,
+    "surround_enabled": false,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.18,
+    "add_angle": 0.862,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.12
    },
    "leaf_keep": 0.542
   },
@@ -53,12 +70,17 @@
    "seed": 103,
    "params": {
     "simulation_flushes": 4,
-    "add_angle": 0.8,
+    "add_angle": 0.92,
     "bend_weight": 0.7,
-    "favor_end": 0.2,
-    "drop_shaded": 0.122,
-    "twig_longevity": 6,
-    "twig_density": 0.9
+    "favor_end": 0.12,
+    "drop_shaded": 0.073,
+    "twig_longevity": 9,
+    "twig_density": 0.9,
+    "surround_enabled": false,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.18,
+    "turn_to_horizon": 0.25
    },
    "leaf_keep": 0.311
   }

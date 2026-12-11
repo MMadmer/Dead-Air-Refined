@@ -59,7 +59,7 @@ twig_r = 0.01
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 94, 95, -1, -1
+leaf_tex = 94, 95, 96, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 19
 bark_tex_upper = 20
@@ -68,9 +68,13 @@ bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.25
 leaf_fit = 1.0331, 1.0638, 0.0165, 0.2281
-card_fit = 1, 1, 0
+card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
+; the spray card's own coverage of its square (the far mass's clumps)
+card_cover = 0.3796
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4172
 ; the upper bark's own tile scale
 bark_scale_upper = 8
 ; season keys (day of year: value; colours sRGB)
@@ -104,7 +108,7 @@ name = pic_abi
 height = 18, 30
 width = 0.3, 0.4
 classes = TREE, YOUNG
-models = pic_abi_s2, pic_abi_s1, pic_abi_y1, pic_abi_y2, pic_abi_m2, pic_abi_m1, pic_abi_t2, pic_abi_t1
+models = pic_abi_s2, pic_abi_s1, pic_abi_y1, pic_abi_y2, pic_abi_m2, pic_abi_m1, pic_abi_t1, pic_abi_t2
 dead = 0
 spread_days = 5
 ; architecture: the crown field's envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)
@@ -159,7 +163,7 @@ twig_r = 0.008
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 96, 97, -1, -1
+leaf_tex = 97, 98, 99, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 21
 bark_tex_upper = 21
@@ -167,10 +171,14 @@ bark_zone = 0.0833, 0.3333
 bark_zone_mode = share
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2364
-card_fit = 1, 1, 0
+leaf_fit = 1.0331, 1.0638, 0.0165, 0.2361
+card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 4.1667
+; the spray card's own coverage of its square (the far mass's clumps)
+card_cover = 0.2824
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.3104
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 1:1
 leaf_grow = 1:1
@@ -251,7 +259,7 @@ twig_r = 0.012
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 98, 100, 101, -1
+leaf_tex = 100, 102, 103, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 23
 bark_tex_upper = 22
@@ -264,7 +272,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 5.8333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4207
+card_cover = 0.4945
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5435
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -349,7 +359,7 @@ twig_r = 0.01
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 102, 104, 105, -1
+leaf_tex = 104, 106, 107, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 24
 bark_tex_upper = 22
@@ -362,7 +372,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 7.5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.357
+card_cover = 0.4392
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4827
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -447,7 +459,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 106, 109, 110, -1
+leaf_tex = 108, 111, 112, -1
 leaf_hull = 0.5258, 0.25, 0.2268, 0.3125, 0.9477, 0.9654
 bark_tex = 29
 bark_tex_upper = 25
@@ -460,7 +472,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 5.6667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2129
+card_cover = 0.454
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.499
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -496,7 +510,7 @@ name = que_rob
 height = 20, 28
 width = 0.55, 0.9
 classes = TREE, YOUNG
-models = que_rob_s1, que_rob_s2, que_rob_y2, que_rob_y1, que_rob_m1, que_rob_m2, que_rob_t1, que_rob_t2
+models = que_rob_s1, que_rob_s2, que_rob_y2, que_rob_y1, que_rob_m1, que_rob_m2, que_rob_t2, que_rob_t1
 dead = 0
 spread_days = 5
 ; architecture: the crown field's envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)
@@ -549,7 +563,7 @@ marcescent = 0.6
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 111, 114, 115, -1
+leaf_tex = 113, 116, 117, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 31
 bark_tex_upper = 38
@@ -562,7 +576,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 4.5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2533
+card_cover = 0.4554
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5005
 ; the upper bark's own tile scale
 bark_scale_upper = 3.6667
 ; season keys (day of year: value; colours sRGB)
@@ -651,7 +667,7 @@ marcescent = 0.4
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 116, 119, 120, -1
+leaf_tex = 118, 121, 122, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 39
 bark_tex_upper = -1
@@ -664,7 +680,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 2.5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3108
+card_cover = 0.4852
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5332
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 110:1, 111:0, 118:0.45, 140:1
 leaf_grow = 110:1, 111:0.3, 140:0.85, 160:1
@@ -745,7 +763,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 121, 123, 124, -1
+leaf_tex = 123, 125, 126, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 33
 bark_tex_upper = 33
@@ -758,7 +776,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 6.6667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.336
+card_cover = 0.5247
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5767
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 108:1, 109:0, 115:0.45, 138:1
 leaf_grow = 108:1, 109:0.3, 138:0.85, 158:1
@@ -837,7 +857,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 125, 127, 128, -1
+leaf_tex = 127, 129, 130, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 35
 bark_tex_upper = 35
@@ -850,7 +870,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2263
+card_cover = 0.5034
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5532
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 111:1, 112:0, 120:0.45, 142:1
 leaf_grow = 111:1, 112:0.3, 142:0.85, 162:1
@@ -929,7 +951,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 129, 130, 131, -1
+leaf_tex = 131, 132, 133, -1
 leaf_hull = 0.1593, 0.0938, 0.2167, 0.1562, 0.9543, 0.9595
 bark_tex = 36
 bark_tex_upper = 38
@@ -942,7 +964,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 9.1667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.0958
+card_cover = 0.3112
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.342
 ; the upper bark's own tile scale
 bark_scale_upper = 3.6667
 ; season keys (day of year: value; colours sRGB)
@@ -1023,7 +1047,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 132, 134, 135, -1
+leaf_tex = 134, 136, 137, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 40
 bark_tex_upper = -1
@@ -1036,7 +1060,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 6.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3813
+card_cover = 0.5082
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5585
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 108:1, 109:0, 117:0.45, 140:1
 leaf_grow = 108:1, 109:0.3, 140:0.85, 160:1
@@ -1115,7 +1141,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 136, 138, 139, -1
+leaf_tex = 138, 140, 141, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 41
 bark_tex_upper = -1
@@ -1128,7 +1154,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3968
+card_cover = 0.4707
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5173
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 110:1, 111:0, 120:0.45, 142:1
 leaf_grow = 110:1, 111:0.3, 142:0.85, 162:1
@@ -1207,7 +1235,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 140, 141, 142, -1
+leaf_tex = 142, 143, 144, -1
 leaf_hull = 0.1898, 0.0625, 0.1611, 0.125, 0.9276, 0.9564
 bark_tex = 43
 bark_tex_upper = 42
@@ -1220,7 +1248,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 5.8333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.198
+card_cover = 0.4459
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.49
 ; the upper bark's own tile scale
 bark_scale_upper = 1.8333
 ; season keys (day of year: value; colours sRGB)
@@ -1254,7 +1284,7 @@ name = aln_glu
 height = 18, 25
 width = 0.4, 0.55
 classes = TREE, YOUNG
-models = aln_glu_s1, aln_glu_s2, aln_glu_y2, aln_glu_y1, aln_glu_m2, aln_glu_m1, aln_glu_t1, aln_glu_t2
+models = aln_glu_s1, aln_glu_s2, aln_glu_y2, aln_glu_y1, aln_glu_m1, aln_glu_m2, aln_glu_t1, aln_glu_t2
 dead = 0
 spread_days = 5
 ; architecture: the crown field's envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)
@@ -1303,7 +1333,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 143, 146, 147, -1
+leaf_tex = 145, 148, 149, -1
 leaf_hull = 0.311, 0.125, 0.3365, 0.1875, 0.9169, 0.9969
 bark_tex = 45
 bark_tex_upper = 44
@@ -1316,7 +1346,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3827
+card_cover = 0.4895
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.538
 ; the upper bark's own tile scale
 bark_scale_upper = 3.3333
 ; season keys (day of year: value; colours sRGB)
@@ -1401,7 +1433,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 148, 150, 151, -1
+leaf_tex = 150, 152, 153, -1
 leaf_hull = 0.5662, 0.0625, 0.8677, 0.1562, 0.9889, 0.9061
 bark_tex = 46
 bark_tex_upper = 46
@@ -1414,7 +1446,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 7.5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3075
+card_cover = 0.4238
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4658
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 103:1, 104:0, 112:0.45, 135:1
 leaf_grow = 103:1, 104:0.3, 135:0.85, 155:1
@@ -1497,7 +1531,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 152, 153, 154, -1
+leaf_tex = 154, 155, 156, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 47
 bark_tex_upper = 47
@@ -1510,7 +1544,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 7.5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2915
+card_cover = 0.4712
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5179
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 102:1, 103:0, 110:0.45, 133:1
 leaf_grow = 102:1, 103:0.3, 133:0.85, 153:1
@@ -1593,7 +1629,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 155, 158, 159, -1
+leaf_tex = 157, 160, 161, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 27
 bark_tex_upper = 27
@@ -1606,7 +1642,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 9.1667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2782
+card_cover = 0.4745
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5215
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 111:1, 112:0, 120:0.45, 142:1
 leaf_grow = 111:1, 112:0.3, 142:0.85, 162:1
@@ -1689,7 +1727,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 160, 163, 164, -1
+leaf_tex = 162, 165, 166, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 30
 bark_tex_upper = 26
@@ -1702,7 +1740,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 9.1667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2486
+card_cover = 0.5178
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5691
 ; the upper bark's own tile scale
 bark_scale_upper = 5.8333
 ; season keys (day of year: value; colours sRGB)
@@ -1783,7 +1823,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 165, 166, 167, -1
+leaf_tex = 167, 168, 169, -1
 leaf_hull = 0.2493, 0.0625, 1, 0.75, 0.7976, 0.0938
 bark_tex = 28
 bark_tex_upper = 28
@@ -1796,7 +1836,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 9.1667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3845
+card_cover = 0.5231
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5749
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 118:1, 119:0, 128:0.45, 150:1
 leaf_grow = 118:1, 119:0.3, 150:0.85, 170:1
@@ -1877,7 +1919,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 168, 169, 170, -1
+leaf_tex = 170, 171, 172, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 51
 bark_tex_upper = -1
@@ -1890,7 +1932,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 6.6667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.1126
+card_cover = 0.4024
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4422
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 128:1, 129:0, 137:0.45, 160:1
 leaf_grow = 128:1, 129:0.3, 160:0.85, 180:1
@@ -1969,7 +2013,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 171, 173, 174, -1
+leaf_tex = 173, 175, 176, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 52
 bark_tex_upper = 52
@@ -1982,7 +2026,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 4.1667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.117
+card_cover = 0.3256
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.3578
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 101:1, 102:0, 110:0.45, 135:1
 leaf_grow = 101:1, 102:0.3, 135:0.85, 155:1
@@ -2061,7 +2107,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 175, 177, 178, -1
+leaf_tex = 177, 179, 180, -1
 leaf_hull = 0.4724, 0.0625, 0.3559, 0.125, 0.9731, 0.9333
 bark_tex = 34
 bark_tex_upper = 34
@@ -2074,7 +2120,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2366
+card_cover = 0.4937
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5426
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 110:1, 111:0, 118:0.45, 140:1
 leaf_grow = 110:1, 111:0.3, 140:0.85, 160:1
@@ -2153,7 +2201,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 179, 180, 181, -1
+leaf_tex = 181, 182, 183, -1
 leaf_hull = 0.7092, 0.1875, 0.7697, 0.25, 0.983, 0.942
 bark_tex = 48
 bark_tex_upper = 49
@@ -2166,7 +2214,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 7.5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2501
+card_cover = 0.4637
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5096
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -2252,7 +2302,7 @@ marcescent = 0.5
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 182, 184, 185, -1
+leaf_tex = 184, 186, 187, -1
 leaf_hull = 0.7316, 0.1562, 0.6177, 0.2188, 0.9571, 0.9499
 bark_tex = 32
 bark_tex_upper = 32
@@ -2265,7 +2315,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2765
+card_cover = 0.4728
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5196
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 123:1, 124:0, 132:0.45, 155:1
 leaf_grow = 123:1, 124:0.3, 155:0.85, 175:1
@@ -2346,7 +2398,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 186, 187, 188, -1
+leaf_tex = 188, 189, 190, -1
 leaf_hull = 0.1444, 0.0938, 0.1238, 0.1562, 0.9711, 0.9487
 bark_tex = 37
 bark_tex_upper = -1
@@ -2359,7 +2411,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 9.1667
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.1101
+card_cover = 0.3701
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4067
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 113:1, 114:0, 122:0.45, 145:1
 leaf_grow = 113:1, 114:0.3, 145:0.85, 165:1
@@ -2438,7 +2492,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 189, 192, 193, -1
+leaf_tex = 191, 194, 195, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 53
 bark_tex_upper = -1
@@ -2451,7 +2505,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3502
+card_cover = 0.465
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.511
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 106:1, 107:0, 115:0.45, 138:1
 leaf_grow = 106:1, 107:0.3, 138:0.85, 158:1
@@ -2529,7 +2585,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 194, 196, 197, -1
+leaf_tex = 196, 198, 199, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 54
 bark_tex_upper = -1
@@ -2542,7 +2598,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 4.5
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2015
+card_cover = 0.4739
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5208
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 103:1, 104:0, 112:0.45, 135:1
 leaf_grow = 103:1, 104:0.3, 135:0.85, 155:1
@@ -2633,6 +2691,10 @@ leaf_fit = 1.2715, 1.104, 0.2385, 0.488
 card_fit = 1.073, 0.9587, 0.0064
 young_relief = 0.25
 bark_scale = 6.6667
+; the spray card's own coverage of its square (the far mass's clumps)
+card_cover = 0.2439
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.2509
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 100:1, 101:0, 110:0.45, 132:1
 leaf_grow = 100:1, 101:0.3, 132:0.85, 152:1
@@ -2710,7 +2772,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 198, 200, 201, -1
+leaf_tex = 200, 202, 203, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 55
 bark_tex_upper = 55
@@ -2723,7 +2785,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 2
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3201
+card_cover = 0.4648
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5108
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 101:1, 102:0, 110:0.45, 133:1
 leaf_grow = 101:1, 102:0.3, 133:0.85, 153:1
@@ -2804,7 +2868,7 @@ twig_r = 0.006
 ; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
-leaf_tex = 202, 204, 205, -1
+leaf_tex = 204, 206, 207, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 56
 bark_tex_upper = 57
@@ -2817,7 +2881,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 3.8333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.1413
+card_cover = 0.4321
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4749
 ; the upper bark's own tile scale
 bark_scale_upper = 2.3333
 ; season keys (day of year: value; colours sRGB)
@@ -2853,7 +2919,7 @@ name = aln_glu_brn
 height = 18, 25
 width = 0.4, 0.55
 classes = TREE, YOUNG
-models = aln_glu_s1, aln_glu_s2, aln_glu_y2, aln_glu_y1, aln_glu_m2, aln_glu_m1, aln_glu_t1, aln_glu_t2
+models = aln_glu_s1, aln_glu_s2, aln_glu_y2, aln_glu_y1, aln_glu_m1, aln_glu_m2, aln_glu_t1, aln_glu_t2
 dead = 0
 spread_days = 5
 ; architecture: the crown field's envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)
@@ -2904,7 +2970,7 @@ twig_r = 0.006
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 143, 146, 147, -1
+leaf_tex = 145, 148, 149, -1
 leaf_hull = 0.311, 0.125, 0.3365, 0.1875, 0.9169, 0.9969
 bark_tex = 60
 bark_tex_upper = 45
@@ -2917,7 +2983,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3827
+card_cover = 0.4895
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.538
 ; the upper bark's own tile scale
 bark_scale_upper = 5
 ; season keys (day of year: value; colours sRGB)
@@ -3004,7 +3072,7 @@ twig_r = 0.012
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 98, 100, 101, -1
+leaf_tex = 100, 102, 103, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 60
 bark_tex_upper = 22
@@ -3017,7 +3085,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4207
+card_cover = 0.4945
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5435
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3104,7 +3174,7 @@ twig_r = 0
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; all the way up
-leaf_tex = 98, 100, 101, -1
+leaf_tex = 100, 102, 103, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 60
 bark_tex_upper = -1
@@ -3117,7 +3187,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4207
+card_cover = 0.4945
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5435
 ; season keys (day of year: value; colours sRGB)
 leaf_out = 102:1, 103:0, 110:0.45, 135:1
 leaf_grow = 102:1, 103:0.3, 135:0.85, 155:1
@@ -3202,7 +3274,7 @@ twig_r = 0.01
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 102, 104, 105, -1
+leaf_tex = 104, 106, 107, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 60
 bark_tex_upper = 22
@@ -3215,7 +3287,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.357
+card_cover = 0.4392
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4827
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3300,7 +3374,7 @@ twig_r = 0.006
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 186, 187, 188, -1
+leaf_tex = 188, 189, 190, -1
 leaf_hull = 0.1444, 0.0938, 0.1238, 0.1562, 0.9711, 0.9487
 bark_tex = 60
 bark_tex_upper = 37
@@ -3313,7 +3387,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.1101
+card_cover = 0.3701
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4067
 ; the upper bark's own tile scale
 bark_scale_upper = 9.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3398,7 +3474,7 @@ twig_r = 0.006
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 160, 163, 164, -1
+leaf_tex = 162, 165, 166, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 60
 bark_tex_upper = 30
@@ -3411,7 +3487,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2486
+card_cover = 0.5178
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5691
 ; the upper bark's own tile scale
 bark_scale_upper = 9.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3498,7 +3576,7 @@ twig_r = 0.006
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 155, 158, 159, -1
+leaf_tex = 157, 160, 161, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 60
 bark_tex_upper = 27
@@ -3511,7 +3589,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2782
+card_cover = 0.4745
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5215
 ; the upper bark's own tile scale
 bark_scale_upper = 9.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3598,7 +3678,7 @@ twig_r = 0.006
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 106, 109, 110, -1
+leaf_tex = 108, 111, 112, -1
 leaf_hull = 0.5258, 0.25, 0.2268, 0.3125, 0.9477, 0.9654
 bark_tex = 60
 bark_tex_upper = 25
@@ -3611,7 +3691,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2129
+card_cover = 0.454
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.499
 ; the upper bark's own tile scale
 bark_scale_upper = 2.1667
 ; season keys (day of year: value; colours sRGB)
@@ -3647,7 +3729,7 @@ name = que_rob_brn
 height = 20, 28
 width = 0.55, 0.9
 classes = TREE, YOUNG
-models = que_rob_s1, que_rob_s2, que_rob_y2, que_rob_y1, que_rob_m1, que_rob_m2, que_rob_t1, que_rob_t2
+models = que_rob_s1, que_rob_s2, que_rob_y2, que_rob_y1, que_rob_m1, que_rob_m2, que_rob_t2, que_rob_t1
 dead = 0
 spread_days = 5
 ; architecture: the crown field's envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)
@@ -3702,7 +3784,7 @@ marcescent = 0.6
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 111, 114, 115, -1
+leaf_tex = 113, 116, 117, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 60
 bark_tex_upper = 31
@@ -3715,7 +3797,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2533
+card_cover = 0.4554
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5005
 ; the upper bark's own tile scale
 bark_scale_upper = 4.5
 ; season keys (day of year: value; colours sRGB)
@@ -3802,7 +3886,7 @@ twig_r = 0.006
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 148, 150, 151, -1
+leaf_tex = 150, 152, 153, -1
 leaf_hull = 0.5662, 0.0625, 0.8677, 0.1562, 0.9889, 0.9061
 bark_tex = 60
 bark_tex_upper = 46
@@ -3815,7 +3899,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3075
+card_cover = 0.4238
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4658
 ; the upper bark's own tile scale
 bark_scale_upper = 7.5
 ; season keys (day of year: value; colours sRGB)
@@ -3902,7 +3988,7 @@ twig_r = 0.006
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 152, 153, 154, -1
+leaf_tex = 154, 155, 156, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 60
 bark_tex_upper = 47
@@ -3915,7 +4001,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2915
+card_cover = 0.4712
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5179
 ; the upper bark's own tile scale
 bark_scale_upper = 7.5
 ; season keys (day of year: value; colours sRGB)
@@ -4000,7 +4088,7 @@ twig_r = 0.006
 ; the squares over the elements; the bark as the species wears it
 ; the bark: the char layer,
 ; the species' main bark above the scorch line
-leaf_tex = 140, 141, 142, -1
+leaf_tex = 142, 143, 144, -1
 leaf_hull = 0.1898, 0.0625, 0.1611, 0.125, 0.9276, 0.9564
 bark_tex = 60
 bark_tex_upper = 42
@@ -4013,7 +4101,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 8.3333
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.198
+card_cover = 0.4459
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.49
 ; the upper bark's own tile scale
 bark_scale_upper = 1.8333
 ; season keys (day of year: value; colours sRGB)
@@ -4047,7 +4137,7 @@ name = aln_glu_dead
 height = 18, 25
 width = 0.4, 0.55
 classes = TREE, YOUNG
-models = aln_glu_s1, aln_glu_s2, aln_glu_y2, aln_glu_y1, aln_glu_m2, aln_glu_m1, aln_glu_t1, aln_glu_t2
+models = aln_glu_s1, aln_glu_s2, aln_glu_y2, aln_glu_y1, aln_glu_m1, aln_glu_m2, aln_glu_t1, aln_glu_t2
 dead = 0
 spread_days = 5
 ; architecture: the crown field's envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)
@@ -4097,7 +4187,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 143, 146, 147, -1
+leaf_tex = 145, 148, 149, -1
 leaf_hull = 0.311, 0.125, 0.3365, 0.1875, 0.9169, 0.9969
 bark_tex = 58
 bark_tex_upper = 59
@@ -4110,7 +4200,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.3827
+card_cover = 0.4895
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.538
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4196,7 +4288,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 98, 100, 101, -1
+leaf_tex = 100, 102, 103, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 58
 bark_tex_upper = 59
@@ -4209,7 +4301,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.4207
+card_cover = 0.4945
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5435
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4295,7 +4389,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 102, 104, 105, -1
+leaf_tex = 104, 106, 107, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 58
 bark_tex_upper = 59
@@ -4308,7 +4402,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.357
+card_cover = 0.4392
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4827
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4392,7 +4488,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 129, 130, 131, -1
+leaf_tex = 131, 132, 133, -1
 leaf_hull = 0.1593, 0.0938, 0.2167, 0.1562, 0.9543, 0.9595
 bark_tex = 58
 bark_tex_upper = 59
@@ -4405,7 +4501,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.0958
+card_cover = 0.3112
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.342
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4439,7 +4537,7 @@ name = pic_abi_dead
 height = 18, 30
 width = 0.3, 0.4
 classes = TREE, YOUNG
-models = pic_abi_s2, pic_abi_s1, pic_abi_y1, pic_abi_y2, pic_abi_m2, pic_abi_m1, pic_abi_t2, pic_abi_t1
+models = pic_abi_s2, pic_abi_s1, pic_abi_y1, pic_abi_y2, pic_abi_m2, pic_abi_m1, pic_abi_t1, pic_abi_t2
 dead = 0
 spread_days = 5
 ; architecture: the crown field's envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)
@@ -4495,7 +4593,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 96, 97, -1, -1
+leaf_tex = 97, 98, 99, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 58
 bark_tex_upper = 59
@@ -4503,10 +4601,14 @@ bark_zone = 3, 8
 bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.4
-leaf_fit = 1.0331, 1.0638, 0.0165, 0.2364
-card_fit = 1, 1, 0
+leaf_fit = 1.0331, 1.0638, 0.0165, 0.2361
+card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
+; the spray card's own coverage of its square (the far mass's clumps)
+card_cover = 0.2824
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.3104
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4592,7 +4694,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 94, 95, -1, -1
+leaf_tex = 94, 95, 96, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 58
 bark_tex_upper = 59
@@ -4601,9 +4703,13 @@ bark_zone_mode = height
 bark_zone_order = fissures
 lichen = 0.25
 leaf_fit = 1.0331, 1.0638, 0.0165, 0.2281
-card_fit = 1, 1, 0
+card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
+; the spray card's own coverage of its square (the far mass's clumps)
+card_cover = 0.3796
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.4172
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4687,7 +4793,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 106, 109, 110, -1
+leaf_tex = 108, 111, 112, -1
 leaf_hull = 0.5258, 0.25, 0.2268, 0.3125, 0.9477, 0.9654
 bark_tex = 58
 bark_tex_upper = 59
@@ -4700,7 +4806,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2129
+card_cover = 0.454
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.499
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4736,7 +4844,7 @@ name = que_rob_dead
 height = 20, 28
 width = 0.55, 0.9
 classes = TREE, YOUNG
-models = que_rob_s1, que_rob_s2, que_rob_y2, que_rob_y1, que_rob_m1, que_rob_m2, que_rob_t1, que_rob_t2
+models = que_rob_s1, que_rob_s2, que_rob_y2, que_rob_y1, que_rob_m1, que_rob_m2, que_rob_t2, que_rob_t1
 dead = 0
 spread_days = 5
 ; architecture: the crown field's envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)
@@ -4790,7 +4898,7 @@ marcescent = 0.6
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 111, 114, 115, -1
+leaf_tex = 113, 116, 117, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 58
 bark_tex_upper = 59
@@ -4803,7 +4911,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2533
+card_cover = 0.4554
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5005
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4889,7 +4999,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 152, 153, 154, -1
+leaf_tex = 154, 155, 156, -1
 leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
 bark_tex = 58
 bark_tex_upper = 59
@@ -4902,7 +5012,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.2915
+card_cover = 0.4712
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.5179
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -4986,7 +5098,7 @@ twig_r = 0
 ; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
 ; the squares over the elements; the bark as the species wears it
 ; the bark: deadwood_bark up the trunk, deadwood_bare above the zone
-leaf_tex = 140, 141, 142, -1
+leaf_tex = 142, 143, 144, -1
 leaf_hull = 0.1898, 0.0625, 0.1611, 0.125, 0.9276, 0.9564
 bark_tex = 58
 bark_tex_upper = 59
@@ -4999,7 +5111,9 @@ card_fit = 1.0331, 1.0638, 0.0165
 young_relief = 0.25
 bark_scale = 10
 ; the spray card's own coverage of its square (the far mass's clumps)
-card_cover = 0.198
+card_cover = 0.4459
+; the grown trees' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves cover
+leaf_cards = 0.49
 ; the upper bark's own tile scale
 bark_scale_upper = 10
 ; season keys (day of year: value; colours sRGB)
@@ -5061,7 +5175,7 @@ species = mal_dom:35, pru_dom:25, pyr_com:15, t_pru_cer:12, ace_neg:8, jug_reg:5
 
 [tree_community_9]
 name = red_forest
-species = pin_syl:45, bet_pen:32, pop_tre:13, aln_glu:10
+species = pin_syl:45, bet_pen:35, pop_tre:8, aln_glu:4, bet_pub:3, sal_fra:3, que_rob:2
 
 [tree_community_10]
 name = roadside
@@ -5093,7 +5207,7 @@ species = bet_pen_dead:9, que_rob_dead:2, pop_tre_dead:2, sor_auc_dead:1
 
 [tree_community_17]
 name = red_forest_dead
-species = bet_pen_dead:32, pop_tre_dead:13, aln_glu_dead:10
+species = bet_pen_dead:35, pop_tre_dead:8, aln_glu_dead:4, bet_pub_dead:3, sal_fra_dead:3, que_rob_dead:2
 
 [tree_community_18]
 name = alder_swamp_dead
@@ -5113,9 +5227,130 @@ species = que_rob:2, pop_tre:2
 
 [tree_community_22]
 name = red_forest_thick
-species = pop_tre:13, aln_glu:10
+species = pop_tre:8, aln_glu:4, sal_fra:3, que_rob:2
+
+[tree_community_23]
+name = zone_village
+species = bet_pen:30, pin_syl:18, pop_tre:12, mal_dom:8, aln_glu:6, ace_neg:6, rob_pse:5, que_rob:4, fra_exc:3, pop_nig:3, sal_fra:2, til_cor:1, ulm_lae:1, pyr_com:1
+
+[tree_community_24]
+name = zone_village_thick
+species = pop_tre:12, aln_glu:6, que_rob:4, pop_nig:3, sal_fra:2
+
+[tree_community_25]
+name = zone_garbage
+species = bet_pen:38, pop_tre:12, pin_syl:10, rob_pse:10, mal_dom:8, aln_glu:6, ace_neg:6, que_rob:4, fra_exc:3, pop_nig:3, sal_fra:2, til_cor:1, ulm_lae:1, pyr_com:1
+
+[tree_community_26]
+name = zone_garbage_thick
+species = pop_tre:12, aln_glu:6, que_rob:4, pop_nig:3, sal_fra:2
+
+[tree_community_27]
+name = zone_agroprom
+species = pin_syl:30, que_rob:18, bet_pen:14, car_bet:8, pop_tre:8, til_cor:6, mal_dom:6, ace_pla:5, fra_exc:4, aln_glu:3, ulm_lae:2, sor_auc:2, pyr_com:2
+
+[tree_community_28]
+name = zone_agroprom_thick
+species = que_rob:18, pop_tre:8, aln_glu:3
+
+[tree_community_29]
+name = zone_oak_hornbeam
+species = pin_syl:30, que_rob:18, bet_pen:14, car_bet:8, pop_tre:8, til_cor:6, ace_pla:5, fra_exc:4, aln_glu:3, ulm_lae:2, sor_auc:2
+
+[tree_community_30]
+name = zone_oak_hornbeam_thick
+species = que_rob:18, pop_tre:8, aln_glu:3
+
+[tree_community_31]
+name = zone_rostok
+species = pin_syl:45, bet_pen:24, ace_neg:17, pop_nig:14, rob_pse:8, pop_tre:8, ace_pla:6, til_cor:4, sal_alb:4, fra_pen:3, ulm_min:3
+
+[tree_community_32]
+name = zone_rostok_thick
+species = pop_nig:14, pop_tre:8, sal_alb:4
+
+[tree_community_33]
+name = zone_military
+species = pin_syl:55, bet_pen:22, pop_tre:7, que_rob:5, aln_glu:4, rob_pse:3, ace_neg:2, pop_nig:2
+
+[tree_community_34]
+name = zone_military_thick
+species = pop_tre:7, que_rob:5, aln_glu:4, pop_nig:2
+
+[tree_community_35]
+name = zone_yantar
+species = aln_glu:30, pin_syl:20, bet_pub:20, bet_pen:14, sal_fra:6, pop_tre:5, que_rob:3, fra_exc:2
+
+[tree_community_36]
+name = zone_yantar_thick
+species = aln_glu:30, sal_fra:6, pop_tre:5, que_rob:3
+
+[tree_community_37]
+name = zone_pripyat
+species = ace_pla:22, pop_nig:14, rob_pse:12, pin_syl:12, ace_neg:8, bet_pen:8, til_cor:6, aes_hip:4, pop_tre:4, fra_pen:3, que_rob:3, pop_can:2, sor_auc:2
+
+[tree_community_38]
+name = zone_pripyat_thick
+species = pop_nig:14, pop_tre:4, que_rob:3, pop_can:2
+
+[tree_community_39]
+name = zone_radar
+species = pin_syl:68, bet_pen:16, pop_tre:5, que_rob:4, aln_glu:3, bet_pub:2, pic_abi:2
+
+[tree_community_40]
+name = zone_radar_thick
+species = pop_tre:5, que_rob:4, aln_glu:3
+
+[tree_community_41]
+name = zone_town
+species = ace_neg:14, ace_pla:14, bet_pen:10, pop_nig:10, rob_pse:10, mal_dom:8, fra_pen:8, pin_syl:8, til_cor:6, aes_hip:4, ulm_lae:3, pop_alb:3, jug_reg:2
+
+[tree_community_42]
+name = zone_town_thick
+species = pop_nig:10, pop_alb:3
+
+[tree_community_43]
+name = zone_npp
+species = pin_syl:30, pop_nig:14, bet_pen:14, ace_neg:8, rob_pse:8, pop_can:6, ace_pla:6, til_cor:4, sal_alb:4, fra_pen:3, ulm_min:3
+
+[tree_community_44]
+name = zone_npp_thick
+species = pop_nig:14, pop_can:6, sal_alb:4
+
+[tree_community_45]
+name = zone_pine
+species = pin_syl:62, bet_pen:18, pop_tre:6, que_rob:4, aln_glu:4, bet_pub:3, sor_auc:2, pic_abi:1
+
+[tree_community_46]
+name = zone_pine_thick
+species = pop_tre:6, que_rob:4, aln_glu:4
+
+[tree_community_47]
+name = zone_marsh
+species = aln_glu:55, bet_pub:15, bet_pen:12, sal_fra:5, pop_tre:5, pin_syl:5, fra_exc:3
+
+[tree_community_48]
+name = zone_marsh_thick
+species = aln_glu:55, sal_fra:5, pop_tre:5
+
+[tree_community_49]
+name = zone_jupiter
+species = pin_syl:15, pop_nig:14, sal_alb:13, aln_glu:12, bet_pen:7, sal_fra:5, ace_neg:4, rob_pse:4, pop_alb:4, pop_can:3, ace_pla:3, bet_pub:3, til_cor:2, pop_tre:2, que_rob:2, fra_exc:2
+
+[tree_community_50]
+name = zone_jupiter_thick
+species = pop_nig:14, sal_alb:13, aln_glu:12, sal_fra:5, pop_alb:4, pop_can:3, pop_tre:2, que_rob:2
+
+[tree_community_51]
+name = zone_zaton
+species = aln_glu:24, sal_alb:18, pop_nig:14, sal_fra:10, pop_alb:8, pin_syl:8, bet_pub:6, pop_tre:4, que_rob:4, ulm_lae:4, fra_exc:4, ace_neg:4
+
+[tree_community_52]
+name = zone_zaton_thick
+species = aln_glu:24, sal_alb:18, pop_nig:14, sal_fra:10, pop_alb:8, pop_tre:4, que_rob:4
 
 [tree_policy]
+max_tilt_graft = 15
 min_scale = 0.05
 kinds_per_level_species = 3
 young_h0 = 4
@@ -5123,426 +5358,452 @@ young_h1 = 10
 young_lead = 8
 red_community = red_forest
 
+[tree_levels]
+jupiter = zone_jupiter
+k00_marsh = zone_marsh
+k01_darkscape = zone_oak_hornbeam
+k02_trucks_cemetery = zone_village
+l01_escape = zone_village
+l02_garbage = zone_garbage
+l03_agroprom = zone_agroprom
+l04_darkvalley = zone_oak_hornbeam
+l05_bar = zone_rostok
+l06_rostok = zone_rostok
+l07_military = zone_military
+l08_yantar = zone_yantar
+l09_deadcity = zone_pripyat
+l10_limansk = zone_town
+l10_radar = zone_radar
+l10_red_forest = red_forest
+l11_hospital = zone_pripyat
+l11_pripyat = zone_pripyat
+l12_stancia = zone_npp
+l12_stancia_2 = zone_npp
+l13_generators = zone_pine
+new_military = zone_military
+pripyat = zone_pripyat
+zaton = zone_zaton
+
 [tree_kinds]
-00edc2f0fdfe2fd4 = TREE, community=pine_birch_thick, h=22.4
-01bb30c20cb46d72 = TREE, sapling, community=birch_aspen, h=7.85
-02803b87204d6049 = YOUNG, dead, conifer, species=pic_abi_dead, h=7.12
-02ab6220f3ce94dd = TREE, conifer, species=pin_syl, h=27.94
-040cec385eba9557 = TREE, community=pine_birch_thick, h=21.55
+00edc2f0fdfe2fd4 = TREE, habitat, thick, community=pine_birch_thick, h=22.4, cb=4.62, w=14.46
+01bb30c20cb46d72 = TREE, sapling, habitat, community=birch_aspen, h=7.85, w=3.85
+02803b87204d6049 = YOUNG, dead, conifer, species=pic_abi_dead, h=7.12, w=21.26
+02ab6220f3ce94dd = TREE, conifer, species=pin_syl, h=27.94, cb=7.32, w=10.45
+040cec385eba9557 = TREE, habitat, thick, community=pine_birch_thick, h=21.55, w=14.79
 04c66dc81fe1eab2 = STOCK
-04ec0cf5de281af7 = TREE, conifer, species=pin_syl, h=27.39
-05617161b37d9635 = TREE, species=que_rob, h=15.5
-05f4e5aa84905c2b = TREE, species=pop_can, h=26.78
-0601ac76620635a3 = TREE, dead, community=birch_aspen_dead, h=18.68
-0608cd13dad2814f = TREE, red, sapling, community=red_forest, h=9.49
-0819e8f8987fd1c0 = YOUNG, community=floodplain, h=3.93
-085272e41e058d59 = TREE, conifer, species=pic_abi, h=45.05
-097dee071d192780 = TREE, species=que_rob, h=19.14
-0a3a7769a745d1a7 = TREE, dead, community=pine_forest_dead, h=9.79
-0a4e533cc5baeded = YOUNG, community=floodplain, h=3.68
-0b76f69046562aee = TREE, red, species=que_rob, h=21.21
-0cd114727dbe4f46 = TREE, community=pine_birch_thick, h=19.35
-0cd718ca209c8125 = TREE, dead, community=birch_aspen_dead, h=14.98
-0e49dbd41d7ea030 = TREE, dead, community=pine_forest_dead, h=11.35
+04ec0cf5de281af7 = TREE, conifer, species=pin_syl, h=27.39, cb=7.04, w=11.71
+05617161b37d9635 = TREE, species=que_rob, h=15.5, cb=2.88, w=23.45
+05f4e5aa84905c2b = TREE, habitat, species=pop_can, h=26.78, cb=4.42, w=13.14
+0601ac76620635a3 = TREE, dead, community=birch_aspen_dead, h=18.68, w=20.23
+0608cd13dad2814f = TREE, red, sapling, community=red_forest, h=9.49, cb=1.95, w=6.57
+0819e8f8987fd1c0 = YOUNG, habitat, community=floodplain, h=3.93, w=14.39
+085272e41e058d59 = TREE, conifer, habitat, species=pic_abi, h=45.05, cb=7.34, w=26.53
+097dee071d192780 = TREE, species=que_rob, h=19.14, cb=4.47, w=16.06
+0a3a7769a745d1a7 = TREE, dead, community=pine_forest_dead, h=9.79, cb=5.74, w=12.38
+0a4e533cc5baeded = YOUNG, habitat, community=floodplain, h=3.68, w=8.06
+0b76f69046562aee = TREE, red, species=que_rob, h=21.21, cb=7.42, w=18.55
+0cd114727dbe4f46 = TREE, habitat, thick, community=pine_birch_thick, h=19.35, w=16.39
+0cd718ca209c8125 = TREE, dead, community=birch_aspen_dead, h=14.98, w=11.49
+0e49dbd41d7ea030 = TREE, dead, community=pine_forest_dead, h=11.35, cb=5.16, w=10.52
 0f67fbfcd8302601 = STOCK
 104d869b43ba777d = STOCK, red
-13bc9a30af2b06e4 = TREE, dead, community=pine_forest_dead, h=9.39
-13f6cc437d3f6908 = TREE, species=pop_tre, h=8.4
-14b859cdf2c4daa2 = YOUNG, conifer, species=pic_abi, h=3.82
-15fe99fb231dfa1a = TREE, species=pop_nig, h=28.23
-1692038cd3634079 = TREE, dead, community=red_forest_dead, h=6.52
-182c51db666ee65b = TREE, dead, community=alder_swamp_dead, h=21.89
-19096065d675c667 = TREE, species=jug_reg, h=10.89
-19b506aef023479d = TREE, species=t_pru_cer, h=10.19
-19e3c0cc30795fea = TREE, community=floodplain_brn, h=9.24
-1a6a2a11b1d9e456 = TREE, species=que_rob, h=8.74
-1aaf9e0ed9848864 = TREE, species=t_pru_cer, h=15.99
-1b319cc3684cb23f = TREE, species=sal_alb, h=13.62
-1b8627d3cab77264 = TREE, species=sal_fra, h=14.74
-1ee35a025231971b = TREE, community=pine_forest, h=9.39
-1f970d0ad2fa23cc = TREE, sapling, community=pine_birch, h=9.49
-2157af7213fb281c = TREE, sapling, community=birch_aspen, h=7.85
-246e059eb9a49756 = TREE, sapling, species=que_rob, h=7.85
-256a182101b0d56b = TREE, species=pop_tre, h=25.28
-25c851668e8e63fe = TREE, species=pop_tre, h=8.32
-2633347645b60d52 = TREE, red, species=jug_reg, h=15.5
-26c89718a4e0b30d = YOUNG, community=oak_mixed, h=3.35
-272d4b25e3eff3db = TREE, species=pop_tre, h=8.32
-279a4386e723a039 = TREE, red, sapling, community=red_forest, h=5.99
-27e4db70db191bb1 = TREE, conifer, species=pin_syl, h=6.53
-2a59ca23711c20f2 = TREE, conifer, species=pic_abi, h=7.5
-2ac403c9569d192c = TREE, conifer, species=pin_syl, h=43
-2bdc517d4a29c128 = TREE, dead, community=pine_birch_dead, h=6.84
-2c2c4250df70e0dd = TREE, conifer, species=pin_syl, h=43
-2c34d503891f61a3 = TREE, conifer, species=pic_abi, h=7.71
-2c7fa4ecc2cd8bf2 = TREE, conifer, species=pic_abi, h=8.65
+13bc9a30af2b06e4 = TREE, dead, community=pine_forest_dead, h=9.39, cb=3.49, w=11.52
+13f6cc437d3f6908 = TREE, habitat, species=pop_tre, h=8.4, cb=2.24, w=4.61
+14b859cdf2c4daa2 = YOUNG, conifer, habitat, species=pic_abi, h=3.82, cb=0.12, w=4.51
+15fe99fb231dfa1a = TREE, species=pop_nig, h=28.23, cb=2.42, w=11.04
+1692038cd3634079 = TREE, dead, community=red_forest_dead, h=6.52, w=11
+182c51db666ee65b = TREE, dead, community=alder_swamp_dead, h=21.89, w=12.07
+19096065d675c667 = TREE, species=jug_reg, h=10.89, cb=2.2, w=13.35
+19b506aef023479d = TREE, species=t_pru_cer, h=10.19, cb=3.28, w=7.27
+19e3c0cc30795fea = TREE, community=floodplain_brn, h=9.24, cb=2.83, w=3.4
+1a6a2a11b1d9e456 = TREE, species=que_rob, h=8.74, cb=1.53, w=5.18
+1aaf9e0ed9848864 = TREE, species=t_pru_cer, h=15.99, cb=4.25, w=9.55
+1b319cc3684cb23f = TREE, species=sal_alb, h=13.62, cb=2.04, w=11.61
+1b8627d3cab77264 = TREE, species=sal_fra, h=14.74, cb=2.86, w=15.48
+1ee35a025231971b = TREE, habitat, community=pine_forest, h=9.39, cb=3.49, w=11.52
+1f970d0ad2fa23cc = TREE, sapling, habitat, community=pine_birch, h=9.49, cb=1.95, w=6.57
+2157af7213fb281c = TREE, sapling, habitat, community=birch_aspen, h=7.85, w=3.85
+246e059eb9a49756 = TREE, sapling, species=que_rob, h=7.85, w=3.85
+256a182101b0d56b = TREE, habitat, thick, species=pop_tre, h=25.28, w=7.55
+25c851668e8e63fe = TREE, habitat, species=pop_tre, h=8.32, cb=2.02, w=4.76
+2633347645b60d52 = TREE, red, species=jug_reg, h=15.5, cb=2.88, w=23.45
+26c89718a4e0b30d = YOUNG, habitat, community=oak_mixed, h=3.35, w=4.62
+272d4b25e3eff3db = TREE, habitat, species=pop_tre, h=8.32, cb=2.03, w=4.76
+279a4386e723a039 = TREE, red, sapling, community=red_forest, h=5.99, w=3.71
+27e4db70db191bb1 = TREE, conifer, species=pin_syl, h=6.53, cb=0.73, w=4.45
+2a59ca23711c20f2 = TREE, conifer, habitat, species=pic_abi, h=7.5, cb=0.76, w=4.19
+2ac403c9569d192c = TREE, conifer, species=pin_syl, h=43, cb=3.51, w=22.57
+2bdc517d4a29c128 = TREE, dead, community=pine_birch_dead, h=6.84, w=11
+2c2c4250df70e0dd = TREE, conifer, species=pin_syl, h=43, cb=9.17, w=23.18
+2c34d503891f61a3 = TREE, conifer, habitat, species=pic_abi, h=7.71, cb=0.18, w=5.6
+2c7fa4ecc2cd8bf2 = TREE, conifer, habitat, species=pic_abi, h=8.65, cb=0.83, w=6.8
 2d05a3df9f0cf4af = STOCK
-2e265ae405b0e4ef = TREE, community=pine_birch_thick, h=15.6
-2fa871f4386c694a = TREE, conifer, species=pic_abi, h=6.4
-30b84da0758fcb81 = TREE, conifer, species=pin_syl, h=8.01
-3137a084bf7c6790 = YOUNG, community=pine_forest, h=3.63
-32b8064301c6cb6b = TREE, species=pop_alb, h=29.35
-33ab7b6f133a878f = TREE, dead, community=pine_forest_dead, h=20.91
-33ac8422ceb7385d = TREE, species=pop_alb, h=26.78
-3545e3504c7ac418 = TREE, species=pop_tre, h=8.4
-365b34648a460029 = YOUNG, community=birch_aspen, h=3.35
-36665e6a67cee078 = TREE, species=aln_glu, h=8.4
-36e390a80664b107 = TREE, red, conifer, species=pin_syl, h=8.65
-3731ed3704650e3d = TREE, species=bet_pen, h=15.61
-37a0a44a15d4b316 = TREE, community=town_thick, h=18.77
-381872fe9d7cbe73 = TREE, red, community=red_forest, h=11.66
-38b8a8d3f4391ab8 = TREE, species=que_rob, h=9.15
-3b974a3b5d8343be = TREE, community=pine_forest_thick, h=17.7
-3c6d501d18ffbc5a = TREE, species=jug_reg, h=17.7
-3c70ad27aa8f2056 = TREE, red, sapling, community=red_forest, h=9.4
-3d0978aae698013b = TREE, species=jug_reg, h=14.94
-3fd36299512d0525 = TREE, species=pop_tre, h=17.7
-3ffab4ce11f19274 = TREE, species=que_rob, h=18.09
-407ad2ca2bc16c54 = TREE, red, conifer, species=pic_abi, h=7.71
-41512b7d2494fcc5 = TREE, species=que_rob, h=17.7
-4161834685be4abd = TREE, species=t_pru_cer, h=17.85
-417d5fb7bfb75eea = TREE, conifer, species=pic_abi, h=7.09
-41fe2935e6696ee8 = TREE, dead, community=birch_aspen_dead, h=18.77
-4221009eb8150a59 = TREE, conifer, species=pin_syl, h=27.85
-426cb0765b2599f4 = TREE, conifer, species=pin_syl, h=27.39
-43a786607a95f286 = TREE, dead, conifer, species=pin_syl_dead, h=27.57
-43e2c6734ab4f2ec = TREE, species=que_rob, h=15.5
-43eea370672c8701 = TREE, dead, conifer, species=pin_syl_dead, h=8.65
-4412c94c65775d3d = YOUNG, community=town, h=2.12
-4422dc5c396627f1 = TREE, species=t_pru_cer, h=16.45
-44358d8d51d679ed = TREE, species=jug_reg, h=17.7
-45000dc874017ff5 = TREE, conifer, species=pic_abi, h=8.65
-45a59bb5a3b7342d = TREE, species=t_pru_cer, h=16.45
-45bf877b3ebf54f6 = TREE, conifer, species=pic_abi, h=28.35
-46b0e5182f7c2e38 = TREE, species=sal_fra, h=16.34
-47290ee32f2d2fa0 = YOUNG, dead, conifer, species=pic_abi_dead, h=3.35
-473a3234048c4092 = YOUNG, community=town, h=2.88
-478f9901b3c02300 = YOUNG, community=floodplain, h=3.68
+2e265ae405b0e4ef = TREE, habitat, thick, community=pine_birch_thick, h=15.6, cb=3.94, w=13.23
+2fa871f4386c694a = TREE, conifer, habitat, species=pic_abi, h=6.4, cb=0.37, w=4.29
+30b84da0758fcb81 = TREE, conifer, species=pin_syl, h=8.01, cb=0.77, w=4.64
+3137a084bf7c6790 = YOUNG, habitat, community=pine_forest, h=3.63, w=12.95
+32b8064301c6cb6b = TREE, habitat, species=pop_alb, h=29.35, cb=5.86, w=13.48
+33ab7b6f133a878f = TREE, dead, community=pine_forest_dead, h=20.91, w=22.09
+33ac8422ceb7385d = TREE, habitat, species=pop_alb, h=26.78, cb=4.42, w=13.14
+3545e3504c7ac418 = TREE, habitat, species=pop_tre, h=8.4, cb=2.24, w=4.61
+365b34648a460029 = YOUNG, habitat, community=birch_aspen, h=3.35, w=4.62
+36665e6a67cee078 = TREE, species=aln_glu, h=8.4, cb=2.24, w=4.61
+36e390a80664b107 = TREE, red, conifer, species=pin_syl, h=8.65, cb=0.76, w=5.62
+3731ed3704650e3d = TREE, species=bet_pen, h=15.61, cb=4.89, w=6.77
+37a0a44a15d4b316 = TREE, habitat, thick, community=town_thick, h=18.77, cb=1.54, w=17.28
+381872fe9d7cbe73 = TREE, red, community=red_forest, h=11.66, cb=1.94, w=7.68
+38b8a8d3f4391ab8 = TREE, species=que_rob, h=9.15, cb=2.9, w=5.19
+3b974a3b5d8343be = TREE, habitat, thick, community=pine_forest_thick, h=17.7, cb=5.29, w=15.66
+3c6d501d18ffbc5a = TREE, species=jug_reg, h=17.7, cb=5.53, w=15.95
+3c70ad27aa8f2056 = TREE, red, sapling, community=red_forest, h=9.4, cb=0.5, w=6.55
+3d0978aae698013b = TREE, species=jug_reg, h=14.94, cb=4.28, w=16.14
+3fd36299512d0525 = TREE, habitat, thick, species=pop_tre, h=17.7, cb=5.29, w=15.66
+3ffab4ce11f19274 = TREE, species=que_rob, h=18.09, cb=4.68, w=17.25
+407ad2ca2bc16c54 = TREE, red, conifer, species=pic_abi, h=7.71, cb=0.32, w=5.6
+41512b7d2494fcc5 = TREE, species=que_rob, h=17.7, cb=4.99, w=16.44
+4161834685be4abd = TREE, species=t_pru_cer, h=17.85, cb=4.84, w=10.09
+417d5fb7bfb75eea = TREE, conifer, habitat, species=pic_abi, h=7.09, cb=0.37, w=5.23
+41fe2935e6696ee8 = TREE, dead, community=birch_aspen_dead, h=18.77, w=13.8
+4221009eb8150a59 = TREE, conifer, species=pin_syl, h=27.85, cb=10.94, w=11.67
+426cb0765b2599f4 = TREE, conifer, species=pin_syl, h=27.39, cb=7.04, w=11.71
+43a786607a95f286 = TREE, dead, conifer, species=pin_syl_dead, h=27.57, cb=7.74, w=10.59
+43e2c6734ab4f2ec = TREE, species=que_rob, h=15.5, cb=2.88, w=23.45
+43eea370672c8701 = TREE, dead, conifer, species=pin_syl_dead, h=8.65, cb=0.76, w=5.62
+4412c94c65775d3d = YOUNG, habitat, community=town, h=2.12, w=4.49
+4422dc5c396627f1 = TREE, species=t_pru_cer, h=16.45, cb=4.09, w=18.12
+44358d8d51d679ed = TREE, species=jug_reg, h=17.7, cb=4.99, w=16.44
+45000dc874017ff5 = TREE, conifer, habitat, species=pic_abi, h=8.65, cb=0.83, w=6.8
+45a59bb5a3b7342d = TREE, species=t_pru_cer, h=16.45, cb=4.09, w=18.12
+45bf877b3ebf54f6 = TREE, conifer, habitat, species=pic_abi, h=28.35, cb=14.58, w=13.7
+46b0e5182f7c2e38 = TREE, species=sal_fra, h=16.34, cb=2.44, w=13.93
+47290ee32f2d2fa0 = YOUNG, dead, conifer, species=pic_abi_dead, h=3.35, w=4.62
+473a3234048c4092 = YOUNG, habitat, community=town, h=2.88, w=3.9
+478f9901b3c02300 = YOUNG, habitat, community=floodplain, h=3.68, w=8.06
 4b44293362e19b26 = STOCK
-4bc8b4f489fc1fe8 = TREE, dead, conifer, species=pin_syl_dead, h=8.65
-4c45254f4af84205 = TREE, red, community=red_forest_thick, h=25.28
-4d119183932f18ad = TREE, species=t_pru_cer, h=18.09
-4d514b641741f7e9 = TREE, species=que_rob, h=8.4
-4da94123d3fd9733 = TREE, species=sal_fra, h=16.34
-4e34d74da0002499 = TREE, red, sapling, community=red_forest, h=6.59
-4efe49eb4c7b2cb7 = TREE, community=pine_birch_thick, h=14.76
-50035ab6de98cd6a = YOUNG, community=pine_birch, h=2.12
-507479d3d54b74e9 = TREE, species=pop_tre, h=13.82
+4bc8b4f489fc1fe8 = TREE, dead, conifer, species=pin_syl_dead, h=8.65, cb=0.77, w=5.24
+4c45254f4af84205 = TREE, red, community=red_forest_thick, h=25.28, w=7.55
+4d119183932f18ad = TREE, species=t_pru_cer, h=18.09, cb=4.68, w=17.25
+4d514b641741f7e9 = TREE, species=que_rob, h=8.4, cb=2.24, w=4.61
+4da94123d3fd9733 = TREE, species=sal_fra, h=16.34, cb=2.44, w=13.93
+4e34d74da0002499 = TREE, red, sapling, community=red_forest, h=6.59, w=3.13
+4efe49eb4c7b2cb7 = TREE, habitat, thick, community=pine_birch_thick, h=14.76, cb=3.56, w=14.49
+50035ab6de98cd6a = YOUNG, habitat, community=pine_birch, h=2.12, w=4.55
+507479d3d54b74e9 = TREE, habitat, thick, species=pop_tre, h=13.82, cb=4.03, w=22.39
 50842cab01adb5d2 = STOCK
-517dbd1862705301 = YOUNG, red, conifer, species=pic_abi, h=3.82
-5275ab030c14ecab = TREE, community=town, h=14.68
-5306ea840ed5411b = TREE, conifer, species=pin_syl, h=21.68
-537e2aad6a5f94d3 = TREE, species=bet_pen, h=8.4
-5409ea86beac7558 = TREE, species=que_rob, h=14.94
-5459ccc85ad328bb = TREE, species=bet_pen, h=17.68
-54d90e3616acb2be = TREE, species=pop_nig, h=20.97
-5598c8e77602f28f = TREE, species=que_rob, h=8.74
-55a3e4846f2991f4 = TREE, species=t_pru_cer, h=10.19
-55c526d28f7775f7 = TREE, red, species=jug_reg, h=17.7
-565bfad8561f2c79 = TREE, community=town, h=11.66
-57b62b479cb6a02c = TREE, species=bet_pen, h=8.32
-59fd4c9811d68fc6 = TREE, species=que_rob, h=15.5
-5aede1e461da2ca9 = TREE, species=que_rob, h=17.7
-5bafd852a79069ad = TREE, species=pop_can, h=28.35
-5c4bc3c2cced130c = YOUNG, community=town, h=2.95
-5f1e67d14e265a78 = TREE, species=aln_glu, h=19.79
-5f6ea3873ff38203 = TREE, red, community=red_forest_thick, h=13.82
+517dbd1862705301 = YOUNG, red, conifer, species=pic_abi, h=3.82, cb=0.12, w=4.51
+5275ab030c14ecab = TREE, habitat, community=town, h=14.68, cb=4.35, w=16.3
+5306ea840ed5411b = TREE, conifer, species=pin_syl, h=21.68, cb=8.16, w=9.46
+537e2aad6a5f94d3 = TREE, species=bet_pen, h=8.4, cb=2.24, w=4.61
+5409ea86beac7558 = TREE, species=que_rob, h=14.94, cb=4.28, w=16.14
+5459ccc85ad328bb = TREE, species=bet_pen, h=17.68, cb=4.92, w=8.19
+54d90e3616acb2be = TREE, species=pop_nig, h=20.97, cb=1.21, w=6.65
+5598c8e77602f28f = TREE, species=que_rob, h=8.74, cb=1.54, w=5.18
+55a3e4846f2991f4 = TREE, species=t_pru_cer, h=10.19, cb=3.28, w=7.27
+55c526d28f7775f7 = TREE, red, species=jug_reg, h=17.7, cb=4.99, w=16.44
+565bfad8561f2c79 = TREE, habitat, community=town, h=11.66, cb=1.94, w=7.68
+57b62b479cb6a02c = TREE, species=bet_pen, h=8.32, cb=2.02, w=4.76
+59fd4c9811d68fc6 = TREE, species=que_rob, h=15.5, cb=2.88, w=23.45
+5aede1e461da2ca9 = TREE, species=que_rob, h=17.7, cb=5.53, w=15.95
+5bafd852a79069ad = TREE, habitat, species=pop_can, h=28.35, cb=4.84, w=12.71
+5c4bc3c2cced130c = YOUNG, habitat, community=town, h=2.95, w=13.93
+5f1e67d14e265a78 = TREE, species=aln_glu, h=19.79, cb=3.92, w=31.33
+5f6ea3873ff38203 = TREE, red, community=red_forest_thick, h=13.82, cb=4.03, w=22.39
 6069f4284bfdcd6c = STOCK
-606ebffb6c4f4ae8 = TREE, conifer, species=pic_abi, h=8.55
-60857f4cd5b2b878 = TREE, species=que_rob, h=16.45
-6099a6ce1ea9e910 = TREE, species=aln_glu, h=19.14
-6119f7109b6d5e34 = TREE, conifer, species=pic_abi, h=27.88
-613476605635b438 = TREE, species=t_pru_cer, h=19.14
-6237125a8b93a2b3 = TREE, species=que_rob, h=21.46
-624af4ff2acf88d5 = TREE, species=que_rob, h=19.14
-630b27d73f32297e = TREE, community=pine_birch_thick, h=16.78
-6394b374e8d032b5 = TREE, dead, community=pine_forest_dead, h=14.42
-63989f619adcadca = TREE, conifer, species=pic_abi, h=45.05
-65ebc6c19abb0c86 = TREE, dead, community=alder_swamp_dead, h=18.68
-65f2d968b62849e7 = TREE, community=town_thick, h=28.97
-65fa6dab1332ede9 = TREE, dead, community=alder_swamp_dead, h=20.91
+606ebffb6c4f4ae8 = TREE, conifer, habitat, species=pic_abi, h=8.55, cb=0.83, w=6.8
+60857f4cd5b2b878 = TREE, species=que_rob, h=16.45, cb=4.09, w=18.12
+6099a6ce1ea9e910 = TREE, species=aln_glu, h=19.14, cb=4.47, w=16.06
+6119f7109b6d5e34 = TREE, conifer, habitat, species=pic_abi, h=27.88, cb=7.54, w=11.47
+613476605635b438 = TREE, species=t_pru_cer, h=19.14, cb=4.47, w=16.06
+6237125a8b93a2b3 = TREE, species=que_rob, h=21.46, cb=4.32, w=29.86
+624af4ff2acf88d5 = TREE, species=que_rob, h=19.14, cb=4.47, w=16.06
+630b27d73f32297e = TREE, habitat, thick, community=pine_birch_thick, h=16.78, cb=0.45, w=10.82
+6394b374e8d032b5 = TREE, dead, community=pine_forest_dead, h=14.42, w=32.56
+63989f619adcadca = TREE, conifer, habitat, species=pic_abi, h=45.05, cb=7.34, w=26.53
+65ebc6c19abb0c86 = TREE, dead, community=alder_swamp_dead, h=18.68, w=20.23
+65f2d968b62849e7 = TREE, habitat, thick, community=town_thick, h=28.97, cb=1.67, w=13.79
+65fa6dab1332ede9 = TREE, dead, community=alder_swamp_dead, h=20.91, w=22.09
 66e7075ef2ac4403 = STOCK, dead
-68b9cd36bb6b40c7 = TREE, species=pop_nig, h=28.41
-6a358c347c1b5713 = TREE, community=town_thick, h=13.82
-6a6888e66a055df6 = TREE, sapling, community=pine_birch, h=5.99
-6ae2cd100b2716af = TREE, community=pine_birch_thick, h=17.7
-6bf06ebcdb8d0d13 = YOUNG, dead, conifer, species=pic_abi_dead, h=2.88
-6c853daf759be218 = TREE, conifer, species=pin_syl, h=27.57
-6cd055c710e76ca8 = TREE, species=bet_pen, h=11.55
+68b9cd36bb6b40c7 = TREE, species=pop_nig, h=28.41, cb=1.78, w=9.89
+6a358c347c1b5713 = TREE, habitat, thick, community=town_thick, h=13.82, cb=4.03, w=22.39
+6a6888e66a055df6 = TREE, sapling, habitat, community=pine_birch, h=5.99, w=3.71
+6ae2cd100b2716af = TREE, habitat, thick, community=pine_birch_thick, h=17.7, cb=4.99, w=16.44
+6bf06ebcdb8d0d13 = YOUNG, dead, conifer, species=pic_abi_dead, h=2.88, w=3.9
+6c853daf759be218 = TREE, conifer, species=pin_syl, h=27.57, cb=9.68, w=11.89
+6cd055c710e76ca8 = TREE, species=bet_pen, h=11.55, cb=3.14, w=6.25
 6d22d14ec0bca101 = STOCK
-6d9d6369f2c2aab2 = TREE, dead, red, conifer, species=pin_syl_dead, h=27.57
-6df77f80309edaea = TREE, red, conifer, species=pic_abi, h=7.09
-6e9092823f25b4b2 = TREE, species=pop_tre, h=9.17
-6f24b070d008220f = TREE, red, community=red_forest_thick, h=30.07
-6f2bdb931dd59d1a = TREE, dead, conifer, species=pin_syl_dead, h=8.65
-6f36fc72dffa5515 = TREE, conifer, species=pic_abi, h=6.39
-6f57de4126f149d1 = YOUNG, dead, conifer, species=pic_abi_dead, h=2.88
-6fdf973e3bd9941f = TREE, dead, species=bet_pen_char, h=16.65
-71180aacbaf3f833 = TREE, species=aln_glu, h=8.32
-711a95140e3c86a9 = YOUNG, dead, conifer, species=pic_abi_dead, h=3.82
-713219ebfdb5db27 = TREE, species=que_rob, h=16.45
-7158e9c08d6ba823 = TREE, dead, community=birch_aspen_dead, h=20.91
-72e87b6701dc4ed7 = YOUNG, community=birch_aspen, h=3.82
-735a9391dd9694d4 = TREE, species=pop_can, h=18.64
-73db96a2175a14d8 = TREE, red, community=red_forest_thick, h=13.82
-7498ab900131d868 = TREE, species=que_rob, h=8.4
+6d9d6369f2c2aab2 = TREE, dead, red, conifer, species=pin_syl_dead, h=27.57, cb=7.74, w=10.59
+6df77f80309edaea = TREE, red, conifer, species=pic_abi, h=7.09, cb=0.37, w=5.23
+6e9092823f25b4b2 = TREE, habitat, species=pop_tre, h=9.17, cb=2.13, w=17.21
+6f24b070d008220f = TREE, red, community=red_forest_thick, h=30.07, cb=1.6, w=12.67
+6f2bdb931dd59d1a = TREE, dead, conifer, species=pin_syl_dead, h=8.65, cb=0.83, w=6.8
+6f36fc72dffa5515 = TREE, conifer, habitat, species=pic_abi, h=6.39, cb=0.59, w=4.21
+6f57de4126f149d1 = YOUNG, dead, conifer, species=pic_abi_dead, h=2.88, w=3.9
+6fdf973e3bd9941f = TREE, dead, species=bet_pen_char, h=16.65, w=2.55
+71180aacbaf3f833 = TREE, species=aln_glu, h=8.32, cb=2.03, w=4.76
+711a95140e3c86a9 = YOUNG, dead, conifer, species=pic_abi_dead, h=3.82, cb=0.12, w=4.51
+713219ebfdb5db27 = TREE, species=que_rob, h=16.45, cb=4.09, w=18.12
+7158e9c08d6ba823 = TREE, dead, community=birch_aspen_dead, h=20.91, w=22.09
+72e87b6701dc4ed7 = YOUNG, habitat, community=birch_aspen, h=3.82, cb=0.12, w=4.51
+735a9391dd9694d4 = TREE, habitat, thick, species=pop_can, h=18.64, cb=0.5, w=12.03
+73db96a2175a14d8 = TREE, red, community=red_forest_thick, h=13.82, cb=4.03, w=22.39
+7498ab900131d868 = TREE, species=que_rob, h=8.4, cb=2.24, w=4.61
 7528df6210689758 = STOCK, dead, conifer
-75667e93f3c8ddf1 = TREE, dead, conifer, species=pin_syl_dead, h=43
-76a1bc7aaa157194 = TREE, community=pine_birch_thick, h=13.02
-7859d56de32adcce = YOUNG, dead, conifer, species=pic_abi_dead, h=3.82
-78a917f69839d366 = TREE, community=pine_birch_thick, h=12.99
-78d27264102bd8aa = TREE, species=aln_glu, h=14.49
-78d37766359367cd = TREE, conifer, species=pin_syl, h=43
-7922839705116cd8 = YOUNG, dead, conifer, species=pic_abi_dead, h=3.35
-7930af55aae474ec = YOUNG, dead, conifer, species=pic_abi_dead, h=6.72
-7b9079d692f4048e = TREE, red, conifer, species=pic_abi, h=7.71
+75667e93f3c8ddf1 = TREE, dead, conifer, species=pin_syl_dead, h=43, cb=10.56, w=23.18
+76a1bc7aaa157194 = TREE, habitat, thick, community=pine_birch_thick, h=13.02, cb=3.29, w=16.53
+7859d56de32adcce = YOUNG, dead, conifer, species=pic_abi_dead, h=3.82, cb=0.12, w=4.51
+78a917f69839d366 = TREE, habitat, thick, community=pine_birch_thick, h=12.99, cb=3.09, w=12.8
+78d27264102bd8aa = TREE, species=aln_glu, h=14.49, cb=3.88, w=12.77
+78d37766359367cd = TREE, conifer, species=pin_syl, h=43, cb=8.33, w=22.57
+7922839705116cd8 = YOUNG, dead, conifer, species=pic_abi_dead, h=3.35, w=4.62
+7930af55aae474ec = YOUNG, dead, conifer, species=pic_abi_dead, h=6.72, w=21.49
+7b9079d692f4048e = TREE, red, conifer, species=pic_abi, h=7.71, cb=0.32, w=5.6
 7ed68b59c2c4b605 = STOCK
-7fc58ab64f0facec = TREE, species=bet_pen, h=8.32
-805d7cc48989f543 = TREE, dead, community=birch_aspen_dead, h=23.41
-809ba7e7c67dba34 = TREE, dead, conifer, species=pin_syl_dead, h=7.48
-80ce188ed5044c3b = TREE, species=bet_pen, h=13.04
-81ae90adbc4dcf05 = TREE, dead, community=pine_birch_dead, h=16.08
-81d952742159355e = TREE, conifer, species=pic_abi, h=6.39
-835f8d51619a295c = TREE, dead, community=pine_forest_dead, h=10.43
+7fc58ab64f0facec = TREE, species=bet_pen, h=8.32, cb=2.03, w=4.76
+805d7cc48989f543 = TREE, dead, community=birch_aspen_dead, h=23.41, w=17.5
+809ba7e7c67dba34 = TREE, dead, conifer, species=pin_syl_dead, h=7.48, cb=0.64, w=4.27
+80ce188ed5044c3b = TREE, species=bet_pen, h=13.04, cb=3.73, w=6.38
+81ae90adbc4dcf05 = TREE, dead, community=pine_birch_dead, h=16.08, w=5.66
+81d952742159355e = TREE, conifer, habitat, species=pic_abi, h=6.39, cb=0.59, w=4.21
+835f8d51619a295c = TREE, dead, community=pine_forest_dead, h=10.43, cb=4.02, w=15.21
 83b8485a268f8655 = STOCK
-83c1b2edb13f61ef = TREE, dead, conifer, species=pic_abi_dead, h=28.11
-840012f9ade81bd7 = TREE, dead, community=birch_aspen_dead, h=18.77
-841442b703a8b618 = TREE, conifer, species=pin_syl, h=27.57
-84238c7e180e91aa = YOUNG, community=floodplain, h=3.93
-843829d7ffaf153f = TREE, dead, community=alder_swamp_dead, h=23.41
-869c60ef5f7ecf4b = TREE, community=town, h=26.03
-86d4cab4f57e300a = TREE, red, community=red_forest_thick, h=28.97
-871b3ec4a53d0a72 = TREE, dead, community=red_forest_dead, h=10.66
-8722f0c3e8ae4432 = TREE, species=pop_can, h=29.35
-87cab991a231b99f = YOUNG, community=alder_swamp, h=7.12
-87f69a932d0ac8cc = TREE, community=pine_birch_thick, h=16.44
-898762c378325940 = TREE, species=que_rob, h=15.5
-89a7801dcf9e38bb = YOUNG, red, community=red_forest, h=6.21
-8a33c1118a296a7a = TREE, community=town, h=21.61
+83c1b2edb13f61ef = TREE, dead, conifer, species=pic_abi_dead, h=28.11, cb=6.21, w=12.34
+840012f9ade81bd7 = TREE, dead, community=birch_aspen_dead, h=18.77, w=13.8
+841442b703a8b618 = TREE, conifer, species=pin_syl, h=27.57, cb=7.74, w=10.59
+84238c7e180e91aa = YOUNG, habitat, community=floodplain, h=3.93, w=18.71
+843829d7ffaf153f = TREE, dead, community=alder_swamp_dead, h=23.41, w=17.5
+869c60ef5f7ecf4b = TREE, habitat, community=town, h=26.03, w=10.9
+86d4cab4f57e300a = TREE, red, community=red_forest_thick, h=28.97, cb=1.67, w=13.79
+871b3ec4a53d0a72 = TREE, dead, community=red_forest_dead, h=10.66, w=10.13
+8722f0c3e8ae4432 = TREE, habitat, species=pop_can, h=29.35, cb=5.86, w=13.48
+87cab991a231b99f = YOUNG, habitat, community=alder_swamp, h=7.12, w=21.26
+87f69a932d0ac8cc = TREE, habitat, thick, community=pine_birch_thick, h=16.44, w=10.9
+898762c378325940 = TREE, species=que_rob, h=15.5, cb=2.88, w=23.45
+89a7801dcf9e38bb = YOUNG, red, community=red_forest, h=6.21, w=21.76
+8a33c1118a296a7a = TREE, habitat, community=town, h=21.61, cb=4.36, w=27.37
 8a3d3230cbeb5b05 = STOCK
-8a912821a8b0f977 = TREE, species=bet_pen, h=11.55
+8a912821a8b0f977 = TREE, species=bet_pen, h=11.55, cb=3.14, w=6.25
 8af38791235dae48 = STOCK
-8b90269efc7a2f9b = TREE, red, species=que_rob, h=14.94
-8ba68c8284917b66 = TREE, species=bet_pen, h=15.61
-8c83fe30ff25ea53 = TREE, species=jug_reg, h=17.7
-8ce0c0a4fc122607 = TREE, species=sal_alb, h=12.29
-8d519455f8d1fa6d = TREE, dead, community=pine_forest_dead, h=9.39
-8d7d659223bd89fc = TREE, species=que_rob, h=8.32
-8d9d69298efe62d5 = TREE, conifer, species=pic_abi, h=7.71
-8e0ecd16c1a0ff8b = TREE, species=sal_alb, h=16.34
-8e876f47ee5b7ecb = TREE, species=que_rob, h=19.79
-8f113463bec37f92 = TREE, conifer, species=pin_syl, h=7.93
-8f19b829c3ce5745 = YOUNG, conifer, species=pic_abi, h=2.88
-8f94e57f09be495d = TREE, dead, red, conifer, species=pin_syl_dead, h=43
-900aa23fbd7fca80 = TREE, conifer, species=pin_syl, h=6.6
-908143f4c3d4b16e = TREE, dead, red, conifer, species=pin_syl_dead, h=43
-928f5003529d86c0 = TREE, species=t_pru_cer, h=19.14
-932a693eb7cb2476 = YOUNG, community=town, h=2.79
-936d79c735d48e27 = TREE, sapling, community=pine_birch, h=5.99
-9472b8dc075eef0e = TREE, species=bet_pen, h=8.74
-947a5daf23f8eb93 = YOUNG, conifer, species=pic_abi, h=3.35
-94a2ad732339d4b5 = TREE, community=pine_birch_thick, h=14.04
-94ea730d54e0e319 = TREE, dead, community=pine_forest_dead, h=9.22
-955c34327d082584 = YOUNG, community=pine_forest, h=2.88
-96ddb36549cfe90f = TREE, conifer, species=pin_syl, h=27.57
+8b90269efc7a2f9b = TREE, red, species=que_rob, h=14.94, cb=4.28, w=16.14
+8ba68c8284917b66 = TREE, species=bet_pen, h=15.61, cb=4.89, w=6.77
+8c83fe30ff25ea53 = TREE, species=jug_reg, h=17.7, cb=5.53, w=15.95
+8ce0c0a4fc122607 = TREE, species=sal_alb, h=12.29, cb=2.38, w=12.9
+8d519455f8d1fa6d = TREE, dead, community=pine_forest_dead, h=9.39, cb=3.49, w=11.52
+8d7d659223bd89fc = TREE, species=que_rob, h=8.32, cb=2.03, w=4.76
+8d9d69298efe62d5 = TREE, conifer, habitat, species=pic_abi, h=7.71, cb=0.32, w=5.6
+8e0ecd16c1a0ff8b = TREE, species=sal_alb, h=16.34, cb=2.44, w=13.93
+8e876f47ee5b7ecb = TREE, species=que_rob, h=19.79, cb=3.92, w=31.33
+8f113463bec37f92 = TREE, conifer, species=pin_syl, h=7.93, cb=0.73, w=4.53
+8f19b829c3ce5745 = YOUNG, conifer, habitat, species=pic_abi, h=2.88, w=3.9
+8f94e57f09be495d = TREE, dead, red, conifer, species=pin_syl_dead, h=43, cb=3.51, w=22.57
+900aa23fbd7fca80 = TREE, conifer, species=pin_syl, h=6.6, cb=0.76, w=4.45
+908143f4c3d4b16e = TREE, dead, red, conifer, species=pin_syl_dead, h=43, cb=8.33, w=22.57
+928f5003529d86c0 = TREE, species=t_pru_cer, h=19.14, cb=4.47, w=16.06
+932a693eb7cb2476 = YOUNG, habitat, community=town, h=2.79, w=4.2
+936d79c735d48e27 = TREE, sapling, habitat, community=pine_birch, h=5.99, w=3.71
+9472b8dc075eef0e = TREE, species=bet_pen, h=8.74, cb=1.53, w=5.18
+947a5daf23f8eb93 = YOUNG, conifer, habitat, species=pic_abi, h=3.35, w=4.62
+94a2ad732339d4b5 = TREE, habitat, thick, community=pine_birch_thick, h=14.04, cb=3.55, w=11.91
+94ea730d54e0e319 = TREE, dead, community=pine_forest_dead, h=9.22, cb=3.77, w=8.15
+955c34327d082584 = YOUNG, habitat, community=pine_forest, h=2.88, w=3.9
+96ddb36549cfe90f = TREE, conifer, species=pin_syl, h=27.57, cb=9.68, w=11.89
 96fff9d344b188a6 = STOCK
-97223a9b5eadaa50 = TREE, species=bet_pub, h=8.74
-97a2462ed794dd3d = TREE, species=aln_glu, h=17.66
-97a734c4554055aa = TREE, community=town_thick, h=19.52
+97223a9b5eadaa50 = TREE, species=bet_pub, h=8.74, cb=1.54, w=5.18
+97a2462ed794dd3d = TREE, species=aln_glu, h=17.66, cb=5.43, w=14.11
+97a734c4554055aa = TREE, habitat, thick, community=town_thick, h=19.52, cb=2.42, w=18.23
 97b5843036df2bd3 = STOCK
-97b9a8bf3e8cb5fc = TREE, community=pine_forest_thick, h=31.23
-97d7dcaad2268175 = TREE, red, community=red_forest_thick, h=17.3
-97eb0eb5c29f3d8d = TREE, sapling, community=birch_aspen, h=6.59
-996210c98653dd58 = TREE, conifer, species=pic_abi, h=28.16
+97b9a8bf3e8cb5fc = TREE, habitat, thick, community=pine_forest_thick, h=31.23, w=13.08
+97d7dcaad2268175 = TREE, red, community=red_forest_thick, h=17.3, cb=2.36, w=14.18
+97eb0eb5c29f3d8d = TREE, sapling, habitat, community=birch_aspen, h=6.59, w=3.13
+996210c98653dd58 = TREE, conifer, habitat, species=pic_abi, h=28.16, cb=5.87, w=12.86
 99ac91412fed697a = STOCK
-9a2cb64ea687a890 = TREE, community=pine_forest_thick, h=17.3
-9a696e9d67fa2598 = TREE, red, species=que_rob, h=17.7
+9a2cb64ea687a890 = TREE, habitat, thick, community=pine_forest_thick, h=17.3, cb=2.36, w=14.18
+9a696e9d67fa2598 = TREE, red, species=que_rob, h=17.7, cb=5.53, w=15.95
 9a6bd71533223b23 = STOCK
-9a7154d1be97ee4f = YOUNG, community=birch_aspen, h=3.82
+9a7154d1be97ee4f = YOUNG, habitat, community=birch_aspen, h=3.82, cb=0.12, w=4.51
 9bb39476b8ccda67 = STOCK
-9bb58bf319136d67 = TREE, species=jug_reg, h=15.5
-9c35678d2cc7f548 = TREE, species=bet_pub, h=13.04
-9c6d8e979d0188a4 = TREE, red, species=que_rob, h=17.7
+9bb58bf319136d67 = TREE, species=jug_reg, h=15.5, cb=2.88, w=23.45
+9c35678d2cc7f548 = TREE, species=bet_pub, h=13.04, cb=3.73, w=6.38
+9c6d8e979d0188a4 = TREE, red, species=que_rob, h=17.7, cb=4.99, w=16.44
 9dfb417107c603b2 = STOCK, dead
 9e7b88579f6bd07f = STOCK
-9eced16a8a55c9e8 = TREE, red, sapling, community=red_forest, h=5.99
-9fe48d589b0d45d4 = TREE, dead, conifer, species=pin_syl_dead, h=6.53
-9ff0d3ed1ebd92c6 = YOUNG, community=pine_forest, h=2.88
-a024ede0c628900d = YOUNG, community=floodplain, h=2.95
-a02995f961ea22bb = TREE, species=que_rob, h=20.32
-a07e90556ab4cd10 = TREE, community=pine_forest_thick, h=9.22
-a1283afcf0542d89 = TREE, sapling, community=birch_aspen, h=7.87
-a1afc977eb228563 = TREE, species=bet_pen, h=9.15
-a1f71b15a7233757 = TREE, species=aln_glu, h=16.45
+9eced16a8a55c9e8 = TREE, red, sapling, community=red_forest, h=5.99, w=3.71
+9fe48d589b0d45d4 = TREE, dead, conifer, species=pin_syl_dead, h=6.53, cb=0.73, w=4.45
+9ff0d3ed1ebd92c6 = YOUNG, habitat, community=pine_forest, h=2.88, w=3.9
+a024ede0c628900d = YOUNG, habitat, community=floodplain, h=2.95, w=13.93
+a02995f961ea22bb = TREE, species=que_rob, h=20.32, cb=4.32, w=17.78
+a07e90556ab4cd10 = TREE, habitat, thick, community=pine_forest_thick, h=9.22, cb=3.77, w=8.15
+a1283afcf0542d89 = TREE, sapling, habitat, community=birch_aspen, h=7.87, w=4.11
+a1afc977eb228563 = TREE, species=bet_pen, h=9.15, cb=2.9, w=5.19
+a1f71b15a7233757 = TREE, species=aln_glu, h=16.45, cb=4.09, w=18.12
 a2d1abc66f152879 = STOCK
-a2ff7ec5d5fe1e69 = YOUNG, community=floodplain, h=2.95
-a3e851a6683fe9a6 = TREE, species=pop_can, h=28.35
-a3f58e21a2f616e3 = TREE, species=pop_nig, h=20.97
-a4ae6c10511834e0 = TREE, species=bet_pen, h=17.52
-a555e37770a7138f = TREE, dead, community=pine_birch_dead, h=13.46
-a689fb6f87325391 = YOUNG, community=floodplain, h=3.93
-a6a8cf38dcd3fb2b = TREE, community=pine_forest_thick, h=17.3
-a731e9252300dcbb = TREE, red, conifer, species=pin_syl, h=8.65
-a7b0dd7d4220a400 = YOUNG, community=floodplain, h=3.93
-a83e0e0ab4e5e056 = TREE, species=pop_tre, h=9.15
-a8d0e4fc09adea97 = TREE, dead, species=bet_pen_dead, h=8.74
-a8fe9a99fa22283c = TREE, dead, species=bet_pen_char, h=21.89
-aa29a1af946141eb = TREE, species=que_rob, h=14.94
-abd1538032f4e502 = TREE, sapling, community=pine_birch, h=9.43
-abe8569b931b14d5 = TREE, community=town_thick, h=11.08
-ad7db13b95bd10fe = YOUNG, community=alder_swamp, h=3.6
-adac5faed86dcfa5 = TREE, species=aln_glu, h=19.14
+a2ff7ec5d5fe1e69 = YOUNG, habitat, community=floodplain, h=2.95, w=13.93
+a3e851a6683fe9a6 = TREE, habitat, species=pop_can, h=28.35, cb=4.84, w=12.71
+a3f58e21a2f616e3 = TREE, species=pop_nig, h=20.97, cb=1.21, w=6.65
+a4ae6c10511834e0 = TREE, species=bet_pen, h=17.52, cb=3.78, w=17.57
+a555e37770a7138f = TREE, dead, community=pine_birch_dead, h=13.46, w=9.92
+a689fb6f87325391 = YOUNG, habitat, community=floodplain, h=3.93, w=18.71
+a6a8cf38dcd3fb2b = TREE, habitat, thick, community=pine_forest_thick, h=17.3, cb=2.36, w=14.18
+a731e9252300dcbb = TREE, red, conifer, species=pin_syl, h=8.65, cb=0.83, w=6.8
+a7b0dd7d4220a400 = YOUNG, habitat, community=floodplain, h=3.93, w=18.71
+a83e0e0ab4e5e056 = TREE, habitat, species=pop_tre, h=9.15, cb=2.9, w=5.19
+a8d0e4fc09adea97 = TREE, dead, species=bet_pen_dead, h=8.74, cb=1.53, w=5.18
+a8fe9a99fa22283c = TREE, dead, species=bet_pen_char, h=21.89, w=2.96
+aa29a1af946141eb = TREE, habitat, thick, species=que_rob, h=14.94, cb=4.28, w=16.14
+abd1538032f4e502 = TREE, sapling, habitat, community=pine_birch, h=9.43, w=5.44
+abe8569b931b14d5 = TREE, habitat, thick, community=town_thick, h=11.08, cb=1.32, w=8.58
+ad7db13b95bd10fe = YOUNG, habitat, community=alder_swamp, h=3.6, w=14.05
+adac5faed86dcfa5 = TREE, species=aln_glu, h=19.14, cb=4.47, w=16.06
 adfecc3f89fdd36b = STOCK
-ae63fa5405d28a07 = TREE, species=pop_alb, h=21.46
-af2d7bb1cf02db07 = TREE, species=pop_tre, h=17.7
-afe060d6d548cbaa = TREE, species=que_rob, h=18.09
-b03cd3ce50df804a = TREE, species=pop_tre, h=8.4
-b056fe20c2bf9e57 = TREE, conifer, species=pin_syl, h=6.6
-b0b43f7ce2cd36cb = TREE, conifer, species=pic_abi, h=6.39
-b175de07fc381517 = TREE, conifer, species=pin_syl, h=27.57
-b25f7d1ea168aeb0 = TREE, community=pine_birch_thick, h=17.3
-b28e6cb63bf501cc = YOUNG, community=birch_aspen, h=3.35
-b2bffa5fd124302e = TREE, species=t_pru_cer, h=17.85
-b2f9da14108882ac = TREE, species=aln_glu, h=19.14
-b3477a913b355f8f = YOUNG, community=pine_birch, h=2.12
+ae63fa5405d28a07 = TREE, habitat, thick, species=pop_alb, h=21.46, cb=4.32, w=29.86
+af2d7bb1cf02db07 = TREE, habitat, thick, species=pop_tre, h=17.7, cb=5.53, w=15.95
+afe060d6d548cbaa = TREE, species=que_rob, h=18.09, cb=4.68, w=17.25
+b03cd3ce50df804a = TREE, habitat, species=pop_tre, h=8.4, cb=2.24, w=4.61
+b056fe20c2bf9e57 = TREE, conifer, species=pin_syl, h=6.6, cb=0.76, w=4.45
+b0b43f7ce2cd36cb = TREE, conifer, habitat, species=pic_abi, h=6.39, cb=0.59, w=4.21
+b175de07fc381517 = TREE, conifer, species=pin_syl, h=27.57, cb=7.74, w=10.59
+b25f7d1ea168aeb0 = TREE, habitat, thick, community=pine_birch_thick, h=17.3, cb=2.36, w=14.18
+b28e6cb63bf501cc = YOUNG, habitat, community=birch_aspen, h=3.35, w=4.62
+b2bffa5fd124302e = TREE, species=t_pru_cer, h=17.85, cb=4.84, w=10.09
+b2f9da14108882ac = TREE, species=aln_glu, h=19.14, cb=4.47, w=16.06
+b3477a913b355f8f = YOUNG, habitat, community=pine_birch, h=2.12, w=4.55
 b38dd196e40c5e12 = STOCK
-b48ad14cc0525707 = TREE, conifer, species=pin_syl, h=45.04
-b49b0991475d57a8 = TREE, dead, community=pine_birch_dead, h=6.95
-b4eb722c30b477be = TREE, conifer, species=pic_abi, h=27.71
-b53eae997d4b8af9 = YOUNG, community=oak_mixed, h=3.35
-b64bb2f034555eab = TREE, dead, community=pine_forest_dead, h=18.77
-b692a6a290905cd8 = TREE, dead, conifer, species=pic_abi_dead, h=7.48
-b6e02cdfce561c6f = YOUNG, community=town, h=2.88
-b723d22576ee54d8 = YOUNG, community=birch_aspen, h=3.82
+b48ad14cc0525707 = TREE, conifer, species=pin_syl, h=45.04, cb=14.23, w=17.05
+b49b0991475d57a8 = TREE, dead, community=pine_birch_dead, h=6.95, w=8.73
+b4eb722c30b477be = TREE, conifer, habitat, species=pic_abi, h=27.71, cb=15.17, w=11.26
+b53eae997d4b8af9 = YOUNG, habitat, community=oak_mixed, h=3.35, w=4.62
+b64bb2f034555eab = TREE, dead, community=pine_forest_dead, h=18.77, w=13.8
+b692a6a290905cd8 = TREE, dead, conifer, species=pic_abi_dead, h=7.48, cb=0.64, w=4.27
+b6e02cdfce561c6f = YOUNG, habitat, community=town, h=2.88, w=3.9
+b723d22576ee54d8 = YOUNG, habitat, community=birch_aspen, h=3.82, cb=0.12, w=4.51
 b747bfe4f726a273 = STOCK
-b7a73b29931f1d66 = TREE, species=t_pru_cer, h=18.09
-b7dd9abcb067b7f8 = TREE, species=bet_pub, h=17.68
-b8714e353fa29d94 = TREE, species=t_pru_cer, h=12.71
-b87fd92f47311ded = TREE, species=pop_tre, h=8.32
-b957ffc71796bda4 = TREE, dead, conifer, species=pin_syl_dead, h=28.8
-baac340f3ecc8e89 = TREE, red, sapling, community=red_forest, h=7.87
-bac0f21610b78cfc = YOUNG, community=alder_swamp, h=6.72
-bd12852f4134068e = TREE, conifer, species=pin_syl, h=27.89
-bd1f5f21bd1b9d1b = TREE, species=aln_glu, h=9.17
+b7a73b29931f1d66 = TREE, species=t_pru_cer, h=18.09, cb=4.68, w=17.25
+b7dd9abcb067b7f8 = TREE, species=bet_pub, h=17.68, cb=4.92, w=8.19
+b8714e353fa29d94 = TREE, species=t_pru_cer, h=12.71, cb=3.4, w=7.61
+b87fd92f47311ded = TREE, habitat, species=pop_tre, h=8.32, cb=2.03, w=4.76
+b957ffc71796bda4 = TREE, dead, conifer, species=pin_syl_dead, h=28.8, cb=10.84, w=13.54
+baac340f3ecc8e89 = TREE, red, sapling, community=red_forest, h=7.87, w=4.11
+bac0f21610b78cfc = YOUNG, habitat, community=alder_swamp, h=6.72, w=21.49
+bd12852f4134068e = TREE, conifer, species=pin_syl, h=27.89, cb=7.45, w=11.73
+bd1f5f21bd1b9d1b = TREE, species=aln_glu, h=9.17, cb=2.13, w=14.75
 be3228300951fa3e = STOCK
 be71dbf314002db4 = STOCK, dead, conifer
-bf97845064fd7155 = TREE, conifer, species=pin_syl, h=7.93
-bff8ce067d269f33 = TREE, conifer, species=pin_syl, h=6.53
-c0e5764047865c9b = TREE, sapling, species=que_rob, h=5.99
-c245b8effcfda7d0 = YOUNG, community=floodplain, h=3.93
-c3c5c5be07450ed6 = TREE, community=pine_birch_thick, h=9.79
-c4247f032dea647b = TREE, sapling, species=que_rob, h=9.49
-c45efb8484c7e04a = TREE, dead, community=pine_birch_dead, h=13.49
-c4d1a9e148ff6da7 = TREE, red, sapling, community=red_forest, h=9.43
-c638a9beac1dc806 = TREE, dead, community=birch_aspen_dead, h=18.77
-c7bfd245c1f4305a = TREE, species=que_rob, h=19.14
-c7e61c73abcb6d51 = TREE, red, conifer, species=pic_abi, h=7.09
-c82c84cb4a58341d = TREE, dead, red, conifer, species=pin_syl_dead, h=27.57
-c887bb30e915ac99 = TREE, dead, conifer, species=pic_abi_dead, h=7.09
-c8c12379993c5761 = TREE, sapling, community=pine_forest, h=9.49
-c96fae716b7de771 = TREE, species=que_rob, h=8.32
-c98ce64ce0310d67 = YOUNG, community=alder_swamp, h=3.82
-c99c804480dd5034 = TREE, dead, conifer, species=pin_syl_dead, h=27.57
-ca29671c2b3e545c = TREE, species=que_rob, h=15.5
-ca39a4380e797238 = TREE, conifer, species=pin_syl, h=6.4
-ca91fcc3a2b0b299 = TREE, species=t_pru_cer, h=16.45
-cab953b156f4a538 = TREE, species=aln_glu, h=8.74
-cb9d76942e523dc5 = TREE, sapling, community=pine_birch, h=8.52
-cbc4fdd0dfd433fb = TREE, species=pop_can, h=29.93
-cc758e2221b9bf2a = TREE, dead, conifer, species=pic_abi_dead, h=28.01
-cd65f38a4a6634a6 = TREE, species=pop_nig, h=28.53
+bf97845064fd7155 = TREE, conifer, species=pin_syl, h=7.93, cb=0.73, w=4.53
+bff8ce067d269f33 = TREE, conifer, species=pin_syl, h=6.53, cb=0.73, w=4.45
+c0e5764047865c9b = TREE, sapling, species=que_rob, h=5.99, w=3.71
+c245b8effcfda7d0 = YOUNG, habitat, community=floodplain, h=3.93, w=14.39
+c3c5c5be07450ed6 = TREE, habitat, thick, community=pine_birch_thick, h=9.79, cb=5.74, w=12.38
+c4247f032dea647b = TREE, sapling, species=que_rob, h=9.49, cb=1.95, w=6.57
+c45efb8484c7e04a = TREE, dead, community=pine_birch_dead, h=13.49, w=7.31
+c4d1a9e148ff6da7 = TREE, red, sapling, community=red_forest, h=9.43, w=5.44
+c638a9beac1dc806 = TREE, dead, community=birch_aspen_dead, h=18.77, w=13.8
+c7bfd245c1f4305a = TREE, species=que_rob, h=19.14, cb=4.47, w=16.06
+c7e61c73abcb6d51 = TREE, red, conifer, species=pic_abi, h=7.09, cb=0.37, w=5.23
+c82c84cb4a58341d = TREE, dead, red, conifer, species=pin_syl_dead, h=27.57, cb=7.74, w=10.59
+c887bb30e915ac99 = TREE, dead, conifer, species=pic_abi_dead, h=7.09, cb=0.47, w=5.23
+c8c12379993c5761 = TREE, sapling, habitat, community=pine_forest, h=9.49, cb=1.95, w=6.57
+c96fae716b7de771 = TREE, species=que_rob, h=8.32, cb=2.05, w=4.76
+c98ce64ce0310d67 = YOUNG, habitat, community=alder_swamp, h=3.82, cb=0.12, w=4.51
+c99c804480dd5034 = TREE, dead, conifer, species=pin_syl_dead, h=27.57, cb=9.68, w=11.89
+ca29671c2b3e545c = TREE, species=que_rob, h=15.5, cb=2.88, w=23.45
+ca39a4380e797238 = TREE, conifer, species=pin_syl, h=6.4, cb=0.37, w=4.29
+ca91fcc3a2b0b299 = TREE, species=t_pru_cer, h=16.45, cb=4.09, w=18.12
+cab953b156f4a538 = TREE, species=aln_glu, h=8.74, cb=1.53, w=5.18
+cb9d76942e523dc5 = TREE, sapling, habitat, community=pine_birch, h=8.52, cb=0.44, w=6.67
+cbc4fdd0dfd433fb = TREE, habitat, species=pop_can, h=29.93, cb=5.69, w=12.81
+cc758e2221b9bf2a = TREE, dead, conifer, species=pic_abi_dead, h=28.01, cb=7.51, w=11.56
+cd65f38a4a6634a6 = TREE, species=pop_nig, h=28.53, cb=2.11, w=10.59
 cd6c156a0eacc2ca = STOCK
-cdcd7edfc6ad5b57 = TREE, community=town, h=26.05
-cf80a00796c37a20 = TREE, red, sapling, community=red_forest, h=7.9
-d070561948527bc4 = YOUNG, red, species=que_rob, h=6.41
-d103167d42d73429 = TREE, species=que_rob, h=9.15
-d27ae79d4d7aff38 = TREE, sapling, species=que_rob, h=9.43
-d2d4f0379fc81f7a = TREE, species=aln_glu, h=16.45
-d3cf7936353c5b66 = TREE, conifer, species=pin_syl, h=7.48
-d4e46feb70870386 = TREE, sapling, species=que_rob, h=8.52
-d4ecc884439221f9 = TREE, dead, conifer, species=pin_syl_dead, h=29
-d5090b65e689f720 = TREE, dead, community=pine_forest_dead, h=23.41
-d67db40eeabbe2f6 = TREE, sapling, community=pine_birch, h=8.52
-d6bd025de3125609 = TREE, community=pine_birch_thick, h=18.11
-d8173f2a42cfb885 = TREE, dead, species=bet_pen_dead, h=9.15
-d84c0f625d0bcf42 = TREE, red, community=red_forest_thick, h=17.7
-d943c19ce2e1d72f = TREE, species=que_rob, h=21.21
-d9e49b6e069a2457 = YOUNG, community=alder_swamp, h=6.21
-da402073f2e8bf0c = TREE, red, conifer, species=pic_abi, h=8.65
-db309892fb49159a = TREE, sapling, community=birch_aspen, h=9.43
-dc15a5087a5bf5f1 = TREE, species=sal_fra, h=14.74
-dc84c265f66be09c = TREE, dead, conifer, species=pin_syl_dead, h=8.65
-dcab730fc4d4523d = TREE, dead, conifer, species=pin_syl_dead, h=43
-dcac1bc46a6a58fc = TREE, species=aln_glu, h=9.15
-dcc888cd83081429 = TREE, conifer, species=pic_abi, h=7.09
-dce4d0f9a1ea6d49 = TREE, species=que_rob, h=22.66
-dcfcbf2fecc1931a = YOUNG, red, community=red_forest, h=7.12
-dd85d884fcafd18c = TREE, dead, community=birch_aspen_dead, h=18.28
-de27991506fc0ea8 = TREE, community=pine_birch_thick, h=15.21
-de28863e4e3464f5 = TREE, dead, community=alder_swamp_dead, h=14.53
-de734a9b2b557307 = TREE, dead, red, conifer, species=pin_syl_dead, h=43
+cdcd7edfc6ad5b57 = TREE, habitat, community=town, h=26.05, w=10.9
+cf80a00796c37a20 = TREE, red, sapling, community=red_forest, h=7.9, w=4.85
+d070561948527bc4 = YOUNG, red, species=que_rob, h=6.41, w=21.78
+d103167d42d73429 = TREE, species=que_rob, h=9.15, cb=2.9, w=5.19
+d27ae79d4d7aff38 = TREE, sapling, species=que_rob, h=9.43, w=5.44
+d2d4f0379fc81f7a = TREE, species=aln_glu, h=16.45, cb=4.09, w=18.12
+d3cf7936353c5b66 = TREE, conifer, species=pin_syl, h=7.48, cb=0.64, w=4.27
+d4e46feb70870386 = TREE, sapling, species=que_rob, h=8.52, cb=0.44, w=6.67
+d4ecc884439221f9 = TREE, dead, conifer, species=pin_syl_dead, h=29, cb=8.22, w=13.42
+d5090b65e689f720 = TREE, dead, community=pine_forest_dead, h=23.41, w=17.5
+d67db40eeabbe2f6 = TREE, sapling, habitat, community=pine_birch, h=8.52, cb=0.44, w=6.67
+d6bd025de3125609 = TREE, habitat, thick, community=pine_birch_thick, h=18.11, w=9.03
+d8173f2a42cfb885 = TREE, dead, species=bet_pen_dead, h=9.15, cb=2.9, w=5.19
+d84c0f625d0bcf42 = TREE, red, community=red_forest_thick, h=17.7, cb=5.29, w=15.66
+d943c19ce2e1d72f = TREE, habitat, thick, species=que_rob, h=21.21, cb=7.42, w=18.55
+d9e49b6e069a2457 = YOUNG, habitat, community=alder_swamp, h=6.21, w=21.76
+da402073f2e8bf0c = TREE, red, conifer, species=pic_abi, h=8.65, cb=0.83, w=6.8
+db309892fb49159a = TREE, sapling, habitat, community=birch_aspen, h=9.43, w=5.44
+dc15a5087a5bf5f1 = TREE, species=sal_fra, h=14.74, cb=2.86, w=15.48
+dc84c265f66be09c = TREE, dead, conifer, species=pin_syl_dead, h=8.65, cb=0.76, w=5.62
+dcab730fc4d4523d = TREE, dead, conifer, species=pin_syl_dead, h=43, cb=8.33, w=22.57
+dcac1bc46a6a58fc = TREE, species=aln_glu, h=9.15, cb=2.9, w=5.19
+dcc888cd83081429 = TREE, conifer, habitat, species=pic_abi, h=7.09, cb=0.37, w=5.23
+dce4d0f9a1ea6d49 = TREE, species=que_rob, h=22.66, cb=3.4, w=23.11
+dcfcbf2fecc1931a = YOUNG, red, community=red_forest, h=7.12, w=21.26
+dd85d884fcafd18c = TREE, dead, community=birch_aspen_dead, h=18.28, w=5.65
+de27991506fc0ea8 = TREE, habitat, thick, community=pine_birch_thick, h=15.21, cb=3.47, w=14.49
+de28863e4e3464f5 = TREE, dead, community=alder_swamp_dead, h=14.53, w=13.14
+de734a9b2b557307 = TREE, dead, red, conifer, species=pin_syl_dead, h=43, cb=8.33, w=22.57
 de9b24a78eb2d1f7 = STOCK
-dedf62965a0ce826 = TREE, conifer, species=pic_abi, h=7.48
-df160760cd122f7b = TREE, red, conifer, species=pin_syl, h=8.65
-e01c35d4b70b0004 = TREE, dead, community=red_forest_dead, h=6.95
-e09b563b8baf727f = TREE, red, sapling, community=red_forest, h=7.85
-e2c5cb228d6f1ead = YOUNG, community=oak_mixed, h=2.88
-e325ae16d491465f = TREE, dead, conifer, species=pic_abi_dead, h=6.4
-e3638f29ae557d0e = TREE, conifer, species=pin_syl, h=27.57
-e3e12950c5b30f49 = TREE, community=birch_aspen_brn, h=4.28
+dedf62965a0ce826 = TREE, conifer, habitat, species=pic_abi, h=7.48, cb=0.64, w=4.27
+df160760cd122f7b = TREE, red, conifer, species=pin_syl, h=8.65, cb=0.77, w=5.24
+e01c35d4b70b0004 = TREE, dead, community=red_forest_dead, h=6.95, w=8.73
+e09b563b8baf727f = TREE, red, sapling, community=red_forest, h=7.85, w=3.85
+e2c5cb228d6f1ead = YOUNG, habitat, community=oak_mixed, h=2.88, w=3.9
+e325ae16d491465f = TREE, dead, conifer, species=pic_abi_dead, h=6.4, cb=0.37, w=4.29
+e3638f29ae557d0e = TREE, conifer, species=pin_syl, h=27.57, cb=9.68, w=11.89
+e3e12950c5b30f49 = TREE, community=birch_aspen_brn, h=4.28, cb=1.68, w=3.23
 e3fb62665fe8cc34 = STOCK
-e55bd543a9b2c3a6 = YOUNG, species=que_rob, h=6.41
-e566e8104c7116c7 = TREE, dead, community=birch_aspen_dead, h=14.53
-e5da66ce6ba7a2b5 = TREE, species=bet_pen, h=8.74
-e6477c65aeb5e0d5 = TREE, sapling, community=pine_forest, h=7.85
-e6bcaaa65cc2d1ab = TREE, species=bet_pen, h=9.15
-e6d49501956e586c = YOUNG, red, conifer, species=pic_abi, h=3.35
-e768dcf61a17a152 = YOUNG, community=town, h=3.93
-e78f6b6e3d7deb11 = TREE, dead, community=alder_swamp_dead, h=14.98
-e8048e2bdb87f330 = YOUNG, community=floodplain, h=2.95
-e848dbf19b5d4dd6 = TREE, conifer, species=pic_abi, h=45.09
-e87fcaaf251b280c = YOUNG, species=que_rob, h=6.41
-e8d91a5278048774 = TREE, species=pop_tre, h=30.07
-e917f3e5b53bce12 = TREE, species=sal_alb, h=13.62
-e93d543cf2a1115e = TREE, species=bet_pen, h=11.55
-e9b6d43cd72b68ce = TREE, species=que_rob, h=21.21
-e9d2f31b587882da = TREE, species=aln_glu, h=8.74
-e9ed4ca0770a0c44 = TREE, species=aln_glu, h=8.32
-ea03d207e223cef6 = TREE, community=pine_birch_thick, h=12.25
-ea7dc7b4427ceb62 = TREE, conifer, species=pic_abi, h=7.5
-eaee468f552e4122 = YOUNG, dead, conifer, species=pic_abi_dead, h=3.64
-eb738cea688643a1 = TREE, species=bet_pen, h=8.4
-eb948ef4c709caf9 = TREE, conifer, species=pin_syl, h=8.01
-ecbd252e2ccae901 = TREE, community=pine_forest, h=11.66
-edc51a9e48a308f0 = TREE, species=bet_pen, h=17.68
-edd39545b0c9e2d9 = TREE, species=sal_alb, h=13.62
-ee7dec14adfb631a = TREE, dead, community=alder_swamp_dead, h=18.77
-eed99a178ea89e7f = TREE, conifer, species=pin_syl, h=43
-eee0e4f6771b45a1 = TREE, dead, community=birch_aspen_dead, h=21.89
-f13200cd8e1ae6a6 = TREE, dead, community=birch_aspen_dead, h=14.42
-f1cffd953c6c9e36 = YOUNG, red, community=red_forest, h=6.72
-f1fa4a65adcaba46 = TREE, species=aln_glu, h=18.09
-f237ca904cdd1146 = TREE, species=bet_pen, h=13.04
-f2894831c62d25e7 = TREE, community=pine_birch_thick, h=10.47
-f30acca07eed6106 = TREE, red, species=jug_reg, h=17.7
-f341a63a2468a376 = TREE, conifer, species=pin_syl, h=44.72
-f39403847bd59f4e = TREE, dead, conifer, species=pin_syl_dead, h=8.65
-f462e365262c9279 = TREE, red, species=jug_reg, h=14.94
-f4faadbea41b68aa = TREE, species=que_rob, h=15.5
-f78086ed926a7f93 = TREE, sapling, community=pine_birch, h=9.49
-f7a7875e55043b29 = TREE, species=pop_tre, h=8.74
-f7e2b25d9c2b95b1 = TREE, red, species=que_rob, h=15.5
-f7f09cde9fa25c15 = TREE, sapling, community=birch_aspen, h=9.4
-f8a54eee5d6780d7 = TREE, species=pop_nig, h=27.98
-f8b1b64e3719fe70 = TREE, community=pine_birch, h=26.03
-f8e5de605f3a3e9a = TREE, species=bet_pen, h=15.61
-f9b6e55c2bce611c = TREE, red, sapling, community=red_forest, h=9.49
-fb1c3c5879fb3185 = TREE, dead, conifer, species=pin_syl_dead, h=8.65
-fca073589035ca23 = TREE, species=aln_glu, h=19.79
-fe1555073a566f93 = TREE, dead, conifer, species=pin_syl_dead, h=6.4
-fe56847ab8517432 = TREE, sapling, community=town, h=7.9
-ff16dc97d2abf62b = TREE, species=sal_alb, h=12.29
-ffe37aa5124c2cef = TREE, conifer, species=pic_abi, h=7.71
+e55bd543a9b2c3a6 = YOUNG, species=que_rob, h=6.41, w=21.78
+e566e8104c7116c7 = TREE, dead, community=birch_aspen_dead, h=14.53, w=13.14
+e5da66ce6ba7a2b5 = TREE, species=bet_pen, h=8.74, cb=1.53, w=5.18
+e6477c65aeb5e0d5 = TREE, sapling, habitat, community=pine_forest, h=7.85, w=3.85
+e6bcaaa65cc2d1ab = TREE, species=bet_pen, h=9.15, cb=2.9, w=5.19
+e6d49501956e586c = YOUNG, red, conifer, species=pic_abi, h=3.35, w=4.62
+e768dcf61a17a152 = YOUNG, habitat, community=town, h=3.93, w=14.39
+e78f6b6e3d7deb11 = TREE, dead, community=alder_swamp_dead, h=14.98, w=11.49
+e8048e2bdb87f330 = YOUNG, habitat, community=floodplain, h=2.95, w=13.93
+e848dbf19b5d4dd6 = TREE, conifer, habitat, species=pic_abi, h=45.09, cb=10.5, w=21.31
+e87fcaaf251b280c = YOUNG, species=que_rob, h=6.41, w=21.78
+e8d91a5278048774 = TREE, habitat, thick, species=pop_tre, h=30.07, cb=1.6, w=12.67
+e917f3e5b53bce12 = TREE, species=sal_alb, h=13.62, cb=2.04, w=11.61
+e93d543cf2a1115e = TREE, species=bet_pen, h=11.55, cb=3.14, w=6.25
+e9b6d43cd72b68ce = TREE, habitat, thick, species=que_rob, h=21.21, cb=7.42, w=18.55
+e9d2f31b587882da = TREE, species=aln_glu, h=8.74, cb=1.53, w=5.18
+e9ed4ca0770a0c44 = TREE, species=aln_glu, h=8.32, cb=2.03, w=4.76
+ea03d207e223cef6 = TREE, habitat, thick, community=pine_birch_thick, h=12.25, cb=2.75, w=12.49
+ea7dc7b4427ceb62 = TREE, conifer, habitat, species=pic_abi, h=7.5, cb=0.76, w=4.19
+eaee468f552e4122 = YOUNG, dead, conifer, species=pic_abi_dead, h=3.64, w=4.48
+eb738cea688643a1 = TREE, species=bet_pen, h=8.4, cb=2.24, w=4.61
+eb948ef4c709caf9 = TREE, conifer, species=pin_syl, h=8.01, cb=0.77, w=4.64
+ecbd252e2ccae901 = TREE, habitat, community=pine_forest, h=11.66, cb=1.94, w=7.68
+edc51a9e48a308f0 = TREE, species=bet_pen, h=17.68, cb=4.92, w=8.19
+edd39545b0c9e2d9 = TREE, species=sal_alb, h=13.62, cb=2.04, w=11.61
+ee7dec14adfb631a = TREE, dead, community=alder_swamp_dead, h=18.77, w=13.8
+eed99a178ea89e7f = TREE, conifer, species=pin_syl, h=43, cb=9.17, w=23.18
+eee0e4f6771b45a1 = TREE, dead, community=birch_aspen_dead, h=21.89, w=12.07
+f13200cd8e1ae6a6 = TREE, dead, community=birch_aspen_dead, h=14.42, w=32.56
+f1cffd953c6c9e36 = YOUNG, red, community=red_forest, h=6.72, w=21.49
+f1fa4a65adcaba46 = TREE, species=aln_glu, h=18.09, cb=4.68, w=17.25
+f237ca904cdd1146 = TREE, species=bet_pen, h=13.04, cb=3.73, w=6.38
+f2894831c62d25e7 = TREE, habitat, thick, community=pine_birch_thick, h=10.47, cb=3.29, w=18.5
+f30acca07eed6106 = TREE, red, species=jug_reg, h=17.7, cb=5.53, w=15.95
+f341a63a2468a376 = TREE, conifer, species=pin_syl, h=44.72, cb=10.22, w=15.37
+f39403847bd59f4e = TREE, dead, conifer, species=pin_syl_dead, h=8.65, cb=0.83, w=6.8
+f462e365262c9279 = TREE, red, species=jug_reg, h=14.94, cb=4.28, w=16.14
+f4faadbea41b68aa = TREE, species=que_rob, h=15.5, cb=2.88, w=23.45
+f78086ed926a7f93 = TREE, sapling, habitat, community=pine_birch, h=9.49, cb=1.95, w=6.57
+f7a7875e55043b29 = TREE, habitat, species=pop_tre, h=8.74, cb=1.53, w=5.18
+f7e2b25d9c2b95b1 = TREE, red, species=que_rob, h=15.5, cb=2.88, w=23.45
+f7f09cde9fa25c15 = TREE, sapling, habitat, community=birch_aspen, h=9.4, cb=0.5, w=6.55
+f8a54eee5d6780d7 = TREE, species=pop_nig, h=27.98, cb=2.05, w=9.91
+f8b1b64e3719fe70 = TREE, habitat, community=pine_birch, h=26.03, w=10.9
+f8e5de605f3a3e9a = TREE, species=bet_pen, h=15.61, cb=4.89, w=6.77
+f9b6e55c2bce611c = TREE, red, sapling, community=red_forest, h=9.49, cb=1.95, w=6.57
+fb1c3c5879fb3185 = TREE, dead, conifer, species=pin_syl_dead, h=8.65, cb=0.76, w=5.62
+fca073589035ca23 = TREE, species=aln_glu, h=19.79, cb=3.92, w=31.33
+fe1555073a566f93 = TREE, dead, conifer, species=pin_syl_dead, h=6.4, cb=0.37, w=4.29
+fe56847ab8517432 = TREE, sapling, habitat, community=town, h=7.9, w=4.85
+ff16dc97d2abf62b = TREE, species=sal_alb, h=12.29, cb=2.38, w=12.9
+ffe37aa5124c2cef = TREE, conifer, habitat, species=pic_abi, h=7.71, cb=0.32, w=5.6
 
 [tree_trunks]
 00edc2f0fdfe2fd4 = -0.262 -0.331 0.069 0.22, 0.356 0.988 -0.056 0.698, 0.612 2.524 -0.339 0.527, 0.272 4.056 -0.715 0.402, 0.392 5.622 -0.905 0.313, 1.155 6.74 -1.036 0.173, 1.003 7.776 -1.867 0.23, 0.819 9.178 -2.437 0.17, 0.904 10.522 -1.895 0.136, 0.618 11.708 -1.019 0.132, -0.02 13.048 -0.881 0.109, -0.093 14.444 -0.244 0

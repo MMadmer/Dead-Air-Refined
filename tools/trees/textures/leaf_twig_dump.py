@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""The leaves of The Grove's twig meshes, as the tree converter will meet them (tools/trees/grove/grove_convert.py,
+"""The leaves of The Grove's twig meshes, as the tree converter will meet them (tools/trees/grove/convert,
 twig_parts): every connected part of a twig mesh with its material, and for a leaf its size in metres and where its
 petiole and its tip lie on the atlas (pixels, y down).
 

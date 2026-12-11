@@ -22,24 +22,57 @@
    "height": 3.5,
    "max_years": 80,
    "seed": 21,
-   "params": {},
-   "leaf_keep": 0.498
+   "params": {
+    "surround_enabled": false,
+    "twig_density": 0.85,
+    "drop_shaded": 0.24,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.09,
+    "add_angle": 0.92,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.24
+   },
+   "leaf_keep": 1.0
   },
   {
    "name": "ace_pse_s2",
    "height": 3.5,
    "max_years": 80,
    "seed": 22,
-   "params": {},
-   "leaf_keep": 0.325
+   "params": {
+    "surround_enabled": false,
+    "twig_density": 0.85,
+    "drop_shaded": 0.24,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.09,
+    "add_angle": 0.92,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.24
+   },
+   "leaf_keep": 0.975
   },
   {
    "name": "ace_pse_y1",
    "height": 7,
    "max_years": 80,
    "seed": 2,
-   "params": {},
-   "leaf_keep": 0.449
+   "params": {
+    "surround_enabled": false,
+    "twig_density": 0.85,
+    "drop_shaded": 0.16,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.04,
+    "add_angle": 1.04,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.12
+   },
+   "leaf_keep": 1.0
   },
   {
    "name": "ace_pse_m1",
@@ -48,13 +81,14 @@
    "seed": 3,
    "params": {
     "simulation_scale": 1.2,
-    "surround_enabled": true,
-    "surround_density": 0.25,
-    "surround_distance": 7.0,
+    "surround_enabled": false,
     "twig_density": 1.0,
-    "twig_longevity": 3,
-    "drop_shaded": 0.2
-   }
+    "twig_longevity": 6,
+    "drop_shaded": 0.12,
+    "shade_area": 4.0,
+    "favor_bright": 0.4
+   },
+   "crown_base": 0.2
   },
   {
    "name": "ace_pse_t1",
@@ -63,14 +97,19 @@
    "seed": 2,
    "params": {
     "simulation_scale": 1.4,
-    "surround_enabled": true,
-    "surround_density": 0.25,
-    "surround_distance": 6.0,
+    "surround_enabled": false,
     "twig_density": 1.0,
-    "twig_longevity": 3,
-    "drop_shaded": 0.2
-   }
+    "twig_longevity": 6,
+    "drop_shaded": 0.12,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.04,
+    "add_angle": 1.04,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.12
+   },
+   "crown_base": 0.2
   }
  ],
- "crown_base": 0.35
+ "crown_base": 0.2
 }

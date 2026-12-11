@@ -25,13 +25,20 @@
    "seed": 21,
    "params": {
     "turn_random": 0.06,
-    "turn_up": 0.3,
+    "turn_up": 0.06,
     "bend_weight": 0.07,
     "add_fork": 0.1,
     "twig_density": 1.0,
-    "twig_longevity": 3
+    "twig_longevity": 6,
+    "surround_enabled": false,
+    "drop_shaded": 0.16,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "add_angle": 0.78,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.12
    },
-   "leaf_keep": 0.526
+   "leaf_keep": 1.0
   },
   {
    "name": "rob_pse_s2",
@@ -40,13 +47,20 @@
    "seed": 22,
    "params": {
     "turn_random": 0.06,
-    "turn_up": 0.3,
+    "turn_up": 0.06,
     "bend_weight": 0.07,
     "add_fork": 0.1,
     "twig_density": 1.0,
-    "twig_longevity": 3
+    "twig_longevity": 6,
+    "surround_enabled": false,
+    "drop_shaded": 0.24,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "add_angle": 0.78,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.12
    },
-   "leaf_keep": 0.369
+   "leaf_keep": 1.0
   },
   {
    "name": "rob_pse_y1",
@@ -54,9 +68,12 @@
    "max_years": 80,
    "seed": 1,
    "params": {
-    "drop_shaded": 0.2,
-    "twig_longevity": 4,
-    "twig_density": 0.75
+    "drop_shaded": 0.12,
+    "twig_longevity": 7,
+    "twig_density": 0.75,
+    "surround_enabled": false,
+    "shade_area": 4.0,
+    "favor_bright": 0.4
    },
    "leaf_keep": 0.537,
    "crown_base": 0.2
@@ -68,15 +85,16 @@
    "seed": 1,
    "params": {
     "simulation_scale": 1.4,
-    "surround_enabled": true,
-    "surround_density": 0.2,
-    "surround_distance": 7.0,
+    "surround_enabled": false,
     "twig_density": 1.0,
-    "twig_longevity": 5,
-    "drop_shaded": 0.2,
-    "auto_prune_low": 3.0
+    "twig_longevity": 8,
+    "drop_shaded": 0.12,
+    "auto_prune_low": 3.0,
+    "shade_area": 4.0,
+    "favor_bright": 0.4
    },
-   "leaf_keep": 0.693
+   "leaf_keep": 0.693,
+   "crown_base": 0.22
   },
   {
    "name": "rob_pse_t1",
@@ -85,15 +103,14 @@
    "seed": 1,
    "params": {
     "simulation_scale": 1.8,
-    "surround_enabled": true,
-    "surround_density": 0.3,
-    "surround_distance": 6.0,
+    "surround_enabled": false,
     "twig_density": 1.0,
     "twig_longevity": 5,
     "drop_shaded": 0.2,
     "auto_prune_low": 3.0
-   }
+   },
+   "crown_base": 0.22
   }
  ],
- "crown_base": 0.35
+ "crown_base": 0.22
 }

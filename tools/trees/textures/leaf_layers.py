@@ -3,11 +3,14 @@
 """The new trees' leaf and needle layers (docs: tools/shrubs/textures/README_leaf.md, the channels) and each
 species' physically based master set (docs/dead-air/TEXTURE_MAPS.md).
 
-    python -I leaf_layers.py <work dir> [--only pin_syl,que_rob] [--no-ktx]
+    python -I leaf_layers.py <work dir> [--only pin_syl,que_rob] [--no-ktx] [--jobs N] [--force]
     python -I leaf_layers.py <work dir> --components <atlas.png> [--min 4000]
 
 <work dir> is WORK/textures/leaf. The sources are leaf_species.py's; the species, their leaf kind and their real
-sizes tools/shrubs/textures/tree_leaf_botany.py's.
+sizes tools/shrubs/textures/tree_leaf_botany.py's. The species are made side by side, each in a process of its own
+(--jobs: by the cores and the free memory), and a species is made again only when what it is made of changed - the
+code that makes it (code_digest.py), its table, its colour, its source pictures - or a file of it is missing
+(<work dir>/cache/<sid>.json; --force makes every species).
 
 An element is one object of a source - a leaf, a leaflet, a needle or a pair of needles - turned along its midrib
 and stretched over the square: the petiole's end at v 0.016, the tip at 0.984, the breadth over u 0.03..0.97 about
@@ -17,21 +20,26 @@ times the element's size among the elements of its source, within the species' r
 The layers: a simple leaf is an element (<sid>_a, _b, ...); a compound leaf's leaflets are elements (<sid>_leaflet,
 _leaflet_b, ...) and its whole leaves (<sid>_a, _b) are composed of them along the rachis, or fanned from the petiole's
 tip for a palmate one (tree_leaf_botany.py's COMPOUND and PALMATE); a conifer's tufts (<sid>_a, _b) are its needles
-composed round a stretch of shoot; a simple-leaved species' spray card (<sid>_card, the far crown's clump) is its leaves
-composed round its spray's stretch of shoot (make_leaf_textures.py scene_card). A composition is made of the elements'
-maps (luminance, veins, transmission, coverage, relief, gloss, underside, colour), and its normals are made from the
-composed relief.
+composed round a stretch of shoot. Every species' branch card (<sid>_card, the grown crowns' foliage: one quad a
+branchlet) is a branchlet seen from above, as long as tree_leaf_botany.py's BRANCH says and as broad as the far mass's
+card box: its shoots, and a broadleaf's leaves (a compound or palmate species' whole leaves) picked as they sit to the
+light, or a conifer's needles along every shoot, covering about CARD_COVER of the square. A composition is made of the
+elements' maps (luminance, veins, transmission, coverage, relief, gloss, underside, colour), and its normals are made
+from the composed relief.
 
 Writes into <work dir>:
 - layers/<name>_d.png, <name>_n.png (512 x 512, the engine's layer: README_leaf.md's channels);
 - layers.json (per layer: species, kind, aspect, real length and width, box_mm, hull, fit; per species its layers by
   kind) and sources.json (every source with its licence);
 - pbr/<sid>/<sid>_leaf.png (base colour, A coverage), _leaf_n.png, _leaf_rma.png, _leaf_t.png: the species' layers
-  in one atlas (1024 px cells; atlas.json), and the same as KTX2 (tools/graphics/ktx2.py);
+  and its branch card in one atlas (1024 px cells; atlas.json), and the same as KTX2 (tools/graphics/ktx2.py);
 - build/<name>_ref.png, _ref_under.png: the source's own upper side and underside over the element's square, and
   build/<sid>_under.png, the master set's base colour as the underside shows it (the review sheets').
 """
 import argparse
+import bisect
+import concurrent.futures
+import hashlib
 import json
 import math
 import os
@@ -47,7 +55,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'shrubs', 'textures'))
 import build_arrays as BA  # noqa: E402
+import code_digest as CD  # noqa: E402
 import leaf_species as LS  # noqa: E402
+import tree_leaf_botany as TB  # noqa: E402
 
 KTX2 = os.path.join(HERE, '..', '..', 'graphics', 'ktx2.py')
 COLOURS = os.path.join(HERE, '..', 'data', 'tree_photo_colours.json')
@@ -81,7 +91,7 @@ def hexlin(h):
 
 def save_png(img, path, mode='RGBA'):
     tmp = path + '.tmp.png'
-    Image.fromarray(img, mode).save(tmp)
+    Image.fromarray(img, mode).save(tmp, compress_level=1)
     os.replace(tmp, path)
 
 
@@ -661,103 +671,192 @@ def tube_part(pts, r, z, props):
     return dict(tube=np.asarray(pts, np.float64), r=np.asarray(r, np.float64), z=z, props=props)
 
 
-def el_part(e, x, y, th, z, scale, along=1.0, flip=False):
+def el_part(e, x, y, th, z, scale, along=1.0, flip=False, across=1.0, shade=1.0):
     """An element hung by its petiole's end at (x, y), its midrib th radians clockwise from +y, scaled (along: the
-    foreshortening of its length)."""
-    return dict(el=e, x=x, y=y, th=th, z=z, s=scale, along=along, flip=flip)
+    foreshortening of its length, across: of its breadth; shade: its luminance and colour darkened, as a leaf deeper
+    in a crown is)."""
+    return dict(el=e, x=x, y=y, th=th, z=z, s=scale, along=along, flip=flip, across=across, shade=shade)
 
 
-def part_points(p):
-    """A part's covered points in centimetres (for the composition's extents)."""
+def local_points(e):
+    """An element's covered points (every eighth row and column of its square) along and across it, in centimetres
+    at its own size."""
+    if '_pts' not in e:
+        res = e['m']['cov'].shape[0]
+        step = max(res // 128, 1)
+        vv, uu = np.nonzero(e['m']['cov'][::step, ::step] > 0.5)
+        g = (np.arange(res)[::step] + 0.5) / res
+        e['_pts'] = ((g[vv] - V0) / (V1 - V0) * e['L'], (g[uu] - e['m']['u_base']) / (U1 - U0) * e['W'])
+    return e['_pts']
+
+
+def rim_points(e):
+    """An element's covered points that are the first or the last of their row: a straight measure's extremes over
+    all its points lie among them, so the extents of a composition are the same with them alone."""
+    if '_rim' not in e:
+        la, lc = local_points(e)
+        rows = np.flatnonzero(np.r_[True, la[1:] != la[:-1]])
+        keep = np.unique(np.r_[rows, np.r_[rows[1:], len(la)] - 1]) if len(la) else rows
+        e['_rim'] = (la[keep], lc[keep])
+    return e['_rim']
+
+
+def part_points(p, rim=False):
+    """A part's covered points in centimetres (rim: the outline that gives the same extents)."""
     if 'tube' in p:
         return p['tube']
-    e = p['el']
-    cov = e['m']['cov'][::8, ::8]
-    vv, uu = np.nonzero(cov > 0.5)
-    g = (np.arange(S2)[::8] + 0.5) / S2
-    la = (g[vv] - V0) / (V1 - V0) * e['L'] * p['s'] * p['along']
-    lc = (g[uu] - e['m']['u_base']) / (U1 - U0) * e['W'] * p['s']
+    la0, lc0 = rim_points(p['el']) if rim else local_points(p['el'])
+    la = la0 * p['s'] * p['along']
+    lc = lc0 * p['s'] * p.get('across', 1.0)
     if p['flip']:
         lc = -lc
     s, c = math.sin(p['th']), math.cos(p['th'])
     return np.stack([p['x'] + la * s + lc * c, p['y'] + la * c - lc * s], 1)
 
 
-def compose(parts):
-    """The parts over the square: every map composed in their order (z), the relief stepped a little per part."""
-    pts = np.concatenate([part_points(p) for p in parts])
-    ymin, ymax = float(pts[:, 1].min()), float(pts[:, 1].max())
-    xmin, xmax = float(pts[:, 0].min()), float(pts[:, 0].max())
-    xc, half = 0.5 * (xmin + xmax), 0.5 * (xmax - xmin) * 1.01
+def part_bounds(parts):
+    """Every part's covered box in centimetres (x0, x1, y0, y1): part_points' outline, the parts of one element all
+    at once (the same arithmetic, so the same numbers)."""
+    out = np.empty((len(parts), 4))
+    groups = {}
+    for i, p in enumerate(parts):
+        if 'tube' in p:
+            q = p['tube']
+            out[i] = q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max()
+        else:
+            groups.setdefault(id(p['el']), []).append(i)
+    for idx in groups.values():
+        la0, lc0 = rim_points(parts[idx[0]]['el'])
+        sc, along, across, flip, sn, cs, px, py = np.array(
+            [(p['s'], p['along'], p.get('across', 1.0), p['flip'], math.sin(p['th']), math.cos(p['th']), p['x'], p['y'])
+             for p in (parts[i] for i in idx)], np.float64).T[:, :, None]
+        la = la0[None, :] * sc * along
+        lc = lc0[None, :] * sc * across
+        lc = np.where(flip > 0.5, -lc, lc)
+        x = px + la * sn + lc * cs
+        y = py + la * cs - lc * sn
+        out[idx] = np.stack([x.min(1), x.max(1), y.min(1), y.max(1)], 1)
+    return out
+
+
+def extents(parts, centre=None, aspect=None, bounds=None):
+    """The composition's square in centimetres: its lowest row, its middle across, its length and breadth. Free parts
+    (a shoot's stub below the base) are drawn where they fall and are not counted; centre fixes the middle across; a
+    square of another length over breadth than aspect is widened, or lengthened toward the tip, to it (bounds: the
+    parts' part_bounds, when they are at hand)."""
+    b = part_bounds(parts) if bounds is None else bounds
+    b = b[np.array([not p.get('free') for p in parts])]
+    xmin, xmax, ymin, ymax = float(b[:, 0].min()), float(b[:, 1].max()), float(b[:, 2].min()), float(b[:, 3].max())
+    if centre is None:
+        xc, half = 0.5 * (xmin + xmax), 0.5 * (xmax - xmin) * 1.01
+    else:
+        xc, half = centre, max(xmax - centre, centre - xmin) * 1.01
     Lc, Wc = ymax - ymin, 2.0 * half
-    g = (np.arange(S2) + 0.5) / S2
-    out = {k: np.zeros((S2, S2), np.float32) for k in FIELDS}
-    out['base'] = np.zeros((S2, S2, 3), np.float32)
-    cov = np.zeros((S2, S2), np.float32)
-    px_v, px_u = Lc / ((V1 - V0) * S2), Wc / ((U1 - U0) * S2)
+    if aspect is not None:
+        Lc, Wc = max(Lc, aspect * Wc), max(Wc, Lc / aspect)
+    return ymin, xc, Lc, Wc
+
+
+def compose(parts, n=S2, centre=None, aspect=None, cov_only=False):
+    """The parts over the square: every map composed in their order (z), the relief stepped a little per part (n: the
+    square's texels; cov_only: the coverage alone)."""
+    bounds = part_bounds(parts)
+    ymin, xc, Lc, Wc = extents(parts, centre, aspect, bounds)
+    g = (np.arange(n) + 0.5) / n
+    out = {k: np.zeros((n, n), np.float32) for k in (() if cov_only else FIELDS)}
+    if not cov_only:
+        out['base'] = np.zeros((n, n, 3), np.float32)
+    cov = np.zeros((n, n), np.float32)
+    if not cov_only and any(p.get('props', {}).get('wood') for p in parts if 'tube' in p):
+        out['wood'] = np.zeros((n, n), np.float32)
+    px_v, px_u = Lc / ((V1 - V0) * n), Wc / ((U1 - U0) * n)
     order = sorted(range(len(parts)), key=lambda i: parts[i]['z'])
     for rank, i in enumerate(order):
         p = parts[i]
-        q = part_points(p)
+        bx0, bx1, by0, by1 = bounds[i]
         # The part's rows and columns on the square (with a margin), the only ones drawn.
-        r0 = int(max((V0 + (q[:, 1].min() - ymin) / Lc * (V1 - V0)) * S2 - 8, 0))
-        r1 = int(min((V0 + (q[:, 1].max() - ymin) / Lc * (V1 - V0)) * S2 + 9, S2))
-        c0 = int(max((0.5 + (q[:, 0].min() - xc) / Wc * (U1 - U0)) * S2 - 8, 0))
-        c1 = int(min((0.5 + (q[:, 0].max() - xc) / Wc * (U1 - U0)) * S2 + 9, S2))
+        r0 = int(max((V0 + (by0 - ymin) / Lc * (V1 - V0)) * n - 8, 0))
+        r1 = int(min((V0 + (by1 - ymin) / Lc * (V1 - V0)) * n + 9, n))
+        c0 = int(max((0.5 + (bx0 - xc) / Wc * (U1 - U0)) * n - 8, 0))
+        c1 = int(min((0.5 + (bx1 - xc) / Wc * (U1 - U0)) * n + 9, n))
         if 'tube' in p:
             mg = int(p['r'].max() / min(px_u, px_v)) + 4
-            r0, r1, c0, c1 = max(r0 - mg, 0), min(r1 + mg, S2), max(c0 - mg, 0), min(c1 + mg, S2)
+            r0, r1, c0, c1 = max(r0 - mg, 0), min(r1 + mg, n), max(c0 - mg, 0), min(c1 + mg, n)
         if r1 <= r0 or c1 <= c0:
             continue
         uu, vv = np.meshgrid(g[c0:c1], g[r0:r1])
         X = xc + (uu - 0.5) / (U1 - U0) * Wc
         Y = ymin + (vv - V0) / (V1 - V0) * Lc
-        lift = 0.04 * rank / max(len(parts), 1)
+        win = (slice(r0, r1), slice(c0, c1))
         if 'tube' in p:
             a, f = draw_tube(p, X, Y, min(px_u, px_v))
-            f['h'] = f['h'] + lift
         else:
-            a, f = sample_element(p, X, Y, px_u, px_v)
-            f['h'] = f['h'] * 0.85 + lift
-        win = (slice(r0, r1), slice(c0, c1))
-        for k in FIELDS:
-            out[k][win] = f[k] * a + out[k][win] * (1.0 - a)
-        out['base'][win] = f['base'] * a[..., None] + out['base'][win] * (1.0 - a[..., None])
+            a, f = sample_element(p, X, Y, px_u, px_v, cov_only)
+        if not cov_only:
+            lift = 0.04 * rank / max(len(parts), 1)
+            f['h'] = f['h'] + lift if 'tube' in p else f['h'] * 0.85 + lift
+            if p.get('shade', 1.0) != 1.0:
+                f['lum'] = f['lum'] * p['shade']
+                f['base'] = f['base'] * p['shade']
+            for k in FIELDS:
+                out[k][win] = f[k] * a + out[k][win] * (1.0 - a)
+            out['base'][win] = f['base'] * a[..., None] + out['base'][win] * (1.0 - a[..., None])
+            if 'wood' in out:
+                wd = 1.0 if 'tube' in p and p['props'].get('wood') else 0.0
+                out['wood'][win] = wd * a + out['wood'][win] * (1.0 - a)
         cov[win] = a + cov[win] * (1.0 - a)
     out['cov'] = cov
     return out, Lc, Wc
 
 
-_blur = {}
+def element_map(e, key, sig):
+    """An element's map blurred by sig of its texels (a Gaussian's width; 0: as it is), as float32, kept with the
+    element. A wide blur is mostly an average over f x f texels (f a power of two up to sig, a box of variance
+    (f^2 - 1) / 12) and the rest a Gaussian over that f times smaller picture. Returns the map and f."""
+    memo = e.setdefault('_maps', {})
+    res = e['m']['cov'].shape[0]
+    f = 1
+    while 2 * f <= sig and res % (2 * f) == 0 and res // (2 * f) >= 16:
+        f *= 2
+    if (key, sig) not in memo:
+        x = np.asarray(e['m'][key], np.float32)
+        if f > 1:
+            n = res // f
+            x = x.reshape((n, f, n, f) + x.shape[2:]).mean((1, 3), dtype=np.float32)
+        rest = math.sqrt(max(sig * sig - (f * f - 1) / 12.0, 0.0)) / f if sig > 0 else 0.0
+        if rest > 0:
+            x = ndimage.gaussian_filter(x, (rest, rest) + (0,) * (x.ndim - 2))
+        memo[(key, sig)] = x
+    return memo[(key, sig)], f
 
 
-def sample_element(p, X, Y, px_u, px_v):
+def sample_element(p, X, Y, px_u, px_v, cov_only=False):
     e = p['el']
     m = e['m']
+    res = m['cov'].shape[0]
+    across = p.get('across', 1.0)
     s, c = math.sin(p['th']), math.cos(p['th'])
     dx, dy = X - p['x'], Y - p['y']
     la = (dx * s + dy * c) / (p['s'] * p['along'])
-    lc = (dx * c - dy * s) / p['s']
+    lc = (dx * c - dy * s) / (p['s'] * across)
     if p['flip']:
         lc = -lc
     v = V0 + la / e['L'] * (V1 - V0)
     u = m['u_base'] + lc / e['W'] * (U1 - U0)
     # (Drawn smaller than its own texels: its maps blurred first, or the composition aliases.)
-    own_v = e['L'] * p['s'] * p['along'] / ((V1 - V0) * S2)
-    own_u = e['W'] * p['s'] / ((U1 - U0) * S2)
+    own_v = e['L'] * p['s'] * p['along'] / ((V1 - V0) * res)
+    own_u = e['W'] * p['s'] * across / ((U1 - U0) * res)
     ratio = max(px_v / max(own_v, 1e-9), px_u / max(own_u, 1e-9))
     sig = round(0.9 * ratio) / 2.0 if ratio > 1.3 else 0.0
-    key = (id(e), sig)
-    if key not in _blur:
-        bl = (lambda x: ndimage.gaussian_filter(x, sig)) if sig > 0 else (lambda x: x)
-        _blur[key] = {k: bl(np.asarray(m[k], np.float32)) for k in FIELDS + ('cov',)}
-        _blur[key]['base'] = np.stack([bl(np.asarray(m['base'][..., k], np.float32)) for k in range(3)], -1)
-    mb = _blur[key]
-    co = [v * S2 - 0.5, u * S2 - 0.5]
-    f = {k: ndimage.map_coordinates(mb[k], co, order=1, mode='constant') for k in FIELDS}
-    f['base'] = np.stack([ndimage.map_coordinates(mb['base'][..., k], co, order=1, mode='nearest')
-                          for k in range(3)], -1)
-    a = np.clip(ndimage.map_coordinates(mb['cov'], co, order=1, mode='constant'), 0.0, 1.0)
+    cov, k = element_map(e, 'cov', sig)
+    rk = res // k
+    co = np.stack([v * rk - 0.5, u * rk - 0.5])
+    a = np.clip(ndimage.map_coordinates(cov, co, order=1, mode='constant'), 0.0, 1.0)
+    if cov_only:
+        return a, None
+    f = {key: ndimage.map_coordinates(element_map(e, key, sig)[0], co, order=1, mode='constant') for key in FIELDS}
+    base = element_map(e, 'base', sig)[0]
+    f['base'] = np.stack([ndimage.map_coordinates(base[..., c], co, order=1, mode='nearest') for c in range(3)], -1)
     return a, f
 
 
@@ -909,47 +1008,449 @@ def compose_tuft(els, a, tuft, shoot, spec):
     return compose(parts)
 
 
-def compose_spray(sid, els, a):
-    """A spray card (make_leaf_textures.py scene_card): the spray's stretch of shoot seen from the side, its leaves
-    round it by the phyllotaxis at their angle from the shoot, each foreshortened by where round the shoot it stands
-    and the ones behind the shoot under it."""
-    rng = np.random.default_rng(zlib.crc32(('spray %s' % sid).encode()))
-    lo, hi = a['leaf_len'][0] * 100.0, a['leaf_len'][1] * 100.0
-    n = max(int(round(a.get('leaflets', 5))), 1)
-    per = int(a.get('leaf_per_node', 1))
-    phyl = math.radians(a.get('leaf_phyllo', 137.5))
-    splay = math.radians(0.5 * (a['leaf_angle'][0] + a['leaf_angle'][1]))
-    spray = a.get('spray_len', 0.1) * 100.0
-    proj = (a['petiole'] * 100.0 + 0.5 * (lo + hi)) * math.cos(splay)
-    Lc = max(spray, proj + 0.5 * spray)
-    nodes = int(math.ceil(n / per))
-    y_lo, y_hi = 0.07 * Lc, max(Lc - proj - 0.02 * Lc, 0.12 * Lc)
-    ys = np.linspace(y_lo, y_hi, nodes) if nodes > 1 else np.array([y_lo])
-    if nodes > 1:
-        ys += rng.uniform(-0.15, 0.15, nodes) * (y_hi - y_lo) / (nodes - 1)
-    rr = min(0.08 + 0.008 * 0.5 * (lo + hi), 0.22)
-    props = dict(lum=0.8, vein=1.0, trans=0.0, gloss=0.3, under=1.0, base=hexlin('#5b4a3c'))
-    yy = np.linspace(-0.3, Lc + 0.3, 24)
-    xx = np.interp(yy, [yy[0]] + list(ys) + [yy[-1]],
-                   [0.0] + [(0.25 if q % 2 else -0.25) * rr for q in range(len(ys))] + [rng.uniform(-0.4, 0.4) * rr])
-    parts = [tube_part(np.stack([xx, yy], 1), np.linspace(rr, 0.8 * rr, len(yy)), 0.0, props)]
-    az0 = rng.uniform(0.0, 2.0 * math.pi)
-    for j in range(n):
-        node, m = divmod(j, per)
-        y = float(ys[node])
-        az = az0 + node * phyl + m * math.pi + rng.uniform(-0.35, 0.35)
-        # (Alternate leaves of one row keep to the shoot's sides, as a spray is seen.)
-        if per == 1 and math.cos(az) * (1.0 if node % 2 else -1.0) < 0.0:
-            az = math.pi - az
-        s = splay + math.radians(rng.uniform(-8.0, 8.0))
-        dx, dy = math.sin(s) * math.cos(az), math.cos(s)
-        th = math.atan2(dx, dy)
-        e = els[j % len(els)]
-        L = rng.uniform(lo, hi)
-        x0 = float(np.interp(y, yy, xx)) + rr * 0.75 * math.cos(az)
-        parts.append(el_part(e, x0, y, th, math.sin(az), L / e['blade_cm'], along=math.hypot(dx, dy),
-                             flip=bool(rng.random() < 0.5)))
-    return compose(parts)
+# ---------------------------------------------------------------------------------------------------------------------
+# The branch card: a branchlet of the species seen from above - its shoots from the base row up, its own leaves (whole
+# compound or palmate leaves, needles) on them at their real sizes -, the card a grown tree's crown is made of.
+
+CARD_COVER = 0.55  # the share of its square the card's leaves are spread to cover
+CARD_MAX = dict(simple=160, compound=36, needles=10000)  # at most so many leaves (whole leaves, needle groups) a card
+WOOD = '#5b4a3c'
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def card_element(m, L, W, blade_cm, ratio):
+    """A layer's maps as an element of the card: a copy bled outside its coverage and box-filtered by the largest
+    power of two its texels are finer than the card's by (ratio), at 128 texels or more."""
+    f = 1
+    while f * 2 <= ratio / 1.5 and S2 // (f * 2) >= 128:
+        f *= 2
+    mm = {k: np.array(m[k], np.float32) for k in FIELDS + ('cov', 'base')}
+    bleed([mm[k] for k in FIELDS] + [mm['base']], mm['cov'])
+    if f > 1:
+        mm = {k: down(v, f) for k, v in mm.items()}
+    res = mm['cov'].shape[0]
+    w = mm['cov'][:max(int((V0 + 0.03) * res), 2)]
+    g = (np.arange(res) + 0.5) / res
+    mm['u_base'] = float((w * g[None, :]).sum() / w.sum()) if w.sum() > 1e-3 else 0.5
+    return dict(m=mm, L=L, W=W, blade_cm=blade_cm)
+
+
+def shoot(x0, y0, psi, length, bend, r0, r1, wave, rng):
+    """A shoot's polyline from (x0, y0), heading psi radians clockwise from +y and turning by bend over its length, a
+    little wavy; its radius r0 at the base to r1 at the tip."""
+    n = max(int(length / 0.8), 4) + 1
+    s = np.linspace(0.0, length, n)
+    t = s / length
+    head = psi + bend * t ** 1.2 + wave * t * np.sin(3.0 * math.pi * t + rng.uniform(0.0, 2.0 * math.pi))
+    mid = 0.5 * (head[1:] + head[:-1]) if n > 1 else head
+    ds = length / (n - 1)
+    x = x0 + np.concatenate([[0.0], np.cumsum(np.sin(mid) * ds)])
+    y = y0 + np.concatenate([[0.0], np.cumsum(np.cos(mid) * ds)])
+    return dict(s=s, x=x, y=y, head=head, r=np.linspace(r0, r1, n), len=length)
+
+
+def at(sh, s):
+    """The shoot's x, y, heading and radius at s along it: np.interp's arithmetic (the segment's slope times the way
+    into it, the ends and the knots exact) on the shoot's knots as Python floats, a lookup a needle."""
+    if '_knots' not in sh:
+        sh['_knots'] = [sh[k].tolist() for k in ('s', 'x', 'y', 'head', 'r')]
+    xs, *fs = sh['_knots']
+    if s <= xs[0]:
+        return tuple(f[0] for f in fs)
+    if s >= xs[-1]:
+        return tuple(f[-1] for f in fs)
+    j = bisect.bisect_right(xs, s) - 1
+    if xs[j] == s:
+        return tuple(f[j] for f in fs)
+    d = s - xs[j]
+    return tuple((f[j + 1] - f[j]) / (xs[j + 1] - xs[j]) * d + f[j] for f in fs)
+
+
+def above_base(y, th, reach, floor=0.3):
+    """The heading th of something reaching `reach` from height y turned toward the tip as far as it must not to reach
+    below the base row."""
+    th = math.atan2(math.sin(th), math.cos(th))
+    if y + reach * math.cos(th) >= floor:
+        return th
+    return math.copysign(math.acos(min(max((floor - y) / max(reach, 1e-6), -1.0), 1.0)), th)
+
+
+def leaves_on(sh, i, P, s_from, rng, out, side):
+    """The leaves a broadleaf's shoot could carry, from its tip back to s_from at the internode: one a node to
+    alternate sides, or an opposite pair (every other pair turned across the view more). A leaf's place is offered
+    in three turns of its petiole: each at an angle from the shoot, foreshortened by how far it turns toward or from
+    the viewer; most above the shoots, some under them and darker. Each goes into out as (part, shoot, place along it,
+    its place's key, the order it is offered to the mosaic in)."""
+    k = 0
+    pos = sh['len'] - 0.3 * P['gap'] * rng.uniform(0.5, 1.5)
+    while pos >= s_from:
+        x, y, psi, r = at(sh, pos)
+        young = sh['len'] - pos < 1.3 * P['gap']
+        for sd in ((side,) if P['per'] == 1 else (1, -1)):
+            e = P['els'][int(rng.integers(len(P['els'])))]
+            scale = P['size'](e, rng) * (rng.uniform(0.6, 0.85) if young else 1.0)
+            under = rng.random() < P['below']
+            key = (i, k, sd)
+            # (The leaves toward a shoot's tip are offered first: they make a spray's outline.)
+            first = rng.random() + 0.6 * (1.0 - pos / sh['len'])
+            for turn in range(3):
+                spread = math.radians(rng.uniform(*P['angle']))
+                tilt = rng.uniform(-0.6, 0.6) if (P['per'] == 1 or k % 2 == 0) else rng.uniform(-1.05, 1.05)
+                lat, fwd = math.sin(spread) * math.cos(tilt), math.cos(spread)
+                along = math.hypot(lat, fwd)
+                th = above_base(y, psi + sd * math.atan2(lat, fwd), e['L'] * scale * along)
+                z = -(1.0 + rng.random()) if under else 1.0 + rng.random() + 0.3 * math.sin(tilt)
+                shade = rng.uniform(0.6, 0.78) if under else rng.uniform(0.9, 1.04)
+                part = el_part(e, x + math.cos(psi) * sd * r * 0.7, y - math.sin(psi) * sd * r * 0.7, th, z, scale,
+                               along=along, flip=bool(rng.random() < 0.5), across=rng.uniform(0.72, 1.0),
+                               shade=shade)
+                out.append((part, i, pos, key, first + 0.001 * turn))
+        side, k = -side, k + 1
+        pos -= P['gap'] * rng.uniform(0.85, 1.15)
+
+
+def needles_on(sh, P, s_from, rng, parts):
+    """A conifer's needles (or needle pairs) all round a shoot from s_from to its tip, each at its angle from the shoot
+    (closer along it toward the tip) and foreshortened by where round the shoot it stands; the ones behind the shoot
+    under it and darker, the older ones a little darker too. Returns their number."""
+    span = sh['len'] - s_from
+    n = int(span * P['per_cm'])
+    e0, e1 = P['elev']
+    for i in range(n):
+        pos = s_from + (i + rng.random()) / n * span
+        x, y, psi, r = at(sh, pos)
+        tip = min((sh['len'] - pos) / 6.0, 1.0)
+        phi = rng.uniform(0.0, 2.0 * math.pi)
+        el = math.radians(rng.uniform(e0, e1) * (1.0 - 0.35 * (1.0 - tip) ** 2))
+        dx, dy = math.sin(el) * math.cos(phi), math.cos(el)
+        e = P['els'][int(rng.integers(len(P['els'])))]
+        scale = rng.uniform(*P['len']) * (0.65 + 0.35 * tip) / e['blade_cm']
+        along = math.hypot(dx, dy)
+        th = above_base(y, psi + math.atan2(dx, dy), e['L'] * scale * along)
+        z = math.sin(phi) * math.sin(el)
+        age = 1.0 - (pos - s_from) / max(span, 1e-6)
+        shade = (rng.uniform(0.93, 1.04) if z > 0.0 else rng.uniform(0.68, 0.84)) * (1.0 - 0.12 * age)
+        parts.append(el_part(e, x + math.sin(th) * r * 0.6, y + math.cos(th) * r * 0.6, th, z, scale, along=along,
+                             flip=bool(rng.random() < 0.5), shade=shade))
+    return n
+
+
+def wood_parts(shoots, P, A):
+    """The shoots ((polyline, depth) each) as stalks, the older ones under the younger, and the main shoot's stub
+    through the base row."""
+    out = [tube_part(np.stack([sh['x'], sh['y']], 1), sh['r'], 0.12 - 0.04 * d, P['wood']) for sh, d in shoots]
+    r = float(shoots[0][0]['r'][0])
+    stub = tube_part([[0.0, -0.08 * A], [0.0, 0.5]], [r, r], 0.12, P['wood'])
+    stub['free'] = True
+    return out + [stub]
+
+
+def cut_shoot(sh, s_cut, r1):
+    """A shoot cut back to s_cut, tapering to r1 there."""
+    s_cut = min(s_cut, sh['len'])
+    keep = sh['s'] < s_cut - 1e-6
+    x, y, head, _ = at(sh, s_cut)
+    s = np.append(sh['s'][keep], s_cut)
+    return dict(s=s, x=np.append(sh['x'][keep], x), y=np.append(sh['y'][keep], y),
+                head=np.append(sh['head'][keep], head), r=np.interp(s, [0.0, s_cut], [sh['r'][0], r1]), len=s_cut)
+
+
+def spray_layout(P, A, reach, q, rng):
+    """A broadleaf's branchlet, a fan: the main shoot, leaning and bowed, and the leaders forking off it low down and
+    spreading to the sides as far as the spray is broad (two of them for small leaves, one for larger, none for
+    leaves half as long as the card), each with short side shoots alternate (or in opposite pairs) along it, longer
+    low down; every leaf their nodes could carry (the mosaic picks among them). q is not used: a spray's density is
+    the mosaic's."""
+    lean = rng.uniform(-0.12, 0.12)
+    main = shoot(0.0, 0.0, lean, A, rng.uniform(-0.2, 0.2) - lean, P['r_base'], 0.09, 0.1, rng)
+    shoots = [dict(sh=main, d=0, parent=None, s0=0.0)]
+    rel = P['leaf'] / max(A, 1e-3)
+    sides = (1, -1) if rel < 0.4 else (() if rel > 0.9 else ((1,) if rng.random() < 0.5 else (-1,)))
+    spread = math.radians(float(np.clip(30.0 * reach ** 0.4, 14.0, 50.0)))
+    for sd in sides:
+        s0 = rng.uniform(0.04, 0.12) * A
+        x, y, psi, r = at(main, s0)
+        ang = spread * rng.uniform(0.85, 1.15)
+        sh = shoot(x, y, psi + sd * ang, (A - s0) * rng.uniform(0.82, 0.95), -sd * ang * rng.uniform(0.15, 0.4),
+                   r * 0.85, 0.08, 0.1, rng)
+        shoots.append(dict(sh=sh, d=0, parent=0, s0=s0))
+    for li in range(len(shoots)):
+        lead = shoots[li]['sh']
+        ln0 = lead['len']
+        side = 1 if rng.random() < 0.5 else -1
+        t = 0.03 + rng.uniform(0.0, 0.03)
+        while t < 0.88:
+            x, y, psi, r = at(lead, t * ln0)
+            for sd in ((side,) if P['per'] == 1 else (1, -1)):
+                # (A side shoot turned in toward the other leaders stays short.)
+                inward = li > 0 and sd == -int(np.sign(math.sin(lead['head'][-1] - shoots[0]['sh']['head'][0]) or 1))
+                ang = math.radians(lerp(86.0, 38.0, t ** 0.7) + rng.uniform(-8.0, 8.0))
+                ln = reach * A * 0.34 * (1.3 - 0.85 * t) * rng.uniform(0.7, 1.15) * (0.55 if inward else 1.0)
+                # (A spur shorter than its leaves still carries them.)
+                ln = max(ln, 0.2 * P['leaf'] * rng.uniform(0.8, 1.2))
+                if ln >= 1.0:
+                    shoots.append(dict(sh=shoot(x, y, psi + sd * ang, ln, -sd * ang * rng.uniform(0.2, 0.45),
+                                                r * 0.7, 0.06, 0.1, rng), d=1, parent=li, s0=t * ln0))
+            side = -side
+            t += P['side_gap'] / ln0 * rng.uniform(0.85, 1.15)
+    cands = []
+    for i, S in enumerate(shoots):
+        leaves_on(S['sh'], i, P, 0.05 * A if i == 0 else 0.03 * S['sh']['len'], rng, cands,
+                  1 if rng.random() < 0.5 else -1)
+    parts = wood_parts([(S['sh'], S['d']) for S in shoots], P, A) + [c[0] for c in cands]
+    return parts, dict(leaves=len(cands), shoots=len(shoots), skeleton=shoots, cands=cands, reach=reach)
+
+
+def leaned(parts, length):
+    """The branchlet leaned about its shoot's base until its leaves' middle stands over the base (at most 18 degrees,
+    and not so far that a leaf would go below the base row): a spray grown to one side fills the card's other side
+    too. The stub through the base row stays upright."""
+    leaves = [p for p in parts if 'el' in p]
+    w = np.array([p['s'] * p['el']['L'] for p in leaves])
+    cx = float(np.sum(w * np.array([p['x'] for p in leaves])) / w.sum())
+    cy = float(np.sum(w * np.array([p['y'] for p in leaves])) / w.sum())
+    ang = -float(np.clip(math.atan2(cx, max(cy, 1e-3)), -math.radians(18.0), math.radians(18.0)))
+    for _ in range(4):
+        c, s = math.cos(ang), math.sin(ang)
+        out = []
+        for p in parts:
+            if p.get('free'):
+                out.append(p)
+            elif 'tube' in p:
+                t = p['tube']
+                out.append(dict(p, tube=np.stack([t[:, 0] * c + t[:, 1] * s, -t[:, 0] * s + t[:, 1] * c], 1)))
+            else:
+                out.append(dict(p, x=p['x'] * c + p['y'] * s, y=-p['x'] * s + p['y'] * c, th=p['th'] + ang))
+        if extents(out, 0.0)[0] > -0.02 * length:
+            return out
+        ang *= 0.5
+    return parts
+
+
+def mosaic(stats, P, A):
+    """The leaves a spray keeps, as a crown's leaves sit to the light: offered tip first, a leaf is kept (in the first
+    of its petiole's turns that does) where most of it covers what no kept leaf does - a second round takes leaves
+    half over others, then most of it, then nearly all - until the leaves cover CARD_COVER of the card or the card's most leaves are kept; the shoots
+    are cut back to their last leaf, and a shoot left without leaves goes. Returns the parts and their counts."""
+    cands, skel = stats['cands'], stats['skeleton']
+    ymin, xc, Lc, Wc = extents([c[0] for c in cands], 0.0, BA.CARD_ASPECT)
+    n = 128
+    covered = np.zeros(n * n, bool)
+    cells, taken = {}, set()
+    order = sorted(range(len(cands)), key=lambda i: cands[i][4])
+    chosen = []
+    for share in (0.6, 0.35, 0.2, 0.1):
+        for i in order:
+            if cands[i][3] in taken or len(chosen) >= P['max'] or covered.mean() >= CARD_COVER:
+                continue
+            if i not in cells:
+                q = part_points(cands[i][0])
+                ix = np.clip(((q[:, 0] - xc) / Wc + 0.5) * n, 0, n - 1).astype(np.int64)
+                iy = np.clip((q[:, 1] - ymin) / Lc * n, 0, n - 1).astype(np.int64)
+                cells[i] = np.unique(iy * n + ix)
+            c = cells[i]
+            if (~covered[c]).sum() >= share * len(c):
+                covered[c] = True
+                chosen.append(i)
+                taken.add(cands[i][3])
+    need = [0.0] * len(skel)
+    for i in chosen:
+        need[cands[i][1]] = max(need[cands[i][1]], cands[i][2])
+    for j in range(len(skel) - 1, 0, -1):
+        if need[j] > 0.0:
+            need[skel[j]['parent']] = max(need[skel[j]['parent']], skel[j]['s0'])
+    wood = [(cut_shoot(S['sh'], need[j] + 0.6, float(S['sh']['r'][-1])), S['d'])
+            for j, S in enumerate(skel) if j == 0 or need[j] > 0.0]
+    parts = wood_parts(wood, P, A) + [cands[i][0] for i in sorted(chosen)]
+    return parts, dict(leaves=len(chosen), shoots=len(wood))
+
+
+def whorled_layout(P, A, reach, q, rng):
+    """A pine's branchlet: the main shoot in its brush of needles over its last years, whorls of side shoots where
+    the years' growth begins (two to the sides, a third toward the viewer), the lower whorl's with shoots of their own;
+    the needles on the years they live."""
+    P = dict(P, per_cm=P['per_cm'] * lerp(0.8, 3.0, q))
+    main = shoot(0.0, 0.0, rng.uniform(-0.05, 0.05), A, rng.uniform(-0.12, 0.12), P['r_base'], P['r_tip'], 0.05, rng)
+    shoots = [(main, 0)]
+    whorls = (0.08, 0.42, 0.74) if q > 0.55 else (0.08, 0.45)
+    for wi, t in enumerate(whorls):
+        x, y, psi, r = at(main, (t + rng.uniform(-0.02, 0.02)) * A)
+        share = (0.64, 0.46, 0.28)[wi]
+        for sd in (1, -1, 0):
+            if sd == 0 and rng.random() > q:
+                continue
+            ang = math.radians(rng.uniform(48.0, 64.0)) if sd else math.radians(rng.uniform(-12.0, 12.0))
+            ln = reach * A * share * rng.uniform(0.85, 1.1) * (0.45 if sd == 0 else 1.0)
+            sh = shoot(x, y, psi + sd * ang, ln, -sd * ang * rng.uniform(0.25, 0.45), r * 0.8, P['r_tip'], 0.07, rng)
+            shoots.append((sh, 1))
+            if wi == 0 and sd:
+                x2, y2, psi2, r2 = at(sh, rng.uniform(0.4, 0.52) * ln)
+                for sd2 in (1, -1):
+                    a2 = math.radians(rng.uniform(45.0, 60.0))
+                    shoots.append((shoot(x2, y2, psi2 + sd2 * a2, 0.42 * ln * rng.uniform(0.85, 1.1), -sd2 * a2 * 0.3,
+                                         r2 * 0.8, P['r_tip'], 0.07, rng), 2))
+    parts, n = [], 0
+    for sh, d in shoots:
+        n += needles_on(sh, P, (0.26 * A) if d == 0 else (0.15 * sh['len'] if d == 1 else 0.0), rng, parts)
+    return wood_parts(shoots, P, A) + parts, dict(leaves=n, shoots=len(shoots))
+
+
+def frond_layout(P, A, reach, q, rng):
+    """A spruce's flat spray: the main shoot with side shoots alternate in the spray's plane, longest near the base and
+    shorter to the tip, the longer ones with shoots of their own the same way; every shoot clothed in needles all
+    round."""
+    gap = lerp(4.4, 1.8, q)
+    P = dict(P, per_cm=P['per_cm'] * lerp(0.9, 2.4, q))
+    main = shoot(0.0, 0.0, rng.uniform(-0.05, 0.05), A, rng.uniform(-0.12, 0.12), P['r_base'], P['r_tip'], 0.04, rng)
+    shoots = [(main, 0)]
+    side = 1 if rng.random() < 0.5 else -1
+    t = 0.04 + rng.uniform(0.0, 0.02)
+    while t < 0.9:
+        x, y, psi, r = at(main, t * A)
+        ang = math.radians(lerp(60.0, 40.0, t) + rng.uniform(-6.0, 6.0))
+        ln = reach * A * (1.0 - t) ** 0.85 * (0.7 + 0.3 * min(t / 0.12, 1.0)) * rng.uniform(0.88, 1.08)
+        if ln >= 1.5:
+            sh = shoot(x, y, psi + side * ang, ln, -side * ang * rng.uniform(0.15, 0.35), r * 0.75, P['r_tip'], 0.06,
+                       rng)
+            shoots.append((sh, 1))
+            t2, sd2 = 0.14 + rng.uniform(0.0, 0.06), (1 if rng.random() < 0.5 else -1)
+            while ln > 7.0 and t2 < 0.8:
+                x2, y2, psi2, r2 = at(sh, t2 * ln)
+                ln2 = 0.5 * ln * (1.0 - t2) * rng.uniform(0.8, 1.1)
+                if ln2 >= 1.5:
+                    a2 = math.radians(rng.uniform(42.0, 58.0))
+                    shoots.append((shoot(x2, y2, psi2 + sd2 * a2, ln2, -sd2 * a2 * 0.25, r2 * 0.8, P['r_tip'], 0.06,
+                                         rng), 2))
+                t2 += 1.1 * gap / ln * rng.uniform(0.85, 1.15)
+                sd2 = -sd2
+        side = -side
+        t += gap / A * rng.uniform(0.85, 1.15)
+    parts, n = [], 0
+    for sh, d in shoots:
+        n += needles_on(sh, P, 0.06 * A if d == 0 else 0.0, rng, parts)
+    return wood_parts(shoots, P, A) + parts, dict(leaves=n, shoots=len(shoots))
+
+
+def compose_branch(sid, P, layout, length):
+    """The branch card: the layout's branchlet, as long as `length` (cm) from its base to its farthest leaf and as
+    broad as the far mass's card box is over its length, the main shoot's base at the middle of the base row; a
+    broadleaf's leaves picked by the mosaic, a conifer's needles as dense as covers CARD_COVER of the square (within
+    the most needles a card carries) as near as its shoots let them."""
+    seed = zlib.crc32(('branch %s' % sid).encode())
+    breadth = length / BA.CARD_ASPECT
+    fit = dict(A=0.8 * length, reach=1.0)
+
+    def shaped(P, q):
+        # (Fitted from the last fit's size, until the branchlet is within 0.5 % of the card's length and breadth.)
+        A, reach = fit['A'], fit['reach']
+        for _ in range(7):
+            parts, stats = layout(P, A, reach, q, np.random.default_rng(seed))
+            _, _, Ln, Wn = extents(parts, 0.0)
+            if abs(Ln / length - 1.0) < 0.005 and abs(Wn / breadth - 1.0) < 0.005:
+                break
+            A *= (length / max(Ln, 1e-3)) ** 0.9
+            reach = float(np.clip(reach * (breadth / max(Wn, 1e-3)) ** 0.9, 0.2, 3.0))
+        else:
+            parts, stats = layout(P, A, reach, q, np.random.default_rng(seed))
+        fit.update(A=A, reach=reach)
+        return parts, stats, A
+
+    def kept(P):
+        # (The mosaic keeps fewer leaves than the nodes offer: the branchlet is fitted again to the ones it keeps.)
+        _, stats, A = shaped(P, 1.0)
+        reach, tries = stats['reach'], []
+        for _ in range(5):
+            parts, picked = mosaic(stats, P, A)
+            parts = leaned(parts, length)
+            _, _, Ln, Wn = extents(parts, 0.0)
+            err = max(abs(Ln / length - 1.0), abs(Wn / breadth - 1.0))
+            tries.append((err, -picked['leaves'], parts, picked))
+            if err < 0.03:
+                break
+            A *= (length / max(Ln, 1e-3)) ** 0.9
+            reach = float(np.clip(reach * (breadth / max(Wn, 1e-3)) ** 0.9, 0.2, 3.0))
+            stats = layout(P, A, reach, 1.0, np.random.default_rng(seed))[1]
+        # (Of the fits near enough the size, the one that keeps the most leaves.)
+        near = [t for t in tries if t[0] < 0.05]
+        best = min(near, key=lambda t: t[1]) if near else min(tries, key=lambda t: t[0])
+        return best[2], best[3]
+
+    def cover(parts):
+        return float(compose(parts, 192, 0.0, BA.CARD_ASPECT, cov_only=True)[0]['cov'].mean())
+
+    best = None
+    if layout is spray_layout:
+        # (A spray that covers too little grows its side shoots and nodes closer.)
+        for dense in (1.0, 0.8, 0.64, 0.51):
+            parts, stats = kept(dict(P, gap=P['gap'] * dense ** 0.5, side_gap=P['side_gap'] * dense))
+            cov = cover(parts)
+            if best is None or abs(cov - CARD_COVER) < abs(best[2] - CARD_COVER):
+                best = (parts, stats, cov)
+            if cov >= CARD_COVER - 0.05 or stats['leaves'] >= P['max']:
+                break
+    else:
+        lo, hi = 0.0, 1.0
+        sparsest = None
+        for _ in range(7):
+            q = 0.5 * (lo + hi)
+            parts, stats, _ = shaped(P, q)
+            if stats['leaves'] > P['max']:
+                if sparsest is None or stats['leaves'] < sparsest[1]['leaves']:
+                    sparsest = (parts, stats)
+                hi = q
+                continue
+            cov = cover(parts)
+            if best is None or abs(cov - CARD_COVER) < abs(best[2] - CARD_COVER):
+                best = (parts, stats, cov)
+            lo, hi = (q, hi) if cov < CARD_COVER else (lo, q)
+        if best is None:
+            # Over the cap at every shape tried: the sparsest of them, said.
+            print('%s: the branch card keeps %d leaves, over its cap of %d' % (sid, sparsest[1]['leaves'], P['max']),
+                  flush=True)
+            best = (sparsest[0], sparsest[1], 0.0)
+    parts, stats, _ = best
+    m, L, W = compose(parts, S2, 0.0, BA.CARD_ASPECT)
+    return m, L, W, stats
+
+
+def branch_card(sid, a, kind, card_els, sp):
+    """The species' branch card from its leaf layers (kind 'leaf': (maps, length, width, blade) each; the whole leaves
+    of a compound or palmate species) or its needle elements (kind 'needles')."""
+    length = TB.BRANCH[sid]['len'] * 100.0
+    if kind == 'needles':
+        lo, hi = a['leaf_len'][0] * 100.0, a['leaf_len'][1] * 100.0
+        ratio = length / (0.5 * (lo + hi) * card_els[0]['L'] / card_els[0]['blade_cm'])
+        els = [card_element(e['m'], e['L'], e['W'], e['blade_cm'], ratio) for e in card_els]
+        tuft, sh = sp['tufts'][0], sp['shoot']
+        P = dict(els=els, len=(lo, hi), elev=tuft['elev'], per_cm=tuft['per_cm'], r_base=sh['r_mm'] / 10.0 * 1.8,
+                 r_tip=sh['r_mm'] / 10.0 * 0.6, max=CARD_MAX['needles'],
+                 wood=dict(lum=0.85, vein=1.0, trans=0.0, gloss=0.3, under=1.0, base=hexlin(sh['colour']), wood=True))
+        layout = frond_layout if TB.BRANCH[sid].get('form') == 'frond' else whorled_layout
+    else:
+        whole = 'compound' in a or 'palmate' in a
+        lo, hi = a['leaf_len'][0] * 100.0, a['leaf_len'][1] * 100.0
+        mean_len = float(np.mean([L if whole else L * 0.5 * (lo + hi) / blade for _, L, _, blade in card_els]))
+        els = [card_element(m, L, W, L if whole else blade, length / mean_len) for m, L, W, blade in card_els]
+        if whole:
+            size = lambda e, rng: rng.uniform(0.86, 1.08)  # noqa: E731
+            per = int(a.get('card_per_node', 2 if 'palmate' in a else 1))
+            gap0 = a.get('card_spacing', 0.05) * 100.0
+            angle = (25.0, 55.0)
+        else:
+            size = lambda e, rng: rng.uniform(lo, hi) / e['blade_cm']  # noqa: E731
+            per = int(a.get('leaf_per_node', 1))
+            gap0 = max(a.get('leaf_spacing', 0.02) * 100.0 * (1.0 if per == 1 else 0.6), 0.32 * mean_len)
+            angle = tuple(a.get('leaf_angle', (40.0, 65.0)))
+        P = dict(els=els, size=size, per=per, angle=angle, leaf=mean_len, gap=0.5 * gap0,
+                 side_gap=max((0.4 if whole else 0.28) * mean_len, 1.1 * gap0),
+                 r_base=min(0.25 + 0.009 * mean_len, 0.6), below=0.25,
+                 max=CARD_MAX['compound' if whole else 'simple'],
+                 wood=dict(lum=0.8, vein=1.0, trans=0.0, gloss=0.3, under=1.0, base=hexlin(WOOD), wood=True))
+        layout = spray_layout
+    return compose_branch(sid, P, layout, length)
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1009,7 +1510,9 @@ def master_cell(m, recolour):
         # (A source in autumn colours: the species' July colour over the layer's own luminance factor.)
         lum = m['lum']
         lm = float(lum[inside].mean())
-        base = recolour[None, None, :] * (lum / max(lm, 1e-4))[..., None]
+        july = recolour[None, None, :] * (lum / max(lm, 1e-4))[..., None]
+        # (A branch card's shoots keep their bark's colour.)
+        base = np.where(m['wood'][..., None] > 0.5, base, july) if 'wood' in m else july
     nx, ny, nz = normal_of(m['h'], inside, -1.0)
     hn = np.clip(m['h'], 0.0, 1.0)
     ao = np.clip(1.0 - 0.35 * np.clip(smooth_inside(hn, inside, 4.0) - hn, 0.0, 1.0) * 4.0, 0.5, 1.0)
@@ -1042,6 +1545,16 @@ def record(name, sid, kind, m, L, W, blade_cm, d, sources, note=None, composed=N
     return rec, hw
 
 
+def each(fn, items):
+    """fn over the items on threads (numpy, scipy and PIL let go of the interpreter while they work), the results in
+    their order."""
+    items = list(items)
+    if len(items) < 2:
+        return [fn(x) for x in items]
+    with concurrent.futures.ThreadPoolExecutor(min(len(items), os.cpu_count() or 1)) as pool:
+        return list(pool.map(fn, items))
+
+
 def build_species(sid, sp, work, colours, ktx):
     a = LS.botany(sid)
     spec = dict(sp.get('spec', {}))
@@ -1050,7 +1563,7 @@ def build_species(sid, sp, work, colours, ktx):
     refs = []  # every element's source cut (build/<name>_ref.png) with its real size, for the review
 
     def els_of(lst, kind):
-        out = [element(s, dict(spec, **s.get('spec', {})), kind, work) for s in lst]
+        out = each(lambda s: element(s, dict(spec, **s.get('spec', {})), kind, work), lst)
         size_elements(out, lo, hi)
         return out
 
@@ -1072,19 +1585,12 @@ def build_species(sid, sp, work, colours, ktx):
                 layers.append((name, 'leaf', e['m'], e['L'], e['W'], e['blade_cm'], [e['src']], e['note'], None))
             save_ref(name, e)
             refs.append(dict(name=name, length_cm=round(e['L'], 2), width_cm=round(e['W'], 2)))
-        m, L, W = compose_spray(sid, els, a)
-        layers.append(('%s_card' % sid, 'card', m, L, W, None, [e['src'] for e in els], None,
-                       dict(leaves=max(int(round(a.get('leaflets', 5))), 1),
-                            spray_cm=round(a.get('spray_len', 0.1) * 100.0, 1))))
     if sp.get('leaflets'):
         els = els_of(sp['leaflets'], 'leaflet')
-        for var in ('a', 'b'):
-            if 'palmate' in a:
-                m, L, W = compose_palmate(sid, els, a, var, spec)
-                n = a['palmate']['n'][0 if var == 'a' else 1]
-            else:
-                m, L, W = compose_compound(sid, els, a, var, spec)
-                n = a['compound']['n'][0 if var == 'a' else 1]
+        whole = each(lambda var: (compose_palmate if 'palmate' in a else compose_compound)(sid, els, a, var, spec),
+                     ('a', 'b'))
+        for var, (m, L, W) in zip(('a', 'b'), whole):
+            n = (a['palmate'] if 'palmate' in a else a['compound'])['n'][0 if var == 'a' else 1]
             layers.append(('%s_%s' % (sid, var), 'leaf', m, L, W, None, [e['src'] for e in els], None,
                            dict(leaflets=n, of=['%s_leaflet%s' % (sid, '' if i == 0 else '_' + 'abcdefgh'[i])
                                                 for i in range(len(els))])))
@@ -1098,28 +1604,48 @@ def build_species(sid, sp, work, colours, ktx):
         for i, e in enumerate(els):
             save_ref('%s_needle_%d' % (sid, i), e)
             refs.append(dict(name='%s_needle_%d' % (sid, i), length_cm=round(e['L'], 2), width_cm=round(e['W'], 2)))
-        for var, tuft in zip('ab', sp['tufts']):
-            m, L, W = compose_tuft(els, a, tuft, sp['shoot'], spec)
+        tufts = each(lambda tuft: compose_tuft(els, a, tuft, sp['shoot'], spec), sp['tufts'][:2])
+        for var, tuft, (m, L, W) in zip('ab', sp['tufts'], tufts):
             layers.append(('%s_%s' % (sid, var), 'needles', m, L, W, None, [e['src'] for e in els], None,
                            dict(needle_groups=int(round(tuft['shoot'] * tuft['per_cm'])), shoot_cm=tuft['shoot'])))
+    # The branch card: the species' leaves (its whole compound or palmate leaves) or its needles on a branchlet.
+    leafy = [ly for ly in layers if ly[1] == 'leaf']
+    if leafy:
+        m, L, W, st = branch_card(sid, a, 'leaf', [(ly[2], ly[3], ly[4], ly[5]) for ly in leafy], sp)
+        of = [ly[0] for ly in leafy]
+        if 'compound' in a or 'palmate' in a:
+            n = (a['palmate'] if 'palmate' in a else a['compound'])['n']
+            st['leaflets'] = int(round(st['leaves'] * 0.5 * (n[0] + n[1])))
+    else:
+        m, L, W, st = branch_card(sid, a, 'needles', els, sp)
+        of = sorted({ly[0] for ly in layers if ly[1] == 'needles'})
+    srcs = {}
+    for ly in layers:
+        for s in ly[6]:
+            srcs.setdefault(repr(sorted(s.items())), s)
+    layers.append(('%s_card' % sid, 'card', m, L, W, None, list(srcs.values()), None, dict(st, of=of)))
     recolour = None
     if sp.get('recolour') == 'jul':
         recolour = hexlin(colours[sid])
-    records, cells, hws = [], [], {}
-    for name, kind, m, L, W, blade, srcs, note, composed in layers:
+    def out(ly):
+        name, kind, m, L, W, blade, srcs, note, composed = ly
         d, n = engine_layer(m)
         save_png(d, os.path.join(work, 'layers', name + '_d.png'))
         save_png(n, os.path.join(work, 'layers', name + '_n.png'))
         rec, hw = record(name, sid, kind, m, L, W, blade, d, srcs, note, composed)
+        mm = d[..., 3] > 127
+        line = '  %-18s %-7s %5.1f x %5.1f cm  cover %.3f  R p5/50/95 %s  G p95 %3d  nA %3d' % (
+            name, kind, L, W, rec['cover'], np.quantile(d[..., 0][mm], [0.05, 0.5, 0.95]).astype(int).tolist(),
+            int(np.quantile(d[..., 1][mm], 0.95)), int(np.median(n[..., 3][mm])))
+        # (The master set holds the leaves and the branch card.)
+        return rec, hw, (name, master_cell(m, recolour)), line
+
+    records, cells, hws = [], [], {}
+    for (name, kind, *_), (rec, hw, cell, line) in zip(layers, each(out, layers)):
         records.append(rec)
         hws.setdefault(kind, []).append(hw)
-        # (The card is the engine's far clump; the master set holds the leaves themselves.)
-        if kind != 'card':
-            cells.append((name, master_cell(m, recolour)))
-        mm = d[..., 3] > 127
-        print('  %-18s %-7s %5.1f x %5.1f cm  cover %.3f  R p5/50/95 %s  G p95 %3d  nA %3d' % (
-            name, kind, L, W, rec['cover'], np.quantile(d[..., 0][mm], [0.05, 0.5, 0.95]).astype(int).tolist(),
-            int(np.quantile(d[..., 1][mm], 0.95)), int(np.median(n[..., 3][mm]))), flush=True)
+        cells.append(cell)
+        print(line, flush=True)
     write_master(sid, cells, work, ktx, hexlin(colours[sid]) if sid in colours else None)
     by_kind = {}
     for r in records:
@@ -1140,13 +1666,14 @@ def build_species(sid, sp, work, colours, ktx):
 
 
 def write_master(sid, cells, work, ktx, target=None):
-    """The species' master set: its layers' cells in one atlas, and the same as KTX2."""
+    """The species' master set: its layers' cells in one atlas (its base colour brought to the species' July colour),
+    and the same as KTX2."""
     k = len(cells)
     cols = 1 if k == 1 else 2 if k <= 4 else 3
     rows = (k + cols - 1) // cols
     pdir = os.path.join(work, 'pbr', sid)
     os.makedirs(pdir, exist_ok=True)
-    atlas, maps = {}, []
+    atlas, imgs = {}, []
     for mi, (suffix, ch, fill) in enumerate((('', 4, (0, 0, 0, 0)), ('_n', 3, (128, 128, 255)),
                                              ('_rma', 4, (255, 0, 255, 255)), ('_t', 1, (0,)),
                                              ('under', 4, (0, 0, 0, 0)))):
@@ -1156,36 +1683,52 @@ def write_master(sid, cells, work, ktx, target=None):
             r, c = divmod(ci, cols)
             img[r * S2:(r + 1) * S2, c * S2:(c + 1) * S2] = cell[mi]
             atlas[name] = [c / cols, r / rows, (c + 1) / cols, (r + 1) / rows]
-        if suffix == 'under':
-            save_png(img, os.path.join(work, 'build', '%s_under.png' % sid))
-            continue
-        path = os.path.join(pdir, '%s_leaf%s.png' % (sid, suffix))
-        save_png(img[..., 0] if ch == 1 else img, path, 'L' if ch == 1 else 'RGBA' if ch == 4 else 'RGB')
-        maps.append(path)
-    save_json(dict(species=sid, cells=atlas, note='uv rects (u0, v0, u1, v1), v down the picture; in each cell the '
-                   'petiole at the top row, the midrib down the middle'), os.path.join(pdir, 'atlas.json'))
+        imgs.append(img)
     if target is not None:
-        tint_master(sid, work, target)
+        imgs[0], imgs[4], _ = tint(imgs[0], imgs[4], atlas, target)
+    jobs = [(imgs[4], os.path.join(work, 'build', '%s_under.png' % sid), 'RGBA')]
+    for img, suffix, ch in zip(imgs, ('', '_n', '_rma', '_t'), (4, 3, 4, 1)):
+        jobs.append((img[..., 0] if ch == 1 else img, os.path.join(pdir, '%s_leaf%s.png' % (sid, suffix)),
+                     'L' if ch == 1 else 'RGBA' if ch == 4 else 'RGB'))
+    with concurrent.futures.ThreadPoolExecutor(len(jobs)) as pool:
+        list(pool.map(lambda j: save_png(*j), jobs))
+    save_json(dict(species=sid, cells=atlas, note='uv rects (u0, v0, u1, v1), v down the picture; in each cell the '
+                   'petiole (a branch card\'s shoot) at the top row, the midrib down the middle'), os.path.join(pdir, 'atlas.json'))
     if ktx:
         make_ktx(sid, work)
 
 
-def tint_master(sid, work, target):
-    """The master set's base colour brought to the species' July colour (tree_photo_colours.json), the colour the game
-    gives the layers: the covered texels' mean in linear light is scaled to it channel by channel, so a scan keeps
-    its own variation. Applied to the set as it stands, it gives the same result when run again."""
-    path = os.path.join(work, 'pbr', sid, '%s_leaf.png' % sid)
-    img = np.asarray(Image.open(path).convert('RGBA'), np.float64) / 255.0
+def tint(img8, under8, cells, target):
+    """A master set's base colour (and its underside's) brought to the species' July colour (tree_photo_colours.json),
+    the colour the game gives the layers: the covered texels' mean in linear light is scaled to it channel by channel,
+    so a scan keeps its own variation. Applied to a set as it stands, it gives the same result when run again."""
+    img = np.asarray(img8, np.float64) / 255.0
     lin = srgb_to_lin(img[..., :3])
     cov = img[..., 3] > 0.5
+    # (The leaves' mean: a branch card's shoots and shaded leaves are left out of it.)
+    h, w = cov.shape
+    for name, (u0, v0, u1, v1) in cells.items():
+        if name.endswith('_card'):
+            cov[int(round(v0 * h)):int(round(v1 * h)), int(round(u0 * w)):int(round(u1 * w))] = False
     gain = np.asarray(target, np.float64) / np.maximum(lin[cov].mean(0), 1e-4)
     img[..., :3] = lin_to_srgb(np.clip(lin * gain, 0.0, 1.0))
-    save_png(to8(img), path)
-    under = os.path.join(work, 'build', '%s_under.png' % sid)
-    if os.path.exists(under):
-        u = np.asarray(Image.open(under).convert('RGBA'), np.float64) / 255.0
+    if under8 is not None:
+        u = np.asarray(under8, np.float64) / 255.0
         u[..., :3] = lin_to_srgb(np.clip(srgb_to_lin(u[..., :3]) * gain, 0.0, 1.0))
-        save_png(to8(u), under)
+        under8 = to8(u)
+    return to8(img), under8, gain
+
+
+def tint_master(sid, work, target):
+    """A master set on the disk tinted (tint), its files rewritten."""
+    path = os.path.join(work, 'pbr', sid, '%s_leaf.png' % sid)
+    under = os.path.join(work, 'build', '%s_under.png' % sid)
+    cells = json.load(open(os.path.join(work, 'pbr', sid, 'atlas.json'), encoding='utf-8'))['cells']
+    u8 = np.asarray(Image.open(under).convert('RGBA')) if os.path.exists(under) else None
+    img, u8, gain = tint(np.asarray(Image.open(path).convert('RGBA')), u8, cells, target)
+    save_png(img, path)
+    if u8 is not None:
+        save_png(u8, under)
     return gain
 
 
@@ -1194,13 +1737,19 @@ KTX_MAPS = (('', 'color', ['--cutout']), ('_n', 'normal', []), ('_rma', 'rma', [
 
 def make_ktx(sid, work):
     """The species' master set as KTX2 (tools/graphics/ktx2.py make), each beside its PNG."""
-    for suffix, mp, extra in KTX_MAPS:
+    def one(m):
+        suffix, mp, extra = m
         path = os.path.join(work, 'pbr', sid, '%s_leaf%s.png' % (sid, suffix))
         dst = path[:-4] + '.ktx2'
         r = subprocess.run([sys.executable, '-I', KTX2, 'make', path, dst, '--map', mp] + extra,
                            capture_output=True, text=True)
-        if r.returncode:
-            raise SystemExit('ktx2 %s: %s' % (dst, (r.stdout + r.stderr)[-400:]))
+        return 'ktx2 %s: %s' % (dst, (r.stdout + r.stderr)[-400:]) if r.returncode else None
+
+    # (The four maps at once.)
+    with concurrent.futures.ThreadPoolExecutor(len(KTX_MAPS)) as pool:
+        for err in pool.map(one, KTX_MAPS):
+            if err:
+                raise SystemExit(err)
 
 
 def july_colours():
@@ -1213,9 +1762,78 @@ def july_colours():
     return out
 
 
+def species_inputs(sid, sp, work, colours, ktx):
+    """Everything a species' layers are made of: the code that makes them, the species' table, its July colour, its
+    source pictures and the twigs' clusters, and whether the KTX2 is made."""
+    files = [os.path.join(work, 'build', 'clusters.json'), os.path.abspath(KTX2)]
+
+    def walk(x):
+        if isinstance(x, dict):
+            if x.get('atlas'):
+                d = os.path.join(LS.TWIGS, x['atlas'], 'textures')
+                files.extend(os.path.join(d, x[k]) for k in ('top', 'bottom', 'bump') if x.get(k))
+            if x.get('dir'):
+                d = os.path.join(work, 'downloads', x['dir'])
+                files.extend(os.path.join(d, n) for n in (os.listdir(d) if os.path.isdir(d) else []))
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v)
+    walk(sp)
+    import scipy
+    import PIL
+    code = CD.digest(sys.modules[__name__], 'build_species', extra=(np.__version__, scipy.__version__, PIL.__version__))
+    return hashlib.sha256(json.dumps([code, sp, colours.get(sid), CD.files(files), bool(ktx)], sort_keys=True,
+                                     default=repr).encode('utf-8')).hexdigest()
+
+
+def build_one(sid, sp, work, colours, ktx, force=False):
+    """One species' layers (a worker process's job): made again only when what they are made of changed and their
+    files are all there (work/cache/<species>.json keeps the inputs' digest and the records)."""
+    key = species_inputs(sid, sp, work, colours, ktx)
+    memo = os.path.join(work, 'cache', sid + '.json')
+    if not force and os.path.exists(memo):
+        with open(memo, encoding='utf-8') as f:
+            got = json.load(f)
+        outs = [os.path.join(work, 'pbr', sid, 'atlas.json'), os.path.join(work, 'build', '%s_under.png' % sid)] + [
+            os.path.join(work, 'layers', r['name'] + sfx) for r in got['records'] for sfx in ('_d.png', '_n.png')] + [
+            os.path.join(work, 'pbr', sid, '%s_leaf%s.png' % (sid, m[0])) for m in KTX_MAPS] + [
+            os.path.join(work, 'pbr', sid, '%s_leaf%s.ktx2' % (sid, m[0])) for m in KTX_MAPS if ktx]
+        if got.get('key') == key and all(os.path.exists(f) for f in outs):
+            print('%s (%s): unchanged' % (sid, LS.LATIN[sid]), flush=True)
+            return got['records'], got['entry']
+    print('%s (%s)' % (sid, LS.LATIN[sid]), flush=True)
+    recs, entry = build_species(sid, sp, work, colours, ktx)
+    os.makedirs(os.path.dirname(memo), exist_ok=True)
+    save_json(dict(key=key, records=recs, entry=entry), memo)
+    return recs, entry
+
+
+def default_jobs():
+    """The species built at once: a core each, and about 4 GB of free memory each (a species builds its parts on
+    threads)."""
+    try:
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [('length', ctypes.c_ulong), ('load', ctypes.c_ulong), ('total', ctypes.c_ulonglong),
+                        ('avail', ctypes.c_ulonglong), ('page_total', ctypes.c_ulonglong),
+                        ('page_avail', ctypes.c_ulonglong), ('virtual_total', ctypes.c_ulonglong),
+                        ('virtual_avail', ctypes.c_ulonglong), ('extended', ctypes.c_ulonglong)]
+        st = Status(length=ctypes.sizeof(Status))
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st))
+        by_memory = int(st.avail / 4e9)
+    except (AttributeError, OSError):
+        by_memory = 4
+    return max(1, min(os.cpu_count() or 1, by_memory))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('work')
+    ap.add_argument('--jobs', type=int, default=0, help='species built at once (by the cores and the free memory)')
+    ap.add_argument('--force', action='store_true', help='make every species again, changed or not')
     ap.add_argument('--only')
     ap.add_argument('--no-ktx', action='store_true')
     ap.add_argument('--components')
@@ -1226,15 +1844,21 @@ def main():
     ap.add_argument('--preview')
     ap.add_argument('--opts', default='{}')
     o = ap.parse_args()
+    o.jobs = o.jobs or default_jobs()
     if o.ktx_only:
         colours = july_colours()
-        for sid in sorted(os.listdir(os.path.join(o.work, 'pbr'))):
-            if o.only and sid not in o.only.split(','):
-                continue
+        sids = [sid for sid in sorted(os.listdir(os.path.join(o.work, 'pbr')))
+                if not o.only or sid in o.only.split(',')]
+
+        def one(sid):
             g = tint_master(sid, o.work, hexlin(colours[sid])) if sid in colours else None
             make_ktx(sid, o.work)
-            print('ktx2 %s%s' % (sid, '' if g is None else ' (base colour gain %s)' % np.round(g, 3).tolist()),
-                  flush=True)
+            return g
+
+        with concurrent.futures.ThreadPoolExecutor(o.jobs) as pool:
+            for sid, g in zip(sids, pool.map(one, sids)):
+                print('ktx2 %s%s' % (sid, '' if g is None else ' (base colour gain %s)' % np.round(g, 3).tolist()),
+                      flush=True)
         return
     if o.scan:
         scan_components(o.work, o.scan, o.min, o.preview, json.loads(o.opts))
@@ -1252,14 +1876,15 @@ def main():
     species = {k: v for k, v in old['species'].items() if keep(k)}
     colours = july_colours()
     table = LS.species()
-    for sid in LS.ORDER:
-        if sid in LS.SHARED or sid not in table or (only and sid not in only):
-            continue
-        print('%s (%s)' % (sid, LS.LATIN[sid]), flush=True)
-        _blur.clear()
-        recs, entry = build_species(sid, table[sid], o.work, colours, not o.no_ktx)
-        records += recs
-        species[sid] = entry
+    todo = [sid for sid in LS.ORDER if sid not in LS.SHARED and sid in table and not (only and sid not in only)]
+    # Every species in a process of its own (each writes only its own files), the largest at once that memory allows;
+    # the results taken in the species' order.
+    with concurrent.futures.ProcessPoolExecutor(max(1, min(o.jobs, len(todo)))) as pool:
+        runs = {sid: pool.submit(build_one, sid, table[sid], o.work, colours, not o.no_ktx, o.force) for sid in todo}
+        for sid in todo:
+            recs, entry = runs[sid].result()
+            records += recs
+            species[sid] = entry
     for sid, alias in LS.SHARED.items():
         species[sid] = dict(latin=LS.LATIN.get(sid, sid), shares=alias, note='wears the shrub species %s\'s leaf layers '
                             '(tree_leaf_botany.SHARED)' % alias)
@@ -1268,7 +1893,7 @@ def main():
         print('without layers: %s' % ', '.join(missing))
     records.sort(key=lambda r: r['name'])
     doc = dict(convention='tools/shrubs/textures/README_leaf.md (layers 512 x 512: layers/<name>_d.png, _n.png)',
-               fit='[1/(v1-v0), 1/(u1-u0), v0/(v1-v0), cover] (grove_convert.py measures leaves so): the element '
+               fit='[1/(v1-v0), 1/(u1-u0), v0/(v1-v0), cover] (the tree converter measures leaves so): the element '
                    '(length_cm x width_cm) spans v 0.016..0.984 and u 0.03..0.97; box_mm is the whole square',
                layers=records, species={s: species[s] for s in LS.ORDER if s in species})
     save_json(doc, path)

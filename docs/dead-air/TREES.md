@@ -59,9 +59,12 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
   as a young tree of its species. **STOCK** (logs, windfalls, stumps, debris) and any model the data does not name - a
   mod's tree - stay stock. Another compile of a known model is found by its signature in `[tree_families]`. A species
   without a grown model leaves its trees stock (the log's `trees left stock`).
-- **The model**: the species' `models` (the `.dtgr` files of its section) nearest the kind's stock height (`h=`, by the
-  logarithm of the ratio; of models within 0.08 of the nearest - two seeds of one size - the kind's own pick by its
-  key), scaled to that height within 0.6 .. 1.4 (`kFitScale`). Then `fit_grown` moves the trunk's slices across so it
+- **The model**: the species' `models` (the `.dtgr` files of its section) nearest the kind's stock tree - its height
+  (`h=`, by the logarithm of the ratio) and its crown's form: the share of its height the crown starts at (`cb=`,
+  weighed 0.6) and its span over its height (`w=`, by the logarithm of the ratio, weighed 0.3); of models within 0.08
+  of the nearest - two seeds of one size - the template's own pick by its kind and tilt bucket. The height is the stock
+  model's, lowered where the template's tallest placement would stand over the species' tallest (each placement keeps
+  its own scale), and the model is scaled to it within 0.6 .. 1.4 (`kFitScale`). Then `fit_grown` moves the trunk's slices across so it
   follows the stock trunk's centre line (`[tree_trunks]`: each kind's stock trunk as points and radii from the root
   up, read from the stock models; over the line's top a slice moves as that top does): a leaning, crooked or forked
   stock trunk is followed by the grown one. Every other axis moves whole with its leaves, by the shift where its limb
@@ -128,7 +131,7 @@ willows, the alder: the one of them alone where it holds four fifths of them, el
 
 ## Grown trees and the generator
 
-A grown tree is a file (`tools/trees/FORMAT.md`, version 2): every piece of its wood as a polyline with radii - the
+A grown tree is a file (`tools/trees/FORMAT.md`, version 3): every piece of its wood as a polyline with radii - the
 trunk, the limbs, the branches, the twigs and the current shoots, levels 0 to 3 -, every leaf as it grew, dead wood
 flagged. `read_grown` checks it (a size its counts do not give, a part out of range: the model is left out with a
 log line and its species' trees stand stock), `fit_grown` fits it to the stock tree (above), and `generate_grown`
@@ -145,7 +148,7 @@ makes the template; it grows no wood of its own:
 - **The leaves** as they grew, each its seasonal order from its place in the crown: the autumn's order by the height
   (the top first) and the shade (`autumn_order`'s two weights; `autumn_inside` 1 the inner leaves first, 0 the outer);
   the leaf-out and the fall orders are then each leaf's quantile by leaf area, so `leaf_out` and `fallen` are the
-  shares of the leaves the crown shows out and down. Over the template's leaf cap (below) the least lit go first.
+  shares of the leaves the crown shows out and down. Over the template's leaf cap (below) they go alike from every part of the crown.
 - **The flowers, catkins, fruit and cones** on the leafy shoots by the species' bloom keys (`bloom_place`,
   `bloom_share`, `bloom_size`, `fruit_size`, `catkin_*`); a conifer whose keys give no flowers bears cones at its shoot
   tips (`cone_share`, `cone_len` or `cone_size`, `cone_droop`).
@@ -157,33 +160,55 @@ makes the template; it grows no wood of its own:
 
 **The pipeline** (`tools/trees/grove`): a recipe per species (`recipes/<species>.json`: its variants - saplings of
 3.5 m where the levels hold young trees that small, young, middle and old trees, two seeds of a size -, The Grove's
-growth settings and the twigs it wears) grown in Blender with The Grove by `export_grove.py` (its wood and leaves as raw
-JSON; a variant grows the same tree every time: its seed goes in before the modeller draws its first number, and each
-process keeps its simulation in a file of its own). The crown base is the recipe's (`crown_base`, a share of the
-tree's height, reached as the tree passes 8 m): every year of growth the tree sheds the branches under it as a tree in
-a stand does (The Grove's low pruning: a leader of half the trunk's radius and more, or one whose tip stands over its
-parent's, stays; a branch that bends down under the line is cut back), so no limb of a grown tree hangs over the
-ground. `grow.py` grows the variants on every core: a Blender process each, the tallest first, a variant whose raw
-export is newer than its recipe left as it is (`--force`, `--only`, `--variants`, `--previews` for the views of
-`render_views.py`); inside each process `grove_accel.py` replaces The Grove's light pass - the shade of every branch
-tip under the crown, `shade_samples` rays a tip against the twigs' leaf areas, the surrounding trees' ring and the
-environment object, in Python - with
-`accel/grove_accel.cpp` (a BVH over the same triangles, any-hit rays on a thread per core; built by
-`accel/build_accel.ps1` when missing or older than its source) and its deep copies of branches with slot copies: the
-same tree in a third less time. `grove_convert.py` writes the `.dtgr` of each (the polylines simplified, the levels by
-the base radius, the dead wood kept from 6 mm; a twig's wood its own skeleton - the wood mesh of the twig model sliced
-by the geodesic distance from its foot, its forks found where a slice splits, each stem an axis on its parent -, every
-leaf on the stem nearest it and no farther than 12 mm from it; the leaves the size and proportions of the photographed
-layers they are drawn with - the species' leaves, a compound species' leaflets, or its whole leaves where the twig
-carries whole leaves (`"leaf_layers": "whole"`) -, grown further by `leaf_scale` where the crown came out sparser than
-the photographs). A tree keeps `leaves_per_m` leaves a metre of its height (3500, a recipe's own over it): over that
-whole twigs go, the crown's inner ones first (their place in the crown's ellipsoid with a share of chance), and the
-leaves left grow by the root of the share kept, at most 1.6 times, so the crown keeps its cover with a fraction of the
-leaves; `build_grown.py` converts every species' variants into the asset source's
-`gamedata/meshes/da/trees` and lists them in `grown.json` (with each species' leaf layers and size), which
+growth settings and the twigs it wears) grown by The Grove's simulation as raw JSON (its wood and its twig instances
+with the twig meshes). The crown base is the recipe's (`crown_base`, a share of the tree's height, reached as the tree
+passes 8 m): every year of growth the tree sheds the branches under it as a tree in a stand does (The Grove's low
+pruning: a leader of half the trunk's radius and more, or one whose tip stands over its parent's, stays; a branch that
+bends down under the line is cut back), so no limb of a grown tree hangs over the ground. `grow.py` grows the variants
+on every core, the tallest first, a variant whose raw export was grown from the same input by the same grower left as
+it is (its stamp, `<variant>_raw.stamp`: the input, the twig's data, the grower's sources and compiler flags; a raw
+export without one is grown again; `--force`, `--only`, `--variants`), in `grove_grow.exe` (`accel/grove_grow.cpp`,
+built into `build\trees` by `accel/build_accel.ps1` unless the one there was built from those sources and flags,
+`grove_grow.exe.source`): The Grove 11's simulation ported to C++ - every pass of
+a year, the planting, the low pruning, the final bend and the twig placement of its geometry nodes, with Python's random
+generator drawn in the add-on's order, so a variant grows the same tree every time and the add-on's own tree branch for
+branch until the precision of Blender's single-precision vectors parts them (a dozen years in, the same in its
+statistics after that) - and the shade of every branch tip, `shade_samples` rays a tip against the twigs' leaf areas,
+cast on every core, the rays of 64 tips down the tree together (`accel/grove_shade.h`). Every pass of a year runs on
+every core but the tips' turns, which draw from one random sequence in order, and the tree lives in an arena that is
+compacted as it grows; the largest grown tree, an alder of 24 m with 221 000 branches, grows in 14 s on 16 threads, a
+sycamore of 29 m in 8 s. The twigs stand at rest: the add-on's export carried a frame of its breeze, the game's wind moves them. The
+grower reads the add-on as `grove_data.py` dumps it once in headless Blender (`<work>/grove/data`: every property with
+its type, those the add operator plants a tree with, the variants' properties as the add-on resolves them, and each
+twig's meshes with the objects of its four roles); `grow.py` resolves a variant's properties as the add-on does (the
+planting properties, the recipe's preset as the add-on reads a `.seed`, the recipe's and the variant's properties, a
+float in single precision) into `<variant>.in`, and `--check-props` holds that resolution to the add-on's for every
+variant. `--addon` grows in Blender with the add-on itself (`export_grove.py`, its light pass replaced by
+`grove_accel.py`'s calls into the same shade code), the reference, and with `--previews` the views of
+`render_views.py`. The converter (`tools/trees/grove/convert`, Go: every variant at once on every core, about a second a tree) writes the `.dtgr` of each as a game-ready model
+(`tools/trees/FORMAT.md`, "The converter"): its wood at most 25000 triangles as the engine draws it for a viewer at the
+trunk - the trunk and its roots, then the branches by what each shows for its triangles (the foliage it carries, its
+silhouette), each on a kept one, the polylines simplified within their radius and a fiftieth of their length, the
+levels by the base radius, the dead wood kept from 6 mm -, its foliage the species' branch card (the trees' layers'
+`card`, `TREES_TEXTURES.md`) at most 7500 times: as many as cover the leaf area the engine drew before - each twig's
+leaves the size and proportions of the photographed layers they are drawn with (the species' leaves, a compound
+species' leaflets, or its whole leaves where the twig carries whole leaves, `"leaf_layers": "whole"`), grown further
+by `leaf_scale` where the crown came out sparser than the photographs, `leaves_per_m` of them a metre of the tree's
+height (3500, a recipe's own over it), their area kept by up to 1.6 squared -, spread over the twigs as their foliage
+is dense, each on its twig's foot (within half its length of the kept wood) toward its leaves. The species says
+`leaf_cards` (the share of a card's element its leaves cover), and the engine draws each of these leaves as one quad of
+the card layer at every tier, turned to the eye about its stem like a far spray's card (`da_trees.cpp` `leaf_draws`;
+its tiers by the card's size); its flowers, fruit and catkins are scattered over the cards at the rates of the leaves
+and shoots each stands for (`da_shrub_gen.cpp` `card_blooms`).
+`build_grown.py` converts every species' variants into the asset source's
+`gamedata/meshes/da/trees` (a variant whose conversion - the converter, its settings, the raw export's stamp - is the
+one its file was made by left as it is, `<variant>_dtgr.stamp`; a file without one is converted again) and lists them in `grown.json` (with each species' leaf layers and size), which
 `make_trees.py` writes into each species' `models`. The leaf, needle and bark layers are made from photo scans by
 `tools/trees/textures` (`TREES_TEXTURES.md`). Every variant's Blender scene, grown with its bark and leaves, stays in
-the asset source (`work/trees/grove/<species>/<variant>.blend`).
+the asset source (`work/trees/grove/<species>/<variant>.blend`). `python -I tools/trees/build_trees.py [--only a,b]
+[--force]` runs the whole way - grow, the leaf layers, the arrays, the conversion, the configs -, every stage on every
+core and doing only what changed: the largest variant grows in about 14 s and converts in about one, so a tree whose
+species' textures are made is ready in about 15 s at most.
 
 The game's own tree is a Blender scene as well: `tools/trees/grove/dtgr_blend.py` (run inside Blender, headless) reads a
 `.dtgr` and writes `<variant>_game.blend` beside the variant's own scene - the `wood` (a tube per axis, the bark tiled in
@@ -663,10 +688,13 @@ metres under which the wood wears the young twig's skin, default 0), `apex_cone`
 dominance: the share of the crown's height under the apex shaped to a cone, the leader's top metres; 0 and 1.25 by
 default); no `max_leaves` (a tree's leaves are its model's).
 `[tree_community_N]` (`name`, `species = id:share, ...`), `[tree_grass_community]` (grass community = tree
-community), `[tree_class_community]` (class = community), `[tree_policy]` (`min_scale`, `kinds_per_level_species`,
-`young_lead`, `young_h0`, `young_h1`, `red_community`), `[tree_kinds]`
-(`key = TREE|YOUNG|STOCK[, dead][, red][, conifer][, sapling][, species=<id>|community=<name>][, h=<m>]`: `h` the
-stock model's height, which picks and scales its grown model), `[tree_trunks]` (`key = x y z r, ...`: the stock
+community), `[tree_class_community]` (class = community), `[tree_levels]` (level = the community its habitat trees
+take), `[tree_policy]` (`max_tilt_graft` - the tilt in degrees over which a template's limbs turn to its tilt bucket's
+vertical -, `min_scale`, `kinds_per_level_species`, `young_lead`, `young_h0`, `young_h1`, `red_community`),
+`[tree_kinds]` (`key = TREE|YOUNG|STOCK[, dead][, red][, conifer][, sapling][, habitat[, thick]][,
+species=<id>|community=<name>][, h=<m>][, cb=<m>][, w=<m>]`: `habitat` a tree of its level's own community, `thick`
+one of its thick-trunked trees; `h` the stock model's height, `cb` its crown's base and `w` its span, which pick its
+grown model and scale it), `[tree_trunks]` (`key = x y z r, ...`: the stock
 trunk's centre line and radius from the root up in model space, metres - the line `fit_grown` bends the grown trunk
 onto and the collision's trunk line), `[tree_families]` (`signature = key:x0:y0:z0:x1:y1:z1:area, ...`, the box in
 mm). Edit `tools/trees/make_trees.py`, not the ltx.
@@ -674,5 +702,5 @@ mm). Edit `tools/trees/make_trees.py`, not the ltx.
 <!-- tree data: tools/trees/make_trees.py -->
 ## Data
 
-`configs/dead_air_x64_trees.ltx` is written by `tools/trees/make_trees.py` (never edit the ltx) from the census `tools/trees/data/tree_kinds.json` (`tools/trees/census_trees.py`: the engine's keys on the raw levels, parity with every `[shrub_kinds]` key and `[shrub_families]` row) and the species research (`tools/trees/data/tree_photo_colours.json`), the leaf elements of the texture botany (`tools/shrubs/textures/tree_leaf_botany.py`) and the texture layers (`tools/shrubs/textures/out/tree_layers.json`). 52 species (`[tree_species_N]`: 30 of the research, 12 burnt variants `_brn`/`_char`, 10 dead variants `_dead`), 22 communities, kinds: STOCK 24 (515 placements), TREE 313 (19189 placements), YOUNG 48 (773 placements). Tables, rules and the keys beyond the shrubs': [TREE_DATA.md](TREE_DATA.md).
+`configs/dead_air_x64_trees.ltx` is written by `tools/trees/make_trees.py` (never edit the ltx) from the census `tools/trees/data/tree_kinds.json` (`tools/trees/census_trees.py`: the engine's keys on the raw levels, parity with every `[shrub_kinds]` key and `[shrub_families]` row) and the species research (`tools/trees/data/tree_photo_colours.json`), the leaf elements of the texture botany (`tools/shrubs/textures/tree_leaf_botany.py`) and the texture layers (`tools/shrubs/textures/out/tree_layers.json`). 52 species (`[tree_species_N]`: 30 of the research, 12 burnt variants `_brn`/`_char`, 10 dead variants `_dead`), 52 communities, kinds: STOCK 24 (515 placements), TREE 313 (19189 placements), YOUNG 48 (773 placements). Tables, rules and the keys beyond the shrubs': [TREE_DATA.md](TREE_DATA.md).
 <!-- end of tree data -->

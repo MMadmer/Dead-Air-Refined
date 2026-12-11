@@ -33,12 +33,11 @@
     "add_angle": 0.6,
     "favor_end": 0.4,
     "add_chance": 0.7,
-    "twig_density": 0.15,
+    "twig_density": 0.6,
     "twig_longevity": 6,
     "drop_shaded": 0.15,
     "drop_stick_around": 0.1,
-    "surround_density": 0.6,
-    "surround_distance": 2.0
+    "surround_enabled": false
    }
   },
   {
@@ -47,12 +46,15 @@
    "max_years": 250,
    "seed": 1,
    "params": {
-    "surround_density": 0.6,
-    "surround_distance": 4.5,
-    "drop_shaded": 0.24,
-    "twig_longevity": 5,
-    "bend_weight": 0.12
-   }
+    "drop_shaded": 0.144,
+    "twig_longevity": 8,
+    "bend_weight": 0.12,
+    "surround_enabled": false,
+    "twig_density": 0.6,
+    "shade_area": 4.0,
+    "favor_bright": 0.3
+   },
+   "crown_base": 0.2
   },
   {
    "name": "que_rub_t1",
@@ -60,14 +62,15 @@
    "max_years": 250,
    "seed": 1,
    "params": {
-    "surround_density": 0.75,
-    "surround_distance": 4.5,
     "drop_shaded": 0.24,
     "twig_longevity": 5,
     "turn_up": 0.25,
-    "turn_to_light": 0.0
-   }
+    "turn_to_light": 0.0,
+    "surround_enabled": false,
+    "twig_density": 0.6
+   },
+   "crown_base": 0.2
   }
  ],
- "crown_base": 0.35
+ "crown_base": 0.2
 }

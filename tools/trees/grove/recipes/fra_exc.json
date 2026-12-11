@@ -42,12 +42,15 @@
     "drop_shaded": 0.3,
     "shade_area": 16,
     "add_chance": 0.8,
-    "turn_up": 1.0,
-    "surround_density": 0.6,
-    "surround_distance": 2.5,
-    "internode_gain": 0.0001
+    "turn_up": 0.2,
+    "internode_gain": 0.0001,
+    "surround_enabled": false,
+    "twig_density": 1.0,
+    "add_angle": 1.35,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.065
    },
-   "leaf_keep": 0.222,
+   "leaf_keep": 0.666,
    "crown_base": 0.1
   },
   {
@@ -64,11 +67,11 @@
     "shade_area": 16,
     "add_chance": 0.8,
     "turn_up": 1.0,
-    "surround_density": 0.6,
-    "surround_distance": 2.5,
-    "internode_gain": 0.0001
+    "internode_gain": 0.0001,
+    "surround_enabled": false,
+    "twig_density": 1.0
    },
-   "leaf_keep": 0.19,
+   "leaf_keep": 0.57,
    "crown_base": 0.1
   },
   {
@@ -85,8 +88,6 @@
     "shade_area": 16,
     "add_chance": 0.8,
     "turn_up": 0.7,
-    "surround_density": 0.6,
-    "surround_distance": 2.5,
     "internode_gain": 0.0001,
     "turn_up_in_shade": 0.15,
     "turn_to_light": 0.0,
@@ -95,9 +96,11 @@
     "bend_weight": 0.15,
     "favor_end": 0.5,
     "add_angle": 0.8,
-    "turn_random": 0.018
+    "turn_random": 0.018,
+    "surround_enabled": false,
+    "twig_density": 1.0
    },
-   "leaf_keep": 0.306,
+   "leaf_keep": 0.918,
    "crown_base": 0.1
   },
   {
@@ -106,20 +109,24 @@
    "max_years": 250,
    "seed": 3,
    "params": {
-    "surround_density": 0.7,
-    "surround_distance": 6.0,
-    "turn_up": 0.7,
+    "turn_up": 0.14,
     "turn_up_in_shade": 0.15,
     "turn_to_light": 0.0,
     "favor_bright": 0.4,
-    "drop_shaded": 0.15,
+    "drop_shaded": 0.06,
     "bend_reaction": 0.35,
     "bend_weight": 0.15,
-    "favor_end": 0.5,
-    "add_angle": 0.8,
-    "turn_random": 0.018
+    "favor_end": 0.15,
+    "add_angle": 1.04,
+    "turn_random": 0.018,
+    "surround_enabled": false,
+    "twig_density": 1.0,
+    "twig_longevity": 10,
+    "shade_area": 4.0,
+    "turn_to_horizon": 0.4
    },
-   "leaf_keep": 0.413
+   "leaf_keep": 0.413,
+   "crown_base": 0.22
   },
   {
    "name": "fra_exc_t1",
@@ -127,21 +134,25 @@
    "max_years": 250,
    "seed": 2,
    "params": {
-    "surround_density": 0.7,
-    "surround_distance": 5.5,
-    "turn_up": 0.5,
+    "turn_up": 0.1,
     "turn_random": 0.018,
     "bend_reaction": 0.2,
     "turn_up_in_shade": 0.15,
     "turn_to_light": 0.0,
     "favor_bright": 0.4,
-    "drop_shaded": 0.15,
+    "drop_shaded": 0.06,
     "bend_weight": 0.15,
-    "favor_end": 0.5,
-    "add_angle": 0.8
+    "favor_end": 0.15,
+    "add_angle": 1.04,
+    "surround_enabled": false,
+    "twig_density": 1.0,
+    "twig_longevity": 10,
+    "shade_area": 4.0,
+    "turn_to_horizon": 0.4
    },
-   "leaf_keep": 0.306
+   "leaf_keep": 0.306,
+   "crown_base": 0.22
   }
  ],
- "crown_base": 0.4
+ "crown_base": 0.22
 }

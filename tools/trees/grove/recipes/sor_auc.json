@@ -29,9 +29,10 @@
    "seed": 21,
    "params": {
     "simulation_flushes": 1,
-    "twig_density": 0.6
+    "twig_density": 0.85,
+    "surround_enabled": false
    },
-   "leaf_keep": 0.126
+   "leaf_keep": 0.378
   },
   {
    "name": "sor_auc_s2",
@@ -40,9 +41,10 @@
    "seed": 22,
    "params": {
     "simulation_flushes": 1,
-    "twig_density": 0.6
+    "twig_density": 0.85,
+    "surround_enabled": false
    },
-   "leaf_keep": 0.123
+   "leaf_keep": 0.369
   },
   {
    "name": "sor_auc_y1",
@@ -51,9 +53,18 @@
    "seed": 61,
    "params": {
     "simulation_flushes": 3,
-    "twig_density": 0.6
+    "twig_density": 0.85,
+    "surround_enabled": false,
+    "drop_shaded": 0.15,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.225,
+    "add_angle": 0.977,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.06
    },
-   "leaf_keep": 0.156
+   "leaf_keep": 0.468
   },
   {
    "name": "sor_auc_m1",
@@ -62,9 +73,8 @@
    "seed": 65,
    "params": {
     "simulation_flushes": 4,
-    "surround_enabled": true,
-    "surround_grow": true,
-    "surround_density": 0.15
+    "surround_enabled": false,
+    "twig_density": 0.8
    },
    "leaf_keep": 0.217
   },
@@ -75,9 +85,8 @@
    "seed": 63,
    "params": {
     "simulation_flushes": 4,
-    "surround_enabled": true,
-    "surround_grow": true,
-    "surround_density": 0.15
+    "surround_enabled": false,
+    "twig_density": 0.8
    },
    "leaf_keep": 0.198
   }

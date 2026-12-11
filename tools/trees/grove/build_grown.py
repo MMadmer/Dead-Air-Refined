@@ -2,11 +2,14 @@
 # Released under the MIT licence, see License.txt
 """The game's grown trees from the grown variants of every species (docs/dead-air/TREES.md "Grown trees").
 
-Each recipe (tools/trees/grove/recipes/<species>.json) names its variants; export_grove.py has grown each into
-<work>/grove/<species>/<variant>_raw.json. Every such variant is converted by grove_convert.py into the asset source's
-grown tree file <assets>/meshes/da/trees/<variant>.dtgr (a variant whose file is newer than its raw export, the
-converter, this script, the recipe and the leaf layers is kept as it is; a conifer's recipe names its needle tufts'
-length, `tufts`, m), and listed in grown.json under "models": per species its variants with their height (m), leaves
+Each recipe (tools/trees/grove/recipes/<species>.json) names its variants; grow.py has grown each into
+<work>/grove/<species>/<variant>_raw.json. Every such variant is converted by the converter (convert/, built into
+build/trees/grove_convert.exe unless the one there was built from its sources: every variant at once on every core) into the asset source's
+grown tree file <assets>/meshes/da/trees/<variant>.dtgr (a variant is kept as it is while its file was made by the same
+conversion: its stamp, <work>/grove/<species>/<variant>_dtgr.stamp, of the converter's sources, the conversion's
+settings and the raw export's own stamp - or its size and time where grow.py left none; a file without a stamp is
+converted again; a conifer's recipe names
+its needle tufts' length, `tufts`, m), and listed in grown.json under "models": per species its variants with their height (m), leaves
 and wood axes, which make_trees.py writes into the species' `models` key.
 
 A broadleaf's leaves take the size and proportions of the photographed layers they are drawn with (the leaf work
@@ -15,14 +18,19 @@ leaves where the recipe says `"leaf_layers": "whole"` (a twig whose leaf is a wh
 and length over width; `leaf_scale` (of the recipe or of a variant) grows them beyond that, and `leaf_keep` keeps that
 share of them (a crown denser than the photographs). A variant's leaves are held to LEAVES_PER_M a metre of its height
 (a recipe's `leaves_per_m`): the converter drops whole twigs, the crown's inner ones first, and grows the leaves left.
+A recipe's `roots` (`flare`, `count`, `reach`) gives its trees their root flare and surface roots (the converter).
 A conifer's tufts keep their area and take the proportions of its needle layers. tools/shrubs/textures/build_arrays.py
 draws each layer at its own proportions inside that mean element, which covers less of it: the leaves grow by as much
 (`grow`), so a species' leaf area is its layers'. grown.json's "leaves" says per species which layers its leaves are
-and their size. A .dtgr file of that folder no recipe lists any more is removed.
+and their size. That foliage is drawn as the species' branch card (the trees' layers, tools/shrubs/textures/out/
+tree_layers.json: its element and the leaf area one carries), its wood held to the game's budget (the converter).
+A .dtgr file of that folder no recipe lists any more is removed.
 
-Usage: python -I build_grown.py [--work DIR] [--assets DIR] [--only sp1,sp2] [--force] [--jobs N]"""
+Usage: python -I build_grown.py [--work DIR] [--assets DIR] [--only sp1,sp2] [--force] [--jobs N]
+(--jobs: the conversions at once, every core by default; building the converter needs Go.)"""
 import argparse
-import concurrent.futures
+import glob
+import hashlib
 import json
 import math
 import os
@@ -35,10 +43,68 @@ CONTENT = os.path.normpath(os.path.join(REPO, '..', '..', 'Dead-Air-Refined_Asse
 WORK = os.path.join(CONTENT, 'work', 'trees')
 ASSETS = os.environ.get('DAR_ASSETS_GAMEDATA', os.path.join(CONTENT, 'source', 'gamedata'))
 GROWN = os.path.join(HERE, 'grown.json')
-# A grown tree's leaves (a conifer's tufts) a metre of its height at most (grove_convert.py --leaves-per-m): the
+# A grown tree's leaves (a conifer's tufts) a metre of its height at most (the converter's leaves_per_m): the
 # frame's cost of the crowns; a recipe may set its own `leaves_per_m`.
 LEAVES_PER_M = 3500.0
 LEAF_LAYERS = os.path.join(WORK, 'textures', 'leaf', 'layers.json')
+TREE_LAYERS = os.path.normpath(os.path.join(HERE, '..', '..', 'shrubs', 'textures', 'out', 'tree_layers.json'))
+CONVERTER_SRC = os.path.join(HERE, 'convert')
+CONVERTER = os.path.join(REPO, 'build', 'trees', 'grove_convert.exe')
+
+
+def converter():
+    """The SHA-256 of the converter's sources; its program is built again unless the one there was built from them
+    (grove_convert.exe.source)."""
+    sources = sorted(glob.glob(os.path.join(CONVERTER_SRC, '*.go'))) + [os.path.join(CONVERTER_SRC, 'go.mod')]
+    h = hashlib.sha256()
+    for f in sources:
+        h.update(os.path.basename(f).encode('utf-8') + b'\0')
+        with open(f, 'rb') as src:
+            h.update(src.read() + b'\0')
+    conv = h.hexdigest()
+    made = CONVERTER + '.source'
+    if not os.path.isfile(CONVERTER) or read_stamp(made) != conv:
+        if os.path.isfile(made):
+            os.remove(made)
+        run = subprocess.run(['go', 'build', '-trimpath', '-o', CONVERTER, '.'], cwd=CONVERTER_SRC, capture_output=True,
+                             text=True)
+        if run.returncode:
+            raise SystemExit('the converter does not build:\n' + (run.stderr or run.stdout).strip()[-1500:])
+        write_stamp(made, conv)
+    return conv
+
+
+def read_stamp(path):
+    try:
+        with open(path, encoding='ascii') as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def write_stamp(path, stamp):
+    with open(path, 'w', encoding='ascii', newline='\n') as f:
+        f.write(stamp + '\n')
+
+
+def conversion_stamp(conv, job, raw):
+    """What a conversion is made of: the converter, its settings and the raw export (grow.py's stamp of it, else its
+    size and time)."""
+    grown = read_stamp(raw[:-len('.json')] + '.stamp')
+    if grown is None:
+        st = os.stat(raw)
+        grown = '%d:%d' % (st.st_size, st.st_mtime_ns)
+    return hashlib.sha256('\0'.join((conv, json.dumps(job, sort_keys=True), grown)).encode('utf-8')).hexdigest()
+
+
+def card_of(layers, sp):
+    """The species' branch card: its element's length and width (m) and the leaf area one carries (its coverage of
+    its square, m2); None without one."""
+    e = next((layers[k] for k in (sp, sp[2:] if sp.startswith('t_') else None, 't_' + sp) if k in layers), None)
+    if not e or e.get('card', -1) < 0 or not e.get('card_element') or e.get('card_cover', 0.0) <= 0.0:
+        return None
+    ce, fit = e['card_element'], e['card_fit']
+    return ce['length'], ce['width'], e['card_cover'] * ce['length'] * fit[0] * ce['width'] * fit[1]
 
 
 def leaf_target(recipe, photo):
@@ -61,28 +127,13 @@ def leaf_target(recipe, photo):
     return dict(layers=kind, length=length, aspect=round(aspect, 3), grow=round(1.0 / math.sqrt(share), 4))
 
 
-def convert(raw, out, stats, tufts, leaves, leaf_scale, leaf_keep, per_m):
-    """Runs the converter on one variant; its stats (read back from the file it writes)."""
-    grow = leaves['grow'] if leaves else 1.0
-    cmd = [sys.executable, '-I', os.path.join(HERE, 'grove_convert.py'), raw, out, '--stats', stats,
-           '--tufts', str(tufts), '--leaf-scale', str(round(leaf_scale * grow, 4)), '--leaf-keep', str(leaf_keep),
-           '--leaves-per-m', str(per_m)]
-    if leaves:
-        cmd += ['--leaf-len', str(leaves['length']), '--leaf-aspect', str(leaves['aspect'])]
-    run = subprocess.run(cmd, capture_output=True, text=True)
-    if run.returncode:
-        raise RuntimeError('%s: %s' % (os.path.basename(raw), (run.stderr or run.stdout).strip()[-400:]))
-    with open(stats) as f:
-        return json.load(f)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--work', default=WORK)
     ap.add_argument('--assets', default=ASSETS)
     ap.add_argument('--only', default='')
     ap.add_argument('--force', action='store_true')
-    ap.add_argument('--jobs', type=int, default=max(1, (os.cpu_count() or 2) - 2))
+    ap.add_argument('--jobs', type=int, default=os.cpu_count() or 1)
     o = ap.parse_args()
     out_dir = os.path.join(o.assets, 'meshes', 'da', 'trees')
     os.makedirs(out_dir, exist_ok=True)
@@ -91,23 +142,28 @@ def main():
         grown = json.load(f)
     models = grown.get('models', {})
 
-    converter = max(os.path.getmtime(os.path.join(HERE, 'grove_convert.py')), os.path.getmtime(LEAF_LAYERS),
-                    os.path.getmtime(os.path.abspath(__file__)))
+    conv = converter()
+    with open(TREE_LAYERS, encoding='utf-8') as f:
+        cards = json.load(f)['species']
     with open(LEAF_LAYERS, encoding='utf-8') as f:
         photo = json.load(f)
-    todo, listed, missing, leaves = [], set(), [], {}
+    todo, listed, missing, leaves, missing_card = [], set(), [], {}, []
     for name in sorted(os.listdir(os.path.join(HERE, 'recipes'))):
         if not name.endswith('.json'):
             continue
         with open(os.path.join(HERE, 'recipes', name), encoding='utf-8') as f:
             recipe = json.load(f)
-        written = os.path.getmtime(os.path.join(HERE, 'recipes', name))
         sp = recipe['species']
         target = leaf_target(recipe, photo)
         if target:
             leaves[sp] = target
+        card = card_of(cards, sp)
+        if not card and (not only or sp in only):
+            missing_card.append(sp)
         for v in recipe.get('variants', []):
             listed.add(v['name'])
+            if not card:
+                continue
             raw = os.path.join(o.work, 'grove', sp, v['name'] + '_raw.json')
             if not os.path.isfile(raw):
                 missing.append(v['name'])
@@ -116,29 +172,51 @@ def main():
                 continue
             out = os.path.join(out_dir, v['name'] + '.dtgr')
             stats = os.path.join(o.work, 'grove', sp, v['name'] + '_stats.json')
+            grow = target['grow'] if target else 1.0
+            roots = dict(recipe.get('roots', {}))
+            job = dict(raw=raw, out=out, stats=stats, card_len=card[0], card_wid=card[1],
+                       card_area=round(card[2], 6), tufts=float(recipe.get('tufts', 0.0)),
+                       leaf_scale=round(float(v.get('leaf_scale', recipe.get('leaf_scale', 1.0))) * grow, 4),
+                       leaf_keep=float(v.get('leaf_keep', recipe.get('leaf_keep', 1.0))),
+                       leaves_per_m=float(recipe.get('leaves_per_m', LEAVES_PER_M)))
+            for key, arg, kind in (('flare', 'root_flare', float), ('count', 'roots', int),
+                                   ('reach', 'root_reach', float)):
+                if key in roots:
+                    job[arg] = kind(roots[key])
+            if target:
+                job['leaf_len'], job['leaf_aspect'] = target['length'], target['aspect']
+            stamp_path = os.path.join(o.work, 'grove', sp, v['name'] + '_dtgr.stamp')
+            stamp = conversion_stamp(conv, job, raw)
             fresh = (not o.force and os.path.isfile(out) and os.path.isfile(stats) and
-                     os.path.getmtime(out) >= max(os.path.getmtime(raw), converter, written))
-            todo.append((sp, v['name'], raw, out, stats, fresh, float(recipe.get('tufts', 0.0)), target,
-                         float(v.get('leaf_scale', recipe.get('leaf_scale', 1.0))),
-                         float(v.get('leaf_keep', recipe.get('leaf_keep', 1.0))),
-                         float(recipe.get('leaves_per_m', LEAVES_PER_M))))
+                     read_stamp(stamp_path) == stamp)
+            todo.append((sp, v['name'], stats, fresh, job, stamp_path, stamp))
 
-    found = {}
-    with concurrent.futures.ThreadPoolExecutor(o.jobs) as pool:
-        futures = {}
-        for sp, name, raw, out, stats, fresh, tufts, target, leaf_scale, leaf_keep, per_m in todo:
-            if fresh:
-                with open(stats) as f:
-                    found[(sp, name)] = json.load(f)
+    found, jobs, failed = {}, {}, []
+    for sp, name, stats, fresh, job, stamp_path, stamp in todo:
+        if fresh:
+            with open(stats) as f:
+                found[(sp, name)] = json.load(f)
+            continue
+        jobs[os.path.normcase(os.path.abspath(job['raw']))] = ((sp, name), job, stamp_path, stamp)
+    if jobs:
+        listing = os.path.join(o.work, 'grove', 'convert_jobs.json')
+        with open(listing, 'w', encoding='utf-8') as f:
+            json.dump([job for _, job, _, _ in jobs.values()], f)
+        try:
+            run = subprocess.run([CONVERTER, '-jobs', listing, '-threads', str(o.jobs)], capture_output=True, text=True)
+        finally:
+            os.remove(listing)
+        if run.returncode not in (0, 1):
+            raise SystemExit('the converter failed: ' + (run.stderr or run.stdout).strip()[-1500:])
+        for line in run.stdout.splitlines():
+            r = json.loads(line)
+            key, job, stamp_path, stamp = jobs[os.path.normcase(os.path.abspath(r['raw']))]
+            if r.get('error'):
+                failed.append('%s: %s' % (key[1], r['error']))
             else:
-                futures[pool.submit(convert, raw, out, stats, tufts, target, leaf_scale, leaf_keep, per_m)] = (sp, name)
-        failed = []
-        for fut in concurrent.futures.as_completed(futures):
-            try:
-                found[futures[fut]] = fut.result()
-            except RuntimeError as e:
-                failed.append(str(e).splitlines()[-1] if str(e) else futures[fut][1])
-                failed[-1] = '%s: %s' % (futures[fut][1], failed[-1])
+                with open(job['stats']) as f:
+                    found[key] = json.load(f)
+                write_stamp(stamp_path, stamp)
 
     for sp in {sp for sp, _ in found}:
         models[sp] = []
@@ -159,13 +237,15 @@ def main():
             os.remove(os.path.join(out_dir, name))
             removed += 1
     print('converted %d, kept %d, species %d, variants %d; not grown yet: %d%s; stale files removed: %d' % (
-        sum(1 for t in todo if not t[5]), sum(1 for t in todo if t[5]), len(grown['models']),
+        sum(1 for t in todo if not t[3]), sum(1 for t in todo if t[3]), len(grown['models']),
         sum(len(v) for v in grown['models'].values()), len(missing),
         (' (%s)' % ', '.join(missing[:12]) + (' ...' if len(missing) > 12 else '')) if missing else '', removed))
 
     for line in failed:
         print('failed', line)
-    if failed:
+    for sp in missing_card:
+        print('failed %s: no branch card in %s' % (sp, TREE_LAYERS))
+    if failed or missing_card:
         sys.exit(1)
 
 

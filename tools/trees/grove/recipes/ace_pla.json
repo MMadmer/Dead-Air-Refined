@@ -23,24 +23,57 @@
    "height": 3.5,
    "max_years": 80,
    "seed": 21,
-   "params": {},
-   "leaf_keep": 0.132
+   "params": {
+    "surround_enabled": false,
+    "twig_density": 0.85,
+    "drop_shaded": 0.24,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.06,
+    "add_angle": 0.91,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.15
+   },
+   "leaf_keep": 0.396
   },
   {
    "name": "ace_pla_s2",
    "height": 3.5,
    "max_years": 80,
    "seed": 22,
-   "params": {},
-   "leaf_keep": 0.146
+   "params": {
+    "surround_enabled": false,
+    "twig_density": 0.85,
+    "drop_shaded": 0.24,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.135,
+    "add_angle": 0.805,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.3
+   },
+   "leaf_keep": 0.438
   },
   {
    "name": "ace_pla_y1",
    "height": 7,
    "max_years": 80,
    "seed": 1,
-   "params": {},
-   "leaf_keep": 0.154
+   "params": {
+    "surround_enabled": false,
+    "twig_density": 0.85,
+    "drop_shaded": 0.16,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.06,
+    "add_angle": 0.91,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.15
+   },
+   "leaf_keep": 0.462
   },
   {
    "name": "ace_pla_m1",
@@ -49,13 +82,12 @@
    "seed": 1,
    "params": {
     "simulation_scale": 1.0,
-    "surround_enabled": true,
-    "surround_density": 0.3,
-    "surround_distance": 5.0,
-    "twig_density": 0.03,
+    "surround_enabled": false,
+    "twig_density": 0.6,
     "drop_shaded": 0.18
    },
-   "leaf_keep": 0.345
+   "leaf_keep": 0.345,
+   "crown_base": 0.2
   },
   {
    "name": "ace_pla_t1",
@@ -64,14 +96,16 @@
    "seed": 1,
    "params": {
     "simulation_scale": 1.2,
-    "surround_enabled": true,
-    "surround_density": 0.3,
-    "surround_distance": 5.0,
-    "twig_density": 0.05,
-    "drop_shaded": 0.2
+    "surround_enabled": false,
+    "twig_density": 0.6,
+    "drop_shaded": 0.12,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4
    },
-   "leaf_keep": 0.52
+   "leaf_keep": 0.52,
+   "crown_base": 0.2
   }
  ],
- "crown_base": 0.35
+ "crown_base": 0.2
 }

@@ -540,7 +540,7 @@ void fill_profile(const Species& S, float elem_area, Fvector4* r)
     r[16].set(elem_area, S.far_value, S.far_chroma, S.twig_r);
     r[17].set(S.bark_tex_upper, S.bark_zone[0], S.bark_zone[1], S.bark_zone_age);
     r[18].set(S.marcescent, 0.f, S.bark_scale_upper > 0.f ? std::clamp(S.bark_scale_upper, 0.25f, 12.f) : S.bark_scale, 0.f);
-    r[19].set(S.crop_spread, S.card_cover, 0.f, 0.f);
+    r[19].set(S.crop_spread, S.card_cover, S.arch.leaf_cards, 0.f);
 }
 
 void fill_season(const Species& S, float day, Fvector4* r, float lead)

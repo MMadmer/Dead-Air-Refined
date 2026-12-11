@@ -114,6 +114,7 @@ struct Arch
     float spur_share{0.f};       // the share of the leaf area on spurs (plums, pears, apples, currants)
     float spur_leaves[2]{2.f, 4.f}; // leaves of a short shoot
     float spray_len{0.1f};       // lkSpray: the shoot length one element covers (m); leaflets = its leaves
+    float leaf_cards{0.f};       // a grown tree's leaves are branch cards: the share of an element their leaves cover
     float leaf_spacing{0.05f};   // node spacing along a shoot (m); for needles the length of a tuft
     float leaf_per_node{1.f};    // 1 alternate, 2 opposite, 3 whorled
     float leaf_phyllo{137.5f};   // azimuth step between nodes (deg)
@@ -271,7 +272,7 @@ struct GrownAxis
     uint32_t level{};
     float attach{};
     uint32_t first_point{}, n_points{};
-    uint32_t flags{}; // 1: dead wood (grey, bare)
+    uint32_t flags{}; // 1: dead wood (grey, bare); 2: a root (still, bare)
 };
 struct GrownPoint
 {
@@ -294,14 +295,43 @@ struct GrownWood
 };
 // Parses a .dtgr file's bytes; false (why: the reason) for a malformed one.
 bool read_grown(const void* data, size_t bytes, GrownWood& out, const char** why = nullptr);
-// The grown tree fitted to a stock model it replaces: scaled about its root, then the trunk's slices moved across so it
-// follows the stock trunk's centre line (trunk: its points from the root up, n of them; none: upright), every other
-// axis and its leaves moved whole by the shift where its limb leaves the trunk.
-void fit_grown(GrownWood& wood, float scale, const V3* trunk, uint32_t n);
+// A grown tree's crown as the fit reads it (m): its top, the height its leaves start at (their lowest thirtieth) and half
+// its span (the larger of its leaves' extents across, the outermost two hundredth left out each side) - a stock crown's
+// span is its cards' larger extent.
+struct GrownCrown
+{
+    float top{}, base{}, radius{};
+};
+GrownCrown grown_crown(const GrownWood& wood);
+// What a grown tree is fitted to (model space, m): the stock model's height, the height its crown starts at and its
+// crown's span (0: the grown tree's own proportions), the world's vertical in the model and the stock trunk's centre line
+// (its points from the root up, n of them; none: upright).
+struct GrownFit
+{
+    float height{}, crown_base{}, span{};
+    V3 up{0.f, 1.f, 0.f};
+    const V3* trunk{};
+    uint32_t n{};
+    GrownCrown crown{}; // the grown tree's own (grown_crown's; top 0: read from its leaves)
+};
+// The grown tree fitted to the stock model it replaces, as the stock crown stood (the form the stock trees and the trees
+// grown on their skeletons had): the clear trunk drawn to the stock crown's base, the crown to its top and span, each
+// within a third either way of the tree's own scale, its leaves and wood thickness at that scale; a leaning tree's limbs
+// turned about their feet to the world's vertical; then the stem - the trunk and the leaders that carried it on - moved
+// across slice by slice onto the stock trunk's line, every limb whole with the point it leaves the stem at.
+void fit_grown(GrownWood& wood, const GrownFit& fit);
 // The grown tree as a template: its wood and leaves as the file has them, its species' flowers, fruit, catkins and cones
 // on its leafy shoots, then the light inside its crown (a grid of its leaves), the seasonal order, the mechanics, the
-// clusters and blobs; elem_cap: the most leaf elements the level's budget leaves it (the least lit go first).
+// clusters and blobs; elem_cap: the most leaf elements the level's budget leaves it (taken alike from every part of
+// the crown: even_order).
 void generate_grown(const Arch& arch, const GrownWood& wood, uint32_t seed, uint32_t elem_cap, Template& out);
+
+// An order of points whose every prefix holds the same share of each part of the crown: the points binned into cells of
+// about eight points each over their box, a cell's points ranked by pri (the highest first), each point keyed by its
+// rank's place among its cell's points (a jitter inside the rank's step from salt). The thinning a prefix makes - the
+// distance's pixel floor, the leaf budget - leaves the crown's shape and density as they were; ordered by the light
+// alone, a prefix was the crown's sunlit shell, its inside and its underside gone at a distance.
+std::vector<uint32_t> even_order(const std::vector<V3>& p, const std::vector<float>& pri, uint32_t salt);
 
 // Sets one architecture key of a species section (dead_air_x64_shrubs.ltx: href, envelope, stems, l2_angle,
 // leaf_kind, ...) from its text value; false for a key that is not an architecture key.

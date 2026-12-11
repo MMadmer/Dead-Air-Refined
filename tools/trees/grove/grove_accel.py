@@ -9,7 +9,8 @@ as they are).
   whose originals were then dropped: here the node is copied and its branches move to the copy.
 
 The library is built by accel/build_accel.ps1 into build/trees (and again by build() when its source is newer: grow.py
-calls it once before its processes start, which would otherwise build it all at once over each other's files).
+calls it once before its processes start, which would otherwise build it all at once over each other's files). The
+shade test itself is accel/grove_shade.h, which the native grower (accel/grove_grow.cpp) shares.
 """
 import ctypes
 import os
@@ -17,15 +18,15 @@ import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
-SOURCE = os.path.join(HERE, 'accel', 'grove_accel.cpp')
+SOURCES = [os.path.join(HERE, 'accel', n) for n in ('grove_accel.cpp', 'grove_shade.h')]
 LIBRARY = os.path.join(REPO, 'build', 'trees', 'grove_accel.dll')
 
 _lib = None
 
 
 def build():
-    """The library built when it is missing or older than its source."""
-    if not os.path.isfile(LIBRARY) or os.path.getmtime(LIBRARY) < os.path.getmtime(SOURCE):
+    """The library built when it is missing or older than its sources."""
+    if not os.path.isfile(LIBRARY) or os.path.getmtime(LIBRARY) < max(os.path.getmtime(s) for s in SOURCES):
         subprocess.run(['pwsh', '-NoProfile', '-File', os.path.join(HERE, 'accel', 'build_accel.ps1')], check=True,
                        stdout=subprocess.DEVNULL)
 

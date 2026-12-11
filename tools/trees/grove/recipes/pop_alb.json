@@ -30,9 +30,10 @@
    "params": {
     "simulation_flushes": 3,
     "simulation_scale": 1.45,
-    "twig_density": 0.0,
+    "twig_density": 0.6,
     "drop_shaded": 0.2,
-    "add_chance": 0.85
+    "add_chance": 0.85,
+    "surround_enabled": false
    },
    "leaf_scale": 1.24,
    "crown_base": 0.1
@@ -45,9 +46,14 @@
    "params": {
     "simulation_flushes": 3,
     "simulation_scale": 1.45,
-    "twig_density": 0.0,
+    "twig_density": 0.6,
     "drop_shaded": 0.2,
-    "add_chance": 0.85
+    "add_chance": 0.85,
+    "surround_enabled": false,
+    "turn_up": 0.203,
+    "add_angle": 0.92,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.24
    },
    "crown_base": 0.1
   },
@@ -59,9 +65,10 @@
    "params": {
     "simulation_flushes": 3,
     "simulation_scale": 1.45,
-    "twig_density": 0.0,
+    "twig_density": 0.6,
     "drop_shaded": 0.2,
-    "add_chance": 0.85
+    "add_chance": 0.85,
+    "surround_enabled": false
    },
    "leaf_scale": 1.255,
    "crown_base": 0.1
@@ -73,21 +80,22 @@
    "seed": 42,
    "params": {
     "simulation_flushes": 5,
-    "surround_enabled": true,
-    "surround_grow": true,
-    "surround_density": 0.3,
+    "surround_enabled": false,
     "shade_samples": 32,
     "simulation_scale": 1.7,
     "add_chance": 0.55,
     "drop_shaded": 0.2,
-    "add_angle": 0.9,
-    "twig_density": 0.5,
+    "add_angle": 1.17,
+    "twig_density": 0.6,
     "twig_longevity": 6,
-    "turn_up": 0.45,
+    "turn_up": 0.09,
     "turn_up_in_shade": 0.15,
-    "bend_weight": 0.25
+    "bend_weight": 0.25,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.12
    },
-   "leaf_keep": 0.267
+   "leaf_keep": 0.267,
+   "crown_base": 0.18
   },
   {
    "name": "pop_alb_t1",
@@ -97,15 +105,21 @@
    "params": {
     "simulation_flushes": 5,
     "shade_samples": 32,
-    "twig_density": 0.3,
+    "twig_density": 0.6,
     "simulation_scale": 2.3,
-    "add_angle": 0.9,
-    "turn_up": 0.3,
-    "drop_shaded": 0.2,
-    "twig_longevity": 4,
-    "bend_weight": 0.4
-   }
+    "add_angle": 1.17,
+    "turn_up": 0.06,
+    "drop_shaded": 0.12,
+    "twig_longevity": 7,
+    "bend_weight": 0.4,
+    "surround_enabled": false,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.12
+   },
+   "crown_base": 0.18
   }
  ],
- "crown_base": 0.35
+ "crown_base": 0.18
 }

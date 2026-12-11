@@ -1201,6 +1201,11 @@ def texture_lines(sid):
     if t['card_cover'] > 0.0:
         lines += ['; the spray card\'s own coverage of its square (the far mass\'s clumps)',
                   'card_cover = %s' % fmt(round(t['card_cover'], 4))]
+        # (A grown tree's leaves are its card at every tier: the share of a card's element its leaves cover.)
+        if models_of(sid) and t['card_fit'] and tex[2] >= 0:
+            lines += ['; the grown trees\' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves '
+                      'cover',
+                      'leaf_cards = %s' % fmt(round(t['card_cover'] * card[0] * card[1], 4))]
     up = upper_bark_scale(upper) if upper != t['bark'] else None
     if up:
         lines += ['; the upper bark\'s own tile scale', 'bark_scale_upper = %s' % fmt(up)]
@@ -1361,6 +1366,83 @@ LEVEL_COMMUNITY = {
 WET = ('floodplain', 'alder_swamp')
 BOG = ('alder_swamp',)
 
+# The trees of each level as they stand on its real place in the Zone (the research of 11.12.2026: the forest
+# inventories of the exclusion zone - Scots pine about 60 % of its stands, birch up to 25 %, black alder up to 10 % -,
+# the street trees of Pripyat and Chornobyl and photographs of every place; shares in per cent). The archetypes: A a
+# pine plantation, B the overgrown villages and their fields, C Pripyat's streets, D a small town, E the floodplain,
+# F an alder swamp, G the oak, hornbeam and lime forests, H the station's industrial ground.
+_A = {'pin_syl': 62, 'bet_pen': 18, 'pop_tre': 6, 'que_rob': 4, 'aln_glu': 4, 'bet_pub': 3, 'sor_auc': 2, 'pic_abi': 1}
+_B = {'bet_pen': 30, 'pin_syl': 18, 'pop_tre': 12, 'mal_dom': 8, 'aln_glu': 6, 'ace_neg': 6, 'rob_pse': 5, 'que_rob': 4,
+      'fra_exc': 3, 'pop_nig': 3, 'sal_fra': 2, 'til_cor': 1, 'ulm_lae': 1, 'pyr_com': 1}
+_C = {'ace_pla': 22, 'pop_nig': 14, 'rob_pse': 12, 'pin_syl': 12, 'ace_neg': 8, 'bet_pen': 8, 'til_cor': 6, 'aes_hip': 4,
+      'pop_tre': 4, 'fra_pen': 3, 'que_rob': 3, 'pop_can': 2, 'sor_auc': 2}
+_D = {'ace_neg': 14, 'ace_pla': 14, 'bet_pen': 10, 'pop_nig': 10, 'rob_pse': 10, 'mal_dom': 8, 'fra_pen': 8, 'pin_syl': 8,
+      'til_cor': 6, 'aes_hip': 4, 'ulm_lae': 3, 'pop_alb': 3, 'jug_reg': 2}
+_E = {'aln_glu': 24, 'sal_alb': 22, 'pop_nig': 14, 'sal_fra': 10, 'pop_alb': 8, 'bet_pub': 6, 'pop_tre': 4, 'que_rob': 4,
+      'ulm_lae': 4, 'fra_exc': 4}
+_F = {'aln_glu': 55, 'bet_pub': 15, 'bet_pen': 12, 'sal_fra': 5, 'pop_tre': 5, 'pin_syl': 5, 'fra_exc': 3}
+_G = {'pin_syl': 30, 'que_rob': 18, 'bet_pen': 14, 'car_bet': 8, 'pop_tre': 8, 'til_cor': 6, 'ace_pla': 5, 'fra_exc': 4,
+      'aln_glu': 3, 'ulm_lae': 2, 'sor_auc': 2}
+_H = {'pin_syl': 30, 'pop_nig': 14, 'bet_pen': 14, 'ace_neg': 8, 'rob_pse': 8, 'pop_can': 6, 'ace_pla': 6, 'til_cor': 4,
+      'sal_alb': 4, 'fra_pen': 3, 'ulm_min': 3}
+
+
+def _mix(*parts, drop=()):
+    out = {}
+    for w, part in parts:
+        for s, v in part.items():
+            if s not in drop:
+                out[s] = out.get(s, 0) + w * v
+    return {s: round(v, 1) for s, v in out.items() if v > 0}
+
+
+ZONES = {
+    # Zalissia and the villages south of the Zone: birch and aspen over the fields, pine stands, apple and box elder
+    'zone_village': _B,
+    # the vehicle cemetery at Rassokha: the village's birch with more robinia on the dumps, fewer pines
+    'zone_garbage': _mix((1, _B), (1, {'pin_syl': -8, 'bet_pen': 8, 'rob_pse': 5})),
+    # the agricultural complex: the oak and hornbeam forest with the farms' apple and pear
+    'zone_agroprom': _mix((1, _G), (1, {'mal_dom': 6, 'pyr_com': 2})),
+    # the oak, hornbeam and pine forests of the valleys south and west
+    'zone_oak_hornbeam': _G,
+    # the factories north of the Zone's centre: pine and birch around the plant, box elder and robinia on its ground
+    'zone_rostok': _mix((1, _H), (1, {'pin_syl': 15, 'pop_can': -6, 'bet_pen': 10, 'pop_tre': 8, 'ace_neg': 9})),
+    # the army's ground in the northern pine forests
+    'zone_military': {'pin_syl': 55, 'bet_pen': 22, 'pop_tre': 7, 'que_rob': 5, 'aln_glu': 4, 'rob_pse': 3, 'ace_neg': 2,
+                      'pop_nig': 2},
+    # the lake's alder swamp in a pine forest
+    'zone_yantar': {'aln_glu': 30, 'pin_syl': 20, 'bet_pub': 20, 'bet_pen': 14, 'sal_fra': 6, 'pop_tre': 5, 'que_rob': 3,
+                    'fra_exc': 2},
+    # Pripyat's streets and yards (the dead city, the hospital's quarter)
+    'zone_pripyat': _C,
+    # the Duga radar's pine forest
+    'zone_radar': {'pin_syl': 68, 'bet_pen': 16, 'pop_tre': 5, 'que_rob': 4, 'aln_glu': 3, 'bet_pub': 2, 'pic_abi': 2},
+    # a small town (Limansk: Chornobyl's streets)
+    'zone_town': _D,
+    # the station's industrial ground
+    'zone_npp': _H,
+    # the pine plantations by the generators
+    'zone_pine': _A,
+    # the marshes: an alder swamp
+    'zone_marsh': _F,
+    # Yanov and Jupiter: the station's ground by the floodplain (the smallest shares left out: 16 species at most)
+    'zone_jupiter': _mix((0.5, _H), (0.5, _E), drop=('fra_pen', 'ulm_min', 'ulm_lae')),
+    # the Pripyat's backwater at Zaton: the floodplain with more pine and box elder
+    'zone_zaton': _mix((1, _E), (1, {'sal_alb': -4, 'pin_syl': 8, 'ace_neg': 4})),
+}
+# The Red Forest's regrowth among its killed pines (its community's own shares).
+COMMUNITIES['red_forest'] = {'pin_syl': 45, 'bet_pen': 35, 'pop_tre': 8, 'aln_glu': 4, 'bet_pub': 3, 'sal_fra': 3,
+                             'que_rob': 2}
+# [tree_levels]: the community a level's habitat trees take (the engine draws them from it there).
+LEVEL_ZONE = {
+    'l01_escape': 'zone_village', 'k02_trucks_cemetery': 'zone_village', 'l02_garbage': 'zone_garbage',
+    'l03_agroprom': 'zone_agroprom', 'l04_darkvalley': 'zone_oak_hornbeam', 'k01_darkscape': 'zone_oak_hornbeam',
+    'l05_bar': 'zone_rostok', 'l06_rostok': 'zone_rostok', 'l07_military': 'zone_military',
+    'new_military': 'zone_military', 'l08_yantar': 'zone_yantar', 'l09_deadcity': 'zone_pripyat',
+    'l11_pripyat': 'zone_pripyat', 'pripyat': 'zone_pripyat', 'l11_hospital': 'zone_pripyat', 'l10_radar': 'zone_radar',
+    'l10_red_forest': 'red_forest', 'l10_limansk': 'zone_town', 'l12_stancia': 'zone_npp', 'l12_stancia_2': 'zone_npp',
+    'l13_generators': 'zone_pine', 'k00_marsh': 'zone_marsh', 'jupiter': 'zone_jupiter', 'zaton': 'zone_zaton'}
+
 # ======================================================================================================
 # The kinds: species or community, flags
 # ======================================================================================================
@@ -1407,14 +1489,20 @@ def trunk_of(k):
     return t['dbh'] * sc, t['height'] * sc
 
 
+def is_thick(k):
+    """Whether a living broadleaf kind's stock trunk is thick for its height."""
+    if k['dead'] or k['conifer']:
+        return False
+    t = trunk_of(k)
+    return bool(t) and t[0] >= THICK_DBH and t[0] >= THICK_RATIO * t[1]
+
+
 def thick_pick(k, comm, why):
     """A living generic broadleaf kind's pick: its community, or the community's thick-trunked species for a thick
     trunk."""
-    if k['dead'] or k['conifer']:
+    if not is_thick(k):
         return None, comm, why
     t = trunk_of(k)
-    if not t or t[0] < THICK_DBH or t[0] < THICK_RATIO * t[1]:
-        return None, comm, why
     thick = {s: v for s, v in COMMUNITIES.get(comm, {}).items() if s in THICK}
     if not thick:
         return None, comm, why
@@ -1456,6 +1544,24 @@ def species_of_kind(k):
     return thick_pick(k, hab, 'generic: %s' % hab)
 
 
+def is_habitat(k):
+    """Whether a living kind takes its level's own community where [tree_levels] names one: a generic broadleaf, a
+    spruce (the Zone's conifers are its pines: a spruce card stands for its stand) and a poplar but the Lombardy
+    column - the rest (pine, birch, oak, alder, willow, cherry, walnut cards) are the trees their cards show."""
+    if k['dead'] or k['red'] or k.get('burnt') or k['key'] in BURNT or k['key'] in DEAD:
+        return False
+    hints = k['species_hint'] or []
+    hint = max(k['card_area'], key=k['card_area'].get) if k['card_area'] else (hints[0] if hints else None)
+    if hint == 'spruce':
+        return True
+    if hint in HINT_SPECIES or hint in ('birch', 'willow'):
+        return False
+    if hint == 'poplar':
+        m = k['model']
+        return (m.get('span') or 0) / max(m.get('height') or 1.0, 0.1) > 0.4
+    return True
+
+
 def kind_value(k):
     """[tree_kinds] value of a kind, and the decision for the docs."""
     cls = k['class']
@@ -1478,8 +1584,21 @@ def kind_value(k):
     # The stock's sapling models are young trees whatever their height (the engine's youth 1).
     if 'sapling' in (k.get('flags') or []):
         flags.append('sapling')
+    if not dead and is_habitat(k):
+        flags.append('habitat')
+        why += '; its level\'s community where [tree_levels] names one'
+        if is_thick(k):
+            flags.append('thick')
     pick = 'species=%s' % sp if sp else 'community=%s' % comm
-    return ', '.join([cls] + flags + [pick, 'h=%s' % fmt(round(float(k['model']['height']), 2))]), sp, comm, why
+    m = k['model']
+    h = float(m['height'])
+    # The stock crown's form (model space): where its cards start and their larger extent across.
+    form = []
+    if (m.get('crown_base') or 0) > 0.02 * h:
+        form.append('cb=%s' % fmt(round(float(m['crown_base']), 2)))
+    if (m.get('span') or 0) > 0.05 * h:
+        form.append('w=%s' % fmt(round(float(m['span']), 2)))
+    return ', '.join([cls] + flags + [pick, 'h=%s' % fmt(round(h, 2))] + form), sp, comm, why
 
 
 # ======================================================================================================
@@ -1695,13 +1814,14 @@ SEASON_ORDER = ['leaf_out', 'leaf_grow', 'autumn', 'fallen', 'bloom', 'bloom_sta
                 'catkin_grow', 'autumn_spread', 'fruit_keep']
 COLOUR_ORDER = ['c_young', 'c_summer', 'c_autumn_a', 'c_autumn_b', 'c_dead', 'c_under', 'c_bark', 'c_twig', 'c_petal',
                 'c_centre', 'c_fruit_unripe', 'c_fruit_ripe', 'c_catkin']
-# The policy: placements scaled under min_scale stay stock; at most kinds_per_level_species species templates of
+# The policy: a template's limbs turn to its tilt bucket's vertical past max_tilt_graft degrees of tilt (the bucket:
+# fifteen degrees by eight headings); placements scaled under min_scale stay stock; at most kinds_per_level_species species templates of
 # one kind on one level (a community's draw). A tree's youth y: 1 for a YOUNG kind and a sapling kind, else by its
 # height between young_h0 (a sapling up to it, m) and young_h1 (grown from it); a young tree's spring leads the old
 # trees' by up to young_lead days (AAA_TREES.md 7: sub-canopy juveniles about 8 days ahead), its marcescence is its
 # species' share scaled by its youth, and it bears 1 - y of its flowers, fruit and cones (the engine's); red_community:
 # the community of the Red Forest's pines (a red kind draws from it; the engine knows no name of its own).
-POLICY = [('min_scale', 0.05), ('kinds_per_level_species', 3), ('young_h0', 4), ('young_h1', 10),
+POLICY = [('max_tilt_graft', 15), ('min_scale', 0.05), ('kinds_per_level_species', 3), ('young_h0', 4), ('young_h1', 10),
           ('young_lead', 8), ('red_community', 'red_forest')]
 
 
@@ -1863,7 +1983,7 @@ def check_fits():
                  card_off=off(spray, ce) if spray else None)
         if r['leaf_off'] > 0.01:
             TEXTURES[sid]['fit'] = None
-        if spray and r['card_off'] > 0.01:
+        if spray and r['card_off'] > 0.01 and not models_of(sid):
             TEXTURES[sid]['card_fit'] = None
         FIT_CHECK[sid] = r
 
@@ -1871,6 +1991,8 @@ def check_fits():
 # (The engine's tables: da_veg_internal.h kTreeSpecies, a community's species[16].)
 TREE_SPECIES_MAX = 80
 COMMUNITY_SPECIES_MAX = 16
+# (da_trees.cpp kCommunities.)
+COMMUNITIES_MAX = 64
 
 
 def main():
@@ -1882,10 +2004,20 @@ def main():
     dead_variants()
     ids = list(SP.keys())
     assert len(ids) <= TREE_SPECIES_MAX, len(ids)
+    kinds, fams, decisions = kind_lines()
+    # (The levels' communities after the kinds' own: the DirectX renderers, frozen, read the first 24 alone.)
+    for name, shares in ZONES.items():
+        COMMUNITIES[name] = dict(shares)
+        thick = {s: v for s, v in shares.items() if s in THICK}
+        if thick:
+            COMMUNITIES[name + '_thick'] = thick
     for name, shares in COMMUNITIES.items():
         assert len(shares) <= COMMUNITY_SPECIES_MAX, name
         for s in shares:
             assert s in SP, (name, s)
+    assert len(COMMUNITIES) <= COMMUNITIES_MAX, len(COMMUNITIES)
+    for lv, name in LEVEL_ZONE.items():
+        assert name in COMMUNITIES, (lv, name)
     out = ['; Dead Air: Refined 1.6.0 - the upgraded level trees (docs/dead-air/TREES.md, TREE_DATA.md).',
            '; Written by tools/trees/make_trees.py from the ChEZ tree research of 08.10.2026 and the census of the stock',
            '; trees (tools/trees/data/tree_kinds.json); edit the script, not this file.', '']
@@ -1895,7 +2027,7 @@ def main():
         sp = ['%s:%g' % (k, v) for k, v in sorted(shares.items(), key=lambda kv: -kv[1]) if v > 0]
         out += ['[tree_community_%d]' % n, 'name = %s' % name, 'species = %s' % ', '.join(sp), '']
     out += ['[tree_policy]'] + ['%s = %s' % (k, fmt(v)) for k, v in POLICY] + ['']
-    kinds, fams, decisions = kind_lines()
+    out += ['[tree_levels]'] + ['%s = %s' % kv for kv in sorted(LEVEL_ZONE.items())] + ['']
     out += ['[tree_kinds]'] + kinds + ['', '[tree_trunks]'] + trunk_lines() + ['', '[tree_families]'] + fams + ['']
     text = '\r\n'.join(out)
     os.makedirs(os.path.dirname(OUT_LTX), exist_ok=True)
@@ -1935,9 +2067,14 @@ def doc_tables(ids, decisions):
             ph.get('flower_end', '-'), ph.get('fruit_ripe', '-'), ph.get('autumn_peak', '-'), ph.get('leaf_fall_end', '-'),
             order_t + (', marcescent %g' % ex['marcescent'] if ex.get('marcescent') else ''),
             '%g-%g' % zone if zone else '-'))
-    L += ['', '### Communities', '', '| community | species (share %) | levels whose generic trees take it |', '|---|---|---|']
+    L += ['', '### Communities', '', '| community | species (share %) | the trees that take it |', '|---|---|---|']
     for name, shares in COMMUNITIES.items():
         lv = ', '.join(sorted(k for k, v in LEVEL_COMMUNITY.items() if v == name))
+        if lv:
+            lv = 'the generic trees of ' + lv
+        habitat = ', '.join(sorted(k for k, v in LEVEL_ZONE.items() if v == name))
+        if habitat:
+            lv = 'the habitat trees of ' + habitat
         if name.endswith('_brn'):
             lv = 'the burnt trees with foliage whose habitat is %s' % name[:-4]
         if name.endswith('_dead'):
@@ -1945,7 +2082,7 @@ def doc_tables(ids, decisions):
         if name.endswith('_thick'):
             lv = 'the generic trees of %s with a thick trunk' % name[:-6]
         L.append('| %s | %s | %s |' % (name, ', '.join('%s %g' % (k, v) for k, v in sorted(shares.items(), key=lambda kv: -kv[1])),
-                                       lv or '- (for other levels)'))
+                                       lv or '-'))
     if BURNT_NOTES:
         L += ['', '### Burnt variants', '', '| variant | species | bark | scorch zone (m) | kinds (their mean height, m) |',
               '|---|---|---|---|---|']
@@ -2060,6 +2197,14 @@ def write_docs(ids, decisions, kinds, fams):
          'cards and the bare dead trees take `community=` of the levels most of their placements stand in '
          '(LEVEL_COMMUNITY); the engine draws each placement\'s species from it (the conifer flag picks conifers, '
          'the rest broadleaves, at most `kinds_per_level_species` templates of a kind on a level).',
+         '- A kind flagged `habitat` (a generic broadleaf card, a spruce card, a poplar card that is no column, a '
+         'living card without the species of its own) takes, on a level `[tree_levels]` names, that level\'s own '
+         'community instead (ZONES: the species of the real Exclusion Zone place behind the level, by share; '
+         '`thick` kinds the community\'s `_thick` list, the shade-tolerant ones of a dense stand): the engine draws '
+         'up to `kinds_per_level_species` species for the kind by share, without repeats, among those whose models '
+         'reach the kind\'s height. Elsewhere it keeps `species=` or `community=`. The Red Forest\'s red and dead '
+         'kinds are never `habitat`. `cb=` and `w=` are the kind\'s crown base and crown width (m, the stock '
+         'model\'s card extent): the template nearest that form is chosen and the grown crown fitted to it.',
          '- Flags: `dead` - no live foliage, the twigs bare and grey, the dead barks (a dead pine grey, '
          'without needles); `red` - the Red Forest\'s stock: its tall red-carded pines (12 m and more) stand `dead, '
          'red`, the pines killed in 1986, and keep their dead needles in the species\' `c_dead` (rust-red: the ginger '
@@ -2089,7 +2234,8 @@ def write_docs(ids, decisions, kinds, fams):
          '(`tools/shrubs/textures/tree_leaf_botany.py`: the sizes the layers are drawn at, their squares fitted to '
          'them); the barks are photographed tiles graded to their species\' photographs (no `bark_tint` or '
          '`bark_contrast`: the engine\'s 1), `bark_scale` the tile scale of the layer on the most wood.', '',
-         '`[tree_kinds]` carries no flags but `dead`, `red`, `conifer` and `sapling`.', '',
+         '`[tree_kinds]` carries no flags but `dead`, `red`, `conifer`, `sapling`, `habitat` and `thick`, and no keys '
+         'but `species`, `community`, `h`, `cb` and `w`.', '',
          '## Inputs a re-run picks up', '',
          '- `tools/shrubs/textures/out/tree_layers.json` (the tree layers in the shrubs\' arrays): `species` - per '
          'species id the layers `leaf_a`, `leaf_b`, `card`, `leaflet`, `needles`, `bark`, `bark_upper` with '

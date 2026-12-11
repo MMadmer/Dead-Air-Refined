@@ -7,7 +7,7 @@ meshes (docs/dead-air/TREES.md, "Grown trees and the generator").
 The recipe (tools/trees/grove/recipes/<species>.json) names The Grove's preset, the twig, the properties set over
 the preset's, and its variants, each with its height, its growth limit in years, its random seed and properties of
 its own over the recipe's; `crown_base` (of the recipe or a variant) is the share of the tree's height under which it
-sheds its branches as it grows (self_prune). Writes <out>/<variant>_raw.json (read by grove_convert.py) and <out>/<variant>.blend (the
+sheds its branches as it grows (self_prune). Writes <out>/<variant>_raw.json (read by the converter, convert/) and <out>/<variant>.blend (the
 grown tree built with its twigs, for the previews).
 """
 import os, sys, time, json, random, bpy, addon_utils
@@ -78,8 +78,17 @@ def self_prune():
             tree.auto_prune_low(base + share * h / props.simulation_scale, tree.nodes[0].radius)
 
 
+failures = 0
 while years < MAX_YEARS:
-    G.simulate(grove, props, flushes=props.simulation_flushes)
+    # The add-on's turn to the light fails on a shoot that grows straight against it (Vector.slerp of opposite vectors):
+    # the rest of that year's growth is lost, the next year goes on.
+    try:
+        G.simulate(grove, props, flushes=props.simulation_flushes)
+    except ValueError as e:
+        failures += 1
+        print(f"[ex] year {years + props.simulation_flushes}: {e}", flush=True)
+        if failures > 3:
+            raise
     years += props.simulation_flushes
     self_prune()
     h = grove[0].find_highest_point(0.0) * props.simulation_scale

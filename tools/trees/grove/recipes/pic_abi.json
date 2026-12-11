@@ -25,7 +25,9 @@
    "max_years": 80,
    "seed": 21,
    "params": {
-    "simulation_flushes": 1
+    "simulation_flushes": 1,
+    "surround_enabled": false,
+    "twig_density": 0.6
    }
   },
   {
@@ -35,9 +37,8 @@
    "seed": 22,
    "params": {
     "simulation_flushes": 1,
-    "surround_enabled": true,
-    "surround_density": 0.4,
-    "surround_distance": 3.5
+    "surround_enabled": false,
+    "twig_density": 0.6
    }
   },
   {
@@ -46,7 +47,9 @@
    "max_years": 80,
    "seed": 11,
    "params": {
-    "simulation_flushes": 1
+    "simulation_flushes": 1,
+    "surround_enabled": false,
+    "twig_density": 0.6
    },
    "crown_base": 0.1
   },
@@ -57,9 +60,8 @@
    "seed": 12,
    "params": {
     "simulation_flushes": 1,
-    "surround_enabled": true,
-    "surround_density": 0.4,
-    "surround_distance": 3.5
+    "surround_enabled": false,
+    "twig_density": 0.6
    },
    "crown_base": 0.1
   },
@@ -69,10 +71,14 @@
    "max_years": 150,
    "seed": 1,
    "params": {
-    "surround_enabled": true,
-    "surround_density": 0.2,
-    "surround_distance": 6.0
-   }
+    "surround_enabled": false,
+    "twig_density": 0.6,
+    "turn_up": 0.01,
+    "add_angle": 1.248,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.115
+   },
+   "crown_base": 0.1
   },
   {
    "name": "pic_abi_m2",
@@ -80,11 +86,15 @@
    "max_years": 150,
    "seed": 2,
    "params": {
-    "surround_enabled": true,
-    "surround_density": 0.5,
-    "surround_distance": 4.5,
-    "drop_shaded": 0.04
-   }
+    "surround_enabled": false,
+    "drop_shaded": 0.04,
+    "twig_density": 0.6,
+    "turn_up": 0.01,
+    "add_angle": 1.248,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.115
+   },
+   "crown_base": 0.1
   },
   {
    "name": "pic_abi_t1",
@@ -92,11 +102,15 @@
    "max_years": 200,
    "seed": 6,
    "params": {
-    "surround_enabled": true,
-    "surround_density": 0.3,
-    "surround_distance": 6.0,
-    "twig_longevity": 5
-   }
+    "surround_enabled": false,
+    "twig_longevity": 5,
+    "twig_density": 0.6,
+    "turn_up": 0.01,
+    "add_angle": 1.248,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.115
+   },
+   "crown_base": 0.1
   },
   {
    "name": "pic_abi_t2",
@@ -104,14 +118,17 @@
    "max_years": 200,
    "seed": 4,
    "params": {
-    "surround_enabled": true,
-    "surround_density": 0.35,
-    "surround_distance": 6.0,
+    "surround_enabled": false,
     "twig_longevity": 5,
-    "drop_shaded": 0.03
+    "drop_shaded": 0.03,
+    "twig_density": 0.6,
+    "turn_up": 0.01,
+    "add_angle": 1.248,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.115
    },
-   "crown_base": 0.18
+   "crown_base": 0.1
   }
  ],
- "crown_base": 0.22
+ "crown_base": 0.1
 }

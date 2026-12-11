@@ -28,7 +28,17 @@
    "max_years": 250,
    "seed": 81,
    "params": {
-    "simulation_flushes": 3
+    "simulation_flushes": 3,
+    "surround_enabled": false,
+    "twig_density": 0.6,
+    "drop_shaded": 0.15,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.225,
+    "add_angle": 0.805,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.18
    }
   },
   {
@@ -37,7 +47,17 @@
    "max_years": 250,
    "seed": 82,
    "params": {
-    "simulation_flushes": 4
+    "simulation_flushes": 4,
+    "surround_enabled": false,
+    "twig_density": 0.6,
+    "drop_shaded": 0.15,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.225,
+    "add_angle": 0.805,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.18
    },
    "leaf_scale": 1.267
   },
@@ -48,7 +68,7 @@
    "seed": 83,
    "params": {
     "simulation_flushes": 4,
-    "twig_density": 0.5,
+    "twig_density": 0.6,
     "simulation_scale": 1.3,
     "add_angle": 0.75,
     "favor_rising": 0.05,
@@ -56,7 +76,8 @@
     "turn_up": 0.5,
     "bend_weight": 0.84,
     "drop_shaded": 0.105,
-    "twig_longevity": 6
+    "twig_longevity": 6,
+    "surround_enabled": false
    }
   }
  ],

@@ -5,9 +5,9 @@
 //
 // Level load: the species, communities, kinds and policy of dead_air_x64_trees.ltx; every stock tree the core's census
 // keyed (an FLOD of tree parts) whose kind the data names a TREE or a YOUNG tree becomes a placement on its exact stock
-// transform, its species the kind's or one of its community's; one template per kind and species - the species' grown
-// tree (gamedata/meshes/da/trees/<model>.dtgr) of the stock model's height, fitted to its trunk - is made on the task
-// pool by generate_grown (or read back from the disk cache), packed into the trees' element, axis and aux buffers; the
+// transform, its species the kind's or one of its community's (a habitat's tree the level's own community's); one
+// template per kind, species and tilt bucket - the species' grown tree (gamedata/meshes/da/trees/<model>.dtgr) nearest
+// the stock model in height and crown, fitted to its crown and trunk - is made on the task pool by generate_grown (or read back from the disk cache), packed into the trees' element, axis and aux buffers; the
 // stock FLOD leaves its hierarchy whole, its parts staying alive as wind roots and ray tracing stand-ins. Per frame a tree
 // in the view takes its tiers by the on-screen size of its species' leaf - hulls, quads, spray cards, clusters, blobs,
 // then its own stock billboard from the module's atlas -, each sun cascade its own tier, the rain map its crown, the
@@ -53,9 +53,9 @@ namespace
 {
 using namespace da_veg;
 
-constexpr u32 kCommunities = 24;
+constexpr u32 kCommunities = 64;
 // The generator's version in the disk cache's names: a template another one grew is grown again.
-constexpr u32 kGenVer = 42;
+constexpr u32 kGenVer = 45;
 // The trees' leaf elements over a level's templates at most (with their wood and far tiers some 400 MB of buffers),
 // shared out among them.
 constexpr double kLeafBudget = 9.0e6;
@@ -100,15 +100,17 @@ u32 class_bits(pcstr v)
 }
 
 // A stock model the data names: its class, its look (dead, the Red Forest's red, a conifer, a sapling), its species or
-// community, its height (m) and its trunk's centre line from the root up with the trunk's radius at each point (model
-// space): the grown tree that stands for it is its species' model of the nearest height, fitted to them (da_shrub
-// fit_grown); the stock trunk's collision is found along that line.
+// community (a habitat's: the level's own community - its thick-trunked trees' for a thick trunk - stands in for it where
+// the data names one), its height, the height
+// its crown starts at and the crown's span (m, model space) and its trunk's centre line from the root up with the
+// trunk's radius at each point: the grown tree that stands for it is its species' model nearest it in height and crown,
+// fitted to them (da_shrub fit_grown); the stock trunk's collision is found along that line.
 struct Kind
 {
     TreeClass cls{tcNone};
-    bool dead{}, red{}, conifer{}, sapling{};
+    bool dead{}, red{}, conifer{}, sapling{}, habitat{}, thick{};
     s32 species{-1}, community{-1};
-    float h{};
+    float h{}, crown_base{}, span{};
     xr_vector<da_shrub::V3> trunk;
     xr_vector<float> trunk_r;
 };
@@ -122,14 +124,17 @@ struct Data
     Community communities[kCommunities];
     xr_unordered_map<u64, Kind> kinds;
     std::unordered_multimap<u64, FamilyRow> families;
-    // [tree_policy]: the smallest scale, the species templates of one kind on a level at most; a tree's youth by its
-    // height (young_h0: a sapling up to it, young_h1: grown from it), the days a sapling's spring leads the old trees' by.
-    float min_scale{0.05f}, young_lead{8.f};
+    // [tree_policy]: the tilt over which a template's limbs turn to its tilt bucket's vertical, the smallest scale, the
+    // species templates of one kind on a level at most; a tree's youth by its height (young_h0: a sapling up to it,
+    // young_h1: grown from it), the days a sapling's spring leads the old trees' by.
+    float max_tilt_graft{15.f}, min_scale{0.05f}, young_lead{8.f};
     float young_h[2]{4.f, 10.f};
     u32 kinds_per_level_species{3};
     s8 red_comm{-1};
     s8 grass_comm[16]{};
     s8 class_comm[tcCount]{};
+    // [tree_levels]: the community each level's habitat trees take.
+    xr_vector<std::pair<shared_str, s8>> level_comm;
 };
 Data g_data;
 
@@ -228,11 +233,18 @@ void data_reload()
             if (cls != tcNone && tc >= 0)
                 g_data.class_comm[cls] = s8(tc);
         }
+    g_data.level_comm.clear();
+    if (ini.section_exist("tree_levels"))
+        for (const CInifile::Item& item : ini.r_section("tree_levels").Data)
+            if (item.first.c_str() && item.second.c_str())
+                if (const s32 tc = community_by_name(skip_space(item.second.c_str())); tc >= 0)
+                    g_data.level_comm.emplace_back(item.first, s8(tc));
     // (The Red Forest's community is the data's: the policy's red_community, none without it.)
     g_data.red_comm = -1;
     if (ini.section_exist("tree_policy"))
     {
         const CInifile::Sect& s = ini.r_section("tree_policy");
+        read_float(s, "max_tilt_graft", g_data.max_tilt_graft);
         read_float(s, "min_scale", g_data.min_scale);
         read_float(s, "young_lead", g_data.young_lead);
         g_data.young_lead = std::clamp(g_data.young_lead, 0.f, 60.f);
@@ -245,7 +257,8 @@ void data_reload()
         if (pcstr v = da_ini_value(s, "red_community"))
             g_data.red_comm = s8(community_by_name(skip_space(v)));
     }
-    // The stock models: "<kind key> = CLASS[, dead][, red][, conifer][, sapling][, species=<id>|community=<name>][, h=<m>]".
+    // The stock models: "<kind key> = CLASS[, dead][, red][, conifer][, sapling][, habitat[, thick]][, species=<id>|community=<name>]
+    // [, h=<m>][, cb=<m>][, w=<m>]" (the height, the crown's base, its span).
     if (ini.section_exist("tree_kinds"))
         for (const CInifile::Item& item : ini.r_section("tree_kinds").Data)
         {
@@ -270,12 +283,20 @@ void data_reload()
                     k.conifer = true;
                 else if (!xr_stricmp(f, "sapling"))
                     k.sapling = true;
+                else if (!xr_stricmp(f, "habitat"))
+                    k.habitat = true;
+                else if (!xr_stricmp(f, "thick"))
+                    k.thick = true;
                 else if (!_strnicmp(f, "species=", 8))
                     k.species = species_by_name(skip_space(f + 8));
                 else if (!_strnicmp(f, "community=", 10))
                     k.community = community_by_name(skip_space(f + 10));
                 else if (!_strnicmp(f, "h=", 2))
                     k.h = float(atof(f + 2));
+                else if (!_strnicmp(f, "cb=", 3))
+                    k.crown_base = float(atof(f + 3));
+                else if (!_strnicmp(f, "w=", 2))
+                    k.span = float(atof(f + 2));
             }
             g_data.kinds[u64(strtoull(item.first.c_str(), nullptr, 16))] = k;
         }
@@ -329,6 +350,7 @@ struct Grown
 {
     bool tried{}, ok{};
     da_shrub::GrownWood G;
+    da_shrub::GrownCrown crown;
     u64 hash{};
 };
 
@@ -379,6 +401,8 @@ struct Placement
     s32 species{-1};
     bool dead{}, red{};
     float youth{};
+    u32 bucket{};
+    da_shrub::V3 up{0.f, 1.f, 0.f};
     u32 tmpl{~0u};
 };
 
@@ -408,6 +432,9 @@ void make_hull(const da_shrub::GrownWood& W, Hull& out)
     for (u32 a = 0; a < W.axes.size(); ++a)
     {
         const da_shrub::GrownAxis& A = W.axes[a];
+        // (A root lies on and in the ground: a walker steps over it.)
+        if (A.flags & 2u)
+            continue;
         const bool root = A.parent < 0;
         const float floor = root ? kHullTrunkR : kHullLimbR;
         const da_shrub::GrownPoint* q = &W.points[A.first_point];
@@ -645,7 +672,6 @@ void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems
     const u32 header[8] = {jtab_slot0, jtab_len, jrec_slot0, u32(joins.size()), 0u, 0u, 0u, 0u};
     std::copy(std::begin(header), std::end(header), aux.begin() + ptrdiff_t(aux_at));
     xr_vector<u32> order;
-    xr_vector<float> imp;
     // The wood by group - levels 0-1, 2, 3 -, each axis by axis (the vertex shader shares a joint's ring with the
     // next segment beside it), its axes by their thickest mean radius falling (WoodCut); each group's table.
     out.first[kKindWood] = u32(elems.size() / 8);
@@ -714,19 +740,18 @@ void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems
             leaf_roll8(f.dir, f.side) | (oct12(crown) << 8), h2(f.len, f.wid),
             f16(f.s) | (u8f(f.light) << 16) | ((hash32(i * 3u + 1u + salt) & 0xFFu) << 24));
     };
-    // The leaves, the lit outer ones first (the pixel floor draws a prefix).
+    // The leaves alike from every part of the crown (the pixel floor draws a prefix: da_shrub::even_order).
     out.first[kKindLeaf] = u32(elems.size() / 8);
-    order.resize(T.leaves.size());
-    imp.resize(T.leaves.size());
+    std::vector<da_shrub::V3> at(T.leaves.size());
+    std::vector<float> pri(T.leaves.size());
     float leaf_len = 0.f;
-    for (u32 i = 0; i < order.size(); ++i)
+    for (u32 i = 0; i < T.leaves.size(); ++i)
     {
-        order[i] = i;
-        imp[i] = T.leaves[i].exposure + 0.35f * hash01(i + 7u);
+        at[i] = T.leaves[i].p;
+        pri[i] = hash01(i + 7u + salt);
         leaf_len += T.leaves[i].len;
     }
-    std::sort(order.begin(), order.end(), [&imp](u32 a, u32 b) { return imp[a] > imp[b]; });
-    for (u32 i : order)
+    for (u32 i : da_shrub::even_order(at, pri, salt ^ 0x5EAFu))
         leaf_put(T.leaves[i], i);
     out.count[kKindLeaf] = u32(T.leaves.size());
     out.leaf_len = T.leaves.empty() ? 0.05f : leaf_len / float(T.leaves.size());
@@ -743,19 +768,18 @@ void pack_tree(const da_shrub::Template& T, Template& out, xr_vector<u32>& elems
             u32(b.kind) | ((hash32(i * 5u + 3u + salt) >> 8) << 8), u8f(b.vis));
     }
     out.count[kKindBloom] = u32(T.blooms.size());
-    // The clusters, by importance.
+    // The clusters alike from every part of the crown, a part's largest first.
     out.first[kKindCluster] = u32(elems.size() / 8);
-    order.resize(T.clusters.size());
-    imp.resize(T.clusters.size());
+    at.resize(T.clusters.size());
+    pri.resize(T.clusters.size());
     float cr = 0.f;
-    for (u32 i = 0; i < order.size(); ++i)
+    for (u32 i = 0; i < T.clusters.size(); ++i)
     {
-        order[i] = i;
-        imp[i] = (T.clusters[i].exposure + 0.3f * hash01(i + 11u)) * std::sqrt(T.clusters[i].area);
+        at[i] = T.clusters[i].c;
+        pri[i] = (0.7f + 0.3f * hash01(i + 11u + salt)) * std::sqrt(T.clusters[i].area);
         cr += T.clusters[i].r;
     }
-    std::sort(order.begin(), order.end(), [&imp](u32 a, u32 b) { return imp[a] > imp[b]; });
-    for (u32 i : order)
+    for (u32 i : da_shrub::even_order(at, pri, salt ^ 0xC1u))
     {
         const Cluster& c = T.clusters[i];
         put(elems, c.c, (c.axis & 0xFFFFFFu) | (u8f(c.rank) << 24), oct12(crown_at(c.c)) | (u8f(c.fall) << 24), h2(c.r, c.area),
@@ -1093,6 +1117,8 @@ public:
         }
         pcstr why = nullptr;
         e.ok = da_shrub::read_grown(r->pointer(), size_t(r->length()), e.G, &why);
+        if (e.ok)
+            e.crown = da_shrub::grown_crown(e.G);
         e.hash = fnv(r->pointer(), size_t(r->length()));
         FS.r_close(r);
         if (!e.ok)
@@ -1100,17 +1126,23 @@ public:
         return e.ok ? &e : nullptr;
     }
 
-    // The grown tree that stands for a kind in a species: the species' model nearest the kind's height (of two as near -
-    // two seeds of one size - the kind's own pick), scaled to it within kFitScale.
-    bool pick_model(const Kind& K, u64 kind, u32 species, float top, const Grown*& model, u32& variant, float& scale)
+    // The grown tree that stands for a kind in a species: of the species' models the one nearest the kind in height (h,
+    // model space) and in its crown's form - the share of its height the crown starts at, its span over its height - (of
+    // two as near, two seeds of one size, the template's own pick by its salt), its height the kind's within kFitScale of
+    // the model's.
+    bool pick_model(const Kind& K, u64 salt, u32 species, float h, const Grown*& model, u32& variant, float& height)
     {
-        const float h = K.h > 0.5f ? K.h : top;
         float best = 1e9f;
         xr_vector<std::pair<float, u32>> fit;
         for (u32 v = 0; v < g_data.models[species].size(); ++v)
             if (const Grown* G = grown_model(g_data.models[species][v]); G && G->G.bmax.y > 0.5f)
             {
-                const float d = std::abs(std::log(h / G->G.bmax.y));
+                const float H = G->G.bmax.y;
+                float d = std::abs(std::log(h / H));
+                if (K.crown_base > 0.f && K.h > 0.5f)
+                    d += 0.6f * std::abs(K.crown_base / K.h - G->crown.base / H);
+                if (K.span > 0.f && K.h > 0.5f && G->crown.radius > 0.05f)
+                    d += 0.3f * std::abs(std::log(0.5f * K.span / K.h / (G->crown.radius / H)));
                 fit.emplace_back(d, v);
                 best = std::min(best, d);
             }
@@ -1120,9 +1152,9 @@ public:
         for (const auto& [d, v] : fit)
             if (d <= best + 0.08f)
                 alike.push_back(v);
-        variant = alike[u32(kind ^ (kind >> 29)) * 2654435761u % alike.size()];
+        variant = alike[u32(salt ^ (salt >> 29)) * 2654435761u % alike.size()];
         model = grown_model(g_data.models[species][variant]);
-        scale = std::clamp(h / model->G.bmax.y, kFitScale[0], kFitScale[1]);
+        height = std::clamp(h, model->G.bmax.y * kFitScale[0], model->G.bmax.y * kFitScale[1]);
         return true;
     }
 
@@ -1179,6 +1211,18 @@ public:
             const FTreeVisualColors col = P.wind->colors();
             P.hemi = std::clamp(sbc * (col.scale.w * 0.7f + col.bias.w) * 1.4f, 0.f, 1.f);
             P.sun = std::clamp(sbc * (col.sun_scale * 0.7f + col.sun_bias), 0.f, 1.f);
+            // The world's vertical in the model: past max_tilt_graft a template's limbs turn to its bucket's (eight headings
+            // by fifteen degrees of tilt), so a leaning tree's crown still stands up toward the light.
+            Fvector up = model_dir(xf, Fvector{0.f, 1.f, 0.f});
+            up.normalize_safe();
+            if (const float tilt = rad2deg(std::acos(std::clamp(up.y, -1.f, 1.f))); tilt > g_data.max_tilt_graft)
+            {
+                const u32 t = std::min(u32(std::lround(tilt / 15.f)), 6u);
+                const u32 a = u32(std::lround(std::atan2(up.z, up.x) / (PI / 4.f)) + 8) & 7u;
+                P.bucket = 1 + t * 8 + a;
+                const float T = deg2rad(15.f * float(t)), A = float(a) * (PI / 4.f);
+                P.up = da_shrub::v3(std::sin(T) * std::cos(A), std::cos(T), std::sin(T) * std::sin(A));
+            }
             // A dead tree stands bare and grey; the Red Forest's dead pines keep their rust-red needles all year. A sapling
             // (a YOUNG model, a sapling kind) is wholly young; a tree by its height between the policy's young heights.
             P.red = k.dead && k.red;
@@ -1192,19 +1236,45 @@ public:
             u32(C.candidates.size()), known, u32(placements.size()), stock, lying, tiny);
     }
 
-    // Whether a species' grown trees fitted within kFitScale reach a height (m), a tenth either way allowed.
+    // A species' heights in the world (m): its shortest grown tree's within kFitScale to its tallest's and a sixth more (a
+    // stock tree keeps its height in it: a box elder or an apple does not grow to thirty metres).
+    std::pair<float, float> species_heights(u32 species)
+    {
+        float lo = 1e9f, hi = 0.f;
+        for (const shared_str& name : g_data.models[species])
+            if (const Grown* G = grown_model(name); G && G->G.bmax.y > 0.5f)
+            {
+                lo = std::min(lo, G->G.bmax.y * kFitScale[0]);
+                hi = std::max(hi, G->G.bmax.y * 1.15f);
+            }
+        return {lo, hi};
+    }
+    // Whether a species' grown trees reach a stock tree's height in the world (m), a tenth under allowed.
     bool reaches(u32 species, float h)
     {
-        for (const shared_str& name : g_data.models[species])
-            if (const Grown* G = grown_model(name); G && G->G.bmax.y > 0.5f && h >= G->G.bmax.y * kFitScale[0] * 0.9f &&
-                h <= G->G.bmax.y * kFitScale[1] * 1.1f)
-                return true;
-        return false;
+        const auto [lo, hi] = species_heights(species);
+        return hi > 0.f && h >= lo * 0.9f && h <= hi;
+    }
+    // The community the level's habitat trees take ([tree_levels]; -1 none).
+    s32 level_community()
+    {
+        if (!g_pGameLevel)
+            return -1;
+        for (const auto& [name, comm] : g_data.level_comm)
+            if (!xr_stricmp(name.c_str(), g_pGameLevel->name().c_str()))
+                return comm;
+        return -1;
     }
 
-    // The placements' species: the kind's own, else its community's (the Red Forest's for the red stock, else the grass
-    // community under the root, else the class's) by share: of those of the kind's look (a conifer or not) whose grown
-    // trees reach its height, else of its look, else any; a share of them standing dead; at most
+    // The placements' species: a habitat's tree one of its kind's species on the level - up to kinds_per_level_species
+    // of the level's own community (a thick-trunked kind that community's thick-trunked trees) drawn by their shares
+    // without repeats by the kind's hash, of those whose grown trees reach its trees' middle height, else of any (a cap
+    // by draw keeps the community's lesser species standing somewhere on the level, where one by count left every kind
+    // its three commonest) -, by share, whatever its stock look (the stock model gives it its place, size and crown's form
+    // alone), of those whose grown trees reach the stock tree's height, else any; another the kind's own species, else
+    // its community's (the Red Forest's for the red stock, else the grass community under the root, else the class's) by
+    // share: of those of the kind's look (a conifer or not) whose grown trees reach the stock tree's height, else of its
+    // look, else any; a share of them standing dead; at most
     // kinds_per_level_species species a kind on the level (the rest take the kind's most frequent of the same look
     // whose grown trees reach their height, else of the same look).
     void pick_species()
@@ -1212,14 +1282,71 @@ public:
         const s32 pinned = species_pin[0] ? species_by_name(species_pin) : -1;
         if (species_pin[0] && pinned < 0)
             Msg("! [trees] species pin: no species '%s'", species_pin);
+        const s32 lc = level_community();
+        s32 lc_thick = -1;
+        if (lc >= 0)
+        {
+            string128 name;
+            xr_sprintf(name, "%s_thick", g_data.communities[lc].name.c_str());
+            lc_thick = community_by_name(name);
+        }
+        struct Local
+        {
+            const Kind* k;
+            xr_vector<float> tops;
+            xr_vector<s32> set;
+        };
+        std::map<u64, Local> locals;
+        if (lc >= 0)
+            for (const Placement& P : placements)
+                if (P.k->habitat)
+                {
+                    Local& L = locals[P.kind];
+                    L.k = P.k;
+                    L.tops.push_back(P.top);
+                }
+        for (auto& [kind, L] : locals)
+        {
+            std::nth_element(L.tops.begin(), L.tops.begin() + L.tops.size() / 2, L.tops.end());
+            const float mid = L.tops[L.tops.size() / 2];
+            const Community& C = g_data.communities[L.k->thick && lc_thick >= 0 ? lc_thick : lc];
+            u32 h = u32(kind ^ (kind >> 32)) * 2654435761u;
+            for (u32 pass = 0; pass < 2; ++pass)
+                while (L.set.size() < g_data.kinds_per_level_species)
+                {
+                    float w[16]{}, total = 0.f;
+                    u32 last = 0;
+                    for (u32 i = 0; i < C.count; ++i)
+                        if (std::find(L.set.begin(), L.set.end(), s32(C.species[i])) == L.set.end() &&
+                            (pass || reaches(C.species[i], mid)))
+                        {
+                            w[i] = C.share[i];
+                            total += w[i];
+                            last = i;
+                        }
+                    if (total <= 0.f)
+                        break;
+                    h = h * 1664525u + 1013904223u;
+                    float x = hash01(h) * total;
+                    u32 pick = last;
+                    for (u32 i = 0; i < C.count; ++i)
+                        if (w[i] > 0.f && (x -= w[i]) <= 0.f)
+                        {
+                            pick = i;
+                            break;
+                        }
+                    L.set.push_back(s32(C.species[pick]));
+                }
+        }
         for (Placement& P : placements)
         {
             const Kind& k = *P.k;
-            P.species = pinned >= 0 ? pinned : k.species;
+            const bool local = k.habitat && lc >= 0;
+            P.species = pinned >= 0 ? pinned : local ? -1 : k.species;
             if (P.species >= 0)
                 continue;
             const u32 h = pos_hash(P.xf.c);
-            s32 comm = k.community;
+            s32 comm = !local ? k.community : k.thick && lc_thick >= 0 ? lc_thick : lc;
             if (comm < 0 && k.red)
                 comm = g_data.red_comm;
             if (comm < 0)
@@ -1232,14 +1359,16 @@ public:
             if (comm < 0 || !g_data.communities[comm].used)
                 continue;
             const Community& C = g_data.communities[comm];
-            const float height = k.h > 0.5f ? k.h : P.top;
+            const float height = P.top;
+            const xr_vector<s32>* set = local ? &locals[P.kind].set : nullptr;
             for (u32 pass = 0; pass < 3 && P.species < 0; ++pass)
             {
                 float total = 0.f, w[16]{};
                 for (u32 i = 0; i < C.count; ++i)
                 {
                     const Species& S = g_data.species[C.species[i]];
-                    if (pass < 2 && conifer_species(S) != k.conifer)
+                    if (set ? std::find(set->begin(), set->end(), s32(C.species[i])) == set->end()
+                            : pass < 2 && conifer_species(S) != k.conifer)
                         continue;
                     if (pass == 0 && !reaches(C.species[i], height))
                         continue;
@@ -1279,7 +1408,7 @@ public:
                 if (std::any_of(ranked.begin(), ranked.end(), [&P](const auto& r) { return r.second == P.species; }))
                     continue;
                 const bool conifer = conifer_species(g_data.species[P.species]);
-                const float height = P.k->h > 0.5f ? P.k->h : P.top;
+                const float height = P.top;
                 s32 to = -1, look = -1;
                 for (const auto& r : ranked)
                 {
@@ -1301,12 +1430,12 @@ public:
                 P.dead = P.dead || hash01(pos_hash(P.xf.c) ^ 0x5bd1e995u) < g_data.species[P.species].dead;
     }
 
-    // The templates the placements need (a kind and a species: the species' grown tree fitted to the kind), made on the
-    // task pool or read back from the disk cache, packed; the instances on the placements' exact transforms. A kind
-    // whose species has no grown tree stays stock.
+    // The templates the placements need (a kind, a species and a tilt bucket: the species' grown tree fitted to the kind),
+    // made on the task pool or read back from the disk cache, packed; the instances on the placements' exact transforms. A
+    // kind whose species has no grown tree stays stock.
     bool build()
     {
-        using TKey = std::pair<u64, s32>;
+        using TKey = std::tuple<u64, s32, u32>;
         std::map<TKey, u32> tmpl_of;
         struct Job
         {
@@ -1314,8 +1443,9 @@ public:
             u32 species;
             const Kind* k;
             const Grown* model;
-            u32 variant;
-            float scale;
+            u32 variant, bucket;
+            da_shrub::V3 up;
+            float height;
             u32 seed, leaf_cap;
             u64 hash;
             string_path path;
@@ -1326,11 +1456,20 @@ public:
             Hull hull;
         };
         xr_vector<Job> jobs;
+        // A template's tallest placement: one height serves all of them, each keeping its own scale, so the species'
+        // tallest bounds the tallest of them, whatever order the level lists them in.
+        std::map<TKey, float> tallest;
+        for (const Placement& P : placements)
+            if (P.species >= 0)
+            {
+                float& top = tallest[TKey{P.kind, P.species, P.bucket}];
+                top = std::max(top, P.top);
+            }
         for (Placement& P : placements)
         {
             if (P.species < 0)
                 continue;
-            const TKey key{P.kind, P.species};
+            const TKey key{P.kind, P.species, P.bucket};
             auto it = tmpl_of.find(key);
             if (it == tmpl_of.end())
             {
@@ -1338,12 +1477,19 @@ public:
                 j.kind = P.kind;
                 j.species = u32(P.species);
                 j.k = P.k;
-                if (!pick_model(*P.k, P.kind, j.species, P.top, j.model, j.variant, j.scale))
+                j.bucket = P.bucket;
+                j.up = P.up;
+                // (The stock model's height, within the species' in the world: the placement's scale stays its own.)
+                const float top = tallest[key];
+                const float h = P.k->h > 0.5f ? P.k->h : top;
+                const float hi = species_heights(j.species).second;
+                const float want = hi > 0.f && top > hi ? h * hi / top : h;
+                if (!pick_model(*P.k, P.kind ^ (u64(P.bucket) << 40), j.species, want, j.model, j.variant, j.height))
                 {
                     tmpl_of.emplace(key, ~0u);
                     continue;
                 }
-                j.seed = u32(P.kind ^ (P.kind >> 32)) * 2654435761u + u32(P.species) * 7919u;
+                j.seed = u32(P.kind ^ (P.kind >> 32)) * 2654435761u + u32(P.species) * 7919u + P.bucket * 104729u;
                 it = tmpl_of.emplace(key, u32(jobs.size())).first;
                 jobs.push_back(std::move(j));
             }
@@ -1439,22 +1585,41 @@ public:
         }
         for (Job& j : jobs)
         {
-            const u64 parts[] = {g_data.species_hash[j.species], j.model->hash, j.kind, u64(j.variant), u64(std::bit_cast<u32>(j.scale)),
+            const u64 parts[] = {g_data.species_hash[j.species], j.model->hash, j.kind, u64(j.variant), u64(std::bit_cast<u32>(j.height)),
+                u64(std::bit_cast<u32>(j.k->crown_base)) | u64(std::bit_cast<u32>(j.k->span)) << 32, u64(j.bucket),
                 fnv(j.k->trunk.data(), j.k->trunk.size() * sizeof(da_shrub::V3)), u64(j.leaf_cap), u64(kGenVer), u64(sizeof(CacheHeader))};
             j.hash = fnv(parts, sizeof(parts));
             cache_path(j.path, j.kind, g_data.species[j.species].name.c_str(), j.hash);
         }
+        // The fit of a template's grown tree: the kind's crown and trunk line at the template's height, its bucket's vertical.
+        const auto fit_of = [](const Job& j, xr_vector<da_shrub::V3>& line) {
+            const float r = j.k->h > 0.5f ? j.height / j.k->h : 1.f;
+            line.resize(j.k->trunk.size());
+            for (size_t i = 0; i < line.size(); ++i)
+                line[i] = j.k->trunk[i] * r;
+            da_shrub::GrownFit f;
+            f.height = j.height;
+            f.crown_base = j.k->crown_base * r;
+            f.span = j.k->span * r;
+            f.up = j.up;
+            f.trunk = line.data();
+            f.n = u32(line.size());
+            f.crown = j.model->crown;
+            return f;
+        };
         // (Files and arithmetic only: the loading screen keeps being drawn meanwhile.)
-        g_pGamePersistent->LoadInBackground([&jobs] {
-            xr_parallel_for(TaskRange<size_t>(0, jobs.size(), 1), [&jobs](const TaskRange<size_t>& range) {
+        g_pGamePersistent->LoadInBackground([&jobs, &fit_of] {
+            xr_parallel_for(TaskRange<size_t>(0, jobs.size(), 1), [&jobs, &fit_of](const TaskRange<size_t>& range) {
                 for (size_t i = range.begin(); i != range.end(); ++i)
                 {
                     Job& j = jobs[i];
+                    xr_vector<da_shrub::V3> line;
+                    const da_shrub::GrownFit fit = fit_of(j, line);
                     {
                         da_shrub::GrownWood wood;
                         wood.axes = j.model->G.axes;
                         wood.points = j.model->G.points;
-                        da_shrub::fit_grown(wood, j.scale, j.k->trunk.data(), u32(j.k->trunk.size()));
+                        da_shrub::fit_grown(wood, fit);
                         make_hull(wood, j.hull);
                     }
                     if ((j.cached = cache_read(j.path, j.hash, j.meta, j.elems, j.axes, j.aux, j.leaves)))
@@ -1468,7 +1633,7 @@ public:
                     j.aux.clear();
                     da_shrub::Template T;
                     da_shrub::GrownWood W = j.model->G;
-                    da_shrub::fit_grown(W, j.scale, j.k->trunk.data(), u32(j.k->trunk.size()));
+                    da_shrub::fit_grown(W, fit);
                     da_shrub::generate_grown(g_data.species[j.species].arch, W, j.seed, j.leaf_cap, T);
                     pack_tree(T, j.meta, j.elems, j.axes, j.aux, j.seed);
                     j.leaves = u32(T.leaves.size());
@@ -2493,7 +2658,8 @@ public:
     {
         const Latch& L = latch();
         const Species& S = g_data.species[I.species - kShrubSpecies];
-        const bool spray = S.arch.leaf_kind == da_shrub::lkSpray;
+        // (A spray's tiers by its leaflets; a grown tree's branch cards by the cards themselves.)
+        const bool spray = S.arch.leaf_kind == da_shrub::lkSpray && S.arch.leaf_cards <= 0.f;
         const float leaf_m = (spray ? 0.5f * (S.arch.leaf_len[0] + S.arch.leaf_len[1]) : T.leaf_len) * I.scale;
         const float k = leaf_m * L.px_per_m * lod * (leaves ? 1.f : 1.35f);
         d[0] = std::clamp(k / cols.hull_px, 0.5f, std::max(R * 0.05f, 1.f));
@@ -2523,16 +2689,23 @@ public:
     // floats).
     static float floor_of(const Instance& I, float px_m) { return 0.495f * px_m / std::max(I.scale, 1e-3f); }
 
-    // A species' leaf on the screen: a spray's leaflet, a tree's mean leaf (m).
+    // A species' leaf on the screen: a spray's leaflet, a tree's mean leaf - a grown tree's branch card (m).
     float leaf_size(const Instance& I, const Template& T, const Species& S) const
     {
-        return (S.arch.leaf_kind == da_shrub::lkSpray ? 0.5f * (S.arch.leaf_len[0] + S.arch.leaf_len[1]) : T.leaf_len) * I.scale;
+        const bool spray = S.arch.leaf_kind == da_shrub::lkSpray && S.arch.leaf_cards <= 0.f;
+        return (spray ? 0.5f * (S.arch.leaf_len[0] + S.arch.leaf_len[1]) : T.leaf_len) * I.scale;
     }
 
     // The leaf draws of a species: near (hulls; a spray's leaves, a needle sprig's crossed quads), its quads, its far quad
     // (a spray's card, a needle sprig's quad turned to the eye).
     void leaf_draws(const Species& S, u32& near_d, u32& quad_d, u32& far_d) const
     {
+        // (A grown tree's branch cards: one quad each at every tier, the species' card layer.)
+        if (S.arch.leaf_cards > 0.f)
+        {
+            near_d = quad_d = far_d = drLeaf4;
+            return;
+        }
         const auto kind = S.arch.leaf_kind;
         const bool cut = kind != da_shrub::lkSimple || S.lobes > 0.5f;
         near_d = kind == da_shrub::lkNeedles ? drNeedle2 : (kind == da_shrub::lkSpray ? drSpray : drLeaf8);
@@ -2658,7 +2831,7 @@ public:
             const u32 all = T.count[kKindLeaf], n = kept(all, keep), nq = kept(all, qkeep);
             // A spray's leaflets as hulls only over 27 px (six hulls a spray drew 48 vertices), as quads on to ten pixels,
             // its whole spray's quad past them (six quads drew 24 vertices for leaflets of six).
-            const bool spray = S.arch.leaf_kind == da_shrub::lkSpray;
+            const bool spray = S.arch.leaf_kind == da_shrub::lkSpray && S.arch.leaf_cards <= 0.f;
             const float fhs = spray ? smoothstep(0.6f * dt[0] * (1.f - kBand), 0.6f * dt[0], d) : fh;
             // (Through the GPU cut each leaf's tier by its own distance, the clusters' end the tree's; a crown thinned apart
             // for its hulls and its quads keeps the CPU's tiers.)

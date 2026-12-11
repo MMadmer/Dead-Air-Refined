@@ -13,6 +13,7 @@ Written by `tools/trees/make_trees.py` into `configs/dead_air_x64_trees.ltx` (do
 - Parity (the census code on the raw levels): 96 of 96 [shrub_kinds] keys computed; 96 of 96 [shrub_families] rows reproduced exactly; 419 of 419 tree-set keys of the inventory computed; 385 of 385 exported copies: the sidecar part keys equal this code's; the engine's own shrub census in a game log: l01_escape: equal (FLODs, bushes, oversize 2444/1267/28).
 - Height (`h=`): the stock model's height (model space); its grown tree is its species' model of the nearest height scaled to it (0.6-1.4), the trunk fitted to the stock trunk's centre line (`[tree_trunks]`, tools/trees/data/tree_trunks.json).
 - Species of a kind: its main cards (`species=`; a model in two species' cards takes the larger card area): pine `pin_syl`, spruce `pic_abi`, birch `bet_pen` (`bet_pub` where 60 % of its placements stand in the swamp levels), oak `que_rob`, alder `aln_glu`, cherry `t_pru_cer`, walnut `jug_reg`, willow `sal_alb` (tall, 18 m and more) or `sal_fra`, poplar `pop_nig` (a column: span under 0.4 of the height), `pop_tre` (models under 12 m: the aspen groves), `pop_alb` (tall, on wet ground) or `pop_can` (tall rows). The generic broadleaf cards and the bare dead trees take `community=` of the levels most of their placements stand in (LEVEL_COMMUNITY); the engine draws each placement's species from it (the conifer flag picks conifers, the rest broadleaves, at most `kinds_per_level_species` templates of a kind on a level).
+- A kind flagged `habitat` (a generic broadleaf card, a spruce card, a poplar card that is no column, a living card without the species of its own) takes, on a level `[tree_levels]` names, that level's own community instead (ZONES: the species of the real Exclusion Zone place behind the level, by share; `thick` kinds the community's `_thick` list, the shade-tolerant ones of a dense stand): the engine draws up to `kinds_per_level_species` species for the kind by share, without repeats, among those whose models reach the kind's height. Elsewhere it keeps `species=` or `community=`. The Red Forest's red and dead kinds are never `habitat`. `cb=` and `w=` are the kind's crown base and crown width (m, the stock model's card extent): the template nearest that form is chosen and the grown crown fitted to it.
 - Flags: `dead` - no live foliage, the twigs bare and grey, the dead barks (a dead pine grey, without needles); `red` - the Red Forest's stock: its tall red-carded pines (12 m and more) stand `dead, red`, the pines killed in 1986, and keep their dead needles in the species' `c_dead` (rust-red: the ginger forest) where a plain dead pine has none; the young red pines and spruces are the replanted generation, alive; the generic red cards take the `red_forest` community (the birch, aspen and alder regrowth); `conifer` - from a community the kind takes conifers only, the others broadleaves only.
 - Textures: every species on its own layers, tree layers (tools/shrubs/textures/out/tree_layers.json).
 
@@ -29,7 +30,7 @@ Written by `tools/trees/make_trees.py` into `configs/dead_air_x64_trees.ltx` (do
 
 The trees write no `max_leaves`: the generator sizes a tree's leaves by its own crown (the species' LAI over the crown field, on the share `crown_fill` fills). The leaf elements are the texture botany's (`tools/shrubs/textures/tree_leaf_botany.py`: the sizes the layers are drawn at, their squares fitted to them); the barks are photographed tiles graded to their species' photographs (no `bark_tint` or `bark_contrast`: the engine's 1), `bark_scale` the tile scale of the layer on the most wood.
 
-`[tree_kinds]` carries no flags but `dead`, `red`, `conifer` and `sapling`.
+`[tree_kinds]` carries no flags but `dead`, `red`, `conifer`, `sapling`, `habitat` and `thick`, and no keys but `species`, `community`, `h`, `cb` and `w`.
 
 ## Inputs a re-run picks up
 
@@ -97,30 +98,60 @@ The trees write no `max_leaves`: the generator sizes a tree's leaves by its own 
 
 ### Communities
 
-| community | species (share %) | levels whose generic trees take it |
+| community | species (share %) | the trees that take it |
 |---|---|---|
-| pine_forest | pin_syl 86, bet_pen 9, que_rob 2, pop_tre 2, sor_auc 1 | k02_trucks_cemetery, l10_radar |
-| pine_birch | pin_syl 68, bet_pen 18, que_rob 6, pop_tre 4, sor_auc 2, pic_abi 2 | k01_darkscape, l04_darkvalley, l13_generators, new_military |
-| birch_aspen | bet_pen 66, pop_tre 16, pin_syl 8, bet_pub 6, sor_auc 2, sal_fra 2 | l02_garbage, l06_rostok |
-| alder_swamp | aln_glu 80, bet_pub 14, sal_fra 3, fra_exc 3 | k00_marsh, l08_yantar, l08u_brainlab |
-| floodplain | sal_alb 24, sal_fra 18, pop_nig 14, pop_alb 12, pop_tre 10, que_rob 10, fra_pen 6, aln_glu 6 | zaton |
-| oak_mixed | que_rob 38, car_bet 18, pin_syl 12, til_cor 10, ace_pla 8, fra_exc 6, ulm_lae 4, pop_tre 4 | l03_agroprom, l03u_agr_underground |
-| village | ace_neg 25, pru_dom 15, rob_pse 15, bet_pen 6, mal_dom 6, ace_pla 6, pop_alb 5, pop_tre 4, pyr_com 4, t_pru_cer 4, fra_exc 3, ulm_lae 2 | jupiter, l01_escape |
-| orchard | mal_dom 35, pru_dom 25, pyr_com 15, t_pru_cer 12, ace_neg 8, jug_reg 5 | - (for other levels) |
-| red_forest | pin_syl 45, bet_pen 32, pop_tre 13, aln_glu 10 | l10_red_forest |
-| roadside | pop_can 22, pop_nig 14, bet_pen 14, rob_pse 10, ace_neg 10, til_cor 8, ace_pla 7, fra_pen 6, que_rub 5, aes_hip 4, ulm_min 3 | l12_stancia, l12_stancia_2 |
-| town | ace_pla 24, bet_pen 14, til_cor 12, pop_tre 10, aes_hip 8, pop_nig 8, ace_neg 8, pop_alb 5, rob_pse 5, ace_pse 3, fra_exc 3 | jupiter_underground, l05_bar, l09_deadcity, l10_limansk, l11_hospital, l11_pripyat, pripyat |
+| pine_forest | pin_syl 86, bet_pen 9, que_rob 2, pop_tre 2, sor_auc 1 | the generic trees of k02_trucks_cemetery, l10_radar |
+| pine_birch | pin_syl 68, bet_pen 18, que_rob 6, pop_tre 4, sor_auc 2, pic_abi 2 | the generic trees of k01_darkscape, l04_darkvalley, l13_generators, new_military |
+| birch_aspen | bet_pen 66, pop_tre 16, pin_syl 8, bet_pub 6, sor_auc 2, sal_fra 2 | the generic trees of l02_garbage, l06_rostok |
+| alder_swamp | aln_glu 80, bet_pub 14, sal_fra 3, fra_exc 3 | the generic trees of k00_marsh, l08_yantar, l08u_brainlab |
+| floodplain | sal_alb 24, sal_fra 18, pop_nig 14, pop_alb 12, pop_tre 10, que_rob 10, fra_pen 6, aln_glu 6 | the generic trees of zaton |
+| oak_mixed | que_rob 38, car_bet 18, pin_syl 12, til_cor 10, ace_pla 8, fra_exc 6, ulm_lae 4, pop_tre 4 | the generic trees of l03_agroprom, l03u_agr_underground |
+| village | ace_neg 25, pru_dom 15, rob_pse 15, bet_pen 6, mal_dom 6, ace_pla 6, pop_alb 5, pop_tre 4, pyr_com 4, t_pru_cer 4, fra_exc 3, ulm_lae 2 | the generic trees of jupiter, l01_escape |
+| orchard | mal_dom 35, pru_dom 25, pyr_com 15, t_pru_cer 12, ace_neg 8, jug_reg 5 | - |
+| red_forest | pin_syl 45, bet_pen 35, pop_tre 8, aln_glu 4, bet_pub 3, sal_fra 3, que_rob 2 | the habitat trees of l10_red_forest |
+| roadside | pop_can 22, pop_nig 14, bet_pen 14, rob_pse 10, ace_neg 10, til_cor 8, ace_pla 7, fra_pen 6, que_rub 5, aes_hip 4, ulm_min 3 | the generic trees of l12_stancia, l12_stancia_2 |
+| town | ace_pla 24, bet_pen 14, til_cor 12, pop_tre 10, aes_hip 8, pop_nig 8, ace_neg 8, pop_alb 5, rob_pse 5, ace_pse 3, fra_exc 3 | the generic trees of jupiter_underground, l05_bar, l09_deadcity, l10_limansk, l11_hospital, l11_pripyat, pripyat |
 | floodplain_brn | sal_alb_brn 24, sal_fra_brn 18, pop_nig_brn 14, pop_alb_brn 12, pop_tre_brn 10, que_rob_brn 10, fra_pen_brn 6, aln_glu_brn 6 | the burnt trees with foliage whose habitat is floodplain |
 | birch_aspen_brn | bet_pen_brn 66, pop_tre_brn 16, bet_pub_brn 6, sor_auc_brn 2, sal_fra_brn 2 | the burnt trees with foliage whose habitat is birch_aspen |
 | pine_birch_thick | que_rob 6, pop_tre 4 | the generic trees of pine_birch with a thick trunk |
 | birch_aspen_dead | bet_pen_dead 66, pop_tre_dead 16, bet_pub_dead 6, sor_auc_dead 2, sal_fra_dead 2 | the dead trees of birch_aspen |
 | pine_forest_dead | bet_pen_dead 9, que_rob_dead 2, pop_tre_dead 2, sor_auc_dead 1 | the dead trees of pine_forest |
-| red_forest_dead | bet_pen_dead 32, pop_tre_dead 13, aln_glu_dead 10 | the dead trees of red_forest |
+| red_forest_dead | bet_pen_dead 35, pop_tre_dead 8, aln_glu_dead 4, bet_pub_dead 3, sal_fra_dead 3, que_rob_dead 2 | the dead trees of red_forest |
 | alder_swamp_dead | aln_glu_dead 80, bet_pub_dead 14, sal_fra_dead 3, fra_exc_dead 3 | the dead trees of alder_swamp |
 | pine_birch_dead | bet_pen_dead 18, que_rob_dead 6, pop_tre_dead 4, sor_auc_dead 2 | the dead trees of pine_birch |
 | town_thick | pop_tre 10, pop_nig 8, pop_alb 5 | the generic trees of town with a thick trunk |
 | pine_forest_thick | que_rob 2, pop_tre 2 | the generic trees of pine_forest with a thick trunk |
-| red_forest_thick | pop_tre 13, aln_glu 10 | the generic trees of red_forest with a thick trunk |
+| red_forest_thick | pop_tre 8, aln_glu 4, sal_fra 3, que_rob 2 | the generic trees of red_forest with a thick trunk |
+| zone_village | bet_pen 30, pin_syl 18, pop_tre 12, mal_dom 8, aln_glu 6, ace_neg 6, rob_pse 5, que_rob 4, fra_exc 3, pop_nig 3, sal_fra 2, til_cor 1, ulm_lae 1, pyr_com 1 | the habitat trees of k02_trucks_cemetery, l01_escape |
+| zone_village_thick | pop_tre 12, aln_glu 6, que_rob 4, pop_nig 3, sal_fra 2 | the generic trees of zone_village with a thick trunk |
+| zone_garbage | bet_pen 38, pop_tre 12, pin_syl 10, rob_pse 10, mal_dom 8, aln_glu 6, ace_neg 6, que_rob 4, fra_exc 3, pop_nig 3, sal_fra 2, til_cor 1, ulm_lae 1, pyr_com 1 | the habitat trees of l02_garbage |
+| zone_garbage_thick | pop_tre 12, aln_glu 6, que_rob 4, pop_nig 3, sal_fra 2 | the generic trees of zone_garbage with a thick trunk |
+| zone_agroprom | pin_syl 30, que_rob 18, bet_pen 14, car_bet 8, pop_tre 8, til_cor 6, mal_dom 6, ace_pla 5, fra_exc 4, aln_glu 3, ulm_lae 2, sor_auc 2, pyr_com 2 | the habitat trees of l03_agroprom |
+| zone_agroprom_thick | que_rob 18, pop_tre 8, aln_glu 3 | the generic trees of zone_agroprom with a thick trunk |
+| zone_oak_hornbeam | pin_syl 30, que_rob 18, bet_pen 14, car_bet 8, pop_tre 8, til_cor 6, ace_pla 5, fra_exc 4, aln_glu 3, ulm_lae 2, sor_auc 2 | the habitat trees of k01_darkscape, l04_darkvalley |
+| zone_oak_hornbeam_thick | que_rob 18, pop_tre 8, aln_glu 3 | the generic trees of zone_oak_hornbeam with a thick trunk |
+| zone_rostok | pin_syl 45, bet_pen 24, ace_neg 17, pop_nig 14, rob_pse 8, pop_tre 8, ace_pla 6, til_cor 4, sal_alb 4, fra_pen 3, ulm_min 3 | the habitat trees of l05_bar, l06_rostok |
+| zone_rostok_thick | pop_nig 14, pop_tre 8, sal_alb 4 | the generic trees of zone_rostok with a thick trunk |
+| zone_military | pin_syl 55, bet_pen 22, pop_tre 7, que_rob 5, aln_glu 4, rob_pse 3, ace_neg 2, pop_nig 2 | the habitat trees of l07_military, new_military |
+| zone_military_thick | pop_tre 7, que_rob 5, aln_glu 4, pop_nig 2 | the generic trees of zone_military with a thick trunk |
+| zone_yantar | aln_glu 30, pin_syl 20, bet_pub 20, bet_pen 14, sal_fra 6, pop_tre 5, que_rob 3, fra_exc 2 | the habitat trees of l08_yantar |
+| zone_yantar_thick | aln_glu 30, sal_fra 6, pop_tre 5, que_rob 3 | the generic trees of zone_yantar with a thick trunk |
+| zone_pripyat | ace_pla 22, pop_nig 14, rob_pse 12, pin_syl 12, ace_neg 8, bet_pen 8, til_cor 6, aes_hip 4, pop_tre 4, fra_pen 3, que_rob 3, pop_can 2, sor_auc 2 | the habitat trees of l09_deadcity, l11_hospital, l11_pripyat, pripyat |
+| zone_pripyat_thick | pop_nig 14, pop_tre 4, que_rob 3, pop_can 2 | the generic trees of zone_pripyat with a thick trunk |
+| zone_radar | pin_syl 68, bet_pen 16, pop_tre 5, que_rob 4, aln_glu 3, bet_pub 2, pic_abi 2 | the habitat trees of l10_radar |
+| zone_radar_thick | pop_tre 5, que_rob 4, aln_glu 3 | the generic trees of zone_radar with a thick trunk |
+| zone_town | ace_neg 14, ace_pla 14, bet_pen 10, pop_nig 10, rob_pse 10, mal_dom 8, fra_pen 8, pin_syl 8, til_cor 6, aes_hip 4, ulm_lae 3, pop_alb 3, jug_reg 2 | the habitat trees of l10_limansk |
+| zone_town_thick | pop_nig 10, pop_alb 3 | the generic trees of zone_town with a thick trunk |
+| zone_npp | pin_syl 30, pop_nig 14, bet_pen 14, ace_neg 8, rob_pse 8, pop_can 6, ace_pla 6, til_cor 4, sal_alb 4, fra_pen 3, ulm_min 3 | the habitat trees of l12_stancia, l12_stancia_2 |
+| zone_npp_thick | pop_nig 14, pop_can 6, sal_alb 4 | the generic trees of zone_npp with a thick trunk |
+| zone_pine | pin_syl 62, bet_pen 18, pop_tre 6, que_rob 4, aln_glu 4, bet_pub 3, sor_auc 2, pic_abi 1 | the habitat trees of l13_generators |
+| zone_pine_thick | pop_tre 6, que_rob 4, aln_glu 4 | the generic trees of zone_pine with a thick trunk |
+| zone_marsh | aln_glu 55, bet_pub 15, bet_pen 12, sal_fra 5, pop_tre 5, pin_syl 5, fra_exc 3 | the habitat trees of k00_marsh |
+| zone_marsh_thick | aln_glu 55, sal_fra 5, pop_tre 5 | the generic trees of zone_marsh with a thick trunk |
+| zone_jupiter | pin_syl 15, pop_nig 14, sal_alb 13, aln_glu 12, bet_pen 7, sal_fra 5, ace_neg 4, rob_pse 4, pop_alb 4, pop_can 3, ace_pla 3, bet_pub 3, til_cor 2, pop_tre 2, que_rob 2, fra_exc 2 | the habitat trees of jupiter |
+| zone_jupiter_thick | pop_nig 14, sal_alb 13, aln_glu 12, sal_fra 5, pop_alb 4, pop_can 3, pop_tre 2, que_rob 2 | the generic trees of zone_jupiter with a thick trunk |
+| zone_zaton | aln_glu 24, sal_alb 18, pop_nig 14, sal_fra 10, pop_alb 8, pin_syl 8, bet_pub 6, pop_tre 4, que_rob 4, ulm_lae 4, fra_exc 4, ace_neg 4 | the habitat trees of zaton |
+| zone_zaton_thick | aln_glu 24, sal_alb 18, pop_nig 14, sal_fra 10, pop_alb 8, pop_tre 4, que_rob 4 | the generic trees of zone_zaton with a thick trunk |
 
 ### Burnt variants
 
@@ -145,13 +176,13 @@ The trees write no `max_leaves`: the generator sizes a tree's leaves by its own 
 |---|---|---|---|---|
 | aln_glu_dead | aln_glu | 3-8 | 10 | 27 |
 | bet_pen_dead | bet_pen | 3-6 | 29 | 947 |
-| bet_pub_dead | bet_pub | 3-6 | 16 | 390 |
+| bet_pub_dead | bet_pub | 3-6 | 19 | 393 |
 | fra_exc_dead | fra_exc | 3-6 | 7 | 24 |
 | pic_abi_dead | pic_abi | 3-8 | 14 | 517 |
 | pin_syl_dead | pin_syl | 3.5-8 | 18 | 2305 |
 | pop_tre_dead | pop_tre | 3-6 | 27 | 611 |
-| que_rob_dead | que_rob | 4-10 | 15 | 242 |
-| sal_fra_dead | sal_fra | 4-10 | 16 | 390 |
+| que_rob_dead | que_rob | 4-10 | 18 | 245 |
+| sal_fra_dead | sal_fra | 4-10 | 19 | 393 |
 | sor_auc_dead | sor_auc | 3-6 | 24 | 608 |
 
 ### Leaf elements and barks

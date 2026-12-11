@@ -173,9 +173,10 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	}
 	// The texture's square: the element's length and width by the species' fit (the square holds the petiole and a
 	// margin round the leaf the element leaves out), starting that far behind the element's base. A far spray's
-	// billboard is its card.
+	// billboard is its card; a grown tree's branch card is its card at every tier (da_trees.cpp leaf_draws).
 	const float4 T8 = shrub_prof(sp, 8);
-	const bool sprayish = kind == SHRUB_LEAF_SPRAY;
+	const bool cards = shrub_prof(sp, 19).z > 0.0f;
+	const bool sprayish = kind == SHRUB_LEAF_SPRAY || cards;
 	const bool card = sprayish && !spray3 && T8.z >= 0.0f;
 	const float3 fit = shrub_prof(sp, card ? 12u : 11u).xyz;
 	lbase -= dir * (fit.z * Ll);
@@ -191,7 +192,7 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 #endif
 	// A two-ranked spray (flat sprays) keeps its own plane.
 	const bool flat_spray = abs(shrub_prof(sp, 7).z - 3.14159265f) < 0.3f;
-	const bool round_kind = kind == SHRUB_LEAF_NEEDLES || (sprayish && !spray3 && !flat_spray);
+	const bool round_kind = kind == SHRUB_LEAF_NEEDLES || (sprayish && !spray3 && (cards || !flat_spray));
 	// A spray's billboard is lit by its leaves' own facing (their upper or under side, as the near leaves show it); a
 	// needle brush looks the same from every side and keeps the billboard's.
 	float3 nrm_lit = sprayish ? nrm : float3(0.0f, 0.0f, 0.0f);
@@ -233,6 +234,10 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	// The texture: the species' leaf a or b (a far spray's billboard its card), mirrored by the leaf's own hash.
 	const float layer = card ? T8.z : shrub_leaf_layer(sp, hash);
 	const float mirror = frac(hash * 11.3f) < 0.5f ? -1.0f : 1.0f;
+	// (Its bite: 0..15 by its hash, the pixel shader bites the margin of the low few; never a branch card's, whose
+	// margin is its leaves.)
+	const uint flags = (uint(shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash) + 0.5f) & (cards ? 15u : 255u))
+		| (cards ? 240u : 0u);
 #ifndef SHRUB_SHADOW
 	// Small and edge-on, a leaf turns a little toward the camera (it never thins below the floor).
 	const float view_z = max(dot(lbase - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f);
@@ -283,7 +288,7 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
 	{
 		O.hpos = mul(m_WVP, float4(q[ci], 1.0f));
-		O.tex = float4(uv[ci], layer, shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash));
+		O.tex = float4(uv[ci], layer, flags);
 		Ov[ci] = O;
 	}
 #else
@@ -342,9 +347,7 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	// across the bush is the crown's (the production foliage's bent normals; its share by the depth, the pixel shader's).
 	O.a = uint4(shrub_oct_pack(normalize(mul((float3x3)m_WV, n))), shrub_oct_pack(normalize(mul((float3x3)m_WV, t) * mirror)),
 		shrub_oct_pack(normalize(mul((float3x3)m_WV, shrub_world_nrm(I, crown_t)))), alb_h);
-	// (Its bite: 0..15 by its hash, the pixel shader bites the margin of the low few.) A card's or a sprig's twig: the
-	// young twig colour in the crown's light.
-	const uint flags = uint(shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash) + 0.5f);
+	// A card's or a sprig's twig: the young twig colour in the crown's light.
 	O.b = uint4(und_t, (shrub_leaf_u8x4(shrub_to_albedo(shrub_seas(sp, 10).rgb * cl.yzw * far_k), 0.0f) & 0xFFFFFFu) | (uint(layer + 0.5f) << 24),
 		f32tof16(px_w) | (f32tof16(gloss) << 16), flags | (f32tof16(fold) << 16));
 	for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)

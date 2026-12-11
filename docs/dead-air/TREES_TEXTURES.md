@@ -14,17 +14,20 @@ layers, the master sets, `layers.json`, `sources.json`), `leaf_review.py` (the r
 *Bark*; `tools/shrubs/textures/build_arrays.py` (the arrays, the hulls, `texture_stats.json`, `out/leaf_layers.json`
 and `out/tree_layers.json`).
 
-    python -I tools/trees/textures/leaf_layers.py <work>/textures/leaf [--only a,b]   the leaf layers and master sets
+    python -I tools/trees/textures/leaf_layers.py <work>/textures/leaf [--only a,b] [--force]
+                                                              the leaf layers and master sets (the species side by
+                                                              side; one whose code, table, colour and sources are
+                                                              unchanged is kept: <work>/textures/leaf/cache)
     python -I tools/trees/textures/leaf_review.py <work>/textures/leaf [--only a,b]   the review sheets (Blender)
     python tools/shrubs/textures/build_arrays.py              the arrays, hulls, stats, the bindings (a layer's BC7
                                                               slice is cached under its PNG's hash: only changed
-                                                              layers are encoded; about 3 min from an empty cache)
+                                                              layers are encoded, on every core)
 
 ## Leaves
 
 Every element is one object of a photograph - a leaf, a leaflet, a needle or a needle pair - cut from its ground,
 turned along its midrib and stretched over the square: the petiole's end at v 0.016, the tip at 0.984, the breadth
-over u 0.03..0.97 (`grove_convert.py` measures a grown tree's leaves the same way, so every layer's square is the
+over u 0.03..0.97 (the tree converter measures a grown tree's leaves the same way, so every layer's square is the
 leaf it is drawn on: `leaf_fit` 1/0.968, 1/0.94, 0.016/0.968 for every species). A species has two to four leaves of
 its own, drawn one by each leaf's hash among its layers a..b (`shrub_leaf_layer`): the layers its grown trees' leaves
 are - a compound or palmate species' leaflets one by one, or its whole leaves where the twig the modeller grew carries
@@ -69,7 +72,7 @@ the shoot and foreshortened by where round the shoot it stands, the ones behind 
 the near tier crosses two such quads about the shoot, the far tiers turn one to the eye, the clusters draw it as a
 brush (`SHRUB_LEAF_NEEDLES`). Scots pine: two tufts of The Grove's own pine needles (pairs, 4-7 cm); Norway spruce:
 two tufts of The Grove's Pacific silver fir needles on a spruce shoot. A grown conifer's file holds its tufts
-(`grove_convert.py --tufts`). The bloom shaders draw catkins, cones and fruit procedurally: they need no texture.
+(the tree converter's `-tufts`). The bloom shaders draw catkins, cones and fruit procedurally: they need no texture.
 
 ## Bark
 

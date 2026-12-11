@@ -27,9 +27,16 @@
    "seed": 71,
    "params": {
     "simulation_flushes": 3,
-    "drop_shaded": 0.158,
-    "twig_longevity": 6,
-    "twig_density": 0.9
+    "drop_shaded": 0.095,
+    "twig_longevity": 9,
+    "twig_density": 0.9,
+    "surround_enabled": false,
+    "shade_area": 4.0,
+    "favor_bright": 0.4,
+    "turn_up": 0.289,
+    "add_angle": 1.35,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.15
    }
   },
   {
@@ -41,7 +48,8 @@
     "simulation_flushes": 4,
     "drop_shaded": 0.158,
     "twig_longevity": 6,
-    "twig_density": 0.9
+    "twig_density": 0.9,
+    "surround_enabled": false
    },
    "leaf_keep": 0.741
   },
@@ -54,7 +62,8 @@
     "simulation_flushes": 4,
     "drop_shaded": 0.158,
     "twig_longevity": 6,
-    "twig_density": 0.9
+    "twig_density": 0.9,
+    "surround_enabled": false
    },
    "leaf_keep": 0.718
   }

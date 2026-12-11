@@ -20,7 +20,18 @@
    "height": 7,
    "max_years": 80,
    "seed": 1,
-   "params": {}
+   "params": {
+    "surround_enabled": false,
+    "twig_density": 0.6,
+    "drop_shaded": 0.24,
+    "twig_longevity": 6,
+    "shade_area": 4.0,
+    "favor_bright": 0.3,
+    "turn_up": 0.081,
+    "add_angle": 1.134,
+    "turn_to_horizon": 0.4,
+    "favor_end": 0.15
+   }
   },
   {
    "name": "jug_reg_m1",
@@ -30,12 +41,17 @@
    "params": {
     "simulation_scale": 1.0,
     "grow_nodes": 3,
-    "twig_density": 0.4,
+    "twig_density": 0.6,
     "twig_longevity": 2,
-    "add_angle": 1.0,
-    "drop_shaded": 0.2
+    "add_angle": 1.15,
+    "drop_shaded": 0.2,
+    "surround_enabled": false,
+    "turn_up": 0.182,
+    "turn_to_horizon": 0.25,
+    "favor_end": 0.3
    },
-   "leaf_scale": 1.3
+   "leaf_scale": 1.3,
+   "crown_base": 0.25
   },
   {
    "name": "jug_reg_t1",
@@ -50,10 +66,12 @@
     "drop_shaded": 0.3,
     "turn_random": 0.05,
     "add_angle": 1.0,
-    "turn_up": 0.2
+    "turn_up": 0.2,
+    "surround_enabled": false
    },
-   "leaf_keep": 0.569
+   "leaf_keep": 0.569,
+   "crown_base": 0.25
   }
  ],
- "crown_base": 0.3
+ "crown_base": 0.25
 }

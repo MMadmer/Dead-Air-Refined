@@ -1,6 +1,6 @@
 {
  "note": "tools/shrubs/textures/build_arrays.py: the trees' layers in textures/da/shrub_leaf_d|n and shrub_bark_d|n (appended after the shrubs' layers); leaf_fit, card_fit and leaf_hull as make_shrubs.py writes them; bark tiles are 6 cm x the type's scale (bark_scale)",
- "leaf_layers": 206,
+ "leaf_layers": 208,
  "bark_layers": 61,
  "tree_leaf_first": 94,
  "tree_bark_first": 19,
@@ -8,7 +8,7 @@
   "pin_syl": {
    "leaf_a": 94,
    "leaf_b": 95,
-   "card": -1,
+   "card": 96,
    "leaflet": -1,
    "needles": 94,
    "bark": 19,
@@ -33,23 +33,26 @@
     0.2281
    ],
    "card_fit": [
-    1.0,
-    1.0,
-    0.0
+    1.0331,
+    1.0638,
+    0.0165
    ],
-   "card_cover": 0.0,
+   "card_cover": 0.3796,
    "element": {
     "length": 0.1338,
     "width": 0.1085
    },
-   "card_element": {}
+   "card_element": {
+    "length": 0.5009,
+    "width": 0.4745
+   }
   },
   "pic_abi": {
-   "leaf_a": 96,
-   "leaf_b": 97,
-   "card": -1,
+   "leaf_a": 97,
+   "leaf_b": 98,
+   "card": 99,
    "leaflet": -1,
-   "needles": 96,
+   "needles": 97,
    "bark": 21,
    "bark_upper": 21,
    "bark_scale": 4.1667,
@@ -69,24 +72,27 @@
     1.0331,
     1.0638,
     0.0165,
-    0.2364
+    0.2361
    ],
    "card_fit": [
-    1.0,
-    1.0,
-    0.0
+    1.0331,
+    1.0638,
+    0.0165
    ],
-   "card_cover": 0.0,
+   "card_cover": 0.2824,
    "element": {
     "length": 0.1001,
     "width": 0.0507
    },
-   "card_element": {}
+   "card_element": {
+    "length": 0.501,
+    "width": 0.4746
+   }
   },
   "bet_pen": {
-   "leaf_a": 98,
-   "leaf_b": 100,
-   "card": 101,
+   "leaf_a": 100,
+   "leaf_b": 102,
+   "card": 103,
    "leaflet": -1,
    "needles": -1,
    "bark": 23,
@@ -115,20 +121,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4207,
+   "card_cover": 0.4945,
    "element": {
     "length": 0.0708,
     "width": 0.0378
    },
    "card_element": {
-    "length": 0.1093,
-    "width": 0.1035
+    "length": 0.4534,
+    "width": 0.4295
    }
   },
   "bet_pub": {
-   "leaf_a": 102,
-   "leaf_b": 104,
-   "card": 105,
+   "leaf_a": 104,
+   "leaf_b": 106,
+   "card": 107,
    "leaflet": -1,
    "needles": -1,
    "bark": 24,
@@ -157,20 +163,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.357,
+   "card_cover": 0.4392,
    "element": {
     "length": 0.0835,
     "width": 0.0431
    },
    "card_element": {
-    "length": 0.096,
-    "width": 0.0909
+    "length": 0.451,
+    "width": 0.4273
    }
   },
   "pop_tre": {
-   "leaf_a": 106,
-   "leaf_b": 109,
-   "card": 110,
+   "leaf_a": 108,
+   "leaf_b": 111,
+   "card": 112,
    "leaflet": -1,
    "needles": -1,
    "bark": 29,
@@ -199,20 +205,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2129,
+   "card_cover": 0.454,
    "element": {
     "length": 0.1127,
     "width": 0.0638
    },
    "card_element": {
-    "length": 0.13,
-    "width": 0.1232
+    "length": 0.5116,
+    "width": 0.4847
    }
   },
   "que_rob": {
-   "leaf_a": 111,
-   "leaf_b": 114,
-   "card": 115,
+   "leaf_a": 113,
+   "leaf_b": 116,
+   "card": 117,
    "leaflet": -1,
    "needles": -1,
    "bark": 31,
@@ -241,20 +247,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2533,
+   "card_cover": 0.4554,
    "element": {
     "length": 0.1298,
     "width": 0.0684
    },
    "card_element": {
-    "length": 0.1821,
-    "width": 0.1725
+    "length": 0.5321,
+    "width": 0.5041
    }
   },
   "car_bet": {
-   "leaf_a": 116,
-   "leaf_b": 119,
-   "card": 120,
+   "leaf_a": 118,
+   "leaf_b": 121,
+   "card": 122,
    "leaflet": -1,
    "needles": -1,
    "bark": 39,
@@ -283,20 +289,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.3108,
+   "card_cover": 0.4852,
    "element": {
     "length": 0.0927,
     "width": 0.0499
    },
    "card_element": {
-    "length": 0.1582,
-    "width": 0.1499
+    "length": 0.4851,
+    "width": 0.4596
    }
   },
   "ace_pla": {
-   "leaf_a": 121,
-   "leaf_b": 123,
-   "card": 124,
+   "leaf_a": 123,
+   "leaf_b": 125,
+   "card": 126,
    "leaflet": -1,
    "needles": -1,
    "bark": 33,
@@ -325,20 +331,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.336,
+   "card_cover": 0.5247,
    "element": {
     "length": 0.1287,
     "width": 0.1433
    },
    "card_element": {
-    "length": 0.2051,
-    "width": 0.1943
+    "length": 0.5408,
+    "width": 0.5123
    }
   },
   "til_cor": {
-   "leaf_a": 125,
-   "leaf_b": 127,
-   "card": 128,
+   "leaf_a": 127,
+   "leaf_b": 129,
+   "card": 130,
    "leaflet": -1,
    "needles": -1,
    "bark": 35,
@@ -367,20 +373,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2263,
+   "card_cover": 0.5034,
    "element": {
     "length": 0.0854,
     "width": 0.0625
    },
    "card_element": {
-    "length": 0.156,
-    "width": 0.1478
+    "length": 0.5003,
+    "width": 0.474
    }
   },
   "fra_exc": {
-   "leaf_a": 129,
-   "leaf_b": 130,
-   "card": 131,
+   "leaf_a": 131,
+   "leaf_b": 132,
+   "card": 133,
    "leaflet": -1,
    "needles": -1,
    "bark": 36,
@@ -409,20 +415,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.0958,
+   "card_cover": 0.3112,
    "element": {
     "length": 0.3215,
     "width": 0.1514
    },
    "card_element": {
-    "length": 0.3215,
-    "width": 0.3046
+    "length": 0.6837,
+    "width": 0.6477
    }
   },
   "ulm_lae": {
-   "leaf_a": 132,
-   "leaf_b": 134,
-   "card": 135,
+   "leaf_a": 134,
+   "leaf_b": 136,
+   "card": 137,
    "leaflet": -1,
    "needles": -1,
    "bark": 40,
@@ -451,20 +457,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.3813,
+   "card_cover": 0.5082,
    "element": {
     "length": 0.0977,
     "width": 0.0546
    },
    "card_element": {
-    "length": 0.195,
-    "width": 0.1847
+    "length": 0.5025,
+    "width": 0.4761
    }
   },
   "ulm_min": {
-   "leaf_a": 136,
-   "leaf_b": 138,
-   "card": 139,
+   "leaf_a": 138,
+   "leaf_b": 140,
+   "card": 141,
    "leaflet": -1,
    "needles": -1,
    "bark": 41,
@@ -493,20 +499,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.3968,
+   "card_cover": 0.4707,
    "element": {
     "length": 0.0831,
     "width": 0.0462
    },
    "card_element": {
-    "length": 0.111,
-    "width": 0.1052
+    "length": 0.4592,
+    "width": 0.435
    }
   },
   "sor_auc": {
-   "leaf_a": 140,
-   "leaf_b": 141,
-   "card": 142,
+   "leaf_a": 142,
+   "leaf_b": 143,
+   "card": 144,
    "leaflet": -1,
    "needles": -1,
    "bark": 43,
@@ -535,20 +541,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.198,
+   "card_cover": 0.4459,
    "element": {
     "length": 0.1923,
     "width": 0.0834
    },
    "card_element": {
-    "length": 0.1923,
-    "width": 0.1822
+    "length": 0.5657,
+    "width": 0.5359
    }
   },
   "aln_glu": {
-   "leaf_a": 143,
-   "leaf_b": 146,
-   "card": 147,
+   "leaf_a": 145,
+   "leaf_b": 148,
+   "card": 149,
    "leaflet": -1,
    "needles": -1,
    "bark": 45,
@@ -577,20 +583,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.3827,
+   "card_cover": 0.4895,
    "element": {
     "length": 0.1048,
     "width": 0.0846
    },
    "card_element": {
-    "length": 0.1662,
-    "width": 0.1575
+    "length": 0.5259,
+    "width": 0.4982
    }
   },
   "sal_alb": {
-   "leaf_a": 148,
-   "leaf_b": 150,
-   "card": 151,
+   "leaf_a": 150,
+   "leaf_b": 152,
+   "card": 153,
    "leaflet": -1,
    "needles": -1,
    "bark": 46,
@@ -619,20 +625,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.3075,
+   "card_cover": 0.4238,
    "element": {
     "length": 0.1218,
     "width": 0.0307
    },
    "card_element": {
-    "length": 0.1428,
-    "width": 0.1353
+    "length": 0.4593,
+    "width": 0.4351
    }
   },
   "sal_fra": {
-   "leaf_a": 152,
-   "leaf_b": 153,
-   "card": 154,
+   "leaf_a": 154,
+   "leaf_b": 155,
+   "card": 156,
    "leaflet": -1,
    "needles": -1,
    "bark": 47,
@@ -661,20 +667,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2915,
+   "card_cover": 0.4712,
    "element": {
     "length": 0.1284,
     "width": 0.0352
    },
    "card_element": {
-    "length": 0.1957,
-    "width": 0.1854
+    "length": 0.497,
+    "width": 0.4708
    }
   },
   "pop_nig": {
-   "leaf_a": 155,
-   "leaf_b": 158,
-   "card": 159,
+   "leaf_a": 157,
+   "leaf_b": 160,
+   "card": 161,
    "leaflet": -1,
    "needles": -1,
    "bark": 27,
@@ -703,20 +709,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2782,
+   "card_cover": 0.4745,
    "element": {
     "length": 0.1428,
     "width": 0.0745
    },
    "card_element": {
-    "length": 0.1582,
-    "width": 0.1499
+    "length": 0.5238,
+    "width": 0.4962
    }
   },
   "pop_alb": {
-   "leaf_a": 160,
-   "leaf_b": 163,
-   "card": 164,
+   "leaf_a": 162,
+   "leaf_b": 165,
+   "card": 166,
    "leaflet": -1,
    "needles": -1,
    "bark": 30,
@@ -745,20 +751,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2486,
+   "card_cover": 0.5178,
    "element": {
     "length": 0.1582,
     "width": 0.0914
    },
    "card_element": {
-    "length": 0.2208,
-    "width": 0.2092
+    "length": 0.5439,
+    "width": 0.5153
    }
   },
   "pop_can": {
-   "leaf_a": 165,
-   "leaf_b": 166,
-   "card": 167,
+   "leaf_a": 167,
+   "leaf_b": 168,
+   "card": 169,
    "leaflet": -1,
    "needles": -1,
    "bark": 28,
@@ -787,20 +793,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.3845,
+   "card_cover": 0.5231,
    "element": {
     "length": 0.1429,
     "width": 0.1191
    },
    "card_element": {
-    "length": 0.1545,
-    "width": 0.1464
+    "length": 0.5593,
+    "width": 0.5299
    }
   },
   "rob_pse": {
-   "leaf_a": 168,
-   "leaf_b": 169,
-   "card": 170,
+   "leaf_a": 170,
+   "leaf_b": 171,
+   "card": 172,
    "leaflet": -1,
    "needles": -1,
    "bark": 51,
@@ -829,20 +835,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.1126,
+   "card_cover": 0.4024,
    "element": {
     "length": 0.2397,
     "width": 0.0774
    },
    "card_element": {
-    "length": 0.2397,
-    "width": 0.2271
+    "length": 0.5241,
+    "width": 0.4965
    }
   },
   "ace_neg": {
-   "leaf_a": 171,
-   "leaf_b": 173,
-   "card": 174,
+   "leaf_a": 173,
+   "leaf_b": 175,
+   "card": 176,
    "leaflet": -1,
    "needles": -1,
    "bark": 52,
@@ -871,20 +877,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.117,
+   "card_cover": 0.3256,
    "element": {
     "length": 0.1102,
     "width": 0.0437
    },
    "card_element": {
-    "length": 0.2573,
-    "width": 0.2438
+    "length": 0.5719,
+    "width": 0.5418
    }
   },
   "ace_pse": {
-   "leaf_a": 175,
-   "leaf_b": 177,
-   "card": 178,
+   "leaf_a": 177,
+   "leaf_b": 179,
+   "card": 180,
    "leaflet": -1,
    "needles": -1,
    "bark": 34,
@@ -913,20 +919,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2366,
+   "card_cover": 0.4937,
    "element": {
     "length": 0.1711,
     "width": 0.138
    },
    "card_element": {
-    "length": 0.3145,
-    "width": 0.2979
+    "length": 0.6029,
+    "width": 0.5712
    }
   },
   "aes_hip": {
-   "leaf_a": 179,
-   "leaf_b": 180,
-   "card": 181,
+   "leaf_a": 181,
+   "leaf_b": 182,
+   "card": 183,
    "leaflet": -1,
    "needles": -1,
    "bark": 48,
@@ -955,20 +961,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2501,
+   "card_cover": 0.4637,
    "element": {
     "length": 0.1842,
     "width": 0.0896
    },
    "card_element": {
-    "length": 0.2942,
-    "width": 0.2787
+    "length": 0.7581,
+    "width": 0.7182
    }
   },
   "que_rub": {
-   "leaf_a": 182,
-   "leaf_b": 184,
-   "card": 185,
+   "leaf_a": 184,
+   "leaf_b": 186,
+   "card": 187,
    "leaflet": -1,
    "needles": -1,
    "bark": 32,
@@ -997,20 +1003,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2765,
+   "card_cover": 0.4728,
    "element": {
     "length": 0.2462,
     "width": 0.1512
    },
    "card_element": {
-    "length": 0.28,
-    "width": 0.2653
+    "length": 0.5971,
+    "width": 0.5657
    }
   },
   "fra_pen": {
-   "leaf_a": 186,
-   "leaf_b": 187,
-   "card": 188,
+   "leaf_a": 188,
+   "leaf_b": 189,
+   "card": 190,
    "leaflet": -1,
    "needles": -1,
    "bark": 37,
@@ -1039,20 +1045,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.1101,
+   "card_cover": 0.3701,
    "element": {
     "length": 0.2948,
     "width": 0.1765
    },
    "card_element": {
-    "length": 0.282,
-    "width": 0.2672
+    "length": 0.5904,
+    "width": 0.5593
    }
   },
   "mal_dom": {
-   "leaf_a": 189,
-   "leaf_b": 192,
-   "card": 193,
+   "leaf_a": 191,
+   "leaf_b": 194,
+   "card": 195,
    "leaflet": -1,
    "needles": -1,
    "bark": 53,
@@ -1081,20 +1087,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.3502,
+   "card_cover": 0.465,
    "element": {
     "length": 0.1002,
     "width": 0.0444
    },
    "card_element": {
-    "length": 0.1223,
-    "width": 0.1159
+    "length": 0.4944,
+    "width": 0.4684
    }
   },
   "pyr_com": {
-   "leaf_a": 194,
-   "leaf_b": 196,
-   "card": 197,
+   "leaf_a": 196,
+   "leaf_b": 198,
+   "card": 199,
    "leaflet": -1,
    "needles": -1,
    "bark": 54,
@@ -1123,14 +1129,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.2015,
+   "card_cover": 0.4739,
    "element": {
     "length": 0.0914,
     "width": 0.0425
    },
    "card_element": {
-    "length": 0.1531,
-    "width": 0.145
+    "length": 0.4915,
+    "width": 0.4656
    }
   },
   "t_pru_cer": {
@@ -1164,6 +1170,7 @@
     0.9587,
     0.0064
    ],
+   "card_cover": 0.2439,
    "element": {
     "length": 0.055,
     "width": 0.0325
@@ -1174,9 +1181,9 @@
    }
   },
   "pru_dom": {
-   "leaf_a": 198,
-   "leaf_b": 200,
-   "card": 201,
+   "leaf_a": 200,
+   "leaf_b": 202,
+   "card": 203,
    "leaflet": -1,
    "needles": -1,
    "bark": 55,
@@ -1205,20 +1212,20 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.3201,
+   "card_cover": 0.4648,
    "element": {
     "length": 0.0908,
     "width": 0.0358
    },
    "card_element": {
-    "length": 0.1306,
-    "width": 0.1237
+    "length": 0.4676,
+    "width": 0.443
    }
   },
   "jug_reg": {
-   "leaf_a": 202,
-   "leaf_b": 204,
-   "card": 205,
+   "leaf_a": 204,
+   "leaf_b": 206,
+   "card": 207,
    "leaflet": -1,
    "needles": -1,
    "bark": 56,
@@ -1247,14 +1254,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.1413,
+   "card_cover": 0.4321,
    "element": {
     "length": 0.1413,
     "width": 0.062
    },
    "card_element": {
-    "length": 0.3864,
-    "width": 0.3661
+    "length": 0.7458,
+    "width": 0.7065
    }
   }
  },
@@ -1631,8 +1638,24 @@
     0.9527
    ]
   },
-  "pic_abi_a": {
+  "pin_syl_card": {
    "index": 96,
+   "kind": "card",
+   "box_mm": [
+    517.5,
+    504.8
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
+  "pic_abi_a": {
+   "index": 97,
    "kind": "needles",
    "box_mm": [
     103.4,
@@ -1648,7 +1671,7 @@
    ]
   },
   "pic_abi_b": {
-   "index": 97,
+   "index": 98,
    "kind": "needles",
    "box_mm": [
     93.5,
@@ -1663,8 +1686,24 @@
     1.0
    ]
   },
+  "pic_abi_card": {
+   "index": 99,
+   "kind": "card",
+   "box_mm": [
+    517.5,
+    504.9
+   ],
+   "hull": [
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
+   ]
+  },
   "bet_pen_a": {
-   "index": 98,
+   "index": 100,
    "kind": "simple",
    "box_mm": [
     73.1,
@@ -1680,7 +1719,7 @@
    ]
   },
   "bet_pen_b": {
-   "index": 99,
+   "index": 101,
    "kind": "simple",
    "box_mm": [
     65.0,
@@ -1696,7 +1735,7 @@
    ]
   },
   "bet_pen_c": {
-   "index": 100,
+   "index": 102,
    "kind": "simple",
    "box_mm": [
     93.1,
@@ -1712,23 +1751,23 @@
    ]
   },
   "bet_pen_card": {
-   "index": 101,
+   "index": 103,
    "kind": "card",
    "box_mm": [
-    112.9,
-    110.1
+    468.3,
+    456.9
    ],
    "hull": [
-    0.5581,
-    0.0625,
-    0.5655,
-    0.125,
-    0.9044,
-    0.9986
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "bet_pub_a": {
-   "index": 102,
+   "index": 104,
    "kind": "simple",
    "box_mm": [
     86.3,
@@ -1744,7 +1783,7 @@
    ]
   },
   "bet_pub_b": {
-   "index": 103,
+   "index": 105,
    "kind": "simple",
    "box_mm": [
     66.3,
@@ -1760,7 +1799,7 @@
    ]
   },
   "bet_pub_c": {
-   "index": 104,
+   "index": 106,
    "kind": "simple",
    "box_mm": [
     53.0,
@@ -1776,23 +1815,23 @@
    ]
   },
   "bet_pub_card": {
-   "index": 105,
+   "index": 107,
    "kind": "card",
    "box_mm": [
-    99.2,
-    96.8
+    465.9,
+    454.6
    ],
    "hull": [
-    0.2674,
-    0.0625,
-    0.9119,
-    0.875,
-    0.7812,
-    0.1172
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "pop_tre_a": {
-   "index": 106,
+   "index": 108,
    "kind": "simple",
    "box_mm": [
     116.4,
@@ -1808,7 +1847,7 @@
    ]
   },
   "pop_tre_b": {
-   "index": 107,
+   "index": 109,
    "kind": "simple",
    "box_mm": [
     118.6,
@@ -1824,7 +1863,7 @@
    ]
   },
   "pop_tre_c": {
-   "index": 108,
+   "index": 110,
    "kind": "simple",
    "box_mm": [
     65.1,
@@ -1840,7 +1879,7 @@
    ]
   },
   "pop_tre_d": {
-   "index": 109,
+   "index": 111,
    "kind": "simple",
    "box_mm": [
     97.8,
@@ -1856,23 +1895,23 @@
    ]
   },
   "pop_tre_card": {
-   "index": 110,
+   "index": 112,
    "kind": "card",
    "box_mm": [
-    134.3,
-    131.1
+    528.5,
+    515.6
    ],
    "hull": [
-    0.9773,
-    0.625,
-    0.9304,
-    0.6875,
-    0.0,
-    0.0
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "que_rob_a": {
-   "index": 111,
+   "index": 113,
    "kind": "simple",
    "box_mm": [
     134.1,
@@ -1888,7 +1927,7 @@
    ]
   },
   "que_rob_b": {
-   "index": 112,
+   "index": 114,
    "kind": "simple",
    "box_mm": [
     123.0,
@@ -1904,7 +1943,7 @@
    ]
   },
   "que_rob_c": {
-   "index": 113,
+   "index": 115,
    "kind": "simple",
    "box_mm": [
     78.0,
@@ -1920,7 +1959,7 @@
    ]
   },
   "que_rob_d": {
-   "index": 114,
+   "index": 116,
    "kind": "simple",
    "box_mm": [
     127.5,
@@ -1936,11 +1975,11 @@
    ]
   },
   "que_rob_card": {
-   "index": 115,
+   "index": 117,
    "kind": "card",
    "box_mm": [
-    188.1,
-    183.5
+    549.7,
+    536.3
    ],
    "hull": [
     1.0,
@@ -1952,7 +1991,7 @@
    ]
   },
   "car_bet_a": {
-   "index": 116,
+   "index": 118,
    "kind": "simple",
    "box_mm": [
     95.7,
@@ -1968,7 +2007,7 @@
    ]
   },
   "car_bet_b": {
-   "index": 117,
+   "index": 119,
    "kind": "simple",
    "box_mm": [
     91.3,
@@ -1984,7 +2023,7 @@
    ]
   },
   "car_bet_c": {
-   "index": 118,
+   "index": 120,
    "kind": "simple",
    "box_mm": [
     84.8,
@@ -2000,7 +2039,7 @@
    ]
   },
   "car_bet_d": {
-   "index": 119,
+   "index": 121,
    "kind": "simple",
    "box_mm": [
     115.9,
@@ -2016,23 +2055,23 @@
    ]
   },
   "car_bet_card": {
-   "index": 120,
+   "index": 122,
    "kind": "card",
    "box_mm": [
-    163.4,
-    159.4
+    501.2,
+    488.9
    ],
    "hull": [
-    0.1124,
-    0.0625,
-    0.6022,
-    0.875,
-    0.5484,
-    0.3906
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "ace_pla_a": {
-   "index": 121,
+   "index": 123,
    "kind": "simple",
    "box_mm": [
     133.0,
@@ -2048,7 +2087,7 @@
    ]
   },
   "ace_pla_b": {
-   "index": 122,
+   "index": 124,
    "kind": "simple",
    "box_mm": [
     149.2,
@@ -2064,7 +2103,7 @@
    ]
   },
   "ace_pla_c": {
-   "index": 123,
+   "index": 125,
    "kind": "simple",
    "box_mm": [
     104.9,
@@ -2080,11 +2119,11 @@
    ]
   },
   "ace_pla_card": {
-   "index": 124,
+   "index": 126,
    "kind": "card",
    "box_mm": [
-    211.9,
-    206.7
+    558.6,
+    545.0
    ],
    "hull": [
     1.0,
@@ -2096,7 +2135,7 @@
    ]
   },
   "til_cor_a": {
-   "index": 125,
+   "index": 127,
    "kind": "simple",
    "box_mm": [
     88.2,
@@ -2112,7 +2151,7 @@
    ]
   },
   "til_cor_b": {
-   "index": 126,
+   "index": 128,
    "kind": "simple",
    "box_mm": [
     76.0,
@@ -2128,7 +2167,7 @@
    ]
   },
   "til_cor_c": {
-   "index": 127,
+   "index": 129,
    "kind": "simple",
    "box_mm": [
     55.8,
@@ -2144,23 +2183,23 @@
    ]
   },
   "til_cor_card": {
-   "index": 128,
+   "index": 130,
    "kind": "card",
    "box_mm": [
-    161.2,
-    157.2
+    516.8,
+    504.2
    ],
    "hull": [
-    0.1515,
-    0.0938,
-    0.5568,
-    0.9062,
-    0.4834,
-    0.0703
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "fra_exc_a": {
-   "index": 129,
+   "index": 131,
    "kind": "simple",
    "box_mm": [
     332.1,
@@ -2176,7 +2215,7 @@
    ]
   },
   "fra_exc_b": {
-   "index": 130,
+   "index": 132,
    "kind": "simple",
    "box_mm": [
     332.3,
@@ -2191,24 +2230,24 @@
     0.1406
    ]
   },
-  "fra_exc_a_box": {
-   "index": 131,
+  "fra_exc_card": {
+   "index": 133,
    "kind": "card",
    "box_mm": [
-    332.1,
-    324.0
+    706.3,
+    689.1
    ],
    "hull": [
-    0.0973,
-    0.125,
-    0.5287,
-    0.8125,
-    0.4782,
-    0.043
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "ulm_lae_a": {
-   "index": 132,
+   "index": 134,
    "kind": "simple",
    "box_mm": [
     100.9,
@@ -2224,7 +2263,7 @@
    ]
   },
   "ulm_lae_b": {
-   "index": 133,
+   "index": 135,
    "kind": "simple",
    "box_mm": [
     124.1,
@@ -2240,7 +2279,7 @@
    ]
   },
   "ulm_lae_c": {
-   "index": 134,
+   "index": 136,
    "kind": "simple",
    "box_mm": [
     73.2,
@@ -2256,23 +2295,23 @@
    ]
   },
   "ulm_lae_card": {
-   "index": 135,
+   "index": 137,
    "kind": "card",
    "box_mm": [
-    201.4,
-    196.5
+    519.1,
+    506.4
    ],
    "hull": [
-    0.9831,
-    0.8125,
-    0.944,
-    0.875,
-    0.0,
-    0.0
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "ulm_min_a": {
-   "index": 136,
+   "index": 138,
    "kind": "simple",
    "box_mm": [
     85.8,
@@ -2288,7 +2327,7 @@
    ]
   },
   "ulm_min_b": {
-   "index": 137,
+   "index": 139,
    "kind": "simple",
    "box_mm": [
     68.6,
@@ -2304,7 +2343,7 @@
    ]
   },
   "ulm_min_c": {
-   "index": 138,
+   "index": 140,
    "kind": "simple",
    "box_mm": [
     44.2,
@@ -2320,23 +2359,23 @@
    ]
   },
   "ulm_min_card": {
-   "index": 139,
+   "index": 141,
    "kind": "card",
    "box_mm": [
-    114.7,
-    111.9
+    474.4,
+    462.8
    ],
    "hull": [
-    0.2215,
-    0.0938,
-    0.8084,
-    0.7812,
-    0.6962,
-    0.1094
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "sor_auc_a": {
-   "index": 140,
+   "index": 142,
    "kind": "simple",
    "box_mm": [
     198.7,
@@ -2352,7 +2391,7 @@
    ]
   },
   "sor_auc_b": {
-   "index": 141,
+   "index": 143,
    "kind": "simple",
    "box_mm": [
     197.7,
@@ -2367,24 +2406,24 @@
     0.9448
    ]
   },
-  "sor_auc_a_box": {
-   "index": 142,
+  "sor_auc_card": {
+   "index": 144,
    "kind": "card",
    "box_mm": [
-    198.7,
-    193.8
+    584.4,
+    570.1
    ],
    "hull": [
-    0.105,
-    0.125,
-    0.4755,
-    0.8125,
-    0.437,
-    0.0548
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "aln_glu_a": {
-   "index": 143,
+   "index": 145,
    "kind": "simple",
    "box_mm": [
     108.2,
@@ -2400,7 +2439,7 @@
    ]
   },
   "aln_glu_b": {
-   "index": 144,
+   "index": 146,
    "kind": "simple",
    "box_mm": [
     103.5,
@@ -2416,7 +2455,7 @@
    ]
   },
   "aln_glu_c": {
-   "index": 145,
+   "index": 147,
    "kind": "simple",
    "box_mm": [
     66.8,
@@ -2432,7 +2471,7 @@
    ]
   },
   "aln_glu_d": {
-   "index": 146,
+   "index": 148,
    "kind": "simple",
    "box_mm": [
     68.6,
@@ -2448,11 +2487,11 @@
    ]
   },
   "aln_glu_card": {
-   "index": 147,
+   "index": 149,
    "kind": "card",
    "box_mm": [
-    171.7,
-    167.6
+    543.3,
+    530.0
    ],
    "hull": [
     1.0,
@@ -2464,7 +2503,7 @@
    ]
   },
   "sal_alb_a": {
-   "index": 148,
+   "index": 150,
    "kind": "simple",
    "box_mm": [
     125.8,
@@ -2480,7 +2519,7 @@
    ]
   },
   "sal_alb_b": {
-   "index": 149,
+   "index": 151,
    "kind": "simple",
    "box_mm": [
     84.8,
@@ -2496,7 +2535,7 @@
    ]
   },
   "sal_alb_c": {
-   "index": 150,
+   "index": 152,
    "kind": "simple",
    "box_mm": [
     107.8,
@@ -2512,23 +2551,23 @@
    ]
   },
   "sal_alb_card": {
-   "index": 151,
+   "index": 153,
    "kind": "card",
    "box_mm": [
-    147.5,
-    143.9
+    474.5,
+    462.9
    ],
    "hull": [
-    0.0933,
-    0.0938,
-    0.9993,
-    0.9062,
-    0.945,
-    0.0
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "sal_fra_a": {
-   "index": 152,
+   "index": 154,
    "kind": "simple",
    "box_mm": [
     132.6,
@@ -2544,7 +2583,7 @@
    ]
   },
   "sal_fra_b": {
-   "index": 153,
+   "index": 155,
    "kind": "simple",
    "box_mm": [
     123.9,
@@ -2560,11 +2599,11 @@
    ]
   },
   "sal_fra_card": {
-   "index": 154,
+   "index": 156,
    "kind": "card",
    "box_mm": [
-    202.2,
-    197.2
+    513.4,
+    500.9
    ],
    "hull": [
     1.0,
@@ -2576,7 +2615,7 @@
    ]
   },
   "pop_nig_a": {
-   "index": 155,
+   "index": 157,
    "kind": "simple",
    "box_mm": [
     147.5,
@@ -2592,7 +2631,7 @@
    ]
   },
   "pop_nig_b": {
-   "index": 156,
+   "index": 158,
    "kind": "simple",
    "box_mm": [
     119.0,
@@ -2608,7 +2647,7 @@
    ]
   },
   "pop_nig_c": {
-   "index": 157,
+   "index": 159,
    "kind": "simple",
    "box_mm": [
     98.8,
@@ -2624,7 +2663,7 @@
    ]
   },
   "pop_nig_d": {
-   "index": 158,
+   "index": 160,
    "kind": "simple",
    "box_mm": [
     127.5,
@@ -2640,11 +2679,11 @@
    ]
   },
   "pop_nig_card": {
-   "index": 159,
+   "index": 161,
    "kind": "card",
    "box_mm": [
-    163.5,
-    159.5
+    541.1,
+    527.9
    ],
    "hull": [
     1.0,
@@ -2656,7 +2695,7 @@
    ]
   },
   "pop_alb_a": {
-   "index": 160,
+   "index": 162,
    "kind": "simple",
    "box_mm": [
     163.4,
@@ -2672,7 +2711,7 @@
    ]
   },
   "pop_alb_b": {
-   "index": 161,
+   "index": 163,
    "kind": "simple",
    "box_mm": [
     166.5,
@@ -2688,7 +2727,7 @@
    ]
   },
   "pop_alb_c": {
-   "index": 162,
+   "index": 164,
    "kind": "simple",
    "box_mm": [
     100.0,
@@ -2704,7 +2743,7 @@
    ]
   },
   "pop_alb_d": {
-   "index": 163,
+   "index": 165,
    "kind": "simple",
    "box_mm": [
     77.8,
@@ -2720,23 +2759,23 @@
    ]
   },
   "pop_alb_card": {
-   "index": 164,
+   "index": 166,
    "kind": "card",
    "box_mm": [
-    228.1,
-    222.6
+    561.9,
+    548.2
    ],
    "hull": [
-    0.9998,
-    0.875,
-    0.9178,
-    0.9375,
-    0.0,
-    0.0
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "pop_can_a": {
-   "index": 165,
+   "index": 167,
    "kind": "simple",
    "box_mm": [
     147.6,
@@ -2752,7 +2791,7 @@
    ]
   },
   "pop_can_b": {
-   "index": 166,
+   "index": 168,
    "kind": "simple",
    "box_mm": [
     114.5,
@@ -2768,11 +2807,11 @@
    ]
   },
   "pop_can_card": {
-   "index": 167,
+   "index": 169,
    "kind": "card",
    "box_mm": [
-    159.6,
-    155.7
+    577.8,
+    563.7
    ],
    "hull": [
     1.0,
@@ -2784,7 +2823,7 @@
    ]
   },
   "rob_pse_a": {
-   "index": 168,
+   "index": 170,
    "kind": "simple",
    "box_mm": [
     247.6,
@@ -2800,7 +2839,7 @@
    ]
   },
   "rob_pse_b": {
-   "index": 169,
+   "index": 171,
    "kind": "simple",
    "box_mm": [
     244.1,
@@ -2815,24 +2854,24 @@
     1.0
    ]
   },
-  "rob_pse_a_box": {
-   "index": 170,
+  "rob_pse_card": {
+   "index": 172,
    "kind": "card",
    "box_mm": [
-    247.6,
-    241.6
+    541.4,
+    528.2
    ],
    "hull": [
-    0.0544,
-    0.0938,
-    0.3577,
-    0.8438,
-    0.3307,
-    0.0312
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "ace_neg_leaflet": {
-   "index": 171,
+   "index": 173,
    "kind": "simple",
    "box_mm": [
     113.9,
@@ -2848,7 +2887,7 @@
    ]
   },
   "ace_neg_leaflet_b": {
-   "index": 172,
+   "index": 174,
    "kind": "simple",
    "box_mm": [
     92.5,
@@ -2864,7 +2903,7 @@
    ]
   },
   "ace_neg_leaflet_c": {
-   "index": 173,
+   "index": 175,
    "kind": "simple",
    "box_mm": [
     77.6,
@@ -2879,24 +2918,24 @@
     0.2227
    ]
   },
-  "ace_neg_a": {
-   "index": 174,
+  "ace_neg_card": {
+   "index": 176,
    "kind": "card",
    "box_mm": [
-    265.8,
-    259.3
+    590.8,
+    576.4
    ],
    "hull": [
-    0.0701,
-    0.2188,
-    0.6006,
-    0.7188,
-    0.5695,
-    0.0352
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "ace_pse_a": {
-   "index": 175,
+   "index": 177,
    "kind": "simple",
    "box_mm": [
     176.8,
@@ -2912,7 +2951,7 @@
    ]
   },
   "ace_pse_b": {
-   "index": 176,
+   "index": 178,
    "kind": "simple",
    "box_mm": [
     163.7,
@@ -2928,7 +2967,7 @@
    ]
   },
   "ace_pse_c": {
-   "index": 177,
+   "index": 179,
    "kind": "simple",
    "box_mm": [
     158.8,
@@ -2944,11 +2983,11 @@
    ]
   },
   "ace_pse_card": {
-   "index": 178,
+   "index": 180,
    "kind": "card",
    "box_mm": [
-    324.8,
-    316.9
+    622.8,
+    607.6
    ],
    "hull": [
     1.0,
@@ -2960,7 +2999,7 @@
    ]
   },
   "aes_hip_leaflet": {
-   "index": 179,
+   "index": 181,
    "kind": "simple",
    "box_mm": [
     190.3,
@@ -2976,7 +3015,7 @@
    ]
   },
   "aes_hip_leaflet_b": {
-   "index": 180,
+   "index": 182,
    "kind": "simple",
    "box_mm": [
     162.3,
@@ -2991,24 +3030,24 @@
     0.9375
    ]
   },
-  "aes_hip_a": {
-   "index": 181,
+  "aes_hip_card": {
+   "index": 183,
    "kind": "card",
    "box_mm": [
-    303.9,
-    296.5
+    783.2,
+    764.0
    ],
    "hull": [
-    0.117,
-    0.2812,
-    0.1044,
-    0.3438,
-    0.5983,
-    0.7202
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "que_rub_a": {
-   "index": 182,
+   "index": 184,
    "kind": "simple",
    "box_mm": [
     254.3,
@@ -3024,7 +3063,7 @@
    ]
   },
   "que_rub_b": {
-   "index": 183,
+   "index": 185,
    "kind": "simple",
    "box_mm": [
     233.7,
@@ -3040,7 +3079,7 @@
    ]
   },
   "que_rub_c": {
-   "index": 184,
+   "index": 186,
    "kind": "simple",
    "box_mm": [
     159.8,
@@ -3056,23 +3095,23 @@
    ]
   },
   "que_rub_card": {
-   "index": 185,
+   "index": 187,
    "kind": "card",
    "box_mm": [
-    289.3,
-    282.2
+    616.9,
+    601.8
    ],
    "hull": [
-    0.9998,
-    0.75,
-    0.9295,
-    0.8125,
-    0.0,
-    0.0
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "fra_pen_a": {
-   "index": 186,
+   "index": 188,
    "kind": "simple",
    "box_mm": [
     304.6,
@@ -3088,7 +3127,7 @@
    ]
   },
   "fra_pen_b": {
-   "index": 187,
+   "index": 189,
    "kind": "simple",
    "box_mm": [
     289.6,
@@ -3103,24 +3142,24 @@
     0.0352
    ]
   },
-  "fra_pen_a_box": {
-   "index": 188,
+  "fra_pen_card": {
+   "index": 190,
    "kind": "card",
    "box_mm": [
-    291.3,
-    284.2
+    609.9,
+    595.0
    ],
    "hull": [
-    0.1129,
-    0.1562,
-    0.6844,
-    0.75,
-    0.634,
-    0.0312
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "mal_dom_a": {
-   "index": 189,
+   "index": 191,
    "kind": "simple",
    "box_mm": [
     103.5,
@@ -3136,7 +3175,7 @@
    ]
   },
   "mal_dom_b": {
-   "index": 190,
+   "index": 192,
    "kind": "simple",
    "box_mm": [
     94.0,
@@ -3152,7 +3191,7 @@
    ]
   },
   "mal_dom_c": {
-   "index": 191,
+   "index": 193,
    "kind": "simple",
    "box_mm": [
     79.5,
@@ -3168,7 +3207,7 @@
    ]
   },
   "mal_dom_d": {
-   "index": 192,
+   "index": 194,
    "kind": "simple",
    "box_mm": [
     113.3,
@@ -3184,11 +3223,11 @@
    ]
   },
   "mal_dom_card": {
-   "index": 193,
+   "index": 195,
    "kind": "card",
    "box_mm": [
-    126.4,
-    123.3
+    510.8,
+    498.3
    ],
    "hull": [
     1.0,
@@ -3200,7 +3239,7 @@
    ]
   },
   "pyr_com_a": {
-   "index": 194,
+   "index": 196,
    "kind": "simple",
    "box_mm": [
     94.4,
@@ -3216,7 +3255,7 @@
    ]
   },
   "pyr_com_b": {
-   "index": 195,
+   "index": 197,
    "kind": "simple",
    "box_mm": [
     91.2,
@@ -3232,7 +3271,7 @@
    ]
   },
   "pyr_com_c": {
-   "index": 196,
+   "index": 198,
    "kind": "simple",
    "box_mm": [
     113.7,
@@ -3248,23 +3287,23 @@
    ]
   },
   "pyr_com_card": {
-   "index": 197,
+   "index": 199,
    "kind": "card",
    "box_mm": [
-    158.1,
-    154.3
+    507.7,
+    495.3
    ],
    "hull": [
-    0.9975,
-    0.625,
-    0.9468,
-    0.7188,
-    0.0,
-    0.0
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   },
   "pru_dom_a": {
-   "index": 198,
+   "index": 200,
    "kind": "simple",
    "box_mm": [
     93.8,
@@ -3280,7 +3319,7 @@
    ]
   },
   "pru_dom_b": {
-   "index": 199,
+   "index": 201,
    "kind": "simple",
    "box_mm": [
     98.5,
@@ -3296,7 +3335,7 @@
    ]
   },
   "pru_dom_c": {
-   "index": 200,
+   "index": 202,
    "kind": "simple",
    "box_mm": [
     71.3,
@@ -3312,11 +3351,11 @@
    ]
   },
   "pru_dom_card": {
-   "index": 201,
+   "index": 203,
    "kind": "card",
    "box_mm": [
-    134.9,
-    131.6
+    483.1,
+    471.3
    ],
    "hull": [
     1.0,
@@ -3328,7 +3367,7 @@
    ]
   },
   "jug_reg_leaflet": {
-   "index": 202,
+   "index": 204,
    "kind": "simple",
    "box_mm": [
     146.0,
@@ -3344,7 +3383,7 @@
    ]
   },
   "jug_reg_leaflet_b": {
-   "index": 203,
+   "index": 205,
    "kind": "simple",
    "box_mm": [
     112.6,
@@ -3360,7 +3399,7 @@
    ]
   },
   "jug_reg_leaflet_c": {
-   "index": 204,
+   "index": 206,
    "kind": "simple",
    "box_mm": [
     103.4,
@@ -3375,136 +3414,138 @@
     1.0
    ]
   },
-  "jug_reg_a": {
-   "index": 205,
+  "jug_reg_card": {
+   "index": 207,
    "kind": "card",
    "box_mm": [
-    399.2,
-    389.4
+    770.5,
+    751.6
    ],
    "hull": [
-    0.1429,
-    0.125,
-    0.5733,
-    0.7188,
-    0.5007,
-    0.0781
+    1.0,
+    0.3333,
+    1.0,
+    0.6667,
+    1.0,
+    1.0
    ]
   }
  },
  "leaf_cover": {
   "pin_syl_a": 0.2312,
   "pin_syl_b": 0.225,
-  "pic_abi_a": 0.2271,
-  "pic_abi_b": 0.2458,
+  "pin_syl_card": 0.3796,
+  "pic_abi_a": 0.2268,
+  "pic_abi_b": 0.2455,
+  "pic_abi_card": 0.2824,
   "bet_pen_a": 0.3854,
   "bet_pen_b": 0.4065,
   "bet_pen_c": 0.4321,
-  "bet_pen_card": 0.4207,
+  "bet_pen_card": 0.4945,
   "bet_pub_a": 0.3862,
   "bet_pub_b": 0.4105,
   "bet_pub_c": 0.3178,
-  "bet_pub_card": 0.357,
+  "bet_pub_card": 0.4392,
   "pop_tre_a": 0.3377,
   "pop_tre_b": 0.3455,
   "pop_tre_c": 0.316,
   "pop_tre_d": 0.3127,
-  "pop_tre_card": 0.2129,
+  "pop_tre_card": 0.454,
   "que_rob_a": 0.3511,
   "que_rob_b": 0.3787,
   "que_rob_c": 0.3831,
   "que_rob_d": 0.3745,
-  "que_rob_card": 0.2533,
+  "que_rob_card": 0.4554,
   "car_bet_a": 0.5453,
   "car_bet_b": 0.4839,
   "car_bet_c": 0.5203,
   "car_bet_d": 0.5209,
-  "car_bet_card": 0.3108,
+  "car_bet_card": 0.4852,
   "ace_pla_a": 0.4379,
   "ace_pla_b": 0.431,
   "ace_pla_c": 0.3669,
-  "ace_pla_card": 0.336,
+  "ace_pla_card": 0.5247,
   "til_cor_a": 0.4349,
   "til_cor_b": 0.4526,
   "til_cor_c": 0.4853,
-  "til_cor_card": 0.2263,
+  "til_cor_card": 0.5034,
   "fra_exc_a": 0.1938,
   "fra_exc_b": 0.1619,
-  "fra_exc_a_box": 0.0958,
+  "fra_exc_card": 0.3112,
   "ulm_lae_a": 0.5153,
   "ulm_lae_b": 0.5277,
   "ulm_lae_c": 0.5646,
-  "ulm_lae_card": 0.3813,
+  "ulm_lae_card": 0.5082,
   "ulm_min_a": 0.5334,
   "ulm_min_b": 0.5623,
   "ulm_min_c": 0.5807,
-  "ulm_min_card": 0.3968,
+  "ulm_min_card": 0.4707,
   "sor_auc_a": 0.4352,
   "sor_auc_b": 0.484,
-  "sor_auc_a_box": 0.198,
+  "sor_auc_card": 0.4459,
   "aln_glu_a": 0.4977,
   "aln_glu_b": 0.5559,
   "aln_glu_c": 0.5547,
   "aln_glu_d": 0.5431,
-  "aln_glu_card": 0.3827,
+  "aln_glu_card": 0.4895,
   "sal_alb_a": 0.4349,
   "sal_alb_b": 0.4799,
   "sal_alb_c": 0.4218,
-  "sal_alb_card": 0.3075,
+  "sal_alb_card": 0.4238,
   "sal_fra_a": 0.5645,
   "sal_fra_b": 0.5529,
-  "sal_fra_card": 0.2915,
+  "sal_fra_card": 0.4712,
   "pop_nig_a": 0.3505,
   "pop_nig_b": 0.2896,
   "pop_nig_c": 0.2183,
   "pop_nig_d": 0.3312,
-  "pop_nig_card": 0.2782,
+  "pop_nig_card": 0.4745,
   "pop_alb_a": 0.3633,
   "pop_alb_b": 0.2534,
   "pop_alb_c": 0.3696,
   "pop_alb_d": 0.4035,
-  "pop_alb_card": 0.2486,
+  "pop_alb_card": 0.5178,
   "pop_can_a": 0.3459,
   "pop_can_b": 0.3295,
-  "pop_can_card": 0.3845,
+  "pop_can_card": 0.5231,
   "rob_pse_a": 0.3313,
   "rob_pse_b": 0.2852,
-  "rob_pse_a_box": 0.1126,
+  "rob_pse_card": 0.4024,
   "ace_neg_leaflet": 0.379,
   "ace_neg_leaflet_b": 0.4752,
   "ace_neg_leaflet_c": 0.483,
-  "ace_neg_a": 0.117,
+  "ace_neg_card": 0.3256,
   "ace_pse_a": 0.2948,
   "ace_pse_b": 0.3308,
   "ace_pse_c": 0.3577,
-  "ace_pse_card": 0.2366,
+  "ace_pse_card": 0.4937,
   "aes_hip_leaflet": 0.4591,
   "aes_hip_leaflet_b": 0.4548,
-  "aes_hip_a": 0.2501,
+  "aes_hip_card": 0.4637,
   "que_rub_a": 0.3651,
   "que_rub_b": 0.3417,
   "que_rub_c": 0.3588,
-  "que_rub_card": 0.2765,
+  "que_rub_card": 0.4728,
   "fra_pen_a": 0.1596,
   "fra_pen_b": 0.2158,
-  "fra_pen_a_box": 0.1101,
+  "fra_pen_card": 0.3701,
   "mal_dom_a": 0.4189,
   "mal_dom_b": 0.4143,
   "mal_dom_c": 0.44,
   "mal_dom_d": 0.4357,
-  "mal_dom_card": 0.3502,
+  "mal_dom_card": 0.465,
   "pyr_com_a": 0.3611,
   "pyr_com_b": 0.3785,
   "pyr_com_c": 0.2902,
-  "pyr_com_card": 0.2015,
+  "pyr_com_card": 0.4739,
   "pru_dom_a": 0.5246,
   "pru_dom_b": 0.5809,
   "pru_dom_c": 0.4162,
-  "pru_dom_card": 0.3201,
+  "pru_dom_card": 0.4648,
   "jug_reg_leaflet": 0.566,
   "jug_reg_leaflet_b": 0.609,
   "jug_reg_leaflet_c": 0.5684,
-  "jug_reg_a": 0.1413
+  "jug_reg_card": 0.4321
  },
  "bark_mean": {
   "pine_plates": "#70685D",

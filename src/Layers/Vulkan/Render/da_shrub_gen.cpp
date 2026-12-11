@@ -590,6 +590,8 @@ struct Builder
             ++count[f.axis];
         const float size = std::max(A.bloom_size, A.fruit_size);
         const float per = std::max(std::round(A.leaf_per_node), 1.f);
+        if (A.leaf_cards > 0.f)
+            return card_blooms(size, per);
         if (size > 0.f && A.bloom_share > 0.f && A.bloom_place != bpAxil)
             for (uint32_t ai = 0; ai < T.axes.size(); ++ai)
             {
@@ -623,6 +625,41 @@ struct Builder
                 add_bloom(f.p, normalize(t + f.dir * 0.8f, t), size, f.axis, f.s, bkFlower, A.bloom_droop);
             if (catkins && f.s > 0.45f * ax.length && rng.u01() < A.catkin_share / per)
                 add_bloom(f.p, normalize(t * 0.3f + f.dir, t), A.catkin_len, f.axis, f.s, bkCatkin, A.catkin_droop * 0.85f);
+        }
+    }
+
+    // A grown tree's branch cards: each stands for the leaves its leaf area holds (a conifer's tufts) and the shoots they
+    // grow on, so its flowers, fruit and catkins come at the rates the generator gives each leaf or shoot, scattered over
+    // the card - a shoot's tip blooms on its outer two fifths, a base's on its inner half, the catkins past its middle.
+    void card_blooms(float size, float per)
+    {
+        const bool needles = A.leaf_kind == lkNeedles;
+        const float leaf_a = needles ? A.leaf_spacing * 2.f * A.needle_len * kBladeFill
+                                     : 0.25f * (A.leaf_len[0] + A.leaf_len[1]) * (A.leaf_wid[0] + A.leaf_wid[1]) * kBladeFill;
+        const float shoot_leaves = std::max(A.shoot_len / std::max(A.leaf_spacing, 0.005f) * (needles ? 1.f : per), 1.f);
+        const bool flowers = size > 0.f && A.bloom_share > 0.f, catkins = A.catkin_len > 0.f && A.catkin_share > 0.f;
+        if (!flowers && !catkins)
+            return;
+        const size_t n = T.leaves.size();
+        for (size_t i = 0; i < n; ++i)
+        {
+            const Leaf f = T.leaves[i];
+            const float leaves = f.area / std::max(leaf_a, 1e-6f);
+            const auto scatter = [&](float expect, float u0, float u1, float sz, BloomKind kind, float droop) {
+                for (int k = int(expect + rng.u01()); k > 0; --k)
+                {
+                    const float u = u0 + (u1 - u0) * rng.u01(), v = rng.u01() - 0.5f;
+                    add_bloom(f.p + f.dir * (f.len * u) + f.side * (0.8f * f.wid * v), normalize(f.dir + f.side * v, f.dir), sz,
+                        f.axis, f.s, kind, droop);
+                }
+            };
+            if (flowers && A.bloom_place == bpAxil)
+                scatter(leaves * A.bloom_share / per, 0.1f, 1.f, size, bkFlower, A.bloom_droop);
+            else if (flowers)
+                scatter(leaves / shoot_leaves * A.bloom_share, A.bloom_place == bpTip ? 0.6f : 0.1f,
+                    A.bloom_place == bpTip ? 1.f : 0.5f, size, bkFlower, A.bloom_droop);
+            if (catkins)
+                scatter(0.55f * leaves * A.catkin_share / per, 0.45f, 1.f, A.catkin_len, bkCatkin, A.catkin_droop * 0.85f);
         }
     }
 
@@ -1039,16 +1076,32 @@ struct Builder
         }
     }
 
-    // Over the cap the least lit leaves go; then the leaves and blooms sorted by axis and arclength (the
-    // clusters take a shoot's stretches in order).
+    // Over the cap leaves go - a tree's alike from every part of its crown (even_order), a shrub's least lit first;
+    // then the leaves and blooms sorted by axis and arclength (the clusters take a shoot's stretches in order).
     void finish_leaves()
     {
         if (T.leaves.size() > leaf_cap)
         {
             std::vector<std::pair<float, uint32_t>> order(T.leaves.size());
-            for (uint32_t i = 0; i < T.leaves.size(); ++i)
-                order[i] = {T.leaves[i].light + 0.2f * rng.u01(), i};
-            std::sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+            if (tree)
+            {
+                std::vector<V3> at(T.leaves.size());
+                std::vector<float> pri(T.leaves.size());
+                for (uint32_t i = 0; i < T.leaves.size(); ++i)
+                {
+                    at[i] = T.leaves[i].p;
+                    pri[i] = rng.u01();
+                }
+                const std::vector<uint32_t> even = even_order(at, pri, rng.next());
+                for (uint32_t i = 0; i < T.leaves.size(); ++i)
+                    order[i] = {0.f, even[i]};
+            }
+            else
+            {
+                for (uint32_t i = 0; i < T.leaves.size(); ++i)
+                    order[i] = {T.leaves[i].light + 0.2f * rng.u01(), i};
+                std::sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+            }
             // (A tree's kept leaves grow by as much as the crown lost, a third at the most: its cover holds.)
             const float k = tree ? std::min(std::sqrt(float(T.leaves.size()) / float(leaf_cap)), 1.3f) : 1.f;
             std::vector<Leaf> kept(leaf_cap);
@@ -1790,6 +1843,50 @@ struct Builder
 };
 } // namespace
 
+std::vector<uint32_t> even_order(const std::vector<V3>& p, const std::vector<float>& pri, uint32_t salt)
+{
+    const size_t n = p.size();
+    std::vector<uint32_t> order(n);
+    for (uint32_t i = 0; i < n; ++i)
+        order[i] = i;
+    if (n < 2)
+        return order;
+    V3 lo = p[0], hi = p[0];
+    for (const V3& q : p)
+    {
+        lo = {std::min(lo.x, q.x), std::min(lo.y, q.y), std::min(lo.z, q.z)};
+        hi = {std::max(hi.x, q.x), std::max(hi.y, q.y), std::max(hi.z, q.z)};
+    }
+    const float vol = std::max(hi.x - lo.x, 0.05f) * std::max(hi.y - lo.y, 0.05f) * std::max(hi.z - lo.z, 0.05f);
+    const float inv = 1.f / clampf(std::cbrt(vol * 8.f / float(n)), 0.05f, 8.f);
+    const auto at = [inv](float v, float o) { return uint64_t(clampf((v - o) * inv, 0.f, 2097151.f)); };
+    std::vector<uint64_t> cell(n);
+    for (size_t i = 0; i < n; ++i)
+        cell[i] = (at(p[i].x, lo.x) << 42) | (at(p[i].y, lo.y) << 21) | at(p[i].z, lo.z);
+    std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+        return cell[a] != cell[b] ? cell[a] < cell[b] : (pri[a] != pri[b] ? pri[a] > pri[b] : a < b);
+    });
+    std::vector<float> key(n);
+    for (size_t a = 0; a < n;)
+    {
+        size_t b = a + 1;
+        while (b < n && cell[order[b]] == cell[order[a]])
+            ++b;
+        const float step = 1.f / float(b - a);
+        for (size_t r = a; r < b; ++r)
+        {
+            uint32_t h = (order[r] + salt) * 0x9E3779B1u;
+            h ^= h >> 15;
+            h *= 0x85EBCA77u;
+            h ^= h >> 13;
+            key[order[r]] = (float(r - a) + float(h >> 8) * (1.f / 16777216.f)) * step;
+        }
+        a = b;
+    }
+    std::sort(order.begin(), order.end(), [&key](uint32_t a, uint32_t b) { return key[a] != key[b] ? key[a] < key[b] : a < b; });
+    return order;
+}
+
 float envelope_radius(const Arch& a, float y, float h, float rw)
 {
     const float v = std::min(std::max(y / std::max(h, 0.05f), 0.f), 1.f);
@@ -1870,7 +1967,8 @@ bool read_grown(const void* data, size_t bytes, GrownWood& out, const char** why
         return v;
     };
     const auto v3_at = [&f32_at](size_t at) { return v3(f32_at(at), f32_at(at + 4), f32_at(at + 8)); };
-    if (u32_at(4) != 2)
+    // (Version 2 drew every leaf as a leaf and knew no roots: its files are refused, the trees stay stock.)
+    if (u32_at(4) != 3)
         return fail("an unknown version");
     const uint64_t na = u32_at(8), np = u32_at(12), nl = u32_at(16);
     if (32 + 24 * na + 16 * np + 52 * nl != bytes)
@@ -1936,74 +2034,230 @@ bool read_grown(const void* data, size_t bytes, GrownWood& out, const char** why
     return true;
 }
 
-void fit_grown(GrownWood& w, float scale, const V3* trunk, uint32_t n)
+namespace
 {
+// A grown tree's trunk line by height: its first axis's points that climb (a bent one's that sink back are passed by).
+std::vector<V3> trunk_line(const GrownWood& w)
+{
+    std::vector<V3> g;
+    if (w.axes.empty())
+        return g;
+    const GrownAxis& T = w.axes[0];
+    for (uint32_t k = 0; k < T.n_points; ++k)
+        if (const V3 q = w.points[T.first_point + k].p; g.empty() || q.y > g.back().y + 1e-3f)
+            g.push_back(q);
+    return g;
+}
+
+// A line's place across at a height (y 0): its points' between them, its ends' past them.
+V3 across(const V3* c, uint32_t m, float y)
+{
+    if (!m)
+        return v3(0.f, 0.f, 0.f);
+    if (y <= c[0].y)
+        return v3(c[0].x, 0.f, c[0].z);
+    for (uint32_t k = 0; k + 1 < m; ++k)
+        if (y <= c[k + 1].y)
+        {
+            const float t = (y - c[k].y) / std::max(c[k + 1].y - c[k].y, 1e-4f);
+            return v3(c[k].x + (c[k + 1].x - c[k].x) * t, 0.f, c[k].z + (c[k + 1].z - c[k].z) * t);
+        }
+    return v3(c[m - 1].x, 0.f, c[m - 1].z);
+}
+
+// The axes that carry the stem: the trunk and every leader that took it over - half its parent's thickness where it
+// leaves it at least, climbing most of its length and past its parent's top.
+std::vector<char> stem_axes(const GrownWood& w)
+{
+    std::vector<char> stem(w.axes.size(), 0);
+    std::vector<float> top(w.axes.size(), -1e9f);
+    for (size_t i = 0; i < w.axes.size(); ++i)
+    {
+        const GrownAxis& a = w.axes[i];
+        for (uint32_t k = 0; k < a.n_points; ++k)
+            top[i] = std::max(top[i], w.points[a.first_point + k].p.y);
+        if (!i)
+        {
+            stem[i] = 1;
+            continue;
+        }
+        if (a.parent < 0 || size_t(a.parent) >= i || !stem[size_t(a.parent)] || a.n_points < 2 || (a.flags & 3u))
+            continue;
+        const GrownAxis& p = w.axes[size_t(a.parent)];
+        const GrownPoint& foot = w.points[a.first_point];
+        float pr = 0.f, best = 1e30f;
+        for (uint32_t k = 0; k < p.n_points; ++k)
+        {
+            const GrownPoint& q = w.points[p.first_point + k];
+            if (const float dd = dot(q.p - foot.p, q.p - foot.p); dd < best)
+            {
+                best = dd;
+                pr = q.r;
+            }
+        }
+        const V3 rise = w.points[a.first_point + a.n_points - 1].p - foot.p;
+        stem[i] = foot.r >= 0.5f * pr && rise.y > 0.7f * std::sqrt(dot(rise, rise)) && top[i] > top[size_t(a.parent)];
+    }
+    return stem;
+}
+
+// Each axis's limb: the axis off the stem it grows from (itself for a limb; -1 for the stem and the roots).
+std::vector<int32_t> limbs_of(const GrownWood& w, const std::vector<char>& stem)
+{
+    std::vector<int32_t> limb(w.axes.size(), -1);
+    for (size_t i = 0; i < w.axes.size(); ++i)
+    {
+        const GrownAxis& a = w.axes[i];
+        if (stem[i] || (a.flags & 2u) || a.parent < 0 || size_t(a.parent) >= i)
+            continue;
+        limb[i] = stem[size_t(a.parent)] ? int32_t(i) : limb[size_t(a.parent)];
+    }
+    return limb;
+}
+
+// v turned about the unit axis by the angle of cosine c and sine s (Rodrigues).
+V3 turned(V3 v, V3 axis, float c, float s) { return v * c + cross(axis, v) * s + axis * (dot(axis, v) * (1.f - c)); }
+} // namespace
+
+GrownCrown grown_crown(const GrownWood& w)
+{
+    GrownCrown c;
+    c.top = w.bmax.y;
+    if (w.leaves.empty())
+        return c;
+    std::vector<float> ys(w.leaves.size()), xs(w.leaves.size()), zs(w.leaves.size());
+    for (size_t i = 0; i < w.leaves.size(); ++i)
+    {
+        const GrownLeaf& f = w.leaves[i];
+        const V3 m = f.p + f.dir * (0.5f * f.len);
+        ys[i] = m.y;
+        xs[i] = m.x;
+        zs[i] = m.z;
+    }
+    const auto at = [](std::vector<float>& v, size_t k) {
+        std::nth_element(v.begin(), v.begin() + k, v.end());
+        return v[k];
+    };
+    const size_t n = w.leaves.size(), lo = n / 200, hi = n - 1 - n / 200;
+    c.base = at(ys, n / 33);
+    const float sx = at(xs, hi) - at(xs, lo), sz = at(zs, hi) - at(zs, lo);
+    c.radius = 0.5f * std::max(sx, sz);
+    return c;
+}
+
+void fit_grown(GrownWood& w, const GrownFit& f)
+{
+    const GrownCrown c = f.crown.top > 0.f ? f.crown : grown_crown(w);
+    const float H = std::max(c.top, 0.5f);
+    const float Ht = f.height > 0.5f ? f.height : H, s0 = Ht / H;
+    const std::vector<V3> g0 = trunk_line(w);
+    const std::vector<char> stem = stem_axes(w);
+    const std::vector<int32_t> limb = limbs_of(w, stem);
+    // The crown takes the stock crown's base, top and span, the clear trunk under it the rest, neither past a third either
+    // way of the tree's own scale: a crown drawn out further showed the gaps between its limbs, one squeezed its leaves
+    // in clumps.
+    const float b = clampf(c.base, 0.03f * H, 0.85f * H);
+    float bt = f.crown_base > 0.f ? f.crown_base : b * s0;
+    const float sv = clampf((Ht - bt) / std::max(H - b, 0.1f), 0.75f * s0, 1.35f * s0);
+    bt = Ht - sv * (H - b);
+    const float st = clampf(bt / b, 0.5f * s0, 1.6f * s0);
+    const float sr = c.radius > 0.05f ? clampf((f.span > 0.f ? 0.5f * f.span : c.radius * s0) / c.radius, 0.75f * s0, 1.35f * s0)
+                                      : s0;
+    // (The height's scale eases from the trunk's to the crown's over a band round the crown's base: a limb that crosses it
+    // does not bend.)
+    const float d = 0.06f * H;
+    const auto height = [=](float y) {
+        if (y <= b - d)
+            return st * y;
+        if (y >= b + d)
+            return st * y + (sv - st) * (y - b);
+        const float u = (y - (b - d)) / (2.f * d);
+        return st * y + (sv - st) * 2.f * d * (u * u * u - 0.5f * u * u * u * u);
+    };
+    // (Across, the crown takes the stock span and the wood under it the tree's own scale: the roots and the flare keep
+    // the trunk's proportions.)
+    const auto wide = [=](float y) {
+        const float u = clampf((y - (b - d)) / (2.f * d), 0.f, 1.f);
+        return s0 + (sr - s0) * u * u * (3.f - 2.f * u);
+    };
+    const auto warp = [&](V3 p) {
+        const V3 a = across(g0.data(), uint32_t(g0.size()), p.y);
+        const float k = wide(p.y);
+        return v3(a.x * s0 + (p.x - a.x) * k, height(p.y), a.z * s0 + (p.z - a.z) * k);
+    };
     for (GrownPoint& q : w.points)
     {
-        q.p = q.p * scale;
-        q.r *= scale;
+        q.p = warp(q.p);
+        q.r *= s0;
     }
     for (GrownAxis& a : w.axes)
-        a.attach *= scale;
-    for (GrownLeaf& f : w.leaves)
+        a.attach *= s0;
+    for (GrownLeaf& l : w.leaves)
     {
-        f.p = f.p * scale;
-        f.len *= scale;
-        f.wid *= scale;
-        f.s *= scale;
+        l.p = warp(l.p);
+        l.len *= s0;
+        l.wid *= s0;
+        l.s *= s0;
     }
-    // A line's place across at a height: its points' between them, its ends' past them.
-    const auto across = [](const V3* c, uint32_t m, float y) {
-        if (y <= c[0].y)
-            return v3(c[0].x, 0.f, c[0].z);
-        for (uint32_t k = 0; k + 1 < m; ++k)
-            if (y <= c[k + 1].y)
-            {
-                const float t = (y - c[k].y) / std::max(c[k + 1].y - c[k].y, 1e-4f);
-                return v3(c[k].x + (c[k + 1].x - c[k].x) * t, 0.f, c[k].z + (c[k + 1].z - c[k].z) * t);
-            }
-        return v3(c[m - 1].x, 0.f, c[m - 1].z);
-    };
-    if (trunk && n >= 2 && !w.axes.empty())
+    // A leaning stock tree's limbs turn about their feet to the world's vertical: grown in the open they would have
+    // reached up for the light. Its stem keeps the stock line.
+    if (const V3 up = normalize(f.up); up.y < 0.9999f)
     {
-        // The grown trunk's line by height (its points that climb; a bent one's that sink back are passed by).
-        const GrownAxis& T = w.axes[0];
-        std::vector<V3> g;
-        for (uint32_t k = 0; k < T.n_points; ++k)
-            if (const V3 q = w.points[T.first_point + k].p; g.empty() || q.y > g.back().y + 1e-3f)
-                g.push_back(q);
-        if (g.size() >= 2)
+        const V3 ax = normalize(cross(v3(0.f, 1.f, 0.f), up), v3(1.f, 0.f, 0.f));
+        const float cs = up.y, sn = std::sqrt(std::max(1.f - cs * cs, 0.f));
+        std::vector<V3> foot(w.axes.size(), v3(0.f, 0.f, 0.f));
+        for (size_t i = 0; i < w.axes.size(); ++i)
+            if (limb[i] == int32_t(i) && w.axes[i].n_points)
+                foot[i] = w.points[w.axes[i].first_point].p;
+        for (size_t i = 0; i < w.axes.size(); ++i)
         {
-            // (Over the lower of the two lines' tops every slice moves as that top does.)
-            const float top = std::min(g.back().y, trunk[n - 1].y);
-            const auto shift = [&](float y) {
-                const float h = std::min(y, top);
-                return across(trunk, n, h) - across(g.data(), uint32_t(g.size()), h);
-            };
-            // The trunk follows the stock line slice by slice; every other axis moves whole with the point its limb
-            // leaves the trunk at (a limb moved by the slices of every height it crossed took the stock trunk's kinks).
-            std::vector<V3> by_axis(w.axes.size(), v3(0.f, 0.f, 0.f));
-            for (size_t i = 1; i < w.axes.size(); ++i)
+            if (limb[i] < 0)
+                continue;
+            const V3 o = foot[size_t(limb[i])];
+            const GrownAxis& a = w.axes[i];
+            for (uint32_t k = 0; k < a.n_points; ++k)
             {
-                const GrownAxis& a = w.axes[i];
-                const int32_t p = a.parent;
-                if (p > 0 && size_t(p) < i)
-                    by_axis[i] = by_axis[p];
-                else if (a.n_points)
-                    by_axis[i] = shift(w.points[a.first_point].p.y);
+                GrownPoint& q = w.points[a.first_point + k];
+                q.p = o + turned(q.p - o, ax, cs, sn);
             }
-            for (size_t i = 0; i < w.axes.size(); ++i)
-            {
-                const GrownAxis& a = w.axes[i];
-                for (uint32_t k = 0; k < a.n_points; ++k)
-                {
-                    GrownPoint& q = w.points[a.first_point + k];
-                    q.p = q.p + (i ? by_axis[i] : shift(q.p.y));
-                }
-            }
-            for (GrownLeaf& f : w.leaves)
-                f.p = f.p + (f.axis ? by_axis[f.axis] : shift(f.p.y));
         }
+        for (GrownLeaf& l : w.leaves)
+        {
+            if (l.axis >= limb.size() || limb[l.axis] < 0)
+                continue;
+            const V3 o = foot[size_t(limb[l.axis])];
+            l.p = o + turned(l.p - o, ax, cs, sn);
+            l.dir = turned(l.dir, ax, cs, sn);
+            l.side = turned(l.side, ax, cs, sn);
+        }
+    }
+    if (const std::vector<V3> g = trunk_line(w); f.trunk && f.n >= 2 && g.size() >= 2)
+    {
+        // (Over the lower of the two lines' tops every slice moves as that top does.)
+        const float top = std::min(g.back().y, f.trunk[f.n - 1].y);
+        const auto shift = [&](float y) {
+            const float h = std::min(y, top);
+            return across(f.trunk, f.n, h) - across(g.data(), uint32_t(g.size()), h);
+        };
+        // The stem follows the stock line slice by slice, its leaders too (a leader moved whole where it left the old stem
+        // kinked the trunk there); a limb moves whole with the point it leaves the stem at (one moved by the slices of every
+        // height it crossed took the stock trunk's kinks), its branches and leaves with it; a root with the stem's foot.
+        std::vector<V3> by(w.axes.size(), v3(0.f, 0.f, 0.f));
+        for (size_t i = 0; i < w.axes.size(); ++i)
+            if (!stem[i] && w.axes[i].n_points)
+                by[i] = limb[i] >= 0 && size_t(limb[i]) != i ? by[size_t(limb[i])] : shift(w.points[w.axes[i].first_point].p.y);
+        for (size_t i = 0; i < w.axes.size(); ++i)
+        {
+            const GrownAxis& a = w.axes[i];
+            for (uint32_t k = 0; k < a.n_points; ++k)
+            {
+                GrownPoint& q = w.points[a.first_point + k];
+                q.p = q.p + (stem[i] ? shift(q.p.y) : by[i]);
+            }
+        }
+        for (GrownLeaf& l : w.leaves)
+            if (l.axis < w.axes.size())
+                l.p = l.p + (stem[l.axis] ? shift(l.p.y) : by[l.axis]);
     }
     V3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
     const auto grow = [&lo, &hi](V3 q, float r) {
@@ -2012,8 +2266,8 @@ void fit_grown(GrownWood& w, float scale, const V3* trunk, uint32_t n)
     };
     for (const GrownPoint& q : w.points)
         grow(q.p, q.r);
-    for (const GrownLeaf& f : w.leaves)
-        grow(f.p + f.dir * f.len, 0.5f * f.wid);
+    for (const GrownLeaf& l : w.leaves)
+        grow(l.p + l.dir * l.len, 0.5f * l.wid);
     w.bmin = lo;
     w.bmax = hi;
 }
@@ -2033,6 +2287,7 @@ void generate_grown(const Arch& arch_in, const GrownWood& wood, uint32_t seed, u
     }
     // The crown's grid: the leaf area per cell of half a metre as a cover (the light inside the crown, its seasonal
     // order).
+    const float fill = arch.leaf_cards > 0.f ? arch.leaf_cards : kBladeFill;
     CrownGrid crown;
     crown.bmin = wood.bmin;
     crown.bmax = wood.bmax;
@@ -2050,7 +2305,7 @@ void generate_grown(const Arch& arch_in, const GrownWood& wood, uint32_t seed, u
             const V3 q = (f.p + f.dir * (0.5f * f.len) - wood.bmin) * (1.f / cell);
             const int x = std::clamp(int(q.x), 0, int(crown.nx) - 1), y = std::clamp(int(q.y), 0, int(crown.ny) - 1),
                       z = std::clamp(int(q.z), 0, int(crown.nz) - 1);
-            area[(size_t(y) * crown.nz + size_t(z)) * crown.nx + size_t(x)] += f.len * f.wid * kBladeFill;
+            area[(size_t(y) * crown.nz + size_t(z)) * crown.nx + size_t(x)] += f.len * f.wid * fill;
         }
         crown.grid.resize(area.size());
         for (size_t i = 0; i < area.size(); ++i)
@@ -2075,7 +2330,8 @@ void generate_grown(const Arch& arch_in, const GrownWood& wood, uint32_t seed, u
         ax.parent = parent;
         ax.attach = parent < 0 ? 0.f : std::min(G.attach, out.axes[size_t(parent)].length);
         ax.level = G.level;
-        ax.dead = ax.leafless = (G.flags & 1u) != 0;
+        ax.dead = (G.flags & 1u) != 0;
+        ax.leafless = (G.flags & 3u) != 0;
         ax.first_seg = uint32_t(out.segments.size());
         const GrownPoint* P = wood.points.data() + G.first_point;
         float s = 0.f;
@@ -2100,7 +2356,8 @@ void generate_grown(const Arch& arch_in, const GrownWood& wood, uint32_t seed, u
         out.axes.push_back(ax);
     }
     b.wood_segments = uint32_t(out.segments.size());
-    // The leaves as they grew, each its seasonal order from its place in the crown (the cap drops the least lit).
+    // The leaves as they grew, each its seasonal order from its place in the crown (over the cap they go alike
+    // from every part of it).
     out.leaves.reserve(wood.leaves.size());
     for (const GrownLeaf& g : wood.leaves)
     {
@@ -2114,7 +2371,7 @@ void generate_grown(const Arch& arch_in, const GrownWood& wood, uint32_t seed, u
         f.side = g.side;
         f.len = g.len;
         f.wid = g.wid;
-        f.area = g.len * g.wid * kBladeFill;
+        f.area = g.len * g.wid * fill;
         f.axis = uint32_t(axis);
         f.s = std::min(g.s, out.axes[size_t(axis)].length);
         f.rank = o.rank;
@@ -2219,6 +2476,7 @@ bool arch_set(Arch& a, const char* key, const char* value)
         {"stem_radius", &a.stem_radius}, {"stem_seg", &a.stem_seg}, {"whorl_step", &a.whorl_step},
         {"shoot_len", &a.shoot_len}, {"lai", &a.lai}, {"fill_shell", &a.fill_shell}, {"fill_clump", &a.fill_clump},
         {"fill_up", &a.fill_up}, {"fill_from", &a.fill_from}, {"spur_share", &a.spur_share}, {"spray_len", &a.spray_len},
+        {"leaf_cards", &a.leaf_cards},
         {"leaf_spacing", &a.leaf_spacing},
         {"leaf_per_node", &a.leaf_per_node}, {"leaf_phyllo", &a.leaf_phyllo}, {"leaf_flat", &a.leaf_flat},
         {"leaf_droop", &a.leaf_droop}, {"petiole", &a.petiole}, {"tip_shrink", &a.tip_shrink},
