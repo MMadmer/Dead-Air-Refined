@@ -100,6 +100,11 @@ LUA_API void luaJIT_udata_nofinalize(lua_State *L, int idx);
 LUA_API void luaJIT_udata_fastindex(lua_CFunction index, lua_CFunction newindex,
 				    lua_CFunction property);
 
+/* The block of the full userdata at idx whose metatable holds the index function of luaJIT_udata_fastindex() at [1],
+** or NULL: one call in place of lua_touserdata, lua_getmetatable, lua_rawgeti and lua_tocfunction.
+*/
+LUA_API void *luaJIT_udata_instance(lua_State *L, int idx);
+
 /* Enforce (dynamic) linker error for version mismatches. Call from main. */
 LUA_API void LUAJIT_VERSION_SYM(void);
 

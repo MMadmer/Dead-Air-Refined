@@ -835,6 +835,20 @@ LUA_API void luaJIT_udata_fastindex(lua_CFunction index, lua_CFunction newindex,
   lj_meta_udprop = property;
 }
 
+LUA_API void *luaJIT_udata_instance(lua_State *L, int idx)
+{
+  cTValue *o = index2adr(L, idx);
+  if (tvisudata(o)) {
+    GCtab *mt = tabref(udataV(o)->metatable);
+    if (mt) {
+      cTValue *tv = lj_tab_getint(mt, 1);
+      if (tv && tvisfunc(tv) && lj_meta_isudfn(funcV(tv), lj_meta_udindex))
+	return uddata(udataV(o));
+    }
+  }
+  return NULL;
+}
+
 LUA_API void lua_concat(lua_State *L, int n)
 {
   lj_checkapi_slot(n);
