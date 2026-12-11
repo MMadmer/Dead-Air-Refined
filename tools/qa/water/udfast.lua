@@ -177,6 +177,21 @@ local function depend()
 	return alive
 end
 
+-- ini_file reads the parse it shares with every other ini_file of the file until it writes: two read the same, and
+-- a write is the writer's alone, also for one opened after it.
+local function inishare()
+	local a, b = ini_file("system.ltx"), ini_file("system.ltx")
+	local first
+	a:section_for_each(function(name) first = first or name end)
+	local ok = first ~= nil and a:section_count() == b:section_count() and a:line_count(first) == b:line_count(first)
+	a:save_at_end(false)
+	a:set_readonly(false)
+	a:w_string(first, "qa_udfast_key", "1")
+	local c = ini_file("system.ltx")
+	return ok and a:line_exist(first, "qa_udfast_key") and not b:line_exist(first, "qa_udfast_key")
+		and not c:line_exist(first, "qa_udfast_key") and b:section_count() == c:section_count()
+end
+
 local frames = 0
 local function on_update()
 	if not db.actor then return end
@@ -193,6 +208,7 @@ local function on_update()
 	local interp = depend()
 	jit.on()
 	printf(string.format("[qa] udfast depend interp=%d jit=%d of 64", interp, depend()))
+	printf("[qa] udfast inishare " .. (inishare() and "ok" or "BROKEN"))
 	reads("member", o, "n")
 	reads("method", o, "scale")
 	reads("prop", v, "x")

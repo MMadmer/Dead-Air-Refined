@@ -381,7 +381,7 @@ index 7dfbed8c..0868ede4 100644
 +}
 +#endif
 diff --git a/src/lj_api.c b/src/lj_api.c
-index f972a760..a2af116c 100644
+index f972a760..042c0c16 100644
 --- a/src/lj_api.c
 +++ b/src/lj_api.c
 @@ -26,6 +26,55 @@
@@ -440,7 +440,7 @@ index f972a760..a2af116c 100644
  /* -- Common helper functions --------------------------------------------- */
  
  #define lj_checkapi_slot(idx) \
-@@ -757,6 +806,35 @@ LUA_API void *lua_newuserdata(lua_State *L, size_t size)
+@@ -757,6 +806,49 @@ LUA_API void *lua_newuserdata(lua_State *L, size_t size)
    return uddata(ud);
  }
  
@@ -473,10 +473,24 @@ index f972a760..a2af116c 100644
 +  lj_meta_udprop = property;
 +}
 +
++LUA_API void *luaJIT_udata_instance(lua_State *L, int idx)
++{
++  cTValue *o = index2adr(L, idx);
++  if (tvisudata(o)) {
++    GCtab *mt = tabref(udataV(o)->metatable);
++    if (mt) {
++      cTValue *tv = lj_tab_getint(mt, 1);
++      if (tv && tvisfunc(tv) && lj_meta_isudfn(funcV(tv), lj_meta_udindex))
++	return uddata(udataV(o));
++    }
++  }
++  return NULL;
++}
++
  LUA_API void lua_concat(lua_State *L, int n)
  {
    lj_checkapi_slot(n);
-@@ -1264,12 +1342,18 @@ LUA_API int lua_gc(lua_State *L, int what, int data)
+@@ -1264,12 +1356,18 @@ LUA_API int lua_gc(lua_State *L, int what, int data)
      GCSize a = (GCSize)data << 10;
      g->gc.threshold = (a <= g->gc.total) ? (g->gc.total - a) : 0;
      while (g->gc.total >= g->gc.threshold)
@@ -1264,10 +1278,10 @@ index e659e100..1f5fd81d 100644
  #if defined(luajit_c)
  #define LUA_PROGNAME	"luajit"  /* Fallback frontend name. */
 diff --git a/src/luajit_rolling.h b/src/luajit_rolling.h
-index f0b64f2a..818c90fd 100644
+index f0b64f2a..b9ef3ece 100644
 --- a/src/luajit_rolling.h
 +++ b/src/luajit_rolling.h
-@@ -73,6 +73,33 @@ LUA_API void luaJIT_profile_stop(lua_State *L);
+@@ -73,6 +73,38 @@ LUA_API void luaJIT_profile_stop(lua_State *L);
  LUA_API const char *luaJIT_profile_dumpstack(lua_State *L, const char *fmt,
  					     int depth, size_t *len);
  
@@ -1297,6 +1311,11 @@ index f0b64f2a..818c90fd 100644
 +*/
 +LUA_API void luaJIT_udata_fastindex(lua_CFunction index, lua_CFunction newindex,
 +				    lua_CFunction property);
++
++/* The block of the full userdata at idx whose metatable holds the index function of luaJIT_udata_fastindex() at [1],
++** or NULL: one call in place of lua_touserdata, lua_getmetatable, lua_rawgeti and lua_tocfunction.
++*/
++LUA_API void *luaJIT_udata_instance(lua_State *L, int idx);
 +
  /* Enforce (dynamic) linker error for version mismatches. Call from main. */
  LUA_API void LUAJIT_VERSION_SYM(void);

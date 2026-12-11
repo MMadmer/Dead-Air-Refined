@@ -2,6 +2,8 @@
 #ifndef xr_iniH
 #define xr_iniH
 
+#include <memory>
+
 #include "fastdelegate.h"
 #include "xrCore/xrstring.h"
 #include "xrCore/_flags.h"
@@ -129,6 +131,10 @@ private:
     bool m_xmsChildrenMade{false};
     // XMS: a module's items are being applied: what is made now is theirs
     bool m_xmsItemStage{false};
+    // The ini whose sections DATA holds while this one has changed none of them (share_sections).
+    std::shared_ptr<const CInifile> m_sharedSource;
+
+    void own_sections();
 
     void Load(IReader* F, pcstr path, allow_include_func_t allow_include_func = nullptr);
     void insert_section(Sect* section);
@@ -177,6 +183,10 @@ protected:
 
 public:
 
+    // Reads the sections of source instead of copies of them until this ini changes one: the first change copies
+    // them. source is never changed while an ini reads it.
+    void share_sections(std::shared_ptr<const CInifile> source);
+
     bool save_as(pcstr new_fname = nullptr);
     void save_as(IWriter& writer, bool bcheck = false) const;
     void save_at_end(bool b) noexcept { m_flags.set(eSaveAtEnd, b); }
@@ -192,7 +202,11 @@ public:
     u32 section_count() const;
     bool section_exist(pcstr S) const;
     bool section_exist(const shared_str& S) const;
-    Root& sections() { return DATA; }
+    Root& sections()
+    {
+        own_sections();
+        return DATA;
+    }
     // Section lookup goes through m_sectionIndex, not through DATA, so anything that
     // replaces DATA wholesale has to say so - otherwise every section silently
     // stops existing.

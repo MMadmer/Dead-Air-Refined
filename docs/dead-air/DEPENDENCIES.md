@@ -13,8 +13,8 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | GameSpy | `5597a6c582` | Pinned OpenXRay fork plus local x64 warning fixes. |
 | GLI | `3542f8830` | Pinned upstream revision. |
 | litehtml | `v0.10` (`9bc84b8b`) | Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
-| LuaJIT | `b6af1e75d1` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. |
-| Luabind | `dff7bf3b1b` | Dead Air integration revision; its changes to the collector's work are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
+| LuaJIT | `b288dc6ecd` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. |
+| Luabind | `16be280700` | Dead Air integration revision; its changes to the collector's work are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
 | mimalloc | `v3.4.3` (`152fbf2634`) | Static allocator built from pinned source for each configuration. |
 | SDL2 | `2.32.8` (`98d1f3a45a`) | Shared runtime and headers built from pinned source. |
 | SSE2NEON | `3b70b3727` | Pinned upstream revision. |
@@ -43,6 +43,7 @@ could be neither run nor translated, and the saves holding them would stop loadi
 | `luaJIT_gcframe()` | The collector's implicit steps take at most a set time a frame; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_nofinalize()`, marked userdata set aside | The atomic phase no longer walks every userdata alive in one go; see `LUA_RUNTIME.md`. |
 | `luaJIT_udata_fastindex()` | The interpreter and the JIT look luabind instances' members up themselves instead of calling luabind's `__index` and `__newindex`; see `LUA_RUNTIME.md`. |
+| `luaJIT_udata_instance()` | luabind tells its instances from other userdata in one call for every argument of a class type. |
 | LuaJIT 2.0 bytecode in `lj_bcread.c` | Closures inside saves of the original game. |
 | String IDs derived from content | Upstream hashes a table key by an ID handed out when its string is interned, so `pairs()` order depends on the history of the session. Scripts save state with one `pairs()` walk and load it with another, in another session. The ID is the unseeded LuaJIT 2.0 hash again, which also keeps the order existing saves were written in. |
 | Casts at four sites | The LuaJIT target builds without a single warning at `/W3`. |

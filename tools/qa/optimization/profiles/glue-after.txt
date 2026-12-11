@@ -1,0 +1,628 @@
+[LUA]  PROFILE: begin level=l01_escape seconds=20
+~ [profiler] sampling the game thread at 1000 Hz
+[LUA]  PROFILE: fps 76.4 over 1529 frame(s) in 20011 ms
+~ [profiler] 19993 sample(s), 19993 busy, 3968 distinct symbol(s), 0 suspend failure(s)
+~ [profiler] --- self time (where the game thread actually was) ---
+~ [profiler] self   7.50%    1500  ntdll!ZwWaitForMultipleObjects
+~ [profiler] self   4.90%     980  xrCore!TaskQueue::pop
+~ [profiler] self   4.80%     959  xrCore!TaskManager::Wait
+~ [profiler] self   3.94%     787  xrCore!TaskManager::TryToSteal
+~ [profiler] self   3.67%     734  nvoglv64!vkGetInstanceProcAddr
+~ [profiler] self   1.86%     372  xrCDB!box_walker<0>::walk
+~ [profiler] self   1.63%     326  VCRUNTIME140!_NLG_Return2
+~ [profiler] self   1.53%     306  xrRender_R6!xray::render::render_r6::CKinematicsAnimated::LL_BuldBoneMatrixDequatize
+~ [profiler] self   1.41%     282  VCRUNTIME140!_CxxUnregisterExceptionObject
+~ [profiler] self   1.23%     245  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_leafs_static
+~ [profiler] self   1.23%     245  xrCDB!Spatial::ray_walker<1,0,0>::walk
+~ [profiler] self   1.02%     203  xrRender_R6!xray::render::render_r6::da_texture_stream_want
+~ [profiler] self   1.00%     200  ntdll!RtlSizeHeap
+~ [profiler] self   0.97%     193  xrRender_R6!xray::render::render_r6::CBackend::set_Constants
+~ [profiler] self   0.94%     187  xrRender_R6!gvk::impl::Context::PrepareDraw
+~ [profiler] self   0.88%     175  ntdll!ZwSetEvent
+~ [profiler] self   0.86%     172  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_static
+~ [profiler] self   0.81%     162  ucrtbase!strcmp
+~ [profiler] self   0.75%     150  VCRUNTIME140!_intrinsic_setjmpex
+~ [profiler] self   0.74%     148  xrCDB!walker::walk
+~ [profiler] self   0.73%     145  LuaJIT!lj_tab_get
+~ [profiler] self   0.71%     141  LuaJIT!lj_BC_JLOOP
+~ [profiler] self   0.67%     133  xrCDB!CDB::ray_collider<1,1,1,0>::_stab
+~ [profiler] self   0.63%     126  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::insert_static
+~ [profiler] self   0.61%     122  xrRender_R6!xray::render::render_r6::CConstantBuffer::Update
+~ [profiler] self   0.59%     117  xrRender_R6!xray::render::render_r6::CSkeletonX::_Render
+~ [profiler] self   0.58%     115  xrRender_R6!xray::render::render_r6::R_constant_table::get
+~ [profiler] self   0.57%     114  xrCDB!CDB::ray_collider<1,1,0,1>::_stab
+~ [profiler] self   0.48%      95  ODE!SOR_LCP
+~ [profiler] self   0.47%      94  LuaJIT!lj_BC_TGETS
+~ [profiler] self   0.45%      90  ntdll!RtlFreeHeap
+~ [profiler] self   0.45%      89  xrRender_R6!gvk::impl::Context::FinishCommandList
+~ [profiler] self   0.44%      87  LuaJIT!lj_str_new
+~ [profiler] self   0.43%      85  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::static_cover
+~ [profiler] self   0.42%      84  xrRender_R6!xray::render::render_r6::da_clusters_cull
+~ [profiler] self   0.42%      84  ntdll!RtlAcquireSRWLockExclusive
+~ [profiler] self   0.39%      78  xrRender_R6!xray::render::render_r6::CBackend::UpdateConstantBuffers
+~ [profiler] self   0.39%      77  xrRender_R6!xray::render::render_r6::CBackend::set_Pass
+~ [profiler] self   0.39%      77  xrRender_R6!xray::render::render_r6::CBackend::set_Textures
+~ [profiler] self   0.37%      74  LuaJIT!lj_vm_next
+~ [profiler] self   0.36%      72  xrRender_R6!xray::render::render_r6::R_constants::queue_for_flush
+~ [profiler] self   0.34%      67  nvoglv64!DrvPresentBuffers
+~ [profiler] self   0.33%      66  xrRender_R6!xray::render::render_r6::CHOM::visible
+~ [profiler] self   0.33%      66  xrRender_R6!xray::render::render_r6::CKinematics::CLBone
+~ [profiler] self   0.33%      65  VCRUNTIME140!_RTDynamicCast
+~ [profiler] self   0.32%      64  ucrtbase!fpclassf
+~ [profiler] self   0.31%      61  xrGame!SpatialBase::GetSpatialData
+~ [profiler] self   0.31%      61  LuaJIT!lj_meta_tget
+~ [profiler] self   0.28%      56  xrRender_R6!xray::render::render_r6::CTexture::Apply
+~ [profiler] self   0.28%      55  xrCDB!CDB::ray_collider<1,1,0,0>::_prim
+~ [profiler] self   0.27%      53  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::build_subspace_dynamic
+~ [profiler] self   0.26%      52  xrRender_R6!xray::render::render_r6::CKinematics::Bone_Calculate
+~ [profiler] self   0.26%      52  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::insert_dynamic
+~ [profiler] self   0.26%      52  ntdll!NtAlertThreadByThreadId
+~ [profiler] self   0.26%      51  xrRender_R6!xray::render::render_r6::cmp_pass<xr_fixed_map_node<xray::render::render_r6::SPass *,xray::render::render_r6::R_dsgraph::mapNormalItems> *>
+~ [profiler] self   0.25%      50  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::render_graph
+~ [profiler] self   0.25%      50  xrRender_R6!std::_Hash<std::_Umap_traits<gvk::impl::Resource *,gvk::impl::StateTracker::Local,std::_Uhash_compare<gvk::impl::Resource *,std::hash<gvk::impl::Resource *>,std::equal_to<gvk::impl::Resource *> >,std::allocator<std::pair<gvk::impl::Resource * const,gvk::impl::StateTracker::Local> >,0> >::_Try_emplace<gvk::impl::Resource * const &>
+~ [profiler] self   0.25%      50  xrRender_R6!gvk::impl::FrontContext::Map
+~ [profiler] self   0.24%      48  LuaJIT!index2adr
+~ [profiler] self   0.24%      48  xrRender_R6!gvk::impl::DeviceChild<gvk::DomainShader>::AddRef
+~ [profiler] self   0.24%      47  xrGame!CCustomMonster::UpdateCL
+~ [profiler] self   0.23%      46  xrRender_R6!xray::render::render_r6::test_Level
+~ [profiler] self   0.23%      46  xrRender_R6!xray::render::render_r6::CBackend::ApplyVertexLayout
+~ [profiler] self   0.23%      45  xrGame!CAI_Stalker::UpdateCL
+~ [profiler] self   0.23%      45  xrRender_R6!xray::render::render_r6::`anonymous namespace'::render_tree_batches
+~ [profiler] self   0.22%      44  nvoglv64!vk_icdNegotiateLoaderICDInterfaceVersion
+~ [profiler] self   0.22%      43  xrCDB!CDB::ray_collider<1,0,0,1>::_stab
+~ [profiler] self   0.21%      41  xrRender_R6!gvk::impl::StateTracker::Access
+~ [profiler] self   0.20%      39  LuaJIT!lj_cont_stitch
+~ [profiler] self   0.20%      39  xrCore!str_container::dock
+~ [profiler] self   0.19%      37  xrRender_R6!xray::render::render_r6::CKinematicsAnimated::LL_GetMotion
+~ [profiler] self   0.19%      37  xrRender_R6!Fmatrix::mul
+~ [profiler] self   0.18%      35  xrRender_R6!`anonymous namespace'::_Finding::_Find_impl<`anonymous namespace'::_Finding::_Find_traits_8,0,unsigned __int64>
+~ [profiler] self   0.18%      35  ntdll!RtlReleaseSRWLockExclusive
+~ [profiler] self   0.18%      35  LuaJIT!gc_sweep
+~ [profiler] self   0.17%      33  xrGame!CIKLimbsController::Update
+~ [profiler] self   0.17%      33  xrRender_R6!xray::render::render_r6::CKinematics::BoneChain_Calculate
+~ [profiler] self   0.17%      33  ucrtbase!sinf
+~ [profiler] self   0.17%      33  LuaJIT!lj_BC_CALL
+~ [profiler] self   0.16%      32  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::render_lods
+~ [profiler] self   0.16%      31  xrRender_R6!xray::render::render_r6::CBackend::Invalidate
+~ [profiler] self   0.16%      31  ODE!dGeomMoved
+~ [profiler] self   0.16%      31  win32u!NtGdiDdDDISignalSynchronizationObjectFromCpu
+~ [profiler] self   0.16%      31  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::get_normal_pass_items
+~ [profiler] self   0.16%      31  ucrtbase!powf
+~ [profiler] self   0.15%      30  MSVCP140!Mtx_lock
+~ [profiler] self   0.15%      30  xrCDB!CDB::ray_collider<1,1,0,0>::_stab
+~ [profiler] self   0.15%      30  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::render_static_parallel
+~ [profiler] self   0.15%      30  LuaJIT!lua_rawgeti
+~ [profiler] self   0.15%      29  xrGame!CAI_Stalker::Radius
+~ [profiler] self   0.15%      29  ODE!dxGeomTransform::computeFinalTx
+~ [profiler] self   0.14%      28  LuaJIT!lj_vm_exit_interp
+~ [profiler] self   0.14%      28  xrRender_R6!gvk::impl::`anonymous namespace'::SetShaderResources
+~ [profiler] self   0.14%      27  xrGame!CGameObject::callback
+~ [profiler] self   0.14%      27  xrRender_R6!gvk::impl::Hash64
+~ [profiler] self   0.14%      27  LuaJIT!lj_alloc_free
+~ [profiler] self   0.14%      27  xrRender_R6!gvk::impl::`anonymous namespace'::FillSet
+~ [profiler] self   0.13%      26  LuaJIT!lj_cont_dispatch
+~ [profiler] self   0.13%      26  ucrtbase!expf
+~ [profiler] self   0.13%      26  ucrtbase!strlen
+~ [profiler] self   0.13%      26  xrRender_R6!gvk::impl::DynamicHeap::Allocate
+~ [profiler] self   0.13%      26  xrRender_R6!xray::render::render_r6::R_xforms::set_W
+~ [profiler] self   0.13%      26  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_leafs_dynamic
+~ [profiler] self   0.13%      26  xrRender_R6!std::_Sort_unchecked<xray::render::render_r6::R_dsgraph::_NormalItem *,``xray::render::render_r6::sort_pass_items<std::vector<xr_fixed_map_node<xray::render::render_r6::SPass *,xray::render::render_r6::R_dsgraph::mapNormalItems> *,xalloc<xr_fixed_map_node<xray::render::render_r6::SPass *,xray::render::render_r6::R_dsgraph::mapNormalItems> *> > >'::`2'::<lambda_1>::operator()'::`5'::<lambda_1> >
+~ [profiler] self   0.13%      25  xrGame!CBaseMonster::UpdateCL
+~ [profiler] self   0.13%      25  xrRender_R6!DaSeasonCurve::at
+~ [profiler] self   0.13%      25  LuaJIT!lj_alloc_malloc
+~ [profiler] self   0.13%      25  LuaJIT!lj_BC_CALLM
+~ [profiler] self   0.13%      25  xrRender_R6!xray::render::render_r6::CKinematics::CalculateBones
+~ [profiler] self   0.12%      24  luabind!luabind::detail::object_rep::get_instance
+~ [profiler] self   0.12%      23  xrRender_R6!gvk::impl::DynamicHeap::Reclaim
+~ [profiler] self   0.12%      23  xrRender_R6!xray::render::render_r6::CKinematicsAnimated::LL_BoneMatrixBuild
+~ [profiler] self   0.11%      22  xrEngine!std::_Pop_heap_hole_by_index<CSheduler::Item *,CSheduler::Item,std::less<void> >
+~ [profiler] self   0.11%      22  xrCore!CInifile::find_section
+~ [profiler] self   0.11%      22  xrRender_R6!xray::render::render_r6::da_grass_frame_latch
+~ [profiler] self   0.11%      22  xrGame!CWeaponMagazined::UpdateSounds
+~ [profiler] self   0.11%      22  xrRender_R6!xray::render::render_r6::CRenderState::Apply
+~ [profiler] self   0.11%      22  xrGame!CMapLocation::UpdateSpot
+~ [profiler] self   0.11%      22  LuaJIT!lj_vm_call_dispatch_f
+~ [profiler] self   0.11%      21  ntdll!RtlEnterCriticalSection
+~ [profiler] self   0.11%      21  win32u!NtGdiDdDDIWaitForSynchronizationObjectFromCpu
+~ [profiler] self   0.11%      21  LuaJIT!lua_gettop
+~ [profiler] self   0.11%      21  xrGame!CGameObject::shedule_Needed
+~ [profiler] self   0.11%      21  ucrtbase!stricmp_l
+~ [profiler] self   0.11%      21  xrEngine!da_wf_noise
+~ [profiler] self   0.10%      20  xrSound!CSoundRender_Core::update
+~ [profiler] self   0.10%      20  ntdll!RtlSleepConditionVariableCS
+~ [profiler] self   0.10%      20  xrGame!CGameObject::Radius
+~ [profiler] self   0.10%      20  luabind!phmap::priv::raw_hash_set<phmap::priv::FlatHashMapPolicy<type_info const *,unsigned __int64>,phmap::Hash<type_info const *>,std::equal_to<type_info const *>,luabind::memory_allocator<std::pair<type_info const * const,unsigned __int64> > >::find<type_info const *>
+~ [profiler] self   0.10%      20  xrRender_R6!gvk::impl::FrontContext::End
+~ [profiler] self   0.10%      20  xrUICore!CUIWindow::Update
+~ [profiler] self   0.10%      19  xrGame!CMovementManager::move_along_path
+~ [profiler] self   0.10%      19  soft_oal!alSourceQueueBufferLayersSOFT
+~ [profiler] self   0.10%      19  xrCore!crc32
+~ [profiler] self   0.09%      18  ntdll!ZwWaitForAlertByThreadId
+~ [profiler] self   0.09%      18  xrGame!CStalkerAnimationManager::update
+~ [profiler] self   0.09%      18  xrRender_R6!xray::render::render_r6::`anonymous namespace'::less_tree_draw
+~ [profiler] self   0.09%      18  xrRender_R6!xray::render::render_r6::occRasterizer::test
+~ [profiler] self   0.09%      18  xrGame!CGameObject::SetCrowUpdateFrame
+~ [profiler] self   0.09%      18  xrCDB!CDB::ray_collider<1,0,0,0>::_stab
+~ [profiler] self   0.09%      18  ucrtbase!cosf
+~ [profiler] self   0.09%      17  xrRender_R6!xray::render::render_r6::da_clusters_draw_pass
+~ [profiler] self   0.09%      17  ntdll!RtlUpcaseUnicodeString
+~ [profiler] self   0.09%      17  ntdll!RtlQueryPerformanceCounter
+~ [profiler] self   0.09%      17  LuaJIT!lj_BC_UGET
+~ [profiler] self   0.09%      17  xrRender_R6!xray::render::render_r6::_visible
+~ [profiler] self   0.09%      17  xrEngine!CSheduler::ProcessStep
+~ [profiler] self   0.09%      17  xrRender_R6!xray::render::render_r6::FTreeVisual::Render
+~ [profiler] self   0.09%      17  ?!0x7ffd47873432
+~ [profiler] self   0.09%      17  xrRender_R6!xray::render::render_r6::CConstantBuffer::set
+~ [profiler] self   0.08%      16  LuaJIT!luaJIT_udata_instance
+~ [profiler] self   0.08%      16  xrRender_R6!gvk::impl::Context::IASetVertexBuffers
+~ [profiler] self   0.08%      16  LuaJIT!lj_BC_RET
+~ [profiler] self   0.08%      15  xrRender_R6!xray::render::render_r6::da_veg::for_cells<`xray::render::render_r6::da_veg_lights_prepare'::`15'::<lambda_1> >
+~ [profiler] self   0.08%      15  xrCore!CRandom::randI
+~ [profiler] self   0.08%      15  xrRender_R6!xray::render::render_r6::StateUtils::GetHash
+~ [profiler] self   0.08%      15  ucrtbase!log2f
+~ [profiler] self   0.08%      15  xrRender_R6!xray::render::render_r6::CKinematicsAnimated::LL_UpdateTracks
+~ [profiler] self   0.08%      15  xrUICore!CUITextureMaster::ItemExist
+~ [profiler] self   0.08%      15  xrGame!da_snow_deform_entity
+~ [profiler] self   0.08%      15  xrEngine!CObjectList::SingleUpdate
+~ [profiler] self   0.08%      15  xrRender_R6!gvk::impl::StateTracker::Require
+~ [profiler] self   0.08%      15  xrGame!CGameObject::GetUpdateFrame
+~ [profiler] self   0.08%      15  ucrtbase!towlower_l
+~ [profiler] self   0.07%      14  LuaJIT!gc_traverse_tab
+~ [profiler] self   0.07%      14  xrEngine!da_snow_texel_depth
+~ [profiler] self   0.07%      14  xrRender_R6!xray::render::render_r6::`anonymous namespace'::grid_frame
+~ [profiler] self   0.07%      14  ODE!dxQuickStepper
+~ [profiler] self   0.07%      14  luabind!luabind::weak_ref::get
+~ [profiler] self   0.07%      14  LuaJIT!lj_BC_JFUNCF
+~ [profiler] self   0.07%      14  xrRender_R6!std::_Sort_unchecked<xray::render::render_r6::`anonymous namespace'::TreeBatchItem *,bool (__cdecl*)(xray::render::render_r6::A0xbb31c0fa::TreeBatchItem const &,xray::render::render_r6::A0xbb31c0fa::TreeBatchItem const &)>
+~ [profiler] self   0.07%      14  xrGame!CGameObject::dcast_Renderable
+~ [profiler] self   0.07%      14  xrRender_R6!gvk::impl::StateTracker::LocalOf
+~ [profiler] self   0.07%      14  xrRender_R6!SpatialBase::GetSpatialData
+~ [profiler] self   0.07%      14  xrRender_R6!_valid<float>
+~ [profiler] self   0.07%      14  nvoglv64!vkEnumerateInstanceLayerProperties
+~ [profiler] self   0.07%      14  xrGame!CGameObject::UpdateCL
+~ [profiler] self   0.07%      13  xrGame!CControlAnimationBase::SelectAnimation
+~ [profiler] self   0.07%      13  ntdll!NtProtectVirtualMemory
+~ [profiler] self   0.07%      13  xrRender_R6!memcpy
+~ [profiler] self   0.07%      13  ntdll!RtlFlsGetValue2
+~ [profiler] self   0.07%      13  xrGame!stalker_movement_manager_obstacles::move_along_path
+~ [profiler] self   0.07%      13  ucrtbase!atan2f
+~ [profiler] self   0.07%      13  ODE!dInternalStepIsland_x2
+~ [profiler] self   0.07%      13  xrRender_R6!std::_Sort_unchecked<xr_fixed_map_node<xray::render::render_r6::SPass *,xray::render::render_r6::R_dsgraph::mapNormalItems> * *,bool (__cdecl*)(xr_fixed_map_node<xray::render::render_r6::SPass *,xray::render::render_r6::R_dsgraph::mapNormalItems> * const &,xr_fixed_map_node<xray::render::render_r6::SPass *,xray::render::render_r6::R_dsgraph::mapNormalItems> * const &)>
+~ [profiler] self   0.07%      13  xrGame!CQuadTree<doors::door>::nearest
+~ [profiler] self   0.07%      13  xrRender_R6!xray::render::render_r6::Fvisual::Render
+~ [profiler] self   0.07%      13  xrCDB!CObjectSpace::GetNearest
+~ [profiler] self   0.07%      13  LuaJIT!lua_type
+~ [profiler] self   0.07%      13  xrRender_R6!xray::render::render_r6::CRender::Render
+~ [profiler] self   0.07%      13  xrCDB!CDB::ray_collider<1,0,1,0>::_stab
+~ [profiler] self   0.06%      12  xrParticles!PAPI::CParticleManager::Update
+~ [profiler] self   0.06%      12  xrRender_R6!xray::render::render_r6::CKinematics::Bone_GetAnimPos
+~ [profiler] self   0.06%      12  ODE!dxSpace::computeAABB
+~ [profiler] self   0.06%      12  xrRender_R6!gvk::impl::Query::GetDataSize
+~ [profiler] self   0.06%      12  xrGame!CProblemSolver<COperatorConditionAbstract<unsigned int,bool>,CConditionState<COperatorConditionAbstract<unsigned int,bool> >,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,unsigned int,0,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *>::actual
+~ [profiler] self   0.06%      12  xrCore!mi_malloc
+~ [profiler] self   0.06%      12  xrGame!CGameObject::spatial_update
+~ [profiler] self   0.06%      12  xrGame!CSetupManager<CSightControlAction,CAI_Stalker,unsigned int>::update
+~ [profiler] self   0.06%      12  ntdll!RtlReleaseSRWLockShared
+~ [profiler] self   0.06%      12  xrGame!CGameObject::getDestroy
+~ [profiler] self   0.06%      12  xrGame!CStalkerAnimationManager::assign_head_animation
+~ [profiler] self   0.06%      12  xrEngine!da_snow_depth_at
+~ [profiler] self   0.06%      11  xrRender_R6!gvk::impl::`anonymous namespace'::WriteSet
+~ [profiler] self   0.06%      11  xrRender_R6!xray::render::render_r6::CPortalTraverser::traverse_sector
+~ [profiler] self   0.06%      11  luabind!luabind::detail::cast_graph::impl::cast
+~ [profiler] self   0.06%      11  ODE!dxSimpleSpace::collide2
+~ [profiler] self   0.06%      11  xrRender_R6!xray::render::render_r6::da_lv_draw
+~ [profiler] self   0.06%      11  xrCore!motion_marks::pick_mark
+~ [profiler] self   0.06%      11  ODE!dCollide
+~ [profiler] self   0.06%      11  xrRender_R6!xray::render::render_r6::dxUIShader::GetBaseTexture
+~ [profiler] self   0.06%      11  xrRender_R6!`xray::render::render_r6::PS::CParticleEffect::ParticleRenderStream'::`2'::<lambda_1>::operator()
+~ [profiler] self   0.06%      11  xrPhysics!dcTriListCollider::dTriCyl
+~ [profiler] self   0.06%      11  luabind!luabind::detail::class_rep::static_class_gettable
+~ [profiler] self   0.06%      11  xrGame!CIKFoot::SetFootGeom
+~ [profiler] self   0.06%      11  xrRender_R6!std::_Sort_unchecked<xray::render::render_r6::`anonymous namespace'::DrawRec *,`xray::render::render_r6::da_clusters_cull'::`2'::<lambda_4> >
+~ [profiler] self   0.06%      11  ODE!dxGeomTransform::computeAABB
+~ [profiler] self   0.06%      11  LuaJIT!lj_BC_GGET
+~ [profiler] self   0.06%      11  xrRender_R6!xray::render::render_r6::cl_eye_D::setup
+~ [profiler] self   0.06%      11  xrRender_R6!xray::render::render_r6::CBackend::apply_lmaterial
+~ [profiler] self   0.06%      11  LuaJIT!hashkey
+~ [profiler] self   0.06%      11  xrRender_R6!gvk::impl::Context::IASetInputLayout
+~ [profiler] self   0.06%      11  xrRender_R6!xray::render::render_r6::FTreeVisual_PM::GetInstancedDraw
+~ [profiler] self   0.06%      11  xrCDB!CFrustum::CreateFromMatrix
+~ [profiler] self   0.06%      11  xrGame!CParticlesPlayer::UpdateParticles
+~ [profiler] self   0.06%      11  xrGame!CGameObject::H_Parent
+~ [profiler] self   0.05%      10  xrRender_R6!xray::render::render_r6::`anonymous namespace'::draw_range_class
+~ [profiler] self   0.05%      10  LuaJIT!propagatemark
+~ [profiler] self   0.05%      10  xrRender_R6!__security_check_cookie
+~ [profiler] self   0.05%      10  xrGame!ik_foot_collider::collide
+~ [profiler] self   0.05%      10  ODE!dGeomGetData
+~ [profiler] self   0.05%      10  ODE!dCollideTransform
+~ [profiler] self   0.05%      10  LuaJIT!gc_onestep
+~ [profiler] self   0.05%      10  xrRender_R6!std::_Sort_unchecked<std::pair<float,ISpatial *> *,`xray::render::render_r6::R_dsgraph_structure::build_subspace_dynamic'::`28'::<lambda_2> >
+~ [profiler] self   0.05%      10  xrPhysics!CollideIntoGroup
+~ [profiler] self   0.05%      10  xrRender_R6!xray::render::render_r6::dxFontRender::OnRender
+~ [profiler] self   0.05%      10  xrRender_R6!std::vector<unsigned int,xalloc<unsigned int> >::_Insert_counted_range<unsigned int const *>
+~ [profiler] self   0.05%      10  luabind!luabind::weak_ref::state
+~ [profiler] self   0.05%      10  xrRender_R6!xray::render::render_r6::cl_da_grade_params::setup
+~ [profiler] self   0.05%      10  xrRender_R6!xray::render::render_r6::CKinematicsAnimated::motion_id_usable
+~ [profiler] self   0.05%      10  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::reset
+~ [profiler] self   0.05%      10  xrRender_R6!gvk::impl::Context::Map
+~ [profiler] self   0.05%      10  LuaJIT!lua_touserdata
+~ [profiler] self   0.05%      10  xrGame!CPropertyStorage::property
+~ [profiler] self   0.05%      10  ntdll!NtAlertThreadByThreadIdEx
+~ [profiler] self   0.05%      10  LuaJIT!lj_tab_getstr
+~ [profiler] self   0.05%      10  xrGame!CGameObject::MakeMeCrow
+~ [profiler] self   0.05%      10  xrGame!CScriptGameObject::get_campfire
+~ [profiler] self   0.05%      10  xrRender_R6!xray::render::render_r6::CSkeletonX_PM::Render
+~ [profiler] self   0.05%      10  xrRender_R6!xray::render::render_r6::cl_sun0_dir_e::setup
+~ [profiler] self   0.05%       9  xrGame!RenderableBase::renderable_ROS
+~ [profiler] self   0.05%       9  ntdll!RtlSleepConditionVariableSRW
+~ [profiler] self   0.05%       9  ntdll!RtlQueryFeatureConfiguration
+~ [profiler] self   0.05%       9  xrCore!ScopeLock::ScopeLock
+~ [profiler] self   0.05%       9  ntdll!NtCreateEvent
+~ [profiler] self   0.05%       9  xrRender_R6!gvk::impl::Context::ReleaseBindings
+~ [profiler] self   0.05%       9  xrRender_R6!xray::render::render_r6::CKinematics::GetBoneData
+~ [profiler] self   0.05%       9  xrRender_R6!gvk::impl::`anonymous namespace'::SetConstantBuffers
+~ [profiler] self   0.05%       9  xrRender_R6!xray::render::render_r6::render_item<xr_fixed_map_node<float,xray::render::render_r6::R_dsgraph::_MatrixItemS> >
+~ [profiler] self   0.05%       9  xrCore!Lock::Enter
+~ [profiler] self   0.05%       9  xrRender_R6!std::_Hash<std::_Umap_traits<unsigned __int64,gvk::impl::BlendState *,std::_Uhash_compare<unsigned __int64,std::hash<unsigned __int64>,std::equal_to<unsigned __int64> >,std::allocator<std::pair<unsigned __int64 const ,gvk::impl::BlendState *> >,0> >::_Unchecked_erase
+~ [profiler] self   0.05%       9  xrGame!CIKLimbsController::Calculate
+~ [profiler] self   0.05%       9  xrRender_R6!xray::render::render_r6::CSamplerStateCache::PrepareSamplerStates
+~ [profiler] self   0.05%       9  xrRender_R6!xray::render::render_r6::dxUIRender::SetShader
+~ [profiler] self   0.05%       9  xrGame!luabind::detail::static_cast_<CScriptActionWrapper,CActionBase<CScriptGameObject> >::execute
+~ [profiler] self   0.05%       9  xrUICore!CUIStatic::DrawText
+~ [profiler] self   0.05%       9  xrRender_R6!xray::render::render_r6::R_xforms::set_V
+~ [profiler] self   0.05%       9  ODE!dxSimpleSpace::cleanGeoms
+~ [profiler] self   0.05%       9  ucrtbase!strtoumax
+~ [profiler] self   0.05%       9  xrGame!CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *>::update
+~ [profiler] self   0.05%       9  xrRender_R6!xray::render::render_r6::da_autolod_choose
+~ [profiler] self   0.05%       9  nvoglv64!DrvValidateVersion
+~ [profiler] self   0.05%       9  xrGame!DaAi::stat_add
+~ [profiler] self   0.05%       9  xrRender_R6!gvk::impl::DeviceChild<gvk::Texture3D>::Release
+~ [profiler] self   0.05%       9  xrRender_R6!xray::render::render_r6::CROS_impl::update_smooth
+~ [profiler] self   0.05%       9  xrGame!CCharacterPhysicsSupport::in_UpdateCL
+~ [profiler] self   0.05%       9  ntdll!ExpInterlockedPopEntrySListResume
+~ [profiler] self   0.05%       9  xrRender_R6!Task::Dispatcher<detail::ParallelFor<TaskRange<unsigned int>,`xray::render::render_r6::R_dsgraph_structure::render_static_parallel'::`2'::<lambda_2> >::Functor,1,void>::Call
+~ [profiler] self   0.05%       9  xrRender_R6!xray::render::render_r6::decide
+~ [profiler] self   0.04%       8  xrRender_R6!gvk::impl::FrontContext::IASetIndexBuffer
+~ [profiler] self   0.04%       8  xrGame!std::_Hash<std::_Umap_traits<unsigned short,`anonymous namespace'::SCreature,std::_Uhash_compare<unsigned short,std::hash<unsigned short>,std::equal_to<unsigned short> >,xalloc<std::pair<unsigned short const ,`anonymous namespace'::SCreature> >,0> >::_Try_emplace<unsigned short>
+~ [profiler] self   0.04%       8  xrGame!CControlAnimation::check_events
+~ [profiler] self   0.04%       8  xrRender_R6!xray::render::render_r6::CRender::render_lights
+~ [profiler] self   0.04%       8  xrRender_R6!xray::render::render_r6::cl_da_aref::setup
+~ [profiler] self   0.04%       8  xrRender_R6!gvk::impl::FrontContext::IASetVertexBuffers
+~ [profiler] self   0.04%       8  xrRender_R6!xray::render::render_r6::CWallmarksEngine::Render
+~ [profiler] self   0.04%       8  xrParticles!PAPI::pDomain::Generate
+~ [profiler] self   0.04%       8  ucrtbase!atanf
+~ [profiler] self   0.04%       8  xrGame!CLevelChanger::Radius
+~ [profiler] self   0.04%       8  ucrtbase!__lc_locale_name_func
+~ [profiler] self   0.04%       8  xrPhysics!CPHObject::CollideDynamics
+~ [profiler] self   0.04%       8  xrRender_R6!xray::render::render_r6::SMAP_Allocator::push
+~ [profiler] self   0.04%       8  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::get_matrix_pass_items
+~ [profiler] self   0.04%       8  xrRender_R6!xray::render::render_r6::cl_da_ice_holes::setup
+~ [profiler] self   0.04%       8  ntdll!RtlSetProcessPreferredUILanguages
+~ [profiler] self   0.04%       8  xrGame!CControlAnimationBase::update_frame
+~ [profiler] self   0.04%       8  xrRender_R6!xray::render::render_r6::CFluidRenderer::PrepareCBuffer
+~ [profiler] self   0.04%       8  xrRender_R6!xray::render::render_r6::light::get_LOD
+~ [profiler] self   0.04%       8  xrRender_R6!gvk::impl::FrontContext::PSSetShaderResources
+~ [profiler] self   0.04%       8  xrGame!std::map<enum ControlCom::EControlType,CControl_Com *,std::less<enum ControlCom::EControlType>,xalloc<std::pair<enum ControlCom::EControlType const ,CControl_Com *> > >::operator[]
+~ [profiler] self   0.04%       8  xrRender_R6!resptr_base<xray::render::render_r6::ShaderElement>::_dec
+~ [profiler] self   0.04%       8  xrCore!CLocatorAPI::file_find_it
+~ [profiler] self   0.04%       8  xrRender_R6!xr_fixed_map<float,xray::render::render_r6::R_dsgraph::_LodItem,2,xalloc<xr_fixed_map_node<float,xray::render::render_r6::R_dsgraph::_LodItem> > >::get_left_right
+~ [profiler] self   0.04%       8  xrSound!CSoundRender_Emitter::update
+~ [profiler] self   0.04%       8  LuaJIT!match
+~ [profiler] self   0.04%       8  xrGame!CALifeRegistryWrapper<CALifeAbstractRegistry<unsigned short,std::vector<shared_str,xalloc<shared_str> > > >::objects_ptr
+~ [profiler] self   0.04%       8  xrPhysics!dcTriListCollider::dTriBox
+~ [profiler] self   0.04%       7  xrUICore!CUILines::Draw
+~ [profiler] self   0.04%       7  xrSound!CSoundRender_Emitter::update_culling
+~ [profiler] self   0.04%       7  xrGame!CAI_Stalker::shedule_Update
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::`anonymous namespace'::draw_bins
+~ [profiler] self   0.04%       7  LuaJIT!lj_obj_equal
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::light::vis_prepare
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::CDetailManager::hw_Render_dump
+~ [profiler] self   0.04%       7  xrGame!`anonymous namespace'::moving_frame
+~ [profiler] self   0.04%       7  ntdll!RtlLeaveCriticalSection
+~ [profiler] self   0.04%       7  xrRender_R6!gvk::impl::DeviceChild<gvk::UnorderedAccessView>::Release
+~ [profiler] self   0.04%       7  xrRender_R6!__std_find_trivial_8
+~ [profiler] self   0.04%       7  xrRender_R6!std::_Sort_unchecked<std::pair<float,unsigned int> *,`xray::render::render_r6::CHOM::Render_DB'::`1'::<lambda_1> >
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::CGpuTimers::End
+~ [profiler] self   0.04%       7  nvoglv64!vk_gr2608GetInstanceProcAddr
+~ [profiler] self   0.04%       7  xrPhysics!CPHShell::InterpolateGlobalTransform
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::cl_pos_decompress_params::setup
+~ [profiler] self   0.04%       7  xrUICore!C2DFrustum::ClipPoly
+~ [profiler] self   0.04%       7  xrGame!CGameObject::ID
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::PS::CDaFireEffect::render_smoke
+~ [profiler] self   0.04%       7  xrScriptEngine!CScriptEngine::no_file_exists
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::`anonymous namespace'::bind_constants
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::CLight_Compute_XFORM_and_VIS::compute_xf_spot
+~ [profiler] self   0.04%       7  LuaJIT!lj_BC_IST
+~ [profiler] self   0.04%       7  xrPhysics!CPHElement::InterpolateGlobalTransform
+~ [profiler] self   0.04%       7  xrCDB!box_collider<0,0>::_stab
+~ [profiler] self   0.04%       7  xrRender_R6!std::_Tree<std::_Tmap_traits<shared_str,unsigned short,accel_str_pred,xalloc<std::pair<shared_str const ,unsigned short> >,0> >::_Find<shared_str>
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::CStateManager::Apply
+~ [profiler] self   0.04%       7  xrUICore!CUIWindow::Draw
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::CKinematics::LL_BoneCount
+~ [profiler] self   0.04%       7  xrGame!CGameObject::Center
+~ [profiler] self   0.04%       7  ntdll!ExpInterlockedPopEntrySListEnd
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::fade_gate
+~ [profiler] self   0.04%       7  xrGame!ai
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::CBackend::set_RT
+~ [profiler] self   0.04%       7  xrGame!CWeapon::UpdateXForm
+~ [profiler] self   0.04%       7  xrPhysics!CPHElement::get_Extensions
+~ [profiler] self   0.04%       7  xrRender_R6!gvk::impl::Context::UnbindSrvsOf
+~ [profiler] self   0.04%       7  xrGame!CScriptEntity::GetCurrentAction
+~ [profiler] self   0.04%       7  xrCDB!SpatialBase::GetSpatialData
+~ [profiler] self   0.04%       7  xrGame!CControlAnimationBase::accel_chain_get
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::CDetailManager::UpdateRenderState
+~ [profiler] self   0.04%       7  ODE!dxProcessIslands
+~ [profiler] self   0.04%       7  xrEngine!RenderableBase::renderable_ROS
+~ [profiler] self   0.04%       7  xrGame!CSpaceRestrictor::inside
+~ [profiler] self   0.04%       7  xrRender_R6!gvk::impl::Context::CurrentTargets
+~ [profiler] self   0.04%       7  xrParticles!PAPI::PAVortex::Execute
+~ [profiler] self   0.04%       7  ucrtbase!free_base
+~ [profiler] self   0.04%       7  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::matrix_gather
+~ [profiler] self   0.04%       7  LuaJIT!lj_vmeta_tgetv
+~ [profiler] self   0.03%       6  xrGame!CUIGameCustom::Render
+~ [profiler] self   0.03%       6  ODE!dSolveL1T
+~ [profiler] self   0.03%       6  xrGame!callback_rotation
+~ [profiler] self   0.03%       6  xrAICore!CLevelGraph::check_position_in_direction_slow
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::da_snow_gpu::dispatch
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::da_snow_render_grid
+~ [profiler] self   0.03%       6  xrGame!CQuadTree<moving_object>::remove
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::`anonymous namespace'::shrubs
+~ [profiler] self   0.03%       6  xrGame!CScriptBinderObjectWrapper::shedule_Update
+~ [profiler] self   0.03%       6  soft_oal!alGetInteger64vSOFT
+~ [profiler] self   0.03%       6  sl.reflex!DllMain
+~ [profiler] self   0.03%       6  xrGame!CMovementManager::speed
+~ [profiler] self   0.03%       6  LuaJIT!lj_udata_new
+~ [profiler] self   0.03%       6  xrGame!CSE_Abstract::is_live_object
+~ [profiler] self   0.03%       6  LuaJIT!lj_BC_FUNCC
+~ [profiler] self   0.03%       6  LuaJIT!lj_tab_getinth
+~ [profiler] self   0.03%       6  luabind!luabind::detail::push_new_instance
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::CRenderTarget::accum_direct_cascade
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::`anonymous namespace'::set_common
+~ [profiler] self   0.03%       6  xrGame!CIKLimb::foot_matrix_predict
+~ [profiler] self   0.03%       6  xrCore!TaskManager::PushTask
+~ [profiler] self   0.03%       6  LuaJIT!tmalloc_large
+~ [profiler] self   0.03%       6  luabind!luabind::detail::cast_graph::cast
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::`anonymous namespace'::dispatch
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::FProgressive::Render
+~ [profiler] self   0.03%       6  xrPhysics!SpatialBase::GetSpatialData
+~ [profiler] self   0.03%       6  xrSound!mdct_backward
+~ [profiler] self   0.03%       6  xrSound!vorbis_book_decodev_add
+~ [profiler] self   0.03%       6  xrParticles!PAPI::CParticleManager::Transform
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::FTreeVisual::FillInstanceData
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::PS::CDaFireEffect::update_smoke
+~ [profiler] self   0.03%       6  xrGame!Fmatrix::mul
+~ [profiler] self   0.03%       6  luabind!phmap::priv::raw_hash_set<phmap::priv::FlatHashMapPolicy<std::tuple<unsigned __int64,unsigned __int64,unsigned __int64,__int64>,std::pair<__int64,int> >,phmap::Hash<std::tuple<unsigned __int64,unsigned __int64,unsigned __int64,__int64> >,std::equal_to<std::tuple<unsigned __int64,unsigned __int64,unsigned __int64,__int64> >,luabind::memory_allocator<std::pair<std::tuple<unsigned __int64,unsigned __int64,unsigned __int64,__int64> const ,std::pair<__int64,int> > > >::find<std::tuple<unsigned __int64,unsigned __int64,unsigned __int64,__int64> >
+~ [profiler] self   0.03%       6  xrGame!CPda::feel_touch_contact
+~ [profiler] self   0.03%       6  xrRender_R6!std::_Countr_zero<unsigned int,0>
+~ [profiler] self   0.03%       6  xrCDB!CFrustum::testSphere_dirty
+~ [profiler] self   0.03%       6  xrGame!__security_check_cookie
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::`anonymous namespace'::cut_dispatch
+~ [profiler] self   0.03%       6  LuaJIT!lj_BC_RET1
+~ [profiler] self   0.03%       6  xrEngine!CCF_Shape::Contact
+~ [profiler] self   0.03%       6  LuaJIT!gc_sweepstr
+~ [profiler] self   0.03%       6  xrGame!CGameObject::processing_enabled
+~ [profiler] self   0.03%       6  xrParticles!PAPI::PAKillOld::Execute
+~ [profiler] self   0.03%       6  xrRender_R6!xray::render::render_r6::cl_xform_vp::setup
+~ [profiler] --- inclusive time (function or anything it called) ---
+~ [profiler] incl  90.36%   18065  xrEngine!CRenderDevice::ProcessFrame
+~ [profiler] incl  87.87%   17567  xrEngine!CApplication::Run
+~ [profiler] incl  84.77%   16949  xrEngine!entry_point
+~ [profiler] incl  80.58%   16111  xrEngine!WinMain
+~ [profiler] incl  76.82%   15358  xrEngine!__scrt_common_main_seh
+~ [profiler] incl  72.42%   14478  KERNEL32!BaseThreadInitThunk
+~ [profiler] incl  68.12%   13620  ntdll!RtlUserThreadStart
+~ [profiler] incl  61.79%   12353  xrEngine!CRenderDevice::DoRender
+~ [profiler] incl  61.00%   12195  xrGame!CLevel::OnRender
+~ [profiler] incl  51.56%   10309  xrRender_R6!xray::render::render_r6::CRender::Render
+~ [profiler] incl  29.60%    5917  xrEngine!CRenderDevice::FrameMove
+~ [profiler] incl  23.72%    4743  xrCore!TaskManager::Wait
+~ [profiler] incl  22.46%    4490  xrCore!TaskManager::ExecuteTask
+~ [profiler] incl  14.60%    2918  xrGame!CLevel::OnFrame
+~ [profiler] incl  14.32%    2862  xrEngine!IGame_Level::OnFrame
+~ [profiler] incl  13.85%    2770  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::render_graph
+~ [profiler] incl  13.25%    2649  xrEngine!CObjectList::Update
+~ [profiler] incl  13.25%    2649  xrEngine!CObjectList::SingleUpdate
+~ [profiler] incl  12.45%    2490  nvoglv64!vkGetInstanceProcAddr
+~ [profiler] incl  12.17%    2434  xrEngine!CSheduler::Update
+~ [profiler] incl  12.11%    2422  xrGame!CGamePersistent::OnFrame
+~ [profiler] incl  10.13%    2025  luabind!luabind::detail::pcall
+~ [profiler] incl  10.10%    2020  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::build_subspace
+~ [profiler] incl  10.07%    2014  LuaJIT!lua_pcall
+~ [profiler] incl   9.73%    1946  xrRender_R6!xray::render::render_r6::CRender::Calculate
+~ [profiler] incl   9.61%    1921  xrEngine!IGame_Level::OnRender
+~ [profiler] incl   9.28%    1855  xrRender_R6!Task::Dispatcher<`xray::render::render_r6::i_render_phase::run'::`2'::<lambda_1>,0,void>::Call
+~ [profiler] incl   8.99%    1798  xrEngine!CSheduler::ProcessStep
+~ [profiler] incl   8.40%    1680  xrCore!TaskManager::TryToSteal
+~ [profiler] incl   7.59%    1518  xrRender_R6!gvk::impl::WaitQuery
+~ [profiler] incl   7.50%    1500  KERNELBASE!WaitForMultipleObjectsEx
+~ [profiler] incl   7.50%    1500  KERNELBASE!WaitForMultipleObjects
+~ [profiler] incl   7.50%    1500  ntdll!ZwWaitForMultipleObjects
+~ [profiler] incl   7.20%    1440  xrGame!CAI_Stalker::UpdateCL
+~ [profiler] incl   7.07%    1414  xrRender_R6!xray::render::render_r6::CRender::render_lights
+~ [profiler] incl   6.73%    1345  LuaJIT!lj_BC_FUNCC
+~ [profiler] incl   5.97%    1194  xrGame!luabind::call_member<void,unsigned int &>
+~ [profiler] incl   5.93%    1186  xrRender_R6!gvk::impl::Context::PrepareDraw
+~ [profiler] incl   5.89%    1178  xrGame!CScriptBinderObjectWrapper::shedule_Update
+~ [profiler] incl   5.80%    1159  xrGame!CGameObject::shedule_Update
+~ [profiler] incl   5.70%    1140  xrGame!CScriptBinder::shedule_Update
+~ [profiler] incl   5.55%    1110  xrRender_R6!xray::render::render_r6::render_sun::render
+~ [profiler] incl   5.54%    1108  xrGame!CAI_Stalker::shedule_Update
+~ [profiler] incl   5.47%    1093  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::render_static_parallel
+~ [profiler] incl   5.00%    1000  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_static_sector
+~ [profiler] incl   5.00%     999  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_static
+~ [profiler] incl   4.90%     980  xrCore!TaskQueue::pop
+~ [profiler] incl   4.83%     965  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::build_subspace_dynamic
+~ [profiler] incl   4.68%     936  xrGame!CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *>::update
+~ [profiler] incl   4.61%     922  xrRender_R6!xray::render::render_r6::render_sun::flush
+~ [profiler] incl   4.60%     920  xrRender_R6!xray::render::render_r6::render_sun::accumulate_cascade
+~ [profiler] incl   4.45%     890  xrGame!CEntityAlive::shedule_Update
+~ [profiler] incl   4.41%     882  xrGame!CCustomMonster::UpdateCL
+~ [profiler] incl   4.33%     865  xrGame!CEntity::shedule_Update
+~ [profiler] incl   4.16%     831  xrGame!CScriptPropertyEvaluatorWrapper::evaluate
+~ [profiler] incl   4.15%     830  xrGame!luabind::call_member<bool>
+~ [profiler] incl   4.15%     830  xrGame!CProblemSolver<COperatorConditionAbstract<unsigned int,bool>,CConditionState<COperatorConditionAbstract<unsigned int,bool> >,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,unsigned int,0,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *>::actual
+~ [profiler] incl   3.96%     792  xrRender_R6!gvk::impl::Context::DrawIndexed
+~ [profiler] incl   3.82%     764  xrGame!CCharacterPhysicsSupport::in_UpdateCL
+~ [profiler] incl   3.72%     744  xrGame!CIKLimbsController::Update
+~ [profiler] incl   3.72%     743  xrGame!CAI_Stalker::Think
+~ [profiler] incl   3.59%     718  xrRender_R6!`xray::render::render_r6::CRender::render_lights'::`58'::<lambda_4>::operator()
+~ [profiler] incl   3.58%     716  xrRender_R6!Task::Dispatcher<detail::ParallelFor<TaskRange<unsigned int>,`xray::render::render_r6::R_dsgraph_structure::render_static_parallel'::`2'::<lambda_2> >::Functor,1,void>::Call
+~ [profiler] incl   3.51%     702  xrRender_R6!xray::render::render_r6::CBackend::set_Constants
+~ [profiler] incl   3.47%     693  xrRender_R6!`xray::render::render_r6::CRender::render_lights'::`2'::<lambda_3>::operator()
+~ [profiler] incl   3.38%     675  xrGame!CActor::shedule_Update
+~ [profiler] incl   3.35%     670  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_leafs_static
+~ [profiler] incl   3.01%     602  xrRender_R6!xray::render::render_r6::CRenderTarget::phase_combine
+~ [profiler] incl   3.00%     599  xrRender_R6!xray::render::render_r6::CSkeletonX::_Render
+~ [profiler] incl   2.94%     588  xrRender_R6!xray::render::render_r6::CBackend::set_Pass
+~ [profiler] incl   2.81%     561  xrRender_R6!xray::render::render_r6::CKinematics::CalculateBones
+~ [profiler] incl   2.70%     540  xrRender_R6!xray::render::render_r6::CKinematics::CLBone
+~ [profiler] incl   2.55%     510  xrRender_R6!xray::render::render_r6::CRender::add_Visual
+~ [profiler] incl   2.54%     508  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::add_leafs_dynamic
+~ [profiler] incl   2.49%     498  xrRender_R6!xray::render::render_r6::CBackend::RenderIndirect
+~ [profiler] incl   2.48%     496  xrRender_R6!`xray::render::render_r6::render_sun::render'::`2'::<lambda_1>::operator()
+~ [profiler] incl   2.45%     490  xrRender_R6!xray::render::render_r6::da_clusters_draw_pass
+~ [profiler] incl   2.40%     480  xrGame!CCustomMonster::UpdatePositionAnimation
+~ [profiler] incl   2.25%     450  xrGame!CGameObject::renderable_Render
+~ [profiler] incl   2.24%     448  xrGame!CBaseMonster::UpdateCL
+~ [profiler] incl   2.23%     446  xrRender_R6!xray::render::render_r6::CRenderTarget::accum_direct_cascade
+~ [profiler] incl   2.14%     428  xrCDB!box_walker<0>::walk
+~ [profiler] incl   2.13%     425  xrPhysics!CPHWorld::Step
+~ [profiler] incl   2.11%     422  xrPhysics!CPHWorld::OnFrame
+~ [profiler] incl   2.09%     417  xrCDB!CDB::COLLIDER::ray_query
+~ [profiler] incl   2.06%     411  xrRender_R6!gvk::impl::Context::IndirectCount
+~ [profiler] incl   1.97%     394  xrRender_R6!gvk::impl::Context::FinishCommandList
+~ [profiler] incl   1.96%     391  xrGame!CAI_Dog::UpdateCL
+~ [profiler] incl   1.92%     384  xrRender_R6!xray::render::render_r6::CKinematicsAnimated::BuildBoneMatrix
+~ [profiler] incl   1.92%     383  xrCDB!CObjectSpace::RayPick
+~ [profiler] incl   1.90%     380  xrRender_R6!`xray::render::render_r6::CRender::Render'::`2'::<lambda_1>::operator()
+~ [profiler] incl   1.90%     379  xrCDB!CObjectSpace::_RayPick
+~ [profiler] incl   1.87%     374  xrGame!CActor::UpdateCL
+~ [profiler] incl   1.84%     367  xrGame!ik_foot_collider::collide
+~ [profiler] incl   1.84%     367  ?!0x20040380
+~ [profiler] incl   1.82%     364  xrRender_R6!xray::render::render_r6::CKinematicsAnimated::LL_BuldBoneMatrixDequatize
+~ [profiler] incl   1.79%     358  xrGame!Pick
+~ [profiler] incl   1.74%     347  VCRUNTIME140!_RTDynamicCast
+~ [profiler] incl   1.73%     346  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::insert_static
+~ [profiler] incl   1.73%     346  xrRender_R6!xray::render::render_r6::CKinematics::Bone_Calculate
+~ [profiler] incl   1.69%     338  xrRender_R6!xray::render::render_r6::CSkeletonX_PM::Render
+~ [profiler] incl   1.63%     326  VCRUNTIME140!_NLG_Return2
+~ [profiler] incl   1.56%     312  xrRender_R6!xray::render::render_r6::CKinematics::Bone_GetAnimPos
+~ [profiler] incl   1.49%     298  xrGame!CAI_Stalker::renderable_Render
+~ [profiler] incl   1.49%     297  xrRender_R6!xray::render::render_r6::CConstantBuffer::Update
+~ [profiler] incl   1.42%     283  xrRender_R6!xray::render::render_r6::CKinematics::BoneChain_Calculate
+~ [profiler] incl   1.41%     282  xrRender_R6!xray::render::render_r6::CSkeletonX_ST::Render
+~ [profiler] incl   1.41%     282  VCRUNTIME140!_CxxUnregisterExceptionObject
+~ [profiler] incl   1.40%     279  xrRender_R6!xray::render::render_r6::`anonymous namespace'::render_tree_batches
+~ [profiler] incl   1.38%     276  xrGame!CMovementManager::move_along_path
+~ [profiler] incl   1.30%     260  xrRender_R6!xray::render::render_r6::CRender::render_forward
+~ [profiler] incl   1.29%     258  xrCDB!ISpatial_DB::q_ray
+~ [profiler] incl   1.26%     252  xrCDB!Spatial::ray_walker<1,0,0>::walk
+~ [profiler] incl   1.25%     249  xrRender_R6!xray::render::render_r6::R_constant_table::get
+~ [profiler] incl   1.22%     244  xrCDB!CObjectSpace::GetNearest
+~ [profiler] incl   1.22%     244  ntdll!RtlSizeHeap
+~ [profiler] incl   1.19%     238  xrRender_R6!gvk::impl::StateTracker::Require
+~ [profiler] incl   1.18%     236  xrRender_R6!operator new
+~ [profiler] incl   1.17%     234  ucrtbase!malloc_base
+~ [profiler] incl   1.16%     232  xrGame!luabind::call_member<void>
+~ [profiler] incl   1.16%     232  ntdll!RtlAllocateHeap
+~ [profiler] incl   1.15%     230  xrRender_R6!gvk::impl::StateTracker::Access
+~ [profiler] incl   1.15%     230  xrRender_R6!xray::render::render_r6::CRenderTarget::gvk_sun_minmax
+~ [profiler] incl   1.14%     227  xrGame!CUIGameSP::OnFrame
+~ [profiler] incl   1.12%     224  xrRender_R6!xray::render::render_r6::da_texture_stream_want
+~ [profiler] incl   1.09%     218  ODE!dxProcessIslands
+~ [profiler] incl   1.08%     216  xrGame!CUIGameCustom::OnFrame
+~ [profiler] incl   1.06%     211  LuaJIT!lj_meta_tget
+~ [profiler] incl   1.04%     207  xrEngine!Feel::Touch::feel_touch_update
+~ [profiler] incl   1.03%     205  xrGame!CUIMainIngameWnd::Update
+~ [profiler] incl   1.03%     205  xrCDB!ISpatial_DB::q_box
+~ [profiler] incl   1.02%     204  xrGame!CHUDManager::OnFrame
+~ [profiler] incl   1.02%     203  xrRender_R6!xray::render::render_r6::R_dsgraph_structure::render_sorted
+~ [profiler] incl   0.99%     197  xrGame!luabind::detail::function_object_impl<void (__cdecl*)(CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *> *),luabind::meta::type_list<void,CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *> *>,luabind::meta::type_list<> >::invoke_defer
+~ [profiler] incl   0.98%     195  xrGame!luabind::detail::function_object_impl<void (__cdecl*)(CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *> *),luabind::meta::type_list<void,CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *> *>,luabind::meta::type_list<> >::entry_point
+~ [profiler] incl   0.97%     194  xrUICore!CUIWindow::Update
+~ [profiler] incl   0.95%     189  xrRender_R6!xray::render::render_r6::PS::CDaFireEffect::Render
+~ [profiler] incl   0.94%     188  xrRender_R6!gvk::impl::StateTracker::LocalOf
+~ [profiler] incl   0.93%     185  xrGame!stalker_movement_manager_obstacles::move_along_path
+~ [profiler] incl   0.92%     184  xrEngine!CEnvironment::WindExposure
+~ [profiler] incl   0.91%     182  xrPhysics!CPHObject::CollideDynamics
+~ [profiler] incl   0.91%     181  xrRender_R6!xray::render::render_r6::CRender::render_hud_shadow
+~ [profiler] incl   0.90%     180  xrCDB!CDB::ray_collider<1,1,1,0>::_stab
+~ [profiler] incl   0.90%     179  xrGame!CHUDManager::RenderUI
+~ [profiler] incl   0.88%     176  xrCore!TaskManager::PushTask
+~ [profiler] incl   0.88%     176  KERNELBASE!SetEvent
+~ [profiler] incl   0.88%     175  ntdll!ZwSetEvent
+~ [profiler] incl   0.87%     174  xrGame!luabind::detail::function_object_impl<void (__cdecl CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *>::*)(void),luabind::meta::type_list<void,CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *> &>,luabind::meta::type_list<> >::invoke_defer
+~ [profiler] incl   0.86%     172  xrPhysics!CPHObject::Collide
+~ [profiler] incl   0.86%     172  xrRender_R6!xray::render::render_r6::CHOM::visible
+~ [profiler] incl   0.86%     172  xrCDB!xrXRC::ray_query
+~ [profiler] incl   0.85%     170  xrCDB!ISpatial_DB::q_frustum
+~ [profiler] incl   0.84%     168  xrCDB!walker::walk
+~ [profiler] incl   0.82%     164  xrRender_R6!gvk::impl::FrontContext::Map
+~ [profiler] incl   0.82%     164  xrGame!CUIGameCustom::Render
+~ [profiler] incl   0.81%     162  ucrtbase!strcmp
+~ [profiler] incl   0.81%     161  LuaJIT!lj_tab_get
+~ [profiler] incl   0.80%     160  ?!0x1dde2645934
+~ [profiler] incl   0.80%     160  xrGame!luabind::detail::function_object_impl<void (__cdecl CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *>::*)(void),luabind::meta::type_list<void,CActionPlanner<CScriptGameObject,0,CActionBase<CScriptGameObject>,CPropertyEvaluator<CScriptGameObject>,CActionBase<CScriptGameObject> *,CPropertyEvaluator<CScriptGameObject> *> &>,luabind::meta::type_list<> >::entry_point
+~ [profiler] incl   0.78%     155  xrEngine!SoundProcessor::OnFrame
+~ [profiler] incl   0.77%     154  xrRender_R6!xray::render::render_r6::PS::CDaFireEffect::fluid_render
+~ [profiler] incl   0.77%     154  xrRender_R6!xray::render::render_r6::CRenderTarget::phase_froxels
+~ [profiler] incl   0.76%     151  xrGame!VisualCallback
+~ [profiler] incl   0.76%     151  ODE!dxQuickStepper
+~ [profiler] incl   0.76%     151  xrSound!CSoundRender_Core::update
+~ [profiler] incl   0.75%     150  VCRUNTIME140!_intrinsic_setjmpex
+~ [profiler] incl   0.74%     148  xrRender_R6!gvk::impl::Context::BeginRendering
+~ [profiler] incl   0.74%     148  xrPhysics!CPHAICharacter::TryPosition
+~ [profiler] incl   0.73%     145  xrRender_R6!gvk::impl::DynamicHeap::Allocate
+~ [profiler] incl   0.73%     145  xrRender_R6!gvk::impl::`anonymous namespace'::WriteSet
+~ [profiler] incl   0.71%     142  xrGame!CIKLimbsController::Calculate
+~ [profiler] incl   0.71%     141  LuaJIT!lj_BC_JLOOP
+~ [profiler] incl   0.70%     140  xrGame!luabind::detail::function_object_impl<unsigned short (__cdecl CScriptGameObject::*)(void)const ,luabind::meta::type_list<unsigned short,CScriptGameObject const &>,luabind::meta::type_list<> >::entry_point
+~ [profiler] incl   0.70%     140  xrPhysics!CollideIntoGroup
+~ [profiler] incl   0.70%     139  LuaJIT!lj_vmeta_tgetv
+~ [profiler] incl   0.69%     137  xrRender_R6!xray::render::render_r6::CRenderTarget::phase_smap_cache_quad
+~ [profiler] incl   0.68%     136  xrRender_R6!xray::render::render_r6::CBackend::set_Textures
+~ [profiler] incl   0.64%     128  xrRender_R6!xray::render::render_r6::`anonymous namespace'::draw_range_class
+~ [profiler] incl   0.64%     128  xrGame!CParticlesObject::renderable_Render
+~ [profiler] incl   0.64%     127  xrRender_R6!xray::render::render_r6::da_veg_render_gbuffer
+~ [profiler] incl   0.64%     127  xrGame!CUIHudStatesWnd::Update
+~ [profiler] incl   0.63%     126  xrRender_R6!xray::render::render_r6::da_clusters_cull
+~ [profiler] incl   0.63%     125  nvoglv64!DrvPresentBuffers
+~ [profiler] incl   0.63%     125  xrGame!CCustomZone::shedule_Update
+~ [profiler] incl   0.62%     124  xrGame!CArtefact::shedule_Update
+~ [profiler] incl   0.62%     123  MSVCP140!Mtx_lock
+~ [profiler] incl   0.62%     123  ucrtbase!free_base
+~ [profiler] incl   0.61%     122  nvoglv64!vkEnumerateInstanceLayerProperties
+~ [profiler] incl   0.61%     122  xrUICore!CUI3tButton::Draw
+~ [profiler] incl   0.61%     122  xrRender_R6!gvk::impl::Context::Cmd
+~ [profiler] incl   0.58%     116  xrRender_R6!xray::render::render_r6::PS::CParticleGroup::OnFrame
+~ [profiler] incl   0.58%     116  luabind!luabind::detail::push_new_instance
+~ [profiler] incl   0.58%     115  ODE!dCollide
+~ [profiler] incl   0.58%     115  xrRender_R6!xray::render::render_r6::FTreeVisual_ST::Render
+~ [profiler] incl   0.58%     115  xrRender_R6!gvk::impl::Context::BeginBuffer
+~ [profiler] incl   0.57%     114  xrCDB!CDB::ray_collider<1,1,0,1>::_stab
+~ [profiler] incl   0.57%     113  xrRender_R6!xray::render::render_r6::R_constants::queue_for_flush
+~ [profiler] incl   0.56%     112  ntdll!RtlFreeHeap
+~ [profiler] incl   0.56%     111  luabind!luabind::detail::do_call_member_selection
+~ [profiler] incl   0.55%     109  ODE!dCollideSpaceGeom
+~ [profiler] done
+~ [profiler] samples kept - dar_profile_callers <symbol> to ask who called what
+~ [profiler] "push_new_instance" appears in 116 of 19993 sample(s) - 0.58% of the thread
+~ [profiler] from  18.10%      21  luabind::detail::make_pointer_instance<CRenderDevice *> <- luabind::detail::function_object_impl<CRenderDevice * (__cdecl*)(void),luabind::meta::type_list<CRenderDevice *>,luabind::meta::type_list<> >::invoke_defer <- luabind::detail::function_object_impl<CRenderDevice * (__cdecl*)(void),luabind::meta::type_list<CRenderDevice *>,luabind::meta::type_list<> >::entry_point
+~ [profiler] from  16.38%      19  luabind::detail::make_pointer_instance<CScriptGameObject *> <- luabind::detail::invoke_struct<luabind::meta::type_list<luabind::call_policy_injector<luabind::detail::no_dependency_policy> >,luabind::meta::type_list<CScriptGameObject *,CPropertyEvaluator<CScriptGameObject> const &>,luabind::detail::access_member_ptr<CPropertyEvaluator<CScriptGameObject>,CScriptGameObject *,CScriptGameObject *> >::invoke <- luabind::detail::function_object_impl<luabind::detail::access_member_ptr<CPropertyEvaluator<CScriptGameObject>,CScriptGameObject *,CScriptGameObject *>,luabind::meta::type_list<CScriptGameObject *,CPropertyEvaluator<CScriptGameObject> const &>,luabind::meta::type_list<luabind::call_policy_injector<luabind::detail::no_dependency_policy> > >::invoke_defer
+~ [profiler] from  12.93%      15  luabind::detail::make_pointer_instance<CScriptGameObject *> <- luabind::detail::invoke_struct<luabind::meta::type_list<luabind::call_policy_injector<luabind::detail::no_dependency_policy> >,luabind::meta::type_list<CScriptGameObject *,CScriptBinderObject const &>,luabind::detail::access_member_ptr<CScriptBinderObject,CScriptGameObject *,CScriptGameObject *> >::invoke <- luabind::detail::function_object_impl<luabind::detail::access_member_ptr<CScriptBinderObject,CScriptGameObject *,CScriptGameObject *>,luabind::meta::type_list<CScriptGameObject *,CScriptBinderObject const &>,luabind::meta::type_list<luabind::call_policy_injector<luabind::detail::no_dependency_policy> > >::invoke_defer
+~ [profiler] from   9.48%      11  luabind::detail::make_pointer_instance<CZoneCampfire *> <- luabind::detail::invoke_struct<luabind::meta::type_list<>,luabind::meta::type_list<CZoneCampfire *,CScriptGameObject &>,CZoneCampfire * (__cdecl CScriptGameObject::*)(void)>::invoke <- luabind::detail::function_object_impl<CZoneCampfire * (__cdecl CScriptGameObject::*)(void),luabind::meta::type_list<CZoneCampfire *,CScriptGameObject &>,luabind::meta::type_list<> >::invoke_defer
+~ [profiler] from   8.62%      10  luabind::detail::make_value_instance<_vector3<float> > <- luabind::detail::function_object_impl<_vector3<float> (__cdecl CScriptGameObject::*)(void)const ,luabind::meta::type_list<_vector3<float>,CScriptGameObject const &>,luabind::meta::type_list<> >::invoke_defer <- luabind::detail::function_object_impl<_vector3<float> (__cdecl CScriptGameObject::*)(void)const ,luabind::meta::type_list<_vector3<float>,CScriptGameObject const &>,luabind::meta::type_list<> >::entry_point
+~ [profiler] from   6.90%       8  luabind::detail::make_pointer_instance<CALifeSimulator *> <- luabind::detail::function_object_impl<CALifeSimulator * (__cdecl*)(void),luabind::meta::type_list<CALifeSimulator *>,luabind::meta::type_list<> >::invoke_defer <- luabind::detail::function_object_impl<CALifeSimulator * (__cdecl*)(void),luabind::meta::type_list<CALifeSimulator *>,luabind::meta::type_list<> >::entry_point
+~ [profiler] from   6.03%       7  luabind::detail::class_rep::constructor_dispatcher <- lj_BC_FUNCC <- lua_pcall
+~ [profiler] from   5.17%       6  luabind::detail::make_pointer_instance<CScriptGameObject *> <- luabind::detail::invoke_struct<luabind::meta::type_list<>,luabind::meta::type_list<CScriptGameObject *,CScriptGameObject &>,CScriptGameObject * (__cdecl CScriptGameObject::*)(void)>::invoke <- luabind::detail::function_object_impl<CScriptGameObject * (__cdecl CScriptGameObject::*)(void),luabind::meta::type_list<CScriptGameObject *,CScriptGameObject &>,luabind::meta::type_list<> >::invoke_defer
+~ [profiler] from   2.59%       3  luabind::detail::make_pointer_instance<CScriptGameObject *> <- CScriptGameObject::IterateInventory <- luabind::detail::invoke_struct<luabind::meta::type_list<>,luabind::meta::type_list<void,CScriptGameObject &,luabind::functor<void>,luabind::adl::object>,void (__cdecl CScriptGameObject::*)(luabind::functor<void>,luabind::adl::object)>::call_fun<std::tuple<luabind::default_converter<CScriptGameObject &,void>,luabind::default_converter<luabind::functor<void>,void>,luabind::default_converter<luabind::adl::object,void> > >
+~ [profiler] from   1.72%       2  luabind::detail::make_pointer_instance<CConsole *> <- luabind::detail::function_object_impl<CConsole * (__cdecl*)(void),luabind::meta::type_list<CConsole *>,luabind::meta::type_list<> >::invoke_defer <- luabind::detail::function_object_impl<CConsole * (__cdecl*)(void),luabind::meta::type_list<CConsole *>,luabind::meta::type_list<> >::entry_point
+~ [profiler] from   1.72%       2  luabind::detail::make_pointer_instance<CScriptIniFile *> <- luabind::detail::function_object_impl<CScriptIniFile * (__cdecl*)(void),luabind::meta::type_list<CScriptIniFile *>,luabind::meta::type_list<> >::invoke_defer <- luabind::detail::function_object_impl<CScriptIniFile * (__cdecl*)(void),luabind::meta::type_list<CScriptIniFile *>,luabind::meta::type_list<> >::entry_point
+~ [profiler] from   0.86%       1  luabind::detail::make_pointer_instance<CScriptGameObject *> <- luabind::call_function<void,luabind::meta::type_list<>,luabind::adl::object const &,CScriptGameObject * &,unsigned short const &,int const &,_vector3<float> const &,float const &> <- CScriptCallbackEx<void>::operator()<CScriptGameObject * &,unsigned short const &,int const &,_vector3<float> const &,float const &>
+~ [profiler] from   0.86%       1  luabind::detail::make_pointer_instance<_vector3<float> *> <- luabind::detail::invoke_struct<luabind::meta::type_list<luabind::call_policy_injector<luabind::detail::dependency_policy<0,1> > >,luabind::meta::type_list<_vector3<float> &,CSE_Abstract const &>,luabind::detail::access_member_ptr<CSE_Abstract,_vector3<float>,_vector3<float> &> >::invoke <- luabind::detail::function_object_impl<luabind::detail::access_member_ptr<CSE_Abstract,_vector3<float>,_vector3<float> &>,luabind::meta::type_list<_vector3<float> &,CSE_Abstract const &>,luabind::meta::type_list<luabind::call_policy_injector<luabind::detail::dependency_policy<0,1> > > >::invoke_defer
+~ [profiler] from   0.86%       1  luabind::detail::make_pointer_instance<_vector3<float> *> <- luabind::detail::invoke_struct<luabind::meta::type_list<luabind::call_policy_injector<luabind::detail::dependency_policy<0,1> > >,luabind::meta::type_list<_vector3<float> &,CSightParams const &>,luabind::detail::access_member_ptr<CSightParams,_vector3<float>,_vector3<float> &> >::invoke <- luabind::detail::function_object_impl<luabind::detail::access_member_ptr<CSightParams,_vector3<float>,_vector3<float> &>,luabind::meta::type_list<_vector3<float> &,CSightParams const &>,luabind::meta::type_list<luabind::call_policy_injector<luabind::detail::dependency_policy<0,1> > > >::invoke_defer
+~ [profiler] callers done
+~ [profiler] "load_cached" appears in 10 of 19993 sample(s) - 0.05% of the thread
+~ [profiler] from 100.00%      10  luabind::detail::construct_aux_helper<CScriptIniFile,std::unique_ptr<CScriptIniFile,luabind::luabind_deleter<CScriptIniFile> >,luabind::meta::type_list<void,luabind::adl::argument const &,char const *>,luabind::meta::type_list<char const *>,luabind::meta::index_list<0> >::operator() <- luabind::detail::function_object_impl<luabind::detail::construct<CScriptIniFile,std::unique_ptr<CScriptIniFile,luabind::luabind_deleter<CScriptIniFile> >,luabind::meta::type_list<void,luabind::adl::argument const &,char const *> >,luabind::meta::type_list<void,luabind::adl::argument const &,char const *>,luabind::meta::type_list<> >::call <- luabind::detail::invoke_struct<luabind::meta::type_list<>,luabind::meta::type_list<void,luabind::adl::argument const &,char const *,char const *>,luabind::detail::construct<CScriptIniFile,std::unique_ptr<CScriptIniFile,luabind::luabind_deleter<CScriptIniFile> >,luabind::meta::type_list<void,luabind::adl::argument const &,char const *,char const *> > >::in~ [profiler] callers done
+~ [profiler] no sample contains a symbol matching "CInifile::Item::Item"
+[LUA]  PROFILE: DONE

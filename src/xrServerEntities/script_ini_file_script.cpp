@@ -126,14 +126,27 @@ void CScriptIniFile::script_register(lua_State* luaState)
             .def("section_for_each", +[](CScriptIniFile* self, const luabind::functor<void>& functor)
             {
                 using sections_type = CInifile::Root;
-                const sections_type& sections = self->sections();
+                const sections_type& sections = std::as_const(*self).sections();
 
                 for (auto& section : sections)
                 {
                     functor(section->Name.c_str());
                 }
             })
-            .def("set_readonly", +[](CScriptIniFile* self, bool value) { self->set_writable(!value); })
+            .def("set_readonly", +[](CScriptIniFile* self, bool value)
+            {
+                // A writable ini saves itself when it is collected: protected mode (MOD_CATALOG 9.2) refuses
+                // that save as it refuses save_as.
+                xr_string why;
+                if (!value && !XMS::Protect::Allow(self->fname(), XMS::Protect::Access::Write, why))
+                {
+                    string512 what{};
+                    xr_sprintf(what, "ini_file:set_readonly(false) saving \"%s\"", self->fname());
+                    ScriptProtect::Refused(GEnv.ScriptEngine ? GEnv.ScriptEngine->lua() : nullptr, what, why.c_str());
+                    self->save_at_end(false);
+                }
+                self->set_writable(!value);
+            })
             //Alundaio: END
             .def("fname", +[](const CScriptIniFile* self) { return self->fname(); })
             .def("section_exist", (bool (CScriptIniFile::*)(pcstr) const)&CScriptIniFile::section_exist)

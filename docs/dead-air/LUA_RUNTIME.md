@@ -108,6 +108,23 @@ Nothing a script can observe changes: the lookups are the functions' own, in the
 the values plain tables give, compiled and interpreted, counts the calls a read costs, and wants every owner of a
 `matrix.c` alive after a collection.
 
+## Calls into C++
+
+What a script pays for a call into the engine is luabind's glue around the C++ function, and the glue is cheaper now:
+
+- Every argument of a class type asks whether the value is a luabind instance. That was four API calls (the userdata,
+  its metatable, the function at [1], a pop); LuaJIT answers it in one (`luaJIT_udata_instance`).
+- A C++ object luabind hands out is found among the classes by its type. The lookup hashed the type's name every time;
+  it finds the type by the address of its `type_info` first now.
+- A method a script class overrides (an evaluator's `evaluate`, a binder's `update`) is looked up on every call from
+  C++, and asking whether the value found is luabind's own read the debug information of the script's function. A Lua
+  function is never luabind's: the question is answered without it.
+- `self.object` of an evaluator, an action, a planner and a binder kept the evaluator alive from the game object it
+  returned (the `dependency` policy every member of a class type gets): a table of its own for every userdata, made
+  on every read. The game object does not belong to them, and the policy is off for these four.
+- `ini_file` copied every section of the file it opened (the parse is cached) and indexed the copies, on every
+  `ini_file()`. It reads the cached parse itself now, and copies it the first time it writes.
+
 ## Global misses
 
 Reading a global that does not exist asks `_G`'s `__index`, which looks for a script of that name. The engine
@@ -151,9 +168,28 @@ Instance members without the call, Escape from a save, R6, 20 s profiles of the 
 `get_instance_value` fell from three quarters of the table lookups' time to 0.8 % of the thread. A save and a load
 with the new lookups run without a script error.
 
+Calls into C++, the same save in clear weather held by the profile (`Run-Profile.ps1 -Weather`; a save loads in a
+random weather, and the sun alone moves the frame rate more than any of this), `glue-base`, `glue-after` and
+`glue-after2` in `tools/qa/optimization/profiles`:
+
+| | Before | After (two runs) |
+| --- | --- | --- |
+| Lua in the game thread, a frame | 1.48 ms | 1.30-1.32 ms |
+| `ini_file()` construction | 0.8 % of the thread | below 0.1 % |
+| `add_dependency` | 0.7 % | - |
+| Frame rate | 77.9 | 76.4-78.6 |
+
+The frame rate in this scene is bound by the GPU and moves by two frames between runs of one build: the game
+thread's saving is the Lua line.
+
 ## What a mod may notice
 
 - `lua_gcstep` takes and reports its value as before, but no longer forces a step.
+- In protected mode, `ini_file:set_readonly(false)` on a file the script may not write keeps the edits in memory and
+  does not save them when the object is collected (the refusal is logged, as `save_as` and `save_at_end` are).
+- `system_ini()`, `game_ini()` and `grizzly_ini()` made writable keep the engine's config as it is instead of reading
+  it again unpatched under the engine; `save_as` on one of them writes the file as written, without what modules
+  patch of it.
 - `collectgarbage("count")` reports a heap that grows and falls back in a saw instead of a flat line; the live part
   (the heap right after a cycle) is what it was.
 - Userdata die in a slightly different order within a cycle once some were set aside. Finalizers of luabind objects do

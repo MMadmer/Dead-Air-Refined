@@ -20,27 +20,14 @@ namespace
 {
 // One parsed copy per resolved path, kept for the life of the process. A game session
 // never changes what an .ltx contains: modules are swapped in on the next start, not
-// while it runs, so a parse taken now stays correct for the rest of the run.
-xr_map<xr_string, CInifile*>& parse_cache()
+// while it runs, so a parse taken now stays correct for the rest of the run. A script's
+// ini reads the parse itself (CInifile::share_sections) until it writes, and keeps it
+// alive while it does. The cache is never destroyed: at exit its parses would release their
+// strings after the core that owns them is gone.
+xr_map<xr_string, std::shared_ptr<const CInifile>>& parse_cache()
 {
-    static xr_map<xr_string, CInifile*> cache;
-    return cache;
-}
-
-// Sect copies cleanly: Name and every Item hold shared_str, so a copy shares the same
-// interned buffers, and LineIndex keys - raw pointers into those buffers - stay valid.
-// What a section inherits and says itself (XmsParents, XmsOwn) serves a module's change
-// while a config is composed; a script's copy is made after that and never needs it, and a
-// script opens the same files over and over, so the copy leaves it out.
-CInifile::Sect* clone_section(const CInifile::Sect& source)
-{
-    auto* copy = xr_new<CInifile::Sect>();
-    copy->Name = source.Name;
-    copy->Data = source.Data;
-    copy->LineIndex = source.LineIndex;
-    copy->xms_layer = source.xms_layer;
-    copy->XmsItemLayers = source.XmsItemLayers;
-    return copy;
+    static auto* cache = new xr_map<xr_string, std::shared_ptr<const CInifile>>();
+    return *cache;
 }
 
 // The cache is keyed by the path the FS resolved, and a save is handed the same path with the
@@ -57,9 +44,8 @@ xr_string cache_key(pcstr path)
     }
     return key;
 }
-} // namespace
 
-void CScriptIniFile::load_cached(pcstr resolvedPath, bool patched)
+const std::shared_ptr<const CInifile>& cached_parse(pcstr resolvedPath, bool patched)
 {
     auto& cache = parse_cache();
     // what modules patch of a file is in one parse, the file as written in another
@@ -75,28 +61,31 @@ void CScriptIniFile::load_cached(pcstr resolvedPath, bool patched)
         CInifile* parsed = xr_new<CInifile>(resolvedPath, true, true, false);
         if (!patched)
             XMS::HoldFilePatches(false);
-        it = cache.emplace(key, parsed).first;
+        it = cache.emplace(key, std::shared_ptr<const CInifile>(parsed, [](const CInifile* ini)
+        {
+            auto* owned = const_cast<CInifile*>(ini);
+            xr_delete(owned);
+        })).first;
     }
+    return it->second;
+}
 
-    const CInifile::Root& source = it->second->sections();
-    CInifile::Root& target = sections();
-    for (auto* section : target)
-        xr_delete(section);
-    target.clear();
-    target.reserve(source.size());
-    for (const auto* section : source)
-        target.emplace_back(clone_section(*section));
-    xms_set_patched(it->second->xms_patched());
+// The engine's own configs reach scripts as ini_file too (system_ini(), game_ini(), grizzly_ini()). The engine
+// holds their sections, so they are never read again under it.
+bool engine_ini(const CInifile* ini) { return ini == pSettings || ini == pGameIni || ini == pSettingsGrizzly; }
+} // namespace
 
-    // The clones are different objects from the cached originals, and every lookup in
-    // this file goes through the section index rather than the vector.
-    rebuild_section_index();
+void CScriptIniFile::load_cached(pcstr resolvedPath, bool patched)
+{
+    const auto& parsed = cached_parse(resolvedPath, patched);
+    share_sections(parsed);
+    xms_set_patched(parsed->xms_patched());
 }
 
 void CScriptIniFile::set_writable(bool writable)
 {
     // a file the game writes back gets what it says, not what modules patch of it
-    if (writable && xms_patched())
+    if (writable && xms_patched() && !engine_ini(this))
         load_cached(fname(), false);
     set_readonly(!writable);
 }
@@ -108,17 +97,13 @@ void CScriptIniFile::forget_cached_parse(pcstr resolvedPath)
     for (const xr_string& variant : {key, key + "|as written"})
     {
         const auto it = cache.find(variant);
-        if (it == cache.end())
-            continue;
-        xr_delete(it->second);
-        cache.erase(it);
+        if (it != cache.end())
+            cache.erase(it);
     }
 }
 
 void CScriptIniFile::forget_cached_parses()
 {
-    for (auto& entry : parse_cache())
-        xr_delete(entry.second);
     parse_cache().clear();
 }
 
@@ -301,9 +286,19 @@ bool CScriptIniFile::save_as(pcstr new_fname)
     THROW2(new_fname, "File name is null");
     // a file that is written gets what the file says, not what modules patch of it: the patches are
     // the game's view of a config, and written out they would outlive their module
-    if (xms_patched())
-        load_cached(fname(), false);
-    const bool saved = inherited::save_as(new_fname);
+    bool saved;
+    if (xms_patched() && engine_ini(this))
+    {
+        CInifile written(fname(), false, false, false);
+        written.share_sections(cached_parse(fname(), false));
+        saved = written.save_as(new_fname);
+    }
+    else
+    {
+        if (xms_patched())
+            load_cached(fname(), false);
+        saved = inherited::save_as(new_fname);
+    }
     // The parse cache exists because scripts reopen the same static .ltx thousands of times a
     // session. A handful of files are not static: the game writes its own settings back, and
     // axr_options.ltx is how the new-game screen hands the chosen faction, start location and

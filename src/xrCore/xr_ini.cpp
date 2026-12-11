@@ -480,6 +480,8 @@ CInifile::~CInifile()
     if (!m_flags.test(eReadOnly) && m_flags.test(eSaveAtEnd) && !save_as())
         Log("!Can't save inifile:", m_file_name);
 
+    if (m_sharedSource)
+        return;
     xr_set<Sect*> releasedSections;
     for (auto* val : DATA)
     {
@@ -566,6 +568,7 @@ static void xms_merge_section(CInifile::Sect* dst, CInifile::Sect* src, xr_vecto
 
 void CInifile::insert_section(Sect* section)
 {
+    own_sections();
     std::sort(section->Data.begin(), section->Data.end(), [](const Item& left, const Item& right)
     {
         if (!left.first)
@@ -648,6 +651,7 @@ void CInifile::xms_reach_children(const Sect& changed, const shared_str& key)
 
 void CInifile::xms_apply_file_patches()
 {
+    own_sections();
     if (m_xmsFiles.empty() || !XMS::HasFilePatches())
         return;
     std::sort(m_xmsFiles.begin(), m_xmsFiles.end());
@@ -658,6 +662,7 @@ void CInifile::xms_apply_file_patches()
 
 void CInifile::rebuild_section_index()
 {
+    own_sections();
     m_sectionIndex.clear();
     m_sectionIndex.reserve(DATA.size());
     for (auto* section : DATA)
@@ -667,8 +672,48 @@ void CInifile::rebuild_section_index()
     }
 }
 
+void CInifile::share_sections(std::shared_ptr<const CInifile> source)
+{
+    if (!m_sharedSource)
+    {
+        xr_set<Sect*> releasedSections;
+        for (auto* val : DATA)
+        {
+            if (val && releasedSections.insert(val).second)
+                xr_delete(val);
+        }
+    }
+    DATA = source->DATA;
+    m_sectionIndex.clear();
+    m_xmsChildren.clear();
+    m_xmsChildrenMade = false;
+    m_sharedSource = std::move(source);
+}
+
+void CInifile::own_sections()
+{
+    if (!m_sharedSource)
+        return;
+    // A copy shares the interned strings of its source, so the line index's keys stay valid. A section listed twice
+    // stays one section.
+    xr_flat_hash_map<const Sect*, Sect*> copies;
+    for (auto*& section : DATA)
+    {
+        if (!section)
+            continue;
+        Sect*& copy = copies[section];
+        if (!copy)
+            copy = xr_new<Sect>(*section);
+        section = copy;
+    }
+    m_sharedSource.reset();
+    rebuild_section_index();
+}
+
 CInifile::Sect* CInifile::find_section(pcstr section) const
 {
+    if (m_sharedSource)
+        return m_sharedSource->find_section(section);
     // A script asking about a nil section is a question, not a fault: se_artefact.script
     // passes the `hit_absorbation_sect` of a base artefact that does not exist (the
     // af_*_1_af_aac containers have no af_*_1), and the hash of a null string took the
@@ -691,6 +736,7 @@ IC bool is_empty_line_now(IReader* F)
 
 void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_func)
 {
+    own_sections();
     ZoneScoped;
 
     R_ASSERT(F);
@@ -1293,6 +1339,7 @@ void CInifile::w_include(cpcstr include)
 
 void CInifile::w_string(pcstr S, pcstr L, pcstr V, pcstr comment)
 {
+    own_sections();
     R_ASSERT(!m_flags.test(eReadOnly));
 
     // section
@@ -1345,6 +1392,7 @@ void CInifile::w_string(pcstr S, pcstr L, pcstr V, pcstr comment)
 
 bool CInifile::xms_set_line(pcstr S, pcstr L, pcstr V, shared_str* old_value, u16 layer)
 {
+    own_sections();
     if (layer == XmsFileLayer)
         layer = XMS::CurrentLtxLayer();
     Sect* section = find_section(S);
@@ -1390,6 +1438,7 @@ bool CInifile::xms_set_line(pcstr S, pcstr L, pcstr V, shared_str* old_value, u1
 
 bool CInifile::xms_remove_line(pcstr S, pcstr L)
 {
+    own_sections();
     Sect* section = find_section(S);
     if (!section)
         return false;
@@ -1411,6 +1460,7 @@ bool CInifile::xms_remove_line(pcstr S, pcstr L)
 
 bool CInifile::xms_remove_section(pcstr S)
 {
+    own_sections();
     Sect* section = find_section(S);
     if (!section)
         return false;
@@ -1425,6 +1475,7 @@ bool CInifile::xms_remove_section(pcstr S)
 
 bool CInifile::xms_create_section(pcstr S, pcstr parents_csv, u16 layer)
 {
+    own_sections();
     if (section_exist(S))
         return true;
     Sect* section = xr_new<Sect>();
@@ -1461,12 +1512,14 @@ bool CInifile::xms_create_section(pcstr S, pcstr parents_csv, u16 layer)
 
 void CInifile::xms_mark_item_section(pcstr S)
 {
+    own_sections();
     if (Sect* section = find_section(S))
         section->xms_item = true;
 }
 
 void CInifile::xms_load_overlay(pcstr physical_path)
 {
+    own_sections();
     FILE* f = fopen(physical_path, "rb");
     if (!f)
         return;
@@ -1497,6 +1550,7 @@ void CInifile::xms_load_overlay(pcstr physical_path)
 // sections without overriding any DA file.
 void CInifile::xms_load_overlay(IReader* R, pcstr name, pcstr base_dir)
 {
+    own_sections();
     if (!R || !R->length())
         return;
     if (base_dir && name && !strchr(name, ':'))
@@ -1634,6 +1688,7 @@ void CInifile::w_bool(pcstr S, pcstr L, bool V, pcstr comment) { w_string(S, L, 
 
 void CInifile::remove_line(pcstr S, pcstr L)
 {
+    own_sections();
     R_ASSERT(!m_flags.test(eReadOnly));
 
     if (line_exist(S, L))

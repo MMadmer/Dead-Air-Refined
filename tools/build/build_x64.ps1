@@ -153,7 +153,8 @@ Apply-RequiredPatch `
     -Patch (Join-Path $repositoryRoot "patches\luabind-fast-index.patch") `
     -AppliedFile "src\object_rep.cpp" `
     -AppliedMarkers @(
-        "luaJIT_udata_fastindex(&get_instance_value, &set_instance_value, &property_tag);"
+        "luaJIT_udata_fastindex(&get_instance_value, &set_instance_value, &property_tag);",
+        "luaJIT_udata_instance(L, index)"
     )
 Apply-RequiredPatch `
     -Repository (Join-Path $repositoryRoot "Externals\DirectXTex") `

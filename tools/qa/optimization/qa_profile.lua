@@ -15,6 +15,10 @@ local function cmd(s) get_console():execute(s) end
 local function on_update()
 	if not db.actor then return end
 	frames = frames + 1
+	if frames == 1 and qa_profile_weather and qa_profile_weather ~= "" then
+		level.set_weather(qa_profile_weather, true)
+		cmd("qa_climate_force clear_steady 0 20")
+	end
 	-- Let the level settle before sampling: the first frames are still streaming.
 	if frames < 180 then return end
 	local now = time_global()
