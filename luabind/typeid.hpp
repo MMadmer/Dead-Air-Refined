@@ -46,6 +46,11 @@ namespace luabind {
 			return id->name();
 		}
 
+		std::type_info const* info() const
+		{
+			return id;
+		}
+
 	private:
 		std::type_info const* id;
 	};

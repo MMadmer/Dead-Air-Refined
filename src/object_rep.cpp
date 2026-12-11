@@ -321,6 +321,10 @@ namespace luabind {
 
 		LUABIND_API object_rep* get_instance(lua_State* L, int index)
 		{
+#ifdef LUAJIT_VERSION
+			// The same test, made by LuaJIT in one call: every argument of a class type is asked it.
+			return static_cast<object_rep*>(luaJIT_udata_instance(L, index));
+#else
 			object_rep* result = static_cast<object_rep*>(lua_touserdata(L, index));
 
 			if(!result || !lua_getmetatable(L, index))
@@ -334,6 +338,7 @@ namespace luabind {
 			lua_pop(L, 2);
 
 			return result;
+#endif
 		}
 
 		LUABIND_API void instance_needs_no_finalizer(lua_State* L, int index)

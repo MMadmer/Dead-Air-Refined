@@ -68,6 +68,10 @@ namespace luabind {
 
 		LUABIND_API bool is_luabind_function(lua_State* L, int index, bool allow_default /*= true*/)
 		{
+			// A function of luabind is a C closure: asking a Lua function for an upvalue looks its name up in the
+			// debug information, and a method a script overrides is asked on every call from C++.
+			if(!lua_iscfunction(L, index))
+				return false;
 			if(!lua_getupvalue(L, index, 2))
 				return false;
 			void* tag = lua_touserdata(L, -1);

@@ -67,6 +67,11 @@ namespace luabind {
 			using map_type = phmap::flat_hash_map<type_id, class_id, type_id_hash, std::equal_to<type_id>,
 				memory_allocator<std::pair<const type_id, class_id>>>;
 			map_type m_classes;
+			// The ids found by the address of a type's type_info: a lookup by type hashes the type's name. A type
+			// may have several type_info objects (one per module), each found once through m_classes.
+			using address_map = phmap::flat_hash_map<std::type_info const*, class_id, phmap::Hash<std::type_info const*>,
+				std::equal_to<std::type_info const*>, memory_allocator<std::pair<std::type_info const* const, class_id>>>;
+			mutable address_map m_by_address;
 			class_id m_local_id;
 
 			static class_id const local_id_base;
@@ -78,21 +83,28 @@ namespace luabind {
 
 		inline class_id class_id_map::get(type_id const& type) const
 		{
+			const auto known = m_by_address.find(type.info());
+			if(known != m_by_address.end())
+				return known->second >= local_id_base ? unknown_class : known->second;
+
 			map_type::const_iterator i = m_classes.find(type);
-			if(i == m_classes.end() || i->second >= local_id_base) {
+			if(i == m_classes.end())
 				return unknown_class;
-			}
-			else {
-				return i->second;
-			}
+			m_by_address.emplace(type.info(), i->second);
+			return i->second >= local_id_base ? unknown_class : i->second;
 		}
 
 		inline class_id class_id_map::get_local(type_id const& type)
 		{
+			const auto known = m_by_address.find(type.info());
+			if(known != m_by_address.end())
+				return known->second;
+
 			const auto& result = m_classes.emplace(type, 0);
 
 			if(result.second) result.first->second = m_local_id++;
 			assert(m_local_id >= local_id_base);
+			m_by_address.emplace(type.info(), result.first->second);
 			return result.first->second;
 		}
 
@@ -109,6 +121,8 @@ namespace luabind {
 			);
 
 			result.first->second = id;
+			// A type found before it was registered had a local id.
+			m_by_address.clear();
 		}
 
 		class class_map
