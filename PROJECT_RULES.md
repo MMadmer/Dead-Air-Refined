@@ -124,9 +124,17 @@ the process described here.
   not nominal: if it cannot produce the result, the report says so instead of
   hiding it. It is equally forbidden to require new hardware where old
   hardware coped, and to degrade new hardware to match the old.
-- The renderers (`R1`/`R2`/`R2.5`/`R3`/`R4`) and output modes are supported
-  simultaneously: a change in one backend must not break the build or the
-  behavior of the others, and shared code stays shared.
+- The supported renderer is Vulkan (`R6`, `src/Layers/Vulkan`). The DirectX
+  renderers (`R1`/`R2`/`R2.5`/`R3`/`R4` on DirectX 11, `R5` on DirectX 12, and
+  their layers `src/Layers/xrRender`, `xrRender_R2`, `xrRenderDX11`,
+  `xrRenderDX12`, `xrRenderPC_R4`, `xrRenderPC_R5`) are frozen and no longer
+  supported. A change goes into them only when without it something stops
+  working: the build, the game's start, a crash, a shared interface or a content
+  format the frozen code must still compile against or read without failing.
+  Features, visual fixes, parity with Vulkan and optimizations are not ported
+  into them, and the DirectX twin of a Vulkan source file is not updated with
+  it; a frozen renderer may draw new content differently. Shared code stays
+  shared, and a change of it must not break the frozen renderers' build.
 
 ## 4. Content and assets
 
