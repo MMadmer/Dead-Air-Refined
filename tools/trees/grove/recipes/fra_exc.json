@@ -2,6 +2,7 @@
  "species": "fra_exc",
  "preset": "Ash",
  "twig": "AshOneLeafTwig",
+ "dbh_ratio": 0.025,
  "leaf_layers": "whole",
  "params": {
   "add_regenerate": 0.0,

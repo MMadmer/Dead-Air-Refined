@@ -45,6 +45,7 @@ type Job struct {
 	RootFlare   float64 `json:"root_flare"`
 	Roots       int     `json:"roots"`
 	RootReach   float64 `json:"root_reach"`
+	DbhRatio    float64 `json:"dbh_ratio"`
 }
 
 func defaultJob() Job {
@@ -139,6 +140,7 @@ func main() {
 	flag.Float64Var(&j.RootFlare, "root-flare", j.RootFlare, "the trunk's flare at the ground")
 	flag.IntVar(&j.Roots, "roots", j.Roots, "the surface roots")
 	flag.Float64Var(&j.RootReach, "root-reach", j.RootReach, "a root's length in breast-height radii")
+	flag.Float64Var(&j.DbhRatio, "dbh-ratio", 0, "the breast-height diameter a metre of height over which the wood thins alike (0: none)")
 	flag.Parse()
 
 	var jobs []Job

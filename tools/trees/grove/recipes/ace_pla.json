@@ -2,6 +2,7 @@
  "species": "ace_pla",
  "preset": "Maple",
  "twig": "CappadocianMapleTwig",
+ "dbh_ratio": 0.03,
  "params": {
   "simulation_flushes": 1,
   "add_regenerate": 0.0,

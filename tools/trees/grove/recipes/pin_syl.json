@@ -3,6 +3,7 @@
  "tufts": 0.08,
  "preset": "Conifer - Pine - Scots",
  "twig": "ScotsPineTwig.blend",
+ "dbh_ratio": 0.02,
  "params": {
   "simulation_flushes": 2,
   "peak_height": 34,

@@ -2,6 +2,7 @@
  "species": "t_pru_cer",
  "preset": "Cherry - Japanese",
  "twig": "\\JapaneseCherryTwig.blend",
+ "dbh_ratio": 0.04,
  "params": {
   "auto_prune_enabled": true,
   "auto_prune_low": 1.0,

@@ -2,6 +2,7 @@
  "species": "car_bet",
  "preset": "Hornbeam",
  "twig": "EuropeanBeechSummerTwig",
+ "dbh_ratio": 0.025,
  "params": {
   "add_regenerate": 0.0,
   "auto_prune_enabled": false,

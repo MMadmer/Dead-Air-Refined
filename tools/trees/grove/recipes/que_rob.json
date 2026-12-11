@@ -2,6 +2,7 @@
  "species": "que_rob",
  "preset": "Oak",
  "twig": "EuropeanOakTwig",
+ "dbh_ratio": 0.04,
  "params": {
   "add_regenerate": 0.0,
   "auto_prune_enabled": false,

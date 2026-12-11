@@ -2,6 +2,7 @@
  "species": "pop_tre",
  "preset": "Poplar - Aspen",
  "twig": "AspenTwig",
+ "dbh_ratio": 0.02,
  "params": {
   "add_regenerate": 0.0,
   "auto_prune_enabled": false,

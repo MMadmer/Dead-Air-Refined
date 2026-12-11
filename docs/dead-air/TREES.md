@@ -187,8 +187,10 @@ variant. `--addon` grows in Blender with the add-on itself (`export_grove.py`, i
 `grove_accel.py`'s calls into the same shade code), the reference, and with `--previews` the views of
 `render_views.py`. The converter (`tools/trees/grove/convert`, Go: every variant at once on every core, about a second a tree) writes the `.dtgr` of each as a game-ready model
 (`tools/trees/FORMAT.md`, "The converter"): its wood at most 25000 triangles as the engine draws it for a viewer at the
-trunk - the trunk and its roots, then the branches by what each shows for its triangles (the foliage it carries, its
-silhouette), each on a kept one, the polylines simplified within their radius and a fiftieth of their length, the
+trunk - its wood first thinned alike where the trunk at breast height is thicker than the species' diameter for that
+height (the recipe's `dbh_ratio`: The Grove's trunk is as thick as its tips make it, and a tree grown alone carries far
+more than one in a stand), then the trunk and its roots, then the branches by what each shows for its triangles (the
+foliage it carries, its silhouette), each on a kept one, the polylines simplified within their radius and a fiftieth of their length, the
 levels by the base radius, the dead wood kept from 6 mm -, its foliage the species' branch card (the trees' layers'
 `card`, `TREES_TEXTURES.md`) at most 7500 times: as many as cover the leaf area the engine drew before - each twig's
 leaves the size and proportions of the photographed layers they are drawn with (the species' leaves, a compound

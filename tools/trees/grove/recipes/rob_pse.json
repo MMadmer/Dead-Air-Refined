@@ -2,6 +2,7 @@
  "species": "rob_pse",
  "preset": "Locust",
  "twig": "HoneyLocustTwig",
+ "dbh_ratio": 0.03,
  "leaf_layers": "whole",
  "params": {
   "simulation_flushes": 1,

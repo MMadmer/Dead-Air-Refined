@@ -2,6 +2,7 @@
  "species": "pop_can",
  "preset": "Poplar - Grey",
  "twig": "\\GreyPoplarTwig.blend",
+ "dbh_ratio": 0.035,
  "params": {
   "auto_prune_enabled": false,
   "drop_stick_around": 0.1,

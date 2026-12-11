@@ -109,6 +109,31 @@ func breastRadius(c []V3, r []float64) float64 {
 	return interp(h, y, r)
 }
 
+// The share every radius of a grown tree keeps: a trunk is as thick as its tips make it (the more tips, the thicker; a
+// tree grown alone carries many more than one grown in a stand), and over the species' breast-height diameter for its
+// height (ratio, that diameter a metre of height; 0: none) the whole wood thins alike, as if its tips had grown that
+// much thinner.
+func thinning(br []rawBranch, ratio float64) float64 {
+	if ratio <= 0 {
+		return 1
+	}
+	c := make([]V3, len(br[0].P))
+	for k, p := range br[0].P {
+		c[k] = toEngine(p)
+	}
+	top := math.Inf(-1)
+	for _, b := range br {
+		for _, p := range b.P {
+			top = math.Max(top, toEngine(p)[1])
+		}
+	}
+	rb := breastRadius(c, br[0].R)
+	if rb <= 0 {
+		return 1
+	}
+	return math.Min(1, ratio*(top-c[0][1])/(2*rb))
+}
+
 // A trunk with its root flare: points put into its line where the flare is (the line itself unchanged), every radius
 // under the flare's top widened toward the foot, and a point sink below the foot.
 func flared(c []V3, r []float64, flare float64) ([]V3, []float64) {
@@ -269,6 +294,7 @@ type Stats struct {
 	Card         [2]float64    `json:"card"`
 	CardGap      [2]float64    `json:"card_gap"`
 	ButtR        float64       `json:"butt_r"`
+	Thin         float64       `json:"thin"`
 	Height       float64       `json:"height"`
 	Box          [2][3]float64 `json:"box"`
 }
@@ -286,6 +312,12 @@ func convert(j *Job) (*Stats, error) {
 	for i := 1; i < len(br); i++ {
 		if br[i].Parent >= 0 && br[i].Parent >= i {
 			return nil, errors.New("a branch before its parent")
+		}
+	}
+	thin := thinning(br, j.DbhRatio)
+	for i := range br {
+		for k := range br[i].R {
+			br[i].R[k] *= thin
 		}
 	}
 
@@ -685,7 +717,7 @@ func convert(j *Job) (*Stats, error) {
 	st := &Stats{Bytes: buf.Len(), WoodAxes: len(axes), Roots: len(roots), WoodTris: woodTris, Branches: len(order),
 		BranchesKept: nKept, Points: len(points), Twigs: len(insts), LeafArea: roundTo(leafArea, 1),
 		CardArea: roundTo(float64(len(cards))*j.CardArea*grow*grow, 1), Leaves: len(cards),
-		Card: [2]float64{roundTo(cardLen, 3), roundTo(cardWid, 3)}, ButtR: roundTo(radii[0], 3)}
+		Card: [2]float64{roundTo(cardLen, 3), roundTo(cardWid, 3)}, ButtR: roundTo(radii[0], 3), Thin: roundTo(thin, 3)}
 	for _, a := range axes {
 		if a.flags != rootFlag && a.level < 4 {
 			st.Levels[a.level]++

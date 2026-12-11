@@ -2,6 +2,7 @@
  "species": "aln_glu",
  "preset": "Alder",
  "twig": "Black AlderTwig Release 2",
+ "dbh_ratio": 0.025,
  "params": {
   "add_regenerate": 0.0,
   "auto_prune_enabled": false,

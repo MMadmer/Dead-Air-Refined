@@ -2,6 +2,7 @@
  "species": "aes_hip",
  "preset": "Horse Chestnut",
  "twig": "SweetChestnutTwig",
+ "dbh_ratio": 0.04,
  "params": {
   "simulation_flushes": 1,
   "add_regenerate": 0.0,

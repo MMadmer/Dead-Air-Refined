@@ -178,7 +178,8 @@ def main():
                        card_area=round(card[2], 6), tufts=float(recipe.get('tufts', 0.0)),
                        leaf_scale=round(float(v.get('leaf_scale', recipe.get('leaf_scale', 1.0))) * grow, 4),
                        leaf_keep=float(v.get('leaf_keep', recipe.get('leaf_keep', 1.0))),
-                       leaves_per_m=float(recipe.get('leaves_per_m', LEAVES_PER_M)))
+                       leaves_per_m=float(recipe.get('leaves_per_m', LEAVES_PER_M)),
+                       dbh_ratio=float(recipe.get('dbh_ratio', 0.0)))
             for key, arg, kind in (('flare', 'root_flare', float), ('count', 'roots', int),
                                    ('reach', 'root_reach', float)):
                 if key in roots:

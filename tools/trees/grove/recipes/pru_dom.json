@@ -2,6 +2,7 @@
  "species": "pru_dom",
  "preset": "Plum",
  "twig": "\\BirdCherryTwig.blend",
+ "dbh_ratio": 0.04,
  "params": {
   "auto_prune_enabled": true,
   "auto_prune_low": 1.0,

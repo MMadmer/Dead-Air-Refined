@@ -2,6 +2,7 @@
  "species": "jug_reg",
  "preset": "Walnut",
  "twig": "WalnutTwig",
+ "dbh_ratio": 0.045,
  "params": {
   "simulation_flushes": 1,
   "add_regenerate": 0.0,

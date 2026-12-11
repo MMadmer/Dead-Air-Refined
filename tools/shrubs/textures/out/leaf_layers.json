@@ -1838,8 +1838,8 @@
    "species": "bet_pen",
    "kind": "card",
    "box_mm": [
-    468.3,
-    456.9
+    453.6,
+    442.6
    ],
    "hull": [
     1.0,
@@ -1854,8 +1854,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 45.34,
-   "width_cm": 42.95,
+   "length_cm": 43.91,
+   "width_cm": 41.6,
    "photo": true
   },
   {
@@ -1938,8 +1938,8 @@
    "species": "bet_pub",
    "kind": "card",
    "box_mm": [
-    465.9,
-    454.6
+    451.9,
+    440.9
    ],
    "hull": [
     1.0,
@@ -1954,8 +1954,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 45.1,
-   "width_cm": 42.73,
+   "length_cm": 43.74,
+   "width_cm": 41.44,
    "photo": true
   },
   {
@@ -2063,8 +2063,8 @@
    "species": "pop_tre",
    "kind": "card",
    "box_mm": [
-    528.5,
-    515.6
+    526.7,
+    513.8
    ],
    "hull": [
     1.0,
@@ -2079,8 +2079,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 51.16,
-   "width_cm": 48.47,
+   "length_cm": 50.98,
+   "width_cm": 48.3,
    "photo": true
   },
   {
@@ -2188,8 +2188,8 @@
    "species": "que_rob",
    "kind": "card",
    "box_mm": [
-    549.7,
-    536.3
+    523.0,
+    510.3
    ],
    "hull": [
     1.0,
@@ -2204,8 +2204,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 53.21,
-   "width_cm": 50.41,
+   "length_cm": 50.63,
+   "width_cm": 47.97,
    "photo": true
   },
   {
@@ -2313,8 +2313,8 @@
    "species": "car_bet",
    "kind": "card",
    "box_mm": [
-    501.2,
-    488.9
+    518.2,
+    505.5
    ],
    "hull": [
     1.0,
@@ -2329,8 +2329,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 48.51,
-   "width_cm": 45.96,
+   "length_cm": 50.16,
+   "width_cm": 47.52,
    "photo": true
   },
   {
@@ -2513,8 +2513,8 @@
    "species": "til_cor",
    "kind": "card",
    "box_mm": [
-    516.8,
-    504.2
+    515.5,
+    502.9
    ],
    "hull": [
     1.0,
@@ -2529,8 +2529,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 50.03,
-   "width_cm": 47.4,
+   "length_cm": 49.9,
+   "width_cm": 47.27,
    "photo": true
   },
   {
@@ -2688,8 +2688,8 @@
    "species": "ulm_lae",
    "kind": "card",
    "box_mm": [
-    519.1,
-    506.4
+    504.9,
+    492.6
    ],
    "hull": [
     1.0,
@@ -2704,8 +2704,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 50.25,
-   "width_cm": 47.61,
+   "length_cm": 48.87,
+   "width_cm": 46.3,
    "photo": true
   },
   {
@@ -2788,8 +2788,8 @@
    "species": "ulm_min",
    "kind": "card",
    "box_mm": [
-    474.4,
-    462.8
+    491.9,
+    479.9
    ],
    "hull": [
     1.0,
@@ -2804,8 +2804,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 45.92,
-   "width_cm": 43.5,
+   "length_cm": 47.62,
+   "width_cm": 45.11,
    "photo": true
   },
   {
@@ -2863,8 +2863,8 @@
    "species": "sor_auc",
    "kind": "card",
    "box_mm": [
-    584.4,
-    570.1
+    581.6,
+    567.4
    ],
    "hull": [
     1.0,
@@ -2879,8 +2879,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 56.57,
-   "width_cm": 53.59,
+   "length_cm": 56.3,
+   "width_cm": 53.34,
    "photo": true
   },
   {
@@ -2988,8 +2988,8 @@
    "species": "aln_glu",
    "kind": "card",
    "box_mm": [
-    543.3,
-    530.0
+    506.2,
+    493.8
    ],
    "hull": [
     1.0,
@@ -3004,8 +3004,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 52.59,
-   "width_cm": 49.82,
+   "length_cm": 49.0,
+   "width_cm": 46.42,
    "photo": true
   },
   {
@@ -3088,8 +3088,8 @@
    "species": "sal_alb",
    "kind": "card",
    "box_mm": [
-    474.5,
-    462.9
+    487.2,
+    475.3
    ],
    "hull": [
     1.0,
@@ -3104,8 +3104,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 45.93,
-   "width_cm": 43.51,
+   "length_cm": 47.16,
+   "width_cm": 44.68,
    "photo": true
   },
   {
@@ -3163,8 +3163,8 @@
    "species": "sal_fra",
    "kind": "card",
    "box_mm": [
-    513.4,
-    500.9
+    498.2,
+    486.1
    ],
    "hull": [
     1.0,
@@ -3179,8 +3179,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 49.7,
-   "width_cm": 47.08,
+   "length_cm": 48.23,
+   "width_cm": 45.69,
    "photo": true
   },
   {
@@ -3288,8 +3288,8 @@
    "species": "pop_nig",
    "kind": "card",
    "box_mm": [
-    541.1,
-    527.9
+    540.6,
+    527.4
    ],
    "hull": [
     1.0,
@@ -3304,8 +3304,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 52.38,
-   "width_cm": 49.62,
+   "length_cm": 52.33,
+   "width_cm": 49.58,
    "photo": true
   },
   {
@@ -3413,8 +3413,8 @@
    "species": "pop_alb",
    "kind": "card",
    "box_mm": [
-    561.9,
-    548.2
+    528.1,
+    515.2
    ],
    "hull": [
     1.0,
@@ -3429,8 +3429,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 54.39,
-   "width_cm": 51.53,
+   "length_cm": 51.12,
+   "width_cm": 48.43,
    "photo": true
   },
   {
@@ -3488,8 +3488,8 @@
    "species": "pop_can",
    "kind": "card",
    "box_mm": [
-    577.8,
-    563.7
+    568.1,
+    554.2
    ],
    "hull": [
     1.0,
@@ -3504,8 +3504,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 55.93,
-   "width_cm": 52.99,
+   "length_cm": 54.99,
+   "width_cm": 52.1,
    "photo": true
   },
   {
@@ -3763,8 +3763,8 @@
    "species": "ace_pse",
    "kind": "card",
    "box_mm": [
-    622.8,
-    607.6
+    626.6,
+    611.3
    ],
    "hull": [
     1.0,
@@ -3779,8 +3779,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 60.29,
-   "width_cm": 57.12,
+   "length_cm": 60.65,
+   "width_cm": 57.46,
    "photo": true
   },
   {
@@ -3838,8 +3838,8 @@
    "species": "aes_hip",
    "kind": "card",
    "box_mm": [
-    783.2,
-    764.0
+    759.1,
+    740.6
    ],
    "hull": [
     1.0,
@@ -3854,8 +3854,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 75.81,
-   "width_cm": 71.82,
+   "length_cm": 73.48,
+   "width_cm": 69.61,
    "photo": true
   },
   {
@@ -3938,8 +3938,8 @@
    "species": "que_rub",
    "kind": "card",
    "box_mm": [
-    616.9,
-    601.8
+    617.4,
+    602.3
    ],
    "hull": [
     1.0,
@@ -3954,8 +3954,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 59.71,
-   "width_cm": 56.57,
+   "length_cm": 59.77,
+   "width_cm": 56.62,
    "photo": true
   },
   {
@@ -4138,8 +4138,8 @@
    "species": "mal_dom",
    "kind": "card",
    "box_mm": [
-    510.8,
-    498.3
+    483.4,
+    471.6
    ],
    "hull": [
     1.0,
@@ -4154,8 +4154,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 49.44,
-   "width_cm": 46.84,
+   "length_cm": 46.79,
+   "width_cm": 44.33,
    "photo": true
   },
   {
@@ -4338,8 +4338,8 @@
    "species": "pru_dom",
    "kind": "card",
    "box_mm": [
-    483.1,
-    471.3
+    505.3,
+    493.0
    ],
    "hull": [
     1.0,
@@ -4354,8 +4354,8 @@
     1.0638,
     0.0165
    ],
-   "length_cm": 46.76,
-   "width_cm": 44.3,
+   "length_cm": 48.91,
+   "width_cm": 46.34,
    "photo": true
   },
   {

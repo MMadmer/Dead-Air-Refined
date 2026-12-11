@@ -2,6 +2,7 @@
  "species": "ace_pse",
  "preset": "Maple",
  "twig": "SycamoreMapleFallTwig",
+ "dbh_ratio": 0.035,
  "params": {
   "simulation_flushes": 1,
   "add_regenerate": 0.0,

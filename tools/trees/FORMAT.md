@@ -42,7 +42,7 @@ below it). In this order:
 `build_grown.py` build it) makes a game-ready tree of a raw export:
 `grove_convert -card-len 0.4 -card-wid 0.35 -card-area 0.08 [-wood-tris 25000] [-card-max 7500] [-dead-r 0.006]
 [-tufts 0.1] [-leaf-len 0.08] [-leaf-aspect 2] [-leaf-scale 1] [-leaf-keep 1] [-leaves-per-m 0] [-leaf-grow-cap 1.6]
-[-root-flare 0.6] [-roots 6] [-root-reach 4.5] [-stats <file>] <raw.json> <out.dtgr>`, or every tree of a list at
+[-root-flare 0.6] [-roots 6] [-root-reach 4.5] [-dbh-ratio 0] [-stats <file>] <raw.json> <out.dtgr>`, or every tree of a list at
 once on every core: `grove_convert -jobs <jobs.json> [-threads N]`, the list a JSON array of jobs with the same keys
 (`raw`, `out`, `stats`, `card_len`, ... with underscores), one line of JSON a job printed as it ends (`raw`,
 `seconds`, `error`); a tree's file and stats do not depend on what runs beside it:
@@ -55,6 +55,10 @@ once on every core: `grove_convert -jobs <jobs.json> [-threads N]`, the list a J
   kept parent. The trunk and its roots are kept; then, while they fit, the branch that shows the most for its
   triangles among those on kept wood: the foliage of the twigs whose feet are nearest it, its own silhouette (length
   by diameter) and its descendants'.
+- The thickness (a recipe's `dbh_ratio`, `-dbh-ratio`: the species' breast-height diameter a metre of height; 0
+  keeps the wood as grown): The Grove's trunk is as thick as the tips above it make it, and a tree grown alone carries
+  many more tips than one grown in a stand, so where the trunk's diameter at breast height passes that ratio times the
+  tree's height every radius of the tree is scaled alike, down to it - the stats' `thin`, 1 where nothing changed.
 - Each polyline is simplified (Ramer-Douglas-Peucker: a branch within its local radius, 1 cm and a fiftieth of its
   length at the least; the trunk within half its radius, 8 mm at the least); the radii are kept as grown (0.8 mm at
   the least).

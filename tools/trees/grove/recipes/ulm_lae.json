@@ -2,6 +2,7 @@
  "species": "ulm_lae",
  "preset": "Elm",
  "twig": "FieldElmTwig",
+ "dbh_ratio": 0.03,
  "params": {
   "simulation_flushes": 1,
   "add_regenerate": 0.0,

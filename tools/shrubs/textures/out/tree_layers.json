@@ -121,14 +121,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4945,
+   "card_cover": 0.443,
    "element": {
     "length": 0.0708,
     "width": 0.0378
    },
    "card_element": {
-    "length": 0.4534,
-    "width": 0.4295
+    "length": 0.4391,
+    "width": 0.416
    }
   },
   "bet_pub": {
@@ -163,14 +163,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4392,
+   "card_cover": 0.4547,
    "element": {
     "length": 0.0835,
     "width": 0.0431
    },
    "card_element": {
-    "length": 0.451,
-    "width": 0.4273
+    "length": 0.4374,
+    "width": 0.4144
    }
   },
   "pop_tre": {
@@ -205,14 +205,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.454,
+   "card_cover": 0.4469,
    "element": {
     "length": 0.1127,
     "width": 0.0638
    },
    "card_element": {
-    "length": 0.5116,
-    "width": 0.4847
+    "length": 0.5098,
+    "width": 0.483
    }
   },
   "que_rob": {
@@ -247,14 +247,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4554,
+   "card_cover": 0.4699,
    "element": {
     "length": 0.1298,
     "width": 0.0684
    },
    "card_element": {
-    "length": 0.5321,
-    "width": 0.5041
+    "length": 0.5063,
+    "width": 0.4797
    }
   },
   "car_bet": {
@@ -295,8 +295,8 @@
     "width": 0.0499
    },
    "card_element": {
-    "length": 0.4851,
-    "width": 0.4596
+    "length": 0.5016,
+    "width": 0.4752
    }
   },
   "ace_pla": {
@@ -373,14 +373,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.5034,
+   "card_cover": 0.5038,
    "element": {
     "length": 0.0854,
     "width": 0.0625
    },
    "card_element": {
-    "length": 0.5003,
-    "width": 0.474
+    "length": 0.499,
+    "width": 0.4727
    }
   },
   "fra_exc": {
@@ -463,8 +463,8 @@
     "width": 0.0546
    },
    "card_element": {
-    "length": 0.5025,
-    "width": 0.4761
+    "length": 0.4887,
+    "width": 0.463
    }
   },
   "ulm_min": {
@@ -499,14 +499,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4707,
+   "card_cover": 0.4715,
    "element": {
     "length": 0.0831,
     "width": 0.0462
    },
    "card_element": {
-    "length": 0.4592,
-    "width": 0.435
+    "length": 0.4762,
+    "width": 0.4511
    }
   },
   "sor_auc": {
@@ -547,8 +547,8 @@
     "width": 0.0834
    },
    "card_element": {
-    "length": 0.5657,
-    "width": 0.5359
+    "length": 0.563,
+    "width": 0.5334
    }
   },
   "aln_glu": {
@@ -583,14 +583,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4895,
+   "card_cover": 0.4866,
    "element": {
     "length": 0.1048,
     "width": 0.0846
    },
    "card_element": {
-    "length": 0.5259,
-    "width": 0.4982
+    "length": 0.49,
+    "width": 0.4642
    }
   },
   "sal_alb": {
@@ -625,14 +625,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4238,
+   "card_cover": 0.418,
    "element": {
     "length": 0.1218,
     "width": 0.0307
    },
    "card_element": {
-    "length": 0.4593,
-    "width": 0.4351
+    "length": 0.4716,
+    "width": 0.4468
    }
   },
   "sal_fra": {
@@ -667,14 +667,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4712,
+   "card_cover": 0.4641,
    "element": {
     "length": 0.1284,
     "width": 0.0352
    },
    "card_element": {
-    "length": 0.497,
-    "width": 0.4708
+    "length": 0.4823,
+    "width": 0.4569
    }
   },
   "pop_nig": {
@@ -709,14 +709,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4745,
+   "card_cover": 0.4749,
    "element": {
     "length": 0.1428,
     "width": 0.0745
    },
    "card_element": {
-    "length": 0.5238,
-    "width": 0.4962
+    "length": 0.5233,
+    "width": 0.4958
    }
   },
   "pop_alb": {
@@ -751,14 +751,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.5178,
+   "card_cover": 0.4775,
    "element": {
     "length": 0.1582,
     "width": 0.0914
    },
    "card_element": {
-    "length": 0.5439,
-    "width": 0.5153
+    "length": 0.5112,
+    "width": 0.4843
    }
   },
   "pop_can": {
@@ -793,14 +793,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.5231,
+   "card_cover": 0.5225,
    "element": {
     "length": 0.1429,
     "width": 0.1191
    },
    "card_element": {
-    "length": 0.5593,
-    "width": 0.5299
+    "length": 0.5499,
+    "width": 0.521
    }
   },
   "rob_pse": {
@@ -919,14 +919,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4937,
+   "card_cover": 0.4854,
    "element": {
     "length": 0.1711,
     "width": 0.138
    },
    "card_element": {
-    "length": 0.6029,
-    "width": 0.5712
+    "length": 0.6065,
+    "width": 0.5746
    }
   },
   "aes_hip": {
@@ -961,14 +961,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4637,
+   "card_cover": 0.4617,
    "element": {
     "length": 0.1842,
     "width": 0.0896
    },
    "card_element": {
-    "length": 0.7581,
-    "width": 0.7182
+    "length": 0.7348,
+    "width": 0.6961
    }
   },
   "que_rub": {
@@ -1003,14 +1003,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4728,
+   "card_cover": 0.4646,
    "element": {
     "length": 0.2462,
     "width": 0.1512
    },
    "card_element": {
-    "length": 0.5971,
-    "width": 0.5657
+    "length": 0.5977,
+    "width": 0.5662
    }
   },
   "fra_pen": {
@@ -1087,14 +1087,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.465,
+   "card_cover": 0.4734,
    "element": {
     "length": 0.1002,
     "width": 0.0444
    },
    "card_element": {
-    "length": 0.4944,
-    "width": 0.4684
+    "length": 0.4679,
+    "width": 0.4433
    }
   },
   "pyr_com": {
@@ -1212,14 +1212,14 @@
     1.0638,
     0.0165
    ],
-   "card_cover": 0.4648,
+   "card_cover": 0.4879,
    "element": {
     "length": 0.0908,
     "width": 0.0358
    },
    "card_element": {
-    "length": 0.4676,
-    "width": 0.443
+    "length": 0.4891,
+    "width": 0.4634
    }
   },
   "jug_reg": {
@@ -1754,8 +1754,8 @@
    "index": 103,
    "kind": "card",
    "box_mm": [
-    468.3,
-    456.9
+    453.6,
+    442.6
    ],
    "hull": [
     1.0,
@@ -1818,8 +1818,8 @@
    "index": 107,
    "kind": "card",
    "box_mm": [
-    465.9,
-    454.6
+    451.9,
+    440.9
    ],
    "hull": [
     1.0,
@@ -1898,8 +1898,8 @@
    "index": 112,
    "kind": "card",
    "box_mm": [
-    528.5,
-    515.6
+    526.7,
+    513.8
    ],
    "hull": [
     1.0,
@@ -1978,8 +1978,8 @@
    "index": 117,
    "kind": "card",
    "box_mm": [
-    549.7,
-    536.3
+    523.0,
+    510.3
    ],
    "hull": [
     1.0,
@@ -2058,8 +2058,8 @@
    "index": 122,
    "kind": "card",
    "box_mm": [
-    501.2,
-    488.9
+    518.2,
+    505.5
    ],
    "hull": [
     1.0,
@@ -2186,8 +2186,8 @@
    "index": 130,
    "kind": "card",
    "box_mm": [
-    516.8,
-    504.2
+    515.5,
+    502.9
    ],
    "hull": [
     1.0,
@@ -2298,8 +2298,8 @@
    "index": 137,
    "kind": "card",
    "box_mm": [
-    519.1,
-    506.4
+    504.9,
+    492.6
    ],
    "hull": [
     1.0,
@@ -2362,8 +2362,8 @@
    "index": 141,
    "kind": "card",
    "box_mm": [
-    474.4,
-    462.8
+    491.9,
+    479.9
    ],
    "hull": [
     1.0,
@@ -2410,8 +2410,8 @@
    "index": 144,
    "kind": "card",
    "box_mm": [
-    584.4,
-    570.1
+    581.6,
+    567.4
    ],
    "hull": [
     1.0,
@@ -2490,8 +2490,8 @@
    "index": 149,
    "kind": "card",
    "box_mm": [
-    543.3,
-    530.0
+    506.2,
+    493.8
    ],
    "hull": [
     1.0,
@@ -2554,8 +2554,8 @@
    "index": 153,
    "kind": "card",
    "box_mm": [
-    474.5,
-    462.9
+    487.2,
+    475.3
    ],
    "hull": [
     1.0,
@@ -2602,8 +2602,8 @@
    "index": 156,
    "kind": "card",
    "box_mm": [
-    513.4,
-    500.9
+    498.2,
+    486.1
    ],
    "hull": [
     1.0,
@@ -2682,8 +2682,8 @@
    "index": 161,
    "kind": "card",
    "box_mm": [
-    541.1,
-    527.9
+    540.6,
+    527.4
    ],
    "hull": [
     1.0,
@@ -2762,8 +2762,8 @@
    "index": 166,
    "kind": "card",
    "box_mm": [
-    561.9,
-    548.2
+    528.1,
+    515.2
    ],
    "hull": [
     1.0,
@@ -2810,8 +2810,8 @@
    "index": 169,
    "kind": "card",
    "box_mm": [
-    577.8,
-    563.7
+    568.1,
+    554.2
    ],
    "hull": [
     1.0,
@@ -2986,8 +2986,8 @@
    "index": 180,
    "kind": "card",
    "box_mm": [
-    622.8,
-    607.6
+    626.6,
+    611.3
    ],
    "hull": [
     1.0,
@@ -3034,8 +3034,8 @@
    "index": 183,
    "kind": "card",
    "box_mm": [
-    783.2,
-    764.0
+    759.1,
+    740.6
    ],
    "hull": [
     1.0,
@@ -3098,8 +3098,8 @@
    "index": 187,
    "kind": "card",
    "box_mm": [
-    616.9,
-    601.8
+    617.4,
+    602.3
    ],
    "hull": [
     1.0,
@@ -3226,8 +3226,8 @@
    "index": 195,
    "kind": "card",
    "box_mm": [
-    510.8,
-    498.3
+    483.4,
+    471.6
    ],
    "hull": [
     1.0,
@@ -3354,8 +3354,8 @@
    "index": 203,
    "kind": "card",
    "box_mm": [
-    483.1,
-    471.3
+    505.3,
+    493.0
    ],
    "hull": [
     1.0,
@@ -3441,21 +3441,21 @@
   "bet_pen_a": 0.3854,
   "bet_pen_b": 0.4065,
   "bet_pen_c": 0.4321,
-  "bet_pen_card": 0.4945,
+  "bet_pen_card": 0.443,
   "bet_pub_a": 0.3862,
   "bet_pub_b": 0.4105,
   "bet_pub_c": 0.3178,
-  "bet_pub_card": 0.4392,
+  "bet_pub_card": 0.4547,
   "pop_tre_a": 0.3377,
   "pop_tre_b": 0.3455,
   "pop_tre_c": 0.316,
   "pop_tre_d": 0.3127,
-  "pop_tre_card": 0.454,
+  "pop_tre_card": 0.4469,
   "que_rob_a": 0.3511,
   "que_rob_b": 0.3787,
   "que_rob_c": 0.3831,
   "que_rob_d": 0.3745,
-  "que_rob_card": 0.4554,
+  "que_rob_card": 0.4699,
   "car_bet_a": 0.5453,
   "car_bet_b": 0.4839,
   "car_bet_c": 0.5203,
@@ -3468,7 +3468,7 @@
   "til_cor_a": 0.4349,
   "til_cor_b": 0.4526,
   "til_cor_c": 0.4853,
-  "til_cor_card": 0.5034,
+  "til_cor_card": 0.5038,
   "fra_exc_a": 0.1938,
   "fra_exc_b": 0.1619,
   "fra_exc_card": 0.3112,
@@ -3479,7 +3479,7 @@
   "ulm_min_a": 0.5334,
   "ulm_min_b": 0.5623,
   "ulm_min_c": 0.5807,
-  "ulm_min_card": 0.4707,
+  "ulm_min_card": 0.4715,
   "sor_auc_a": 0.4352,
   "sor_auc_b": 0.484,
   "sor_auc_card": 0.4459,
@@ -3487,27 +3487,27 @@
   "aln_glu_b": 0.5559,
   "aln_glu_c": 0.5547,
   "aln_glu_d": 0.5431,
-  "aln_glu_card": 0.4895,
+  "aln_glu_card": 0.4866,
   "sal_alb_a": 0.4349,
   "sal_alb_b": 0.4799,
   "sal_alb_c": 0.4218,
-  "sal_alb_card": 0.4238,
+  "sal_alb_card": 0.418,
   "sal_fra_a": 0.5645,
   "sal_fra_b": 0.5529,
-  "sal_fra_card": 0.4712,
+  "sal_fra_card": 0.4641,
   "pop_nig_a": 0.3505,
   "pop_nig_b": 0.2896,
   "pop_nig_c": 0.2183,
   "pop_nig_d": 0.3312,
-  "pop_nig_card": 0.4745,
+  "pop_nig_card": 0.4749,
   "pop_alb_a": 0.3633,
   "pop_alb_b": 0.2534,
   "pop_alb_c": 0.3696,
   "pop_alb_d": 0.4035,
-  "pop_alb_card": 0.5178,
+  "pop_alb_card": 0.4775,
   "pop_can_a": 0.3459,
   "pop_can_b": 0.3295,
-  "pop_can_card": 0.5231,
+  "pop_can_card": 0.5225,
   "rob_pse_a": 0.3313,
   "rob_pse_b": 0.2852,
   "rob_pse_card": 0.4024,
@@ -3518,14 +3518,14 @@
   "ace_pse_a": 0.2948,
   "ace_pse_b": 0.3308,
   "ace_pse_c": 0.3577,
-  "ace_pse_card": 0.4937,
+  "ace_pse_card": 0.4854,
   "aes_hip_leaflet": 0.4591,
   "aes_hip_leaflet_b": 0.4548,
-  "aes_hip_card": 0.4637,
+  "aes_hip_card": 0.4617,
   "que_rub_a": 0.3651,
   "que_rub_b": 0.3417,
   "que_rub_c": 0.3588,
-  "que_rub_card": 0.4728,
+  "que_rub_card": 0.4646,
   "fra_pen_a": 0.1596,
   "fra_pen_b": 0.2158,
   "fra_pen_card": 0.3701,
@@ -3533,7 +3533,7 @@
   "mal_dom_b": 0.4143,
   "mal_dom_c": 0.44,
   "mal_dom_d": 0.4357,
-  "mal_dom_card": 0.465,
+  "mal_dom_card": 0.4734,
   "pyr_com_a": 0.3611,
   "pyr_com_b": 0.3785,
   "pyr_com_c": 0.2902,
@@ -3541,7 +3541,7 @@
   "pru_dom_a": 0.5246,
   "pru_dom_b": 0.5809,
   "pru_dom_c": 0.4162,
-  "pru_dom_card": 0.4648,
+  "pru_dom_card": 0.4879,
   "jug_reg_leaflet": 0.566,
   "jug_reg_leaflet_b": 0.609,
   "jug_reg_leaflet_c": 0.5684,

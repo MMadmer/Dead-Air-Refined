@@ -2,6 +2,7 @@
  "species": "sal_alb",
  "preset": "Willow",
  "twig": "\\AshOneLeafTwig.blend",
+ "dbh_ratio": 0.045,
  "params": {
   "auto_prune_enabled": false,
   "drop_stick_around": 0.1,

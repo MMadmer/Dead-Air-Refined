@@ -3,6 +3,7 @@
  "tufts": 0.25,
  "preset": "Conifer - Spruce",
  "twig": "PacificSilverFirTwig.blend",
+ "dbh_ratio": 0.02,
  "params": {
   "simulation_flushes": 2,
   "simulation_scale": 2.0,
