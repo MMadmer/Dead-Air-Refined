@@ -29,6 +29,9 @@ constexpr double open_channels_share = 0.3;
 // Curvature floors, below the 16-bit key step: radians of a rotation vector, metres.
 constexpr double floor_rot = 2e-4, floor_pos = 2e-5;
 constexpr u32 min_frames = 8;
+// Two bones may end up this much (metres) farther from where the clip has them to each other than
+// they move to each other in the clip itself.
+constexpr float part_limit = 0.003f;
 
 double norm(const V3& v) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
 
@@ -420,11 +423,14 @@ double window_peak(const Series& y, u32 W, bool inner = false)
     return peak;
 }
 
+// Frames rebuilt on either side of the seam.
+u32 window_of(u32 period) { return u32(clampr(iFloor(float(period) * 0.2f + 0.5f), 3, 15)); }
+
 // The seam of one channel rebuilt; returns false when the result is no better than the original.
 bool rebuild(Series& y, double floor, Kink& before, Kink& after)
 {
     const u32 P = u32(y.size());
-    const u32 W = u32(clampr(iFloor(float(P) * 0.2f + 0.5f), 3, 15));
+    const u32 W = window_of(P);
     if (2 * W + 4 > P)
         return false;
     xr_vector<double> chan(P), fwd(W), bwd(W);
@@ -465,6 +471,105 @@ bool rebuild(Series& y, double floor, Kink& before, Kink& after)
     y.swap(best);
     return true;
 }
+
+Fmatrix local_key(const RawTrack& t, const BuiltTrack* built, u32 frame)
+{
+    const CKeyQR& r = built && built->rot ? built->r[frame] : t.r[t.flags & flRKeyAbsent ? 0 : frame];
+    Fquaternion q;
+    q.set(r.w * KEY_QuantI, r.x * KEY_QuantI, r.y * KEY_QuantI, r.z * KEY_QuantI);
+
+    const auto at = [](const auto& k, const Fvector& size, const Fvector& init) {
+        return Fvector{k.x1 * size.x + init.x, k.y1 * size.y + init.y, k.z1 * size.z + init.z};
+    };
+    Fvector p = t.init_t;
+    if (built && built->pos)
+        p = at(built->t[frame], built->size_t_, built->init_t);
+    else if ((t.flags & flTKeyPresent) && (t.flags & flTKey16IsBit))
+        p = at(static_cast<const CKeyQT16*>(t.t)[frame], t.size_t_, t.init_t);
+    else if (t.flags & flTKeyPresent)
+        p = at(static_cast<const CKeyQT8*>(t.t)[frame], t.size_t_, t.init_t);
+
+    Fmatrix m;
+    m.mk_xform(q, p);
+    return m;
+}
+
+// Whether the rebuild parts bones the clip holds together. Every pair of bones of different chains is
+// looked at over the rebuilt frames, each bone in the other's own space: a turn of either shows there
+// as well as a shift.
+bool parts_bones(const xr_vector<RawTrack>& tracks, const xr_vector<BuiltTrack>& built, const xr_vector<u16>& parents,
+    u32 count)
+{
+    const u32 n = u32(tracks.size());
+    xr_vector<u8> related(size_t(n) * n, 0); // [a * n + b]: b is a or one of its ancestors
+    xr_vector<u32> depth(n, 0), order(n);
+    for (u32 i = 0; i < n; ++i)
+    {
+        order[i] = i;
+        related[size_t(i) * n + i] = 1;
+        for (u16 p = parents[i]; p < n && depth[i] < n; p = parents[p], ++depth[i])
+            related[size_t(i) * n + p] = 1;
+    }
+    std::sort(order.begin(), order.end(), [&](u32 a, u32 b) { return depth[a] < depth[b]; });
+
+    const u32 period = count - 1, W = window_of(period);
+    xr_vector<u32> frames;
+    for (u32 f = period - W; f <= period; ++f)
+        frames.push_back(f);
+    for (u32 f = 0; f < W; ++f)
+        frames.push_back(f);
+
+    const auto pose = [&](bool rebuilt) {
+        xr_vector<Fmatrix> world(frames.size() * n);
+        for (size_t f = 0; f < frames.size(); ++f)
+            for (const u32 i : order)
+            {
+                const Fmatrix local = local_key(tracks[i], rebuilt ? &built[i] : nullptr, frames[f]);
+                Fmatrix& w = world[f * n + i];
+                if (parents[i] < n)
+                    w.mul_43(world[f * n + parents[i]], local);
+                else
+                    w = local;
+            }
+        return world;
+    };
+    const xr_vector<Fmatrix> raw = pose(false), now = pose(true);
+
+    xr_vector<u8> moved_chain(n, 0); // the bone or one above it was rebuilt
+    for (const u32 i : order)
+        moved_chain[i] = built[i].rot || built[i].pos || (parents[i] < n && moved_chain[parents[i]]);
+
+    // b's place in a's space; a key's rotation is orthonormal, so its transpose is its inverse
+    const auto seen_from = [](const Fmatrix& a, const Fmatrix& b) {
+        Fvector d;
+        d.sub(b.c, a.c);
+        return Fvector{d.dotproduct(a.i), d.dotproduct(a.j), d.dotproduct(a.k)};
+    };
+    for (u32 a = 0; a < n; ++a)
+        for (u32 b = 0; b < n; ++b)
+        {
+            if (related[size_t(a) * n + b] || related[size_t(b) * n + a] || (!moved_chain[a] && !moved_chain[b]))
+                continue;
+            Fvector lo, hi;
+            float moved = 0.f;
+            for (size_t f = 0; f < frames.size(); ++f)
+            {
+                const Fvector was = seen_from(raw[f * n + a], raw[f * n + b]);
+                const Fvector is = seen_from(now[f * n + a], now[f * n + b]);
+                if (f)
+                {
+                    lo.min(was);
+                    hi.max(was);
+                }
+                else
+                    lo = hi = was;
+                moved = std::max(moved, was.distance_to(is));
+            }
+            if (moved > std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z}) + part_limit)
+                return true;
+        }
+    return false;
+}
 } // namespace
 
 bool Enabled()
@@ -473,7 +578,8 @@ bool Enabled()
     return on;
 }
 
-Result Close(const xr_vector<RawTrack>& tracks, u32 count, u16 def_flags, xr_vector<BuiltTrack>& built)
+Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u32 count, u16 def_flags,
+    xr_vector<BuiltTrack>& built)
 {
     Result res;
     built.assign(tracks.size(), {});
@@ -638,6 +744,12 @@ Result Close(const xr_vector<RawTrack>& tracks, u32 count, u16 def_flags, xr_vec
                 }
             }
         }
+    }
+    if (res.rebuilt && parts_bones(tracks, built, parents, count))
+    {
+        built.assign(tracks.size(), {});
+        res.rebuilt = 0;
+        res.parted = true;
     }
     return res;
 }

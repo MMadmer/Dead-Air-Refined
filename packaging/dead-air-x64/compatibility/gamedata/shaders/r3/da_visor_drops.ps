@@ -184,6 +184,8 @@ uniform float4 da_visor_dim;
 #define DA_VD_CAPILLARY	0.0032f
 //	The thickness at which glass counts as wet for the mobility, millimetres.
 #define DA_VD_MOBILE_MM	0.08f
+//	The thickness under which a cell is not solved, millimetres: what da_visor.h starts drawing at.
+#define DA_VD_STILL_MM	0.004f
 //	Drying, mm/s, in DRY AIR: a drop is minutes, the film a few seconds. Neither happens while it
 //	rains - the air over a plate in the rain is saturated - and that is applied below, not here.
 #define DA_VD_DRY		0.006f
@@ -339,201 +341,214 @@ float4 main(v2p I) : SV_Target
 	const float4 dpm = da_vd_read(I.tc0 + float2(texel_uv.x, -texel_uv.y));
 	const float4 dmp = da_vd_read(I.tc0 + float2(-texel_uv.x, texel_uv.y));
 
-	//	The second ring, for the curvature: the Laplacian at each neighbour needs the cells past it.
-	const float xmm = da_vd_read(I.tc0 - float2(2.0f * texel_uv.x, 0.0f)).x;
-	const float xpp = da_vd_read(I.tc0 + float2(2.0f * texel_uv.x, 0.0f)).x;
-	const float ymm = da_vd_read(I.tc0 - float2(0.0f, 2.0f * texel_uv.y)).x;
-	const float ypp = da_vd_read(I.tc0 + float2(0.0f, 2.0f * texel_uv.y)).x;
-
-	const float2 fc = da_vd_outflow(c.zw, k_flux);
-	const float2 fxm = da_vd_outflow(xm.zw, k_flux);
-	const float2 fxp = da_vd_outflow(xp.zw, k_flux);
-	const float2 fym = da_vd_outflow(ym.zw, k_flux);
-	const float2 fyp = da_vd_outflow(yp.zw, k_flux);
-	const float2 fmm = da_vd_outflow(dmm.zw, k_flux);
-	const float2 fpp = da_vd_outflow(dpp.zw, k_flux);
-	const float2 fpm = da_vd_outflow(dpm.zw, k_flux);
-	const float2 fmp = da_vd_outflow(dmp.zw, k_flux);
-
-	//	Only a neighbour whose velocity points AT this cell sends it anything - an edge neighbour
-	//	its axis share if the one component points here, a corner its corner share if both do -
-	//	and only if it is a neighbour at all. A sample off the edge of the target comes back
-	//	clamped, which is this cell reading itself: on the top row, where the water above would be
-	//	flowing down into it, that is a cell receiving a share of its own water every step and the
-	//	row slowly filling with water nothing ever sent. Water that runs off the bottom is simply
-	//	gone, which is correct - it has left the glass.
-	const float2 lo = step(0.0f, I.tc0 - texel_uv);
-	const float2 hi = step(I.tc0 + texel_uv, 1.0f);
-	const float in_xm = (xm.z > 0.0f) ? fxm.x * (1.0f - fxm.y) * lo.x : 0.0f;
-	const float in_xp = (xp.z < 0.0f) ? fxp.x * (1.0f - fxp.y) * hi.x : 0.0f;
-	const float in_ym = (ym.w > 0.0f) ? fym.y * (1.0f - fym.x) * lo.y : 0.0f;
-	const float in_yp = (yp.w < 0.0f) ? fyp.y * (1.0f - fyp.x) * hi.y : 0.0f;
-	const float in_mm = (dmm.z > 0.0f && dmm.w > 0.0f) ? fmm.x * fmm.y * lo.x * lo.y : 0.0f;
-	const float in_pp = (dpp.z < 0.0f && dpp.w < 0.0f) ? fpp.x * fpp.y * hi.x * hi.y : 0.0f;
-	const float in_pm = (dpm.z < 0.0f && dpm.w > 0.0f) ? fpm.x * fpm.y * hi.x * lo.y : 0.0f;
-	const float in_mp = (dmp.z > 0.0f && dmp.w < 0.0f) ? fmp.x * fmp.y * lo.x * hi.y : 0.0f;
-
-	const float keep = (1.0f - fc.x) * (1.0f - fc.y);
-	float h = c.x * keep + xm.x * in_xm + xp.x * in_xp + ym.x * in_ym + yp.x * in_yp +
-		dmm.x * in_mm + dpp.x * in_pp + dpm.x * in_pm + dmp.x * in_mp;
-	const float2 mom = c.x * c.zw * keep + xm.x * xm.zw * in_xm + xp.x * xp.zw * in_xp +
-		ym.x * ym.zw * in_ym + yp.x * yp.zw * in_yp + dmm.x * dmm.zw * in_mm +
-		dpp.x * dpp.zw * in_pp + dpm.x * dpm.zw * in_pm + dmp.x * dmp.zw * in_mp;
-	float2 v = (h > 1e-5f) ? (mom / h) : (float2)0.0f;
+	float h = c.x;
+	float2 v = (float2)0.0f;
 	//	The film is what was LEFT BEHIND, so it belongs to the glass and not to the water: it is
 	//	read from this cell and never carried with the flux.
 	float film = c.y;
 
-	//	---- the trail --------------------------------------------------------------------------------
-	//	The water that moved on did not take all of itself: a sliding drop leaves microns behind, and
-	//	that film is what the next drop follows. Only what the trail adds is capped: clamping the whole
-	//	film pressed a hand's smear - a couple of tenths - down to a trail's worth on the next step,
-	//	and a wiped visor looked like clean glass.
-	film = max(film, min(film + max(c.x - h, 0.0f) * DA_VD_TRAIL, DA_VD_FILM_MAX));
-
-	//	---- the footprint ----------------------------------------------------------------------------
-	//	Eight taps on a ring of the critical radius. The sliding criterion is a WEIGHT, so what has to
-	//	be weighed is the water within a drop's own footprint and not the millimetre under this one
-	//	pixel: a wide merged patch and a tall single drop then read alike, which is the point.
-	float h_weigh = h;
-	{
-		const float2 r1 = uv_per_mm * DA_VD_WEIGH_MM;
-		const float2 d1 = r1 * 0.7071f;
-		float ring = da_vd_read(I.tc0 + float2(r1.x, 0.0f)).x;
-		ring += da_vd_read(I.tc0 - float2(r1.x, 0.0f)).x;
-		ring += da_vd_read(I.tc0 + float2(0.0f, r1.y)).x;
-		ring += da_vd_read(I.tc0 - float2(0.0f, r1.y)).x;
-		ring += da_vd_read(I.tc0 + d1).x;
-		ring += da_vd_read(I.tc0 - d1).x;
-		ring += da_vd_read(I.tc0 + float2(d1.x, -d1.y)).x;
-		ring += da_vd_read(I.tc0 - float2(d1.x, -d1.y)).x;
-		h_weigh = 0.5f * h + 0.5f * (ring * 0.125f);
-	}
-
-	//	---- pinning and the pull -----------------------------------------------------------------------
-	//	The threshold is a weight, scaled by how much of gravity the plate feels and by how rough the
-	//	glass is here; a drop already moving needs less of it, which is the hysteresis itself. Wet
-	//	glass holds worse than dry, so a track keeps its channel open.
-	const float rough = 0.75f + 0.5f * da_vd_pinning(mm_here);
-	const float wetter = 1.0f - saturate(film / DA_VD_FILM_MAX) * 0.35f;
-	const float moving = saturate(length(v) * 0.08f);
-	const float pin = lerp(1.0f, DA_VD_PIN_GO, moving) * DA_VD_PIN * rough * wetter /
-		max(gshare, 0.05f);
-
-	//	Which way it goes: down the glass, veered toward whichever side is wetter. The bias is taken
-	//	across gravity, so a track pulls a drop sideways into it and never speeds it up.
-	float2 dir = gdir;
+	//	Glass with no water on this cell or round it has nothing to move: what stands there is thinner than the picture
+	//	shows, and the velocity of a film that thin is scaled to nothing below anyway. Most of a visor is like that, and
+	//	the field is solved some six hundred times a second.
+#ifdef GRIZZLY_VULKAN
+	const float near_wet = max(max(max(max(c.x, xm.x), max(xp.x, ym.x)), max(max(yp.x, dmm.x), max(dpp.x, dpm.x))), dmp.x);
 	[branch]
-	if (h > 0.02f)
+	if (near_wet > DA_VD_STILL_MM)
+#endif
 	{
-		const float2 perp = float2(-gdir.y, gdir.x);
-		const float2 probe = perp * (2.5f * uv_per_mm.x);
-		const float4 sl = da_vd_read(I.tc0 - probe);
-		const float4 sr = da_vd_read(I.tc0 + probe);
-		//	The film counted only up to a trail's worth: a hand's smear is thicker, and at its full
-		//	weight every drop landing on a wiped visor was steered along the smear's fibres.
-		const float wl = min(sl.y, DA_VD_FILM_MAX) + sl.x * 0.15f;
-		const float wr = min(sr.y, DA_VD_FILM_MAX) + sr.x * 0.15f;
-		dir = normalize(gdir + perp * ((wr - wl) * (DA_VD_FOLLOW / max(DA_VD_FILM_MAX, 1e-4f))));
+		//	The second ring, for the curvature: the Laplacian at each neighbour needs the cells past it.
+		const float xmm = da_vd_read(I.tc0 - float2(2.0f * texel_uv.x, 0.0f)).x;
+		const float xpp = da_vd_read(I.tc0 + float2(2.0f * texel_uv.x, 0.0f)).x;
+		const float ymm = da_vd_read(I.tc0 - float2(0.0f, 2.0f * texel_uv.y)).x;
+		const float ypp = da_vd_read(I.tc0 + float2(0.0f, 2.0f * texel_uv.y)).x;
+
+		const float2 fc = da_vd_outflow(c.zw, k_flux);
+		const float2 fxm = da_vd_outflow(xm.zw, k_flux);
+		const float2 fxp = da_vd_outflow(xp.zw, k_flux);
+		const float2 fym = da_vd_outflow(ym.zw, k_flux);
+		const float2 fyp = da_vd_outflow(yp.zw, k_flux);
+		const float2 fmm = da_vd_outflow(dmm.zw, k_flux);
+		const float2 fpp = da_vd_outflow(dpp.zw, k_flux);
+		const float2 fpm = da_vd_outflow(dpm.zw, k_flux);
+		const float2 fmp = da_vd_outflow(dmp.zw, k_flux);
+
+		//	Only a neighbour whose velocity points AT this cell sends it anything - an edge neighbour
+		//	its axis share if the one component points here, a corner its corner share if both do -
+		//	and only if it is a neighbour at all. A sample off the edge of the target comes back
+		//	clamped, which is this cell reading itself: on the top row, where the water above would be
+		//	flowing down into it, that is a cell receiving a share of its own water every step and the
+		//	row slowly filling with water nothing ever sent. Water that runs off the bottom is simply
+		//	gone, which is correct - it has left the glass.
+		const float2 lo = step(0.0f, I.tc0 - texel_uv);
+		const float2 hi = step(I.tc0 + texel_uv, 1.0f);
+		const float in_xm = (xm.z > 0.0f) ? fxm.x * (1.0f - fxm.y) * lo.x : 0.0f;
+		const float in_xp = (xp.z < 0.0f) ? fxp.x * (1.0f - fxp.y) * hi.x : 0.0f;
+		const float in_ym = (ym.w > 0.0f) ? fym.y * (1.0f - fym.x) * lo.y : 0.0f;
+		const float in_yp = (yp.w < 0.0f) ? fyp.y * (1.0f - fyp.x) * hi.y : 0.0f;
+		const float in_mm = (dmm.z > 0.0f && dmm.w > 0.0f) ? fmm.x * fmm.y * lo.x * lo.y : 0.0f;
+		const float in_pp = (dpp.z < 0.0f && dpp.w < 0.0f) ? fpp.x * fpp.y * hi.x * hi.y : 0.0f;
+		const float in_pm = (dpm.z < 0.0f && dpm.w > 0.0f) ? fpm.x * fpm.y * hi.x * lo.y : 0.0f;
+		const float in_mp = (dmp.z > 0.0f && dmp.w < 0.0f) ? fmp.x * fmp.y * lo.x * hi.y : 0.0f;
+
+		const float keep = (1.0f - fc.x) * (1.0f - fc.y);
+		h = c.x * keep + xm.x * in_xm + xp.x * in_xp + ym.x * in_ym + yp.x * in_yp +
+			dmm.x * in_mm + dpp.x * in_pp + dpm.x * in_pm + dmp.x * in_mp;
+		const float2 mom = c.x * c.zw * keep + xm.x * xm.zw * in_xm + xp.x * xp.zw * in_xp +
+			ym.x * ym.zw * in_ym + yp.x * yp.zw * in_yp + dmm.x * dmm.zw * in_mm +
+			dpp.x * dpp.zw * in_pp + dpm.x * dpm.zw * in_pm + dmp.x * dmp.zw * in_mp;
+		v = (h > 1e-5f) ? (mom / h) : (float2)0.0f;
+
+		//	---- the trail --------------------------------------------------------------------------------
+		//	The water that moved on did not take all of itself: a sliding drop leaves microns behind, and
+		//	that film is what the next drop follows. Only what the trail adds is capped: clamping the whole
+		//	film pressed a hand's smear - a couple of tenths - down to a trail's worth on the next step,
+		//	and a wiped visor looked like clean glass.
+		film = max(film, min(film + max(c.x - h, 0.0f) * DA_VD_TRAIL, DA_VD_FILM_MAX));
+
+		//	---- the footprint ----------------------------------------------------------------------------
+		//	Eight taps on a ring of the critical radius. The sliding criterion is a WEIGHT, so what has to
+		//	be weighed is the water within a drop's own footprint and not the millimetre under this one
+		//	pixel: a wide merged patch and a tall single drop then read alike, which is the point.
+		float h_weigh = h;
+		{
+			const float2 r1 = uv_per_mm * DA_VD_WEIGH_MM;
+			const float2 d1 = r1 * 0.7071f;
+			float ring = da_vd_read(I.tc0 + float2(r1.x, 0.0f)).x;
+			ring += da_vd_read(I.tc0 - float2(r1.x, 0.0f)).x;
+			ring += da_vd_read(I.tc0 + float2(0.0f, r1.y)).x;
+			ring += da_vd_read(I.tc0 - float2(0.0f, r1.y)).x;
+			ring += da_vd_read(I.tc0 + d1).x;
+			ring += da_vd_read(I.tc0 - d1).x;
+			ring += da_vd_read(I.tc0 + float2(d1.x, -d1.y)).x;
+			ring += da_vd_read(I.tc0 - float2(d1.x, -d1.y)).x;
+			h_weigh = 0.5f * h + 0.5f * (ring * 0.125f);
+		}
+
+		//	---- pinning and the pull -----------------------------------------------------------------------
+		//	The threshold is a weight, scaled by how much of gravity the plate feels and by how rough the
+		//	glass is here; a drop already moving needs less of it, which is the hysteresis itself. Wet
+		//	glass holds worse than dry, so a track keeps its channel open.
+		const float rough = 0.75f + 0.5f * da_vd_pinning(mm_here);
+		const float wetter = 1.0f - saturate(film / DA_VD_FILM_MAX) * 0.35f;
+		const float moving = saturate(length(v) * 0.08f);
+		const float pin = lerp(1.0f, DA_VD_PIN_GO, moving) * DA_VD_PIN * rough * wetter /
+			max(gshare, 0.05f);
+
+		//	Which way it goes: down the glass, veered toward whichever side is wetter. The bias is taken
+		//	across gravity, so a track pulls a drop sideways into it and never speeds it up.
+		float2 dir = gdir;
+		[branch]
+		if (h > 0.02f)
+		{
+			const float2 perp = float2(-gdir.y, gdir.x);
+			const float2 probe = perp * (2.5f * uv_per_mm.x);
+			const float4 sl = da_vd_read(I.tc0 - probe);
+			const float4 sr = da_vd_read(I.tc0 + probe);
+			//	The film counted only up to a trail's worth: a hand's smear is thicker, and at its full
+			//	weight every drop landing on a wiped visor was steered along the smear's fibres.
+			const float wl = min(sl.y, DA_VD_FILM_MAX) + sl.x * 0.15f;
+			const float wr = min(sr.y, DA_VD_FILM_MAX) + sr.x * 0.15f;
+			dir = normalize(gdir + perp * ((wr - wl) * (DA_VD_FOLLOW / max(DA_VD_FILM_MAX, 1e-4f))));
+		}
+
+		//	Terminal speed grows with how far over the threshold the drop is: a marginal drop crawls, a
+		//	fat one runs. Below the threshold the target is zero and the drag parks it.
+		const float over = max(h_weigh - pin, 0.0f);
+		float2 target = dir * (min(over * DA_VD_SPEED, v_max) * gshare);
+
+		//	---- surface tension: water climbs into the thick -----------------------------------------
+		//	The slope is read over a baseline of HALF A MILLIMETRE each way, in millimetres and not in
+		//	cells, and each end is the mean of two cells. Both matter. A pull up the gradient is an
+		//	anti-diffusion, and the mode an anti-diffusion grows fastest is the shortest one the stencil
+		//	can see: read over two cells it is blind to the checkerboard but drives the four-cell
+		//	ripple, and how fast goes as one over the cell size squared - on a finer grid it went from
+		//	invisible to a dotted lattice down every track. A baseline fixed in millimetres also makes
+		//	the strength of the pull a property of the water rather than of the preset's grid: read
+		//	over cells, halving the cell doubled the pull, and the beads on the top tier stood twice as
+		//	narrow as on the one below. Braked as the water it is climbing into approaches the height
+		//	a drop can stand at, and off entirely where there is no water to move.
+		[branch]
+		if (h > 0.008f)
+		{
+			const float b = max(floor(0.5f / texel_mm + 0.5f), 1.0f);
+			const float2 eb = texel_uv * b, eb1 = texel_uv * (b + 1.0f);
+			const float hx1 = 0.5f * (da_vd_read(I.tc0 + float2(eb.x, 0.0f)).x + da_vd_read(I.tc0 + float2(eb1.x, 0.0f)).x);
+			const float hx0 = 0.5f * (da_vd_read(I.tc0 - float2(eb.x, 0.0f)).x + da_vd_read(I.tc0 - float2(eb1.x, 0.0f)).x);
+			const float hy1 = 0.5f * (da_vd_read(I.tc0 + float2(0.0f, eb.y)).x + da_vd_read(I.tc0 + float2(0.0f, eb1.y)).x);
+			const float hy0 = 0.5f * (da_vd_read(I.tc0 - float2(0.0f, eb.y)).x + da_vd_read(I.tc0 - float2(0.0f, eb1.y)).x);
+			//	Braked on what is already standing right here and next door, not two cells away: the
+			//	pull has to stop as the water it is climbing into reaches the height a drop can stand
+			//	at, and the cell it would climb into is the neighbour, not the one past it. Braked on
+			//	the far ring instead, the water kept climbing until it hit the ceiling on thickness -
+			//	where the clamp threw the surplus away, and five sixths of the water on the glass went
+			//	with it.
+			const float here_tall = max(max(max(c.x, xm.x), max(xp.x, ym.x)), yp.x);
+			const float brake = saturate((DA_VD_BEAD_H - max(here_tall, h)) / DA_VD_BEAD_H);
+			//	Slope of the surface across the baseline, dimensionless.
+			const float2 slope = float2(hx1 - hx0, hy1 - hy0) / ((2.0f * b + 1.0f) * texel_mm);
+			target += slope * (DA_VD_TENSION * brake * saturate(h * 40.0f));
+		}
+		v += (target - v) * saturate(DA_VD_DRAG * dt);
+
+		//	What each edge neighbour still holds after the flux, and which faces are real: both the
+		//	spread and the capillary flow below scale what a sender gives by the first and close the
+		//	border faces with the second.
+		const float4 keep_nb = float4((1.0f - fxm.x) * (1.0f - fxm.y), (1.0f - fxp.x) * (1.0f - fxp.y),
+			(1.0f - fym.x) * (1.0f - fym.y), (1.0f - fyp.x) * (1.0f - fyp.y));
+		const float4 guard = float4(lo.x, hi.x, lo.y, hi.y);
+
+		//	---- and back down: what stands above the bead height spreads ----------------------------
+		//	Conservative, like the flux: what a cell sheds its real neighbours receive, and a cell on
+		//	the edge sheds only to the neighbours it has. Not under the rig's lens, which is held.
+		{
+			const float lens = (da_visor_wipe.w > 0.0f) ? 1.0f : 0.0f;
+			const float2 dl = (I.tc0 - 0.5f) / max(uv_per_mm, 1e-6f);
+			const float held = lens * step(dot(dl, dl), (da_visor_wipe.w + 1.0f) * (da_visor_wipe.w + 1.0f));
+			const float shed = DA_VD_SPREAD * (1.0f - held);
+			//	Every amount is scaled by what its SENDER still holds after the flux - the sender's own
+			//	keep, which both sides can work out from the sender's velocity, so the two sides of a
+			//	face still agree. Without it a cell that had just sent nine tenths of itself down the
+			//	glass shed a surplus it no longer had, went under, was clamped to nothing, and the clamp
+			//	minted the difference: in a storm, with a quarter of the glass running, that flooded the
+			//	visor to half a millimetre everywhere - more water than had fallen on it.
+			const float ex_c = max(c.x - DA_VD_BEAD_H, 0.0f) * keep;
+			const float4 ex_nb = max(float4(xm.x, xp.x, ym.x, yp.x) - DA_VD_BEAD_H, 0.0f) * keep_nb;
+			h += (dot(ex_nb, guard) - ex_c * dot(guard, 1.0f)) * shed;
+		}
+
+		//	---- capillarity: the surface flows toward the same curvature everywhere ------------------
+		//	The Laplacian of the thickness here and at each neighbour, the flow across each face as
+		//	the difference of the two times the mobility of that face - the drier of its two cells, so
+		//	dry glass takes nothing - and the sum of the four is what this cell loses. Antisymmetric
+		//	across every face, so conservative, and the border faces are closed. The coefficient is
+		//	turned into a share per step from the cell size and the step, and held under the explicit
+		//	limit for a biharmonic stencil. That limit is a THIRTY-SECOND, not a sixteenth: the
+		//	five-point Laplacian's eigenvalues reach -8, the biharmonic's their square, and the step
+		//	is stable only while the share times sixty-four stays under two. At 0.04 the checkerboard
+		//	grew, went negative, was clamped to zero, and the clamp minted water until half the glass
+		//	was a millimetre deep.
+		{
+			const float lens = (da_visor_wipe.w > 0.0f) ? 1.0f : 0.0f;
+			const float2 dl = (I.tc0 - 0.5f) / max(uv_per_mm, 1e-6f);
+			const float held = lens * step(dot(dl, dl), (da_visor_wipe.w + 1.0f) * (da_visor_wipe.w + 1.0f));
+			const float t4 = texel_mm * texel_mm * texel_mm * texel_mm;
+			const float k4 = min(DA_VD_CAPILLARY * dt / max(t4, 1e-9f), 0.022f) * (1.0f - held);
+			const float lc = xm.x + xp.x + ym.x + yp.x - 4.0f * c.x;
+			const float lxm = xmm + c.x + dmm.x + dmp.x - 4.0f * xm.x;
+			const float lxp = xpp + c.x + dpm.x + dpp.x - 4.0f * xp.x;
+			const float lym = ymm + c.x + dmm.x + dpm.x - 4.0f * ym.x;
+			const float lyp = ypp + c.x + dmp.x + dpp.x - 4.0f * yp.x;
+			const float4 mob = saturate(min(c.x, float4(xm.x, xp.x, ym.x, yp.x)) * (1.0f / DA_VD_MOBILE_MM));
+			//	The same keep as the spread, on whichever side of each face is the one losing water.
+			const float4 dlap = float4(lxm, lxp, lym, lyp) - lc;
+			const float4 keep_loser = lerp(keep_nb, (float4)keep, step(0.0f, dlap));
+			const float flow = dot(mob * dlap * keep_loser * guard, 1.0f);
+			h -= k4 * flow;
+		}
+		//	A cell that ran at the Courant limit AND shed its surplus could go under; the trail below
+		//	measures what left by the difference, so it must not.
+		h = max(h, 0.0f);
 	}
-
-	//	Terminal speed grows with how far over the threshold the drop is: a marginal drop crawls, a
-	//	fat one runs. Below the threshold the target is zero and the drag parks it.
-	const float over = max(h_weigh - pin, 0.0f);
-	float2 target = dir * (min(over * DA_VD_SPEED, v_max) * gshare);
-
-	//	---- surface tension: water climbs into the thick -----------------------------------------
-	//	The slope is read over a baseline of HALF A MILLIMETRE each way, in millimetres and not in
-	//	cells, and each end is the mean of two cells. Both matter. A pull up the gradient is an
-	//	anti-diffusion, and the mode an anti-diffusion grows fastest is the shortest one the stencil
-	//	can see: read over two cells it is blind to the checkerboard but drives the four-cell
-	//	ripple, and how fast goes as one over the cell size squared - on a finer grid it went from
-	//	invisible to a dotted lattice down every track. A baseline fixed in millimetres also makes
-	//	the strength of the pull a property of the water rather than of the preset's grid: read
-	//	over cells, halving the cell doubled the pull, and the beads on the top tier stood twice as
-	//	narrow as on the one below. Braked as the water it is climbing into approaches the height
-	//	a drop can stand at, and off entirely where there is no water to move.
-	[branch]
-	if (h > 0.008f)
-	{
-		const float b = max(floor(0.5f / texel_mm + 0.5f), 1.0f);
-		const float2 eb = texel_uv * b, eb1 = texel_uv * (b + 1.0f);
-		const float hx1 = 0.5f * (da_vd_read(I.tc0 + float2(eb.x, 0.0f)).x + da_vd_read(I.tc0 + float2(eb1.x, 0.0f)).x);
-		const float hx0 = 0.5f * (da_vd_read(I.tc0 - float2(eb.x, 0.0f)).x + da_vd_read(I.tc0 - float2(eb1.x, 0.0f)).x);
-		const float hy1 = 0.5f * (da_vd_read(I.tc0 + float2(0.0f, eb.y)).x + da_vd_read(I.tc0 + float2(0.0f, eb1.y)).x);
-		const float hy0 = 0.5f * (da_vd_read(I.tc0 - float2(0.0f, eb.y)).x + da_vd_read(I.tc0 - float2(0.0f, eb1.y)).x);
-		//	Braked on what is already standing right here and next door, not two cells away: the
-		//	pull has to stop as the water it is climbing into reaches the height a drop can stand
-		//	at, and the cell it would climb into is the neighbour, not the one past it. Braked on
-		//	the far ring instead, the water kept climbing until it hit the ceiling on thickness -
-		//	where the clamp threw the surplus away, and five sixths of the water on the glass went
-		//	with it.
-		const float here_tall = max(max(max(c.x, xm.x), max(xp.x, ym.x)), yp.x);
-		const float brake = saturate((DA_VD_BEAD_H - max(here_tall, h)) / DA_VD_BEAD_H);
-		//	Slope of the surface across the baseline, dimensionless.
-		const float2 slope = float2(hx1 - hx0, hy1 - hy0) / ((2.0f * b + 1.0f) * texel_mm);
-		target += slope * (DA_VD_TENSION * brake * saturate(h * 40.0f));
-	}
-	v += (target - v) * saturate(DA_VD_DRAG * dt);
-
-	//	What each edge neighbour still holds after the flux, and which faces are real: both the
-	//	spread and the capillary flow below scale what a sender gives by the first and close the
-	//	border faces with the second.
-	const float4 keep_nb = float4((1.0f - fxm.x) * (1.0f - fxm.y), (1.0f - fxp.x) * (1.0f - fxp.y),
-		(1.0f - fym.x) * (1.0f - fym.y), (1.0f - fyp.x) * (1.0f - fyp.y));
-	const float4 guard = float4(lo.x, hi.x, lo.y, hi.y);
-
-	//	---- and back down: what stands above the bead height spreads ----------------------------
-	//	Conservative, like the flux: what a cell sheds its real neighbours receive, and a cell on
-	//	the edge sheds only to the neighbours it has. Not under the rig's lens, which is held.
-	{
-		const float lens = (da_visor_wipe.w > 0.0f) ? 1.0f : 0.0f;
-		const float2 dl = (I.tc0 - 0.5f) / max(uv_per_mm, 1e-6f);
-		const float held = lens * step(dot(dl, dl), (da_visor_wipe.w + 1.0f) * (da_visor_wipe.w + 1.0f));
-		const float shed = DA_VD_SPREAD * (1.0f - held);
-		//	Every amount is scaled by what its SENDER still holds after the flux - the sender's own
-		//	keep, which both sides can work out from the sender's velocity, so the two sides of a
-		//	face still agree. Without it a cell that had just sent nine tenths of itself down the
-		//	glass shed a surplus it no longer had, went under, was clamped to nothing, and the clamp
-		//	minted the difference: in a storm, with a quarter of the glass running, that flooded the
-		//	visor to half a millimetre everywhere - more water than had fallen on it.
-		const float ex_c = max(c.x - DA_VD_BEAD_H, 0.0f) * keep;
-		const float4 ex_nb = max(float4(xm.x, xp.x, ym.x, yp.x) - DA_VD_BEAD_H, 0.0f) * keep_nb;
-		h += (dot(ex_nb, guard) - ex_c * dot(guard, 1.0f)) * shed;
-	}
-
-	//	---- capillarity: the surface flows toward the same curvature everywhere ------------------
-	//	The Laplacian of the thickness here and at each neighbour, the flow across each face as
-	//	the difference of the two times the mobility of that face - the drier of its two cells, so
-	//	dry glass takes nothing - and the sum of the four is what this cell loses. Antisymmetric
-	//	across every face, so conservative, and the border faces are closed. The coefficient is
-	//	turned into a share per step from the cell size and the step, and held under the explicit
-	//	limit for a biharmonic stencil. That limit is a THIRTY-SECOND, not a sixteenth: the
-	//	five-point Laplacian's eigenvalues reach -8, the biharmonic's their square, and the step
-	//	is stable only while the share times sixty-four stays under two. At 0.04 the checkerboard
-	//	grew, went negative, was clamped to zero, and the clamp minted water until half the glass
-	//	was a millimetre deep.
-	{
-		const float lens = (da_visor_wipe.w > 0.0f) ? 1.0f : 0.0f;
-		const float2 dl = (I.tc0 - 0.5f) / max(uv_per_mm, 1e-6f);
-		const float held = lens * step(dot(dl, dl), (da_visor_wipe.w + 1.0f) * (da_visor_wipe.w + 1.0f));
-		const float t4 = texel_mm * texel_mm * texel_mm * texel_mm;
-		const float k4 = min(DA_VD_CAPILLARY * dt / max(t4, 1e-9f), 0.022f) * (1.0f - held);
-		const float lc = xm.x + xp.x + ym.x + yp.x - 4.0f * c.x;
-		const float lxm = xmm + c.x + dmm.x + dmp.x - 4.0f * xm.x;
-		const float lxp = xpp + c.x + dpm.x + dpp.x - 4.0f * xp.x;
-		const float lym = ymm + c.x + dmm.x + dpm.x - 4.0f * ym.x;
-		const float lyp = ypp + c.x + dmp.x + dpp.x - 4.0f * yp.x;
-		const float4 mob = saturate(min(c.x, float4(xm.x, xp.x, ym.x, yp.x)) * (1.0f / DA_VD_MOBILE_MM));
-		//	The same keep as the spread, on whichever side of each face is the one losing water.
-		const float4 dlap = float4(lxm, lxp, lym, lyp) - lc;
-		const float4 keep_loser = lerp(keep_nb, (float4)keep, step(0.0f, dlap));
-		const float flow = dot(mob * dlap * keep_loser * guard, 1.0f);
-		h -= k4 * flow;
-	}
-	//	A cell that ran at the Courant limit AND shed its surplus could go under; the trail below
-	//	measures what left by the difference, so it must not.
-	h = max(h, 0.0f);
 
 	//	---- the hand ----------------------------------------------------------------------------------
 	//	A sweep, not a switch. The edge is where the hand is at THIS step: a frame's steps sharing one

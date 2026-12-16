@@ -327,6 +327,7 @@ void CEnvironment::SetGameTime(float game_time, float time_factor)
         // A load, a pinned clock, a sleep or a time jump: the sky of the new moment at once.
         sky_offset = target;
         sky_offset_valid = true;
+        sky_jumped |= sky_offset_level >= 0.f && step > 600.f;
     }
     else if (!bWFX)
     {
@@ -593,6 +594,14 @@ void CEnvironment::SelectEnvs(float gt)
         R_ASSERT2(!Current[0] && !Current[1], "Weather descriptor pair is only partially initialized");
         VERIFY(!bWFX);
         SelectEnvs(CurrentWeather, next_first, next_second, gt);
+        sky_jumped = false;
+    }
+    else if (sky_jumped && !bWFX)
+    {
+        // The step to the next key below waits for the old pair's end: past a night slept through it would keep
+        // the evening's sky until the evening comes again.
+        SelectEnvs(CurrentWeather, next_first, next_second, gt);
+        sky_jumped = false;
     }
     else
     {

@@ -161,6 +161,14 @@ local function install()
 		base_update(self)
 		-- The climate's sky moves by the hour; a look every two seconds is plenty.
 		local now = time_global()
+		-- A jump of the clock (a sleep, a skip of any script): the sky of the new hour comes at once. The engine
+		-- takes the climate to the new moment in a frame of its own, so the look waits for it.
+		local clock = game.get_game_time()
+		if self.climate_clock and math.abs(clock:diffSec(self.climate_clock)) > 600 then
+			self.climate_jumped = true
+			self.climate_look = now + 200
+		end
+		self.climate_clock = clock
 		if self.climate_look and now < self.climate_look then
 			return
 		end
@@ -175,9 +183,13 @@ local function install()
 			return
 		end
 		local name = climate_cycle(self)
-		if name ~= self.climate_cycle then
+		if name and self.climate_jumped then
+			self.forced_weather_change_on_time_change = true
+		end
+		if name ~= self.climate_cycle or name and self.climate_jumped then
 			self:select_weather(false)
 		end
+		self.climate_jumped = nil
 	end
 
 	-- AtmosFear's distant storms follow the "rain_day" ambient of its rain cycle; under the climate a rain is not a

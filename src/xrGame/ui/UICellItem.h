@@ -26,10 +26,32 @@ public:
 
 inline ICustomDrawDragItem::~ICustomDrawDragItem() = default;
 
+// A remembered cell: empty once the cell is deleted, whoever deletes it.
+class CUICellItemRef
+{
+    friend class CUICellItem;
+
+    CUICellItem* m_cell{};
+    CUICellItemRef* m_next{};
+
+public:
+    CUICellItemRef() = default;
+    CUICellItemRef(const CUICellItemRef&) = delete;
+    CUICellItemRef& operator=(const CUICellItemRef&) = delete;
+    ~CUICellItemRef() { *this = nullptr; }
+
+    CUICellItemRef& operator=(CUICellItem* cell);
+    operator CUICellItem*() const { return m_cell; }
+    CUICellItem* operator->() const { return m_cell; }
+};
+
 class CUICellItem : public CUIStatic
 {
 private:
     typedef CUIStatic inherited;
+
+    friend class CUICellItemRef;
+    CUICellItemRef* m_refs{};
 
 protected:
     xr_vector<CUICellItem*> m_childs;

@@ -1499,6 +1499,31 @@ void player_hud::scene_first_frame()
     }
 }
 
+// Is the visual this hud section names actually on disk? The model pool answers a miss with
+// a fatal, which is right for level geometry and wrong for an item: a mod that ships a knife
+// section without its hud model took the whole game down the moment the player drew it. The
+// search is the pool's own (Instance_Load): the name as given, then $level$, then
+// $game_meshes$, with .ogf appended when there is no extension.
+static bool hud_visual_on_disk(const shared_str& sect)
+{
+    pcstr visual = nullptr;
+    if (pSettings->line_exist(sect, "item_visual"))
+        visual = pSettings->r_string(sect, "item_visual");
+    else if (pSettings->line_exist(sect, "visual"))
+        visual = pSettings->r_string(sect, "visual");
+    if (!visual || !visual[0])
+        return false;
+
+    string_path name;
+    if (!strext(visual))
+        strconcat(sizeof(name), name, visual, ".ogf");
+    else
+        xr_strcpy(name, sizeof(name), visual);
+
+    string_path found;
+    return FS.exist(visual) || FS.exist(found, "$level$", name) || FS.exist(found, "$game_meshes$", name);
+}
+
 u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, float speed, u32 target_ms, u32 start_ms)
 {
     if (!m_model || !section || !anim)
@@ -1539,7 +1564,10 @@ u32 player_hud::scene_play(u8 hand, pcstr section, pcstr anim, bool mix_in, floa
     }
 
     scene_item_release();
-    if (pSettings->line_exist(sect, "item_visual"))
+    if (pSettings->line_exist(sect, "item_visual") && !hud_visual_on_disk(sect))
+        Msg("! [hud-scene] no model [%s] named by [%s], the hands play without it",
+            pSettings->r_string(sect, "item_visual"), section);
+    else if (pSettings->line_exist(sect, "item_visual"))
     {
         pcstr visual = pSettings->r_string(sect, "item_visual");
         m_scene_item_visual = GEnv.Render->model_Create(visual);
@@ -1870,31 +1898,6 @@ void player_hud::update_inertion(Fmatrix& trans) const
         clamp(pitch, inertion_data.m_pitch_low_limit, PI);
         origin.mad(xform.j, -pitch * inertion_data.m_pitch_offset_n);
     }
-}
-
-// Is the visual this hud section names actually on disk? The model pool answers a miss with
-// a fatal, which is right for level geometry and wrong for an item: a mod that ships a knife
-// section without its hud model took the whole game down the moment the player drew it. The
-// search is the pool's own (Instance_Load): the name as given, then $level$, then
-// $game_meshes$, with .ogf appended when there is no extension.
-static bool hud_visual_on_disk(const shared_str& sect)
-{
-    pcstr visual = nullptr;
-    if (pSettings->line_exist(sect, "item_visual"))
-        visual = pSettings->r_string(sect, "item_visual");
-    else if (pSettings->line_exist(sect, "visual"))
-        visual = pSettings->r_string(sect, "visual");
-    if (!visual || !visual[0])
-        return false;
-
-    string_path name;
-    if (!strext(visual))
-        strconcat(sizeof(name), name, visual, ".ogf");
-    else
-        xr_strcpy(name, sizeof(name), visual);
-
-    string_path found;
-    return FS.exist(visual) || FS.exist(found, "$level$", name) || FS.exist(found, "$game_meshes$", name);
 }
 
 attachable_hud_item* player_hud::create_hud_item(const shared_str& sect)

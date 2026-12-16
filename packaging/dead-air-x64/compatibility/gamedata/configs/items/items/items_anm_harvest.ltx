@@ -3,15 +3,7 @@
 ;РђРЅРёРјР°С†РёРё - СЃРІРµР¶РµРІР°РЅРёРµ
 
 ;РќРѕР¶Рё - Р±Р°Р·РѕРІС‹Рµ РїР°СЂР°РјРµС‚СЂС‹
-; [DA_PORT] Модели ножей переведены на наши.
-;
-; Здесь стояли пути Anomaly (anomaly_weapons\wpn_knife\...) — этих файлов в Dead Air нет вовсе,
-; и первая же разделка падала намертво: ModelPool.cpp, "Can not find model file". Ножей у нас
-; ровно пять, wpn_knife..wpn_knife5, а раздел выбирается по имени секции оружия в руках, поэтому
-; сопоставление вышло один в один.
-;
-; Разделы для knife6..knife9 и топоров оставлены как были: оружия с такими именами в Dead Air
-; нет, выбраться в них неоткуда. Появится такое оружие — пути надо будет проверить.
+; The scene of a knife is [item_ea_harv_<its section>_hud]; a knife without one takes [item_ea_harv_wpn_knife_hud].
 [item_ea_harv_useknife_animset]
 anim_length                 = 2868
 anim_sound                  = interface\item_usage\harvest_use
@@ -41,30 +33,30 @@ item_visual                      = dynamics\weapons\wpn_knife\wpn_knife_4_hud.og
 [item_ea_harv_wpn_knife5_hud]:item_ea_harv_useknife_animset_hud
 item_visual                      = dynamics\weapons\wpn_knife\wpn_knife_5_hud.ogf
 
+; Revolution II
 [item_ea_harv_wpn_knife6_hud]:item_ea_harv_useknife_animset_hud
-item_visual                      = dynamics\weapons\wpn_knife\wpn_knifebf4_hud.ogf
+item_visual                      = dynamics\weapons\wpn_knife\wpn_knife_swat_hud.ogf
 
 [item_ea_harv_wpn_knife7_hud]:item_ea_harv_useknife_animset_hud
-item_visual                      = dynamics\weapons\wpn_knife\wpn_tactical_knife_hud.ogf
+item_visual                      = dynamics\weapons\wpn_knife\wpn_knife_boot_hud.ogf
 
 [item_ea_harv_wpn_knife8_hud]:item_ea_harv_useknife_animset_hud
-item_visual                      = dynamics\weapons\wpn_knife\wpn_kukri_hud.ogf
+item_visual                      = dynamics\weapons\wpn_knife\wpn_bayonet_hud.ogf
 
 [item_ea_harv_wpn_knife9_hud]:item_ea_harv_useknife_animset_hud
-item_visual                      = dynamics\weapons\wpn_knife\wpn_tomahawk_hud.ogf
+item_visual                      = dynamics\weapons\wpn_knife\wpn_kabar_hud.ogf
 
-[item_ea_harv_wpn_axe3_hud]:item_ea_harv_useknife_animset_hud
-item_visual                      = dynamics\weapons\wpn_axe\wpn_axe3_hud.ogf
+[item_ea_harv_wpn_knife10_hud]:item_ea_harv_useknife_animset_hud
+item_visual                      = dynamics\weapons\wpn_knife\wpn_commando_knife_hud.ogf
 
-[item_ea_harv_wpn_axe2_hud]:item_ea_harv_useknife_animset_hud
-item_visual                      = dynamics\weapons\wpn_axe\wpn_axe_hud.ogf
+[item_ea_harv_wpn_knife11_hud]:item_ea_harv_useknife_animset_hud
+item_visual                      = dynamics\weapons\wpn_knife\wpn_knife_support_hud.ogf
 
-[item_ea_harv_wpn_axe_hud]:item_ea_harv_useknife_animset_hud
-item_visual                      = dynamics\weapons\wpn_axe\wpn_axe_hud.ogf
+[item_ea_harv_wpn_knife13_hud]:item_ea_harv_useknife_animset_hud
+item_visual                      = dynamics\weapons\wpn_knife\wpn_fair_black_hud.ogf
 
-
-
-
+[item_ea_harv_wpn_knife14_hud]:item_ea_harv_useknife_animset_hud
+item_visual                      = dynamics\weapons\wpn_knife\wpn_fair_green_hud.ogf
 
 ;___________________________________________________________________________________________________________________
 ;___________________________________________________________________________________________________________________

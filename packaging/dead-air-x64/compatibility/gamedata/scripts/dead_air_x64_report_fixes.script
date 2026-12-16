@@ -2,6 +2,12 @@ local original_se_obj_save_var
 local original_send_script_callback = SendScriptCallback
 local se_store_patched = false
 
+-- False for a squad of companions told to wait, to patrol or not to leave its level.
+local function companions_follow(squad)
+	local commander = squad:commander_id()
+	return not commander or commander == 65535 or axr_companions.companion_squad_can_teleport(squad)
+end
+
 -- Scripts written for engines with a larger monster roster ask the class table for names
 -- this engine never registered (clsid.karlik_s and the like). luabind raises
 -- "no static 'x' in class 'clsid'" for an unknown static, so the usual
@@ -27,6 +33,24 @@ if type(native_clsid) == "userdata" then
 	_G.clsid = proxy
 end
 
+-- The companions follow the actor over a level change, and axr_companions puts them on the middle of the actor's
+-- graph vertex: on the large levels that is another place of the map, at times another floor. They come where the
+-- actor comes.
+local function bring_companions()
+	local squads = axr_companions and axr_companions.companion_squads
+	if not (squads and TeleportSquad) then
+		return
+	end
+	local sim = alife()
+	local actor = sim:actor()
+	for id in pairs(squads) do
+		local squad = sim:object(id)
+		if squad and squad.commander_id and companions_follow(squad) then
+			TeleportSquad(squad, actor.position, actor.m_level_vertex_id, actor.m_game_vertex_id)
+		end
+	end
+end
+
 -- Same reason for the explicit _G: the wrapper has to replace the global the binders call,
 -- not a namespace-local copy nobody reaches.
 function _G.SendScriptCallback(name, ...)
@@ -38,7 +62,11 @@ function _G.SendScriptCallback(name, ...)
 		return original_send_script_callback(name, object, initiator)
 	end
 
-	return original_send_script_callback(name, ...)
+	local result = original_send_script_callback(name, ...)
+	if name == "on_level_changing" then
+		bring_companions()
+	end
+	return result
 end
 
 -- Save capture prunes payload-less {name=...} anchors from the live se_object store, while
@@ -96,7 +124,141 @@ function _G.level.set_weather_fx(name)
 	return native_set_weather_fx(name)
 end
 
+-- A skeleton's record carries its pose (the flag 4 of skeleton_flags) once the object was saved online, and
+-- stpk_utils knows nothing of it: what follows the skeleton was read out of the pose and written back without it, so
+-- set_actor_data (the wish for immortality) handed the engine a record cut short. The pose is kept as its bytes: 36 of
+-- a header, the last two the number of bones, and 8 for every bone.
+local POSE_HEADER, POSE_BONE = 36, 8
+local pose_patched = false
+
+local function patch_skeleton_pose()
+	local parse = not pose_patched and stpk_utils and stpk_utils.parse_cse_ph_skeleton_properties_packet
+	local fill = parse and stpk_utils.fill_cse_ph_skeleton_properties_packet
+	if not fill then
+		return
+	end
+
+	local function has_pose(data)
+		return math.floor((data.skeleton_flags or 0) / 4) % 2 == 1
+	end
+
+	stpk_utils.parse_cse_ph_skeleton_properties_packet = function(ret, packet)
+		parse(ret, packet)
+		ret.skeleton_pose = nil
+		if has_pose(ret) then
+			local pose = {}
+			for i = 1, POSE_HEADER do
+				pose[i] = packet:r_u8()
+			end
+			local bones = pose[POSE_HEADER - 1] + pose[POSE_HEADER] * 256
+			for i = POSE_HEADER + 1, POSE_HEADER + bones * POSE_BONE do
+				pose[i] = packet:r_u8()
+			end
+			ret.skeleton_pose = pose
+		end
+		return ret
+	end
+
+	stpk_utils.fill_cse_ph_skeleton_properties_packet = function(ret, packet)
+		if has_pose(ret) and not ret.skeleton_pose then
+			ret.skeleton_flags = ret.skeleton_flags - 4
+		end
+		fill(ret, packet)
+		if has_pose(ret) then
+			for _, byte in ipairs(ret.skeleton_pose) do
+				packet:w_u8(byte)
+			end
+		end
+	end
+	pose_patched = true
+end
+
+-- A squad of companions always has the actor for its target, so once the actor left the level the ones told to wait or
+-- to patrol set out after him over the graph, and a night slept elsewhere brought them all the way. Offline they keep
+-- the place they were left at, as the ones that cannot leave their level already do.
+local post_patched = false
+
+local function patch_companion_post()
+	local squad = not post_patched and sim_squad_scripted and sim_squad_scripted.sim_squad_scripted
+	local target = squad and axr_companions and axr_companions.companion_squad_can_teleport and squad.get_script_target
+	if not target then
+		return
+	end
+
+	squad.get_script_target = function(self)
+		if self.online ~= true and axr_companions.companion_squads[self.id] and not companions_follow(self) then
+			return self.id
+		end
+		return target(self)
+	end
+	post_patched = true
+end
+
+-- A patrol goes on to its next point when the companion stands on the very vertex of this one. A point laid where the
+-- companion may not step was replaced by the nearest vertex he can reach, never by that one, and he stood there for
+-- good; so he did at a point no path leads to. The last point ended the patrol, the companions' logic says nothing of
+-- what follows it: the round starts again, with the stop every point asks for.
+local PATROL_STUCK_TIME, PATROL_STUCK_DIST = 10000, 1
+local patrol_patched = false
+
+local function patch_companion_patrol()
+	local action = not patrol_patched and axr_beh and axr_beh.action_beh
+	local waypoint = action and action.get_current_waypoint
+	local path = action and action.beh_path
+	local step = action and action.increment_waypoint_index
+	if not (waypoint and path and step) then
+		return
+	end
+
+	action.get_current_waypoint = function(self, use_var)
+		local point = waypoint(self, use_var)
+		local vertex = point and point.level_vertex_id
+		if vertex and not (vertex < 4294967295 and self.object:accessible(vertex)) then
+			local near = self.object:accessible_nearest(point.position, vector())
+			if near and near < 4294967295 then
+				point.level_vertex_id = near
+				point.position = level.vertex_position(near)
+			end
+		end
+		return point
+	end
+
+	action.increment_waypoint_index = function(self)
+		local index = self.st.path_index
+		step(self)
+		if self.object:has_info("npcx_beh_patrol_mode") then
+			self.st.wait_delay = nil
+			if self.st.path_index == index and not self.st.path_reverse and not self:next_waypoint_index() then
+				self.st.path_index = 1
+				self.st.am_i_reached = nil
+			end
+		end
+	end
+
+	action.beh_path = function(self)
+		local now, position = time_global(), self.object:position()
+		local target = self.st.desired_target and self.st.desired_target.level_vertex_id
+		-- another scheme (a fight, a talk) held him meanwhile, he walks or he is there: the count starts anew
+		if not self.patrol_from or now - self.patrol_seen > 2000 or self.object:level_vertex_id() == target
+			or position:distance_to(self.patrol_from) > PATROL_STUCK_DIST then
+			self.patrol_from = vector():set(position)
+			self.patrol_since = now
+		end
+		self.patrol_seen = now
+		if target and now - self.patrol_since > PATROL_STUCK_TIME then
+			self.patrol_from = nil
+			self:increment_waypoint_index()
+			return
+		end
+		return path(self)
+	end
+	patrol_patched = true
+end
+
 function on_game_start()
 	seed_actor_first_update_time()
 	patch_se_obj_storage()
+	patch_skeleton_pose()
+	patch_companion_post()
+	patch_companion_patrol()
 end

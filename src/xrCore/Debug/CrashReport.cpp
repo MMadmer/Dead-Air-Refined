@@ -46,6 +46,7 @@ constexpr size_t MaximumReports = 10;
 constexpr size_t MaximumStackFrames = 96;
 constexpr size_t MaximumLogBytes = 4 * 1024 * 1024;
 constexpr size_t MaximumHashedLooseFileBytes = 16 * 1024 * 1024;
+constexpr ULONGLONG LooseHashBudgetMilliseconds = 1500;
 
 enum class ReportKind
 {
@@ -1694,11 +1695,9 @@ SystemSnapshot capture_system_snapshot(const RuntimeContext& context)
     return snapshot;
 }
 
-bool should_hash_loose_file(const std::filesystem::path& path, u64 size)
+// Scripts, configs, shaders and programs: what a loose file is suspected for first.
+bool telling_loose_file(const std::filesystem::path& path)
 {
-    if (size <= MaximumHashedLooseFileBytes)
-        return true;
-
     xr_string extension = wide_to_utf8(path.extension().native());
     std::ranges::transform(extension, extension.begin(),
         [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
@@ -1771,6 +1770,7 @@ ContentSnapshot capture_content_snapshot(const Sanitizer& sanitizer)
     if (!std::filesystem::exists(root, error))
         return snapshot;
 
+    std::vector<std::filesystem::path> paths; // of looseFiles, one for one
     for (std::filesystem::recursive_directory_iterator iterator(
              root, std::filesystem::directory_options::skip_permission_denied, error), end;
          iterator != end; iterator.increment(error))
@@ -1793,22 +1793,32 @@ ContentSnapshot capture_content_snapshot(const Sanitizer& sanitizer)
         }
         snapshot.looseBytes += information.size;
 
-        const std::filesystem::path relative = std::filesystem::relative(path, root, error);
+        // By the names alone: std::filesystem::relative opens both paths on the disk for every file.
+        const std::filesystem::path relative = path.lexically_relative(root);
         // From the wide name (the sanitizer takes ANSI): generic_string() converts through the code page and throws
         // on a name outside it (a Cyrillic folder on a Western system, accents or CJK on a Cyrillic one), which took
         // the game down on Send from many a modded install.
-        information.path = sanitizer.Apply(wide_to_ansi((error ? path.filename() : relative).generic_wstring()), false);
-        error.clear();
+        information.path = sanitizer.Apply(wide_to_ansi((relative.empty() ? path.filename() : relative).generic_wstring()), false);
 
         const auto writeTime = iterator->last_write_time(error);
         if (!error)
             information.modified = static_cast<u64>(writeTime.time_since_epoch().count());
         error.clear();
 
-        if (should_hash_loose_file(path, information.size))
-            information.sha256 = sha256_file(path.wstring());
         snapshot.looseFiles.push_back(std::move(information));
+        paths.push_back(path);
     }
+
+    // The game stands still while this reads: an unpacked gamedata of five gigabytes held a player's Send for longer
+    // than the watchdog waits. Past the budget a file goes with its size and time alone.
+    const ULONGLONG deadline = GetTickCount64() + LooseHashBudgetMilliseconds;
+    for (const bool telling : {true, false})
+        for (size_t index = 0; index != paths.size() && GetTickCount64() < deadline; ++index)
+        {
+            LooseFileInfo& file = snapshot.looseFiles[index];
+            if (telling_loose_file(paths[index]) == telling && (telling || file.size <= MaximumHashedLooseFileBytes))
+                file.sha256 = sha256_file(paths[index].wstring());
+        }
     return snapshot;
 }
 

@@ -235,7 +235,8 @@ sig = ...
 - `format`: 1. A client that finds another number reports that the game needs an update
   and shows nothing.
 - `serial`: a whole number that grows with every publication. A client never accepts a
-  serial below the highest it has accepted (rollback protection).
+  serial below the highest it has accepted (rollback protection). A copy kept from before, where
+  the newer one could not be written, serves until that one is fetched again.
 - `mirrors`: base URLs (`https://`, ending in `/`) the client also tries, after the ones
   built into the game. This is how the catalog moves host without a game release.
 - `[virustotal]`: section 11.

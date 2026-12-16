@@ -297,6 +297,7 @@ protected:
     float sky_offset{};
     float sky_offset_level{-1.f};
     bool sky_offset_valid{};
+    bool sky_jumped{}; // the clock jumped (a sleep): the keys around the old moment no longer hold
 
 public:
     // The level's own clock (seconds of the day): the sun stands where this time and the season day put it.

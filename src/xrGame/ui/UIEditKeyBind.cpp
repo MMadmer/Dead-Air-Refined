@@ -289,9 +289,9 @@ void CUIEditKeyBind::OnMessage(LPCSTR message)
 
     game_action* other_action = ActionNameToPtr(command);
 
-    bool no_conflict  = IsGroupNotConflicted(m_action->key_group, other_action->key_group);
-         no_conflict &= IsContextNotConflicted(m_action->key_context, other_action->key_context);
-    if (no_conflict)
+    // the same rule as the bind command's
+    if (IsGroupNotConflicted(m_action->key_group, other_action->key_group) ||
+        IsContextNotConflicted(m_action->key_context, other_action->key_context))
         return;
 
     SetText("---");

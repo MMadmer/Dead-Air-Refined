@@ -40,8 +40,29 @@ CUICellItem::CUICellItem()
     UI().Focus().RegisterFocusable(this);
 }
 
+CUICellItemRef& CUICellItemRef::operator=(CUICellItem* cell)
+{
+    if (m_cell == cell)
+        return *this;
+
+    if (m_cell)
+    {
+        CUICellItemRef** link = &m_cell->m_refs;
+        while (*link != this)
+            link = &(*link)->m_next;
+        *link = m_next;
+    }
+
+    m_cell = cell;
+    m_next = cell ? std::exchange(cell->m_refs, this) : nullptr;
+    return *this;
+}
+
 CUICellItem::~CUICellItem()
 {
+    while (m_refs)
+        *m_refs = nullptr;
+
     if (m_b_destroy_childs)
         delete_data(m_childs);
 

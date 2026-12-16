@@ -355,15 +355,48 @@ shared_str CSE_ALifeTraderAbstract::specific_character()
                 }
             }
         }
-        R_ASSERT3(
-            !m_DefaultCharacters.empty(), "no default specific character set for class", char_info.data()->m_Class.c_str());
-
 #ifdef XRGAME_EXPORTS
+        // Profiles of the game name classes that no character has (people the mod took out). Such an NPC gets a default
+        // character: of the community its class names, else a loner, else any.
+        if (m_CheckedCharacters.empty() && m_DefaultCharacters.empty())
+        {
+            const xr_string wanted = char_info.data()->m_Class.size() ? char_info.data()->m_Class.c_str() : "";
+            int best = -1;
+            for (int i = 0; i <= CSpecificCharacter::GetMaxIndex(); i++)
+            {
+                CSpecificCharacter spec_char;
+                const shared_str id = CSpecificCharacter::IndexToId(i);
+                spec_char.Load(id);
+                if (!spec_char.data()->m_bDefaultForCommunity)
+                    continue;
+
+                const shared_str community = spec_char.Community().id();
+                const int fit = community.empty()                                  ? 0 :
+                    wanted.find(community.c_str()) != xr_string::npos              ? 2 :
+                    xr_strcmp(community, "stalker") == 0                           ? 1 :
+                                                                                     0;
+                if (fit < best)
+                    continue;
+                if (fit > best)
+                {
+                    best = fit;
+                    m_DefaultCharacters.clear();
+                }
+                m_DefaultCharacters.push_back(id);
+            }
+            Msg("! [character] profile [%s]: no character is of class [%s], a default one is taken",
+                character_profile().c_str(), wanted.c_str());
+        }
+        R_ASSERT3(!m_CheckedCharacters.empty() || !m_DefaultCharacters.empty(),
+            "no default specific character set for class", char_info.data()->m_Class.c_str());
+
         if (m_CheckedCharacters.empty())
             char_info.m_SpecificCharacterId = m_DefaultCharacters[Random.randI(m_DefaultCharacters.size())];
         else
             char_info.m_SpecificCharacterId = m_CheckedCharacters[Random.randI(m_CheckedCharacters.size())];
 #else
+        R_ASSERT3(
+            !m_DefaultCharacters.empty(), "no default specific character set for class", char_info.data()->m_Class.c_str());
         char_info.m_SpecificCharacterId = m_DefaultCharacters[Random.randI(m_DefaultCharacters.size())];
 #endif
 

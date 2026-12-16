@@ -417,10 +417,13 @@ function stop_my_monster_anim()
 	-- Open the stock window; ea_flag keeps the hook above from starting the scene again.
 	ea_flag = true
 	local hud = get_hud()
-	if hud and ea_open_loot_ui then
-		ea_open_loot_ui(hud, fake_monster)
-	end
+	local window = hud and ea_open_loot_ui and ea_open_loot_ui(hud, fake_monster)
 	ea_flag = nil
+	-- An empty carcass opens no window. Left marked, it played the trophy scene for whatever the player took next:
+	-- the PDA's hand item as well.
+	if not (window and window:IsShown()) then
+		fake_monster = nil
+	end
 	return true
 end
 

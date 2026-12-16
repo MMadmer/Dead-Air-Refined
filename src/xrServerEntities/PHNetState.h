@@ -52,6 +52,9 @@ struct XRPHYSICS_API SPHBonesData
     Fvector m_min;
     Fvector m_max;
 
+    // The record before the bones: the mask, the root, the bounds and the number of bones.
+    static constexpr u32 SavedHeaderSize = sizeof(u64) + sizeof(u16) + 2 * sizeof(Fvector) + sizeof(u16);
+
     SPHBonesData();
     void net_Save(NET_Packet& P);
     void net_Load(NET_Packet& P);

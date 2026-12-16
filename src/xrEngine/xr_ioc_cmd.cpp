@@ -304,6 +304,9 @@ public:
 };
 CCC_LoadCFG::CCC_LoadCFG(pcstr N) : IConsole_Command(N){};
 
+static u32 s_loadingConfigs = 0;
+bool CCC_LoadCFG::Loading() { return s_loadingConfigs != 0; }
+
 void CCC_LoadCFG::Execute(pcstr args)
 {
     Msg("Executing config-script \"%s\"...", args);
@@ -329,12 +332,14 @@ void CCC_LoadCFG::Execute(pcstr args)
     string1024 str;
     if (F)
     {
+        ++s_loadingConfigs;
         while (!F->eof())
         {
             F->r_string(str, sizeof(str));
             if (allow(str))
                 Console->Execute(str);
         }
+        --s_loadingConfigs;
         FS.r_close(F);
         Msg("[%s] successfully loaded.", cfg_full_name);
     }

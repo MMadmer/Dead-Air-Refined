@@ -100,7 +100,8 @@ The manifest records:
 - texture, model, sound-cache and Lua memory;
 - ALife, online and pending-release object counts;
 - XDB archives and loose content with safe relative names, sizes, timestamps and
-  hashes for diagnostically important files;
+  hashes for diagnostically important files (scripts and configs first, for a second
+  and a half at most: the game stands still meanwhile);
 - the state of the installed content set.
 
 The developer must retain the matching PDB files for public builds. The report

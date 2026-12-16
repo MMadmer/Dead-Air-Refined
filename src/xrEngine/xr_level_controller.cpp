@@ -801,7 +801,7 @@ bool IsGroupMatching(EKeyGroup g1, EKeyGroup g2)
 
 bool IsContextNotConflicted(EKeyContext c1, EKeyContext c2)
 {
-    return c1 != c2 || (c1 == EKeyContext::Undefined && c2 == EKeyContext::Undefined);
+    return c1 != c2;
 }
 
 bool IsContextMatching(EKeyContext c1, EKeyContext c2)
@@ -869,9 +869,38 @@ public:
 ConsoleBindCmds g_consoleBindCmds;
 BOOL g_remapped = false;
 
+// What default_controls left bound, its file included.
+static keyboard_key* g_default_keys[bindings_count][bindtypes_count];
+
+static bool HoldsChosenKey(const key_binding& binding, int idx, const keyboard_key* keyboard)
+{
+    const auto& defaults = g_default_keys[idx];
+    return std::find(std::begin(binding.m_keyboard), std::end(binding.m_keyboard), keyboard) != std::end(binding.m_keyboard) &&
+        std::find(std::begin(defaults), std::end(defaults), keyboard) == std::end(defaults);
+}
+
 class CCC_Bind : public IConsole_Command
 {
     int m_workIdx;
+
+    // A file written before two actions could not share a key names it for both. The one the player moved there keeps
+    // it, whatever the order of the lines: the other only has it by default.
+    bool YieldsInFile(int actionId, const keyboard_key* keyboard) const
+    {
+        if (!CCC_LoadCFG::Loading() || g_default_keys[actionId][m_workIdx] != keyboard)
+            return false;
+
+        const game_action& action = *g_key_bindings[actionId].m_action;
+        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        {
+            const key_binding& binding = g_key_bindings[idx];
+            if (idx != actionId && !IsGroupNotConflicted(binding.m_action->key_group, action.key_group) &&
+                !IsContextNotConflicted(binding.m_action->key_context, action.key_context) &&
+                HoldsChosenKey(binding, idx, keyboard))
+                return true;
+        }
+        return false;
+    }
 
 public:
     CCC_Bind(LPCSTR n, int idx) : IConsole_Command(n), m_workIdx(idx) {};
@@ -910,6 +939,13 @@ public:
 
         key_binding* currBinding = &g_key_bindings[actionId];
 
+        if (YieldsInFile(actionId, keyboard))
+        {
+            currBinding->m_keyboard[m_workIdx] = nullptr;
+            TranslateBinding(*currBinding, g_action_bindings[actionId]);
+            return;
+        }
+
         currBinding->m_keyboard[m_workIdx] = keyboard;
 
         for (size_t idx = 0; idx < bindings_count; ++idx)
@@ -921,9 +957,19 @@ public:
             const bool groupConflict = !IsGroupNotConflicted(binding->m_action->key_group, currBinding->m_action->key_group);
             const bool contextConflict = !IsContextNotConflicted(binding->m_action->key_context, currBinding->m_action->key_context);
 
-            for (u8 i = 0; i < bindtypes_count; ++i)
-                if (binding->m_keyboard[i] == keyboard && (groupConflict && contextConflict))
-                    binding->m_keyboard[i] = nullptr;
+            if (!groupConflict || !contextConflict)
+                continue;
+
+            bool cleared = false;
+            for (auto& bound : binding->m_keyboard)
+            {
+                if (bound != keyboard)
+                    continue;
+                bound = nullptr;
+                cleared = true;
+            }
+            if (cleared)
+                TranslateBinding(*binding, g_action_bindings[idx]);
         }
 
         TranslateBinding(g_key_bindings[actionId], g_action_bindings[actionId]);
@@ -1097,6 +1143,7 @@ public:
     virtual void Execute(LPCSTR args)
     {
         CCC_UnBindAll::Execute(args);
+        std::memset(g_default_keys, 0, sizeof(g_default_keys));
 
         for (const auto& [action, keys] : predefined_bindings)
         {
@@ -1115,6 +1162,9 @@ public:
         FS.update_path(cfg, "$game_config$", "default_controls.ltx");
         strconcat(cmd, "cfg_load", " ", cfg);
         Console->Execute(cmd);
+
+        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+            std::copy_n(g_key_bindings[idx].m_keyboard, bindtypes_count, g_default_keys[idx]);
     }
 };
 

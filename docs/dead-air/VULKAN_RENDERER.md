@@ -85,7 +85,9 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   the same draws otherwise) and, as the level's shaders were created, the precache starts and ends, builds those
   of this device's features whose shaders all exist on 1-6 below-normal threads through `PipelineCache::Graphics`:
   the states are made again through the device and must hash to what the pipeline had, the libraries compile
-  early, the fast link is ready and the optimizer links the optimized one. The rules of the DirectX 12 journal
+  early, the fast link is ready and the optimizer links the optimized one. A driver that faults in that link (seen
+  on AMD 26.11.2) costs the session its optimizations, not the game: the fast-linked pipelines stay, and the
+  pipeline cache it was in is neither used nor saved any more. The rules of the DirectX 12 journal
   hold (no cached failure, the stamp at a context's first draw, 48 sessions); the release's journal
   `gamedata/shaders_cache_pack/r6/` is merged in once per device. QA (the meadow without `pipelines.bin`): 175
   pipelines built by the contexts during the load, 41 with the journal. A context looks its

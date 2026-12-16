@@ -18,8 +18,10 @@
 // Only what plays as a loop (no stop-at-end, no fx, no root mover, a module's description of the
 // model included), only a clip whose end comes back near its start, only channels that come back
 // themselves, move on both sides of the seam (a one-shot marked as a cycle rests at one end) and
-// kink there harder than the clip itself does. -anim_raw_loops turns it off, -anim_loop_log names
-// every motion changed.
+// kink there harder than the clip itself does. Channels are rebuilt one by one while bones of
+// different chains hold on to each other (a hand and the weapon in it, both hands on one weapon):
+// a motion whose rebuild would part such bones is left as the file has it. -anim_raw_loops turns it
+// off, -anim_loop_log names every motion changed.
 namespace anim_loop
 {
 // A bone track of one motion as the file stores it: the keys stay in the reader's buffer.
@@ -45,11 +47,14 @@ struct Result
 {
     u32 rebuilt{}; // channels whose seam was rebuilt
     u32 resting{}; // kinked channels left alone: at rest on one side of the seam
+    bool parted{}; // the rebuild would part bones the clip holds together: nothing was rebuilt
     float worst_before{}, worst_after{}; // the worst seam kink, in multiples of the clip's own
 };
 
 XRCORE_API bool Enabled();
-// tracks: the motion's bone tracks in data order; built gets one entry per track. def_flags are
-// the flags the motion plays with (the file's, with a module's description applied).
-XRCORE_API Result Close(const xr_vector<RawTrack>& tracks, u32 count, u16 def_flags, xr_vector<BuiltTrack>& built);
+// tracks: the motion's bone tracks in data order; built gets one entry per track. parents: the track
+// of each track's parent bone, u16(-1) for a root. def_flags are the flags the motion plays with (the
+// file's, with a module's description applied).
+XRCORE_API Result Close(const xr_vector<RawTrack>& tracks, const xr_vector<u16>& parents, u32 count, u16 def_flags,
+    xr_vector<BuiltTrack>& built);
 } // namespace anim_loop

@@ -1173,7 +1173,7 @@ public:
     // journal (`shipped`, read once per device) hold whose shaders exist now. Returns at once; called as a level's
     // shaders were created and again as its precache ends (vk_prewarm.cpp).
     void Prewarm(const void* shipped, size_t shippedSize);
-    VkPipelineCache Handle() const { return m_cache; }
+    VkPipelineCache Handle() const { return m_cacheLost.load(std::memory_order_acquire) ? VK_NULL_HANDLE : m_cache; }
     u32 Count() const { return m_count.load(); }
 
     // Grows whenever an optimized pipeline replaced a fast-linked one: contexts look their pipeline up again.
@@ -1203,6 +1203,7 @@ private:
     void PrewarmOne(u64 key);
     Device* m_device = nullptr;
     VkPipelineCache m_cache = VK_NULL_HANDLE;
+    std::atomic<bool> m_cacheLost{false}; // the driver faulted inside it: neither used, saved nor destroyed
     std::wstring m_path;
     std::shared_mutex m_lock;
     std::unordered_map<u64, VkPipeline> m_pipelines;

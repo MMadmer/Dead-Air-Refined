@@ -77,6 +77,8 @@ function evaluator_npc_steal_box:evaluate()
 	end
 	
 	local caches = coc_treasure_manager.caches
+	-- a mod's copy of the manager may know no rules of a stash
+	local allows = coc_treasure_manager.stash_allows
 	
 	---[[
 	if not (string.find(npc:name(),"sim_default_")) then
@@ -96,7 +98,7 @@ function evaluator_npc_steal_box:evaluate()
 		local se_obj = obj and alife():object(obj:id())
 		
 		-- A saved id can outlive its stash and name anything by now; a treasure spawned into that crashes.
-		if (se_obj and IsInvbox(obj) and looting[obj:id()] ~= true and coc_treasure_manager.stash_allows(obj:id(), "loot")) then
+		if (se_obj and IsInvbox(obj) and looting[obj:id()] ~= true and (not allows or allows(obj:id(), "loot"))) then
 		
 			local name = obj:name()
 		

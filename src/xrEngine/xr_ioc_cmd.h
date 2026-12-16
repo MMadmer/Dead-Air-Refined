@@ -460,6 +460,7 @@ class ENGINE_API CCC_LoadCFG : public IConsole_Command
 public:
     virtual bool allow(pcstr /*cmd*/) { return true; }
     CCC_LoadCFG(pcstr N);
+    static bool Loading(); // a config file is being read
     virtual void Execute(pcstr args);
 };
 

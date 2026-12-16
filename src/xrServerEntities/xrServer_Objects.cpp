@@ -181,7 +181,11 @@ void CSE_PHSkeleton::STATE_Read(NET_Packet& tNetPacket, u16 size)
     tNetPacket.r_u16(source_id);
     if (_flags.test(flSavedData))
     {
-        data_load(tNetPacket);
+        // A script that knows nothing of the pose writes the record back without it and leaves the flag.
+        if (tNetPacket.r_elapsed() >= SPHBonesData::SavedHeaderSize)
+            data_load(tNetPacket);
+        else
+            _flags.set(flSavedData, false);
     }
 }
 

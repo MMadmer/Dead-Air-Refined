@@ -467,7 +467,7 @@ void PipelineCache::Shutdown()
     }
     m_pipelines.clear();
     m_retired.clear();
-    if (m_cache)
+    if (Handle())
         g_vk.vkDestroyPipelineCache(m_device->vk, m_cache, nullptr);
     m_cache = VK_NULL_HANDLE;
     FreeJournal();
@@ -476,7 +476,7 @@ void PipelineCache::Shutdown()
 void PipelineCache::Save()
 {
     SaveJournal();
-    if (!m_cache || m_path.empty() || !m_device)
+    if (!Handle() || m_path.empty() || !m_device)
         return;
     // The main thread at a precache's end and a prewarm pass's end may both write the file.
     static std::mutex saving;
@@ -691,7 +691,7 @@ VkPipeline PipelineCache::CreateGraphics(const GraphicsPipelineDesc& d, const Pi
     info.pDynamicState = &dynamic;
     info.layout = layout->layout;
     VkPipeline pipeline = VK_NULL_HANDLE;
-    const VkResult result = g_vk.vkCreateGraphicsPipelines(dev->vk, m_cache, 1, &info, nullptr, &pipeline);
+    const VkResult result = g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &pipeline);
     if (result != VK_SUCCESS)
     {
         LogOnce(reinterpret_cast<const void*>(uintptr_t(d.Hash())), "! a graphics pipeline was refused (%s): vs %s, ps %s",
@@ -760,7 +760,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
         info.pInputAssemblyState = &ia;
         info.pDynamicState = &dynamic;
         VkPipeline p = VK_NULL_HANDLE;
-        return g_vk.vkCreateGraphicsPipelines(dev->vk, m_cache, 1, &info, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
+        return g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
     });
 
     // Pre-rasterization shaders: VS, HS, DS, GS with their relinked inputs and their own sets.
@@ -815,7 +815,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
         info.pDynamicState = &dynamic;
         info.layout = partial ? partial->layout : VK_NULL_HANDLE;
         VkPipeline p = VK_NULL_HANDLE;
-        return partial && g_vk.vkCreateGraphicsPipelines(dev->vk, m_cache, 1, &info, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
+        return partial && g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
     });
 
     // Fragment shader (or none: depth-only passes still need the part).
@@ -858,7 +858,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
         info.pDynamicState = &dynamic;
         info.layout = partial ? partial->layout : VK_NULL_HANDLE;
         VkPipeline p = VK_NULL_HANDLE;
-        return partial && g_vk.vkCreateGraphicsPipelines(dev->vk, m_cache, 1, &info, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
+        return partial && g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
     });
 
     // Fragment output: attachment formats and the blend state where it is not dynamic.
@@ -909,7 +909,7 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
         info.pColorBlendState = &cb;
         info.pDynamicState = &dynamic;
         VkPipeline p = VK_NULL_HANDLE;
-        return g_vk.vkCreateGraphicsPipelines(dev->vk, m_cache, 1, &info, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
+        return g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &p) == VK_SUCCESS ? p : VK_NULL_HANDLE;
     });
 
     if (!vertexInput || !preRaster || !fragment || !output)
@@ -926,17 +926,38 @@ VkPipeline PipelineCache::LinkGraphics(const GraphicsPipelineDesc& d, u64 hash, 
     info.flags = d.shadingRate ? VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR : 0;
     info.layout = layout->layout;
     VkPipeline pipeline = VK_NULL_HANDLE;
-    if (g_vk.vkCreateGraphicsPipelines(dev->vk, m_cache, 1, &info, nullptr, &pipeline) != VK_SUCCESS)
+    if (g_vk.vkCreateGraphicsPipelines(dev->vk, Handle(), 1, &info, nullptr, &pipeline) != VK_SUCCESS)
         return VK_NULL_HANDLE;
     // The optimized pipeline is linked in the background and replaces this one.
     if (m_worker)
     {
         std::lock_guard lock(m_worker->lock);
-        Worker::Job job{hash, {vertexInput, preRaster, fragment, output}, 4, layout, d.shadingRate};
-        m_worker->jobs.push_back(job);
-        m_worker->wake.notify_one();
+        if (!m_worker->stop)
+        {
+            Worker::Job job{hash, {vertexInput, preRaster, fragment, output}, 4, layout, d.shadingRate};
+            m_worker->jobs.push_back(job);
+            m_worker->wake.notify_one();
+        }
     }
     return pipeline;
+}
+
+// A driver's optimizing linker may fault on parts it took without a word and links fast (AMD 26.11.2 read null in it at
+// the end of a load). The fast-linked pipeline draws the same, so that costs the optimization and not the game. No C++
+// objects here: the compiler accepts __try only then.
+static VkResult LinkOptimized(VkDevice device, VkPipelineCache cache, const VkGraphicsPipelineCreateInfo* info,
+    VkPipeline* pipeline, bool* faulted)
+{
+    __try
+    {
+        return g_vk.vkCreateGraphicsPipelines(device, cache, 1, info, nullptr, pipeline);
+    }
+    __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH)
+    {
+        *faulted = true;
+        *pipeline = VK_NULL_HANDLE;
+        return VK_ERROR_UNKNOWN;
+    }
 }
 
 void PipelineCache::WorkerLoop()
@@ -963,7 +984,19 @@ void PipelineCache::WorkerLoop()
             (job.shadingRate ? VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR : 0);
         info.layout = job.layout->layout;
         VkPipeline optimized = VK_NULL_HANDLE;
-        if (g_vk.vkCreateGraphicsPipelines(m_device->vk, m_cache, 1, &info, nullptr, &optimized) != VK_SUCCESS || !optimized)
+        bool faulted = false;
+        const VkResult result = LinkOptimized(m_device->vk, Handle(), &info, &optimized, &faulted);
+        if (faulted)
+        {
+            // The cache may be left locked or half-written.
+            m_cacheLost.store(true, std::memory_order_release);
+            Log("! the driver failed while it optimized a pipeline: the fast-linked ones stay for this session");
+            std::lock_guard lock(m_worker->lock);
+            m_worker->stop = true;
+            m_worker->jobs.clear();
+            return;
+        }
+        if (result != VK_SUCCESS || !optimized)
             continue;
         std::unique_lock lock(m_lock);
         auto it = m_pipelines.find(job.key);
@@ -1010,7 +1043,7 @@ VkPipeline PipelineCache::Compute(Shader* cs, const PipelineLayout* layout)
     info.layout = layout->layout;
     const auto start = std::chrono::steady_clock::now();
     VkPipeline pipeline = VK_NULL_HANDLE;
-    const VkResult result = g_vk.vkCreateComputePipelines(m_device->vk, m_cache, 1, &info, nullptr, &pipeline);
+    const VkResult result = g_vk.vkCreateComputePipelines(m_device->vk, Handle(), 1, &info, nullptr, &pipeline);
     m_compileNs.fetch_add(u64(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count()),
         std::memory_order_relaxed);
     if (result != VK_SUCCESS)

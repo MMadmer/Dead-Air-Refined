@@ -39,6 +39,7 @@ private:
     EVENT eQuickLoad;
     Fvector m_dof[4]; // 0-dest 1-current 2-from 3-original
     float m_scopeDofRadius{};
+    float m_nearBlur{ 1.f }; // the share of the blur before the focus, 0 while a PDA is read in the hands
 
     fastdelegate::FastDelegate0<> m_intro_event;
 

@@ -42,6 +42,7 @@
 #include "xrEngine/xr_ioc_cmd.h"
 
 #include "xrPhysics/IPHWorld.h"
+#include "da_pda3d.h"
 
 #ifndef MASTER_GOLD
 #include "CustomMonster.h"
@@ -848,7 +849,12 @@ void CGamePersistent::SetPickableEffectorDOF(bool bSet)
         RestoreEffectorDOF();
 }
 
-void CGamePersistent::GetCurrentDof(Fvector3& dof) { dof = m_dof[1]; }
+void CGamePersistent::GetCurrentDof(Fvector3& dof)
+{
+    dof = m_dof[1];
+    if (m_nearBlur < 1.f)
+        dof.x = dof.y - (dof.y - dof.x) / std::max(m_nearBlur, 0.001f);
+}
 void CGamePersistent::SetBaseDof(const Fvector3& dof) { m_dof[0] = m_dof[1] = m_dof[2] = m_dof[3] = dof; }
 float CGamePersistent::GetScopeDofRadius() { return m_scopeDofRadius; }
 void CGamePersistent::SetScopeDofRadius(float radius) { m_scopeDofRadius = std::clamp(radius, 0.f, 2.f); }
@@ -884,6 +890,10 @@ void CGamePersistent::UpdateDof()
         return;
 
     m_bPickableDOF = pickableCommand->GetValue() != 0;
+
+    constexpr float nearBlurTime = 0.2f;
+    const float nearBlurStep = Device.fTimeDelta / nearBlurTime;
+    m_nearBlur = std::clamp(m_nearBlur + (da_pda3d::presenter_active() ? -nearBlurStep : nearBlurStep), 0.f, 1.f);
 
     if (m_bPickableDOF)
     {

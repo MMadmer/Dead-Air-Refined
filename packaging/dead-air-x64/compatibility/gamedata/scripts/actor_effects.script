@@ -133,6 +133,28 @@ function outfit_update()
 	end
 end
 
+-- An item's scene mutes the game for its blackout and gives back the louder of the volume it found and the one stored
+-- by the scene before, so a slider pulled down since then sprang back. While no blackout holds the volume, what is
+-- stored is what the player has set.
+local scene_muted = false
+
+local function volume_held()
+	return scene_muted or has_alife_info("anabiotic_in_process") or has_alife_info("actor_is_sleeping")
+end
+
+local function run_scene_action(action)
+	if not volume_held() then
+		_G.mus_vol = get_console():get_float("snd_volume_music")
+		_G.amb_vol = get_console():get_float("snd_volume_eff")
+	end
+	assert(loadstring(action))()
+	if string.find(action, "snd_volume_eff 0", 1, true) then
+		scene_muted = true
+	elseif string.find(action, "snd_volume_eff", 1, true) then
+		scene_muted = false
+	end
+end
+
 function use_item_update()
 	--printf("use_item_update")
 	if item_not_in_use then
@@ -147,7 +169,7 @@ function use_item_update()
 		for milli, action in pairs(t) do
 			remove = false
 			if tg > milli then
-				assert(loadstring(action))()
+				run_scene_action(action)
 				--db.actor:give_game_news(tostring(tg), action, "ui_iconsTotal_grouping", 0, 5000, 0)
 				item_in_use[k][milli] = nil
 			end
@@ -158,6 +180,10 @@ function use_item_update()
 		end
 	end
 	item_not_in_use = (in_use==0)
+	-- nothing is owed back: the next load would take what is left here for a volume to restore
+	if item_not_in_use and not volume_held() then
+		_G.mus_vol, _G.amb_vol = 0, 0
+	end
 end
 
 local no_drop_items = opt.health.no_drop_wnp

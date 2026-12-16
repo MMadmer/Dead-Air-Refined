@@ -5,6 +5,7 @@
 #include "xrServerEntities/inventory_space.h"
 #include "xrUICore/Hint/UIHint.h"
 #include "UIActorMenuTools.h"
+#include "UICellItem.h"
 
 class CUICharacterInfo;
 class CUIDragDropListEx;
@@ -130,7 +131,7 @@ protected:
     CTrade* m_actor_trade{};
     CTrade* m_partner_trade{};
 
-    CUICellItem* m_pCurrentCellItem{};
+    CUICellItemRef m_pCurrentCellItem;
 
     // Messages
     CUIPropertiesBox* m_UIPropertiesBox{};
@@ -144,7 +145,7 @@ protected:
     CUIWindow* m_pSearchLootWnd{};
     CUIInventoryUpgradeWnd* m_pUpgradeWnd{};
     UIInvUpgradeInfo* m_upgrade_info{};
-    CUICellItem* m_upgrade_selected{};
+    CUICellItemRef m_upgrade_selected;
 
     // Left side
     CUIStatic* m_LeftBackground{};

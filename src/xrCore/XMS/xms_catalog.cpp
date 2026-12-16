@@ -176,9 +176,10 @@ bool read_file(const xr_string& path, size_t limit, xr_string& out)
 // Written beside and moved over, so a crash leaves the old file or the new one.
 bool write_file(const xr_string& path, std::string_view data)
 {
-    const size_t slash = path.find_last_of("\\/");
-    if (slash != xr_string::npos)
-        CreateDirectoryA(path.substr(0, slash).c_str(), nullptr);
+    // Every folder on the way: a clean installation has no modules\ yet, and the catalog was refused there.
+    for (size_t slash = path.find_first_of("\\/"); slash != xr_string::npos; slash = path.find_first_of("\\/", slash + 1))
+        if (slash)
+            CreateDirectoryA(path.substr(0, slash).c_str(), nullptr);
     const xr_string temporary = path + ".tmp";
     const HANDLE file = CreateFileA(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -873,13 +874,11 @@ bool Accept(std::string_view verifiedText, const Index& index, xr_string& error)
             xr_string(std::to_string(s.serial).c_str());
         return false;
     }
-    if (index.serial > s.serial || !s.current)
+    if (!s.current || index.serial > s.current->serial)
     {
+        // A folder nobody may write costs the copy for the next start, not the catalog that has arrived.
         if (!write_file(s.cacheRoot + "index.ltx", verifiedText))
-        {
-            error = "could not write the catalog cache";
-            return false;
-        }
+            Msg("! XMS catalog: could not write %sindex.ltx (error %lu)", s.cacheRoot.c_str(), GetLastError());
         s.serial = index.serial;
         save_state_locked(s);
     }
@@ -1012,13 +1011,17 @@ void Evaluate(xr_vector<Module>& modules, pcstr game_root, pcstr app_data_root)
     const xr_string cached = CacheRoot() + "index.ltx";
     if (read_file(cached, MaximumIndexBytes, text))
     {
-        if (ReadIndex(text, index, error) && index.serial >= AcceptedSerial())
+        if (ReadIndex(text, index, error))
         {
+            // The accepted one could not be written over it: its revocations are better than none until that one
+            // arrives again, and Accept still takes nothing older.
+            if (index.serial < AcceptedSerial())
+                Msg("! XMS catalog: the cached catalog is older than the one accepted last");
             std::lock_guard guard(s.lock);
             s.current = std::make_shared<const Index>(index);
         }
         else
-            Msg("! XMS catalog: the cached catalog is not usable (%s)", error.empty() ? "older serial" : error.c_str());
+            Msg("! XMS catalog: the cached catalog is not usable (%s)", error.c_str());
     }
 
     bool catalogEnabled = false;

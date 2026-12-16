@@ -2920,9 +2920,9 @@ where an indoor-rain report starts.
 ### The visor
 
 The water standing on the actor's mask is a field with a memory, exactly as the ripple field is:
-one RGBA16F target at the screen's own aspect (`$user$visor_drops0`, 256 to 512 across on the
-preset ladder, `r__visor_drops`), stepped at a fixed 1/360 s by `phase_visor_drops` and read by the
-combine. R is the water's thickness in millimetres, G the film a trail or a wipe left behind, BA
+one RGBA16F target at the screen's own aspect (`$user$visor_drops0`, 256 to 1024 across on the
+preset ladder, `r__visor_drops`), stepped by `phase_visor_drops` at a step of its own that follows
+from the width and not from the frame rate (below), and read by the combine. R is the water's thickness in millimetres, G the film a trail or a wipe left behind, BA
 its velocity in millimetres a second. The effect rides `r2_lenswater` - the options checkbox and
 the ladder that already existed - and costs nothing when it is off, target included.
 
@@ -2985,8 +2985,11 @@ So the transport is a **flux**: each cell gives a share of what it holds to the 
 velocity points at and takes the shares its neighbours send it, momentum riding along with the
 mass so that a fast drop swallowing a slow one comes out at the weighted speed of the two. What
 one gives is exactly what another gets. The price is the Courant condition - water may not cross
-more than one cell per step - and that is why the step is 1/360 s and why the grid stops at 512
-across: a finer grid needs a proportionally shorter step to carry the same drop at the same speed.
+more than one cell per step - and that is why the step follows from the grid (the time the fastest
+water, 95 mm/s, takes to cross 0.95 of a cell, 1/120 s at most): a finer grid needs a proportionally
+shorter step to carry the same drop at the same speed, so twice the width is eight times the work.
+The Vulkan renderer does not solve cells with no water on them or round them (under 0.004 mm, thinner
+than the picture shows), and most of a visor is that.
 The Courant number itself is 0.95 rather than something comfortable, because an upwind flux's
 numerical diffusion goes as `CFL (1 - CFL)` and vanishes at both ends; at 0.8 a drop spread to
 twice its width in a second of running and arrived at the bottom of the glass as a streak with no

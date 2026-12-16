@@ -277,6 +277,12 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
     xr_vector<anim_loop::RawTrack> raw;
     xr_vector<anim_loop::BuiltTrack> built;
     xr_vector<u16> raw_bones;
+    // the track of each track's parent bone, for a motion that has them all
+    xr_vector<u16> track_parents(bones->size(), u16(-1));
+    for (u32 i = 0; i < bones->size(); ++i)
+        for (u32 p = 0; p < bones->size(); ++p)
+            if (rm_bones[p] == bones->at(rm_bones[i])->GetParentID())
+                track_parents[i] = u16(p);
 
     // load motions
     for (u16 m_idx = 0; m_idx < (u16)dwCNT; m_idx++)
@@ -379,12 +385,13 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
         anim_loop::Result closed;
         built.assign(raw.size(), {});
         if (!legacy && anim_loop::Enabled() && m_idx < m_mdefs.size())
-            closed = anim_loop::Close(raw, dwLen, plays_with(m_idx), built);
+            closed = anim_loop::Close(raw, track_parents, dwLen, plays_with(m_idx), built);
         const u32 count = dwLen;
-        if (loop_log && (closed.rebuilt || closed.resting))
+        if (loop_log && (closed.rebuilt || closed.resting || closed.parted))
             Msg("* [anim-loop] %s [%s]: %u frame(s), %u channel(s) rebuilt, seam kink %.1f -> %.1f of the clip's own, "
-                "%u kinked channel(s) at rest on one side left", N, m_idx < names.size() ? names[m_idx] : "?", count,
-                closed.rebuilt, closed.worst_before, closed.worst_after, closed.resting);
+                "%u kinked channel(s) at rest on one side left%s", N, m_idx < names.size() ? names[m_idx] : "?", count,
+                closed.rebuilt, closed.worst_before, closed.worst_after, closed.resting,
+                closed.parted ? ", left as the file has it: the rebuild would part bones it holds together" : "");
 
         for (size_t i = 0; i < raw.size(); ++i)
         {
