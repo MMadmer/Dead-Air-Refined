@@ -3002,7 +3002,7 @@ void mesh_end(CBackend& cmd)
 bool create_mesh_shaders(MeshShaders& s)
 {
     static constexpr pcstr kFiles[] = {"da_tree_mesh_wood.vs", "da_tree_mesh_wood_far.vs", "da_tree_mesh_wood_shadow.vs",
-        "da_tree_mesh_leaf.vs", "da_tree_mesh_leaf_shadow.vs", "da_tree_mesh_leaf_far.vs", "da_tree_mesh_leaf_far_shadow.vs"};
+        "da_tree_mesh_leaf.vs", "da_tree_mesh_leaf_shadow.vs", "da_tree_mesh_leaf_far.vs", "da_tree_mesh_leaf_far_shadow.vs", "da_tree_mesh_bloom.vs"};
     for (const pcstr file : kFiles)
         if (!da_async_shader_exists(file))
             return false;
@@ -3011,7 +3011,8 @@ bool create_mesh_shaders(MeshShaders& s)
         false),
         b_far("da_tree_mesh_wood_far", "da_shrub_wood_far", false), b_shadow("da_tree_mesh_wood_shadow", "null", true),
         b_leaf("da_tree_mesh_leaf", "da_shrub_leaf", false), b_leaf_shadow("da_tree_mesh_leaf_shadow", "da_shrub_leaf_shadow", true),
-        b_leaf_far("da_tree_mesh_leaf_far", "da_shrub_leaf", false), b_leaf_far_shadow("da_tree_mesh_leaf_far_shadow", "da_shrub_leaf_shadow", true);
+        b_leaf_far("da_tree_mesh_leaf_far", "da_shrub_leaf", false), b_leaf_far_shadow("da_tree_mesh_leaf_far_shadow", "da_shrub_leaf_shadow", true),
+        b_bloom("da_tree_mesh_bloom", "da_shrub_bloom", false);
     s.wood.create(&b_wood, "r2" DELIMITER "da_tree_mesh_wood");
     s.wood_far.create(&b_far, "r2" DELIMITER "da_tree_mesh_wood_far");
     s.wood_shadow.create(&b_shadow, "r2" DELIMITER "da_tree_mesh_wood_shadow");
@@ -3019,6 +3020,7 @@ bool create_mesh_shaders(MeshShaders& s)
     s.leaf_shadow.create(&b_leaf_shadow, "r2" DELIMITER "da_tree_mesh_leaf_shadow");
     s.leaf_far.create(&b_leaf_far, "r2" DELIMITER "da_tree_mesh_leaf_far");
     s.leaf_far_shadow.create(&b_leaf_far_shadow, "r2" DELIMITER "da_tree_mesh_leaf_far_shadow");
+    s.bloom.create(&b_bloom, "r2" DELIMITER "da_tree_mesh_bloom");
     // (The view's cut is optional: without it every tree is drawn.)
     if (da_async_shader_exists("da_tree_mesh_cut.cs"))
     {
@@ -3028,7 +3030,7 @@ bool create_mesh_shaders(MeshShaders& s)
             s.cut.destroy();
     }
     return ready(s.wood) && ready(s.wood_far) && ready(s.wood_shadow) && ready(s.leaf) && ready(s.leaf_shadow) && ready(s.leaf_far) &&
-           ready(s.leaf_far_shadow);
+           ready(s.leaf_far_shadow) && ready(s.bloom);
 }
 
 bool mesh_cut_ready(const MeshShaders& s) { return ps_r__trees_cut && s.cut && g.inst_b.srv; }

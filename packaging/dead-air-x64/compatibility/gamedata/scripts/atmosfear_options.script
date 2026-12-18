@@ -1,7 +1,9 @@
--- The r__season tokens in the list's order: the computer's calendar first, then the twelve months (each
--- shows its 15th). The list shows ui_mm_season_<token>.
-local SEASONS = { "calendar", "january", "february", "march", "april", "may", "june",
+-- The r__season tokens in the list's order: the computer's calendar and the game's own first, then the twelve months
+-- (the day of one is r__season_day). The list shows ui_mm_season_<token>.
+local SEASONS = { "calendar", "game", "january", "february", "march", "april", "may", "june",
 	"july", "august", "september", "october", "november", "december" }
+local CALENDARS = 2
+local MONTH_DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
 
 -- Row of a token in the list; the first row (the calendar, the default) for anything else.
 local function season_index(season)
@@ -492,6 +494,7 @@ function af_options_dialog:SetCurrentValues()
 
 	if (self.list_season) then
 		self.list_season:SetCurrentID(season_index(get_console():get_string("r__season")))
+		self.dlg_season:ShowMonth(self, get_console():get_integer("r__season_day"))
 	end
 	if (self.check_season_weather) then
 		self.check_season_weather:SetCheck(get_console():get_bool("r__season_weather"))
@@ -596,6 +599,11 @@ function af_options_dialog:OnBtnAccept()
 			console:execute("r__season " .. chosen)
 			console:execute("cfg_save")
 		end
+		local day = self.list_season_day:GetCurrentIdx() + 1
+		if (self.dlg_season:Month(self) and day > 0 and day ~= console:get_integer("r__season_day")) then
+			console:execute("r__season_day " .. day)
+			console:execute("cfg_save")
+		end
 	end
 	if (self.check_season_weather) then
 		local on = self.check_season_weather:GetCheck()
@@ -657,6 +665,9 @@ function af_options_dialog:Update()
 	if (climate ~= self.periods_under_climate) then
 		self.periods_under_climate = climate
 		self.dlg_weather:SetClimate(self, climate)
+	end
+	if (self.list_season and self.list_season:GetCurrentIdx() ~= self.season_shown) then
+		self.dlg_season:ShowMonth(self, self.list_season_day:GetCurrentIdx() + 1)
 	end
 end
 
@@ -786,9 +797,10 @@ function af_opt_weather:SetClimate(handler, on)
 	end
 end
 
--- The seasons page: one row, the time of year the Zone shows - the computer's calendar or a month
--- (r__season, docs/dead-air/SEASONS.md). The list is the dialog's list_season, which SetCurrentValues
--- and OnBtnAccept read and write: Accept applies, Cancel leaves r__season as it was.
+-- The seasons page: the time of year the Zone shows - the computer's calendar, the game's or a month (r__season,
+-- docs/dead-air/SEASONS.md) - and the day of that month (r__season_day), greyed out under a calendar. The lists are
+-- the dialog's list_season and list_season_day, which SetCurrentValues and OnBtnAccept read and write: Accept applies,
+-- Cancel leaves both as they were.
 class "af_opt_season" (CUIWindow)
 
 function af_opt_season:__init() super()
@@ -818,6 +830,14 @@ function af_opt_season:InitControls(x, y, xml, handler)
 	row.ctrl, row.kind = combo, "list"
 	list.commit_row(self, xml, row)
 
+	local day_row = list.new_row(self, xml, "season_day", "season", "ui_mm_af_season_day", HINTS .. "season_day")
+	local days = xml:InitComboBox("season_page:list_season_day", day_row.wnd)
+	days:SetAutoDelete(true)
+	handler.list_season_day = days
+	handler:Register(days, "list_season_day")
+	day_row.ctrl, day_row.kind = days, "list"
+	list.commit_row(self, xml, day_row)
+
 	-- The climate's weather (r__season_weather, docs/dead-air/WEATHER.md): only with an engine that has it.
 	if (get_console():get_string("r__season_weather") ~= nil) then
 		local row2 = list.new_row(self, xml, "season_weather", "season", "ui_mm_af_season_weather", HINTS .. "season_weather")
@@ -827,4 +847,27 @@ function af_opt_season:InitControls(x, y, xml, handler)
 		row2.ctrl, row2.kind = check, "check"
 		list.commit_row(self, xml, row2)
 	end
+end
+
+-- The month the list shows, nil under a calendar.
+function af_opt_season:Month(handler)
+	local month = handler.list_season:GetCurrentIdx() + 1 - CALENDARS
+	return month > 0 and month or nil
+end
+
+-- The days of the chosen month with the given one selected; under a calendar the list keeps its day, greyed out.
+function af_opt_season:ShowMonth(handler, day)
+	local month = self:Month(handler)
+	local days = handler.list_season_day
+	local count = month and MONTH_DAYS[month] or 31
+	if (count ~= self.days_shown) then
+		self.days_shown = count
+		days:ClearList()
+		for i = 1, count do
+			days:AddItem(tostring(i), i - 1)
+		end
+	end
+	days:SetCurrentID(math.max(1, math.min(day, count)) - 1)
+	handler.season_shown = handler.list_season:GetCurrentIdx()
+	dead_air_x64_option_list.set_state(self, "season_day", month ~= nil, HINTS .. "season_day_calendar")
 end

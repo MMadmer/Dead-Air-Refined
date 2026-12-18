@@ -133,6 +133,7 @@ struct Arch
     BloomPlace bloom_place{bpTip};
     float bloom_share{0.f};      // share of the shoots (tip) or nodes (axil, old wood) that bloom
     float bloom_size{0.f};       // inflorescence size (m)
+    float bloom_from{0.f};       // none below this share of the crown's height (a spruce's cones)
     float bloom_droop{0.f};      // 1 = hanging, -1 = upright
     float fruit_size{0.f};       // fruit (or fruit cluster) size (m)
     // Catkins (hazel, alder, birch, willows, aspen): along the young growth near its tip.

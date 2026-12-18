@@ -18,17 +18,21 @@ The legacy DA 1.0 season float (`environment_season`, Lua `level.get_season_k`/`
 ## Choosing
 
 - Main menu or pause menu -> "Опции погоды" -> "Времена года" -> "Месяц": «По календарю ПК» /
-  "PC calendar" (top, the default) or one of the twelve months, then "Применить". Cancel leaves the
+  "PC calendar" (top, the default), «По игровому календарю» / "Game calendar" or one of the twelve months, and under it
+  "День": the day of that month, greyed out under either calendar; then "Применить". Cancel leaves the
   choice as it was (`atmosfear_options.script`, page `af_opt_season`; shown only when the engine has
   `r__season`). The same dialog serves both menus.
-- Console: `r__season calendar|january|...|december`, kept in user.ltx. `[season] default` of the data
+- Console: `r__season calendar|game|january|...|december` and `r__season_day 1..31` (15 by default; a month without
+  that day shows its last one), kept in user.ltx. `[season] default` of the data
   file names the choice a fresh user.ltx starts with.
 - Development builds of 1.6.0 kept a look instead of a month; their tokens migrate once, at the next
   user.ltx save: `autumn` -> `calendar` (it was the untouched default), `winter` -> `january`,
   `spring_early` -> `march`, `spring` -> `april`, `spring_late` -> `may`, `summer` -> `july`.
 
-A month shows its 15th at noon. The calendar shows today: `D = 365 * (yday + seconds / 86400) /
-(365 or 366)`, read once per second.
+A month shows its `r__season_day` at noon. The calendar shows today: `D = 365 * (yday + seconds / 86400) /
+(365 or 366)`, read once per second. The game's calendar is the same of the date and the clock in the game, read every
+frame: the year goes by as the game's time does, a night's sleep included. The main menu keeps the last date seen (the
+computer's before any level).
 
 | Month | Jan | Feb | Mar | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -51,7 +55,7 @@ zeros of the grass) stays exactly flat.
 
 Code: `src/xrEngine/da_season.cpp` (the choice, the day, the glide, the latch, the QA commands), its
 header `da_season.h` (the API every module reads), Lua `level.season_day()` (`D`) and
-`level.season_choice()` (0 = calendar, 1..12 = month) in `src/xrGame/level_script.cpp`.
+`level.season_choice()` (0 = the computer's calendar, 1..12 = a month, 13 = the game's calendar) in `src/xrGame/level_script.cpp`.
 
 ## Texture folders
 
@@ -85,9 +89,9 @@ painted snow would show under roofs, indoors and in every trail. The tree cards 
 only while the open snow cover is complete; ivy stays leafless from November to early April.
 Without the data file or one of its sections the engine uses this same table.
 
-**Latching.** The folders follow the latch day: the choice's day (a month's 15th, or the calendar's
-day), or a `qa_season_pin`. A new choice latches at once (the reload happens while the menu is open).
-In calendar mode the folders move only at safe points: startup, a level load, and while the main or
+**Latching.** The folders follow the latch day: the choice's day (the chosen day of a month,
+`r__season_day`, or the calendar's day), or a `qa_season_pin`. A new choice latches at once (the reload happens while the menu is open).
+Under either calendar, the computer's or the game's, the folders move only at safe points: startup, a level load, and while the main or
 the pause menu is up; a band edge crossed at midnight waits for the next of them, so play never
 freezes for it (the textures may lag the grass and snow by one band for one session).
 

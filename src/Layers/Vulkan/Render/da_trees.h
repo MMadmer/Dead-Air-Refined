@@ -28,21 +28,18 @@ void da_trees_probe(pcstr args);
 // ---- The billboard bake's entry points (da_trees_bake.cpp) ----------------------------------------------------------
 // The module's billboard atlas pair: render targets by these names (A8R8G8B8; albedo + alpha, and the normal in rgb with
 // the hemisphere light in alpha, as the stock level_lods and level_lods_nm), `cell` pixels a view, eight views a cell
-// set in one row, a facet's uv inset by `gutter` pixels on every side of its cell; `mips` levels (1 without the bake);
-// this frame's billboard distance R (m). The cell sets: a template's own (0 .. templates),
-// then a second set of the templates some of whose trees stand dead among living ones, in the dead look (templates ..
-// sets). `material`: the name the trees' billboard shader (da_tree_lod.ps) samples the bake's foliage atlas by.
+// set in one row - a set a template -, a view's uv inset by `gutter` pixels on every side of its cell; `mips` levels (1
+// without the bake); this frame's billboard distance R (m). `material`: the name the trees' billboard shader (da_tree_lod.ps) samples the bake's foliage atlas by.
 struct DaTreeBbAtlas
 {
     pcstr albedo{}, normal{}, material{};
     u32 width{}, height{}, cell{};
-    u32 templates{}, sets{};
+    u32 templates{};
     u32 gutter{}, mips{};
     float R{};
 };
-// One view of a template's billboard: its facet's rect in the atlas (uv edges u0 v0 u1 v1, the cell's gutter round it),
-// its facet's quad in the template's model space (the stock vertex order), each corner's uv in the atlas and the facet's
-// normal (the view's direction).
+// One view of a template's billboard: its rect in the atlas (uv edges u0 v0 u1 v1, the cell's gutter round it), its quad
+// in the template's model space (the stock vertex order), each corner's uv in the atlas and the view's direction.
 struct DaTreeBbView
 {
     Fvector4 rect{};
@@ -50,32 +47,27 @@ struct DaTreeBbView
     Fvector2 uv[4]{};
     Fvector normal{};
 };
-// A cell set of a template's billboard: the template, its stock kind and species row (the vegetation tables'), the
-// world transform of the tree its facets were taken from, its eight views, whether its cells are to be baked (set at
-// load; the bake clears it) and hold a picture; the look the bake gives it - its trees' mean youth, dead (the dead look:
-// every tree of a template standing dead, or a template's second set), the Red Forest's red needles - and the mean over
-// its trees of their records' hemisphere light over their billboard facets' vertex light; the template's fit (the
-// record's scale: its model's metres to the template's).
+// A template's billboard: the template and its species row (the vegetation tables'), its eight views, whether its cells are
+// to be baked (set at load; the bake clears it) and hold a picture; the look the bake gives it - its trees' mean youth, its
+// species' dead look, the Red Forest's red needles - and the mean over its trees of their records' hemisphere light over
+// their billboards' vertex light.
 struct DaTreeBbTemplate
 {
     u32 tmpl{};
-    u64 kind{};
     u32 species{};
-    Fmatrix placement_xform{};
     DaTreeBbView view[8]{};
     bool dirty{}, filled{};
     float youth{}, hemi{1.f};
     bool dead{}, red{};
-    float fit{1.f};
 };
-// The atlas of this level's trees (false: no trees or no atlas); a cell set (false: none, e.g. past the atlas's room);
-// its dirty flag set or cleared (cleared: its cells hold its picture).
+// The atlas of this level's trees (false: no trees or no atlas); a template's billboard (false: none, e.g. past the
+// atlas's room); its dirty flag set or cleared (cleared: its cells hold its picture).
 bool da_trees_bb_atlas(DaTreeBbAtlas& out);
-bool da_trees_bb_template(u32 set, DaTreeBbTemplate& out);
-void da_trees_bb_mark(u32 set, bool dirty);
+bool da_trees_bb_template(u32 tmpl, DaTreeBbTemplate& out);
+void da_trees_bb_mark(u32 tmpl, bool dirty);
 // A cell set's model: its billboard's level - the coarsest that still has every limb
-// - drawn under the element the bake set (`leaf`: the foliage, else the wood), the instance record of row `row` through
+// - drawn under the element the bake set (`part`: 0 the wood, 1 the foliage, 2 what it bears on the day), the instance record of row `row` through
 // the item of the same row in vertex slot 9 (the bake's); the mesh's buffers in vertex slots 7 and 8. False: nothing
 // drawn (a bare look's foliage, a level without it).
-bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, bool leaf);
+bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u32 part);
 } // namespace xray::render::RENDER_NAMESPACE

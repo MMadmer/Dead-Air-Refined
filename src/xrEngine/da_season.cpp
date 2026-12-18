@@ -18,14 +18,25 @@ namespace
 {
 constexpr pcstr season_file = "dead_air_x64_seasons.ltx";
 
-// r__season, kept in user.ltx: 0 follows the computer's calendar, 1..12 show a month's 15th at noon.
+// r__season, kept in user.ltx: 0 follows the computer's calendar, 13 the game's own, 1..12 show a day of a month
+// at noon. The order is the menu's.
+constexpr u32 season_game = 13;
 u32 ps_r__season = 0;
-const xr_token season_token[] = {{"calendar", 0}, {"january", 1}, {"february", 2}, {"march", 3}, {"april", 4},
-    {"may", 5}, {"june", 6}, {"july", 7}, {"august", 8}, {"september", 9}, {"october", 10}, {"november", 11},
-    {"december", 12}, {nullptr, 0}};
+const xr_token season_token[] = {{"calendar", 0}, {"game", season_game}, {"january", 1}, {"february", 2}, {"march", 3},
+    {"april", 4}, {"may", 5}, {"june", 6}, {"july", 7}, {"august", 8}, {"september", 9}, {"october", 10},
+    {"november", 11}, {"december", 12}, {nullptr, 0}};
+// r__season_day: the day of the chosen month (a month without it shows its last one).
+constexpr int season_day_default = 15;
+int ps_r__season_day = season_day_default;
 
-pcstr choice_name(u32 choice) { return choice <= 12 ? season_token[choice].name : "?"; }
-pcstr month_name(u32 month) { return season_token[month + 1].name; }
+pcstr choice_name(u32 choice)
+{
+    for (const xr_token* t = season_token; t->name; ++t)
+        if (u32(t->id) == choice)
+            return t->name;
+    return "?";
+}
+pcstr month_name(u32 month) { return choice_name(month + 1); }
 
 double wrap_days(double day) { return day - 365.0 * std::floor(day / 365.0); }
 // A day in [0, 365): rounding can land a wrapped value on 365 itself.
@@ -355,11 +366,37 @@ float calendar_day(tm* out = nullptr)
     return cached_day;
 }
 
-// What the choice shows: the calendar's day, or the month's 15th at noon.
+// The game's own date and time of day on the 365-day year (its clock counts milliseconds from 1 January of year 1).
+// Without a level the last date seen holds, the computer's before any.
+float game_calendar_day()
+{
+    static float last = -1.f;
+    if (const u64 ms = g_pGameLevel ? g_pGameLevel->GetEnvironmentGameTime() : 0)
+    {
+        constexpr u64 day_ms = 86400000, century = 36524, four_years = 1461;
+        u64 days = ms / day_ms % (4 * century + 1);
+        const u64 centuries = std::min<u64>(days / century, 3);
+        days -= centuries * century;
+        const u64 fours = days / four_years;
+        days -= fours * four_years;
+        const u64 years = std::min<u64>(days / 365, 3);
+        days -= years * 365;
+        const bool leap = years == 3 && (fours != 24 || centuries == 3);
+        last = day_of(365.0 * (double(days) + double(ms % day_ms) / double(day_ms)) / (leap ? 366.0 : 365.0));
+    }
+    return last >= 0.f ? last : calendar_day();
+}
+
+// What the choice shows: a calendar's day, or the chosen day of the month at noon.
 float choice_day()
 {
     const u32 choice = ps_r__season;
-    return choice >= 1 && choice <= 12 ? da_season_key_day[choice - 1] : calendar_day();
+    if (choice == season_game)
+        return game_calendar_day();
+    if (choice < 1 || choice > 12)
+        return calendar_day();
+    constexpr int month_days[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    return da_season_key_day[choice - 1] + float(std::min(ps_r__season_day, month_days[choice - 1]) - 15);
 }
 
 // The day the texture folders follow: a pin's, else the choice's. A year run never moves them.
@@ -504,13 +541,13 @@ bool parse_float(pcstr text, float& value)
     return true;
 }
 
-// A day for the QA commands: a r__season token (calendar = today, a month = its 15th) or 0..365.
+// A day for the QA commands: a r__season token (a calendar = its today, a month = its 15th) or 0..365.
 bool parse_day(pcstr text, float& day)
 {
     for (const xr_token* t = season_token; t->name; ++t)
         if (!xr_stricmp(t->name, text))
         {
-            day = t->id ? da_season_key_day[t->id - 1] : calendar_day();
+            day = !t->id ? calendar_day() : u32(t->id) == season_game ? game_calendar_day() : da_season_key_day[t->id - 1];
             return true;
         }
     float value;
@@ -520,10 +557,10 @@ bool parse_day(pcstr text, float& day)
     return true;
 }
 
-void on_choice(u32 was)
+void on_choice()
 {
     std::lock_guard guard(s_lock);
-    Msg("* [season] r__season %s -> %s", choice_name(was), choice_name(ps_r__season));
+    Msg("* [season] r__season %s, day %d: day %.1f of the year", choice_name(ps_r__season), ps_r__season_day, choice_day());
     // The player chose: the folders follow at once (the reload is expected now, mostly behind a menu).
     latch_for(latch_day(), "choice");
     if (!s_year.active && s_pin < 0.f)
@@ -553,7 +590,21 @@ public:
         const u32 was = *value;
         CCC_Token::Execute(args);
         if (*value != was)
-            on_choice(was);
+            on_choice();
+    }
+};
+
+class CCC_SeasonDay final : public CCC_Integer
+{
+public:
+    CCC_SeasonDay(pcstr name) : CCC_Integer(name, &ps_r__season_day, 1, 31) {}
+
+    void Execute(pcstr args) override
+    {
+        const int was = *value;
+        CCC_Integer::Execute(args);
+        if (*value != was && ps_r__season >= 1 && ps_r__season <= 12)
+            on_choice();
     }
 };
 
@@ -664,8 +715,8 @@ public:
         std::lock_guard guard(s_lock);
         tm now{};
         const float calendar = calendar_day(&now);
-        Msg("[qa] season_state choice %s, pc %04d-%02d-%02d %02d:%02d:%02d = day %.2f, target %.2f, day %.3f, prev %.3f",
-            choice_name(ps_r__season), now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min,
+        Msg("[qa] season_state choice %s, game's date = day %.2f, pc %04d-%02d-%02d %02d:%02d:%02d = day %.2f, target %.2f, day %.3f, prev %.3f",
+            choice_name(ps_r__season), game_calendar_day(), now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min,
             now.tm_sec, calendar, choice_day(), s_day.load(std::memory_order_relaxed),
             s_day_prev.load(std::memory_order_relaxed));
         if (s_glide.active)
@@ -782,6 +833,7 @@ void da_season_register_commands()
     }
     // Here and not in the renderer: the choice outlives a renderer switch and is read on both sides.
     CMD1(CCC_Season, "r__season");
+    CMD1(CCC_SeasonDay, "r__season_day");
     CMD1(CCC_QaSeasonYear, "qa_season_year");
     CMD1(CCC_QaSeasonPin, "qa_season_pin");
     CMD1(CCC_QaSeasonState, "qa_season_state");

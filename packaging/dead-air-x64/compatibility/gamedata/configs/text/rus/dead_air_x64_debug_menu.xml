@@ -310,6 +310,9 @@
 	<string id="st_dbg_w_calendar">
 		<text>По календарю ПК</text>
 	</string>
+	<string id="st_dbg_w_game_calendar">
+		<text>По игровому календарю</text>
+	</string>
 	<string id="st_dbg_month_1">
 		<text>Январь</text>
 	</string>

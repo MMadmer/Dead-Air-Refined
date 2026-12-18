@@ -948,8 +948,9 @@ def season_keys(sid):
         a0, ap, l0, l1 = ph['autumn_start'], ph['autumn_peak'], ph['leaf_fall_start'], ph['leaf_fall_end']
         # The year turns at bud burst: last year's leaves (fallen, or the dead ones an oak keeps) give way to the
         # unfolding ones, which grow to full size over their first weeks.
-        k['leaf_out'] = [(b - 2, 1.0), (b - 1, 0.0), (u, 0.45), (f, 1.0)]
-        k['leaf_grow'] = [(b - 2, 1.0), (b - 1, 0.3), (f, 0.85), (f + 20, 1.0)]
+        # (The year turns over on a bare bush: last year's leaves are down until this year's begin.)
+        k['leaf_out'] = [(b - 3, 1.0), (b - 2, 0.0), (b - 1, 0.0), (u, 0.45), (f, 1.0)]
+        k['leaf_grow'] = [(b - 3, 1.0), (b - 2, 0.3), (f, 0.85), (f + 20, 1.0)]
         k['autumn'] = [(b - 2, 1.0), (b - 1, 0.0), (a0, 0.0), (ap, 0.65), (l1, 1.0)]
         keep = 0.12 if ex.get('marcescent') else 1.0
         k['fallen'] = [(b - 2, keep), (b - 1, 0.0), (l0, 0.0), (l1, keep)]

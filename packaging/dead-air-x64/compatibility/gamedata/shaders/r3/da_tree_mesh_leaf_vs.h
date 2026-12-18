@@ -81,14 +81,13 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		return O;
 	}
 	const float hash = shrub_u01(shrub_hash(id ^ (I.seed << 16)));
-	const float fit = tree_mesh_fit(I);
 	const float grow = shrub_leaf_grow(F, K0) * stay;
-	const float3 aw = shrub_world(I, anchor * fit);
+	const float3 aw = shrub_world(I, anchor);
 	// The leaf's scale about its middle: the tree's, the preset's, its own share.
 	const float sc = max(1.0f, thin_u) * da_tree_mesh_lod.w * thin;
 	const float2 shape = shrub_h2(lb.y);
 	const float3 mid_m = anchor + float3(shrub_h2(lb.z), f16tof32(lb.w & 0xFFFFu));
-	const float3 o = shrub_world_dir(I, (mid_m + (V.p - mid_m) * sc - anchor) * fit) * grow;
+	const float3 o = shrub_world_dir(I, mid_m + (V.p - mid_m) * sc - anchor) * grow;
 	const float h = shrub_root_height(I, aw);
 	float3 n = normalize(shrub_world_nrm(I, V.n));
 	const float3 tw = normalize(shrub_world_dir(I, V.d));
@@ -129,7 +128,7 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		// The leaf's side on the screen: its length at its scale, in the world's metres, grown as it is.
 		const float px_w = TREE_MESH_LEAF_SIDE * shape.x * sc * I.scale * grow / max(da_shrub_cam.w * view_z, 1e-5f);
 		// The crown's normal: from its middle out, a little up.
-		const float3 cw = aw - shrub_world(I, da_tree_mesh_b.xyz * fit);
+		const float3 cw = aw - shrub_world(I, da_tree_mesh_b.xyz);
 		const float3 crown = cw / max(length(cw), 1e-3f) + float3(0.0f, 0.3f, 0.0f);
 		shrub_leaf_look(O, I, sp, K0, F.rank, F.fall, F.withered, lit, hash, kind, false, n, tw * mirror, mirror, crown, to_eye, view_z,
 			px_w, layer, 0.0f, uint(leaf_flags + 0.5f));

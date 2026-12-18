@@ -308,6 +308,9 @@
 	<string id="ui_mm_season_calendar">
 		<text>По календарю ПК</text>
 	</string>
+	<string id="ui_mm_season_game">
+		<text>По игровому календарю</text>
+	</string>
 	<string id="ui_mm_season_january">
 		<text>Январь</text>
 	</string>
@@ -345,7 +348,16 @@
 		<text>Декабрь</text>
 	</string>
 	<string id="st_da_x64_weather_hint_season">
-		<text>Время года в Зоне: трава, снег, деревья и земля. «По календарю ПК» идёт за датой этого компьютера.</text>
+		<text>Время года в Зоне: трава, снег, деревья и земля. «По календарю ПК» идёт за датой этого компьютера, «По игровому календарю» - за датой в игре.</text>
+	</string>
+	<string id="ui_mm_af_season_day">
+		<text>День</text>
+	</string>
+	<string id="st_da_x64_weather_hint_season_day">
+		<text>День выбранного месяца.</text>
+	</string>
+	<string id="st_da_x64_weather_hint_season_day_calendar">
+		<text>День выбранного месяца. При времени года по календарю день берётся из него.</text>
 	</string>
 	<!-- The seasons page: the climate's weather (r__season_weather, docs/dead-air/WEATHER.md). -->
 	<string id="ui_mm_af_season_weather">

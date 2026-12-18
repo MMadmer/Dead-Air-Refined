@@ -291,9 +291,8 @@ struct Template
     Fvector centre{};    // the bounding sphere (template space)
     float radius{};
     float leaf_len{}, cluster_r{}, blob_r{}; // mean sizes, for the pixel floor
-    // Trees: the top of the wood on the collision (template space: da_trees.cpp collide) and the stock kind.
+    // Trees: the top of the wood on the collision (template space: da_trees.cpp collide).
     float climb_top{};
-    u64 kind{};
     // Trees: the template's box (template space), its trunk's radius at the root.
     Fvector lo{}, hi{};
     float trunk_r{};
@@ -623,7 +622,7 @@ void mesh_end(CBackend& cmd);
 // without its flutter) and the view's cut (r3\da_tree_mesh_cut.cs, none without it); false: a draw's is missing.
 struct MeshShaders
 {
-    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, cut;
+    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, bloom, cut;
 };
 bool create_mesh_shaders(MeshShaders& s);
 // The view's cut of the SpeedTree models runs (r__trees_cut, its shader there).

@@ -479,6 +479,7 @@ local function build_world()
 	add({ key = "psi", cat = 3, name = "st_dbg_w_psi", sec = "psi_storm_manager" })
 	add({ key = "psi_stop", cat = 3, name = "st_dbg_w_psi_stop", sec = "psi_storm_manager" })
 	add({ key = "season:calendar", cat = 4, name = "st_dbg_w_calendar", sec = "r__season calendar", season = "calendar" })
+	add({ key = "season:game", cat = 4, name = "st_dbg_w_game_calendar", sec = "r__season game", season = "game" })
 	for i, m in ipairs(months) do
 		add({ key = "season:" .. m, cat = 4, name = "st_dbg_month_" .. i, sec = "r__season " .. m, season = m })
 	end

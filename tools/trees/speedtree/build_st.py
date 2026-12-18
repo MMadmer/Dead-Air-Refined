@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 MODELER = Path(os.environ.get("SPEEDTREE_MODELER", r"C:\Program Files\SpeedTree\SpeedTree Modeler v10.2.0\win64\SpeedTree_Modeler.exe"))
 SPM = Path(os.environ.get("SPEEDTREE_SPM", r"C:\tools\speedtree-mcp\repo\local\spm.py"))
 BLANK = MODELER.parents[1] / "tree_templates" / "Games" / "Blank.spm"
@@ -74,6 +75,51 @@ def with_levels(recipe, shared):
     return recipe
 
 
+def build(recipe, work, out, project_only=False, quiet=False):
+    """The recipe's model: its project made in `work`, its .st9 in `out`; returns the model's path."""
+    name = recipe.stem
+    work.mkdir(parents=True, exist_ok=True)
+    project = work / f"{name}.spm"
+    shutil.copyfile(BLANK, project)
+    for mesh in HERE.glob("*.obj"):
+        shutil.copyfile(mesh, work / mesh.name)
+    text = json.loads(recipe.read_text(encoding="utf-8"))
+    for mesh in text.get("meshes", {}).values():
+        species = mesh["Filename"].removeprefix("leaf_").removesuffix(".obj")
+        if not (HERE / mesh["Filename"]).is_file():
+            import habits
+
+            (work / mesh["Filename"]).write_text(habits.leaf_mesh(species), encoding="utf-8")
+    shared = json.loads((HERE / "levels.json").read_text(encoding="utf-8"))
+    merged = work / f"{name}.recipe.json"
+    merged.write_text(json.dumps(with_levels(text, shared)), encoding="utf-8")
+    applied = subprocess.run([sys.executable, "-I", str(SPM), "apply", str(project), str(merged)], capture_output=True, text=True)
+    if applied.returncode:
+        raise SystemExit(f"The recipe was not applied: {(applied.stdout + applied.stderr)[-1500:]}")
+    if project_only:
+        return None
+    out = out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    model = out / f"{name}.st9"
+    model.unlink(missing_ok=True)
+    # (With several of them at work one Modeler now and then ends without a file.)
+    for _ in range(3):
+        try:
+            subprocess.run([str(MODELER), str(project.resolve()), "-export_game", str(model)], capture_output=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            raise SystemExit("The Modeler did not finish the export in 15 minutes.")
+        if model.is_file():
+            break
+    else:
+        raise SystemExit("The Modeler exported nothing.")
+    for texture in out.glob("*.png"):
+        if texture.stem.rsplit("_", 1)[-1] in ("Color", "Normal", "Extra", "Subsurface", "Opacity", "Gloss"):
+            texture.unlink(missing_ok=True)
+    if not quiet:
+        print(f"{model.name}: {model.stat().st_size / 1048576:.1f} MB")
+    return model
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("recipe", type=Path)
@@ -81,34 +127,10 @@ def main():
     parser.add_argument("--out", type=Path)
     parser.add_argument("--project-only", action="store_true")
     args = parser.parse_args()
-    name = args.recipe.stem
-    args.work.mkdir(parents=True, exist_ok=True)
-    project = args.work / f"{name}.spm"
-    shutil.copyfile(BLANK, project)
-    for mesh in HERE.glob("*.obj"):
-        shutil.copyfile(mesh, args.work / mesh.name)
-    shared = json.loads((HERE / "levels.json").read_text(encoding="utf-8"))
-    merged = args.work / f"{name}.recipe.json"
-    merged.write_text(json.dumps(with_levels(json.loads(args.recipe.read_text(encoding="utf-8")), shared)), encoding="utf-8")
-    applied = subprocess.run([sys.executable, "-I", str(SPM), "apply", str(project), str(merged)], capture_output=True, text=True)
-    if applied.returncode:
-        raise SystemExit(f"The recipe was not applied: {(applied.stdout + applied.stderr)[-1500:]}")
-    if args.project_only:
+    model = build(args.recipe, args.work, args.out or args.work, args.project_only)
+    if not model:
         return
-    out = (args.out or args.work).resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    model = out / f"{name}.st9"
-    model.unlink(missing_ok=True)
-    try:
-        subprocess.run([str(MODELER), str(project.resolve()), "-export_game", str(model)], capture_output=True, timeout=900)
-    except subprocess.TimeoutExpired:
-        raise SystemExit("The Modeler did not finish the export in 15 minutes.")
-    if not model.is_file():
-        raise SystemExit("The Modeler exported nothing.")
-    for texture in out.glob("*.png"):
-        if texture.stem.rsplit("_", 1)[-1] in ("Color", "Normal", "Extra", "Subsurface", "Opacity", "Gloss"):
-            texture.unlink()
-    print(f"{model.name}: {model.stat().st_size / 1048576:.1f} MB")
+    shared = json.loads((HERE / "levels.json").read_text(encoding="utf-8"))
     over = False
     found = levels(model)
     for index, level in enumerate(found):

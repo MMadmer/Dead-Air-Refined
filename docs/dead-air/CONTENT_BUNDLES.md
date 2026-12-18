@@ -173,8 +173,12 @@ textures/act            = 00
 textures/ui             = 01
 ```
 
-`target_mb` is an aim, not a limit: a directory is never split across shards, so one oversized
-directory produces one oversized bundle. `max_mb` is a hard ceiling the builder throws on —
+A line may name a deeper directory or a single file (`meshes/da/trees/bet_pen_st1.st9`): the longest
+assigned prefix wins. The trees' models, tens of megabytes each, are assigned one by one, a species'
+models in one bundle.
+
+`target_mb` is an aim, not a limit: a directory without lines of its own below it is never split
+across shards, so one oversized directory produces one oversized bundle. `max_mb` is a hard ceiling the builder throws on —
 GitHub refuses a release asset above 2 GiB, and the builder additionally refuses anything at
 or above 4 GiB because the mount gate compares against `_finddata_t::size`, which is 32 bits
 wide on Windows and truncates silently.

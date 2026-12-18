@@ -45,10 +45,22 @@ struct v2p_shrub_bloom
 	float4	c2			: TEXCOORD10;	// the stalks' colour (G-buffer encoding; a pod's too)
 };
 
+#ifndef SHRUB_BLOOM_OWN_SITES
+// A site of a shrub's chunks and its motion: its own axis's bend, a tree's trunk after it. The SpeedTree models' sites
+// and theirs: da_tree_mesh_bloom.vs.
+shrub_vtx	bloom_vertex	(uint vid, uint iid)	{ return shrub_vertex(vid, iid, SHRUB_K_BLOOM); }
+void	bloom_sway	(inout float3 q, inout float3 n, inout float3 t, shrub_vtx V, float h, bool prev)
+{
+	shrub_bend(q, n, t, V.slot, V.E.axis, shrub_h2(V.E.w.y).y, V.I, prev);
+	[branch] if (V.I.tree)
+		q = shrub_tree_sway(q, V.I, h, prev);
+}
+#endif
+
 v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
 	v2p_shrub_bloom O = (v2p_shrub_bloom)0;
-	const shrub_vtx V = shrub_vertex(vid, iid, SHRUB_K_BLOOM);
+	const shrub_vtx V = bloom_vertex(vid, iid);
 	const uint sp = V.I.species;
 	const float4 K1 = shrub_seas(sp, 1), K2 = shrub_seas(sp, 2);
 	const float4 P3 = shrub_prof(sp, 3), P4 = shrub_prof(sp, 4);
@@ -236,17 +248,13 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	const float3 off = axis_x * (cx * hx) + axis_y * (cy * hy);
 	float3 q = centre + off, n = nrm, t = axis_x;
 	const float h_rest = shrub_root_height(I, q);
-	shrub_bend(q, n, t, V.slot, E.axis, ss.y, I, false);
-	[branch] if (I.tree)
-		q = shrub_tree_sway(q, I, h_rest, false);
+	bloom_sway(q, n, t, V, h_rest, false);
 	float3 qp = q;
 	[branch] if (shrub_mv_deform(centre))
 	{
 		float3 np = nrm, tp = axis_x;
 		qp = centre + off;
-		shrub_bend(qp, np, tp, V.slot, E.axis, ss.y, I, true);
-		[branch] if (I.tree)
-			qp = shrub_tree_sway(qp, I, h_rest, true);
+		bloom_sway(qp, np, tp, V, h_rest, true);
 	}
 
 	O.hpos = mul(m_WVP, float4(q, 1.0f));
@@ -267,7 +275,13 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	if (what == 2.0f)
 	{
 		const float3 open = shrub_seas(sp, 15).rgb;
-		c0 = lerp(lerp(open, shrub_seas(sp, 9).rgb, 0.55f) * 0.8f, open, stage);
+#ifdef SHRUB_BLOOM_OWN_SITES
+		// (A tree's bark may be white: its closed catkins are the young twigs' brown.)
+		const float3 closed = lerp(open, shrub_seas(sp, 10).rgb, 0.8f) * 0.8f;
+#else
+		const float3 closed = lerp(open, shrub_seas(sp, 9).rgb, 0.55f) * 0.8f;
+#endif
+		c0 = lerp(closed, open, stage);
 		c1 = c0 * 0.7f;
 	}
 	else if (what == 1.0f)

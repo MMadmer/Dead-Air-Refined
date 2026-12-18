@@ -24,6 +24,7 @@ import colorsys
 import json
 import math
 import os
+import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -90,7 +91,7 @@ def species(id_, latin, h, w, a, draw, **extra):
 # masses with sky between them (SPECIES.md pin_syl).
 species('pin_syl', 'Pinus sylvestris L.', [15, 30], [0.25, 0.5],
         arch(CONIFER, env_base=0.3, leaf_spacing=0.12, leaf_per_node=2, needle_len=0.05, bloom_place='tip',
-             bloom_share=0.25, bloom_size=0.03,
+             bloom_size=0.03,
              bloom_droop=-0.6, fruit_size=0.045),
         dict(outline='narrow', gloss=0.15, translucency=0.1, flutter=0.04, fold=0.0, underside=[1.2, 0.15],
              jitter=[0.1, 0.03], bloom_shape='cone', petals=0, fruit_shape='cone', fruits=1, needle_density=1.0),
@@ -102,7 +103,7 @@ species('pin_syl', 'Pinus sylvestris L.', [15, 30], [0.25, 0.5],
 species('pic_abi', 'Picea abies (L.) H.Karst.', [18, 30], [0.3, 0.4],
         arch(CONIFER, env_base=0.42, leaf_spacing=0.12, leaf_per_node=1, leaf_angle=[55, 75], needle_len=0.02,
              bloom_place='tip',
-             bloom_share=0.15, bloom_size=0.02, bloom_droop=-0.8, fruit_size=0.13),
+             bloom_size=0.02, bloom_droop=-0.8, fruit_size=0.13),
         dict(outline='narrow', gloss=0.35, translucency=0.08, flutter=0.03, fold=0.0, underside=[1.15, 0.05],
              jitter=[0.1, 0.03], bloom_shape='cone', petals=0, fruit_shape='cone', fruits=1, needle_density=1.2),
         evergreen=True, cone=(0.06, 0.13, 1.0), inner_needles=0.08, autumn_order=(0.1, 0.6), dead=0.06,
@@ -113,8 +114,8 @@ species('pic_abi', 'Picea abies (L.) H.Karst.', [18, 30], [0.3, 0.4],
 # strands; rhombic leaves 3.5-7 cm on long petioles (they flicker); male catkins closed over the winter, open in April.
 species('bet_pen', 'Betula pendula Roth', [16, 25], [0.35, 0.55],
         arch(EXCURRENT, **spray(6, 0.022), leaf_len=cm(3.5, 7), leaf_wid=cm(2.5, 5), petiole=0.022, leaf_angle=[40, 60],
-             catkin_share=0.3, catkin_len=0.06, catkin_droop=1.0,
-             bloom_place='axil', bloom_share=0.08, bloom_size=0.02, fruit_size=0.03),
+             catkin_len=0.06, catkin_droop=1.0,
+             bloom_place='axil', bloom_size=0.02, fruit_size=0.03),
         dict(outline='ovate', gloss=0.2, translucency=0.6, flutter=0.25, fold=0.1, underside=[1.25, 0.05],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cone', fruits=1, catkin_shape='hanging'),
         catkin_winter=True, autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(0.5, 3.5),
@@ -125,7 +126,7 @@ species('bet_pen', 'Betula pendula Roth', [16, 25], [0.35, 0.55],
 species('bet_pub', 'Betula pubescens Ehrh.', [12, 20], [0.45, 0.7],
         arch(EXCURRENT, envelope='ellipsoid', **spray(6, 0.02), leaf_len=cm(3, 6), leaf_wid=cm(2.5, 4.5),
              petiole=0.015, leaf_angle=[45, 65],
-             catkin_share=0.3, catkin_len=0.05, catkin_droop=1.0, bloom_place='axil', bloom_share=0.08, bloom_size=0.02,
+             catkin_len=0.05, catkin_droop=1.0, bloom_place='axil', bloom_size=0.02,
              fruit_size=0.028),
         dict(outline='ovate', gloss=0.08, translucency=0.55, flutter=0.2, fold=0.1, underside=[1.3, 0.06],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cone', fruits=1, catkin_shape='hanging'),
@@ -137,8 +138,8 @@ species('bet_pub', 'Betula pubescens Ehrh.', [12, 20], [0.45, 0.7],
 species('pop_tre', 'Populus tremula L.', [18, 25], [0.3, 0.45],
         arch(EXCURRENT, envelope='ellipsoid', env_base=0.15, **spray(5, 0.02), leaf_len=cm(3.5, 7),
              leaf_wid=cm(3.5, 7), petiole=0.05, leaf_angle=[45, 70],
-             leaf_droop=0.15, catkin_share=0.25, catkin_len=0.07,
-             catkin_droop=1.0, bloom_place='axil', bloom_share=0.06, bloom_size=0.03, fruit_size=0.06),
+             leaf_droop=0.15, catkin_len=0.07,
+             catkin_droop=1.0, bloom_place='axil', bloom_size=0.03, fruit_size=0.06),
         dict(outline='round', gloss=0.08, translucency=0.55, flutter=0.5, fold=0.06, underside=[1.3, 0.1],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='hanging'),
         young_copper=0.45, autumn_order=(0.45, 0.4), dead=0.03, bark_zone=(0.4, 1.8),
@@ -149,8 +150,8 @@ species('pop_tre', 'Populus tremula L.', [18, 25], [0.3, 0.45],
 # their dry brown leaves all winter (marcescence).
 species('que_rob', 'Quercus robur L.', [20, 28], [0.55, 0.9],
         arch(BROADLEAF, **spray(5, 0.012), leaf_len=cm(7, 14), leaf_wid=cm(4, 8), petiole=0.005, leaf_angle=[50, 75],
-             leaf_droop=0.08, catkin_share=0.2, catkin_len=0.05,
-             catkin_droop=1.0, bloom_place='axil', bloom_share=0.06, bloom_size=0.01, bloom_droop=0.6,
+             leaf_droop=0.08, catkin_len=0.05,
+             catkin_droop=1.0, bloom_place='axil', bloom_size=0.01, bloom_droop=0.6,
              fruit_size=0.025),
         dict(outline='lobed', lobes=7, gloss=0.15, translucency=0.45, flutter=0.1, fold=0.12, underside=[1.25, 0.08],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='nut', fruits=2, catkin_shape='hanging'),
@@ -161,8 +162,8 @@ species('que_rob', 'Quercus robur L.', [20, 28], [0.55, 0.9],
 species('car_bet', 'Carpinus betulus L.', [15, 20], [0.6, 0.8],
         arch(BROADLEAF, envelope='ellipsoid', env_base=0.2, **spray(6, 0.025), leaf_phyllo=180, leaf_len=cm(5, 10),
              leaf_wid=cm(3, 5), petiole=0.01,
-             leaf_angle=[55, 75], catkin_share=0.15, catkin_len=0.04, catkin_droop=1.0, bloom_place='tip',
-             bloom_share=0.12, bloom_size=0.02,
+             leaf_angle=[55, 75], catkin_len=0.04, catkin_droop=1.0, bloom_place='tip',
+             bloom_size=0.02,
              bloom_droop=0.9, fruit_size=0.1),
         dict(outline='elliptic', gloss=0.1, translucency=0.6, flutter=0.1, fold=0.18, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='pod', fruits=8, catkin_shape='hanging'),
@@ -174,7 +175,6 @@ species('ace_pla', 'Acer platanoides L.', [15, 25], [0.6, 0.85],
         arch(EXCURRENT, envelope='ellipsoid', env_base=0.15, leaf_kind='simple', leaf_len=cm(10, 18),
              leaf_wid=cm(12, 20), petiole=0.09, leaf_per_node=2,
              leaf_phyllo=90, leaf_spacing=0.06, leaf_angle=[55, 75], leaf_droop=0.08, bloom_place='tip',
-             bloom_share=0.45,
              bloom_size=0.07, bloom_droop=-0.3, fruit_size=0.08),
         dict(outline='lobed', lobes=5, gloss=0.2, translucency=0.6, flutter=0.1, fold=0.08, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='pod', fruits=6),
@@ -186,7 +186,7 @@ species('til_cor', 'Tilia cordata Mill.', [15, 25], [0.55, 0.75],
         arch(BROADLEAF, env_base=0.2, **spray(6, 0.03), leaf_phyllo=180, leaf_len=cm(3, 8), leaf_wid=cm(3, 7),
              petiole=0.03,
              leaf_angle=[55, 75], bloom_place='axil',
-             bloom_share=0.35, bloom_size=0.06, bloom_droop=0.8, fruit_size=0.06),
+             bloom_size=0.06, bloom_droop=0.8, fruit_size=0.06),
         dict(outline='round', gloss=0.1, translucency=0.55, flutter=0.12, fold=0.08, underside=[1.5, 0.25],
              jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='nut', fruits=4),
         autumn_order=(0.45, -0.2), dead=0.01, bark_zone=(2.0, 6.0),
@@ -199,7 +199,7 @@ species('fra_exc', 'Fraxinus excelsior L.', [15, 25], [0.45, 0.65],
              leaflet_angle=70, leaf_len=cm(5, 11), leaf_wid=cm(1.5, 3),
              petiole=0.05, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.07, leaf_angle=[45, 65], leaf_droop=0.15,
              bloom_place='axil',
-             bloom_share=0.25, bloom_size=0.05, bloom_droop=0.2, fruit_size=0.12),
+             bloom_size=0.05, bloom_droop=0.2, fruit_size=0.12),
         dict(outline='lanceolate', gloss=0.3, translucency=0.55, flutter=0.15, fold=0.25, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='panicle', petals=0, fruit_shape='pod', fruits=12, leaflet_ratio=0.3),
         autumn_green=0.45, fruit_winter=True, autumn_order=(0.4, 0.0), dead=0.08, bark_zone=(2.0, 6.0),
@@ -209,7 +209,7 @@ species('fra_exc', 'Fraxinus excelsior L.', [15, 25], [0.45, 0.65],
 # crown in late April and fall in May.
 species('ulm_lae', 'Ulmus laevis Pall.', [15, 25], [0.6, 0.9],
         arch(BROADLEAF, **spray(6, 0.025), leaf_phyllo=180, leaf_len=cm(6, 12), leaf_wid=cm(3, 6), petiole=0.006,
-             leaf_angle=[55, 75], bloom_place='old_wood', bloom_share=0.3, bloom_size=0.04,
+             leaf_angle=[55, 75], bloom_place='old_wood', bloom_size=0.04,
              bloom_droop=0.9, fruit_size=0.05),
         dict(outline='elliptic', gloss=0.08, translucency=0.5, flutter=0.1, fold=0.12, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='umbel', petals=0, fruit_shape='pod', fruits=12),
@@ -219,7 +219,7 @@ species('ulm_lae', 'Ulmus laevis Pall.', [15, 25], [0.6, 0.9],
 # leaves 4-8 cm, corky twigs.
 species('ulm_min', 'Ulmus minor Mill.', [5, 15], [0.5, 0.8],
         arch(BROADLEAF, **spray(6, 0.02), leaf_phyllo=180, leaf_len=cm(4, 8), leaf_wid=cm(2, 4), petiole=0.008,
-             leaf_angle=[55, 75], bloom_place='old_wood', bloom_share=0.3, bloom_size=0.03,
+             leaf_angle=[55, 75], bloom_place='old_wood', bloom_size=0.03,
              bloom_droop=0.5, fruit_size=0.04),
         dict(outline='elliptic', gloss=0.3, translucency=0.5, flutter=0.1, fold=0.12, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='umbel', petals=0, fruit_shape='pod', fruits=10),
@@ -230,7 +230,7 @@ species('ulm_min', 'Ulmus minor Mill.', [5, 15], [0.5, 0.8],
 species('sor_auc', 'Sorbus aucuparia L.', [5, 12], [0.5, 0.7],
         arch(BROADLEAF, leaf_kind='compound', leaflets=13, rachis=0.13, leaflet_angle=72, leaf_len=cm(3, 6),
              leaf_wid=cm(1, 1.8),
-             petiole=0.03, leaf_spacing=0.04, leaf_angle=[40, 60], bloom_place='tip', bloom_share=0.3, bloom_size=0.1,
+             petiole=0.03, leaf_spacing=0.04, leaf_angle=[40, 60], bloom_place='tip', bloom_size=0.1,
              bloom_droop=-0.3, fruit_size=0.1),
         dict(outline='lanceolate', gloss=0.06, translucency=0.55, flutter=0.12, fold=0.25, underside=[1.25, 0.1],
              jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='berry', fruits=30, leaflet_ratio=0.3),
@@ -243,8 +243,8 @@ species('sor_auc', 'Sorbus aucuparia L.', [5, 12], [0.5, 0.7],
 # winter, open in March; small woody cones, green then black, on the tree all year.
 species('aln_glu', 'Alnus glutinosa (L.) Gaertn.', [18, 25], [0.4, 0.55],
         arch(EXCURRENT, **spray(5, 0.025), leaf_len=cm(4, 9), leaf_wid=cm(4, 8), petiole=0.02, leaf_angle=[50, 70],
-             catkin_share=0.3, catkin_len=0.08,
-             catkin_droop=1.0, bloom_place='axil', bloom_share=0.1, bloom_size=0.01, fruit_size=0.018),
+             catkin_len=0.08,
+             catkin_droop=1.0, bloom_place='axil', bloom_size=0.01, fruit_size=0.018),
         dict(outline='round', gloss=0.35, translucency=0.45, flutter=0.1, fold=0.06, underside=[1.2, 0.04],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cone', fruits=4, catkin_shape='hanging'),
         catkin_winter=True, fruit_all_year=True, autumn_green=0.6, autumn_order=(0.3, 0.2), dead=0.03,
@@ -255,8 +255,8 @@ species('aln_glu', 'Alnus glutinosa (L.) Gaertn.', [18, 25], [0.4, 0.55],
 species('sal_alb', 'Salix alba L.', [15, 25], [0.7, 1.0],
         arch(BROADLEAF, env_base=0.3, **spray(7, 0.015), leaf_len=cm(5, 10), leaf_wid=cm(1, 2), petiole=0.006,
              leaf_angle=[30, 50],
-             leaf_droop=0.15, catkin_share=0.2, catkin_len=0.05, catkin_droop=-0.3,
-             bloom_place='axil', bloom_share=0.05, bloom_size=0.03, fruit_size=0.04),
+             leaf_droop=0.15, catkin_len=0.05, catkin_droop=-0.3,
+             bloom_place='axil', bloom_size=0.03, fruit_size=0.04),
         dict(outline='lanceolate', gloss=0.1, translucency=0.55, flutter=0.22, fold=0.15, underside=[2.0, 0.18],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
         autumn_order=(0.45, 0.4), dead=0.05, bark_zone=(4.0, 10.0),
@@ -266,8 +266,8 @@ species('sal_alb', 'Salix alba L.', [15, 25], [0.7, 1.0],
 species('sal_fra', 'Salix x fragilis L.', [15, 22], [0.7, 1.0],
         arch(BROADLEAF, env_base=0.3, **spray(7, 0.018), leaf_len=cm(9, 15), leaf_wid=cm(1.5, 3), petiole=0.01,
              leaf_angle=[30, 50],
-             leaf_droop=0.12, catkin_share=0.2, catkin_len=0.05, catkin_droop=-0.3,
-             bloom_place='axil', bloom_share=0.05, bloom_size=0.03, fruit_size=0.04),
+             leaf_droop=0.12, catkin_len=0.05, catkin_droop=-0.3,
+             bloom_place='axil', bloom_size=0.03, fruit_size=0.04),
         dict(outline='lanceolate', gloss=0.35, translucency=0.5, flutter=0.18, fold=0.12, underside=[1.25, 0.08],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='upright'),
         autumn_order=(0.45, 0.4), dead=0.06, bark_zone=(4.0, 10.0),
@@ -278,8 +278,7 @@ species('sal_fra', 'Salix x fragilis L.', [15, 22], [0.7, 1.0],
 species('pop_nig', 'Populus nigra L. (incl. var. italica)', [20, 30], [0.2, 0.5],
         arch(EXCURRENT, envelope='column', env_base=0.3, **spray(5, 0.025), leaf_len=cm(5, 10), leaf_wid=cm(4, 8),
              petiole=0.04, leaf_angle=[45, 70],
-             leaf_droop=0.15, catkin_share=0.25, catkin_len=0.07, catkin_droop=1.0, bloom_place='axil',
-             bloom_share=0.05,
+             leaf_droop=0.15, catkin_len=0.07, catkin_droop=1.0, bloom_place='axil',
              bloom_size=0.03, fruit_size=0.05),
         dict(outline='ovate', gloss=0.3, translucency=0.5, flutter=0.35, fold=0.06, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='cotton', fruits=1, catkin_shape='hanging'),
@@ -289,8 +288,8 @@ species('pop_nig', 'Populus nigra L. (incl. var. italica)', [20, 30], [0.2, 0.5]
 # flashes white in the wind); bark whitish with black diamond lenticels above a dark fissured base.
 species('pop_alb', 'Populus alba L.', [20, 30], [0.6, 0.9],
         arch(BROADLEAF, **spray(4, 0.03), leaf_len=cm(6, 12), leaf_wid=cm(5, 10), petiole=0.04, leaf_angle=[45, 70],
-             catkin_share=0.2, catkin_len=0.07, catkin_droop=1.0,
-             bloom_place='axil', bloom_share=0.05, bloom_size=0.03, fruit_size=0.05),
+             catkin_len=0.07, catkin_droop=1.0,
+             bloom_place='axil', bloom_size=0.03, fruit_size=0.05),
         # (the felt under the leaf sends most of the light back: translucency under an aspen's 0.55; its white is a
         # close leaf's - the undersides a crown shows from below lie in its shade, at 2.6 every white poplar read
         # beige-white against the sky)
@@ -305,7 +304,7 @@ species('pop_alb', 'Populus alba L.', [20, 30], [0.6, 0.9],
 species('pop_can', 'Populus x canadensis Moench', [25, 35], [0.5, 0.8],
         arch(BROADLEAF, envelope='vase', env_base=0.35, **spray(4, 0.03), leaf_len=cm(7, 10), leaf_wid=cm(6, 9),
              petiole=0.05, leaf_angle=[45, 70],
-             leaf_droop=0.12, catkin_share=0.25, catkin_len=0.08,
+             leaf_droop=0.12, catkin_len=0.08,
              catkin_droop=1.0),
         dict(outline='ovate', gloss=0.3, translucency=0.5, flutter=0.35, fold=0.05, underside=[1.15, 0.03],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='none', fruits=1, catkin_shape='hanging'),
@@ -320,7 +319,7 @@ species('rob_pse', 'Robinia pseudoacacia L.', [10, 20], [0.5, 0.8],
         arch(BROADLEAF, leaf_kind='compound', leaflets=15, rachis=0.18, leaflet_angle=75, leaf_len=cm(2.5, 5),
              leaf_wid=cm(1.5, 2.5),
              petiole=0.03, leaf_spacing=0.05, leaf_angle=[40, 65], leaf_droop=0.15, bloom_place='axil',
-             bloom_share=0.4, bloom_size=0.15,
+             bloom_size=0.15,
              bloom_droop=1.0, fruit_size=0.08),
         dict(outline='elliptic', gloss=0.06, translucency=0.55, flutter=0.15, fold=0.25, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='raceme', petals=5, fruit_shape='pod', fruits=3, leaflet_ratio=0.6),
@@ -333,7 +332,7 @@ species('ace_neg', 'Acer negundo L.', [9, 17], [0.7, 1.1],
         arch(BROADLEAF, env_base=0.3, leaf_kind='compound', leaflets=5, rachis=0.08, leaflet_angle=60,
              leaf_len=cm(5, 10), leaf_wid=cm(3, 5),
              petiole=0.06, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.07, leaf_angle=[45, 65],
-             bloom_place='axil', bloom_share=0.35, bloom_size=0.1, bloom_droop=1.0,
+             bloom_place='axil', bloom_size=0.1, bloom_droop=1.0,
              fruit_size=0.1),
         dict(outline='ovate', gloss=0.06, translucency=0.55, flutter=0.12, fold=0.25, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='raceme', petals=0, fruit_shape='pod', fruits=10, leaflet_ratio=0.55),
@@ -346,7 +345,6 @@ species('ace_pse', 'Acer pseudoplatanus L.', [20, 30], [0.6, 0.85],
         arch(EXCURRENT, envelope='ellipsoid', env_base=0.15, leaf_kind='simple', leaf_len=cm(10, 16),
              leaf_wid=cm(10, 18), petiole=0.1, leaf_per_node=2,
              leaf_phyllo=90, leaf_spacing=0.07, leaf_angle=[55, 75], leaf_droop=0.08, bloom_place='tip',
-             bloom_share=0.35,
              bloom_size=0.1, bloom_droop=0.8, fruit_size=0.07),
         dict(outline='lobed', lobes=5, gloss=0.12, translucency=0.5, flutter=0.1, fold=0.08, underside=[1.4, 0.2],
              jitter=[0.15, 0.06], bloom_shape='raceme', petals=5, fruit_shape='pod', fruits=8),
@@ -359,7 +357,7 @@ species('aes_hip', 'Aesculus hippocastanum L.', [20, 25], [0.6, 0.85],
         arch(BROADLEAF, leaf_kind='compound', leaflets=7, rachis=0.01, leaflet_angle=85, leaf_len=cm(10, 22),
              leaf_wid=cm(4, 8),
              petiole=0.12, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.08, leaf_angle=[50, 70], bloom_place='tip',
-             bloom_share=0.5, bloom_size=0.22, bloom_droop=-1.0,
+             bloom_size=0.22, bloom_droop=-1.0,
              fruit_size=0.05),
         dict(outline='ovate', gloss=0.1, translucency=0.5, flutter=0.08, fold=0.2, underside=[1.2, 0.04],
              jitter=[0.15, 0.06], bloom_shape='panicle', petals=5, fruit_shape='capsule', fruits=2, leaflet_ratio=0.4),
@@ -369,8 +367,8 @@ species('aes_hip', 'Aesculus hippocastanum L.', [20, 25], [0.6, 0.85],
 # bristle-tipped lobes, red to brown in October; acorns ripening in the second year; smooth grey bark for long.
 species('que_rub', 'Quercus rubra L.', [20, 25], [0.7, 0.9],
         arch(BROADLEAF, leaf_kind='simple', leaf_len=cm(12, 22), leaf_wid=cm(8, 14), petiole=0.03, leaf_spacing=0.03,
-             leaf_angle=[50, 75], catkin_share=0.2,
-             catkin_len=0.06, catkin_droop=1.0, bloom_place='axil', bloom_share=0.05, bloom_size=0.01,
+             leaf_angle=[50, 75],
+             catkin_len=0.06, catkin_droop=1.0, bloom_place='axil', bloom_size=0.01,
              fruit_size=0.022),
         dict(outline='lobed', lobes=7, gloss=0.2, translucency=0.5, flutter=0.1, fold=0.1, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='nut', fruits=1, catkin_shape='hanging'),
@@ -382,7 +380,7 @@ species('fra_pen', 'Fraxinus pennsylvanica Marshall', [15, 20], [0.5, 0.75],
         arch(BROADLEAF, leaf_kind='compound', leaflets=7, rachis=0.13, leaflet_angle=65, leaf_len=cm(5, 10),
              leaf_wid=cm(2, 4),
              petiole=0.05, leaf_per_node=2, leaf_phyllo=90, leaf_spacing=0.07, leaf_angle=[45, 65], leaf_droop=0.12,
-             bloom_place='axil', bloom_share=0.2, bloom_size=0.04,
+             bloom_place='axil', bloom_size=0.04,
              bloom_droop=0.2, fruit_size=0.1),
         dict(outline='lanceolate', gloss=0.2, translucency=0.55, flutter=0.15, fold=0.25, underside=[1.2, 0.05],
              jitter=[0.15, 0.06], bloom_shape='panicle', petals=0, fruit_shape='pod', fruits=10, leaflet_ratio=0.4),
@@ -394,7 +392,7 @@ species('fra_pen', 'Fraxinus pennsylvanica Marshall', [15, 20], [0.5, 0.75],
 # limbs on the abandoned trees; ovate leaves 4-9 cm, downy below; white-pink blossom in early May, apples from August.
 species('mal_dom', 'Malus domestica Borkh.', [5, 10], [0.9, 1.3],
         arch(BROADLEAF, env_base=0.2, **spray(5, 0.015), leaf_len=cm(4, 9), leaf_wid=cm(3, 5), petiole=0.02,
-             leaf_angle=[45, 65], bloom_place='old_wood', bloom_share=0.45, bloom_size=0.06,
+             leaf_angle=[45, 65], bloom_place='old_wood', bloom_size=0.06,
              bloom_droop=0.1, fruit_size=0.06),
         dict(outline='ovate', gloss=0.1, translucency=0.45, flutter=0.08, fold=0.1, underside=[1.35, 0.1],
              jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='pome', fruits=1),
@@ -405,7 +403,7 @@ species('mal_dom', 'Malus domestica Borkh.', [5, 10], [0.9, 1.3],
 # hard pears in September; dark grey bark cracked into small square blocks.
 species('pyr_com', 'Pyrus communis L. (incl. P. pyraster)', [10, 20], [0.45, 0.65],
         arch(BROADLEAF, **spray(5, 0.015), leaf_len=cm(3, 7), leaf_wid=cm(2.5, 5), petiole=0.03, leaf_angle=[45, 65],
-             bloom_place='old_wood', bloom_share=0.45, bloom_size=0.06,
+             bloom_place='old_wood', bloom_size=0.06,
              fruit_size=0.04),
         dict(outline='round', gloss=0.4, translucency=0.4, flutter=0.15, fold=0.08, underside=[1.15, 0.03],
              jitter=[0.15, 0.06], bloom_shape='corymb', petals=5, fruit_shape='pome', fruits=2),
@@ -417,7 +415,7 @@ species('pyr_com', 'Pyrus communis L. (incl. P. pyraster)', [10, 20], [0.45, 0.6
 # look; the height range runs to the old village cherries' 20 m.)
 species('t_pru_cer', 'Prunus cerasus L.', [3, 20], [0.85, 1.15],
         arch(BROADLEAF, **spray(4, 0.025), leaf_len=cm(4, 7), leaf_wid=cm(2.5, 4), petiole=0.012, leaf_angle=[45, 65],
-             bloom_place='old_wood', bloom_share=0.35,
+             bloom_place='old_wood',
              bloom_size=0.03, bloom_droop=0.3, fruit_size=0.02),
         dict(outline='elliptic', gloss=0.35, translucency=0.45, flutter=0.1, fold=0.12, underside=[1.2, 0.03],
              jitter=[0.15, 0.06], bloom_shape='umbel', petals=5, fruit_shape='drupe', fruits=2),
@@ -427,10 +425,10 @@ species('t_pru_cer', 'Prunus cerasus L.', [3, 20], [0.85, 1.15],
 # oblong-elliptic leaves; white blossom in late April, blue-purple or yellow plums in August and September.
 species('pru_dom', 'Prunus domestica L.', [4, 12], [0.7, 1.0],
         arch(BROADLEAF, **spray(5, 0.015), leaf_len=cm(4, 10), leaf_wid=cm(2.5, 5), petiole=0.015, leaf_angle=[45, 65],
-             bloom_place='old_wood', bloom_share=0.4,
-             bloom_size=0.022, fruit_size=0.035),
+             bloom_place='old_wood',
+             bloom_size=0.04, fruit_size=0.035),
         dict(outline='elliptic', gloss=0.08, translucency=0.45, flutter=0.08, fold=0.12, underside=[1.25, 0.05],
-             jitter=[0.15, 0.06], bloom_shape='single', petals=5, fruit_shape='drupe', fruits=1),
+             jitter=[0.15, 0.06], bloom_shape='umbel', petals=5, fruit_shape='drupe', fruits=1),
         autumn_order=(0.4, -0.1), dead=0.08, bark_zone=(1.0, 3.0), bark=[0.45, 0.2, 0.3],
         lichen=0.35)
 # Walnut: a broad, rounded, open crown on thick spreading limbs, stout twigs, few of them; pinnate leaves of 5-9 large
@@ -439,8 +437,8 @@ species('pru_dom', 'Prunus domestica L.', [4, 12], [0.7, 1.0],
 species('jug_reg', 'Juglans regia L.', [15, 25], [0.8, 1.1],
         arch(BROADLEAF, leaf_kind='compound', leaflets=7, rachis=0.2, leaflet_angle=70, leaf_len=cm(6, 15),
              leaf_wid=cm(3, 7),
-             petiole=0.07, leaf_spacing=0.06, leaf_angle=[45, 65], leaf_droop=0.12, catkin_share=0.2, catkin_len=0.1,
-             catkin_droop=1.0, bloom_place='tip', bloom_share=0.15,
+             petiole=0.07, leaf_spacing=0.06, leaf_angle=[45, 65], leaf_droop=0.12, catkin_len=0.1,
+             catkin_droop=1.0, bloom_place='tip',
              bloom_size=0.01, fruit_size=0.045),
         dict(outline='elliptic', gloss=0.08, translucency=0.5, flutter=0.1, fold=0.25, underside=[1.15, 0.03],
              jitter=[0.15, 0.06], bloom_shape='none', fruit_shape='nut', fruits=2, catkin_shape='hanging',
@@ -520,6 +518,36 @@ def align_to_botany():
             s['draw']['leaflet_ratio'] = bd['leaflet_ratio']
         BOTANY[sid] = diff
 
+
+# ======================================================================================================
+# What a tree bears: its flowering sites as a share of its model's leaves (a tree of full size wears some 50 000, the
+# fruit trees 14 000 - 22 000; da_trees.cpp build_meshes), its catkins' likewise, the share of the sites that set fruit,
+# and how far one tree's crop falls short of the best one's (crop_spread: 0.95 where the sexes stand on different trees
+# - the poplars, the willows, the box elder, the green ash - and the males bear none). bloom_from: the share of the
+# crown's height under which none stand. The counts behind them, a full-sized tree of the Polesie in a fair year: Scots
+# pine 500 - 900 cones, Norway spruce 200 - 400 in its upper third, birch 2000 - 4000 catkins, alder 2500 cones and as
+# many catkins, oak 500 - 1000 acorns, horse chestnut 500 - 800 candles and a conker group on two in five, rowan 300 -
+# 600 corymbs, robinia 1500 - 2500 racemes, apple 4000 - 6000 flower clusters and 300 - 450 apples, pear 400 - 500
+# pears, cherry 2000 - 3000 cherries, plum 400 - 600 plums, walnut 300 - 500 nuts.
+# ======================================================================================================
+BEARING = {
+    # species: flowering sites, catkins, the crop, its spread, bloom_from
+    'pin_syl': (0.1, 0, 0.3, 0.5, 0.15), 'pic_abi': (0.018, 0, 1.0, 0.7, 0.62),
+    'bet_pen': (0.03, 0.06, 1.0, 0.5, 0), 'bet_pub': (0.03, 0.06, 1.0, 0.5, 0),
+    'pop_tre': (0.05, 0.07, 1.0, 0.95, 0.2), 'que_rob': (0.015, 0.05, 0.9, 0.8, 0.1),
+    'car_bet': (0.03, 0.04, 0.8, 0.6, 0.1), 'ace_pla': (0.08, 0, 0.35, 0.6, 0),
+    'til_cor': (0.09, 0, 0.5, 0.5, 0), 'fra_exc': (0.04, 0, 0.55, 0.9, 0),
+    'ulm_lae': (0.1, 0, 0.9, 0.5, 0), 'ulm_min': (0.12, 0, 0.9, 0.5, 0), 'sor_auc': (0.05, 0, 0.85, 0.6, 0),
+    'aln_glu': (0.05, 0.05, 1.0, 0.4, 0.1), 'sal_alb': (0.05, 0.07, 1.0, 0.95, 0), 'sal_fra': (0.05, 0.07, 1.0, 0.95, 0),
+    'pop_nig': (0.05, 0.07, 1.0, 0.95, 0.15), 'pop_alb': (0.04, 0.07, 1.0, 0.95, 0.15), 'pop_can': (0, 0.07, 0, 0, 0.15),
+    'rob_pse': (0.045, 0, 0.5, 0.6, 0), 'ace_neg': (0.05, 0, 0.75, 0.95, 0), 'ace_pse': (0.05, 0, 0.45, 0.6, 0),
+    'aes_hip': (0.022, 0, 0.4, 0.5, 0), 'que_rub': (0.012, 0.05, 0.9, 0.8, 0.1), 'fra_pen': (0.04, 0, 0.55, 0.95, 0),
+    'mal_dom': (0.25, 0, 0.07, 0.8, 0), 'pyr_com': (0.11, 0, 0.1, 0.8, 0), 't_pru_cer': (0.35, 0, 0.25, 0.7, 0),
+    'pru_dom': (0.3, 0, 0.09, 0.8, 0), 'jug_reg': (0.009, 0.04, 1.0, 0.7, 0.1),
+}
+# The fruit that stays on the tree past the rule of season_keys: the share of the crop left on a day. The wild apples
+# of the empty villages hang, yellow and red, long after their leaves are down.
+FRUIT_HOLD = {'mal_dom': [(285, 1.0), (305, 0.6), (330, 0.25), (350, 0.0)], 'pyr_com': [(275, 1.0), (292, 0.35), (305, 0.0)]}
 
 # ======================================================================================================
 # Phenology (day of year) for the Kyiv Polesie, SPECIES.md section 4: the reserve's nature calendars [L19, L22],
@@ -1233,8 +1261,10 @@ def season_keys(sid):
     else:
         b, u, f = ph['bud_burst'], ph['leaf_unfold'], ph['leaf_full']
         a0, ap, l0, l1 = ph['autumn_start'], ph['autumn_peak'], ph['leaf_fall_start'], ph['leaf_fall_end']
-        k['leaf_out'] = [(b - 2, 1.0), (b - 1, 0.0), (u, 0.45), (f, 1.0)]
-        k['leaf_grow'] = [(b - 2, 1.0), (b - 1, 0.3), (f, 0.85), (f + 20, 1.0)]
+        # (The year turns over on a bare crown: the leaves go in while all of last year's are down, and only then do the
+        # fall and its colour go back - together they would show half a crown of last autumn for a day.)
+        k['leaf_out'] = [(b - 3, 1.0), (b - 2, 0.0), (b - 1, 0.0), (u, 0.45), (f, 1.0)]
+        k['leaf_grow'] = [(b - 3, 1.0), (b - 2, 0.3), (f, 0.85), (f + 20, 1.0)]
         k['autumn'] = [(b - 2, 1.0), (b - 1, 0.0), (a0, 0.0), (ap, 0.65), (l1, 1.0)]
         k['fallen'] = [(b - 2, 1.0), (b - 1, 0.0), (l0, 0.0), (l1, 1.0)]
     fs, fe = ph.get('flower_start'), ph.get('flower_end')
@@ -1301,6 +1331,9 @@ def season_keys(sid):
     k['autumn_spread'] = [(1, 0.2 if ex.get('evergreen') else 0.5)]
     # (A tree's fruit groups keep every fruit they set: shrub_fruit_keep.)
     k['fruit_keep'] = [(1, 1.0)]
+    if sid in FRUIT_HOLD:
+        k['fruit'] = [x for x in k['fruit'] if x[1] > 0 and x[0] < FRUIT_HOLD[sid][0][0]] + [k['fruit'][0]] + FRUIT_HOLD[sid]
+    k['fruit'] = [(d, v * BEARING[SP[sid].get('base', sid)][2]) for d, v in k['fruit']]
     return k
 
 
@@ -1361,82 +1394,86 @@ LEVEL_COMMUNITY = {
 WET = ('floodplain', 'alder_swamp')
 BOG = ('alder_swamp',)
 
-# The trees of each level as they stand on its real place in the Zone (the research of 11.12.2026: the forest
-# inventories of the exclusion zone - Scots pine about 60 % of its stands, birch up to 25 %, black alder up to 10 % -,
-# the street trees of Pripyat and Chornobyl and photographs of every place; shares in per cent). The archetypes: A a
-# pine plantation, B the overgrown villages and their fields, C Pripyat's streets, D a small town, E the floodplain,
-# F an alder swamp, G the oak, hornbeam and lime forests, H the station's industrial ground.
-_A = {'pin_syl': 62, 'bet_pen': 18, 'pop_tre': 6, 'que_rob': 4, 'aln_glu': 4, 'bet_pub': 3, 'sor_auc': 2, 'pic_abi': 1}
-_B = {'bet_pen': 30, 'pin_syl': 18, 'pop_tre': 12, 'mal_dom': 8, 'aln_glu': 6, 'ace_neg': 6, 'rob_pse': 5, 'que_rob': 4,
-      'fra_exc': 3, 'pop_nig': 3, 'sal_fra': 2, 'til_cor': 1, 'ulm_lae': 1, 'pyr_com': 1}
-_C = {'ace_pla': 22, 'pop_nig': 14, 'rob_pse': 12, 'pin_syl': 12, 'ace_neg': 8, 'bet_pen': 8, 'til_cor': 6, 'aes_hip': 4,
-      'pop_tre': 4, 'fra_pen': 3, 'que_rob': 3, 'pop_can': 2, 'sor_auc': 2}
-_D = {'ace_neg': 14, 'ace_pla': 14, 'bet_pen': 10, 'pop_nig': 10, 'rob_pse': 10, 'mal_dom': 8, 'fra_pen': 8, 'pin_syl': 8,
-      'til_cor': 6, 'aes_hip': 4, 'ulm_lae': 3, 'pop_alb': 3, 'jug_reg': 2}
-_E = {'aln_glu': 24, 'sal_alb': 22, 'pop_nig': 14, 'sal_fra': 10, 'pop_alb': 8, 'bet_pub': 6, 'pop_tre': 4, 'que_rob': 4,
-      'ulm_lae': 4, 'fra_exc': 4}
-_F = {'aln_glu': 55, 'bet_pub': 15, 'bet_pen': 12, 'sal_fra': 5, 'pop_tre': 5, 'pin_syl': 5, 'fra_exc': 3}
-_G = {'pin_syl': 30, 'que_rob': 18, 'bet_pen': 14, 'car_bet': 8, 'pop_tre': 8, 'til_cor': 6, 'ace_pla': 5, 'fra_exc': 4,
-      'aln_glu': 3, 'ulm_lae': 2, 'sor_auc': 2}
-_H = {'pin_syl': 30, 'pop_nig': 14, 'bet_pen': 14, 'ace_neg': 8, 'rob_pse': 8, 'pop_can': 6, 'ace_pla': 6, 'til_cor': 4,
-      'sal_alb': 4, 'fra_pen': 3, 'ulm_min': 3}
-
-
-def _mix(*parts, drop=()):
-    out = {}
-    for w, part in parts:
-        for s, v in part.items():
-            if s not in drop:
-                out[s] = out.get(s, 0) + w * v
-    return {s: round(v, 1) for s, v in out.items() if v > 0}
-
-
-ZONES = {
-    # Zalissia and the villages south of the Zone: birch and aspen over the fields, pine stands, apple and box elder
-    'zone_village': _B,
-    # the vehicle cemetery at Rassokha: the village's birch with more robinia on the dumps, fewer pines
-    'zone_garbage': _mix((1, _B), (1, {'pin_syl': -8, 'bet_pen': 8, 'rob_pse': 5})),
-    # the agricultural complex: the oak and hornbeam forest with the farms' apple and pear
-    'zone_agroprom': _mix((1, _G), (1, {'mal_dom': 6, 'pyr_com': 2})),
-    # the oak, hornbeam and pine forests of the valleys south and west
-    'zone_oak_hornbeam': _G,
-    # the factories north of the Zone's centre: pine and birch around the plant, box elder and robinia on its ground
-    'zone_rostok': _mix((1, _H), (1, {'pin_syl': 15, 'pop_can': -6, 'bet_pen': 10, 'pop_tre': 8, 'ace_neg': 9})),
-    # the army's ground in the northern pine forests
-    'zone_military': {'pin_syl': 55, 'bet_pen': 22, 'pop_tre': 7, 'que_rob': 5, 'aln_glu': 4, 'rob_pse': 3, 'ace_neg': 2,
-                      'pop_nig': 2},
-    # the lake's alder swamp in a pine forest
-    'zone_yantar': {'aln_glu': 30, 'pin_syl': 20, 'bet_pub': 20, 'bet_pen': 14, 'sal_fra': 6, 'pop_tre': 5, 'que_rob': 3,
-                    'fra_exc': 2},
-    # Pripyat's streets and yards (the dead city, the hospital's quarter)
-    'zone_pripyat': _C,
-    # the Duga radar's pine forest
-    'zone_radar': {'pin_syl': 68, 'bet_pen': 16, 'pop_tre': 5, 'que_rob': 4, 'aln_glu': 3, 'bet_pub': 2, 'pic_abi': 2},
-    # a small town (Limansk: Chornobyl's streets)
-    'zone_town': _D,
-    # the station's industrial ground
-    'zone_npp': _H,
-    # the pine plantations by the generators
-    'zone_pine': _A,
-    # the marshes: an alder swamp
-    'zone_marsh': _F,
-    # Yanov and Jupiter: the station's ground by the floodplain (the smallest shares left out: 16 species at most)
-    'zone_jupiter': _mix((0.5, _H), (0.5, _E), drop=('fra_pen', 'ulm_min', 'ulm_lae')),
-    # the Pripyat's backwater at Zaton: the floodplain with more pine and box elder
-    'zone_zaton': _mix((1, _E), (1, {'sal_alb': -4, 'pin_syl': 8, 'ace_neg': 4})),
+# The trees of each level as they stand on its real place in the Zone, every level a community of its own (shares in per
+# cent, at most 16 species): the forest inventories of the exclusion zone (Scots pine about 60 % of its stands, birch up
+# to 25 %, black alder up to 10 %, oak 7 %), the street trees of Pripyat and Chornobyl, the floras of the Pripyat and
+# Uzh floodplains and the photographs of every place (the research of 11.12.2026).
+LEVELS = {
+    # Cordon: the Zone's southern edge by Dytiatky and Cherevach - birch and aspen over the villages' fields, pine stands,
+    # the gardens' apple, pear and plum, box elder in the yards, crack willow by the ponds
+    'l01_escape': {'bet_pen': 20, 'pin_syl': 16, 'mal_dom': 10, 'pop_tre': 9, 'que_rob': 8, 'ace_neg': 7, 'rob_pse': 5,
+                   'sal_fra': 5, 'pyr_com': 5, 'pru_dom': 4, 'pop_nig': 4, 'til_cor': 3, 'aln_glu': 2, 'jug_reg': 2},
+    # the Great Swamps: the Pripyat's alder carr with downy birch and willows, ash and elm on its islands
+    'k00_marsh': {'aln_glu': 36, 'bet_pub': 18, 'sal_fra': 12, 'sal_alb': 10, 'bet_pen': 6, 'pop_tre': 5, 'fra_exc': 4,
+                  'ulm_lae': 3, 'pop_nig': 3, 'que_rob': 2, 'pin_syl': 1},
+    # the Garbage: pioneers on the dumps - birch, robinia, aspen, box elder, black poplar, dwarf elm
+    'l02_garbage': {'bet_pen': 27, 'rob_pse': 16, 'pop_tre': 14, 'ace_neg': 11, 'pop_nig': 8, 'ulm_min': 7, 'pin_syl': 7,
+                    'sal_fra': 5, 'mal_dom': 3, 'que_rob': 2},
+    # Agroprom: the institute's planted park - lime, chestnut, spruce, maple - in an oak and hornbeam wood, farm orchards
+    'l03_agroprom': {'que_rob': 15, 'til_cor': 12, 'car_bet': 10, 'pin_syl': 9, 'bet_pen': 9, 'ace_pla': 9, 'pic_abi': 8,
+                     'aes_hip': 6, 'mal_dom': 6, 'fra_exc': 5, 'aln_glu': 4, 'pyr_com': 3, 'sal_fra': 2, 'que_rub': 2},
+    # the Dark Valley: the Zone's broadleaf forest - hornbeam, oak, lime, maple, elm, alder in its wet bottom
+    'l04_darkvalley': {'car_bet': 19, 'que_rob': 17, 'pin_syl': 13, 'bet_pen': 11, 'til_cor': 9, 'ace_pla': 8, 'ulm_lae': 6,
+                       'fra_exc': 6, 'aln_glu': 5, 'pop_tre': 4, 'sor_auc': 2},
+    # the Darkscape: a road through an older oak forest with pines, ash and field trees
+    'k01_darkscape': {'que_rob': 22, 'pin_syl': 17, 'car_bet': 13, 'bet_pen': 11, 'fra_exc': 8, 'til_cor': 7, 'pop_tre': 6,
+                      'ace_pla': 5, 'ulm_lae': 4, 'sor_auc': 4, 'pyr_com': 3},
+    # the vehicle cemetery (Rassokha): pine plantations and birch fields round the rows, robinia and box elder on the spoil
+    'k02_trucks_cemetery': {'pin_syl': 36, 'bet_pen': 25, 'pop_tre': 10, 'rob_pse': 8, 'ace_neg': 5, 'que_rob': 4,
+                            'sor_auc': 4, 'pyr_com': 3, 'bet_pub': 3, 'sal_fra': 2},
+    # the Bar: the works' planted ground - Canadian poplar rows, box elder, robinia, dwarf elm, green ash hedgerows
+    'l05_bar': {'pop_can': 17, 'ace_neg': 14, 'rob_pse': 12, 'bet_pen': 12, 'ulm_min': 10, 'pop_nig': 9, 'fra_pen': 7,
+                'til_cor': 6, 'pop_tre': 5, 'aes_hip': 4, 'ace_pla': 4},
+    # the Wild Territory: rail yards grown over - birch, aspen, robinia, willow in the flooded pits
+    'l06_rostok': {'bet_pen': 22, 'pop_tre': 15, 'rob_pse': 13, 'ace_neg': 12, 'pop_can': 10, 'pin_syl': 8, 'ulm_min': 7,
+                   'sal_fra': 6, 'pop_nig': 4, 'que_rob': 3},
+    # the Army Warehouses: a garrison among the northern pine forests, spruce and lime planted, a village with its gardens
+    'new_military': {'pin_syl': 38, 'bet_pen': 17, 'pic_abi': 9, 'que_rob': 7, 'pop_tre': 6, 'pop_nig': 5, 'til_cor': 4,
+                     'mal_dom': 4, 'sor_auc': 3, 'jug_reg': 2, 'ace_neg': 3, 't_pru_cer': 2},
+    # Yantar: the drying lake - alder and downy birch swamp, willows, a pine forest on the sand round it
+    'l08_yantar': {'aln_glu': 24, 'pin_syl': 17, 'bet_pub': 15, 'sal_fra': 11, 'bet_pen': 10, 'pop_tre': 8, 'sal_alb': 6,
+                   'que_rob': 4, 'ulm_lae': 3, 'sor_auc': 2},
+    # the Dead City: a small town's streets gone wild - maple, lime, chestnut, Lombardy poplar, walnut in the yards
+    'l09_deadcity': {'ace_pla': 17, 'til_cor': 13, 'aes_hip': 12, 'pop_nig': 11, 'bet_pen': 10, 'ace_neg': 9, 'rob_pse': 8,
+                     'pin_syl': 5, 'fra_pen': 5, 'ulm_min': 4, 'sor_auc': 3, 'jug_reg': 3},
+    # Limansk: an old town's streets and gardens - lime and chestnut rows, silver poplar, walnut, apple, cherry
+    'l10_limansk': {'til_cor': 15, 'aes_hip': 13, 'ace_pla': 11, 'pop_alb': 9, 'mal_dom': 8, 'ace_neg': 8, 'jug_reg': 7,
+                    'bet_pen': 7, 'rob_pse': 6, 'fra_pen': 4, 'pyr_com': 4, 't_pru_cer': 4, 'ulm_lae': 4},
+    # the Radar: the Duga's pine forest - spruce and rowan under it, birch and aspen at the clearings, planted red oak
+    'l10_radar': {'pin_syl': 48, 'bet_pen': 17, 'pic_abi': 9, 'pop_tre': 8, 'que_rob': 5, 'sor_auc': 5, 'bet_pub': 4,
+                  'aln_glu': 2, 'que_rub': 2},
+    # the hospital: its old park - chestnut, lime, sycamore maple, spruce, weeping birch
+    'l11_hospital': {'aes_hip': 15, 'til_cor': 14, 'ace_pse': 12, 'bet_pen': 12, 'pic_abi': 10, 'ace_pla': 9, 'pin_syl': 9,
+                     'rob_pse': 6, 'pop_nig': 5, 'fra_pen': 4, 'ace_neg': 4},
+    # Pripyat's centre: the maples and poplars of its avenues, chestnut, lime, rowan, birch through the asphalt
+    'l11_pripyat': {'ace_pla': 20, 'pop_nig': 13, 'bet_pen': 12, 'til_cor': 10, 'aes_hip': 9, 'rob_pse': 9, 'pop_tre': 8,
+                    'ace_neg': 6, 'sor_auc': 5, 'pin_syl': 4, 'pop_can': 3, 'que_rub': 1},
+    # Pripyat's outskirts: the pine forest coming in, poplar rows, the kindergartens' apple and rowan, silver poplar
+    'pripyat': {'ace_pla': 17, 'bet_pen': 15, 'pin_syl': 13, 'pop_nig': 10, 'rob_pse': 9, 'pop_tre': 9, 'til_cor': 8,
+                'ace_neg': 6, 'sor_auc': 4, 'pop_alb': 3, 'mal_dom': 3, 'aes_hip': 2, 'que_rob': 1},
+    # the station: Lombardy and Canadian poplar rows, willows along the cooling channel, pine and birch beyond the fence
+    'l12_stancia': {'pop_nig': 20, 'pop_can': 14, 'bet_pen': 14, 'pin_syl': 13, 'ace_neg': 10, 'sal_alb': 9, 'rob_pse': 7,
+                    'til_cor': 6, 'ace_pla': 5, 'fra_pen': 2},
+    # the station's north side: the scrub of the cooling pond's drained bed - birch, willow, aspen, alder, poplar
+    'l12_stancia_2': {'bet_pen': 20, 'pop_nig': 14, 'sal_alb': 12, 'pin_syl': 12, 'pop_tre': 11, 'sal_fra': 9, 'aln_glu': 8,
+                      'ace_neg': 8, 'rob_pse': 6},
+    # the generators: a deep pine plantation with spruce, birch in its gaps, oak and rowan coming up
+    'l13_generators': {'pin_syl': 42, 'bet_pen': 19, 'pop_tre': 10, 'pic_abi': 7, 'que_rob': 6, 'sor_auc': 5, 'bet_pub': 4,
+                       'aln_glu': 4, 'sal_fra': 3},
+    # Yanov and Jupiter: the station's and the plant's poplars, robinia and box elder, birch and pine from the forest,
+    # alder and willow in the low ground
+    'jupiter': {'bet_pen': 17, 'pin_syl': 15, 'pop_can': 9, 'rob_pse': 9, 'pop_nig': 8, 'pop_tre': 8, 'ace_neg': 8,
+                'aln_glu': 7, 'que_rob': 6, 'ulm_min': 4, 'sal_alb': 3, 'til_cor': 3, 'mal_dom': 3},
+    # Zaton: the Pripyat's backwater - white willow, alder, black and silver poplar, oak and elm on the levees
+    'zaton': {'sal_alb': 18, 'aln_glu': 16, 'pop_nig': 11, 'sal_fra': 10, 'pop_alb': 10, 'que_rob': 9, 'bet_pen': 8,
+              'ulm_lae': 5, 'pin_syl': 5, 'pop_tre': 4, 'fra_exc': 3, 'bet_pub': 1},
 }
-# The Red Forest's regrowth among its killed pines (its community's own shares).
-COMMUNITIES['red_forest'] = {'pin_syl': 45, 'bet_pen': 35, 'pop_tre': 8, 'aln_glu': 4, 'bet_pub': 3, 'sal_fra': 3,
-                             'que_rob': 2}
-# [tree_levels]: the community a level's habitat trees take (the engine draws them from it there).
-LEVEL_ZONE = {
-    'l01_escape': 'zone_village', 'k02_trucks_cemetery': 'zone_village', 'l02_garbage': 'zone_garbage',
-    'l03_agroprom': 'zone_agroprom', 'l04_darkvalley': 'zone_oak_hornbeam', 'k01_darkscape': 'zone_oak_hornbeam',
-    'l05_bar': 'zone_rostok', 'l06_rostok': 'zone_rostok', 'l07_military': 'zone_military',
-    'new_military': 'zone_military', 'l08_yantar': 'zone_yantar', 'l09_deadcity': 'zone_pripyat',
-    'l11_pripyat': 'zone_pripyat', 'pripyat': 'zone_pripyat', 'l11_hospital': 'zone_pripyat', 'l10_radar': 'zone_radar',
-    'l10_red_forest': 'red_forest', 'l10_limansk': 'zone_town', 'l12_stancia': 'zone_npp', 'l12_stancia_2': 'zone_npp',
-    'l13_generators': 'zone_pine', 'k00_marsh': 'zone_marsh', 'jupiter': 'zone_jupiter', 'zaton': 'zone_zaton'}
+# The Red Forest: the pines replanted after 1986 and the birch, aspen and willow that came in by themselves.
+COMMUNITIES['red_forest'] = {'pin_syl': 42, 'bet_pen': 28, 'pop_tre': 10, 'bet_pub': 5, 'aln_glu': 4, 'sal_fra': 4,
+                             'sor_auc': 4, 'que_rob': 3}
+# [tree_levels]: the community a level's trees take. A part of another level's ground takes that level's.
+LEVEL_COMM = dict({lv: lv for lv in LEVELS}, l10_red_forest='red_forest', l07_military='new_military',
+                  jupiter_underground='jupiter', l03u_agr_underground='l03_agroprom')
 
 # ======================================================================================================
 # The kinds: species or community, flags
@@ -1465,49 +1502,7 @@ def share_in(k, communities):
     return sum(n for lv, n in k['levels'].items() if LEVEL_COMMUNITY.get(lv) in communities) / tot
 
 
-# A generic broadleaf kind's species by its trunk: a living one whose stock trunk is thick for its height - 0.6 m and
-# more at breast height in the game and over 0.045 of its height (the stock giants stand 1.2-3.3 m thick; a birch's
-# trunk rarely passes a fortieth of its height) - takes its community's thick-trunked species (the oaks, the poplars,
-# the willows, the alder) at their shares: the one of them alone where it holds four fifths, else <community>_thick.
-THICK = ('que_rob', 'que_rub', 'pop_tre', 'pop_nig', 'pop_alb', 'pop_can', 'sal_alb', 'sal_fra', 'aln_glu')
-THICK_DBH, THICK_RATIO = 0.6, 0.045
 TRUNKS = _json(os.path.join(DATA, 'tree_trunks.json')).get('kinds', {})
-
-
-def trunk_of(k):
-    """The kind's stock trunk in the game's scale: its diameter 1.3 m above the root and its height (None without a
-    stock trunk; tools/trees/data/tree_trunks.json)."""
-    t = TRUNKS.get(k['key'])
-    if not t:
-        return None
-    sc = k.get('scale_p50') or 1.0
-    return t['dbh'] * sc, t['height'] * sc
-
-
-def is_thick(k):
-    """Whether a living broadleaf kind's stock trunk is thick for its height."""
-    if k['dead'] or k['conifer']:
-        return False
-    t = trunk_of(k)
-    return bool(t) and t[0] >= THICK_DBH and t[0] >= THICK_RATIO * t[1]
-
-
-def thick_pick(k, comm, why):
-    """A living generic broadleaf kind's pick: its community, or the community's thick-trunked species for a thick
-    trunk."""
-    if not is_thick(k):
-        return None, comm, why
-    t = trunk_of(k)
-    thick = {s: v for s, v in COMMUNITIES.get(comm, {}).items() if s in THICK}
-    if not thick:
-        return None, comm, why
-    why += '; a thick trunk (%.1f m at breast height, %.3f of its height)' % (t[0], t[0] / max(t[1], 0.1))
-    best = max(sorted(thick), key=lambda s: thick[s])
-    if thick[best] >= 0.8 * sum(thick.values()):
-        return best, None, why + ': ' + best
-    name = comm + '_thick'
-    COMMUNITIES.setdefault(name, dict(thick))
-    return None, name, why + ': ' + name
 
 
 def species_of_kind(k):
@@ -1519,7 +1514,7 @@ def species_of_kind(k):
     slender = (m.get('span') or 0) / max(m.get('height') or 1.0, 0.1)
     top = k['top']['p50'] or m.get('height') or 10.0
     if k['red'] and not k['conifer'] and hint in (None, 'deciduous (generic cards)', 'unknown (generic bark)'):
-        return thick_pick(k, 'red_forest', 'generic cards of the Red Forest')
+        return None, 'red_forest', 'generic cards of the Red Forest'
     if hint in HINT_SPECIES:
         return HINT_SPECIES[hint], None, 'cards: %s' % hint
     if hint == 'birch':
@@ -1536,16 +1531,18 @@ def species_of_kind(k):
         if hab in WET:
             return 'pop_alb', None, 'cards: poplar, tall on wet ground'
         return 'pop_can', None, 'cards: poplar, tall rows'
-    return thick_pick(k, hab, 'generic: %s' % hab)
+    return None, hab, 'generic: %s' % hab
 
 
 def is_habitat(k):
-    """Whether a living kind takes its level's own community where [tree_levels] names one: a generic broadleaf, a
+    """Whether a kind takes its level's own community where [tree_levels] names one: a generic broadleaf, a
     spruce (the Zone's conifers are its pines: a spruce card stands for its stand) and a poplar but the Lombardy
     column - the rest (pine, birch, oak, alder, willow, cherry, walnut cards) are the trees their cards show, where
-    that species has models."""
-    if k['dead'] or k['red'] or k.get('burnt') or k['key'] in BURNT or k['key'] in DEAD:
+    that species has models. A dead kind without a species of its own is the level's too (its species' dead look)."""
+    if k['red'] or k.get('burnt') or k['key'] in BURNT:
         return False
+    if k['key'] in DEAD:
+        return DEAD[k['key']][0] is None
     hints = k['species_hint'] or []
     hint = max(k['card_area'], key=k['card_area'].get) if k['card_area'] else (hints[0] if hints else None)
     if hint == 'spruce':
@@ -1582,11 +1579,9 @@ def kind_value(k):
     # The stock's sapling models are young trees whatever their height (the engine's youth 1).
     if 'sapling' in (k.get('flags') or []):
         flags.append('sapling')
-    if not dead and is_habitat(k):
+    if is_habitat(k):
         flags.append('habitat')
         why += '; its level\'s community where [tree_levels] names one'
-        if is_thick(k):
-            flags.append('thick')
     pick = 'species=%s' % sp if sp else 'community=%s' % comm
     m = k['model']
     h = float(m['height'])
@@ -1737,7 +1732,7 @@ def pick_of(k):
         why += '; the Red Forest\'s dead pines'
     if sp and not modelled(sp):
         hab = habitat(k)
-        sp, comm, why = thick_pick(k, hab, why + '; %s has no models: generic, %s' % (sp, hab))
+        sp, comm, why = None, hab, why + '; %s has no models: generic, %s' % (sp, hab)
     return sp, comm, why, dead
 
 
@@ -1764,6 +1759,11 @@ def dead_variants():
             dc[s + '_dead'] = src[s]
             reach.setdefault(s, []).append(k)
         DEAD[key] = (None, comm + '_dead')
+    # (A level's dead trees are its own community's: every species of one has its dead look.)
+    for shares in list(LEVELS.values()) + [COMMUNITIES['red_forest']]:
+        for s in shares:
+            if modelled(s):
+                reach.setdefault(s, [])
     names = bark_names()
     bm = TEX_STATS.get('bark_mean', {})
     for base, ks in sorted(reach.items()):
@@ -1814,7 +1814,8 @@ def kind_lines():
 # ======================================================================================================
 # (The leaf keys the drawing profile reads: da_veg.cpp parse_species.)
 LEAF_ORDER = ['leaf_kind', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle', 'leaf_droop', 'leaflets', 'leaflet_angle',
-              'bloom_size', 'fruit_size']
+              'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'bloom_from', 'fruit_size', 'catkin_share',
+              'catkin_len', 'catkin_droop']
 DRAW_ORDER = ['leaf_outline', 'leaflet_ratio', 'translucency', 'gloss', 'flutter', 'fold', 'underside', 'jitter',
               'bloom_shape', 'petals', 'fruit_shape', 'fruits', 'catkin_shape', 'bark', 'needle_density', 'evergreen',
               'lobes', 'autumn_mix']
@@ -1822,14 +1823,16 @@ SEASON_ORDER = ['leaf_out', 'leaf_grow', 'autumn', 'fallen', 'bloom', 'bloom_sta
                 'catkin_grow', 'autumn_spread', 'fruit_keep']
 COLOUR_ORDER = ['c_young', 'c_summer', 'c_autumn_a', 'c_autumn_b', 'c_dead', 'c_under', 'c_bark', 'c_twig', 'c_petal',
                 'c_centre', 'c_fruit_unripe', 'c_fruit_ripe', 'c_catkin']
-# The policy: placements scaled under min_scale stay stock; at most kinds_per_level_species species templates of one
-# kind on one level (a community's draw). A tree's youth y: 1 for a YOUNG kind and a sapling kind, else by its
+# The policy: placements scaled under min_scale stay stock. On the wet ground - the grass communities of wet_ground under
+# a tree's root - the species of wet_species take wet_pull times their share. A tree's youth y: 1 for a YOUNG kind and a sapling kind, else by its
 # height between young_h0 (a sapling up to it, m) and young_h1 (grown from it); a young tree's spring leads the old
 # trees' by up to young_lead days (AAA_TREES.md 7: sub-canopy juveniles about 8 days ahead), its marcescence is its
 # species' share scaled by its youth, and it bears 1 - y of its flowers, fruit and cones (the engine's); red_community:
 # the community of the Red Forest's pines (a red kind draws from it; the engine knows no name of its own).
-POLICY = [('min_scale', 0.05), ('kinds_per_level_species', 3), ('young_h0', 4), ('young_h1', 10),
-          ('young_lead', 8), ('red_community', 'red_forest')]
+POLICY = [('min_scale', 0.05), ('young_h0', 4), ('young_h1', 10),
+          ('young_lead', 8), ('red_community', 'red_forest'),
+          ('wet_ground', 'wet_meadow, sedge_marsh, reed_bed, wet_margin, cattail_bed'),
+          ('wet_species', 'aln_glu, sal_alb, sal_fra, bet_pub, pop_nig, pop_alb, fra_exc'), ('wet_pull', 5)]
 
 
 def fmt(v):
@@ -1862,11 +1865,10 @@ def species_section(n, sid):
         a['leaf_kind'] = 'simple'
         for k in ('leaflets', 'rachis', 'leaflet_angle', 'spray_len'):
             a.pop(k, None)
-    # A living stock tree stays alive: the levels' own dead models carry the Zone's standing dead wood (a random share
-    # turned a landmark tree the player knows into a grey snag). The species' research share stays in its entry.
-    lines.append('dead = 0')
     lines.append('spread_days = 5')
     lines.append('; the leaves, flowers and fruits (da_shrub_gen.h)')
+    a['bloom_share'], a['catkin_share'], _, spread, a['bloom_from'] = BEARING[base]
+    lines.append('crop_spread = %s' % fmt(spread))
     for k in LEAF_ORDER:
         if k in a:
             lines.append('%s = %s' % (k, fmt(a[k])))
@@ -1998,17 +2000,18 @@ def main():
     assert len(ids) <= TREE_SPECIES_MAX, len(ids)
     kinds, fams, decisions = kind_lines()
     # (The levels' communities after the kinds' own: the DirectX renderers, frozen, read the first 24 alone.)
-    for name, shares in ZONES.items():
+    for name, shares in LEVELS.items():
         COMMUNITIES[name] = modelled_shares(shares)
-        thick = {s: v for s, v in COMMUNITIES[name].items() if s in THICK}
-        if thick:
-            COMMUNITIES[name + '_thick'] = thick
+    # (A habitat whose every kind draws from its level's community has no tree of its own.)
+    drawn = set(re.findall(r'community=(\w+)', '\n'.join(kinds))) | set(LEVEL_COMM.values()) | {dict(POLICY)['red_community']}
+    for name in [n for n in COMMUNITIES if n not in drawn]:
+        del COMMUNITIES[name]
     for name, shares in COMMUNITIES.items():
         assert len(shares) <= COMMUNITY_SPECIES_MAX, name
         for s in shares:
             assert s in ids, (name, s)
     assert len(COMMUNITIES) <= COMMUNITIES_MAX, len(COMMUNITIES)
-    for lv, name in LEVEL_ZONE.items():
+    for lv, name in LEVEL_COMM.items():
         assert name in COMMUNITIES, (lv, name)
     out = ['; Dead Air: Refined - the level trees (docs/dead-air/TREES.md, TREE_DATA.md).',
            '; Written by tools/trees/make_trees.py from the ChEZ tree research of 08.10.2026 and the census of the stock',
@@ -2019,7 +2022,7 @@ def main():
         sp = ['%s:%g' % (k, v) for k, v in sorted(shares.items(), key=lambda kv: -kv[1]) if v > 0]
         out += ['[tree_community_%d]' % n, 'name = %s' % name, 'species = %s' % ', '.join(sp), '']
     out += ['[tree_policy]'] + ['%s = %s' % (k, fmt(v)) for k, v in POLICY] + ['']
-    out += ['[tree_levels]'] + ['%s = %s' % kv for kv in sorted(LEVEL_ZONE.items())] + ['']
+    out += ['[tree_levels]'] + ['%s = %s' % kv for kv in sorted(LEVEL_COMM.items())] + ['']
     out += ['[tree_kinds]'] + kinds + ['', '[tree_trunks]'] + trunk_lines() + ['', '[tree_families]'] + fams + ['']
     text = '\r\n'.join(out)
     os.makedirs(os.path.dirname(OUT_LTX), exist_ok=True)
@@ -2064,15 +2067,13 @@ def doc_tables(ids, decisions):
         lv = ', '.join(sorted(k for k, v in LEVEL_COMMUNITY.items() if v == name))
         if lv:
             lv = 'the generic trees of ' + lv
-        habitat = ', '.join(sorted(k for k, v in LEVEL_ZONE.items() if v == name))
+        habitat = ', '.join(sorted(k for k, v in LEVEL_COMM.items() if v == name))
         if habitat:
-            lv = 'the habitat trees of ' + habitat
+            lv = 'the trees of ' + habitat
         if name.endswith('_brn'):
             lv = 'the burnt trees with foliage whose habitat is %s' % name[:-4]
         if name.endswith('_dead'):
             lv = 'the dead trees of %s' % name[:-5]
-        if name.endswith('_thick'):
-            lv = 'the generic trees of %s with a thick trunk' % name[:-6]
         L.append('| %s | %s | %s |' % (name, ', '.join('%s %g' % (k, v) for k, v in sorted(shares.items(), key=lambda kv: -kv[1])),
                                        lv or '-'))
     if BURNT_NOTES:
@@ -2191,15 +2192,17 @@ def write_docs(ids, decisions, kinds, fams):
          'and more) or `sal_fra`, poplar `pop_nig` (a column: span under 0.4 of the height), `pop_tre` (models under '
          '12 m: the aspen groves), `pop_alb` (tall, on wet ground) or `pop_can` (tall rows). The generic broadleaf '
          'cards and the bare dead trees take `community=` of the levels most of their placements stand in '
-         '(LEVEL_COMMUNITY); the engine draws each placement\'s species from it (the conifer flag picks conifers, '
-         'the rest broadleaves, at most `kinds_per_level_species` templates of a kind on a level).',
+         '(LEVEL_COMMUNITY); the engine draws each placement\'s species from it (a `conifer` kind draws '
+         'conifers four times as often).',
          '- A kind flagged `habitat` (a generic broadleaf card, a spruce card, a poplar card that is no column, a '
          'living card without the species of its own or with a species without models) takes, on a level `[tree_levels]` names, that level\'s own '
-         'community instead (ZONES: the species of the real Exclusion Zone place behind the level, by share; '
-         '`thick` kinds the community\'s `_thick` list, the shade-tolerant ones of a dense stand): the engine draws '
-         'up to `kinds_per_level_species` species for the kind by share, without repeats, among those whose models '
-         'reach the kind\'s height. Elsewhere it keeps `species=` or `community=`. The Red Forest\'s red and dead '
-         'kinds are never `habitat`. `cb=` and `w=` are the kind\'s crown base and crown width (m, the stock '
+         'community instead (LEVELS: the species of the real Exclusion Zone place behind the level, by share): every '
+         'tree draws its own, near two in five their spot\'s of thirty metres, so a species stands in groups; on wet ground '
+         '(`[tree_policy]` `wet_ground`: the grass communities) the species of `wet_species` take `wet_pull` times their '
+         'share. A dead kind without a species of its own is flagged too and wears the drawn species\' `_dead` look. A '
+         'living kind with a species of its own keeps it on two trees of three where the level grows it, else it takes the '
+         'level\'s. Elsewhere a kind keeps `species=` or `community=`. The Red Forest\'s red kinds are never `habitat`. '
+         '`cb=` and `w=` are the kind\'s crown base and crown width (m, the stock '
          'model\'s card extent): the SpeedTree model nearest that form is chosen.',
          '- Flags: `dead` - no live foliage, the twigs bare and grey, the dead barks (a dead pine grey, '
          'without needles); `red` - the Red Forest\'s stock: its tall red-carded pines (12 m and more) stand `dead, '
@@ -2227,7 +2230,7 @@ def write_docs(ids, decisions, kinds, fams):
          '(`tools/shrubs/textures/tree_leaf_botany.py`: the sizes the layers are drawn at, their squares fitted to '
          'them); the barks are photographed tiles graded to their species\' photographs (no `bark_tint` or '
          '`bark_contrast`: the engine\'s 1), `bark_scale` the tile scale of the layer on the most wood.', '',
-         '`[tree_kinds]` carries no flags but `dead`, `red`, `conifer`, `sapling`, `habitat` and `thick`, and no keys '
+         '`[tree_kinds]` carries no flags but `dead`, `red`, `conifer`, `sapling` and `habitat`, and no keys '
          'but `species`, `community`, `h`, `cb` and `w`.', '',
          '## Inputs a re-run picks up', '',
          '- `tools/shrubs/textures/out/tree_layers.json` (the tree layers in the shrubs\' arrays): `species` - per '

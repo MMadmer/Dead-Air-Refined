@@ -7,6 +7,9 @@ This folder holds what such a tree is made from.
 | File | Holds |
 |---|---|
 | `recipes/<model>.json` | the tree: the whole SpeedTree project as text, in the form of the local SpeedTree tools' `spm.py` |
+| `habits.py` | what a tree of each species is (`SPECIES`) and the trees it is modelled as (`SIZES`), and the fit that turns them into recipes |
+| `view_st9.py` | models drawn side by side in leaf and bare, over the species' photographs |
+| `st9_mesh.py` | a `.st9` as arrays and its measures: height, crown, wood, leaves, how full the crown is |
 | `levels.json` | every species' levels of detail: how the Modeler thins the wood from level to level, and the triangles a level may hold |
 | `leaf_flat.obj` | the leaf mesh: one blade over the texture square, two triangles (the fold along the midrib is the species' `fold`, shaded by the game) |
 | `models.json` | per species its models; the species named here are the species the game has (`make_trees.py` reads it) |
@@ -24,6 +27,12 @@ This folder holds what such a tree is made from.
 The Modeler (10.2, a licence) and the local SpeedTree tools are needed (`SPEEDTREE_MODELER`, `SPEEDTREE_SPM` name them
 elsewhere). The project is made anew from the Modeler's blank tree on every build, so the recipe is the whole tree; the
 work folder keeps the project for a look in the Modeler. A recipe's texture paths are relative to the work folder.
+
+Every species but the oak is made by its habit: `habits.py` writes the recipes, builds and measures them and keeps the
+ones that fit, about a minute and a half a model with eight at a time:
+
+    python habits.py <work> --only mal_dom --jobs 8
+    python view_st9.py <work>/out <work>/tex <sheet.jpg> mal_dom_st1 mal_dom_st2 --photos <assets>/work/trees/photos
 
 ## The levels of a model
 
@@ -50,11 +59,17 @@ work folder keeps the project for a look in the Modeler. A recipe's texture path
   their area over the crown's own: half the leaves at 1.4 times the length hide as much. The largest model of a
   species holds 50 000 leaves at most; a smaller model fewer, by its crown's area.
 - **Bones stay on** for every branch level (`Physics:Bones`): the engine works the sway of a limb out from them.
-- **No straight limbs**: every branch level has noise and a jink, and no dead stubs stand out of the trunk.
+- **No straight limbs and no elbows**: a limb turns over its whole length. Limbs and a spreading tree's boughs have
+  five to ten segments, no jink and no optimization of their length (`flowing` in `habits.py`): with few segments, or
+  with the Modeler taking out the nodes of a nearly straight stretch, the same noise makes two straight sticks and a
+  corner. No dead stubs stand out of the trunk.
 - Lengths are feet; the file says the unit and the engine converts.
 
 ## A species from nothing
 
+0. **The photographs.** A pack of the species in every season (`<assets>/work/trees/photos/<species>`): how it parts,
+   where its crown starts, how broad it is for its height, how its twigs hang. They go into `SPECIES` (the habit) and
+   `SIZES` (the heights it is modelled at) of `habits.py`; the rest is what the script does with them.
 1. **The habit first.** A broadleaf that parts into limbs (oak, lime, maple, ash, willow): a short bole - 0.4 of the
    tree's height at most - then limbs in whorls of three round the trunk (`Generation:Interval:Count` 3 with a
    `Spiral`), and every order of branches nearly as long as the one it grows on (limbs 0.8 of the trunk, boughs 0.75
@@ -72,8 +87,9 @@ work folder keeps the project for a look in the Modeler. A recipe's texture path
 4. **Measure.** `build_st.py` ends with 0; `st9_info.py` says how full the crown is - the share of its body the
    foliage hides and the share that is a hole, from the side and from the ground, at every level the game draws.
    The Modeler's own game oaks measure 76 % hidden with 17 % holes (the hero oak, 25 076 triangles of wood and
-   59 502 of foliage) and 68 % with 25 % (the desktop oak, 12 675 and 14 667); a model of the game is as full as the
-   first or fuller: 70 % hidden or more, a quarter in holes at most. Look at it in the Modeler from two sides: the
+   59 502 of foliage) and 68 % with 25 % (the desktop oak, 12 675 and 14 667); a model of the game is as full as its
+   species is (`full` in `habits.py`): nine tenths hidden of a horse chestnut, 80 % of a lime or an oak, two thirds of a
+   birch or a pine, 60 % of a robinia. Look at it in the Modeler from two sides: the
    crown stands over its trunk, nothing hangs to the ground.
 5. **Into the game.** The models into the assets' `source/gamedata/meshes/da/trees`, `python tools/trees/make_trees.py`
    for the species' `st_models`, then `tools\qa\Run-TreeModelQa.ps1 -Species <id>` on the QA rig: the cost against

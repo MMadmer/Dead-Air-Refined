@@ -14,6 +14,8 @@
 #include "game_cl_base.h"
 #include "entity_alive.h"
 #include "ai_space.h"
+#include "alife_simulator.h"
+#include "alife_time_manager.h"
 #include "ai_debug.h"
 #include "ShootingObject.h"
 #include "GametaskManager.h"
@@ -1011,9 +1013,10 @@ ALife::_TIME_ID CLevel::GetGameTime() { return (game->GetGameTime()); }
 
 ALife::_TIME_ID CLevel::GetEnvironmentGameTime() const
 {
-    if (!game)
-        return 0;
-    return (game->GetEnvironmentGameTime());
+    if (game)
+        return game->GetEnvironmentGameTime();
+    // (While the level loads the client's game is not there yet: the simulation's clock is.)
+    return ai().get_alife() && ai().alife().initialized() ? ai().alife().time_manager().game_time() : 0;
 }
 
 u8 CLevel::GetDayTime()

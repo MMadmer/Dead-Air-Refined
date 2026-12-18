@@ -3,8 +3,7 @@
 //
 // The trees' SpeedTree models (docs/dead-air/TREES.md, "SpeedTree models"): a model's mesh drawn instanced, a level of
 // detail a draw, each tree a record of the frame's instances (da_shrub_inst) through the draw's items. The vertices
-// are the model's (da_trees.cpp pack_vertex), in its own metres: the tree's fit to its stock kind is the record's scale
-// over its transform's. Included after da_shrub_wood_vs.h or da_shrub_leaf_vs.h, whose pixel shaders draw them.
+// are the model's (da_trees.cpp pack_vertex), in its own metres, the record's transform the model's into the world. Included after da_shrub_wood_vs.h or da_shrub_leaf_vs.h, whose pixel shaders draw them.
 
 #ifndef DA_TREE_MESH_VS_H
 #define DA_TREE_MESH_VS_H
@@ -57,12 +56,6 @@ uint2	tree_mesh_item	(uint iid)
 float	tree_mesh_morph	(uint w)	{ return float(w & 0xFFu) / 255.0f; }
 float	tree_mesh_z		(uint w)	{ return float((w >> 8) & 0xFFFu) / 4095.0f; }
 float	tree_mesh_fade	(uint w)	{ return float(w >> 20) / 4095.0f; }
-
-// The model's metres to the template's: the record's scale over the transform's.
-float	tree_mesh_fit	(shrub_inst I)
-{
-	return I.scale / max(pow(abs(determinant((float3x3)I.xf)), 1.0f / 3.0f), 1e-5f);
-}
 
 // A limb's sway (the bones' measures, da_st9.h): across its horizontal axis with the trunk's push and on its own
 // oscillator, and a smaller nod, by its weight and its length - longer limbs swing further and slower. word: the limb

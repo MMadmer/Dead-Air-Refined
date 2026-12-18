@@ -212,7 +212,7 @@ float get_rain_exposure() { return g_pGamePersistent->Environment().GetRainExpos
 float get_season_k() { return g_pGamePersistent->Environment().GetSeason(); }
 void set_season_k(float value) { g_pGamePersistent->Environment().SetSeason(value); }
 // The time of year the world shows (r__season, docs/dead-air/SEASONS.md): the day of a 365-day year,
-// 0 = 1 January 00:00, continuous; and the choice, 0 = the computer's calendar, 1..12 = a month.
+// 0 = 1 January 00:00, continuous; and the choice, 0 = the computer's calendar, 1..12 = a month, 13 = the game's.
 float season_day() { return da_season_day(); }
 u32 season_choice() { return da_season_choice(); }
 // The climate (docs/dead-air/WEATHER.md): whether it drives the weather (r__season_weather), the sky it wants now

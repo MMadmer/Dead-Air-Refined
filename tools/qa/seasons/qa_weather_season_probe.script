@@ -40,7 +40,7 @@ local steps = {
 	end,
 	function()
 		-- July picked, then Cancel: nothing may change
-		dlg.list_season:SetCurrentID(7)
+		dlg.list_season:SetCurrentID(8)
 		dlg:OnBtnCancel()
 		check("cancel keeps r__season " .. tostring(original), season() == original)
 		return 1500
@@ -52,11 +52,11 @@ local steps = {
 		dlg:OnBtnSeasonOptions()
 		printf("[qa] season list shows '%s' (row %s) after cancel", dlg.list_season:GetText(),
 			tostring(dlg.list_season:GetCurrentIdx()))
-		check("list back on the choice", dlg.list_season:GetCurrentIdx() ~= 7 or original == "july")
+		check("list back on the choice", dlg.list_season:GetCurrentIdx() ~= 8 or original == "july")
 		return 1500
 	end,
 	function()
-		dlg.list_season:SetCurrentID(1)
+		dlg.list_season:SetCurrentID(2)
 		dlg:OnBtnAccept()
 		return 1500
 	end,

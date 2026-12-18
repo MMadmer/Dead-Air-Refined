@@ -3,20 +3,20 @@
 Every placed stock tree of a kind the data names a standing tree (class `TREE`) or an oversize bush grown as a young
 tree (class `YOUNG`) is drawn as a SpeedTree model of a real ChEZ species: the tree modelled in the SpeedTree Modeler,
 its own game export (`meshes/da/trees/<model>.st9`) read by the engine as it is, with no converter between the
-Modeler and the game. The tree stands on its stock placement's exact transform - the rotation, the uneven scale, the
-lean and the root -, lowered until the whole rim of its foot is 8 cm under the ground (1.5 m at most: on a slope the
-stock root's height left the downhill side of a wider trunk in the air), the species' model nearest the stock tree in height and crown form, scaled to it. Its wood is
+Modeler and the game. The tree stands on its stock tree's root and lean, lowered until the whole rim of its foot is
+8 cm under the ground (1.5 m at most: on a slope the stock root's height left the downhill side of a wider trunk in the
+air), turned and sized by its place: the species is the level's, the model the one nearest the stock tree in height and
+crown form, the heading any, one tree in two mirrored, its height and breadth its own. Its wood is
 the file's levels of detail, morphing from one to the next; its foliage is the file's finest level, thinned by the
 engine tree by tree and continuously, by the length of a leaf on the render, so that at every distance a drawn leaf
 is a real leaf of the tree on its own place. Its bark and leaves are the species' photographed layers and follow the
-species' year day by day; it sways on its stock root's oscillator and its limbs on the model's bones; it collides by
+species' year day by day, with its flowers, fruit and catkins in their days; it sways on its stock root's oscillator and its limbs on the model's bones; it collides by
 its own wood. Far out a tree is its own billboard, its eight views drawn by the engine from its mesh for the day (no
 billboard atlas ships).
 
-A species exists in the game only when it has SpeedTree models. Today that is the pedunculate oak (`que_rob`, five
-models) with its variants `que_rob_dead`, `que_rob_brn` and `que_rob_char`: every community of the data is made of
-them, so every replaced tree is an oak, by the generated data itself. A kind whose species has no model that reads
-stays stock.
+A species exists in the game only when it has SpeedTree models: thirty species of the Zone's forests, floodplains,
+orchards and streets, 89 models, each species with its dead look (`<species>_dead`) and the burnt ones of the stock's
+burnt trees (`_brn`, `_char`). A kind whose species has no model that reads stays stock.
 
 The Vulkan renderer (R6) draws these trees. The DirectX 11 (R4) and DirectX 12 (R5) renderers are frozen and cannot
 read `.st9`: under them the level's stock trees are drawn.
@@ -61,16 +61,16 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
   lying on the ground stays stock, and so does a placement whose scale (the cube root of its transform's determinant)
   is under `min_scale`. The level log counts them (`* [trees] N FLODs of tree parts, K stock trees of the data: P
   placements, S kept stock by class, L lying, T too small`).
-- **The model**: one template per kind and species - of the species' SpeedTree models the one nearest the kind's
-  stock tree: its height (`h=`, by the logarithm of the ratio), the share of its height its crown starts at (`cb=`,
-  weighed 0.6) and its crown's span over its height (`w=`, by the logarithm of the ratio, weighed 0.3); of models
-  within 0.08 of the nearest, the template's own pick by the kind's hash (`pick_model`). A model's measures are its
-  own: its height, its lowest leaf's height and its foliage's wider horizontal span. The template's height is the
-  stock model's, lowered where the template's tallest placement would stand over the species' tallest model (its
-  height and a sixth more; each placement keeps its own scale), and held within 0.6 .. 1.4 of the model's
-  (`kFitScale`): the model is scaled to it (the template's fit).
-- **Placement**: the stock FLOD's first part's transform as it is; the tree's scale is the cube root of its
-  determinant times the template's fit. The model's trunk rises from the stock tree's root.
+- **The model**: a template is a species' model. A tree wears of its species' models the one nearest its stock tree:
+  its height (by the logarithm of the ratio), the share of its height the crown starts at (`cb=`, weighed 0.6) and the
+  crown's span over its height (`w=`, by the logarithm of the ratio, weighed 0.3); of the models within 0.22 of the
+  nearest its own pick by its place's hash (`pick_model`), so trees of one stock model are trees of several. A model's
+  measures are its own: its height, its lowest leaf's height and its foliage's wider horizontal span.
+- **Placement**: no two trees of a model look alike. Each stands on its stock tree's root and along its trunk's axis,
+  turned about it any way, one in two mirrored, 0.84 .. 1.1 of the stock tree's height (`kOwnHeight`) but no taller
+  than its species grows (its tallest model and a sixth more), and its crown 0.92 .. 1.1 as wide as that height asks
+  (`kOwnWidth`), all by its place's hash - the same tree in every game. The height is held within 0.6 .. 1.4 of the
+  model's (`kFitScale`).
 - **Out of every pass at no cost per frame.** While the trees stand (`r__trees 1`) a replaced tree's FLOD leaves its
   parent hierarchy whole at level load: the views, the cascades, the lights, the rain map and the LOD billboards never
   meet it. Its parts stay loaded: they are the placements, the trees' wind roots (each tree sways on its stock root's
@@ -87,17 +87,27 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
 
 ## Species, communities, youth
 
-A placement's species is its kind's own (`species=`), else one of its community's by share - the kind's
-`community=`, the Red Forest's (`red_community`, default `red_forest`) for a red kind, the grass community under the
-root (`[tree_grass_community]`), the class's (`[tree_class_community]`) -, a `conifer` kind among the community's
-conifers and any other among its broadleaves, of those first whose models reach the stock tree's height (from 0.9 of
-0.6 of the species' shortest model to its tallest and a sixth more), then of its look, then any, by the root's hash.
-A `habitat` kind takes the level's own community (`[tree_levels]`; a `thick` kind that community's
-`<community>_thick`): up to `kinds_per_level_species` of its species are drawn for the kind by their shares, by the
-kind's hash, of those whose models reach the kind's middle height first, and each placement takes one of them. At most
-`kinds_per_level_species` species of one kind stand on a level (the rest take the kind's most frequent of the same look
-whose models reach their height). A share `dead` of each species stands dead. `r__trees_species_pin` overrides all of
-this for QA.
+Every level has a community of its own (`[tree_levels]`, `[tree_community_N]`: up to 16 species with their shares), by
+the real place behind it: the Cordon's birch and aspen fields with the villages' apples, pears and plums, the Great
+Swamps' alder carr with willows and downy birch, the Dark Valley's hornbeam and oak, the Radar's pines with spruce and
+rowan, Pripyat's maples, chestnuts and poplars, Zaton's willows and black poplars. `TREE_DATA.md` has the table.
+
+A placement's species (`TreePopulation::pick_species`, by its place's hash):
+
+- A `habitat` kind - a generic broadleaf card, most of the stock's trees - draws from the level's community by share,
+  every tree for itself.
+- A kind that is plainly a species (`species=`) keeps it two times out of three where the level grows that species;
+  else it too draws from the level's community.
+- Without a community of the level a tree is its kind's species, or draws from its kind's community (`community=`), a
+  red kind from the Red Forest's (`red_community`).
+- Of the community count the species that may stand for the stock tree's height (from 0.9 of 0.6 of their shortest
+  model to twice their tallest: an apple stands for a taller stock tree and stays an apple's height), any where none
+  does. A `conifer` stock tree draws conifers four times as often. On wet ground - the grass community under the root is
+  one of `wet_ground` - the species of `wet_species` count `wet_pull` times.
+- Trees stand in groups of their kind: two in five take the draw of their spot, 31 m across, instead of their own.
+- A dead stock tree wears the dead look of the species it drew; a living one stays alive.
+
+`r__trees_species_pin` overrides all of this for QA.
 
 - **Dead** (`dead`): bare - no foliage draw -, the wood in the species' dead look. **The Red Forest** (`dead, red`):
   the pines killed in 1986 keep their dead needles all year in the species' `c_dead`.
@@ -112,21 +122,27 @@ this for QA.
   - **Marcescence** (`marcescent`, the species' share: the oak 0.6): a tree keeps `marcescent * lerp(0.08, 1, y)` of
     its leaves withered through the winter - its last to fall by its autumn order -, from their fall to its next bud
     break, in the dead colour.
-- A model carries wood and leaves: an oak's acorns and catkins are not drawn.
+- **Flowers, fruit and catkins** (`da_tree_mesh_bloom.vs` under the shrubs' `da_shrub_bloom.ps`) grow where the species
+  bears them - beside its leaves, on sites chosen among the model's leaf anchors (`TreePopulation::build_meshes`, at most
+  6000 of each a model): `bloom_share` of them bear flowers and then fruit, `catkin_share` catkins, the flowers from
+  `bloom_from` of the crown's height up. Their shapes, sizes, colours and days are the species' keys (`SHRUBS.md`); the
+  trees' own are the crop - the share of the flowers that set fruit is in `fruit`, and `crop_spread` is how far one tree's
+  crop lies from another's. A flower head is drawn while it is 2.5 px and more; past that the crown's billboard carries
+  it. They hang on their leaf's limb and move with it.
 
 ## SpeedTree models
 
 A species names its models in `st_models = <name>.st9, ...` (files of `meshes\da\trees`, the format in
 `tools/trees/FORMAT.md`, read by `da_st9::read`). A name that is no `.st9` there is logged and skipped; a species none
 of whose models is there is no species (`! [trees] data: species <id> has no SpeedTree model (st_models) in
-meshes\da\trees: it is no species`), and the kinds that would take it stay stock. A model is read at its first use
-on a level; a file that cannot be read, or a model under half a metre tall, is refused with its reason (`! [trees]
+meshes\da\trees: it is no species`), and the kinds that would take it stay stock. The models of every species a
+level's trees may draw are read side by side on the task pool before the draw (`TreePopulation::read_models`); a file that cannot be read, or a model under half a metre tall, is refused with its reason (`! [trees]
 st9 <name> refused: <reason>`) and is no model of its species. Up to eight levels of a file are kept (`kStLevels`).
 
 **One mesh a model.** Every template of one model and one season order (the species' `autumn_order`: a species and
 its variants share it) wears one mesh on the GPU, built on the task pool at the level's load
-(`TreePopulation::build_meshes`): the vertices of every level, wood and foliage apart, in the model's metres - the fit
-goes into the tree's record (its scale), never into the vertices. A vertex (36 bytes, `pack_vertex`): the position,
+(`TreePopulation::build_meshes`): the vertices of every level, wood and foliage apart, in the model's metres; the
+tree's size is its transform's. A vertex (36 bytes, `pack_vertex`): the position,
 the wood's offset to its place at the next level (half floats), the occlusion, the flags (1 the file's binormal
 mirrored; the wood's bone order off the trunk in 2 bits and its radius in 5, 0.5 cm x 2^(k/3); the foliage's 2 the
 first vertex of a triangle), the normal and the texture's side (octahedral), the texture's coordinates (the wood's in
@@ -258,10 +274,8 @@ No billboard atlas ships: the engine draws every far picture of the vegetation i
 - **The trees' atlas pair**, made per level by the population: `$user$da_tree_bb` (albedo and alpha) and
   `$user$da_tree_bb_nm` (the normal in rgb, the hemisphere light in alpha: what the stock `lod.ps` reads from
   `level_lods` and `level_lods_nm`), A8R8G8B8, 4096 wide, a cell set's eight views in one row of 128-pixel cells, each
-  facet's uv inset by a gutter that holds the tree beyond the facet's edges, a chain of levels down to a cell's texel.
-  Each facet's uv is mapped from its own stock cell onto its set's. The cell sets: every template's own, then a second
-  set in the dead look for each template some of whose trees stand dead among living ones (the Red Forest's red pines
-  keep their needles: not dead); 64-pixel cells for every row when they do not fit 4096 lines. Beside the pair the
+  view's uv inset by a gutter that holds the tree beyond its edges, a chain of levels down to a cell's texel. 64-pixel cells for every row when
+  they do not fit 4096 lines. Beside the pair the
   bake's foliage atlas `$user$da_tree_bb_mtl` (R8G8, half their size): the share of a texel's covered samples that are
   leaves, and their translucency.
 - **The stock path's `level_lods`**: a copy of the level's atlas whose vegetation cells are drawn again (below).
@@ -269,16 +283,15 @@ No billboard atlas ships: the engine draws every far picture of the vegetation i
 **The distance.** `R`, where the billboards begin, is where a 20 m tree stands the preset's `bb_px` render pixels tall
 (Minimum 110, Low 100, Default 90, High 80, Extreme 72; over `r__trees_lod_scale`). Over its last 15 % (`kBand`) the
 billboard's alpha rises while the mesh leaves: each leaf by its own hash against the tree's fade, shrinking into its
-anchor (its motion vector exact), the wood under the far bark's dither. Past `R` a tree is its stock FLOD's two facets
-nearest the view, blended as the stock billboards are, drawn with the stock `lod` shaders and states on the module's
-atlas pair, `da_tree_lod.ps` writing the foliage material from the foliage atlas, after the trees' G-buffer draws. A
-tree standing dead among its template's living trees takes its template's second cell set. A cell set without its
+anchor (its motion vector exact), the wood under the far bark's dither. Past `R` a tree is the two of its eight views
+nearest the camera's, blended as the stock billboards are, through its own transform - its heading, its size, its
+mirror (the picture's normal turned with it) - and in its stock FLOD's mean vertex light, drawn with the stock `lod`
+shaders and states on the module's atlas pair, `da_tree_lod.ps` writing the foliage material from the foliage atlas, after the trees' G-buffer draws. A cell set without its
 picture yet - not baked, no room for it in the atlas, or a bake without its shaders - leaves its trees on their mesh's
 last level out to the far distance until the cell is baked.
 
-**A template's views.** Eight orthographic views, each along its facet's normal from the facet's near side, framing the
-facet's quad in the template's model space (its corners on their texels by a least-squares affine map, the gutter
-round them), the template's mesh drawn under its own vertex shaders and the bake's pixel shaders
+**A template's views.** Eight orthographic views round the trunk, 45 degrees apart, each framing the model's own outline
+from that side (its wood's and its foliage's widest at the finest level, the gutter round it), the template's mesh drawn under its own vertex shaders and the bake's pixel shaders
 (`da_tree_bake_wood.ps`, `da_tree_bake_leaf.ps`), unmorphed and without wind: its billboard level of wood - the
 coarsest that still has every limb, the last but one of three levels and more, else the last (`Mesh::bb_level`) - and
 every leaf the preset draws (the items at `z` 0), at the set's look (its trees' mean youth, the hemisphere light, dead,
@@ -327,7 +340,7 @@ foliage drawn from its mesh) and `da_trees_bb_mark` (cleared: its cells hold its
 triangle of a tree material in the level's collision goes to the stock tree it belongs to - among the trees whose
 boxes hold it, the one on whose stock trunk line (`[tree_trunks]`) it lies, else the nearest -; a replaced tree's
 triangles leave, and its model's wood comes in as prisms along its hull (eight sides a chain from 15 cm, else six),
-of the material and in the sector its stock trunk had. The hull (`make_hull`, the model times its fit) is the file's
+of the material and in the sector its stock trunk had. The hull (`make_hull`) is the file's
 collision objects when it has any (each a chain of two rings, the lowest first), else its bones: the trunk's chain
 from the root bone through the thickest child at every fork, down to 3 cm thick, and its 16 thickest limbs by volume
 from 5 cm. A stock tree that stood without collision takes one only for a trunk eight centimetres thick and more, so
@@ -350,7 +363,7 @@ tree's. `r__trees_probe` casts four level rays at breast height toward each prob
   lowered, youth, template and its model, its level and morph or its billboard, dead, red -, its trunk's wind (the stock root's oscillator, the
   push per metre of height) and its trunk's collision at breast height; `r__trees_probe ray` the ten the view's ray
   passes through, nearest first; `r__trees_probe lowered` the ten that went the deepest into the ground;
-  `r__trees_probe templates` every template's kind, species, model, height, width, fit
+  `r__trees_probe templates` every template's species, model, height and width
   and how many trees wear it.
 - `r__trees_lod_scale <0.05..20>` (QA, default 1): scales the levels' and the billboards' distances.
 - `r__trees_st_lod -1..7` (QA): every tree on one level, as the level begins (its last where it has fewer); -1 by its
@@ -376,27 +389,30 @@ billboards baked (reason): ...`, `* [lods] level_lods: ...`, `* [lods] level_lod
 ## Cost
 
 The QA rig on the player's settings (2560x1440, Vulkan, preset Extreme, ray tracing at Ultra, FXAA; an RTX 3070
-Laptop), a village on Cordon with 1104 trees, every one an oak; the GPU buckets of `r__gpu_log`:
+Laptop), a village on Cordon in July with 1104 trees of the level's species; the GPU buckets of `r__gpu_log`:
 
-| view | frame, ms | trees G-buffer, ms | tree sun shadows, ms | trees CPU, ms |
-| --- | --- | --- | --- | --- |
-| street, oaks 17-60 m ahead | 26.2 | 2.04 | 0.47 | 0.35 |
-| the same view with the stock trees drawn (`r__trees 0`) | 25.5 | - | - | - |
-| the street from its end | 25.9 | 1.72 | | 0.33 |
-| 60 m on | 23.6 | 1.99 | | 0.27 |
-| 150 m on, among the trees of the field | 25.3 | 2.56 | | 0.23 |
+| view | frame, ms | trees G-buffer, ms | trees CPU, ms |
+| --- | --- | --- | --- |
+| street, trees 17-60 m ahead | 25.1 | 2.14 | 0.28 |
+| the same view with the stock trees drawn (`r__trees 0`) | 24.0 | - | - |
+| the street from its end | 24.5 | 2.00 | 0.30 |
+| 60 m on | 22.3 | 2.24 | 0.26 |
+| 150 m on, among the trees of the field | 22.5 | 2.38 | 0.22 |
 
-At the street view 132 trees stand in the view with about 0.88 million triangles: level 0 4 trees and 310 352
-triangles, level 1 10 and 232 615, level 2 30 and 211 521, level 3 70 and 122 490, level 4 18 and 3 486. The trees'
+At the street view 130 trees stand in the view with about 1.02 million triangles: level 0 7 trees and 545 575
+triangles, level 1 14 and 188 794, level 2 51 and 227 686, level 3 38 and 53 755, level 4 20 and 5 513. The trees'
 G-buffer cost is vertex bound: a culled leaf vertex costs about a quarter of a kept one, which is why a level is drawn
-in parts and a far part's leaves are triangles. The five oak models are five meshes, the oak's variants wearing the
-oak's: about 47 MB of GPU buffers (vertices 37 MB, leaf records 4 MB, indices 6 MB), and 98 MB on disk.
+in parts and a far part's leaves are triangles. Cordon's species are 46 meshes, a species' variants wearing its own:
+about 480 MB of GPU buffers (vertices 378 MB, leaf records 43 MB, indices 62 MB), read and built in under 8 s of the
+level's load. The 89 models are 1.9 GB on disk, a third of that in the content bundles.
 
 ## Checking a model
 
 A model is accepted when, by `tools/trees/speedtree/st9_info.py` (it thins the foliage the way the engine does), its
-crown's foliage hides 70 % of the crown's body or more and a quarter of it at most is a hole, from the side and from
-the ground, at every level a view draws; its wood is 25 000 triangles at most at the finest level
+crown's foliage hides as much of the crown's body as its species does (`full` in `habits.py`, within 5 %; 60 % of a
+robinia, two thirds of a birch or a pine, 80 % of a lime, 90 % of a horse chestnut), from the side and from
+the ground, at every level a view draws - a tall, wide crown that wears its most leaves (`MOST_LEAVES`) hides less, half
+of its body at the least; its wood is 25 000 triangles at most at the finest level
 (`tools/trees/speedtree/levels.json`, `build_st.py` ending with 1 over it); and a leaf of it is 1/233 of the tree's
 height or longer, so that the nearest tree wears every leaf (`st9_info.py` ends with 1 on a shorter one: the thinning
 has no nearer tree to ease on). How a model is made:
@@ -420,18 +436,16 @@ species' SpeedTree models, `.st9` names in `meshes\da\trees`), `autumn_order` (t
 or `autumn_inside` (0/1), `bark_tex_upper`, `bark_zone`, `bark_zone_mode` (`share`, `height` or `age`),
 `bark_zone_order` (`fissures` by default; `ridges`), `bark_scale_upper` (the upper layer's tile scale, the lower's by
 default), `marcescent`, `twig_r` (the radius in metres under which the wood wears the young twig's skin, default 0).
-`[tree_community_N]` (`name`, `species = id:share, ...`), `[tree_grass_community]` (grass community = tree
-community), `[tree_class_community]` (class = community), `[tree_levels]` (level = the community its habitat trees
-take), `[tree_policy]` (`min_scale`, `kinds_per_level_species`, `young_lead`, `young_h0`, `young_h1`,
-`red_community`), `[tree_kinds]` (`key = TREE|YOUNG|STOCK[, dead][, red][, conifer][, sapling][, habitat[, thick]][,
-species=<id>|community=<name>][, h=<m>][, cb=<m>][, w=<m>]`: `habitat` a tree of its level's own community, `thick`
-one of its thick-trunked trees; `h` the stock model's height, `cb` its crown's base and `w` its span, which pick its
-model and scale it), `[tree_trunks]` (`key = x y z r, ...`: the stock trunk's centre line and radius from the root up
+`[tree_community_N]` (`name`, `species = id:share, ...`), `[tree_levels]` (level = the community its trees take), `[tree_policy]` (`min_scale`, `young_lead`, `young_h0`, `young_h1`, `red_community`, `wet_ground` - grass
+communities -, `wet_species`, `wet_pull`), `[tree_kinds]` (`key = TREE|YOUNG|STOCK[, dead][, red][, conifer][,
+sapling][, habitat][, species=<id>|community=<name>][, h=<m>][, cb=<m>][, w=<m>]`: `habitat` a tree of its level's own
+community; `h` the stock model's height, `cb` its crown's base and `w` its span, which pick its
+model), `[tree_trunks]` (`key = x y z r, ...`: the stock trunk's centre line and radius from the root up
 in model space, metres - the line the collision finds the stock trunk's triangles along), `[tree_families]`
 (`signature = key:x0:y0:z0:x1:y1:z1:area, ...`, the box in mm). Edit `tools/trees/make_trees.py`, not the ltx.
 
 <!-- tree data: tools/trees/make_trees.py -->
 ## Data
 
-`configs/dead_air_x64_trees.ltx` is written by `tools/trees/make_trees.py` (never edit the ltx) from the census `tools/trees/data/tree_kinds.json` (`tools/trees/census_trees.py`: the engine's keys on the raw levels, parity with every `[shrub_kinds]` key and `[shrub_families]` row) and the species research (`tools/trees/data/tree_photo_colours.json`), the leaf elements of the texture botany (`tools/shrubs/textures/tree_leaf_botany.py`) and the texture layers (`tools/shrubs/textures/out/tree_layers.json`). 4 species (`[tree_species_N]`: 1 of the research, 2 burnt variants `_brn`/`_char`, 1 dead variants `_dead`), 51 communities, kinds: STOCK 24 (515 placements), TREE 313 (19189 placements), YOUNG 48 (773 placements). Tables, rules and the keys beyond the shrubs': [TREE_DATA.md](TREE_DATA.md).
+`configs/dead_air_x64_trees.ltx` is written by `tools/trees/make_trees.py` (never edit the ltx) from the census `tools/trees/data/tree_kinds.json` (`tools/trees/census_trees.py`: the engine's keys on the raw levels, parity with every `[shrub_kinds]` key and `[shrub_families]` row) and the species research (`tools/trees/data/tree_photo_colours.json`), the leaf elements of the texture botany (`tools/shrubs/textures/tree_leaf_botany.py`) and the texture layers (`tools/shrubs/textures/out/tree_layers.json`). 72 species (`[tree_species_N]`: 30 of the research, 12 burnt variants `_brn`/`_char`, 30 dead variants `_dead`), 37 communities, kinds: STOCK 24 (515 placements), TREE 313 (19189 placements), YOUNG 48 (773 placements). Tables, rules and the keys beyond the shrubs': [TREE_DATA.md](TREE_DATA.md).
 <!-- end of tree data -->

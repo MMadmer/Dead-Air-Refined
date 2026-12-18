@@ -1485,7 +1485,7 @@ bool arch_set(Arch& a, const char* key, const char* value)
         {"leaf_per_node", &a.leaf_per_node}, {"leaf_phyllo", &a.leaf_phyllo}, {"leaf_flat", &a.leaf_flat},
         {"leaf_droop", &a.leaf_droop}, {"petiole", &a.petiole}, {"tip_shrink", &a.tip_shrink},
         {"leaflets", &a.leaflets}, {"rachis", &a.rachis}, {"leaflet_angle", &a.leaflet_angle},
-        {"needle_len", &a.needle_len}, {"bloom_share", &a.bloom_share}, {"bloom_size", &a.bloom_size},
+        {"needle_len", &a.needle_len}, {"bloom_share", &a.bloom_share}, {"bloom_size", &a.bloom_size}, {"bloom_from", &a.bloom_from},
         {"bloom_droop", &a.bloom_droop}, {"fruit_size", &a.fruit_size}, {"catkin_share", &a.catkin_share},
         {"catkin_len", &a.catkin_len}, {"catkin_droop", &a.catkin_droop}, {"sag", &a.sag},
         {"prickle_spacing", &a.prickle_spacing}, {"prickle_len", &a.prickle_len}, {"prickle_hook", &a.prickle_hook},

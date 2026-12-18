@@ -119,6 +119,9 @@ f_deffer 	main	( vf I )
 #endif
 
   float3 N 	= normalize	(H.xyz);
+  // (A mirrored tree's picture runs the other way across the view, its normals with it.)
+  if( ddx( I.tc0.x ) * ddx( I.position.x ) + ddy( I.tc0.x ) * ddy( I.position.x ) < 0.0f )
+    N.x = -N.x;
 
   // Match distant-vegetation billboards to the look of live near trees. H.w is the baked
   // sky-light share captured under an open sky; a real crown shades itself, so untouched

@@ -556,6 +556,9 @@
 	<string id="ui_mm_season_calendar">
 		<text>PC calendar</text>
 	</string>
+	<string id="ui_mm_season_game">
+		<text>Game calendar</text>
+	</string>
 	<string id="ui_mm_season_january">
 		<text>January</text>
 	</string>
@@ -593,7 +596,16 @@
 		<text>December</text>
 	</string>
 	<string id="st_da_x64_weather_hint_season">
-		<text>Time of year in the Zone: grass, snow, trees and ground. PC calendar follows this computer's date.</text>
+		<text>Time of year in the Zone: grass, snow, trees and ground. PC calendar follows this computer's date. "Game calendar" follows the date in the game.</text>
+	</string>
+	<string id="ui_mm_af_season_day">
+		<text>Day</text>
+	</string>
+	<string id="st_da_x64_weather_hint_season_day">
+		<text>The day of the chosen month.</text>
+	</string>
+	<string id="st_da_x64_weather_hint_season_day_calendar">
+		<text>The day of the chosen month. Under a calendar the day is the calendar's.</text>
 	</string>
 	<!-- The weather dialog's own texts, its lists and the levels it lists have no English text: English only. -->
 	<string id="ui_mm_weather_options">

@@ -19,10 +19,10 @@
     ]
    ],
    "Color": {
-    "TexFilename": "../tex/oak_bark.png"
+    "TexFilename": "../tex/que_rob_bark.png"
    },
    "Normal": {
-    "TexFilename": "../tex/oak_bark_normal.png"
+    "TexFilename": "../tex/que_rob_bark_normal.png"
    }
   },
   "Leaf": {
@@ -41,10 +41,10 @@
    "Atlas": 2,
    "VariationAmount": 0,
    "Color": {
-    "TexFilename": "../tex/que_rob_leaf_a.png"
+    "TexFilename": "../tex/que_rob_leaf.png"
    },
    "Opacity": {
-    "TexFilename": "../tex/que_rob_leaf_a_opacity.png"
+    "TexFilename": "../tex/que_rob_leaf_opacity.png"
    }
   }
  },

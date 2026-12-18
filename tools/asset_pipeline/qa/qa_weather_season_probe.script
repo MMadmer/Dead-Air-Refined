@@ -29,7 +29,7 @@ local steps = {
 		return 2500
 	end,
 	function()
-		dlg.list_season:SetCurrentID(1)
+		dlg.list_season:SetCurrentID(2)
 		dlg:OnBtnAccept()
 		return 1500
 	end,

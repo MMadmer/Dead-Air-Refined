@@ -603,15 +603,22 @@
 	</event_page>
 
 	<season_page>
-		<!-- The seasons page: one row, the time of year (atmosfear_options.script, af_opt_season): the
-		     computer's calendar and the twelve months, all thirteen in the open list. -->
-		<list_season x="330" y="2" width="185" height="20" list_length="13" always_show_scroll="0">
+		<!-- The seasons page (atmosfear_options.script, af_opt_season): the time of year - the computer's calendar, the
+		     game's and the twelve months, all fourteen in the open list - and the day of the month. -->
+		<list_season x="330" y="2" width="185" height="20" list_length="14" always_show_scroll="0">
 			<list_font r="170" g="170" b="170" font="letterica16"/>
 			<text_color>
 				<e r="170" g="170" b="170"/>
 				<d r="70" g="70" b="70"/>
 			</text_color>
 		</list_season>
+		<list_season_day x="330" y="2" width="185" height="20" list_length="12" always_show_scroll="1">
+			<list_font r="170" g="170" b="170" font="letterica16"/>
+			<text_color>
+				<e r="170" g="170" b="170"/>
+				<d r="70" g="70" b="70"/>
+			</text_color>
+		</list_season_day>
 		<check_season_weather x="330" y="0" width="44" height="29">
 			<texture>ui_inGame2_checkbox</texture>
 		</check_season_weather>

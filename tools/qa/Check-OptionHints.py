@@ -268,14 +268,16 @@ def weather_dialog(stock):
 
 
 def season_page():
-    """(hint, texts, gaps) of the weather dialog's seasons page: one row, the time of year (r__season)."""
+    """(hints, texts, gaps) of the weather dialog's seasons page: the time of year (r__season), the day of the chosen month
+    (r__season_day: a hint of its own while a calendar greys the row out) and the climate's weather (r__season_weather)."""
     script = lua_text(OVERLAY / 'scripts' / 'atmosfear_options.script')
     prefix = re.search(r'local\s+HINTS\s*=\s*"([^"]+)"', script).group(1)
     seasons = re.search(r'local\s+SEASONS\s*=\s*\{([^}]*)\}', script)
     if not seasons:
         raise SystemExit('atmosfear_options.script: no SEASONS table - has the page changed?')
     tokens = re.findall(r'"(\w+)"', seasons.group(1))
-    texts = ([f'ui_mm_season_{token}' for token in tokens] + ['st_cap_af_season_options']
+    rows = re.findall(r'list\.new_row\(self,\s*xml,\s*"(\w+)",\s*"season",\s*"(\w+)"', script)
+    texts = ([f'ui_mm_season_{token}' for token in tokens] + [caption for _, caption in rows] + ['st_cap_af_season_options']
              + node_texts(WEATHER_UI_FILES, 'main_dialog/btn_season_options', 'season_page'))
     gaps = []
     # The menu sends its tokens to r__season: the engine must know each, in the list's order.
@@ -290,7 +292,7 @@ def season_page():
         length = int(node.get('list_length', '4')) if node is not None else 0
         if length != len(tokens):
             gaps.append(f'seasons: {name} season_page/list_season has list_length {length}, the list has {len(tokens)}')
-    return prefix + 'season', texts, gaps
+    return [prefix + row for row, _ in rows] + [prefix + 'season_day_calendar'], texts, gaps
 
 
 def video_list_entries():

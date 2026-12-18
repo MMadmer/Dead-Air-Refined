@@ -270,15 +270,22 @@
 	</event_page>
 
 	<season_page>
-		<!-- The seasons page: one row, the time of year (atmosfear_options.script, af_opt_season): the
-		     computer's calendar and the twelve months, all thirteen in the open list. -->
-		<list_season x="125" y="1" width="160" height="21" list_length="13" always_show_scroll="0">
+		<!-- The seasons page (atmosfear_options.script, af_opt_season): the time of year - the computer's calendar, the
+		     game's and the twelve months, all fourteen in the open list - and the day of the month. -->
+		<list_season x="125" y="1" width="160" height="21" list_length="14" always_show_scroll="0">
 			<list_font r="170" g="170" b="170" font="letterica16"/>
 			<text_color>
 				<e r="170" g="170" b="170"/>
 				<d r="70" g="70" b="70"/>
 			</text_color>
 		</list_season>
+		<list_season_day x="125" y="1" width="160" height="21" list_length="12" always_show_scroll="1">
+			<list_font r="170" g="170" b="170" font="letterica16"/>
+			<text_color>
+				<e r="170" g="170" b="170"/>
+				<d r="70" g="70" b="70"/>
+			</text_color>
+		</list_season_day>
 		<check_season_weather x="125" y="1" width="30" height="21" stretch="1"/>
 	</season_page>
 

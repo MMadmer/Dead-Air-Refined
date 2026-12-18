@@ -6,8 +6,8 @@
 #include <algorithm>
 #include <cmath>
 
-// Seasons (docs/dead-air/SEASONS.md). r__season chooses "calendar" (the computer's date) or one of the
-// twelve months. The season day D in [0, 365) (0 = 1 January 00:00, a month's key is its 15th at noon)
+// Seasons (docs/dead-air/SEASONS.md). r__season chooses "calendar" (the computer's date), "game" (the
+// game's own date) or one of the twelve months, whose day r__season_day names. The season day D in [0, 365) (0 = 1 January 00:00, a month's key is its 15th at noon)
 // drives the grass, the snow and the stock details continuously, every frame, without a rebuild. The
 // texture overlay folders (textures\seasons\<folder>\...) are latched per texture category at safe
 // points (startup, level load, main menu) and reloaded by the renderer between frames.
@@ -23,7 +23,7 @@ ENGINE_API u32 da_season_folders_stamp();
 // D this frame and the previous frame (motion vectors of growing blades).
 ENGINE_API float da_season_day();
 ENGINE_API float da_season_day_prev();
-// 0 = calendar, 1..12 = a month.
+// 0 = the computer's calendar, 1..12 = a month, 13 = the game's calendar.
 ENGINE_API u32 da_season_choice();
 // A QA command (qa_season_year / qa_season_pin) drives D this frame.
 ENGINE_API bool da_season_qa();
@@ -34,7 +34,7 @@ void da_season_frame();
 // xrEngine only: r__season and the QA commands (CCC_Register, before user.ltx runs).
 void da_season_register_commands();
 
-// The 15th of each month at noon on the 365-day year: what a menu month shows, where the data keys sit.
+// The 15th of each month at noon on the 365-day year: where the data keys sit.
 inline constexpr float da_season_key_day[12] = {
     14.5f, 45.5f, 73.5f, 104.5f, 134.5f, 165.5f, 195.5f, 226.5f, 257.5f, 287.5f, 318.5f, 348.5f};
 
