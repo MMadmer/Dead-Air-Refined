@@ -1,13 +1,14 @@
 -- The trees' crowns at distance (docs/dead-air/TREES.md, "Drawing"): from the save's eye the camera moves along its view
 -- (flat, a little over the eye's height) and takes a shot per step of qa_tree_plan. A step is "<metres forward>" and
--- then console commands, split by "|" ("-20" backs off, "20|r__trees_force_tier 2" forces the thinned quads there);
--- every step starts from the tiers and the antialiasing the save had. Each step settles, then "[qa] tree begin <n>" ...
+-- then console commands, split by "|" ("-20" backs off, "20|r__trees_st_lod 2" forces the models' third level there);
+-- every step starts from the levels and the antialiasing the save had. Each step settles, then "[qa] tree begin <n>" ...
 -- "[qa] tree shot <n> <step>" brackets the r__gpu_log lines that average it; r__trees_stats and the shot follow. A pinned July noon in clear weather, no wind.
---   qa_tree_plan = "0;10;20;30;20|r__trees_force_tier 1;20|r__trees_force_tier 2;20|r__trees_force_tier 3"
+--   qa_tree_plan = "0;10;20;30;20|r__trees_st_lod 1;20|r__trees_st_lod 2;20|r__trees_st_lod 3"
 --   qa_tree_up = 0.3   metres over the eye's height
 --   qa_tree_eye = "x,y,z"   the eye in world metres instead of the save's (a trunk or a fork framed close)
 --   qa_tree_aim = "heading,pitch"   the view's heading and pitch in radians instead of the save's (pitch -0.03)
--- Each shot also logs the ten trees nearest the camera (r__trees_probe: species, place, height), to aim the next run.
+-- The run logs its eye and heading ("[qa] tree eye x,y,z heading h") and each shot the ten trees nearest the camera
+-- (r__trees_probe: species, place, height), to aim the next run.
 --
 --   tools\qa\Run-WaterQa.ps1 -Name tree-look -Scenario tree_look -Save trees -KeepShaderCache -Seconds 120
 local c = get_console()
@@ -63,9 +64,10 @@ local function on_update()
 			aim = a
 			dir0 = vector():setHP(a[1], 0)
 		end
+		say(string.format("[qa] tree eye %.2f,%.2f,%.2f heading %.3f", eye.x, eye.y, eye.z, dir0:getH()))
 		aa0 = c:get_token("r__aa")
 		cmd("r__gpu_log 30")
-		for item in string.gmatch(qa_tree_plan or "0;10;20;30;20|r__trees_force_tier 1;20|r__trees_force_tier 2;20|r__trees_force_tier 3", "[^;]+") do
+		for item in string.gmatch(qa_tree_plan or "0;10;20;30;20|r__trees_st_lod 1;20|r__trees_st_lod 2;20|r__trees_st_lod 3", "[^;]+") do
 			local s = { cmds = {}, label = item }
 			for part in string.gmatch(item, "[^|]+") do
 				if not s.fwd then s.fwd = tonumber(part) or 0 else s.cmds[#s.cmds + 1] = part end
@@ -93,7 +95,7 @@ local function on_update()
 			go("done")
 			return
 		end
-		cmd("r__trees_force_tier -1")
+		cmd("r__trees_st_lod -1")
 		cmd("r__aa " .. aa0)
 		for _, x in ipairs(s.cmds) do cmd(x) end
 		place(s.fwd)
@@ -112,7 +114,7 @@ local function on_update()
 		cmd("r__screenshot_every 0")
 		if now - t0 > 1100 then go("next") end
 	elseif stage == "done" then
-		cmd("r__trees_force_tier -1")
+		cmd("r__trees_st_lod -1")
 		cmd("r__aa " .. aa0)
 		cmd("r__gpu_log 0")
 		level.remove_cam_custom_position_direction()

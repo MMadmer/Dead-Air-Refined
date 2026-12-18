@@ -623,7 +623,7 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
     if (!t)
         return nullptr;
     // (The rays read it: the census counts it as drawn. Its chain never goes below 512 texels, so a reflection of
-    // what no pass draws - a stock tree standing in for a grown one - stays sharp.)
+    // what no pass draws - a stock tree standing in for the tree drawn in its place - stays sharp.)
     t->m_bound_frame.store(Device.dwFrame, std::memory_order_relaxed);
     t->stream_floor(512);
     return t->get_SRView();

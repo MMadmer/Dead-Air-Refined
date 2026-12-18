@@ -454,7 +454,7 @@ public:
     bool skip_draw(u32 d, u32 pass) const override
     {
         // QA (r__dbg_shrubs): a kind of element or every shadow map left out.
-        static constexpr u32 kDbgBit[drCount] = {1, 2 | 64, 2 | 64, 2 | 128, 4, 8, 16, 2 | 256, 2 | 256, 2 | 256, 1, 2 | 64, 1, 1, 1};
+        static constexpr u32 kDbgBit[drCount] = {1, 2 | 64, 2 | 64, 2 | 128, 4, 8, 16, 2 | 256, 2 | 256, 2 | 256, 1, 2 | 64};
         return (ps_r__dbg_shrubs & kDbgBit[d]) || (pass && (ps_r__dbg_shrubs & 32));
     }
 
@@ -1098,14 +1098,10 @@ void da_shrubs_stats()
         u32(P.instances.size()), u32(P.placements.size()), u32(P.templates.size()), P.seen[0], P.seen[1], P.seen[2],
         frame_records(), frame_chunks());
     static constexpr pcstr names[drCount] = {"wood", "leaf 8", "leaf 4", "leaf cut", "bloom", "cluster", "blob", "spray",
-        "spray cut", "spray 4", "wood 8", "needle 2", "wood 16", "wood 32", "wood far"};
+        "spray cut", "spray 4", "wood 8", "needle 2"};
     for (u32 d = 0; d < drCount; ++d)
-    {
-        if (d > drNeedle2)
-            break;
         Msg("* [shrubs]   %-9s %7u elements, view %5u chunks, cascades %5u / %5u / %5u, rain %5u", names[d], P.elements[d],
             P.draw_count[0][d], P.draw_count[1][d], P.draw_count[2][d], P.draw_count[3][d], P.draw_count[kRainPass][d]);
-    }
     Msg("* [shrubs]   %u shadowed local lights cast vegetation this frame (%u offered, %u within %.0f m), %u chunks of shrubs",
         lights_cast(), lights_offered(), lights_near(), kLightReach, light_chunks(kPopShrubs));
     Msg("* [shrubs]   %u sun cascades asked before their frame was built", stale_passes());

@@ -1,15 +1,15 @@
 # SpeedTree models
 
-A species may wear trees modelled in the SpeedTree Modeler beside its grown ones. The engine reads the Modeler's own
-game export, `<model>.st9` (`tools/trees/FORMAT.md`, "SpeedTree model `.st9`"; `docs/dead-air/TREES.md`, "SpeedTree
-models"): there is no converter. This folder holds what such a tree is made from.
+The game's trees are modelled in the SpeedTree Modeler. The engine reads the Modeler's own game export,
+`<model>.st9` (`tools/trees/FORMAT.md`, "SpeedTree model `.st9`"; `docs/dead-air/TREES.md`): there is no converter.
+This folder holds what such a tree is made from.
 
 | File | Holds |
 |---|---|
 | `recipes/<model>.json` | the tree: the whole SpeedTree project as text, in the form of the local SpeedTree tools' `spm.py` |
 | `levels.json` | every species' levels of detail: how the Modeler thins the wood from level to level, and the triangles a level may hold |
 | `leaf_flat.obj` | the leaf mesh: one blade over the texture square, two triangles (the fold along the midrib is the species' `fold`, shaded by the game) |
-| `models.json` | per species the SpeedTree models it wears and the grown models they replace (`make_trees.py` reads it) |
+| `models.json` | per species its models; the species named here are the species the game has (`make_trees.py` reads it) |
 | `build_st.py` | a recipe into a project and its `.st9`, with the levels' figures; ends with 1 on a model over its budget |
 | `st9_info.py` | what the game draws of a `.st9`, level by level, and how full the crown is |
 | `preview_textures.py` | the pictures a tree is shown with in the Modeler, made from the game's own layers |
@@ -18,7 +18,7 @@ models"): there is no converter. This folder holds what such a tree is made from
 
     python -I preview_textures.py <assets>/work/trees/textures <assets>/work/trees/speedtree/tex
     python -I build_st.py recipes/que_rob_st1.json <assets>/work/trees/speedtree/que_rob --out <assets>/source/gamedata/meshes/da/trees
-    python -I st9_info.py <assets>/source/gamedata/meshes/da/trees/que_rob_st1.st9 --cover <leaf layers' cover> <card's cover>
+    python -I st9_info.py <assets>/source/gamedata/meshes/da/trees/que_rob_st1.st9 --cover <leaf layers' cover>
     python tools/trees/make_trees.py
 
 The Modeler (10.2, a licence) and the local SpeedTree tools are needed (`SPEEDTREE_MODELER`, `SPEEDTREE_SPM` name them
@@ -31,9 +31,10 @@ work folder keeps the project for a look in the Modeler. A recipe's texture path
   (`Dynamic LOD:Branches`, the length and radial segments); its `budget` is the triangles each may hold: 25 000 at the
   finest, then 10 000, 3 500, 1 200 and 500.
 - **The foliage is exported at the finest level alone** (`Dynamic LOD:Leaves` falls to nothing after it), 100 000
-  triangles at most. The game makes the foliage's levels itself (`docs/dead-air/TREES.md`): the leaves in the order of
-  a rank, the shaded ones inside the crown first to go, each level the first share of them at a larger scale - single
-  leaves near, the species' branch card on the kept leaves far away. `st9_info.py` draws the same levels.
+  triangles at most. The game thins the foliage itself (`docs/dead-air/TREES.md`): the leaves in the order of a rank,
+  the shaded ones inside the crown first to go; a tree wears every leaf while one is 11 px long on the screen, and
+  past that the first of them, each grown about its middle so that the crown's cover stays - single leaves on their
+  own places at every distance. `st9_info.py` thins the same way.
 - The Modeler's own thinning of the leaves is not used: its growth of the kept leaves (`Grow scale`) grows one leaf
   in twenty to five times its size and leaves the rest as they were.
 
@@ -67,7 +68,7 @@ work folder keeps the project for a look in the Modeler. A recipe's texture path
 3. **The models of a species cover its heights.** The engine gives a level's tree the model nearest in height and
    crown form and scales it by 0.6 to 1.4, so a species needs a model per size it grows to (the oak: 4.5, 9, 15 and
    21 m, and a second seed of the commonest), each a recipe of its own with a leaf sized to its crown. `models.json`
-   names them and the grown models each takes the place of.
+   names them: a species is in the game once it is there.
 4. **Measure.** `build_st.py` ends with 0; `st9_info.py` says how full the crown is - the share of its body the
    foliage hides and the share that is a hole, from the side and from the ground, at every level the game draws.
    The Modeler's own game oaks measure 76 % hidden with 17 % holes (the hero oak, 25 076 triangles of wood and
@@ -75,8 +76,8 @@ work folder keeps the project for a look in the Modeler. A recipe's texture path
    first or fuller: 70 % hidden or more, a quarter in holes at most. Look at it in the Modeler from two sides: the
    crown stands over its trunk, nothing hangs to the ground.
 5. **Into the game.** The models into the assets' `source/gamedata/meshes/da/trees`, `python tools/trees/make_trees.py`
-   for the species' `st_models` and `st_replaces`, then `tools\qa\Run-TreeModelQa.ps1 -Species <id>` on the QA rig:
-   the cost against the accepted numbers and the pictures against the grown trees.
+   for the species' `st_models`, then `tools\qa\Run-TreeModelQa.ps1 -Species <id>` on the QA rig: the cost against
+   the accepted numbers and the pictures.
 
 ## What the numbers of a recipe do (measured)
 

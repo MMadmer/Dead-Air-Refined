@@ -256,7 +256,7 @@ for the wind's sway. The local lights' casters: `tools/qa/water/veg_light.lua` (
 - `tools/qa/water/grass_gust.lua`: `r__capture` of the meadow per mode, for the far field's motion frame to frame;
   `wind_seed` before each mode, so both start from the same wind (a capture a few seconds later caught another gust).
   Even so two captures differ by a few per cent (the near band's spread is the noise floor).
-- `r__gpu_log` fields: `grass`, `grass_gen`, `shrubs`, `shrubs_bend`, `trees`, `trees_bend`, `trees_bb`, `sun`, and
+- `r__gpu_log` fields: `grass`, `grass_gen`, `shrubs`, `shrubs_bend`, `trees`, `trees_bb`, `sun`, and
   the CPU's `trees_cpu`, `shrubs_cpu`, `veg_wait` (the render thread waiting for the vegetation's frame pick).
 - QA switches: `r__shrubs_cut 0` (the shrubs as the CPU chose them), `r__dbg_grass 1024` (no distance boost of the
   gusts).

@@ -5,14 +5,14 @@
 //
 // The trees' atlas pair (da_trees.h: $user$da_tree_bb and _nm, a cell set's eight views a row of cells - a template's
 // own, and the dead look of a template some of whose trees stand dead among living ones): each set drawn from its
-// template's own far tiers as the G-buffer has them at the billboards' distance R - its trunk and main limbs, the
-// clusters, the day's species tables, the snow, the dead and the red needles -, eight orthographic views along its stock
+// template's SpeedTree mesh - its billboard's level of wood, every leaf, the day's species tables, the snow, the dead and
+// the red needles -, eight orthographic views along its stock
 // facets' normals, four by four samples a texel; resolved into a staging chain (the coverage, the albedo, the normal in
 // the bake camera's view space, the hemisphere light, the foliage), its empty texels filled from the coarser levels,
 // each level's alpha scaled so the billboard shader's alpha test keeps the cell's coverage (da_tree_bake_cover.cs), the
-// albedo's lod tuning and the hemisphere light's per-vertex scale taken back so lod.ps writes what the blobs wrote
+// albedo's lod tuning and the hemisphere light's per-vertex scale taken back so lod.ps writes what the mesh wrote
 // (da_tree_bake_mip.ps); the foliage (the share of a texel that is leaves, their translucency) into the half-size
-// foliage atlas da_tree_lod.ps writes the near tiers' material from. Every set at the level's first frame and after a
+// foliage atlas da_tree_lod.ps writes the meshes' material from. Every set at the level's first frame and after a
 // device reset; then a few views a frame within about 0.3 ms of the GPU whenever the season's day moved two days and
 // the species' table changed, or the snow, the sun or the presets moved.
 //
@@ -61,11 +61,9 @@ img::Format to_image_format(gvk::Format format) { return static_cast<img::Format
 // Samples a texel side (the offline bake's); the samples' targets (a 128-pixel cell at four); the staging's side and
 // levels (a 128-pixel cell down to its texel).
 constexpr u32 kSS = 4, kSSize = 512, kStage = 1024, kLevels = 8;
-// A quad's record (da_tree_bake_quad.vs); the records, cells, instance records and chunks a batch holds at most; the
-// factors' levels a cell.
-constexpr u32 kQuadRec = 48, kMaxQuads = 8192, kMaxCells = 1024, kMaxInst = 64, kMaxBakeChunks = 8192, kKLevels = 16;
-// The clusters' pixels in the trees' bake over a runtime pixel at R (tree_draw_view).
-constexpr float kBakeLeafZoom = 16.f;
+// A quad's record (da_tree_bake_quad.vs); the records, cells and instance records a batch holds at most; the factors'
+// levels a cell.
+constexpr u32 kQuadRec = 48, kMaxQuads = 8192, kMaxCells = 1024, kMaxInst = 64, kKLevels = 16;
 // The bake camera's distance: the shaders' view vectors near parallel (an orthographic view along the facet).
 constexpr float kCamDist = 1000.f;
 // lod.vs's L_SCALE (2 x 1.55): the facets' vertex hemisphere light times this, then r__lod_hemi (lod.ps).
@@ -77,11 +75,10 @@ constexpr float kJumpBudgetMs = 6.f;
 // The shader files the bake ships (compiling a missing one is fatal).
 constexpr pcstr kCommonFiles[] = {"da_tree_bake.h", "da_tree_bake_quad.vs", "da_tree_bake_resolve.ps", "da_tree_bake_chain.ps",
     "da_tree_bake_cover.cs"};
-constexpr pcstr kTreeFiles[] = {"da_tree_bake_mass.ps", "da_tree_bake_wood.ps", "da_tree_bake_mip.ps", "da_tree_bake_mip_top.ps",
-    "da_shrub_cluster.vs", "da_shrub_wood.vs", "da_shrub_cluster.ps", "da_shrub_wood.ps"};
+// A tree's billboard: its mesh's own vertex shaders under the bake's wood and leaf pixel shaders, then its levels.
+constexpr pcstr kTreeFiles[] = {"da_tree_mesh_wood.vs", "da_tree_mesh_leaf.vs", "da_tree_bake_wood.ps", "da_tree_bake_leaf.ps",
+    "da_tree_bake_mip.ps", "da_tree_bake_mip_top.ps"};
 constexpr pcstr kLodsFiles[] = {"da_tree_bake_lods.ps", "da_tree_bake_stock.vs", "da_tree_bake_stock.ps"};
-// A SpeedTree model's billboard: its mesh's own vertex shaders under the bake's wood and leaf pixel shaders.
-constexpr pcstr kMeshFiles[] = {"da_tree_mesh_wood.vs", "da_tree_mesh_leaf.vs", "da_tree_bake_wood.ps", "da_tree_bake_leaf.ps"};
 
 // The bake's passes: no stencil, both sides, the depth only for the views; the vegetation's texture arrays and the
 // samplers bound by name where a shader asks for them.
@@ -298,14 +295,14 @@ QuadRec quad(float x0, float y0, float x1, float y1, float w, float h, float s0,
 // the foliage), the buffers, the quads' geometry.
 struct Shared
 {
-    bool tried{}, common{}, trees{}, lods{}, mesh{}, gpu{}, gpu_failed{};
-    ref_shader s_mass, s_wood, s_resolve, s_chain, s_mip, s_mip_top, s_lods, s_part, s_cover, s_mesh_wood, s_mesh_leaf;
+    bool tried{}, common{}, trees{}, lods{}, gpu{}, gpu_failed{};
+    ref_shader s_resolve, s_chain, s_mip, s_mip_top, s_lods, s_part, s_cover, s_mesh_wood, s_mesh_leaf;
     // An empty texture list: set, the backend unbinds the textures it bound and forgets them (unbind).
     ref_texture_list no_tex;
     MipTex ss_d, ss_nm, ss_m, stage_d, stage_nm, stage_m, fill_d, fill_nm, fill_m;
     DepthTex ss_z;
     // (The SpeedTree models' items: row r the record r, its morph 0, its z 0 and its fade 1, r3\da_tree_mesh_vs.h tree_mesh_inst.)
-    GpuBuffer quads_b, cells_b, k_b, inst_b, chunks_b, tables_b, lut_b, dummy_b, mesh_items_b;
+    GpuBuffer quads_b, cells_b, k_b, inst_b, tables_b, lut_b, mesh_items_b;
     VertexStagingBuffer vb;
     IndexStagingBuffer ib;
     ref_geom geom;
@@ -319,7 +316,7 @@ bool shaders()
     g_sh.tried = true;
     if (!files_present(kCommonFiles))
     {
-        Msg("! [trees] the billboard bake's shaders are missing: the trees' billboards keep their stock cells, level_lods its own");
+        Msg("! [trees] the billboard bake's shaders are missing: the trees keep their meshes to the far plane, level_lods its own");
         return false;
     }
     STextureList none;
@@ -332,13 +329,13 @@ bool shaders()
     g_sh.common = ready(g_sh.s_resolve) && ready(g_sh.s_chain) && ready(g_sh.s_cover);
     if (g_sh.common && files_present(kTreeFiles))
     {
-        static CBlender_tree_bake b_mass("da_shrub_cluster", "da_tree_bake_mass", true), b_wood("da_shrub_wood", "da_tree_bake_wood", true),
+        static CBlender_tree_bake b_mesh_wood("da_tree_mesh_wood", "da_tree_bake_wood", true), b_mesh_leaf("da_tree_mesh_leaf", "da_tree_bake_leaf", true),
             b_mip("da_tree_bake_quad", "da_tree_bake_mip", false), b_mip_top("da_tree_bake_quad", "da_tree_bake_mip_top", false);
-        g_sh.s_mass.create(&b_mass, "r2" DELIMITER "da_tree_bake_mass");
-        g_sh.s_wood.create(&b_wood, "r2" DELIMITER "da_tree_bake_wood");
+        g_sh.s_mesh_wood.create(&b_mesh_wood, "r2" DELIMITER "da_tree_bake_mesh_wood");
+        g_sh.s_mesh_leaf.create(&b_mesh_leaf, "r2" DELIMITER "da_tree_bake_mesh_leaf");
         g_sh.s_mip.create(&b_mip, "r2" DELIMITER "da_tree_bake_mip");
         g_sh.s_mip_top.create(&b_mip_top, "r2" DELIMITER "da_tree_bake_mip_top");
-        g_sh.trees = ready(g_sh.s_mass) && ready(g_sh.s_wood) && ready(g_sh.s_mip) && ready(g_sh.s_mip_top);
+        g_sh.trees = ready(g_sh.s_mesh_wood) && ready(g_sh.s_mesh_leaf) && ready(g_sh.s_mip) && ready(g_sh.s_mip_top);
     }
     if (g_sh.common && files_present(kLodsFiles))
     {
@@ -347,18 +344,9 @@ bool shaders()
         g_sh.s_part.create(&b_part, "r2" DELIMITER "da_tree_bake_part");
         g_sh.lods = ready(g_sh.s_lods) && ready(g_sh.s_part);
     }
-    if (g_sh.trees && files_present(kMeshFiles))
-    {
-        static CBlender_tree_bake b_mesh_wood("da_tree_mesh_wood", "da_tree_bake_wood", true), b_mesh_leaf("da_tree_mesh_leaf", "da_tree_bake_leaf", true);
-        g_sh.s_mesh_wood.create(&b_mesh_wood, "r2" DELIMITER "da_tree_bake_mesh_wood");
-        g_sh.s_mesh_leaf.create(&b_mesh_leaf, "r2" DELIMITER "da_tree_bake_mesh_leaf");
-        g_sh.mesh = ready(g_sh.s_mesh_wood) && ready(g_sh.s_mesh_leaf);
-        if (!g_sh.mesh)
-            Msg("! [trees] the billboard bake's shaders of the SpeedTree models failed: those trees keep their meshes to the far plane");
-    }
     if (!g_sh.common || !g_sh.trees || !g_sh.lods)
-        Msg("! [trees] the billboard bake's shaders failed (%s%s%s): the stock cells stay where it cannot run", g_sh.common ? "" : "passes ",
-            g_sh.trees ? "" : "trees ", g_sh.lods ? "" : "level_lods");
+        Msg("! [trees] the billboard bake's shaders failed (%s%s%s): the trees keep their meshes and level_lods its own where it cannot run",
+            g_sh.common ? "" : "passes ", g_sh.trees ? "" : "trees ", g_sh.lods ? "" : "level_lods");
     return g_sh.common;
 }
 
@@ -377,8 +365,7 @@ bool gpu()
         g_sh.fill_m.create(kStage, kStage, kLevels, rg);
     ok = ok && make_buffer(g_sh.quads_b, kMaxQuads * kQuadRec, nullptr) && make_buffer(g_sh.cells_b, kMaxCells * 16, nullptr) &&
         make_buffer(g_sh.k_b, kMaxCells * kKLevels * 4, nullptr, true) && make_buffer(g_sh.inst_b, kMaxInst * kInstRec, nullptr) &&
-        make_buffer(g_sh.chunks_b, kMaxBakeChunks * kChunkRec, nullptr) && make_buffer(g_sh.tables_b, kTabTotal * 16, nullptr) &&
-        make_buffer(g_sh.lut_b, 256 * 4, nullptr) && make_buffer(g_sh.dummy_b, 64, nullptr);
+        make_buffer(g_sh.tables_b, kTabTotal * 16, nullptr) && make_buffer(g_sh.lut_b, 256 * 4, nullptr);
     if (ok)
     {
         u32 items[kMaxInst * 2];
@@ -407,7 +394,7 @@ bool gpu()
         ok = bool(g_sh.geom);
     }
     if (!ok)
-        Msg("! [trees] the billboard bake's targets could not be made: the stock cells stay");
+        Msg("! [trees] the billboard bake's targets could not be made: the trees keep their meshes, level_lods its own");
     g_sh.gpu = ok;
     g_sh.gpu_failed = !ok;
     return ok;
@@ -418,8 +405,7 @@ void release_gpu()
     for (MipTex* t : {&g_sh.ss_d, &g_sh.ss_nm, &g_sh.ss_m, &g_sh.stage_d, &g_sh.stage_nm, &g_sh.stage_m, &g_sh.fill_d, &g_sh.fill_nm, &g_sh.fill_m})
         t->release();
     g_sh.ss_z.release();
-    for (GpuBuffer* b : {&g_sh.quads_b, &g_sh.cells_b, &g_sh.k_b, &g_sh.inst_b, &g_sh.chunks_b, &g_sh.tables_b, &g_sh.lut_b, &g_sh.dummy_b,
-             &g_sh.mesh_items_b})
+    for (GpuBuffer* b : {&g_sh.quads_b, &g_sh.cells_b, &g_sh.k_b, &g_sh.inst_b, &g_sh.tables_b, &g_sh.lut_b, &g_sh.mesh_items_b})
         b->release();
     if (g_sh.geom)
         g_sh.geom.destroy();
@@ -432,11 +418,11 @@ void release_gpu()
 
 void release_shaders()
 {
-    for (ref_shader* s : {&g_sh.s_mass, &g_sh.s_wood, &g_sh.s_resolve, &g_sh.s_chain, &g_sh.s_mip, &g_sh.s_mip_top, &g_sh.s_lods,
-             &g_sh.s_part, &g_sh.s_cover, &g_sh.s_mesh_wood, &g_sh.s_mesh_leaf})
+    for (ref_shader* s : {&g_sh.s_resolve, &g_sh.s_chain, &g_sh.s_mip, &g_sh.s_mip_top, &g_sh.s_lods, &g_sh.s_part, &g_sh.s_cover,
+             &g_sh.s_mesh_wood, &g_sh.s_mesh_leaf})
         s->destroy();
     g_sh.no_tex = ref_texture_list{};
-    g_sh.tried = g_sh.common = g_sh.trees = g_sh.lods = g_sh.mesh = false;
+    g_sh.tried = g_sh.common = g_sh.trees = g_sh.lods = false;
 }
 
 void upload(CBackend& cmd, const GpuBuffer& b, u32 offset, const void* data, u32 bytes)
@@ -743,7 +729,7 @@ struct TmplState
     float day{};
 };
 
-constexpr u32 kLookParts = 10;
+constexpr u32 kLookParts = 9;
 
 struct TreeBake
 {
@@ -759,12 +745,11 @@ struct TreeBake
     // Each cell set's state (a template's, then the dead looks', da_trees.h).
     xr_vector<TmplState> st;
     // The batch in the works: its cell sets (a row of the staging each), its views done; each set's API view, chunk
-    // ranges (drWood8, drCluster), views, hemisphere light's scale and season.
+    // views, hemisphere light's scale and season.
     struct Item
     {
         u32 set{}, row{};
         DaTreeBbTemplate tb{};
-        u32 first[2]{}, count[2]{};
         ViewXf view[8]{};
         bool ok[8]{};
         float hscale{};
@@ -861,9 +846,9 @@ float bake_px_per_m()
     return render_h / (2.f * std::tan(deg2rad(std::clamp(g_fov, 5.f, 179.f)) * 0.5f));
 }
 
-// The look every cell shares: the alpha reference, lod.ps's tuning, the billboards' pixels a metre at R, the pixel
-// floor, the snow. Each in its steps, a step taken only three quarters of one past where it stands (a value hovering at
-// a step's edge does not bake everything again and back); a step bakes again. The sun is no part of it: the billboard
+// The look every cell shares: the alpha reference, lod.ps's tuning, the billboards' pixels a metre at R, the snow. Each
+// in its steps, a step taken only three quarters of one past where it stands (a value hovering at a step's edge does not
+// bake everything again and back); a step bakes again. The sun is no part of it: the billboard
 // shader takes the parts' sunlit side under the frame's sun (da_tree_lod.ps; passing clouds moved the sun's share
 // across steps and kept the whole atlas baking). Its elevation and share are kept for the stats.
 u64 tree_look(const DaTreeBbAtlas& info)
@@ -883,7 +868,7 @@ u64 tree_look(const DaTreeBbAtlas& info)
     g_tb.sun_share = share;
     const float px_R = bake_px_per_m() / std::max(info.R, 1.f);
     const float v[] = {float(ps_r__aref_quality), ps_r__lod_hemi * 100.f, ps_r__lod_sat * 100.f, ps_r__lod_bright * 100.f,
-        std::log2(std::max(px_R, 1e-3f)) * 20.f, info.kpx * 100.f, L.snow * 10.f, 0.f, 0.f, float(info.cell)};
+        std::log2(std::max(px_R, 1e-3f)) * 20.f, L.snow * 10.f, 0.f, 0.f, float(info.cell)};
     static_assert(std::size(v) == kLookParts);
     for (u32 i = 0; i < kLookParts; ++i)
         if (!g_tb.look_set || std::abs(v[i] - float(g_tb.look_q[i])) > 0.75f)
@@ -899,60 +884,28 @@ u64 tree_season(u32 species)
     return species < kSpecies ? hash_floats(&t[kTabSeas + species * kSeasF4].x, kSeasF4 * 4, 1.f / 256.f) : 0;
 }
 
-// A cell set's batch item (record `row`): its template's record in the set's look, its chunks (the far tiers at R: the
-// trunk and the main limbs over the pixel floor - the view's last wood there -, the clusters the pixel floor keeps, unthinned: the view's clusters run on to R and dissolve into the billboard, so it
-// shows what they show - baked from the blobs, a poplar's billboard stood as flat daubs with the sky between them),
-// its views. A SpeedTree model's set draws its mesh's billboard level instead (tree_draw_view), its record's scale its
-// fit. False: no item; `later` with it: its chunks do not fit the batch's room beside the items before it (it waits
-// for the next batch whole - a cut one baked half a tree).
-bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vector<u32>& recs, xr_vector<ChunkRec>& chunks, bool& later)
+// A cell set's batch item (record `row`): its template's record in the set's look - its scale its fit -, its views.
+// False: no item.
+bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vector<u32>& recs)
 {
-    later = false;
-    if (!da_trees_bb_template(set, it.tb) || it.tb.tmpl >= P.templates.size() || (it.tb.mesh && !g_sh.mesh))
+    if (!da_trees_bb_template(set, it.tb) || it.tb.tmpl >= P.templates.size())
         return false;
     const Template& T = P.templates[it.tb.tmpl];
     const DaTreeBbTemplate& tb = it.tb;
-    u32 firsts[2]{}, counts[2]{};
-    float keeps[2] = {1.f, 1.f};
-    if (!tb.mesh)
-    {
-        const float px = bake_px_per_m() / std::max(g_tb.info.R, 1.f);
-        const float keep_c = floor_keep(2.f * T.cluster_r, px, std::max(g_tb.info.kpx, 0.5f) * 2.f);
-        // (The clusters on now, as the view's far tier draws them: the record's look below.)
-        u32 c_first = 0, c_count = kept(T.count[kKindCluster], keep_c);
-        Foliage fo(P, tb.tmpl, tb.species, tb.dead, tb.red, tb.youth, float(u8f(tb.youth * 0.8f)) * (1.f / 255.f), 0.f);
-        if (const OnMap* on = keep_c < 1.f ? fo.of(kKindCluster) : nullptr)
-        {
-            c_first = on->at(0);
-            c_count = on->at(kept(on->n, keep_c)) - c_first;
-        }
-        firsts[0] = T.first[kKindWood];
-        firsts[1] = T.first[kKindCluster] + c_first;
-        counts[0] = key_prefix(T.cut.wood[0], T.wood_level[1], 0.495f / px);
-        counts[1] = c_count;
-        keeps[1] = keep_c;
-        size_t need = 0;
-        for (const u32 c : counts)
-            need += (c + kChunk - 1) / kChunk;
-        if (chunks.size() + need > kMaxBakeChunks)
-        {
-            later = !chunks.empty();
-            return false;
-        }
-    }
     it.set = set;
     it.row = row;
     // The record: the template on itself (identity), no wind and no sway, its look's flags, hemi and sun 1 (the
-    // hemisphere light's per-placement part goes through the facets' vertex light); a mesh's scale its fit.
+    // hemisphere light's per-placement part goes through the facets' vertex light), its scale its fit.
     u32 rec[kInstRec / 4]{};
     const float rows[12] = {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f};
     CopyMemory(rec, rows, sizeof(rows));
     const u32 flags = (tb.dead ? kInstDead : 0u) | kInstTree | (tb.red ? kInstRed : 0u);
     // (A young tree's spring lead is 0.6 .. 1 of its youth's share, da_trees.cpp build: their mean.)
     rec[12] = (tb.species & 0xFFu) | (flags << 8) | (u8f(tb.youth * 0.8f) << 24);
-    rec[13] = T.axis_first;
+    // (A tree has no axes: its first axis and their count 0.)
+    rec[13] = 0;
     rec[14] = u8f(1.f) | (u8f(1.f) << 8);
-    rec[15] = f16(tb.mesh ? tb.fit : 1.f) | (0x5bd1u << 16);
+    rec[15] = f16(tb.fit) | (0x5bd1u << 16);
     rec[16] = h2(1.f, 0.f);
     rec[17] = h2(0.f, 0.f);
     rec[18] = h2(1.f, 0.f);
@@ -960,18 +913,11 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     rec[20] = h2(0.f, 0.f);
     rec[21] = h2(0.f, 0.f);
     rec[22] = h2(T.height, 0.f);
-    rec[23] = (T.aux_first & 0xFFFFFFu) | (u8f(tb.youth) << 24);
-    // (No axis records: the bake's chunks are rigid.)
+    rec[23] = u8f(tb.youth) << 24;
+    // (No axis records: a baked tree does not bend.)
     rec[24] = ~0u;
-    rec[25] = T.axis_count;
+    rec[25] = 0;
     recs.insert(recs.end(), std::begin(rec), std::end(rec));
-    for (u32 k = 0; k < 2; ++k)
-    {
-        it.first[k] = u32(chunks.size());
-        for (u32 e = 0; e < counts[k]; e += kChunk)
-            chunks.push_back(ChunkRec{row, firsts[k] + e, std::min(kChunk, counts[k] - e) | (255u << 16) | kChunkRigid, h2(keeps[k], 0.f)});
-        it.count[k] = u32(chunks.size()) - it.first[k];
-    }
     // The views: each facet's quad onto its cell inside the gutter (the view fills the whole cell, the gutter the trees
     // beyond the facet's edges).
     const float gu = float(g_tb.info.gutter) / float(g_tb.info.width), gv = float(g_tb.info.gutter) / float(g_tb.info.height);
@@ -990,9 +936,8 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     return true;
 }
 
-// The template's far tiers into view f of its item (a SpeedTree model's: its billboard level's wood and foliage, at
-// morph 0 and whole).
-void tree_draw_view(CBackend& cmd, const Population& P, const TreeBake::Item& it, u32 f)
+// The template's mesh into view f of its item: its billboard level's wood and every leaf, at morph 0 and whole.
+void tree_draw_view(CBackend& cmd, const TreeBake::Item& it, u32 f)
 {
     const ViewXf& vx = it.view[f];
     const u32 cell = g_tb.info.cell;
@@ -1000,22 +945,26 @@ void tree_draw_view(CBackend& cmd, const Population& P, const TreeBake::Item& it
     cmd.set_xform_world(Fidentity);
     cmd.set_xform_view(vx.V);
     cmd.set_xform_project(vx.P);
-    // The camera's metres a pixel at a metre of depth, so that at the view's depth a pixel is a runtime pixel at R: the
-    // far tiers' sizes on the screen, their wire rule and their leaves' clumps decide as they do at the switch.
+    // The camera's metres a pixel at a metre of depth, so that at the view's depth a pixel is a runtime pixel at R (its
+    // leaves are the tree's own, as the view draws them at the switch).
     const Latch& L = latch();
     const float m_px = std::max(g_tb.info.R, 1.f) / std::max(bake_px_per_m(), 1.f) / std::max(vx.depth, 1.f);
-    const auto constants = [&](float draw_x, float draw_y, float draw_z, float cam_w) {
-        cmd.set_c("da_shrub_draw", draw_x, draw_y, draw_z, 0.f);
+    Fvector up;
+    vx.V.transform_dir(up, Fvector{0.f, 1.f, 0.f});
+    const ref_shader* progs[2] = {&g_sh.s_mesh_wood, &g_sh.s_mesh_leaf};
+    for (u32 k = 0; k < 2; ++k)
+    {
+        cmd.set_Element((*progs[k])->E[0]);
+        cmd.set_c("da_shrub_chunk0", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_shrub_draw", 0.f, 0.f, 0.f, 0.f);
         // (Every element: the view's draws leave their class in the vertex shader's constants, da_veg.cpp draw_range.)
         cmd.set_c("da_shrub_class", 0.f, 0.f, 0.f, 0.f);
-        cmd.set_c("da_shrub_cam", vx.eye.x, vx.eye.y, vx.eye.z, cam_w);
+        cmd.set_c("da_shrub_cam", vx.eye.x, vx.eye.y, vx.eye.z, m_px);
         cmd.set_c("da_shrub_fwd", vx.fwd.x, vx.fwd.y, vx.fwd.z, 0.f);
         cmd.set_c("da_shrub_time", 0.f, 0.f, 0.f, 0.f);
         // (The sun straight ahead of the camera: the leaves' translucency at its full value, the billboard's shader turns
         // it to the frame's sun, and the parts' sunlit side too.)
         cmd.set_c("da_shrub_sun", vx.fwd.x, vx.fwd.y, vx.fwd.z, L.snow);
-        Fvector up;
-        vx.V.transform_dir(up, Fvector{0.f, 1.f, 0.f});
         cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
         cmd.set_c("da_shrub_bend_cap", 0.f, 0.f, 0.f, 0.f);
         // (No wind motor bends a baked tree.)
@@ -1024,44 +973,10 @@ void tree_draw_view(CBackend& cmd, const Population& P, const TreeBake::Item& it
         cmd.SRVSManager.SetVSResource(2, g_sh.inst_b.srv);
         cmd.SRVSManager.SetVSResource(4, g_sh.tables_b.srv);
         cmd.SRVSManager.SetPSResource(4, g_sh.tables_b.srv);
-    };
-    if (it.tb.mesh)
-    {
-        // (Its leaves are the tree's own, a runtime pixel at R as the view draws them.)
-        const ref_shader* progs[2] = {&g_sh.s_mesh_wood, &g_sh.s_mesh_leaf};
-        for (u32 k = 0; k < 2; ++k)
-        {
-            cmd.set_Element((*progs[k])->E[0]);
-            cmd.set_c("da_shrub_chunk0", 0.f, 0.f, 0.f, 0.f);
-            constants(0.f, 0.f, 0.f, m_px);
-            cmd.SRVSManager.SetVSResource(9, g_sh.mesh_items_b.srv);
-            da_trees_bb_mesh_draw(cmd, it.tb, it.row, k == 1);
-            for (const u32 slot : {8u, 9u})
-                cmd.SRVSManager.SetVSResource(slot, nullptr);
-            unbind(cmd);
-        }
-        return;
-    }
-    static constexpr u32 kDraws[2] = {drWood8, drCluster};
-    const ref_shader* progs[2] = {&g_sh.s_wood, &g_sh.s_mass};
-    for (u32 k = 0; k < 2; ++k)
-    {
-        if (!it.count[k])
-            continue;
-        const u32 d = kDraws[k];
-        cmd.set_Element((*progs[k])->E[0]);
-        cmd.set_c("da_shrub_chunk0", float(it.first[k]), 0.f, 0.f, 0.f);
-        // (The clusters as if sixteen times nearer: their leaves resolved into cells - a few pixels across at R a part
-        // is its mean blot, a disc as wide as the root of its cover, and a thin crown's discs stood apart as dots and
-        // dashes with the sky between them - and clipped against the dither, the bake's samples averaging both into the
-        // crown's true cover; the wood keeps a runtime pixel at R.)
-        constants(float(chunk_verts(d) / kChunk), float(kDrawKind[d]), float(d), k == 1 ? m_px / kBakeLeafZoom : m_px);
-        cmd.SRVSManager.SetVSResource(0, P.elems_b.srv);
-        cmd.SRVSManager.SetVSResource(1, P.axes_b.srv);
-        cmd.SRVSManager.SetVSResource(3, g_sh.chunks_b.srv);
-        cmd.SRVSManager.SetVSResource(5, g_sh.dummy_b.srv);
-        cmd.SRVSManager.SetVSResource(6, P.aux_b.srv ? P.aux_b.srv : g_sh.dummy_b.srv);
-        draw_chunks(cmd, d, it.count[k]);
+        cmd.SRVSManager.SetVSResource(9, g_sh.mesh_items_b.srv);
+        da_trees_bb_mesh_draw(cmd, it.tb, it.row, k == 1);
+        for (const u32 slot : {8u, 9u})
+            cmd.SRVSManager.SetVSResource(slot, nullptr);
         unbind(cmd);
     }
 }
@@ -1209,7 +1124,6 @@ u32 tree_frame(Work& work)
     const u64 t0 = CPU::QPC();
     u32 views = 0;
     xr_vector<u32> stale, recs;
-    xr_vector<ChunkRec> chunks;
     bool tables_up = false;
     while (budget)
     {
@@ -1230,22 +1144,17 @@ u32 tree_frame(Work& work)
             // A full bake and a jump's fill the staging's rows; a progressive one a template at a time.
             const u32 n = full || hurry ? std::min(u32(stale.size()), rows) : 1u;
             recs.clear();
-            chunks.clear();
             for (u32 i = 0; i < stale.size() && g_tb.batch.size() < n; ++i)
             {
                 TreeBake::Item it;
-                bool later = false;
-                if (tree_item(*P, stale[i], u32(g_tb.batch.size()), it, recs, chunks, later))
+                if (tree_item(*P, stale[i], u32(g_tb.batch.size()), it, recs))
                     g_tb.batch.push_back(it);
-                else if (later)
-                    break;
                 else
                     g_tb.st[stale[i]] = TmplState{true, look, 0, day};
             }
             if (g_tb.batch.empty())
                 continue;
             upload(cmd, g_sh.inst_b, 0, recs.data(), u32(recs.size() * 4));
-            upload(cmd, g_sh.chunks_b, 0, chunks.data(), u32(chunks.size() * sizeof(ChunkRec)));
             clear_stage(cmd);
             g_tb.views_done = 0;
         }
@@ -1262,7 +1171,7 @@ u32 tree_frame(Work& work)
             const TreeBake::Item& it = g_tb.batch[r];
             if (it.ok[f])
             {
-                tree_draw_view(cmd, *P, it, f);
+                tree_draw_view(cmd, it, f);
                 resolve(cmd, f * info.cell, r * info.cell, info.cell, info.cell, kSS, 0.f, 0, kOne);
                 ++views;
                 --budget;
@@ -2169,8 +2078,6 @@ void dump(CBackend& cmd)
 // Interface
 // ======================================================================================================
 bool da_trees_bake_available() { return shaders() && g_sh.trees && gpu(); }
-
-bool da_trees_bake_owns_atlas() { return g_sh.trees && g_sh.gpu; }
 
 void da_trees_bake_level_load()
 {

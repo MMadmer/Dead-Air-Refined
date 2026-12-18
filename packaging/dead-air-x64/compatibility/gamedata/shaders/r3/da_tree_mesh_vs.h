@@ -13,7 +13,7 @@ ByteAddressBuffer	da_tree_mesh_v		: register(t7);	// the meshes' vertices, 36 by
 ByteAddressBuffer	da_tree_mesh_leaf	: register(t8);	// the leaves' records, 32 bytes each (da_tree_mesh_leaf_vs.h)
 ByteAddressBuffer	da_tree_mesh_item	: register(t9);	// the draw's items: the record and the word (8 bytes each)
 
-uniform float4	da_tree_mesh;	// x the draw's first vertex, y its first item, z its level, w the model's first leaf record
+uniform float4	da_tree_mesh;	// three integers' bits: x the draw's first vertex, y its first item, z the model's first leaf record
 uniform float4	da_tree_mesh_b;	// xyz the crown's middle (model space), w the model's height (m)
 // The foliage's thinning (da_trees.cpp Mesh::leaf_levels): x the leaves a tree wears whole, y and z the scale of a tree
 // at z - max(1, y exp(z z)) -, w the preset's growth of every leaf.
@@ -24,7 +24,8 @@ struct tree_mesh_vtx
 	float3	p;
 	float3	next;	// the wood's: the next level's place's offset
 	float	ao;
-	uint	flags;	// 1 the file's binormal mirrored; the wood's: bits 1-2 the bone's order off the trunk, bits 3-7 the radius's code; the foliage's: 2 a triangle's first vertex
+	uint	flags;	// 1 the file's binormal mirrored; the wood's: bits 1-2 the bone's order off the trunk, bits 3-7 the
+					// radius's code; the foliage's: 2 a triangle's first vertex
 	float3	n;
 	float3	d;		// the wood's texture's v direction, the foliage's +u
 	float2	uv;		// the wood's in the model's metres
@@ -51,7 +52,7 @@ tree_mesh_vtx	tree_mesh_load	(uint v)
 // 0 gone, 12 bits).
 uint2	tree_mesh_item	(uint iid)
 {
-	return da_tree_mesh_item.Load2((uint(da_tree_mesh.y + 0.5f) + iid) * 8u);
+	return da_tree_mesh_item.Load2((asuint(da_tree_mesh.y) + iid) * 8u);
 }
 float	tree_mesh_morph	(uint w)	{ return float(w & 0xFFu) / 255.0f; }
 float	tree_mesh_z		(uint w)	{ return float((w >> 8) & 0xFFFu) / 4095.0f; }

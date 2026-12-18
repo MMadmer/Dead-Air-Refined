@@ -27,14 +27,13 @@ and `out/tree_layers.json`).
 
 Every element is one object of a photograph - a leaf, a leaflet, a needle or a needle pair - cut from its ground,
 turned along its midrib and stretched over the square: the petiole's end at v 0.016, the tip at 0.984, the breadth
-over u 0.03..0.97 (the tree converter measures a grown tree's leaves the same way, so every layer's square is the
-leaf it is drawn on: `leaf_fit` 1/0.968, 1/0.94, 0.016/0.968 for every species). A species has two to four leaves of
-its own, drawn one by each leaf's hash among its layers a..b (`shrub_leaf_layer`): the layers its grown trees' leaves
-are - a compound or palmate species' leaflets one by one, or its whole leaves where the twig the modeller grew carries
-whole compound leaves (`grown.json`'s `leaves`); a grown leaf takes their mean size and proportions. The far
+over u 0.03..0.97 (every layer's square is the leaf it is drawn on: `leaf_fit` 1/0.968, 1/0.94, 0.016/0.968 for
+every species). A species has two to four leaves of
+its own, drawn one by each leaf's hash among its layers a..b (`shrub_leaf_layer`): a compound or palmate species'
+leaflets one by one, or its whole leaves. The far
 crown's clumps draw the spray card: a simple-leaved species' leaves composed round its spray's stretch of shoot by the
 phyllotaxis (`compose_spray`, the leaves' size and the spray's from `tree_leaf_botany.py`), a compound species' whole
-leaf (its leaflets along the rachis, or fanned from the petiole), a species whose grown leaves are whole its first leaf.
+leaf (its leaflets along the rachis, or fanned from the petiole), a species whose leaves are drawn whole its first leaf.
 `build_arrays.py` evens the layers to what draws them (`build/arrays/even`): a species' leaves to one element, their
 mean length over width, and a card to the far clumps' box (0.76 by 0.72, `da_shrub_mass.h`), each at its own
 proportions - a narrower one centred across the square, a broader one shortened toward the petiole, its relief steeper
@@ -61,9 +60,8 @@ coverage goes to the data as `card_cover` (the far mass's leaf area per clump). 
 
 `sources.json` in the work folder names every source with its url, licence and author (`ASSET_CREDITS.md`);
 `megascans_wanted.md` lists the scans that would replace the stopgaps (another species' twig, a dried leaf, one
-photograph). Each species' master set (`pbr/<sid>/<sid>_leaf.png`, `_leaf_n`, `_leaf_rma`, `_leaf_t`: base colour
-and coverage, normal, roughness / metal / AO / height, transmission; PNG and KTX2, `TEXTURE_MAPS.md`) is what the
-Blender scenes of the grown variants wear.
+photograph). Each species has a master set (`pbr/<sid>/<sid>_leaf.png`, `_leaf_n`, `_leaf_rma`, `_leaf_t`: base
+colour and coverage, normal, roughness / metal / AO / height, transmission; PNG and KTX2, `TEXTURE_MAPS.md`).
 
 ## Needles
 
@@ -71,8 +69,7 @@ A conifer's needle tuft is a stretch of shoot in its photographed needles (or ne
 the shoot and foreshortened by where round the shoot it stands, the ones behind the shoot under it (`compose_tuft`):
 the near tier crosses two such quads about the shoot, the far tiers turn one to the eye, the clusters draw it as a
 brush (`SHRUB_LEAF_NEEDLES`). Scots pine: two tufts of The Grove's own pine needles (pairs, 4-7 cm); Norway spruce:
-two tufts of The Grove's Pacific silver fir needles on a spruce shoot. A grown conifer's file holds its tufts
-(the tree converter's `-tufts`). The bloom shaders draw catkins, cones and fruit procedurally: they need no texture.
+two tufts of The Grove's Pacific silver fir needles on a spruce shoot. The bloom shaders draw catkins, cones and fruit procedurally: they need no texture.
 
 ## Bark
 

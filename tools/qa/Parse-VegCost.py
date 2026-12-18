@@ -13,8 +13,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-KEYS = ["frame", "scene", "sun", "lights", "grass", "grass_gen", "shrubs", "shrubs_bend", "trees", "trees_bend",
-        "trees_bb", "gd", "combine", "trees_cpu", "shrubs_cpu", "veg_wait", "fps"]
+KEYS = ["frame", "scene", "sun", "lights", "grass", "grass_gen", "shrubs", "shrubs_bend", "trees", "trees_bb",
+        "gd", "combine", "trees_cpu", "shrubs_cpu", "veg_wait", "fps"]
 
 
 def parse(path):

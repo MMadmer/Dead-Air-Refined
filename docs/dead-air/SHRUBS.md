@@ -20,7 +20,8 @@ Data: `configs/dead_air_x64_shrubs.ltx` (written by `tools/shrubs/make_shrubs.py
 `SHRUB_DATA.md`); the season day `D`: `SEASONS.md`. Sources: `src/Layers/xrRender/da_shrub_gen.{h,cpp}` (the
 generator, no engine types), `da_shrubs.{h,cpp}` (the shrubs' population: the stock bushes, the species, the
 templates, the tiers), `da_veg.{h,cpp}` and `da_veg_internal.h` (the vegetation core the shrubs share with the
-trees, `TREES.md`: the frame's records and chunks, the culling grid, the bend pass, the draws of every pass); shaders
+trees, `TREES.md`: the frame's records, the culling grid, the passes; the chunks, the bend pass and the element draws
+are the shrubs' alone); shaders
 `r3/da_shrub_*`; hooks in `r2_loader.cpp`, `r2_R_render.cpp`, `render_phase_sun.cpp`, `render_phase_sun_old.cpp`,
 `r2_R_lights.cpp`, `r3_R_rain.cpp`, `r2_R_calculate.cpp`. Tools: `tools/shrubs/` (the data script, the research
 tables in `data/`, the preview generator and its Blender gallery in `preview/`, the leaf and bark texture
@@ -259,7 +260,7 @@ with a quarter's headroom for the local lights' chunks appended later and never 
 slots past it (a frame of more chunks than it grew to) walk the chain themselves. **Bends by axis** (1.6.3,
 `da_shrub_axis_bend.cs`, `da_veg.cpp` `choose_axis_bends`): every element of a twig - its leaves, its segments, its
 fruit - came out of that pass with the very same record, its own walk of the same chain; a plant whose chunks (every
-pass's) bend at least as many elements as its template has axes - a near tree's leaves and twigs, a bush's sprays - has
+pass's) bend at least as many elements as its template has axes - a bush's sprays - has
 each axis bent once instead (one lane an axis, a job a run of 64 of one plant's), its chunks take no slot (their slot
 field all ones) and its elements read their axis's record (the instance record's word 24 its first one; the view's
 plants first, their records a frame back after them). A shared transform cannot tear a leaf off: the leaves of one
@@ -275,7 +276,7 @@ acceleration structure; the stock bushes they replace stand in for them in the r
 and the puddles reflect a bush where one stands (in its stock look), the occlusion and shadow rays skipping the
 crowns as they skip every swaying crown (the shrubs' shadows come from their own cascade passes).
 
-**The GPU cut** (1.6.3, the trees' cut's last phase: `r3/da_tree_cut.cs` `CUT_KEEP`, `da_veg.cpp` `emit`): every chunk the
+**The GPU cut** (1.6.3, `r3/da_tree_cut.cs` `CUT_KEEP`, `da_veg.cpp` `emit`): every chunk the
 view's walk emits is a candidate of the cut instead of a draw of its own, its route the draw the CPU chose for it (its
 tier by the bush's distance, nothing about the look changes). After the trees are drawn - their trunks and crowns in the
 depth - one lane an element leaves out what its vertex shaders would have thrown away: out of the view by its own bent
@@ -304,8 +305,8 @@ crossing an end shrinking away (exact motion vectors, no dither); every switch i
 wood level dissolving out where its tier ends (the finest twigs past `d0`, the twigs past `d1`, a bare bush's a
 tier later, the branches past `d2`, the stems at a half beyond it), the blades giving way to diamonds. The
 distances scale with the bush's size. The pixel floor keeps the share `(size x px / floor)^2` of an element kind
-(at least 3 %) and grows the survivors by `1 / sqrt(keep)` - the prefix ending softly (`da_veg.cpp` `emit_thinned`,
-the trees' too: its last 30 % shrinks away by rank in groups of its own, each group's shrink in its chunks' keep
+(at least 3 %) and grows the survivors by `1 / sqrt(keep)` - the prefix ending softly (`da_veg.cpp` `emit_thinned`:
+its last 30 % shrinks away by rank in groups of its own, each group's shrink in its chunks' keep
 word, the rest grown a little more to hold the area; with a hard end each element at the prefix's end popped in
 and out, grown, as the distance moved it - a near crown's leaves and a far one's clusters blinked as one walked,
 in the view and in the shadows alike); a wood segment thinner than the floor is kept with the
@@ -494,7 +495,7 @@ stem's a tenth, a twig's a few hundredths), the motors (bodies, shots, blasts) p
 length as the lever - a cantilever's deflection at a share of its
 length is its tip angle times the square root of the share. (Swung by `da_sway` at their own frequencies as the
 whole motion, the twigs went back and forth three to fourteen times a second in any breeze - 40 % of a birch crown's
-motion over 4-8 Hz at 7 m - and the crowns read as twitching; the grafted wood of the trees shares this bend.)
+motion over 4-8 Hz at 7 m - and the crowns read as twitching.)
 Leaves flutter about their petioles on top (the
 species' flutter, the sheltered inner leaves less) in **eddies carried downwind** (frozen
 turbulence, at 1.5-5.5 m/s by the wind's strength): two analytic waves give each place its eddy's strength and a
@@ -601,7 +602,7 @@ of small cream fertile florets ringed by large flat white sterile flowers.
   floor still its distance's; -1 as drawn.
 - `r__shrubs_lod_scale <0.05..20>` (QA, default 1): scales the blade distance (the tiers' calibration).
 - `r__shrubs_cut 0|1` (QA, default 1): 0 draws the shrubs' view as the CPU chose it, without the GPU cut - an A/B.
-- `r__veg_axis_bends 0|1` (QA, default 1): 0 bends every plant, the trees too, by its chunks' slots (none by its axes).
+- `r__veg_axis_bends 0|1` (QA, default 1): 0 bends every bush by its chunks' slots (none by its axes).
 - `r__dbg_shrubs <mask>` (QA): hides draws - 1 wood, 2 every leaf draw, 4 blooms, 8 clusters, 16 blobs, 32 the
   shadow and rain passes, 64 the blades, 128 the cut quads, 256 the sprays.
 

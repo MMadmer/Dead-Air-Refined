@@ -148,16 +148,10 @@ struct Arch
     float zig{0.14f};            // the young shoots' kink at every node (rad, side to side; a hawthorn's zigzag 0.3)
     float prickle_young{0.f};    // > 0: only on the young growth - a branch's last metres (this many), every twig
                                  // (hawthorn, sea buckthorn); 0: along the stems and branches (roses, gooseberry)
-    // Trees (generate_grown, docs/dead-air/TREES.md): the autumn's order inside the crown (the weight of the height: the top
+    // Trees (da_trees.cpp, docs/dead-air/TREES.md): the autumn's order inside the crown (the weight of the height: the top
     // first; of the shade: + the inner leaves first - birch, aspen, poplar, willow -, - the outer ones: maple, oak;
-    // autumn_inside 0/1 sets the shade's alone), the cones at the shoot tips (the bloom keys' when those give no
-    // flowers: share, length - cone_len or cone_size -, droop); the apical dominance (apex_cone: the share of the
-    // crown's height under the apex narrowed to a cone from it, the branches shortening linearly toward the top;
-    // apex_leader: the top metres that are the leader and its short whorls - a spruce's spire).
-    float apex_cone{0.f}, apex_leader{1.25f};
+    // autumn_inside 0/1 sets the shade's alone).
     float autumn_order[2]{0.4f, 0.f};
-    float cone_share{0.f}, cone_len{0.f}, cone_droop{0.5f};
-    bool max_leaves_set{};       // the data gave max_leaves (a tree's cap otherwise goes with its leaf area)
 };
 
 // An axis: one stem, branch, twig or shoot, from its base along its segments.
@@ -256,81 +250,11 @@ struct Template
     V3 bmin, bmax;
     float height{}, width{};
     float leaf_area{};
-    bool tree{}; // a tree's (generate_grown)
 };
 
 // One bush of the species at height h and width w (m), the seed choosing its variant.
 void generate(const Arch& arch, float h, float w, uint32_t seed, Template& out);
 
-// ---- Grown trees (docs/dead-air/TREES.md, "Grown trees"; tools/trees/FORMAT.md, "Grown tree file") ----------------
-// A tree a growth simulator made whole (tools/trees/grove): gamedata/meshes/da/trees/<name>.dtgr holds its wood as
-// polylines with radii (the trunk an axis without a parent, every other axis after its parent) and every leaf as it grew.
-struct GrownAxis
-{
-    int32_t parent{-1};
-    uint32_t level{};
-    float attach{};
-    uint32_t first_point{}, n_points{};
-    uint32_t flags{}; // 1: dead wood (grey, bare); 2: a root (still, bare)
-};
-struct GrownPoint
-{
-    V3 p;
-    float r{};
-};
-struct GrownLeaf
-{
-    V3 p, dir, side; // the petiole's start, the midrib (unit), across the blade (unit; cross(dir, side) its upper side)
-    float len{}, wid{};
-    uint32_t axis{};
-    float s{};
-};
-struct GrownWood
-{
-    std::vector<GrownAxis> axes;
-    std::vector<GrownPoint> points;
-    std::vector<GrownLeaf> leaves;
-    V3 bmin, bmax; // the wood's and the leaves' box
-};
-// Parses a .dtgr file's bytes; false (why: the reason) for a malformed one.
-bool read_grown(const void* data, size_t bytes, GrownWood& out, const char** why = nullptr);
-// A grown tree's crown as the fit reads it (m): its top, the height its leaves start at (their lowest thirtieth) and half
-// its span (the larger of its leaves' extents across, the outermost two hundredth left out each side) - a stock crown's
-// span is its cards' larger extent.
-struct GrownCrown
-{
-    float top{}, base{}, radius{};
-};
-GrownCrown grown_crown(const GrownWood& wood);
-// What a grown tree is fitted to (model space, m): the stock model's height, the height its crown starts at and its
-// crown's span (0: the grown tree's own proportions), the world's vertical in the model and the stock trunk's centre line
-// (its points from the root up, n of them; none: upright).
-struct GrownFit
-{
-    float height{}, crown_base{}, span{};
-    V3 up{0.f, 1.f, 0.f};
-    const V3* trunk{};
-    uint32_t n{};
-    GrownCrown crown{}; // the grown tree's own (grown_crown's; top 0: read from its leaves)
-};
-// The grown tree fitted to the stock model it replaces, as the stock crown stood (the form the stock trees and the trees
-// grown on their skeletons had): the clear trunk drawn to the stock crown's base, the crown to its top and span, each
-// within a third either way of the tree's own scale, its leaves and wood thickness at that scale; a leaning tree's limbs
-// turned about their feet to the world's vertical; then the stem - the trunk and the leaders that carried it on - moved
-// across slice by slice onto the stock trunk's line, every limb whole with the point it leaves the stem at.
-void fit_grown(GrownWood& wood, const GrownFit& fit);
-// The grown tree as a template: its wood and leaves as the file has them, its species' flowers, fruit, catkins and cones
-// on its leafy shoots, then the light inside its crown (a grid of its leaves), the seasonal order, the mechanics, the
-// clusters and blobs; elem_cap: the most leaf elements the level's budget leaves it (taken alike from every part of
-// the crown: even_order).
-void generate_grown(const Arch& arch, const GrownWood& wood, uint32_t seed, uint32_t elem_cap, Template& out);
-
-// An order of points whose every prefix holds the same share of each part of the crown: the points binned into cells of
-// about eight points each over their box, a cell's points ranked by pri (the highest first), each point keyed by its
-// rank's place among its cell's points (a jitter inside the rank's step from salt). The thinning a prefix makes - the
-// distance's pixel floor, the leaf budget - leaves the crown's shape and density as they were; ordered by the light
-// alone, a prefix was the crown's sunlit shell, its inside and its underside gone at a distance.
-std::vector<uint32_t> even_order(const std::vector<V3>& p, const std::vector<float>& pri, uint32_t salt);
 
 // Sets one architecture key of a species section (dead_air_x64_shrubs.ltx: href, envelope, stems, l2_angle,
 // leaf_kind, ...) from its text value; false for a key that is not an architecture key.

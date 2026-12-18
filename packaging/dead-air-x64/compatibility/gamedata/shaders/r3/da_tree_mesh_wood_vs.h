@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The trees' SpeedTree models: the wood's vertex shader. The model's triangles under the grown trees' bark
+// The trees' SpeedTree models: the wood's vertex shader. The model's triangles under the procedural bark
 // (da_shrub_wood.ps, da_shrub_wood_far.ps): the bark by the file's coordinates in metres over the species' tile, its
 // upper zone by the height, no junction; swayed by its limb and its trunk. SHRUB_SHADOW: the shadow maps', depth only.
 // SHRUB_WOOD_FAR: the far bark's, which dithers a tree away over the band it fades into its billboard in.
@@ -16,7 +16,7 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	const uint2 item = tree_mesh_item(iid);
 	const float morph = tree_mesh_morph(item.y), fade = tree_mesh_fade(item.y);
 	const shrub_inst I = shrub_inst_load(item.x);
-	const tree_mesh_vtx V = tree_mesh_load(uint(da_tree_mesh.x + 0.5f) + vid);
+	const tree_mesh_vtx V = tree_mesh_load(asuint(da_tree_mesh.x) + vid);
 	const float fit = tree_mesh_fit(I);
 	const float3 q_rest = shrub_world(I, (V.p + V.next * morph) * fit);
 	const float h_rest = shrub_root_height(I, q_rest);
@@ -33,8 +33,8 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	O.hpos_prev = mul(m_WVP_prev, float4(qp, 1.0f));
 	const float3 n = normalize(shrub_world_nrm(I, V.n));
 	const float3 t = normalize(shrub_world_dir(I, V.d));
-	// The bone's radius (model metres: 0.5 cm x 2^(k/3)) and its order off the trunk; the young twig's skin to the
-	// species' radius as the grown trees' (theirs in the template's metres).
+	// The bone's radius (model metres: 0.5 cm x 2^(k/3)) and its order off the trunk; the young twig's skin up to the
+	// species' twig radius (template metres: the bone's at the model's fit).
 	const float r = 0.005f * exp2(float((V.flags >> 3) & 31u) / 3.0f);
 	const uint level = (V.flags >> 1) & 3u;
 	const float twig_r = shrub_prof(I.species, 16).w;

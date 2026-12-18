@@ -15,7 +15,7 @@ namespace da_st9
 {
 namespace
 {
-constexpr uint32_t kMaxLods = 8;
+constexpr uint32_t kMaxLods = 8, kMaxBones = 16384;
 constexpr uint64_t kMaxVertices = 4000000, kMaxIndices = 12000000;
 constexpr size_t kVertexBytes = 144, kDrawBytes = 16, kBoneBytes = 36;
 // (A tree a hundred metres from its root is no tree of a level.)
@@ -103,6 +103,11 @@ public:
         if (need(at, 4))
             need(at + 4, b.u32(at));
     }
+    float radius(uint64_t at, float unit) const
+    {
+        const float v = f32(at) * unit;
+        return std::abs(v) < kFar || fail("a radius of 100 m or more") ? v : 0.f;
+    }
     void near_root(V3 p) const
     {
         if (!(std::abs(p.x) < kFar && std::abs(p.y) < kFar && std::abs(p.z) < kFar))
@@ -162,6 +167,7 @@ bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, 
         return r.fail("a level of detail over four million vertices or twelve million indices");
 
     Gather wood, leaf;
+    uint64_t gathered = 0;
     for (uint32_t d = 0; d < nd; ++d)
     {
         const uint64_t at_d = d0 + uint64_t(d) * kDrawBytes;
@@ -173,6 +179,10 @@ bool read_lod(const Reader& r, uint64_t at, const std::vector<bool>& two_sided, 
             return r.fail("an index out of range");
         if (facing)
             continue;
+        // (Draws over one range again and again would multiply the level.)
+        gathered += count;
+        if (gathered > ni)
+            return r.fail("draws of more indices than their level holds");
         Gather& g = two_sided[material] ? leaf : wood;
         for (uint32_t k = 0; k < count - count % 3; ++k)
         {
@@ -301,17 +311,13 @@ void read_limbs(Model& m)
         order[i] = i;
     std::stable_sort(order.begin(), order.end(), [&depth](uint32_t a, uint32_t b) { return depth[a] < depth[b]; });
     // The trunk: the root (the first bone without a parent), then the thickest child at every fork.
+    std::vector<uint32_t> thickest(n, UINT32_MAX);
+    for (uint32_t i = 0; i < n; ++i)
+        if (const uint32_t p = parent[i]; p != UINT32_MAX && (thickest[p] == UINT32_MAX || m.bones[i].radius > m.bones[thickest[p]].radius))
+            thickest[p] = i;
     std::vector<bool> trunk(n, false);
-    uint32_t at = order[0];
-    while (at != UINT32_MAX)
-    {
+    for (uint32_t at = order[0]; at != UINT32_MAX; at = thickest[at])
         trunk[at] = true;
-        uint32_t next = UINT32_MAX;
-        for (uint32_t i = 0; i < n; ++i)
-            if (parent[i] == at && (next == UINT32_MAX || m.bones[i].radius > m.bones[next].radius))
-                next = i;
-        at = next;
-    }
     // Each limb bone's limb (its first bone off the trunk) and the path to its start; each limb's longest path.
     std::vector<uint32_t> limb(n, UINT32_MAX);
     std::vector<float> base(n, 0.f), longest(n, 0.f);
@@ -422,8 +428,12 @@ bool read(const void* data, size_t size, Model& out, std::string* why)
         return refuse("no level of detail or more than eight");
     out.lods.resize(n_lods);
     for (uint32_t l = 0; l < n_lods; ++l)
+    {
         if (!read_lod(r, r.field(lods, l), two_sided, out.unit, out.lods[l]))
             return refuse(r.why);
+        if (out.lods[l].wood_i.empty())
+            return refuse("a level of detail without wood");
+    }
 
     if (const uint64_t col = r.field(root, 7, false))
     {
@@ -434,7 +444,7 @@ bool read(const void* data, size_t size, Model& out, std::string* why)
             Collision k;
             k.a = scaled(r.v3(r.field(o, 0)), out.unit);
             k.b = scaled(r.v3(r.field(o, 1)), out.unit);
-            k.radius = r.f32(r.field(o, 2)) * out.unit;
+            k.radius = r.radius(r.field(o, 2), out.unit);
             r.near_root(k.a);
             r.near_root(k.b);
             if (k.radius > 0.f)
@@ -446,6 +456,8 @@ bool read(const void* data, size_t size, Model& out, std::string* why)
     {
         uint64_t first;
         const uint32_t n = r.array(bones, kBoneBytes, first);
+        if (n > kMaxBones)
+            return refuse("more than 16384 bones");
         out.bones.resize(n);
         for (uint32_t i = 0; i < n; ++i)
         {
@@ -455,7 +467,7 @@ bool read(const void* data, size_t size, Model& out, std::string* why)
             bone.parent = r.b.u32(at + 4);
             bone.start = scaled(r.v3(at + 8), out.unit);
             bone.end = scaled(r.v3(at + 20), out.unit);
-            bone.radius = r.f32(at + 32) * out.unit;
+            bone.radius = r.radius(at + 32, out.unit);
             r.near_root(bone.start);
             r.near_root(bone.end);
         }

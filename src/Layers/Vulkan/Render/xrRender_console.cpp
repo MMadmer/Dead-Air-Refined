@@ -546,17 +546,15 @@ int ps_r__reeds = 1;
 int ps_r__dbg_shrubs = 0;
 float ps_r__shrubs_lod_scale = 1.f;
 int ps_r__shrubs_force_tier = -1;
-// QA: 0 draws the stock trees again in place of the upgraded trees (TREES.md).
+// QA: 0 draws the stock trees again in place of the SpeedTree models (TREES.md).
 int ps_r__trees = 1;
-// QA: draws of the trees left out (bits: 1 the stock tubes, 2 the stock patches, 4 the grafted wood, 8 the leaves, 32 the
-// blooms, 64 the clusters, 128 the blobs, 256 the billboards, 512 every shadow map and the rain map; 1024, 2048, 4096,
-// 8192 the trees in the leaves', the thinned leaves', the clusters' or the blobs' tier; 16384 the clusters and the blobs
-// unthinned past the floor; 32768 the patches without their runs - their bark's seams: the runs' cost; 65536 the
-// clusters', the blobs' and the leaves' pixels out at once - their pixels' cost; 131072 the stock patches untessellated everywhere).
+// QA: draws of the trees left out (bits: 1 the wood, 8 the foliage, 256 the billboards, 512 every shadow map and the
+// rain map; 65536 the leaves' pixels out at once - their vertices' cost alone).
 int ps_r__dbg_trees = 0;
-// QA: 0 the trees' view drawn as the CPU cut it, without the GPU cut (r3\da_tree_cut.cs) - an A/B.
+// QA: 0 the trees' view drawn without the GPU cut (r3\da_tree_mesh_cut.cs) - an A/B.
 int ps_r__trees_cut = 1;
-// The trees' cut culls by the depth drawn so far (da_veg.cpp cut_dispatch: the opaque world, then the near trees); 0 for QA.
+// The GPU cuts cull by the depth drawn so far (da_veg.cpp mesh_cut: the opaque world; cut_dispatch, the shrubs': the trees
+// too); 0 for QA.
 int ps_r__trees_occlusion = 1;
 // Level pieces (r2_loader.cpp): streamed by distance; 0 loads every piece with the level and keeps it.
 int ps_r__pieces_stream = 1;
@@ -582,9 +580,8 @@ float ps_r__autolod_scale = 1.f;
 // The shrubs' view through the GPU cut (da_veg.cpp emit: out of the view, behind the depth, the wood's wire rule); 0 for QA.
 int ps_r__shrubs_cut = 1;
 // QA: the vegetation's soft switches (bits, all on by default; off: the hard switch, an A/B) - 1 the thinned prefixes'
-// soft ends (da_veg.cpp emit_thinned), 2 the crowns' wood prefixes' (da_veg_internal.h wood_runs), 4 the trees' stock
-// wood morphs (the ring levels and the patches' tessellation, da_trees.cpp), 8 the thinned prefixes taken from the
-// foliage on now (da_veg.cpp Foliage; off: the lists' own first elements).
+// soft ends (da_veg.cpp emit_thinned), 8 the thinned prefixes taken from the foliage on now (da_veg.cpp Foliage; off: the
+// lists' own first elements).
 int ps_r__veg_soft = 15;
 // QA: the plants with more elements to bend than axes bent once an axis (da_veg.cpp choose_axis_bends); 0 for an A/B.
 int ps_r__veg_axis_bends = 1;
@@ -592,14 +589,8 @@ int ps_r__veg_axis_bends = 1;
 // it, 2 its counts of tiles round the stem, 3 the upper bark's zone, 4 the first mapping's checker, 5 the second's.
 int ps_r__dbg_wood = 0;
 float ps_r__trees_lod_scale = 1.f;
-// QA: the crowns' fine detail - the leaves' floor past the quads and the leafy crowns' wood floors divided by it (1 the
-// preset's; the floors never under the pixel floor and the wire rule).
-float ps_r__trees_detail = 1.f;
-// QA: the thinned leaves' and the clusters' tiers end at their leaf pixels divided by it.
-float ps_r__trees_far_detail = 1.f;
 // QA: the shrubs' leaves end at their pixel floors over it.
 float ps_r__shrubs_far_detail = 1.f;
-int ps_r__trees_force_tier = -1;
 int ps_r__trees_st_lod = -1;
 int ps_r__trees_st_far = 2;
 int ps_r__dbg_grass_ab = 0;
@@ -2437,8 +2428,8 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__dbg_shrubs", &ps_r__dbg_shrubs, 0, 511);
     CMD4(CCC_RuntimeFloat, "r__shrubs_lod_scale", &ps_r__shrubs_lod_scale, 0.05f, 20.f);
     CMD4(CCC_RuntimeInteger, "r__shrubs_force_tier", &ps_r__shrubs_force_tier, -1, 3);
-    // QA: the upgraded trees (TREES.md) - the stock trees back for an A/B, the frame's numbers, one kind or one species, the
-    // nearest trees; draws left out, the tiers' distances scaled, every tree in one tier (0 hulls .. 4 blobs, 5 billboards).
+    // QA: the trees (TREES.md) - the stock trees back for an A/B, the frame's numbers, one kind or one species, the
+    // nearest trees; draws left out, the levels' distances scaled, every tree on one wood level.
     CMD4(CCC_RuntimeInteger, "r__trees", &ps_r__trees, 0, 1);
     CMD2(CCC_DaCall, "r__trees_stats", &da_trees_stats);
     CMD2(CCC_DaCallArg, "r__trees_species_pin", &da_trees_pin_species);
@@ -2472,10 +2463,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__veg_axis_bends", &ps_r__veg_axis_bends, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__dbg_wood", &ps_r__dbg_wood, 0, 6);
     CMD4(CCC_RuntimeFloat, "r__trees_lod_scale", &ps_r__trees_lod_scale, 0.05f, 20.f);
-    CMD4(CCC_RuntimeFloat, "r__trees_detail", &ps_r__trees_detail, 0.25f, 8.f);
-    CMD4(CCC_RuntimeFloat, "r__trees_far_detail", &ps_r__trees_far_detail, 0.25f, 4.f);
     CMD4(CCC_RuntimeFloat, "r__shrubs_far_detail", &ps_r__shrubs_far_detail, 0.25f, 4.f);
-    CMD4(CCC_RuntimeInteger, "r__trees_force_tier", &ps_r__trees_force_tier, -1, 5);
     CMD4(CCC_RuntimeInteger, "r__trees_st_lod", &ps_r__trees_st_lod, -1, 7);
     CMD4(CCC_RuntimeInteger, "r__trees_st_far", &ps_r__trees_st_far, 0, 8);
     // QA: the billboards' runtime bake (TREES.md) - both atlases and the stock path's level_lods copy into $screenshots$,

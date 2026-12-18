@@ -68,10 +68,10 @@ inline u32 thin_flags(float share) { return u32(std::lround((1.f - std::clamp(sh
 // The aux buffer's slot (a junction record is two).
 constexpr u32 kAuxSlot = 32;
 
-// The vertex classes of the index buffer, one chunk (64 elements) each: five-, eight-, sixteen- and thirty-two-sided
-// tube segments (two rings, each closing on a copy of its first vertex for the bark's wrap), a leaf's hull (base, three pairs, tip), a
-// quad, a near spray's six hulls, a near needle sprig's two crossed quads, a triangle (a far leaf:
-// r3\da_shrub_leaf_vs.h shrub_leaf_corner), a spray's six far leaves' triangles.
+// The vertex classes of the index buffer, one chunk (64 elements) each: five- and eight-sided tube segments (two rings,
+// each closing on a copy of its first vertex for the bark's wrap), a leaf's hull (base, three pairs, tip), a quad, a near
+// spray's six hulls, a near needle sprig's two crossed quads, a triangle (a far leaf: r3\da_shrub_leaf_vs.h
+// shrub_leaf_corner), a spray's six far leaves' triangles.
 enum VertexClass : u32
 {
     vcTube,
@@ -80,8 +80,6 @@ enum VertexClass : u32
     vcQuad,
     vcSpray,
     vcQuad2,
-    vcTube16,
-    vcTube32,
     vcTri,
     vcSpray3,
     vcCount
@@ -110,22 +108,21 @@ enum Draw : u32
     drSpray4,   // a spray past d0: its own leaves, a textured triangle each
     drWood8,    // the wood within d0: eight-sided tubes
     drNeedle2,  // a needle sprig near: two crossed quads, a brush round its shoot
-    drWood16,   // the trees' wood near: sixteen-sided tubes
-    drWood32,   // a tree's trunk and main limbs at arm's length: thirty-two-sided tubes
-    drWoodFar,  // the trees' far wood (r3\da_shrub_wood_far.ps): the bark's mean
     drCount
 };
 constexpr u32 kDrawKind[drCount] = {kKindWood, kKindLeaf, kKindLeaf, kKindLeaf, kKindBloom, kKindCluster, kKindBlob, kKindLeaf,
-    kKindLeaf, kKindLeaf, kKindWood, kKindLeaf, kKindWood, kKindWood, kKindWood};
+    kKindLeaf, kKindLeaf, kKindWood, kKindLeaf};
 constexpr VertexClass kDrawClass[drCount] = {vcTube, vcLeaf8, vcQuad, vcTri, vcQuad, vcQuad, vcQuad, vcSpray, vcSpray,
-    vcSpray3, vcTube8, vcQuad2, vcTube16, vcTube32, vcTube};
+    vcSpray3, vcTube8, vcQuad2};
+// The cut's shaders hold a list for each of up to r3\da_shrub_common.h SHRUB_DRAWS draws.
+static_assert(drCount <= 15);
 // The leaves a mesh group of a draw stands as (r3\da_shrub_common.h SHRUB_LEAF_GROUP): the draws whose elements stand as
 // triangles, a leaf each; 0 the rest.
 constexpr u32 mesh_group(u32 d) { return d == drLeafCut || d == drSpray4 ? 32u : 0u; }
 // The order a pass's draws take the frame's chunks in: a full chunk buffer cuts the last ones, so the wood comes first,
-// the foliage after (cut in the enum's order, a near tree lost its trunk and limbs and kept its twigs floating).
-constexpr Draw kAppendOrder[drCount] = {drWood32, drWood16, drWood8, drWood, drWoodFar, drLeaf8, drNeedle2, drSpray, drLeaf4, drLeafCut,
-    drSprayCut, drSpray4, drBloom, drCluster, drBlob};
+// the foliage after (cut in the enum's order, a near plant lost its stems and kept its twigs floating).
+constexpr Draw kAppendOrder[drCount] = {drWood8, drWood, drLeaf8, drNeedle2, drSpray, drLeaf4, drLeafCut, drSprayCut, drSpray4,
+    drBloom, drCluster, drBlob};
 // Passes: the view, the sun cascades, the rain's occlusion map (the crowns from above).
 constexpr u32 kCascades = 3, kRainPass = 1 + kCascades, kPasses = kRainPass + 1;
 // The local lights (flashlights, lamps, fires) the vegetation casts into: the shadowed ones within this distance of the
@@ -133,41 +130,20 @@ constexpr u32 kCascades = 3, kRainPass = 1 + kCascades, kPasses = kRainPass + 1;
 constexpr float kLightReach = 40.f;
 // The crossfade band of a tier switch, as a share of its distance.
 constexpr float kBand = 0.15f;
-// A cut's table: its key at every 32nd of its elements, the last one's too.
-constexpr u32 kRq = 33;
-// The trees' GPU cut of the view (r3\da_tree_cut.cs): a candidate chunk's class - its leaves (near, quads, far by their
-// own distance), its wood and its trunk with its main limbs (four draws by the sides each element needs at its own
-// depth: the trunk's up to thirty-two), its clusters and blobs (one draw) -, its route's bytes (the class and four draws, three parameters), the candidate chunks a frame and the lists' words at the most (the lists past the chunk
-// records in the chunk buffer: r3\da_shrub_common.h SHRUB_CUT_WORDS).
+// The shrubs' GPU cut of the view (r3\da_tree_cut.cs): a candidate chunk's class, the shader's number - its clusters and
+// blobs (p0: the draw's kind), or its leaves, flowers and wood -, its route's bytes (the class and the draw in the first
+// of four slots, the parameter and two unused words: the shader's record), the candidate chunks a frame and the lists'
+// words at the most (the lists past the chunk records in the chunk buffer: r3\da_shrub_common.h SHRUB_CUT_WORDS). Each
+// element keeps the draw the CPU chose: the cut leaves out only what the vertex shaders would throw away.
 enum CutClass : u32
 {
-    ccLeaf,
-    ccWood,
-    ccTrunk,
-    ccMass,
-    // A shrub's element in the draw the CPU chose (p0: 0 a leaf or a spray, 1 a flower or a fruit group, 2 the wood): the
-    // cut leaves out only what the vertex shaders would throw away.
-    ccKeep
+    ccMass = 3,
+    // (p0: 0 a leaf or a spray, 1 a flower or a fruit group, 2 the wood.)
+    ccKeep = 4
 };
 constexpr u32 kCutRoute = 16, kMaxCutChunks = 1u << 17, kMaxCutWords = 1u << 24;
 // The lists' room the chunk buffer starts with; it grows to what a frame asked for (da_veg.cpp cut_reserve).
 constexpr u32 kCutWordsStart = 1u << 22;
-// The cut's phases of the view: the near trees first, culled against the depth the opaque world left, then the far
-// ones against it with the near trees' drawn in (a near crown hides the forest behind it; da_veg_render_gbuffer), then
-// the shrubs against it with every tree drawn in.
-constexpr u32 kCutPhases = 3, kCutShrubs = 2;
-
-// Trees: the tables a view or a cascade cuts the wood by (da_trees.cpp pack_tree), each a set's radii falling in its
-// elements' order - the wood's three groups (levels 0-1, 2, 3) axis by axis by its thickest mean radius (a segment's
-// ring is shared with the next one's beside it) -; and each group's thickest mean radius. Template metres:
-// the prefix over a pass's floor over the tree's scale is every element the shaders would stand (their wire rules by
-// the radius at half the floor: sub-pixel wood was most of the trees' cost, its vertices run to be thrown away), and a
-// split of it by radius gives each part the sides its silhouette needs.
-struct WoodCut
-{
-    float wood[3][kRq]{};
-    float wood_r[3]{};
-};
 
 // ======================================================================================================
 // GPU buffers
@@ -311,71 +287,17 @@ struct Template
     float height{}, width{};
     u32 axis_first{}, axis_count{};
     u32 first[kKinds]{}, count[kKinds]{};
-    u32 wood_level[4]{}; // wood segments of level <= 0 .. 3 (the shrubs' wood by level, the trees' by group: WoodCut)
+    u32 wood_level[4]{}; // wood segments of level <= 0 .. 3
     Fvector centre{};    // the bounding sphere (template space)
     float radius{};
     float leaf_len{}, cluster_r{}, blob_r{}; // mean sizes, for the pixel floor
-    // Trees: the template's first slot in the aux buffer (its junction records), the top of its wood on the collision
-    // (template space: da_trees.cpp collide), the stock kind and the species' grown model it was made for.
-    u32 aux_first{};
+    // Trees: the top of the wood on the collision (template space: da_trees.cpp collide) and the stock kind.
     float climb_top{};
-    float leaf_area{};
     u64 kind{};
-    u32 model{};
     // Trees: the template's box (template space), its trunk's radius at the root.
     Fvector lo{}, hi{};
     float trunk_r{};
-    WoodCut cut{};
 };
-
-// The prefix of a set of n elements (their keys falling, rq its table) whose keys reach k_min: every one of them, a few
-// past them at the most.
-inline u32 key_prefix(const float (&rq)[kRq], u32 n, float k_min)
-{
-    if (!n || rq[kRq - 1] >= k_min)
-        return n;
-    u32 i = 0;
-    while (i + 1 < kRq && rq[i] >= k_min)
-        ++i;
-    return std::min(n, (i * n + kRq - 2) / (kRq - 1));
-}
-
-// The key of element x (fractional) of a set of n elements by its table, between its 32nds.
-inline float key_at(const float (&rq)[kRq], u32 n, float x)
-{
-    if (!n)
-        return 0.f;
-    const float q = std::clamp(x * float(kRq - 1) / float(n), 0.f, float(kRq - 1));
-    const u32 i = std::min(u32(q), kRq - 2);
-    return rq[i] + (rq[i + 1] - rq[i]) * (q - float(i));
-}
-
-// A wood set's soft end. A crown's wood is cut at multiples of the pixel floor (its leaves cover the thin limbs), so its
-// prefix ended far over the shaders' wire rule and whole limbs a pixel wide blinked in and out at its end, a 32nd of
-// them at once (the table's step). The elements whose key passes the cut by kWoodBand stand whole; the ones down to the
-// cut shrink away by their key (read off the table), in runs of their own: out(first, count, keep), keep the run's
-// shrink (1 / f^2).
-constexpr float kWoodBand = 0.5f;
-template <class Out>
-void wood_runs(const float (&rq)[kRq], u32 n, float k_min, Out&& out)
-{
-    const u32 n_end = key_prefix(rq, n, k_min);
-    // (QA r__veg_soft without bit 2: the hard end.)
-    const u32 n_full = k_min > 0.f && (ps_r__veg_soft & 2) ? std::min(key_prefix(rq, n, k_min * (1.f + kWoodBand)), n_end) : n_end;
-    if (n_full)
-        out(0u, n_full, 1.f);
-    if (n_end <= n_full)
-        return;
-    // (Eight runs over the band at the least, a chunk each at the most.)
-    const u32 run = std::clamp((n_end - n_full + 7u) / 8u, 1u, kChunk);
-    for (u32 a = n_full; a < n_end; a += run)
-    {
-        const u32 c = std::min(run, n_end - a);
-        const float f = std::clamp((key_at(rq, n, float(a) + 0.5f * float(c)) - k_min) / (kWoodBand * k_min), 0.f, 1.f);
-        if (f > 0.02f)
-            out(a, c, 1.f / (f * f));
-    }
-}
 
 struct Instance
 {
@@ -447,18 +369,17 @@ struct FrameSink
     struct Cut
     {
         CutClass cls;
-        Draw d[4];
+        Draw d;
         u32 rec, first, n;
         float keep, lo, hi;
         u32 flags;
-        float p0, p1, p2;
-        u32 phase;
+        float p0;
     };
     xr_vector<ChunkRec> chunks[kPasses][drCount];
     xr_vector<Cut> cuts;
     u32 elements[drCount]{};
     u32 seen[4]{};
-    u32 cut_phase{};
+    bool cutting{};
     u32 index{};
 };
 // The run this thread is walking, null outside the workers' walks.
@@ -520,13 +441,11 @@ public:
     u32 draw_first[kPasses][drCount]{}, draw_count[kPasses][drCount]{};
     u32 elements[drCount]{};
     u32 seen[4]{};
-    // The view's candidates for the trees' GPU cut (da_veg.cpp cut) by phase: their chunks, routes (four words each) and
-    // elements; the phase the next cut() goes to (the tree's distance decides it).
-    xr_vector<ChunkRec> cut_chunks[kCutPhases];
-    xr_vector<u32> cut_routes[kCutPhases];
-    u32 cut_phase{};
-    u32 cut_elements{};
-    u32 cut_fallback{}; // the elements the cut had no room for this frame: drawn whole, uncut
+    // The view's candidates for the GPU cut (da_veg.cpp cut): their chunks and routes (four words each); whether the
+    // walk's view draws go through it (the shrubs' view).
+    xr_vector<ChunkRec> cut_chunks;
+    xr_vector<u32> cut_routes;
+    bool cutting{};
     u32 cascades{}; // the sun cascades it casts into this frame
     xr_vector<std::pair<float, u32>> view_order;   // the frame's instances in view, by distance
     xr_vector<std::pair<u32, u32>> cascade_order;  // the frame's instances in a cascade's reach (cascade, instance)
@@ -542,18 +461,11 @@ public:
         else
             ++seen[tier];
     }
-    // The phase of the next cut(), wherever the walk runs.
-    u32 frame_cut_phase() const
+    // Whether the view's draws go through the cut, wherever the walk runs.
+    bool frame_cutting() const
     {
         const FrameSink* sink = frame_sink();
-        return sink ? sink->cut_phase : cut_phase;
-    }
-    void set_frame_cut_phase(u32 phase)
-    {
-        if (FrameSink* sink = frame_sink())
-            sink->cut_phase = phase;
-        else
-            cut_phase = phase;
+        return sink ? sink->cutting : cutting;
     }
     // Run k of the walk merged: what the population keeps of its own from the walk.
     virtual void merge_sink(u32 /*k*/) {}
@@ -647,19 +559,11 @@ constexpr float kThinBand = 0.3f;
 // groups of their own (a group's keep word carries its shrink: the shaders grow an element by 1 / sqrt(keep)), the rest
 // grown by `keep` and a little more, so the set's area holds with the band's.
 void emit_thinned(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float share, float keep, float lo, float hi, u32 flags = 0);
-// The same thinned set's runs (from its first element, how many, their keep), for a caller that emits them otherwise (the
-// trees' cut of their clusters and blobs).
-void thinned_runs(u32 n, float share, float keep, const std::function<void(u32 first, u32 count, float keep)>& run);
-// The trees' GPU cut stands (its shaders and buffers made, r__trees_cut); the chunks of n elements of record rec from
-// element `first` as the view's candidates for it: class cls, the draws its elements may take (d: by the class's rules),
-// the share kept, the crossfade's window (the leaves' its lower end alone), the chunk flags and the class's parameters
-// (leaves: the hulls' and the quads' ends, metres; wood: the bark's scale). Past the cut's room the CPU's choice stands
-// (d[1]).
+// The GPU cut stands (its shaders and buffers made); the chunks of n elements of record rec from element `first` as the
+// view's candidates for it: class cls, the draw its elements take, the share kept, the crossfade's window, the chunk flags
+// and the class's parameter. Past the cut's room the CPU's choice stands.
 bool cut_on();
-void cut(Population& P, CutClass cls, const Draw (&d)[4], u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags, float p0,
-    float p1 = 0.f, float p2 = 0.f);
-// QA: the words each of the cut's lists takes, read back and logged a frame or two later (r__trees_stats).
-void cut_readback_request();
+void cut(Population& P, CutClass cls, Draw d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags, float p0);
 // The share of the elements the pixel floor keeps for an element of `size` metres at `px` pixels a metre.
 inline float floor_keep(float size, float px, float kpx) { return std::clamp((size * px / kpx) * (size * px / kpx), 0.03f, 1.f); }
 inline u32 kept(u32 n, float keep) { return n ? std::max(u32(std::ceil(float(n) * keep)), 1u) : 0u; }
@@ -701,14 +605,6 @@ void tables_dirty();
 // The frame's figures for the populations' stats; the preset; the core's GPU objects are made.
 u32 frame_records();
 u32 frame_chunks();
-// The frame's chunks that bend (their bend slots) and the bend buffer's slots, the frame's and the view's a frame back.
-u32 frame_bends();
-u32 bend_capacity();
-u32 bend_view_capacity();
-// The frame's plants bent by their axes, their axis records and the view's of them.
-u32 axis_bend_plants();
-u32 axis_bend_records();
-u32 axis_bend_view_records();
 u32 lights_cast();
 u32 lights_offered();
 u32 lights_near();

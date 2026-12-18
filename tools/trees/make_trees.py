@@ -12,11 +12,11 @@ Texture layers: tools/shrubs/textures/out/tree_layers.json (the tree layers in t
 card and bark layers with their fits; bark_types: every tree bark with its tile's scale), out/leaf_layers.json (the
 leaf arrays' layers as built: the trees' photographed leaves in place of the generator's) with the shrubs' bark manifest
 and texture_stats.json.
-Grown trees: the species' models (gamedata/meshes/da/trees/<model>.dtgr in the asset source, tools/trees/grove).
+SpeedTree models: tools/trees/speedtree/models.json (gamedata/meshes/da/trees/<model>.st9 in the asset source).
 
-Each species gets its grown models, the envelope of its crown field, its leaf, flower and fruit keys, its drawing keys,
-its bark zones, its season keys from the zone's phenology and its colours from its photos (the shrubs' calibration);
-communities give the generic broadleaf models their species by habitat.
+Each species gets its SpeedTree models, its leaf keys, its drawing keys, its bark zones, its season keys from the
+zone's phenology and its colours from its photos (the shrubs' calibration); communities give the generic broadleaf
+models their species by habitat.
 
     python tools/trees/make_trees.py
 """
@@ -32,9 +32,6 @@ GAMEDATA = os.path.join(REPO, 'packaging', 'dead-air-x64', 'compatibility', 'gam
 OUT_LTX = os.path.join(GAMEDATA, 'configs', 'dead_air_x64_trees.ltx')
 OUT_MD = os.path.join(REPO, 'docs', 'dead-air', 'TREE_DATA.md')
 TREES_MD = os.path.join(REPO, 'docs', 'dead-air', 'TREES.md')
-# The grown trees are content: they live in the asset source (Dead-Air-Refined_Assets), not in the repository.
-ASSETS = os.environ.get('DAR_ASSETS_GAMEDATA', os.path.join(REPO, '..', '..', 'Dead-Air-Refined_Assets', 'source', 'gamedata'))
-SKEL_DIR = os.path.join(ASSETS, 'meshes', 'da', 'trees')
 TEX_DIR = os.path.join(REPO, 'tools', 'shrubs', 'textures')
 TREE_LAYERS = os.path.join(TEX_DIR, 'out', 'tree_layers.json')
 
@@ -47,8 +44,8 @@ MONTH_DAY = dict(zip(MONTHS, [15.5, 45.0, 74.5, 105.0, 135.5, 166.0, 196.5, 227.
 # ======================================================================================================
 # Architecture: archetypes and the species' own keys
 # ======================================================================================================
-# The keys are da_shrub::Arch's (da_shrub_gen.h) that a grown tree reads: its crown field's envelope, its leaves,
-# flowers, fruits and catkins on the grown wood (da_shrub_gen.cpp generate_grown).
+# The keys are da_shrub::Arch's (da_shrub_gen.h): the leaves, flowers and fruits the texture layers are fitted to, and
+# the drawing profile's leaf keys (da_veg.cpp parse_species).
 
 
 def cm(a, b=None):
@@ -109,7 +106,7 @@ species('pic_abi', 'Picea abies (L.) H.Karst.', [18, 30], [0.3, 0.4],
         dict(outline='narrow', gloss=0.35, translucency=0.08, flutter=0.03, fold=0.0, underside=[1.15, 0.05],
              jitter=[0.1, 0.03], bloom_shape='cone', petals=0, fruit_shape='cone', fruits=1, needle_density=1.2),
         evergreen=True, cone=(0.06, 0.13, 1.0), inner_needles=0.08, autumn_order=(0.1, 0.6), dead=0.06,
-        bark_zone=(2.0, 8.0), bark=[0.5, 0.15, 0.0], lichen=0.4, twig_r=0.008, apex_cone=0.33, apex_leader=1.25)
+        bark_zone=(2.0, 8.0), bark=[0.5, 0.15, 0.0], lichen=0.4, twig_r=0.008)
 
 # ---- Native forest trees ------------------------------------------------------------------------------------------
 # Silver birch: acute branch angles (30-50 deg), a fine twig network carrying the long hanging shoots in weeping
@@ -456,20 +453,15 @@ def mean(v):
     return 0.5 * (v[0] + v[1])
 
 
-# (No max_leaves for the trees: a grown tree's leaves are its file's, within the level's budget, da_shrub_gen.cpp
-# generate_grown.)
-
-
 # ======================================================================================================
 # The leaf elements: the texture layers' own (tools/shrubs/textures/tree_leaf_botany.py)
 # ======================================================================================================
-# A grown tree's leaves are its photographed layers at their own size and proportions (build_grown.py, grown.json
-# "leaves"; leaflet_ratio is theirs). The species' leaf keys stay the texture botany's (tree_leaf_botany.py), which lie
-# inside the species' ranges of the floras, so every species takes them: its leaf (length, width, petiole), a compound
-# leaf's leaflets, rachis and leaflet angle, a palmate leaf's fan, a conifer's tuft (the needles' length, the stretch
-# of shoot), a simple leaf's spray - the leaves on it, their spacing, pairs, phyllotaxis and angle (the big-leaved
-# maples and the red oak too: they grow in sprays like the rest). The branching and a compound species' leaf spacing
-# stay its own (where its leaves stand on the shoots).
+# The species' leaf keys are the texture botany's (tree_leaf_botany.py), which lie inside the species' ranges of the
+# floras, so every species takes them: its leaf (length, width, petiole), a compound leaf's leaflets, rachis and leaflet
+# angle, a palmate leaf's fan, a conifer's tuft (the needles' length, the stretch of shoot), a simple leaf's spray - the
+# leaves on it, their spacing, pairs, phyllotaxis and angle (the big-leaved maples and the red oak too: they grow in
+# sprays like the rest). The branching and a compound species' leaf spacing stay its own (where its leaves stand on the
+# shoots).
 SPRAY_KEYS = ('leaflets', 'leaf_spacing', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle', 'spray_len')
 # (The palmate fan: the generator's compound element is 2 * leaflet * sin(leaflet_angle) wide; the botany's is 1.15
 # leaflets - tree_leaf_botany.py PALMATE - with no rachis.)
@@ -1542,18 +1534,21 @@ def species_of_kind(k):
 def is_habitat(k):
     """Whether a living kind takes its level's own community where [tree_levels] names one: a generic broadleaf, a
     spruce (the Zone's conifers are its pines: a spruce card stands for its stand) and a poplar but the Lombardy
-    column - the rest (pine, birch, oak, alder, willow, cherry, walnut cards) are the trees their cards show."""
+    column - the rest (pine, birch, oak, alder, willow, cherry, walnut cards) are the trees their cards show, where
+    that species has models."""
     if k['dead'] or k['red'] or k.get('burnt') or k['key'] in BURNT or k['key'] in DEAD:
         return False
     hints = k['species_hint'] or []
     hint = max(k['card_area'], key=k['card_area'].get) if k['card_area'] else (hints[0] if hints else None)
     if hint == 'spruce':
         return True
+    # (A card's species without models is no species of the table: the kind is a generic one.)
+    own = species_of_kind(k)[0]
     if hint in HINT_SPECIES or hint in ('birch', 'willow'):
-        return False
+        return not modelled(own)
     if hint == 'poplar':
         m = k['model']
-        return (m.get('span') or 0) / max(m.get('height') or 1.0, 0.1) > 0.4
+        return (m.get('span') or 0) / max(m.get('height') or 1.0, 0.1) > 0.4 or not modelled(own)
     return True
 
 
@@ -1677,36 +1672,28 @@ def burnt_variants():
 
 
 # ======================================================================================================
-# Grown trees: every species' models (tools/trees/grove, docs/dead-air/TREES.md "Grown trees")
+# The species: those with SpeedTree models
 # ======================================================================================================
-# tools/trees/grove/grown.json (build_grown.py): per species its grown trees of several heights, each the file
-# gamedata/meshes/da/trees/<name>.dtgr of the asset source. A variant species (dead, burnt, charred) wears its base's.
-GROWN = _json(os.path.join(HERE, 'grove', 'grown.json')).get('models', {})
-# Per species the layers its grown leaves are drawn with and their length over width (build_grown.py leaf_target).
-GROWN_LEAVES = _json(os.path.join(HERE, 'grove', 'grown.json')).get('leaves', {})
-
-
 # tools/trees/speedtree/models.json: per species the trees modelled in the SpeedTree Modeler (gamedata/meshes/da/trees/
-# <name>.st9 of the asset source, tools/trees/FORMAT.md), each with the grown trees it takes the place of:
-# {"<species>": {"<model>": {"replaces": ["<grown model>", ...]}, ...}}
+# <name>.st9 of the asset source, tools/trees/FORMAT.md), {"<species>": ["<model>", ...]}. The rule: the
+# species of the table are its keys and the variants the kinds reach (_dead, _brn, _char, wearing their base's
+# models); a kind whose own species has none takes its habitat's community as a generic kind does, and a community
+# lists only such species (the others dropped, the rest keeping their shares; one left with none takes every
+# modelled species at equal shares).
 SPEEDTREE = _json(os.path.join(HERE, 'speedtree', 'models.json'))
+for _species, _models in SPEEDTREE.items():
+    if not _models:
+        raise SystemExit('tools/trees/speedtree/models.json: the species %s lists no model' % _species)
 
 
-def models_of(sid):
-    """The species' grown trees by name (its base species' for a variant), lowest first."""
-    base = SP[sid].get('base') or sid
-    return [m['name'] for m in sorted(GROWN.get(base, []), key=lambda m: m['height'])]
+def modelled(sid):
+    """Whether a species has SpeedTree models (a variant its base's)."""
+    return (SP[sid].get('base') or sid) in SPEEDTREE
 
 
-def speedtree_of(sid):
-    """The species' SpeedTree models in the file's order and the grown models they replace, in first-seen order."""
-    base = SP[sid].get('base') or sid
-    modelled = SPEEDTREE.get(base, {})
-    grown = set(models_of(sid))
-    replaces = []
-    for entry in modelled.values():
-        replaces += [g for g in entry.get('replaces', []) if g in grown and g not in replaces]
-    return list(modelled), replaces
+def modelled_shares(shares):
+    """A community's shares of the species with models (every modelled species at equal shares where none is)."""
+    return {s: v for s, v in shares.items() if modelled(s)} or {s: 1 for s in SPEEDTREE}
 
 
 # ======================================================================================================
@@ -1740,6 +1727,9 @@ def pick_of(k):
     if k['red'] and k['conifer'] and sp == 'pin_syl' and (k['top']['p50'] or 0) >= 12.0:
         dead = True
         why += '; the Red Forest\'s dead pines'
+    if sp and not modelled(sp):
+        hab = habitat(k)
+        sp, comm, why = thick_pick(k, hab, why + '; %s has no models: generic, %s' % (sp, hab))
     return sp, comm, why, dead
 
 
@@ -1785,7 +1775,7 @@ def dead_variants():
 
 def trunk_lines():
     """[tree_trunks]: every member key of a TREE or YOUNG kind with its stock trunk's centre line (x y z r a point, model
-    space; the grown tree's trunk is fitted to it, the stock trunk's collision found along it)."""
+    space; the stock trunk's collision found along it)."""
     out = []
     for key, k in sorted(KINDS['kinds'].items()):
         t = TRUNKS.get(key)
@@ -1814,13 +1804,9 @@ def kind_lines():
 # ======================================================================================================
 # The file
 # ======================================================================================================
-# (The architecture keys a grown tree reads: da_shrub_gen.cpp generate_grown - its branch cards' blooms reckon the
-# leaves or tufts a card stands for by the leaf's size, the node spacing and the shoot's length - and the drawing's
-# profile.)
-ARCH_ORDER = ['envelope', 'env_base']
-LEAF_ORDER = ['leaf_kind', 'shoot_len', 'leaf_spacing', 'spray_len', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle',
-              'leaf_droop', 'leaf_len', 'leaf_wid', 'needle_len', 'leaflets', 'leaflet_angle', 'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'fruit_size',
-              'catkin_share', 'catkin_len', 'catkin_droop']
+# (The leaf keys the drawing profile reads: da_veg.cpp parse_species.)
+LEAF_ORDER = ['leaf_kind', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle', 'leaf_droop', 'leaflets', 'leaflet_angle',
+              'bloom_size', 'fruit_size']
 DRAW_ORDER = ['leaf_outline', 'leaflet_ratio', 'translucency', 'gloss', 'flutter', 'fold', 'underside', 'jitter',
               'bloom_shape', 'petals', 'fruit_shape', 'fruits', 'catkin_shape', 'bark', 'needle_density', 'evergreen',
               'lobes', 'autumn_mix']
@@ -1828,14 +1814,13 @@ SEASON_ORDER = ['leaf_out', 'leaf_grow', 'autumn', 'fallen', 'bloom', 'bloom_sta
                 'catkin_grow', 'autumn_spread', 'fruit_keep']
 COLOUR_ORDER = ['c_young', 'c_summer', 'c_autumn_a', 'c_autumn_b', 'c_dead', 'c_under', 'c_bark', 'c_twig', 'c_petal',
                 'c_centre', 'c_fruit_unripe', 'c_fruit_ripe', 'c_catkin']
-# The policy: a template's limbs turn to its tilt bucket's vertical past max_tilt_graft degrees of tilt (the bucket:
-# fifteen degrees by eight headings); placements scaled under min_scale stay stock; at most kinds_per_level_species species templates of
-# one kind on one level (a community's draw). A tree's youth y: 1 for a YOUNG kind and a sapling kind, else by its
+# The policy: placements scaled under min_scale stay stock; at most kinds_per_level_species species templates of one
+# kind on one level (a community's draw). A tree's youth y: 1 for a YOUNG kind and a sapling kind, else by its
 # height between young_h0 (a sapling up to it, m) and young_h1 (grown from it); a young tree's spring leads the old
 # trees' by up to young_lead days (AAA_TREES.md 7: sub-canopy juveniles about 8 days ahead), its marcescence is its
 # species' share scaled by its youth, and it bears 1 - y of its flowers, fruit and cones (the engine's); red_community:
 # the community of the Red Forest's pines (a red kind draws from it; the engine knows no name of its own).
-POLICY = [('max_tilt_graft', 15), ('min_scale', 0.05), ('kinds_per_level_species', 3), ('young_h0', 4), ('young_h1', 10),
+POLICY = [('min_scale', 0.05), ('kinds_per_level_species', 3), ('young_h0', 4), ('young_h1', 10),
           ('young_lead', 8), ('red_community', 'red_forest')]
 
 
@@ -1860,45 +1845,25 @@ def species_section(n, sid):
     lines.append('height = %s' % fmt([float(x) for x in s['h']]))
     lines.append('width = %s' % fmt([float(x) for x in s['w']]))
     lines.append('classes = TREE, YOUNG')
-    if models_of(sid):
-        lines.append('models = %s' % ', '.join(models_of(sid)))
-        st_models, st_replaces = speedtree_of(sid)
-        if st_models:
-            lines.append('st_models = %s' % ', '.join('%s.st9' % m for m in st_models))
-            if st_replaces:
-                lines.append('st_replaces = %s' % ', '.join(st_replaces))
-        # A grown tree's file holds single leaves (a compound leaf's leaflets each one) or a conifer's needle tufts: its
-        # broadleaves are drawn as simple leaves, never as sprays or whole compound leaves.
-        if a.get('leaf_kind') in ('spray', 'compound'):
-            a['leaf_kind'] = 'simple'
-            for k in ('leaflets', 'rachis', 'leaflet_angle', 'spray_len'):
-                a.pop(k, None)
-        # Its leaf is the one its grown leaves are drawn with (grown.json: a compound species' whole leaves or its
-        # leaflets): the branch cards reckon their leaves, and with them their blooms, by its size.
-        grown_leaf = GROWN_LEAVES.get(s.get('base', sid), {})
-        if a.get('leaf_kind') != 'needles' and grown_leaf.get('length') and grown_leaf.get('aspect'):
-            length = float(grown_leaf['length'])
-            a['leaf_len'] = [round(0.85 * length, 4), round(1.15 * length, 4)]
-            a['leaf_wid'] = [round(0.85 * length / grown_leaf['aspect'], 4), round(1.15 * length / grown_leaf['aspect'], 4)]
+    # (A variant wears its base species' models.)
+    base = s.get('base', sid)
+    lines.append('st_models = %s' % ', '.join('%s.st9' % m for m in SPEEDTREE[base]))
+    # A SpeedTree model holds single leaves (a compound leaf's leaflets each one) or a conifer's needle tufts: its
+    # broadleaves are drawn as simple leaves, never as sprays or whole compound leaves.
+    if a.get('leaf_kind') in ('spray', 'compound'):
+        a['leaf_kind'] = 'simple'
+        for k in ('leaflets', 'rachis', 'leaflet_angle', 'spray_len'):
+            a.pop(k, None)
     # A living stock tree stays alive: the levels' own dead models carry the Zone's standing dead wood (a random share
     # turned a landmark tree the player knows into a grey snag). The species' research share stays in its entry.
     lines.append('dead = 0')
     lines.append('spread_days = 5')
-    lines.append('; architecture: the crown field\'s envelope, the leaves, flowers and fruits on the grown tree (da_shrub_gen.h)')
-    for k in ARCH_ORDER:
-        if k in a and a[k] is not None:
-            lines.append('%s = %s' % (k, fmt(a[k])))
+    lines.append('; the leaves, flowers and fruits (da_shrub_gen.h)')
     for k in LEAF_ORDER:
         if k in a:
             lines.append('%s = %s' % (k, fmt(a[k])))
-    if ex.get('cone'):
-        share, length, droop = ex['cone']
-        lines.append('; cones at the shoot tips (share, size m, droop: 1 hanging; the bloom keys where they are given); their')
-        lines.append('; look and season are the fruit keys')
-        lines += ['cone_share = %s' % fmt(share), 'cone_size = %s' % fmt(length), 'cone_droop = %s' % fmt(droop)]
     d = dict(s['draw'])
     # (A variant wears its base species' colours and year; only its bark is its own.)
-    base = s.get('base', sid)
     ck = colour_keys(base)
     ck['c_bark'] = bark_colour(sid)
     # Autumn: the share of colour B, its pull to the lit leaves, the margin first, browning (the shrubs' keys).
@@ -1912,9 +1877,6 @@ def species_section(n, sid):
     if a.get('leaf_kind') == 'needles' and 0 <= sprig < len(layers):
         bl, bw = layers[sprig]['box_mm']
         ratio = round(min(max(bw / bl, 0.08), 0.95), 3)
-    if GROWN_LEAVES.get(base, {}).get('aspect'):
-        # (A grown tree's leaves are drawn at its photographed layers' proportions.)
-        ratio = round(min(max(1.0 / GROWN_LEAVES[base]['aspect'], 0.08), 1.6), 3)
     fold = d['fold']
     if a.get('leaf_kind') == 'compound':
         fold = max(fold, 0.25)
@@ -1934,10 +1896,6 @@ def species_section(n, sid):
     lines.append('; the autumn\'s order leaf by leaf: the weight of the height (the top first) and of the shade (+: the')
     lines.append('; inner leaves first - birch, aspen, poplars, willows, a conifer\'s old needles; -: the outer ones -')
     lines.append('; maples, oaks, lime; Kitao et al. 2022)')
-    if ex.get('apex_cone'):
-        lines.append('; apical dominance: the crown\'s top share narrowed to a cone from the apex (the branches shortening')
-        lines.append('; toward the top), its top metres the leader and its short whorls')
-        lines += ['apex_cone = %s' % fmt(ex['apex_cone']), 'apex_leader = %s' % fmt(ex.get('apex_leader', 1.25))]
     lines.append('autumn_order = %s' % fmt([float(x) for x in ex.get('autumn_order', (0.4, 0.0))]))
     # (A dead or charred tree's wood is all old: no young twig's skin on it.)
     twig_r = 0.0 if sid.endswith(('_dead', '_char')) else ex.get('twig_r', TWIG_R)
@@ -1998,7 +1956,7 @@ def check_fits():
     card_element); where a leaf element differs (over 1 %) its fit is reckoned again from the layers' boxes."""
     for sid in SP:
         e = TREE_TEX.get(sid)
-        # (A photographed species' squares are its grown trees' leaves, each at its own size.)
+        # (A photographed species' squares are its leaves, each at its own size.)
         if not isinstance(e, dict) or 'element' not in e or e.get('photo'):
             continue
         leaf, spray = elements(sid)
@@ -2009,8 +1967,6 @@ def check_fits():
                  card_off=off(spray, ce) if spray else None)
         if r['leaf_off'] > 0.01:
             TEXTURES[sid]['fit'] = None
-        if spray and r['card_off'] > 0.01 and not models_of(sid):
-            TEXTURES[sid]['card_fit'] = None
         FIT_CHECK[sid] = r
 
 
@@ -2026,25 +1982,27 @@ def main():
     for sid in list(SP.keys()):
         TEXTURES[sid] = textures(sid)
     check_fits()
+    for name in COMMUNITIES:
+        COMMUNITIES[name] = modelled_shares(COMMUNITIES[name])
     burnt_variants()
     dead_variants()
-    ids = list(SP.keys())
+    ids = [s for s in SP if modelled(s)]
     assert len(ids) <= TREE_SPECIES_MAX, len(ids)
     kinds, fams, decisions = kind_lines()
     # (The levels' communities after the kinds' own: the DirectX renderers, frozen, read the first 24 alone.)
     for name, shares in ZONES.items():
-        COMMUNITIES[name] = dict(shares)
-        thick = {s: v for s, v in shares.items() if s in THICK}
+        COMMUNITIES[name] = modelled_shares(shares)
+        thick = {s: v for s, v in COMMUNITIES[name].items() if s in THICK}
         if thick:
             COMMUNITIES[name + '_thick'] = thick
     for name, shares in COMMUNITIES.items():
         assert len(shares) <= COMMUNITY_SPECIES_MAX, name
         for s in shares:
-            assert s in SP, (name, s)
+            assert s in ids, (name, s)
     assert len(COMMUNITIES) <= COMMUNITIES_MAX, len(COMMUNITIES)
     for lv, name in LEVEL_ZONE.items():
         assert name in COMMUNITIES, (lv, name)
-    out = ['; Dead Air: Refined 1.6.0 - the upgraded level trees (docs/dead-air/TREES.md, TREE_DATA.md).',
+    out = ['; Dead Air: Refined - the level trees (docs/dead-air/TREES.md, TREE_DATA.md).',
            '; Written by tools/trees/make_trees.py from the ChEZ tree research of 08.10.2026 and the census of the stock',
            '; trees (tools/trees/data/tree_kinds.json); edit the script, not this file.', '']
     for n, sid in enumerate(ids, 1):
@@ -2061,7 +2019,7 @@ def main():
     write_docs(ids, decisions, kinds, fams)
     print('species %d, communities %d, kinds %d (keys), families %d -> %s' % (len(ids), len(COMMUNITIES), len(kinds),
                                                                                 len(fams), OUT_LTX))
-    print('textures: %s; grown trees: %d of %d species' % (texture_source(), sum(1 for i in ids if models_of(i)), len(ids)))
+    print('textures: %s; SpeedTree models: %d' % (texture_source(), sum(len(v) for v in SPEEDTREE.values())))
 
 
 # ======================================================================================================
@@ -2190,9 +2148,9 @@ def write_docs(ids, decisions, kinds, fams):
          '- Kinds: %s; %d keys in `[tree_kinds]`, %d signatures in `[tree_families]`.' % (
              ', '.join('%s %d (%d keys, %d placements)' % (c, v[0], v[1], v[2]) for c, v in sorted(cnt.items())),
              len(kinds), len(fams)),
-         '- TREE: every standing tree (alive, dead, broken snags, the anomaly-sculpted and the burnt ones), a grown tree '
-         'of its species fitted to its stock trunk; YOUNG: the oversize stock bushes the shrubs keep stock (tops over '
-         '`[shrub_policy] max_top`), young grown trees; STOCK: the lying and dead-wood models - windfalls, logs, '
+         '- TREE: every standing tree (alive, dead, broken snags, the anomaly-sculpted and the burnt ones), a SpeedTree '
+         'model of its species fitted to its height; YOUNG: the oversize stock bushes the shrubs keep stock (tops over '
+         '`[shrub_policy] max_top`), young trees; STOCK: the lying and dead-wood models - windfalls, logs, '
          'stumps, debris - leafy or not (the season looks of their cards stay: see the last table).',
          '- Anomalies (the sculpted byaka and anomaly trunks): their species or community as any other model\'s (the '
          'cards\' species, else the habitat\'s community); dead when their main cards are bare or dead or they have none, '
@@ -2212,9 +2170,13 @@ def write_docs(ids, decisions, kinds, fams):
          '- Parity (the census code on the raw levels): %s; %s; %s; %s; the engine\'s own shrub census in a game log: '
          '%s.' % (meta['parity']['shrub_kinds'], meta['parity']['shrub_families'], meta['parity']['tree_keys'],
                   meta['parity']['sidecar_parts'], meta['parity'].get('live_log', 'not checked')),
-         '- Height (`h=`): the stock model\'s height (model space); its grown tree is its species\' model of the '
-         'nearest height scaled to it (0.6-1.4), the trunk fitted to the stock trunk\'s centre line (`[tree_trunks]`, '
-         'tools/trees/data/tree_trunks.json).',
+         '- Height (`h=`): the stock model\'s height (model space); its tree is its species\' SpeedTree model '
+         'nearest in height and crown, scaled to it; the stock trunk\'s centre line (`[tree_trunks]`, '
+         'tools/trees/data/tree_trunks.json) finds the stock trunk\'s collision.',
+         '- Species: only those with SpeedTree models (the keys of `tools/trees/speedtree/models.json`) and the '
+         'variants the kinds reach (`_dead`, `_brn`, `_char`); a kind whose own species has none takes its habitat\'s '
+         'community as a generic kind does; a community lists only such species (the others dropped, the rest keeping '
+         'their shares; one left with none takes every modelled species at equal shares).',
          '- Species of a kind: its main cards (`species=`; a model in two species\' cards takes the larger card area): '
          'pine `pin_syl`, spruce `pic_abi`, birch `bet_pen` (`bet_pub` where 60 % of its placements stand in the swamp '
          'levels), oak `que_rob`, alder `aln_glu`, cherry `t_pru_cer`, walnut `jug_reg`, willow `sal_alb` (tall, 18 m '
@@ -2224,13 +2186,13 @@ def write_docs(ids, decisions, kinds, fams):
          '(LEVEL_COMMUNITY); the engine draws each placement\'s species from it (the conifer flag picks conifers, '
          'the rest broadleaves, at most `kinds_per_level_species` templates of a kind on a level).',
          '- A kind flagged `habitat` (a generic broadleaf card, a spruce card, a poplar card that is no column, a '
-         'living card without the species of its own) takes, on a level `[tree_levels]` names, that level\'s own '
+         'living card without the species of its own or with a species without models) takes, on a level `[tree_levels]` names, that level\'s own '
          'community instead (ZONES: the species of the real Exclusion Zone place behind the level, by share; '
          '`thick` kinds the community\'s `_thick` list, the shade-tolerant ones of a dense stand): the engine draws '
          'up to `kinds_per_level_species` species for the kind by share, without repeats, among those whose models '
          'reach the kind\'s height. Elsewhere it keeps `species=` or `community=`. The Red Forest\'s red and dead '
          'kinds are never `habitat`. `cb=` and `w=` are the kind\'s crown base and crown width (m, the stock '
-         'model\'s card extent): the template nearest that form is chosen and the grown crown fitted to it.',
+         'model\'s card extent): the SpeedTree model nearest that form is chosen.',
          '- Flags: `dead` - no live foliage, the twigs bare and grey, the dead barks (a dead pine grey, '
          'without needles); `red` - the Red Forest\'s stock: its tall red-carded pines (12 m and more) stand `dead, '
          'red`, the pines killed in 1986, and keep their dead needles in the species\' `c_dead` (rust-red: the ginger '
@@ -2242,8 +2204,6 @@ def write_docs(ids, decisions, kinds, fams):
          '| key | where | meaning |', '|---|---|---|',
          '| `bark_tex_upper`, `bark_zone`, `bark_zone_mode` | species | the upper bark layer and the heights (m above the '
          'root) over which it takes over from `bark_tex` (`height`; `bark_tex_upper = -1`: one bark all the way up) |',
-         '| `cone_share`, `cone_size`, `cone_droop` | conifers | cones on the young growth\'s tips; their look and season '
-         'are the fruit keys (`fruit_shape = cone`) |',
          '| `autumn_order` | species | the autumn\'s order leaf by leaf: the weight of the height (the top first) and '
          'of the shade (+ the inner leaves first: birch, aspen, poplars, willows, a conifer\'s old needles; - the outer '
          'ones: maples, oaks, lime) |',
@@ -2255,8 +2215,7 @@ def write_docs(ids, decisions, kinds, fams):
          '8 days ahead of the old trees\', its marcescence, 1 - y of its flowers, fruit and cones |',
          '| `sapling` | `[tree_kinds]` flag | the stock\'s sapling models (the inventory\'s flag): young trees whatever '
          'their height |',
-         '', 'The trees write no `max_leaves`: the generator sizes a tree\'s leaves by its own crown (the species\' LAI '
-         'over the crown field, on the share `crown_fill` fills). The leaf elements are the texture botany\'s '
+         '', 'The leaf elements are the texture botany\'s '
          '(`tools/shrubs/textures/tree_leaf_botany.py`: the sizes the layers are drawn at, their squares fitted to '
          'them); the barks are photographed tiles graded to their species\' photographs (no `bark_tint` or '
          '`bark_contrast`: the engine\'s 1), `bark_scale` the tile scale of the layer on the most wood.', '',
@@ -2273,7 +2232,8 @@ def write_docs(ids, decisions, kinds, fams):
          '`deadwood_bare`: the dead variants).',
          '- `tools/shrubs/textures/tree_leaf_botany.py`: the leaf elements (sizes, sprays, compound leaves, tufts) the '
          'species take.',
-         '- `tools/trees/grove/build_grown.py` (the grown trees): `gamedata/meshes/da/trees/*.dtgr` in the asset source.',
+         '- `tools/trees/speedtree/models.json` (the SpeedTree models): `gamedata/meshes/da/trees/*.st9` in the asset '
+         'source.',
          '- `tools/trees/data/*.json`: re-run `census_trees.py` only when the levels or the inventory change.', '',
          '## Species, communities, kinds', '']
     L += doc_tables(ids, decisions)

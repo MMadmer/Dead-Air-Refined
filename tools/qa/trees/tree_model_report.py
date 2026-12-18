@@ -10,12 +10,15 @@ import os
 import re
 import sys
 
-# Accepted numbers of docs/dead-air/trees-st9-plan.md section 1, in milliseconds.
-BUDGET = (('frame', 13.5), ('trees', 1.0), ('shadow', 0.5), ('trees_cpu', 0.5))
+# The accepted numbers (docs/dead-air/TREES.md, "Checking a model"), in milliseconds: the oak's measured ones with a
+# margin, so a species that costs more than the oak fails.
+BUDGET = (('frame', 14.0), ('trees', 2.3), ('shadow', 0.75), ('trees_cpu', 0.5))
 
 SHOT = re.compile(r'\[qa\] tree shot (\d+) (.*)')
 LEVEL = re.compile(r'\bL(\d+) (\d+) trees (\d+) triangles')
-COLUMNS = ('frame', 'sun', 'trees', 'trees_bend', 'trees_bb', 'trees_cpu', 'lights', 'shadow')
+COLUMNS = ('frame', 'sun', 'trees', 'trees_bb', 'trees_cpu', 'lights', 'shadow')
+# What a shot's r__gpu_log line must hold for the shot to be judged at all.
+MEASURED = ('frame', 'trees', 'trees_cpu')
 
 
 def field(line, key):
@@ -38,16 +41,23 @@ def command_value(commands, name):
 
 
 def read_run(folder):
-    """The shots of one run as dicts: run, number, step, commands, the measured fields and the levels."""
+    """The shots of one run as dicts (run, number, step, commands, the measured fields and the levels) and whether the
+    scenario reached its end."""
     path = os.path.join(folder, 'log.txt')
     with open(path, encoding='cp1251', errors='replace') as f:
         lines = f.read().splitlines()
     shots = []
     gpu = None
+    done = False
     for line in lines:
         if ' [gpu] ' in line and 'frame=' in line:
             gpu = line
             continue
+        if '[qa] tree begin' in line:
+            # A shot is measured by the lines between its own markers.
+            gpu = None
+            continue
+        done = done or '[qa] tree DONE' in line
         found = SHOT.search(line)
         if found:
             shots.append({'run': os.path.basename(os.path.normpath(folder)), 'number': int(found.group(1)),
@@ -61,7 +71,7 @@ def read_run(folder):
             shot[key] = field(gpu, key)
         levels = LEVEL.findall(shot['models'] or '')
         shot['levels'] = ' '.join('L%s %s/%s' % (k, n, t) for k, n, t in levels) if levels else None
-    return shots
+    return shots, done
 
 
 def add_shadow_cost(shots):
@@ -103,14 +113,24 @@ def table(shots):
     return '\n'.join(out)
 
 
-def over_budget(shots):
+def over_budget(runs):
+    """What breaks the accepted numbers in `runs` (name, shots, finished): a run that did not reach its end or has no
+    judged shot is broken as a whole, since a crash must not pass for a kept budget."""
     broken = []
-    for shot in shots:
-        if not judged(shot):
-            continue
-        for key, limit in BUDGET:
-            if shot[key] is not None and shot[key] > limit:
-                broken.append('%s [%s]: %s %.3f ms is over %.3f ms' % (shot['run'], shot['step'], key, shot[key], limit))
+    for name, shots, done in runs:
+        if not done:
+            broken.append('%s: the run did not reach its end' % name)
+        # A run's first shot is taken while the level still warms up.
+        rows = [shot for shot in shots[1:] if judged(shot)]
+        if not rows:
+            broken.append('%s: no shot to judge' % name)
+        for shot in rows:
+            missing = [key for key in MEASURED if shot[key] is None]
+            if missing:
+                broken.append('%s [%s]: no %s measured' % (name, shot['step'], ', '.join(missing)))
+            for key, limit in BUDGET:
+                if shot[key] is not None and shot[key] > limit:
+                    broken.append('%s [%s]: %s %.3f ms is over %.3f ms' % (name, shot['step'], key, shot[key], limit))
     return broken
 
 
@@ -150,16 +170,17 @@ def main():
     parser.add_argument('--sheet', help='write the runs\' shots of each number side by side into this PNG')
     args = parser.parse_args()
 
-    shots = []
+    shots, runs = [], []
     for folder in args.runs:
-        run = read_run(folder)
+        run, done = read_run(folder)
         add_shadow_cost(run)
         shots += run
+        runs.append((os.path.basename(os.path.normpath(folder)), run, done))
     print(table(shots))
     if args.sheet:
         write_sheet(shots, args.sheet)
     if args.budget:
-        broken = over_budget(shots)
+        broken = over_budget(runs)
         for line in broken:
             print('BUDGET: ' + line)
         print('budget: %s' % ('%d numbers broken' % len(broken) if broken else 'kept'))

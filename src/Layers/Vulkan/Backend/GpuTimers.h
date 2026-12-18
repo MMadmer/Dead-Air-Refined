@@ -54,7 +54,6 @@ public:
         Shrubs, // the procedural shrubs in the G-buffer
         ShrubsBend, // the procedural shrubs' bends of the frame (compute)
         Trees, // the upgraded trees in the G-buffer
-        TreesBend, // the upgraded trees' bends of the frame (compute)
         TreesBb, // the upgraded trees' far billboards in the G-buffer
         TreesBake, // the billboards' runtime bake (the trees' atlas, the stock path's level_lods)
         RtScene, // ray tracing: acceleration structure builds

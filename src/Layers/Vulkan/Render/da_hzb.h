@@ -3,7 +3,7 @@
 //
 // The depth pyramid of the G-buffer stage (r3\da_hzb.cs, r3\da_hzb.h; docs/dead-air/GRASS.md, "Occlusion"): built between
 // the draws from the depth drawn so far, read by the compute passes that cull against it - the trees' cut after the
-// opaque world and again after the near trees, the blades' generation after every opaque surface but them.
+// opaque world, the shrubs' after the trees, the blades' generation after every opaque surface but them.
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE

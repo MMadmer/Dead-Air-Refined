@@ -54,7 +54,7 @@ It does not hold the trees' shadow maps (they are drawn by `da_veg_render_cascad
 part, `phase_scene_begin_parallel` sets the G-buffer again: on Vulkan every such break ends the dynamic rendering
 (`Context::EndRendering`, `vk_context_ops.cpp`) and begins it again with `VK_ATTACHMENT_LOAD_OP_LOAD`.
 
-**`shrubs`**: the same with one phase, `cut_dispatch(cmd, kCutShrubs)`, **a third pyramid build**, the shrubs' draws.
+**`shrubs`**: the same with one phase, `cut_dispatch`, **a third pyramid build**, the shrubs' draws.
 
 **`grass_gen`**: `da_grass_frame_prepare` (`da_grass_blades.cpp`: tables, `update_tufts`, the groups' upload,
 `update_ground` - incremental, the window moves in 32-texel steps -, `update_push` - the creatures' push, per frame)

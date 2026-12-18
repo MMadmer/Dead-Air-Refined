@@ -5,14 +5,9 @@
 // own generator (src/Layers/xrRender/da_shrub_gen.cpp) and writes them as OBJ for render_preview.py.
 //
 //   shrub_preview <shrubs.ltx> <species> <out.obj> [h,w ...] [--seed n] [--lod 0|1|2]
-//   shrub_preview <trees.ltx> <species> <out.obj> --grown <file.dtgr> [--seed n] [--lod 0|1|2] [--cap n] [--dump <file.bin>]
 //
 // Every h,w pair is one bush, placed in a row along x. --lod 1 writes the clusters, --lod 2 the blobs, as the
-// middle and far distance draw them. --grown makes the template of a grown tree (gamedata/meshes/da/trees/*.dtgr,
-// generate_grown) in a [tree_species_N]: its wood, the leaves (or the clusters, the blobs), the blooms; --cap the leaf
-// elements' cap (the level's budget share, 80000 by default), --dump the template's elements as float sections ('LEAF',
-// 'SEGM', 'AXIS', 'BLOM', 'META', each a tag, a count, a stride and that many rows of floats). Prints the template
-// statistics.
+// middle and far distance draw them. Prints the template statistics.
 #include "da_shrub_gen.h"
 
 #include <algorithm>
@@ -22,7 +17,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
-#include <iterator>
 #include <map>
 #include <sstream>
 #include <string>
@@ -264,101 +258,6 @@ void write_disc(Obj& o, V3 c, V3 n, float r)
 }
 } // namespace
 
-// The template's elements as float sections (--dump).
-void dump_template(const Template& t, const char* path)
-{
-    FILE* f = std::fopen(path, "wb");
-    if (!f)
-        return;
-    const auto section = [f](const char* tag, const std::vector<float>& rows, uint32_t stride) {
-        const uint32_t head[2] = {stride ? uint32_t(rows.size() / stride) : 0u, stride};
-        std::fwrite(tag, 1, 4, f);
-        std::fwrite(head, 4, 2, f);
-        if (!rows.empty())
-            std::fwrite(rows.data(), 4, rows.size(), f);
-    };
-    const auto leaves = [](const std::vector<Leaf>& src) {
-        std::vector<float> v;
-        for (const Leaf& l : src)
-            v.insert(v.end(), {l.p.x, l.p.y, l.p.z, l.dir.x, l.dir.y, l.dir.z, l.side.x, l.side.y, l.side.z, l.len, l.wid,
-                                  l.area, float(l.axis), l.s, l.rank, l.fall, l.light, l.exposure});
-        return v;
-    };
-    std::fwrite("DTLD", 1, 4, f);
-    section("LEAF", leaves(t.leaves), 18);
-    std::vector<float> v;
-    for (const Segment& g : t.segments)
-    {
-        const Axis& ax = t.axes[g.axis];
-        v.insert(v.end(), {g.a.x, g.a.y, g.a.z, g.b.x, g.b.y, g.b.z, g.ra, g.rb, float(g.axis), g.s0, g.vis, float(ax.level),
-                              ax.dead ? 1.f : 0.f});
-    }
-    section("SEGM", v, 13);
-    v.clear();
-    for (const Axis& a : t.axes)
-        v.insert(v.end(), {a.base.x, a.base.y, a.base.z, a.dir.x, a.dir.y, a.dir.z, a.length, a.r_base, a.r_tip, float(a.parent),
-                              a.attach, float(a.level), a.dead ? 1.f : 0.f, float(a.first_seg), float(a.segs)});
-    section("AXIS", v, 15);
-    v.clear();
-    for (const Bloom& b : t.blooms)
-        v.insert(v.end(), {b.p.x, b.p.y, b.p.z, b.dir.x, b.dir.y, b.dir.z, b.size, float(b.axis), b.s, b.rank, float(b.kind)});
-    section("BLOM", v, 11);
-    section("META", {t.height, t.width, t.bmin.x, t.bmin.y, t.bmin.z, t.bmax.x, t.bmax.y, t.bmax.z, t.leaf_area}, 9);
-    std::fclose(f);
-}
-
-// One grown tree in the species (the engine's own generate_grown), written whole.
-int grow_tree(const Arch& arch, float ratio, const char* path, const char* out, uint32_t seed, uint32_t lod, uint32_t cap, const char* dump)
-{
-    std::ifstream in(path, std::ios::binary);
-    const std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    GrownWood wood;
-    const char* why = nullptr;
-    if (!read_grown(bytes.data(), bytes.size(), wood, &why))
-    {
-        std::fprintf(stderr, "%s: %s\n", path, why ? why : "unreadable");
-        return 1;
-    }
-    Template t;
-    const auto t0 = std::chrono::steady_clock::now();
-    generate_grown(arch, wood, seed, cap, t);
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    uint32_t levels[4]{};
-    for (const Axis& a : t.axes)
-        ++levels[std::min(a.level, 3u)];
-    std::printf("tree: %zu axes (%u / %u / %u / %u by level), %zu segments, %zu leaves, %zu blooms, %zu clusters, %zu blobs, "
-                "leaf area %.1f m2, box %.2f x %.2f x %.2f, %.0f ms\n",
-        t.axes.size(), levels[0], levels[1], levels[2], levels[3], t.segments.size(), t.leaves.size(), t.blooms.size(),
-        t.clusters.size(), t.blobs.size(), t.leaf_area, t.bmax.x - t.bmin.x, t.bmax.y - t.bmin.y, t.bmax.z - t.bmin.z, ms);
-    if (dump)
-        dump_template(t, dump);
-    FILE* f = std::fopen(out, "w");
-    if (!f)
-        return 1;
-    Obj o{f};
-    const V3 zero = v3(0.f, 0.f, 0.f);
-    std::fprintf(f, "o wood\n");
-    for (const Segment& g : t.segments)
-        write_segment(o, g, zero);
-    std::fprintf(f, "o leaves\n");
-    if (lod == 0)
-    {
-        for (const Leaf& l : t.leaves)
-            write_leaf(o, l, arch, ratio, zero);
-        std::fprintf(f, "o blooms\n");
-        for (const Bloom& m : t.blooms)
-            write_ball(o, m.p + m.dir * (0.5f * m.size), 0.5f * m.size);
-    }
-    else if (lod == 1)
-        for (const Cluster& c : t.clusters)
-            write_disc(o, c.c, c.n, c.r * 0.8f);
-    else
-        for (const Blob& c : t.blobs)
-            write_ball(o, c.c, c.r);
-    std::fclose(f);
-    return 0;
-}
-
 int main(int argc, char** argv)
 {
     if (argc < 4)
@@ -392,21 +291,13 @@ int main(int argc, char** argv)
     }
 
     std::vector<std::pair<float, float>> sizes;
-    uint32_t seed = 1, lod = 0, cap = 80000;
-    const char* grown = nullptr;
-    const char* dump = nullptr;
+    uint32_t seed = 1, lod = 0;
     for (int i = 4; i < argc; ++i)
     {
         if (!std::strcmp(argv[i], "--seed") && i + 1 < argc)
             seed = uint32_t(std::atoi(argv[++i]));
         else if (!std::strcmp(argv[i], "--lod") && i + 1 < argc)
             lod = uint32_t(std::atoi(argv[++i]));
-        else if (!std::strcmp(argv[i], "--grown") && i + 1 < argc)
-            grown = argv[++i];
-        else if (!std::strcmp(argv[i], "--cap") && i + 1 < argc)
-            cap = uint32_t(std::atoi(argv[++i]));
-        else if (!std::strcmp(argv[i], "--dump") && i + 1 < argc)
-            dump = argv[++i];
         else
         {
             float h = 0.f, w = 0.f;
@@ -414,8 +305,6 @@ int main(int argc, char** argv)
                 sizes.emplace_back(h, w);
         }
     }
-    if (grown)
-        return grow_tree(arch, ratio, grown, argv[3], seed, lod, cap, dump);
     if (sizes.empty())
         sizes.emplace_back(arch.href, arch.href * 0.8f);
 

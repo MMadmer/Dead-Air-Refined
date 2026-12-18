@@ -11,7 +11,6 @@ param(
     [string]$Out = "D:\Games\Dead Air\_work\trees-qa",
     # A gamedata overlay (shaders and top-level configs) to compare the working tree with.
     [string]$Baseline = "",
-    [ValidateSet("Minimum", "Low", "Default", "High", "Extreme")][string]$Preset = "",
     # Only a rig below a folder named _qa is accepted; the default is Run-WaterQa.ps1's own.
     [string]$Rig = ""
 )
@@ -30,11 +29,11 @@ if ($Baseline -and -not (Test-Path -LiteralPath $Baseline -PathType Container)) 
 }
 
 # The plan of a run: <metres forward>|<console command>|..., one step per ';'.
-$plan = '25;25|r__dbg_trees 512;25|r__dbg_trees 0|r__trees 0;0|r__trees 1;60;150'
-$seasonPlan = '0|qa_season_pin 285;25|qa_season_pin 285;60|qa_season_pin 285'
+# A plan's first step is taken while the level still warms up: the report does not judge it.
+$plan = '25;25;25|r__dbg_trees 512;25|r__dbg_trees 0|r__trees 0;0|r__trees 1;60;150'
+$seasonPlan = '0|qa_season_pin 285;0|qa_season_pin 285;25|qa_season_pin 285;60|qa_season_pin 285'
 
 $preCommands = @("r__trees_species_pin $Species")
-if ($Preset) { $preCommands += "_preset $Preset" }
 
 # A run takes about 12 seconds a step and 80 seconds of loading.
 function Invoke-TreeRun([string]$Name, [string]$Steps, [string]$Overlay) {
@@ -60,8 +59,9 @@ function Invoke-TreeReport([string[]]$Folders, [string[]]$More) {
 }
 
 $disabled = Join-Path $rigFull "modules\disabled.ltx"
+$hadModules = Test-Path -LiteralPath (Split-Path $disabled)
 $hadDisabled = Test-Path -LiteralPath $disabled
-$disabledText = if ($hadDisabled) { [IO.File]::ReadAllText($disabled) }
+$disabledBytes = if ($hadDisabled) { [IO.File]::ReadAllBytes($disabled) }
 $work = Join-Path $Out "$Species-work"
 $base = Join-Path $Out "$Species-base"
 $season = Join-Path $Out "$Species-season"
@@ -76,8 +76,11 @@ try {
     Invoke-TreeRun "$Species-season" $seasonPlan ""
 }
 finally {
-    if ($hadDisabled) { [IO.File]::WriteAllText($disabled, $disabledText) }
+    if ($hadDisabled) { [IO.File]::WriteAllBytes($disabled, $disabledBytes) }
     else { Remove-Item -LiteralPath $disabled -Force -ErrorAction SilentlyContinue }
+    if (-not $hadModules -and -not (Get-ChildItem -LiteralPath (Split-Path $disabled) -Force)) {
+        Remove-Item -LiteralPath (Split-Path $disabled) -Force
+    }
 }
 
 $budget = Invoke-TreeReport @($work, $season) @("--budget")

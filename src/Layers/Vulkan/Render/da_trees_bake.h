@@ -3,7 +3,7 @@
 //
 // The billboards' runtime bake (docs/dead-air/TREES.md "The billboards", SEASONS.md): no billboard atlas ships, the
 // engine draws them for the season's day. The trees' atlas pair (da_trees.h: a template's eight views) from the trees'
-// own far tiers, and a runtime copy of the level's level_lods whose stock-path vegetation cells (reeds, sedge, duckweed,
+// own meshes, and a runtime copy of the level's level_lods whose stock-path vegetation cells (reeds, sedge, duckweed,
 // the stock fallen trees and debris, a mod's vegetation) are drawn again from their parts with the latched cards.
 #pragma once
 
@@ -12,10 +12,8 @@ namespace xray::render::RENDER_NAMESPACE
 class CBackend;
 
 // The bake's shaders ship and compile: the trees' atlas is made with mips and the bake fills it (da_trees.cpp
-// build_billboards; else the stock cells' copy stays).
+// build_billboards; else no billboard holds a picture and the trees keep their meshes).
 bool da_trees_bake_available();
-// The bake fills the trees' atlas this level: the stock cells' copy stays off (da_trees.cpp pre_render).
-bool da_trees_bake_owns_atlas();
 // level_Load after da_veg_level_load (the census: the stock path's vegetation); level_Unload before
 // da_veg_level_unload; renderer destruction.
 void da_trees_bake_level_load();

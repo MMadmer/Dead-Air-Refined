@@ -28,7 +28,7 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   renderers that have them.
 - **Model geometry keeps the stock OGF** (measured 11.12.2026, `l01_escape`, rig of section 11): the level's
   vertex and index buffers are 110 MB of the 7 GB the process holds after the load and are read in 0.33 s of a
-  load of some 25 s (the grown trees and bushes take 18 s of it); the models are 1.25 GB of the 19 GB of
+  load of some 25 s (the trees and bushes of that build, generated at level load, took 18 s of it); the models are 1.25 GB of the 19 GB of
   archives. A compressed form (meshoptimizer's codecs, quantised vertices, meshlets) would save at most half of
   that disk and a tenth of a second, while every player downloaded the models again and every reader of the
   models read a second form for good. Meshlets have no consumer: the renderer draws through vertex shaders.
@@ -370,8 +370,8 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   seconds and, by folder, those no pass bound since they were loaded (`CResourceManager::LogTextureUse`, the frame
   `CTexture::Apply` and the traced scene stamp). `tools/qa/water/vram_census.lua` writes it on the stand.
 - **What it costs** (Cordon, Ultra, every traced effect, 2560x1440, before this section's changes): 5.7 GB of
-  resources - 2.7 GB of textures, 1.8 GB of render targets, 1.2 GB of buffers, of which the grown trees and the shrubs
-  are 0.7 GB (elements, axes, bends, the cut's lists) and their texture arrays some 0.3 GB.
+  resources - 2.7 GB of textures, 1.8 GB of render targets, 1.2 GB of buffers, of which that build's generated trees and the
+  shrubs were 0.7 GB (elements, axes, bends, the cut's lists) and their texture arrays some 0.3 GB.
 - **Texture streaming** (`Render/da_texture_stream.cpp`, `.h`): a world texture loads its tail - the mips whose larger
   side is at most 128 texels, a few kilobytes - and a pass that binds it asks for the chain its nearest draw needs. As
   the scene is gathered, every object drawn tells its textures its size on the screen (its bounding sphere over its
@@ -385,7 +385,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   (the tail stays beside every chain); while the video memory is within 1 GB of its budget those waits are 5 and 15
   seconds, the longest idle first, until 1.5 GB is free. The precache's frames ask for what the first view needs and
   the loading screen waits for it. A texture of the traced scene's tables keeps at least its 512-texel mip
-  (`CTexture::stream_floor`): a texture only the rays see asks for that much. A stock tree the grown ones replace keeps
+  (`CTexture::stream_floor`): a texture only the rays see asks for that much. A stock tree a SpeedTree model replaces keeps
   its tail; the trees' bake reads its whole chain for that frame alone (`CTexture::Ready`) and the stream takes it
   back. Not streamed: the interface, fonts, the sky, the lightmaps, the terrain, the details, cube maps and volumes,
   and the engine's own textures; a consumer that keeps a texture's view or surface itself (a projector, a colour
@@ -413,7 +413,7 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   - the screen-space reflections' targets go after 60 frames in which the traced reflections answered, and come back
     the frame they are wanted (some 130 MB at 1440p);
   - SMAA's, the motion blur's and the fluid volumes' targets are made the first frame that draws them;
-  - the trees' GPU cut takes the room its lists need (TREES.md), not the 64 MB of the most a frame may ask;
+  - the shrubs' GPU cut takes the room its lists need (SHRUBS.md), not the 64 MB of the most a frame may ask;
   - the blade grass's ground window is 16 bits a texel (GRASS.md: 32 MB instead of 64 at the Maximum distance);
   - the traced scene's reserve is 256 MB, and a scene refused for memory is built once the memory is free (dxr.md).
 - **The grass's ring** (`DetailManager_MS.cpp`): the stock grass's rows are copied each frame out of a ring of eight

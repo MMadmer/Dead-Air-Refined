@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The trees' SpeedTree models: the foliage's vertex shader. Each leaf of the model is the grown trees' leaf under
+// The trees' SpeedTree models: the foliage's vertex shader. Each leaf of the model is a procedural leaf under
 // da_shrub_leaf.ps: its season (when it comes out and falls, by its orders, da_trees.cpp build_meshes), its size growing
 // about its anchor, its colour, a withered leaf's, a dead tree bare; the texture's layer, mirror and flutter by its
 // identity (a hash of its anchor). Every vertex of a leaf moves with its anchor's limb and the trunk; it flutters about
@@ -49,12 +49,12 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
 	v2p_shrub_leaf O = (v2p_shrub_leaf)0;
 	const uint2 item = tree_mesh_item(iid);
-	const uint v = uint(da_tree_mesh.x + 0.5f) + vid;
+	const uint v = asuint(da_tree_mesh.x) + vid;
 	// The thinning: the tree's scale by its z, the leaves it wears whole (the area the shrinking ones keep taken off:
 	// a third of theirs) and this leaf's share past them.
 	const float thin_u = da_tree_mesh_lod.y * exp(da_tree_mesh_lod.z * tree_mesh_z(item.y));
 	const float whole = da_tree_mesh_lod.x / (thin_u * thin_u * (1.0f + TREE_MESH_THIN_EDGE / 3.0f));
-	const float order = float(da_tree_mesh_v.Load(v * 36u + 32u) - uint(da_tree_mesh.w + 0.5f));
+	const float order = float(da_tree_mesh_v.Load(v * 36u + 32u) - asuint(da_tree_mesh.z));
 	const float thin = saturate((whole * (1.0f + TREE_MESH_THIN_EDGE) - order) / (whole * TREE_MESH_THIN_EDGE));
 	if (thin <= 0.0f)
 	{

@@ -1,26 +1,29 @@
 """What a SpeedTree model of the game holds and what the game draws of it, level by level (tools/trees/FORMAT.md).
 
-    python -I st9_info.py <model.st9> [--cover <leaf layers' cover> <card's cover>]
+    python -I st9_info.py <model.st9> [--cover <leaf layers' cover>]
 
-The wood's levels are the file's. The foliage's are the game's, made from the file's finest level the way the engine
-makes them: the leaves in the order of their rank (a hash of the anchor, the shaded ones first to go), a level
-drawing the first share of them at its scale - single leaves on the first levels, the species' branch card from
-CARD_LEVEL on - so that the cover of the crown stays. Per level: the wood's and the foliage's triangles, the leaves or
-cards drawn, their scale and length (m). Then what an eye sees of the crown, from the side and from the ground 40
-degrees under it: the share of the crown's body the foliage hides and the share of it that is a hole (a place more
-than half open), then the silhouette's share of its convex hull - how full the crown's shape is. The silhouette is
-the foliage's own outline closed over gaps up to a metre wide; its body leaves out the outer 0.3 m, the fringe one
-leaf deep that a crown of single leaves ends in.
+The wood's levels are the file's. The foliage is the game's, thinned from the file's finest level the way the engine
+thins it (da_trees.cpp leaf_levels, at the Extreme preset): the leaves in the order of their rank (a hash of the
+anchor, the shaded ones first to go); while a leaf is LEAF_PX long on the render a tree wears every one of them, past
+that the first of them stay, each grown about its middle, so that the cover of the crown stays. Per wood level, for
+a tree standing where the level begins: the wood's and the foliage's triangles, the leaves drawn, their scale and
+length (m). Then what an eye sees of the crown, from the side and from the ground 40 degrees under it: the share of
+the crown's body the foliage hides and the share of it that is a hole (a place more than half open), then the
+silhouette's share of its convex hull - how full the crown's shape is. The silhouette is the foliage's own outline
+closed over gaps up to a metre wide; its body leaves out the outer 0.3 m, the fringe one leaf deep that a crown of
+single leaves ends in.
 """
+import math
 import struct
 import sys
 
 import numpy as np
 
-# The engine's ladder (da_trees.cpp: kStLeafScale, r__trees_st_card) and the covers of an oak's layers, the default.
-LEAF_SCALE = (1.0, 2.4, 4.0, 6.5, 10.5)
-CARD_LEVEL = 1
-COVER = (0.41, 0.47)
+# The engine's thinning (da_trees.cpp: kStPx of the Extreme preset, kStStep, kStLevels, kStZTop, kStLeafPx,
+# kStLeafThin, kStThinEdge, kStTriPx) and the cover of an oak's leaf layers, the default.
+TOP_PX, STEP, LEVELS, Z_TOP = 520.0, 0.45, 8, 2
+LEAF_PX, LEAF_THIN, THIN_EDGE, TRI_PX = 11.0, 1.0, 0.2, 16.0
+COVER = 0.41
 
 
 def table(data, at):
@@ -84,17 +87,23 @@ def hull_area(x, y):
     return 0.5 * abs(sum(a[0] * b[1] - a[1] * b[0] for a, b in zip(hull, hull[1:] + hull[:1])))
 
 
-def scale_of(level):
-    return LEAF_SCALE[level] if level < len(LEAF_SCALE) else LEAF_SCALE[-1] * 1.6 ** (level + 1 - len(LEAF_SCALE))
+def thinning(level, leaf_length, height):
+    """A tree where its wood level begins: (its leaves' scale, the share of its leaves it wears, a leaf's length on
+    the render in px)."""
+    z_range = -math.log(STEP) * (LEVELS + Z_TOP)
+    z = (level - 1 + Z_TOP) / (LEVELS + Z_TOP) if level else 0.0
+    px0 = leaf_length / max(height, 0.1) * TOP_PX * STEP ** -Z_TOP
+    u = (px0 / LEAF_PX) ** -LEAF_THIN * math.exp(LEAF_THIN * z_range * z)
+    return max(1.0, u), min(1.0, (1 + THIN_EDGE) / (u * u * (1 + THIN_EDGE / 3))), px0 * math.exp(-z_range * z)
 
 
 def main():
     arguments = sys.argv[1:]
-    covers = COVER
+    opaque = COVER
     if "--cover" in arguments:
         at = arguments.index("--cover")
-        covers = (float(arguments[at + 1]), float(arguments[at + 2]))
-        del arguments[at:at + 3]
+        opaque = float(arguments[at + 1])
+        del arguments[at:at + 2]
     data = open(arguments[0], "rb").read()
     root = table(data, 16)
     unit = struct.unpack_from("<f", data, table(data, root[3])[1])[0]
@@ -134,22 +143,27 @@ def main():
     triangle_leaf = leaf_of[leaf[:, 0]]
     longest = np.zeros(count)
     np.maximum.at(longest, of_vertex, np.linalg.norm((v[used, 3:6] * unit).astype("f8"), axis=1))
+    height = float((v[:, 1].astype("f8") + v[:, 4]).max() * unit)
     for number, (_, wood, own) in enumerate(levels):
-        card = number >= CARD_LEVEL
-        scale = scale_of(number)
-        keep = min(1.0, (covers[0] / covers[1] if card else 1.0) / scale ** 2)
-        drawn = max(1, round(keep * count))
+        scale, keep, px = thinning(number, float(longest.mean()), height)
+        drawn = max(1, math.ceil(keep * count))
         pick = place[triangle_leaf] < drawn
         a, b, c = (middle[triangle_leaf[pick]] + (corner[leaf[pick, k]] - middle[triangle_leaf[pick]]) * scale for k in range(3))
         crown = np.concatenate((a, b, c))
-        views = [cover(a, b, c, look, covers[card]) for look in ((0, 0, 1), (1, 0, 0), (0.77, 0.64, 0), (0, 0.64, 0.77))]
+        views = [cover(a, b, c, look, opaque) for look in ((0, 0, 1), (1, 0, 0), (0.77, 0.64, 0), (0, 0.64, 0.77))]
         side, below = np.mean(views[:2], axis=0), np.mean(views[2:], axis=0)
         stray = f", the file's own foliage {len(own)} triangles" if number and len(own) else ""
-        print(f"level {number}: wood {wood}, foliage {int(pick.sum())} triangles - {drawn} {'cards' if card else 'leaves'} at {scale:.2f} "
+        triangles = drawn if px < TRI_PX else int(pick.sum())
+        print(f"level {number}: wood {wood}, foliage {triangles} triangles - {drawn} leaves of {px:.0f} px at {scale:.2f} "
               f"({np.median(longest) * scale:.2f} m){stray}; crown {crown[:, 0].max() - crown[:, 0].min():.1f} x "
               f"{crown[:, 2].max() - crown[:, 2].min():.1f} m from {crown[:, 1].min():.1f} m up")
         print(f"         from the side {side[0] * 100:.0f} % hidden, {side[1] * 100:.0f} % holes, {side[2] * 100:.0f} % of the hull; "
               f"from below {below[0] * 100:.0f} % hidden, {below[1] * 100:.0f} % holes, {below[2] * 100:.0f} % of the hull")
+    # The nearest tree a view can hold must wear every leaf: past that the thinning has no nearer tree to ease on.
+    if thinning(0, float(longest.mean()), height)[0] > 1.0:
+        raise SystemExit(f"a leaf of {longest.mean():.2f} m on a tree of {height:.1f} m is under {LEAF_PX:.0f} px on the nearest "
+                         f"tree, so the model would never wear every leaf: a leaf is 1/{TOP_PX * STEP ** -Z_TOP / LEAF_PX:.0f} of "
+                         "the tree's height or longer")
 
 
 if __name__ == "__main__":
