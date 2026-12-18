@@ -186,7 +186,9 @@ f_deffer	main	(p_grass I)
 	const float2 fq = fwidth(q);
 	const float fine = 1.0f - smoothstep(0.3f, 0.7f, max(fq.x, fq.y));
 	float tone = 0.5f, along = 0.0f, inside = 0.0f, rad = 1.0f;
-	float cov = (I.sp2.w > 0.5f ? 0.95f : 0.85f) * cover;
+	// (Grains too fine to see are their mean cover of the pixels; where no filter resolves it, the head's outline: the
+	// cover against its axis's, its rim and the gaps between its clusters cut at half.)
+	float cov = da_dither_resolved() ? (I.sp2.w > 0.5f ? 0.95f : 0.85f) * cover : saturate(cover / max(grain.z, 1e-3f));
 	[branch] if (fine > 0.0f)
 	{
 		inside = grass_grains(q, cover, uint(I.sp.z) * 0x3Bu + type, petals, tone, along, rad);
@@ -197,7 +199,7 @@ f_deffer	main	(p_grass I)
 	cov = lerp(1.0f, cov, cut_k);
 	const float frame = da_grass_vmisc.y > 0.5f ? da_grass_vmisc.x : 0.0f;
 	const float2 pix = I.hpos.xy + float2(17.0f, 41.0f) + 7.13f * frame;
-	const float ign = frac(52.9829189f * frac(dot(pix, float2(0.06711056f, 0.00583715f))));
+	const float cut = da_dither_cut(pix);
 	// A middle-distance head is spikelets and air: under TAA a new share of its pixels is cut every frame,
 	// which resolves into a see-through head; without a temporal filter (one frame of it is noise) it stays solid.
 #ifdef GRIZZLY_VULKAN
@@ -209,7 +211,7 @@ f_deffer	main	(p_grass I)
 	// A cattail's velvet is whole (da_grass_head_vs.h).
 	const bool velvet = I.sp2.y < -0.5f;
 	if (!velvet)
-		clip(cov * solid - ign - 1e-3f);
+		clip(cov * solid - cut - 1e-3f);
 
 	// Each grain its own tone, its glumes lighter towards the tip and shaded at its margin; darker between
 	// the clusters; the fluff catches a little more light at grazing angles.

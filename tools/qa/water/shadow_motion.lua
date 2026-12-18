@@ -6,6 +6,9 @@
 --   qa_motion_step = 0.05    metres a frame
 --   qa_motion_frames = 24    the frames of the walk that are kept, 24 at least (the capture's shortest)
 --   qa_motion_from = 0       metres ahead of the eye the walk starts at
+--   qa_motion_cmd = "r__dbg_grass_eye"   the camera stands and this takes the metres instead: what of the grass steps
+--     in or out on the way, and nothing else (tools\qa\grass_pops.py reads the frames)
+--   qa_motion_turn = 4       degrees the view turns by every frame on top of it
 --   qa_motion_hour = 13
 --   qa_motion_eye = "x,y,z", qa_motion_aim = "heading,pitch"   instead of the save's
 --
@@ -28,8 +31,12 @@ local function place(n)
 	local fwd = n * (qa_motion_step or 0.05)
 	local flat = vector():set(dir0.x, 0, dir0.z):normalize()
 	fwd = fwd + (qa_motion_from or 0)
+	if qa_motion_cmd then
+		cmd(string.format("%s %.4f", qa_motion_cmd, fwd))
+		fwd = 0
+	end
 	level.set_cam_custom_position_direction(vector():set(eye.x + flat.x * fwd, eye.y, eye.z + flat.z * fwd),
-		vector():set(dir0:getH(), pitch, 0), 0, false, false)
+		vector():set(dir0:getH() + math.rad(n * (qa_motion_turn or 0)), pitch, 0), 0, false, false)
 end
 
 local function on_update()

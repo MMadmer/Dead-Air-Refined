@@ -332,7 +332,7 @@ stock picture did not have: what a material is fits the G-buffer as it was.
   told from every other material whatever its code (`lod.ps` and the sky store code 0 as well) - and never an
   infinity. A set's fractional
   metalness (a blend) is dithered into the bit by interleaved gradient noise over the frames and resolved by the
-  temporal antialiasing. The other layout (`r3_gbuffer_opt off`) has no bit to spare: a set is lit there as a stock
+  temporal antialiasing; without a temporal filter the bit is cut at one half. The other layout (`r3_gbuffer_opt off`) has no bit to spare: a set is lit there as a stock
   material of its gloss.
 - **A material set reflects by the metallic workflow.** Its dielectric reflects at f0 0.04, its metal at its linear
   base colour and with no diffuse - the workflow of the engines that use it (Unreal's `ComputeF0`: lerp(dielectric,
@@ -422,7 +422,10 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   camera's rows could overwrite a slot the GPU was still to copy.
 - **Patterns that turn every frame** (`da_dither_frame`, `Render/da_temporal.h`): the dithers of the blades' heads, of
   cut and fading leaves, of the trees' far cards, of a set's metal bit, of the wallmarks and of a fading LOD turn their
-  pattern each frame only while TAA or an upscaler sums the frames into a partial coverage; without one (FXAA, SMAA, no
-  filter) a frame of such a pattern is noise, so the pattern stands still. The motion vectors alone are no sign of a
+  pattern each frame only while TAA or an upscaler sums the frames into a partial coverage. Without one (FXAA, SMAA, no
+  filter) there is no pattern at all: a still one lay over leaves, marks, snow and the gun as a grid of dots, so each of
+  these shaders asks `da_dither_cut` (`da_dither.h`) for its threshold and gets the noise under a temporal filter, one
+  half otherwise - a hard edge at half the coverage. The contact shadows march without noise, and the sun's cascades cross
+  over by weight (`da_sun_seam.h`). The motion vectors alone are no sign of a
   temporal filter: the traced effects turn them on under FXAA, and the blades' heads, the shrubs' and the trees' leaves
   then flickered pixel by pixel on every frame - the "grass blades appear and disappear" seen while walking.

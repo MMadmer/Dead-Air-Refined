@@ -603,6 +603,9 @@ float ps_r__snow_glint = 1.f;
 int ps_r__snow_shells = 1;
 int ps_r__snow_shadow = 1;
 int ps_r__dbg_grass = 0;
+// QA: how far ahead of the eye (metres) the blades' density and levels of detail are worked out. Moved under a still
+// camera, it shows what of the grass steps in or out as one walks and nothing else (tools/qa/water/shadow_motion.lua).
+float ps_r__dbg_grass_eye = 0.f;
 // [dx12:offload] begin variables
 float ps_r__offload_margin = 0.1f;
 float ps_r__offload_agree = 3.f;
@@ -696,8 +699,8 @@ float ps_r__sun_shadow_fade = 140.f;
 // The middle and far sun cascade boxes, metres; the near one stays at 20. The preset's.
 float ps_r__sun_cascade_mid = 40.f;
 float ps_r__sun_cascade_far = 160.f;
-// The seam between two sun cascades: the outer share of a map's square whose pixels pass by dither to the next map
-// (accum_sun_near.ps da_sun_cascade_seam; 0 a hard seam).
+// The seam between two sun cascades: the outer share of a map's square over which its light goes over into the next
+// map's (r3\da_sun_seam.h; 0 a hard seam).
 float ps_r__sun_cascade_blend = 0.2f;
 // Tint sun light per cascade (near=R, middle=G, far=B) to see cascade borders in place.
 int ps_r__dbg_sun_cascades = 0;
@@ -2425,6 +2428,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__snow_shells", &ps_r__snow_shells, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__snow_shadow", &ps_r__snow_shadow, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__dbg_grass", &ps_r__dbg_grass, 0, 4095);
+    CMD4(CCC_RuntimeFloat, "r__dbg_grass_eye", &ps_r__dbg_grass_eye, -50.f, 50.f);
     CMD4(CCC_RuntimeInteger, "r__dbg_shrubs", &ps_r__dbg_shrubs, 0, 511);
     CMD4(CCC_RuntimeFloat, "r__shrubs_lod_scale", &ps_r__shrubs_lod_scale, 0.05f, 20.f);
     CMD4(CCC_RuntimeInteger, "r__shrubs_force_tier", &ps_r__shrubs_force_tier, -1, 3);

@@ -45,15 +45,15 @@ void sample_Textures( inout float4 D, inout float4 H, float2 tc1, float2 tc0, fl
   H 	= lerp		(H0,H1,af.w);		H.w	*= af.x;	// multiply hemi
 }
 
-// The pixel's material: a foliage code with the share of the texel that is leaves (each pixel's choice dithered, the
-// codes' own dither on top: their expectation the leaves' translucency), the leaves' translucency as the near tiers turn
+// The pixel's material: a foliage code with the share of the texel that is leaves (each pixel's choice by
+// da_dither.h, the codes' own on top), the leaves' translucency as the near tiers turn
 // it - the least away from the sun, the leaves' own looking into it (da_shrub_common.h shrub_translucency); else lod.ps's.
 float	tree_lod_mtl	( float2 tc1, float2 tc0, float4 af, float3 Pe, float2 pix )
 {
   const float2 M = lerp( s_tree_mtl.Sample( smp_base, tc0 ).rg, s_tree_mtl.Sample( smp_base, tc1 ).rg, af.w );
   const uint frame = uint( da_tree_lod.x + 0.5f );
-  const float ign = frac( 52.9829189f * frac( dot( pix + float2( 29.0f, 11.0f ) + 5.588238f * float( frame & 63u ), float2( 0.06711056f, 0.00583715f ) ) ) );
-  [branch] if ( ign >= M.x )
+  const float cut = da_dither_cut( pix + float2( 29.0f, 11.0f ) + 5.588238f * float( frame & 63u ) );
+  [branch] if ( cut >= M.x )
 	return 0;
   const float into_sun = smoothstep( -0.15f, 0.55f, dot( normalize( Pe ), -L_sun_dir_e ) );
   return da_pack_foliage_mtl( DA_FOLIAGE_TR_MIN + into_sun * M.y * ( 3.0f * DA_FOLIAGE_TR_STEP ), pix, frame );

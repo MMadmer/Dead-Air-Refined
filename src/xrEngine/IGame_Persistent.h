@@ -198,6 +198,8 @@ public:
     // Loading
     void LoadBegin();
     void LoadEnd();
+    // The loading screen before the loading's first step: what comes next may take seconds.
+    void LoadShow();
     void LoadTitle(pcstr ls_title = nullptr, bool change_tip = false, shared_str map_name = nullptr);
     void LoadStage(bool draw = true);
     void LoadDraw() const;

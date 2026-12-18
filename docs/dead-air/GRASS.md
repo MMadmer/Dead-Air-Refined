@@ -187,7 +187,7 @@ Per frame:
    bins' windows, the record budget's pixel floor.
 2. **Tiles** (the detail calc task): a quadtree of world-aligned tiles over the draw radius (and the sun
    cascades' reach). The candidate lattice is quincunx: its density halves per doubling of the distance
-   beyond `R0` (`R0` holds a 6 mm leaf above the pixel floor), each tile is enumerated at its ring's level
+   beyond `R0` (`R0` holds a 6 mm leaf above the pixel floor, and the whole stand inside `d1`), each tile is enumerated at its ring's level
    plus the levels its own grass density spares (a sparse or out-of-season tile runs fewer lanes), tiles
    outside the view that can cast into it run at their shadow level, tiles without blade grass run none.
    64 lanes per compute group, the nearest tiles first (over the group budget, and in a bin that overflows,
@@ -273,13 +273,16 @@ Bins: 13-vertex blades in 2 distance bins, 7-vertex in 3, 3-vertex in 4, the nea
 short bin: the short leaves of the lanes inside `d1` (basal pairs, litter, a stem's leaves, the pinnate and
 dissected leaves of forbs), drawn between the near and the middle bins (thirteen vertices drew a 15 cm basal
 leaf as finely as a 60 cm one). Their windows split the preset's record budget; a readback resizes them to
-what they needed (at once on an overflow, every 240 frames otherwise). It is a ring of five staging copies:
+what they needed (at once on an overflow, every 240 frames otherwise); a window keeps the most its bin ever asked
+for and gives way only when the windows do not all fit. It is a ring of five staging copies:
 every frame every finished copy is read, oldest first, and the counts go to the next free one, so it keeps
 up however many frames the GPU runs behind.
 
 **Over the budget** (a dense fireweed or goldenrod stand fills the view): the same readback drives the
 record budget's pixel floor, a factor of `k_px` and of the casters' texel widths that follows the blades'
-share of their buffer towards 85 % (up at once, at most x1.25 a readback, down 1.5 % a readback, 1..3): the
+share of their buffer towards 85 % (from 90 % on: at once, at most x1.25 a readback, when a window overflows, by 3 % a
+second before that; down 1 % a second under 70 %; 1..3 - a floor that moved at once thinned the whole field within two
+frames and grew it back): the
 whole view grows fewer and wider blades, the near detail last, instead of a bin dropping its last records in a
 ring; the nearest tiles go first, so a head or a record that finds no room is a far one. In the near sun
 cascade a forb's head that finds no room is carried by its stem's triangle (the culm's head flag tells the
@@ -289,9 +292,15 @@ vertex shader). The natural meadows of the shipped levels stay at x1 on every pr
 
 A blade narrower than `k_px` render pixels survives with probability `width / (k_px x pixel at its
 depth)` and is widened to that floor, so the field's expected coverage equals the real one at every
-distance; density (season, settings, presence) thins without widening. Survivors are chosen by a nested
-rank of the lattice point, with an 8 % band relative to the keep in which the blade narrows to zero: no
-blade ever pops, and the coarser points live longest. Where the lattice level supplies fewer lanes than
+distance; density (season, settings, presence) thins without widening.
+
+**The whole stand stands up to `d1`** (12 m at Extreme, Vulkan, 1.7.0): there the pixel rule takes no blade away,
+however narrow it is on the screen; past it the stand's share falls as `1 / (1 + x^2)`, to a half `0.75 d1` further
+on, until the pixel rule's share is the larger one, from some 30 m (`grass_stand`). Thinning from the feet on took
+two blades of three by 10 m, and every step of the player saw blades go and come a few metres ahead. Survivors are
+chosen by a nested rank of the lattice point, with a band relative to the keep - 30 % of it, 8 % on the DirectX
+renderers - over which a blade narrows and then sinks to nothing: it takes metres of the player's way, not a step,
+and the coarser points live longest. Where the lattice level supplies fewer lanes than
 the keep asks (wide reed culms near a ring edge) the survivors widen further. Without TAA or an upscaler (SMAA, FXAA,
 no anti-aliasing) the floor is 1.75 times wider (1.6.2): nothing resolves a blade of one or two pixels across frames,
 and the far field shimmered with every sway. Folded short grass (a species'
@@ -338,9 +347,9 @@ grass panicles).
 the ribbon (the vertex shader passes both and a seed per ribbon), present by a cover that is dense on the
 axis, thins towards a fluffy rim and drops between the clusters (lobes) along the head; each grain has its
 own tone, a lighter tip and a shaded margin, and the air between the grains is cut. Once a grain spans less
-than about two pixels the grains fade into their mean cover, cut stochastically (interleaved gradient
-noise; a new pattern every frame while the motion vectors run, so TAA resolves it into a soft, see-through
-head; a fixed pattern otherwise); a ribbon under two pixels wide is a stroke of colour and stays solid. Reed
+than about two pixels the grains fade into their mean cover, cut stochastically under a temporal filter
+(interleaved gradient noise, a new pattern every frame, which it resolves into a soft, see-through head) and
+to a narrower solid head without one; a ribbon under two pixels wide is a stroke of colour and stays solid. Reed
 culms carry four cauline leaves.
 
 Forb stems carry up to 12 cauline leaves (`culm_leaves`) from their first to their last node (shares of the
@@ -369,8 +378,8 @@ species (`SEASON_DATA.md`):
   (`basal_tilt` 15-52 degrees, `basal_bend`, `basal_droop`), fanned wider than a folded leaf (1.7x the fold
   yaw), beside the leaf's root and pulled into the clump, facing away from its centre. They are the
   youngest leaves: their own cohort by hash, curing last, so autumn tussocks keep a green base. They ride
-  on the leaf lanes (the lattice is not denser), keep the pixel rule, and fade out from `d1` to halfway to
-  `d2` (Extreme 12 -> 28.5 m), so they cost nothing in the far field. As they fade, the leaves take their
+  on the leaf lanes (the lattice is not denser), keep the pixel rule, and fade out from half of `d1` to
+  a quarter past it (Extreme 6 -> 15 m; the DirectX renderers from `d1` to halfway to `d2`), so they cost nothing in the far field. As they fade, the leaves take their
   share of the stand's cover over in the view (`da_grass_gen.cs`: the lane's keep times `1 + share x fade`,
   `share` = the basal pairs' leaf area over the leaf's, at most 2): a gap between the taller blades looks
   into the stand's lower leaves, not onto the ground. Only as far as the ground faces the camera (full from
@@ -714,12 +723,15 @@ and from above, with the record counts.
 | Pixel floor `k_px` (render px) | 1.5 | 1.5 | 1.25 | 1.0 | 1.0 |
 | LOD `d1` / `d2` (m) | 8 / 25 | 9 / 30 | 10 / 35 | 11 / 40 | 12 / 45 |
 | Sun cascades | near | near | near + middle | near + middle | near + middle |
-| Blade records | 192 k | 256 k | 400 k | 640 k | 896 k |
+| Blade records | 192 k | 256 k | 400 k | 640 k | 1152 k |
 | Head records | 16 k | 16 k | 24 k | 32 k | 48 k |
 
 The record budgets hold a full stand (presence no longer thins it by the palette), its basal pairs and litter
-and the forbs' leaves. Memory at Extreme: 56 MB of blade records, 0.75 MB of heads, the ground window 4, 16 or
+and the forbs' leaves. Memory at Extreme: 72 MB of blade records, 0.75 MB of heads, the ground window 4, 16 or
 64 MB (the last at the Maximum distance; half of that on Vulkan), the push field 3 MB, the slots up to 10 MB, the triangle cells a few MB.
+
+The whole stand up to `d1` (1.7.0, Vulkan, the player's settings: 2560x1440, FXAA, Extreme, the open meadow of the save
+`qa_meadow`, RTX 3070 Laptop): `grass` 1.8 -> 2.3-2.5 ms, `grass_gen` 1.8 -> 2.4-2.6 ms of a frame of 21-23 ms.
 
 Measured with the species (l01_escape meadow at A, June, DX12, DLSS Balanced at 2560x1440, RTX 3070 Laptop,
 GPU timers `grass` + `grass_gen`): Minimum and Low 0.60 + 0.54 ms, Default 0.82 + 0.63 ms, High 1.34 + 0.86 ms

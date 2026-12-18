@@ -1834,11 +1834,12 @@ patch of ground at middle distance flickered in sun and wind from 1.4.2, when gr
 reached past a 40 m middle box. The fade ends at 7/8 of the far box, where the tuned 140/160 pair had it. The
 volumetric shafts are drawn over the far box, so they reach as far as the shadows now. The seam between
 two boxes is a band, not a line (1.6.0): over the outer fifth of the near and the middle map's square
-(`r__sun_cascade_blend`, a share of its half-width, 0.2) a share of the pixels growing to all of them
-at its edge - by interleaved gradient noise turning with the frame under TAA and the upscalers - is
-left to the next map (`accum_sun_near.ps` `da_sun_cascade_seam`: every map is rendered before any is
-accumulated, and the next pass takes the pixels this one leaves unmarked in the stencil; a pixel only
-where the next map's square holds it). Each map has its own casters - the vegetation draws its leaves
+(`r__sun_cascade_blend`, a share of its half-width, 0.2) the light crosses over from this map to the
+next, where the next one's square holds the pixel. On Vulkan (1.7.0) it is a crossfade: both passes
+light the band and add up, each with its own share (`da_sun_seam.h`), so the band holds no pattern
+whatever the anti-aliasing. The DirectX renderers leave a share of the band's pixels to the next map by
+interleaved gradient noise, turning with the frame under TAA and the upscalers, a still pattern of dots
+without them. Each map has its own casters - the vegetation draws its leaves
 into the near one, its clusters into the middle and its blobs into the far one - so at a hard seam
 the shadows round the player sharpened into detail at once as it swept over them. Session
 overrides, never saved: `r__sun_cascade_mid`, `r__sun_cascade_far`, `r__sun_shadow_fade`,
@@ -1923,7 +1924,8 @@ alpha times how far it moves the surface off neutral grey, which a multiply mark
 zero - is a height whose slope bends the face normal (taken from the screen-space derivatives of the
 view position, the tangent frame from the texture coordinates'): the rim of a hole catches the lamp.
 Blood (a red mark) is wet, everything else matte. A packed normal cannot blend and the gloss is its
-target's alpha, so the coverage is a dither turning with the frame that TAA resolves; the write
+target's alpha, so the coverage is a dither turning with the frame that TAA resolves - without a
+temporal filter a cut at half the coverage, which leaves no dots (Vulkan, `da_dither.h`); the write
 masks keep every other channel (the per-target mask needs independent blending, which
 `dx11StateManager::SetColorWriteEnable(rt, mask)` turns on). Look constants: `r__wmark_gbuf` (1; 0
 the stock marks, QA: 2 paints every mark's quad), `r__wmark_bump` (3), `r__wmark_gloss_blood`
@@ -2007,8 +2009,9 @@ shadows, `da_light_volume.ps`): at most half way to the light, within 25 m of th
 over the last 5), never on the first-person hands. Same knobs.
 
 Until 17.10.2026 the march projected its points to render pixels and tested them as uv, so it stopped at its
-first step on almost every pixel and no contact shadow was ever cast; it now runs, with about one step per three
-pixels of the ray on screen (at most `r__sss_steps`): +0.75 ms in the sun's slot at Extreme on the RTX 3070
+first step on almost every pixel and no contact shadow was ever cast; it now runs, with one step per two
+pixels of the ray on screen (at most `r__sss_steps`) and the same start on every pixel: a start shifted by a
+pixel's noise lay over every shadow as a grid of dots wherever no temporal filter sums the frames: +0.75 ms in the sun's slot at Extreme on the RTX 3070
 Laptop, 1440p DLSS Balanced, a 15:30 sun over the bus by the road.
 
 ## Wind service and cloud deck

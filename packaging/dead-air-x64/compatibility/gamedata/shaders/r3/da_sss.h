@@ -30,30 +30,27 @@ float2 da_sss_project( float3 pv )
 		pos_decompression_params2.zw;
 }
 
-// Per-pixel jitter of the ray start. Without it every pixel steps in lockstep and the
-// shadow shows the steps as bands. Interleaved gradient noise (Jimenez 2014): no visible
-// period, the same value for a pixel on every frame. The previous
-// frac( dot( floor( pos ), ( 1/16, 1/4 ) ) * 4 ) had an integer y term, so frac() reduced
-// it to frac( x / 4 ) - four vertical stripes sliding over the geometry with every camera move.
-float da_sss_dither( float2 pos2d )
-{
-	return frac( 52.9829189f * frac( dot( floor( pos2d ), float2( 0.06711056f, 0.00583715f ) ) ) );
-}
+// The ray's step on the screen (pixels): the width of the thinnest caster, a blade of grass at its pixel floor. A longer
+// one steps over it on some pixels and not on others, and the shadow falls apart into stripes, or into dots when the
+// start is jittered.
+#define DA_SSS_STEP_PX	2.0f
 
-// The march from pv along dir (unit, view space, toward the light) over len metres. Returns a lighting factor:
+// The march from pv along dir (unit, view space, toward the light) over len metres at most. Returns a lighting factor:
 // 1 = lit, 0 = fully shadowed.
-float da_contact_shadow( float3 pv, float3 dir, float len, float2 pos2d )
+float da_contact_shadow( float3 pv, float3 dir, float len )
 {
-	// About one step per three pixels the ray crosses on screen, at most da_sss.w: a far surface's short ray needs few
-	// (the full count everywhere cost 2 ms of the sun's pass at the Extreme preset).
+	// The steps the ray crosses on the screen, at most da_sss.w: up close it ends sooner, where the shadow map's texels
+	// are fine enough to go on from.
 	const float2 span = ( da_sss_project( pv + dir * len ) - da_sss_project( pv ) ) * pos_decompression_params2.xy;
-	const int   steps = (int)clamp( length( span ) * ( 1.0f / 3.0f ), 3.0f, max( da_sss.w, 3.0f ) );
-	const float thick = da_sss.z;
-	const float dstep = len / steps;
+	const float  need = max( length( span ) / DA_SSS_STEP_PX, 3.0f );
+	const int    steps = (int)min( need, max( da_sss.w, 3.0f ) );
+	const float  thick = da_sss.z;
+	const float  dstep = len / need;
+	// How far behind a surface the ray counts as behind it: two steps, so that the surface the ray leaves never shadows
+	// itself, at most two centimetres.
+	const float  bias = min( 0.02f, 2.0f * dstep );
 
-	// Start offset in [0.5, 1) step: the first test lands 1.5..2 steps out, clear of the
-	// virtual-offset region where the ray still sits inside its own surface's bias.
-	const float start = 0.5f + 0.5f * da_sss_dither( pos2d );
+	const float start = 0.5f;
 	float3 rp = pv + dir * dstep * start;
 
 	float occ = 0.0f;
@@ -87,16 +84,11 @@ float da_contact_shadow( float3 pv, float3 dir, float len, float2 pos2d )
 		// Hit: the ray ended up behind a surface, but not deeper than its assumed thickness.
 		// The upper bound is mandatory - without it any object would be infinitely deep and
 		// drag its shadow across the whole scene.
-		// Two ramps instead of a step: behind by a couple of centimetres starts to count,
-		// one step deeper counts fully, and the thickness bound fades over its upper half.
-		// Neighbouring pixels start at different offsets (the dither), so a step function
-		// turns every sample near the boundary into full-contrast noise; the ramps turn the
-		// same ambiguity into a gradient.
-		const float hit = saturate( ( diff - 0.02f ) / dstep ) * saturate( ( thick - diff ) / ( 0.5f * thick ) );
+		// Two ramps instead of a step: behind by the bias starts to count, one step deeper
+		// counts fully, and the thickness bound fades over its upper half.
+		const float hit = saturate( ( diff - bias ) / dstep ) * saturate( ( thick - diff ) / ( 0.5f * thick ) );
 
-		// Fade toward the ray end, otherwise the length limit shows as a hard step. Measured
-		// along the ray (start offset included) rather than by step index, so the fade does
-		// not quantise into the bands the dither exists to hide.
+		// Fade toward the ray end, otherwise the length limit shows as a hard step.
 		const float fade = saturate( 1.0f - ( start + (float)i ) / (float)steps );
 		occ = max( occ, hit * fade );
 
@@ -108,22 +100,22 @@ float da_contact_shadow( float3 pv, float3 dir, float len, float2 pos2d )
 }
 
 // The sun's: light_dir_view points AT the surface, so the ray walks against it.
-float da_screen_space_shadow( float3 pv, float3 light_dir_view, float2 pos2d )
+float da_screen_space_shadow( float3 pv, float3 light_dir_view )
 {
 	[branch] if ( da_sss.x <= 0.001f )
 		return 1.0f;
-	return da_contact_shadow( pv, -normalize( light_dir_view ), da_sss.y, pos2d );
+	return da_contact_shadow( pv, -normalize( light_dir_view ), da_sss.y );
 }
 
 // A local light's (DOOM Eternal shades its characters with per-light contact shadows): the ray toward the light
 // at view position light_pos, at most half way to it, within 25 m of the eye (fading out over the last 5).
-float da_local_contact_shadow( float3 pv, float3 light_pos, float2 pos2d )
+float da_local_contact_shadow( float3 pv, float3 light_pos )
 {
 	[branch] if ( da_sss.x <= 0.001f || pv.z > 25.0f )
 		return 1.0f;
 	const float3 to_light = light_pos - pv;
 	const float dist = length( to_light );
-	const float s = da_contact_shadow( pv, to_light / max( dist, 1e-3f ), min( da_sss.y, 0.5f * dist ), pos2d );
+	const float s = da_contact_shadow( pv, to_light / max( dist, 1e-3f ), min( da_sss.y, 0.5f * dist ) );
 	return lerp( s, 1.0f, saturate( ( pv.z - 20.0f ) * 0.2f ) );
 }
 

@@ -47,8 +47,8 @@ f_deffer	main	(p_shrub_mass I)
 	// of the two grids side by side, a brick mosaic on a crown in the band.)
 	const float lc = I.n_y.w, lm = round(lc);
 	const float2 nq = floor(I.hpos.xy) + float2(13.0f, 41.0f) + 7.13f * frame;
-	const float ign = frac(52.9829189f * frac(dot(nq, float2(0.06711056f, 0.00583715f))));
-	const float level = clamp(lm + (ign < smoothstep(-0.15f, 0.15f, lc - lm) ? 1.0f : 0.0f), 0.0f, 3.0f);
+	const float cut = da_dither_cut(nq);
+	const float level = clamp(lm + (cut < smoothstep(-0.15f, 0.15f, lc - lm) ? 1.0f : 0.0f), 0.0f, 3.0f);
 	float4 dens = I.dens;
 	dens.y = max(I.dens.y * exp2(-level), min(I.dens.y, 3.0f));
 	const float clump = log2(I.dens.y / dens.y);

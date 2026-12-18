@@ -262,8 +262,8 @@ public:
             lighting(false);
             break;
         case 2:
-            C.r_Pass("accum_sun", "accum_sun_all_far", false, TRUE, FALSE, FALSE, gvk::LEGACY_BLEND_ONE,
-                gvk::LEGACY_BLEND_ZERO);
+            // (Added: its share of the middle cascade's band.)
+            C.r_Pass("accum_sun", "accum_sun_all_far", false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
             lighting(true);
             break;
         case 3:
@@ -298,7 +298,8 @@ public:
         static constexpr pcstr k_pixel[] = {"accum_sun_all_light", "accum_sun_all_light_minmax", "accum_sun_all_seam"};
         if (C.iElement >= std::size(k_pixel))
             return;
-        C.r_Pass("accum_sun", k_pixel[C.iElement], false, TRUE, FALSE, FALSE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ZERO);
+        // (Added: in the band of a seam two cascades' shares make the light.)
+        C.r_Pass("accum_sun", k_pixel[C.iElement], false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.PassSET_ZB(TRUE, FALSE, TRUE);
         C.r_dx11Texture("s_position", r2_RT_P);

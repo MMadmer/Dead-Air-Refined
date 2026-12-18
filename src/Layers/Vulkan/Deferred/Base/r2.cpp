@@ -454,6 +454,12 @@ static class cl_da_pbr : public R_constant_setup
     }
 } binder_da_pbr;
 
+// Whether a temporal filter resolves the shares of pixels the G-buffer's shaders draw (da_dither.h).
+static class cl_da_dither : public R_constant_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_temporal_active() ? 1.f : 0.f, 0.f, 0.f, 0.f); }
+} binder_da_dither;
+
 // The local lights' falloff (da_light_falloff.h): the share of the inverse-square shape, its core, its gain.
 static class cl_da_light_falloff : public R_constant_setup
 {
@@ -973,6 +979,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_tonemap_params", &binder_da_tonemap_params);
     Resources->RegisterConstantSetup("da_spec", &binder_da_spec);
     Resources->RegisterConstantSetup("da_pbr", &binder_da_pbr);
+    Resources->RegisterConstantSetup("da_dither", &binder_da_dither);
     Resources->RegisterConstantSetup("da_light_falloff", &binder_da_light_falloff);
     Resources->RegisterConstantSetup("da_wmark", &binder_da_wmark);
     da_particle_light_register(*Resources);

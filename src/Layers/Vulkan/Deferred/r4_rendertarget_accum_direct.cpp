@@ -58,28 +58,29 @@ static void da_set_sun_shadow_consts(CBackend& cmd_list, u32 /*sub_phase*/)
     cmd_list.set_c("da_sun_far_fade", 0.75f * ps_r__sun_shadow_fade, ps_r__sun_shadow_fade, 0.f, 0.f);
 }
 
-// The seam to the next cascade (accum_sun_near.ps da_sun_cascade_seam): the near and the middle pass leave a dithered
-// share of their map's outer band to the next map - every cascade is rendered before any is accumulated, so the next
-// pass takes the pixels this one leaves unmarked in the stencil -, the frame turning the noise under the temporal
-// resolve, the next map's transform (the pixel must lie in its square). The far pass has none.
-static bool da_sun_has_seam(u32 sub_phase)
+// The seams between the cascades (r3\da_sun_seam.h): over the outer band of the near and the middle map the light goes
+// over into the next map's. Every cascade is rendered before any is accumulated: the pass that hands over draws its
+// share of the band after its own pixels and leaves the band unmarked in the stencil, the next one adds the rest.
+struct SunSeam
 {
-    return (sub_phase == SE_SUN_NEAR || sub_phase == SE_SUN_MIDDLE) && ps_r__sun_cascade_blend > 0.f &&
-        RImplementation.o.support_rt_arrays && !RImplementation.o.oldshadowcascades;
-}
+    bool on{}; // the frame has seams
+    bool band{}; // this draw is the band's alone
+};
 
-static void da_set_sun_blend(CBackend& cmd_list, u32 sub_phase, const Fmatrix& texel_adjust)
+static void da_set_sun_blend(CBackend& cmd_list, u32 sub_phase, const SunSeam& seam, const Fmatrix& texel_adjust)
 {
-    if (!da_sun_has_seam(sub_phase))
-    {
-        cmd_list.set_c("da_sun_blend", 0.f, 0.f, 0.f, 0.f);
-        return;
-    }
-    Fmatrix xf, m_next;
-    xf.mul(texel_adjust, RImplementation.r_sun.m_sun_cascades[sub_phase == SE_SUN_NEAR ? 1 : 2].xform);
-    m_next.mul(xf, Device.mInvView);
-    cmd_list.set_c("m_shadow_next", m_next);
-    cmd_list.set_c("da_sun_blend", ps_r__sun_cascade_blend, float(da_dither_frame()), 1.f, 0.f);
+    const bool next = seam.on && sub_phase != SE_SUN_FAR, prev = seam.on && sub_phase != SE_SUN_NEAR;
+    const auto map = [&](pcstr name, u32 cascade) {
+        Fmatrix xf, m;
+        xf.mul(texel_adjust, RImplementation.r_sun.m_sun_cascades[cascade].xform);
+        m.mul(xf, Device.mInvView);
+        cmd_list.set_c(name, m);
+    };
+    if (next)
+        map("m_shadow_next", sub_phase == SE_SUN_NEAR ? 1 : 2);
+    if (prev)
+        map("m_shadow_prev", sub_phase == SE_SUN_FAR ? 1 : 0);
+    cmd_list.set_c("da_sun_blend", ps_r__sun_cascade_blend, seam.band ? 1.f : 0.f, next ? 1.f : 0.f, prev ? 1.f : 0.f);
 }
 
 bool CRenderTarget::gvk_sun_early() const
@@ -440,9 +441,11 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     const u32 gvk_element = sub_phase == SE_SUN_FAR ? 2 : (uiElementIndex == SE_SUN_NEAR_MINMAX ? 1 : 0);
     // The seam apart (CBlender_gvk_sun_split): a near or middle cascade's, while bit 7 of the stencil is free over the
     // light's marker (the sun's is the frame's first).
-    const bool gvk_split = gvk && s_gvk_sun_split && sub_phase != SE_SUN_FAR && !RImplementation.o.msaa &&
-        !RImplementation.o.oldshadowcascades && dwLightMarkerID < 0x80;
-    const bool gvk_seam = gvk_split && da_sun_has_seam(sub_phase);
+    const bool gvk_apart = gvk && s_gvk_sun_split && !RImplementation.o.msaa && !RImplementation.o.oldshadowcascades &&
+        dwLightMarkerID < 0x80;
+    const bool gvk_split = gvk_apart && sub_phase != SE_SUN_FAR;
+    SunSeam seam{gvk_apart && RImplementation.o.support_rt_arrays && ps_r__sun_cascade_blend > 0.f};
+    const bool gvk_seam = gvk_split && seam.on;
 
     //	TODO: DX11: Remove half pixe offset
     // *** assume accumulator setted up ***
@@ -707,7 +710,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             }
             cmd_list.set_c("m_shadow", m_shadow);
             cmd_list.set_c("m_sunmask", m_clouds_shadow);
-            da_set_sun_blend(cmd_list, sub_phase, m_TexelAdjust);
+            da_set_sun_blend(cmd_list, sub_phase, seam, m_TexelAdjust);
 
             // Pass view vector projected in shadow space to far pixel shader
             // Needed for shadow fading.
@@ -798,6 +801,13 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                 cmd_list.set_ColorWriteEnable();
                 cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask, gvk::LEGACY_STENCILOP_KEEP,
                     st_pass, gvk::LEGACY_STENCILOP_KEEP);
+                cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
+                // The band's share of this map: what is left at the bare marker inside it, and stays so for the next one.
+                seam.band = true;
+                bind(s_gvk_sun_split->E[gvk_element]);
+                cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
+                cmd_list.set_ColorWriteEnable();
+                cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);
                 cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
             }
             else

@@ -13,6 +13,8 @@
 #ifndef DA_MATERIAL_CODES_H
 #define DA_MATERIAL_CODES_H
 
+#include "da_dither.h"
+
 #define DA_MTL_FOLIAGE0 27u
 #define DA_MTL_SNOW 31u
 #define DA_MTL_GLINT 1u
@@ -29,13 +31,12 @@ bool da_is_glint(float m) { return m > 0.03 && m < 0.08; } // code 1
 // Snow, its glints included: the light and the white balance of snow.
 bool da_is_snowy(float m) { return da_is_snow(m) || da_is_glint(m); }
 float da_foliage_tr(float m) { return DA_FOLIAGE_TR_MIN + DA_FOLIAGE_TR_STEP * float(min(da_code_from_mtl(m) - DA_MTL_FOLIAGE0, 3u)); }
-// Translucency tr in [0.30, 0.95] -> one of the four codes, dithered by interleaved gradient noise so the
-// expectation equals tr (TAA resolves it).
+// Translucency tr in [0.30, 0.95] -> one of the four codes: the two round it by their shares of the pixels, or the
+// nearest one (da_dither.h).
 float da_pack_foliage_mtl(float tr, float2 pix, uint frame)
 {
     const float x = saturate((tr - DA_FOLIAGE_TR_MIN) / (3.0 * DA_FOLIAGE_TR_STEP)) * 3.0;
-    const float ign = frac(52.9829189 * frac(dot(pix + 5.588238 * float(frame & 63u), float2(0.06711056, 0.00583715))));
-    return da_mtl_from_code(DA_MTL_FOLIAGE0 + min(uint(x + ign), 3u));
+    return da_mtl_from_code(DA_MTL_FOLIAGE0 + min(uint(x + da_dither_cut(pix + 5.588238 * float(frame & 63u))), 3u));
 }
 // The s_material LUT slice for a material: foliage and snow light as Oren-Nayar diffuse (slice 0) plus
 // their own transmission terms; every stock material keeps its own slice.

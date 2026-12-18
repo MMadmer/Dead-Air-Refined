@@ -35,7 +35,9 @@ DA_RAW_RW(da_grass_heads, u2);
 uniform float4	da_grass_cam;		// xyz camera, w draw radius R
 uniform float4	da_grass_fwd;		// xyz camera forward, w minimum width per metre of view depth (k_px x pixel)
 uniform float4	da_grass_lod;		// x d1, y d2, z end fade start, w 1 / (R - fade start)
-uniform float4	da_grass_taper;		// x where the cover starts to thin (d2), y 1 / the thinning's scale (0 = none)
+// x where the cover starts to thin (d2), y 1 / the thinning's scale (0 = none), z 1 / the distance over which the stand's
+// lanes thin out past d1 (Vulkan).
+uniform float4	da_grass_taper;
 uniform float4	da_grass_lat;		// x lattice spacing (m), y lattice density (1/m2), z density scale, w height setting
 uniform float4	da_grass_time;		// x time, y previous time, z 1 = previous state wanted, w frame & 63
 uniform float4	da_grass_sh;		// x near cascade reach, y middle reach, z near texel (m), w middle texel (m)
@@ -101,18 +103,38 @@ float	grass_taper	(float d)
 	return rsqrt(1.0f + x * x);
 }
 
-// Survival of a lane under a keep, with the relative 8 % fade band and the lattice's supply cap
-// (level: the tile's enumeration level). Returns the width factor that makes the expected coverage
-// exact (0 = dead): the pixel widening, the shortage compensation and the band's mean.
-float	grass_keep	(float keep, float u, uint level)
+// The share of the stand's lanes the view draws at d whatever their width on the screen: all of them up to d1, then
+// fewer by 1 / (1 + x^2). Past it the pixel rule's share is the larger one.
+float	grass_stand	(float d)
 {
-	const float B = 0.08f;
+#ifdef GRIZZLY_VULKAN
+	const float x = max(d - da_grass_lod.x, 0.0f) * da_grass_taper.z;
+	return 1.0f / (1.0f + x * x);
+#else
+	return 0.0f;
+#endif
+}
+
+// The share of keep over which a lane goes: at the middle distance some metres of the player's way.
+#ifdef GRIZZLY_VULKAN
+#define GRASS_BAND	0.3f
+#else
+#define GRASS_BAND	0.08f
+#endif
+
+// Survival of a lane of rank u under keep, the share of the lanes that live, with the lattice's supply cap (level: the
+// tile's enumeration level). cover: the stand's cover the survivors carry, in shares of its lanes at their own width.
+// Returns x the width factor (0 = dead), y the share of its height the lane stands at: past keep it shortens over the
+// band. (The vertex shader never draws a blade under the pixel floor: one that narrowed stayed whole and went at once.)
+float2	grass_keep	(float keep, float cover, float u, uint level)
+{
+	const float B = GRASS_BAND;
 	const float cap = exp2(-float(level)) / (1.0f + B);
 	const float k = max(min(keep, cap), 1e-6f);
 	const float fade = saturate((k * (1.0f + B) - u) / (B * k));
 	const float ek = (k * (1.0f + B) <= 1.0f) ? k * (1.0f + 0.5f * B)
 		: k + (k * (1.0f + B) * (1.0f - k) - 0.5f * (1.0f - k * k)) / (B * k);
-	return fade * (keep / k) * (k / max(ek, 1e-6f));
+	return float2(fade > 0.0f ? cover / max(ek, 1e-6f) : 0.0f, fade);
 }
 
 // The ground of the stock slot-box rule at xz from 4 point taps of the window: false outside the window,
@@ -358,8 +380,10 @@ struct grass_lane
 	float		floor_y;
 	grass_shape	cur, prev;
 	grass_force	f_cur, f_prev;
-	float		wv, wn, wm;
-	float		sen, hc, ao, stage, snow, head_eq, head_area, head_len, head_w, height_k, hrel, end_fade, cauline_k;
+	// The width and the height factor of the lane in the view and in the two sun cascades (grass_keep).
+	float2		wv, wn, wm;
+	float		sen, hc, ao, stage, snow, head_eq, head_area, head_len, head_w, height_k, hrel, end_fade;
+	uint		leaves;		// a stem's leaves, of which L.cauline are drawn
 	// The stand's lean at the lane (the set and a laid patch): the tip's displacement per unit of blade, and how laid;
 	// the way its swathe is combed (grass_comb), for the lane's basal pairs and litter too.
 	float2		lean, comb;
@@ -373,7 +397,8 @@ struct grass_basal_rec
 {
 	grass_shape	rest, rest_prev;
 	float3		root;
-	float		ws, sen;
+	float2		ws;		// the width and the height factor (grass_keep)
+	float		sen;
 	uint		flags;
 };
 
@@ -412,10 +437,20 @@ float2	grass_stand_lean	(float2 xz, float2 comb, float set, float prone, float s
 	return comb * tan(min(a_set + laid_now * radians(62.0f), 1.25f));
 }
 
+// The share of the basal pairs drawn at d: at the grazing view the taller layer hides them more and more, all of them
+// as it starts to thin itself.
+float	grass_basal_share	(float d)
+{
+#ifdef GRIZZLY_VULKAN
+	return 1.0f - smoothstep(0.5f * da_grass_lod.x, 1.25f * da_grass_lod.x, d);
+#else
+	return 1.0f - smoothstep(0.6f * da_grass_lod.x, da_grass_lod.x + 0.35f * (da_grass_lod.y - da_grass_lod.x), d);
+#endif
+}
+
 // The k-th basal leaf pair of a leaf lane (GoT's dense base of short folded leaves): a short arching
 // leaf of the tuft beside the lane's root, of its own cohort, size and facing (away from the clump
-// centre), at the pixel rule like every blade and faded out from d1 to a third of the way to d2: at that
-// grazing view the taller layer covers the base. False = not drawn.
+// centre). False = not drawn.
 bool	grass_basal	(grass_lane L, uint k, uint p, out grass_basal_rec R)
 {
 	const float4 P20 = grass_prof(p, 20), P21 = grass_prof(p, 21), P22 = grass_prof(p, 22);
@@ -470,9 +505,9 @@ bool	grass_basal	(grass_lane L, uint k, uint p, out grass_basal_rec R)
 		return false;
 	R.rest.bend += 0.6f * saturate(L.snow / R.rest.height);
 	R.rest_prev.bend = R.rest.bend;
-	const float fade = 1.0f - smoothstep(da_grass_lod.x, da_grass_lod.x + 0.35f * (da_grass_lod.y - da_grass_lod.x), L.d);
-	R.ws = grass_keep(saturate(R.rest.width / L.wmin) * fade, h[11], 0u) * max(1.0f, L.wmin / R.rest.width);
-	return R.ws > 0.0f;
+	const float keep = grass_basal_share(L.d);
+	R.ws = grass_keep(keep, keep, h[11], 0u) * float2(1.0f, L.wv.y);
+	return R.ws.x > 0.0f;
 }
 
 // The k-th litter pair of a leaf lane: the felt of an old meadow - last years' leaves and straw lying matted
@@ -505,9 +540,9 @@ void	grass_litter	(grass_lane L, uint k, out grass_shape S, out float3 root, out
 	S.height = lerp(C4.y, C4.z, u[5]) * L.height_k;
 	S.width = C4.w * lerp(0.7f, 1.3f, u[6]);
 	flags = ((L.seed + (k + 7u) * 0x2F1Bu) & 0xFFFFu) | grass_species_bits(L.species) | GRASS_F_FOLD | GRASS_F_LITTER;
-	// Thinner towards d1, where the stand's under-layer of the ground tint takes over; at least the pixel floor.
-	S.width = max(S.width * (1.0f - smoothstep(0.6f * da_grass_lod.x, da_grass_lod.x, L.d)), 0.0f);
-	S.width = S.width > 0.0f ? max(S.width, L.wmin) : 0.0f;
+	// Shorter towards d1, where the stand's under-layer of the ground tint takes over, and as its lane goes.
+	S.height *= (1.0f - smoothstep(0.6f * da_grass_lod.x, da_grass_lod.x, L.d)) * L.wv.y;
+	S.width = max(S.width, L.wmin);
 }
 
 // One lane of species p in community c: clump, ground, season, snow, keep, wind (h: the lane's 16 hashes).
@@ -524,22 +559,24 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 
 	// Early out, before the species' tables are read: the most this lane could keep - its species' widest lane,
 	// at the nearest its root can lie in view depth (a point in the frustum lies at least 0.45 of its distance
-	// deep; the clump pull moves it 0.6 m at most), every density factor at its top, a leaf's basal cover at its
-	// most - is below its rank: the pixel rule would drop it after all the work below. Most lanes of the middle
+	// deep; the clump pull moves it 0.6 m at most), every density factor at its top, in the view a leaf's
+	// basal cover at its most - is below its rank: the keep would drop it after all the work below. Most lanes of the middle
 	// and far field end here.
 	{
 		const float dist = distance(xz, da_grass_cam.xz);
 		const float dens_ub = P6.x * da_grass_lat.z * grass_seas(p, 2, false).w * grass_seas(p, 3, false).z
-			/ max(da_grass_lat.y, 1e-3f) * (culm ? 1.0f : 3.0f);
+			* max(grass_prof(p, 8).y, 1.0f) / max(da_grass_lat.y, 1e-3f);
 		const float wide = grass_prof(p, 27).x;
 		const float depth = max(0.45f * (dist - 0.6f), 0.05f);
 		// The view's cover thins with distance, the casters' does not (the keep below).
-		float ub = (tflags & 1u) != 0u ? saturate(wide / (da_grass_fwd.w * depth)) * dens_ub * grass_taper(dist - 0.6f) : 0.0f;
+		float ub = (tflags & 1u) != 0u
+			? saturate(max(wide / (da_grass_fwd.w * depth) * grass_taper(dist - 0.6f) * (culm ? 1.0f : 3.0f), grass_stand(dist - 0.6f)))
+				* dens_ub : 0.0f;
 		if ((tflags & 2u) != 0u)
 			ub = max(ub, saturate(wide / (2.0f * da_grass_sh.z)) * dens_ub);
 		if ((tflags & 4u) != 0u)
 			ub = max(ub, saturate(wide / (3.0f * da_grass_sh.w)) * dens_ub);
-		if ((grass_dbg() & 8u) == 0u && grass_rank(g, h[15]) >= min(ub, exp2(-float(level)) / 1.08f) * 1.08f)
+		if ((grass_dbg() & 8u) == 0u && grass_rank(g, h[15]) >= min(ub * (1.0f + GRASS_BAND), exp2(-float(level))))
 			return;
 		if ((grass_dbg() & 64u) != 0u)
 			return;
@@ -786,7 +823,7 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	const float wmin = da_grass_fwd.w * max(dot(root - cam, da_grass_fwd.xyz), 0.05f)
 		* lerp(1.0f, 1.5f, smoothstep(da_grass_lod.y, 2.5f * da_grass_lod.y, d));
 	L.wmin = wmin;
-	// Past its basal pairs (they fade out from d1 to halfway to d2) a leaf carries their share of the stand's
+	// Past its basal pairs (grass_basal_share) a leaf carries their share of the stand's
 	// cover in the view, so the canopy's coverage runs on across the fade: a gap between the taller blades
 	// looks into the stand's lower leaves, not onto the ground. Only as far as the ground faces the camera (a
 	// hill at 10-40 m read as thin pale strokes over dark ground and forbs); at a grazing view the taller
@@ -796,7 +833,7 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	[branch] if (!culm && P22.z > 0.0f)
 	{
 		const float4 P20 = grass_prof(p, 20);
-		const float fade_b = smoothstep(da_grass_lod.x, da_grass_lod.x + 0.35f * (da_grass_lod.y - da_grass_lod.x), d);
+		const float fade_b = 1.0f - grass_basal_share(d);
 		const float facing = saturate(abs(dot(cam - root, nG)) / max(0.25f * d, 1e-3f));
 		// leaf area of the lane's basal pairs (P22.z pairs of two leaves) over its own (one leaf, two folded)
 		const float basal = 2.0f * P22.z * (P20.x + P20.y) * (P20.z + P20.w) / max((P0.x + P0.y) * (P0.z + P0.w), 1e-6f)
@@ -804,17 +841,22 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 		cover_k = 1.0f + min(basal, 2.0f) * fade_b * facing;
 	}
 	if (view)
-		L.wv = grass_keep(saturate(area_w / wmin) * dens_keep * grass_taper(d) * cover_k, u, level) * max(1.0f, wmin / area_w);
+	{
+		const float cover = grass_taper(d) * cover_k;
+		L.wv = grass_keep(saturate(max(area_w / wmin * cover, grass_stand(d))) * dens_keep, cover * dens_keep, u, level);
+		// (Where more lanes stand than their pixels need, each keeps its own width.)
+		L.wv.x = L.wv.x > 0.0f ? max(L.wv.x, 1.0f) : 0.0f;
+	}
 	// The casters keep 2 texels of the near cascade and 3 of the middle one: fewer, wider casters, the same
 	// shadow coverage (da_grass_blades.cpp builds the shadow-only tiles for the same widths).
 	const float tn = 2.0f * da_grass_sh.z, tm = 3.0f * da_grass_sh.w;
 	if (sh_near)
-		L.wn = grass_keep(saturate(area_w / tn) * dens_keep, u, level) * max(1.0f, tn / area_w);
+		L.wn = grass_keep(saturate(area_w / tn) * dens_keep, dens_keep, u, level);
 	if (sh_mid)
-		L.wm = grass_keep(saturate(area_w / tm) * dens_keep, u, level) * max(1.0f, tm / area_w);
-	L.rec_v = L.wv > 0.0f;
-	L.rec_n = L.wn > 0.0f;
-	L.rec_m = L.wm > 0.0f;
+		L.wm = grass_keep(saturate(area_w / tm) * dens_keep, dens_keep, u, level);
+	L.rec_v = L.wv.x > 0.0f;
+	L.rec_n = L.wn.x > 0.0f;
+	L.rec_m = L.wm.x > 0.0f;
 	if (!L.rec_v && !L.rec_n && !L.rec_m)
 		return;
 
@@ -869,12 +911,12 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	L.head_area = headed ? saturate(head_a / max(area_w * rest.height, 1e-5f)) : 0.0f;
 	L.head_eq = 2.0f * (head_a + leaf_a) / max(rest.height, 0.05f);
 	// Stems carry their leaves as leaf records right after them up to d2 (they fade out over the last fifth
-	// before it, where the culm widens into the far triangle); past d1 a forb's dozen leaves are four larger ones
+	// before it, where the culm widens into the far triangle); past half again d1 a forb's dozen leaves are four larger ones
 	// of the same area (a leafy column still, at a third of the records; a triangle carrying them read as a
 	// field of green paddles there). Grass leaves carry their basal pairs and the litter of the stand.
-	const uint drawn = (form != GRASS_FORM_GRAMINOID && d >= da_grass_lod.x) ? min(leaves, 4u) : leaves;
+	const uint drawn = (form != GRASS_FORM_GRAMINOID && d >= 1.5f * da_grass_lod.x) ? min(leaves, 4u) : leaves;
 	L.cauline = (d < da_grass_lod.y && (grass_dbg() & 16u) == 0u) ? drawn : 0u;
-	L.cauline_k = sqrt(float(max(leaves, 1u)) / float(max(drawn, 1u)));
+	L.leaves = leaves;
 	const bool grass_leaf = !culm && form == GRASS_FORM_GRAMINOID && L.rec_v;
 	L.basal = (grass_leaf && (grass_dbg() & 1u) == 0u) ? min(uint(P22.z + h[14]), GRASS_BASAL_MAX) : 0u;
 	// The litter shows where the sward is thin: all of it in spring and autumn, a fifth under the summer canopy.
@@ -885,12 +927,18 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 }
 
 // The basal pairs of a lane after its leaf (the evaluated, drawn ones).
+grass_shape	grass_kept	(grass_shape s, float2 k)
+{
+	s.width *= k.x;
+	s.height *= k.y;
+	return s;
+}
+
 void	grass_store_basal	(uint at, grass_basal_rec R, grass_lane L, uint p, float hemi)
 {
 	const float4 P13 = grass_prof(p, 13);
-	grass_shape c = grass_apply(R.rest, L.f_cur, P13), q = grass_apply(R.rest_prev, L.f_prev, P13);
-	c.width *= R.ws;
-	q.width *= R.ws;
+	const grass_shape c = grass_kept(grass_apply(R.rest, L.f_cur, P13), R.ws);
+	const grass_shape q = grass_kept(grass_apply(R.rest_prev, L.f_prev, P13), R.ws);
 	DA_STORE4(da_grass_blades, at * GRASS_REC, uint4(asuint(R.root.x), asuint(R.root.y), asuint(R.root.z), R.flags));
 	DA_STORE4(da_grass_blades, at * GRASS_REC + 16u, grass_pack_shape(c));
 	DA_STORE4(da_grass_blades, at * GRASS_REC + 32u, grass_pack_shape(q));
@@ -908,17 +956,15 @@ void	grass_store_litter	(uint at, grass_shape S, float3 root, uint flags, grass_
 		grass_pack_sn2(L.nground), grass_pack_h2(L.stage, L.snow), 0u));
 }
 
-// One record: the shapes with the width of its list, the colour state.
-void	grass_store	(uint at, float wscale, grass_lane L, float hemi, grass_shape prev)
+// One record: the shapes with the width and the height of its list (grass_keep), the colour state.
+void	grass_store	(uint at, float2 scale, grass_lane L, float hemi, grass_shape prev)
 {
-	grass_shape c = L.cur, q = prev;
-	c.width *= wscale;
-	q.width *= wscale;
+	const grass_shape c = grass_kept(L.cur, scale), q = grass_kept(prev, scale);
 	DA_STORE4(da_grass_blades, at * GRASS_REC, uint4(asuint(L.root.x), asuint(L.root.y), asuint(L.root.z), L.flags));
 	DA_STORE4(da_grass_blades, at * GRASS_REC + 16u, grass_pack_shape(c));
 	DA_STORE4(da_grass_blades, at * GRASS_REC + 32u, grass_pack_shape(q));
 	DA_STORE4(da_grass_blades, at * GRASS_REC + 48u, uint4(grass_pack_u8(float4(L.sen, L.hc, L.ao, hemi)),
-		grass_pack_sn2(L.nground), grass_pack_h2(L.stage, L.snow), grass_pack_h2(L.head_eq * wscale, L.head_area)));
+		grass_pack_sn2(L.nground), grass_pack_h2(L.stage, L.snow), grass_pack_h2(L.head_eq * scale.x, L.head_area)));
 }
 
 // The slots [at0, at1) a lane reserved below its bin's cap but could not fill (it needs several consecutive
@@ -933,42 +979,52 @@ void	grass_store_void	(uint at0, uint at1)
 // Leaves on a stem, rooted on its curve at its node and moving with it (the previous frame's root offset rides in
 // the record): a reed's on alternate sides, a forb's in a spiral or in opposite pairs turning a quarter per node,
 // from the first to the last node (shares of the stem), the upper ones smaller; a dying forb's leaves curl.
-void	grass_store_cauline	(uint at0, uint count, float wscale, grass_lane L, uint p, float hemi, bool with_prev)
+// Past half again d1 four of a forb's leaves stand for its dozen: towards it the others shrink away and those four grow into
+// their area.
+void	grass_store_cauline	(uint at0, uint count, float2 scale, grass_lane L, uint p, float hemi, bool with_prev)
 {
 	const float4 P23 = grass_prof(p, 23), P24 = grass_prof(p, 24), P25 = grass_prof(p, 25), P19 = grass_prof(p, 19);
 	const float knee = grass_prof(p, 7).w;
 	float3 C0, C1, C2, C3, Q0, Q1, Q2, Q3, Sc, Sq;
-	grass_ctrl(L.cur, L.root, 0.0f, knee, C0, C1, C2, C3, Sc);
+	const float2 sunk = float2(1.0f, scale.y);
+	const grass_shape stem = grass_kept(L.cur, sunk);
+	grass_ctrl(stem, L.root, 0.0f, knee, C0, C1, C2, C3, Sc);
 	// (HLSL picks no structure by a condition.)
-	grass_shape sq = L.cur;
+	grass_shape sq = stem;
 	if (with_prev)
-		sq = L.prev;
+		sq = grass_kept(L.prev, sunk);
 	grass_ctrl(sq, L.root, 0.0f, knee, Q0, Q1, Q2, Q3, Sq);
 	// (The stem's warp, as its vertex shader draws it: the leaves of a snapped stem hang with its top, and ride it as
 	// it straightens into the far triangle over the last fifth before d2 - the view's; the near cascade's does not.)
 	const grass_warp W = grass_warp_of(L.flags, p, 0.0f, grass_neat(), false);
 	const grass_warp Wp = grass_warp_plain(W);
-	const grass_frame Fc = grass_frame_of(W, C0, C1, C2, C3, Sc, L.cur.height), Fq = grass_frame_of(W, Q0, Q1, Q2, Q3, Sq, sq.height);
+	const grass_frame Fc = grass_frame_of(W, C0, C1, C2, C3, Sc, stem.height), Fq = grass_frame_of(W, Q0, Q1, Q2, Q3, Sq, sq.height);
 	const float m_far = (with_prev && W.fold_t < 1.0f) ? smoothstep(0.8f * da_grass_lod.y, da_grass_lod.y, L.d) : 0.0f;
 	// (The plain frames only for a snapped stem on its way out: a plain warp turns nothing, so the stem's own frames
 	// stand for them elsewhere.)
 	grass_frame Fcp = Fc, Fqp = Fq;
 	[branch] if (m_far > 0.0f)
 	{
-		Fcp = grass_frame_of(Wp, C0, C1, C2, C3, Sc, L.cur.height);
+		Fcp = grass_frame_of(Wp, C0, C1, C2, C3, Sc, stem.height);
 		Fqp = grass_frame_of(Wp, Q0, Q1, Q2, Q3, Sq, sq.height);
 	}
 	const uint mode = uint(P25.y + 0.5f);
-	const uint nodes = mode == 2u ? (count + 1u) >> 1 : count;
+	const uint nodes = mode == 2u ? (L.leaves + 1u) >> 1 : L.leaves;
 	const float phi0 = grass_u01(grass_hash(L.seed ^ 0xCA01u)) * 6.2831853f;
 	// Dying forb leaves curl up. The leaves hand over to the far culm over the last fifth before they end: before
-	// d2 in the view, a forb's halfway to d1 in the near sun cascade. Fewer leaves stand for a forb's dozen past d1
-	// (cauline_k: the same area).
+	// d2 in the view, a forb's halfway to d1 in the near sun cascade.
 	const float to = with_prev ? da_grass_lod.y : (L.forb ? 0.5f * da_grass_lod.x : 1e9f);
-	const float curl = (L.forb ? lerp(1.0f, 0.55f, L.sen) : 1.0f) * (1.0f - smoothstep(0.8f * to, to, L.d));
-	const float grow = with_prev ? L.cauline_k : 1.0f;
-	for (uint k = 0; k < count; ++k)
+	const float curl = L.forb ? lerp(1.0f, 0.55f, L.sen) : 1.0f;
+	const float stays = scale.y * (1.0f - smoothstep(0.8f * to, to, L.d));
+	const bool few = with_prev && L.forb && L.leaves > 4u;
+	const float merged = few ? smoothstep(da_grass_lod.x, 1.5f * da_grass_lod.x, L.d) : 0.0f;
+	const float step4 = float(max(L.leaves, 2u) - 1u) / 3.0f;
+	const float grow = lerp(1.0f, sqrt(0.25f * float(L.leaves)), merged);
+	for (uint i4 = 0; i4 < count; ++i4)
 	{
+		const uint k = count < L.leaves ? uint(float(i4) * step4 + 0.5f) : i4;
+		const bool one_of_four = uint(floor(float(k) / step4 + 0.5f) * step4 + 0.5f) == k;
+		const float part = (!few || one_of_four) ? grow : 1.0f - merged;
 		float u[6];
 		{
 			uint s = grass_hash(L.seed ^ (0xCA0Bu + k * 0x9E3779B9u));
@@ -991,8 +1047,8 @@ void	grass_store_cauline	(uint at0, uint count, float wscale, grass_lane L, uint
 			a = phi0 + float(node) * 1.5707963f + ((k & 1u) ? 3.14159265f : 0.0f) + (u[0] - 0.5f) * 0.3f;
 		grass_shape lc;
 		lc.facing = float2(cos(a), sin(a));
-		lc.height = lerp(P23.x, P23.y, u[1]) * size * L.height_k * L.hrel * grow;
-		lc.width = lerp(P23.z, P23.w, u[2]) * size * curl * wscale * grow;
+		lc.height = lerp(P23.x, P23.y, u[1]) * size * L.height_k * L.hrel * part * stays;
+		lc.width = lerp(P23.z, P23.w, u[2]) * size * curl * scale.x * part;
 		lc.tilt = lerp(P24.x, P24.y, u[3]);
 		lc.bend = P25.z * lerp(0.7f, 1.3f, u[4]);
 		lc.droop = P25.w * lerp(0.6f, 1.4f, u[5]);
@@ -1009,11 +1065,11 @@ void	grass_store_cauline	(uint at0, uint count, float wscale, grass_lane L, uint
 			rq = lerp(rq, rqp, m_far);
 		}
 		const float3 dp = rq - r;
-		DA_STORE4(da_grass_blades, (at0 + k) * GRASS_REC, uint4(asuint(r.x), asuint(r.y), asuint(r.z),
+		DA_STORE4(da_grass_blades, (at0 + i4) * GRASS_REC, uint4(asuint(r.x), asuint(r.y), asuint(r.z),
 			((L.seed + k * 0x3779u) & 0xFFFFu) | grass_species_bits(p) | GRASS_F_CAULINE | (L.thatch ? GRASS_F_THATCH : 0u)));
-		DA_STORE4(da_grass_blades, (at0 + k) * GRASS_REC + 16u, grass_pack_shape(lc));
-		DA_STORE4(da_grass_blades, (at0 + k) * GRASS_REC + 32u, grass_pack_shape(lc));
-		DA_STORE4(da_grass_blades, (at0 + k) * GRASS_REC + 48u, uint4(grass_pack_u8(float4(L.sen, L.hc, L.ao, hemi)),
+		DA_STORE4(da_grass_blades, (at0 + i4) * GRASS_REC + 16u, grass_pack_shape(lc));
+		DA_STORE4(da_grass_blades, (at0 + i4) * GRASS_REC + 32u, grass_pack_shape(lc));
+		DA_STORE4(da_grass_blades, (at0 + i4) * GRASS_REC + 48u, uint4(grass_pack_u8(float4(L.sen, L.hc, L.ao, hemi)),
 			grass_pack_sn2(L.nground), grass_pack_h2(L.stage, dp.y), grass_pack_h2(dp.x, dp.z)));
 	}
 }
@@ -1289,7 +1345,7 @@ void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
 	// A head whose culm found no room still fills its slot, with no culm (0xFFFFFFFF: collapsed).
 	const uint head_bits = L.head_type | ((L.thatch ? 1u : 0u) << 4) | ((seed >> 16) << 16);
 	if (head_v_fits)
-		DA_STORE4(da_grass_heads, (grass_bin_base(bin_h) + gs_b[bin_h] + o_h) * GRASS_HEAD_REC, uint4(culm_v, head_bits, grass_pack_h2(L.head_len, L.head_w * L.wv), grass_pack_h2(L.stage, L.hc)));
+		DA_STORE4(da_grass_heads, (grass_bin_base(bin_h) + gs_b[bin_h] + o_h) * GRASS_HEAD_REC, uint4(culm_v, head_bits, grass_pack_h2(L.head_len * L.wv.y, L.head_w * L.wv.x * L.wv.y), grass_pack_h2(L.stage, L.hc)));
 	if (head_n_fits)
-		DA_STORE4(da_grass_heads, (grass_bin_base(GRASS_BIN_HEAD_SH) + gs_b[GRASS_BIN_HEAD_SH] + o_hn) * GRASS_HEAD_REC, uint4(culm_n, head_bits, grass_pack_h2(L.head_len, L.head_w * L.wn), grass_pack_h2(L.stage, L.hc)));
+		DA_STORE4(da_grass_heads, (grass_bin_base(GRASS_BIN_HEAD_SH) + gs_b[GRASS_BIN_HEAD_SH] + o_hn) * GRASS_HEAD_REC, uint4(culm_n, head_bits, grass_pack_h2(L.head_len * L.wn.y, L.head_w * L.wn.x * L.wn.y), grass_pack_h2(L.stage, L.hc)));
 }

@@ -19,6 +19,9 @@
 
 #include "shadow.h"
 #include "da_rt_consumer.h"	// ray traced sun shadow (DirectX 12, RTX)
+#ifdef GRIZZLY_VULKAN
+#include "da_sun_seam.h"
+#endif
 
 uniform float3	view_shadow_proj;	// kept for the constant table; superseded by the distance fade
 // x = unused (historical), y = full-light distance in metres from the camera (r__sun_shadow_fade).
@@ -138,6 +141,10 @@ float4 main ( v2p_volume I ) : SV_Target
 	// the two wins (no double penumbra), and past the fade the rays alone keep static shadows.
 	[branch] if ( da_rt.y > 0.5f )
 		s = min( s, s_rt_sun.Load( int3( I.hpos.xy, 0 ) ) );
+
+#ifdef GRIZZLY_VULKAN
+	s *= da_sun_share( P4, PS );
+#endif
 
 	// Fully shadowed and not faded back in - the light model below is never paid for.
 	[branch] if (s <= 0.0f)

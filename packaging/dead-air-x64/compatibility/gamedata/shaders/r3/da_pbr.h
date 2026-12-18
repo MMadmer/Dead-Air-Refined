@@ -16,6 +16,8 @@
 #ifndef DA_PBR_H
 #define DA_PBR_H
 
+#include "da_dither.h"
+
 #include "da_material_codes.h"
 
 // da_pbr (cl_da_pbr): x the hue a stock material's reflection takes per unit of its metal slices' share, y the f0 of
@@ -84,12 +86,10 @@ float da_pbr_gloss(float r)
 	return saturate((1.0f - r) * 1.25f) / max(da_spec.w, 1e-3f);
 }
 
-// The metal bit of a set's pixel: a blend between metal and not is dithered by interleaved gradient noise over the
-// frames, which the temporal antialiasing resolves.
+// The metal bit of a set's pixel: a blend between metal and not is a share of the pixels (da_dither.h).
 uint da_pbr_metal_bit(float metal, float2 pix)
 {
-	const float ign = frac(52.9829189f * frac(dot(pix + 5.588238f * da_pbr.z, float2(0.06711056f, 0.00583715f))));
-	return metal > ign ? 1u : 0u;
+	return metal > da_dither_cut(pix + 5.588238f * da_pbr.z) ? 1u : 0u;
 }
 
 #endif // DA_PBR_H

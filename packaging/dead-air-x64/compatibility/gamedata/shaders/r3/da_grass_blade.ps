@@ -53,7 +53,7 @@ f_deffer	main	(p_grass I)
 		const float cov = lerp(narrow, lobes, saturate((1.0f / aa - 2.0f) * 0.5f));
 		const float frame = da_grass_vmisc.y > 0.5f ? da_grass_vmisc.x : 0.0f;
 		const float2 pix = I.hpos.xy + float2(29.0f, 7.0f) + 7.13f * frame;
-		clip(cov - frac(52.9829189f * frac(dot(pix, float2(0.06711056f, 0.00583715f)))) - 1e-3f);
+		clip(cov - da_dither_cut(pix) - 1e-3f);
 	}
 #endif
 

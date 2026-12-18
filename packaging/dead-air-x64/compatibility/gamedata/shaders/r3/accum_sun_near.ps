@@ -24,6 +24,9 @@
 #include "da_sss.h"	// screen-space contact shadows, r__sss (off by default)
 #include "da_rt_consumer.h"	// ray traced sun shadow (DirectX 12, RTX)
 
+#ifdef GRIZZLY_VULKAN
+#include "da_sun_seam.h"
+#else
 // The seam between this cascade and the next (r4_rendertarget_accum_direct.cpp da_set_sun_blend): over the outer band of
 // this map's square a share of the pixels - growing to all of them at its edge, by interleaved gradient noise that turns
 // with the frame under the temporal resolve - is left to the next cascade (it takes the pixels this pass does not mark
@@ -52,6 +55,7 @@ void	da_sun_cascade_seam	(float4 P4, float4 PS, float2 pix)
 		}
 	}
 }
+#endif // GRIZZLY_VULKAN
 
 #ifdef USE_SUNFILTER
 #ifdef MSAA_OPTIMIZATION
@@ -79,7 +83,9 @@ float4 main ( v2p_volume I  ) : SV_Target
 	float4 _P = float4( gbd.P, 1.f);
 
 	float4 PS = mul( m_shadow,  _P );
+#ifndef GRIZZLY_VULKAN
 	da_sun_cascade_seam( _P, PS, I.hpos.xy );
+#endif
 
 	float s	= shadowtest_sun( PS, I.tcJ ) * sunmask( _P );
 	[branch] if ( da_rt.y > 0.5f )
@@ -121,11 +127,13 @@ float4 main ( v2p_volume I ) : SV_Target
 	// ----- shadow
 	float4 	P4 	= float4( _P.x, _P.y, _P.z, 1.f);
 	float4 	PS	= mul( m_shadow, P4 );
-#ifndef GVK_SUN_SPLIT_LIGHT
+#ifndef GRIZZLY_VULKAN
 	da_sun_cascade_seam( P4, PS, I.hpos.xy );
 #endif
 #ifdef GVK_SUN_SPLIT_MASK
-	// The seam's pass: the pixel's mark in the stencil is all it leaves.
+	// The seam's pass: the mark in the stencil of a pixel that is this map's alone is all it leaves.
+	if (da_sun_handed(P4, PS) > 0.0f)
+		discard;
 	return 0.0f;
 #else
 	float 	s 	= sunmask( P4 );
@@ -158,10 +166,14 @@ float4 main ( v2p_volume I ) : SV_Target
 	// the flat depth facet under it is already turned past the light, and the ray then dives
 	// behind its own surface on the first step - on a low-poly skinned model that is a dark
 	// line along every edge near the terminator. Below N.L = 0.3 the sun term is small anyway.
-	const float sss = da_screen_space_shadow( _P.xyz, Ldynamic_dir.xyz, I.hpos.xy );
+	const float sss = da_screen_space_shadow( _P.xyz, Ldynamic_dir.xyz );
 	s *= lerp( 1.0f, sss, saturate( dot( _N.xyz, -Ldynamic_dir.xyz ) / 0.3f ) );
 	[branch] if (s <= 0.0f)
 		return 0.0f;
+
+#ifdef GVK_SUN_SPLIT_LIGHT
+	s *= da_sun_share( P4, PS );
+#endif
 
 	// ----- light-model
 	float	m	= xmaterial;

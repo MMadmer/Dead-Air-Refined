@@ -389,6 +389,8 @@ struct Placement
     const Kind* k{};
     const FTreeVisual* wind{};
     Fmatrix xf{};
+    // How far under its stock place the tree stands (m, in xf already): its base nowhere over the ground.
+    float sunk{};
     float hemi{1.f}, sun{1.f};
     float top{};
     s32 species{-1};
@@ -404,6 +406,7 @@ struct Hull
 {
     xr_vector<Fvector4> rings;
     xr_vector<u32> chains; // the first ring of each chain, then the end
+    xr_vector<Fvector> foot; // the rim of the wood's base: it stands in the ground all round
 };
 // The floors (m): a trunk's wood collides down to 3 cm, a limb's from 5 cm; at most kHullLimbs limbs a tree, the
 // largest by their wood's volume.
@@ -1300,6 +1303,14 @@ public:
                     Job& j = jobs[i];
                     const da_st9::Model& M = j.st->M;
                     make_hull(M, j.fit, j.hull);
+                    // (The base's open edge: the lowest ring of the wood.)
+                    const auto& wood = M.lods[0].wood_v;
+                    float base = flt_max;
+                    for (const da_st9::Vertex& v : wood)
+                        base = std::min(base, v.pos.y);
+                    for (const da_st9::Vertex& v : wood)
+                        if (v.pos.y < base + 0.05f)
+                            j.hull.foot.push_back(Fvector{v.pos.x, v.pos.y, v.pos.z}.mul(j.fit));
                     Template& T = j.meta;
                     T.height = j.st->height * j.fit;
                     T.width = 2.f * j.st->crown_r * j.fit;
@@ -1349,15 +1360,27 @@ public:
             meshes.clear();
         }
         g_pGamePersistent->LoadPump();
-        // The instances: the stock placement's transform as it is.
+        // The instances: the stock placement's transform, lowered where the ground falls away under the tree's base.
+        constexpr float kFootUnder = 0.08f, kSunkMax = 1.5f;
         instances.clear();
         max_height = 0.f;
         for (u32 pi = 0; pi < placements.size(); ++pi)
         {
-            const Placement& P = placements[pi];
+            Placement& P = placements[pi];
             if (P.tmpl == ~0u)
                 continue;
             const Template& T = templates[P.tmpl];
+            const u32 hp = pos_hash(P.xf.c);
+            P.sunk = 0.f;
+            for (const Fvector& f : hulls[P.tmpl].foot)
+            {
+                Fvector w;
+                P.xf.transform_tiny(w, f);
+                if (const float y = ground_at(w.x, w.z, P.xf.c.y + 3.f, 6.f, flt_max, true); y < flt_max)
+                    P.sunk = std::max(P.sunk, w.y - y + kFootUnder);
+            }
+            P.sunk = std::min(P.sunk, kSunkMax);
+            P.xf.c.y -= P.sunk;
             Instance I;
             I.tmpl = P.tmpl;
             I.species = kShrubSpecies + u32(P.species);
@@ -1371,7 +1394,6 @@ public:
             I.scale_h = I.scale_w = I.scale;
             I.hemi = P.hemi;
             I.sun = P.sun;
-            const u32 hp = pos_hash(m.c);
             I.seed = u16(hp >> 16);
             I.pheno = s8(std::lround((hash01(hp ^ 0x9e3779b9u) * 2.f - 1.f) * 127.f));
             I.dead = P.dead;
@@ -1881,7 +1903,8 @@ public:
                 {
                     V.stock.set(std::min(V.stock.x, F.v[k].t.x), std::min(V.stock.y, F.v[k].t.y), std::max(V.stock.z, F.v[k].t.x),
                         std::max(V.stock.w, F.v[k].t.y));
-                    V.corner[k] = model_point(P.xf, F.v[k].v);
+                    // (The stock facet goes down with the tree.)
+                    V.corner[k] = model_point(P.xf, Fvector{F.v[k].v}.sub(Fvector{0.f, P.sunk, 0.f}));
                 }
                 // (Each corner's uv as render_extra maps it.)
                 for (u32 k = 0; k < 4; ++k)
@@ -1979,6 +2002,7 @@ public:
                 const float dist = dir.magnitude();
                 dir.div(std::max(dist, EPS_S));
                 shift.mul(dir, -0.5f * lod->vis.sphere.R);
+                shift.y -= placements[I.placement].sunk;
                 float alpha = item.alpha;
                 if (L.far_plane > 1.f)
                     alpha *= std::clamp((L.far_plane * 0.97f - dist) / (L.far_plane * 0.12f), 0.f, 1.f);
@@ -2115,8 +2139,9 @@ public:
         collide();
         if (wanted())
             set_detached(true, false);
-        Msg("* [trees] %u trees of %u placements, %u templates, %u meshes, billboard atlas %ux%u (%u px cells), %.0f ms",
-            u32(instances.size()), u32(placements.size()), u32(templates.size()), u32(meshes.size()), bb_w, bb_h, bb_cell,
+        const auto sunk = std::count_if(placements.begin(), placements.end(), [](const Placement& P) { return P.sunk > 0.f; });
+        Msg("* [trees] %u trees of %u placements (%u lowered into the ground), %u templates, %u meshes, billboard atlas %ux%u (%u px cells), %.0f ms",
+            u32(instances.size()), u32(placements.size()), u32(sunk), u32(templates.size()), u32(meshes.size()), bb_w, bb_h, bb_cell,
             float(CPU::QPC() - t0) * 1000.f / float(CPU::qpc_freq));
     }
 
@@ -2997,6 +3022,8 @@ void da_trees_probe(pcstr args)
     const Fvector cam = Device.vCameraPosition, dir = Device.vCameraDirection;
     // (`ray`: the trees whose bounds the view's ray passes through, nearest first.)
     const bool ray = args && strstr(args, "ray");
+    // (`lowered`: the trees that went the deepest into the ground.)
+    const bool lowered = args && strstr(args, "lowered");
     xr_vector<std::pair<float, u32>> closest;
     for (u32 i = 0; i < P.instances.size(); ++i)
     {
@@ -3010,7 +3037,7 @@ void da_trees_probe(pcstr args)
             if (along <= 0.f || d * d - along * along > R * R)
                 continue;
         }
-        closest.emplace_back(d, i);
+        closest.emplace_back(lowered ? -P.placements[P.instances[i].placement].sunk : d, i);
     }
     const size_t n = std::min<size_t>(closest.size(), 10);
     std::partial_sort(closest.begin(), closest.begin() + n, closest.end());
@@ -3018,7 +3045,7 @@ void da_trees_probe(pcstr args)
     {
         const Instance& I = P.instances[closest[k].second];
         const Template& T = P.templates[I.tmpl];
-        const float d = std::max(closest[k].first - 0.5f * I.bound.R, 0.f);
+        const float d = std::max(I.bound.P.distance_to(cam) - 0.5f * I.bound.R, 0.f);
         float morph, z;
         const u32 level = P.mesh_level(I, d, morph, z);
         string32 at;
@@ -3026,9 +3053,9 @@ void da_trees_probe(pcstr args)
             xr_strcpy(at, "billboard");
         else
             xr_sprintf(at, "level %u (morph %.2f)", level, morph);
-        Msg("* [trees] probe %2u: kind %016llx %-10s at %5.1f m (%6.1f %5.1f %6.1f), %.1f m tall, youth %.2f, template %u (%s), %s%s%s",
+        Msg("* [trees] probe %2u: kind %016llx %-10s at %5.1f m (%6.1f %5.1f %6.1f), %.1f m tall, lowered %.2f m, youth %.2f, template %u (%s), %s%s%s",
             u32(k), (unsigned long long)T.kind, g_data.species[I.species - kShrubSpecies].name.c_str(), d, I.bound.P.x, I.box.vMin.y,
-            I.bound.P.z, I.tree_h, I.youth, I.tmpl, P.meshes[P.tmpl_mesh[I.tmpl]].name.c_str(), at, I.dead ? ", dead" : "",
+            I.bound.P.z, I.tree_h, P.placements[I.placement].sunk, I.youth, I.tmpl, P.meshes[P.tmpl_mesh[I.tmpl]].name.c_str(), at, I.dead ? ", dead" : "",
             I.red ? ", red needles" : "");
         // The trunk's sway this frame: the stock root's oscillator and the push per metre the shader takes.
         if (I.wind)

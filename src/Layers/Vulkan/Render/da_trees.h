@@ -20,8 +20,9 @@ void da_trees_pin_species(pcstr name);
 // r__trees_kind_pin <kind key|off> (QA): only the trees of that stock kind are upgraded, the others stand stock (from the
 // next level load).
 void da_trees_pin_kind(pcstr key);
-// r__trees_probe [ray|templates] (QA): the trees nearest the camera - kind, species, distance, template, level, youth -,
-// or with `ray` the ones the view's ray passes through, their scale and fit too; with `templates` every template.
+// r__trees_probe [ray|lowered|templates] (QA): the trees nearest the camera - kind, species, distance, template, level,
+// youth, how deep the tree went into the ground -, or with `ray` the ones the view's ray passes through, with `lowered`
+// the ones that went the deepest; with `templates` every template.
 void da_trees_probe(pcstr args);
 
 // ---- The billboard bake's entry points (da_trees_bake.cpp) ----------------------------------------------------------

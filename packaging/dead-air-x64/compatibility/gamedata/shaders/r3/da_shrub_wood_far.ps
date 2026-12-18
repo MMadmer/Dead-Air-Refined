@@ -27,10 +27,10 @@ struct p_shrub_wood_far
 
 f_deffer	main	(p_shrub_wood_far I)
 {
-	[branch] if (I.alb_w.w < 0.999f)
+	[branch] if (I.alb_w.w < 0.999f && da_dither_resolved())
 	{
 		const float2 q = I.hpos.xy + float2(29.0f, 7.0f) + 7.13f * (da_shrub_time.z > 0.5f ? da_shrub_fwd.w : 0.0f);
-		clip(sqrt(saturate(I.alb_w.w)) - frac(52.9829189f * frac(dot(q, float2(0.06711056f, 0.00583715f)))) - 1e-3f);
+		clip(sqrt(saturate(I.alb_w.w)) - da_dither_cut(q) - 1e-3f);
 	}
 	// The hem: the zone's share shifted by the boundary's run, the two barks by it (the near bark's far off, its lenses
 	// under a pixel).

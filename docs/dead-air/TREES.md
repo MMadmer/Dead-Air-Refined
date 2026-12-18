@@ -4,7 +4,8 @@ Every placed stock tree of a kind the data names a standing tree (class `TREE`) 
 tree (class `YOUNG`) is drawn as a SpeedTree model of a real ChEZ species: the tree modelled in the SpeedTree Modeler,
 its own game export (`meshes/da/trees/<model>.st9`) read by the engine as it is, with no converter between the
 Modeler and the game. The tree stands on its stock placement's exact transform - the rotation, the uneven scale, the
-lean and the root -, the species' model nearest the stock tree in height and crown form, scaled to it. Its wood is
+lean and the root -, lowered until the whole rim of its foot is 8 cm under the ground (1.5 m at most: on a slope the
+stock root's height left the downhill side of a wider trunk in the air), the species' model nearest the stock tree in height and crown form, scaled to it. Its wood is
 the file's levels of detail, morphing from one to the next; its foliage is the file's finest level, thinned by the
 engine tree by tree and continuously, by the length of a leaf on the render, so that at every distance a drawn leaf
 is a real leaf of the tree on its own place. Its bark and leaves are the species' photographed layers and follow the
@@ -345,10 +346,11 @@ tree's. `r__trees_probe` casts four level rays at breast height toward each prob
 - `r__trees_species_pin <name|off>` (QA): every tree that species, from the next level load (a load of the level that
   is up keeps its trees: give it in `user.ltx`, read before the level, or load another level).
 - `r__trees_kind_pin <kind key|off>` (QA): only that stock kind is upgraded, from the next level load.
-- `r__trees_probe` (QA): the ten trees nearest the camera - kind, species, distance, position, height, youth, template
-  and its model, its level and morph or its billboard, dead, red -, its trunk's wind (the stock root's oscillator, the
+- `r__trees_probe` (QA): the ten trees nearest the camera - kind, species, distance, position, height, how deep it was
+  lowered, youth, template and its model, its level and morph or its billboard, dead, red -, its trunk's wind (the stock root's oscillator, the
   push per metre of height) and its trunk's collision at breast height; `r__trees_probe ray` the ten the view's ray
-  passes through, nearest first; `r__trees_probe templates` every template's kind, species, model, height, width, fit
+  passes through, nearest first; `r__trees_probe lowered` the ten that went the deepest into the ground;
+  `r__trees_probe templates` every template's kind, species, model, height, width, fit
   and how many trees wear it.
 - `r__trees_lod_scale <0.05..20>` (QA, default 1): scales the levels' and the billboards' distances.
 - `r__trees_st_lod -1..7` (QA): every tree on one level, as the level begins (its last where it has fewer); -1 by its

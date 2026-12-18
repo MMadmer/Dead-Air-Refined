@@ -744,11 +744,10 @@ f_deffer	main	(p_shrub_bloom I)
 	// the rims of the flat flowers and the catkins take their own, shrub_b_width).
 	const float2 qdx = ddx(q), qdy = ddy(q);
 	const float px = max(sqrt(0.5f * (dot(qdx, qdx) + dot(qdy, qdy))), 1e-5f);
-	// The pixel's interleaved gradient noise, a new pattern every frame while TAA runs, and how hard the part at the
-	// pixel is cut against it (shrub_b_hard).
+	// The pixel's cut (da_dither.h) and how hard the part at the pixel is cut (shrub_b_hard).
 	const float frame = da_shrub_time.z > 0.5f ? da_shrub_fwd.w : 0.0f;
 	const float2 pix = I.hpos.xy + float2(29.0f, 7.0f) + 7.13f * frame;
-	const float ign = frac(52.9829189f * frac(dot(pix, float2(0.06711056f, 0.00583715f))));
+	const float ign = da_dither_cut(pix);
 	float cover = 0.0f, mean_cover = 0.7f, hard = 0.0f;
 	float3 colour = I.c0.rgb, dome = float3(0.0f, 0.0f, 1.0f);
 	// Glosses of a few hundredths (the combine scales the sun's specular five times over): a berry's skin a

@@ -453,7 +453,8 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	// twig thins away from its tip, whole (each segment's own hash broke the far twigs into floating dashes) -, decided
 	// before the ring's neighbour lookup below, which most of a crown's thin twigs would pay for nothing. In the view
 	// the square root of the ratio stands and the pixel shader keeps the same share of its pixels (the ratio in all; the
-	// two at the ratio each took its square); the shadow maps keep no share of pixels: the ratio stands. A tree's by its
+	// two at the ratio each took its square); the shadow maps, and the view no temporal filter resolves (da_dither.h),
+	// keep no share of pixels: the ratio stands. A tree's by its
 	// radius alone, at half the floor, the pixels kept at the ratio itself (misc.w its square): the CPU sorts and cuts its
 	// wood by radius (da_veg_internal.h WoodCut) - by the hash it could not split a crown's thin twigs off its thick ones.
 	const float h_axis = I.tree ? 0.5f : float(shrub_hash(E.axis * 2654435761u ^ I.seed) >> 8) / 16777216.0f;
@@ -463,7 +464,7 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 #else
 	const float3 Cm = shrub_world(I, E.p + dir * (0.5f * lr.x));
 	const float floor_mid = 0.5f * da_shrub_cam.w * max(dot(Cm - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f);
-	if (0.5f * (lr.y + rs.x) * I.scale < floor_mid * (I.tree ? h_axis : h_axis * h_axis))
+	if (0.5f * (lr.y + rs.x) * I.scale < floor_mid * (I.tree || !da_dither_resolved() ? h_axis : h_axis * h_axis))
 #endif
 	{
 		O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);

@@ -172,7 +172,7 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 	else if ((info.y & DA_LV_SHADOW_RT) != 0u)
 		s = da_lv_rt_shadow(info.z, pos2d.xy);
 	[branch] if (!hud)
-		s *= da_local_contact_shadow(_P.xyz, lpos.xyz, pos2d.xy);
+		s *= da_local_contact_shadow(_P.xyz, lpos.xyz);
 
 	float4 lightmap = 1.0f;
 	[branch] if ((info.y & (DA_LV_LMAP_XFORM | DA_LV_LMAP_SHADOW)) != 0u)

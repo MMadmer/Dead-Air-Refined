@@ -276,10 +276,10 @@ f_deffer	main	(p_shrub_wood I)
 #ifndef SHRUB_WOOD_SOLID
 	// A widened twig: the square root of its true width over the floor's (the vertex shader stood its axis by the same
 	// share: the two make the ratio).
-	[branch] if (I.misc.w < 0.999f)
+	[branch] if (I.misc.w < 0.999f && da_dither_resolved())
 	{
 		const float2 q = I.hpos.xy + float2(29.0f, 7.0f) + 7.13f * (da_shrub_time.z > 0.5f ? da_shrub_fwd.w : 0.0f);
-		clip(sqrt(saturate(I.misc.w)) - frac(52.9829189f * frac(dot(q, float2(0.06711056f, 0.00583715f)))) - 1e-3f);
+		clip(sqrt(saturate(I.misc.w)) - da_dither_cut(q) - 1e-3f);
 	}
 #endif
 	const float twig = I.misc.y;

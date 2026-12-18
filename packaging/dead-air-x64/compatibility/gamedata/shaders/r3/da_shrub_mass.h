@@ -362,14 +362,13 @@ shrub_mass	shrub_mass_at	(float2 p, float4 part, float4 dens, float4 misc, float
 	return M;
 }
 
-// Clips the pixel outside the part's leaves (and twigs): against interleaved gradient noise where the part is
+// Clips the pixel outside the part's leaves (and twigs): against the pixel's cut (da_dither.h) where the part is
 // large on the screen, a plain alpha test at half cover where it is a few pixels (a dithered edge over most of them
 // would read as smoke once the temporal resolve averages it). size_px: the part's size on the screen.
 void	shrub_mass_clip	(float cover, float2 pix, float frame, float size_px)
 {
 	const float2 q = pix + float2(29.0f, 7.0f) + 7.13f * frame;
-	const float noise = frac(52.9829189f * frac(dot(q, float2(0.06711056f, 0.00583715f))));
-	clip(cover - lerp(0.5f, noise, saturate((size_px - 12.0f) / 20.0f)) - 1e-3f);
+	clip(cover - lerp(0.5f, da_dither_cut(q), saturate((size_px - 12.0f) / 20.0f)) - 1e-3f);
 }
 
 #endif // DA_SHRUB_MASS_H

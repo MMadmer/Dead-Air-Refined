@@ -560,7 +560,11 @@ constexpr u32 kTabTotal = kTabIds + 16;
 // A community's row of $user$grass_clumps: its patch block, the cumulative shares, two texels per graminoid.
 constexpr u32 kClumpTexels = 3 + 2 * da_community_species;
 constexpr u32 kLmax = 24;
-constexpr float kBand = 0.08f;
+constexpr float kBand = 0.3f;
+// The whole stand is drawn up to d1 (12 m at Extreme), whatever its blades measure on the screen; past it their share
+// falls as 1 / (1 + x^2), to a half kStandThin x d1 further on, until the pixel rule's is the larger one, from some 30 m
+// (da_grass_gen.cs grass_stand).
+constexpr float kStandThin = 0.75f;
 // The blades reach half again as far as the detail radius: past d2 their cover thins (blade_reach), so the longer
 // reach costs the records the radius alone did. The ground window grows to hold it (update_ground).
 constexpr float kReach = 1.5f;
@@ -633,7 +637,7 @@ struct PresetColumns
 // the forbs' leaves: a field of 1.6.0's first species round needed about 1.6 times the old windows at Extreme.
 constexpr PresetColumns kPresets[5] = {{1.5f, 8.f, 25.f, false, 192u << 10, 16u << 10},
     {1.5f, 9.f, 30.f, false, 256u << 10, 16u << 10}, {1.25f, 10.f, 35.f, true, 400u << 10, 24u << 10},
-    {1.0f, 11.f, 40.f, true, 640u << 10, 32u << 10}, {1.0f, 12.f, 45.f, true, 896u << 10, 48u << 10}};
+    {1.0f, 11.f, 40.f, true, 640u << 10, 32u << 10}, {1.0f, 12.f, 45.f, true, 1152u << 10, 48u << 10}};
 
 struct GpuBuffer
 {
@@ -735,9 +739,12 @@ struct Latch
 {
     u32 frame{u32(-1)};
     Fvector cam{}, fwd{}, sun{};
+    Fvector lod{}; // where the density and the levels of detail are worked out from: the eye (QA: r__dbg_grass_eye ahead)
     CFrustum view;
     Fvector4 planes[6]{};
-    float R{}, R0{}, d1{}, d2{}, kpx{}, wmin_per_m{};
+    float R{}, d1{}, d2{}, kpx{}, wmin_per_m{};
+    // 1 / the distance the stand's lanes thin out over past d1 (shorter over the record budget).
+    float stand_inv{};
     // Past d2 the cover thins as 1 / sqrt(1 + x^2), x = (d - d2) x taper_inv (0 = no thinning, the stock reach).
     float taper_inv{};
     // The sun's share of the light on the grass (0 without a sun this frame) and how far the blades cast into its
@@ -1668,7 +1675,14 @@ void fill_tint(float day, float R, float grass_visible, float height)
 }
 
 // ---- Tiles of the frame (detail calc task) -----------------------------------------------------------
-u32 ring_level(float d, float R0) { return d < 2.f * R0 ? 0u : u32(std::floor(std::log2(d / R0))); }
+// The lattice level that still holds every lane the view keeps at d: the stand's share, or the typical 6 mm leaf's by the
+// pixel rule.
+u32 ring_level(const Latch& L, float d)
+{
+    const float x = std::max(d - L.d1, 0.f) * L.stand_inv;
+    const float share = std::max(1.f / (1.f + x * x), 0.006f / std::max(L.wmin_per_m * d, 1e-6f)) * (1.f + kBand);
+    return share >= 1.f ? 0u : u32(std::floor(std::log2(1.f / share)));
+}
 
 int floor_div(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 
@@ -1769,7 +1783,7 @@ void build_tiles()
     const float s0 = L.s0;
     const float near_reach = L.shadow_near ? kNearReach : 0.f;
     const float reach = std::max({L.R, near_reach, L.shadow_mid ? L.mid_reach : 0.f});
-    const u32 k_max = std::min(ring_level(reach, L.R0) / 2u, 6u);
+    const u32 k_max = std::min(ring_level(L, reach) / 2u, 6u);
     const float hmax = g.level_hmax * L.height;
     // Shadow-only tiles start at the level their (coarser) shadow keep needs.
     const auto shadow_level = [&L](float texel) {
@@ -1786,8 +1800,8 @@ void build_tiles()
     stack_xz.clear();
     stack_k.clear();
     const int top = 32 << k_max;
-    const int x_lo = floor_div(iFloor((L.cam.x - reach) / s0), top) * top, x_hi = iFloor((L.cam.x + reach) / s0);
-    const int z_lo = floor_div(iFloor((L.cam.z - reach) / s0), top) * top, z_hi = iFloor((L.cam.z + reach) / s0);
+    const int x_lo = floor_div(iFloor((L.lod.x - reach) / s0), top) * top, x_hi = iFloor((L.lod.x + reach) / s0);
+    const int z_lo = floor_div(iFloor((L.lod.z - reach) / s0), top) * top, z_hi = iFloor((L.lod.z + reach) / s0);
     for (int z = z_lo; z <= z_hi; z += top)
         for (int x = x_lo; x <= x_hi; x += top)
         {
@@ -1802,10 +1816,10 @@ void build_tiles()
         stack_k.pop_back();
         const int T = 32 << k;
         const float x0 = float(x) * s0, z0 = float(z) * s0, x1 = float(x + T) * s0, z1 = float(z + T) * s0;
-        const float dn = box_distance_2d(L.cam, x0, z0, x1, z1);
+        const float dn = box_distance_2d(L.lod, x0, z0, x1, z1);
         if (dn > reach)
             continue;
-        const u32 ring = ring_level(dn, L.R0);
+        const u32 ring = ring_level(L, dn);
         if (k > 0 && ring < 2 * k)
         {
             const int h = T / 2;
@@ -2216,26 +2230,33 @@ void read_back(gvk::Context* ctx)
         ctx->Unmap(g.staging[slot], 0);
         g.staging_pending[slot] = false;
         bool overflow = false;
-        float blades = 0.f;
+        float blades = 0.f, asked[2]{};
+        for (u32 b = 0; b < kBins; ++b)
+            asked[bin_is_head(b)] += g.need[b];
+        // A window keeps the most its bin ever asked for and gives way only when the windows do not all fit: one that
+        // had shrunk while the player looked at a wall lost its last blades for two frames at the turn back to the field.
+        const float keep[2]{asked[0] > float(g.records) ? 0.995f : 1.f, asked[1] > float(g.heads) ? 0.995f : 1.f};
         for (u32 b = 0; b < kBins; ++b)
         {
             if (kBinClass[b] == vcNone)
                 continue;
             const float want = std::max(float(g.counts_seen[b]) * 1.3f, 256.f);
-            g.need[b] = std::max(want, g.need[b] * 0.995f);
+            g.need[b] = std::max(want, g.need[b] * keep[bin_is_head(b)]);
             overflow = overflow || g.counts_seen[b] > g.cap[b];
             if (!bin_is_head(b))
                 blades += float(g.counts_seen[b]);
         }
         if (overflow)
             ++g.overflow_frames;
-        // The floor follows the blades' share of their buffer towards 85 %: up at once (a dense forb stand comes
-        // into view), down slowly so it does not swing.
+        // The floor follows the blades' share of their buffer towards 85 %: at once when a window overflows (a dense
+        // forb stand comes into view), over seconds before that, down over half a minute - every blade's survival hangs
+        // on it, and the field would thin and grow again under the player's eyes with each turn of the head.
         const float fill = blades / float(std::max(g.records, 1u));
+        const float dt = std::min(Device.fTimeDelta, 0.1f);
         if (fill > 0.9f)
-            g.floor_k = std::min(g.floor_k * std::min(std::sqrt(fill / 0.85f), 1.25f), 3.f);
+            g.floor_k = std::min(g.floor_k * std::min(std::sqrt(fill / 0.85f), overflow ? 1.25f : 1.f + 0.03f * dt), 3.f);
         else if (fill < 0.7f)
-            g.floor_k = std::max(g.floor_k * 0.985f, 1.f);
+            g.floor_k = std::max(g.floor_k * (1.f - 0.01f * dt), 1.f);
         if (overflow || frame - g.rebalance_frame >= 240)
         {
             g.rebalance = true;
@@ -2569,6 +2590,7 @@ void da_grass_frame_latch()
     L.frame = Device.dwFrame;
     L.frame_mod = da_dither_frame();
     L.cam = Device.vCameraPosition;
+    L.lod.mad(L.cam, Fvector{Device.vCameraDirection.x, 0.f, Device.vCameraDirection.z}.normalize_safe(), ps_r__dbg_grass_eye);
     L.fwd = Device.vCameraDirection;
     L.view.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
     for (u32 i = 0; i < 6; ++i)
@@ -2593,6 +2615,7 @@ void da_grass_frame_latch()
     L.d1 = std::min(preset.d1, R_detail);
     L.d2 = reach.d2;
     L.taper_inv = reach.taper_inv;
+    L.stand_inv = g.floor_k / (kStandThin * L.d1);
     L.kpx = preset.kpx;
     // One render pixel per metre of view depth (the upscaler's input height).
     const float render_h = float(std::max(Device.dwRenderHeight ? Device.dwRenderHeight : Device.dwHeight, 1u));
@@ -2601,8 +2624,6 @@ void da_grass_frame_latch()
     // coverage.
     const float no_temporal_k = da_temporal_active() ? 1.f : 1.75f;
     L.wmin_per_m = L.kpx * g.floor_k * no_temporal_k * 2.f * std::tan(deg2rad(Device.fFOV) * 0.5f) / render_h;
-    // The full-density ring holds the typical 6 mm leaf above its pixel floor (the supply condition).
-    L.R0 = std::clamp(0.006f / std::max(L.wmin_per_m, 1e-6f) * (1.f + kBand), 6.f, 24.f);
     // r__detail_density (a spacing) linear in 1/spacing (D4); r__detail_height scales lengths and the fold.
     L.density_scale = std::clamp(0.25f / std::max(ps_current_detail_density, 0.05f), 0.25f, 1.6f);
     L.height = ps_r__Detail_height;
@@ -2844,11 +2865,11 @@ void da_grass_generate(CBackend& cmd)
             {{0, g.slots_b.srv}, {1, g.tables_b.srv}, {2, g.groups_b.srv}, {3, g.ground.srv}, {4, g.push[g.pcur].srv},
                 {5, g.push[g.pcur ^ 1u].srv}},
             {g.blades_b.uav, g.counts_b.uav, g.heads_b.uav}, [&] {
-                cmd.set_c("da_grass_cam", L.cam.x, L.cam.y, L.cam.z, L.R);
+                cmd.set_c("da_grass_cam", L.lod.x, L.lod.y, L.lod.z, L.R);
                 cmd.set_c("da_grass_fwd", L.fwd.x, L.fwd.y, L.fwd.z, L.wmin_per_m);
                 const float fade_start = 0.85f * L.R;
                 cmd.set_c("da_grass_lod", L.d1, L.d2, fade_start, 1.f / std::max(L.R - fade_start, 0.5f));
-                cmd.set_c("da_grass_taper", L.d2, L.taper_inv, 0.f, 0.f);
+                cmd.set_c("da_grass_taper", L.d2, L.taper_inv, L.stand_inv, 0.f);
                 cmd.set_c("da_grass_lat", L.s0, L.dlat, L.density_scale, L.height);
                 cmd.set_c("da_grass_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, float(L.frame_mod));
                 cmd.set_c("da_grass_sh", L.shadow_near ? kNearReach : 0.f, L.shadow_mid ? L.mid_reach : 0.f, L.near_texel, L.mid_texel);
@@ -2971,8 +2992,8 @@ void da_grass_stats()
         return;
     }
     const Latch& L = g.latch;
-    Msg("* [grass] preset %u, distance %u, R %.0f m, R0 %.1f m, d1/d2 %.0f/%.0f m, cover %.2f at %.0f m and %.2f at R, lattice %.3f m (%.0f /m2), %u groups, %u lanes, %u of %u tiles hidden",
-        g.preset, g.distance, L.R, L.R0, L.d1, L.d2, taper_cover(L.R / kReach, L.d2, L.taper_inv), L.R / kReach,
+    Msg("* [grass] preset %u, distance %u, R %.0f m, d1/d2 %.0f/%.0f m, cover %.2f at %.0f m and %.2f at R, lattice %.3f m (%.0f /m2), %u groups, %u lanes, %u of %u tiles hidden",
+        g.preset, g.distance, L.R, L.d1, L.d2, taper_cover(L.R / kReach, L.d2, L.taper_inv), L.R / kReach,
         taper_cover(L.R, L.d2, L.taper_inv), L.s0, L.dlat, g.group_count, g.lane_count, g.hidden, u32(g.tiles.size()));
     static constexpr pcstr names[kBins] = {"lod0 a", "lod0 b", "lod1 a", "lod1 b", "lod1 c", "lod2 a", "lod2 b", "lod2 c",
         "lod2 d", "sun near", "sun mid", "head 0", "head 1 a", "head 1 b", "head sun", "short"};

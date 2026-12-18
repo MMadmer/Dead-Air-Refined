@@ -24,12 +24,10 @@ ENGINE_API IGame_Persistent* g_pGamePersistent = nullptr;
 
 namespace
 {
-// When the player asked for a level, and how long the menu and the level's object took before its loading began. The
-// next frame of the loading screen is the first one only once the level is made: the menu's close may reset the
-// device and draw a screen of its own before that.
+// When the player asked for a level, and how long the menu took to close: the loading screen's first frame says it.
 struct
 {
-    u32 at, menu, level;
+    u32 at, menu;
     bool armed;
 } g_load_asked{};
 } // namespace
@@ -237,14 +235,17 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         Console->Execute("main_menu off");
         Console->Hide();
         g_load_asked.menu = da_media_time() - g_load_asked.at;
+        g_load_asked.armed = true;
+        // The screen is up before the first step: the level's object alone (the hands, their motions) takes seconds.
+        LoadBegin();
+        LoadShow();
+        const u32 shown = da_media_time();
         //-----------------------------------------------------------
         PreStart(op_server);
         //-----------------------------------------------------------
         g_pGameLevel = CreateLevel();
         R_ASSERT(g_pGameLevel);
-        g_load_asked.level = da_media_time() - g_load_asked.at;
-        g_load_asked.armed = true;
-        LoadBegin();
+        Msg("* [loading] the level's object made in %u ms", da_media_time() - shown);
         Start(op_server);
         g_pGameLevel->net_Start(op_server, op_client);
         LoadEnd();
@@ -491,6 +492,16 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
     LoadStage();
 }
 
+void IGame_Persistent::LoadShow()
+{
+    ZoneScoped;
+
+    VERIFY(ll_dwReference);
+    m_pLoadingScreen->Show(true);
+    m_pLoadingScreen->Update(0, 1);
+    LoadDraw();
+}
+
 void IGame_Persistent::LoadStage(bool draw /*= true*/)
 {
     VERIFY(ll_dwReference);
@@ -538,8 +549,8 @@ void IGame_Persistent::LoadDraw() const
     Device.RenderEnd();
     if (g_load_asked.armed)
     {
-        Msg("* [loading] the screen's first frame %u ms after the level was asked for (the menu closed in %u ms, the level made in %u ms)",
-            da_media_time() - g_load_asked.at, g_load_asked.menu, g_load_asked.level);
+        Msg("* [loading] the screen's first frame %u ms after the level was asked for (the menu closed in %u ms)",
+            da_media_time() - g_load_asked.at, g_load_asked.menu);
         g_load_asked = {};
     }
 }

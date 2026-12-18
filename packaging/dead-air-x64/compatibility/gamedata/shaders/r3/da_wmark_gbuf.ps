@@ -1,4 +1,5 @@
 #include "common.h"
+#include "da_dither.h"
 
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
@@ -52,10 +53,9 @@ fo main( vi I )
 		return q;
 	}
 	const float cover = da_wmark_cover( t );
-	// The coverage as a share of the pixels, turning with the frame (interleaved gradient noise): neither a packed normal
-	// nor the gloss, the alpha of its own target, can blend.
-	const float2 p = floor( I.hpos.xy ) + 5.588238f * da_wmark.w;
-	clip( cover - frac( 52.9829189f * frac( dot( p, float2( 0.06711056f, 0.00583715f ) ) ) ) - 1e-3f );
+	// The coverage as a share of the pixels (da_dither.h): neither a packed normal nor the gloss, the alpha of its own
+	// target, can blend.
+	clip( cover - da_dither_cut( floor( I.hpos.xy ) + 5.588238f * da_wmark.w ) - 1e-3f );
 
 	// The face and its texture frame.
 	const float3 dp1 = ddx( I.pv ), dp2 = ddy( I.pv );
