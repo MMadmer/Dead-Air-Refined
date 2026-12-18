@@ -230,10 +230,10 @@ constexpr u32 kGlossSteps = 16u;
 constexpr float kSunDisc = kSunDiscTan;
 constexpr float kLampBulb = 0.05f;
 constexpr DaRtTier kTiers[4] = {
-    {false, false, true, 1.0f, 16.f, 250.f, false, false, 40.f, 20.f, 6u, 4u, 16u, false, 1u, 0.f, false, false, true, 1u, 25.f, 24.f, 2u, false, 0u, 1u, 0.f, false},
-    {true, true, true, 1.5f, 32.f, 400.f, true, true, 60.f, 30.f, 12u, 8u, 24u, true, 1u, kSunDisc, false, false, true, 1u, 35.f, 32.f, 2u, true, 8u, 1u, kLampBulb, true},
-    {true, true, false, 2.0f, 32.f, 1000.f, true, true, 80.f, 40.f, 16u, 12u, 32u, true, 1u, kSunDisc, false, false, true, 1u, 50.f, 32.f, 3u, true, 16u, 1u, kLampBulb, true},
-    {true, true, false, 2.5f, 48.f, 1500.f, true, true, 120.f, 60.f, 24u, 16u, 48u, true, 2u, kSunDisc, true, true, false, 1u, 60.f, 48.f, 3u, true, 32u, 2u, kLampBulb, true},
+    {false, false, true, 1.0f, 16.f, 250.f, false, false, 40.f, 20.f, 6u, 4u, 16u, false, 1u, 0.f, false, 1u, 25.f, 24.f, 2u, false, 0u, 1u, 0.f, false},
+    {true, true, true, 1.5f, 32.f, 400.f, true, true, 60.f, 30.f, 12u, 8u, 24u, true, 1u, kSunDisc, false, 1u, 35.f, 32.f, 2u, true, 8u, 1u, kLampBulb, true},
+    {true, true, false, 2.0f, 32.f, 1000.f, true, true, 80.f, 40.f, 16u, 12u, 32u, true, 1u, kSunDisc, false, 1u, 50.f, 32.f, 3u, true, 16u, 1u, kLampBulb, true},
+    {true, true, false, 2.5f, 48.f, 1500.f, true, true, 120.f, 60.f, 24u, 16u, 48u, true, 2u, kSunDisc, true, 2u, 60.f, 48.f, 3u, true, 32u, 2u, kLampBulb, true},
 };
 
 gvk::ShaderResourceView* da_rt_srv(const ref_rt& rt) { return rt && rt->pTexture ? rt->pTexture->get_SRView() : nullptr; }
@@ -444,9 +444,10 @@ void da_rt_passes_create()
         return;
     p.made = true;
     const DaDxcDefine direct{"RT_SUN_DIRECT", nullptr};
+    const DaDxcDefine settled{"RT_SUN_SETTLED", nullptr};
     const DaDxcDefine first{"RT_ATROUS_FIRST", nullptr};
     const DaDxcDefine half{"RT_AO_HALF", nullptr};
-    p.sun = da_rt_pipeline("rt/rt_sun_shadow.hlsl", "main");
+    p.sun = da_rt_pipeline("rt/rt_sun_shadow.hlsl", "main", &settled, 1);
     p.sun_direct = da_rt_pipeline("rt/rt_sun_shadow.hlsl", "main", &direct, 1);
     p.temporal = da_rt_pipeline("rt/rt_temporal.hlsl", "main");
     p.atrous_first = da_rt_pipeline("rt/rt_atrous.hlsl", "main", &first, 1);
@@ -528,7 +529,7 @@ void da_rt_sun_pass(CBackend& cmd_list)
     // TMax, rays a pixel inside the disc (0: one, unjittered), normal offset base and per metre of depth.
     sun.params.set(1000.f, tier.sun_jitter ? float(tier.sun_rays) : 0.f, 0.01f, 0.0015f);
     sun.view.sun.w = tier.sun_jitter ? tier.sun_disc : 0.f;
-    gvk::ShaderResourceView* trace_in[3] = {depth, position, normal};
+    gvk::ShaderResourceView* trace_in[4] = {depth, position, normal, da_rt_srv(rt->sun_hist[prev])};
     if (!tier.sun_filter)
     {
         // Low: the hard shadow straight into the mask.
@@ -536,7 +537,7 @@ void da_rt_sun_pass(CBackend& cmd_list)
         rt->sun_frame = u32(-2);
         return;
     }
-    if (!run(g_rt_passes.sun, &sun, sizeof(sun), trace_in, 3, rt->sun_raw->pUAView, true))
+    if (!run(g_rt_passes.sun, &sun, sizeof(sun), trace_in, 4, rt->sun_raw->pUAView, true))
         return;
 
     DaRtTemporalConstants temporal{};
@@ -782,7 +783,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
     c.mask[1] = tier.gi_rays;
     c.mask[2] = rt->gi_width;
     c.mask[3] = rt->gi_height;
-    c.gi.set(rt->gi_half ? 1.f : 0.f, accumulated ? 1.f : 0.f, 0.f, kGiGlow);
+    c.gi.set(1.f, accumulated ? 1.f : 0.f, 0.f, kGiGlow);
     c.gi2.set(tier.gi_foliage ? kGiCanopy : 1.f, kGiCanopyReach, 0.f, 0.f);
     da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
     // The world cache of the traced light (dxr.md 3.15): cleared when made and for every new scene, else written by
@@ -808,7 +809,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
 
     DaRtGiTemporalConstants tc{};
     tc.view = da_rt_view(history ? kViewHistoryValid : 0u);
-    tc.temporal.set(float(rt->gi_width), float(rt->gi_height), rt->gi_half ? 1.f : 0.f, tier.gi_frames);
+    tc.temporal.set(float(rt->gi_width), float(rt->gi_height), 1.f, tier.gi_frames);
     // w: the filtered light of the pixels goes to the world cache of the traced light.
     tc.temporal2.set(kGiAlpha, kGiClip, kGiOwn, cache && !cache_clear ? 1.f : 0.f);
     gvk::ShaderResourceView* temporal_in[8] = {da_rt_srv(rt->gi_raw), da_rt_srv(rt->gi_z), da_rt_srv(rt->gi_hist[prev]),

@@ -4,8 +4,7 @@
 #   tools\qa\vulkan\Measure-PlayerView.ps1                          # -r4 against -r6, three runs each
 #   tools\qa\vulkan\Measure-PlayerView.ps1 -Api '-r6' -Runs 1 -Tag anatomy
 #
-# The stand's probe rebuilds user.ltx from its pristine copy: the player's file stands in for that copy
-# while the runs last and the copy comes back afterwards. The renderers alternate so a card that warms up
+# The stand's probe starts every run from the player's user.ltx. The renderers alternate so a card that warms up
 # does not favour one of them. Runs land beside the stand's other runs as <Tag>-<api>-<n>.
 [CmdletBinding()]
 param(
@@ -24,61 +23,51 @@ param(
     [string]$Extra = '',
     # Lua assignments for the scenario beside its timings (qa_render_cmds = {...}: console commands once the level stands).
     [string]$Set = '',
-    [string]$PlayerSettings = 'D:\Games\Dead Air\appdata\user.ltx',
     [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
     [string]$Out = 'D:\Games\Dead Air\_work\dx12-features-20260928\qa'
 )
 
 $ErrorActionPreference = 'Stop'
 $stand = Join-Path $PSScriptRoot '..\dx12\Invoke-Dx12Stand.ps1'
-$pristine = Join-Path $Rig 'appdata\user.ltx.content-probe-backup'
-$kept = Join-Path ([IO.Path]::GetTempPath()) ("probe-backup-{0}.ltx" -f [guid]::NewGuid().ToString('N'))
 $commands = 'rs_always_active on;r__framegen st_fg_off;rs_v_sync off;r__gpu_log 200'
 if ($Pre) { $commands = "$commands;$Pre" }
 $globals = "qa_fps_ms = $FpsMs; qa_settle_ms = $SettleMs"
 if ($Set) { $globals = "$globals; $Set" }
 
-Copy-Item -LiteralPath $pristine -Destination $kept -Force
 $rows = @()
-try {
-    Copy-Item -LiteralPath $PlayerSettings -Destination $pristine -Force
-    for ($n = 1; $n -le $Runs; $n++) {
-        foreach ($a in $Api) {
-            $name = "$Tag$a-$n"
-            $csv = Join-Path ([IO.Path]::GetTempPath()) "$name.csv"
-            # The sampler's own file output is buffered and lost when it is stopped; its standard output is not.
-            $smi = Start-Process -FilePath nvidia-smi -PassThru -WindowStyle Hidden -RedirectStandardOutput $csv -ArgumentList `
-                '--query-gpu=power.draw,utilization.gpu,temperature.gpu,enforced.power.limit', '--format=csv,noheader,nounits', '-lms', '500'
-            try {
-                $with = @{
-                    Name = $name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "$a -always_active $Extra".Trim()
-                    Globals = $globals; PreCommands = $commands; Out = $Out; Rig = $Rig
-                }
-                if ($Bin) { $with.Bin = $Bin }
-                $lines = & $stand @with 2>&1 | ForEach-Object { "$_" }
-            } finally {
-                Stop-Process -Id $smi.Id -ErrorAction SilentlyContinue
+for ($n = 1; $n -le $Runs; $n++) {
+    foreach ($a in $Api) {
+        $name = "$Tag$a-$n"
+        $csv = Join-Path ([IO.Path]::GetTempPath()) "$name.csv"
+        # The sampler's own file output is buffered and lost when it is stopped; its standard output is not.
+        $smi = Start-Process -FilePath nvidia-smi -PassThru -WindowStyle Hidden -RedirectStandardOutput $csv -ArgumentList `
+            '--query-gpu=power.draw,utilization.gpu,temperature.gpu,enforced.power.limit', '--format=csv,noheader,nounits', '-lms', '500'
+        try {
+            $with = @{
+                Name = $name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "$a -always_active $Extra".Trim()
+                Globals = $globals; PreCommands = $commands; Out = $Out; Rig = $Rig
             }
-            $fps = ($lines | Select-String '\[qa\] FPS ([\d.]+)' | Select-Object -Last 1)
-            $busy = @(Get-Content $csv -ErrorAction SilentlyContinue | ForEach-Object { , ($_ -split ',\s*') } |
-                Where-Object { [double]$_[1] -ge 50 } | Select-Object -Last 30)
-            Remove-Item $csv -Force -ErrorAction SilentlyContinue
-            $rows += [pscustomobject]@{
-                Run   = $name
-                Api   = $a
-                Fps   = if ($fps) { [double]$fps.Matches[0].Groups[1].Value } else { $null }
-                Watts = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[0] } | Measure-Object -Average).Average, 1) } else { $null }
-                Limit = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[3] } | Measure-Object -Average).Average) } else { $null }
-                Busy  = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[1] } | Measure-Object -Average).Average) } else { $null }
-                Temp  = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[2] } | Measure-Object -Average).Average) } else { $null }
-                Fatal = [bool]($lines | Select-String 'FATAL')
-            }
-            $rows[-1] | Format-Table -AutoSize -HideTableHeaders | Out-String -Width 160 | ForEach-Object Trim
+            if ($Bin) { $with.Bin = $Bin }
+            $lines = & $stand @with 2>&1 | ForEach-Object { "$_" }
+        } finally {
+            Stop-Process -Id $smi.Id -ErrorAction SilentlyContinue
         }
+        $fps = ($lines | Select-String '\[qa\] FPS ([\d.]+)' | Select-Object -Last 1)
+        $busy = @(Get-Content $csv -ErrorAction SilentlyContinue | ForEach-Object { , ($_ -split ',\s*') } |
+            Where-Object { [double]$_[1] -ge 50 } | Select-Object -Last 30)
+        Remove-Item $csv -Force -ErrorAction SilentlyContinue
+        $rows += [pscustomobject]@{
+            Run   = $name
+            Api   = $a
+            Fps   = if ($fps) { [double]$fps.Matches[0].Groups[1].Value } else { $null }
+            Watts = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[0] } | Measure-Object -Average).Average, 1) } else { $null }
+            Limit = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[3] } | Measure-Object -Average).Average) } else { $null }
+            Busy  = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[1] } | Measure-Object -Average).Average) } else { $null }
+            Temp  = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[2] } | Measure-Object -Average).Average) } else { $null }
+            Fatal = [bool]($lines | Select-String 'FATAL')
+        }
+        $rows[-1] | Format-Table -AutoSize -HideTableHeaders | Out-String -Width 160 | ForEach-Object Trim
     }
-} finally {
-    Copy-Item -LiteralPath $kept -Destination $pristine -Force
-    Remove-Item -LiteralPath $kept -Force
 }
 
 function Get-Median([double[]]$v) {

@@ -195,10 +195,14 @@ list is one instanced draw of the wood and one of the foliage. The draw's items 
 the wood's morph, 8 bits; the foliage's `z`, 12 bits; the fade into the billboard, 12 bits).
 
 **Passes.** The view draws its level, morphing. Every other pass is unmorphed and draws the first part of the next
-level's foliage after its own (`Mesh::pass_level`: a shadow needs no leaf of its own size): sun cascade c takes the
-view's level there plus 1 + c (at most the last), the farthest cascade the last, and a tree that is its billboard in
-the view keeps casting from its last level; the shadowed local lights one level coarser than the view's; the rain map
-the last level's foliage alone, for a leafy tree.
+level's foliage after its own (`Mesh::pass_level`: a shadow needs no leaf of its own size). A shadow map draws every
+tree from one level, the map's own and never the distance's (`mesh_caster_level`): sun cascade c level 1 + c, the
+farthest cascade the last, a shadowed local light level 1 - a caster that changed its level as the eye walked flashed
+its whole shadow. The rain map draws the last level's foliage alone, for a leafy tree.
+
+The lists are made and uploaded in `da_veg_frame_prepare`, before `r_sun.run()` starts the cascades' task on a worker:
+the task draws the same lists, and while they were made after it had started it could draw the frame before's lists, or
+half of them, with this frame's records - the shadow of every tree gone, or a wrong mass in its place, for a frame.
 
 ### Occlusion
 
@@ -369,19 +373,19 @@ billboards baked (reason): ...`, `* [lods] level_lods: ...`, `* [lods] level_lod
 
 ## Cost
 
-The QA rig at 1920x1080, Vulkan, preset Extreme, a village on Cordon with 1104 trees, every one an oak; the GPU
-buckets of `r__gpu_log`, the trees' with `r__trees_cut 0`:
+The QA rig on the player's settings (2560x1440, Vulkan, preset Extreme, ray tracing at Ultra, FXAA; an RTX 3070
+Laptop), a village on Cordon with 1104 trees, every one an oak; the GPU buckets of `r__gpu_log`:
 
-| view | frame, ms | trees G-buffer, ms | of it vertices, ms | tree sun shadows, ms | trees CPU, ms |
-| --- | --- | --- | --- | --- | --- |
-| street, oaks 17-60 m ahead | 12.9-13.5 | 1.35 | 0.68 | 0.59 | 0.27 |
-| the same view with the stock trees drawn (`r__trees 0`) | 13.35 | - | - | - | - |
-| yard | 12.7 | 0.90 | | | 0.36 |
-| under a tree | 11.7 | 1.44 | | | 0.28 |
-| low in the grass among trees | 13.4 | 1.84 | | | 0.28 |
+| view | frame, ms | trees G-buffer, ms | tree sun shadows, ms | trees CPU, ms |
+| --- | --- | --- | --- | --- |
+| street, oaks 17-60 m ahead | 26.2 | 2.04 | 0.47 | 0.35 |
+| the same view with the stock trees drawn (`r__trees 0`) | 25.5 | - | - | - |
+| the street from its end | 25.9 | 1.72 | | 0.33 |
+| 60 m on | 23.6 | 1.99 | | 0.27 |
+| 150 m on, among the trees of the field | 25.3 | 2.56 | | 0.23 |
 
-At the street view 81 trees stand in the view with about 0.5 million triangles: level 0 2 trees and 116 819
-triangles, level 1 7 and 168 679, level 2 20 and 140 412, level 3 45 and 72 054, level 4 7 and 1 322. The trees'
+At the street view 132 trees stand in the view with about 0.88 million triangles: level 0 4 trees and 310 352
+triangles, level 1 10 and 232 615, level 2 30 and 211 521, level 3 70 and 122 490, level 4 18 and 3 486. The trees'
 G-buffer cost is vertex bound: a culled leaf vertex costs about a quarter of a kept one, which is why a level is drawn
 in parts and a far part's leaves are triangles. The five oak models are five meshes, the oak's variants wearing the
 oak's: about 47 MB of GPU buffers (vertices 37 MB, leaf records 4 MB, indices 6 MB), and 98 MB on disk.
@@ -397,13 +401,13 @@ has no nearer tree to ease on). How a model is made:
 `tools/trees/speedtree/README.md`.
 
 On the QA rig a species is checked in one command and one run of the game of about two minutes,
-`tools\qa\Run-TreeModelQa.ps1 -Species <id> [-Baseline <overlay>]`, at the rig's preset (Extreme): the species pinned
+`tools\qa\Run-TreeModelQa.ps1 -Species <id> [-Baseline <overlay>]`, on the player's settings: the species pinned
 (`r__trees_species_pin`), the scenario `tools/qa/water/tree_look.lua` on the save `trees` through `Run-WaterQa.ps1` -
 shots 25 m forward with and without the trees' shadows (`r__dbg_trees 512`) and with the stock trees (`r__trees 0`),
 then 60 and 150 m, and the last with the season pinned to day 285 -, and a second run at a baseline overlay when one
 is given. `tools/qa/trees/tree_model_report.py` tables each shot's `r__gpu_log` buckets and
 the trees and triangles per level, and with `--budget` ends with 1 when a working-tree shot without `r__dbg_trees`
-passes its limits (`BUDGET`: frame 14.0 ms, `trees` 2.3 ms, the trees' shadows 0.75 ms, `trees_cpu` 0.5 ms - the
+passes its limits (`BUDGET`: frame 29.0 ms, `trees` 2.9 ms, the trees' shadows 0.6 ms, `trees_cpu` 0.5 ms - the
 oak's own numbers with a margin; a run's first shot, taken while the level warms up, is not judged); `--sheet`
 lays the runs' shots side by side.
 

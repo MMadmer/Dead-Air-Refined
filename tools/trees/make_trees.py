@@ -545,10 +545,12 @@ PHENO = {
     # [L19 2 Oct: almost fully red-yellow]
     'pop_tre': dict(bud_burst=113, leaf_unfold=120, leaf_full=142, flower_start=85, flower_end=105, fruit_ripe=140,
                     autumn_start=262, autumn_peak=281, leaf_fall_start=280, leaf_fall_end=303),
-    # leaf-out early-mid May [L19 2 May], catkins ~10 May (iNat); acorns ripe in September; colour late October; all
-    # down by mid November [L19 14 Nov]
+    # leaf-out early-mid May [L19 2 May], catkins ~10 May (iNat); acorns ripe in September; the first colour in the last
+    # third of September, about half of the leaves turned by mid October and hardly any fallen (the photographs of
+    # October: green 55 %, yellow 25 %, orange 21 %; iNat: nine of ten oaks noted as green are before 11 Oct, the median
+    # coloured one is 25 Oct), the rest by early November; all down by mid November [L19 14 Nov].
     'que_rob': dict(bud_burst=120, leaf_unfold=127, leaf_full=150, flower_start=126, flower_end=140, fruit_ripe=262,
-                    autumn_start=285, autumn_peak=300, leaf_fall_start=300, leaf_fall_end=320),
+                    autumn_start=268, autumn_peak=300, leaf_fall_start=300, leaf_fall_end=320),
     'car_bet': dict(bud_burst=112, leaf_unfold=118, leaf_full=140, flower_start=110, flower_end=124, fruit_ripe=275,
                     autumn_start=280, autumn_peak=297, leaf_fall_start=298, leaf_fall_end=318),
     # flowers before the leaves mid-late April (iNat 19 Apr); peak yellow-orange mid-late October
@@ -895,6 +897,12 @@ def colour_keys(sid):
         b_hex = scale_lum(mix(b_hex, late, green * 0.6), photo_y(b_hex), photo_y(b_hex))
     keys['c_autumn_a'] = [(ph['autumn_peak'], a_hex)]
     keys['c_autumn_b'] = [(ph['autumn_peak'], b_hex)]
+    if SP[sid].get('base', sid) == 'que_rob':
+        # The oak's leaves turn yellow and rusty in October and brown on the tree by November.
+        first = PHOTOS[src_of(sid)]['months']['oct']['autumn']['kinds']
+        for key, kind in (('c_autumn_a', 'yellow'), ('c_autumn_b', 'orange')):
+            keys[key] = [(ph['autumn_start'], scaled(first[kind]['hex'], 'autumn')), (ph['autumn_peak'] - 1,
+                          scaled(first[kind]['hex'], 'autumn')), (ph['leaf_fall_end'] - 12, keys[key][0][1])]
     keys['b_share'] = round(min(max(b_share, 0.05), 0.6), 3)
     gold = PACK_AUTUMN.get(SP[sid].get('base', sid))
     if gold:

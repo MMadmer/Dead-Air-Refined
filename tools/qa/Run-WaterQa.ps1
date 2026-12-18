@@ -6,6 +6,7 @@
 # Scenarios live in tools\qa\water\<name>.lua and are copied to the rig as qa_water.script. They
 # talk to the engine through the qa_water_* console commands and end by printing the marker the
 # probe waits for, so a run costs as long as the scenario takes and not a fixed ceiling.
+# A scenario that does not load or stops on an error ends the run at once.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Name,
@@ -56,7 +57,7 @@ if (-not $KeepShaderCache) {
 }
 
 & (Join-Path $PSScriptRoot "Run-ContentProbe.ps1") -Rig $Rig -Label $Name -RunSeconds $Seconds `
-    -TimeoutSeconds ($Seconds + 140) -WaitFor "DA_WATER_PROBE_DONE" -ExtraArgs $ExtraArgs `
+    -TimeoutSeconds ($Seconds + 140) -WaitFor 'DA_WATER_PROBE_DONE|qa_water\.script:\d+:' -ExtraArgs $ExtraArgs `
     -Commands ($PreCommands + @("start server($Save/single/alife/load) client(localhost)")) | Out-Null
 
 $dest = Join-Path $Out $Name

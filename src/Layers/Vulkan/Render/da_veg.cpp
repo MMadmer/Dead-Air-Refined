@@ -2630,6 +2630,9 @@ void da_veg_frame_prepare(CBackend& cmd)
     }
     cut_prepare(ctx);
     bend_reserve();
+    for (u32 pi = 0; pi < kPops; ++pi)
+        if (Population* P = pop(pi); pop_on(P))
+            P->frame_upload(cmd);
     g.bend_ready = true;
 }
 
@@ -2637,9 +2640,6 @@ void da_veg_bend(CBackend& cmd)
 {
     if (!da_veg_active() || g.latch.frame != Device.dwFrame)
         return;
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); pop_on(P))
-            P->pre_render(cmd);
     if (!g.bend_ready)
         return;
     g.bend_ready = false;

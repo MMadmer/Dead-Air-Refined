@@ -496,9 +496,9 @@ public:
     virtual bool skip_draw(u32 d, u32 pass) const = 0;
     // The G-buffer after its draws (the trees' far billboards).
     virtual void render_extra(CBackend& /*cmd*/) {}
-    // CRender::Render before the bends and the G-buffer, on the immediate context with no target bound yet (the trees'
-    // billboard atlas filled).
-    virtual void pre_render(CBackend& /*cmd*/) {}
+    // da_veg_frame_prepare, immediate context: the frame's own lists made and uploaded, complete before the sun
+    // cascades' task may draw them.
+    virtual void frame_upload(CBackend& /*cmd*/) {}
     // A population's own meshes (the trees' SpeedTree models, da_trees.cpp): whether pass p (0 the view, 1.. a sun
     // cascade, kRainPass the rain map) draws any this frame, and their draws in it (sun: the side the pass lights from,
     // texel: its texel in metres).

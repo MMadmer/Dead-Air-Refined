@@ -322,7 +322,8 @@ their branches spread (the near core widens into it while the branches fade, so 
 The forbs' inflorescences: a flat corymb (10: yarrow, tansy, St John's wort) and a compound umbel (13: cow
 parsley) are a level disc of florets on thin rays (the disc's diameter runs across the view, its chord level,
 its florets' depth upright and never under the pixel floor, so a disc seen edge-on stays a line; an umbel's
-a little domed, its florets gathered in umbellets a fifth of its width across); the disc opens from a knot
+a little domed, its florets gathered in umbellets a fifth of its width across, a corymb's in closer clusters a seventh
+across, each a low dome of its own tone: without them a dry yarrow's head was a flat brown saucer); the disc opens from a knot
 of buds to its full width by anthesis. A golden panicle (11, goldenrod) has arching one-sided branches, a
 panicle of tiny heads (12: mugwort, wormwood, fleabane, lady's bedstraw, nettle) a spindle of short branches,
 a raceme of large flowers (14: fireweed, purple loosestrife, lily of the valley, vetches, evening primrose) is a

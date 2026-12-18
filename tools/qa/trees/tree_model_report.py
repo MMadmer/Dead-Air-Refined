@@ -10,9 +10,10 @@ import os
 import re
 import sys
 
-# The accepted numbers (docs/dead-air/TREES.md, "Checking a model"), in milliseconds: the oak's measured ones with a
-# margin, so a species that costs more than the oak fails.
-BUDGET = (('frame', 14.0), ('trees', 2.3), ('shadow', 0.75), ('trees_cpu', 0.5))
+# The accepted numbers (docs/dead-air/TREES.md, "Checking a model"), in milliseconds, on the player's settings
+# (Run-ContentProbe.ps1 -Settings): the oak's measured ones with a margin, so a species that costs more than the oak
+# fails.
+BUDGET = (('frame', 29.0), ('trees', 2.9), ('shadow', 0.6), ('trees_cpu', 0.5))
 
 SHOT = re.compile(r'\[qa\] tree shot (\d+) (.*)')
 LEVEL = re.compile(r'\bL(\d+) (\d+) trees (\d+) triangles')

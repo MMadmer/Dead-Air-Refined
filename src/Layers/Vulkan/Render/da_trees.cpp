@@ -1944,7 +1944,7 @@ public:
 
     // The meshes' frame on the immediate context before the G-buffer (the billboards' cells are the bake's:
     // da_trees_bake.cpp).
-    void pre_render(CBackend& cmd) override { mesh_upload(cmd); }
+    void frame_upload(CBackend& cmd) override { mesh_upload(cmd); }
 
     // The far billboards in the G-buffer: each tree's two stock facets nearest the view, blended as the stock billboards
     // are (r__dsgraph_render_lods.cpp) - shifted half a radius toward the eye, the billboard's alpha its band's and the
@@ -2577,11 +2577,12 @@ public:
         }
         return k;
     }
-    // The shadowed local lights' level: one coarser than the view's there, unmorphed.
-    u32 mesh_shadow_level(const Instance& I, float d) const
+    // The level a tree casts its shadow from, `coarser` than its finest (r__trees_st_lod: than the pinned one): the
+    // map's own, never the distance's - a caster that changed its level as the eye walked flashed its whole shadow.
+    u32 mesh_caster_level(const Instance& I, u32 coarser) const
     {
-        float morph, z;
-        return std::min(mesh_level(I, d, morph, z) + 1, meshes[tmpl_mesh[I.tmpl]].levels - 1);
+        const u32 last = meshes[tmpl_mesh[I.tmpl]].levels - 1;
+        return std::min(u32(std::max(ps_r__trees_st_lod, 0)) + coarser, last);
     }
     // The word of a tree's item in a pass that is not the view's, on a level: unmorphed, whole, its foliage as the next
     // level begins (Mesh::pass_level).
@@ -2589,17 +2590,6 @@ public:
     {
         const Mesh& M = meshes[tmpl_mesh[I.tmpl]];
         return item_word(0.f, Mesh::level_z(M.pass_level(level)), 1.f);
-    }
-    // Sun cascade c's level: c + 1 coarser than the view's there, unmorphed; the farthest cascade's the last, and the last
-    // for a tree that stands as its billboard in the view (it keeps casting).
-    u32 mesh_cascade_level(u32 i, u32 c, float d) const
-    {
-        const Instance& I = instances[i];
-        const u32 last = meshes[tmpl_mesh[I.tmpl]].levels - 1;
-        if (c + 1 >= cols.cascades || (d >= R && has_bb(i)))
-            return last;
-        float morph, z;
-        return std::min(mesh_level(I, d, morph, z) + 1 + c, last);
     }
     u32 mesh_list(u32 slot, const Instance& I, u32 level, u32 flags) const
     {
@@ -2881,11 +2871,11 @@ public:
         mesh_push(0, i, level, item_word(morph, z, fR), (fR < 1.f ? kListFade : 0u) | Mesh::part_of(level, z) * kListPart);
     }
 
-    // One tree in sun cascade c: its cascade's level.
+    // One tree in sun cascade c: its cascade's level, c + 1 coarser than its finest, the farthest cascade's the last.
     void cascade(u32 c, u32 i, float) override
     {
         const Instance& I = instances[i];
-        const u32 level = mesh_cascade_level(i, c, std::max(I.bound.P.distance_to(latch().cam) - 0.5f * I.bound.R, 0.f));
+        const u32 level = c + 1 >= cols.cascades ? meshes[tmpl_mesh[I.tmpl]].levels - 1 : mesh_caster_level(I, 1 + c);
         mesh_push(1 + c, i, level, pass_word(I, level), 0u);
     }
 
@@ -2900,13 +2890,13 @@ public:
         mesh_push(kRainPass, i, last, pass_word(I, last), 0u);
     }
 
-    // A shadowed local light: one level coarser than the view's there.
+    // A shadowed local light: one level coarser than the tree's finest.
     void light(u32 i, float) override
     {
         const Instance& I = instances[i];
         if (mesh_lights.empty() || mesh_lights_frame != Device.dwFrame)
             return;
-        const u32 level = mesh_shadow_level(I, std::max(I.bound.P.distance_to(latch().cam) - 0.5f * I.bound.R, 0.f));
+        const u32 level = mesh_caster_level(I, 1);
         if (const u32 rec = frame_record(*this, i); rec != ~0u)
             light_items.push_back({mesh_list(u32(mesh_lights.size() - 1), I, level, 0u), rec, pass_word(I, level)});
     }

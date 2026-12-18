@@ -438,12 +438,17 @@ batch at build and again whenever the layer's texture-write generation changed.
   `N_geo*(0.01 + 0.0015 z) + L*(0.0005 z)`, TMin 0.02, TMax 1000; direction = sun direction
   jittered inside the sun cone (angular radius 0.5 deg, R2 sequence x interleaved gradient noise per
   frame); `RayQuery<ACCEPT_FIRST_HIT_AND_END_SEARCH>`, mask 0x03, alpha-test loop for non-opaque
-  candidates. Sky pixels (depth 1) skip. Output `rt_rt_sun_raw` R16G16F (visibility, hit distance).
+  candidates. Sky pixels (depth 1) skip, and so does a surface turned from the sun that is neither foliage nor snow:
+  it takes none of the sun's light and is written as unseen (-1), which the temporal pass and the filter leave out
+  and the mask reads as shadow - written as shadow, it crept into the lit texels beside it on bumpy ground in motion. Of Ultra's two rays the second goes only where the frame
+  before left the point or a neighbour in a penumbra (`RT_SUN_SETTLED`, Vulkan: the history is gathered at the point's
+  previous place); a point wholly lit or wholly dark takes one. Output `rt_rt_sun_raw` R16G16F (visibility, hit distance).
 - **Denoise**: temporal (`rt_temporal.hlsl`, shared with AO): reproject with `rt_Velocity`,
   bilateral history fetch with previous depth, 3x3 min/max clip, alpha = max(1/(n+1), 0.1), history
-  length in the second channel, reset on `da_history_reset()`; spatial: 2 a-trous 5x5 passes
-  (steps 1, 2), weights on depth plane distance and normal, radius from the penumbra estimate
-  (hit distance x tan(cone) in pixels), early out where the 5x5 is uniform. Output `rt_rt_sun`
+  length in the second channel, reset on `da_history_reset()`; spatial: two a-trous passes of a 3x3 tent
+  (steps 1, 3: the spread of 5x5 B3 passes of steps 1, 2 for a third of their samples), weights on depth plane
+  distance and normal, radius from the penumbra estimate (hit distance x tan(cone) in pixels), early out where the
+  kernel is uniform. Output `rt_rt_sun`
   R8_UNORM. Quality Low: no jitter, no denoise (raw hard shadows, AA/DLSS resolve the edge).
 - **Combine**: `accum_sun_near.ps` (the near AND middle elements, `blender_light_direct.cpp:27-29`,
   `:92-95`, `:192-200`; the `_nomsaa_*minmax` names are its variants): `s = sunmask * shadow(PS)` (vegetation
@@ -531,8 +536,8 @@ place of the probes in the specular term. Here the engine's opaque surfaces refl
 - **Trace** (`rt/rt_gloss.hlsl`, half resolution): one pixel of each 2x2 block per frame, the four in turn;
   pixels with a G-buffer gloss of 0.03 and more (full weight from 0.12; the rain's wetness patch raises the
   gloss of wet surfaces), not foliage, not snow, not the HUD. The mirror direction spread by the roughness
-  (cone tangent 0.35 * (1 - gloss)^2, the temporal pass averages it), 250 m at most, no alpha-tested crowns
-  (the march finds those on screen; with them the pass cost 3.4 ms on a wet road, without 0.7). Then as the
+  (cone tangent 0.35 * (1 - gloss)^2, the temporal pass averages it), 250 m at most, no alpha-tested crowns below
+  Ultra (the march finds those on screen; with them the pass cost 3.4 ms on a wet road, without 0.7). Then as the
   water's rays (`rt/rt_reflect.hlsli`, shared): a screen-space march short of the traced hit, the hit from the
   screen where the frame shows it, else shaded off screen with the sun ray of High - but linear: the frame's
   colour is the previous frame's linear `combine_1` output (its third target, `$user$rt_gloss_scene`, bound
@@ -574,8 +579,8 @@ still cast through the cascades. Now the moving objects are in every effect, the
 The combine's ambient was the baked hemisphere times the sky's cube (`hmodel.h`): rooms with windows lit as
 evenly as the open field, no bounce from a sunlit wall, no colour from a lamp. With GI on:
 - **Trace** (`rt/rt_gi.hlsl`): cosine rays around the G-buffer normal (`gi_rays`), `gi_tmax` metres, mask 0x7B
-  (the world without the crowns' cards and the player's shadow model). Half resolution traces one pixel of each 2x2
-  block a frame (the gloss pass's pattern), Ultra every pixel.
+  (the world without the crowns' cards and the player's shadow model). One pixel of each 2x2 block is
+  traced a frame (the gloss pass's pattern), on Ultra by two rays.
   - Miss: the open sky's light for the receiver's normal (`rt_sky_diffuse(n)`, exactly the stock `env_d`: the
     cube is the sky already summed over a hemisphere, and sampled along every ray it was summed twice and dimmed
     the open field), times the canopy test: one opaque any-hit query against the crowns (mask `FOLIAGE`, 40 m)
@@ -593,8 +598,9 @@ evenly as the open field, no bounce from a sunlit wall, no colour from a lamp. W
 - **Temporal** (`rt/rt_gi_temporal.hlsl`): rebuilds full resolution from the 2x2 pattern, reprojects the history
   with the velocity, clips it against the 3x3 neighbourhood (2.5 sigmas), `gi_frames` frames of history, a pixel
   next to its own fresh sample takes 0.35 of it.
-- **Filter** (`rt/rt_gi_filter.hlsl`): `gi_filter` a-trous passes (steps 1, 2, 4), weighted by the depth plane,
-  the normal and the luminance.
+- **Filter** (`rt/rt_gi_filter.hlsl`): `gi_filter` a-trous passes of a 3x3 tent (steps 1, 3, 6: the spread of 5x5 B3
+  passes of steps 1, 2, 4 for 27 samples a pixel in place of 75), weighted by the depth plane, the normal and the
+  luminance.
 - **Consumer** (`combine_1.ps`, `hmodel_gi_diffuse`): the traced radiance replaces `env_d x hemi` as the diffuse
   ambient (foliage keeps its baked hemisphere as its occlusion: the blades are not in the scene); the sky share
   replaces the baked hemisphere in the sky's specular (`spec_w = spec_e x sky_seen`) and in the glossy pass's
@@ -633,12 +639,12 @@ The nearest shadowed lamps take their shadow from rays instead of the atlas (`da
 ### 3.14 Quality tiers (`kTiers`, `da_rt_passes.cpp`; latched per frame)
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
-| Sun: jitter, denoise, rays a pixel | no, no, 1 hard | yes, yes, 1 | yes, yes, 1 | yes, yes, 2 |
+| Sun: jitter, denoise, rays a pixel | no, no, 1 hard | yes, yes, 1 | yes, yes, 1 | yes, yes, 2 in a penumbra |
 | AO: resolution, reach, history | half, 1 m, 16 | half, 1.5 m, 32 | full, 2 m, 32 | full, 2.5 m, 48 |
 | Reflections: reach, crowns, sun rays | 250 m, no, no | 400 m, yes, yes | 1000 m, yes, yes | 1500 m, yes, yes |
-| Glossy surfaces | off | half resolution | half resolution | full resolution, the crowns too |
+| Glossy surfaces | off | half resolution | half resolution | half resolution, the crowns too |
 | Moving objects: rigid / characters | 40 m / 20 m, 6 | 60 m / 30 m, 12 | 80 m / 40 m, 16 | 120 m / 60 m, 24 |
-| GI: resolution, reach, history, filter, canopy | half, 25 m, 24, 2, no | half, 35 m, 32, 2, yes | half, 50 m, 32, 3, yes | full, 60 m, 48, 3, yes |
+| GI: resolution, rays, reach, history, filter, canopy | half, 1, 25 m, 24, 2, no | half, 1, 35 m, 32, 2, yes | half, 1, 50 m, 32, 3, yes | half, 2, 60 m, 48, 3, yes |
 | Lamps traced, rays | 0 | 8, 1 | 16, 1 | 32, 2 |
 | World cache of the traced light (3.15) | no | yes | yes | yes |
 
@@ -709,6 +715,12 @@ that the bake never resolved. Now:
 - Cost (RTX 3070 Laptop, the stand at 1920x1080, a house at night with the torch; frame / RT passes, ms): off 8.7; Low
   12.4 (sun 0.9, AO 0.7, GI 2.6); Medium 14.2 (sun 1.6, AO 0.7, glossy 0.2, GI 2.8, lamps 0.8); High 15.8 (AO 1.7, GI 3.5,
   lamps 0.7); Ultra 20.4 (sun 2.4, AO 1.6, glossy 1.5, GI 5.1, lamps 0.6). Vulkan within 10 % of DirectX 12.
+- The rays' cost cut (18.12.2026, Vulkan; a player's save at a campfire in the Cordon village, the player's own settings:
+  2560x1440, Extreme, Ultra, FXAA; GPU ms before / after): the frame 37.9 / 28.7; GI 9.8 / 4.6 (its trace 4.7 / 2.3 by
+  half resolution and two rays, its filter 3.6 / 1.6 by the 3x3 kernels), the sun 4.7 / 2.5 (the rays skipped and
+  the lone ray of a settled point, 3.3 / 1.8; the filter), glossy 2.8 / 1.3 (half resolution), AO 2.3 unchanged. The two
+  pictures side by side show no difference. The filters and the skipped rays are the shared shaders' and serve the
+  frozen DirectX 12 renderer too; its Ultra keeps its full-resolution traces.
 
 ## 4. Integration points (edits in existing files)
 

@@ -4,7 +4,8 @@
 // to the current 3x3 neighbourhood and blended with alpha = max( 1 / n, min_alpha ).
 //
 // History texel: x value, y frames accumulated, z view z it was written for, w the auxiliary
-// channel (the shadow's hit distance; unused by the occlusion).
+// channel (the shadow's hit distance; unused by the occlusion). A value below 0 was not traced (the shadow of a surface
+// turned from the sun): it is kept as such and enters no other texel's history or neighbourhood.
 
 #include "rt_common.hlsli"
 
@@ -46,6 +47,12 @@ void main( uint3 id : SV_DispatchThreadID )
 	const bool moving = aux_raw < 0.0f;
 	const float aux = abs( aux_raw );
 
+	[branch] if ( cur.x < 0.0f )
+	{
+		tmp_out[ id.xy ] = float4( -1.0f, 0.0f, z, 0.0f );
+		return;
+	}
+
 	// The neighbourhood of this frame's raw signal.
 	float lo = cur.x, hi = cur.x;
 	[unroll] for ( int y = -1; y <= 1; ++y )
@@ -54,7 +61,7 @@ void main( uint3 id : SV_DispatchThreadID )
 		{
 			const int2 p = clamp( int2( id.xy ) + int2( x, y ), int2( 0, 0 ), int2( trace_size ) - 1 );
 			const float v = tmp_raw.Load( int3( p, 0 ) ).x;
-			lo = min( lo, v );
+			lo = min( lo, v < 0.0f ? lo : v );
 			hi = max( hi, v );
 		}
 	}
@@ -90,7 +97,7 @@ void main( uint3 id : SV_DispatchThreadID )
 			const float4 h = tmp_history.Load( int3( p, 0 ) );
 			const float wb = ( o.x ? f.x : 1.0f - f.x ) * ( o.y ? f.y : 1.0f - f.y );
 			const float wz = abs( h.z - expected_z ) < 0.05f + 0.03f * expected_z ? 1.0f : 0.0f;
-			const float w = wb * wz;
+			const float w = h.x < 0.0f ? 0.0f : wb * wz;
 			sum += h * w;
 			weight += w;
 		}

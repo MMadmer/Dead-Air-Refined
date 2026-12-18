@@ -156,6 +156,9 @@ struct render_sun : public i_render_phase
 
     u32 contexts_ids[R__NUM_SUN_CASCADES];
 
+    // The world point each cascade's texel grid is aligned to: carried beside the camera by whole steps of the grid.
+    Fvector m_snap_anchor[R__NUM_SUN_CASCADES]{};
+
     // Experimental middle/far shadow-map reuse (r__sun_cache_ms, default off). A cached map
     // is only ever sampled with the matrix it was rendered with, so the pair is stored
     // together. Lifecycle events need no explicit hooks: any pause longer than the TTL

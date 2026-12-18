@@ -56,10 +56,8 @@ struct DaRtTier
     // dxr.md 3.10-3.12
     u32 sun_rays; // shadow rays a pixel toward the sun's disc
     float sun_disc; // tangent of the sun disc's radius (the penumbra per metre of occluder distance)
-    bool gloss_full; // every pixel of the glossy reflections traced every frame (else one of each 2x2)
     bool gloss_foliage; // the glossy rays see the crowns
-    bool gi_half; // global illumination traced at half resolution
-    u32 gi_rays; // its rays a traced pixel
+    u32 gi_rays; // the global illumination's rays a traced pixel (one of each 2x2 a frame)
     float gi_tmax; // their reach, metres
     float gi_frames; // its temporal cap
     u32 gi_filter; // a-trous passes over it
@@ -140,7 +138,6 @@ struct DaRtTargets
     // Global illumination (dxr.md 3.11): the trace (radiance, sky share) and its view z at the trace size, the
     // history pairs (colour; frames and view z), the filter's spare, the result combine_1 reads.
     ref_rt gi_raw, gi_z, gi_hist[2], gi_aux[2], gi_tmp, gi;
-    bool gi_half{};
     u32 gi_width{}, gi_height{};
     u32 gi_current{}, gi_frame{u32(-2)}, gi_ran{u32(-2)};
     ref_texture t_clouds;

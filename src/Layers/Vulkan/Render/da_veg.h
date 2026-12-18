@@ -31,11 +31,11 @@ void da_veg_apply_switch();
 // frame's instances in the view, the sun cascades and the rain map are picked on a worker while the main view culls.
 void da_veg_frame_begin();
 // CRender::Calculate, main thread, immediate context, before r_sun.run() (its task draws the cascades on a worker at
-// once): the pick joined (made here if begin did not), the season tables, the records and chunks uploaded.
+// once): the pick joined (made here if begin did not), the season tables, the records, the chunks and the trees' lists
+// uploaded.
 void da_veg_frame_prepare(CBackend& cmd);
-// CRender::Render, immediate context, before the shadow maps' lists run and before the G-buffer: the populations' work
-// before the frame's draws (the trees' billboard atlas filled), then the frame's bends (r3\da_shrub_bend.cs) into the
-// buffer da_veg_frame_prepare sized.
+// CRender::Render, immediate context, before the shadow maps' lists run and before the G-buffer: the frame's bends
+// (r3\da_shrub_bend.cs) into the buffer da_veg_frame_prepare sized. Nothing the draws' recording reads is made here.
 void da_veg_bend(CBackend& cmd);
 // The G-buffer, after the blade grass (r2_R_render.cpp): the shrubs, the trees, the trees' far billboards.
 void da_veg_render_gbuffer(CBackend& cmd);

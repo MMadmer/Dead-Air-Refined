@@ -245,20 +245,16 @@ void render_sun::calculate()
         cull_xform[cascade_ind].mul(mdir_Project, mdir_View);
         cull_xform_inv.invert(cull_xform[cascade_ind]);
 
+        // The texel grid is aligned in steps of four texels.
+        constexpr float align_granularity = 4.f;
+
         // Create frustum for query
         cull_frustum[cascade_ind]._clear();
         for (auto& cull_plane : cull_planes)
             cull_frustum[cascade_ind]._add(cull_plane);
 
         {
-            Fvector cam_proj = Device.vCameraPosition;
-            const float align_aim_step_coef = 4.f;
-            cam_proj.set(floorf(cam_proj.x / align_aim_step_coef) + align_aim_step_coef / 2,
-                         floorf(cam_proj.y / align_aim_step_coef) + align_aim_step_coef / 2,
-                         floorf(cam_proj.z / align_aim_step_coef) + align_aim_step_coef / 2);
-            cam_proj.mul(align_aim_step_coef);
-            Fvector cam_pixel = wform(cull_xform[cascade_ind], cam_proj);
-            cam_pixel = wform(m_viewport, cam_pixel);
+            Fvector cam_pixel = wform(m_viewport, wform(cull_xform[cascade_ind], m_snap_anchor[cascade_ind]));
             Fvector shift_proj = lightXZshift;
             cull_xform[cascade_ind].transform_dir(shift_proj);
             m_viewport.transform_dir(shift_proj);
@@ -268,7 +264,6 @@ void render_sun::calculate()
             // with the cascade rebuilt every frame the whole shadow map oscillated by 4 texels
             // at frame rate - visible as sun shadows shimmering while standing still. A shift
             // smaller than the alignment step carries no information; snap it to zero instead.
-            const float align_granularity = 4.f;
             shift_proj.x = _abs(shift_proj.x) < align_granularity
                 ? 0.f
                 : (shift_proj.x > 0 ? align_granularity : -align_granularity);
@@ -332,6 +327,23 @@ void render_sun::calculate()
             cull_xform[cascade_ind] = m_smap_cache[cascade_ind].xform;
 
         m_sun_cascades[cascade_ind].xform = cull_xform[cascade_ind];
+
+        // The grid's anchor follows the camera by whole steps of the grid, so it stays near it (the grid turns with the
+        // sun about the anchor) and never changes its phase: an anchor taken anew every four metres of the way drew
+        // every shadow's edge again a fraction of a texel aside, all of them in one frame.
+        {
+            Fvector& anchor = m_snap_anchor[cascade_ind];
+            Fvector step = wform(m_viewport, wform(cull_xform[cascade_ind], Device.vCameraPosition));
+            step.sub(wform(m_viewport, wform(cull_xform[cascade_ind], anchor)));
+            step.x = roundf(step.x / align_granularity) * align_granularity;
+            step.y = roundf(step.y / align_granularity) * align_granularity;
+            Fmatrix to_world;
+            to_world.invert(cull_xform[cascade_ind]);
+            m_viewport_inv.transform_dir(step);
+            to_world.transform_dir(step);
+            if (_valid(step))
+                anchor.add(step);
+        }
 
         s32 limit = RImplementation.o.smapsize - 1;
         sun->X.D[cascade_ind].minX = 0;

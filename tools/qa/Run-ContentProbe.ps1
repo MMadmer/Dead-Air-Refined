@@ -22,22 +22,22 @@ param(
     # Extra engine switches for this run. `-always_active` is the one that matters here: an
     # unfocused engine on the hidden desktop throttles its frame loop, which is fine for a
     # content check and useless for anything that measures time.
-    [string]$ExtraArgs = ""
+    [string]$ExtraArgs = "",
+    # The settings every run starts from: the player's own file, read and never written. What a run measures or
+    # shows is what the player's game draws.
+    [string]$Settings = "D:\Games\Dead Air\appdata\user.ltx"
 )
 
 $ErrorActionPreference = "Stop"
 
 $matched = $false
 $userLtx = Join-Path $Rig "appdata\user.ltx"
-$backup = "$userLtx.content-probe-backup"
 $log = Join-Path $Rig "appdata\logs\grizzly_admin.log"
 
-if (-not (Test-Path $backup)) {
-    Copy-Item $userLtx $backup -Force
-}
-
-# Always rebuild the probe from the pristine copy: a previous run's `quit` must not accumulate.
-$lines = [IO.File]::ReadAllLines($backup)
+# The player's settings but for the window: the stand's is a plain one of the same size on the hidden desktop.
+$window = @("rs_fullscreen off", "vid_window_mode st_opt_windowed", "rs_v_sync off", "rs_always_active on")
+$owned = ($window | ForEach-Object { [regex]::Escape(($_ -split ' ')[0]) }) -join '|'
+$lines = @([IO.File]::ReadAllLines($Settings) | Where-Object { $_ -notmatch "^($owned)\s" }) + $window
 $tail = if ($RunSeconds -gt 0) { @("dar_content_state", "flush") } else { @("dar_content_state", "flush", "quit") }
 $probe = @($lines) + $Commands + $tail
 [IO.File]::WriteAllLines($userLtx, $probe)
@@ -107,7 +107,7 @@ if ($RunSeconds -gt 0) {
     }
 }
 
-Copy-Item $backup $userLtx -Force
+[IO.File]::WriteAllLines($userLtx, $lines)
 
 # A probe stopped because the log said what it was waiting for did not time out, and calling
 # it a timeout hides real timeouts among the successes.

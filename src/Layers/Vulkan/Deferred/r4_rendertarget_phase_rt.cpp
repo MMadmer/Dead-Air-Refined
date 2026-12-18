@@ -174,10 +174,9 @@ void da_rt_targets_create(CRenderTarget& target)
         // The glossy surfaces' (dxr.md 3.9), for the quality the renderer started with.
         if (da_rt_tier_of(ps_r__rt_quality).gloss)
         {
-            // Ultra traces every pixel every frame; below, one of each 2x2 block in turn.
-            const bool full = da_rt_tier_of(ps_r__rt_quality).gloss_full;
-            rt->gloss_width = full ? w : (w + 1) / 2;
-            rt->gloss_height = full ? h : (h + 1) / 2;
+            // One pixel of each 2x2 block a frame, the four in turn.
+            rt->gloss_width = (w + 1) / 2;
+            rt->gloss_height = (h + 1) / 2;
             rt->gloss_raw.create(r2_RT_rt_gloss_raw, rt->gloss_width, rt->gloss_height, gvk::FMT_A16B16G16R16F, 1, uav);
             rt->gloss_dist.create(r2_RT_rt_gloss_dist, rt->gloss_width, rt->gloss_height, gvk::FMT_R16F, 1, uav);
             rt->gloss_hist[0].create(r2_RT_rt_gloss_hist0, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
@@ -188,10 +187,9 @@ void da_rt_targets_create(CRenderTarget& target)
     }
     if (ps_r__rt_gi)
     {
-        // The trace resolution follows the quality the renderer started with.
-        rt->gi_half = da_rt_tier_of(ps_r__rt_quality).gi_half;
-        rt->gi_width = rt->gi_half ? (w + 1) / 2 : w;
-        rt->gi_height = rt->gi_half ? (h + 1) / 2 : h;
+        // One pixel of each 2x2 block a frame, the four in turn.
+        rt->gi_width = (w + 1) / 2;
+        rt->gi_height = (h + 1) / 2;
         rt->gi_raw.create(r2_RT_rt_gi_raw, rt->gi_width, rt->gi_height, gvk::FMT_A16B16G16R16F, 1, uav);
         rt->gi_z.create(r2_RT_rt_gi_z, rt->gi_width, rt->gi_height, gvk::FMT_R32F, 1, uav);
         rt->gi_hist[0].create(r2_RT_rt_gi_hist0, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
