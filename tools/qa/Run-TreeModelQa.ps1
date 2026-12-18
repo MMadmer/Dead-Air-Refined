@@ -1,5 +1,6 @@
-# The check of one tree species on the rig in one command: the cost and the pictures of its models at the working
-# tree's overlay, again at a baseline overlay when one is given, and with the season pinned to autumn.
+# The check of one tree species on the rig in one command and one run of the game: the cost and the pictures of its
+# models at the working tree's overlay, the last shot with the season pinned to autumn; a second run at a baseline
+# overlay when one is given.
 #
 #   tools\qa\Run-TreeModelQa.ps1 -Species que_rob -Baseline 'D:\Games\Dead Air\_work\trees-st9\baseline-overlay'
 #
@@ -30,8 +31,7 @@ if ($Baseline -and -not (Test-Path -LiteralPath $Baseline -PathType Container)) 
 
 # The plan of a run: <metres forward>|<console command>|..., one step per ';'.
 # A plan's first step is taken while the level still warms up: the report does not judge it.
-$plan = '25;25;25|r__dbg_trees 512;25|r__dbg_trees 0|r__trees 0;0|r__trees 1;60;150'
-$seasonPlan = '0|qa_season_pin 285;0|qa_season_pin 285;25|qa_season_pin 285;60|qa_season_pin 285'
+$plan = '25;25;25|r__dbg_trees 512;25|r__dbg_trees 0|r__trees 0;0|r__trees 1;60;150;25|qa_season_pin 285'
 
 $preCommands = @("r__trees_species_pin $Species")
 
@@ -64,7 +64,6 @@ $hadDisabled = Test-Path -LiteralPath $disabled
 $disabledBytes = if ($hadDisabled) { [IO.File]::ReadAllBytes($disabled) }
 $work = Join-Path $Out "$Species-work"
 $base = Join-Path $Out "$Species-base"
-$season = Join-Path $Out "$Species-season"
 
 try {
     # The test module is not part of the game under check.
@@ -73,7 +72,6 @@ try {
 
     Invoke-TreeRun "$Species-work" $plan ""
     if ($Baseline) { Invoke-TreeRun "$Species-base" $plan $Baseline }
-    Invoke-TreeRun "$Species-season" $seasonPlan ""
 }
 finally {
     if ($hadDisabled) { [IO.File]::WriteAllBytes($disabled, $disabledBytes) }
@@ -83,9 +81,8 @@ finally {
     }
 }
 
-$budget = Invoke-TreeReport @($work, $season) @("--budget")
+$budget = Invoke-TreeReport @($work) @("--budget")
 if ($Baseline) {
     [void](Invoke-TreeReport @($work, $base) @("--sheet", (Join-Path $Out "$Species-compare.png")))
 }
-[void](Invoke-TreeReport @($season) @("--sheet", (Join-Path $Out "$Species-season.png")))
 exit $budget

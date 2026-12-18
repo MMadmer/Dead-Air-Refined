@@ -396,11 +396,12 @@ height or longer, so that the nearest tree wears every leaf (`st9_info.py` ends 
 has no nearer tree to ease on). How a model is made:
 `tools/trees/speedtree/README.md`.
 
-On the QA rig a species is checked in one command, `tools\qa\Run-TreeModelQa.ps1 -Species <id> [-Baseline
-<overlay>]`, at the rig's preset (Extreme): the species pinned (`r__trees_species_pin`), the scenario `tools/qa/water/tree_look.lua` on the save
-`trees` through `Run-WaterQa.ps1` - shots 25 m forward with and without the trees' shadows (`r__dbg_trees 512`) and
-with the stock trees (`r__trees 0`), then 60 and 150 m -, again at a baseline overlay when one is given, and a run
-with the season pinned to day 285. `tools/qa/trees/tree_model_report.py` tables each shot's `r__gpu_log` buckets and
+On the QA rig a species is checked in one command and one run of the game of about two minutes,
+`tools\qa\Run-TreeModelQa.ps1 -Species <id> [-Baseline <overlay>]`, at the rig's preset (Extreme): the species pinned
+(`r__trees_species_pin`), the scenario `tools/qa/water/tree_look.lua` on the save `trees` through `Run-WaterQa.ps1` -
+shots 25 m forward with and without the trees' shadows (`r__dbg_trees 512`) and with the stock trees (`r__trees 0`),
+then 60 and 150 m, and the last with the season pinned to day 285 -, and a second run at a baseline overlay when one
+is given. `tools/qa/trees/tree_model_report.py` tables each shot's `r__gpu_log` buckets and
 the trees and triangles per level, and with `--budget` ends with 1 when a working-tree shot without `r__dbg_trees`
 passes its limits (`BUDGET`: frame 14.0 ms, `trees` 2.3 ms, the trees' shadows 0.75 ms, `trees_cpu` 0.5 ms - the
 oak's own numbers with a margin; a run's first shot, taken while the level warms up, is not judged); `--sheet`
