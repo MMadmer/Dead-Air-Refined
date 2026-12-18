@@ -62,7 +62,8 @@ ones that fit, about a minute and a half a model with eight at a time:
 - **No straight limbs and no elbows**: a limb turns over its whole length. Limbs and a spreading tree's boughs have
   five to ten segments, no jink and no optimization of their length (`flowing` in `habits.py`): with few segments, or
   with the Modeler taking out the nodes of a nearly straight stretch, the same noise makes two straight sticks and a
-  corner. No dead stubs stand out of the trunk.
+  corner. A weeping tree's hanging boughs turn by a right angle and take four for the same reason (a bare birch shows
+  every knee from November to April). No dead stubs stand out of the trunk.
 - Lengths are feet; the file says the unit and the engine converts.
 
 ## A species from nothing

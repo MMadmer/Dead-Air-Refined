@@ -300,10 +300,12 @@ def recipe(model, k):
             gravity=h["droop"][0], bend=h["droop"][1], spread=0.5 if whorl == 1 else 0.12, flowing=True)
         mean = trunk * reach * 0.72
         bare = h.get("bare", 0.2)
+        # (A hanging bough turns by a right angle: it takes segments enough to bend and not to break.)
+        weeping = h["hang"] > 0.2
         generators["Boughs"] = branches(
             "___Branches/__Little", "Limbs", mean, (4.5 if young else 6 if limbs < 90 else 5) * more, 1, bare, 1, 0.42,
-            [[0, 1], [0.6, 0.75], [1, 0.4]], 48, [[0, 1.1], [1, 0.7]], crook, 0.55, 0.4, 3, 3 if young else 2, gravity=0.6 * h["hang"], spread=0.4,
-            weld=False, jink=0)
+            [[0, 1], [0.6, 0.75], [1, 0.4]], 48, [[0, 1.1], [1, 0.7]], crook, 0.55, 0.4, 3, 4 if weeping else 3 if young else 2,
+            gravity=0.6 * h["hang"], bend=[[0, 0.7], [1, 1]] if weeping else None, spread=0.4, weld=False, jink=0, flowing=weeping)
         generators["Twigs"] = twigs("Boughs", mean * 0.42 * 0.75, 4 * more, 0.15, twig, h["hang"], crook, 0.6)
         generators["Limb twigs"] = twigs("Limbs", mean, 5 * more, max(0.45, bare), twig, h["hang"], crook, 0.8)
         # (The leader's own last years: its top is as leafy as the limbs', its twigs as short as the crown is narrow there.)

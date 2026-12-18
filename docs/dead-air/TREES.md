@@ -393,18 +393,19 @@ Laptop), a village on Cordon in July with 1104 trees of the level's species; the
 
 | view | frame, ms | trees G-buffer, ms | trees CPU, ms |
 | --- | --- | --- | --- |
-| street, trees 17-60 m ahead | 25.1 | 2.14 | 0.28 |
+| street, trees 17-60 m ahead | 24.5 | 2.02 | 0.32 |
 | the same view with the stock trees drawn (`r__trees 0`) | 24.0 | - | - |
-| the street from its end | 24.5 | 2.00 | 0.30 |
-| 60 m on | 22.3 | 2.24 | 0.26 |
-| 150 m on, among the trees of the field | 22.5 | 2.38 | 0.22 |
+| the street from its end | 24.3 | 2.06 | 0.34 |
+| 60 m on | 22.4 | 2.45 | 0.25 |
+| 150 m on, among the trees of the field | 22.1 | 2.38 | 0.23 |
 
-At the street view 130 trees stand in the view with about 1.02 million triangles: level 0 7 trees and 545 575
-triangles, level 1 14 and 188 794, level 2 51 and 227 686, level 3 38 and 53 755, level 4 20 and 5 513. The trees'
+At the street view 130 trees stand in the view with about 1.03 million triangles: level 0 7 trees and 539 187
+triangles, level 1 14 and 208 000, level 2 52 and 231 032, level 3 37 and 51 068, level 4 20 and 5 538. The trees'
 G-buffer cost is vertex bound: a culled leaf vertex costs about a quarter of a kept one, which is why a level is drawn
 in parts and a far part's leaves are triangles. Cordon's species are 46 meshes, a species' variants wearing its own:
 about 480 MB of GPU buffers (vertices 378 MB, leaf records 43 MB, indices 62 MB), read and built in under 8 s of the
-level's load. The 89 models are 1.9 GB on disk, a third of that in the content bundles.
+level's load. The 89 models are 1.9 GB, on disk and in the
+content bundles alike: an archive stores its files as they are.
 
 ## Checking a model
 
