@@ -67,6 +67,9 @@ function Get-Sha256 {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+# The cache's cap, as the game holds it after a commit (ContentCacheCapBytes, ContentResolver::CollectCache).
+$cacheCap = 6GB
+
 foreach ($root in $GameDir) {
     Write-Host ""
     Write-Host "== $root"
@@ -127,6 +130,7 @@ foreach ($root in $GameDir) {
     foreach ($bundle in $bundles) { $wanted[$bundle.Name] = $true }
 
     $demoted = 0
+    $collected = 0
     foreach ($file in Get-ChildItem -LiteralPath $database -File -Filter "xtra_dead_air_x64_content_*") {
         if ($wanted.ContainsKey($file.Name)) { continue }
         if ($file.Name -notmatch $bundlePattern) {
@@ -159,9 +163,22 @@ foreach ($root in $GameDir) {
             if ((Get-Sha256 $target) -ne $bundle.Hash) { throw "$($bundle.Name) does not match the manifest after the deploy." }
         }
         Remove-Item -LiteralPath $latch -Force -ErrorAction SilentlyContinue
+
+        # The collection a commit ends with: over the cap, the retired revisions the manifest does not name go,
+        # the oldest first. Without it every deploy left its demoted bundles in the cache for good.
+        $named = @{}
+        foreach ($bundle in $bundles) { $named[$bundle.Hash] = $true }
+        $revisions = @(Get-ChildItem -LiteralPath $cache -File | Where-Object { $_.Name -match '^[0-9a-f]{64}$' })
+        $total = ($revisions | Measure-Object -Property Length -Sum).Sum
+        foreach ($file in $revisions | Where-Object { -not $named.ContainsKey($_.Name) } | Sort-Object LastWriteTimeUtc) {
+            if ($total -le $cacheCap) { break }
+            Remove-Item -LiteralPath $file.FullName -Force
+            $total -= $file.Length
+            $collected++
+        }
     }
 
-    "  {0} installed, {1} already current, {2} demoted{3}" -f $installed, $already, $demoted, $(if ($DryRun) { "  (dry run, nothing written)" } else { "" })
+    "  {0} installed, {1} already current, {2} demoted, {3} collected from the cache{4}" -f $installed, $already, $demoted, $collected, $(if ($DryRun) { "  (dry run, nothing written)" } else { "" })
 }
 
 Write-Host ""
