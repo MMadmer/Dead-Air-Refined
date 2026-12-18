@@ -1201,11 +1201,6 @@ def texture_lines(sid):
     if t['card_cover'] > 0.0:
         lines += ['; the spray card\'s own coverage of its square (the far mass\'s clumps)',
                   'card_cover = %s' % fmt(round(t['card_cover'], 4))]
-        # (A grown tree's leaves are its card at every tier: the share of a card's element its leaves cover.)
-        if models_of(sid) and t['card_fit'] and tex[2] >= 0:
-            lines += ['; the grown trees\' leaves are branch cards (tools/trees/grove/convert): the share of an element their leaves '
-                      'cover',
-                      'leaf_cards = %s' % fmt(round(t['card_cover'] * card[0] * card[1], 4))]
     up = upper_bark_scale(upper) if upper != t['bark'] else None
     if up:
         lines += ['; the upper bark\'s own tile scale', 'bark_scale_upper = %s' % fmt(up)]
@@ -1691,10 +1686,27 @@ GROWN = _json(os.path.join(HERE, 'grove', 'grown.json')).get('models', {})
 GROWN_LEAVES = _json(os.path.join(HERE, 'grove', 'grown.json')).get('leaves', {})
 
 
+# tools/trees/speedtree/models.json: per species the trees modelled in the SpeedTree Modeler (gamedata/meshes/da/trees/
+# <name>.st9 of the asset source, tools/trees/FORMAT.md), each with the grown trees it takes the place of:
+# {"<species>": {"<model>": {"replaces": ["<grown model>", ...]}, ...}}
+SPEEDTREE = _json(os.path.join(HERE, 'speedtree', 'models.json'))
+
+
 def models_of(sid):
-    """The species' grown trees by name, lowest first (its base species' for a variant)."""
+    """The species' grown trees by name (its base species' for a variant), lowest first."""
     base = SP[sid].get('base') or sid
     return [m['name'] for m in sorted(GROWN.get(base, []), key=lambda m: m['height'])]
+
+
+def speedtree_of(sid):
+    """The species' SpeedTree models in the file's order and the grown models they replace, in first-seen order."""
+    base = SP[sid].get('base') or sid
+    modelled = SPEEDTREE.get(base, {})
+    grown = set(models_of(sid))
+    replaces = []
+    for entry in modelled.values():
+        replaces += [g for g in entry.get('replaces', []) if g in grown and g not in replaces]
+    return list(modelled), replaces
 
 
 # ======================================================================================================
@@ -1850,6 +1862,11 @@ def species_section(n, sid):
     lines.append('classes = TREE, YOUNG')
     if models_of(sid):
         lines.append('models = %s' % ', '.join(models_of(sid)))
+        st_models, st_replaces = speedtree_of(sid)
+        if st_models:
+            lines.append('st_models = %s' % ', '.join('%s.st9' % m for m in st_models))
+            if st_replaces:
+                lines.append('st_replaces = %s' % ', '.join(st_replaces))
         # A grown tree's file holds single leaves (a compound leaf's leaflets each one) or a conifer's needle tufts: its
         # broadleaves are drawn as simple leaves, never as sprays or whole compound leaves.
         if a.get('leaf_kind') in ('spray', 'compound'):

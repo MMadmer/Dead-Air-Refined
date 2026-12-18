@@ -38,8 +38,9 @@ constexpr float kPi = 3.14159265f;
 constexpr float kDeg = kPi / 180.f;
 // An ovate blade fills about two thirds of its length x width.
 constexpr float kBladeFill = 0.67f;
-// The most blooms a grown tree's branch cards bear (flowers, fruit, cones and catkins together).
-constexpr double kCardBlooms = 100000.0;
+// The share of a grown crown's leafy shoots that bear the species' flowers, fruit and catkins: its sunlit outer ones (a
+// shrub's every shoot is one).
+constexpr float kGrownBearing = 0.25f;
 const V3 kUp{0.f, 1.f, 0.f};
 
 // PCG32 (O'Neill 2014): small, fast, the same stream on every platform.
@@ -582,9 +583,10 @@ struct Builder
         T.blooms.push_back(b);
     }
 
-    // A grown tree's flowers, fruit, catkins and cones on its leafy shoots, as the species' keys place them on a grown
-    // shoot: at a shoot's tip (bloom_share of the shoots), at its foot on the old wood (as many), at its leaves' axils
-    // (bloom_share of its nodes, leaf_per_node leaves a node); catkins at the axils of a shoot's outer half.
+    // A grown tree's flowers, fruit, catkins and cones on its bearing shoots (kGrownBearing of its leafy ones), as the
+    // species' keys place them on a shoot: at a shoot's tip (bloom_share of the shoots), at its foot on the old wood (as
+    // many), at its leaves' axils (bloom_share of its nodes, leaf_per_node leaves a node); catkins at the axils of a
+    // shoot's outer half.
     void grown_blooms()
     {
         std::vector<uint32_t> count(T.axes.size(), 0);
@@ -592,12 +594,10 @@ struct Builder
             ++count[f.axis];
         const float size = std::max(A.bloom_size, A.fruit_size);
         const float per = std::max(std::round(A.leaf_per_node), 1.f);
-        if (A.leaf_cards > 0.f)
-            return card_blooms(size, per);
         if (size > 0.f && A.bloom_share > 0.f && A.bloom_place != bpAxil)
             for (uint32_t ai = 0; ai < T.axes.size(); ++ai)
             {
-                if (!count[ai] || rng.u01() >= A.bloom_share)
+                if (!count[ai] || rng.u01() >= A.bloom_share * kGrownBearing)
                     continue;
                 const Axis& ax = T.axes[ai];
                 V3 p, t;
@@ -623,55 +623,10 @@ struct Builder
             V3 p, t;
             float r;
             sample(ax, f.s, p, t, r);
-            if (axils && rng.u01() < A.bloom_share / per)
+            if (axils && rng.u01() < A.bloom_share * kGrownBearing / per)
                 add_bloom(f.p, normalize(t + f.dir * 0.8f, t), size, f.axis, f.s, bkFlower, A.bloom_droop);
-            if (catkins && f.s > 0.45f * ax.length && rng.u01() < A.catkin_share / per)
+            if (catkins && f.s > 0.45f * ax.length && rng.u01() < A.catkin_share * kGrownBearing / per)
                 add_bloom(f.p, normalize(t * 0.3f + f.dir, t), A.catkin_len, f.axis, f.s, bkCatkin, A.catkin_droop * 0.85f);
-        }
-    }
-
-    // A grown tree's branch cards: each stands for the leaves its leaf area holds (a conifer's tufts) and the shoots they
-    // grow on, so its flowers, fruit and catkins come at the rates the generator gives each leaf or shoot, scattered over
-    // the card - a shoot's tip blooms on its outer two fifths, a base's on its inner half, the catkins past its middle.
-    void card_blooms(float size, float per)
-    {
-        const bool needles = A.leaf_kind == lkNeedles;
-        // (A leaf or a tuft under a square centimetre is a species without its sizes: a card would stand for a million
-        // of them, each with its share of blooms.)
-        const float leaf_a = std::max(needles ? A.leaf_spacing * 2.f * A.needle_len * kBladeFill
-                                              : 0.25f * (A.leaf_len[0] + A.leaf_len[1]) * (A.leaf_wid[0] + A.leaf_wid[1]) * kBladeFill,
-            1e-4f);
-        const float shoot_leaves = std::max(A.shoot_len / std::max(A.leaf_spacing, 0.005f) * (needles ? 1.f : per), 1.f);
-        const bool flowers = size > 0.f && A.bloom_share > 0.f, catkins = A.catkin_len > 0.f && A.catkin_share > 0.f;
-        if (!flowers && !catkins)
-            return;
-        // The flowers and the catkins a card of this leaf area bears.
-        const float flower_rate = !flowers ? 0.f : (A.bloom_place == bpAxil ? A.bloom_share / per : A.bloom_share / shoot_leaves) / leaf_a;
-        const float catkin_rate = catkins ? 0.55f * A.catkin_share / per / leaf_a : 0.f;
-        // (Over kCardBlooms a template's blooms thin alike over every card: a species whose sizes or rates are off must
-        // not fill the memory.)
-        double total = 0.0;
-        for (const Leaf& f : T.leaves)
-            total += double(f.area) * (flower_rate + catkin_rate);
-        const float thin = total > kCardBlooms ? float(kCardBlooms / total) : 1.f;
-        const size_t n = T.leaves.size();
-        for (size_t i = 0; i < n; ++i)
-        {
-            const Leaf f = T.leaves[i];
-            const float area = f.area * thin;
-            const auto scatter = [&](float expect, float u0, float u1, float sz, BloomKind kind, float droop) {
-                for (int k = int(expect + rng.u01()); k > 0; --k)
-                {
-                    const float u = u0 + (u1 - u0) * rng.u01(), v = rng.u01() - 0.5f;
-                    add_bloom(f.p + f.dir * (f.len * u) + f.side * (0.8f * f.wid * v), normalize(f.dir + f.side * v, f.dir), sz,
-                        f.axis, f.s, kind, droop);
-                }
-            };
-            if (flowers)
-                scatter(area * flower_rate, A.bloom_place == bpTip ? 0.6f : 0.1f, A.bloom_place == bpOldWood ? 0.5f : 1.f, size,
-                    bkFlower, A.bloom_droop);
-            if (catkins)
-                scatter(area * catkin_rate, 0.45f, 1.f, A.catkin_len, bkCatkin, A.catkin_droop * 0.85f);
         }
     }
 
@@ -2285,7 +2240,6 @@ void generate_grown(const Arch& arch_in, const GrownWood& wood, uint32_t seed, u
     }
     // The crown's grid: the leaf area per cell of half a metre as a cover (the light inside the crown, its seasonal
     // order).
-    const float fill = arch.leaf_cards > 0.f ? arch.leaf_cards : kBladeFill;
     CrownGrid crown;
     crown.bmin = wood.bmin;
     crown.bmax = wood.bmax;
@@ -2303,7 +2257,7 @@ void generate_grown(const Arch& arch_in, const GrownWood& wood, uint32_t seed, u
             const V3 q = (f.p + f.dir * (0.5f * f.len) - wood.bmin) * (1.f / cell);
             const int x = std::clamp(int(q.x), 0, int(crown.nx) - 1), y = std::clamp(int(q.y), 0, int(crown.ny) - 1),
                       z = std::clamp(int(q.z), 0, int(crown.nz) - 1);
-            area[(size_t(y) * crown.nz + size_t(z)) * crown.nx + size_t(x)] += f.len * f.wid * fill;
+            area[(size_t(y) * crown.nz + size_t(z)) * crown.nx + size_t(x)] += f.len * f.wid * kBladeFill;
         }
         crown.grid.resize(area.size());
         for (size_t i = 0; i < area.size(); ++i)
@@ -2369,7 +2323,7 @@ void generate_grown(const Arch& arch_in, const GrownWood& wood, uint32_t seed, u
         f.side = g.side;
         f.len = g.len;
         f.wid = g.wid;
-        f.area = g.len * g.wid * fill;
+        f.area = g.len * g.wid * kBladeFill;
         f.axis = uint32_t(axis);
         f.s = std::min(g.s, out.axes[size_t(axis)].length);
         f.rank = o.rank;
@@ -2474,7 +2428,6 @@ bool arch_set(Arch& a, const char* key, const char* value)
         {"stem_radius", &a.stem_radius}, {"stem_seg", &a.stem_seg}, {"whorl_step", &a.whorl_step},
         {"shoot_len", &a.shoot_len}, {"lai", &a.lai}, {"fill_shell", &a.fill_shell}, {"fill_clump", &a.fill_clump},
         {"fill_up", &a.fill_up}, {"fill_from", &a.fill_from}, {"spur_share", &a.spur_share}, {"spray_len", &a.spray_len},
-        {"leaf_cards", &a.leaf_cards},
         {"leaf_spacing", &a.leaf_spacing},
         {"leaf_per_node", &a.leaf_per_node}, {"leaf_phyllo", &a.leaf_phyllo}, {"leaf_flat", &a.leaf_flat},
         {"leaf_droop", &a.leaf_droop}, {"petiole", &a.petiole}, {"tip_shrink", &a.tip_shrink},

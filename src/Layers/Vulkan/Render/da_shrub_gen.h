@@ -114,7 +114,6 @@ struct Arch
     float spur_share{0.f};       // the share of the leaf area on spurs (plums, pears, apples, currants)
     float spur_leaves[2]{2.f, 4.f}; // leaves of a short shoot
     float spray_len{0.1f};       // lkSpray: the shoot length one element covers (m); leaflets = its leaves
-    float leaf_cards{0.f};       // a grown tree's leaves are branch cards: the share of an element their leaves cover
     float leaf_spacing{0.05f};   // node spacing along a shoot (m); for needles the length of a tuft
     float leaf_per_node{1.f};    // 1 alternate, 2 opposite, 3 whorled
     float leaf_phyllo{137.5f};   // azimuth step between nodes (deg)

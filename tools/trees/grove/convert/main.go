@@ -29,11 +29,7 @@ type Job struct {
 	Raw         string  `json:"raw"`
 	Out         string  `json:"out"`
 	Stats       string  `json:"stats"`
-	CardLen     float64 `json:"card_len"`
-	CardWid     float64 `json:"card_wid"`
-	CardArea    float64 `json:"card_area"`
 	WoodTris    int     `json:"wood_tris"`
-	CardMax     int     `json:"card_max"`
 	DeadR       float64 `json:"dead_r"`
 	Tufts       float64 `json:"tufts"`
 	LeafLen     float64 `json:"leaf_len"`
@@ -42,14 +38,16 @@ type Job struct {
 	LeafKeep    float64 `json:"leaf_keep"`
 	LeavesPerM  float64 `json:"leaves_per_m"`
 	LeafGrowCap float64 `json:"leaf_grow_cap"`
+	LeafReach   float64 `json:"leaf_reach"`
 	RootFlare   float64 `json:"root_flare"`
 	Roots       int     `json:"roots"`
 	RootReach   float64 `json:"root_reach"`
 	DbhRatio    float64 `json:"dbh_ratio"`
+	LimbRatio   float64 `json:"limb_ratio"`
 }
 
 func defaultJob() Job {
-	return Job{WoodTris: 25000, CardMax: 7500, DeadR: 0.006, LeafScale: 1, LeafKeep: 1, LeafGrowCap: 1.6,
+	return Job{WoodTris: 25000, DeadR: 0.006, LeafScale: 1, LeafKeep: 1, LeafGrowCap: 1.6, LeafReach: 0.05,
 		RootFlare: 0.6, Roots: 6, RootReach: 4.5}
 }
 
@@ -57,8 +55,8 @@ func (j *Job) check() error {
 	if j.Raw == "" || j.Out == "" {
 		return fmt.Errorf("a job without raw or out")
 	}
-	if j.CardLen <= 0 || j.CardWid <= 0 || j.CardArea <= 0 {
-		return fmt.Errorf("%s: no card size", j.Raw)
+	if j.LeafReach <= 0 {
+		return fmt.Errorf("%s: no leaf reach", j.Raw)
 	}
 	return nil
 }
@@ -124,11 +122,7 @@ func main() {
 	jobsPath := flag.String("jobs", "", "a JSON array of jobs")
 	threads := flag.Int("threads", runtime.NumCPU(), "conversions at once")
 	flag.StringVar(&j.Stats, "stats", "", "the stats file")
-	flag.Float64Var(&j.CardLen, "card-len", 0, "the card's element length (m)")
-	flag.Float64Var(&j.CardWid, "card-wid", 0, "the card's element width (m)")
-	flag.Float64Var(&j.CardArea, "card-area", 0, "the leaf area one card carries (m2)")
 	flag.IntVar(&j.WoodTris, "wood-tris", j.WoodTris, "the wood's triangles at most")
-	flag.IntVar(&j.CardMax, "card-max", j.CardMax, "the cards at most")
 	flag.Float64Var(&j.DeadR, "dead-r", j.DeadR, "the thinnest dead branch kept (m)")
 	flag.Float64Var(&j.Tufts, "tufts", 0, "a conifer's needle tuft (m)")
 	flag.Float64Var(&j.LeafLen, "leaf-len", 0, "the leaves' median length (m)")
@@ -137,10 +131,12 @@ func main() {
 	flag.Float64Var(&j.LeafKeep, "leaf-keep", j.LeafKeep, "the share of the leaves kept")
 	flag.Float64Var(&j.LeavesPerM, "leaves-per-m", 0, "the leaves a metre of height at most")
 	flag.Float64Var(&j.LeafGrowCap, "leaf-grow-cap", j.LeafGrowCap, "the most the kept leaves grow")
+	flag.Float64Var(&j.LeafReach, "leaf-reach", j.LeafReach, "the farthest a leaf's base stands from the kept wood (m)")
 	flag.Float64Var(&j.RootFlare, "root-flare", j.RootFlare, "the trunk's flare at the ground")
 	flag.IntVar(&j.Roots, "roots", j.Roots, "the surface roots")
 	flag.Float64Var(&j.RootReach, "root-reach", j.RootReach, "a root's length in breast-height radii")
-	flag.Float64Var(&j.DbhRatio, "dbh-ratio", 0, "the breast-height diameter a metre of height over which the wood thins alike (0: none)")
+	flag.Float64Var(&j.DbhRatio, "dbh-ratio", 0, "the breast-height diameter a metre of height the trunk is thinned to (0: never)")
+	flag.Float64Var(&j.LimbRatio, "limb-ratio", 0, "the first-order branches' median base diameter over the trunk's at breast height (0: as grown)")
 	flag.Parse()
 
 	var jobs []Job

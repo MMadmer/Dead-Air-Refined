@@ -10,8 +10,7 @@ The scene holds two objects: `wood` (a tube per axis, bark tiled in metres, the 
 over the species' bark zone) and `leaves` (one quad per leaf, laid so that the layer's blade lands on the element at
 its own proportions, as the game's evened layers draw it - tools/shrubs/textures/build_arrays.py evened -, the layer
 and the mirror picked as r3/da_shrub_common.h shrub_leaf_layer and da_shrub_leaf_vs.h do, over a hash of the leaf's
-index: the game's comes from its generator). A grown tree's leaves are its species' branch card (the converter, convert/):
-each quad wears the card layer. The images are linked by absolute path, nothing is packed.
+index: the game's comes from its generator). The images are linked by absolute path, nothing is packed.
 The asset source is DAR_ASSETS, else Dead-Air-Refined_Assets beside the repository's folder.
 """
 import argparse
@@ -128,17 +127,6 @@ class Library:
         if not names or not os.path.isfile(stem + '.png'):
             return None
         return stem, names
-
-    def card_set(self, sid):
-        """(master path stem, [the card layer's name]) of a species, or None when its master set holds no card."""
-        entry = self.leaf_layers.get(sid)
-        names = (entry or {}).get('layers', {}).get('card')
-        stem = os.path.join(LEAF_ROOT, 'pbr', sid, sid + '_leaf')
-        if not names or not os.path.isfile(stem + '.png'):
-            return None
-        if names[0] not in load_json(os.path.join(LEAF_ROOT, 'pbr', sid, 'atlas.json'))['cells']:
-            return None
-        return stem, names[:1]
 
     def bark_set(self, sid):
         """(lower name, upper name or None, zone (a, b, mode) or None) of a species."""
@@ -471,12 +459,7 @@ def build(lib, dtgr, out, sid, which=None):
 
     notes = []
     if len(leaves):
-        lset = lib.card_set(sid)
-        if lset and which:
-            notes.append(f'{sid}: its leaves are branch cards, --layers {which} not drawn')
-        if not lset:
-            notes.append(f'{sid}: no branch card in its master set, its leaves drawn instead')
-            lset = lib.leaf_set(sid, which or lib.leaves.get(sid, {}).get('layers'))
+        lset = lib.leaf_set(sid, which or lib.leaves.get(sid, {}).get('layers'))
         if lset:
             stem, names = lset
             atlas = load_json(os.path.join(LEAF_ROOT, 'pbr', sid, 'atlas.json'))['cells']
@@ -511,7 +494,7 @@ def main():
     ap = argparse.ArgumentParser(prog='dtgr_blend.py')
     ap.add_argument('files', nargs='*', help='<tree.dtgr> <out.blend>')
     ap.add_argument('--sid', help='the species when the file name does not say it')
-    ap.add_argument('--layers', choices=('leaf', 'leaflet', 'whole'), help='the leaf layers the leaves draw where the species has no branch card')
+    ap.add_argument('--layers', choices=('leaf', 'leaflet', 'whole'), help='the leaf layers the leaves draw')
     ap.add_argument('--all', nargs='?', const=DEFAULT_OUT, metavar='OUT_DIR',
                     help='every variant of grown.json into <out dir>\\<species>\\<variant>_game.blend')
     o = ap.parse_args(argv)

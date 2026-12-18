@@ -64,6 +64,98 @@ float2	shrub_leaf_corner	(uint corner, bool quad, uint s, bool tri)
 #define SHRUB_LEAF_CORNERS	1
 #endif
 
+// A leaf's fate in the season (both draws of a leaf: an element's, a SpeedTree model's - da_tree_mesh_vs.h): its orders a
+// (leaf-out) and b (fall) shifted by the plant's own days early or late and by own, held inside the season keys' ends (the
+// share out 1 is every leaf out, the share down 1 every leaf down - a late tree's last leaves past 1 hung on all winter,
+// pale flecks on bare poplars); how far it is out and still on. A tree's marcescent leaves - its last to fall,
+// shrub_marcescent's share of them (on an old tree the inner, lower crown's, where its autumn order leaves them) - hang on
+// withered from their fall through the winter and drop as its buds break; a Red Forest pine's dead needles stay on all
+// year.
+struct shrub_leaf_fate
+{
+	float	rank, fall;
+	float	out_k, stay_k;
+	bool	withered;
+};
+
+shrub_leaf_fate	shrub_leaf_fate_of	(shrub_inst I, uint sp, float4 K0, float a, float b, float own)
+{
+	shrub_leaf_fate F;
+	const float early = shrub_early(I, sp);
+	F.rank = clamp(a - early + own, 0.025f, 0.975f);
+	F.fall = clamp(b - early * 0.5f + own, 0.025f, 0.975f);
+	F.out_k = saturate((K0.x - F.rank) * 40.0f);
+	F.stay_k = saturate((F.fall - K0.w) * 40.0f);
+	F.withered = false;
+	[branch] if (I.tree)
+	{
+		if (I.red)
+			F.out_k = F.stay_k = 1.0f;
+		else if (b > 1.0f - shrub_marcescent(I, sp) && (F.stay_k < 1.0f || K0.x < 0.02f))
+		{
+			F.withered = true;
+			F.out_k = F.stay_k = 1.0f;
+		}
+	}
+	return F;
+}
+
+// The leaf's size: the cohort's growth, its own expansion over its first weeks out, the survivors' growth. (Once the
+// whole bush is out the last cohort has grown too: the lead closes as the leaf-out completes.)
+float	shrub_leaf_grow	(shrub_leaf_fate F, float4 K0)
+{
+	const float expand = F.withered ? 1.0f : smoothstep(0.0f, 0.25f, K0.x - F.rank + 0.25f * saturate((K0.x - 0.75f) * 4.0f));
+	return (F.withered ? 1.0f : K0.y) * lerp(0.35f, 1.0f, expand) * F.out_k * F.stay_k;
+}
+
+#ifndef SHRUB_SHADOW
+// A leaf's look in the G-buffer (both draws of a leaf) into O.a and O.b: its season's colour, the snow, the crown's light,
+// the translucency and the gloss. n and t: its normal and its texture's side (world), mirror: -1 mirrored, crown: the crown's
+// normal there (world, not normalized), card: a far spray's card, light: its exposure, px_w: its width on the screen,
+// flags: shrub_leaf_flags'.
+void	shrub_leaf_look	(inout v2p_shrub_leaf O, shrub_inst I, uint sp, float4 K0, float rank, float fall, bool withered, float light,
+	float hash, uint kind, bool card, float3 n, float3 t, float mirror, float3 crown, float3 to_eye, float view_z, float px_w, float layer,
+	float fold, uint flags)
+{
+	const float4 P1 = shrub_prof(sp, 1);
+	// Colour: the season's, per leaf; the underside lighter and, for the willows' silvery ones, bluer.
+	float4 col = shrub_leaf_colour_k(sp, K0, rank, fall, light, hash, 0.0f);
+	if (I.red || withered)
+		col = float4(shrub_seas(sp, 7).rgb * (1.0f + shrub_prof(sp, 2).z * (frac(hash * 13.7f) * 2.0f - 1.0f)), 1.0f);
+	const float4 P2 = shrub_prof(sp, 2);
+	float3 upper = col.rgb;
+	float3 under = lerp(upper * P2.x, shrub_seas(sp, 8).rgb, 0.5f * (1.0f - col.w));
+	under.b *= 1.0f + P2.y;
+	// Snow settles on the upward faces of the leaves still on in winter (evergreens, early snow): a leaf's by its own
+	// facing; a card's or a needle sprig's - turned to the eye, their own facing level - by the crown's there (the snow
+	// caps a conifer's branches on the crown's upper side; by the card's own the near pines stood bare against white
+	// clusters behind them). The clusters and the blobs take the same rule (da_shrub_cluster.ps).
+	const float3 n_snow = card || kind == SHRUB_LEAF_NEEDLES ? normalize(n + 2.0f * normalize(crown)) : n;
+	const float snow = da_shrub_sun.w * saturate(n_snow.y * 1.8f - 0.4f);
+	upper = lerp(upper, float3(0.8f, 0.82f, 0.85f), snow);
+	// The light inside the crown: the outer top open, the inside and the underside in its shade, lit green; past the
+	// near cascade, the self-shadow its shadow maps lose.
+	const float4 cl = shrub_crown_light(light, sp, false, col.rgb);
+	const float far_k = shrub_far_shade(light, view_z);
+	const uint alb_h = shrub_leaf_u8x4(shrub_to_albedo(upper * cl.yzw * far_k), saturate(I.hemi) * cl.x);
+	// (A withered leaf is dry and thick: little light through it - backlit at the living leaves' share it glowed red.)
+	const uint und_t = shrub_leaf_u8x4(shrub_to_albedo(under * cl.yzw * far_k),
+		shrub_translucency(P1.x * (withered ? 0.15f : lerp(1.0f, 0.6f, col.w)), to_eye));
+	// The G-buffer's gloss scales the sun's specular five times over (combine_1.ps): the species' cuticle gloss
+	// (0 matte .. 0.4 a cherry's) maps to a few hundredths, as the blades' (da_grass_blades.cpp row 14).
+	// A needle brush's shine scatters over its needles' every angle: a third of a blade's.
+	const float gloss = (0.01f + 0.075f * P1.y) * lerp(1.0f, 0.3f, col.w) * lerp(1.0f, 0.5f, smoothstep(10.0f, 40.0f, view_z))
+		* (kind == SHRUB_LEAF_NEEDLES ? 0.35f : 1.0f);
+	// The texture's +u in view space (a mirrored leaf's runs the other way). The crown's normal: part of the light's turn
+	// across the bush is the crown's (the production foliage's bent normals; its share by the depth, the pixel shader's).
+	O.a = uint4(shrub_oct_pack(normalize(mul((float3x3)m_WV, n))), shrub_oct_pack(normalize(mul((float3x3)m_WV, t) * mirror)),
+		shrub_oct_pack(normalize(mul((float3x3)m_WV, crown))), alb_h);
+	// A card's or a sprig's twig: the young twig colour in the crown's light.
+	O.b = uint4(und_t, (shrub_leaf_u8x4(shrub_to_albedo(shrub_seas(sp, 10).rgb * cl.yzw * far_k), 0.0f) & 0xFFFFFFu) | (uint(layer + 0.5f) << 24),
+		f32tof16(px_w) | (f32tof16(gloss) << 16), flags | (f32tof16(fold) << 16));
+}
+#endif
+
 // A leaf's vertices from vertex V on (V.corner the first of them): what the leaf is once, then its corners.
 void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS])
 {
@@ -87,28 +179,10 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	const bool cross2 = draw_id == SHRUB_DR_NEEDLE2;
 	const uint corner0 = spray3 ? V.corner - j * lv : (cross2 ? V.corner & 3u : V.corner);
 	const float hash = spray3 ? frac(V.hash * 7.31f + float(j) * 0.618034f) : V.hash;
-	// This bush's place in the season: its own few days early or late (the species' spread between bushes).
-	const float early = shrub_early(V.I, sp);
-	const float own = spray3 ? (hash - 0.5f) * 0.06f : 0.0f;
-	// (Its orders shifted by its own days, held inside the season keys' ends: the share out 1 is every leaf out, the
-	// share down 1 every leaf down - a late tree's last leaves past 1 hung on all winter, pale flecks on bare poplars.)
-	const float rank = clamp(V.E.a - early + own, 0.025f, 0.975f), fall = clamp(V.E.b - early * 0.5f + own, 0.025f, 0.975f);
-	float out_k = saturate((K0.x - rank) * 40.0f), stay_k = saturate((fall - K0.w) * 40.0f);
-	// A tree's marcescent leaves - its last to fall, shrub_marcescent's share of them (on an old tree the inner, lower
-	// crown's, where its autumn order leaves them) - hang on withered from their fall through the winter and drop as
-	// its buds break; a Red Forest pine's dead needles stay on all year.
-	bool withered = false;
-	[branch] if (V.I.tree)
-	{
-		if (V.I.red)
-			out_k = stay_k = 1.0f;
-		else if (V.E.b > 1.0f - shrub_marcescent(V.I, sp) && (stay_k < 1.0f || K0.x < 0.02f))
-		{
-			withered = true;
-			out_k = stay_k = 1.0f;
-		}
-	}
-	if (!V.valid || V.I.dead || out_k * stay_k <= 0.0f || (spray3 && float(j) >= max(round(P0.z), 1.0f)))
+	const shrub_leaf_fate F = shrub_leaf_fate_of(V.I, sp, K0, V.E.a, V.E.b, spray3 ? (hash - 0.5f) * 0.06f : 0.0f);
+	const float rank = F.rank, fall = F.fall;
+	const bool withered = F.withered;
+	if (!V.valid || V.I.dead || F.out_k * F.stay_k <= 0.0f || (spray3 && float(j) >= max(round(P0.z), 1.0f)))
 	{
 		O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
 		for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
@@ -134,10 +208,8 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	const float3 dir_t = shrub_elem_dir(E, I.tree), side_t = shrub_leaf_side(dir_t, E.w.y), crown_t = shrub_oct12(E.w.y >> 8);
 	const float s_axis = f16tof32(E.w.w & 0xFFFFu);
 	const float light = float((E.w.w >> 16) & 0xFFu) / 255.0f;
-	// The leaf's size: the cohort's growth, its own expansion over its first weeks out, the survivors' growth.
-	// (Once the whole bush is out the last cohort has grown too: the lead closes as the leaf-out completes.)
-	const float expand = withered ? 1.0f : smoothstep(0.0f, 0.25f, K0.x - rank + 0.25f * saturate((K0.x - 0.75f) * 4.0f));
-	const float size = (withered ? 1.0f : K0.y) * lerp(0.35f, 1.0f, expand) * out_k * stay_k * V.grow;
+	// The leaf's size (shrub_leaf_grow) and the pixel floor's growth.
+	const float size = shrub_leaf_grow(F, K0) * V.grow;
 	const float L = lw.x * size * I.scale, Wd = lw.y * size * I.scale;
 
 	const float3 root = float3(I.xf[0].w, I.xf[1].w, I.xf[2].w);
@@ -173,10 +245,9 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	}
 	// The texture's square: the element's length and width by the species' fit (the square holds the petiole and a
 	// margin round the leaf the element leaves out), starting that far behind the element's base. A far spray's
-	// billboard is its card; a grown tree's branch card is its card at every tier (da_trees.cpp leaf_draws).
+	// billboard is its card.
 	const float4 T8 = shrub_prof(sp, 8);
-	const bool cards = shrub_prof(sp, 19).z > 0.0f;
-	const bool sprayish = kind == SHRUB_LEAF_SPRAY || cards;
+	const bool sprayish = kind == SHRUB_LEAF_SPRAY;
 	const bool card = sprayish && !spray3 && T8.z >= 0.0f;
 	const float3 fit = shrub_prof(sp, card ? 12u : 11u).xyz;
 	lbase -= dir * (fit.z * Ll);
@@ -192,7 +263,7 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 #endif
 	// A two-ranked spray (flat sprays) keeps its own plane.
 	const bool flat_spray = abs(shrub_prof(sp, 7).z - 3.14159265f) < 0.3f;
-	const bool round_kind = kind == SHRUB_LEAF_NEEDLES || (sprayish && !spray3 && (cards || !flat_spray));
+	const bool round_kind = kind == SHRUB_LEAF_NEEDLES || (sprayish && !spray3 && !flat_spray);
 	// A spray's billboard is lit by its leaves' own facing (their upper or under side, as the near leaves show it); a
 	// needle brush looks the same from every side and keeps the billboard's.
 	float3 nrm_lit = sprayish ? nrm : float3(0.0f, 0.0f, 0.0f);
@@ -234,10 +305,6 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	// The texture: the species' leaf a or b (a far spray's billboard its card), mirrored by the leaf's own hash.
 	const float layer = card ? T8.z : shrub_leaf_layer(sp, hash);
 	const float mirror = frac(hash * 11.3f) < 0.5f ? -1.0f : 1.0f;
-	// (Its bite: 0..15 by its hash, the pixel shader bites the margin of the low few; never a branch card's, whose
-	// margin is its leaves.)
-	const uint flags = (uint(shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash) + 0.5f) & (cards ? 15u : 255u))
-		| (cards ? 240u : 0u);
 #ifndef SHRUB_SHADOW
 	// Small and edge-on, a leaf turns a little toward the camera (it never thins below the floor).
 	const float view_z = max(dot(lbase - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f);
@@ -288,7 +355,7 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 	for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
 	{
 		O.hpos = mul(m_WVP, float4(q[ci], 1.0f));
-		O.tex = float4(uv[ci], layer, flags);
+		O.tex = float4(uv[ci], layer, shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash));
 		Ov[ci] = O;
 	}
 #else
@@ -315,41 +382,10 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 		}
 	}
 
-	// Colour: the season's, per leaf; the underside lighter and, for the willows' silvery ones, bluer.
-	float4 col = shrub_leaf_colour_k(sp, K0, rank, fall, light, hash, 0.0f);
-	if (I.red || withered)
-		col = float4(shrub_seas(sp, 7).rgb * (1.0f + shrub_prof(sp, 2).z * (frac(hash * 13.7f) * 2.0f - 1.0f)), 1.0f);
-	const float4 P2 = shrub_prof(sp, 2);
-	float3 upper = col.rgb;
-	float3 under = lerp(upper * P2.x, shrub_seas(sp, 8).rgb, 0.5f * (1.0f - col.w));
-	under.b *= 1.0f + P2.y;
-	// Snow settles on the upward faces of the leaves still on in winter (evergreens, early snow): a leaf's by its own
-	// facing; a card's or a needle sprig's - turned to the eye, their own facing level - by the crown's there (the snow
-	// caps a conifer's branches on the crown's upper side; by the card's own the near pines stood bare against white
-	// clusters behind them). The clusters and the blobs take the same rule (da_shrub_cluster.ps).
-	const float3 n_snow = card || kind == SHRUB_LEAF_NEEDLES ? normalize(n + 2.0f * normalize(shrub_world_nrm(I, crown_t))) : n;
-	const float snow = da_shrub_sun.w * saturate(n_snow.y * 1.8f - 0.4f);
-	upper = lerp(upper, float3(0.8f, 0.82f, 0.85f), snow);
-	// The light inside the crown: the outer top open, the inside and the underside in its shade, lit green; past the
-	// near cascade, the self-shadow its shadow maps lose.
-	const float4 cl = shrub_crown_light(light, sp, false, col.rgb);
-	const float far_k = shrub_far_shade(light, view_z);
-	const uint alb_h = shrub_leaf_u8x4(shrub_to_albedo(upper * cl.yzw * far_k), saturate(I.hemi) * cl.x);
-	// (A withered leaf is dry and thick: little light through it - backlit at the living leaves' share it glowed red.)
-	const uint und_t = shrub_leaf_u8x4(shrub_to_albedo(under * cl.yzw * far_k),
-		shrub_translucency(P1.x * (withered ? 0.15f : lerp(1.0f, 0.6f, col.w)), to_eye));
-	// The G-buffer's gloss scales the sun's specular five times over (combine_1.ps): the species' cuticle gloss
-	// (0 matte .. 0.4 a cherry's) maps to a few hundredths, as the blades' (da_grass_blades.cpp row 14).
-	// A needle brush's shine scatters over its needles' every angle: a third of a blade's.
-	const float gloss = (0.01f + 0.075f * P1.y) * lerp(1.0f, 0.3f, col.w) * lerp(1.0f, 0.5f, smoothstep(10.0f, 40.0f, view_z))
-		* (kind == SHRUB_LEAF_NEEDLES ? 0.35f : 1.0f);
-	// The texture's +u in view space (a mirrored leaf's runs the other way). The crown's normal: part of the light's turn
-	// across the bush is the crown's (the production foliage's bent normals; its share by the depth, the pixel shader's).
-	O.a = uint4(shrub_oct_pack(normalize(mul((float3x3)m_WV, n))), shrub_oct_pack(normalize(mul((float3x3)m_WV, t) * mirror)),
-		shrub_oct_pack(normalize(mul((float3x3)m_WV, shrub_world_nrm(I, crown_t)))), alb_h);
-	// A card's or a sprig's twig: the young twig colour in the crown's light.
-	O.b = uint4(und_t, (shrub_leaf_u8x4(shrub_to_albedo(shrub_seas(sp, 10).rgb * cl.yzw * far_k), 0.0f) & 0xFFFFFFu) | (uint(layer + 0.5f) << 24),
-		f32tof16(px_w) | (f32tof16(gloss) << 16), flags | (f32tof16(fold) << 16));
+	// (Its bite: 0..15 by its hash, the pixel shader bites the margin of the low few.)
+	const uint flags = uint(shrub_leaf_flags(spray3 ? SHRUB_LEAF_SIMPLE : kind, mirror, hash) + 0.5f);
+	shrub_leaf_look(O, I, sp, K0, rank, fall, withered, light, hash, kind, card, n, t, mirror, shrub_world_nrm(I, crown_t), to_eye, view_z,
+		px_w, layer, fold, flags);
 	for (ci = 0u; ci < SHRUB_LEAF_CORNERS; ++ci)
 	{
 		O.hpos = mul(m_WVP, float4(q[ci], 1.0f));
@@ -362,7 +398,7 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 #endif
 }
 
-#ifndef SHRUB_LEAF_MESH
+#if !defined(SHRUB_LEAF_MESH) && !defined(SHRUB_LEAF_NO_MAIN)
 v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
 	v2p_shrub_leaf O[SHRUB_LEAF_CORNERS];

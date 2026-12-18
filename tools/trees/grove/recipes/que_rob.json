@@ -3,6 +3,7 @@
  "preset": "Oak",
  "twig": "EuropeanOakTwig",
  "dbh_ratio": 0.04,
+ "limb_ratio": 0.08,
  "params": {
   "add_regenerate": 0.0,
   "auto_prune_enabled": false,

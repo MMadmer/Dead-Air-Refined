@@ -40,6 +40,8 @@ local function on_update()
 	local function go(s) stage, t0 = s, now end
 
 	if stage == "start" then
+		-- The hour first: a jump of the clock lets the weather manager pick a weather of its own.
+		to_hour(13)
 		level.set_weather(qa_water_weather or "af3_slight_clear_steady_3", true)
 		cmd("qa_climate_force clear_steady 0 20")
 		level.set_time_factor(0.0001)
@@ -47,7 +49,6 @@ local function on_update()
 		cmd("hud_weapon 0")
 		cmd("r__season july")
 		cmd("wind_force 0")
-		to_hour(13)
 		eye = vector():set(device().cam_pos)
 		dir0 = vector():set(device().cam_dir)
 		local function numbers(text)
@@ -73,6 +74,17 @@ local function on_update()
 		end
 		say("[qa] tree level " .. level.name() .. " renderer " .. c:get_string("renderer") .. " preset " ..
 			c:get_token("_preset") .. " aa " .. aa0)
+		go("sky")
+	elseif stage == "sky" and now - t0 > 1000 then
+		-- The climate has taken the forced sky in by now. The weather manager takes a new sky in over game time, and
+		-- the clock stands still here: make it choose again as on a level's first frame, which cuts the sky over at once.
+		local wm = level_weathers and level_weathers.get_weather_manager and level_weathers.get_weather_manager()
+		if wm and wm.select_weather then
+			wm.climate_level_set = nil
+			wm.climate_cycle = nil
+			wm:select_weather(true)
+		end
+		say("[qa] tree sky " .. tostring(level.climate_sky and level.climate_sky()) .. " weather " .. tostring(level.get_weather()))
 		go("next")
 	elseif stage == "next" then
 		step = step + 1

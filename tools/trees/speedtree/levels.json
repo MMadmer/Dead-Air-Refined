@@ -1,0 +1,96 @@
+{
+  "budget": [
+    {
+      "wood": 25000,
+      "foliage": 100000
+    },
+    {
+      "wood": 10000,
+      "foliage": 0
+    },
+    {
+      "wood": 3500,
+      "foliage": 0
+    },
+    {
+      "wood": 1200,
+      "foliage": 0
+    },
+    {
+      "wood": 500,
+      "foliage": 0
+    }
+  ],
+  "tree": {
+    "Dynamic LOD:Enabled": true,
+    "Dynamic LOD:Number": 5,
+    "Dynamic LOD:Leaves": {
+      "profile": [
+        [
+          0,
+          1
+        ],
+        [
+          0.2,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    },
+    "Dynamic LOD:Branches": {
+      "profile": [
+        [
+          0,
+          1
+        ],
+        [
+          0.25,
+          0.6
+        ],
+        [
+          0.5,
+          0.25
+        ],
+        [
+          0.75,
+          0.11
+        ],
+        [
+          1,
+          0.06
+        ]
+      ]
+    },
+    "Dynamic LOD:Leaf Settings:Grow scale": 1
+  },
+  "branch": {
+    "Dynamic LOD:Length segments": {
+      "profile": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0.25
+        ]
+      ]
+    },
+    "Dynamic LOD:Radial segments": {
+      "profile": [
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          0.4
+        ]
+      ]
+    }
+  },
+  "leaf": {}
+}

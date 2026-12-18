@@ -587,6 +587,17 @@ public:
     // CRender::Render before the bends and the G-buffer, on the immediate context with no target bound yet (the trees'
     // billboard atlas filled).
     virtual void pre_render(CBackend& /*cmd*/) {}
+    // A population's own meshes (the trees' SpeedTree models, da_trees.cpp): whether pass p (0 the view, 1.. a sun
+    // cascade, kRainPass the rain map) draws any this frame, and their draws in it (sun: the side the pass lights from,
+    // texel: its texel in metres).
+    virtual bool mesh_casts(u32 /*pass*/) const { return false; }
+    virtual void render_meshes(CBackend& /*cmd*/, u32 /*pass*/, const Fvector& /*sun*/, float /*texel*/) {}
+    // The shadowed local lights' meshes (da_veg_lights_prepare): a light's choice begins (light() adds to it) and ends
+    // (true: it draws some), the frame's lists go to the GPU, a light's draws.
+    virtual void light_begin(const void* /*key*/) {}
+    virtual bool light_end() { return false; }
+    virtual void lights_upload(CBackend& /*cmd*/) {}
+    virtual void render_light_meshes(CBackend& /*cmd*/, const void* /*key*/, const Fvector& /*to_light*/, float /*texel*/) {}
     // The ray tracing stand-in visual (a replaced FLOD or one of its parts): the species row and template it stands
     // for, and whether its stock cards keep their look all year (dead).
     virtual bool stand_in(const dxRender_Visual* /*visual*/, u32& /*species*/, u32& /*tmpl*/, bool& /*dead*/) const { return false; }
@@ -708,6 +719,25 @@ bool gpu_ready();
 // count quads (four vertices each, SV_VertexID 4 x quad + corner across instances of 64) with the shader element and
 // constants already set (the trees' billboard atlas fill).
 void draw_quads(CBackend& cmd, u32 count);
+// A population's own mesh draws (the trees' SpeedTree models): the shader's element and the vegetation's constants and
+// buffers of pass `pass` (the instance records, the tables); mesh_end unbinds them and the meshes' own slots 7 .. 9.
+void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector& sun, float texel);
+void mesh_end(CBackend& cmd);
+// The SpeedTree models' shaders (r3\da_tree_mesh_*.vs over the vegetation's pixel shaders; the far levels' foliage
+// without its flutter) and the view's cut (r3\da_tree_mesh_cut.cs, none without it); false: a draw's is missing.
+struct MeshShaders
+{
+    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, cut;
+};
+bool create_mesh_shaders(MeshShaders& s);
+// The view's cut of the SpeedTree models runs (r__trees_cut, its shader there).
+bool mesh_cut_ready(const MeshShaders& s);
+// The view's cut of rows [row0, row0 + rows) of its table (da_trees.cpp cut_upload; r3\da_tree_mesh_cut.cs), one
+// dispatch: each tree of a row's run out of the view or behind the vegetation stage's depth pyramid (r__trees_occlusion,
+// da_hzb_build_stage) leaves it, the survivors packed at the run's first item in `out` and the row's draws' arguments
+// (wood, foliage) in `args`; the scene's targets set back after. False: it did not run (the caller draws every item).
+bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const GpuBuffer& table, const GpuBuffer& out, const GpuBuffer& args,
+    u32 row0, u32 rows);
 // The billboards' bake (da_trees_bake.cpp): a chunk's vertices of draw d, and `chunks` chunks of it with the shader
 // element, its constants and its buffers already set (the draws' own geometry); the season tables of the frame.
 u32 chunk_verts(u32 d);

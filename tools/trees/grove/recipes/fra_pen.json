@@ -3,6 +3,7 @@
  "preset": "Ash",
  "twig": "AshOneLeafTwig",
  "dbh_ratio": 0.025,
+ "limb_ratio": 0.125,
  "leaf_layers": "whole",
  "params": {
   "add_regenerate": 0.0,

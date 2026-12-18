@@ -891,6 +891,22 @@ float da_climate_ice_strength(float cover, bool flowing)
     return da_climate_ice_thickness(cover, flowing) * (1.f - 0.5f * rot);
 }
 
+// The weather a QA force overrides (qa_climate_force), on every path that makes the weather of the moment.
+static void qa_force(SDaClimateSample& w)
+{
+    if (s_qa_sky >= 0)
+        w.sky = u8(s_qa_sky);
+    if (s_qa_sky == da_sky_blizzard || s_qa_sky == da_sky_storm)
+        w.wind_ms = std::max(w.wind_ms, keys().blizzard_ms + 3.f);
+    if (s_qa_precip >= 0.f)
+    {
+        w.precip = s_qa_precip;
+        w.phase = qa_forced_phase(w.phase);
+    }
+    if (!std::isnan(s_qa_temp))
+        w.t_air = s_qa_temp;
+}
+
 void da_climate_frame()
 {
     const float D = da_season_day();
@@ -909,6 +925,7 @@ void da_climate_frame()
     if (da_season_qa() || std::abs(da_season_wrap(D - da_season_day_prev() + 182.5f) - 182.5f) > 0.02f)
     {
         da_climate_sample(now, D, s_now);
+        qa_force(s_now);
         return;
     }
     // A load, a jump back, a new seed or a season moved by more than a day: the history again.
@@ -946,17 +963,7 @@ void da_climate_frame()
     }
 
     da_climate_sample(now, D, s_now);
-    if (s_qa_sky >= 0)
-        s_now.sky = u8(s_qa_sky);
-    if (s_qa_sky == da_sky_blizzard || s_qa_sky == da_sky_storm)
-        s_now.wind_ms = std::max(s_now.wind_ms, keys().blizzard_ms + 3.f);
-    if (s_qa_precip >= 0.f)
-    {
-        s_now.precip = s_qa_precip;
-        s_now.phase = qa_forced_phase(s_now.phase);
-    }
-    if (!std::isnan(s_qa_temp))
-        s_now.t_air = s_qa_temp;
+    qa_force(s_now);
 }
 
 // ---- Sky clock and sun ---------------------------------------------------------------------------------------

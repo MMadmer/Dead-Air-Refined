@@ -540,7 +540,7 @@ void fill_profile(const Species& S, float elem_area, Fvector4* r)
     r[16].set(elem_area, S.far_value, S.far_chroma, S.twig_r);
     r[17].set(S.bark_tex_upper, S.bark_zone[0], S.bark_zone[1], S.bark_zone_age);
     r[18].set(S.marcescent, 0.f, S.bark_scale_upper > 0.f ? std::clamp(S.bark_scale_upper, 0.25f, 12.f) : S.bark_scale, 0.f);
-    r[19].set(S.crop_spread, S.card_cover, S.arch.leaf_cards, 0.f);
+    r[19].set(S.crop_spread, S.card_cover, 0.f, 0.f);
 }
 
 void fill_season(const Species& S, float day, Fvector4* r, float lead)
@@ -2022,11 +2022,12 @@ void draw_range(CBackend& cmd, const Population& P, const ref_shader& shader, u3
 }
 
 // The frame's chunks of draw d of population P in pass `pass` (the view, a sun cascade, the rain map).
-void draw(CBackend& cmd, const Population& P, const ref_shader& shader, u32 pass, u32 d)
+// A frame pass's light side and texel (metres): the view's none, a cascade's, the rain map's from above.
+void pass_light(u32 pass, Fvector& sun, float& texel)
 {
     const float smap = float(std::max(u32(RImplementation.o.smapsize), 256u));
-    float texel = 0.f;
-    Fvector sun = g.latch.sun;
+    texel = 0.f;
+    sun = g.latch.sun;
     if (pass == kRainPass)
     {
         texel = 2.f * rain_reach() / float(std::max(u32(RImplementation.o.rain_smapsize), 64u));
@@ -2034,6 +2035,13 @@ void draw(CBackend& cmd, const Population& P, const ref_shader& shader, u32 pass
     }
     else if (pass)
         texel = cascade_size(pass - 1) / smap;
+}
+
+void draw(CBackend& cmd, const Population& P, const ref_shader& shader, u32 pass, u32 d)
+{
+    Fvector sun;
+    float texel;
+    pass_light(pass, sun, texel);
     draw_range(cmd, P, shader, P.draw_first[pass][d], P.draw_count[pass][d], pass, d, sun, texel);
     // The trees' GPU cut's list of the draw, the near trees' (the view's: r3\da_tree_cut.cs).
     if (!pass && P.index == kPopTrees && g.cut_n[0] && g.cut_reg[0][d][1])
@@ -2831,6 +2839,13 @@ void da_veg_render_gbuffer(CBackend& cmd)
                 for (const u32 d : P->view_draws())
                     draw_cut_far(cmd, *P, g.s_draw[d], d);
             }
+            if (P->mesh_casts(0))
+            {
+                Fvector sun;
+                float texel;
+                pass_light(0, sun, texel);
+                P->render_meshes(cmd, 0, sun, texel);
+            }
             cmd.set_CullMode(CULL_CCW);
         }
         P->render_extra(cmd);
@@ -2853,6 +2868,8 @@ bool da_veg_casts(u32 cascade)
         const Population* P = pop(pi);
         if (!pop_on(P) || cascade >= P->cascades)
             continue;
+        if (P->mesh_casts(1 + cascade))
+            return true;
         for (u32 d = 0; d < drCount; ++d)
             if (P->draw_count[1 + cascade][d])
                 return true;
@@ -2867,11 +2884,18 @@ void da_veg_render_cascade(CBackend& cmd, u32 cascade)
     cmd.set_xform_world(Fidentity);
     for (u32 pi = 0; pi < kPops; ++pi)
     {
-        const Population* P = pop(pi);
+        Population* P = pop(pi);
         if (!pop_on(P) || cascade >= P->cascades)
             continue;
         for (const u32 d : P->shadow_draws())
             draw(cmd, *P, g.s_shadow[d], 1 + cascade, d);
+        if (P->mesh_casts(1 + cascade))
+        {
+            Fvector sun;
+            float texel;
+            pass_light(1 + cascade, sun, texel);
+            P->render_meshes(cmd, 1 + cascade, sun, texel);
+        }
     }
     cmd.set_CullMode(CULL_CCW);
 }
@@ -2881,7 +2905,7 @@ bool da_veg_casts_rain()
     if (!da_veg_active() || g.latch.frame != Device.dwFrame)
         return false;
     for (u32 pi = 0; pi < kPops; ++pi)
-        if (const Population* P = pop(pi); pop_on(P) && P->draw_count[kRainPass][drBlob] > 0)
+        if (const Population* P = pop(pi); pop_on(P) && (P->draw_count[kRainPass][drBlob] > 0 || P->mesh_casts(kRainPass)))
             return true;
     return false;
 }
@@ -2891,8 +2915,17 @@ void da_veg_render_rain(CBackend& cmd)
     if (!da_veg_casts_rain())
         return;
     for (u32 pi = 0; pi < kPops; ++pi)
-        if (const Population* P = pop(pi); pop_on(P))
+        if (Population* P = pop(pi); pop_on(P))
+        {
             draw(cmd, *P, g.s_shadow[drBlob], kRainPass, drBlob);
+            if (P->mesh_casts(kRainPass))
+            {
+                Fvector sun;
+                float texel;
+                pass_light(kRainPass, sun, texel);
+                P->render_meshes(cmd, kRainPass, sun, texel);
+            }
+        }
     cmd.set_CullMode(CULL_CCW);
 }
 
@@ -2939,6 +2972,7 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
             CpuSpan span(*P);
             for (auto& list : P->pass_chunks[0])
                 list.clear();
+            P->light_begin(light.key);
             for_cells(*P, reach, [&](const Cell& cell) {
                 for (u32 k = cell.first; k < cell.first + cell.count; ++k)
                 {
@@ -2961,6 +2995,7 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
                 g.chunks.insert(g.chunks.end(), P->pass_chunks[0][d].begin(), P->pass_chunks[0][d].begin() + n);
                 any |= n > 0;
             }
+            any |= P->light_end();
             number_bends(start);
             if (u32(g.chunks.size()) > start)
                 blocks.push_back({pi, start, u32(g.chunks.size()) - start});
@@ -2970,6 +3005,9 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
         if (any)
             g.lights.push_back(draw_l);
     }
+    for (u32 pi = 0; pi < kPops; ++pi)
+        if (Population* P = pop(pi); pop_on(P))
+            P->lights_upload(cmd);
     // The records and chunks the lights added, after the frame's.
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     if (g.inst_records.size() > rec_before)
@@ -3012,10 +3050,13 @@ void da_veg_render_light(CBackend& cmd, const void* light)
             continue;
         cmd.set_xform_world(Fidentity);
         for (u32 pi = 0; pi < kPops; ++pi)
-            if (const Population* P = pop(pi); pop_on(P))
+            if (Population* P = pop(pi); pop_on(P))
+            {
                 for (u32 d = 0; d < drCount; ++d)
                     if (l.count[pi][d])
                         draw_range(cmd, *P, g.s_shadow[d], l.first[pi][d], l.count[pi][d], 1, d, l.to_light, l.texel);
+                P->render_light_meshes(cmd, light, l.to_light, l.texel);
+            }
         cmd.set_CullMode(CULL_CCW);
         return;
     }
@@ -3103,5 +3144,103 @@ void draw_chunks(CBackend& cmd, u32 d, u32 chunks)
     cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, chunks);
 }
 Fvector4* tables() { return g.tables; }
+
+// A SpeedTree model's draws (da_trees.cpp draw_lists): the shrubs' constants, instances and tables bound for its
+// shader, the mesh's own buffers the caller's.
+void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector& sun, float texel)
+{
+    const Latch& L = g.latch;
+    cmd.set_Element(shader->E[0]);
+    cmd.set_c("da_shrub_draw", 0.f, 0.f, 0.f, float(pass));
+    cmd.set_c("da_shrub_chunk0", 0.f, float(ps_r__dbg_wood), 0.f, (ps_r__dbg_trees & 65536) ? 2.f : 0.f);
+    cmd.set_c("da_shrub_class", 0.f, 0.f, 0.f, 0.f);
+    cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
+    cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, float(da_dither_frame()));
+    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, texel);
+    cmd.set_c("da_shrub_sun", sun.x, sun.y, sun.z, L.snow);
+    Fvector up;
+    cmd.xforms.m_v.transform_dir(up, Fvector{0.f, 1.f, 0.f});
+    cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
+    cmd.SRVSManager.SetVSResource(2, g.inst_b.srv);
+    cmd.SRVSManager.SetVSResource(4, g.tables_b.srv);
+    cmd.SRVSManager.SetPSResource(4, g.tables_b.srv);
+}
+
+void mesh_end(CBackend& cmd)
+{
+    for (const u32 slot : {2u, 4u, 7u, 8u, 9u})
+        cmd.SRVSManager.SetVSResource(slot, nullptr);
+    cmd.SRVSManager.SetPSResource(4, nullptr);
+    cmd.SRVSManager.Apply(cmd.context_id);
+}
+
+bool create_mesh_shaders(MeshShaders& s)
+{
+    static constexpr pcstr kFiles[] = {"da_tree_mesh_wood.vs", "da_tree_mesh_wood_far.vs", "da_tree_mesh_wood_shadow.vs",
+        "da_tree_mesh_leaf.vs", "da_tree_mesh_leaf_shadow.vs", "da_tree_mesh_leaf_far.vs", "da_tree_mesh_leaf_far_shadow.vs"};
+    for (const pcstr file : kFiles)
+        if (!da_async_shader_exists(file))
+            return false;
+    // (The near wood without the widened twig's cut where it is there: a mesh's wood is never widened.)
+    static CBlender_da_shrub b_wood("da_tree_mesh_wood", da_async_shader_exists("da_shrub_wood_solid.ps") ? "da_shrub_wood_solid" : "da_shrub_wood",
+        false),
+        b_far("da_tree_mesh_wood_far", "da_shrub_wood_far", false), b_shadow("da_tree_mesh_wood_shadow", "null", true),
+        b_leaf("da_tree_mesh_leaf", "da_shrub_leaf", false), b_leaf_shadow("da_tree_mesh_leaf_shadow", "da_shrub_leaf_shadow", true),
+        b_leaf_far("da_tree_mesh_leaf_far", "da_shrub_leaf", false), b_leaf_far_shadow("da_tree_mesh_leaf_far_shadow", "da_shrub_leaf_shadow", true);
+    s.wood.create(&b_wood, "r2" DELIMITER "da_tree_mesh_wood");
+    s.wood_far.create(&b_far, "r2" DELIMITER "da_tree_mesh_wood_far");
+    s.wood_shadow.create(&b_shadow, "r2" DELIMITER "da_tree_mesh_wood_shadow");
+    s.leaf.create(&b_leaf, "r2" DELIMITER "da_tree_mesh_leaf");
+    s.leaf_shadow.create(&b_leaf_shadow, "r2" DELIMITER "da_tree_mesh_leaf_shadow");
+    s.leaf_far.create(&b_leaf_far, "r2" DELIMITER "da_tree_mesh_leaf_far");
+    s.leaf_far_shadow.create(&b_leaf_far_shadow, "r2" DELIMITER "da_tree_mesh_leaf_far_shadow");
+    // (The view's cut is optional: without it every tree is drawn.)
+    if (da_async_shader_exists("da_tree_mesh_cut.cs"))
+    {
+        static CBlender_da_shrub_compute b_cut("da_tree_mesh_cut");
+        s.cut.create(&b_cut, "r2" DELIMITER "da_tree_mesh_cut");
+        if (s.cut && (!s.cut->E[0] || s.cut->E[0]->passes.empty() || !s.cut->E[0]->passes[0]->cs))
+            s.cut.destroy();
+    }
+    return ready(s.wood) && ready(s.wood_far) && ready(s.wood_shadow) && ready(s.leaf) && ready(s.leaf_shadow) && ready(s.leaf_far) &&
+           ready(s.leaf_far_shadow);
+}
+
+bool mesh_cut_ready(const MeshShaders& s) { return ps_r__trees_cut && s.cut && g.inst_b.srv; }
+
+bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const GpuBuffer& table, const GpuBuffer& out, const GpuBuffer& args,
+    u32 row0, u32 rows)
+{
+    if (!rows || !mesh_cut_ready(s) || !items.srv || !table.srv || !out.uav || !args.uav)
+        return false;
+    gvk::Context* ctx = HW.get_context(cmd.context_id);
+    const bool hzb = ps_r__trees_occlusion && da_hzb_build_stage(cmd);
+    SPass& S = *s.cut->E[0]->passes[0];
+    cmd.set_States(S.state);
+    cmd.set_CS(S.cs);
+    cmd.set_Constants(S.constants);
+    cmd.set_c("da_tree_mesh_cut", float(row0), float(rows), 0.f, 0.f);
+    for (u32 k = 0; k < 6; ++k)
+        cmd.set_ca("da_tree_cut_planes", k, g.cut_planes[k].x, g.cut_planes[k].y, g.cut_planes[k].z, g.cut_planes[k].w);
+    da_hzb_bind(cmd, 8, hzb);
+    cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
+    cmd.SRVSManager.SetCSResource(9, items.srv);
+    cmd.SRVSManager.SetCSResource(10, table.srv);
+    const UINT initial[2] = {~0u, ~0u};
+    gvk::UnorderedAccessView* uavs[2] = {out.uav, args.uav};
+    gvk::UnorderedAccessView* none[2]{};
+    ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
+    cmd.Compute(rows, 1, 1);
+    ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
+    for (const u32 slot : {2u, 9u, 10u})
+        cmd.SRVSManager.SetCSResource(slot, nullptr);
+    da_hzb_unbind(cmd, 8);
+    cmd.SRVSManager.Apply(cmd.context_id);
+    cmd.clear_CS_resources();
+    // The compute pass leaves the G-buffer's targets, viewport and stencil to the draws after it.
+    RImplementation.Target->phase_scene_begin_parallel(cmd, cmd.xforms.m_motion_pass);
+    return true;
+}
+
 } // namespace da_veg
 } // namespace xray::render::RENDER_NAMESPACE

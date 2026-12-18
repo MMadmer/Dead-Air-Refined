@@ -3,6 +3,7 @@
  "preset": "Birch - Silver",
  "twig": "Release 2\\PaperBirchTwig.blend",
  "dbh_ratio": 0.022,
+ "limb_ratio": 0.155,
  "params": {
   "simulation_flushes": 2,
   "simulation_scale": 1.4,

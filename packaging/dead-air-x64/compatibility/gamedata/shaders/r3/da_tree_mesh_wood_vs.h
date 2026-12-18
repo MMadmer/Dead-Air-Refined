@@ -1,0 +1,61 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The trees' SpeedTree models: the wood's vertex shader. The model's triangles under the grown trees' bark
+// (da_shrub_wood.ps, da_shrub_wood_far.ps): the bark by the file's coordinates in metres over the species' tile, its
+// upper zone by the height, no junction; swayed by its limb and its trunk. SHRUB_SHADOW: the shadow maps', depth only.
+// SHRUB_WOOD_FAR: the far bark's, which dithers a tree away over the band it fades into its billboard in.
+
+#define SHRUB_WOOD_NO_MAIN
+#include "da_shrub_wood_vs.h"
+#include "da_tree_mesh_vs.h"
+
+v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
+{
+	v2p_shrub_wood O = (v2p_shrub_wood)0;
+	const uint2 item = tree_mesh_item(iid);
+	const float morph = tree_mesh_morph(item.y), fade = tree_mesh_fade(item.y);
+	const shrub_inst I = shrub_inst_load(item.x);
+	const tree_mesh_vtx V = tree_mesh_load(uint(da_tree_mesh.x + 0.5f) + vid);
+	const float fit = tree_mesh_fit(I);
+	const float3 q_rest = shrub_world(I, (V.p + V.next * morph) * fit);
+	const float h_rest = shrub_root_height(I, q_rest);
+	const float3 q = tree_mesh_sway(q_rest, I, V.w8, h_rest, false);
+#ifdef SHRUB_SHADOW
+	O.hpos = mul(m_WVP, float4(q, 1.0f));
+	return O;
+#else
+	float3 qp = q;
+	[branch] if (shrub_mv_deform(q_rest))
+		qp = tree_mesh_sway(q_rest, I, V.w8, h_rest, true);
+	O.hpos = mul(m_WVP, float4(q, 1.0f));
+	O.hpos_cur = mul(m_WVP_nojit, float4(q, 1.0f));
+	O.hpos_prev = mul(m_WVP_prev, float4(qp, 1.0f));
+	const float3 n = normalize(shrub_world_nrm(I, V.n));
+	const float3 t = normalize(shrub_world_dir(I, V.d));
+	// The bone's radius (model metres: 0.5 cm x 2^(k/3)) and its order off the trunk; the young twig's skin to the
+	// species' radius as the grown trees' (theirs in the template's metres).
+	const float r = 0.005f * exp2(float((V.flags >> 3) & 31u) / 3.0f);
+	const uint level = (V.flags >> 1) & 3u;
+	const float twig_r = shrub_prof(I.species, 16).w;
+	const float twig = I.dead || twig_r <= 0.0f ? 0.0f : 1.0f - smoothstep(0.6f * twig_r, twig_r, r * fit);
+	shrub_wood_outputs(O, I, q, n, t, q_rest, 0.0f, 0.0f, r, r, r * I.scale, 1.0f, level, V.ao, 0u, r, da_tree_mesh_b.w, 0.0f, 0.0f,
+		twig, q_rest, shrub_join_none());
+#ifdef SHRUB_WOOD_FAR
+	// (No pixel floor's share: the whole mesh stands, but over its fade - the pixels kept at its square root, the far
+	// bark's dither.)
+	O.alb_w.w = fade < 1.0f ? fade * fade : 1e4f;
+#else
+	// The bark by the file's coordinates (world metres over the species' tile), one tile's turn a unit; t is the
+	// texture's v, so the side the pixel shader crosses from it is the file's +u (its handedness here).
+	const float tile = SHRUB_BARK_TILE * max(shrub_prof(I.species, 14).w, 0.25f);
+	O.n_u.w = V.uv.x * I.scale / tile;
+	O.t_v.w = V.uv.y * I.scale / tile;
+	O.bark2.zw = 1.0f;
+	O.moss.y = 1.0f;
+	O.moss.z = ((V.flags & 1u) != 0u ? 1.0f : -1.0f) * (determinant((float3x3)I.xf) < 0.0f ? -1.0f : 1.0f);
+	O.misc.w = 1e4f;
+#endif
+	return O;
+#endif
+}

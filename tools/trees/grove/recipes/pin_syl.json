@@ -4,6 +4,7 @@
  "preset": "Conifer - Pine - Scots",
  "twig": "ScotsPineTwig.blend",
  "dbh_ratio": 0.02,
+ "limb_ratio": 0.114,
  "params": {
   "simulation_flushes": 2,
   "peak_height": 34,

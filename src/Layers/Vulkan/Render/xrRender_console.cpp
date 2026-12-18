@@ -600,6 +600,8 @@ float ps_r__trees_far_detail = 1.f;
 // QA: the shrubs' leaves end at their pixel floors over it.
 float ps_r__shrubs_far_detail = 1.f;
 int ps_r__trees_force_tier = -1;
+int ps_r__trees_st_lod = -1;
+int ps_r__trees_st_far = 2;
 int ps_r__dbg_grass_ab = 0;
 // [dx12:mesh] end variables
 // The QA view of the snow passes (da_snow_common.h): 0 off, 1 the paths in colour, 2 also without the grid's cuts.
@@ -2474,6 +2476,8 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__trees_far_detail", &ps_r__trees_far_detail, 0.25f, 4.f);
     CMD4(CCC_RuntimeFloat, "r__shrubs_far_detail", &ps_r__shrubs_far_detail, 0.25f, 4.f);
     CMD4(CCC_RuntimeInteger, "r__trees_force_tier", &ps_r__trees_force_tier, -1, 5);
+    CMD4(CCC_RuntimeInteger, "r__trees_st_lod", &ps_r__trees_st_lod, -1, 7);
+    CMD4(CCC_RuntimeInteger, "r__trees_st_far", &ps_r__trees_st_far, 0, 8);
     // QA: the billboards' runtime bake (TREES.md) - both atlases and the stock path's level_lods copy into $screenshots$,
     // every billboard baked again.
     CMD2(CCC_DaCall, "r__trees_bb_dump", &da_trees_bake_dump);

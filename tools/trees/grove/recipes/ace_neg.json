@@ -3,6 +3,7 @@
  "preset": "Maple - Field",
  "twig": "Ash Twig",
  "dbh_ratio": 0.035,
+ "limb_ratio": 0.082,
  "params": {
   "simulation_flushes": 1,
   "add_regenerate": 0.0,

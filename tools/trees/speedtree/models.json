@@ -1,0 +1,9 @@
+{
+  "que_rob": {
+    "que_rob_st1": {"replaces": ["que_rob_m1"]},
+    "que_rob_st2": {"replaces": ["que_rob_m2"]},
+    "que_rob_st3": {"replaces": ["que_rob_t1", "que_rob_t2"]},
+    "que_rob_st4": {"replaces": ["que_rob_y1", "que_rob_y2"]},
+    "que_rob_st5": {"replaces": ["que_rob_s1", "que_rob_s2"]}
+  }
+}

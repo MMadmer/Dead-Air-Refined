@@ -22,8 +22,8 @@ A recipe's `roots` (`flare`, `count`, `reach`) gives its trees their root flare 
 A conifer's tufts keep their area and take the proportions of its needle layers. tools/shrubs/textures/build_arrays.py
 draws each layer at its own proportions inside that mean element, which covers less of it: the leaves grow by as much
 (`grow`), so a species' leaf area is its layers'. grown.json's "leaves" says per species which layers its leaves are
-and their size. That foliage is drawn as the species' branch card (the trees' layers, tools/shrubs/textures/out/
-tree_layers.json: its element and the leaf area one carries), its wood held to the game's budget (the converter).
+and their size. Each leaf is drawn on its own with the species' layers, on the wood the converter keeps within the
+game's budget.
 A .dtgr file of that folder no recipe lists any more is removed.
 
 Usage: python -I build_grown.py [--work DIR] [--assets DIR] [--only sp1,sp2] [--force] [--jobs N]
@@ -47,7 +47,6 @@ GROWN = os.path.join(HERE, 'grown.json')
 # frame's cost of the crowns; a recipe may set its own `leaves_per_m`.
 LEAVES_PER_M = 3500.0
 LEAF_LAYERS = os.path.join(WORK, 'textures', 'leaf', 'layers.json')
-TREE_LAYERS = os.path.normpath(os.path.join(HERE, '..', '..', 'shrubs', 'textures', 'out', 'tree_layers.json'))
 CONVERTER_SRC = os.path.join(HERE, 'convert')
 CONVERTER = os.path.join(REPO, 'build', 'trees', 'grove_convert.exe')
 
@@ -97,16 +96,6 @@ def conversion_stamp(conv, job, raw):
     return hashlib.sha256('\0'.join((conv, json.dumps(job, sort_keys=True), grown)).encode('utf-8')).hexdigest()
 
 
-def card_of(layers, sp):
-    """The species' branch card: its element's length and width (m) and the leaf area one carries (its coverage of
-    its square, m2); None without one."""
-    e = next((layers[k] for k in (sp, sp[2:] if sp.startswith('t_') else None, 't_' + sp) if k in layers), None)
-    if not e or e.get('card', -1) < 0 or not e.get('card_element') or e.get('card_cover', 0.0) <= 0.0:
-        return None
-    ce, fit = e['card_element'], e['card_fit']
-    return ce['length'], ce['width'], e['card_cover'] * ce['length'] * fit[0] * ce['width'] * fit[1]
-
-
 def leaf_target(recipe, photo):
     """The species' leaves: which of its photographed layers they are drawn with, their mean length (m; 0 for a
     conifer's tufts, which keep their area) and length over width, and how much they grow to keep the layers' area
@@ -143,11 +132,9 @@ def main():
     models = grown.get('models', {})
 
     conv = converter()
-    with open(TREE_LAYERS, encoding='utf-8') as f:
-        cards = json.load(f)['species']
     with open(LEAF_LAYERS, encoding='utf-8') as f:
         photo = json.load(f)
-    todo, listed, missing, leaves, missing_card = [], set(), [], {}, []
+    todo, listed, missing, leaves = [], set(), [], {}
     for name in sorted(os.listdir(os.path.join(HERE, 'recipes'))):
         if not name.endswith('.json'):
             continue
@@ -157,13 +144,8 @@ def main():
         target = leaf_target(recipe, photo)
         if target:
             leaves[sp] = target
-        card = card_of(cards, sp)
-        if not card and (not only or sp in only):
-            missing_card.append(sp)
         for v in recipe.get('variants', []):
             listed.add(v['name'])
-            if not card:
-                continue
             raw = os.path.join(o.work, 'grove', sp, v['name'] + '_raw.json')
             if not os.path.isfile(raw):
                 missing.append(v['name'])
@@ -174,12 +156,12 @@ def main():
             stats = os.path.join(o.work, 'grove', sp, v['name'] + '_stats.json')
             grow = target['grow'] if target else 1.0
             roots = dict(recipe.get('roots', {}))
-            job = dict(raw=raw, out=out, stats=stats, card_len=card[0], card_wid=card[1],
-                       card_area=round(card[2], 6), tufts=float(recipe.get('tufts', 0.0)),
+            job = dict(raw=raw, out=out, stats=stats, tufts=float(recipe.get('tufts', 0.0)),
                        leaf_scale=round(float(v.get('leaf_scale', recipe.get('leaf_scale', 1.0))) * grow, 4),
                        leaf_keep=float(v.get('leaf_keep', recipe.get('leaf_keep', 1.0))),
                        leaves_per_m=float(recipe.get('leaves_per_m', LEAVES_PER_M)),
-                       dbh_ratio=float(recipe.get('dbh_ratio', 0.0)))
+                       dbh_ratio=float(recipe.get('dbh_ratio', 0.0)),
+                       limb_ratio=float(recipe.get('limb_ratio', 0.0)))
             for key, arg, kind in (('flare', 'root_flare', float), ('count', 'roots', int),
                                    ('reach', 'root_reach', float)):
                 if key in roots:
@@ -244,9 +226,7 @@ def main():
 
     for line in failed:
         print('failed', line)
-    for sp in missing_card:
-        print('failed %s: no branch card in %s' % (sp, TREE_LAYERS))
-    if failed or missing_card:
+    if failed:
         sys.exit(1)
 
 

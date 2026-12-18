@@ -224,6 +224,8 @@ extern ECORE_API float ps_r__shrubs_far_detail; // r__shrubs_far_detail (QA): th
 extern ECORE_API float ps_r__trees_far_detail; // r__trees_far_detail (QA): the thinned leaves' and clusters' tiers longer
 extern ECORE_API float ps_r__trees_detail; // r__trees_detail (QA): the crowns' leaf and wood floors divided (da_trees.cpp frame_begin)
 extern ECORE_API int ps_r__trees_force_tier; // r__trees_force_tier (QA): every tree in one tier, -1 off (da_trees.cpp view)
+extern ECORE_API int ps_r__trees_st_lod; // r__trees_st_lod (QA): every SpeedTree model on one level, -1 by its height (da_trees.cpp mesh_level)
+extern ECORE_API int ps_r__trees_st_far; // r__trees_st_far: a SpeedTree model's leaves from this level on without their flutter (da_trees.cpp draw_lists)
 extern ECORE_API int ps_r__dbg_grass_ab; // r__dbg_grass_ab: one A/B of the grass paths next frame
 // [dx12:mesh] end variables
 extern ECORE_API int ps_r__dbg_snow; // r__dbg_snow: the QA view of the snow passes (0 off, 1 paths, 2 no grid cuts)

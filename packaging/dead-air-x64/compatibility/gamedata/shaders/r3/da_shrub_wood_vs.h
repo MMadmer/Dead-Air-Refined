@@ -421,6 +421,7 @@ shrub_ring	shrub_ring_at	(uint index, shrub_elem E, float3 dir, float len, float
 	return R;
 }
 
+#ifndef SHRUB_WOOD_NO_MAIN
 v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
 	v2p_shrub_wood O = (v2p_shrub_wood)0;
@@ -596,3 +597,4 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	return O;
 #endif
 }
+#endif

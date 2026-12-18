@@ -187,24 +187,21 @@ variant. `--addon` grows in Blender with the add-on itself (`export_grove.py`, i
 `grove_accel.py`'s calls into the same shade code), the reference, and with `--previews` the views of
 `render_views.py`. The converter (`tools/trees/grove/convert`, Go: every variant at once on every core, about a second a tree) writes the `.dtgr` of each as a game-ready model
 (`tools/trees/FORMAT.md`, "The converter"): its wood at most 25000 triangles as the engine draws it for a viewer at the
-trunk - its wood first thinned alike where the trunk at breast height is thicker than the species' diameter for that
-height (the recipe's `dbh_ratio`: The Grove's trunk is as thick as its tips make it, and a tree grown alone carries far
-more than one in a stand), then the trunk and its roots, then the branches by what each shows for its triangles (the
-foliage it carries, its silhouette), each on a kept one, the polylines simplified within their radius and a fiftieth of their length, the
-levels by the base radius, the dead wood kept from 6 mm -, its foliage the species' branch card (the trees' layers'
-`card`, `TREES_TEXTURES.md`) at most 7500 times: as many as cover the leaf area the engine drew before - each twig's
-leaves the size and proportions of the photographed layers they are drawn with (the species' leaves, a compound
-species' leaflets, or its whole leaves where the twig carries whole leaves, `"leaf_layers": "whole"`), grown further
-by `leaf_scale` where the crown came out sparser than the photographs, `leaves_per_m` of them a metre of the tree's
-height (3500, a recipe's own over it), their area kept by up to 1.6 squared -, spread over the twigs as their foliage
-is dense, each on its twig's foot (within half its length of the kept wood) toward its leaves. The species says
-`leaf_cards` (the share of a card's element its leaves cover), and the engine draws each of these leaves as one quad of
-the card layer at every tier, turned to the eye about its stem like a far spray's card (`da_trees.cpp` `leaf_draws`;
-its tiers by the card's size); its flowers, fruit and catkins are scattered over the cards at the rates of the leaves
-and shoots each stands for (`da_shrub_gen.cpp` `card_blooms`), reckoned by the leaf the species writes (`leaf_len`,
-`leaf_wid`: its grown leaves' size from `grown.json`; a conifer's `needle_len` and `leaf_spacing`, a tuft under a square
-centimetre taken as one) and the shoot (`shoot_len`). A template bears 100000 of them at most: over that they thin alike
-over every card.
+trunk - the trunk first thinned where at breast height it is thicker than the species' diameter for that height (the
+recipe's `dbh_ratio`: The Grove's trunk is as thick as its tips make it, and a tree grown alone carries far more than
+one in a stand) and the limbs brought to the base diameter laser scans of real trees give them against the trunk (the
+recipe's `limb_ratio`: The Grove's limbs come out up to three times too thin), every radius between by its place on a
+logarithmic scale, the tips as grown -, then the trunk and its roots, then
+the branches by what each shows for its triangles (the foliage it carries, its silhouette), each on a kept one, the
+polylines simplified within their radius and a fiftieth of their length, the levels by the base radius, the dead wood
+kept from 6 mm -, and its leaves one by one where The Grove grew them: each twig's leaves the size and proportions of
+the photographed layers they are drawn with (the species' leaves, a compound species' leaflets, or its whole leaves
+where the twig carries whole leaves, `"leaf_layers": "whole"`), grown further by `leaf_scale` where the crown came out
+sparser than the photographs, `leaves_per_m` of them a metre of the tree's height (3500, a recipe's own over it), their
+area kept by up to 1.6 squared. The twigs that grow on the kept wood give their leaves first, so that a leaf sits
+where its twig meets the wood the engine draws (the stats' `leaf_gap`: a few centimetres); the engine draws each leaf
+as the species' leaf at every tier (`da_trees.cpp` `leaf_draws`), and its flowers, fruit and catkins come at the
+leaves' axils and the shoots' tips at the species' rates (`da_shrub_gen.cpp` `grown_blooms`).
 `build_grown.py` converts every species' variants into the asset source's
 `gamedata/meshes/da/trees` (a variant whose conversion - the converter, its settings, the raw export's stamp - is the
 one its file was made by left as it is, `<variant>_dtgr.stamp`; a file without one is converted again) and lists them in `grown.json` (with each species' leaf layers and size), which
@@ -480,6 +477,116 @@ same cover, soft. A lower leaf floor changed nothing there (they stand over it) 
   (`shrub_seas_lead`; the data keeps `leaf_out` at 1 through the winter, so the lead moves the state, not each
   leaf's rank). The ray tracing stand-ins (above) follow the same rows.
 
+## SpeedTree models
+
+A species names its SpeedTree models apart from its grown ones: `st_models = <name>.st9, ...` (`meshes\da\trees\
+<name>.st9`, the format in `tools/trees/FORMAT.md`, read by `da_st9::read`) and `st_replaces = <grown model>, ...`, the
+grown models they stand for, beside `models`, which names grown trees alone (a `.st9` name there is logged as an unknown
+model and skipped). The Vulkan renderer resolves a species' models at their first use on a level: when every model of
+`st_models` reads, the grown models of `st_replaces` are left out; when one is missing or refused, the species keeps
+all its grown models beside the SpeedTree models that read, and the log says so once. The DirectX renderers read
+`models` alone. A model is read at its first use: its height, the height its crown starts at and its crown's width are its measures
+when a stock kind's tree picks among the species' models, as a grown tree's are. A file that cannot be read is
+refused with its reason (`! [trees] st9 <name> refused: <reason>`) and its trees stay stock.
+
+**A mesh tree.** A template that wears a SpeedTree model holds no elements: it is the model's box, height and crown at
+its fit to the kind (the kind's height over the model's, within `kFitScale`) and its collision. Every template of
+one model and species shares one mesh on the GPU, built on the task pool at the level's load (`TreePopulation::
+build_meshes`): the vertices of every level, wood and foliage apart, in the model's metres - the fit goes into the
+tree's record (its scale times the fit), never into the vertices. A vertex (36 bytes, `pack_vertex`): the position,
+the wood's offset to its place at the next level (half floats), the occlusion, the flags (the file's binormal mirrored, the
+bone's order off the trunk, its radius), the normal and the texture's side (octahedral), the texture's coordinates (the
+wood's in the model's metres: the median scale of the finest level's triangles), and the wood's limb (weight, phase,
+sway axis, length) or the leaf's record. The wood is the file's levels; the foliage is one run of the finest level's
+leaves for every level, in the order of their rank (`tools/trees/FORMAT.md`), so a level's leaves are a prefix of its
+indices. A leaf's record (32 bytes): its anchor, its limb, its orders in the year (when it comes out and when it falls,
+from its height in the crown and its occlusion with the species' `autumn_order`, as `generate_grown` gives a grown leaf
+its own, its own share from its identity), its light, its length - its farthest vertex from the anchor - and its width
+over its length, its middle off its anchor, and its identity (a hash of its anchor apart from its rank: its season's
+share, its layer, its mirror, its flutter and its fade are its own on every level and in every pass). The leaf's width
+on the screen, which the leaf's pixel shader reads as a grown leaf's, follows from its length with its level's scale,
+the fit and the growth. The indices are 32-bit, from a run's first vertex. The triangles are let go once on the GPU.
+The log says per model `* [trees] st9 <name> (<species>): L levels (wood triangles / leaves drawn, their scale: a / k
+xs, ...), N vertices, n leaves, n bones, n KB; read in r ms, its mesh built in b ms` (the card levels marked `cards`)
+and the meshes' sum.
+
+**Levels.** A tree's level is chosen on the CPU every frame by its height on the render (render pixels): the finest
+from the preset's `kStPx` on (Minimum 950, Low 820, Default 700, High 600, Extreme 520, over `r__trees_lod_scale`),
+each next from 0.45 of the one before, the last on to the trees' far distance. Over the last quarter of a level's
+distances the level morphs into the next: the wood's vertices run to their next level's places (the Modeler's own
+smooth change of detail), the foliage to the next level's leaves and scale. A model is made with up to five levels; the
+last is thinned for the far cascade and the rain map. Every level is unmorphed in the shadows: sun cascade c takes
+the view's level there plus 1 + c (at most the last), the farthest cascade the last; the shadowed lights one level
+coarser than the view's; the rain map the last level's foliage. A tree goes into one list a frame per pass, mesh,
+level, mirror, whether it stands bare and, in the view, whether it fades into its billboard; a list is one instanced
+draw. No leaf budget, chunks or bends apply to a mesh tree.
+
+**The foliage's ladder.** The foliage's levels are the engine's, the scheme open-world games use for trees: near, the
+single leaves on their twigs; far, few large branch cards. Level `e` draws the first leaves by their rank, each grown
+about its middle by `kStLeafScale` (1, 2.4, 4, 6.5, 10.5, then 1.6 times the one before) and the level keeping
+`min(1, c / scale^2)` of them, so the foliage's area stays: `c` is 1 on a leaf level and, from level
+`r__trees_st_card` (1) on, the species' leaf cover over its card's (`leaf_fit`'s fourth value over `card_cover`),
+where a kept leaf is the species' branch card (the third layer of `leaf_tex`) on a quad of the card's proportions
+(`card_fit`, its width over its length) and the leaf's area times the scale squared. Level 1's scale makes an oak's
+card the size its picture was taken at - half a metre of a branch, its leaves life-sized -, so the crown's grain gets
+finer where the single leaves end, never coarser. A card is lit as the crown (`da_shrub_leaf_ps.h`: the crown's
+normal is 0.85 of its shading normal, a leaf's a third to a half): a spray of leaves turned every way has no facing
+of its own, and cards lit by theirs read as a mosaic of flat squares. A species without a card keeps its leaves on
+those levels and `c` 1. The preset's column `st_leaves` (Minimum 0.5, Low 0.6, Default 0.75, High 0.9, Extreme 1) is the share of a
+level's leaves it draws, their scale divided by its square root; it is a count at the draw (`Mesh::leaf_levels`), and a
+preset's change builds nothing again. Toward the next level a leaf the next level drops shrinks into its middle and a
+kept one grows to the next scale (`s^2 = s1^2 - (s1^2 - s0^2) * (1 - m)^2`); toward the first card level each leaf
+turns into its card when the morph passes its own hash. Every pass scales the leaves alike (the view, the far leaves,
+the shadows, the rain map, the bake), so a tree's shadow is its foliage's shape. The statistics count the triangles a
+level really draws.
+
+**Billboard.** A mesh template takes its cell sets in the atlas as a grown one (its living look and its dead look), and
+the bake draws them from its mesh: its billboard level - the coarsest that still has every limb, the last but one of
+three levels and more, else the last - under the mesh's own vertex shaders and the bake's pixel shaders
+(`da_tree_bake_wood.ps`, `da_tree_bake_leaf.ps`), unmorphed, without wind, at the set's look (youth, hemisphere light,
+dead, red needles, season). The season's jump, the stale sets and the progressive bake treat them as a grown
+template's. Past the billboard distance a mesh tree is its billboard and its mesh is not drawn; over the band the grown
+trees dissolve in (`kBand`) its billboard's alpha rises while the mesh leaves: each leaf by its own hash against the
+tree's fade, shrinking into its anchor (its motion vector exact), the wood under the far bark's dither. The fade
+travels in the item's second word with the morph (16 bits each). A tree that is its billboard in the view keeps
+casting from its last level inside the cascades' reach. A template the atlas had no room for (or a bake without its
+shaders) keeps its last level out to the far distance.
+
+**Far leaves.** From level `r__trees_st_far` on (default 2, 0..8) the foliage takes `da_tree_mesh_leaf_far.vs` (and
+`da_tree_mesh_leaf_far_shadow.vs` in the shadows, so the shadow moves with the view): no flutter, the leaf moves with
+its limb and the trunk alone, its motion vector by that sway. The leaf's look is kept whole: every output of it reaches
+the pixel shader below 3 pixels too (the fold and the gloss by the leaf's width, the colour, the crown's normal, the
+snow).
+
+**The view's cut.** With `r__trees_cut` the view's runs go through `r3\da_tree_mesh_cut.cs` (`da_veg.cpp`
+`mesh_cut`): a group a run, a lane a tree, out of the view by its model's bounding sphere (with a margin for the sway)
+or behind the depth pyramid (`r__trees_occlusion`) it leaves the run; the survivors are packed and each run's two
+draws (wood, foliage) are indirect with their counts. The cut is one dispatch over every run of the view against the
+vegetation stage's depth pyramid (`da_hzb_build_stage`, built once a frame), and the G-buffer pass resumes once after it.
+
+**Shading.** The vertex shaders `r3\da_tree_mesh_*.vs` (`da_tree_mesh_vs.h`) fill the grown trees' pixel shaders'
+inputs. The wood (`da_tree_mesh_wood.vs` under `da_shrub_wood_solid.ps` at the finest level, `da_tree_mesh_wood_far.vs`
+under `da_shrub_wood_far.ps` past it and over the billboard's band) wears the species' bark by the file's coordinates over the species' tile, its
+upper bark by the height as a grown trunk's, its young twig's skin by its bone's radius, no junction; its front faces
+are the outside (a mirrored placement turns the cull). The foliage (`da_tree_mesh_leaf.vs` under `da_shrub_leaf.ps`,
+two-sided) is a grown leaf in all but its shape: its texture layer and mirror by its identity, read at `(u, 1 - v)`, its
+season by its orders (`shrub_leaf_fate_of`, `shrub_leaf_grow` and `shrub_leaf_look`, shared with the grown leaves),
+growing about its anchor, a leaf not out or fallen collapsed into it, a withered leaf's colour, a dead tree bare.
+
+**Wind.** The game's wind, the grown trees' oscillators: the trunk's sway (`shrub_tree_sway`) and each limb's from the
+bones - across its horizontal axis with the trunk's push and on its own phase, a smaller nod, by its weight and length.
+A leaf moves with its anchor's limb and flutters about its anchor by the species' `flutter`, more toward its tip. The
+same in every pass but the rain map; the previous frame's position for the motion vectors.
+
+**Passes.** The G-buffer (`da_veg` gbuffer, `render_meshes` pass 0), the sun's cascades (`render_cascade`), the rain
+map (`render_rain`) and the shadowed local lights (`lights_prepare`'s `light_begin` / `light_end` / `lights_upload`,
+`render_light`'s `render_light_meshes`). The ray-traced stand-ins stay the stock models'. `r__gpu_log`'s `trees` holds
+the mesh draws.
+
+**Collision.** The file's collision objects when it has any (each a chain of two rings, the lowest first); else its
+bones: the trunk's chain (the thickest child at every fork) and its thickest limbs by volume, held to the grown hull's
+radii and count. The climbable top and the trunk's radius come from it as from a grown tree's hull.
+
 ## The billboards
 
 No billboard atlas ships: the engine draws every far picture of the vegetation itself, for the season's day, and
@@ -600,6 +707,12 @@ youth, dead, red, the hemisphere ratio) and `da_trees_bb_mark` (cleared: its cel
 - `r__trees_force_tier -1..5` (QA): every tree in one tier (0 hulls, 1 quads, 2 thinned quads, 3 clusters, 4 blobs, 5 the
   billboard), its pixel floor still its distance's; -1 as drawn.
 - `r__trees_lod_scale <0.05..20>` (QA, default 1): scales the tiers' distances and `R`.
+- `r__trees_st_lod -1..7` (QA): every SpeedTree model on one level (its last where it has fewer); -1 by its height on
+  the render.
+- `r__trees_st_far 0..8` (default 2): a SpeedTree model's leaves from this level on without their flutter
+  (`da_tree_mesh_leaf_far.vs`; "SpeedTree models", "Far leaves").
+- `r__trees_st_card 1..8` (default 1): a SpeedTree model's foliage from this level on is the species' branch cards
+  ("The foliage's ladder"); a level's leaf count follows it at the next frame.
 - `r__trees_detail <0.25..8>` (QA, default 1): multiplies the preset's crown detail (the leaves' floor and a leafy
   crown's wood floors divided by it); `r__trees_far_detail <0.25..4>` (QA, default 1): the thinned leaves' and the
   clusters' tiers end at their leaf pixels divided by it (0.5: the tiers before 1.6.0's fix round).
@@ -644,7 +757,10 @@ The level log prints `* [trees] data: ...`, the census line, `* [trees] T templa
 on the CPU, WxH atlas of P px cells, the foliage atlas half that, day D`,
 `* [lods] level_lods: N stock-path vegetation placements of M models to draw again`, `* [lods] level_lods calibrated
 against Dead Air's bake: gains r g b, ...` and `* [lods] level_lods composed: C vegetation cells ... ms`;
-`r__trees_stats` ends with the bake's figures. `r__gpu_log` adds `trees` (the G-buffer draws), `trees_bend` (their
+`r__trees_stats` ends with the bake's figures and, with SpeedTree models, their meshes, trees, this frame's view per
+level (trees, triangles), how many stood as their billboards and how many in the band, the instances of each pass,
+the triangles of each sun cascade and of the lights' lists, and the view's cut (its runs).
+`r__gpu_log` adds `trees` (the G-buffer draws), `trees_bend` (their
 bends and the GPU cut), `trees_bb` (the billboards), `trees_bake` (the bakes, both atlases) and `trees_cpu` (the frame's choice, chunk
 builds and uploads).
 

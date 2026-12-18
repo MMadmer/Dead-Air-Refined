@@ -23,7 +23,7 @@ const (
 	levelR1, levelR2 = 0.04, 0.012
 	// A branch whose last radius is this (m) or more ends in a rounded end, not an open tube.
 	nubR = 0.0035
-	// The kept wood's sample spacing (m) for finding a card's branch.
+	// The kept wood's sample spacing (m) for finding the branch a leaf grows on.
 	sampleStep = 0.02
 	// The thinnest trunk (m, its radius at breast height) given surface roots; the depth (m) the trunk goes on into the
 	// ground past its foot (a tree on a slope keeps its downhill side in the ground).
@@ -36,10 +36,10 @@ const (
 	// branch's length; the trunk's own.
 	tolK, tolMin, tolLen   = 1.0, 0.01, 0.02
 	trunkTolK, trunkTolMin = 0.5, 0.008
-	// A card whose twig's foot is further from the kept wood than this share of its length is drawn to that distance.
-	cardReach = 0.5
-	// The largest a card grows to keep the area (m; the file's leaves are under a metre).
-	cardSize = 0.9
+	// A twig whose foot is this near the kept wood grows on it (m): its branch was kept.
+	twigOn = 0.03
+	// The largest a leaf grows to keep the area (m; the file's leaves are under a metre).
+	leafSize = 0.99
 	// The step (m) the branches are sampled at to find the one each twig grows on.
 	carryStep = 0.05
 )
@@ -109,29 +109,61 @@ func breastRadius(c []V3, r []float64) float64 {
 	return interp(h, y, r)
 }
 
-// The share every radius of a grown tree keeps: a trunk is as thick as its tips make it (the more tips, the thicker; a
-// tree grown alone carries many more than one grown in a stand), and over the species' breast-height diameter for its
-// height (ratio, that diameter a metre of height; 0: none) the whole wood thins alike, as if its tips had grown that
-// much thinner.
-func thinning(br []rawBranch, ratio float64) float64 {
-	if ratio <= 0 {
-		return 1
-	}
+// A grown tree's wood brought to the species' measured proportions: The Grove's trunk is as thick as its tips make it
+// (the more tips, the thicker; a tree grown alone carries many more than one grown in a stand), and its limbs are thinner
+// against the trunk than the laser scans of real trees show. Every radius is scaled by a factor that runs, on a
+// logarithmic scale of the radius, from one at the living tips' median radius (the tips keep their grown size) through
+// the limbs' factor at the median base of the first-order branches a metre long or more (their base diameter limb times
+// the trunk's at breast height; 0: none) to the trunk's at its breast height (its diameter ratio times the tree's height
+// at the most; 0: never thinned), held beyond either end. The limbs' factor is kept where a thicker radius still comes out
+// thicker. The trunk's and the limbs' factors are returned.
+func slenderize(br []rawBranch, ratio, limb float64) (float64, float64) {
 	c := make([]V3, len(br[0].P))
 	for k, p := range br[0].P {
 		c[k] = toEngine(p)
 	}
 	top := math.Inf(-1)
+	var tips, bases []float64
 	for _, b := range br {
 		for _, p := range b.P {
 			top = math.Max(top, toEngine(p)[1])
 		}
+		if b.Dead || len(b.R) == 0 {
+			continue
+		}
+		tips = append(tips, b.R[len(b.R)-1])
+		if b.Parent == 0 {
+			if s := arclen(b.P); s[len(s)-1] >= 1.0 {
+				bases = append(bases, b.R[0])
+			}
+		}
 	}
 	rb := breastRadius(c, br[0].R)
-	if rb <= 0 {
-		return 1
+	thin := 1.0
+	if ratio > 0 && rb > 0 {
+		thin = math.Min(1, ratio*(top-c[0][1])/(2*rb))
 	}
-	return math.Min(1, ratio*(top-c[0][1])/(2*rb))
+	r0 := math.Max(median(tips), 1e-4)
+	if rb <= r0 {
+		return 1, 1
+	}
+	// The anchors: (the radius's logarithm over the tips', the factor's logarithm).
+	xs, ys := []float64{0}, []float64{0}
+	kl := 1.0
+	if rl := median(bases); limb > 0 && len(bases) > 0 && rl > r0 && rl < rb {
+		kl = math.Min(clamp(limb*rb*thin/rl, 0.5, 3), thin*math.Pow(rb/rl, 0.8))
+		xs, ys = append(xs, math.Log(rl/r0)), append(ys, math.Log(kl))
+	}
+	if thin >= 1 && kl == 1 {
+		return 1, 1
+	}
+	xs, ys = append(xs, math.Log(rb/r0)), append(ys, math.Log(thin))
+	for i := range br {
+		for k, r := range br[i].R {
+			br[i].R[k] = r * math.Exp(interp(clamp(math.Log(r/r0), 0, xs[len(xs)-1]), xs, ys))
+		}
+	}
+	return thin, kl
 }
 
 // A trunk with its root flare: points put into its line where the flare is (the line itself unchanged), every radius
@@ -264,7 +296,7 @@ type axisRec struct {
 	first, count, flags uint32
 }
 
-type cardRec struct {
+type leafRec struct {
 	p, dir, side V3
 	len, wid     float64
 	axis         uint32
@@ -289,12 +321,13 @@ type Stats struct {
 	Points       int           `json:"points"`
 	Twigs        int           `json:"twigs"`
 	LeafArea     float64       `json:"leaf_area"`
-	CardArea     float64       `json:"card_area"`
 	Leaves       int           `json:"leaves"`
-	Card         [2]float64    `json:"card"`
-	CardGap      [2]float64    `json:"card_gap"`
+	LeafGrow     float64       `json:"leaf_grow"`
+	LeafGap      [2]float64    `json:"leaf_gap"`
+	LeavesOn     float64       `json:"leaves_on"`
 	ButtR        float64       `json:"butt_r"`
 	Thin         float64       `json:"thin"`
+	Limb         float64       `json:"limb"`
 	Height       float64       `json:"height"`
 	Box          [2][3]float64 `json:"box"`
 }
@@ -314,12 +347,7 @@ func convert(j *Job) (*Stats, error) {
 			return nil, errors.New("a branch before its parent")
 		}
 	}
-	thin := thinning(br, j.DbhRatio)
-	for i := range br {
-		for k := range br[i].R {
-			br[i].R[k] *= thin
-		}
-	}
+	thin, limb := slenderize(br, j.DbhRatio, j.LimbRatio)
 
 	// Every branch that could be kept (the living, the dead from DeadR on, under such a parent) simplified (engine
 	// space), with its level (by its radius, never above its parent's) and its triangles from the eye.
@@ -375,8 +403,8 @@ func convert(j *Job) (*Stats, error) {
 	roots := surfaceRoots(trunk, breastRadius(trunk[1:], geo[0].r[1:]), g, j.Roots, j.RootReach)
 
 	// The foliage The Grove grew: each twig's leaves (a conifer's needles gathered into tufts) at the sizes the engine
-	// drew them with before, LeafKeep of them, at most LeavesPerM a metre of the tree's height (the area of the rest kept
-	// by up to LeafGrowCap squared): their area, bladeFill of each element's, is what the cards cover.
+	// draws them with (the photographed layers'), LeafKeep of them alike along every twig, at most LeavesPerM a metre of
+	// the tree's height (the area of the rest kept by up to LeafGrowCap squared).
 	parts := map[string]*twigPart{}
 	var twigs group
 	var mu sync.Mutex
@@ -429,23 +457,34 @@ func convert(j *Job) (*Stats, error) {
 			med = (at(total/2-1) + at(total/2)) / 2
 		}
 	}
-	elementArea := func(f *leaf) float64 {
+	leafDims := func(f *leaf) (float64, float64) {
 		if j.Tufts > 0 {
-			return f.len * f.wid * j.LeafScale * j.LeafScale
+			return f.len * j.LeafScale, f.wid * j.LeafScale
 		}
 		k := j.LeafScale
 		if j.LeafLen > 0 {
 			k = j.LeafScale * (j.LeafLen / med)
 		}
 		if j.LeafAspect > 0 {
-			return f.len * k * (f.len * k / j.LeafAspect)
+			return f.len * k, f.len * k / j.LeafAspect
 		}
-		return f.len * k * (f.wid * k)
+		return f.len * k, f.wid * k
+	}
+	// The leaves kept along a twig of n: LeafKeep of them, evenly.
+	keptOf := func(n int) []int {
+		var ks []int
+		for x := 0; x < n; x++ {
+			if math.Floor(float64(x+1)*j.LeafKeep) > math.Floor(float64(x)*j.LeafKeep) {
+				ks = append(ks, x)
+			}
+		}
+		return ks
 	}
 	for _, p := range parts {
 		p.area = make([]float64, len(p.leaves))
 		for i := range p.leaves {
-			p.area[i] = elementArea(&p.leaves[i]) * bladeFill
+			l, w := leafDims(&p.leaves[i])
+			p.area[i] = l * w * bladeFill
 		}
 		p.sum = pairwiseSum(p.area)
 	}
@@ -457,9 +496,8 @@ func convert(j *Job) (*Stats, error) {
 		p := parts[insts[i].O]
 		area[i] = p.sum * j.LeafKeep
 		feet[i] = toEngine(xform(&insts[i].M, p.lines[0].p[0]))
-		nAll += float64(len(p.leaves))
+		nAll += float64(len(keptOf(len(p.leaves))))
 	}
-	nAll *= j.LeafKeep
 	height := math.Inf(-1)
 	for _, i := range order {
 		for _, q := range geo[i].ce {
@@ -470,11 +508,6 @@ func convert(j *Job) (*Stats, error) {
 	budget := math.Inf(1)
 	if j.LeavesPerM > 0 {
 		budget = j.LeavesPerM * height
-	}
-	areaSum := pairwiseSum(area)
-	leafArea := 0.0
-	if nAll > 0 {
-		leafArea = areaSum * math.Min(1.0, budget*(j.LeafGrowCap*j.LeafGrowCap)/nAll)
 	}
 
 	// What a branch shows: the foliage of the twigs whose feet are nearest it, its own silhouette, and its descendants'.
@@ -580,7 +613,7 @@ func convert(j *Job) (*Stats, error) {
 		radii = append(radii, rl.r...)
 	}
 
-	// The living wood kept, sampled along its centre lines: a card belongs to the wood nearest its twig's foot.
+	// The living wood kept, sampled along its centre lines: a leaf grows on the wood nearest it.
 	var owner []int
 	var at []float64
 	samp = samp[:0]
@@ -605,24 +638,28 @@ func convert(j *Job) (*Stats, error) {
 	}
 	wood := newKD(samp)
 
-	// The cards: the foliage's area over what one carries (CardArea: its covered share of its square), CardMax at most,
-	// larger to keep the area. Their places: the twigs in a space-filling order, a card at the twig where the running
-	// foliage area passes each card's share - the cards spread as the foliage is dense -, standing on the twig's foot
-	// along it toward its leaves, turned to their mean upper side.
-	nCards := 0.0
-	if areaSum > 0 {
-		nCards = leafArea / j.CardArea
-	}
+	// The leaves: the twigs that grow on the kept wood (their feet within twigOn of it) first, as many taken - evenly in
+	// a space-filling order of their feet - as hold the budget, then, while it is not held, the nearest of the others;
+	// their leaves grown by up to LeafGrowCap to keep the area. Each leaf stays where it grew, on the living wood kept
+	// nearest it; one beyond LeafReach of that wood is drawn along the way to it to that distance, so that no leaf
+	// stands in the air.
 	grow := 1.0
-	if nCards > float64(j.CardMax) {
-		grow = math.Sqrt(nCards / float64(j.CardMax))
+	if nAll > budget {
+		grow = math.Min(j.LeafGrowCap, math.Sqrt(nAll/budget))
 	}
-	grow = math.Min(grow, cardSize/math.Max(j.CardLen, j.CardWid))
-	n := min(int(math.RoundToEven(nCards/(grow*grow))), j.CardMax)
-	cardLen, cardWid := j.CardLen*grow, j.CardWid*grow
-	var cards []cardRec
+	var leaves []leafRec
 	var gaps []float64
-	if n > 0 && len(samp) > 0 {
+	leafArea, onShare := 0.0, 0.0
+	if nAll > 0 && len(samp) > 0 {
+		footGap := make([]float64, len(feet))
+		nOn := 0.0
+		for i, f := range feet {
+			footGap[i], _ = wood.nearest(f)
+			if footGap[i] <= twigOn {
+				nOn += float64(len(keptOf(len(parts[insts[i].O].leaves))))
+			}
+		}
+		onShare = nOn / nAll
 		fmin := V3{math.Inf(1), math.Inf(1), math.Inf(1)}
 		for _, f := range feet {
 			for a := 0; a < 3; a++ {
@@ -641,45 +678,54 @@ func convert(j *Job) (*Stats, error) {
 		for i := range ord {
 			ord[i] = i
 		}
-		sort.SliceStable(ord, func(a, b int) bool { return codes[ord[a]] < codes[ord[b]] })
-		cum := make([]float64, len(ord))
-		run := 0.0
-		for i, x := range ord {
-			run += area[x]
-			cum[i] = run
-		}
-		last := cum[len(cum)-1]
-		for a := 0; a < n; a++ {
-			v := (float64(a) + 0.5) * last / float64(n)
-			k := sort.Search(len(cum), func(i int) bool { return cum[i] >= v })
-			ii := ord[min(k, len(ord)-1)]
-			m := &insts[ii].M
+		sort.SliceStable(ord, func(a, b int) bool {
+			oa, ob := footGap[ord[a]] <= twigOn, footGap[ord[b]] <= twigOn
+			if oa != ob {
+				return oa
+			}
+			if oa {
+				return codes[ord[a]] < codes[ord[b]]
+			}
+			return footGap[ord[a]] < footGap[ord[b]]
+		})
+		share := math.Min(1, budget/math.Max(nOn, 1))
+		run, taken := 0.0, 0.0
+		for _, ii := range ord {
 			part := parts[insts[ii].O]
-			foot := feet[ii]
-			var c, up V3
-			for x, f := range part.leaves {
-				w := part.area[x]
-				c = c.add(toEngine(xform(m, f.p.add(f.dir.mul(0.5*f.len)))).mul(w))
-				up = up.add(toEngine(xdir(m, f.up)).mul(w))
+			ks := keptOf(len(part.leaves))
+			if len(ks) == 0 {
+				continue
 			}
-			c = c.div(math.Max(part.sum, 1e-12))
-			d, kk := wood.nearest(foot)
-			gaps = append(gaps, d)
-			// (A twig whose branch was not kept: its card drawn to within cardReach of the wood, along the way from it.)
-			if d > cardReach*cardLen {
-				foot = samp[kk].add(foot.sub(samp[kk]).mul(cardReach * cardLen / d))
+			n := float64(len(ks))
+			if footGap[ii] <= twigOn {
+				run += share * n
+				if run < 0.5*n {
+					continue
+				}
+				run -= n
+			} else if taken+0.5*n > budget {
+				break
 			}
-			stem := part.lines[0].p
-			var dr V3
-			if c.sub(foot).norm() > 0.01 {
-				dr = unit(c.sub(foot), yAxis)
-			} else {
-				dr = unit(toEngine(xdir(m, stem[len(stem)-1].sub(stem[0]))), yAxis)
+			taken += n
+			m := &insts[ii].M
+			for _, x := range ks {
+				f := &part.leaves[x]
+				b := toEngine(xform(m, f.p))
+				dr := unit(toEngine(xdir(m, f.dir)), yAxis)
+				up := toEngine(xdir(m, f.up))
+				up = unit(up.sub(dr.mul(up.dot(dr))), unit(dr.cross(V3{0, 0, 1}), yAxis))
+				// (cross(dir, side) is the leaf's upper side.)
+				side := unit(up.cross(dr), yAxis)
+				l, w := leafDims(f)
+				l, w = math.Min(l*grow, leafSize), math.Min(w*grow, leafSize)
+				d, kk := wood.nearest(b)
+				gaps = append(gaps, d)
+				if d > j.LeafReach {
+					b = samp[kk].add(b.sub(samp[kk]).mul(j.LeafReach / d))
+				}
+				leaves = append(leaves, leafRec{b, dr, side, l, w, uint32(index[owner[kk]]), at[kk]})
+				leafArea += l * w * bladeFill
 			}
-			up = unit(up.sub(dr.mul(up.dot(dr))), unit(dr.cross(V3{0, 0, 1}), yAxis))
-			// (cross(dir, side) is the card's upper side, as a leaf's.)
-			side := unit(up.cross(dr), yAxis)
-			cards = append(cards, cardRec{foot, dr, side, cardLen, cardWid, uint32(index[owner[kk]]), at[kk]})
 		}
 	}
 
@@ -687,7 +733,7 @@ func convert(j *Job) (*Stats, error) {
 	le := binary.LittleEndian
 	w := func(v interface{}) { _ = binary.Write(&buf, le, v) }
 	buf.WriteString("DTGR")
-	w([7]uint32{3, uint32(len(axes)), uint32(len(points)), uint32(len(cards)), 0, 0, 0})
+	w([7]uint32{3, uint32(len(axes)), uint32(len(points)), uint32(len(leaves)), 0, 0, 0})
 	for _, a := range axes {
 		w(a.parent)
 		w(a.level)
@@ -697,7 +743,7 @@ func convert(j *Job) (*Stats, error) {
 	for i, q := range points {
 		w([4]float32{float32(q[0]), float32(q[1]), float32(q[2]), float32(radii[i])})
 	}
-	for _, l := range cards {
+	for _, l := range leaves {
 		w([11]float32{float32(l.p[0]), float32(l.p[1]), float32(l.p[2]), float32(l.dir[0]), float32(l.dir[1]),
 			float32(l.dir[2]), float32(l.side[0]), float32(l.side[1]), float32(l.side[2]), float32(l.len), float32(l.wid)})
 		w(l.axis)
@@ -716,8 +762,7 @@ func convert(j *Job) (*Stats, error) {
 
 	st := &Stats{Bytes: buf.Len(), WoodAxes: len(axes), Roots: len(roots), WoodTris: woodTris, Branches: len(order),
 		BranchesKept: nKept, Points: len(points), Twigs: len(insts), LeafArea: roundTo(leafArea, 1),
-		CardArea: roundTo(float64(len(cards))*j.CardArea*grow*grow, 1), Leaves: len(cards),
-		Card: [2]float64{roundTo(cardLen, 3), roundTo(cardWid, 3)}, ButtR: roundTo(radii[0], 3), Thin: roundTo(thin, 3)}
+		Leaves: len(leaves), LeafGrow: roundTo(grow, 3), LeavesOn: roundTo(onShare, 4), ButtR: roundTo(radii[0], 3), Thin: roundTo(thin, 3), Limb: roundTo(limb, 3)}
 	for _, a := range axes {
 		if a.flags != rootFlag && a.level < 4 {
 			st.Levels[a.level]++
@@ -725,7 +770,7 @@ func convert(j *Job) (*Stats, error) {
 	}
 	if len(gaps) > 0 {
 		sort.Float64s(gaps)
-		st.CardGap = [2]float64{roundTo(quantileSorted(gaps, 0.5), 3), roundTo(quantileSorted(gaps, 0.9), 3)}
+		st.LeafGap = [2]float64{roundTo(quantileSorted(gaps, 0.5), 3), roundTo(quantileSorted(gaps, 0.9), 3)}
 	}
 	lo, hi := V3{math.Inf(1), math.Inf(1), math.Inf(1)}, V3{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 	for _, q := range points {

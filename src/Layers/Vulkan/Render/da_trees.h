@@ -11,6 +11,8 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
+class CBackend;
+
 // r__trees_stats (QA): the preset's tiers, the trees, templates and memory, this frame's tiers, elements and chunks per
 // draw and pass, the billboards, the trees per kind and species.
 void da_trees_stats();
@@ -52,7 +54,8 @@ struct DaTreeBbView
 // world transform of the tree its facets were taken from, its eight views, whether its cells are to be baked (set at
 // load; the bake clears it) and hold a picture; the look the bake gives it - its trees' mean youth, dead (the dead look:
 // every tree of a template standing dead, or a template's second set), the Red Forest's red needles - and the mean over
-// its trees of their records' hemisphere light over their billboard facets' vertex light.
+// its trees of their records' hemisphere light over their billboard facets' vertex light; whether the template wears a
+// SpeedTree model, and its fit (the record's scale: the model's metres to the template's).
 struct DaTreeBbTemplate
 {
     u32 tmpl{};
@@ -63,10 +66,17 @@ struct DaTreeBbTemplate
     bool dirty{}, filled{};
     float youth{}, hemi{1.f};
     bool dead{}, red{};
+    bool mesh{};
+    float fit{1.f};
 };
 // The atlas of this level's trees (false: no trees or no atlas); a cell set (false: none, e.g. past the atlas's room);
 // its dirty flag set or cleared (cleared: its cells hold its picture).
 bool da_trees_bb_atlas(DaTreeBbAtlas& out);
 bool da_trees_bb_template(u32 set, DaTreeBbTemplate& out);
 void da_trees_bb_mark(u32 set, bool dirty);
+// A SpeedTree model's cell set (DaTreeBbTemplate::mesh): its billboard's level - the coarsest that still has every limb
+// - drawn under the element the bake set (`leaf`: the foliage, else the wood), the instance record of row `row` through
+// the item of the same row in vertex slot 9 (the bake's); the mesh's buffers in vertex slots 7 and 8. False: nothing
+// drawn (a bare look's foliage, a level without it).
+bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, bool leaf);
 } // namespace xray::render::RENDER_NAMESPACE
