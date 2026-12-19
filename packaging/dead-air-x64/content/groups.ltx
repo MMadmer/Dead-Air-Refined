@@ -28,6 +28,13 @@ target_mb       = 250
 ; Hard ceiling per bundle file. GitHub refuses a release asset above 2 GiB.
 max_mb          = 1536
 
+[compress]
+; Kinds whose files are compressed inside their bundle, every file on its own (LZO, what the engine reads natively).
+; The rest are stored. A kind belongs here when it shrinks by a lot and is read whole: a SpeedTree model keeps 35 % of
+; its size and unpacks in 5-10 ms. Textures do not (block-compressed pixels keep 77-97 %).
+; Adding a kind repacks every bundle that holds one, and every player downloads those bundles again.
+extensions      = .st9
+
 [assign]
 ; <root>/<first path component> = <shard index>
 textures/act            = 00

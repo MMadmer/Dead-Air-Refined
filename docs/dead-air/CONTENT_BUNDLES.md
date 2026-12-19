@@ -110,7 +110,8 @@ Confusing these is the classic way to break the system, so they are named apart 
 
 **Content digest** — SHA-256 over a bundle's members *before* packing:
 `epoch=1\n` followed by `<lowercase vpath>\n<member sha256>\n` for every member sorted by
-path (`dead_air_x64_content_bundles.ps1`, the canonical-string block). It is the **build cache
+path (`dead_air_x64_content_bundles.ps1`, the canonical-string block), with a `lzo\n` after the
+hash of a member whose kind is compressed (*Compressed kinds* below). It is the **build cache
 key and nothing else**: it answers "do I already have a packed bundle for exactly these
 files", so unchanged content is never repacked. It never appears in a filename. It is written
 into the generated archive header as `level_ver`, which makes a bundle self-describing.
@@ -810,22 +811,42 @@ dead_air_x64_content_bundles.ps1 -SourceRoot <tree> -BundleCache <dir> `
 It hashes the source in parallel, assigns each first-level directory to a group and shard
 (appending new ones to `groups.ltx`), computes the content digest per bundle, and reuses the
 cached bundle when that digest already has one. Reuse is what keeps an unchanged bundle free
-across releases; `-AllowRepack` forces packing and exists for diagnosis only, because a repack
-may produce different bytes and force every player to re-download identical content. Every
+across releases; `-AllowRepack` forces packing and exists for diagnosis only. Every
 bundle's chunk map is cut once, by `DarDelta.exe --chunk-map` (`-DeltaTool`, built by the
 ordinary engine build into `bin\x64\Release\`), and kept in the cache beside it as
 `<bundle>.chunks`.
 
-**Never delete the bundle cache.** It is what makes an unchanged bundle free, and losing it
-while a release is unreachable forces a repack that may not reproduce the published bytes.
+**Never delete the bundle cache.** It is what makes an unchanged bundle free, and a repack
+reproduces the published bytes only from exactly the files they were packed from.
 
 Each freshly packed bundle goes through `New-XdbArchive`
-(`tools/package/dead_air_x64_archive.ps1`), which packs with `converter.exe -pack -xdb` and
-then unpacks and compares every member hash. The generated header sets `auto_load = true`,
+(`tools/package/dead_air_x64_archive.ps1`), which packs with `DarPack.exe` (`src/utils/DarPack`,
+built by the ordinary engine build into `bin\x64\Release\`) and then has AXRToolset's
+`converter.exe` unpack it and compares every member hash: the program that reads the archive back
+is not the one that wrote it. `DarPack` writes the same bytes for the same files on every machine,
+and for stored files they are the bytes `converter.exe -pack` wrote in the releases before it - a
+repack of the whole content into an empty cache gives the published names. The generated header sets `auto_load = true`,
 `entry_point = $fs_root$\gamedata\` and `level_ver = <content digest>`; the compatibility
 archive keeps its hand-maintained `level_ver`, since it is version-coupled to the engine and
 bundles are not. The builder also asserts that no vpath appears in two bundles, and (with
 `-DisjointFrom`) that none appears in the compatibility archive as well.
+
+#### Compressed kinds
+
+`[compress] extensions` of `groups.ltx` names the kinds whose files are compressed inside their
+bundle: every file on its own, LZO1X-999, the form `CLocatorAPI::file_from_archive` has always
+read, with a file that would save less than a sixteenth stored. Everything else is stored and the
+engine maps it without a copy.
+
+Only `.st9`, the SpeedTree models, is on the list. Their eight bundles are 694 MB for 2 004 MB of
+models (35 %), a model unpacks in 5-10 ms, and Cordon's 46 models load in the time they took
+stored. The textures are not: block-compressed pixels keep 77-97 % of their size, and every player
+would download six gigabytes again for it. A kind is added when it shrinks by a lot and is read
+whole; adding one repacks every bundle that holds a file of it. A bundle without such a file keeps
+its content digest and with it its published name.
+
+Files are compressed one by one, so a chunk map still finds what did not change: with one model of
+ten replaced, a client fetches 12.9 MB of a 104 MB bundle.
 
 `tools/package/build_dead_air_x64_installer.ps1` takes `-ContentManifest`, compiles the
 `xrContentSync` sources straight into `DeadAirUpdater.exe`, copies that binary to

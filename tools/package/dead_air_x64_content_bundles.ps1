@@ -11,14 +11,14 @@ Two hashes, two jobs, and confusing them is the classic way to break this system
   * the CONTENT DIGEST is computed over a bundle's members before packing. It is the build
     cache key and nothing else - it answers "do I already have a packed bundle for exactly
     these files", so unchanged content is never repacked. It never appears in a filename.
+    A member of a compressed kind ([compress] of groups.ltx) says so in the digest.
   * the FILE HASH is the SHA-256 of the finished .xdb0. It goes into the filename (first 16
     hex) and into the manifest (all 64). Name and bytes are 1:1 forever, which is what lets a
     client skip a download by looking at a filename, and what makes replacing an already
     published asset unrecoverable - see PROJECT_RULES.md section 11.
 
 Reuse ladder: a cache hit on the content digest is reused verbatim, otherwise the bundle is
-packed. Reuse is what keeps an unchanged bundle free across releases; without it a repack
-could produce different bytes and force every player to re-download identical content.
+packed. Reuse is what keeps an unchanged bundle free across releases.
 
 Every bundle also gets its chunk map, <bundle>.chunks, cut by DarDelta and kept in the cache
 beside it. Published with the bundle, it lets a client rebuild the bundle from whatever revision
@@ -88,6 +88,7 @@ function Read-GroupsFile {
     $groups = [ordered]@{}
     $assign = [ordered]@{}
     $shard = @{ target_mb = 250; max_mb = 1536 }
+    $compress = @()
     $section = ""
     foreach ($rawLine in [IO.File]::ReadAllLines($Path)) {
         $line = $rawLine.Trim()
@@ -100,10 +101,17 @@ function Read-GroupsFile {
             "groups" { $groups[$key] = $value }
             "assign" { $assign[$key.ToLowerInvariant()] = $value }
             "shard"  { $shard[$key] = [int]$value }
+            "compress" {
+                if ($key -ne "extensions") { throw "Unknown key '$key' in [compress] of $Path" }
+                $compress = @($value.ToLowerInvariant() -split '[\s,]+' | Where-Object { $_ })
+                foreach ($extension in $compress) {
+                    if ($extension -notmatch '^\.[a-z0-9]+$') { throw "Not an extension in [compress] of ${Path}: $extension" }
+                }
+            }
         }
     }
     if ($groups.Count -eq 0) { throw "No [groups] section in $Path" }
-    return [pscustomobject]@{ Groups = $groups; Assign = $assign; Shard = $shard; Path = $Path }
+    return [pscustomobject]@{ Groups = $groups; Assign = $assign; Shard = $shard; Compress = $compress; Path = $Path }
 }
 
 function Add-AssignLine {
@@ -311,11 +319,15 @@ foreach ($bucketKey in $buckets.Keys) {
     $group, $shardIndex = $bucketKey.Split('/')
     $members = $buckets[$bucketKey] | Sort-Object Rel
 
-    # Content digest: what is in the bundle, independent of how it was packed.
+    # Content digest: what is in the bundle and which of it is compressed. A bundle with no file of a compressed
+    # kind keeps the digest it always had, so it is the published one and nobody downloads it again.
     $canonical = [Text.StringBuilder]::new()
     [void]$canonical.Append("epoch=1`n")
     foreach ($m in $members) {
         [void]$canonical.Append($m.Rel.ToLowerInvariant()).Append("`n").Append($m.Hash).Append("`n")
+        if ($layout.Compress -contains [IO.Path]::GetExtension($m.Rel).ToLowerInvariant()) {
+            [void]$canonical.Append("lzo`n")
+        }
     }
     $contentDigest = [Convert]::ToHexString(
         [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($canonical.ToString()))).ToLowerInvariant()
@@ -361,7 +373,8 @@ level_ver = $contentDigest
 
         $temporary = Join-Path $WorkRoot "pack-$group-$shardIndex.xdb0"
         New-XdbArchive -StageRoot $stage -OutputPath $temporary -UserDataPath $userData `
-            -ConverterPath $ConverterPath -VerifyRoot (Join-Path $WorkRoot "verify-$group-$shardIndex")
+            -ConverterPath $ConverterPath -Compress $layout.Compress `
+            -VerifyRoot (Join-Path $WorkRoot "verify-$group-$shardIndex")
 
         $fileHash = Get-Sha256 -Path $temporary
         $name = "xtra_dead_air_x64_content_" + $group + "_" + $shardIndex + "_" + $fileHash.Substring(0, 16) + ".xdb0"

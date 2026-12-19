@@ -404,7 +404,8 @@ other configuration. `DarDelta` is a CMake target at `src/utils/DarDelta`, so
 the ordinary engine build (`tools\build\build_x64.ps1`) produces it under
 `bin\x64\<configuration>\`; the installer build's native-helpers step has
 nothing to do with it — that step compiles the uninstaller launcher, the updater
-and the content fetcher, and nothing else.
+and the content fetcher, and nothing else. `DarPack.exe`, which writes the bundles
+and the compatibility archive, comes from the same build (`src/utils/DarPack`).
 
 `tools/package/publish_dead_air_x64_content.ps1` uploads what that manifest
 names. `-Manifest` and `-BundleCache` are mandatory; `-AssetsRepo` defaults to
@@ -476,7 +477,7 @@ purpose.
 
 1. Clean build, with `src/xrCore/ProductVersion.h` bumped. The installer build
    refuses to run when `-PortVersion` disagrees with it. The same build produces
-   `bin\x64\Release\DarDelta.exe`, which the next step needs.
+   `bin\x64\Release\DarPack.exe` and `DarDelta.exe`, which the next step needs.
 2. `dead_air_x64_content_bundles.ps1` — new bundles, their chunk maps and the new
    `content-manifest.txt`. Review the `groups.ltx` diff before anything else:
    the builder appends an `[assign]` line for every new content directory, and

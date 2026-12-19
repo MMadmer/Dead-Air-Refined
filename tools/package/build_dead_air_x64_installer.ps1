@@ -469,8 +469,8 @@ $manifestFiles = Get-Content -LiteralPath $runtimeManifestPath |
     ForEach-Object Trim |
     Where-Object { $_ }
 # Build-time tools land in the same output directory as the runtime but never ship: the delta
-# cutter is consumed by dead_air_x64_content_bundles.ps1 on the release machine only.
-$buildOnlyTools = @("DarDelta.exe")
+# cutter and the archive packer are consumed by the packaging scripts on the release machine only.
+$buildOnlyTools = @("DarDelta.exe", "DarPack.exe")
 $actualRuntimeFiles = Get-ChildItem -LiteralPath $runtimeRoot -File |
     Where-Object { $_.Extension -in ".exe", ".dll" -and $_.Name -notin $buildOnlyTools } |
     Sort-Object Name |

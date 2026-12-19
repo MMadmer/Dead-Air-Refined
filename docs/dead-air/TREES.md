@@ -404,8 +404,8 @@ triangles, level 1 14 and 208 000, level 2 52 and 231 032, level 3 37 and 51 068
 G-buffer cost is vertex bound: a culled leaf vertex costs about a quarter of a kept one, which is why a level is drawn
 in parts and a far part's leaves are triangles. Cordon's species are 46 meshes, a species' variants wearing its own:
 about 480 MB of GPU buffers (vertices 378 MB, leaf records 43 MB, indices 62 MB), read and built in under 8 s of the
-level's load. The 89 models are 1.9 GB, on disk and in the
-content bundles alike: an archive stores its files as they are.
+level's load. The 89 models are 1.9 GB on disk and 0.7 GB in the
+content bundles, which compress them (`CONTENT_BUNDLES.md`, *Compressed kinds*).
 
 ## Checking a model
 
