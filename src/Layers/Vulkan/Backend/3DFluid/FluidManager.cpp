@@ -17,7 +17,7 @@ namespace
 // The compute kernels of the campfire's step, in the order of CFluidManager::ComputeKernel (PERF_DESIGN.md F2).
 constexpr pcstr fluid_kernel_names[] = {"fluid_step_advect", "fluid_step_advect_dafire", "fluid_step_advect_vel_dafire",
     "fluid_step_vorticity", "fluid_step_confinement", "fluid_step_divergence_dafire", "fluid_step_jacobi",
-    "fluid_step_project", "fluid_step_divergence_mask", "fluid_step_jacobi_fast"};
+    "fluid_step_project", "fluid_step_divergence_mask", "fluid_step_jacobi_fast", "fluid_step_jacobi_pair"};
 
 // The volumes the compute step writes as storage images; the others are only read.
 bool fluid_written_by_compute(size_t rtIndex)
@@ -96,6 +96,8 @@ void CFluidManager::Initialize(int width, int height, int depth)
     m_iTextureWidth = width;
     m_iTextureHeight = height;
     m_iTextureDepth = depth;
+    m_bScratchZeroEdges = false;
+    m_bObstVelocityZero = false;
 
     InitShaders();
 
@@ -169,6 +171,8 @@ void CFluidManager::RebindResources()
 {
     if (!m_bInited)
         return;
+    m_bScratchZeroEdges = false;
+    m_bObstVelocityZero = false;
 
     for (size_t rtIndex = 0; rtIndex < NUM_RENDER_TARGETS; rtIndex++)
     {
@@ -277,7 +281,8 @@ void CFluidManager::InitShaders()
     static_assert(std::size(fluid_kernel_names) == CK_Total);
     if (there(0, CK_Num))
     {
-        const size_t count = there(CK_Num, CK_Total) ? CK_Total : CK_Num;
+        //  The paired iterations read what the mask kernel writes: they come only with the pressure's own pair.
+        const size_t count = !there(CK_Num, CK_JacobiPair) ? CK_Num : (there(CK_JacobiPair, CK_Total) ? CK_Total : CK_JacobiPair);
         for (size_t i = 0; i < count; ++i)
         {
             CBlender_fluid_compute Blender(fluid_kernel_names[i]);
@@ -416,10 +421,15 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
             pRTTextures[RENDER_TARGET_OBSTACLES]->surface_set(pStatic);
             bObstaclesLent = true;
         }
-        RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_OBSTVELOCITY], {});
+        if (!m_bObstVelocityZero)
+            RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_OBSTVELOCITY], {});
+        m_bObstVelocityZero = true;
     }
     else
+    {
         UpdateObstacles(FluidData, timestep);
+        m_bObstVelocityZero = false;
+    }
 
     // Set vorticity confinment and decay parameters
     if (m_bUseBFECC)
@@ -452,6 +462,7 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
             SimulateDaFireCompute(timestep, fire);
         else
         {
+            m_bScratchZeroEdges = false;
             AdvectDaFire(timestep, fire);
             AdvectVelocityDaFire(timestep, fire);
             ApplyVorticityConfinement(timestep);
@@ -462,6 +473,7 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
     }
     else
     {
+        m_bScratchZeroEdges = false;
         if (m_bUseBFECC)
             AdvectColorBFECC(timestep, bSimulateFire);
         else
@@ -989,7 +1001,7 @@ bool CFluidManager::ComputeReady() const
 }
 
 //	One kernel over the cells the slice draws cover (1..size-2 on every axis), four by four by four.
-void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const std::function<void()>& setup)
+void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const std::function<void()>& setup, u32 brick)
 {
     SPass& P = *m_ComputeKernel[kernel]->E[0]->passes[0];
     RCache.set_States(P.state);
@@ -1003,7 +1015,11 @@ void CFluidManager::DispatchKernel(ComputeKernel kernel, size_t target, const st
     gvk::UnorderedAccessView* uav = pUAViews[target];
     const UINT initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &uav, &initial);
-    RCache.Compute(u32(m_iTextureWidth + 1) / 4, u32(m_iTextureHeight + 1) / 4, u32(m_iTextureDepth + 1) / 4);
+    if (brick == 4)
+        RCache.Compute(u32(m_iTextureWidth + 1) / 4, u32(m_iTextureHeight + 1) / 4, u32(m_iTextureDepth + 1) / 4);
+    else
+        RCache.Compute(u32(m_iTextureWidth - 2 + int(brick) - 1) / brick, u32(m_iTextureHeight - 2 + int(brick) - 1) / brick,
+            u32(m_iTextureDepth - 2 + int(brick) - 1) / brick);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
     RCache.clear_CS_resources();
@@ -1037,9 +1053,17 @@ void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFi
     RCache.set_ZB(nullptr);
     RCache.end_pass();
 
+    //  Every kernel below writes every inner cell of its target, so a scratch volume needs its clear only while its
+    //  outer layer may hold something else than zeros.
+    const bool clear = !m_bScratchZeroEdges;
+    m_bScratchZeroEdges = true;
+
     //  AdvectDaFire: the forward and backward plain advections, then the campfire's own.
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {});
+    if (clear)
+    {
+        RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
+        RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPSCALAR], {});
+    }
     DispatchKernel(CK_Advect, RENDER_TARGET_TEMPVECTOR, [&] {
         RCache.set_c(strTimeStep, timestep);
         RCache.set_c(strModulate, 1.0f);
@@ -1068,7 +1092,8 @@ void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFi
 
     //  ApplyVorticityConfinement: the confinement kernel adds its force to the velocity, as the draw's
     //  additive blend did.
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
+    if (clear)
+        RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
     DispatchKernel(CK_Vorticity, RENDER_TARGET_TEMPVECTOR, {});
     DispatchKernel(CK_Confinement, RENDER_TARGET_VELOCITY1, [&] {
         RCache.set_c(strEpsilon, m_fConfinementScale);
@@ -1083,10 +1108,27 @@ void CFluidManager::SimulateDaFireCompute(float timestep, const CFluidData::DaFi
     const ComputeKernel divergence = fast ? CK_DivergenceMask : CK_DaFireDivergence;
     const ComputeKernel jacobi = fast ? CK_JacobiFast : CK_Jacobi;
     const size_t pressure_temp = fast ? RENDER_TARGET_TEMPPRESSURE : RENDER_TARGET_TEMPSCALAR;
-    RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
+    if (clear)
+        RCache.ClearRT(pRenderTargetViews[RENDER_TARGET_TEMPVECTOR], {});
     DispatchKernel(divergence, RENDER_TARGET_TEMPVECTOR, [&] { SetDaFireConstants(p); });
-    RCache.ClearRT(pRenderTargetViews[pressure_temp], {});
-    for (int iteration = 0; iteration < p.m_iIterations / 2; iteration++)
+    if (clear)
+        RCache.ClearRT(pRenderTargetViews[pressure_temp], {});
+    //  A pair of iterations a dispatch (fluid_step_jacobi_pair.cs: the first one's cells rounded to the volume's half
+    //  float in group memory, its outer layer the scratch's zeros), as many pairs as end in the pressure's own volume;
+    //  an odd last pair goes the one-iteration way.
+    int pairs = p.m_iIterations / 2;
+    if (fast && m_ComputeKernel[CK_JacobiPair])
+    {
+        for (int pair = 0; pair + 1 < pairs; pair += 2)
+        {
+            DispatchKernel(CK_JacobiPair, pressure_temp,
+                [&] { BindKernelTexture(CK_JacobiPair, strPressureName, RENDER_TARGET_PRESSURE); }, 8);
+            DispatchKernel(CK_JacobiPair, RENDER_TARGET_PRESSURE,
+                [&] { BindKernelTexture(CK_JacobiPair, strPressureName, pressure_temp); }, 8);
+        }
+        pairs &= 1;
+    }
+    for (int iteration = 0; iteration < pairs; iteration++)
     {
         DispatchKernel(jacobi, pressure_temp, [&] { BindKernelTexture(jacobi, strPressureName, RENDER_TARGET_PRESSURE); });
         DispatchKernel(jacobi, RENDER_TARGET_PRESSURE, [&] { BindKernelTexture(jacobi, strPressureName, pressure_temp); });

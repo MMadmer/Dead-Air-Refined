@@ -159,30 +159,41 @@ struct render_sun : public i_render_phase
     // The world point each cascade's texel grid is aligned to: carried beside the camera by whole steps of the grid.
     Fvector m_snap_anchor[R__NUM_SUN_CASCADES]{};
 
-    // Experimental middle/far shadow-map reuse (r__sun_cache_ms, default off). A cached map
-    // is only ever sampled with the matrix it was rendered with, so the pair is stored
-    // together. Lifecycle events need no explicit hooks: any pause longer than the TTL
-    // (level load, device reset) expires the slot by age before it can be sampled again.
+    // The middle and far maps kept between their draws (render_phase_sun.cpp). A kept map is only ever sampled
+    // with the matrix it was drawn with, so the pair is stored together. Lifecycle events need no explicit hooks:
+    // any pause longer than the interval (level load, device reset) ends the slot by age before it is sampled again.
     struct smap_cache
     {
         Fmatrix xform; // matrix the cached map was rendered with
         Fvector cam_pos; // camera position at render time
+        Fvector cam_dir; // camera direction at render time
         Fvector sun_dir; // sun direction at render time
+        const void* target{ nullptr }; // the render targets it was drawn into (a device reset makes them anew)
         u32 time_ms{ 0 };
         bool valid{ false };
     };
     smap_cache m_smap_cache[R__NUM_SUN_CASCADES];
 
-    // Decided once per frame in calculate(), obeyed by render(): skipping the draw must
+    // Decided once per frame in init(), obeyed by calculate() and render(): skipping the draw must
     // always pair with keeping the cached matrix.
     bool m_smap_render[R__NUM_SUN_CASCADES]{};
+    bool m_smap_stagger{ false };
 
     bool cascade_cache_expired(u32 cascade_ind) const;
+    void decide_maps();
 
     // The sun's exact early-out (render_phase_sun.cpp). Set by flush: the cascade's depth ranges
     // were recorded and submitted apart, to be timed.
     bool m_gvk_mm_done[R__NUM_SUN_CASCADES]{};
 };
+
+// The sun cascade's map is drawn this frame (render_phase_sun.cpp): false in a frame that samples the kept map, where
+// nothing need be picked, generated or uploaded for the cascade. Valid from render_sun::init() on.
+bool da_sun_cascade_renders(u32 cascade);
+// The middle and far maps are kept between their draws this session. Whoever culls a kept cascade's casters by the
+// view takes the view turned da_sun_cache_turn radians every way: a later frame's view samples the map.
+bool da_sun_maps_kept();
+inline constexpr float da_sun_cache_turn = 0.21f;
 
 struct render_sun_old : public i_render_phase
 {
@@ -220,14 +231,6 @@ public:
         MSAA_ATEST_DX10_0_ATOC = 0x1, //	Lo bit - ATOC mode
         MSAA_ATEST_DX10_1_NATIVE = 0x2,
         MSAA_ATEST_DX10_1_ATOC = 0x3,
-    };
-
-    enum
-    {
-        MMSM_OFF = 0,
-        MMSM_ON,
-        MMSM_AUTO,
-        MMSM_AUTODETECT
     };
 
 public:
@@ -283,9 +286,6 @@ public:
         u32 dx11_sm4_1 : 1; // DX10.1 path
         u32 msaa_alphatest : 2; //	A-test mode
         u32 msaa_samples : 4;
-
-        u32 minmax_sm : 2;
-        u32 minmax_sm_screenarea_threshold;
 
         u32 tessellation : 1;
 

@@ -80,7 +80,11 @@ float da_spec_ggx(float gloss, float3 N, float3 V, float3 L)
 	const float D = a2 / (d * d);
 	const float Vis = 1.0f / (4.0f * (nv * (1.0f - a2) + a2) * (nl * (1.0f - a2) + a2));
 	const float f0 = da_spec_f0(gloss);
+#ifdef GRIZZLY_VULKAN
+	const float F = f0 + (saturate(50.0f * f0) - f0) * da_pow5(1.0f - lh);
+#else
 	const float F = f0 + (saturate(50.0f * f0) - f0) * pow(1.0f - lh, 5.0f);
+#endif
 	return D * Vis * F * nl;
 }
 

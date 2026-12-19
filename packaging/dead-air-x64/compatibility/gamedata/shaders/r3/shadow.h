@@ -687,12 +687,6 @@ float gvk_sun_uniform( float3 tc )
 float shadow_hw_hq( float4 tc )
 {
 #ifdef SM_MINMAX
-#if defined(GRIZZLY_VULKAN) && defined(GVK_SUN_MM_READ)
-   //	The exact answer first: where the blocks decide, the stock reject below says the same after four gathers.
-   const float gvk_u = gvk_sun_uniform( tc.xyz / tc.w );
-   [branch] if( gvk_u >= 0.0 )
-      return gvk_u;
-#endif
    bool   full_light = false;
    bool   cheap_path = cheap_reject( tc.xyz / tc.w, full_light );
 

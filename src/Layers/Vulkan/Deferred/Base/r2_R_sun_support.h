@@ -522,8 +522,10 @@ public:
         }
     }
 
+    // `widen`, radians: the casters are culled by the view turned that far every way, the box placed by the view as
+    // it is - for a map that later views sample (render_phase_sun.cpp, the kept maps).
     void compute_caster_model_fixed(
-        xr_vector<Fplane>& dest, Fvector3& translation, float map_size, bool clip_by_view_near)
+        xr_vector<Fplane>& dest, Fvector3& translation, float map_size, bool clip_by_view_near, float widen = 0.f)
     {
         translation.set(0.f, 0.f, 0.f);
 
@@ -620,21 +622,43 @@ public:
         light_ray.P.add(align_vector);
         translate_light_model(translation);
 
+        // The edges the culling planes go through: the view's, or the turned view's - each edge leant away from the
+        // view's axis by `widen` and begun as far from the eye as the view's own.
+        xr_vector<sun::ray> wide_rays;
+        if (widen > 0.f)
+        {
+            wide_rays = view_frustum_rays;
+            for (sun::ray& r : wide_rays)
+            {
+                const float along = r.D.dotproduct(view_ray.D);
+                Fvector across;
+                across.mad(r.D, view_ray.D, -along);
+                const float side = across.magnitude();
+                if (along < EPS_L || side < EPS_L)
+                    continue;
+                const float angle = std::min(atan2f(side, along) + widen, deg2rad(85.f));
+                const float reach = r.P.distance_to(view_ray.P);
+                r.D.mul(view_ray.D, cosf(angle)).mad(across, sinf(angle) / side);
+                r.P.mad(view_ray.P, r.D, reach);
+            }
+        }
+        const xr_vector<sun::ray>& edges = widen > 0.f ? wide_rays : view_frustum_rays;
+
         // compute culling planes by rays as edges
-        for (u32 i = 0; i < view_frustum_rays.size(); ++i)
+        for (u32 i = 0; i < edges.size(); ++i)
         {
             Fvector tmp_vector;
-            tmp_vector.crossproduct(view_frustum_rays[i].D, light_ray.D);
+            tmp_vector.crossproduct(edges[i].D, light_ray.D);
 
             // check if the vectors are parallel
             if (fis_zero(tmp_vector.square_magnitude(), EPS))
                 continue;
 
             Fplane tmp_plane;
-            tmp_plane.build(view_frustum_rays[i].P, tmp_vector);
+            tmp_plane.build(edges[i].P, tmp_vector);
 
             float sign = 0;
-            if (check_cull_plane_valid(tmp_plane, sign, 5))
+            if (check_cull_plane_valid(edges, tmp_plane, sign, 5))
             {
                 tmp_plane.n.mul(-sign);
                 tmp_plane.d *= -sign;
@@ -703,16 +727,16 @@ public:
         }
     }
 
-    bool check_cull_plane_valid(Fplane const& plane, float& sign, float mad_factor = 0.f)
+    bool check_cull_plane_valid(const xr_vector<sun::ray>& edges, Fplane const& plane, float& sign, float mad_factor = 0.f)
     {
         bool valid = false;
         bool oriented = false;
         float orient = 0;
-        for (u32 j = 0; j < view_frustum_rays.size(); ++j)
+        for (u32 j = 0; j < edges.size(); ++j)
         {
             float tmp_dist = 0.f;
-            Fvector tmp_pt = view_frustum_rays[j].P;
-            tmp_pt.mad(view_frustum_rays[j].D, mad_factor);
+            Fvector tmp_pt = edges[j].P;
+            tmp_pt.mad(edges[j].D, mad_factor);
             tmp_dist = plane.classify(tmp_pt);
 
             if (fis_zero(tmp_dist, EPS_L))

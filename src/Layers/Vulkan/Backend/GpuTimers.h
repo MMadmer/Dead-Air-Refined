@@ -120,6 +120,34 @@ public:
         After, // outside the frame: from the end of CRender::Render to the present (the UI above all)
         AfterHzb, // the temporal state and the depth pyramid kept for the next frame
         PresentPrep, // the pause menu's capture and frame generation's present
+        // The ray tracing slots' dispatches (Deferred/da_rt_passes.cpp, da_rt_scene.cpp), inside their parents.
+        RtSceneSkin, // the characters' pre-skinning
+        RtSceneBlas, // the moving objects' new structures and the characters' refits
+        RtSceneTlas, // the top level
+        RtSunTrace,
+        RtSunTemporal,
+        RtSunFilter1, // the a-trous passes
+        RtSunFilter2,
+        RtAoTrace,
+        RtAoTemporal,
+        RtAoUpsample, // the trace into the occlusion target: a copy at full resolution
+        RtAoFilter, // the guided filter
+        RtGlossTrace,
+        RtGlossTemporal,
+        RtGiTrace,
+        RtGiTemporal,
+        RtGiCache, // the world cache's clear and resolve
+        RtGiFilter1, // the a-trous passes
+        RtGiFilter2,
+        RtGiFilter3,
+        // The plants' G-buffer draws inside `trees` (da_trees.cpp): the cut with its pass break, the wood near and
+        // far, the foliage near and far, the flowers.
+        VegCut,
+        VegWood,
+        VegWoodFar,
+        VegLeaf,
+        VegLeafFar,
+        VegBloom,
         Count
     };
     static constexpr Slot FirstDetail = Prep;
@@ -160,7 +188,7 @@ public:
 private:
     static constexpr u32 RingSize = 4, Pairs = 8;
     // A slot costs two timestamps a bracket: more slots than this is a design error, not a finer picture.
-    static_assert(Count <= 96, "too many GPU timer slots");
+    static_assert(Count <= 112, "too many GPU timer slots");
     // The geometry's own count (r__gpu_log only): the pipeline statistics of the G-buffer, the sun (its cascades with
     // its accumulation) and the local lights (their shadow maps with theirs) - what reaches the input assembler, the
     // rasterizer and the pixel shader. Taken on the GPU, so the command lists the scene records on deferred contexts

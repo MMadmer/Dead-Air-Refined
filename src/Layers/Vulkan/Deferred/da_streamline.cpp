@@ -277,7 +277,11 @@ void sl_apply_reflex()
     sl::ReflexOptions options{};
     options.mode = g_sl.lowLatency ? sl::ReflexMode::eLowLatency : sl::ReflexMode::eOff;
     options.frameLimitUs = g_sl.limitUs;
-    const sl::Result result = g_sl.fn.reflexSetOptions(options);
+    sl::Result result;
+    {
+        std::lock_guard lock(da_streamline_serial());
+        result = g_sl.fn.reflexSetOptions(options);
+    }
     if (result != sl::Result::eOk)
         da_sl_report("slReflexSetOptions", result);
     // Also on a failure: a refused option is not retried every frame.
@@ -539,6 +543,11 @@ bool da_streamline_frame_limit(u32 fpsLimit)
 // ---- capabilities ---------------------------------------------------------------------------
 
 bool da_streamline_active() { return g_sl.device; }
+std::mutex& da_streamline_serial()
+{
+    static std::mutex serial;
+    return serial;
+}
 bool da_streamline_dlss() { return g_sl.device && g_sl.dlss; }
 bool da_streamline_dlssg() { return g_sl.device && g_sl.dlssg; }
 u32 da_streamline_dlssg_max() { return da_streamline_dlssg() ? g_sl.dlssgMax : 0; }

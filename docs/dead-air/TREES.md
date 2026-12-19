@@ -229,14 +229,31 @@ shadows 2.03, their CPU 1.24).
 
 **Lists.** A tree goes into one list a frame per pass, mesh, level, mirror, whether it stands bare (dead, or its
 species has no leaf on today: no foliage draw) and, in the view, whether it fades into its billboard and its part; a
-list is one instanced draw of the wood and one of the foliage. The draw's items are a record and a word (`item_word`:
-the wood's morph, 8 bits; the foliage's `z`, 12 bits; the fade into the billboard, 12 bits).
+list's items are a record and a word (`item_word`: the wood's morph, 8 bits; the foliage's `z`, 12 bits; the fade into
+the billboard, 12 bits). A pass's lists are merged by pipeline (`draw_plan`): a group is a pipeline's run of indexed
+draws - a list's wood, foliage or flowers -, each with a draw record of its own (`kRecWords` words: the mesh's first
+vertex, the list's first item, the crown, the thinning; `r3\da_tree_mesh_vs.h` `tree_mesh_draw`), and the whole group is
+one indirect multi-draw (`RenderIndirect` over its arguments). Inside a group the lists go by their nearest item, and
+the items of a list near to far in the view (in a sun cascade from the sun's side): the depth test turns away what a
+nearer crown hides before its pixel shader runs.
+
+**Foliage depth-only in a shadow map.** Where a leaf spans fewer than `kDepthTexels` (2.5) of a map's texels
+(`leaf_depth`: a sun cascade's texel, a shadowed light's texel at the plant), its foliage is drawn without a pixel
+shader (`kListDepth`; `da_tree_mesh_leaf_depth.vs`, `da_tree_mesh_leaf_far_depth.vs`): each leaf's card shrunk about
+its middle to the leaf texture's coverage of it, so its area and the light the crown lets through are kept. The
+choice is held per plant and map - a cascade, or one shadowed light, its holds dropped once it has cast no plant for
+`kLampHoldFrames` (600) frames -, the threshold a tenth either side of the last one, so a plant at the edge does not
+switch every frame.
 
 **Passes.** The view draws its level, morphing. Every other pass is unmorphed and draws the first part of the next
 level's foliage after its own (`Mesh::pass_level`: a shadow needs no leaf of its own size). A shadow map draws every
 tree from one level, the map's own and never the distance's (`mesh_caster_level`): sun cascade c level 1 + c, the
-farthest cascade the last, a shadowed local light level 1 - a caster that changed its level as the eye walked flashed
-its whole shadow. The rain map draws the last level's foliage alone, for a leafy tree.
+farthest cascade the last, a shadowed local light level 1 at the finest - a caster that changed its level as the eye
+walked flashed its whole shadow. A shadowed local light coarsens that level by the map's texel at the plant: the level
+the view would pick for the plant as tall in the map's texels, its leaves held to `kLampLeafTexels` (1.5) texels where
+the view holds them to `kStLeafPx` pixels, and no finer than the view would pick from the light's place; the map size
+it reads is held until it changes by `kLightSizeHold` (1.25) either way (`da_veg.cpp`). The rain map draws the last
+level's foliage alone, for a leafy tree.
 
 The lists are made and uploaded in `da_veg_frame_prepare`, before `r_sun.run()` starts the cascades' task on a worker:
 the task draws the same lists, and while they were made after it had started it could draw the frame before's lists, or
@@ -244,12 +261,18 @@ half of them, with this frame's records - the shadow of every tree gone, or a wr
 
 ### Occlusion
 
-**The view's cut** (`r3\da_tree_mesh_cut.cs`, `da_veg.cpp` `mesh_cut`, with `r__trees_cut`): a group a run of the
-view's items, a lane a tree; out of the view by its model's bounding sphere (with a margin for the sway) it leaves the
-run, the survivors are packed and each run's two draws (wood, foliage) are indirect with their counts. One dispatch
-covers every run of the view. With `r__trees_occlusion` the cut tests each tree against the vegetation
-stage's depth pyramid (`da_hzb_build_stage`, built once a frame from what is drawn so far: the opaque world, the LODs,
-the first-person view); behind a wall, a hill or a house a tree joins no draw. Without the cut every item is drawn.
+**The cut** (`r3\da_tree_mesh_cut.cs`, `da_veg.cpp` `mesh_cut`, with `r__trees_cut`): a group a row of the pass's
+table - one run of its items, the plants of one model at one level -, a lane a plant; out of the pass's planes by its
+model's bounding sphere (with a margin for the sway) it leaves the run, the survivors are packed at the run's first
+item, and the cut writes their count as the instance count of the run's draws (wood, foliage, flowers) among the
+pass's indirect arguments. One dispatch covers every run of a pass. The view's cut (`da_veg_cut_view`) runs inside the
+clusters' second pass (`da_clusters.cpp`, `r__clusters_hzb`), after its depth pyramid is built and in the pass break
+that pass makes anyway; without that pass the plants' G-buffer draws cut the view in a break of their own. Each sun
+cascade's cut (`da_veg_cut_cascade`, from `render_phase_sun.cpp` on the cascade's own context) tests
+against the four side planes of the cascade's projection, so a caster between the map's box and the sun still casts.
+With `r__trees_occlusion` the view's cut tests each plant against the vegetation stage's depth pyramid
+(`da_hzb_build_stage`: one build a frame, the clusters' second pass's or the stage's first, which the grass generation
+reads as well); behind a wall, a hill or a house a plant joins no draw. Without the cut every item is drawn.
 
 ### Shading, wind and seasons
 
@@ -375,7 +398,9 @@ tree's. `r__trees_probe` casts four level rays at breast height toward each prob
   templates, this frame's billboards and records, the trees per species and kind, the dead, red, sapling and growing
   trees; the SpeedTree models' meshes, this frame's view per level (trees, triangles), how many stood as their
   billboards and how many in the band, the instances of each pass, the triangles of each sun cascade and of the
-  lights' lists, the view's cut (its runs); then the bake's figures.
+  lights' lists, the view's cut (its runs), the indirect calls of each pass (view, cascades, rain, lights) and the
+  items drawn depth-only, the lights' maps and whether the cascades are cut by their side planes; then the bake's
+  figures.
 - `r__trees_species_pin <name|off>` (QA): every tree that species, from the next level load (a load of the level that
   is up keeps its trees: give it in `user.ltx`, read before the level, or load another level).
 - `r__trees_kind_pin <kind key|off>` (QA): only that stock kind is upgraded, from the next level load.
@@ -404,7 +429,9 @@ The level log prints `* [trees] data: ...`, the census line, the models' lines (
 and `* [trees] N trees of P placements, T templates, M meshes, billboard atlas WxH (C px cells), ms`; `* [trees]
 billboards baked (reason): ...`, `* [lods] level_lods: ...`, `* [lods] level_lods calibrated against Dead Air's bake:
 ...` and `* [lods] level_lods composed: ...`. `r__gpu_log` adds `trees` (the G-buffer draws and the view's cut),
-`trees_bb` (the billboards), `trees_bake` (the bakes, both atlases) and `trees_cpu` (the frame's choice and uploads).
+`trees_bb` (the billboards), `trees_bake` (the bakes, both atlases) and `trees_cpu` (the frame's choice and uploads);
+its `[gpu.veg]` line splits `trees` into `veg_cut` (the cut with its pass break), `veg_wood`, `veg_wood_far`,
+`veg_leaf`, `veg_leaf_far` and `veg_bloom`.
 
 ## Cost
 

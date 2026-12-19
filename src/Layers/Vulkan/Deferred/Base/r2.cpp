@@ -930,41 +930,9 @@ void CRender::create()
 
     o.gbuffer_opt = ps_r2_ls_flags.test(R3FLAG_GBUFFER_OPT);
 
-    o.minmax_sm = ps_r3_minmax_sm;
-    o.minmax_sm_screenarea_threshold = 1600 * 1200;
-
     o.tessellation =
         HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
     o.support_rt_arrays = true;
-
-    if (o.minmax_sm == MMSM_AUTODETECT)
-    {
-        o.minmax_sm = MMSM_OFF;
-
-        //	AMD device
-        if (HW.Caps.id_vendor == 0x1002)
-        {
-            if (ps_r_sun_quality >= 3)
-                o.minmax_sm = MMSM_AUTO;
-            else if (ps_r_sun_shafts >= 2)
-            {
-                o.minmax_sm = MMSM_AUTODETECT;
-                //	Check resolution in runtime in use_minmax_sm_this_frame
-                o.minmax_sm_screenarea_threshold = 1600 * 1200;
-            }
-        }
-
-        //	NVidia boards
-        if (HW.Caps.id_vendor == 0x10DE)
-        {
-            if (ps_r_sun_shafts >= 2)
-            {
-                o.minmax_sm = MMSM_AUTODETECT;
-                //	Check resolution in runtime in use_minmax_sm_this_frame
-                o.minmax_sm_screenarea_threshold = 1280 * 1024;
-            }
-        }
-    }
 
     // constants
     Resources->RegisterConstantSetup("parallax", &binder_parallax);

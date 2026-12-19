@@ -66,7 +66,8 @@ constexpr u32 kQuadRec = 48, kMaxQuads = 8192, kMaxCells = 1024, kMaxInst = 64, 
 constexpr float kCamDist = 1000.f;
 // lod.vs's L_SCALE (2 x 1.55): the facets' vertex hemisphere light times this, then r__lod_hemi (lod.ps).
 constexpr float kLodScale = 3.1f;
-// The progressive bakes' GPU time a frame; the days the season moves before a changed look is baked again.
+// The progressive bakes' GPU time a frame on average (a view whenever the frames since the last have earned its cost);
+// the days the season moves before a changed look is baked again.
 constexpr float kBudgetMs = 0.3f, kDaySteps = 2.f;
 // A jump of the season's GPU time a frame: every stale cell set within a fraction of a second, no frame stalled.
 constexpr float kJumpBudgetMs = 6.f;
@@ -775,12 +776,18 @@ struct TreeBake
     bool look_set{};
     float snow{}, sun_e{}, sun_share{};
     // The figures.
-    u32 baked{}, views{}, rebakes{}, full_bakes{};
+    u32 baked{}, views{}, full_bakes{};
     float full_ms{}, gpu_ms{}, view_cost{0.04f};
     // The views of the last frames (the GPU timer's frame is a few back) and the frame the estimate waits for after a
     // full bake or a composition.
     u32 recent[4]{}, recent_at{}, calm{};
     pcstr reason{"the level's first frame"};
+    // The progressive bake's GPU time earned and not spent (ms); a part of the look other than the snow and the
+    // billboards' pixels a metre moved (the presets: baked as a jump is); the progressive views by cause (a template,
+    // the look, the season's day) and the frames with any.
+    float credit{};
+    bool presets_moved{};
+    u32 cause_views[3]{}, steps{}, cause{};
 };
 TreeBake g_tb;
 
@@ -872,7 +879,10 @@ u64 tree_look(const DaTreeBbAtlas& info)
     static_assert(std::size(v) == kLookParts);
     for (u32 i = 0; i < kLookParts; ++i)
         if (!g_tb.look_set || std::abs(v[i] - float(g_tb.look_q[i])) > 0.75f)
+        {
+            g_tb.presets_moved = g_tb.presets_moved || (g_tb.look_set && i != 4 && i != 5);
             g_tb.look_q[i] = s32(std::lround(v[i]));
+        }
     g_tb.look_set = true;
     return fnv(g_tb.look_q, sizeof(g_tb.look_q), kFnvOffset);
 }
@@ -1098,6 +1108,16 @@ u32 tree_frame(Work& work)
         g_tb.hurry = true;
         g_tb.jumped = true;
     }
+    if (g_tb.presets_moved)
+    {
+        if (!g_tb.full && !g_tb.hurry)
+        {
+            g_tb.reason = "the presets";
+            g_tb.hurry_views = 0;
+        }
+        g_tb.hurry = true;
+        g_tb.presets_moved = false;
+    }
     g_tb.seen_day = day;
     if (g_tb.jumped)
     {
@@ -1112,11 +1132,18 @@ u32 tree_frame(Work& work)
     }
     else if (g_tb.batch.empty() && g_tb.idle && g_tb.idle_look == look && day_gap(g_tb.idle_day, day) < 0.01f)
         return 0;
-    g_tb.idle = false;
     const bool full = g_tb.full;
     const bool hurry = !full && g_tb.hurry;
-    u32 budget = full ? ~0u :
-        u32(std::clamp((hurry ? kJumpBudgetMs : kBudgetMs) / std::max(g_tb.view_cost, 1e-3f), 1.f, hurry ? 512.f : 64.f));
+    const float cost = std::max(g_tb.view_cost, 1e-3f);
+    if (!full && !hurry)
+    {
+        // (Earned up to one view ahead: a bake that waited meanwhile does not take a burst of views.)
+        g_tb.credit = std::min(g_tb.credit + kBudgetMs, cost + kBudgetMs);
+        if (g_tb.credit < cost)
+            return 0;
+    }
+    g_tb.idle = false;
+    u32 budget = full ? ~0u : hurry ? u32(std::clamp(kJumpBudgetMs / cost, 1.f, 512.f)) : u32(std::clamp(g_tb.credit / cost, 1.f, 64.f));
     const u32 rows = std::min(kStage / info.cell, kMaxInst);
     const u64 t0 = CPU::QPC();
     u32 views = 0;
@@ -1136,7 +1163,10 @@ u32 tree_frame(Work& work)
                 break;
             }
             if (!full && !hurry)
-                g_tb.reason = top >= 1000.f ? "a template asked for" : (top >= 500.f ? "the presets or the snow" : "the season's day");
+            {
+                g_tb.cause = top >= 1000.f ? 0 : top >= 500.f ? 1 : 2;
+                g_tb.reason = g_tb.cause == 0 ? "a template asked for" : g_tb.cause == 1 ? "the snow or the pixels a metre" : "the season's day";
+            }
             work.begin();
             // A full bake and a jump's fill the staging's rows; a progressive one a template at a time.
             const u32 n = full || hurry ? std::min(u32(stale.size()), rows) : 1u;
@@ -1202,8 +1232,12 @@ u32 tree_frame(Work& work)
                 g_tb.mtl.tex ? ", the foliage atlas half that" : ", no foliage atlas (lod.ps's material)", day);
         }
     }
-    else if (views)
-        ++g_tb.rebakes;
+    else if (views && !hurry)
+    {
+        g_tb.credit = std::max(g_tb.credit - float(views) * cost, 0.f);
+        ++g_tb.steps;
+        g_tb.cause_views[g_tb.cause] += views;
+    }
     g_tb.views += views;
     return views;
 }
@@ -2072,7 +2106,9 @@ void da_trees_bake_level_load()
 {
     tree_release();
     lods_release();
-    g_tb.baked = g_tb.views = g_tb.rebakes = g_tb.full_bakes = 0;
+    g_tb.baked = g_tb.views = g_tb.full_bakes = g_tb.steps = 0;
+    std::fill(std::begin(g_tb.cause_views), std::end(g_tb.cause_views), 0u);
+    g_tb.credit = 0.f;
     g_tb.full_ms = g_tb.gpu_ms = 0.f;
     g_tb.look = 0;
     g_tb.look_set = false;
@@ -2156,11 +2192,12 @@ void da_trees_bake_stats()
     }
     if (g_tb.attached)
         Msg("* [trees] billboard bake: %u cell sets baked (%u views; %u sets), %u full bakes (the last %.0f ms on "
-            "the CPU), %u progressive steps; the last for %s; %.3f ms a view on the GPU, %.1f ms a frame; the GPU's last bake frame %.2f "
+            "the CPU), %u progressive steps (views: %u a template asked for, %u the snow or the pixels a metre, %u the season's "
+            "day); the last for %s; %.3f ms a view on the GPU, a budget of %.2f ms a frame; the GPU's last bake frame %.2f "
             "ms; the look: snow %.2f, the sun at %.0f deg with %.2f of the light; %s",
-            g_tb.baked, g_tb.views, g_tb.info.templates, g_tb.full_bakes, g_tb.full_ms, g_tb.rebakes,
-            g_tb.reason, g_tb.view_cost, kBudgetMs, g_tb.gpu_ms, g_tb.snow, g_tb.sun_e, g_tb.sun_share,
-            g_tb.mtl.tex ? "the foliage atlas on" : "no foliage atlas");
+            g_tb.baked, g_tb.views, g_tb.info.templates, g_tb.full_bakes, g_tb.full_ms, g_tb.steps, g_tb.cause_views[0],
+            g_tb.cause_views[1], g_tb.cause_views[2], g_tb.reason, g_tb.view_cost, kBudgetMs, g_tb.gpu_ms, g_tb.snow, g_tb.sun_e,
+            g_tb.sun_share, g_tb.mtl.tex ? "the foliage atlas on" : "no foliage atlas");
     else
         Msg("* [trees] billboard bake: no trees' atlas on this level%s", g_sh.trees ? "" : " (its tree shaders failed)");
     for (const LodsAtlas& A : g_lb.atlases)

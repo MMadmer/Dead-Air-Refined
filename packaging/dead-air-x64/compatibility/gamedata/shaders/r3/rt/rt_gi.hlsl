@@ -74,6 +74,43 @@ float gi_canopy( float3 origin, float3 dir, float tmax )
 	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? gi2.x : 1.0f;
 }
 
+#ifdef GRIZZLY_VULKAN
+// The lamps' light at an off-screen hit in one pass: one lamp drawn by its share of the total (a single-sample
+// reservoir: the same choice rf_hit_lamps makes, one uniform rescaled at each step) and its light over that share. Its
+// shadow ray only where the lamps bring at least 3 % of the sun's and the bounced light already there: below that the
+// estimate is taken unshadowed.
+float3 gi_hit_lamps( float3 p, float3 n, float cone, float u, float lit_luma )
+{
+	const uint count = min( lights.count.x, 32u );
+	float total = 0.0f;
+	float3 chosen_c = 0.0f;
+	float chosen_w = 0.0f;
+	uint chosen = 0u;
+	[loop] for ( uint i = 0u; i < count; ++i )
+	{
+		const float3 c = rt_lamp_light( lights.light[ i ], p, n, lights.falloff );
+		const float w = dot( c, float3( 0.2126f, 0.7152f, 0.0722f ) );
+		[branch] if ( w <= 0.0f )
+			continue;
+		total += w;
+		const float share = w / total;
+		[flatten] if ( u < share )
+		{
+			chosen = i;
+			chosen_c = c;
+			chosen_w = w;
+			u /= share;
+		}
+		else
+			u = ( u - share ) / ( 1.0f - share );
+	}
+	[branch] if ( total <= 1e-5f )
+		return 0.0f;
+	const float visible = total < 0.03f * lit_luma ? 1.0f : rf_lamp_visible( p, n, lights.light[ chosen ], cone );
+	return visible * chosen_c * ( total / max( chosen_w, 1e-6f ) );
+}
+#endif
+
 // The light a ray brings back: (bounced light, reached the sky). A blade, a leaf or a twig sits inside its own plant's
 // stand-in (the scene holds the stock model where the procedural one is drawn): its rays pass the stand-ins' trunks and
 // crowns.
@@ -95,6 +132,18 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 
 	const float3 hit = origin + dir * h.t;
 	const RtGeometry geo = rt_geometry_of( h.instance_id, h.geometry_index );
+#ifdef GRIZZLY_VULKAN
+	// The triangle fetched once; the albedo only where the screen does not show the hit (below).
+	const RtTriangle tri = rt_fetch( geo, h.primitive );
+	// A wall's inside seen through its back (rf_from_behind): it sends nothing toward the receiver.
+	const float3 bw = rt_bary3( h.bary );
+	[branch] if ( !( geo.flags & RT_GEOM_ALPHA ) &&
+		dot( mul( (float3x3)h.o2w, tri.v0.normal * bw.x + tri.v1.normal * bw.y + tri.v2.normal * bw.z ), dir ) > 0.0f )
+		return 0.0f;
+	const RtInstance inst = rt_instance_of( h.instance_index, view );
+	const float cone = cone0 + refl.y * h.t;
+	RtHitSurface hs = rt_hit_shape( geo, inst, tri, h.bary, h.o2w, dir );
+#else
 	// A wall's inside seen through its back: it sends nothing toward the receiver.
 	[branch] if ( !( geo.flags & RT_GEOM_ALPHA ) && rf_from_behind( h, dir ) )
 		return 0.0f;
@@ -102,6 +151,7 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 	const RtTriangle tri = rt_fetch( geo, h.primitive );
 	const float cone = cone0 + refl.y * h.t;
 	const RtHitSurface hs = rt_hit_surface( geo, inst, tri, h.bary, h.o2w, dir, cone, view );
+#endif
 	const float4 around = rf_hit_around( hit, hs.normal );
 
 	// Where the screen shows the point this frame: its albedo and the lights the accumulator gathered on it, faded toward
@@ -126,6 +176,9 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 	}
 
 	// Off the screen: the sun by its own ray (as the sun's accumulation lights: the cosine, LIGHT_MUL1) and the lamps.
+#ifdef GRIZZLY_VULKAN
+	rt_hit_albedo( hs, geo, inst, tri, h.bary, h.o2w, cone, view );
+#endif
 	float sun = 0.0f;
 	[branch] if ( dot( hs.normal, view.sun.xyz ) > 0.0f )
 	{
@@ -133,8 +186,14 @@ float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u )
 		[branch] if ( sun > 0.0f )
 			sun *= gi_canopy( hit + hs.normal * 0.03f, view.sun.xyz, gi2.y );
 	}
+#ifdef GRIZZLY_VULKAN
+	const float3 sun_light = shade.sun_color.rgb * ( 0.7f * saturate( dot( hs.normal, view.sun.xyz ) ) * sun );
+	const float3 direct = sun_light +
+		gi_hit_lamps( hit, hs.normal, cone, u, dot( sun_light + around.rgb, float3( 0.2126f, 0.7152f, 0.0722f ) ) );
+#else
 	const float3 direct = shade.sun_color.rgb * ( 0.7f * saturate( dot( hs.normal, view.sun.xyz ) ) * sun ) +
 		rf_hit_lamps( hit, hs.normal, cone, u );
+#endif
 	const float3 albedo = min( saturate( hs.albedo ), 0.9f );
 	float3 lit = albedo * ( direct + around.rgb );
 	[flatten] if ( hs.emissive )

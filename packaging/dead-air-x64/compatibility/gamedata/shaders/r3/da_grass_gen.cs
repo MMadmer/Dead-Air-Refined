@@ -49,6 +49,21 @@ uniform float4	da_grass_snow;		// x 1 = snow lies (sample its depth), y QA: the 
 								// w 1 = the depth hides groups' whole tiles (r__grass_occlusion 4)
 
 uint	grass_dbg	()	{ return uint(da_grass_snow.z + 0.5f); }
+#ifdef GRIZZLY_VULKAN
+// The kernel this file is compiled as: 1 the select kernel (da_grass_select.cs), 2 the evaluate kernel (da_grass_eval.cs).
+#ifndef GRASS_PART
+#define GRASS_PART  1
+#endif
+uniform float4  da_grass_split;     // x the lane list's capacity (lanes), z the records this frame draws (1 the view,
+                                    // 2 the near cascade, 4 the middle one)
+// The counter after the groups the depth hid: the lanes the select kernel listed.
+#define GRASS_COUNT_LIST    33u
+#if GRASS_PART == 1
+RWByteAddressBuffer da_grass_list   : register(u3);
+#elif GRASS_PART == 2
+ByteAddressBuffer   da_grass_list   : register(t7);
+#endif
+#endif
 uniform float4	da_grass_planes[6];	// view frustum (world): outside when dot(n, p) + d > r
 uniform float4	da_grass_bin_d[3];	// upper distance of the 9 view bins
 uniform float4	da_grass_bin_base[4];	// first record of each bin
@@ -390,6 +405,10 @@ struct grass_lane
 	// laid: how far the lane lies in a laid patch; comb_k: how far its lodged leaves turn to the swathe's way.
 	float		laid, comb_k;
 	float2		nground;
+#ifdef GRIZZLY_VULKAN
+	// The records the select kernel found the lane may keep: 1 the view, 2 the near cascade, 4 the middle one.
+	uint        chan;
+#endif
 };
 
 // A basal pair as evaluated: its rest shapes now and on the previous frame, root, width scale, colour state.
@@ -545,6 +564,29 @@ void	grass_litter	(grass_lane L, uint k, out grass_shape S, out float3 root, out
 	S.width = max(S.width, L.wmin);
 }
 
+#ifdef GRIZZLY_VULKAN
+// The early out of a lane of species p (grass_evaluate's): false for a lane that ends there, and for every lane under
+// r__dbg_grass 64.
+bool    grass_early_pass    (int2 g, float h15, float2 xz, uint p, bool culm, uint level, uint tflags)
+{
+	const float dist = distance(xz, da_grass_cam.xz);
+	const float dens_ub = grass_prof(p, 6).x * da_grass_lat.z * grass_seas(p, 2, false).w * grass_seas(p, 3, false).z
+		* max(grass_prof(p, 8).y, 1.0f) / max(da_grass_lat.y, 1e-3f);
+	const float wide = grass_prof(p, 27).x;
+	const float depth = max(0.45f * (dist - 0.6f), 0.05f);
+	float ub = (tflags & 1u) != 0u
+		? saturate(max(wide / (da_grass_fwd.w * depth) * grass_taper(dist - 0.6f) * (culm ? 1.0f : 3.0f), grass_stand(dist - 0.6f)))
+			* dens_ub : 0.0f;
+	if ((tflags & 2u) != 0u)
+		ub = max(ub, saturate(wide / (2.0f * da_grass_sh.z)) * dens_ub);
+	if ((tflags & 4u) != 0u)
+		ub = max(ub, saturate(wide / (3.0f * da_grass_sh.w)) * dens_ub);
+	if ((grass_dbg() & 8u) == 0u && grass_rank(g, h15) >= min(ub * (1.0f + GRASS_BAND), exp2(-float(level))))
+		return false;
+	return (grass_dbg() & 64u) == 0u;
+}
+#endif
+
 // One lane of species p in community c: clump, ground, season, snow, keep, wind (h: the lane's 16 hashes).
 void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 xz, uint p, uint c, float hemi, uint level,
 	uint tflags)
@@ -557,6 +599,13 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	L.species = p;
 	L.comm = c;
 
+#ifdef GRIZZLY_VULKAN
+	// (The evaluate kernel grows only the lanes the select kernel took past it.)
+#if GRASS_PART != 2
+	if (!grass_early_pass(g, h[15], xz, p, culm, level, tflags))
+		return;
+#endif
+#else
 	// Early out, before the species' tables are read: the most this lane could keep - its species' widest lane,
 	// at the nearest its root can lie in view depth (a point in the frustum lies at least 0.45 of its distance
 	// deep; the clump pull moves it 0.6 m at most), every density factor at its top, in the view a leaf's
@@ -581,6 +630,7 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 		if ((grass_dbg() & 64u) != 0u)
 			return;
 	}
+#endif
 	const float4 P0 = grass_prof(p, 0), P1 = grass_prof(p, 1), P2 = grass_prof(p, 2), P3 = grass_prof(p, 3);
 	const float4 P4 = grass_prof(p, 4), P5 = grass_prof(p, 5), P7 = grass_prof(p, 7);
 	const float4 P8 = grass_prof(p, 8), P9 = grass_prof(p, 9), P10 = grass_prof(p, 10), P11 = grass_prof(p, 11);
@@ -645,6 +695,70 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	const float d = distance(root, cam);
 	L.d = d;
 	const float hset = da_grass_lat.w;
+#if defined(GRIZZLY_VULKAN) && GRASS_PART == 1
+	// The keep of the view and of the two cascades, worked out as below (the same expressions) before the lane's shape,
+	// with the view taken as seen wherever it may be (its frustum and depth tests follow): the records the lane may keep.
+	// A true upper bound: the margin keeps any rounding on the side of the lane.
+	{
+		const grass_life le = grass_life_at(p, culm, h[3], h[4], h[5], h[6], hc, false);
+		const float4 K2e = grass_seas(p, 2, false), K3e = grass_seas(p, 3, false);
+		const float hve = neat ? 0.0f : P31.x;
+		const float shade_e = saturate((0.6f - hemi) / 0.3f);
+		const float height_ke = lerp(0.85f, 1.15f, lerp(0.5f, hc, P19.x)) * lerp(1.0f, P8.z, shade_e) * hset
+			* lerp(1.0f - 0.6f * hve, 1.0f + 0.6f * hve, grass_u01(grass_hash(cid ^ 0x4B1Du))) * lerp(1.0f - hve, 1.0f + hve, grass_patch_height(xz));
+		const uint head_kind_e = clamp(uint(P10.x + 0.5f), 1u, 15u);
+		const bool disc_e = culm && (head_kind_e == 10u || head_kind_e == 13u);
+		const float runts_e = (neat || disc_e) ? 0.0f : P31.y * (culm ? 0.5f : 1.0f);
+		float h_own_e = (culm ? lerp(P1.x, P1.y, h[7]) : lerp(P0.x, P0.y, h[7])) / (1.0f - runts_e * (culm ? 0.275f : 0.375f));
+		if (q[0] < runts_e)
+			h_own_e *= culm ? lerp(0.6f, 0.85f, q[1]) : lerp(0.45f, 0.8f, q[1]);
+		const float hmax_e = h_own_e + L.emerge / max(height_ke, 0.1f);
+		const float end_fade_e = 1.0f - smoothstep(0.0f, 1.0f, saturate((d - da_grass_lod.z) * da_grass_lod.w));
+		float height_e = hmax_e * le.hrel * height_ke * end_fade_e;
+		if (le.thatch && culm)
+			height_e *= lerp(1.0f, 0.7f, le.lodge);
+		if (height_e <= 0.0099f)
+			return;
+		const float width_e = culm ? lerp(P1.z, P1.w, h[11]) : lerp(P0.z, P0.w, h[11]);
+		const bool headed_e = culm && h[12] < P7.x * le.heads;
+		const float head_a_e = headed_e ? lerp(P11.x, P11.y, h[14]) * 0.6f * (lerp(P10.y, P10.z, h[13]) * hset) : 0.0f;
+		const float4 P23e = grass_prof(p, 23);
+		const uint leaves_e = (culm && !(le.thatch && form != GRASS_FORM_GRAMINOID)) ? min(uint(P6.z), GRASS_CAULINE_MAX) : 0u;
+		const float leaf_a_e = float(leaves_e) * 0.25f * (P23e.x + P23e.y) * (P23e.z + P23e.w) * height_ke * le.hrel
+			* (form != GRASS_FORM_GRAMINOID ? lerp(1.0f, 0.55f, le.sen) : 1.0f);
+		const float area_e = width_e + (leaf_a_e + head_a_e) / max(height_e, 0.05f);
+		const float dens_e = P6.x * da_grass_lat.z * K2e.w * K3e.z * lerp(1.0f, P8.y, shade_e) / max(da_grass_lat.y, 1e-3f);
+		float kv = 0.0f;
+		const bool may_v = (tflags & 1u) != 0u && d < da_grass_cam.w;
+		const bool may_n = (tflags & 2u) != 0u && d < da_grass_sh.x;
+		const bool may_m = (tflags & 4u) != 0u && d < da_grass_sh.y;
+		[branch] if (may_v)
+		{
+			const float wmin_e = da_grass_fwd.w * max(dot(root - cam, da_grass_fwd.xyz), 0.05f)
+				* lerp(1.0f, 1.5f, smoothstep(da_grass_lod.y, 2.5f * da_grass_lod.y, d));
+			float cover_k_e = 1.0f;
+			[branch] if (!culm && P22.z > 0.0f)
+			{
+				const float4 P20 = grass_prof(p, 20);
+				const float fade_b = 1.0f - grass_basal_share(d);
+				const float facing = saturate(abs(dot(cam - root, nG)) / max(0.25f * d, 1e-3f));
+				const float basal = 2.0f * P22.z * (P20.x + P20.y) * (P20.z + P20.w) / max((P0.x + P0.y) * (P0.z + P0.w), 1e-6f)
+					* (folded ? 0.5f : 1.0f);
+				cover_k_e = 1.0f + min(basal, 2.0f) * fade_b * facing;
+			}
+			kv = saturate(max(area_e / wmin_e * (grass_taper(d) * cover_k_e), grass_stand(d))) * dens_e;
+		}
+		const float kn = saturate(area_e / (2.0f * da_grass_sh.z)) * dens_e;
+		const float km = saturate(area_e / (3.0f * da_grass_sh.w)) * dens_e;
+		// (grass_keep: a record lives while the lane's rank lies below its keep, capped by the lattice's supply, and the band.)
+		const float cap_e = exp2(-float(level)) / (1.0f + GRASS_BAND);
+		const float u_e = grass_rank(g, h[15]) / ((1.0f + GRASS_BAND) * 1.001f);
+		L.chan = (may_v && u_e < max(min(kv, cap_e), 1e-6f) ? 1u : 0u) | (may_n && u_e < max(min(kn, cap_e), 1e-6f) ? 2u : 0u)
+			| (may_m && u_e < max(min(km, cap_e), 1e-6f) ? 4u : 0u);
+		if (L.chan == 0u)
+			return;
+	}
+#endif
 	// (The tallest tuft of the tallest patch: the heights' spread below, the runts' share made up for; a leaf that
 	// turns over is up to 1.6 times its length, grass_warp_of. The sphere holds a blade laid flat from its root.)
 	const float hv = neat ? 0.0f : P31.x;
@@ -653,12 +767,25 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	const float3 bound_c = root + float3(0.0f, 0.5f * hbound, 0.0f);
 	const float bound_r = 0.75f * hbound + 0.3f;
 	// Behind a wall, a fence, a barrel or a hill of this frame's depth the lane keeps only its shadow casters.
+#ifdef GRIZZLY_VULKAN
+#if GRASS_PART == 1
+	if ((L.chan & 1u) != 0u && !(grass_visible(bound_c, bound_r) && !hzb_sphere_hidden(bound_c, bound_r)))
+		L.chan &= ~1u;
+#else
+	// (tflags: the records the select kernel found the lane may keep.)
+	const bool view = (tflags & 1u) != 0u;
+	const bool sh_near = (tflags & 2u) != 0u;
+	const bool sh_mid = (tflags & 4u) != 0u;
+#endif
+#else
 	const bool view = (tflags & 1u) != 0u && d < da_grass_cam.w && grass_visible(bound_c, bound_r)
 		&& !hzb_sphere_hidden(bound_c, bound_r);
 	const bool sh_near = (tflags & 2u) != 0u && d < da_grass_sh.x;
 	const bool sh_mid = (tflags & 4u) != 0u && d < da_grass_sh.y;
 	if (!view && !sh_near && !sh_mid)
 		return;
+#endif
+#if !defined(GRIZZLY_VULKAN) || GRASS_PART != 1
 
 	// The season of the blade (brief 4.3).
 	const grass_life life = grass_life_at(p, culm, h[3], h[4], h[5], h[6], hc, false);
@@ -924,6 +1051,7 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	const float litter = grass_comm(c, 4).x * lerp(1.0f, 0.2f, K0.y) * (1.0f + 2.0f * L.laid);
 	L.litter = (grass_leaf && litter > 0.0f && snow <= 0.01f && d < da_grass_lod.x && (grass_dbg() & 2u) == 0u)
 		? min(uint(litter + h[13]), GRASS_LITTER_MAX) : 0u;
+#endif
 }
 
 // The basal pairs of a lane after its leaf (the evaluated, drawn ones).
@@ -981,6 +1109,179 @@ void	grass_store_void	(uint at0, uint at1)
 // from the first to the last node (shares of the stem), the upper ones smaller; a dying forb's leaves curl.
 // Past half again d1 four of a forb's leaves stand for its dozen: towards it the others shrink away and those four grow into
 // their area.
+#ifdef GRIZZLY_VULKAN
+void	grass_store_cauline_range	(uint at0, uint first, uint n, uint count, float2 scale, grass_lane L, uint p, float hemi,
+	bool with_prev)
+{
+	const float4 P23 = grass_prof(p, 23), P24 = grass_prof(p, 24), P25 = grass_prof(p, 25), P19 = grass_prof(p, 19);
+	const float knee = grass_prof(p, 7).w;
+	float3 C0, C1, C2, C3, Q0, Q1, Q2, Q3, Sc, Sq;
+	const float2 sunk = float2(1.0f, scale.y);
+	const grass_shape stem = grass_kept(L.cur, sunk);
+	grass_ctrl(stem, L.root, 0.0f, knee, C0, C1, C2, C3, Sc);
+	// (HLSL picks no structure by a condition.)
+	grass_shape sq = stem;
+	if (with_prev)
+		sq = grass_kept(L.prev, sunk);
+	grass_ctrl(sq, L.root, 0.0f, knee, Q0, Q1, Q2, Q3, Sq);
+	// (The stem's warp, as its vertex shader draws it: the leaves of a snapped stem hang with its top, and ride it as
+	// it straightens into the far triangle over the last fifth before d2 - the view's; the near cascade's does not.)
+	const grass_warp W = grass_warp_of(L.flags, p, 0.0f, grass_neat(), false);
+	const grass_warp Wp = grass_warp_plain(W);
+	const grass_frame Fc = grass_frame_of(W, C0, C1, C2, C3, Sc, stem.height), Fq = grass_frame_of(W, Q0, Q1, Q2, Q3, Sq, sq.height);
+	const float m_far = (with_prev && W.fold_t < 1.0f) ? smoothstep(0.8f * da_grass_lod.y, da_grass_lod.y, L.d) : 0.0f;
+	// (The plain frames only for a snapped stem on its way out: a plain warp turns nothing, so the stem's own frames
+	// stand for them elsewhere.)
+	grass_frame Fcp = Fc, Fqp = Fq;
+	[branch] if (m_far > 0.0f)
+	{
+		Fcp = grass_frame_of(Wp, C0, C1, C2, C3, Sc, stem.height);
+		Fqp = grass_frame_of(Wp, Q0, Q1, Q2, Q3, Sq, sq.height);
+	}
+	const uint mode = uint(P25.y + 0.5f);
+	const uint nodes = mode == 2u ? (L.leaves + 1u) >> 1 : L.leaves;
+	const float phi0 = grass_u01(grass_hash(L.seed ^ 0xCA01u)) * 6.2831853f;
+	// Dying forb leaves curl up. The leaves hand over to the far culm over the last fifth before they end: before
+	// d2 in the view, a forb's halfway to d1 in the near sun cascade.
+	const float to = with_prev ? da_grass_lod.y : (L.forb ? 0.5f * da_grass_lod.x : 1e9f);
+	const float curl = L.forb ? lerp(1.0f, 0.55f, L.sen) : 1.0f;
+	const float stays = scale.y * (1.0f - smoothstep(0.8f * to, to, L.d));
+	const bool few = with_prev && L.forb && L.leaves > 4u;
+	const float merged = few ? smoothstep(da_grass_lod.x, 1.5f * da_grass_lod.x, L.d) : 0.0f;
+	const float step4 = float(max(L.leaves, 2u) - 1u) / 3.0f;
+	const float grow = lerp(1.0f, sqrt(0.25f * float(L.leaves)), merged);
+	for (uint i4 = first; i4 < first + n; ++i4)
+	{
+		const uint k = count < L.leaves ? uint(float(i4) * step4 + 0.5f) : i4;
+		const bool one_of_four = uint(floor(float(k) / step4 + 0.5f) * step4 + 0.5f) == k;
+		const float part = (!few || one_of_four) ? grow : 1.0f - merged;
+		float u[6];
+		{
+			uint s = grass_hash(L.seed ^ (0xCA0Bu + k * 0x9E3779B9u));
+			[unroll] for (uint i = 0; i < 6; ++i)
+			{
+				s = grass_hash(s + 0x6C8E9CF5u);
+				u[i] = grass_u01(s);
+			}
+		}
+		const uint node = mode == 2u ? k >> 1 : k;
+		const float rel = nodes > 1u ? float(node) / float(nodes - 1u) : 0.5f;
+		const float tn = lerp(P24.z, P24.w, rel);
+		const float size = lerp(1.0f, P25.x, rel);
+		float a;
+		if (mode == 0u)
+			a = phi0 + ((k & 1u) ? 3.14159265f : 0.0f) + (u[0] - 0.5f) * 0.6f;
+		else if (mode == 1u)
+			a = phi0 + float(k) * 2.3999632f + (u[0] - 0.5f) * 0.4f;
+		else
+			a = phi0 + float(node) * 1.5707963f + ((k & 1u) ? 3.14159265f : 0.0f) + (u[0] - 0.5f) * 0.3f;
+		grass_shape lc;
+		lc.facing = float2(cos(a), sin(a));
+		lc.height = lerp(P23.x, P23.y, u[1]) * size * L.height_k * L.hrel * part * stays;
+		lc.width = lerp(P23.z, P23.w, u[2]) * size * curl * scale.x * part;
+		lc.tilt = lerp(P24.x, P24.y, u[3]);
+		lc.bend = P25.z * lerp(0.7f, 1.3f, u[4]);
+		lc.droop = P25.w * lerp(0.6f, 1.4f, u[5]);
+		lc.wind = L.cur.wind;
+		float3 r, rq, dr, sx;
+		grass_frame_at(W, Fc, tn, r, dr, sx);
+		grass_frame_at(W, Fq, tn, rq, dr, sx);
+		[branch] if (m_far > 0.0f)
+		{
+			float3 rp, rqp;
+			grass_frame_at(Wp, Fcp, tn, rp, dr, sx);
+			grass_frame_at(Wp, Fqp, tn, rqp, dr, sx);
+			r = lerp(r, rp, m_far);
+			rq = lerp(rq, rqp, m_far);
+		}
+		const float3 dp = rq - r;
+		DA_STORE4(da_grass_blades, (at0 + i4) * GRASS_REC, uint4(asuint(r.x), asuint(r.y), asuint(r.z),
+			((L.seed + k * 0x3779u) & 0xFFFFu) | grass_species_bits(p) | GRASS_F_CAULINE | (L.thatch ? GRASS_F_THATCH : 0u)));
+		DA_STORE4(da_grass_blades, (at0 + i4) * GRASS_REC + 16u, grass_pack_shape(lc));
+		DA_STORE4(da_grass_blades, (at0 + i4) * GRASS_REC + 32u, grass_pack_shape(lc));
+		DA_STORE4(da_grass_blades, (at0 + i4) * GRASS_REC + 48u, uint4(grass_pack_u8(float4(L.sen, L.hc, L.ao, hemi)),
+			grass_pack_sn2(L.nground), grass_pack_h2(L.stage, dp.y), grass_pack_h2(dp.x, dp.z)));
+	}
+}
+
+void    grass_store_cauline (uint at0, uint count, float2 scale, grass_lane L, uint p, float hemi, bool with_prev)
+{
+	grass_store_cauline_range(at0, 0u, count, count, scale, L, p, hemi, with_prev);
+}
+
+grass_shape grass_shape_of_lane (grass_shape s, uint j)
+{
+	grass_shape o;
+	o.facing = float2(WaveReadLaneAt(s.facing.x, j), WaveReadLaneAt(s.facing.y, j));
+	o.height = WaveReadLaneAt(s.height, j);
+	o.width = WaveReadLaneAt(s.width, j);
+	o.tilt = WaveReadLaneAt(s.tilt, j);
+	o.bend = WaveReadLaneAt(s.bend, j);
+	o.wind = WaveReadLaneAt(s.wind, j);
+	o.droop = WaveReadLaneAt(s.droop, j);
+	return o;
+}
+
+// The stem leaves of the wave's lanes (own: the lane writes count of them from at0, with the flags of its record): each
+// lane of the wave writes one leaf of any lane's at a time, where that takes fewer passes than each lane writing its
+// own (a leaf written so works its stem's frames out again, about two leaves' work). Called by every lane of the wave.
+void    grass_store_cauline_wave    (bool own, uint at0, uint count, float2 scale, grass_lane L, uint flags, uint p, float hemi,
+	bool with_prev)
+{
+	const uint n = own ? count : 0u;
+	const uint total = WaveActiveSum(n);
+	[branch] if (total == 0u)
+		return;
+	const uint lanes = WaveGetLaneCount();
+	const uint rounds = (total + lanes - 1u) / lanes;
+	[branch] if (rounds * 3u >= WaveActiveMax(n) + 2u)
+	{
+		[branch] if (n != 0u)
+		{
+			grass_lane Ls = L;
+			Ls.flags = flags;
+			grass_store_cauline_range(at0, 0u, n, n, scale, Ls, p, hemi, with_prev);
+		}
+		return;
+	}
+	const uint before = WavePrefixSum(n);
+	for (uint r = 0u; r < rounds; ++r)
+	{
+		const uint item = r * lanes + WaveGetLaneIndex();
+		// The lane whose leaves hold the item: the last one whose first leaf is not past it.
+		uint j = 0u;
+		for (uint step = lanes >> 1; step != 0u; step >>= 1)
+		{
+			const uint at_step = WaveReadLaneAt(before, j + step);
+			if (at_step <= item)
+				j += step;
+		}
+		grass_lane O = (grass_lane)0;
+		O.cur = grass_shape_of_lane(L.cur, j);
+		O.prev = grass_shape_of_lane(L.prev, j);
+		O.root = float3(WaveReadLaneAt(L.root.x, j), WaveReadLaneAt(L.root.y, j), WaveReadLaneAt(L.root.z, j));
+		O.flags = WaveReadLaneAt(flags, j);
+		O.d = WaveReadLaneAt(L.d, j);
+		O.seed = WaveReadLaneAt(L.seed, j);
+		O.leaves = WaveReadLaneAt(L.leaves, j);
+		O.forb = WaveReadLaneAt(L.forb ? 1u : 0u, j) != 0u;
+		O.thatch = WaveReadLaneAt(L.thatch ? 1u : 0u, j) != 0u;
+		O.height_k = WaveReadLaneAt(L.height_k, j);
+		O.hrel = WaveReadLaneAt(L.hrel, j);
+		O.sen = WaveReadLaneAt(L.sen, j);
+		O.hc = WaveReadLaneAt(L.hc, j);
+		O.ao = WaveReadLaneAt(L.ao, j);
+		O.nground = float2(WaveReadLaneAt(L.nground.x, j), WaveReadLaneAt(L.nground.y, j));
+		O.stage = WaveReadLaneAt(L.stage, j);
+		const uint at_o = WaveReadLaneAt(at0, j), n_o = WaveReadLaneAt(n, j), p_o = WaveReadLaneAt(p, j);
+		const uint first = item - WaveReadLaneAt(before, j);
+		const float2 scale_o = float2(WaveReadLaneAt(scale.x, j), WaveReadLaneAt(scale.y, j));
+		const float hemi_o = WaveReadLaneAt(hemi, j);
+		[branch] if (item < total)
+			grass_store_cauline_range(at_o, first, 1u, n_o, scale_o, O, p_o, hemi_o, with_prev);
+	}
+}
+#else
 void	grass_store_cauline	(uint at0, uint count, float2 scale, grass_lane L, uint p, float hemi, bool with_prev)
 {
 	const float4 P23 = grass_prof(p, 23), P24 = grass_prof(p, 24), P25 = grass_prof(p, 25), P19 = grass_prof(p, 19);
@@ -1073,7 +1374,9 @@ void	grass_store_cauline	(uint at0, uint count, float2 scale, grass_lane L, uint
 			grass_pack_sn2(L.nground), grass_pack_h2(L.stage, dp.y), grass_pack_h2(dp.x, dp.z)));
 	}
 }
+#endif
 
+#ifndef GRIZZLY_VULKAN
 [numthreads(64, 1, 1)]
 void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
 {
@@ -1349,3 +1652,379 @@ void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
 	if (head_n_fits)
 		DA_STORE4(da_grass_heads, (grass_bin_base(GRASS_BIN_HEAD_SH) + gs_b[GRASS_BIN_HEAD_SH] + o_hn) * GRASS_HEAD_REC, uint4(culm_n, head_bits, grass_pack_h2(L.head_len * L.wn.y, L.head_w * L.wn.x * L.wn.y), grass_pack_h2(L.stage, L.hc)));
 }
+#endif
+
+#if defined(GRIZZLY_VULKAN) && GRASS_PART != 0
+// ---- The generation in two kernels (Vulkan) --------------------------------------------------------
+// The select kernel runs every lane of the groups up to the early out and lists the lanes that pass it (32 bits each:
+// the group, the lane, the species, which of the slot's objects it grows from, whether the depth hid the tile); the
+// evaluate kernel grows the listed lanes, 64 to a group, and reserves its records per wave. The same lanes, the same
+// maths: only the order of the records inside a bin differs, as it already did from group to group.
+
+// A group's tile, its lattice level and the lane's lattice point (the single kernel's).
+int2    grass_lattice_point (int2 tile, uint level, uint tsize, uint lane)
+{
+	const uint m = level >> 1;
+	const int step = int(1u << m);
+	const uint n = max(tsize >> m, 1u);
+	if ((level & 1u) == 0u)
+		return tile + int2(int(lane % n), int(lane / n)) * step;
+	const uint halfn = max(n >> 1, 1u);
+	const uint row = lane / halfn, q = lane % halfn;
+	const int c = ((tile.x >> int(m)) + (tile.y >> int(m)) + int(row)) & 1;
+	return tile + int2(int(2u * q) + c, int(row)) * step;
+}
+
+void    grass_lane_hashes   (uint seed, out float h[16])
+{
+	uint s = seed;
+	[unroll] for (uint k = 0; k < 16; ++k)
+	{
+		s = grass_hash(s + 0x9E3779B9u);
+		h[k] = grass_u01(s);
+	}
+}
+
+float2  grass_lane_xz   (int2 g, float h0, float h1)
+{
+	const float s0 = da_grass_lat.x;
+	const float jit = 0.5f * s0 * exp2(0.5f * float(min(grass_exact_level(g), 6u)));
+	return (float2(g) + 0.5f) * s0 + (float2(h0, h1) * 2.0f - 1.0f) * jit;
+}
+
+// The slot under xz (false: off the level's slots).
+bool    grass_slot_index    (float2 xz, out uint index)
+{
+	const int2 sxz = int2(floor(xz * 0.5f)) + int2(da_grass_slot.xy);
+	index = 0u;
+	if (any(sxz < 0) || sxz.x >= int(da_grass_slot.z) || sxz.y >= int(da_grass_slot.w))
+		return false;
+	index = uint(sxz.y) * uint(da_grass_slot.z) + uint(sxz.x);
+	return true;
+}
+
+uint    grass_slot_id   (uint4 S, uint k)
+{
+	return k == 0u ? (S.x >> 20) & 63u : (k == 1u ? (S.x >> 26) & 63u : (k == 2u ? S.y & 63u : (S.y >> 6) & 63u));
+}
+
+// The community of the slot's objects at xz (the single kernel's): the stock palette weighs them, one that grows
+// blades is picked by its weight (comm: its community + 1, picked: which of the four); false: its presence there
+// leaves the lane out.
+bool    grass_palette   (uint4 S, float2 xz, uint seed, out uint comm, out uint picked)
+{
+	comm = 0u;
+	picked = 0u;
+	const float2 f = frac(xz * 0.5f);
+	float a[4];
+	uint cs[4];
+	float total = 0.0f;
+	[unroll] for (uint k = 0; k < 4; ++k)
+	{
+		const uint id = grass_slot_id(S, k);
+		const uint pal = ((k < 2u) ? S.z : S.w) >> ((k & 1u) * 16u);
+		const float4 c4 = float4(pal & 15u, (pal >> 4) & 15u, (pal >> 8) & 15u, (pal >> 12) & 15u) / 15.0f;
+		cs[k] = id != 63u ? grass_id_community(id) : 0u;
+		a[k] = cs[k] != 0u ? lerp(lerp(c4.x, c4.y, f.x), lerp(c4.z, c4.w, f.x), f.y) : 0.0f;
+		total += a[k];
+	}
+	if (total <= 0.0f)
+		return true;
+	float r = grass_u01(grass_hash(seed ^ 0x51EDu)) * total;
+	bool found = false;
+	[unroll] for (uint k2 = 0; k2 < 4; ++k2)
+	{
+		if (!found && a[k2] > 0.0f)
+		{
+			comm = cs[k2];
+			picked = k2;
+		}
+		if (!found && a[k2] > 0.0f && r < a[k2])
+			found = true;
+		r -= a[k2];
+	}
+	const float full = max(grass_comm(comm - 1u, 0).w, 0.05f);
+	const float far_k = (grass_dbg() & 512u) != 0u ? smoothstep(0.75f * da_grass_lod.x, da_grass_lod.y, distance(xz, da_grass_cam.xz)) : 0.0f;
+	const float presence = (grass_dbg() & 32u) != 0u ? saturate(total) : lerp(saturate(total / full), saturate(total), far_k);
+	return grass_u01(grass_hash(seed ^ 0xD17Au)) < presence * grass_comm(comm - 1u, 5).y;
+}
+
+// The lane's place in the reed beds and the meadows of its slot (the single kernel's).
+void    grass_lane_bed  (inout grass_lane L, uint4 S, uint picked)
+{
+	const bool bed = (((S.y >> 24) >> picked) & 1u) != 0u;
+	L.emerge = bed ? float((S.y >> 20) & 15u) * 0.1f : 0.0f;
+	L.floor_y = !bed && (S.y >> 28) != 0u ? float(S.x & 0xFFFu) * 0.2f - 200.0f + float(S.y >> 28) * 0.2f - 0.1f : -1e9f;
+}
+#endif
+
+#if defined(GRIZZLY_VULKAN) && GRASS_PART == 1
+[numthreads(64, 1, 1)]
+void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
+{
+	const uint4 G = DA_LOAD4(da_grass_groups, gid.x * 32u);
+	const uint4 G2 = DA_LOAD4(da_grass_groups, gid.x * 32u + 16u);
+	const int2 tile = int2(asint(G.x), asint(G.y));
+	const uint level = G.z & 0xFFu;
+	const uint tsize = 32u << ((G.z >> 8) & 0xFu);
+	uint tflags = G.z >> 16;
+	// (The depth's test of the tile's box: the single kernel's.)
+	[branch] if (gi == 0u)
+	{
+		bool hidden = false;
+		[branch] if ((tflags & 1u) != 0u)
+		{
+			const float st = da_grass_lat.x, mg = da_grass_water.z;
+			const float3 lo = float3(float(tile.x) * st - mg, asfloat(G2.y), float(tile.y) * st - mg);
+			const float3 hi = float3(float(tile.x + int(tsize)) * st + mg, asfloat(G2.z), float(tile.y + int(tsize)) * st + mg);
+			hidden = da_grass_snow.w > 0.5f && hzb_box_hidden(lo, hi);
+		}
+		gs_hidden = hidden ? 1u : 0u;
+		uint was;
+		if (hidden)
+			da_grass_counts.InterlockedAdd(GRASS_NBINS * 8u, 1u, was);
+	}
+	GroupMemoryBarrierWithGroupSync();
+	const bool tile_hidden = gs_hidden != 0u;
+	const uint keep_level = tile_hidden ? max(level, G2.x & 0xFFu) : level;
+	if (tile_hidden)
+		tflags = (G2.x >> 8) & 7u;
+	// A cascade whose kept map is sampled this frame takes no record.
+	tflags &= uint(da_grass_split.z + 0.5f);
+	const uint lane = (G.w & 0xFFFFu) + gi;
+	bool alive = lane < (G.w >> 16) && tflags != 0u;
+	const int2 g = grass_lattice_point(tile, level, tsize, lane);
+	const uint seed = grass_seed(g, 0x6A09E667u);
+	float h[16];
+	grass_lane_hashes(seed, h);
+	const float2 xz = grass_lane_xz(g, h[0], h[1]);
+	alive = alive && distance(xz, da_grass_cam.xz) < da_grass_cam.w && (!tile_hidden || grass_exact_level(g) >= keep_level);
+
+	// The community of the slot's objects at this point.
+	uint slot = 0u;
+	alive = alive && grass_slot_index(xz, slot);
+	uint4 S = uint4(0u, 0u, 0u, 0u);
+	if (alive)
+		S = DA_LOAD4(da_grass_slots, slot * 16u);
+	uint comm = 0u, picked = 0u;
+	alive = alive && grass_palette(S, xz, seed, comm, picked);
+	alive = alive && comm != 0u;
+	const uint c = alive ? comm - 1u : 0u;
+	const uint pin = uint(da_grass_snow.y + 0.5f);
+	const uint p = !alive ? 0u : (pin != 0u ? pin - 1u : ((grass_dbg() & 4u) != 0u ? (asuint(grass_comm(c, 3)).x & 0xFFu)
+		: grass_species_pick(c, xz, seed)));
+
+	const float hemi = float((S.y >> 16) & 15u) / 15.0f;
+
+	// The lane as far as the tests that need no growing: the early out, the clump's gap, the ground, the water, the keep's
+	// bound of each record and the view's test. The list names the records it may keep.
+	grass_lane L = (grass_lane)0;
+	grass_lane_bed(L, S, picked);
+	[branch] if (alive)
+		grass_evaluate(L, g, seed, h, xz, p, c, hemi, keep_level, tflags);
+	const bool take = L.chan != 0u;
+	const uint before = WavePrefixCountBits(take);
+	const uint listed = WaveActiveCountBits(take);
+	uint first = 0u;
+	[branch] if (listed != 0u)
+	{
+		if (WaveIsFirstLane())
+			da_grass_counts.InterlockedAdd(GRASS_COUNT_LIST * 4u, listed, first);
+		first = WaveReadLaneFirst(first);
+	}
+	if (take && first + before < uint(da_grass_split.x))
+		da_grass_list.Store((first + before) * 4u, gid.x | (gi << 16) | (p << 22) | (L.chan << 28) | (tile_hidden ? 1u << 31 : 0u));
+}
+#endif
+
+#if defined(GRIZZLY_VULKAN) && GRASS_PART == 2
+[numthreads(64, 1, 1)]
+void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
+{
+	// ---- The listed lane ---------------------------------------------------------------------------
+	// (No lane returns: the records are reserved and the stem leaves written by whole waves.)
+	const uint index = gid.x * 64u + gi;
+	const bool alive = index < min(da_grass_counts.Load(GRASS_COUNT_LIST * 4u), uint(da_grass_split.x));
+	const uint e = alive ? da_grass_list.Load(index * 4u) : 0u;
+	const uint group = e & 0xFFFFu;
+	const uint4 G = DA_LOAD4(da_grass_groups, group * 32u);
+	const uint4 G2 = DA_LOAD4(da_grass_groups, group * 32u + 16u);
+	const int2 tile = int2(asint(G.x), asint(G.y));
+	const uint level = G.z & 0xFFu;
+	const uint tsize = 32u << ((G.z >> 8) & 0xFu);
+	const bool tile_hidden = (e >> 31) != 0u;
+	const uint keep_level = tile_hidden ? max(level, G2.x & 0xFFu) : level;
+	// (The records the select kernel found the lane may keep stand for the tile's flags.)
+	const uint chan = (e >> 28) & 7u;
+	const uint lane = (G.w & 0xFFFFu) + ((e >> 16) & 63u);
+	const int2 g = grass_lattice_point(tile, level, tsize, lane);
+	const uint seed = grass_seed(g, 0x6A09E667u);
+	float h[16];
+	grass_lane_hashes(seed, h);
+	const float2 xz = grass_lane_xz(g, h[0], h[1]);
+	uint slot = 0u;
+	grass_slot_index(xz, slot);
+	uint4 S = uint4(0u, 0u, 0u, 0u);
+	if (alive)
+		S = DA_LOAD4(da_grass_slots, slot * 16u);
+	const uint p = (e >> 22) & 63u;
+	uint comm = 0u, picked = 0u;
+	grass_palette(S, xz, seed, comm, picked);
+	const uint c = max(comm, 1u) - 1u;
+	const float hemi = float((S.y >> 16) & 15u) / 15.0f;
+
+	// ---- The blade -----------------------------------------------------------------------------------
+	grass_lane L = (grass_lane)0;
+	grass_lane_bed(L, S, picked);
+	[branch] if (alive)
+		grass_evaluate(L, g, seed, h, xz, p, c, hemi, keep_level, chan);
+
+	// ---- Bins (the single kernel's) -------------------------------------------------------------------
+	const uint lod = L.d < da_grass_lod.x ? 0u : (L.d < da_grass_lod.y ? 1u : 2u);
+	uint bin_v = GRASS_VIEW_BINS - 1u;
+	{
+		const uint first = lod == 0u ? GRASS_BIN_LOD0 : (lod == 1u ? GRASS_BIN_LOD1 : GRASS_BIN_LOD2);
+		const uint last = lod == 0u ? GRASS_BIN_LOD1 - 1u : (lod == 1u ? GRASS_BIN_LOD2 - 1u : GRASS_VIEW_BINS - 1u);
+		bin_v = last;
+		for (uint b = last; b > first; --b)
+		{
+			if (L.d < grass_bin_far(b - 1u))
+				bin_v = b - 1u;
+		}
+		if (lod == 0u && L.cut)
+			bin_v = GRASS_BIN_SHORT;
+	}
+	const uint cauline_v = L.rec_v ? L.cauline : 0u;
+	const uint cauline_n = (L.rec_n && (!L.forb || L.d < 0.5f * da_grass_lod.x)) ? L.cauline : 0u;
+	grass_basal_rec BR[GRASS_BASAL_MAX];
+	uint basal_v = 0u;
+	[loop] for (uint bk = 0; bk < L.basal; ++bk)
+	{
+		grass_basal_rec r;
+		if (grass_basal(L, bk, p, r))
+		{
+			BR[basal_v] = r;
+			++basal_v;
+		}
+	}
+	const uint litter_v = L.litter;
+	const uint extra_v = cauline_v + basal_v + litter_v;
+	const uint bin_x = lod == 0u ? GRASS_BIN_SHORT : bin_v;
+	const bool split = bin_x != bin_v && extra_v != 0u;
+	const bool head_v = L.headed && L.rec_v && lod < 2u;
+	const bool head_n = L.headed && L.rec_n;
+	const uint bin_h = lod == 0u ? GRASS_BIN_HEAD0 : (L.d < 0.5f * (da_grass_lod.x + da_grass_lod.y) ? GRASS_BIN_HEAD1 : GRASS_BIN_HEAD1 + 1u);
+	const uint n_main = split ? 1u : 1u + extra_v;
+
+	// ---- The records' places: per wave and bin, one atomic -------------------------------------------
+	// (A lane asks each bin for at most one run: its view record with or without its extras, the extras' own run in the
+	// short bin, its near and middle casters, its two heads.)
+	uint pos_v = 0u, pos_x = 0u, pos_n = 0u, pos_m = 0u, pos_h = 0u, pos_hn = 0u;
+	[unroll] for (uint b = 0; b < GRASS_NBINS; ++b)
+	{
+		uint want = 0u;
+		if (L.rec_v && b == bin_v)
+			want = n_main;
+		if (L.rec_v && split && b == bin_x)
+			want = extra_v;
+		if (L.rec_n && b == GRASS_BIN_SH_NEAR)
+			want = 1u + cauline_n;
+		if (L.rec_m && b == GRASS_BIN_SH_MID)
+			want = 1u;
+		if (head_v && b == bin_h)
+			want = 1u;
+		if (head_n && b == GRASS_BIN_HEAD_SH)
+			want = 1u;
+		const uint total = WaveActiveSum(want);
+		const uint before = WavePrefixSum(want);
+		uint first = 0u;
+		[branch] if (total != 0u)
+		{
+			if (WaveIsFirstLane())
+				da_grass_counts.InterlockedAdd(b * 4u, total, first);
+			first = WaveReadLaneFirst(first);
+		}
+		const uint pos = first + before;
+		pos_v = b == bin_v ? pos : pos_v;
+		pos_x = b == bin_x && split ? pos : pos_x;
+		pos_n = b == GRASS_BIN_SH_NEAR ? pos : pos_n;
+		pos_m = b == GRASS_BIN_SH_MID ? pos : pos_m;
+		pos_h = b == bin_h ? pos : pos_h;
+		pos_hn = b == GRASS_BIN_HEAD_SH ? pos : pos_hn;
+	}
+
+	// ---- Records (the single kernel's, the bins' windows are capacity guards) ------------------------
+	const bool head_v_fits = head_v && pos_h < grass_bin_cap(bin_h);
+	const bool head_n_fits = head_n && pos_hn < grass_bin_cap(GRASS_BIN_HEAD_SH);
+	const uint flags_all = L.flags;
+	const uint flags_v = head_v_fits ? flags_all : flags_all & ~GRASS_F_HEAD;
+	const uint flags_n = head_n_fits ? flags_all : flags_all & ~GRASS_F_HEAD;
+	uint culm_v = 0xFFFFFFFFu, culm_n = 0xFFFFFFFFu;
+	uint ax = 0u;
+	bool extras = false;
+	L.flags = flags_v;
+	if (L.rec_v)
+	{
+		const uint at = grass_bin_base(bin_v) + pos_v;
+		ax = at + 1u;
+		extras = !split;
+		if (pos_v + n_main <= grass_bin_cap(bin_v))
+		{
+			grass_store(at, L.wv, L, hemi, L.prev);
+			culm_v = at;
+		}
+		else
+		{
+			extras = false;
+			if (pos_v < grass_bin_cap(bin_v))
+				grass_store_void(at, grass_bin_base(bin_v) + grass_bin_cap(bin_v));
+		}
+		if (split)
+		{
+			ax = grass_bin_base(bin_x) + pos_x;
+			extras = pos_x + extra_v <= grass_bin_cap(bin_x);
+			if (!extras && pos_x < grass_bin_cap(bin_x))
+				grass_store_void(ax, grass_bin_base(bin_x) + grass_bin_cap(bin_x));
+		}
+		[branch] if (extras)
+		{
+			[loop] for (uint bj = 0; bj < basal_v; ++bj)
+				grass_store_basal(ax + cauline_v + bj, BR[bj], L, p, hemi);
+			[loop] for (uint lj = 0; lj < litter_v; ++lj)
+			{
+				grass_shape ls;
+				float3 lr;
+				uint lf;
+				grass_litter(L, lj, ls, lr, lf);
+				grass_store_litter(ax + cauline_v + basal_v + lj, ls, lr, lf, L, hemi);
+			}
+		}
+	}
+	grass_store_cauline_wave(L.rec_v && extras, ax, cauline_v, L.wv, L, flags_v, p, hemi, true);
+	L.flags = flags_n;
+	uint at_n = 0u;
+	bool near_fits = false;
+	if (L.rec_n)
+	{
+		at_n = grass_bin_base(GRASS_BIN_SH_NEAR) + pos_n;
+		near_fits = pos_n + 1u + cauline_n <= grass_bin_cap(GRASS_BIN_SH_NEAR);
+		if (near_fits)
+		{
+			grass_store(at_n, L.wn, L, hemi, L.cur);
+			culm_n = at_n;
+		}
+		else if (pos_n < grass_bin_cap(GRASS_BIN_SH_NEAR))
+			grass_store_void(at_n, grass_bin_base(GRASS_BIN_SH_NEAR) + grass_bin_cap(GRASS_BIN_SH_NEAR));
+	}
+	grass_store_cauline_wave(L.rec_n && near_fits, at_n + 1u, cauline_n, L.wn, L, flags_n, p, hemi, false);
+	L.flags = flags_all & ~GRASS_F_HEAD;
+	if (L.rec_m && pos_m < grass_bin_cap(GRASS_BIN_SH_MID))
+		grass_store(grass_bin_base(GRASS_BIN_SH_MID) + pos_m, L.wm, L, hemi, L.cur);
+
+	const uint head_bits = L.head_type | ((L.thatch ? 1u : 0u) << 4) | ((seed >> 16) << 16);
+	if (head_v_fits)
+		DA_STORE4(da_grass_heads, (grass_bin_base(bin_h) + pos_h) * GRASS_HEAD_REC, uint4(culm_v, head_bits, grass_pack_h2(L.head_len * L.wv.y, L.head_w * L.wv.x * L.wv.y), grass_pack_h2(L.stage, L.hc)));
+	if (head_n_fits)
+		DA_STORE4(da_grass_heads, (grass_bin_base(GRASS_BIN_HEAD_SH) + pos_hn) * GRASS_HEAD_REC, uint4(culm_n, head_bits, grass_pack_h2(L.head_len * L.wn.y, L.head_w * L.wn.x * L.wn.y), grass_pack_h2(L.stage, L.hc)));
+}
+#endif

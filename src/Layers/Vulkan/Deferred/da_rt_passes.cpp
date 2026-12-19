@@ -20,6 +20,7 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Backend/TextureUtils.h"
 #endif
 
 namespace xray::render::RENDER_NAMESPACE
@@ -44,8 +45,11 @@ struct DaRtPasses
     DaRtPipeline temporal{};
     DaRtPipeline atrous_first{};
     DaRtPipeline atrous_last{};
-    DaRtPipeline ao{};
     DaRtPipeline ao_half{};
+    DaRtPipeline ao_interleaved{};
+    DaRtPipeline ao_temporal{};
+    DaRtPipeline guide{};
+    DaRtPipeline ao_filter{};
     DaRtPipeline ao_upsample{};
     DaRtPipeline reflections{};
     DaRtPipeline gloss{};
@@ -117,6 +121,10 @@ struct DaRtAtrousConstants
 {
     DaRtView view;
     Fvector4 atrous;
+};
+struct DaRtAoFilterConstants
+{
+    DaRtView view;
 };
 struct DaRtUpsampleConstants
 {
@@ -336,30 +344,6 @@ void da_rt_light_block(DaRtLightBlock& b, const DaRtTargets* rt)
 
 DaRtAddress da_rt_cache_address(const DaRtTargets* rt) { return rt && rt->gi_cache ? da_rt_address(rt->gi_cache) : 0; }
 
-// The GTAO guided filter (s_gtao element 1) from rt_gtao into rt_ssao_temp, as phase_gtao runs it.
-void da_rt_gtao_filter(CBackend& cmd_list, CRenderTarget& t)
-{
-    PIX_EVENT_CTX(cmd_list, rtao_filter);
-    u32 offset = 0;
-    ref_geom& quad = DaRtAccess::quad(t);
-    FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, quad->vb_stride, offset);
-    pv->set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f);
-    pv++;
-    pv->set(-1.f, -1.f, 0.f, 0.f, 0u, 0.f, 0.f);
-    pv++;
-    pv->set(1.f, 1.f, 1.f, 1.f, 0u, 0.f, 0.f);
-    pv++;
-    pv->set(1.f, -1.f, 1.f, 0.f, 0u, 0.f, 0.f);
-    pv++;
-    RImplementation.Vertex.Unlock(4, quad->vb_stride);
-    t.u_setrt(cmd_list, DaRtAccess::ao_target(t), nullptr, nullptr, static_cast<gvk::DepthStencilView*>(nullptr));
-    cmd_list.set_CullMode(CULL_NONE);
-    cmd_list.set_Stencil(FALSE);
-    cmd_list.set_Element(DaRtAccess::gtao(t)->E[1]);
-    cmd_list.set_Geometry(quad);
-    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
-}
-
 void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
 {
     if (!ps_r__rt_debug || !g_rt_passes.debug || !da_rt_scene_ready())
@@ -436,6 +420,48 @@ bool da_rt_gi_ran()
 }
 #endif
 
+#if defined(DA_RT_LANE)
+namespace
+{
+struct DaRtGuideConstants
+{
+    DaRtView view;
+};
+
+// The filters' guide of this frame (rt/rt_guide.hlsl), written by the first pass that asks for it once the G-buffer is
+// final; null when it cannot be made.
+gvk::ShaderResourceView* da_rt_guide(DaRtSection& section, DaRtTargets& rt)
+{
+    if (rt.guide_frame == Device.dwFrame)
+        return da_rt_srv(rt.guide);
+    if (!rt.guide)
+        rt.guide.create("$user$rt_guide", rt.width, rt.height, FMT_G32R32UI, 1, 1, Flags32{CRT::CreateUAV});
+    if (!rt.guide || !rt.guide->pUAView || !g_rt_passes.guide)
+        return nullptr;
+    CRenderTarget& t = *RImplementation.Target;
+    DaRtGuideConstants c{};
+    c.view = da_rt_view(0);
+    gvk::ShaderResourceView* inputs[3] = {da_rt_srv(da_rt_depth(t)), da_rt_srv(t.rt_Position),
+        RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal)};
+    gvk::UnorderedAccessView* output = rt.guide->pUAView;
+    DaRtDispatch d;
+    d.pipeline = g_rt_passes.guide;
+    d.constants = &c;
+    d.constants_size = sizeof(c);
+    d.inputs = inputs;
+    d.input_count = 3;
+    d.outputs = &output;
+    d.output_count = 1;
+    d.groups_x = da_rt_groups(rt.width);
+    d.groups_y = da_rt_groups(rt.height);
+    if (!section.dispatch(d))
+        return nullptr;
+    rt.guide_frame = Device.dwFrame;
+    return da_rt_srv(rt.guide);
+}
+} // namespace
+#endif
+
 void da_rt_passes_create()
 {
 #if defined(DA_RT_LANE)
@@ -452,9 +478,13 @@ void da_rt_passes_create()
     p.temporal = da_rt_pipeline("rt/rt_temporal.hlsl", "main");
     p.atrous_first = da_rt_pipeline("rt/rt_atrous.hlsl", "main", &first, 1);
     p.atrous_last = da_rt_pipeline("rt/rt_atrous.hlsl", "main");
-    p.ao = da_rt_pipeline("rt/rt_ao.hlsl", "main");
     p.ao_half = da_rt_pipeline("rt/rt_ao.hlsl", "main", &half, 1);
+    const DaDxcDefine interleaved{"RT_AO_INTERLEAVED", nullptr};
+    p.ao_interleaved = da_rt_pipeline("rt/rt_ao.hlsl", "main", &interleaved, 1);
+    p.ao_temporal = da_rt_pipeline("rt/rt_ao_temporal.hlsl", "main");
+    p.guide = da_rt_pipeline("rt/rt_guide.hlsl", "main");
     p.ao_upsample = da_rt_pipeline("rt/rt_ao_upsample.hlsl", "main");
+    p.ao_filter = da_rt_pipeline("rt/rt_ao_filter.hlsl", "main");
     p.reflections = da_rt_pipeline("rt/rt_reflections.hlsl", "main");
     p.gloss = da_rt_pipeline("rt/rt_gloss.hlsl", "main");
     p.gloss_temporal = da_rt_pipeline("rt/rt_gloss_temporal.hlsl", "main");
@@ -465,10 +495,10 @@ void da_rt_passes_create()
     p.gi_cache = da_rt_pipeline("rt/rt_gi_cache.hlsl", "main");
     p.skin = da_rt_pipeline("rt/rt_skin.hlsl", "main");
     p.debug = da_rt_pipeline("rt/rt_debug.hlsl", "main");
-    p.ready[u32(RtEffect::Shadows)] = p.sun && p.sun_direct && p.temporal && p.atrous_first && p.atrous_last;
-    p.ready[u32(RtEffect::AO)] = p.ao && p.ao_half && p.temporal && p.ao_upsample;
+    p.ready[u32(RtEffect::Shadows)] = p.guide && p.sun && p.sun_direct && p.temporal && p.atrous_first && p.atrous_last;
+    p.ready[u32(RtEffect::AO)] = p.guide && p.ao_interleaved && p.ao_temporal && p.ao_half && p.temporal && p.ao_upsample && p.ao_filter;
     p.ready[u32(RtEffect::Reflections)] = p.reflections;
-    p.ready[u32(RtEffect::GI)] = p.gi && p.gi_temporal && p.gi_filter;
+    p.ready[u32(RtEffect::GI)] = p.guide && p.gi && p.gi_temporal && p.gi_filter;
     Msg("* [rt] passes: reflections %s (glossy surfaces %s), sun shadows %s, occlusion %s, global illumination %s, characters %s",
         p.ready[u32(RtEffect::Reflections)] ? "ok" : "failed", p.gloss && p.gloss_temporal ? "ok" : "failed",
         p.ready[u32(RtEffect::Shadows)] ? "ok" : "failed", p.ready[u32(RtEffect::AO)] ? "ok" : "failed",
@@ -476,7 +506,10 @@ void da_rt_passes_create()
 #endif
 }
 
-void da_rt_passes_destroy() { g_rt_passes = {}; }
+void da_rt_passes_destroy()
+{
+    g_rt_passes = {};
+}
 
 bool da_rt_pass_ready(RtEffect effect) { return effect < RtEffect::Count && g_rt_passes.ready[u32(effect)]; }
 
@@ -485,6 +518,11 @@ void da_rt_sun_pass(CBackend& cmd_list)
     UNUSED(cmd_list);
 #if defined(DA_RT_LANE)
     if (!da_rt_live(RtEffect::Shadows))
+        return;
+    // No sun pass this frame (render_sun's own test): nothing reads the traced shadow.
+    const light* sun_light = static_cast<light*>(RImplementation.Lights.sun._get());
+    if (!sun_light || !ps_r2_ls_flags.test(R2FLAG_SUN) || RImplementation.o.sunstatic ||
+        u_diffuse2s(sun_light->color.r, sun_light->color.g, sun_light->color.b) <= EPS)
         return;
     DaRtTargets* rt = da_rt_targets();
     CRenderTarget& t = *RImplementation.Target;
@@ -503,8 +541,9 @@ void da_rt_sun_pass(CBackend& cmd_list)
     gvk::ShaderResourceView* position = da_rt_srv(t.rt_Position);
     gvk::ShaderResourceView* normal = RImplementation.o.gbuffer_opt ? nullptr : da_rt_srv(t.rt_Normal);
     const u32 gx = da_rt_groups(Device.dwRenderWidth), gy = da_rt_groups(Device.dwRenderHeight);
-    const auto run = [&](DaRtPipeline pipeline, const void* constants, u32 size, gvk::ShaderResourceView* const* inputs,
-                         u32 input_count, gvk::UnorderedAccessView* output, bool traces) {
+    const auto run = [&](CGpuTimers::Slot slot, DaRtPipeline pipeline, const void* constants, u32 size,
+                         gvk::ShaderResourceView* const* inputs, u32 input_count, gvk::UnorderedAccessView* output, bool traces) {
+        CGpuTimerScope part(slot);
         DaRtDispatch d;
         d.pipeline = pipeline;
         d.constants = constants;
@@ -533,11 +572,11 @@ void da_rt_sun_pass(CBackend& cmd_list)
     if (!tier.sun_filter)
     {
         // Low: the hard shadow straight into the mask.
-        run(g_rt_passes.sun_direct, &sun, sizeof(sun), trace_in, 3, rt->sun->pUAView, true);
+        run(CGpuTimers::RtSunTrace, g_rt_passes.sun_direct, &sun, sizeof(sun), trace_in, 3, rt->sun->pUAView, true);
         rt->sun_frame = u32(-2);
         return;
     }
-    if (!run(g_rt_passes.sun, &sun, sizeof(sun), trace_in, 4, rt->sun_raw->pUAView, true))
+    if (!run(CGpuTimers::RtSunTrace, g_rt_passes.sun, &sun, sizeof(sun), trace_in, 4, rt->sun_raw->pUAView, true))
         return;
 
     DaRtTemporalConstants temporal{};
@@ -546,19 +585,22 @@ void da_rt_sun_pass(CBackend& cmd_list)
     // Where a moving object casts, half of each frame is new: its shadow follows it.
     temporal.temporal2.set(0.1f, 0.f, 0.25f, 0.5f);
     gvk::ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->sun_raw), da_rt_srv(rt->sun_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
-    if (!run(g_rt_passes.temporal, &temporal, sizeof(temporal), temporal_in, 4, rt->sun_hist[cur]->pUAView, false))
+    if (!run(CGpuTimers::RtSunTemporal, g_rt_passes.temporal, &temporal, sizeof(temporal), temporal_in, 4, rt->sun_hist[cur]->pUAView, false))
         return;
 
+    gvk::ShaderResourceView* guide = da_rt_guide(section, *rt);
+    if (!guide)
+        return;
     DaRtAtrousConstants atrous{};
     atrous.view = sun.view;
     // Step, the disc's tangent (the penumbra per metre of occluder distance), plane tolerance, normals.
     atrous.atrous.set(1.f, tier.sun_disc, 0.01f, 16.f);
-    gvk::ShaderResourceView* first_in[4] = {da_rt_srv(rt->sun_hist[cur]), depth, position, normal};
-    if (!run(g_rt_passes.atrous_first, &atrous, sizeof(atrous), first_in, 4, rt->sun_raw->pUAView, false))
+    gvk::ShaderResourceView* first_in[5] = {da_rt_srv(rt->sun_hist[cur]), nullptr, nullptr, nullptr, guide};
+    if (!run(CGpuTimers::RtSunFilter1, g_rt_passes.atrous_first, &atrous, sizeof(atrous), first_in, 5, rt->sun_raw->pUAView, false))
         return;
     atrous.atrous.x = 2.f;
-    gvk::ShaderResourceView* last_in[4] = {da_rt_srv(rt->sun_raw), depth, position, normal};
-    if (!run(g_rt_passes.atrous_last, &atrous, sizeof(atrous), last_in, 4, rt->sun->pUAView, false))
+    gvk::ShaderResourceView* last_in[5] = {da_rt_srv(rt->sun_raw), nullptr, nullptr, nullptr, guide};
+    if (!run(CGpuTimers::RtSunFilter2, g_rt_passes.atrous_last, &atrous, sizeof(atrous), last_in, 5, rt->sun->pUAView, false))
         return;
     rt->sun_frame = frame;
     rt->sun_current = prev;
@@ -567,6 +609,7 @@ void da_rt_sun_pass(CBackend& cmd_list)
 
 bool da_rt_ao_pass(CBackend& cmd_list)
 {
+    UNUSED(cmd_list);
 #if defined(DA_RT_LANE)
     if (!da_rt_live(RtEffect::AO))
         return false;
@@ -588,8 +631,10 @@ bool da_rt_ao_pass(CBackend& cmd_list)
             return false;
         da_rt_require_geometry(section);
         gvk::ShaderResourceView* depth = da_rt_srv(da_rt_depth(t));
-        const auto run = [&](DaRtPipeline pipeline, const void* constants, u32 size, gvk::ShaderResourceView* const* inputs,
-                             u32 input_count, gvk::UnorderedAccessView* output, u32 w, u32 h, bool traces) {
+        const auto run = [&](CGpuTimers::Slot slot, DaRtPipeline pipeline, const void* constants, u32 size,
+                             gvk::ShaderResourceView* const* inputs, u32 input_count, gvk::UnorderedAccessView* output, u32 w, u32 h,
+                             bool traces) {
+            CGpuTimerScope part(slot);
             DaRtDispatch d;
             d.pipeline = pipeline;
             d.constants = constants;
@@ -618,23 +663,64 @@ bool da_rt_ao_pass(CBackend& cmd_list)
         temporal.temporal.set(float(tw), float(th), scale, tier.ao_frames);
         temporal.temporal2.set(1.f / tier.ao_frames, 1.f, 0.25f, 0.f);
         gvk::ShaderResourceView* temporal_in[4] = {da_rt_srv(rt->ao_raw), da_rt_srv(rt->ao_hist[prev]), da_rt_srv(t.rt_Velocity), depth};
-        DaRtUpsampleConstants upsample{};
-        upsample.view = ao.view;
-        upsample.upsample.set(float(tw), float(th), scale, 0.f);
-        gvk::ShaderResourceView* upsample_in[2] = {da_rt_srv(rt->ao_hist[cur]), depth};
-        traced = run(rt->ao_half ? g_rt_passes.ao_half : g_rt_passes.ao, &ao, sizeof(ao), trace_in, 3, rt->ao_raw->pUAView, tw, th, true) &&
-            run(g_rt_passes.temporal, &temporal, sizeof(temporal), temporal_in, 4, rt->ao_hist[cur]->pUAView, tw, th, false) &&
-            run(g_rt_passes.ao_upsample, &upsample, sizeof(upsample), upsample_in, 2, DaRtAccess::gtao_target(t)->pUAView, Device.dwRenderWidth,
-                Device.dwRenderHeight, false);
+        // High and Ultra: one pixel of each 2x2 block a frame, rebuilt at full resolution straight into the GTAO target.
+        if (!rt->ao_half)
+        {
+            const u32 hw = (tw + 1) / 2, hh = (th + 1) / 2;
+            ao.params.set(tier.ao_tmax, kTrunkHeight, float(hw), float(hh));
+            DaRtTemporalConstants at{};
+            at.view = ao.view;
+            at.temporal.set(float(hw), float(hh), 0.f, tier.ao_frames);
+            at.temporal2.set(1.f / tier.ao_frames, 0.25f, 0.f, 0.f);
+            gvk::ShaderResourceView* at_in[4] = {da_rt_srv(rt->ao_raw), da_rt_srv(rt->ao_hist[prev]), da_rt_srv(t.rt_Velocity),
+                da_rt_guide(section, *rt)};
+            traced = at_in[3] && run(CGpuTimers::RtAoTrace, g_rt_passes.ao_interleaved, &ao, sizeof(ao), trace_in, 3, rt->ao_raw->pUAView, hw, hh, true);
+            if (traced)
+            {
+                CGpuTimerScope part(CGpuTimers::RtAoTemporal);
+                gvk::UnorderedAccessView* at_out[2] = {rt->ao_hist[cur]->pUAView, DaRtAccess::gtao_target(t)->pUAView};
+                DaRtDispatch d;
+                d.pipeline = g_rt_passes.ao_temporal;
+                d.constants = &at;
+                d.constants_size = sizeof(at);
+                d.inputs = at_in;
+                d.input_count = 4;
+                d.outputs = at_out;
+                d.output_count = 2;
+                d.groups_x = da_rt_groups(tw);
+                d.groups_y = da_rt_groups(th);
+                traced = section.dispatch(d);
+            }
+        }
+        else
+        {
+            DaRtUpsampleConstants upsample{};
+            upsample.view = ao.view;
+            upsample.upsample.set(float(tw), float(th), scale, 0.f);
+            gvk::ShaderResourceView* upsample_in[2] = {da_rt_srv(rt->ao_hist[cur]), depth};
+            // Low and Medium: half resolution, accumulated, then brought up.
+            traced = run(CGpuTimers::RtAoTrace, g_rt_passes.ao_half, &ao, sizeof(ao), trace_in, 3, rt->ao_raw->pUAView, tw, th, true) &&
+                run(CGpuTimers::RtAoTemporal, g_rt_passes.temporal, &temporal, sizeof(temporal), temporal_in, 4,
+                    rt->ao_hist[cur]->pUAView, tw, th, false) &&
+                run(CGpuTimers::RtAoUpsample, g_rt_passes.ao_upsample, &upsample, sizeof(upsample), upsample_in, 2, DaRtAccess::gtao_target(t)->pUAView, Device.dwRenderWidth,
+                    Device.dwRenderHeight, false);
+        }
+        // The guided filter (gtao.h) from rt_gtao into the AO target, its quads' moments once a group (rt_ao_filter.hlsl).
+        if (traced)
+        {
+            DaRtAoFilterConstants fc{};
+            fc.view = ao.view;
+            gvk::ShaderResourceView* filter_in[1] = {da_rt_srv(DaRtAccess::gtao_target(t))};
+            traced = run(CGpuTimers::RtAoFilter, g_rt_passes.ao_filter, &fc, sizeof(fc), filter_in, 1, DaRtAccess::ao_target(t)->pUAView,
+                Device.dwRenderWidth, Device.dwRenderHeight, false);
+        }
     }
     if (!traced)
         return false;
     rt->ao_frame = frame;
     rt->ao_current = prev;
-    da_rt_gtao_filter(cmd_list, t);
     return true;
 #else
-    UNUSED(cmd_list);
     return false;
 #endif
 }
@@ -733,7 +819,10 @@ void da_rt_gloss_pass(CBackend& cmd_list)
         d.raw_output = da_rt_cache_address(rt);
         d.groups_x = da_rt_groups(rt->gloss_width);
         d.groups_y = da_rt_groups(rt->gloss_height);
-        done = section.dispatch(d);
+        {
+            CGpuTimerScope part(CGpuTimers::RtGlossTrace);
+            done = section.dispatch(d);
+        }
         DaRtDispatch u;
         u.pipeline = g_rt_passes.gloss_temporal;
         u.constants = &tc;
@@ -744,6 +833,7 @@ void da_rt_gloss_pass(CBackend& cmd_list)
         u.output_count = 2;
         u.groups_x = da_rt_groups(Device.dwRenderWidth);
         u.groups_y = da_rt_groups(Device.dwRenderHeight);
+        CGpuTimerScope part(CGpuTimers::RtGlossTemporal);
         done = done && section.dispatch(u);
     }
     if (!done)
@@ -812,8 +902,8 @@ void da_rt_gi_pass(CBackend& cmd_list)
     tc.temporal.set(float(rt->gi_width), float(rt->gi_height), 1.f, tier.gi_frames);
     // w: the filtered light of the pixels goes to the world cache of the traced light.
     tc.temporal2.set(kGiAlpha, kGiClip, kGiOwn, cache && !cache_clear ? 1.f : 0.f);
-    gvk::ShaderResourceView* temporal_in[8] = {da_rt_srv(rt->gi_raw), da_rt_srv(rt->gi_z), da_rt_srv(rt->gi_hist[prev]),
-        da_rt_srv(rt->gi_aux[prev]), depth, position, normal, da_rt_srv(t.rt_Velocity)};
+    gvk::ShaderResourceView* temporal_in[9] = {da_rt_srv(rt->gi_raw), da_rt_srv(rt->gi_z), da_rt_srv(rt->gi_hist[prev]),
+        da_rt_srv(rt->gi_aux[prev]), depth, position, normal, da_rt_srv(t.rt_Velocity), nullptr};
     gvk::UnorderedAccessView* temporal_out[2] = {rt->gi_hist[cur]->pUAView, rt->gi_aux[cur]->pUAView};
 
     bool done;
@@ -823,10 +913,15 @@ void da_rt_gi_pass(CBackend& cmd_list)
         if (!section)
             return;
         da_rt_require_geometry(section);
+        gvk::ShaderResourceView* guide = da_rt_guide(section, *rt);
+        if (!guide)
+            return;
+        temporal_in[8] = guide;
         DaRtCacheConstants cc{};
         cc.cache[0] = kRtGiCacheCells;
         cc.blend.set(kCacheBlend, kCacheLife, 0.f, 0.f);
         const auto cache_pass = [&](bool clear) {
+            CGpuTimerScope part(CGpuTimers::RtGiCache);
             cc.cache[1] = clear ? 1u : 0u;
             DaRtDispatch k;
             k.pipeline = g_rt_passes.gi_cache;
@@ -857,7 +952,10 @@ void da_rt_gi_pass(CBackend& cmd_list)
         d.raw_output = cache ? da_rt_cache_address(rt) : 0;
         d.groups_x = da_rt_groups(rt->gi_width);
         d.groups_y = da_rt_groups(rt->gi_height);
-        done = section.dispatch(d);
+        {
+            CGpuTimerScope part(CGpuTimers::RtGiTrace);
+            done = section.dispatch(d);
+        }
         // The trace read the cache; the temporal pass writes the frame's samples into it.
         if (cache)
             section.uav_barrier();
@@ -866,13 +964,16 @@ void da_rt_gi_pass(CBackend& cmd_list)
         u.constants = &tc;
         u.constants_size = sizeof(tc);
         u.inputs = temporal_in;
-        u.input_count = 8;
+        u.input_count = 9;
         u.outputs = temporal_out;
         u.output_count = 2;
         u.raw_output = cache && !rt->gi_cache_clear ? da_rt_cache_address(rt) : 0;
         u.groups_x = da_rt_groups(Device.dwRenderWidth);
         u.groups_y = da_rt_groups(Device.dwRenderHeight);
-        done = done && section.dispatch(u);
+        {
+            CGpuTimerScope part(CGpuTimers::RtGiTemporal);
+            done = done && section.dispatch(u);
+        }
         // The frame's samples into the cache's light, before the reflections and the next frame read it.
         if (done && cache && !rt->gi_cache_clear)
         {
@@ -890,18 +991,19 @@ void da_rt_gi_pass(CBackend& cmd_list)
             DaRtGiFilterConstants fc{};
             fc.view = tc.view;
             fc.filter.set(float(1u << i), kGiPlane, kGiNormal, kGiLuma);
-            gvk::ShaderResourceView* filter_in[5] = {source, da_rt_srv(rt->gi_aux[cur]), depth, position, normal};
+            gvk::ShaderResourceView* filter_in[6] = {source, da_rt_srv(rt->gi_aux[cur]), nullptr, nullptr, nullptr, guide};
             gvk::UnorderedAccessView* filter_out = target->pUAView;
             DaRtDispatch f;
             f.pipeline = g_rt_passes.gi_filter;
             f.constants = &fc;
             f.constants_size = sizeof(fc);
             f.inputs = filter_in;
-            f.input_count = 5;
+            f.input_count = 6;
             f.outputs = &filter_out;
             f.output_count = 1;
             f.groups_x = da_rt_groups(Device.dwRenderWidth);
             f.groups_y = da_rt_groups(Device.dwRenderHeight);
+            CGpuTimerScope part(CGpuTimers::Slot(CGpuTimers::RtGiFilter1 + std::min(i, 2u)));
             done = section.dispatch(f);
             source = da_rt_srv(target);
         }

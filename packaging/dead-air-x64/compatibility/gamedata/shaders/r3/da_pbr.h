@@ -24,6 +24,13 @@
 // a set's dielectric, z the frame & 63 (the dither of a set's metal bit), w unused.
 uniform float4 da_pbr;
 
+// (1 - c)^5 of Schlick's Fresnel.
+float da_pow5(float c)
+{
+	const float c2 = c * c;
+	return c2 * c2 * c;
+}
+
 // The share of the "metal" slices in a stock material: its texture's material value t (0..4) names a pair of slices
 // and the weight between them, Phong-Metal from 2 to 3 and Metal-OrenNayar from 3 to 4.
 float da_code_metal(float m)
@@ -75,7 +82,7 @@ void da_pbr_pixel(gbuffer_data gbd)
 float3 da_pbr_light_tint(float nv)
 {
 	const float f90 = saturate(50.0f * da_px_f0);
-	const float fw = pow(1.0f - nv, 5.0f);
+	const float fw = da_pow5(1.0f - nv);
 	return (da_px_f0_rgb + (f90 - da_px_f0_rgb) * fw) / max(da_px_f0 + (f90 - da_px_f0) * fw, 1e-4f);
 }
 

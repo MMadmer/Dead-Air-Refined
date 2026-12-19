@@ -71,7 +71,6 @@ namespace xray::render::RENDER_NAMESPACE
 #define     r2_RT_smap_depth    "$user$smap_depth"  // --- directional
 #define     r2_RT_smap_cache    "$user$smap_cache"  // the lamps' static casters (da_smap_cache.cpp)
 #define     r2_RT_smap_rain     "$user$smap_rain"
-#define     r2_RT_smap_depth_minmax "$user$smap_depth_minmax"
 #define     r2_RT_smap_hud      "$user$smap_hud"    // --- first-person self-shadow
 
 // Depth slice rmNear() squeezes the first-person HUD into, so it can never intersect the
@@ -215,7 +214,6 @@ const u32 LUMINANCE_size = 16;
 #define SE_SUN_MIDDLE       1
 #define SE_SUN_FAR          2
 #define SE_SUN_LUMINANCE    3
-#define SE_SUN_NEAR_MINMAX  4
 // For rain R3 rendering
 #define SE_SUN_RAIN_SMAP    5
 

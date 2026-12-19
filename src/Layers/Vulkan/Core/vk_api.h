@@ -16,6 +16,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -423,6 +424,8 @@ struct AccelBuild
     UINT64 scratch = 0;   // aligned to 256
 };
 void BuildAccel(gvk::Context* context, const AccelBuild& build);
+// Every build in one command: none of them may read what another writes (their scratch ranges apart).
+void BuildAccels(gvk::Context* context, const AccelBuild* builds, UINT count);
 void CopyAccelCompact(gvk::Context* context, Accel* dst, Accel* src);
 // Every write so far (shaders, copies, builds) before every access that follows, builds included.
 void AccelBarrier(gvk::Context* context);
@@ -460,6 +463,11 @@ bool PrepareNativeImage(gvk::Context* context, gvk::Resource* resource, bool wri
 void* BeginNative(gvk::Context* context);
 // After the SDK recorded: the layer binds its own state again for the next draw or dispatch.
 void EndNative(gvk::Context* context);
+// Runs `work` where the immediate context's commands are recorded, in their order: on the recording thread when
+// the engine writes ahead (the call returns at once), else here. The context `work` gets is the one the three
+// calls above take there without waiting for the stream; what `work` refers to has to live until it ran (a
+// waiting Flush is past it). False: no such context, `work` is dropped.
+bool RunNative(gvk::Context* immediate, std::function<void(gvk::Context*)> work);
 
 // ---- submission ---------------------------------------------------------------------------------
 
@@ -559,6 +567,7 @@ using impl::AccelAddress;
 using impl::CreateAccelView;
 using impl::AccelBuild;
 using impl::BuildAccel;
+using impl::BuildAccels;
 using impl::CopyAccelCompact;
 using impl::AccelBarrier;
 using impl::AccelSizeQuery;
@@ -571,5 +580,6 @@ using impl::NativeImage;
 using impl::PrepareNativeImage;
 using impl::BeginNative;
 using impl::EndNative;
+using impl::RunNative;
 using impl::Flush;
 } // namespace gvk

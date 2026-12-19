@@ -58,7 +58,7 @@ plant_bend	plant_bend_of	(shrub_inst I, uint word, bool prev)
 	if (prev && r < uint(da_plant_bend.y))
 		r += uint(da_plant_bend.x);
 	const uint at = r * PLANT_BEND_REC;
-	const uint4 a = da_shrub_bend.Load4(at), b = da_shrub_bend.Load4(at + 16u), c = da_shrub_bend.Load4(at + 32u);
+	const uint4 a = DA_LOAD4(da_shrub_bend, at), b = DA_LOAD4(da_shrub_bend, at + 16u), c = DA_LOAD4(da_shrub_bend, at + 32u);
 	B.on = true;
 	B.Q = asfloat(a);
 	B.T = asfloat(b.xyz);

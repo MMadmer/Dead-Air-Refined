@@ -7,6 +7,7 @@
 -- A step "@<x>,<y>,<z>,<metres>,<side>,<up>,<at>" stands at a plant instead: the eye that far from the place (a probe's:
 -- its foot) to its side (radians round it), <up> metres up (1.6), looking <at> metres over the foot (1.2).
 --   qa_tree_up = 0.3   metres over the eye's height
+--   qa_tree_measure = 4000   milliseconds a step is measured for (2000); "[qa] tree fps <n> <ms> <fps>" is its wall clock
 --   qa_tree_level = "l10_red_forest"   the level to look at instead of the save's (give the eye with it)
 --   qa_tree_eye = "x,y,z"   the eye in world metres instead of the save's (a trunk or a fork framed close)
 --   qa_tree_aim = "heading,pitch"   the view's heading and pitch in radians instead of the save's (pitch -0.03)
@@ -15,7 +16,7 @@
 --
 --   tools\qa\Run-WaterQa.ps1 -Name tree-look -Scenario tree_look -Save trees -KeepShaderCache -Seconds 120
 local c = get_console()
-local stage, t0, frames = "start", 0, 0
+local stage, t0, frames, frames0 = "start", 0, 0, 0
 local eye, dir0, aa0, aim
 local plan, step, shots = {}, 0, 0
 
@@ -120,9 +121,12 @@ local function on_update()
 		go("settle")
 	elseif stage == "settle" and now - t0 > 3000 then
 		say(string.format("[qa] tree begin %02d", shots + 1))
+		frames0 = frames
 		go("measure")
-	elseif stage == "measure" and now - t0 > 2000 then
+	elseif stage == "measure" and now - t0 > (qa_tree_measure or 2000) then
 		shots = shots + 1
+		-- The frame rate on the wall clock (run with -always_active: a window out of focus is throttled).
+		say(string.format("[qa] tree fps %02d %.2f ms %.1f", shots, (now - t0) / (frames - frames0), (frames - frames0) * 1000 / (now - t0)))
 		say(string.format("[qa] tree shot %02d %s", shots, plan[step].label))
 		cmd("r__trees_stats")
 		cmd("r__trees_probe")

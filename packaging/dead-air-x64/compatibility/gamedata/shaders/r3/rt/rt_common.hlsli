@@ -171,6 +171,51 @@ bool rt_is_hud( float depth, RtView v )
 	return depth < v.frame.w;
 }
 
+#ifdef GRIZZLY_VULKAN
+// The filters' guide (rt_guide.hlsl), one texel a render pixel written once a frame: x the linear view z as
+// rt_linear_z gives it (exact), negated on the first-person hands, 0 on the sky; y the view normal, octahedral (16 and
+// 15 bits: within 2e-4 radians, far below what the filters' normal powers can tell), and bit 31 a foliage pixel.
+struct RtGuide
+{
+	float3	n_view;
+	float	z;
+	bool	sky;
+	bool	hud;
+	bool	foliage;
+};
+
+uint2 rt_guide_pack( float depth, float3 n_view, bool foliage, RtView v )
+{
+	[branch] if ( rt_is_sky( depth ) )
+		return uint2( 0u, 0u );
+	const float z = rt_linear_z( depth, v );
+	float3 n = n_view / ( abs( n_view.x ) + abs( n_view.y ) + abs( n_view.z ) + 1e-12f );
+	float2 e = n.xy;
+	[flatten] if ( n.z < 0.0f )
+		e = ( 1.0f - abs( n.yx ) ) * select( n.xy >= 0.0f, float2( 1.0f, 1.0f ), float2( -1.0f, -1.0f ) );
+	const int2 q = int2( round( clamp( e, -1.0f, 1.0f ) * float2( 32767.0f, 16383.0f ) ) );
+	return uint2( asuint( rt_is_hud( depth, v ) ? -z : z ),
+		( uint( q.x ) & 0xFFFFu ) | ( ( uint( q.y ) & 0x7FFFu ) << 16 ) | ( foliage ? 0x80000000u : 0u ) );
+}
+
+RtGuide rt_guide( Texture2D<uint2> guide, int2 pixel )
+{
+	const uint2 g = guide.Load( int3( pixel, 0 ) );
+	RtGuide r;
+	const float z = asfloat( g.x );
+	r.sky = g.x == 0u;
+	r.hud = z < 0.0f;
+	r.z = abs( z );
+	r.foliage = ( g.y & 0x80000000u ) != 0u;
+	const float2 e = float2( int2( g.y << 16, g.y << 1 ) >> int2( 16, 17 ) ) / float2( 32767.0f, 16383.0f );
+	float3 n = float3( e, 1.0f - abs( e.x ) - abs( e.y ) );
+	const float t = saturate( -n.z );
+	n.xy += select( n.xy >= 0.0f, float2( -t, -t ), float2( t, t ) );
+	r.n_view = normalize( n );
+	return r;
+}
+#endif
+
 // Where a first-person pixel is in the world: the G-buffer's view z through the first-person projection (da_hud_light.h
 // da_hud_position) and the camera's frame. The hands and what they hold are not in the rays' scene; rays leave them
 // from here into the world around the player.

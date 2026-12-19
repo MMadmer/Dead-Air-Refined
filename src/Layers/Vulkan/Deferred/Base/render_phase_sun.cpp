@@ -42,6 +42,8 @@ void render_sun::init()
     if (!o.active)
         return;
 
+    decide_maps();
+
     // pre-allocate contexts
     for (u32 i = 0; i < R__NUM_SUN_CASCADES; ++i)
     {
@@ -53,26 +55,31 @@ void render_sun::init()
     o.mt_draw_enabled = RImplementation.o.mt_render;
 }
 
-// Middle/far sun cascades cover a large, mostly static area, yet they are re-culled and
-// re-rendered every frame. With r__sun_cache_ms > 0 the finished map is kept in its atlas
-// slice and reused while it stays valid. Validity is decided by three mandatory checks:
-// camera translation (threshold scales with cascade size), sun rotation (via chord length,
-// stable for near-parallel directions where acos loses precision), and age in milliseconds.
-// Time, not frames: a frame-count TTL degrades most on the slowest machines. The near
-// cascade is never cached: the actor and everything around him live there. Requires
-// rt-array shadow maps so local lights (slice 0) cannot clobber cached slices 1..N.
+// The middle and far cascades cover what lies past the near one, where a shadow that is a frame old cannot be told
+// from a fresh one: their maps are drawn again every r__sun_cache_ms milliseconds, in turn, and a frame between two
+// draws samples the kept map with the matrix it was drawn with. A kept map holds the casters of the view turned
+// da_sun_cache_turn every way (calculate(), the plants, the blades), so it ends with a turn of the camera near that,
+// with the camera's move (a share of the cascade's box), the sun's turn (by the chord, stable for near-parallel
+// directions where acos loses precision) and the targets it was drawn into. Real time, not frames: at a frame time
+// over the interval every map is drawn every frame, so a slow machine's shadows sway at its frame rate. The near
+// cascade is drawn every frame: the actor and everything around him live there. Requires rt-array shadow maps, so
+// the local lights (slice 0) cannot clobber the kept slices.
 bool render_sun::cascade_cache_expired(u32 cascade_ind) const
 {
     const smap_cache& c = m_smap_cache[cascade_ind];
-    if (!c.valid)
+    if (!c.valid || c.target != RImplementation.Target)
         return true;
 
-    if (Device.dwTimeGlobal - c.time_ms >= u32(ps_r__sun_cache_ms))
+    if (Device.dwTimeContinual - c.time_ms >= u32(ps_r__sun_cache_ms))
+        return true;
+
+    // (Three quarters of the turn its casters were taken for: a caster's bound and the camera's move take the rest.)
+    if (c.cam_dir.dotproduct(Device.vCameraDirection) < cosf(0.75f * da_sun_cache_turn))
         return true;
 
     // 1/32 of the cascade box: ~5 m for the far cascade, where a static-shadow shift of
     // that magnitude is not readable in the frame.
-    const float move_limit = m_sun_cascades[cascade_ind].size / 32.f;
+    const float move_limit = (cascade_ind == 1 ? ps_r__sun_cascade_mid : std::max(ps_r__sun_cascade_far, ps_r__sun_cascade_mid)) / 32.f;
     if (Device.vCameraPosition.distance_to(c.cam_pos) > move_limit)
         return true;
 
@@ -81,6 +88,33 @@ bool render_sun::cascade_cache_expired(u32 cascade_ind) const
         return true;
 
     return false;
+}
+
+// The frame's maps, decided before anything picks what a cascade draws (da_sun_cascade_renders). Two kept maps
+// drawn in one frame would be drawn in one frame every time: the later one's age starts half an interval back, and
+// they take turns from then on.
+void render_sun::decide_maps()
+{
+    m_smap_render[0] = true;
+    m_smap_stagger = false;
+    const bool kept = da_sun_maps_kept();
+    u32 drawn = 0;
+    for (u32 i = 1; i < R__NUM_SUN_CASCADES; ++i)
+    {
+        m_smap_render[i] = !kept || cascade_cache_expired(i);
+        drawn += m_smap_render[i];
+    }
+    m_smap_stagger = kept && drawn > 1;
+}
+
+bool da_sun_maps_kept() { return ps_r__sun_cache_ms > 0 && RImplementation.o.support_rt_arrays; }
+
+bool da_sun_cascade_renders(u32 cascade)
+{
+    if (RImplementation.o.oldshadowcascades)
+        return true;
+    const render_sun& s = RImplementation.r_sun;
+    return s.o.active && cascade < R__NUM_SUN_CASCADES && s.m_smap_render[cascade];
 }
 
 void render_sun::calculate()
@@ -137,17 +171,6 @@ void render_sun::calculate()
     CFrustum cull_frustum[R__NUM_SUN_CASCADES];
     Fvector3 cull_COP[R__NUM_SUN_CASCADES];
     Fmatrix cull_xform[R__NUM_SUN_CASCADES];
-
-    // One refresh decision for the whole cached group: middle and far blend into each
-    // other, so refreshing one against a stale neighbour would tear the seam. The near
-    // cascade neither caches nor votes — it always renders and would keep the group
-    // permanently fresh otherwise.
-    const bool cache_enabled = ps_r__sun_cache_ms > 0 && RImplementation.o.support_rt_arrays;
-    bool group_refresh = !cache_enabled;
-    if (cache_enabled)
-        for (u32 i = 1; i < R__NUM_SUN_CASCADES; ++i)
-            if (cascade_cache_expired(i))
-                group_refresh = true;
 
     for (u32 cascade_ind = 0; cascade_ind < R__NUM_SUN_CASCADES; ++cascade_ind)
     {
@@ -218,10 +241,12 @@ void render_sun::calculate()
         }
 
         Fvector lightXZshift;
+        // (A kept map's casters are the turned view's: cascade_cache_expired.)
         light_cuboid.compute_caster_model_fixed(
             cull_planes, lightXZshift,
             m_sun_cascades[cascade_ind].size,
-            m_sun_cascades[cascade_ind].reset_chain
+            m_sun_cascades[cascade_ind].reset_chain,
+            cascade_ind > 0 && da_sun_maps_kept() ? da_sun_cache_turn : 0.f
         );
 
         // Initialize rays for the next cascade
@@ -310,16 +335,19 @@ void render_sun::calculate()
         // The cache decision lands here, before the matrix goes anywhere else: reusing the
         // map means reusing the exact matrix it was rendered with, otherwise lighting picks
         // shadows from a map taken under a different view and they swim across the screen.
-        m_smap_render[cascade_ind] = cascade_ind == 0 || group_refresh;
         if (m_smap_render[cascade_ind])
         {
-            if (cache_enabled && cascade_ind > 0)
+            if (cascade_ind > 0)
             {
                 smap_cache& c = m_smap_cache[cascade_ind];
                 c.xform = cull_xform[cascade_ind];
                 c.cam_pos = Device.vCameraPosition;
+                c.cam_dir = Device.vCameraDirection;
                 c.sun_dir = sun->direction;
-                c.time_ms = Device.dwTimeGlobal;
+                c.target = RImplementation.Target;
+                // (The last of two maps drawn together takes its turn half an interval early: decide_maps.)
+                const bool early = m_smap_stagger && cascade_ind + 1 == R__NUM_SUN_CASCADES;
+                c.time_ms = Device.dwTimeContinual - (early ? u32(ps_r__sun_cache_ms) / 2 : 0u);
                 c.valid = true;
             }
         }
@@ -433,6 +461,9 @@ void render_sun::render()
                 // The cascade's clusters culled on its context before its map is set (da_clusters.h).
                 da_clusters_cull(dsgraph, da_clusters_shadow_view(Fidentity, sun->X.D[cascade_ind].combine,
                     float(RImplementation.o.smapsize), 2));
+                // The plants outside the cascade's box leave its draws (da_veg.h).
+                if (shrubs)
+                    da_veg_cut_cascade(dsgraph.cmd_list, cascade_ind, sun->X.D[cascade_ind].combine);
                 RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
                 dsgraph.cmd_list.StateManager.OverrideDepthBias(true, ps_r__smap_depth_bias, ps_r__smap_slope_bias);
                 dsgraph.cmd_list.set_xform_world(Fidentity);
@@ -543,12 +574,6 @@ void render_sun::accumulate_cascade(u32 cascade_ind)
     if (!m_gvk_mm_done[cascade_ind] && target->gvk_sun_ranges_due(cascade_ind, m_smap_render[cascade_ind]))
         target->gvk_sun_minmax(dsgraph.cmd_list, cascade_ind);
     m_gvk_mm_done[cascade_ind] = false;
-
-    if ((cascade_ind == SE_SUN_NEAR) && target->use_minmax_sm_this_frame())
-    {
-        PIX_EVENT_CTX(dsgraph.cmd_list, SE_SUN_NEAR_MINMAX_GENERATE);
-        target->create_minmax_SM(dsgraph.cmd_list);
-    }
 
     // Accumulate
     target->rt_smap_depth->set_slice_read(cascade_ind);

@@ -27,6 +27,9 @@ Texture2D<float>	gt_depth		: register( t4 );
 Texture2D<float4>	gt_position		: register( t5 );
 Texture2D<float4>	gt_normal		: register( t6 );
 Texture2D<float2>	gt_velocity		: register( t7 );
+#ifdef GRIZZLY_VULKAN
+Texture2D<uint2>	gt_guide		: register( t8 );	// rt_guide.hlsl: the samples' surfaces
+#endif
 
 RWTexture2D<float4>	gt_out			: register( u0 );
 RWTexture2D<float2>	gt_out_aux		: register( u1 );
@@ -44,9 +47,37 @@ uint2 gt_trace_pixel( uint2 t )
 	return min( t * 2u + offset, uint2( view.size.xy ) - 1u );
 }
 
+// Vulkan: the trace texels the 3x3 neighbourhoods of an 8x8 group read (6x6 at half resolution, 10x10 at full) are
+// loaded once into group memory with their surfaces and tonemapped colours, as rt_ao_temporal.hlsl does.
+#ifdef GRIZZLY_VULKAN
+#define GT_TILE 10
+groupshared float4	gt_tile_c[ GT_TILE * GT_TILE ];	// tonemapped colour, the sky's share (below 0: no sample)
+groupshared float4	gt_tile_s[ GT_TILE * GT_TILE ];	// the traced pixel's view normal, the traced view z
+groupshared uint	gt_tile_f[ GT_TILE * GT_TILE ];	// the traced pixel << 1 (x 15 bits, y from bit 16), 1 the hands
+#endif
+
 [numthreads( 8, 8, 1 )]
+#ifdef GT_TILE
+void main( uint3 id : SV_DispatchThreadID, uint3 gid : SV_GroupID, uint3 gtid : SV_GroupThreadID, uint gi : SV_GroupIndex )
+#else
 void main( uint3 id : SV_DispatchThreadID )
+#endif
 {
+#ifdef GT_TILE
+	const uint tile_n = temporal.z > 0.5f ? 6u : 10u;
+	const int2 tile0 = int2( gid.xy ) * int( tile_n - 2u ) - 1;
+	[loop] for ( uint i = gi; i < tile_n * tile_n; i += 64u )
+	{
+		const int2 t = clamp( tile0 + int2( i % tile_n, i / tile_n ), int2( 0, 0 ), int2( temporal.xy ) - 1 );
+		const uint2 sp = gt_trace_pixel( uint2( t ) );
+		const RtGuide ss = rt_guide( gt_guide, int2( sp ) );
+		const float4 r = gt_raw.Load( int3( t, 0 ) );
+		gt_tile_c[ i ] = float4( gt_tm( r.rgb ), r.a );
+		gt_tile_s[ i ] = float4( ss.n_view, gt_raw_z.Load( int3( t, 0 ) ) );
+		gt_tile_f[ i ] = ( ss.hud ? 1u : 0u ) | ( sp.x << 1 ) | ( sp.y << 16 );
+	}
+	GroupMemoryBarrierWithGroupSync();
+#endif
 	if ( any( float2( id.xy ) >= view.size.xy ) )
 		return;
 	const float depth = gt_depth.Load( int3( id.xy, 0 ) );
@@ -74,18 +105,42 @@ void main( uint3 id : SV_DispatchThreadID )
 	{
 		[unroll] for ( int dx = -1; dx <= 1; ++dx )
 		{
+#ifdef GT_TILE
+			const uint k = uint( centre.y - tile0.y + dy ) * tile_n + uint( centre.x - tile0.x + dx );
+			const uint tf = gt_tile_f[ k ];
+			const float2 d = float2( ( tf >> 1 ) & 0x7FFFu, tf >> 16 ) - float2( id.xy );
+			const float4 tsurf = gt_tile_s[ k ];
+			const float zs = tsurf.w;
+			const float facing = saturate( dot( tsurf.xyz, s.n_view ) );
+			const float4 tc = gt_tile_c[ k ];
+			float wl = exp( -0.35f * dot( d, d ) ) * saturate( 1.0f - abs( zs - zc ) / ( 0.03f * zc + 0.05f ) );
+			[flatten] if ( tc.a < 0.0f || ( ( tf & 1u ) != 0u ) != hud )
+				wl = 0.0f;
+			const float w = wl * pow( facing, 8.0f );
+			const float3 c = tc.rgb;
+			const float4 r = float4( 0.0f, 0.0f, 0.0f, tc.a );
+#else
 			const int2 t = clamp( centre + int2( dx, dy ), int2( 0, 0 ), last );
 			const uint2 sp = gt_trace_pixel( uint2( t ) );
 			const float2 d = float2( sp ) - float2( id.xy );
 			const float zs = gt_raw_z.Load( int3( t, 0 ) );
+#ifdef GRIZZLY_VULKAN
+			const RtGuide ss = rt_guide( gt_guide, int2( sp ) );
+#else
 			const RtSurface ss = rt_surface( gt_position, gt_normal, int2( sp ), view );
+#endif
 			const float facing = saturate( dot( ss.n_view, s.n_view ) );
 			const float4 r = gt_raw.Load( int3( t, 0 ) );
 			float wl = exp( -0.35f * dot( d, d ) ) * saturate( 1.0f - abs( zs - zc ) / ( 0.03f * zc + 0.05f ) );
+#ifdef GRIZZLY_VULKAN
+			[flatten] if ( r.a < 0.0f || ss.hud != hud )
+#else
 			[flatten] if ( r.a < 0.0f || rt_is_hud( gt_depth.Load( int3( sp, 0 ) ), view ) != hud )
+#endif
 				wl = 0.0f;
 			const float w = wl * pow( facing, 8.0f );
 			const float3 c = gt_tm( r.rgb );
+#endif
 			sum += c * w;
 			sum2 += c * c * w;
 			sky += r.a * w;
@@ -183,7 +238,14 @@ void main( uint3 id : SV_DispatchThreadID )
 	gt_out[ id.xy ] = result;
 	gt_out_aux[ id.xy ] = float2( n, zc );
 	// The world's settled light is its cell's sample of the frame.
+#ifdef GRIZZLY_VULKAN
+	// Written by the pixels traced this frame alone: a cell as large as a 2x2 block is still written every frame, a
+	// smaller one every fourth frame at worst.
+	const bool cache_writer = !half_res || all( gt_trace_pixel( id.xy / 2u ) == id.xy );
+	[branch] if ( cache_writer && temporal2.w > 0.5f && !hud && n >= 2.0f && result.a >= 0.0f )
+#else
 	[branch] if ( temporal2.w > 0.5f && !hud && n >= 2.0f && result.a >= 0.0f )
+#endif
 	{
 		const float3 p = rt_to_world( rt_view_pos( float2( id.xy ) + 0.5f, z, view ), view );
 		rt_cache_write( p, normalize( rt_dir_to_world( s.n_view, view ) ), view.camera.xyz, result.rgb );

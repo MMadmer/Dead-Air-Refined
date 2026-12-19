@@ -147,7 +147,6 @@ public:
     bool wallmarks_gbuf_ready() const { return m_wmark_gbuf_ok; }
     bool m_wmark_gbuf_ok = false;
     ref_rt rt_smap_rain;
-    ref_rt rt_smap_depth_minmax; //	is used for min/max sm
     // The sun's exact early-out (r4_rendertarget_accum_direct.cpp, render_phase_sun.cpp): the 8x8
     // blocks' depth range of a cascade, the ranges over 3x3 blocks of the three cascades one under the other, and the
     // accumulation's elements.
@@ -192,9 +191,6 @@ private:
     ref_shader s_accum_volume;
     ref_shader s_accum_volume_unshadowed;
     ref_shader s_accum_volume_msaa[8];
-
-    //	generate min/max
-    ref_shader s_create_minmax_sm;
 
     //	first-person self-shadow
     ref_shader s_hud_shadow;
@@ -293,6 +289,9 @@ private:
     ref_shader s_clouds_composite;
     ref_rt rt_depth_copy; // depth as the g-buffer left it, readable during light accumulation
     gvk::Texture2D* cloud_readback[2]{}; // one texel of the cloud map, the sun's column, two frames deep
+    // The cloud map's halves (phase_cloud_map): the frame its pass last ran in, the half it drew. The target lives as
+    // long as these do, so a target made anew starts with the whole map.
+    u32 cloud_map_frame{}, cloud_map_half{};
     ref_shader s_cloud_map;
     ref_geom g_fxaa;
     // The upscale slot: 0 the identity stretch, 1 the depth upscale, 2 the reactive mask.
@@ -432,9 +431,6 @@ public:
     void phase_accumulator(CBackend& cmd_list);
     void phase_vol_accumulator(CBackend& cmd_list);
 
-    //	Generates min/max sm
-    void create_minmax_SM(CBackend& cmd_list);
-
     //	First-person self-shadow: the caster map, and its application to the HUD pixels
     void phase_smap_hud(CBackend& cmd_list);
     void phase_hud_shadow(CBackend& cmd_list);
@@ -451,8 +447,6 @@ public:
 
     void mark_msaa_edges();
 
-    bool need_to_render_sunshafts();
-    bool use_minmax_sm_this_frame();
 
     bool enable_scissor(light* L); // true if intersects near plane
     void enable_dbt_bounds(light* L);

@@ -217,6 +217,62 @@ struct RtHitSurface
 	bool	emissive;
 };
 
+#ifdef GRIZZLY_VULKAN
+// The surface without its albedo (0.5): the normal, the hemisphere and the emissive flag.
+RtHitSurface rt_hit_shape( RtGeometry g, RtInstance inst, RtTriangle t, float2 bary, float3x4 o2w, float3 ray_dir )
+{
+	const float3 w = rt_bary3( bary );
+	RtHitSurface h;
+	const float3 n_obj = t.v0.normal * w.x + t.v1.normal * w.y + t.v2.normal * w.z;
+	float3 n = mul( (float3x3)o2w, n_obj );
+	const float3 face = cross( mul( (float3x3)o2w, t.v1.position - t.v0.position ), mul( (float3x3)o2w, t.v2.position - t.v0.position ) );
+	n = dot( n, n ) > 1e-8f ? normalize( n ) : normalize( face );
+	// Two-sided: the side the ray arrived on.
+	if ( dot( n, ray_dir ) > 0.0f )
+		n = -n;
+	h.normal = n;
+
+	const float vertex_hemi = t.v0.hemi * w.x + t.v1.hemi * w.y + t.v2.hemi * w.z;
+	h.hemi = saturate( vertex_hemi * inst.hemi_scale + inst.hemi_bias );
+	h.albedo = 0.5f;
+	h.emissive = ( g.flags & RT_GEOM_EMISSIVE ) != 0u;
+	return h;
+}
+
+// The albedo of a surface rt_hit_shape made: the texture at the cone's level, a stand-in crown's colour, the snow.
+void rt_hit_albedo( inout RtHitSurface h, RtGeometry g, RtInstance inst, RtTriangle t, float2 bary, float3x4 o2w,
+	float cone_w, RtView v )
+{
+	const float3 w = rt_bary3( bary );
+	const uint tex = rt_texture_index( g, v );
+	[branch] if ( tex != 0xFFFFFFFFu )
+	{
+		const float2 tc = t.v0.tc * w.x + t.v1.tc * w.y + t.v2.tc * w.z;
+		uint tw, th, levels;
+		rt_textures[ NonUniformResourceIndex( tex ) ].GetDimensions( 0, tw, th, levels );
+		const float lod = min( rt_cone_lod( t, o2w, cone_w, uint2( tw, th ) ), float( levels ) - 1.0f );
+		h.albedo = rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, lod ).rgb;
+		// A stand-in crown: its species' leaf colour of the day over the card's own detail (the card over its mean).
+		[branch] if ( rt_veg_on( inst, v ) )
+		{
+			const float3 mean = rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, float( levels ) - 1.0f ).rgb;
+			h.albedo = rt_veg_colour( inst, v ) * h.albedo / max( mean, 0.02f );
+		}
+	}
+	// The snow on the trees' upper faces, as the procedural crowns hold it.
+	const float snow = asfloat( v.veg.w );
+	[branch] if ( ( inst.flags & RT_INST_TREE ) != 0u && snow > 0.0f )
+		h.albedo = lerp( h.albedo, 0.85f, snow * saturate( h.normal.y ) );
+}
+
+RtHitSurface rt_hit_surface( RtGeometry g, RtInstance inst, RtTriangle t, float2 bary, float3x4 o2w, float3 ray_dir,
+	float cone_w, RtView v )
+{
+	RtHitSurface h = rt_hit_shape( g, inst, t, bary, o2w, ray_dir );
+	rt_hit_albedo( h, g, inst, t, bary, o2w, cone_w, v );
+	return h;
+}
+#else
 RtHitSurface rt_hit_surface( RtGeometry g, RtInstance inst, RtTriangle t, float2 bary, float3x4 o2w, float3 ray_dir,
 	float cone_w, RtView v )
 {
@@ -257,6 +313,7 @@ RtHitSurface rt_hit_surface( RtGeometry g, RtInstance inst, RtTriangle t, float2
 	h.emissive = ( g.flags & RT_GEOM_EMISSIVE ) != 0u;
 	return h;
 }
+#endif
 
 // The lit, unfogged colour of the hit: sun by its shadow ray, the lamps by theirs, the combine's hemisphere model
 // (hmodel.h without the material table) and ambient, and the bounced light the world cache holds there (rgb; a 1 where

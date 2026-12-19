@@ -470,12 +470,6 @@ void render_sun_old::render_sun()
     // Accumulate
     RImplementation.Target->phase_accumulator(dsgraph.cmd_list);
 
-    if (RImplementation.Target->use_minmax_sm_this_frame())
-    {
-        PIX_EVENT(SE_SUN_FAR_MINMAX_GENERATE);
-        RImplementation.Target->create_minmax_SM(dsgraph.cmd_list);
-    }
-
     PIX_EVENT(SE_SUN_FAR);
     RImplementation.Target->rt_smap_depth->set_slice_read(SE_SUN_FAR);
     RImplementation.Target->accum_direct(dsgraph.cmd_list, SE_SUN_FAR);
@@ -670,12 +664,6 @@ void render_sun_old::render_sun_near()
 
     // Accumulate
     RImplementation.Target->phase_accumulator(dsgraph.cmd_list);
-
-    if (RImplementation.Target->use_minmax_sm_this_frame())
-    {
-        PIX_EVENT(SE_SUN_NEAR_MINMAX_GENERATE);
-        RImplementation.Target->create_minmax_SM(dsgraph.cmd_list);
-    }
 
     PIX_EVENT(SE_SUN_NEAR);
     RImplementation.Target->rt_smap_depth->set_slice_read(SE_SUN_NEAR);

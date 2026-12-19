@@ -41,12 +41,14 @@ f_deffer	main	(p_shrub_leaf I)
 	const float3 tc = float3(I.uv, float(I.b.y >> 24));
 	// (A far leaf's triangle reaches past its texture's square.)
 	clip(0.5f - max(abs(tc.x - 0.5f), abs(tc.y - 0.5f)));
+	// The cuts first, the arithmetic's before the texture's, and every other read after them: a pixel cut away reads
+	// nothing more.
+	shrub_leaf_bite(tc.xy, flags, tc.z);
 	const float px_w = f16tof32(I.b.z & 0xFFFFu), fold = f16tof32(I.b.w >> 16);
 	const float4 alb_h = shrub_leaf_u8x4_f(I.a.w), und_t = shrub_leaf_u8x4_f(I.b.x);
 	// (Its share of the shading normal: a third near, half from 15 m.)
 	const float3 crown = shrub_oct(I.a.z);
 	const float crown_w = lerp(0.3f, 0.5f, smoothstep(5.0f, 15.0f, I.pv.z));
-	const float4 D = s_shrub_leaf_d.Sample(smp_base, tc);
 	// The cut-out from a mip no coarser than sixteen texels a side: a leaf of a few pixels was cut by a coarse mip's
 	// blot, a square at two or three - a front-lit crown at a dozen metres read as a brick mosaic (the temporal resolve
 	// smooths the finer edge; the mips keep the coverage, so the leaf neither thins nor swells). Not a needle sprig's:
@@ -71,7 +73,7 @@ f_deffer	main	(p_shrub_leaf I)
 	const float2 nq = floor(I.hpos.xy) + float2(13.0f, 41.0f) + 7.13f * max(frame, 0.0f);
 	const float noise = frac(52.9829189f * frac(dot(nq, float2(0.06711056f, 0.00583715f))));
 	clip(s_shrub_leaf_d.SampleLevel(smp_base, tc, lerp(min(lod, cut_lod), lod, soft)).a - lerp(0.5f, noise, soft));
-	shrub_leaf_bite(tc.xy, flags, tc.z);
+	const float4 D = s_shrub_leaf_d.Sample(smp_base, tc);
 	// The relief, the gloss and the underside's luminance resolve on a leaf of a few pixels and more; under that, their
 	// means (a flat leaf, the texture's mean gloss).
 	float4 Nm = float4(0.5f, 0.5f, 0.7f, 0.5f);

@@ -43,6 +43,40 @@ DeviceRecord* FindRecord(const Device* device) // g_devicesLock held
     return nullptr;
 }
 
+// The ready devices with their front contexts, as IsLayerDevice and FrontOwner read them: every native call of every
+// recording thread asks, so a reader takes no lock and writes nothing shared. A device stands here from the end of
+// its Init to the start of its Shutdown (g_devicesLock held by whoever writes).
+struct ReadyDevice
+{
+    std::atomic<Device*> device{nullptr};
+    std::atomic<gvk::Context*> front{nullptr};
+};
+ReadyDevice g_ready[4];
+
+bool PublishReady(Device* device, gvk::Context* front) // g_devicesLock held
+{
+    for (ReadyDevice& slot : g_ready)
+    {
+        if (slot.device.load(std::memory_order_relaxed))
+            continue;
+        slot.front.store(front, std::memory_order_release);
+        slot.device.store(device, std::memory_order_release);
+        return true;
+    }
+    return false;
+}
+
+void WithdrawReady(const Device* device) // g_devicesLock held
+{
+    for (ReadyDevice& slot : g_ready)
+    {
+        if (slot.device.load(std::memory_order_relaxed) != device)
+            continue;
+        slot.device.store(nullptr, std::memory_order_release);
+        slot.front.store(nullptr, std::memory_order_release);
+    }
+}
+
 // ---- COM helpers ----------------------------------------------------------------------------
 
 template <class Body>
@@ -2265,8 +2299,13 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     }
     {
         std::lock_guard lock(g_devicesLock);
-        if (DeviceRecord* record = FindRecord(this))
-            record->ready = true;
+        DeviceRecord* record = FindRecord(this);
+        if (!record || !PublishReady(this, front))
+        {
+            Log("! too many Vulkan devices at once");
+            return E_FAIL;
+        }
+        record->ready = true;
     }
 
     // ---- the line that tells a log reader what this session runs on ----
@@ -2291,6 +2330,7 @@ void Device::Shutdown()
         std::lock_guard lock(g_devicesLock);
         if (DeviceRecord* record = FindRecord(this))
             record->ready = false;
+        WithdrawReady(this);
     }
     {
         std::lock_guard lock(g_rendererLock);
@@ -2625,11 +2665,10 @@ bool IsLayerDevice(gvk::Device* device)
 {
     if (!device)
         return false;
-    std::lock_guard lock(g_devicesLock);
-    for (const DeviceRecord& record : g_devices)
+    for (const ReadyDevice& slot : g_ready)
     {
-        if (static_cast<gvk::Device*>(record.device) == device)
-            return record.ready;
+        if (static_cast<gvk::Device*>(slot.device.load(std::memory_order_acquire)) == device)
+            return true;
     }
     return false;
 }
@@ -2638,11 +2677,13 @@ Device* FrontOwner(gvk::Context* context)
 {
     if (!context)
         return nullptr;
-    std::lock_guard lock(g_devicesLock);
-    for (const DeviceRecord& record : g_devices)
+    for (const ReadyDevice& slot : g_ready)
     {
-        if (record.ready && record.device->front && static_cast<gvk::Context*>(record.device->front) == context)
-            return record.device;
+        // (The device before its front and again after: a slot withdrawn in between is nobody's.)
+        Device* device = slot.device.load(std::memory_order_acquire);
+        if (device && slot.front.load(std::memory_order_acquire) == context &&
+            slot.device.load(std::memory_order_acquire) == device)
+            return device;
     }
     return nullptr;
 }

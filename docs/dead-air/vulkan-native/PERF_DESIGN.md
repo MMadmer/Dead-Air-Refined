@@ -36,17 +36,15 @@ That 0.38 ms falls out of the other savings and must not be counted as a saving 
 (`bend_dispatch`) and `da_shrub_axis_bend.cs` per population (`axis_dispatch`), each under its own timer, on the
 immediate context before any list draws vegetation. They depend on the wind and must stay per frame.
 
-**`trees`** brackets, in `da_veg_render_gbuffer` (`da_veg.cpp`), exactly this:
-1. `cut_dispatch(cmd, 0)`: **a depth pyramid build** (`da_hzb_build`, `da_hzb.cpp`: `CRenderTarget::copy_depth`, a
-   full-size `CopyResource` of the depth target into `rt_depth_copy`, then one `da_hzb.cs` dispatch per level, about
-   eleven at 2560x1440, with a UAV barrier between levels on the native paths), then `da_tree_cut.cs` (the near
-   trees' elements against the frustum and the pyramid, writing chunk lists) and `da_tree_cut_args.cs`;
-2. the view draws of every draw class (`draw` -> `draw_range`: `RenderInstanced` of the CPU's chunks plus one
-   `RenderIndirect` of the cut's list) into the G-buffer (`f_deffer`: position/normal, colour/gloss, velocity), with
-   `da_shrub_wood`, `da_shrub_leaf`, `da_shrub_bloom`,
-   `da_shrub_cluster` (clusters and blobs: `da_shrub_mass.h`), the `*_far` wood;
-3. `cut_dispatch(cmd, 1)`: **a second pyramid build** (now with the near crowns in the depth) and the far trees' cut;
-4. the far trees' indirect draws.
+**`trees`** brackets, in `da_veg_render_gbuffer` (`da_veg.cpp`), the trees' and the shrubs' SpeedTree models
+(one population, `TREES.md` "Drawing"), with sub-slots in the `[gpu.veg]` line:
+1. `veg_cut`: the view's cut (`mesh_cut`, `r3/da_tree_mesh_cut.cs`: every run of the view in one dispatch, the
+   survivors' counts written into the draws' arguments), when the clusters' second pass has not already run it
+   (`da_veg_cut_view`); it reads the stage's one depth pyramid (`da_hzb_build_stage`, `da_hzb.cpp`:
+   `CRenderTarget::copy_depth`, then one `da_hzb.cs` dispatch per level);
+2. `veg_wood`, `veg_wood_far`, `veg_leaf`, `veg_leaf_far`, `veg_bloom`: the view's draws merged by pipeline, one
+   indirect multi-draw a group with a record a draw (`draw_plan`), lists by their nearest item and items near to far,
+   into the G-buffer (`f_deffer`: position/normal, colour/gloss, velocity).
 
 It does not hold the trees' shadow maps (they are drawn by `da_veg_render_cascade` inside `render_sun::render`, in
 `map0..2`), their local lights' maps (`da_veg_render_light`, in `light_smap`), the rain map, the billboards
@@ -54,13 +52,14 @@ It does not hold the trees' shadow maps (they are drawn by `da_veg_render_cascad
 part, `phase_scene_begin_parallel` sets the G-buffer again: on Vulkan every such break ends the dynamic rendering
 (`Context::EndRendering`, `vk_context_ops.cpp`) and begins it again with `VK_ATTACHMENT_LOAD_OP_LOAD`.
 
-**`shrubs`**: the same with one phase, `cut_dispatch`, **a third pyramid build**, the shrubs' draws.
-
 **`grass_gen`**: `da_grass_frame_prepare` (`da_grass_blades.cpp`: tables, `update_tufts`, the groups' upload,
-`update_ground` - incremental, the window moves in 32-texel steps -, `update_push` - the creatures' push, per frame)
-and `da_grass_generate`: **a fourth pyramid build**, a UAV clear, `da_grass_gen.cs` (one lane per lattice point,
-64 a group: community, species, season, ground, the pixel rule, the wind's bend and the push, written into distance
-bins) and `da_grass_args.cs`.
+`update_ground` - incremental, the window moves in 32-texel steps -, `update_push` - the creatures' push, per frame
+until the field is at rest)
+and `da_grass_generate`: the stage's pyramid when nothing built it yet, a UAV clear, `da_grass_select.cs` (one lane
+per lattice point, 64 a group, as far as the early out and the keep: the lanes that may keep a record listed),
+`da_grass_split_args.cs`, `da_grass_eval.cs` (the listed lanes, 64 a group: community, species, season, ground, the
+pixel rule, the wind's bend and the push, written into distance bins; both kernels are `da_grass_gen.cs` by
+`GRASS_PART`) and `da_grass_args.cs`.
 
 **`grass`**: the stock detail cards (`CDetailManager::Render`), then `da_grass_render_gbuffer` near to far
 (`da_grass_blade` with no discard but its short bin `da_grass_blade_cut`, then `da_grass_head`).
@@ -72,8 +71,7 @@ then the cut-out `clip` from `SampleLevel` of the diffuse array, hashed below ei
 its depth after it runs, so fragments of the same draw that a nearer fragment of it would hide are shaded too; the
 near-to-far order of the draws limits, but does not remove, that overdraw.
 
-**Computed every frame from slowly changing input:** the depth pyramid four times (inputs change between the builds,
-but the copy and the level chain are rebuilt whole each time); in `da_grass_gen.cs` everything a lattice point is
+**Computed every frame from slowly changing input:** in `da_grass_gen.cs` everything a lattice point is
 before the wind (community, species, season, ground height, water) - functions of the tile, the season and the snow,
 not of the frame; the wood's fade test for the many instances whose fade is 1.
 
@@ -158,20 +156,31 @@ share of its chunks a light-space pyramid would hide (a CPU estimate from the ca
 ### 3.1 How it is drawn today
 
 `render_sun::calculate` fits three cascades (with a snap hysteresis that keeps last frame's matrix while the refit
-stays within a node) and decides `m_smap_render`: with `r__sun_cache_ms` (default 0, off) cascades 1 and 2 are kept
-and refreshed together (`group_refresh`) when one of them expired (`cascade_cache_expired`: age, camera move of
-size/32, sun turn of 0.05 degrees). `render_sun::render` records each cascade on its own context, in parallel
+stays within a node); `render_sun::decide_maps` (from `render_sun::init`) decides `m_smap_render`: with
+`r__sun_cache_ms` (default 0, off) the maps of cascades 1 and 2 are kept and each is drawn again when it expired
+(`cascade_cache_expired`: age in `Device.dwTimeContinual`, the camera turned by three quarters of `da_sun_cache_turn`
+(`r2.h`, 0.21 rad), a camera move of 1/32 of the cascade's distance, a sun turn of 0.05 degrees, other render
+targets); two maps due in one frame are staggered by half an interval, so they take turns. A kept map's casters are
+culled by the view turned `da_sun_cache_turn` every way (`widen` of `r2_R_sun_support.h`, `da_sun_maps_kept`; the
+plants and the grass blades the same way), so later views can sample it; `da_sun_cascade_renders` tells the
+vegetation whether a cascade's map is drawn this frame. `render_sun::render` records each cascade on its own context,
+in parallel
 (`xr_parallel_for`): `da_clusters_cull` for the cascade, `phase_smap_direct`, `render_graph(0)` (static and dynamic
 casters), the stock detail cards (cascades 0 and 1 only), `da_grass_render_cascade` (blades: 0 and 1),
 `da_veg_render_cascade` (trees and shrubs: up to three cascades by preset - Extreme: three each), `da_snow_render_cascade`.
+A plant or a grass tile enters a cascade only when its shadow can fall into the view (`casts_into_view` in
+`da_veg.cpp` and `da_grass_blades.cpp`: the bound swept along the light over the shadow's length, tested against the
+view's planes).
 `render_sun::flush` executes each cascade's map and then `accumulate_cascade`: `accum_direct_cascade`
 (`r4_rendertarget_accum_direct.cpp`) - the stencil mask on the near phase, then the cascade's volume drawn with
 `s_accum_direct` (`accum_sun_near.ps`, `accum_sun.ps`, `accum_sun_far.ps`): per pixel the soft shadow filter of
 `shadow.h` (`shadow_hw_hq`: the contact-hardening blocker search and filter, `shadow_extreme_quality_fused` or the
 7x7 kernel by `SUN_QUALITY`), the cloud mask, the seam's dither to the next cascade (`da_sun_cascade_seam`), the
-lighting. The near cascade may use the min-max early-out (`SE_SUN_NEAR_MINMAX`, `create_minmax_SM`, `cheap_reject`):
-on NVIDIA it is chosen when `r2_sun_shafts >= 2` and the render area is 1280x1024 or more (`r2.cpp`,
-`use_minmax_sm_this_frame`). The middle and far cascades always run the full filter. Maps and accumulations
+lighting. Every cascade takes the exact early-out (`gvk_sun_minmax`, `gvk_sun_minmax.ps`,
+`gvk_sun_minmax_dilate.ps`, `shadow.h` `gvk_sun_uniform`): after a map is drawn, the depth range of every 8x8 block
+over the 3x3 blocks round it, and a pixel whose depth lies outside that range is answered 1 or 0 without the filter
+(`gvk_sun_ranges_due`: with the sun quality whose filter reads it, and for a kept map only once). The Vulkan renderer
+has no stock min-max shadow map (`create_minmax_SM`, `cheap_reject`'s path, `r3_minmax_sm`). Maps and accumulations
 alternate: three times the shadow atlas goes from depth attachment to sampled image.
 
 Computed every frame from slowly changing input: the static casters of cascades 1 and 2 (terrain, buildings, the
@@ -194,7 +203,7 @@ accumulation of every cascade first tests the pixel's depth against it: below th
 passes, so the filter returns exactly 1; above the maximum (with the bias the filter applies) every tap fails and it
 returns exactly 0; otherwise the full filter runs. Unlike the stock `cheap_reject` (plane equations and a fixed
 0.0005 offset) this test is exact by construction. Changes: `render_sun::accumulate_cascade`,
-`CRenderTarget::create_minmax_SM` (a variant per cascade), `accum_direct_cascade` (the element), `shadow.h`
+`CRenderTarget::gvk_sun_minmax` (a variant per cascade), `accum_direct_cascade` (the element), `shadow.h`
 (`shadow_hw_hq` under `GVK`), `accum_sun.ps`, `accum_sun_far.ps`. Picture: identical. Saving: the filter's cost on
 uniform pixels; in grass under crowns a large share is partly shadowed, so estimated 0.4-0.8 ms of `accum1` and
 `accum2` (2.22). Risk: low-medium (the bias must be the filter's own). Measure first: the uniform share per cascade.
@@ -228,13 +237,19 @@ discarded); estimated 0.15-0.3 ms. Risk: low. Order: after S1, inside the same s
 
 ### 4.1 How it is drawn today
 
-`CDaFireEffect::fluid_render` runs `dx113DFluidManager::Update` per 60 Hz step: `AdvectDaFire`,
-`AdvectVelocityDaFire`, `ApplyVorticityConfinement`, `ComputeVelocityDivergenceDaFire`, `ComputePressure` (Jacobi,
-`fluid_iterations = 12` in `configs\dead_air_x64_fire.ltx`: six pairs of passes between `RENDER_TARGET_TEMPSCALAR` and
-`RENDER_TARGET_PRESSURE`, the pressure warm-started from the last step) and `ProjectVelocity`. Every pass is a
-rasterised draw of 64 slice quads (`dx113DFluidGrid::DrawSlices`, pass `fluid_grid` / `fluid_array`: a geometry
-shader selects the 3D target's slice) over a 64x96x64 grid (`FluidManager.Initialize` in `r2.cpp`): about eighteen
-full-grid passes a step, each with a render-target switch. The draw (`dx113DFluidRenderer::Draw`) clears the
+`CDaFireEffect::fluid_render` runs `CFluidManager::Update` (`Backend/3DFluid/FluidManager.cpp`) per 60 Hz step over
+a 64x96x64 grid (`FluidManager.Initialize` in `r2.cpp`). With every compute kernel created (`ComputeReady`) the step is
+`SimulateDaFireCompute`: each stage a dispatch of its `fluid_step_*.cs` kernel (`fluid_kernel_names`); the pressure
+(Jacobi, `fluid_iterations = 12` in `configs\dead_air_x64_fire.ltx`, warm-started from the last step) runs two
+iterations a dispatch (`fluid_step_jacobi_pair.cs`: an 8x8x8 brick with a two-cell halo in group memory, the first
+iteration's cells rounded to the volume's half float), ping-ponging between `RENDER_TARGET_TEMPPRESSURE` and
+`RENDER_TARGET_PRESSURE` so the last pair ends in the pressure's own volume, an odd last pair by
+`fluid_step_jacobi_fast.cs`. The scratch volumes' clears run only while their outer layer may hold something else than
+zeros (`m_bScratchZeroEdges`), the obstacle velocity's only once after a stock volume's obstacles wrote it
+(`m_bObstVelocityZero`). Without the kernels each stage (`AdvectDaFire`, `AdvectVelocityDaFire`,
+`ApplyVorticityConfinement`, `ComputeVelocityDivergenceDaFire`, `ComputePressure`, `ProjectVelocity`) is a rasterised
+draw of 64 slice quads (`dx113DFluidGrid::DrawSlices`, pass `fluid_grid` / `fluid_array`: a geometry shader selects the
+3D target's slice), each with a render-target switch. The draw (`dx113DFluidRenderer::Draw`) clears the
 full-screen RGBA32F `rayDataTex`, draws the box's back and front (`ComputeRayData`), runs two quads over the whole
 screen or the half-size render texture (`ComputeEdgeTexture`: downsample and edge detection), clears and ray casts
 the half-size `rayCastTex` (full quad) and composites with a full-screen quad.
@@ -390,3 +405,81 @@ unused.
 before it; it sets its own now, and the direct accumulation no longer restores one behind itself. And the frame
 is the graphics card's: 22.7 of its 22.8 ms are the card working, three submissions a frame, no idle gap between
 them - what is left to win on this scene is shading, not the command stream.
+
+## 11. What the vegetation wave returned
+
+The second wave took the frame of the player's own settings - 2560x1440, DLSS Quality (the render is 1707x960), the
+preset Extreme, ray tracing Ultra with traced shadows, occlusion, reflections and global illumination - on the
+laptop RTX 3070 (8 GB) every number of this document is taken on. Its subject was the plants and the traffic between
+the processor and the card; the goal was a quarter more frames.
+
+**How it is measured.** `tools/qa/water/tree_look.lua` through `tools/qa/Run-WaterQa.ps1` (the save `trees`, three
+views a level, four seconds a view, `r__gpu_log 15`): `frame` is the card's time for a frame, `wall` the frame as
+the player gets it. The game thread has about 2.9 ms to spare in these views, so the card's time is the frame's.
+
+| Level | View | Before, ms | After, ms | Frames gained |
+|---|---|---|---|---|
+| Cordon, the village | 0 | 18.74 | 15.58 | 20 % |
+| | 25 | 17.87 | 15.44 | 16 % |
+| | 50 | 14.46 | 12.65 | 14 % |
+| Red Forest | 0 | 20.36 | 17.44 | 17 % |
+| | 20 | 18.28 | 16.20 | 13 % |
+| | 40 | 17.51 | 15.52 | 13 % |
+| Marsh | 0 | 19.36 | 17.06 | 13 % |
+| | 20 | 17.58 | 15.75 | 12 % |
+| | 40 | 17.17 | 15.30 | 12 % |
+
+A level's first view carries the billboards' progressive bake on both sides (about 0.3 ms). Two runs of one build
+differ by up to 0.5 ms in a view: the level's people and their lamps are live, and a lamp in reach adds its shadow
+rays to the global illumination.
+
+The picture is the same: every change was compared against its old path in one run, step beside step, and stood
+inside the difference of two captures of one configuration; `tools/qa/motion_flicker.py` finds no frame that
+flashes on the walk. The one change that is not exact is the traced occlusion's: one pixel of four is traced a
+frame and the rest is rebuilt over frames (`rt_ao_temporal.hlsl`); its stills stand at the captures' noise level.
+
+**Kept** (the slots are Cordon's first view, before and after):
+- the grass generation as select, split and evaluate kernels with counted dispatches (`grass_gen` 1.95 to 0.81;
+  2.76 to 1.34 on the Marsh);
+- the traced occlusion interleaved with a temporal pass and a compute filter (`rt_ao` 1.01 to 0.47), the glossy
+  rays' alpha test by footprint (`rt_gloss` 0.62 to 0.22), the global illumination's hits and its temporal pass
+  through group memory (`rt_gi` 2.20 to 1.7), the top level updated in place and the characters skinned in one
+  dispatch (`rt_scene` 0.32 to under 0.1), one packed guide for every filter;
+- the fire's pressure solved two iterations a dispatch (`fire_sim` 0.61 to 0.40);
+- a lamp's map taking the plants at the level its texel shows (`light_smap` 0.63 to 0.45), foliage without its
+  pixel shader where a leaf is under 2.5 texels of a map, the plants in one indirect call a pipeline, nearest
+  first, the static clusters nearest band first;
+- the ripple field not stepped while it is flat (`ripple` 0.13 to 0), the cloud map half its rows a frame, the
+  froxels' history swapped, the sun's and the lamps' passes returning before the shadow filter where the light is
+  zero, the environment cube read only where it is used;
+- in the layer: the state tracker's records a command list, the device registry read without a lock, DLSS
+  evaluated where the commands are recorded (`RunNative`). They return processor time, which these views do not
+  lack.
+
+The stock minimum/maximum shadow map is out of the Vulkan renderer: the exact early-out (section 3.1) does its
+work on every cascade.
+
+**Not kept.**
+- Group memory in the other denoisers (the sun's and the gloss's temporal passes, the a-trous and the global
+  illumination's filters): slower than the texture reads they replace (a filter pass of the global illumination
+  0.19-0.22 ms against 0.16, the sun's 0.115 against 0.06, the gloss's temporal 0.091 against 0.071).
+- Every leaf as a quad in place of the small leaves' triangle: the forest's sun maps 0.07-0.13 ms cheaper, Cordon's
+  and the lamps' maps as much dearer.
+- A rewrite of the leaves' vertex work. With the pixels off the foliage of the view costs 0.51 ms at Cordon and
+  0.90 in the forest; without the flutter 0.44 and 0.80; with every leaf degenerate 0.32 and 0.42. The pass is
+  held by the number of its vertices and by the raster, not by the shader's arithmetic, and the levels of detail
+  that set the number are the picture's.
+- Dropping the plants' cut of the view. Its slot (`veg_cut`) reads 0.13-0.19 ms, but with it off the grass
+  generation takes 0.1 ms more - the first compute dispatch of the break pays for the switch -, and the frame is
+  the same; the cut stays for the views where walls hide the plants.
+- `r__sun_cache_ms` above 0. A kept map is safe against the view turning now, but it holds the plants' sway still
+  for the frames it is kept, and the default stays every cascade every frame.
+- The rate image stays: it costs 0.135 ms and returns 0.21 of the shafts' pass.
+
+**What the frame is now** (Cordon's first view, 15.4 ms once the billboards are baked): the upscaler 2.0, the sun 2.4
+(its maps 1.2, the accumulation 1.1), the global illumination 1.7, the plants 1.6, the static geometry 1.36, the traced
+sun 0.97, the grass 0.81 generated and 0.61 drawn, the sorted forward pass 0.58, the lamps 0.5, the fire 0.55, the
+traced occlusion 0.47, the clouds 0.43. It is the card shading at its power limit (100-117 W), with no idle gap; the
+goal of a quarter more frames was not reached. What is left is a trade of picture for time and was not taken: the
+upscaler's preset (about 1 ms), the ray tracing tiers' ray counts and filter passes, the cascades' size, the leaves'
+levels of detail, the far cascade kept between frames.

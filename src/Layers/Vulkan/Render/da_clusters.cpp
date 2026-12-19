@@ -5,6 +5,7 @@
 #include "stdafx.h"
 #include "da_clusters.h"
 #include "da_cluster_dag.h"
+#include "da_veg.h"
 #include "da_hzb.h"
 #include "da_veg_internal.h"
 #include "FProgressive.h"
@@ -38,8 +39,15 @@ constexpr u32 kMaxTable = 1u << 18;
 constexpr u32 kMaxVisible = 1u << 19;
 constexpr u32 kMaxSecond = 1u << 18;
 constexpr u32 kPoolIndices = 12u << 20;
-// The counters: the index pool's top, each view's kept and hidden clusters, then the draws' indices.
+// The counters: the index pool's top, each view's kept and hidden clusters, then the draws' indices by depth band.
 constexpr u32 kCountsHead = 1 + kMaxViews * 2;
+// A draw's list runs near to far (r3\da_cluster.h DA_CL_BANDS): bands of half an octave of the depth past the near
+// plane, the last one from the first's depth times kBandSpan on.
+constexpr u32 kBands = 16;
+constexpr float kBandSteps = 2.f;
+constexpr float kBandSpan = 181.019336f; // 2 ^ ((kBands - 1) / kBandSteps)
+// The first band's depth: at most this in the main view, less in a view whose far plane is near (a lamp's face).
+constexpr float kBandFirst = 1.5f;
 // The arguments: each view's two dispatches (32 bytes), then the draws (20 bytes each).
 constexpr u32 kArgsDraws = kMaxViews * 32;
 
@@ -130,6 +138,7 @@ struct DrawRec
     u32 vb;
     u32 index; // in the frame's draw pool
     bool fast;
+    float ssa; // the largest of its visuals' on the screen: a pass's draws run from it down
 };
 
 // A context's view this frame: its slots and draws.
@@ -140,6 +149,9 @@ struct ViewState
     u32 draw_first{}, draw_count{};
     u32 visible_first{}, visible_room{};
     u32 second_first{}, second_room{};
+    // The depth bands' axis and scale, for the second pass's cull.
+    Fvector4 band_axis{};
+    float band_inv{}, band_steps{};
     bool consumed{};
     bool second_done{};
     xr_vector<DrawRec> draws;
@@ -706,7 +718,7 @@ bool make_pools()
     if (g.pools || g.pools_failed)
         return g.pools;
     g.pools_failed = true;
-    if (!make_buffer(g.counts_b, (kCountsHead + kMaxDraws) * 4, nullptr, true, true) ||
+    if (!make_buffer(g.counts_b, (kCountsHead + kMaxDraws * kBands) * 4, nullptr, true, true) ||
         !make_buffer(g.visible_b, kMaxVisible * 12, nullptr, true, true) ||
         !make_buffer(g.second_b, kMaxSecond * 8, nullptr, true, true) ||
         !make_buffer(g.args_b, kArgsDraws + kMaxDraws * 20, nullptr, true, true, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS) ||
@@ -1145,7 +1157,9 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
                 while (d < V.draws.size() && (V.draws[d].vb != vb || V.draws[d].fast != use_fast))
                     ++d;
                 if (d == V.draws.size())
-                    V.draws.push_back({p->first, ip, vb, local_draws++, use_fast});
+                    V.draws.push_back({p->first, ip, vb, local_draws++, use_fast, item.ssa});
+                else
+                    V.draws[d].ssa = std::max(V.draws[d].ssa, item.ssa);
                 const u32 inst = u32(V.inst.size() / 4);
                 V.inst.insert(V.inst.end(), {first, count, d, 0u});
                 for (u32 k = 0; k < count; k += 64)
@@ -1186,7 +1200,11 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     for (u32 i = 0; i < n_inst; ++i)
         V.inst[i * 4 + 2] = V.draws[V.inst[i * 4 + 2]].index;
     std::sort(V.draws.begin(), V.draws.end(), [](const DrawRec& a, const DrawRec& b) {
-        return a.pass_index != b.pass_index ? a.pass_index < b.pass_index : a.pass < b.pass;
+        if (a.pass_index != b.pass_index)
+            return a.pass_index < b.pass_index;
+        if (a.pass != b.pass)
+            return a.pass < b.pass;
+        return a.ssa > b.ssa;
     });
     V.slot = slot;
     V.second_slot = slots > 1 ? slot + 1 : u32(-1);
@@ -1235,6 +1253,24 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     // range still casts.
     const u32 plane_count = desc.shadow ? 4 : 6;
     const bool hzb = desc.main && ps_r__clusters_hzb && da_hzb_bind_previous_ready();
+    // The depth bands: a perspective view's depth is its clip w, an orthographic one's its clip z (0 at the near plane);
+    // either axis over its length is metres.
+    Fvector4 band_axis = perspective ? Fvector4{vp._14, vp._24, vp._34, vp._44} : Fvector4{vp._13, vp._23, vp._33, vp._43};
+    const float axis_len = std::sqrt(band_axis.x * band_axis.x + band_axis.y * band_axis.y + band_axis.z * band_axis.z);
+    float band_first = kBandFirst;
+    if (axis_len > 1e-20f)
+    {
+        band_axis.mul(1.f / axis_len);
+        if (!perspective)
+            band_first = 1.f / (axis_len * kBandSpan);
+        else if (desc.project._33 > 1.f)
+            band_first = std::min(band_first, -desc.project._43 / (desc.project._33 - 1.f) / kBandSpan);
+    }
+    else
+        band_axis = {};
+    V.band_axis = band_axis;
+    V.band_inv = 1.f / std::max(band_first, 0.01f);
+    V.band_steps = kBandSteps;
 
     const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
     // The cull.
@@ -1252,7 +1288,8 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
         cmd.set_c("da_cl_view", float(inst_first), float(table_first), float(gx), float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), float(visible_first), float(candidates), hzb ? 3.f : 0.f);
         cmd.set_c("da_cl_view3", float(second_first), float(V.second_room), float(slot), 0.f);
-        cmd.set_c("da_cl_view4", float(n_table), 0.f, 0.f, 0.f);
+        cmd.set_c("da_cl_view4", float(n_table), V.band_inv, V.band_steps, 0.f);
+        cmd.set_c("da_cl_band", V.band_axis.x, V.band_axis.y, V.band_axis.z, V.band_axis.w);
         if (hzb)
             da_hzb_bind_previous(cmd, 3);
         cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
@@ -1279,6 +1316,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     {
         set_pass(cmd, g.s_expand);
         cmd.set_c("da_cl_view", float(visible_first), float(candidates), float(kArgsDraws), float(slot));
+        cmd.set_c("da_cl_view2", float(kCountsHead), 0.f, 0.f, 0.f);
         cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
         cmd.SRVSManager.SetCSResource(1, g.tris_b.srv);
         cmd.SRVSManager.SetCSResource(2, g.verts_b.srv);
@@ -1341,6 +1379,8 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         RImplementation.Target->phase_scene_begin_parallel(cmd, cmd.xforms.m_motion_pass);
         return;
     }
+    // The plants cut their view against the same pyramid, in the break this pass makes anyway (da_veg.h).
+    da_veg_cut_view(cmd);
     const UINT initial[4] = {~0u, ~0u, ~0u, ~0u};
     const u32 slot = V.second_slot;
     {
@@ -1348,7 +1388,8 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
         cmd.set_c("da_cl_view", 0.f, 0.f, 65535.f, float(slot));
         cmd.set_c("da_cl_view2", float(kCountsHead), float(V.visible_first), float(V.visible_room), 5.f);
         cmd.set_c("da_cl_view3", float(V.second_first), float(V.second_room), float(V.slot), float(V.draw_count));
-        cmd.set_c("da_cl_view4", 0.f, 0.f, 0.f, 0.f);
+        cmd.set_c("da_cl_view4", 0.f, V.band_inv, V.band_steps, 0.f);
+        cmd.set_c("da_cl_band", V.band_axis.x, V.band_axis.y, V.band_axis.z, V.band_axis.w);
         da_hzb_bind(cmd, 3, true);
         cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
         gvk::UnorderedAccessView* uavs[3] = {g.counts_b.uav, g.visible_b.uav, g.second_b.uav};
@@ -1370,6 +1411,7 @@ void da_clusters_second_pass(R_dsgraph_structure& g_)
     {
         set_pass(cmd, g.s_expand);
         cmd.set_c("da_cl_view", float(V.visible_first), float(V.visible_room), float(kArgsDraws), float(slot));
+        cmd.set_c("da_cl_view2", float(kCountsHead), 0.f, 0.f, 0.f);
         cmd.SRVSManager.SetCSResource(0, g.clusters_b.srv);
         cmd.SRVSManager.SetCSResource(1, g.tris_b.srv);
         cmd.SRVSManager.SetCSResource(2, g.verts_b.srv);

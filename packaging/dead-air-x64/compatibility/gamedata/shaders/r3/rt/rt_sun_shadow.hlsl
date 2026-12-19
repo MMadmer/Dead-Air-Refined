@@ -94,6 +94,19 @@ void main( uint3 id : SV_DispatchThreadID )
 	[branch] if ( rt_is_hud( depth, view ) )
 	{
 		float3 n_hud = normalize( rt_dir_to_world( s.n_view, view ) );
+#ifdef GRIZZLY_VULKAN
+		// The accumulation's own rule (accum_sun_near.ps: a surface turned from the sun takes none of it) holds for the hands too.
+		[branch] if ( dot( n_hud, view.sun.xyz ) <= 0.0f )
+		{
+			const float w_hud = sun_position.Load( int3( id.xy, 0 ) ).w;
+			const float mtl_hud = ( view.scene.z & RT_VIEW_GBUFFER_PACKED ) ? gbuf_unpack_mtl( w_hud ) : abs( w_hud );
+			[branch] if ( !da_is_foliage( mtl_hud ) && !da_is_snowy( mtl_hud ) )
+			{
+				sun_write( id.xy, -1.0f, 0.0f );
+				return;
+			}
+		}
+#endif
 		if ( dot( n_hud, view.sun.xyz ) < 0.0f )
 			n_hud = -n_hud;
 		RayDesc hud_ray;

@@ -118,6 +118,31 @@ constexpr slot_info g_slots[] = {
     { "after", NoParent },
     { "hzb", CGpuTimers::After },
     { "present_prep", CGpuTimers::After },
+    { "rt_scene_skin", CGpuTimers::RtScene },
+    { "rt_scene_blas", CGpuTimers::RtScene },
+    { "rt_scene_tlas", CGpuTimers::RtScene },
+    { "rt_sun_trace", CGpuTimers::RtSun },
+    { "rt_sun_temporal", CGpuTimers::RtSun },
+    { "rt_sun_filter1", CGpuTimers::RtSun },
+    { "rt_sun_filter2", CGpuTimers::RtSun },
+    { "rt_ao_trace", CGpuTimers::RtAO },
+    { "rt_ao_temporal", CGpuTimers::RtAO },
+    { "rt_ao_upsample", CGpuTimers::RtAO },
+    { "rt_ao_filter", CGpuTimers::RtAO },
+    { "rt_gloss_trace", CGpuTimers::RtGloss },
+    { "rt_gloss_temporal", CGpuTimers::RtGloss },
+    { "rt_gi_trace", CGpuTimers::RtGI },
+    { "rt_gi_temporal", CGpuTimers::RtGI },
+    { "rt_gi_cache", CGpuTimers::RtGI },
+    { "rt_gi_filter1", CGpuTimers::RtGI },
+    { "rt_gi_filter2", CGpuTimers::RtGI },
+    { "rt_gi_filter3", CGpuTimers::RtGI },
+    { "veg_cut", CGpuTimers::Trees },
+    { "veg_wood", CGpuTimers::Trees },
+    { "veg_wood_far", CGpuTimers::Trees },
+    { "veg_leaf", CGpuTimers::Trees },
+    { "veg_leaf_far", CGpuTimers::Trees },
+    { "veg_bloom", CGpuTimers::Trees },
 };
 static_assert(std::size(g_slots) == CGpuTimers::Count, "every GPU timer slot has its row");
 
@@ -280,17 +305,21 @@ void CGpuTimers::LogAnatomy() const
     Msg("* [gpu.sun]%s", line);
 
     line[0] = 0;
+    group(line, sizeof(line), Trees, true, true, nullptr);
+    Msg("* [gpu.veg]%s", line);
+
+    line[0] = 0;
     group(line, sizeof(line), Combine, true, true, nullptr);
     group(line, sizeof(line), CombineForward, false, true, nullptr);
     group(line, sizeof(line), CombinePost, false, true, nullptr);
     Msg("* [gpu.combine]%s", line);
 
+    // Each ray tracing slot (the sum of its dispatches), its dispatches inside it and the time none of them covers.
     line[0] = 0;
     for (u32 i = RtScene; i <= RtLamps; ++i)
     {
-        string64 part;
-        xr_sprintf(part, " %s=%.3f", g_slots[i].name, m_det_sum[i] * k);
-        xr_strcat(line, part);
+        const bool parts = std::any_of(std::begin(g_slots), std::end(g_slots), [i](const slot_info& s) { return s.parent == i; });
+        group(line, sizeof(line), Slot(i), true, parts, nullptr);
     }
     Msg("* [gpu.rt]%s", line);
 

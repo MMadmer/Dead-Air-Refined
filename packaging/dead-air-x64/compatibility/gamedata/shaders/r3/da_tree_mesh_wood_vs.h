@@ -10,13 +10,14 @@
 #include "da_shrub_wood_vs.h"
 #include "da_tree_mesh_vs.h"
 
-v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
+v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_DRAW)
 {
 	v2p_shrub_wood O = (v2p_shrub_wood)0;
+	tree_mesh_setup(tree_draw);
 	const uint2 item = tree_mesh_item(iid);
 	const float morph = tree_mesh_morph(item.y), fade = tree_mesh_fade(item.y);
 	const shrub_inst I = shrub_inst_load(item.x);
-	const tree_mesh_vtx V = tree_mesh_load(asuint(da_tree_mesh.x) + vid);
+	const tree_mesh_vtx V = tree_mesh_load(tm_mesh.x + vid);
 	const float3 q_rest = shrub_world(I, V.p + V.next * morph);
 	const float h_rest = shrub_root_height(I, q_rest);
 	float3 q = q_rest, n = normalize(shrub_world_nrm(I, V.n)), t = normalize(shrub_world_dir(I, V.d));
@@ -41,7 +42,7 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	const uint level = (V.flags >> 1) & 3u;
 	const float twig_r = shrub_prof(I.species, 16).w;
 	const float twig = I.dead || twig_r <= 0.0f ? 0.0f : 1.0f - smoothstep(0.6f * twig_r, twig_r, r);
-	shrub_wood_outputs(O, I, q, n, t, q_rest, 0.0f, 0.0f, r, r, r * I.scale, 1.0f, level, V.ao, 0u, r, da_tree_mesh_b.w, 0.0f, 0.0f,
+	shrub_wood_outputs(O, I, q, n, t, q_rest, 0.0f, 0.0f, r, r, r * I.scale, 1.0f, level, V.ao, 0u, r, tm_b.w, 0.0f, 0.0f,
 		twig, q_rest, shrub_join_none());
 #ifdef SHRUB_WOOD_FAR
 	// (No pixel floor's share: the whole mesh stands, but over its fade - the pixels kept at its square root, the far

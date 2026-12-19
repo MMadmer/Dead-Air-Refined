@@ -66,6 +66,11 @@ static float g_ripple_prev_z = 0.f;
 static float g_ripple_held_x = 0.f; // the window centre before this frame's steps (a lost job)
 static float g_ripple_held_z = 0.f;
 static gvk::Texture2D* g_ripple_primed = nullptr; // the surface the clear below was applied to
+// A field nothing was fed into since its clear is flat, and a step of a flat field is that flat field: no step is taken
+// until a source runs. One left alone for ripple_settle seconds has run out through the window's rim and is cleared.
+static bool g_ripple_flat = true;
+static float g_ripple_quiet = 0.f; // seconds since a source last ran
+static constexpr float ripple_settle = 180.f;
 
 // Everything above belongs to ONE level. The targets are not recreated between levels, so the
 // prime test below - keyed on the surface, which does not change - would never fire again and
@@ -81,6 +86,8 @@ void da_water_ripple_reset()
     g_ripple_prev_x = 0.f;
     g_ripple_prev_z = 0.f;
     g_ripple_primed = nullptr;
+    g_ripple_flat = true;
+    g_ripple_quiet = 0.f;
 }
 
 // One compute pass of the solver: the element's shader and input, the given scratch as its
@@ -151,11 +158,21 @@ static bool da_ripple_active(const CRenderTarget& target)
     return g_pGamePersistent->Environment().water_ripple_win.z > 0.f;
 }
 
+// Whether anything feeds the field this frame (da_water_ripple.h, "Sources"): an impact, a wader, rain into it.
+static bool da_ripple_fed()
+{
+    const auto& env = g_pGamePersistent->Environment();
+    return env.water_hit_active > 0.f || env.water_wake_active > 0.f ||
+        (ps_r__rain_quality >= 4 && env.RainRateMmh() > 0.05f);
+}
+
 // Whether this frame's solve will take a step: da_ripple_prepare's accumulator test, without
 // moving it (the job path records no job without a step).
 bool da_water_ripple_due(const CRenderTarget& target)
 {
     if (!da_ripple_active(target))
+        return false;
+    if (g_ripple_primed == target.rt_WaterRipple->pSurface && g_ripple_flat && !da_ripple_fed())
         return false;
     const float acc = g_ripple_primed != target.rt_WaterRipple->pSurface ? 0.f : g_ripple_acc;
     return int((acc + Device.fTimeDelta) / ripple_dt) > 0;
@@ -217,6 +234,29 @@ static bool da_ripple_prepare(CRenderTarget& target, DaRippleStep& step)
         g_ripple_prev_x = env.water_ripple_win.x;
         g_ripple_prev_z = env.water_ripple_win.y;
         g_ripple_acc = 0.f;
+        g_ripple_flat = true;
+    }
+    if (da_ripple_fed())
+    {
+        g_ripple_flat = false;
+        g_ripple_quiet = 0.f;
+    }
+    else if (!g_ripple_flat && (g_ripple_quiet += Device.fTimeDelta) >= ripple_settle)
+    {
+        RCache.ClearRT(target.rt_WaterRipple, {});
+        RCache.ClearRT(target.rt_WaterRippleFFT[0], {});
+        RCache.ClearRT(target.rt_WaterRippleFFT[1], {});
+        g_ripple_flat = true;
+    }
+    if (g_ripple_flat)
+    {
+        // The flat field is the same field under any window.
+        g_ripple_prev_x = env.water_ripple_win.x;
+        g_ripple_prev_z = env.water_ripple_win.y;
+        g_ripple_held_x = g_ripple_prev_x;
+        g_ripple_held_z = g_ripple_prev_z;
+        g_ripple_acc = 0.f;
+        return false;
     }
     g_ripple_held_x = g_ripple_prev_x;
     g_ripple_held_z = g_ripple_prev_z;

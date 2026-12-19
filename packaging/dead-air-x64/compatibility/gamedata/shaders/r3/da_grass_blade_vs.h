@@ -145,7 +145,13 @@ GRASS_OUT	main	(uint vid : SV_VertexID, uint inst : SV_InstanceID)
 
 	// The same blade on the previous frame: its shape, its root, the same offset.
 	float3 Cp = C;
+#ifdef GRIZZLY_VULKAN
+	// (z: the bin lies where the wind moves a blade by under a quarter of a pixel a frame - da_grass_blades.cpp
+	// still_from: its previous shape is this one.)
+	[branch] if (da_grass_vmisc.y > 0.5f && da_grass_vshade.z < 0.5f)
+#else
 	[branch] if (da_grass_vmisc.y > 0.5f)
+#endif
 	{
 		float3 dCp, Sp;
 		grass_curve_lod(B.prev, B.root_prev, t0, culm, rows_lo, morph, yaw, bob, da_grass_vlod.w, hash, knee, W, lo_plain, Cp, dCp, Sp);

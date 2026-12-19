@@ -558,6 +558,41 @@ Fvector view_dir(u32 f) { return Fvector{std::sin(0.25f * PI * float(f)), 0.f, s
 Fvector view_right(u32 f) { return Fvector{std::cos(0.25f * PI * float(f)), 0.f, -std::sin(0.25f * PI * float(f))}; }
 
 // The 3x3 of a transform: its determinant.
+// A triangle's area in texture coordinates within the texture's square (the part the leaf's texture can cover).
+float square_area(const float (&uv)[3][2])
+{
+    float a[10][2], b[10][2];
+    u32 n = 3;
+    for (u32 k = 0; k < 3; ++k)
+        a[k][0] = uv[k][0], a[k][1] = uv[k][1];
+    // (Clipped by the square's four sides in turn: axis, side, keep below or above.)
+    for (u32 e = 0; e < 4 && n; ++e)
+    {
+        const u32 ax = e & 1u;
+        const float lim = e < 2 ? 0.f : 1.f;
+        const auto in = [&](const float* p) { return e < 2 ? p[ax] >= lim : p[ax] <= lim; };
+        u32 m = 0;
+        for (u32 k = 0; k < n; ++k)
+        {
+            const float *p = a[k], *q = a[(k + 1) % n];
+            const bool ip = in(p), iq = in(q);
+            if (ip)
+                b[m][0] = p[0], b[m][1] = p[1], ++m;
+            if (ip != iq)
+            {
+                const float t = (lim - p[ax]) / (q[ax] - p[ax]);
+                b[m][0] = p[0] + (q[0] - p[0]) * t, b[m][1] = p[1] + (q[1] - p[1]) * t, ++m;
+            }
+        }
+        n = m;
+        std::memcpy(a, b, sizeof(float) * 2 * m);
+    }
+    float area = 0.f;
+    for (u32 k = 1; k + 1 < n; ++k)
+        area += (a[k][0] - a[0][0]) * (a[k + 1][1] - a[0][1]) - (a[k + 1][0] - a[0][0]) * (a[k][1] - a[0][1]);
+    return 0.5f * std::abs(area);
+}
+
 float det3(const Fmatrix& m)
 {
     Fvector c;
@@ -664,6 +699,9 @@ public:
         u32 leaf0{}, leaf_n{}, quad_first{}, tri_first{};
         xr_vector<u32> leaf_idx;
         float leaf_len{};
+        // The inverse of a leaf card's mean area in its texture's square: the quads' (the file's leaves) and the
+        // triangles' (the far parts').
+        float card_quad{1.f}, card_tri{1.f};
         // The flowers', fruits' and catkins' sites: the species' season decides which of them show; the first record, the
         // catkins' count and after them the flowers', by their rank; the length of the larger of its flower and fruit; the
         // thinning's a (z's b is the leaves').
@@ -741,7 +779,8 @@ public:
         // The level its billboard is baked from: the coarsest that still has every limb (the last but one of three and
         // more; the last's limbs are thinned for the far shadow cascade and the rain map).
         u32 bb_level() const { return levels > 2 ? levels - 2 : levels - 1; }
-        // A draw's constants (r3\da_tree_mesh_vs.h): da_tree_mesh - the run's first vertex, the draw's first item and the
+        // A draw's constants (r3\da_tree_mesh_vs.h): da_tree_mesh - the run's first vertex (of the wood's vertices or the
+        // foliage's), the draw's first item and the
         // first leaf's record, each an integer's bits (a float holds one exactly only up to 2^24); da_tree_mesh_b - the
         // crown's middle and the height; a foliage draw's da_tree_mesh_lod - the thinning (thin_n, thin_a, thin_b, thin_w).
         void constants(CBackend& cmd, u32 level, u32 kind, u32 item0) const
@@ -777,7 +816,8 @@ public:
     xr_vector<std::array<Fvector2, 8>> outlines; // a template's breadth across each of its billboard's views (view_right)
     MeshShaders s_mesh;
     bool mesh_shaders_tried{}, mesh_shaders_ok{};
-    GpuBuffer mesh_v_b, mesh_leaf_b, mesh_bloom_b, mesh_item_b, mesh_light_b;
+    // The wood's vertices (36 bytes each), the foliage's (32 bytes each), the leaves', flowers', items' and lights' records.
+    GpuBuffer mesh_v_b, mesh_lv_b, mesh_leaf_b, mesh_bloom_b, mesh_item_b, mesh_light_b;
     u32 bloom_first{}; // the sites' quads in the index buffer, six indices each, from a model's first site
     VertexStagingBuffer mesh_vb;
     IndexStagingBuffer mesh_ib;
@@ -785,13 +825,15 @@ public:
     // The frame's draws of the meshes: an item a tree in a list (a pass or a shadowed light, its mesh, level and flags,
     // list_of), its record and its word (item_word: its morph toward the next level, its fade into the billboard); the
     // lists' runs of the item buffer once sorted.
+    // An item's place in the pass's walk (`order`: near to far in the view, the cascades' own order in a map) and a run's
+    // nearest item's (`nearest`, its first: sort_items keeps the walk's order inside a list).
     struct MeshItem
     {
-        u32 list, rec, word;
+        u32 list, rec, word, order{};
     };
     struct MeshRange
     {
-        u32 list, first, count;
+        u32 list, first, count, nearest{};
     };
     xr_vector<MeshItem> mesh_frame, mesh_sink[kFrameSinks], light_items;
     xr_vector<MeshRange> mesh_ranges, light_ranges;
@@ -802,6 +844,7 @@ public:
     // r__trees_stats: the view's mesh trees and triangles a level, the sun cascades' triangles, the shadowed lights'
     // triangles, the mesh trees standing as their billboards and the ones in the band this frame.
     u32 mesh_seen[kStLevels]{}, mesh_tris[kStLevels]{}, mesh_cascade_tris[kCascades]{}, mesh_light_tris{}, mesh_bb{}, mesh_band{};
+    u32 mesh_light_seen[kStLevels]{}, mesh_light_level_tris[kStLevels]{};
 
     void merge_run(u32 k) override
     {
@@ -849,6 +892,9 @@ public:
 
     void frame_begin() override
     {
+        for (xr_vector<u8>& h : depth_held)
+            if (h.size() != instances.size())
+                h.assign(instances.size(), 0);
         cols = kPresets[preset];
         lod = ps_r__trees_lod_scale;
         mesh_thinning();
@@ -1541,26 +1587,31 @@ public:
         return true;
     }
 
-    // A mesh's vertex (36 bytes, r3\da_tree_mesh_vs.h tree_mesh_load): the position (model space), the wood's offset to
-    // the next level's place (half floats, x y then z; the foliage's levels are the engine's: none), the occlusion and
-    // the flags (1 the file's binormal mirrored; the wood's: 2 bits the bone's order off the trunk, 5 bits its radius,
-    // 0.5 cm x 2^(k/3); the foliage's: 2 a triangle's first vertex), the normal, the texture's side (octahedral: the
-    // wood's along its v, the foliage's along its +u), the texture's coordinates (the wood's in metres of the model) and
-    // the wood's motion word (a tree's limb: limb_word, a bush's axis: Axes::word) or the foliage's leaf (its record).
-    static void pack_vertex(xr_vector<u32>& out, const da_st9::Vertex& v, bool leaf, u32 bark, u32 w8)
+    // A wood vertex (36 bytes, r3\da_tree_mesh_vs.h tree_mesh_load): the position (model space), the offset to the next
+    // level's place (half floats, x y then z), the occlusion and the flags (1 the file's binormal mirrored, 2 bits the
+    // bone's order off the trunk, 5 bits its radius, 0.5 cm x 2^(k/3)), the normal, the texture's side (octahedral,
+    // along its v), the bark's word and the motion word (a tree's limb: limb_word, a bush's axis: Axes::word).
+    static void pack_vertex(xr_vector<u32>& out, const da_st9::Vertex& v, u32 bark, u32 w8)
     {
         const vec::V3 n = vec3(v.normal), t = vec3(v.tangent);
-        // (The wood's texture side is its binormal: cross(tangent, normal), the file's other way where mirrored.)
+        // (The texture side is the binormal: cross(tangent, normal), the file's other way where mirrored.)
         const vec::V3 b = v.mirrored ? vec::cross(n, t) : vec::cross(t, n);
         const float r_cm = std::max(v.radius * 100.f, 0.5f);
         const u32 r_code = std::min(u32(std::lround(3.f * std::log2(r_cm / 0.5f))), 31u);
-        // (A foliage vertex's bit 1 is build_meshes': the first vertex of a triangle.)
-        const u32 flags = (v.mirrored ? 1u : 0u) | (leaf ? 0u : (std::min(v.level, 3u) << 1) | (r_code << 3));
+        const u32 flags = (v.mirrored ? 1u : 0u) | (std::min(v.level, 3u) << 1) | (r_code << 3);
         out.insert(out.end(), {std::bit_cast<u32>(v.pos.x), std::bit_cast<u32>(v.pos.y), std::bit_cast<u32>(v.pos.z),
-                                  leaf ? 0u : h2(v.next.x - v.pos.x, v.next.y - v.pos.y),
-                                  (leaf ? 0u : f16(v.next.z - v.pos.z)) | (u8f(v.ao) << 16) | (flags << 24),
-                                  oct(n), oct(leaf ? vec::normalize(t) : vec::normalize(b)),
-                                  leaf ? h2(v.u, v.v) : bark, w8});
+                                  h2(v.next.x - v.pos.x, v.next.y - v.pos.y), f16(v.next.z - v.pos.z) | (u8f(v.ao) << 16) | (flags << 24),
+                                  oct(n), oct(vec::normalize(b)), bark, w8});
+    }
+    // A foliage vertex (32 bytes, r3\da_tree_mesh_vs.h tree_mesh_leaf_load): the position, the occlusion and the flags (1
+    // the file's binormal mirrored, 2 a triangle's first vertex: build_meshes), the normal, the texture's +u (octahedral),
+    // the texture's coordinates and the leaf (its record).
+    static constexpr u32 kLeafVertexWords = 8, kLeafFlagsWord = 3, kLeafRecordWord = 7;
+    static void pack_leaf_vertex(xr_vector<u32>& out, const da_st9::Vertex& v, u32 leaf)
+    {
+        out.insert(out.end(), {std::bit_cast<u32>(v.pos.x), std::bit_cast<u32>(v.pos.y), std::bit_cast<u32>(v.pos.z),
+                                  (u8f(v.ao) << 16) | ((v.mirrored ? 1u : 0u) << 24), oct(vec3(v.normal)),
+                                  oct(vec::normalize(vec3(v.tangent))), h2(v.u, v.v), leaf});
     }
     static vec::V3 vec3(const da_st9::V3& p) { return vec::v3(p.x, p.y, p.z); }
     // A tree's limb: its weight, its phase, its sway axis's heading and its length in decimetres, a byte each.
@@ -1767,11 +1818,11 @@ public:
     {
         struct Packed
         {
-            xr_vector<u32> verts, leaves, indices, leaf_idx, sites[2], axes;
+            xr_vector<u32> verts, lverts, leaves, indices, leaf_idx, sites[2], axes;
             u32 axes_upto[Template::kAxisLevels]{};
             MeshLevel lv[kStLevels];
             u32 levels{}, tris[kStLevels]{}, leaf_n{}, max_v{}, quad_first{}, tri_first{};
-            float ms{}, leaf_len{};
+            float ms{}, leaf_len{}, card_quad{1.f}, card_tri{1.f};
         };
         xr_vector<Packed> packed(meshes.size());
         g_pGamePersistent->LoadInBackground([this, &packed] {
@@ -1819,7 +1870,7 @@ public:
                         out.indices.insert(out.indices.end(), L.wood_i.begin(), L.wood_i.end());
                         bark_parts(L, l == 0, girths, parts, part_of);
                         for (size_t v = 0; v < L.wood_v.size(); ++v)
-                            pack_vertex(out.verts, L.wood_v[v], false, bark_word(L.wood_v[v], parts[part_of[v]]), motion(L.wood_v[v], L.wood_v[v].pos));
+                            pack_vertex(out.verts, L.wood_v[v], bark_word(L.wood_v[v], parts[part_of[v]]), motion(L.wood_v[v], L.wood_v[v].pos));
                     }
                     // The foliage: the finest level's leaves, one run for every level, ordered by their rank - FNV-1a of
                     // the anchor's bytes as a share of 2^32 times 1.5 less the leaf's exposure (its occlusion's mean), the
@@ -1854,7 +1905,7 @@ public:
                             tris[fill[owner[F.leaf_i[t]]]++] = u32(t);
                     }
                     MeshLevel foliage;
-                    foliage.vbase[1] = u32(out.verts.size() / 9);
+                    foliage.vbase[1] = u32(out.lverts.size() / kLeafVertexWords);
                     foliage.vcount[1] = u32(F.leaf_v.size()) + n * 3;
                     out.quad_first = u32(out.indices.size());
                     out.max_v = std::max(out.max_v, foliage.vcount[1]);
@@ -1866,7 +1917,7 @@ public:
                     for (const da_st9::Leaf& lf : F.leaves)
                         tips += std::pow(std::clamp(lf.ao, 0.f, 1.f), 3.f);
                     u32 written = 0;
-                    double leaf_len = 0.;
+                    double leaf_len = 0., card_quad = 0., card_tri = 0.;
                     xr_vector<da_st9::Vertex> tri_v;
                     tri_v.reserve(size_t(n) * 3);
                     const auto sub = [](const da_st9::V3& a, const da_st9::V3& b) { return vec::v3(a.x - b.x, a.y - b.y, a.z - b.z); };
@@ -1878,12 +1929,23 @@ public:
                         for (u32 k = lf.first; k < lf.first + lf.count; ++k)
                         {
                             remap[k] = written++;
-                            pack_vertex(out.verts, F.leaf_v[k], true, 0, j);
+                            pack_leaf_vertex(out.lverts, F.leaf_v[k], j);
                             len = std::max(len, vec::length(sub(F.leaf_v[k].pos, lf.anchor)));
                             v_lo = std::min(v_lo, F.leaf_v[k].v);
                             v_hi = std::max(v_hi, F.leaf_v[k].v);
                         }
                         leaf_len += len;
+                        for (u32 t = tri_at[f]; t < tri_at[f + 1]; ++t)
+                        {
+                            float uv[3][2];
+                            for (u32 c = 0; c < 3; ++c)
+                            {
+                                const da_st9::Vertex& lv = F.leaf_v[F.leaf_i[tris[t] + c]];
+                                uv[c][0] = lv.u;
+                                uv[c][1] = lv.v;
+                            }
+                            card_quad += square_area(uv);
+                        }
                         // The leaf's triangles each from one vertex of it where they share one: a triangle's look is
                         // its first vertex's (the pixel shader's flat inputs), so the vertex shader makes the look for
                         // that vertex alone (the vertex's flag 2).
@@ -1906,7 +1968,7 @@ public:
                                 if (F.leaf_i[tris[t] + c] == lead)
                                     c0 = c;
                             const u32 first = remap[F.leaf_i[tris[t] + c0]];
-                            out.verts[(size_t(foliage.vbase[1]) + first) * 9 + 4] |= 2u << 24;
+                            out.lverts[(size_t(foliage.vbase[1]) + first) * kLeafVertexWords + kLeafFlagsWord] |= 2u << 24;
                             for (u32 c = 0; c < 3; ++c)
                                 out.indices.push_back(remap[F.leaf_i[tris[t] + (c0 + c) % 3]]);
                         }
@@ -2034,15 +2096,24 @@ public:
                     }
                     // (The triangles' vertices after the file's, each triangle's look its first vertex's.)
                     out.tri_first = u32(out.indices.size());
+                    for (u32 k = 0; k + 2 < n * 3; k += 3)
+                    {
+                        const float uv[3][2] = {{tri_v[k].u, tri_v[k].v}, {tri_v[k + 1].u, tri_v[k + 1].v}, {tri_v[k + 2].u, tri_v[k + 2].v}};
+                        card_tri += square_area(uv);
+                    }
                     for (u32 k = 0; k < n * 3; ++k)
                     {
-                        pack_vertex(out.verts, tri_v[k], true, 0, k / 3);
+                        pack_leaf_vertex(out.lverts, tri_v[k], k / 3);
                         if (k % 3 == 0)
-                            out.verts[out.verts.size() - 9 + 4] |= 2u << 24;
+                            out.lverts[out.lverts.size() - kLeafVertexWords + kLeafFlagsWord] |= 2u << 24;
                         out.indices.push_back(written + k);
                     }
                     out.leaf_n = n;
                     out.leaf_len = n ? float(leaf_len / double(n)) : 0.f;
+                    // (Its leaves' cards' mean area in the texture's square, as its inverse: the leaf texture's coverage
+                    // of the square times it is a card's.)
+                    out.card_quad = card_quad > 1e-6 ? float(double(n) / card_quad) : 1.f;
+                    out.card_tri = card_tri > 1e-6 ? float(double(n) / card_tri) : 1.f;
                     for (u32 l = 0; l < out.levels; ++l)
                     {
                         out.lv[l].vbase[1] = foliage.vbase[1];
@@ -2052,24 +2123,24 @@ public:
                 }
             });
         });
-        xr_vector<u32> verts, leaves, indices, blooms, axes;
+        xr_vector<u32> verts, lverts, leaves, indices, blooms, axes;
         u32 max_v = 1, max_sites = 0;
         for (u32 m = 0; m < meshes.size(); ++m)
         {
             Packed& p = packed[m];
             Mesh& M = meshes[m];
             StModel& S = st_models.find(M.name)->second;
-            const u32 v0 = u32(verts.size() / 9), l0 = u32(leaves.size() / 8), i0 = u32(indices.size());
+            const u32 v0 = u32(verts.size() / 9), lv0 = u32(lverts.size() / kLeafVertexWords), l0 = u32(leaves.size() / 8), i0 = u32(indices.size());
             M.levels = p.levels;
             // (The leaves' records after the meshes before.)
             if (p.levels)
                 for (u32 v = p.lv[0].vbase[1]; v < p.lv[0].vbase[1] + p.lv[0].vcount[1]; ++v)
-                    p.verts[size_t(v) * 9 + 8] += l0;
+                    p.lverts[size_t(v) * kLeafVertexWords + kLeafRecordWord] += l0;
             for (u32 l = 0; l < p.levels; ++l)
             {
                 M.lv[l] = p.lv[l];
                 M.lv[l].vbase[0] = p.lv[l].vbase[0] + v0;
-                M.lv[l].vbase[1] = p.lv[l].vbase[1] + v0;
+                M.lv[l].vbase[1] = p.lv[l].vbase[1] + lv0;
                 M.lv[l].ifirst = p.lv[l].ifirst + i0;
             }
             M.axis_first = u32(axes.size() * 4 / kAxisRec);
@@ -2078,6 +2149,8 @@ public:
             M.leaf0 = l0;
             M.leaf_n = p.leaf_n;
             M.leaf_len = p.leaf_len;
+            M.card_quad = p.card_quad;
+            M.card_tri = p.card_tri;
             M.leaf_idx = std::move(p.leaf_idx);
             M.quad_first = p.quad_first + i0;
             M.tri_first = p.tri_first + i0;
@@ -2095,7 +2168,7 @@ public:
             M.crown = Fvector{0.5f * (D.lo.x + D.hi.x), D.crown_base + 0.5f * (D.hi.y - D.crown_base), 0.5f * (D.lo.z + D.hi.z)};
             M.bound_c = Fvector{0.5f * (D.lo.x + D.hi.x), 0.5f * (D.lo.y + D.hi.y), 0.5f * (D.lo.z + D.hi.z)};
             M.bound_r = 0.5f * Fvector{D.hi.x - D.lo.x, D.hi.y - D.lo.y, D.hi.z - D.lo.z}.magnitude();
-            const u32 bytes = u32((p.verts.size() + p.leaves.size() + p.indices.size()) * 4);
+            const u32 bytes = u32((p.verts.size() + p.lverts.size() + p.leaves.size() + p.indices.size()) * 4);
             string512 per;
             per[0] = 0;
             for (u32 l = 0; l < p.levels; ++l)
@@ -2106,9 +2179,10 @@ public:
             }
             Msg("* [trees] st9 %s: %u levels (wood triangles / the leaves a tree wears where the level begins, their scale: %s), "
                 "%u vertices, %u leaves of %.2f m, %u flower and %u catkin sites, %u bones, %u KB; read in %.1f ms, its mesh built in %.1f ms",
-                M.name.c_str(), p.levels, per, u32(p.verts.size() / 9), p.leaf_n, M.leaf_len,
+                M.name.c_str(), p.levels, per, u32(p.verts.size() / 9 + p.lverts.size() / kLeafVertexWords), p.leaf_n, M.leaf_len,
                 M.bloom_n, M.catkin_n, u32(D.bones.size()), bytes >> 10, S.read_ms, p.ms);
             verts.insert(verts.end(), p.verts.begin(), p.verts.end());
+            lverts.insert(lverts.end(), p.lverts.begin(), p.lverts.end());
             leaves.insert(leaves.end(), p.leaves.begin(), p.leaves.end());
             indices.insert(indices.end(), p.indices.begin(), p.indices.end());
             max_v = std::max(max_v, p.max_v);
@@ -2121,6 +2195,8 @@ public:
         if (verts.empty() || indices.empty())
             return false;
         if (!make_buffer(mesh_v_b, u32(verts.size() * 4), verts.data(), false, true, 0, "trees st9 vertices") ||
+            !make_buffer(mesh_lv_b, u32(std::max<size_t>(lverts.size(), 8) * 4), lverts.empty() ? nullptr : lverts.data(), false, true, 0,
+                "trees st9 foliage vertices") ||
             !make_buffer(mesh_leaf_b, u32(std::max<size_t>(leaves.size(), 4) * 4), leaves.empty() ? nullptr : leaves.data(), false, true, 0,
                 "trees st9 leaves") ||
             !make_buffer(mesh_bloom_b, u32(std::max<size_t>(blooms.size(), 8) * 4), blooms.empty() ? nullptr : blooms.data(), false, true, 0,
@@ -2143,8 +2219,8 @@ public:
         CopyMemory(mesh_ib.Map(), indices.data(), indices.size() * sizeof(u32));
         mesh_ib.Unmap(true);
         mesh_geom.create(decl, mesh_vb, mesh_ib);
-        Msg("* [trees] st9: %u meshes, %u KB of vertices, %u KB of leaf records, %u KB of indices, %u KB of the bushes' axes", u32(meshes.size()),
-            u32(verts.size() * 4) >> 10, u32(leaves.size() * 4) >> 10, u32(indices.size() * 4) >> 10, u32(axes.size() * 4) >> 10);
+        Msg("* [trees] st9: %u meshes, %u KB of vertices (%u KB of them the foliage's), %u KB of leaf records, %u KB of indices, %u KB of the "
+            "bushes' axes", u32(meshes.size()), u32((verts.size() + lverts.size()) * 4) >> 10, u32(lverts.size() * 4) >> 10, u32(leaves.size() * 4) >> 10, u32(indices.size() * 4) >> 10, u32(axes.size() * 4) >> 10);
         return bool(mesh_geom);
     }
 
@@ -2276,6 +2352,32 @@ public:
     // The far billboards in the G-buffer: each tree's two views nearest the eye's, blended as the stock billboards
     // are (r__dsgraph_render_lods.cpp) - shifted half a radius toward the eye, the billboard's alpha its band's and the
     // far plane's dissolve -, near to far.
+    // A placement's billboard frame: its eight views' normals in the world, whether its transform mirrors. Static: made
+    // at a placement's first billboard, kept until the population is released.
+    struct BbFrame
+    {
+        Fvector normal[8]{};
+        bool mirrored{}, made{};
+    };
+    xr_vector<BbFrame> bb_frames;
+    const BbFrame& bb_placement(u32 pi)
+    {
+        if (bb_frames.size() != placements.size())
+            bb_frames.assign(placements.size(), BbFrame{});
+        BbFrame& F = bb_frames[pi];
+        if (!F.made)
+        {
+            const Placement& P = placements[pi];
+            for (u32 f = 0; f < 8; ++f)
+            {
+                P.xf.transform_dir(F.normal[f], view_dir(f));
+                F.normal[f].normalize_safe();
+            }
+            F.mirrored = det3(P.xf) < 0.f;
+            F.made = true;
+        }
+        return F;
+    }
     void render_billboards(CBackend& cmd) override
     {
         bb_drawn = 0;
@@ -2300,6 +2402,7 @@ public:
                 const Placement& P = placements[I.placement];
                 const BbCell& B = bb[I.tmpl];
                 const BbView* views = B.view;
+                const BbFrame& F = bb_placement(I.placement);
                 Fvector dir, shift;
                 dir.sub(I.bound.P, L.cam);
                 const float dist = dir.magnitude();
@@ -2310,13 +2413,11 @@ public:
                     alpha *= std::clamp((L.far_plane * 0.97f - dist) / (L.far_plane * 0.12f), 0.f, 1.f);
                 const u32 uA = u32(std::clamp(iFloor(alpha * 255.f), 0, 255));
                 // The eight views as the tree stands: the two nearest the way it is looked at.
-                Fvector N[8];
+                const Fvector* N = F.normal;
                 u32 best = 0, next = 1;
                 float d_best = -2.f, d_next = -2.f, d_third = -2.f;
                 for (u32 f = 0; f < 8; ++f)
                 {
-                    P.xf.transform_dir(N[f], views[f].normal);
-                    N[f].normalize_safe();
                     const float dd = dir.dotproduct(N[f]);
                     if (dd > d_best)
                     {
@@ -2337,22 +2438,25 @@ public:
                 }
                 const float factor = 0.5f + 0.5f * (1.f - (d_next - d_third) / std::max(d_best - d_third, 1e-5f));
                 const u32 uF = u32(std::clamp(iFloor(factor * 255.5f), 0, 255));
-                // (A mirrored tree's quads wind the other way round: their corners across.)
-                const bool mirrored = det3(P.xf) < 0.f;
+                // (A mirrored tree's quads wind the other way round: their corners across.) Each vertex is made here and
+                // written whole: the buffer is the GPU's write-combined memory, and a read of it (a sum in place, a chained
+                // assignment) stalls on the bus.
                 for (const u32 id : {3u, 0u, 2u, 1u})
                 {
-                    const u32 k = mirrored ? (id ^ 1u) : id;
-                    P.xf.transform_tiny(V->p0, views[next].corner[k]);
-                    P.xf.transform_tiny(V->p1, views[best].corner[k]);
-                    V->p0.add(shift);
-                    V->p1.add(shift);
-                    V->n0 = N[next];
-                    V->n1 = N[best];
-                    V->sun_af = color_rgba(P.bb_sun, P.bb_sun, uA, uF);
-                    V->t0 = views[next].uv[k];
-                    V->t1 = views[best].uv[k];
-                    V->rgbh0 = V->rgbh1 = P.bb_light;
-                    ++V;
+                    const u32 k = F.mirrored ? (id ^ 1u) : id;
+                    FLOD::_hw v;
+                    P.xf.transform_tiny(v.p0, views[next].corner[k]);
+                    P.xf.transform_tiny(v.p1, views[best].corner[k]);
+                    v.p0.add(shift);
+                    v.p1.add(shift);
+                    v.n0 = N[next];
+                    v.n1 = N[best];
+                    v.sun_af = color_rgba(P.bb_sun, P.bb_sun, uA, uF);
+                    v.t0 = views[next].uv[k];
+                    v.t1 = views[best].uv[k];
+                    v.rgbh0 = P.bb_light;
+                    v.rgbh1 = P.bb_light;
+                    *V++ = v;
                 }
             }
             RImplementation.Vertex.Unlock(n * 4, stride);
@@ -2781,17 +2885,36 @@ public:
         bb_nm.destroy();
         bb.clear();
         bb_frame.clear();
+        bb_frames.clear();
+        for (xr_vector<u8>& h : depth_held)
+            h.clear();
+        lamp_held.clear();
+        lamp_hold = nullptr;
         bb_ready = false;
         bb_w = bb_h = bb_cell = 0;
         mesh_v_b.release();
+        mesh_lv_b.release();
         mesh_leaf_b.release();
         mesh_bloom_b.release();
         mesh_item_b.release();
         mesh_light_b.release();
         axes_b.release();
         mesh_cut_table_b.release();
-        mesh_cut_items_b.release();
-        mesh_cut_args_b.release();
+        for (u32 s = 0; s < kCutSlots; ++s)
+        {
+            mesh_cut_items_b[s].release();
+            cut_row0[s] = cut_rows_n[s] = 0;
+            cut_frame[s] = ~0u;
+        }
+        for (u32 s = 0; s < kPasses; ++s)
+        {
+            mesh_args_b[s].release();
+            plans[s].groups.clear();
+        }
+        mesh_rec_b.release();
+        mesh_light_args_b.release();
+        mesh_light_rec_b.release();
+        light_plans.clear();
         cut_rows.clear();
         cut_table.clear();
         mesh_geom.destroy();
@@ -2849,8 +2972,8 @@ public:
     // A list of the frame's (slot: a pass, or a shadowed light's place among the frame's) or the lights' items: its mesh,
     // level and flags - the tree stands bare (no foliage draw), its transform mirrors (the wood's front faces turn), it
     // fades into its billboard (the view's: its wood under the far bark's dither), the level's part its foliage is
-    // drawn in (the view's: kListPart times it).
-    static constexpr u32 kListBare = 1, kListMirror = 2, kListFade = 4, kListPart = 8, kListFlags = kListPart * kStParts;
+    // drawn in (the view's: kListPart times it), a map's foliage drawn depth-only (kListDepth: leaf_depth).
+    static constexpr u32 kListBare = 1, kListMirror = 2, kListFade = 4, kListDepth = 8, kListPart = 16, kListFlags = kListPart * kStParts;
     static u32 list_part(u32 list) { return list / kListPart % kStParts; }
     u32 list_of(u32 slot, u32 mesh, u32 level, u32 flags) const
     {
@@ -2896,6 +3019,19 @@ public:
         {
             const float d_end = h / t, d_start = k ? h / (t / kStStep) : 0.f;
             morph = smoothstep(d_end - 0.25f * (d_end - d_start), d_end, d);
+        }
+        return k;
+    }
+    // The view's level for a tree h_px tall on the render (mesh_level's rule without the pin, the morph or z).
+    u32 height_level(const Instance& I, float h_px) const
+    {
+        const u32 last = meshes[tmpl_mesh[I.tmpl]].levels - 1;
+        float t = kStPx[preset] / std::max(lod, 0.05f);
+        u32 k = 0;
+        while (k < last && h_px < t)
+        {
+            t *= kStStep;
+            ++k;
         }
         return k;
     }
@@ -2963,12 +3099,14 @@ public:
     // Items [from, end) sorted into their lists' runs (their words appended).
     static void sort_items(xr_vector<MeshItem>& items, u32 from, xr_vector<MeshRange>& ranges, xr_vector<u32>& words)
     {
-        std::sort(items.begin() + from, items.end(), [](const MeshItem& a, const MeshItem& b) { return a.list < b.list; });
+        for (u32 k = from; k < items.size(); ++k)
+            items[k].order = k;
+        std::stable_sort(items.begin() + from, items.end(), [](const MeshItem& a, const MeshItem& b) { return a.list < b.list; });
         for (u32 k = from; k < items.size(); ++k)
         {
             const u32 at = u32(words.size() / 2);
             if (k == from || items[k].list != items[k - 1].list)
-                ranges.push_back({items[k].list, at, 0});
+                ranges.push_back({items[k].list, at, 0, items[k].order});
             ++ranges.back().count;
             words.push_back(items[k].rec);
             words.push_back(items[k].word);
@@ -2983,46 +3121,230 @@ public:
         return r.count * ((M.lv[level].icount + leaf_i) / 3);
     }
 
-    // The view's cut (r3\da_tree_mesh_cut.cs): its table - a row a run of the view (cut_rows the runs), the survivors'
-    // items and each row's three draws' arguments (wood, foliage, flowers). A row: the run's first item and count, its level's
-    // wood and foliage index counts and first indices (the foliage's 0 for a bare run), the flowers', the model's bounding
-    // sphere (model space).
-    static constexpr u32 kCutRowWords = 12, kCutArgBytes = 60;
-    GpuBuffer mesh_cut_table_b, mesh_cut_items_b, mesh_cut_args_b;
-    xr_vector<u32> cut_rows, cut_table;
-    void cut_upload(CBackend& cmd)
+    // The frame's draws merged by pipeline (draw_plan): a pass's (or a shadowed light's) groups - a pipeline's run of
+    // indexed draws' arguments (kArgWords each, one a run of the pass and a kind) and, at the same places, their draw
+    // records (kRecWords each: r3\da_tree_mesh_vs.h tree_mesh_draw) -, each group one indirect call. The view's groups:
+    // the wood under the near bark (its finest level, not fading) and the far one, each by the faces' winding; the
+    // foliage, from r__trees_st_far on without its flutter; the flowers. A map's: the wood (not the rain map's); the
+    // foliage alpha-tested, and depth-only where a leaf spans too few of the map's texels (kListDepth), each near and far.
+    enum DrawSh : u8
     {
+        dsWood,
+        dsWoodFar,
+        dsLeaf,
+        dsLeafFar,
+        dsBloom,
+        dsWoodShadow,
+        dsLeafShadow,
+        dsLeafFarShadow,
+        dsLeafDepth,
+        dsLeafFarDepth
+    };
+    struct DrawGroup
+    {
+        u8 sh;
+        bool cw;
+        u32 first, count;
+    };
+    struct DrawPlan
+    {
+        xr_vector<DrawGroup> groups;
+        u32 rec0{};
+    };
+    static constexpr u32 kArgWords = 5, kRecWords = 16;
+    DrawPlan plans[kPasses];
+    xr_vector<DrawPlan> light_plans;
+    xr_vector<u32> draw_args, draw_recs, light_args, light_recs;
+    GpuBuffer mesh_args_b[kPasses], mesh_rec_b, mesh_light_args_b, mesh_light_rec_b;
+    // Counts of the last frame for r__trees_stats: indirect calls by pass (the lights' together), and the items drawn
+    // depth-only of each map's.
+    u32 draw_calls[kPasses + 1]{}, last_calls[kPasses + 1]{}, depth_items[kPasses + 1]{}, map_items[kPasses + 1]{};
+
+    // A run's draw of a kind (0 wood, 1 foliage, 2 flowers) into a plan's arrays: its arguments and its record.
+    void plan_draw(const MeshRange& r, u32 kind, IndexRun ir, bool view, xr_vector<u32>& args, xr_vector<u32>& recs) const
+    {
+        const Mesh& M = meshes[list_mesh(r.list)];
+        const u32 level = list_level(r.list);
+        const MeshLevel& lv = M.lv[level];
+        const MeshLevel& pl = M.lv[view ? level : M.pass_level(level)];
+        const float card = pl.leaf_first[0] == M.tri_first ? M.card_tri : M.card_quad;
+        args.insert(args.end(), {ir.count, r.count, ir.first, 0u, 0u});
+        const auto f = [](float v) { return std::bit_cast<u32>(v); };
+        recs.insert(recs.end(), {kind == 0 ? lv.vbase[0] : (kind == 1 ? lv.vbase[1] : 0u), r.first, kind == 2 ? M.bloom0 : M.leaf0, 0u,
+                                    f(M.crown.x), f(M.crown.y), f(M.crown.z), f(M.height),
+                                    kind == 2 ? 0u : f(M.thin_n), f(kind == 2 ? M.bloom_a : M.thin_a), f(M.thin_b), kind == 2 ? f(1.f) : f(M.thin_w),
+                                    f(card), 0u, 0u, 0u});
+    }
+    // The plan of slot `slot`'s runs of `ranges` [from, to) drawn in pass `pass`; slots: each run's three draws' places
+    // among the pass's arguments (~0u none), by the run's index.
+    void plan_pass(const xr_vector<MeshRange>& ranges, u32 from, u32 to, u32 slot, u32 pass, DrawPlan& plan, xr_vector<u32>& args,
+        xr_vector<u32>& recs, u32 arg_base, xr_vector<std::array<u32, 3>>* slots)
+    {
+        plan.groups.clear();
+        plan.rec0 = arg_base;
+        const bool view = pass == 0, rain = pass == kRainPass;
+        const u32 far_leaf = u32(std::max(ps_r__trees_st_far, 0));
+        // (The slot's runs by their nearest item: each group runs near to far as a whole, so the depth test turns away
+        // what a nearer run hides.)
+        static thread_local xr_vector<u32> runs;
+        runs.clear();
+        for (u32 k = from; k < to; ++k)
+            if (list_slot(ranges[k].list) == slot)
+                runs.push_back(k);
+        std::sort(runs.begin(), runs.end(), [&ranges](u32 a, u32 b) { return ranges[a].nearest < ranges[b].nearest; });
+        const auto group = [&](u8 sh, bool cw, auto pick) {
+            DrawGroup g{sh, cw, u32(args.size() / kArgWords) - arg_base, 0};
+            for (const u32 k : runs)
+            {
+                const MeshRange& r = ranges[k];
+                u32 kind = 0;
+                IndexRun ir{0, 0};
+                if (!pick(r, kind, ir) || !ir.count)
+                    continue;
+                if (slots)
+                    (*slots)[k][kind] = u32(args.size() / kArgWords) - arg_base;
+                plan_draw(r, kind, ir, view, args, recs);
+                ++g.count;
+            }
+            if (g.count)
+                plan.groups.push_back(g);
+        };
+        // (cw: the view's faces wound the other way round; a map's draw both sides.)
+        const auto wood = [this](int cw, auto test) {
+            return [this, cw, test](const MeshRange& r, u32& kind, IndexRun& ir) {
+                if ((cw >= 0 && (cw != 0) != ((r.list & kListMirror) != 0)) || !test(r))
+                    return false;
+                const MeshLevel& lv = meshes[list_mesh(r.list)].lv[list_level(r.list)];
+                kind = 0;
+                ir = {lv.ifirst, lv.icount};
+                return true;
+            };
+        };
+        const auto leaf = [this, view, far_leaf](bool close, bool depth) {
+            return [this, view, far_leaf, close, depth](const MeshRange& r, u32& kind, IndexRun& ir) {
+                const u32 level = list_level(r.list);
+                if ((r.list & kListBare) || (level < far_leaf) != close || ((r.list & kListDepth) != 0) != depth)
+                    return false;
+                kind = 1;
+                ir = meshes[list_mesh(r.list)].leaf_run(level, list_part(r.list), view);
+                return true;
+            };
+        };
+        if (view)
+        {
+            const auto near_bark = [](const MeshRange& r) { return list_level(r.list) == 0 && !(r.list & kListFade); };
+            const auto far_bark = [](const MeshRange& r) { return list_level(r.list) > 0 || (r.list & kListFade); };
+            for (const int cw : {0, 1})
+                group(dsWood, cw != 0, wood(cw, near_bark));
+            for (const int cw : {0, 1})
+                group(dsWoodFar, cw != 0, wood(cw, far_bark));
+            group(dsLeaf, false, leaf(true, false));
+            group(dsLeafFar, false, leaf(false, false));
+            if (mesh_bloom_b.srv)
+                group(dsBloom, false, [this](const MeshRange& r, u32& kind, IndexRun& ir) {
+                    const IndexRun sites = meshes[list_mesh(r.list)].bloom_sites();
+                    kind = 2;
+                    ir = {bloom_first + sites.first * 6, sites.count * 6};
+                    return sites.count != 0;
+                });
+            return;
+        }
+        if (!rain)
+        {
+            const auto any = [](const MeshRange&) { return true; };
+            group(dsWoodShadow, false, wood(-1, any));
+        }
+        group(dsLeafShadow, false, leaf(true, false));
+        group(dsLeafFarShadow, false, leaf(false, false));
+        group(dsLeafDepth, false, leaf(true, true));
+        group(dsLeafFarDepth, false, leaf(false, true));
+    }
+
+    // The cuts (r3\da_tree_mesh_cut.cs) of the view and the sun cascades: their table - a row a run of the pass (cut_rows
+    // the runs: the view's first, then each cascade's, cut_row0 / cut_rows_n a slot's) -, per slot the survivors' items;
+    // the cut writes each survivor count into the pass's arguments. A row: the run's first item and count, its wood's,
+    // foliage's and flowers' places among the pass's arguments (~0u none), the model's bounding sphere (model space).
+    static constexpr u32 kCutRowWords = 12, kCutSlots = 1 + kCascades;
+    GpuBuffer mesh_cut_table_b, mesh_cut_items_b[kCutSlots];
+    xr_vector<u32> cut_rows, cut_table;
+    u32 cut_row0[kCutSlots]{}, cut_rows_n[kCutSlots]{};
+    // The frame a cascade's cut ran in (its draws take the survivors then).
+    u32 cut_frame[kCutSlots]{~0u, ~0u, ~0u, ~0u};
+    // The frame's plans of its passes, their arguments and records on the GPU, and the cuts' table.
+    void plans_upload(CBackend& cmd)
+    {
+        draw_args.clear();
+        draw_recs.clear();
         cut_rows.clear();
         cut_table.clear();
+        std::fill(std::begin(cut_rows_n), std::end(cut_rows_n), 0u);
+        xr_vector<std::array<u32, 3>> slots(mesh_ranges.size(), std::array<u32, 3>{~0u, ~0u, ~0u});
+        u32 arg_from[kPasses + 1]{};
+        for (u32 s = 0; s < kPasses; ++s)
+        {
+            arg_from[s] = u32(draw_args.size() / kArgWords);
+            plan_pass(mesh_ranges, 0, u32(mesh_ranges.size()), s, s, plans[s], draw_args, draw_recs, arg_from[s], &slots);
+        }
+        arg_from[kPasses] = u32(draw_args.size() / kArgWords);
+        bool ok = upload_items(cmd, mesh_rec_b, draw_recs, "trees st9 draw records");
+        for (u32 s = 0; ok && s < kPasses; ++s)
+            if (const u32 n = arg_from[s + 1] - arg_from[s]; n)
+            {
+                ok = room(mesh_args_b[s], n * kArgWords * 4, true, false, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, "trees st9 draw args");
+                if (ok)
+                {
+                    const gvk::Box box{0, 0, 0, n * kArgWords * 4, 1, 1};
+                    HW.get_context(cmd.context_id)->UpdateSubresource(mesh_args_b[s].buf, 0, &box, draw_args.data() + size_t(arg_from[s]) * kArgWords, 0, 0);
+                }
+            }
+        if (!ok)
+        {
+            for (DrawPlan& p : plans)
+                p.groups.clear();
+            return;
+        }
         if (!mesh_cut_ready(s_mesh))
             return;
-        for (u32 k = 0; k < mesh_ranges.size(); ++k)
-            if (list_slot(mesh_ranges[k].list) == 0)
-                cut_rows.push_back(k);
+        for (u32 s = 0; s < kCutSlots; ++s)
+        {
+            cut_row0[s] = u32(cut_rows.size());
+            for (u32 k = 0; k < mesh_ranges.size(); ++k)
+                if (list_slot(mesh_ranges[k].list) == s)
+                    cut_rows.push_back(k);
+            cut_rows_n[s] = u32(cut_rows.size()) - cut_row0[s];
+        }
         for (const u32 k : cut_rows)
         {
             const MeshRange& r = mesh_ranges[k];
             const Mesh& M = meshes[list_mesh(r.list)];
-            const MeshLevel& lv = M.lv[list_level(r.list)];
-            const bool bare = (r.list & kListBare) != 0;
-            const IndexRun leaf = M.leaf_run(list_level(r.list), list_part(r.list), true);
-            const IndexRun sites = M.bloom_sites();
-            cut_table.insert(cut_table.end(), {r.first, r.count, lv.icount, lv.ifirst, bare ? 0u : leaf.count, leaf.first, sites.count * 6, bloom_first + sites.first * 6,
+            cut_table.insert(cut_table.end(), {r.first, r.count, slots[k][0], slots[k][1], slots[k][2], 0u, 0u, 0u,
                                                   std::bit_cast<u32>(M.bound_c.x), std::bit_cast<u32>(M.bound_c.y),
                                                   std::bit_cast<u32>(M.bound_c.z), std::bit_cast<u32>(M.bound_r)});
         }
-        if (cut_rows.empty() || !upload_items(cmd, mesh_cut_table_b, cut_table, "trees st9 cut table") ||
-            !room(mesh_cut_items_b, mesh_item_b.bytes, true, true, 0, "trees st9 cut items") ||
-            !room(mesh_cut_args_b, u32(cut_rows.size()) * kCutArgBytes, true, false, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, "trees st9 cut args"))
+        ok = !cut_rows.empty() && upload_items(cmd, mesh_cut_table_b, cut_table, "trees st9 cut table");
+        // (A slot's own buffers: the cascades cut and draw on their own contexts.)
+        for (u32 s = 0; ok && s < kCutSlots; ++s)
+            ok = !cut_rows_n[s] || room(mesh_cut_items_b[s], mesh_item_b.bytes, true, true, 0, "trees st9 cut items");
+        if (!ok)
+        {
             cut_rows.clear();
+            std::fill(std::begin(cut_rows_n), std::end(cut_rows_n), 0u);
+        }
     }
 
     xr_vector<u32> mesh_words;
     void mesh_upload(CBackend& cmd)
     {
+        for (DrawPlan& p : plans)
+            p.groups.clear();
+        std::copy(std::begin(draw_calls), std::end(draw_calls), std::begin(last_calls));
+        std::fill(std::begin(draw_calls), std::end(draw_calls), 0u);
+        std::fill(std::begin(depth_items), std::end(depth_items), 0u);
+        std::fill(std::begin(map_items), std::end(map_items), 0u);
         mesh_ranges.clear();
         mesh_words.clear();
         cut_rows.clear();
+        std::fill(std::begin(cut_rows_n), std::end(cut_rows_n), 0u);
         std::fill(std::begin(mesh_seen), std::end(mesh_seen), 0u);
         std::fill(std::begin(mesh_tris), std::end(mesh_tris), 0u);
         std::fill(std::begin(mesh_cascade_tris), std::end(mesh_cascade_tris), 0u);
@@ -3043,125 +3365,86 @@ public:
                 mesh_seen[list_level(r.list)] += r.count;
                 mesh_tris[list_level(r.list)] += range_tris(r, true);
             }
-            else if (slot <= kCascades)
-                mesh_cascade_tris[slot - 1] += range_tris(r, false);
-        cut_upload(cmd);
+            else
+            {
+                if (slot <= kCascades)
+                    mesh_cascade_tris[slot - 1] += range_tris(r, false);
+                if (!(r.list & kListBare))
+                {
+                    map_items[slot] += r.count;
+                    depth_items[slot] += r.list & kListDepth ? r.count : 0u;
+                }
+            }
+        plans_upload(cmd);
     }
 
-    // The draws of a slot's runs: the view's wood (its finest level's under the near bark; the rest, and a tree fading into
-    // its billboard, under the far one; its front faces the outside), then its foliage (from r__trees_st_far on without
-    // its flutter); a shadow map's wood and foliage; the rain map's foliage alone. `rows`: the view's cut's rows [row0,
-    // row0 + rows) alone (cut_rows' runs), drawn by their arguments when `indirect` (the cut's survivors), else every
-    // run of the slot.
-    void draw_lists(CBackend& cmd, const xr_vector<MeshRange>& ranges, const GpuBuffer& items, u32 slot, u32 pass, const Fvector& sun,
-        float texel, u32 row0 = 0, u32 rows = ~0u, bool indirect = false)
+    // A plan's groups, each pipeline bound once and its runs drawn by one indirect call over its arguments in `args`
+    // (`items` the runs' items: the cut's survivors, else every item; `recs` their draw records).
+    // (stat: the pass's count of calls, kPasses the lights'.)
+    void draw_plan(CBackend& cmd, const DrawPlan& plan, const GpuBuffer& items, const GpuBuffer& recs, const GpuBuffer& args, u32 pass,
+        const Fvector& sun, float texel, u32 stat)
     {
-        if (ranges.empty())
-            return;
-        const bool view = pass == 0, rain = pass == kRainPass;
-        const u32 far_leaf = u32(std::max(ps_r__trees_st_far, 0));
-        const u32 n = rows == ~0u ? u32(ranges.size()) : rows;
-        const auto run = [&](const ref_shader& s, bool leaf, auto pick) {
-            if (skip_draw(leaf ? mpLeaf : mpWood, pass))
-                return;
-            bool bound = false;
-            const u32 kind = leaf ? 1u : 0u;
-            for (u32 k = 0; k < n; ++k)
-            {
-                const MeshRange& r = ranges[rows == ~0u ? k : cut_rows[row0 + k]];
-                const u32 level = list_level(r.list);
-                if (list_slot(r.list) != slot || (leaf && (r.list & kListBare)) || !pick(r.list, level))
-                    continue;
-                const Mesh& Ms = meshes[list_mesh(r.list)];
-                const MeshLevel& lv = Ms.lv[level];
-                const IndexRun ir = leaf ? Ms.leaf_run(level, list_part(r.list), view) : IndexRun{lv.ifirst, lv.icount};
-                if (!ir.count)
-                    continue;
-                if (!bound)
-                {
-                    mesh_begin(cmd, s, pass, sun, texel);
-                    cmd.SRVSManager.SetVSResource(7, mesh_v_b.srv);
-                    cmd.SRVSManager.SetVSResource(8, mesh_leaf_b.srv);
-                    cmd.SRVSManager.SetVSResource(9, items.srv);
-                    bound = true;
-                }
-                cmd.set_CullMode(view && !leaf ? ((r.list & kListMirror) ? CULL_CW : CULL_CCW) : CULL_NONE);
-                Ms.constants(cmd, level, kind, r.first);
-                cmd.set_Geometry(mesh_geom);
-                HW.get_context(cmd.context_id)->IASetIndexBuffer(mesh_ib, gvk::FORMAT_R32_UINT, 0);
-                if (indirect)
-                    cmd.RenderIndirect(mesh_cut_args_b.buf, (row0 + k) * kCutArgBytes + kind * 20, 1);
-                else
-                    cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, lv.vcount[kind], ir.first, ir.count / 3, r.count);
-            }
-            if (bound)
-                mesh_end(cmd);
-        };
-        // The flowers, fruits and catkins of the species in their season (the view's alone).
-        const auto flowers = [&] {
-            if (skip_draw(mpBloom, pass) || !mesh_bloom_b.srv)
-                return;
-            bool bound = false;
-            for (u32 k = 0; k < n; ++k)
-            {
-                const MeshRange& r = ranges[rows == ~0u ? k : cut_rows[row0 + k]];
-                const Mesh& Ms = meshes[list_mesh(r.list)];
-                const IndexRun sites = list_slot(r.list) == slot ? Ms.bloom_sites() : IndexRun{0, 0};
-                if (!sites.count)
-                    continue;
-                if (!bound)
-                {
-                    mesh_begin(cmd, s_mesh.bloom, pass, sun, texel);
-                    cmd.SRVSManager.SetVSResource(8, mesh_bloom_b.srv);
-                    cmd.SRVSManager.SetVSResource(9, items.srv);
-                    cmd.set_CullMode(CULL_NONE);
-                    bound = true;
-                }
-                Ms.bloom_constants(cmd, r.first);
-                cmd.set_Geometry(mesh_geom);
-                HW.get_context(cmd.context_id)->IASetIndexBuffer(mesh_ib, gvk::FORMAT_R32_UINT, 0);
-                if (indirect)
-                    cmd.RenderIndirect(mesh_cut_args_b.buf, (row0 + k) * kCutArgBytes + 40, 1);
-                else
-                    cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, (sites.first + sites.count) * 4, bloom_first + sites.first * 6,
-                        sites.count * 2, r.count);
-            }
-            if (bound)
-                mesh_end(cmd);
-        };
-        const auto near_leaf = [far_leaf](u32, u32 level) { return level < far_leaf; };
-        const auto far_leaves = [far_leaf](u32, u32 level) { return level >= far_leaf; };
-        if (view)
+        const bool view = pass == 0;
+        u32& calls = draw_calls[stat];
+        for (const DrawGroup& g : plan.groups)
         {
-            run(s_mesh.wood, false, [](u32 list, u32 level) { return level == 0 && !(list & kListFade); });
-            run(s_mesh.wood_far, false, [](u32 list, u32 level) { return level > 0 || (list & kListFade); });
-            run(s_mesh.leaf, true, near_leaf);
-            run(s_mesh.leaf_far, true, far_leaves);
-            flowers();
-        }
-        else
-        {
-            if (!rain)
-                run(s_mesh.wood_shadow, false, [](u32, u32) { return true; });
-            run(s_mesh.leaf_shadow, true, near_leaf);
-            run(s_mesh.leaf_far_shadow, true, far_leaves);
+            const ref_shader* s = nullptr;
+            CGpuTimers::Slot slot = CGpuTimers::Count;
+            u32 kind = 1;
+            switch (g.sh)
+            {
+            case dsWood: s = &s_mesh.wood, kind = 0, slot = CGpuTimers::VegWood; break;
+            case dsWoodFar: s = &s_mesh.wood_far, kind = 0, slot = CGpuTimers::VegWoodFar; break;
+            case dsLeaf: s = &s_mesh.leaf, slot = CGpuTimers::VegLeaf; break;
+            case dsLeafFar: s = &s_mesh.leaf_far, slot = CGpuTimers::VegLeafFar; break;
+            case dsBloom: s = &s_mesh.bloom, kind = 2, slot = CGpuTimers::VegBloom; break;
+            case dsWoodShadow: s = &s_mesh.wood_shadow, kind = 0; break;
+            case dsLeafShadow: s = &s_mesh.leaf_shadow; break;
+            case dsLeafFarShadow: s = &s_mesh.leaf_far_shadow; break;
+            case dsLeafDepth: s = &s_mesh.leaf_depth; break;
+            default: s = &s_mesh.leaf_far_depth; break;
+            }
+            if (skip_draw(kind == 0 ? mpWood : (kind == 1 ? mpLeaf : mpBloom), pass))
+                continue;
+            CGpuTimerScope gpu(slot == CGpuTimers::Count ? CGpuTimers::VegCut : slot, view && slot != CGpuTimers::Count);
+            mesh_begin(cmd, *s, pass, sun, texel);
+            cmd.SRVSManager.SetVSResource(7, kind == 1 ? mesh_lv_b.srv : mesh_v_b.srv);
+            cmd.SRVSManager.SetVSResource(8, kind == 2 ? mesh_bloom_b.srv : mesh_leaf_b.srv);
+            cmd.SRVSManager.SetVSResource(9, items.srv);
+            cmd.SRVSManager.SetVSResource(10, recs.srv);
+            cmd.set_CullMode(view && kind == 0 ? (g.cw ? CULL_CW : CULL_CCW) : CULL_NONE);
+            // (w: the group's first record + 1 - the vertex shaders read each draw's own: r3\da_tree_mesh_vs.h.)
+            cmd.set_c("da_tree_mesh", 0.f, 0.f, 0.f, std::bit_cast<float>(plan.rec0 + g.first + 1));
+            cmd.set_Geometry(mesh_geom);
+            HW.get_context(cmd.context_id)->IASetIndexBuffer(mesh_ib, gvk::FORMAT_R32_UINT, 0);
+            cmd.RenderIndirect(args.buf, g.first * kArgWords * 4, g.count);
+            ++calls;
+            mesh_end(cmd);
         }
         cmd.set_CullMode(CULL_CCW);
     }
-    // The view's runs through the cut when it runs: one dispatch over them all against the vegetation stage's depth
-    // pyramid, then their draws by its arguments. When the cut cannot run every item is drawn.
     void render(CBackend& cmd, u32 pass, const Fvector& sun, float texel) override
     {
-        if (pass != 0 || cut_rows.empty())
-        {
-            draw_lists(cmd, mesh_ranges, mesh_item_b, pass, pass, sun, texel);
+        if (pass >= kPasses)
             return;
+        if (pass < kCutSlots && cut_rows_n[pass] && cut_frame[pass] != Device.dwFrame && pass == 0)
+        {
+            CGpuTimerScope gpu(CGpuTimers::VegCut);
+            if (mesh_cut(cmd, s_mesh, mesh_item_b, mesh_cut_table_b, mesh_cut_items_b[0], mesh_args_b[0], 0, cut_rows_n[0]))
+                cut_frame[0] = Device.dwFrame;
         }
-        const u32 rows = u32(cut_rows.size());
-        if (mesh_cut(cmd, s_mesh, mesh_item_b, mesh_cut_table_b, mesh_cut_items_b, mesh_cut_args_b, 0, rows))
-            draw_lists(cmd, mesh_ranges, mesh_cut_items_b, 0, 0, sun, texel, 0, rows, true);
-        else
-            draw_lists(cmd, mesh_ranges, mesh_item_b, 0, 0, sun, texel, 0, rows);
+        const bool cut = pass < kCutSlots && cut_frame[pass] == Device.dwFrame;
+        draw_plan(cmd, plans[pass], cut ? mesh_cut_items_b[pass] : mesh_item_b, mesh_rec_b, mesh_args_b[pass], pass, sun, texel, pass);
+    }
+    // A sun cascade's cut by its planes, or the view's (pass 0, no planes) inside a break another pass made.
+    void cut_cascade(CBackend& cmd, u32 pass, const Fvector4* planes) override
+    {
+        if (pass >= kCutSlots || !cut_rows_n[pass])
+            return;
+        CGpuTimerScope gpu(CGpuTimers::VegCut, !pass);
+        if (mesh_cut(cmd, s_mesh, mesh_item_b, mesh_cut_table_b, mesh_cut_items_b[pass], mesh_args_b[pass], cut_row0[pass],
+                cut_rows_n[pass], planes, false))
+            cut_frame[pass] = Device.dwFrame;
     }
 
     // The shadowed local lights': each light's trees at the shadow maps' level, the lists of the frame's lights so far on
@@ -3176,23 +3459,51 @@ public:
             light_ranges.clear();
             light_words.clear();
             light_sorted = 0;
+            light_plans.clear();
+            light_args.clear();
+            light_recs.clear();
             mesh_light_tris = 0;
+            std::fill(std::begin(mesh_light_seen), std::end(mesh_light_seen), 0u);
+            std::fill(std::begin(mesh_light_level_tris), std::end(mesh_light_level_tris), 0u);
+            std::erase_if(lamp_held, [](const auto& h) { return Device.dwFrame - h.second.frame > kLampHoldFrames; });
         }
         light_from = u32(light_items.size());
         mesh_lights.push_back(key);
+        lamp_hold = nullptr;
     }
     bool light_end() override { return mesh_lights_frame == Device.dwFrame && light_items.size() > light_from; }
     void lights_upload(CBackend& cmd) override
     {
         if (mesh_lights_frame != Device.dwFrame || light_items.size() == light_sorted)
             return;
-        const size_t from = light_ranges.size();
+        const u32 from = u32(light_ranges.size());
         sort_items(light_items, light_sorted, light_ranges, light_words);
+        // (The new lights' plans after the ones before, each over the new runs: a light's lists are sorted in one go.)
+        const u32 planned = u32(light_plans.size());
+        light_plans.resize(mesh_lights.size());
+        for (u32 k = planned; k < light_plans.size(); ++k)
+            plan_pass(light_ranges, from, u32(light_ranges.size()), k, 1, light_plans[k], light_args, light_recs, 0, nullptr);
         light_sorted = u32(light_items.size());
         for (size_t k = from; k < light_ranges.size(); ++k)
-            mesh_light_tris += range_tris(light_ranges[k], false);
-        if (!upload_items(cmd, mesh_light_b, light_words, "trees st9 light items"))
+        {
+            const u32 tris = range_tris(light_ranges[k], false), level = list_level(light_ranges[k].list);
+            mesh_light_tris += tris;
+            mesh_light_seen[level] += light_ranges[k].count;
+            mesh_light_level_tris[level] += tris;
+        }
+        if (!upload_items(cmd, mesh_light_b, light_words, "trees st9 light items") ||
+            !upload_items(cmd, mesh_light_rec_b, light_recs, "trees st9 light draw records") ||
+            !room(mesh_light_args_b, u32(light_args.size() * 4), true, false, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, "trees st9 light draw args"))
+        {
             light_ranges.clear();
+            light_plans.clear();
+            return;
+        }
+        if (!light_args.empty())
+        {
+            const gvk::Box box{0, 0, 0, u32(light_args.size() * 4), 1, 1};
+            HW.get_context(cmd.context_id)->UpdateSubresource(mesh_light_args_b.buf, 0, &box, light_args.data(), 0, 0);
+        }
     }
     void render_light(CBackend& cmd, const void* key, const Fvector& to_light, float texel) override
     {
@@ -3201,7 +3512,8 @@ public:
         for (u32 k = 0; k < mesh_lights.size(); ++k)
             if (mesh_lights[k] == key)
             {
-                draw_lists(cmd, light_ranges, mesh_light_b, k, 1, to_light, texel);
+                if (k < light_plans.size())
+                    draw_plan(cmd, light_plans[k], mesh_light_b, mesh_light_rec_b, mesh_light_args_b, 1, to_light, texel, kPasses);
                 return;
             }
     }
@@ -3237,7 +3549,35 @@ public:
     {
         const Instance& I = instances[i];
         const u32 level = c + 1 >= cols.cascades ? meshes[tmpl_mesh[I.tmpl]].levels - 1 : mesh_caster_level(I, I.bush ? c : 1 + c);
-        mesh_push(1 + c, i, level, pass_word(I, level), 0u);
+        mesh_push(1 + c, i, level, pass_word(I, level), leaf_depth(I, level, cascade_texel(c), depth_held[c], i));
+    }
+
+    // A map's foliage depth-only (kListDepth) where a leaf spans fewer than kDepthTexels of the map's texels (`texel`, m):
+    // there the alpha test resolves nothing the shadow filter keeps, so each leaf's card, shrunk about its middle to the
+    // leaf texture's coverage of it (its area kept: the crown lets the same share of light through), is drawn with no
+    // pixel shader. `held` the plant's last choice in that map: the threshold a tenth either side of it, so a plant at
+    // the edge does not flip each frame. A cascade's holds, and each shadowed lamp's by the light (light_begin's key),
+    // dropped once the light has cast no plant for kLampHoldFrames frames.
+    static constexpr float kDepthTexels = 2.5f;
+    static constexpr u32 kLampHoldFrames = 600;
+    struct LampHold
+    {
+        xr_vector<u8> held;
+        u32 frame{};
+    };
+    xr_vector<u8> depth_held[kCascades];
+    xr_map<const void*, LampHold> lamp_held;
+    xr_vector<u8>* lamp_hold{};
+    u32 leaf_depth(const Instance& I, u32 level, float texel, xr_vector<u8>& last, u32 i) const
+    {
+        if (texel <= 0.f || i >= last.size())
+            return 0u;
+        u8& held = last[i];
+        const Mesh& M = meshes[tmpl_mesh[I.tmpl]];
+        const float leaf = M.leaf_len * I.scale * M.lv[M.pass_level(level)].scale;
+        const bool depth = leaf < kDepthTexels * texel * (held ? 1.1f : 0.9f);
+        held = depth ? 1 : 0;
+        return depth ? kListDepth : 0u;
     }
 
     // The rain's occlusion map: the crown from above, its mesh's last level's foliage (a bare or dead tree shelters
@@ -3251,15 +3591,36 @@ public:
         mesh_push(kRainPass, i, last, pass_word(I, last), 0u);
     }
 
-    // A shadowed local light: one level coarser than a tree's finest, a bush's finest.
-    void light(u32 i) override
+    // A shadowed local light: by the light's map texel at the plant - the level the view would pick for the plant as tall
+    // in the map's texels, its leaves held to kLampLeafTexels there where the view holds them to kStLeafPx pixels -, never
+    // finer than the view would pick for a camera at the light, nor than one level coarser than a tree's finest (a
+    // bush's finest).
+    static constexpr float kLampLeafTexels = 1.5f;
+    void light(u32 i, float px_m, const Fvector& at) override
     {
         const Instance& I = instances[i];
         if (mesh_lights.empty() || mesh_lights_frame != Device.dwFrame)
             return;
-        const u32 level = mesh_caster_level(I, I.bush ? 0 : 1);
+        u32 level = mesh_caster_level(I, I.bush ? 0 : 1);
+        if (ps_r__trees_st_lod < 0)
+        {
+            const float d = std::max(I.bound.P.distance_to(at), 0.5f), h = I.box.vMax.y - I.box.vMin.y;
+            level = std::max({level, height_level(I, h * px_m / d * (kStLeafPx / kLampLeafTexels)), height_level(I, h * latch().px_per_m / d)});
+        }
+        // (A texel at the plant: its distance over the map's pixels a metre at one metre.)
+        const float texel = std::max(I.bound.P.distance_to(at), 0.5f) / std::max(px_m, 1e-3f);
+        // (The light's holds are made with its first plant: most lights cast none.)
+        if (!lamp_hold)
+        {
+            LampHold& hold = lamp_held[mesh_lights.back()];
+            hold.frame = Device.dwFrame;
+            if (hold.held.size() != instances.size())
+                hold.held.assign(instances.size(), 0);
+            lamp_hold = &hold.held;
+        }
+        const u32 depth = leaf_depth(I, level, texel, *lamp_hold, i);
         if (const u32 rec = frame_record(*this, i); rec != ~0u)
-            light_items.push_back({mesh_list(u32(mesh_lights.size() - 1), I, level, 0u), rec, pass_word(I, level)});
+            light_items.push_back({mesh_list(u32(mesh_lights.size() - 1), I, level, depth), rec, pass_word(I, level)});
     }
 };
 
@@ -3321,7 +3682,30 @@ void da_trees_stats()
         "lights %u; the view's cut %s (%u runs)",
         u32(P.meshes.size()), per[0] ? per : "none", ps_r__trees_st_lod, ps_r__trees_st_far, P.mesh_bb, P.mesh_band, P.mesh_pass_n[0],
         P.mesh_pass_n[1], P.mesh_pass_n[2], P.mesh_pass_n[3], P.mesh_pass_n[kRainPass], u32(P.light_items.size()), P.mesh_cascade_tris[0],
-        P.mesh_cascade_tris[1], P.mesh_cascade_tris[2], P.mesh_light_tris, P.cut_rows.empty() ? "off" : "on", u32(P.cut_rows.size()));
+        P.mesh_cascade_tris[1], P.mesh_cascade_tris[2], P.mesh_light_tris, P.cut_rows_n[0] ? "on" : "off", P.cut_rows_n[0]);
+    u32 lamp_items = 0, lamp_depth = 0;
+    for (const auto& r : P.light_ranges)
+        if (!(r.list & P.kListBare))
+        {
+            lamp_items += r.count;
+            lamp_depth += r.list & P.kListDepth ? r.count : 0u;
+        }
+    Msg("* [trees]   draws (indirect calls a frame): view %u, cascades %u / %u / %u, rain %u, lights %u; foliage depth-only "
+        "(a leaf under %.1f texels): cascades %u / %u / %u of %u / %u / %u, lights %u of %u",
+        P.last_calls[0], P.last_calls[1], P.last_calls[2], P.last_calls[3], P.last_calls[kRainPass], P.last_calls[kPasses],
+        P.kDepthTexels, P.depth_items[1], P.depth_items[2], P.depth_items[3], P.map_items[1], P.map_items[2], P.map_items[3], lamp_depth,
+        lamp_items);
+    string512 lamps;
+    lamps[0] = 0;
+    for (u32 l = 0; l < kStLevels; ++l)
+        if (P.mesh_light_seen[l])
+        {
+            string64 one;
+            xr_sprintf(one, "%sL%u %u plants %u triangles", lamps[0] ? ", " : "", l, P.mesh_light_seen[l], P.mesh_light_level_tris[l]);
+            xr_strcat(lamps, one);
+        }
+    Msg("* [trees]   the lights' maps: %s; the cascades' cut by their side planes %s", lamps[0] ? lamps : "none",
+        Device.dwFrame - P.cut_frame[1] <= 1 || Device.dwFrame - P.cut_frame[2] <= 1 || Device.dwFrame - P.cut_frame[3] <= 1 ? "on" : "off");
     Msg("* [trees]   %u shadowed local lights cast the plants this frame (%u offered, %u within %.0f m), %u sun cascades asked before "
         "their frame was built",
         lights_cast(), lights_offered(), lights_near(), kLightReach, stale_passes());
@@ -3581,7 +3965,7 @@ bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u
     const Plants::IndexRun ir = leaf ? M.leaf_run(0, 0, true) : Plants::IndexRun{lv.ifirst, lv.icount};
     if (!ir.count)
         return false;
-    cmd.SRVSManager.SetVSResource(7, P.mesh_v_b.srv);
+    cmd.SRVSManager.SetVSResource(7, leaf ? P.mesh_lv_b.srv : P.mesh_v_b.srv);
     cmd.SRVSManager.SetVSResource(8, P.mesh_leaf_b.srv);
     M.constants(cmd, level, kind, row);
     cmd.set_Geometry(P.mesh_geom);

@@ -202,6 +202,9 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 	{
 		float3 env_s;
 		float spec_w, spec_e;
+#ifdef GRIZZLY_VULKAN
+		da_env_lazy = true;	// the specular cube read below, where it is weighed in
+#endif
 		hmodel_parts( hdiffuse, env_s, spec_w, spec_e, mtl, N.w, D.w, P.xyz, N.xyz );
 		// The sky the point sees: the baked hemisphere, or the share of the traced light that came from the sky.
 		float sky_seen = N.w;
@@ -240,7 +243,14 @@ _out main ( _input I, uint iSample : SV_SAMPLEINDEX )
 			mirror = s_rt_gloss.Load( int3( I.pos2d.xy, 0 ) );
 		else [branch] if ( da_ssr.x > 0.5f )
 			mirror = s_ssr.Load( int3( I.pos2d.xy, 0 ) );
+#ifdef GRIZZLY_VULKAN
+		const float env_w = ( 1.0f - mirror.a ) * spec_w;
+		[branch] if ( da_env_lazy && env_w != 0.0f )
+			env_s = da_env_s();
+		hspecular = env_s * env_w + mirror.rgb * spec_e;
+#else
 		hspecular = env_s * ( ( 1.0f - mirror.a ) * spec_w ) + mirror.rgb * spec_e;
+#endif
 #ifdef GRIZZLY_VULKAN
 		// A metal reflects its surroundings in its base colour's hue: the environment BRDF per channel of f0 (da_pbr.h).
 		[branch] if ( da_px_hued && da_spec_ggx_on( mtl ) )

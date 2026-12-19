@@ -60,9 +60,15 @@ void	bloom_sway	(inout float3 q, inout float3 n, inout float3 t, shrub_vtx V, fl
 // The flower shapes that stand along an axis (da_shrubs.cpp bloom_shape: a raceme, a panicle, a conifer's male cones).
 bool	tall_form	(float shape)	{ return (shape > 3.5f && shape < 5.5f) || (shape > 6.5f && shape < 7.5f); }
 
-v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
+#ifndef SHRUB_BLOOM_DRAW
+#define SHRUB_BLOOM_DRAW
+#define SHRUB_BLOOM_SETUP
+#endif
+
+v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLOOM_DRAW)
 {
 	v2p_shrub_bloom O = (v2p_shrub_bloom)0;
+	SHRUB_BLOOM_SETUP
 	const shrub_vtx V = bloom_vertex(vid, iid);
 	const uint sp = V.I.species;
 	const float4 K1 = shrub_seas(sp, 1), K2 = shrub_seas(sp, 2);

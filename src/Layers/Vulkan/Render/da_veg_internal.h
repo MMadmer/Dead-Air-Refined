@@ -46,6 +46,9 @@ inline V3 normalize(V3 a, V3 fallback = {0.f, 1.f, 0.f})
 
 // ---- The layout of the shaders' buffers (r3\da_shrub_common.h, r3\da_tree_mesh_bend.h mirror every number here) ------
 constexpr u32 kInstRec = 112, kAxisRec = 32;
+// The bounding sphere's margin for the sway: the wind bends a crown about its trunk by a part of its size (r3\da_tree_mesh_cut.cs
+// CUT_SWAY).
+constexpr float kSwayMargin = 1.1f;
 // The species rows of the one tables buffer: the shrubs' first, the trees' after them (a record's species is 8 bits).
 constexpr u32 kShrubSpecies = 48, kTreeSpecies = 80, kSpecies = kShrubSpecies + kTreeSpecies;
 constexpr u32 kProfF4 = 20, kSeasF4 = 16;
@@ -302,6 +305,10 @@ struct Latch
     // and a frame back.
     Fvector4 tree_wave{}, tree_wind{}, tree_wave_prev{}, tree_wind_prev{};
     float far_plane{};
+    // The wind motors' rows as the shaders get them (r3\da_wind_motors.h), now [0] and a frame back [1]: positions,
+    // parameters (two matrices of four rows each) and the live rows.
+    Fmatrix wm_pos[2][2]{}, wm_par[2][2]{};
+    u32 wm_n[2]{};
 };
 
 // The runs the frame's walk is cut into for the workers (da_veg.cpp build_frame).
@@ -331,6 +338,7 @@ public:
     xr_vector<u32> frame_slot;
     xr_vector<u8> frame_want;
     u32 cascades{}; // the sun cascades the plants cast into this frame
+    u32 cascades_drawn{}; // of them, the ones whose maps are drawn this frame (a bit a cascade; a kept map takes nothing)
     xr_vector<std::pair<float, u32>> view_order;  // the frame's instances in view, by distance
     xr_vector<std::pair<u32, u32>> cascade_order; // the frame's instances in a cascade's reach (cascade, instance)
     // r__gpu_log: the CPU time of the frame's choice since the last line.
@@ -367,6 +375,9 @@ public:
     // (sun: the side the pass lights from, texel: its texel in metres).
     virtual bool casts(u32 pass) const = 0;
     virtual void render(CBackend& cmd, u32 pass, const Fvector& sun, float texel) = 0;
+    // A sun cascade's (pass 1..) cut by its side planes (world, outward) before its map is set, or the view's (pass 0,
+    // no planes) inside a break of the G-buffer another pass made: its draws then take the survivors.
+    virtual void cut_cascade(CBackend& cmd, u32 pass, const Fvector4* planes) = 0;
     // The shadowed local lights (da_veg_lights_prepare): a light's choice begins (light() adds to it) and ends (true: it
     // draws some), the frame's lists go to the GPU, a light's draws.
     virtual void light_begin(const void* key) = 0;
@@ -391,7 +402,8 @@ public:
     virtual void view(u32 i, float d) = 0;
     virtual void cascade(u32 c, u32 i) = 0;
     virtual void rain(u32 i) = 0;
-    virtual void light(u32 i) = 0;
+    // (A light's: px_m its map's texels a metre wide at a metre from the light, at the lamp's position.)
+    virtual void light(u32 i, float px_m, const Fvector& at) = 0;
     // A tree's words of its record (words 20..23: its trunk's sway).
     virtual void record_tail(u32 i, u32* words) const = 0;
 };
@@ -411,6 +423,7 @@ bool leafy(u32 species);
 bool blooming(u32 species);
 // A cascade's box (render_phase_sun.cpp), the rain map's reach.
 float cascade_size(u32 c);
+float cascade_texel(u32 c);
 float rain_reach();
 // The culling grid over the instances.
 void build_grid(Population& P);
@@ -431,18 +444,20 @@ void mesh_end(CBackend& cmd);
 // without its flutter) and the view's cut (r3\da_tree_mesh_cut.cs, none without it); false: a draw's is missing.
 struct MeshShaders
 {
-    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, bloom, cut;
+    // leaf_depth, leaf_far_depth: a map's foliage depth-only (no pixel shader), each card shrunk to its coverage.
+    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, leaf_depth, leaf_far_depth, bloom, cut;
 };
 bool create_mesh_shaders(MeshShaders& s);
 // The view's cut of the SpeedTree models runs (r__trees_cut, its shader there).
 bool mesh_cut_ready(const MeshShaders& s);
-// The view's cut of rows [row0, row0 + rows) of its table (da_trees.cpp cut_upload; r3\da_tree_mesh_cut.cs), one
-// dispatch: each plant of a row's run out of the view or behind the vegetation stage's depth pyramid
-// (r__trees_occlusion, da_hzb_build_stage) leaves it, the survivors packed at the run's first item in `out` and the
-// row's draws' arguments (wood, foliage) in `args`; the scene's targets set back after. False: it did not run (the
-// caller draws every item).
+// A pass's cut of rows [row0, row0 + rows) of its table (da_trees.cpp plans_upload; r3\da_tree_mesh_cut.cs), one
+// dispatch: each plant of a row's run outside `planes` (world, outward; the view's frustum when null) or, in the view,
+// behind the vegetation stage's depth pyramid (r__trees_occlusion, da_hzb_build_stage) leaves it, the survivors packed
+// at the run's first item in `out` and the row's draws' arguments (wood, foliage) in `args`; the view's scene targets
+// set back after (a shadow map's are set after the cut by its caller). False: it did not run (the caller draws every
+// item).
 bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const GpuBuffer& table, const GpuBuffer& out, const GpuBuffer& args,
-    u32 row0, u32 rows);
+    u32 row0, u32 rows, const Fvector4* planes = nullptr, bool restore = true);
 // The season tables of the frame (the billboards' bake).
 Fvector4* tables();
 

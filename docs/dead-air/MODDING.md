@@ -2237,7 +2237,10 @@ number of cells the flame can take hold on and how far the fuel bed reaches abov
 origin, which is what `fluid_radius` and `fluid_bed` should be sized against.
 
 The cloud deck is a world object: one coverage field, rendered once per frame into a 16 km
-map around the camera, is what the sky shows, what the sun passes shade the ground with and
+map around the camera (the Vulkan renderer draws half its rows a frame and the other half the
+next, and the whole map when its centre moves a texel, after a frame without the pass and into
+a new target: `r4_rendertarget_phase_cloud_map.cpp`), is what the sky shows, what the sun passes shade the ground
+with and
 what the sun shafts read. Coverage comes from the weather's `clouds_color` alpha - mapped,
 because that alpha was the opacity of the old cloud texture and not a sky fraction: a "clear"
 cycle gets scattered fair-weather cumulus; the weather's `rain_density` closes it (a storm's
@@ -2762,7 +2765,10 @@ A 32 m window centred on the camera, on every preset - the preset buys texels in
 not the window itself: 256 on Minimum and Low (12.5 cm texels), 512 on Default and High (6 cm),
 1024 on Ultra (3 cm) - stepped by `phase_water_ripple` at a fixed 1/30 s with an accumulator.
 The state is one RG32F texture, `$user$water_ripple0`: R the height in metres, G its vertical
-velocity.
+velocity. The Vulkan renderer takes no step while the field is flat (`g_ripple_flat`: nothing was
+fed into it since its clear) and nothing feeds it (`da_ripple_fed`: an impact, a wader, rain into
+it); a field no source fed for `ripple_settle` (180 s) has run out through the window's rim and is
+cleared.
 
 The solver is spectral - Tessendorf's eWave. `da_water_ripple.ps` does what has to happen in
 real space (the window shift, the losses at the rim and on dry ground, the sources) and packs

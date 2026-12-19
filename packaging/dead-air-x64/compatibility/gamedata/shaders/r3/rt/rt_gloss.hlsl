@@ -87,6 +87,53 @@ float gl_canopy( float3 origin, float3 dir, float tmax )
 	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? 0.3f : 1.0f;
 }
 
+#ifdef GRIZZLY_VULKAN
+#define GL_FOOTPRINT 1
+// The ray's alpha test by its footprint. Up to `reach` (where the footprint is a leaf wide) every candidate's texel is
+// tested, as before. Past it the closest card is found as if opaque and its texel tested at the footprint's level; one
+// that is open there gives way to the next card behind it, up to four times, then the card is taken: the same hit as
+// the full test whenever four cards in a row are not all open, without testing the candidates behind the closest.
+RfHit gl_trace( RayDesc ray, float cone0, uint mask, float reach )
+{
+	const float tmax = ray.TMax;
+	RfHit h = (RfHit)0;
+	h.t = -1.0f;
+	ray.TMax = min( reach, tmax );
+	[branch] if ( ray.TMax > ray.TMin )
+		h = rf_trace_masked( ray, cone0, mask );
+	[branch] if ( h.t >= 0.0f || reach >= tmax )
+		return h;
+	ray.TMin = max( reach, ray.TMin );
+	ray.TMax = tmax;
+	[loop] for ( uint i = 0u; i < 5u; ++i )
+	{
+		RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
+		q.TraceRayInline( rt_scene, RAY_FLAG_NONE, mask, ray );
+		q.Proceed();
+		[branch] if ( q.CommittedStatus() != COMMITTED_TRIANGLE_HIT )
+			return h;
+		const float t = q.CommittedRayT();
+		[branch] if ( i == 4u || rt_alpha_solid( q.CommittedInstanceID(), q.CommittedInstanceIndex(), q.CommittedGeometryIndex(),
+			q.CommittedPrimitiveIndex(), q.CommittedTriangleBarycentrics(), q.CommittedObjectToWorld3x4(), cone0 + refl.y * t, view ) )
+		{
+			h.t = t;
+			h.instance_id = q.CommittedInstanceID();
+			h.geometry_index = q.CommittedGeometryIndex();
+			h.primitive = q.CommittedPrimitiveIndex();
+			h.instance_index = q.CommittedInstanceIndex();
+			h.bary = q.CommittedTriangleBarycentrics();
+			h.o2w = q.CommittedObjectToWorld3x4();
+			return h;
+		}
+		ray.TMin = t + max( 0.002f, 0.0005f * t );
+		// (A cut hit at the ray's very end leaves no range to go on with.)
+		[branch] if ( ray.TMin >= ray.TMax )
+			return h;
+	}
+	return h;
+}
+#endif
+
 [numthreads( 8, 8, 1 )]
 void main( uint3 id : SV_DispatchThreadID )
 {
@@ -130,7 +177,13 @@ void main( uint3 id : SV_DispatchThreadID )
 	ray.TMax = refl.x;
 	// The hands sit inside the player's own shadow model: their rays pass it.
 	const uint mask = hud ? ( refl_mask.x & ~RT_MASK_ACTOR ) : refl_mask.x;
+#ifdef GL_FOOTPRINT
+	// Where the ray's footprint (this pixel's quarter-rate share and the roughness's cone) grows a leaf (0.08 m) wide.
+	const float reach = max( 0.08f - cone0, 0.0f ) / max( 2.0f * refl.y + 2.0f * gloss.z * rough * rough, 1e-6f );
+	RfHit h = gl_trace( ray, cone0, mask, reach );
+#else
 	RfHit h = rf_trace_masked( ray, cone0, mask );
+#endif
 	// The raster's surface lower than the traced mesh: the ray left it through its back (rt_reflections.hlsl).
 	float skipped = 0.0f;
 	[branch] if ( !hud && h.t >= 0.0f && h.t < 0.5f + 0.05f * z && rf_from_behind( h, dir ) )
@@ -138,7 +191,11 @@ void main( uint3 id : SV_DispatchThreadID )
 		skipped = h.t + 0.02f;
 		ray.Origin = origin + dir * skipped;
 		ray.TMax = max( refl.x - skipped, 0.02f );
+#ifdef GL_FOOTPRINT
+		h = gl_trace( ray, cone0 + refl.y * skipped, mask, reach - skipped );
+#else
 		h = rf_trace_masked( ray, cone0 + refl.y * skipped, mask );
+#endif
 	}
 	const bool traced = h.t >= 0.0f;
 	const float t = traced ? skipped + h.t : refl.x;

@@ -9,17 +9,25 @@ cbuffer rt_skin_constants : register( b0 )
 };
 
 #ifdef GRIZZLY_SPIRV
-// Vulkan: the source, the palette and the output by device address (DaRtDispatch tables 0-1 and
-// raw_output, the push constants of rt_common.hlsli).
+// Vulkan: every character part of the frame in one dispatch (da_rt_scene.cpp). DaRtDispatch table 0
+// holds the parts, table 1 the part of each group of 64 threads; a part names its source, palette
+// and output by device address. `skin.x` is the frame's groups: a row of the dispatch holds kSkinRow of them.
+static const uint	kSkinRow = 65535u;
 struct RtSkinAddresses
 {
 	uint64_t	table[ 4 ];
 	uint64_t	raw_output;
 };
 [[vk::push_constant]] RtSkinAddresses	skin_addresses;
-#define SKIN_SOURCE( type, offset )		vk::RawBufferLoad<type>( skin_addresses.table[ 0 ] + ( offset ) )
-#define SKIN_PALETTE( offset )			vk::RawBufferLoad<uint4>( skin_addresses.table[ 1 ] + ( offset ), 16 )
-#define SKIN_STORE( type, offset, value )	vk::RawBufferStore<type>( skin_addresses.raw_output + ( offset ), value )
+static const uint	kSkinPartBytes = 40u;	// source, palette, output, vertices, bones, first group, padding
+static uint64_t		skin_part_source;
+static uint64_t		skin_part_palette;
+static uint64_t		skin_part_out;
+static uint			skin_part_bones;
+#define SKIN_BONES						skin_part_bones
+#define SKIN_SOURCE( type, offset )		vk::RawBufferLoad<type>( skin_part_source + ( offset ) )
+#define SKIN_PALETTE( offset )			vk::RawBufferLoad<uint4>( skin_part_palette + ( offset ), 16 )
+#define SKIN_STORE( type, offset, value )	vk::RawBufferStore<type>( skin_part_out + ( offset ), value )
 #else
 // 64 bytes a vertex: position, normal, texcoord, bones 0-1, bones 2-3 (16 bits each), four weights.
 ByteAddressBuffer	skin_source		: register( t0, space3 );
@@ -29,11 +37,12 @@ RWByteAddressBuffer	skin_out		: register( u0, space3 );
 #define SKIN_SOURCE( type, offset )		skin_source.Load<type>( offset )
 #define SKIN_PALETTE( offset )			skin_palette.Load4( offset )
 #define SKIN_STORE( type, offset, value )	skin_out.Store<type>( offset, value )
+#define SKIN_BONES						skin.y
 #endif
 
 float3x4 skin_bone( uint bone )
 {
-	const uint o = min( bone, skin.y - 1u ) * 48u;
+	const uint o = min( bone, SKIN_BONES - 1u ) * 48u;
 	return float3x4( asfloat( SKIN_PALETTE( o ) ), asfloat( SKIN_PALETTE( o + 16u ) ), asfloat( SKIN_PALETTE( o + 32u ) ) );
 }
 
@@ -47,12 +56,9 @@ uint skin_oct16( float3 n )
 	return ( uint( q.x ) & 0xFFFFu ) | ( uint( q.y ) << 16 );
 }
 
-[numthreads( 64, 1, 1 )]
-void main( uint3 id : SV_DispatchThreadID )
+void skin_vertex( uint v )
 {
-	if ( id.x >= skin.x )
-		return;
-	const uint src = id.x * 64u;
+	const uint src = v * 64u;
 	const float3 p = asfloat( SKIN_SOURCE( uint3, src ) );
 	const float3 n = asfloat( SKIN_SOURCE( uint3, src + 12u ) );
 	const float2 tc = asfloat( SKIN_SOURCE( uint2, src + 24u ) );
@@ -71,8 +77,33 @@ void main( uint3 id : SV_DispatchThreadID )
 		}
 	}
 
-	const uint dst = id.x * 24u;
+	const uint dst = v * 24u;
 	SKIN_STORE( uint3, dst, asuint( sp ) );
 	SKIN_STORE( uint, dst + 12u, skin_oct16( normalize( sn ) ) );
 	SKIN_STORE( uint2, dst + 16u, asuint( tc ) );
+}
+
+[numthreads( 64, 1, 1 )]
+void main( uint3 id : SV_DispatchThreadID )
+{
+#ifdef GRIZZLY_SPIRV
+	const uint group = id.y * kSkinRow + ( id.x >> 6 );
+	if ( group >= skin.x )
+		return;
+	const uint part = vk::RawBufferLoad<uint>( skin_addresses.table[ 1 ] + group * 4u );
+	const uint64_t record = skin_addresses.table[ 0 ] + part * kSkinPartBytes;
+	const uint4 counts = vk::RawBufferLoad<uint4>( record + 24u, 8 );	// vertices, bones, first group
+	const uint v = ( group - counts.z ) * 64u + ( id.x & 63u );
+	if ( v >= counts.x )
+		return;
+	skin_part_source = vk::RawBufferLoad<uint64_t>( record, 8 );
+	skin_part_palette = vk::RawBufferLoad<uint64_t>( record + 8u, 8 );
+	skin_part_out = vk::RawBufferLoad<uint64_t>( record + 16u, 8 );
+	skin_part_bones = counts.y;
+	skin_vertex( v );
+#else
+	if ( id.x >= skin.x )
+		return;
+	skin_vertex( id.x );
+#endif
 }

@@ -580,6 +580,11 @@ constexpr u32 kMaxGroups = 49152;
 constexpr u32 kGroupBytes = 32;
 // The counters after the bins' written and drawn records: the groups this frame's depth hid.
 constexpr u32 kCountHidden = 32;
+// Then the lanes the select kernel listed for the evaluate kernel (da_grass_select.cs).
+constexpr u32 kCountList = 33;
+constexpr u32 kCountWords = 34;
+// The evaluate kernel's list: a lane of every group at the most.
+constexpr u32 kMaxList = kMaxGroups * 64;
 // Deformer stamps the push field takes per frame, 32 bytes each.
 constexpr u32 kMaxStamps = 4096;
 constexpr u32 kStampBytes = 32;
@@ -591,6 +596,12 @@ constexpr float kTuftTexel = 0.0625f;
 constexpr u32 kPushSize = 512;
 constexpr float kPushTexel = 0.125f;
 constexpr float kPushTau = 2.5f;
+// The vertex shader's bob (da_grass_shape.h grass_curve_frame): the tip's amplitude per unit of wind and of blade height
+// (a grass's; a forb's is less) and its rate (rad/s).
+constexpr float kBobAmp = 0.05f, kBobRate = 3.2f;
+// Seconds without a stamp after which the push field is at rest (under a thousandth of the strongest push): it is
+// neither resolved nor read until the next stamp.
+constexpr float kPushRest = 17.5f;
 // How fast a stamp pulls the push field toward its own push (s): a boot presses its grass within a tenth of a second.
 constexpr float kPushAttack = 0.06f;
 // The near sun cascade's box (render_phase_sun.cpp, m_sun_cascades[0].size).
@@ -805,14 +816,21 @@ struct State
     float level_hmax{};
     float max_area_width{};
     // Shaders.
-    ref_shader s_gen, s_args, s_ground, s_stamp, s_resolve, s_tufts, s_blade, s_blade_cut, s_head, s_shadow, s_head_shadow;
+    ref_shader s_args, s_ground, s_stamp, s_resolve, s_tufts, s_blade, s_blade_cut, s_head, s_shadow, s_head_shadow;
+    ref_shader s_select, s_eval, s_split_args;
     // Buffers and textures.
     GpuBuffer slots_b, tables_b, groups_b, stamps_b, cells_b, refs_b, verts_b, tris_b, blades_b, heads_b, counts_b, args_b;
+    // The lanes the select kernel listed and the evaluate kernel's dispatch.
+    GpuBuffer list_b, split_args_b;
     gvk::ShaderResourceView* cdb_verts{};
     gvk::ShaderResourceView* cdb_tris{};
     // The counts' readback ring: written in order at staging_next, a slot pending until it is read.
     gvk::Buffer* staging[kReadbacks]{};
     bool staging_pending[kReadbacks]{};
+    // The sun cascades each copy's frame generated records for (bit 0 the near one, bit 1 the middle one).
+    u32 staging_cascades[kReadbacks]{};
+    // This frame's (da_sun_cascade_renders: a cascade whose kept map is sampled takes no record).
+    u32 cascades{3u};
     u32 staging_next{};
     u32 rebalance_frame{};
     GpuTexture ground, push[2], stamp, tufts;
@@ -838,6 +856,9 @@ struct State
     int px[2]{}, pz[2]{};
     u32 pcur{};
     bool pvalid{};
+    // Seconds since the last stamp, and which of the two fields holds nothing (at rest: not read).
+    float pquiet{};
+    bool pzero[2]{true, true};
     // Records of the bins.
     u32 records{}, heads{};
     u32 base[kBins]{}, cap[kBins]{};
@@ -979,7 +1000,8 @@ bool draw_ready(const ref_shader& s)
 
 // Every shader of the blades ships with the content: an install with older shaders has none of them,
 // and compiling a missing file is fatal.
-constexpr pcstr kShaderFiles[] = {"da_grass_gen.cs", "da_grass_args.cs", "da_grass_ground.cs", "da_grass_tufts.cs",
+constexpr pcstr kShaderFiles[] = {"da_grass_gen.cs", "da_grass_select.cs", "da_grass_eval.cs", "da_grass_split_args.cs",
+    "da_grass_args.cs", "da_grass_ground.cs", "da_grass_tufts.cs",
     "da_grass_push_stamp.cs", "da_grass_push_resolve.cs", "da_grass_blade.vs", "da_grass_head.vs", "da_grass_shadow.vs",
     "da_grass_head_shadow.vs", "da_grass_blade.ps", "da_grass_blade_cut.ps", "da_grass_head.ps"};
 
@@ -993,14 +1015,17 @@ bool shaders_present()
 
 bool create_shaders()
 {
-    static CBlender_da_grass_compute b_gen("da_grass_gen", true), b_args("da_grass_args", false),
+    static CBlender_da_grass_compute b_args("da_grass_args", false),
         b_ground("da_grass_ground", false), b_tufts("da_grass_tufts", false), b_stamp("da_grass_push_stamp", false),
-        b_resolve("da_grass_push_resolve", false);
+        b_resolve("da_grass_push_resolve", false), b_select("da_grass_select", true), b_eval("da_grass_eval", true),
+        b_split_args("da_grass_split_args", false);
     static CBlender_da_grass_draw b_blade("da_grass_blade", "da_grass_blade", false),
         b_blade_cut("da_grass_blade", "da_grass_blade_cut", false), b_head("da_grass_head", "da_grass_head", false),
         b_shadow("da_grass_shadow", "null", true), b_head_shadow("da_grass_head_shadow", "null", true);
-    g.s_gen.create(&b_gen, "r2" DELIMITER "da_grass_gen");
     g.s_args.create(&b_args, "r2" DELIMITER "da_grass_args");
+    g.s_select.create(&b_select, "r2" DELIMITER "da_grass_select");
+    g.s_eval.create(&b_eval, "r2" DELIMITER "da_grass_eval");
+    g.s_split_args.create(&b_split_args, "r2" DELIMITER "da_grass_split_args");
     g.s_ground.create(&b_ground, "r2" DELIMITER "da_grass_ground");
     g.s_tufts.create(&b_tufts, "r2" DELIMITER "da_grass_tufts");
     g.s_stamp.create(&b_stamp, "r2" DELIMITER "da_grass_push_stamp");
@@ -1010,7 +1035,8 @@ bool create_shaders()
     g.s_head.create(&b_head, "r2" DELIMITER "da_grass_head");
     g.s_shadow.create(&b_shadow, "r2" DELIMITER "da_grass_shadow");
     g.s_head_shadow.create(&b_head_shadow, "r2" DELIMITER "da_grass_head_shadow");
-    return compute_ready(g.s_gen) && compute_ready(g.s_args) && compute_ready(g.s_ground) && compute_ready(g.s_tufts) &&
+    return compute_ready(g.s_select) && compute_ready(g.s_eval) && compute_ready(g.s_split_args) &&
+        compute_ready(g.s_args) && compute_ready(g.s_ground) && compute_ready(g.s_tufts) &&
         compute_ready(g.s_stamp) && compute_ready(g.s_resolve) && draw_ready(g.s_blade) && draw_ready(g.s_blade_cut) &&
         draw_ready(g.s_head) && draw_ready(g.s_shadow) && draw_ready(g.s_head_shadow);
 }
@@ -1106,7 +1132,9 @@ bool create_bins()
 
 void release_all()
 {
-    g.s_gen.destroy();
+    g.s_select.destroy();
+    g.s_eval.destroy();
+    g.s_split_args.destroy();
     g.s_args.destroy();
     g.s_ground.destroy();
     g.s_tufts.destroy();
@@ -1118,7 +1146,7 @@ void release_all()
     g.s_shadow.destroy();
     g.s_head_shadow.destroy();
     for (GpuBuffer* b : {&g.slots_b, &g.tables_b, &g.groups_b, &g.stamps_b, &g.cells_b, &g.refs_b, &g.verts_b, &g.tris_b,
-             &g.blades_b, &g.heads_b, &g.counts_b, &g.args_b})
+             &g.blades_b, &g.heads_b, &g.counts_b, &g.args_b, &g.list_b, &g.split_args_b})
         b->release();
     for (gvk::Buffer*& s : g.staging)
         _RELEASE(s);
@@ -1400,7 +1428,7 @@ void fill_profile(u32 p, Fvector4* r, float height)
     // Head opening (degrees, the head vertex shader converts), bob of the vertex shader (amplitude per unit of
     // wind, rad/s): a light flutter on top of the lean (the old 0.12 at 4.5 rad/s read as the whole meadow
     // rocking); a forb's stem is stiffer still.
-    r[12].set(P.head_open[0], P.head_open[1], graminoid ? 0.05f : 0.03f, 3.2f);
+    r[12].set(P.head_open[0], P.head_open[1], graminoid ? kBobAmp : 0.03f, kBobRate);
     // Wind gain on the stock tuft bend, bend gain, push gain, downhill lean. The stock wave was tuned for
     // short wide tufts; tall thin blades carry it at two thirds.
     r[13].set(0.65f, 0.35f, 1.f, 0.25f);
@@ -1693,8 +1721,10 @@ float box_distance_2d(const Fvector& c, float x0, float z0, float x1, float z1)
     return std::sqrt(dx * dx + dz * dz);
 }
 
-// The shadow of a box (grass on it, the sun's direction) can fall into the view.
-bool casts_into_view(const Latch& L, Fbox box)
+// The shadow of a box (grass on it, the sun's direction) can fall into the view - with `turn`, radians, into the view
+// turned that far every way: a plane through the eye moves a point no farther than its distance from the eye times
+// the turn.
+bool casts_into_view(const Latch& L, Fbox box, float turn = 0.f)
 {
     Fvector ld;
     ld.invert(L.sun);
@@ -1705,6 +1735,13 @@ bool casts_into_view(const Latch& L, Fbox box)
     shifted.vMin.add(offset);
     shifted.vMax.add(offset);
     box.merge(shifted);
+    if (turn > 0.f)
+    {
+        Fvector far_corner;
+        far_corner.set(std::max(_abs(box.vMin.x - L.cam.x), _abs(box.vMax.x - L.cam.x)), std::max(_abs(box.vMin.y - L.cam.y), _abs(box.vMax.y - L.cam.y)),
+            std::max(_abs(box.vMin.z - L.cam.z), _abs(box.vMax.z - L.cam.z)));
+        box.grow(turn * far_corner.magnitude());
+    }
     u32 mask = L.view.getMask();
     return L.view.testAABB(box.data(), mask) != fcvNone;
 }
@@ -1782,6 +1819,7 @@ void build_tiles()
     }
     const float s0 = L.s0;
     const float near_reach = L.shadow_near ? kNearReach : 0.f;
+    const float mid_turn = da_sun_maps_kept() ? da_sun_cache_turn : 0.f;
     const float reach = std::max({L.R, near_reach, L.shadow_mid ? L.mid_reach : 0.f});
     const u32 k_max = std::min(ring_level(L, reach) / 2u, 6u);
     const float hmax = g.level_hmax * L.height;
@@ -1890,8 +1928,10 @@ void build_tiles()
         const bool view = dn < L.R && L.view.testAABB(box.data(), mask) != fcvNone;
         const bool want_near = near_reach > 0.f && dn < near_reach;
         const bool want_mid = L.shadow_mid && dn < L.mid_reach;
-        const bool cast = !view && (want_near || want_mid) && casts_into_view(L, box);
-        const bool sh_near = want_near && (view || cast), sh_mid = want_mid && (view || cast);
+        // (The middle cascade's kept map is sampled by later views: its casters are the turned view's, mid_turn.)
+        const bool cast = !view && (want_near || (want_mid && mid_turn <= 0.f)) && casts_into_view(L, box);
+        const bool cast_mid = !view && want_mid && (mid_turn > 0.f ? casts_into_view(L, box, mid_turn) : cast);
+        const bool sh_near = want_near && (view || cast), sh_mid = want_mid && (view || cast_mid);
         if (!view && !sh_near && !sh_mid)
             continue;
         u32 level = view ? ring + (sh_near || sh_mid ? j : jv) : (sh_near ? level_near : level_mid) + j;
@@ -1903,8 +1943,9 @@ void build_tiles()
         if (view)
         {
             // Hidden from the eye it keeps the shadow it casts into the view, as a shadow-only tile would.
-            const bool cast_alt = (want_near || want_mid) && casts_into_view(L, box);
-            const bool near_alt = want_near && cast_alt, mid_alt = want_mid && cast_alt;
+            const bool cast_alt = (want_near || (want_mid && mid_turn <= 0.f)) && casts_into_view(L, box);
+            const bool near_alt = want_near && cast_alt;
+            const bool mid_alt = want_mid && (mid_turn > 0.f ? casts_into_view(L, box, mid_turn) : cast_alt);
             tile.flags_alt = (near_alt ? 2u : 0u) | (mid_alt ? 4u : 0u);
             // Never finer than the view's own level: far off the view's rings are coarser than a shadow's keep.
             tile.level_alt = std::max(level, std::min({(near_alt ? level_near : level_mid) + j, 2 * k + 9, kLmax - 1}));
@@ -1980,8 +2021,9 @@ void expand_tiles()
 // ---- Compute and draw helpers --------------------------------------------------------------------------
 using SrvBinding = std::pair<u32, gvk::ShaderResourceView*>;
 
+// (indirect: the group counts are the GPU's, in that buffer.)
 void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::initializer_list<SrvBinding> srvs,
-    std::initializer_list<gvk::UnorderedAccessView*> uavs, const std::function<void()>& constants)
+    std::initializer_list<gvk::UnorderedAccessView*> uavs, const std::function<void()>& constants, gvk::Buffer* indirect = nullptr)
 {
     SPass& P = *shader->E[0]->passes[0];
     cmd.set_States(P.state);
@@ -1999,7 +2041,10 @@ void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::init
     for (gvk::UnorderedAccessView* uav : uavs)
         bound[count++] = uav;
     ctx->CSSetUnorderedAccessViews(0, count, bound, initial);
-    cmd.Compute(gx, gy, 1);
+    if (indirect)
+        cmd.ComputeIndirect(indirect, 0);
+    else
+        cmd.Compute(gx, gy, 1);
     gvk::UnorderedAccessView* none[8]{};
     ctx->CSSetUnorderedAccessViews(0, count, none, initial);
     for (const auto& [slot, srv] : srvs)
@@ -2013,6 +2058,9 @@ void set_bins(CBackend& cmd, pcstr name, const u32 (&values)[kBins])
     for (u32 i = 0; i < 4; ++i)
         cmd.set_ca(name, i, float(values[i * 4]), float(values[i * 4 + 1]), float(values[i * 4 + 2]), float(values[i * 4 + 3]));
 }
+
+// The reed beds' rise (defined with them below).
+extern float s_reed_emerge_max;
 
 // The vertex shaders' constants and resources, then the bins [first, last] near to far.
 void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, float texel)
@@ -2031,12 +2079,21 @@ void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, flo
     cmd.SRVSManager.SetVSResource(1, g.tables_b.srv);
     cmd.SRVSManager.SetVSResource(2, g.counts_b.srv);
     cmd.SRVSManager.SetVSResource(3, g.heads_b.srv);
+    // Past d2 a blade's previous shape differs from this one by the bob alone (da_grass_gen.cs takes this frame's forces
+    // for both past halfway to d2), whose tip moves at most kBobAmp x kBobRate x its height a second (the wind saturates
+    // at 1). From the distance where that is under a quarter of the output's pixel in this frame's time, the far bins
+    // draw this shape at the previous view for the previous position.
+    const float px_at_1m = 2.f * std::tan(deg2rad(Device.fFOV) * 0.5f) / float(std::max(Device.dwHeight, 1u));
+    const float tallest = g.level_hmax * L.height + s_reed_emerge_max;
+    const float still_from = kBobAmp * kBobRate * tallest * std::max(Device.fTimeDelta, 0.f) / (0.25f * px_at_1m);
     for (u32 b = first; b <= last; ++b)
     {
         if (!L.cap[b] || kBinClass[b] == vcNone)
             continue;
         const VertexClass& vc = g_vclass[kBinClass[b]];
         cmd.set_c("da_grass_draw", float(L.base[b]), float(b), float(vc.verts), float(kBinLod[b]));
+        const bool still = kBinLod[b] == 2 && b < kViewBins && L.bin_far[b - 1] >= still_from;
+        cmd.set_c("da_grass_vshade", L.caster_reach, L.sun_share, still ? 1.f : 0.f, 0.f);
         cmd.RenderIndirect(g.args_b.buf, b * 20, 1);
     }
     for (u32 slot = 0; slot < 4; ++slot)
@@ -2162,7 +2219,8 @@ void update_tufts(CBackend& cmd)
 Fvector4 push_window(u32 i)
 {
     const float extent = float(kPushSize) * kPushTexel;
-    return {1.f / extent, 0.5f * extent - kPushTexel, (float(g.px[i]) + 0.5f * float(kPushSize)) * kPushTexel,
+    // A field that holds nothing is not read (da_grass_gen.cs grass_push_at: every point lies outside it).
+    return {1.f / extent, g.pzero[i] ? -1.f : 0.5f * extent - kPushTexel, (float(g.px[i]) + 0.5f * float(kPushSize)) * kPushTexel,
         (float(g.pz[i]) + 0.5f * float(kPushSize)) * kPushTexel};
 }
 
@@ -2187,6 +2245,12 @@ void update_push(CBackend& cmd)
         rows.insert(rows.end(), {s.xz.x, s.xz.y, s.foot_y, radius, s.push.x, s.push.y, strength, 0.f});
     }
     const u32 stamps = u32(rows.size() / 8);
+    g.pquiet = stamps ? 0.f : g.pquiet + Device.fTimeDelta;
+    if (g.pquiet > kPushRest)
+    {
+        g.pzero[0] = g.pzero[1] = true;
+        return;
+    }
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const Fvector4 win_cur{kPushTexel, float(kPushSize), float(g.px[cur]), float(g.pz[cur])};
     if (stamps)
@@ -2204,10 +2268,11 @@ void update_push(CBackend& cmd)
     dispatch(cmd, g.s_resolve, kPushSize / 8, kPushSize / 8, {{0, g.push[prev].srv}}, {g.stamp.uav, g.push[cur].uav}, [&] {
         cmd.set_c("da_gp_win", win_cur);
         cmd.set_c("da_gp_win_prev", kPushTexel, float(kPushSize), float(g.px[prev]), float(g.pz[prev]));
-        cmd.set_c("da_gp_decay", decay, g.pvalid ? 1.f : 0.f, 1.f - std::exp(-Device.fTimeDelta / kPushAttack), 0.f);
+        cmd.set_c("da_gp_decay", decay, g.pvalid && !g.pzero[prev] ? 1.f : 0.f, 1.f - std::exp(-Device.fTimeDelta / kPushAttack), 0.f);
     });
     g.pcur = cur;
     g.pvalid = true;
+    g.pzero[cur] = false;
 }
 
 // The counts of earlier frames: the bins' windows follow what they needed (overflow at once, the rest
@@ -2225,7 +2290,17 @@ void read_back(gvk::Context* ctx)
         gvk::MappedSubresource mapped{};
         if (FAILED(ctx->Map(g.staging[slot], 0, gvk::MAP_READ, gvk::MAP_FLAG_DO_NOT_WAIT, &mapped)))
             break;
-        CopyMemory(g.counts_seen, mapped.pData, sizeof(g.counts_seen));
+        // A sun cascade's bins keep the counts of the last frame that generated them.
+        const u32 cascades = g.staging_cascades[slot];
+        const auto written = [cascades](u32 b) {
+            return b == kBinShNear ? (cascades & 1u) != 0u
+                : b == kBinShMid  ? (cascades & 2u) != 0u
+                : b == kBinHeadSh ? cascades == 3u
+                                  : true;
+        };
+        for (u32 b = 0; b < kBins; ++b)
+            if (written(b))
+                g.counts_seen[b] = static_cast<const u32*>(mapped.pData)[b];
         g.groups_hidden = static_cast<const u32*>(mapped.pData)[kCountHidden];
         ctx->Unmap(g.staging[slot], 0);
         g.staging_pending[slot] = false;
@@ -2238,7 +2313,7 @@ void read_back(gvk::Context* ctx)
         const float keep[2]{asked[0] > float(g.records) ? 0.995f : 1.f, asked[1] > float(g.heads) ? 0.995f : 1.f};
         for (u32 b = 0; b < kBins; ++b)
         {
-            if (kBinClass[b] == vcNone)
+            if (kBinClass[b] == vcNone || !written(b))
                 continue;
             const float want = std::max(float(g.counts_seen[b]) * 1.3f, 256.f);
             g.need[b] = std::max(want, g.need[b] * keep[bin_is_head(b)]);
@@ -2265,6 +2340,7 @@ void read_back(gvk::Context* ctx)
     }
     if (g.staging_pending[g.staging_next])
         return;
+    g.staging_cascades[g.staging_next] = g.cascades;
     ctx->CopyResource(g.staging[g.staging_next], g.counts_b.buf);
     g.staging_pending[g.staging_next] = true;
     g.staging_next = (g.staging_next + 1) % kReadbacks;
@@ -2541,14 +2617,17 @@ void da_grass_level_load()
     g.gy_span = std::max(y_hi - y_lo + 2.f, 1.f);
 
     const UINT srv = gvk::BIND_SHADER_RESOURCE, uav = gvk::BIND_UNORDERED_ACCESS;
-    const u32 zero_counts[kCountHidden + 4]{};
+    const u32 zero_counts[kCountWords]{};
     const u32 zero_args[kBins * 5]{};
+    const u32 zero_split[4]{};
     if (!make_buffer(g.slots_b, u32(g.slot_info.size() * sizeof(DetailSlot)), srv, 0, g.slots) ||
         !make_buffer(g.tables_b, kTabTotal * 16, srv, 0, nullptr) || !reset_tables() ||
         !make_buffer(g.groups_b, kMaxGroups * kGroupBytes, srv, 0, nullptr) ||
         !make_buffer(g.stamps_b, kMaxStamps * kStampBytes, srv, 0, nullptr) ||
         !make_buffer(g.counts_b, sizeof(zero_counts), srv | uav, 0, zero_counts) ||
-        !make_buffer(g.args_b, sizeof(zero_args), uav, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, zero_args))
+        !make_buffer(g.args_b, sizeof(zero_args), uav, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, zero_args) ||
+        !make_buffer(g.list_b, kMaxList * 4, srv | uav, 0, nullptr) ||
+        !make_buffer(g.split_args_b, sizeof(zero_split), uav, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS, zero_split))
         return fail("the buffers could not be created");
     for (gvk::Buffer*& staging : g.staging)
     {
@@ -2847,6 +2926,42 @@ void da_grass_frame_prepare(CBackend& cmd)
     g.prepared_frame = Device.dwFrame;
 }
 
+// The generation kernels' constants and the depth pyramid.
+static void set_gen_constants(CBackend& cmd, bool occlusion)
+{
+    const Latch& L = g.latch;
+    cmd.set_c("da_grass_cam", L.lod.x, L.lod.y, L.lod.z, L.R);
+    cmd.set_c("da_grass_fwd", L.fwd.x, L.fwd.y, L.fwd.z, L.wmin_per_m);
+    const float fade_start = 0.85f * L.R;
+    cmd.set_c("da_grass_lod", L.d1, L.d2, fade_start, 1.f / std::max(L.R - fade_start, 0.5f));
+    cmd.set_c("da_grass_taper", L.d2, L.taper_inv, L.stand_inv, 0.f);
+    cmd.set_c("da_grass_lat", L.s0, L.dlat, L.density_scale, L.height);
+    cmd.set_c("da_grass_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, float(L.frame_mod));
+    cmd.set_c("da_grass_sh", L.shadow_near ? kNearReach : 0.f, L.shadow_mid ? L.mid_reach : 0.f, L.near_texel, L.mid_texel);
+    cmd.set_c("da_grass_slot", float(g.offs_x), float(g.offs_z), float(g.size_x), float(g.size_z));
+    cmd.set_c("da_grass_gwin", float(g.gx), float(g.gz), float(g.ground.size), g.gtexel);
+    cmd.set_c("da_grass_gy", g.gy_lo, g.gy_span, 0.f, 0.f);
+    cmd.set_c("da_grass_pwin", push_window(g.pcur));
+    cmd.set_c("da_grass_pwin_prev", push_window(g.pcur ^ 1u));
+    cmd.set_c("da_grass_snow", L.snow ? 1.f : 0.f, float(g.pin), float(ps_r__dbg_grass),
+        occlusion && (ps_r__grass_occlusion & 4) ? 1.f : 0.f);
+    cmd.set_c("da_grass_water", s_reed_emerge_k, s_reed_emerge_max, tile_margin(g.level_hmax * L.height), 0.f);
+    for (u32 i = 0; i < 6; ++i)
+        cmd.set_ca("da_grass_planes", i, L.planes[i]);
+    for (u32 i = 0; i < 3; ++i)
+        cmd.set_ca("da_grass_bin_d", i, L.bin_far[i * 4], L.bin_far[i * 4 + 1], L.bin_far[i * 4 + 2], L.bin_far[i * 4 + 3]);
+    set_bins(cmd, "da_grass_bin_base", L.base);
+    set_bins(cmd, "da_grass_bin_cap", L.cap);
+    for (u32 i = 0; i < 4; ++i)
+    {
+        cmd.set_ca("da_grass_wave", i, L.wave[i]);
+        cmd.set_ca("da_grass_wave_prev", i, L.wave_prev[i]);
+    }
+    // The occlusion test's pyramid (da_hzb.h).
+    da_hzb_bind(cmd, 6, occlusion);
+    cmd.set_c("da_grass_split", float(kMaxList), 0.f, float(1u | (g.cascades << 1)), 0.f);
+}
+
 // Scene stage, once the opaque world, the LODs, the trees and the shrubs are in the depth (r2_R_render.cpp
 // render_details): this frame's depth pyramid, then the blades against it.
 void da_grass_generate(CBackend& cmd)
@@ -2860,41 +2975,21 @@ void da_grass_generate(CBackend& cmd)
     ctx->ClearUnorderedAccessViewUint(g.counts_b.uav, zero);
     gvk::UavBarrier(ctx, nullptr);
     const Latch& L = g.latch;
+    g.cascades = (da_sun_cascade_renders(0) ? 1u : 0u) | (da_sun_cascade_renders(1) ? 2u : 0u);
     if (g.group_count)
-        dispatch(cmd, g.s_gen, g.group_count, 1,
+    {
+        // Every lane as far as the tests that need no growing, the list of those that may keep a record (with the records),
+        // then the listed lanes grown, 64 to a group.
+        dispatch(cmd, g.s_select, g.group_count, 1,
+            {{0, g.slots_b.srv}, {1, g.tables_b.srv}, {2, g.groups_b.srv}, {3, g.ground.srv}},
+            {g.blades_b.uav, g.counts_b.uav, g.heads_b.uav, g.list_b.uav}, [&] { set_gen_constants(cmd, occlusion); });
+        dispatch(cmd, g.s_split_args, 1, 1, {}, {g.counts_b.uav, g.split_args_b.uav},
+            [&] { cmd.set_c("da_grass_split", float(kMaxList), 0.f, 0.f, 0.f); });
+        dispatch(cmd, g.s_eval, 0, 0,
             {{0, g.slots_b.srv}, {1, g.tables_b.srv}, {2, g.groups_b.srv}, {3, g.ground.srv}, {4, g.push[g.pcur].srv},
-                {5, g.push[g.pcur ^ 1u].srv}},
-            {g.blades_b.uav, g.counts_b.uav, g.heads_b.uav}, [&] {
-                cmd.set_c("da_grass_cam", L.lod.x, L.lod.y, L.lod.z, L.R);
-                cmd.set_c("da_grass_fwd", L.fwd.x, L.fwd.y, L.fwd.z, L.wmin_per_m);
-                const float fade_start = 0.85f * L.R;
-                cmd.set_c("da_grass_lod", L.d1, L.d2, fade_start, 1.f / std::max(L.R - fade_start, 0.5f));
-                cmd.set_c("da_grass_taper", L.d2, L.taper_inv, L.stand_inv, 0.f);
-                cmd.set_c("da_grass_lat", L.s0, L.dlat, L.density_scale, L.height);
-                cmd.set_c("da_grass_time", L.time, L.time_prev, L.motion ? 1.f : 0.f, float(L.frame_mod));
-                cmd.set_c("da_grass_sh", L.shadow_near ? kNearReach : 0.f, L.shadow_mid ? L.mid_reach : 0.f, L.near_texel, L.mid_texel);
-                cmd.set_c("da_grass_slot", float(g.offs_x), float(g.offs_z), float(g.size_x), float(g.size_z));
-                cmd.set_c("da_grass_gwin", float(g.gx), float(g.gz), float(g.ground.size), g.gtexel);
-                cmd.set_c("da_grass_gy", g.gy_lo, g.gy_span, 0.f, 0.f);
-                cmd.set_c("da_grass_pwin", push_window(g.pcur));
-                cmd.set_c("da_grass_pwin_prev", push_window(g.pcur ^ 1u));
-                cmd.set_c("da_grass_snow", L.snow ? 1.f : 0.f, float(g.pin), float(ps_r__dbg_grass),
-                    occlusion && (ps_r__grass_occlusion & 4) ? 1.f : 0.f);
-                cmd.set_c("da_grass_water", s_reed_emerge_k, s_reed_emerge_max, tile_margin(g.level_hmax * L.height), 0.f);
-                for (u32 i = 0; i < 6; ++i)
-                    cmd.set_ca("da_grass_planes", i, L.planes[i]);
-                for (u32 i = 0; i < 3; ++i)
-                    cmd.set_ca("da_grass_bin_d", i, L.bin_far[i * 4], L.bin_far[i * 4 + 1], L.bin_far[i * 4 + 2], L.bin_far[i * 4 + 3]);
-                set_bins(cmd, "da_grass_bin_base", L.base);
-                set_bins(cmd, "da_grass_bin_cap", L.cap);
-                for (u32 i = 0; i < 4; ++i)
-                {
-                    cmd.set_ca("da_grass_wave", i, L.wave[i]);
-                    cmd.set_ca("da_grass_wave_prev", i, L.wave_prev[i]);
-                }
-                // The occlusion test's pyramid (da_hzb.h).
-                da_hzb_bind(cmd, 6, occlusion);
-            });
+                {5, g.push[g.pcur ^ 1u].srv}, {7, g.list_b.srv}},
+            {g.blades_b.uav, g.counts_b.uav, g.heads_b.uav}, [&] { set_gen_constants(cmd, occlusion); }, g.split_args_b.buf);
+    }
     da_hzb_unbind(cmd, 6);
     dispatch(cmd, g.s_args, 1, 1, {}, {g.counts_b.uav, g.args_b.uav}, [&] {
         set_bins(cmd, "da_grass_bin_cap", L.cap);

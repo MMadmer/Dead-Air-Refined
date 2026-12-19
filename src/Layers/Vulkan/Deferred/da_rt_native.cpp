@@ -244,6 +244,35 @@ void DaRtSection::build(const DaRtBuild& b)
         b.sizes->built[b.size_index] = native(b.dst);
 }
 
+void DaRtSection::build(const DaRtBuild* builds, u32 count)
+{
+    if (!m_open || !count)
+        return;
+    xr_vector<xr_vector<gvk::AccelTriangles>> meshes(count);
+    xr_vector<gvk::AccelBuild> natives(count);
+    for (u32 i = 0; i < count; ++i)
+    {
+        const DaRtBuild& b = builds[i];
+        triangles_of(b.geometry, b.count, meshes[i]);
+        gvk::AccelBuild& build = natives[i];
+        build.dst = native(b.dst);
+        build.src = native(b.src);
+        build.geometry = b.geometry ? meshes[i].data() : nullptr;
+        build.count = b.count;
+        build.instances = b.instances;
+        build.flags = b.flags;
+        build.update = b.update;
+        build.scratch = b.scratch;
+    }
+    gvk::BuildAccels(m_context, natives.data(), count);
+    for (u32 i = 0; i < count; ++i)
+    {
+        const DaRtBuild& b = builds[i];
+        if (b.sizes && b.size_index < b.sizes->count)
+            b.sizes->built[b.size_index] = native(b.dst);
+    }
+}
+
 void DaRtSection::compact(DaRtAccel* dst, DaRtAccel* src)
 {
     if (!m_open || !dst || !src)

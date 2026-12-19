@@ -103,7 +103,16 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   in for unbound slots.
 - **Hazards.** Per-subresource layout and access tracking (synchronization2). Each barrier carries the
   last writer's stages as its source and the consumer's as its destination; buffer hazards of a batch
-  merge into one memory barrier. A barrier inside a rendering ends it (LOAD keeps the contents).
+  merge into one memory barrier. A barrier inside a rendering ends it (LOAD keeps the contents). A deferred
+  context's tracker (`StateTracker`, `vk_context_ops.cpp`) keeps a record (`Local`) per resource it touches, found by
+  one probe of an open-addressed table by the resource's address, its subresources' entry requirement, state and
+  touch in flat arrays from the record's base. `Summarize` marks a record whose every subresource was only read in
+  one layout (`onlyRead`, with the stages and access that covered it), and `Covered` ends a read the record already
+  covers whole there, whatever the resource's number of mips and layers.
+- **The device registry.** The devices that finished `Init` stand with their front contexts in a fixed table of
+  atomics (`g_ready` in `vk_device.cpp`: `PublishReady` at the end of `Init`, `WithdrawReady` at the start of
+  `Shutdown`, both under `g_devicesLock`); `IsLayerDevice` and `FrontOwner`, which every native call of every
+  recording thread asks, read it without a lock.
 - **Queries.** Occlusion and timestamp results are read as soon as the GPU wrote them (availability),
   not when their submission ends; an event query completes with its own submission.
 - **Memory.** Own allocator with dedicated allocations for render targets; dynamic data in resizable
@@ -112,6 +121,10 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 - **Native API (`vk_api.h`).** Indirect draws with a GPU count, mesh shaders, variable rate shading,
   the UAV overlap hint, persistent staging pointers, video memory budget, and the image/command buffer
   handoff an SDK records on (`PrepareNativeImage`, `BeginNative`, `EndNative`, `GetNativeDevice`).
+  `RunNative` runs a piece of work where the immediate context's commands are recorded, in their order: on the
+  recording thread when the engine writes ahead (the call returns at once, and what the work refers to must live
+  until it ran), else on the calling thread; the work gets the context the native calls take there without waiting
+  for the stream. `BuildAccels` builds several acceleration structures in one command.
 
 ## 3. Shaders
 
@@ -151,7 +164,11 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   features by name and the extra queues (`xrvk::ExternalRequirements`); after the device
   `slSetVulkanInfo`; the swap chain calls and image creation go through `sl.interposer.dll`'s exports.
   Resources are tagged as image, memory, view and layout. The reactive mask is R16F on Vulkan
-  (Streamline's Vulkan format table has no R8_UNORM).
+  (Streamline's Vulkan format table has no R8_UNORM). The evaluate runs through `gvk::RunNative` on the recording
+  thread, so the engine's thread does not wait for that thread each frame; an evaluate that fails is reported by the
+  next one, a frame late. Every call Streamline does not state thread safe - the evaluate, the feature's options and
+  optimal sizes, its release, Reflex's options - is made under one lock (`da_streamline_serial`): the engine's thread
+  asks the others while the recording thread evaluates.
 - **FSR 3.1** (`da_upscaler_fsr_vk.cpp`): `amd_fidelityfx_vk.dll` by absolute path, ffx-api upscale
   context on the layer's device, dispatched on the immediate command buffer between `BeginNative` and
   `EndNative`. ffx-api resolves extension aliases of core entry points (`vkGetBufferMemoryRequirements2KHR`)
@@ -226,6 +243,14 @@ on water and puddles and of glossy surfaces (dxr.md 3.9, after DOOM Eternal), mo
   sizes through a query pool, the empty scene a built top level without instances, frame data (instances,
   per-frame tables, bone palettes) in the context's upload pages by address. Vertex and index buffers carry the
   build-input and storage usages, so the level's own buffers feed the builds and the bindless slots as they are.
+- **Vulkan's own passes** (dxr.md 3.3, 3.5, 3.6, 3.9, 3.15, 3.16): the filters' guide (`rt/rt_guide.hlsl`), the
+  occlusion traced on one pixel of each 2x2 block on High and Ultra and rebuilt by `rt/rt_ao_temporal.hlsl`, its
+  guided filter as a compute pass (`rt/rt_ao_filter.hlsl`), the GI temporal pass's group-memory tile, the glossy rays'
+  alpha test by footprint, the GI's lamps in one pass, the top level updated in place, the characters skinned in one
+  dispatch. `r__gpu_log`'s `[gpu.rt]` line splits each ray tracing slot into its dispatches (`rt_scene_skin`,
+  `rt_scene_blas`, `rt_scene_tlas`, `rt_sun_trace`, `rt_sun_temporal`, `rt_sun_filter1/2`, `rt_ao_trace`,
+  `rt_ao_temporal`, `rt_ao_upsample`, `rt_ao_filter`, `rt_gloss_trace`, `rt_gloss_temporal`, `rt_gi_trace`,
+  `rt_gi_temporal`, `rt_gi_cache`, `rt_gi_filter1..3`) and the time none of them covers.
 - **Requirements:** ray query with acceleration structures, buffer device address, 64-bit integers, descriptor
   indexing with updates after bind (partially bound, non-uniform indexing, 4096 slots at least); the bindless
   set holds up to 65536 of each kind. `-dx12_no_rt` switches ray tracing off on both APIs.
@@ -354,6 +379,17 @@ stock picture did not have: what a material is fits the G-buffer as it was.
   coverage): the base colour is the surface's texture, its normal and surface maps are the same name with `_n`
   and `_rma` (TEXTURE_MAPS.md). The set's ambient occlusion darkens what the sky lights. DirectX keeps the gloss
   and drops the metalness.
+- **What lights nothing is not filtered.** The sun's accumulation (`accum_sun_near.ps`, `accum_sun_far.ps` and the
+  `accum_sun_all*.ps` built on them) asks before the shadow filter whether the light is zero - the cloud's mask, the
+  traced sun shadow, the
+  cascade seam's share (`da_sun_share`), a surface turned from the sun that is neither foliage nor snow - and returns
+  0 there; the lamps' volumes do the same (LIGHT_VOLUMES.md). `DA_PBR_PIXEL` runs after those tests.
+- **The sky's reflection is read where it is weighed in.** `combine_1.ps` sets `da_env_lazy` before `hmodel_parts`
+  (`hmodel.h`), which then leaves the specular cube unread and keeps its direction and level; `da_env_s` reads it
+  exactly as it would have been read, only where its weight (`1 - mirror.a` times the environment BRDF's) is not zero.
+- **The steep parallax's self-shadow** (`sload.h`) reads the height under the found point and marches toward the sun
+  only where the sun is above the surface's tangent plane (or the height's debug view is on); below it the
+  self-shadow is 1.
 - QA: `r__spec_ggx 4` draws a set's metalness (red) and its pixels (green), and the hue share of the stock
   metals (red); `tools/qa/water/pbr_check.lua` shoots an AK-74 in the hands lit, in that view and with the stock
   metals' hue off.

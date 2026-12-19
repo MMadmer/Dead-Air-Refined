@@ -28,6 +28,10 @@ DirectX 11, DirectX 12 and Vulkan (`xrRender_R4/R5/R6`). The OpenGL renderer kee
 - With the ray traced shadows on (DirectX 12 and Vulkan, quality Medium and up) the nearest lamps leave the atlas: their
   visibility comes from the traced masks at t29..t31 (`DA_LV_SHADOW_RT`, the record's third word the slot; dxr.md
   3.12), and their faces light after the batches.
+- On Vulkan the shader reads the G-buffer in two parts (`common_functions.h`: `gbuffer_load_geometry` - the position
+  target's position, normal and material - before the reach test, `gbuffer_load_surface` - the albedo and gloss -
+  after it) and returns before the shadow filter where the light model lights nothing (a surface turned from the
+  lamp), and before the contact shadow's march and the projector's read where the shadow is zero.
 - The unshadowed lamps light with the last batch; a shadowed face whose map had no casters lights nothing, as before.
 - The hands and the weapon take a lamp's shadow as the world where they are does (1.7.0, Vulkan): the shadow map at
   their position rebuilt in the world, or the traced rays left from there. They were lit unshadowed by the map's lamps,

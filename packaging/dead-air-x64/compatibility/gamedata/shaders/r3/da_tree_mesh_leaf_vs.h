@@ -8,12 +8,13 @@
 // its anchor sits on; it flutters about its anchor, more toward its tip. Over the band a tree fades into its billboard in, its leaves leave by their own hashes,
 // each shrinking into its anchor.
 // The foliage is the model's own leaves at every distance, thinned tree by tree (da_trees.cpp kStLeafPx): a tree at z
-// wears the first leaves of the model's by their rank, da_tree_mesh_lod.x over its scale squared of them, each grown by
+// wears the first leaves of the model's by their rank, tm_lod.x over its scale squared of them, each grown by
 // that scale about its middle - the foliage's area kept, a leaf on the screen about the size of a near one. The last
 // leaves a tree wears shrink into their middles over TREE_MESH_THIN_EDGE of the count, so none appears or goes at once;
 // a leaf past them is no triangle, told before anything else of it is read.
 // SHRUB_SHADOW: the shadow maps' and the rain map's. TREE_MESH_LEAF_FAR: the far levels' (from r__trees_st_far on), with
-// no flutter - a leaf moves with its limb and the trunk alone, its motion vector by that sway.
+// no flutter - a leaf moves with its limb and the trunk alone, its motion vector by that sway. TREE_MESH_LEAF_DEPTH: a
+// shadow map's foliage drawn depth-only (da_tree_mesh_leaf_depth.vs).
 //
 // A leaf's record (32 bytes): its anchor (model space), its motion's word (da_tree_mesh_vs.h tree_mesh_move), its rank, fall and light (a byte each), its
 // length - its farthest vertex from the anchor, model metres - and its width over its length (half floats), its middle
@@ -47,16 +48,17 @@ float3	tree_mesh_leaf_at	(shrub_inst I, float3 aw, float3 o, float3 side, float3
 }
 #endif
 
-v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
+v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_DRAW)
 {
 	v2p_shrub_leaf O = (v2p_shrub_leaf)0;
+	tree_mesh_setup(tree_draw);
 	const uint2 item = tree_mesh_item(iid);
-	const uint v = asuint(da_tree_mesh.x) + vid;
+	const uint v = tm_mesh.x + vid;
 	// The thinning: the tree's scale by its z, the leaves it wears whole (the area the shrinking ones keep taken off:
 	// a third of theirs) and this leaf's share past them.
-	const float thin_u = da_tree_mesh_lod.y * exp(da_tree_mesh_lod.z * tree_mesh_z(item.y));
-	const float whole = da_tree_mesh_lod.x / (thin_u * thin_u * (1.0f + TREE_MESH_THIN_EDGE / 3.0f));
-	const float order = float(da_tree_mesh_v.Load(v * 36u + 32u) - asuint(da_tree_mesh.z));
+	const float thin_u = tm_lod.y * exp(tm_lod.z * tree_mesh_z(item.y));
+	const float whole = tm_lod.x / (thin_u * thin_u * (1.0f + TREE_MESH_THIN_EDGE / 3.0f));
+	const float order = float(da_tree_mesh_v.Load(v * 32u + 28u) - tm_mesh.z);
 	const float thin = saturate((whole * (1.0f + TREE_MESH_THIN_EDGE) - order) / (whole * TREE_MESH_THIN_EDGE));
 	if (thin <= 0.0f)
 	{
@@ -65,9 +67,9 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	}
 	const float fade = tree_mesh_fade(item.y);
 	const shrub_inst I = shrub_inst_load(item.x);
-	const tree_mesh_vtx V = tree_mesh_load(v);
-	const uint4 la = da_tree_mesh_leaf.Load4(V.w8 * 32u);
-	const uint4 lb = da_tree_mesh_leaf.Load4(V.w8 * 32u + 16u);
+	const tree_mesh_vtx V = tree_mesh_leaf_load(v);
+	const uint4 la = DA_LOAD4(da_tree_mesh_leaf, V.w8 * 32u);
+	const uint4 lb = DA_LOAD4(da_tree_mesh_leaf, V.w8 * 32u + 16u);
 	const float3 anchor = asfloat(la.xyz);
 	const uint id = lb.w >> 16;
 	const float rank = float(lb.x & 0xFFu) / 255.0f, fall = float((lb.x >> 8) & 0xFFu) / 255.0f, lit = float((lb.x >> 16) & 0xFFu) / 255.0f;
@@ -86,10 +88,15 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	const float grow = shrub_leaf_grow(F, K0) * stay;
 	const float3 aw = shrub_world(I, anchor);
 	// The leaf's scale about its middle: the tree's, the preset's, its own share.
-	const float sc = max(1.0f, thin_u) * da_tree_mesh_lod.w * thin;
+	const float sc = max(1.0f, thin_u) * tm_lod.w * thin;
 	const float2 shape = shrub_h2(lb.y);
 	const float3 mid_m = anchor + float3(shrub_h2(lb.z), f16tof32(lb.w & 0xFFFFu));
+#ifdef TREE_MESH_LEAF_DEPTH
+	// (Depth-only: the card shrunk about its middle to its texture's coverage of it, its area kept.)
+	const float3 o = shrub_world_dir(I, mid_m + (V.p - mid_m) * (sc * sqrt(saturate(shrub_prof(sp, 11).w * tm_card))) - anchor) * grow;
+#else
 	const float3 o = shrub_world_dir(I, mid_m + (V.p - mid_m) * sc - anchor) * grow;
+#endif
 	const float h = shrub_root_height(I, aw);
 	float3 n = normalize(shrub_world_nrm(I, V.n));
 	const float3 side = normalize(shrub_world_dir(I, V.d));
@@ -135,7 +142,7 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		// The leaf's side on the screen: its length at its scale, in the world's metres, grown as it is.
 		const float px_w = TREE_MESH_LEAF_SIDE * shape.x * sc * I.scale * grow / max(da_shrub_cam.w * view_z, 1e-5f);
 		// The crown's normal: from its middle out, a little up.
-		const float3 cw = aw - shrub_world(I, da_tree_mesh_b.xyz);
+		const float3 cw = aw - shrub_world(I, tm_b.xyz);
 		const float3 crown = cw / max(length(cw), 1e-3f) + float3(0.0f, 0.3f, 0.0f);
 		shrub_leaf_look(O, I, sp, K0, F.rank, F.fall, F.withered, lit, hash, kind, false, n, tw * mirror, mirror, crown, to_eye, view_z,
 			px_w, layer, 0.0f, uint(leaf_flags + 0.5f));

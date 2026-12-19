@@ -16,7 +16,6 @@
 #include "Layers/Vulkan/Render/blenders/MSAABlender.h"
 #include "Layers/Vulkan/Render/blenders/RainBlender.h"
 
-#include "Layers/Vulkan/Render/blenders/MinMaxSMBlender.h"
 #    include "Layers/Vulkan/Render/blenders/HDAOCSBlender.h"
 #    include "Layers/Vulkan/Render/blenders/blender_hud_shadow.h"
 #    include "Layers/Vulkan/Render/blenders/blender_gtao.h"
@@ -207,9 +206,9 @@ namespace
 constexpr pcstr gvk_RT_sun_tile = "$user$gvk_sun_tile";
 constexpr pcstr gvk_RT_sun_mm = "$user$gvk_sun_mm";
 
-// The sun's accumulation with the exact early-out. Elements 0-2 are the stock near (and middle), near min-max and far
+// The sun's accumulation with the exact early-out. Elements 0 and 1 are the stock near (and middle) and far
 // accumulations of a single-sampled frame with the new cascades (CBlender_accum_direct), over accum_sun_all*.ps: the
-// min/max blocks bound. 3 and 4 build the blocks.
+// min/max blocks bound. 2 and 3 build the blocks.
 class CBlender_gvk_sun final : public IBlender
 {
 public:
@@ -234,8 +233,6 @@ public:
             C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
             C.r_dx11Texture("s_smap", r2_RT_smap_depth);
             C.r_dx11Texture("s_rt_sun", r2_RT_rt_sun);
-            if (!is_far)
-                C.r_dx11Texture("s_smap_minmax", r2_RT_smap_depth_minmax);
             C.r_dx11Texture("s_sun_mm", gvk_RT_sun_mm);
             C.r_dx11Sampler("smp_nofilter");
             C.r_dx11Sampler("smp_material");
@@ -257,22 +254,17 @@ public:
             lighting(false);
             break;
         case 1:
-            C.r_Pass("accum_sun", "accum_sun_all_minmax", false, TRUE, FALSE, FALSE, gvk::LEGACY_BLEND_ONE,
-                gvk::LEGACY_BLEND_ZERO);
-            lighting(false);
-            break;
-        case 2:
             // (Added: its share of the middle cascade's band.)
             C.r_Pass("accum_sun", "accum_sun_all_far", false, TRUE, FALSE, TRUE, gvk::LEGACY_BLEND_ONE, gvk::LEGACY_BLEND_ONE);
             lighting(true);
             break;
-        case 3:
+        case 2:
             C.r_Pass("da_fullscreen", "gvk_sun_minmax", FALSE, FALSE, FALSE);
             C.r_dx11Texture("s_smap", r2_RT_smap_depth);
             C.r_dx11Sampler("smp_nofilter");
             C.r_End();
             break;
-        case 4:
+        case 3:
             C.r_Pass("da_fullscreen", "gvk_sun_minmax_dilate", FALSE, FALSE, FALSE);
             C.r_dx11Texture("s_sun_tile", gvk_RT_sun_tile);
             C.r_End();
@@ -282,7 +274,7 @@ public:
 };
 
 // The sun in two passes, a near or middle cascade's: its seam's discard alone
-// (element 2, the stencil's mark), then its light without a discard (0, and 1 with the stock min-max map) under early
+// (element 1, the stencil's mark), then its light without a discard (element 0) under early
 // depth and stencil tests. In one pass the discard held the tests back until the whole filter had run for every pixel
 // the cascade's box covers on the screen, most of them another cascade's.
 class CBlender_gvk_sun_split final : public IBlender
@@ -295,7 +287,7 @@ public:
     void Compile(CBlender_Compile& C) override
     {
         IBlender::Compile(C);
-        static constexpr pcstr k_pixel[] = {"accum_sun_all_light", "accum_sun_all_light_minmax", "accum_sun_all_seam"};
+        static constexpr pcstr k_pixel[] = {"accum_sun_all_light", "accum_sun_all_seam"};
         if (C.iElement >= std::size(k_pixel))
             return;
         // (Added: in the band of a seam two cascades' shares make the light.)
@@ -310,7 +302,6 @@ public:
         C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
         C.r_dx11Texture("s_smap", r2_RT_smap_depth);
         C.r_dx11Texture("s_rt_sun", r2_RT_rt_sun);
-        C.r_dx11Texture("s_smap_minmax", r2_RT_smap_depth_minmax);
         C.r_dx11Texture("s_sun_mm", gvk_RT_sun_mm);
         C.r_dx11Sampler("smp_nofilter");
         C.r_dx11Sampler("smp_material");
@@ -637,12 +628,6 @@ CRenderTarget::CRenderTarget()
         FS.r_close(wmark_ps);
         FS.r_close(smap_cache_ps);
         rt_smap_rain.create(r2_RT_smap_rain, options.rain_smapsize, options.rain_smapsize, depth_format);
-        if (options.minmax_sm)
-        {
-            rt_smap_depth_minmax.create(r2_RT_smap_depth_minmax, smapsize / 4, smapsize / 4, gvk::FMT_R32F);
-            CBlender_createminmax b_create_minmax;
-            s_create_minmax_sm.create(&b_create_minmax, "null");
-        }
         // The sun's exact early-out (r4_rendertarget.h): only for the single-sampled hardware maps of the new cascades.
         const bool gvk_sun = options.HW_smap && options.support_rt_arrays && !options.msaa && !options.sunfilter &&
             !options.oldshadowcascades;
@@ -1142,39 +1127,4 @@ void CRenderTarget::increment_light_marker(CBackend& cmd_list)
         reset_light_marker(cmd_list, true);
 }
 
-bool CRenderTarget::need_to_render_sunshafts()
-{
-    if (!(RImplementation.o.advancedpp && ps_r_sun_shafts))
-        return false;
-
-    {
-        const auto& env = g_pGamePersistent->Environment().CurrentEnv;
-        // Under a full cover the pass is skipped altogether, not drawn at zero strength.
-        const float fValue = env.m_fSunShaftsIntensity * g_pGamePersistent->Environment().cloud_sun_visibility;
-        if (fValue < 0.0001)
-            return false;
-    }
-
-    return true;
-}
-
-bool CRenderTarget::use_minmax_sm_this_frame()
-{
-    switch (RImplementation.o.minmax_sm)
-    {
-    case CRender::MMSM_ON: return true;
-    case CRender::MMSM_AUTO: return need_to_render_sunshafts();
-    case CRender::MMSM_AUTODETECT:
-    {
-        const auto& [width, height] = HW.GetSurfaceSize();
-        u32 dwScreenArea = width * height;
-
-        if (dwScreenArea >= RImplementation.o.minmax_sm_screenarea_threshold)
-            return need_to_render_sunshafts();
-        return false;
-    }
-
-    default: return false;
-    }
-}
 } // namespace xray::render::RENDER_NAMESPACE

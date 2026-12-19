@@ -9,6 +9,8 @@
 
 #include "da_upscaler.h"
 #include "da_streamline_sl.h"
+#include <atomic>
+#include <mutex>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -51,8 +53,13 @@ class dlss_upscaler final : public IUpscaler
     int m_quality{};
     u32 m_displayW{}, m_displayH{};
     bool m_ready{};
+    // The evaluate runs where the immediate context's commands are recorded (gvk::RunNative), so the game thread
+    // does not wait for that thread each frame. What it writes there the game thread reads only after a waiting
+    // flush, or as these two flags:
     // The feature exists in Streamline only from the first evaluate on: freeing it before is refused.
-    bool m_evaluated{};
+    std::atomic<bool> m_evaluated{};
+    // An evaluate failed: the next Dispatch says so, a frame late.
+    std::atomic<bool> m_failed{};
     // 1x1 R32F holding 1.0: the input is tonemapped. Without an exposure texture DLSS runs its own
     // auto-exposure, and one black first frame (a renderer reset) left it at NaN for good - the
     // output stayed black on Direct3D 11 until the feature was created again.
@@ -88,14 +95,21 @@ class dlss_upscaler final : public IUpscaler
     void release()
     {
         const StreamlineFunctions& fn = da_sl();
+        // Every evaluate written before has run past this point: none follows the options below or outlives this.
+        if (m_ready)
+            gvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
         if (m_ready && da_streamline_dlss() && fn.dlssSetOptions)
         {
             sl::DLSSOptions off{};
             off.mode = sl::DLSSMode::eOff;
-            fn.dlssSetOptions(sl::ViewportHandle{ da_sl_viewport_id }, off);
+            {
+                std::lock_guard lock(da_streamline_serial());
+                fn.dlssSetOptions(sl::ViewportHandle{ da_sl_viewport_id }, off);
+            }
             gvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
             if (m_evaluated)
             {
+                std::lock_guard lock(da_streamline_serial());
                 const sl::Result result = slFreeResources(sl::kFeatureDLSS, sl::ViewportHandle{ da_sl_viewport_id });
                 if (result != sl::Result::eOk)
                     da_sl_report("slFreeResources(DLSS)", result);
@@ -103,6 +117,7 @@ class dlss_upscaler final : public IUpscaler
         }
         m_ready = false;
         m_evaluated = false;
+        m_failed = false;
         _RELEASE(m_exposure);
     }
 
@@ -115,8 +130,12 @@ public:
         const StreamlineFunctions& fn = da_sl();
         if (!da_streamline_dlss() || !fn.dlssSetOptions || !displayW || !displayH || !create_exposure())
             return false;
-        const sl::Result result = fn.dlssSetOptions(sl::ViewportHandle{ da_sl_viewport_id },
-            dlss_options(quality, displayW, displayH));
+        sl::Result result;
+        {
+            std::lock_guard lock(da_streamline_serial());
+            result = fn.dlssSetOptions(sl::ViewportHandle{ da_sl_viewport_id },
+                dlss_options(quality, displayW, displayH));
+        }
         if (result != sl::Result::eOk)
         {
             da_sl_report("slDLSSSetOptions", result);
@@ -138,6 +157,8 @@ public:
         const StreamlineFunctions& fn = da_sl();
         const sl::FrameToken* token = da_sl_frame();
         if (!m_ready || !m_exposure || !token || !fn.dlssSetOptions || !frame.color || !frame.depth || !frame.output)
+            return false;
+        if (m_failed.exchange(false))
             return false;
         // A frame drawn without motion vectors (the save screenshot under the pause menu) has
         // nothing to reconstruct from: it is stretched, and the history starts over on the next
@@ -171,25 +192,48 @@ public:
         if (!da_sl_constants(camera))
             return false;
 
-        const sl::ViewportHandle viewport{ da_sl_viewport_id };
-        sl::Result result = fn.dlssSetOptions(viewport, dlss_options(m_quality, frame.displayW, frame.displayH));
-        if (result != sl::Result::eOk)
-        {
-            da_sl_report("slDLSSSetOptions", result);
-            return false;
-        }
-
-        gvk::Context* immediate = HW.get_context(CHW::IMM_CTX_ID);
         // The layer puts the inputs into SHADER_READ_ONLY_OPTIMAL and the output into GENERAL for the
         // evaluate's compute work; Streamline gets each image with that layout.
-        gvk::NativeImage images[6]{};
-        gvk::Resource* const sources[6] = { frame.color, frame.depth, frame.velocity, frame.output, m_exposure, frame.reactive };
-        for (u32 i = 0; i < std::size(sources); ++i)
+        struct Work
         {
-            if (sources[i] && !gvk::PrepareNativeImage(immediate, sources[i], i == 3, images[i]))
+            gvk::Resource* sources[6];
+            const sl::FrameToken* token;
+            sl::DLSSOptions options;
+            u32 renderW, renderH, displayW, displayH;
+        };
+        const Work work{ { frame.color, frame.depth, frame.velocity, frame.output, m_exposure, frame.reactive }, token,
+            dlss_options(m_quality, frame.displayW, frame.displayH), frame.renderW, frame.renderH, frame.displayW,
+            frame.displayH };
+        // The engine's cached state is invalidated by the caller (phase_upscale).
+        return gvk::RunNative(HW.get_context(CHW::IMM_CTX_ID), [this, work](gvk::Context* native) {
+            if (!evaluate(native, work.sources, *work.token, work.options, work.renderW, work.renderH, work.displayW,
+                    work.displayH))
+                m_failed = true;
+        });
+    }
+
+private:
+    bool evaluate(gvk::Context* native, gvk::Resource* const sources[6], const sl::FrameToken& token,
+        const sl::DLSSOptions& options, u32 renderW, u32 renderH, u32 displayW, u32 displayH)
+    {
+        const sl::ViewportHandle viewport{ da_sl_viewport_id };
+        // (The options and the evaluate that reads them under one hold of Streamline's lock.)
+        std::lock_guard serial(da_streamline_serial());
+        {
+            const sl::Result result = da_sl().dlssSetOptions(viewport, options);
+            if (result != sl::Result::eOk)
+            {
+                da_sl_report("slDLSSSetOptions", result);
+                return false;
+            }
+        }
+        gvk::NativeImage images[6]{};
+        for (u32 i = 0; i < 6; ++i)
+        {
+            if (sources[i] && !gvk::PrepareNativeImage(native, sources[i], i == 3, images[i]))
                 return false;
         }
-        sl::CommandBuffer* command = gvk::BeginNative(immediate);
+        sl::CommandBuffer* command = gvk::BeginNative(native);
         if (!command)
             return false;
         static bool formatsLogged = false;
@@ -206,8 +250,8 @@ public:
         sl::Resource output = da_sl_texture(images[3]);
         sl::Resource exposure = da_sl_texture(images[4]);
         sl::Resource reactive = da_sl_texture(images[5]);
-        const sl::Extent renderExtent{ 0, 0, frame.renderW, frame.renderH };
-        const sl::Extent displayExtent{ 0, 0, frame.displayW, frame.displayH };
+        const sl::Extent renderExtent{ 0, 0, renderW, renderH };
+        const sl::Extent displayExtent{ 0, 0, displayW, displayH };
         // Local tags: valid for this evaluate only, nothing is copied.
         constexpr auto lifecycle = sl::ResourceLifecycle::eValidUntilEvaluate;
         sl::ResourceTag tags[] = {
@@ -219,15 +263,14 @@ public:
             // The reactive mask: the pixels whose history is worth little (lerp towards current).
             { &reactive, sl::kBufferTypeBiasCurrentColorHint, lifecycle, &renderExtent },
         };
-        const u32 tagCount = frame.reactive ? u32(std::size(tags)) : u32(std::size(tags)) - 1;
+        const u32 tagCount = sources[5] ? u32(std::size(tags)) : u32(std::size(tags)) - 1;
         const sl::BaseStructure* inputs[std::size(tags) + 1] = { &viewport };
         u32 inputCount = 1;
         for (u32 i = 0; i < tagCount; ++i)
             inputs[inputCount++] = &tags[i];
 
-        result = slEvaluateFeature(sl::kFeatureDLSS, *token, inputs, inputCount, command);
-        gvk::EndNative(immediate);
-        // The engine's cached state is invalidated by the caller (phase_upscale).
+        const sl::Result result = slEvaluateFeature(sl::kFeatureDLSS, token, inputs, inputCount, command);
+        gvk::EndNative(native);
         if (result != sl::Result::eOk)
         {
             da_sl_report("slEvaluateFeature(DLSS)", result);
@@ -237,10 +280,12 @@ public:
         return true;
     }
 
+public:
     void RenderSize(int quality, u32 displayW, u32 displayH, u32& renderW, u32& renderH) override
     {
         const StreamlineFunctions& fn = da_sl();
         sl::DLSSOptimalSettings settings{};
+        std::lock_guard lock(da_streamline_serial());
         if (fn.dlssGetOptimalSettings &&
             fn.dlssGetOptimalSettings(dlss_options(quality, displayW, displayH), settings) == sl::Result::eOk &&
             settings.optimalRenderWidth && settings.optimalRenderHeight)

@@ -126,7 +126,14 @@ These points supersede the text below where they differ (ids refer to `PLAN.md` 
     `rt/rt_skin.hlsl` with this frame's palette (as `sbones_array` is uploaded), a
     `PREFER_FAST_BUILD|ALLOW_UPDATE` structure refitted every frame and rebuilt every 30. The top level
     is then rebuilt every frame (`PREFER_FAST_BUILD`); with shadows alone it keeps the static one (a
-    top level that still holds moving objects is rebuilt static once). Unused structures go after
+    top level that still holds moving objects is rebuilt static once). On Vulkan (`da_rt_scene.cpp`) the
+    top level remembers what it was built from: a frame that changes nothing builds nothing, one whose instances
+    keep their structures, masks, flags and ids and only move or refit is an update in place (at most
+    `kTlasUpdates`, 30, in a row), anything else a full build; every character part is skinned in one dispatch
+    (`rt_skin.hlsl`'s Vulkan path: a table of the parts and of the part of each group of 64 threads, sources,
+    palettes and outputs by device address; the groups in rows of `kSkinRow`, 65535, so no part is left out however
+    many vertices a frame skins), and the frame's acceleration structure builds go in one command
+    (`gvk::BuildAccels`). Unused structures go after
     300 frames. Hemisphere of moving objects = 0.75 x their ROS hemi (as `apply_object`).
     Lifetimes (final phase, RT-2/RT-6): a model can be freed during the level (breakables), so the
     engine buffers the moving objects register get a reference (`AddRef`) and their textures a
@@ -442,13 +449,17 @@ batch at build and again whenever the layer's texture-write generation changed.
   it takes none of the sun's light and is written as unseen (-1), which the temporal pass and the filter leave out
   and the mask reads as shadow - written as shadow, it crept into the lit texels beside it on bumpy ground in motion. Of Ultra's two rays the second goes only where the frame
   before left the point or a neighbour in a penumbra (`RT_SUN_SETTLED`, Vulkan: the history is gathered at the point's
-  previous place); a point wholly lit or wholly dark takes one. Output `rt_rt_sun_raw` R16G16F (visibility, hit distance).
+  previous place); a point wholly lit or wholly dark takes one. On Vulkan the first-person hands follow the same rule
+  as the world (turned from the sun and neither foliage nor snow: unseen), and no sun ray is traced in a frame
+  without a sun pass (`render_sun`'s own test: no sun light, `R2FLAG_SUN` off, the static sun, a black sun). Output
+  `rt_rt_sun_raw` R16G16F (visibility, hit distance).
 - **Denoise**: temporal (`rt_temporal.hlsl`, shared with AO): reproject with `rt_Velocity`,
   bilateral history fetch with previous depth, 3x3 min/max clip, alpha = max(1/(n+1), 0.1), history
   length in the second channel, reset on `da_history_reset()`; spatial: two a-trous passes of a 3x3 tent
   (steps 1, 3: the spread of 5x5 B3 passes of steps 1, 2 for a third of their samples), weights on depth plane
   distance and normal, radius from the penumbra estimate (hit distance x tan(cone) in pixels), early out where the
-  kernel is uniform. Output `rt_rt_sun`
+  kernel is uniform. On Vulkan the a-trous passes read the filters' guide (3.16) for the depth and the normal. Output
+  `rt_rt_sun`
   R8_UNORM. Quality Low: no jitter, no denoise (raw hard shadows, AA/DLSS resolve the edge).
 - **Combine**: `accum_sun_near.ps` (the near AND middle elements, `blender_light_direct.cpp:27-29`,
   `:92-95`, `:192-200`; the `_nomsaa_*minmax` names are its variants): `s = sunmask * shadow(PS)` (vegetation
@@ -468,6 +479,16 @@ batch at build and again whenever the layer's texture-write generation changed.
   `1 - saturate(1 - t/TMax)^2`. Temporal pass (shared) up to 32 frames, depth-aware upsample into
   `rt_gtao` (x = view z, y = AO) → the existing guided filter `s_gtao->E[1]` → `rt_ssao_temp`.
   `rt_gtao`, `rt_ssao_temp` and `s_gtao` are created also when RTAO is on.
+- Vulkan, High and Ultra (`RT_AO_INTERLEAVED`): one pixel of each 2x2 block is traced a frame, the four in turn, and
+  `rt/rt_ao_temporal.hlsl` rebuilds full resolution straight into `rt_gtao`: every render pixel takes this frame's
+  samples of the 3x3 traced blocks around it weighted by distance, depth and normal, only of its own surface class
+  (foliage or not, from the guide, 3.16), and a history that follows the surface (the motion vectors, else the
+  camera's motion through the depth), clipped to its compatible samples' range where two or more give one; a pixel
+  without a compatible sample keeps its history unclipped, or takes the median of the samples around it. The 6x6
+  trace texels a group reads are loaded once into group memory. The guided filter then runs as one compute pass
+  (`rt/rt_ao_filter.hlsl`): the same 8x8 window and the same sums as `gtao_filter_pixel`, every 2x2 quad's moments
+  formed once for the group in the pixel shader's order, so each pixel's float operations are the shader's. Low and
+  Medium keep the half-size trace, the shared temporal pass and the upsample.
 - `combine_1.ps`: outside `USE_GTAO`, `occ = da_rt.z > 0.5 ? s_occ.Sample(...).x : <inline AO>`
   (a uniform branch; `s_occ` is always bound) - no permutation, so RTAO does not need a game restart
   and presets keep their `r2_ssao_mode`.
@@ -542,7 +563,10 @@ place of the probes in the specular term. Here the engine's opaque surfaces refl
   screen where the frame shows it, else shaded off screen with the sun ray of High - but linear: the frame's
   colour is the previous frame's linear `combine_1` output (its third target, `$user$rt_gloss_scene`, bound
   only while the pass runs), reprojected, and the off-screen shading skips the tonemap but takes the camera's haze. Output premultiplied
-  by the confidence, with the hit distance.
+  by the confidence, with the hit distance. On Vulkan the alpha test goes by the ray's footprint (`gl_trace`,
+  `GL_FOOTPRINT`): up to where the footprint - the pixel's share and the roughness's cone - is a leaf (0.08 m) wide,
+  every candidate's texel is tested; past it the closest card is found as if opaque and its texel tested at the
+  footprint's level, an open texel giving way to the next card behind it up to four times, then the card is taken.
 - **Temporal upscale** (`rt/rt_gloss_temporal.hlsl`, full resolution): the 3x3 blocks around a pixel weighted
   by distance (Gaussian), depth and normal, in a tonemapped space (x / (1 + max x)); their mean and spread clip
   the history (1.5 sigmas), which follows the hit's parallax on a coplanar surface (the mirror image behind it)
@@ -597,7 +621,9 @@ evenly as the open field, no bounce from a sunlit wall, no colour from a lamp. W
   Output: radiance and the share of rays that reached the sky.
 - **Temporal** (`rt/rt_gi_temporal.hlsl`): rebuilds full resolution from the 2x2 pattern, reprojects the history
   with the velocity, clips it against the 3x3 neighbourhood (2.5 sigmas), `gi_frames` frames of history, a pixel
-  next to its own fresh sample takes 0.35 of it.
+  next to its own fresh sample takes 0.35 of it. On Vulkan the trace texels an 8x8 group's neighbourhoods read (6x6
+  at half resolution, 10x10 at full, `GT_TILE`) are loaded once into group memory with their surfaces and tonemapped
+  colours, and the surfaces come from the guide (3.16).
 - **Filter** (`rt/rt_gi_filter.hlsl`): `gi_filter` a-trous passes of a 3x3 tent (steps 1, 3, 6: the spread of 5x5 B3
   passes of steps 1, 2, 4 for 27 samples a pixel in place of 75), weighted by the depth plane, the normal and the
   luminance.
@@ -677,7 +703,12 @@ that the bake never resolved. Now:
   glossy and the water reflections (`RtLights`, `rt_material.hlsli`). An off-screen hit sums their unshadowed light
   (`rt_lamp_light`: the volumes' falloff, cosine and LIGHT_MUL1, a spot's cone with a soft rim) and traces one shadow ray
   toward a lamp chosen by its share, scaled by the inverse of that share (`rf_hit_lamps`); the water's reflections, which
-  have no temporal pass, trace the first four lamps each and leave the rest unshadowed (`rf_hit_lamps_each`).
+  have no temporal pass, trace the first four lamps each and leave the rest unshadowed (`rf_hit_lamps_each`). On
+  Vulkan the global illumination's off-screen hit takes the lamps in one pass (`gi_hit_lamps`: the same choice by share
+  as a single-sample reservoir, the chosen lamp's light over its share) and traces the shadow ray only where the lamps
+  bring at least 3 % of the sun's and the bounced light already at the hit; its triangle is fetched once, a wall seen
+  through its back is rejected by the interpolated normal before anything else is read, and the hit's albedo
+  (`rt_hit_albedo`, after `rt_hit_shape`) is read only where the screen does not show the hit.
 - **The world cache of the traced light** (`rt/rt_cache.hlsli`, `rt/rt_gi_cache.hlsl`, 16 MB, every tier but Low): cells of 25 cm within 16 m of the camera, doubling with each doubling of the distance, by the axis the normal
   faces, two cells a key (its own and the one beside it); the GI temporal pass writes every settled world pixel's bounced
   light as its key's sample (no atomics: the last pixel wins, the resolve averages over the frames, 15 % new a frame); a
@@ -721,6 +752,15 @@ that the bake never resolved. Now:
   the lone ray of a settled point, 3.3 / 1.8; the filter), glossy 2.8 / 1.3 (half resolution), AO 2.3 unchanged. The two
   pictures side by side show no difference. The filters and the skipped rays are the shared shaders' and serve the
   frozen DirectX 12 renderer too; its Ultra keeps its full-resolution traces.
+
+### 3.16 The filters' guide (Vulkan)
+
+`rt/rt_guide.hlsl` writes one texel a render pixel, once a frame after the G-buffer is final, by the first pass that
+asks for it (`da_rt_guide`): x the linear view z (exactly as `rt_linear_z` gives it, negated on the first-person
+hands, 0 on the sky), y the view normal, octahedral in 16 and 15 bits, and bit 31 a foliage pixel (`rt_common.hlsli`
+`RtGuide`). The sun's a-trous passes (`rt_atrous.hlsl`), the occlusion's temporal pass (`rt_ao_temporal.hlsl`) and
+the global illumination's temporal and filter passes read it in place of the depth, position and normal targets; the
+traced shadows, the occlusion and the global illumination are not ready without it.
 
 ## 4. Integration points (edits in existing files)
 

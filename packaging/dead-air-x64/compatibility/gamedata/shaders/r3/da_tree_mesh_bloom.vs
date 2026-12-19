@@ -26,8 +26,8 @@ shrub_vtx	bloom_vertex	(uint vid, uint iid)
 {
 	shrub_vtx V = (shrub_vtx)0;
 	const uint2 item = tree_mesh_item(iid);
-	const uint at = (asuint(da_tree_mesh.z) + (vid >> 2)) * 32u;
-	const uint4 a = da_tree_mesh_leaf.Load4(at), b = da_tree_mesh_leaf.Load4(at + 16u);
+	const uint at = (tm_mesh.z + (vid >> 2)) * 32u;
+	const uint4 a = DA_LOAD4(da_tree_mesh_leaf, at), b = DA_LOAD4(da_tree_mesh_leaf, at + 16u);
 	V.corner = vid & 3u;
 	V.I = shrub_inst_load(item.x);
 	V.E.p = asfloat(a.xyz);
@@ -36,7 +36,7 @@ shrub_vtx	bloom_vertex	(uint vid, uint iid)
 	V.E.w = uint4(b.x, b.y, b.z >> 24, (b.z >> 16) & 0xFFu);
 	const uint id = b.w ^ (uint(V.I.seed) * 40503u);
 	V.hash = shrub_u01(shrub_hash(id));
-	const float u = max(1.0f, da_tree_mesh_lod.y * exp(da_tree_mesh_lod.z * tree_mesh_z(item.y)));
+	const float u = max(1.0f, tm_lod.y * exp(tm_lod.z * tree_mesh_z(item.y)));
 	const float whole = 1.0f / (u * u * (1.0f + TREE_BLOOM_THIN_EDGE / 3.0f));
 	const float order = shrub_u01(shrub_hash(id ^ 0x9e3779b9u));
 	const float worn = u <= 1.0f ? 1.0f : saturate((whole * (1.0f + TREE_BLOOM_THIN_EDGE) - order) / (whole * TREE_BLOOM_THIN_EDGE));
@@ -55,4 +55,6 @@ void	bloom_sway	(inout float3 q, inout float3 n, inout float3 t, shrub_vtx V, fl
 }
 
 #define SHRUB_BLOOM_OWN_SITES
+#define SHRUB_BLOOM_DRAW	TREE_MESH_DRAW
+#define SHRUB_BLOOM_SETUP	tree_mesh_setup(tree_draw);
 #include "da_shrub_bloom.vs"

@@ -32,8 +32,19 @@ void CRenderTarget::phase_cloud_map()
     // exist, never what they hold.
     const float texel = g_da_cloud_map_extent / 1024.f;
     const Fvector& eye = Device.vCameraPosition;
-    g_da_cloud_map_center_x = floorf(eye.x / texel) * texel;
-    g_da_cloud_map_center_z = floorf(eye.z / texel) * texel;
+    const float center_x = floorf(eye.x / texel) * texel;
+    const float center_z = floorf(eye.z / texel) * texel;
+    // Half the rows a frame, the other half on the next: the field drifts with the wind by a hundredth of a 15 m texel
+    // in a frame, so the half a frame older differs from the fresh one by far less than a grey level. The whole map is
+    // drawn when the centre moves a texel (the halves must hold one centre), after a frame without the pass, and into a
+    // target made anew (cloud_map_frame is the target's own).
+    const bool whole = cloud_map_frame + 1 != Device.dwFrame || center_x != g_da_cloud_map_center_x ||
+        center_z != g_da_cloud_map_center_z;
+    cloud_map_frame = Device.dwFrame;
+    cloud_map_half ^= 1;
+    const u32 half = cloud_map_half;
+    g_da_cloud_map_center_x = center_x;
+    g_da_cloud_map_center_z = center_z;
 
     u_setrt(RCache, rt_cloud_map, nullptr, nullptr, (gvk::DepthStencilView*)nullptr);
     // u_setrt binds the target but leaves the viewport alone (the stock passes set their own);
@@ -54,7 +65,14 @@ void CRenderTarget::phase_cloud_map()
 
     RCache.set_Element(s_cloud_map->E[0]);
     RCache.set_Geometry(g_combine);
+    const int map_w = int(rt_cloud_map->dwWidth), map_h = int(rt_cloud_map->dwHeight);
+    Irect rows;
+    rows.set(0, half ? map_h / 2 : 0, map_w, half ? map_h : map_h / 2);
+    if (!whole)
+        RCache.set_Scissor(&rows);
     RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    if (!whole)
+        RCache.set_Scissor(nullptr);
 
     // Back to the device-sized viewport for whatever renders next.
     u_setrt_scene_base(RCache);

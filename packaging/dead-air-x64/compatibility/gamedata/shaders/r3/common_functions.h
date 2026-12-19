@@ -235,6 +235,34 @@ f_deffer pack_gbuffer( float4 norm, float4 pos, float4 col, uint imask )
 }
 
 #ifdef GBUFFER_OPTIMIZATION
+#if defined(GRIZZLY_VULKAN) && !defined(USE_MSAA)
+// gbuffer_load_data in its two reads, for a pass that tests where the pixel is before it needs the surface
+// (da_light_volume.ps): the position's target first (P, N, the material), the albedo's (C, the gloss) after. The albedo
+// target has one level, so the explicit one reads what Sample reads, in flow control too.
+gbuffer_data gbuffer_load_geometry( float2 tc, float2 pos2d )
+{
+	gbuffer_data gbd;
+	const float4 P = s_position.Sample( smp_nofilter, tc );
+	gbd.P = float3( P.z * ( pos2d * pos_decompression_params.zw - pos_decompression_params.xy ), P.z );
+	gbd.N = gbuf_unpack_normal( P.xy );
+	gbd.mtl = gbuf_unpack_mtl( P.w );
+	gbd.hemi = gbuf_unpack_hemi( P.w );
+	gbd.ground = gbuf_unpack_ground( P.w );
+	gbd.set = gbuf_unpack_set( P.w );
+	gbd.metal = gbuf_unpack_metal( P.w );
+	gbd.C = 0;
+	gbd.gloss = 0;
+	return gbd;
+}
+
+void gbuffer_load_surface( inout gbuffer_data gbd, float2 tc )
+{
+	const float4 C = s_diffuse.SampleLevel( smp_nofilter, tc, 0 );
+	gbd.C = C.xyz;
+	gbd.gloss = C.w;
+}
+#endif
+
 gbuffer_data gbuffer_load_data( float2 tc : TEXCOORD, float2 pos2d, int iSample )
 {
 	gbuffer_data gbd;

@@ -208,8 +208,20 @@ void UpdateTC( inout p_bumped I)
 			float3 Lts = normalize( mul( float3x3(I.M1.x, I.M2.x, I.M3.x,
 												  I.M1.y, I.M2.y, I.M3.y,
 												  I.M1.z, I.M2.z, I.M3.z), -L_sun_dir_e ) );
+#ifdef GRIZZLY_VULKAN
+			// The height under the found point is read only where the sun is above the tangent plane: below it the
+			// self-shadow is one without it (and the debug view of the height reads it everywhere).
+			float  h0  = 0.0h;
+			float  sh  = 1.0h;
+			[branch] if ( Lts.z > 0.001h || da_parallax2.w > 0.5h )
+			{
+				h0 = s_bumpX.SampleLevel( smp_base, vTexCoord, lod ).a;
+				sh = da_parallax_selfshadow( vTexCoord, h0, Lts, da_parallax.z * 1.2, lod );
+			}
+#else
 			float  h0  = s_bumpX.SampleLevel( smp_base, vTexCoord, lod ).a;
 			float  sh  = da_parallax_selfshadow( vTexCoord, h0, Lts, da_parallax.z * 1.2, lod );
+#endif
 			da_parallax_shadow = lerp( 1.0h, sh, fParallaxFade );
 			da_parallax_height = h0;
 		}

@@ -42,6 +42,14 @@ void da_veg_render_gbuffer(CBackend& cmd);
 // for it); its draws, at the details site of render_phase_sun.cpp.
 bool da_veg_casts(u32 cascade);
 void da_veg_render_cascade(CBackend& cmd, u32 cascade);
+// Sun cascade `cascade` on its own context before its map is set (render_phase_sun.cpp, beside da_clusters_cull): the
+// plants it draws cut by the four side planes of its projection (`combine`, world to the map). Without this call the
+// cascade draws every plant of its reach.
+void da_veg_cut_cascade(CBackend& cmd, u32 cascade, const Fmatrix& combine);
+// The main view's cut inside the clusters' second pass (da_clusters.cpp, after its pyramid is built, before the targets
+// come back): against the stage's pyramid, in the break that pass makes anyway. Without this call the plants' G-buffer
+// draws cut the view themselves in a break of their own.
+void da_veg_cut_view(CBackend& cmd);
 // The rain's occlusion map (r3_R_rain.cpp flush, the map bound with the rain's transform): the crowns shelter the
 // ground under them as the stock models did.
 bool da_veg_casts_rain();

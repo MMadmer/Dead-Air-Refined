@@ -21,6 +21,9 @@ Texture2D<float2>	at_source	: register( t0 );
 Texture2D<float>	at_depth	: register( t1 );
 Texture2D<float4>	at_position	: register( t2 );
 Texture2D<float4>	at_normal	: register( t3 );
+#ifdef GRIZZLY_VULKAN
+Texture2D<uint2>	at_guide	: register( t4 );	// rt_guide.hlsl, in place of the three above
+#endif
 
 #ifdef RT_ATROUS_FIRST
 RWTexture2D<float2>			at_out	: register( u0 );
@@ -56,6 +59,15 @@ void main( uint3 id : SV_DispatchThreadID )
 	const int2 size = int2( view.size.xy );
 	const float2 centre = at_load( int2( id.xy ) );
 
+#ifdef GRIZZLY_VULKAN
+	const RtGuide s = rt_guide( at_guide, int2( id.xy ) );
+	[branch] if ( s.sky || centre.x < 0.0f )
+	{
+		at_write( id.xy, centre.x, centre.y );
+		return;
+	}
+	const float z = s.z;
+#else
 	const float depth = at_depth.Load( int3( id.xy, 0 ) );
 	[branch] if ( rt_is_sky( depth ) || centre.x < 0.0f )
 	{
@@ -64,6 +76,7 @@ void main( uint3 id : SV_DispatchThreadID )
 	}
 	const float z = rt_linear_z( depth, view );
 	const RtSurface s = rt_surface( at_position, at_normal, int2( id.xy ), view );
+#endif
 	const float3 p_view = rt_view_pos( float2( id.xy ) + 0.5f, z, view );
 
 	const int step = int( atrous.x ) * 3 / 2;
@@ -100,6 +113,15 @@ void main( uint3 id : SV_DispatchThreadID )
 			const int2 p = int2( id.xy ) + int2( x, y ) * step;
 			if ( any( p < 0 ) || any( p >= size ) )
 				continue;
+#ifdef GRIZZLY_VULKAN
+			const RtGuide sp = rt_guide( at_guide, p );
+			if ( sp.sky )
+				continue;
+			const float value = at_load( p ).x;
+			if ( value < 0.0f )
+				continue;
+			const float3 q = rt_view_pos( float2( p ) + 0.5f, sp.z, view );
+#else
 			const float d = at_depth.Load( int3( p, 0 ) );
 			if ( rt_is_sky( d ) )
 				continue;
@@ -108,6 +130,7 @@ void main( uint3 id : SV_DispatchThreadID )
 				continue;
 			const RtSurface sp = rt_surface( at_position, at_normal, p, view );
 			const float3 q = rt_view_pos( float2( p ) + 0.5f, rt_linear_z( d, view ), view );
+#endif
 			const float plane = abs( dot( s.n_view, q - p_view ) );
 			const float r2 = float( x * x + y * y ) * float( step * step );
 			const float w = kTent[ abs( x ) ] * kTent[ abs( y ) ] * exp( -plane / sigma_plane ) *

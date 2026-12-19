@@ -102,19 +102,30 @@ whose vertex shader reads the position alone takes the visual's fast hierarchy.
   of the screen), bounded below by the nearest depth squared over the farthest distance; an orthographic view's is one.
   The view's scale: half the render height times the projection's y term over the threshold - 1 pixel in the main view,
   2 texels in the shadow maps (the shipped default: a shadow's cut one level coarser). A kept cluster takes the room for
-  its triangles in its draw's list, rounded to an even count.
+  its triangles in its draw's list, rounded to an even count, from the counter of its depth band: the nearest depth of
+  its box picks one of `DA_CL_BANDS` (16, `r3/da_cluster.h`; `kBands` in `da_clusters.cpp`) bands of half an octave
+  each past the view's near plane, the first ending at `kBandFirst` (1.5 m) in the main view (less in a view whose far
+  plane is near), the last open; a perspective view's depth is its clip w, an orthographic one's its clip z.
 - **The draws' arguments** (`da_cluster_args.cs`): one group lays the view's draws out in the frame's index pool (their
-  counts summed in order, the view's whole taken from the pool's top at once), writes each draw's DrawIndexedInstanced
-  arguments and the expansion's dispatch.
+  counts summed in order, the view's whole taken from the pool's top at once), turns each draw's band counters into the
+  bands' places in its list, nearest band first, writes each draw's DrawIndexedInstanced arguments and the expansion's
+  dispatch.
 - **The indices** (`da_cluster_expand.cs`): a group a kept cluster, a lane two of its triangles, writes their six 16-bit
   indices - each corner's byte in the cluster's vertex table, the table's word the vertex's place in the level's vertex
-  buffer - into its draw's list.
+  buffer - into its draw's list at its band's start plus its place in the band. So a draw's triangles run near to far
+  by band, and the depth test turns away the farther ones a nearer cluster hides.
+- **The bands are the Vulkan renderer's.** The three kernels are shared with the DirectX renderers, which keep one
+  counter a draw and a list in the order the clusters were kept: everything of the bands stands under
+  `GRIZZLY_VULKAN` in `da_cluster.h`, `da_cluster_cull.cs`, `da_cluster_args.cs` and `da_cluster_expand.cs`, and the
+  text DirectX compiles is the one it compiled before the bands.
 - **The draws**: `render_graph` draws a pass's cluster draws right after the pass is set, one indirect draw a vertex
   buffer over the level's own buffer and the frame's index pool, then the visuals left on the list as before. A lamp's
   shadow cache fill draws them into the light's slot and the live map's call after it draws none of them again.
 - **The two passes** (`r__clusters_hzb`): in the main view the first pass tests the clusters against the last frame's
   depth pyramid with its own camera (`da_hzb_keep_previous`); the hidden go to a second list, tested again against the
-  pyramid of the frame's own first draws and drawn after them - nothing appears a frame late. Off by default (below).
+  pyramid of the frame's own first draws and drawn after them - nothing appears a frame late. That pyramid is the
+  vegetation stage's (`da_hzb_build_stage`), and the plants' view cut runs in this pass's break against it
+  (`da_veg_cut_view`, TREES.md "Occlusion"). Off by default (below).
 
 ## The automatic levels of detail
 

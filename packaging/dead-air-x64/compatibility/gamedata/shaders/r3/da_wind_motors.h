@@ -188,11 +188,12 @@ float2 da_wind_motors_bend(float3 root_w, float H, out float press_w)
 //    feet, fading out by 3.2 m, with a body-wide footprint and a bounded travel; a shot gives
 //    the low foliage a gentle, wide shiver (nothing above six metres); a blast bends the
 //    whole tree from its root through the authored flexibility, the way the wind does.
-// prev: the previous frame's motors.
-float2 da_tree_motors_bend_ex(float3 pos, float3 root, float H, float tree_h, float frac, bool prev)
+// prev: the previous frame's motors; mask: the rows to walk (a bit a row), the ones that may reach the plant.
+float2 da_tree_motors_bend_masked(float3 pos, float3 root, float H, float tree_h, float frac, bool prev, uint mask)
 {
     float2 bend = float2(0.0f, 0.0f);
     const int count = da_wm_count(prev);
+    uint rows = mask & ((1u << uint(clamp(count, 0, 8))) - 1u);
     const float bush_k = saturate((4.5f - tree_h) * (1.0f / 1.5f));
     const float canopy = 0.4f * min(tree_h, 4.5f);
     // Foliage keeps trunks and thick branches (frac under 0.3) out of a press or a wake;
@@ -206,8 +207,10 @@ float2 da_tree_motors_bend_ex(float3 pos, float3 root, float H, float tree_h, fl
     const float spread = length(pos.xz - root.xz);
     const float2 root_xz = lerp(root.xz, pos.xz, bush_k * saturate((spread - canopy) / max(canopy, 0.3f)));
     [loop]
-    for (int i = 0; i < count; ++i)
+    while (rows != 0u)
     {
+        const int i = int(firstbitlow(rows));
+        rows &= rows - 1u;
         float4 P, A;
         da_wm_row(i, prev, P, A);
         [branch]
@@ -297,6 +300,11 @@ float2 da_tree_motors_bend_ex(float3 pos, float3 root, float H, float tree_h, fl
         bend += lerp(dir_v * w_tree, dir_b * w_bush, bush_k) * A.x;
     }
     return bend;
+}
+
+float2 da_tree_motors_bend_ex(float3 pos, float3 root, float H, float tree_h, float frac, bool prev)
+{
+    return da_tree_motors_bend_masked(pos, root, H, tree_h, frac, prev, 0xFFu);
 }
 
 float2 da_tree_motors_bend(float3 pos, float3 root, float H, float tree_h, float frac)

@@ -109,6 +109,8 @@ private:
         // The pressure's own pair: used when both are there.
         CK_DivergenceMask = CK_Num,
         CK_JacobiFast,
+        // Two of the pressure's iterations a dispatch, over bricks with their halo in group memory.
+        CK_JacobiPair,
         CK_Total
     };
 
@@ -147,7 +149,7 @@ private:
     //	The campfire's step as compute
     bool ComputeReady() const;
     void SimulateDaFireCompute(float timestep, const CFluidData::DaFireParams& p);
-    void DispatchKernel(ComputeKernel kernel, size_t target, const std::function<void()>& setup);
+    void DispatchKernel(ComputeKernel kernel, size_t target, const std::function<void()>& setup, u32 brick = 4);
     void BindKernelTexture(ComputeKernel kernel, const shared_str& name, size_t source);
 
 private:
@@ -170,6 +172,10 @@ private:
     //	The compute step's kernels and the storage views of the volumes it writes; empty where the kernels did not compile.
     ref_shader m_ComputeKernel[CK_Total];
     gvk::UnorderedAccessView* pUAViews[NUM_RENDER_TARGETS]{};
+    //	The scratch volumes' outer cells and the obstacle velocity hold zeros: no kernel and no slice draw writes the
+    //	outer layer, and only the stock volumes' obstacles write the velocity. Their clears are then skipped.
+    bool m_bScratchZeroEdges{};
+    bool m_bObstVelocityZero{};
 
     //
     CFluidGrid* m_pGrid;

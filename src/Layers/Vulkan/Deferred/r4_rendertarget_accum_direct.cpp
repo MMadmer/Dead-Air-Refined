@@ -108,7 +108,7 @@ void CRenderTarget::gvk_sun_minmax(CBackend& cmd_list, u32 cascade)
 
     cmd_list.set_pass_targets(rt_gvk_sun_tile, nullptr, nullptr, nullptr);
     cmd_list.set_Geometry(g_combine);
-    cmd_list.set_Element(s_gvk_sun->E[3]);
+    cmd_list.set_Element(s_gvk_sun->E[2]);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(FALSE);
     cmd_list.set_Z(FALSE);
@@ -119,7 +119,7 @@ void CRenderTarget::gvk_sun_minmax(CBackend& cmd_list, u32 cascade)
 
     cmd_list.set_pass_targets(rt_gvk_sun_mm, nullptr, nullptr, nullptr);
     cmd_list.SetViewport({0u, cascade * blocks, blocks, blocks, 0.f, 1.f});
-    cmd_list.set_Element(s_gvk_sun->E[4]);
+    cmd_list.set_Element(s_gvk_sun->E[3]);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.set_Stencil(FALSE);
     cmd_list.set_Z(FALSE);
@@ -141,8 +141,6 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
 
     //	choose corect element for the sun shader
     u32 uiElementIndex = sub_phase;
-    if ((uiElementIndex == SE_SUN_NEAR) && use_minmax_sm_this_frame())
-        uiElementIndex = SE_SUN_NEAR_MINMAX;
 
     //	TODO: DX11: Remove half pixe offset
     // *** assume accumulator setted up ***
@@ -434,11 +432,9 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 
     //	choose correct element for the sun shader
     u32 uiElementIndex = sub_phase;
-    if ((uiElementIndex == SE_SUN_NEAR) && use_minmax_sm_this_frame())
-        uiElementIndex = SE_SUN_NEAR_MINMAX;
     // The early-out's elements (r2_rendertarget.cpp, CBlender_gvk_sun): the same passes over accum_sun_all*.ps.
     const bool gvk = gvk_sun_early();
-    const u32 gvk_element = sub_phase == SE_SUN_FAR ? 2 : (uiElementIndex == SE_SUN_NEAR_MINMAX ? 1 : 0);
+    const u32 gvk_element = sub_phase == SE_SUN_FAR ? 1 : 0;
     // The seam apart (CBlender_gvk_sun_split): a near or middle cascade's, while bit 7 of the stencil is free over the
     // light's marker (the sun's is the frame's first).
     const bool gvk_apart = gvk && s_gvk_sun_split && !RImplementation.o.msaa && !RImplementation.o.oldshadowcascades &&
@@ -728,8 +724,8 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
             }
         };
         // (Without a seam the pass has no discard to take apart: the light's element alone, under its early tests.)
-        bind(gvk_seam ? s_gvk_sun_split->E[2] :
-            (gvk_split ? s_gvk_sun_split->E[gvk_element] : (gvk ? s_gvk_sun->E[gvk_element] : s_accum_direct->E[uiElementIndex])));
+        bind(gvk_seam ? s_gvk_sun_split->E[1] :
+            (gvk_split ? s_gvk_sun_split->E[0] : (gvk ? s_gvk_sun->E[gvk_element] : s_accum_direct->E[uiElementIndex])));
 
         // nv-DBT
         float zMin, zMax;
@@ -796,7 +792,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                     gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                 cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
                 // The light of the marked pixels alone; they return to the geometry's bit, as the single pass leaves them.
-                bind(s_gvk_sun_split->E[gvk_element]);
+                bind(s_gvk_sun_split->E[0]);
                 cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
                 cmd_list.set_ColorWriteEnable();
                 cmd_list.set_Stencil(TRUE, gvk::CMP_EQUAL, dwLightMarkerID | 0x80, 0xff, st_mask, gvk::LEGACY_STENCILOP_KEEP,
@@ -804,7 +800,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
                 cmd_list.Render(gvk::PT_TRIANGLELIST, Offset, 0, st_vertices, 0, st_primitives);
                 // The band's share of this map: what is left at the bare marker inside it, and stays so for the next one.
                 seam.band = true;
-                bind(s_gvk_sun_split->E[gvk_element]);
+                bind(s_gvk_sun_split->E[0]);
                 cmd_list.set_ZFunc(gvk::CMP_GREATEREQUAL);
                 cmd_list.set_ColorWriteEnable();
                 cmd_list.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, dwLightMarkerID, 0xff, 0x00);

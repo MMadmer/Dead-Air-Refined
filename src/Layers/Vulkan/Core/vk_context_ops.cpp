@@ -281,31 +281,99 @@ void Context::Marker(const wchar_t* name)
 // State tracking
 // ================================================================================================
 
+namespace
+{
+// A resource's address as a table index: allocations are aligned, the low bits say nothing.
+inline u32 ResourceHash(const Resource* resource)
+{
+    return u32((u64(reinterpret_cast<uintptr_t>(resource)) >> 4) * 0x9E3779B97F4A7C15ull >> 32);
+}
+} // namespace
+
 StateTracker::Local& StateTracker::LocalOf(Resource* resource, u32 count)
 {
-    Local& l = m_local[resource];
-    if (l.touched.size() != count)
+    if (m_slots.empty())
+        m_slots.assign(256, 0);
+    u32 mask = u32(m_slots.size()) - 1;
+    u32 at = ResourceHash(resource) & mask;
+    for (; m_slots[at]; at = (at + 1) & mask)
     {
-        l.first.assign(count, ImageState{});
-        l.current.assign(count, ImageState{});
-        l.touched.assign(count, 0);
+        Local& l = m_locals[m_slots[at] - 1];
+        if (l.resource != resource)
+            continue;
+        if (l.count != count)
+        {
+            // (A resource has one number of subresources: a record of another is not this resource's.)
+            l.base = u32(m_touched.size());
+            l.count = count;
+            l.onlyRead = false;
+            m_first.resize(l.base + count);
+            m_current.resize(l.base + count);
+            m_touched.resize(l.base + count, 0);
+        }
+        return l;
     }
+    if ((m_locals.size() + 1) * 2 > m_slots.size())
+    {
+        m_slots.assign(m_slots.size() * 2, 0);
+        mask = u32(m_slots.size()) - 1;
+        for (u32 i = 0; i < m_locals.size(); ++i)
+        {
+            u32 to = ResourceHash(m_locals[i].resource) & mask;
+            while (m_slots[to])
+                to = (to + 1) & mask;
+            m_slots[to] = i + 1;
+        }
+        at = ResourceHash(resource) & mask;
+        while (m_slots[at])
+            at = (at + 1) & mask;
+    }
+    m_slots[at] = u32(m_locals.size()) + 1;
+    Local& l = m_locals.emplace_back();
+    l.resource = resource;
+    l.base = u32(m_touched.size());
+    l.count = count;
+    m_first.resize(l.base + count);
+    m_current.resize(l.base + count);
+    m_touched.resize(l.base + count, 0);
     return l;
 }
 
-bool StateTracker::Access(Resource* r, u32 sub, u32 count, VkImageLayout layout, VkPipelineStageFlags2 stages,
-    VkAccessFlags2 access, VkPipelineStageFlags2& src, VkAccessFlags2& srcAccess, VkImageLayout& oldLayout)
+bool StateTracker::Covered(const Local& l, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access)
+{
+    return l.onlyRead && (layout == l.layout || layout == VK_IMAGE_LAYOUT_UNDEFINED) && !(stages & ~l.stages) &&
+        !(access & ~l.access);
+}
+
+void StateTracker::Summarize(Local& l)
+{
+    l.onlyRead = false;
+    if (!l.count || m_touched[l.base] != 1)
+        return;
+    const ImageState& head = m_first[l.base];
+    VkPipelineStageFlags2 stages = head.readStages;
+    VkAccessFlags2 access = head.readAccess;
+    for (u32 i = 1; i < l.count; ++i)
+    {
+        const ImageState& s = m_first[l.base + i];
+        if (m_touched[l.base + i] != 1 || s.layout != head.layout)
+            return;
+        stages &= s.readStages;
+        access &= s.readAccess;
+    }
+    l.onlyRead = true;
+    l.layout = head.layout;
+    l.stages = stages;
+    l.access = access;
+}
+
+bool StateTracker::Access(Local& l, u32 sub, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access,
+    VkPipelineStageFlags2& src, VkAccessFlags2& srcAccess, VkImageLayout& oldLayout)
 {
     const bool write = IsWriteAccess(access);
-    if (!m_deferred)
-    {
-        ImageState& s = r->IsBuffer() ? r->bufferState : (r->uniform ? r->states[0] : r->states[sub]);
-        return Transition(s, layout, stages, access, src, srcAccess, oldLayout);
-    }
-    Local& l = LocalOf(r, count);
-    u8& touched = l.touched[sub];
-    ImageState& first = l.first[sub];
-    ImageState& cur = l.current[sub];
+    u8& touched = m_touched[l.base + sub];
+    ImageState& first = m_first[l.base + sub];
+    ImageState& cur = m_current[l.base + sub];
     if (!touched)
     {
         // The entry requirement: the immediate context puts the subresource there before the list runs.
@@ -338,6 +406,7 @@ void StateTracker::Require(Resource* r, const SubRange& range, VkImageLayout lay
     VkPipelineStageFlags2 src = 0;
     VkAccessFlags2 srcAccess = 0;
     VkImageLayout old = VK_IMAGE_LAYOUT_UNDEFINED;
+    Local* local = nullptr;
     if (!m_deferred)
     {
         if (r->states.empty())
@@ -355,12 +424,20 @@ void StateTracker::Require(Resource* r, const SubRange& range, VkImageLayout lay
             r->uniform = false;
         }
     }
+    else
+    {
+        local = &LocalOf(r, count);
+        if (Covered(*local, layout, stages, access))
+            return;
+    }
     for (u32 layer = range.firstLayer; layer < range.firstLayer + range.layerCount && layer < layers; ++layer)
     {
         for (u32 mip = range.firstMip; mip < range.firstMip + range.mipCount && mip < r->mipLevels; ++mip)
         {
             const u32 sub = mip + layer * r->mipLevels;
-            if (!Access(r, sub, count, layout, stages, access, src, srcAccess, old))
+            const bool barrier = local ? Access(*local, sub, layout, stages, access, src, srcAccess, old) :
+                                         Transition(r->states[sub], layout, stages, access, src, srcAccess, old);
+            if (!barrier)
                 continue;
             // Merge with the previous barrier when it is the neighbouring mip of the same transition.
             if (!barriers.empty())
@@ -379,8 +456,17 @@ void StateTracker::Require(Resource* r, const SubRange& range, VkImageLayout lay
             barriers.push_back(MakeBarrier(r, mip, 1, layer, 1, old, layout, src, srcAccess, stages, access));
         }
     }
+    if (local)
+    {
+        // A read of the whole resource may leave it only read; anything else of a record that was so ends that.
+        if (whole && !IsWriteAccess(access))
+            Summarize(*local);
+        else if (local->onlyRead)
+            Summarize(*local);
+        return;
+    }
     // Back to one state when the whole resource agrees again.
-    if (!m_deferred && !r->uniform && whole)
+    if (!r->uniform && whole)
     {
         bool same = true;
         for (u32 i = 1; i < count && same; ++i)
@@ -397,30 +483,39 @@ bool StateTracker::RequireBuffer(Resource* r, VkPipelineStageFlags2 stages, VkAc
     VkPipelineStageFlags2& src, VkAccessFlags2& srcAccess)
 {
     VkImageLayout old;
-    return Access(r, 0, 1, VK_IMAGE_LAYOUT_UNDEFINED, stages, access, src, srcAccess, old);
+    if (!m_deferred)
+        return Transition(r->bufferState, VK_IMAGE_LAYOUT_UNDEFINED, stages, access, src, srcAccess, old);
+    Local& l = LocalOf(r, 1);
+    if (Covered(l, VK_IMAGE_LAYOUT_UNDEFINED, stages, access))
+        return false;
+    const bool barrier = Access(l, 0, VK_IMAGE_LAYOUT_UNDEFINED, stages, access, src, srcAccess, old);
+    Summarize(l);
+    return barrier;
 }
 
 void StateTracker::Harvest(std::vector<CommandList::Requirement>& out)
 {
-    for (auto& [r, l] : m_local)
+    for (const Local& l : m_locals)
     {
-        const u32 count = u32(l.touched.size());
+        const u8* touched = m_touched.data() + l.base;
+        const ImageState* first = m_first.data() + l.base;
+        const ImageState* current = m_current.data() + l.base;
         // One requirement for the whole resource when every subresource agrees.
-        bool uniform = count > 0;
-        for (u32 i = 0; i < count && uniform; ++i)
-            uniform = l.touched[i] == l.touched[0] && SameState(l.first[i], l.first[0]) && SameState(l.current[i], l.current[0]);
-        for (u32 i = 0; i < count; ++i)
+        bool uniform = l.count > 0;
+        for (u32 i = 0; i < l.count && uniform; ++i)
+            uniform = touched[i] == touched[0] && SameState(first[i], first[0]) && SameState(current[i], current[0]);
+        for (u32 i = 0; i < l.count; ++i)
         {
-            if (!l.touched[i])
+            if (!touched[i])
                 continue;
             CommandList::Requirement req{};
-            req.resource = r;
+            req.resource = l.resource;
             req.subresource = uniform ? ~0u : i;
-            req.layout = l.first[i].layout;
-            req.stages = l.first[i].readStages;
-            req.access = l.first[i].readAccess;
-            req.last = l.current[i];
-            req.written = l.touched[i] == 2;
+            req.layout = first[i].layout;
+            req.stages = first[i].readStages;
+            req.access = first[i].readAccess;
+            req.last = current[i];
+            req.written = touched[i] == 2;
             out.push_back(req);
             if (uniform)
                 break;
@@ -431,7 +526,12 @@ void StateTracker::Harvest(std::vector<CommandList::Requirement>& out)
 
 void StateTracker::Reset()
 {
-    m_local.clear();
+    if (!m_locals.empty())
+        std::fill(m_slots.begin(), m_slots.end(), 0u);
+    m_locals.clear();
+    m_first.clear();
+    m_current.clear();
+    m_touched.clear();
 }
 
 // ================================================================================================

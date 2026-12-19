@@ -15,15 +15,16 @@
 #include "da_material_codes.h"
 #include "da_wind_field.h"
 #include "da_wind_motors.h"
+#include "da_raw_buffer.h"
 
 // ---- Buffers ---------------------------------------------------------------------------------------------
 ByteAddressBuffer	da_shrub_elems	: register(t0);	// template elements, SHRUB_REC bytes each
 ByteAddressBuffer	da_shrub_axes	: register(t1);	// template axes, SHRUB_AXIS_REC bytes each
-ByteAddressBuffer	da_shrub_inst	: register(t2);	// the frame's instances, SHRUB_INST_REC bytes each
+DA_RAW(da_shrub_inst, t2);						// the frame's instances, SHRUB_INST_REC bytes each
 ByteAddressBuffer	da_shrub_chunks	: register(t3);	// the frame's chunks, 16 bytes each; past SHRUB_CUT_WORDS the trees'
 													// GPU cut's lists (da_tree_cut.cs), a word an element
-ByteAddressBuffer	da_shrub_tables	: register(t4);	// species and season tables, float4 units
-ByteAddressBuffer	da_shrub_bend	: register(t5);	// the frame's bends, SHRUB_BEND_REC bytes a chunk slot (da_shrub_bend.cs)
+DA_RAW(da_shrub_tables, t4);					// species and season tables, float4 units
+DA_RAW(da_shrub_bend, t5);						// the frame's bends, SHRUB_BEND_REC bytes a chunk slot (da_shrub_bend.cs)
 ByteAddressBuffer	da_shrub_aux	: register(t6);	// the trees' junction records, SHRUB_AUX_SLOT bytes a slot
 
 #define SHRUB_REC			32
@@ -80,7 +81,7 @@ uniform float4	da_shrub_bend_axis;	// the plants bent by their axes (da_shrub_ax
 #define SHRUB_T_SEAS		(SHRUB_SPECIES * SHRUB_PROF_F4)
 #define SHRUB_T_TOTAL		(SHRUB_T_SEAS + SHRUB_SPECIES * SHRUB_SEAS_F4)
 
-float4	shrub_t4	(uint f4)	{ return asfloat(da_shrub_tables.Load4(f4 * 16)); }
+float4	shrub_t4	(uint f4)	{ return asfloat(DA_LOAD4(da_shrub_tables, f4 * 16u)); }
 
 // Species s, row r (da_shrubs.cpp fill_profile):
 //  0 leaf kind (SHRUB_LEAF_*), outline (SHRUB_OUT_*), leaflets (a spray's leaves), leaflet angle (rad)
@@ -389,7 +390,8 @@ float	shrub_elem_hash	(shrub_elem E, uint kind)
 // template's first aux slot
 // (24) | its youth (8); then x the plant's first record in the frame's axis bends (da_shrub_axis_bend.cs, all ones
 // none: its chunks bend by their slots), y its template's axes, z (Vulkan) how many
-// levels of them turn (da_tree_mesh_bend.h), w unused.
+// levels of them turn (da_tree_mesh_bend.h), w (Vulkan, a tree) the wind motors that reach it: bits 0-7 this frame's
+// rows, 8-15 the previous frame's (da_veg.cpp motor_mask).
 struct shrub_inst
 {
 	float3x4	xf;
@@ -416,15 +418,16 @@ struct shrub_inst
 	uint		aux0;
 	uint		axis_bend;
 	uint		axis_count;
+	uint		motors;
 };
 
 shrub_inst	shrub_inst_load	(uint index)
 {
 	shrub_inst I;
 	const uint base = index * SHRUB_INST_REC;
-	I.xf = float3x4(asfloat(da_shrub_inst.Load4(base)), asfloat(da_shrub_inst.Load4(base + 16u)),
-		asfloat(da_shrub_inst.Load4(base + 32u)));
-	const uint4 m = da_shrub_inst.Load4(base + 48u);
+	I.xf = float3x4(asfloat(DA_LOAD4(da_shrub_inst, base)), asfloat(DA_LOAD4(da_shrub_inst, base + 16u)),
+		asfloat(DA_LOAD4(da_shrub_inst, base + 32u)));
+	const uint4 m = DA_LOAD4(da_shrub_inst, base + 48u);
 	I.species = m.x & 0xFFu;
 	I.dead = ((m.x >> 8) & 1u) != 0u;
 	I.tree = ((m.x >> 8) & 2u) != 0u;
@@ -437,21 +440,22 @@ shrub_inst	shrub_inst_load	(uint index)
 	I.ground = float(asint(m.z) >> 16) * 0.01f;
 	I.scale = f16tof32(m.w & 0xFFFFu);
 	I.seed = m.w >> 16;
-	const uint4 w = da_shrub_inst.Load4(base + 64u);
+	const uint4 w = DA_LOAD4(da_shrub_inst, base + 64u);
 	I.wdir = shrub_h2(w.x);
 	I.push = shrub_h2(w.y);
 	I.wdir_prev = shrub_h2(w.z);
 	I.push_prev = shrub_h2(w.w);
-	const uint4 t = da_shrub_inst.Load4(base + 80u);
+	const uint4 t = DA_LOAD4(da_shrub_inst, base + 80u);
 	I.tpush = shrub_h2(t.x);
 	I.tpush_prev = shrub_h2(t.y);
 	const float2 hc = shrub_h2(t.z);
 	I.tree_h = hc.x; I.climb_top = hc.y;
 	I.aux0 = t.w & 0xFFFFFFu;
 	I.youth = float(t.w >> 24) / 255.0f;
-	const uint2 ab = da_shrub_inst.Load2(base + 96u);
+	const uint4 ab = DA_LOAD4(da_shrub_inst, base + 96u);
 	I.axis_bend = ab.x;
 	I.axis_count = ab.y;
+	I.motors = ab.w;
 	return I;
 }
 
@@ -892,7 +896,8 @@ void	shrub_bend_by	(shrub_bend_rec B, inout float3 q, inout float3 n, inout floa
 // half the height and the drop that keeps the length. While the player may be in the tree, its wood on the collision
 // is held to a few centimetres (the collision does not move: a climber's handholds), the wood above it swaying on
 // from there. h: the point's rest height above the root (world), q: its bent position; the same in every pass.
-float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)
+// motors: the rows of that frame's wind motors that may reach the tree (a bit a row).
+float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev, uint motors)
 {
 	[branch] if (da_shrub_draw.w > 3.5f)
 		return q;
@@ -914,8 +919,8 @@ float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)
 		const float lc = length(dc);
 		d += ((lc > 1e-4f ? dc * (cap * tanh(lc / cap) / lc) : dc) - dc) * climber;
 	}
-	[branch] if (da_wm_count(prev) > 0)
-		d += da_tree_motors_bend_ex(q, root, hh, H, saturate(hh / H), prev);
+	[branch] if (motors != 0u && da_wm_count(prev) > 0)
+		d += da_tree_motors_bend_masked(q, root, hh, H, saturate(hh / H), prev, motors);
 	const float len = length(d);
 	const float lim = max(hh * da_trunk_bend_share(H), 1e-3f);
 	[branch] if (len > 0.001f)
@@ -923,6 +928,7 @@ float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)
 	const float drop = hh - sqrt(max(hh * hh - dot(d, d), 0.0f));
 	return q + float3(d.x, -drop, d.y);
 }
+float3	shrub_tree_sway	(float3 q, shrub_inst I, float h, bool prev)	{ return shrub_tree_sway(q, I, h, prev, 0xFFu); }
 
 // The height of a world point above the instance's root (a tree's trunk sway).
 float	shrub_root_height	(shrub_inst I, float3 p)	{ return p.y - I.xf[1].w; }

@@ -99,9 +99,14 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 	const float4 lclr = asfloat(DA_LOAD4(da_lv_lights, a + 16u));
 
 	const float2 tc = pos2d.xy * pos_decompression_params2.zw;
+#if defined(GRIZZLY_VULKAN) && defined(GBUFFER_OPTIMIZATION) && !defined(USE_MSAA)
+	// The albedo is read after the reach test: a volume's pixels over a farther surface are out of its reach.
+	gbuffer_data gbd = gbuffer_load_geometry(tc, pos2d.xy);
+#else
 	gbuffer_data gbd = gbuffer_load_data(GLD_P(tc, pos2d, ISAMPLE));
+#endif
 
-	da_spec_aa(gbd.N); DA_PBR_PIXEL( gbd );	// the lobe widened by the normal's spread over the pixel (lmodel.h)
+	da_spec_aa(gbd.N);	// the lobe widened by the normal's spread over the pixel (lmodel.h)
 
 	// A point lamp's pixel falls in the cube face of the surface itself, the one the meshes are drawn against: the
 	// virtual offset below moved the test 1.5 cm off it, a strip along every face's edge that no mesh covered.
@@ -156,9 +161,18 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 		inside = inside && da_lv_face(face_P - lpos.xyz) == (info.x >> 4);
 	[branch] if (!inside)
 		return 0.0f;
+#if defined(GRIZZLY_VULKAN) && defined(GBUFFER_OPTIMIZATION) && !defined(USE_MSAA)
+	gbuffer_load_surface(gbd, tc);
+#endif
+	DA_PBR_PIXEL( gbd );	// the pixel's material for the light model (da_pbr.h)
 
 	float rsqr;
 	const float4 lit = plight_local(m, _P.xyz, _N.xyz, lpos.xyz, lpos.w, rsqr, gbd.gloss);
+#ifdef GRIZZLY_VULKAN
+	// Nothing lit, nothing to shadow (a surface turned from the lamp: the material table and the GGX lobe are zero).
+	[branch] if (all(lit == 0.0f))
+		return 0.0f;
+#endif
 
 	float s = 1.0f;
 	// The hands take a lamp's shadow as the world where they are does: the shadow map at their rebuilt position, or the
@@ -171,8 +185,17 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 		s = shadow(PS);
 	else if ((info.y & DA_LV_SHADOW_RT) != 0u)
 		s = da_lv_rt_shadow(info.z, pos2d.xy);
+#ifdef GRIZZLY_VULKAN
+	// A shadowed pixel takes neither the contact shadow's march nor the projector's read.
+	[branch] if (s == 0.0f)
+		return 0.0f;
+#endif
 	[branch] if (!hud)
 		s *= da_local_contact_shadow(_P.xyz, lpos.xyz);
+#ifdef GRIZZLY_VULKAN
+	[branch] if (s == 0.0f)
+		return 0.0f;
+#endif
 
 	float4 lightmap = 1.0f;
 	[branch] if ((info.y & (DA_LV_LMAP_XFORM | DA_LV_LMAP_SHADOW)) != 0u)

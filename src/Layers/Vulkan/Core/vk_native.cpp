@@ -288,6 +288,11 @@ void EndNative(gvk::Context* context)
         c->InvalidateApplied();
 }
 
+bool RunNative(gvk::Context* immediate, std::function<void(gvk::Context*)> work)
+{
+    return Record(immediate, [work = std::move(work)](Context* c) { work(c); });
+}
+
 void* PersistentData(gvk::Buffer* buffer)
 {
     if (!buffer)

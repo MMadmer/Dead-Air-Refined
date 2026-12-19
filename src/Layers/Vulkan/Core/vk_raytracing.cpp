@@ -531,6 +531,46 @@ void BuildAccel(gvk::Context* context, const AccelBuild& build)
     });
 }
 
+void BuildAccels(gvk::Context* context, const AccelBuild* builds, UINT count)
+{
+    // One command for every build: the device may run them side by side (none may read another's result).
+    struct Batch
+    {
+        std::vector<Geometry> geometry;
+        std::vector<VkAccelerationStructureBuildGeometryInfoKHR> infos;
+    } batch;
+    batch.geometry.reserve(count);
+    batch.infos.reserve(count);
+    for (UINT i = 0; i < count; ++i)
+    {
+        const AccelBuild& build = builds[i];
+        if (!build.dst || !build.scratch || (build.update && !build.src))
+            continue;
+        Geometry& g = batch.geometry.emplace_back();
+        g.Fill(build.geometry, build.count, build.instances);
+        VkAccelerationStructureBuildGeometryInfoKHR& info =
+            batch.infos.emplace_back(VkAccelerationStructureBuildGeometryInfoKHR{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR});
+        info.type = build.geometry ? VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+        info.flags = VkBuildAccelerationStructureFlagsKHR(build.flags);
+        info.mode = build.update ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+        info.srcAccelerationStructure = build.update ? build.src->handle : VK_NULL_HANDLE;
+        info.dstAccelerationStructure = build.dst->handle;
+        info.scratchData.deviceAddress = build.scratch;
+    }
+    if (batch.infos.empty())
+        return;
+    RtRecord(context, [batch = std::move(batch)](Context* c) mutable {
+        std::vector<const VkAccelerationStructureBuildRangeInfoKHR*> ranges(batch.infos.size());
+        for (size_t i = 0; i < batch.infos.size(); ++i)
+        {
+            batch.infos[i].geometryCount = u32(batch.geometry[i].geometry.size());
+            batch.infos[i].pGeometries = batch.geometry[i].geometry.data();
+            ranges[i] = batch.geometry[i].ranges.data();
+        }
+        g_vk.vkCmdBuildAccelerationStructuresKHR(c->Cmd(), u32(batch.infos.size()), batch.infos.data(), ranges.data());
+    });
+}
+
 void CopyAccelCompact(gvk::Context* context, Accel* dst, Accel* src)
 {
     if (!dst || !src)

@@ -147,11 +147,16 @@ $targets = if ($Shader) {
 #                     off; the engine does not run GTAO with MSAA enabled.
 #   ssao_hbao.ps    - no main(): an include of combine_1/ssao_calc under USE_HBAO (console-only
 #                     r2_ssao_mode), checked through them; it is in the overlay for a DXC fix only.
+#   accum_sun_all_seam.ps, accum_sun_all_light.ps - the Vulkan renderer's sun accumulation in two
+#                     passes; their helpers (da_sun_seam.h) exist under GRIZZLY_VULKAN alone and no
+#                     DirectX renderer builds them. Check-DxcShaders.py --vulkan checks them.
 # Anything NOT on this list that fails is a real failure.
 $known = @(
     @{ Shader = "gather.ps";      Perm = "*" }
     @{ Shader = "gtao_render.ps"; Perm = "MSAA4" }
     @{ Shader = "ssao_hbao.ps";   Perm = "*" }
+    @{ Shader = "accum_sun_all_seam.ps";  Perm = "*" }
+    @{ Shader = "accum_sun_all_light.ps"; Perm = "*" }
 )
 # Known-unbuildable permutations of a DirectX 12 feature lane's shaders, @{ Shader = ...; Perm = ... }.
 # [dx12:async] begin known

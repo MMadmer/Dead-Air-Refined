@@ -13,6 +13,8 @@
 
 #include "Layers/Vulkan/Core/vk_api.h"
 
+#include <mutex>
+
 namespace xray::render::RENDER_NAMESPACE
 {
 // ---- device lifetime (HW.cpp, global CHW only) ---------------------------------------------
@@ -43,6 +45,10 @@ bool da_streamline_frame_limit(u32 fpsLimit);
 // ---- what the adapter runs (after the device exists) ----------------------------------------
 
 bool da_streamline_active();   // slSetD3DDevice succeeded
+// Streamline's calls it does not state thread safe (a feature's options and optimal settings, its evaluate, its
+// release) are made one at a time, under this: the evaluate runs on the thread that records the immediate context
+// while the game thread is free to ask the others.
+std::mutex& da_streamline_serial();
 bool da_streamline_dlss();     // DLSS Super Resolution / DLAA
 bool da_streamline_dlssg();    // DLSS frame generation (DX12 module only)
 u32 da_streamline_dlssg_max(); // frames it can generate per rendered frame (1 = 2x, 3 = 4x), 0 = none

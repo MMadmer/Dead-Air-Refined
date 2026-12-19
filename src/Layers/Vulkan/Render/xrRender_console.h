@@ -56,8 +56,6 @@ extern ECORE_API const xr_token qmsaa_token[];
 extern ECORE_API u32 ps_r3_msaa_atest; //=	0;
 extern ECORE_API const xr_token qmsaa__atest_token[];
 
-extern ECORE_API u32 ps_r3_minmax_sm; //	=	0;
-extern ECORE_API const xr_token qminmax_sm_token[];
 
 enum GeometryOptimizationQuality : u32
 {

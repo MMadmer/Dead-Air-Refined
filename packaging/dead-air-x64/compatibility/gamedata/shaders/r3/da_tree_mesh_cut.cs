@@ -1,26 +1,28 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The trees' SpeedTree models, the view's cut (da_trees.cpp cut_upload, da_veg.cpp mesh_cut): a group a row of the cut's
-// table - one run of the view's items, the trees of one model at one level -, each lane a tree of it: out of the view by
-// its model's bounding sphere, or behind the vegetation stage's depth pyramid (da_hzb.h), it leaves the run. The survivors are packed
-// from the run's first item of the output and the row's draws (the wood, the foliage, the flowers) take their count.
+// The trees' SpeedTree models, the cut of the view and of the sun cascades (da_trees.cpp plans_upload, da_veg.cpp
+// mesh_cut): a group a row of the cut's table - one run of the pass's items, the trees of one model at one level -, each
+// lane a tree of it: outside the pass's planes by its model's bounding sphere, or in the view behind the vegetation
+// stage's depth pyramid (da_hzb.h), it leaves the run. The survivors are packed
+// from the run's first item of the output and the row's draws (the wood, the foliage, the flowers: their places among
+// the pass's indexed draws, written by the frame's plan) take their count.
 
 #include "common.h"
 #include "da_shrub_common.h"
 #define DA_HZB_SLOT t8
 #include "da_hzb.h"
 
-// A row (48 bytes): x the run's first item, y its items, z w the wood's index count and first index, then the
-// foliage's (0 for a bare run), the flowers' (0 out of their season), the model's bounding sphere (model space: centre,
+// A row (48 bytes): x the run's first item, y its items, z w the wood's and the foliage's draws, then the flowers' (each
+// the draw's place among the pass's, ~0 none), three unused words, the model's bounding sphere (model space: centre,
 // radius).
 ByteAddressBuffer	da_tree_mesh_item	: register(t9);		// the view's items: the record, the word (8 bytes each)
 ByteAddressBuffer	da_tree_mesh_table	: register(t10);
 RWByteAddressBuffer	da_tree_mesh_out	: register(u0);		// the survivors, at their run's place
-RWByteAddressBuffer	da_tree_mesh_args	: register(u1);		// a row's three indexed draws (20 bytes each)
+RWByteAddressBuffer	da_tree_mesh_args	: register(u1);		// the pass's indexed draws (20 bytes each)
 
 uniform float4	da_tree_mesh_cut;			// x the first row of the pass, y its rows
-uniform float4	da_tree_cut_planes[6];		// the view's frustum (world): out where dot(n, p) + w > r
+uniform float4	da_tree_cut_planes[6];		// the pass's planes (world): out where dot(n, p) + w > r
 
 // The sphere's margin for the sway: the wind bends a crown about its trunk by a part of its size.
 #define CUT_SWAY	1.1f
@@ -61,12 +63,9 @@ void	main	(uint3 gid : SV_GroupID, uint lane : SV_GroupIndex)
 	GroupMemoryBarrierWithGroupSync();
 	if (lane == 0u)
 	{
-		const uint a = (gid.x + uint(da_tree_mesh_cut.x + 0.5f)) * 60u;
-		da_tree_mesh_args.Store4(a, uint4(R0.z, gs_n, R0.w, 0u));
-		da_tree_mesh_args.Store(a + 16u, 0u);
-		da_tree_mesh_args.Store4(a + 20u, uint4(R1.x, R1.x ? gs_n : 0u, R1.y, 0u));
-		da_tree_mesh_args.Store(a + 36u, 0u);
-		da_tree_mesh_args.Store4(a + 40u, uint4(R1.z, R1.z ? gs_n : 0u, R1.w, 0u));
-		da_tree_mesh_args.Store(a + 56u, 0u);
+		const uint draws[3] = {R0.z, R0.w, R1.x};
+		[unroll] for (uint d = 0u; d < 3u; ++d)
+			if (draws[d] != 0xFFFFFFFFu)
+				da_tree_mesh_args.Store(draws[d] * 20u + 4u, gs_n);
 	}
 }

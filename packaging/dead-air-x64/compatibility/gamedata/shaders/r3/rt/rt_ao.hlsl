@@ -39,6 +39,11 @@ void main( uint3 id : SV_DispatchThreadID )
 			pixel = p;
 		}
 	}
+#elif defined( RT_AO_INTERLEAVED )
+	// One pixel of each 2x2 block a frame, the four in turn (rt_ao_temporal.hlsl rebuilds the others).
+	const uint f = view.scene.w & 3u;
+	const uint2 pixel = min( id.xy * 2u + uint2( f & 1u, ( ( f >> 1 ) ^ f ) & 1u ), uint2( view.size.xy ) - 1u );
+	const float depth = ao_depth.Load( int3( pixel, 0 ) );
 #else
 	const uint2 pixel = id.xy;
 	const float depth = ao_depth.Load( int3( pixel, 0 ) );

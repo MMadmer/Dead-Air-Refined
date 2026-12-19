@@ -215,19 +215,24 @@ Per frame:
    (512², 12.5 cm) outwards and along its motion; the field springs back over a few seconds. A stamp pulls a texel
    toward its push over a tenth of a second (0.06 s), never overwrites it: the frame a standing foot's outward press
    outgrew the fading trail under it, the texel jumped from the trail's heading to the foot's and its blades spun.
+   `kPushRest` (17.5 s) after the last stamp the field is at rest: it is neither resolved nor read (`push_window`
+   places every point outside it) until the next stamp.
 5. **Occlusion** (1.6.2, compute, in the G-buffer stage): the HOM is the level's coarse occluder mesh - the
    terrain and the big buildings; walls, fences, barrels and the like are not in it. So the blades grow there, once
    the opaque world, the LODs, the trees, the shrubs and the first-person view are in the depth and before the
-   blades draw (`r2_R_render.cpp` render_details), against that depth: it is copied (`CRenderTarget::copy_depth`),
-   and the stage's depth pyramid (`da_hzb.cpp`, `r3/da_hzb.cs`, the test in `r3/da_hzb.h`; the trees' cut builds it
-   too, TREES.md "Occlusion") holds its farthest depths (level 0 at half the render size, 2 x 2 per level to one
+   blades draw (`r2_R_render.cpp` render_details), against the stage's depth pyramid (`da_hzb.cpp`, `r3/da_hzb.cs`,
+   the test in `r3/da_hzb.h`): `da_hzb_build_stage` builds it once a frame - in the clusters' second pass, or at the
+   first reader where that pass did not build one - and the plants' cut reads the same one (TREES.md "Occlusion"); an
+   older pyramid hides less, never more. It holds the depth's farthest depths (level 0 at half the render size, 2 x 2
+   per level to one
    texel, the levels side by side in one R32F texture). A group's tile whose box lies behind it keeps only its shadow,
    at the coarser lattice level the shadow's keep needs (the group's first lane tests the box for all of them; the
    record carries the tile's heights, its shadow-only level and flags - `expand_tiles` grows a HOM-hidden tile so),
    the lanes off that level dying before a slot is read; then a lane whose bounding sphere's nearest depth lies past
    the farthest depth over its rectangle on the screen (the sphere's exact perspective bounds, a pixel more, at the
    level where they span two texels) grows only its shadow casters. It is this frame's depth, so nothing lags a
-   frame behind a moving camera or a door. `r__grass_occlusion` (a session knob, 7): bit 1 the HOM's tiles, bit 2
+   frame behind a moving camera or a door (the plants and the blades drawn after the pyramid hide nothing in it).
+   `r__grass_occlusion` (a session knob, 7): bit 1 the HOM's tiles, bit 2
    the depth's lanes, 4 its groups too. Measured A/B at the eye, four headings a quarter turn apart, Extreme, DX11
    1080p on the rig (records of the view; GPU `grass` + `grass_gen`, summed over the headings):
 
@@ -242,7 +247,14 @@ Per frame:
    2.93 -> 1.98 ms). The groups' test (bit 4, 3 -> 7) hides up to 93 % of a house's groups; `grass_gen` 3.52 -> 3.10 ms
    there, the meadow's 6.18 -> 6.11 (the timer holds the ground window, the push field and the tufts as well).
    `tools/qa/water/grass_hiz.lua` shoots the modes: the shots match but for the wind's sway.
-6. **Generation** (`da_grass_gen.cs`): per lane the community of the slot's objects (picked by their
+6. **Generation** (`da_grass_gen.cs`, on Vulkan compiled as two kernels by `GRASS_PART`): the select kernel
+   (`da_grass_select.cs`) runs every lane of the frame's groups as far as the early out and the keep of the view and
+   of the two cascades (a true upper bound, before the lane's shape), and lists the lanes that may keep a record
+   (32 bits each: the group, the lane, the species, the slot's object, whether the depth hid the tile);
+   `da_grass_split_args.cs` turns the count into the evaluate kernel's indirect dispatch; the evaluate kernel
+   (`da_grass_eval.cs`) grows the listed lanes, 64 to a group, and reserves their records per wave (a lane's stem
+   leaves written by every lane of the wave in turn). The same lanes take the same maths: only the order of the
+   records inside a bin differs. Per lane the community of the slot's objects (picked by their
    bilinear palette weights; presence and cover above), the species (forb patches and scattered forbs, then
    the graminoids' clonal patches or the scattered share), an early out on the species' widest lane against
    the pixel rule before its tables are read, the clump (a Voronoi cell of 3x3 jittered points:
@@ -256,7 +268,11 @@ Per frame:
    records; folding them into the stem's far triangle there read as a field of green paddles). Shadow casters of
    the near and middle sun cascades get records of their own (their own keep per shadow texel: two texels of
    the near cascade, three of the middle one; the basal pairs cast none, a forb's leaves only up to halfway to
-   `d1`, its stem's triangle carries them beyond).
+   `d1`, its stem's triangle carries them beyond). A cascade that samples its kept map this frame
+   (`da_sun_cascade_renders`, `r__sun_cache_ms`) takes no record, and its bins keep the counts of the frame that
+   generated them; a tile's casters enter a cascade only where its shadow can fall into the view (`casts_into_view`:
+   the tile's box swept along the light, at most 40 m; for the middle cascade's kept map, into the view turned
+   `da_sun_cache_turn` every way).
 7. **Arguments** (`da_grass_args.cs`): 32 blades per instance, the record count clamped to the bin's window.
    A lane needing several records (a culm and its cauline leaves) that runs past its bin's window fills the
    slots it reserved below the cap with void records (zero shape), and a head whose culm found no room with no
@@ -313,7 +329,10 @@ chord (a blade leaves its root steeper than the chord and arches outward; the ou
 flat at the root and turning up at the end, a J), arching leaves
 drooping at the tip, a sine bob phased by hash and wind strength. The vertex shader evaluates it for this
 and the previous frame (shape, wind, motors, push and the season's growth all included) and applies the
-same screen-facing offset to both, so motion vectors are exact for TAA, FSR and DLSS. Leaves are drawn
+same screen-facing offset to both, so motion vectors are exact for TAA, FSR and DLSS. On Vulkan a far bin (past
+`d2`) that lies where the bob moves a blade's tip by under a quarter of a pixel this frame (`still_from` in
+`draw_bins`: `kBobAmp` x `kBobRate` x the tallest blade x the frame time) evaluates the shape once and takes it for
+the previous frame too, at the previous view. Leaves are drawn
 at their projected width (edge-on leaves keep a quarter), culms as screen-facing cylinders emitted top-down
 (the far LOD is an inverted triangle whose top carries the folded seed head's area and colour). Morphs in
 the last fifth before `d1` and `d2` land exactly on the next LOD's polyline. A geniculate culm (`culm_knee`)

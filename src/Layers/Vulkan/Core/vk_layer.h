@@ -1318,7 +1318,9 @@ struct StageBindings
 };
 
 // Per-context state tracking: the immediate context works on Resource::states; a deferred context keeps its
-// own map and records the first requirement of every subresource.
+// own record of every resource it touches and of the first requirement of every subresource. A list asks for the
+// same textures draw after draw, so the record is found by one probe of a flat table and a read that asks nothing
+// new of a resource the list has only read ends there, whatever the number of its mips and layers.
 class StateTracker
 {
 public:
@@ -1333,19 +1335,35 @@ public:
     void Reset();
 
 private:
+    // A list's record of one resource. Its subresources lie in m_first / m_current / m_touched from `base` on:
+    // the first access of each (the list's entry requirement), its state now, and 0 untouched, 1 only read in the
+    // entry layout, 2 transitioned or written.
     struct Local
     {
-        std::vector<ImageState> first;   // the first access of each subresource (the list's entry requirement)
-        std::vector<ImageState> current;
-        std::vector<u8> touched;         // 0 untouched, 1 only read in the entry layout, 2 transitioned or written
+        Resource* resource = nullptr;
+        u32 base = 0;
+        u32 count = 0;
+        // Every subresource has only been read, in `layout`, by at least `stages` and `access`.
+        bool onlyRead = false;
+        VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
+        VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_NONE;
+        VkAccessFlags2 access = VK_ACCESS_2_NONE;
     };
     Local& LocalOf(Resource* resource, u32 count);
-    // One subresource: the immediate's own state or the list's.
-    bool Access(Resource* resource, u32 sub, u32 count, VkImageLayout layout, VkPipelineStageFlags2 stages,
-        VkAccessFlags2 access, VkPipelineStageFlags2& srcStages, VkAccessFlags2& srcAccess, VkImageLayout& oldLayout);
+    // A read the record already covers whole.
+    static bool Covered(const Local& local, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access);
+    // Sets `onlyRead` and what goes with it from the subresources.
+    void Summarize(Local& local);
+    // One subresource of a list's record.
+    bool Access(Local& local, u32 sub, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access,
+        VkPipelineStageFlags2& srcStages, VkAccessFlags2& srcAccess, VkImageLayout& oldLayout);
     Context* m_context = nullptr;
     bool m_deferred = false;
-    std::unordered_map<Resource*, Local> m_local;
+    std::vector<Local> m_locals;      // in the order of first use
+    std::vector<u32> m_slots;         // open addressing by the resource's address: index + 1 into m_locals, 0 free
+    std::vector<ImageState> m_first;
+    std::vector<ImageState> m_current;
+    std::vector<u8> m_touched;
 };
 
 // A texture update copied into upload memory: what the recording thread copies into the image.

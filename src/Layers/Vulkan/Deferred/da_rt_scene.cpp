@@ -533,6 +533,14 @@ struct DaRtScene
     DaRtBuffer* tlas_scratch{};
     gvk::ShaderResourceView* tlas_view{};
     bool tlas_dynamic{}; // the top-level structure holds moving objects
+    // What the top level was last built from: a frame that changes nothing builds nothing, one that only moves or refits
+    // what it holds updates it in place (da_rt_build_tlas).
+    xr_vector<DaRtInstanceDesc> tlas_last_dynamic;
+    u32 tlas_last_total{};
+    u32 tlas_last_flags{};
+    u32 tlas_updates{}; // updates since the last full build
+    bool tlas_valid{};
+    bool tlas_blas_changed{}; // a structure the top level names was refitted this frame
 
     // Bindless: every static texture in one range (the records index it), every engine buffer its slot.
     xr_vector<ref_texture> textures;
@@ -886,11 +894,12 @@ bool da_rt_create_tlas(u32 capacity)
     for (const u32 flags : {u32(DaRtBuildFastTrace), u32(DaRtBuildFastBuild)})
     {
         DaRtSizes sizes;
-        if (!da_rt_sizes(nullptr, capacity, flags, sizes))
+        if (!da_rt_sizes(nullptr, capacity, flags | DaRtBuildAllowUpdate, sizes))
             return false;
         result = std::max(result, sizes.result);
-        scratch = std::max(scratch, sizes.build);
+        scratch = std::max({scratch, sizes.build, sizes.update});
     }
+    g_scene.tlas_valid = false;
     if (!result || !(g_scene.tlas = da_rt_accel_create(da_align(result, kAsAlign), true, "rt tlas")) ||
         !(g_scene.tlas_scratch = da_rt_buffer_create(da_align(std::max<u64>(scratch, 256), kAsAlign), "rt tlas scratch")) ||
         !(g_scene.tlas_view = da_rt_accel_view(g_scene.tlas)))
@@ -903,6 +912,28 @@ bool da_rt_create_tlas(u32 capacity)
 bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32 dynamic_count, bool fast_build)
 {
     const u32 total = u32(g_scene.instances.size()) + dynamic_count;
+    const u32 flags = (fast_build ? DaRtBuildFastBuild : DaRtBuildFastTrace) | DaRtBuildAllowUpdate;
+    const bool blas_changed = std::exchange(g_scene.tlas_blas_changed, false);
+    // The static instances change only with the scene (which makes the structure anew): the moving ones decide. The same
+    // records and no refit: the structure is this frame's already. The same structures, masks, flags and ids with other
+    // transforms, or a refit: an update, at most kTlasUpdates in a row, since an update keeps the tree the last full
+    // build chose and moved boxes only grow its nodes.
+    constexpr u32 kTlasUpdates = 30;
+    bool update = false;
+    if (g_scene.tlas_valid && g_scene.binding.tlas && total == g_scene.tlas_last_total && flags == g_scene.tlas_last_flags &&
+        dynamic_count == g_scene.tlas_last_dynamic.size())
+    {
+        const DaRtInstanceDesc* last = g_scene.tlas_last_dynamic.data();
+        if (!blas_changed && (!dynamic_count || !std::memcmp(dynamic, last, dynamic_count * sizeof(DaRtInstanceDesc))))
+            return true;
+        update = g_scene.tlas_updates < kTlasUpdates;
+        for (u32 i = 0; update && i < dynamic_count; ++i)
+        {
+            const DaRtInstanceDesc& a = dynamic[i];
+            const DaRtInstanceDesc& b = last[i];
+            update = a.accel == b.accel && a.id == b.id && a.mask == b.mask && a.contribution == b.contribution && a.flags == b.flags;
+        }
+    }
     const u64 bytes = u64(std::max(total, 1u)) * sizeof(DaRtInstanceDesc);
     // Instance records start at 16 bytes (gvk::RAYTRACING_INSTANCE_DESCS_BYTE_ALIGNMENT, Vulkan the same).
     const DaRtUpload span = section.upload(bytes, 16);
@@ -922,9 +953,11 @@ bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32
 
     DaRtBuild build;
     build.dst = g_scene.tlas;
+    build.src = g_scene.tlas;
     build.count = total;
     build.instances = span.address;
-    build.flags = fast_build ? DaRtBuildFastBuild : DaRtBuildFastTrace;
+    build.flags = flags;
+    build.update = update;
     build.scratch = da_rt_address(g_scene.tlas_scratch);
     // The previous build's readers and this build's scratch.
     section.accel_barrier();
@@ -932,6 +965,11 @@ bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32
     section.accel_barrier(g_scene.tlas);
     g_scene.tlas_dynamic = dynamic_count != 0;
     g_scene.binding.tlas = g_scene.tlas_view;
+    g_scene.tlas_valid = true;
+    g_scene.tlas_last_total = total;
+    g_scene.tlas_last_flags = flags;
+    g_scene.tlas_updates = update ? g_scene.tlas_updates + 1 : 0;
+    g_scene.tlas_last_dynamic.assign(dynamic, dynamic + dynamic_count);
     return true;
 }
 
@@ -1219,6 +1257,8 @@ bool da_rt_scene_build()
         section.accel_barrier();
         for (u32 i = 0; i < g_scene.instances.size(); ++i)
             g_scene.instances[i].accel = da_rt_address(g_scene.blases[instance_blas[i]].as);
+        // The static instances name the compacted structures now: a full build.
+        g_scene.tlas_valid = false;
         tlas_built = da_rt_build_tlas(section, nullptr, 0, false);
     }
     cleanup();
@@ -1557,6 +1597,7 @@ bool da_rt_build_rigid(DaRtSection& section, DaRtDynBlas& entry, const DaRtTrian
     build.flags = DaRtBuildFastTrace;
     build.scratch = da_rt_address(g_scene.dyn_scratch) + scratch_used;
     section.build(build);
+    g_scene.tlas_blas_changed = true;
     scratch_used += scratch;
     entry.built = true;
     g_scene.memory += sizes.result;
@@ -1833,6 +1874,8 @@ void da_rt_update_dynamic(DaRtSection& section)
 
     // Rigid meshes: built once, instanced with this frame's world. Their buffers are looked up every
     // frame the entry is used, so they live at least as long as it does.
+    {
+    CGpuTimerScope rigid_gpu(CGpuTimers::RtSceneBlas);
     for (DaRtRigidCandidate& c : rigid)
     {
         DaRtMesh mesh = c.mesh;
@@ -1904,6 +1947,8 @@ void da_rt_update_dynamic(DaRtSection& section)
             da_rt_address(entry.as), c.root);
     }
 
+    }
+
     // Characters: pre-skinned into their own vertices, the structure refitted (rebuilt every 30 frames).
     const DaRtPipeline skin_pipeline = da_rt_skin_pipeline();
     struct Refit
@@ -1913,6 +1958,19 @@ void da_rt_update_dynamic(DaRtSection& section)
         bool update;
     };
     xr_vector<Refit> refits;
+    // Every part's skinning in one dispatch (rt_skin.hlsl's Vulkan path): the parts, and the part of each group.
+    struct SkinPart
+    {
+        DaRtAddress source, palette, out;
+        u32 vertices, bones, first_group, padding;
+    };
+    static_assert(sizeof(SkinPart) == 40, "rt_skin.hlsl reads 40 bytes a part");
+    static xr_vector<SkinPart> skin_parts;
+    static xr_vector<u32> skin_groups;
+    skin_parts.clear();
+    skin_groups.clear();
+    // A dispatch's groups along one axis (rt_skin.hlsl kSkinRow): the frame's groups past it are the dispatch's next rows.
+    constexpr u32 kSkinRow = 65535;
     for (const DaRtSkinCandidate& c : skin)
     {
         if (!skin_pipeline)
@@ -1978,17 +2036,10 @@ void da_rt_update_dynamic(DaRtSection& section)
             rows[b * 3 + 1].set(m._12, m._22, m._32, m._42);
             rows[b * 3 + 2].set(m._13, m._23, m._33, m._43);
         }
-        const u32 constants[4] = {entry.vertices, bones, 0, 0};
-        DaRtDispatch d;
-        d.pipeline = skin_pipeline;
-        d.constants = constants;
-        d.constants_size = sizeof(constants);
-        d.tables[0] = da_rt_address(source->buffer);
-        d.tables[1] = palette.address;
-        d.raw_output = da_rt_address(entry.out);
-        d.groups_x = (entry.vertices + 63) / 64;
-        if (!section.dispatch(d))
-            continue;
+        const u32 groups = (entry.vertices + 63) / 64;
+        skin_parts.push_back({da_rt_address(source->buffer), palette.address, da_rt_address(entry.out), entry.vertices, bones,
+            u32(skin_groups.size()), 0});
+        skin_groups.insert(skin_groups.end(), groups, u32(skin_parts.size() - 1));
         Refit& r = refits.emplace_back();
         r.entry = &entry;
         r.geometry = da_rt_triangles(da_rt_address(entry.out), kPackedStride, entry.vertices, ib + first * 2, count, false);
@@ -1996,10 +2047,40 @@ void da_rt_update_dynamic(DaRtSection& section)
     }
     if (!refits.empty())
     {
+        CGpuTimerScope gpu(CGpuTimers::RtSceneSkin);
+        const u64 part_bytes = skin_parts.size() * sizeof(SkinPart);
+        const u64 group_bytes = skin_groups.size() * sizeof(u32);
+        const DaRtUpload parts = section.upload(part_bytes, 16);
+        const DaRtUpload groups = section.upload(group_bytes, 16);
+        bool skinned = false;
+        if (parts.cpu && groups.cpu)
+        {
+            std::memcpy(parts.cpu, skin_parts.data(), part_bytes);
+            std::memcpy(groups.cpu, skin_groups.data(), group_bytes);
+            const u32 total = u32(skin_groups.size());
+            const u32 constants[4] = {total, 0, 0, 0};
+            DaRtDispatch d;
+            d.pipeline = skin_pipeline;
+            d.constants = constants;
+            d.constants_size = sizeof(constants);
+            d.tables[0] = parts.address;
+            d.tables[1] = groups.address;
+            d.groups_x = std::min(total, kSkinRow);
+            d.groups_y = (total + kSkinRow - 1) / kSkinRow;
+            skinned = section.dispatch(d);
+        }
+        if (!skinned)
+            refits.clear();
+    }
+    if (!refits.empty())
+    {
+        CGpuTimerScope gpu(CGpuTimers::RtSceneBlas);
         da_rt_require_geometry(section);
         for (const Refit& r : refits)
             section.written(r.entry->out);
         constexpr u32 skinned_flags = DaRtBuildFastBuild | DaRtBuildAllowUpdate;
+        xr_vector<DaRtBuild> builds;
+        builds.reserve(refits.size());
         for (Refit& r : refits)
         {
             DaRtSkinned& entry = *r.entry;
@@ -2019,7 +2100,7 @@ void da_rt_update_dynamic(DaRtSection& section)
             const u64 scratch = r.update ? entry.update_scratch : entry.build_scratch;
             if (scratch_used + scratch > g_scene.dyn_scratch_size)
                 continue;
-            DaRtBuild build;
+            DaRtBuild& build = builds.emplace_back();
             build.dst = entry.as;
             build.src = entry.as;
             build.geometry = &r.geometry;
@@ -2027,7 +2108,6 @@ void da_rt_update_dynamic(DaRtSection& section)
             build.flags = skinned_flags;
             build.update = r.update;
             build.scratch = da_rt_address(g_scene.dyn_scratch) + scratch_used;
-            section.build(build);
             scratch_used += scratch;
             if (!r.update)
             {
@@ -2035,6 +2115,8 @@ void da_rt_update_dynamic(DaRtSection& section)
                 entry.built_frame = frame_index;
             }
         }
+        section.build(builds.data(), u32(builds.size()));
+        g_scene.tlas_blas_changed = g_scene.tlas_blas_changed || !builds.empty();
     }
     for (const DaRtSkinCandidate& c : skin)
     {
@@ -2078,7 +2160,11 @@ void da_rt_update_dynamic(DaRtSection& section)
     }
     // Every structure written above is complete before the top level reads it.
     section.accel_barrier();
-    const bool built = da_rt_build_tlas(section, frame.instances.data(), dynamic_count, true);
+    bool built = false;
+    {
+        CGpuTimerScope gpu(CGpuTimers::RtSceneTlas);
+        built = da_rt_build_tlas(section, frame.instances.data(), dynamic_count, true);
+    }
 
     // What the next frame's cascades may leave to the rays: the objects every part of which - their own model's and what
     // they carry - is in this top level, and something of which casts.
@@ -2409,7 +2495,10 @@ void da_rt_frame_scene(CBackend& cmd_list)
         g_scene.binding.tables[2] = 0;
         g_scene.binding.tables[3] = 0;
         if (g_scene.tlas_dynamic)
+        {
+            CGpuTimerScope gpu(CGpuTimers::RtSceneTlas);
             da_rt_build_tlas(section, nullptr, 0, false);
+        }
     }
     // Eviction releases after the GPU is done; a structure the top level still names was just
     // replaced by this frame's build.

@@ -4,7 +4,8 @@
 // The cluster hierarchy's indices (docs/dead-air/CLUSTERS.md; da_cluster_cull.cs, da_cluster_args.cs): a group a kept
 // cluster, a lane two of its triangles, writes their six 16-bit indices - each corner's byte in the cluster's vertex
 // table, the table's word the vertex in the level's own vertex buffer - into its draw's list at the place the cull gave
-// it (an odd count's last pair ends with a triangle of no area).
+// it - on Vulkan the start of its band in the list (da_cluster_args.cs) and its place in the band (an odd count's last
+// pair ends with a triangle of no area).
 
 #include "da_cluster.h"
 
@@ -17,6 +18,9 @@ ByteAddressBuffer	da_cl_counts	: register(t5);
 RWByteAddressBuffer	da_cl_indices	: register(u0);	// the frame's index pool, the draws' index buffer
 
 uniform float4	da_cl_view;		// x the list's first, y its room, z the args' first draw byte, w the view
+#ifdef GRIZZLY_VULKAN
+uniform float4	da_cl_view2;	// x the draws' first counter
+#endif
 
 uint3	da_cl_tri	(uint t)
 {
@@ -44,10 +48,19 @@ void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
 	const uint t0 = tid.x * 2u;
 	if (t0 >= c.tris)
 		return;
+#ifdef GRIZZLY_VULKAN
+	const uint draw = e.y & 0xFFFFu, band = e.y >> 16;
+	// A draw the pool could not take has no room: nothing is written.
+	if (da_cl_args.Load(uint(da_cl_view.z) + draw * 20u) == 0u)
+		return;
+	const uint start = da_cl_args.Load(uint(da_cl_view.z) + draw * 20u + 8u) +
+		da_cl_counts.Load((uint(da_cl_view2.x) + draw * DA_CL_BANDS + band) * 4u) + e.z;
+#else
 	const uint start = da_cl_args.Load(uint(da_cl_view.z) + e.y * 20u + 8u) + e.z;
 	// A draw the pool could not take has no room: nothing is written.
 	if (da_cl_args.Load(uint(da_cl_view.z) + e.y * 20u) == 0u)
 		return;
+#endif
 	const uint3 a = da_cl_tri(c.tri_first + t0);
 	const uint3 b = t0 + 1u < c.tris ? da_cl_tri(c.tri_first + t0 + 1u) : a.xxx;
 	const uint i0 = da_cl_vertex(c.vert_first + a.x), i1 = da_cl_vertex(c.vert_first + a.y), i2 = da_cl_vertex(c.vert_first + a.z);

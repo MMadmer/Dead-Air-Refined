@@ -122,9 +122,10 @@ bool allocate(DaFroxels& f, u32 tier)
         desc.MipLevels = 1;
         desc.Format = i == kInt ? gvk::FORMAT_R16G16B16A16_FLOAT : gvk::FORMAT_R16G16_FLOAT;
         desc.Usage = gvk::USAGE_DEFAULT;
-        desc.BindFlags = gvk::BIND_SHADER_RESOURCE | (i == kHist ? 0u : u32(gvk::BIND_UNORDERED_ACCESS));
+        // The air and its history trade places every frame: both are written.
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE | gvk::BIND_UNORDERED_ACCESS;
         if (FAILED(HW.pDevice->CreateTexture3D(&desc, nullptr, &f.tex[i])) ||
-            (i != kHist && FAILED(HW.pDevice->CreateUnorderedAccessView(f.tex[i], nullptr, &f.uav[i]))))
+            FAILED(HW.pDevice->CreateUnorderedAccessView(f.tex[i], nullptr, &f.uav[i])))
         {
             Msg("! [froxels] the %ux%ux%u volumes could not be created: no volumetric sunlight", f.w, f.h, f.d);
             release(f);
@@ -296,6 +297,10 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
     cmd_list.set_ZB(nullptr);
     if (cascades)
         rt_smap_depth->set_slice_read(-1);
+    f.named[kCur]->surface_set(f.tex[kCur]);
+    f.named[kHist]->surface_set(f.tex[kHist]);
+    // (The two names took each other's volume: a stage that still holds either name is bound again.)
+    cmd_list.Invalidate();
 
     dispatch(cmd_list, &*f.shader->E[0], f.uav[kCur], (f.w + 7) / 8, (f.h + 7) / 8, f.d, [&]
     {
@@ -312,8 +317,11 @@ bool CRenderTarget::phase_froxels(CBackend& cmd_list)
     });
     if (cascades)
         rt_smap_depth->set_slice_read(SE_SUN_FAR);
-    // The next frame's history: the injection cannot read the volume it writes.
-    HW.get_context(cmd_list.context_id)->CopyResource(f.tex[kHist], f.tex[kCur]);
+    // The next frame's history: the injection cannot read the volume it writes, so the next one writes the other volume
+    // and reads this one. The names follow at the next injection: the integration and the lit particles of this frame
+    // read this frame's air.
+    std::swap(f.tex[kCur], f.tex[kHist]);
+    std::swap(f.uav[kCur], f.uav[kHist]);
     f.frame = Device.dwFrame;
     f.prev_viewproj = Device.mFullTransform;
     if (!scatter)
