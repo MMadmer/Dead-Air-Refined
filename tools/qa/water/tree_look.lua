@@ -4,6 +4,8 @@
 -- every step starts from the levels and the antialiasing the save had. Each step settles, then "[qa] tree begin <n>" ...
 -- "[qa] tree shot <n> <step>" brackets the r__gpu_log lines that average it; r__trees_stats and the shot follow. A pinned July noon in clear weather, no wind.
 --   qa_tree_plan = "0;10;20;30;20|r__trees_st_lod 1;20|r__trees_st_lod 2;20|r__trees_st_lod 3"
+-- A step "@<x>,<y>,<z>,<metres>,<side>" stands at a tree instead: the eye that far from the place (a probe's: the trunk's
+-- foot) to its side (radians round it), 1.6 m up, looking at it.
 --   qa_tree_up = 0.3   metres over the eye's height
 --   qa_tree_level = "l10_red_forest"   the level to look at instead of the save's (give the eye with it)
 --   qa_tree_eye = "x,y,z"   the eye in world metres instead of the save's (a trunk or a fork framed close)
@@ -33,6 +35,20 @@ local function place(fwd)
 		false)
 end
 
+-- The eye at a tree: its foot's place, the distance, the side.
+local function stand_at(t)
+	local a = t[5] or 0
+	local pos = vector():set(t[1] + math.sin(a) * t[4], t[2] + 1.6, t[3] + math.cos(a) * t[4])
+	local to = vector():set(t[1] - pos.x, 0, t[3] - pos.z):normalize()
+	level.set_cam_custom_position_direction(pos, vector():set(to:getH(), -0.1, 0), 0, false, false)
+end
+
+local function numbers(text)
+	local t = {}
+	for x in string.gmatch(text or "", "[^,]+") do t[#t + 1] = tonumber(x) end
+	return t
+end
+
 local function on_update()
 	if not db.actor then return end
 	device():pause(false)
@@ -57,11 +73,6 @@ local function on_update()
 		cmd("wind_force 0")
 		eye = vector():set(device().cam_pos)
 		dir0 = vector():set(device().cam_dir)
-		local function numbers(text)
-			local t = {}
-			for x in string.gmatch(text or "", "[^,]+") do t[#t + 1] = tonumber(x) end
-			return t
-		end
 		local e = numbers(qa_tree_eye)
 		if #e == 3 then eye = vector():set(e[1], e[2], e[3]) end
 		local a = numbers(qa_tree_aim)
@@ -75,7 +86,8 @@ local function on_update()
 		for item in string.gmatch(qa_tree_plan or "0;10;20;30;20|r__trees_st_lod 1;20|r__trees_st_lod 2;20|r__trees_st_lod 3", "[^;]+") do
 			local s = { cmds = {}, label = item }
 			for part in string.gmatch(item, "[^|]+") do
-				if not s.fwd then s.fwd = tonumber(part) or 0 else s.cmds[#s.cmds + 1] = part end
+				if part:sub(1, 1) == "@" then s.tree = numbers(part:sub(2)) s.fwd = 0
+				elseif not s.fwd then s.fwd = tonumber(part) or 0 else s.cmds[#s.cmds + 1] = part end
 			end
 			plan[#plan + 1] = s
 		end
@@ -103,7 +115,7 @@ local function on_update()
 		cmd("r__trees_st_lod -1")
 		cmd("r__aa " .. aa0)
 		for _, x in ipairs(s.cmds) do cmd(x) end
-		place(s.fwd)
+		if s.tree then stand_at(s.tree) else place(s.fwd) end
 		go("settle")
 	elseif stage == "settle" and now - t0 > 3000 then
 		say(string.format("[qa] tree begin %02d", shots + 1))

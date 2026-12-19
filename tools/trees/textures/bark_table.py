@@ -125,7 +125,7 @@ def write_sources():
 TEXTURES = [
     # Scots pine
     dict(name='pine_plates', species=['pin_syl'], zone='base', src='acg:Bark004', mm_px=0.387, metres=0.50,
-         target='#6c6558', rough=0.9, susc=0.45, depth=25.0,
+         target='#6c6558', rough=0.9, susc=0.45, depth=16.0, nstr=0.7,
          why='near species: an unnamed conifer scan whose pinkish-grey plates between dark furrows are the old Scots '
              'pine\'s; no CC0 scan of Pinus sylvestris found'),
     dict(name='pine_mirror', species=['pin_syl'], zone='upper', src='wm:pin_syl/054f', mm_px=0.135, metres=0.12,
@@ -137,7 +137,7 @@ TEXTURES = [
              'the depth'),
     # Norway spruce
     dict(name='spruce', species=['pic_abi'], zone='all', src='wm:pic_abi/002f', mm_px=0.17, metres=0.25,
-         region=(0.04, 0.03, 0.96, 0.97), target='#6a645c', rough=0.88, susc=0.5, relief_mm=2.5,
+         region=(0.04, 0.03, 0.96, 0.97), target='#6a645c', rough=0.88, susc=0.5, relief_mm=4.0,
          why='Commons photograph of a Norway spruce\'s trunk (Famartin, New Jersey): thin grey-brown scales; mm per '
              'pixel from the scales\' spacing set to 18 mm; no free scan of Picea abies found'),
     # Silver and downy birch
@@ -165,7 +165,7 @@ TEXTURES = [
          region=(0, 0.5, 1, 1), target='#747060', rough=0.9, susc=0.5,
          why='near: the black poplar scan (a parent of P. x canadensis), another stretch of the trunk'),
     dict(name='aspen_base', species=['pop_tre'], zone='base', src='wm:pop_tre/034f', mm_px=0.23, metres=0.34,
-         region=(0.06, 0.02, 0.96, 0.98), target='#787062', rough=0.9, susc=0.55, relief_mm=3.0,
+         region=(0.06, 0.02, 0.96, 0.98), target='#787062', rough=0.9, susc=0.55, relief_mm=5.0,
          why='Commons photograph of an old aspen\'s foot in soft light: grey bark cracked into plates; mm per pixel '
              'from the plates\' width set to 30 mm'),
     dict(name='poplar_white_base', species=['pop_alb'], zone='base', src='grove:BlackPoplar65', metres=0.55,
@@ -174,7 +174,7 @@ TEXTURES = [
              'like it; the one Commons photograph of a P. alba foot close up (Swierklaniec) is in low sun, its '
              'furrows black with cast shadow'),
     dict(name='oak', species=['que_rob'], zone='base', src='wm:que_rob/020f', mm_px=0.21, metres=0.27,
-         region=(0.04, 0.02, 0.8, 0.98), target='#756f64', rough=0.9, susc=0.55, relief_mm=5.0,
+         region=(0.04, 0.02, 0.8, 0.98), target='#756f64', rough=0.9, susc=0.55, relief_mm=9.0,
          why='Commons photograph of a pedunculate oak\'s trunk in soft light (Efremov Grove): long grey ridges '
              'between deep furrows; mm per pixel from the ridges\' spacing set to 4 cm; no free scan of Q. robur'),
     dict(name='red_oak', species=['que_rub'], zone='all', src='grove:NorthernRedOak60', metres=0.50,
@@ -211,12 +211,12 @@ TEXTURES = [
              'pixel from the trunk\'s width (about 35 cm); the colour between the photo pack\'s mossy (#81745c) and '
              'grey (#baaaa2) values (its two review photographs average #848484)'),
     dict(name='elm_white', species=['ulm_lae'], zone='all', src='wm:ulm_lae/021f', mm_px=0.25, metres=0.38,
-         region=(0.03, 0.02, 0.97, 0.98), target='#685d56', rough=0.9, susc=0.5, relief_mm=4.0,
+         region=(0.03, 0.02, 0.97, 0.98), target='#685d56', rough=0.9, susc=0.5, relief_mm=6.5,
          why='Commons photograph of a European white elm\'s trunk in soft light: grey-brown flaking ridges; mm per '
              'pixel from the ridges\' spacing set to 25 mm'),
     dict(name='elm_field', species=['ulm_min'], zone='all', src='wm:ulm_min/030f', mm_px=0.19, metres=0.30,
          region=(0.03, 0.02, 0.97, 0.98), target='#524a3e', clip_hi=1.4, sat=0.6, rough=0.9, susc=0.6,
-         relief_mm=3.5,
+         relief_mm=6.0,
          why='Commons photograph of a field elm\'s old trunk: small grey-brown plates, lichen softened; mm per pixel '
              'from the plates\' spacing set to 22 mm'),
     # Rowan
@@ -257,19 +257,19 @@ TEXTURES = [
              'review photographs (the photo pack has no bark of it)'),
     # Black locust, box elder, orchard trees, walnut: no free scan of the species; the nearest bark that was scanned
     dict(name='robinia', species=['rob_pse'], zone='all', src='wm:rob_pse/021f', mm_px=0.27, metres=0.40,
-         region=(0.04, 0.03, 0.96, 0.97), target='#786e56', rough=0.9, susc=0.5, relief_mm=4.0,
+         region=(0.04, 0.03, 0.96, 0.97), target='#786e56', rough=0.9, susc=0.5, relief_mm=9.0,
          why='Commons photograph of a large black locust\'s bark in soft light: thick ridges interlacing round '
              'deep furrows; mm per pixel from the ridges\' spacing set to 35 mm'),
     dict(name='box_elder', species=['ace_neg'], zone='all', src='wm:ace_neg/000f', mm_px=0.167, metres=0.25,
-         region=(0.04, 0.03, 0.96, 0.97), target='#615959', rough=0.86, susc=0.45, relief_mm=2.5,
+         region=(0.04, 0.03, 0.96, 0.97), target='#615959', rough=0.86, susc=0.45, relief_mm=5.0,
          why='Commons photograph of a box elder\'s bark in soft light: narrow shallow interlacing ridges; mm per '
              'pixel from the ridges\' spacing set to 20 mm'),
     dict(name='apple', species=['mal_dom'], zone='all', src='wm:mal_dom/008f', mm_px=0.20, metres=0.30,
-         region=(0.03, 0.03, 0.97, 0.97), target='#4b433c', rough=0.86, susc=0.5, relief_mm=2.5,
+         region=(0.03, 0.03, 0.97, 0.97), target='#4b433c', rough=0.86, susc=0.5, relief_mm=3.5,
          why='Commons photograph of an old apple tree\'s bark: grey-brown scales flaking off over paler fresh bark; '
              'mm per pixel from the flakes (2-6 cm)'),
     dict(name='pear', species=['pyr_com'], zone='all', src='wm:pyr_com/018f', mm_px=0.17, metres=0.27,
-         region=(0.02, 0.02, 0.98, 0.98), target='#807668', rough=0.88, susc=0.5, relief_mm=3.0,
+         region=(0.02, 0.02, 0.98, 0.98), target='#807668', rough=0.88, susc=0.5, relief_mm=5.0,
          why='Commons photograph of an old pear\'s bark (Kalchbuehler) in soft light: small square plates; mm per '
              'pixel from the plates\' width set to 25 mm'),
     dict(name='plum', species=['pru_dom'], zone='all', src='wm:pru_dom/003f', mm_px=0.11, metres=0.12,
@@ -278,7 +278,7 @@ TEXTURES = [
              'red-brown inner bark; its lower right part, where the strips run straight past the old wound; mm per '
              'pixel from the strips (8-12 mm)'),
     dict(name='walnut', species=['jug_reg'], zone='base', src='wm:jug_reg/021f', mm_px=0.236, metres=0.23,
-         region=(0.02, 0.02, 0.98, 0.46), target='#8c7d6e', sat=0.5, rough=0.9, susc=0.55, relief_mm=4.0,
+         region=(0.02, 0.02, 0.98, 0.46), target='#8c7d6e', sat=0.5, rough=0.9, susc=0.55, relief_mm=6.5,
          why='Commons photograph of an old walnut\'s trunk (Kleve-Warbeyen): grey bark split into a net of '
              'fissures (its upper half: the lower holds lichen discs); mm per pixel from the fissures\' spacing '
              'set to 25 mm'),

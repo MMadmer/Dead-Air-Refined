@@ -154,10 +154,19 @@ its variants share it) wears one mesh on the GPU, built on the task pool at the 
 tree's size is its transform's. A vertex (36 bytes, `pack_vertex`): the position,
 the wood's offset to its place at the next level (half floats), the occlusion, the flags (1 the file's binormal
 mirrored; the wood's bone order off the trunk in 2 bits and its radius in 5, 0.5 cm x 2^(k/3); the foliage's 2 the
-first vertex of a triangle), the normal and the texture's side (octahedral), the texture's coordinates (the wood's in
-the model's metres: the median scale of the finest level's triangles by their area), and the wood's limb (weight,
+first vertex of a triangle), the normal and the texture's side (octahedral), the texture's coordinates (the wood's: the
+turn round its part in 10 bits, the part's girth in 6, 1 cm x 2^(k/6), and the turns along it, a half float), and the
+wood's limb (weight,
 phase, sway axis's heading, length in decimetres) or the leaf's record. The indices are 32-bit, from a run's first
 vertex. The triangles are let go once on the GPU: a model keeps its measures and its collision.
+
+**The bark's size.** A part of the wood - the trunk, a limb, a twig - is a tube of its own in the file, its texture in
+whole turns round it and as long as it is wide, at a scale of its own. `bark_parts` finds the parts (the triangles'
+connected vertices) and each one's girth (its metres a unit of the texture times its turns, three quarters of its skin
+slimmer: the bole's, not the tapering top's); a coarser level's part takes the finest level's girth by their bone. The
+vertex shader lays the nearest whole number of the species' tiles round the girth, at least one, and as many along, so a
+bark has its photographed size on every part and no seam. (One scale for a whole model is its twigs', most of its skin:
+it drew the bark four times its size on a trunk, up to ten, and a trunk at arm's length was a blur.)
 
 **The wood** is the file's levels (five; a small tree may have four), each running to the next one's places.
 
@@ -243,8 +252,8 @@ the first-person view); behind a wall, a hill or a house a tree joins no draw. W
 
 **Shading.** The vertex shaders `r3\da_tree_mesh_*.vs` fill the shrubs' pixel shaders' inputs. The wood
 (`da_tree_mesh_wood.vs` under `da_shrub_wood_solid.ps` at the finest level, `da_tree_mesh_wood_far.vs` under
-`da_shrub_wood_far.ps` past it and over the billboard's band) wears the species' bark by the file's coordinates over
-the species' tile (`bark_scale`), its upper bark (`bark_tex_upper`, `bark_scale_upper`) over its zone (`bark_zone`,
+`da_shrub_wood_far.ps` past it and over the billboard's band) wears the species' bark by its part's turns and girth
+(*The bark's size*) over the species' tile (`bark_scale`), its upper bark (`bark_tex_upper`, `bark_scale_upper`) over its zone (`bark_zone`,
 `bark_zone_mode`, `bark_zone_order`; the zone's heights count from the ground round the trunk - the median of the
 level's static ground at four points a hand past the trunk's ring -), its young twig's skin under the species'
 `twig_r` by its bone's radius; its front faces are the outside (a mirrored placement turns the cull). The foliage

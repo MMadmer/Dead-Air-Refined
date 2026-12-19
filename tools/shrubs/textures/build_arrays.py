@@ -28,7 +28,7 @@ the branch card (a whole branchlet), and every photographed layer's square is it
 box (r3/da_shrub_mass.h clump_card): a layer of other proportions is drawn into it at its own (build/arrays/even), a
 narrower one centred across it, a broader one shortened toward its petiole.
 
-usage: build_arrays.py [--tools <DirectXTex bin>] [--src <dir with the manifests and build/>] [--repin-shrubs]
+usage: build_arrays.py [--tools <DirectXTex bin>] [--src <dir with the manifests and build/>] [--repin-shrubs] [--bark]
 """
 import argparse
 import concurrent.futures
@@ -507,26 +507,52 @@ def array(tools, tid, files, out_name, pins, shrubs, coverage=False, wrap=False,
     return dst, len(missing)
 
 
+def bark_means(bark, bt):
+    """Each bark type's mean colour (sRGB: the far tiers' and the bare cells' bark)."""
+    return dict(zip([t['name'] for t in bark['types']], each(lambda f: '#%02X%02X%02X' % tuple(
+        int(round(x)) for x in np.asarray(Image.open(f + '_d.png').convert('RGB'), dtype=np.float64).reshape(-1, 3)
+        .mean(axis=0)), bt)))
+
+
+def bark_only(args, bark, bt):
+    """The bark arrays alone, their types the ones already bound: the leaf arrays and their layers stay as they are."""
+    stats_path, layers_path = os.path.join(SRC, 'texture_stats.json'), os.path.join(SRC, 'out', 'tree_layers.json')
+    stats, tl = load_json(stats_path), load_json(layers_path)
+    names = [t['name'] for t in bark['types']]
+    bound = {n: (t['index'], t['scale']) for n, t in tl['bark_types'].items()}
+    if len(names) != tl['bark_layers'] or bound != {n: (names.index(n), bark['types'][names.index(n)].get('scale', 1.0))
+                                                    for n in bound if n in names}:
+        raise SystemExit('the bark types or their scales are not the bound ones: build every array')
+    stats['bark_mean'] = bark_means(bark, bt)
+    tl['bark_mean'] = {n: stats['bark_mean'][n] for n in tl['bark_mean']}
+    tid, pins = tool_id(args.tools), load_json(PINS)
+    for suffix, name in (('_d.png', 'shrub_bark_d'), ('_n.png', 'shrub_bark_n')):
+        _, enc = array(args.tools, tid, [f + suffix for f in bt], name, pins, tl['tree_bark_first'], wrap=True)
+        print('%s: %d slices, %d encoded' % (name, len(bt), enc))
+    write_text(stats_path, json.dumps(stats, indent=1, sort_keys=True))
+    write_text(layers_path, json.dumps(tl, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--tools', default=TOOLS)
     ap.add_argument('--src', default=HERE)
     ap.add_argument('--repin-shrubs', action='store_true', help='accept changed shrub slices as the new pins')
+    ap.add_argument('--bark', action='store_true', help='the bark arrays alone, over the types already bound')
     args = ap.parse_args()
     global SRC
     SRC = os.path.abspath(args.src)
+    if args.bark:
+        return bark_only(args, *with_tree_barks(load('bark_manifest.json')))
     leaf = with_photo_leaves(load('leaf_manifest.json'))
     bark, bt = with_tree_barks(load('bark_manifest.json'))
     hull = hulls(leaf)
     write_text(os.path.join(SRC, 'leaf_hulls.json'), json.dumps(hull, indent=1, sort_keys=True))
     print('hulls: %d species' % len(hull))
-    # Each leaf layer's coverage of its square (the clusters' cells: a leaf's area in its box) and each bark type's
-    # mean colour (sRGB: the far tiers' and the bare cells' bark).
+    # Each leaf layer's coverage of its square (the clusters' cells: a leaf's area in its box).
     cover = dict(zip([l['name'] for l in leaf['layers']], each(
         lambda l: round(float(np.asarray(Image.open(l['file'] + '_d.png'))[..., 3].mean()) / 255.0, 4), leaf['layers'])))
-    bark_mean = dict(zip([t['name'] for t in bark['types']], each(lambda f: '#%02X%02X%02X' % tuple(
-        int(round(x)) for x in np.asarray(Image.open(f + '_d.png').convert('RGB'), dtype=np.float64).reshape(-1, 3)
-        .mean(axis=0)), bt)))
+    bark_mean = bark_means(bark, bt)
     write_text(os.path.join(SRC, 'texture_stats.json'), json.dumps({'leaf_cover': cover, 'bark_mean': bark_mean}, indent=1,
         sort_keys=True))
     os.makedirs(os.path.join(SRC, 'out'), exist_ok=True)

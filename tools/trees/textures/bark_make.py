@@ -349,6 +349,10 @@ def choose_crop(Y, side, region, at=None):
     return pos
 
 
+# How a photographed relief's octaves grow with their width (1: every octave as steep as its contrast).
+RELIEF_RISE = 0.9
+
+
 def build(t, rng_seed=0, ktx=True, inspect=False):
     t0 = time.time()
     src = T.load_source(t['src'])
@@ -395,9 +399,16 @@ def build(t, rng_seed=0, ktx=True, inspect=False):
         gx, gy = slopes(q)
         h = integrate_neumann(gx * mm, gy * mm)
     else:
-        # A photograph's relief from its luminance; its grain and JPEG noise are no relief.
-        L = gauss(np.log(luma(c)), max(1.0, 0.4 / mm))
-        band = (L - gauss(L, 25.0 / mm)) * 0.7 + (L - gauss(L, 6.0 / mm)) * 0.3
+        # A photograph's relief from its luminance, octave by octave, each the taller the wider it is, as a scan's: the
+        # ridges stand and their grain only roughens them (every octave at the photograph's own contrast, the grain's
+        # slopes outdid the ridges' three times over and the bark lit up as sandpaper).
+        s = 0.4
+        L = gauss(np.log(luma(c)), max(1.0, s / mm))
+        band = np.zeros_like(L)
+        while s < 25.0:
+            wide = gauss(np.log(luma(c)), max(1.0, 2.0 * s / mm))
+            band += (L - wide) * (s / 12.8) ** RELIEF_RISE
+            L, s = wide, 2.0 * s
         if t.get('invert'):
             band = -band
         h = band / (band.std() + 1e-6) * t.get('relief_mm', 3.0) / 2.5

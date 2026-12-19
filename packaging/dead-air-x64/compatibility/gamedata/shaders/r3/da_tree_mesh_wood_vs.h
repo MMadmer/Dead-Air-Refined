@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The trees' SpeedTree models: the wood's vertex shader. The model's triangles under the procedural bark
-// (da_shrub_wood.ps, da_shrub_wood_far.ps): the bark by the file's coordinates in metres over the species' tile, its
+// (da_shrub_wood.ps, da_shrub_wood_far.ps): the species' tile a whole number of times round each part, its
 // upper zone by the height, no junction; swayed by its limb and its trunk. SHRUB_SHADOW: the shadow maps', depth only.
 // SHRUB_WOOD_FAR: the far bark's, which dithers a tree away over the band it fades into its billboard in.
 
@@ -45,12 +45,14 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	// bark's dither.)
 	O.alb_w.w = fade < 1.0f ? fade * fade : 1e4f;
 #else
-	// The bark by the file's coordinates (world metres over the species' tile), one tile's turn a unit; t is the
-	// texture's v, so the side the pixel shader crosses from it is the file's +u (its handedness here).
+	// The bark by the turn round the part and the tiles that go round its girth, a whole number of them (no seam), as many
+	// along it as there are round it; a twig slimmer than a tile wears one round it and the tile's true length along. t is
+	// the texture's v, so the side the pixel shader crosses from it is the file's +u (its handedness here).
 	const float tile = SHRUB_BARK_TILE * max(shrub_prof(I.species, 14).w, 0.25f);
-	O.n_u.w = V.uv.x * I.scale / tile;
-	O.t_v.w = V.uv.y * I.scale / tile;
-	O.bark2.zw = 1.0f;
+	const float round_n = 0.01f * exp2(float((V.uv_bits >> 10) & 63u) / 6.0f) * I.scale / tile, tiles = max(round(round_n), 1.0f);
+	O.n_u.w = float(V.uv_bits & 1023u) / 1023.0f;
+	O.t_v.w = V.uv.y * min(round_n, 1.0f) * tiles;
+	O.bark2.zw = tiles;
 	O.moss.y = 1.0f;
 	O.moss.z = ((V.flags & 1u) != 0u ? 1.0f : -1.0f) * (determinant((float3x3)I.xf) < 0.0f ? -1.0f : 1.0f);
 	O.misc.w = 1e4f;

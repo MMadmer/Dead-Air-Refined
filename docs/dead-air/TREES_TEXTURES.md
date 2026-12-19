@@ -19,6 +19,7 @@ and `out/tree_layers.json`).
                                                               side; one whose code, table, colour and sources are
                                                               unchanged is kept: <work>/textures/leaf/cache)
     python -I tools/trees/textures/leaf_review.py <work>/textures/leaf [--only a,b]   the review sheets (Blender)
+    python tools/shrubs/textures/build_arrays.py --bark       the bark arrays and means alone, the leaves untouched
     python tools/shrubs/textures/build_arrays.py              the arrays, hulls, stats, the bindings (a layer's BC7
                                                               slice is cached under its PNG's hash: only changed
                                                               layers are encoded, on every core)
@@ -122,7 +123,8 @@ to 8 cm; it is laid at four times its size.
 
 `bark_make.py` makes each tile: the crop with the least large-scale blotching in the zone's window, scaled to the
 tile's millimetres; the relief from the scan's normals (Poisson integration) or, for a photograph, from its
-luminance; the photograph's light taken out (the directional shading the normals explain, the occlusion the relief
+luminance octave by octave, each the taller the wider it is (`RELIEF_RISE`; at the photograph's own contrast its grain
+was steeper than its ridges and the bark lit up as sandpaper), to the species' depth (`relief_mm`); the photograph's light taken out (the directional shading the normals explain, the occlusion the relief
 explains, the gradients and blotches over a fifth of the tile); the tile made seamless by minimum-error cuts through an
 overlap on both axes, which follow the fissures and plate edges; then the maps from the periodic tile (the relief
 integrated again, the occlusion by horizons, the roughness, the lichen mask) and the albedo graded toward the

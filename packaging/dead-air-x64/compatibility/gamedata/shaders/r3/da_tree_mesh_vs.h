@@ -27,7 +27,8 @@ struct tree_mesh_vtx
 					// radius's code; the foliage's: 2 a triangle's first vertex
 	float3	n;
 	float3	d;		// the wood's texture's v direction, the foliage's +u
-	float2	uv;		// the wood's in the model's metres
+	float2	uv;		// the wood's v: the turns along its part
+	uint	uv_bits;	// the wood's: bits 0-9 the turn round its part, 10-15 the part's girth, 1 cm x 2^(k/6)
 	uint	w8;		// the wood's limb word, the foliage's leaf
 };
 
@@ -42,6 +43,7 @@ tree_mesh_vtx	tree_mesh_load	(uint v)
 	V.n = shrub_oct(b.y);
 	V.d = shrub_oct(b.z);
 	V.uv = shrub_h2(b.w);
+	V.uv_bits = b.w;
 	V.w8 = da_tree_mesh_v.Load(v * 36u + 32u);
 	return V;
 }

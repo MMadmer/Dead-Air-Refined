@@ -1437,7 +1437,7 @@ public:
     // wood's along its v, the foliage's along its +u), the texture's coordinates (the wood's in metres of the model) and
     // the limb (the wood's: weight, phase, sway axis's heading, length in decimetres, a byte each) or the leaf (the
     // foliage's: its record).
-    static void pack_vertex(xr_vector<u32>& out, const da_st9::Vertex& v, bool leaf, float k_uv, u32 leaf_index)
+    static void pack_vertex(xr_vector<u32>& out, const da_st9::Vertex& v, bool leaf, u32 bark, u32 leaf_index)
     {
         const auto v3 = [](const da_st9::V3& p) { return da_shrub::v3(p.x, p.y, p.z); };
         const da_shrub::V3 n = v3(v.normal), t = v3(v.tangent);
@@ -1451,7 +1451,7 @@ public:
                                   leaf ? 0u : h2(v.next.x - v.pos.x, v.next.y - v.pos.y),
                                   (leaf ? 0u : f16(v.next.z - v.pos.z)) | (u8f(v.ao) << 16) | (flags << 24),
                                   oct(n), oct(leaf ? da_shrub::normalize(t) : da_shrub::normalize(b)),
-                                  leaf ? h2(v.u, v.v) : h2(v.u * k_uv, v.v * k_uv), leaf ? leaf_index : limb_word(v)});
+                                  leaf ? h2(v.u, v.v) : bark, leaf ? leaf_index : limb_word(v)});
     }
     static u32 limb_word(const da_st9::Vertex& v)
     {
@@ -1459,12 +1459,69 @@ public:
         const u32 a = u32(std::lround((heading / (2.f * PI) + 1.f) * 256.f)) & 255u;
         return u8f(v.limb_w) | ((v.limb_phase & 255u) << 8) | (a << 16) | (std::min(u32(std::lround(v.limb_len * 10.f)), 255u) << 24);
     }
-    // The wood's texture in metres: the model's metres a unit of its texture coordinates, the median over its finest
-    // level's triangles by their area (a SpeedTree model's bark coordinates run at any scale the artist set).
-    static float wood_uv_scale(const da_st9::Lod& L)
+    // The bark round the wood's parts. A part - the trunk, a limb, a twig: a tube of its own in the file - wears its texture
+    // in whole turns round it and as long as it is wide, at a scale of its own: one scale for the whole model is its
+    // twigs' (most of the wood's skin), and it drew the bark four times its size on a trunk.
+    struct BarkPart
     {
-        xr_vector<std::pair<float, float>> r;
-        double total = 0.0;
+        float u0{}, turns{1.f}, girth{}; // its first u, the units of u in a turn, the way round it (model metres)
+    };
+    // The share of a part's skin that is slimmer than where its bark has its true size: the bole, not the tapering top.
+    static constexpr double kBarkGirthAt = 0.75;
+    // Each wood vertex's part. A coarser level's takes its girth from the finest level's part of the same bone (`girths`),
+    // so the count of tiles round it is the same at every level.
+    static void bark_parts(const da_st9::Lod& L, bool finest, xr_map<u32, float>& girths, xr_vector<BarkPart>& parts, xr_vector<u32>& part_of)
+    {
+        const u32 n = u32(L.wood_v.size());
+        part_of.resize(n);
+        std::iota(part_of.begin(), part_of.end(), 0u);
+        const auto root = [&part_of](u32 v) {
+            while (part_of[v] != v)
+                v = part_of[v] = part_of[part_of[v]];
+            return v;
+        };
+        for (size_t t = 0; t + 2 < L.wood_i.size(); t += 3)
+            for (const u32 k : {1u, 2u})
+            {
+                const u32 a = root(L.wood_i[t]), b = root(L.wood_i[t + k]);
+                part_of[std::max(a, b)] = std::min(a, b);
+            }
+        // (A root is the least of its part's vertices: its number stands before it is asked for.)
+        parts.clear();
+        xr_vector<u32> bone;
+        xr_vector<float> u1;
+        for (u32 v = 0; v < n; ++v)
+        {
+            const da_st9::Vertex& V = L.wood_v[v];
+            if (part_of[v] == v)
+            {
+                part_of[v] = u32(parts.size()) | 0x80000000u;
+                parts.push_back({V.u, 1.f, 0.f});
+                u1.push_back(V.u);
+                bone.push_back(V.bone);
+                continue;
+            }
+            u32 r = part_of[v];
+            while (!(r & 0x80000000u))
+                r = part_of[r];
+            part_of[v] = r;
+            const u32 k = r & 0x7fffffffu;
+            parts[k].u0 = std::min(parts[k].u0, V.u);
+            u1[k] = std::max(u1[k], V.u);
+            bone[k] = std::min(bone[k], V.bone);
+        }
+        for (u32& k : part_of)
+            k &= 0x7fffffffu;
+        for (size_t k = 0; k < parts.size(); ++k)
+            parts[k].turns = std::max(std::round(u1[k] - parts[k].u0), 1.f);
+        // Each part's girth: the model's metres a unit of its texture, by its triangles' areas, times its turn.
+        struct Skin
+        {
+            u32 part;
+            float unit, area;
+        };
+        xr_vector<Skin> skin;
+        skin.reserve(L.wood_i.size() / 3);
         for (size_t t = 0; t + 2 < L.wood_i.size(); t += 3)
         {
             const da_st9::Vertex &a = L.wood_v[L.wood_i[t]], &b = L.wood_v[L.wood_i[t + 1]], &c = L.wood_v[L.wood_i[t + 2]];
@@ -1473,19 +1530,34 @@ public:
             const float area = da_shrub::length(da_shrub::cross(e1, e2));
             const float uv = std::abs((b.u - a.u) * (c.v - a.v) - (c.u - a.u) * (b.v - a.v));
             if (area > 1e-8f && uv > 1e-10f)
-            {
-                r.emplace_back(0.5f * std::log(area / uv), area);
-                total += area;
-            }
+                skin.push_back({part_of[L.wood_i[t]], std::sqrt(area / uv), area});
         }
-        if (r.empty())
-            return 1.f;
-        std::sort(r.begin(), r.end());
-        double run = 0.0;
-        for (const auto& [lg, area] : r)
-            if ((run += area) >= 0.5 * total)
-                return std::exp(lg);
-        return std::exp(r.back().first);
+        std::sort(skin.begin(), skin.end(), [](const Skin& a, const Skin& b) { return a.part != b.part ? a.part < b.part : a.unit < b.unit; });
+        for (size_t i = 0; i < skin.size();)
+        {
+            size_t e = i;
+            double total = 0.0, run = 0.0;
+            for (; e < skin.size() && skin[e].part == skin[i].part; ++e)
+                total += skin[e].area;
+            size_t at = i;
+            while (at + 1 < e && (run += skin[at].area) < kBarkGirthAt * total)
+                ++at;
+            parts[skin[i].part].girth = skin[at].unit * parts[skin[i].part].turns;
+            i = e;
+        }
+        for (size_t k = 0; k < parts.size(); ++k)
+            if (finest)
+                girths.emplace(bone[k], parts[k].girth).first->second = std::max(girths[bone[k]], parts[k].girth);
+            else if (const auto it = girths.find(bone[k]); it != girths.end() && it->second > 0.f)
+                parts[k].girth = it->second;
+    }
+    // A wood vertex's place on its part's bark: the turn round it (10 bits, 0 and 1 the seam's two sides) and the girth's
+    // code (6 bits: 1 cm x 2^(k/6)), then the turns along it (half float).
+    static u32 bark_word(const da_st9::Vertex& v, const BarkPart& P)
+    {
+        const float a = std::clamp((v.u - P.u0) / P.turns, 0.f, 1.f);
+        const float g = std::clamp(6.f * std::log2(std::max(P.girth, 0.01f) / 0.01f), 0.f, 63.f);
+        return u32(std::lround(a * 1023.f)) | (u32(std::lround(g)) << 10) | (u32(f16(v.v / P.turns)) << 16);
     }
 
     // A flower's or a catkin's site: its rank and its record (32 bytes, r3\da_tree_mesh_bloom.vs).
@@ -1514,7 +1586,6 @@ public:
                     const StModel& S = st_models.find(meshes[m].name)->second;
                     const da_st9::Model& M = S.M;
                     Packed& out = packed[m];
-                    const float k_uv = M.lods.empty() ? 1.f : wood_uv_scale(M.lods[0]);
                     const float hw = std::clamp(meshes[m].autumn[0], 0.f, 0.9f), sw = std::clamp(meshes[m].autumn[1], -0.9f, 0.9f);
                     const float own = std::max(1.f - hw - std::abs(sw), 0.1f);
                     const float crown_h = std::max(M.hi.y - M.crown_base, 0.5f);
@@ -1525,6 +1596,9 @@ public:
                     if (!out.levels)
                         continue;
                     // The wood: the file's levels, each running to the next one's places.
+                    xr_map<u32, float> girths;
+                    xr_vector<BarkPart> parts;
+                    xr_vector<u32> part_of;
                     for (u32 l = 0; l < out.levels; ++l)
                     {
                         const da_st9::Lod& L = M.lods[l];
@@ -1536,8 +1610,9 @@ public:
                         out.tris[l] = u32(L.wood_i.size() / 3);
                         out.max_v = std::max(out.max_v, u32(L.wood_v.size()));
                         out.indices.insert(out.indices.end(), L.wood_i.begin(), L.wood_i.end());
-                        for (const da_st9::Vertex& v : L.wood_v)
-                            pack_vertex(out.verts, v, false, k_uv, 0);
+                        bark_parts(L, l == 0, girths, parts, part_of);
+                        for (size_t v = 0; v < L.wood_v.size(); ++v)
+                            pack_vertex(out.verts, L.wood_v[v], false, bark_word(L.wood_v[v], parts[part_of[v]]), 0);
                     }
                     // The foliage: the finest level's leaves, one run for every level, ordered by their rank - FNV-1a of
                     // the anchor's bytes as a share of 2^32 times 1.5 less the leaf's exposure (its occlusion's mean), the
@@ -1591,7 +1666,7 @@ public:
                         for (u32 k = lf.first; k < lf.first + lf.count; ++k)
                         {
                             remap[k] = written++;
-                            pack_vertex(out.verts, F.leaf_v[k], true, 1.f, j);
+                            pack_vertex(out.verts, F.leaf_v[k], true, 0, j);
                             len = std::max(len, da_shrub::length(sub(F.leaf_v[k].pos, lf.anchor)));
                             v_lo = std::min(v_lo, F.leaf_v[k].v);
                             v_hi = std::max(v_hi, F.leaf_v[k].v);
@@ -1747,7 +1822,7 @@ public:
                     out.tri_first = u32(out.indices.size());
                     for (u32 k = 0; k < n * 3; ++k)
                     {
-                        pack_vertex(out.verts, tri_v[k], true, 1.f, k / 3);
+                        pack_vertex(out.verts, tri_v[k], true, 0, k / 3);
                         if (k % 3 == 0)
                             out.verts[out.verts.size() - 9 + 4] |= 2u << 24;
                         out.indices.push_back(written + k);
