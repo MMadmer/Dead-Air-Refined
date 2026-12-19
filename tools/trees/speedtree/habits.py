@@ -39,6 +39,9 @@ COVERS = LAYERS.parents[1] / "texture_stats.json"
 #   leaf      full: the share of its crown's body the leaves hide from the side, grow: the longest a leaf may be over the
 #             real one's (a crown has no more leaves than MOST_LEAVES, so on a tall tree one stands for a few)
 #   needles   the leaf is a shoot with its needles; bare: the bare share of a limb
+#   bough     how long the boughs are, a share of their limb
+#   stout     how much thicker a limb is than LIMB says; vary: how unequal the limbs are (a share of their length)
+#   close     the angle of the boughs and the twigs, a share of the usual; crest: how much denser the limbs stand at the top
 SPECIES = {
     "bet_pen": dict(form="leader", limbs=(64, 1), angle=(62, 28), env=[[0, 0.75], [0.25, 1], [0.6, 0.8], [1, 0.22]],
                     droop=(0.03, [[0, -0.6], [0.5, 0.2], [1, 2.2]]), hang=0.34, twig=1.25, crook=0.6, stem=0.4, full=0.68, grow=2.2),
@@ -46,9 +49,9 @@ SPECIES = {
                     droop=(-0.02, [[0, -0.4], [1, 1]]), hang=0.0, twig=0.6, crook=1.15, stem=0.5, full=0.8, grow=1.9),
     "bet_pub": dict(form="leader", limbs=(58, 1), angle=(64, 30), env=[[0, 0.85], [0.35, 1], [0.7, 0.85], [1, 0.4]],
                     droop=(-0.02, [[0, 0.3], [1, 1]]), hang=0.02, twig=0.9, crook=0.9, stem=0.6, full=0.74, grow=2.7),
-    "pin_syl": dict(form="leader", limbs=(64, 4), angle=(88, 42), env=[[0, 0.75], [0.3, 1], [0.7, 0.8], [1, 0.3]],
-                    droop=(-0.05, [[0, -0.6], [0.4, 0.4], [1, 2]]), hang=-0.08, twig=0.55, crook=0.9, stem=0.35, full=0.66, grow=1.7,
-                    bare=0.45, needles=True),
+    "pin_syl": dict(form="leader", limbs=(60, 4), angle=(84, 40), env=[[0, 0.8], [0.3, 1], [0.7, 0.85], [1, 0.35]],
+                    droop=(-0.014, [[0, -0.7], [0.4, 0.5], [1, 1.2]]), hang=-0.05, twig=0.55, crook=0.9, stem=0.25, full=0.72, grow=1.7,
+                    bare=0.2, bough=0.56, stout=1.4, vary=0.22, needles=True),
     "pic_abi": dict(form="leader", limbs=(95, 5), angle=(104, 58), env=[[0, 1], [0.5, 0.56], [1, 0.06]],
                     droop=(0.0, [[0, 1.2], [0.6, 0.4], [1, -2.4]]), hang=0.16, twig=0.6, crook=0.3, stem=0.06, full=0.8, grow=2.7,
                     bare=0.12, needles=True),
@@ -106,6 +109,9 @@ SPECIES = {
 # What differs in a tree that grew among others of its height: one trunk to the top whatever the species does in the open,
 # its lower limbs shed, less wood.
 STAND = dict(stand=True, form="leader", env=[[0, 0.55], [0.35, 1], [0.7, 0.8], [1, 0.35]])
+# The Lombardy poplar's: every limb and twig of it climbs along a straight trunk to a pointed top.
+LOMBARDY = dict(form="leader", limbs=(80, 1), angle=(19, 11), env=[[0, 0.8], [0.3, 1], [0.7, 0.8], [1, 0.3]], crook=0.4, stem=0.1,
+                droop=(-0.03, [[0, 0.5], [1, 1]]), close=0.55, crest=1.8)
 # model: species, height, crown's width, crown's foot, the trunk's diameter at breast height (m), seed and what differs.
 # The trunk is a twentieth to a thirtieth of the height in the open (the photographs of solitary trees), a fortieth while
 # the tree is young, a sixtieth to an eightieth in a stand (STAND).
@@ -114,8 +120,8 @@ SIZES = {
     "bet_pen_st3": ("bet_pen", 8, 3.6, 1.1, 0.17, 13), "bet_pen_st4": ("bet_pen", 23, 5.6, 11.0, 0.29, 14, STAND),
     "bet_pub_st1": ("bet_pub", 17, 8.2, 3.2, 0.42, 21), "bet_pub_st2": ("bet_pub", 8, 4.4, 0.9, 0.17, 22),
     "pin_syl_st1": ("pin_syl", 27, 5.6, 17.5, 0.36, 31, STAND), "pin_syl_st2": ("pin_syl", 24, 10.0, 8.5, 0.68, 32),
-    "pin_syl_st3": ("pin_syl", 15, 6.4, 5.0, 0.46, 33, dict(bare=0.3)),
-    "pin_syl_st4": ("pin_syl", 8, 4.6, 0.8, 0.22, 34, dict(limbs=(50, 5), angle=(80, 34), bare=0.14,
+    "pin_syl_st3": ("pin_syl", 15, 6.4, 5.0, 0.46, 33),
+    "pin_syl_st4": ("pin_syl", 8, 4.6, 0.8, 0.22, 34, dict(limbs=(62, 5), angle=(78, 34), bare=0.1, stout=1, vary=0.12,
                                                                   env=[[0, 1], [0.3, 0.95], [0.7, 0.55], [1, 0.16]])),
     "pic_abi_st1": ("pic_abi", 27, 8.0, 2.4, 0.62, 41), "pic_abi_st2": ("pic_abi", 15, 5.8, 0.9, 0.36, 42),
     "pic_abi_st3": ("pic_abi", 7.5, 3.6, 0.4, 0.15, 43, dict(angle=(86, 50))),
@@ -142,12 +148,8 @@ SIZES = {
     "pop_nig_st1": ("pop_nig", 27, 15.5, 5.5, 1.20, 161), "pop_nig_st2": ("pop_nig", 15, 9.2, 3.1, 0.58, 162),
     "pop_nig_st3": ("pop_nig", 8, 4.2, 1.6, 0.20, 163),
     # (The Lombardy poplar: the planted column of the towns and roads.)
-    "pop_nig_st4": ("pop_nig", 26, 4.8, 2.2, 0.85, 164,
-                    dict(form="leader", limbs=(70, 1), angle=(17, 12), env=[[0, 0.8], [0.3, 1], [0.7, 0.7], [1, 0.25]], crook=0.45,
-                         droop=(-0.03, [[0, 0.5], [1, 1]]))),
-    "pop_nig_st5": ("pop_nig", 13, 2.6, 1.0, 0.36, 165,
-                    dict(form="leader", limbs=(50, 1), angle=(17, 12), env=[[0, 0.8], [0.3, 1], [0.7, 0.7], [1, 0.25]], crook=0.45,
-                         droop=(-0.03, [[0, 0.5], [1, 1]]))),
+    "pop_nig_st4": ("pop_nig", 26, 4.8, 2.2, 0.85, 164, LOMBARDY),
+    "pop_nig_st5": ("pop_nig", 13, 2.6, 1.0, 0.36, 165, dict(LOMBARDY, twig=0.6)),
     "pop_alb_st1": ("pop_alb", 25, 17.0, 5.0, 1.10, 171), "pop_alb_st2": ("pop_alb", 14, 10.0, 2.7, 0.55, 172),
     "pop_alb_st3": ("pop_alb", 7.5, 5.3, 1.4, 0.19, 173),
     "pop_can_st1": ("pop_can", 29, 16.0, 8.0, 1.10, 181), "pop_can_st2": ("pop_can", 16, 9.0, 4.2, 0.56, 182),
@@ -212,8 +214,16 @@ def _cover_keys(data, first, last):
     return [i - base for i in range(first, last + 1) if 0 <= i - base < len(data["leaf_cover"])]
 
 
-# The turn from a node to the next one, in the Modeler's tenths of a turn over half a turn: the golden angle.
+# The turn from a node to the next one, in the Modeler's tenths of a turn back from half the gap between two branches of a
+# node: the golden angle.
 GOLDEN = 8.82
+
+
+def turn_of(whorl):
+    """The same for whorls: the golden share of the gap between two limbs of one, so that none stands over another."""
+    return round(GOLDEN / whorl, 3)
+
+
 # A limb's diameter at its foot to its length (a limb of five metres is fourteen centimetres thick).
 LIMB = 0.028
 
@@ -323,33 +333,39 @@ def recipe(model, k):
     if h["form"] == "leader":
         trunk = height * k["trunk"]
         first = round(min(max(foot * k["foot"] / trunk, 0.02), 0.85), 3)
-        generators["Trunk"] = trunk_of(trunk, breast * k["breast"], h.get("stem", 0.35), first, [0.5, 0.05])
+        generators["Trunk"] = trunk_of(trunk, breast * k["breast"], h.get("stem", 0.35), first, [0.5, 0.05], seed)
         reach = 0.5 * width / math.sin(math.radians(max(lo, 30))) / trunk * k["limb"]
         generators["Limbs"] = branches(
             "___Branches/__Big", "Trunk", trunk, limbs * few, whorl, first, 0.985, reach, h["env"], lo, [[0, 1], [1, round(hi / lo, 3)]],
-            crook, round(min(0.6, max(0.24, LIMB * 0.8 * trunk * reach / (0.75 * breast))), 3), 3 if whorl > 1 else GOLDEN, 4, 5 if young else 6,
-            gravity=h["droop"][0], bend=h["droop"][1], spread=0.5 if whorl == 1 else 0.12, flowing=True)
+            crook, round(min(0.6, h.get("stout", 1) * max(0.24, LIMB * 0.8 * trunk * reach / (0.75 * breast))), 3), turn_of(whorl), 4, 5 if young else 6,
+            gravity=h["droop"][0], bend=h["droop"][1], spread=0.5 if whorl == 1 else 0.12, variance=h.get("vary", 0.1), flowing=True)
+        if "crest" in h:
+            often = generators["Limbs"]["Generation:Interval:Frequency"]
+            generators["Limbs"]["Generation:Interval:Frequency"] = {"value": often, "profile": [[0, 0.8], [0.6, 1], [1, h["crest"]]]}
         mean = trunk * reach * 0.72
         bare = h.get("bare", 0.2)
         # (A hanging bough turns by a right angle: it takes segments enough to bend and not to break.)
         weeping = h["hang"] > 0.2
         generators["Boughs"] = branches(
-            "___Branches/__Little", "Limbs", mean, (4.5 if young else 6 if limbs < 90 else 5) * more, 1, bare, 1, 0.42,
-            [[0, 1], [0.6, 0.75], [1, 0.4]], 48, [[0, 1.1], [1, 0.7]], crook, 0.55, 0.4, 3, 4 if weeping else 3 if young else 2,
+            "___Branches/__Little", "Limbs", mean, (4.5 if young else 6 if limbs < 90 else 5) * more, 1, bare, 1, h.get("bough", 0.42),
+            [[0, 1], [0.6, 0.75], [1, 0.4]], 48 * h.get("close", 1), [[0, 1.1], [1, 0.7]], crook, 0.55, 0.4, 3, 4 if weeping else 3 if young else 2,
             gravity=0.6 * h["hang"], bend=[[0, 0.7], [1, 1]] if weeping else None, spread=0.4, weld=False, jink=0, flowing=weeping)
-        generators["Twigs"] = twigs("Boughs", mean * 0.42 * 0.75, 4 * more, 0.15, twig, h["hang"], crook, 0.6)
+        generators["Twigs"] = twigs("Boughs", mean * h.get("bough", 0.42) * 0.75, 4 * more, 0.15, twig, h["hang"], crook, 0.6)
         generators["Limb twigs"] = twigs("Limbs", mean, 5 * more, max(0.45, bare), twig, h["hang"], crook, 0.8)
         # (The leader's own last years: its top is as leafy as the limbs', its twigs as short as the crown is narrow there.)
         generators["Top twigs"] = twigs("Trunk", trunk, 14 * few, 0.86, twig, 0.5 * h["hang"], crook, GOLDEN,
                                         share=0.04 * min(1.0, h["env"][-1][1] / 0.2))
+        for name in ("Twigs", "Limb twigs", "Top twigs") if "close" in h else ():
+            generators[name]["Spine:Noise:Late:Amount"] = round(0.6 * crook, 3)
+            generators[name]["Spine:Orientation:Start angle"] = {"value": round(0.27 * h["close"], 3), "variance": round(0.1 * h["close"], 3)}
     else:
         trunk = height * h["rise"] * k["trunk"]
         first = round(min(max(0.82 * foot * k["foot"] / trunk, 0.03), 0.8), 3)
-        generators["Trunk"] = trunk_of(trunk, breast * k["breast"], h.get("stem", 0.6 * crook), first, [0.68, 0.2])
+        generators["Trunk"] = trunk_of(trunk, breast * k["breast"], h.get("stem", 0.6 * crook), first, [0.68, 0.2], seed)
         reach = (0.5 * width / math.sin(math.radians(lo)) / trunk) * 0.62 * k["limb"]
         generators["Limbs"] = branches(
             "___Branches/__Big", "Trunk", trunk, limbs * (0.75 if young else 1), whorl, first, 1.0, reach, [[0, 0.95], [1, 1.1]], lo,
-            [[0, 1.12], [0.5, 0.93], [0.85, round(hi / lo, 3)], [1, round(0.4 * hi / lo, 3)]], crook, 0.58, 3 if whorl > 1 else GOLDEN, 4 if young else 6, 8 if young else 10,
+            [[0, 1.12], [0.5, 0.93], [0.85, round(hi / lo, 3)], [1, round(0.4 * hi / lo, 3)]], crook, 0.58, turn_of(whorl), 4 if young else 6, 8 if young else 10,
             gravity=h["droop"][0], bend=h["droop"][1], spread=0.5, flowing=True)
         limb = trunk * reach
         generators["Boughs"] = branches(
@@ -384,10 +400,10 @@ def recipe(model, k):
     }
 
 
-def trunk_of(length, breast, stem, first, crown):
+def trunk_of(length, breast, stem, first, crown, seed):
     """The trunk: the roots' flare dies out by a metre and a half, from breast height to the crown (`first`, the share of the
     trunk) it is a post that loses an eighth of its breadth, and up the crown it thins by what its limbs take (`crown`: its
-    breadth half way up and at the top)."""
+    breadth half way up and at the top). `seed`: the way it bends, which the seed of the tree leaves the same."""
     at = min(0.9, 1.3 / length)
     clear = max(first, at + 0.04)
     profile = [[0, 1], [round(at, 4), 0.95], [round(clear, 4), 0.84], [round(0.5 * (clear + 1), 4), crown[0]], [1, crown[1]]]
@@ -395,7 +411,9 @@ def trunk_of(length, breast, stem, first, crown):
         "from": "____Trunks/_Old", "parent": "Tree", "Spine:Length:Absolute": round(length / FOOT, 3),
         "Spine:Noise:Early:Amount": round(0.5 * stem, 3),
         "Spine:Noise:Late:Amount": {"value": round(1.0 * stem, 3), "profile": [[0, 0], [1, 1]]},
-        "Spine:Jink:Amount": round(0.2 * stem, 3),
+        "Spine:Jink:Amount": round(0.2 * stem, 3), "Spine:Noise:Seed": {"value": seed * 7919 % 30000, "variance": 0},
+        # (The template's trunk is wrung, which adds to the turn between its nodes and sets the limbs in columns.)
+        "Spine:Shape:Twist": 0,
         "Skin:Radius:Absolute": {"value": round(0.5 * breast / 0.95 / FOOT, 4), "profile": profile},
         "Displacement:Flares:Height": round(min(0.3, (0.7 + 0.9 * breast) / length), 4), "Displacement:Flares:Radius": 2.1,
         # (A tile of the bark is some eighty centimetres across on any trunk.)

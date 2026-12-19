@@ -138,10 +138,14 @@ recipe until the model has its measures, as a tree's is.
   count: a shorter parent bears fewer children, so a change of one level's length changes every level below it.
   `Count` is the children of a node. A `profile` on it moves the children along the parent and costs about a seventh
   of them. Count the branches by the bones.
-- `Generation:Interval:Spiral` turns each node from the one before; at 0 every child leaves its parent on one side
-  and the crown stands beside its trunk. `Spread` is how far a node's children lie apart along the parent.
+- `Generation:Interval:Spiral` turns each node from the one before: by half the gap between two children of a node (180
+  degrees for one child, 45 for four) less 36 degrees a unit. `turn_of` in `habits.py` gives the golden share of that gap.
+  Any share that comes round in a few nodes stands the branches over each other in columns, with air between them.
+  `Spread` is how far a node's children lie apart along the parent.
+- `Spine:Shape:Twist` of the parent adds to that turn, and the trunk template has one of its own (2.43): it is set to 0.
 - `Spine:Shape:Gravity`: positive droops, negative lifts; 0.05 is already strong.
 - `Spine:Orientation:Start angle`: 0.5 leaves the parent at a right angle, less is steeper.
 - `Spine:Length:Absolute` of a branch template is not zero: set it to 0 where the length is a share of the parent's.
 - `Random Seeds:Generation` of the tree generator is the seed of the whole tree: another value is another tree of the
-  same recipe.
+  same recipe, all but the line of its trunk. That one goes by the trunk's `Spine:Noise:Seed`, whose template value bends
+  every trunk the same way; the recipe gives each model its own.
