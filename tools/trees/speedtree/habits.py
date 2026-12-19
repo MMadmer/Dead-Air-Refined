@@ -168,7 +168,7 @@ SIZES = {
     "fra_pen_st3": ("fra_pen", 7, 4.4, 1.6, 0.16, 243),
     "mal_dom_st1": ("mal_dom", 7.1, 7.7, 1.5, 0.32, 251), "mal_dom_st2": ("mal_dom", 7.4, 7.0, 1.6, 0.34, 252),
     "mal_dom_st3": ("mal_dom", 4.4, 4.6, 0.9, 0.16, 253),
-    "pyr_com_st1": ("pyr_com", 14, 8.6, 2.6, 0.52, 261), "pyr_com_st2": ("pyr_com", 8, 5.0, 1.5, 0.26, 262),
+    "pyr_com_st1": ("pyr_com", 14, 8.6, 2.6, 0.52, 761), "pyr_com_st2": ("pyr_com", 8, 5.0, 1.5, 0.26, 262),
     "t_pru_cer_st1": ("t_pru_cer", 6, 5.8, 1.1, 0.20, 271), "t_pru_cer_st2": ("t_pru_cer", 4, 3.8, 0.8, 0.12, 272),
     "pru_dom_st1": ("pru_dom", 7, 5.8, 1.2, 0.22, 281), "pru_dom_st2": ("pru_dom", 4.6, 3.6, 0.8, 0.13, 282),
     "jug_reg_st1": ("jug_reg", 14.8, 13.0, 1.8, 0.62, 291), "jug_reg_st2": ("jug_reg", 8, 7.6, 1.8, 0.28, 292),
