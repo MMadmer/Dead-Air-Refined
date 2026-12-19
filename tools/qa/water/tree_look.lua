@@ -5,6 +5,7 @@
 -- "[qa] tree shot <n> <step>" brackets the r__gpu_log lines that average it; r__trees_stats and the shot follow. A pinned July noon in clear weather, no wind.
 --   qa_tree_plan = "0;10;20;30;20|r__trees_st_lod 1;20|r__trees_st_lod 2;20|r__trees_st_lod 3"
 --   qa_tree_up = 0.3   metres over the eye's height
+--   qa_tree_level = "l10_red_forest"   the level to look at instead of the save's (give the eye with it)
 --   qa_tree_eye = "x,y,z"   the eye in world metres instead of the save's (a trunk or a fork framed close)
 --   qa_tree_aim = "heading,pitch"   the view's heading and pitch in radians instead of the save's (pitch -0.03)
 -- The run logs its eye and heading ("[qa] tree eye x,y,z heading h") and each shot the ten trees nearest the camera
@@ -40,7 +41,11 @@ local function on_update()
 	local now = time_global()
 	local function go(s) stage, t0 = s, now end
 
-	if stage == "start" then
+	if stage == "start" and qa_tree_level and level.name() ~= qa_tree_level then
+		say("[qa] tree jump from " .. level.name() .. " to " .. qa_tree_level)
+		stage = "jump"
+		game.jump_to_level(qa_tree_level)
+	elseif stage == "start" then
 		-- The hour first: a jump of the clock lets the weather manager pick a weather of its own.
 		to_hour(13)
 		level.set_weather(qa_water_weather or "af3_slight_clear_steady_3", true)

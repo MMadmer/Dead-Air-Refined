@@ -12,7 +12,7 @@ This folder holds what such a tree is made from.
 | `st9_mesh.py` | a `.st9` as arrays and its measures: height, crown, wood, leaves, how full the crown is |
 | `levels.json` | every species' levels of detail: how the Modeler thins the wood from level to level, and the triangles a level may hold |
 | `leaf_flat.obj` | the leaf mesh: one blade over the texture square, two triangles (the fold along the midrib is the species' `fold`, shaded by the game) |
-| `models.json` | per species its models; the species named here are the species the game has (`make_trees.py` reads it) |
+| `models.json` | per species its models, `open` (they grew in the light) and `stand` (the trees of a closed stand); the species named here are the species the game has (`make_trees.py` reads it) |
 | `build_st.py` | a recipe into a project and its `.st9`, with the levels' figures; ends with 1 on a model over its budget |
 | `st9_info.py` | what the game draws of a `.st9`, level by level, and how full the crown is |
 | `preview_textures.py` | the pictures a tree is shown with in the Modeler, made from the game's own layers |
@@ -28,10 +28,10 @@ The Modeler (10.2, a licence) and the local SpeedTree tools are needed (`SPEEDTR
 elsewhere). The project is made anew from the Modeler's blank tree on every build, so the recipe is the whole tree; the
 work folder keeps the project for a look in the Modeler. A recipe's texture paths are relative to the work folder.
 
-Every species but the oak is made by its habit: `habits.py` writes the recipes, builds and measures them and keeps the
-ones that fit, about a minute and a half a model with eight at a time:
+Every tree but the oaks of the open is made by its habit: `habits.py` writes the recipes, builds and measures them and
+keeps the ones that fit, going on from the recipe there is, twelve Modelers side by side on sixteen threads:
 
-    python habits.py <work> --only mal_dom --jobs 8
+    python habits.py <work> --only mal_dom --jobs 12
     python view_st9.py <work>/out <work>/tex <sheet.jpg> mal_dom_st1 mal_dom_st2 --photos <assets>/work/trees/photos
 
 ## The levels of a model
@@ -59,6 +59,14 @@ ones that fit, about a minute and a half a model with eight at a time:
   their area over the crown's own: half the leaves at 1.4 times the length hide as much. The largest model of a
   species holds 50 000 leaves at most; a smaller model fewer, by its crown's area.
 - **Bones stay on** for every branch level (`Physics:Bones`): the engine works the sway of a limb out from them.
+- **A trunk is as thick as a real one.** In the open a trunk at breast height is a twentieth to a thirtieth of the
+  height (measured on the photographs of solitary trees: an oak 1/14 to 1/20, a lime 1/15, an ash 1/16, an alder 1/18
+  to 1/20, a birch 1/19 to 1/35), a fortieth while the tree is young; in a closed stand a sixtieth to an eightieth.
+  From breast height to the crown it is a post that loses an eighth of its breadth. The roots' flare
+  (`Displacement:Flares:Height`, a share of the trunk's length) dies out by a metre and a half: the template's own
+  0.44 ran four metres up and made a cone of every trunk. A limb is 2.8 cm thick a metre of its length.
+- **A stand's tree is a tree of its own** (`STAND`): one trunk to the top whatever the species does in the open, the
+  lower limbs shed, the crown narrow and thinner, two thirds of the wood's triangles and of the leaves.
 - **No straight limbs and no elbows**: a limb turns over its whole length. Limbs and a spreading tree's boughs have
   five to ten segments, no jink and no optimization of their length (`flowing` in `habits.py`): with few segments, or
   with the Modeler taking out the nodes of a nearly straight stretch, the same noise makes two straight sticks and a

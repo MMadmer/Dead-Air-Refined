@@ -31,10 +31,41 @@ def read(path, number=0):
                 bones=struct.unpack_from("<I", data, root[20])[0])
 
 
+def girth(m, heights):
+    """The trunk's diameter (m) at each height over the ground: the cut of its skin there, followed up from the foot and told
+    from the limbs' cuts by its own breadth lower down; the circle of the same area."""
+    position, wood = m["position"], m["position"][m["wood"]]
+    low, high = wood[:, :, 1].min(axis=1), wood[:, :, 1].max(axis=1)
+    at, reach, out = np.zeros(2), 0.12 + 0.045 * position[:, 1].max(), []
+    for y in heights:
+        cut = wood[(low < y) & (high > y)]
+        ends = []
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            p, q = cut[:, a], cut[:, b]
+            over = (p[:, 1] - y) * (q[:, 1] - y) < 0
+            p, q = p[over], q[over]
+            ends.append((p + (q - p) * ((y - p[:, 1]) / (q[:, 1] - p[:, 1]))[:, None])[:, [0, 2]])
+        ends = np.vstack(ends)
+        ends = ends[np.hypot(*(ends - at).T) < reach]
+        if len(ends) < 6:
+            out.append(0.0)
+            continue
+        at = (ends.max(axis=0) + ends.min(axis=0)) / 2
+        x, z = (ends - at).T
+        # (Its outline by the angle, the farthest point of every fifteen degrees.)
+        sector = ((np.arctan2(z, x) + np.pi) / (2 * np.pi) * 24).astype(int) % 24
+        radius = np.zeros(24)
+        np.maximum.at(radius, sector, np.hypot(x, z))
+        size = float(np.sqrt((radius[radius > 0] ** 2).mean()))
+        out.append(2 * size)
+        reach = 0.6 * size + size
+    return out
+
+
 def measure(path, opaque=0.41):
     """A tree's measures: its height, its crown's width (the mean of two directions, its outermost hundredth left out) and the
     height it starts at (m), its wood's triangles, its leaves, the length of one and the share of its crown's body they hide
-    from the side (`opaque`: a leaf layer's cover)."""
+    from the side (`opaque`: a leaf layer's cover), its trunk's diameter at breast height and just under the crown (m)."""
     m = read(path)
     p = m["position"]
     used = np.unique(m["leaf"])
@@ -44,5 +75,7 @@ def measure(path, opaque=0.41):
     length = np.linalg.norm(p[used] - m["anchor"][used], axis=1)
     a, b, c = (p[m["leaf"][:, k]] for k in range(3))
     hidden = np.mean([cover(a, b, c, look, opaque)[0] for look in ((0, 0, 1), (1, 0, 0))])
-    return dict(height=float(p[:, 1].max()), width=float(np.mean(spans)), foot=float(np.percentile(crown[:, 1], 0.6)), wood=len(m["wood"]),
+    foot = float(np.percentile(crown[:, 1], 0.6))
+    trunk = girth(m, [0.3, 0.6, 0.9, 1.3] + list(np.arange(1.6, max(0.85 * foot, 1.7), 0.4)))
+    return dict(breast=trunk[3], bole=trunk[-1], height=float(p[:, 1].max()), width=float(np.mean(spans)), foot=foot, wood=len(m["wood"]),
                 leaves=len(anchors), leaf=float(np.percentile(length, 75)), bones=m["bones"], hidden=float(hidden))

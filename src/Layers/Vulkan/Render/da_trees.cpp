@@ -40,6 +40,7 @@
 
 #include <bit>
 #include <map>
+#include <numeric>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -52,6 +53,13 @@ using namespace da_veg;
 constexpr u32 kCommunities = 64;
 // A SpeedTree model fitted to a stock model of another height: scaled by their heights' ratio within these.
 constexpr float kFitScale[2] = {0.6f, 1.4f};
+// A tree stands in a grove when trees of kStandPeer of its height or more are around it, within kStandReach of its height
+// (m, kept between kStandNear): in kStandSides of the six sides or more. One with fewer has its light and grew in the open.
+constexpr float kStandPeer = 0.55f, kStandReach = 0.75f, kStandNear[2] = {4.f, 17.f};
+constexpr u32 kStandSides = 3;
+// What a model of the other growth (a grove's for a tree in the open, an open one's in a grove) costs against its height's
+// distance (a logarithm): one of the right growth is taken up to near twice as tall.
+constexpr float kOtherGrowth = 0.6f;
 // A tree's own height over its stock tree's and its crown's width over what that height gives its model.
 constexpr float kOwnHeight[2] = {0.84f, 1.1f}, kOwnWidth[2] = {0.92f, 1.1f};
 // A SpeedTree model's levels of detail by the tree's height on the render (px): its finest from kStPx of the preset on,
@@ -141,6 +149,8 @@ struct Data
     Species species[kTreeSpecies];
     // Its SpeedTree models (`st_models`, file names with .st9 under meshes\da\trees), of several heights.
     xr_vector<shared_str> st_models[kTreeSpecies];
+    // Which of them are trees of a closed stand (`st_stand`, the rest of st_models grew in the open), a bit a model.
+    u32 st_stand[kTreeSpecies]{};
     Community communities[kCommunities];
     xr_unordered_map<u64, Kind> kinds;
     std::unordered_multimap<u64, FamilyRow> families;
@@ -201,8 +211,11 @@ void data_reload()
         g_data.species[i].name = id ? skip_space(id) : name;
         // (A species wears the models of its st_models that are there; one that names none is no species.)
         xr_vector<shared_str>& models = g_data.st_models[i];
-        if (pcstr m = da_ini_value(s, "st_models"))
+        for (const bool stand : {false, true})
         {
+            pcstr m = da_ini_value(s, stand ? "st_stand" : "st_models");
+            if (!m)
+                continue;
             string256 item;
             for (u32 k = 0, n = _GetItemCount(m); k < n; ++k)
                 if (pcstr v = skip_space(_GetItem(m, k, item)); *v)
@@ -210,8 +223,11 @@ void data_reload()
                     string_path file;
                     xr_sprintf(file, "da" DELIMITER "trees" DELIMITER "%s", v);
                     const size_t len = xr_strlen(v);
-                    if (len > 4 && !xr_stricmp(v + len - 4, ".st9") && FS.exist("$game_meshes$", file))
+                    if (len > 4 && !xr_stricmp(v + len - 4, ".st9") && models.size() < 32 && FS.exist("$game_meshes$", file))
+                    {
+                        g_data.st_stand[i] |= u32(stand) << models.size();
                         models.emplace_back(v);
+                    }
                     else
                         Msg("! [trees] data: species %s names the model %s, which is no .st9 of meshes\\da\\trees",
                             g_data.species[i].name.c_str(), v);
@@ -394,6 +410,8 @@ struct Placement
     float top{};
     s32 species{-1};
     bool dead{}, red{};
+    // It stands in a grove (kStandSides).
+    bool stand{};
     float youth{};
     u32 tmpl{~0u};
 };
@@ -984,8 +1002,9 @@ public:
 
     // The SpeedTree model that stands for a kind in a species: of the species' models the one nearest the kind in height (h,
     // model space) and in its crown's form - the share of its height the crown starts at, its span over its height - (of
-    // two as near, the tree's own pick by its salt), its height the kind's within kFitScale of the model's.
-    bool pick_model(const Kind& K, u64 salt, u32 species, float h, u32& variant, float& height)
+    // two as near, the tree's own pick by its salt), its height the kind's within kFitScale of the model's. A grove's tree
+    // (`stand`) takes the species' trees of a closed stand, one in the open the others.
+    bool pick_model(const Kind& K, u64 salt, u32 species, float h, bool stand, u32& variant, float& height)
     {
         float best = 1e9f;
         xr_vector<std::pair<float, u32>> fit;
@@ -998,6 +1017,8 @@ public:
                     d += 0.6f * std::abs(K.crown_base / K.h - base / H);
                 if (K.span > 0.f && K.h > 0.5f && radius > 0.05f)
                     d += 0.3f * std::abs(std::log(0.5f * K.span / K.h / (radius / H)));
+                if ((g_data.st_stand[species] >> v & 1u) != u32(stand))
+                    d += kOtherGrowth;
                 fit.emplace_back(d, v);
                 best = std::min(best, d);
             }
@@ -1078,6 +1099,34 @@ public:
         Msg("* [trees] %u FLODs of tree parts, %u stock trees of the data: %u placements, %u kept stock by class, %u lying, "
             "%u too small",
             u32(C.candidates.size()), known, u32(placements.size()), stock, lying, tiny);
+    }
+
+    // Which trees stand in a grove: the six sides of each looked at for trees of its storey (kStandSides).
+    void find_stands()
+    {
+        xr_vector<u32> row(placements.size());
+        std::iota(row.begin(), row.end(), 0u);
+        std::sort(row.begin(), row.end(), [this](u32 a, u32 b) { return placements[a].xf.c.x < placements[b].xf.c.x; });
+        u32 grown = 0;
+        for (size_t at = 0; at < row.size(); ++at)
+        {
+            Placement& P = placements[row[at]];
+            const float reach = std::clamp(kStandReach * P.top, kStandNear[0], kStandNear[1]);
+            u32 sides = 0;
+            const auto look = [&](const Placement& N) {
+                const float x = N.xf.c.x - P.xf.c.x, z = N.xf.c.z - P.xf.c.z, far2 = x * x + z * z;
+                // (Two trunks of one root are no neighbours.)
+                if (N.top >= kStandPeer * P.top && far2 <= reach * reach && far2 > 0.09f)
+                    sides |= 1u << std::min(u32((std::atan2(x, z) + PI) / (PI / 3.f)), 5u);
+            };
+            for (size_t i = at; i-- > 0 && P.xf.c.x - placements[row[i]].xf.c.x <= reach;)
+                look(placements[row[i]]);
+            for (size_t i = at + 1; i < row.size() && placements[row[i]].xf.c.x - P.xf.c.x <= reach; ++i)
+                look(placements[row[i]]);
+            P.stand = std::popcount(sides) >= int(kStandSides);
+            grown += P.stand;
+        }
+        Msg("* [trees] %u of %u trees stand in groves", grown, u32(placements.size()));
     }
 
     // A species' heights in the world (m): its shortest model's within kFitScale to its tallest's and a sixth more (a box
@@ -1197,7 +1246,7 @@ public:
             const float tall = std::min(P.top * (kOwnHeight[0] + (kOwnHeight[1] - kOwnHeight[0]) * hash01(h ^ 0x3c6ef372u)), species_heights(species).second);
             u32 variant;
             float height;
-            if (!pick_model(*P.k, h, species, tall, variant, height))
+            if (!pick_model(*P.k, h, species, tall, P.stand, variant, height))
                 continue;
             const StModel* st = st_model(g_data.st_models[species][variant]);
             const auto [it, made] = tmpl_of.emplace(std::pair{species, variant}, u32(jobs.size()));
@@ -2048,6 +2097,7 @@ public:
         });
         t0 = CPU::QPC();
         collect_placements();
+        find_stands();
         pick_species();
         if (std::none_of(placements.begin(), placements.end(), [](const Placement& P) { return P.species >= 0; }))
         {

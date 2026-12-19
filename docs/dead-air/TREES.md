@@ -15,7 +15,7 @@ its own wood. Far out a tree is its own billboard, its eight views drawn by the 
 billboard atlas ships).
 
 A species exists in the game only when it has SpeedTree models: thirty species of the Zone's forests, floodplains,
-orchards and streets, 89 models, each species with its dead look (`<species>_dead`) and the burnt ones of the stock's
+orchards and streets, 105 models (87 grown in the open, 18 in a closed stand), each species with its dead look (`<species>_dead`) and the burnt ones of the stock's
 burnt trees (`_brn`, `_char`). A kind whose species has no model that reads stays stock.
 
 The Vulkan renderer (R6) draws these trees. The DirectX 11 (R4) and DirectX 12 (R5) renderers are frozen and cannot
@@ -66,6 +66,15 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
   crown's span over its height (`w=`, by the logarithm of the ratio, weighed 0.3); of the models within 0.22 of the
   nearest its own pick by its place's hash (`pick_model`), so trees of one stock model are trees of several. A model's
   measures are its own: its height, its lowest leaf's height and its foliage's wider horizontal span.
+- **In the open or in a grove** (`find_stands`). A tree of a closed stand is another tree than one that had its light:
+  a tall clean bole, a narrow crown high up, a trunk a sixtieth to an eightieth of the height, where the solitary tree
+  is broad and low and its trunk a twentieth to a thirtieth. A species has models of both (`st_models`, `st_stand`),
+  and a tree takes a model of its own growth: the other growth's counts 0.6 farther in height's logarithm
+  (`kOtherGrowth`), so a species without one wears what it has. A tree stands in a grove when trees of 0.55 of its
+  height or more stand within 0.75 of its height (4 .. 17 m) in three of the six sides round it or more; a grove's edge
+  is in the open. Of the stock trees of 11 m and more that is two thirds in the Red Forest, a quarter to a third at the
+  Radar, the Agroprom and the Garbage, one in twenty at the Cordon. The level's log says how many:
+  `* [trees] <n> of <m> trees stand in groves`.
 - **Placement**: no two trees of a model look alike. Each stands on its stock tree's root and along its trunk's axis,
   turned about it any way, one in two mirrored, 0.84 .. 1.1 of the stock tree's height (`kOwnHeight`) but no taller
   than its species grows (its tallest model and a sixth more), and its crown 0.92 .. 1.1 as wide as that height asks
@@ -132,8 +141,8 @@ A placement's species (`TreePopulation::pick_species`, by its place's hash):
 
 ## SpeedTree models
 
-A species names its models in `st_models = <name>.st9, ...` (files of `meshes\da\trees`, the format in
-`tools/trees/FORMAT.md`, read by `da_st9::read`). A name that is no `.st9` there is logged and skipped; a species none
+A species names its models in `st_models = <name>.st9, ...`, the trees that grew in the open, and `st_stand`, the
+trees of a closed stand (files of `meshes\da\trees`, the format in `tools/trees/FORMAT.md`, read by `da_st9::read`). A name that is no `.st9` there is logged and skipped; a species none
 of whose models is there is no species (`! [trees] data: species <id> has no SpeedTree model (st_models) in
 meshes\da\trees: it is no species`), and the kinds that would take it stay stock. The models of every species a
 level's trees may draw are read side by side on the task pool before the draw (`TreePopulation::read_models`); a file that cannot be read, or a model under half a metre tall, is refused with its reason (`! [trees]
@@ -404,8 +413,14 @@ triangles, level 1 14 and 208 000, level 2 52 and 231 032, level 3 37 and 51 068
 G-buffer cost is vertex bound: a culled leaf vertex costs about a quarter of a kept one, which is why a level is drawn
 in parts and a far part's leaves are triangles. Cordon's species are 46 meshes, a species' variants wearing its own:
 about 480 MB of GPU buffers (vertices 378 MB, leaf records 43 MB, indices 62 MB), read and built in under 8 s of the
-level's load. The 89 models are 1.9 GB on disk and 0.7 GB in the
+level's load. The 105 models are 2.2 GB on disk and 0.74 GB in the
 content bundles, which compress them (`CONTENT_BUNDLES.md`, *Compressed kinds*).
+
+A thicker trunk costs nothing to draw: the same wood and leaf budgets stand behind it. Against the set before it (thin
+trunks, 89 models) the same four views of the Cordon take 18.4, 18.1, 17.7 and 16.4 ms where they took 18.5, 18.2, 17.4
+and 16.1, the trees 1.2 .. 1.7 ms of it where they took 1.2 .. 1.5; the level wears 52 meshes instead of 46 and reads them
+in 5 - 6.5 s. The densest grove of the Red Forest (1 445 trees, 743 of them in groves, 37 meshes) is 18.2 - 18.5 ms, the
+trees 2.2 - 2.5.
 
 ## Checking a model
 
@@ -432,8 +447,8 @@ lays the runs' shots side by side.
 
 ## The data file
 
-`[tree_species_N]` (N up to 80): every key of a shrub species (`SHRUBS.md`) and the trees' own - `st_models` (the
-species' SpeedTree models, `.st9` names in `meshes\da\trees`), `autumn_order` (the height's and the shade's weights)
+`[tree_species_N]` (N up to 80): every key of a shrub species (`SHRUBS.md`) and the trees' own - `st_models` and
+`st_stand` (the species' SpeedTree models of the open and of a closed stand, `.st9` names in `meshes\da\trees`), `autumn_order` (the height's and the shade's weights)
 or `autumn_inside` (0/1), `bark_tex_upper`, `bark_zone`, `bark_zone_mode` (`share`, `height` or `age`),
 `bark_zone_order` (`fissures` by default; `ridges`), `bark_scale_upper` (the upper layer's tile scale, the lower's by
 default), `marcescent`, `twig_r` (the radius in metres under which the wood wears the young twig's skin, default 0).

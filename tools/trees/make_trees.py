@@ -1678,15 +1678,16 @@ def burnt_variants():
 # The species: those with SpeedTree models
 # ======================================================================================================
 # tools/trees/speedtree/models.json: per species the trees modelled in the SpeedTree Modeler (gamedata/meshes/da/trees/
-# <name>.st9 of the asset source, tools/trees/FORMAT.md), {"<species>": ["<model>", ...]}. The rule: the
+# <name>.st9 of the asset source, tools/trees/FORMAT.md), {"<species>": {"open": ["<model>", ...],
+# "stand": [...]}} - the trees that grew in the open, the trees of a closed stand. The rule: the
 # species of the table are its keys and the variants the kinds reach (_dead, _brn, _char, wearing their base's
 # models); a kind whose own species has none takes its habitat's community as a generic kind does, and a community
 # lists only such species (the others dropped, the rest keeping their shares; one left with none takes every
 # modelled species at equal shares).
 SPEEDTREE = _json(os.path.join(HERE, 'speedtree', 'models.json'))
 for _species, _models in SPEEDTREE.items():
-    if not _models:
-        raise SystemExit('tools/trees/speedtree/models.json: the species %s lists no model' % _species)
+    if not _models.get('open'):
+        raise SystemExit('tools/trees/speedtree/models.json: the species %s lists no tree of the open' % _species)
 
 
 def modelled(sid):
@@ -1858,7 +1859,9 @@ def species_section(n, sid):
     lines.append('classes = TREE, YOUNG')
     # (A variant wears its base species' models.)
     base = s.get('base', sid)
-    lines.append('st_models = %s' % ', '.join('%s.st9' % m for m in SPEEDTREE[base]))
+    lines.append('st_models = %s' % ', '.join('%s.st9' % m for m in SPEEDTREE[base]['open']))
+    if SPEEDTREE[base].get('stand'):
+        lines.append('st_stand = %s' % ', '.join('%s.st9' % m for m in SPEEDTREE[base]['stand']))
     # A SpeedTree model holds single leaves (a compound leaf's leaflets each one) or a conifer's needle tufts: its
     # broadleaves are drawn as simple leaves, never as sprays or whole compound leaves.
     if a.get('leaf_kind') in ('spray', 'compound'):
@@ -2030,7 +2033,7 @@ def main():
     write_docs(ids, decisions, kinds, fams)
     print('species %d, communities %d, kinds %d (keys), families %d -> %s' % (len(ids), len(COMMUNITIES), len(kinds),
                                                                                 len(fams), OUT_LTX))
-    print('textures: %s; SpeedTree models: %d' % (texture_source(), sum(len(v) for v in SPEEDTREE.values())))
+    print('textures: %s; SpeedTree models: %d' % (texture_source(), sum(len(m) for v in SPEEDTREE.values() for m in v.values())))
 
 
 # ======================================================================================================

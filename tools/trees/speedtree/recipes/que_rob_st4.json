@@ -69,33 +69,36 @@
    },
    "Spine:Jink:Amount": 0.2,
    "Skin:Radius:Absolute": {
-    "value": 0.6,
+    "value": 0.4144,
     "profile": [
      [
       0,
       1
      ],
      [
-      0.1,
+      0.4062,
+      0.95
+     ],
+     [
+      0.4462,
+      0.84
+     ],
+     [
+      0.7231,
       0.74
      ],
      [
-      0.35,
-      0.56
-     ],
-     [
-      0.7,
-      0.5
-     ],
-     [
       1,
-      0.36
+      0.42
      ]
     ]
    },
    "Segments:Length:Absolute": 1.6,
-   "Segments:Radial:Absolute": 8,
-   "Materials:Branch:0:Material": "Bark"
+   "Segments:Radial:Absolute": 10,
+   "Materials:Branch:0:Material": "Bark",
+   "Displacement:Flares:Height": 0.2862,
+   "Displacement:Flares:Radius": 2.1,
+   "UV Mapping:U:Absolute": 1
   },
   "Limbs": {
    "from": "___Branches/__Big",
@@ -164,8 +167,8 @@
     ]
    },
    "Skin:Radius:+ % of parent": {
-    "value": 0.72,
-    "variance": 0.08
+    "value": 0.64,
+    "variance": 0.07
    },
    "Segments:Radial:Absolute": 5,
    "Segments:Radial: + Relative": 1,

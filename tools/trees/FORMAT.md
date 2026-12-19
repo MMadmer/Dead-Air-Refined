@@ -1,7 +1,7 @@
 # SpeedTree model `.st9`
 
-A species wears trees modelled in the SpeedTree Modeler: `st_models = <model>.st9, ...` (the extension written out),
-files of `gamedata/meshes/da/trees`. A species none of whose models is there is no species: the log says so, and the
+A species wears trees modelled in the SpeedTree Modeler: `st_models = <model>.st9, ...` (the extension written out;
+`st_stand` names the trees of a closed stand), files of `gamedata/meshes/da/trees`. A species none of whose models is there is no species: the log says so, and the
 kinds that would take it stay stock. The engine reads the Modeler's own game export - no converter stands between the
 Modeler and the game (`da_st9::read`, `src/Layers/Vulkan/Render/da_st9.{h,cpp}`) -, and draws it as a mesh with its
 own levels of detail; what the tree looks like stays the species': its bark and leaf layers, its year, its snow.

@@ -102,13 +102,13 @@ def build(recipe, work, out, project_only=False, quiet=False):
     out.mkdir(parents=True, exist_ok=True)
     model = out / f"{name}.st9"
     model.unlink(missing_ok=True)
-    # (With several of them at work one Modeler now and then ends without a file.)
+    # (With several of them at work one Modeler now and then ends without a file, or with one that holds no tree.)
     for _ in range(3):
         try:
             subprocess.run([str(MODELER), str(project.resolve()), "-export_game", str(model)], capture_output=True, timeout=900)
         except subprocess.TimeoutExpired:
             raise SystemExit("The Modeler did not finish the export in 15 minutes.")
-        if model.is_file():
+        if model.is_file() and model.stat().st_size > 65536:
             break
     else:
         raise SystemExit("The Modeler exported nothing.")
