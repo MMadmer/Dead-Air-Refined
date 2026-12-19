@@ -145,6 +145,10 @@ $targets = if ($Shader) {
 #                     so it cannot be compiled standalone at all.
 #   gtao_render.ps  - reads the depth target with SampleLevel, which is only valid while MSAA is
 #                     off; the engine does not run GTAO with MSAA enabled.
+#   gtao_temporal.ps - the same pipeline's temporal pass, loading the single-sampled position target.
+#   da_ssr_trace.ps, da_ssr_temporal.ps - the screen-space reflections load the single-sampled
+#                     position target (da_ssr.h); the pass is not created under MSAA
+#                     (r4_rendertarget_phase_ssr.cpp).
 #   ssao_hbao.ps    - no main(): an include of combine_1/ssao_calc under USE_HBAO (console-only
 #                     r2_ssao_mode), checked through them; it is in the overlay for a DXC fix only.
 #   accum_sun_all_seam.ps, accum_sun_all_light.ps - the Vulkan renderer's sun accumulation in two
@@ -154,6 +158,9 @@ $targets = if ($Shader) {
 $known = @(
     @{ Shader = "gather.ps";      Perm = "*" }
     @{ Shader = "gtao_render.ps"; Perm = "MSAA4" }
+    @{ Shader = "gtao_temporal.ps"; Perm = "MSAA4" }
+    @{ Shader = "da_ssr_trace.ps"; Perm = "MSAA4" }
+    @{ Shader = "da_ssr_temporal.ps"; Perm = "MSAA4" }
     @{ Shader = "ssao_hbao.ps";   Perm = "*" }
     @{ Shader = "accum_sun_all_seam.ps";  Perm = "*" }
     @{ Shader = "accum_sun_all_light.ps"; Perm = "*" }
