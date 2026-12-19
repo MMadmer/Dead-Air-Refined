@@ -7,6 +7,7 @@
 # the finished frame drawn by the same formula.
 #
 #   python tools\branding\grizzly_emblem.py [--preview out.png [width height]]
+#   python tools\branding\grizzly_emblem.py --icon out.png [size]     the square picture of the Discord application
 #
 # Frame: 1 = half the window's height, y up, the origin in the middle of the window.
 import math
@@ -53,6 +54,10 @@ def glyph(ch, w, h):
         return [[(0, h), (w, h), (0, 0), (w, 0)]]
     if ch == "L":
         return [[(0, h), (0, 0), (w, 0)]]
+    if ch == "E":
+        return [[(w, h), (0, h), (0, 0), (w, 0)], [(0, h * 0.5), (w * 0.8, h * 0.5)]]
+    if ch == "N":
+        return [[(0, 0), (0, h), (w, 0), (w, h)]]
     if ch == "Y":
         return [[(0, h), (w * 0.5, h * 0.5), (w, h)], [(w * 0.5, h * 0.5), (w * 0.5, 0)]]
     raise KeyError(ch)
@@ -64,6 +69,16 @@ STROKE = 0.16
 HEAD_FROM, HEAD_SPAN = 0.10, 0.85
 TEXT_FROM, TEXT_SPAN = 0.95, 0.40
 NOSE_AT = (0.0, 0.12)
+
+
+def word(text, y, w, h, gap):
+    """The strokes of a line of the name, centred."""
+    widths = [0.0 if ch == "I" else w for ch in text]
+    x = -(sum(widths) + gap * (len(text) - 1)) / 2
+    for ch, width in zip(text, widths):
+        for line in glyph(ch, width, h):
+            yield [(x + px, y + py) for px, py in line]
+        x += width + gap
 
 
 def strokes():
@@ -80,12 +95,8 @@ def strokes():
         if any(x != 0.0 for x, _ in line):
             poly([(-x, y) for x, y in line], 'head')
     poly(NOSE, 'head')
-    widths = [0.0 if ch == "I" else TEXT_W for ch in TEXT]
-    x = -(sum(widths) + TEXT_GAP * (len(TEXT) - 1)) / 2
-    for ch, w in zip(TEXT, widths):
-        for line in glyph(ch, w, TEXT_H):
-            poly([(x + px, TEXT_Y + py) for px, py in line], 'text')
-        x += w + TEXT_GAP
+    for line in word(TEXT, TEXT_Y, TEXT_W, TEXT_H, TEXT_GAP):
+        poly(line, 'text')
 
     # (a stroke on the middle line listed twice by the mirror: once)
     seen, unique = set(), []
@@ -127,7 +138,17 @@ def write_table(table):
     print('wrote', os.path.normpath(TABLE), len(table), 'strokes')
 
 
-def preview(table, path, W, H):
+def icon(path, size):
+    """The head over both words of the engine's name, the lines heavy enough to read at the size of a thumbnail."""
+    table = [(x0, y0 - LIFT + 0.04, x1, y1 - LIFT + 0.04, 0) for (x0, y0, x1, y1, _) in strokes() if y0 - LIFT > TEXT_Y + TEXT_H]
+    for text, y in (("GRIZZLY", -0.575), ("ENGINE", -0.885)):
+        full = len(text) - text.count("I")
+        for line in word(text, y, 0.165, 0.215, (1.44 - 0.165 * full) / (len(text) - 1)):
+            table += [(*a, *b, 0) for a, b in zip(line, line[1:])]
+    preview(table, path, size, size, 2.0)
+
+
+def preview(table, path, W, H, heavy=1.0):
     # the finished frame by the shader's formula (grizzly_splash.cpp)
     import numpy as np
     from PIL import Image
@@ -141,9 +162,9 @@ def preview(table, path, W, H):
         ax, ay = px - x0, py - y0
         h = np.clip((ax * bx + ay * by) / (bx * bx + by * by), 0, 1)
         d = np.minimum(d, np.hypot(ax - bx * h, ay - by * h))
-    w, aa = 0.0072, 1.0 / unit
+    w, aa = 0.0072 * heavy, 1.0 / unit
     core = np.clip((w + aa - d) / (2 * aa), 0, 1)
-    glow = 0.60 * np.exp(-d / 0.011) + 0.24 * np.exp(-d / 0.05)
+    glow = 0.60 * np.exp(-d / (0.011 * heavy)) + 0.24 * np.exp(-d / 0.05)
     col = core[..., None] * np.array([0.93, 0.80, 1.0]) + glow[..., None] * np.array([0.55, 0.16, 1.0])
     col = 1 - np.exp(-col * 1.5)
     Image.fromarray((np.clip(col, 0, 1) * 255).astype(np.uint8)).save(path)
@@ -151,6 +172,10 @@ def preview(table, path, W, H):
 
 
 if __name__ == '__main__':
+    if '--icon' in sys.argv:
+        args = sys.argv[sys.argv.index('--icon') + 1:]
+        icon(args[0], int(args[1]) if len(args) > 1 else 1024)
+        sys.exit()
     table = strokes()
     write_table(table)
     if '--preview' in sys.argv:

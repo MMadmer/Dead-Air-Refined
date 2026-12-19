@@ -46,7 +46,8 @@
 constexpr size_t MAX_WINDOW_EVENTS = 32;
 
 #ifdef USE_DISCORD_INTEGRATION
-constexpr discord::ClientId DISCORD_APP_ID = 421286728695939072;
+// The application "Dead Air Refined": its name and its pictures (misc/media/discord) are set in Discord's developer portal.
+constexpr discord::ClientId DISCORD_APP_ID = 1583862808951529625;
 #endif
 
 ENGINE_API CInifile* pGameIni = nullptr;
@@ -751,12 +752,10 @@ void CApplication::InitializeDiscord()
 
     if (core)
     {
-        const std::locale locale("");
-
         discord::Activity activity{};
         activity.SetType(discord::ActivityType::Playing);
         activity.SetApplicationId(DISCORD_APP_ID);
-        activity.SetState(StringToUTF8(Core.ApplicationTitle, locale).c_str());
+        activity.SetState("Grizzly Engine");
         activity.GetAssets().SetLargeImage("logo");
         core->ActivityManager().UpdateActivity(activity, nullptr);
 
