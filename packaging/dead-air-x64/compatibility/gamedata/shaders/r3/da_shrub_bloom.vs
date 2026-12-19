@@ -57,6 +57,9 @@ void	bloom_sway	(inout float3 q, inout float3 n, inout float3 t, shrub_vtx V, fl
 }
 #endif
 
+// The flower shapes that stand along an axis (da_shrubs.cpp bloom_shape: a raceme, a panicle, a conifer's male cones).
+bool	tall_form	(float shape)	{ return (shape > 3.5f && shape < 5.5f) || (shape > 6.5f && shape < 7.5f); }
+
 v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
 	v2p_shrub_bloom O = (v2p_shrub_bloom)0;
@@ -176,7 +179,9 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		k = saturate((K1.x - rank) * 30.0f) * lerp(0.4f, 1.0f, saturate(K1.y)) * lerp(1.0f, 0.6f, saturate(K1.y - 1.0f));
 		shape = P3.x;
 		own = big > 0.0f ? bloom_m / big : 1.0f;
-		aspect = (shape > 3.5f && shape < 5.5f) ? 2.2f : 1.0f; // racemes and panicles are long
+		// A raceme, a panicle and a conifer's male cones are long: as broad as the species' are for their length.
+		const float broad = shrub_seas(sp, 14).w;
+		aspect = tall_form(shape) ? 1.0f / (broad > 0.0f ? broad : 0.45f) : 1.0f;
 	}
 	k *= V.grow;
 	// A young tree is still in its juvenile phase: a sapling bears none of its flowers, fruit and cones, a tree growing
@@ -210,8 +215,9 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	// The quad's frame: a flat flower or inflorescence across its stalk (facing up and out), the rest round
 	// their axis to the camera. A fruit group faces the camera whole (the pixel shader lays it out in depth); a long
 	// one's quad follows its axis as seen, so a raceme seen along its axis is a round bunch, not an edge-on quad.
-	const bool flat = what == 0.0f && aspect < 1.5f;
-	const bool along = !group && (what == 2.0f || aspect > 1.5f || pod);
+	const bool tall = what == 0.0f && tall_form(shape);
+	const bool flat = what == 0.0f && !tall;
+	const bool along = !group && (what == 2.0f || tall || aspect > 1.5f || pod);
 	float3 axis_y, axis_x, nrm;
 	if (flat)
 	{
@@ -235,12 +241,13 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	// A catkin and a flower's raceme or panicle are as long as their size (a closed catkin under half its full length),
 	// as narrow as their aspect makes them: stretched by the aspect's root, they came out half again to twice their
 	// length (a hazel catkin 13 cm).
-	if (what == 2.0f || (what == 0.0f && aspect > 1.5f))
+	if (what == 2.0f || tall)
 	{
 		hy = 0.5f * size * (what == 2.0f ? lerp(0.4f, 1.0f, saturate(K2.y)) : 1.0f);
 		hx = hy / aspect;
 	}
-	float3 centre = site + dir * (0.3f * size);
+	// (A flat head stands on its stalks over the leaf it springs beside.)
+	float3 centre = site + dir * ((what == 0.0f && shape > 1.5f ? 0.5f : 0.3f) * size);
 	if (along)
 		centre = site + axis_y * hy;
 	else if (group)
@@ -333,6 +340,12 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		O.c2 = float4(shrub_to_albedo(stalk * cl.yzw), 0.0f);
 	}
 	else
+	{
 		O.fa = float4(0.0f, 0.0f, 0.0f, -1.0f);
+		// An inflorescence's florets: their diameter over its length, and the axis between them.
+		const float floret = shrub_seas(sp, 12).w;
+		O.fb = float4(floret > 0.0f ? floret : 0.12f, 0.0f, 0.0f, 0.0f);
+		O.c2 = float4(shrub_to_albedo(lerp(shrub_seas(sp, 10).rgb, leaf_mean, 0.7f) * cl.yzw), 0.0f);
+	}
 	return O;
 }

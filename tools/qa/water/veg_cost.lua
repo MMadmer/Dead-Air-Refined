@@ -84,7 +84,6 @@ local function on_update()
 		local s = plan[step]
 		say("[qa] veg end " .. s.view .. " " .. s.mode.label)
 		cmd("r__trees_stats")
-		cmd("r__shrubs_stats")
 		cmd("r__grass_blades_stats")
 		for one in string.gmatch(qa_veg_stats or "", "[^|]+") do
 			cmd(one)

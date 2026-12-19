@@ -8,6 +8,7 @@ This folder holds what such a tree is made from.
 |---|---|
 | `recipes/<model>.json` | the tree: the whole SpeedTree project as text, in the form of the local SpeedTree tools' `spm.py` |
 | `habits.py` | what a tree of each species is (`SPECIES`) and the trees it is modelled as (`SIZES`), and the fit that turns them into recipes |
+| `shrub_habits.py` | the same for the bushes (below, "Shrubs"); `stools.json`: how the stems of a stool stand by the seed of the Modeler |
 | `view_st9.py` | models drawn side by side in leaf and bare, over the species' photographs |
 | `st9_mesh.py` | a `.st9` as arrays and its measures: height, crown, wood, leaves, how full the crown is |
 | `levels.json` | every species' levels of detail: how the Modeler thins the wood from level to level, and the triangles a level may hold |
@@ -46,6 +47,33 @@ keeps the ones that fit, going on from the recipe there is, twelve Modelers side
   own places at every distance. `st9_info.py` thins the same way.
 - The Modeler's own thinning of the leaves is not used: its growth of the kept leaves (`Grow scale`) grows one leaf
   in twenty to five times its size and leaves the rest as they were.
+
+## Shrubs
+
+    python -I preview_textures.py <assets>/work/trees/textures <assets>/work/shrubs/speedtree/tex
+    python -I shrub_habits.py <assets>/work/shrubs/speedtree --only sal_cin --jobs 12 --out <assets>/source/gamedata/meshes/da/shrubs
+    python view_st9.py <assets>/source/gamedata/meshes/da/shrubs <assets>/work/shrubs/speedtree/tex <sheet.jpg> sal_cin_s1 sal_cin_s2 --photos <assets>/work/shrubs/photos
+    python tools/shrubs/make_shrubs.py
+
+A bush is a stool: stems side by side on one root crown (the Modeler's `Several` trunks over a disc, its radius the
+stool's), limbs on them, twigs on the limbs, the leaves single on the twigs; a shrub that grows into a small tree has an
+order of boughs between the limbs and the twigs. `SPECIES` says how a species does it, `SIZES` the bushes it is modelled as
+(height, breadth, where the foliage starts, the stems' thickness and number: a real bush's), and the fit corrects the
+recipe until the model has its measures, as a tree's is.
+
+- **One closed crown, not a bunch of plumes.** A limb forks off its stem low and runs on beside it to the crown's outline:
+  the lower it starts the longer it is (`FORK`), and it is at least so long that it closes the gap to the next stem
+  (`reach_of`). With limbs alike all along (`VASE`) every stem is a plume of its own: right for the few shrubs that grow so
+  (the river willows' rods, the broom's switches).
+- **The outline is the species'.** The stems end on it: a dome to the ground (`waist` 0.2 to 0.35) for a willow, an elder, a
+  guelder rose, a dog rose; a round crown over bare feet (0.5) for a bird cherry or a goat willow; a column for a juniper.
+- **The stems stand evenly.** Where the Modeler puts them goes by its seed alone, and most seeds leave a side of the stool
+  empty. `stools.json` holds, for 160 seeds, the share of the disc each stem stands at; `even_stools` takes the most even
+  for the model's lean and breadth.
+- **The wood stays in the ground**: the stems' feet start under it, the stool's rim no higher than its middle.
+- A young tree among the bushes (`leader`, `skin`) is one stem with whorls of limbs to the ground, in the bark and the needles
+  of the grown tree.
+- **No model goes into the game before it lay beside its photographs** (`view_st9.py --photos`), in leaf and bare.
 
 ## Rules of a model
 

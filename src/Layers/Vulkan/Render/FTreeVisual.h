@@ -110,8 +110,8 @@ public:
     virtual bool window(u32 index, FTreeVisualInstancedDraw& draw) const;
     // The registry's instance index of this visual, u32(-1) while it is not registered.
     u32 gd_instance{u32(-1)};
-    // The level vertex and index buffers it draws from (level.geom chunks fsL_VB / fsL_IB): the procedural shrubs
-    // read the stock bushes' geometry back from the file to key them (da_shrubs.cpp).
+    // The level vertex and index buffers it draws from (level.geom chunks fsL_VB / fsL_IB): the plants
+    // read the stock models' geometry back from the file to key them (da_veg.cpp).
     u32 vb_id() const { return m_vb_id; }
     u32 ib_id() const { return m_ib_id; }
 

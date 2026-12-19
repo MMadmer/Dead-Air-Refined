@@ -4,7 +4,7 @@
         [--bare] [--photos <photo pack's root>] [--height 900]
 
 A row of the models from the side, each in its leaves and bare (`--bare`: bare alone), under a low sun with its shadow,
-to one scale; a man of 1.8 m stands beside each. `--photos` puts the species' photographs (its pack.json) under them.
+to one scale; a man of 1.8 m (a post of half a metre for a low bush) stands beside each. `--photos` puts the species' photographs (its pack.json) under them.
 """
 import argparse
 import json
@@ -15,6 +15,7 @@ import numba
 import numpy as np
 from PIL import Image, ImageDraw
 
+import shrub_habits
 import st9_mesh
 
 SKY = np.array([0.74, 0.79, 0.84])
@@ -101,9 +102,10 @@ def draw(model, species, textures, height_px, metres, bare=False, turn=0.6):
         raster(sx, sy, sz, u, v, shade, tri.astype("i8"), opacity, colour, picture, sun_depth, lit, sx, sy, sz, none, 1.0, True)
     for tri, opacity, colour, lit in parts:
         raster(x, y, z, u, v, shade, tri.astype("i8"), opacity, colour, picture, depth, lit, sx, sy, sz, sun_depth, 1.0, False)
-    man, at = int(1.8 * scale), int(width * 0.04)
+    low = metres < 1.95
+    man, at = int((0.5 if low else 1.8) * scale), int(width * 0.02)
     ground = int(size * 0.97)
-    picture[ground - man:ground, at:at + int(0.42 * scale)] = 0.02
+    picture[ground - man:ground, at:at + int((0.05 if low else 0.42) * scale)] = 0.02
     picture[ground:] = (0.12, 0.12, 0.08)
     image = Image.fromarray((np.clip(picture, 0, 1) ** (1 / 2.2) * 255).astype("uint8"))
     return image.resize((width // 2, size // 2), Image.LANCZOS)
@@ -121,15 +123,17 @@ def main():
     args = parser.parse_args()
     tiles = []
     for name in args.name:
-        species = name.rsplit("_st", 1)[0]
-        tall = st9_mesh.measure(args.models / f"{name}.st9")["height"] * 1.06
+        species = name.rsplit("_s", 1)[0]
+        species = shrub_habits.SPECIES.get(species, {}).get("skin", species)
+        m = st9_mesh.measure(args.models / f"{name}.st9")
+        tall = max(m["height"] * 1.06, m["width"] * 1.4)
         for bare in ((True,) if args.bare else (False, True)):
             tile = draw(args.models / f"{name}.st9", species, args.textures, args.height, tall, bare)
-            ImageDraw.Draw(tile).text((8, 8), f"{name} {tall / 1.06:.1f} m", fill=(0, 0, 0))
+            ImageDraw.Draw(tile).text((8, 8), f"{name} {m['height']:.1f} m", fill=(0, 0, 0))
             tiles.append(tile)
     rows = [tiles]
     if args.photos:
-        for species in dict.fromkeys(name.rsplit("_st", 1)[0] for name in args.name):
+        for species in dict.fromkeys(name.rsplit("_s", 1)[0] for name in args.name):
             folder = args.photos / species
             row = []
             for picture in sorted(f for f in folder.rglob("*") if f.suffix.lower() in (".jpg", ".jpeg", ".png")):

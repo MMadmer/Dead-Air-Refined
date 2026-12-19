@@ -470,23 +470,6 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
 		return O;
 	}
-#if defined(GRIZZLY_VULKAN) && !defined(SHRUB_SHADOW) && !defined(SHRUB_WOOD_FAR)
-	// The view's thick wood in two draws (da_shrub_class): the whole segments under the pixel shader without the widened
-	// twig's cut (da_shrub_wood_solid.ps), the rest under the one with it. A segment is whole where both its rings stand
-	// over the pixel floor there (misc.w never under one; a hundredth to spare for a ring a joint moves).
-	[branch] if (da_shrub_class.x > 0.5f)
-	{
-		const float za = max(dot(shrub_world(I, E.p) - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f);
-		const float zb = max(dot(shrub_world(I, E.p + dir * lr.x) - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f);
-		const float fl = 0.505f * da_shrub_cam.w;
-		const bool whole = lr.y * I.scale >= fl * za && rs.x * I.scale >= fl * zb;
-		if (whole != (da_shrub_class.x < 1.5f))
-		{
-			O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
-			return O;
-		}
-	}
-#endif
 	const shrub_axis X = shrub_axis_load(I.axis0 + E.axis);
 	// The ring: square to the joint's mean direction, its frame the axis's (the same at both sides of a joint) - within
 	// d0, past it on the stems and branches (their joints' wedges opened pale rings onto the tubes' insides at thirty

@@ -234,8 +234,6 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_mesh_simplify.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_reeds.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_reeds.h"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/da_shrub_gen.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/da_shrub_gen.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_st9.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_st9.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_shrubs.cpp"

@@ -6,6 +6,10 @@ reference for everything the wind and the plants do. This file is what its rende
 and its executable, what the mod took in 1.6.3 and what it did not, and why. The plants themselves: `GRASS.md`,
 `SHRUBS.md`, `TREES.md`; the wind: `WEATHER.md`.
 
+What is said here of the shrubs is of the 1.6 generator (sprays, clusters, blobs and fruit groups made on the GPU), the
+DirectX renderers' to this day. Under Vulkan the bushes are SpeedTree models since 1.7.0 (`SHRUBS.md`): its tiers, its
+`shrubs` timer and its `r__shrubs_cut` are gone there, the trees' cut takes the bushes' parts.
+
 ## How it was read
 
 From its files and, in the 1.6.3 round 4, from the running game (started by its owner; its memory read, no code put

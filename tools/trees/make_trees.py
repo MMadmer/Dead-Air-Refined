@@ -1817,6 +1817,13 @@ def kind_lines():
 LEAF_ORDER = ['leaf_kind', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle', 'leaf_droop', 'leaflets', 'leaflet_angle',
               'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'bloom_from', 'fruit_size', 'catkin_share',
               'catkin_len', 'catkin_droop']
+# An inflorescence's florets: a flower's diameter (m) and, of a long one, its breadth over its length.
+FLORETS = {
+    'pin_syl': (0.006, 0.45), 'pic_abi': (0.004, 0.5), 'ace_pla': (0.009,), 'til_cor': (0.011,), 'sor_auc': (0.009,),
+    'mal_dom': (0.034,), 'pyr_com': (0.028,), 't_pru_cer': (0.02,), 'pru_dom': (0.021,), 'ulm_lae': (0.005,), 'ulm_min': (0.004,),
+    'fra_exc': (0.004, 0.6), 'fra_pen': (0.003, 0.6), 'rob_pse': (0.018, 0.36), 'ace_neg': (0.004, 0.35), 'ace_pse': (0.007, 0.26),
+    'aes_hip': (0.02, 0.45),
+}
 DRAW_ORDER = ['leaf_outline', 'leaflet_ratio', 'translucency', 'gloss', 'flutter', 'fold', 'underside', 'jitter',
               'bloom_shape', 'petals', 'fruit_shape', 'fruits', 'catkin_shape', 'bark', 'needle_density', 'evergreen',
               'lobes', 'autumn_mix']
@@ -1875,6 +1882,7 @@ def species_section(n, sid):
     for k in LEAF_ORDER:
         if k in a:
             lines.append('%s = %s' % (k, fmt(a[k])))
+    lines += ['%s = %g' % kv for kv in zip(('bloom_floret', 'bloom_width'), FLORETS.get(base, ()))]
     d = dict(s['draw'])
     # (A variant wears its base species' colours and year; only its bark is its own.)
     ck = colour_keys(base)

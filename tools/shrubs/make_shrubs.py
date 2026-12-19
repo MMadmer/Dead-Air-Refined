@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Grizzly
 # Released under the MIT licence, see License.txt
-"""Write the procedural shrubs' data (docs/dead-air/SHRUBS.md): configs/dead_air_x64_shrubs.ltx and
+"""Write the shrubs' data (docs/dead-air/SHRUBS.md): configs/dead_air_x64_shrubs.ltx and
 docs/dead-air/SHRUB_DATA.md.
 
 Sources (tools/shrubs/data, the research of 07.10.2026):
@@ -9,13 +9,16 @@ Sources (tools/shrubs/data, the research of 07.10.2026):
   shrub_photo_colours.json dated iNaturalist photos of Ukraine/Belarus/Poland measured per month bucket and colour role
   shrub_kinds.json         the stock bush models of the 22 levels: content keys, class, look, clumps, signatures
 
-Each species gets its branching architecture (da_shrub_gen.h keys, written here from its traits), its drawing keys,
-its season keys built from its phenology and its colours from its photos. Every stock bush model of the replaced
+Each species gets its SpeedTree models (`st_models`: the recipes of tools/trees/speedtree, shrub_habits.py), its drawing
+keys, its season keys built from its phenology and its colours from its photos; the branching architecture written beside
+them (da_shrub_gen.h keys) is what the frozen DirectX renderers grow their bushes from. Each level gets a community of its
+own, the shrubs of its real place in the Zone. Every stock bush model of the replaced
 classes is listed by its content key, every compile of it by its signature.
 
     python tools/shrubs/make_shrubs.py
 """
 import colorsys
+import glob
 import json
 import math
 import os
@@ -232,7 +235,7 @@ species('euo_eur', [1.5, 4], [0.7, 0.95], SHRUB,
         arch(VASE, stems=[4, 12], stem_spread=[3, 30], stem_up=0.15, env_base=0.3, fill_from=0.08, sag=0.5,
              l1=dict(per_node=2, phyllo=90, angle=[45, 36], density=1.5, start=0.1), l2=dict(per_node=2, phyllo=90, density=3.0),
              **spray(4, 0.045, 2), leaf_len=cm(3, 10), leaf_wid=cm(1.2, 3.8), petiole=0.008, leaf_phyllo=90,
-             lai=3.2, fill_up=0.3, bloom_place='axil', bloom_share=0.12, bloom_size=0.02,
+             lai=3.2, fill_up=0.3, bloom_place='axil', bloom_share=0.12, bloom_size=0.03,
              fruit_size=0.03),
         dict(outline='elliptic', gloss=0.06, translucency=0.55, flutter=0.1, fold=0.1, underside=[1.15, 0.02],
              jitter=[0.07, 0.03], bloom_shape='corymb', petals=4, fruit_shape='capsule', fruits=4))
@@ -241,7 +244,7 @@ species('euo_ver', [1, 2.5], [0.7, 0.95], SHRUB,
              l1=dict(per_node=2, phyllo=90, angle=[48, 38], density=1.8, start=0.1), l2=dict(per_node=2, phyllo=90, density=3.5),
              **spray(4, 0.03, 2), leaf_len=cm(2, 6), leaf_wid=cm(1, 3.5), petiole=0.004, leaf_phyllo=90,
              lai=3.0, fill_clump=0.65, fill_len=[0.1, 0.35], bloom_place='axil', bloom_share=0.12,
-             bloom_size=0.015, fruit_size=0.025),
+             bloom_size=0.02, fruit_size=0.025),
         dict(outline='ovate', gloss=0.06, translucency=0.55, flutter=0.1, fold=0.1, underside=[1.15, 0.02],
              jitter=[0.07, 0.03], bloom_shape='corymb', petals=4, fruit_shape='capsule', fruits=3))
 species('vib_opu', [1.5, 4], [0.85, 1.05], SHRUB,
@@ -354,7 +357,7 @@ species('syr_vul', [2, 6], [0.75, 1.0], SHRUB,
 species('phi_cor', [2, 3.5], [0.85, 1.05], SHRUB,
         arch(VASE, stems=[6, 16], stem_arch=0.3, l1=dict(per_node=2, phyllo=90), l2=dict(per_node=2, phyllo=90),
              leaf_len=cm(4, 9), leaf_wid=cm(2, 4.5), petiole=0.007, leaf_per_node=2, leaf_phyllo=90,
-             leaf_spacing=0.045, lai=3.4, bloom_place='tip', bloom_share=0.3, bloom_size=0.06, fruit_size=0.05),
+             leaf_spacing=0.045, lai=3.4, bloom_place='tip', bloom_share=0.3, bloom_size=0.07, fruit_size=0.05),
         dict(outline='ovate', gloss=0.04, translucency=0.55, flutter=0.1, fold=0.08, underside=[1.2, 0.03],
              jitter=[0.07, 0.03], bloom_shape='raceme', petals=4, fruit_shape='capsule', fruits=6),
         fruit_winter=True)
@@ -734,8 +737,10 @@ UNRIPE = {'fra_aln': '#9A3A2A', 'pad_avi': '#8A3A2A', 'sam_nig': '#5E7A3A', 'ame
 # Ripe fruit where the photos have none (the flora's colour).
 RIPE = {'ame_spi': '#2E2A44', 'sal_aur': '#E0E0D6', 'sal_acu': '#E0E0D6', 'hip_rha': '#E07A1E', 'amo_fru': '#6E5040',
         'cyt_sco': '#2A2622', 'lon_xyl': '#A01E24', 'jun_com': '#2E2A3E'}
-PETAL = {'fra_aln': '#C8CCAA', 'euo_eur': '#B8BC86', 'euo_ver': '#8A6A4A', 'amo_fru': '#4A2A6A', 'cyt_sco': '#E8C030',
+PETAL = {'syr_vul': '#B294CC', 'fra_aln': '#C8CCAA', 'euo_eur': '#B8BC86', 'euo_ver': '#8A6A4A', 'amo_fru': '#4A2A6A', 'cyt_sco': '#E8C030',
          'lon_xyl': '#E8E0B8', 'ame_spi': '#F0F0EA', 'rib_nig': '#8A9A6A', 'rib_uva': '#9AA070'}
+# Autumn the photos' kinds miss: a spindle's pink is neither their red nor their burgundy.
+AUTUMN = {'euo_ver': ('#B4606A', '#A0503C', 0.35)}
 CENTRE = {'ros_can': '#E0B830', 'ros_maj': '#E0B830', 'cra_mon': '#A03050', 'amo_fru': '#E0A020', 'rub_ida': '#D8D0A0'}
 
 
@@ -864,6 +869,8 @@ def colour_keys(sid):
     a_hex = kinds[0][1] if kinds else (autumn or '#A89838')
     b_hex = kinds[1][1] if len(kinds) > 1 else mix(a_hex, '#8A3A20', 0.5)
     b_share = (kinds[1][2] / float(kinds[0][2] + kinds[1][2])) if len(kinds) > 1 else 0.15
+    if sid in AUTUMN:
+        a_hex, b_hex, b_share = AUTUMN[sid]
     if SP[sid]['extra'].get('leaves_fall_green'):
         a_hex, b_hex, b_share = mix(summer[-1][1], '#7A7030', 0.35), '#5E5A36', 0.3
     if SP[sid]['extra'].get('autumn_red'):
@@ -1049,6 +1056,137 @@ GRASS_TO_SHRUB = {'old_field': 'old_field', 'mesic_meadow': 'hedgerow', 'wet_mea
 CLASS_TO_SHRUB = {'BUSH': 'pine_moist', 'BUSH_GROUP': 'oak_hazel', 'THICKET': 'willow_wet', 'CONIFER_BUSH': 'pine_dry'}
 RED_COMMUNITY = 'burn'
 
+# The shrubs of each level as they stand on its real place in the Zone (shares in per cent, at most 16 species): a bush is
+# one of the species its spot's community and its level's share, weighted by both - the swamp's hollow on the Cordon has the
+# willows the Cordon has -, the level's alone where they share none. By the exclusion zone's forest and floodplain floras
+# (alder buckthorn, raspberry and Russian broom under its pines; grey and eared willow, buckthorn, currant and guelder rose
+# in its fens; almond-leaved, sharp-leaved and osier willow with desert false indigo along the Pripyat), the planted and
+# escaped shrubs of its towns and villages (lilac, mock orange, elder, cherry plum, gooseberry, sea buckthorn on the sand
+# by the plant) and the photographs of every place.
+LEVELS = {
+    # Cordon: the villages' lilac, elder and cherry plum, dog rose and hawthorn over the abandoned fields, willow by the
+    # ponds, buckthorn at the pine stands
+    'l01_escape': {'ros_can': 13, 'syr_vul': 11, 'sam_nig': 11, 'cra_mon': 9, 'pru_cer': 9, 'sal_cin': 9, 'fra_aln': 8,
+                   'rub_ida': 6, 'sal_cap': 5, 'rub_cae': 4, 'euo_eur': 4, 'cyt_sco': 3, 'cha_rut': 3, 'rib_uva': 2,
+                   'cor_ave': 2, 'vib_opu': 1},
+    # the Great Swamps: grey willow carr, buckthorn and black currant under the alders, dewberry on the levees
+    'k00_marsh': {'sal_cin': 34, 'fra_aln': 14, 'sal_aur': 10, 'sal_tri': 9, 'sal_pen': 8, 'vib_opu': 6, 'rib_nig': 6,
+                  'sal_vim': 5, 'rub_cae': 4, 'pad_avi': 3, 'sal_ros': 1},
+    # the Garbage: what seeds itself on spoil - goat willow, elder, dog rose, false indigo, raspberry, broom
+    'l02_garbage': {'sal_cap': 18, 'ros_can': 14, 'sam_nig': 13, 'rub_ida': 11, 'amo_fru': 9, 'sal_cin': 8, 'cra_mon': 7,
+                    'hip_rha': 6, 'rub_cae': 5, 'sal_acu': 4, 'cyt_sco': 3, 'fra_aln': 2},
+    # Agroprom: the institute's lilac, mock orange and hawthorn hedges, hazel and spindle in the oak wood
+    'l03_agroprom': {'cor_ave': 16, 'syr_vul': 11, 'euo_eur': 10, 'euo_ver': 9, 'phi_cor': 8, 'cra_mon': 8, 'sam_nig': 8,
+                     'sal_cin': 7, 'fra_aln': 6, 'lon_xyl': 5, 'ros_can': 5, 'vib_opu': 3, 'rib_nig': 2, 'pru_cer': 2},
+    # the Dark Valley: hazel under hornbeam and oak, warted spindle, honeysuckle, bird cherry and guelder rose below
+    'l04_darkvalley': {'cor_ave': 28, 'euo_ver': 13, 'euo_eur': 11, 'lon_xyl': 9, 'fra_aln': 8, 'pad_avi': 7, 'vib_opu': 6,
+                       'cra_mon': 5, 'sal_cin': 5, 'ros_can': 4, 'rub_ida': 2, 'rub_cae': 2},
+    # the Darkscape: an older oak forest's hazel and spindle, dog rose and hawthorn at the road
+    'k01_darkscape': {'cor_ave': 22, 'euo_ver': 12, 'fra_aln': 11, 'cra_mon': 10, 'ros_can': 9, 'euo_eur': 8, 'lon_xyl': 6,
+                      'rub_ida': 6, 'vib_opu': 5, 'cha_rut': 4, 'cyt_sco': 4, 'jun_com': 3},
+    # the vehicle cemetery (Rassokha): the dry pine forest's brooms, juniper and buckthorn, sea buckthorn and willow on spoil
+    'k02_trucks_cemetery': {'fra_aln': 17, 'cha_rut': 15, 'cyt_sco': 13, 'sal_cap': 10, 'ros_can': 9, 'jun_com': 8,
+                            'ame_spi': 7, 'sal_acu': 6, 'rub_ida': 6, 'hip_rha': 4, 'cra_mon': 3, 'euo_ver': 2},
+    # the Bar: the works' lilac and mock orange, elder in every corner, goat willow in the rubble
+    'l05_bar': {'sam_nig': 22, 'syr_vul': 17, 'sal_cap': 12, 'phi_cor': 9, 'amo_fru': 8, 'ros_can': 8, 'pru_cer': 7,
+                'cra_mon': 6, 'ros_maj': 4, 'rub_cae': 4, 'sal_cin': 3},
+    # the Wild Territory: rail yards grown over - goat willow, elder, dog rose, raspberry, grey willow in the flooded pits
+    'l06_rostok': {'sal_cap': 18, 'sam_nig': 15, 'ros_can': 12, 'rub_ida': 10, 'sal_cin': 10, 'amo_fru': 9, 'cra_mon': 7,
+                   'pru_cer': 6, 'rub_cae': 5, 'syr_vul': 5, 'hip_rha': 3},
+    # the Army Warehouses: buckthorn, broom and juniper of the pine forest, the village's lilac and gooseberry
+    'new_military': {'fra_aln': 18, 'rub_ida': 11, 'cyt_sco': 10, 'cha_rut': 9, 'jun_com': 8, 'cor_ave': 8, 'syr_vul': 8,
+                     'euo_ver': 6, 'ros_can': 6, 'ame_spi': 5, 'sam_nig': 4, 'sal_cin': 4, 'rib_uva': 3},
+    # Yantar: grey willow and buckthorn round the drying lake, rosemary-leaved willow on its peat, osiers at the water
+    'l08_yantar': {'sal_cin': 28, 'fra_aln': 16, 'sal_aur': 11, 'sal_tri': 9, 'sal_pen': 7, 'sal_ros': 7, 'rub_ida': 6,
+                   'vib_opu': 5, 'sal_acu': 4, 'jun_com': 4, 'rib_nig': 3},
+    # the Dead City: the yards' lilac, mock orange, elder, rose and hawthorn hedges gone wild
+    'l09_deadcity': {'syr_vul': 20, 'sam_nig': 15, 'phi_cor': 11, 'cra_mon': 9, 'ros_can': 9, 'pru_cer': 9, 'ros_maj': 6,
+                     'sam_rac': 5, 'sal_cap': 5, 'amo_fru': 4, 'ame_spi': 4, 'vib_opu': 3},
+    # Limansk: an old town's gardens - lilac, mock orange, currants and gooseberry, cherry plum, hazel, guelder rose
+    'l10_limansk': {'syr_vul': 19, 'phi_cor': 12, 'pru_cer': 11, 'sam_nig': 11, 'ros_maj': 7, 'rib_nig': 7, 'cor_ave': 6,
+                    'vib_opu': 6, 'rib_uva': 5, 'ros_can': 5, 'cra_mon': 5, 'sal_vim': 3, 'rub_ida': 3},
+    # the Radar: the Duga's pine forest - buckthorn, raspberry, Russian broom, juniper, serviceberry at the clearings
+    'l10_radar': {'fra_aln': 24, 'rub_ida': 16, 'cha_rut': 12, 'jun_com': 11, 'euo_ver': 8, 'sal_cap': 7, 'cyt_sco': 6,
+                  'ame_spi': 6, 'cor_ave': 4, 'sam_rac': 3, 'sal_aur': 3},
+    # the Red Forest: the regrowth of the burnt and buried pines - raspberry, red elder, goat willow, buckthorn
+    'red_forest': {'rub_ida': 25, 'fra_aln': 17, 'sam_rac': 14, 'sal_cap': 13, 'sal_cin': 8, 'sal_aur': 6, 'rub_cae': 5,
+                   'cyt_sco': 4, 'cha_rut': 4, 'jun_com': 2, 'ros_can': 2},
+    # the hospital: its park's lilac, mock orange, hawthorn and spindle
+    'l11_hospital': {'syr_vul': 22, 'phi_cor': 16, 'sam_nig': 11, 'cra_mon': 10, 'euo_eur': 8, 'ros_maj': 7, 'sam_rac': 6,
+                     'ame_spi': 5, 'ros_can': 5, 'vib_opu': 5, 'sal_cap': 5},
+    # Pripyat's centre: the rose beds and lilacs of its squares, elder and goat willow through the asphalt, hawthorn hedges
+    'l11_pripyat': {'syr_vul': 18, 'ros_can': 14, 'sam_rac': 10, 'sam_nig': 10, 'phi_cor': 9, 'sal_cap': 9, 'cra_mon': 8,
+                    'ros_maj': 6, 'amo_fru': 5, 'hip_rha': 4, 'ame_spi': 4, 'vib_opu': 3},
+    # Pripyat's outskirts: the same gardens with the forest's buckthorn, raspberry and hazel coming in
+    'pripyat': {'syr_vul': 14, 'ros_can': 12, 'sam_nig': 9, 'fra_aln': 9, 'sam_rac': 8, 'sal_cap': 8, 'phi_cor': 7,
+                'cra_mon': 7, 'rub_ida': 6, 'cor_ave': 5, 'amo_fru': 4, 'sal_cin': 4, 'hip_rha': 4, 'euo_ver': 3},
+    # the station: sea buckthorn and willow on the sand of the cooling channel, dog rose, elder, false indigo
+    'l12_stancia': {'sal_acu': 15, 'hip_rha': 13, 'ros_can': 12, 'amo_fru': 11, 'sam_nig': 10, 'sal_cap': 10, 'sal_tri': 7,
+                    'cra_mon': 6, 'syr_vul': 6, 'rub_cae': 5, 'sal_cin': 5},
+    # the station's north side: the drained cooling pond - sharp-leaved, almond-leaved and osier willow, sea buckthorn
+    'l12_stancia_2': {'sal_acu': 21, 'sal_tri': 15, 'sal_vim': 11, 'hip_rha': 11, 'sal_cin': 10, 'amo_fru': 9, 'sal_cap': 7,
+                      'rub_cae': 6, 'ros_can': 5, 'sal_ros': 3, 'sam_nig': 2},
+    # the generators: the deep pine forest's buckthorn, raspberry and juniper, hazel where oak comes up
+    'l13_generators': {'fra_aln': 23, 'rub_ida': 17, 'jun_com': 11, 'cor_ave': 9, 'cha_rut': 9, 'euo_ver': 8, 'sal_cap': 6,
+                       'sam_rac': 6, 'sal_aur': 5, 'ame_spi': 4, 'sal_cin': 2},
+    # Yanov and Jupiter: the station's lilac and elder, dog rose along the tracks, willow in the low ground, broom on sand
+    'jupiter': {'ros_can': 13, 'sam_nig': 11, 'sal_cap': 10, 'syr_vul': 9, 'sal_cin': 9, 'amo_fru': 8, 'fra_aln': 8,
+                'cra_mon': 7, 'cyt_sco': 6, 'hip_rha': 5, 'rub_ida': 5, 'sal_acu': 5, 'cha_rut': 2, 'rub_cae': 2},
+    # Zaton: the Pripyat's backwater - river willows and false indigo, grey willow, dewberry, hawthorn on the levees
+    'zaton': {'sal_tri': 17, 'sal_cin': 14, 'sal_vim': 12, 'amo_fru': 12, 'sal_acu': 9, 'rub_cae': 7, 'sal_pen': 6,
+              'vib_opu': 5, 'cra_mon': 5, 'ros_can': 5, 'fra_aln': 4, 'euo_eur': 2, 'rib_nig': 2},
+}
+# What stands where the stock has a conifer bush, by the level (shares of their own, beside the undergrowth's): the young
+# Scots pines that seed themselves over the Zone's fields, clearings and sand, spruce where it was planted, juniper in the
+# dry pine forests.
+CONIFERS = {
+    'l01_escape': {'y_pin_syl': 88, 'y_pic_abi': 4, 'jun_com': 8}, 'k00_marsh': {'y_pin_syl': 92, 'y_pic_abi': 4, 'jun_com': 4},
+    'l02_garbage': {'y_pin_syl': 96, 'y_pic_abi': 4}, 'l03_agroprom': {'y_pin_syl': 62, 'y_pic_abi': 34, 'jun_com': 4},
+    'l04_darkvalley': {'y_pin_syl': 78, 'y_pic_abi': 16, 'jun_com': 6}, 'k01_darkscape': {'y_pin_syl': 80, 'y_pic_abi': 10, 'jun_com': 10},
+    'k02_trucks_cemetery': {'y_pin_syl': 82, 'jun_com': 18}, 'l05_bar': {'y_pin_syl': 70, 'y_pic_abi': 30},
+    'l06_rostok': {'y_pin_syl': 90, 'y_pic_abi': 10}, 'new_military': {'y_pin_syl': 66, 'y_pic_abi': 20, 'jun_com': 14},
+    'l08_yantar': {'y_pin_syl': 84, 'y_pic_abi': 6, 'jun_com': 10}, 'l09_deadcity': {'y_pin_syl': 70, 'y_pic_abi': 30},
+    'l10_limansk': {'y_pin_syl': 64, 'y_pic_abi': 30, 'jun_com': 6}, 'l10_radar': {'y_pin_syl': 64, 'y_pic_abi': 18, 'jun_com': 18},
+    'red_forest': {'y_pin_syl': 94, 'jun_com': 6}, 'l11_hospital': {'y_pin_syl': 48, 'y_pic_abi': 46, 'jun_com': 6},
+    'l11_pripyat': {'y_pin_syl': 72, 'y_pic_abi': 28}, 'pripyat': {'y_pin_syl': 80, 'y_pic_abi': 18, 'jun_com': 2},
+    'l12_stancia': {'y_pin_syl': 88, 'y_pic_abi': 12}, 'l12_stancia_2': {'y_pin_syl': 100},
+    'l13_generators': {'y_pin_syl': 68, 'y_pic_abi': 16, 'jun_com': 16}, 'jupiter': {'y_pin_syl': 88, 'y_pic_abi': 6, 'jun_com': 6},
+    'zaton': {'y_pin_syl': 94, 'jun_com': 6},
+}
+# The young trees among the bushes: their look and year are the grown tree's (tools/trees/make_trees.py), their heights and
+# the class they stand in for their own.
+YOUNG = {'y_pin_syl': dict(tree='pin_syl', latin='Pinus sylvestris L., young', h=[1.0, 5.0]),
+         'y_pic_abi': dict(tree='pic_abi', latin='Picea abies (L.) H. Karst., young', h=[1.0, 5.0])}
+# [shrub_levels]: the community a level's bushes take. A part of another level's ground takes that level's.
+LEVEL_COMM = dict({lv: lv for lv in LEVELS if lv != 'red_forest'}, l10_red_forest='red_forest', l07_military='new_military',
+                  jupiter_underground='jupiter', l03u_agr_underground='l03_agroprom', l08u_brainlab='l08_yantar')
+# The levels' communities come after the first twenty-four, all the DirectX renderers read.
+LEVEL_FIRST = 25
+# The species' SpeedTree models, by their recipes.
+RECIPES = os.path.join(REPO, 'tools', 'trees', 'speedtree', 'recipes')
+
+
+def young_section(n, sid):
+    """A young tree's section: the grown one's drawing and season keys."""
+    y = YOUNG[sid]
+    text = open(os.path.join(os.path.dirname(OUT_LTX), 'dead_air_x64_trees.ltx'), encoding='cp1251').read().replace('\r\n', '\n')
+    body = next(s for s in text.split('\n[') if '\nname = %s\n' % y['tree'] in s)
+    body = body[body.index('; drawing'):].rstrip('\n').split('\n')
+    # (Its stem wears what the grown tree wears high up: the smooth young bark, no plates.)
+    upper = next((x for x in body if x.startswith('bark_tex_upper')), None)
+    scale = next((x for x in body if x.startswith('bark_scale_upper')), None)
+    if upper:
+        body = [x for x in body if not x.startswith(('bark_tex', 'bark_zone', 'bark_scale'))]
+        at = next(i for i, x in enumerate(body) if x.startswith('leaf_hull')) + 1
+        body[at:at] = ['bark_tex' + upper[len('bark_tex_upper'):]] + (['bark_scale' + scale[len('bark_scale_upper'):]] if scale else [])
+    return ['[shrub_species_%d]' % n, 'name = %s' % sid, '; %s' % y['latin'], 'height = %s' % fmt([float(x) for x in y['h']]),
+            'width = 0.5, 0.7', 'classes = CONIFER_BUSH', 'dead = 0.03', 'spread_days = 6', 'st_models = %s' % ', '.join(st_models(sid)),
+            'leaf_kind = needles'] + body
+
+
+def st_models(sid):
+    return sorted(os.path.basename(f)[:-5] + '.st9' for f in glob.glob(os.path.join(RECIPES, sid + '_s[0-9].json')))
+
 
 # ======================================================================================================
 # The file
@@ -1076,6 +1214,26 @@ def fmt(v):
     return str(v)
 
 
+# What a square metre of a bush's crown bears in its year, counted on the photographs: the flowers or their clusters - and the
+# fruits they set - and the catkins (`bloom_m2`, `catkin_m2`; the shares of ARCH are the DirectX generator's).
+BEARS = {
+    'sal_cin': (40, 110), 'sal_aur': (50, 130), 'sal_pen': (25, 60), 'sal_cap': (40, 100), 'sal_acu': (35, 90), 'sal_tri': (30, 70),
+    'sal_vim': (40, 110), 'sal_ros': (60, 160), 'fra_aln': (70, 0), 'cor_ave': (7, 45), 'euo_eur': (45, 0), 'euo_ver': (28, 0),
+    'vib_opu': (9, 0), 'lon_xyl': (70, 0), 'pad_avi': (45, 0), 'ame_spi': (45, 0), 'rub_ida': (45, 0), 'rub_cae': (18, 0),
+    'ros_can': (14, 0), 'ros_maj': (14, 0), 'cra_mon': (60, 0), 'sam_nig': (7, 0), 'sam_rac': (14, 0), 'syr_vul': (9, 0),
+    'phi_cor': (55, 0), 'rib_nig': (45, 0), 'rib_uva': (55, 0), 'amo_fru': (20, 0), 'pru_cer': (120, 0), 'cyt_sco': (220, 0),
+    'cha_rut': (200, 0), 'hip_rha': (110, 0), 'jun_com': (90, 0),
+}
+
+
+# An inflorescence's florets: a flower's diameter (m) and, of a long one, its breadth over its length.
+FLORETS = {
+    'fra_aln': (0.004,), 'euo_eur': (0.009,), 'euo_ver': (0.007,), 'pad_avi': (0.013, 0.26), 'ame_spi': (0.018, 0.8),
+    'cra_mon': (0.013,), 'sam_nig': (0.006,), 'sam_rac': (0.005, 0.65), 'syr_vul': (0.01, 0.5), 'phi_cor': (0.028, 0.85),
+    'rib_nig': (0.007, 0.24), 'amo_fru': (0.006, 0.12),
+}
+
+
 def species_section(n, sid):
     s = SP[sid]
     fl = FLORA_BY_ID.get(sid, {})
@@ -1090,7 +1248,10 @@ def species_section(n, sid):
     lines.append('classes = %s' % ', '.join(s['classes']))
     lines.append('dead = 0.04')
     lines.append('spread_days = 6')
-    lines.append('; architecture (da_shrub_gen.h)')
+    models = st_models(sid)
+    assert models, sid
+    lines.append('st_models = %s' % ', '.join(models))
+    lines.append("; architecture (the DirectX renderers' generator, da_shrub_gen.h)")
     for k in ARCH_ORDER:
         if k in a and a[k] is not None:
             lines.append('%s = %s' % (k, fmt(a[k])))
@@ -1102,6 +1263,8 @@ def species_section(n, sid):
     for k in LEAF_ORDER:
         if k in a:
             lines.append('%s = %s' % (k, fmt(a[k])))
+    lines += ['%s = %d' % (k, v) for k, v in zip(('bloom_m2', 'catkin_m2'), BEARS[sid]) if v]
+    lines += ['%s = %g' % kv for kv in zip(('bloom_floret', 'bloom_width'), FLORETS.get(sid, ()))]
     d = dict(s['draw'])
     d.setdefault('outline', 'ovate')
     lines.append('; drawing (r3\\da_shrub_common.h shrub_prof)')
@@ -1177,14 +1340,26 @@ def kind_lines():
 def main():
     ids = list(SP.keys())
     assert len(ids) <= MAX_SPECIES, len(ids)
-    out = ['; Dead Air: Refined 1.6.0 - the procedural shrubs (docs/dead-air/SHRUBS.md, SHRUB_DATA.md).',
+    out = ['; Dead Air: Refined - the shrubs (docs/dead-air/SHRUBS.md, SHRUB_DATA.md).',
            '; Written by tools/shrubs/make_shrubs.py from the ChEZ research of 07.10.2026; edit the script, not this file.',
            '']
     for n, sid in enumerate(ids, 1):
         out += species_section(n, sid) + ['']
+    for n, sid in enumerate(YOUNG, len(ids) + 1):
+        out += young_section(n, sid) + ['']
     for n, (name, shares) in enumerate(COMMUNITIES.items(), 1):
         sp = ['%s:%g' % (k, v) for k, v in sorted(shares.items(), key=lambda kv: -kv[1]) if v > 0 and k in SP]
         out += ['[shrub_community_%d]' % n, 'name = %s' % name, 'species = %s' % ', '.join(sp), '']
+    for n, (name, shares) in enumerate(LEVELS.items(), LEVEL_FIRST):
+        assert len(shares) <= 16 and not set(shares) - set(SP) and 99 <= sum(shares.values()) <= 101, (name, sum(shares.values()))
+        conifers = CONIFERS[name]
+        assert sum(conifers.values()) == 100 and not set(conifers) - set(YOUNG) - {'jun_com'}, name
+        # (The classes keep the two apart: no shrub stands in for a conifer, no conifer for a shrub.)
+        row = dict({k: v for k, v in shares.items() if k != 'jun_com'}, **conifers)
+        assert len(row) <= 20, name
+        out += ['[shrub_community_%d]' % n, 'name = %s' % name,
+                'species = %s' % ', '.join('%s:%g' % kv for kv in sorted(row.items(), key=lambda kv: -kv[1])), '']
+    out += ['[shrub_levels]'] + ['%s = %s' % kv for kv in sorted(LEVEL_COMM.items())] + ['']
     out += ['[shrub_grass_community]'] + ['%s = %s' % kv for kv in GRASS_TO_SHRUB.items()] + ['']
     out += ['[shrub_class_community]'] + ['%s = %s' % kv for kv in CLASS_TO_SHRUB.items()] + ['']
     # A conifer bush taller than a juniper grows (3 m and a quarter) is a young pine or spruce: it stays stock until
@@ -1226,6 +1401,13 @@ def write_doc(ids):
         c = ', '.join(k for k, v in CLASS_TO_SHRUB.items() if v == name)
         lines.append('| %s | %s | %s%s |' % (name, ', '.join('%s %g' % (k, v) for k, v in sorted(shares.items(), key=lambda kv: -kv[1]) if v > 0),
                                           g, ('; default of ' + c) if c else ''))
+    lines += ['', '## The levels\' communities', '', '| level | undergrowth (share %) | conifers (share %) |', '|---|---|---|']
+
+    def listed(shares):
+        return ', '.join('%s %g' % kv for kv in sorted(shares.items(), key=lambda kv: -kv[1]))
+    for name, shares in LEVELS.items():
+        levels = ', '.join(sorted(lv for lv, c in LEVEL_COMM.items() if c == name))
+        lines.append('| %s | %s | %s |' % (levels, listed({k: v for k, v in shares.items() if k != 'jun_com'}), listed(CONIFERS[name])))
     tmp = OUT_MD + '.tmp'
     open(tmp, 'wb').write(('\r\n'.join(lines) + '\r\n').encode('utf-8'))
     os.replace(tmp, OUT_MD)

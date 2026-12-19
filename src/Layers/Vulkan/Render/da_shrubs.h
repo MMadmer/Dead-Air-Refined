@@ -1,21 +1,39 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Procedural shrubs (docs/dead-air/SHRUBS.md). The level's stock bushes are placements: where one stands, a
-// bush of a real ChEZ species grows instead - picked by the plant community of the spot and the stock model's
-// class and size, built at level load from its species' branching rules (da_shrub_gen.h), with its own leaves,
-// flowers, fruits and catkins following the species' phenology day by day, its axes bending under the wind
-// service's field and motors one by one. Near: wood, leaves and blooms; the middle distance: the main wood and
-// leaf clusters; far: crown blobs. The stock bush leaves the sector hierarchy while its replacement stands. The shrubs
-// are a population of the vegetation core (da_veg.h: the hooks of every pass, da_shrubs.cpp: the population).
+// The bushes' data (docs/dead-air/SHRUBS.md). The level's stock bushes are places: where one stands, a bush of a real
+// ChEZ species grows instead - picked by the plants of the level's real place, the plant community of the spot and the
+// stock model's class and size. The bushes themselves are SpeedTree models of the level's plants (da_trees.cpp), drawn
+// as the trees are and bent axis by axis by the wind and by what brushes through them (r3\da_tree_mesh_bend.h).
 #pragma once
+
+#include "da_veg_internal.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// r__shrubs_stats (QA): the tiers, chunks and elements of the frame, the bushes per species.
-void da_shrubs_stats();
-// r__shrubs_species_pin <name|off> (QA): every bush grows that species.
-void da_shrubs_pin_species(pcstr name);
-// r__shrubs_probe (QA): the bushes nearest the camera - species, distance, size, template, tier.
-void da_shrubs_probe(pcstr args);
+namespace da_veg
+{
+// Where a bush stands instead of a stock one: its stock FLOD (a group's or a thicket's gives several bushes), its root on
+// the ground, its height and breadth (m), the static light of the spot, its species' row (-1: the stock bush stays).
+struct BushSite
+{
+    u32 candidate{}; // the FLOD in the census
+    FHierrarhyVisual* parent{};
+    dxRender_Visual* flod{};
+    Fvector root{};
+    float height{}, width{};
+    float hemi{1.f}, sun{1.f};
+    s32 species{-1};
+    bool dead{}, dry{}, red{};
+    u8 cls{};
+};
+
+// The species, communities and stock kinds of dead_air_x64_shrubs.ltx: the species' rows (kShrubSpecies of them) and the
+// SpeedTree models each wears (`st_models`, files of meshes\da\shrubs) go to the caller's arrays, which stay put until
+// shrubs_drop. False: no such file.
+bool shrubs_read(Species* species, xr_vector<shared_str>* models);
+void shrubs_drop();
+// The bushes of the level with their species; a species' name pins them all (QA; null or empty: the data decides).
+void shrubs_sites(xr_vector<BushSite>& out, pcstr pinned);
+} // namespace da_veg
 } // namespace xray::render::RENDER_NAMESPACE

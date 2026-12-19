@@ -59,7 +59,7 @@ float2	shrub_leaf_corner	(uint corner, bool quad, uint s, bool tri)
 	return float2((corner & 1u) != 0u ? vw.y : -vw.y, vw.x);
 }
 
-// The corners a call works out: the vertex draw's own one, a mesh thread's three (da_shrub_leaf.ms).
+// The corners a call works out: the vertex draw's own one.
 #ifndef SHRUB_LEAF_CORNERS
 #define SHRUB_LEAF_CORNERS	1
 #endif
@@ -398,7 +398,7 @@ void	shrub_leaf_vertices	(shrub_vtx V, out v2p_shrub_leaf Ov[SHRUB_LEAF_CORNERS]
 #endif
 }
 
-#if !defined(SHRUB_LEAF_MESH) && !defined(SHRUB_LEAF_NO_MAIN)
+#ifndef SHRUB_LEAF_NO_MAIN
 v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 {
 	v2p_shrub_leaf O[SHRUB_LEAF_CORNERS];

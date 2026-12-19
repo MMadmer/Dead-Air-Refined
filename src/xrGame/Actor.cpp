@@ -1508,7 +1508,7 @@ void CActor::UpdateCL()
     if (g_Alive())
     {
         auto& env = g_pGamePersistent->Environment();
-        env.wind_motor_press(Position(), 0.55f, 1.15f);
+        env.wind_motor_press(Position(), 0.55f, 1.15f, true);
 
         // The actor's feet on the snow and in the grass, and once a frame the resting objects round
         // the camera that still need their footprint.

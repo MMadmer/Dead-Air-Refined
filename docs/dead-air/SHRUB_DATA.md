@@ -52,3 +52,31 @@ Written by `tools/shrubs/make_shrubs.py` into `configs/dead_air_x64_shrubs.ltx` 
 | old_field | ros_can 20, cra_mon 15, sal_cap 12, sal_cin 10, rub_cae 10, fra_aln 10, sam_nig 8, pru_cer 7, cyt_sco 4, amo_fru 4 | old_field, forb_fallow |
 | burn | rub_ida 32, sam_rac 18, sal_cap 15, fra_aln 15, rub_cae 10, sal_cin 10 |  |
 | hedgerow | ros_can 22, cra_mon 16, sam_nig 15, pru_cer 12, amo_fru 10, ame_spi 8, rub_ida 6, cyt_sco 6, ros_maj 5 | mesic_meadow, ruderal_verge, forb_meadow |
+
+## The levels' communities
+
+| level | undergrowth (share %) | conifers (share %) |
+|---|---|---|
+| l01_escape | ros_can 13, syr_vul 11, sam_nig 11, cra_mon 9, pru_cer 9, sal_cin 9, fra_aln 8, rub_ida 6, sal_cap 5, rub_cae 4, euo_eur 4, cyt_sco 3, cha_rut 3, rib_uva 2, cor_ave 2, vib_opu 1 | y_pin_syl 88, jun_com 8, y_pic_abi 4 |
+| k00_marsh | sal_cin 34, fra_aln 14, sal_aur 10, sal_tri 9, sal_pen 8, vib_opu 6, rib_nig 6, sal_vim 5, rub_cae 4, pad_avi 3, sal_ros 1 | y_pin_syl 92, y_pic_abi 4, jun_com 4 |
+| l02_garbage | sal_cap 18, ros_can 14, sam_nig 13, rub_ida 11, amo_fru 9, sal_cin 8, cra_mon 7, hip_rha 6, rub_cae 5, sal_acu 4, cyt_sco 3, fra_aln 2 | y_pin_syl 96, y_pic_abi 4 |
+| l03_agroprom, l03u_agr_underground | cor_ave 16, syr_vul 11, euo_eur 10, euo_ver 9, phi_cor 8, cra_mon 8, sam_nig 8, sal_cin 7, fra_aln 6, lon_xyl 5, ros_can 5, vib_opu 3, rib_nig 2, pru_cer 2 | y_pin_syl 62, y_pic_abi 34, jun_com 4 |
+| l04_darkvalley | cor_ave 28, euo_ver 13, euo_eur 11, lon_xyl 9, fra_aln 8, pad_avi 7, vib_opu 6, cra_mon 5, sal_cin 5, ros_can 4, rub_ida 2, rub_cae 2 | y_pin_syl 78, y_pic_abi 16, jun_com 6 |
+| k01_darkscape | cor_ave 22, euo_ver 12, fra_aln 11, cra_mon 10, ros_can 9, euo_eur 8, lon_xyl 6, rub_ida 6, vib_opu 5, cha_rut 4, cyt_sco 4 | y_pin_syl 80, y_pic_abi 10, jun_com 10 |
+| k02_trucks_cemetery | fra_aln 17, cha_rut 15, cyt_sco 13, sal_cap 10, ros_can 9, ame_spi 7, sal_acu 6, rub_ida 6, hip_rha 4, cra_mon 3, euo_ver 2 | y_pin_syl 82, jun_com 18 |
+| l05_bar | sam_nig 22, syr_vul 17, sal_cap 12, phi_cor 9, amo_fru 8, ros_can 8, pru_cer 7, cra_mon 6, ros_maj 4, rub_cae 4, sal_cin 3 | y_pin_syl 70, y_pic_abi 30 |
+| l06_rostok | sal_cap 18, sam_nig 15, ros_can 12, rub_ida 10, sal_cin 10, amo_fru 9, cra_mon 7, pru_cer 6, rub_cae 5, syr_vul 5, hip_rha 3 | y_pin_syl 90, y_pic_abi 10 |
+| l07_military, new_military | fra_aln 18, rub_ida 11, cyt_sco 10, cha_rut 9, cor_ave 8, syr_vul 8, euo_ver 6, ros_can 6, ame_spi 5, sam_nig 4, sal_cin 4, rib_uva 3 | y_pin_syl 66, y_pic_abi 20, jun_com 14 |
+| l08_yantar, l08u_brainlab | sal_cin 28, fra_aln 16, sal_aur 11, sal_tri 9, sal_pen 7, sal_ros 7, rub_ida 6, vib_opu 5, sal_acu 4, rib_nig 3 | y_pin_syl 84, jun_com 10, y_pic_abi 6 |
+| l09_deadcity | syr_vul 20, sam_nig 15, phi_cor 11, cra_mon 9, ros_can 9, pru_cer 9, ros_maj 6, sam_rac 5, sal_cap 5, amo_fru 4, ame_spi 4, vib_opu 3 | y_pin_syl 70, y_pic_abi 30 |
+| l10_limansk | syr_vul 19, phi_cor 12, pru_cer 11, sam_nig 11, ros_maj 7, rib_nig 7, cor_ave 6, vib_opu 6, rib_uva 5, ros_can 5, cra_mon 5, sal_vim 3, rub_ida 3 | y_pin_syl 64, y_pic_abi 30, jun_com 6 |
+| l10_radar | fra_aln 24, rub_ida 16, cha_rut 12, euo_ver 8, sal_cap 7, cyt_sco 6, ame_spi 6, cor_ave 4, sam_rac 3, sal_aur 3 | y_pin_syl 64, y_pic_abi 18, jun_com 18 |
+| l10_red_forest | rub_ida 25, fra_aln 17, sam_rac 14, sal_cap 13, sal_cin 8, sal_aur 6, rub_cae 5, cyt_sco 4, cha_rut 4, ros_can 2 | y_pin_syl 94, jun_com 6 |
+| l11_hospital | syr_vul 22, phi_cor 16, sam_nig 11, cra_mon 10, euo_eur 8, ros_maj 7, sam_rac 6, ame_spi 5, ros_can 5, vib_opu 5, sal_cap 5 | y_pin_syl 48, y_pic_abi 46, jun_com 6 |
+| l11_pripyat | syr_vul 18, ros_can 14, sam_rac 10, sam_nig 10, phi_cor 9, sal_cap 9, cra_mon 8, ros_maj 6, amo_fru 5, hip_rha 4, ame_spi 4, vib_opu 3 | y_pin_syl 72, y_pic_abi 28 |
+| pripyat | syr_vul 14, ros_can 12, sam_nig 9, fra_aln 9, sam_rac 8, sal_cap 8, phi_cor 7, cra_mon 7, rub_ida 6, cor_ave 5, amo_fru 4, sal_cin 4, hip_rha 4, euo_ver 3 | y_pin_syl 80, y_pic_abi 18, jun_com 2 |
+| l12_stancia | sal_acu 15, hip_rha 13, ros_can 12, amo_fru 11, sam_nig 10, sal_cap 10, sal_tri 7, cra_mon 6, syr_vul 6, rub_cae 5, sal_cin 5 | y_pin_syl 88, y_pic_abi 12 |
+| l12_stancia_2 | sal_acu 21, sal_tri 15, sal_vim 11, hip_rha 11, sal_cin 10, amo_fru 9, sal_cap 7, rub_cae 6, ros_can 5, sal_ros 3, sam_nig 2 | y_pin_syl 100 |
+| l13_generators | fra_aln 23, rub_ida 17, cor_ave 9, cha_rut 9, euo_ver 8, sal_cap 6, sam_rac 6, sal_aur 5, ame_spi 4, sal_cin 2 | y_pin_syl 68, y_pic_abi 16, jun_com 16 |
+| jupiter, jupiter_underground | ros_can 13, sam_nig 11, sal_cap 10, syr_vul 9, sal_cin 9, amo_fru 8, fra_aln 8, cra_mon 7, cyt_sco 6, hip_rha 5, rub_ida 5, sal_acu 5, cha_rut 2, rub_cae 2 | y_pin_syl 88, y_pic_abi 6, jun_com 6 |
+| zaton | sal_tri 17, sal_cin 14, sal_vim 12, amo_fru 12, sal_acu 9, rub_cae 7, sal_pen 6, vib_opu 5, cra_mon 5, ros_can 5, fra_aln 4, euo_eur 2, rib_nig 2 | y_pin_syl 94, jun_com 6 |

@@ -4,8 +4,8 @@
 -- every step starts from the levels and the antialiasing the save had. Each step settles, then "[qa] tree begin <n>" ...
 -- "[qa] tree shot <n> <step>" brackets the r__gpu_log lines that average it; r__trees_stats and the shot follow. A pinned July noon in clear weather, no wind.
 --   qa_tree_plan = "0;10;20;30;20|r__trees_st_lod 1;20|r__trees_st_lod 2;20|r__trees_st_lod 3"
--- A step "@<x>,<y>,<z>,<metres>,<side>" stands at a tree instead: the eye that far from the place (a probe's: the trunk's
--- foot) to its side (radians round it), 1.6 m up, looking at it.
+-- A step "@<x>,<y>,<z>,<metres>,<side>,<up>,<at>" stands at a plant instead: the eye that far from the place (a probe's:
+-- its foot) to its side (radians round it), <up> metres up (1.6), looking <at> metres over the foot (1.2).
 --   qa_tree_up = 0.3   metres over the eye's height
 --   qa_tree_level = "l10_red_forest"   the level to look at instead of the save's (give the eye with it)
 --   qa_tree_eye = "x,y,z"   the eye in world metres instead of the save's (a trunk or a fork framed close)
@@ -38,9 +38,10 @@ end
 -- The eye at a tree: its foot's place, the distance, the side.
 local function stand_at(t)
 	local a = t[5] or 0
-	local pos = vector():set(t[1] + math.sin(a) * t[4], t[2] + 1.6, t[3] + math.cos(a) * t[4])
-	local to = vector():set(t[1] - pos.x, 0, t[3] - pos.z):normalize()
-	level.set_cam_custom_position_direction(pos, vector():set(to:getH(), -0.1, 0), 0, false, false)
+	local up, at = t[6] or 1.6, t[7] or 1.2
+	local pos = vector():set(t[1] + math.sin(a) * t[4], t[2] + up, t[3] + math.cos(a) * t[4])
+	local to = vector():set(t[1] - pos.x, at - up, t[3] - pos.z):normalize()
+	level.set_cam_custom_position_direction(pos, vector():set(to:getH(), to:getP(), 0), 0, false, false)
 end
 
 local function numbers(text)

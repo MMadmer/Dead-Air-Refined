@@ -54,8 +54,6 @@ uniform float4	da_shrub_draw;	// x vertices per element, y kind, z draw (da_veg_
 uniform float4	da_shrub_chunk0;	// x the draw's first chunk (a cut draw's first word), y the wood's QA view (r__dbg_wood,
 								// 0 off), z 1: a draw of the trees' GPU cut, w 2: QA, the leaves' and the clusters'
 								// pixels discarded at once (r__dbg_trees 65536)
-uniform float4	da_shrub_class;	// x: the wood's elements the draw takes (Vulkan, da_veg.cpp draw_range) - 0 every one, 1 the
-								// whole ones alone (none of their rings under the pixel floor), 2 the rest alone
 uniform float4	da_shrub_cam;	// xyz camera (world), w metres of a render pixel per metre of view depth
 uniform float4	da_shrub_fwd;	// xyz camera forward, w frame & 63
 uniform float4	da_shrub_time;	// x time, y previous time, z 1 = motion vectors, w shadow texel (m) of a cascade pass
@@ -155,7 +153,8 @@ float3	shrub_unpack_n	(float2 rg)
 //  3 young leaf, 4 summer leaf, 5 autumn A, 6 autumn B, 7 dead leaf, 8 leaf underside (linear rgb)
 //  9 bark, 10 young twig, 11 petals, 12 flower centre, 13 unripe fruit, 14 ripe fruit, 15 catkin; the colours' w 0
 //    but 11's, the flower's size, and 13's, the fruit group's (m: a bloom element is the larger of the two,
-//    da_shrub_bloom.vs draws each at its own); trees: 3's, 4's and 5's w the leaf out, growth and fallen share of row
+//    da_shrub_bloom.vs draws each at its own), 12's, a floret's size in its flower's, and 14's, a long flower's breadth over
+//    its length (0: the shape's own); trees: 3's, 4's and 5's w the leaf out, growth and fallen share of row
 //    0 the policy's spring lead ahead (dead_air_x64_trees.ltx young_lead days) while that day has more leaves on - in
 //    spring -, else today's (shrub_seas_lead)
 float4	shrub_seas	(uint s, uint r)	{ return shrub_t4(SHRUB_T_SEAS + s * SHRUB_SEAS_F4 + r); }
@@ -183,11 +182,6 @@ float	shrub_fruit_keep	(uint sp, uint seed)
 #define SHRUB_LEAF_SPRAY	3u
 // The leaves a near spray stands as (da_shrubs.cpp kSprayLeaves).
 #define SHRUB_SPRAY_LEAVES	6u
-// The leaves a mesh group of the triangle leaves' draws stands as (da_shrub_leaf.ms; da_veg_internal.h mesh_group); it
-// divides both chunks' leaves (64 and 384). Measured on the reference view (the trees' draws, ms): 16 leaves 4.44, 32
-// leaves 4.12, 64 leaves 5.47 - a group has a cost of its own, and past some 12 KB of output a group the driver slows
-// down (64 leaves without the view position, 15 KB: 4.78).
-#define SHRUB_LEAF_GROUP	32
 
 // A leaf's flags (the leaf shaders' tex.w): its kind (SHRUB_LEAF_*), 8 if mirrored, 16 x its bite (0..15).
 float	shrub_leaf_flags	(uint kind, float mirror, float hash)
@@ -394,7 +388,8 @@ float	shrub_elem_hash	(shrub_elem E, uint kind)
 // frame back (f16 pairs), z the tree's height above its root | the top of its wood on the collision (f16), w the
 // template's first aux slot
 // (24) | its youth (8); then x the plant's first record in the frame's axis bends (da_shrub_axis_bend.cs, all ones
-// none: its chunks bend by their slots), y its template's axes, zw unused.
+// none: its chunks bend by their slots), y its template's axes, z (Vulkan) how many
+// levels of them turn (da_tree_mesh_bend.h), w unused.
 struct shrub_inst
 {
 	float3x4	xf;
@@ -710,6 +705,9 @@ void	shrub_axis_turn_of	(shrub_axis X, shrub_inst I, shrub_wind W, out float3 ba
 	{
 		float press_w;
 		push += da_wind_motors_bend_ex(base, lenw, W.prev, press_w) * (0.6f / max(lenw, 0.1f));
+#ifdef DA_WM_BODY_PRESS
+		push += da_wind_motors_body_push(base, dirw, lenw, W.prev);
+#endif
 	}
 	const float tip = length(push);
 	[branch] if (tip < 1e-4f)

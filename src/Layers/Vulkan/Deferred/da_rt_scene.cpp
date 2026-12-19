@@ -631,7 +631,7 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 
 // ---- collection ---------------------------------------------------------------------------------
 
-// (stand_in: a replaced bush or tree standing in for its procedural plant - its swaying parts alone, never a shadow
+// (stand_in: a replaced bush or tree standing in for the plant in its place - its swaying parts alone, never a shadow
 // ray's; veg: what it stands for, its crown's cards then follow the species' day.)
 void da_rt_collect_visual(dxRender_Visual* visual, std::unordered_set<dxRender_Visual*>& visited, bool stand_in = false,
     const DaVegStandIn* veg = nullptr)
@@ -735,8 +735,8 @@ void da_rt_collect()
         // The vegetation the GPU-driven path took out of the hierarchies (PLAN.md C16).
         da_gpu_trees_for_each_node(sector, [&](dxRender_Visual* node) { da_rt_collect_visual(node, visited); });
     }
-    // The stock bushes the procedural shrubs replace stand in for them (docs/dead-air/SHRUBS.md): the shrubs live in
-    // the frame's buffers, in no acceleration structure, and the water and puddles reflected no bush. Their crowns are
+    // The stock trees and bushes the plants replace stand in for them (docs/dead-air/TREES.md, SHRUBS.md): the plants live
+    // in the frame's buffers, in no acceleration structure, and the water and puddles reflected none. Their crowns are
     // foliage, which the occlusion and shadow rays skip as they skip every swaying crown.
     xr_vector<dxRender_Visual*> stand_ins;
     da_veg_replaced_visuals(stand_ins);

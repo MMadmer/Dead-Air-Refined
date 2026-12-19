@@ -316,7 +316,7 @@ void render_rain::flush()
         RCache.Invalidate();
         RImplementation.release_context(context_id);
 
-        // The procedural shrubs shelter the ground under them as the stock bushes did: their crowns from
+        // The plants shelter the ground under them as the stock ones did: their crowns from
         // above into the map just drawn (their frame is built in Calculate). A map this frame did not redraw
         // keeps its older transform: nothing goes into it.
         if (rain_smap_frame == Device.dwFrame && da_veg_casts_rain())

@@ -295,7 +295,7 @@ void CRender::Render()
         CGpuTimerScope gpu_grass_gen(CGpuTimers::GrassGen);
         da_grass_frame_prepare(RCache);
     }
-    // The vegetation's frame (the shrubs, the trees) is built in Calculate, before the sun and rain passes that draw it;
+    // The vegetation's frame (the trees and the bushes) is built in Calculate, before the sun and rain passes that draw it;
     // its bends here, on the immediate context, ahead of every list that draws it (each population under its timer).
     da_veg_bend(RCache);
     // The billboards' bakes (the trees' atlas, the stock path's level_lods) before any list draws them.
@@ -341,9 +341,9 @@ void CRender::Render()
     // phase_scene_end).
     parallel_details details_job;
     const auto render_details = [&] {
-        // The procedural trees, their far billboards and the shrubs first (each under its own GPU timer), the grass after
+        // The trees and the bushes and their far billboards first (each under its own GPU timer), the grass after
         // them: their trunks and crowns hide the grass behind them from its pixel shaders, as the stock trees drawn with
-        // the level did (drawn after the grass, the trees cost it and the shrubs a millisecond).
+        // the level did (drawn after the grass, the plants cost it a millisecond).
         da_veg_render_gbuffer(dsgraph.cmd_list);
         // The blades grow against the depth all of it left: what a wall, a fence or a barrel hides grows no blade.
         {

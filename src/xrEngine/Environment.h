@@ -461,6 +461,7 @@ public:
         float veg{};
         EWindMotor type{};
         bool used{};
+        bool player{};      // press: the player's own, no other walker takes its slot
     };
     SWindMotor wind_motors[wind_motor_count];
     // Packed shader output, refreshed each frame: row i of pos = (xyz, radius-or-length),
@@ -470,7 +471,7 @@ public:
     Fmatrix wind_motor_par[2];
     float wind_motor_active{};  // how many rows the shader loop has to walk (0 = free)
 
-    void wind_motor_press(const Fvector& pos, float radius, float strength);
+    void wind_motor_press(const Fvector& pos, float radius, float strength, bool player = false);
     void wind_motor_impulse(const Fvector& pos, float lethal_r, float strength);
     void wind_motor_shot(const Fvector& pos, const Fvector& dir, float length, float strength);
 

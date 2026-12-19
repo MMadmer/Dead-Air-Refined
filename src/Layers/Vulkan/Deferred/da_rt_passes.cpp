@@ -929,7 +929,7 @@ void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& un
     if (!da_rt_scene_ready())
         return;
     // The owners, each once (a point lamp's faces go together), shadowed or not, with what keeps a shadowed one on its
-    // map: the procedural shrubs cast into it and are no part of the scene; a sphere reaching past the characters the
+    // map: the plants cast into it and are no part of the scene; a sphere reaching past the characters the
     // scene traces round the camera (they would cast into it no more). An unshadowed lamp had no shadow at all: the
     // rays only add one.
     struct Owner

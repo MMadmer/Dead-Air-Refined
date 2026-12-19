@@ -128,7 +128,7 @@ s32 card_community(const Data& d, pcstr texture)
     return -1;
 }
 
-// The replaced models leave (or rejoin) their hierarchies, as the shrubs' do (da_shrubs.cpp set_detached): every view,
+// The replaced models leave (or rejoin) their hierarchies, as the plants' do (da_trees.cpp set_detached): every view,
 // shadow, the GPU-driven registry and the ray tracing scene walk the hierarchies. The blades grow the beds while they
 // are away (reload: set the blades up again now; not while the level goes).
 void set_detached(bool detach, bool reload)
@@ -170,8 +170,8 @@ void da_reeds_level_load()
     u32 in_water = 0;
     for (const Candidate& c : C.candidates)
     {
-        // A model the shrubs or the trees took is theirs; a model of reed cards only is a reed bed.
-        if (c.taken != ~0u || !c.flod || !c.parent || c.flod->Type != MT_LOD)
+        // A model the plants took is theirs; a model of reed cards only is a reed bed.
+        if (c.taken || !c.flod || !c.parent || c.flod->Type != MT_LOD)
             continue;
         s32 comm = -1;
         bool other = false;

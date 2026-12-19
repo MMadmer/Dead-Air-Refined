@@ -70,6 +70,12 @@ float2 da_wind_motors_bend_ex(float3 root_w, float H, bool prev, out float press
         [branch]
         if (P.w <= 0.0f || abs(A.x) <= 0.001f)
             continue;
+#ifdef DA_WM_BODY_PRESS
+        // (The bodies push a bush's axes where they touch them: da_wind_motors_body_push.)
+        [branch]
+        if (A.w == 0.0f)
+            continue;
+#endif
 
         float2 d = root_w.xz - P.xz;
 
@@ -297,5 +303,44 @@ float2 da_tree_motors_bend(float3 pos, float3 root, float H, float tree_h, float
 {
     return da_tree_motors_bend_ex(pos, root, H, tree_h, frac, false);
 }
+
+#ifdef DA_WM_BODY_PRESS
+// The push of the bodies on a limb `base` + `dir` u `len` (world), u in 0..1, as the turn of its tip about its base (rad,
+// the way it goes): a body is an upright one of da_wm_body_r to da_wm_body_h over its feet, it touches the limb where that
+// passes nearest to it, and moves that point out of itself. A grass tuft is pressed by its root alone; a bush's limbs
+// lean over the one who walks in it from stems a metre away.
+static const float da_wm_body_r = 0.5f, da_wm_body_h = 1.75f;
+float2 da_wind_motors_body_push(float3 base, float3 dir, float len, bool prev)
+{
+    float2 push = float2(0.0f, 0.0f);
+    const int count = da_wm_count(prev);
+    const float2 along = dir.xz * len;
+    const float flat2 = dot(along, along), keep = 0.02f * len * len;
+    [loop]
+    for (int i = 0; i < count; ++i)
+    {
+        float4 P, A;
+        da_wm_row(i, prev, P, A);
+        [branch]
+        if (P.w <= 0.0f || A.w != 0.0f || abs(A.x) <= 0.001f)
+            continue;
+        // As far along the limb as the body's height reaches; an upright limb is met half way up.
+        const float top = P.y + da_wm_body_h - base.y;
+        const float reach = dir.y > 0.02f ? saturate(top / (dir.y * len)) : 1.0f;
+        const float u = clamp((dot(P.xz - base.xz, along) + 0.5f * reach * keep) / (flat2 + keep), 0.0f, reach);
+        const float3 at = base + dir * (u * len);
+        const float2 d = at.xz - P.xz;
+        const float dist = length(d);
+        [branch]
+        if (dist >= da_wm_body_r)
+            continue;
+        // It eases in from the feet up and for a limb that starts at the head's height, and is none through the body's
+        // middle: there its way turns round, and a limb the walker goes through passes from side to side.
+        const float ease = saturate(top * 5.0f) * saturate((at.y - P.y + 0.3f) * 5.0f) * smoothstep(0.0f, 0.2f, dist);
+        push += d * (ease * A.x * (da_wm_body_r - dist) / (max(dist, 1e-3f) * max(u * len, 0.4f)));
+    }
+    return push;
+}
+#endif
 
 #endif // DA_WIND_MOTORS_H

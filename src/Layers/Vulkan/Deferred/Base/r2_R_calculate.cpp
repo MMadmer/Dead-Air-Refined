@@ -86,7 +86,7 @@ void CRender::Calculate()
     // A changed r__gpu_driven moves the GPU-driven trees between the sector roots and their own list,
     // before any view walks the graph.
     da_gpu_trees_apply_switch();
-    // A changed r__shrubs or r__trees: the stock bushes and trees leave or rejoin their hierarchies before the views walk them.
+    // A changed r__trees: the stock bushes and trees leave or rejoin their hierarchies before the views walk them.
     da_veg_apply_switch();
     // ... and r__reeds, the stock reeds.
     da_reeds_apply_switch();
@@ -207,7 +207,7 @@ void CRender::Calculate()
         r_sun.init();
     r_rain.init();
 
-    // The shrubs' and trees' pick of the frame beside the main view's walk (da_veg.h).
+    // The plants' pick of the frame beside the main view's walk (da_veg.h).
     da_veg_frame_begin();
 
     // Main calc
@@ -223,8 +223,8 @@ void CRender::Calculate()
     // blades' tiles and the ray tracing's moving objects (the main view's walk has posed them).
     da_grass_frame_ensure_latch();
     da_rt_frame_collect();
-    // Everything the sun cascades draw of the shrubs and the blades is ready before r_sun.run(): with the
-    // multithreaded draw its task draws the cascades on a worker while Render has not begun. The shrubs' frame
+    // Everything the sun cascades draw of the plants and the blades is ready before r_sun.run(): with the
+    // multithreaded draw its task draws the cascades on a worker while Render has not begun. The plants' frame
     // built in Render came after it now and then (a bush's whole shadow off for a frame); the blades' latch is
     // normally taken before Calculate, but not in a frame without the detail manager's update (a save's
     // screenshot under the menu).

@@ -1,26 +1,29 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The upgraded level trees (docs/dead-air/TREES.md). A stock level tree of a kind the data knows (its FLOD of tree
-// parts, keyed like the shrubs' bushes) stands where it stood, its exact placement kept, replaced by a SpeedTree model of
-// a real ChEZ species (gamedata/meshes/da/trees/*.st9) fitted to its height: real leaves following the species' year day
-// by day, a collision of its own. Far out its own billboard's eight views from the module's atlas. The trees are a population of the vegetation core
-// (da_veg.h: the hooks of every pass, da_trees.cpp: the population).
+// The level's plants (docs/dead-air/TREES.md, SHRUBS.md). A stock level tree of a kind the data knows (its FLOD of tree
+// parts, keyed by its content) stands where it stood, its exact placement kept, replaced by a SpeedTree model of a real
+// ChEZ species (gamedata/meshes/da/trees/*.st9) fitted to its height: real leaves following the species' year day by day,
+// a collision of its own. A stock bush gives way to bushes of real species the same way (gamedata/meshes/da/shrubs/*.st9,
+// da_shrubs.h), each bending axis by axis. Far out a plant is its own billboard's eight views from the module's atlas. They
+// are the population of the vegetation core (da_veg.h: the hooks of every pass, da_trees.cpp: the population).
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE
 {
 class CBackend;
 
-// r__trees_stats (QA): the preset, the trees and templates, this frame's meshes per level and pass, the billboards, the
-// trees per kind and species.
+// r__trees_stats (QA): the preset, the trees, bushes and templates, this frame's meshes per level and pass, the
+// billboards, the plants per species.
 void da_trees_stats();
 // r__trees_species_pin <name|off> (QA): every tree grows that species (from the next level load).
 void da_trees_pin_species(pcstr name);
+// r__shrubs_species_pin <name|all|off> (QA): every bush grows that species, or every species in turn (from the next level load).
+void da_shrubs_pin_species(pcstr name);
 // r__trees_kind_pin <kind key|off> (QA): only the trees of that stock kind are upgraded, the others stand stock (from the
 // next level load).
 void da_trees_pin_kind(pcstr key);
-// r__trees_probe [ray|lowered|templates] (QA): the trees nearest the camera - kind, species, distance, template, level,
+// r__trees_probe [ray|lowered|templates] [bushes|trees] (QA): the plants nearest the camera - kind, species, distance, template, level,
 // youth, how deep the tree went into the ground -, or with `ray` the ones the view's ray passes through, with `lowered`
 // the ones that went the deepest; with `templates` every template.
 void da_trees_probe(pcstr args);
@@ -58,7 +61,7 @@ struct DaTreeBbTemplate
     DaTreeBbView view[8]{};
     bool dirty{}, filled{};
     float youth{}, hemi{1.f};
-    bool dead{}, red{};
+    bool dead{}, red{}, bush{};
 };
 // The atlas of this level's trees (false: no trees or no atlas); a template's billboard (false: none, e.g. past the
 // atlas's room); its dirty flag set or cleared (cleared: its cells hold its picture).

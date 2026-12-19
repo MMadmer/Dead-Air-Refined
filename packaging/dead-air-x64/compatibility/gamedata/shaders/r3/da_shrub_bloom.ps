@@ -3,7 +3,7 @@
 //
 // Procedural shrubs, the G-buffer pixel shader of the flowers, fruits and catkins (docs/dead-air/SHRUBS.md),
 // each cut out of its quad by its shape: a single flower's petals round a centre of stamens; the florets of a
-// flat-topped corymb or umbel, of a raceme or a panicle; a lacecap's ring of large flat sterile flowers round its
+// flat-topped corymb or umbel, of a raceme or a panicle, each a flower of its real size with its own petals; a lacecap's ring of large flat sterile flowers round its
 // small fertile ones; a catkin's rows of scales, fluffy and yellow once open. A group of fruits is laid out in
 // three dimensions in the quad's own frame (da_shrub_bloom.vs passes its axis, its stalk's base and its sizes):
 // exactly the species' count of fruits - a corymb's flat-topped disc, an elder's dome on five rays, a raceme's or a
@@ -95,6 +95,183 @@ float	shrub_parts	(float2 p, float cells, float fill, float salt, out float2 rel
 			}
 		}
 	return best;
+}
+
+// ---- Inflorescences ----------------------------------------------------------------------------------------
+// The nearest floret at a pixel: the signed distance into it (quad units), its outward direction in the quad's frame, how
+// much of the pixel is its centre, the sky light it keeps in the head, and whether the pixel is the head's bare axis.
+struct floret_hit
+{
+	float	s;
+	float3	n;
+	float	centre;
+	float	ao;
+	bool	stalk;
+};
+
+// A floret at `c` (quad units, z toward the eye) of radius r facing n: the pixel's ray meets the plane of its petals. rho:
+// the distance from its middle in radii; returns the distance into its rim (quad units), dz the hit before the middle.
+float	floret_rim	(float2 q, float2 c, float3 n, float r, float petals, float open, float turn, out float rho, out float dz)
+{
+	n = normalize(float3(n.xy, max(n.z, 0.5f)));
+	const float2 d = q - c;
+	dz = -dot(n.xy, d) / n.z;
+	const float3 off = float3(d, dz);
+	rho = length(off) / r;
+	const float3 u = normalize(float3(n.z, 0.0f, -n.x)), v = cross(n, u);
+	const float phi = atan2(dot(off, u), dot(off, v)) + turn * 6.2831853f;
+	// Petals parted to a third of their length; a bud - and a flower without petals - is a round head.
+	const float petal = petals > 1.5f ? 0.56f + 0.44f * pow(abs(cos(0.5f * petals * phi)), 0.65f) : 0.8f;
+	return (lerp(0.42f, petal, open) - rho) * r;
+}
+
+// Past what the pixels resolve the florets close into the head's own outline, drawn in by the gaps between them; its edge
+// and its light stay uneven by lumps of about two pixels, for a smooth head is a strip of paper.
+float	floret_merge	(float px, float r)	{ return smoothstep(0.75f, 1.7f, px / r); }
+float	floret_lump	(float2 q, float px, float r, float hsh)
+{
+	const float cell = r * exp2(ceil(log2(max(2.0f * px / r, 1.0f))));
+	return shrub_b_hash(floor(q / cell), hsh + 11.0f);
+}
+
+// A raceme or a panicle along y: rows of florets round its axis, the tip's still buds while its foot's are open.
+floret_hit	floret_spike	(float2 q, float px, float r, float w, float shape, float petals, float stage, float hsh)
+{
+	floret_hit F = (floret_hit)0;
+	const bool raceme = shape < 4.5f, cone = shape > 6.5f;
+	r = min(r, 0.9f * w);
+	const float foot = raceme ? 0.2f : 0.08f, taper = raceme ? 0.45f : lerp(0.3f, 0.85f, saturate(1.0f / w - 1.4f));
+	const float lo = -1.0f + foot + r * 0.5f, hi = 1.0f - 0.8f * r;
+	const float rows = max(1.0f, round((hi - lo) / (r * (raceme ? 1.9f : 1.35f))));
+	const float row = floor((q.y - lo) / (hi - lo) * rows);
+	float best_z = -1e3f;
+	F.s = -1e3f;
+	F.n = float3(0.0f, 0.0f, 1.0f);
+	F.ao = 1.0f;
+	[loop] for (float i = row - 1.0f; i <= row + 1.5f; i += 1.0f)
+	{
+		if (i < 0.0f || i > rows - 0.5f)
+			continue;
+		const float hr = shrub_b_hash(float2(i, 3.0f), hsh), up = (i + 0.5f) / rows;
+		const float y = lo + (hi - lo) * (i + 0.5f + 0.35f * (hr - 0.5f)) / rows, lift = r * (raceme ? 0.3f : 1.3f);
+		const float ring = max(w * pow(saturate(1.0f - taper * up), 0.8f) * sqrt(saturate(1.0f - pow(up, 7.0f)))
+			* (raceme ? 1.0f : sqrt(saturate(up * 6.0f + 0.35f))) - r, 0.12f * r);
+		const float m = max(raceme ? 3.0f : 2.0f, round(6.2831853f * ring / ((raceme ? 2.0f : 1.75f) * r)));
+		const float one = 6.2831853f / m, from = i * 2.3999632f + hsh * 6.2831853f;
+		const float near = round((asin(clamp(q.x / ring, -1.0f, 1.0f)) - from) / one);
+		[unroll] for (int k = -1; k <= 1; ++k)
+		{
+			const float j = near + float(k);
+			// (The ring's floret by its number round it, the same from every pixel.)
+			const float h = shrub_b_hash(float2(j - m * floor(j / m), i), hsh + 5.0f);
+			float s, c;
+			sincos(from + (j + 0.3f * (h - 0.5f)) * one, s, c);
+			if (c < -0.35f || h > 0.94f)
+				continue;
+			const float open = saturate(stage * 1.9f - 0.9f * up + 0.25f * (h - 0.5f));
+			float rho, dz;
+			const float3 n = normalize(float3(s, raceme ? 0.15f : 0.4f, c));
+			const float rim = floret_rim(q, float2(ring * s, y + lift * (frac(h * 7.0f) - 0.5f)), n, r * lerp(0.85f, 1.0f, frac(h * 13.0f)),
+				cone ? 0.0f : petals, open, h, rho, dz);
+			const float z = ring * c + clamp(dz, -r, r);
+			if (rim > 0.0f ? z > best_z : best_z < -1e2f && rim > F.s)
+			{
+				F.s = rim;
+				best_z = rim > 0.0f ? z : best_z;
+				F.n = normalize(n + float3((q.x - ring * s) / r, 0.0f, 0.0f) * 0.2f);
+				F.centre = smoothstep(0.3f, 0.16f, rho) * open;
+				F.ao = lerp(0.6f, 1.0f, saturate(0.5f + 0.5f * c)) * lerp(0.8f, 1.0f, saturate(rho * 1.6f + 1.0f - open));
+			}
+		}
+	}
+	const float merge = floret_merge(px, r);
+	[branch] if (merge > 0.0f)
+	{
+		const float up = saturate((q.y - lo) / (hi - lo));
+		const float lump = floret_lump(q, px, r, hsh);
+		const float breadth = lerp(0.6f, 1.0f, lump) * w * pow(saturate(1.0f - taper * up), 0.8f);
+		F.s = lerp(F.s, min(breadth - abs(q.x), min(q.y - lo, hi - q.y) + 0.5f * r), merge);
+		const float s = clamp(q.x / breadth, -0.95f, 0.95f);
+		F.n = normalize(lerp(F.n, float3(s, 0.2f, sqrt(1.0f - s * s)), merge));
+		F.centre = lerp(F.centre, 0.1f * saturate(stage), merge);
+		F.ao = lerp(F.ao, lerp(0.6f, 1.0f, lump), merge);
+	}
+	// The axis between the florets and down to the twig; a panicle's and a cluster's side axes fill it behind them.
+	const float body = raceme ? 0.0f : saturate((q.y - lo) / (hi - lo) * 6.0f + 0.3f) * (0.78f * w * pow(saturate(1.0f - taper * saturate((q.y - lo) / (hi - lo))), 0.8f) - r * 0.5f);
+	const float axis = max(body, max(0.12f * r, 0.5f * px)) - abs(q.x);
+	if (F.s <= 0.0f && axis > 0.0f && q.y < hi)
+	{
+		F.s = axis;
+		F.stalk = true;
+		F.n = float3(0.0f, 0.0f, 1.0f);
+		F.ao = body > abs(q.x) ? 0.45f : 0.75f;
+	}
+	return F;
+}
+
+// A flat head seen from above: a corymb's few large flowers on a spiral, an umbel's many small ones in five sprays.
+floret_hit	floret_head	(float2 q, float px, float r, bool sprays, float petals, float stage, float hsh)
+{
+	floret_hit F = (floret_hit)0;
+	const float open = saturate(stage), from = length(q);
+	F.s = -1e3f;
+	F.n = float3(0.0f, 0.0f, 1.0f);
+	F.ao = 1.0f;
+	[branch] if (r > 0.2f)
+	{
+		r = min(r, 0.62f);
+		const float n = clamp(round(1.2f / (r * r)), 3.0f, 16.0f);
+		[loop] for (float i = 0.0f; i < n; i += 1.0f)
+		{
+			const float h = shrub_b_hash(float2(i, 9.0f), hsh), at = (1.0f - r) * sqrt((i + 0.4f) / n);
+			float s, c;
+			sincos(i * 2.3999632f + hsh * 6.2831853f, s, c);
+			float rho, dz;
+			const float3 nf = normalize(float3(float2(s, c) * at * 0.9f, 1.0f));
+			const float rim = floret_rim(q, float2(s, c) * at, nf, r * lerp(0.85f, 1.0f, h), petals, saturate(open * 1.4f - 0.4f * h), h, rho, dz);
+			if (rim > F.s)
+			{
+				F.s = rim;
+				F.n = nf;
+				F.centre = smoothstep(0.3f, 0.16f, rho) * open;
+				F.ao = lerp(0.8f, 1.0f, saturate(rho * 1.6f + 1.0f - open));
+			}
+			if (rim > 0.0f)
+				break;
+		}
+	}
+	else
+	{
+		const float2 g = q / (1.85f * r), cell = floor(g);
+		[unroll] for (int y = -1; y <= 1; ++y)
+			[unroll] for (int x = -1; x <= 1; ++x)
+			{
+				const float2 i = cell + float2(x, y);
+				const float h = shrub_b_hash(i, hsh);
+				const float2 c = (i + 0.5f + (float2(shrub_b_hash(i, hsh + 1.0f), shrub_b_hash(i, hsh + 2.0f)) - 0.5f) * 0.8f) * 1.85f * r;
+				const float at = length(c), lobe = abs(cos(2.5f * atan2(c.x, c.y) + hsh * 6.2831853f));
+				const float rim_at = (sprays ? 0.72f + 0.28f * sqrt(lobe) : 0.92f + 0.08f * lobe) - r;
+				if (at > rim_at || h > 0.93f || (sprays && lobe < 0.16f && at > 0.25f))
+					continue;
+				float rho, dz;
+				const float3 nf = normalize(float3(c * 0.5f + (float2(h, frac(h * 7.0f)) - 0.5f) * 0.6f, 1.0f));
+				const float rim = floret_rim(q, c, nf, r * lerp(0.85f, 1.0f, frac(h * 13.0f)), petals, saturate(open * 1.4f - 0.4f * h), h, rho, dz);
+				if (rim > F.s)
+				{
+					F.s = rim;
+					F.n = nf;
+					F.centre = smoothstep(0.34f, 0.18f, rho) * open;
+					F.ao = lerp(0.8f, 1.0f, saturate(rho * 1.6f + 1.0f - open));
+				}
+			}
+	}
+	const float merge = floret_merge(px, r);
+	const float lump = floret_lump(q, px, r, hsh), lobe = abs(cos(2.5f * atan2(q.x, q.y) + hsh * 6.2831853f));
+	F.s = lerp(F.s, (sprays ? 0.6f + 0.36f * sqrt(lobe) : 0.9f) - 0.25f * lump - from, merge);
+	F.n = normalize(lerp(F.n, float3(q * 0.4f, 1.0f), merge));
+	F.centre = lerp(F.centre, 0.1f * open, merge);
+	F.ao = lerp(F.ao, lerp(0.65f, 1.0f, lump), merge);
+	return F;
 }
 
 // ---- Fruit groups ------------------------------------------------------------------------------------------
@@ -1197,14 +1374,19 @@ f_deffer	main	(p_shrub_bloom I)
 			const float petals = max(count, 4.0f);
 			const float phi = atan2(q.x, q.y) + hsh * 6.2832f;
 			const float open = saturate(stage);
-			const float edge = lerp(0.45f, 0.62f + 0.36f * pow(abs(cos(petals * phi * 0.5f)), 0.7f), open);
+			// (The notches between the petals hold as long as a pixel is smaller than they are.)
+			const float notch = 1.0f - smoothstep(0.35f, 0.7f, px);
+			const float lobe = pow(abs(cos(petals * phi * 0.5f)), 0.7f);
+			const float edge = lerp(0.45f, 0.62f + 0.36f * lerp(0.6f, lobe, notch), open);
 			// The footprint across the rim (radial: a flat flower seen aslant is narrower one way).
 			const float wr = shrub_b_width(q / max(r, 1e-5f), qdx, qdy);
 			cover = saturate((edge - r) / wr + 0.5f);
-			hard = shrub_b_hard(2.0f * lerp(0.45f, 0.8f, open) / wr);
-			const float centre = saturate((0.2f - r) / wr + 0.5f) * open;
+			hard = resolve = 1.0f;
+			const float centre = saturate((0.24f - r) / wr + 0.5f) * open;
 			colour = lerp(colour, I.c1.rgb, centre);
-			dome = normalize(float3(q * 0.6f, 1.0f));
+			// A shallow cup of petals, each a little shell of its own: darker into the notches and down to the middle.
+			dome = normalize(float3(-q * 0.7f * open, 1.0f));
+			ao = lerp(1.0f, lerp(0.72f, 1.0f, lobe) * lerp(0.8f, 1.0f, saturate(r * 1.8f)), open * notch);
 			mean_cover = lerp(0.5f, 0.8f, open);
 		}
 		else if (shape > 7.5f && shape < 8.5f)
@@ -1218,7 +1400,9 @@ f_deffer	main	(p_shrub_bloom I)
 			// A fertile floret's rim (in its radii, about a ninth of the quad's half-length across) at the footprint
 			// across it.
 			const float w_in = shrub_b_width(normalize(rel + 1e-5f), qdx, qdy);
-			const float c_in = saturate(min(d_in, (0.62f - r) * 4.0f) * (0.5f / 9.0f) / w_in + 0.5f);
+			// (Past what the pixels resolve the fertile ones are a dull disc within the ring.)
+			const float fine = smoothstep(0.04f, 0.09f, px);
+			const float c_in = saturate(lerp(min(d_in, (0.62f - r) * 4.0f) * (0.5f / 9.0f), 0.5f - r, fine) / w_in + 0.5f);
 			const float ring = 7.0f + floor(hsh * 3.0f);
 			float best = -1e3f;
 			float2 brel = 0.0f, bd = float2(0.0f, 1.0f);
@@ -1241,31 +1425,29 @@ f_deffer	main	(p_shrub_bloom I)
 			const float w_out = shrub_b_width(normalize(bd + 1e-5f), qdx, qdy);
 			const float c_out = saturate(best / w_out + 0.5f);
 			// Each cut on its own: the small florets against the noise, the big flowers hard.
-			const bool p_in = shrub_b_pass(c_in, ign, shrub_b_hard(0.86f / 9.0f / w_in));
-			const bool p_out = shrub_b_pass(c_out, ign, shrub_b_hard(0.44f / w_out));
+			const bool p_in = c_in > 0.5f, p_out = c_out > 0.5f;
+			resolve = 1.0f;
 			cover = p_in || p_out ? 1.0f : 0.0f;
 			hard = 1.0f;
 			const bool sterile = p_out && (!p_in || c_out >= c_in);
-			colour = sterile ? colour : lerp(colour, I.c1.rgb, 0.3f);
+			colour = sterile ? colour : lerp(colour, I.c2.rgb, 0.45f);
 			dome = sterile ? normalize(float3(brel * 0.25f, 1.0f)) : normalize(float3(rel * 0.5f + q * 0.3f, 1.0f));
 			mean_cover = 0.6f;
 		}
 		else
 		{
-			// An inflorescence: florets in a disc (corymb, umbel) or a tapered head (raceme, panicle, cone).
-			const bool tall = shape > 3.5f;
-			const float env = tall ? (1.0f - abs(q.x) / max(0.55f * (1.0f - (q.y * 0.5f + 0.5f) * 0.6f), 0.05f)) : 1.0f - r;
-			float2 rel;
-			float hf;
-			const float cells = tall ? 5.0f : 6.0f;
-			const float d = shrub_parts(q, cells, lerp(0.6f, 0.92f, saturate(stage)), hsh, rel, hf);
-			// A floret's rim (in its radii, half a cell) at the footprint across it.
-			const float wf = shrub_b_width(normalize(rel + 1e-5f), qdx, qdy);
-			cover = saturate(min(d, env * 3.0f) * (0.5f / cells) / wf + 0.5f);
-			hard = shrub_b_hard(0.86f / cells / wf);
-			colour = lerp(colour, I.c1.rgb, saturate(1.0f - length(rel) * 3.0f) * 0.6f);
-			dome = normalize(float3(rel * 0.5f + q * 0.3f, 1.0f));
-			mean_cover = 0.6f;
+			// An inflorescence: its florets, each a flower of its own size, on a flat head (corymb, umbel) or round an axis
+			// (raceme, panicle, a conifer's cluster of male cones). Cut hard at every distance.
+			floret_hit F;
+			[branch] if (shape > 3.5f)
+				F = floret_spike(q, px, I.fb.x, 1.0f / aspect, shape, count, stage, hsh);
+			else
+				F = floret_head(q, px, I.fb.x, shape > 2.5f, count, stage, hsh);
+			cover = F.s > 0.0f ? 1.0f : 0.0f;
+			hard = resolve = 1.0f;
+			colour = F.stalk ? I.c2.rgb : lerp(colour, I.c1.rgb, F.centre);
+			dome = F.n;
+			ao = F.ao;
 		}
 	}
 	// Under two pixels a flower's or a catkin's part is its shape's mean cover (no dither inside); the cut against the

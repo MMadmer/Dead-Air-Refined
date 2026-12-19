@@ -79,7 +79,7 @@ void da_rt_reflections_pass(CBackend& cmd_list); // after the scene grab, before
 // Lamps (dxr.md 3.12, 3.15). The nearest lamps of the frame, shadowed and unshadowed, to the tier's count take their
 // shadow from rays: the shadowed faces chosen leave `shadowed` for `traced` (a point lamp with all its faces), the
 // unshadowed lamps chosen stay in `unshadowed` and light through the masks; a shadowed lamp whose map something else
-// reads keeps it (a volumetric beam's, the procedural shrubs' that cast into it, a reach past the characters the scene
+// reads keeps it (a volumetric beam's, the plants' that cast into it, a reach past the characters the scene
 // holds). Every lamp lit this frame goes to the lights the rays' hits take. Then the visibility is traced into the
 // masks the lamps' volumes read (r2_R_lights.cpp, before the lamps light).
 void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& unshadowed, xr_vector<light*>& traced, bool volumetric);

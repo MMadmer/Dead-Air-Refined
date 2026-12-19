@@ -1,8 +1,8 @@
--- The shrubs in a local light's shadow map (docs/dead-air/SHRUBS.md, "The GPU cut"): at night a hand flashlight
+-- The trees and bushes in a local light's shadow map (docs/dead-air/TREES.md, "Drawing"): at night a hand flashlight
 -- (device_flashlight, a shadowed spot) lies on the ground a few metres ahead of the save's eye; for each mode of the plan
--- the populations' stats ("... shadowed local lights cast vegetation this frame ..., N chunks of shrubs") and a shot.
--- With the GPU cut on, the bushes in the spot's reach must cast as many chunks as with it off.
---   qa_light_modes = "cut:r__shrubs_cut 1;nocut:r__shrubs_cut 0"   label:commands (split by "|")
+-- the populations' stats ("... shadowed local lights cast vegetation this frame ...") and a shot.
+-- With the GPU cut on, the trees and bushes in the spot's reach must cast as many triangles as with it off.
+--   qa_light_modes = "cut:r__trees_cut 1;nocut:r__trees_cut 0"   label:commands (split by "|")
 --
 --   tools\qa\Run-WaterQa.ps1 -Name veg-light -Scenario veg_light -Save trees -KeepShaderCache -Seconds 120
 local stage, t0, frames = "start", 0, 0
@@ -38,7 +38,7 @@ local function on_update()
 		dir:normalize()
 		local at = vector():set(eye.x + dir.x * 3, eye.y - 1.0, eye.z + dir.z * 3)
 		lamp = alife():create("device_flashlight", at, level.vertex_id(at), db.actor:game_vertex_id())
-		for item in string.gmatch(qa_light_modes or "cut:r__shrubs_cut 1;nocut:r__shrubs_cut 0", "[^;]+") do
+		for item in string.gmatch(qa_light_modes or "cut:r__trees_cut 1;nocut:r__trees_cut 0", "[^;]+") do
 			local label, cmds = string.match(item, "^%s*([^:]+):(.*)$")
 			plan[#plan + 1] = { label = label, cmds = cmds or "" }
 		end
@@ -57,7 +57,6 @@ local function on_update()
 		go("settle")
 	elseif stage == "settle" and now - t0 > 2500 then
 		say("[qa] veg_light " .. plan[step].label)
-		cmd("r__shrubs_stats")
 		cmd("r__trees_stats")
 		cmd("r__screenshot_every 1")
 		go("shot")

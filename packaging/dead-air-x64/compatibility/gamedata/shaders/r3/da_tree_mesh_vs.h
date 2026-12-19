@@ -1,12 +1,15 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The trees' SpeedTree models (docs/dead-air/TREES.md, "SpeedTree models"): a model's mesh drawn instanced, a level of
-// detail a draw, each tree a record of the frame's instances (da_shrub_inst) through the draw's items. The vertices
-// are the model's (da_trees.cpp pack_vertex), in its own metres, the record's transform the model's into the world. Included after da_shrub_wood_vs.h or da_shrub_leaf_vs.h, whose pixel shaders draw them.
+// The trees' and the bushes' SpeedTree models (docs/dead-air/TREES.md, "SpeedTree models"): a model's mesh drawn
+// instanced, a level of detail a draw, each plant a record of the frame's instances (da_shrub_inst) through the draw's
+// items. The vertices are the model's (da_trees.cpp pack_vertex), in its own metres, the record's transform the model's
+// into the world. Included after da_shrub_wood_vs.h or da_shrub_leaf_vs.h, whose pixel shaders draw them.
 
 #ifndef DA_TREE_MESH_VS_H
 #define DA_TREE_MESH_VS_H
+
+#include "da_tree_mesh_bend.h"
 
 ByteAddressBuffer	da_tree_mesh_v		: register(t7);	// the meshes' vertices, 36 bytes each
 ByteAddressBuffer	da_tree_mesh_leaf	: register(t8);	// the leaves' records, 32 bytes each (da_tree_mesh_leaf_vs.h)
@@ -29,7 +32,7 @@ struct tree_mesh_vtx
 	float3	d;		// the wood's texture's v direction, the foliage's +u
 	float2	uv;		// the wood's v: the turns along its part
 	uint	uv_bits;	// the wood's: bits 0-9 the turn round its part, 10-15 the part's girth, 1 cm x 2^(k/6)
-	uint	w8;		// the wood's limb word, the foliage's leaf
+	uint	w8;		// the wood's motion word (a tree's limb, a bush's axis: tree_mesh_move), the foliage's leaf
 };
 
 tree_mesh_vtx	tree_mesh_load	(uint v)
@@ -81,10 +84,23 @@ float3	tree_mesh_limb	(float3 q, shrub_inst I, uint word, bool prev)
 	return q + axis * across + float3(0.0f, nod, 0.0f);
 }
 
-// A rest position (world) swayed: its limb, then the trunk from its rest height h.
-float3	tree_mesh_sway	(float3 q, shrub_inst I, uint limb, float h, bool prev)
+// What sits at a rest position (world) of a plant moved, its normal and its tangent along: a tree's by its limb and then
+// the trunk from its rest height h, a bush's by the axis it sits on (da_tree_mesh_bend.h). word: the limb, or the axis
+// and the share of its length.
+void	tree_mesh_move	(inout float3 q, inout float3 n, inout float3 t, shrub_inst I, uint word, float h, bool prev)
 {
-	return shrub_tree_sway(tree_mesh_limb(q, I, limb, prev), I, h, prev);
+	[branch] if (I.tree)
+	{
+		q = shrub_tree_sway(tree_mesh_limb(q, I, word, prev), I, h, prev);
+		return;
+	}
+	const plant_bend B = plant_bend_of(I, word, prev);
+	[branch] if (B.on)
+	{
+		q = plant_bend_pos(B, q);
+		n = plant_bend_dir(B, n);
+		t = plant_bend_dir(B, t);
+	}
 }
 
 #endif

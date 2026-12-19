@@ -440,7 +440,7 @@ void render_sun_old::render_sun()
             !dsgraph.mapSorted.empty();
         const bool renderDetails = ps_r_sun_details >= detail_shadow_high && RImplementation.Details &&
             RImplementation.Details->HasRenderableDetails();
-        // The procedural shrubs: their farthest cascade's draws (clusters or blobs) in the far map.
+        // The plants: their farthest cascade's draws in the far map.
         u32 shrubCascade = 2;
         while (shrubCascade > 1 && !da_veg_casts(shrubCascade))
             --shrubCascade;
@@ -644,7 +644,7 @@ void render_sun_old::render_sun_near()
             !dsgraph.mapSorted.empty();
         const bool renderDetails = ps_r_sun_details >= detail_shadow_medium && RImplementation.Details &&
             RImplementation.Details->HasRenderableDetails();
-        // The procedural shrubs: their near cascade's wood and leaves in the near map.
+        // The plants: their near cascade's draws in the near map.
         const bool renderShrubs = da_veg_casts(0);
         if (bNormal || bSpecial || renderDetails || renderShrubs)
         {

@@ -899,10 +899,9 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     u32 rec[kInstRec / 4]{};
     const float rows[12] = {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f};
     CopyMemory(rec, rows, sizeof(rows));
-    const u32 flags = (tb.dead ? kInstDead : 0u) | kInstTree | (tb.red ? kInstRed : 0u);
+    const u32 flags = (tb.dead ? kInstDead : 0u) | (tb.bush ? 0u : kInstTree) | (tb.red ? kInstRed : 0u);
     // (A young tree's spring lead is 0.6 .. 1 of its youth's share, da_trees.cpp build: their mean.)
     rec[12] = (tb.species & 0xFFu) | (flags << 8) | (u8f(tb.youth * 0.8f) << 24);
-    // (A tree has no axes: its first axis and their count 0.)
     rec[13] = 0;
     rec[14] = u8f(1.f) | (u8f(1.f) << 8);
     rec[15] = f16(1.f) | (0x5bd1u << 16);
@@ -914,7 +913,7 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     rec[21] = h2(0.f, 0.f);
     rec[22] = h2(T.height, 0.f);
     rec[23] = u8f(tb.youth) << 24;
-    // (No axis records: a baked tree does not bend.)
+    // (No bends: a baked plant stands at rest.)
     rec[24] = ~0u;
     rec[25] = 0;
     recs.insert(recs.end(), std::begin(rec), std::end(rec));
@@ -958,8 +957,6 @@ void tree_draw_view(CBackend& cmd, const TreeBake::Item& it, u32 f)
         cmd.set_Element((*progs[k])->E[0]);
         cmd.set_c("da_shrub_chunk0", 0.f, 0.f, 0.f, 0.f);
         cmd.set_c("da_shrub_draw", 0.f, 0.f, 0.f, 0.f);
-        // (Every element: the view's draws leave their class in the vertex shader's constants, da_veg.cpp draw_range.)
-        cmd.set_c("da_shrub_class", 0.f, 0.f, 0.f, 0.f);
         cmd.set_c("da_shrub_cam", vx.eye.x, vx.eye.y, vx.eye.z, m_px);
         cmd.set_c("da_shrub_fwd", vx.fwd.x, vx.fwd.y, vx.fwd.z, 0.f);
         cmd.set_c("da_shrub_time", 0.f, 0.f, 0.f, 0.f);
@@ -967,7 +964,6 @@ void tree_draw_view(CBackend& cmd, const TreeBake::Item& it, u32 f)
         // it to the frame's sun, and the parts' sunlit side too.)
         cmd.set_c("da_shrub_sun", vx.fwd.x, vx.fwd.y, vx.fwd.z, L.snow);
         cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
-        cmd.set_c("da_shrub_bend_cap", 0.f, 0.f, 0.f, 0.f);
         // (No wind motor bends a baked tree.)
         cmd.set_c("da_wm_info", 0.f, 0.f, 0.f, 0.f);
         cmd.set_c("da_wm_info_prev", 0.f, 0.f, 0.f, 0.f);
@@ -1072,11 +1068,11 @@ void tree_stale(const Population& P, xr_vector<u32>& out, float& top)
 u32 tree_frame(Work& work)
 {
     CBackend& cmd = work.cmd;
-    Population* P = population(kPopTrees);
+    Population& P = plants();
     DaTreeBbAtlas info;
-    if (!P || !P->active || !P->detached || !g_sh.trees || !da_trees_bb_atlas(info) || !info.templates)
+    if (!P.active || !P.detached || !g_sh.trees || !da_trees_bb_atlas(info) || !info.templates)
     {
-        if (g_tb.attached && (!P || !P->loaded))
+        if (g_tb.attached && !P.loaded)
             tree_release();
         return 0;
     }
@@ -1131,7 +1127,7 @@ u32 tree_frame(Work& work)
         if (g_tb.batch.empty())
         {
             float top;
-            tree_stale(*P, stale, top);
+            tree_stale(P, stale, top);
             if (stale.empty())
             {
                 g_tb.idle = true;
@@ -1148,7 +1144,7 @@ u32 tree_frame(Work& work)
             for (u32 i = 0; i < stale.size() && g_tb.batch.size() < n; ++i)
             {
                 TreeBake::Item it;
-                if (tree_item(*P, stale[i], u32(g_tb.batch.size()), it, recs))
+                if (tree_item(P, stale[i], u32(g_tb.batch.size()), it, recs))
                     g_tb.batch.push_back(it);
                 else
                     g_tb.st[stale[i]] = TmplState{true, look, 0, day};
@@ -1282,7 +1278,7 @@ bool cut_out(const FTreeVisual* v)
 }
 
 // The census's FLODs wearing a trees\ texture, by atlas and model (the facets' uv rects): the stock path's, and the
-// populations' (the stock path's again while their stock models stand: r__shrubs / r__trees 0, a load that failed).
+// plants' (the stock path's again while their stock models stand: r__trees 0, a load that failed).
 void lods_init()
 {
     g_lb.init = true;
@@ -1293,8 +1289,8 @@ void lods_init()
     string_path name;
     for (const Candidate& c : C.candidates)
     {
-        const u32 pop = c.taken == ~0u ? 0u : (c.taken < kPops ? 1u << c.taken : ~0u);
-        if (pop == ~0u || !c.flod || c.flod->Type != MT_LOD)
+        const u32 pop = c.taken ? 1u : 0u;
+        if (!c.flod || c.flod->Type != MT_LOD)
             continue;
         if (!pop)
             ++g_lb.candidates;
@@ -1887,15 +1883,8 @@ void lods_compose(CBackend& cmd, LodsAtlas& A, u8 stand)
         A.composed.levels, A.last_ms);
 }
 
-// The populations whose stock models stand (r__shrubs / r__trees 0, off, failed): their models are the stock path's.
-u8 lods_standing()
-{
-    u8 m = 0;
-    for (u32 p = 0; p < kPops; ++p)
-        if (const Population* P = population(p); !P || !P->detached)
-            m |= u8(1u << p);
-    return m;
-}
+// 1 while the stock models the plants replace stand (r__trees 0, off, failed): they are the stock path's then.
+u8 lods_standing() { return plants().detached ? 0 : 1; }
 
 // An atlas whose copy is due: it has cells the stock path draws, and no copy holds them for the texture latch as the
 // texture's surface (none yet, a reload, a season sync, a population's stock models back, r__trees_bb_rebake).
@@ -2129,8 +2118,8 @@ void da_trees_bake_frame(CBackend& cmd)
         if (n && Device.dwFrame > g_tb.calm)
             g_tb.view_cost = std::clamp(0.7f * g_tb.view_cost + 0.3f * ms / (float(sum) / float(n)), 0.002f, 2.f);
     }
-    const Population* P = population(kPopTrees);
-    const bool trees = g_sh.trees && P && P->active && P->detached;
+    const Population& P = plants();
+    const bool trees = g_sh.trees && P.active && P.detached;
     const u8 stand = lods_standing();
     const bool lods_work = g_sh.lods &&
         (!g_lb.init || std::any_of(g_lb.atlases.begin(), g_lb.atlases.end(), [stand](const LodsAtlas& A) { return lods_due(A, stand); }));

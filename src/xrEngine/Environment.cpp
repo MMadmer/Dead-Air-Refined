@@ -913,34 +913,56 @@ float CEnvironment::weather_wind_profile()
     return wind_profile_target;
 }
 
-void CEnvironment::wind_motor_press(const Fvector& pos, float radius, float strength)
+void CEnvironment::wind_motor_press(const Fvector& pos, float radius, float strength, bool player)
 {
     // Refresh an existing press motor near this position (one motor per walking actor), or
     // claim a free slot. Presses may take at most SIX of the eight slots: with every NPC now
     // pressing, a village crowd once filled the whole pool and a grenade blast could not get
     // a motor at all ("no shockwave through the grass") - two slots stay reserved for
-    // transient events, and blasts additionally evict presses outright (see impulse).
+    // transient events, and blasts additionally evict presses outright (see impulse). When the
+    // six are taken, a walker takes the slot of one farther from the camera - by a metre and a
+    // half at least: two as far as each other do not swap it every frame - and the player any:
+    // one that only springs back first, then the farthest, never the player's.
+    const Fvector& eye = Device.vCameraPosition;
+    const float nearest = player ? -1.f : pos.distance_to(eye) + 1.5f;
     SWindMotor* slot = nullptr;
+    SWindMotor* yields = nullptr;
+    float yields_at = 0.f;
     u32 press_count = 0;
     for (auto& m : wind_motors)
     {
-        if (m.used && m.type == EWindMotor::press)
+        if (!m.used || m.type != EWindMotor::press)
+            continue;
+        ++press_count;
+        const bool released = m.released != 0.f;
+        if (!slot && !released && m.pos.distance_to_sqr(pos) < 1.f)
+            slot = &m;
+        const float at = m.pos.distance_to(eye);
+        if (at <= nearest || (m.player && !released))
+            continue;
+        const bool yields_released = yields && yields->released != 0.f;
+        if (!yields || (released != yields_released ? released : at > yields_at))
         {
-            ++press_count;
-            if (!slot && m.released == 0.f && m.pos.distance_to_sqr(pos) < 1.f)
-                slot = &m;
+            yields = &m;
+            yields_at = at;
         }
     }
     if (!slot)
     {
         if (press_count >= 6)
-            return;
-        for (auto& m : wind_motors)
-            if (!m.used)
-            {
-                slot = &m;
-                break;
-            }
+        {
+            if (!yields)
+                return;
+            yields->used = false;
+            slot = yields;
+        }
+        else
+            for (auto& m : wind_motors)
+                if (!m.used)
+                {
+                    slot = &m;
+                    break;
+                }
     }
     if (!slot)
         return;
@@ -965,6 +987,7 @@ void CEnvironment::wind_motor_press(const Fvector& pos, float radius, float stre
 
     slot->used = true;
     slot->type = EWindMotor::press;
+    slot->player = player;
     slot->pos = pos;
     slot->radius = radius;
     slot->strength = strength;

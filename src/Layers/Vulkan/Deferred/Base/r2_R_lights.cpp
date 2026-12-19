@@ -56,7 +56,7 @@ void CRender::render_lights(light_Package& LP)
         source.erase(output, source.end());
     }
 
-    // The procedural shrubs and trees in the shadowed lights' reach build their chunks now, the lights' transforms known
+    // The plants in the shadowed lights' reach are picked now, the lights' transforms known
     // and none drawn yet (da_veg.h).
     {
         static xr_vector<DaVegLight> shrub_lights;
@@ -248,7 +248,7 @@ void CRender::render_lights(light_Package& LP)
         const bool light_near_enough = L->position.distance_to_sqr(Device.vCameraPosition) < (40.f * 40.f);
         const bool renderDetails = !da_grass_active() && ps_r__light_details && ps_r_sun_details >= detail_shadow_high &&
             Details && light_near_enough && Details->HasRenderableDetails();
-        // The procedural shrubs cast into the lights near the camera as the stock bushes did.
+        // The plants cast into the lights near the camera as the stock trees and bushes did.
         const bool renderShrubs = da_veg_light_casts(L);
         if (!bool(cache) && !bNormal && !bSpecial && !renderDetails && !renderShrubs)
             return false;

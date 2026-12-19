@@ -25,6 +25,8 @@ import st9_mesh  # noqa: E402
 FOOT = 0.3048
 OAK = "C:/Program Files/SpeedTree/SpeedTree Modeler v10.2.0/samples/Games/Broadleaf/Oak_English_Cluster_Leaf.spm"
 LAYERS = HERE.parents[2] / "tools" / "shrubs" / "textures" / "out" / "tree_layers.json"
+SHRUB_LAYERS = LAYERS.with_name("leaf_layers.json")
+COVERS = LAYERS.parents[1] / "texture_stats.json"
 
 # A habit:
 #   form      leader: a trunk to the top, limbs along it, shortening upwards (env: their length along the trunk)
@@ -188,6 +190,11 @@ CLUMPED = 1.6
 def leaf_of(species):
     """A species' leaf: its length and width (m, the box of its layers' mean) and the layers' mean cover of the box."""
     data = json.loads(LAYERS.read_text(encoding="utf-8"))
+    if species not in data["species"]:  # (A shrub's: its first leaf's square.)
+        shrubs = json.loads(SHRUB_LAYERS.read_text(encoding="utf-8"))
+        layer = shrubs["layers"][shrubs["species"][species]["a"]]
+        long_leaf, wide_leaf = (x / 1000 for x in layer["box_mm"])
+        return long_leaf, wide_leaf, json.loads(COVERS.read_text(encoding="utf-8"))["leaf_cover"][layer["name"]]
     row = data["species"][species]
     first, last = row["leaf_a"], row["leaf_b"]
     boxes = [v["box_mm"] for v in data["leaf_layer_info"].values() if first <= v["index"] <= last]

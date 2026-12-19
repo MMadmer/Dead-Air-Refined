@@ -51,8 +51,7 @@ public:
         SnowPrep, // the ground window and the snow depth (stamps, refill, composite)
         SnowGrid, // the near snow grid in the G-buffer
         SnowLayer, // the full-screen snow layer over the G-buffer
-        Shrubs, // the procedural shrubs in the G-buffer
-        ShrubsBend, // the procedural shrubs' bends of the frame (compute)
+        ShrubsBend, // the bushes' bends of the frame (compute)
         Trees, // the upgraded trees in the G-buffer
         TreesBb, // the upgraded trees' far billboards in the G-buffer
         TreesBake, // the billboards' runtime bake (the trees' atlas, the stock path's level_lods)

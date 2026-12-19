@@ -62,10 +62,26 @@ def girth(m, heights):
     return out
 
 
-def measure(path, opaque=0.41):
+def notch(anchors, waist, tip, height, width):
+    """How far the top of a bush's crown falls short of its outline (`shrub_habits.outline`) where it does most: the mean of
+    the notches of its six side views, a share of the outline's height there."""
+    flat = anchors[:, [0, 2]]
+    middle = (np.percentile(flat, 1, axis=0) + np.percentile(flat, 99, axis=0)) / 2
+    at = (np.arange(9) + 0.5) / 9 * 1.5 - 0.75
+    ideal = height * (waist + (1 - waist) * (1 - np.abs(at) ** tip) ** (1 / tip))
+    out = []
+    for turn in np.arange(6) * np.pi / 6:
+        x = (flat - middle) @ (np.cos(turn), np.sin(turn)) / (width / 2)
+        tops = [np.percentile(anchors[near, 1], 99.5) if (near := np.abs(x - a) < 0.083).any() else 0.0 for a in at]
+        out.append(np.clip(1 - np.array(tops) / ideal, 0, 1).max())
+    return float(np.mean(out))
+
+
+def measure(path, opaque=0.41, scale=1.0, outline=None):
     """A tree's measures: its height, its crown's width (the mean of two directions, its outermost hundredth left out) and the
     height it starts at (m), its wood's triangles, its leaves, the length of one and the share of its crown's body they hide
-    from the side (`opaque`: a leaf layer's cover), its trunk's diameter at breast height and just under the crown (m)."""
+    from the side (`opaque`: a leaf layer's cover; `scale`: what a bush is enlarged by for it, whose cells are a tree's), its
+    trunk's diameter at breast height and just under the crown (m), a bush's `notch` under its `outline`."""
     m = read(path)
     p = m["position"]
     used = np.unique(m["leaf"])
@@ -73,9 +89,10 @@ def measure(path, opaque=0.41):
     spans = [np.subtract(*np.percentile(crown[:, a], (99.2, 0.8))) for a in (0, 2)]
     anchors = np.unique(m["anchor"][used], axis=0)
     length = np.linalg.norm(p[used] - m["anchor"][used], axis=1)
-    a, b, c = (p[m["leaf"][:, k]] for k in range(3))
+    a, b, c = (p[m["leaf"][:, k]] * scale for k in range(3))
     hidden = np.mean([cover(a, b, c, look, opaque)[0] for look in ((0, 0, 1), (1, 0, 0))])
     foot = float(np.percentile(crown[:, 1], 0.6))
     trunk = girth(m, [0.3, 0.6, 0.9, 1.3] + list(np.arange(1.6, max(0.85 * foot, 1.7), 0.4)))
     return dict(breast=trunk[3], bole=trunk[-1], height=float(p[:, 1].max()), width=float(np.mean(spans)), foot=foot, wood=len(m["wood"]),
-                leaves=len(anchors), leaf=float(np.percentile(length, 75)), bones=m["bones"], hidden=float(hidden))
+                leaves=len(anchors), leaf=float(np.percentile(length, 75)), bones=m["bones"], hidden=float(hidden),
+                notch=notch(anchors, *outline) if outline else 0.0)

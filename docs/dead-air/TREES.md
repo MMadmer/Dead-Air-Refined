@@ -25,9 +25,10 @@ Data: `configs/dead_air_x64_trees.ltx` (written by `tools/trees/make_trees.py`, 
 `TREE_DATA.md`); the models `meshes/da/trees/<model>.st9` (made by `tools/trees/speedtree`, the format in
 `tools/trees/FORMAT.md`); the leaf and bark layers in the shrubs' texture arrays (`tools/shrubs/textures`,
 `TREES_TEXTURES.md`); the season day `D`: `SEASONS.md`. Sources, all under `src/Layers/Vulkan/Render`: `da_veg.{h,cpp}`
-and `da_veg_internal.h` (the vegetation core both populations share: the frame's records, the latch, the culling grid,
-the passes, the mesh draws' shaders and the view's cut), `da_trees.{h,cpp}` (the trees' population: the data, the
-placements, the species and model picks, the meshes, the thinning, the draws, the collision), `da_st9.{h,cpp}` (the
+and `da_veg_internal.h` (the vegetation core: the frame's records, the latch, the culling grid, the passes, the mesh
+draws' shaders and the view's cut), `da_trees.{h,cpp}` (the plants: the trees and the bushes, their placements, the
+model picks, the meshes, the thinning, the draws, the trees' collision), `da_shrubs.{h,cpp}` (the bushes' data and
+their species pick, `SHRUBS.md`), `da_st9.{h,cpp}` (the
 `.st9` reader, no engine types), `da_trees_bake.{h,cpp}` (the billboards' bake from the mesh and the stock path's
 `level_lods`). Shaders `r3/da_tree_mesh_*.vs` (`da_tree_mesh_vs.h`, `da_tree_mesh_wood_vs.h`,
 `da_tree_mesh_leaf_vs.h`) under the shrubs' pixel shaders (`da_shrub_wood_solid.ps`, `da_shrub_wood_far.ps`,
@@ -38,21 +39,22 @@ bake), the stock `lod.vs` with `r3/da_tree_lod.ps` (the billboards). Hooks: `r2_
 
 ## The vegetation core
 
-The shrubs (`SHRUBS.md`) and the trees are two populations of one module. They share the frame's instance records
-(112 bytes: the 3x4 transform, the species row, the flags - dead, tree, the Red Forest's red needles -, the phenology
-offset, a young tree's spring lead, hemi and sun, the scale, the wind at the root now and a frame back, then a tree's
-trunk push now and a frame back, its height and climbable top, and its youth), one table of 128 species rows (the
-shrubs' 0..47, the trees' 48..127: 20 profile and 16 season rows each), one latch, one grid walk with the frustum and
-the occlusion test, and the same passes: the view, the sun cascades, the rain map and the shadowed local lights within
-40 m of the camera (`kLightReach`). The records are capped at 16384 a frame for both populations; a tree past its
-billboard distance needs none. A tree takes no chunk, bend record or element of the core: it is drawn from its mesh
-(below).
+The trees and the bushes (`SHRUBS.md`) are one population of one module: plants drawn from `.st9` models by the same
+code. They share the frame's instance records (112 bytes: the 3x4 transform, the species row, the flags - dead, tree,
+the Red Forest's red needles -, the phenology offset, a young tree's spring lead, hemi and sun, the scale, the wind at
+the root now and a frame back, then a tree's trunk push now and a frame back, its height and climbable top, and its
+youth), one table of 128 species rows (the bushes' 0..47, the trees' 48..127: 20 profile and 16 season rows each), one
+latch, one grid walk with the frustum and the occlusion test, and the same passes: the view, the sun cascades, the rain
+map and the shadowed local lights within 40 m of the camera (`kLightReach`). The records are capped at 16384 a frame; a
+plant past its billboard distance needs none. What sets a bush apart is its data and four rules: its limbs bend by the
+axes of its model's bones (`SHRUBS.md`, "Bends"), it has no collision of its own, its billboard comes at half a
+tree's height on the render, and it is gone under five pixels.
 
 ## Which models are replaced
 
 A stock tree is a multiple-use model under an `FLOD` node of a sector hierarchy, its parts `MT_TREE_ST`/`MT_TREE_PM`
 visuals - the trunk (`flora\trunk_wave`), the crown cards (`flora\leaf_wave`). The core's census keys every such FLOD
-once a level (the shrubs' content key, `SHRUBS.md`); the shrubs take theirs first (their size policy leaves the
+once a level (the content key of `SHRUBS.md`); the bushes take theirs first (their size policy leaves the
 oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
 
 - **TREE**: a standing tree, alive, dead, broken, burnt or anomaly-sculpted. **YOUNG**: an oversize stock bush, drawn
@@ -134,7 +136,8 @@ A placement's species (`TreePopulation::pick_species`, by its place's hash):
 - **Flowers, fruit and catkins** (`da_tree_mesh_bloom.vs` under the shrubs' `da_shrub_bloom.ps`) grow where the species
   bears them - beside its leaves, on sites chosen among the model's leaf anchors (`TreePopulation::build_meshes`, at most
   6000 of each a model): `bloom_share` of them bear flowers and then fruit, `catkin_share` catkins, the flowers from
-  `bloom_from` of the crown's height up. Their shapes, sizes, colours and days are the species' keys (`SHRUBS.md`); the
+  `bloom_from` of the crown's height up. Their shapes, sizes, colours and days are the species' keys, and an inflorescence
+  is drawn floret by floret at the real size of its flowers (`bloom_floret`, `bloom_width`; `SHRUBS.md`, "Flowers"); the
   trees' own are the crop - the share of the flowers that set fruit is in `fruit`, and `crop_spread` is how far one tree's
   crop lies from another's. A flower head is drawn while it is 2.5 px and more; past that the crown's billboard carries
   it. They hang on their leaf's limb and move with it.
@@ -281,8 +284,8 @@ lights - the shadows follow the sway -, the rain map without the limbs' sway; th
 Forest's needles, the dead trees, the snow on the wood and the leaves still on; a leaf's place in the year is its own
 (its orders), the same on every level, so a level's change in autumn changes no leaf's state.
 
-**The order.** The trees draw into the G-buffer before the shrubs (`da_veg_render_gbuffer`): their trunks and
-crowns hide the shrubs behind them from their pixel shaders.
+**The order.** The trees and the bushes draw into the G-buffer together (`da_veg_render_gbuffer`), a draw list a
+material and level of detail, then their billboards near to far.
 
 ## The billboards
 
@@ -334,8 +337,7 @@ quarters of one past where it stands. Camera cuts, the menu and the other tempor
 
 **The stock path's `level_lods`.** The stock path draws thousands of vegetation FLODs (reeds, sedge, duckweed, the
 stock fallen trees and debris, a mod's vegetation: the census's candidates neither population took whose parts wear a
-`trees\` texture; the shrubs' and the trees' own models too while their stock models stand - `r__shrubs 0`, `r__trees
-0`, a population that failed to load). At the level's first frame the level's atlas is copied level for level into a
+`trees\` texture; the stock trees and bushes too while they stand - `r__trees 0`, a population that failed to load). At the level's first frame the level's atlas is copied level for level into a
 texture of the engine's, and each of those models' eight cells (one set a model, its first placement standing for the
 rest) is drawn again along its FLOD's own facets: the stock parts with their own geometry and transform, cut out at the
 alpha reference where their shader cuts, in the albedo of their base texture - the latched season card -, unlit, four

@@ -69,7 +69,7 @@ public:
     // swaying visual): the near and middle cascades skip it (dx12-features/dxr.md 3.5).
     bool rt_static{};
     // The level shader it was compiled with (the index into the level's shader table, 0 = none): the procedural
-    // shrubs key the stock bushes by their shader strings (da_shrubs.cpp).
+    // plants key the stock models by their shader strings (da_veg.cpp).
     u16 level_shader{};
     // Its slot in the level's cluster hierarchy (da_clusters.cpp), u32(-1) while it draws as a whole.
     u32 da_cluster{u32(-1)};

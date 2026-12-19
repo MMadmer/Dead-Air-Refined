@@ -4,12 +4,11 @@
 // The vegetation core (docs/dead-air/TREES.md, SHRUBS.md).
 //
 // Level load: one census of the stock models (every FLOD of tree parts under the sector hierarchies, keyed from
-// level.geom), then each population - the shrubs, the trees - takes the models its data names, grows its templates
-// and detaches the replaced FLODs. Per frame (render thread, before the G-buffer): the season tables when the day
-// moves, each population's instances by a grid walk with frustum and occlusion tests (the view near to far, the sun
-// cascades by their reach, the rain map), each population choosing its tiers and emitting chunks of up to 64 elements
-// of one kind of one instance; one bend pass over the frame's chunks; the G-buffer and each shadow map draw each
-// element kind once per population, instanced over its chunks, the vertex shaders reading the records.
+// level.geom), then the level's plants (da_trees.cpp) take the models their data names, make their own and detach the
+// replaced FLODs. Per frame (render thread, before the G-buffer): the season tables when the day moves, the plants by a
+// grid walk with frustum and occlusion tests (the view near to far, the sun cascades by their reach, the rain map), each
+// choosing its level; the bushes' axes bent once (one compute pass); the G-buffer and each shadow map draw the models'
+// meshes instanced, the vertex shaders reading the frame's records.
 
 #include "stdafx.h"
 #include "da_veg.h"
@@ -52,19 +51,12 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// The populations (da_shrubs.cpp, da_trees.cpp).
-namespace da_veg
-{
-Population* shrubs_population();
-Population* trees_population();
-} // namespace da_veg
-
 namespace
 {
 using namespace da_veg;
 using namespace gvk::simd;
 
-// The frame's bends (r3\da_shrub_bend.cs): a compute pass, one group a chunk.
+// A compute pass: the bushes' bends (r3\da_tree_mesh_bend.cs), the view's cut (r3\da_tree_mesh_cut.cs).
 class CBlender_da_shrub_compute : public IBlender
 {
     pcstr m_cs;
@@ -125,19 +117,12 @@ public:
 // ======================================================================================================
 // State
 // ======================================================================================================
-// A shadowed local light of the frame: each population's chunks after the frame's, its side for the quads.
+// A shadowed local light of the frame, its side for the meshes and its texel.
 struct LightDraw
 {
     const void* key{};
     Fvector to_light{};
     float texel{};
-    u32 first[kPops][drCount]{}, count[kPops][drCount]{};
-};
-
-// A run of the frame's chunks of one population (the bend pass binds that population's buffers).
-struct BendBlock
-{
-    u32 pop, first, count;
 };
 
 struct State
@@ -145,62 +130,26 @@ struct State
     bool gpu{}, failed{};
     u32 preset{2};
     Census census;
-    ref_shader s_draw[drCount], s_shadow[drCount], s_bend;
-    // The view's wood draws under the pixel shader without the widened twig's cut (draw_range).
-    ref_shader s_solid[drCount];
-    // The view's triangle leaves as mesh groups (draw_range; r3\da_shrub_leaf.ms). mesh_refused: the layer refused the
-    // pipeline, the vertex draws stand.
-    ref_shader s_mesh[drCount];
-    bool mesh_refused{};
-    GpuBuffer inst_b, chunks_b, tables_b, dummy_b;
-    // The frame's bends (kBendRec bytes a chunk slot): bend_chunks chunks' slots of this frame, then bend_view_chunks of
-    // the view a frame back; grown in Calculate only (the cascades' tasks bind it from then on), never to fail twice on
-    // a level. bend_view_end: the view's chunks this frame (they come first); bend_ready: the frame's records are to be
-    // written (da_veg_bend).
-    GpuBuffer bend_b;
-    u32 bend_chunks{}, bend_view_chunks{}, bend_view_end{};
-    // The bend slots the frame's chunks took (a chunk that bends takes the next one, its keep word's top half: the rigid
-    // ones - a tree's clusters and blobs, hundreds a near tree - none), the view's of them.
-    u32 bend_n{}, bend_view_n{};
+    ref_shader s_bend;
+    GpuBuffer inst_b, tables_b;
+    // The bushes' bends (r3\da_tree_mesh_bend.cs): the records of this frame's, then the nearest bushes' a frame back
+    // (bend_cap and bend_prev_cap of each: grown in Calculate only - the cascades' tasks bind the buffer from then on -,
+    // never to fail twice on a level); the frame's records and those with one a frame back; the jobs (four words: the
+    // bush's record, its first axis, up to kBendRun axes); bend_ready: they are to be written (da_veg_bend).
+    GpuBuffer bend_b, bend_jobs_b;
+    xr_vector<u32> bend_jobs;
+    u32 bend_n{}, bend_prev_n{}, bend_cap{}, bend_prev_cap{};
     bool bend_failed{}, bend_ready{};
-    xr_vector<BendBlock> bend_blocks;
-    // The plants bent by their axes (r3\da_shrub_axis_bend.cs): each frame record's template axes, its population and
-    // its first axis record (~0u: its chunks bend by their slots); the jobs (four words: the record, its first axis, up to
-    // 64 axes, 1 in the view) by population; the axis records this frame and the view's plants' of them (their records a
-    // frame back follow), and the bend buffer's room past the slots for both.
-    ref_shader s_axis_bend;
-    GpuBuffer axis_jobs_b;
-    xr_vector<u32> rec_axes, rec_axis;
-    xr_vector<u8> rec_pop;
-    xr_vector<u32> axis_jobs;
-    u32 axis_jobs_first[kPops]{}, axis_jobs_count[kPops]{};
-    u32 axis_n{}, axis_view_n{}, axis_cap{}, axis_view_cap{};
-    // The shrubs' GPU cut (r3\da_tree_cut.cs, da_tree_cut_args.cs): its candidate chunks in the frame's chunk buffer (the
-    // first, how many), their routes, the words each draw took and its draws' arguments; each draw's list (its first word
-    // past the chunk records, its room in whole instances, the vertex class's indices an instance and first index) and
-    // the room its candidates asked so far; the frustum of the view (world planes, outward; the trees' mesh cut's too).
-    ref_shader s_cut, s_cut_args;
-    GpuBuffer cut_routes_b, cut_counts_b, cut_args_b;
-    u32 cut_first{}, cut_count{};
-    u32 cut_reg[drCount][4]{}, cut_room[drCount]{};
+    // The frustum of the view (world planes, outward) for its cut.
     Fvector4 cut_planes[6]{};
-    // The candidate chunks the cut took this frame (every population's: their routes share one buffer), and the words
-    // its lists hold (cut_room's, each list rounded up to whole chunks); the words the chunk buffer has room for and the
-    // words the frame asked for, those it drew without the cut included.
-    u32 cut_chunk_total{}, cut_words{}, cut_cap{}, cut_demand{};
-    bool cut_grow_failed{};
-    VertexStagingBuffer vb;
-    IndexStagingBuffer ib;
-    ref_geom geom;
-    VertexClassInfo vclass[vcCount]{};
     Latch latch;
     Fvector4 tables[kTabTotal]{};
     float tab_day{-1000.f};
     bool tab_upload{};
-    // The frame: the records of its instances, the chunks of every pass, draw and population.
+    // The frame: the records of its instances and whose they are.
     u32 records{};
     xr_vector<u8> inst_records;
-    xr_vector<ChunkRec> chunks;
+    xr_vector<u32> rec_inst;
     xr_vector<LightDraw> lights;
     // Both light packages of a frame (the normal and the occlusion-pending one) add to the list; the stats count the
     // shadowed lights offered and those near enough.
@@ -216,17 +165,13 @@ State g;
 std::atomic<u64> g_wait_ticks{};
 std::atomic<u32> g_wait_frames{};
 
-Population* pop(u32 i) { return i == kPopShrubs ? shrubs_population() : i == kPopTrees ? trees_population() : nullptr; }
+bool plants_on() { return plants().active && plants().detached; }
 
-bool pop_on(const Population* P) { return P && P->active && P->detached; }
-
-// One stretch of a population's frame work on the CPU, into its r__gpu_log field.
+// One stretch of the plants' frame work on the CPU, into its r__gpu_log field.
 struct CpuSpan
 {
-    Population& P;
     const u64 t0 = CPU::QPC();
-    explicit CpuSpan(Population& p) : P(p) {}
-    ~CpuSpan() { P.cpu_ticks.fetch_add(CPU::QPC() - t0, std::memory_order_relaxed); }
+    ~CpuSpan() { plants().cpu_ticks.fetch_add(CPU::QPC() - t0, std::memory_order_relaxed); }
 };
 } // namespace
 
@@ -235,8 +180,6 @@ struct CpuSpan
 // ======================================================================================================
 namespace da_veg
 {
-Population* population(u32 index) { return pop(index); }
-
 bool make_buffer(GpuBuffer& b, u32 bytes, const void* init, bool uav, bool srv, u32 misc, pcstr name)
 {
     b.release();
@@ -292,7 +235,7 @@ float box_distance(const Fbox& b, const Fvector& p)
 
 u32 f16(float v) { return FloatToHalf(v); }
 
-u32 oct(const da_shrub::V3& n)
+u32 oct(const vec::V3& n)
 {
     const float l1 = std::abs(n.x) + std::abs(n.y) + std::abs(n.z);
     float px = l1 > 0.f ? n.x / l1 : 0.f, pz = l1 > 0.f ? n.z / l1 : 0.f;
@@ -304,29 +247,6 @@ u32 oct(const da_shrub::V3& n)
         pz = oz;
     }
     return sn16(px) | (sn16(pz) << 16);
-}
-
-u32 oct12(const da_shrub::V3& n)
-{
-    const float l1 = std::abs(n.x) + std::abs(n.y) + std::abs(n.z);
-    float px = l1 > 0.f ? n.x / l1 : 0.f, pz = l1 > 0.f ? n.z / l1 : 0.f;
-    if (n.y < 0.f)
-    {
-        const float ox = (1.f - std::abs(pz)) * (px >= 0.f ? 1.f : -1.f);
-        const float oz = (1.f - std::abs(px)) * (pz >= 0.f ? 1.f : -1.f);
-        px = ox;
-        pz = oz;
-    }
-    const auto q = [](float v) { return u32(std::lround((std::clamp(v, -1.f, 1.f) * 0.5f + 0.5f) * 4095.f)); };
-    return q(px) | (q(pz) << 12);
-}
-
-u32 leaf_roll8(const da_shrub::V3& dir, const da_shrub::V3& side)
-{
-    using namespace da_shrub;
-    const V3 c = std::abs(dir.y) < 0.99f ? normalize(cross(v3(0.f, 1.f, 0.f), dir)) : normalize(cross(dir, v3(1.f, 0.f, 0.f)));
-    const float roll = std::atan2(dot(side, cross(dir, c)), dot(side, c));
-    return u32(std::lround((roll / 3.14159265f * 0.5f + 0.5f) * 255.f)) & 0xFFu;
 }
 
 u32 hash32(u32 x)
@@ -411,20 +331,39 @@ Fvector3 colour_or(const DaColourCurve& c, float day, const Fvector3& fallback)
 void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr list))
 {
     sp.used = true;
-    for (const CInifile::Item& item : s.Data)
-        if (item.first.c_str() && item.second.c_str())
-            da_shrub::arch_set(sp.arch, item.first.c_str(), item.second.c_str());
     read_floats(s, "height", sp.height, 2);
-    read_floats(s, "width", sp.width, 2);
     read_float(s, "dead", sp.dead);
     read_float(s, "spread_days", sp.spread_days);
     if (pcstr v = da_ini_value(s, "classes"); v && class_bits)
         sp.classes = class_bits(v);
     read_named(s, "leaf_outline", sp.outline, {"ovate", "elliptic", "lanceolate", "round", "lobed", "narrow"});
-    // A spray draws its leaves as a compound leaf's leaflets, splayed by the leaf angle.
-    const bool spray = sp.arch.leaf_kind == da_shrub::lkSpray;
-    sp.leaflets = sp.arch.leaf_kind == da_shrub::lkCompound || spray ? sp.arch.leaflets : 0.f;
-    sp.leaflet_angle = spray ? 0.5f * (sp.arch.leaf_angle[0] + sp.arch.leaf_angle[1]) : sp.arch.leaflet_angle;
+    // (A shoot's stretch of leaves - the card of the DirectX renderers' bushes - stands as its leaves here.)
+    float kind = 0.f;
+    read_named(s, "leaf_kind", kind, {"simple", "compound", "needle", "spray"});
+    sp.leaf_kind = kind == 3.f ? lkSimple : LeafKind(u32(kind));
+    read_float(s, "leaf_per_node", sp.leaf_per_node);
+    read_float(s, "leaf_phyllo", sp.leaf_phyllo);
+    read_float(s, "leaf_droop", sp.droop);
+    if (sp.leaf_kind == lkCompound)
+        read_float(s, "leaflets", sp.leaflets);
+    read_float(s, "leaflet_angle", sp.leaflet_angle);
+    if (pcstr v = da_ini_value(s, "bloom_place"))
+        sp.bloom_tip = !strstr(v, "axil") && !strstr(v, "old");
+    read_float(s, "bloom_share", sp.bloom_share);
+    read_float(s, "bloom_m2", sp.bloom_m2);
+    read_float(s, "bloom_size", sp.bloom_size);
+    read_float(s, "bloom_floret", sp.bloom_floret);
+    read_float(s, "bloom_width", sp.bloom_width);
+    read_float(s, "bloom_from", sp.bloom_from);
+    read_float(s, "bloom_droop", sp.bloom_droop);
+    read_float(s, "fruit_size", sp.fruit_size);
+    read_float(s, "catkin_share", sp.catkin_share);
+    read_float(s, "catkin_m2", sp.catkin_m2);
+    read_float(s, "catkin_len", sp.catkin_len);
+    read_float(s, "catkin_droop", sp.catkin_droop);
+    read_floats(s, "autumn_order", sp.autumn_order, 2);
+    if (pcstr v = da_ini_value(s, "autumn_inside"))
+        sp.autumn_order[1] = atof(v) > 0.5 ? 0.5f : -0.5f;
     read_float(s, "leaflet_ratio", sp.leaflet_ratio);
     read_float(s, "translucency", sp.translucency);
     read_float(s, "gloss", sp.gloss);
@@ -477,13 +416,32 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     sp.crop_spread = std::clamp(sp.crop_spread, 0.f, 0.95f);
     read_float(s, "card_cover", sp.card_cover);
     sp.card_cover = std::clamp(sp.card_cover, 0.f, 1.f);
-    sp.droop = sp.arch.leaf_droop;
     for (u32 k = 0; k < skCount; ++k)
         if (pcstr v = da_ini_value(s, kKeyNames[k]))
             da_parse_curve(v, sp.keys[k]);
     for (u32 c = 0; c < scCount; ++c)
         if (pcstr v = da_ini_value(s, kColourNames[c]))
             da_parse_colour_curve(v, sp.colours[c]);
+}
+
+void read_models(const CInifile::Sect& sect, pcstr key, pcstr folder, pcstr species, xr_vector<shared_str>& out)
+{
+    pcstr list = da_ini_value(sect, key);
+    if (!list)
+        return;
+    string256 item;
+    for (u32 k = 0, n = _GetItemCount(list); k < n; ++k)
+        if (pcstr v = skip_space(_GetItem(list, k, item)); *v)
+        {
+            string_path name, file;
+            xr_sprintf(name, "%s" DELIMITER "%s", folder, v);
+            xr_sprintf(file, "da" DELIMITER "%s", name);
+            const size_t len = xr_strlen(v);
+            if (len > 4 && !xr_stricmp(v + len - 4, ".st9") && out.size() < 32 && FS.exist("$game_meshes$", file))
+                out.emplace_back(name);
+            else
+                Msg("! [vegetation] data: species %s names the model %s, which is no .st9 of meshes\\da\\%s", species, v, folder);
+        }
 }
 
 void parse_community(const CInifile::Sect& s, Community& c, u32 max_species, s32 (*by_name)(pcstr name))
@@ -515,16 +473,16 @@ void parse_community(const CInifile::Sect& s, Community& c, u32 max_species, s32
     c.used = c.count > 0;
 }
 
-void fill_profile(const Species& S, float elem_area, Fvector4* r)
+void fill_profile(const Species& S, Fvector4* r)
 {
-    r[0].set(float(S.arch.leaf_kind), S.outline, S.leaflets, deg2rad(S.leaflet_angle));
+    r[0].set(float(S.leaf_kind), S.outline, S.leaflets, deg2rad(S.leaflet_angle));
     r[1].set(S.translucency, S.gloss, S.flutter, S.fold);
     r[2].set(S.under_light, S.under_blue, S.jitter_value, S.jitter_hue);
     r[3].set(S.bloom_shape, S.petals, S.fruit_shape, S.fruits);
     r[4].set(S.catkin_shape, S.bark_rough, S.twig_gloss, S.lenticels);
     r[5].set(S.droop, S.needle_density, S.evergreen, S.lobes);
     r[6].set(S.autumn_mix[0], S.autumn_mix[1], S.autumn_mix[2], S.autumn_mix[3]);
-    r[7].set(S.spread_days, S.leaflet_ratio, deg2rad(S.arch.leaf_phyllo), S.arch.leaf_per_node);
+    r[7].set(S.spread_days, S.leaflet_ratio, deg2rad(S.leaf_phyllo), S.leaf_per_node);
     r[8].set(S.leaf_tex[0], S.leaf_tex[1], S.leaf_tex[2], S.leaf_tex[3]);
     r[9].set(S.leaf_hull[0], S.leaf_hull[1], S.leaf_hull[2], S.leaf_hull[3]);
     r[10].set(S.leaf_hull[4], S.leaf_hull[5], S.bark_tex, S.lichen);
@@ -533,7 +491,7 @@ void fill_profile(const Species& S, float elem_area, Fvector4* r)
     r[13].set(S.bark_tint[0], S.bark_tint[1], S.bark_tint[2], S.bark_contrast);
     r[14].set(S.prickle_colour[0], S.prickle_colour[1], S.prickle_colour[2], S.bark_scale);
     r[15].set(S.twig_blush[0], S.twig_blush[1], S.twig_blush[2], S.twig_blush[3]);
-    r[16].set(elem_area, S.far_value, S.far_chroma, S.twig_r);
+    r[16].set(0.f, S.far_value, S.far_chroma, S.twig_r);
     r[17].set(S.bark_tex_upper, S.bark_zone[0], S.bark_zone[1], S.bark_zone_age);
     r[18].set(S.marcescent, 0.f, S.bark_scale_upper > 0.f ? std::clamp(S.bark_scale_upper, 0.25f, 12.f) : S.bark_scale, 0.f);
     r[19].set(S.crop_spread, S.card_cover, 0.f, 0.f);
@@ -556,10 +514,12 @@ void fill_season(const Species& S, float day, Fvector4* r, float lead)
         const Fvector3 v = colour_or(S.colours[c], day, fallback[c]);
         r[3 + c].set(v.x, v.y, v.z, 0.f);
     }
-    // A bloom element is the larger of the flower and the fruit (da_shrub_gen.cpp add_bloom); each draws at its own
+    // A bloom element is the larger of the flower and the fruit (da_trees.cpp build_meshes); each draws at its own
     // size (m), kept beside its colour: the petals' w the flower's, the unripe fruit's w the fruit group's.
-    r[3 + scPetal].w = S.arch.bloom_size;
-    r[3 + scFruitUnripe].w = S.arch.fruit_size;
+    r[3 + scPetal].w = S.bloom_size;
+    r[3 + scCentre].w = S.bloom_size > 0.f ? S.bloom_floret / S.bloom_size : 0.f;
+    r[3 + scFruitRipe].w = S.bloom_width;
+    r[3 + scFruitUnripe].w = S.fruit_size;
     // A young tree's spring: the leaf out, the leaves' growth and the fallen share `lead` days on (the curves wrap round
     // the year) while that day has more leaves on than today - in spring; in autumn today's (the old trees' dates).
     const auto on = [&S](float d) {
@@ -962,36 +922,32 @@ float ground_at(float x, float z, float y_top, float span, float fallback, bool 
 // ---- The frame ----
 namespace
 {
-thread_local FrameSink* t_frame_sink = nullptr;
+thread_local u32 t_frame_run = ~0u;
 } // namespace
 
-FrameSink* frame_sink() { return t_frame_sink; }
+u32 frame_run() { return t_frame_run; }
 
 bool record_room(const Population& P, u32 i) { return g.records < kMaxInstances || P.frame_slot[i] != ~0u; }
 
 namespace
 {
-// A record's slot and the frame's lists for it, in the walk's order.
-u32 frame_record_alloc(const Population& P, u32 i)
+// A record's slot, in the walk's order.
+u32 frame_record_alloc(u32 i)
 {
-    const u32 slot = g.records++;
-    g.rec_axes.push_back(P.templates[P.instances[i].tmpl].axis_count);
-    g.rec_axis.push_back(~0u);
-    g.rec_pop.push_back(u8(P.index));
+    g.rec_inst.push_back(i);
     g.inst_records.resize(g.inst_records.size() + kInstRec);
-    return slot;
+    return g.records++;
 }
 
 // A slot's record: nothing shared but its own bytes, so a worker's job.
 void frame_record_fill(Population& P, u32 i, u32 slot)
 {
     const Instance& I = P.instances[i];
-    const Template& T = P.templates[I.tmpl];
     u32 rec[kInstRec / 4]{};
     CopyMemory(rec, I.row, sizeof(I.row));
-    const u32 flags = (I.dead ? kInstDead : 0u) | (P.index == kPopTrees ? kInstTree : 0u) | (I.red ? kInstRed : 0u);
+    const u32 flags = (I.dead ? kInstDead : 0u) | (I.bush ? 0u : kInstTree) | (I.red ? kInstRed : 0u);
     rec[12] = I.species | (flags << 8) | (u32(u8(I.pheno)) << 16) | (u32(I.lead) << 24);
-    rec[13] = T.axis_first;
+    rec[13] = P.templates[I.tmpl].axis_first;
     // (Hemi and sun 8 bits each; a tree's ground over its root in centimetres, signed.)
     rec[14] = u8f(I.hemi) | (u8f(I.sun) << 8) | (u32(u16(s16(std::clamp(std::lround(I.ground * 100.f), -32767l, 32767l)))) << 16);
     rec[15] = f16(I.scale) | (u32(I.seed) << 16);
@@ -1010,17 +966,16 @@ void frame_record_fill(Population& P, u32 i, u32 slot)
     wind(L.wind_field, rec[16], rec[17]);
     wind(L.wind_field_prev, rec[18], rec[19]);
     P.record_tail(i, rec + 20);
-    // (Its axis records, if the frame bends it by its axes: choose_axis_bends.)
+    // (A bush's bend records: choose_bends.)
     rec[24] = ~0u;
-    rec[25] = T.axis_count;
     CopyMemory(g.inst_records.data() + size_t(slot) * kInstRec, rec, kInstRec);
 }
 } // namespace
 
 u32 frame_record(Population& P, u32 i)
 {
-    // A worker's walk: the instance is marked and its chunks carry its index until the runs merge (build_frame).
-    if (frame_sink())
+    // A worker's walk: the instance is marked and its items carry its index until the runs merge (build_frame).
+    if (frame_run() != ~0u)
     {
         std::atomic_ref<u8>(P.frame_want[i]).store(1, std::memory_order_relaxed);
         return i;
@@ -1028,316 +983,11 @@ u32 frame_record(Population& P, u32 i)
     u32& slot = P.frame_slot[i];
     if (slot != ~0u)
         return slot;
-    slot = frame_record_alloc(P, i);
+    slot = frame_record_alloc(i);
     frame_record_fill(P, i, slot);
     return slot;
 }
 
-// The chunks of draw d straight into pass p's list (the CPU's choice draws them all).
-void emit_direct(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags)
-{
-    FrameSink* sink = frame_sink();
-    xr_vector<ChunkRec>& list = sink ? sink->chunks[p][d] : P.pass_chunks[p][d];
-    const u32 window = u8f(lo) << 8 | u8f(hi) << 16 | flags;
-    for (u32 k = 0; k < n; k += kChunk)
-        list.push_back(ChunkRec{rec, first + k, std::min(kChunk, n - k) | window, h2(keep, 0.f)});
-    (sink ? sink->elements[d] : P.elements[d]) += n;
-}
-
-void emit(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags)
-{
-    if (!n || hi <= lo)
-        return;
-    // The shrubs' view through the GPU cut (r3\da_tree_cut.cs CUT_KEEP): the draw chosen here, the elements its vertex
-    // shaders would throw away - out of the view by their own bent place, behind the depth drawn so far (the opaque
-    // world and every tree), the wood under the wire rule - left out on the GPU instead of run and collapsed. Behind a
-    // near trunk half a million shrub elements ran their vertices for a few thousand pixels: Ghost of Tsushima culls its
-    // proxy sets' instances on the GPU against the frame's depth.
-    if (!p && P.index == kPopShrubs && P.frame_cutting())
-    {
-        const u32 kind = kDrawKind[d];
-        if (kind == kKindCluster || kind == kKindBlob)
-            cut(P, ccMass, Draw(d), rec, first, n, keep, lo, hi, flags, float(kind));
-        else
-            cut(P, ccKeep, Draw(d), rec, first, n, keep, lo, hi, flags, kind == kKindWood ? 2.f : (kind == kKindBloom ? 1.f : 0.f));
-        return;
-    }
-    emit_direct(P, p, d, rec, first, n, keep, lo, hi, flags);
-}
-
-void thinned_runs(u32 n, float share, float keep, const std::function<void(u32 first, u32 count, float keep)>& run)
-{
-    if (!n)
-        return;
-    const u32 end = kept(n, share);
-    const float target = std::min(share, 1.f) * float(n), band = kThinBand * target;
-    // (Whole, or too few to fade: the prefix as it is; QA r__veg_soft without bit 1: the hard end.)
-    if (end >= n || band < 1.f || !(ps_r__veg_soft & 1))
-    {
-        run(0, end, keep);
-        return;
-    }
-    // The band's groups: eight at the least over it, a chunk each at the most; a group's shrink by its middle rank.
-    const u32 n_full = u32(std::max(target - band, 0.f));
-    const u32 group = std::clamp((end - n_full + 7u) / 8u, 1u, kChunk);
-    const auto shrink = [&](u32 a, u32 c) { return std::clamp((target - (float(a) + 0.5f * float(c))) / band, 0.f, 1.f); };
-    float area = float(n_full);
-    for (u32 a = n_full; a < end; a += group)
-    {
-        const u32 c = std::min(group, end - a);
-        const float f = shrink(a, c);
-        area += f * f * float(c);
-    }
-    // (The survivors' growth makes up the band's lost area: the crown's cover holds through it.)
-    const float kg = std::max(keep * area / std::max(target, 1.f), 1e-3f);
-    if (n_full)
-        run(0, n_full, kg);
-    for (u32 a = n_full; a < end; a += group)
-    {
-        const u32 c = std::min(group, end - a);
-        if (const float f = shrink(a, c); f > 0.02f)
-            run(a, c, std::min(kg / (f * f), 60000.f));
-    }
-}
-
-void emit_thinned(Population& P, u32 p, u32 d, u32 rec, u32 first, u32 n, float share, float keep, float lo, float hi, u32 flags)
-{
-    if (hi <= lo)
-        return;
-    thinned_runs(n, share, keep, [&](u32 a, u32 c, float k) { emit(P, p, d, rec, first + a, c, k, lo, hi, flags); });
-}
-
-namespace
-{
-// The bins' edges in 64ths of a list: fine where the smallest prefixes end.
-constexpr u32 kOnEdge64[kOnBins + 1] = {0, 1, 2, 3, 4, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64};
-// (A list under half a chunk is never thinned to a prefix worth a map.)
-constexpr u32 kOnMin = 32;
-constexpr u32 kOnKinds[3] = {kKindLeaf, kKindCluster, kKindBlob};
-
-float on_look(const u8 (&row)[kOnKnots], float v)
-{
-    const float x = std::clamp(v, 0.f, 1.f) * float(kOnKnots - 1);
-    const u32 j = std::min(u32(x), kOnKnots - 2);
-    return (float(row[j]) + (float(row[j + 1]) - float(row[j])) * (x - float(j))) * (1.f / 255.f);
-}
-} // namespace
-
-void build_on_tables(Population& P, const xr_vector<u32>& elems)
-{
-    // (A tree's element carries its orders in the top bytes of two words, a shrub's in one: r3\da_shrub_common.h.)
-    const bool wide = P.index == kPopTrees;
-    constexpr size_t words = kRec / 4;
-    P.on_tables.clear();
-    P.on_index.assign(P.templates.size() * 3, ~0u);
-    for (u32 t = 0; t < P.templates.size(); ++t)
-    {
-        const Template& T = P.templates[t];
-        for (u32 s = 0; s < 3; ++s)
-        {
-            const u32 first = T.first[kOnKinds[s]], n = T.count[kOnKinds[s]];
-            if (n < kOnMin || (size_t(first) + n) * words > elems.size())
-                continue;
-            OnTable tab;
-            for (u32 b = 0; b <= kOnBins; ++b)
-                tab.edge[b] = u32((u64(n) * kOnEdge64[b] + 32) / 64);
-            for (u32 b = 0; b < kOnBins; ++b)
-            {
-                const u32 e0 = tab.edge[b], e1 = tab.edge[b + 1];
-                if (e1 <= e0)
-                    continue;
-                u32 ha[256]{}, hb[256]{};
-                for (u32 e = e0; e < e1; ++e)
-                {
-                    const u32* w = &elems[(size_t(first) + e) * words];
-                    ++ha[wide ? w[3] >> 24 : (w[3] >> 16) & 0xFFu];
-                    ++hb[wide ? w[4] >> 24 : w[3] >> 24];
-                }
-                const float inv = 255.f / float(e1 - e0);
-                for (u32 j = 0; j < kOnKnots; ++j)
-                {
-                    const float v = float(j) / float(kOnKnots - 1);
-                    float out = 0.f, stay = 0.f;
-                    for (u32 q = 0; q < 256; ++q)
-                    {
-                        const float x = float(q) * (1.f / 255.f);
-                        // (A leaf is out under its rank and stays over its fall order; a part's leaves spread a
-                        // quarter round its own.)
-                        if (s == 0)
-                        {
-                            out += x < v ? float(ha[q]) : 0.f;
-                            stay += x > v ? float(hb[q]) : 0.f;
-                        }
-                        else
-                        {
-                            out += float(ha[q]) * std::clamp((v - x + 0.25f) * 2.f, 0.f, 1.f);
-                            stay += float(hb[q]) * std::clamp((x - v + 0.25f) * 2.f, 0.f, 1.f);
-                        }
-                    }
-                    tab.out[b][j] = u8(std::min(std::ceil(out * inv), 255.f));
-                    tab.stay[b][j] = u8(std::min(std::ceil(stay * inv), 255.f));
-                }
-            }
-            P.on_index[t * 3 + s] = u32(P.on_tables.size());
-            P.on_tables.push_back(tab);
-        }
-    }
-}
-
-u32 OnMap::at(u32 k) const
-{
-    if (k < n)
-    {
-        const float x = float(k);
-        for (u32 b = 0; b < kOnBins; ++b)
-        {
-            if (x < cum[b + 1])
-                return edge[b] + u32(float(edge[b + 1] - edge[b]) * std::max(x - cum[b], 0.f) / (cum[b + 1] - cum[b]));
-        }
-    }
-    // (Past the last element on: the end of the last bin that holds one.)
-    for (u32 b = kOnBins; b-- > 0;)
-    {
-        if (cum[b + 1] > cum[b])
-            return edge[b + 1];
-    }
-    return edge[0];
-}
-
-Foliage::Foliage(const Population& P, const Instance& I)
-    : Foliage(P, I.tmpl, I.species, I.dead, I.red, I.youth, float(I.lead) * (1.f / 255.f), float(I.pheno) * (1.f / 127.f))
-{}
-
-Foliage::Foliage(const Population& P, u32 tmpl, u32 species, bool dead, bool red, float youth, float lead, float pheno) : P(P), tmpl(tmpl)
-{
-    const bool tree = P.index == kPopTrees;
-    // (A dead plant draws no foliage, a Red Forest pine all of it; QA r__veg_soft without bit 8: the lists' own first
-    // elements.)
-    if (!(ps_r__veg_soft & 8) || dead || (tree && red) || species >= kSpecies)
-        return;
-    const Fvector4* S = &g.tables[kTabSeas + species * kSeasF4];
-    out = S[0].x;
-    fall = S[0].w;
-    // (A young tree's spring lead: shrub_seas_lead.)
-    if (lead > 0.f)
-    {
-        out += (S[3].w - out) * lead;
-        fall += (S[5].w - fall) * lead;
-    }
-    // Every leaf out and none down: the lists as they are.
-    if (out > 0.975f && fall < 0.025f)
-        return;
-    const Fvector4* R = &g.tables[species * kProfF4];
-    early = pheno * R[7].x * (1.f / 120.f);
-    marc = tree ? R[18].x * (0.08f + 0.92f * std::clamp(youth, 0.f, 1.f)) : 0.f;
-    whole = false;
-}
-
-const OnMap* Foliage::of(u32 kind)
-{
-    const u32 s = kind == kKindLeaf ? 0u : (kind == kKindCluster ? 1u : (kind == kKindBlob ? 2u : 3u));
-    if (whole || s > 2)
-        return nullptr;
-    if (made[s])
-        return made[s] == 1 ? &maps[s] : nullptr;
-    const u32 slot = tmpl * 3 + s < P.on_index.size() ? P.on_index[tmpl * 3 + s] : ~0u;
-    if (slot == ~0u)
-    {
-        made[s] = 2;
-        return nullptr;
-    }
-    const OnTable& T = P.on_tables[slot];
-    OnMap& M = maps[s];
-    M.edge = T.edge;
-    const bool winter = out < 0.02f;
-    float cum = 0.f;
-    for (u32 b = 0; b < kOnBins; ++b)
-    {
-        M.cum[b] = cum;
-        float on;
-        if (s == 0)
-        {
-            // A leaf: out under its rank and staying over its fall order, the orders held inside the keys' ends; a
-            // tree's last leaves to fall hang on withered from their fall through the winter.
-            const float o = out > 0.975f ? 1.f : (out <= 0.025f ? 0.f : on_look(T.out[b], out + early));
-            const float st = fall < 0.025f ? 1.f : (fall >= 0.975f ? 0.f : on_look(T.stay[b], fall + early * 0.5f));
-            const float m = marc > 0.f ? on_look(T.stay[b], 1.f - marc) : 0.f;
-            on = winter ? m : o * st + std::max(m - st, 0.f);
-        }
-        else
-        {
-            // A part: the share of its leaves on (shrub_mass_frame's on_share).
-            const float r = on_look(T.stay[b], fall + early * 0.5f);
-            const float o = out < 0.025f ? 0.f : on_look(T.out[b], out + early);
-            const float st = fall > 0.975f ? 0.f : r;
-            const float kept = marc * (winter ? 1.f : (fall > 0.01f ? 1.f - r : 0.f));
-            on = std::max(o * st, kept);
-        }
-        cum += on * float(T.edge[b + 1] - T.edge[b]);
-    }
-    M.cum[kOnBins] = cum;
-    M.n = u32(cum + 0.5f);
-    made[s] = 1;
-    return &M;
-}
-
-void thinned_runs(const OnMap* on, u32 n, float share, float keep, const std::function<void(u32 first, u32 count, float keep)>& run)
-{
-    if (!on)
-    {
-        thinned_runs(n, share, keep, run);
-        return;
-    }
-    thinned_runs(on->n, share, keep, [&](u32 a, u32 c, float k) {
-        const u32 i0 = on->at(a), i1 = on->at(a + c);
-        if (i1 > i0)
-            run(i0, i1 - i0, k);
-    });
-}
-
-void emit_foliage(Population& P, Foliage& fo, u32 p, u32 d, u32 rec, const Template& T, u32 kind, float share, float keep, float lo, float hi,
-    u32 flags)
-{
-    if (hi <= lo)
-        return;
-    // (Unthinned: the whole list, each element by its own orders.)
-    thinned_runs(share < 1.f ? fo.of(kind) : nullptr, T.count[kind], share, keep,
-        [&](u32 a, u32 c, float k) { emit(P, p, d, rec, T.first[kind] + a, c, k, lo, hi, flags); });
-}
-
-bool cut_on() { return g.s_cut && g.s_cut_args && g.cut_routes_b.srv && g.cut_counts_b.uav && g.cut_args_b.uav && g.chunks_b.uav; }
-
-void cut(Population& P, CutClass cls, Draw d, u32 rec, u32 first, u32 n, float keep, float lo, float hi, u32 flags, float p0)
-{
-    if (!n || hi <= lo)
-        return;
-    // The cut's room is spent in the walk's order: a worker's run replays its calls at the merge.
-    if (FrameSink* sink = frame_sink())
-    {
-        sink->cuts.push_back(FrameSink::Cut{cls, d, rec, first, n, keep, lo, hi, flags, p0});
-        return;
-    }
-    // The draw's list holds its elements once more (whole instances).
-    const auto whole = [](u32 w) { return (w + kChunk - 1) / kChunk * kChunk; };
-    const u32 words = g.cut_words + whole(g.cut_room[d] + n) - whole(g.cut_room[d]);
-    g.cut_demand += words - g.cut_words;
-    const u32 chunks = (n + kChunk - 1) / kChunk;
-    if (words > g.cut_cap || g.cut_chunk_total + chunks > kMaxCutChunks)
-    {
-        emit_direct(P, 0, d, rec, first, n, keep, lo, hi, flags);
-        return;
-    }
-    g.cut_words = words;
-    g.cut_chunk_total += chunks;
-    g.cut_room[d] += n;
-    const u32 route = u32(cls) | u32(d) << 3;
-    const u32 window = u8f(lo) << 8 | u8f(hi) << 16 | flags;
-    for (u32 k = 0; k < n; k += kChunk)
-    {
-        P.cut_chunks.push_back(ChunkRec{rec, first + k, std::min(kChunk, n - k) | window, h2(keep, 0.f)});
-        P.cut_routes.insert(P.cut_routes.end(), {route, std::bit_cast<u32>(p0), 0u, 0u});
-    }
-}
 } // namespace da_veg
 
 // QA: 0 walks the vegetation on the frame's task alone.
@@ -1345,233 +995,134 @@ int ps_r__veg_mt = 1;
 
 namespace
 {
-// A cascade's reach: its box and the shadow of the population's tallest instance at a low sun on top.
-float cascade_reach(const Population& P, u32 c)
+// How far a shadow of the tallest tree or bush falls at a low sun (the bushes' by 60 m at the most).
+float shadow_reach(const Population& P, bool bush)
 {
     const float elev = std::max(g.latch.sun.y, 0.17f);
-    const float shadow = P.max_height * std::sqrt(1.f - elev * elev) / elev;
-    // (The shrubs keep their 60 m cap; a tree's shadow reaches as far as it falls.)
-    return 0.75f * cascade_size(c) + (P.index == kPopShrubs ? std::min(shadow, 60.f) : std::min(shadow, 250.f));
+    return std::min(P.max_height[bush] * std::sqrt(1.f - elev * elev) / elev, bush ? 60.f : 250.f);
 }
 
-// The bend slots of the frame's chunks [first, end), in their order (r3\da_shrub_bend.cs and shrub_vertex read the
-// slot from the chunk's keep word); a plant bent by its axes takes none (kChunkAxes).
-void number_bends(u32 first, u32 end = ~0u)
+// The frame's bends of bush record r at view distance d: its axes' records after the ones before it, its detail and how
+// many of its axes turn (r3\da_tree_mesh_bend.h). False: no room, the bush stands at rest.
+bool bend_record(const Population& P, u32 r, float d, u32 cap)
 {
-    for (u32 i = first; i < std::min(end, u32(g.chunks.size())); ++i)
-        if (ChunkRec& c = g.chunks[i]; !(c.packed & kChunkRigid))
-        {
-            const bool axes = c.inst < g.rec_axis.size() && g.rec_axis[c.inst] != ~0u;
-            c.keep = (c.keep & 0xFFFFu) | ((axes ? kChunkAxes : std::min(g.bend_n++, kChunkAxes - 1)) << 16);
-        }
+    const Template& T = P.templates[P.instances[g.rec_inst[r]].tmpl];
+    const float detail = std::min(P.bend_detail(g.rec_inst[r], d), float(Template::kAxisLevels));
+    const u32 n = detail > 0.f ? T.axes[u32(std::ceil(detail)) - 1] : 0u;
+    if (!n)
+        return true;
+    if (g.bend_n + n > cap || g.bend_jobs.size() / 4 + (n + kBendRun - 1) / kBendRun > kMaxBendJobs)
+        return false;
+    const u32 words[3] = {g.bend_n, n, std::bit_cast<u32>(detail)};
+    CopyMemory(g.inst_records.data() + size_t(r) * kInstRec + 24 * 4, words, sizeof(words));
+    for (u32 a = 0; a < n; a += kBendRun)
+        g.bend_jobs.insert(g.bend_jobs.end(), {r, a, std::min(kBendRun, n - a), 0u});
+    g.bend_n += n;
+    return true;
 }
 
-// The plants the frame bends by their axes (r3\da_shrub_axis_bend.cs): one whose chunks - every pass's - bend at least
-// as many elements as its template has axes, a near tree's leaves and twigs or a bush's sprays, has each axis bent once
-// (an axis walks its chain as an element on it did, and every element of a twig came out with the same record); the
-// view's plants first, so that their records a frame back are the first ones's. The others keep their slots.
-void choose_axis_bends()
+// The frame's bushes bent: the view's within the reach of the deformed motion vectors first (their records a frame back
+// go by the same numbers), then every other one a pass draws.
+void choose_bends()
 {
-    g.axis_jobs.clear();
-    g.axis_n = g.axis_view_n = 0;
-    std::fill(std::begin(g.axis_jobs_first), std::end(g.axis_jobs_first), 0u);
-    std::fill(std::begin(g.axis_jobs_count), std::end(g.axis_jobs_count), 0u);
-    if (!g.s_axis_bend || g.bend_failed || !ps_r__veg_axis_bends)
-        return;
-    const u32 n = g.records;
-    static xr_vector<u32> elems;
-    static xr_vector<u8> view;
-    elems.assign(n, 0u);
-    view.assign(n, 0u);
-    // (The rain's occlusion map bends nothing: its chunks count for no plant.)
-    static xr_vector<u8> rain;
-    rain.assign(g.chunks.size(), 0u);
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (const Population* P = pop(pi); pop_on(P))
-            for (u32 d = 0; d < drCount; ++d)
-                for (u32 k = 0; k < P->draw_count[kRainPass][d]; ++k)
-                    rain[P->draw_first[kRainPass][d] + k] = 1u;
-    for (u32 i = 0; i < u32(g.chunks.size()); ++i)
-        if (const ChunkRec& c = g.chunks[i]; !(c.packed & kChunkRigid) && c.inst < n && !rain[i])
-        {
-            elems[c.inst] += c.packed & 0xFFu;
-            view[c.inst] |= i < g.bend_view_end ? 1u : 0u;
-        }
-    for (const u8 in_view : {u8(1), u8(0)})
-        for (u32 r = 0; r < n; ++r)
-        {
-            const u32 axes = g.rec_axes[r];
-            if (view[r] != in_view || !axes || elems[r] < axes || g.axis_n + axes > kAxisBendMax ||
-                (in_view && g.axis_view_n + axes > kAxisBendViewMax))
-                continue;
-            g.rec_axis[r] = g.axis_n;
-            CopyMemory(g.inst_records.data() + size_t(r) * kInstRec + 24 * 4, &g.axis_n, 4);
-            g.axis_n += axes;
-            if (in_view)
-                g.axis_view_n = g.axis_n;
-        }
-    for (u32 pi = 0; pi < kPops; ++pi)
+    const Population& P = plants();
+    const Latch& L = g.latch;
+    g.bend_jobs.clear();
+    g.bend_n = g.bend_prev_n = 0;
+    static xr_vector<u8> bent;
+    bent.assign(g.records, 0);
+    if (L.motion)
     {
-        g.axis_jobs_first[pi] = u32(g.axis_jobs.size() / 4);
-        for (u32 r = 0; r < n; ++r)
-            if (g.rec_axis[r] != ~0u && g.rec_pop[r] == pi)
-                for (u32 a = 0; a < g.rec_axes[r]; a += kChunk)
-                    g.axis_jobs.insert(g.axis_jobs.end(), {r, a, std::min(kChunk, g.rec_axes[r] - a), u32(view[r])});
-        g.axis_jobs_count[pi] = u32(g.axis_jobs.size() / 4) - g.axis_jobs_first[pi];
-    }
-}
-
-FrameSink g_frame_sinks[kPops][kFrameSinks];
-
-void sink_reset(FrameSink& sink, u32 index)
-{
-    for (auto& pass : sink.chunks)
-        for (xr_vector<ChunkRec>& list : pass)
-            list.clear();
-    sink.cuts.clear();
-    std::fill(std::begin(sink.elements), std::end(sink.elements), 0u);
-    std::fill(std::begin(sink.seen), std::end(sink.seen), 0u);
-    sink.index = index;
-}
-
-template <class Visit>
-void for_walk(const Population& P, bool cascades, const Visit& visit)
-{
-    if (cascades)
-        for (const auto& [c, i] : P.cascade_order)
-            visit(i);
-    else
         for (const auto& [d, i] : P.view_order)
-            visit(i);
+            if (const u32 r = P.frame_slot[i]; r != ~0u && P.instances[i].bush && d < kBendPrevReach + P.instances[i].bound.R)
+            {
+                bent[r] = bend_record(P, r, d, kBendPrevMax);
+            }
+        g.bend_prev_n = g.bend_n;
+    }
+    for (u32 r = 0; r < g.records; ++r)
+        if (const Instance& I = P.instances[g.rec_inst[r]]; I.bush && !bent[r])
+            bend_record(P, r, std::max(I.bound.P.distance_to(L.cam) - 0.5f * I.bound.R, 0.f), kBendMax);
 }
 
 // Every record the walk can ask for fits: the runs need not know how many the runs before them took. Past that the walk
 // goes on one thread, the near instances first to the last slot.
-bool walk_fits(bool cascades)
+bool walk_fits(const Population& P, bool cascades)
 {
     static xr_vector<u8> counted;
     u32 fresh = 0;
-    for (u32 pi = 0; pi < kPops; ++pi)
-    {
-        const Population* P = pop(pi);
-        if (!pop_on(P))
-            continue;
-        counted.assign(P->instances.size(), 0);
-        for_walk(*P, cascades, [&](u32 i) {
-            if (!counted[i] && P->frame_slot[i] == ~0u)
-            {
-                counted[i] = 1;
-                ++fresh;
-            }
-        });
-    }
+    counted.assign(P.instances.size(), 0);
+    const auto count = [&](u32 i) {
+        if (!counted[i] && P.frame_slot[i] == ~0u)
+        {
+            counted[i] = 1;
+            ++fresh;
+        }
+    };
+    if (cascades)
+        for (const auto& [c, i] : P.cascade_order)
+            count(i);
+    else
+        for (const auto& [d, i] : P.view_order)
+            count(i);
     return g.records + fresh <= kMaxInstances;
 }
 
-void walk_parallel(bool cascades, float smap)
+void walk_parallel(Population& P, bool cascades)
 {
-    const auto run = [&](const TaskRange<u32>& range) {
-        for (u32 job = range.begin(); job != range.end(); ++job)
+    xr_parallel_for(TaskRange<u32>(0, kFrameSinks, 1), [&](const TaskRange<u32>& range) {
+        for (u32 k = range.begin(); k != range.end(); ++k)
         {
-            const u32 pi = job / kFrameSinks, k = job % kFrameSinks;
-            FrameSink& sink = g_frame_sinks[pi][k];
-            sink_reset(sink, k);
-            Population* P = pop(pi);
-            if (!pop_on(P))
-                continue;
-            const u64 n = cascades ? P->cascade_order.size() : P->view_order.size();
+            const u64 n = cascades ? P.cascade_order.size() : P.view_order.size();
             const size_t first = size_t(n * k / kFrameSinks), last = size_t(n * (k + 1) / kFrameSinks);
             if (first == last)
                 continue;
-            CpuSpan span(*P);
-            sink.cutting = P->cutting;
-            t_frame_sink = &sink;
+            CpuSpan span;
+            t_frame_run = k;
             if (cascades)
                 for (size_t q = first; q != last; ++q)
-                    P->cascade(P->cascade_order[q].first, P->cascade_order[q].second, cascade_size(P->cascade_order[q].first) / smap);
+                    P.cascade(P.cascade_order[q].first, P.cascade_order[q].second);
             else
                 for (size_t q = first; q != last; ++q)
-                    P->view(P->view_order[q].second, P->view_order[q].first);
-            t_frame_sink = nullptr;
+                    P.view(P.view_order[q].second, P.view_order[q].first);
+            t_frame_run = ~0u;
         }
-    };
-    xr_parallel_for(TaskRange<u32>(0, kPops * kFrameSinks, 1), run);
+    });
 
     // The slots in the walk's order, as one thread would have given them.
-    static xr_vector<std::pair<Population*, u32>> fresh;
+    static xr_vector<u32> fresh;
     fresh.clear();
-    for (u32 pi = 0; pi < kPops; ++pi)
-    {
-        Population* P = pop(pi);
-        if (!pop_on(P))
-            continue;
-        for_walk(*P, cascades, [&](u32 i) {
-            if (P->frame_want[i] && P->frame_slot[i] == ~0u)
-            {
-                P->frame_slot[i] = frame_record_alloc(*P, i);
-                fresh.emplace_back(P, i);
-            }
-        });
-    }
-    xr_parallel_for(TaskRange<size_t>(0, fresh.size()), [](const TaskRange<size_t>& range) {
+    const auto take = [&P](u32 i) {
+        if (P.frame_want[i] && P.frame_slot[i] == ~0u)
+        {
+            P.frame_slot[i] = frame_record_alloc(i);
+            fresh.push_back(i);
+        }
+    };
+    if (cascades)
+        for (const auto& [c, i] : P.cascade_order)
+            take(i);
+    else
+        for (const auto& [d, i] : P.view_order)
+            take(i);
+    xr_parallel_for(TaskRange<size_t>(0, fresh.size()), [&P](const TaskRange<size_t>& range) {
         for (size_t q = range.begin(); q != range.end(); ++q)
-            frame_record_fill(*fresh[q].first, fresh[q].second, fresh[q].first->frame_slot[fresh[q].second]);
+            frame_record_fill(P, fresh[q], P.frame_slot[fresh[q]]);
     });
-
-    // The runs' chunks from instances to their records, then into the population in the walk's order.
-    xr_parallel_for(TaskRange<u32>(0, kPops * kFrameSinks, 1), [](const TaskRange<u32>& range) {
-        for (u32 job = range.begin(); job != range.end(); ++job)
-        {
-            const Population* P = pop(job / kFrameSinks);
-            if (!pop_on(P))
-                continue;
-            FrameSink& sink = g_frame_sinks[job / kFrameSinks][job % kFrameSinks];
-            for (auto& pass : sink.chunks)
-                for (xr_vector<ChunkRec>& list : pass)
-                    for (ChunkRec& chunk : list)
-                        chunk.inst = P->frame_slot[chunk.inst];
-            for (FrameSink::Cut& c : sink.cuts)
-                c.rec = P->frame_slot[c.rec];
-        }
-    });
-    for (u32 pi = 0; pi < kPops; ++pi)
-    {
-        Population* P = pop(pi);
-        if (!pop_on(P))
-            continue;
-        CpuSpan span(*P);
-        for (u32 k = 0; k < kFrameSinks; ++k)
-        {
-            FrameSink& sink = g_frame_sinks[pi][k];
-            for (u32 p = 0; p < kPasses; ++p)
-                for (u32 d = 0; d < drCount; ++d)
-                    P->pass_chunks[p][d].insert(P->pass_chunks[p][d].end(), sink.chunks[p][d].begin(), sink.chunks[p][d].end());
-            for (u32 d = 0; d < drCount; ++d)
-                P->elements[d] += sink.elements[d];
-            for (u32 s = 0; s < 4; ++s)
-                P->seen[s] += sink.seen[s];
-            for (const FrameSink::Cut& c : sink.cuts)
-                cut(*P, c.cls, c.d, c.rec, c.first, c.n, c.keep, c.lo, c.hi, c.flags, c.p0);
-            P->merge_sink(k);
-        }
-    }
+    CpuSpan span;
+    for (u32 k = 0; k < kFrameSinks; ++k)
+        P.merge_run(k);
 }
 
 void build_frame()
 {
     const Latch& L = g.latch;
+    Population& P = plants();
     g.records = 0;
     g.inst_records.clear();
-    g.rec_axes.clear();
-    g.rec_axis.clear();
-    g.rec_pop.clear();
-    g.cut_chunk_total = g.cut_words = g.cut_demand = 0;
-    g.chunks.clear();
-    g.bend_blocks.clear();
-    g.bend_n = g.bend_view_n = 0;
+    g.rec_inst.clear();
     CFrustum view;
     view.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
-    std::memset(g.cut_room, 0, sizeof(g.cut_room));
     {
         CFrustum all;
         all.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_ALL);
@@ -1579,38 +1130,26 @@ void build_frame()
             g.cut_planes[k] = k < all.p_count ? Fvector4{all.planes[k].n.x, all.planes[k].n.y, all.planes[k].n.z, all.planes[k].d}
                                               : Fvector4{0.f, 0.f, 0.f, -1e9f};
     }
-    const float smap = float(std::max(u32(RImplementation.o.smapsize), 256u));
     const bool mt = ps_r__veg_mt && TaskScheduler->GetWorkersCount() > 1;
-    const auto pick = [&](u32 pi)
     {
-        Population* P = pop(pi);
-        if (!pop_on(P))
-            return;
-        CpuSpan span(*P);
-        P->frame_slot.assign(P->instances.size(), ~0u);
-        P->frame_want.assign(P->instances.size(), 0);
-        for (auto& pass : P->pass_chunks)
-            for (xr_vector<ChunkRec>& list : pass)
-                list.clear();
-        std::fill(std::begin(P->seen), std::end(P->seen), 0u);
-        std::fill(std::begin(P->elements), std::end(P->elements), 0u);
-        P->cut_chunks.clear();
-        P->cut_routes.clear();
-        P->cutting = P->index == kPopShrubs && cut_on() && ps_r__shrubs_cut;
-        for (auto& pass : P->draw_count)
-            std::fill(std::begin(pass), std::end(pass), 0u);
+        CpuSpan span;
+        P.frame_slot.assign(P.instances.size(), ~0u);
+        P.frame_want.assign(P.instances.size(), 0);
         // (No sun this frame - night, the static sun: no instance goes into a cascade.)
-        P->cascades = RImplementation.sun_cascades_this_frame() ? std::min(P->frame_cascades(), kCascades) : 0;
-        P->frame_begin();
-        float reach[kCascades]{};
-        for (u32 c = 0; c < P->cascades; ++c)
-            reach[c] = cascade_reach(*P, c);
-        const float reach_max = std::max({P->reach(), reach[0], reach[1], reach[2]});
+        P.cascades = RImplementation.sun_cascades_this_frame() ? std::min(P.frame_cascades(), kCascades) : 0;
+        P.frame_begin();
         // A cascade takes an instance whose shadow can reach its box: the instance's ground footprint swept away from
         // the sun by its shadow's length passes within the box's reach round the camera (a sphere grown by the shadow
         // in every direction took every tree within a hundred and seventy metres into a twenty-metre map).
         const float elev = std::max(L.sun.y, 0.17f);
-        const float shadow = std::min(P->max_height * std::sqrt(1.f - elev * elev) / elev, P->index == kPopShrubs ? 60.f : 250.f);
+        const float shadow[2] = {shadow_reach(P, false), shadow_reach(P, true)};
+        float reach[2][kCascades]{}, reach_max = P.reach();
+        for (u32 b = 0; b < 2; ++b)
+            for (u32 c = 0; c < P.cascades; ++c)
+            {
+                reach[b][c] = 0.75f * cascade_size(c) + shadow[b];
+                reach_max = std::max(reach_max, reach[b][c]);
+            }
         float away_x = -L.sun.x, away_z = -L.sun.z;
         const float away_len = std::sqrt(away_x * away_x + away_z * away_z);
         away_x = away_len > 1e-4f ? away_x / away_len : 0.f;
@@ -1619,8 +1158,8 @@ void build_frame()
         // shadow's length - half as much again for ground that falls away, two metres round it for the filter's reach -
         // lies on the inner side of every plane of the view somewhere. A caster the view's planes turn away shades no
         // pixel and no froxel of the frame (the grass holds its casting tiles the same way: da_grass_blades.cpp).
-        const float sweep = 1.5f * shadow / std::max(std::sqrt(1.f - elev * elev), 0.05f) + 5.f;
         const auto casts_into_view = [&](const Instance& I) {
+            const float sweep = 1.5f * shadow[I.bush] / std::max(std::sqrt(1.f - elev * elev), 0.05f) + 5.f;
             Fvector end;
             end.mad(I.bound.P, L.sun, -sweep);
             const float r = I.bound.R + 2.f;
@@ -1631,33 +1170,36 @@ void build_frame()
         };
         // A kept cascade (r__sun_cache_ms) is read by later views: only the cascade drawn every frame is culled by this one.
         const bool kept_maps = ps_r__sun_cache_ms > 0 && RImplementation.o.support_rt_arrays;
-        // The view's instances go near to far (their chunks in that order within each draw): the near crowns' leaves
+        // The view's instances go near to far (their items in that order within each draw): the near crowns' leaves
         // fill the depth buffer first and the alpha-tested leaves behind them fail the early depth test instead of
         // being shaded. They take their instance records before the ones only the cascades see (at the record cap a
         // shadow far out gives way to a plant in view).
-        P->view_order.clear();
-        P->cascade_order.clear();
+        P.view_order.clear();
+        P.cascade_order.clear();
         Fbox around;
         around.set(L.cam, L.cam);
         around.grow(reach_max);
-        for_cells(*P, around, [&](const Cell& cell) {
+        const bool bushes = ps_r__shrubs != 0;
+        for_cells(P, around, [&](const Cell& cell) {
             if (box_distance(cell.box, L.cam) > reach_max)
                 return;
             u32 test_mask = FRUSTUM_P_LRTB | FRUSTUM_P_FAR;
             const bool cell_view = view.testAABB(&cell.box.vMin.x, test_mask) != fcvNone;
             for (u32 k = cell.first; k < cell.first + cell.count; ++k)
             {
-                const u32 i = P->cell_items[k];
-                const Instance& I = P->instances[i];
+                const u32 i = P.cell_items[k];
+                const Instance& I = P.instances[i];
+                if (I.bush && !bushes)
+                    continue;
                 const float d = std::max(I.bound.P.distance_to(L.cam) - 0.5f * I.bound.R, 0.f);
                 if (cell_view && view.testSphere_dirty(I.bound.P, I.bound.R) && RImplementation.HOM.visible(I.box))
-                    P->view_order.push_back({d, i});
+                    P.view_order.push_back({d, i});
                 const float ax = L.cam.x - I.bound.P.x, az = L.cam.z - I.bound.P.z;
-                const float u = std::clamp(ax * away_x + az * away_z, 0.f, shadow);
+                const float u = std::clamp(ax * away_x + az * away_z, 0.f, shadow[I.bush]);
                 const float gap = std::sqrt((ax - away_x * u) * (ax - away_x * u) + (az - away_z * u) * (az - away_z * u));
                 bool cast = false, cast_known = false;
-                for (u32 c = 0; c < P->cascades; ++c)
-                    if (d < reach[c] && gap < 0.75f * cascade_size(c) + I.bound.R)
+                for (u32 c = 0; c < P.cascades; ++c)
+                    if (d < reach[I.bush][c] && gap < 0.75f * cascade_size(c) + I.bound.R)
                     {
                         if (!cast_known)
                         {
@@ -1665,137 +1207,61 @@ void build_frame()
                             cast_known = true;
                         }
                         if (cast || (kept_maps && c > 0))
-                            P->cascade_order.push_back({c, i});
+                            P.cascade_order.push_back({c, i});
                     }
             }
         });
-        std::sort(P->view_order.begin(), P->view_order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::sort(P.view_order.begin(), P.view_order.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         // A cascade's plants from the sun's side on: the map's depth test turns the texels of the ones behind away before
         // their shader runs. A map is the same in any order.
-        std::stable_sort(P->cascade_order.begin(), P->cascade_order.end(), [P, &L](const auto& a, const auto& b) {
+        std::stable_sort(P.cascade_order.begin(), P.cascade_order.end(), [&P, &L](const auto& a, const auto& b) {
             if (a.first != b.first)
                 return a.first < b.first;
-            return P->instances[a.second].bound.P.dotproduct(L.sun) > P->instances[b.second].bound.P.dotproduct(L.sun);
+            return P.instances[a.second].bound.P.dotproduct(L.sun) > P.instances[b.second].bound.P.dotproduct(L.sun);
         });
-    };
-    if (mt)
-        xr_parallel_for(TaskRange<u32>(0, kPops, 1), [&](const TaskRange<u32>& range) {
-            for (u32 pi = range.begin(); pi != range.end(); ++pi)
-                pick(pi);
-        });
+    }
+    if (mt && walk_fits(P, false))
+        walk_parallel(P, false);
     else
-        for (u32 pi = 0; pi < kPops; ++pi)
-            pick(pi);
-
-    if (mt && walk_fits(false))
-        walk_parallel(false, smap);
+    {
+        CpuSpan span;
+        for (const auto& [d, i] : P.view_order)
+            if (!P.needs_record(i, d) || record_room(P, i))
+                P.view(i, d);
+    }
+    if (mt && walk_fits(P, true))
+        walk_parallel(P, true);
     else
-        for (u32 pi = 0; pi < kPops; ++pi)
-            if (Population* P = pop(pi); pop_on(P))
-            {
-                CpuSpan span(*P);
-                for (const auto& [d, i] : P->view_order)
-                    if (!P->needs_record(i, d) || record_room(*P, i))
-                        P->view(i, d);
-            }
-    // Only the shrubs' view goes through the cut: their casters of a local light draw pass 0 as chosen here (routed into
-    // the cut's list, a bush cast no shadow under a flashlight).
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); pop_on(P) && P->index == kPopShrubs)
-            P->cutting = false;
-
-    if (mt && walk_fits(true))
-        walk_parallel(true, smap);
-    else
-        for (u32 pi = 0; pi < kPops; ++pi)
-            if (Population* P = pop(pi); pop_on(P))
-            {
-                CpuSpan span(*P);
-                for (const auto& [c, i] : P->cascade_order)
-                    if (record_room(*P, i))
-                        P->cascade(c, i, cascade_size(c) / smap);
-            }
+    {
+        CpuSpan span;
+        for (const auto& [c, i] : P.cascade_order)
+            if (record_room(P, i))
+                P.cascade(c, i);
+    }
+    CpuSpan span;
     // The rain's occlusion map: the crowns within its reach, from above, in a frame that draws it (rain falls, and the
     // camera moved or the map aged).
     if (RImplementation.rain_map_this_frame())
     {
         const float rain_r = rain_reach();
+        const bool bushes = ps_r__shrubs != 0;
         Fbox around;
         around.set(L.cam, L.cam);
         around.grow(rain_r);
-        for (u32 pi = 0; pi < kPops; ++pi)
-        {
-            Population* P = pop(pi);
-            if (!pop_on(P))
-                continue;
-            for_cells(*P, around, [&](const Cell& cell) {
-                if (box_distance(cell.box, L.cam) > rain_r)
-                    return;
-                for (u32 k = cell.first; k < cell.first + cell.count; ++k)
-                {
-                    const u32 i = P->cell_items[k];
-                    const Instance& I = P->instances[i];
-                    if (I.bound.P.distance_to_xz(L.cam) > rain_r + I.bound.R || !record_room(*P, i))
-                        continue;
-                    P->rain(i);
-                }
-            });
-        }
+        for_cells(P, around, [&](const Cell& cell) {
+            if (box_distance(cell.box, L.cam) > rain_r)
+                return;
+            for (u32 k = cell.first; k < cell.first + cell.count; ++k)
+            {
+                const u32 i = P.cell_items[k];
+                if (P.instances[i].bush && !bushes)
+                    continue;
+                if (P.instances[i].bound.P.distance_to_xz(L.cam) <= rain_r + P.instances[i].bound.R && record_room(P, i))
+                    P.rain(i);
+            }
+        });
     }
-    // Every draw's chunks one after another within the chunk buffer: the view's of every population first (the motion
-    // vectors bend them a frame back too), then each population's shadow passes in one run (one bend dispatch).
-    const auto bend_block = [](u32 pi, u32 start, u32 end) {
-        if (end <= start)
-            return;
-        if (!g.bend_blocks.empty() && g.bend_blocks.back().pop == pi && g.bend_blocks.back().first + g.bend_blocks.back().count == start)
-            g.bend_blocks.back().count += end - start;
-        else
-            g.bend_blocks.push_back({pi, start, end - start});
-    };
-    const auto append = [&bend_block](Population& P, u32 p) {
-        const u32 start = u32(g.chunks.size());
-        for (const Draw d : kAppendOrder)
-        {
-            const u32 room = kMaxChunks - std::min(u32(g.chunks.size()), kMaxChunks);
-            const u32 n = std::min(u32(P.pass_chunks[p][d].size()), room);
-            P.draw_first[p][d] = u32(g.chunks.size());
-            P.draw_count[p][d] = n;
-            g.chunks.insert(g.chunks.end(), P.pass_chunks[p][d].begin(), P.pass_chunks[p][d].begin() + n);
-        }
-        bend_block(P.index, start, u32(g.chunks.size()));
-    };
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); pop_on(P))
-        {
-            CpuSpan span(*P);
-            append(*P, 0);
-        }
-    // The GPU cut: its candidate chunks (the shrubs' view) after the view's draws (they draw in the view: their bends a
-    // frame back too).
-    g.cut_first = u32(g.chunks.size());
-    g.cut_count = 0;
-    if (Population* P = pop(kPopShrubs); pop_on(P))
-    {
-        CpuSpan span(*P);
-        const u32 start = g.cut_first;
-        const u32 n = std::min(u32(P->cut_chunks.size()), kMaxChunks - std::min(start, kMaxChunks));
-        g.chunks.insert(g.chunks.end(), P->cut_chunks.begin(), P->cut_chunks.begin() + n);
-        g.cut_count = n;
-        bend_block(P->index, start, start + n);
-    }
-    g.bend_view_end = u32(g.chunks.size());
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); pop_on(P))
-        {
-            CpuSpan span(*P);
-            for (u32 p = 1; p < kPasses; ++p)
-                append(*P, p);
-        }
-    // (Every pass's chunks counted, then the slots: the view's first, its records a frame back by the same numbers.)
-    choose_axis_bends();
-    number_bends(0, g.bend_view_end);
-    g.bend_view_n = g.bend_n;
-    number_bends(g.bend_view_end);
+    choose_bends();
 }
 
 void latch_frame()
@@ -1841,138 +1307,19 @@ void latch_frame()
     const float day = da_season_day();
     if (day != g.tab_day)
     {
-        for (u32 pi = 0; pi < kPops; ++pi)
-            if (Population* P = pop(pi); P && P->loaded)
-                P->fill_tables(day, g.tables);
+        if (plants().loaded)
+            plants().fill_tables(day, g.tables);
         g.tab_day = day;
         g.tab_upload = true;
     }
 }
 
-// The bend buffer's regions for the shaders that read it (da_shrub_common.h shrub_bend): the slots this frame and a
-// frame back, the axis records past them (none where the buffer has no room for them: those plants walk their chains).
-void set_bend_caps(CBackend& cmd)
+// The bushes' bends for a shader that reads them (r3\da_tree_mesh_bend.h da_plant_bend).
+void set_bend(CBackend& cmd)
 {
-    cmd.set_c("da_shrub_bend_cap", float(g.bend_chunks * kChunk), float(g.bend_view_chunks * kChunk), 0.f, 0.f);
-    const bool room = g.axis_n <= g.axis_cap && g.axis_view_n <= g.axis_view_cap;
-    cmd.set_c("da_shrub_bend_axis", float((g.bend_chunks + g.bend_view_chunks) * kChunk), room ? float(g.axis_n) : 0.f,
-        room ? float(g.axis_view_n) : 0.f, 0.f);
+    cmd.set_c("da_plant_bend", float(g.bend_cap), float(std::min(g.bend_prev_n, g.bend_prev_cap)), 0.f, 0.f);
 }
 
-// The shaders' constants and resources, then `count` chunks from `first` of draw d of population P. pass: 0 the view,
-// else a shadow map's (sun: the side its quads turn to, texel: its texel in metres, the wood's floor).
-bool ready(const ref_shader& s);
-
-// The mesh arguments of a cut list's draw (r3\da_tree_cut_args.cs): past the indexed draws' own. Then the spill
-// arguments: an indexed draw's again, of the lists whose groups are past one mesh record's bound and empty otherwise.
-constexpr u32 kCutMeshArgs = drCount * 20;
-constexpr u32 kCutSpillArgs = kCutMeshArgs + drCount * 12;
-
-// (cut: the draw's list of the cut. wood: the wood's elements the draw takes - r3\da_shrub_common.h da_shrub_class. mesh:
-// `shader` is the draw's mesh shader; false when the layer refused its pipeline. spill: a cut list's vertex draw by the
-// spill arguments.)
-bool draw_range_class(CBackend& cmd, const Population& P, const ref_shader& shader, u32 first, u32 count, u32 pass, u32 d,
-    const Fvector& sun, float texel, bool cut, u32 wood, bool mesh = false, bool spill = false)
-{
-    if (!count || !shader)
-        return true;
-    if (P.skip_draw(d, pass))
-        return true;
-    const Latch& L = g.latch;
-    const VertexClassInfo& vc = g.vclass[kDrawClass[d]];
-    cmd.set_Element(shader->E[0]);
-    cmd.set_Geometry(g.geom);
-    cmd.set_c("da_shrub_draw", float(vc.verts / kChunk), float(kDrawKind[d]), float(d), float(pass));
-    cmd.set_c("da_shrub_chunk0", float(first), float(ps_r__dbg_wood), cut ? 1.f : 0.f,
-        (ps_r__dbg_trees & 65536) ? 2.f : 0.f);
-    cmd.set_c("da_shrub_class", float(wood), 0.f, 0.f, 0.f);
-    cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
-    cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, float(da_dither_frame()));
-    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, texel);
-    cmd.set_c("da_shrub_sun", sun.x, sun.y, sun.z, L.snow);
-    // (the world's up in this view: the pixel shaders turn their view-space normals to the world by it)
-    Fvector up;
-    cmd.xforms.m_v.transform_dir(up, Fvector{0.f, 1.f, 0.f});
-    cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
-    cmd.SRVSManager.SetVSResource(0, P.elems_b.srv);
-    cmd.SRVSManager.SetVSResource(1, P.axes_b.srv);
-    cmd.SRVSManager.SetVSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetVSResource(3, g.chunks_b.srv);
-    cmd.SRVSManager.SetVSResource(4, g.tables_b.srv);
-    cmd.SRVSManager.SetVSResource(5, g.bend_b.srv);
-    cmd.SRVSManager.SetVSResource(6, P.aux_b.srv ? P.aux_b.srv : g.dummy_b.srv);
-    set_bend_caps(cmd);
-    cmd.SRVSManager.SetPSResource(4, g.tables_b.srv);
-    bool drawn = true;
-    if (mesh)
-    {
-        // A chunk's leaves in the draw's groups.
-        const u32 groups = vc.indices / (3 * mesh_group(d));
-        if (cut)
-            drawn = cmd.RenderMeshIndirect(g.cut_args_b.buf, kCutMeshArgs + d * 12);
-        else
-        {
-            const u32 step = kMeshGroupsMax / groups;
-            for (u32 at = 0; at < count && drawn; at += step)
-            {
-                cmd.set_c("da_shrub_chunk0", float(first + at), float(ps_r__dbg_wood), 0.f,
-                    (ps_r__dbg_trees & 65536) ? 2.f : 0.f);
-                drawn = cmd.RenderMesh(std::min(step, count - at) * groups, 1, 1);
-            }
-        }
-    }
-    else if (cut)
-        cmd.RenderIndirect(g.cut_args_b.buf, (spill ? kCutSpillArgs : 0u) + d * 20, 1);
-    else
-        cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, count);
-    for (u32 slot = 0; slot < 7; ++slot)
-        cmd.SRVSManager.SetVSResource(slot, nullptr);
-    cmd.SRVSManager.SetPSResource(4, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    return drawn;
-}
-
-// The thick wood twice in the view: a pixel shader that can discard has its depth test after it, and the bark's is the
-// dearest in the frame - every triangle of a trunk behind a wall, of a branch behind the crown's leaves paid for all of
-// it. So the segments nothing widened to the pixel floor go under the same shader without the widened twig's cut
-// (r3\da_shrub_wood_solid.ps), its depth test before it, and the rest under the one with it; the vertex shader tells
-// the two apart by the segment (da_shrub_class) and drops the other draw's early. (The thin wood stays one draw: the
-// vertices its second draw only threw away cost more than its early tests gave.)
-//
-// The view's triangle leaves as mesh groups: the vertex draw works a leaf out once a corner - the
-// frame's two million leaf vertices were over a millisecond of its vertex shader -, a mesh group's thread once a leaf.
-void draw_range(CBackend& cmd, const Population& P, const ref_shader& shader, u32 first, u32 count, u32 pass, u32 d, const Fvector& sun,
-    float texel, bool cut = false)
-{
-    const bool view = !pass && shader._get() == g.s_draw[d]._get();
-    // A cut list's mesh draw is one indirect record of kMeshGroupsMax groups at the most. A list with room for more is
-    // drawn twice: the arguments' shader (r3\da_tree_cut_args.cs) gives the frame's list to the mesh record while its
-    // groups fit and to the vertex draw of the spill arguments past them, and leaves the other record empty.
-    bool spill = false;
-    if (view && !g.mesh_refused && ready(g.s_mesh[d]))
-    {
-        if (draw_range_class(cmd, P, g.s_mesh[d], first, count, pass, d, sun, texel, cut, 0u, true))
-        {
-            spill = cut && mesh_group(d) && g.cut_reg[d][1] / kChunk * (g.vclass[kDrawClass[d]].indices / (3 * mesh_group(d))) > kMeshGroupsMax;
-            if (!spill)
-                return;
-        }
-        else
-        {
-            g.mesh_refused = true;
-            Msg("! [veg] the leaves' mesh draw was refused: their vertex draws stand");
-        }
-    }
-    if (view && ready(g.s_solid[d]))
-    {
-        draw_range_class(cmd, P, g.s_solid[d], first, count, pass, d, sun, texel, cut, 1u, false, spill);
-        draw_range_class(cmd, P, shader, first, count, pass, d, sun, texel, cut, 2u, false, spill);
-        return;
-    }
-    draw_range_class(cmd, P, shader, first, count, pass, d, sun, texel, cut, 0u, false, spill);
-}
-
-// The frame's chunks of draw d of population P in pass `pass` (the view, a sun cascade, the rain map).
 // A frame pass's light side and texel (metres): the view's none, a cascade's, the rain map's from above.
 void pass_light(u32 pass, Fvector& sun, float& texel)
 {
@@ -1988,31 +1335,15 @@ void pass_light(u32 pass, Fvector& sun, float& texel)
         texel = cascade_size(pass - 1) / smap;
 }
 
-void draw(CBackend& cmd, const Population& P, const ref_shader& shader, u32 pass, u32 d)
-{
-    Fvector sun;
-    float texel;
-    pass_light(pass, sun, texel);
-    draw_range(cmd, P, shader, P.draw_first[pass][d], P.draw_count[pass][d], pass, d, sun, texel);
-    // The GPU cut's list of the draw (the shrubs' view: their every view draw goes through the cut while it runs;
-    // r3\da_tree_cut.cs).
-    if (!pass && P.index == kPopShrubs && g.cut_count && g.cut_reg[d][1])
-        draw_range(cmd, P, shader, g.cut_reg[d][0], 1, pass, d, sun, texel, true);
-}
-
 // ======================================================================================================
 // Setup
 // ======================================================================================================
 // Every shader and texture array ships with the content: an install with older shaders has none of them, compiling
 // a missing file is fatal, and a missing array would bind the engine's 2D stand-in (every leaf cut away).
-constexpr pcstr kShaderFiles[] = {"da_shrub_wood.vs", "da_shrub_wood.ps", "da_shrub_leaf.vs", "da_shrub_leaf.ps",
-    "da_shrub_bloom.vs", "da_shrub_bloom.ps", "da_shrub_cluster.vs", "da_shrub_cluster.ps",
-    "da_shrub_wood_shadow.vs", "da_shrub_leaf_shadow.vs", "da_shrub_leaf_shadow.ps", "da_shrub_cluster_shadow.vs",
-    "da_shrub_cluster_shadow.ps", "da_shrub_bend.cs", "da_shrub_axis_bend.cs", "da_shrub_bend_rec.h", "da_tree_cut.cs",
-    "da_tree_cut_args.cs"};
-// The trees' own: their billboards' shader and their models' far bark (the models' vertex shaders: create_mesh_shaders;
-// the billboards the stock lod shaders).
-constexpr pcstr kTreeShaderFiles[] = {"da_tree_lod.ps", "da_shrub_wood_far.ps"};
+constexpr pcstr kShaderFiles[] = {"da_shrub_wood.ps", "da_shrub_wood_solid.ps", "da_shrub_wood_far.ps", "da_shrub_leaf.ps",
+    "da_shrub_leaf_shadow.ps", "da_shrub_bloom.ps", "da_tree_mesh_wood.vs", "da_tree_mesh_wood_far.vs", "da_tree_mesh_wood_shadow.vs",
+    "da_tree_mesh_leaf.vs", "da_tree_mesh_leaf_shadow.vs", "da_tree_mesh_leaf_far.vs", "da_tree_mesh_leaf_far_shadow.vs",
+    "da_tree_mesh_bloom.vs", "da_tree_mesh_cut.cs", "da_tree_mesh_bend.cs", "da_tree_lod.ps"};
 
 // the texture arrays, by name: either container (texture_file)
 constexpr pcstr kTextureFiles[] = {"da\\shrub_leaf_d", "da\\shrub_leaf_n", "da\\shrub_bark_d", "da\\shrub_bark_n"};
@@ -2031,191 +1362,27 @@ bool shaders_present()
     return true;
 }
 
-bool tree_shaders_present()
-{
-    for (pcstr file : kTreeShaderFiles)
-        if (!da_async_shader_exists(file))
-            return false;
-    return true;
-}
-
 bool ready(const ref_shader& s)
 {
     return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->vs && s->E[0]->passes[0]->vs->sh;
 }
-
-bool create_shaders()
-{
-    // The G-buffer: the wood, the leaves (hulls and quads, every one cut out by its texture), blooms, clusters and blobs
-    // (one shader, the draw's kind tells them apart).
-    static CBlender_da_shrub b_wood("da_shrub_wood", "da_shrub_wood", false), b_leaf("da_shrub_leaf", "da_shrub_leaf", false),
-        b_bloom("da_shrub_bloom", "da_shrub_bloom", false), b_cluster("da_shrub_cluster", "da_shrub_cluster", false);
-    static CBlender_da_shrub s_wood("da_shrub_wood_shadow", "null", true), s_leaf("da_shrub_leaf_shadow", "da_shrub_leaf_shadow", true),
-        s_cluster("da_shrub_cluster_shadow", "da_shrub_cluster_shadow", true);
-    g.s_draw[drWood].create(&b_wood, "r2" DELIMITER "da_shrub_wood");
-    g.s_draw[drWood8] = g.s_draw[drWood];
-    // The view's whole wood under early depth tests (draw_range): the tubes of eight sides - a shrub's stems -, the thin
-    // wood one draw.
-    if (da_async_shader_exists("da_shrub_wood_solid.ps"))
-    {
-        static CBlender_da_shrub b_wood_solid("da_shrub_wood", "da_shrub_wood_solid", false);
-        g.s_solid[drWood8].create(&b_wood_solid, "r2" DELIMITER "da_shrub_wood_solid");
-    }
-    g.s_draw[drLeaf8].create(&b_leaf, "r2" DELIMITER "da_shrub_leaf");
-    // The view's triangle leaves as mesh groups (draw_range).
-    g.mesh_refused = false;
-    if (HW.native.meshShaderTier && da_async_shader_exists("da_shrub_leaf.ms"))
-    {
-        static CBlender_da_shrub b_leaf_mesh("da_shrub_leaf#ms", "da_shrub_leaf", false);
-        g.s_mesh[drLeafCut].create(&b_leaf_mesh, "r2" DELIMITER "da_shrub_leaf_mesh");
-        g.s_mesh[drSpray4] = g.s_mesh[drLeafCut];
-    }
-    g.s_draw[drLeaf4] = g.s_draw[drLeaf8];
-    g.s_draw[drSpray] = g.s_draw[drLeaf8];
-    g.s_draw[drLeafCut] = g.s_draw[drLeaf8];
-    g.s_draw[drSprayCut] = g.s_draw[drLeafCut];
-    g.s_draw[drSpray4] = g.s_draw[drLeaf8];
-    g.s_draw[drNeedle2] = g.s_draw[drLeaf8];
-    g.s_draw[drBloom].create(&b_bloom, "r2" DELIMITER "da_shrub_bloom");
-    g.s_draw[drCluster].create(&b_cluster, "r2" DELIMITER "da_shrub_cluster");
-    g.s_draw[drBlob] = g.s_draw[drCluster];
-    g.s_shadow[drWood].create(&s_wood, "r2" DELIMITER "da_shrub_wood_shadow");
-    g.s_shadow[drWood8] = g.s_shadow[drWood];
-    g.s_shadow[drLeaf4].create(&s_leaf, "r2" DELIMITER "da_shrub_leaf_shadow");
-    g.s_shadow[drLeafCut] = g.s_shadow[drLeaf4];
-    g.s_shadow[drCluster].create(&s_cluster, "r2" DELIMITER "da_shrub_cluster_shadow");
-    g.s_shadow[drBlob] = g.s_shadow[drCluster];
-    static CBlender_da_shrub_compute b_bend("da_shrub_bend");
-    g.s_bend.create(&b_bend, "r2" DELIMITER "da_shrub_bend");
-    if (!g.s_bend || !g.s_bend->E[0] || g.s_bend->E[0]->passes.empty() || !g.s_bend->E[0]->passes[0]->cs)
-        return false;
-    // (Optional: without it every plant bends by its chunks' slots.)
-    static CBlender_da_shrub_compute b_axis_bend("da_shrub_axis_bend");
-    g.s_axis_bend.create(&b_axis_bend, "r2" DELIMITER "da_shrub_axis_bend");
-    if (g.s_axis_bend && (!g.s_axis_bend->E[0] || g.s_axis_bend->E[0]->passes.empty() || !g.s_axis_bend->E[0]->passes[0]->cs))
-        g.s_axis_bend.destroy();
-    for (u32 d : {drWood, drLeaf8, drLeafCut, drBloom, drCluster})
-        if (!ready(g.s_draw[d]))
-            return false;
-    for (u32 d : {drWood, drLeaf4, drLeafCut, drCluster})
-        if (!ready(g.s_shadow[d]))
-            return false;
-    // The view's GPU cut and its draws' arguments (optional: without them the CPU's choice stands).
-    static CBlender_da_shrub_compute b_cut("da_tree_cut"), b_cut_args("da_tree_cut_args");
-    g.s_cut.create(&b_cut, "r2" DELIMITER "da_tree_cut");
-    g.s_cut_args.create(&b_cut_args, "r2" DELIMITER "da_tree_cut_args");
-    for (ref_shader* s : {&g.s_cut, &g.s_cut_args})
-        if (*s && (!(*s)->E[0] || (*s)->E[0]->passes.empty() || !(*s)->E[0]->passes[0]->cs))
-            s->destroy();
-    return true;
-}
-
-// The static geometry: per vertex class one chunk of 64 elements as an index list (values element x V + local); the
-// vertex stream is a placeholder (the vertex shaders read SV_VertexID only).
-bool create_geometry()
-{
-    xr_vector<u16> indices;
-    const auto add_class = [&indices](VertexClass c, u32 verts, std::initializer_list<u16> one) {
-        g.vclass[c] = {verts * kChunk, u32(one.size()) * kChunk, u32(indices.size())};
-        for (u32 e = 0; e < kChunk; ++e)
-            for (const u16 i : one)
-                indices.push_back(u16(e * verts + i));
-    };
-    // A tube segment of n sides: ring a (0..n) and ring b (n+1..2n+1), the last vertex of each a copy of its first with
-    // the bark's u at a whole wrap.
-    const auto add_tube = [&indices](VertexClass c, u16 n) {
-        const u16 verts = u16(2 * (n + 1));
-        g.vclass[c] = {u32(verts) * kChunk, u32(6 * n) * kChunk, u32(indices.size())};
-        for (u32 e = 0; e < kChunk; ++e)
-            for (u16 k = 0; k < n; ++k)
-            {
-                const u16 a0 = u16(e * verts + k), a1 = u16(a0 + 1), b0 = u16(a0 + n + 1), b1 = u16(b0 + 1);
-                for (const u16 i : {a0, b0, a1, a1, b0, b1})
-                    indices.push_back(i);
-            }
-    };
-    add_tube(vcTube, 5);
-    add_tube(vcTube8, 8);
-    // A leaf's hull: four rows of a pair (0, 1), (2, 3), (4, 5), (6, 7), base to tip.
-    add_class(vcLeaf8, 8, {0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6, 5, 7, 6});
-    add_class(vcQuad, 4, {0, 1, 2, 2, 1, 3});
-    add_class(vcQuad2, 8, {0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7});
-    // A near spray: kSprayLeaves leaf hulls of eight vertices.
-    {
-        constexpr u16 leaf[] = {0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6, 5, 7, 6};
-        u16 one[kSprayLeaves * std::size(leaf)];
-        for (u32 j = 0; j < kSprayLeaves; ++j)
-            for (u32 k = 0; k < std::size(leaf); ++k)
-                one[j * std::size(leaf) + k] = u16(j * 8 + leaf[k]);
-        g.vclass[vcSpray] = {8 * kSprayLeaves * kChunk, u32(std::size(one)) * kChunk, u32(indices.size())};
-        for (u32 e = 0; e < kChunk; ++e)
-            for (const u16 i : one)
-                indices.push_back(u16(e * 8 * kSprayLeaves + i));
-    }
-    // A far leaf's triangle.
-    add_class(vcTri, 3, {0, 1, 2});
-    // A spray's leaves past d0: a triangle each (r3\da_shrub_leaf_vs.h shrub_leaf_corner).
-    {
-        u16 one[kSprayLeaves * 3];
-        for (u32 k = 0; k < std::size(one); ++k)
-            one[k] = u16(k);
-        g.vclass[vcSpray3] = {3 * kSprayLeaves * kChunk, u32(std::size(one)) * kChunk, u32(indices.size())};
-        for (u32 e = 0; e < kChunk; ++e)
-            for (const u16 i : one)
-                indices.push_back(u16(e * 3 * kSprayLeaves + i));
-    }
-    static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
-    // The placeholder stream covers the largest class's vertices.
-    u32 verts = 0;
-    for (const VertexClassInfo& c : g.vclass)
-        verts = std::max(verts, c.verts);
-    const xr_vector<float> zero(verts, 0.f);
-    g.vb.Create(verts * sizeof(float));
-    CopyMemory(g.vb.Map(), zero.data(), verts * sizeof(float));
-    g.vb.Unmap(true);
-    g.ib.Create(indices.size() * sizeof(u16));
-    CopyMemory(g.ib.Map(), indices.data(), indices.size() * sizeof(u16));
-    g.ib.Unmap(true);
-    g.geom.create(decl, g.vb, g.ib);
-    return bool(g.geom);
-}
+bool ready_cs(const ref_shader& s) { return s && s->E[0] && !s->E[0]->passes.empty() && s->E[0]->passes[0]->cs; }
 
 void release_gpu()
 {
-    for (u32 d = 0; d < drCount; ++d)
-    {
-        g.s_draw[d].destroy();
-        g.s_shadow[d].destroy();
-        g.s_solid[d].destroy();
-        g.s_mesh[d].destroy();
-    }
     g.s_bend.destroy();
-    g.s_axis_bend.destroy();
-    g.s_cut.destroy();
-    g.s_cut_args.destroy();
-    for (GpuBuffer* b : {&g.inst_b, &g.chunks_b, &g.tables_b, &g.bend_b, &g.dummy_b, &g.cut_routes_b, &g.cut_counts_b, &g.cut_args_b,
-             &g.axis_jobs_b})
+    for (GpuBuffer* b : {&g.inst_b, &g.tables_b, &g.bend_b, &g.bend_jobs_b})
         b->release();
-    g.cut_count = 0;
-    g.bend_chunks = g.bend_view_chunks = g.bend_view_end = 0;
-    g.axis_n = g.axis_view_n = g.axis_cap = g.axis_view_cap = 0;
-    g.axis_jobs.clear();
+    g.bend_jobs.clear();
+    g.bend_n = g.bend_prev_n = g.bend_cap = g.bend_prev_cap = 0;
     g.bend_failed = g.bend_ready = false;
-    if (g.geom)
-        g.geom.destroy();
-    if (g.ib.IsValid())
-        g.ib.Release();
-    if (g.vb.IsValid())
-        g.vb.Release();
     g.gpu = false;
 }
 
 void release_all()
 {
     // The stock models come back into their hierarchies before anything of the level goes.
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi))
-            P->release();
+    plants().release();
     release_gpu();
     // Every file-scope value belongs to one level (second-load bugs): the next one starts from scratch.
     const u32 preset = g.preset;
@@ -2224,92 +1391,30 @@ void release_all()
     g.preset = preset;
 }
 
-// The bend buffer holds this frame's chunks (and a quarter more for the local lights' chunks appended later) and the
-// view's a frame back: grown here only, in Calculate, before the cascades' tasks bind it.
-// The cut's lists take the room the last frame asked for and a quarter more, up to kMaxCutWords: what a frame found no
-// room for it drew without the cut, the next one has the room. The chunk records are uploaded after it.
-void cut_reserve()
-{
-    if (!g.cut_cap || g.cut_grow_failed || g.cut_demand <= g.cut_cap || g.cut_cap >= kMaxCutWords)
-        return;
-    const u32 cap = std::min(std::max(g.cut_demand + g.cut_demand / 4, g.cut_cap + g.cut_cap / 2), kMaxCutWords);
-    GpuBuffer grown;
-    if (!make_buffer(grown, kMaxChunks * kChunkRec + cap * 4, nullptr, true, true, 0, "veg chunks and cut lists"))
-    {
-        // The old room stays: the frames keep drawing their excess without the cut.
-        grown.release();
-        g.cut_grow_failed = true;
-        Msg("! [veg] the cut's lists could not grow to %u words", cap);
-        return;
-    }
-    g.chunks_b.release();
-    g.chunks_b = grown;
-    g.cut_cap = cap;
-}
-
+// The bend buffer holds this frame's records (and a quarter more for the bushes a local light adds later) and the
+// nearest bushes' a frame back: grown here only, in Calculate, before the cascades' tasks bind it.
 void bend_reserve()
 {
-    if (g.bend_failed || !g.s_bend)
+    if (g.bend_failed || (g.bend_n <= g.bend_cap && g.bend_prev_n <= g.bend_prev_cap))
         return;
-    const u32 need = std::min(g.bend_n + g.bend_n / 4 + 256u, kBendMaxChunks);
-    const u32 need_view = std::min(g.bend_view_n, kBendMaxViewChunks);
-    if (need <= g.bend_chunks && need_view <= g.bend_view_chunks && g.axis_n <= g.axis_cap && g.axis_view_n <= g.axis_view_cap)
-        return;
-    const u32 cap = std::max(g.bend_chunks, std::min(std::max(need + need / 4, 2048u), kBendMaxChunks));
-    const u32 cap_view = std::max(g.bend_view_chunks, std::min(std::max(need_view + need_view / 4, 1024u), kBendMaxViewChunks));
-    // (The axis records past the slots: this frame's and the view's plants' a frame back.)
-    const u32 axis_cap = std::max(g.axis_cap, g.axis_n ? std::min(std::max(g.axis_n + g.axis_n / 4, 65536u), kAxisBendMax) : 0u);
-    const u32 axis_view_cap =
-        std::max(g.axis_view_cap, g.axis_view_n ? std::min(std::max(g.axis_view_n + g.axis_view_n / 4, 32768u), kAxisBendViewMax) : 0u);
-    if (!make_buffer(g.bend_b, ((cap + cap_view) * kChunk + axis_cap + axis_view_cap) * kBendRec, nullptr, true, true, 0, "veg bends"))
+    const u32 cap = std::max(g.bend_cap, std::min(g.bend_n + g.bend_n / 4, kBendMax) + 16384u);
+    const u32 prev_cap = std::max(g.bend_prev_cap, std::min(g.bend_prev_n + g.bend_prev_n / 4 + 8192u, kBendPrevMax));
+    if (!make_buffer(g.bend_b, (cap + prev_cap) * kBendRec, nullptr, true, true, 0, "veg bends"))
     {
-        Msg("! [veg] the bend buffer (%u + %u chunks, %u + %u axes) could not be created: the vertex shaders bend themselves", cap,
-            cap_view, axis_cap, axis_view_cap);
+        Msg("! [veg] the bend buffer (%u + %u axes) could not be created: the bushes stand at rest", cap, prev_cap);
         g.bend_b.release();
-        g.bend_chunks = g.bend_view_chunks = g.axis_cap = g.axis_view_cap = 0;
+        g.bend_cap = g.bend_prev_cap = 0;
         g.bend_failed = true;
         return;
     }
-    g.bend_chunks = cap;
-    g.bend_view_chunks = cap_view;
-    g.axis_cap = axis_cap;
-    g.axis_view_cap = axis_view_cap;
+    g.bend_cap = cap;
+    g.bend_prev_cap = prev_cap;
 }
 
-// The axis records of population P's plants bent by their axes (r3\da_shrub_axis_bend.cs): jobs [first, first + count).
-void axis_dispatch(CBackend& cmd, const Population& P, u32 first, u32 count)
+// The bends of jobs [first, first + count) (r3\da_tree_mesh_bend.cs).
+void bend_dispatch(CBackend& cmd, u32 first, u32 count)
 {
-    if (!count || !g.s_axis_bend || !g.bend_b.uav || g.axis_n > g.axis_cap || g.axis_view_n > g.axis_view_cap)
-        return;
-    const Latch& L = g.latch;
-    SPass& S = *g.s_axis_bend->E[0]->passes[0];
-    cmd.set_States(S.state);
-    cmd.set_CS(S.cs);
-    cmd.set_Constants(S.constants);
-    const u32 gx = std::min(count, 32768u), gy = (count + gx - 1) / gx;
-    cmd.set_c("da_shrub_axis0", float(first), float(count), float(gx), 0.f);
-    set_bend_caps(cmd);
-    cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, 0.f);
-    cmd.SRVSManager.SetCSResource(1, P.axes_b.srv);
-    cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetCSResource(7, g.axis_jobs_b.srv);
-    gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const UINT initial = ~0u;
-    ctx->CSSetUnorderedAccessViews(0, 1, &g.bend_b.uav, &initial);
-    cmd.Compute(gx, gy, 1);
-    gvk::UnorderedAccessView* none = nullptr;
-    ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    for (u32 slot = 0; slot < 8; ++slot)
-        cmd.SRVSManager.SetCSResource(slot, nullptr);
-    cmd.SRVSManager.Apply(cmd.context_id);
-    cmd.clear_CS_resources();
-}
-
-// The bends of chunks [first, first + count) of the frame, all of population P (r3\da_shrub_bend.cs), and of the
-// view's a frame back (each lane past the buffer's slots leaves its vertices to bend themselves).
-void bend_dispatch(CBackend& cmd, const Population& P, u32 first, u32 count)
-{
-    if (!count || !g.s_bend || !g.bend_b.uav)
+    if (!count || !g.bend_b.uav || !plants().axes_b.srv)
         return;
     const Latch& L = g.latch;
     SPass& S = *g.s_bend->E[0]->passes[0];
@@ -2317,125 +1422,31 @@ void bend_dispatch(CBackend& cmd, const Population& P, u32 first, u32 count)
     cmd.set_CS(S.cs);
     cmd.set_Constants(S.constants);
     const u32 gx = std::min(count, 32768u), gy = (count + gx - 1) / gx;
-    cmd.set_c("da_shrub_bend0", float(first), float(count), float(gx), float(g.bend_view_end));
-    set_bend_caps(cmd);
+    cmd.set_c("da_plant_jobs0", float(first), float(count), float(gx), 0.f);
+    set_bend(cmd);
     cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, 0.f);
-    cmd.SRVSManager.SetCSResource(0, P.elems_b.srv);
-    cmd.SRVSManager.SetCSResource(1, P.axes_b.srv);
+    cmd.SRVSManager.SetCSResource(1, plants().axes_b.srv);
     cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
-    cmd.SRVSManager.SetCSResource(3, g.chunks_b.srv);
+    cmd.SRVSManager.SetCSResource(7, g.bend_jobs_b.srv);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     const UINT initial = ~0u;
     ctx->CSSetUnorderedAccessViews(0, 1, &g.bend_b.uav, &initial);
     cmd.Compute(gx, gy, 1);
     gvk::UnorderedAccessView* none = nullptr;
     ctx->CSSetUnorderedAccessViews(0, 1, &none, &initial);
-    for (u32 slot = 0; slot < 4; ++slot)
+    for (const u32 slot : {1u, 2u, 7u})
         cmd.SRVSManager.SetCSResource(slot, nullptr);
     cmd.SRVSManager.Apply(cmd.context_id);
     cmd.clear_CS_resources();
 }
 
-// The shrubs' GPU cut's lists of the frame: each draw's room the elements of the candidates that take it (whole
-// instances), one after another past the chunk records; the candidates' routes to the GPU.
-void cut_prepare(gvk::Context* ctx)
+// Words [first, the end) of the frame's jobs to the GPU.
+void upload_jobs(gvk::Context* ctx, u32 first)
 {
-    std::memset(g.cut_reg, 0, sizeof(g.cut_reg));
-    if (!g.cut_count)
+    if (g.bend_jobs.size() <= first)
         return;
-    u32 words = 0;
-    for (u32 d = 0; d < drCount; ++d)
-    {
-        const u32 room = (g.cut_room[d] + kChunk - 1) / kChunk * kChunk;
-        const VertexClassInfo& vc = g.vclass[kDrawClass[d]];
-        g.cut_reg[d][0] = words;
-        g.cut_reg[d][1] = room;
-        g.cut_reg[d][2] = vc.indices;
-        g.cut_reg[d][3] = vc.first;
-        words += room;
-    }
-    const gvk::Box box{0, 0, 0, g.cut_count * kCutRoute, 1, 1};
-    ctx->UpdateSubresource(g.cut_routes_b.buf, 0, &box, pop(kPopShrubs)->cut_routes.data(), 0, 0);
-}
-
-// The shrubs' GPU cut of the view (r3\da_tree_cut.cs: after the frame's bends, its elements bent as their vertices are),
-// each element against this frame's depth pyramid (da_hzb.h: the opaque world's and the trees'), and its draws' arguments
-// (da_tree_cut_args.cs).
-void cut_dispatch(CBackend& cmd)
-{
-    const Population* P = pop(kPopShrubs);
-    if (!g.cut_count || !pop_on(P))
-        return;
-    gvk::Context* ctx = HW.get_context(cmd.context_id);
-    const bool hzb = ps_r__trees_occlusion && da_hzb_build_stage(cmd);
-    const Latch& L = g.latch;
-    static constexpr u32 zero[drCount]{};
-    {
-        const gvk::Box box{0, 0, 0, drCount * 4, 1, 1};
-        ctx->UpdateSubresource(g.cut_counts_b.buf, 0, &box, zero, 0, 0);
-    }
-    const auto lists = [&cmd] {
-        for (u32 d = 0; d < drCount; ++d)
-        {
-            const u32(&r)[4] = g.cut_reg[d];
-            cmd.set_ca("da_tree_cut_reg", d, float(r[0]), float(r[1]), float(r[2]), float(r[3]));
-        }
-        cmd.set_c("da_tree_cut1", 0.f, float(kCutMeshArgs), float(kCutSpillArgs), 0.f);
-        for (u32 d = 0; d < drCount; d += 4)
-        {
-            // (The last row's tail past the draws: none.)
-            const auto groups = [](u32 k) { return k < drCount && mesh_group(k) ? float(g.vclass[kDrawClass[k]].indices / (3 * mesh_group(k))) : 0.f; };
-            cmd.set_ca("da_tree_cut_mesh", d / 4, groups(d), groups(d + 1), groups(d + 2), groups(d + 3));
-        }
-    };
-    const u32 count = g.cut_count;
-    const UINT initial[3] = {~0u, ~0u, ~0u};
-    gvk::UnorderedAccessView* none[3]{};
-    {
-        SPass& S = *g.s_cut->E[0]->passes[0];
-        cmd.set_States(S.state);
-        cmd.set_CS(S.cs);
-        cmd.set_Constants(S.constants);
-        const u32 gx = std::min(count, 32768u), gy = (count + gx - 1) / gx;
-        cmd.set_c("da_tree_cut0", float(g.cut_first), float(count), float(gx), 0.f);
-        for (u32 k = 0; k < 6; ++k)
-            cmd.set_ca("da_tree_cut_planes", k, g.cut_planes[k].x, g.cut_planes[k].y, g.cut_planes[k].z, g.cut_planes[k].w);
-        lists();
-        cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
-        cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, 0.f);
-        cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, 0.f);
-        set_bend_caps(cmd);
-        da_hzb_bind(cmd, 8, hzb);
-        cmd.SRVSManager.SetCSResource(0, P->elems_b.srv);
-        cmd.SRVSManager.SetCSResource(1, P->axes_b.srv);
-        cmd.SRVSManager.SetCSResource(2, g.inst_b.srv);
-        cmd.SRVSManager.SetCSResource(4, g.tables_b.srv);
-        cmd.SRVSManager.SetCSResource(5, g.bend_b.srv ? g.bend_b.srv : g.dummy_b.srv);
-        cmd.SRVSManager.SetCSResource(6, P->aux_b.srv ? P->aux_b.srv : g.dummy_b.srv);
-        cmd.SRVSManager.SetCSResource(7, g.cut_routes_b.srv);
-        gvk::UnorderedAccessView* uavs[2] = {g.chunks_b.uav, g.cut_counts_b.uav};
-        ctx->CSSetUnorderedAccessViews(0, 2, uavs, initial);
-        cmd.Compute(gx, gy, 1);
-        ctx->CSSetUnorderedAccessViews(0, 2, none, initial);
-        for (u32 slot = 0; slot < 9; ++slot)
-            cmd.SRVSManager.SetCSResource(slot, nullptr);
-        cmd.SRVSManager.Apply(cmd.context_id);
-        cmd.clear_CS_resources();
-    }
-    {
-        SPass& S = *g.s_cut_args->E[0]->passes[0];
-        cmd.set_States(S.state);
-        cmd.set_CS(S.cs);
-        cmd.set_Constants(S.constants);
-        lists();
-        gvk::UnorderedAccessView* uavs[3] = {g.chunks_b.uav, g.cut_counts_b.uav, g.cut_args_b.uav};
-        ctx->CSSetUnorderedAccessViews(0, 3, uavs, initial);
-        cmd.Compute(drCount, 1, 1);
-        ctx->CSSetUnorderedAccessViews(0, 3, none, initial);
-        cmd.clear_CS_resources();
-    }
-    // The compute passes leave the G-buffer's targets, viewport and stencil to the draws after them.
-    RImplementation.Target->phase_scene_begin_parallel(cmd, cmd.xforms.m_motion_pass);
+    const gvk::Box box{first * 4, 0, 0, u32(g.bend_jobs.size()) * 4, 1, 1};
+    ctx->UpdateSubresource(g.bend_jobs_b.buf, 0, &box, g.bend_jobs.data() + first, 0, 0);
 }
 } // namespace
 
@@ -2448,20 +1459,12 @@ bool da_veg_available()
     return present && !g.failed;
 }
 
-bool da_veg_active()
-{
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (pop_on(pop(pi)))
-            return true;
-    return false;
-}
+bool da_veg_active() { return plants_on(); }
 
 void da_veg_apply_preset(u32 preset)
 {
     g.preset = std::min(preset, 4u);
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi))
-            P->apply_preset(g.preset);
+    plants().apply_preset(g.preset);
 }
 
 void da_veg_level_unload()
@@ -2473,9 +1476,7 @@ void da_veg_level_unload()
 void da_veg_destroy()
 {
     release_all();
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi))
-            P->drop_data();
+    plants().drop_data();
     g.failed = false;
 }
 
@@ -2490,79 +1491,41 @@ void da_veg_level_load()
     });
     if (!g_pGameLevel)
         return;
-    const bool shaders = shaders_present();
-    bool any = false;
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi))
-        {
-            P->apply_preset(g.preset);
-            any |= P->prepare(shaders, pi == kPopTrees ? shaders && tree_shaders_present() : shaders);
-        }
-    if (!any)
+    Population& P = plants();
+    P.apply_preset(g.preset);
+    if (!P.prepare(shaders_present()))
         return;
     const auto fail = [](pcstr why) {
-        Msg("! [veg] the procedural vegetation is off on this level (%s): the stock models stand", why);
+        Msg("! [veg] the vegetation is off on this level (%s): the stock models stand", why);
         release_all();
         g.failed = true;
     };
-    if (!create_shaders())
-        return fail("the shaders failed to compile");
-    if (!create_geometry())
-        return fail("the geometry could not be created");
+    static CBlender_da_shrub_compute b_bend("da_tree_mesh_bend");
+    g.s_bend.create(&b_bend, "r2" DELIMITER "da_tree_mesh_bend");
+    if (!ready_cs(g.s_bend))
+        return fail("the bends' shader failed to compile");
     if (!make_buffer(g.inst_b, kMaxInstances * kInstRec, nullptr, false, true, 0, "veg instances") || !make_buffer(g.tables_b, kTabTotal * 16, nullptr) ||
-        !make_buffer(g.dummy_b, 64, nullptr))
+        !make_buffer(g.bend_jobs_b, kMaxBendJobs * kBendJobRec, nullptr))
         return fail("the frame buffers could not be created");
-    // (The axis bends' jobs: without them every plant bends by its slots.)
-    if (g.s_axis_bend && !make_buffer(g.axis_jobs_b, kMaxAxisJobs * kAxisJobRec, nullptr))
-        g.s_axis_bend.destroy();
-    // The chunk buffer: the frame's chunk records, the shrubs' GPU cut's lists past them (written by the cut: a vertex
-    // shader has no resource slot to spare). Without the cut's room the records alone, the CPU's choice standing.
-    g.cut_cap = 0;
-    g.cut_grow_failed = false;
-    if (!g.s_cut || !make_buffer(g.chunks_b, kMaxChunks * kChunkRec + kCutWordsStart * 4, nullptr, true, true, 0, "veg chunks and cut lists"))
-    {
-        if (!make_buffer(g.chunks_b, kMaxChunks * kChunkRec, nullptr, false, true, 0, "veg chunks"))
-            return fail("the frame buffers could not be created");
-    }
-    else
-    {
-        g.cut_cap = kCutWordsStart;
-        // (An indexed draw's five words a list, then a mesh draw's three, then the spill draw's five.)
-        static constexpr u32 zero_args[drCount * 13]{};
-        if (!make_buffer(g.cut_routes_b, kMaxCutChunks * kCutRoute, nullptr) || !make_buffer(g.cut_counts_b, drCount * 4, nullptr, true) ||
-            !make_buffer(g.cut_args_b, sizeof(zero_args), zero_args, true, false, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS))
-        {
-            Msg("! [shrubs] the GPU cut's buffers could not be created: the CPU's choice stands");
-            for (GpuBuffer* b : {&g.cut_routes_b, &g.cut_counts_b, &g.cut_args_b})
-                b->release();
-        }
-    }
     g.gpu = true;
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); P && P->pending())
-            P->finish_load();
+    P.finish_load();
     g.tab_day = -1000.f;
     g.latch.frame = u32(-1);
 }
 
 void da_veg_apply_switch()
 {
-    bool change = false;
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (const Population* P = pop(pi); P && P->loaded && P->detached != P->wanted())
-            change = true;
-    if (!change)
+    Population& P = plants();
+    if (!P.loaded || P.detached == P.wanted())
         return;
     // The GPU-driven registry and the ray tracing scene hold the hierarchies' trees: they let go of them first and
     // gather them again after the stock models left (or rejoined) their parents.
     da_gpu_trees_level_unload();
     da_rt_level_unload();
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); P && P->loaded && P->detached != P->wanted())
-            P->set_detached(P->wanted(), true);
+    P.set_detached(P.wanted(), true);
     da_gpu_trees_level_load();
     da_rt_level_load();
-    da_history_request_reset("r__shrubs/r__trees");
+    da_history_request_reset("r__trees");
 }
 
 namespace
@@ -2572,12 +1535,9 @@ Task* g_frame_task = nullptr;
 
 void frame_pick()
 {
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); pop_on(P))
-            P->cpu_frames.fetch_add(1, std::memory_order_relaxed);
+    plants().cpu_frames.fetch_add(1, std::memory_order_relaxed);
     {
-        Population* first = pop_on(pop(kPopShrubs)) ? pop(kPopShrubs) : pop(kPopTrees);
-        CpuSpan span(*first);
+        CpuSpan span;
         latch_frame();
     }
     build_frame();
@@ -2604,8 +1564,7 @@ void da_veg_frame_prepare(CBackend& cmd)
     g_wait_frames.fetch_add(1, std::memory_order_relaxed);
     if (!da_veg_active())
         return;
-    Population* first = pop_on(pop(kPopShrubs)) ? pop(kPopShrubs) : pop(kPopTrees);
-    CpuSpan span(*first);
+    CpuSpan span;
     gvk::Context* ctx = HW.get_context(cmd.context_id);
     if (g.tab_upload)
     {
@@ -2617,76 +1576,36 @@ void da_veg_frame_prepare(CBackend& cmd)
         const gvk::Box box{0, 0, 0, u32(g.inst_records.size()), 1, 1};
         ctx->UpdateSubresource(g.inst_b.buf, 0, &box, g.inst_records.data(), 0, 0);
     }
-    cut_reserve();
-    if (!g.chunks.empty())
-    {
-        const gvk::Box box{0, 0, 0, u32(g.chunks.size()) * kChunkRec, 1, 1};
-        ctx->UpdateSubresource(g.chunks_b.buf, 0, &box, g.chunks.data(), 0, 0);
-    }
-    if (!g.axis_jobs.empty() && g.axis_jobs_b.buf)
-    {
-        const gvk::Box box{0, 0, 0, u32(g.axis_jobs.size()) * 4, 1, 1};
-        ctx->UpdateSubresource(g.axis_jobs_b.buf, 0, &box, g.axis_jobs.data(), 0, 0);
-    }
-    cut_prepare(ctx);
+    upload_jobs(ctx, 0);
     bend_reserve();
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); pop_on(P))
-            P->frame_upload(cmd);
+    plants().frame_upload(cmd);
     g.bend_ready = true;
 }
 
 void da_veg_bend(CBackend& cmd)
 {
-    if (!da_veg_active() || g.latch.frame != Device.dwFrame)
+    if (!da_veg_active() || g.latch.frame != Device.dwFrame || !std::exchange(g.bend_ready, false))
         return;
-    if (!g.bend_ready)
-        return;
-    g.bend_ready = false;
-    for (const BendBlock& b : g.bend_blocks)
-        if (const Population* P = pop(b.pop))
-        {
-            CGpuTimerScope gpu(CGpuTimers::ShrubsBend);
-            bend_dispatch(cmd, *P, b.first, b.count);
-        }
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (const Population* P = pop(pi); P && g.axis_jobs_count[pi])
-        {
-            CGpuTimerScope gpu(CGpuTimers::ShrubsBend);
-            axis_dispatch(cmd, *P, g.axis_jobs_first[pi], g.axis_jobs_count[pi]);
-        }
+    CGpuTimerScope gpu(CGpuTimers::ShrubsBend);
+    bend_dispatch(cmd, 0, u32(g.bend_jobs.size() / 4));
 }
 
 void da_veg_render_gbuffer(CBackend& cmd)
 {
     if (!da_veg_active() || g.latch.frame != Device.dwFrame)
         return;
-    // The trees before the shrubs: their trunks and crowns hide the shrubs behind them from their pixel shaders.
-    for (u32 pi = kPops; pi-- > 0;)
+    Population& P = plants();
+    if (P.casts(0))
     {
-        Population* P = pop(pi);
-        if (!pop_on(P))
-            continue;
-        {
-            CGpuTimerScope gpu(pi == kPopShrubs ? CGpuTimers::Shrubs : CGpuTimers::Trees);
-            // The shrubs' cut against the depth drawn so far (the opaque world and the trees): what a wall, a hill or a
-            // crown hides runs no vertex.
-            if (pi == kPopShrubs)
-                cut_dispatch(cmd);
-            cmd.set_xform_world(Fidentity);
-            for (const u32 d : P->view_draws())
-                draw(cmd, *P, g.s_draw[d], 0, d);
-            if (P->mesh_casts(0))
-            {
-                Fvector sun;
-                float texel;
-                pass_light(0, sun, texel);
-                P->render_meshes(cmd, 0, sun, texel);
-            }
-            cmd.set_CullMode(CULL_CCW);
-        }
-        P->render_extra(cmd);
+        CGpuTimerScope gpu(CGpuTimers::Trees);
+        cmd.set_xform_world(Fidentity);
+        Fvector sun;
+        float texel;
+        pass_light(0, sun, texel);
+        P.render(cmd, 0, sun, texel);
+        cmd.set_CullMode(CULL_CCW);
     }
+    P.render_billboards(cmd);
 }
 
 bool da_veg_casts(u32 cascade)
@@ -2698,72 +1617,34 @@ bool da_veg_casts(u32 cascade)
         g.stale_passes.fetch_add(1, std::memory_order_relaxed);
         return false;
     }
-    if (cascade >= kCascades)
-        return false;
-    for (u32 pi = 0; pi < kPops; ++pi)
-    {
-        const Population* P = pop(pi);
-        if (!pop_on(P) || cascade >= P->cascades)
-            continue;
-        if (P->mesh_casts(1 + cascade))
-            return true;
-        for (u32 d = 0; d < drCount; ++d)
-            if (P->draw_count[1 + cascade][d])
-                return true;
-    }
-    return false;
+    return cascade < plants().cascades && plants().casts(1 + cascade);
 }
+
+namespace
+{
+void render_shadow(CBackend& cmd, u32 pass)
+{
+    cmd.set_xform_world(Fidentity);
+    Fvector sun;
+    float texel;
+    pass_light(pass, sun, texel);
+    plants().render(cmd, pass, sun, texel);
+    cmd.set_CullMode(CULL_CCW);
+}
+} // namespace
 
 void da_veg_render_cascade(CBackend& cmd, u32 cascade)
 {
-    if (!da_veg_casts(cascade))
-        return;
-    cmd.set_xform_world(Fidentity);
-    for (u32 pi = 0; pi < kPops; ++pi)
-    {
-        Population* P = pop(pi);
-        if (!pop_on(P) || cascade >= P->cascades)
-            continue;
-        for (const u32 d : P->shadow_draws())
-            draw(cmd, *P, g.s_shadow[d], 1 + cascade, d);
-        if (P->mesh_casts(1 + cascade))
-        {
-            Fvector sun;
-            float texel;
-            pass_light(1 + cascade, sun, texel);
-            P->render_meshes(cmd, 1 + cascade, sun, texel);
-        }
-    }
-    cmd.set_CullMode(CULL_CCW);
+    if (da_veg_casts(cascade))
+        render_shadow(cmd, 1 + cascade);
 }
 
-bool da_veg_casts_rain()
-{
-    if (!da_veg_active() || g.latch.frame != Device.dwFrame)
-        return false;
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (const Population* P = pop(pi); pop_on(P) && (P->draw_count[kRainPass][drBlob] > 0 || P->mesh_casts(kRainPass)))
-            return true;
-    return false;
-}
+bool da_veg_casts_rain() { return da_veg_active() && g.latch.frame == Device.dwFrame && plants().casts(kRainPass); }
 
 void da_veg_render_rain(CBackend& cmd)
 {
-    if (!da_veg_casts_rain())
-        return;
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); pop_on(P))
-        {
-            draw(cmd, *P, g.s_shadow[drBlob], kRainPass, drBlob);
-            if (P->mesh_casts(kRainPass))
-            {
-                Fvector sun;
-                float texel;
-                pass_light(kRainPass, sun, texel);
-                P->render_meshes(cmd, kRainPass, sun, texel);
-            }
-        }
-    cmd.set_CullMode(CULL_CCW);
+    if (da_veg_casts_rain())
+        render_shadow(cmd, kRainPass);
 }
 
 void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
@@ -2776,9 +1657,11 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
     }
     if (!da_veg_active() || g.latch.frame != Device.dwFrame || !count)
         return;
+    CpuSpan span;
     const Latch& L = g.latch;
-    const u32 rec_before = u32(g.inst_records.size()), chunk_before = u32(g.chunks.size());
-    xr_vector<BendBlock> blocks;
+    Population& P = plants();
+    const u32 rec_before = g.records, jobs_before = u32(g.bend_jobs.size());
+    const bool bushes = ps_r__shrubs != 0;
     g.lights_offered += count;
     for (u32 li = 0; li < count; ++li)
     {
@@ -2788,8 +1671,6 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
         ++g.lights_near;
         CFrustum frustum;
         frustum.CreateFromMatrix(const_cast<Fmatrix&>(light.combine), FRUSTUM_P_ALL & ~FRUSTUM_P_NEAR);
-        // The light's texel at half its reach: its cone over its map.
-        const float texel = light.range * std::tan(std::clamp(light.cone, 0.1f, 3.0f) * 0.5f) / float(std::max(light.smap_size, 32u));
         Fbox reach;
         reach.set(light.position, light.position);
         reach.grow(light.range);
@@ -2799,75 +1680,45 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
         if (draw_l.to_light.square_magnitude() < 1e-6f)
             draw_l.to_light.set(0.f, 1.f, 0.f);
         draw_l.to_light.normalize();
-        draw_l.texel = texel;
-        bool any = false;
-        for (u32 pi = 0; pi < kPops; ++pi)
-        {
-            Population* P = pop(pi);
-            if (!pop_on(P))
-                continue;
-            CpuSpan span(*P);
-            for (auto& list : P->pass_chunks[0])
-                list.clear();
-            P->light_begin(light.key);
-            for_cells(*P, reach, [&](const Cell& cell) {
-                for (u32 k = cell.first; k < cell.first + cell.count; ++k)
-                {
-                    const u32 i = P->cell_items[k];
-                    const Instance& I = P->instances[i];
-                    if (I.bound.P.distance_to(light.position) > light.range + I.bound.R || !frustum.testSphere_dirty(I.bound.P, I.bound.R))
-                        continue;
-                    if (!record_room(*P, i))
-                        continue;
-                    P->light(i, texel);
-                }
-            });
-            const u32 start = u32(g.chunks.size());
-            for (const Draw d : kAppendOrder)
+        // The light's texel at half its reach: its cone over its map.
+        draw_l.texel = light.range * std::tan(std::clamp(light.cone, 0.1f, 3.0f) * 0.5f) / float(std::max(light.smap_size, 32u));
+        P.light_begin(light.key);
+        for_cells(P, reach, [&](const Cell& cell) {
+            for (u32 k = cell.first; k < cell.first + cell.count; ++k)
             {
-                const u32 room = kMaxChunks - std::min(u32(g.chunks.size()), kMaxChunks);
-                const u32 n = std::min(u32(P->pass_chunks[0][d].size()), room);
-                draw_l.first[pi][d] = u32(g.chunks.size());
-                draw_l.count[pi][d] = n;
-                g.chunks.insert(g.chunks.end(), P->pass_chunks[0][d].begin(), P->pass_chunks[0][d].begin() + n);
-                any |= n > 0;
+                const u32 i = P.cell_items[k];
+                const Instance& I = P.instances[i];
+                if ((I.bush && !bushes) || I.bound.P.distance_to(light.position) > light.range + I.bound.R ||
+                    !frustum.testSphere_dirty(I.bound.P, I.bound.R) || !record_room(P, i))
+                    continue;
+                P.light(i);
             }
-            any |= P->light_end();
-            number_bends(start);
-            if (u32(g.chunks.size()) > start)
-                blocks.push_back({pi, start, u32(g.chunks.size()) - start});
-            for (auto& list : P->pass_chunks[0])
-                list.clear();
-        }
-        if (any)
+        });
+        if (P.light_end())
             g.lights.push_back(draw_l);
     }
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (Population* P = pop(pi); pop_on(P))
-            P->lights_upload(cmd);
-    // The records and chunks the lights added, after the frame's.
+    // The bushes only a light reaches bend too, in the room the frame's left.
+    for (u32 r = rec_before; r < g.records; ++r)
+        if (const Instance& I = P.instances[g.rec_inst[r]]; I.bush)
+            bend_record(P, r, std::max(I.bound.P.distance_to(L.cam) - 0.5f * I.bound.R, 0.f), g.bend_cap);
+    P.lights_upload(cmd);
     gvk::Context* ctx = HW.get_context(cmd.context_id);
-    if (g.inst_records.size() > rec_before)
+    if (g.records > rec_before)
     {
-        const gvk::Box box{rec_before, 0, 0, u32(g.inst_records.size()), 1, 1};
-        ctx->UpdateSubresource(g.inst_b.buf, 0, &box, g.inst_records.data() + rec_before, 0, 0);
+        const gvk::Box box{rec_before * kInstRec, 0, 0, u32(g.inst_records.size()), 1, 1};
+        ctx->UpdateSubresource(g.inst_b.buf, 0, &box, g.inst_records.data() + size_t(rec_before) * kInstRec, 0, 0);
     }
-    if (g.chunks.size() > chunk_before)
+    if (const u32 jobs = u32(g.bend_jobs.size() - jobs_before) / 4)
     {
-        const gvk::Box box{chunk_before * kChunkRec, 0, 0, u32(g.chunks.size()) * kChunkRec, 1, 1};
-        ctx->UpdateSubresource(g.chunks_b.buf, 0, &box, g.chunks.data() + chunk_before, 0, 0);
-        for (const BendBlock& b : blocks)
-            if (const Population* P = pop(b.pop))
-            {
-                // (The lights' bends add to their population's: the timers sum a slot's brackets.)
-                if (cmd.context_id == HW.IMM_CTX_ID)
-                {
-                    CGpuTimerScope gpu(CGpuTimers::ShrubsBend);
-                    bend_dispatch(cmd, *P, b.first, b.count);
-                }
-                else
-                    bend_dispatch(cmd, *P, b.first, b.count);
-            }
+        upload_jobs(ctx, jobs_before);
+        // (They add to the frame's: the timers sum a slot's brackets, the immediate context's alone.)
+        if (cmd.context_id == HW.IMM_CTX_ID)
+        {
+            CGpuTimerScope gpu(CGpuTimers::ShrubsBend);
+            bend_dispatch(cmd, jobs_before / 4, jobs);
+        }
+        else
+            bend_dispatch(cmd, jobs_before / 4, jobs);
     }
 }
 
@@ -2886,14 +1737,7 @@ void da_veg_render_light(CBackend& cmd, const void* light)
         if (l.key != light)
             continue;
         cmd.set_xform_world(Fidentity);
-        for (u32 pi = 0; pi < kPops; ++pi)
-            if (Population* P = pop(pi); pop_on(P))
-            {
-                for (u32 d = 0; d < drCount; ++d)
-                    if (l.count[pi][d])
-                        draw_range(cmd, *P, g.s_shadow[d], l.first[pi][d], l.count[pi][d], 1, d, l.to_light, l.texel);
-                P->render_light_meshes(cmd, light, l.to_light, l.texel);
-            }
+        plants().render_light(cmd, light, l.to_light, l.texel);
         cmd.set_CullMode(CULL_CCW);
         return;
     }
@@ -2902,21 +1746,13 @@ void da_veg_render_light(CBackend& cmd, const void* light)
 void da_veg_replaced_visuals(xr_vector<dxRender_Visual*>& out)
 {
     out.clear();
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (const Population* P = pop(pi))
-            P->replaced_visuals(out);
+    plants().replaced_visuals(out);
     da_reeds_replaced_visuals(out);
 }
 
 bool da_veg_stand_in(const dxRender_Visual* visual, DaVegStandIn& out)
 {
-    for (u32 pi = 0; pi < kPops; ++pi)
-        if (const Population* P = pop(pi); P && P->detached && P->stand_in(visual, out.species, out.tmpl, out.dead))
-        {
-            out.population = pi;
-            return true;
-        }
-    return false;
+    return plants().detached && plants().stand_in(visual, out.species, out.tmpl, out.dead);
 }
 
 bool da_veg_rt_tables(gvk::Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& seas_f4, float& snow)
@@ -2933,52 +1769,23 @@ bool da_veg_rt_tables(gvk::Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& 
 
 namespace da_veg
 {
-// The frame's figures the populations' stats print.
+// The frame's figures for the stats.
 u32 frame_records() { return g.records; }
-u32 frame_chunks() { return u32(g.chunks.size()); }
+u32 frame_bends() { return g.bend_n; }
 u32 lights_cast() { return u32(g.lights.size()); }
 u32 lights_offered() { return g.lights_offered; }
 u32 lights_near() { return g.lights_near; }
-u32 light_chunks(u32 pi)
-{
-    u32 n = 0;
-    for (const LightDraw& l : g.lights)
-        for (u32 d = 0; d < drCount; ++d)
-            n += l.count[pi][d];
-    return n;
-}
 u32 stale_passes() { return g.stale_passes.load(std::memory_order_relaxed); }
-u32 preset() { return g.preset; }
-bool gpu_ready() { return g.gpu; }
-void draw_quads(CBackend& cmd, u32 count)
-{
-    if (!count || !g.geom)
-        return;
-    const VertexClassInfo& vc = g.vclass[vcQuad];
-    cmd.set_Geometry(g.geom);
-    // (Whole instances of 64 quads; the vertex shader drops the ones past the count.)
-    cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, (count + kChunk - 1) / kChunk);
-}
-u32 chunk_verts(u32 d) { return d < drCount ? g.vclass[kDrawClass[d]].verts : 0; }
-void draw_chunks(CBackend& cmd, u32 d, u32 chunks)
-{
-    if (!chunks || d >= drCount || !g.geom)
-        return;
-    const VertexClassInfo& vc = g.vclass[kDrawClass[d]];
-    cmd.set_Geometry(g.geom);
-    cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, vc.verts, vc.first, vc.indices / 3, chunks);
-}
 Fvector4* tables() { return g.tables; }
 
-// A SpeedTree model's draws (da_trees.cpp draw_lists): the shrubs' constants, instances and tables bound for its
-// shader, the mesh's own buffers the caller's.
+// A SpeedTree model's draws (da_trees.cpp draw_lists): the vegetation's constants, instances, bends and tables bound for
+// its shader, the mesh's own buffers the caller's.
 void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector& sun, float texel)
 {
     const Latch& L = g.latch;
     cmd.set_Element(shader->E[0]);
     cmd.set_c("da_shrub_draw", 0.f, 0.f, 0.f, float(pass));
     cmd.set_c("da_shrub_chunk0", 0.f, float(ps_r__dbg_wood), 0.f, (ps_r__dbg_trees & 65536) ? 2.f : 0.f);
-    cmd.set_c("da_shrub_class", 0.f, 0.f, 0.f, 0.f);
     cmd.set_c("da_shrub_cam", L.cam.x, L.cam.y, L.cam.z, 1.f / std::max(L.px_per_m, 1.f));
     cmd.set_c("da_shrub_fwd", L.fwd.x, L.fwd.y, L.fwd.z, float(da_dither_frame()));
     cmd.set_c("da_shrub_time", L.time, L.time_prev, L.motion_k, texel);
@@ -2986,14 +1793,17 @@ void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector
     Fvector up;
     cmd.xforms.m_v.transform_dir(up, Fvector{0.f, 1.f, 0.f});
     cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
+    set_bend(cmd);
+    cmd.SRVSManager.SetVSResource(1, plants().axes_b.srv);
     cmd.SRVSManager.SetVSResource(2, g.inst_b.srv);
     cmd.SRVSManager.SetVSResource(4, g.tables_b.srv);
+    cmd.SRVSManager.SetVSResource(5, g.bend_b.srv);
     cmd.SRVSManager.SetPSResource(4, g.tables_b.srv);
 }
 
 void mesh_end(CBackend& cmd)
 {
-    for (const u32 slot : {2u, 4u, 7u, 8u, 9u})
+    for (const u32 slot : {1u, 2u, 4u, 5u, 7u, 8u, 9u})
         cmd.SRVSManager.SetVSResource(slot, nullptr);
     cmd.SRVSManager.SetPSResource(4, nullptr);
     cmd.SRVSManager.Apply(cmd.context_id);
@@ -3001,14 +1811,8 @@ void mesh_end(CBackend& cmd)
 
 bool create_mesh_shaders(MeshShaders& s)
 {
-    static constexpr pcstr kFiles[] = {"da_tree_mesh_wood.vs", "da_tree_mesh_wood_far.vs", "da_tree_mesh_wood_shadow.vs",
-        "da_tree_mesh_leaf.vs", "da_tree_mesh_leaf_shadow.vs", "da_tree_mesh_leaf_far.vs", "da_tree_mesh_leaf_far_shadow.vs", "da_tree_mesh_bloom.vs"};
-    for (const pcstr file : kFiles)
-        if (!da_async_shader_exists(file))
-            return false;
-    // (The near wood without the widened twig's cut where it is there: a mesh's wood is never widened.)
-    static CBlender_da_shrub b_wood("da_tree_mesh_wood", da_async_shader_exists("da_shrub_wood_solid.ps") ? "da_shrub_wood_solid" : "da_shrub_wood",
-        false),
+    // (The near wood without the widened twig's cut: a mesh's wood is never widened.)
+    static CBlender_da_shrub b_wood("da_tree_mesh_wood", "da_shrub_wood_solid", false),
         b_far("da_tree_mesh_wood_far", "da_shrub_wood_far", false), b_shadow("da_tree_mesh_wood_shadow", "null", true),
         b_leaf("da_tree_mesh_leaf", "da_shrub_leaf", false), b_leaf_shadow("da_tree_mesh_leaf_shadow", "da_shrub_leaf_shadow", true),
         b_leaf_far("da_tree_mesh_leaf_far", "da_shrub_leaf", false), b_leaf_far_shadow("da_tree_mesh_leaf_far_shadow", "da_shrub_leaf_shadow", true),
@@ -3021,19 +1825,13 @@ bool create_mesh_shaders(MeshShaders& s)
     s.leaf_far.create(&b_leaf_far, "r2" DELIMITER "da_tree_mesh_leaf_far");
     s.leaf_far_shadow.create(&b_leaf_far_shadow, "r2" DELIMITER "da_tree_mesh_leaf_far_shadow");
     s.bloom.create(&b_bloom, "r2" DELIMITER "da_tree_mesh_bloom");
-    // (The view's cut is optional: without it every tree is drawn.)
-    if (da_async_shader_exists("da_tree_mesh_cut.cs"))
-    {
-        static CBlender_da_shrub_compute b_cut("da_tree_mesh_cut");
-        s.cut.create(&b_cut, "r2" DELIMITER "da_tree_mesh_cut");
-        if (s.cut && (!s.cut->E[0] || s.cut->E[0]->passes.empty() || !s.cut->E[0]->passes[0]->cs))
-            s.cut.destroy();
-    }
+    static CBlender_da_shrub_compute b_cut("da_tree_mesh_cut");
+    s.cut.create(&b_cut, "r2" DELIMITER "da_tree_mesh_cut");
     return ready(s.wood) && ready(s.wood_far) && ready(s.wood_shadow) && ready(s.leaf) && ready(s.leaf_shadow) && ready(s.leaf_far) &&
-           ready(s.leaf_far_shadow) && ready(s.bloom);
+           ready(s.leaf_far_shadow) && ready(s.bloom) && ready_cs(s.cut);
 }
 
-bool mesh_cut_ready(const MeshShaders& s) { return ps_r__trees_cut && s.cut && g.inst_b.srv; }
+bool mesh_cut_ready(const MeshShaders& s) { return ps_r__trees_cut && ready_cs(s.cut) && g.inst_b.srv; }
 
 bool mesh_cut(CBackend& cmd, const MeshShaders& s, const GpuBuffer& items, const GpuBuffer& table, const GpuBuffer& out, const GpuBuffer& args,
     u32 row0, u32 rows)

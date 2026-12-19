@@ -1,4 +1,4 @@
-; Dead Air: Refined 1.6.0 - the procedural shrubs (docs/dead-air/SHRUBS.md, SHRUB_DATA.md).
+; Dead Air: Refined - the shrubs (docs/dead-air/SHRUBS.md, SHRUB_DATA.md).
 ; Written by tools/shrubs/make_shrubs.py from the ChEZ research of 07.10.2026; edit the script, not this file.
 
 [shrub_species_1]
@@ -9,7 +9,8 @@ width = 1.1, 1.5
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sal_cin_s1.st9, sal_cin_s2.st9, sal_cin_s3.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 3.5
 envelope = dome
 env_base = 0.6
@@ -83,6 +84,8 @@ catkin_share = 0.2
 catkin_len = 0.03
 catkin_droop = -0.7
 max_leaves = 22000
+bloom_m2 = 40
+catkin_m2 = 110
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = lanceolate
 leaflet_ratio = 0.346
@@ -150,7 +153,8 @@ width = 1, 1.4
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sal_aur_s1.st9, sal_aur_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 1.65
 envelope = dome
 env_base = 0.6
@@ -224,6 +228,8 @@ catkin_share = 0.2
 catkin_len = 0.025
 catkin_droop = -0.7
 max_leaves = 15603
+bloom_m2 = 50
+catkin_m2 = 130
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.571
@@ -291,7 +297,8 @@ width = 0.6, 0.9
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sal_pen_s1.st9, sal_pen_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4.25
 envelope = ellipsoid
 env_base = 0.12
@@ -379,6 +386,8 @@ catkin_share = 0.15
 catkin_len = 0.04
 catkin_droop = -0.3
 max_leaves = 18204
+bloom_m2 = 25
+catkin_m2 = 60
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = lanceolate
 leaflet_ratio = 0.353
@@ -446,7 +455,8 @@ width = 0.7, 1.1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sal_cap_s1.st9, sal_cap_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4.25
 envelope = ellipsoid
 env_base = 0.12
@@ -534,6 +544,8 @@ catkin_share = 0.22
 catkin_len = 0.03
 catkin_droop = -0.8
 max_leaves = 16383
+bloom_m2 = 40
+catkin_m2 = 100
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = round
 leaflet_ratio = 0.531
@@ -601,7 +613,8 @@ width = 0.7, 1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sal_acu_s1.st9, sal_acu_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4
 envelope = vase
 env_base = 0.42
@@ -675,6 +688,8 @@ catkin_share = 0.2
 catkin_len = 0.03
 catkin_droop = -0.8
 max_leaves = 22000
+bloom_m2 = 35
+catkin_m2 = 90
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = narrow
 leaflet_ratio = 0.1
@@ -742,7 +757,8 @@ width = 0.8, 1.1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sal_tri_s1.st9, sal_tri_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4
 envelope = vase
 env_base = 0.42
@@ -816,6 +832,8 @@ catkin_share = 0.15
 catkin_len = 0.05
 catkin_droop = -0.3
 max_leaves = 22000
+bloom_m2 = 30
+catkin_m2 = 70
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = lanceolate
 leaflet_ratio = 0.25
@@ -883,7 +901,8 @@ width = 0.6, 0.9
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sal_vim_s1.st9, sal_vim_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4.5
 envelope = vase
 env_base = 0.42
@@ -958,6 +977,8 @@ catkin_share = 0.2
 catkin_len = 0.03
 catkin_droop = -0.8
 max_leaves = 16091
+bloom_m2 = 40
+catkin_m2 = 110
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = narrow
 leaflet_ratio = 0.08
@@ -1025,7 +1046,8 @@ width = 1, 1.6
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sal_ros_s1.st9, sal_ros_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 0.7
 envelope = vase
 env_base = 0.42
@@ -1099,6 +1121,8 @@ catkin_share = 0.2
 catkin_len = 0.017
 catkin_droop = -0.8
 max_leaves = 6392
+bloom_m2 = 60
+catkin_m2 = 160
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = narrow
 leaflet_ratio = 0.157
@@ -1166,7 +1190,8 @@ width = 0.8, 1.1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = fra_aln_s1.st9, fra_aln_s2.st9, fra_aln_s3.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2.75
 envelope = vase
 env_base = 0.32
@@ -1237,6 +1262,8 @@ bloom_share = 0.15
 bloom_size = 0.012
 fruit_size = 0.025
 max_leaves = 11978
+bloom_m2 = 70
+bloom_floret = 0.004
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = elliptic
 leaflet_ratio = 0.636
@@ -1302,7 +1329,8 @@ width = 0.85, 1.15
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = cor_ave_s1.st9, cor_ave_s2.st9, cor_ave_s3.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4
 envelope = vase
 env_base = 0.36
@@ -1374,6 +1402,8 @@ catkin_share = 0.28
 catkin_len = 0.055
 catkin_droop = 1
 max_leaves = 22000
+bloom_m2 = 7
+catkin_m2 = 45
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = round
 leaflet_ratio = 0.842
@@ -1441,7 +1471,8 @@ width = 0.7, 0.95
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = euo_eur_s1.st9, euo_eur_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2.75
 envelope = vase
 env_base = 0.3
@@ -1510,9 +1541,11 @@ tip_shrink = 0.5
 leaflets = 4
 bloom_place = axil
 bloom_share = 0.12
-bloom_size = 0.02
+bloom_size = 0.03
 fruit_size = 0.03
 max_leaves = 9858
+bloom_m2 = 45
+bloom_floret = 0.009
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = elliptic
 leaflet_ratio = 0.385
@@ -1578,7 +1611,8 @@ width = 0.7, 0.95
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = euo_ver_s1.st9, euo_ver_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 1.75
 envelope = vase
 env_base = 0.3
@@ -1647,9 +1681,11 @@ tip_shrink = 0.5
 leaflets = 4
 bloom_place = axil
 bloom_share = 0.12
-bloom_size = 0.015
+bloom_size = 0.02
 fruit_size = 0.025
 max_leaves = 6518
+bloom_m2 = 28
+bloom_floret = 0.007
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.562
@@ -1668,7 +1704,7 @@ bark = 0.6, 0.1, 0
 needle_density = 1
 evergreen = 0
 lobes = 0
-autumn_mix = 0.438, 0.5, 0.3, 0.35
+autumn_mix = 0.35, 0.5, 0.3, 0.35
 ; textures (tools/shrubs/textures: leaf layers a, b, card, leaflet; the near leaf hull; bark; lichen; the
 ; squares over the elements: leaf length, width, start behind the base; the card the same; the bark as the
 ; species wears it: the young growth's share of its detail, its tint and contrast)
@@ -1695,8 +1731,8 @@ autumn_spread = 1:0.35
 fruit_keep = 1:1
 c_young = 100.5:#496432
 c_summer = 134.5:#435D2E, 165.5:#3C522A, 195.5:#3B5531, 226.5:#364C2B, 257.5:#3C5031, 287.5:#47532D, 318.5:#52592A
-c_autumn_a = 288.5:#6E6933
-c_autumn_b = 288.5:#664723
+c_autumn_a = 288.5:#8F4B53
+c_autumn_b = 288.5:#7F3E2E
 c_dead = 318.5:#6D5F4C
 c_under = 195.5:#495543
 c_bark = 15.5:#5D5C48
@@ -1715,7 +1751,8 @@ width = 0.85, 1.05
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = vib_opu_s1.st9, vib_opu_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2.75
 envelope = vase
 env_base = 0.32
@@ -1783,6 +1820,7 @@ bloom_share = 0.3
 bloom_size = 0.08
 fruit_size = 0.07
 max_leaves = 12297
+bloom_m2 = 9
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = lobed
 leaflet_ratio = 0.882
@@ -1848,7 +1886,8 @@ width = 0.95, 1.25
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = lon_xyl_s1.st9, lon_xyl_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 1.75
 envelope = vase
 env_base = 0.32
@@ -1919,6 +1958,7 @@ bloom_share = 0.15
 bloom_size = 0.02
 fruit_size = 0.014
 max_leaves = 6798
+bloom_m2 = 70
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = elliptic
 leaflet_ratio = 0.667
@@ -1984,7 +2024,8 @@ width = 0.65, 0.95
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = pad_avi_s1.st9, pad_avi_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4
 envelope = ellipsoid
 env_base = 0.12
@@ -2070,6 +2111,9 @@ bloom_size = 0.12
 bloom_droop = 0.7
 fruit_size = 0.1
 max_leaves = 11517
+bloom_m2 = 45
+bloom_floret = 0.013
+bloom_width = 0.26
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.5
@@ -2135,7 +2179,8 @@ width = 0.5, 0.75
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = ame_spi_s1.st9, ame_spi_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 3.5
 envelope = vase
 env_base = 0.42
@@ -2206,6 +2251,9 @@ bloom_share = 0.3
 bloom_size = 0.05
 fruit_size = 0.05
 max_leaves = 15934
+bloom_m2 = 45
+bloom_floret = 0.018
+bloom_width = 0.8
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = round
 leaflet_ratio = 0.824
@@ -2271,7 +2319,8 @@ width = 1.2, 2
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = rub_ida_s1.st9, rub_ida_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 1.4
 envelope = vase
 env_base = 0.55
@@ -2329,6 +2378,7 @@ bloom_share = 0.3
 bloom_size = 0.015
 fruit_size = 0.017
 max_leaves = 6000
+bloom_m2 = 45
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.62
@@ -2394,7 +2444,8 @@ width = 2, 3.5
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = rub_cae_s1.st9, rub_cae_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 0.65
 envelope = cushion
 env_base = 0.6
@@ -2466,6 +2517,7 @@ bloom_share = 0.1
 bloom_size = 0.022
 fruit_size = 0.014
 max_leaves = 6000
+bloom_m2 = 18
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.68
@@ -2531,7 +2583,8 @@ width = 1.5, 2
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = ros_can_s1.st9, ros_can_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2.25
 envelope = fountain
 env_base = 0.3
@@ -2607,6 +2660,7 @@ bloom_share = 0.3
 bloom_size = 0.045
 fruit_size = 0.018
 max_leaves = 22000
+bloom_m2 = 14
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.58
@@ -2676,7 +2730,8 @@ width = 1, 1.6
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = ros_maj_s1.st9, ros_maj_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 1.15
 envelope = vase
 env_base = 0.42
@@ -2750,6 +2805,7 @@ bloom_share = 0.25
 bloom_size = 0.05
 fruit_size = 0.014
 max_leaves = 6856
+bloom_m2 = 14
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.5
@@ -2817,7 +2873,8 @@ width = 0.85, 1.05
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = cra_mon_s1.st9, cra_mon_s2.st9, cra_mon_s3.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 3.25
 envelope = ellipsoid
 env_base = 0.12
@@ -2907,6 +2964,8 @@ bloom_share = 0.35
 bloom_size = 0.05
 fruit_size = 0.04
 max_leaves = 21799
+bloom_m2 = 60
+bloom_floret = 0.013
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = lobed
 leaflet_ratio = 0.824
@@ -2974,7 +3033,8 @@ width = 0.95, 1.25
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sam_nig_s1.st9, sam_nig_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4
 envelope = vase
 env_base = 0.32
@@ -3047,6 +3107,8 @@ bloom_size = 0.15
 bloom_droop = -0.4
 fruit_size = 0.1
 max_leaves = 12530
+bloom_m2 = 7
+bloom_floret = 0.006
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.42
@@ -3112,7 +3174,8 @@ width = 0.85, 1.15
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = sam_rac_s1.st9, sam_rac_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2.25
 envelope = vase
 env_base = 0.32
@@ -3185,6 +3248,9 @@ bloom_size = 0.06
 bloom_droop = -0.7
 fruit_size = 0.05
 max_leaves = 6000
+bloom_m2 = 14
+bloom_floret = 0.005
+bloom_width = 0.65
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.36
@@ -3250,7 +3316,8 @@ width = 0.75, 1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = syr_vul_s1.st9, syr_vul_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 4
 envelope = vase
 env_base = 0.4
@@ -3319,6 +3386,9 @@ bloom_size = 0.15
 bloom_droop = -0.6
 fruit_size = 0.1
 max_leaves = 22000
+bloom_m2 = 9
+bloom_floret = 0.01
+bloom_width = 0.5
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.75
@@ -3370,7 +3440,7 @@ c_dead = 318.5:#78684E
 c_under = 195.5:#4A5742
 c_bark = 15.5:#625D53
 c_twig = 15.5:#60594C
-c_petal = 125:#CBC2BF
+c_petal = 125:#B294CC
 c_centre = 125:#D8B040
 c_fruit_unripe = 260:#4F652E
 c_fruit_ripe = 260:#594833
@@ -3384,7 +3454,8 @@ width = 0.85, 1.05
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = phi_cor_s1.st9, phi_cor_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2.75
 envelope = vase
 env_base = 0.32
@@ -3449,9 +3520,12 @@ petiole = 0.007
 tip_shrink = 0.5
 bloom_place = tip
 bloom_share = 0.3
-bloom_size = 0.06
+bloom_size = 0.07
 fruit_size = 0.05
 max_leaves = 22000
+bloom_m2 = 55
+bloom_floret = 0.028
+bloom_width = 0.85
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.5
@@ -3517,7 +3591,8 @@ width = 1, 1.3
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = rib_nig_s1.st9, rib_nig_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 1.5
 envelope = vase
 env_base = 0.32
@@ -3586,6 +3661,9 @@ bloom_size = 0.04
 bloom_droop = 0.8
 fruit_size = 0.06
 max_leaves = 7133
+bloom_m2 = 45
+bloom_floret = 0.007
+bloom_width = 0.24
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = lobed
 leaflet_ratio = 0.95
@@ -3651,7 +3729,8 @@ width = 1.1, 1.5
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = rib_uva_s1.st9, rib_uva_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 0.9
 envelope = vase
 env_base = 0.32
@@ -3723,6 +3802,7 @@ bloom_size = 0.01
 bloom_droop = 0.8
 fruit_size = 0.014
 max_leaves = 10602
+bloom_m2 = 55
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = lobed
 leaflet_ratio = 0.923
@@ -3789,7 +3869,8 @@ width = 0.8, 1.1
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = amo_fru_s1.st9, amo_fru_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2
 envelope = vase
 env_base = 0.32
@@ -3862,6 +3943,9 @@ bloom_size = 0.12
 bloom_droop = -0.8
 fruit_size = 0.1
 max_leaves = 7566
+bloom_m2 = 20
+bloom_floret = 0.006
+bloom_width = 0.12
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = ovate
 leaflet_ratio = 0.42
@@ -3927,7 +4011,8 @@ width = 0.85, 1.15
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = pru_cer_s1.st9, pru_cer_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 3.5
 envelope = ellipsoid
 env_base = 0.12
@@ -4013,6 +4098,7 @@ bloom_size = 0.022
 bloom_droop = 0.3
 fruit_size = 0.025
 max_leaves = 22000
+bloom_m2 = 120
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = elliptic
 leaflet_ratio = 0.591
@@ -4078,7 +4164,8 @@ width = 0.85, 1.15
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = cyt_sco_s1.st9, cyt_sco_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 1.5
 envelope = vase
 env_base = 0.35
@@ -4149,6 +4236,7 @@ bloom_share = 0.35
 bloom_size = 0.022
 fruit_size = 0.03
 max_leaves = 12360
+bloom_m2 = 220
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = elliptic
 leaflet_ratio = 0.4
@@ -4214,7 +4302,8 @@ width = 0.8, 1.2
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = cha_rut_s1.st9, cha_rut_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 1.2
 envelope = vase
 env_base = 0.35
@@ -4285,6 +4374,7 @@ bloom_share = 0.3
 bloom_size = 0.025
 fruit_size = 0.025
 max_leaves = 11641
+bloom_m2 = 200
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = elliptic
 leaflet_ratio = 0.421
@@ -4350,7 +4440,8 @@ width = 1, 1.4
 classes = BUSH, BUSH_GROUP, THICKET
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = hip_rha_s1.st9, hip_rha_s2.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2.75
 envelope = vase
 env_base = 0.32
@@ -4426,6 +4517,7 @@ bloom_share = 0.45
 bloom_size = 0.004
 fruit_size = 0.03
 max_leaves = 22000
+bloom_m2 = 110
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = narrow
 leaflet_ratio = 0.114
@@ -4492,7 +4584,8 @@ width = 0.35, 0.55
 classes = BUSH, BUSH_GROUP, CONIFER_BUSH
 dead = 0.04
 spread_days = 6
-; architecture (da_shrub_gen.h)
+st_models = jun_com_s1.st9, jun_com_s2.st9, jun_com_s3.st9
+; architecture (the DirectX renderers' generator, da_shrub_gen.h)
 href = 2
 envelope = column
 env_base = 0.6
@@ -4561,6 +4654,7 @@ bloom_share = 0.06
 bloom_size = 0.004
 fruit_size = 0.008
 max_leaves = 40000
+bloom_m2 = 90
 ; drawing (r3\da_shrub_common.h shrub_prof)
 leaf_outline = narrow
 leaflet_ratio = 0.475
@@ -4618,6 +4712,156 @@ c_fruit_unripe = 270:#4F652E
 c_fruit_ripe = 270:#2E2A3E
 c_catkin = 118:#C8B860
 
+[shrub_species_34]
+name = y_pin_syl
+; Pinus sylvestris L., young
+height = 1, 5
+width = 0.5, 0.7
+classes = CONIFER_BUSH
+dead = 0.03
+spread_days = 6
+st_models = y_pin_syl_s1.st9, y_pin_syl_s2.st9, y_pin_syl_s3.st9
+leaf_kind = needles
+; drawing (r3\da_shrub_common.h shrub_prof)
+leaf_outline = narrow
+leaflet_ratio = 0.836
+translucency = 0.1
+gloss = 0.15
+flutter = 0.04
+fold = 0
+underside = 1.2, 0.15
+jitter = 0.15, 0.06
+bloom_shape = cone
+petals = 0
+fruit_shape = cone
+fruits = 1
+catkin_shape = none
+bark = 0.85, 0.1, 0
+needle_density = 1
+evergreen = 1
+lobes = 0
+autumn_mix = 0.3, 0.5, 0.3, 0.35
+; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
+; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
+; maples, oaks, lime; Kitao et al. 2022)
+autumn_order = 0.1, 0.7
+; the radius (m) under which its wood wears the young twig's skin, not its bark (a birch's white
+; bark on its limbs, its twigs dark)
+twig_r = 0.01
+; textures (tools/shrubs/textures; the tree layers):
+; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
+; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
+; the squares over the elements; the bark as the species wears it
+leaf_tex = 94, 95, 96, -1
+leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+bark_tex = 20
+bark_scale = 8
+lichen = 0.25
+leaf_fit = 1.0331, 1.0638, 0.0165, 0.2281
+card_fit = 1.0331, 1.0638, 0.0165
+young_relief = 0.25
+; the spray card's own coverage of its square (the far mass's clumps)
+card_cover = 0.3796
+; the upper bark's own tile scale
+; season keys (day of year: value; colours sRGB)
+leaf_out = 1:1
+leaf_grow = 1:1
+autumn = 164:0.18, 172:0, 250:0, 272:0.144, 300:0.18
+fallen = 164:0.18, 172:0, 268:0, 300:0.18
+bloom = 121:0, 136:1, 147:1, 158:0
+bloom_stage = 121:0, 135:1, 148:1, 156:2
+fruit = 1:0.3
+ripe = 45:1.25, 120:1.3, 165:0.75, 230:0.8, 285:1, 335:1.1
+autumn_spread = 1:0.2
+fruit_keep = 1:1
+c_young = 172:#4C593E
+c_summer = 15.5:#373D22, 45:#373D22, 74.5:#374026, 105:#37422A, 196.5:#37422A, 288.5:#37422A, 319:#374026, 349.5:#373D22
+c_autumn_a = 272:#857838
+c_autumn_b = 272:#6D532C
+c_dead = 300:#784124
+c_under = 196.5:#39452E
+c_bark = 15.5:#7E5740
+c_twig = 15.5:#725D49
+c_petal = 133:#C8B860
+c_centre = 133:#C8A040
+c_fruit_unripe = 285:#474F2E
+c_fruit_ripe = 285:#7E6E50
+c_catkin = 133:#B6AE88
+
+[shrub_species_35]
+name = y_pic_abi
+; Picea abies (L.) H. Karst., young
+height = 1, 5
+width = 0.5, 0.7
+classes = CONIFER_BUSH
+dead = 0.03
+spread_days = 6
+st_models = y_pic_abi_s1.st9, y_pic_abi_s2.st9
+leaf_kind = needles
+; drawing (r3\da_shrub_common.h shrub_prof)
+leaf_outline = narrow
+leaflet_ratio = 0.521
+translucency = 0.08
+gloss = 0.35
+flutter = 0.03
+fold = 0
+underside = 1.15, 0.05
+jitter = 0.15, 0.06
+bloom_shape = cone
+petals = 0
+fruit_shape = cone
+fruits = 1
+catkin_shape = none
+bark = 0.5, 0.15, 0
+needle_density = 1.2
+evergreen = 1
+lobes = 0
+autumn_mix = 0.3, 0.5, 0.3, 0.35
+; the autumn's order leaf by leaf: the weight of the height (the top first) and of the shade (+: the
+; inner leaves first - birch, aspen, poplars, willows, a conifer's old needles; -: the outer ones -
+; maples, oaks, lime; Kitao et al. 2022)
+autumn_order = 0.1, 0.6
+; the radius (m) under which its wood wears the young twig's skin, not its bark (a birch's white
+; bark on its limbs, its twigs dark)
+twig_r = 0.008
+; textures (tools/shrubs/textures; the tree layers):
+; leaf layers a, b, card, leaflet; the near leaf hull; the bark of the lower trunk and the upper bark taking
+; over between the zone's heights (shares of the tree's height above the ground, or m: its mode); lichen;
+; the squares over the elements; the bark as the species wears it
+leaf_tex = 97, 98, 99, -1
+leaf_hull = 1, 0.3333, 1, 0.6667, 1, 1
+bark_tex = 21
+lichen = 0.4
+leaf_fit = 1.0331, 1.0638, 0.0165, 0.2361
+card_fit = 1.0331, 1.0638, 0.0165
+young_relief = 0.25
+; the spray card's own coverage of its square (the far mass's clumps)
+card_cover = 0.2824
+; season keys (day of year: value; colours sRGB)
+leaf_out = 1:1
+leaf_grow = 1:1
+autumn = 157:0.08, 165:0, 255:0, 280:0.064, 305:0.08
+fallen = 157:0.08, 165:0, 272:0, 305:0.08
+bloom = 116:0, 131:1, 143:1, 154:0
+bloom_stage = 116:0, 130:1, 144:1, 152:2
+fruit = 60:1, 115:0, 150:0, 172:1
+ripe = 60:1.3, 115:1.4, 150:0, 172:0.45, 240:0.7, 285:1
+autumn_spread = 1:0.2
+fruit_keep = 1:1
+c_young = 165:#4D552D
+c_summer = 15.5:#242D15, 45:#242D15, 74.5:#242E16, 105:#242E16, 196.5:#242E16, 288.5:#242E16, 319:#242E16, 349.5:#242D15
+c_autumn_a = 280:#857838
+c_autumn_b = 280:#6D532C
+c_dead = 305:#67412D
+c_under = 196.5:#26301A
+c_bark = 15.5:#726B64
+c_twig = 15.5:#6A5332
+c_petal = 128:#A84A40
+c_centre = 128:#C8A040
+c_fruit_unripe = 285:#4F3923
+c_fruit_ripe = 285:#877059
+c_catkin = 128:#BFAE58
+
 [shrub_community_1]
 name = pine_moist
 species = fra_aln:50, rub_ida:15, sal_aur:10, cor_ave:8, jun_com:6, euo_ver:6, ame_spi:3, lon_xyl:2
@@ -4657,6 +4901,127 @@ species = rub_ida:32, sam_rac:18, sal_cap:15, fra_aln:15, rub_cae:10, sal_cin:10
 [shrub_community_10]
 name = hedgerow
 species = ros_can:22, cra_mon:16, sam_nig:15, pru_cer:12, amo_fru:10, ame_spi:8, rub_ida:6, cyt_sco:6, ros_maj:5
+
+[shrub_community_25]
+name = l01_escape
+species = y_pin_syl:88, ros_can:13, syr_vul:11, sam_nig:11, cra_mon:9, pru_cer:9, sal_cin:9, fra_aln:8, jun_com:8, rub_ida:6, sal_cap:5, rub_cae:4, euo_eur:4, y_pic_abi:4, cyt_sco:3, cha_rut:3, rib_uva:2, cor_ave:2, vib_opu:1
+
+[shrub_community_26]
+name = k00_marsh
+species = y_pin_syl:92, sal_cin:34, fra_aln:14, sal_aur:10, sal_tri:9, sal_pen:8, vib_opu:6, rib_nig:6, sal_vim:5, rub_cae:4, y_pic_abi:4, jun_com:4, pad_avi:3, sal_ros:1
+
+[shrub_community_27]
+name = l02_garbage
+species = y_pin_syl:96, sal_cap:18, ros_can:14, sam_nig:13, rub_ida:11, amo_fru:9, sal_cin:8, cra_mon:7, hip_rha:6, rub_cae:5, sal_acu:4, y_pic_abi:4, cyt_sco:3, fra_aln:2
+
+[shrub_community_28]
+name = l03_agroprom
+species = y_pin_syl:62, y_pic_abi:34, cor_ave:16, syr_vul:11, euo_eur:10, euo_ver:9, phi_cor:8, cra_mon:8, sam_nig:8, sal_cin:7, fra_aln:6, lon_xyl:5, ros_can:5, jun_com:4, vib_opu:3, rib_nig:2, pru_cer:2
+
+[shrub_community_29]
+name = l04_darkvalley
+species = y_pin_syl:78, cor_ave:28, y_pic_abi:16, euo_ver:13, euo_eur:11, lon_xyl:9, fra_aln:8, pad_avi:7, vib_opu:6, jun_com:6, cra_mon:5, sal_cin:5, ros_can:4, rub_ida:2, rub_cae:2
+
+[shrub_community_30]
+name = k01_darkscape
+species = y_pin_syl:80, cor_ave:22, euo_ver:12, fra_aln:11, cra_mon:10, y_pic_abi:10, jun_com:10, ros_can:9, euo_eur:8, lon_xyl:6, rub_ida:6, vib_opu:5, cha_rut:4, cyt_sco:4
+
+[shrub_community_31]
+name = k02_trucks_cemetery
+species = y_pin_syl:82, jun_com:18, fra_aln:17, cha_rut:15, cyt_sco:13, sal_cap:10, ros_can:9, ame_spi:7, sal_acu:6, rub_ida:6, hip_rha:4, cra_mon:3, euo_ver:2
+
+[shrub_community_32]
+name = l05_bar
+species = y_pin_syl:70, y_pic_abi:30, sam_nig:22, syr_vul:17, sal_cap:12, phi_cor:9, amo_fru:8, ros_can:8, pru_cer:7, cra_mon:6, ros_maj:4, rub_cae:4, sal_cin:3
+
+[shrub_community_33]
+name = l06_rostok
+species = y_pin_syl:90, sal_cap:18, sam_nig:15, ros_can:12, rub_ida:10, sal_cin:10, y_pic_abi:10, amo_fru:9, cra_mon:7, pru_cer:6, rub_cae:5, syr_vul:5, hip_rha:3
+
+[shrub_community_34]
+name = new_military
+species = y_pin_syl:66, y_pic_abi:20, fra_aln:18, jun_com:14, rub_ida:11, cyt_sco:10, cha_rut:9, cor_ave:8, syr_vul:8, euo_ver:6, ros_can:6, ame_spi:5, sam_nig:4, sal_cin:4, rib_uva:3
+
+[shrub_community_35]
+name = l08_yantar
+species = y_pin_syl:84, sal_cin:28, fra_aln:16, sal_aur:11, jun_com:10, sal_tri:9, sal_pen:7, sal_ros:7, rub_ida:6, y_pic_abi:6, vib_opu:5, sal_acu:4, rib_nig:3
+
+[shrub_community_36]
+name = l09_deadcity
+species = y_pin_syl:70, y_pic_abi:30, syr_vul:20, sam_nig:15, phi_cor:11, cra_mon:9, ros_can:9, pru_cer:9, ros_maj:6, sam_rac:5, sal_cap:5, amo_fru:4, ame_spi:4, vib_opu:3
+
+[shrub_community_37]
+name = l10_limansk
+species = y_pin_syl:64, y_pic_abi:30, syr_vul:19, phi_cor:12, pru_cer:11, sam_nig:11, ros_maj:7, rib_nig:7, cor_ave:6, vib_opu:6, jun_com:6, rib_uva:5, ros_can:5, cra_mon:5, sal_vim:3, rub_ida:3
+
+[shrub_community_38]
+name = l10_radar
+species = y_pin_syl:64, fra_aln:24, y_pic_abi:18, jun_com:18, rub_ida:16, cha_rut:12, euo_ver:8, sal_cap:7, cyt_sco:6, ame_spi:6, cor_ave:4, sam_rac:3, sal_aur:3
+
+[shrub_community_39]
+name = red_forest
+species = y_pin_syl:94, rub_ida:25, fra_aln:17, sam_rac:14, sal_cap:13, sal_cin:8, sal_aur:6, jun_com:6, rub_cae:5, cyt_sco:4, cha_rut:4, ros_can:2
+
+[shrub_community_40]
+name = l11_hospital
+species = y_pin_syl:48, y_pic_abi:46, syr_vul:22, phi_cor:16, sam_nig:11, cra_mon:10, euo_eur:8, ros_maj:7, sam_rac:6, jun_com:6, ame_spi:5, ros_can:5, vib_opu:5, sal_cap:5
+
+[shrub_community_41]
+name = l11_pripyat
+species = y_pin_syl:72, y_pic_abi:28, syr_vul:18, ros_can:14, sam_rac:10, sam_nig:10, phi_cor:9, sal_cap:9, cra_mon:8, ros_maj:6, amo_fru:5, hip_rha:4, ame_spi:4, vib_opu:3
+
+[shrub_community_42]
+name = pripyat
+species = y_pin_syl:80, y_pic_abi:18, syr_vul:14, ros_can:12, sam_nig:9, fra_aln:9, sam_rac:8, sal_cap:8, phi_cor:7, cra_mon:7, rub_ida:6, cor_ave:5, amo_fru:4, sal_cin:4, hip_rha:4, euo_ver:3, jun_com:2
+
+[shrub_community_43]
+name = l12_stancia
+species = y_pin_syl:88, sal_acu:15, hip_rha:13, ros_can:12, y_pic_abi:12, amo_fru:11, sam_nig:10, sal_cap:10, sal_tri:7, cra_mon:6, syr_vul:6, rub_cae:5, sal_cin:5
+
+[shrub_community_44]
+name = l12_stancia_2
+species = y_pin_syl:100, sal_acu:21, sal_tri:15, sal_vim:11, hip_rha:11, sal_cin:10, amo_fru:9, sal_cap:7, rub_cae:6, ros_can:5, sal_ros:3, sam_nig:2
+
+[shrub_community_45]
+name = l13_generators
+species = y_pin_syl:68, fra_aln:23, rub_ida:17, y_pic_abi:16, jun_com:16, cor_ave:9, cha_rut:9, euo_ver:8, sal_cap:6, sam_rac:6, sal_aur:5, ame_spi:4, sal_cin:2
+
+[shrub_community_46]
+name = jupiter
+species = y_pin_syl:88, ros_can:13, sam_nig:11, sal_cap:10, syr_vul:9, sal_cin:9, amo_fru:8, fra_aln:8, cra_mon:7, cyt_sco:6, y_pic_abi:6, jun_com:6, hip_rha:5, rub_ida:5, sal_acu:5, cha_rut:2, rub_cae:2
+
+[shrub_community_47]
+name = zaton
+species = y_pin_syl:94, sal_tri:17, sal_cin:14, sal_vim:12, amo_fru:12, sal_acu:9, rub_cae:7, sal_pen:6, jun_com:6, vib_opu:5, cra_mon:5, ros_can:5, fra_aln:4, euo_eur:2, rib_nig:2
+
+[shrub_levels]
+jupiter = jupiter
+jupiter_underground = jupiter
+k00_marsh = k00_marsh
+k01_darkscape = k01_darkscape
+k02_trucks_cemetery = k02_trucks_cemetery
+l01_escape = l01_escape
+l02_garbage = l02_garbage
+l03_agroprom = l03_agroprom
+l03u_agr_underground = l03_agroprom
+l04_darkvalley = l04_darkvalley
+l05_bar = l05_bar
+l06_rostok = l06_rostok
+l07_military = new_military
+l08_yantar = l08_yantar
+l08u_brainlab = l08_yantar
+l09_deadcity = l09_deadcity
+l10_limansk = l10_limansk
+l10_radar = l10_radar
+l10_red_forest = red_forest
+l11_hospital = l11_hospital
+l11_pripyat = l11_pripyat
+l12_stancia = l12_stancia
+l12_stancia_2 = l12_stancia_2
+l13_generators = l13_generators
+new_military = new_military
+pripyat = pripyat
+zaton = zaton
 
 [shrub_grass_community]
 old_field = old_field

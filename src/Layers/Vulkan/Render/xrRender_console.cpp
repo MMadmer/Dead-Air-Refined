@@ -26,7 +26,6 @@
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
 #include "Layers/Vulkan/Deferred/da_texload.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
-#include "Layers/Vulkan/Render/da_shrubs.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_trees.h"
 #include "Layers/Vulkan/Render/da_ground.h"
@@ -537,24 +536,18 @@ int ps_r__gpu_driven = -1;
 // Mesh-shader grass: 0 the vertex path, 1 mesh, -1 auto (the default, as r__gpu_driven): mesh grass cuts
 // the CPU grass work from 8.6 to 1.8 ms a frame on the foliage save and costs 0.4-0.6 ms of GPU (mesh.md).
 int ps_r__grass_mesh = -1;
-// QA: 0 draws the stock bushes again in place of the procedural shrubs (SHRUBS.md).
+// QA: 0 draws no bushes - the plants' cost without them (SHRUBS.md).
 int ps_r__shrubs = 1;
 // QA: 0 draws the stock reed models again in place of the blades' reed beds (GRASS.md, reed beds).
 int ps_r__reeds = 1;
-// QA: draws of the shrubs left out (bits: 1 wood, 2 leaves, 4 blooms, 8 clusters, 16 blobs, 32 every shadow map; the
-// leaves one by one: 64 the shaped ones, 128 the cut quads, 256 the near sprays).
-int ps_r__dbg_shrubs = 0;
-float ps_r__shrubs_lod_scale = 1.f;
-int ps_r__shrubs_force_tier = -1;
-// QA: 0 draws the stock trees again in place of the SpeedTree models (TREES.md).
+// QA: 0 draws the stock trees and bushes again in place of the SpeedTree models (TREES.md).
 int ps_r__trees = 1;
-// QA: draws of the trees left out (bits: 1 the wood, 8 the foliage, 256 the billboards, 512 every shadow map and the
+// QA: draws of the plants left out (bits: 1 the wood, 8 the foliage, 256 the billboards, 512 every shadow map and the
 // rain map; 65536 the leaves' pixels out at once - their vertices' cost alone).
 int ps_r__dbg_trees = 0;
-// QA: 0 the trees' view drawn without the GPU cut (r3\da_tree_mesh_cut.cs) - an A/B.
+// QA: 0 the plants' view drawn without the GPU cut (r3\da_tree_mesh_cut.cs) - an A/B.
 int ps_r__trees_cut = 1;
-// The GPU cuts cull by the depth drawn so far (da_veg.cpp mesh_cut: the opaque world; cut_dispatch, the shrubs': the trees
-// too); 0 for QA.
+// The GPU cut culls by the depth drawn so far (da_veg.cpp mesh_cut: the opaque world); 0 for QA.
 int ps_r__trees_occlusion = 1;
 // Level pieces (r2_loader.cpp): streamed by distance; 0 loads every piece with the level and keeps it.
 int ps_r__pieces_stream = 1;
@@ -577,20 +570,10 @@ int ps_r__autolod = 1;
 int ps_r__autolod_min_tris = 400;
 float ps_r__autolod_px = 2.f;
 float ps_r__autolod_scale = 1.f;
-// The shrubs' view through the GPU cut (da_veg.cpp emit: out of the view, behind the depth, the wood's wire rule); 0 for QA.
-int ps_r__shrubs_cut = 1;
-// QA: the vegetation's soft switches (bits, all on by default; off: the hard switch, an A/B) - 1 the thinned prefixes'
-// soft ends (da_veg.cpp emit_thinned), 8 the thinned prefixes taken from the foliage on now (da_veg.cpp Foliage; off: the
-// lists' own first elements).
-int ps_r__veg_soft = 15;
-// QA: the plants with more elements to bend than axes bent once an axis (da_veg.cpp choose_axis_bends); 0 for an A/B.
-int ps_r__veg_axis_bends = 1;
 // QA: the wood's bark in false colour (TREES.md; da_shrub_wood.ps, its main's last block and shrub_dbg_*): 1 what draws
 // it, 2 its counts of tiles round the stem, 3 the upper bark's zone, 4 the first mapping's checker, 5 the second's.
 int ps_r__dbg_wood = 0;
 float ps_r__trees_lod_scale = 1.f;
-// QA: the shrubs' leaves end at their pixel floors over it.
-float ps_r__shrubs_far_detail = 1.f;
 int ps_r__trees_st_lod = -1;
 int ps_r__trees_st_far = 2;
 int ps_r__dbg_grass_ab = 0;
@@ -2416,12 +2399,10 @@ void xrRender_initconsole()
     CMD2(CCC_DaCallArg, "r__grass_species_pin", &da_grass_pin_species);
     CMD2(CCC_DaCallArg, "r__vram_census", &da_vram_census);
     CMD2(CCC_DaCall, "r__snow_stats", &da_snow_stats);
-    // QA: the procedural shrubs (SHRUBS.md) - the stock bushes back for an A/B, the frame's numbers, one species everywhere.
+    // QA: the bushes (SHRUBS.md) - none drawn, one species everywhere (their numbers and the nearest are the plants').
     CMD4(CCC_RuntimeInteger, "r__shrubs", &ps_r__shrubs, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__reeds", &ps_r__reeds, 0, 1);
-    CMD2(CCC_DaCall, "r__shrubs_stats", &da_shrubs_stats);
     CMD2(CCC_DaCallArg, "r__shrubs_species_pin", &da_shrubs_pin_species);
-    CMD2(CCC_DaCallArg, "r__shrubs_probe", &da_shrubs_probe);
     // (10 + n: QA, the snow layer cut short after its stage n, for the stages' costs - SNOW.md, costs)
     CMD4(CCC_RuntimeInteger, "r__dbg_snow", &ps_r__dbg_snow, 0, 19);
     CMD4(CCC_RuntimeFloat, "r__snow_glint", &ps_r__snow_glint, 0.f, 4.f);
@@ -2429,11 +2410,8 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__snow_shadow", &ps_r__snow_shadow, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__dbg_grass", &ps_r__dbg_grass, 0, 4095);
     CMD4(CCC_RuntimeFloat, "r__dbg_grass_eye", &ps_r__dbg_grass_eye, -50.f, 50.f);
-    CMD4(CCC_RuntimeInteger, "r__dbg_shrubs", &ps_r__dbg_shrubs, 0, 511);
-    CMD4(CCC_RuntimeFloat, "r__shrubs_lod_scale", &ps_r__shrubs_lod_scale, 0.05f, 20.f);
-    CMD4(CCC_RuntimeInteger, "r__shrubs_force_tier", &ps_r__shrubs_force_tier, -1, 3);
-    // QA: the trees (TREES.md) - the stock trees back for an A/B, the frame's numbers, one kind or one species, the
-    // nearest trees; draws left out, the levels' distances scaled, every tree on one wood level.
+    // QA: the plants (TREES.md) - the stock trees and bushes back for an A/B, the frame's numbers, one kind or one species,
+    // the nearest plants; draws left out, the levels' distances scaled, every plant on one level.
     CMD4(CCC_RuntimeInteger, "r__trees", &ps_r__trees, 0, 1);
     CMD2(CCC_DaCall, "r__trees_stats", &da_trees_stats);
     CMD2(CCC_DaCallArg, "r__trees_species_pin", &da_trees_pin_species);
@@ -2457,17 +2435,13 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__autolod_px", &ps_r__autolod_px, 0.25f, 32.f);
     CMD4(CCC_RuntimeFloat, "r__autolod_scale", &ps_r__autolod_scale, 0.05f, 20.f);
     CMD2(CCC_DaCall, "r__autolod_stats", &da_autolod_stats);
-    CMD4(CCC_RuntimeInteger, "r__shrubs_cut", &ps_r__shrubs_cut, 0, 1);
     {
         // QA: the vegetation's frame walked by the workers or by its task alone
         extern int ps_r__veg_mt;
         CMD4(CCC_RuntimeInteger, "r__veg_mt", &ps_r__veg_mt, 0, 1);
     }
-    CMD4(CCC_RuntimeInteger, "r__veg_soft", &ps_r__veg_soft, 0, 15);
-    CMD4(CCC_RuntimeInteger, "r__veg_axis_bends", &ps_r__veg_axis_bends, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__dbg_wood", &ps_r__dbg_wood, 0, 6);
     CMD4(CCC_RuntimeFloat, "r__trees_lod_scale", &ps_r__trees_lod_scale, 0.05f, 20.f);
-    CMD4(CCC_RuntimeFloat, "r__shrubs_far_detail", &ps_r__shrubs_far_detail, 0.25f, 4.f);
     CMD4(CCC_RuntimeInteger, "r__trees_st_lod", &ps_r__trees_st_lod, -1, 7);
     CMD4(CCC_RuntimeInteger, "r__trees_st_far", &ps_r__trees_st_far, 0, 8);
     // QA: the billboards' runtime bake (TREES.md) - both atlases and the stock path's level_lods copy into $screenshots$,

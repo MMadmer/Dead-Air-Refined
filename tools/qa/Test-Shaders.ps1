@@ -62,7 +62,7 @@ $tree = Join-Path $env:TEMP "dar-shader-check-$PID"
 if (Test-Path -LiteralPath $tree) { Remove-Item -LiteralPath $tree -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $tree | Out-Null
 
-foreach ($layer in @("configs\shaders\r3", "xtra\shaders\r3", "ours\shaders\r3")) {
+foreach ($layer in @("r3", "configs\shaders\r3", "xtra\shaders\r3", "ours\shaders\r3")) {
     $src = Join-Path $Unpack $layer
     if (Test-Path -LiteralPath $src) { Copy-Item (Join-Path $src "*") $tree -Recurse -Force }
 }

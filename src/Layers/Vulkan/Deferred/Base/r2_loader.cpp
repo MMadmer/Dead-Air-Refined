@@ -80,7 +80,7 @@ void CRender::level_Load(IReader* fs)
         R_ASSERT2(chunk, "Level doesn't builded correctly.");
         u32 count = chunk->r_u32();
         Shaders.resize(count);
-        // The names stay for the procedural shrubs' content keys (da_shrubs.cpp) and the -wvdbg listing.
+        // The names stay for the plants' content keys (da_veg.cpp) and the -wvdbg listing.
         ShaderNames_dbg.clear();
         ShaderNames_dbg.resize(count);
         for (u32 i = 0; i < count; i++) // skip first shader as "reserved" one

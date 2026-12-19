@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The trees' SpeedTree models: the foliage's vertex shader. Each leaf of the model is a procedural leaf under
+// The trees' and the bushes' SpeedTree models: the foliage's vertex shader. Each leaf of the model is a procedural leaf under
 // da_shrub_leaf.ps: its season (when it comes out and falls, by its orders, da_trees.cpp build_meshes), its size growing
 // about its anchor, its colour, a withered leaf's, a dead tree bare; the texture's layer, mirror and flutter by its
-// identity (a hash of its anchor). Every vertex of a leaf moves with its anchor's limb and the trunk; it flutters about
-// its anchor, more toward its tip. Over the band a tree fades into its billboard in, its leaves leave by their own hashes,
+// identity (a hash of its anchor). Every vertex of a leaf moves with its anchor's limb and the trunk, a bush's with the axis
+// its anchor sits on; it flutters about its anchor, more toward its tip. Over the band a tree fades into its billboard in, its leaves leave by their own hashes,
 // each shrinking into its anchor.
 // The foliage is the model's own leaves at every distance, thinned tree by tree (da_trees.cpp kStLeafPx): a tree at z
 // wears the first leaves of the model's by their rank, da_tree_mesh_lod.x over its scale squared of them, each grown by
@@ -15,7 +15,7 @@
 // SHRUB_SHADOW: the shadow maps' and the rain map's. TREE_MESH_LEAF_FAR: the far levels' (from r__trees_st_far on), with
 // no flutter - a leaf moves with its limb and the trunk alone, its motion vector by that sway.
 //
-// A leaf's record (32 bytes): its anchor (model space), its limb's word, its rank, fall and light (a byte each), its
+// A leaf's record (32 bytes): its anchor (model space), its motion's word (da_tree_mesh_vs.h tree_mesh_move), its rank, fall and light (a byte each), its
 // length - its farthest vertex from the anchor, model metres - and its width over its length (half floats), its middle
 // off its anchor (half floats) and its identity (16 bits).
 
@@ -30,9 +30,9 @@
 #define TREE_MESH_THIN_EDGE	0.2f
 
 #ifndef TREE_MESH_LEAF_FAR
-// A leaf's place: its anchor and its offset (world), fluttered by W, its limb and the trunk.
+// A leaf's place: its anchor and its offset (world), fluttered by the wind, then moved with what bears it.
 float3	tree_mesh_leaf_at	(shrub_inst I, float3 aw, float3 o, float3 side, float3 mid, float tip, float hash, float amp, float lit,
-	uint limb, float h, bool prev, inout float3 n)
+	uint word, float h, bool prev, inout float3 n, inout float3 t)
 {
 	const float3 root = float3(I.xf[0].w, I.xf[1].w, I.xf[2].w);
 	const float2 fl = shrub_flutter(aw, root, hash, amp, lit, shrub_wind_at(I, prev));
@@ -41,7 +41,9 @@ float3	tree_mesh_leaf_at	(shrub_inst I, float3 aw, float3 o, float3 side, float3
 	sincos(fl.y, sr1, cr1);
 	const float3 of = shrub_rotate(shrub_rotate(o, side, sp1, cp1), mid, sr1, cr1);
 	n = shrub_rotate(shrub_rotate(n, side, sp1, cp1), mid, sr1, cr1);
-	return tree_mesh_sway(aw + lerp(o, of, tip), I, limb, h, prev);
+	float3 q = aw + lerp(o, of, tip);
+	tree_mesh_move(q, n, t, I, word, h, prev);
+	return q;
 }
 #endif
 
@@ -90,14 +92,16 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	const float3 o = shrub_world_dir(I, mid_m + (V.p - mid_m) * sc - anchor) * grow;
 	const float h = shrub_root_height(I, aw);
 	float3 n = normalize(shrub_world_nrm(I, V.n));
-	const float3 tw = normalize(shrub_world_dir(I, V.d));
+	const float3 side = normalize(shrub_world_dir(I, V.d));
+	float3 tw = side;
 #ifdef TREE_MESH_LEAF_FAR
-	const float3 q = tree_mesh_sway(aw + o, I, la.w, h, false);
+	float3 q = aw + o;
+	tree_mesh_move(q, n, tw, I, la.w, h, false);
 #else
-	const float3 mid = normalize(cross(n, tw) + float3(0.0f, 1e-5f, 0.0f));
+	const float3 n0 = n, mid = normalize(cross(n, side) + float3(0.0f, 1e-5f, 0.0f));
 	const float tip = saturate(1.0f - V.uv.y);
 	const float amp = shrub_prof(sp, 1).z;
-	const float3 q = tree_mesh_leaf_at(I, aw, o, tw, mid, tip, hash, amp, lit, la.w, h, false, n);
+	const float3 q = tree_mesh_leaf_at(I, aw, o, side, mid, tip, hash, amp, lit, la.w, h, false, n, tw);
 #endif
 	const uint kind = uint(shrub_prof(sp, 0).x + 0.5f) == SHRUB_LEAF_NEEDLES ? SHRUB_LEAF_NEEDLES : SHRUB_LEAF_SIMPLE;
 	const float layer = shrub_leaf_layer(sp, hash);
@@ -113,11 +117,14 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	float3 qp = q;
 	[branch] if (shrub_mv_deform(aw))
 	{
+		float3 tp = side;
 #ifdef TREE_MESH_LEAF_FAR
-		qp = tree_mesh_sway(aw + o, I, la.w, h, true);
-#else
 		float3 np = n;
-		qp = tree_mesh_leaf_at(I, aw, o, tw, mid, tip, hash, amp, lit, la.w, h, true, np);
+		qp = aw + o;
+		tree_mesh_move(qp, np, tp, I, la.w, h, true);
+#else
+		float3 np = n0;
+		qp = tree_mesh_leaf_at(I, aw, o, side, mid, tip, hash, amp, lit, la.w, h, true, np, tp);
 #endif
 	}
 	// (The look is flat over a triangle - its first vertex's, da_trees.cpp build_meshes: made for that vertex alone.)

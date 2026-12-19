@@ -452,7 +452,27 @@ gained `content_id`, `content_manifest`, `content_incomplete` and
 `skipped_bundles`; no report has been captured since, so the privacy scan row
 above does not cover them.
 
+## Shrubs as SpeedTree models (1.7.0)
+
+The QA rig on the player's settings (1440p, Extreme, ray tracing Ultra), Vulkan.
+
+| Gate | Content/runtime | Result |
+| --- | --- | --- |
+| Every model is its species | `view_st9.py --photos`: the 76 models in leaf and bare beside the photographs of their species | Pass: the forms, heights, breadths, stems and the share of the body the leaves hide; six lopsided small ones were fitted again |
+| Every model is read and placed | Cordon, the Marsh, the Red Forest, Pripyat; the level log's model lines, `r__trees_probe templates` | Pass: 2 078, 6 653, 2 437 and 3 653 bushes, none refused; the species' shares are the level's community's (the Marsh grey willow 59 %, alder buckthorn 17 %; the Red Forest goat willow 38 %, alder buckthorn 18 %; Pripyat elder 29 %, hawthorn 23 %, dog rose 21 %) |
+| The year, day by day | `tree_look`, `r__shrubs_species_pin all`, `r__season` with `r__season_day` from March to January | Pass: catkins on bare twigs in March, the flush in April, each species in flower on its days, fruits ripe from July to October, the autumn colours, bare in winter with a guelder rose's berries kept |
+| Flowers and fruits sit on their twigs at their real size | The same, from 1.2 to 3 m: bird cherry, lilac, both elders, guelder rose, mock orange, false indigo, currant, dog rose, sea buckthorn, hawthorn, spindle, raspberry | Pass: florets, not cards; merged into an even head beyond the pixels |
+| A bush gives way | `Run-WaterQa.ps1 -Scenario shrub_touch -Save trees`: still, the actor in the bush, the actor gone, a blast at 250 and 600 ms, still again | Pass: the limbs part round the body and come back, the twigs stay on them; the blast throws the crown and it settles. The mean change against the first still shot, of 255: 11.5 with the body, 3.6 when it is gone, 27.5 and 22.6 in the blast, 3.7 still again (the crown's own movement) |
+| The wind | `tree_look`, a grey willow in `wind_force` 0, 0.6 and 1.2 | Pass: the crown leans and its twigs stream downwind, nothing parts from its twig |
+| Nothing flashes while walking | `Run-WaterQa.ps1 -Scenario shadow_motion` (the row "Nothing flashes while walking" below) | Pass: no flash (the tool's limit is 1 of 255; the cascades' race gave 2.6 and more); the worst frame stands 0.34 off its neighbours' line with the traced shadows and 0.43 without, several frames of each walk alike (0.3) |
+| Cost | `r__gpu_log 15`, `r__shrubs 1` and `0` in turn, two levels | Pass: 1.0 ms of a frame on Cordon, 0.7 in the open and 3.7 inside a thicket on the Marsh (`SHRUBS.md`, "Cost") |
+| Video memory | `r__vram_census` on Cordon | Pass: 4.6 GB of the 7.25 GB budget |
+| The shaders compile | `Test-Shaders.ps1` (FXC); `Check-DxcShaders.py --sm 6_6`, with `--vulkan --spirv` and without, `--filter da_shrub` and `--filter da_tree` (a part of a name, no pattern: one that matches nothing passes with 0 of 0 compiled) | Pass: 72 of 72 and 118 of 118 to SPIR-V; the 24 failures of `da_tree` are six files removed before (`da_tree_patch*`, `da_tree_stock*`; 9dea58d5c), which the tool finds in its old unpacked archive and the game's archive does not hold |
+
 ## Procedural shrubs (1.6.0)
+
+The DirectX renderers' bushes; the Vulkan renderer draws models since 1.7.0 (above) and has none of the commands
+`r__shrubs_stats`, `r__shrubs_cut`, `r__shrubs_force_tier` and `r__dbg_shrubs`.
 
 | Gate | Content/runtime | Result |
 | --- | --- | --- |
@@ -479,7 +499,7 @@ above does not cover them.
 | --- | --- | --- |
 | The engine builds with the trees | `tools\build\build_x64.ps1` (the vegetation core, the shrubs, the trees' population and Vulkan's `.st9` reader; R4, R5 and Vulkan) | To test |
 | The vegetation shaders compile | `tools\qa\Test-Shaders.ps1 -Shader <name>` and `-Dxc`, the 35 vegetation shaders (`da_shrub_*`, `da_tree_*`) | To test |
-| The shrubs are unchanged by the core | QA rig, Cordon, Extreme; the shrubs' own gates above (`r__shrubs_stats`, the colour views, the forced tiers, the cost) against their figures before the core | To test: the same bushes, templates and elements, the same images and costs within the runs' noise |
+| The shrubs are unchanged by the core (DirectX) | QA rig, Cordon, Extreme; the shrubs' own gates above (`r__shrubs_stats`, the colour views, the forced tiers, the cost) against their figures before the core | To test: the same bushes, templates and elements, the same images and costs within the runs' noise |
 | The stock trees are replaced | QA rig, Vulkan, Cordon load, Extreme; `r__trees_stats`, `r__trees_probe`; then `r__trees 0` and `1` live | To test: every TREE and YOUNG kind drawn as a SpeedTree model of its species, the STOCK kinds (the logs, the windfalls, the stumps) and the lying trees standing stock; `r__trees 0` brings every stock tree back, `1` the SpeedTree ones, no stock card left standing in either view; the registry and the ray tracing scene rebuilt, the temporal history reset |
 | The SpeedTree models read | QA rig, Vulkan, Cordon load; the level log's model lines | To test: every model of `st_models` read (`* [trees] st9 <name>: ...` and the meshes' sum), no `refused` line, no kind left stock for a missing model |
 | The trunk on the stock root | QA rig, July noon; an oak, a young oak and a dead oak from 2, 10 and 30 m, `r__trees 0` and `1` | To test: the model's trunk rises where the stock trunk stood, no floating or sunk root, the bark the species' (its upper bark over its zone) |

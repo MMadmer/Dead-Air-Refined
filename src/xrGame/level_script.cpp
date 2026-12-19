@@ -951,24 +951,22 @@ void CLevel::script_register(lua_State* luaState)
     using namespace luabind;
     using namespace luabind::policy;
 
-    class_<CEnvDescriptor>("CEnvDescriptor")
-        .def_readonly("fog_density", &CEnvDescriptor::fog_density)
-        .def_readonly("far_plane", &CEnvDescriptor::far_plane),
-
-    class_<CEnvironment>("CEnvironment")
-        .def("current", current_environment)
-        .def("wind_speed", env_wind_speed)
-        .def("wind_direction", env_wind_direction)
-        .def("wind_gust", env_wind_gust)
-        .def("wind_at", env_wind_at)
-        .def("wind_at_height", env_wind_at_height)
-        .def("wind_exposure", env_wind_exposure)
-        .def("wind_blast", env_wind_blast)
-        .def("wind_press", env_wind_press)
-        .def("wind_freeze", env_wind_freeze);
-
     module(luaState)
     [
+        class_<CEnvDescriptor>("CEnvDescriptor")
+            .def_readonly("fog_density", &CEnvDescriptor::fog_density)
+            .def_readonly("far_plane", &CEnvDescriptor::far_plane),
+        class_<CEnvironment>("CEnvironment")
+            .def("current", current_environment)
+            .def("wind_speed", env_wind_speed)
+            .def("wind_direction", env_wind_direction)
+            .def("wind_gust", env_wind_gust)
+            .def("wind_at", env_wind_at)
+            .def("wind_at_height", env_wind_at_height)
+            .def("wind_exposure", env_wind_exposure)
+            .def("wind_blast", env_wind_blast)
+            .def("wind_press", env_wind_press)
+            .def("wind_freeze", env_wind_freeze),
         class_<CRayPick>("ray_pick")
             .def(constructor<>())
             .def(constructor<Fvector&, Fvector&, float, collide::rq_target, CScriptGameObject*>())
