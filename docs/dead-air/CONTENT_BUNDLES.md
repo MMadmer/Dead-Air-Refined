@@ -812,7 +812,7 @@ It hashes the source in parallel, assigns each first-level directory to a group 
 (appending new ones to `groups.ltx`), computes the content digest per bundle, and reuses the
 cached bundle when that digest already has one. Reuse is what keeps an unchanged bundle free
 across releases; `-AllowRepack` forces packing and exists for diagnosis only. Every
-bundle's chunk map is cut once, by `DarDelta.exe --chunk-map` (`-DeltaTool`, built by the
+bundle's chunk map is cut once, by `GrizzlyDelta.exe --chunk-map` (`-DeltaTool`, built by the
 ordinary engine build into `bin\x64\Release\`), and kept in the cache beside it as
 `<bundle>.chunks`.
 
@@ -820,10 +820,10 @@ ordinary engine build into `bin\x64\Release\`), and kept in the cache beside it 
 reproduces the published bytes only from exactly the files they were packed from.
 
 Each freshly packed bundle goes through `New-XdbArchive`
-(`tools/package/dead_air_x64_archive.ps1`), which packs with `DarPack.exe` (`src/utils/DarPack`,
+(`tools/package/dead_air_x64_archive.ps1`), which packs with `GrizzlyPack.exe` (`src/utils/GrizzlyPack`,
 built by the ordinary engine build into `bin\x64\Release\`) and then has AXRToolset's
 `converter.exe` unpack it and compares every member hash: the program that reads the archive back
-is not the one that wrote it. `DarPack` writes the same bytes for the same files on every machine,
+is not the one that wrote it. `GrizzlyPack` writes the same bytes for the same files on every machine,
 and for stored files they are the bytes `converter.exe -pack` wrote in the releases before it - a
 repack of the whole content into an empty cache gives the published names. The generated header sets `auto_load = true`,
 `entry_point = $fs_root$\gamedata\` and `level_ver = <content digest>`; the compatibility

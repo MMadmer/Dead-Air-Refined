@@ -4,7 +4,7 @@
 // Cuts the chunk map published beside a content bundle. A release-time tool, never shipped to a
 // player.
 //
-//   DarDelta.exe --chunk-map <bundle.xdb0> <out.chunks>
+//   GrizzlyDelta.exe --chunk-map <bundle.xdb0> <out.chunks>
 //
 // The map lists the bundle's content-defined chunks - length and hash, nothing else. A client
 // cuts whatever revision of the slot it already holds with the same function
@@ -101,7 +101,7 @@ int wmain(int argc, wchar_t** argv)
 {
     if (argc != 4 || std::wstring_view(argv[1]) != L"--chunk-map")
     {
-        std::fwprintf(stderr, L"usage: DarDelta --chunk-map <bundle.xdb0> <out.chunks>\n");
+        std::fwprintf(stderr, L"usage: GrizzlyDelta --chunk-map <bundle.xdb0> <out.chunks>\n");
         return 2;
     }
 

@@ -470,7 +470,7 @@ $manifestFiles = Get-Content -LiteralPath $runtimeManifestPath |
     Where-Object { $_ }
 # Build-time tools land in the same output directory as the runtime but never ship: the delta
 # cutter and the archive packer are consumed by the packaging scripts on the release machine only.
-$buildOnlyTools = @("DarDelta.exe", "DarPack.exe")
+$buildOnlyTools = @("GrizzlyDelta.exe", "GrizzlyPack.exe")
 $actualRuntimeFiles = Get-ChildItem -LiteralPath $runtimeRoot -File |
     Where-Object { $_.Extension -in ".exe", ".dll" -and $_.Name -notin $buildOnlyTools } |
     Sort-Object Name |

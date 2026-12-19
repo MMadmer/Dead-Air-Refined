@@ -6,8 +6,8 @@
 # cp1251 text fix-ups - lives in New-DeadAirCompatibilityArchive and must never run over a
 # texture bundle.
 #
-# DarPack.exe, built from src/utils/DarPack with the engine, writes the archive; AXRToolset's converter only reads it
-# back. Two independent programs agreeing on every file is the check.
+# GrizzlyPack.exe, built from src/utils/GrizzlyPack with the engine, writes the archive; AXRToolset's
+# converter only reads it back. Two independent programs agreeing on every file is the check.
 
 function Get-XdbFileHashes {
     [CmdletBinding()]
@@ -51,7 +51,7 @@ function New-XdbArchive {
         [Parameter(Mandatory)][string]$VerifyRoot,
         # Extensions (".st9") whose files are compressed, every one on its own. Everything else is stored.
         [string[]]$Compress = @(),
-        [string]$PackTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\DarPack.exe"),
+        [string]$PackTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyPack.exe"),
         # Skip the unpack-and-compare pass. Only for callers that verified the tree themselves.
         [switch]$SkipVerify
     )
@@ -63,7 +63,7 @@ function New-XdbArchive {
         throw "AXRToolset converter was not found: $converter"
     }
     if (-not (Test-Path -LiteralPath $PackTool -PathType Leaf)) {
-        throw "DarPack.exe was not found: $PackTool. Build the x64 Release tools first."
+        throw "GrizzlyPack.exe was not found: $PackTool. Build the x64 Release tools first."
     }
     if (-not (Test-Path -LiteralPath $StageRoot -PathType Container)) {
         throw "Stage root was not found: $StageRoot"

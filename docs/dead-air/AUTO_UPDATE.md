@@ -397,15 +397,15 @@ bundle free across releases — it is not build output and must never be deleted
 The same script cuts every bundle's chunk map, `<bundle>.chunks`, and keeps it
 in the cache beside the bundle; that map is what a client rebuilds a bundle
 from (`CONTENT_BUNDLES.md`, *Chunk maps*), so there is no switch that skips it,
-and nothing is cut per pair of releases. It shells out to `DarDelta.exe`, which
+and nothing is cut per pair of releases. It shells out to `GrizzlyDelta.exe`, which
 it expects at
-`bin\x64\Release\DarDelta.exe` and which `-DeltaTool` points elsewhere for any
-other configuration. `DarDelta` is a CMake target at `src/utils/DarDelta`, so
+`bin\x64\Release\GrizzlyDelta.exe` and which `-DeltaTool` points elsewhere for any
+other configuration. `GrizzlyDelta` is a CMake target at `src/utils/GrizzlyDelta`, so
 the ordinary engine build (`tools\build\build_x64.ps1`) produces it under
 `bin\x64\<configuration>\`; the installer build's native-helpers step has
 nothing to do with it — that step compiles the uninstaller launcher, the updater
-and the content fetcher, and nothing else. `DarPack.exe`, which writes the bundles
-and the compatibility archive, comes from the same build (`src/utils/DarPack`).
+and the content fetcher, and nothing else. `GrizzlyPack.exe`, which writes the bundles
+and the compatibility archive, comes from the same build (`src/utils/GrizzlyPack`).
 
 `tools/package/publish_dead_air_x64_content.ps1` uploads what that manifest
 names. `-Manifest` and `-BundleCache` are mandatory; `-AssetsRepo` defaults to
@@ -477,7 +477,7 @@ purpose.
 
 1. Clean build, with `src/xrCore/ProductVersion.h` bumped. The installer build
    refuses to run when `-PortVersion` disagrees with it. The same build produces
-   `bin\x64\Release\DarPack.exe` and `DarDelta.exe`, which the next step needs.
+   `bin\x64\Release\GrizzlyPack.exe` and `GrizzlyDelta.exe`, which the next step needs.
 2. `dead_air_x64_content_bundles.ps1` — new bundles, their chunk maps and the new
    `content-manifest.txt`. Review the `groups.ltx` diff before anything else:
    the builder appends an `[assign]` line for every new content directory, and

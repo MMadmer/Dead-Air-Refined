@@ -20,7 +20,7 @@ Two hashes, two jobs, and confusing them is the classic way to break this system
 Reuse ladder: a cache hit on the content digest is reused verbatim, otherwise the bundle is
 packed. Reuse is what keeps an unchanged bundle free across releases.
 
-Every bundle also gets its chunk map, <bundle>.chunks, cut by DarDelta and kept in the cache
+Every bundle also gets its chunk map, <bundle>.chunks, cut by GrizzlyDelta and kept in the cache
 beside it. Published with the bundle, it lets a client rebuild the bundle from whatever revision
 of its slot it already holds and fetch only the rest by range - from any earlier release, with
 nothing published per pair of releases.
@@ -44,7 +44,7 @@ param(
     # Force packing even when the cache could satisfy the bundle. Diagnostic only.
     [switch]$AllowRepack,
     # The chunk map cutter, built by the ordinary engine build.
-    [string]$DeltaTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\DarDelta.exe"),
+    [string]$DeltaTool = (Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyDelta.exe"),
     # Report the shard layout and stop, without packing anything. A shard assignment is
     # permanent the moment it is published, so being able to look at one first is worth a
     # switch - and it lets the scale test measure the real policy instead of a copy of it.
@@ -411,7 +411,7 @@ level_ver = $contentDigest
 # Cut once per bundle and kept beside it: a bundle's bytes never change under its name, so neither
 # does its map.
 if (-not (Test-Path -LiteralPath $DeltaTool -PathType Leaf)) {
-    throw "DarDelta.exe was not found: $DeltaTool. Build the x64 Release tools first."
+    throw "GrizzlyDelta.exe was not found: $DeltaTool. Build the x64 Release tools first."
 }
 $chunkMaps = 0
 foreach ($bundle in $bundles) {
@@ -419,7 +419,7 @@ foreach ($bundle in $bundles) {
     if (-not (Test-Path -LiteralPath $mapPath -PathType Leaf) -or -not (Test-ChunkMap -Path $mapPath -Hash $bundle.Hash -Size $bundle.Size)) {
         & $DeltaTool --chunk-map (Join-Path $BundleCache $bundle.Name) $mapPath | Out-Null
         if ($LASTEXITCODE -ne 0 -or -not (Test-ChunkMap -Path $mapPath -Hash $bundle.Hash -Size $bundle.Size)) {
-            throw "DarDelta could not cut the chunk map of $($bundle.Name)"
+            throw "GrizzlyDelta could not cut the chunk map of $($bundle.Name)"
         }
         $chunkMaps++
     }

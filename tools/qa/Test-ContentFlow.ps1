@@ -194,13 +194,13 @@ finally { Stop-Mock $mock }
 # installation sitting on the first revision. The client has to choose the rebuild - find the
 # revision it holds, fetch the map, ask only for the changed runs - from every place a previous
 # revision can be, and fall back to the whole bundle whenever the rebuild cannot work.
-$chunkTool = Join-Path $PSScriptRoot "..\..\bin\x64\Release\DarDelta.exe"
+$chunkTool = Join-Path $PSScriptRoot "..\..\bin\x64\Release\GrizzlyDelta.exe"
 if (-not (Test-Path -LiteralPath $chunkTool -PathType Leaf)) {
     # A case that cannot run is not a case that passed. This suite is a release gate, and a run
     # that quietly drops the rebuild coverage and still prints "all cases passed" is worse than
     # one that fails: it is a green light for something nobody looked at.
-    $failures.Add("the rebuild cases did not run: DarDelta.exe is not built (build it with tools\build\build_x64.ps1)")
-    Write-Host "  FAIL the rebuild cases did not run: DarDelta.exe is not built" -ForegroundColor Red
+    $failures.Add("the rebuild cases did not run: GrizzlyDelta.exe is not built (build it with tools\build\build_x64.ps1)")
+    Write-Host "  FAIL the rebuild cases did not run: GrizzlyDelta.exe is not built" -ForegroundColor Red
 }
 else {
     # Beside the work root, not inside it: New-Installation wipes the work root, and the fixture

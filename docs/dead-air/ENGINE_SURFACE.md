@@ -107,7 +107,7 @@ Not all of it is a target. Most of it is not.
 | debug-only | 7000 | 38 | 1% | no |
 
 - **not built** - `src/utils/` (its `CMakeLists.txt` adds exactly three
-  subdirectories, `xrMiscMath` and this project's own `DarDelta` and `DarPack`; the rest,
+  subdirectories, `xrMiscMath` and this project's own `GrizzlyDelta` and `GrizzlyPack`; the rest,
   including the 120k-line `mp_gpprof_server`, is never linked), `src/editors/`
   (never referenced by any `add_subdirectory`), and the GL renderer, whose
   sources are deliberately retained but excluded from the build. Deleting any

@@ -3,7 +3,7 @@
 
 // Packs a gamedata tree into an .xdb0 archive. A release-time tool, never shipped to a player.
 //
-//   DarPack.exe <tree> <header.ltx> <out.xdb0> [.ext ...]
+//   GrizzlyPack.exe <tree> <header.ltx> <out.xdb0> [.ext ...]
 //
 // The archive is three chunks: the header (the .ltx as it is), the files' bytes one after another, and the index the
 // engine's LZ coder compresses. Files of the named extensions are compressed with LZO1X-999, every one on its own, which
@@ -252,7 +252,7 @@ int wmain(int argc, wchar_t** argv)
 {
     if (argc < 4)
     {
-        std::fputs("usage: DarPack <tree> <header.ltx> <out.xdb0> [.ext ...]\n", stderr);
+        std::fputs("usage: GrizzlyPack <tree> <header.ltx> <out.xdb0> [.ext ...]\n", stderr);
         return 2;
     }
     const fs::path out = argv[3];
@@ -284,7 +284,7 @@ int wmain(int argc, wchar_t** argv)
     }
     catch (const std::exception& e)
     {
-        std::fprintf(stderr, "DarPack: %s\n", e.what());
+        std::fprintf(stderr, "GrizzlyPack: %s\n", e.what());
         std::error_code ignored;
         fs::remove(out, ignored);
         return 1;

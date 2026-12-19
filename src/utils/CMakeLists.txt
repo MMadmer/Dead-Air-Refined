@@ -1,3 +1,3 @@
-add_subdirectory(DarDelta)
-add_subdirectory(DarPack)
+add_subdirectory(GrizzlyDelta)
+add_subdirectory(GrizzlyPack)
 add_subdirectory(xrMiscMath)
