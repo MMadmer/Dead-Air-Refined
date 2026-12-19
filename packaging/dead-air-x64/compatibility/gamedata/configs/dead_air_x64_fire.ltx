@@ -10,6 +10,13 @@
 ; Value = a preset section [shader_fire_<name>] below, or "off" for an effect that should draw
 ; nothing (the glow sprites the shader flame makes redundant). Every other effect keeps its
 ; sprites; the sparks, the heat haze and the air drawn into the fire stay as they are.
+;
+; The Vulkan renderer draws no marched flame: there every fire is the simulated volume described
+; further down, at any distance and on every preset, with a grid of its own, and the smoke that
+; leaves the volume's box goes on as a thin plume. It reads a preset from [shader_volume_<name>]
+; where this file has one (the sections after the presets: each inherits its preset and states
+; what the volume takes differently), and from [shader_fire_<name>] otherwise. The DirectX
+; renderers read [shader_fire_<name>] alone.
 
 [shader_fire]
 explosions\effects\campfire_flame               = campfire
@@ -60,6 +67,18 @@ explosions\effects\campfire_flame_bed_fireplace = fireplace
 ; fluid_absorb      how much the plume swallows
 ; fluid_ember       the glow the hot gas leaves on the wood under it
 ; fluid_core_t      the temperature that reads as a white core
+;
+; Read by the Vulkan renderer alone:
+;
+; fluid_flame       how hard a flame's soot radiates (a blast's: fluid_emission)
+; fluid_ceiling     the level a flame's strongest colour channel runs up to, 1 = full; its hue is kept
+;                   on the way. 0 (a blast) cuts the brightness at a fixed level, a fireball's colours
+; fluid_detail      how far the fine noise folds a flame's surface, cells
+; fluid_detail_size the size of that noise's tile, m
+; fluid_detail_rise how fast it runs up the flame, m/s
+; fluid_steam       the albedo of what a doused bed gives off
+; fluid_steam_fade  how fast that thins out in the air, 1/s (a burning fire's soot: fluid_smoke_fade)
+; fluid_steam_plume how many times denser than a burning fire's the plume over the box is meanwhile
 
 [shader_fire_campfire]
 base_height = 0.45
@@ -147,6 +166,83 @@ fluid_emission  = 80
 fluid_absorb    = 1.8
 fluid_ember     = 1.0
 fluid_core_t    = 1.7
+
+; The sprites the Vulkan renderer's volume takes the place of beside the ones in [shader_fire]. The
+; game lights a camp fire and puts one out with groups of their own, a sprite flame and a sprite
+; smoke among them, played over the fire's effect: the volume grows from its bed and goes out in its
+; own steam, so those two draw nothing there. The sparks of both groups stay. Same values as in
+; [shader_fire]; the DirectX renderers do not read this table.
+[shader_volume]
+explosions\effects\campfire_flame_enabled  = off
+explosions\effects\campfire_flame_blowout  = off
+explosions\effects\campfire_smoke_disabled = off
+
+; What the Vulkan renderer's volume takes differently from the presets above.
+;
+; A dry wood fire smokes little: a thin blue-grey haze over the flame, and a thin plume over the box.
+; Going out, the bed stops feeding the flame over fluid_douse seconds; the soaked wood answers with
+; a burst of steam and smoke and then smokes on for fluid_smoulder seconds, a thin wisp by the end.
+; All of that rises in the grid: fluid_smoulder_soot is how much the bed lays down, and
+; fluid_smoulder_rate the share of the burning fire's smoke rate the plume over the box keeps.
+[shader_volume_campfire]:shader_fire_campfire
+fluid_cooling   = 2.5
+fluid_fuel      = 1.3
+smoke_rate  = 4
+smoke_life  = 9
+smoke_alpha = 0.06
+smoke_size  = 0.2
+fluid_flame     = 45
+fluid_ceiling   = 1.3
+fluid_detail    = 2.5
+fluid_detail_size = 0.3
+fluid_detail_rise = 1.6
+fluid_ember     = 0.5
+fluid_smoke_per_burn = 0.12
+fluid_smoke_lift     = 2.5
+fluid_douse          = 0.7
+fluid_smoulder       = 14.0
+fluid_smoulder_soot  = 3.5
+fluid_smoulder_rate  = 1.0
+fluid_steam          = 0.85
+fluid_steam_fade     = 0.15
+fluid_steam_plume    = 3.0
+
+[shader_volume_campfire_big]:shader_fire_campfire_big
+fluid_cooling   = 2.3
+fluid_fuel      = 1.3
+smoke_rate  = 6
+smoke_life  = 14
+smoke_alpha = 0.08
+fluid_flame     = 45
+fluid_ceiling   = 1.3
+fluid_detail    = 2.0
+fluid_detail_size = 0.4
+fluid_detail_rise = 2.0
+fluid_ember     = 0.55
+fluid_smoke_per_burn = 0.18
+fluid_smoke_lift     = 2.5
+fluid_douse          = 0.7
+fluid_smoulder       = 14.0
+fluid_smoulder_soot  = 3.5
+fluid_smoulder_rate  = 1.0
+fluid_steam          = 0.85
+fluid_steam_fade     = 0.15
+fluid_steam_plume    = 3.0
+
+[shader_volume_fireplace]:shader_fire_fireplace
+fluid_flame     = 30
+fluid_ceiling   = 1.3
+fluid_detail    = 2.5
+fluid_detail_size = 0.25
+fluid_detail_rise = 1.3
+fluid_ember     = 0.5
+fluid_smoke_per_burn = 0.1
+fluid_smoke_lift     = 2.5
+fluid_douse          = 0.7
+fluid_smoulder       = 14.0
+fluid_smoulder_soot  = 3.5
+fluid_steam          = 0.85
+fluid_steam_fade     = 0.15
 
 ; Explosions. The same simulation with a different source: instead of a fuel bed that burns
 ; steadily, a sphere of fuel and heat is thrown into the grid over the first hundredth of a

@@ -192,6 +192,8 @@ void SetupTextures(CBlender_Compile& C)
     // C.r_dx11Texture("colorTex", "Texture_color");
     C.r_dx11Texture("colorTex", TNames[CFluidManager::RENDER_TARGET_COLOR_IN]);
     C.r_dx11Texture("jitterTex", "$user$NVjitterTex");
+    // The fine noise a flame's surface is folded by (da_fire_march.h): the cloud deck's detail volume.
+    C.r_dx11Texture("detailTex", "da\\da_cloud_detail");
 
     C.r_dx11Texture("HHGGTex", "$user$NVHHGGTex");
 

@@ -616,9 +616,10 @@ int ps_r__rt_debug = 0;
 // Fade band width before that cut-off, metres; 0 = hard edge (stock). Blades lie down over
 // the band so their shadows shorten into nothing instead of popping at a moving circle.
 int ps_r__grass_shadow_fade = 10;
-int ps_r__fire_fluid = 0;
-float ps_r__fire_fluid_dist = 60.f;
-int ps_r__fire_fluid_grids = 1;
+// The fire's simulation: how many fires hold a grid of their own at once (the rest are not drawn), and the steps a
+// second the grid of the fire the player stands at takes (da_fire.cpp, fluid_step).
+int ps_r__fire_fluid_grids = 6;
+int ps_r__fire_fluid_rate = 60;
 // World-position brightness variation of grass, 0 = off. Distant grass reads as one flat
 // fill; noise keyed to the WORLD position of each tuft (stable under camera motion) breaks
 // it into a ground-like pattern. Brightness only - true colour matching needs a terrain
@@ -1373,16 +1374,11 @@ void xrRender_sync_preset_derived()
     // Spent cartridge cases lying about at once: past the count the farthest resting one goes.
     static constexpr int shells_by_preset[] = {32, 64, 128, 192, 256};
     ps_shells_max = shells_by_preset[ps_Preset];
-    // The fluid campfire: the two top presets simulate the nearest fires on the 3D grid.
-    static constexpr int fire_fluid_by_preset[] = {0, 0, 0, 1, 1};
-    ps_r__fire_fluid = fire_fluid_by_preset[ps_Preset];
-    // How far and how many: a campfire is some fifteen pixels tall at 60 m in 1440p, past that the marched flame
-    // stands in. One grid simulates (0.8 ms a step), the nearest fire's; every other campfire in range draws a copy of
-    // its volume (a few hundredths of a millisecond each).
-    static constexpr float fire_fluid_dist_by_preset[] = {25.f, 25.f, 25.f, 60.f, 60.f};
-    static constexpr int fire_fluid_grids_by_preset[] = {1, 1, 1, 1, 1};
-    ps_r__fire_fluid_dist = fire_fluid_dist_by_preset[ps_Preset];
-    ps_r__fire_fluid_grids = fire_fluid_grids_by_preset[ps_Preset];
+    // A fire is its simulated volume on every preset; what a preset sets is the simulation's rate. A step costs
+    // about half a millisecond on the reference card and the nearest fire takes one a frame at the most.
+    static constexpr int fire_fluid_rate_by_preset[] = {30, 30, 30, 60, 60};
+    ps_r__fire_fluid_rate = fire_fluid_rate_by_preset[ps_Preset];
+    ps_r__fire_fluid_grids = 6;
     // Screen-space contact shadows join at High: an 8-step depth ray per lit pixel of the
     // near sun pass. Slightly stronger on Maximum; below High the two lowest-cost presets
     // keep the reference look. Not full strength on purpose - the technique's stepping
@@ -2469,9 +2465,8 @@ void xrRender_initconsole()
     CMD1(CCC_RdocCapture, "rdoc_capture");
 #endif
     CMD4(CCC_Integer, "r__grass_shadow_fade", &ps_r__grass_shadow_fade, 0, 50);
-    CMD4(CCC_Integer, "r__fire_fluid", &ps_r__fire_fluid, 0, 1);
-    CMD4(CCC_Float, "r__fire_fluid_dist", &ps_r__fire_fluid_dist, 5.f, 100.f);
     CMD4(CCC_Integer, "r__fire_fluid_grids", &ps_r__fire_fluid_grids, 1, 6);
+    CMD4(CCC_Integer, "r__fire_fluid_rate", &ps_r__fire_fluid_rate, 20, 60);
     CMD4(CCC_Float, "r__grass_tint", &ps_r__grass_tint, 0.f, 1.f);
     CMD4(CCC_Float, "r__grass_tint_scale", &ps_r__grass_tint_scale, 1.f, 64.f);
     CMD4(CCC_Float, "r__grass_tint_base", &ps_r__grass_tint_base, 0.f, 4.f);

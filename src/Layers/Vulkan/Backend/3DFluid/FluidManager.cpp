@@ -909,7 +909,7 @@ void CFluidManager::SetDaFireConstants(const CFluidData::DaFireParams& p) const
     RCache.set_c(strBlast, p.m_fBlastInject, p.m_fBlastRadius, p.m_fBlastSpeed, p.m_fBlastPilot);
     RCache.set_c(strMisc3, p.m_fSmokeLift, p.m_fGroundJet, p.m_fGroundDust, p.m_fRingEnv);
     RCache.set_c(strMisc4, p.m_fBlastDiv, p.m_fWindFloor, p.m_fDrainBand, p.m_fDrainRate);
-    RCache.set_c(strMisc5, p.m_fSmoulder, 0.f, 0.f, 0.f);
+    RCache.set_c(strMisc5, p.m_fSmoulder, p.m_fSpeedLimit, p.m_fBurnScale, 0.f);
 }
 
 //	The field step. The first two passes are the plain semi-Lagrangian round trip the

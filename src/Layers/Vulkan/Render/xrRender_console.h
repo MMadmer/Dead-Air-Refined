@@ -247,11 +247,10 @@ extern ECORE_API int ps_r__rt_debug;
 // [dx12:rt] end variables
 
 extern ECORE_API int ps_r__grass_shadow_fade;
-// The fluid campfire (CDaFireEffect over the 3D fluid grid): on/off, and the distance within
-// which a fire is simulated rather than drawn as the procedural flame.
-extern ECORE_API int ps_r__fire_fluid;
-extern ECORE_API float ps_r__fire_fluid_dist;
+// The volume fire (CDaFireEffect over the 3D fluid grid): how many fires hold a grid at once, and the steps a second
+// of the one the player sits at.
 extern ECORE_API int ps_r__fire_fluid_grids;
+extern ECORE_API int ps_r__fire_fluid_rate;
 extern ECORE_API float ps_r__grass_tint;
 extern ECORE_API float ps_r__grass_tint_scale;
 extern ECORE_API float ps_r__grass_tint_base;

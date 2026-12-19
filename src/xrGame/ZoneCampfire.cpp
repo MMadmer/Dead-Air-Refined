@@ -161,7 +161,7 @@ void CZoneCampfire::StopIdleParticles(bool bIdleLight)
         //  whole sequence, and we let go of it. This is the one place every extinguish passes
         //  through - rain, a script, a smart terrain - so all of them look the same.
         m_pIdleParticles->Stop(TRUE);
-        m_pIdleParticles->PSI_SetLifeTime(26.f);
+        m_pIdleParticles->PSI_SetLifeTime(34.f);
         m_pIdleParticles->SetAutoRemove(true);
         m_pIdleParticles = nullptr;
     }

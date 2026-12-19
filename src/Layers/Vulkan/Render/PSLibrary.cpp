@@ -100,7 +100,9 @@ void CPSLibrary::ResolveShaderFire()
     CInifile ini(path, TRUE);
     u32 mapped = 0;
     u32 blasts = 0;
-    for (cpcstr table : {"shader_fire", "shader_blast"})
+    //  [shader_volume] is this renderer's own: the sprites its volume takes the place of beside the shared table's
+    //  (the flame and the smoke of the groups a camp fire is lit and put out with).
+    for (cpcstr table : {"shader_fire", "shader_blast", "shader_volume"})
     {
         if (!ini.section_exist(table))
             continue;

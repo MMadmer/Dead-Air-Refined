@@ -508,6 +508,8 @@ void CFluidRenderer::SetDaFireConstants(const CFluidData::DaFireParams& p, const
     static shared_str strD("da_fr_d");
     static shared_str strE("da_fr_e");
     static shared_str strF("da_fr_f");
+    static shared_str strG("da_fr_g");
+    static shared_str strH("da_fr_h");
 
     RCache.set_c(strA, p.m_fEmission, p.m_fAbsorb, p.m_fAlbedo, p.m_fEmber);
     RCache.set_c(strB, p.m_vFireLight.x, p.m_vFireLight.y, p.m_vFireLight.z, p.m_fCoreT);
@@ -515,6 +517,8 @@ void CFluidRenderer::SetDaFireConstants(const CFluidData::DaFireParams& p, const
     RCache.set_c(strD, p.m_vSunStep.x, p.m_vSunStep.y, p.m_vSunStep.z, p.m_fShadow);
     RCache.set_c(strE, p.m_vSunColor.x, p.m_vSunColor.y, p.m_vSunColor.z, p.m_fEmisPow);
     RCache.set_c(strF, p.m_fEdgeFade, float(m_iRenderTextureWidth), float(m_iRenderTextureHeight), 0.f);
+    RCache.set_c(strG, p.m_fRenderTime, p.m_fCellMetres, p.m_fDetail, p.m_fDetailTile);
+    RCache.set_c(strH, p.m_fCeiling, p.m_fDetailRise, p.m_fSootGlow, p.m_fBurnScale);
     (void)light;
 }
 
@@ -626,6 +630,14 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
         0, // ISpatial_DB::O_ORDERED,
         STYPE_LIGHTSOURCE, center, size);
 
+    //  A wood fire lights its own smoke in the march (da_fr_b), by how hot the smoke still is. The lamp the game
+    //  stands in the fire is the same light a second time, and it burns on for a second and a half after the fire
+    //  is put out, on the steam off the doused bed. Only that lamp: it stands over the fuel bed, and a torch
+    //  carried past the fire is another light.
+    const bool own_light = VolumeSettings.m_SimulationType == CFluidData::ST_DA_FIRE &&
+        VolumeSettings.m_DaFire.m_fCeiling > 0.f;
+    const float own_r = VolumeSettings.m_DaFire.m_fRadius * VolumeSettings.m_DaFire.m_fCellMetres + 0.25f;
+
     // Determine visibility for dynamic part of scene
     for (ISpatial* spatial : m_lstRenderables)
     {
@@ -634,6 +646,9 @@ void CFluidRenderer::CalculateLighting(const CFluidData& FluidData, FogLighting&
         VERIFY(pLight);
 
         if (pLight->flags.bStatic)
+            continue;
+        if (own_light && box.contains(pLight->position) &&
+            _sqr(pLight->position.x - Transform.c.x) + _sqr(pLight->position.z - Transform.c.z) < own_r * own_r)
             continue;
 
         float d = pLight->position.distance_to(Transform.c);

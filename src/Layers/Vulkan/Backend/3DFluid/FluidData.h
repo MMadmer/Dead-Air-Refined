@@ -78,7 +78,18 @@ public:
         //  Soot laid straight on the bed with no fuel and no heat behind it: a fire that has
         //  been put out steams for a while. Zero while it burns.
         float m_fSmoulder{};
-        float m_fFade{1.f};     // crossover with the marched flame
+        float m_fFade{1.f};     // how much of the volume is shown
+        //  The march's look (da_fire_march.h). A ceiling of 0 is a blast's: the brightness cut at a fixed level.
+        float m_fCeiling{};     // the brightness a flame's core runs up to
+        float m_fDetail{};      // how far the fine noise folds the flame's surface, cells
+        float m_fDetailTile{3.f}; // tiles of that noise a metre
+        float m_fDetailRise{};  // how fast it runs up the flame, m/s
+        float m_fCellMetres{0.035f};
+        float m_fRenderTime{};  // the frame's clock, seconds
+        float m_fSootGlow{1.f}; // how much of the soot glows where it is hot (a doused bed's steam: none)
+        //  The speed limit of the advection, cells a step: 3 at 60 steps a second, more for a longer step.
+        float m_fSpeedLimit{3.f};
+        float m_fBurnScale{1.f}; // a cell's burning of one step, as a share of the reference step's
 
         //	A blast: the charge thrown into a sphere over the first moments instead of a bed
         float m_fBlastInject{};

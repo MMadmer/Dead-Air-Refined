@@ -14,6 +14,7 @@
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
 #include <algorithm>
+#include <atomic>
 #include <mutex>
 
 namespace xray::render::RENDER_NAMESPACE::PS
@@ -35,23 +36,27 @@ void load_presets()
     CInifile ini(path, TRUE);
     constexpr cpcstr prefix = "shader_fire_";
     constexpr cpcstr prefix_blast = "shader_blast_";
+    // What the volume takes differently from a preset the DirectX renderers read as well: a section that inherits it.
+    constexpr cpcstr prefix_volume = "shader_volume_";
     const size_t prefix_len = xr_strlen(prefix);
     const size_t prefix_blast_len = xr_strlen(prefix_blast);
     for (const CInifile::Sect* sect : ini.sections())
     {
-        cpcstr n = sect->Name.c_str();
+        pcstr n = sect->Name.c_str();
         const bool is_blast = 0 == strncmp(n, prefix_blast, prefix_blast_len);
         if (!is_blast && strncmp(n, prefix, prefix_len) != 0)
             continue;
         SDaFirePreset p;
         p.blast = is_blast;
         p.name = n + (is_blast ? prefix_blast_len : prefix_len);
+        string256 volume;
+        strconcat(sizeof(volume), volume, prefix_volume, p.name.c_str());
+        if (!is_blast && ini.section_exist(volume))
+            n = volume;
         const auto rf = [&](cpcstr key, float def) { return ini.line_exist(n, key) ? ini.r_float(n, key) : def; };
         p.base_height = rf("base_height", p.base_height);
         p.radius = std::max(0.05f, rf("radius", p.radius));
-        p.height = std::max(0.1f, rf("height", p.height));
         p.intensity = rf("intensity", p.intensity);
-        p.lean = rf("lean", p.lean);
         p.smoke = ini.line_exist(n, "smoke") ? ini.r_bool(n, "smoke") : p.smoke;
         p.smoke_rate = rf("smoke_rate", p.smoke_rate);
         p.smoke_life = std::max(1.f, rf("smoke_life", p.smoke_life));
@@ -59,7 +64,6 @@ void load_presets()
         p.smoke_size = std::max(0.05f, rf("smoke_size", p.smoke_size));
         p.smoke_grey = clampr(rf("smoke_grey", p.smoke_grey), 0.f, 1.f);
         p.heat_kw = std::max(5.f, rf("heat_kw", p.heat_kw));
-        p.fluid = ini.line_exist(n, "fluid") ? ini.r_bool(n, "fluid") : p.fluid;
         p.fl_base = rf("fluid_base", p.fl_base);
         p.fl_bed = std::max(0.05f, rf("fluid_bed", p.fl_bed));
         p.fl_radius = rf("fluid_radius", p.fl_radius);
@@ -81,6 +85,7 @@ void load_presets()
         p.fl_vel_damp = rf("fluid_vel_damp", p.fl_vel_damp);
         p.fl_iterations = int(clampr(rf("fluid_iterations", float(p.fl_iterations)), 2.f, 48.f));
         p.fl_emission = rf("fluid_emission", p.fl_emission);
+        p.fl_flame = rf("fluid_flame", p.fl_flame);
         p.fl_absorb = rf("fluid_absorb", p.fl_absorb);
         p.fl_albedo = rf("fluid_albedo", p.fl_albedo);
         p.fl_ember = rf("fluid_ember", p.fl_ember);
@@ -95,6 +100,13 @@ void load_presets()
         p.fl_smoulder_soot = rf("fluid_smoulder_soot", p.fl_smoulder_soot);
         p.fl_smoulder_rate = rf("fluid_smoulder_rate", p.fl_smoulder_rate);
         p.fl_emis_pow = std::max(0.5f, rf("fluid_emission_pow", p.fl_emis_pow));
+        p.fl_ceiling = std::max(0.f, rf("fluid_ceiling", p.fl_ceiling));
+        p.fl_detail = clampr(rf("fluid_detail", p.fl_detail), 0.f, 4.f);
+        p.fl_detail_size = std::max(0.02f, rf("fluid_detail_size", p.fl_detail_size));
+        p.fl_detail_rise = rf("fluid_detail_rise", p.fl_detail_rise);
+        p.fl_steam = clampr(rf("fluid_steam", p.fl_steam), 0.f, 1.f);
+        p.fl_steam_fade = std::max(0.f, rf("fluid_steam_fade", p.fl_steam_fade));
+        p.fl_steam_plume = std::max(0.f, rf("fluid_steam_plume", p.fl_steam_plume));
         p.fl_edge_fade = std::max(1.f, rf("fluid_edge_fade", p.fl_edge_fade));
         p.fl_drain_band = std::max(1.f, rf("fluid_drain_band", p.fl_drain_band));
         p.fl_drain = clampr(rf("fluid_drain", p.fl_drain), 0.5f, 1.f);
@@ -137,35 +149,33 @@ VertexElement smoke_decl[] =
     gvk::DECL_END()
 };
 
-// The fires nearest the camera run on grids (r__fire_fluid_grids of them, the manager keeps a volume per fire and
-// shares only its scratch targets); the rest fall back to the marched flame. The winners of one frame own the grids
-// on the next, which costs a frame at a fire's first appearance and saves an ordering problem between effects.
-// Effects update in parallel: the lists are under one lock.
+// Every fire burns on a grid of its own: the manager keeps a volume per fire and shares only its scratch targets.
+// Where more fires want one than r__fire_fluid_grids allows, the nearest hold them and the rest are not drawn. A
+// fire's claim stands for a second after it was made: a fire no pass reaches (behind the player, behind a wall) is
+// updated a few times a second, and its grid is not given away between two of its updates. Effects update in
+// parallel: the list is under one lock.
 constexpr int g_fluid_max = 6;
+constexpr float g_fluid_claim_life = 1.f;
 struct SFluidClaim
 {
     CDaFireEffect* fx;
     float rank;
+    float time;
 };
 SFluidClaim g_fluid_claims[g_fluid_max];
 int g_fluid_claim_n = 0;
-CDaFireEffect* g_fluid_owners[g_fluid_max];
-int g_fluid_owner_n = 0;
-// A grid good to be copied: built, warmed, burning, fully shown (its owner says so every frame). Every other fire of
-// the same preset in range draws its volume at its own place: the simulation is the cost, drawing a volume is not.
-CDaFireEffect* g_fluid_donors[g_fluid_max];
-int g_fluid_donor_n = 0;
 u32 g_fluid_frame = u32(-1);
 std::mutex g_fluid_lock;
 // The frame a grid was last built on: building one voxelises the level round it, so a camp's fires coming into range
 // together build one a frame.
 u32 g_fluid_built = u32(-1);
+// When the level came up (Device.fTimeGlobal), below zero while it has not: a fire that starts to play on a level
+// long up was lit, one that plays as the level comes up was burning already.
+std::atomic<float> g_level_up{-1.f};
 
 void fluid_forget(const CDaFireEffect* fx)
 {
     std::scoped_lock lock(g_fluid_lock);
-    g_fluid_owner_n = int(std::remove(g_fluid_owners, g_fluid_owners + g_fluid_owner_n, fx) - g_fluid_owners);
-    g_fluid_donor_n = int(std::remove(g_fluid_donors, g_fluid_donors + g_fluid_donor_n, fx) - g_fluid_donors);
     g_fluid_claim_n = int(std::remove_if(g_fluid_claims, g_fluid_claims + g_fluid_claim_n,
                               [fx](const SFluidClaim& c) { return c.fx == fx; }) - g_fluid_claims);
 }
@@ -196,16 +206,16 @@ void clip_axis(xr_vector<Fvector>& poly, xr_vector<Fvector>& tmp, int axis, floa
     poly.swap(tmp);
 }
 
-// The simulation runs at a fixed rate; every rate and length in a preset is converted with it.
+// A blast's step, and the step the presets' rates were tuned at; every rate and length in a preset is converted with
+// the step a grid takes (CDaFireEffect::fluid_step).
 constexpr float g_fluid_step = 1.f / 60.f;
-// Simulated seconds a campfire's fresh grid runs unseen (CDaFireEffect update).
+// A grid that comes up under a fire already burning starts empty: it runs unseen for this many simulated seconds, in
+// steps of this length, until the plume stands in it. Under a fire lit before the player's eyes it runs unseen for
+// less: until the bed has caught, which is three seconds of nothing to look at otherwise, and no further - the flame
+// growing out of the wood is the part worth seeing.
 constexpr float g_fluid_warmup = 3.5f;
-
-constexpr float g_gravity = 9.81f;
-// Wood burns at about 0.025 kg/m2s; the AGA tilt correlation measures the wind against the
-// characteristic velocity u_c = (g m'' D / rho_air)^(1/3), ~0.5 m/s for a campfire.
-constexpr float g_burn_rate = 0.025f;
-constexpr float g_rho_air = 1.2f;
+constexpr float g_fluid_warmup_lit = 2.0f;
+constexpr float g_fluid_warm_step = 1.f / 20.f;
 
 // A puff's quad in the QuadIB corner order (bottom-left, top-left, bottom-right, top-right).
 void fill_quad(SSmokeVertex*& pv, const Fvector& c, const Fvector& right, const Fvector& top, u32 clr,
@@ -303,8 +313,15 @@ void CDaFireEffect::fluid_create()
     m_fluid->SetStaticObstacles(m_fluid_obst);
     m_fluid_retry = 0.f;
     m_fluid_time = 0.f;
+    m_fluid_h = 0.f;
     m_fluid_acc = 0.f;
-    fluid_params();
+    m_fluid_coarse = false;
+    //  Lit before the player's eyes, a fire is shown from its first flame: as its bed catches. Under one that was
+    //  burning already the grid runs unseen until its plume stands (fluid_render).
+    const float up = g_level_up.load(std::memory_order_relaxed);
+    m_fluid_lit = !blast && m_since_play < 2.f && up >= 0.f && Device.fTimeGlobal - up > 5.f &&
+        Device.vCameraPosition.distance_to_sqr(origin()) < 30.f * 30.f;
+    fluid_params(g_fluid_step, 1.f);
     if (blast)
         Msg("* [fire] blast [%s] from [%s], %.2f m/cell, box %.1f x %.1f m at %.1f %.1f %.1f",
             m_preset->name.c_str(), (m_Def && m_Def->Name()) ? m_Def->Name() : "?", m_fluid_cell,
@@ -546,7 +563,7 @@ bool CDaFireEffect::fluid_ground()
 }
 
 // Everything the passes read, converted from metres and seconds into cells and steps.
-void CDaFireEffect::fluid_params()
+void CDaFireEffect::fluid_params(float h, float carry)
 {
     if (!m_fluid || !m_preset)
         return;
@@ -555,7 +572,6 @@ void CDaFireEffect::fluid_params()
     const int H = FluidManager.GetTextureHeight();
     const int D = FluidManager.GetTextureDepth();
     const float cell = m_fluid_cell;
-    const float h = g_fluid_step;
     const Fvector C = m_fluid_centre;
     const Fvector O = origin();
 
@@ -611,7 +627,9 @@ void CDaFireEffect::fluid_params()
     //  The one line the whole going-out sequence hangs on: the fuel top-up and the pilot that
     //  keeps the bed alight are the same branch in the shader, so taking this to zero stops
     //  both. Nothing else in the simulation needs to know the fire is going out.
-    f.m_fFuelTarget = P.fl_fuel * douse_k();
+    //  A bed that lights all at once throws a ball of burning gas: it takes over the grid's first second instead.
+    const float lit = P.blast ? 1.f : clampr(m_fluid_time / 1.2f, 0.f, 1.f);
+    f.m_fFuelTarget = P.fl_fuel * douse_k() * lit * lit * (3.f - 2.f * lit);
     f.m_fCouple = P.fl_couple * h;
     //  Soot at the bed with no fuel and no heat behind it - the steaming afterwards.
     f.m_fSmoulder = P.fl_smoulder_soot * smoulder_k();
@@ -624,22 +642,42 @@ void CDaFireEffect::fluid_params()
 
     //  An acceleration in m/s2 moves a cell-per-step velocity by a*h*h/cell.
     f.m_fBuoyancy = P.fl_buoyancy * h * h / cell;
-    f.m_fInject = P.fl_inject * toCells;
+    //  What a step adds to the flow goes with the square of its length, like the buoyancy; the share of a cell's
+    //  burning the shaders read is a step's, and is brought back to the reference step's.
+    const float steps_ref = h / g_fluid_step;
+    f.m_fInject = P.fl_inject * toCells * steps_ref;
+    f.m_fBurnScale = 1.f / steps_ref;
     f.m_fTime = m_fluid_time;
-    f.m_fSmokeFade = std::max(0.f, 1.f - P.fl_smoke_fade * h);
-    f.m_fVelDamp = std::max(0.f, 1.f - P.fl_vel_damp * h);
+    //  A flame burns its soot off as it goes; what a doused bed gives off has no flame to do it and hangs on.
+    f.m_fSmokeFade = std::max(0.f, 1.f - (!P.blast && m_dying > 0.f ? P.fl_steam_fade : P.fl_smoke_fade) * h);
+    f.m_fVelDamp = std::max(0.f, 1.f - P.fl_vel_damp * h) * carry;
     //  Cetegen: a pool fire puffs at about 1.5/sqrt(D) Hz.
     f.m_fPuff = 1.5f / _sqrt(_max(0.2f, 2.f * P.radius));
     f.m_iIterations = P.fl_iterations;
 
-    f.m_fEmission = P.fl_emission * P.intensity;
+    //  Water takes the glow out of a flame before the heat is gone: what still burns over a doused bed burns dull.
+    const float glow_left = P.blast ? 1.f : 0.3f + 0.7f * douse_k();
+    f.m_fEmission = (P.fl_ceiling > 0.f ? P.fl_flame : P.fl_emission) * P.intensity * glow_left;
     f.m_fAbsorb = P.fl_absorb;
-    f.m_fAlbedo = P.fl_albedo;
+    //  What a doused bed gives off is steam as much as smoke: lighter than a burning fire's. The albedo is the whole
+    //  volume's, and the soot the flame left standing over the bed is not steam: the change waits for that smoke to
+    //  rise away, so the steam comes up grey and whitens.
+    const float steam_k = P.blast ? 0.f : clampr((m_dying - 0.5f * P.fl_douse) / 1.5f, 0.f, 1.f);
+    f.m_fAlbedo = P.fl_albedo + (P.fl_steam - P.fl_albedo) * steam_k * steam_k * (3.f - 2.f * steam_k);
     f.m_fEmber = P.fl_ember;
     f.m_fCoreT = P.fl_core_t;
     f.m_fSmokeGain = P.fl_smoke_gain;
     f.m_fFade = m_fluid_fade;
     f.m_fHotAbsorb = P.fl_absorb_hot;
+    f.m_fCeiling = P.fl_ceiling;
+    f.m_fDetail = P.fl_detail;
+    f.m_fDetailTile = 1.f / P.fl_detail_size;
+    f.m_fDetailRise = P.fl_detail_rise;
+    f.m_fCellMetres = cell;
+    //  The frame's clock, not the simulation's: a grid far off steps a few times a second, the noise runs on.
+    f.m_fRenderTime = fmodf(m_time, 3600.f);
+    f.m_fSootGlow = (!P.blast && m_dying > 0.f) ? clampr(1.f - m_dying / 0.3f, 0.f, 1.f) : 1.f;
+    f.m_fSpeedLimit = 3.f * std::max(1.f, h / g_fluid_step);
 
     //  One step toward the sun, in the grid's texture space: the box is an axis-aligned
     //  scale, so a world direction is just divided by the box's size on each axis, and the
@@ -652,6 +690,8 @@ void CDaFireEffect::fluid_params()
         -sun.y * P.fl_shadow_step / (cell * float(H)), sun.z * P.fl_shadow_step / (cell * float(D)));
     f.m_vSunColor.set(env.CurrentEnv.sun_color.x, env.CurrentEnv.sun_color.y, env.CurrentEnv.sun_color.z);
     f.m_fShadow = P.fl_shadow;
+    //  The same while a fire goes out: the plume over a flame draws the air up through it, and a lift that changed
+    //  with the fire's state let the flame stand up as a ball the moment it was doused.
     f.m_fSmokeLift = P.fl_lift * h * h / cell;
     f.m_fEmisPow = P.fl_emis_pow;
     f.m_fEdgeFade = P.fl_edge_fade;
@@ -659,12 +699,15 @@ void CDaFireEffect::fluid_params()
     f.m_fDrainRate = P.fl_drain;
     //  The light the flame throws back into its own plume.
     f.m_vFireLight.set(1.f, 0.42f, 0.13f);
-    f.m_vFireLight.mul(0.7f * P.intensity);
+    //  It is the flame's, and goes with the flame: the steam off a doused bed is dense and white, and what was left
+    //  of that light stood in it as a column of yellow fire.
+    const float flame_left = P.blast ? 1.f : douse_k();
+    f.m_vFireLight.mul(0.7f * P.intensity * flame_left * flame_left * flame_left);
 
     //  Confinement on a schedule for a blast: nothing while the charge is still expanding
     //  cleanly, hard through the moments the fireball's surface is breaking into lobes, then
     //  down to a level that keeps the smoke churning without shredding it.
-    settings.m_fConfinementScale = P.fl_vort;
+    settings.m_fConfinementScale = P.fl_vort * steps_ref;
     if (P.blast)
     {
         const float ramp = clampr((m_blast_t - 0.02f) / 0.05f, 0.f, 1.f);
@@ -692,6 +735,7 @@ void CDaFireEffect::fluid_destroy(bool keep_obstacles)
     if (!keep_obstacles)
         _RELEASE(m_fluid_obst);
     m_fluid_time = 0.f;
+    m_fluid_h = 0.f;
 }
 
 // The grid box's centre for a cell size: the floor of the box sits below the source so the ground under it - and the
@@ -706,44 +750,28 @@ void CDaFireEffect::fluid_place(float cell)
     m_fluid_centre.set(O.x, srcY - below + cell * float(FluidManager.GetTextureHeight()) * 0.5f, O.z);
 }
 
-// Another fire's volume drawn in this one's box: the nearest donor of the same preset (render thread, as the donors'
-// own grids are built and dropped there).
-void CDaFireEffect::fluid_render_copy(float fade)
+// The step a campfire's grid takes. A step costs the same wherever the fire is, so what is spent follows what can be
+// seen: the fire the player sits at takes r__fire_fluid_rate steps a second, one across the camp thirty and one down
+// the road twenty, and of several fires burning at once the nearest keeps its rate, the second takes half and the
+// rest a third. Where the frames are long, one step of twice the length takes the place of two. Every rate of a
+// preset and the advection's speed limit follow the step (fluid_params), so a fire burns the same at any of them. A
+// blast keeps its own.
+float CDaFireEffect::fluid_step()
 {
-    std::scoped_lock lock(g_fluid_lock);
-    CDaFireEffect* best = nullptr;
-    float best_d2 = flt_max;
-    for (int i = 0; i < g_fluid_donor_n; ++i)
-    {
-        CDaFireEffect* d = g_fluid_donors[i];
-        if (d == this || d->m_preset != m_preset || !d->m_fluid)
-            continue;
-        const float d2 = d->origin().distance_to_sqr(origin());
-        if (d2 < best_d2)
-        {
-            best_d2 = d2;
-            best = d;
-        }
-    }
-    if (!best)
-        return;
-    CFluidData& data = *best->m_fluid;
-    const Fmatrix keep = data.GetTransform();
-    CFluidData::Settings settings = data.GetSettings();
-    const float keep_fade = settings.m_DaFire.m_fFade;
-    fluid_place(best->m_fluid_cell);
-    Fmatrix moved = keep;
-    moved.c = m_fluid_centre;
-    data.SetTransform(moved);
-    settings.m_DaFire.m_fFade = fade;
-    data.SetSettings(settings);
-    {
-        CGpuTimerScope gpu(CGpuTimers::Fire);
-        FluidManager.RenderFluid(data);
-    }
-    settings.m_DaFire.m_fFade = keep_fade;
-    data.SetSettings(settings);
-    data.SetTransform(keep);
+    if (m_preset->blast)
+        return g_fluid_step;
+    const float most = float(clampr(ps_r__fire_fluid_rate, 20, 60));
+    const float d2 = Device.vCameraPosition.distance_to_sqr(origin());
+    float rate = d2 < 6.f * 6.f ? most : (d2 < 30.f * 30.f ? 30.f : 20.f);
+    rate = std::min(rate, most) / float(clampr(m_fluid_order + 1, 1, 3));
+    float h = 1.f / std::max(rate, 15.f);
+    if (Device.fTimeDelta > 1.6f * h)
+        m_fluid_coarse = true;
+    else if (Device.fTimeDelta < 1.2f * h)
+        m_fluid_coarse = false;
+    if (m_fluid_coarse)
+        h *= 2.f;
+    return std::min(h, 1.f / 15.f);
 }
 
 void CDaFireEffect::fluid_render(CBackend& cmd_list, bool draw)
@@ -752,24 +780,30 @@ void CDaFireEffect::fluid_render(CBackend& cmd_list, bool draw)
         return;
     (void)cmd_list;
 
-    //  A fixed step keeps the flame the same shape whatever the frame rate; two steps is the
-    //  most we will spend catching up, the rest of the backlog is simply dropped.
-    //  A fresh grid runs its unseen warm-up four times as fast: walking back to a fire, the marched flame stood in
-    //  for three and a half seconds, metres from it.
-    const bool warming = m_fluid_time < g_fluid_warmup && !m_preset->blast;
-    m_fluid_acc += std::min(Device.fTimeDelta, 0.1f) * (warming ? 4.f : 1.f);
+    //  A grid under a fire that was burning already runs unseen until its plume stands: long steps, as many a frame
+    //  as a frame can carry, whatever the frame's length. After that the grid keeps real time, two steps a frame at
+    //  the most: the rest of a backlog is dropped.
+    const bool warming = !m_preset->blast && m_fluid_time < (m_fluid_lit ? g_fluid_warmup_lit : g_fluid_warmup);
+    const float h = warming ? g_fluid_warm_step : fluid_step();
+    const int most = warming ? 6 : 2;
+    m_fluid_acc = warming ? h * float(most) : std::min(m_fluid_acc + std::min(Device.fTimeDelta, 0.1f), h * float(most));
     int steps = 0;
-    while (m_fluid_acc >= g_fluid_step && steps < (warming ? 6 : 2))
+    while (m_fluid_acc >= h && steps < most)
     {
-        m_fluid_acc -= g_fluid_step;
-        m_fluid_time += g_fluid_step;
+        m_fluid_acc -= h;
+        m_fluid_time += h;
         ++steps;
-        fluid_params();
+        //  The flow is kept in cells a step. Where the step's length changes - the end of the warm-up, a rung of
+        //  the ladder - this one step moves everything by the old flow over the new length and leaves the flow
+        //  stored in the new step's cells: without it the flame leapt or sagged at every change.
+        const float carry = m_fluid_h > 0.f ? h / m_fluid_h : 1.f;
+        m_fluid_h = h;
+        fluid_params(h, carry);
         CGpuTimerScope gpu(CGpuTimers::FireSim);
-        FluidManager.Update(*m_fluid, 1.f);
+        FluidManager.Update(*m_fluid, carry);
     }
     if (!steps)
-        fluid_params();
+        fluid_params(h, 1.f);
     if (draw)
     {
         CGpuTimerScope gpu(CGpuTimers::Fire);
@@ -781,7 +815,6 @@ BOOL CDaFireEffect::Compile(CPEDef* def)
 {
     m_Def = def;
     m_preset = def ? SDaFirePreset::find(def->m_DaFire) : nullptr;
-    m_seed = ::Random.randF(0.f, 64.f);
     m_puffs.reserve(64);
     // No actions, no particles: the PAPI effect behind the base class stays empty.
     RefreshShader();
@@ -790,11 +823,10 @@ BOOL CDaFireEffect::Compile(CPEDef* def)
 
 void CDaFireEffect::OnDeviceCreate()
 {
-    // The "off" preset keeps a shader too: the graph refuses a visual without one.
-    geom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-    shader.create("da_fire");
-    m_smoke_geom.create(smoke_decl, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-    m_smoke_shader.create("da_smoke");
+    // The plume's shader is the visual's own, an "off" preset's too (the graph refuses a visual without one); the
+    // volume draws with the fluid backend's.
+    geom.create(smoke_decl, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
+    shader.create("da_smoke");
 }
 
 void CDaFireEffect::OnDeviceDestroy()
@@ -804,12 +836,12 @@ void CDaFireEffect::OnDeviceDestroy()
     fluid_destroy();
     geom.destroy();
     shader.destroy();
-    m_smoke_geom.destroy();
-    m_smoke_shader.destroy();
 }
 
 void CDaFireEffect::Play()
 {
+    if (!m_RT_Flags.is(flRT_Playing))
+        m_since_play = 0.f;
     m_RT_Flags.set(flRT_DefferedStop, FALSE);
     m_RT_Flags.set(flRT_Playing, TRUE);
     m_dying = 0.f;
@@ -826,9 +858,9 @@ void CDaFireEffect::Play()
 //
 //  A fire is not switched off. The bed stops feeding the flame over fl_douse seconds - what is
 //  already burning above it keeps burning, rises and cools out on its own, because every
-//  dissipation term in the simulation runs whether anything is being injected or not. Then the
-//  soaked bed steams: soot with no fuel and no heat behind it, thick at first and a thin wisp
-//  by the end of fl_smoulder.
+//  dissipation term in the simulation runs whether anything is being injected or not. The
+//  soaked bed answers with a burst of steam and smoke, and then smokes on: soot with no fuel
+//  and no heat behind it, a thin wisp by the end of fl_smoulder. All of it is in the grid.
 float CDaFireEffect::douse_k() const
 {
     if (m_dying <= 0.f || !m_preset)
@@ -843,17 +875,19 @@ float CDaFireEffect::smoulder_k() const
     const float T = std::max(m_preset->fl_smoulder, 0.1f);
     if (m_dying >= T)
         return 0.f;
-    //  Up in under a second, then straight down over the rest: wet wood smokes hardest just
-    //  after it goes out and then thins the whole way, rather than dropping to nothing in the
-    //  first three seconds and leaving eight of nothing after it.
-    const float rise = clampr(m_dying / 0.7f, 0.f, 1.f);
+    //  Water on a fire: a burst in the first second, then the wet wood smokes on, thinner the whole way. The burst
+    //  comes as the flame goes down, not into the flame still standing: there it would only read as more flame.
+    const float gone = 1.f - douse_k();
+    const float burst = gone * gone * expf(-std::max(0.f, m_dying - m_preset->fl_douse) / 1.1f);
     const float left = clampr(1.f - m_dying / T, 0.f, 1.f);
-    return rise * left;
+    const float wisp = 0.5f * clampr(m_dying / 1.5f, 0.f, 1.f) * left * _sqrt(left);
+    return burst + wisp;
 }
 
+// When a doused fire is over: the bed has stopped smoking and the last of it has left the box.
 float CDaFireEffect::dying_end() const
 {
-    return m_preset ? std::max(m_preset->fl_smoulder, 1.5f) : 1.5f;
+    return (m_preset ? std::max(m_preset->fl_smoulder, 1.5f) : 1.5f) + 3.f;
 }
 
 void CDaFireEffect::Stop(BOOL bDefferedStop)
@@ -884,8 +918,7 @@ Fvector CDaFireEffect::flame_base() const
     return b;
 }
 
-// The bed the grid finds its fuel on (the first solid face under its source, within the bed's reach): the marched
-// flame stands there too. A fixed height over the origin floated it half a metre over a fire on the ground.
+// The bed the grid finds its fuel on: the first solid face under its source, within the bed's reach.
 void CDaFireEffect::find_bed()
 {
     const Fvector O = origin();
@@ -909,59 +942,35 @@ float CDaFireEffect::wind_speed() const
     return _sqrt(m_wind.x * m_wind.x + m_wind.z * m_wind.z);
 }
 
-// Thomas: the flame length along its axis shrinks as u*^-0.21 in wind.
-float CDaFireEffect::flame_length() const
-{
-    const float d = 2.f * m_preset->radius;
-    const float uc = powf(g_gravity * g_burn_rate * d / g_rho_air, 1.f / 3.f);
-    // Thomas gives u*^-0.21; for a fire this size the plain saturating cut reads truer.
-    (void)uc;
-    return m_preset->height * (1.f - 0.3f * clampr(wind_speed() / 8.f, 0.f, 1.f));
-}
-
-Fvector CDaFireEffect::flame_tip() const
-{
-    // The tip of the tilted axis: the smoke leaves from there.
-    const float L = flame_length();
-    Fvector axis{m_wdir.x * m_tilt, 1.f, m_wdir.y * m_tilt};
-    axis.normalize_safe();
-    Fvector tip = flame_base();
-    tip.mad(axis, L * 1.05f);
-    return tip;
-}
-
-void CDaFireEffect::update_smoke(float dt, const Fvector& tip)
+void CDaFireEffect::update_smoke(float dt, const Fvector& tip, bool born)
 {
     const auto& env = g_pGamePersistent->Environment();
     const SDaFirePreset& P = *m_preset;
     const float uh = wind_speed();
     const Fvector O = origin();
 
-    // Birth at the flame tip. A cooler fire (strong wind cools it) lifts its smoke slower.
-    //
-    // Once the fire is out there is no tip to be born at: the puffs come off the bed itself,
-    // slower and wider, and only as long as it steams. That is the whole of the smoke tail -
-    // the parcels then travel on exactly the same Briggs update as the live plume's.
-    const float sm = smoulder_k();
+    // The grid carries the flame and the first metres of its smoke; the puffs are born where that smoke leaves the
+    // box, and only while the volume under them is shown. A doused fire's plume thins out with its bed: nothing is
+    // born down at the bed, the smoke there is the grid's.
     const bool alive = m_dying <= 0.f;
-    if (P.smoke && (alive || sm > 0.f))
+    const float share = alive ? 1.f : P.fl_smoulder_rate * clampr(1.f - m_dying / std::max(P.fl_smoulder, 0.1f), 0.f, 1.f);
+    if (P.smoke && born && share > 0.f)
     {
-        const Fvector src = alive ? tip : flame_base();
-        m_puff_acc += P.smoke_rate * (alive ? 1.f : P.fl_smoulder_rate * sm) * dt;
+        m_puff_acc += P.smoke_rate * share * dt;
         const float lift = clampr(1.5f * powf(2.f / std::max(uh, 0.7f), 1.f / 3.f), 0.8f, 3.f);
-        const float w0 = alive ? lift : lift * 0.3f;
-        while (m_puff_acc >= 1.f && m_puffs.size() < 160)
+        while (m_puff_acc >= 1.f && m_puffs.size() < 96)
         {
             m_puff_acc -= 1.f;
             SPuff s;
             const float ang = ::Random.randF(0.f, PI_MUL_2);
-            const float rr = ::Random.randF(0.f, P.radius * (alive ? 0.6f : 0.9f));
-            s.pos.set(src.x + _cos(ang) * rr, src.y + ::Random.randF(-0.1f, 0.1f), src.z + _sin(ang) * rr);
-            s.vel.set(m_wind.x * 0.5f, w0 * ::Random.randF(0.85f, 1.15f), m_wind.z * 0.5f);
+            const float rr = ::Random.randF(0.f, P.radius * 0.9f);
+            s.pos.set(tip.x + _cos(ang) * rr, tip.y + ::Random.randF(-0.1f, 0.1f), tip.z + _sin(ang) * rr);
+            s.vel.set(m_wind.x * 0.5f, lift * ::Random.randF(0.85f, 1.15f), m_wind.z * 0.5f);
             s.age = 0.f;
             s.life = P.smoke_life * ::Random.randF(0.75f, 1.25f);
             s.r0 = P.smoke_size * ::Random.randF(0.8f, 1.2f);
             s.seed = ::Random.randF(0.f, 32.f);
+            s.dens = alive ? 1.f : P.fl_steam_plume;
             s.rot = ang;
             s.spin = ::Random.randF(-0.35f, 0.35f);
             s.ou_x = s.ou_z = 0.f;
@@ -996,9 +1005,7 @@ void CDaFireEffect::update_smoke(float dt, const Fvector& tip)
         const float w_bent = w0 * powf(1.f + s.age / 0.25f, -1.f / 3.f);
         const float bent = clampr(uh / w_vert, 0.f, 1.f);
         float w = 0.6f * w_vert + (w_bent - 0.6f * w_vert) * bent;
-        // A dying fire's plume cools out with the flame under it. What the soaked bed steams
-        // out afterwards still rises, just barely - a floor rather than nothing, or the tail
-        // would hang in the air where it was born.
+        // A doused fire's plume cools out with the flame under it; what is still in the air rises on, barely.
         if (m_dying > 0.f)
             w *= std::max(0.22f, 1.f - m_dying * 0.5f);
         const float above = std::max(s.pos.y - O.y, 0.3f);
@@ -1036,6 +1043,7 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     }
     const float dt = std::min(float(frame_dt) * 0.001f, 0.1f);
     m_time += dt;
+    m_since_play += dt;
     if (m_dying > 0.f)
         m_dying += dt;
     if (m_preset->blast)
@@ -1074,8 +1082,6 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     if (uh > 0.05f)
         m_wdir.set(m_wind.x / uh, m_wind.z / uh);
 
-    // Near enough, on a preset that runs it, and the nearest such fire in the scene: only one
-    // grid is worth the passes. The grid itself is built or dropped on the render thread.
     const float d2 = Device.vCameraPosition.distance_to_sqr(origin());
     if (g_pGameLevel && g_pGameLevel->bReady && !m_preset->blast)
         find_bed();
@@ -1083,62 +1089,57 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     //  loading screen are not worth a fluid step, and building the grid needs the level's
     //  collision model to be there in the first place.
     const bool ready = g_pGameLevel && g_pGameLevel->bReady && !Device.dwPrecacheFrame;
-    //  A quarter of the range of hysteresis: building the grid means voxelising the level,
-    //  and a player standing on the boundary should not pay for that twice a second.
-    const float lim = ps_r__fire_fluid_dist * (m_fluid ? 1.25f : 1.f);
+    //  As far as an effect is drawn at all (r__particle_dist), and a fifth further for a fire that holds a grid:
+    //  building one means voxelising the level, and a player standing on the boundary should not pay for that
+    //  twice a second.
+    const float reach = (ps_r__particle_dist > 0 ? float(ps_r__particle_dist) : 1000.f) * (m_fluid ? 1.2f : 1.f);
     //  A fire that is going out keeps the grid it already has - that is where the flame it
     //  still has to burn out lives - but it never claims a new one.
     //  Only a fire drawn in the last few seconds: one behind a wall or out of the view would hold a grid that is never
     //  built (the grid is built where the effect renders).
     const bool seen = Device.fTimeGlobal - m_seen < 3.f;
-    const bool eligible = ready && ps_r__fire_fluid && m_preset->fluid && d2 < lim * lim &&
-        (m_fluid || (m_dying <= 0.f && seen));
-    //  A blast outranks a campfire for the one grid the frame can afford, but by a factor
-    //  rather than absolutely: something going off across the camp has no business taking the
-    //  grid from the fire the player is standing at. It does take it on the frame it goes off
-    //  rather than waiting its turn.
-    //  The fire holding a grid keeps it until another is a quarter nearer: walking between two fires the grid does
-    //  not hop back and forth.
+    //  And one that has gone out for good gives its grid up, however long the last of its smoke hangs overhead.
+    const bool spent = m_dying > 0.f && m_dying >= dying_end();
+    const bool eligible = ready && d2 < reach * reach && !spent && (m_fluid || (m_dying <= 0.f && seen));
+    //  Where there are more fires than grids the nearest hold them. A blast outranks a campfire, but by a factor
+    //  rather than absolutely: something going off across the camp has no business taking the grid from the fire
+    //  the player is standing at. A fire going out gives way first, and the fire holding a grid keeps it until
+    //  another is a quarter nearer, so a grid does not hop back and forth between two fires.
     const float rank = (m_preset->blast ? d2 * 0.2f : (m_dying > 0.f ? d2 * 4.f : d2)) * (m_fluid ? 0.6f : 1.f);
-    bool owned = false, copy = false, handed = false;
+    bool owned = false;
     {
         std::scoped_lock lock(g_fluid_lock);
         if (Device.dwFrame != g_fluid_frame)
         {
             g_fluid_frame = Device.dwFrame;
-            g_fluid_owner_n = g_fluid_claim_n;
-            for (int i = 0; i < g_fluid_claim_n; ++i)
-                g_fluid_owners[i] = g_fluid_claims[i].fx;
-            g_fluid_claim_n = 0;
+            if (!ready)
+                g_level_up.store(-1.f, std::memory_order_relaxed);
+            else if (g_level_up.load(std::memory_order_relaxed) < 0.f)
+                g_level_up.store(Device.fTimeGlobal, std::memory_order_relaxed);
         }
-        //  The claims stay sorted by rank, the frame's grid count of them kept.
+        //  The claims stay sorted by rank, the grid count of them kept. This fire's own is made anew, and one whose
+        //  fire has not made it for a second is dropped.
+        const float now = Device.fTimeGlobal;
         const int cap = clampr(ps_r__fire_fluid_grids, 1, g_fluid_max);
+        g_fluid_claim_n = int(std::remove_if(g_fluid_claims, g_fluid_claims + g_fluid_claim_n,
+                                  [this, now](const SFluidClaim& c) {
+                                      return c.fx == this || now - c.time > g_fluid_claim_life || now < c.time;
+                                  }) - g_fluid_claims);
+        g_fluid_claim_n = std::min(g_fluid_claim_n, cap);
+        m_fluid_order = 0;
         if (eligible && (g_fluid_claim_n < cap || rank < g_fluid_claims[cap - 1].rank))
         {
             int i = std::min(g_fluid_claim_n, cap - 1);
             for (; i > 0 && g_fluid_claims[i - 1].rank > rank; --i)
                 g_fluid_claims[i] = g_fluid_claims[i - 1];
-            g_fluid_claims[i] = {this, rank};
+            g_fluid_claims[i] = {this, rank, now};
             g_fluid_claim_n = std::min(g_fluid_claim_n + 1, cap);
+            owned = true;
+            //  The claims stand in the order of their ranks: the nearest first.
+            m_fluid_order = i;
         }
-        owned = std::find(g_fluid_owners, g_fluid_owners + g_fluid_owner_n, this) != g_fluid_owners + g_fluid_owner_n;
-        const bool donor = m_fluid && !m_preset->blast && m_dying <= 0.f && m_fluid_fade >= 1.f;
-        CDaFireEffect** end = g_fluid_donors + g_fluid_donor_n;
-        CDaFireEffect** at = std::find(g_fluid_donors, end, this);
-        if (donor && at == end && g_fluid_donor_n < g_fluid_max)
-            g_fluid_donors[g_fluid_donor_n++] = this;
-        else if (!donor && at != end)
-            g_fluid_donor_n = int(std::remove(g_fluid_donors, end, this) - g_fluid_donors);
-        const float copy_lim = ps_r__fire_fluid_dist * (m_copy_fade > 0.f ? 1.25f : 1.f);
-        handed = std::any_of(g_fluid_donors, g_fluid_donors + g_fluid_donor_n,
-            [this](const CDaFireEffect* d) { return d != this && d->m_preset == m_preset; });
-        copy = !m_preset->blast && ps_r__fire_fluid && d2 < copy_lim * copy_lim && (seen || m_copy_fade > 0.f) && handed;
     }
-    //  A grid outranked is kept until the new owner's is up to be copied: let go at once, the fire showed the marched
-    //  flame while the other grid warmed up.
-    m_fluid_wanted = eligible && (owned || (m_fluid && !m_preset->blast && !handed));
-    //  Half a second of crossover: at the distance where the grid takes over, both are drawn
-    //  and one fades into the other instead of the flame changing shape in a single frame.
+    m_fluid_wanted = eligible && owned;
     if (m_preset->blast)
     {
         //  A blast leaves rather than stops: over its last moments the whole volume thins out,
@@ -1148,40 +1149,37 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     }
     else
     {
-        //  A fresh grid starts empty: its whole bed lights at once, and the expansion throws a glowing ball of gas
-        //  that leaves the box as a thermal. The grid runs unseen until that has cleared, the marched flame
-        //  standing in.
-        const bool shown = m_fluid_wanted && m_fluid_time >= g_fluid_warmup;
-        m_fluid_fade = clampr(m_fluid_fade + (shown ? dt : -dt) / 0.5f, 0.f, 1.f);
-        //  Another fire's volume while this one has no grid of its own (or its own is still warming up unseen).
-        m_copy_fade = clampr(m_copy_fade + (copy ? dt : -dt) / 0.5f, 0.f, 1.f);
+        //  The volume comes in once its plume stands (a fire lit before the player's eyes: from its first flame) and
+        //  goes the same way when the grid is given up. The last of a doused fire's smoke thins out with the effect
+        //  instead of being cut off with it.
+        const float warm = m_fluid_lit ? g_fluid_warmup_lit : g_fluid_warmup;
+        float to = (m_fluid_wanted && m_fluid && m_fluid_time >= warm) ? 1.f : 0.f;
+        if (m_dying > 0.f)
+            to *= clampr((dying_end() - m_dying) / 2.5f, 0.f, 1.f);
+        const float by = dt / 0.35f;
+        m_fluid_fade = (m_fluid_fade < to) ? std::min(to, m_fluid_fade + by) : std::max(to, m_fluid_fade - by);
     }
+    //  A grid nobody wants any more is given up here as well as in the draw: a fire left behind a wall or behind
+    //  the player is not drawn, and would hold its grid for as long as it burns.
+    if (m_fluid && !m_fluid_wanted && m_fluid_fade <= 0.f)
+        fluid_destroy();
 
-    // Tilt. The AGA correlation (cos theta = u*^-1/2) is for pool fires a metre and more
-    // across and lays a campfire almost flat in a breeze; a saturating law reads true for a
-    // fire this size: 18 degrees at 2 m/s, 30 at 4, 45 at 8, 50 at most. The filter (a quarter
-    // of a second) lags a gust so the flame tears downwind before it settles.
-    const float theta = deg2rad(50.f) * (1.f - expf(-uh / 4.5f)) * m_preset->lean;
-    const float tilt = tanf(std::min(theta, deg2rad(60.f)));
-    const float k = 1.f - expf(-dt / 0.25f);
-    m_tilt += (tilt - m_tilt) * k;
-    m_gust += (env.eff_wind_gust - m_gust) * k;
-
-    // While the grid is running it carries the flame and the first couple of metres of the
-    // plume itself, so the billboards start where the box ends instead of at the flame's tip.
-    if (!m_fluid && m_copy_fade > 0.f)
+    // The box the grid stands in (the one it would stand in, while there is none).
+    if (!m_fluid && !m_preset->blast)
         fluid_place(m_preset->fl_cell);
-    const Fvector tip = (m_fluid_fade > 0.f || m_copy_fade > 0.f) ? fluid_plume_start() : flame_tip();
+    const Fvector tip = fluid_plume_start();
     if (!m_preset->blast)
-        update_smoke(dt, tip);
+        update_smoke(dt, tip, m_fluid_fade > 0.5f);
 
     if (m_dying > dying_end() && m_puffs.empty())
     {
         m_RT_Flags.set(flRT_Playing | flRT_DefferedStop, FALSE);
+        //  A fire that is over is not drawn any more, and the draw is where a grid is given up otherwise.
+        fluid_destroy();
         return;
     }
 
-    // Bounds: for a blast, the grid box it lives in; otherwise the tilted flame envelope plus
+    // Bounds: for a blast, the grid box it lives in; otherwise the box of the fire's own grid plus
     // every puff. Kept in the effect's own space, as the base class does (world unless the
     // parent transform is applied at render time).
     if (m_preset->blast)
@@ -1193,15 +1191,20 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
         vis.box.getsphere(vis.sphere.P, vis.sphere.R);
         return;
     }
-    const float L = m_preset->height * 1.7f;
     Fbox box;
-    box.set(base, base);
-    box.grow(m_preset->radius * 2.f);
-    box.modify(tip);
-    Fvector top = tip;
-    top.y += L * 0.6f;
-    box.modify(top);
-    box.grow(m_preset->radius);
+    {
+        const float cell = m_fluid_cell;
+        Fvector half;
+        half.set(cell * float(FluidManager.GetTextureWidth()), cell * float(FluidManager.GetTextureHeight()),
+            cell * float(FluidManager.GetTextureDepth()));
+        half.mul(0.5f);
+        half.max(Fvector{1.f, 1.5f, 1.f});
+        Fvector lo, hi;
+        lo.sub(m_fluid_centre, half);
+        hi.add(m_fluid_centre, half);
+        box.set(lo, hi);
+        box.modify(base);
+    }
     for (const SPuff& s : m_puffs)
     {
         const float r = s.r0 + 0.5f * std::max(s.pos.y - tip.y, 0.f) + 0.3f;
@@ -1229,85 +1232,14 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
     vis.box.getsphere(vis.sphere.P, vis.sphere.R);
 }
 
-void CDaFireEffect::render_flame(CBackend& cmd_list, float fade)
-{
-    const SDaFirePreset& P = *m_preset;
-    const Fvector base = flame_base();
-    //  Going out, the flame has to sink into the bed rather than just dim: the march writes
-    //  opacity whether it glows or not, so an emission-only fade leaves a flame-shaped hole
-    //  in front of whatever is behind it. The fluid path has a simulation to burn itself out
-    //  in; this one does it with its own length.
-    const float L = flame_length() * (0.15f + 0.85f * douse_k());
-    const float uh = wind_speed();
-    const float d = 2.f * P.radius;
-
-    // The rasterization vehicle: a camera-facing quad over the volume's bounding sphere. Its
-    // depth means nothing (the shader marches from the eye and reads the scene depth itself),
-    // so when the eye is inside the sphere the quad simply fills the view.
-    Fvector axis{m_wdir.x * m_tilt, 1.f, m_wdir.y * m_tilt};
-    axis.normalize_safe();
-    Fvector centre = base;
-    centre.mad(axis, L * 0.75f);
-    // The base stretches downwind a little; the pool-fire drag law would double it.
-    const float drag = 1.f + 0.15f * clampr(uh / 6.f, 0.f, 1.f);
-    const float sr = _sqrt(_sqr(L * 1.2f) + _sqr(P.radius * drag * 2.f)) + 0.15f;
-    const Fvector& eye = Device.vCameraPosition;
-    const float dist = eye.distance_to(centre);
-    Fvector qc;
-    float half;
-    if (dist > sr * 1.5f)
-    {
-        qc = centre;
-        half = sr / _sqrt(1.f - _sqr(sr / dist)) * 1.04f;
-    }
-    else
-    {
-        qc.mad(eye, Device.vCameraDirection, 0.3f);
-        half = 0.3f * tanf(deg2rad(Device.fFOV) * 0.5f) * std::max(Device.fASPECT, 1.f / Device.fASPECT) * 1.6f;
-    }
-    Fvector right, top;
-    right.mul(Device.vCameraRight, half);
-    top.mul(Device.vCameraTop, half);
-
-    u32 offset;
-    FVF::LIT* pv = static_cast<FVF::LIT*>(RImplementation.Vertex.Lock(4, geom->vb_stride, offset));
-    Fvector a, b, p;
-    a.sub(top, right);
-    b.add(top, right);
-    p.sub(qc, b);
-    pv->set(p.x, p.y, p.z, 0xffffffff, 0.f, 1.f); ++pv;
-    p.add(qc, a);
-    pv->set(p.x, p.y, p.z, 0xffffffff, 0.f, 0.f); ++pv;
-    p.sub(qc, a);
-    pv->set(p.x, p.y, p.z, 0xffffffff, 1.f, 1.f); ++pv;
-    p.add(qc, b);
-    pv->set(p.x, p.y, p.z, 0xffffffff, 1.f, 0.f); ++pv;
-    RImplementation.Vertex.Unlock(4, geom->vb_stride);
-
-    // Puffing: 1.5/sqrt(D) Hz in calm air, up to four times that in wind.
-    const float fpuff = 1.5f / _sqrt(d) * std::min(4.f, 1.f + uh);
-    //  Its own pass, not whatever is bound: the grid's simulation steps run just before and leave theirs behind.
-    cmd_list.set_Element(shader->E[0]);
-    cmd_list.set_c("da_fire_a", base.x, base.y, base.z, m_time);
-    cmd_list.set_c("da_fire_b", P.radius, L, P.intensity * fade, m_seed);
-    cmd_list.set_c("da_fire_c", m_wdir.x * m_tilt, m_wdir.y * m_tilt, uh, m_gust);
-    cmd_list.set_c("da_fire_d", fpuff, drag, sr, P.height);
-    cmd_list.set_c("da_fire_e", centre.x, centre.y, centre.z, m_wind_exposure);
-
-    cmd_list.set_xform_world(Fidentity);
-    cmd_list.set_Geometry(geom);
-    cmd_list.set_CullMode(CULL_NONE);
-    cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
-    cmd_list.set_CullMode(CULL_CCW);
-}
-
 void CDaFireEffect::render_smoke(CBackend& cmd_list)
 {
-    if (m_puffs.empty() || !m_smoke_shader)
+    if (m_puffs.empty() || !shader)
         return;
     const SDaFirePreset& P = *m_preset;
     const auto& env = g_pGamePersistent->Environment();
-    const Fvector tip = flame_tip();
+    const Fvector tip = fluid_plume_start();
+    const Fvector fire = flame_base();
     const Fvector& eye = Device.vCameraPosition;
     const float uh = wind_speed();
     const float bent = clampr(uh / 3.f, 0.f, 1.f);
@@ -1334,7 +1266,7 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
 
     const u32 count = u32(order.size());
     u32 offset;
-    SSmokeVertex* pv = static_cast<SSmokeVertex*>(RImplementation.Vertex.Lock(count * 4, m_smoke_geom->vb_stride, offset));
+    SSmokeVertex* pv = static_cast<SSmokeVertex*>(RImplementation.Vertex.Lock(count * 4, geom->vb_stride, offset));
     for (const auto& [dsq, idx] : order)
     {
         const SPuff& s = m_puffs[idx];
@@ -1346,7 +1278,7 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
         const float x_down = std::max(rel.x * m_wdir.x + rel.z * m_wdir.y, 0.f);
         const float r = s.r0 + (0.12f + 0.10f * bent) * zr + 0.05f * x_down;
         // Opacity: dilution as the puff grows, a fade-in over the first 0.3 s, the tail fade.
-        float alpha = P.smoke_alpha * powf(s.r0 / r, 1.2f);
+        float alpha = P.smoke_alpha * s.dens * powf(s.r0 / r, 1.2f);
         alpha *= clampr(s.age / 0.3f, 0.f, 1.f);
         const float tail = clampr((agen - 0.7f) / 0.3f, 0.f, 1.f);
         alpha *= 1.f - tail * tail * (3.f - 2.f * tail);
@@ -1369,8 +1301,8 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
         col.x += (lum * 0.92f - col.x) * thin;
         col.y += (lum * 0.98f - col.y) * thin;
         col.z += (lum * 1.12f - col.z) * thin;
-        const float dtip = s.pos.distance_to(tip);
-        const float glow = P.intensity * (m_dying > 0.f ? std::max(0.f, 1.f - m_dying) : 1.f) * 0.4f / (1.f + dtip * dtip * 0.6f);
+        const float dfire = s.pos.distance_to_sqr(fire);
+        const float glow = P.intensity * (m_dying > 0.f ? std::max(0.f, 1.f - m_dying) : 1.f) * 0.4f / (1.f + dfire * 0.6f);
         const u32 clr = color_rgba_f(clampr(col.x, 0.f, 1.f), clampr(col.y, 0.f, 1.f), clampr(col.z, 0.f, 1.f), alpha);
         const float sa = _sin(s.rot), ca = _cos(s.rot);
         Fvector right, top;
@@ -1383,13 +1315,14 @@ void CDaFireEffect::render_smoke(CBackend& cmd_list)
         extra.set(s.seed, agen, glow, r);
         fill_quad(pv, s.pos, rr, tt, clr, extra);
     }
-    RImplementation.Vertex.Unlock(count * 4, m_smoke_geom->vb_stride);
+    RImplementation.Vertex.Unlock(count * 4, geom->vb_stride);
 
-    cmd_list.set_Element(m_smoke_shader->E[0]);
+    //  Its own pass, not whatever is bound: the grid's steps and its draw run just before and leave theirs behind.
+    cmd_list.set_Element(shader->E[0]);
     cmd_list.set_c("da_smoke_sun", sun_r, sun_u, sun_f, 1.f);
     cmd_list.set_c("da_smoke_suncol", sun.x * albedo * 0.8f, sun.y * albedo * 0.8f, sun.z * albedo * 0.8f, m_time);
     cmd_list.set_xform_world(Fidentity);
-    cmd_list.set_Geometry(m_smoke_geom);
+    cmd_list.set_Geometry(geom);
     cmd_list.set_CullMode(CULL_NONE);
     cmd_list.Render(gvk::PT_TRIANGLELIST, offset, 0, count * 4, 0, count * 2);
     cmd_list.set_CullMode(CULL_CCW);
@@ -1399,10 +1332,11 @@ void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
 {
     if (!m_preset || !m_RT_Flags.is(flRT_Playing))
         return;
-    // The same distance cut as the sprite effects (r__particle_dist).
+    // The same distance cut as the sprite effects (r__particle_dist), a fifth further for a fire that holds a grid:
+    // as far as it keeps the grid (OnFrame).
     if (ps_r__particle_dist > 0)
     {
-        const float lim = float(ps_r__particle_dist);
+        const float lim = float(ps_r__particle_dist) * (m_fluid ? 1.2f : 1.f);
         if (Device.vCameraPosition.distance_to_sqr(origin()) > lim * lim)
             return;
     }
@@ -1415,27 +1349,10 @@ void CDaFireEffect::Render(CBackend& cmd_list, float, bool)
     }
     else if (!m_fluid_wanted && m_fluid && m_fluid_fade <= 0.f)
         fluid_destroy(true);
-    //  The marched flame has no simulation to burn itself out in, so it does it by hand, on
-    //  the same ramp the bed's fuel follows. render_flame takes it on the emission AND on the
-    //  flame's length: emission alone would leave a flame-shaped hole, because the march
-    //  writes opacity whether it glows or not.
-    const float fade = douse_k();
-    if (m_preset->blast)
-    {
-        //  Nothing to fall back to: a blast is the volume or it is nothing.
-        if (m_fluid)
-            fluid_render(cmd_list, true);
-        return;
-    }
+    //  The volume is the fire: there is nothing to draw in its place.
     if (m_fluid)
         fluid_render(cmd_list, m_fluid_fade > 0.f);
-    //  A copied volume burns out on the bed's own ramp (the flame dims away over the douse, the steam is the puffs').
-    const float copied = m_copy_fade * (1.f - m_fluid_fade);
-    if (copied > 0.f && fade > 0.f)
-        fluid_render_copy(copied * fade);
-    const float vol = std::max(m_fluid_fade, m_copy_fade);
-    if (fade > 0.f && vol < 1.f)
-        render_flame(cmd_list, fade * (1.f - vol));
-    render_smoke(cmd_list);
+    if (!m_preset->blast)
+        render_smoke(cmd_list);
 }
 } // namespace xray::render::RENDER_NAMESPACE::PS

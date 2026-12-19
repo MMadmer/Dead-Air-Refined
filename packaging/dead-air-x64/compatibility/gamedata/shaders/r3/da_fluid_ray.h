@@ -1,6 +1,12 @@
 #ifndef DA_FLUID_RAY_H
 #define DA_FLUID_RAY_H
 
+// Vulkan marches the volume with a text of its own (da_fire_march.h): one flame for every fire, with a look this
+// file's DirectX renderers do not draw. What follows is theirs and stays as it is.
+#ifdef GRIZZLY_VULKAN
+#include "da_fire_march.h"
+#else
+
 // Rendering for the campfire's fluid volume. The stock ray-cast reads one density channel and
 // pushes it through an artist look-up; this one reads the real field - temperature, burn and
 // soot - and integrates emission and absorption along the ray, so the flame has a white-yellow
@@ -220,5 +226,8 @@ float4 DaRaycast(PS_INPUT_RAYCAST input)
 		radiance *= 40.0 / lum;
 	return float4(radiance * da_fr_c.w, (1.0 - trans) * da_fr_c.w);
 }
+
+
+#endif // GRIZZLY_VULKAN
 
 #endif // DA_FLUID_RAY_H

@@ -26,7 +26,8 @@ that log their anatomy (`render_sun::flush`: the cascade's list is executed apar
 a fixed 60 Hz (`g_fluid_step`), at most two steps a frame. At 28.9 ms Vulkan runs 1.73 steps a frame, DirectX 11 at
 26.3 ms 1.58: per step 0.90 ms against 0.80 ms. Half of the measured +0.30 ms is the longer Vulkan frame, not the
 API; and a Vulkan frame of 21.9 ms runs 1.31 steps, which takes `fire_sim` to about 1.18 ms with no change at all.
-That 0.38 ms falls out of the other savings and must not be counted as a saving of its own.
+That 0.38 ms falls out of the other savings and must not be counted as a saving of its own. (The step has followed
+what can be seen since: section 4.4.)
 
 ## 2. Vegetation (`trees` 4.95, `shrubs` 1.47, `grass` 0.70, `grass_gen` 1.67, bends 0.61)
 
@@ -282,7 +283,33 @@ share, and the step with the geometry shader replaced by a vertex-stage layer in
 from the vertex shader, `shaderOutputLayer` of Vulkan 1.2) as a cheaper intermediate.
 
 **F3 (a preset choice only).** Fewer pressure iterations or a 30 Hz step with the volume interpolated change the
-flame's shape and motion: offered only as a lower fire preset, not counted toward G2.
+flame's shape and motion: offered only as a lower fire preset, not counted toward G2. Done as `r__fire_fluid_rate`
+(section 4.4), with no interpolation: every rate of a preset and the advection's speed limit are converted with the
+step, and the fold of the flame's surface runs on the frame's clock.
+
+### 4.4 One flame for every fire
+
+The flame marched on a quad and the copies of the nearest fire's grid are gone: every fire is a volume of its own, up
+to six at once (`g_fluid_max`, `r__fire_fluid_grids`), the nearest holding the grids, and a fire without one is not
+drawn. What that costs is held by the step, which follows what can be seen (`CDaFireEffect::fluid_step`): the fire
+the player sits at (within 6 m) takes `r__fire_fluid_rate` steps a second (60 on the two top presets, 30 below), one
+within 30 m thirty, one further off twenty; of several holders the nearest keeps its rate, the second takes half and
+the rest a third, never under fifteen; where a frame is longer than 1.6 steps, one step of twice the length takes the
+place of two. A grid is built one a frame; a fire lit before the player's eyes burns up from its first step, any
+other is stepped hidden for 3.5 simulated seconds, six steps a frame. A fire that has gone out gives its grid up.
+
+The march (`da_fire_march.h`, Vulkan's own text) probes each cell before it samples it and walks empty air at twice
+the stride; the composite marches a pixel the half-resolution pass has nothing to offer with one sample a cell.
+
+Measured on the player's settings, a barrel fire in Cordon, daylight frame 16.7 ms:
+
+| view | `fire` | `fire_sim` |
+|---|---|---|
+| 3 m, before | 0.52-0.56 | 0.45 |
+| 3 m, 60 steps a second | 0.45 | 0.42 |
+| 3 m, 30 steps a second | 0.45 | 0.20 |
+| 8 m | 0.17 | 0.19 |
+| 20 m, night frame 11.2 ms | 0.20 | 0.14 |
 
 ## 5. The geometry buffer (`static` 1.39, `dynamic` 0.27)
 

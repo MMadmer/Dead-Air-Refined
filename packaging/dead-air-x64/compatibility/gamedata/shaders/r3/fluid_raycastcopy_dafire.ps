@@ -47,6 +47,11 @@ float4 main(PS_INPUT_RAYCAST input) : SV_Target
 
 	//	Nothing nearby marched a ray like this one, so nothing nearby is worth reusing.
 	if (best > 0.35 || wsum <= 0.0)
+#ifdef GRIZZLY_VULKAN
+		//	A blade of grass before the fire: a sample a cell is enough for a pixel or two of flame.
+		return DaRaycastN(input, 1.0);
+#else
 		return DaRaycast(input);
+#endif
 	return acc / wsum;
 }

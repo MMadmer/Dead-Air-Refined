@@ -164,6 +164,8 @@ void CParticlesObject::play_at_pos(const Fvector& pos, BOOL xform)
         return;
     Fmatrix m;
     m.translate(pos);
+    m_source = pos;
+    m_source_known = true;
     V->UpdateParent(m, zero_vel, xform);
     V->Play();
     dwLastTime = Device.dwTimeGlobal - 33ul;
@@ -268,6 +270,8 @@ void CParticlesObject::SetXFORM(const Fmatrix& m)
     VERIFY(V);
     if (!V)
         return;
+    m_source = m.c;
+    m_source_known = true;
     V->UpdateParent(m, zero_vel, TRUE);
     renderable.xform.set(m);
     UpdateSpatial();
@@ -283,8 +287,23 @@ void CParticlesObject::UpdateParent(const Fmatrix& m, const Fvector& vel)
     VERIFY(V);
     if (!V)
         return;
+    m_source = m.c;
+    m_source_known = true;
     V->UpdateParent(m, vel, FALSE);
     UpdateSpatial();
+}
+
+// The sector an effect is drawn with is the one its source stands in. The middle of its bounds is not that place: a
+// fire's smoke lifts it metres over the fire, through a roof and into the sector outside, and the whole effect - the
+// flame with it - then went undrawn from wherever in the building that sector is out of sight.
+Fvector CParticlesObject::spatial_sector_point()
+{
+    if (!m_source_known)
+        return inherited::spatial_sector_point();
+    // A little over the source, toward the middle of the bounds and never past it: a point on the floor would look
+    // for its sector through the floor, and one lifted over a source under a ceiling would find the room above.
+    const float up = clampr(inherited::spatial_sector_point().y - m_source.y, 0.f, 0.3f);
+    return Fvector().set(m_source.x, m_source.y + up, m_source.z);
 }
 
 Fvector& CParticlesObject::Position() const

@@ -10,6 +10,9 @@ class CParticlesObject : public CPS_Instance
 
     Lock render_lock{};
     u32 dwLastTime;
+    // Where the effect's source stands (play_at_pos, SetXFORM, UpdateParent).
+    Fvector m_source{};
+    bool m_source_known{};
     void Init(LPCSTR p_name, IRender_Sector::sector_id_t sector_id, BOOL bAutoRemove);
     void UpdateSpatial();
 
@@ -34,6 +37,7 @@ public:
     void PerformAllTheWork_mt();
 
     Fvector& Position() const;
+    Fvector spatial_sector_point() override;
     void SetXFORM(const Fmatrix& m);
     IC Fmatrix& XFORM() { return renderable.xform; }
     void UpdateParent(const Fmatrix& m, const Fvector& vel);

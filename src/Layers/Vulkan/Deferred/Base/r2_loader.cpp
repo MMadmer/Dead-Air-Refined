@@ -265,8 +265,7 @@ void CRender::level_Load(IReader* fs)
     //  A level change unloads every texture the resource manager holds, and the fluid's own
     //  named $user$ textures go with them: the simulation keeps stepping and the grid is still
     //  voxelised - the log even says so - while the march reads and writes nowhere, and a
-    //  campfire renders as empty air. It has nothing to fall back on either, because by then
-    //  the crossover has already faded the marched flame out.
+    //  campfire renders as empty air.
     //
     //  Only the surfaces are made again. Standing the whole subsystem up instead - which is
     //  what this did first - dropped the manager's references to those textures and rebuilt the
