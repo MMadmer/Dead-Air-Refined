@@ -32,6 +32,7 @@ struct CaptureState
     ChunkMutationList mutations;
     xr_vector<u8> payload;
     size_t encodeIndex{};
+    u32 terrainSerial{};
     u8 phase{};
     bool initialized{};
     bool completed{};

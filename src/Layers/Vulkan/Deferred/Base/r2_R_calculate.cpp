@@ -6,6 +6,7 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
@@ -229,6 +230,8 @@ void CRender::Calculate()
     // normally taken before Calculate, but not in a frame without the detail manager's update (a save's
     // screenshot under the menu).
     da_veg_frame_prepare(RCache);
+    // The voxel terrain's chunks of the frame, for the same reason.
+    da_voxel_frame(RCache);
     // The torch whose beam the froxel volume lights, read by the far cascade's recording.
     da_froxel_capture_torch();
 

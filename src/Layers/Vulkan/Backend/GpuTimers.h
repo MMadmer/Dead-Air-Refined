@@ -53,6 +53,7 @@ public:
         SnowLayer, // the full-screen snow layer over the G-buffer
         ShrubsBend, // the bushes' bends of the frame (compute)
         Trees, // the upgraded trees in the G-buffer
+        Terrain, // the voxel terrain in the G-buffer
         TreesBb, // the upgraded trees' far billboards in the G-buffer
         TreesBake, // the billboards' runtime bake (the trees' atlas, the stock path's level_lods)
         RtScene, // ray tracing: acceleration structure builds
@@ -188,7 +189,7 @@ public:
 private:
     static constexpr u32 RingSize = 4, Pairs = 8;
     // A slot costs two timestamps a bracket: more slots than this is a design error, not a finer picture.
-    static_assert(Count <= 112, "too many GPU timer slots");
+    static_assert(Count <= 113, "too many GPU timer slots");
     // The geometry's own count (r__gpu_log only): the pipeline statistics of the G-buffer, the sun (its cascades with
     // its accumulation) and the local lights (their shadow maps with theirs) - what reaches the input assembler, the
     // rasterizer and the pixel shader. Taken on the GPU, so the command lists the scene records on deferred contexts

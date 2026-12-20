@@ -90,7 +90,15 @@ IC int dcTriListCollider::dSortTriPrimitiveCollide(
     // VERIFY( g_pGameLevel );
     CDB::TRI* T_array = inl_ph_world().ObjectSpace().GetStaticTris();
     const Fvector* V_array = inl_ph_world().ObjectSpace().GetStaticVerts();
-    if (no_last_pos || !last_box.contains(box))
+    // The ground of a voxel terrain changed under what was kept of it: the triangles may be others or gone.
+    const u32 terrain_serial = inl_ph_world().ObjectSpace().GetStaticModel()->terrain_serial();
+    const bool terrain_changed = terrain_serial != data->terrain_serial;
+    if (terrain_changed)
+    {
+        data->terrain_serial = terrain_serial;
+        data->pushing_neg = data->pushing_b_neg = false;
+    }
+    if (no_last_pos || terrain_changed || !last_box.contains(box))
     {
         Fvector aabb;
         aabb.set(AABB);

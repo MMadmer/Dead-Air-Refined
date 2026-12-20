@@ -62,3 +62,4 @@ xrRender_R6.dll
 xrScriptEngine.dll
 xrSound.dll
 xrUICore.dll
+xrVoxel.dll

@@ -485,21 +485,66 @@ ICF void ray_dispatch(u32 mode, COLLIDER* dest, Fvector* V, TRI* T, const AABBNo
     }
 }
 
+static_assert(OPT_CULL == VOX_RAY_CULL && OPT_ONLYFIRST == VOX_RAY_FIRST && OPT_ONLYNEAREST == VOX_RAY_NEAREST);
+
+// The voxel terrain after the tree: the nearest hit of both, or every hit.
+static void terrain_ray(u32 mode, COLLIDER& dest, vox_collider* terrain, const Fvector& start, const Fvector& dir, float range)
+{
+    const auto fill = [](RESULT& r, const vox_hit& h) {
+        for (int i = 0; i < 3; ++i)
+            r.verts[i].set(h.v[i][0], h.v[i][1], h.v[i][2]);
+        r.dummy = h.dummy;
+        r.id = int(h.id);
+        r.range = h.range;
+        r.u = h.u;
+        r.v = h.v_;
+    };
+    mode &= OPT_CULL | OPT_ONLYFIRST | OPT_ONLYNEAREST;
+    if (mode & (OPT_ONLYFIRST | OPT_ONLYNEAREST))
+    {
+        const bool known = dest.r_count() != 0;
+        if (known && mode & OPT_ONLYFIRST)
+            return;
+        vox_hit hit;
+        if (vox_ray(terrain, &start.x, &dir.x, known ? dest.r_begin()->range : range, mode, &hit))
+            fill(known ? *dest.r_begin() : dest.r_add(), hit);
+        return;
+    }
+    struct Context
+    {
+        COLLIDER& dest;
+        decltype(fill)& put;
+    } context{dest, fill};
+    vox_ray_all(
+        terrain, &start.x, &dir.x, range, mode,
+        [](void* ctx, const vox_hit* hits, uint32_t count) {
+            Context& c = *static_cast<Context*>(ctx);
+            for (u32 i = 0; i < count; ++i)
+                c.put(c.dest.r_add(), hits[i]);
+        },
+        &context);
+}
+
 void COLLIDER::ray_query(u32 ray_mode, const MODEL* m_def, const Fvector& r_start, const Fvector& r_dir, float r_range)
 {
     ZoneScoped;
     m_def->syncronize();
 
-    // Get nodes
-    const AABBNoLeafTree* T = (const AABBNoLeafTree*)m_def->tree->GetTree();
-    const AABBNoLeafNode* N = T->GetNodes();
     r_clear();
+    if (m_def->tree)
+    {
+        // Get nodes
+        const AABBNoLeafTree* T = (const AABBNoLeafTree*)m_def->tree->GetTree();
+        const AABBNoLeafNode* N = T->GetNodes();
 
-    if constexpr (cdb_sse_always)
-        ray_dispatch<true>(ray_mode, this, m_def->verts, m_def->tris, N, r_start, r_dir, r_range);
-    else if (CPU::HasSSE)
-        ray_dispatch<true>(ray_mode, this, m_def->verts, m_def->tris, N, r_start, r_dir, r_range);
-    else
-        ray_dispatch<false>(ray_mode, this, m_def->verts, m_def->tris, N, r_start, r_dir, r_range);
+        if constexpr (cdb_sse_always)
+            ray_dispatch<true>(ray_mode, this, m_def->verts, m_def->tris, N, r_start, r_dir, r_range);
+        else if (CPU::HasSSE)
+            ray_dispatch<true>(ray_mode, this, m_def->verts, m_def->tris, N, r_start, r_dir, r_range);
+        else
+            ray_dispatch<false>(ray_mode, this, m_def->verts, m_def->tris, N, r_start, r_dir, r_range);
+    }
+    if (m_def->terrain)
+        terrain_ray(ray_mode, *this, m_def->terrain, r_start, r_dir, r_range);
 }
 } // namespace CDB

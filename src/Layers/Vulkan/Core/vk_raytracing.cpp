@@ -21,6 +21,12 @@ Device* RtDevice(gvk::Device* device)
     return d->caps.rayQuery && d->bindless.set && !d->lost ? d : nullptr;
 }
 
+Device* BindlessDevice(gvk::Device* device)
+{
+    Device* d = IsLayerDevice(device) ? Device::From(device) : nullptr;
+    return d && d->bindless.set && !d->lost ? d : nullptr;
+}
+
 // The immediate context outside any rendering (builds and barriers are recorded at once).
 Context* OutsideRendering(Context* c)
 {
@@ -32,13 +38,13 @@ Context* OutsideRendering(Context* c)
     return c;
 }
 
-// Records `f(Context*)` on the immediate context of a ray tracing device: a command of the recording thread when
-// the engine writes ahead of it, else at once.
+// Records `f(Context*)` on the immediate context of a ray tracing device - of any with the bindless set when `rays` is
+// false: a command of the recording thread when the engine writes ahead of it, else at once.
 template <class F>
-void RtRecord(gvk::Context* context, F&& f)
+void RtRecord(gvk::Context* context, F&& f, bool rays = true)
 {
     const ContextRef ref = ResolveContext(context);
-    if (!ref.device || !ref.device->caps.rayQuery || !ref.device->bindless.set || ref.device->lost)
+    if (!ref.device || (rays && !ref.device->caps.rayQuery) || !ref.device->bindless.set || ref.device->lost)
         return;
     if (ref.front && ref.device->Ahead())
     {
@@ -80,7 +86,8 @@ VkAccelerationStructureGeometryKHR TrianglesOf(const AccelTriangles& t)
     g.flags = t.opaque ? VK_GEOMETRY_OPAQUE_BIT_KHR : VK_GEOMETRY_NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR;
     VkAccelerationStructureGeometryTrianglesDataKHR& d = g.geometry.triangles;
     d.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
-    d.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
+    // (Both are formats every device builds from.)
+    d.vertexFormat = t.snorm16 ? VK_FORMAT_R16G16B16A16_SNORM : VK_FORMAT_R32G32B32_SFLOAT;
     d.vertexData.deviceAddress = t.vertexAddress;
     d.vertexStride = t.vertexStride;
     d.maxVertex = t.vertexCount ? t.vertexCount - 1 : 0;
@@ -149,8 +156,8 @@ bool Device::InitBindless()
         return false;
     // 2D textures at 0, raw buffers at 1, one index space; slots are written while frames in flight read others.
     const VkDescriptorSetLayoutBinding bindings[2] = {
-        {0, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, n, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
-        {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, n, VK_SHADER_STAGE_COMPUTE_BIT, nullptr},
+        {0, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, n, VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
+        {1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, n, VK_SHADER_STAGE_COMPUTE_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr},
     };
     constexpr VkDescriptorBindingFlags kFlags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT |
         VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT | VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT;
@@ -207,7 +214,7 @@ void Device::ShutdownBindless()
 
 UINT AllocateBindless(gvk::Device* device, UINT count)
 {
-    Device* d = RtDevice(device);
+    Device* d = BindlessDevice(device);
     if (!d || !count)
         return kBindlessInvalid;
     std::lock_guard lock(d->bindless.lock);
@@ -229,7 +236,7 @@ UINT AllocateBindless(gvk::Device* device, UINT count)
 
 void FreeBindless(gvk::Device* device, UINT index, UINT count)
 {
-    Device* d = RtDevice(device);
+    Device* d = BindlessDevice(device);
     if (!d || index == kBindlessInvalid || !count)
         return;
     // Frames in flight may still read the slots.
@@ -253,7 +260,7 @@ void FreeBindless(gvk::Device* device, UINT index, UINT count)
 
 void WriteBindless(gvk::Device* device, UINT index, gvk::ShaderResourceView* view)
 {
-    Device* d = RtDevice(device);
+    Device* d = BindlessDevice(device);
     if (!d || index >= d->bindless.capacity)
         return;
     VkDescriptorImageInfo image{VK_NULL_HANDLE, d->nulls.view2d, VK_IMAGE_LAYOUT_GENERAL};
@@ -278,7 +285,7 @@ void WriteBindless(gvk::Device* device, UINT index, gvk::ShaderResourceView* vie
 
 void WriteBindlessBuffer(gvk::Device* device, UINT index, gvk::Buffer* buffer)
 {
-    Device* d = RtDevice(device);
+    Device* d = BindlessDevice(device);
     if (!d || index >= d->bindless.capacity)
         return;
     VkDescriptorBufferInfo info{d->nulls.buffer, 0, VK_WHOLE_SIZE};
@@ -385,17 +392,17 @@ void RequireRead(gvk::Context* context, gvk::Resource* const* resources, UINT co
         if (resources[i])
             list.push_back(Resource::From(resources[i]));
     }
+    constexpr VkPipelineStageFlags2 kReaders = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
     RtRecord(context, [list = std::move(list)](Context* c) {
         for (Resource* r : list)
         {
             if (r->IsImage())
-                c->RequireImageAll(r, Context::ReadLayout(r), VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-                    VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+                c->RequireImageAll(r, Context::ReadLayout(r), kReaders, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
             else if (r->gpuWritten)
-                c->RequireBuffer(r, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
+                c->RequireBuffer(r, kReaders, VK_ACCESS_2_SHADER_READ_BIT);
         }
         c->FlushBarriers();
-    });
+    }, false);
 }
 
 UINT64 TextureWriteGeneration(gvk::Device* device)

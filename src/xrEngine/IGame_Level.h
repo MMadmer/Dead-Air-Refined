@@ -5,6 +5,7 @@
 #include "IInputReceiver.h"
 #include "xr_object_list.h"
 #include "xrCDB/xr_area.h"
+#include "VoxelTerrain.h"
 #include "xrSound/Sound.h"
 #include "xrCore/FixedVector.h"
 #include "EngineAPI.h"
@@ -78,6 +79,8 @@ public:
 
     CObjectList Objects;
     CObjectSpace ObjectSpace;
+    // The voxel terrain, if the level has one; made after the space whose static model it stands beside.
+    CVoxelTerrain Terrain;
     CCameraManager& Cameras() { return *m_pCameras; };
     bool bReady;
 
@@ -116,6 +119,8 @@ public:
     virtual void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) = 0;
 
     virtual void OnFrame(void);
+    // The voxel terrain changed within `box` (an edit of the running game, a save's): the collision is the new one already.
+    virtual void OnTerrainChanged(const Fbox& box) {}
     virtual void OnRender(void);
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 

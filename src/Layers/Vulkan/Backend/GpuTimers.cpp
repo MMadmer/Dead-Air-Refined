@@ -56,6 +56,7 @@ constexpr slot_info g_slots[] = {
     { "snow_layer", CGpuTimers::Frame },
     { "shrubs_bend", CGpuTimers::Frame },
     { "trees", CGpuTimers::Scene },
+    { "terrain", CGpuTimers::Scene },
     { "trees_bb", CGpuTimers::Scene },
     { "trees_bake", CGpuTimers::Frame },
     { "rt_scene", CGpuTimers::Frame },
@@ -224,11 +225,11 @@ void CGpuTimers::LogLine() const
     string1024 extra;
     int length = std::snprintf(extra, sizeof(extra),
         " ripple=%.3f join=%.3f vrs=%.3f gd=%.3f grass=%.3f grass_gen=%.3f snow_prep=%.3f snow_grid=%.3f "
-        "snow_layer=%.3f shrubs_bend=%.3f trees=%.3f trees_bb=%.3f trees_bake=%.3f rt_scene=%.3f rt_sun=%.3f "
+        "snow_layer=%.3f shrubs_bend=%.3f trees=%.3f terrain=%.3f trees_bb=%.3f trees_bake=%.3f rt_scene=%.3f rt_sun=%.3f "
         "rt_ao=%.3f rt_refl=%.3f rt_gloss=%.3f rt_gi=%.3f rt_lamps=%.3f fire=%.3f fire_sim=%.3f ssr=%.3f visor=%.3f light_smap=%.3f light_vol=%.3f "
         "post_shafts=%.3f post_upscale=%.3f post_mblur=%.3f post_final=%.3f post_pp=%.3f",
         ms(Ripple), ms(JoinWait), ms(VrsRate) + ms(VrsLuma), ms(GdCull), ms(Grass), ms(GrassGen), ms(SnowPrep),
-        ms(SnowGrid), ms(SnowLayer), ms(ShrubsBend), ms(Trees), ms(TreesBb), ms(TreesBake), ms(RtScene), ms(RtSun),
+        ms(SnowGrid), ms(SnowLayer), ms(ShrubsBend), ms(Trees), ms(Terrain), ms(TreesBb), ms(TreesBake), ms(RtScene), ms(RtSun),
         ms(RtAO), ms(RtRefl), ms(RtGloss), ms(RtGI), ms(RtLamps), ms(Fire), ms(FireSim), ms(Ssr), ms(Visor), ms(LightSmap), ms(LightVolumes),
         ms(PostShafts), ms(PostUpscale), ms(PostMblur), ms(PostFinal), ms(PostPP));
     for (size_t i = 0; i < g_gpu_log_field_count && length > 0 && size_t(length) < sizeof(extra); ++i)

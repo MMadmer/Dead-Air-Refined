@@ -21,6 +21,7 @@
 #include "da_ground.h"
 #include "da_snow.h"
 #include "da_snow_gpu.h"
+#include "da_voxel.h"
 
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/da_snow_field.h"
@@ -96,7 +97,11 @@ struct Ground
     int org_x = 0, org_z = 0;
     bool valid = false;
 
-    Compute clear, raster, resolve;
+    // The voxel terrain (da_voxel.cpp): its maps of the frame, the change of it the window holds.
+    DaVoxelMaps voxel;
+    u32 voxel_serial = 0;
+
+    Compute clear, raster, resolve, terrain;
     bool shaders_tried = false;
     bool shaders_ok = false;
 
@@ -446,7 +451,8 @@ bool ensure_shaders()
     g.shaders_ok = g.clear.create("da_snow_clear", {}) && g.raster.create("da_ground_raster", {}) &&
         g.resolve.create("da_ground_resolve", {{"s_gr_solid", k_name_raw_solid}, {"s_gr_water", k_name_raw_water},
                                                   {"s_gr_low", k_name_raw_low}, {"s_gr_ground", k_name_terrain},
-                                                  {"s_gr_walk", k_name_walk}, {"s_gr_overhang", k_name_overhang}});
+                                                  {"s_gr_walk", k_name_walk}, {"s_gr_overhang", k_name_overhang}}) &&
+        g.terrain.create("da_ground_voxel", {});
     if (!g.shaders_ok)
         Msg("! [ground] the ground window's compute shaders are missing from the content: no snow base");
     return g.shaders_ok;
@@ -460,6 +466,8 @@ void gather(const Rect& r)
         std::fill(g.tri_mark.begin(), g.tri_mark.end(), 0u);
         g.mark = 1;
     }
+    if (!g.tri_count)
+        return;
     const float t = g.texel;
     const float grow = 0.70711f * t;
     const int cx0 = clampr(int((r.x0 * t - grow - g.bounds.vMin.x) / k_cell), 0, int(g.cells_x) - 1);
@@ -537,6 +545,19 @@ void raster_rect(CBackend& cmd, const Rect& r)
     }
 }
 
+void voxel_rect(CBackend& cmd, const Rect& r)
+{
+    if (!g.voxel.heights)
+        return;
+    static const shared_str c_rect("da_gr_rect"), c_win("da_gr_win");
+    dispatch(cmd, g.terrain, u32(r.width() + 7) / 8, u32(r.height() + 7) / 8, 1, {{kVoxelHeightsSlot, g.voxel.heights}},
+        {g.raw_solid.uav, g.raw_low.uav}, [&] {
+            cmd.set_c(c_rect, float(r.x0), float(r.z0), float(r.x1), float(r.z1));
+            cmd.set_c(c_win, g.texel, 0.f, float(g.n), 0.f);
+            da_voxel_ground_constants(cmd, g.voxel);
+        });
+}
+
 void resolve_rect(CBackend& cmd, const Rect& r, const Rect& window)
 {
     const Rect o{std::max(r.x0 - k_apron, window.x0), std::max(r.z0 - k_apron, window.z0),
@@ -549,12 +570,14 @@ void resolve_rect(CBackend& cmd, const Rect& r, const Rect& window)
     // the level's terrain tells a roof from a hill (the floor under a cover is the low map's)
     Fvector4 level_xf, level_y;
     const bool terrain = da_snow_level_terrain(level_xf, level_y) != 0;
-    dispatch(cmd, g.resolve, u32(o.width() + 15) / 16, u32(o.height() + 15) / 16, 1, {}, {g.top.uav, g.base.uav, g.shore.uav}, [&] {
+    dispatch(cmd, g.resolve, u32(o.width() + 15) / 16, u32(o.height() + 15) / 16, 1, {{kVoxelHeightsSlot, g.voxel.heights}},
+        {g.top.uav, g.base.uav, g.shore.uav}, [&] {
         cmd.set_c(c_rect, float(o.x0), float(o.z0), float(o.x1), float(o.z1));
         cmd.set_c(c_win, g.texel, 1.f / g.texel, float(g.n), radius);
         cmd.set_c(c_valid, float(window.x0), float(window.z0), float(window.x1), float(window.z1));
         cmd.set_c(c_level, level_xf);
         cmd.set_c(c_lvl, level_y.x, level_y.y, terrain ? 1.f : 0.f, 0.f);
+        da_voxel_ground_constants(cmd, g.voxel);
     });
 }
 
@@ -1220,7 +1243,9 @@ void da_ground_frame_prepare(CBackend& cmd_list)
 {
     if (g_probe_pending)
         window_probe();
-    if (!g.tris || !ensure_shaders())
+    g.voxel = {};
+    da_voxel_maps(g.voxel);
+    if (!(g.tris || g.voxel.heights) || !ensure_shaders())
         return;
     // The snow is the window's only reader: nothing is rasterised while it has nothing to draw, and the
     // first snowy frame rebuilds the whole window before the snow reads it.
@@ -1245,14 +1270,24 @@ void da_ground_frame_prepare(CBackend& cmd_list)
     const int half = int(g.n) / 2;
     const int nx = floor_div(int(std::floor(cam.x / g.texel)) - half, k_step) * k_step;
     const int nz = floor_div(int(std::floor(cam.z / g.texel)) - half, k_step) * k_step;
-    Rect strips[2];
-    const u32 count = window_strips(g.org_x, g.org_z, nx, nz, int(g.n), g.valid, strips);
+    Rect strips[3];
+    u32 count = window_strips(g.org_x, g.org_z, nx, nz, int(g.n), g.valid, strips);
+    const Rect window{nx, nz, nx + int(g.n), nz + int(g.n)};
+    // What was dug of the terrain, a column's slope round it.
+    if (Fbox box; da_voxel_changed(g.voxel_serial, box) && g.valid)
+    {
+        const auto texel = [](float x, float round) { return int(std::floor(x / g.texel + round)); };
+        const float edge = g.voxel.voxel;
+        const Rect r{std::max(texel(box.vMin.x - edge, 0.f), window.x0), std::max(texel(box.vMin.z - edge, 0.f), window.z0),
+            std::min(texel(box.vMax.x + edge, 1.f), window.x1), std::min(texel(box.vMax.z + edge, 1.f), window.z1)};
+        if (r.x0 < r.x1 && r.z0 < r.z1)
+            strips[count++] = r;
+    }
     if (!count)
         return;
     g.org_x = nx;
     g.org_z = nz;
     g.valid = true;
-    const Rect window{nx, nz, nx + int(g.n), nz + int(g.n)};
 
     PIX_EVENT_CTX(cmd_list, DA_ground_window);
     for (u32 i = 0; i < count; ++i)
@@ -1261,6 +1296,7 @@ void da_ground_frame_prepare(CBackend& cmd_list)
         clear_rect(cmd_list, g.raw_water, strips[i]);
         clear_rect(cmd_list, g.raw_low, strips[i]);
         raster_rect(cmd_list, strips[i]);
+        voxel_rect(cmd_list, strips[i]);
     }
     for (u32 i = 0; i < count; ++i)
         resolve_rect(cmd_list, strips[i], window);
@@ -1418,6 +1454,7 @@ void da_ground_destroy()
     g.clear.destroy();
     g.raster.destroy();
     g.resolve.destroy();
+    g.terrain.destroy();
     g.shaders_tried = false;
     g.shaders_ok = false;
 }

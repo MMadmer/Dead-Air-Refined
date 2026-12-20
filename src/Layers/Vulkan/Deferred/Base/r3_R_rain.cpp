@@ -7,6 +7,7 @@
 #include "xrEngine/EnvironmentWeatherState.h"
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 
 #include "Layers/Vulkan/Core/gvk_simd.h"
 
@@ -288,15 +289,17 @@ void render_rain::render()
         // Render shadow-map
         {
             bool bNormal = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
-            if (bNormal)
+            if (bNormal || da_voxel_active())
             {
                 PIX_EVENT_CTX(dsgraph.cmd_list, RAIN);
+                da_voxel_cut_rain(dsgraph.cmd_list, RainLight.X.D[0].combine);
 
                 RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, &RainLight, SE_SUN_RAIN_SMAP);
                 dsgraph.cmd_list.set_xform_world(Fidentity);
                 dsgraph.cmd_list.set_xform_view(Fidentity);
                 dsgraph.cmd_list.set_xform_project(RainLight.X.D[0].combine);
                 dsgraph.render_graph(0);
+                da_voxel_render_rain(dsgraph.cmd_list);
                 rain_smap_frame = Device.dwFrame;
             }
         }

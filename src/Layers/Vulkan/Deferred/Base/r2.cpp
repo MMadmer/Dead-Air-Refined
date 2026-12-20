@@ -22,6 +22,7 @@
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
@@ -1013,6 +1014,7 @@ void CRender::destroy()
     // resource manager that made them is alive.
     da_trees_bake_destroy();
     da_veg_destroy();
+    da_voxel_destroy();
     // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
     // the resource manager after it was gone).
     da_lv_reset();

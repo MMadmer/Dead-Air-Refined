@@ -523,6 +523,13 @@ void CObjectSpace::Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H,
     if (use_cache)
         prune_inactive_level_caches(std::filesystem::path(file_name));
 
+    if (!H.facecount)
+    {
+        // The level's ground is its voxel terrain and nothing of it is static geometry.
+        Static.build(verts, 0, tris, 0);
+        m_BoundingVolume.invalidate();
+        return;
+    }
     if (use_cache && cacheStream)
     {
 #ifndef MASTER_GOLD
@@ -570,6 +577,15 @@ void CObjectSpace::Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H,
     m_BoundingVolume.set(H.aabb);
 }
 
+void CObjectSpace::AttachTerrain(vox_collider* collider, const Fbox& box)
+{
+    Static.attach_terrain(collider);
+    if (!collider)
+        return;
+    m_BoundingVolume.modify(box.vMin);
+    m_BoundingVolume.modify(box.vMax);
+}
+
 void CObjectSpace::Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>& add_verts,
     const xr_vector<CDB::TRI>& add_tris, u32 hash)
 {
@@ -578,6 +594,14 @@ void CObjectSpace::Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>&
     static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
     static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
     const u32 nv = u32(Static.get_verts_count()), nt = u32(Static.get_tris_count());
+    // (The model is made anew: the terrain beside it comes back at the end.)
+    vox_collider* const terrain = Static.get_terrain();
+    struct Attach
+    {
+        CDB::MODEL& model;
+        vox_collider* terrain;
+        ~Attach() { model.attach_terrain(terrain); }
+    } attach{Static, terrain};
     xr_vector<Fvector> verts;
     verts.reserve(size_t(nv) + add_verts.size());
     verts.assign(Static.get_verts(), Static.get_verts() + nv);

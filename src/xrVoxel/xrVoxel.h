@@ -22,6 +22,7 @@
 #define VOX_ABI 1u
 
 #define VOX_CHUNK 32u          // cells along a chunk's side, at every level of detail
+#define VOX_TILE 16u           // columns along a tile's side: what an edit makes the terrain's own
 #define VOX_UNIT 128u          // the parts of a voxel: heights, densities and mesh positions
 #define VOX_HEIGHT 512u        // the voxels a field may hold vertically
 #define VOX_MAX_MATERIALS 32u
@@ -150,6 +151,8 @@ VOX_API void vox_read_top(const vox_field* field, uint32_t x, uint32_t z, uint32
 VOX_API uint32_t vox_floors(const vox_field* field, float x, float z, float clearance, float* out, uint32_t cap);
 VOX_API float vox_sky(const vox_field* field, const float p[3], const float n[3]); // the open share of the sky, 0..1
 
+VOX_API int vox_tile_edited(const vox_field* field, uint32_t x, uint32_t z); // the tile of VOX_TILE columns
+
 // ---- the file ---------------------------------------------------------------------------------------------------
 
 typedef void (*vox_sink)(void* ctx, const void* data, uint64_t size);
@@ -258,6 +261,9 @@ VOX_API void vox_collider_destroy(vox_collider* collider);
 // A chunk changed or left is kept for a while: an index a query answered stays readable for two seconds at least.
 VOX_API void vox_collider_set(vox_collider* collider, const vox_field* field, const vox_box* box); // one caller at a time
 VOX_API void vox_collider_tick(vox_collider* collider);                                             // one caller at a time
+// Changes whenever triangles left or could have come: what a caller keeps of them between two steps holds while it is the
+// same.
+VOX_API uint32_t vox_collider_serial(const vox_collider* collider);
 // The arrays the ids index, the same for the collider's life. The caller's room in front: memory for its first entries.
 VOX_API vox_triangle* vox_collider_triangles(vox_collider* collider);
 VOX_API float* vox_collider_vertices(vox_collider* collider);

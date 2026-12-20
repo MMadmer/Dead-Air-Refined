@@ -383,6 +383,9 @@ public:
         bool active;
     };
     xr_vector<WindProbe> m_wind_probes;
+    // What was dug of the voxel terrain since the last calc: the slots over it decompress again.
+    Fbox m_dug;
+    u32 m_voxel_serial{};
 
     void WaitForCalc();
     void DispatchMTCalc();

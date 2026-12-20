@@ -39,6 +39,7 @@ void triangles_of(const DaRtTriangles* geometry, u32 count, xr_vector<gvk::Accel
         v.indexAddress = t.ib;
         v.indexCount = t.index_count;
         v.opaque = !t.alpha;
+        v.snorm16 = t.snorm16;
     }
 }
 } // namespace

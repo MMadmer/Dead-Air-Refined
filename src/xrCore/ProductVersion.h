@@ -44,8 +44,10 @@
 //   own (XMS_ARCHITECTURE.md 8.5).
 // - mode-lists: mod.ltx [module] mode names several modes at once, `plain` among them for the ordinary
 //   game, and a module that brings a mode may name others beside it (MODDING.md, "Game modes").
+// - voxel-terrain: a level of a module may have a voxel terrain for its ground, levels\<level>\level.voxels, which
+//   the running game can dig and build on; xrVoxel.dll is the library that makes the file (VOXEL_TERRAIN.md).
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

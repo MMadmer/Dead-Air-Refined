@@ -61,6 +61,7 @@ private:
     void xms_collect_aimap_overlays(pcstr level_ai_path, xr_vector<u8>& out);
     static bool xms_level_name(pcstr level_ai_path, string_path& out);
     void xms_apply_ai_edits(pcstr level_name, const xr_vector<XMS::AiEdit>& edits);
+    bool m_spares{}; // a level with a voxel terrain: a node without links is a cell nobody can stand in
     // One mask per task worker, filled on first use. Path builds of different objects run at once,
     // and each masks its own borders around its own search: a shared mask let them clear each
     // other's bits and see each other's borders.
@@ -86,6 +87,16 @@ private:
     u32 guess_vertex_id(u32 const& current_vertex_id, Fvector const& position) const;
 
 public:
+    // A voxel terrain's level: the nodes follow the ground (level_graph_terrain.cpp). The main thread's, between
+    // the path searches.
+    bool has_spares() const { return m_spares; }
+    bool spare(u32 id) const { return m_spares && closed(id); }
+    ICF bool closed(u32 id) const;
+    void set_vertex_ground(u32 id, float y, const Fvector& normal);
+    void set_vertex_link(u32 id, u32 side, u32 to); // an invalid `to` takes the link away
+    void set_vertex_cover(u32 id, const u8 (&high)[4], const u8 (&low)[4]);
+    std::pair<u32, u32> cell_vertices(int x, int z) const; // [first, last) of one cell
+
     typedef u32 const_iterator;
     typedef u32 const_spawn_iterator;
     typedef u32 const_death_iterator;

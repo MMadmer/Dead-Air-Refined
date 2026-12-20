@@ -70,6 +70,47 @@ IC bool CCoverManager::critical_cover(u32 index) const
         critical_point(v, 3, 0, 2));
 }
 
+bool CCoverManager::edge_point(u32 index) const
+{
+    const CLevelGraph& graph = ai().level_graph();
+    const CLevelGraph::CLevelVertex& vertex = *graph.vertex(index);
+    if (graph.spare(index))
+        return false;
+    if (vertex.high_cover(0) + vertex.high_cover(1) + vertex.high_cover(2) + vertex.high_cover(3) ||
+        vertex.low_cover(0) + vertex.low_cover(1) + vertex.low_cover(2) + vertex.low_cover(3))
+        return edge_vertex(index);
+    return false;
+}
+
+void CCoverManager::update(const xr_vector<u32>& vertices)
+{
+    if (!m_covers)
+        return;
+    if (m_by_vertex.empty())
+    {
+        PointVector points;
+        m_covers->all(points);
+        for (CCoverPoint* point : points)
+            if (!point->m_is_smart_cover)
+                m_by_vertex.emplace(point->level_vertex_id(), point);
+    }
+    for (const u32 id : vertices)
+        m_temp[id] = edge_point(id);
+    for (const u32 id : vertices)
+    {
+        if (const auto it = m_by_vertex.find(id); it != m_by_vertex.end())
+        {
+            m_retired.push_back(m_covers->remove(it->second));
+            m_by_vertex.erase(it);
+        }
+        if (!m_temp[id] || !critical_cover(id))
+            continue;
+        CCoverPoint* point = xr_new<CCoverPoint>(ai().level_graph().vertex_position(id), id);
+        m_covers->insert(point);
+        m_by_vertex.emplace(id, point);
+    }
+}
+
 void CCoverManager::compute_static_cover()
 {
     ZoneScoped;
@@ -87,20 +128,7 @@ void CCoverManager::compute_static_cover()
         ZoneScopedN("Process vertices");
         for (u32 i = range.begin(); i != range.end(); ++i)
         {
-            const CLevelGraph::CLevelVertex& vertex = *graph.vertex(i);
-            if (vertex.high_cover(0) + vertex.high_cover(1) + vertex.high_cover(2) + vertex.high_cover(3))
-            {
-                m_temp[i] = edge_vertex(i);
-                continue;
-            }
-
-            if (vertex.low_cover(0) + vertex.low_cover(1) + vertex.low_cover(2) + vertex.low_cover(3))
-            {
-                m_temp[i] = edge_vertex(i);
-                continue;
-            }
-
-            m_temp[i] = false;
+            m_temp[i] = edge_point(i);
         }
     });
 
@@ -138,6 +166,8 @@ void CCoverManager::clear()
 
     covers().all(m_nearest);
     clear_covers(m_nearest);
+    clear_covers(m_retired);
+    m_by_vertex.clear();
     m_covers->clear();
     xr_delete(m_smart_covers_storage);
     m_smart_covers.clear();
@@ -175,7 +205,11 @@ void CCoverManager::remove_nearby_covers(smart_cover::cover const& cover, smart_
         const_iterator i = m_nearest.begin();
         const_iterator e = m_nearest.end();
         for (; i != e; ++i)
+        {
             m_covers->remove(*i);
+            if (!(*i)->m_is_smart_cover)
+                m_by_vertex.erase((*i)->level_vertex_id());
+        }
 
         clear_covers(m_nearest);
     }

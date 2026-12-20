@@ -99,6 +99,8 @@ enum class Stage : u8
 };
 constexpr u32 kStageCount = u32(Stage::Count);
 constexpr u32 kGraphicsStages = 5;
+// The device's bindless set in the layouts of pixel shaders that read it: after the stages' own.
+constexpr u32 kGraphicsBindlessSet = kGraphicsStages;
 inline u32 SetOf(Stage stage) { return stage == Stage::CS ? 0u : u32(stage); }
 VkShaderStageFlagBits VkStageOf(Stage stage, bool mesh);
 
@@ -430,6 +432,7 @@ struct SetLayout
     VkDescriptorUpdateTemplate update = VK_NULL_HANDLE; // null for an empty layout
     std::vector<SetBinding> bindings;                    // sorted by binding
     u32 dynamicCount = 0;                                // UNIFORM_BUFFER_DYNAMIC bindings (dynamic offsets, in binding order)
+    bool bindless = false;                               // a pixel shader's that reads the device's bindless set too
     u64 hash = 0;
 };
 
@@ -446,7 +449,8 @@ struct PipelineLayout
 {
     VkPipelineLayout layout = VK_NULL_HANDLE;
     const SetLayout* sets[kGraphicsStages]{}; // compute: sets[0]
-    u32 setCount = 0;
+    u32 setCount = 0;                         // of `sets`; graphics: without the bindless set
+    bool bindless = false;                    // graphics: the device's bindless set at kGraphicsBindlessSet
     u64 hash = 0;
 };
 
@@ -456,7 +460,7 @@ class LayoutCache
 public:
     bool Init(Device* device);
     void Shutdown();
-    const SetLayout* Set(Stage stage, const std::vector<SetBinding>& bindings);
+    const SetLayout* Set(Stage stage, const std::vector<SetBinding>& bindings, bool bindless = false);
     const SetLayout* Empty() const { return m_empty; }
     // partial: a pipeline library's layout (absent stages are null, independent sets).
     const PipelineLayout* Graphics(const SetLayout* const (&sets)[kGraphicsStages], bool partial = false);
@@ -1020,7 +1024,7 @@ struct ShaderInterface
     std::vector<Var> outputs;   // PS: render targets
     u32 localSize[3]{1, 1, 1};  // compute / mesh / task workgroup size
     bool sampleShading = false; // reads SV_SampleIndex or interpolates at sample
-    bool bindless = false;      // compute: declares the device's bindless arrays (kBindlessSet)
+    bool bindless = false;      // compute, pixel: declares the device's bindless arrays (kBindlessSet)
     u32 pushConstants = 0;      // compute: bytes of its push-constant block (kRtPushConstantBytes at most)
 };
 
@@ -1602,6 +1606,7 @@ public:
         const PipelineLayout* computeLayout = nullptr;
         VkDescriptorSet sets[kGraphicsStages]{};    // bound graphics sets
         bool setsBound = false;                     // the sets above are bound with `layout`
+        bool bindlessBound = false;                 // and the device's bindless set
         VkDescriptorSet computeSet = VK_NULL_HANDLE;
         bool computeSetBound = false;
         bool computeBindlessBound = false;          // the device's bindless set with computeLayout

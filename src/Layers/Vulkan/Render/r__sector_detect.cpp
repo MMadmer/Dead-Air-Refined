@@ -62,6 +62,9 @@ IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P,
         CPortal* pPortal = Portals[pTri->dummy];
         return pPortal->getSectorFacing(P)->unique_id;
     }
+    // The voxel terrain lies behind the static triangles and belongs to the level's open air.
+    if (ID >= int(g_pGameLevel->ObjectSpace.GetStaticModel()->get_tris_count()))
+        return RImplementation.get_largest_sector();
     // Take triangle at ID and use it's Sector
     CDB::TRI* pTri = g_pGameLevel->ObjectSpace.GetStaticTris() + ID;
     return static_cast<IRender_Sector::sector_id_t>(pTri->sector);

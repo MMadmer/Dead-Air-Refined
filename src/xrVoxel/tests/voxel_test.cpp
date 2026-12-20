@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The proof of the voxel terrain core through its public interface, and its measurements (argument: bench).
+// The proof of the voxel terrain core through its public interface, its measurements (argument: bench) and a level's
+// terrain to look at in the game (arguments: make <file> <x> <y> <z> <columns along a side> <voxel>; x, y, z its middle).
 #include "xrVoxel/xrVoxel.h"
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <tuple>
@@ -54,17 +56,19 @@ struct Random
 };
 
 const vox_material kMaterials[] = {
-    {"grass", "grnd\\grnd_grass", "materials\\grass", 3.f, 1, 2, VOX_MATERIAL_GRASS},
-    {"dirt", "grnd\\grnd_dirt", "materials\\earth", 2.f, 2, 1, 0},
-    {"rock", "grnd\\grnd_rock", "materials\\stone", 4.f, 2, 2, 0},
-    {"base", "grnd\\grnd_base", "materials\\concrete", 4.f, 3, 3, VOX_MATERIAL_FIXED},
+    {"grass", "grnd\\grnd_dry_gr", "materials\\grass", 3.f, 1, 2, VOX_MATERIAL_GRASS},
+    {"dirt", "grnd\\grnd_land_01", "materials\\earth", 2.f, 2, 1, 0},
+    {"rock", "grnd\\grnd_rocks_02", "materials\\stone", 4.f, 2, 2, 0},
+    {"base", "grnd\\grnd_concrete_01", "materials\\concrete", 4.f, 3, 3, VOX_MATERIAL_FIXED},
 };
 
-// A flat field round the origin, its ground at -10 m.
-Field make(uint32_t side, float voxel = 0.5f)
+constexpr float kOrigin[3] = {0.f, 0.f, 0.f};
+
+// A flat field round its middle, its ground 10 m below.
+Field make(uint32_t side, float voxel = 0.5f, const float* middle = kOrigin)
 {
     const float half = float(side) * voxel * 0.5f;
-    const vox_desc d{{-half, -50.f, -half}, voxel, {side, side}, 512};
+    const vox_desc d{{middle[0] - half, middle[1] - 50.f, middle[2] - half}, voxel, {side, side}, 512};
     return Field(vox_create(&d, kMaterials, 4, 40.f));
 }
 
@@ -92,28 +96,29 @@ Field edit(const Field& f, const std::vector<vox_op>& ops, vox_edit_info* info =
 float top(const Field& f, float x, float z) { return vox_height_at(f.get(), x, z); }
 
 // Hills, a cave with two mouths, a pit and an overhang.
-Field landscape(uint32_t side, float voxel = 0.5f)
+Field landscape(uint32_t side, float voxel = 0.5f, const float* middle = kOrigin)
 {
-    vox_op hills = op(VOX_NOISE, VOX_RECT, 0, 0, 0, float(side) * voxel * 0.5f + 1.f);
+    const float mx = middle[0], my = middle[1], mz = middle[2];
+    vox_op hills = op(VOX_NOISE, VOX_RECT, mx, my, mz, float(side) * voxel * 0.5f + 1.f);
     hills.value = 18.f;
     hills.wave = 160.f;
     hills.seed = 7;
     vox_op grain = hills;
     grain.value = 1.2f;
     grain.wave = 14.f;
-    vox_op paint = op(VOX_PAINT, VOX_ROUND, 20, 0, 10, 24);
+    vox_op paint = op(VOX_PAINT, VOX_ROUND, mx + 20, my, mz + 10, 24);
     paint.material = 1;
     paint.edge = 6;
-    Field f = edit(make(side, voxel), {hills, grain, paint});
-    const float y = top(f, 0, 0);
-    vox_op cave = op(VOX_DIG, VOX_ROUND, -14, y - 2.f, 0, 3.f);
-    cave.b[0] = 14;
+    const Field f = edit(make(side, voxel, middle), {hills, grain, paint});
+    const float y = top(f, mx, mz);
+    vox_op cave = op(VOX_DIG, VOX_ROUND, mx - 14, y - 2.f, mz, 3.f);
+    cave.b[0] = mx + 14;
     cave.b[1] = y - 9.f;
     vox_op out = cave;
-    out.a[0] = 30;
+    out.a[0] = mx + 30;
     out.a[1] = y + 2.f;
-    const vox_op pit = op(VOX_DIG, VOX_ROUND, 5, top(f, 5, 30), 30, 4.f);
-    vox_op shelf = op(VOX_FILL, VOX_RECT, 0, y + 9.f, -20, 5.f);
+    const vox_op pit = op(VOX_DIG, VOX_ROUND, mx + 5, top(f, mx + 5, mz + 30), mz + 30, 4.f);
+    vox_op shelf = op(VOX_FILL, VOX_RECT, mx, y + 9.f, mz - 20, 5.f);
     shelf.size[1] = 0.8f;
     shelf.heading = 0.6f;
     shelf.material = 2;
@@ -178,6 +183,43 @@ void test_field()
 
     const vox_op wrong = op(99, 0, 0, 0, 0, 1);
     CHECK(!vox_edit(f.get(), &wrong, 1, nullptr) && *vox_error());
+
+    // Digs and fills over hills, caves and walls, again and again: nothing outside an edit's box moves, and nothing inside
+    // it by more than its reach.
+    Field ground = landscape(256);
+    Random random{77};
+    for (int i = 0; i < 120; ++i)
+    {
+        const float x = random(-50, 50), z = random(-50, 50), r = random(1, 4), y = top(ground, x, z) + random(-6, i % 5 ? 3.f : 14.f);
+        vox_edit_info info;
+        Field next = edit(ground, {op(i & 1 ? VOX_DIG : VOX_FILL, i & 2 ? VOX_RECT : VOX_ROUND, x, y, z, r)}, &info);
+        uint32_t outside = 0, through = 0;
+        for (float pz = -63.5f; pz < 63; pz += 0.5f)
+            for (float px = -63.5f; px < 63; px += 0.5f)
+            {
+                const float was = top(ground, px, pz), is = top(next, px, pz);
+                if (was == is)
+                    continue;
+                outside += px < info.box.lo[0] || px > info.box.hi[0] || pz < info.box.lo[2] || pz > info.box.hi[2];
+                // (A column may open onto a cave below it: it falls to the cave's floor, never to the field's.)
+                through += is < info.box.lo[1] || is < -45.f;
+            }
+        CHECK(!outside && !through, "edit %d at %.2f %.2f %.2f: %u columns outside, %u to the floor", i, x, y, z, outside, through);
+        // What is matter and what is air stays so everywhere but at the body.
+        uint32_t turned = 0;
+        const float reach = r + 1.5f;
+        for (float pz = z - reach - 4; pz < z + reach + 4; pz += 0.5f)
+            for (float px = x - reach - 4; px < x + reach + 4; px += 0.5f)
+                for (float py = std::max(y - 25, -49.f); py < y + 25; py += 0.5f)
+                {
+                    if (std::abs(px - x) < reach && std::abs(py - y) < reach && std::abs(pz - z) < reach)
+                        continue;
+                    const float p[3] = {px, py, pz}, was = vox_density_at(ground.get(), p), is = vox_density_at(next.get(), p);
+                    turned += (was < -0.01f && is > 0.01f) || (was > 0.01f && is < -0.01f);
+                }
+        CHECK(!turned, "edit %d (%s) at %.2f %.2f %.2f: %u points turned away from it", i, i & 1 ? "dig" : "fill", x, y, z, turned);
+        ground = std::move(next);
+    }
 }
 
 using Place = std::array<int32_t, 3>;
@@ -557,6 +599,94 @@ void test_stream()
     CHECK(a == b, "%zu %zu", a.size(), b.size());
 }
 
+// One thread edits, streams and moves the collision on while the others ask, mesh, save and load: every answer comes from
+// a field as it was when its handle was taken, and nothing is left behind.
+void test_threads()
+{
+    const Field first = landscape(512);
+    const uint64_t was = vox_hash(first.get());
+    const Collider c = collide(first);
+    std::mutex lock;
+    vox_retain(first.get());
+    Field shared(first.get());
+    const auto acquire = [&] {
+        std::lock_guard guard(lock);
+        vox_retain(shared.get());
+        return Field(shared.get());
+    };
+    std::atomic<bool> stop{false};
+    std::atomic<uint32_t> rays{0}, files{0}, chunks{0};
+    std::vector<std::thread> pool;
+    for (uint32_t t = 0; t < 4; ++t)
+        pool.emplace_back([&, t] {
+            Random random{t + 1};
+            while (!stop)
+            {
+                const float start[3] = {random(-100, 100), 60.f, random(-100, 100)}, down[3] = {0, -1, 0}, half[3] = {1, 1, 1};
+                vox_hit h;
+                // (The collision is a step behind or ahead of any handle: the ground is there, where it is depends on the dig.)
+                h.range = -1.f;
+                CHECK(vox_ray(c.get(), start, down, 200.f, VOX_RAY_NEAREST, &h) && h.range > 10.f && h.range < 110.f, "%.9g %.9g: %g",
+                    start[0], start[2], h.range);
+                Hits hits;
+                const float at[3] = {start[0], 60.f - h.range, start[2]};
+                vox_box_query(c.get(), at, half, Hits::add, &hits);
+                ++rays;
+            }
+        });
+    for (uint32_t t = 0; t < 2; ++t)
+        pool.emplace_back([&, t] {
+            Random random{t + 100};
+            while (!stop)
+            {
+                const Field mine = acquire();
+                const uint64_t hash = vox_hash(mine.get());
+                const int32_t x = int32_t(random(0, 16)), z = int32_t(random(0, 16));
+                const MeshPtr a(vox_build_mesh(mine.get(), 0, x, z, 1)), b(vox_build_mesh(mine.get(), 0, x, z, 1));
+                CHECK(a->vertex_count == b->vertex_count && !std::memcmp(a->vertices, b->vertices, a->vertex_count * sizeof(vox_vertex)));
+                ++chunks;
+                if (t)
+                {
+                    std::vector<uint8_t> bytes;
+                    CHECK(vox_save(mine.get(), sink, &bytes));
+                    const Field back(vox_load(bytes.data(), bytes.size()));
+                    CHECK(back && vox_hash(back.get()) == hash);
+                    ++files;
+                }
+                CHECK(vox_hash(mine.get()) == hash);
+            }
+        });
+    const vox_stream_desc sd{0, 1.f, 1};
+    const Stream s(vox_stream_create(&sd));
+    vox_stream_set(s.get(), first.get(), nullptr);
+    Random random{77};
+    vox_frame fr;
+    float eye[3] = {0, 20, 0};
+    const double end = now() + 1500.0;
+    uint32_t edits = 0;
+    while (now() < end)
+    {
+        const float x = random(-100, 100), z = random(-100, 100);
+        vox_edit_info info;
+        Field next = edit(acquire(), {op(edits & 1 ? VOX_DIG : VOX_FILL, VOX_ROUND, x, top(shared, x, z), z, random(1, 4))}, &info);
+        vox_collider_set(c.get(), next.get(), &info.box);
+        vox_stream_set(s.get(), next.get(), &info.box);
+        {
+            std::lock_guard guard(lock);
+            shared = std::move(next);
+        }
+        eye[0] = random(-60, 60);
+        vox_stream_update(s.get(), eye, 4 << 20, edits % 16 == 0, &fr);
+        vox_collider_tick(c.get());
+        ++edits;
+    }
+    stop = true;
+    for (std::thread& t : pool)
+        t.join();
+    CHECK(vox_hash(first.get()) == was);
+    CHECK(edits > 50 && rays > 1000 && chunks > 20 && files > 5, "%u edits %u rays %u chunks %u files", edits, rays.load(), chunks.load(), files.load());
+}
+
 // ---- the measurements ----------------------------------------------------------------------------------------------------
 
 void bench()
@@ -661,6 +791,24 @@ void bench()
     const Field g(vox_load(bytes.data(), bytes.size()));
     std::printf(", read in %.0f ms\n", now() - t);
 }
+
+// The landscape of the proofs as a level's own file.
+bool make_level(char** argv)
+{
+    const uint32_t side = uint32_t(std::atoi(argv[6]));
+    const float voxel = float(std::atof(argv[7])), middle[3] = {float(std::atof(argv[3])), float(std::atof(argv[4])), float(std::atof(argv[5]))};
+    const Field f = landscape(side, voxel, middle);
+    std::vector<uint8_t> bytes;
+    if (!f || !vox_save(f.get(), sink, &bytes))
+        return false;
+    std::FILE* file = std::fopen(argv[2], "wb");
+    if (!file)
+        return false;
+    const bool written = std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
+    std::fclose(file);
+    std::printf("%s: %zu bytes, the ground in the middle at %.2f\n", argv[2], bytes.size(), top(f, middle[0], middle[2]));
+    return written;
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -671,8 +819,10 @@ int main(int argc, char** argv)
         bench();
         return 0;
     }
+    if (argc == 8 && !std::strcmp(argv[1], "make"))
+        return make_level(argv) ? 0 : 1;
     const std::pair<const char*, void (*)()> tests[] = {{"field", test_field}, {"meshes", test_meshes}, {"sky", test_sky}, {"file", test_file},
-        {"rays", test_rays}, {"collider", test_collider}, {"stream", test_stream}};
+        {"rays", test_rays}, {"collider", test_collider}, {"stream", test_stream}, {"threads", test_threads}};
     for (const auto& [name, run] : tests)
     {
         if (argc > 1 && std::strcmp(argv[1], name))

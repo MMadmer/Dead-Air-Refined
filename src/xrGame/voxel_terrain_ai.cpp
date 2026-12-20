@@ -1,0 +1,429 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The AI map follows the voxel terrain (docs/dead-air/VOXEL_TERRAIN.md, "The AI map"). level.ai holds a node for every
+// cell of the terrain; where nobody can stand the node has no links. An edit gives the nodes over it their new height,
+// slope, links and cover, and the cover points with them; the rest of the map and every id stay. All of it derives from
+// the field, so a save carries none of it.
+
+#include "StdAfx.h"
+#include "voxel_terrain_game.h"
+
+#include "Level.h"
+#include "CustomMonster.h"
+#include "ai_space.h"
+#include "cover_manager.h"
+#include "movement_manager.h"
+#include "xrAICore/Navigation/level_graph.h"
+#include "xrCommon/xr_unordered_map.h"
+#include "xrCore/Threading/ParallelFor.hpp"
+#include "xrMaterialSystem/GameMtlLib.h"
+
+namespace
+{
+constexpr float kPiece = 8.f;          // metres: what is looked at as a whole
+constexpr float kOnGround = 0.35f;     // a node this near the level's own ground stands on it
+constexpr float kHeadroom = 1.8f;
+constexpr float kMaxSlope = 0.5f;      // the normal's y: 60 degrees, the AI map builder's limit
+constexpr float kStep = 0.6f;          // between two cells at their border
+constexpr float kRough = 0.5f;         // from the plane of a cell to its ground
+constexpr float kCoverReach = 8.f;
+constexpr float kPathReach = 40.f;     // who is near enough to have a path over the place
+constexpr u32 kFloors = 8;
+
+struct Cell
+{
+    int x, z;
+    bool operator==(const Cell&) const = default;
+};
+
+struct Ground
+{
+    float y;
+    Fvector n;
+    bool open;
+};
+
+class Navigation
+{
+public:
+    void queue(const Fbox& box, bool edited_only)
+    {
+        const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
+        if (!ai().get_level_graph() || !ai().level_graph().has_spares() || !box.is_valid())
+            return;
+        if (!edited_only)
+        {
+            const float grow = terrain.Desc().voxel;
+            add(box.vMin.x - grow, box.vMin.z - grow, box.vMax.x + grow, box.vMax.z + grow);
+            return;
+        }
+        const vox_desc& desc = terrain.Desc();
+        const float side = float(VOX_TILE) * desc.voxel;
+        for (u32 z = 0; z < desc.size[1] / VOX_TILE; ++z)
+            for (u32 x = 0; x < desc.size[0] / VOX_TILE; ++x)
+                if (vox_tile_edited(terrain.Field(), x, z))
+                {
+                    const float x0 = desc.origin[0] + float(x) * side, z0 = desc.origin[2] + float(z) * side;
+                    add(x0 - desc.voxel, z0 - desc.voxel, x0 + side, z0 + side);
+                }
+    }
+
+    bool process(float budget)
+    {
+        if (m_pieces.empty() && m_covered == m_changed.size())
+            return true;
+        const CLevelGraph& graph = ai().level_graph();
+        if (m_known.empty())
+        {
+            m_known.resize(graph.header().vertex_count());
+            m_ground.resize(graph.header().vertex_count());
+            m_open.resize(graph.header().vertex_count());
+        }
+        CTimer timer;
+        timer.Start();
+        const bool all = budget == flt_max;
+        const auto spent = [&] { return !all && timer.GetElapsed_sec() * 1000.f >= budget; };
+        while (true)
+        {
+            if (m_covered < m_changed.size())
+            {
+                if (all)
+                {
+                    xr_parallel_for(TaskRange<size_t>(m_covered, m_changed.size()), [this](const TaskRange<size_t>& range) {
+                        for (size_t i = range.begin(); i != range.end(); ++i)
+                            m_covers[i] = cover(m_changed[i]);
+                    });
+                    m_covered = m_changed.size();
+                }
+                else
+                    while (m_covered < m_changed.size())
+                    {
+                        m_covers[m_covered] = cover(m_changed[m_covered]);
+                        ++m_covered;
+                        if (spent())
+                            return false;
+                    }
+                finish();
+            }
+            if (m_pieces.empty())
+                return true;
+            if (spent())
+                return false;
+            const auto it = m_pieces.begin();
+            const Fbox2 rect = it->second;
+            m_pieces.erase(it);
+            look(rect);
+            if (m_changed.empty())
+                continue;
+            m_changed_box.merge(rect);
+            m_moved = true;
+            m_covers.resize(m_changed.size());
+        }
+    }
+
+    // The creatures with a path near what changed look for a new one.
+    void repath()
+    {
+        if (!m_moved)
+            return;
+        m_moved = false;
+        const Fbox2 box = m_changed_box;
+        m_changed_box.invalidate();
+        CObjectList& objects = g_pGameLevel->Objects;
+        for (u32 i = 0; i < objects.o_count(); ++i)
+        {
+            CGameObject* object = smart_cast<CGameObject*>(objects.o_get_by_iterator(i));
+            CCustomMonster* monster = object && !object->getDestroy() ? object->cast_custom_monster() : nullptr;
+            if (!monster || !monster->g_Alive())
+                continue;
+            const Fvector& p = monster->Position();
+            if (p.x > box.min.x - kPathReach && p.x < box.max.x + kPathReach && p.z > box.min.y - kPathReach &&
+                p.z < box.max.y + kPathReach)
+                monster->movement().on_restrictions_change();
+        }
+    }
+
+private:
+    void add(float x0, float z0, float x1, float z1)
+    {
+        for (int z = iFloor(z0 / kPiece); z <= iFloor(z1 / kPiece); ++z)
+            for (int x = iFloor(x0 / kPiece); x <= iFloor(x1 / kPiece); ++x)
+            {
+                Fbox2 rect;
+                rect.min.set(std::max(x0, float(x) * kPiece), std::max(z0, float(z) * kPiece));
+                rect.max.set(std::min(x1, float(x + 1) * kPiece), std::min(z1, float(z + 1) * kPiece));
+                const u64 key = u64(u32(x)) << 32 | u32(z);
+                if (const auto [it, fresh] = m_pieces.try_emplace(key, rect); !fresh)
+                    it->second.merge(rect);
+            }
+    }
+
+    Cell cell_of(u32 id) const
+    {
+        Cell c;
+        ai().level_graph().unpack_xz(ai().level_graph().vertex(id), c.x, c.z);
+        return c;
+    }
+
+    // What level.ai says of a node, taken before anything changes it: on the terrain or on something built, and whether
+    // one can be there.
+    void know(u32 id)
+    {
+        if (m_known[id])
+            return;
+        m_known[id] = true;
+        const CLevelGraph& graph = ai().level_graph();
+        m_open[id] = !graph.closed(id);
+        const Fvector p = graph.vertex_position(id);
+        float floors[kFloors];
+        const u32 count = vox_floors(g_pGameLevel->Terrain.Base(), p.x, p.z, 0.f, floors, kFloors);
+        if (std::none_of(floors, floors + count, [&](float y) { return _abs(y - p.y) < kOnGround; }))
+            return;
+        // A floor just over the ground is the floor's node.
+        CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
+        m_xrc.ray_query(CDB::OPT_CULL, model, Fvector{p.x, p.y + 0.6f, p.z}, Fvector{0.f, -1.f, 0.f}, 0.6f + kOnGround);
+        float ground = flt_max, built = flt_max;
+        for (size_t i = 0; i < m_xrc.r_count(); ++i)
+        {
+            const CDB::RESULT& hit = m_xrc.r_begin()[i];
+            float& nearest = u32(hit.id) < u32(model->get_tris_count()) ? built : ground;
+            if (&nearest == &ground || solid(hit))
+                nearest = std::min(nearest, hit.range);
+        }
+        m_ground[id] = !(built < ground);
+    }
+
+    static bool solid(const CDB::RESULT& hit)
+    {
+        const SGameMtl* mtl = GMLib.GetMaterialByIdx(hit.material);
+        return mtl && !mtl->Flags.test(SGameMtl::flPassable);
+    }
+
+    // The ground of a node's cell: the plane through the floors nearest to where the node was, raised to the highest.
+    Ground read(const Fvector& at, float half) const
+    {
+        const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
+        const vox_desc& desc = terrain.Desc();
+        const auto first = [&](float v, u32 axis) { return iFloor((v - half - desc.origin[axis * 2]) / desc.voxel + 0.01f); };
+        const auto last = [&](float v, u32 axis) { return iCeil((v + half - desc.origin[axis * 2]) / desc.voxel - 0.01f); };
+        Fvector points[64];
+        u32 count = 0, columns = 0;
+        for (int z = first(at.z, 1); z <= last(at.z, 1); ++z)
+            for (int x = first(at.x, 0); x <= last(at.x, 0) && count < std::size(points); ++x)
+            {
+                ++columns;
+                const float wx = desc.origin[0] + float(x) * desc.voxel, wz = desc.origin[2] + float(z) * desc.voxel;
+                float floors[kFloors];
+                const u32 n = vox_floors(terrain.Field(), wx, wz, kHeadroom, floors, kFloors);
+                if (!n)
+                    continue;
+                const float y = *std::min_element(
+                    floors, floors + n, [&](float a, float b) { return _abs(a - at.y) < _abs(b - at.y); });
+                points[count++].set(wx - at.x, y, wz - at.z);
+            }
+        Ground ground{at.y, {0.f, 1.f, 0.f}, false};
+        if (count < 3 || count * 4 < columns * 3)
+        {
+            if (count)
+                ground.y = points[0].y;
+            return ground;
+        }
+        // least squares of y = a x + b z + c
+        double sx = 0, sz = 0, sy = 0, sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0;
+        for (u32 i = 0; i < count; ++i)
+        {
+            const Fvector& p = points[i];
+            sx += p.x, sz += p.z, sy += p.y, sxx += p.x * p.x, szz += p.z * p.z, sxz += p.x * p.z, sxy += p.x * p.y, szy += p.z * p.y;
+        }
+        const double inv = 1. / count;
+        sxx -= sx * sx * inv, szz -= sz * sz * inv, sxz -= sx * sz * inv, sxy -= sx * sy * inv, szy -= sz * sy * inv;
+        const double det = sxx * szz - sxz * sxz;
+        const double a = _abs(det) > 1e-6 ? (sxy * szz - szy * sxz) / det : 0., b = _abs(det) > 1e-6 ? (szy * sxx - sxy * sxz) / det : 0.;
+        const double c = (sy - a * sx - b * sz) * inv;
+        double over = -1e9, under = 1e9;
+        for (u32 i = 0; i < count; ++i)
+        {
+            const double off = points[i].y - (a * points[i].x + b * points[i].z + c);
+            over = std::max(over, off), under = std::min(under, off);
+        }
+        ground.n.set(float(-a), 1.f, float(-b));
+        ground.n.normalize();
+        ground.y = float(c + std::max(over, 0.));
+        ground.open = ground.n.y >= kMaxSlope && over - under < kRough * 2.f;
+        return ground;
+    }
+
+    // Something built stands where a body would be.
+    bool blocked(const Fvector& at)
+    {
+        CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
+        m_xrc.box_query(CDB::OPT_FULL_TEST, model, Fvector{at.x, at.y + 1.1f, at.z}, Fvector{0.25f, 0.6f, 0.25f});
+        for (size_t i = 0; i < m_xrc.r_count(); ++i)
+            if (const CDB::RESULT& hit = m_xrc.r_begin()[i]; u32(hit.id) < u32(model->get_tris_count()) && solid(hit))
+                return true;
+        return false;
+    }
+
+    void look(const Fbox2& rect)
+    {
+        CLevelGraph& graph = const_cast<CLevelGraph&>(ai().level_graph());
+        const float cell = graph.header().cell_size();
+        const Fvector& low = graph.header().box().vMin;
+        const int x0 = iFloor((rect.min.x - low.x) / cell), x1 = iCeil((rect.max.x - low.x) / cell);
+        const int z0 = iFloor((rect.min.y - low.z) / cell), z1 = iCeil((rect.max.y - low.z) / cell);
+        m_changed.clear();
+        m_covered = 0;
+        for (int x = x0; x <= x1; ++x)
+            for (int z = z0; z <= z1; ++z)
+            {
+                const auto [first, last] = graph.cell_vertices(x, z);
+                for (u32 id = first; id < last; ++id)
+                {
+                    know(id);
+                    if (!m_ground[id])
+                        continue;
+                    const Fvector at = graph.vertex_position(id);
+                    Ground ground = read(at, cell * 0.5f);
+                    Fvector old;
+                    pvDecompress(old, graph.vertex(id)->plane());
+                    if (_abs(ground.y - at.y) < 0.03f && old.dotproduct(ground.n) > 0.999f && (ground.open || !m_open[id]))
+                        continue;
+                    ground.open = ground.open && !blocked({at.x, ground.y, at.z});
+                    graph.set_vertex_ground(id, ground.y, ground.n);
+                    m_open[id] = ground.open;
+                    m_changed.push_back(id);
+                }
+            }
+        for (const u32 id : m_changed)
+            for (u32 side = 0; side < 4; ++side)
+                link(graph, id, side);
+    }
+
+    float border(const CLevelGraph& graph, u32 id, u32 side) const
+    {
+        const float half = graph.header().cell_size() * 0.5f;
+        Fvector p = graph.vertex_position(id);
+        p.x += side == 0 ? -half : side == 2 ? half : 0.f;
+        p.z += side == 1 ? half : side == 3 ? -half : 0.f;
+        return graph.vertex_plane_y(id, p.x, p.z);
+    }
+
+    // Links go both ways, as the AI map builder's do between cells one walks from to the other and back.
+    void link(CLevelGraph& graph, u32 id, u32 side)
+    {
+        const Cell c = cell_of(id);
+        const u32 back = (side + 2) & 3;
+        const auto [first, last] =
+            graph.cell_vertices(c.x + (side == 2) - (side == 0), c.z + (side == 1) - (side == 3));
+        const float edge = border(graph, id, side);
+        u32 best = u32(-1);
+        float least = kStep;
+        for (u32 other = first; other < last && m_open[id]; ++other)
+        {
+            know(other);
+            if (!m_open[other])
+                continue;
+            if (const float step = _abs(border(graph, other, back) - edge); step <= least)
+                best = other, least = step;
+        }
+        graph.set_vertex_link(id, side, best);
+        for (u32 other = first; other < last; ++other)
+        {
+            const u32 to = graph.vertex(other)->link(back);
+            if (other == best && !graph.valid_vertex_id(to))
+                graph.set_vertex_link(other, back, id);
+            else if (other != best && to == id)
+                graph.set_vertex_link(other, back, u32(-1));
+        }
+    }
+
+    struct Cover
+    {
+        u8 high[4], low[4];
+    };
+
+    // The open share of every side, standing and crouched: 15 is open, 0 is full cover.
+    Cover cover(u32 id) const
+    {
+        Cover result;
+        const Fvector at = ai().level_graph().vertex_position(id);
+        CDB::COLLIDER xrc;
+        CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
+        for (u32 side = 0; side < 4; ++side)
+            for (u32 low = 0; low < 2; ++low)
+            {
+                u32 open = 0;
+                constexpr int rays = 3;
+                for (int k = 0; k < rays; ++k)
+                {
+                    // 0: -x, 1: +z, 2: +x, 3: -z
+                    const float angle = (float(side) + (float(k) - 1.f) / float(rays)) * PI_DIV_2;
+                    const Fvector dir{-_cos(angle), 0.f, _sin(angle)};
+                    xrc.ray_query(CDB::OPT_ONLYFIRST, model, Fvector{at.x, at.y + (low ? 0.7f : 1.5f), at.z}, dir, kCoverReach);
+                    open += !xrc.r_count();
+                }
+                (low ? result.low : result.high)[side] = u8(open * 15 / rays);
+            }
+        return result;
+    }
+
+    void finish()
+    {
+        CLevelGraph& graph = const_cast<CLevelGraph&>(ai().level_graph());
+        for (size_t i = 0; i < m_changed.size(); ++i)
+            graph.set_vertex_cover(m_changed[i], m_covers[i].high, m_covers[i].low);
+        // a cover point depends on the links of its cell's neighbours two cells away
+        m_around.clear();
+        for (const u32 id : m_changed)
+        {
+            const Cell c = cell_of(id);
+            for (int x = -2; x <= 2; ++x)
+                for (int z = -2; z <= 2; ++z)
+                {
+                    const auto [first, last] = graph.cell_vertices(c.x + x, c.z + z);
+                    for (u32 other = first; other < last; ++other)
+                        m_around.push_back(other);
+                }
+        }
+        std::sort(m_around.begin(), m_around.end());
+        m_around.erase(std::unique(m_around.begin(), m_around.end()), m_around.end());
+        const_cast<CCoverManager&>(ai().cover_manager()).update(m_around);
+        m_changed.clear();
+        m_covered = 0;
+    }
+
+    xr_vector<bool> m_known, m_ground, m_open; // a node: looked at before, on the terrain, one can be there
+    xr_unordered_map<u64, Fbox2> m_pieces;
+    xr_vector<u32> m_changed, m_around;
+    xr_vector<Cover> m_covers;
+    size_t m_covered{};
+    Fbox2 m_changed_box = [] { Fbox2 b; b.invalidate(); return b; }();
+    bool m_moved{};
+    CDB::COLLIDER m_xrc;
+};
+
+xr_unique_ptr<Navigation> s_navigation;
+} // namespace
+
+namespace VoxelGame::Nav
+{
+void Reset() { s_navigation.reset(); }
+
+void Queue(const Fbox& box, bool edited_only)
+{
+    if (!s_navigation)
+        s_navigation = xr_make_unique<Navigation>();
+    s_navigation->queue(box, edited_only);
+}
+
+bool Process(float budget_milliseconds)
+{
+    if (!s_navigation)
+        return true;
+    const bool done = s_navigation->process(budget_milliseconds);
+    if (done)
+        s_navigation->repath();
+    return done;
+}
+} // namespace VoxelGame::Nav

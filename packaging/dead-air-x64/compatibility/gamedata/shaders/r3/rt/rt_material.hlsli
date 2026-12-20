@@ -243,6 +243,11 @@ RtHitSurface rt_hit_shape( RtGeometry g, RtInstance inst, RtTriangle t, float2 b
 void rt_hit_albedo( inout RtHitSurface h, RtGeometry g, RtInstance inst, RtTriangle t, float2 bary, float3x4 o2w,
 	float cone_w, RtView v )
 {
+	[branch] if ( rt_is_voxel( g ) )
+	{
+		h.albedo = rt_voxel_albedo( g, t, bary, o2w, cone_w );
+		return;
+	}
 	const float3 w = rt_bary3( bary );
 	const uint tex = rt_texture_index( g, v );
 	[branch] if ( tex != 0xFFFFFFFFu )

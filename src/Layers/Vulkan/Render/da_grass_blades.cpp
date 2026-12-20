@@ -15,6 +15,7 @@
 #include "da_grass_data.h"
 #include "da_hzb.h"
 #include "da_ground.h"
+#include "da_voxel.h"
 #include "DetailManager.h"
 #include "BufferUtils.h"
 #include "da_temporal.h"
@@ -897,6 +898,8 @@ struct State
     // The tufts' window (update_tufts): first world texel; its contents are valid (false: the clumps changed).
     int tx{}, tz{};
     bool tvalid{};
+    // The voxel terrain's change each of the two windows holds (da_voxel.h da_voxel_changed).
+    u32 gvoxel{}, tvoxel{};
     // The push window, this frame's and the previous (ping-pong).
     int px[2]{}, pz[2]{};
     u32 pcur{};
@@ -2172,6 +2175,24 @@ void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, flo
 }
 
 // ---- The ground window and the push field -----------------------------------------------------------
+struct WindowRect
+{
+    int x, z, w, h;
+};
+
+// What was dug of the voxel terrain since a window was baked, as a rectangle of its texels.
+bool dug_rect(u32& serial, float texel, float edge, int ox, int oz, int size, WindowRect& r)
+{
+    Fbox box;
+    if (!da_voxel_changed(serial, box))
+        return false;
+    const int x0 = std::max(iFloor((box.vMin.x - edge) / texel), ox), z0 = std::max(iFloor((box.vMin.z - edge) / texel), oz);
+    const int x1 = std::min(iFloor((box.vMax.x + edge) / texel) + 1, ox + size);
+    const int z1 = std::min(iFloor((box.vMax.z + edge) / texel) + 1, oz + size);
+    r = {x0, z0, x1 - x0, z1 - z0};
+    return r.w > 0 && r.h > 0;
+}
+
 void update_ground(CBackend& cmd)
 {
     const Latch& L = g.latch;
@@ -2191,11 +2212,7 @@ void update_ground(CBackend& cmd)
     // The window moves in steps of 32 texels; what it moved onto is baked, the rest stays.
     const int nx = floor_div(iFloor(L.cam.x / texel), 32) * 32 - int(size / 2);
     const int nz = floor_div(iFloor(L.cam.z / texel), 32) * 32 - int(size / 2);
-    struct Rect
-    {
-        int x, z, w, h;
-    };
-    Rect rects[2]{};
+    WindowRect rects[3]{};
     u32 count = 0;
     const int S = int(size);
     if (!g.gvalid || std::abs(nx - g.gx) >= S || std::abs(nz - g.gz) >= S)
@@ -2213,15 +2230,21 @@ void update_ground(CBackend& cmd)
         else if (dz < 0 && xe > xs)
             rects[count++] = {xs, nz, xe - xs, -dz};
     }
+    DaVoxelMaps voxel;
+    da_voxel_maps(voxel);
+    if (dug_rect(g.gvoxel, texel, voxel.voxel, nx, nz, S, rects[count]) && g.gvalid)
+        ++count;
     g.gx = nx;
     g.gz = nz;
     g.gvalid = true;
     for (u32 i = 0; i < count; ++i)
     {
-        const Rect& r = rects[i];
+        const WindowRect& r = rects[i];
         dispatch(cmd, g.s_ground, u32(r.w + 7) / 8, u32(r.h + 7) / 8,
-            {{0, g.slots_b.srv}, {1, g.tables_b.srv}, {2, g.cdb_verts}, {3, g.cdb_tris}, {4, g.cells_b.srv}, {5, g.refs_b.srv}},
+            {{0, g.slots_b.srv}, {1, g.tables_b.srv}, {2, g.cdb_verts}, {3, g.cdb_tris}, {4, g.cells_b.srv}, {5, g.refs_b.srv},
+                {kVoxelHeightsSlot, voxel.heights}, {kVoxelIdsSlot, voxel.ids}},
             {g.ground.uav}, [&] {
+                da_voxel_ground_constants(cmd, voxel);
                 cmd.set_c("da_gg_rect", float(r.x), float(r.z), float(r.w), float(r.h));
                 cmd.set_c("da_gg_win", texel, float(size), kCell, 0.f);
                 cmd.set_c("da_grass_gy", g.gy_lo, g.gy_span, 0.f, 0.f);
@@ -2250,11 +2273,7 @@ void update_tufts(CBackend& cmd)
     const int S = int(kTuftSize);
     const int nx = floor_div(iFloor(L.cam.x / kTuftTexel), 32) * 32 - S / 2;
     const int nz = floor_div(iFloor(L.cam.z / kTuftTexel), 32) * 32 - S / 2;
-    struct Rect
-    {
-        int x, z, w, h;
-    };
-    Rect rects[2]{};
+    WindowRect rects[3]{};
     u32 count = 0;
     if (!g.tvalid || std::abs(nx - g.tx) >= S || std::abs(nz - g.tz) >= S)
         rects[count++] = {nx, nz, S, S};
@@ -2271,14 +2290,21 @@ void update_tufts(CBackend& cmd)
         else if (dz < 0 && xe > xs)
             rects[count++] = {xs, nz, xe - xs, -dz};
     }
+    DaVoxelMaps voxel;
+    da_voxel_maps(voxel);
+    if (dug_rect(g.tvoxel, kTuftTexel, voxel.voxel, nx, nz, S, rects[count]) && g.tvalid)
+        ++count;
     g.tx = nx;
     g.tz = nz;
     g.tvalid = true;
     for (u32 i = 0; i < count; ++i)
     {
-        const Rect& r = rects[i];
+        const WindowRect& r = rects[i];
         dispatch(cmd, g.s_tufts, u32(r.w + 7) / 8, u32(r.h + 7) / 8,
-            {{0, g.slots_b.srv}, {1, g.tables_b.srv}, {2, g_clumps->get_SRView()}}, {g.tufts.uav}, [&] {
+            {{0, g.slots_b.srv}, {1, g.tables_b.srv}, {2, g_clumps->get_SRView()}, {kVoxelHeightsSlot, voxel.heights},
+                {kVoxelIdsSlot, voxel.ids}},
+            {g.tufts.uav}, [&] {
+                da_voxel_ground_constants(cmd, voxel);
                 cmd.set_c("da_gt_rect", float(r.x), float(r.z), float(r.w), float(r.h));
                 cmd.set_c("da_gt_win", kTuftTexel, float(kTuftSize), 0.f, 0.f);
                 cmd.set_c("da_grass_slot", float(g.offs_x), float(g.offs_z), float(g.size_x), float(g.size_z));

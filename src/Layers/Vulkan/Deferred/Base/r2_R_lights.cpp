@@ -2,6 +2,7 @@
 
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
 #include "Layers/Vulkan/Deferred/da_smap_cache.h"
@@ -64,6 +65,7 @@ void CRender::render_lights(light_Package& LP)
         for (light* L : LP.v_shadowed)
             shrub_lights.push_back({L, L->position, L->direction, L->range, L->cone, L->X.S.size, L->X.S.combine});
         da_veg_lights_prepare(get_imm_context().cmd_list, shrub_lights.data(), u32(shrub_lights.size()));
+        da_voxel_lights_prepare(get_imm_context().cmd_list, shrub_lights.data(), u32(shrub_lights.size()));
     }
 
     const bool volumetricLightsEnabled = RImplementation.o.advancedpp &&
@@ -250,7 +252,8 @@ void CRender::render_lights(light_Package& LP)
             Details && light_near_enough && Details->HasRenderableDetails();
         // The plants cast into the lights near the camera as the stock trees and bushes did.
         const bool renderShrubs = da_veg_light_casts(L);
-        if (!bool(cache) && !bNormal && !bSpecial && !renderDetails && !renderShrubs)
+        const bool renderTerrain = da_voxel_light_casts(L);
+        if (!bool(cache) && !bNormal && !bSpecial && !renderDetails && !renderShrubs && !renderTerrain)
             return false;
 
         PIX_EVENT_CTX(dsgraph.cmd_list, SHADOWED_LIGHT);
@@ -282,6 +285,8 @@ void CRender::render_lights(light_Package& LP)
             Details->Render(cmd, false, &dsgraph.o.view_frustum);
         if (renderShrubs)
             da_veg_render_light(cmd, L);
+        if (renderTerrain)
+            da_voxel_render_light(cmd, L);
         // The translucent and strictly sorted casters write their depth like the rest: the volumes read no
         // translucency from the map's colour.
         if (bSpecial)

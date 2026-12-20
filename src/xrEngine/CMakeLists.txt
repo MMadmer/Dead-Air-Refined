@@ -217,6 +217,8 @@ target_sources_grouped(
     NAME "Engine\\Game API\\Level"
     FILES
     IGame_Level.cpp
+    VoxelTerrain.cpp
+    VoxelTerrain.h
     IGame_Level.h
     IGame_Level_check_textures.cpp
 )
@@ -451,6 +453,7 @@ target_link_libraries(xrEngine
     PUBLIC
     xrMiscMath
     xrImGui
+    xrVoxel
     DiscordGameSDK
 
     PRIVATE

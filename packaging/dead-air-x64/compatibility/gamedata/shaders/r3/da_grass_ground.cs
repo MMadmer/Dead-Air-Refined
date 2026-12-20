@@ -8,6 +8,9 @@
 // the texel's 4 m cell only (the cells are bucketed on the CPU at level load).
 
 #include "da_grass_common.h"
+#ifdef GRIZZLY_VULKAN
+#include "da_voxel_ground.h"
+#endif
 
 ByteAddressBuffer	da_grass_slots	: register(t0);	// level.details slots, 16 bytes each
 ByteAddressBuffer	da_gg_verts		: register(t2);	// collision vertices, float3
@@ -37,13 +40,13 @@ void main(uint3 id : SV_DispatchThreadID)
 		const bool blades = grass_id_community((S.x >> 20) & 63u) != 0u || grass_id_community((S.x >> 26) & 63u) != 0u
 			|| grass_id_community(S.y & 63u) != 0u || grass_id_community((S.y >> 6) & 63u) != 0u;
 		const int2 c = int2(floor((p - da_gg_grid.xy) / da_gg_win.z));
+		// The slot box of cache_Task, grown by EPS_L like it.
+		const float base = float(S.x & 0xFFFu) * 0.2f - 200.0f;
+		const float top = base + float((S.x >> 12) & 0xFFu) * 0.1f + 0.001f;
+		float best = -1e30f;
 		[branch] if (blades && all(c >= 0) && c.x < int(da_gg_grid.z) && c.y < int(da_gg_grid.w))
 		{
-			// The slot box of cache_Task, grown by EPS_L like it.
-			const float base = float(S.x & 0xFFFu) * 0.2f - 200.0f;
-			const float top = base + float((S.x >> 12) & 0xFFu) * 0.1f + 0.001f;
 			const uint2 cell = da_gg_cells.Load2((uint(c.y) * uint(da_gg_grid.z) + uint(c.x)) * 8u);
-			float best = -1e30f;
 			for (uint k = 0; k < cell.y; ++k)
 			{
 				const uint tri = da_gg_refs.Load((cell.x + k) * 4u);
@@ -66,9 +69,16 @@ void main(uint3 id : SV_DispatchThreadID)
 				if (y <= top && y > best)
 					best = y;
 			}
-			if (best >= base - 0.001f)
-				result = best;
 		}
+#ifdef GRIZZLY_VULKAN
+		// The voxel terrain is ground by the same rule, where its material lets grass grow.
+		float vy;
+		float2 vs;
+		[branch] if (blades && voxel_ground(p, vy, vs) && vy <= top && vy > best)
+			best = voxel_grass(p) ? vy : -1e30f;
+#endif
+		if (best >= base - 0.001f)
+			result = best;
 	}
 	const int size = int(da_gg_win.y);
 	da_gg_out[uint2((wt % size + size) % size)] = grass_ground_encode(result);

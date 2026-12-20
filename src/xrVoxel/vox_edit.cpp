@@ -33,10 +33,13 @@ float noise(float x, float z, u32 seed)
     return a * (1.f - tz) + b * tz;
 }
 
-float fractal(float x, float z, u32 seed)
+// Five octaves, the first of a wave of the length given; none shorter than three voxels, which the grid would show as dots.
+float fractal(float x, float z, float wave, u32 seed)
 {
+    x /= wave;
+    z /= wave;
     float sum = 0.f, k = 0.5f;
-    for (u32 i = 0; i < 5; ++i, k *= 0.5f)
+    for (u32 i = 0; i < 5 && (!i || wave >= 3.f); ++i, k *= 0.5f, wave *= 0.5f)
     {
         sum += noise(x, z, seed + i) * k;
         const float rx = x * 1.6f - z * 1.2f; // turned by the 3-4-5 angle and doubled: no octave repeats another's grid
@@ -185,7 +188,7 @@ float wanted(const Field& before, const Op& op, i32 x, i32 z, float h)
     {
     case VOX_RAISE: return h + op.value;
     case VOX_LEVEL: return (o.value - before.desc.origin[1]) / before.desc.voxel;
-    case VOX_NOISE: return h + op.value * fractal(float(x) / op.wave, float(z) / op.wave, o.seed);
+    case VOX_NOISE: return h + op.value * fractal(float(x), float(z), op.wave, o.seed);
     case VOX_SMOOTH: {
         // A binomial blur of five columns, its reach growing with the brush so that a large one flattens more than grain.
         const i32 step = std::clamp(i32(std::max(op.sx, 1.f) / 8.f), 1, 8);

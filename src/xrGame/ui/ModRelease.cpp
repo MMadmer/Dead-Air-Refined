@@ -285,7 +285,7 @@ bool ModRelease::CatalogPathAllowed(std::string_view path, xr_string& why)
         "csv", "ini", "cfg", "seq", "gif", "mp4", "webm", "wmv", "html", "htm", "css", "png", "jpg", "jpeg", "nqasset", "behasset", "npcasset", "pdaasset",
         "texasset", "sndasset", "meshasset", "itemasset", "tradeasset", "lootasset", "recipeasset", "xspawn", "xcform", "cut", "aiedit", "aimap", "dds", "thm", "ogg", "ogm",
         "ogf", "omf", "skl", "skls", "anm", "ppe", "pe", "pg", "xr", "ps", "vs", "gs", "hs", "ds", "cs", "h", "hlsl", "s", "spawn",
-        "graph", "ai", "gct", "cform", "details", "env_mod", "fog_vol", "game", "geom", "geomx", "hom", "ps_static",
+        "graph", "ai", "gct", "cform", "things", "voxels", "details", "env_mod", "fog_vol", "game", "geom", "geomx", "hom", "ps_static",
         "snd_env", "snd_static", "som", "sectors", "wallmarks", "lanims"};
     if (std::ranges::find(allowed, std::string_view(extension)) != std::end(allowed))
         return true;

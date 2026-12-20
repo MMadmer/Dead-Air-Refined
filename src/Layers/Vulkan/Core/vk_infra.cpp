@@ -2203,10 +2203,10 @@ void LayoutCache::Shutdown()
     m_empty = nullptr;
 }
 
-const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bindings)
+const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bindings, bool bindless)
 {
     // The stage is part of the key: stageFlags are part of the layout.
-    u64 hash = Hash64(bindings.data(), bindings.size() * sizeof(SetBinding), 0x5e7u + u64(stage));
+    const u64 hash = Hash64(bindings.data(), bindings.size() * sizeof(SetBinding), (bindless ? 0xb1du : 0x5e7u) + u64(stage));
     std::lock_guard lock(m_lock);
     if (const auto it = m_sets.find(hash); it != m_sets.end())
         return it->second;
@@ -2215,6 +2215,7 @@ const SetLayout* LayoutCache::Set(Stage stage, const std::vector<SetBinding>& bi
     if (!set)
         return nullptr;
     set->bindings = bindings;
+    set->bindless = bindless;
     set->hash = hash;
     const VkShaderStageFlags stageFlags = stage == Stage::CS ? VK_SHADER_STAGE_COMPUTE_BIT :
         stage == Stage::VS ? VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_MESH_BIT_EXT :
@@ -2299,12 +2300,13 @@ const PipelineLayout* LayoutCache::Graphics(const SetLayout* const (&sets)[kGrap
     auto* layout = new (std::nothrow) PipelineLayout();
     if (!layout)
         return nullptr;
-    VkDescriptorSetLayout handles[kGraphicsStages];
+    VkDescriptorSetLayout handles[kGraphicsBindlessSet + 1];
     for (u32 i = 0; i < kGraphicsStages; ++i)
     {
         // A library's layout leaves the other part's sets null (independent sets).
         layout->sets[i] = sets[i] ? sets[i] : (partial ? nullptr : m_empty);
         handles[i] = layout->sets[i] ? layout->sets[i]->layout : VK_NULL_HANDLE;
+        layout->bindless |= layout->sets[i] && layout->sets[i]->bindless;
     }
     // Trailing empty sets are left out (fewer sets to bind).
     u32 count = kGraphicsStages;
@@ -2317,6 +2319,11 @@ const PipelineLayout* LayoutCache::Graphics(const SetLayout* const (&sets)[kGrap
     if (m_device->caps.pipelineLibrary)
         info.flags = VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT;
     info.setLayoutCount = count;
+    if (layout->bindless)
+    {
+        handles[kGraphicsBindlessSet] = m_device->bindless.layout;
+        info.setLayoutCount = kGraphicsBindlessSet + 1;
+    }
     info.pSetLayouts = handles;
     const VkResult result = g_vk.vkCreatePipelineLayout(m_device->vk, &info, nullptr, &layout->layout);
     if (result != VK_SUCCESS)

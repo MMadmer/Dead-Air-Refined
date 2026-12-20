@@ -1,0 +1,375 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The voxel terrain's surface (docs/dead-air/VOXEL_TERRAIN.md, "Picture"). What a pixel is made of comes from the map
+// of the topmost surface, a texel a column, whatever the level of detail of the chunk - as its normal does, from the
+// map of the heights: a far chunk keeps the relief its triangles lost. Below the topmost surface - a cave, an overhang
+// - both come from the triangle's corners. Materials meet by their relief, a slope shows its own material, and a steep
+// face is mapped from its side.
+
+#include "common.h"
+#include "da_velocity.h"
+#include "da_puddles.h"
+#include "da_voxel_common.h"
+
+struct p_voxel
+{
+	float4	hpos_cur	: TEXCOORD0;
+	float4	hpos_prev	: TEXCOORD1;
+	float4	pv_sky		: TEXCOORD2;
+	float3	pw			: TEXCOORD3;
+	float3	nw			: TEXCOORD4;
+	float2	bary		: TEXCOORD5;
+	nointerpolation uint	mats	: TEXCOORD6;
+};
+
+Texture2D<uint>		da_voxel_ids	: register(t1);	// the topmost surface's material, its mips the most frequent one
+Texture2D<float>	da_voxel_top	: register(t2);	// its height, of 65535 parts
+// 32 bytes a material: the textures' bindless slots (colour, bump, bump's error and relief; ~0: none), the slope's
+// material; 1 / the metres of a repeat, three words unused.
+DA_RAW(da_voxel_mats, t3);
+[[vk::binding(0, 7)]] Texture2D		da_voxel_tex[];
+
+uniform float4	da_macro_var;		// the far ground's large patches (deffer_impl_flat.ps)
+uniform float4	da_macro_var2;
+
+// The season's colour of the ground under the grass and its shade (deffer_impl_flat.ps has the whole story).
+uniform float4	da_gcover_xf;
+uniform float4	da_gtint;
+uniform float4	da_gtint2;
+uniform float4	da_gcanopy[16];
+uniform float4	da_gcanopy_ref[16];
+uniform float4	da_gtuft;
+Texture2D			s_grass_cover;
+Texture2D<float4>	s_grass_clumps;
+Texture2D			s_grass_tufts;
+
+static const float3	LUMW = float3(0.299f, 0.587f, 0.114f);
+
+struct voxel_mix
+{
+	uint	id[6];
+	float	w[6];
+	uint	n;
+};
+
+void	voxel_add	(inout voxel_mix M, uint id, float w)
+{
+	if (w <= 0.0f)
+		return;
+	for (uint i = 0; i < M.n; ++i)
+		if (M.id[i] == id)
+		{
+			M.w[i] += w;
+			return;
+		}
+	if (M.n < 6u)
+	{
+		M.id[M.n] = id;
+		M.w[M.n++] = w;
+	}
+}
+
+struct voxel_layer
+{
+	float3	colour;
+	float3	n;		// world space, round the surface's own
+	float	gloss, relief;
+};
+
+// One material mapped from one side: the two axes of its plane as the texture's u and v. The bump's error and the relief
+// are read near the eye alone.
+voxel_layer	voxel_read	(uint4 tex, float2 uv, float2 gx, float2 gy, bool fine)
+{
+	voxel_layer L;
+	L.colour = da_voxel_tex[NonUniformResourceIndex(tex.x)].SampleGrad(smp_base, uv, gx, gy).rgb;
+	// A repeat's own light and dark sides are the grid the eye finds: the texture over its sixteenth, times its mean.
+	const float3 patch = da_voxel_tex[NonUniformResourceIndex(tex.x)].SampleGrad(smp_base, uv, float2(0.25f, 0.0f), float2(0.0f, 0.25f)).rgb;
+	const float3 mean = da_voxel_tex[NonUniformResourceIndex(tex.x)].SampleGrad(smp_base, uv, float2(1.0f, 0.0f), float2(0.0f, 1.0f)).rgb;
+	L.colour *= clamp(mean / max(patch, 0.01f), 0.5f, 2.0f);
+	L.n = float3(0.0f, 0.0f, 1.0f);
+	L.gloss = def_gloss;
+	L.relief = dot(L.colour, LUMW);
+	[branch] if (tex.y != 0xFFFFFFFFu)
+	{
+		const float4 b = da_voxel_tex[NonUniformResourceIndex(tex.y)].SampleGrad(smp_base, uv, gx, gy);
+		float3 n = b.wzy - 0.5f;
+		[branch] if (fine && tex.z != 0xFFFFFFFFu)
+		{
+			const float4 e = da_voxel_tex[NonUniformResourceIndex(tex.z)].SampleGrad(smp_base, uv, gx, gy);
+			n += e.xyz - 0.5f;
+			L.relief = e.w;
+		}
+		L.n = float3(n.xy * 2.0f, max(n.z * 2.0f, 0.05f));
+		L.gloss = b.x * b.x;
+	}
+	return L;
+}
+
+// A material's repeat grows with the distance, 3.7 times a step and turned at every one: the eye finds no grid in the
+// far ground. A step is blended over its last third.
+struct voxel_scale
+{
+	float2	turn;	// the sine and cosine of the step's turn, times its scale
+	float	k;
+};
+
+voxel_scale	voxel_step	(float level)
+{
+	voxel_scale S;
+	S.k = pow(3.7f, -level);
+	sincos(level * 0.65f, S.turn.x, S.turn.y);
+	S.turn *= S.k;
+	return S;
+}
+
+voxel_layer	voxel_read_at	(uint4 tex, float2 uv, float2 gx, float2 gy, voxel_scale S, bool fine)
+{
+	const float2x2 turn = float2x2(S.turn.y, -S.turn.x, S.turn.x, S.turn.y);
+	voxel_layer L = voxel_read(tex, mul(turn, uv), mul(turn, gx), mul(turn, gy), fine);
+	L.n.xy = mul(L.n.xy, turn) / S.k;
+	return L;
+}
+
+float	voxel_noise	(float2 p)
+{
+	const float2 i = floor(p), f = p - i, u = f * f * (3.0f - 2.0f * f);
+	const float4 h = frac(sin(float4(dot(i, float2(12.9898f, 78.233f)), dot(i + float2(1.0f, 0.0f), float2(12.9898f, 78.233f)),
+		dot(i + float2(0.0f, 1.0f), float2(12.9898f, 78.233f)), dot(i + 1.0f, float2(12.9898f, 78.233f)))) * 43758.5453f);
+	return lerp(lerp(h.x, h.y, u.x), lerp(h.z, h.w, u.x), u.y);
+}
+
+f_deffer	main	(p_voxel I)
+{
+	f_deffer O;
+	const float dist = length(I.pv_sky.xyz);
+	const float far_step = max(log2(dist * (1.0f / 18.0f)) * 0.5f, 0.0f);	// a step is four times the distance
+	const float step_over = smoothstep(0.66f, 1.0f, frac(far_step));
+	const voxel_scale S0 = voxel_step(floor(far_step)), S1 = voxel_step(floor(far_step) + 1.0f);
+
+	// ---- The surface's own normal and materials ----
+	const float2 tc = (I.pw.xz - da_voxel_field.xz) * da_voxel_map.x;	// columns
+	const float2 tx = ddx(tc), ty = ddy(tc);
+	const uint3 own = uint3(I.mats, I.mats >> 8, I.mats >> 16) & 0xFFu;
+	const float3 cw = float3(1.0f - I.bary.x - I.bary.y, I.bary);
+	const float below = dot(cw, float3(own != 255u));		// the share of the corners under the topmost surface
+
+	float3 N = normalize(I.nw);
+	[branch] if (below < 0.999f)
+	{
+		const float2 uv = (tc + 0.5f) * da_voxel_map.yz;
+		// The heights' slope a column and a half apart, wider as a pixel covers more.
+		const float r = max(1.0f, 0.5f * sqrt(max(dot(tx, tx), dot(ty, ty))));
+		const float2 e = r * da_voxel_map.yz;
+		const float hx = da_voxel_top.SampleLevel(smp_rtlinear, uv + float2(e.x, 0.0f), 0) - da_voxel_top.SampleLevel(smp_rtlinear, uv - float2(e.x, 0.0f), 0);
+		const float hz = da_voxel_top.SampleLevel(smp_rtlinear, uv + float2(0.0f, e.y), 0) - da_voxel_top.SampleLevel(smp_rtlinear, uv - float2(0.0f, e.y), 0);
+		const float k = 65535.0f * da_voxel_field.w * da_voxel_map.x / (2.0f * r);	// metres a metre
+		N = normalize(lerp(normalize(float3(-hx * k, 1.0f, -hz * k)), N, below));
+	}
+
+	voxel_mix M;
+	M.n = 0;
+	[unroll] for (uint c = 0; c < 6; ++c)
+	{
+		M.id[c] = 0;
+		M.w[c] = 0.0f;
+	}
+	[branch] if (below < 0.999f)
+	{
+		const float lod = clamp(0.5f * log2(max(max(dot(tx, tx), dot(ty, ty)), 1e-8f)), 0.0f, da_voxel_map.w);
+		const int mip = int(lod + 0.5f);
+		// A border is no row of texels: where one is told apart, the place is pushed about by up to a half of it.
+		const float2 off = (float2(voxel_noise(tc * 0.83f), voxel_noise(tc.yx * 0.83f + 37.0f)) - 0.5f) * 1.3f * saturate(1.5f - lod);
+		const float2 at = (tc + off + 0.5f) / float(1 << mip) - 0.5f;
+		const int2 t0 = int2(floor(at)), last = max(int2(1.0f / da_voxel_map.yz + 0.5f) >> mip, 1) - 1;
+		const float2 f = at - float2(t0);
+		const int2 a = clamp(t0, 0, last), b = clamp(t0 + 1, 0, last);
+		const uint4 id = uint4(da_voxel_ids.Load(int3(a, mip)), da_voxel_ids.Load(int3(b.x, a.y, mip)),
+			da_voxel_ids.Load(int3(a.x, b.y, mip)), da_voxel_ids.Load(int3(b, mip)));
+		const float s = 1.0f - below;
+		[branch] if (all(id == id.x))
+			voxel_add(M, id.x, s);
+		else
+		{
+			voxel_add(M, id.x, s * (1.0f - f.x) * (1.0f - f.y));
+			voxel_add(M, id.y, s * f.x * (1.0f - f.y));
+			voxel_add(M, id.z, s * (1.0f - f.x) * f.y);
+			voxel_add(M, id.w, s * f.x * f.y);
+		}
+	}
+	[branch] if (below > 0.001f)
+	{
+		[unroll] for (uint k = 0; k < 3; ++k)
+			if (own[k] != 255u)
+				voxel_add(M, own[k], cw[k]);
+	}
+
+	// ---- The layers: each material from the sides the surface faces ----
+	// (From above up to some 40 degrees of slope, from the side past 50: one side is all most of the ground reads.)
+	float3 side = max(abs(N) - 0.5f, 1e-3f);
+	side *= side * side;
+	side /= side.x + side.y + side.z;
+	const float3 px = ddx(I.pw), py = ddy(I.pw);
+	const float slope = smoothstep(0.37f, 0.53f, 1.0f - abs(N.y));	// from some 50 to 60 degrees
+	float3 C = 0.0f, n_sum = 0.0f;
+	float G = 0.0f, total = 0.0f, best = 0.0f;
+	uint main_tex = 0xFFFFFFFFu;
+	float main_tile = 1.0f;
+	[loop] for (uint i = 0; i < M.n; ++i)
+	{
+		const uint steep = DA_LOAD4(da_voxel_mats, M.id[i] * 32u).w;
+		[loop] for (uint part = 0; part < 2; ++part)
+		{
+			if (part == 1u && (steep == M.id[i] || slope <= 0.01f))
+				break;
+			const float part_w = M.w[i] * (steep == M.id[i] ? 1.0f : part == 1u ? slope : 1.0f - slope);
+			if (part_w < 0.04f)
+				continue;
+			const uint id = part == 1u ? steep : M.id[i];
+			const uint4 tex = DA_LOAD4(da_voxel_mats, id * 32u);
+			if (tex.x == 0xFFFFFFFFu)
+				continue;
+			const float tile = asfloat(DA_LOAD4(da_voxel_mats, id * 32u + 16u).x);
+			[loop] for (uint axis = 0; axis < 3; ++axis)
+			{
+				const float side_w = side[axis];
+				if (side_w < 0.05f)
+					continue;
+				float2 uv, gx, gy;
+				if (axis == 1u)
+				{
+					uv = I.pw.xz;
+					gx = px.xz;
+					gy = py.xz;
+				}
+				else if (axis == 0u)
+				{
+					uv = float2(I.pw.z, -I.pw.y);
+					gx = float2(px.z, -px.y);
+					gy = float2(py.z, -py.y);
+				}
+				else
+				{
+					uv = float2(I.pw.x, -I.pw.y);
+					gx = float2(px.x, -px.y);
+					gy = float2(py.x, -py.y);
+				}
+				voxel_layer L = voxel_read_at(tex, uv * tile, gx * tile, gy * tile, S0, far_step < 1.0f);
+				[branch] if (step_over > 0.01f)
+				{
+					const voxel_layer F = voxel_read_at(tex, uv * tile, gx * tile, gy * tile, S1, far_step < 1.0f);
+					L.colour = lerp(L.colour, F.colour, step_over);
+					L.n = lerp(L.n, F.n, step_over);
+					L.gloss = lerp(L.gloss, F.gloss, step_over);
+					L.relief = lerp(L.relief, F.relief, step_over);
+				}
+				// The higher relief wins a border (da_macro_var2.z, the terrain's blend).
+				const float w0 = part_w * side_w;
+				const float w = w0 * lerp(1.0f, pow(saturate(0.15f + L.relief), 4.0f) * 4.0f + 0.02f, saturate(da_macro_var2.z) * saturate(4.0f * (1.0f - w0)));
+				// The relief laid on the surface's own slope, the side's axis along the surface's normal.
+				float3 n;
+				if (axis == 1u)
+					n = float3(L.n.x * 0.5f + N.x, L.n.z * N.y, L.n.y * 0.5f + N.z);
+				else if (axis == 0u)
+					n = float3(L.n.z * N.x, -L.n.y * 0.5f + N.y, L.n.x * 0.5f + N.z);
+				else
+					n = float3(L.n.x * 0.5f + N.x, -L.n.y * 0.5f + N.y, L.n.z * N.z);
+				C += L.colour * w;
+				G += L.gloss * w;
+				n_sum += n * w;
+				total += w;
+				if (w > best)
+				{
+					best = w;
+					main_tex = tex.x;
+					main_tile = tile;
+				}
+			}
+		}
+	}
+	const float inv = 1.0f / max(total, 1e-5f);
+	float4 D = float4(C * inv, I.pv_sky.w);
+	G *= inv;
+	float3 Nw = total > 0.0f ? normalize(n_sum) : N;
+
+	// The far ground in large patches: the detail's mips are one colour there.
+	[branch] if (da_macro_var.x > 0.001f && main_tex != 0xFFFFFFFFu)
+	{
+		const float f = saturate((dist - da_macro_var.z) / max(da_macro_var.w - da_macro_var.z, 1.0f));
+		[branch] if (f > 0.001f)
+		{
+			const float k = main_tile * da_macro_var.y;
+			const float2 uv = side.y > 0.5f ? I.pw.xz : side.x > side.z ? float2(I.pw.z, -I.pw.y) : float2(I.pw.x, -I.pw.y);
+			const float lum = dot(da_voxel_tex[NonUniformResourceIndex(main_tex)].SampleLevel(smp_base, uv * k, 2.0f).rgb, LUMW);
+			D.rgb *= 1.0f + (lum - 0.5f) * 2.0f * da_macro_var.x * f;
+		}
+	}
+
+	// ---- Under the grass: the season's colour, the litter, the tufts' shade ----
+	float sky_open = 1.0f;
+	[branch] if (da_gtint.y > 0.001f && below < 0.5f)
+	{
+		const float2 cover_uv = I.pw.xz * da_gcover_xf.xy + da_gcover_xf.zw;
+		const float4 gc = s_grass_cover.SampleLevel(smp_rtlinear, cover_uv, 0);
+		uint gw, gh;
+		s_grass_cover.GetDimensions(gw, gh);
+		const int2 gt = clamp(int2(floor(cover_uv * float2(gw, gh))), int2(0, 0), int2(gw, gh) - 1);
+		const uint gp = min(uint(s_grass_cover.Load(int3(gt, 0)).a * 15.0f + 0.5f), 15u);
+		const float cover = saturate(gc.r + 0.5f * gc.g) * da_gcanopy[gp].w;
+		const float gx = max(dist - da_gtint2.z, 0.0f) * da_gtint2.w;
+		const float thin = 1.0f - rsqrt(1.0f + gx * gx);
+		const float gk = lerp(da_gtint.x, da_gtint.y, max(saturate((dist - da_gtint.z) / max(da_gtint.w - da_gtint.z, 1.0f)), thin));
+		const float lum_d = dot(D.rgb, LUMW);
+		const float lum_c = max(dot(da_gcanopy[gp].rgb, LUMW), 1e-3f);
+		const float ratio = clamp(sqrt(lum_c / max(dot(da_gcanopy_ref[gp].rgb, LUMW), 1e-3f)), 0.75f, 1.33f);
+		D.rgb = lerp(D.rgb, da_gcanopy[gp].rgb * (lum_d / lum_c) * ratio, saturate(cover * gk));
+
+		const float4 H0 = s_grass_clumps.Load(int3(0, gp, 0));
+		float occ = H0.w * saturate(gc.r), spread = 1.0f, foot = 0.0f;
+		const float near_end = min(da_gtint2.z, da_gtuft.z);
+		[branch] if (dist < near_end && da_gtuft.y > 0.5f)
+		{
+			const float tuft = s_grass_tufts.SampleLevel(smp_base, I.pw.xz * da_gtuft.x, 0).r;
+			const float far_k = smoothstep(0.7f * near_end, near_end, dist);
+			spread = lerp(min(tuft / max(occ, 0.05f), 2.0f), 1.0f, far_k);
+			foot = 0.6f * tuft * (1.0f - far_k) * da_gcanopy[gp].w;
+			occ = lerp(tuft, occ, far_k);
+		}
+		sky_open = 1.0f - 0.75f * occ * da_gcanopy[gp].w * (1.0f - thin);
+
+		const float g_near = saturate(gc.r) * (1.0f - smoothstep(0.5f * da_gtint.z, da_gtint.z, dist));
+		const float under = smoothstep(da_gtint2.x, max(da_gtint2.y, da_gtint2.x + 1.0f), dist);
+		const float grain = saturate(lum_d / lum_c);
+		const float3 litter = lerp(da_gcanopy[gp].rgb, float3(0.42f, 0.37f, 0.31f), lerp(0.35f, 0.15f, under))
+			* lerp(lerp(0.4f, 0.65f, grain), lerp(0.6f, 0.75f, grain), under);
+		D.rgb = lerp(D.rgb, litter, lerp(0.65f, 0.85f, under) * g_near * da_gcanopy[gp].w);
+		D.rgb *= 1.0f - max(lerp(0.25f, 0.1f, under) * g_near * da_gcanopy_ref[gp].w * spread, foot);
+		G *= lerp(1.0f, saturate(1.0f - dist / max(da_gtint2.z, 1.0f)), cover);
+	}
+
+	// ---- Rain: damp ground and puddles (deffer_impl_flat.ps) ----
+	float3 Nv = normalize(mul((float3x3)m_V, Nw));
+	const da_puddle_result PDL = da_puddles(I.pv_sky.xyz, D.w, Nv);
+	const float hemi = PDL.hemi * sky_open;
+	[branch] if (PDL.dbg_paint)
+	{
+		D.rgb = PDL.dbg_color;
+		G = 0.0f;
+	}
+	else
+	{
+		D.rgb = da_puddle_albedo(D.rgb, PDL);
+		G = max(G, PDL.damp * da_puddle_look.z);
+		[branch] if (da_puddle_look2.w > 0.5f)
+		{
+			Nv = PDL.N;
+			G = lerp(G, max(G, saturate(da_puddle_look.x)), PDL.mask);
+		}
+	}
+	da_gbuf_ground = PDL.mask > 0.001f ? 1u : 0u;
+
+	const float4 Ne = float4(normalize(Nv), hemi * H_TERR);
+	O = pack_gbuffer(Ne, float4(I.pv_sky.xyz + Ne.xyz * def_virtualh / 2.0f, 0.125f), sat(float4(D.rgb, G * 0.4f), 0.8f));
+	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);
+	return O;
+}

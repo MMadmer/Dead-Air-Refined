@@ -1512,6 +1512,8 @@ void xrRender_sync_preset_derived()
     // into the near pass, so this is the one genuinely expensive shadow distance (the sibling
     // measured 5.05 ms -> 2.42 ms cutting it back). Equal to the middle box above, rung for rung.
     static constexpr int grass_shadow_by_preset[] = {40, 50, 60, 75, 95};
+    // How far the voxel terrain's levels of detail reach (docs/dead-air/VOXEL_TERRAIN.md, "Levels of detail").
+    static constexpr float voxel_detail_by_preset[] = {1.f, 1.f, 1.25f, 1.5f, 2.f};
     // AO technique ladder. GTAO (ported from IX-Ray: the horizon integral plus a guided filter, gathered
     // over the frames by its temporal pass) from Low up, its slices by the preset - Low the cheap tier of
     // one, which the temporal pass turns into the donor's three; Minimum keeps AO off as before. Applied
@@ -1639,6 +1641,7 @@ void xrRender_sync_preset_derived()
     ps_r__sun_cascade_far = sun_cascade_far_by_preset[ps_Preset];
     ps_r__sun_shadow_fade = ps_r__sun_cascade_far * 0.875f;
     ps_r__grass_shadow_dist = grass_shadow_by_preset[ps_Preset];
+    ps_r__voxel_detail = voxel_detail_by_preset[ps_Preset];
     // The blade grass and the snow keep their preset columns in their own modules (GRASS.md, SNOW.md);
     // both apply at the next frame.
     da_grass_apply_preset(ps_Preset);
@@ -2524,6 +2527,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__sun_cascade_blend", &ps_r__sun_cascade_blend, 0.f, 0.5f);
     CMD4(CCC_Integer, "r__dbg_sun_cascades", &ps_r__dbg_sun_cascades, 0, 1);
     CMD4(CCC_Integer, "r__particle_dist", &ps_r__particle_dist, 0, 1000);
+    CMD4(CCC_RuntimeFloat, "r__voxel_detail", &ps_r__voxel_detail, 0.5f, 4.f);
     CMD4(CCC_Float, "r__macro_var", &ps_r__macro_var, 0.f, 1.f);
     CMD4(CCC_Float, "r__macro_var_scale", &ps_r__macro_var_scale, 2.f, 64.f);
     CMD4(CCC_Float, "r__macro_var_start", &ps_r__macro_var_start, 0.f, 300.f);

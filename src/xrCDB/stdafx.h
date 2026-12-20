@@ -7,3 +7,4 @@
 #include "OPCODE/Opcode.h"
 
 #include "xrEngine/Engine.h"
+#include "xrVoxel/xrVoxel.h"

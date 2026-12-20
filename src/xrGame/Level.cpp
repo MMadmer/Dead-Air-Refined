@@ -6,6 +6,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "ParticlesObject.h"
 #include "Level.h"
+#include "voxel_terrain_game.h"
 #include "script_game_object.h"
 #include "da_shells.h"
 #include "HUDManager.h"
@@ -123,6 +124,7 @@ CLevel::~CLevel()
     ZoneScoped;
 
     da_ai_level_unload();
+    VoxelGame::OnLevelUnload();
     xr_delete(g_player_hud);
     xr_delete(pHUD);
     delete_data(hud_zones_list);
@@ -426,6 +428,8 @@ void CLevel::MakeReconnect()
     }
 }
 
+void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
+
 void CLevel::OnFrame()
 {
     ZoneScoped;
@@ -491,6 +495,7 @@ void CLevel::OnFrame()
     }
     // Inherited update
     inherited::OnFrame();
+    VoxelGame::OnFrame();
     // Draw client/server stats
     if (!GEnv.isDedicatedServer && psDeviceFlags.test(rsStatistic))
     {

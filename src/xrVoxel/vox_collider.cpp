@@ -141,6 +141,7 @@ struct vox_collider
     std::vector<u32> turn;               // raised when a column changes
     std::atomic<u64> bytes{0};
     std::atomic<u32> now{1};
+    std::atomic<u32> serial{1};
     struct Gone
     {
         Chunk* chunk;
@@ -149,9 +150,33 @@ struct vox_collider
     std::vector<Gone> gone;
     std::mutex lock; // of the field, the arenas, the turns and the gone
     std::mutex making[16];
+    std::atomic<u32> version{0}; // odd while a change is under way
 
     const vox_triangle* triangle(u32 id) const { return reinterpret_cast<const vox_triangle*>(triangles.data()) + id; }
     const float* vertex(u32 id) const { return reinterpret_cast<const float*>(vertices.data()) + size_t(id) * 3; }
+
+    // A query sees the field before a change or after it: two columns of different ages leave a gap between them. The one
+    // that a change crossed is asked again.
+    template <class F>
+    void whole(F&& query) const
+    {
+        for (;;)
+        {
+            u32 v;
+            while ((v = version.load(std::memory_order_acquire)) & 1)
+                _mm_pause();
+            query();
+            std::atomic_thread_fence(std::memory_order_acquire);
+            if (version.load(std::memory_order_relaxed) == v)
+                return;
+        }
+    }
+    struct Change
+    {
+        std::atomic<u32>& version;
+        explicit Change(std::atomic<u32>& v) : version(v) { version.fetch_add(1, std::memory_order_acq_rel); }
+        ~Change() { version.fetch_add(1, std::memory_order_release); }
+    };
 
     // ---- chunks ----
 
@@ -171,8 +196,10 @@ struct vox_collider
 
     void retire(Chunk* c)
     {
-        if (c)
-            gone.push_back({c, GetTickCount64()});
+        if (!c)
+            return;
+        gone.push_back({c, GetTickCount64()});
+        serial.fetch_add(1, std::memory_order_release);
     }
     void release(Chunk* c)
     {
@@ -313,39 +340,54 @@ struct vox_collider
 
     // ---- rays ----
 
+    // A ray seen along its own main axis, sheared to run straight. The three edge products of two triangles on one edge
+    // are each other's negative to the last bit, so no ray slips between them.
+    struct Sheared
+    {
+        int kx, ky, kz;
+        float sx, sy, sz, o[3];
+        Sheared(const float start[3], const float dir[3])
+        {
+            const float l[3] = {std::abs(dir[0]), std::abs(dir[1]), std::abs(dir[2])};
+            kz = l[0] > l[1] ? (l[0] > l[2] ? 0 : 2) : (l[1] > l[2] ? 1 : 2);
+            kx = (kz + 1) % 3;
+            ky = (kx + 1) % 3;
+            if (dir[kz] < 0.f)
+                std::swap(kx, ky); // the winding stays
+            sx = dir[kx] / dir[kz];
+            sy = dir[ky] / dir[kz];
+            sz = 1.f / dir[kz];
+            std::copy_n(start, 3, o);
+        }
+    };
+
     template <class F>
-    bool ray_triangle(u32 id, const float o[3], const float d[3], float& range, u32 mode, F&& hit)
+    bool ray_triangle(u32 id, const Sheared& s, float& range, u32 mode, F&& hit)
     {
         const vox_triangle& t = *triangle(id);
         const float *a = vertex(t.v[0]), *b = vertex(t.v[1]), *c = vertex(t.v[2]);
-        const float e1[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, e2[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
-        const float p[3] = {d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0]};
-        const float det = e1[0] * p[0] + e1[1] * p[1] + e1[2] * p[2];
-        if (mode & VOX_RAY_CULL ? det < 1e-9f : std::abs(det) < 1e-9f)
+        const float az = a[s.kz] - s.o[s.kz], bz = b[s.kz] - s.o[s.kz], cz = c[s.kz] - s.o[s.kz];
+        const float ax = a[s.kx] - s.o[s.kx] - s.sx * az, ay = a[s.ky] - s.o[s.ky] - s.sy * az;
+        const float bx = b[s.kx] - s.o[s.kx] - s.sx * bz, by = b[s.ky] - s.o[s.ky] - s.sy * bz;
+        const float cx = c[s.kx] - s.o[s.kx] - s.sx * cz, cy = c[s.ky] - s.o[s.ky] - s.sy * cz;
+        const float u = cx * by - cy * bx, v = ax * cy - ay * cx, w = bx * ay - by * ax;
+        if ((u < 0.f || v < 0.f || w < 0.f) && (mode & VOX_RAY_CULL || u > 0.f || v > 0.f || w > 0.f))
             return false;
-        const float inv = 1.f / det;
-        const float s[3] = {o[0] - a[0], o[1] - a[1], o[2] - a[2]};
-        const float u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) * inv;
-        // A hair over the edge: two triangles of one edge leave no gap between them.
-        constexpr float over = 1e-5f;
-        if (u < -over || u > 1.f + over)
+        const float det = u + v + w;
+        if (det == 0.f)
             return false;
-        const float q[3] = {s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0]};
-        const float v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) * inv;
-        if (v < -over || u + v > 1.f + over)
-            return false;
-        const float r = (e2[0] * q[0] + e2[1] * q[1] + e2[2] * q[2]) * inv;
+        const float inv = 1.f / det, r = (u * az + v * bz + w * cz) * s.sz * inv;
         if (!(r > 0.f && r < range))
             return false;
         if (mode & VOX_RAY_NEAREST)
             range = r;
-        hit(vox_hit{{a, b, c}, id, t.dummy, r, u, v});
+        hit(vox_hit{{a, b, c}, id, t.dummy, r, v * inv, w * inv});
         return (mode & VOX_RAY_FIRST) != 0;
     }
 
     // Answers true when the ray is done with: any hit was asked for, and there is one.
     template <class F>
-    bool ray_chunk(const Chunk& c, const float start[3], const float dir[3], float& range, u32 mode, F&& hit)
+    bool ray_chunk(const Chunk& c, const float start[3], const float dir[3], const Sheared& sheared, float& range, u32 mode, F&& hit)
     {
         // In the boxes' own units, the direction with them: a distance along the ray stays the caller's.
         const float scale = float(kUnit) / voxel;
@@ -394,7 +436,7 @@ struct vox_collider
             {
                 const u32 b = (at - kFirst[3]) * 4 + u32(std::countr_zero(open));
                 for (u32 t = c.start[b]; t < c.start[b + 1]; ++t)
-                    if (ray_triangle(c.first_triangle + t, start, dir, range, mode, hit))
+                    if (ray_triangle(c.first_triangle + t, sheared, range, mode, hit))
                         return true;
             }
         }
@@ -407,6 +449,7 @@ struct vox_collider
     {
         if (slots.empty() || !(range > 0.f))
             return;
+        const Sheared sheared(start, dir);
         const float s = float(kChunk) * voxel, unit = voxel / float(kUnit);
         const auto clip = [&](int axis, float lo, float hi, float& t0, float& t1) {
             if (std::abs(dir[axis]) < 1e-9f)
@@ -443,7 +486,7 @@ struct vox_collider
                     float c = a, d = std::min(b, range);
                     if (clip(0, origin[0] + float(x.at) * s - voxel, origin[0] + float(x.at + 1) * s + voxel, c, d) &&
                         clip_y(i32(r & 0xFFFF), i32(r >> 16), c, d))
-                        if (const Chunk* k = chunk(x.at, z.at); k && k->triangles && ray_chunk(*k, start, dir, range, mode, hit))
+                        if (const Chunk* k = chunk(x.at, z.at); k && k->triangles && ray_chunk(*k, start, dir, sheared, range, mode, hit))
                             return;
                     if (x.at == x.last)
                         break;
@@ -483,6 +526,8 @@ void vox_collider_set(vox_collider* c, const vox_field* field, const vox_box* bo
 {
     Ref<Field> next = Ref<Field>::share(field);
     std::lock_guard guard(c->lock);
+    const vox_collider::Change change(c->version);
+    c->serial.fetch_add(1, std::memory_order_release); // (who reads the new one asks after the change)
     const bool same_grid = c->field && next && !std::memcmp(&c->field->desc, &next->desc, sizeof(vox_desc));
     c->field = std::move(next);
     if (!same_grid)
@@ -560,6 +605,8 @@ void vox_collider_tick(vox_collider* c)
     }
 }
 
+uint32_t vox_collider_serial(const vox_collider* c) { return c->serial.load(std::memory_order_acquire); }
+
 vox_triangle* vox_collider_triangles(vox_collider* c) { return reinterpret_cast<vox_triangle*>(c->triangles.data()); }
 float* vox_collider_vertices(vox_collider* c) { return reinterpret_cast<float*>(c->vertices.data()); }
 int vox_collider_room(vox_collider* c, uint32_t triangles, uint32_t vertices)
@@ -570,32 +617,42 @@ int vox_collider_room(vox_collider* c, uint32_t triangles, uint32_t vertices)
 uint32_t vox_ray(vox_collider* c, const float start[3], const float dir[3], float range, uint32_t mode, vox_hit* hit)
 {
     u32 n = 0;
-    c->ray(start, dir, range, mode | (mode & VOX_RAY_FIRST ? 0 : VOX_RAY_NEAREST), [&](const vox_hit& h) {
-        *hit = h;
-        n = 1;
+    c->whole([&] {
+        n = 0;
+        c->ray(start, dir, range, mode | (mode & VOX_RAY_FIRST ? 0 : VOX_RAY_NEAREST), [&](const vox_hit& h) {
+            *hit = h;
+            n = 1;
+        });
     });
     return n;
 }
 
 namespace
 {
+// What a query found, passed on once it is whole.
 struct Batch
 {
-    vox_emit emit;
-    void* ctx;
     u32 count = 0;
     vox_hit hits[64];
+    std::vector<vox_hit> more;
+    void clear()
+    {
+        count = 0;
+        more.clear();
+    }
     void add(const vox_hit& h)
     {
-        hits[count++] = h;
-        if (count == std::size(hits))
-            flush();
+        if (count < std::size(hits))
+            hits[count++] = h;
+        else
+            more.push_back(h);
     }
-    void flush()
+    void pass_on(vox_emit emit, void* ctx) const
     {
         if (count)
             emit(ctx, hits, count);
-        count = 0;
+        if (!more.empty())
+            emit(ctx, more.data(), u32(more.size()));
     }
 };
 
@@ -638,20 +695,23 @@ bool triangle_box(const float* const t[3], const float m[3], const float half[3]
 
 void vox_ray_all(vox_collider* c, const float start[3], const float dir[3], float range, uint32_t mode, vox_emit emit, void* ctx)
 {
-    Batch batch{emit, ctx};
-    c->ray(start, dir, range, mode & ~VOX_RAY_NEAREST, [&](const vox_hit& h) { batch.add(h); });
-    batch.flush();
+    Batch batch;
+    c->whole([&] {
+        batch.clear();
+        c->ray(start, dir, range, mode & ~VOX_RAY_NEAREST, [&](const vox_hit& h) { batch.add(h); });
+    });
+    batch.pass_on(emit, ctx);
 }
 
-void vox_box_query(vox_collider* c, const float middle[3], const float half[3], vox_emit emit, void* ctx)
+static void box_query(vox_collider* c, const float middle[3], const float half[3], Batch& batch)
 {
+    batch.clear();
     if (c->slots.empty())
         return;
     const float v = c->voxel, s = float(kChunk) * v, unit = v / float(kUnit);
     const auto at = [&](int a, float p) { return i32(std::floor((p - c->origin[a]) / s)); };
     const i32 x0 = std::max(at(0, middle[0] - half[0] - v), 0), x1 = std::min(at(0, middle[0] + half[0] + v), c->cx - 1);
     const i32 z0 = std::max(at(2, middle[2] - half[2] - v), 0), z1 = std::min(at(2, middle[2] + half[2] + v), c->cz - 1);
-    Batch batch{emit, ctx};
     for (i32 z = z0; z <= z1; ++z)
         for (i32 x = x0; x <= x1; ++x)
         {
@@ -696,7 +756,13 @@ void vox_box_query(vox_collider* c, const float middle[3], const float half[3], 
                 }
             }
         }
-    batch.flush();
+}
+
+void vox_box_query(vox_collider* c, const float middle[3], const float half[3], vox_emit emit, void* ctx)
+{
+    Batch batch;
+    c->whole([&] { box_query(c, middle, half, batch); });
+    batch.pass_on(emit, ctx);
 }
 
 uint64_t vox_collider_bytes(const vox_collider* c) { return c->bytes; }

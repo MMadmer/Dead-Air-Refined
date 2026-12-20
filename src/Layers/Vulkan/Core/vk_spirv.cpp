@@ -166,15 +166,15 @@ bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vec
     };
     for (const gs::Resource& res : r.resources)
     {
-        // The RT lane's bindless arrays: the device's set, at the bindings they declare.
+        // The bindless arrays: the device's set, at the bindings they declare.
         if (res.set == kBindlessSet)
         {
-            if (stage != Stage::CS)
+            if (stage != Stage::CS && stage != Stage::PS)
             {
-                error = "bindless arrays outside compute shaders";
+                error = "bindless arrays outside compute and pixel shaders";
                 return false;
             }
-            patch(res.setWord, kComputeBindlessSet);
+            patch(res.setWord, stage == Stage::CS ? kComputeBindlessSet : kGraphicsBindlessSet);
             iface.bindless = true;
             continue;
         }

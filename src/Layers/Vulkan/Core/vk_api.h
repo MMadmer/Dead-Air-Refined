@@ -277,6 +277,7 @@ struct NativeCaps
     bool shadingRateLarge = false;    // 4x4 fragments (Direct3D 12's additional rates)
     bool meshShaders = false;         // VK_EXT_mesh_shader
     bool rayQuery = false;            // VK_KHR_ray_query + acceleration structures
+    bool bindless = false;            // the bindless arrays below, in compute and pixel shaders
     bool presentWait = false;         // VK_KHR_present_wait
     bool memoryBudget = false;        // VK_EXT_memory_budget
     bool fragmentShaderInterlock = false; // rasterizer ordered views
@@ -353,7 +354,8 @@ void* PersistentData(gvk::Buffer* buffer);
 // The lane's compute shaders bind like any other through the Direct3D 11 calls, plus what Direct3D 11 has no word for: the
 // bindless arrays in descriptor set kBindlessSet ([[vk::binding(0, 7)]] 2D textures, [[vk::binding(1, 7)]] raw
 // buffers, one index space for both), a push-constant block of at most kRtPushConstantBytes and the scene as an SRV
-// of an acceleration structure. Everything here needs GetNativeCaps()->rayQuery.
+// of an acceleration structure. Everything here needs GetNativeCaps()->rayQuery - but the bindless arrays, which pixel
+// shaders read too, and RequireRead: GetNativeCaps()->bindless.
 
 constexpr UINT kBindlessSet = 7;
 constexpr UINT kBindlessInvalid = ~0u;
@@ -388,8 +390,8 @@ struct UploadSpan
     UINT64 address = 0;
 };
 UploadSpan AllocateUpload(gvk::Context* context, UINT64 size, UINT64 alignment);
-// Textures (and GPU-written buffers) into the state compute shaders read them in, for reads the layer cannot see
-// (bindless slots).
+// Textures (and GPU-written buffers) into the state compute and pixel shaders read them in, for reads the layer cannot
+// see (bindless slots). Outside a pass.
 void RequireRead(gvk::Context* context, gvk::Resource* const* resources, UINT count);
 // Grows whenever texture contents may have changed outside render targets (copies, updates, mips) and when
 // textures are created or destroyed: bindless tables built from textures are refreshed when it moved.
@@ -398,11 +400,12 @@ UINT64 TextureWriteGeneration(gvk::Device* device);
 // Acceleration structures (VK_KHR_acceleration_structure), each in a buffer of its own.
 struct AccelTriangles
 {
-    UINT64 vertexAddress = 0; // float3 positions
+    UINT64 vertexAddress = 0; // float3 positions, or four snorm16 (xyz used)
     UINT vertexStride = 0, vertexCount = 0;
     UINT64 indexAddress = 0;  // 16-bit indices
     UINT indexCount = 0;
     bool opaque = true;       // false: any-hit candidates reach the shader's query loop, each once
+    bool snorm16 = false;
 };
 // Direct3D 12's build flag values, which Vulkan shares.
 enum AccelFlags : UINT

@@ -120,6 +120,7 @@ struct dxGeomUserData
     xr_vector<int> cashed_tries;
     Fvector last_aabb_size;
     Fvector last_aabb_pos;
+    u32 terrain_serial{}; // CDB::MODEL::terrain_serial of what is kept above
 
     //	struct ContactsParameters
     //	{

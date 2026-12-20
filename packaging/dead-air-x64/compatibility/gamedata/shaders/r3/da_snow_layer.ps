@@ -726,7 +726,13 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	}
 	// The slope that sheds snow is the ground's, not its normal map's: a pixel lying on the snow base
 	// takes the steeper of the two only where the geometry itself is steep.
+#ifdef GRIZZLY_VULKAN
+	// (A steep face at a cliff of the base is the cliff itself - a pit's wall in a voxel terrain: the snow surface crosses
+	// it in a line.)
+	const bool on_base = surf > 0.5 && abs(Pw.y - base.x) < 0.2 && (Nw.y > 0.35 || base.y > 0.02);
+#else
 	const bool on_base = surf > 0.5 && abs(Pw.y - base.x) < 0.2;
+#endif
 	const float ny = on_base ? max(Nw.y, rsqrt(1.0 + dot(gb, gb))) : Nw.y;
 
 	// ---- coverage --------------------------------------------------------------------------

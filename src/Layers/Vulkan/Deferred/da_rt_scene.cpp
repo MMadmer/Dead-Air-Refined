@@ -36,6 +36,7 @@
 #pragma warning(pop)
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/FMesh.hpp"
@@ -94,6 +95,7 @@ constexpr u32 kGeomAlpha = 0x1, kGeomEmissive = 0x2, kGeomAbsolute = 0x4;
 // kInstSeason: a vegetation stand-in's crown following its species' day (bits 8..15 its tables row + 1).
 constexpr u32 kInstTrunk = 0x1, kInstTree = 0x2, kInstSeason = 0x4;
 constexpr u32 kInstanceDynamic = 0x800000u;
+constexpr u32 kInstanceStill = 0x400000u; // its record is in the per-frame table, yet it never moves
 enum : u8
 {
     kMaskStatic = 0x01,
@@ -119,6 +121,7 @@ enum : u32
     kNormalColor,
     kNormalFloat3,
     kNormalOct16,
+    kNormalVoxel, // a vertex of the voxel terrain as a whole (rt_geometry.hlsli rt_vertex)
 };
 
 // The scene's own vertices (rigid model parts, skinned output): float3 position, octahedral snorm16
@@ -137,6 +140,8 @@ constexpr u64 kScratchBatch = 64ull << 20;
 // 170 MB a scene takes out of it.
 constexpr u64 kVramReserve = 256ull << 20;
 constexpr u32 kMaxDynamicInstances = 512;
+constexpr u32 kMaxTerrainInstances = 2048; // the voxel terrain's chunks
+constexpr u64 kDynamicScratch = 32ull << 20;
 constexpr u32 kSkinRebuildFrames = 30;
 constexpr u32 kDynamicEvictFrames = 300;
 // Structures and scratch regions start at 256 bytes (Direct3D 12's alignment; Vulkan asks 256 at most).
@@ -510,6 +515,34 @@ struct DaRtDynTexture
     u32 last_frame{};
 };
 
+// The voxel terrain in the scene: a structure a chunk, built in the frame the chunk is first drawn in and made compact
+// once its size has come back.
+struct DaRtTerrainChunk
+{
+    DaRtAccel* as{};
+    u64 size{};
+    u32 serial{}; // DaVoxelChunk::serial
+    u32 last_frame{};
+};
+struct DaRtTerrain
+{
+    struct Batch
+    {
+        DaRtSizeQuery* sizes{};
+        xr_vector<std::pair<u32, u32>> chunks; // the id and the serial
+    };
+    struct Slot
+    {
+        const void* of{};
+        u32 index{kNone};
+    };
+    std::unordered_map<u32, DaRtTerrainChunk> chunks;
+    xr_vector<Batch> batches; // built, their compacted sizes on the way
+    Slot vertices, indices, palette, ids;
+    u64 bytes{};
+    bool logged{};
+};
+
 struct DaRtScene
 {
     // A level is loaded: its visuals may be walked. Survives the release of everything below.
@@ -560,6 +593,7 @@ struct DaRtScene
     std::unordered_map<CTexture*, DaRtDynTexture> dyn_textures;
     u64 upload_serial{}; // DaRtModelBuffer::serial
     bool dyn_textures_added{}; // a texture joined this frame: its read state is required
+    DaRtTerrain terrain;
     DaRtBuffer* dyn_scratch{};
     u64 dyn_scratch_size{};
 
@@ -1011,7 +1045,7 @@ bool da_rt_scene_build()
         }
         tree_blas[i] = it->second;
     }
-    if (g_scene.blases.empty())
+    if (g_scene.blases.empty() && !da_voxel_active())
     {
         Msg("~ [rt] scene: the level has no geometry the rays can use");
         return false;
@@ -1140,6 +1174,12 @@ bool da_rt_scene_build()
     for (const u32 b : instance_blas)
         used[b] = 1;
 
+    // (A level whose ground is the voxel terrain alone: the tables keep one empty record.)
+    if (g_scene.records.empty())
+        g_scene.records.emplace_back();
+    if (g_scene.instance_records.empty())
+        g_scene.instance_records.emplace_back();
+
     // 4. Resources: the structures as built, one scratch, the compacted sizes' way back.
     const u32 count = u32(g_scene.blases.size());
     DaRtBuffer* scratch = nullptr;
@@ -1149,14 +1189,15 @@ bool da_rt_scene_build()
         da_rt_release(sizes);
     };
     scratch = da_rt_buffer_create(scratch_size, "rt build scratch");
-    sizes = da_rt_size_query(count);
+    sizes = da_rt_size_query(std::max(count, 1u));
     bool created = scratch && sizes;
     for (u32 i = 0; created && i < count; ++i)
     {
         if (used[i])
             created = (g_scene.blases[i].uncompacted = da_rt_accel_create(g_scene.blases[i].result_size, false, "rt blas")) != nullptr;
     }
-    created = created && da_rt_create_tlas(u32(g_scene.instances.size()) + kMaxDynamicInstances);
+    created = created &&
+        da_rt_create_tlas(u32(g_scene.instances.size()) + kMaxDynamicInstances + (da_voxel_active() ? kMaxTerrainInstances : 0u));
     if (!created)
     {
         cleanup();
@@ -1176,7 +1217,7 @@ bool da_rt_scene_build()
         g_scene.geometry_table = section.upload_buffer(g_scene.records.data(),
             g_scene.records.size() * sizeof(DaRtGeometryRecord), "rt geometry table");
         g_scene.instance_table = section.upload_buffer(g_scene.instance_records.data(),
-            std::max<size_t>(g_scene.instance_records.size(), 1) * sizeof(DaRtInstanceRecord), "rt instance table");
+            g_scene.instance_records.size() * sizeof(DaRtInstanceRecord), "rt instance table");
         da_rt_require_textures(section);
         da_rt_require_geometry(section);
 
@@ -1830,6 +1871,210 @@ struct DaRtCollectJob
 } g_rt_collect;
 
 // The moving objects of this frame into the structures, the tables and the top-level build.
+// ---- the voxel terrain ---------------------------------------------------------------------------------------------
+
+void da_rt_release_terrain()
+{
+    DaRtTerrain& T = g_scene.terrain;
+    for (auto& [id, chunk] : T.chunks)
+        da_rt_release(chunk.as);
+    for (DaRtTerrain::Batch& b : T.batches)
+        da_rt_release(b.sizes);
+    for (DaRtTerrain::Slot* s : {&T.vertices, &T.indices, &T.palette, &T.ids})
+        da_rt_free_bindless(s->index);
+    T = {};
+}
+
+// The structures of the chunks met for the first time, all in this frame: a chunk without one would be a hole in the
+// shadow. Those of a frame share the scratch, part after part.
+void da_rt_build_terrain(DaRtSection& section, const DaVoxelRays& rays, const xr_vector<const DaVoxelChunk*>& fresh)
+{
+    DaRtTerrain& T = g_scene.terrain;
+    constexpr u32 flags = DaRtBuildFastTrace | DaRtBuildCompaction;
+    const DaRtAddress vb = da_rt_engine_address(rays.vertices), ib = da_rt_engine_address(rays.indices);
+    if (!vb || !ib || !da_rt_dyn_scratch(kDynamicScratch))
+        return;
+    DaRtTerrain::Batch batch;
+    batch.sizes = da_rt_size_query(u32(fresh.size()));
+    batch.chunks.reserve(fresh.size());
+    xr_vector<DaRtTriangles> geometry(fresh.size());
+    xr_vector<DaRtBuild> builds;
+    builds.reserve(fresh.size());
+    u64 scratch_used = 0;
+    const auto submit = [&] {
+        section.build(builds.data(), u32(builds.size()));
+        section.scratch_barrier(g_scene.dyn_scratch);
+        builds.clear();
+        scratch_used = 0;
+    };
+    // The meshes were copied this frame.
+    section.accel_barrier();
+    for (const DaVoxelChunk* c : fresh)
+    {
+        DaRtTerrainChunk& chunk = T.chunks[c->id];
+        chunk.serial = c->serial;
+        DaRtTriangles& g = geometry[batch.chunks.size()];
+        g = da_rt_triangles(vb + u64(c->first_vertex) * sizeof(vox_vertex), sizeof(vox_vertex), c->vertices,
+            ib + u64(c->first_index) * sizeof(u16), c->indices, false);
+        g.snorm16 = true;
+        DaRtSizes sizes;
+        if (!da_rt_sizes(&g, 1, flags, sizes))
+            continue;
+        const u64 scratch = da_align(sizes.build, kAsAlign);
+        if (scratch > g_scene.dyn_scratch_size)
+            continue;
+        chunk.size = da_align(sizes.result, kAsAlign);
+        if (!(chunk.as = da_rt_accel_create(chunk.size, false, "rt terrain blas")))
+            continue;
+        T.bytes += chunk.size;
+        if (scratch_used + scratch > g_scene.dyn_scratch_size)
+            submit();
+        DaRtBuild& build = builds.emplace_back();
+        build.dst = chunk.as;
+        build.geometry = &g;
+        build.count = 1;
+        build.flags = flags;
+        build.scratch = da_rt_address(g_scene.dyn_scratch) + scratch_used;
+        build.sizes = batch.sizes;
+        build.size_index = u32(batch.chunks.size());
+        scratch_used += scratch;
+        batch.chunks.push_back({c->id, c->serial});
+    }
+    if (!builds.empty())
+        submit();
+    if (batch.sizes && !batch.chunks.empty())
+    {
+        section.copy_sizes(batch.sizes, u32(batch.chunks.size()));
+        T.batches.push_back(std::move(batch));
+    }
+    else
+        da_rt_release(batch.sizes);
+}
+
+// The oldest batch into structures of their exact size, some two fifths of what they were built in.
+void da_rt_compact_terrain(DaRtSection& section)
+{
+    DaRtTerrain& T = g_scene.terrain;
+    if (T.batches.empty())
+        return;
+    DaRtTerrain::Batch& batch = T.batches.front();
+    xr_vector<u64> sizes(batch.chunks.size(), 0);
+    if (!da_rt_read_sizes(batch.sizes, sizes.data(), u32(sizes.size())) || std::find(sizes.begin(), sizes.end(), 0ull) != sizes.end())
+        return; // the device is not done with it
+    for (u32 i = 0; i < batch.chunks.size(); ++i)
+    {
+        const auto it = T.chunks.find(batch.chunks[i].first);
+        if (it == T.chunks.end() || it->second.serial != batch.chunks[i].second || !it->second.as)
+            continue;
+        DaRtTerrainChunk& chunk = it->second;
+        const u64 size = da_align(sizes[i], kAsAlign);
+        DaRtAccel* target = size < chunk.size ? da_rt_accel_create(size, false, "rt terrain blas") : nullptr;
+        if (!target)
+            continue;
+        section.compact(target, chunk.as);
+        da_rt_release(chunk.as);
+        chunk.as = target;
+        T.bytes -= chunk.size - size;
+        chunk.size = size;
+    }
+    section.accel_barrier();
+    da_rt_release(batch.sizes);
+    T.batches.erase(T.batches.begin());
+    if (T.batches.empty() && !std::exchange(T.logged, true))
+        Msg("* [rt] terrain: %u chunks, %.1f MB", u32(T.chunks.size()), T.bytes / 1048576.0);
+}
+
+// The chunks the picture is made of this frame, before the moving objects. How many joined the frame's instances.
+u32 da_rt_update_terrain(DaRtSection& section, DaRtFrameDynamic& frame)
+{
+    DaRtTerrain& T = g_scene.terrain;
+    static xr_vector<DaVoxelChunk> chunks;
+    DaVoxelRays rays;
+    if (!da_voxel_rays(rays, chunks))
+    {
+        if (!T.chunks.empty())
+            da_rt_release_terrain();
+        return 0;
+    }
+    CGpuTimerScope gpu(CGpuTimers::RtSceneBlas);
+
+    // A buffer that grew is another one: a slot of its own, the old one goes when the frames that read it are done.
+    const auto slot = [](DaRtTerrain::Slot& s, const void* of) {
+        if (s.of == of)
+            return false;
+        da_rt_free_bindless(s.index);
+        const u32 index = da_rt_bindless_alloc(1);
+        s = {index == da_rt_bindless_invalid ? nullptr : of, index == da_rt_bindless_invalid ? kNone : index};
+        return s.index != kNone;
+    };
+    if (slot(T.vertices, rays.vertices))
+        da_rt_bindless_buffer(T.vertices.index, rays.vertices);
+    if (slot(T.indices, rays.indices))
+        da_rt_bindless_buffer(T.indices.index, rays.indices);
+    if (slot(T.palette, rays.palette))
+        da_rt_bindless_buffer(T.palette.index, rays.palette);
+    if (slot(T.ids, rays.ids))
+        da_rt_bindless_texture(T.ids.index, rays.ids);
+    if (T.vertices.index == kNone || T.indices.index == kNone || T.palette.index == kNone || T.ids.index == kNone)
+        return 0;
+    gvk::Resource* ids = nullptr;
+    rays.ids->GetResource(&ids);
+    gvk::Resource* const read[] = {rays.vertices, rays.indices, rays.palette, ids};
+    section.require_read(read, std::size(read));
+    _RELEASE(ids); // (the view keeps it)
+
+    static xr_vector<const DaVoxelChunk*> fresh;
+    fresh.clear();
+    for (const DaVoxelChunk& c : chunks)
+    {
+        DaRtTerrainChunk& chunk = T.chunks[c.id];
+        chunk.last_frame = Device.dwFrame;
+        if (chunk.serial == c.serial)
+            continue;
+        if (chunk.as)
+        {
+            T.bytes -= chunk.size;
+            da_rt_release(chunk.as);
+        }
+        fresh.push_back(&c);
+    }
+    for (auto it = T.chunks.begin(); it != T.chunks.end();)
+    {
+        if (it->second.last_frame == Device.dwFrame)
+        {
+            ++it;
+            continue;
+        }
+        if (it->second.as)
+        {
+            T.bytes -= it->second.size;
+            da_rt_release(it->second.as);
+        }
+        it = T.chunks.erase(it);
+    }
+    if (!fresh.empty())
+        da_rt_build_terrain(section, rays, fresh);
+    da_rt_compact_terrain(section);
+
+    for (const DaVoxelChunk& c : chunks)
+    {
+        const DaRtTerrainChunk& chunk = T.chunks[c.id];
+        if (!chunk.as || frame.instances.size() >= kMaxTerrainInstances)
+            continue;
+        const u32 id = kInstanceDynamic | kInstanceStill | u32(frame.records.size());
+        frame.records.push_back({T.vertices.index, c.first_vertex * u32(sizeof(vox_vertex)), T.indices.index,
+            c.first_index * u32(sizeof(u16)), u32(sizeof(vox_vertex)) | (kNormalVoxel << 28), T.palette.index, T.ids.index, kGeomAbsolute});
+        // The positions are the structure's as snorm16.
+        Fmatrix world;
+        const float scale = 32767.f * c.unit;
+        world.scale(scale, scale, scale);
+        world.translate_over(c.base);
+        da_rt_instance(frame.instances.emplace_back(), world, id, kMaskStatic, da_rt_instance_cull_disable, da_rt_address(chunk.as));
+        frame.instance_records.push_back({c.base.y, 1.f, 0.f, 0u});
+    }
+    return u32(frame.instances.size());
+}
+
 void da_rt_update_dynamic(DaRtSection& section)
 {
     const DaRtTier& tier = da_rt_tier();
@@ -1856,12 +2101,13 @@ void da_rt_update_dynamic(DaRtSection& section)
     u64 scratch_used = 0;
     u32 builds = 0;
     // Every new structure this frame shares one scratch: sized for the frame's worst case.
-    da_rt_dyn_scratch(32ull << 20);
+    da_rt_dyn_scratch(kDynamicScratch);
+    const u32 terrain = da_rt_update_terrain(section, frame);
 
     const auto add_instance = [&](const Fmatrix& world, const DaRtGeometryRecord& record, u8 mask, float hemi, DaRtAddress as,
                                   u32 root) {
         // A record without its buffers' slots (the bindless range was full) is left out, not traced.
-        if (frame.instances.size() >= kMaxDynamicInstances || record.vb == kNone || record.ib == kNone || !as)
+        if (frame.instances.size() >= terrain + kMaxDynamicInstances || record.vb == kNone || record.ib == kNone || !as)
             return;
         if (root < roots)
             ++added[root];
@@ -2302,6 +2548,7 @@ void da_rt_scene_release()
         da_rt_release(blas.as);
         da_rt_release(blas.uncompacted);
     }
+    da_rt_release_terrain();
     for (auto& [key, entry] : g_scene.dyn_blas)
         da_rt_release(entry.as);
     for (auto& [child, entry] : g_scene.skinned)
@@ -2481,8 +2728,8 @@ void da_rt_frame_scene(CBackend& cmd_list)
         return;
     }
 
-    // Moving objects: every effect traces them now, the sun's shadow rays included.
-    const bool track = da_rt_moving_wanted();
+    // Moving objects: every effect traces them now, the sun's shadow rays included. The voxel terrain's chunks come with them.
+    const bool track = da_rt_moving_wanted() || da_voxel_active();
     CGpuTimerScope gpu(CGpuTimers::RtScene);
     DaRtSection section;
     if (!section)

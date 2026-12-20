@@ -10,6 +10,7 @@
 
 #include "xrEngine/profiler.h"
 #include "quadtree.h"
+#include "xrCommon/xr_unordered_map.h"
 
 class CCoverPoint;
 
@@ -44,7 +45,11 @@ public:
 
 protected:
     CPointQuadTree* m_covers;
-    xr_vector<bool> m_temp;
+    xr_vector<u8> m_temp; // a byte each: several threads write it
+    // A point taken off the map stays in memory until the level ends: somebody may hold it as the cover they chose.
+    PointVector m_retired;
+    mutable xr_unordered_map<u32, CCoverPoint*> m_by_vertex; // made by the first update
+    bool edge_point(u32 index) const;
     mutable PointVector m_nearest;
 
 private:
@@ -71,6 +76,8 @@ public:
     CCoverManager();
     virtual ~CCoverManager();
     void compute_static_cover();
+    // The links or the covers of these nodes changed (a voxel terrain's): their points are made anew.
+    void update(const xr_vector<u32>& vertices);
     IC CPointQuadTree& covers() const;
     IC CPointQuadTree* get_covers();
     IC Storage* smart_covers_storage() const;

@@ -12,6 +12,7 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_profile.h"
+#include "voxel_terrain_game.h"
 
 #include <bit>
 #include <cmath>
@@ -636,6 +637,15 @@ bool continue_capture(CaptureState& state, float budgetMilliseconds)
             add_mutation(state.mutations, SaveExtensionChunkIds::AiTraits, std::move(state.aiTraits.payload),
                 state.aiTraits.present);
             state.phase = 12;
+            continue;
+        }
+
+        if (state.phase == 12)
+        {
+            // The terrain's edits are written out by a worker: the capture comes back for them.
+            if (!VoxelGame::CaptureSaved(state.mutations, state.terrainSerial, unlimitedBudget))
+                return false;
+            state.phase = 13;
             state.completed = true;
         }
     }
@@ -746,6 +756,8 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
         if (!DaAi::Traits::stage(chunk->payload))
             report_invalid_chunk("AIT1");
     }
+
+    VoxelGame::StageSaved(chunks);
 }
 
 void clear_state()
@@ -760,6 +772,7 @@ void clear_state()
     DaAi::Know::clear_staged();
     // [ai:know] end clear_state
     DaAi::Traits::clear();
+    VoxelGame::ClearSaved();
 }
 
 void forget_object(const CSE_Abstract& serverObject)

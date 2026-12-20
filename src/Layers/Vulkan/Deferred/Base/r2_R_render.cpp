@@ -11,6 +11,7 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
@@ -341,6 +342,8 @@ void CRender::Render()
     // phase_scene_end).
     parallel_details details_job;
     const auto render_details = [&] {
+        // The voxel terrain: after the buildings that hide it, before all that stands on it.
+        da_voxel_render_gbuffer(dsgraph.cmd_list);
         // The trees and the bushes and their far billboards first (each under its own GPU timer), the grass after
         // them: their trunks and crowns hide the grass behind them from its pixel shaders, as the stock trees drawn with
         // the level did (drawn after the grass, the plants cost it a millisecond).

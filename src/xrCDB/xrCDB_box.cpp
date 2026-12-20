@@ -314,10 +314,36 @@ void COLLIDER::box_query(u32 box_mode, const MODEL* m_def, const Fvector& b_cent
     ZoneScoped;
     m_def->syncronize();
 
+    r_clear();
+    if (m_def->terrain)
+    {
+        // (The tree after it: "only first" is any one of both.)
+        vox_box_query(
+            m_def->terrain, &b_center.x, &b_dim.x,
+            [](void* ctx, const vox_hit* hits, uint32_t count) {
+                COLLIDER& dest = *static_cast<COLLIDER*>(ctx);
+                for (u32 i = 0; i < count; ++i)
+                {
+                    RESULT& r = dest.r_add();
+                    for (int k = 0; k < 3; ++k)
+                        r.verts[k].set(hits[i].v[k][0], hits[i].v[k][1], hits[i].v[k][2]);
+                    r.dummy = hits[i].dummy;
+                    r.id = int(hits[i].id);
+                }
+            },
+            this);
+        if (box_mode & OPT_ONLYFIRST && r_count())
+        {
+            rd.resize(1);
+            return;
+        }
+    }
+    if (!m_def->tree)
+        return;
+
     // Get nodes
     const AABBNoLeafTree* T = (const AABBNoLeafTree*)m_def->tree->GetTree();
     const AABBNoLeafNode* N = T->GetNodes();
-    r_clear();
 
     // One switch instead of a two-level if tree: same instantiations, mode bits read once.
     const u32 sel = ((box_mode & OPT_FULL_TEST) ? 1u : 0u) | ((box_mode & OPT_ONLYFIRST) ? 2u : 0u);

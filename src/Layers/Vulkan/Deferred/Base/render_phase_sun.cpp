@@ -4,6 +4,7 @@
 #include "r2_R_sun_support.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Deferred/da_grass_mesh.h"
@@ -456,7 +457,8 @@ void render_sun::render()
             const bool grassBlades = da_grass_casts(cascade_ind);
             const bool shrubs = da_veg_casts(cascade_ind);
             const bool snow = da_snow_casts(cascade_ind);
-            if (bNormal || bSpecial || renderDetails || grassBlades || shrubs || snow)
+            const bool terrain = da_voxel_casts(cascade_ind);
+            if (bNormal || bSpecial || renderDetails || grassBlades || shrubs || snow || terrain)
             {
                 // The cascade's clusters culled on its context before its map is set (da_clusters.h).
                 da_clusters_cull(dsgraph, da_clusters_shadow_view(Fidentity, sun->X.D[cascade_ind].combine,
@@ -464,12 +466,16 @@ void render_sun::render()
                 // The plants outside the cascade's box leave its draws (da_veg.h).
                 if (shrubs)
                     da_veg_cut_cascade(dsgraph.cmd_list, cascade_ind, sun->X.D[cascade_ind].combine);
+                if (terrain)
+                    da_voxel_cut_cascade(dsgraph.cmd_list, cascade_ind, sun->X.D[cascade_ind].combine);
                 RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
                 dsgraph.cmd_list.StateManager.OverrideDepthBias(true, ps_r__smap_depth_bias, ps_r__smap_slope_bias);
                 dsgraph.cmd_list.set_xform_world(Fidentity);
                 dsgraph.cmd_list.set_xform_view(Fidentity);
                 dsgraph.cmd_list.set_xform_project(sun->X.D[cascade_ind].combine);
                 dsgraph.render_graph(0);
+                if (terrain)
+                    da_voxel_render_cascade(dsgraph.cmd_list, cascade_ind);
                 if (renderDetails)
                 {
                     da_grass_ab_cascade_begin(cascade_ind, dsgraph.cmd_list);

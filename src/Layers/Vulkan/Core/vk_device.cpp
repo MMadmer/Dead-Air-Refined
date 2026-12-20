@@ -758,7 +758,6 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
                 shader->Release();
                 return E_INVALIDARG;
             }
-            // The RT lane's shaders need the bindless set (a device with ray queries).
             if (shader->iface.bindless && !device->bindless.layout)
             {
                 static constexpr char kFormat[] = "! a shader reads the bindless set the device lacks: refused";
@@ -775,7 +774,7 @@ HRESULT CreateShader(Device* device, Stage stage, const void* bytecode, SIZE_T s
                 return E_INVALIDARG;
             }
             shader->hash = Hash64(shader->spirv.data(), shader->spirv.size() * 4, 0x5badu + u64(stage));
-            shader->setLayout = device->layouts.Set(stage, shader->iface.bindings);
+            shader->setLayout = device->layouts.Set(stage, shader->iface.bindings, stage == Stage::PS && shader->iface.bindless);
             VkShaderModuleCreateInfo info{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
             info.codeSize = shader->spirv.size() * 4;
             info.pCode = shader->spirv.data();
@@ -1887,7 +1886,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
     }
     else
         fMesh = VkPhysicalDeviceMeshShaderFeaturesEXT{fMesh.sType, fMesh.pNext};
-    // The RT lane binds by device address and through the bindless set (descriptor indexing with updates after bind).
+    // The bindless set (descriptor indexing with updates after bind); the RT lane binds through it and by device address.
     const bool bindlessIndexing = s12.runtimeDescriptorArray && s12.descriptorBindingPartiallyBound &&
         s12.descriptorBindingSampledImageUpdateAfterBind && s12.descriptorBindingStorageBufferUpdateAfterBind &&
         s12.descriptorBindingUpdateUnusedWhilePending && s12.shaderSampledImageArrayNonUniformIndexing &&
@@ -1895,7 +1894,7 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         p12.maxPerStageDescriptorUpdateAfterBindStorageBuffers >= 4096;
     const bool rayQuery = hasAccel && fAccel.accelerationStructure && fRayQuery.rayQuery && s12.bufferDeviceAddress &&
         en.shaderInt64 && bindlessIndexing && pAccel.minAccelerationStructureScratchOffsetAlignment <= 256;
-    if (rayQuery)
+    if (bindlessIndexing)
     {
         f12.descriptorBindingStorageBufferUpdateAfterBind = VK_TRUE;
         f12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
@@ -1905,6 +1904,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         f12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
         f12.shaderStorageBufferArrayNonUniformIndexing = VK_TRUE;
         f12.descriptorIndexing = s12.descriptorIndexing;
+    }
+    if (rayQuery)
+    {
         fAccel.accelerationStructureCaptureReplay = VK_FALSE;
         fAccel.accelerationStructureIndirectBuild = VK_FALSE;
         fAccel.accelerationStructureHostCommands = VK_FALSE;
@@ -2246,18 +2248,19 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         return E_OUTOFMEMORY;
     if (!layouts.Init(this))
         return E_FAIL;
-    // The RT lane's bindless set (a device without it traces nothing).
-    if (caps.rayQuery)
+    // The bindless set (a device without it traces nothing and draws no voxel terrain).
+    if (bindlessIndexing)
     {
         bindless.capacity = (std::min)({65536u, p12.maxPerStageDescriptorUpdateAfterBindSampledImages,
             p12.maxPerStageDescriptorUpdateAfterBindStorageBuffers, p12.maxDescriptorSetUpdateAfterBindSampledImages,
             p12.maxDescriptorSetUpdateAfterBindStorageBuffers});
         if (!InitBindless())
         {
-            Log("! the bindless set could not be created: no ray tracing");
+            Log("! the bindless set could not be created: no ray tracing, no voxel terrain");
             caps.rayQuery = false;
             shaderFeatures.rayQuery = false;
         }
+        caps.bindless = bindless.set != VK_NULL_HANDLE;
     }
     {
         const VkDescriptorPoolSize size{VK_DESCRIPTOR_TYPE_SAMPLER, 1};

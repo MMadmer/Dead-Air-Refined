@@ -51,6 +51,11 @@ float3 dbg_primary_albedo( uint2 pixel )
 	[branch] if ( q.CommittedStatus() != COMMITTED_TRIANGLE_HIT )
 		return float3( 0.0f, 0.0f, 0.25f );
 	const RtGeometry g = rt_geometry_of( q.CommittedInstanceID(), q.CommittedGeometryIndex() );
+#ifdef GRIZZLY_VULKAN
+	[branch] if ( rt_is_voxel( g ) )
+		return rt_voxel_albedo( g, rt_fetch( g, q.CommittedPrimitiveIndex() ), q.CommittedTriangleBarycentrics(),
+			q.CommittedObjectToWorld3x4(), cone * q.CommittedRayT() );
+#endif
 	const uint tex = rt_texture_index( g, view );
 	[branch] if ( tex == 0xFFFFFFFFu )
 		return float3( 1.0f, 0.0f, 1.0f );

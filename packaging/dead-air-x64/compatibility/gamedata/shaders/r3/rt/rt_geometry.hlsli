@@ -33,6 +33,8 @@ struct RtInstance
 
 #define RT_INSTANCE_DYNAMIC		0x800000u	// InstanceID bit: the geometry record is in the per-frame table
 
+#define RT_INSTANCE_STILL		0x400000u	// with it: what the record is of never moves (the voxel terrain)
+
 #define RT_GEOM_ALPHA			0x1u		// alpha-tested against the albedo's alpha
 #define RT_GEOM_EMISSIVE		0x2u		// self-lit (lamps, screens)
 #define RT_GEOM_ABSOLUTE		0x4u		// albedo is an absolute bindless index
@@ -51,6 +53,7 @@ struct RtInstance
 #define RT_N_COLOR				1u			// D3DCOLOR, bgra, bx2; alpha = hemisphere
 #define RT_N_FLOAT3				2u
 #define RT_N_OCT16				3u			// two snorm16 octahedral (the scene's own vertices)
+#define RT_N_VOXEL				4u			// a vertex of the voxel terrain as a whole (da_voxel_vs.h)
 
 #ifdef GRIZZLY_SPIRV
 // Vulkan: the tables by device address (rt_addresses: geometry, instances, their per-frame tables).
@@ -84,7 +87,7 @@ RtInstance rt_instance_load( uint64_t address )
 RtGeometry rt_geometry_of( uint instance_id, uint geometry_index )
 {
 	[branch] if ( instance_id & RT_INSTANCE_DYNAMIC )
-		return rt_geometry_load( rt_addresses.table[ 2 ] + uint64_t( ( instance_id & ~RT_INSTANCE_DYNAMIC ) + geometry_index ) * 32u );
+		return rt_geometry_load( rt_addresses.table[ 2 ] + uint64_t( ( instance_id & ~( RT_INSTANCE_DYNAMIC | RT_INSTANCE_STILL ) ) + geometry_index ) * 32u );
 	return rt_geometry_load( rt_addresses.table[ 0 ] + uint64_t( instance_id + geometry_index ) * 32u );
 }
 
@@ -150,6 +153,21 @@ struct RtVertex
 	float	hemi;
 };
 
+#ifdef GRIZZLY_VULKAN
+bool rt_is_voxel( RtGeometry g )
+{
+	return ( g.layout >> 28 ) == RT_N_VOXEL;
+}
+
+float3 rt_voxel_oct( float2 e )
+{
+	float3 n = float3( e.x, 1.0f - abs( e.x ) - abs( e.y ), e.y );
+	[flatten] if ( n.y < 0.0f )
+		n.xz = ( 1.0f - abs( n.zx ) ) * float2( n.x >= 0.0f ? 1.0f : -1.0f, n.z >= 0.0f ? 1.0f : -1.0f );
+	return normalize( n );
+}
+#endif
+
 RtVertex rt_vertex( RtGeometry g, uint index )
 {
 	ByteAddressBuffer vb = rt_buffers[ NonUniformResourceIndex( g.vb ) ];
@@ -161,6 +179,20 @@ RtVertex rt_vertex( RtGeometry g, uint index )
 	const uint n_kind = ( g.layout >> 28 ) & 0xFu;
 
 	RtVertex o;
+#ifdef GRIZZLY_VULKAN
+	[branch] if ( n_kind == RT_N_VOXEL )
+	{
+		// Positions as the structure takes them, snorm16; the open share of the sky; the normal's two bytes; the
+		// material: its own, 255 where the surface's map says it.
+		const uint4 w = vb.Load4( base );
+		const uint2 w2 = vb.Load2( base + 16u );
+		o.position = float3( int3( int( w.x ) << 16, int( w.x ), int( w.y ) << 16 ) >> 16 ) * ( 1.0f / 32767.0f );
+		o.normal = rt_voxel_oct( float2( int2( int( w2.x ) << 24, int( w2.x ) << 16 ) >> 24 ) * ( 1.0f / 127.0f ) );
+		o.hemi = float( ( w.y >> 16 ) & 0xFFu ) * ( 1.0f / 255.0f );
+		o.tc = float2( float( ( w2.y >> ( ( w.w >> 16 ) * 8u ) ) & 0xFFu ), 0.0f );
+		return o;
+	}
+#endif
 	o.position = asfloat( vb.Load3( base ) );
 	o.normal = float3( 0.0f, 1.0f, 0.0f );
 	o.hemi = 1.0f;
@@ -232,6 +264,44 @@ float rt_cone_lod( RtTriangle t, float3x4 o2w, float cone_w, uint2 tex_size )
 	const float texels_per_metre = sqrt( uv_area / max( world_area, 1e-8f ) );
 	return max( log2( max( cone_w * texels_per_metre, 1e-6f ) ), 0.0f );
 }
+
+#ifdef GRIZZLY_VULKAN
+// ---- the voxel terrain ------------------------------------------------------------------------
+// What a hit of it is made of (r3\da_voxel.ps in short): the corner's own material below the topmost surface, else the
+// map's at the hit; the slope's one on a steep face; mapped from the side the face looks to most. The palette has 32
+// bytes a material (the textures' bindless slots, the slope's material; 1 / the metres of a repeat), then the maps'
+// place: the corner's x and z, columns a metre.
+#define RT_VOXEL_MATERIALS		32u
+
+float3 rt_voxel_albedo( RtGeometry g, RtTriangle t, float2 bary, float3x4 o2w, float cone_w )
+{
+	ByteAddressBuffer palette = rt_buffers[ NonUniformResourceIndex( g.layout2 ) ];
+	const float3 w = rt_bary3( bary );
+	const float3 p = mul( o2w, float4( t.v0.position * w.x + t.v1.position * w.y + t.v2.position * w.z, 1.0f ) );
+	const float3 n = abs( normalize( t.v0.normal * w.x + t.v1.normal * w.y + t.v2.normal * w.z ) );
+	uint id = uint( w.x >= max( w.y, w.z ) ? t.v0.tc.x : w.y >= w.z ? t.v1.tc.x : t.v2.tc.x );
+	[branch] if ( id == 255u )
+	{
+		const float3 place = asfloat( palette.Load3( RT_VOXEL_MATERIALS * 32u ) );
+		uint mw, mh, mips;
+		rt_textures[ NonUniformResourceIndex( g.albedo ) ].GetDimensions( 0, mw, mh, mips );
+		const int2 at = clamp( int2( floor( ( p.xz - place.xy ) * place.z + 0.5f ) ), 0, int2( mw, mh ) - 1 );
+		id = uint( rt_textures[ NonUniformResourceIndex( g.albedo ) ].Load( int3( at, 0 ) ).r * 255.0f + 0.5f );
+	}
+	id = min( id, RT_VOXEL_MATERIALS - 1u );
+	[branch] if ( n.y < 0.55f )
+		id = palette.Load( id * 32u + 12u );
+	const uint tex = palette.Load( id * 32u );
+	[branch] if ( tex == 0xFFFFFFFFu )
+		return 0.5f;
+	const float tile = asfloat( palette.Load( id * 32u + 16u ) );
+	const float2 uv = tile * ( n.y >= 0.6f || n.y >= max( n.x, n.z ) ? p.xz : n.x > n.z ? float2( p.z, -p.y ) : float2( p.x, -p.y ) );
+	uint tw, th, levels;
+	rt_textures[ NonUniformResourceIndex( tex ) ].GetDimensions( 0, tw, th, levels );
+	const float lod = clamp( log2( max( cone_w * tile * float( max( tw, th ) ), 1e-6f ) ), 0.0f, float( levels ) - 1.0f );
+	return rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, uv, lod ).rgb;
+}
+#endif
 
 // ---- the vegetation's season ----------------------------------------------------------------
 // A stand-in crown (a replaced bush or tree in the scene for its procedural plant) follows its species' day: its

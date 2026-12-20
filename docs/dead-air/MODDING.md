@@ -55,6 +55,7 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
     overlay.aimap    ;   AI nodes appended to level.ai
     visuals/*.ogf    ;   world-space geometry
     overlay_visuals.ltx ; registry for the .ogf above
+    level.voxels     ;   a level of the module's own: its voxel terrain (below)
     pieces/<name>/   ;   a level piece: compiled, lightmapped picture,
                      ;   streamed by distance (below)
 ```
@@ -1253,6 +1254,26 @@ layout = pda\app.pdaasset     ; a .pdaasset inside the module
 
 `map_spots` of a layout restyle the game's own map spots while that layout is on: the game makes
 them a patch of `ui\map_spots.xml` (`xms_pda.script`) and draws the spots again.
+
+### A voxel terrain
+
+A level of a module's own may have a voxel terrain for its ground, `levels\<level>\level.voxels`: hills, caves and overhangs the
+running game can dig and build on. The file is made by the level's tool with the game's own `xrVoxel.dll`; its format, the
+picture, the collision, the AI map and the saves are in [VOXEL_TERRAIN.md](VOXEL_TERRAIN.md). The Vulkan renderer draws it. The
+game reads the file only from whoever brings the level itself: a level of the game, or of another module, takes none.
+
+Scripts change the ground with `xms.terrain` (feature-test with `xms.terrain_api`):
+
+```lua
+if xms.terrain_api and xms.terrain.exists() then
+    local at = db.actor:position()
+    local dug = xms.terrain.dig(at, 1.5)            -- a pit: { removed, added, of = { material = m3 } }
+    xms.terrain.fill(at, 1.2, "rock")               -- a mound of a material of the terrain
+    local ground = xms.terrain.height(at.x, at.z)   -- as it is now
+end
+```
+
+The ground changes at once, the grass, the snow, the AI map and what lay on it follow, and the save keeps it.
 
 ### Console commands
 

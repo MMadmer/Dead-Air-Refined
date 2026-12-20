@@ -6,6 +6,7 @@
 #include "xrScriptEngine/script_process.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Level.h"
+#include "voxel_terrain_game.h"
 #include "game_cl_base.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrPhysics/PhysicsCommon.h"
@@ -431,7 +432,7 @@ void bake_water_field(CObjectSpace& space)
     if (!model || !tris || !verts)
         return;
     const u32 count = model->get_tris_count();
-    if (!count)
+    if (!count) // no water without static geometry, on a voxel terrain either
         return;
 
     Fbox bounds = space.GetBoundingVolume();
@@ -556,8 +557,9 @@ void bake_water_field(CObjectSpace& space)
             const size_t at = size_t(z) * dim + size_t(x);
             const float wx = bounds.vMin.x + (float(x) + .5f) * texel;
 
+            // (A voxel terrain says its own height, finer than the grid's.)
             float base;
-            const bool grounded = details.base_at(wx, wz, base);
+            const bool grounded = g_pGameLevel->Terrain.Height(wx, wz, base) || details.base_at(wx, wz, base);
             if (grounded)
                 terrain[at] = base;
 
@@ -941,6 +943,7 @@ bool CLevel::Load_GameSpecific_Before()
         FS.r_close(stream);
     }
 
+    VoxelGame::OnLevelLoaded();
     return (TRUE);
 }
 

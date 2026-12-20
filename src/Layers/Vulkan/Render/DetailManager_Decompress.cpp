@@ -4,6 +4,7 @@
 #include "xrCDB/Intersect.hpp"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "da_grass_data.h"
+#include "xrEngine/VoxelTerrain.h"
 
 #ifdef DEBUG
 #include "dxDebugRender.h"
@@ -96,6 +97,20 @@ void CDetailManager::cache_Decompress(Slot* S)
 
     if (0 == triCount)
         return;
+
+    // Where the voxel terrain is the ground, its material says whether anything grows there.
+    const size_t own_tris = g_pGameLevel->ObjectSpace.GetStaticModel()->get_tris_count();
+    const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
+    struct Ground
+    {
+        const vox_field* field;
+        ~Ground() { vox_release(field); }
+    } ground{terrain.Exists() ? terrain.Acquire() : nullptr};
+    const auto barren = [&](const Fvector& p) {
+        const float at[3] = {p.x, p.y - 0.02f, p.z};
+        const u32 m = vox_material_at(ground.field, at);
+        return m < terrain.Materials().size() && !(terrain.Materials()[m].flags & VOX_MATERIAL_GRASS);
+    };
 
     // Build shading table
     float alpha255[dm_obj_in_slot][4];
@@ -208,6 +223,7 @@ void CDetailManager::cache_Decompress(Slot* S)
             // Terrain normal for the ground tilt - captured strictly from the triangle that WINS
             // the height test, not the last one tested, or the tuft aligns to a random surface.
             Fvector ground_n = {0.f, 1.f, 0.f};
+            bool on_terrain = false;
             float r_u, r_v, r_range;
             for (size_t tid = 0; tid < triCount; tid++)
             {
@@ -225,6 +241,7 @@ void CDetailManager::cache_Decompress(Slot* S)
                         if (y_test > y)
                         {
                             y = y_test;
+                            on_terrain = size_t(xrc.r_begin()[tid].id) >= own_tris;
                             Fvector e1, e2;
                             e1.sub(Tv[1], Tv[0]);
                             e2.sub(Tv[2], Tv[0]);
@@ -243,6 +260,8 @@ void CDetailManager::cache_Decompress(Slot* S)
             if (y < D.vis.box.vMin.y)
                 continue;
             Item_P.y = y;
+            if (on_terrain && barren(Item_P))
+                continue;
 
 // Angles and scale
 #ifndef DBG_SWITCHOFF_RANDOMIZE

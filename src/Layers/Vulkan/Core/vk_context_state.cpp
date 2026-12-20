@@ -938,6 +938,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
             {
                 applied.layout = layout;
                 applied.setsBound = false;
+                applied.bindlessBound = false;
             }
             applied.pipelineHash = hash;
             applied.desc = d;
@@ -1303,6 +1304,12 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
         g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout->layout, lo, hi - lo,
             applied.sets + lo, offsetCount, offsets);
         applied.setsBound = true;
+    }
+    if (layout->bindless && !applied.bindlessBound)
+    {
+        g_vk.vkCmdBindDescriptorSets(m_cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout->layout, kGraphicsBindlessSet, 1,
+            &dev->bindless.set, 0, nullptr);
+        applied.bindlessBound = true;
     }
 
     // Draws with PS UAVs: the next draw or dispatch reads after them.

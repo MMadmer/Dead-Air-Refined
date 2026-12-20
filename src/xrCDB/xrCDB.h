@@ -27,6 +27,7 @@ class AABBNoLeafNode;
 struct Fbox3;
 using Fbox = Fbox3;
 class Lock;
+typedef struct vox_collider vox_collider;
 
 #pragma pack(push, 8)
 namespace CDB
@@ -86,6 +87,8 @@ private:
     TRI* tris{};
     Fvector* verts{};
 
+    vox_collider* terrain{};
+
 public:
     MODEL();
     ~MODEL();
@@ -119,6 +122,15 @@ public:
     // Lets the arrays and the tree go: the model is to be built or loaded again.
     void clear();
     void load_geom(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt);
+
+    // A voxel terrain beside the tree (docs/dead-air/VOXEL_TERRAIN.md, "Collision"): every ray and box query goes on into
+    // it. The arrays move into the collider's, the model's own triangles in front, so an index a query answers reads the
+    // same arrays whichever it is; get_tris_count stays the count of the model's own. Null takes it off again.
+    void attach_terrain(vox_collider* collider);
+    [[nodiscard]]
+    vox_collider* get_terrain() const { return terrain; }
+    // What the terrain's triangles kept from an earlier query are good for: 0 without a terrain, else its serial.
+    u32 terrain_serial() const;
     bool serialize(pcstr fileName, serialize_callback callback = nullptr) const;
     bool deserialize(pcstr fileName, bool skipCrc32Check = false, deserialize_callback callback = nullptr);
     void deserialize_tree(IReader* rstream);

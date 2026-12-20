@@ -118,13 +118,14 @@ ID can be reused; ordinary online/offline transitions keep the record alive.
 | `XMK1` | 1 | The absent modules this save keeps content of (below, "What a module brings"): `u32 count`, then per module `stringZ id`, `stringZ version`, `u16 ns`, `u32 spawnBase`, `u32 spawnSize`. Absent when no module is kept. |
 | `0x584F0000\|ns` | 1 | A module's ALife objects: `u32 count`, `stringZ module id`, `stringZ module version`, then `count` records `u16 objectId`, `u16 parentId` (`0xFFFF` none), `u8 flags` (bit 0: owned by declaration), `stringZ section`, `u64 classId` (the section's `class` the record was written by), `stringZ parentSection` (empty without a parent), `u32 size`, then `size` bytes: `u16 spawnSize`, the spawn packet, `u16 updateSize`, the update packet - exactly what the object registry writes into `.scop` for an object. Parents come before their children. Absent when the module has no object. |
 | `0x58450000\|ns` | 1 | What the game's own objects carry of a module's data: `u32 count`, `stringZ module id`, `stringZ module version`, then records `u16 objectId`, `u32 sectionCRC`, `u8 kind` and the kind's fields: 1 loaded ammo type and 2 grenade type (`u8 value`, `u8 written`), 3 a shotgun's cartridges (`u32 writtenCRC`, `u8 n`, `n` × (`u8 place`, `u8 value`)), 4 an installed upgrade (`u32 writtenCRC`, `u8 place`, `stringZ upgrade`), 5 the actor's model (`stringZ worn`, `stringZ written`), 6 a quest task of the module in the actor's task registry (`u16 registryKey`, `u16 place`, `u32 size`, then the task as the registry writes it: id and `CGameTask`). `written` is the value `.scop` was given, `writtenCRC` the CRC-32 of the list as `.scop` holds it - the game's own entries, the module entries left out or set to the first type. A kind this build does not know ends the reading of the chunk. Absent when nothing names the module's data. |
+| `0x56580000\|n` | 1 | What the running game dug and built of one level's voxel terrain (`VOXEL_TERRAIN.md`, "Saves"), a chunk a level: `stringZ level name`, then the bytes of `vox_save_edits`; `n` counts the levels in the order they were first changed in. A level's chunk is replaced while that level is played and kept as it is meanwhile. Over 16 MiB the save keeps the level's last chunk that fitted, with a line in the log. Absent for a level nobody changed. |
 | `0x584DFF04` | 1 | The radios' state (`xms_radio.script`, `xms.save_data("xms.radio", ...)`): an opaque blob on the per-module data channel under the core pseudo-namespace `0xFF04`, kept like the quest runtime's. |
 
 The XMS module set manifest (`XMS1`) and the per-module data (`0x584D0000|ns`)
 and spawn-ledger (`0x584C0000|ns`) chunk families are described in
 `XMS_ARCHITECTURE.md`; a core blob such as `0x584DFF01` follows the module blob
 rules (opaque payload, version 1, erased when the owner stores an empty blob).
-The four families `0x584D`, `0x584C`, `0x584F` and `0x5845` are ranges by the
+The five families `0x584D`, `0x584C`, `0x584F`, `0x5845` and `0x5658` are ranges by the
 high word: no fixed chunk id is registered inside them (`save_extension_chunk_ids.h`
 proves it at compile time).
 

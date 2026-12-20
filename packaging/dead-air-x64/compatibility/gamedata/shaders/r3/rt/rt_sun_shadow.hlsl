@@ -71,7 +71,8 @@ float3 sun_ray( RayDesc ray, float cone, uint mask )
 	}
 	[branch] if ( q.CommittedStatus() != COMMITTED_TRIANGLE_HIT )
 		return 0.0f;
-	return float3( 1.0f, q.CommittedRayT(), ( q.CommittedInstanceID() & RT_INSTANCE_DYNAMIC ) ? 1.0f : 0.0f );
+	const uint kind = q.CommittedInstanceID() & ( RT_INSTANCE_DYNAMIC | RT_INSTANCE_STILL );
+	return float3( 1.0f, q.CommittedRayT(), kind == RT_INSTANCE_DYNAMIC ? 1.0f : 0.0f );
 }
 
 [numthreads( 8, 8, 1 )]

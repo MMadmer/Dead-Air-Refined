@@ -49,6 +49,7 @@ target_link_libraries(xrCDB
     xrMiscMath
     xrOPCODE
     xrAPI
+    xrVoxel
 )
 
 target_compile_definitions(xrCDB

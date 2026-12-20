@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 #include "r2_R_sun_support.h"
 
 namespace xray::render::RENDER_NAMESPACE
@@ -445,8 +446,11 @@ void render_sun_old::render_sun()
         while (shrubCascade > 1 && !da_veg_casts(shrubCascade))
             --shrubCascade;
         const bool renderShrubs = da_veg_casts(shrubCascade);
-        if (bNormal || bSpecial || renderDetails || renderShrubs)
+        const bool renderTerrain = da_voxel_active();
+        if (bNormal || bSpecial || renderDetails || renderShrubs || renderTerrain)
         {
+            if (renderTerrain)
+                da_voxel_cut_cascade(dsgraph.cmd_list, SE_SUN_FAR, sun->X.D[SE_SUN_FAR].combine);
             RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, SE_SUN_FAR);
             dsgraph.cmd_list.set_xform_world(Fidentity);
             dsgraph.cmd_list.set_xform_view(Fidentity);
@@ -456,6 +460,8 @@ void render_sun_old::render_sun()
                 RImplementation.Details->Render(dsgraph.cmd_list, false, &dsgraph.o.view_frustum);
             if (renderShrubs)
                 da_veg_render_cascade(dsgraph.cmd_list, shrubCascade);
+            if (renderTerrain)
+                da_voxel_render_cascade(dsgraph.cmd_list, SE_SUN_FAR);
             sun->X.D[SE_SUN_FAR].transluent = FALSE;
             if (bSpecial)
             {
@@ -640,8 +646,11 @@ void render_sun_old::render_sun_near()
             RImplementation.Details->HasRenderableDetails();
         // The plants: their near cascade's draws in the near map.
         const bool renderShrubs = da_veg_casts(0);
-        if (bNormal || bSpecial || renderDetails || renderShrubs)
+        const bool renderTerrain = da_voxel_active();
+        if (bNormal || bSpecial || renderDetails || renderShrubs || renderTerrain)
         {
+            if (renderTerrain)
+                da_voxel_cut_cascade(dsgraph.cmd_list, SE_SUN_NEAR, sun->X.D[SE_SUN_NEAR].combine);
             RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, SE_SUN_NEAR);
             dsgraph.cmd_list.set_xform_world(Fidentity);
             dsgraph.cmd_list.set_xform_view(Fidentity);
@@ -651,6 +660,8 @@ void render_sun_old::render_sun_near()
                 RImplementation.Details->Render(dsgraph.cmd_list, false, &dsgraph.o.view_frustum);
             if (renderShrubs)
                 da_veg_render_cascade(dsgraph.cmd_list, 0);
+            if (renderTerrain)
+                da_voxel_render_cascade(dsgraph.cmd_list, SE_SUN_NEAR);
             sun->X.D[SE_SUN_NEAR].transluent = FALSE;
             if (bSpecial)
             {

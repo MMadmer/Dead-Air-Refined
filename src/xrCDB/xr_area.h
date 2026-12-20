@@ -93,6 +93,10 @@ public:
     // before anything keeps one (the renderer's ground, snow and grass load after it; the physics world is made later).
     void Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>& verts, const xr_vector<CDB::TRI>& tris, u32 hash);
 
+    // The voxel terrain beside the static model (docs/dead-air/VOXEL_TERRAIN.md, "Collision"): every query of the space
+    // meets it. `box` is the terrain's, the space's bounds take it in. Null takes it off.
+    void AttachTerrain(vox_collider* collider, const Fbox& box);
+
     // Occluded/No
     bool RayTest(const Fvector& start, const Fvector& dir, float range, collide::rq_target tgt,
         collide::ray_cache* cache, IGameObject* ignore_object);

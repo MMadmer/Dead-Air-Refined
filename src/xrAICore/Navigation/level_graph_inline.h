@@ -130,6 +130,13 @@ IC const CLevelGraph::CPosition CLevelGraph::vertex_position(const Fvector& posi
     return (vertex_position(_vertex_position, position));
 }
 
+ICF bool CLevelGraph::closed(u32 id) const
+{
+    const CLevelVertex& v = *vertex(id);
+    return !valid_vertex_id(v.link(0)) && !valid_vertex_id(v.link(1)) && !valid_vertex_id(v.link(2)) &&
+        !valid_vertex_id(v.link(3));
+}
+
 IC bool CLevelGraph::inside(const CLevelGraph::CLevelVertex& vertex, const CLevelGraph::CPosition& vertex_position) const
 {
     return (vertex_position.xz() == vertex.position().xz());

@@ -35,6 +35,7 @@
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
@@ -162,6 +163,8 @@ void CRender::level_Load(IReader* fs)
     // The stock bushes and trees the procedural vegetation stands in for, before the GPU registry leaves them out.
     da_veg_level_load();
     g_pGamePersistent->LoadPump();
+    // The voxel terrain's maps, which the ground window, the snow and the blades read beside the collision mesh.
+    da_voxel_level_load();
     // The collision mesh on the GPU, then the snow fields on it, then the blades over both: after the trees, whose
     // collision changes the level's (da_trees.cpp collide; every triangle index moves). (Between these long steps the
     // loading screen gets a frame: LoadPump.)
@@ -338,6 +341,7 @@ void CRender::level_Unload()
     da_trees_bake_level_unload();
     da_reeds_level_unload();
     da_veg_level_unload();
+    da_voxel_level_unload();
     da_grass_level_unload();
     da_snow_level_unload();
     da_ground_level_unload();

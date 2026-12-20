@@ -27,6 +27,7 @@ MODEL::MODEL() :
 MODEL::~MODEL()
 {
     syncronize(); // maybe model still in building
+    attach_terrain(nullptr);
     std::atomic_ref(status).store(S_INIT, std::memory_order_release);
     xr_delete(tree);
     xr_free(tris);
@@ -39,6 +40,7 @@ MODEL::~MODEL()
 void MODEL::clear()
 {
     syncronize();
+    attach_terrain(nullptr);
     xr_delete(tree);
     xr_free(tris);
     tris_count = 0;
@@ -46,6 +48,32 @@ void MODEL::clear()
     verts_count = 0;
     std::atomic_ref(status).store(S_INIT, std::memory_order_release);
 }
+
+void MODEL::attach_terrain(vox_collider* collider)
+{
+    if (collider == terrain)
+        return;
+    // (The arrays of a collider are its own: a model that leaves one takes copies along.)
+    const bool room = !collider || vox_collider_room(collider, tris_count, verts_count);
+    R_ASSERT2(room, "The collision of the level has no room beside the voxel terrain's.");
+    TRI* const new_tris = collider ? reinterpret_cast<TRI*>(vox_collider_triangles(collider)) : xr_alloc<TRI>(tris_count);
+    Fvector* const new_verts =
+        collider ? reinterpret_cast<Fvector*>(vox_collider_vertices(collider)) : xr_alloc<Fvector>(verts_count);
+    if (tris_count)
+        CopyMemory(new_tris, tris, size_t(tris_count) * sizeof(TRI));
+    if (verts_count)
+        CopyMemory(new_verts, verts, size_t(verts_count) * sizeof(Fvector));
+    if (!terrain)
+    {
+        xr_free(tris);
+        xr_free(verts);
+    }
+    tris = new_tris;
+    verts = new_verts;
+    terrain = collider;
+}
+
+u32 MODEL::terrain_serial() const { return terrain ? vox_collider_serial(terrain) : 0; }
 
 void MODEL::syncronize_impl() const
 {
@@ -60,6 +88,12 @@ void MODEL::build(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, vo
     ZoneScoped;
 
     R_ASSERT(S_INIT == std::atomic_ref<const u32>(status).load(std::memory_order_acquire));
+    if (!Tcnt)
+    {
+        // A level whose ground is a voxel terrain and that has no static geometry: the tree is none.
+        std::atomic_ref(status).store(S_READY, std::memory_order_release);
+        return;
+    }
     R_ASSERT((Vcnt >= 4) && (Tcnt >= 2));
 
     _initialize_cpu_thread();
@@ -303,7 +337,7 @@ size_t MODEL::memory()
     }
     size_t V = static_cast<size_t>(verts_count) * sizeof(Fvector);
     size_t T = static_cast<size_t>(tris_count) * sizeof(TRI);
-    return tree->GetUsedBytes() + V + T + sizeof(*this) + sizeof(*tree);
+    return (tree ? tree->GetUsedBytes() : 0) + V + T + sizeof(*this) + sizeof(*tree);
 }
 
 COLLIDER::~COLLIDER() { r_free(); }

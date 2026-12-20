@@ -297,6 +297,7 @@ public:
     // Events
     void OnEvent(EVENT E, u64 P1, u64 P2) override;
     void OnFrame(void) override;
+    void OnTerrainChanged(const Fbox& box) override;
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
     shared_str OpenDemoFile(const char* demo_file_name) override;

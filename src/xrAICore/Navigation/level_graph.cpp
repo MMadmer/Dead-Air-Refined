@@ -49,7 +49,14 @@ void CLevelGraph::Initialize(const char* filePath)
     xr_vector<XMS::AiEdit> ai_edits;
     if (XMS::Active() && xms_level_name(filePath, level_name))
         XMS::ReadAiEdits(level_name, ai_edits);
-    if (!overlay_nodes.empty() || (!ai_edits.empty() && header().version() == XRAI_CURRENT_VERSION))
+    string_path terrain_path;
+    xr_strcpy(terrain_path, filePath);
+    if (pstr file_part = strrchr(terrain_path, _DELIMITER))
+    {
+        xr_strcpy(file_part + 1, sizeof(terrain_path) - size_t(file_part + 1 - terrain_path), "level.voxels");
+        m_spares = header().version() == XRAI_CURRENT_VERSION && FS.exist(terrain_path);
+    }
+    if (!overlay_nodes.empty() || m_spares || (!ai_edits.empty() && header().version() == XRAI_CURRENT_VERSION))
     {
         const u32 base_count = header().vertex_count();
         const u32 extra_count = u32(overlay_nodes.size() / sizeof(CLevelVertex));
@@ -60,7 +67,8 @@ void CLevelGraph::Initialize(const char* filePath)
         m_header = &m_xms_header_copy;
         auto* nodes = xr_alloc<CLevelVertex>(total + 1);
         memcpy(nodes, m_reader->pointer(), size_t(base_count) * sizeof(CLevelVertex));
-        memcpy(nodes + base_count, overlay_nodes.data(), overlay_nodes.size());
+        if (extra_count)
+            memcpy(nodes + base_count, overlay_nodes.data(), overlay_nodes.size());
         memset(nodes + total, 0, sizeof(CLevelVertex));
         m_nodes = xr_new<CLevelGraphManager>(nodes, total);
         if (extra_count)
@@ -263,7 +271,7 @@ u32 CLevelGraph::vertex_full_scan(const Fvector& position) const
     for (u32 i = 0; i < header().vertex_count(); ++i)
     {
         float dist = distance(i, position);
-        if (dist < min_dist)
+        if (dist < min_dist && !spare(i))
         {
             min_dist = dist;
             selected = i;
@@ -324,7 +332,7 @@ u32 CLevelGraph::vertex(const Fvector& position) const
                 const float dist = distance(id, position);
                 // Strict improvement, plus lowest id wins exact ties: the full scan keeps the
                 // first minimum in ascending id order.
-                if (dist < min_dist || (dist == min_dist && id < selected))
+                if ((dist < min_dist || (dist == min_dist && id < selected)) && !spare(id))
                 {
                     min_dist = dist;
                     selected = id;
@@ -346,7 +354,7 @@ u32 CLevelGraph::VertexInternal(u32 current_node_id, const Fvector& position) co
     if (valid_vertex_position(position))
     {
         // so, our position is inside the level graph bounding box
-        if (valid_vertex_id(current_node_id) && inside(vertex(current_node_id), position))
+        if (valid_vertex_id(current_node_id) && inside(vertex(current_node_id), position) && !spare(current_node_id))
         {
             // so, our node corresponds to the position
             return (current_node_id);
@@ -417,7 +425,7 @@ u32 CLevelGraph::VertexInternal(u32 current_node_id, const Fvector& position) co
         }
     }
 
-    if (!valid_vertex_id(current_node_id))
+    if (!valid_vertex_id(current_node_id) || spare(current_node_id))
     {
         // so, we do not have a correct current node
         // performing very slow full search
@@ -479,6 +487,9 @@ u32 CLevelGraph::vertex_id(const Fvector& position) const
     CLevelVertex* B = m_nodes->begin();
     CLevelVertex* E = m_nodes->end();
     CLevelVertex* I = std::lower_bound(B, E, _vertex_position.xz());
+    // A spare of a voxel terrain is no node to whoever asks where one can stand.
+    while (m_spares && I != E && (*I).position().xz() == _vertex_position.xz() && closed(u32(I - B)))
+        ++I;
     if ((I == E) || ((*I).position().xz() != _vertex_position.xz()))
         return (u32(-1));
 
@@ -490,6 +501,8 @@ u32 CLevelGraph::vertex_id(const Fvector& position) const
             break;
 
         u32 new_vertex_id = u32(I - B);
+        if (spare(new_vertex_id))
+            continue;
         float _y = vertex_plane_y(new_vertex_id, position.x, position.z);
         if (y <= position.y)
         {
@@ -559,6 +572,8 @@ u32 CLevelGraph::guess_vertex_id(u32 const& current_vertex_id, Fvector const& po
         {
             u32 test_xz = i * m_row_length + j;
             CLevelVertex const* I = std::lower_bound(B, E, test_xz);
+            while (m_spares && I != E && (*I).position().xz() == test_xz && closed(u32(I - B)))
+                ++I;
             if (I == E)
                 continue;
 
@@ -574,6 +589,8 @@ u32 CLevelGraph::guess_vertex_id(u32 const& current_vertex_id, Fvector const& po
                     break;
 
                 u32 vertex_id = u32(I - B);
+                if (spare(vertex_id))
+                    continue;
                 Fvector point;
                 contour(vertex_contour, vertex_id);
                 float distance = nearest(point, position, vertex_contour);

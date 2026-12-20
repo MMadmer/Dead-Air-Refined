@@ -180,6 +180,17 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
         }
     }
 
+    if (m_dug.is_valid())
+        for (u32 z = 0; z < dm_cache_line; ++z)
+            for (u32 x = 0; x < dm_cache_line; ++x)
+            {
+                Slot* slot = cache[z][x];
+                const Fbox& box = slot->vis.box;
+                if (slot->type == stReady && box.vMin.x <= m_dug.vMax.x && box.vMax.x >= m_dug.vMin.x &&
+                    box.vMin.z <= m_dug.vMax.z && box.vMax.z >= m_dug.vMin.z)
+                    cache_Task(int(x), int(z), slot);
+            }
+
     // Task performer
     if (cache_task.size() == dm_cache_size) // full unpack, first time
     {

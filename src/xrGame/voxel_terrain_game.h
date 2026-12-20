@@ -1,0 +1,42 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// What the game does about its voxel terrain (docs/dead-air/VOXEL_TERRAIN.md): the bodies over a changed place wake up,
+// the AI map follows the ground, the edits of every level the player has been to live in the extension save, and the
+// scripts dig and fill.
+#pragma once
+
+#include "save_extension_gameplay.h"
+
+namespace VoxelGame
+{
+// The level's terrain and AI map are there: the save's edits of this level, then the AI map over them.
+void OnLevelLoaded();
+void OnLevelUnload();
+void OnFrame();
+void OnChanged(const Fbox& box);
+
+// ---- the AI map (voxel_terrain_ai.cpp) ----
+namespace Nav
+{
+void Reset();
+// The nodes over `box` are to be looked at again; `edited_only` leaves out the tiles that are the level's own still.
+void Queue(const Fbox& box, bool edited_only);
+// True when nothing is left to do.
+bool Process(float budget_milliseconds);
+} // namespace Nav
+
+// ---- the extension save (chunks 0x5658'0000 | n, one per level) ----
+void ClearSaved();
+void StageSaved(const SaveExtensionContainer::ChunkList& chunks);
+// False while a worker still writes the edits out; with `wait` they are written here and now.
+bool CaptureSaved(SaveExtensionGameplay::ChunkMutationList& mutations, u32& serial, bool wait);
+
+// ---- scripts (xms.terrain, registered by xms_game.cpp) ----
+bool ScriptExists();
+luabind::object ScriptHeight(lua_State* L, float x, float z);
+luabind::object ScriptMaterial(lua_State* L, float x, float z);
+bool ScriptSolid(float x, float y, float z);
+luabind::object ScriptMaterials(lua_State* L);
+luabind::object ScriptEdit(lua_State* L, luabind::object ops);
+} // namespace VoxelGame

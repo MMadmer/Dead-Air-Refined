@@ -823,7 +823,8 @@ void da_snow_bake_level()
     const CDB::TRI* tris = space.GetStaticTris();
     const Fvector* verts = space.GetStaticVerts();
     const CDB::MODEL* model = space.GetStaticModel();
-    if (!model || !tris || !verts || !model->get_tris_count())
+    const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
+    if (!model || !tris || !verts || !(model->get_tris_count() || terrain.Exists()))
         return;
 
     // Underground and interior levels carry no level.details: no snow there.
@@ -898,6 +899,39 @@ void da_snow_bake_level()
                 }
             });
     }
+
+    // The voxel terrain is one more surface under the static geometry: its height and slope at each texel's centre.
+    if (terrain.Exists())
+        parallel_rows(g.nz, [&](int z) {
+            const float step = 0.5f * g.texel;
+            for (int x = 0; x < g.nx; ++x)
+            {
+                const size_t i = g.at(x, z);
+                const float px = g.cx(x), pz = g.cz(z);
+                float y;
+                if (!terrain.Height(px, pz, y))
+                    continue;
+                float l = y, r = y, d = y, u = y;
+                terrain.Height(px - step, pz, l);
+                terrain.Height(px + step, pz, r);
+                terrain.Height(px, pz - step, d);
+                terrain.Height(px, pz + step, u);
+                const float gx = (r - l) / g.texel, gz = (u - d) / g.texel;
+                const float ny = 1.f / _sqrt(1.f + gx * gx + gz * gz);
+                const u16 material = terrain.TopMaterial(px, pz)->game_material;
+                if (ny < P.wall_ny && y > wall[i])
+                {
+                    wall[i] = y;
+                    wall_mtl[i] = material;
+                }
+                if (y > top[i] && !(mclass(material) & mc_skip))
+                {
+                    top[i] = y;
+                    top_ny[i] = ny;
+                    top_mtl[i] = material;
+                }
+            }
+        });
 
     // The highest solid surface facing up anywhere in each texel, sampled at nine points of it: what the covers are
     // told by (the centre alone missed a stump or a post narrower than the metre, and the window, finding no cover

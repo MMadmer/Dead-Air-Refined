@@ -110,11 +110,14 @@ void COLLIDER::frustum_query(u32 frustum_mode, const MODEL* m_def, const CFrustu
     ZoneScoped;
     m_def->syncronize();
 
-    // Get nodes
+    r_clear();
+    if (!m_def->tree)
+        return;
+
+    // Get nodes (the model's own triangles alone: no frustum is asked of a level's collision)
     const AABBNoLeafTree* T = (const AABBNoLeafTree*)m_def->tree->GetTree();
     const AABBNoLeafNode* N = T->GetNodes();
     const u32 mask = F.getMask();
-    r_clear();
 
     // One switch instead of a two-level if tree: same instantiations, mode bits read once.
     const u32 sel = ((frustum_mode & OPT_FULL_TEST) ? 1u : 0u) | ((frustum_mode & OPT_ONLYFIRST) ? 2u : 0u);

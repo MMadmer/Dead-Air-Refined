@@ -11,6 +11,7 @@
 #include "xrEngine/da_snow_field.h"
 #include "da_grass_data.h"
 #include "da_grass_blades.h"
+#include "da_voxel.h"
 
 #include <thread>
 
@@ -923,6 +924,9 @@ void CDetailManager::DispatchMTCalc()
             m_wind_probes[i] = {motor.pos, motor.used && motor.type == CEnvironment::EWindMotor::press};
         }
     }
+
+    if (!da_voxel_changed(m_voxel_serial, m_dug))
+        m_dug.invalidate();
 
     m_calc_task.store(&TaskScheduler->AddTask([this, eye, environment]
     {

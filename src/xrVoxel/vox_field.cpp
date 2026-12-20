@@ -4,6 +4,10 @@
 
 #include <thread>
 
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
 namespace vox
 {
 namespace
@@ -102,18 +106,31 @@ namespace vox
 {
 void parallel_run(u32 count, void (*work)(void* ctx, u32 i), void* ctx)
 {
-    const u32 n = std::min(count, std::max(std::thread::hardware_concurrency(), 1u));
-    std::atomic<u32> next{0};
-    const auto run = [&] {
-        for (u32 i; (i = next.fetch_add(1, std::memory_order_relaxed)) < count;)
-            work(ctx, i);
-    };
-    std::vector<std::thread> threads;
-    for (u32 i = 1; i < n; ++i)
-        threads.emplace_back(run);
-    run();
-    for (std::thread& t : threads)
-        t.join();
+    struct Run
+    {
+        void (*work)(void*, u32);
+        void* ctx;
+        u32 count;
+        std::atomic<u32> next{0};
+        void go()
+        {
+            for (u32 i; (i = next.fetch_add(1, std::memory_order_relaxed)) < count;)
+                work(ctx, i);
+        }
+    } run{work, ctx, count};
+    // The process's own pool: a thread made for this would first wait for whatever library the process is loading. A helper
+    // that has not begun by the time the work is out is not waited for.
+    const u32 helpers = std::min(count, std::max(std::thread::hardware_concurrency(), 1u)) - 1;
+    const PTP_WORK pool = count > 1 && helpers ?
+        CreateThreadpoolWork([](PTP_CALLBACK_INSTANCE, void* r, PTP_WORK) { static_cast<Run*>(r)->go(); }, &run, nullptr) : nullptr;
+    for (u32 i = 0; pool && i < helpers; ++i)
+        SubmitThreadpoolWork(pool);
+    run.go();
+    if (pool)
+    {
+        WaitForThreadpoolWorkCallbacks(pool, TRUE);
+        CloseThreadpoolWork(pool);
+    }
 }
 
 Brick& open_brick(const Palette& p, Tile& t, i32 row)
@@ -200,16 +217,21 @@ void simplify(const Field& f, Tile& t)
                 if (top < 0)
                 {
                     top = y;
-                    h[c] = u16(std::clamp(y * kUnit + i32(std::lround(float(kUnit) * float(d) / float(d - above))), 1, 0xFFFF));
+                    // Where a row is told by the height itself, the height is the one that gives the crossing back: taken
+                    // from the two densities it would creep with every edit of the tile.
                     const Slot* s = t.slot(y >> 4);
+                    const bool next = t.slot((y + 1) >> 4);
+                    const i32 rise = s && !next ? std::min(-d, kUnit) : !s && next ? std::max(kUnit - above, 1) :
+                        i32(std::lround(float(kUnit) * float(d) / float(d - above)));
+                    h[c] = u16(std::clamp(y * kUnit + rise, 1, 0xFFFF));
                     m[c] = !s ? t.m[c] : s->kind == Slot::Mixed ? s->brick->m[((y & 15) << 8) | c] : s->material;
                 }
             }
             above = d;
         }
-        if (top < 0) // all air down to the bricks' bottom: the surface's own below them, else the field's floor
+        if (top < 0) // all air down to a row under the bricks: the surface lies deeper, or nothing is left over the floor
         {
-            h[c] = first > 0 && above < 0 ? t.h[c] : u16(1);
+            h[c] = first > 0 ? t.h[c] : u16(1);
             m[c] = t.m[c];
             surfaces = std::max(surfaces, 1);
         }
@@ -221,6 +243,46 @@ void simplify(const Field& f, Tile& t)
     {
         const i32 x = c & 15, z = c >> 4;
         single = (x == 15 || std::abs(i32(h[c]) - i32(h[c + 1])) <= kSteep) && (z == 15 || std::abs(i32(h[c]) - i32(h[c + 16])) <= kSteep);
+    }
+    // A shelf over the ground lifts its columns' tops: a row without cells that the new tops would tell as matter, or as
+    // air, where the old ones told the other, is told by cells of its own from now on - with the layer under the surface,
+    // which keeps its material.
+    if (!single)
+    {
+        i32 lowest = 0xFFFF, highest = 0, roof = 0;
+        for (i32 c = 0; c < kTile * kTile; ++c)
+        {
+            roof = std::max<i32>(roof, t.h[c]);
+            if (h[c] == t.h[c])
+                continue;
+            lowest = std::min<i32>({lowest, h[c], t.h[c]});
+            lowest = std::max(lowest - (kTopSolid + 1) * kUnit, 0);
+            highest = std::max<i32>({highest, h[c], t.h[c]});
+        }
+        for (i32 row = lowest / kUnit / kTile; lowest <= highest && row <= std::min(highest / kUnit, f.ny - 1) / kTile; ++row)
+        {
+            if (t.slot(row))
+                continue;
+            const i32 bottom = row * kTile, over = bottom + kTile;
+            bool turned = false;
+            for (i32 c = 0; !turned && c < kTile * kTile; ++c)
+            {
+                const i32 a = std::min(h[c], t.h[c]), b = std::max(h[c], t.h[c]), y = std::max((a + kUnit - 1) / kUnit - kTopSolid - 1, bottom);
+                turned = y < over && y * kUnit < b;
+            }
+            if (!turned)
+                continue;
+            if (bottom * kUnit - roof >= 2 * kUnit)
+            {
+                Slot air;
+                air.row = u8(row);
+                air.kind = Slot::Air;
+                air.material = u8(VOX_NO_MATERIAL);
+                t.bricks.insert(std::find_if(t.bricks.begin(), t.bricks.end(), [row](const Slot& s) { return s.row > row; }), std::move(air));
+            }
+            else
+                open_brick(*f.palette, t, row);
+        }
     }
     std::memcpy(t.h, h, sizeof(h));
     std::memcpy(t.m, m, sizeof(m));
@@ -341,6 +403,11 @@ vox_field* vox_as_base(const vox_field* field)
                 t.own().edited = false;
     }
     return f.detach();
+}
+
+int vox_tile_edited(const vox_field* field, uint32_t x, uint32_t z)
+{
+    return x < u32(field->tx) && z < u32(field->tz) && field->tile(i32(x), i32(z)).edited;
 }
 
 uint64_t vox_hash(const vox_field* field)

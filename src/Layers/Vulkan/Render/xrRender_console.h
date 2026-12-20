@@ -295,6 +295,7 @@ extern ECORE_API float ps_r__sun_cascade_far;
 extern ECORE_API float ps_r__sun_cascade_blend;
 extern ECORE_API int ps_r__dbg_sun_cascades;
 extern ECORE_API int ps_r__particle_dist;
+extern float ps_r__voxel_detail; // da_voxel.cpp: the reach of the voxel terrain's levels of detail
 extern ECORE_API float ps_r__macro_var;
 extern ECORE_API float ps_r__macro_var_scale;
 extern ECORE_API float ps_r__macro_var_start;

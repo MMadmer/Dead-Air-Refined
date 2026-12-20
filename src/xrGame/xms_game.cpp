@@ -30,6 +30,7 @@
 #include "GameTaskDefs.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xms_net.h"
+#include "voxel_terrain_game.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 
@@ -3122,6 +3123,47 @@ xms.pda = {
     describe = function() return xms_native_pda_describe() end,
 }
 
+-- The level's voxel terrain (docs/dead-air/VOXEL_TERRAIN.md, "Scripts"); feature-test with
+-- xms.terrain_api. A place is a vector or { x, y, z }. An edit changes the ground at once: what
+-- is seen, what is walked on, the AI map, the grass; the save keeps it.
+xms.terrain_api = 1
+do
+    local function place(p)
+        return tonumber(p.x or p[1]), tonumber(p.y or p[2]), tonumber(p.z or p[3])
+    end
+    -- ({ { op =, at =, to =, size = radius | half sizes, box =, heading =, edge =, value =,
+    --      strength =, wave =, seed =, material = }, ... }) -> { removed, added, of } | nil
+    local function edit(ops)
+        local list = {}
+        for i, o in ipairs(ops) do
+            local row = { op = o.op, box = o.box, heading = o.heading, edge = o.edge, value = o.value,
+                strength = o.strength, wave = o.wave, seed = o.seed, material = o.material }
+            row.x, row.y, row.z = place(o.at)
+            if o.to then row.to_x, row.to_y, row.to_z = place(o.to) end
+            if type(o.size) == "number" then row.size_x = o.size
+            elseif o.size then row.size_x, row.size_y, row.size_z = place(o.size) end
+            list[i] = row
+        end
+        return xms_native_terrain_edit(list)
+    end
+    xms.terrain = {
+        exists    = xms_native_terrain_exists,    -- () -> the level has one
+        height    = xms_native_terrain_height,    -- (x, z) -> the ground seen from above | nil outside
+        material  = xms_native_terrain_material,  -- (x, z) -> the material seen from above | nil outside
+        materials = xms_native_terrain_materials, -- () -> { names }
+        solid     = function(p) return xms_native_terrain_solid(place(p)) end, -- (place) -> inside the ground
+        edit      = edit,
+        -- a ball, or with `to` a tunnel from one place to the other
+        dig       = function(at, radius, to) return edit({ { op = "dig", at = at, to = to, size = radius } }) end,
+        fill      = function(at, radius, material, to)
+            return edit({ { op = "fill", at = at, to = to, size = radius, material = material } })
+        end,
+        paint     = function(at, radius, material, strength)
+            return edit({ { op = "paint", at = at, size = radius, material = material, strength = strength } })
+        end,
+    }
+end
+
 -- What a module brings and the save (docs/dead-air/SAVE_COMPATIBILITY.md, "What a module brings");
 -- feature-test with xms.saves_api.
 xms.saves_api = 1
@@ -3402,6 +3444,12 @@ void xms_registrator::script_register(lua_State* luaState)
         def("xms_native_known_modes", &xms_native_known_modes),
         def("xms_native_graph_vertex", &xms_native_graph_vertex),
         def("xms_native_patrol_point", &xms_native_patrol_point),
+        def("xms_native_terrain_exists", &VoxelGame::ScriptExists),
+        def("xms_native_terrain_height", &VoxelGame::ScriptHeight),
+        def("xms_native_terrain_material", &VoxelGame::ScriptMaterial),
+        def("xms_native_terrain_solid", &VoxelGame::ScriptSolid),
+        def("xms_native_terrain_materials", &VoxelGame::ScriptMaterials),
+        def("xms_native_terrain_edit", &VoxelGame::ScriptEdit),
         def("xms_native_recompose_spawns", &xms_native_recompose_spawns),
         def("xms_native_list_files", &xms_native_list_files),
         def("xms_native_read_file", &xms_native_read_file),
