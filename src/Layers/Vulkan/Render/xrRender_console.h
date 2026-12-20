@@ -223,7 +223,8 @@ extern ECORE_API int ps_r__snow_shadow; // r__snow_shadow: the snow grid in the 
 // r__dbg_grass (QA, cost experiments of the blade generation): 1 no basal pairs, 2 no litter, 4 the community's first
 // graminoid only, 8 no early out, 16 no stem leaves, 32 the palette's presence near the camera too, 64 every lane
 // ends after the early out, 128 no wind forces, 256 the stock reach, 512 the palette's presence from d1 on, 1024 no
-// distance boost of the gusts, 2048 the stand without its disorder (every blade at its species' neat mean).
+// distance boost of the gusts, 2048 the stand without its disorder (every blade at its species' neat mean), 4096 every
+// far record one blade (no copies), 8192 a middle lane's stem leaves as strips (none as a triangle).
 extern ECORE_API int ps_r__dbg_grass;
 extern ECORE_API float ps_r__dbg_grass_eye; // QA: the blades' level-of-detail point ahead of the eye (m)
 // [dx12:offload] begin variables

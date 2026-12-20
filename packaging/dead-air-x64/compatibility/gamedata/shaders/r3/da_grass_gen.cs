@@ -56,8 +56,11 @@ uint	grass_dbg	()	{ return uint(da_grass_snow.z + 0.5f); }
 #endif
 uniform float4  da_grass_split;     // x the lane list's capacity (lanes), z the records this frame draws (1 the view,
                                     // 2 the near cascade, 4 the middle one)
-// The counter after the groups the depth hid: the lanes the select kernel listed.
-#define GRASS_COUNT_LIST    33u
+// x where the far records begin to stand for several blades (m), y 1 / the metres over which their copies grow in, z the
+// copies of a record past that (0: none), w their spread (grass_copies, grass_copy_reach): the view's records, and the
+// middle cascade's casters.
+uniform float4  da_grass_copy;
+uniform float4  da_grass_copy_sh;
 #if GRASS_PART == 1
 RWByteAddressBuffer da_grass_list   : register(u3);
 #elif GRASS_PART == 2
@@ -66,8 +69,13 @@ ByteAddressBuffer   da_grass_list   : register(t7);
 #endif
 uniform float4	da_grass_planes[6];	// view frustum (world): outside when dot(n, p) + d > r
 uniform float4	da_grass_bin_d[3];	// upper distance of the 9 view bins
+#ifdef GRIZZLY_VULKAN
+uniform float4	da_grass_bin_base[5];	// first record of each bin
+uniform float4	da_grass_bin_cap[5];	// records each bin holds
+#else
 uniform float4	da_grass_bin_base[4];	// first record of each bin
 uniform float4	da_grass_bin_cap[4];	// records each bin holds
+#endif
 // x how far a culm rises per metre of water over its root (dead_air_x64_reeds.ltx emerge), y the most it rises (the
 // deepest reed bed's: the blades' bounds count with it), z how far a tile's blades reach past it (m: the lanes' jitter
 // and clump pull, a laid culm's length)
@@ -574,13 +582,16 @@ bool    grass_early_pass    (int2 g, float h15, float2 xz, uint p, bool culm, ui
 		* max(grass_prof(p, 8).y, 1.0f) / max(da_grass_lat.y, 1e-3f);
 	const float wide = grass_prof(p, 27).x;
 	const float depth = max(0.45f * (dist - 0.6f), 0.05f);
+	// The view and the middle cascade keep 1 / grass_copies of their lanes: the fewest copies a lane can have stand for.
+	const float copies = grass_copies(da_grass_copy, dist - 0.6f);
+	const float copies_sh = grass_copies(da_grass_copy_sh, dist - 0.6f);
 	float ub = (tflags & 1u) != 0u
 		? saturate(max(wide / (da_grass_fwd.w * depth) * grass_taper(dist - 0.6f) * (culm ? 1.0f : 3.0f), grass_stand(dist - 0.6f)))
-			* dens_ub : 0.0f;
+			* dens_ub / copies : 0.0f;
 	if ((tflags & 2u) != 0u)
 		ub = max(ub, saturate(wide / (2.0f * da_grass_sh.z)) * dens_ub);
 	if ((tflags & 4u) != 0u)
-		ub = max(ub, saturate(wide / (3.0f * da_grass_sh.w)) * dens_ub);
+		ub = max(ub, saturate(wide / (3.0f * da_grass_sh.w)) * dens_ub / copies_sh);
 	if ((grass_dbg() & 8u) == 0u && grass_rank(g, h15) >= min(ub * (1.0f + GRASS_BAND), exp2(-float(level))))
 		return false;
 	return (grass_dbg() & 64u) == 0u;
@@ -695,7 +706,20 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	const float d = distance(root, cam);
 	L.d = d;
 	const float hset = da_grass_lat.w;
+#ifdef GRIZZLY_VULKAN
+	// (The tallest tuft of the tallest patch: the heights' spread below, the runts' share made up for; a leaf that
+	// turns over is up to 1.6 times its length, grass_warp_of. The sphere holds a blade laid flat from its root, and the
+	// copies a far record is drawn as.)
+	const float hv = neat ? 0.0f : P31.x;
+	const float runts_k = neat ? 1.0f : 1.0f / (1.0f - 0.375f * P31.y);
+	const float hbound = (max(P0.y * 1.6f, P1.y + P10.z) * runts_k * (1.0f + 0.6f * hv) * (1.0f + hv) + 0.5f) * hset + L.emerge;
+	const float3 bound_c = root + float3(0.0f, 0.5f * hbound, 0.0f);
+	const float bound_r = 0.75f * hbound + 0.3f + GRASS_COPY_CORNER * grass_copy_reach(da_grass_copy, d);
+#endif
 #if defined(GRIZZLY_VULKAN) && GRASS_PART == 1
+	// A lane of a tile that makes view records only ends outside the frustum before its keep is worked out.
+	if ((tflags & 6u) == 0u && !grass_visible(bound_c, bound_r))
+		return;
 	// The keep of the view and of the two cascades, worked out as below (the same expressions) before the lane's shape,
 	// with the view taken as seen wherever it may be (its frustum and depth tests follow): the records the lane may keep.
 	// A true upper bound: the margin keeps any rounding on the side of the lane.
@@ -728,6 +752,7 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 			* (form != GRASS_FORM_GRAMINOID ? lerp(1.0f, 0.55f, le.sen) : 1.0f);
 		const float area_e = width_e + (leaf_a_e + head_a_e) / max(height_e, 0.05f);
 		const float dens_e = P6.x * da_grass_lat.z * K2e.w * K3e.z * lerp(1.0f, P8.y, shade_e) / max(da_grass_lat.y, 1e-3f);
+		const float copies_e = grass_copies(da_grass_copy, d);
 		float kv = 0.0f;
 		const bool may_v = (tflags & 1u) != 0u && d < da_grass_cam.w;
 		const bool may_n = (tflags & 2u) != 0u && d < da_grass_sh.x;
@@ -746,10 +771,10 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 					* (folded ? 0.5f : 1.0f);
 				cover_k_e = 1.0f + min(basal, 2.0f) * fade_b * facing;
 			}
-			kv = saturate(max(area_e / wmin_e * (grass_taper(d) * cover_k_e), grass_stand(d))) * dens_e;
+			kv = saturate(max(area_e / wmin_e * (grass_taper(d) * cover_k_e), grass_stand(d))) * dens_e / copies_e;
 		}
 		const float kn = saturate(area_e / (2.0f * da_grass_sh.z)) * dens_e;
-		const float km = saturate(area_e / (3.0f * da_grass_sh.w)) * dens_e;
+		const float km = saturate(area_e / (3.0f * da_grass_sh.w)) * dens_e / grass_copies(da_grass_copy_sh, d);
 		// (grass_keep: a record lives while the lane's rank lies below its keep, capped by the lattice's supply, and the band.)
 		const float cap_e = exp2(-float(level)) / (1.0f + GRASS_BAND);
 		const float u_e = grass_rank(g, h[15]) / ((1.0f + GRASS_BAND) * 1.001f);
@@ -759,15 +784,8 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 			return;
 	}
 #endif
-	// (The tallest tuft of the tallest patch: the heights' spread below, the runts' share made up for; a leaf that
-	// turns over is up to 1.6 times its length, grass_warp_of. The sphere holds a blade laid flat from its root.)
-	const float hv = neat ? 0.0f : P31.x;
-	const float runts_k = neat ? 1.0f : 1.0f / (1.0f - 0.375f * P31.y);
-	const float hbound = (max(P0.y * 1.6f, P1.y + P10.z) * runts_k * (1.0f + 0.6f * hv) * (1.0f + hv) + 0.5f) * hset + L.emerge;
-	const float3 bound_c = root + float3(0.0f, 0.5f * hbound, 0.0f);
-	const float bound_r = 0.75f * hbound + 0.3f;
-	// Behind a wall, a fence, a barrel or a hill of this frame's depth the lane keeps only its shadow casters.
 #ifdef GRIZZLY_VULKAN
+	// Behind a wall, a fence, a barrel or a hill of this frame's depth the lane keeps only its shadow casters.
 #if GRASS_PART == 1
 	if ((L.chan & 1u) != 0u && !(grass_visible(bound_c, bound_r) && !hzb_sphere_hidden(bound_c, bound_r)))
 		L.chan &= ~1u;
@@ -778,6 +796,14 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	const bool sh_mid = (tflags & 4u) != 0u;
 #endif
 #else
+	// (The tallest tuft of the tallest patch: the heights' spread below, the runts' share made up for; a leaf that
+	// turns over is up to 1.6 times its length, grass_warp_of. The sphere holds a blade laid flat from its root.)
+	const float hv = neat ? 0.0f : P31.x;
+	const float runts_k = neat ? 1.0f : 1.0f / (1.0f - 0.375f * P31.y);
+	const float hbound = (max(P0.y * 1.6f, P1.y + P10.z) * runts_k * (1.0f + 0.6f * hv) * (1.0f + hv) + 0.5f) * hset + L.emerge;
+	const float3 bound_c = root + float3(0.0f, 0.5f * hbound, 0.0f);
+	const float bound_r = 0.75f * hbound + 0.3f;
+	// Behind a wall, a fence, a barrel or a hill of this frame's depth the lane keeps only its shadow casters.
 	const bool view = (tflags & 1u) != 0u && d < da_grass_cam.w && grass_visible(bound_c, bound_r)
 		&& !hzb_sphere_hidden(bound_c, bound_r);
 	const bool sh_near = (tflags & 2u) != 0u && d < da_grass_sh.x;
@@ -967,10 +993,22 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 			* (folded ? 0.5f : 1.0f);
 		cover_k = 1.0f + min(basal, 2.0f) * fade_b * facing;
 	}
+#ifdef GRIZZLY_VULKAN
+	// A record of the view from da_grass_copy.x on, and one of the middle cascade from da_grass_copy_sh.x on, is drawn as
+	// grass_copies blades: they keep that share of their lanes less, each at its own width (both the keep and the cover
+	// divided).
+	const float copies = grass_copies(da_grass_copy, d);
+	const float copies_sh = grass_copies(da_grass_copy_sh, d);
+#endif
 	if (view)
 	{
 		const float cover = grass_taper(d) * cover_k;
+#ifdef GRIZZLY_VULKAN
+		L.wv = grass_keep(saturate(max(area_w / wmin * cover, grass_stand(d))) * dens_keep / copies, cover * dens_keep / copies,
+			u, level);
+#else
 		L.wv = grass_keep(saturate(max(area_w / wmin * cover, grass_stand(d))) * dens_keep, cover * dens_keep, u, level);
+#endif
 		// (Where more lanes stand than their pixels need, each keeps its own width.)
 		L.wv.x = L.wv.x > 0.0f ? max(L.wv.x, 1.0f) : 0.0f;
 	}
@@ -980,7 +1018,11 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	if (sh_near)
 		L.wn = grass_keep(saturate(area_w / tn) * dens_keep, dens_keep, u, level);
 	if (sh_mid)
+#ifdef GRIZZLY_VULKAN
+		L.wm = grass_keep(saturate(area_w / tm) * dens_keep / copies_sh, dens_keep / copies_sh, u, level);
+#else
 		L.wm = grass_keep(saturate(area_w / tm) * dens_keep, dens_keep, u, level);
+#endif
 	L.rec_v = L.wv.x > 0.0f;
 	L.rec_n = L.wn.x > 0.0f;
 	L.rec_m = L.wm.x > 0.0f;
@@ -1045,7 +1087,12 @@ void	grass_evaluate	(inout grass_lane L, int2 g, uint seed, float h[16], float2 
 	L.cauline = (d < da_grass_lod.y && (grass_dbg() & 16u) == 0u) ? drawn : 0u;
 	L.leaves = leaves;
 	const bool grass_leaf = !culm && form == GRASS_FORM_GRAMINOID && L.rec_v;
+#ifdef GRIZZLY_VULKAN
+	// Past the basal pairs' fade (grass_basal_share) the lane carries none.
+	L.basal = (grass_leaf && (grass_dbg() & 1u) == 0u && grass_basal_share(d) > 0.0f) ? min(uint(P22.z + h[14]), GRASS_BASAL_MAX) : 0u;
+#else
 	L.basal = (grass_leaf && (grass_dbg() & 1u) == 0u) ? min(uint(P22.z + h[14]), GRASS_BASAL_MAX) : 0u;
+#endif
 	// The litter shows where the sward is thin: all of it in spring and autumn, a fifth under the summer canopy.
 	// (A laid patch is a mat: its straws lie on the ground between what still stands, and the soil does not show.)
 	const float litter = grass_comm(c, 4).x * lerp(1.0f, 0.2f, K0.y) * (1.0f + 2.0f * L.laid);
@@ -1909,16 +1956,21 @@ void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
 	}
 	const uint litter_v = L.litter;
 	const uint extra_v = cauline_v + basal_v + litter_v;
-	const uint bin_x = lod == 0u ? GRASS_BIN_SHORT : bin_v;
+	// The short leaves of a near lane are the short bin's. A middle or a far lane keeps them with its own record - but
+	// a middle lane's stem that carries leaves and nothing else: those are a few pixels long there, a triangle each.
+	const uint bin_x = lod == 0u ? GRASS_BIN_SHORT
+		: ((lod == 1u && cauline_v != 0u && basal_v + litter_v == 0u) ? GRASS_BIN_SHORT3 : bin_v);
 	const bool split = bin_x != bin_v && extra_v != 0u;
 	const bool head_v = L.headed && L.rec_v && lod < 2u;
 	const bool head_n = L.headed && L.rec_n;
 	const uint bin_h = lod == 0u ? GRASS_BIN_HEAD0 : (L.d < 0.5f * (da_grass_lod.x + da_grass_lod.y) ? GRASS_BIN_HEAD1 : GRASS_BIN_HEAD1 + 1u);
+	// The middle cascade's casters from da_grass_copy_sh.x on stand for several blades each.
+	const uint bin_m = L.d >= da_grass_copy_sh.x ? GRASS_BIN_SH_MID_X : GRASS_BIN_SH_MID;
 	const uint n_main = split ? 1u : 1u + extra_v;
 
 	// ---- The records' places: per wave and bin, one atomic -------------------------------------------
 	// (A lane asks each bin for at most one run: its view record with or without its extras, the extras' own run in the
-	// short bin, its near and middle casters, its two heads.)
+	// short bin or the stem leaves' one, its near and middle casters, its two heads.)
 	uint pos_v = 0u, pos_x = 0u, pos_n = 0u, pos_m = 0u, pos_h = 0u, pos_hn = 0u;
 	[unroll] for (uint b = 0; b < GRASS_NBINS; ++b)
 	{
@@ -1929,7 +1981,7 @@ void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
 			want = extra_v;
 		if (L.rec_n && b == GRASS_BIN_SH_NEAR)
 			want = 1u + cauline_n;
-		if (L.rec_m && b == GRASS_BIN_SH_MID)
+		if (L.rec_m && b == bin_m)
 			want = 1u;
 		if (head_v && b == bin_h)
 			want = 1u;
@@ -1948,7 +2000,7 @@ void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
 		pos_v = b == bin_v ? pos : pos_v;
 		pos_x = b == bin_x && split ? pos : pos_x;
 		pos_n = b == GRASS_BIN_SH_NEAR ? pos : pos_n;
-		pos_m = b == GRASS_BIN_SH_MID ? pos : pos_m;
+		pos_m = b == bin_m ? pos : pos_m;
 		pos_h = b == bin_h ? pos : pos_h;
 		pos_hn = b == GRASS_BIN_HEAD_SH ? pos : pos_hn;
 	}
@@ -2018,8 +2070,8 @@ void main(uint3 gid : SV_GroupID, uint gi : SV_GroupIndex)
 	}
 	grass_store_cauline_wave(L.rec_n && near_fits, at_n + 1u, cauline_n, L.wn, L, flags_n, p, hemi, false);
 	L.flags = flags_all & ~GRASS_F_HEAD;
-	if (L.rec_m && pos_m < grass_bin_cap(GRASS_BIN_SH_MID))
-		grass_store(grass_bin_base(GRASS_BIN_SH_MID) + pos_m, L.wm, L, hemi, L.cur);
+	if (L.rec_m && pos_m < grass_bin_cap(bin_m))
+		grass_store(grass_bin_base(bin_m) + pos_m, L.wm, L, hemi, L.cur);
 
 	const uint head_bits = L.head_type | ((L.thatch ? 1u : 0u) << 4) | ((seed >> 16) << 16);
 	if (head_v_fits)

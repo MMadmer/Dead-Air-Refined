@@ -618,4 +618,39 @@ By class: LOD1 0.66, the short bin 0.38, LOD2 0.37, LOD0 0.25.
 **The grass's time is its amount**: the lanes evaluated and the vertices drawn, each at about the price the same
 maths has anywhere else in the frame. What is left to take is the picture's own: 5 vertices in place of 7 on the far
 two thirds of LOD1 (0.08 ms), a far field generated every other frame (0.3 ms, with the edge of the screen and the
-occluders' silhouettes a frame late), a shorter d2 or a thinner stand. None of them is taken.
+occluders' silhouettes a frame late), a shorter d2 or a thinner stand. None of them is taken; section 14 is what was.
+
+## 14. One blade worked out, four drawn (20.12.2026)
+
+Where the amount cannot shrink on the screen it can shrink behind it: past `d2` one record is drawn as four blades, and
+the middle cascade's casters from 20 m on alike (`GRASS.md`, "Copies"). The same save and settings, the old path in the
+same build (`r__dbg_grass 12288`), three readings of each in turn, ms:
+
+| | Frame | Grass draw | Generation | Sun |
+|---|---|---|---|---|
+| Before | 14.76 | 2.08 | 1.31 | 2.00 |
+| After | 14.29 | 2.05 | 0.85 | 2.01 |
+| | **-0.47** | -0.03 | **-0.46** | 0 |
+
+By part: the copies take 0.46 ms off the generation (a third of it) and give 0.06 back to the draw, whose far bins put
+up four triangles a record; a stem's leaves as triangles between `d1` and `d2` take 0.09 off the draw (202 of 3038
+thousand vertices).
+
+**The picture.** Bands of the frame at the eye and at the far view against the old path, 1440p, no wind: green less
+red moves by 0.13 of 255 at the most and the value by 0.5; two runs of one path differ by 0.05 and, with the sky, by
+up to 1. The camera standing while the generation's distance walks on: 0.1 to 0.2 pops a step on either path, two at
+the most (`grass_pops.py`). A walk of 9 m over two meadows: the change from frame to frame is the same within 1 % in
+every band and nothing flashes (`motion_flicker.py`).
+
+**What was tried and is not in the tree: strips by the size of the leaf.** 9 vertices in place of 13 from half of `d1`
+on, 5 in place of 7 past the first bin of LOD1, 5 for the short leaves past 0.65 `d1`: 250 thousand vertices, 0.10 ms.
+Each lost cover where it is seen, 4 to 12 % for the 9 vertices and 6 to 14 % for the 5, and the field went browner by
+the ground that showed. At the pixel floor a strip is as wide as the floor up to its last row and narrows to its point
+from there, so fewer rows are a longer needle at the top of the leaf, the part a field shows; the second leaf of a
+folded pair is left a single triangle; and rows set across a bent leaf's tangent pinch it. Wider floors (by the ratio of
+the covers) put the area back at the root, where the next leaf hides it; a tip dried by the strip's share, worked out
+per vertex, cost 0.07 ms. What repairs them costs what they save.
+
+**Candidates not taken**: copies between `d1` and `d2` (the eye tells single leaves there, and the estimate is 0.05 ms),
+eight blades a record past 100 m (the copies would stand further from their record than its neighbours do), copies in
+the near cascade (their shadows lie at the player's feet).

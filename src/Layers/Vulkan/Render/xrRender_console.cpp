@@ -2402,7 +2402,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__snow_glint", &ps_r__snow_glint, 0.f, 4.f);
     CMD4(CCC_RuntimeInteger, "r__snow_shells", &ps_r__snow_shells, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__snow_shadow", &ps_r__snow_shadow, 0, 1);
-    CMD4(CCC_RuntimeInteger, "r__dbg_grass", &ps_r__dbg_grass, 0, 4095);
+    CMD4(CCC_RuntimeInteger, "r__dbg_grass", &ps_r__dbg_grass, 0, 16383);
     CMD4(CCC_RuntimeFloat, "r__dbg_grass_eye", &ps_r__dbg_grass_eye, -50.f, 50.f);
     // QA: the plants (TREES.md) - the stock trees and bushes back for an A/B, the frame's numbers, one kind or one species,
     // the nearest plants; draws left out, the levels' distances scaled, every plant on one level.

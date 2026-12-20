@@ -288,7 +288,8 @@ Bins: 13-vertex blades in 2 distance bins, 7-vertex in 3, 3-vertex in 4, the nea
 43-vertex near seed heads, 13-vertex middle heads in 2 bins, the near cascade's heads, and the 7-vertex
 short bin: the short leaves of the lanes inside `d1` (basal pairs, litter, a stem's leaves, the pinnate and
 dissected leaves of forbs), drawn between the near and the middle bins (thirteen vertices drew a 15 cm basal
-leaf as finely as a 60 cm one). Their windows split the preset's record budget; a readback resizes them to
+leaf as finely as a 60 cm one). Vulkan has two more (1.7.0, 18 in all): the leaves of a stem between `d1` and `d2`,
+a triangle each, and the middle cascade's casters that stand for several blades ("Copies"). Their windows split the preset's record budget; a readback resizes them to
 what they needed (at once on an overflow, every 240 frames otherwise); a window keeps the most its bin ever asked
 for and gives way only when the windows do not all fit. It is a ring of five staging copies:
 every frame every finished copy is read, oldest first, and the counts go to the next free one, so it keeps
@@ -303,6 +304,28 @@ whole view grows fewer and wider blades, the near detail last, instead of a bin 
 ring; the nearest tiles go first, so a head or a record that finds no room is a far one. In the near sun
 cascade a forb's head that finds no room is carried by its stem's triangle (the culm's head flag tells the
 vertex shader). The natural meadows of the shipped levels stay at x1 on every preset.
+
+### Copies: one far record, several blades (Vulkan, 1.7.0)
+
+Past `d2` (45 m at Extreme) nobody can follow a single blade, and the generation costs a lane the same there as at the
+feet. A far record therefore stands for `m(d)` blades, `grass_copies`: 1 at 45 m, 4 from 52 m on. The generation keeps
+`1 / m` of the lanes it would, each at its own width, and the far bins draw a record as four triangles, copy `i` grown
+in by `saturate(m - i)`: the expected number of blades on the screen is the same at every distance, and no copy
+appears at once. A copy (`grass_copy_place`) stands on the plane of the record's ground within `grass_copy_reach`
+(0.3 m at 45 m, 0.78 m at the edge of the field: 0.7 of the way to the next record), turned by up to 0.4 rad, 0.85 to
+1.15 of the height, with a warp and a bob of its own; species, colour, wind and trampling are the record's. The boxes
+and spheres the grass is culled by take the copies' spread and height in. The middle
+cascade's casters do the same from 20 m, all of them by 30 m (within 0.30 m), in a bin of their own; the near cascade
+and everything inside `d2` are never copies, so no blade under the player's feet has a twin. `da_grass_veye` is the
+point the generation measured its distances from: the draws must ask `m` of the same one.
+
+**A stem's leaves between `d1` and `d2` are a triangle each**: they are a few pixels long there. The triangle covers
+what its 7-vertex strip covers, the pixel floor included (`grass_tri_width`: twice the strip's cover is the triangle's
+width at its root), and is dry at the tip by the strip's share (`grass_tri_dry`). The strip turns into it over the last
+fifth before `d1`. A lane that also carries basal leaves or litter keeps the strips.
+
+The leaves themselves keep 13 and 7 vertices: strips of 9 and 5 were tried and lose 4 to 14 % of the visible cover
+(`vulkan-native/PERF_DESIGN.md`, section 14).
 
 ### Keep: the pixel rule with coverage preserved
 
@@ -798,7 +821,9 @@ the look pass): from 1 % lower (DX12, turning) to 23 % higher (DX11).
   8 no early out, 16 no stem leaves, 32 presence by the palette near the camera too, 64 end every lane after
   the early out, 128 no wind, 256 the stock reach (no thinning, the detail radius), 512 presence back to the
   palette's weight from `d1` to `d2` (1.6.1), 1024 no distance boost of the gusts (1.6.3), 2048 the stand without
-  its disorder: every blade at its species' neat mean (1.6.7).
+  its disorder: every blade at its species' neat mean (1.6.7), 4096 every far record one blade (no copies), 8192 a
+  middle lane's stem leaves as strips (none as a triangle); the last two are Vulkan's, 1.7.0, and 12288 is the grass
+  before both.
 - `tools/qa/water/grass_look.lua`: the stand at rest through the months (`qa_look_months`), from the eye, a
   photographer's metre, the ground and afar (`qa_look_views`), the meadow's own stand or pinned species in turn
   (`qa_look_species`), under a frozen light wind: two builds compare blade for blade.

@@ -11,9 +11,15 @@
 RWByteAddressBuffer	da_grass_counts	: register(u0);	// [0, NBINS) records written, [NBINS, 2 NBINS) drawn
 RWByteAddressBuffer	da_grass_args	: register(u1);	// 20 bytes per bin
 
+#ifdef GRIZZLY_VULKAN
+uniform float4	da_grass_bin_cap[5];	// records each bin holds
+uniform float4	da_grass_args_n[5];		// indices per instance of each bin's vertex class
+uniform float4	da_grass_args_i[5];		// first index of that class
+#else
 uniform float4	da_grass_bin_cap[4];	// records each bin holds
 uniform float4	da_grass_args_n[4];		// indices per instance of each bin's vertex class
 uniform float4	da_grass_args_i[4];		// first index of that class
+#endif
 
 float	grass_c	(float4 v, uint i)	{ return i == 0u ? v.x : (i == 1u ? v.y : (i == 2u ? v.z : v.w)); }
 

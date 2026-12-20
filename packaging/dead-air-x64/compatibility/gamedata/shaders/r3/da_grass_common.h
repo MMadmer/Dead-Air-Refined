@@ -27,6 +27,41 @@ float	grass_ground_decode	(float v)	{ return v; }
 #endif
 
 // ---- Draw bins (a fixed window of the blade or head buffer each, near to far) ------------------------
+#ifdef GRIZZLY_VULKAN
+// The Vulkan renderer's bins (da_grass_blades.cpp bin_class holds each bin's vertices): the view's blades by their
+// distance, the short leaves, and - the view's from da_grass_copy.x on, the middle cascade's from da_grass_copy_sh.x
+// on - records that stand for several blades each.
+#define GRASS_NBINS			18
+#define GRASS_BIN_LOD0		0	// the near blades, 13 vertices, 2 distance bins
+#define GRASS_BIN_LOD1		2	// the middle blades, 7 vertices, 3 bins
+#define GRASS_BIN_LOD2		5	// the far triangles, 4 bins: the bins from da_grass_copy.x on draw a record as GRASS_COPIES blades
+#define GRASS_VIEW_BINS		9
+#define GRASS_BIN_SH_NEAR	9	// sun near cascade, 7 vertices
+#define GRASS_BIN_SH_MID	10	// sun middle cascade, 3 vertices, one blade a record (nearer than da_grass_copy_sh.x)
+#define GRASS_BIN_HEAD0		11	// seed heads, 43 vertices
+#define GRASS_BIN_HEAD1		12	// seed heads, 13 vertices, 2 bins
+#define GRASS_BIN_HEAD_SH	14	// seed heads in the near cascade, 13 vertices
+#define GRASS_BIN_SHORT		15	// the short leaves of the near lanes (basal pairs, litter, a stem's leaves) and their cut
+								// leaves, 7 vertices
+#define GRASS_BIN_SHORT3	16	// the leaves of a middle lane's stem that has no other short leaves, 3 vertices
+#define GRASS_BIN_SH_MID_X	17	// sun middle cascade from da_grass_copy_sh.x on, GRASS_COPIES blades a record
+#define GRASS_COPIES		4	// blades a record of the copy bins is drawn as: itself and 3 copies
+// The counters (da_grass_counts) after the bins' written and drawn records: the groups the depth hid, then the lanes
+// the select kernel listed for the evaluate kernel.
+#define GRASS_COUNT_HIDDEN	(2u * GRASS_NBINS)
+#define GRASS_COUNT_LIST	(2u * GRASS_NBINS + 1u)
+
+// The blades one far record stands for at d metres from the camera, 1 .. 1 + copy.z (copy: da_grass_copy for the view
+// and da_grass_copy_sh for the middle cascade in the generation, da_grass_vcopy in the draws: x where the copies begin,
+// y 1 / the metres over which they grow in, z the copies of a record past that, w their spread). The generation keeps
+// 1 / grass_copies of the lanes it would, the draws put copy i of a record up by saturate(grass_copies - i): the same
+// blades on the screen, and in the shadow map, at any distance.
+float	grass_copies		(float4 copy, float d)	{ return 1.0f + copy.z * saturate((d - copy.x) * copy.y); }
+// How wide round its record's root the copies stand (m): the radius of a disc of the area they fill, 0.7 of the way
+// between two records there. They fill it as a square (grass_copy_place), whose corners are GRASS_COPY_CORNER as far.
+#define GRASS_COPY_CORNER	1.2534f
+float	grass_copy_reach	(float4 copy, float d)	{ return copy.z > 0.0f && d > copy.x ? copy.w * sqrt(d) : 0.0f; }
+#else
 #define GRASS_NBINS			16
 #define GRASS_BIN_LOD0		0	// 13-vertex blades, 2 distance bins
 #define GRASS_BIN_LOD1		2	// 7-vertex blades, 3 bins
@@ -38,6 +73,7 @@ float	grass_ground_decode	(float v)	{ return v; }
 #define GRASS_BIN_HEAD1		12	// seed heads, 13 vertices, 2 bins
 #define GRASS_BIN_HEAD_SH	14	// seed heads in the near cascade, 13 vertices
 #define GRASS_BIN_SHORT		15	// the short leaves of the near lanes (basal pairs, litter, a stem's leaves), 7 vertices
+#endif
 
 #define GRASS_REC			64	// bytes per blade record
 #define GRASS_HEAD_REC		16	// bytes per head record

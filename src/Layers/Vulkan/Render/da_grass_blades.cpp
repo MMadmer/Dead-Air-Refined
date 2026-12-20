@@ -546,10 +546,13 @@ s32 da_grass_object_profile(const CDetail& object)
 namespace
 {
 // The layout of the shaders' buffers (r3\da_grass_common.h).
-constexpr u32 kBins = 16;
+constexpr u32 kBins = 18;
 constexpr u32 kViewBins = 9;
 constexpr u32 kBinLod0 = 0, kBinLod1 = 2, kBinLod2 = 5, kBinShNear = 9, kBinShMid = 10;
 constexpr u32 kBinHead0 = 11, kBinHead1 = 12, kBinHeadSh = 14, kBinShort = 15;
+// The middle lanes' stem leaves (a triangle each) and the middle cascade's casters that stand for several blades
+// (da_grass_common.h).
+constexpr u32 kBinShort3 = 16, kBinShMidX = 17;
 constexpr u32 kRec = 64, kHeadRec = 16;
 constexpr u32 kProfF4 = 32, kSeasF4 = 9, kCommF4 = 19, kCommRows = 16;
 constexpr u32 kTabSeas = da_grass_species * kProfF4;
@@ -579,10 +582,10 @@ constexpr u32 kMaxGroups = 49152;
 // view (its shadow's, Tile::level_alt), the tile's height range for the depth test of its box.
 constexpr u32 kGroupBytes = 32;
 // The counters after the bins' written and drawn records: the groups this frame's depth hid.
-constexpr u32 kCountHidden = 32;
+constexpr u32 kCountHidden = 2 * kBins;
 // Then the lanes the select kernel listed for the evaluate kernel (da_grass_select.cs).
-constexpr u32 kCountList = 33;
-constexpr u32 kCountWords = 34;
+constexpr u32 kCountList = kCountHidden + 1;
+constexpr u32 kCountWords = kCountList + 1;
 // The evaluate kernel's list: a lane of every group at the most.
 constexpr u32 kMaxList = kMaxGroups * 64;
 // Deformer stamps the push field takes per frame, 32 bytes each.
@@ -606,35 +609,61 @@ constexpr float kPushRest = 17.5f;
 constexpr float kPushAttack = 0.06f;
 // The near sun cascade's box (render_phase_sun.cpp, m_sun_cascades[0].size).
 constexpr float kNearReach = 20.f;
+// Far records stand for several blades (da_grass_common.h grass_copies): one lane in kCopies is grown, and the draw
+// puts its blade up with kCopies - 1 copies beside it, each of its own place, turn and height. The view's copies begin
+// with the far triangles at d2 (never nearer than kCopyFromMin: a blade there is a line a pixel wide and a dozen tall)
+// and grow in over kCopyGrow of that distance, one after another, as the lanes they stand for go. The middle sun
+// cascade's casters do the same from where the near cascade's reach ends, over kCopyShGrow of it: a caster there is a
+// stroke some texels long in a map of several centimetres a texel.
+constexpr u32 kCopies = 4;
+constexpr float kCopyFromMin = 40.f, kCopyGrow = 0.15f, kCopyShGrow = 0.5f;
+// The typical leaf of the pixel rule (ring_level) and the typical caster of the middle cascade.
+constexpr float kLeafWidth = 0.006f, kCasterWidth = 0.012f;
+// A copy stands within this share of the way between two records of the typical leaf (the pixel rule's spacing, the
+// middle cascade's keep), so the copies fill the ground between the records instead of standing as knots on them.
+constexpr float kCopySpread = 0.7f;
+// The corner of the square the copies fill against its disc's radius (GRASS_COPY_CORNER), and the tallest copy of a
+// record (grass_copy_place).
+constexpr float kCopyCorner = 1.2534f, kCopyTall = 1.15f;
 // Staging copies of the bin counts in flight: enough for a GPU-bound frame queue of any depth to keep
 // one free for the next copy.
 constexpr u32 kReadbacks = 5;
 
 
-// Vertex classes of the index buffer, 32 blades (or heads) per instance: 13 / 7 / 3-vertex strips, the
-// 43-vertex near head (core 13 + 6 branches of 5) and the 13-vertex middle head (core 7 + 2 of 3).
+// Vertex classes of the index buffer, 32 blades (or heads) per instance: 13 / 7 / 3-vertex strips, a far record's
+// kCopies triangles, the 43-vertex near head (core 13 + 6 branches of 5) and the 13-vertex middle head (core 7 + 2 of 3).
 enum : u32
 {
     vc13,
     vc7,
     vc3,
+    vc3x,
     vcH43,
     vcH13,
-    vcCount,
-    vcNone = vcCount
+    vcCount
 };
 struct VertexClass
 {
     u32 verts, indices, first;
 };
 VertexClass g_vclass[vcCount]{};
-constexpr u32 kBinClass[kBins] = {vc13, vc13, vc7, vc7, vc7, vc3, vc3, vc3, vc3, vc7, vc3, vcH43, vcH13, vcH13, vcH13, vc7};
+constexpr u32 kBinClass[kBins] = {vc13, vc13, vc7, vc7, vc7, vc3, vc3, vc3, vc3, vc7, vc3, vcH43, vcH13, vcH13, vcH13, vc7,
+    vc3, vc3};
 // LOD each bin draws with (da_grass_draw.w: 0..2 view, 3 near cascade, 4 middle cascade).
-constexpr u32 kBinLod[kBins] = {0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 4, 0, 1, 1, 3, 1};
+constexpr u32 kBinLod[kBins] = {0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 4, 0, 1, 1, 3, 1, 1, 4};
 // Each bin's first share of its buffer, before the readback has measured anything.
-constexpr float kBinShare[kBins] = {0.05f, 0.06f, 0.08f, 0.07f, 0.07f, 0.05f, 0.06f, 0.08f, 0.1f, 0.1f, 0.14f,
-    0.25f, 0.30f, 0.30f, 0.15f, 0.14f};
+constexpr float kBinShare[kBins] = {0.05f, 0.06f, 0.08f, 0.07f, 0.07f, 0.05f, 0.05f, 0.04f, 0.04f, 0.1f, 0.1f,
+    0.25f, 0.30f, 0.30f, 0.15f, 0.14f, 0.06f, 0.04f};
 bool bin_is_head(u32 b) { return b >= kBinHead0 && b <= kBinHeadSh; }
+// The vertex class a bin draws with: the far bins from copy_bin on and, with copies_sh, the middle cascade's second bin
+// draw a record as kCopies triangles; the middle lanes' stem leaves are a triangle each, or (QA: r__dbg_grass 8192,
+// leaf_tris off) the strips of their level of detail.
+u32 bin_class(u32 b, u32 copy_bin, bool copies_sh, bool leaf_tris)
+{
+    if ((b >= copy_bin && b < kViewBins) || (b == kBinShMidX && copies_sh))
+        return vc3x;
+    return b == kBinShort3 && !leaf_tris ? vc7 : kBinClass[b];
+}
 
 // The grass columns of preset 0..4 (minimum..extreme): pixel floor k_px (render pixels), LOD switch
 // distances d1/d2 (m), blades in the middle sun cascade, blade and head records.
@@ -774,7 +803,23 @@ struct Latch
     float bin_far[12]{};
     u32 base[kBins]{}, cap[kBins]{};
     u32 frame_mod{};
+    // A middle lane's stem leaves are drawn as a triangle each: a few pixels long there.
+    bool leaf_tris{};
+    // grass_copies' argument (da_grass_common.h) for the view's records and for the middle cascade's casters: where the
+    // copies begin, 1 / the metres they grow in over, the copies of a record (0: none), their spread.
+    Fvector4 copy{}, copy_sh{};
+    // The bins' vertex classes of the frame (bin_class).
+    u32 cls[kBins]{};
 };
+
+// The blades a far record stands for at d (da_grass_common.h grass_copies) and how wide round it they stand.
+float copies_at(const Fvector4& copy, float d) { return 1.f + copy.z * std::clamp((d - copy.x) * copy.y, 0.f, 1.f); }
+float copy_reach(const Fvector4& copy, float d) { return copy.z > 0.f && d > copy.x ? copy.w * std::sqrt(d) : 0.f; }
+// The farthest any copy of the frame stands from its record.
+float copy_reach_max(const Latch& L)
+{
+    return kCopyCorner * std::max(copy_reach(L.copy, L.R), copy_reach(L.copy_sh, L.mid_reach));
+}
 
 // What a tile's slots hold for the blades, the same in every frame (build_tiles): per community the most presence x
 // cover of its slots (the frame's density of the community multiplies it), the slots' heights. Ghost of Tsushima's grass
@@ -1063,7 +1108,8 @@ bool create_geometry()
         u32 core_pairs;
         u32 branches, branch_pairs;
     };
-    constexpr Shape shapes[vcCount] = {{13, 6, 0, 0}, {7, 3, 0, 0}, {3, 1, 0, 0}, {43, 6, 6, 2}, {13, 3, 2, 1}};
+    constexpr Shape shapes[vcCount] = {{13, 6, 0, 0}, {7, 3, 0, 0}, {3, 1, 0, 0}, {3 * kCopies, 1, kCopies - 1, 1},
+        {43, 6, 6, 2}, {13, 3, 2, 1}};
     xr_vector<u16> indices;
     for (u32 c = 0; c < vcCount; ++c)
     {
@@ -1102,7 +1148,7 @@ void layout_bins(const float (&need)[kBins])
         const bool head = bin_is_head(b);
         const u32 total = head ? g.heads : g.records;
         const float sum = head ? sum_h : sum_b;
-        u32 cap = (kBinClass[b] == vcNone || sum <= 0.f) ? 0u : u32(float(total) * need[b] / sum);
+        u32 cap = sum <= 0.f ? 0u : u32(float(total) * need[b] / sum);
         cap &= ~31u;
         u32& at = head ? at_h : at_b;
         g.base[b] = at;
@@ -1704,13 +1750,16 @@ void fill_tint(float day, float R, float grass_visible, float height)
 
 // ---- Tiles of the frame (detail calc task) -----------------------------------------------------------
 // The lattice level that still holds every lane the view keeps at d: the stand's share, or the typical 6 mm leaf's by the
-// pixel rule.
+// pixel rule, over the blades a record stands for there.
 u32 ring_level(const Latch& L, float d)
 {
     const float x = std::max(d - L.d1, 0.f) * L.stand_inv;
-    const float share = std::max(1.f / (1.f + x * x), 0.006f / std::max(L.wmin_per_m * d, 1e-6f)) * (1.f + kBand);
+    const float share =
+        std::max(1.f / (1.f + x * x), kLeafWidth / std::max(L.wmin_per_m * d, 1e-6f)) * (1.f + kBand) / copies_at(L.copy, d);
     return share >= 1.f ? 0u : u32(std::floor(std::log2(1.f / share)));
 }
+// The levels the middle cascade's keep loses at d to the blades its records stand for.
+u32 copy_levels(const Latch& L, float d) { return u32(std::floor(std::log2(copies_at(L.copy_sh, d)))); }
 
 int floor_div(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
 
@@ -1823,6 +1872,7 @@ void build_tiles()
     const float reach = std::max({L.R, near_reach, L.shadow_mid ? L.mid_reach : 0.f});
     const u32 k_max = std::min(ring_level(L, reach) / 2u, 6u);
     const float hmax = g.level_hmax * L.height;
+    const float tall = L.copy.z > 0.f || L.copy_sh.z > 0.f ? kCopyTall : 1.f;
     // Shadow-only tiles start at the level their (coarser) shadow keep needs.
     const auto shadow_level = [&L](float texel) {
         const float keep = std::min(1.f, g.max_area_width / std::max(texel, 1e-4f)) * (1.f + kBand);
@@ -1920,10 +1970,10 @@ void build_tiles()
         const u32 jv = dmax_view >= L.dlat ? 0u : u32(std::floor(std::log2(L.dlat / dmax_view)));
         // Lanes leave their lattice cell by the jitter and the clump pull, and a laid culm reaches out of it by most
         // of its length: the box takes them in.
-        const float reach_out = tile_margin(hmax);
+        const float reach_out = tile_margin(hmax) + copy_reach_max(L);
         Fbox box;
         box.vMin.set(x0 - reach_out, ymin, z0 - reach_out);
-        box.vMax.set(x1 + reach_out, ymax + hmax, z1 + reach_out);
+        box.vMax.set(x1 + reach_out, ymax + hmax * tall, z1 + reach_out);
         u32 mask = L.view.getMask();
         const bool view = dn < L.R && L.view.testAABB(box.data(), mask) != fcvNone;
         const bool want_near = near_reach > 0.f && dn < near_reach;
@@ -1934,7 +1984,9 @@ void build_tiles()
         const bool sh_near = want_near && (view || cast), sh_mid = want_mid && (view || cast_mid);
         if (!view && !sh_near && !sh_mid)
             continue;
-        u32 level = view ? ring + (sh_near || sh_mid ? j : jv) : (sh_near ? level_near : level_mid) + j;
+        // (A middle cascade's caster stands for as many blades as a record of the view there.)
+        const u32 level_cast = level_mid + copy_levels(L, dn);
+        u32 level = view ? ring + (sh_near || sh_mid ? j : jv) : (sh_near ? level_near : level_cast) + j;
         level = std::min({level, 2 * k + 9, kLmax - 1});
         const u32 n = u32(32 << k) >> (level >> 1);
         const u32 lanes = (level & 1) ? n * (n / 2) : n * n;
@@ -1948,7 +2000,7 @@ void build_tiles()
             const bool mid_alt = want_mid && (mid_turn > 0.f ? casts_into_view(L, box, mid_turn) : cast_alt);
             tile.flags_alt = (near_alt ? 2u : 0u) | (mid_alt ? 4u : 0u);
             // Never finer than the view's own level: far off the view's rings are coarser than a shadow's keep.
-            tile.level_alt = std::max(level, std::min({(near_alt ? level_near : level_mid) + j, 2 * k + 9, kLmax - 1}));
+            tile.level_alt = std::max(level, std::min({(near_alt ? level_near : level_cast) + j, 2 * k + 9, kLmax - 1}));
             const u32 na = u32(32 << k) >> (tile.level_alt >> 1);
             tile.lanes_alt = tile.flags_alt ? ((tile.level_alt & 1) ? na * (na / 2) : na * na) : 0u;
         }
@@ -2055,8 +2107,13 @@ void dispatch(CBackend& cmd, const ref_shader& shader, u32 gx, u32 gy, std::init
 
 void set_bins(CBackend& cmd, pcstr name, const u32 (&values)[kBins])
 {
-    for (u32 i = 0; i < 4; ++i)
-        cmd.set_ca(name, i, float(values[i * 4]), float(values[i * 4 + 1]), float(values[i * 4 + 2]), float(values[i * 4 + 3]));
+    for (u32 i = 0; i < (kBins + 3) / 4; ++i)
+    {
+        float row[4]{};
+        for (u32 j = 0; j < 4 && i * 4 + j < kBins; ++j)
+            row[j] = float(values[i * 4 + j]);
+        cmd.set_ca(name, i, row[0], row[1], row[2], row[3]);
+    }
 }
 
 // The reed beds' rise (defined with them below).
@@ -2075,6 +2132,9 @@ void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, flo
     cmd.set_c("da_grass_vmisc", float(L.frame_mod), L.motion ? (da_temporal_active() ? 2.f : 1.f) : 0.f, L.height,
         float(ps_r__dbg_grass));
     cmd.set_c("da_grass_vshade", L.caster_reach, L.sun_share, 0.f, 0.f);
+    // (A cascade's draw: the casters' copies.)
+    cmd.set_c("da_grass_vcopy", texel > 0.f ? L.copy_sh : L.copy);
+    cmd.set_c("da_grass_veye", L.lod.x, L.lod.y, L.lod.z, 0.f);
     cmd.SRVSManager.SetVSResource(0, g.blades_b.srv);
     cmd.SRVSManager.SetVSResource(1, g.tables_b.srv);
     cmd.SRVSManager.SetVSResource(2, g.counts_b.srv);
@@ -2088,10 +2148,20 @@ void draw_bins(CBackend& cmd, const ref_shader& shader, u32 first, u32 last, flo
     const float still_from = kBobAmp * kBobRate * tallest * std::max(Device.fTimeDelta, 0.f) / (0.25f * px_at_1m);
     for (u32 b = first; b <= last; ++b)
     {
-        if (!L.cap[b] || kBinClass[b] == vcNone)
+        if (!L.cap[b])
             continue;
-        const VertexClass& vc = g_vclass[kBinClass[b]];
+        const VertexClass& vc = g_vclass[L.cls[b]];
         cmd.set_c("da_grass_draw", float(L.base[b]), float(b), float(vc.verts), float(kBinLod[b]));
+        // Where the bin's strips turn into the next coarser ones (da_grass_draw2 yz: the morph's metres; w below zero:
+        // onto the far triangle and its plain warp): the near blades into 7 vertices by d1, the middle ones and the
+        // stem leaves' triangles into the far triangle by d2, a stem's leaves of the short bin into their triangles
+        // by d1.
+        float at = 0.f, plain = 1.f;
+        if (b < kBinLod1 || (b == kBinShort && L.leaf_tris))
+            at = L.d1;
+        else if (b < kBinLod2 || b == kBinShort3)
+            at = L.d2, plain = -1.f;
+        cmd.set_c("da_grass_draw2", L.cls[b] == vc3x ? float(kCopies) : 1.f, 0.8f * at, at, plain);
         const bool still = kBinLod[b] == 2 && b < kViewBins && L.bin_far[b - 1] >= still_from;
         cmd.set_c("da_grass_vshade", L.caster_reach, L.sun_share, still ? 1.f : 0.f, 0.f);
         cmd.RenderIndirect(g.args_b.buf, b * 20, 1);
@@ -2294,7 +2364,7 @@ void read_back(gvk::Context* ctx)
         const u32 cascades = g.staging_cascades[slot];
         const auto written = [cascades](u32 b) {
             return b == kBinShNear ? (cascades & 1u) != 0u
-                : b == kBinShMid  ? (cascades & 2u) != 0u
+                : (b == kBinShMid || b == kBinShMidX) ? (cascades & 2u) != 0u
                 : b == kBinHeadSh ? cascades == 3u
                                   : true;
         };
@@ -2313,7 +2383,7 @@ void read_back(gvk::Context* ctx)
         const float keep[2]{asked[0] > float(g.records) ? 0.995f : 1.f, asked[1] > float(g.heads) ? 0.995f : 1.f};
         for (u32 b = 0; b < kBins; ++b)
         {
-            if (kBinClass[b] == vcNone || !written(b))
+            if (!written(b))
                 continue;
             const float want = std::max(float(g.counts_seen[b]) * 1.3f, 256.f);
             g.need[b] = std::max(want, g.need[b] * keep[bin_is_head(b)]);
@@ -2779,12 +2849,35 @@ void da_grass_frame_latch()
         L.wave_prev[i * 2] = in.wave_prev;
         L.wave_prev[i * 2 + 1] = in.wind_prev;
     }
-    // View bins: two near, three middle, four far (geometric), near to far.
-    const float q = std::pow(std::max(L.R / L.d2, 1.f), 0.25f);
-    const float bounds[kViewBins] = {L.d1 * 0.5f, L.d1, L.d1 + (L.d2 - L.d1) / 3.f, L.d1 + 2.f * (L.d2 - L.d1) / 3.f, L.d2,
-        L.d2 * q, L.d2 * q * q, L.d2 * q * q * q, L.R + 1.f};
+    // The far records' copies: none where the reach ends before they would begin (QA: r__dbg_grass 4096 none at all).
+    // A copy stands within kCopySpread of the way between two records: of the view by the pixel rule's share of the
+    // lanes, sqrt(d) apart; of the middle cascade by its keep, the same all the way, taken at its reach.
+    const bool copies_on = !(ps_r__dbg_grass & 4096);
+    const float copy_from = std::max(L.d2, kCopyFromMin);
+    const bool copies = copies_on && copy_from < L.R;
+    L.copy = {copies ? copy_from : flt_max, 1.f / (kCopyGrow * copy_from), copies ? float(kCopies - 1) : 0.f,
+        kCopySpread * L.s0 * std::sqrt(float(kCopies) * L.wmin_per_m / kLeafWidth)};
+    const bool copies_sh = copies_on && L.shadow_mid && kNearReach < L.mid_reach;
+    L.copy_sh = {copies_sh ? kNearReach : flt_max, 1.f / (kCopyShGrow * kNearReach), copies_sh ? float(kCopies - 1) : 0.f,
+        kCopySpread * L.s0 * std::sqrt(float(kCopies) * 3.f * L.mid_texel / (kCasterWidth * std::max(L.mid_reach, 1.f)))};
+    L.leaf_tris = !(ps_r__dbg_grass & 8192);
+    // View bins: two near, three middle, four far (geometric), near to far. The far bins from the copies' start on draw
+    // their records as several blades: all four where the copies begin with the far triangles, else the first far bin
+    // ends where they begin.
+    const bool split = copies && copy_from > L.d2;
+    const float far0 = split ? copy_from : L.d2;
+    const u32 far_bins = split ? 3u : 4u;
+    const float q = std::pow(std::max(L.R / far0, 1.f), 1.f / float(far_bins));
+    float bounds[kViewBins] = {L.d1 * 0.5f, L.d1, L.d1 + (L.d2 - L.d1) / 3.f, L.d1 + 2.f * (L.d2 - L.d1) / 3.f, L.d2};
+    bounds[kBinLod2] = far0;
+    for (u32 b = kViewBins - far_bins; b + 1 < kViewBins; ++b)
+        bounds[b] = bounds[b - 1] * q;
+    bounds[kViewBins - 1] = L.R + 1.f;
     for (u32 i = 0; i < 12; ++i)
         L.bin_far[i] = i < kViewBins ? bounds[i] : L.R + 1.f;
+    const u32 copy_bin = copies ? kViewBins - far_bins : kViewBins;
+    for (u32 b = 0; b < kBins; ++b)
+        L.cls[b] = bin_class(b, copy_bin, copies_sh, L.leaf_tris);
     // The tables change only with the day, the height setting and the snow's grass visibility: unchanged, they are
     // neither filled nor uploaded again (64 species' keys are a few thousand curve reads a frame).
     if (day != g.tab_day || day_prev != g.tab_day_prev || L.height != g.tab_height || L.grass_visible != g.tab_visible)
@@ -2945,7 +3038,10 @@ static void set_gen_constants(CBackend& cmd, bool occlusion)
     cmd.set_c("da_grass_pwin_prev", push_window(g.pcur ^ 1u));
     cmd.set_c("da_grass_snow", L.snow ? 1.f : 0.f, float(g.pin), float(ps_r__dbg_grass),
         occlusion && (ps_r__grass_occlusion & 4) ? 1.f : 0.f);
-    cmd.set_c("da_grass_water", s_reed_emerge_k, s_reed_emerge_max, tile_margin(g.level_hmax * L.height), 0.f);
+    cmd.set_c("da_grass_water", s_reed_emerge_k, s_reed_emerge_max, tile_margin(g.level_hmax * L.height) + copy_reach_max(L),
+        0.f);
+    cmd.set_c("da_grass_copy", L.copy);
+    cmd.set_c("da_grass_copy_sh", L.copy_sh);
     for (u32 i = 0; i < 6; ++i)
         cmd.set_ca("da_grass_planes", i, L.planes[i]);
     for (u32 i = 0; i < 3; ++i)
@@ -2995,10 +3091,10 @@ void da_grass_generate(CBackend& cmd)
         set_bins(cmd, "da_grass_bin_cap", L.cap);
         u32 per_instance[kBins]{}, first_index[kBins]{};
         for (u32 b = 0; b < kBins; ++b)
-            if (kBinClass[b] != vcNone && L.cap[b])
+            if (L.cap[b])
             {
-                per_instance[b] = g_vclass[kBinClass[b]].indices;
-                first_index[b] = g_vclass[kBinClass[b]].first;
+                per_instance[b] = g_vclass[L.cls[b]].indices;
+                first_index[b] = g_vclass[L.cls[b]].first;
             }
         set_bins(cmd, "da_grass_args_n", per_instance);
         set_bins(cmd, "da_grass_args_i", first_index);
@@ -3017,6 +3113,7 @@ void da_grass_render_gbuffer(CBackend& cmd)
     draw_bins(cmd, g.s_blade, kBinLod0, kBinLod1 - 1, 0.f);
     // The short bin's leaves have their lobes cut (the only blades drawn with a discard).
     draw_bins(cmd, g.s_blade_cut, kBinShort, kBinShort, 0.f);
+    draw_bins(cmd, g.s_blade, kBinShort3, kBinShort3, 0.f);
     draw_bins(cmd, g.s_blade, kBinLod1, kViewBins - 1, 0.f);
     draw_bins(cmd, g.s_head, kBinHead0, kBinHead1 + 1, 0.f);
     cmd.set_CullMode(CULL_CCW);
@@ -3040,7 +3137,10 @@ void da_grass_render_cascade(CBackend& cmd, u32 cascade)
         draw_bins(cmd, g.s_head_shadow, kBinHeadSh, kBinHeadSh, g.latch.near_texel);
     }
     else
+    {
         draw_bins(cmd, g.s_shadow, kBinShMid, kBinShMid, g.latch.mid_texel);
+        draw_bins(cmd, g.s_shadow, kBinShMidX, kBinShMidX, g.latch.mid_texel);
+    }
     cmd.set_CullMode(CULL_CCW);
 }
 
@@ -3090,11 +3190,16 @@ void da_grass_stats()
     Msg("* [grass] preset %u, distance %u, R %.0f m, d1/d2 %.0f/%.0f m, cover %.2f at %.0f m and %.2f at R, lattice %.3f m (%.0f /m2), %u groups, %u lanes, %u of %u tiles hidden",
         g.preset, g.distance, L.R, L.d1, L.d2, taper_cover(L.R / kReach, L.d2, L.taper_inv), L.R / kReach,
         taper_cover(L.R, L.d2, L.taper_inv), L.s0, L.dlat, g.group_count, g.lane_count, g.hidden, u32(g.tiles.size()));
+    if (L.copy.z > 0.f)
+        Msg("* [grass] far records stand for %u blades from %.0f m (all of them from %.0f m, within %.2f m of the record at R)",
+            kCopies, L.copy.x, L.copy.x + 1.f / L.copy.y, copy_reach(L.copy, L.R));
+    if (L.copy_sh.z > 0.f)
+        Msg("* [grass] middle cascade casters stand for %u blades from %.0f m (all of them from %.0f m, within %.2f m at %.0f m)",
+            kCopies, L.copy_sh.x, L.copy_sh.x + 1.f / L.copy_sh.y, copy_reach(L.copy_sh, L.mid_reach), L.mid_reach);
     static constexpr pcstr names[kBins] = {"lod0 a", "lod0 b", "lod1 a", "lod1 b", "lod1 c", "lod2 a", "lod2 b", "lod2 c",
-        "lod2 d", "sun near", "sun mid", "head 0", "head 1 a", "head 1 b", "head sun", "short"};
+        "lod2 d", "sun near", "sun mid", "head 0", "head 1 a", "head 1 b", "head sun", "short", "stem leaf", "sun mid x"};
     for (u32 b = 0; b < kBins; ++b)
-        if (kBinClass[b] != vcNone)
-            Msg("* [grass]   %-9s %7u / %7u records", names[b], g.counts_seen[b], g.cap[b]);
+        Msg("* [grass]   %-9s %7u / %7u records, %2u vertices", names[b], g.counts_seen[b], g.cap[b], g_vclass[L.cls[b]].verts);
     Msg("* [grass] overflowing frames %u, budget floor x%.2f, ground window %u texels of %.2f m, %u MB of records",
         g.overflow_frames, g.floor_k, g.ground.size, g.gtexel, (g.records * kRec + g.heads * kHeadRec) >> 20);
     Msg("* [grass] occlusion %d: tiles by HOM %s, by this frame's depth lanes %s and groups %s, %u of %u groups hidden",

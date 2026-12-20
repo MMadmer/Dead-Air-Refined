@@ -27,7 +27,19 @@ GRASS_OUT	main	(uint vid : SV_VertexID, uint inst : SV_InstanceID)
 	GRASS_OUT O = (GRASS_OUT)0;
 	const uint V = uint(da_grass_draw.z);
 	const uint blade_i = inst * 32u + vid / V;
+#ifdef GRIZZLY_VULKAN
+	// A record of a copy bin is drawn as K blades of V / K vertices: copy 0 is the record's own blade.
+	const uint K = uint(da_grass_draw2.x);
+	uint Vb = V, copy = 0u, v = vid % V;
+	[branch] if (K > 1u)
+	{
+		Vb = V / K;
+		copy = v / Vb;
+		v -= copy * Vb;
+	}
+#else
 	const uint v = vid % V;
+#endif
 	const uint bin = uint(da_grass_draw.y);
 	// The leftovers of the last instance and the void records of a lane that did not fit its bin (zero
 	// shape): every vertex on one point, the rasteriser drops them.
@@ -37,19 +49,46 @@ GRASS_OUT	main	(uint vid : SV_VertexID, uint inst : SV_InstanceID)
 		return O;
 	}
 
+#ifdef GRIZZLY_VULKAN
+	grass_blade B = grass_load(uint(da_grass_draw.x) + blade_i);
+#else
 	const grass_blade B = grass_load(uint(da_grass_draw.x) + blade_i);
+#endif
 	if (B.cur.height <= 0.0f)
 	{
 		O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
 		return O;
 	}
+#ifdef GRIZZLY_VULKAN
+	// A copy grows in by the distance from the point the generation measured from, as the generation thinned the
+	// records by it; one not yet in is dropped like the leftovers.
+	uint csalt = 0u;
+	[branch] if (copy != 0u)
+	{
+		const float d_eye = distance(B.root, da_grass_veye.xyz);
+		const float cw = saturate(grass_copies(da_grass_vcopy, d_eye) - float(copy));
+		if (cw <= 0.0f)
+		{
+			O.hpos = float4(0.0f, 0.0f, 0.0f, 1.0f);
+			return O;
+		}
+		csalt = grass_copy_place(B, copy, cw, grass_copy_reach(da_grass_vcopy, d_eye));
+	}
+#endif
 	const uint p = grass_profile(B);
 	const bool culm = grass_is_culm(B);
 	const bool litter = grass_is_litter(B);
 	const bool folded = (B.flags & GRASS_F_FOLD) != 0u && !culm;
 	const uint lod = uint(da_grass_draw.w);
+#ifdef GRIZZLY_VULKAN
+	const uint pairs = (Vb - 1u) >> 1;
+	const float hash = float((B.flags ^ csalt) & 0xFFFFu) / 65536.0f;
+	// A stem's leaf of a middle lane, drawn as one triangle (GRASS_BIN_SHORT3).
+	const bool tri = pairs == 1u && lod == 1u;
+#else
 	const uint pairs = (V - 1u) >> 1;
 	const float hash = grass_hash01(B);
+#endif
 	const float4 P7 = grass_prof(p, 7), P8 = grass_prof(p, 8), P12 = grass_prof(p, 12), P14 = grass_prof(p, 14);
 	const float4 P19 = grass_prof(p, 19);
 	const uint form = uint(P19.z + 0.5f);
@@ -65,20 +104,32 @@ GRASS_OUT	main	(uint vid : SV_VertexID, uint inst : SV_InstanceID)
 
 	const float3 cam = da_grass_vcam.xyz;
 	const float d = distance(B.root, cam);
-	// The morph towards the next coarser LOD in the last fifth before its switch distance.
+	// The morph towards the next coarser LOD in the last fifth before its switch distance (Vulkan: over the draw's
+	// window, da_grass_draw2.yz).
 	float morph = 0.0f;
 #ifndef GRASS_SHADOW
+#ifdef GRIZZLY_VULKAN
+	// (In the short bin a stem's leaves alone turn, into the triangles they are past d1.)
+	if (da_grass_draw2.z > da_grass_draw2.y && (bin != GRASS_BIN_SHORT || (B.flags & GRASS_F_CAULINE) != 0u))
+		morph = smoothstep(da_grass_draw2.y, da_grass_draw2.z, d);
+#else
 	if (lod == 0u)
 		morph = smoothstep(0.8f * da_grass_vlod.x, da_grass_vlod.x, d);
 	else if (lod == 1u)
 		morph = smoothstep(0.8f * da_grass_vlod.y, da_grass_vlod.y, d);
 #endif
+#endif
 	// The bob, not in the middle cascade (large-scale wind only there).
 	const float2 bob = (lod == 4u) ? float2(0.0f, 0.0f) : grass_stem_bob(p, culm, P12.zw);
 
 	// The blade's warp; the far triangle and the middle cascade's caster (one line each) draw the plain one.
+#ifdef GRIZZLY_VULKAN
+	const grass_warp W = grass_blade_warp(B, ((folded && which == 0u) ? 0x5A5Au : 0u) ^ csalt, lod == 2u || lod == 4u);
+	const bool lo_plain = da_grass_draw2.w < 0.0f;
+#else
 	const grass_warp W = grass_blade_warp(B, (folded && which == 0u) ? 0x5A5Au : 0u, lod == 2u || lod == 4u);
 	const bool lo_plain = lod == 1u;
+#endif
 	float3 C, dC, S;
 	grass_curve_lod(B.cur, B.root, t0, culm, rows_lo, morph, yaw, bob, da_grass_vlod.z, hash, knee, W, lo_plain, C, dC, S);
 	const float t = grass_t(t0, culm);
@@ -113,7 +164,11 @@ GRASS_OUT	main	(uint vid : SV_VertexID, uint inst : SV_InstanceID)
 		const float head_part = 2.0f * B.head_area * (B.cur.width + 0.5f * B.head_eq);
 		const float w_top = 2.0f * B.cur.width + max(B.head_eq - head_part * (1.0f - head_k), 0.0f);
 		const float w_far = w_top * t;
+#ifdef GRIZZLY_VULKAN
+		float m12 = lo_plain ? morph : 0.0f;
+#else
 		float m12 = (lod == 1u) ? morph : 0.0f;
+#endif
 		if (forb_stem && lod == 3u)
 			m12 = smoothstep(0.4f * da_grass_vlod.x, 0.5f * da_grass_vlod.x, d);
 		width = far_culm ? w_far : lerp(B.cur.width * lerp(1.0f, 0.7f, t), w_far, m12);
@@ -139,7 +194,19 @@ GRASS_OUT	main	(uint vid : SV_VertexID, uint inst : SV_InstanceID)
 	const float view_z = max(dot(C - cam, da_grass_vfwd.xyz), 0.05f);
 	// Flat leaves show their projected width (edge-on thickened, GoT); never below the pixel floor.
 	const float w_proj = culm ? width : width * lerp(0.25f, 1.0f, sqrt(saturate(1.0f - dot(S, Vw) * dot(S, Vw))));
+#ifdef GRIZZLY_VULKAN
+	float hw = 0.5f * max(w_proj, side != 0.0f ? da_grass_vcam.w * view_z : 0.0f);
+	// A stem's leaf of a middle lane is the triangle of its strip's cover (grass_tri_width); in the short bin its strip
+	// turns into that triangle before the switch (its rows lie along the triangle's edge by t0 then, grass_curve_lod).
+	const float to_tri = tri ? 1.0f : (bin == GRASS_BIN_SHORT ? morph : 0.0f);
+	[branch] if (to_tri > 0.0f)
+	{
+		const float face = lerp(0.25f, 1.0f, sqrt(saturate(1.0f - dot(S, Vw) * dot(S, Vw))));
+		hw = lerp(hw, 0.5f * (1.0f - t0) * grass_tri_width(B.cur.width * cut_w * face, da_grass_vcam.w * view_z, outline), to_tri);
+	}
+#else
 	const float hw = 0.5f * max(w_proj, side != 0.0f ? da_grass_vcam.w * view_z : 0.0f);
+#endif
 	const float3 off = R * (side * hw);
 	const float3 pos = C + off;
 
@@ -186,8 +253,16 @@ GRASS_OUT	main	(uint vid : SV_VertexID, uint inst : SV_InstanceID)
 
 	// Colour along the blade; the far culm's top carries its folded head so the mean stays right (never
 	// lighter than the lighter of the culm and its head: a bright top stood out as a field of candles).
+#ifdef GRIZZLY_VULKAN
+	float3 albedo = grass_colour_tri(B, p, t, normalize(nb + float3(0.0f, 0.5f, 0.0f)), tri ? (side == 0.0f ? 2u : 1u) : 0u);
+#else
 	float3 albedo = grass_colour(B, p, t, normalize(nb + float3(0.0f, 0.5f, 0.0f)));
+#endif
+#ifdef GRIZZLY_VULKAN
+	if (culm && B.head_area > 0.0f && (far_culm || (lo_plain && morph > 0.0f)))
+#else
 	if (culm && B.head_area > 0.0f && (far_culm || (lod == 1u && morph > 0.0f)))
+#endif
 	{
 		const float3 c_head = grass_head_colour(B, p, B.stage);
 		const float3 c_root = grass_colour(B, p, 0.0f, float3(0.0f, 1.0f, 0.0f));
