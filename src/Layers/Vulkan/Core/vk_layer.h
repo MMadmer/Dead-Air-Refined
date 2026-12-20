@@ -2044,6 +2044,7 @@ private:
     friend void SetNextPresentId(gvk::SwapChain* chain, UINT64 id);
     friend void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
     friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
+    friend void EndSwapChain(gvk::SwapChain* chain);
     // `last`: the chain's provider makes none after it.
     void DestroyNative(bool last = false);
     HRESULT CreateBackBuffer();

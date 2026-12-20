@@ -383,11 +383,13 @@ void CRenderBase::OnFrameMarker(FrameMarker marker)
 }
 
 // Once per frame, after the frame's work and before the engine's limiter.
-bool CRenderBase::OwnFrameLimit(u32 fpsLimit)
+bool CRenderBase::OwnFrameLimit(u32 /*fpsLimit*/)
 {
     da_offload_frame_done();
-    return da_streamline_frame_limit(fpsLimit);
+    return false;
 }
+
+u32 CRenderBase::VsyncFrameLimit() const { return da_streamline_vsync_limit(); }
 
 void CRenderBase::ResourcesDestroyNecessaryTextures()
 {

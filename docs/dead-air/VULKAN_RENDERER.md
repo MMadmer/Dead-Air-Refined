@@ -193,7 +193,9 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 
 The manager (`da_framegen.cpp`) hands a backend the depth, the motion vectors and the hudless frame (the 3D frame
 before the interface is drawn on it), from which the interface is told apart: it is shown as drawn, never
-generated. Nothing is generated in menus and on loading screens. Both backends generate **beside the next frame**,
+generated. Frames are generated wherever a 3D scene is drawn, whatever interface lies over it - a menu, the
+console, the PDA: the hudless frame keeps the interface out of them. A menu without a scene and the loading screens
+generate nothing. Both backends generate **beside the next frame**,
 so the hudless frame is kept twice, by turns, in a target both queues own. Rates on the reference machine (RTX 3070
 Laptop, the player's settings, DLSS Quality, no frame limit, the card fully loaded):
 
@@ -220,8 +222,15 @@ that leaves it room, the rendered rate stays.
   destroyed after the chain, when the whole device is idle.
 - **Beside the next frame**: `eBlockNoClientQueues`, with every input tagged `eOnlyValidNow`, so the plugin keeps
   copies and the next frame may write the targets.
-- **Vertical sync** has no support in the plugin on Vulkan: the chain is made in the mailbox mode and Reflex holds
-  the shown rate at the display's refresh rate while vsync is on.
+- **Vertical sync** has no support in the plugin on Vulkan: the chain is made in the mailbox mode, its only one, and
+  while vsync is on the engine's own limiter holds the shown rate at the display's refresh rate
+  (`IRender::VsyncFrameLimit`, `device.cpp`: the limit divided by the frames shown for each rendered one). Measured at
+  165 Hz on 2026-12-20: 26.5 frames rendered a second at 6x, 159 shown.
+- **One swap chain in the device.** With two alive at once NVIDIA's driver (621.47) drops what it keeps for
+  `VK_NV_low_latency2`, which Reflex and the plugin run on: Reflex does nothing from then on, and
+  `vkDestroyDevice` reads the dropped object and crashes the game at its exit. The loading screen therefore has no
+  chain (`vulkan-native/ARCHITECTURE.md`, section 9), and at the exit the plugin's chain goes without another one
+  in its place (`gvk::EndSwapChain`).
 - **Focus.** The plugin generates nothing while the game's window is not the foreground window. A hidden desktop has
   none: a stand there shows rendered frames alone.
 - **GeForce RTX 20 and 30.** NVIDIA's runtime refuses them. On Vulkan, Universal MFG Unlocker

@@ -54,11 +54,9 @@ struct streamline_state
 
     // Reflex: wanted and last applied options.
     bool lowLatency{};
-    u32 limitUs{};
-    u32 refreshRate{};  // of the display, while its vsync is replaced by a frame limit (0: it is not)
+    u32 refreshRate{};  // of the display, while a frame limit takes the place of vsync (0: it does not)
     bool reflexApplied{};
     bool appliedLowLatency{};
-    u32 appliedLimitUs{};
 
     UINT pingMessage{};
     std::atomic<bool> pingPending{};
@@ -426,11 +424,10 @@ void sl_apply_reflex()
 {
     if (!g_sl.reflex)
         return;
-    if (g_sl.reflexApplied && g_sl.appliedLowLatency == g_sl.lowLatency && g_sl.appliedLimitUs == g_sl.limitUs)
+    if (g_sl.reflexApplied && g_sl.appliedLowLatency == g_sl.lowLatency)
         return;
     sl::ReflexOptions options{};
     options.mode = g_sl.lowLatency ? sl::ReflexMode::eLowLatency : sl::ReflexMode::eOff;
-    options.frameLimitUs = g_sl.limitUs;
     sl::Result result;
     {
         std::lock_guard lock(da_streamline_serial());
@@ -441,7 +438,6 @@ void sl_apply_reflex()
     // Also on a failure: a refused option is not retried every frame.
     g_sl.reflexApplied = true;
     g_sl.appliedLowLatency = g_sl.lowLatency;
-    g_sl.appliedLimitUs = g_sl.limitUs;
 }
 
 
@@ -661,7 +657,7 @@ void da_streamline_shutdown()
         gvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
     // A chain of the frame generation plugin goes while the plugin is there to take it down.
     if (g_sl.dlssgLoaded && HW.m_pSwapChain)
-        gvk::SetSwapChainProvider(HW.m_pSwapChain, nullptr);
+        gvk::EndSwapChain(HW.m_pSwapChain);
     const sl::Result result = slShutdown();
     if (result != sl::Result::eOk)
         Msg("! [Streamline] slShutdown failed (%s)", sl_result_text(result));
@@ -676,7 +672,7 @@ void da_streamline_shutdown()
     g_sl.token = nullptr;
     g_sl.constantsSet = false;
     g_sl.lowLatency = false;
-    g_sl.limitUs = 0;
+    g_sl.refreshRate = 0;
     g_sl.reflexApplied = false;
     g_sl.pingMessage = 0;
 }
@@ -731,19 +727,8 @@ void da_streamline_frame_marker(IRender::FrameMarker marker)
     }
 }
 
-bool da_streamline_frame_limit(u32 fpsLimit)
-{
-    if (!g_sl.device || !g_sl.reflex)
-        return false;
-    // DLSS frame generation takes no vsync on Vulkan: with it asked for, no more frames than the display shows.
-    if (g_sl.refreshRate && psDeviceFlags.test(rsVSync))
-        fpsLimit = fpsLimit ? std::min(fpsLimit, g_sl.refreshRate) : g_sl.refreshRate;
-    // The limit counts frames on the screen; with frame generation the driver knows the
-    // multiplier and paces the rendered frames for it.
-    const bool owned = g_sl.lowLatency && fpsLimit > 0;
-    g_sl.limitUs = owned ? u32(std::lround(1000000.0 / double(fpsLimit))) : 0;
-    return owned;
-}
+// DLSS frame generation takes no vsync on Vulkan: the engine's limiter holds what is shown at the refresh rate.
+u32 da_streamline_vsync_limit() { return psDeviceFlags.test(rsVSync) ? g_sl.refreshRate : 0; }
 
 // ---- capabilities ---------------------------------------------------------------------------
 
@@ -763,8 +748,6 @@ void da_streamline_low_latency(bool on, u32 refreshRate)
 {
     g_sl.lowLatency = on && g_sl.reflex;
     g_sl.refreshRate = g_sl.lowLatency ? refreshRate : 0;
-    if (!g_sl.lowLatency)
-        g_sl.limitUs = 0;
     sl_apply_reflex();
 }
 

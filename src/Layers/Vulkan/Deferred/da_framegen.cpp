@@ -16,7 +16,6 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/ILoadingScreen.h"
-#include "xrEngine/XR_IOConsole.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -134,18 +133,14 @@ void da_fg_stop()
     Device.dwFramesPerRender = 1;
 }
 
-// Nothing to interpolate between, or a screen the generated frames would smear.
+// The scene decides, whatever interface lies over it (a menu, the console): that is told apart by the hudless frame.
+// Asked once the scene of this frame is drawn; a frame without one never gets here.
 bool da_fg_can_generate()
 {
-    if (g_da_fg.settle || Device.dwPrecacheFrame || Device.IsAnselActive || Device.Paused())
-        return false;
-    if (!g_pGamePersistent || g_pGamePersistent->MainMenuActiveOrLevelNotExist() ||
-        g_pGamePersistent->OnRenderPPUI_query())
+    if (g_da_fg.settle || Device.dwPrecacheFrame || Device.IsAnselActive || !g_pGamePersistent)
         return false;
     if (load_screen_renderer.IsActive() ||
         (g_pGamePersistent->m_pLoadingScreen && g_pGamePersistent->m_pLoadingScreen->IsShown()))
-        return false;
-    if (Console && Console->bVisible)
         return false;
     // The velocity pass keys on this: without it the vectors are last frame's or none.
     return da_motion_vectors_active();
@@ -375,7 +370,7 @@ void da_framegen_present()
     framegen_state& fg = g_da_fg;
     if (!fg.initialised)
         return;
-    // Menus, the loading screen and the early outs of Render() prepare nothing: such a frame is
+    // A menu without a scene, the loading screen and the early outs of Render() prepare nothing: such a frame is
     // shown alone. Every Present consumes the preparation (the loading screen presents without
     // a new frame).
     if (fg.active && !fg.prepared)

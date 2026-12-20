@@ -23,6 +23,9 @@ param(
     # unfocused engine on the hidden desktop throttles its frame loop, which is fine for a
     # content check and useless for anything that measures time.
     [string]$ExtraArgs = "",
+    # "Default" is the desktop of whoever works on the machine: only there the window gets the focus and an overlay
+    # (RivaTuner Statistics Server) hooks the game, as it does the player's.
+    [string]$DesktopName = "DeadAirQA",
     # The settings every run starts from: the player's own file, read and never written. What a run measures or
     # shows is what the player's game draws.
     [string]$Settings = "D:\Games\Dead Air\appdata\user.ltx"
@@ -55,7 +58,8 @@ Remove-Item -LiteralPath $idFile -Force -ErrorAction SilentlyContinue
 $launcherFile = Join-Path ([IO.Path]::GetTempPath()) "dar-probe-launcher.pid"
 & (Join-Path $PSScriptRoot "Start-DetachedHiddenDesktopProcess.ps1") `
     -FilePath (Join-Path $Rig "xrEngine.exe") -Arguments $engineArgs `
-    -ProcessIdFile $idFile -LauncherIdFile $launcherFile -TimeoutSeconds $TimeoutSeconds | Out-Null
+    -ProcessIdFile $idFile -LauncherIdFile $launcherFile -DesktopName $DesktopName `
+    -TimeoutSeconds $TimeoutSeconds | Out-Null
 
 # The launcher is detached, so the pid file appears a moment after it returns. Poll rather
 # than sleep a guessed amount: the engine may still be creating the desktop.

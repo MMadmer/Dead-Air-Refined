@@ -2,9 +2,10 @@
 // Released under the MIT licence, see License.txt
 //
 // The loading screen's presenter through Vulkan (xrEngine/da_loading_presenter.h). It behaves as the Direct3D 11 one
-// of the DirectX renderers (xrRenderDX11/da_loading_d3d11.cpp) and shares nothing with the renderer: a thread, a popup
-// window over the game's client area, a Vulkan instance, device, queue, command pool and swap chain of its own on the
-// adapter the renderer chose. Layers are made on the processor and drawn as textured quads; a video is taken from the
+// of the DirectX renderers (xrRenderDX11/da_loading_d3d11.cpp): a thread, a popup window over the game's client area, a
+// queue of the renderer's device and a command pool of its own. A frame is drawn into an image, read back and given to
+// the window through GDI: the game's swap chain stays the only one of the device (show_frame).
+// Layers are made on the processor and drawn as textured quads; a video is taken from the
 // Media Foundation media engine in system memory (a WIC bitmap) and plays its sound through the engine; a mod's shader
 // is compiled to SPIR-V by the shader library (gvk_shader.h). Any failure leaves the backend unusable or the layer
 // skipped, and the game draws the loading screen itself between its steps.
@@ -24,6 +25,7 @@
 #include "vk_api.h"
 #include "gvk_shader.h"
 
+#include <dwmapi.h>
 #include <oleauto.h>
 // The Media Foundation GUIDs this file names are defined here: nothing links a Media Foundation library, its functions
 // are taken from mfplat.dll where the system has it (a Windows N without its Media Feature Pack has not).
@@ -70,8 +72,10 @@ std::wstring widen(pcstr s)
     return w;
 }
 
-constexpr u32 kFrames = 2;
-// The swap chain's format code the media engine is asked for (B8G8R8A8_UNORM in the graphics infrastructure's list).
+// The format a frame is drawn in: a 32-bit GDI bitmap's own layout.
+constexpr VkFormat kFrameFormat = VK_FORMAT_B8G8R8A8_UNORM;
+constexpr auto kFramePeriod = std::chrono::microseconds(16'667);
+// The frame's format code the media engine is asked for (B8G8R8A8_UNORM in the graphics infrastructure's list).
 constexpr UINT32 kVideoOutputBgra = 87;
 // WIC's factory and its 32-bit BGRA format: their definitions live in a library nothing here links.
 constexpr GUID kWicFactory = { 0xcacaf262, 0x9370, 0x4615, { 0xa1, 0x3b, 0x9f, 0x55, 0x39, 0xda, 0x4c, 0x0a } };
@@ -242,8 +246,6 @@ public:
     std::mutex* queueLock{};
     std::recursive_mutex* quietLock{};
     std::atomic<int>* quietChanging{};
-    // every present and swap chain change of the process, one at a time (vk_api.h, SwapChainGateFunction)
-    std::recursive_mutex* swapChainGate{};
     // set when the game left this thread behind: the device may be gone, nothing of it is touched again
     const std::atomic<bool>* abandoned{};
     u32 family{};
@@ -279,7 +281,7 @@ public:
         }
     }
 
-    // The queue to itself for a submit, a present or a wait. It answers its window while it waits and never waits for
+    // The queue to itself for a submit or a wait. It answers its window while it waits and never waits for
     // the queue's lock holding the device's: the game's thread may hold either while its own window waits for this one.
     struct Held
     {
@@ -310,12 +312,6 @@ public:
             held.quiet = {};
             WaitForSentMessages();
         }
-    }
-
-    // Taken last, inside hold() where the queue is used too; past its limit the call goes on beside the holder.
-    std::unique_lock<std::recursive_mutex> gate() const
-    {
-        return swapChainGate ? LockPumping(*swapChainGate, kSwapChainGateLimitMs) : std::unique_lock<std::recursive_mutex>{};
     }
 
     void park_if_abandoned() const
@@ -450,7 +446,8 @@ public:
 
     // ---- textures ----
 
-    bool make_texture(u32 w, u32 h, VkFormat format, u32 mips, Texture& out, bool opaque = false)
+    bool make_texture(u32 w, u32 h, VkFormat format, u32 mips, Texture& out, bool opaque = false,
+        VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)
     {
         retire(out);
         VkImageCreateInfo ii{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
@@ -461,7 +458,7 @@ public:
         ii.arrayLayers = 1;
         ii.samples = VK_SAMPLE_COUNT_1_BIT;
         ii.tiling = VK_IMAGE_TILING_OPTIMAL;
-        ii.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        ii.usage = usage;
         ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         if (vk.vkCreateImage(device, &ii, nullptr, &out.image) != VK_SUCCESS)
             return false;
@@ -1060,10 +1057,6 @@ struct Frame
 {
     VkCommandBuffer cmd{};
     VkFence fence{};
-    // The image's release by the presentation engine, waited for on this thread: a queue that waited for it would
-    // stop for good when the window is hidden before the engine lets the image go, and every wait for the device
-    // (an overlay's present, an SDK) with it.
-    VkFence acquired{};
     Arena arena;
     u64 serial{};
 };
@@ -1080,7 +1073,7 @@ public:
     bool quit{};
     bool ready{};
     bool failed{};
-    // the window went and the swap chain with it, after a hide
+    // the window went, after a hide
     bool hiddenAck{ true };
     // a frame of this loading is on the window: until then the game draws the screen itself, so it shows at once
     std::atomic<bool> drawing{};
@@ -1100,32 +1093,24 @@ private:
 
     // the thread's own
     Gpu m_gpu;
-    VkSurfaceKHR m_surface{};
-    VkSurfaceFormatKHR m_format{};
-    VkSwapchainKHR m_chain{};
-    xr_vector<VkImage> m_images;
-    xr_vector<VkImageView> m_views;
-    xr_vector<VkSemaphore> m_rendered;
-    bool m_copyable{};
-    bool m_stale{};
-    Frame m_frames[kFrames];
-    // acquire fences the presentation engine never signalled, released with the device's objects
-    std::vector<VkFence> m_strayAcquires;
-    u32 m_slot{};
+    Texture m_target;
+    // the frame in host memory, rows of m_width from the top
+    Buffer m_readback;
+    Frame m_frame;
+    std::chrono::steady_clock::time_point m_nextFrame{};
     VkSampler m_clamp{}, m_wrap{}, m_point{};
     VkShaderModule m_vs{};
     std::vector<gs::Signature> m_vsOutputs;
     std::unique_ptr<Program> m_picture;
     Texture m_blank;
-    Buffer m_readback;
     IWICImagingFactory* m_wic{};
     bool m_mf{};
     bool m_com{};
     HWND m_window{};
+    bool m_cloaked{};
     RECT m_rect{};
-    // the swap chain's size, and the client area it was made for
+    // the window's size, which the frame is drawn in
     u32 m_width{}, m_height{};
-    u32 m_clientW{}, m_clientH{};
     DaLoadingScene m_scene;
     u32 m_version{ ~0u };
     std::unordered_map<u32, LayerState> m_layers;
@@ -1135,8 +1120,8 @@ private:
     u32 m_opened{};
     // the frames of a loading: how many, the longest wait between two
     u32 m_frameCount{}, m_lastFrame{}, m_longest{}, m_slow{}, m_firstFrame{};
-    // the longest wait for an image's release, and the images never released
-    u32 m_acquireLongest{}, m_unreleased{};
+    // what the frames took, from the first command to the window, in microseconds
+    u64 m_spent{};
     // a video's sound fading out after the window went
     u32 m_fadeFrom{};
     // loading_screen_capture: frames of its own saved four times a second, for the QA of what the game cannot
@@ -1227,7 +1212,17 @@ private:
         // one's, the very wait this window is there to avoid.
         m_window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, wc.lpszClassName, L"", WS_POPUP, 0, 0, 16, 16, nullptr,
             nullptr, wc.hInstance, nullptr);
+        cloak(true);
         return m_window != nullptr;
+    }
+
+    // A window that shows before its first frame would be black for a moment: it stays cloaked until it has one.
+    void cloak(bool on)
+    {
+        const BOOL value = on;
+        m_cloaked = on;
+        if (m_window)
+            DwmSetWindowAttribute(m_window, DWMWA_CLOAK, &value, sizeof(value));
     }
 
     bool init_vulkan()
@@ -1249,23 +1244,11 @@ private:
         m_gpu.family = shared.family;
         vk().LoadInstance(m_gpu.instance);
 
-        VkWin32SurfaceCreateInfoKHR sci{ VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR };
-        sci.hinstance = GetModuleHandleW(nullptr);
-        sci.hwnd = m_window;
-        VkResult result = VK_SUCCESS;
-        if (!vk().vkCreateWin32SurfaceKHR || (result = vk().vkCreateWin32SurfaceKHR(m_gpu.instance, &sci, nullptr, &m_surface)) != VK_SUCCESS)
-            return fail("vkCreateWin32SurfaceKHR", result);
-        VkBool32 present = VK_FALSE;
-        vk().vkGetPhysicalDeviceSurfaceSupportKHR(m_gpu.physical, m_gpu.family, m_surface, &present);
-        if (!present)
-            return fail("the renderer's queue does not present to the window");
-
         m_gpu.device = static_cast<VkDevice>(shared.device);
         m_gpu.queue = static_cast<VkQueue>(shared.queue);
         m_gpu.queueLock = shared.queueLock;
         m_gpu.quietLock = shared.quietLock;
         m_gpu.quietChanging = shared.quietChanging;
-        m_gpu.swapChainGate = shared.swapChainGate;
         m_gpu.abandoned = &abandoned;
         m_gpu.bc = true;
         vk().LoadDevice(m_gpu.device);
@@ -1279,41 +1262,25 @@ private:
         vk().vkGetPhysicalDeviceProperties(m_gpu.physical, &dp);
         m_gpu.uniformAlign = std::max<VkDeviceSize>(dp.limits.minUniformBufferOffsetAlignment, 16);
 
-        // the window's format: 8-bit unsigned normalised, as the Direct3D presenter's swap chain
-        u32 formats = 0;
-        vk().vkGetPhysicalDeviceSurfaceFormatsKHR(m_gpu.physical, m_surface, &formats, nullptr);
-        xr_vector<VkSurfaceFormatKHR> list(formats);
-        vk().vkGetPhysicalDeviceSurfaceFormatsKHR(m_gpu.physical, m_surface, &formats, list.data());
-        for (const VkFormat want : { VK_FORMAT_B8G8R8A8_UNORM, VK_FORMAT_R8G8B8A8_UNORM })
-            for (const VkSurfaceFormatKHR& f : list)
-                if (!m_format.format && f.format == want && f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
-                    m_format = f;
-        if (!m_format.format)
-            return fail("the window offers no 8-bit unsigned normalised format");
-
+        VkResult result = VK_SUCCESS;
         VkCommandPoolCreateInfo pi{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
         pi.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         pi.queueFamilyIndex = m_gpu.family;
         if ((result = vk().vkCreateCommandPool(m_gpu.device, &pi, nullptr, &m_gpu.pool)) != VK_SUCCESS)
             return fail("vkCreateCommandPool", result);
-        VkCommandBuffer buffers[kFrames + 1];
+        VkCommandBuffer buffers[2];
         VkCommandBufferAllocateInfo ai{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
         ai.commandPool = m_gpu.pool;
         ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        ai.commandBufferCount = kFrames + 1;
+        ai.commandBufferCount = u32(std::size(buffers));
         if ((result = vk().vkAllocateCommandBuffers(m_gpu.device, &ai, buffers)) != VK_SUCCESS)
             return fail("vkAllocateCommandBuffers", result);
         VkFenceCreateInfo fi{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
         fi.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-        const VkFenceCreateInfo unsignaled{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
-        for (u32 i = 0; i < kFrames; ++i)
-        {
-            m_frames[i].cmd = buffers[i];
-            if (vk().vkCreateFence(m_gpu.device, &fi, nullptr, &m_frames[i].fence) != VK_SUCCESS ||
-                vk().vkCreateFence(m_gpu.device, &unsignaled, nullptr, &m_frames[i].acquired) != VK_SUCCESS)
-                return fail("a frame's fences");
-        }
-        m_gpu.setupCmd = buffers[kFrames];
+        m_frame.cmd = buffers[0];
+        if (vk().vkCreateFence(m_gpu.device, &fi, nullptr, &m_frame.fence) != VK_SUCCESS)
+            return fail("the frame's fence");
+        m_gpu.setupCmd = buffers[1];
         if (vk().vkCreateFence(m_gpu.device, &fi, nullptr, &m_gpu.setupFence) != VK_SUCCESS)
             return fail("the uploads' fence");
 
@@ -1374,22 +1341,16 @@ private:
         if (m_gpu.device)
             m_gpu.idle();
         clear_layers();
-        destroy_chain();
+        destroy_target();
         if (m_gpu.device)
         {
             m_gpu.idle();
             destroy_program(m_picture);
             m_gpu.destroy(m_blank);
-            m_gpu.destroy(m_readback);
-            for (Frame& f : m_frames)
-            {
-                m_gpu.destroy(f.arena.buffer);
-                if (f.fence)
-                    vk().vkDestroyFence(m_gpu.device, f.fence, nullptr);
-                if (f.acquired)
-                    vk().vkDestroyFence(m_gpu.device, f.acquired, nullptr);
-                f = {};
-            }
+            m_gpu.destroy(m_frame.arena.buffer);
+            if (m_frame.fence)
+                vk().vkDestroyFence(m_gpu.device, m_frame.fence, nullptr);
+            m_frame = {};
             m_gpu.destroy(m_gpu.setupArena.buffer);
             if (m_gpu.setupFence)
                 vk().vkDestroyFence(m_gpu.device, m_gpu.setupFence, nullptr);
@@ -1400,16 +1361,10 @@ private:
                     vk().vkDestroySampler(m_gpu.device, s, nullptr);
             if (m_vs)
                 vk().vkDestroyShaderModule(m_gpu.device, m_vs, nullptr);
-            for (VkFence stray : m_strayAcquires)
-                vk().vkDestroyFence(m_gpu.device, stray, nullptr);
-            m_strayAcquires.clear();
             m_gpu.collect(true);
             m_gpu.device = VK_NULL_HANDLE;
             m_gpu.queue = VK_NULL_HANDLE;
         }
-        if (m_surface)
-            vk().vkDestroySurfaceKHR(m_gpu.instance, m_surface, nullptr);
-        m_surface = VK_NULL_HANDLE;
         m_gpu.instance = VK_NULL_HANDLE;
         if (m_window)
             DestroyWindow(m_window);
@@ -1582,7 +1537,7 @@ private:
         ds.pDynamicStates = dynamic;
         VkPipelineRenderingCreateInfo ri{ VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
         ri.colorAttachmentCount = 1;
-        ri.pColorAttachmentFormats = &m_format.format;
+        ri.pColorAttachmentFormats = &kFrameFormat;
         VkGraphicsPipelineCreateInfo gi{ VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, &ri };
         gi.stageCount = 2;
         gi.pStages = stages;
@@ -1638,25 +1593,16 @@ private:
         // Not on the screen, so not drawing: the game's own frames carry the screen until it is again.
         if (hidden)
         {
-            drawing.store(false, std::memory_order_release);
-            if (IsWindowVisible(m_window))
-                ShowWindow(m_window, SW_HIDE);
+            withdraw();
             return;
         }
 
         const u32 w = u32(r.right - r.left), h = u32(r.bottom - r.top);
-        // The surface takes the window's size: the window is sized before its swap chain is made for it.
-        if (!m_chain || m_stale || w != m_clientW || h != m_clientH)
+        if (!m_target.image || w != m_width || h != m_height)
         {
-            SetWindowPos(m_window, nullptr, r.left, r.top, int(w), int(h), SWP_NOACTIVATE | SWP_NOZORDER);
             resize(w, h);
-        }
-        if (!m_chain)
-        {
-            drawing.store(false, std::memory_order_release);
-            if (IsWindowVisible(m_window))
-                ShowWindow(m_window, SW_HIDE);
-            return;
+            if (m_gpu.lost)
+                return;
         }
 
         // Right over the game's window and no higher, so another program the player went to stays over both.
@@ -1673,116 +1619,57 @@ private:
         }
     }
 
-    void destroy_views()
+    void withdraw()
     {
-        for (VkImageView v : m_views)
-            vk().vkDestroyImageView(m_gpu.device, v, nullptr);
-        for (VkSemaphore s : m_rendered)
-            vk().vkDestroySemaphore(m_gpu.device, s, nullptr);
-        m_views.clear();
-        m_rendered.clear();
-        m_images.clear();
+        drawing.store(false, std::memory_order_release);
+        if (!m_window || !IsWindowVisible(m_window))
+            return;
+        ShowWindow(m_window, SW_HIDE);
+        cloak(true);
     }
 
-    void destroy_chain()
+    void destroy_target()
     {
         if (!m_gpu.device)
             return;
         m_gpu.idle();
-        destroy_views();
-        if (m_chain)
-        {
-            const auto gate = m_gpu.gate();
-            vk().vkDestroySwapchainKHR(m_gpu.device, m_chain, nullptr);
-        }
-        m_chain = VK_NULL_HANDLE;
-        m_width = m_height = m_clientW = m_clientH = 0;
-        m_stale = false;
+        m_gpu.destroy(m_target);
+        m_gpu.destroy(m_readback);
+        m_width = m_height = 0;
     }
 
     void resize(u32 w, u32 h)
     {
-        m_gpu.idle();
-        destroy_views();
-        VkSurfaceCapabilitiesKHR caps{};
-        VkResult result = vk().vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_gpu.physical, m_surface, &caps);
-        VkExtent2D extent{ w, h };
-        if (caps.currentExtent.width != ~0u)
-            extent = caps.currentExtent;
-        const VkSwapchainKHR old = m_chain;
-        m_chain = VK_NULL_HANDLE;
-        m_clientW = w;
-        m_clientH = h;
-        m_stale = false;
-        if (result == VK_SUCCESS && extent.width && extent.height)
+        destroy_target();
+        if (!m_gpu.make_texture(w, h, kFrameFormat, 1, m_target, false,
+                VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT) ||
+            !m_gpu.make_buffer(VkDeviceSize(w) * h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_readback, true))
         {
-            VkSwapchainCreateInfoKHR ci{ VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR };
-            ci.surface = m_surface;
-            ci.minImageCount = std::max(caps.minImageCount, 2u);
-            if (caps.maxImageCount)
-                ci.minImageCount = std::min(ci.minImageCount, caps.maxImageCount);
-            ci.imageFormat = m_format.format;
-            ci.imageColorSpace = m_format.colorSpace;
-            ci.imageExtent = extent;
-            ci.imageArrayLayers = 1;
-            m_copyable = (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
-            ci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (m_copyable ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0);
-            ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-            ci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
-                                                                                                   : caps.currentTransform;
-            ci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-            for (const VkCompositeAlphaFlagBitsKHR a : { VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
-                     VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR })
-                if (caps.supportedCompositeAlpha & a)
-                {
-                    ci.compositeAlpha = a;
-                    break;
-                }
-            // vertical sync, as Present(1, 0)
-            ci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
-            ci.clipped = VK_TRUE;
-            ci.oldSwapchain = old;
-            const auto gate = m_gpu.gate();
-            result = vk().vkCreateSwapchainKHR(m_gpu.device, &ci, nullptr, &m_chain);
-            if (result != VK_SUCCESS)
-            {
-                // a window with no swap chain would hide the game's: the backend ends
-                Msg("! [loading] vkCreateSwapchainKHR failed (%s)", ResultText(result));
-                m_gpu.lost = true;
-                m_chain = VK_NULL_HANDLE;
-            }
-        }
-        if (old)
-        {
-            const auto gate = m_gpu.gate();
-            vk().vkDestroySwapchainKHR(m_gpu.device, old, nullptr);
-        }
-        if (!m_chain)
+            Msg("! [loading] no memory for a frame of %ux%u", w, h);
+            m_gpu.lost = true;
             return;
-        u32 count = 0;
-        {
-            const auto gate = m_gpu.gate();
-            vk().vkGetSwapchainImagesKHR(m_gpu.device, m_chain, &count, nullptr);
-            m_images.resize(count);
-            vk().vkGetSwapchainImagesKHR(m_gpu.device, m_chain, &count, m_images.data());
         }
-        const VkSemaphoreCreateInfo si{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
-        for (VkImage image : m_images)
-        {
-            VkImageViewCreateInfo vi{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
-            vi.image = image;
-            vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
-            vi.format = m_format.format;
-            vi.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-            VkImageView view = VK_NULL_HANDLE;
-            VkSemaphore rendered = VK_NULL_HANDLE;
-            vk().vkCreateImageView(m_gpu.device, &vi, nullptr, &view);
-            vk().vkCreateSemaphore(m_gpu.device, &si, nullptr, &rendered);
-            m_views.push_back(view);
-            m_rendered.push_back(rendered);
-        }
-        m_width = extent.width;
-        m_height = extent.height;
+        m_width = w;
+        m_height = h;
+    }
+
+    // To the window's own surface, which the compositor shows. A swap chain here would be the second one of the
+    // device: NVIDIA's driver then drops what its low latency mode (VK_NV_low_latency2, which DLSS frame generation
+    // runs on) keeps for the device, and reads it again as the device is destroyed (driver 621.47).
+    void show_frame()
+    {
+        BITMAPINFO info{};
+        info.bmiHeader = { sizeof(BITMAPINFOHEADER), LONG(m_width), -LONG(m_height), 1, 32, BI_RGB };
+        const HDC dc = GetDC(m_window);
+        if (!dc)
+            return;
+        const bool shown = SetDIBitsToDevice(dc, 0, 0, m_width, m_height, 0, 0, 0, m_height, m_readback.mapped, &info, DIB_RGB_COLORS) > 0;
+        ReleaseDC(m_window, dc);
+        if (!shown)
+            return;
+        if (m_cloaked)
+            cloak(false);
+        drawing.store(true, std::memory_order_release);
     }
 
     // ---- the layers ---------------------------------------------------------------------------------------
@@ -2113,10 +2000,10 @@ private:
 
     bool capture_due(u32 time) const
     {
-        return psLoadingScreenCapture && captureDir[0] && m_copyable && (!m_captured || time - m_capturedAt >= 250);
+        return psLoadingScreenCapture && captureDir[0] && (!m_captured || time - m_capturedAt >= 250);
     }
 
-    // the frame read back after its fence: uncompressed 32-bit TGA, top row first
+    // uncompressed 32-bit TGA, top row first
     void capture_write(u32 time)
     {
         string_path fn;
@@ -2131,16 +2018,7 @@ private:
             header[16] = 32;
             header[17] = 0x28;
             fwrite(header, 1, sizeof(header), f);
-            const bool rgba = m_format.format == VK_FORMAT_R8G8B8A8_UNORM;
-            xr_vector<u8> row(size_t(m_width) * 4);
-            for (u32 y = 0; y < m_height; ++y)
-            {
-                CopyMemory(row.data(), m_readback.mapped + size_t(y) * m_width * 4, row.size());
-                if (rgba)
-                    for (size_t x = 0; x < row.size(); x += 4)
-                        std::swap(row[x], row[x + 2]);
-                fwrite(row.data(), 1, row.size(), f);
-            }
+            fwrite(m_readback.mapped, 1, size_t(m_width) * m_height * 4, f);
             fclose(f);
         }
         m_capturedAt = time;
@@ -2163,47 +2041,10 @@ private:
 
     void render(u32 time)
     {
-        if (!m_chain || m_stale)
-            return;
-        Frame& f = m_frames[m_slot];
-        if (!wait_frame(f))
-            return;
+        const auto began = std::chrono::steady_clock::now();
+        m_nextFrame = std::max(m_nextFrame + kFramePeriod, began);
+        Frame& f = m_frame;
         m_gpu.collect(false);
-
-        u32 index = 0;
-        vk().vkResetFences(m_gpu.device, 1, &f.acquired);
-        VkResult result = vk().vkAcquireNextImageKHR(m_gpu.device, m_chain, 100'000'000ull, VK_NULL_HANDLE, f.acquired, &index);
-        if (result == VK_ERROR_OUT_OF_DATE_KHR)
-        {
-            m_stale = true;
-            return;
-        }
-        if (result == VK_TIMEOUT || result == VK_NOT_READY)
-            return;
-        if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR)
-        {
-            m_gpu.check(result == VK_ERROR_SURFACE_LOST_KHR ? VK_ERROR_DEVICE_LOST : result, "vkAcquireNextImageKHR");
-            return;
-        }
-        const bool suboptimal = result == VK_SUBOPTIMAL_KHR;
-        // An image the engine does not let go of: its fence is put aside, still pending, and the chain made again.
-        const auto acquireFrom = std::chrono::steady_clock::now();
-        const VkResult released = vk().vkWaitForFences(m_gpu.device, 1, &f.acquired, VK_TRUE, 500'000'000ull);
-        m_acquireLongest = std::max(m_acquireLongest, u32(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                                              std::chrono::steady_clock::now() - acquireFrom).count()));
-        if (released != VK_SUCCESS)
-        {
-            ++m_unreleased;
-            m_strayAcquires.push_back(f.acquired);
-            const VkFenceCreateInfo unsignaled{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
-            m_stale = true;
-            if (vk().vkCreateFence(m_gpu.device, &unsignaled, nullptr, &f.acquired) != VK_SUCCESS)
-            {
-                f.acquired = VK_NULL_HANDLE;
-                die();
-            }
-            return;
-        }
 
         // progress eases after each step: half the way in about a tenth of a second
         const float dt = std::min(float(time - m_easedAt) * 0.001f, 0.25f);
@@ -2228,11 +2069,11 @@ private:
                 : nullptr;
         }
 
-        const VkImage image = m_images[index];
+        const VkImage image = m_target.image;
         image_barrier(f.cmd, image, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
             VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
         VkRenderingAttachmentInfo color{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-        color.imageView = m_views[index];
+        color.imageView = m_target.view;
         color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
         color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
         color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -2252,38 +2093,32 @@ private:
             draw_layer(f.cmd, layer, m_layers[layer.id], time);
         vk().vkCmdEndRendering(f.cmd);
 
-        const bool capture = capture_due(time) &&
-            (m_readback.size >= VkDeviceSize(m_width) * m_height * 4 ||
-                (m_gpu.destroy(m_readback), m_gpu.make_buffer(VkDeviceSize(m_width) * m_height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, m_readback, true)));
-        if (capture)
-        {
-            image_barrier(f.cmd, image, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-            VkBufferImageCopy region{};
-            region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-            region.imageExtent = { m_width, m_height, 1 };
-            vk().vkCmdCopyImageToBuffer(f.cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, m_readback.buffer, 1, &region);
-            image_barrier(f.cmd, image, VK_PIPELINE_STAGE_2_COPY_BIT, 0, VK_PIPELINE_STAGE_2_NONE, 0, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
-        }
-        else
-            image_barrier(f.cmd, image, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                VK_PIPELINE_STAGE_2_NONE, 0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+        image_barrier(f.cmd, image, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+        VkBufferImageCopy region{};
+        region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+        region.imageExtent = { m_width, m_height, 1 };
+        vk().vkCmdCopyImageToBuffer(f.cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, m_readback.buffer, 1, &region);
+        VkMemoryBarrier2 read{ VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
+        read.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+        read.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+        read.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT;
+        read.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+        VkDependencyInfo dep{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+        dep.memoryBarrierCount = 1;
+        dep.pMemoryBarriers = &read;
+        vk().vkCmdPipelineBarrier2(f.cmd, &dep);
         vk().vkEndCommandBuffer(f.cmd);
         m_gpu.frameCmd = VK_NULL_HANDLE;
         m_gpu.frameArena = nullptr;
 
-        VkSemaphoreSubmitInfo signal{ VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO };
-        signal.semaphore = m_rendered[index];
-        signal.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
         VkCommandBufferSubmitInfo cb{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO };
         cb.commandBuffer = f.cmd;
         VkSubmitInfo2 si{ VK_STRUCTURE_TYPE_SUBMIT_INFO_2 };
         si.commandBufferInfoCount = 1;
         si.pCommandBufferInfos = &cb;
-        si.signalSemaphoreInfoCount = 1;
-        si.pSignalSemaphoreInfos = &signal;
+        VkResult result;
         {
             const auto held = m_gpu.hold();
             result = vk().vkQueueSubmit2(m_gpu.queue, 1, &si, f.fence);
@@ -2295,26 +2130,11 @@ private:
         }
         f.serial = ++m_gpu.submitted;
 
-        VkPresentInfoKHR pi{ VK_STRUCTURE_TYPE_PRESENT_INFO_KHR };
-        pi.waitSemaphoreCount = 1;
-        pi.pWaitSemaphores = &m_rendered[index];
-        pi.swapchainCount = 1;
-        pi.pSwapchains = &m_chain;
-        pi.pImageIndices = &index;
-        {
-            const auto held = m_gpu.hold();
-            const auto gate = m_gpu.gate();
-            result = vk().vkQueuePresentKHR(m_gpu.queue, &pi);
-        }
-        if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR || suboptimal)
-            m_stale = true;
-        else if (result != VK_SUCCESS)
-            m_gpu.check(result == VK_ERROR_SURFACE_LOST_KHR ? VK_ERROR_DEVICE_LOST : result, "vkQueuePresentKHR");
-        m_slot = (m_slot + 1) % kFrames;
-        if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)
-            drawing.store(true, std::memory_order_release);
-
-        if (capture && wait_frame(f))
+        if (!wait_frame(f))
+            return;
+        show_frame();
+        m_spent += std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - began).count();
+        if (capture_due(time))
             capture_write(time);
 
         const float vol = volume();
@@ -2346,13 +2166,11 @@ private:
         }
     }
 
-    // The window goes, and the swap chain with it, before the game is told so.
+    // The window goes before the game is told so.
     void hide_window()
     {
-        drawing.store(false, std::memory_order_release);
-        if (m_window)
-            ShowWindow(m_window, SW_HIDE);
-        destroy_chain();
+        withdraw();
+        destroy_target();
         {
             std::lock_guard guard(lock);
             hiddenAck = true;
@@ -2365,9 +2183,7 @@ private:
     {
         m_gpu.park_if_abandoned();
         dead.store(true);
-        drawing.store(false, std::memory_order_release);
-        if (m_window)
-            ShowWindow(m_window, SW_HIDE);
+        withdraw();
         clear_layers();
         {
             std::lock_guard guard(lock);
@@ -2406,7 +2222,7 @@ private:
             {
                 std::unique_lock guard(lock);
                 const bool active = (m_shown || m_fadeFrom) && !dead.load();
-                wake.wait_for(guard, std::chrono::milliseconds(active ? 0 : 50),
+                wake.wait_until(guard, active ? m_nextFrame : std::chrono::steady_clock::now() + std::chrono::milliseconds(50),
                     [&] { return quit || (!dead.load() && (want != m_shown || sceneVersion != m_version)); });
                 if (quit)
                     break;
@@ -2432,15 +2248,16 @@ private:
                 clear_layers();
                 m_opened = m_easedAt = now;
                 m_eased = progress.load(std::memory_order_relaxed);
-                m_frameCount = m_longest = m_slow = m_acquireLongest = m_unreleased = m_firstFrame = 0;
+                m_frameCount = m_longest = m_slow = m_firstFrame = 0;
+                m_spent = 0;
             }
             else if (!shown && m_shown)
             {
                 m_shown = false;
                 hide_window();
                 Msg("* [loading] its own thread drew %u frame(s), the first %u ms after it was asked for; the longest wait "
-                    "between two %u ms, %u over 50 ms; an image waited for at most %u ms, %u never released", m_frameCount,
-                    m_firstFrame, m_longest, m_slow, m_acquireLongest, m_unreleased);
+                    "between two %u ms, %u over 50 ms; a frame took %.1f ms", m_frameCount, m_firstFrame, m_longest, m_slow,
+                    double(m_spent) / 1000.0 / std::max(m_frameCount, 1u));
                 m_fadeFrom = now;
             }
 
@@ -2449,8 +2266,8 @@ private:
                 for (const DaLoadingLayer& layer : m_scene)
                     prepare(layer, m_layers[layer.id]);
                 place();
-                // (read again: a layer's first preparation and the first swap chain take time of their own)
-                if (IsWindowVisible(m_window) && m_chain)
+                // (read again: a layer's first preparation takes time of its own)
+                if (IsWindowVisible(m_window) && m_target.image)
                     render(da_media_time());
                 else
                     std::this_thread::sleep_for(std::chrono::milliseconds(16));
@@ -2533,7 +2350,7 @@ public:
 
     void progress(float progress) override { m_presenter.progress.store(progress, std::memory_order_relaxed); }
 
-    // The game shows its own frames next: the window and its swap chain go first (a frame of the presenter's at most).
+    // The game shows its own frames next: the window goes first (a frame of the presenter's at most).
     void hide() override
     {
         std::unique_lock guard(m_presenter.lock);

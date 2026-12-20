@@ -652,7 +652,6 @@ bool GetLoadingDevice(LoadingDeviceInfo& out)
     out.queueLock = d->loadingQueue ? nullptr : &d->graphicsQueueLock;
     out.quietLock = &d->quietLock;
     out.quietChanging = &d->quietChanging;
-    out.swapChainGate = &g_swapChainGate;
     out.pushDescriptors = d->pushDescriptors;
     return true;
 }

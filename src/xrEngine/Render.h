@@ -433,6 +433,10 @@ public:
     // itself (the driver's limiter while frame generation runs) and the engine's limiter stands aside.
     virtual bool OwnFrameLimit(u32 /*fpsLimit*/) { return false; }
 
+    // Frames a second on the screen that stand in for a vsync the renderer cannot give now (0: none): the engine's
+    // limiter holds them.
+    virtual u32 VsyncFrameLimit() const { return 0; }
+
     // The DirectX 12 and Vulkan renderers build in the background the pipelines of earlier sessions whose shaders
     // exist now.
     virtual void PrewarmPipelines() {}

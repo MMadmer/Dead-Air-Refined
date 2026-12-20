@@ -39,8 +39,9 @@ void da_streamline_window_message(UINT message);
 // ---- the frame loop ------------------------------------------------------------------------
 
 void da_streamline_frame_marker(IRender::FrameMarker marker);
-// true = Reflex applies the frame limit (frame generation runs) and the engine's limiter must not.
-bool da_streamline_frame_limit(u32 fpsLimit);
+// The display's refresh rate while DLSS frame generation runs and the player has vsync on: the plugin takes no vsync
+// on Vulkan. 0: nothing to hold.
+u32 da_streamline_vsync_limit();
 
 // ---- what the adapter runs (after the device exists) ----------------------------------------
 
@@ -60,7 +61,7 @@ bool da_streamline_hags();     // hardware-accelerated GPU scheduling is on for 
 // The DLSS frame generation plugin in or out of Streamline. Only between two swap chains: it takes over the ones
 // made while it is loaded. False: it could not be done.
 bool da_streamline_dlssg_load(bool loaded);
-// Reflex low-latency mode and its frame limiter: on while DLSS frame generation runs. `refreshRate`: what vsync, when
-// the player has it on, limits the frames to meanwhile (0: nothing).
+// Reflex low-latency mode: on while DLSS frame generation runs. `refreshRate`: of the display
+// (da_streamline_vsync_limit; 0: unknown).
 void da_streamline_low_latency(bool on, u32 refreshRate = 0);
 } // namespace xray::render::RENDER_NAMESPACE

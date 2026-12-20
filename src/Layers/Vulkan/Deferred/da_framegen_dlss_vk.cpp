@@ -223,7 +223,6 @@ public:
         m_active = false;
         m_initialised = true;
         const u32 refreshRate = display_refresh_rate();
-        // Its limiter replaces the engine's while frames are generated.
         da_streamline_low_latency(true, refreshRate);
         gvk::RunNative(Immediate(), [this](gvk::Context*) {
             std::lock_guard serial(da_streamline_serial());

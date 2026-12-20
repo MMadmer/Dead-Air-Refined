@@ -419,12 +419,14 @@ void CRenderDevice::ProcessFrame()
 
     TaskScheduler->Wait(processSeqParallel);
 
-    const int configuredLimit = GEnv.isDedicatedServer ? g_svDedicateServerUpdateReate : ps_fps_limit;
+    int frameLimit = GEnv.isDedicatedServer ? g_svDedicateServerUpdateReate : ps_fps_limit;
+    if (const u32 vsyncLimit = !GEnv.isDedicatedServer && GEnv.Render ? GEnv.Render->VsyncFrameLimit() : 0)
+        frameLimit = frameLimit > 0 ? std::min(frameLimit, int(vsyncLimit)) : int(vsyncLimit);
 
     // Under frame generation the driver paces the frames (the Reflex limiter): a CPU wait here
     // would fight it, so the engine's limiter stands aside while the renderer owns the limit.
     const bool rendererPaces = !GEnv.isDedicatedServer && GEnv.Render &&
-        GEnv.Render->OwnFrameLimit(u32(std::max(configuredLimit, 0)));
+        GEnv.Render->OwnFrameLimit(u32(std::max(frameLimit, 0)));
 
     // With frame generation the limit still means frames on the screen: each rendered frame is
     // shown dwFramesPerRender times, so the rendered ones are paced that much slower.
@@ -436,11 +438,11 @@ void CRenderDevice::ProcessFrame()
     static int pacedLimit = 0;
     static u32 pacedFramesPerRender = 1;
 
-    if (configuredLimit > 0 && !rendererPaces)
+    if (frameLimit > 0 && !rendererPaces)
     {
         // Preserve sub-millisecond frame intervals instead of truncating 1000 / FPS.
         const auto frameDuration = std::chrono::duration_cast<CTimerBase::Clock::duration>(
-            std::chrono::duration<double>(double(framesPerRender) / configuredLimit));
+            std::chrono::duration<double>(double(framesPerRender) / frameLimit));
 
         // Pace against the previous deadline instead of this frame's start: a frame that ran over
         // budget is then followed by a shorter wait, so the rate holds the target instead of
@@ -450,9 +452,9 @@ void CRenderDevice::ProcessFrame()
         // re-sync used to start from now and add a whole budget, so every frame slower than the
         // limit waited one more budget out (60 FPS set, 20 ms frames: 27 FPS shown).
         const auto frameEnd = CTimerBase::Clock::now();
-        if (pacedLimit != configuredLimit || pacedFramesPerRender != framesPerRender)
+        if (pacedLimit != frameLimit || pacedFramesPerRender != framesPerRender)
         {
-            pacedLimit = configuredLimit;
+            pacedLimit = frameLimit;
             pacedFramesPerRender = framesPerRender;
             pacingDeadline = frameEnd;
         }

@@ -24,6 +24,8 @@ param(
     [switch]$KeepShaderCache,
     # Engine switches for this run, e.g. "-r5" (the DirectX 12 renderer) or "-r5 -dxdebug".
     [string]$ExtraArgs = "",
+    # "Default" for the desktop of whoever works on the machine (Run-ContentProbe.ps1).
+    [string]$DesktopName = "DeadAirQA",
     # Lua lines for the scenario header, e.g. 'qa_only = "dlss_quality,dlaa"'.
     [string]$Globals = "",
     # The gamedata overlay whose shaders and top-level configs go to the rig (default: the working
@@ -57,7 +59,7 @@ if (-not $KeepShaderCache) {
 }
 
 & (Join-Path $PSScriptRoot "Run-ContentProbe.ps1") -Rig $Rig -Label $Name -RunSeconds $Seconds `
-    -TimeoutSeconds ($Seconds + 140) -WaitFor 'DA_WATER_PROBE_DONE|qa_water\.script:\d+:' -ExtraArgs $ExtraArgs `
+    -TimeoutSeconds ($Seconds + 140) -WaitFor 'DA_WATER_PROBE_DONE|qa_water\.script:\d+:' -ExtraArgs $ExtraArgs -DesktopName $DesktopName `
     -Commands ($PreCommands + @("start server($Save/single/alife/load) client(localhost)")) | Out-Null
 
 $dest = Join-Path $Out $Name

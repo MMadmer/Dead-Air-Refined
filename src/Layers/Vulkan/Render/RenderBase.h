@@ -64,6 +64,7 @@ public:
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
     void OnFrameMarker(FrameMarker marker) override;
     bool OwnFrameLimit(u32 fpsLimit) override;
+    u32 VsyncFrameLimit() const override;
 
     xrImTextureData GetImGuiTextureId(pcstr texture_name) override;
 

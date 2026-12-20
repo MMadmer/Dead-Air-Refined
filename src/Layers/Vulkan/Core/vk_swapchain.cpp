@@ -227,8 +227,10 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
         has(VK_PRESENT_MODE_MAILBOX_KHR) ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
     m_relaxedSupported = has(VK_PRESENT_MODE_FIFO_RELAXED_KHR);
     m_vsyncMode = m_adaptive && m_relaxedSupported ? VK_PRESENT_MODE_FIFO_RELAXED_KHR : VK_PRESENT_MODE_FIFO_KHR;
+    // A provider without vsync has one mode, the newest whole frame: the game's vsync (a loading screen has none)
+    // then never makes its chain again.
     if (m_provider && !m_provider->TakesVsync())
-        m_vsyncMode = has(VK_PRESENT_MODE_MAILBOX_KHR) ? VK_PRESENT_MODE_MAILBOX_KHR : m_tearingMode;
+        m_vsyncMode = m_tearingMode = has(VK_PRESENT_MODE_MAILBOX_KHR) ? VK_PRESENT_MODE_MAILBOX_KHR : m_tearingMode;
     m_mode = syncInterval ? m_vsyncMode : m_tearingMode;
     m_syncInterval = syncInterval;
 
@@ -552,7 +554,7 @@ HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
     {
         m_syncInterval = syncInterval;
         // Without mode switching in place a new chain carries the new mode.
-        if (!m_switchModes)
+        if (!m_switchModes && m_vsyncMode != m_tearingMode)
             m_outOfDate = true;
     }
     // The frame goes to the GPU first and waits for nothing of the display.
@@ -834,6 +836,15 @@ bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider)
     s->m_provider = nullptr;
     s->CreateNative(s->m_syncInterval);
     return false;
+}
+
+void EndSwapChain(gvk::SwapChain* chain)
+{
+    SwapChain* s = LayerChain(chain);
+    if (!s || s->m_device->lost)
+        return;
+    s->DestroyNative(true);
+    s->m_provider = nullptr;
 }
 
 void SetNextPresentId(gvk::SwapChain* chain, UINT64 id)

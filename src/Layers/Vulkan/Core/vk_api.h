@@ -150,6 +150,8 @@ public:
 // Makes the chain again, now, through `provider` (null: the layer's own). No buffer of the chain may be held.
 // False for a chain that is not this library's or a chain that could not be made (it is then the layer's own).
 bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
+// Takes the chain down for good, through its provider while that is still there. Only its last Release may follow.
+void EndSwapChain(gvk::SwapChain* chain);
 
 // Waits for everything on the device, queues an SDK submits to from threads of its own among them. For an SDK that
 // was told to stop: one that still waits for the game's next frame would never let it return.
@@ -187,8 +189,7 @@ void SetPresentMarker(gvk::SwapChain* chain, PresentMarker marker, void* token);
 // Creates and destroys a throw-away instance and device; `reason` gets a short text when it cannot.
 bool ProbeAdapter(const LUID& adapterLuid, char* reason, size_t reasonSize);
 
-// The device the loading screen's presenter (gvk_loading.cpp) draws its own window with: one device in the process, so
-// what hooks the device's presents (an overlay) sees no second one. Its queue nobody else submits to, or the graphics
+// The device the loading screen's presenter (gvk_loading.cpp) draws its frames with: one device in the process. Its queue nobody else submits to, or the graphics
 // queue under the queue's lock where the family had none to spare. From the creation of a device made with
 // DeviceCreateInfo::loadingQueue until its shutdown; the engine stops the presenter first.
 struct LoadingDeviceInfo
@@ -201,7 +202,6 @@ struct LoadingDeviceInfo
     std::mutex* queueLock = nullptr; // null for a queue of its own
     std::recursive_mutex* quietLock = nullptr; // held around every use of the queue, before queueLock (LockPumping)
     std::atomic<int>* quietChanging = nullptr; // a swap chain's change under way: quietLock is not to be taken
-    std::recursive_mutex* swapChainGate = nullptr; // around its presents and swap chain changes, innermost (SwapChainGateFunction)
     bool pushDescriptors = false;
 };
 bool GetLoadingDevice(LoadingDeviceInfo& out);
@@ -235,9 +235,8 @@ void* SdkWaitFunction(gvk::Device* device, const char* name);
 // "vkQueuePresentKHR", "vkCreateSwapchainKHR", "vkGetSwapchainImagesKHR" and "vkDestroySwapchainKHR" handed to an SDK
 // that presents from a thread of its own (null for another name or a device that is not this library's). An overlay
 // that hooks them (RivaTuner Statistics Server) keeps state of its own across every chain of the process and crashed
-// the driver when the game's thread and the loading screen's presenter presented at once. The renderer's own calls go
-// through the same gate, and the presenter takes it (LoadingDeviceInfo::swapChainGate). It is the innermost lock:
-// nothing but the call itself is waited for under it. A call that waits for it longer than kSwapChainGateLimitMs goes
+// the driver when two threads presented at once. The renderer's own calls go through the same gate. It is the innermost
+// lock: nothing but the call itself is waited for under it. A call that waits for it longer than kSwapChainGateLimitMs goes
 // on without it, once said in the log: a holder stuck in the driver must not stop the game as well.
 inline constexpr UINT kSwapChainGateLimitMs = 3000;
 void* SwapChainGateFunction(gvk::Device* device, const char* name);
@@ -514,6 +513,7 @@ using impl::CreateDevice;
 using impl::CreateSwapChainForHwnd;
 using impl::SwapChainProvider;
 using impl::SetSwapChainProvider;
+using impl::EndSwapChain;
 using impl::WaitForEveryQueue;
 using impl::Queue;
 using impl::SubmitToQueue;

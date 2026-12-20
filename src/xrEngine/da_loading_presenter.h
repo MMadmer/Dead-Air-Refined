@@ -6,8 +6,8 @@
 #include <memory>
 
 // The loading screen's own presenter, the way the movie player of a modern engine shows one: a thread with a
-// device and a window of its own, laid over the game's window, draws the loading screen at the display's pace
-// whatever the game does meanwhile - a level's long steps, a device reset, a script that takes seconds. The game
+// window of its own, laid over the game's window, draws the loading screen at an even pace whatever the game does
+// meanwhile - a level's long steps, a device reset, a script that takes seconds. The game
 // lays the screen out as always (ui_mm_loading_screen*.xml, the built-in layouts, a mod's); what does not move it
 // draws itself into pictures (IRender::RenderUIPicture), what moves - a video with its sound, a GIF, a Theora
 // video, a shader of a mod's, the bar, the per cent - is drawn here. Where no window can lie over the game's

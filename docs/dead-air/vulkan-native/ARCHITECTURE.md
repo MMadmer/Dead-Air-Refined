@@ -177,13 +177,11 @@ measurement of the recording thread asks for it.
     (`rw_output`, a compute shader of the prebuilt `amd_fidelityfx_framegeneration_vk.dll`;
     checked 2026-12-10 with FSR SDK 2.4.0, frame generation 4.0.2). The SPIR-V is AMD's and
     the alpha of that image is not shown; it goes away with a runtime that writes four;
-  - at the game's exit, objects still alive when the device goes (checked 2026-12-10, the same
-    17 after one reset or five): three semaphores of AMD FSR frame generation's swap chain,
-    which the runtime keeps although its context and its chain were destroyed through its own
-    calls; the overlay of RivaTuner Statistics Server's Vulkan layer (a render pass, two
-    pipelines and their descriptors), when it runs; and four shader modules of the engine's
-    screen and sun shaders, held by objects the engine has not freed when its device goes. Nothing of it
-    grows while the game runs.
+  - at the game's exit, objects of others still alive when the device goes (checked 2026-12-10):
+    three semaphores of AMD FSR frame generation's swap chain, which the runtime keeps although
+    its context and its chain were destroyed through its own calls, and the overlay of RivaTuner
+    Statistics Server's Vulkan layer (a render pass, two pipelines and their descriptors), when
+    it runs. The engine itself leaves none (counted 2026-12-20).
   With its frame generation on, that runtime receives the presented image in
   `SHADER_READ_ONLY_OPTIMAL` (`SwapChainProvider::ReadsPresentedImage`: its own passes compose
   it) and makes its composition pipelines with a static line width of 0, which the device's
@@ -243,8 +241,11 @@ and XeSS stay: each is used through its Vulkan interface.
   the picture is made by a backend the active renderer provides. The Direct3D 11 backend is
   the present code, used by the frozen renderers. The Vulkan backend lives in the core: its
   own thread composes the layers (picture, animated picture, video frames decoded to system
-  memory, shader, HTML drawn once) into a window and a swap chain of its own, with the
-  renderer's device: a graphics-family queue kept for it (`DeviceCreateInfo::loadingQueue`,
+  memory, shader, HTML drawn once) on the renderer's device, reads the frame back and gives it
+  to a window of its own through GDI, 60 times a second (2560x1440: 7 ms a frame, most of it
+  waiting): the game's swap chain is the only one of the device, since a second one takes the
+  low latency mode away from NVIDIA's driver (`../VULKAN_RENDERER.md`, section 7.1). It submits
+  to a graphics-family queue kept for it (`DeviceCreateInfo::loadingQueue`,
   `GetLoadingDevice`), or the graphics queue under its lock where the family has none to spare.
   One device in the process: with a second one, an overlay that hooks the presents (RivaTuner
   Statistics Server) crashed the driver presenting the loading screen. An SDK's own idle waits
@@ -262,16 +263,10 @@ and XeSS stay: each is used through its Vulkan interface.
   back in the middle of it; a hide waits 100 ms, the shutdown 8 s (longer than any of the
   presenter's own bounded waits), after which the thread is left behind and touches nothing of
   the device again. The presenter's own idle wait is an empty submit and a fence waited for
-  with no lock held. A presenter that has not gone round its loop for 2 s counts as not shown:
+  with no lock held, and nothing on its queue waits for a window: a queue that stops stops every
+  wait for the device with it. A presenter that has not gone round its loop for 2 s counts as not shown:
   the game draws its loading screen itself. The hang watchdog logs the presenter's stack beside
-  the main thread's. The presenter's queue never waits for its window: an image is acquired
-  with a fence its thread waits for (500 ms at most; one never released is put aside and the
-  chain made again), never with a semaphore its frame waits for. A window hidden at a loading's
-  end before the presentation engine let such an image go kept that semaphore unsignalled for
-  good: the presenter's queue stopped, and with it every wait for the device - the presenter's
-  own idle wait under the quiet lock, then an overlay's present hook (RivaTuner Statistics
-  Server) waiting for its fence on that queue -, and the game with them at the next device
-  reset. A module's screens look on Vulkan as they do on DirectX 11.
+  the main thread's. A module's screens look on Vulkan as they do on DirectX 11.
 - **Renderer modules are loaded on demand.** Today the process holds all three renderer modules
   whatever the choice (measured 2026-12-08: on Vulkan `xrRender_R4.dll` and `xrRender_R5.dll`
   are loaded and bring `d3dcompiler_47.dll` with them). The module of the mode that was asked
