@@ -3,6 +3,7 @@
 -- are frame_cost.lua's). Nothing of the save is pinned. "[qa] switch <n> <label>" opens the r__gpu_log lines of a mode
 -- and "[qa] switched <n> <label> <ms>" closes them; "base" stands every four modes, so a drift of the card's clocks shows.
 --   qa_switch_modes = "label:on command|on command:off command|off command;..."
+--   qa_switch_settle, qa_switch_measure: the milliseconds a mode settles for and is measured for (3000, 4000)
 --
 --   tools\qa\Run-WaterQa.ps1 -Name switch -Scenario frame_switch -Save <save> -KeepShaderCache -Seconds 300 -ExtraArgs "-r6 -always_active" -Globals ...
 local stage, since, frames, frames0 = "wait", 0, 0, 0
@@ -43,11 +44,11 @@ local function on_update()
 		end
 		run(plan[step].on)
 		go("switch")
-	elseif stage == "switch" and past > 3000 then
+	elseif stage == "switch" and past > (qa_switch_settle or 3000) then
 		say("[qa] switch %d %s", step, plan[step].label)
 		cmd("r__gpu_log 30")
 		go("measure")
-	elseif stage == "measure" and past > 4000 then
+	elseif stage == "measure" and past > (qa_switch_measure or 4000) then
 		say("[qa] switched %d %s %.3f", step, plan[step].label, past / (frames - frames0))
 		cmd("r__gpu_log 0")
 		run(plan[step].off)

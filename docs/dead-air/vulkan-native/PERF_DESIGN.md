@@ -560,3 +560,62 @@ Nothing on this side shortens the frame until the card's part is under 8.5 ms.
 which the trees' foliage vertices are 496.
 
 The `[tris]` line of `r__gpu_log` reads zero on Vulkan: the device is made without `pipelineStatisticsQuery`.
+
+## 13. The blade grass taken apart (20.12.2026)
+
+The save and the settings of section 12. Shader overlays switched one stage of the grass off at a time
+(`frame_switch.lua`, `qa_switch_settle` and `qa_switch_measure` shorten a mode to the 1.5 + 2.6 s a pair of readings
+needs); a reading repeats within 0.02 ms inside a run and within 0.05 ms between runs.
+
+**The draw, 2.15 ms.** 2.74 million vertices of 504 thousand records: LOD0 27 thousand of 13 vertices, LOD1 147
+thousand of 7, LOD2 238 thousand of 3, the short bin 92 thousand of 7; 12 thousand heads.
+
+| Part | ms |
+|---|---|
+| Rasterisation and pixels (the pixel shader 0.04) | 0.44 |
+| Heads | 0.15 |
+| The blades' vertices: invoked, with their outputs and no maths | 0.27 |
+| - the record read | 0.10 |
+| - the position: the frame, the curve, the warp and the fold (0.28) | 0.70 |
+| - the previous frame's position | 0.15 |
+| - the colour | 0.28 |
+| - the other outputs | 0.13 |
+
+By class: LOD1 0.66, the short bin 0.38, LOD2 0.37, LOD0 0.25.
+
+**The generation, 1.35 ms.** 1.32 million lanes of 20628 groups, 0.57 million of them listed (43 %).
+
+| Part | ms |
+|---|---|
+| The arguments, the clears, the split | 0.09 |
+| A lane's lattice point, seed, hashes and place | 0.28 |
+| The slot, the species, the early out | 0.04 |
+| The tables, the second hashes, the clump | 0.12 |
+| The ground and the water | 0.03 |
+| The keep's bound, the frustum, the depth, the list | 0.29 |
+| The evaluate kernel | 0.50 |
+
+**What was tried and returned nothing.** None of it is in the tree.
+
+- **Mesh shaders for the leaves and culms** (`VK_EXT_mesh_shader`, as the detail objects are drawn). What a record
+  and each of its leaves work out was split from the rest of a vertex and worked out once a record, where the
+  vertex shader repeats it for each of 3 to 13 vertices. One thread a record, 8, 16 or 32 records a group by vertex
+  class (256 vertices, 256 triangles and 32 KiB of 160-byte vertices are the most a group gives): the blades take
+  5.2 ms against 2.2 and the frame 17.4 against 15.0. By class against the vertex path: LOD0 +0.86, LOD1 +1.10, the
+  short bin +0.66, LOD2 and the two cascades' casters (32 records a group) the same within 0.03. With the vertices'
+  maths taken out the mesh path draws in 1.26 ms, with the records' and leaves' part back 1.63, with the positions
+  3.38: the same per-vertex maths costs a mesh shader two and a half times a vertex shader's. On 32 threads, the
+  records and leaves in the group's shared memory and the vertices spread over every thread, it is worse: LOD0
+  +0.80, LOD1 +2.11, the short bin +1.25, the frame 19.0: the waves a small group leaves half empty were not the
+  loss. On this card (RTX 3070 Laptop) the instanced vertex path of 32 blades stays.
+- **The lanes of a select group packed past the early out** (through the group's shared memory, so that the second
+  wave would skip the clump, the ground, the keep and the view's tests): 1.40 ms against 1.37. More than half of a
+  group's lanes pass, so both waves stay busy; the two kernels with the list between them already are the packing
+  that pays.
+- **Integer divisions** (a lane's lattice point by shifts, a vertex's blade by a float division): 0.007 ms of the
+  draw, nothing of the generation.
+
+**The grass's time is its amount**: the lanes evaluated and the vertices drawn, each at about the price the same
+maths has anywhere else in the frame. What is left to take is the picture's own: 5 vertices in place of 7 on the far
+two thirds of LOD1 (0.08 ms), a far field generated every other frame (0.3 ms, with the edge of the screen and the
+occluders' silhouettes a frame late), a shorter d2 or a thinner stand. None of them is taken.
