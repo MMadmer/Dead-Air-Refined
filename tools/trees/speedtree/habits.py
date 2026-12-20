@@ -56,7 +56,8 @@ SPECIES = {
                     droop=(0.0, [[0, 1.2], [0.6, 0.4], [1, -2.4]]), hang=0.16, twig=0.6, crook=0.3, stem=0.06, full=0.8, grow=2.7,
                     bare=0.12, needles=True),
     "pop_tre": dict(form="leader", limbs=(48, 1), angle=(62, 34), env=[[0, 0.7], [0.35, 1], [0.7, 0.75], [1, 0.3]],
-                    droop=(-0.02, [[0, 0.2], [1, 1]]), hang=0.0, twig=0.75, crook=0.9, stem=0.4, full=0.7, grow=1.8),
+                    droop=(-0.02, [[0, 0.2], [1, 1]]), hang=0.0, twig=0.75, crook=0.9, stem=0.2, sway=[[0, 0], [0.4, 1], [0.7, 0.6], [1, 0.25]],
+                    full=0.7, grow=1.8),
     "car_bet": dict(form="spread", limbs=(16, 2), angle=(40, 18), rise=0.55, droop=(0.02, [[0, 0], [1, 1]]), hang=0.02,
                     twig=0.75, crook=0.8, full=0.86, grow=2.1),
     "ace_pla": dict(form="spread", limbs=(14, 2), angle=(50, 20), rise=0.5, droop=(-0.03, [[0, 0], [1, 1]]), hang=0.0,
@@ -333,7 +334,7 @@ def recipe(model, k):
     if h["form"] == "leader":
         trunk = height * k["trunk"]
         first = round(min(max(foot * k["foot"] / trunk, 0.02), 0.85), 3)
-        generators["Trunk"] = trunk_of(trunk, breast * k["breast"], h.get("stem", 0.35), first, [0.5, 0.05], seed)
+        generators["Trunk"] = trunk_of(trunk, breast * k["breast"], h.get("stem", 0.35), first, [0.5, 0.05], seed, h.get("sway"))
         reach = 0.5 * width / math.sin(math.radians(max(lo, 30))) / trunk * k["limb"]
         generators["Limbs"] = branches(
             "___Branches/__Big", "Trunk", trunk, limbs * few, whorl, first, 0.985, reach, h["env"], lo, [[0, 1], [1, round(hi / lo, 3)]],
@@ -361,7 +362,7 @@ def recipe(model, k):
     else:
         trunk = height * h["rise"] * k["trunk"]
         first = round(min(max(0.82 * foot * k["foot"] / trunk, 0.03), 0.8), 3)
-        generators["Trunk"] = trunk_of(trunk, breast * k["breast"], h.get("stem", 0.6 * crook), first, [0.68, 0.2], seed)
+        generators["Trunk"] = trunk_of(trunk, breast * k["breast"], h.get("stem", 0.6 * crook), first, [0.68, 0.2], seed, h.get("sway"))
         reach = (0.5 * width / math.sin(math.radians(lo)) / trunk) * 0.62 * k["limb"]
         generators["Limbs"] = branches(
             "___Branches/__Big", "Trunk", trunk, limbs * (0.75 if young else 1), whorl, first, 1.0, reach, [[0, 0.95], [1, 1.1]], lo,
@@ -400,17 +401,18 @@ def recipe(model, k):
     }
 
 
-def trunk_of(length, breast, stem, first, crown, seed):
+def trunk_of(length, breast, stem, first, crown, seed, sway=None):
     """The trunk: the roots' flare dies out by a metre and a half, from breast height to the crown (`first`, the share of the
     trunk) it is a post that loses an eighth of its breadth, and up the crown it thins by what its limbs take (`crown`: its
-    breadth half way up and at the top). `seed`: the way it bends, which the seed of the tree leaves the same."""
+    breadth half way up and at the top). `seed`: the way it bends, which the seed of the tree leaves the same. `sway`: how much of its crookedness it has
+    along its length, the species' own (more to the top when left out); an aspen's leader runs out straight."""
     at = min(0.9, 1.3 / length)
     clear = max(first, at + 0.04)
     profile = [[0, 1], [round(at, 4), 0.95], [round(clear, 4), 0.84], [round(0.5 * (clear + 1), 4), crown[0]], [1, crown[1]]]
     return {
         "from": "____Trunks/_Old", "parent": "Tree", "Spine:Length:Absolute": round(length / FOOT, 3),
         "Spine:Noise:Early:Amount": round(0.5 * stem, 3),
-        "Spine:Noise:Late:Amount": {"value": round(1.0 * stem, 3), "profile": [[0, 0], [1, 1]]},
+        "Spine:Noise:Late:Amount": {"value": round(1.0 * stem, 3), "profile": sway or [[0, 0], [1, 1]]},
         "Spine:Jink:Amount": round(0.2 * stem, 3), "Spine:Noise:Seed": {"value": seed * 7919 % 30000, "variance": 0},
         # (The template's trunk is wrung, which adds to the turn between its nodes and sets the limbs in columns.)
         "Spine:Shape:Twist": 0,
