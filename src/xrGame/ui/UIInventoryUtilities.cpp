@@ -14,6 +14,7 @@
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Include/xrRender/UIShader.h"
+#include "UIPdaLayout.h"
 
 #define BUY_MENU_TEXTURE "ui" DELIMITER "ui_mp_buy_menu"
 #define EQUIPMENT_ICONS  "ui" DELIMITER "ui_icon_equipment"
@@ -72,6 +73,7 @@ void InventoryUtilities::DestroyShaders()
     for (auto& [texture, shader] : g_ItemIconsShaders)
         xr_delete(shader);
     g_ItemIconsShaders.clear();
+    CUIPdaLayout::DestroyShader();
 }
 
 bool InventoryUtilities::GreaterRoomInRuck(PIItem item1, PIItem item2)

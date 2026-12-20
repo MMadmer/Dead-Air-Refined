@@ -120,6 +120,8 @@ public:
     // virtual units per canvas unit, per axis
     const Fvector2& Scale2() const { return m_scale; }
 
+    // The fill texture's shader, made on first use.
+    static void DestroyShader();
     static bool ReadItems(const luabind::adl::object& list, xr_vector<SItem>& out, xr_string& err);
 
 private:

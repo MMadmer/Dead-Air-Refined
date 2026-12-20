@@ -33,16 +33,17 @@ constexpr float kWhiteU = 8.f / 512.f;
 constexpr float kWhiteV = 8.f / 512.f;
 constexpr u32 kFormatPeriodMs = 250;
 
+ui_shader* g_fill_shader = nullptr;
+
+// created on first use, after the render device is up
 ui_shader& fill_shader()
 {
-    // created on first use, after the render device is up; lives for the process
-    static ui_shader* shader = nullptr;
-    if (!shader)
+    if (!g_fill_shader)
     {
-        shader = xr_new<ui_shader>();
-        (*shader)->create("hud" DELIMITER "default", kSheet);
+        g_fill_shader = xr_new<ui_shader>();
+        (*g_fill_shader)->create("hud" DELIMITER "default", kSheet);
     }
-    return *shader;
+    return *g_fill_shader;
 }
 
 CGameFont* font_by_name(const xr_string& name)
@@ -455,6 +456,8 @@ CUIPdaLayout::~CUIPdaLayout()
         xr_delete(w);
     }
 }
+
+void CUIPdaLayout::DestroyShader() { xr_delete(g_fill_shader); }
 
 bool CUIPdaLayout::ReadItems(const object& list, xr_vector<SItem>& out, xr_string& err)
 {

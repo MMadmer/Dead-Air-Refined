@@ -2918,8 +2918,11 @@ public:
         cut_rows.clear();
         cut_table.clear();
         mesh_geom.destroy();
-        mesh_vb.Release();
-        mesh_ib.Release();
+        // Called before the first build too: a buffer never made has no reference to give back.
+        if (mesh_vb.IsValid())
+            mesh_vb.Release();
+        if (mesh_ib.IsValid())
+            mesh_ib.Release();
         s_mesh = MeshShaders{};
         mesh_shaders_tried = mesh_shaders_ok = false;
         st_models.clear();

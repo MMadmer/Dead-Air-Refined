@@ -46,6 +46,7 @@ bool CUITaskWnd::Init()
     else
     {
         AttachChild(m_filters);
+        m_filters->SetAutoDelete(true);
         m_filters->SetMessageTarget(this);
     }
 
