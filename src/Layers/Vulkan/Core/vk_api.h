@@ -50,6 +50,9 @@ struct ExternalRequirements
 {
     std::vector<const char*> instanceExtensions, deviceExtensions, features12, features13;
     UINT graphicsQueues = 0, computeQueues = 0; // extra queues the SDK records on
+    // Queues of the first optical flow family (VK_NV_optical_flow), which the layer itself never uses: the SDK's
+    // motion estimation records there natively. Left out where the device has no such family or feature.
+    UINT opticalFlowQueues = 0;
 };
 
 // The native objects of the device, for an SDK that records on them (Vulkan handles as pointers).
@@ -63,6 +66,8 @@ struct NativeDeviceInfo
     UINT computeFamily = 0, computeQueueIndex = 0;
     // The graphics-family queues kept for an SDK's presenter (DeviceCreateInfo::presentQueues), past the SDK's.
     UINT presentQueueIndex = 0, presentQueueCount = 0;
+    // The optical flow queues the SDK asked for, from index 0 of their family (0 queues: there are none).
+    UINT opticalFlowFamily = 0, opticalFlowQueueCount = 0;
 };
 
 struct DeviceCreateInfo
@@ -111,12 +116,12 @@ HRESULT CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd,
     const gvk::SwapChainDesc1* desc, const gvk::SwapChainFullscreenDesc* fullscreen,
     gvk::SwapChain** swapChain);
 
-// ---- a swap chain an SDK makes (AMD FSR frame generation) -------------------------------------------
+// ---- a swap chain an SDK makes (AMD FSR and NVIDIA DLSS frame generation) ---------------------------
 
 // Takes the place of the VkSwapchainKHR calls (handles and structures as pointers). The layer keeps the surface,
 // the back buffer and the copy into the acquired image; the provider creates the chain, lists its images,
 // acquires and presents. Only one chain of a provider exists at a time: the old one goes before the new one is
-// made. Present is called without the layer's queue lock (SubmitToQueue takes it).
+// made. Present is called without the layer's queue lock (SubmitToQueue takes it), unless the provider asks for it.
 class SwapChainProvider
 {
 public:
@@ -124,7 +129,9 @@ public:
     // vkCreateSwapchainKHR: `createInfo` a VkSwapchainCreateInfoKHR without extensions, `swapchain` a
     // VkSwapchainKHR* to fill. Returns a VkResult.
     virtual int Create(const void* createInfo, void* swapchain) = 0;
-    // `last`: no chain is made through this provider after it (another provider, the layer's own, the end).
+    // `last`: no chain is made through this provider after it (another provider, the layer's own, the end). Null for a
+    // provider whose chain went before that was known. What the provider does with the presented frames on queues of
+    // its own is over when it returns: the semaphores of the presents go next.
     virtual void Destroy(void* swapchain, bool last) = 0;
     virtual int GetImages(void* swapchain, UINT* count, void* images) = 0;
     virtual int Acquire(void* swapchain, UINT64 timeout, void* semaphore, UINT* index) = 0;
@@ -132,11 +139,21 @@ public:
     // The provider's own passes read the presented image: it is handed over in SHADER_READ_ONLY_OPTIMAL instead of
     // PRESENT_SRC_KHR.
     virtual bool ReadsPresentedImage() const { return false; }
+    // The provider submits to the presenting queue inside Present, on the calling thread: Present is called under the
+    // layer's queue lock, and nothing it waits for may need that lock.
+    virtual bool PresentsUnderQueueLock() const { return false; }
+    // False: the provider paces its own presents and takes no vsync mode. A vsync'd chain is then made with the mode
+    // that shows the newest frame without tearing.
+    virtual bool TakesVsync() const { return true; }
 };
 
 // Makes the chain again, now, through `provider` (null: the layer's own). No buffer of the chain may be held.
 // False for a chain that is not this library's or a chain that could not be made (it is then the layer's own).
 bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
+
+// Waits for everything on the device, queues an SDK submits to from threads of its own among them. For an SDK that
+// was told to stop: one that still waits for the game's next frame would never let it return.
+void WaitForEveryQueue(gvk::Device* device);
 
 // The queue an SDK hands its submissions to from any thread (VkSubmitInfo array, VkFence): under the lock the
 // layer submits with. Returns a VkResult.
@@ -497,6 +514,7 @@ using impl::CreateDevice;
 using impl::CreateSwapChainForHwnd;
 using impl::SwapChainProvider;
 using impl::SetSwapChainProvider;
+using impl::WaitForEveryQueue;
 using impl::Queue;
 using impl::SubmitToQueue;
 using impl::SdkWaitFunction;

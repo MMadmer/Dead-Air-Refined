@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Frame generation (DirectX 12 and Vulkan): AMD FSR frame generation and NVIDIA DLSS frame generation
-// behind one interface, chosen by r__framegen. See docs/dead-air/DX12_RENDERER.md and VULKAN_RENDERER.md.
+// Frame generation: AMD FSR frame generation and NVIDIA DLSS frame generation behind one interface, chosen by
+// r__framegen. See docs/dead-air/VULKAN_RENDERER.md.
 #pragma once
 
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -37,7 +37,7 @@ public:
     // module unloads: the swap chain keeps presenting through it after the backend is deleted
     // (renderer destroy) and destroys it only with the device - a static object.
     virtual gvk::SwapChainProvider* Provider() = 0;
-    // generated = frames generated per rendered frame (1 = 2x, 2 = 3x, 3 = 4x). Called after the
+    // generated = frames generated per rendered frame (1 = 2x, 2 = 3x ... 5 = 6x). Called after the
     // swap chain runs through Provider(), and again after Shutdown on every renderer reset (a new
     // display size or `generated`).
     virtual bool Init(u32 displayW, u32 displayH, u32 generated) = 0;
@@ -52,7 +52,7 @@ public:
 
 struct FrameGenBackend
 {
-    int token = 0;             // r__framegen token id it serves (st_fg_fsr = 1, st_fg_dlss = 2..4)
+    int token = 0;             // r__framegen token id it serves (st_fg_fsr = 1, st_fg_dlss = 2..6)
     pcstr name = nullptr;
     IFrameGen* (*create)() = nullptr;
     bool (*supported)() = nullptr; // on this adapter/driver/OS right now

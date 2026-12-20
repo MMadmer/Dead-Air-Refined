@@ -415,6 +415,10 @@ function options_dialog:OnBtnAccept()
 
    	console:execute("cfg_save tmp")
 
+	if (self.dlg_video:NeedsRestart()) then
+		self.b__require_restart = true
+	end
+
 	opt:SaveValues("mm_opt_video_preset")
 	opt:SaveValues("key_binding")
 	opt:SaveValues("mm_opt_video")

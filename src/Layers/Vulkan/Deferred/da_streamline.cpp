@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// NVIDIA Streamline core (da_streamline.h, da_streamline_sl.h). Manual hooking: the engine keeps
-// its native device and factory; Streamline sees what it must through slSetD3DDevice, the
-// upgraded swap chain (DX11) or factory (DX12) and, for DLSS frame generation, the direct queue
-// made through its device proxy. Resources are tagged per frame (frame tokens).
+// NVIDIA Streamline core (da_streamline.h, da_streamline_sl.h). Manual hooking: the engine keeps its native
+// instance and device and hands them over (slSetVulkanInfo); Streamline sees the swap chain through its own
+// entry points, which the layer calls in place of the driver's (da_streamline_vk_device_proc). Resources are
+// tagged per frame (frame tokens).
 
 #include "stdafx.h"
 
@@ -12,6 +12,7 @@
 #include "da_upscaler.h"
 #include "xrCore/ProductVersion.h"
 
+#include <nvapi.h>
 #include <sl_matrix_helpers.h>
 #include <vulkan/vulkan.h>
 #include <sl_helpers_vk.h>
@@ -37,12 +38,15 @@ struct streamline_state
 {
     bool loaded{};      // the verified interposer is in the process: sl* calls bind to it
     bool initialised{}; // slInit succeeded
-    bool device{};      // slSetD3DDevice succeeded
+    bool device{};      // slSetVulkanInfo succeeded
     LUID luid{};
     bool hags{};
 
     bool dlss{}, dlssg{}, reflex{}, pcl{};
     u32 dlssgMax{};
+    bool dlssgLoaded{}; // sl.dlss_g is loaded: it takes over every swap chain made meanwhile
+    bool dlssgNextStart{}; // it can be unlocked for this GPU, which is done while the game starts
+    char dlssgUnlock[128]{}; // the driver and the version of the game it is being unlocked with in this run
     StreamlineFunctions fn;
 
     sl::FrameToken* token{};
@@ -51,6 +55,7 @@ struct streamline_state
     // Reflex: wanted and last applied options.
     bool lowLatency{};
     u32 limitUs{};
+    u32 refreshRate{};  // of the display, while its vsync is replaced by a frame limit (0: it is not)
     bool reflexApplied{};
     bool appliedLowLatency{};
     u32 appliedLimitUs{};
@@ -207,6 +212,119 @@ bool sl_load()
     return true;
 }
 
+// The GeForce RTX cards older than DLSS frame generation (RTX 20 and 30): NVIDIA's runtime refuses them whatever the
+// driver. Every later one runs it natively. `driver`: the version of NVIDIA's driver, 100 times.
+bool rtx_without_frame_generation(const LUID& luid, u32& driver)
+{
+    driver = 0;
+    if (NvAPI_Initialize() != NVAPI_OK)
+        return false;
+    NvPhysicalGpuHandle gpus[NVAPI_MAX_PHYSICAL_GPUS]{};
+    NvU32 count = 0;
+    bool found = false;
+    if (NvAPI_EnumPhysicalGPUs(gpus, &count) == NVAPI_OK)
+    {
+        for (NvU32 i = 0; i < count && !found; ++i)
+        {
+            LUID id{};
+            NvLogicalGpuHandle logical{};
+            NV_LOGICAL_GPU_DATA gpu{};
+            gpu.version = NV_LOGICAL_GPU_DATA_VER;
+            gpu.pOSAdapterId = &id;
+            NV_GPU_ARCH_INFO arch{};
+            arch.version = NV_GPU_ARCH_INFO_VER;
+            if (NvAPI_GetLogicalGPUFromPhysicalGPU(gpus[i], &logical) != NVAPI_OK ||
+                NvAPI_GPU_GetLogicalGpuInfo(logical, &gpu) != NVAPI_OK || memcmp(&id, &luid, sizeof(id)) ||
+                NvAPI_GPU_GetArchInfo(gpus[i], &arch) != NVAPI_OK)
+                continue;
+            // The GTX 16 are of the Turing architecture too, without the units DLSS runs on.
+            const bool gtx16 = arch.implementation_id == NV_GPU_ARCH_IMPLEMENTATION_TU116 ||
+                arch.implementation_id == NV_GPU_ARCH_IMPLEMENTATION_TU117;
+            found = arch.architecture_id == NV_GPU_ARCHITECTURE_GA100 ||
+                (arch.architecture_id == NV_GPU_ARCHITECTURE_TU100 && !gtx16);
+        }
+    }
+    NvU32 version = 0;
+    NvAPI_ShortString branch{};
+    if (found && NvAPI_SYS_GetDriverAndBranchVersion(&version, branch) == NVAPI_OK)
+        driver = version;
+    NvAPI_Unload();
+    return found;
+}
+
+// The settings file of MFGUnlocker.dll, beside the executable; the section [Grizzly] is the engine's own.
+const wchar_t* sl_unlock_settings()
+{
+    static wchar_t path[MAX_PATH]{};
+    if (!*path)
+        swprintf_s(path, L"%sRTX40MFG-UI.ini", g_sl_directory);
+    return path;
+}
+
+// An unlock that did not work is not offered again before the driver or the game changes. One that did not come to an
+// answer (the game ended while it started) gets a second try.
+constexpr u32 da_sl_unlock_tries = 2;
+
+u32 sl_unlock_failures(pcstr with)
+{
+    wchar_t wide[128]{}, stored[128]{};
+    MultiByteToWideChar(CP_UTF8, 0, with, -1, wide, int(std::size(wide)));
+    GetPrivateProfileStringW(L"Grizzly", L"UnlockedWith", L"", stored, DWORD(std::size(stored)), sl_unlock_settings());
+    return wcscmp(wide, stored) ? 0 : GetPrivateProfileIntW(L"Grizzly", L"Failures", 0, sl_unlock_settings());
+}
+
+bool sl_unlock_note(pcstr with, u32 failures)
+{
+    wchar_t wide[128]{}, count[16]{};
+    MultiByteToWideChar(CP_UTF8, 0, with, -1, wide, int(std::size(wide)));
+    swprintf_s(count, L"%u", failures);
+    return WritePrivateProfileStringW(L"Grizzly", L"UnlockedWith", wide, sl_unlock_settings()) &&
+        WritePrivateProfileStringW(L"Grizzly", L"Failures", count, sl_unlock_settings());
+}
+
+// Universal MFG Unlocker beside the engine: DLSS frame generation on the cards above. It changes the runtime in this
+// process alone and has to be there before slInit asks what the card can do, which takes seconds: only for a player
+// who chose DLSS frame generation, everybody else gets it with the start after the choice. A card that runs frame
+// generation natively never loads it. The multiplier stays the engine's: the module's default is to follow the game.
+void sl_unlock_dlssg(const LUID& luid)
+{
+    wchar_t module[MAX_PATH]{};
+    swprintf_s(module, L"%sMFGUnlocker.dll", g_sl_directory);
+    u32 driver = 0;
+    if (GetFileAttributesW(module) == INVALID_FILE_ATTRIBUTES || !rtx_without_frame_generation(luid, driver))
+        return;
+    string128 with;
+    xr_sprintf(with, "driver %u.%02u, game %s", driver / 100, driver % 100, DAR_VERSION_STRING);
+    const u32 failures = sl_unlock_failures(with);
+    if (failures >= da_sl_unlock_tries)
+    {
+        Msg("~ [Streamline] DLSS frame generation could not be unlocked with %s: not tried again", with);
+        return;
+    }
+    // Its own window has no place in the game: not shown at the first start, and its key is one no keyboard has.
+    const wchar_t* settings = sl_unlock_settings();
+    if (!WritePrivateProfileStringW(L"Overlay", L"FirstLaunchMenuShown", L"1", settings) ||
+        !WritePrivateProfileStringW(L"Overlay", L"ToggleKey", L"151", settings) ||
+        !WritePrivateProfileStringW(L"Diagnostics", L"Logging", L"0", settings))
+    {
+        Msg("! [Streamline] the settings of MFGUnlocker.dll cannot be written (%lu): it is not used", GetLastError());
+        return;
+    }
+    if (ps_r__framegen < 2)
+    {
+        // Without hardware-accelerated GPU scheduling it cannot run on any card: the menu says so.
+        g_sl.dlssgNextStart = g_sl.hags;
+        return;
+    }
+    // Counted as failed until sl_dlssg_ready has the answer.
+    sl_unlock_note(with, failures + 1);
+    xr_strcpy(g_sl.dlssgUnlock, with);
+    if (LoadLibraryExW(module, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH))
+        Msg("* [Streamline] DLSS frame generation is unlocked for this GPU (MFGUnlocker.dll)");
+    else
+        Msg("! [Streamline] MFGUnlocker.dll could not be loaded (%lu)", GetLastError());
+}
+
 template <typename Function>
 void sl_resolve(sl::Feature feature, pcstr name, Function*& function)
 {
@@ -218,6 +336,43 @@ void sl_resolve_dlssg()
 {
     sl_resolve(sl::kFeatureDLSS_G, "slDLSSGSetOptions", g_sl.fn.dlssgSetOptions);
     sl_resolve(sl::kFeatureDLSS_G, "slDLSSGGetState", g_sl.fn.dlssgGetState);
+}
+
+// DLSS frame generation: what it can do is read from its plugin, which is then taken out again. While it is loaded
+// every present goes through a copy and a queue of its own (da_streamline_dlssg_load brings it back).
+void sl_dlssg_ready()
+{
+    g_sl.dlssg = false;
+    g_sl.dlssgMax = 0;
+    g_sl.dlssgLoaded = false;
+    const sl::Result result = sl_supported(sl::kFeatureDLSS_G);
+    if (result != sl::Result::eOk)
+    {
+        Msg("~ [Streamline] DLSS frame generation is unavailable: %s", sl_reason(result));
+        sl::FeatureRequirements requirements{};
+        if (result == sl::Result::eErrorDriverOutOfDate &&
+            slGetFeatureRequirements(sl::kFeatureDLSS_G, requirements) == sl::Result::eOk)
+        {
+            Msg("~ [Streamline] DLSS frame generation needs driver %u.%u, found %u.%u",
+                requirements.driverVersionRequired.major, requirements.driverVersionRequired.minor,
+                requirements.driverVersionDetected.major, requirements.driverVersionDetected.minor);
+        }
+    }
+    else if (slIsFeatureLoaded(sl::kFeatureDLSS_G, g_sl.dlssgLoaded) == sl::Result::eOk && g_sl.dlssgLoaded)
+    {
+        sl_resolve_dlssg();
+        g_sl.dlssg = g_sl.fn.dlssgSetOptions && g_sl.fn.dlssgGetState;
+        sl::DLSSGState state{};
+        if (g_sl.dlssg && g_sl.fn.dlssgGetState(sl::ViewportHandle{ da_sl_viewport_id }, state, nullptr) == sl::Result::eOk)
+            g_sl.dlssgMax = state.numFramesToGenerateMax;
+        // Every card that runs it generates one frame at least.
+        g_sl.dlssgMax = std::clamp(g_sl.dlssgMax, 1u, da_sl_dlssg_most);
+    }
+    if (g_sl.dlssgLoaded)
+        da_streamline_dlssg_load(false);
+    // A scheduling setting that is off is the player's to turn on, not a failure.
+    if (*g_sl.dlssgUnlock)
+        sl_unlock_note(g_sl.dlssgUnlock, g_sl.dlssg || !g_sl.hags ? 0 : da_sl_unlock_tries);
 }
 
 // What the device runs, once it is known to Streamline: support can only shrink from here.
@@ -258,8 +413,7 @@ void sl_device_ready()
         g_sl.pcl = fn.pclSetMarker != nullptr;
     }
 
-    g_sl.dlssg = false;
-    g_sl.dlssgMax = 0;
+    sl_dlssg_ready();
 
     Msg("* [Streamline] DLSS %s, DLSS frame generation %s (up to %ux), Reflex %s, PC latency stats %s",
         g_sl.dlss ? "yes" : "no", g_sl.dlssg ? "yes" : "no", g_sl.dlssg ? g_sl.dlssgMax + 1 : 0,
@@ -322,11 +476,12 @@ sl::float4x4 sl_matrix(const Fmatrix& m)
     return r;
 }
 
-// r__caps: dlssg, dlssg_max, hags (dlss comes from the upscaler registry).
+// r__caps: dlssg, dlssg_max, dlssg_next, hags (dlss comes from the upscaler registry).
 void sl_caps(UpscalerCaps& caps)
 {
-    caps.dlssg = da_streamline_dlssg();
-    caps.dlssg_max = caps.dlssg ? da_streamline_dlssg_max() : 0;
+    caps.dlssg_next = g_sl.dlssgNextStart;
+    caps.dlssg = da_streamline_dlssg() || caps.dlssg_next;
+    caps.dlssg_max = caps.dlssg_next ? da_sl_dlssg_most : da_streamline_dlssg_max();
     caps.hags = g_sl.hags;
 }
 
@@ -349,6 +504,7 @@ void da_streamline_init(const gvk::AdapterDesc& desc)
     // everywhere else.
     if (desc.VendorId != da_vendor_nvidia || strstr(Core.Params, "-no_streamline") || !sl_load())
         return;
+    sl_unlock_dlssg(desc.AdapterLuid);
 
     static const sl::Feature features[] =
     {
@@ -357,6 +513,7 @@ void da_streamline_init(const gvk::AdapterDesc& desc)
         // them: it puts the latency mode on the chain (VK_NV_low_latency2), the presents carry its frame ids.
         sl::kFeatureReflex,
         sl::kFeaturePCL,
+        sl::kFeatureDLSS_G,
     };
 
     sl::Preferences prefs{};
@@ -382,6 +539,7 @@ void da_streamline_init(const gvk::AdapterDesc& desc)
     if (result != sl::Result::eOk)
     {
         Msg("! [Streamline] slInit failed (%s): DLSS and Reflex are off", sl_result_text(result));
+        g_sl.dlssgNextStart = false;
         return;
     }
     g_sl.initialised = true;
@@ -404,9 +562,13 @@ void da_streamline_vk_requirements(gvk::ExternalRequirements& out)
         }
     };
     const std::pair<sl::Feature, pcstr> features[] = {
-        {sl::kFeatureDLSS, "DLSS"}, {sl::kFeatureReflex, "Reflex"}, {sl::kFeaturePCL, "PC latency stats"}};
+        {sl::kFeatureDLSS, "DLSS"}, {sl::kFeatureReflex, "Reflex"}, {sl::kFeaturePCL, "PC latency stats"},
+        {sl::kFeatureDLSS_G, "DLSS frame generation"}};
     for (const auto& [feature, name] : features)
     {
+        // Frame generation asks for queues and extensions of its own: only where it runs.
+        if (feature == sl::kFeatureDLSS_G && sl_supported(feature) != sl::Result::eOk)
+            continue;
         sl::FeatureRequirements requirements{};
         const sl::Result result = slGetFeatureRequirements(feature, requirements);
         if (result != sl::Result::eOk)
@@ -420,10 +582,14 @@ void da_streamline_vk_requirements(gvk::ExternalRequirements& out)
         append(out.deviceExtensions, requirements.vkNumDeviceExtensions, requirements.vkDeviceExtensions);
         append(out.features12, requirements.vkNumFeatures12, requirements.vkFeatures12);
         append(out.features13, requirements.vkNumFeatures13, requirements.vkFeatures13);
-        // The queues Streamline records on are its own, whatever feature asks.
-        out.graphicsQueues = std::max(out.graphicsQueues, requirements.vkNumGraphicsQueuesRequired);
-        out.computeQueues = std::max(out.computeQueues, requirements.vkNumComputeQueuesRequired);
+        // Every feature counts its own queues, as Streamline's device creation does.
+        out.graphicsQueues += requirements.vkNumGraphicsQueuesRequired;
+        out.computeQueues += requirements.vkNumComputeQueuesRequired;
+        out.opticalFlowQueues += requirements.vkNumOpticalFlowQueuesRequired;
     }
+    if (out.graphicsQueues || out.computeQueues || out.opticalFlowQueues)
+        Msg("* [Streamline] queues of its own: %u graphics, %u compute, %u optical flow", out.graphicsQueues,
+            out.computeQueues, out.opticalFlowQueues);
 }
 
 void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device)
@@ -438,6 +604,13 @@ void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device)
     info.graphicsQueueIndex = device.graphicsQueueIndex;
     info.computeQueueFamily = device.computeFamily;
     info.computeQueueIndex = device.computeQueueIndex;
+    // Without a queue of its family DLSS frame generation estimates the motion through another API's device.
+    if (device.opticalFlowQueueCount)
+    {
+        info.useNativeOpticalFlowMode = true;
+        info.opticalFlowQueueFamily = device.opticalFlowFamily;
+        info.opticalFlowQueueIndex = 0;
+    }
     const sl::Result result = slSetVulkanInfo(info);
     if (result != sl::Result::eOk)
     {
@@ -456,12 +629,39 @@ void* da_streamline_vk_device_proc(const char* name)
     return interposer ? reinterpret_cast<void*>(GetProcAddress(interposer, name)) : nullptr;
 }
 
+bool da_streamline_dlssg_load(bool loaded)
+{
+    if (!g_sl.device)
+        return !loaded;
+    if (g_sl.dlssgLoaded == loaded)
+        return true;
+    std::lock_guard lock(da_streamline_serial());
+    const sl::Result result = slSetFeatureLoaded(sl::kFeatureDLSS_G, loaded);
+    if (result != sl::Result::eOk)
+    {
+        da_sl_report(loaded ? "slSetFeatureLoaded(DLSS-G, on)" : "slSetFeatureLoaded(DLSS-G, off)", result);
+        return false;
+    }
+    g_sl.dlssgLoaded = loaded;
+    if (loaded)
+        sl_resolve_dlssg();
+    else
+        g_sl.fn.dlssgSetOptions = nullptr, g_sl.fn.dlssgGetState = nullptr;
+    return true;
+}
+
 void da_streamline_shutdown()
 {
     if (!g_sl.initialised)
         return;
+    // A lost device: the process ends, and a chain of the plugin needs it there until it goes.
+    if (g_sl.dlssgLoaded && HW.pDevice && FAILED(HW.pDevice->GetDeviceRemovedReason()))
+        return;
     if (g_sl.device)
         gvk::Flush(HW.get_context(CHW::IMM_CTX_ID), true);
+    // A chain of the frame generation plugin goes while the plugin is there to take it down.
+    if (g_sl.dlssgLoaded && HW.m_pSwapChain)
+        gvk::SetSwapChainProvider(HW.m_pSwapChain, nullptr);
     const sl::Result result = slShutdown();
     if (result != sl::Result::eOk)
         Msg("! [Streamline] slShutdown failed (%s)", sl_result_text(result));
@@ -470,6 +670,8 @@ void da_streamline_shutdown()
     g_sl.device = false;
     g_sl.dlss = g_sl.dlssg = g_sl.reflex = g_sl.pcl = false;
     g_sl.dlssgMax = 0;
+    g_sl.dlssgLoaded = false;
+    g_sl.dlssgNextStart = false;
     g_sl.fn = {};
     g_sl.token = nullptr;
     g_sl.constantsSet = false;
@@ -533,6 +735,9 @@ bool da_streamline_frame_limit(u32 fpsLimit)
 {
     if (!g_sl.device || !g_sl.reflex)
         return false;
+    // DLSS frame generation takes no vsync on Vulkan: with it asked for, no more frames than the display shows.
+    if (g_sl.refreshRate && psDeviceFlags.test(rsVSync))
+        fpsLimit = fpsLimit ? std::min(fpsLimit, g_sl.refreshRate) : g_sl.refreshRate;
     // The limit counts frames on the screen; with frame generation the driver knows the
     // multiplier and paces the rendered frames for it.
     const bool owned = g_sl.lowLatency && fpsLimit > 0;
@@ -550,12 +755,14 @@ std::mutex& da_streamline_serial()
 }
 bool da_streamline_dlss() { return g_sl.device && g_sl.dlss; }
 bool da_streamline_dlssg() { return g_sl.device && g_sl.dlssg; }
+bool da_streamline_dlssg_next_start() { return g_sl.dlssgNextStart; }
 u32 da_streamline_dlssg_max() { return da_streamline_dlssg() ? g_sl.dlssgMax : 0; }
 bool da_streamline_hags() { return g_sl.hags; }
 
-void da_streamline_low_latency(bool on)
+void da_streamline_low_latency(bool on, u32 refreshRate)
 {
     g_sl.lowLatency = on && g_sl.reflex;
+    g_sl.refreshRate = g_sl.lowLatency ? refreshRate : 0;
     if (!g_sl.lowLatency)
         g_sl.limitUs = 0;
     sl_apply_reflex();

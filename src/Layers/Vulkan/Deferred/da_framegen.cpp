@@ -4,8 +4,7 @@
 // The frame generation manager (da_framegen.h): the registry of the backends (AMD FSR, NVIDIA
 // DLSS), the choice from r__framegen, the swap chain the chosen one presents through, and the
 // per-frame work - the hudless copy of the finished 3D frame and the backend's Prepare, or nothing
-// while a menu, the loading screen or a pause is up. DirectX 12 and Vulkan: the DirectX 11 module
-// keeps the registry and answers "unavailable" to everything else.
+// while a menu, the loading screen or a pause is up.
 
 #include "stdafx.h"
 
@@ -38,14 +37,15 @@ void da_framegen_register(const FrameGenBackend& backend)
 namespace
 {
 // The finished 3D frame without the UI: display size, the back buffer's format.
-constexpr pcstr da_rt_hudless = "$user$hudless";
+// Two, by turns: a backend that generates beside the next frame still reads the last one's.
+constexpr pcstr da_rt_hudless[] = { "$user$hudless0", "$user$hudless1" };
 // Frames a started backend waits before it generates: the first ones after a reset have no
 // history (and the renderer skips the first frame after a reset altogether).
 constexpr u32 da_fg_settle_frames = 4;
 
 struct framegen_state
 {
-    const FrameGenBackend* registered{}; // what the swap chain presents through (null = plain DXGI)
+    const FrameGenBackend* registered{}; // what the swap chain presents through (null = a plain chain)
     IFrameGen* backend{};                // its instance
     int token{};                         // the r__framegen value being served
     u32 generated{};
@@ -57,7 +57,7 @@ struct framegen_state
     int failed_token = -1;               // could not run: off until r__framegen changes
     u32 settle{};
     u64 frame_index{};
-    ref_rt hudless;
+    ref_rt hudless[std::size(da_rt_hudless)];
 };
 framegen_state g_da_fg;
 
@@ -69,12 +69,14 @@ pcstr da_fg_token_name(int token)
     case 2: return "NVIDIA DLSS frame generation 2x";
     case 3: return "NVIDIA DLSS frame generation 3x";
     case 4: return "NVIDIA DLSS frame generation 4x";
+    case 5: return "NVIDIA DLSS frame generation 5x";
+    case 6: return "NVIDIA DLSS frame generation 6x";
     default: return "frame generation off";
     }
 }
 
-// The backend serving an r__framegen value and the frames it generates for it. DLSS may register
-// once for 2x and serve 3x and 4x through maxGenerated.
+// The backend serving an r__framegen value and the frames it generates for it. DLSS registers once, for 2x, and
+// serves the values above through maxGenerated.
 const FrameGenBackend* da_fg_find(int token, u32& generated)
 {
     generated = token >= 2 ? u32(token - 1) : 1u;
@@ -118,13 +120,15 @@ void da_fg_set_active(bool active)
 void da_fg_stop()
 {
     framegen_state& fg = g_da_fg;
-    fg.hudless.destroy();
     if (fg.initialised)
     {
         da_fg_set_active(false);
         fg.backend->Shutdown();
         fg.initialised = false;
     }
+    // After the backend: it may read them on another queue until then.
+    for (ref_rt& hudless : fg.hudless)
+        hudless.destroy();
     fg.active = false;
     fg.prepared = false;
     Device.dwFramesPerRender = 1;
@@ -178,7 +182,21 @@ void da_framegen_switch()
     if (token)
     {
         wanted = da_fg_find(token, generated);
-        if (!da_fg_supported(wanted, generated))
+        // A card, or a runtime, that generates fewer frames than were chosen: as many as it can.
+        if (const u32 most = token >= 2 ? da_streamline_dlssg_max() : 0; most && generated > most)
+        {
+            Msg("~ [framegen] %s: this adapter runs %ux at most", da_fg_token_name(token), most + 1);
+            generated = most;
+            token = int(most + 1);
+            ps_r__framegen = u32(token);
+            wanted = da_fg_find(token, generated);
+        }
+        if (token >= 2 && da_streamline_dlssg_next_start())
+        {
+            Msg("~ [framegen] %s begins with the next start of the game", da_fg_token_name(token));
+            wanted = nullptr;
+        }
+        else if (!da_fg_supported(wanted, generated))
         {
             Msg("! [framegen] %s does not run on this adapter: r__framegen is switched off", da_fg_token_name(token));
             ps_r__framegen = 0;
@@ -252,11 +270,18 @@ void da_framegen_start()
         fg.ready = false;
         return;
     }
-    fg.hudless.create(da_rt_hudless, w, h, HW.Caps.fTarget, 1);
-    if (!fg.hudless || !fg.hudless->pSurface)
+    bool created = true;
+    for (u32 i = 0; i < std::size(da_rt_hudless); ++i)
+    {
+        // CreateUAV: such a target belongs to both queues, and FSR reads it on the compute one.
+        fg.hudless[i].create(da_rt_hudless[i], w, h, HW.Caps.fTarget, 1, { CRT::CreateUAV });
+        created = created && fg.hudless[i] && fg.hudless[i]->pSurface;
+    }
+    if (!created)
     {
         Msg("! [framegen] the hudless target cannot be created: off until r__framegen changes");
-        fg.hudless.destroy();
+        for (ref_rt& hudless : fg.hudless)
+            hudless.destroy();
         fg.backend->Shutdown();
         fg.failed_token = fg.token;
         fg.ready = false;
@@ -300,12 +325,15 @@ void da_framegen_frame()
     // bound while it is the source of the copy.
     target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, nullptr, nullptr, nullptr,
         static_cast<gvk::DepthStencilView*>(nullptr));
-    HW.get_context(CHW::IMM_CTX_ID)->CopyResource(fg.hudless->pSurface, target->rt_Base[HW.CurrentBackBuffer]->pSurface);
+    // FSR resets its history on any step other than exactly one.
+    ++fg.frame_index;
+    gvk::Resource* hudless = fg.hudless[fg.frame_index % std::size(da_rt_hudless)]->pSurface;
+    HW.get_context(CHW::IMM_CTX_ID)->CopyResource(hudless, target->rt_Base[HW.CurrentBackBuffer]->pSurface);
 
     FrameGenFrame frame;
     frame.depth = target->rt_Render_Depth->pSurface;
     frame.velocity = velocity;
-    frame.hudless = fg.hudless->pSurface;
+    frame.hudless = hudless;
     frame.renderW = Device.dwRenderWidth;
     frame.renderH = Device.dwRenderHeight;
     frame.displayW = Device.dwWidth;
@@ -327,8 +355,7 @@ void da_framegen_frame()
     frame.cameraUp = Device.vCameraTop;
     frame.cameraRight = Device.vCameraRight;
     frame.cameraForward = Device.vCameraDirection;
-    // FSR resets its history on any step other than exactly one.
-    frame.frameIndex = ++fg.frame_index;
+    frame.frameIndex = fg.frame_index;
 
     // Back from off: nothing generated before this frame belongs to it.
     da_fg_set_active(true);

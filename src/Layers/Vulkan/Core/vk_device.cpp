@@ -2017,7 +2017,8 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         transferFamily = ~0u;
     // The graphics queue first, async compute equal (it should overlap, not starve), uploads below. An SDK's
     // extra queues follow the layer's own in their family (as many as the family has).
-    static constexpr float kPriorities[8] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    static constexpr float kPriorities[16] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+        1.0f, 1.0f, 1.0f, 1.0f};
     const float transferPriority = 0.5f;
     std::vector<VkDeviceQueueCreateInfo> queues;
     auto addQueue = [&](u32 family, u32 count, const float* priority) {
@@ -2047,7 +2048,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
             info.presentQueues);
     if (computeFamily != ~0u)
     {
-        addQueue(computeFamily, 1 + external.computeQueues, kPriorities);
+        const u32 computeCount = addQueue(computeFamily, 1 + external.computeQueues, kPriorities);
+        if (computeCount < 1 + external.computeQueues)
+            Log("~ the compute family has %u queue(s): an SDK asked for %u more", computeCount, external.computeQueues);
         native.computeFamily = computeFamily;
         native.computeQueueIndex = 1;
     }
@@ -2057,6 +2060,26 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         Log("~ the graphics family has %u queue(s): an SDK asked for %u more", graphicsCount, external.graphicsQueues);
     if (transferFamily != ~0u)
         addQueue(transferFamily, 1, &transferPriority);
+    // An SDK's optical flow queues: the first family that has them, unless the layer's own queues are in it.
+    VkPhysicalDeviceOpticalFlowFeaturesNV opticalFlow{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPTICAL_FLOW_FEATURES_NV};
+    if (external.opticalFlowQueues && ext.Has(VK_NV_OPTICAL_FLOW_EXTENSION_NAME))
+    {
+        VkPhysicalDeviceFeatures2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, &opticalFlow};
+        g_vk.vkGetPhysicalDeviceFeatures2(physical, &query);
+        u32 family = 0;
+        while (family < familyCount && !(families[family].queueFlags & VK_QUEUE_OPTICAL_FLOW_BIT_NV))
+            ++family;
+        const bool own = family == graphicsFamily || family == computeFamily || family == transferFamily;
+        if (opticalFlow.opticalFlow && family < familyCount && !own)
+        {
+            native.opticalFlowFamily = family;
+            native.opticalFlowQueueCount = addQueue(family, external.opticalFlowQueues, kPriorities);
+            if (!Listed(dext, VK_NV_OPTICAL_FLOW_EXTENSION_NAME))
+                dext.push_back(VK_NV_OPTICAL_FLOW_EXTENSION_NAME);
+            opticalFlow.pNext = features2.pNext;
+            features2.pNext = &opticalFlow;
+        }
+    }
 
     void* featureHead = &features2;
     if (info.deviceExtensions && info.deviceFeatures)
@@ -2123,6 +2146,9 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         take("vkAcquireNextImageKHR", g_vk.vkAcquireNextImageKHR);
         take("vkQueuePresentKHR", g_vk.vkQueuePresentKHR);
         take("vkDeviceWaitIdle", g_vk.vkDeviceWaitIdle);
+        // Where the SDK learns which window a chain belongs to.
+        take("vkCreateWin32SurfaceKHR", g_vk.vkCreateWin32SurfaceKHR);
+        take("vkDestroySurfaceKHR", g_vk.vkDestroySurfaceKHR);
         take("vkCreateImage", g_vk.vkCreateImage);
         take("vkDestroyImage", g_vk.vkDestroyImage);
     }

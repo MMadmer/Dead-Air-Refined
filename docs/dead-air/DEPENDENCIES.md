@@ -131,6 +131,7 @@ so the installer ships them and the uninstaller removes them.
 | NVIDIA Streamline | 2.14.16 (release zip `streamline-sdk-v2.14.16.zip`, SHA-256 `32041e51db0cab709a271b72a352281b690c2abbd669a827809401a5dd23956b`) | `Externals/streamline` | MIT (`license.txt`, `3rd-party-licenses.md`) | `sl.interposer.dll`, `sl.common.dll`, `sl.pcl.dll`, `sl.reflex.dll`, `sl.dlss.dll`, `sl.dlss_g.dll`: 3,304,704 bytes |
 | NVIDIA DLSS Super Resolution and Frame Generation (NGX) | 310.9.16, as bundled with Streamline 2.14.16 | `Externals/streamline/bin/x64` | NVIDIA RTX SDKs licence (`nvngx_dlss.license.txt`) | `nvngx_dlss.dll` 58,956,912 bytes, `nvngx_dlssg.dll` 7,506,544 bytes |
 | NVIDIA Reflex | through `sl.reflex` / `sl.pcl` of Streamline 2.14.16 | `Externals/streamline` | Streamline MIT; Reflex SDK licence (`reflex.license.txt`) | included above |
+| Universal MFG Unlocker | 1.7.3 (release zip `MFGUnlocker-v1.7.3.zip`, 5,365,303 bytes; `Externals/mfg-unlocker/README.md`) | `Externals/mfg-unlocker` | MIT (`license.txt`); the program data of Intel XeSS Frame Generation inside under Intel's terms (`NOTICE.md`); Dear ImGui, MinHook and Ultimate ASI Loader under theirs (`licenses/`) | `MFGUnlocker.dll` 15,880,704 bytes |
 | AMD FSR SDK (ffx-api) | 2.4.0: upscaler 4.1.2 (FSR 4.1 / FSR 3.1.6 providers), frame generation 4.0.2 / swap chain 4.0.0, DX12 and Vulkan | `Externals/fidelityfx-sdk` | MIT section of `license.md` (every file taken is in its MIT list), `3rdpartynotice.md` | `amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_upscaler_dx12.dll`, `amd_fidelityfx_framegeneration_dx12.dll`, `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`, `amd_fidelityfx_framegeneration_vk.dll`: 160,364,640 bytes |
 | FidelityFX-SDK-DX11 (FSR 3.1.2 upscaler, DX11 backend) | optiscaler fork, commit `9b04fa49a` + `fidelityfx-sdk-dx11-msvc.patch` | `Externals/fidelityfx-dx11` | MIT (AMD, `LICENSE.txt`); `md5.c` under the RSA Data Security MD5 licence | none: static libraries, about 3.4 MB inside the module that links them |
 | Intel XeSS SDK (XeSS Super Resolution) | 3.0.2 (release zip, SHA-256 `88b8a373f30e33f3558a77a93e634f11b8132fc3047ea1a8edeead32b8471990`), XeSS-SR 2.0.2 | `Externals/xess` | Intel Simplified Software License (`LICENSE.txt`: binary redistribution unmodified), `third-party-programs.txt` | `libxess.dll` 77,795,704 bytes, `libxess_dx11.dll` 156,016 bytes |
@@ -144,6 +145,9 @@ CMake targets: `NVIDIA::Streamline` (headers, `sl.interposer.lib` delay-loaded),
 delay-loaded loader import library, for the `ffx::` C++ helpers), `AMD::FidelityFXDX11` (the two
 FSR 3.1 DX11 static libraries and their headers, `/MD` for Release/Mixed/ReleaseMasterGold and
 `/MDd` for Debug).
+
+The licence texts of these libraries travel with the game: CMake joins them into `ThirdPartyLicenses.txt`, which
+ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.cmake`).
 
 Obligations that come with the NVIDIA binaries (`nvngx_dlss.license.txt`, `reflex.license.txt`):
 

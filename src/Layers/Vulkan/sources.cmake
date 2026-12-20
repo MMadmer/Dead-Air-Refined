@@ -66,6 +66,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_ffx_vk.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_ffx_vk.h"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_framegen.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_framegen_dlss_vk.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_framegen_fsr_vk.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_gpu_trees.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_light_volumes.cpp"

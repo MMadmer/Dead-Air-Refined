@@ -19,7 +19,9 @@ local VIDEO_LAYOUT = "dead_air_x64_video_options.ltx"
 -- Token ids of the renderer's commands (docs\dead-air\DX12_RENDERER.md, section 2).
 local RENDERER_DX12 = 7
 local RENDERER_VK = 8
-local FRAMEGEN_FSR, FRAMEGEN_DLSS, FRAMEGEN_DLSS_X3, FRAMEGEN_DLSS_X4 = 1, 2, 3, 4
+local FRAMEGEN_FSR = 1
+-- DLSS frame generation: the token is the multiplier (2 = 2x, 6 = 6x).
+local FRAMEGEN_DLSS_FIRST, FRAMEGEN_DLSS_LAST = 2, 6
 -- The quality preset's tokens (_preset); the grass distance selector's tiers have the same ids.
 local PRESET_IDS = { Minimum = 0, Low = 1, Default = 2, High = 3, Extreme = 4 }
 
@@ -102,6 +104,18 @@ function opt_video:InitControls(x, y, xml, handler)
 	self:InitStates()
 end
 
+-- DLSS frame generation on a card it has to be unlocked for begins with the next start of the game (caps.dlssg_next).
+-- Asked on Accept, before the choice is saved.
+function opt_video:NeedsRestart()
+	local framegen = self.rows.framegen
+	if not (framegen) or (self.caps.dlssg_next ~= 1) then
+		return false
+	end
+	local chosen = framegen.ctrl:CurrentID()
+	local token = (chosen == FRAMEGEN_DLSS_FIRST) and "st_fg_dlss" or ("st_fg_dlss_x" .. chosen)
+	return (chosen >= FRAMEGEN_DLSS_FIRST) and (get_console():get_token("r__framegen") ~= token)
+end
+
 -- What the card cannot do does not change while the dialog is open.
 function opt_video:InitStates()
 	local caps = self.caps
@@ -118,14 +132,10 @@ function opt_video:InitStates()
 		if (caps.fsrfg ~= 1) then
 			framegen.ctrl:disable_id(FRAMEGEN_FSR)
 		end
-		if (caps.dlssg ~= 1) then
-			framegen.ctrl:disable_id(FRAMEGEN_DLSS)
-		end
-		if (caps.dlssg ~= 1 or caps.dlssg_max < 2) then
-			framegen.ctrl:disable_id(FRAMEGEN_DLSS_X3)
-		end
-		if (caps.dlssg ~= 1 or caps.dlssg_max < 3) then
-			framegen.ctrl:disable_id(FRAMEGEN_DLSS_X4)
+		for multiplier = FRAMEGEN_DLSS_FIRST, FRAMEGEN_DLSS_LAST do
+			if (caps.dlssg ~= 1 or caps.dlssg_max < multiplier - 1) then
+				framegen.ctrl:disable_id(multiplier)
+			end
 		end
 		-- An RTX card without DLSS frame generation may only lack Windows' hardware-accelerated GPU
 		-- scheduling, which DLSS frame generation needs: the hint says so.

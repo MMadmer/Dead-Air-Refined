@@ -10,6 +10,7 @@
 [Bb]in/
 # Vendored SDK runtime DLLs, staged next to the executable by the build.
 !Externals/streamline/bin/
+!Externals/mfg-unlocker/bin/
 !Externals/fidelityfx-sdk/bin/
 !Externals/xess/bin/
 !Externals/dxc/bin/

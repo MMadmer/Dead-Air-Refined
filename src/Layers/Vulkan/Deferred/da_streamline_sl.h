@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The Streamline side the DLSS backends share (da_upscaler_dlss.cpp, da_framegen_dlss.cpp): the
+// The Streamline side the DLSS backends share (da_upscaler_dlss.cpp, da_framegen_dlss_vk.cpp): the
 // feature entry points of the loaded plugins, this frame's token, the common constants (set once
 // per frame, DLSS and DLSS-G read the same), and resources in the form the running API needs.
 #pragma once
@@ -29,6 +29,9 @@ const StreamlineFunctions& da_sl();
 
 // The one viewport of the game; DLSS-G expects its tags on id 0.
 constexpr u32 da_sl_viewport_id = 0;
+
+// The most frames DLSS-G generates per rendered one (6x): r__framegen's last token.
+constexpr u32 da_sl_dlssg_most = 5;
 
 // This frame's token (taken at the frame start marker, or here if the frame loop sent none).
 // Null while Streamline is off.

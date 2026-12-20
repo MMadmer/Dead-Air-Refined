@@ -2062,6 +2062,7 @@ private:
     bool m_relaxedSupported = false;
     SwapChainProvider* m_provider = nullptr;      // what the next chain is made through (null: the driver)
     SwapChainProvider* m_chainProvider = nullptr; // what made the current one
+    SwapChainProvider* m_openProvider = nullptr;  // was told its chain is not the last, and has none now
     bool m_switchModes = false;        // VK_EXT_swapchain_maintenance1: the mode changes per present
     bool m_mutable = false;
     bool m_minimized = false;

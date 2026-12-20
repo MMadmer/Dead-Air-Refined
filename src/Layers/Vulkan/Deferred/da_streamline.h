@@ -44,18 +44,23 @@ bool da_streamline_frame_limit(u32 fpsLimit);
 
 // ---- what the adapter runs (after the device exists) ----------------------------------------
 
-bool da_streamline_active();   // slSetD3DDevice succeeded
+bool da_streamline_active();   // slSetVulkanInfo succeeded
 // Streamline's calls it does not state thread safe (a feature's options and optimal settings, its evaluate, its
 // release) are made one at a time, under this: the evaluate runs on the thread that records the immediate context
 // while the game thread is free to ask the others.
 std::mutex& da_streamline_serial();
 bool da_streamline_dlss();     // DLSS Super Resolution / DLAA
-bool da_streamline_dlssg();    // DLSS frame generation (DX12 module only)
-u32 da_streamline_dlssg_max(); // frames it can generate per rendered frame (1 = 2x, 3 = 4x), 0 = none
+bool da_streamline_dlssg();    // DLSS frame generation
+bool da_streamline_dlssg_next_start(); // it runs once the game is started with it chosen
+u32 da_streamline_dlssg_max(); // frames it can generate per rendered frame (1 = 2x, 5 = 6x), 0 = none
 bool da_streamline_hags();     // hardware-accelerated GPU scheduling is on for the adapter
 
-// ---- frame generation (da_framegen_dlss.cpp) --------------------------------------------------
+// ---- frame generation (da_framegen_dlss_vk.cpp) -----------------------------------------------
 
-// Reflex low-latency mode and its frame limiter: on while DLSS frame generation runs.
-void da_streamline_low_latency(bool on);
+// The DLSS frame generation plugin in or out of Streamline. Only between two swap chains: it takes over the ones
+// made while it is loaded. False: it could not be done.
+bool da_streamline_dlssg_load(bool loaded);
+// Reflex low-latency mode and its frame limiter: on while DLSS frame generation runs. `refreshRate`: what vsync, when
+// the player has it on, limits the frames to meanwhile (0: nothing).
+void da_streamline_low_latency(bool on, u32 refreshRate = 0);
 } // namespace xray::render::RENDER_NAMESPACE

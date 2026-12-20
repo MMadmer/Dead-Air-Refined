@@ -210,7 +210,7 @@ public:
     void Destroy(void* swapchain, bool last) override
     {
         const VkSwapchainKHR chain = static_cast<VkSwapchainKHR>(swapchain);
-        if (!m_context || chain != m_chain)
+        if (!m_context || (chain && chain != m_chain))
             return;
         WaitForPresents();
         if (last)
@@ -293,7 +293,8 @@ class fsr_vk_framegen final : public IFrameGen
         config.frameGenerationCallback = enabled ? &fsr_fg_generate : nullptr;
         config.frameGenerationCallbackUserContext = enabled ? &m_context : nullptr;
         config.frameGenerationEnabled = enabled;
-        config.allowAsyncWorkloads = false;
+        // On the compute queue, beside the next frame: the manager keeps two hudless frames for it.
+        config.allowAsyncWorkloads = true;
         if (hudless)
             config.HUDLessColor = fsr_fg_resource(*hudless, FFX_API_RESOURCE_STATE_COMPUTE_READ);
         config.generationRect = { 0, 0, int32_t(m_displayW), int32_t(m_displayH) };
@@ -374,7 +375,8 @@ public:
         version.header.pNext = &backend.header;
         version.version = FFX_FRAMEGENERATION_VERSION;
         desc.header.pNext = &version.header;
-        desc.flags = debug ? FFX_FRAMEGENERATION_ENABLE_DEBUG_CHECKING : 0u;
+        desc.flags = FFX_FRAMEGENERATION_ENABLE_ASYNC_WORKLOAD_SUPPORT |
+            (debug ? FFX_FRAMEGENERATION_ENABLE_DEBUG_CHECKING : 0u);
         desc.displaySize = { displayW, displayH };
         desc.maxRenderSize = { displayW, displayH };
         desc.backBufferFormat = ffxApiGetSurfaceFormatVK(g_fsr_vk_swapchain.Format());

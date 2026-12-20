@@ -486,7 +486,7 @@ const xr_token qxess_off_token[] =
     { "st_xess_off", 0 },
     { nullptr, 0 }
 };
-// Frame generation (DX12). Stored here; the frame generation stage reads it.
+// Frame generation (da_framegen.cpp).
 u32 ps_r__framegen = 0;
 const xr_token qframegen_token[] =
 {
@@ -495,6 +495,8 @@ const xr_token qframegen_token[] =
     { "st_fg_dlss", 2 },
     { "st_fg_dlss_x3", 3 },
     { "st_fg_dlss_x4", 4 },
+    { "st_fg_dlss_x5", 5 },
+    { "st_fg_dlss_x6", 6 },
     { nullptr, 0 }
 };
 // FSR's RCAS strength, and the post sharpening DLSS gets; 0 = none.
@@ -1076,9 +1078,10 @@ public:
         const UpscalerCaps caps = da_upscaler_caps();
         // snprintf: a status that grew past TStatus is cut and reported once, never a crash.
         const int length = std::snprintf(S, sizeof(TStatus),
-            "api=%u;dx12=%d;vk=%d;dlss=%d;dlssg=%d;dlssg_max=%u;fsr=%d;fsrfg=%d;xess=%d;hags=%d;rt=%d;rt_tier=%u;"
+            "api=%u;dx12=%d;vk=%d;dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;rt=%d;rt_tier=%u;"
             "vrs_tier=%u;vrs_tile=%u;vrs=%d;ms=%d;sm=%u;wave=%u;fp16=%d;eb=%d;acq=%d;dxc=%d;gd=%d",
-            caps.api, caps.dx12 ? 1 : 0, caps.vk ? 1 : 0, caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max, caps.fsr ? 1 : 0,
+            caps.api, caps.dx12 ? 1 : 0, caps.vk ? 1 : 0, caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max,
+            caps.dlssg_next ? 1 : 0, caps.fsr ? 1 : 0,
             caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
             caps.vrs ? 1 : 0, caps.ms ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0, caps.eb ? 1 : 0,
             caps.acq ? 1 : 0, caps.dxc ? 1 : 0, caps.gd ? 1 : 0);

@@ -115,6 +115,7 @@ Name: "desktopicon"; Description: "Создать ярлык на рабочем
 #ifndef MaintenanceOnly
 Source: "{#RuntimeRoot}\*.exe"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
 Source: "{#RuntimeRoot}\*.dll"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
+Source: "{#RuntimeRoot}\ThirdPartyLicenses.txt"; DestDir: "{app}"; Flags: ignoreversion uninsneveruninstall
 Source: "{#CompatibilityArchive}"; DestDir: "{app}\database"; Flags: ignoreversion
 Source: "{#LauncherPath}"; DestDir: "{app}"; DestName: "Uninstall Dead Air Refined.exe"; Flags: ignoreversion
 Source: "{#UpdaterPath}"; DestDir: "{app}"; DestName: "DeadAirUpdater.exe"; Flags: ignoreversion
@@ -983,6 +984,9 @@ begin
   DeleteFile(AddBackslash(ControlDirectory) + 'content-incomplete.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'rejected-deltas.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'patch-rejected.txt');
+  // What MFGUnlocker.dll and its settings leave beside the executable.
+  DeleteFile(AddBackslash(DirectoryName) + 'RTX40MFG-UI.ini');
+  DeleteFile(AddBackslash(DirectoryName) + 'RTXMFG-Universal.status.json');
 
   // In code rather than only in [UninstallDelete]: those entries are baked into unins000.dat at
   // install time, so they never run for an installation made by an earlier Setup - and those are

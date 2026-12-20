@@ -20,12 +20,12 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   through the signed Vulkan DLLs of the AMD FSR SDK 2.4.0 (`Externals/fidelityfx-sdk`: FSR 4.1 on RX 6000 and
   newer, FSR 3.1.6 elsewhere), Intel XeSS Super Resolution through `libxess.dll` (the device is made with the
   extensions and features XeSS asks for, `DeviceCreateInfo::deviceRequirements`), the engine's TAA otherwise.
-  **AMD FSR frame generation** through the same SDK (section 7).
+  **AMD FSR frame generation** through the same SDK and **NVIDIA DLSS frame generation** (2x to 6x) through
+  Streamline (section 7).
 - **Ray tracing** (the RTX section: reflections, sun shadows, occlusion) as on DirectX 12, from the same scene
   and pass code (section 8).
 - **NVIDIA Reflex** and its PC latency stats through Streamline's Vulkan path (`VK_NV_low_latency2`, section 9).
-- Not on Vulkan: NVIDIA DLSS frame generation and async compute (section 9). Their settings are kept for the
-  renderers that have them.
+- Not on Vulkan: async compute (section 9). Its setting is kept for the renderer that has it.
 - **Model geometry keeps the stock OGF** (measured 11.12.2026, `l01_escape`, rig of section 11): the level's
   vertex and index buffers are 110 MB of the 7 GB the process holds after the load and are read in 0.33 s of a
   load of some 25 s (the trees and bushes of that build, generated at level load, took 18 s of it); the models are 1.25 GB of the 19 GB of
@@ -191,8 +191,55 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 
 ## 7. Frame generation
 
+The manager (`da_framegen.cpp`) hands a backend the depth, the motion vectors and the hudless frame (the 3D frame
+before the interface is drawn on it), from which the interface is told apart: it is shown as drawn, never
+generated. Nothing is generated in menus and on loading screens. Both backends generate **beside the next frame**,
+so the hudless frame is kept twice, by turns, in a target both queues own. Rates on the reference machine (RTX 3070
+Laptop, the player's settings, DLSS Quality, no frame limit, the card fully loaded):
+
+| Mode | Rendered frame | Rendered per second | Shown per second |
+| --- | --- | --- | --- |
+| Off | 15.8 ms | 63 | 63 |
+| AMD FSR, 2x | 18.7 ms (19.4 on the graphics queue) | 54 | 107 |
+| NVIDIA DLSS, 2x | 20.2 ms (21.8 with the presenting queue held) | 49 | 99 |
+| NVIDIA DLSS, 3x | 24.7 ms | 40 | 121 |
+| NVIDIA DLSS, 4x | 24.9 ms | 40 | 161 |
+| NVIDIA DLSS, 6x | 31.1 ms | 32 | 193 |
+
+A generated frame costs the card time that a fully loaded card takes from the rendered ones; under a frame limit
+that leaves it room, the rendered rate stays.
+
+### 7.1 NVIDIA DLSS frame generation
+
+`r__framegen st_fg_dlss` (2x) to `st_fg_dlss_x6`, `da_framegen_dlss_vk.cpp`, through Streamline's `sl.dlss_g`:
+- **The plugin is in the process's swap chains only while it is used.** `slSetFeatureLoaded` loads it before the
+  chain is made and unloads it with the last one; at the start it is loaded once to learn how many frames it can
+  generate (`numFramesToGenerateMax`) and put away.
+- **The swap chain** is Streamline's, through `SwapChainProvider`. The present is made under the layer's queue lock
+  (`PresentsUnderQueueLock`): the plugin submits to the presenting queue inside it. It takes queues of its own from
+  the device, native optical flow among them (`VK_NV_optical_flow`). The semaphores a present waits for are
+  destroyed after the chain, when the whole device is idle.
+- **Beside the next frame**: `eBlockNoClientQueues`, with every input tagged `eOnlyValidNow`, so the plugin keeps
+  copies and the next frame may write the targets.
+- **Vertical sync** has no support in the plugin on Vulkan: the chain is made in the mailbox mode and Reflex holds
+  the shown rate at the display's refresh rate while vsync is on.
+- **Focus.** The plugin generates nothing while the game's window is not the foreground window. A hidden desktop has
+  none: a stand there shows rendered frames alone.
+- **GeForce RTX 20 and 30.** NVIDIA's runtime refuses them. On Vulkan, Universal MFG Unlocker
+  (`Externals/mfg-unlocker`, `MFGUnlocker.dll`) changes that in the game's own process: it is loaded before
+  `slInit`, on these cards alone (`rtx_without_frame_generation`: the GPU's architecture from NvAPI), and only when
+  a DLSS multiplier is chosen, because it adds about 7 s to the start. Until then `r__caps` says `dlssg_next=1`: the
+  options offer the multipliers and ask for a restart. The unlocker's own window and log are turned off in
+  `RTX40MFG-UI.ini`, which the engine writes beside the executable; where it cannot be written the module is not
+  offered. The engine counts there, in `[Grizzly]`, the starts in which the unlock did not work: refused by the
+  runtime, or twice without an answer, it is not offered or tried again before the driver or the game changes. Cards that run frame generation natively never load it. Without the file the game offers what NVIDIA's
+  runtime does.
+
+### 7.2 AMD FSR frame generation
+
 AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`), the manager shared with DirectX 12
 (`da_framegen.cpp`):
+- **The queue.** The generation runs on the compute queue (`allowAsyncWorkloads`).
 - **The swap chain.** FFX's frame interpolation swap chain takes the place of the layer's VkSwapchainKHR through
   `xrvk::SwapChainProvider`: the layer keeps the surface, the back buffer and its copy into the acquired image;
   FFX creates the chain, lists its images, acquires and presents, a generated frame between every two rendered
@@ -265,9 +312,7 @@ on water and puddles and of glossy surfaces (dxr.md 3.9, after DOOM Eternal), mo
   interposer (the `deviceProc` of the device), so the Reflex plugin puts the latency mode on every chain
   (`VkSwapchainLatencyCreateInfoNV`) and sleeps the frame on it; the presents carry the frame token's id
   (`xrvk::SetNextPresentId`), so the latency markers name the frames they belong to. The low latency mode is
-  what DLSS frame generation turns on on DirectX 12; on Vulkan the sleep and the stats run with it off.
-- **DLSS frame generation** is not wired on Vulkan: the stand's GPU (RTX 3070, Ampere) cannot run it, so no
-  Vulkan path for it could be verified. AMD FSR frame generation runs on every GPU (section 7).
+  what DLSS frame generation turns on (section 7.1).
 - **Async compute** (`r__async_compute`) stays on DirectX 12 (`da_async.cpp`): its auto rule picks the pixel
   passes on NVIDIA (a loss on Ampere, `dx12-features/async.md`), and the AMD and Intel GPUs it helps are not on
   the stand to verify a Vulkan path across two queues.

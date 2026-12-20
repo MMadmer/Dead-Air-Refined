@@ -84,6 +84,11 @@ if (WIN32)
         "${XRAY_STREAMLINE_DIR}/bin/x64/nvngx_dlssg.dll"
     )
 
+    # Universal MFG Unlocker 1.7.3 (Externals/mfg-unlocker/README.md): DLSS frame generation on the GeForce RTX 20 and
+    # 30. The Vulkan renderer loads it by its absolute path, before Streamline, on those cards alone.
+    set(XRAY_MFG_UNLOCKER_DIR "${CMAKE_SOURCE_DIR}/Externals/mfg-unlocker")
+    set(XRAY_MFG_UNLOCKER_RUNTIME_FILES "${XRAY_MFG_UNLOCKER_DIR}/bin/MFGUnlocker.dll")
+
     # AMD FSR SDK 2.4.0 (ffx-api): FSR upscaling and frame generation on DX12 and Vulkan
     # (Externals/fidelityfx-sdk/README.md). AMD::FidelityFXAPI is headers only: the module loads
     # amd_fidelityfx_loader_dx12.dll by its absolute path and takes the five entry points through
@@ -169,6 +174,39 @@ if (WIN32)
     )
     # [dx12:core] end vendored-dx12
 
+    # The terms of the vendored libraries, in one file that ships beside them.
+    set(XRAY_THIRD_PARTY_LICENSES "${CMAKE_BINARY_DIR}/ThirdPartyLicenses.txt")
+    set(_licenses "Third-party libraries shipped with Dead Air: Refined, under the terms of their authors.\n")
+    foreach(_license
+        "Universal MFG Unlocker 1.7.3 (MFGUnlocker.dll), https://github.com/dashdogy/MFG-Unlocker|mfg-unlocker/license.txt"
+        "Universal MFG Unlocker: notices|mfg-unlocker/NOTICE.md"
+        "Universal MFG Unlocker: program data of Intel XeSS Frame Generation|mfg-unlocker/licenses/xess-frame-generation-programs.txt"
+        "Universal MFG Unlocker: Dear ImGui|mfg-unlocker/licenses/dear-imgui.txt"
+        "Universal MFG Unlocker: MinHook|mfg-unlocker/licenses/minhook.txt"
+        "Universal MFG Unlocker: Ultimate ASI Loader|mfg-unlocker/licenses/ultimate-asi-loader.txt"
+        "Intel XeSS SDK (libxess.dll, libxess_dx11.dll)|xess/LICENSE.txt"
+        "NVIDIA Streamline (sl.*.dll)|streamline/license.txt"
+        "NVIDIA Streamline: third parties|streamline/3rd-party-licenses.md"
+        "NVIDIA DLSS (nvngx_dlss.dll, nvngx_dlssg.dll)|streamline/bin/x64/nvngx_dlss.license.txt"
+        "NVIDIA Reflex|streamline/bin/x64/reflex.license.txt"
+        "AMD FidelityFX SDK (amd_fidelityfx_*.dll)|fidelityfx-sdk/license.md"
+        "AMD FidelityFX SDK: third parties|fidelityfx-sdk/3rdpartynotice.md"
+        "AMD FidelityFX, FSR 3.1 for DirectX 11|fidelityfx-dx11/LICENSE.txt"
+        "Microsoft DirectX Shader Compiler (dxcompiler.dll, dxil.dll)|dxc/LICENSE-MS.txt"
+        "DirectX Shader Compiler: LLVM|dxc/LICENSE-LLVM.txt"
+        "DirectX Shader Compiler: MIT|dxc/LICENCE-MIT.txt"
+        "Microsoft DirectStorage (dstorage.dll, dstoragecore.dll)|DirectStorage/LICENSE.txt"
+        "Microsoft DirectStorage: notices|DirectStorage/NOTICES.txt"
+    )
+        string(REPLACE "|" ";" _license "${_license}")
+        list(GET _license 0 _title)
+        list(GET _license 1 _path)
+        file(READ "${CMAKE_SOURCE_DIR}/Externals/${_path}" _text)
+        string(REPEAT "=" 100 _rule)
+        string(APPEND _licenses "\n${_rule}\n${_title}\n${_rule}\n\n${_text}\n")
+    endforeach()
+    file(GENERATE OUTPUT "${XRAY_THIRD_PARTY_LICENSES}" CONTENT "${_licenses}")
+
     function(xray_stage_windows_runtime target)
         set(_runtime_files
             "$<TARGET_FILE:AMD::AGS>"
@@ -179,10 +217,12 @@ if (WIN32)
             "$<TARGET_FILE:SDL2>"
             "${XRAY_SDK_BINARY_DIR}/soft_oal.dll"
             ${XRAY_STREAMLINE_RUNTIME_FILES}
+            ${XRAY_MFG_UNLOCKER_RUNTIME_FILES}
             ${XRAY_FIDELITYFX_RUNTIME_FILES}
             ${XRAY_XESS_RUNTIME_FILES}
             ${XRAY_DXC_RUNTIME_FILES}
             ${XRAY_DSTORAGE_RUNTIME_FILES}
+            "${XRAY_THIRD_PARTY_LICENSES}"
         )
 
         find_file(_d3dcompiler_runtime

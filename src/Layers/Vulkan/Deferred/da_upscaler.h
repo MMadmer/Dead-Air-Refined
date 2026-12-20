@@ -81,7 +81,8 @@ struct UpscalerCaps
     bool vk{};         // the adapter can run the Vulkan renderer
     bool dlss{};       // DLSS Super Resolution / DLAA
     bool dlssg{};      // DLSS frame generation
-    u32 dlssg_max{};   // frames DLSS can generate per rendered frame (1 = 2x, 3 = 4x)
+    u32 dlssg_max{};   // frames DLSS can generate per rendered frame (1 = 2x, 5 = 6x)
+    bool dlssg_next{}; // DLSS frame generation starts with the next start of the game
     bool fsr{};        // FSR upscaling (every adapter)
     bool fsrfg{};      // FSR frame generation
     bool xess{};       // XeSS Super Resolution (DX11: Intel Arc only)

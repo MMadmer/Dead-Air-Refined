@@ -227,6 +227,8 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
         has(VK_PRESENT_MODE_MAILBOX_KHR) ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
     m_relaxedSupported = has(VK_PRESENT_MODE_FIFO_RELAXED_KHR);
     m_vsyncMode = m_adaptive && m_relaxedSupported ? VK_PRESENT_MODE_FIFO_RELAXED_KHR : VK_PRESENT_MODE_FIFO_KHR;
+    if (m_provider && !m_provider->TakesVsync())
+        m_vsyncMode = has(VK_PRESENT_MODE_MAILBOX_KHR) ? VK_PRESENT_MODE_MAILBOX_KHR : m_tearingMode;
     m_mode = syncInterval ? m_vsyncMode : m_tearingMode;
     m_syncInterval = syncInterval;
 
@@ -326,6 +328,7 @@ HRESULT SwapChain::CreateNative(UINT syncInterval)
     DestroyNative();
     m_swapchain = created;
     m_chainProvider = m_provider;
+    m_openProvider = nullptr;
     m_chainFirstId = m_presentId + 1;
     m_clock.Reset();
     m_mutable = (info.flags & VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR) != 0;
@@ -393,20 +396,30 @@ void SwapChain::DestroyNative(bool last)
     for (Texture2D* t : m_buffers)
         t->Release();
     m_buffers.clear();
+    if (m_swapchain)
+    {
+        const auto quiet = QuietForChange(dev);
+        if (m_chainProvider)
+        {
+            m_chainProvider->Destroy(m_swapchain, last);
+            m_openProvider = last ? nullptr : m_chainProvider;
+        }
+        else
+            g_vk.vkDestroySwapchainKHR(dev->vk, m_swapchain, nullptr);
+    }
+    else if (last && m_openProvider)
+    {
+        // Its chain went earlier, for one that was not made.
+        const auto quiet = QuietForChange(dev);
+        std::exchange(m_openProvider, nullptr)->Destroy(nullptr, true);
+    }
+    // After the chain: until then a present may still wait for them.
     for (VkSemaphore s : m_renderDone)
     {
         if (s)
             g_vk.vkDestroySemaphore(dev->vk, s, nullptr);
     }
     m_renderDone.clear();
-    if (m_swapchain)
-    {
-        const auto quiet = QuietForChange(dev);
-        if (m_chainProvider)
-            m_chainProvider->Destroy(m_swapchain, last);
-        else
-            g_vk.vkDestroySwapchainKHR(dev->vk, m_swapchain, nullptr);
-    }
     m_swapchain = VK_NULL_HANDLE;
     m_chainProvider = nullptr;
     m_acquired = false;
@@ -654,12 +667,12 @@ void SwapChain::PresentFromThread(const SubmitJob& job)
     if (job.marker)
         job.marker(job.markerToken, false);
     VkResult result;
-    if (m_chainProvider)
-        result = VkResult(m_chainProvider->Present(dev->graphicsQueue, &info));
-    else
     {
-        std::lock_guard lock(dev->graphicsQueueLock);
-        result = g_vk.vkQueuePresentKHR(dev->graphicsQueue, &info);
+        std::unique_lock lock(dev->graphicsQueueLock, std::defer_lock);
+        if (!m_chainProvider || m_chainProvider->PresentsUnderQueueLock())
+            lock.lock();
+        result = m_chainProvider ? VkResult(m_chainProvider->Present(dev->graphicsQueue, &info)) :
+                                   g_vk.vkQueuePresentKHR(dev->graphicsQueue, &info);
     }
     if (job.marker)
         job.marker(job.markerToken, true);
@@ -793,6 +806,16 @@ SwapChain* LayerChain(gvk::SwapChain* chain)
     return IsLayerDevice(own->Owner()) ? own : nullptr;
 }
 } // namespace
+
+void WaitForEveryQueue(gvk::Device* device)
+{
+    if (!IsLayerDevice(device))
+        return;
+    Device* dev = Device::From(device);
+    const auto quiet = QuietForChange(dev);
+    const std::scoped_lock locks(dev->graphicsQueueLock, dev->computeQueueLock, dev->transferQueueLock);
+    g_vk.vkDeviceWaitIdle(dev->vk);
+}
 
 bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider)
 {

@@ -472,7 +472,7 @@ $manifestFiles = Get-Content -LiteralPath $runtimeManifestPath |
 # cutter and the archive packer are consumed by the packaging scripts on the release machine only.
 $buildOnlyTools = @("GrizzlyDelta.exe", "GrizzlyPack.exe")
 $actualRuntimeFiles = Get-ChildItem -LiteralPath $runtimeRoot -File |
-    Where-Object { $_.Extension -in ".exe", ".dll" -and $_.Name -notin $buildOnlyTools } |
+    Where-Object { ($_.Extension -in ".exe", ".dll" -or $_.Name -eq "ThirdPartyLicenses.txt") -and $_.Name -notin $buildOnlyTools } |
     Sort-Object Name |
     ForEach-Object Name
 $manifestDifference = Compare-Object $manifestFiles $actualRuntimeFiles

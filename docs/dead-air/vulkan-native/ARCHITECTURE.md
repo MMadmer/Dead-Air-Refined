@@ -367,7 +367,7 @@ limit, and compared with the same pair of the build before.
 | DLSS, Reflex | Streamline's Vulkan interface | present, kept |
 | FSR upscaling and frame generation | FidelityFX SDK, Vulkan backend | present, kept |
 | XeSS | XeSS SDK, Vulkan | present, kept |
-| DLSS frame generation | Streamline; needs a card the reference machine is not (RTX 40 and newer) | offered where Streamline reports it; not provable on the reference card |
+| DLSS frame generation | Streamline (`da_framegen_dlss_vk.cpp`); on the GeForce RTX 20 and 30 with `Externals/mfg-unlocker` | present, `VULKAN_RENDERER.md` section 7.1 |
 | Variable rate shading | `VK_KHR_fragment_shading_rate`, the rate image an attachment of the pass | present; step B makes it a pass attachment |
 
 ## 13. What the frozen renderers keep

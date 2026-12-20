@@ -190,6 +190,12 @@
 	<string id="st_opt_st_fg_dlss_x4">
 		<text>NVIDIA DLSS 4x</text>
 	</string>
+	<string id="st_opt_st_fg_dlss_x5">
+		<text>NVIDIA DLSS 5x</text>
+	</string>
+	<string id="st_opt_st_fg_dlss_x6">
+		<text>NVIDIA DLSS 6x</text>
+	</string>
 	<string id="st_opt_st_async_off">
 		<text>Off</text>
 	</string>
@@ -270,7 +276,7 @@
 		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. DirectX 12 and Vulkan only; the list holds what the GPU supports.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen_hags">
-		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. DirectX 12 only; the list holds what the GPU supports. On a GeForce RTX 40 or newer, NVIDIA DLSS needs Windows' hardware-accelerated GPU scheduling (Settings - System - Display - Graphics) turned on and a reboot.</text>
+		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. DirectX 12 and Vulkan only; the list holds what the GPU supports. NVIDIA DLSS (GeForce RTX 40 and newer, RTX 20 and 30 on Vulkan) needs Windows' hardware-accelerated GPU scheduling (Settings - System - Display - Graphics) turned on and a reboot.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen_dx11">
 		<text>Frame generation needs DirectX 12 or Vulkan: choose one under Renderer and restart the game.</text>

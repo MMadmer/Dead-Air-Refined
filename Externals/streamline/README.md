@@ -1,6 +1,6 @@
 # NVIDIA Streamline 2.14.16 (vendored subset)
 
-DLSS Super Resolution and DLAA (D3D11 and D3D12), DLSS Frame Generation (D3D12 only) and Reflex
+DLSS Super Resolution and DLAA (D3D11 and D3D12), DLSS Frame Generation (D3D12 and Vulkan) and Reflex
 for the Dead Air: Refined renderers. Plain vendor drop, not a submodule; nothing here is modified.
 
 | | |
