@@ -59,7 +59,7 @@ public:
     [[nodiscard]] Fbox ChangedSince(u32 serial) const;
 
     // The running game's edits, on the main thread: the collision follows at once, the picture within a few frames.
-    // False when nothing changed.
+    // False for edits that were refused, with a line in the log.
     bool Edit(const vox_op* ops, u32 count, vox_edit_info* info = nullptr);
     // What the edits made of the level's own terrain, and back (a save's, VOXEL_TERRAIN.md, "Saves").
     [[nodiscard]] bool Edited() const { return m_edited; }

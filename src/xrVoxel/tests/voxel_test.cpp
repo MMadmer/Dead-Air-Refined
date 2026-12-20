@@ -63,7 +63,7 @@ const vox_material kMaterials[] = {
 };
 
 constexpr float kOrigin[3] = {0.f, 0.f, 0.f};
-constexpr uint64_t kFrozen = 0xd2053ff27c49d317;
+constexpr uint64_t kFrozen = 0x049b92082c634ddb;
 
 // A flat field round its middle, its ground 10 m below.
 Field make(uint32_t side, float voxel = 0.5f, const float* middle = kOrigin)
@@ -293,6 +293,27 @@ void test_strokes()
     const Field p = edit(f, {paint});
     const float left[3] = {-17, -10.2f, 0}, right[3] = {19.5f, -10.2f, 0};
     CHECK(vox_material_at(p.get(), left) == 0 && vox_material_at(p.get(), right) == 3);
+
+    // A picture lies within the fall-off and goes on over it as it ends; with the fall-off of a voxel outside the field
+    // the outermost columns take all of it.
+    std::vector<float> slope_map(33 * 33);
+    for (size_t i = 0; i < slope_map.size(); ++i)
+        slope_map[i] = -30.f + float(i % 33);
+    vox_op imprint = op(VOX_IMPRINT, VOX_RECT, 0, 0, 0, 24);
+    imprint.data = slope_map.data();
+    imprint.data_size[0] = imprint.data_size[1] = 33;
+    imprint.edge = 8;
+    const Field laid = edit(f, {imprint});
+    CHECK(std::abs(top(laid, -15.5f, 0) - -29.5f) < 0.1f && std::abs(top(laid, 0, 0) - -14.f) < 0.1f &&
+            std::abs(top(laid, 15.5f, 10) - 1.5f) < 0.1f,
+        "%f %f %f", top(laid, -15.5f, 0), top(laid, 0, 0), top(laid, 15.5f, 10));
+    CHECK(top(laid, 25, 0) == top(f, 25, 0) && top(laid, 20, 0) > -10.f && top(laid, 20, 0) < 2.1f, "%f", top(laid, 20, 0));
+    imprint.size[0] = imprint.size[2] = 64.5f;
+    imprint.edge = 0.5f;
+    const Field whole = edit(f, {imprint});
+    CHECK(std::abs(top(whole, -64, -64) - -30.f) < 0.05f && std::abs(top(whole, -64, 0) - -30.f) < 0.05f &&
+            std::abs(top(whole, 63.5f, 63.5f) - 1.75f) < 0.3f,
+        "%f %f %f", top(whole, -64, -64), top(whole, -64, 0), top(whole, 63.5f, 63.5f));
 
     vox_box box;
     vox_diff(f.get(), g.get(), &box);
@@ -528,6 +549,15 @@ void test_rays()
     Random random{3};
     uint32_t missed = 0, off = 0, unlike = 0, wrong = 0;
     vox_hit h;
+
+    // A pit across the outer edge is open there: no rim stands at the border.
+    const Field pit = edit(make(256), {op(VOX_DIG, VOX_ROUND, 64, -10, 0, 6)});
+    const Collider open = collide(pit);
+    for (const auto& [from, dir] : {std::pair<std::array<float, 3>, std::array<float, 3>>{{60.f, -12.f, 0.f}, {1.f, 0.f, 0.f}},
+             {{60.f, -12.f, 0.5f}, {0.99f, 0.f, 0.14f}}})
+        CHECK(!vox_ray(open.get(), from.data(), dir.data(), 20.f, 0, &h));
+    CHECK(top(pit, 63.9f, 0) < -15.5f, "%f", top(pit, 63.9f, 0));
+
     for (int i = 0; i < 4000; ++i)
     {
         const float x = random(-120, 120), z = random(-120, 120), start[3] = {x, 100, z};
@@ -632,6 +662,7 @@ void test_collider()
 struct View
 {
     std::map<uint32_t, std::tuple<uint32_t, int32_t, int32_t>> live;
+    std::map<uint32_t, uint64_t> contents;
     uint64_t uploaded = 0;
     void take(const vox_frame& fr)
     {
@@ -641,8 +672,32 @@ struct View
         {
             const vox_mesh& m = fr.uploads[i];
             CHECK(live.try_emplace(m.id, m.level, m.x, m.z).second);
+            uint64_t h = 1469598103934665603ull;
+            const auto feed = [&h](const void* data, size_t size) {
+                for (const uint8_t *p = static_cast<const uint8_t*>(data), *e = p + size; p < e; ++p)
+                    h = (h ^ *p) * 1099511628211ull;
+            };
+            // The sky far from an edit stays as it was: a difference too faint to mesh a chunk again for.
+            for (uint32_t k = 0; k < m.vertex_count; ++k)
+            {
+                vox_vertex v = m.vertices[k];
+                v.sky = v.morph_sky = 0;
+                feed(&v, sizeof(v));
+            }
+            feed(m.indices, m.index_count * 2);
+            contents[m.id] = h;
             uploaded += uint64_t(m.vertex_count) * sizeof(vox_vertex) + uint64_t(m.index_count) * 2;
         }
+    }
+    // What a frame draws: the chunks' places and what they hold.
+    std::vector<std::tuple<uint32_t, int32_t, int32_t, uint64_t>> picture(const vox_frame& fr) const
+    {
+        std::vector<std::tuple<uint32_t, int32_t, int32_t, uint64_t>> out;
+        for (uint32_t i = 0; i < fr.draw_count; ++i)
+            if (const auto it = live.find(fr.draws[i]); it != live.end())
+                out.push_back(std::tuple_cat(it->second, std::tuple{contents.at(fr.draws[i])}));
+        std::sort(out.begin(), out.end());
+        return out;
     }
     // The chunks drawn cover the field's columns once.
     bool covers(const vox_frame& fr, int32_t side) const
@@ -717,14 +772,73 @@ void test_stream()
     View seen;
     vox_stream_update(fresh.get(), eye, ~0ull, 1, &other);
     seen.take(other);
-    std::vector<std::tuple<uint32_t, int32_t, int32_t>> a, b;
-    for (uint32_t i = 0; i < fr.draw_count; ++i)
-        a.push_back(view.live[fr.draws[i]]);
-    for (uint32_t i = 0; i < other.draw_count; ++i)
-        b.push_back(seen.live[other.draws[i]]);
-    std::sort(a.begin(), a.end());
-    std::sort(b.begin(), b.end());
+    const auto a = view.picture(fr), b = seen.picture(other);
     CHECK(a == b, "%zu %zu", a.size(), b.size());
+}
+
+// Takes in what is on its way without waiting for any of it.
+void settle(vox_stream* s, const float eye[3], View& view, vox_frame& fr)
+{
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    do
+    {
+        vox_stream_update(s, eye, ~0ull, 0, &fr);
+        view.take(fr);
+        std::this_thread::yield();
+    } while (fr.pending && std::chrono::steady_clock::now() < until);
+}
+
+// Edits while chunks are in the threads' hands: none is lost and none stays as it was.
+void test_stream_under_edits()
+{
+    Field f = landscape(512);
+    const vox_stream_desc sd{3, 1.f, 1};
+    const Stream s(vox_stream_create(&sd));
+    vox_stream_set(s.get(), f.get(), nullptr);
+    View view;
+    vox_frame fr;
+    Random r{11};
+    float eye[3] = {0, 20, 0};
+    for (int i = 0; i < 240; ++i)
+    {
+        eye[0] = std::sin(float(i) * 0.1f) * 90.f;
+        const float x = r(-110.f, 110.f), z = r(-110.f, 110.f);
+        vox_edit_info info;
+        f = edit(f, {op(i % 3 ? VOX_DIG : VOX_FILL, VOX_ROUND, x, top(f, x, z), z, 2.f)}, &info);
+        vox_stream_set(s.get(), f.get(), &info.box);
+        vox_stream_update(s.get(), eye, 256 << 10, 0, &fr);
+        view.take(fr);
+    }
+    settle(s.get(), eye, view, fr);
+    CHECK(fr.pending == 0 && view.covers(fr, 16), "pending %u draws %u", fr.pending, fr.draw_count);
+
+    const Stream fresh(vox_stream_create(&sd));
+    vox_stream_set(fresh.get(), f.get(), nullptr);
+    vox_frame other;
+    View seen;
+    vox_stream_update(fresh.get(), eye, ~0ull, 1, &other);
+    seen.take(other);
+    const auto a = view.picture(fr), b = seen.picture(other);
+    uint32_t apart = 0;
+    for (size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+        apart += a[i] != b[i];
+    CHECK(a == b, "%zu %zu, %u apart", a.size(), b.size(), apart);
+
+    // The first chunks are in the hands when the only edit comes, far from most of them.
+    for (int i = 0; i < 12; ++i)
+    {
+        const Stream first(vox_stream_create(&sd));
+        vox_stream_set(first.get(), f.get(), nullptr);
+        View had;
+        vox_stream_update(first.get(), eye, 0, 0, &fr);
+        had.take(fr);
+        std::this_thread::sleep_for(std::chrono::microseconds(300 * i));
+        vox_edit_info info;
+        const Field dug = edit(f, {op(VOX_DIG, VOX_ROUND, 100, top(f, 100, 100), 100, 2.f)}, &info);
+        vox_stream_set(first.get(), dug.get(), &info.box);
+        settle(first.get(), eye, had, fr);
+        CHECK(fr.pending == 0 && had.covers(fr, 16) && fr.draw_count == a.size(), "%d: %u chunks of %zu", i, fr.draw_count, a.size());
+    }
 }
 
 // One thread edits, streams and moves the collision on while the others ask, mesh, save and load: every answer comes from
@@ -950,7 +1064,7 @@ int main(int argc, char** argv)
     if (argc == 8 && !std::strcmp(argv[1], "make"))
         return make_level(argv) ? 0 : 1;
     const std::pair<const char*, void (*)()> tests[] = {{"field", test_field}, {"strokes", test_strokes}, {"palette", test_palette}, {"meshes", test_meshes}, {"sky", test_sky}, {"file", test_file},
-        {"rays", test_rays}, {"collider", test_collider}, {"stream", test_stream}, {"threads", test_threads}};
+        {"rays", test_rays}, {"collider", test_collider}, {"stream", test_stream}, {"edits", test_stream_under_edits}, {"threads", test_threads}};
     for (const auto& [name, run] : tests)
     {
         if (argc > 1 && std::strcmp(argv[1], name))

@@ -53,8 +53,8 @@ void CLevelGraph::Initialize(const char* filePath)
     xr_strcpy(terrain_path, filePath);
     if (pstr file_part = strrchr(terrain_path, _DELIMITER))
     {
-        xr_strcpy(file_part + 1, sizeof(terrain_path) - size_t(file_part + 1 - terrain_path), "level.voxels");
-        m_spares = header().version() == XRAI_CURRENT_VERSION && FS.exist(terrain_path);
+        file_part[1] = 0;
+        m_spares = header().version() == XRAI_CURRENT_VERSION && XMS::LevelHasOwnTerrain(terrain_path);
     }
     if (!overlay_nodes.empty() || m_spares || (!ai_edits.empty() && header().version() == XRAI_CURRENT_VERSION))
     {

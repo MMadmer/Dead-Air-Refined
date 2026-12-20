@@ -452,6 +452,17 @@ gained `content_id`, `content_manifest`, `content_incomplete` and
 `skipped_bundles`; no report has been captured since, so the privacy scan row
 above does not cover them.
 
+## Voxel terrain (1.7.0)
+
+| Check | How | Result |
+| --- | --- | --- |
+| The core | `xrVoxelTest` (`src/xrVoxel/tests`): fields, edits, the frozen hash of a ground written as edits, meshes without open edges, pictures with a fall-off and over the whole ground, a pit across the outer edge, files cut and damaged, rays, the collider, the stream, the stream under edits while its threads mesh, threads | All pass |
+| The core's cost | `xrVoxelTest bench`: 1024 x 1024 m at 0.5 m with hills, caves and an overhang | 13.4 MB in memory, 1.9 MB as a file (62 ms to write, 36 ms to read); the whole view built in 51 ms, 17.9 MB, 208 draws; a dig of 1.5 m 0.31 ms, drawn after 3.3 ms; 1.5 us a ray of 100 m |
+| A level on a terrain, played | A level of 256 x 256 m with a height map, a hill, a road, a cave, a tower and a house in a Play root (`-fsltx`), the player's own settings at 2560 x 1440 | Pass: the actor, a stalker and the AI map on the ground to 0.05 m; a crater of 257 m3 and the tower cut away, the AI map after both within 0.2 s and a way over the tower's place; saved, dug beside, loaded: the crater to the centimetre, the later pit gone, the AI map with it; `overlay.voxels` of another module raises the ground and the map by 3 m. GPU 1.0 ms, processor 0.04 ms a frame |
+| A level of terrain alone | The same without a house: an empty `level.cform`, no geometry to speak of | Pass |
+| Whose ground it is | `level.voxels` of the module the level is of, then of another module | Loaded; left out with a line in the log |
+| A level without one | `Run-WaterQa.ps1 -Scenario loading_reset` on the rig: the Marsh of a player's save, the renderer reset three times | Pass: no line of a terrain in the log, every reset survived |
+
 ## Shrubs as SpeedTree models (1.7.0)
 
 The QA rig on the player's settings (1440p, Extreme, ray tracing Ultra), Vulkan.

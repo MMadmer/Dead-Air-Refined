@@ -213,6 +213,7 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
             P, D, f, ray_flags, collide::rq_target(collide::rqtStatic | collide::rqtObject | collide::rqtObstacle));
         SFeelParam feel_params(this, I, vis_threshold);
         // check cache
+        I->Cache.follow(*g_pGameLevel->ObjectSpace.GetStaticModel());
         if (I->Cache.result && I->Cache.similar(P, D, f))
         {
             // similar with previous query

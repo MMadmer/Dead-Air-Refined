@@ -50,7 +50,8 @@ Memory: 1024 x 1024 m at 0.5 m is 13 MB, 512 x 512 m 4 MB; an edit of a ball of 
 
 `vox_edit` takes a list of operations. Over a surface, inside a circle, a turned rectangle or along a path with a fall-off at
 its edge: `raise`, `level`, `smooth`, `noise`, `ramp`, `paint` (with a picture: by its shares), `imprint` (heights of a
-picture). In space, a ball, a ball swept along a path or a turned box: `dig`, `fill`, `coat` (material), `soften`. A path is one
+picture). A picture lies within the fall-off, where the operation has its whole weight, and the values of its border go on
+over the fall-off. In space, a ball, a ball swept along a path or a turned box: `dig`, `fill`, `coat` (material), `soften`. A path is one
 operation: where its legs meet nothing is done twice. The answer tells the box that changed and the cubic metres of each
 material removed. `VOX_OP_RUNTIME` marks the running game's: matter of a `fixed` material stays.
 
@@ -123,8 +124,9 @@ regions     a page of tiles each, coded on their own: predicted from the neighbo
 ```
 
 A reader refuses a newer version by its number; a changed format is a new version and older ones stay readable. A file is
-checked before it is used: sizes, the grid, every region's check, every index inside it; a broken file is a message, never a
-crash. 1024 x 1024 m is about 2 MB, read in 30 ms and written in 80 on the machine of the measurements below.
+checked before it is used: sizes, the grid, every region's check, every index inside it, and no more than 262144 bricks of
+cut and built matter (3 GB in memory; an edit that would save more is refused at the save). A broken file is a message and a
+level without its ground, never a crash. 1024 x 1024 m is about 2 MB, read in 30 ms and written in 80 on the machine of the measurements below.
 
 ## Picture
 

@@ -258,7 +258,7 @@ struct Count
 
 // ---- surface operations ------------------------------------------------------------------------------------------
 
-// The data of an operation at a place of its rectangle, both 0..1.
+// The data of an operation at a place of its own rectangle, both 0..1.
 float sample(const vox_op& o, float u, float v)
 {
     const float x = std::clamp(u, 0.f, 1.f) * float(o.data_size[0] - 1), z = std::clamp(v, 0.f, 1.f) * float(o.data_size[1] - 1);
@@ -271,8 +271,9 @@ float sample(const vox_op& o, float u, float v)
 
 float sample(const Op& op, i32 x, i32 z)
 {
+    // The data lies within the fall-off, where the operation has its whole weight; its border goes on over the fall-off.
     const float dx = float(x) - op.ax, dz = float(z) - op.az;
-    const float u = (dx * op.c - dz * op.s) / std::max(op.sx, 0.5f), v = (dx * op.s + dz * op.c) / std::max(op.sz, 0.5f);
+    const float u = (dx * op.c - dz * op.s) / std::max(op.sx - op.edge, 0.5f), v = (dx * op.s + dz * op.c) / std::max(op.sz - op.edge, 0.5f);
     return sample(*op.src, u * 0.5f + 0.5f, v * 0.5f + 0.5f);
 }
 
@@ -589,6 +590,8 @@ struct Patch
 
     i32 density(i32 x, i32 y, i32 z) const
     {
+        x = std::clamp(x, 0, before.nx - 1);
+        z = std::clamp(z, 0, before.nz - 1);
         const i32 i = (x >> 4) - tx, j = (z >> 4) - tz;
         if (i >= 0 && j >= 0 && i < nx && size_t(j) * size_t(nx) < work.size())
             if (const Ref<Tile>& t = work[size_t(j * nx + i)].tile)

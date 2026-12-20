@@ -538,8 +538,13 @@ void build_mesh(const Field& f, u32 level, i32 cx, i32 cz, u32 flags, Mesh& out)
             return; // a chunk of more surface than sixteen bits name: no real ground comes near
         // Two corners in one place are no face - unless they part on the way to the next level.
         const auto meet = [&](const Corner& i, const Corner& k) {
-            return !std::memcmp(b.cells[i.cell].p, b.cells[k.cell].p, sizeof(CellVertex::p)) &&
-                (plain || !std::memcmp(b.parents[b.parent(i.j, i.z, i.x)].p, b.parents[b.parent(k.j, k.z, k.x)].p, sizeof(CellVertex::p)));
+            if (std::memcmp(b.cells[i.cell].p, b.cells[k.cell].p, sizeof(CellVertex::p)))
+                return false;
+            if (plain)
+                return true;
+            // Both numbers first: a parent met for the first time may move the others.
+            const u32 one = b.parent(i.j, i.z, i.x), other = b.parent(k.j, k.z, k.x);
+            return !std::memcmp(b.parents[one].p, b.parents[other].p, sizeof(CellVertex::p));
         };
         if (meet(p, q) || meet(q, r) || meet(p, r))
             return;

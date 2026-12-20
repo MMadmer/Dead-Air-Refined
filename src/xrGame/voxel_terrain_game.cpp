@@ -30,6 +30,7 @@ struct SavedLevel
     xr_vector<u8> edits; // the save's, until the level takes them
 };
 xr_map<shared_str, SavedLevel> s_saved;
+xr_vector<u16> s_taken; // the numbers of the save's chunks, those this game does not read among them
 bool s_loading{};
 
 // The current level's edits as a worker writes them out.
@@ -161,6 +162,7 @@ void OnChanged(const Fbox& box)
 void ClearSaved()
 {
     s_saved.clear();
+    s_taken.clear();
     s_encoding.reset();
     s_failed_serial = 0;
 }
@@ -169,7 +171,10 @@ void StageSaved(const SaveExtensionContainer::ChunkList& chunks)
 {
     for (const SaveExtensionContainer::Chunk& chunk : chunks)
     {
-        if ((chunk.type & 0xFFFF0000) != SaveExtensionChunkIds::TerrainEditsFamily || chunk.version != kChunkVersion || chunk.flags)
+        if ((chunk.type & 0xFFFF0000) != SaveExtensionChunkIds::TerrainEditsFamily)
+            continue;
+        s_taken.push_back(u16(chunk.type & 0xFFFF));
+        if (chunk.version != kChunkVersion || chunk.flags)
             continue;
         const auto end = std::find(chunk.payload.begin(), chunk.payload.end(), u8(0));
         if (end == chunk.payload.end() || end == chunk.payload.begin())
@@ -219,8 +224,9 @@ bool CaptureSaved(SaveExtensionGameplay::ChunkMutationList& mutations, u32& seri
     if (it == s_saved.end())
     {
         u16 number = 0;
-        while (std::any_of(s_saved.begin(), s_saved.end(), [number](const auto& level) { return level.second.number == number; }))
+        while (std::find(s_taken.begin(), s_taken.end(), number) != s_taken.end())
             ++number;
+        s_taken.push_back(number);
         it = s_saved.emplace(name, SavedLevel{number, {}}).first;
     }
     mutations.push_back({{SaveExtensionChunkIds::TerrainEditsFamily | it->second.number, kChunkVersion, 0, s_encoding->payload},
@@ -281,8 +287,8 @@ luabind::object ScriptEdit(lua_State* L, luabind::object edits)
             return luabind::object();
         }
     vox_edit_info info{};
-    if (!read.ops.empty())
-        terrain->Edit(read.ops.data(), u32(read.ops.size()), &info);
+    if (!read.ops.empty() && !terrain->Edit(read.ops.data(), u32(read.ops.size()), &info))
+        return luabind::object();
     luabind::object result = luabind::newtable(L);
     luabind::object of = luabind::newtable(L);
     for (size_t i = 0; i < terrain->Materials().size(); ++i)

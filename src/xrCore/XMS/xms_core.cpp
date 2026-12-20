@@ -2074,6 +2074,21 @@ const Module* FileOwner(pcstr path_alias, pcstr relative_path)
     return desc ? ModuleOfLayer(OwnerLayer(desc->name)) : nullptr;
 }
 
+bool LevelHasOwnTerrain(pcstr folder)
+{
+    const auto file = [folder](pcstr name) {
+        string_path full;
+        strconcat(full, folder, name);
+        xr_strlwr(full);
+        return FS.GetFileDesc(full);
+    };
+    const CLocatorAPI::file* terrain = file("level.voxels");
+    if (!terrain)
+        return false;
+    const CLocatorAPI::file* level = file("level");
+    return !st().active || !level || OwnerLayer(terrain->name) == OwnerLayer(level->name);
+}
+
 bool SetModuleEnabled(pcstr id, bool enabled, xr_string& err)
 {
     err.clear();

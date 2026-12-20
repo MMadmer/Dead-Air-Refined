@@ -81,7 +81,7 @@ struct vox_stream
     std::condition_variable wake, finished;
     std::vector<std::unique_ptr<Job>> queue; // a heap, the first job in front
     std::vector<std::unique_ptr<Job>> done;
-    u32 working = 0;
+    std::vector<Job*> working; // in the threads' hands
     bool stop = false;
     std::vector<std::thread> threads;
 
@@ -108,14 +108,14 @@ struct vox_stream
             std::pop_heap(queue.begin(), queue.end(), later);
             std::unique_ptr<Job> job = std::move(queue.back());
             queue.pop_back();
-            ++working;
+            working.push_back(job.get());
             guard.unlock();
             build_mesh(*job->field, job->level, job->x, job->z, desc.sky ? MeshSky : 0, job->mesh);
             job->mesh.vertices.shrink_to_fit();
             job->mesh.indices.shrink_to_fit();
             job->field = nullptr;
             guard.lock();
-            --working;
+            std::erase(working, job.get());
             done.push_back(std::move(job));
             finished.notify_all();
         }
@@ -315,6 +315,8 @@ struct vox_stream
             std::lock_guard guard(lock);
             for (std::unique_ptr<Job>& j : queue)
                 retag(*j);
+            for (Job* j : working)
+                retag(*j);
             for (std::unique_ptr<Job>& j : done)
                 retag(*j);
         }
@@ -469,7 +471,7 @@ void vox_stream_update(vox_stream* s, const float eye[3], uint64_t upload_bytes,
         bool busy;
         {
             std::unique_lock guard(s->lock);
-            busy = !s->queue.empty() || s->working || !s->done.empty();
+            busy = !s->queue.empty() || !s->working.empty() || !s->done.empty();
             if (busy)
                 s->finished.wait(guard, [s] { return !s->done.empty(); });
         }
@@ -510,7 +512,7 @@ void vox_stream_update(vox_stream* s, const float eye[3], uint64_t upload_bytes,
     out->draw_count = u32(s->draws.size());
     {
         std::lock_guard guard(s->lock);
-        out->pending = u32(s->queue.size() + s->done.size()) + s->working;
+        out->pending = u32(s->queue.size() + s->done.size() + s->working.size());
     }
     out->serial = s->draw_serial;
 }

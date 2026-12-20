@@ -523,6 +523,7 @@ struct DaRtTerrainChunk
     u64 size{};
     u32 serial{}; // DaVoxelChunk::serial
     u32 last_frame{};
+    u32 retry{}; // the frame to try again at after there was no memory
 };
 struct DaRtTerrain
 {
@@ -1925,7 +1926,11 @@ void da_rt_build_terrain(DaRtSection& section, const DaVoxelRays& rays, const xr
             continue;
         chunk.size = da_align(sizes.result, kAsAlign);
         if (!(chunk.as = da_rt_accel_create(chunk.size, false, "rt terrain blas")))
+        {
+            chunk.serial = c->serial - 1;
+            chunk.retry = Device.dwFrame + 60;
             continue;
+        }
         T.bytes += chunk.size;
         if (scratch_used + scratch > g_scene.dyn_scratch_size)
             submit();
@@ -2029,7 +2034,7 @@ u32 da_rt_update_terrain(DaRtSection& section, DaRtFrameDynamic& frame)
     {
         DaRtTerrainChunk& chunk = T.chunks[c.id];
         chunk.last_frame = Device.dwFrame;
-        if (chunk.serial == c.serial)
+        if (chunk.serial == c.serial || Device.dwFrame < chunk.retry)
             continue;
         if (chunk.as)
         {

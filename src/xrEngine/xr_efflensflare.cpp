@@ -547,6 +547,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
         TP.vis = 1.0f;
         RD.dir = TP.D;
 
+        m_ray_cache[i].follow(*g_pGameLevel->ObjectSpace.GetStaticModel());
         if (m_ray_cache[i].result && m_ray_cache[i].similar(TP.P, TP.D, TP.f))
         {
             // similar with previous query == 0

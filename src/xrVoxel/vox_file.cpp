@@ -116,7 +116,7 @@ public:
         return b;
     }
     u32 raw(u32) { return split(0x8000); }
-    bool good() const { return m_past <= 4; }
+    bool good() const { return m_past <= 4; } // what was written ends with the bytes the first step reads ahead
 
 private:
     const u8 *m_at, *m_end;
@@ -204,9 +204,13 @@ bool even(const Tile& t)
         std::all_of(std::begin(t.m), std::end(t.m), [&](u8 v) { return v == t.m[0]; });
 }
 
-// One page's tiles, coded or decoded by the same steps. `t` holds the tiles of the mask.
+// The bricks of cut and built matter a file holds at most, 3 GB of them in memory. A damaged file says any number in a few
+// bytes.
+constexpr u32 kMaxBricks = 1u << 18;
+
+// One page's tiles, coded or decoded by the same steps. `t` holds the tiles of the mask, `bricks` counts those of the file.
 template <class C>
-bool code_region(C& c, u64 mask, Ref<Tile> t[kPage * kPage], i32 ny, u32 materials)
+bool code_region(C& c, u64 mask, Ref<Tile> t[kPage * kPage], i32 ny, u32 materials, std::atomic<u32>& bricks)
 {
     const auto models = std::make_unique<Models>();
     Models& M = *models;
@@ -220,6 +224,8 @@ bool code_region(C& c, u64 mask, Ref<Tile> t[kPage * kPage], i32 ny, u32 materia
     {
         if (!(mask >> i & 1))
             continue;
+        if (!c.good())
+            return false;
         const i32 x0 = (i % kPage) * kTile, z0 = (i / kPage) * kTile;
         if constexpr (C::reading)
         {
@@ -306,6 +312,8 @@ bool code_region(C& c, u64 mask, Ref<Tile> t[kPage * kPage], i32 ny, u32 materia
                 }
                 continue;
             }
+            if (!c.good() || bricks.fetch_add(1, std::memory_order_relaxed) >= kMaxBricks)
+                return false;
             if constexpr (C::reading)
                 s.brick = Ref<Brick>(new Brick);
             Brick& b = *s.brick;
@@ -431,13 +439,26 @@ int save(const Field& f, FileKind kind, vox_sink sink, void* ctx)
             work.push_back({{p, 0, mask, 0, 0}, {}});
     }
     const u32 materials = u32(f.palette->entries.size());
+    std::atomic<u32> bricks{0};
+    std::atomic<bool> good{true};
     parallel(u32(work.size()), [&](u32 i) {
         Work& w = work[i];
-        code_region(w.coder, w.region.mask, f.pages[w.region.page].get()->t, f.ny, materials);
+        if (!good.load(std::memory_order_relaxed))
+            return;
+        if (!code_region(w.coder, w.region.mask, f.pages[w.region.page].get()->t, f.ny, materials, bricks))
+        {
+            good = false;
+            return;
+        }
         w.coder.finish();
         w.region.size = u32(w.coder.out.size());
         w.region.check = u32(hash_bytes(w.coder.out.data(), w.coder.out.size(), w.region.page));
     });
+    if (!good)
+    {
+        set_error("the voxel terrain holds more cut and built matter than a file takes");
+        return 0;
+    }
     std::vector<u8> palette;
     for (const Palette::Entry& e : f.palette->entries)
     {
@@ -569,7 +590,8 @@ Ref<Field> load(const Field* base, const void* data, u64 size, vox_box* box)
     // Even tiles of one height and material are one tile.
     std::mutex lock;
     std::unordered_map<u32, Ref<Tile>> shared;
-    std::atomic<bool> good{true};
+    std::atomic<u32> bricks{0};
+    std::atomic<bool> good{true}, room{true};
     // A base's palette may have changed since: a material is known by its name, else by what it is to the game.
     u8 now[VOX_MAX_MATERIALS];
     bool moved = false;
@@ -582,13 +604,12 @@ Ref<Field> load(const Field* base, const void* data, u64 size, vox_box* box)
         now[i] = it == own.end() ? 0 : u8(it - own.begin());
         moved |= now[i] != i;
     }
-    parallel(u32(regions.size()), [&](u32 i) {
+    const auto read = [&](u32 i) {
         const Region& region = regions[i];
-        if (!good.load(std::memory_order_relaxed))
-            return;
         Ref<Tile> tiles[kPage * kPage];
         Decoder coder(at[i], region.size);
-        if (region.check != u32(hash_bytes(at[i], region.size, region.page)) || !code_region(coder, region.mask, tiles, f->ny, header.materials))
+        if (region.check != u32(hash_bytes(at[i], region.size, region.page)) ||
+            !code_region(coder, region.mask, tiles, f->ny, header.materials, bricks))
         {
             good = false;
             return;
@@ -611,7 +632,22 @@ Ref<Field> load(const Field* base, const void* data, u64 size, vox_box* box)
         }
         page->measure();
         f->pages[region.page] = std::move(page);
+    };
+    parallel(u32(regions.size()), [&](u32 i) {
+        if (!good.load(std::memory_order_relaxed))
+            return;
+        // No exception may leave the pool's callback.
+        try
+        {
+            read(i);
+        }
+        catch (const std::bad_alloc&)
+        {
+            good = room = false;
+        }
     });
+    if (!room)
+        return refuse("there is no memory for the voxel terrain of the file");
     if (!good)
         return refuse("the voxel terrain file is damaged");
     f->measure();

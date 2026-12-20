@@ -39,6 +39,7 @@ struct ray_cache
 
     // cached vertices
     Fvector verts[3];
+    u32 ground{}; // CDB::MODEL::terrain_serial() both are of
 
     ray_cache()
     {
@@ -57,6 +58,16 @@ struct ray_cache
         dir = _dir;
         range = _range;
         result = _result;
+    }
+
+    // Before a look at the cache: what it kept of a ground that has changed since is forgotten.
+    void follow(const CDB::MODEL& model)
+    {
+        const u32 now = model.terrain_serial();
+        if (now == ground)
+            return;
+        *this = ray_cache();
+        ground = now;
     }
 
     bool similar(const Fvector& _start, const Fvector& _dir, const float _range)

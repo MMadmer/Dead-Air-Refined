@@ -38,10 +38,11 @@ void CVoxelTerrain::Load(pcstr level, CObjectSpace& space)
     IReader* file = FS.r_open("$level$", kFile);
     if (!file)
         return;
-    // The ground of a level is whoever's the level is: a file laid into a level of the game, or of another module, would
-    // bury it.
-    if (const XMS::Module* owner = XMS::FileOwner("$level$", kFile); owner != XMS::FileOwner("$level$", "level"))
+    string_path folder;
+    FS.update_path(folder, "$level$", "");
+    if (!XMS::LevelHasOwnTerrain(folder))
     {
+        const XMS::Module* owner = XMS::FileOwner("$level$", kFile);
         Msg("! [voxel terrain] %s of the module [%s] is left out: the level is not its own", kFile, owner ? owner->id.c_str() : "");
         FS.r_close(file);
         return;
@@ -50,7 +51,11 @@ void CVoxelTerrain::Load(pcstr level, CObjectSpace& space)
     timer.Start();
     m_field = vox_load(file->pointer(), file->length());
     FS.r_close(file);
-    R_ASSERT3(m_field, "The voxel terrain of the level could not be read", vox_error());
+    if (!m_field)
+    {
+        Msg("! [voxel terrain] %s: %s: the level has no ground of it", kFile, vox_error());
+        return;
+    }
     vox_retain(m_field);
     m_built = m_field;
     vox_box laid;
@@ -205,7 +210,7 @@ bool CVoxelTerrain::Edit(const vox_op* ops, u32 count, vox_edit_info* info)
     if (field == m_field)
     {
         vox_release(field);
-        return false;
+        return true;
     }
     Adopt(field, info->box);
     return true;

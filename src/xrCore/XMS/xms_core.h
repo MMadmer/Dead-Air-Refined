@@ -297,6 +297,9 @@ XRCORE_API u16 LayerOfPath(pcstr physical_path);
 XRCORE_API u16 OwnerLayer(pcstr registered_name);
 // The module that serves a virtual file ("$game_config$", "gameplay\\dialogs.xml"); null for the game's.
 XRCORE_API const Module* FileOwner(pcstr path_alias, pcstr relative_path);
+// Whether the voxel terrain in a level's folder (`folder` ends with a separator) is there and is the level's own: a ground is
+// whoever's the level is, and one laid into a level of the game or of another module would bury it.
+XRCORE_API bool LevelHasOwnTerrain(pcstr folder);
 
 // Switch a module off (or back on) for the next start. This is XMS's own
 // answer to "activate / deactivate a mod": it writes the id to disabled.ltx

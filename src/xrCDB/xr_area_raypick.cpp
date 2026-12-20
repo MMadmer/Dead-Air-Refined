@@ -73,6 +73,7 @@ bool CObjectSpace::_RayTest(const Fvector& start, const Fvector& dir, float rang
         // If we get here - test static model
         if (cache)
         {
+            cache->follow(Static);
             // 0. similar query???
             if (cache->similar(start, dir, range))
             {
