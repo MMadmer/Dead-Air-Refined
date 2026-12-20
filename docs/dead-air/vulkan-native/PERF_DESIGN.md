@@ -510,3 +510,53 @@ traced occlusion 0.47, the clouds 0.43. It is the card shading at its power limi
 goal of a quarter more frames was not reached. What is left is a trade of picture for time and was not taken: the
 upscaler's preset (about 1 ms), the ray tracing tiers' ray counts and filter passes, the cascades' size, the leaves'
 levels of detail, the far cascade kept between frames.
+
+## 12. The frame of an open field (20.12.2026)
+
+The player's latest save: Cordon, a field of tall October grass, 11:35, light cloud. His settings as in section 11.
+`tools/qa/water/frame_cost.lua` takes the passes, the threads and the video memory, `frame_switch.lua` the price of a
+feature switched off whole. The frame is 15.0 ms, 66 a second (14.2-14.5 to the other three sides), all of it the
+card's: 100 % busy, 117-121 W, 1620-1635 MHz of 2100, held by the power limit and not by the heat.
+
+| Part | ms | Share |
+|---|---|---|
+| Grass: drawn 2.15, generated 1.34 | 3.49 | 23 % |
+| Ray tracing: GI 1.20, sun 0.91, occlusion 0.41, gloss 0.18, lamps 0.08 | 2.78 | 19 % |
+| The sun: maps 0.89, accumulation 0.99, minimum/maximum 0.12 | 2.00 | 13 % |
+| DLSS | 1.95 | 13 % |
+| Trees and bushes in the view | 1.24 | 8 % |
+| Statics 0.89, characters and the rest of the scene | 1.09 | 7 % |
+| Clouds | 0.79 | 5 % |
+| Lamps without their rays | 0.27 | 2 % |
+| Bloom, shafts, combine, forward, the final passes | 1.31 | 9 % |
+
+What a feature costs whole, against the base of its own part of the run (two bases differ by up to 0.1 ms):
+
+| Switched off | ms |
+|---|---|
+| All ray tracing | 2.2 |
+| Trees and bushes with their shadows | 1.5 (0.65-0.7 of it their shadows) |
+| GI alone | 1.3 |
+| Traced sun alone | 0.8 (the stock filter takes 0.1 back) |
+| Ray tracing High in place of Ultra | 0.4 |
+| Clouds at quality 1 | 0.5 |
+| Grass distance Minimum in place of Maximum | 0.7 |
+
+**The grass is held by its geometry.** A render of 1280x720 in place of 1706x960 has 56 % of the pixels and draws the
+grass in 1.91 ms against 2.09, and the generation in the same time; the trees go from 1.21 to 0.73 and the traced
+passes to 60 %. The distance hardly matters either: the price is the stand up to d2 (45 m), where 1.32 million lanes
+of 20628 groups are evaluated a frame for some 515 thousand blades and heads. What can return time is fewer vertices
+a blade at the middle levels and a generation that does not start from nothing every frame (V4 of section 2.3).
+
+**DLSS Performance buys nothing here**: the upscaler itself takes 3.88 ms there against 1.96 in Quality, and the frame
+is 14.6 ms against 14.9. The engine names no model, so the mode's default of the library is used.
+
+**The processor.** The game thread waits for the card 47 % of the frame (7.3 ms of 15.7 under the profiler); its own
+work is 8.4 ms: the render's 3.5, the frame's move 2.6 (Lua 1.1 of it and of the scheduler), the visibility 1.2. All
+threads together keep 2.6 cores of 16 logical ones busy: the recording thread 33 % of a core, the driver's own 43 %.
+Nothing on this side shortens the frame until the card's part is under 8.5 ms.
+
+**The video memory**: the process holds 4.3 GB of a budget of 7.25: textures 1076 MB, targets 1075, buffers 1287, of
+which the trees' foliage vertices are 496.
+
+The `[tris]` line of `r__gpu_log` reads zero on Vulkan: the device is made without `pipelineStatisticsQuery`.
