@@ -3131,20 +3131,31 @@ do
     local function place(p)
         return tonumber(p.x or p[1]), tonumber(p.y or p[2]), tonumber(p.z or p[3])
     end
-    -- ({ { op =, at =, to =, size = radius | half sizes, box =, heading =, edge =, value =,
-    --      strength =, wave =, seed =, material = }, ... }) -> { removed, added, of } | nil
-    local function edit(ops)
+    -- a vector, or the numbers as they were given
+    local function point(p)
+        if type(p) == "table" and p.x == nil then return p end
+        return { p.x, p.y, p.z }
+    end
+    -- ({ { op =, at = | path =, radius = | size =, ... }, ... }) -> { removed, added, of } | nil: the edits of
+    -- VOXEL_TERRAIN.md, "Edits as text"; a place may be a vector
+    local function edit(edits)
         local list = {}
-        for i, o in ipairs(ops) do
-            local row = { op = o.op, box = o.box, heading = o.heading, edge = o.edge, value = o.value,
-                strength = o.strength, wave = o.wave, seed = o.seed, material = o.material }
-            row.x, row.y, row.z = place(o.at)
-            if o.to then row.to_x, row.to_y, row.to_z = place(o.to) end
-            if type(o.size) == "number" then row.size_x = o.size
-            elseif o.size then row.size_x, row.size_y, row.size_z = place(o.size) end
+        for i, e in ipairs(edits) do
+            local row = {}
+            for key, value in pairs(e) do row[key] = value end
+            if row.at then row.at = point(row.at) end
+            if row.path then
+                local path = {}
+                for k, p in ipairs(row.path) do path[k] = point(p) end
+                row.path = path
+            end
             list[i] = row
         end
         return xms_native_terrain_edit(list)
+    end
+    -- a ball, or with `to` a tunnel
+    local function body(op, at, radius, to, material)
+        return edit({ { op = op, path = { at, to or at }, radius = radius, material = material } })
     end
     xms.terrain = {
         exists    = xms_native_terrain_exists,    -- () -> the level has one
@@ -3154,12 +3165,10 @@ do
         solid     = function(p) return xms_native_terrain_solid(place(p)) end, -- (place) -> inside the ground
         edit      = edit,
         -- a ball, or with `to` a tunnel from one place to the other
-        dig       = function(at, radius, to) return edit({ { op = "dig", at = at, to = to, size = radius } }) end,
-        fill      = function(at, radius, material, to)
-            return edit({ { op = "fill", at = at, to = to, size = radius, material = material } })
-        end,
+        dig       = function(at, radius, to) return body("dig", at, radius, to) end,
+        fill      = function(at, radius, material, to) return body("fill", at, radius, to, material) end,
         paint     = function(at, radius, material, strength)
-            return edit({ { op = "paint", at = at, size = radius, material = material, strength = strength } })
+            return edit({ { op = "paint", at = at, radius = radius, material = material, strength = strength } })
         end,
     }
 end

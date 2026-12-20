@@ -4,6 +4,7 @@
 #include "VoxelTerrain.h"
 
 #include "IGame_Level.h"
+#include "VoxelTerrainEdits.h"
 #include "xrCDB/xr_area.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -29,7 +30,7 @@ Fbox box_of(const vox_box& b)
 
 CVoxelTerrain::~CVoxelTerrain() { Unload(); }
 
-void CVoxelTerrain::Load(CObjectSpace& space)
+void CVoxelTerrain::Load(pcstr level, CObjectSpace& space)
 {
     ZoneScoped;
 
@@ -50,6 +51,9 @@ void CVoxelTerrain::Load(CObjectSpace& space)
     m_field = vox_load(file->pointer(), file->length());
     FS.r_close(file);
     R_ASSERT3(m_field, "The voxel terrain of the level could not be read", vox_error());
+    vox_box laid;
+    m_field = LayModuleEdits(level, m_field, laid);
+    m_laid = box_of(laid);
 
     vox_retain(m_field);
     m_base = m_field;
@@ -109,6 +113,7 @@ void CVoxelTerrain::Unload()
     m_space = nullptr;
     m_materials.clear();
     m_changes.clear();
+    m_laid.invalidate();
     m_serial = 0;
     m_edited = false;
 }

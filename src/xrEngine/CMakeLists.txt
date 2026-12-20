@@ -219,6 +219,8 @@ target_sources_grouped(
     IGame_Level.cpp
     VoxelTerrain.cpp
     VoxelTerrain.h
+    VoxelTerrainEdits.cpp
+    VoxelTerrainEdits.h
     IGame_Level.h
     IGame_Level_check_textures.cpp
 )

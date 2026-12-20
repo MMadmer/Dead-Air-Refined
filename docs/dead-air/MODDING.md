@@ -56,6 +56,8 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
     visuals/*.ogf    ;   world-space geometry
     overlay_visuals.ltx ; registry for the .ogf above
     level.voxels     ;   a level of the module's own: its voxel terrain (below)
+    overlay.voxels   ;   text: what the module changes of the voxel terrain
+                     ;   of somebody else's level (below)
     pieces/<name>/   ;   a level piece: compiled, lightmapped picture,
                      ;   streamed by distance (below)
 ```
@@ -1261,6 +1263,21 @@ A level of a module's own may have a voxel terrain for its ground, `levels\<leve
 running game can dig and build on. The file is made by the level's tool with the game's own `xrVoxel.dll`; its format, the
 picture, the collision, the AI map and the saves are in [VOXEL_TERRAIN.md](VOXEL_TERRAIN.md). The Vulkan renderer draws it. The
 game reads the file only from whoever brings the level itself: a level of the game, or of another module, takes none.
+
+**Another module changes such a ground with text**, `levels\<level>\overlay.voxels`: the edits it lays over it, in the order
+they are written in, and the materials they need. Modules on one level work together, and the level's next version keeps
+under them. The words are in VOXEL_TERRAIN.md, "Edits as text" and "A module's changes":
+
+```lua
+return {
+    voxels = 1,
+    edits = {
+        { op = "flatten", at = { 30, 60 }, radius = 12, falloff = 6, height = 4 },            -- a yard
+        { op = "ramp", path = { { 30, 4, 60 }, { 90, 2, 75 } }, radius = 2.5, falloff = 3 },   -- the way to it
+        { op = "dig", path = { { 30, 4, 60 }, { 30, 0, 72 } }, radius = 1.5 },                 -- a tunnel
+    },
+}
+```
 
 Scripts change the ground with `xms.terrain` (feature-test with `xms.terrain_api`):
 

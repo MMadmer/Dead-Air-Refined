@@ -29,8 +29,9 @@ public:
 
     ~CVoxelTerrain();
 
-    // The level's own file, if it has one, beside `space`'s static model. Within the level's loading, on any thread.
-    void Load(CObjectSpace& space);
+    // The level's own file, if it has one, with what the modules lay over it, beside `space`'s static model. Within the
+    // level's loading, on any thread.
+    void Load(pcstr level, CObjectSpace& space);
     void Unload();
 
     [[nodiscard]] bool Exists() const { return m_field != nullptr; }
@@ -41,6 +42,8 @@ public:
     [[nodiscard]] const vox_field* Field() const { return m_field; }
     [[nodiscard]] const vox_field* Acquire() const;
     [[nodiscard]] const vox_field* Base() const { return m_base; } // the level's own, before any edit
+    // Where the modules' edits differ from the ground the level was built with; invalid for nowhere.
+    [[nodiscard]] const Fbox& LaidOver() const { return m_laid; }
     [[nodiscard]] vox_collider* Collider() const { return m_collider; }
 
     // The ground at a place, seen from above; `height` stays as it is outside the terrain.
@@ -72,7 +75,7 @@ private:
     vox_collider* m_collider{};
     CObjectSpace* m_space{};
     vox_desc m_desc{};
-    Fbox m_box;
+    Fbox m_box, m_laid{Fbox().invalidate()};
     xr_vector<Material> m_materials;
     struct Change
     {

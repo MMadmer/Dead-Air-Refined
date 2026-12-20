@@ -3,8 +3,8 @@
 A level of a module may have a voxel terrain for its ground: hills, caves and overhangs in one body of matter that the
 running game can dig and build on. The terrain is a file of the level, `levels\<level>\level.voxels`. A level without it -
 every level of the game - takes none of the paths below, and no file laid into a level of somebody else is read: the ground
-of a level is whoever's the level is (`CVoxelTerrain::Load` compares the owners of `level.voxels` and of `level`). The
-engine states the ability as `voxel-terrain`.
+of a level is whoever's the level is (`CVoxelTerrain::Load` compares the owners of `level.voxels` and of `level`). What another
+module changes of it is text laid over the ground ("A module's changes"). The engine states the ability as `voxel-terrain`.
 
 ## The parts
 
@@ -12,6 +12,7 @@ engine states the ability as `voxel-terrain`.
 | --- | --- |
 | The core: field, edits, meshes, levels of detail, collision, file | `src/xrVoxel` (`xrVoxel.dll`, the C interface `xrVoxel.h`) |
 | The terrain of the played level: file, collision beside the static model, the edits and who has seen them | `src/xrEngine/VoxelTerrain.*` (`IGame_Level::Terrain`) |
+| Edits as text; what modules lay over the ground | `src/xrEngine/VoxelTerrainEdits.*` |
 | Queries of rays and boxes | `src/xrCDB` (`MODEL::attach_terrain`) |
 | Picture | `src/Layers/Vulkan/Render/da_voxel.*`, shaders `r3\da_voxel*` |
 | Ray tracing | `src/Layers/Vulkan/Deferred/da_rt_scene.cpp`, `r3\rt\rt_geometry.hlsli` |
@@ -21,8 +22,10 @@ engine states the ability as `voxel-terrain`.
 
 **One core for the game and for every tool.** `xrVoxel.dll` depends on nothing of the engine and speaks plain C: a tool
 loads the library of the game it works for and gets the game's own field, edits, meshes and file, to the bit (the library is
-compiled with `/fp:precise`, its results do not depend on the number of threads). `vox_abi()` answers `VOX_ABI`; a caller
-built for another number does not use the library. Additions keep the number, a changed meaning raises it.
+compiled with `/fp:precise`, its results do not depend on the number of threads). `vox_abi()` answers `VOX_ABI`, which every
+addition raises, and **a caller built for a number works with every library that answers it or more**: a function, a
+structure and what an operation makes of a field never change. Another result is another kind of operation - a level's text
+built by a later game is the same ground - and the tests hold the result of every kind to a hash.
 
 **The renderer is the Vulkan one.** DX11 and DX12 draw nothing of a terrain, and the log says so at the level's start;
 collision, the AI map, saves and scripts are the same under every renderer.
@@ -45,10 +48,68 @@ Memory: 1024 x 1024 m at 0.5 m is 13 MB, 512 x 512 m 4 MB; an edit of a ball of 
 
 ## Edits
 
-`vox_edit` takes a list of operations. Over a surface, inside a circle or a turned rectangle with a fall-off at its edge:
-`raise`, `level`, `smooth`, `noise`, `ramp`, `paint`, `imprint` (heights of a picture). In space, a ball swept along a line or
-a turned box: `dig`, `fill`, `coat` (material), `soften`. The answer tells the box that changed and the cubic metres of each
+`vox_edit` takes a list of operations. Over a surface, inside a circle, a turned rectangle or along a path with a fall-off at
+its edge: `raise`, `level`, `smooth`, `noise`, `ramp`, `paint` (with a picture: by its shares), `imprint` (heights of a
+picture). In space, a ball, a ball swept along a path or a turned box: `dig`, `fill`, `coat` (material), `soften`. A path is one
+operation: where its legs meet nothing is done twice. The answer tells the box that changed and the cubic metres of each
 material removed. `VOX_OP_RUNTIME` marks the running game's: matter of a `fixed` material stays.
+
+## Edits as text
+
+One vocabulary says what is done to a ground, in a module's `overlay.voxels` and in a script's `xms.terrain.edit` alike; a
+level's tool keeps its terrain in the same words. An edit is a table: `op`, a place, and what the `op` takes.
+
+```lua
+{ op = "raise", at = { 120, -40 }, radius = 25, falloff = 15, amount = 8 }
+{ op = "ramp", path = { { 0, 2, 0 }, { 40, 5, 10 }, { 80, 4, 12 } }, radius = 3, falloff = 4, material = "asphalt" }
+{ op = "dig", path = { { 10, 1, 5 }, { 10, -3, 25 } }, radius = 2 }
+```
+
+| `op` | What it does | Takes |
+| --- | --- | --- |
+| `raise` | The ground by `amount` metres, below 0 down | `amount`, `material` |
+| `flatten` | The ground to the height `height` | `height`, `strength`, `material` |
+| `smooth` | Evens the ground out | `strength` |
+| `noise` | Hills of some `scale` metres, up to `amount` high | `amount`, `scale` (8), `seed` (0), `material` |
+| `ramp` | The ground to the heights of the path: a road | `strength`, `material`; a `path` only |
+| `paint` | The material of the ground | `material`, `strength`, `seed` (0) |
+| `dig` | Takes matter away | |
+| `fill` | Adds matter | `material` |
+| `coat` | The material of the matter that is there | `material` |
+| `soften` | Rounds what is there | `strength` |
+
+- Every place is of the world, in metres. `raise` to `paint` work on the ground seen from above; their points are `{ x, z }`, and
+  of `{ x, y, z }` the height is not read. `dig` to `soften` work in space, and a `ramp` follows heights: their points are
+  `{ x, y, z }`.
+- The place is one of: `at` with `radius`, a circle or a ball; `at` with `size`, the whole size of a rectangle `{ x, z }` or of a
+  box `{ x, y, z }`, turned by `heading` degrees clockwise seen from above; `path` with `radius`, a line of up to 4096 points
+  with so much to each side. An edit of the ground without a place takes all of the terrain.
+- `falloff` metres (0) outside of the place an edit of the ground fades out; a body meets the ground that round.
+- `strength` is 0 to 1 (1). `material` is the name of one of the terrain's; left out, what was there stays.
+- Edits work in the order they are written in.
+
+An edit with a key or a value it does not take is left out, with a line in the log that says why; the others work.
+
+## A module's changes
+
+`levels\<level>\overlay.voxels` of any module that applies is laid over the ground of a level with a voxel terrain:
+
+```lua
+return {
+    voxels = 1,
+    materials = { { name = "ash", texture = "terrain\\terrain_ash", material = "materials\\earth", tile = 4 } },
+    edits = { { op = "flatten", at = { 30, 60 }, radius = 12, falloff = 6, height = 4, material = "ash" } },
+}
+```
+
+- The modules' files are taken in the order modules are, each over what the ones before made. A file says only what it
+  changes, so two modules on one level work together, and the level's own later version keeps under them.
+- `materials` adds to the terrain's, 32 in all: `name`, `texture`, `material` (the game's), `tile` (4), `under`, `steep`, `grass`,
+  `fixed`. A name the terrain has is the terrain's, and what the file says of it is passed over.
+- What comes out is the ground this game starts with: it is in the picture, the collision and, worked out at the load, the AI
+  map. Nothing of it is saved; a module taken away takes its changes along. What the player dug stays over it.
+- `voxels` is the version of the file. The game reads every version up to its own and refuses a newer one by name.
+- A level without a voxel terrain takes nothing of it. The other overlays work over such a level as over any.
 
 ## The file
 
@@ -104,7 +165,7 @@ Where the ground changed, bodies that lay on it and creatures that stood on it a
 `level.ai` keeps its format and its nodes, and the ids of a level's nodes never change. For a terrain the builder of the level
 writes **a node for every 0.7 m cell the terrain can have ground in**; a cell nobody can stand in has an unlinked node, a
 spare. The header's box holds every height the terrain may reach, and the cross table gives a spare the game vertex of its
-neighbours.
+neighbours. The nodes under a module's changes are worked out as the level loads, like those under the player's.
 
 On a level with a terrain `CLevelGraph` takes a copy it can write. When the ground changes, the game reads the changed cells again - within 0.75 ms a frame, in pieces
 of 8 m - from the terrain and the static models: the plane under the cell (60 degrees at most), 1.8 m of room, the links to the four neighbours (a
@@ -119,8 +180,9 @@ A tunnel through ground that stays above it has no nodes: the map has one floor 
 The level's file is never written by the game. What was dug and built is a chunk a level of the extension save
 (`0x56580000|n`, `SAVE_COMPATIBILITY.md`): whole tiles, coded like the file, some 2 KB a pit. It is encoded by a worker while the
 save goes on. The original game and a build without the terrain load the same `.scop`; the chunk stays with the save. A
-module's later version with a changed ground keeps the player's tiles where they were and its own everywhere else; another
-grid leaves the edits out with a line in the log.
+module's later version with a changed ground keeps the player's tiles where they were and its own everywhere else. The
+materials of the chunk are found by their names, so a terrain that got or lost some keeps the player's tiles right: what it
+has no more becomes one of the same game material, else the first. Another grid leaves the edits out with a line in the log.
 
 ## Scripts
 
@@ -135,12 +197,12 @@ xms.terrain.solid(place)                  -- the place is inside the ground
 xms.terrain.dig(at, radius, to)           -- a ball, or with `to` a tunnel
 xms.terrain.fill(at, radius, material, to)
 xms.terrain.paint(at, radius, material, strength)
-xms.terrain.edit({ { op = "raise", at = p, size = 4, edge = 2, value = 0.5 }, ... })
+xms.terrain.edit({ { op = "raise", at = p, radius = 4, falloff = 2, amount = 0.5 }, ... })
 ```
 
-An edit answers `{ removed = m3, added = m3, of = { material = m3 } }`, or nil with a line in the log. `op` is one of the
-operations above but `imprint`; `size` is a radius or a table of half sizes, `box = true` makes a rectangle or a box, `heading`
-turns it. The ground a player stands on changes at once, the picture within a few frames.
+`edit` takes the edits of "Edits as text", where a place may be a vector too. An edit answers `{ removed = m3, added = m3,
+of = { material = m3 } }`, or nil with a line in the log. The ground a player stands on changes at once, the picture within a
+few frames.
 
 ## Costs
 

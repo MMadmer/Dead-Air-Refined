@@ -49,10 +49,18 @@ float fractal(float x, float z, float wave, u32 seed)
     return sum * 1.6f;
 }
 
+// A leg of a path, in voxels from the field's origin.
+struct Leg
+{
+    float x, y, z, ux, uy, uz;
+    float across, along; // 1 / the length squared, seen from above and in space; 0 for a point
+};
+
 // The operation in voxels from the field's origin.
 struct Op
 {
     const vox_op* src;
+    std::vector<Leg> path; // VOX_PATH; a tile works on those that reach it
     float ax, ay, az, bx, by, bz;
     float sx, sy, sz, edge, c, s, value, wave;
     i32 x0, x1, z0, z1;  // the columns it reaches, inclusive
@@ -60,6 +68,20 @@ struct Op
     bool box() const { return src->shape == VOX_RECT; }
 
     // The share of the operation a column takes: 1 inside, falling over the edge.
+    float share(float inside) const { return inside <= 0.f ? 0.f : edge > 0.f ? smooth01(inside / edge) : 1.f; }
+    // The same beside the path, and the height of the path there.
+    float weight(const std::vector<Leg>& legs, float x, float z, float& y) const
+    {
+        float best = FLT_MAX;
+        for (const Leg& l : legs)
+        {
+            const float px = x - l.x, pz = z - l.z, t = std::clamp((px * l.ux + pz * l.uz) * l.across, 0.f, 1.f);
+            const float qx = px - l.ux * t, qz = pz - l.uz * t, d = qx * qx + qz * qz;
+            if (d < best)
+                best = d, y = l.y + l.uy * t;
+        }
+        return share(sx - std::sqrt(best));
+    }
     float weight(float x, float z) const
     {
         const float dx = x - ax, dz = z - az;
@@ -68,11 +90,23 @@ struct Op
             inside = std::min(sx - std::abs(dx * c - dz * s), sz - std::abs(dx * s + dz * c));
         else
             inside = sx - std::sqrt(dx * dx + dz * dz);
-        return inside <= 0.f ? 0.f : edge > 0.f ? smooth01(inside / edge) : 1.f;
+        return share(inside);
     }
     // Voxels to the body's surface, below zero inside.
-    float body(float x, float y, float z) const
+    float body(const std::vector<Leg>& legs, float x, float y, float z) const
     {
+        if (!legs.empty())
+        {
+            float best = FLT_MAX;
+            for (const Leg& l : legs)
+            {
+                const float px = x - l.x, py = y - l.y, pz = z - l.z;
+                const float t = std::clamp((px * l.ux + py * l.uy + pz * l.uz) * l.along, 0.f, 1.f);
+                const float qx = px - l.ux * t, qy = py - l.uy * t, qz = pz - l.uz * t;
+                best = std::min(best, qx * qx + qy * qy + qz * qz);
+            }
+            return std::sqrt(best) - sx;
+        }
         if (box())
         {
             const float dx = x - ax, dz = z - az;
@@ -88,6 +122,8 @@ struct Op
     }
 };
 
+bool masked(const vox_op& o) { return o.kind == VOX_PAINT && o.shape == VOX_RECT && o.data; }
+
 bool prepare(const Field& f, const vox_op& o, Op& r)
 {
     const float k = 1.f / f.desc.voxel;
@@ -99,7 +135,7 @@ bool prepare(const Field& f, const vox_op& o, Op& r)
             set_error("an operation holds a number that is none");
             return false;
         }
-    if (o.kind > VOX_SOFTEN || (o.kind > VOX_IMPRINT && o.kind < VOX_DIG) || o.shape > VOX_RECT)
+    if (o.kind > VOX_SOFTEN || (o.kind > VOX_IMPRINT && o.kind < VOX_DIG) || o.shape > VOX_PATH)
     {
         set_error("an unknown kind or shape of operation");
         return false;
@@ -112,6 +148,22 @@ bool prepare(const Field& f, const vox_op& o, Op& r)
     if (o.kind == VOX_IMPRINT && (!o.data || o.data_size[0] < 2 || o.data_size[1] < 2))
     {
         set_error("an imprint needs its heights");
+        return false;
+    }
+    if (masked(o) && (o.data_size[0] < 2 || o.data_size[1] < 2))
+    {
+        set_error("a mask is two values wide and two high at least");
+        return false;
+    }
+    const bool path = o.shape == VOX_PATH && o.kind != VOX_IMPRINT;
+    if (path && (!o.data || !o.data_size[0] || o.data_size[0] > VOX_MAX_PATH || o.data_size[1] != 3))
+    {
+        set_error("a path is a list of points");
+        return false;
+    }
+    if (path && std::any_of(o.data, o.data + size_t(o.data_size[0]) * 3, [](float v) { return !std::isfinite(v); }))
+    {
+        set_error("a path holds a number that is none");
         return false;
     }
     r.src = &o;
@@ -130,7 +182,7 @@ bool prepare(const Field& f, const vox_op& o, Op& r)
     r.value = o.value * k;
     r.wave = std::max(o.wave * k, 1.f);
     float ex, ez;
-    const bool round = o.shape == VOX_ROUND && o.kind != VOX_IMPRINT;
+    const bool round = o.shape != VOX_RECT && o.kind != VOX_IMPRINT;
     if (round)
         ex = ez = r.sx;
     else
@@ -148,6 +200,28 @@ bool prepare(const Field& f, const vox_op& o, Op& r)
         if (o.kind == VOX_RAMP)
             ex = ez = r.sx;
     }
+    if (path)
+    {
+        lx = lz = r.y0 = FLT_MAX;
+        hx = hz = r.y1 = -FLT_MAX;
+        ex = ez = r.sx;
+        const u32 n = o.data_size[0];
+        for (u32 i = 0; i < n; ++i)
+        {
+            const float* p = o.data + size_t(i) * 3;
+            const float* q = i + 1 < n ? p + 3 : p;
+            Leg l{(p[0] - f.desc.origin[0]) * k, (p[1] - f.desc.origin[1]) * k, (p[2] - f.desc.origin[2]) * k, (q[0] - p[0]) * k,
+                (q[1] - p[1]) * k, (q[2] - p[2]) * k, 0.f, 0.f};
+            const float across = l.ux * l.ux + l.uz * l.uz, along = across + l.uy * l.uy;
+            l.across = across > 1e-6f ? 1.f / across : 0.f;
+            l.along = along > 1e-6f ? 1.f / along : 0.f;
+            lx = std::min(lx, l.x), hx = std::max(hx, l.x);
+            lz = std::min(lz, l.z), hz = std::max(hz, l.z);
+            r.y0 = std::min(r.y0, l.y), r.y1 = std::max(r.y1, l.y);
+            if (i + 1 < n || n == 1)
+                r.path.push_back(l);
+        }
+    }
     // A body's blend reaches past it.
     const float grow = o.kind >= VOX_DIG ? r.edge + 2.f : 0.f;
     r.y0 -= (round ? r.sx : r.sy) + grow;
@@ -160,6 +234,20 @@ bool prepare(const Field& f, const vox_op& o, Op& r)
     return true;
 }
 
+// The legs of the path that reach a tile.
+std::vector<Leg> reaching(const Op& op, i32 tx, i32 tz)
+{
+    std::vector<Leg> out;
+    const float reach = op.sx + (op.src->kind >= VOX_DIG ? op.edge + 2.f : 0.f) + 1.f;
+    const float x0 = float(tx * kTile) - reach, x1 = float(tx * kTile + kTile) + reach;
+    const float z0 = float(tz * kTile) - reach, z1 = float(tz * kTile + kTile) + reach;
+    for (const Leg& l : op.path)
+        if (std::max(l.x, l.x + l.ux) >= x0 && std::min(l.x, l.x + l.ux) <= x1 && std::max(l.z, l.z + l.uz) >= z0 &&
+            std::min(l.z, l.z + l.uz) <= z1)
+            out.push_back(l);
+    return out;
+}
+
 float occupancy(i32 d) { return std::clamp(0.5f - float(d) / kU, 0.f, 1.f); }
 
 struct Count
@@ -170,7 +258,8 @@ struct Count
 
 // ---- surface operations ------------------------------------------------------------------------------------------
 
-float imprint(const vox_op& o, float u, float v)
+// The data of an operation at a place of its rectangle, both 0..1.
+float sample(const vox_op& o, float u, float v)
 {
     const float x = std::clamp(u, 0.f, 1.f) * float(o.data_size[0] - 1), z = std::clamp(v, 0.f, 1.f) * float(o.data_size[1] - 1);
     const u32 ix = std::min(u32(x), o.data_size[0] - 2), iz = std::min(u32(z), o.data_size[1] - 2);
@@ -178,6 +267,13 @@ float imprint(const vox_op& o, float u, float v)
     const float* r = o.data + size_t(iz) * o.data_size[0] + ix;
     const float* q = r + o.data_size[0];
     return (r[0] * (1.f - tx) + r[1] * tx) * (1.f - tz) + (q[0] * (1.f - tx) + q[1] * tx) * tz;
+}
+
+float sample(const Op& op, i32 x, i32 z)
+{
+    const float dx = float(x) - op.ax, dz = float(z) - op.az;
+    const float u = (dx * op.c - dz * op.s) / std::max(op.sx, 0.5f), v = (dx * op.s + dz * op.c) / std::max(op.sz, 0.5f);
+    return sample(*op.src, u * 0.5f + 0.5f, v * 0.5f + 0.5f);
 }
 
 // The height (voxels) the operation wants of a column of height h, before its weight.
@@ -199,11 +295,7 @@ float wanted(const Field& before, const Op& op, i32 x, i32 z, float h)
                 sum += k[i + 2] * k[j + 2] * float(before.height(x + i * step, z + j * step));
         return sum / kU;
     }
-    case VOX_IMPRINT: {
-        const float dx = float(x) - op.ax, dz = float(z) - op.az;
-        const float u = (dx * op.c - dz * op.s) / std::max(op.sx, 0.5f), v = (dx * op.s + dz * op.c) / std::max(op.sz, 0.5f);
-        return (imprint(o, u * 0.5f + 0.5f, v * 0.5f + 0.5f) - before.desc.origin[1]) / before.desc.voxel;
-    }
+    case VOX_IMPRINT: return (sample(op, x, z) - before.desc.origin[1]) / before.desc.voxel;
     default: return h;
     }
 }
@@ -214,6 +306,9 @@ Ref<Tile> surface_tile(const Field& f, const Op& op, i32 tx, i32 tz, Count& coun
     const vox_op& o = *op.src;
     const i32 x0 = std::max(op.x0, tx * kTile), x1 = std::min(op.x1, tx * kTile + kTile - 1);
     const i32 z0 = std::max(op.z0, tz * kTile), z1 = std::min(op.z1, tz * kTile + kTile - 1);
+    const std::vector<Leg> legs = reaching(op, tx, tz);
+    if (legs.empty() && !op.path.empty())
+        return nullptr;
     const Tile& was = f.tile(tx, tz);
     const float ux = op.bx - op.ax, uz = op.bz - op.az, len = std::max(ux * ux + uz * uz, 1e-6f);
     u16 h[kTile * kTile];
@@ -228,13 +323,19 @@ Ref<Tile> surface_tile(const Field& f, const Op& op, i32 tx, i32 tz, Count& coun
             const i32 c = ((z & 15) << 4) | (x & 15);
             const float now = float(was.h[c]) / kU;
             float w, to;
-            if (o.kind == VOX_RAMP)
+            if (!legs.empty())
+            {
+                float y = 0.f;
+                w = op.weight(legs, float(x), float(z), y);
+                to = w <= 0.f ? now : o.kind == VOX_RAMP ? y : wanted(f, op, x, z, now);
+            }
+            else if (o.kind == VOX_RAMP)
             {
                 const float px = float(x) - op.ax, pz = float(z) - op.az, t = (px * ux + pz * uz) / len;
                 if (t < 0.f || t > 1.f)
                     continue;
                 const float side = std::abs(px * uz - pz * ux) / std::sqrt(len), inside = op.sx - side;
-                w = inside <= 0.f ? 0.f : op.edge > 0.f ? smooth01(inside / op.edge) : 1.f;
+                w = op.share(inside);
                 to = op.ay + (op.by - op.ay) * t;
             }
             else
@@ -246,6 +347,8 @@ Ref<Tile> surface_tile(const Field& f, const Op& op, i32 tx, i32 tz, Count& coun
                 continue;
             if (o.kind == VOX_PAINT)
             {
+                if (masked(o))
+                    w *= std::clamp(sample(op, x, z), 0.f, 1.f);
                 const float grain = noise(float(x) * 0.37f, float(z) * 0.37f, o.seed) * 0.35f + 0.5f;
                 if (w * strength > (w * strength >= 1.f ? 0.f : grain) && o.material != VOX_NO_MATERIAL && m[c] != o.material)
                 {
@@ -333,6 +436,9 @@ float smooth_max(float a, float b, float k)
 Ref<Tile> body_tile(const Field& f, const Op& op, i32 tx, i32 tz, Count& count)
 {
     const vox_op& o = *op.src;
+    const std::vector<Leg> legs = reaching(op, tx, tz);
+    if (legs.empty() && !op.path.empty())
+        return nullptr;
     const Tile& was = f.tile(tx, tz);
     const i32 x0 = std::max(op.x0 - tx * kTile, 0), x1 = std::min(op.x1 - tx * kTile, kTile - 1);
     const i32 z0 = std::max(op.z0 - tz * kTile, 0), z1 = std::min(op.z1 - tz * kTile, kTile - 1);
@@ -384,7 +490,7 @@ Ref<Tile> body_tile(const Field& f, const Op& op, i32 tx, i32 tz, Count& count)
                 for (i32 x = x0; x <= x1; ++x)
                 {
                     const i32 wx = tx * kTile + x, wz = tz * kTile + z;
-                    const float body = op.body(float(wx), float(wy), float(wz));
+                    const float body = op.body(legs, float(wx), float(wy), float(wz));
                     if (body > op.edge + 1.f + (o.kind == VOX_FILL || o.kind == VOX_DIG ? 1.f : 0.f))
                         continue;
                     const u32 at = brick_at(x, y, z);
@@ -571,4 +677,54 @@ vox_field* vox_edit(const vox_field* field, const vox_op* ops, uint32_t count, v
         info->box.hi[2] = d.origin[2] + float(z1) * d.voxel;
     }
     return out.detach();
+}
+
+namespace
+{
+bool same(const Tile& a, const Tile& b)
+{
+    if (std::memcmp(a.h, b.h, sizeof(a.h)) || std::memcmp(a.m, b.m, sizeof(a.m)) || a.bricks.size() != b.bricks.size())
+        return false;
+    for (size_t i = 0; i < a.bricks.size(); ++i)
+    {
+        const Slot &x = a.bricks[i], &y = b.bricks[i];
+        if (x.row != y.row || x.kind != y.kind || x.material != y.material)
+            return false;
+        if (x.kind == Slot::Mixed && x.brick.get() != y.brick.get() && std::memcmp(x.brick->d, y.brick->d, sizeof(x.brick->d) + sizeof(x.brick->m)))
+            return false;
+    }
+    return true;
+}
+} // namespace
+
+void vox_diff(const vox_field* a, const vox_field* b, vox_box* box)
+{
+    const vox_desc& d = b->desc;
+    i32 x0 = b->nx, x1 = -1, z0 = b->nz, z1 = -1;
+    if (std::memcmp(&a->desc, &d, sizeof(d)))
+        x0 = z0 = 0, x1 = b->nx - 1, z1 = b->nz - 1;
+    else if (a != b)
+        for (u32 p = 0; p < b->pages.size(); ++p)
+        {
+            if (a->pages[p].get() == b->pages[p].get())
+                continue;
+            for (i32 k = 0; k < kPage * kPage; ++k)
+            {
+                const i32 tx = i32(p) % b->px * kPage + k % kPage, tz = i32(p) / b->px * kPage + k / kPage;
+                const Tile *s = a->pages[p]->t[k].get(), *t = b->pages[p]->t[k].get();
+                if (s == t || tx >= b->tx || tz >= b->tz || same(*s, *t))
+                    continue;
+                x0 = std::min(x0, tx * kTile), x1 = std::max(x1, tx * kTile + kTile - 1);
+                z0 = std::min(z0, tz * kTile), z1 = std::max(z1, tz * kTile + kTile - 1);
+            }
+        }
+    *box = {{1.f, 1.f, 1.f}, {0.f, 0.f, 0.f}};
+    if (x1 < x0)
+        return;
+    vox_box was, is;
+    vox_bounds(a, &was);
+    vox_bounds(b, &is);
+    box->lo[0] = d.origin[0] + float(x0) * d.voxel, box->hi[0] = d.origin[0] + float(x1) * d.voxel;
+    box->lo[1] = std::min(was.lo[1], is.lo[1]), box->hi[1] = std::max(was.hi[1], is.hi[1]);
+    box->lo[2] = d.origin[2] + float(z0) * d.voxel, box->hi[2] = d.origin[2] + float(z1) * d.voxel;
 }

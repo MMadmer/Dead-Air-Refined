@@ -223,6 +223,22 @@ void ReadAiEdits(pcstr level, xr_vector<AiEdit>& out)
     });
 }
 
+void ForEachLevelText(pcstr level, pcstr file, const std::function<void(pcstr path, const char* text, size_t size)>& visit)
+{
+    constexpr long max_text_bytes = 16 << 20;
+    for_each_file(level, file, [&](pcstr path) {
+        xr_vector<u8> raw;
+        bool too_large;
+        if (read_file(path, max_text_bytes, raw, too_large))
+        {
+            raw.push_back(0);
+            visit(path, reinterpret_cast<const char*>(raw.data()), raw.size() - 1);
+        }
+        else if (too_large)
+            Msg("! [xms] %s: larger than %u MB, refused", path, u32(max_text_bytes >> 20));
+    });
+}
+
 void NoteCollisionCuts(pcstr level, u32 triangles)
 {
     s_collision.level = level ? level : "";

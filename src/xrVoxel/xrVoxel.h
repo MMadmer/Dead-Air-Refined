@@ -18,7 +18,8 @@
 #define VOX_API extern "C" __declspec(dllimport)
 #endif
 
-// Raised when a function or a structure here changes its meaning; additions keep it.
+// Raised with every addition. A caller built for a number works with every library that answers it or more: a function, a
+// structure and what an operation makes of a field never change - another result is another kind (the tests hold the hash).
 #define VOX_ABI 1u
 
 #define VOX_CHUNK 32u          // cells along a chunk's side, at every level of detail
@@ -94,8 +95,9 @@ enum vox_op_kind
     VOX_LEVEL = 1,    // to the height `value` (world metres), by `strength`
     VOX_SMOOTH = 2,   // by `strength`
     VOX_NOISE = 3,    // `value` metres of fractal noise of wavelength `wave`, `seed`
-    VOX_RAMP = 4,     // an even slope from `a` to `b`, `size[0]` metres wide to each side
-    VOX_PAINT = 5,    // the surface's material, by `strength` against a noise for a frayed border
+    VOX_RAMP = 4,     // an even slope from `a` to `b`, `size[0]` metres wide to each side; a path: its own heights
+    VOX_PAINT = 5,    // the surface's material, by `strength` against a noise for a frayed border; a rectangle with
+                      // `data` takes shares of 0..1 from it as an imprint takes heights
     VOX_IMPRINT = 6,  // heights from `data` (world metres, rows along z) stretched over the rectangle
     // A body in space: a sphere of radius size[0] swept from `a` to `b`, or a rotated box of half sizes `size`.
     VOX_DIG = 16,
@@ -107,7 +109,9 @@ enum vox_op_shape
 {
     VOX_ROUND = 0, // a circle, a sphere or a capsule
     VOX_RECT = 1,  // a rectangle or a box
+    VOX_PATH = 2,  // a line of any number of points, `size[0]` metres to each side: a stroke, a road, a tunnel
 };
+#define VOX_MAX_PATH 4096u
 #define VOX_OP_RUNTIME 1u // an edit of the running game: fixed materials stay
 
 typedef struct vox_op
@@ -123,7 +127,7 @@ typedef struct vox_op
     uint32_t seed;
     uint32_t material; // VOX_NO_MATERIAL keeps what is there (a fill then takes the surface's)
     uint32_t flags;
-    const float* data; // VOX_IMPRINT: data_size[0] * data_size[1] heights
+    const float* data; // VOX_IMPRINT: data_size[0] * data_size[1] heights; VOX_PATH: data_size[0] points of data_size[1] = 3
     uint32_t data_size[2];
 } vox_op;
 
@@ -136,6 +140,8 @@ typedef struct vox_edit_info
 
 // Answers a new field (the same one, retained, when nothing changed); null on a wrong operation.
 VOX_API vox_field* vox_edit(const vox_field* field, const vox_op* ops, uint32_t count, vox_edit_info* info);
+// Where two fields of one grid differ; empty for nowhere, all of `b` for two grids. Costs by what they do not share.
+VOX_API void vox_diff(const vox_field* a, const vox_field* b, vox_box* box);
 // Every tile becomes the base's own: what vox_save_edits leaves out.
 VOX_API vox_field* vox_as_base(const vox_field* field);
 

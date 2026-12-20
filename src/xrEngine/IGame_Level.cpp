@@ -127,7 +127,7 @@ bool IGame_Level::Load(u32 dwNum)
     // (the collision's build or its cache: files and arithmetic, the loading screen keeps being drawn)
     g_pGamePersistent->LoadInBackground([this] {
         ObjectSpace.Load(build_callback, serialize_callback, deserialize_callback, remapping_materials_callback);
-        Terrain.Load(ObjectSpace);
+        Terrain.Load(name().c_str(), ObjectSpace);
     });
     g_pGamePersistent->SpatialSpace.initialize(ObjectSpace.GetBoundingVolume());
     g_pGamePersistent->SpatialSpacePhysic.initialize(ObjectSpace.GetBoundingVolume());

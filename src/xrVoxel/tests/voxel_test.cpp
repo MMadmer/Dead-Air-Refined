@@ -63,6 +63,7 @@ const vox_material kMaterials[] = {
 };
 
 constexpr float kOrigin[3] = {0.f, 0.f, 0.f};
+constexpr uint64_t kFrozen = 0x4b17cf1b4f14984c;
 
 // A flat field round its middle, its ground 10 m below.
 Field make(uint32_t side, float voxel = 0.5f, const float* middle = kOrigin)
@@ -220,6 +221,107 @@ void test_field()
         CHECK(!turned, "edit %d (%s) at %.2f %.2f %.2f: %u points turned away from it", i, i & 1 ? "dig" : "fill", x, y, z, turned);
         ground = std::move(next);
     }
+}
+
+// Strokes, roads and masks; and what an operation makes is what it made.
+void test_strokes()
+{
+    const Field f = make(256);
+    const float line[] = {-30, 0, -10, 10, 0, -10, 10, 0, 30};
+    vox_op ridge = op(VOX_RAISE, VOX_PATH, 0, 0, 0, 6);
+    ridge.data = line;
+    ridge.data_size[0] = 3;
+    ridge.data_size[1] = 3;
+    ridge.edge = 4;
+    ridge.value = 5;
+    const Field g = edit(f, {ridge});
+    for (const auto& [x, z] : {std::pair{-30.f, -10.f}, {0.f, -10.f}, {10.f, -10.f}, {10.f, 20.f}, {9.f, -9.f}})
+        CHECK(std::abs(top(g, x, z) - -5.f) < 0.02f, "%f %f: %f", x, z, top(g, x, z));
+    CHECK(top(g, -10, 10) == top(f, -10, 10) && std::abs(top(g, 0, -14) - -7.5f) < 0.05f, "%f", top(g, 0, -14));
+
+    // A road keeps the heights of its points, a tunnel follows them underground.
+    const float way[] = {-40, -10, 0, 0, -4, 0, 40, -4, 20};
+    vox_op road = op(VOX_RAMP, VOX_PATH, 0, 0, 0, 4);
+    road.data = way;
+    road.data_size[0] = road.data_size[1] = 3;
+    road.edge = 1;
+    road.material = 2;
+    const Field h = edit(f, {road});
+    CHECK(std::abs(top(h, -20, 0) - -7.f) < 0.02f && std::abs(top(h, 20, 10) - -4.f) < 0.02f, "%f %f", top(h, -20, 0), top(h, 20, 10));
+    const float on[3] = {-20, -7.2f, 0};
+    CHECK(vox_material_at(h.get(), on) == 2);
+    const float deep[] = {-30, -20, 0, 0, -26, 10, 30, -20, 0};
+    vox_op tunnel = op(VOX_DIG, VOX_PATH, 0, 0, 0, 2.5f);
+    tunnel.data = deep;
+    tunnel.data_size[0] = tunnel.data_size[1] = 3;
+    const Field t = edit(f, {tunnel});
+    float floors[4]{};
+    CHECK(vox_floors(t.get(), 0, 10, 1.8f, floors, 4) == 2 && std::abs(floors[1] - -28.5f) < 0.15f, "%f", floors[1]);
+    CHECK(top(t, 0, 10) == top(f, 0, 10));
+
+    const float mask[] = {0, 1, 0, 1};
+    vox_op paint = op(VOX_PAINT, VOX_RECT, 0, 0, 0, 20);
+    paint.data = mask;
+    paint.data_size[0] = paint.data_size[1] = 2;
+    paint.material = 3;
+    const Field p = edit(f, {paint});
+    const float left[3] = {-17, -10.2f, 0}, right[3] = {19.5f, -10.2f, 0};
+    CHECK(vox_material_at(p.get(), left) == 0 && vox_material_at(p.get(), right) == 3);
+
+    vox_box box;
+    vox_diff(f.get(), g.get(), &box);
+    CHECK(box.lo[0] <= -35.f && box.lo[0] >= -44.f && box.hi[2] >= 35.f && box.hi[2] <= 44.f, "%f %f", box.lo[0], box.hi[2]);
+    vox_diff(g.get(), g.get(), &box);
+    CHECK(box.lo[0] > box.hi[0]);
+    vox_diff(f.get(), make(256).get(), &box);
+    CHECK(box.lo[0] > box.hi[0]);
+
+    vox_op bad = ridge;
+    bad.data = nullptr;
+    CHECK(!vox_edit(f.get(), &bad, 1, nullptr));
+
+    // Frozen: a scene written as operations is the same ground under every later library.
+    vox_op smooth = op(VOX_SMOOTH, VOX_ROUND, 5, 0, 5, 30), level = op(VOX_LEVEL, VOX_RECT, -20, 0, 25, 9);
+    smooth.edge = 8;
+    level.value = -6.5f;
+    level.edge = 3;
+    level.heading = 0.4f;
+    vox_op coat = op(VOX_COAT, VOX_ROUND, 5, -10, 5, 6), soften = op(VOX_SOFTEN, VOX_ROUND, -14, -9, 0, 5);
+    coat.material = 1;
+    soften.edge = 2;
+    vox_op slope = op(VOX_RAMP, VOX_ROUND, -50, -10, -50, 5);
+    slope.b[0] = -20;
+    slope.b[1] = -2;
+    std::vector<float> heights(32 * 32);
+    for (size_t i = 0; i < heights.size(); ++i)
+        heights[i] = -12.f + float(i % 32) * 0.3f + float(i / 32) * 0.1f;
+    vox_op map = op(VOX_IMPRINT, VOX_RECT, 40, 0, 40, 18);
+    map.data = heights.data();
+    map.data_size[0] = map.data_size[1] = 32;
+    map.edge = 4;
+    const uint64_t hash = vox_hash(edit(landscape(256), {ridge, road, tunnel, paint, smooth, level, coat, soften, slope, map}).get());
+    CHECK(hash == kFrozen, "0x%016llx", hash);
+}
+
+// A save's edits over a base whose palette is another by now.
+void test_palette()
+{
+    const Field f = make(128);
+    vox_op paint = op(VOX_PAINT, VOX_ROUND, 0, 0, 0, 8), pit = op(VOX_DIG, VOX_ROUND, 10, -12, 10, 3);
+    paint.material = 3;
+    std::vector<uint8_t> bytes;
+    vox_save_edits(edit(f, {paint, pit}).get(),
+        [](void* ctx, const void* data, uint64_t size) {
+            auto& to = *static_cast<std::vector<uint8_t>*>(ctx);
+            to.insert(to.end(), static_cast<const uint8_t*>(data), static_cast<const uint8_t*>(data) + size);
+        },
+        &bytes);
+    const vox_material later[] = {kMaterials[0], kMaterials[3], kMaterials[1], kMaterials[2]};
+    const Field base(vox_with_materials(f.get(), later, 4));
+    const Field back(vox_load_edits(base.get(), bytes.data(), bytes.size(), nullptr));
+    CHECK(back, "%s", vox_error());
+    const float p[3] = {0, -10.2f, 0}, grass[3] = {20, -10.2f, -20};
+    CHECK(vox_material_at(back.get(), p) == 1 && vox_material_at(back.get(), grass) == 0);
 }
 
 using Place = std::array<int32_t, 3>;
@@ -821,7 +923,7 @@ int main(int argc, char** argv)
     }
     if (argc == 8 && !std::strcmp(argv[1], "make"))
         return make_level(argv) ? 0 : 1;
-    const std::pair<const char*, void (*)()> tests[] = {{"field", test_field}, {"meshes", test_meshes}, {"sky", test_sky}, {"file", test_file},
+    const std::pair<const char*, void (*)()> tests[] = {{"field", test_field}, {"strokes", test_strokes}, {"palette", test_palette}, {"meshes", test_meshes}, {"sky", test_sky}, {"file", test_file},
         {"rays", test_rays}, {"collider", test_collider}, {"stream", test_stream}, {"threads", test_threads}};
     for (const auto& [name, run] : tests)
     {

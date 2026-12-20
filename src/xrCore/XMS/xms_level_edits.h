@@ -11,6 +11,8 @@
 #include "xrCore/xrCore.h"
 #include "xms_cut_clip.h"
 
+#include <functional>
+
 namespace XMS
 {
 struct CutRegion
@@ -52,4 +54,7 @@ XRCORE_API void ReadAiEdits(pcstr level, xr_vector<AiEdit>& out);
 // kept here until the renderer writes the level's one line.
 XRCORE_API void NoteCollisionCuts(pcstr level, u32 triangles);
 XRCORE_API u32 TakeCollisionCuts(pcstr level);
+
+// Every applying module's text `levels\<level>\<file>`, in module order: its path, its bytes and a zero after them.
+XRCORE_API void ForEachLevelText(pcstr level, pcstr file, const std::function<void(pcstr path, const char* text, size_t size)>& visit);
 } // namespace XMS

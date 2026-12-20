@@ -482,6 +482,25 @@ vox_box box_of(const Field& f, const Field& base, const std::vector<Region>& reg
         {d.origin[0] + float(x1) * d.voxel, std::max(box.hi[1], was.hi[1]), d.origin[2] + float(z1) * d.voxel}};
 }
 
+// The materials of a tile under another palette's numbers; air beside nothing keeps its mark.
+void rename(Tile& t, const u8 (&now)[VOX_MAX_MATERIALS])
+{
+    const auto turn = [&now](u8& m) {
+        if (m < VOX_MAX_MATERIALS)
+            m = now[m];
+    };
+    for (u8& m : t.m)
+        turn(m);
+    for (Slot& s : t.bricks)
+    {
+        if (s.kind == Slot::Solid)
+            turn(s.material);
+        else if (s.kind == Slot::Mixed)
+            for (u8& m : s.brick->m)
+                turn(m);
+    }
+}
+
 Ref<Field> load(const Field* base, const void* data, u64 size, vox_box* box)
 {
     const auto refuse = [](const char* why) {
@@ -551,14 +570,25 @@ Ref<Field> load(const Field* base, const void* data, u64 size, vox_box* box)
     std::mutex lock;
     std::unordered_map<u32, Ref<Tile>> shared;
     std::atomic<bool> good{true};
-    const u32 known = u32(f->palette->entries.size());
+    // A base's palette may have changed since: a material is known by its name, else by what it is to the game.
+    u8 now[VOX_MAX_MATERIALS];
+    bool moved = false;
+    for (u32 i = 0; i < header.materials; ++i)
+    {
+        const auto& own = f->palette->entries;
+        auto it = std::find_if(own.begin(), own.end(), [&](const Palette::Entry& e) { return e.name == texts[i][0]; });
+        if (it == own.end())
+            it = std::find_if(own.begin(), own.end(), [&](const Palette::Entry& e) { return e.game_material == texts[i][2]; });
+        now[i] = it == own.end() ? 0 : u8(it - own.begin());
+        moved |= now[i] != i;
+    }
     parallel(u32(regions.size()), [&](u32 i) {
         const Region& region = regions[i];
         if (!good.load(std::memory_order_relaxed))
             return;
         Ref<Tile> tiles[kPage * kPage];
         Decoder coder(at[i], region.size);
-        if (region.check != u32(hash_bytes(at[i], region.size, region.page)) || !code_region(coder, region.mask, tiles, f->ny, known))
+        if (region.check != u32(hash_bytes(at[i], region.size, region.page)) || !code_region(coder, region.mask, tiles, f->ny, header.materials))
         {
             good = false;
             return;
@@ -569,6 +599,8 @@ Ref<Field> load(const Field* base, const void* data, u64 size, vox_box* box)
             if (!tiles[k])
                 continue;
             tiles[k]->edited = base != nullptr;
+            if (moved)
+                rename(*tiles[k], now);
             tiles[k]->measure();
             if (!base && tiles[k]->bricks.empty() && even(*tiles[k]))
             {

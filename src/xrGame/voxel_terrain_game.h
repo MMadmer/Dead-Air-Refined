@@ -38,5 +38,5 @@ luabind::object ScriptHeight(lua_State* L, float x, float z);
 luabind::object ScriptMaterial(lua_State* L, float x, float z);
 bool ScriptSolid(float x, float y, float z);
 luabind::object ScriptMaterials(lua_State* L);
-luabind::object ScriptEdit(lua_State* L, luabind::object ops);
+luabind::object ScriptEdit(lua_State* L, luabind::object edits);
 } // namespace VoxelGame

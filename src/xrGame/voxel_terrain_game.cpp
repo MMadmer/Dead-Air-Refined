@@ -11,6 +11,7 @@
 #include "PhysicsShellHolder.h"
 #include "save_extension_chunk_ids.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrEngine/VoxelTerrainEdits.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrScriptEngine/script_engine.hpp"
 
@@ -65,12 +66,33 @@ CVoxelTerrain* terrain_of_level()
     return g_pGameLevel && g_pGameLevel->Terrain.Exists() ? &g_pGameLevel->Terrain : nullptr;
 }
 
-constexpr struct
+// A script's plain table as the data of a module's text is read.
+XMS::LuaValue value_of(lua_State* L, int at, u32 depth = 0)
 {
-    pcstr name;
-    u32 kind;
-} kOps[] = {{"raise", VOX_RAISE}, {"level", VOX_LEVEL}, {"smooth", VOX_SMOOTH}, {"noise", VOX_NOISE}, {"ramp", VOX_RAMP},
-    {"paint", VOX_PAINT}, {"dig", VOX_DIG}, {"fill", VOX_FILL}, {"coat", VOX_COAT}, {"soften", VOX_SOFTEN}};
+    XMS::LuaValue v;
+    switch (lua_type(L, at))
+    {
+    case LUA_TBOOLEAN: v.type = XMS::LuaValue::Bool, v.b = lua_toboolean(L, at) != 0; break;
+    case LUA_TNUMBER: v.type = XMS::LuaValue::Number, v.n = lua_tonumber(L, at); break;
+    case LUA_TSTRING: v.type = XMS::LuaValue::String, v.s = lua_tostring(L, at); break;
+    case LUA_TTABLE:
+        v.type = XMS::LuaValue::Table;
+        if (depth == 4)
+            break;
+        for (int i = 1, n = int(lua_objlen(L, at)); i <= n; ++i)
+        {
+            lua_rawgeti(L, at, i);
+            v.arr.push_back(value_of(L, lua_gettop(L), depth + 1));
+            lua_pop(L, 1);
+        }
+        for (lua_pushnil(L); lua_next(L, at); lua_pop(L, 1))
+            if (lua_type(L, -2) == LUA_TSTRING)
+                v.set(lua_tostring(L, -2), value_of(L, lua_gettop(L), depth + 1));
+        break;
+    default: break;
+    }
+    return v;
+}
 } // namespace
 
 namespace VoxelGame
@@ -80,6 +102,8 @@ void OnLevelLoaded()
     CVoxelTerrain* terrain = terrain_of_level();
     if (!terrain)
         return;
+    if (terrain->LaidOver().is_valid())
+        Nav::Queue(terrain->LaidOver(), false);
     const auto it = s_saved.find(g_pGameLevel->name());
     if (it != s_saved.end() && !it->second.edits.empty())
         terrain->ReadEdits(it->second.edits.data(), it->second.edits.size());
@@ -232,72 +256,27 @@ luabind::object ScriptMaterials(lua_State* L)
     return names;
 }
 
-// `ops`: a list of { op, x, y, z, to_x, to_y, to_z, size_x, size_y, size_z, box, heading, edge, value, strength, wave,
-// seed, material }; nil for a mistake, with a line in the log, or { removed, added, of = { material = m3 } }.
-luabind::object ScriptEdit(lua_State* L, luabind::object ops)
+// `edits`: a list as VOXEL_TERRAIN.md, "Edits as text", has it; nil for a mistake, with a line in the log, or
+// { removed, added, of = { material = m3 } }.
+luabind::object ScriptEdit(lua_State* L, luabind::object edits)
 {
     CVoxelTerrain* terrain = terrain_of_level();
-    if (!terrain || luabind::type(ops) != LUA_TTABLE)
+    if (!terrain || luabind::type(edits) != LUA_TTABLE)
         return luabind::object();
-    xr_vector<vox_op> list;
-    ops.push(L);
-    const int table = lua_gettop(L);
-    pcstr wrong = nullptr;
-    const auto number = [&](pcstr key, float other) {
-        lua_getfield(L, -1, key);
-        const float value = lua_isnumber(L, -1) ? float(lua_tonumber(L, -1)) : other;
-        lua_pop(L, 1);
-        if (!_valid(value))
-            wrong = key;
-        return value;
-    };
-    for (int i = 1; !wrong; ++i)
-    {
-        lua_rawgeti(L, table, i);
-        if (!lua_istable(L, -1))
-            break;
-        vox_op op{};
-        lua_getfield(L, -1, "op");
-        const pcstr kind = lua_tostring(L, -1);
-        const auto known = std::find_if(std::begin(kOps), std::end(kOps), [&](const auto& o) { return kind && 0 == xr_strcmp(o.name, kind); });
-        lua_pop(L, 1);
-        if (known == std::end(kOps))
+    edits.push(L);
+    const XMS::LuaValue list = value_of(L, lua_gettop(L));
+    lua_pop(L, 1);
+    CVoxelTerrainEdits read;
+    xr_string why;
+    for (size_t i = 0; i < list.arr.size(); ++i)
+        if (!read.Add(list.arr[i], terrain->Field(), why))
         {
-            wrong = "op";
-            break;
+            Msg("! [voxel terrain] edit %u of a script %s", u32(i + 1), why.c_str());
+            return luabind::object();
         }
-        op.kind = known->kind;
-        lua_getfield(L, -1, "box");
-        op.shape = lua_toboolean(L, -1) ? VOX_RECT : VOX_ROUND;
-        lua_pop(L, 1);
-        op.a[0] = number("x", 0.f), op.a[1] = number("y", 0.f), op.a[2] = number("z", 0.f);
-        op.b[0] = number("to_x", op.a[0]), op.b[1] = number("to_y", op.a[1]), op.b[2] = number("to_z", op.a[2]);
-        op.size[0] = number("size_x", 1.f), op.size[1] = number("size_y", op.size[0]), op.size[2] = number("size_z", op.size[0]);
-        op.heading = number("heading", 0.f), op.edge = number("edge", 0.f), op.value = number("value", 0.f);
-        op.strength = number("strength", 1.f), op.wave = number("wave", 4.f), op.seed = u32(number("seed", 0.f));
-        op.material = VOX_NO_MATERIAL;
-        lua_getfield(L, -1, "material");
-        if (const pcstr name = lua_tostring(L, -1))
-        {
-            const auto& materials = terrain->Materials();
-            const auto it = std::find_if(materials.begin(), materials.end(), [name](const CVoxelTerrain::Material& m) { return m.name == name; });
-            if (it == materials.end())
-                wrong = "material";
-            else
-                op.material = u32(it - materials.begin());
-        }
-        lua_pop(L, 2);
-        list.push_back(op);
-    }
-    lua_settop(L, table - 1);
-    if (wrong)
-    {
-        Msg("! [voxel terrain] operation %u of a script's edit: [%s] is not one the terrain knows", u32(list.size()) + (xr_strcmp(wrong, "op") ? 0 : 1), wrong);
-        return luabind::object();
-    }
     vox_edit_info info{};
-    if (!list.empty())
-        terrain->Edit(list.data(), u32(list.size()), &info);
+    if (!read.ops.empty())
+        terrain->Edit(read.ops.data(), u32(read.ops.size()), &info);
     luabind::object result = luabind::newtable(L);
     luabind::object of = luabind::newtable(L);
     for (size_t i = 0; i < terrain->Materials().size(); ++i)
