@@ -202,7 +202,6 @@ Laptop, the player's settings, DLSS Quality, no frame limit, the card fully load
 | Off | 15.8 ms | 63 | 63 |
 | AMD FSR, 2x | 18.7 ms (19.4 on the graphics queue) | 54 | 107 |
 | NVIDIA DLSS, 2x | 20.2 ms (21.8 with the presenting queue held) | 49 | 99 |
-| NVIDIA DLSS, 3x | 24.7 ms | 40 | 121 |
 | NVIDIA DLSS, 4x | 24.9 ms | 40 | 161 |
 | NVIDIA DLSS, 6x | 31.1 ms | 32 | 193 |
 
