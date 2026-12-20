@@ -109,6 +109,13 @@ const void* CStreamReader::pointer_contiguous(size_t size)
     return m_current_pointer;
 }
 
+void CStreamReader::peek(void* buffer, size_t size)
+{
+    const size_t there = std::min(size, static_cast<size_t>(elapsed()));
+    memcpy(buffer, pointer_contiguous(there), there);
+    memset(static_cast<u8*>(buffer) + there, 0, size - there);
+}
+
 void CStreamReader::r(void* _buffer, size_t buffer_size)
 {
     VERIFY(m_current_pointer >= m_start_pointer);

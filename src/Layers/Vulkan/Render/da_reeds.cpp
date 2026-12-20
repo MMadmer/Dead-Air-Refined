@@ -154,6 +154,12 @@ void da_reeds_level_load()
     da_reeds_level_unload();
     if (!g_pGameLevel || !g_pGamePersistent)
         return;
+    // a level without grass names no communities: its reed models stand
+    u32 named = 0;
+    for (u32 c = 0; c < da_grass_communities; ++c)
+        named += *da_grass_community_name(c) != 0;
+    if (!named)
+        return;
     const Data D = read_data();
     if (!D.file)
     {

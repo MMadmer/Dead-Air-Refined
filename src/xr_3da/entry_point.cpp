@@ -35,6 +35,18 @@ struct tracy_raii
     }
 };
 
+// A whole word of the command line: -nogame is no part of -nogameintro.
+static bool has_key(pcstr line, pcstr key)
+{
+    const size_t length = strlen(key);
+    for (pcstr at = strstr(line, key); at; at = strstr(at + length, key))
+    {
+        if (!at[length] || isspace(static_cast<unsigned char>(at[length])))
+            return true;
+    }
+    return false;
+}
+
 int entry_point(pcstr commandLine)
 {
     StartupProfileBegin();
@@ -48,7 +60,7 @@ int entry_point(pcstr commandLine)
     const HANDLE running = CreateMutexW(nullptr, FALSE, ContentPaths::GameMutexName);
 #endif
 
-    auto* game = strstr(commandLine, "-nogame") ? nullptr : &xrGame;
+    auto* game = has_key(commandLine, "-nogame") ? nullptr : &xrGame;
 
     // The renderer modules are loaded by the engine, the chosen one first (CEngineAPI::SelectRenderer).
     CApplication app{ commandLine, game };

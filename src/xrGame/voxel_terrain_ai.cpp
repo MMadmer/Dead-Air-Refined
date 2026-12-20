@@ -79,6 +79,7 @@ public:
             m_known.resize(graph.header().vertex_count());
             m_ground.resize(graph.header().vertex_count());
             m_open.resize(graph.header().vertex_count());
+            m_barred.resize(graph.header().vertex_count());
         }
         CTimer timer;
         timer.Start();
@@ -166,8 +167,8 @@ private:
         return c;
     }
 
-    // What level.ai says of a node, taken before anything changes it: on the terrain or on something built, and whether
-    // one can be there.
+    // What level.ai says of a node, taken before anything changes it: on the terrain or on something built, whether one
+    // can be there, and whether the ground is the reason when not.
     void know(u32 id)
     {
         if (m_known[id])
@@ -176,8 +177,10 @@ private:
         const CLevelGraph& graph = ai().level_graph();
         m_open[id] = !graph.closed(id);
         const Fvector p = graph.vertex_position(id);
-        float floors[kFloors];
-        const u32 count = vox_floors(g_pGameLevel->Terrain.Base(), p.x, p.z, 0.f, floors, kFloors);
+        float floors[kFloors + 1];
+        const vox_field* const built_on = g_pGameLevel->Terrain.Built();
+        u32 count = vox_floors(built_on, p.x, p.z, 0.f, floors, kFloors);
+        floors[count++] = vox_height_at(built_on, p.x, p.z); // a spare's, between two columns of a wall
         if (std::none_of(floors, floors + count, [&](float y) { return _abs(y - p.y) < kOnGround; }))
             return;
         // A floor just over the ground is the floor's node.
@@ -192,6 +195,7 @@ private:
                 nearest = std::min(nearest, hit.range);
         }
         m_ground[id] = !(built < ground);
+        m_barred[id] = m_ground[id] && !m_open[id] && read(built_on, p, graph.header().cell_size() * 0.5f).open;
     }
 
     static bool solid(const CDB::RESULT& hit)
@@ -201,10 +205,9 @@ private:
     }
 
     // The ground of a node's cell: the plane through the floors nearest to where the node was, raised to the highest.
-    Ground read(const Fvector& at, float half) const
+    static Ground read(const vox_field* field, const Fvector& at, float half)
     {
-        const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
-        const vox_desc& desc = terrain.Desc();
+        const vox_desc& desc = g_pGameLevel->Terrain.Desc();
         const auto first = [&](float v, u32 axis) { return iFloor((v - half - desc.origin[axis * 2]) / desc.voxel + 0.01f); };
         const auto last = [&](float v, u32 axis) { return iCeil((v + half - desc.origin[axis * 2]) / desc.voxel - 0.01f); };
         Fvector points[64];
@@ -215,7 +218,7 @@ private:
                 ++columns;
                 const float wx = desc.origin[0] + float(x) * desc.voxel, wz = desc.origin[2] + float(z) * desc.voxel;
                 float floors[kFloors];
-                const u32 n = vox_floors(terrain.Field(), wx, wz, kHeadroom, floors, kFloors);
+                const u32 n = vox_floors(field, wx, wz, kHeadroom, floors, kFloors);
                 if (!n)
                     continue;
                 const float y = *std::min_element(
@@ -272,6 +275,7 @@ private:
         const Fvector& low = graph.header().box().vMin;
         const int x0 = iFloor((rect.min.x - low.x) / cell), x1 = iCeil((rect.max.x - low.x) / cell);
         const int z0 = iFloor((rect.min.y - low.z) / cell), z1 = iCeil((rect.max.y - low.z) / cell);
+        const vox_field* const field = g_pGameLevel->Terrain.Field();
         m_changed.clear();
         m_covered = 0;
         for (int x = x0; x <= x1; ++x)
@@ -284,12 +288,16 @@ private:
                     if (!m_ground[id])
                         continue;
                     const Fvector at = graph.vertex_position(id);
-                    Ground ground = read(at, cell * 0.5f);
+                    Ground ground = read(field, at, cell * 0.5f);
                     Fvector old;
                     pvDecompress(old, graph.vertex(id)->plane());
-                    if (_abs(ground.y - at.y) < 0.03f && old.dotproduct(ground.n) > 0.999f && (ground.open || !m_open[id]))
+                    const bool lies = _abs(ground.y - at.y) < 0.03f && old.dotproduct(ground.n) > 0.999f;
+                    if (lies && (ground.open == m_open[id] || m_barred[id]))
                         continue;
                     ground.open = ground.open && !blocked({at.x, ground.y, at.z});
+                    if (lies && ground.open == m_open[id])
+                        continue;
+                    m_barred[id] = false;
                     graph.set_vertex_ground(id, ground.y, ground.n);
                     m_open[id] = ground.open;
                     m_changed.push_back(id);
@@ -393,7 +401,8 @@ private:
         m_covered = 0;
     }
 
-    xr_vector<bool> m_known, m_ground, m_open; // a node: looked at before, on the terrain, one can be there
+    // a node: looked at before, on the terrain, one can be there, closed by level.ai for another reason than its ground
+    xr_vector<bool> m_known, m_ground, m_open, m_barred;
     xr_unordered_map<u64, Fbox2> m_pieces;
     xr_vector<u32> m_changed, m_around;
     xr_vector<Cover> m_covers;

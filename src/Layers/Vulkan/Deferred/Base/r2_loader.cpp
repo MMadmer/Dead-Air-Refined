@@ -454,8 +454,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
         {
             // decl
             VertexElement* dcl = (VertexElement*)xr_alloca(buffer_size);
-            fs->r(dcl, buffer_size);
-            fs->advance(-(int)buffer_size);
+            fs->peek(dcl, buffer_size);
 
             const u32 dcl_len = GetDeclLength(dcl) + 1;
             decls[i].resize(dcl_len);
@@ -2391,8 +2390,7 @@ u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
             for (u32 b = 0; b < count; ++b)
             {
                 VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
-                fs->r(dcl, decl_bytes);
-                fs->advance(-int(decl_bytes));
+                fs->peek(dcl, decl_bytes);
                 fs->advance(int((GetDeclLength(dcl) + 1) * sizeof(VertexElement)));
                 const size_t bytes = size_t(fs->r_u32()) * GetDeclVertexSize(dcl, 0);
                 if (want_vb[b])

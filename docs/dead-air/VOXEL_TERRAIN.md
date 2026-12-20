@@ -116,7 +116,7 @@ return {
 ```text
 header      56 bytes: "GVOX", u32 version 1, u32 kind (0 a whole field, 1 edits), u32 regions, the grid (float origin[3],
             float voxel, u32 columns[2], u32 height), u32 materials, u32 size of the palette, u32 reserved
-palette     per material: name, texture, game material (u32 length and bytes each), float repeat, u32 under, u32 slope,
+palette     per material: name, texture, game material (u16 length and bytes each), float repeat, u32 under, u32 slope,
             u32 flags
 directory   24 bytes a region: u32 page, u32 size, u64 the tiles it holds, u32 check, u32 reserved
 regions     a page of tiles each, coded on their own: predicted from the neighbours, an adaptive binary coder
@@ -170,8 +170,10 @@ neighbours. The nodes under a module's changes are worked out as the level loads
 On a level with a terrain `CLevelGraph` takes a copy it can write. When the ground changes, the game reads the changed cells again - within 0.75 ms a frame, in pieces
 of 8 m - from the terrain and the static models: the plane under the cell (60 degrees at most), 1.8 m of room, the links to the four neighbours (a
 step of 0.6 m at most), the cover on four sides. Cover points follow, and creatures within 40 m choose their way again. A
-spare that got ground becomes a node, a node whose ground is gone becomes a spare. Nothing of this is saved: the edits are,
-and the map is worked out again as the level loads.
+spare that got ground becomes a node, a node whose ground is gone becomes a spare. A node `level.ai` closed over ground one could
+stand on is the author's word: it stays closed until the ground under it changes. Nothing of this is saved: the edits are,
+and the map is worked out again as the level loads, and as a save of the level that is up already loads: the terrain stays
+then, `level.ai` is read anew, the ground becomes the save's and what was dug after it is whole again.
 
 A tunnel through ground that stays above it has no nodes: the map has one floor a cell. Creatures go round it.
 

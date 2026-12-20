@@ -723,8 +723,7 @@ bool read_part_keys(xr_vector<StockPart>& parts)
         for (u32 b = 0; b < count; ++b)
         {
             VertexElement dcl[MAXD3DDECLLENGTH + 1];
-            fs->r(dcl, decl_bytes);
-            fs->advance(-int(decl_bytes));
+            fs->peek(dcl, decl_bytes);
             const u32 dcl_len = GetDeclLength(dcl) + 1;
             fs->advance(int(dcl_len * sizeof(VertexElement)));
             const u32 n = fs->r_u32();

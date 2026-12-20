@@ -51,6 +51,8 @@ void CVoxelTerrain::Load(pcstr level, CObjectSpace& space)
     m_field = vox_load(file->pointer(), file->length());
     FS.r_close(file);
     R_ASSERT3(m_field, "The voxel terrain of the level could not be read", vox_error());
+    vox_retain(m_field);
+    m_built = m_field;
     vox_box laid;
     m_field = LayModuleEdits(level, m_field, laid);
     m_laid = box_of(laid);
@@ -107,9 +109,11 @@ void CVoxelTerrain::Unload()
     vox_collider_destroy(m_collider);
     vox_release(m_field);
     vox_release(m_base);
+    vox_release(m_built);
     m_collider = nullptr;
     m_field = nullptr;
     m_base = nullptr;
+    m_built = nullptr;
     m_space = nullptr;
     m_materials.clear();
     m_changes.clear();
@@ -223,14 +227,35 @@ bool CVoxelTerrain::ReadEdits(const void* data, size_t size)
     if (!m_field)
         return false;
     vox_box box;
-    vox_field* field = vox_load_edits(m_field, data, size, &box);
+    vox_field* field = size ? vox_load_edits(m_base, data, size, &box) : nullptr;
+    if (size && !field)
+        Msg("! [voxel terrain] the save's edits of the ground are left out: %s", vox_error());
+    const bool read = field || !size;
     if (!field)
     {
-        Msg("! [voxel terrain] the save's edits of the ground are left out: %s", vox_error());
-        return false;
+        if (!m_edited)
+            return read;
+        box = {{flt_max, flt_max, flt_max}, {-flt_max, -flt_max, -flt_max}};
+        field = const_cast<vox_field*>(m_base);
+        vox_retain(field);
     }
+    // where the game had changed the ground it is the level's own again
+    const float side = float(VOX_TILE) * m_desc.voxel;
+    for (u32 z = 0; m_edited && z < m_desc.size[1] / VOX_TILE; ++z)
+        for (u32 x = 0; x < m_desc.size[0] / VOX_TILE; ++x)
+            if (vox_tile_edited(m_field, x, z))
+            {
+                const float lo[3]{m_desc.origin[0] + float(x) * side, m_box.vMin.y, m_desc.origin[2] + float(z) * side};
+                const float hi[3]{lo[0] + side, m_box.vMax.y, lo[2] + side};
+                for (u32 i = 0; i < 3; ++i)
+                {
+                    box.lo[i] = std::min(box.lo[i], lo[i]);
+                    box.hi[i] = std::max(box.hi[i], hi[i]);
+                }
+            }
     Adopt(field, box);
-    return true;
+    m_edited = field != m_base;
+    return read;
 }
 
 void CVoxelTerrain::OnFrame()

@@ -10,7 +10,8 @@
 
 namespace VoxelGame
 {
-// The level's terrain and AI map are there: the save's edits of this level, then the AI map over them.
+// The level's terrain and AI map are there - the level was loaded, or a save of the level that is up already (that keeps
+// the terrain and reads the AI map again): the ground of the save, then the AI map over it.
 void OnLevelLoaded();
 void OnLevelUnload();
 void OnFrame();

@@ -1594,8 +1594,7 @@ bool da_dstorage_load_buffers(CRender& render, CStreamReader* fs, bool alternati
     for (u32 i = 0; i < vbCount && ok; ++i)
     {
         VertexElement dcl[MAXD3DDECLLENGTH + 1];
-        fs->r(dcl, sizeof(dcl));
-        fs->advance(-int(sizeof(dcl)));
+        fs->peek(dcl, sizeof(dcl));
         const u32 length = GetDeclLength(dcl) + 1;
         decls[i].resize(length);
         fs->r(decls[i].begin(), length * sizeof(VertexElement));

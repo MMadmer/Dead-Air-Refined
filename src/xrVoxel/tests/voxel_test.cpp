@@ -63,7 +63,7 @@ const vox_material kMaterials[] = {
 };
 
 constexpr float kOrigin[3] = {0.f, 0.f, 0.f};
-constexpr uint64_t kFrozen = 0x4b17cf1b4f14984c;
+constexpr uint64_t kFrozen = 0xd2053ff27c49d317;
 
 // A flat field round its middle, its ground 10 m below.
 Field make(uint32_t side, float voxel = 0.5f, const float* middle = kOrigin)
@@ -172,6 +172,32 @@ void test_field()
     up.value = -6;
     n = vox_floors(edit(cave, {up}).get(), 0, 0, 1.8f, floors, 4);
     CHECK(n == 1 && std::abs(floors[0] - -22.f) < 0.1f, "%u %f", n, floors[0]);
+
+    // A tower that goes leaves the ground as it was, the air that leaned on its walls with it: cut to a height, and dug.
+    vox_op tower = op(VOX_FILL, VOX_RECT, 3, -6, 5, 3);
+    tower.size[1] = 6;
+    const Field towered = edit(f, {tower});
+    CHECK(std::abs(top(towered, 3, 5) - 0.f) < 0.05f, "%f", top(towered, 3, 5));
+    vox_op cut = op(VOX_LEVEL, VOX_RECT, 3, 0, 5, 3), raised = cut;
+    cut.value = -10;
+    raised.value = -9.5f;
+    raised.size[0] = raised.size[2] = 4;
+    vox_op scoop = tower;
+    scoop.kind = VOX_DIG;
+    scoop.a[1] = scoop.b[1] = -4;
+    for (const auto& [by, height] : {std::pair{cut, -10.f}, std::pair{raised, -9.5f}, std::pair{scoop, -10.f}})
+    {
+        const Field bare = edit(towered, {by});
+        for (float z = -0.5f; z <= 10.5f; z += 0.25f)
+            for (float x = -2.5f; x <= 8.5f; x += 0.25f)
+            {
+                const float away = std::max(std::abs(x - 3.f), std::abs(z - 5.f)) - by.size[0], y = top(bare, x, z);
+                const bool on = away <= -0.5f;
+                CHECK(std::abs(y - (on ? height : -10.f)) < 0.02f || (!on && away < 0.5f && y > -10.01f && y < height + 0.01f), "%u at %.2f %.2f: %f", by.kind, x, z, y);
+            }
+        vox_get_stats(bare.get(), &s);
+        CHECK(s.bricks == 0, "%u: %u", by.kind, s.bricks);
+    }
 
     // Matter that stays in a running game.
     vox_op coat = op(VOX_COAT, VOX_RECT, 0, -20, 0, 40);

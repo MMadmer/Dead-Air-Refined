@@ -191,6 +191,14 @@ using Field = vox_field;
 
 inline i32 clamp_density(i32 d) { return std::clamp(d, -kFar, kFar); }
 
+// The density of a cell of a tile (x and z in it).
+inline i32 density_of(const Tile& t, i32 x, i32 y, i32 z)
+{
+    if (const Slot* s = t.slot(y >> 4))
+        return s->kind == Slot::Mixed ? s->brick->d[brick_at(x, y & 15, z)] : s->kind == Slot::Solid ? -kFar : kFar;
+    return clamp_density(y * kUnit - i32(t.h[(z << 4) | x]));
+}
+
 // The material `depth` voxels under a surface of `top`.
 inline u8 material_under(const Palette& p, u8 top, i32 depth)
 {

@@ -30,6 +30,7 @@ struct SavedLevel
     xr_vector<u8> edits; // the save's, until the level takes them
 };
 xr_map<shared_str, SavedLevel> s_saved;
+bool s_loading{};
 
 // The current level's edits as a worker writes them out.
 struct Encoding
@@ -102,11 +103,17 @@ void OnLevelLoaded()
     CVoxelTerrain* terrain = terrain_of_level();
     if (!terrain)
         return;
+    // the AI map is level.ai's again
+    Nav::Reset();
     if (terrain->LaidOver().is_valid())
         Nav::Queue(terrain->LaidOver(), false);
     const auto it = s_saved.find(g_pGameLevel->name());
-    if (it != s_saved.end() && !it->second.edits.empty())
+    s_loading = true;
+    if (it != s_saved.end())
         terrain->ReadEdits(it->second.edits.data(), it->second.edits.size());
+    else
+        terrain->ReadEdits(nullptr, 0);
+    s_loading = false;
     // The save's own chunks hold the edits of every other level.
     for (auto& [name, level] : s_saved)
         level.edits = {};
@@ -125,9 +132,8 @@ void OnFrame() { Nav::Process(kNavBudget); }
 void OnChanged(const Fbox& box)
 {
     const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
-    const bool loading = !g_pGameLevel->bReady;
-    Nav::Queue(box, loading);
-    if (loading)
+    Nav::Queue(box, s_loading);
+    if (s_loading)
         return;
     // What lay on the ground or in it finds its place again.
     constexpr float reach = 1.f;

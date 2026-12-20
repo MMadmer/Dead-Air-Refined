@@ -41,7 +41,8 @@ public:
     // The field as it is now: the main thread's. A worker takes one of its own (Acquire) and lets it go (vox_release).
     [[nodiscard]] const vox_field* Field() const { return m_field; }
     [[nodiscard]] const vox_field* Acquire() const;
-    [[nodiscard]] const vox_field* Base() const { return m_base; } // the level's own, before any edit
+    [[nodiscard]] const vox_field* Base() const { return m_base; } // with the modules' edits, before the game's
+    [[nodiscard]] const vox_field* Built() const { return m_built; } // level.voxels: the ground level.ai was made on
     // Where the modules' edits differ from the ground the level was built with; invalid for nowhere.
     [[nodiscard]] const Fbox& LaidOver() const { return m_laid; }
     [[nodiscard]] vox_collider* Collider() const { return m_collider; }
@@ -63,6 +64,7 @@ public:
     // What the edits made of the level's own terrain, and back (a save's, VOXEL_TERRAIN.md, "Saves").
     [[nodiscard]] bool Edited() const { return m_edited; }
     static bool WriteEdits(const vox_field* field, xr_vector<u8>& out);
+    // The level's own with a save's edits and nothing of what the game did since; `size` 0: a save without any.
     bool ReadEdits(const void* data, size_t size);
 
     void OnFrame();
@@ -72,6 +74,7 @@ private:
 
     vox_field* m_field{};
     const vox_field* m_base{};
+    const vox_field* m_built{};
     vox_collider* m_collider{};
     CObjectSpace* m_space{};
     vox_desc m_desc{};

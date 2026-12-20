@@ -377,8 +377,7 @@ bool read_geom(const xr_vector<Source>& sources, bool fast, GeomFile& out)
         for (u32 b = 0; b < count && !g.cancel; ++b)
         {
             VertexElement dcl[gvk::MAX_DECL_LENGTH + 1];
-            fs->r(dcl, decl_bytes);
-            fs->advance(-int(decl_bytes));
+            fs->peek(dcl, decl_bytes);
             const u32 dcl_len = GetDeclLength(dcl) + 1;
             fs->advance(int(dcl_len * sizeof(VertexElement)));
             const u32 n = fs->r_u32();

@@ -418,7 +418,6 @@ Ref<Tile> surface_tile(const Field& f, const Op& op, i32 tx, i32 tz, Count& coun
     }
     std::memcpy(t.h, h, sizeof(h));
     std::memcpy(t.m, m, sizeof(m));
-    simplify(f, t);
     return made;
 }
 
@@ -569,9 +568,66 @@ Ref<Tile> body_tile(const Field& f, const Op& op, i32 tx, i32 tz, Count& count)
             b.m[list[i].at] = list[i].m;
         }
     }
-    if (made)
-        simplify(f, *made);
     return made;
+}
+
+// ---- after an operation -----------------------------------------------------------------------------------------
+
+// A tile an operation may change: the operation's new one, null for the field's own.
+struct Work
+{
+    i32 tx, tz;
+    Ref<Tile> tile;
+};
+
+// The tiles of one operation over the field before it, `nx` of them a row.
+struct Patch
+{
+    const Field& before;
+    std::vector<Work>& work;
+    i32 tx, tz, nx;
+
+    i32 density(i32 x, i32 y, i32 z) const
+    {
+        const i32 i = (x >> 4) - tx, j = (z >> 4) - tz;
+        if (i >= 0 && j >= 0 && i < nx && size_t(j) * size_t(nx) < work.size())
+            if (const Ref<Tile>& t = work[size_t(j * nx + i)].tile)
+                return density_of(*t, x & 15, std::clamp(y, 0, before.ny - 1), z & 15);
+        return before.density(x, y, z);
+    }
+};
+
+// The air beside matter holds the distance to it. With the matter gone that distance would lift the ground under it by up
+// to a voxel: such air tells of the ground alone from now on.
+void settle(const Patch& patch, const Work& w, std::vector<std::pair<u32, i16>>& cells)
+{
+    const Field& f = patch.before;
+    const Tile& t = w.tile ? *w.tile : f.tile(w.tx, w.tz);
+    for (size_t k = 0; k < t.bricks.size(); ++k)
+    {
+        const Slot& s = t.bricks[k];
+        if (s.kind != Slot::Mixed)
+            continue;
+        for (u32 at = 0; at < u32(kTile * kTile * kTile); ++at)
+        {
+            const i32 d = s.brick->d[at];
+            if (d < 0 || d >= kUnit)
+                continue;
+            const i32 x = w.tx * kTile + i32(at & 15), z = w.tz * kTile + i32((at >> 4) & 15), y = s.row * kTile + i32(at >> 8);
+            bool lost = false, held = false;
+            for (i32 n = 0; n < 18 && !held; ++n) // beside it and above, the corners too
+            {
+                const i32 nx = x + n % 3 - 1, ny = y + n / 9, nz = z + n / 3 % 3 - 1;
+                held = patch.density(nx, ny, nz) < 0;
+                lost |= f.density(nx, ny, nz) < 0;
+            }
+            if (held || !lost)
+                continue;
+            const i32 under = std::min(patch.density(x, y - 1, z), 0) + kUnit;
+            if (under > d)
+                cells.emplace_back(u32(k) << 16 | at, i16(under));
+        }
+    }
 }
 } // namespace
 } // namespace vox
@@ -597,45 +653,68 @@ vox_field* vox_edit(const vox_field* field, const vox_op* ops, uint32_t count, v
     Ref<Field> out = Ref<Field>::share(field);
     Count sum;
     i32 x0 = field->nx, x1 = -1, z0 = field->nz, z1 = -1;
-    struct Work
-    {
-        i32 tx, tz;
-        Ref<Tile> tile;
-    };
     std::vector<Work> work;
+    std::vector<std::vector<std::pair<u32, i16>>> settled;
     std::vector<u32> pages;
     for (const Op& op : list)
     {
         if (op.x0 > op.x1 || op.z0 > op.z1)
             continue;
         work.clear();
-        for (i32 tz = op.z0 / kTile; tz <= op.z1 / kTile; ++tz)
-            for (i32 tx = op.x0 / kTile; tx <= op.x1 / kTile; ++tx)
+        // with the columns beside: the matter they leaned on may go
+        const i32 tx0 = std::max(op.x0 - 1, 0) / kTile, tx1 = std::min(op.x1 + 1, field->nx - 1) / kTile;
+        const i32 tz0 = std::max(op.z0 - 1, 0) / kTile, tz1 = std::min(op.z1 + 1, field->nz - 1) / kTile;
+        for (i32 tz = tz0; tz <= tz1; ++tz)
+            for (i32 tx = tx0; tx <= tx1; ++tx)
                 work.push_back({tx, tz, nullptr});
         const Field& before = *out;
-        const auto make = [&](Work& w, Count& count) {
-            w.tile = op.src->kind >= VOX_DIG ? body_tile(before, op, w.tx, w.tz, count) : surface_tile(before, op, w.tx, w.tz, count);
-        };
         constexpr u32 kBatch = 32; // tiles: less than a thread is worth starting for
-        if (work.size() <= 2 * kBatch)
-            for (Work& w : work)
-                make(w, sum);
-        else
-        {
-            std::vector<Count> counts((work.size() + kBatch - 1) / kBatch);
-            parallel(u32(counts.size()), [&](u32 i) {
-                for (size_t k = size_t(i) * kBatch; k < std::min<size_t>(work.size(), size_t(i + 1) * kBatch); ++k)
-                    make(work[k], counts[i]);
-            });
-            for (const Count& c : counts)
-            {
-                sum.added += c.added;
-                for (u32 i = 0; i < VOX_MAX_MATERIALS; ++i)
-                    sum.removed_of[i] += c.removed_of[i];
-            }
-        }
+        const u32 batches = work.size() <= 2 * kBatch ? 1 : u32((work.size() + kBatch - 1) / kBatch);
+        const auto each = [&](auto&& act) {
+            auto batch = [&](u32 i) {
+                for (size_t k = size_t(i) * kBatch; k < (batches == 1 ? work.size() : std::min<size_t>(work.size(), size_t(i + 1) * kBatch)); ++k)
+                    act(k, i);
+            };
+            if (batches == 1)
+                batch(0);
+            else
+                parallel(batches, batch);
+        };
+        std::vector<Count> counts(batches);
+        each([&](size_t k, u32 batch) {
+            Work& w = work[k];
+            if (w.tx * kTile > op.x1 || w.tx * kTile + kTile <= op.x0 || w.tz * kTile > op.z1 || w.tz * kTile + kTile <= op.z0)
+                return;
+            w.tile = op.src->kind >= VOX_DIG ? body_tile(before, op, w.tx, w.tz, counts[batch]) : surface_tile(before, op, w.tx, w.tz, counts[batch]);
+        });
         if (std::none_of(work.begin(), work.end(), [](const Work& w) { return bool(w.tile); }))
             continue;
+        bool cut = false;
+        for (const Count& c : counts)
+        {
+            sum.added += c.added;
+            for (u32 i = 0; i < VOX_MAX_MATERIALS; ++i)
+            {
+                sum.removed_of[i] += c.removed_of[i];
+                cut |= c.removed_of[i] > 0.f;
+            }
+        }
+        settled.assign(work.size(), {});
+        if (cut)
+            each([&, patch = Patch{before, work, tx0, tz0, tx1 - tx0 + 1}](size_t k, u32) { settle(patch, work[k], settled[k]); });
+        each([&](size_t k, u32) {
+            Work& w = work[k];
+            if (!w.tile && settled[k].empty())
+                return;
+            if (!w.tile)
+            {
+                w.tile = Ref<Tile>(new Tile(before.tile(w.tx, w.tz)));
+                w.tile->edited = true;
+            }
+            for (const auto& [at, d] : settled[k])
+                w.tile->bricks[at >> 16].brick.own().d[at & 0xFFFF] = d;
+            simplify(before, *w.tile);
+        });
         Field& f = out.own();
         for (Work& w : work)
         {
@@ -645,10 +724,10 @@ vox_field* vox_edit(const vox_field* field, const vox_op* ops, uint32_t count, v
             if (std::find(pages.rbegin(), pages.rend(), p) == pages.rend())
                 pages.push_back(p);
             f.pages[p].own().t[(w.tz % kPage) * kPage + w.tx % kPage] = std::move(w.tile);
-            x0 = std::min(x0, std::max(op.x0, w.tx * kTile));
-            x1 = std::max(x1, std::min(op.x1, w.tx * kTile + kTile - 1));
-            z0 = std::min(z0, std::max(op.z0, w.tz * kTile));
-            z1 = std::max(z1, std::min(op.z1, w.tz * kTile + kTile - 1));
+            x0 = std::min(x0, std::max(op.x0 - 1, w.tx * kTile));
+            x1 = std::max(x1, std::min(op.x1 + 1, w.tx * kTile + kTile - 1));
+            z0 = std::min(z0, std::max(op.z0 - 1, w.tz * kTile));
+            z1 = std::max(z1, std::min(op.z1 + 1, w.tz * kTile + kTile - 1));
         }
     }
     if (x1 < x0)
