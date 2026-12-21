@@ -25,6 +25,9 @@ public:
     virtual void SetLevelLogo(const char* name) = 0;
     // The level being loaded, as soon as it is known.
     virtual void SetLevelName(const char* /*name*/) {}
+    // The coming loading is of the main menu's world, the level `name`: where no module gives it a screen, the game's
+    // start screen (ui_mm_start_screen.xml) stands for the loading screen. Said before the screen is shown.
+    virtual void SetMainMenuLoading(const char* /*name*/) {}
     virtual void SetStageTitle(const char* title) = 0;
     virtual void SetStageTip(const char* header, const char* tipNumber, const char* tip) = 0;
 

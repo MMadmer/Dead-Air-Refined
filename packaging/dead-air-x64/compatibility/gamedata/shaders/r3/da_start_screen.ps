@@ -1,0 +1,191 @@
+// The game's start screen (configs\ui\ui_mm_start_screen.xml): shown while the main menu's world loads.
+// Everything is drawn here per pixel, measured in the screen's height from its horizontal middle, so that any
+// aspect keeps the layout: the near-black ground, a fog of smoke rising from the bottom edge and carried to the
+// right, the title and the engine's lockup (s_base: one picture of both, made at 2160 lines) and the throbber.
+//
+// The fog is the way loading screens of open-world games make theirs: large sprites of smoke (s_smoke, four
+// puffs of the stock pfx_smoke_a, _b, _c) that rise, turn slowly, grow, fade in and out and overlap. How dense it
+// is with height: thick at the bottom, thinning out under a ragged edge at about the middle of the screen.
+#include "common.h"
+
+uniform float4 xms_ui_time;
+uniform float4 screen_res;
+Texture2D s_smoke;
+
+static const float FOG_DENSITY = 0.42;
+static const float FOG_TOP = 0.58;
+static const float FOG_WIND = 0.38;
+static const float FOG_RISE = 0.30;
+static const float FOG_SCALE = 1.35;
+static const float FOG_SPIN = 0.60;
+static const int FOG_RISING = 60;
+static const int FOG_LYING = 10;
+
+// Where the title and the lockup lie: left, top, right, bottom in screen heights from the middle, and the same
+// rectangle in the picture
+static const float4 TITLE_SCREEN = float4(-0.350463, 0.268519, 0.344907, 0.659722);
+static const float4 TITLE_UV = float4(0.0, 0.0, 0.733398, 0.825195);
+static const float4 LOCKUP_SCREEN = float4(-0.061111, 0.828704, 0.062037, 0.961111);
+static const float4 LOCKUP_UV = float4(0.75, 0.0, 0.879883, 0.279297);
+
+static const float3 ASH = float3(0.80, 0.788, 0.761);
+
+float wrap(float x, float y)
+{
+	return x - y * floor(x / y);
+}
+
+float hash2(float2 p)
+{
+	float3 p3 = frac(p.xyx * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return frac((p3.x + p3.y) * p3.z);
+}
+
+float noise2(float2 p)
+{
+	float2 i = floor(p), f = frac(p);
+	float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	return lerp(lerp(hash2(i), hash2(i + float2(1.0, 0.0)), u.x), lerp(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm5(float2 p)
+{
+	float s = 0.0, a = 0.5;
+	[unroll] for (int i = 0; i < 5; i++)
+	{
+		s += a * noise2(p);
+		p = float2(0.8 * p.x + 0.6 * p.y, -0.6 * p.x + 0.8 * p.y) * 2.03 + 17.1;
+		a *= 0.5;
+	}
+	return s;
+}
+
+// A sprite's own random numbers
+float h1(float n)
+{
+	return frac(sin(n * 12.9898) * 43758.5453);
+}
+
+// The fog over a point of the screen (x right from the left edge, y up from the bottom, in screen heights),
+// colour premultiplied by its coverage
+float4 fog(float2 P, float asp, float T)
+{
+	// a ragged edge the fog thins out under, moving with the wind
+	float edge = FOG_TOP * (0.72 + 0.56 * fbm5(float2(P.x * 1.8 - T * FOG_WIND * 0.15, T * 0.04)));
+	float fade = pow(1.0 - smoothstep(0.0, edge, P.y), 1.35);
+	float4 acc = 0.0;
+	if (fade < 0.001)
+		return acc;
+
+	[loop] for (int i = 0; i < FOG_RISING + FOG_LYING; i++)
+	{
+		float id = float(i);
+		float x, y, size, life;
+		if (i < FOG_RISING)
+		{
+			// rising: from under the bottom edge up past where the fog thins out
+			float range = FOG_TOP * 1.3 + 0.45;
+			float v = (0.03 + 0.03 * h1(id + 0.11)) * (0.35 + FOG_RISE * 2.2);
+			y = -0.32 + wrap(T * v + h1(id + 0.2) * range, range);
+			float age = (y + 0.32) / range;
+			size = (0.2 + 0.2 * h1(id + 0.4)) * (1.0 + age * 0.9);
+			x = h1(id + 0.3) * (asp + 0.8) - 0.4 + T * FOG_WIND * 0.05 * (1.0 + h1(id + 0.6)) + (y + 0.32) * FOG_WIND * 0.55;
+			life = smoothstep(0.0, 0.14, age) * (1.0 - smoothstep(0.82, 1.0, age));
+		}
+		else
+		{
+			// a lying layer along the bottom edge
+			y = -0.07 + 0.1 * h1(id + 0.21);
+			size = 0.26 + 0.18 * h1(id + 0.41);
+			x = h1(id + 0.31) * (asp + 0.8) - 0.4 + T * FOG_WIND * 0.035 * (1.0 + h1(id + 0.61));
+			life = 0.85;
+		}
+		x = wrap(x + 0.4, asp + 0.8) - 0.4;
+		size *= 1.35 / FOG_SCALE;
+
+		float2 d = P - float2(x, y);
+		if (dot(d, d) > size * size * 2.0)
+			continue;
+		float rot = h1(id + 0.5) * 6.2832 + T * (h1(id + 0.7) - 0.5) * (0.05 + 0.25 * FOG_SPIN);
+		float cs = cos(rot), sn = sin(rot);
+		float2 a = float2(cs * d.x + sn * d.y, -sn * d.x + cs * d.y) / size;
+		if (abs(a.x) > 1.0 || abs(a.y) > 1.0)
+			continue;
+
+		float tile = floor(h1(id + 0.8) * 4.0);
+		float2 corner = float2(wrap(tile, 2.0), floor(tile * 0.5));
+		float2 st = a * 0.5 + 0.5;
+		float4 t = s_smoke.SampleLevel(smp_rtlinear, (st + corner) * 0.5, 0);
+		if (t.a < 0.004)
+			continue;
+		// lit from above: where the smoke thins upwards it catches the light, its thick body stays dim
+		float4 tu = s_smoke.SampleLevel(smp_rtlinear, (saturate(st + float2(sn, cs) * 0.05) + corner) * 0.5, 0);
+		float lit = saturate(t.r * 0.9 + (t.a - tu.a) * 1.2);
+		float3 c = lerp(float3(0.07, 0.07, 0.075), float3(0.74, 0.74, 0.72), lit * lit);
+		float al = saturate(t.a * life * (0.35 + 0.65 * fade) * fade * FOG_DENSITY * 0.6);
+		acc = float4(c * al, al) + acc * (1.0 - al);
+	}
+	return acc;
+}
+
+// A part of the picture over the screen: q in screen heights from the middle, y down
+float4 picture(float2 q, float4 screen, float4 uv)
+{
+	float2 k = (q - screen.xy) / (screen.zw - screen.xy);
+	float inside = all(k >= 0.0) && all(k <= 1.0) ? 1.0 : 0.0;
+	float4 c = s_base.Sample(smp_base, lerp(uv.xy, uv.zw, saturate(k)));
+	return c * inside;
+}
+
+// One drop circling clockwise, its tail thinning and fading behind it until the head nearly catches it
+float throbber(float2 pix, float W, float H, float t)
+{
+	float sz = 0.034 * H;
+	float2 centre = float2(W - 0.036 * H - sz * 0.5, H - 0.036 * H - sz * 0.5);
+	float2 d = pix - centre;
+	float r = sz * 0.38, head = sz * 0.05, span = 5.75;
+	// the drops the trail is made of lie this far apart
+	float gap = span * r / 160.0;
+	float a0 = t * 5.2;
+	float k = wrap(a0 - atan2(d.y, d.x), 6.2831853) / span;
+	float alpha = 0.0;
+	if (k <= 1.0)
+	{
+		float w = head * (1.0 - k * 0.92) + 0.5;
+		float off = length(d) - r;
+		// how many drops cover the point, each as opaque as its place in the trail
+		float m = 2.0 * sqrt(max(w * w - off * off, 0.0)) / gap;
+		float each = pow(1.0 - k, 1.6);
+		alpha = m > 0.0 ? 1.0 - pow(max(1.0 - each, 1e-6), m) : 0.0;
+	}
+	float2 front = centre + float2(cos(a0), sin(a0)) * r;
+	return max(alpha, saturate(head + 0.5 - length(pix - front)));
+}
+
+float4 main(v2p_TL I) : SV_Target
+{
+	float W = screen_res.x, H = screen_res.y, asp = W / H;
+	float2 pix = I.HPos.xy;
+	float t = xms_ui_time.y;
+
+	// the ground: near black, a faint lift behind the title
+	float2 c = (pix / screen_res.xy - 0.5) * float2(asp, 1.0);
+	float3 col = 0.010 + float3(0.018, 0.018, 0.017) * exp(-dot(c, c) * 2.2);
+
+	// the fog, as if it had been rising for 40 s already
+	float4 f = fog(float2(pix.x / H, 1.0 - pix.y / H), asp, t + 40.0);
+	col = col * (1.0 - f.a) + f.rgb;
+
+	float2 q = float2((pix.x - W * 0.5) / H, pix.y / H);
+	float4 title = picture(q, TITLE_SCREEN, TITLE_UV);
+	col = lerp(col, title.rgb, title.a);
+	float4 lockup = picture(q, LOCKUP_SCREEN, LOCKUP_UV);
+	col = lerp(col, lockup.rgb, lockup.a);
+
+	col = lerp(col, ASH, throbber(pix, W, H, t));
+
+	// a dither against banding in the dark
+	col += (hash2(pix + frac(t) * 91.0) - 0.5) / 255.0;
+	return float4(col, 1.0);
+}

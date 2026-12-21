@@ -91,6 +91,17 @@ void UILoadingScreen::Initialize()
     loadingHeader = UIHelper::CreateStatic(uiXml, "loading_header", this, false);
     loadingTipNumber = UIHelper::CreateStatic(uiXml, "loading_tip_number", this, false);
     loadingTip = UIHelper::CreateStatic(uiXml, "loading_tip", this, false);
+
+    // The game's start screen: a layout of its own over the rest, hidden but while the main menu's world loads
+    CUIXml startXml;
+    if (startXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_start_screen.xml", false) && startXml.NavigateToNode("background"))
+    {
+        m_start = xr_new<CUIWindow>("UIStartScreen");
+        m_start->SetAutoDelete(true);
+        AttachChild(m_start);
+        CUIXmlInit::InitWindow(startXml, "background", 0, m_start);
+        m_start->Show(false);
+    }
 }
 
 void UILoadingScreen::Update(const int stagesCompleted, const int stagesTotal)
@@ -141,6 +152,13 @@ void UILoadingScreen::SetLevelName(const char* name)
         ChooseScreen();
 }
 
+void UILoadingScreen::SetMainMenuLoading(const char* name)
+{
+    ScopeLock scope(&loadingLock);
+    m_main_menu = true;
+    m_level = name ? name : "";
+}
+
 // Which screen and music this loading gets. A screen limited to levels or game modes needs them known, and they are
 // not at the first frame of a new game or a save: nothing is shown until then rather than a picture that changes.
 void UILoadingScreen::ChooseScreen()
@@ -153,16 +171,24 @@ void UILoadingScreen::ChooseScreen()
         choice = XmsScreens::Choose(XMS::ScreenLoading, m_level.c_str());
 
     const bool own = choice.module && choice.screen;
+    // the main menu's world: the game's start screen, where no module gives it one
+    const bool start = !own && !m_screen_waits && m_main_menu && m_start;
     if (!m_screen_waits)
-        Msg("* [screens] loading: %s.%s, level [%s]", own ? choice.module->id.c_str() : "game", own ? choice.screen->id.c_str() : "own", m_level.c_str());
+        Msg("* [screens] loading: %s.%s, level [%s]", own ? choice.module->id.c_str() : "game",
+            own ? choice.screen->id.c_str() : start ? "start" : "own", m_level.c_str());
     if (own)
         m_screen->Build(*choice.module, *choice.screen, choice.video_sound);
     else
         m_screen->Clear();
     for (CUIWindow* w : m_stock_background)
-        w->Show(!own && !m_screen_waits);
+        w->Show(!own && !start && !m_screen_waits);
+    if (m_start)
+        m_start->Show(start);
+    if (loadingLogo)
+        loadingLogo->Show(!start);
 
-    const u32 hide = own ? choice.screen->hide : 0;
+    // the start screen is the screen alone: no bar, per cent, stage or tip
+    const u32 hide = own ? choice.screen->hide : start ? ~0u : 0;
     const auto keep = [&](CUIWindow* w, u32 what) {
         if (w)
             w->Show(!(hide & what));
@@ -234,6 +260,9 @@ void UILoadingScreen::Show(bool show)
         m_screen->Clear();
         m_level.clear();
         m_screen_waits = false;
+        m_main_menu = false;
+        if (m_start)
+            m_start->Show(false);
         if (loadingLogo)
             loadingLogo->GetStaticItem()->GetShader()->destroy();
         if (loadingStage)

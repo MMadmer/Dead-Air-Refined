@@ -32,6 +32,9 @@ class UILoadingScreen final : public ILoadingScreen, public CUIWindow
     // A module's screen, under everything else; what the layout itself has as its background gives way to it.
     CUIXmsScreenLayers* m_screen{};
     xr_vector<CUIWindow*> m_stock_background;
+    // The game's start screen (ui_mm_start_screen.xml), shown in place of the rest while the main menu's world loads
+    CUIWindow* m_start{};
+    bool m_main_menu{}; // this loading is the main menu's world
     xr_string m_level; // empty until it is known
     bool m_screen_waits{}; // the choice needs the level
     bool m_loading{}; // between Show(true) and Show(false)
@@ -71,6 +74,7 @@ public:
 
     void SetLevelLogo(const char* name) override;
     void SetLevelName(const char* name) override;
+    void SetMainMenuLoading(const char* name) override;
     void SetStageTitle(const char* title) override;
     void SetStageTip(const char* header, const char* tipNumber, const char* tip) override;
 

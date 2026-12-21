@@ -17,6 +17,7 @@
 #include "xrEngine/da_season.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/ILoadingScreen.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include <ctime>
@@ -55,6 +56,8 @@ public:
     bool Open(int level_id)
     {
         g_pGamePersistent->LoadBegin();
+        // the game's start screen stands for the loading screen while the menu's world loads
+        g_pGamePersistent->m_pLoadingScreen->SetMainMenuLoading(m_level.c_str());
         g_pGamePersistent->LoadShow();
         g_pGamePersistent->LoadTitle("st_loading_menu_world", false, m_level);
         // before the level's textures load: they wear the season the world shows

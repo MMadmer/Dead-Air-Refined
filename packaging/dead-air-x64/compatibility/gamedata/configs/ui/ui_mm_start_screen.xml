@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The game's start screen: it stands for the loading screen while the main menu's world loads, unless a module
+     gives that loading a screen of its own. Its background is the only node read; it has no bar, no stage and no tips.
+     One static over the whole screen: its shader (shaders\r3\da_start_screen) draws the ground, the fog rising from
+     the bottom, the title and the engine's lockup (the static's texture) and the throbber, in screen heights, so the
+     one layout serves every aspect. A mod gives the start a screen of its own by replacing this file (MODDING.md). -->
+<w>
+	<background width="1024" height="768">
+		<auto_static x="0" y="0" width="1024" height="768" stretch="1">
+			<texture shader="da_start_screen">ui\ui_start_title</texture>
+		</auto_static>
+	</background>
+</w>

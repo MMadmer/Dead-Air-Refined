@@ -4530,6 +4530,14 @@ no saves. Every part of its time and weather is the screen's to choose, and each
   not there, it is not drawn and the next pool chooses.
 - The world leaves when the main menu closes, before a game's level loads; `xms_level_dress` says what stands
   where and where the camera is.
+- **While the world loads, the game shows its start screen**, `configs\ui\ui_mm_start_screen.xml`, in place of the
+  loading screen: the title, a fog rising from the bottom, the engine's lockup and a throbber, with no bar, stage or
+  tip. A module's loading screen chosen for that loading (one for every loading, or one whose `levels` name the
+  world's level) is shown instead, as for any loading. The layout is read like the loading screen's, its
+  `background` node alone; a mod replaces the file to give the start a screen of its own - a static with a shader
+  keeps moving there as on the loading screen. The game's own is one static drawn whole by
+  `shaders\r3\da_start_screen` (`textures\ui\ui_start_title`, `ui_start_smoke`). The log says
+  `* [screens] loading: game.start, level [<level>]`.
 
 ## Streamer mode
 

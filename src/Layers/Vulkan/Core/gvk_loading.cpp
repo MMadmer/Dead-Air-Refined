@@ -1780,7 +1780,13 @@ private:
         std::unordered_map<std::string, std::string> named;
         static const std::regex texture_line(R"re(dx10texture\s*\(\s*"(\w+)"\s*,\s*"([^"]+)")re");
         for (auto it = std::sregex_iterator(text.begin(), text.end(), texture_line); it != std::sregex_iterator(); ++it)
-            named[(*it)[1].str()] = (*it)[2].str();
+        {
+            // the name as Lua reads the string: a backslash of a path is written doubled ("fx\\fx_noise")
+            std::string texture = (*it)[2].str();
+            for (size_t at = texture.find("\\\\"); at != std::string::npos; at = texture.find("\\\\", at + 1))
+                texture.erase(at, 1);
+            named[(*it)[1].str()] = std::move(texture);
+        }
         return make_program(spirv, reflection, src, dst, named, ps);
     }
 
