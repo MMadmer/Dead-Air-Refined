@@ -568,7 +568,7 @@ void CMainMenu::IR_OnControllerHold(int dik, const ControllerAxisState& state)
 bool CMainMenu::OnRenderPPUI_query()
 {
     return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && b_shniaganeed_pp &&
-        !XmsMenuWorld::Shown();
+        !XmsMenuWorld::Wanted();
 }
 
 // Which screen and music this opening of the menu gets; the windows the menu makes next ask for it.
@@ -619,6 +619,13 @@ void CMainMenu::OnRender()
     if (m_Flags.test(flGameSaveScreenshot) || m_Flags.test(flFrameCapture))
         return;
 
+    // A world asked for is loaded by the menu's next frame, under the loading screen: until then the frame stays black,
+    // never the menu without its world.
+    if (XmsMenuWorld::Wanted() && !XmsMenuWorld::Shown())
+    {
+        GEnv.Render->ClearTarget();
+        return;
+    }
     // Over a world the menu draws straight onto the frame the world was drawn into.
     if (!XmsMenuWorld::Shown())
         GEnv.Render->RenderMenu();

@@ -32,9 +32,12 @@ class UILoadingScreen final : public ILoadingScreen, public CUIWindow
     // A module's screen, under everything else; what the layout itself has as its background gives way to it.
     CUIXmsScreenLayers* m_screen{};
     xr_vector<CUIWindow*> m_stock_background;
-    // The game's start screen (ui_mm_start_screen.xml), shown in place of the rest while the main menu's world loads
+    // The game's start screen (ui_mm_start_screen.xml), shown in place of the rest by the first loading of a run when it
+    // is the main menu's world: the game starting
     CUIWindow* m_start{};
     bool m_main_menu{}; // this loading is the main menu's world
+    bool m_first{ true }; // no loading of this run has been shown yet
+    bool m_starting{}; // this loading is the game's start
     xr_string m_level; // empty until it is known
     bool m_screen_waits{}; // the choice needs the level
     bool m_loading{}; // between Show(true) and Show(false)

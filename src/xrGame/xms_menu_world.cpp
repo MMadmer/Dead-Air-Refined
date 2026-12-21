@@ -56,7 +56,7 @@ public:
     bool Open(int level_id)
     {
         g_pGamePersistent->LoadBegin();
-        // the game's start screen stands for the loading screen while the menu's world loads
+        // the menu's world as the game starts: the game's start screen stands for the loading screen
         g_pGamePersistent->m_pLoadingScreen->SetMainMenuLoading(m_level.c_str());
         g_pGamePersistent->LoadShow();
         g_pGamePersistent->LoadTitle("st_loading_menu_world", false, m_level);

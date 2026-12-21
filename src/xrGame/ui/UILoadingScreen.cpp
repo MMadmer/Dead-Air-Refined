@@ -92,7 +92,7 @@ void UILoadingScreen::Initialize()
     loadingTipNumber = UIHelper::CreateStatic(uiXml, "loading_tip_number", this, false);
     loadingTip = UIHelper::CreateStatic(uiXml, "loading_tip", this, false);
 
-    // The game's start screen: a layout of its own over the rest, hidden but while the main menu's world loads
+    // The game's start screen: a layout of its own over the rest, hidden but while the game starts
     CUIXml startXml;
     if (startXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_start_screen.xml", false) && startXml.NavigateToNode("background"))
     {
@@ -171,8 +171,8 @@ void UILoadingScreen::ChooseScreen()
         choice = XmsScreens::Choose(XMS::ScreenLoading, m_level.c_str());
 
     const bool own = choice.module && choice.screen;
-    // the main menu's world: the game's start screen, where no module gives it one
-    const bool start = !own && !m_screen_waits && m_main_menu && m_start;
+    // the game starting: its start screen, where no module gives the loading one
+    const bool start = !own && !m_screen_waits && m_starting && m_start;
     if (!m_screen_waits)
         Msg("* [screens] loading: %s.%s, level [%s]", own ? choice.module->id.c_str() : "game",
             own ? choice.screen->id.c_str() : start ? "start" : "own", m_level.c_str());
@@ -243,6 +243,9 @@ void UILoadingScreen::Show(bool show)
     if (show && !m_loading)
     {
         m_loading = true;
+        // the game starts: the first loading of the run brings up the main menu's world
+        m_starting = m_first && m_main_menu;
+        m_first = false;
         g_da_ui_shader.opened = m_eased_at = da_media_time();
         g_da_ui_shader.progress = g_da_ui_shader.progress_eased = 0.f;
         da_loading_presenter_progress(0.f);
@@ -260,7 +263,7 @@ void UILoadingScreen::Show(bool show)
         m_screen->Clear();
         m_level.clear();
         m_screen_waits = false;
-        m_main_menu = false;
+        m_main_menu = m_starting = false;
         if (m_start)
             m_start->Show(false);
         if (loadingLogo)
