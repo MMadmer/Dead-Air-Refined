@@ -39,6 +39,7 @@ COVERS = LAYERS.parents[1] / "texture_stats.json"
 #   leaf      full: the share of its crown's body the leaves hide from the side, grow: the longest a leaf may be over the
 #             real one's (a crown has no more leaves than MOST_LEAVES, so on a tall tree one stands for a few)
 #   needles   the leaf is a shoot with its needles; bare: the bare share of a limb
+#   shoots    a spruce's limb: the metres between two of its second-order shoots, which clothe it from the trunk to the tip
 #   bough     how long the boughs are, a share of their limb
 #   stout     how much thicker a limb is than LIMB says; vary: how unequal the limbs are (a share of their length)
 #   close     the angle of the boughs and the twigs, a share of the usual; crest: how much denser the limbs stand at the top
@@ -52,9 +53,9 @@ SPECIES = {
     "pin_syl": dict(form="leader", limbs=(60, 4), angle=(84, 40), env=[[0, 0.8], [0.3, 1], [0.7, 0.85], [1, 0.35]],
                     droop=(-0.014, [[0, -0.7], [0.4, 0.5], [1, 1.2]]), hang=-0.05, twig=0.55, crook=0.9, stem=0.25, full=0.72, grow=1.7,
                     bare=0.2, bough=0.56, stout=1.4, vary=0.22, needles=True),
-    "pic_abi": dict(form="leader", limbs=(95, 5), angle=(104, 58), env=[[0, 1], [0.5, 0.56], [1, 0.06]],
+    "pic_abi": dict(form="leader", limbs=(330, 5), angle=(104, 58), env=[[0, 1], [0.5, 0.56], [1, 0.06]],
                     droop=(0.0, [[0, 1.2], [0.6, 0.4], [1, -2.4]]), hang=0.16, twig=0.6, crook=0.3, stem=0.06, full=0.8, grow=2.7,
-                    bare=0.12, needles=True),
+                    shoots=0.4, stout=0.7, needles=True),
     "pop_tre": dict(form="leader", limbs=(48, 1), angle=(62, 34), env=[[0, 0.7], [0.35, 1], [0.7, 0.75], [1, 0.3]],
                     droop=(-0.02, [[0, 0.2], [1, 1]]), hang=0.0, twig=0.75, crook=0.9, stem=0.2, sway=[[0, 0], [0.4, 1], [0.7, 0.6], [1, 0.25]],
                     full=0.7, grow=1.8),
@@ -175,7 +176,7 @@ SIZES = {
     "jug_reg_st1": ("jug_reg", 14.8, 13.0, 1.8, 0.62, 291), "jug_reg_st2": ("jug_reg", 8, 7.6, 1.8, 0.28, 292),
     # The trees of a closed stand: a tall clean bole, a narrow crown high up, a trunk a seventieth of the height.
     "bet_pen_st5": ("bet_pen", 14, 3.8, 6.2, 0.16, 15, STAND), "bet_pub_st3": ("bet_pub", 16, 4.6, 7.2, 0.20, 23, STAND),
-    "pin_syl_st5": ("pin_syl", 16, 4.2, 9.0, 0.22, 35, STAND), "pic_abi_st4": ("pic_abi", 26, 5.8, 8.5, 0.37, 44, STAND),
+    "pin_syl_st5": ("pin_syl", 16, 4.2, 9.0, 0.22, 35, STAND), "pic_abi_st4": ("pic_abi", 26, 5.8, 8.5, 0.37, 44, dict(STAND, limbs=(200, 5))),
     "pop_tre_st4": ("pop_tre", 21, 5.2, 11.5, 0.27, 54, STAND), "pop_tre_st5": ("pop_tre", 13, 3.8, 6.0, 0.15, 55, STAND),
     "car_bet_st4": ("car_bet", 19, 7.4, 7.0, 0.29, 64, STAND), "ace_pla_st4": ("ace_pla", 21, 7.2, 9.8, 0.31, 74, STAND),
     "ace_pla_st5": ("ace_pla", 13, 5.0, 5.6, 0.17, 75, STAND), "til_cor_st4": ("til_cor", 23, 7.4, 9.8, 0.35, 84, STAND),
@@ -280,8 +281,9 @@ def twigs(parent, parent_len, count, first, length, hang, crook, turn, share=0.0
     }
 
 
-def leaves(parent, size, internode, first):
-    return {
+def leaves(parent, size, internode, first, lay=None):
+    """`lay`: how a needled shoot lies on its parent - `align`, its lean forward along it, `sky`, how flat it lies."""
+    out = {
         "from": "___Leaves/__Alternating", "parent": parent,
         "Leaves:Size": {"value": round(size / FOOT, 4), "variance": round(0.18 * size / FOOT, 4)},
         "Leaves:Type:0:Material": "Leaf", "Leaves:Type:0:Mesh": "cutout",
@@ -291,6 +293,12 @@ def leaves(parent, size, internode, first):
         "Final Adjustments:Up": {"variance": 0.15}, "Final Adjustments:Right": {"variance": 0.15},
         "Final Adjustments:Out": {"variance": 0.18},
     }
+    if lay:
+        out["Local Orientation:Sky influence"] = {"value": lay["sky"], "variance": 0.12}
+        out["Local Orientation:Align"] = {"value": lay["align"], "variance": 0.1}
+        for side in ("Up", "Right", "Out"):
+            out[f"Final Adjustments:{side}"] = {"variance": 0.06}
+    return out
 
 
 def habit(model):
@@ -347,15 +355,30 @@ def recipe(model, k):
         bare = h.get("bare", 0.2)
         # (A hanging bough turns by a right angle: it takes segments enough to bend and not to break.)
         weeping = h["hang"] > 0.2
-        generators["Boughs"] = branches(
-            "___Branches/__Little", "Limbs", mean, (4.5 if young else 6 if limbs < 90 else 5) * more, 1, bare, 1, h.get("bough", 0.42),
-            [[0, 1], [0.6, 0.75], [1, 0.4]], 48 * h.get("close", 1), [[0, 1.1], [1, 0.7]], crook, 0.55, 0.4, 3, 4 if weeping else 3 if young else 2,
-            gravity=0.6 * h["hang"], bend=[[0, 0.7], [1, 1]] if weeping else None, spread=0.4, weld=False, jink=0, flowing=weeping)
-        generators["Twigs"] = twigs("Boughs", mean * h.get("bough", 0.42) * 0.75, 4 * more, 0.15, twig, h["hang"], crook, 0.6)
-        generators["Limb twigs"] = twigs("Limbs", mean, 5 * more, max(0.45, bare), twig, h["hang"], crook, 0.8)
+        if "shoots" in h:
+            # (A spruce's limb is clothed from the trunk to the tip: its shoots stand in two ranks, the shorter the nearer the
+            # tip, and the needled shoots lie along them and along the limb itself. Its limbs are many and thin and hidden at
+            # the trunk: none is welded to it, five segments bend one, and a young tree's are three-sided.)
+            generators["Limbs"].update({"Skin:Welding:Enabled": False, "Segments:Length:Absolute": 5, "Segments:Radial:Absolute": 3 if young else 4})
+            generators["Shoots"] = branches(
+                "___Branches/__Little", "Limbs", mean, mean / h["shoots"] * more, 1, 0.03, 0.97, 0.34, [[0, 1], [0.5, 0.8], [1, 0.25]],
+                55, [[0, 1], [1, 0.8]], crook, 0.35, 0.0, 3, 1, gravity=0.1 * h["hang"], spread=0.3, weld=False, jink=0)
+        else:
+            generators["Boughs"] = branches(
+                "___Branches/__Little", "Limbs", mean, (4.5 if young else 6 if limbs < 90 else 5) * more, 1, bare, 1, h.get("bough", 0.42),
+                [[0, 1], [0.6, 0.75], [1, 0.4]], 48 * h.get("close", 1), [[0, 1.1], [1, 0.7]], crook, 0.55, 0.4, 3, 4 if weeping else 3 if young else 2,
+                gravity=0.6 * h["hang"], bend=[[0, 0.7], [1, 1]] if weeping else None, spread=0.4, weld=False, jink=0, flowing=weeping)
+            generators["Twigs"] = twigs("Boughs", mean * h.get("bough", 0.42) * 0.75, 4 * more, 0.15, twig, h["hang"], crook, 0.6)
+            generators["Limb twigs"] = twigs("Limbs", mean, 5 * more, max(0.45, bare), twig, h["hang"], crook, 0.8)
         # (The leader's own last years: its top is as leafy as the limbs', its twigs as short as the crown is narrow there.)
         generators["Top twigs"] = twigs("Trunk", trunk, 14 * few, 0.86, twig, 0.5 * h["hang"], crook, GOLDEN,
                                         share=0.04 * min(1.0, h["env"][-1][1] / 0.2))
+        if "shoots" in h:
+            # (A spruce's top is a pointed leader: its last shoots stand up from it straight, they do not hang.)
+            generators["Top twigs"].update({"Spine:Shape:Gravity": {"value": 0.0, "variance": 0.004},
+                                            "Spine:Orientation:Start angle": {"value": 0.3, "variance": 0.05},
+                                            "Spine:Noise:Late:Amount": {"value": 0.2, "variance": 0.1},
+                                            "Segments:Length:Absolute": 1, "Segments:Length:Optimization": 0})
         for name in ("Twigs", "Limb twigs", "Top twigs") if "close" in h else ():
             generators[name]["Spine:Noise:Late:Amount"] = round(0.6 * crook, 3)
             generators[name]["Spine:Orientation:Start angle"] = {"value": round(0.27 * h["close"], 3), "variance": round(0.1 * h["close"], 3)}
@@ -380,13 +403,19 @@ def recipe(model, k):
         generators["Twigs"] = twigs("Branchlets", bough * 0.55 * 0.8, 3.6 * more, 0.2, twig, h["hang"], crook, 0.6)
         generators["Bough twigs"] = twigs("Boughs", bough, 4 * more, 0.5, twig, h["hang"], crook, 0.8)
         generators["Limb twigs"] = twigs("Limbs", limb, 9 * more, 0.55, twig, h["hang"], crook, GOLDEN)
-    for name in [g for g in generators if g.lower().endswith("twigs")]:
-        generators["Leaves" if name == "Twigs" else "Leaves of " + name.lower()] = leaves(
-            name, size, 0.038 * k["leaf"], 0.06)
-    # (The youngest wood bears leaves as its twigs do: no bare ends.)
-    for name, first in (("Branchlets", 0.35), ("Boughs", 0.72 if h["form"] == "spread" else 0.4), ("Limbs", 0.86)):
-        if name in generators:
-            generators["Leaves of " + name.lower()] = leaves(name, size, 0.06 * k["leaf"], first)
+    if "Shoots" in generators:
+        lay = dict(align=0.5, sky=0.35)
+        for name, parent, first in (("Leaves", "Shoots", 0.0), ("Leaves of limbs", "Limbs", 0.1), ("Leaves of top twigs", "Top twigs", 0.06)):
+            generators[name] = leaves(parent, size, 0.03 * k["leaf"], first, lay)
+        generators["Leaves of the leader"] = leaves("Trunk", size, 0.03 * k["leaf"], 0.93, dict(align=0.85, sky=0.2))
+    else:
+        for name in [g for g in generators if g.lower().endswith("twigs")]:
+            generators["Leaves" if name == "Twigs" else "Leaves of " + name.lower()] = leaves(
+                name, size, 0.038 * k["leaf"], 0.06)
+        # (The youngest wood bears leaves as its twigs do: no bare ends.)
+        for name, first in (("Branchlets", 0.35), ("Boughs", 0.72 if h["form"] == "spread" else 0.4), ("Limbs", 0.86)):
+            if name in generators:
+                generators["Leaves of " + name.lower()] = leaves(name, size, 0.06 * k["leaf"], first)
     generators["Tree"] = {"Random Seeds:Generation": seed}
     return {
         "season": 0.25,
@@ -446,9 +475,13 @@ def started(model):
         return k
     was = json.loads(file.read_text(encoding="utf-8"))["generators"]
     share = "Spine:Length:+ % of parent"
+    same = set(was) == set(recipe(model, k)["generators"])
     for name, part, key, power in (("trunk", "Trunk", "Spine:Length:Absolute", 1), ("limb", "Limbs", share, 1), ("foot", "Limbs", "Generation:First", 1),
-                                   ("twig", "Boughs" if h["form"] == "leader" else "Branchlets", "Generation:Interval:Frequency", 2),
+                                   ("twig", "Shoots" if "shoots" in h else "Boughs" if h["form"] == "leader" else "Branchlets", "Generation:Interval:Frequency", 2),
                                    ("size", "Leaves", "Leaves:Size", 1), ("leaf", "Leaves", "Generation:Phyllotaxy:Nodes:Internode length", 1)):
+        # (A recipe of another make keeps the tree's measures; its twigs and foliage start anew.)
+        if not same and name in ("twig", "size", "leaf"):
+            continue
         now = recipe(model, k)["generators"]
         a, b = (g[part][key]["value"] if isinstance(g[part][key], dict) else g[part][key] for g in (was, now))
         k[name] *= (a / b) ** power

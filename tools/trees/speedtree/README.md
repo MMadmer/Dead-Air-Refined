@@ -95,6 +95,13 @@ recipe until the model has its measures, as a tree's is.
   0.44 ran four metres up and made a cone of every trunk. A limb is 2.8 cm thick a metre of its length.
 - **A stand's tree is a tree of its own** (`STAND`): one trunk to the top whatever the species does in the open, the
   lower limbs shed, the crown narrow and thinner, two thirds of the wood's triangles and of the leaves.
+- **A spruce's limb is clothed from the trunk to the tip** (`shoots` in `habits.py`): its second-order shoots stand in
+  two ranks along it, nearly level and the shorter the nearer the tip, and the needled shoots - the spruce's leaf is a
+  shoot with its needles - lie along them and along the limb itself, half way between pointing out and lying along,
+  flatter than on edge. Hung from drooping twigs alone they were tufts in the air under bare limbs. The limbs are many
+  (the whorls' and the smaller ones between them, so that no tier stands apart from the next), thin, not welded to the
+  trunk, five segments long and three-sided while the tree is young; the top is a pointed leader with needles of its
+  own, its last shoots standing up from it.
 - **No straight limbs and no elbows**: a limb turns over its whole length. Limbs and a spreading tree's boughs have
   five to ten segments, no jink and no optimization of their length (`flowing` in `habits.py`): with few segments, or
   with the Modeler taking out the nodes of a nearly straight stretch, the same noise makes two straight sticks and a
