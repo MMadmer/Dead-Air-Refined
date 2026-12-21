@@ -427,7 +427,7 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
     {
         string64 t_stemp;
         string_path buf;
-        xr_sprintf(buf, "ss_%s_%s_(%s).jpg", Core.UserName, timestamp(t_stemp), g_pGameLevel ? g_pGameLevel->name().c_str() : "mainmenu");
+        xr_sprintf(buf, "ss_%s_%s_(%s).jpg", Core.UserName, timestamp(t_stemp), g_pWorld ? g_pWorld->name().c_str() : "mainmenu");
 
         std::vector<u8> saved;
         const img::Result encoded = encode_jpeg(image, img::JpegOptions{}, saved);
@@ -448,7 +448,7 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
         // hq
         if (strstr(Core.Params, "-ss_tga"))
         {
-            xr_sprintf(buf, "ssq_%s_%s_(%s).tga", Core.UserName, timestamp(t_stemp), g_pGameLevel ? g_pGameLevel->name().c_str() : "mainmenu");
+            xr_sprintf(buf, "ssq_%s_%s_(%s).tga", Core.UserName, timestamp(t_stemp), g_pWorld ? g_pWorld->name().c_str() : "mainmenu");
 
             if (!img::write_tga(image.view(), saved))
                 goto _end_;

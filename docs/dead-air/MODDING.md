@@ -4332,18 +4332,26 @@ of another module. All of it is in `mod.ltx`.
 
 ```ini
 [screens]
-loading_screens   = only   ; mix (the default): among the game's and other modules'; only: this module's alone
+loading_screens   = only   ; mix (the default): among the other modules'; only: this module's alone
 loading_music     = mix
-menu_screens      = mix
+menu_screens      = mix    ; the main menu, before a game
 menu_music        = only
+pause_screens     = mix    ; the menu over a loaded level; a module that writes no pause_* key gives the
+pause_music       = mix    ; pause menu what its menu_* keys say
 loading_music_end = next   ; loop (the default): a track starts again; next: another one of the list
 menu_music_end    = loop
+pause_music_end   = loop
 
 [screen.night_camp]
-show    = loading          ; loading, menu, pause (the menu over a loaded level); all three when left out
+show    = loading          ; loading, menu (the main menu), pause (the menu over a loaded level); all three when
+                           ; left out
 levels  = l01_escape       ; only while this level loads or runs; empty = everywhere
 modes   = my_mode          ; only in these game modes; empty = every game. The main menu belongs to no game
-weight  = 2                ; how often, against the others of the pool (the game's own screen weighs 1)
+weight  = 2                ; how often, against the others of its pool
+important = true           ; the module cares that it is seen; false (the default): it is drawn at random among
+                           ; the screens that do not
+dates   = 12-20..01-14     ; only on these days, by the player's clock: MM-DD..MM-DD ranges and MM-DD days, a
+                           ; comma between them; a range may cross the new year. Empty = every day
 music   = rain, wind       ; any (the default): the surface's music; none: silence; video: the video's own sound
                            ; (the loading screen only); otherwise the tracks that play with this screen
 hide    = tip, stage       ; what of the loading screen's interface it leaves out: bar, percent, stage, tip
@@ -4358,6 +4366,14 @@ rect    = 0 0 100 100      ; its place, per cent of the screen: x y width height
 texture = art\noise.dds    ; what the shader gets as s_base
 
 layer   = art\title.html
+
+[screen.winter_camp]
+show    = menu             ; a screen with a world is the main menu's alone
+world   = my_winter_camp   ; a level the main menu stands on: drawn under the layers, alive (fire, motions,
+                           ; sounds, weather), with no game in it. Vulkan only; elsewhere the screen is not drawn
+camera  = by_the_fire      ; a [camera:<name>] of the level's overlay.things; empty: its first one
+time    = 23:40            ; the level's time of day, going on from when the menu opened; empty: the player's clock
+weather = my_winter_night  ; a weather of the game; empty: the one the game runs
 
 [track.rain]
 file   = music\rain.ogg
@@ -4422,10 +4438,21 @@ Paths are inside the module, in any folder. A layer is told by its file:
 | `.s` (and the `.ps` of the same name beside it) | a shader, with the constants of *A shader of a mod's* above; give it a name of its own, the shaders of all modules share one list |
 | `.html`, `.htm` | a page drawn once into a picture, its transparency kept: HTML and CSS without scripts, nothing from the network; pictures and style sheets next to the page or below it. `title.eng.html` beside `title.html` is the English player's. A CSS pixel is a pixel of a 1080-line screen |
 
-**Who gives way.** Screens and music are decided apart, per surface (loading; menu and pause together):
+**Who gives way.** Screens and music are decided apart, per surface: the loading screen, the main menu and the pause
+menu each have their own. A screen is taken from the first of these pools that holds one:
 
-- `only`: the last module of the load order that says so and has something to show here is the whole pool. A screen limited to one level leaves the others to the rest.
-- `mix`: the pool is the game's own screen and every module's. With `mix` everywhere nothing is overridden.
+1. `only`: the last module of the load order that says so and has something to show here - its screens alone. A
+   screen limited to one level leaves the others to the rest. A claim is a module's word that its screens matter.
+2. The screens that say `important = true`, of every module.
+3. Every other screen of a module, drawn at random by their weights: a screen that is not important takes its turn
+   with the others, the game's own seasonal screens among them.
+4. The game's own screen. A classic mod that replaced the game's menu or loading screen in `gamedata` (its layouts,
+   its textures) is this screen: any module's screen comes before it, important or not.
+
+A screen with `dates` is seasonal: on other days it is not in any pool, and the player's option Seasonal Screens
+(Options, Game, Interface; `xms_seasonal_screens 0`) leaves every seasonal screen out. `dates` none of whose days
+reads is no day: such a screen is never shown, and the log names what it could not read.
+
 - A `music` list, `none` or `video` of the chosen screen is honoured unless a module holds the music with `only`.
 - `only` with no tracks for the surface is silence.
 
@@ -4436,6 +4463,27 @@ says `music = video`; on `sound = false` a layer keeps quiet even then. In the m
 `xms_screens` lists what the modules declare - screens, tracks, playlists - and what would be chosen now, the
 radio's tracks and playlists among it; `xms_screens_force <loading|menu|pause> <game|<module id>.<screen id>|off>`
 fixes what the next showings get.
+
+### A level under the main menu
+
+A screen with `world` stands on a level: the game loads it under the main menu (behind the loading screen, once)
+and draws the screen's layers over it - a picture with a hole, a title, nothing at all. The level is what the
+module's own `levels\<level>` holds, or a level of the game: its picture, its collision for the sounds, its weather
+and what the module's `levels\<level>\overlay.things` stands on it - effects, lights, sounds, glows and models
+with their motions (XMS_ARCHITECTURE.md 8.5). No game runs in it: no objects of the spawn, no player, no physics,
+no saves. Its clock runs from the screen's `time` (or the player's clock) and its date is the player's day, so the
+season and the snow are today's.
+
+- The camera is a `[camera:<name>]` of the level's things: where it stands, where it looks, its field of view.
+  A level that names none is looked at from above its middle.
+- What the level is dressed with is the screen's module's alone: another module's things of the same level do
+  not come with it.
+- Only the main menu, and only under Vulkan: the pause menu stands over the level being played, and the loading
+  screen is drawn while the next level loads - neither can hold a second world. A screen with `world` that names
+  other surfaces is narrowed to the main menu and the log says so; under another renderer, or with a level that is
+  not there, it is not drawn and the next pool chooses.
+- The world leaves when the main menu closes, before a game's level loads; `xms_level_dress` says what stands
+  where and where the camera is.
 
 ## Streamer mode
 

@@ -968,7 +968,7 @@ void da_clusters_level_load()
         FS.r_close(r);
     }
     g.key = key;
-    g.level_name = g_pGameLevel ? g_pGameLevel->name() : shared_str("level");
+    g.level_name = g_pWorld ? g_pWorld->name() : shared_str("level");
     g.cancel = false;
     g.build_state = 1;
     g.builder = std::thread(build_thread);

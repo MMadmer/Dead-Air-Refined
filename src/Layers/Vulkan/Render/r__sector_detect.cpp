@@ -33,7 +33,7 @@ IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P,
     // Geometry model
     int id2 = -1;
     float range2 = range1;
-    Sectors_xrc.ray_query(CDB::OPT_ONLYNEAREST, g_pGameLevel->ObjectSpace.GetStaticModel(), P, dir, range2);
+    Sectors_xrc.ray_query(CDB::OPT_ONLYNEAREST, g_pWorld->ObjectSpace.GetStaticModel(), P, dir, range2);
     if (Sectors_xrc.r_count())
     {
         CDB::RESULT* RP2 = Sectors_xrc.r_begin();
@@ -63,10 +63,10 @@ IRender_Sector::sector_id_t R_dsgraph_structure::detect_sector(const Fvector& P,
         return pPortal->getSectorFacing(P)->unique_id;
     }
     // The voxel terrain lies behind the static triangles and belongs to the level's open air.
-    if (ID >= int(g_pGameLevel->ObjectSpace.GetStaticModel()->get_tris_count()))
+    if (ID >= int(g_pWorld->ObjectSpace.GetStaticModel()->get_tris_count()))
         return RImplementation.get_largest_sector();
     // Take triangle at ID and use it's Sector
-    CDB::TRI* pTri = g_pGameLevel->ObjectSpace.GetStaticTris() + ID;
+    CDB::TRI* pTri = g_pWorld->ObjectSpace.GetStaticTris() + ID;
     return static_cast<IRender_Sector::sector_id_t>(pTri->sector);
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -913,8 +913,8 @@ void parse_families(const CInifile::Sect& sect, std::unordered_multimap<u64, Fam
 
 float ground_at(float x, float z, float y_top, float span, float fallback, bool skip_trees)
 {
-    CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
-    const CDB::TRI* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
+    CDB::MODEL* model = g_pWorld->ObjectSpace.GetStaticModel();
+    const CDB::TRI* tris = g_pWorld->ObjectSpace.GetStaticTris();
     if (!model || !tris)
         return fallback;
     CDB::COLLIDER xrc;
@@ -1560,7 +1560,7 @@ void da_veg_level_load()
         const u32 frames = g_wait_frames.exchange(0, std::memory_order_relaxed);
         return frames ? float(double(ticks) * 1000.0 / double(CPU::qpc_freq) / frames) : 0.f;
     });
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return;
     Population& P = plants();
     P.apply_preset(g.preset);

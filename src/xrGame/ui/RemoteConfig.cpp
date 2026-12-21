@@ -22,7 +22,7 @@ namespace
 {
 using RemoteConfig::Document;
 
-constexpr std::array<pcstr, size_t(Document::Count)> names = { "menu", "services" };
+constexpr std::array<pcstr, size_t(Document::Count)> names = { "menu", "services", "official" };
 constexpr wchar_t Host[] = L"raw.githubusercontent.com";
 constexpr wchar_t BasePath[] = L"/MMadmer/Dead-Air-Refined/remote/";
 constexpr size_t Limit = 1024 * 1024;

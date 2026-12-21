@@ -1264,10 +1264,10 @@ public:
     // The community the level's habitat trees take ([tree_levels]; -1 none).
     s32 level_community()
     {
-        if (!g_pGameLevel)
+        if (!g_pWorld)
             return -1;
         for (const auto& [name, comm] : g_data.level_comm)
-            if (!xr_stricmp(name.c_str(), g_pGameLevel->name().c_str()))
+            if (!xr_stricmp(name.c_str(), g_pWorld->name().c_str()))
                 return comm;
         return -1;
     }
@@ -2553,9 +2553,9 @@ public:
     // material and in the sector its stock trunk had. The stock models shown again (r__trees 0) keep the new collision.
     void collide()
     {
-        if (!g_pGameLevel || instances.empty())
+        if (!g_pWorld || instances.empty())
             return;
-        CObjectSpace& space = g_pGameLevel->ObjectSpace;
+        CObjectSpace& space = g_pWorld->ObjectSpace;
         const CDB::MODEL* model = space.GetStaticModel();
         const CDB::TRI* tris = space.GetStaticTris();
         const Fvector* verts = space.GetStaticVerts();
@@ -3816,7 +3816,7 @@ void da_trees_probe(pcstr args)
             Msg("* [trees] probe %2u: no wind root - the trunk stands still", u32(k));
         // The trunk's collision at breast height: four level rays from 2 m off its bark toward its centre (the hull's
         // trunk ring nearest 1.3 m above its root); each hit's distance (2 m: on the bark) and the level's material.
-        if (g_pGameLevel && I.tmpl < P.hulls.size() && P.hulls[I.tmpl].chains.size() >= 2)
+        if (g_pWorld && I.tmpl < P.hulls.size() && P.hulls[I.tmpl].chains.size() >= 2)
         {
             const Hull& H = P.hulls[I.tmpl];
             const auto world = [&I](const Fvector& m) {
@@ -3843,9 +3843,9 @@ void da_trees_probe(pcstr args)
                 dir.invert(out);
                 collide::rq_result R{};
                 string64 one;
-                if (g_pGameLevel->ObjectSpace.RayPick(from, dir, rad + 4.f, collide::rqtStatic, R, nullptr) && R.element >= 0)
+                if (g_pWorld->ObjectSpace.RayPick(from, dir, rad + 4.f, collide::rqtStatic, R, nullptr) && R.element >= 0)
                 {
-                    const CDB::TRI& t = g_pGameLevel->ObjectSpace.GetStaticTris()[R.element];
+                    const CDB::TRI& t = g_pWorld->ObjectSpace.GetStaticTris()[R.element];
                     const SGameMtl* m = GMLib.GetMaterialByIdx(u16(t.material));
                     xr_sprintf(one, " %.2f (%s)", R.range, m ? m->m_Name.c_str() : "?");
                 }

@@ -28,7 +28,7 @@ void CRender::render_hud_shadow()
         }
         return;
     }
-    if (!g_pGameLevel || !g_pGameLevel->pHUD)
+    if (!g_pWorld || !g_pWorld->pHUD)
         return;
     if (o.sunstatic || !ps_r2_ls_flags.test(R2FLAG_SUN))
         return;
@@ -108,7 +108,7 @@ void CRender::render_hud_shadow()
     // The left-handed hud's casters have mirrored matrices: their front faces flip, or the map holds their backs.
     dsgraph.o.mirror_winding = true;
 
-    g_pGameLevel->pHUD->Render_Shadow(context_id);
+    g_pWorld->pHUD->Render_Shadow(context_id);
 
     const bool has_casters = !dsgraph.mapNormalPasses[0][0].empty() || !dsgraph.mapMatrixPasses[0][0].empty();
     if (has_casters)

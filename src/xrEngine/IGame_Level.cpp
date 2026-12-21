@@ -11,20 +11,25 @@
 #include "Feel_Sound.h"
 
 ENGINE_API IGame_Level* g_pGameLevel = NULL;
+ENGINE_API IGame_Level* g_pWorld = nullptr;
 extern bool g_bLoaded;
 
-IGame_Level::IGame_Level()
-    : ObjectSpace(&g_pGamePersistent->SpatialSpace)
+IGame_Level::IGame_Level(bool game)
+    : m_game(game), ObjectSpace(&g_pGamePersistent->SpatialSpace)
 {
     ZoneScoped;
 
+    R_ASSERT2(!g_pWorld, "a world is made while another one is up");
     m_pCameras = xr_new<CCameraManager>(true);
-    g_pGameLevel = this;
+    if (game)
+        g_pGameLevel = this;
+    g_pWorld = this;
     pLevel = NULL;
     bReady = false;
     pCurrentEntity = NULL;
     pCurrentViewEntity = NULL;
-    Sound = GEnv.Sound->create_scene();
+    // A world without a game plays its sounds in the application's scene: the menu's music is there already.
+    Sound = game ? GEnv.Sound->create_scene() : g_pGamePersistent->m_pSound;
     DefaultSoundScene = Sound;
 #ifndef MASTER_GOLD
     GEnv.Render->ResourcesDumpMemoryUsage();
@@ -48,7 +53,8 @@ IGame_Level::~IGame_Level()
     CCameraManager::ResetPP();
     ///////////////////////////////////////////
     DefaultSoundScene = g_pGamePersistent->m_pSound;
-    GEnv.Sound->destroy_scene(Sound);
+    if (m_game)
+        GEnv.Sound->destroy_scene(Sound);
 #ifndef MASTER_GOLD
     GEnv.Render->ResourcesDumpMemoryUsage();
 #endif
@@ -58,6 +64,8 @@ IGame_Level::~IGame_Level()
         GEnv.Render->ResourcesGetMemoryUsage(m_base, c_base, m_lmaps, c_lmaps);
 
     Msg("* [ D3D ]: textures[%d K]", (m_base + m_lmaps) / 1024);
+    if (g_pWorld == this)
+        g_pWorld = nullptr;
 }
 
 void IGame_Level::net_Stop()
@@ -81,26 +89,26 @@ namespace
 {
 void build_callback(Fvector* V, u32 Vcnt, CDB::TRI* T, u32 Tcnt, void* params)
 {
-    g_pGameLevel->Load_GameSpecific_CFORM(T, Tcnt);
+    g_pWorld->Load_GameSpecific_CFORM(T, Tcnt);
 }
 
 void serialize_callback(IWriter& writer)
 {
-    g_pGameLevel->Load_GameSpecific_CFORM_Serialize(writer);
+    g_pWorld->Load_GameSpecific_CFORM_Serialize(writer);
 }
 
 bool deserialize_callback(IReader& reader)
 {
-    return g_pGameLevel->Load_GameSpecific_CFORM_Deserialize(reader);
+    return g_pWorld->Load_GameSpecific_CFORM_Deserialize(reader);
 }
 
 void remapping_materials_callback(CDB::TRI* T, u32 Tcnt, xr_map<u16, shared_str>& gameMtls)
 {
-    g_pGameLevel->Load_GameSpecific_CFORM_SetMaterials(T, Tcnt, gameMtls);
+    g_pWorld->Load_GameSpecific_CFORM_SetMaterials(T, Tcnt, gameMtls);
 }
 } // namespace
 
-bool IGame_Level::Load(u32 dwNum)
+void IGame_Level::LoadWorld(u32 dwNum)
 {
     ZoneScoped;
 
@@ -132,26 +140,35 @@ bool IGame_Level::Load(u32 dwNum)
     g_pGamePersistent->SpatialSpace.initialize(ObjectSpace.GetBoundingVolume());
     g_pGamePersistent->SpatialSpacePhysic.initialize(ObjectSpace.GetBoundingVolume());
 
-    Sound->set_geometry_occ(ObjectSpace.GetStaticModel(), ObjectSpace.GetBoundingVolume());
-    Sound->set_handler([](const ref_sound& S, float range)
+    // The application's scene, which a world without a game plays in, outlives the level: it never takes its walls.
+    if (m_game)
     {
-        if (g_pGameLevel && S && S->feedback)
-            g_pGameLevel->SoundEvent_Register(S, range);
-    });
+        Sound->set_geometry_occ(ObjectSpace.GetStaticModel(), ObjectSpace.GetBoundingVolume());
+        Sound->set_handler([](const ref_sound& S, float range)
+        {
+            if (g_pGameLevel && S && S->feedback)
+                g_pGameLevel->SoundEvent_Register(S, range);
+        });
+    }
 
     // Render-level Load
     GEnv.Render->level_Load(LL_Stream);
-    // tscreate.FrameEnd ();
-    // Msg ("* S-CREATE: %f ms, %d times",tscreate.result,tscreate.count);
+    g_pGamePersistent->Environment().mods_load();
+    FS.r_close(LL_Stream);
+}
+
+bool IGame_Level::Load(u32 dwNum)
+{
+    ZoneScoped;
+
+    LoadWorld(dwNum);
 
     // Objects
-    g_pGamePersistent->Environment().mods_load();
     R_ASSERT(Load_GameSpecific_Before());
     Objects.Load();
     //. ANDY R_ASSERT (Load_GameSpecific_After ());
 
     // Done
-    FS.r_close(LL_Stream);
     bReady = true;
 
     if (!GEnv.isDedicatedServer)

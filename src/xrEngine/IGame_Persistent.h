@@ -232,6 +232,8 @@ public:
     virtual bool IsActive() const = 0;
     virtual bool CanSkipSceneRendering() = 0;
     virtual void DestroyInternal(bool bForce) = 0;
+    // The menu stands on a world the renderer draws under it (g_pWorld), not on a picture.
+    virtual bool ShowsWorld() const { return false; }
 };
 
 extern ENGINE_API IGame_Persistent* g_pGamePersistent;

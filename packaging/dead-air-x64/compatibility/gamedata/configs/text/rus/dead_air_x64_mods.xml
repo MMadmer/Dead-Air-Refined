@@ -120,6 +120,12 @@
     <string id="st_mods_badge_restart">
         <text>оепегюосяй</text>
     </string>
+    <string id="st_mods_badge_official">
+        <text>нтхжхюкэмши</text>
+    </string>
+    <string id="st_mods_official">
+        <text>нТХЖХЮКЭМШИ</text>
+    </string>
     <string id="st_mods_badge_installed">
         <text>сярюмнбкем</text>
     </string>

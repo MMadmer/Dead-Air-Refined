@@ -27,8 +27,14 @@ struct Choice
     bool video_sound{false};         // the screen's videos keep their sound
 };
 
+// xms_seasonal_screens: screens that show on days of the year are shown (the player's option, on by default)
+extern int psSeasonalScreens;
+
 // A module's screen waits for the level to be known: some loading screen is limited to levels or game modes.
 bool WaitsForLevel();
+
+// The screen stands on a level this game can draw under the main menu (its `world`, on Vulkan).
+bool DrawsWorld(const XMS::ScreenDecl& screen);
 
 // `level` may be null or empty when it is not known yet.
 Choice Choose(XMS::ScreenSurface surface, pcstr level);

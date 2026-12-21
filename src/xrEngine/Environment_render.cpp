@@ -20,7 +20,7 @@
 void CEnvironment::RenderSky()
 {
 #ifndef _EDITOR
-    if (0 == g_pGameLevel)
+    if (0 == g_pWorld)
         return;
 #endif
 
@@ -30,7 +30,7 @@ void CEnvironment::RenderSky()
 void CEnvironment::RenderClouds()
 {
 #ifndef _EDITOR
-    if (0 == g_pGameLevel)
+    if (0 == g_pWorld)
         return;
 #endif
     // draw clouds
@@ -43,7 +43,7 @@ void CEnvironment::RenderClouds()
 void CEnvironment::RenderFlares()
 {
 #ifndef _EDITOR
-    if (0 == g_pGameLevel)
+    if (0 == g_pWorld)
         return;
 #endif
     // 1
@@ -53,7 +53,7 @@ void CEnvironment::RenderFlares()
 void CEnvironment::RenderLast()
 {
 #ifndef _EDITOR
-    if (0 == g_pGameLevel)
+    if (0 == g_pWorld)
         return;
 #endif
     // 2

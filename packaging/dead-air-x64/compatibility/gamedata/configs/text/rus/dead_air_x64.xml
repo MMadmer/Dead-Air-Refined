@@ -225,4 +225,7 @@
     <string id="ui_mm_gtao">
         <text>GTAO</text>
     </string>
+    <string id="st_loading_menu_world">
+        <text>Загрузка мира главного меню</text>
+    </string>
 </string_table>

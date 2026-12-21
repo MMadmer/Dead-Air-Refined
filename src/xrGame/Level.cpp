@@ -1,6 +1,7 @@
 #include "pch_script.h"
 #include "xrEngine/FDemoRecord.h"
 #include "da_ai.h"
+#include "xms_level_dress.h"
 #include "xrEngine/FDemoPlay.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -143,7 +144,7 @@ CLevel::~CLevel()
     for (auto& ps : m_StaticParticles)
         CParticlesObject::Destroy(ps);
     m_StaticParticles.clear();
-    m_ModuleLights.clear();
+    xr_delete(m_ModuleDress);
     // Unload sounds
     // unload prefetched sounds
     sound_registry.clear();
@@ -602,6 +603,8 @@ void CLevel::OnFrame()
         // accepted so user.ltx parses.
         script_gc();
     }
+    if (m_ModuleDress)
+        m_ModuleDress->Update();
     if (pStatGraphR)
     {
         static float fRPC_Mult = 10.0f;

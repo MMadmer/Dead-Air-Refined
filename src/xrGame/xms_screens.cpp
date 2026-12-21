@@ -4,6 +4,8 @@
 #include "StdAfx.h"
 #include "xms_screens.h"
 
+int XmsScreens::psSeasonalScreens = 1;
+
 namespace
 {
 using namespace XMS;
@@ -18,6 +20,27 @@ struct Candidate
 xr_string s_forced[ScreenSurfaceCount];
 XmsScreens::Choice s_menu;
 
+// month * 100 + day of today, by the player's clock
+u16 today()
+{
+    const time_t now = time(nullptr);
+    tm local{};
+    localtime_s(&local, &now);
+    return u16((local.tm_mon + 1) * 100 + local.tm_mday);
+}
+
+bool in_season(const ScreenDecl& d)
+{
+    if (d.dates.empty())
+        return true;
+    if (!XmsScreens::psSeasonalScreens)
+        return false;
+    const u16 day = today();
+    return std::any_of(d.dates.begin(), d.dates.end(), [&](const std::pair<u16, u16>& r) {
+        return r.first <= r.second ? day >= r.first && day <= r.second : day >= r.first || day <= r.second;
+    });
+}
+
 bool listed(const xr_vector<xr_string>& list, pcstr name)
 {
     return std::any_of(list.begin(), list.end(), [&](const xr_string& v) { return 0 == _stricmp(v.c_str(), name); });
@@ -28,9 +51,21 @@ bool has_layer(const ScreenDecl& d)
     return std::any_of(d.layers.begin(), d.layers.end(), [](const ScreenLayer& l) { return l.kind != ScreenLayer::Empty; });
 }
 
+// A level under the main menu needs a renderer that draws a world without a game (Vulkan) and the level's files.
+bool world_drawn(const ScreenDecl& d)
+{
+    if (d.world.empty())
+        return true;
+    if (GEnv.isDedicatedServer || !GEnv.Render || GEnv.Render->GetBackendAPI() != IRender::BackendAPI::Vulkan)
+        return false;
+    string_path file;
+    return FS.exist(file, "$game_levels$", (d.world + "\\level").c_str());
+}
+
 bool shows(const ScreenDecl& d, ScreenSurface surface, pcstr level)
 {
-    if (!(d.show & (1u << surface)) || d.weight <= 0.f || !has_layer(d))
+    if (!(d.show & (1u << surface)) || d.weight <= 0.f || (!has_layer(d) && d.world.empty()) || !in_season(d) ||
+        !world_drawn(d))
         return false;
     // the main menu belongs to no game and no level
     if (surface == ScreenMenu)
@@ -76,7 +111,7 @@ void add_track(XmsScreens::Choice& c, const TrackDecl& t)
 
 void music_for(XmsScreens::Choice& c, ScreenSurface surface)
 {
-    const u32 side = ScreensRules::Side(surface);
+    const u32 side = surface;
     c.game_music = surface != ScreenLoading;
     c.tracks.clear();
 
@@ -142,7 +177,7 @@ bool forced_choice(XmsScreens::Choice& c, ScreenSurface surface)
         return false;
     const xr_string id = forced.substr(dot + 1);
     for (const ScreenDecl& d : m->screens.screens)
-        if (d.id == id && has_layer(d))
+        if (d.id == id && (has_layer(d) || XmsScreens::DrawsWorld(d)))
         {
             c.module = m;
             c.screen = &d;
@@ -151,6 +186,8 @@ bool forced_choice(XmsScreens::Choice& c, ScreenSurface surface)
     return false;
 }
 } // namespace
+
+bool XmsScreens::DrawsWorld(const ScreenDecl& screen) { return !screen.world.empty() && world_drawn(screen); }
 
 bool XmsScreens::WaitsForLevel()
 {
@@ -170,29 +207,34 @@ bool XmsScreens::WaitsForLevel()
 XmsScreens::Choice XmsScreens::Choose(ScreenSurface surface, pcstr level)
 {
     Choice c;
-    const u32 side = ScreensRules::Side(surface);
     if (!forced_choice(c, surface))
     {
+        // Who gives way, from the top: the module that claims the surface with `only`; the screens their modules
+        // call important; every other screen of a module, drawn at random; the game's own screen last - with
+        // whatever a classic mod made of it.
         xr_vector<Candidate> pool;
-        const auto add = [&](const Module& m) {
+        const auto add = [&](const Module& m, bool important_only) {
             for (const ScreenDecl& d : m.screens.screens)
-                if (shows(d, surface, level))
+                if ((!important_only || d.important) && shows(d, surface, level))
                     pool.push_back({ &m, &d, d.weight });
         };
         // A claim counts only where the module has something to show: a screen limited to one level
         // leaves every other level to the rest.
         const Module* only = claimant([&](const Module& m) {
-            return m.screens.only_screens[side] && std::any_of(m.screens.screens.begin(), m.screens.screens.end(),
+            return m.screens.only_screens[surface] && std::any_of(m.screens.screens.begin(), m.screens.screens.end(),
                 [&](const ScreenDecl& d) { return shows(d, surface, level); });
         });
         if (only)
-            add(*only);
+            add(*only, false);
         else
         {
-            pool.push_back({ nullptr, nullptr, 1.f });
             for (const Module& m : Modules())
                 if (!m.disabled)
-                    add(m);
+                    add(m, true);
+            if (pool.empty())
+                for (const Module& m : Modules())
+                    if (!m.disabled)
+                        add(m, false);
         }
         if (const Candidate* picked = weighted(pool))
         {
@@ -264,12 +306,22 @@ void XmsScreens::Describe()
             continue;
         any = true;
         const ScreensRules& s = m.screens;
-        Msg("* [%s] loading: screens %s, music %s; menu: screens %s, music %s", m.id.c_str(), s.only_screens[0] ? "only" : "mix",
-            s.only_music[0] ? "only" : "mix", s.only_screens[1] ? "only" : "mix", s.only_music[1] ? "only" : "mix");
+        Msg("* [%s] loading: screens %s, music %s; menu: screens %s, music %s; pause: screens %s, music %s", m.id.c_str(),
+            s.only_screens[0] ? "only" : "mix", s.only_music[0] ? "only" : "mix", s.only_screens[1] ? "only" : "mix",
+            s.only_music[1] ? "only" : "mix", s.only_screens[2] ? "only" : "mix", s.only_music[2] ? "only" : "mix");
         for (const ScreenDecl& d : s.screens)
-            Msg("*   screen %s: %u layer(s), shows on%s%s%s, weight %.2f", d.id.c_str(), u32(d.layers.size()),
+        {
+            xr_string days;
+            for (const auto& [from, to] : d.dates)
+                days += xr_string(days.empty() ? "" : ", ") + std::to_string(from / 100).c_str() + "-" + std::to_string(from % 100).c_str() +
+                    ".." + std::to_string(to / 100).c_str() + "-" + std::to_string(to % 100).c_str();
+            Msg("*   screen %s: %u layer(s), shows on%s%s%s, weight %.2f%s%s%s%s%s%s%s", d.id.c_str(), u32(d.layers.size()),
                 d.show & (1u << ScreenLoading) ? " loading" : "", d.show & (1u << ScreenMenu) ? " menu" : "",
-                d.show & (1u << ScreenPause) ? " pause" : "", d.weight);
+                d.show & (1u << ScreenPause) ? " pause" : "", d.weight, d.important ? ", important" : "",
+                days.empty() ? "" : ", on ", days.c_str(), !days.empty() && !in_season(d) ? " (not now)" : "",
+                d.world.empty() ? "" : ", stands on ", d.world.c_str(),
+                d.world.empty() ? "" : (world_drawn(d) ? "" : " (not drawn here)"));
+        }
         for (const TrackDecl& t : s.tracks)
         {
             Msg("*   track %s: %s, weight %.2f, volume %.2f%s%s", t.id.c_str(), t.name.c_str(), t.weight, t.volume,

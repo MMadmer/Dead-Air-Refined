@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="dar_new_year_name">
+        <text>Новый год в Зоне</text>
+    </string>
+    <string id="dar_new_year_description">
+        <text>Официальное праздничное оформление Dead Air: Refined: главное меню, меню паузы и экран загрузки к Новому году. Показывается с 20 декабря по 14 января; отключается в настройках: «Игра», «Интерфейс», «Сезонное оформление».</text>
+    </string>
+</string_table>

@@ -213,12 +213,12 @@ void CWallmarksEngine::AddWallmark_internal(
         bb_query.set(contact_point, contact_point);
         bb_query.grow(sz * 2.5f);
         bb_query.get_CD(bbc, bbd);
-        xrc.box_query(CDB::OPT_FULL_TEST, g_pGameLevel->ObjectSpace.GetStaticModel(), bbc, bbd);
+        xrc.box_query(CDB::OPT_FULL_TEST, g_pWorld->ObjectSpace.GetStaticModel(), bbc, bbd);
         const auto triCount = xrc.r_count();
         if (0 == triCount)
             return;
 
-        CDB::TRI* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
+        CDB::TRI* tris = g_pWorld->ObjectSpace.GetStaticTris();
         sml_collector.clear();
         sml_collector.add_face_packed_D(pVerts[pTri->verts[0]], pVerts[pTri->verts[1]], pVerts[pTri->verts[2]], 0);
         for (size_t t = 0; t < triCount; t++)

@@ -6,7 +6,9 @@ replaced, never written through. Content bundles are deployed separately by depl
 import hashlib
 import os
 import shutil
+import subprocess
 import sys
+import tempfile
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 DST = r"D:/Games/Dead Air"
@@ -76,9 +78,32 @@ def main():
         out.write('\n'.join(sorted(deployed)) + '\n')
     os.replace(manifest + '.part', manifest)
     print(f'runtime files {n}, missing {missing}, overlay files updated {m}, removed {removed}')
+    print(f'official modules: {official_modules()}')
     # verify
     bad = [nm for nm in names if os.path.isfile(os.path.join(rel_bin, nm)) and sha(os.path.join(rel_bin, nm)) != sha(os.path.join(DST, nm))]
     print('sha mismatches:', bad)
+
+
+def official_modules():
+    # The official modules of addons\, built by the editor as a release builds them; each one
+    # replaces its folder under modules\ whole, every other module stays.
+    addons = os.path.join(REPO, 'addons')
+    if not os.path.isdir(addons):
+        return []
+    with tempfile.TemporaryDirectory(prefix='official-') as stage:
+        subprocess.run(['pwsh', '-NoProfile', '-File', os.path.join(REPO, 'tools', 'package', 'build_official_modules.ps1'),
+                        '-Out', stage], check=True, stdout=subprocess.DEVNULL)
+        built = os.path.join(stage, 'modules')
+        ids = sorted(n for n in os.listdir(built)
+                     if not n.startswith('.') and os.path.isfile(os.path.join(built, n, 'mod.ltx')))
+        for module in ids:
+            dst = os.path.join(DST, 'modules', module)
+            part = dst + '.deploy-part'
+            shutil.rmtree(part, ignore_errors=True)
+            shutil.copytree(os.path.join(built, module), part)
+            shutil.rmtree(dst, ignore_errors=True)
+            os.replace(part, dst)
+    return ids
 
 
 if __name__ == '__main__':

@@ -1779,7 +1779,7 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     const Fvector& camera = Device.vCameraPosition;
     xr_vector<ISpatial*> found;
     g_pGamePersistent->SpatialSpace.q_sphere(found, 0, STYPE_RENDERABLE, camera, tier.rigid_radius);
-    IGameObject* viewer = g_pGameLevel ? g_pGameLevel->CurrentViewEntity() : nullptr;
+    IGameObject* viewer = g_pWorld ? g_pWorld->CurrentViewEntity() : nullptr;
     for (ISpatial* spatial : found)
     {
         IRenderable* renderable = spatial->dcast_Renderable();
@@ -1835,10 +1835,10 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
         sel.roots.end());
     sel.actor_first = u32(sel.roots.size());
     // The player's first-person shadow model, which the spatial database does not hold.
-    if (shadows && ps_r__actor_shadow && g_pGameLevel && g_pGameLevel->pHUD)
+    if (shadows && ps_r__actor_shadow && g_pWorld && g_pWorld->pHUD)
     {
         xr_vector<std::pair<IRenderVisual*, Fmatrix>> casters;
-        g_pGameLevel->pHUD->Actor_Shadow_Casters(casters);
+        g_pWorld->pHUD->Actor_Shadow_Casters(casters);
         const Fmatrix body = casters.empty() ? Fidentity : casters.front().second;
         for (const auto& [visual, xform] : casters)
         {

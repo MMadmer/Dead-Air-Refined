@@ -99,7 +99,7 @@ void da_temporal_frame_begin()
 {
     // A menu over a scene that is drawn is the interface over a frame like any other.
     IMainMenu* mainMenu = g_pGamePersistent ? g_pGamePersistent->m_pMainMenu : nullptr;
-    const bool menu = !g_pGamePersistent || !g_pGameLevel || (mainMenu && mainMenu->CanSkipSceneRendering()) ||
+    const bool menu = !g_pGamePersistent || !g_pWorld || (mainMenu && mainMenu->CanSkipSceneRendering()) ||
         g_pGamePersistent->OnRenderPPUI_query();
     if (g_da_prev_menu && !menu)
         da_history_request_reset("back from the menu");

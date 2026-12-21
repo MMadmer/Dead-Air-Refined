@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "GamePersistent.h"
+#include "xms_menu_world.h"
 #include "xrCore/FMesh.hpp"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/x_ray.h"
@@ -93,6 +94,8 @@ CGamePersistent::~CGamePersistent()
 
 IGame_Level* CGamePersistent::CreateLevel()
 {
+    // the renderer draws one world: the main menu's goes before a game's is made
+    XmsMenuWorld::Hide();
     return xr_new<CLevel>();
 }
 
@@ -584,7 +587,16 @@ void CGamePersistent::OnFrame()
         m_pMainMenu->DestroyInternal(false);
 
     if (!g_pGameLevel)
+    {
+        // A level under the main menu lives without a game: its weather, its effects, its motions.
+        if (XmsMenuWorld::Shown())
+        {
+            inherited::OnFrame();
+            if (!Device.Paused())
+                Engine.Sheduler.Update();
+        }
         return;
+    }
     if (!g_pGameLevel->bReady)
         return;
 
@@ -928,7 +940,8 @@ void CGamePersistent::UpdateDof()
 
 void CGamePersistent::OnSectorChanged(IRender_Sector::sector_id_t sector)
 {
-    if (CurrentGameUI())
+    // a level drawn under the main menu has no game and no HUD
+    if (g_pGameLevel && CurrentGameUI())
         CurrentGameUI()->UIMainIngameWnd->OnSectorChanged(sector);
 }
 

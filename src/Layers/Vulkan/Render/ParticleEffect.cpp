@@ -75,7 +75,7 @@ void PS::OnEffectParticleDead(void*, u32, PAPI::Particle&, u32)
 // effect ever created.
 static float da_particle_wind(const Fvector& pos, Fvector& out)
 {
-    if (!g_pGamePersistent || !g_pGameLevel)
+    if (!g_pGamePersistent || !g_pWorld)
     {
         out.set(0.f, 0.f, 0.f);
         return 0.f;

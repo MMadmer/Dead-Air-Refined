@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "xms_level_dress.h"
 #include "xrEngine/da_ice.h"
 #include "Common/LevelGameDef.h"
 #include "ai_space.h"
@@ -998,40 +999,13 @@ bool CLevel::Load_GameSpecific_After()
         FS.r_close(F);
     }
 
-    // What the modules add to the level: effects and lights, beside the level's own.
+    // What the modules add to the level: effects, lights and models, beside the level's own.
     if (!GEnv.isDedicatedServer)
     {
         XMS::LevelThings things;
         XMS::ReadLevelThings(things);
-        const Fvector still = {0.f, 0.f, 0.f};
-        for (const XMS::LevelParticles& p : things.particles)
-        {
-            Fmatrix at;
-            at.setHPB(p.rotation.x, p.rotation.y, p.rotation.z);
-            at.c.set(p.position.x, p.position.y + 0.01f, p.position.z);
-            CParticlesObject* effect = CParticlesObject::Create(p.name.c_str(), FALSE, false);
-            effect->UpdateParent(at, still);
-            effect->Play(false);
-            m_StaticParticles.push_back(effect);
-        }
-        for (const XMS::LevelLight& l : things.lights)
-        {
-            ref_light light = GEnv.Render->light_create();
-            light->set_type(l.spot ? IRender_Light::SPOT : IRender_Light::POINT);
-            light->set_shadow(l.shadows);
-            light->set_position(l.position);
-            Fvector right;
-            right.crossproduct(Fvector().set(0.f, 1.f, 0.f), l.direction);
-            if (right.square_magnitude() < 1e-6f)
-                right.set(1.f, 0.f, 0.f);
-            right.normalize();
-            light->set_rotation(l.direction, right);
-            light->set_range(l.range);
-            light->set_cone(l.cone);
-            light->set_color(l.color.x, l.color.y, l.color.z);
-            light->set_active(true);
-            m_ModuleLights.push_back(light);
-        }
+        m_ModuleDress = xr_new<XmsLevelDress>();
+        m_ModuleDress->Load(things);
     }
 
     if (!GEnv.isDedicatedServer)
@@ -1176,7 +1150,9 @@ bool CLevel::Load_GameSpecific_CFORM_Deserialize(IReader& reader)
     return materials_crc32 == cached_materials_crc32;
 }
 
-void CLevel::Load_GameSpecific_CFORM(CDB::TRI* tris, u32 count)
+void CLevel::Load_GameSpecific_CFORM(CDB::TRI* tris, u32 count) { RemapCFORMMaterials(tris, count); }
+
+void CLevel::RemapCFORMMaterials(CDB::TRI* tris, u32 count)
 {
     ZoneScoped;
 
@@ -1247,6 +1223,11 @@ void CLevel::Load_GameSpecific_CFORM(CDB::TRI* tris, u32 count)
 }
 
 void CLevel::Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls)
+{
+    SetCFORMMaterials(tris, count, gameMtls);
+}
+
+void CLevel::SetCFORMMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls)
 {
     // SkyLoader: reassing material indexes because they could have changed after various gamemtl.xr edits
     xr_vector<translation_struct> translator;

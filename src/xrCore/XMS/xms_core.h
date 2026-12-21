@@ -134,6 +134,18 @@ struct ScreenDecl
     Music music{MusicAny};
     xr_vector<xr_string> tracks;
     u32 hide{}; // ScreenHide
+    // the module cares that it is seen: it goes by the module's claims (`only` / `mix`) before every screen that
+    // does not, instead of being drawn at random among them
+    bool important{false};
+    // the days of the year it may show on, each range from..to of month * 100 + day (a range may cross the new
+    // year); empty: every day. A screen with days is seasonal, and the player may turn seasonal screens off
+    xr_vector<std::pair<u16, u16>> dates;
+    // The main menu only: the level the screen stands on, drawn under its layers from one of the level's cameras
+    // (overlay.things), at a time of day and in a weather of the game's. Empty: no level.
+    xr_string world;
+    xr_string camera;  // empty: the level's first camera
+    s32 time{-1};      // minutes after midnight; -1: the player's clock
+    xr_string weather; // empty: the game's weather of the menu
     xr_vector<ScreenLayer> layers; // bottom first
 };
 
@@ -164,15 +176,15 @@ struct PlaylistDecl
 
 struct ScreensRules
 {
-    // indexed by Loading = 0, Menu = 1: the pause menu is the menu
-    bool only_screens[2]{};
-    bool only_music[2]{};
-    bool next_track[2]{}; // a track that ends gives way to another instead of starting again
+    // indexed by ScreenSurface; a module that states no pause_* key gives the pause menu its menu_* values
+    bool only_screens[ScreenSurfaceCount]{};
+    bool only_music[ScreenSurfaceCount]{};
+    bool next_track[ScreenSurfaceCount]{}; // a track that ends gives way to another instead of starting again
+    u8 pause_stated{}; // which pause_* keys the manifest wrote: screens 1, music 2, music end 4
     bool only_radio{false}; // [radio] music = only: this module's radio tracks are the radio's whole music
     xr_vector<ScreenDecl> screens;
     xr_vector<TrackDecl> tracks;
     xr_vector<PlaylistDecl> playlists;
-    static u32 Side(ScreenSurface s) { return s == ScreenLoading ? 0 : 1; }
 };
 
 // One console command of a module: a [commands] line `name = <script>.<function>` and its

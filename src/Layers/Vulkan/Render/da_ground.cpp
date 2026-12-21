@@ -1106,9 +1106,9 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
 void da_ground_level_load()
 {
     da_ground_level_unload();
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return;
-    CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
+    CDB::MODEL* model = g_pWorld->ObjectSpace.GetStaticModel();
     if (!model || !model->get_tris_count() || !model->get_verts_count())
         return;
 

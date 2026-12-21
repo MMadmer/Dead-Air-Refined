@@ -227,7 +227,7 @@ bool ready(const ref_shader& s, bool ps)
 
 const CVoxelTerrain* terrain()
 {
-    const CVoxelTerrain* T = g_pGameLevel ? &g_pGameLevel->Terrain : nullptr;
+    const CVoxelTerrain* T = g_pWorld ? &g_pWorld->Terrain : nullptr;
     return T && T->Exists() ? T : nullptr;
 }
 

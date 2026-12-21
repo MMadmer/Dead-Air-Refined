@@ -1232,9 +1232,9 @@ void release_all()
 // and grass) when they are the CDB's, else an upload of our own in the same format.
 bool create_ground_cells()
 {
-    CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
-    const CDB::TRI* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
-    const Fvector* verts = g_pGameLevel->ObjectSpace.GetStaticVerts();
+    CDB::MODEL* model = g_pWorld->ObjectSpace.GetStaticModel();
+    const CDB::TRI* tris = g_pWorld->ObjectSpace.GetStaticTris();
+    const Fvector* verts = g_pWorld->ObjectSpace.GetStaticVerts();
     if (!model || !tris || !verts)
         return false;
     const u32 tri_count = u32(model->get_tris_count());
@@ -2611,7 +2611,7 @@ void da_grass_set_reed_beds(xr_vector<DaReedBed>&& beds, bool reload, float emer
 {
     s_reed_beds = std::move(beds);
     s_reed_emerge_k = emerge;
-    if (reload && RImplementation.Details && RImplementation.Details->m_blades && g_pGameLevel && !g.failed)
+    if (reload && RImplementation.Details && RImplementation.Details->m_blades && g_pWorld && !g.failed)
     {
         // In a running level the detail calc task builds this frame's tiles from the slots on a worker: done first.
         RImplementation.Details->WaitForCalc();
@@ -2624,7 +2624,7 @@ void da_grass_level_load()
     release_all();
     g.failed = false;
     CDetailManager* dm = RImplementation.Details;
-    if (!dm || !dm->m_blades || !dm->dtSlots || !g_pGameLevel)
+    if (!dm || !dm->m_blades || !dm->dtSlots || !g_pWorld)
         return;
     const auto fail = [dm](pcstr why) {
         Msg("! [grass] the blade grass is off on this level (%s): the detail cards draw every class", why);

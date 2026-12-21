@@ -163,6 +163,12 @@
 	<string id="ui_mm_community_links_hint">
 		<text>Показывает в главном меню и меню паузы значки сообществ мода. Нажатие на значок открывает страницу в браузере.</text>
 	</string>
+	<string id="ui_mm_seasonal_screens">
+		<text>Сезонное оформление</text>
+	</string>
+	<string id="ui_mm_seasonal_screens_hint">
+		<text>Праздничные и сезонные заставки главного меню, паузы и загрузки в свои даты.</text>
+	</string>
 	<string id="ui_mm_dialog_position">
 		<text>Окно диалога</text>
 	</string>

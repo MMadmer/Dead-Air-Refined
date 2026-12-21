@@ -200,8 +200,8 @@ bool CEffect_Thunderbolt::RayPick(const Fvector& s, const Fvector& d, float& ran
     bRes = Tools->RayPick(s, d, range, 0, 0);
 #else
     collide::rq_result RQ;
-    IGameObject* E = g_pGameLevel->CurrentViewEntity();
-    bRes = g_pGameLevel->ObjectSpace.RayPick(s, d, range, collide::rqtBoth, RQ, E);
+    IGameObject* E = g_pWorld->CurrentViewEntity();
+    bRes = g_pWorld->ObjectSpace.RayPick(s, d, range, collide::rqtBoth, RQ, E);
     if (bRes)
         range = RQ.range;
     else

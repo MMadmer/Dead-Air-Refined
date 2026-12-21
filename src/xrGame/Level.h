@@ -225,8 +225,8 @@ public:
     // Static particles
     using POVec = xr_vector<CParticlesObject*>;
     POVec m_StaticParticles;
-    // The lights the modules add to the level (levels\<level>\overlay.things).
-    xr_vector<ref_light> m_ModuleLights;
+    // What the modules dress the level with (levels\<level>\overlay.things): effects, lights, models.
+    class XmsLevelDress* m_ModuleDress{};
     game_cl_GameState* game = nullptr;
     bool m_bGameConfigStarted = false;
     bool game_configured = false;
@@ -293,6 +293,9 @@ public:
     void Load_GameSpecific_CFORM_Serialize(IWriter& writer) override;
     bool Load_GameSpecific_CFORM_Deserialize(IReader& reader) override;
     void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) override;
+    // The game materials of a level's collision, for any world loaded: the game's level and the one under a menu.
+    static void RemapCFORMMaterials(CDB::TRI* tris, u32 count);
+    static void SetCFORMMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls);
 
     // Events
     void OnEvent(EVENT E, u64 P1, u64 P2) override;

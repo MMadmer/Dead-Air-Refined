@@ -4,6 +4,9 @@ They are plain files kept out of git - by default the folder `remote` of the mai
   menu.html     the community panel of the main menu and the pause menu; pictures it names by a relative
                 path (icons/telegram.png) are put into the page as data: URIs
   services.txt  "key = value" lines: the addresses of the mod's services (report_host, report_path)
+  official.txt  the content digests of every release of the official modules, one a line
+                (docs/dead-air/MOD_UPDATES.md 4.1); published signed with official.xkey beside it, whose
+                public half the game carries (ModUpdateService.cpp, kOfficialKey)
 They are published encrypted (AES-256-GCM) to the branch `remote` of origin as menu.dar and services.dar,
 and the game keeps a copy of them in appdata\\remote. The key is src/xrGame/ui/RemoteConfigSecrets.local.h,
 out of git like BugReportSecrets.local.h; a build without it reads no documents.
@@ -13,6 +16,8 @@ usage:
   remote_config.py build --out DIR [--src DIR]     the encrypted documents into DIR
   remote_config.py show FILE.dar                   a published document as plain text
   remote_config.py publish [--src DIR] [--dry-run] build and push to origin's branch `remote`
+  remote_config.py official-keygen [--force]      a new signing key for the official list; prints its public half
+  remote_config.py official-add MODULE_DIR         a built module's content digest into official.txt
 A document whose text did not change keeps its published file, so a publish without changes pushes nothing.
 """
 import argparse
@@ -32,7 +37,8 @@ SECRETS_REL = os.path.join('src', 'xrGame', 'ui', 'RemoteConfigSecrets.local.h')
 BRANCH = 'remote'
 FORMAT = 1
 # the document ids of RemoteConfig::Document
-DOCUMENTS = (('menu', 'menu.html'), ('services', 'services.txt'))
+DOCUMENTS = (('menu', 'menu.html'), ('services', 'services.txt'), ('official', 'official.txt'))
+OFFICIAL_KEY = 'official.xkey'
 README = b"""# remote
 
 Documents the game takes from here at each start (src/xrGame/ui/RemoteConfig.cpp in `main`): the community
@@ -139,6 +145,8 @@ def plain_documents(src):
         text = open(path, encoding='utf-8').read()
         if name == 'menu':
             text = inline_pictures(text, src)
+        if name == 'official':
+            text = sign_official(text, src)
         docs[name] = (doc_id, text.encode('utf-8'))
     return docs
 
@@ -214,6 +222,77 @@ def cmd_publish(args):
     print('pushed', commit[:9], 'to origin/%s' % BRANCH)
 
 
+def catalog_tools():
+    sys.path.insert(0, os.path.join(REPO, 'tools', 'catalog'))
+    import xms_catalog
+    return xms_catalog
+
+
+def sign_official(text, src):
+    """The list with its [signature] section (MOD_CATALOG 3.1); RFC 6979 makes the same text the same bytes."""
+    cat = catalog_tools()
+    key_path = os.path.join(src, OFFICIAL_KEY)
+    if not os.path.exists(key_path):
+        sys.exit('no %s: the official list cannot be signed (official-keygen makes one)' % key_path)
+    return cat.sign_text(text, cat.read_key_file(key_path))
+
+
+def content_digest(folder):
+    """The game's mod_content_digest of a module folder: SHA-256 over sorted "<path>\\t<size>\\t<sha256>\\n" lines,
+    the path relative, '/'-separated and in ASCII lower case; dot-names, hidden and system entries are no content."""
+    import ctypes
+    import hashlib
+    lines = []
+    for base, dirs, files in os.walk(folder):
+        def skip(name):
+            if name.startswith('.') or name.lower() in ('thumbs.db', 'desktop.ini'):
+                return True
+            attrs = ctypes.windll.kernel32.GetFileAttributesW(os.path.join(base, name))
+            return attrs != -1 and attrs & (0x2 | 0x4 | 0x400)
+        dirs[:] = [d for d in dirs if not skip(d)]
+        for name in files:
+            if skip(name):
+                continue
+            path = os.path.join(base, name)
+            rel = os.path.relpath(path, folder).replace(os.sep, '/')
+            low = ''.join(c.lower() if 'A' <= c <= 'Z' else c for c in rel)
+            sha = hashlib.sha256()
+            with open(path, 'rb') as f:
+                for chunk in iter(lambda: f.read(1 << 20), b''):
+                    sha.update(chunk)
+            sha = sha.hexdigest()
+            lines.append('%s\t%d\t%s\n' % (low, os.path.getsize(path), sha))
+    lines.sort(key=lambda line: line.encode('utf-8'))
+    return hashlib.sha256(''.join(lines).encode('utf-8')).hexdigest()
+
+
+def cmd_official_keygen(args):
+    cat = catalog_tools()
+    path = os.path.join(args.src, OFFICIAL_KEY)
+    if os.path.exists(path) and not args.force:
+        sys.exit('%s exists; --force replaces it, and every game released with its public half stops '
+                 'reading a list signed by the new one' % path)
+    d = cat.new_private()
+    cat.write_key_file(path, d)
+    print('key: %s' % path)
+    print('public: %s' % cat.key_text(cat.public_of(d)))
+
+
+def cmd_official_add(args):
+    if not os.path.isfile(os.path.join(args.module, 'mod.ltx')):
+        sys.exit('%s holds no mod.ltx: no built module' % args.module)
+    digest = content_digest(args.module)
+    path = os.path.join(args.src, 'official.txt')
+    text = open(path, encoding='utf-8').read() if os.path.exists(path) else ''
+    if digest in (line.strip() for line in text.splitlines()):
+        print('%s: already listed' % digest)
+        return
+    if text and not text.endswith('\n'):
+        text += '\n'
+    open(path, 'w', encoding='utf-8', newline='\n').write(text + digest + '\n')
+    print('listed: %s (%s)' % (digest, args.module))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest='cmd', required=True)
@@ -232,6 +311,14 @@ def main():
     p.add_argument('--src', default=default_src)
     p.add_argument('--dry-run', action='store_true')
     p.set_defaults(fn=cmd_publish)
+    p = sub.add_parser('official-keygen')
+    p.add_argument('--src', default=default_src)
+    p.add_argument('--force', action='store_true')
+    p.set_defaults(fn=cmd_official_keygen)
+    p = sub.add_parser('official-add')
+    p.add_argument('module')
+    p.add_argument('--src', default=default_src)
+    p.set_defaults(fn=cmd_official_add)
     args = parser.parse_args()
     args.fn(args)
 

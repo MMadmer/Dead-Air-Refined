@@ -172,7 +172,7 @@ bool CEffect_WindVeg::play_one(int type, const Fvector& pos, float strength)
 
 void CEffect_WindVeg::OnFrame()
 {
-    if (!g_pGameLevel || !g_pGamePersistent)
+    if (!g_pWorld || !g_pGamePersistent)
         return;
     if (Device.fTimeGlobal < m_next_think)
         return;

@@ -54,7 +54,7 @@ void CRender::level_Load(IReader* fs)
 {
     ZoneScoped;
 
-    R_ASSERT(g_pGameLevel);
+    R_ASSERT(g_pWorld);
     R_ASSERT(!b_loaded);
     da_rain_wetness_on_level_load();
     // The previous level's lamp slots (da_smap_cache.h).
@@ -312,7 +312,7 @@ void CRender::level_Unload()
 
     ZoneScoped;
 
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return;
     if (!b_loaded)
         return;

@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "MainMenu.h"
+#include "xms_menu_world.h"
 #include "ui/UIDialogWnd.h"
 #include "ui/UIMessageBoxEx.h"
 #include "ui/UIBugReportWnd.h"
@@ -163,6 +164,7 @@ CMainMenu::CMainMenu()
 CMainMenu::~CMainMenu()
 {
     Device.seqFrame.Remove(this);
+    XmsMenuWorld::Hide();
 
     UpdateService::Shutdown();
     ContentService::Shutdown();
@@ -238,7 +240,8 @@ void CMainMenu::Activate(bool bActivate)
         {
             m_Flags.set(flRestorePauseStr, bShowPauseString);
             bShowPauseString = FALSE;
-            if (!m_Flags.test(flRestorePause))
+            // A world under the menu goes on living: its fire burns, its clock runs.
+            if (!m_Flags.test(flRestorePause) && !XmsMenuWorld::Wanted())
                 Device.Pause(TRUE, TRUE, FALSE, "mm_activate2");
         }
 
@@ -387,8 +390,10 @@ bool CMainMenu::ReloadUI()
 bool CMainMenu::IsActive() const { return m_Flags.test(flActive); }
 bool CMainMenu::CanSkipSceneRendering()
 {
-    return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture);
+    return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && !XmsMenuWorld::Shown();
 }
+
+bool CMainMenu::ShowsWorld() const { return IsActive() && XmsMenuWorld::Shown(); }
 
 void CMainMenu::IR_OnActivate()
 {
@@ -562,7 +567,8 @@ void CMainMenu::IR_OnControllerHold(int dik, const ControllerAxisState& state)
 
 bool CMainMenu::OnRenderPPUI_query()
 {
-    return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && b_shniaganeed_pp;
+    return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && b_shniaganeed_pp &&
+        !XmsMenuWorld::Shown();
 }
 
 // Which screen and music this opening of the menu gets; the windows the menu makes next ask for it.
@@ -571,9 +577,16 @@ void CMainMenu::ChooseScreen()
     XmsScreens::Choice& choice = XmsScreens::CurrentMenu();
     choice = XmsScreens::Choose(g_pGameLevel ? XMS::ScreenPause : XMS::ScreenMenu, g_pGameLevel ? g_pGameLevel->name().c_str() : nullptr);
     g_ui_backdrop_replaced = choice.module != nullptr;
-    Msg("* [screens] menu: %s.%s, %u track(s)", choice.module ? choice.module->id.c_str() : "game", choice.screen ? choice.screen->id.c_str() : "own", u32(choice.tracks.size()));
+    Msg("* [screens] %s: %s.%s, %u track(s)", g_pGameLevel ? "pause" : "menu", choice.module ? choice.module->id.c_str() : "game", choice.screen ? choice.screen->id.c_str() : "own", u32(choice.tracks.size()));
     if (!choice.module)
+    {
+        XmsMenuWorld::Hide();
         return;
+    }
+    if (!g_pGameLevel && XmsScreens::DrawsWorld(*choice.screen))
+        XmsMenuWorld::Show(*choice.module, *choice.screen);
+    else
+        XmsMenuWorld::Hide();
     if (!m_screenLayers)
         m_screenLayers = std::make_unique<CUIXmsScreenLayers>();
     m_screenLayers->Build(*choice.module, *choice.screen, false);
@@ -581,6 +594,7 @@ void CMainMenu::ChooseScreen()
 
 void CMainMenu::ForgetScreen()
 {
+    XmsMenuWorld::Hide();
     g_ui_backdrop_replaced = false;
     if (m_screenLayers)
         m_screenLayers->Clear();
@@ -601,7 +615,9 @@ void CMainMenu::OnRender()
     if (m_Flags.test(flGameSaveScreenshot) || m_Flags.test(flFrameCapture))
         return;
 
-    GEnv.Render->RenderMenu();
+    // Over a world the menu draws straight onto the frame the world was drawn into.
+    if (!XmsMenuWorld::Shown())
+        GEnv.Render->RenderMenu();
     StartupProfileMenuRendered();
     if (!OnRenderPPUI_query())
     {
@@ -674,6 +690,7 @@ void CMainMenu::OnFrame()
         else
             IR_Release();
     }
+    XmsMenuWorld::Pump();
     CDialogHolder::OnFrame();
 
     // screenshot stuff

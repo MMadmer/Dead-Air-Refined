@@ -1051,8 +1051,8 @@ bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
 
     if (o.is_main_pass && (o.sector_id == IRender_Sector::INVALID_SECTOR_ID))
     {
-        if (g_pGameLevel)
-            g_pGameLevel->pHUD->Render_Last(context_id);
+        if (g_pWorld && g_pWorld->pHUD)
+            g_pWorld->pHUD->Render_Last(context_id);
         defer_static_main_thread_work = false;
         return false;
     }
@@ -1207,7 +1207,7 @@ void R_dsgraph_structure::build_subspace_dynamic()
                     uID_LTRACK = RImplementation.uLastLTRACK % lstRenderables.size();
 
                 // update light-vis for current entity / actor
-                IGameObject* O = g_pGameLevel->CurrentViewEntity();
+                IGameObject* O = g_pWorld->CurrentViewEntity();
                 if (O)
                 {
                     CROS_impl* R = (CROS_impl*)O->ROS();
@@ -1307,10 +1307,10 @@ void R_dsgraph_structure::build_subspace_dynamic()
             }
         }
 
-        if (g_pGameLevel)
+        if (g_pWorld && g_pWorld->pHUD)
         {
             if (o.is_main_pass)
-                g_pGameLevel->pHUD->Render_Last(context_id);
+                g_pWorld->pHUD->Render_Last(context_id);
         }
     }
 
@@ -1325,13 +1325,13 @@ void R_dsgraph_structure::build_subspace()
     // never find it and its shadow has to be inserted into each shadow map by hand. The main
     // pass keeps its own z-prefill on PHASE_SMAP, hence the is_main_pass guard. A light he carries takes the body
     // but not the weapon and gear around the lamp (CActor::render_shadow_caster).
-    if (o.phase == CRender::PHASE_SMAP && !o.is_main_pass && ps_r__actor_shadow && g_pGameLevel && g_pGameLevel->pHUD &&
+    if (o.phase == CRender::PHASE_SMAP && !o.is_main_pass && ps_r__actor_shadow && g_pWorld && g_pWorld->pHUD &&
         !(o.rt_skip_moving && da_rt_traces_actor()))
     {
         // The left-handed hud: he casts as a left-hander, his mirrored casters with their front faces flipped.
         o.mirror_actor = g_hud_mirror < 0.f;
         o.mirror_winding |= o.mirror_actor;
-        g_pGameLevel->pHUD->Render_Actor_Shadow(context_id, o.view_pos, o.carried_light);
+        g_pWorld->pHUD->Render_Actor_Shadow(context_id, o.view_pos, o.carried_light);
         o.mirror_actor = false;
     }
 }

@@ -361,7 +361,7 @@ void CROS_impl::calc_sun_value(Fvector& position, IGameObject* _object)
             result_sun += ::Random.randI(lt_hemisamples / 4, lt_hemisamples / 2);
             Fvector direction;
             direction.set(sun->direction).invert().normalize();
-            sun_value = !(g_pGameLevel->ObjectSpace.RayTest(
+            sun_value = !(g_pWorld->ObjectSpace.RayTest(
                             position, direction, 500.f, collide::rqtBoth, &cache_sun, _object)) ?
                 1.f :
                 0.f;
@@ -395,8 +395,8 @@ void CROS_impl::calc_sky_hemi_value(Fvector& position, IGameObject* _object)
             Fvector direction;
             direction.set(hdir[sample][0], hdir[sample][1], hdir[sample][2]).normalize();
             //.			result[sample]	=
-            //! g_pGameLevel->ObjectSpace.RayTest(position,direction,50.f,collide::rqtBoth,&cache[sample],_object);
-            result[sample] = !g_pGameLevel->ObjectSpace.RayTest(
+            //! g_pWorld->ObjectSpace.RayTest(position,direction,50.f,collide::rqtBoth,&cache[sample],_object);
+            result[sample] = !g_pWorld->ObjectSpace.RayTest(
                 position, direction, 50.f, collide::rqtStatic, &cache[sample], _object);
             //	Msg				("%d:-- %s",sample,result[sample]?"true":"false");
         }
@@ -473,7 +473,7 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
 
             // point/spot
             float f = D.sub(P, LP).magnitude();
-            if (g_pGameLevel->ObjectSpace.RayTest(LP, D.div(f), f, collide::rqtStatic, &I->cache, _object))
+            if (g_pWorld->ObjectSpace.RayTest(LP, D.div(f), f, collide::rqtStatic, &I->cache, _object))
                 amount -= lt_dec;
             else
                 amount += lt_inc;

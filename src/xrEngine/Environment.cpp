@@ -216,7 +216,7 @@ void environment_detail::commit_resources(
     if (!state.device_ready)
         return;
 
-    if (first && g_pGameLevel)
+    if (first && g_pWorld)
         environment.m_pRender->lerp(environment.CurrentEnv, &*first->m_pDescriptor, &*second->m_pDescriptor);
     else
         environment.m_pRender->Clear();
@@ -809,20 +809,20 @@ bool wind_occluded(const Fvector& start, const Fvector& direction, float range)
     // cannot substitute here because it deliberately includes back faces.
     static thread_local CDB::COLLIDER collider;
     collider.ray_query(CDB::OPT_ONLYFIRST | CDB::OPT_CULL,
-        g_pGameLevel->ObjectSpace.GetStaticModel(), start, direction, range);
+        g_pWorld->ObjectSpace.GetStaticModel(), start, direction, range);
     if (!collider.r_count())
         return false;
     if (collider.r_begin()->range < range)
         return true;
     // RayPick excludes the exact far endpoint. An endpoint hit must not hide a nearer one.
     collide::rq_result hit;
-    return g_pGameLevel->ObjectSpace.RayPick(start, direction, range, collide::rqtStatic, hit, nullptr);
+    return g_pWorld->ObjectSpace.RayPick(start, direction, range, collide::rqtStatic, hit, nullptr);
 }
 }
 
 float CEnvironment::WindExposure(const Fvector& pos) const
 {
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return 0.f;
     Fvector start = pos;
     start.y += 0.8f; // clear the caller's own capsule and the ground
@@ -1109,7 +1109,7 @@ void CEnvironment::wind_motor_shot(const Fvector& pos, const Fvector& dir, float
 
 bool CEnvironment::wind_sheltered(const Fvector& pos) const
 {
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return true;
     Fvector start = pos;
     start.y += 0.6f; // clear own capsule/ground
@@ -1551,9 +1551,9 @@ bool CEnvironment::water_column_at(const Fvector& p, float& surface, float& bed,
     }
 
 #ifndef _EDITOR
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return false;
-    CObjectSpace& space = g_pGameLevel->ObjectSpace;
+    CObjectSpace& space = g_pWorld->ObjectSpace;
     const CDB::TRI* tris = space.GetStaticTris();
 
     const float depth = sheet - p.y;
@@ -2471,7 +2471,7 @@ void CEnvironment::OnFrame()
 {
     ZoneScoped;
 
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return;
 
     lerp();

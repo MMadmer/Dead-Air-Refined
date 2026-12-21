@@ -1076,7 +1076,7 @@ void R_dsgraph_structure::render_hud()
 void R_dsgraph_structure::render_hud_ui()
 {
     ZoneScoped;
-    CCustomHUD* levelHud = g_pGameLevel->pHUD;
+    CCustomHUD* levelHud = g_pWorld->pHUD;
     VERIFY(levelHud && levelHud->RenderActiveItemUIQuery());
 
     PIX_EVENT_CTX(cmd_list, dsgraph_render_hud_ui);

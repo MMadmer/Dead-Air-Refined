@@ -280,7 +280,7 @@ bool CEffect_Rain::RayPickEx(
     Tools->RayPick(s, d, range);
     return true;
 #else
-    return RayPickThrough(s, d, range, tgt, normal, material, g_pGameLevel->CurrentViewEntity());
+    return RayPickThrough(s, d, range, tgt, normal, material, g_pWorld->CurrentViewEntity());
 #endif
 }
 
@@ -289,7 +289,7 @@ bool CEffect_Rain::SkyOpen(const Fvector& from, const Fvector& dir, float range)
 #ifdef _EDITOR
     return true;
 #else
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return true;
     Fvector n;
     s32 mtl = -1;
@@ -312,15 +312,15 @@ bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& ran
     for (int pass = 0; pass < 4; ++pass)
     {
         collide::rq_result RQ;
-        if (!g_pGameLevel->ObjectSpace.RayPick(from, d, left, tgt, RQ, E))
+        if (!g_pWorld->ObjectSpace.RayPick(from, d, left, tgt, RQ, E))
             return false;
 
         // A dynamic object reports a bone, not a triangle, and has no cheap normal - a crown on
         // an NPC's shoulder keeps the world-up default.
         if (!RQ.O)
         {
-            const CDB::TRI* T = g_pGameLevel->ObjectSpace.GetStaticTris() + RQ.element;
-            const Fvector* V = g_pGameLevel->ObjectSpace.GetStaticVerts();
+            const CDB::TRI* T = g_pWorld->ObjectSpace.GetStaticTris() + RQ.element;
+            const Fvector* V = g_pWorld->ObjectSpace.GetStaticVerts();
             normal.mknormal(V[T->verts[0]], V[T->verts[1]], V[T->verts[2]]);
             // Winding is the level compiler's business, not ours: the face the ray met is the one
             // turned toward it.
@@ -407,7 +407,7 @@ bool CEffect_Rain::SurfaceIsWater(const Fvector& pos, s32 mtl) const
 void CEffect_Rain::CoverTick(float dt)
 {
 #ifndef _EDITOR
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return;
 
     const auto& env = g_pGamePersistent->Environment();
@@ -472,7 +472,7 @@ void CEffect_Rain::CoverTick(float dt)
 void CEffect_Rain::HemiTick(float dt)
 {
 #ifndef _EDITOR
-    IGameObject* E = g_pGameLevel->CurrentViewEntity();
+    IGameObject* E = g_pWorld->CurrentViewEntity();
     if (!E || !E->renderable_ROS())
         return;
 
@@ -494,7 +494,7 @@ void CEffect_Rain::OnFrame()
     ZoneScoped;
 
 #ifndef _EDITOR
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return;
 #endif
 
@@ -578,7 +578,7 @@ void CEffect_Rain::QaReport() const
 void CEffect_Rain::Render()
 {
 #ifndef _EDITOR
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return;
 #endif
 

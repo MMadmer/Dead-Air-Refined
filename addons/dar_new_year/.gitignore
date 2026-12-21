@@ -1,0 +1,21 @@
+# Grizzly Editor: its own files, never part of the mod. Written once because
+# this project is a git repository - edit it freely, the editor will not again.
+
+# the Start page's picture of the project
+/preview.png
+# packaged releases - rebuilt from the sources, published on GitHub
+/releases/
+# scratch
+/backup/
+/temp/
+/logs/
+/import/
+/savedgames/
+/screenshots/
+
+# author key files: never published, never shipped (Mod > Submit to Mod Browser)
+*.xkey
+
+# Windows
+Thumbs.db
+desktop.ini

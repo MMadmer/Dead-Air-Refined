@@ -343,10 +343,10 @@ void collect(xr_vector<BushSite>& out)
 // The community of the level's real place ([shrub_levels]; -1 none).
 s32 level_community()
 {
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return -1;
     for (const auto& [name, comm] : g_data.level_comm)
-        if (!xr_stricmp(name.c_str(), g_pGameLevel->name().c_str()))
+        if (!xr_stricmp(name.c_str(), g_pWorld->name().c_str()))
             return comm;
     return -1;
 }

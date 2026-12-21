@@ -139,7 +139,7 @@ void report_sync(const TexloadGroup& g, pcstr when)
 }
 
 // The level is in play: loaded, and its precache frames are over.
-bool level_in_play() { return g_pGameLevel && g_pGameLevel->bReady && !Device.dwPrecacheFrame; }
+bool level_in_play() { return g_pWorld && g_pWorld->bReady && !Device.dwPrecacheFrame; }
 
 // CPU the codec threads spent on the running batch.
 void texload_add_codec(double ms)

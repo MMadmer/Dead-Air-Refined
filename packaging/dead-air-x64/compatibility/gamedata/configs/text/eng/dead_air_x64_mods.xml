@@ -120,6 +120,12 @@
     <string id="st_mods_badge_restart">
         <text>RESTART</text>
     </string>
+    <string id="st_mods_badge_official">
+        <text>OFFICIAL</text>
+    </string>
+    <string id="st_mods_official">
+        <text>Official</text>
+    </string>
     <string id="st_mods_badge_installed">
         <text>INSTALLED</text>
     </string>

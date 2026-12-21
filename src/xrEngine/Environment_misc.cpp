@@ -927,7 +927,7 @@ void CEnvironment::load_level_specific_ambients()
 {
     ZoneScoped;
 
-    const shared_str level_name = g_pGameLevel->name();
+    const shared_str level_name = g_pWorld->name();
 
     string_path path;
     strconcat(sizeof(path), path, "environment" DELIMITER "ambients" DELIMITER, level_name.c_str(), ".ltx");
@@ -1029,7 +1029,7 @@ void CEnvironment::load_water_profiles()
     pcstr names = nullptr;
     if (ini.section_exist("water_levels"))
     {
-        const shared_str level_name = g_pGameLevel->name();
+        const shared_str level_name = g_pWorld->name();
         if (level_name.size() && ini.line_exist("water_levels", level_name.c_str()))
             names = ini.r_string("water_levels", level_name.c_str());
         else if (ini.line_exist("water_levels", "default"))

@@ -1486,7 +1486,7 @@ bool da_snow_depth_active() { return g.depth_on; }
 
 void da_snow_frame_publish()
 {
-    if (!g_pGameLevel || g.publish_frame == Device.dwFrame)
+    if (!g_pWorld || g.publish_frame == Device.dwFrame)
         return;
     g.publish_frame = Device.dwFrame;
     placeholders();

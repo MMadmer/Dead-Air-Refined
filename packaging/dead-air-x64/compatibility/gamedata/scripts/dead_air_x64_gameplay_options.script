@@ -34,6 +34,8 @@ local function on_init(menu)
 	-- The community icons of the main menu and the pause menu (dar_community_links). Caption:
 	-- ui_mm_community_links.
 	menu.gameplay_options["community_links"] = {typ="check"}
+	-- Holiday and seasonal screens of the modules on their dates (xms_seasonal_screens). Caption: ui_mm_seasonal_screens.
+	menu.gameplay_options["seasonal_screens"] = {typ="check"}
 	-- Where a hit came from, round the crosshair (dar_damage_indicator). Caption: ui_mm_damage_indicator.
 	menu.gameplay_options["damage_indicator"] = {typ="check"}
 	-- The debug menu (dar_debug_menu): its key (Options -> Controls) opens it in the game. Caption: ui_mm_debug_menu.
@@ -85,6 +87,11 @@ local function on_set_values(menu, opt_manager)
 	local community_links = menu.gameplay_options["community_links"]
 	if (community_links and community_links.ctrl) then
 		community_links.ctrl:SetCheck(console:get_bool("dar_community_links"))
+	end
+
+	local seasonal_screens = menu.gameplay_options["seasonal_screens"]
+	if (seasonal_screens and seasonal_screens.ctrl) then
+		seasonal_screens.ctrl:SetCheck(console:get_bool("xms_seasonal_screens"))
 	end
 
 	local damage_indicator = menu.gameplay_options["damage_indicator"]
@@ -143,6 +150,11 @@ local function on_accept(menu, opt_manager, console)
 	local community_links = menu.gameplay_options["community_links"]
 	if (community_links and community_links.ctrl) then
 		console:execute("dar_community_links " .. (community_links.ctrl:GetCheck() and "1" or "0"))
+	end
+
+	local seasonal_screens = menu.gameplay_options["seasonal_screens"]
+	if (seasonal_screens and seasonal_screens.ctrl) then
+		console:execute("xms_seasonal_screens " .. (seasonal_screens.ctrl:GetCheck() and "1" or "0"))
 	end
 
 	local damage_indicator = menu.gameplay_options["damage_indicator"]

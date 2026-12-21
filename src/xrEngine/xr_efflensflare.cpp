@@ -342,12 +342,12 @@ IC bool material_callback(collide::rq_result& result, LPVOID params)
     }
     else
     {
-        CDB::TRI* T = g_pGameLevel->ObjectSpace.GetStaticTris() + result.element;
+        CDB::TRI* T = g_pWorld->ObjectSpace.GetStaticTris() + result.element;
         const SGameMtl* static_mtl = GMLib.GetMaterialByIdx(T->material);
         vis = static_mtl ? static_mtl->fVisTransparencyFactor : 0.f;
         if (fis_zero(vis))
         {
-            Fvector* V = g_pGameLevel->ObjectSpace.GetStaticVerts();
+            Fvector* V = g_pWorld->ObjectSpace.GetStaticVerts();
             fp->pray_cache->set(fp->P, fp->D, fp->f, true);
             fp->pray_cache->verts[0].set(V[T->verts[0]]);
             fp->pray_cache->verts[1].set(V[T->verts[1]]);
@@ -401,7 +401,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
     if (dwFrame == Device.dwFrame)
         return;
 #ifndef _EDITOR
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return;
 #endif
     ZoneScoped;
@@ -547,7 +547,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
         TP.vis = 1.0f;
         RD.dir = TP.D;
 
-        m_ray_cache[i].follow(*g_pGameLevel->ObjectSpace.GetStaticModel());
+        m_ray_cache[i].follow(*g_pWorld->ObjectSpace.GetStaticModel());
         if (m_ray_cache[i].result && m_ray_cache[i].similar(TP.P, TP.D, TP.f))
         {
             // similar with previous query == 0
@@ -566,7 +566,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
                 // cache outdated. real query.
                 r_dest.r_clear();
                 // Dead Air lets the current view entity participate in flare occlusion.
-                if (g_pGameLevel->ObjectSpace.RayQuery(r_dest, RD, material_callback, &TP, nullptr, nullptr))
+                if (g_pWorld->ObjectSpace.RayQuery(r_dest, RD, material_callback, &TP, nullptr, nullptr))
                     m_ray_cache[i].result = false;
             }
         }
@@ -580,7 +580,7 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
     blend_lerp(fBlend, fVisResult, BLEND_DEC_SPEED, Device.fTimeDelta);
 
 /*
-IGameObject* o_main = g_pGameLevel->CurrentViewEntity();
+IGameObject* o_main = g_pWorld->CurrentViewEntity();
 STranspParam TP (&m_ray_cache,Device.vCameraPosition,vSunDir,1000.f,EPS_L);
 collide::ray_defs RD (TP.P,TP.D,TP.f,CDB::OPT_CULL,collide::rqtBoth);
 if (m_ray_cache.result&&m_ray_cache.similar(TP.P,TP.D,TP.f)){
@@ -593,7 +593,7 @@ TP.vis = 0.f;
 }else{
 // cache outdated. real query.
 r_dest.r_clear ();
-if (g_pGameLevel->ObjectSpace.RayQuery (r_dest,RD,material_callback,&TP,NULL,o_main))
+if (g_pWorld->ObjectSpace.RayQuery (r_dest,RD,material_callback,&TP,NULL,o_main))
 m_ray_cache.result = false ;
 }
 }
@@ -601,7 +601,7 @@ m_ray_cache.result = false ;
 blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
 */
 /*
- IGameObject* o_main = g_pGameLevel->CurrentViewEntity();
+ IGameObject* o_main = g_pWorld->CurrentViewEntity();
  STranspParam TP (this,Device.vCameraPosition,vSunDir,1000.f,EPS_L);
  collide::ray_defs RD (TP.P,TP.D,TP.f,CDB::OPT_CULL,collide::rqtBoth);
  if (m_ray_cache.result&&m_ray_cache.similar(TP.P,TP.D,TP.f)){
@@ -614,7 +614,7 @@ blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
  }else{
  // cache outdated. real query.
  r_dest.r_clear ();
- if (g_pGameLevel->ObjectSpace.RayQuery (r_dest,RD,material_callback,&TP,NULL,o_main))
+ if (g_pWorld->ObjectSpace.RayQuery (r_dest,RD,material_callback,&TP,NULL,o_main))
  m_ray_cache.result = false ;
  }
  }

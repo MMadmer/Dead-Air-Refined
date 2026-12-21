@@ -156,6 +156,7 @@ public:
     void Activate(bool bActive) override;
     bool IsActive() const override;
     bool CanSkipSceneRendering() override;
+    bool ShowsWorld() const override;
 
     bool IgnorePause() override { return true; }
 

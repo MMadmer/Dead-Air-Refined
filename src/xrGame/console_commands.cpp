@@ -7,6 +7,8 @@
 #include "xrEngine/da_snow_field.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xms_world.h"
+#include "xms_level_dress.h"
+#include "xms_menu_world.h"
 #include "xms_screens.h"
 #include "xms_game.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -1391,6 +1393,22 @@ public:
         sscanf(args, "%63s %255s", surface, what);
         if (!what[0] || !XmsScreens::Force(surface, what))
             Msg("! xms_screens_force <loading|menu|pause> <game|<module id>.<screen id>|off>");
+    }
+};
+
+// What the modules' overlay.things dress the level with: effects, lights, models.
+class CCC_XmsLevelDress : public IConsole_Command
+{
+public:
+    CCC_XmsLevelDress(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
+    void Execute(LPCSTR) override
+    {
+        if (g_pGameLevel && Level().m_ModuleDress)
+            Level().m_ModuleDress->Describe();
+        else if (XmsMenuWorld::Shown())
+            XmsMenuWorld::Describe();
+        else
+            Msg("* level dress: no level");
     }
 };
 
@@ -4209,6 +4227,8 @@ void CCC_RegisterCommands()
     CMD1(CCC_XmsWorld, "xms_world");
     CMD1(CCC_XmsScreens, "xms_screens");
     CMD1(CCC_XmsScreensForce, "xms_screens_force");
+    CMD1(CCC_XmsLevelDress, "xms_level_dress");
+    CMD4(CCC_Integer, "xms_seasonal_screens", &XmsScreens::psSeasonalScreens, 0, 1);
     CMD1(CCC_XmsWhy, "xms_why");
     CMD1(CCC_XmsNq, "nq");
 

@@ -14,6 +14,7 @@ enum class Document : u8
 {
     Menu, // menu.dar: the community panel, HTML
     Services, // services.dar: "key = value" lines
+    Official, // official.dar: every release of the official modules, signed (MOD_UPDATES.md 4.1)
     Count
 };
 

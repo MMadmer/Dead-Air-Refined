@@ -45,6 +45,8 @@ struct ModuleStatus
     // installed by hand, and its files are not a release the Mod Browser stands behind
     // (MOD_CATALOG 14.1): a local, modified copy
     bool handModified{};
+    // one of the game's official modules, byte for byte a release the signed list names (MOD_UPDATES 4.1)
+    bool official{};
     // Available: what the update is expected to download. Preparing: bytes of installed files
     // hashed. Downloading: packed bytes fetched.
     u64 downloadedBytes{};

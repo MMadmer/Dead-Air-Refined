@@ -907,7 +907,7 @@ void da_precip_tick(CEnvironment& env)
 
     // Game clock: absolute environment time (saved with the game), so every draw below is a function of
     // where the game is, not of when this session started.
-    const double game_s = g_pGameLevel ? double(g_pGameLevel->GetEnvironmentGameTime()) * 0.001 : double(Device.fTimeGlobal);
+    const double game_s = g_pWorld ? double(g_pWorld->GetEnvironmentGameTime()) * 0.001 : double(Device.fTimeGlobal);
     const double game_days = game_s / 86400.0;
     double dt_game_s = s_rt.last_game_s < 0.0 ? 0.0 : game_s - s_rt.last_game_s;
     s_rt.last_game_s = game_s;

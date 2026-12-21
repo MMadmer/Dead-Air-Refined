@@ -1173,6 +1173,10 @@ target_sources(xrGame PRIVATE
     xms_net.h
     xms_pda.cpp
     xms_pda.h
+    xms_level_dress.cpp
+    xms_level_dress.h
+    xms_menu_world.cpp
+    xms_menu_world.h
     xms_screens.cpp
     xms_screens.h
     xms_world.cpp

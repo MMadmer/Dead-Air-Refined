@@ -415,6 +415,46 @@ same layout with every horizontal measure times 0.75, shifted clear of the menu
 column. Strings: `configs\text\<language>\dead_air_x64_mods.xml`, Russian and
 English.
 
+### 4.1 Official modules
+
+The game's own additions are XMS modules too, shipped and updated with the game. One of them is
+marked official - the badge "Official" on its row (when no other badge stands there) and the word
+before its version on the card - only when its files are, byte for byte, a release the official list
+names:
+
+- the list is the remote document `official` (`official.dar` on the branch `remote`, the one that
+  carries the menu's community panel; `src/xrGame/ui/RemoteConfig.cpp`), the copy the last start kept
+  serving until a newer one comes. Its text is a signed text file (MOD_CATALOG 3.1) whose body is
+  the content digests of every release of every official module, one a line, and nothing else - no
+  module ids, no versions: a module is official when its digest is among them. The signing key's public half
+  is compiled into the game (`kOfficialKey`, `ModUpdateService.cpp`); a list signed by any other key,
+  or not signed, is not believed and marks nothing;
+- the content digest is the one a module installed by hand is held against (MOD_CATALOG 14.1): SHA-256 over the sorted lines
+  `<path>\t<size>\t<sha256>\n` of every file of the module folder, the path relative, `/`-separated,
+  in ASCII lower case; dot-names, hidden and system entries are no content. One changed, added or
+  removed file and the module is no longer official; a file that cannot be read makes it not
+  official;
+- the check runs with every update check (Mods window) over every installed module while the list
+  holds any digest, hashing only what changed since the last one (the cache of MOD_CATALOG 14.1,
+  `modules\.catalog\local.txt`); the log names each official module.
+
+The official modules live in the repository's `addons\` folder, one Grizzly Editor project each
+(`addons\<id>\mod.ltx` and the project's files), apart from the game's own sources. The release
+build (`tools\package\build_dead_air_x64_installer.ps1`) builds every one of them with the editor's
+command line (`tools\package\build_official_modules.ps1`: `mod.build target=folder`) into
+`modules\<id>`, ships them in Setup and in the update archive as files of the game - managed files,
+so a file a later version of a module drops is deleted by Setup and by the updater alike - and adds
+each build's digest to the list. A player who does not want one turns it off in the Mods window
+(`xms_disable`): the switch is the player's and outlives every update, while a module deleted by
+hand is installed again by the next one.
+
+Every release of an official module adds its digest: `tools\remote\remote_config.py official-add
+<built module folder>` appends it to `remote\official.txt` (a column of digests), and `publish` signs the list with
+`remote\official.xkey` and publishes it with the other documents. The list is published before the
+release that carries a new digest, or its modules stand unmarked until it is. The key is kept out of git beside
+the documents' encryption key; a new key (`official-keygen --force`) is a new game release, because
+released games believe only the key they carry.
+
 ## 5. QA
 
 `tools\qa\mods\Run-ModsQa.ps1` builds an isolated root under `<game>\_qa\mods`,

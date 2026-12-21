@@ -14,6 +14,7 @@
 
 namespace XMS
 {
+struct Module;
 struct LevelSound
 {
     xr_string name;
@@ -114,6 +115,33 @@ struct LevelSoundEnv
     xr_string outer;
 };
 
+// A model that stands in the level and plays one of its motions, looped: a decoration, never an
+// object of the game - nothing saves it, nothing collides with it. On another model it hangs on
+// that model's bone, `position` and `rotation` then being the place on the bone.
+struct LevelModel
+{
+    xr_string name;
+    xr_string visual; // under meshes, no extension
+    xr_string motion; // empty: the model's bind pose
+    Fvector position{};
+    // heading, pitch, bank, radians
+    Fvector rotation{};
+    float scale{1.f};
+    xr_string parent; // another model's name; empty: the level
+    xr_string bone;   // the parent's bone
+    float speed{1.f}; // of the motion
+};
+
+// A point of view the level offers: where a menu standing on the level looks from.
+struct LevelCamera
+{
+    xr_string name;
+    Fvector position{};
+    Fvector direction{0.f, 0.f, 1.f};
+    float fov{55.f}; // degrees, vertical
+    float bank{0.f}; // radians, about the direction
+};
+
 struct LevelThings
 {
     xr_vector<LevelSound> sounds;
@@ -123,11 +151,13 @@ struct LevelThings
     xr_vector<LevelGlow> glows;
     xr_vector<LevelFog> fogs;
     xr_vector<LevelSoundEnv> sound_envs;
+    xr_vector<LevelModel> models;
+    xr_vector<LevelCamera> cameras;
 
     bool empty() const
     {
         return sounds.empty() && particles.empty() && lights.empty() && envs.empty() && glows.empty() &&
-            fogs.empty() && sound_envs.empty();
+            fogs.empty() && sound_envs.empty() && models.empty() && cameras.empty();
     }
 };
 
@@ -136,4 +166,7 @@ struct LevelThings
 XRCORE_API void ReadLevelThings(pcstr level, LevelThings& out);
 // The same for the level that is loading: its folder is what `$level$` names.
 XRCORE_API void ReadLevelThings(LevelThings& out);
+// A level drawn for one module's screen and no game: only that module's file is read, whatever
+// the modes. Null: every module that applies, as in a game.
+XRCORE_API void SetLevelThingsOwner(const Module* owner);
 } // namespace XMS

@@ -8,6 +8,7 @@
 #include "ModCatalog.h"
 #include "ModHttp.h"
 #include "ModRelease.h"
+#include "RemoteConfig.h"
 
 #include "xrContentSync/ContentHash.h"
 #include "xrCore/ProductVersion.h"
@@ -41,6 +42,7 @@ void ModUpdateService::SetAnyGameVersion(bool on)
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
@@ -122,6 +124,8 @@ struct ModService
     xr_vector<xr_string> requestedIds;
     bool requestedAll{};
     bool checkRequested{};
+    // the official list's revision the official marks were last worked out for (MOD_UPDATES 4.1)
+    std::optional<u32> officialRevision;
     bool workerRunning{};
     u32 stagedThisRun{};
 
@@ -1691,6 +1695,94 @@ void mod_queue_requests()
     service.requestedIds.clear();
 }
 
+// ---- official modules (docs/dead-air/MOD_UPDATES.md 4.1) ---------------------------------------
+//
+// The list of every release of the official modules comes with the game's remote documents, signed
+// by a key whose private half never leaves its publisher: neither a module nor the copy kept in the
+// game's folder can make itself official.
+
+constexpr pcstr kOfficialKey = "p256:8ncG852hqowKB3rMkgBzaJ9piw1S7nskH5gl00LTfl0Mc5G4Ww0tspFKlkiShSlSDPNn5FvqofvwbAc8kFYreQ";
+
+// The signed list's content digests, one a line; false when there is no list this game can believe.
+bool mod_official_list(xr_vector<xr_string>& out)
+{
+    const xr_string text = RemoteConfig::Text(RemoteConfig::Document::Official);
+    if (text.empty())
+        return false;
+    XMS::Catalog::PublicKey key;
+    XMS::Catalog::Signed parts;
+    xr_string error;
+    if (!XMS::Catalog::ParsePublicKey(kOfficialKey, key) || !XMS::Catalog::VerifySigned(text, key, error) ||
+        !XMS::Catalog::SplitSigned(text, parts, error))
+    {
+        Msg("! [mods] the list of official modules is not believed: %s", error.c_str());
+        return false;
+    }
+    for (std::string_view rest = parts.body; !rest.empty();)
+    {
+        const size_t end = rest.find('\n');
+        std::string_view line = rest.substr(0, end);
+        rest = end == std::string_view::npos ? std::string_view{} : rest.substr(end + 1);
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
+            line.remove_suffix(1);
+        if (line.empty() || line.front() == ';' || line.front() == '[')
+            continue;
+        while (!line.empty() && (line.front() == ' ' || line.front() == '\t'))
+            line.remove_prefix(1);
+        if (line.size() == 64 && std::ranges::all_of(line, [](char c) { return std::isxdigit(u8(c)) != 0; }))
+        {
+            xr_string digest(line);
+            for (char& c : digest)
+                c = static_cast<char>(std::tolower(u8(c)));
+            out.push_back(std::move(digest));
+        }
+    }
+    std::ranges::sort(out);
+    return true;
+}
+
+// Which installed modules are official: a module's files, hashed (the cache keeps what did not
+// change), are a release whose digest the list holds, or the module is not official. Every module
+// is hashed while the list holds anything: a list of bare digests names no module.
+void mod_check_official()
+{
+    {
+        std::lock_guard lock(mod_service().mutex);
+        mod_service().officialRevision = RemoteConfig::Revision(RemoteConfig::Document::Official);
+    }
+    xr_vector<xr_string> list;
+    const bool believed = mod_official_list(list) && !list.empty();
+    const xr_vector<XMS::Module>& modules = XMS::Modules();
+    bool hashed = false;
+    for (size_t index = 0; index != modules.size() && !mod_stopped(); ++index)
+    {
+        const XMS::Module& module = modules[index];
+        bool official = false;
+        if (believed)
+        {
+            State state;
+            {
+                std::lock_guard lock(mod_service().mutex);
+                state = mod_service().modules[index].state;
+            }
+            ModLocalSnapshot local;
+            const bool whole = mod_local_snapshot(index, module, local);
+            mod_set_state(index, state);
+            if (!whole)
+                return;
+            hashed = true;
+            const bool readable = local.files.size() < ModLocalMaximumFiles &&
+                std::ranges::none_of(local.files, [](const ModLocalFile& f) { return f.sha256.empty(); });
+            official = readable && std::ranges::binary_search(list, mod_local_digest(local));
+            if (official)
+                Msg("* [mods] %s: official", module.id.c_str());
+        }
+        mod_set_status(index, [official](ModuleStatus& status) { status.official = official; });
+    }
+    if (hashed)
+        mod_save_local(mod_service());
+}
+
 void mod_worker()
 {
     ModService& service = mod_service();
@@ -1735,6 +1827,7 @@ void mod_worker()
         if (check)
         {
             mod_run_check(session);
+            mod_check_official();
             mod_queue_requests();
         }
         else if (!install.empty())
@@ -1843,7 +1936,9 @@ void ModUpdateService::StartCheck()
     {
         return status.state == State::Unchecked || status.state == State::CheckFailed;
     });
-    if (!pending)
+    // official modules have no update source: the marks are worked out once per list a start sees
+    const bool official = service.officialRevision != RemoteConfig::Revision(RemoteConfig::Document::Official);
+    if (!pending && !official)
         return;
     service.checkRequested = true;
     mod_wake_worker(service);

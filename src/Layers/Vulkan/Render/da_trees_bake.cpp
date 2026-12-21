@@ -1932,7 +1932,7 @@ bool lods_due(const LodsAtlas& A, u8 stand)
 // This frame's work on the stock path's atlases.
 bool lods_frame(Work& work)
 {
-    if (!g_sh.lods || !g_pGameLevel)
+    if (!g_sh.lods || !g_pWorld)
         return false;
     if (!g_lb.init)
         lods_init();
@@ -2113,7 +2113,7 @@ void da_trees_bake_level_load()
     g_tb.look = 0;
     g_tb.look_set = false;
     g_tb.reason = "the level's first frame";
-    if (shaders() && g_pGameLevel)
+    if (shaders() && g_pWorld)
         lods_init();
 }
 
@@ -2129,7 +2129,7 @@ void da_trees_bake_destroy() { da_trees_bake_level_unload(); }
 
 void da_trees_bake_frame(CBackend& cmd)
 {
-    if (!g_pGameLevel || !g_sh.common)
+    if (!g_pWorld || !g_sh.common)
         return;
     if (g_rebake.exchange(false))
     {

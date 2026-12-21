@@ -59,6 +59,7 @@ class ENGINE_API IGame_Level : public IInputReceiver,
                                public IEventReceiver
 {
     bool m_world_rendered;
+    bool m_game;
 
 protected:
     // Network interface
@@ -98,7 +99,9 @@ public: // deferred sound events
 
 public:
     // Main, global functions
-    IGame_Level();
+    // `game`: the level of a game, g_pGameLevel. A level that is no game's - the one a main menu stands on - is the
+    // world the renderer draws and nothing else: no sound scene, no objects, no input of its own.
+    IGame_Level(bool game = true);
     virtual ~IGame_Level();
 
     virtual shared_str name() const = 0;
@@ -111,6 +114,8 @@ public:
     virtual void net_Update() = 0;
 
     virtual bool Load(u32 dwNum);
+    // What a world is without a game: the level's collision, its terrain, its picture and its weather's modifiers.
+    void LoadWorld(u32 dwNum);
     virtual bool Load_GameSpecific_Before() { return true; }; // before object loading
     virtual bool Load_GameSpecific_After() { return true; }; // after object loading
     virtual void Load_GameSpecific_CFORM(CDB::TRI* T, u32 count) = 0;
@@ -159,5 +164,9 @@ public:
 
 //-----------------------------------------------------------------------------------------------------------
 extern ENGINE_API IGame_Level* g_pGameLevel;
+// The level whose world the renderer holds: the game's level, or the level a main menu screen stands on, never
+// both. What draws or asks the world - its collision, its terrain, its name, its clock for the weather - reads
+// this one; what is about the game - its objects, the player, the HUD - reads g_pGameLevel.
+extern ENGINE_API IGame_Level* g_pWorld;
 
 #endif

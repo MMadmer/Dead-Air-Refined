@@ -53,6 +53,9 @@ $artifactRoot = if ($ArtifactDirectory) { [IO.Path]::GetFullPath($ArtifactDirect
 $packageName = "Dead-Air-Refined-$PortVersion"
 $outputRoot = Join-Path $artifactRoot "$packageName-installer-files"
 $rawOutputRoot = Join-Path $artifactRoot "$packageName-update-files"
+$officialModulesRoot = Join-Path $artifactRoot "$packageName-official-modules"
+# Inno Setup extracts a dontcopy file under its source name, which the script asks for.
+$officialFilesList = Join-Path $officialModulesRoot "official-files.txt"
 # The complete payload: the manual install and the fallback every installation can always take.
 # The name is the one every client since 1.0 looks for - renaming it would hide every later
 # release from the installations already in the field. The patch beside it is the
@@ -242,6 +245,24 @@ function Build-NativeHelpers {
     Copy-Item -LiteralPath $updaterOutput -Destination $contentFetcherOutput -Force
 }
 
+# The official modules (docs/dead-air/MOD_UPDATES.md 4.1): built from addons\ by the Grizzly Editor,
+# each build's content digest added to remote\official.txt - the list `remote_config.py publish`
+# signs and publishes with the release. Their files are managed files of the installation, so a
+# file a later version of a module drops is deleted by Setup and by the updater alike.
+function Build-OfficialModules {
+    New-Item -ItemType Directory -Path $artifactRoot -Force | Out-Null
+    Assert-PathInside -Parent $artifactRoot -Child $officialModulesRoot
+    if (Test-Path -LiteralPath $officialModulesRoot) {
+        Remove-Item -LiteralPath $officialModulesRoot -Recurse -Force
+    }
+    & (Join-Path $PSScriptRoot "build_official_modules.ps1") -Out $officialModulesRoot -List
+    $modules = Join-Path $officialModulesRoot "modules"
+    $files = @(Get-ChildItem -LiteralPath $modules -Recurse -File |
+        ForEach-Object { "modules\" + $_.FullName.Substring($modules.Length + 1) } |
+        Sort-Object)
+    [IO.File]::WriteAllLines($officialFilesList, [string[]]$files)
+}
+
 function Build-MaintenanceInstaller {
     if (Test-Path -LiteralPath $maintenanceOutputRoot) {
         Remove-Item -LiteralPath $maintenanceOutputRoot -Recurse -Force
@@ -254,6 +275,7 @@ function Build-MaintenanceInstaller {
         "/DLauncherPath=$launcherOutput",
         "/DCompatibilityArchive=$compatibilityArchive",
         "/DUpdaterPath=$updaterOutput",
+        "/DOfficialFilesList=$officialFilesList",
         "/DMaintenanceOnly=1",
         $installerSource
     )
@@ -293,6 +315,9 @@ function New-UpdateArchive {
     # installation that cannot say what content it should have, comes up in recovery, and cannot
     # even repair itself - the repair needs a manifest to repair against.
     Copy-Item -LiteralPath $contentManifestStaged -Destination (Join-Path $rawOutputRoot ".dead-air-x64\content-manifest.txt")
+    # The official modules travel as files of the game: the update's manifest names every one of
+    # them, so a file a new version of a module dropped goes with the update.
+    Copy-Item -LiteralPath (Join-Path $officialModulesRoot "modules") -Destination (Join-Path $rawOutputRoot "modules") -Recurse
 
     $manifest = [Collections.Generic.List[string]]::new()
     $manifest.Add("schema=dead-air-refined.update/1")
@@ -483,6 +508,7 @@ if ($manifestDifference) {
 Initialize-InnoSetupCompiler
 Build-NativeHelpers
 Build-CompatibilityArchive
+Build-OfficialModules
 Build-MaintenanceInstaller
 
 # The content manifest is the trust root: it ships inside every payload and everything afterwards
@@ -537,6 +563,8 @@ $compilerArguments = @(
     "/DContentManifestPath=$contentManifestStaged",
     "/DContentFetcherPath=$contentFetcherOutput",
     "/DContentMutexName=$contentMutexName",
+    "/DOfficialModulesRoot=$(Join-Path $officialModulesRoot "modules")",
+    "/DOfficialFilesList=$officialFilesList",
     $installerSource
 )
 & $innoCompiler @compilerArguments

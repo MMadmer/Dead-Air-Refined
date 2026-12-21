@@ -103,8 +103,8 @@ void base_texture(pcstr shader, string_path& out)
 // none). The renderer loads before the game builds its water field, so the mesh is asked directly.
 float water_over(float x, float z, float y_top, float y_bed)
 {
-    CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
-    const CDB::TRI* tris = g_pGameLevel->ObjectSpace.GetStaticTris();
+    CDB::MODEL* model = g_pWorld->ObjectSpace.GetStaticModel();
+    const CDB::TRI* tris = g_pWorld->ObjectSpace.GetStaticTris();
     if (!model || !tris || y_top <= y_bed)
         return 0.f;
     CDB::COLLIDER xrc;
@@ -152,7 +152,7 @@ void set_detached(bool detach, bool reload)
 void da_reeds_level_load()
 {
     da_reeds_level_unload();
-    if (!g_pGameLevel || !g_pGamePersistent)
+    if (!g_pWorld || !g_pGamePersistent)
         return;
     // a level without grass names no communities: its reed models stand
     u32 named = 0;

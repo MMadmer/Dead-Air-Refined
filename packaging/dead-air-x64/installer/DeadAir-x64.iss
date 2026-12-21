@@ -127,8 +127,12 @@ Source: "{#ContentManifestPath}"; Flags: dontcopy
 ; The trust root. It arrives inside the hash-verified Setup payload and is what the commit and
 ; every later launch measure the installation against.
 Source: "{#ContentManifestPath}"; DestDir: "{app}\.dead-air-x64"; DestName: "content-manifest.txt"; Flags: ignoreversion
+; The official modules (docs/dead-air/MOD_UPDATES.md 4.1), built from addons\ by build_official_modules.ps1.
+Source: "{#OfficialModulesRoot}\*"; DestDir: "{app}\modules"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 Source: "{#InstallerRoot}\runtime-files.txt"; Flags: dontcopy
+; The files of the official modules: managed files like the runtime's (build_official_modules.ps1).
+Source: "{#OfficialFilesList}"; Flags: dontcopy
 Source: "{#InstallerRoot}\runtime-files.txt"; DestDir: "{app}\.dead-air-x64"; Flags: ignoreversion
 
 [Dirs]
@@ -192,6 +196,7 @@ const
 
 var
   RuntimeFiles: TArrayOfString;
+  OfficialFiles: TArrayOfString;
   ManagedFiles: TArrayOfString;
   RestoreOriginalX86OnUninstall: Boolean;
 #ifndef MaintenanceOnly
@@ -749,6 +754,8 @@ begin
   SetArrayLength(ManagedFiles, 0);
   for Index := 0 to GetArrayLength(RuntimeFiles) - 1 do
     AppendUniqueString(ManagedFiles, Trim(RuntimeFiles[Index]));
+  for Index := 0 to GetArrayLength(OfficialFiles) - 1 do
+    AppendUniqueString(ManagedFiles, Trim(OfficialFiles[Index]));
   AppendUniqueString(ManagedFiles, 'database\xtra_dead_air_x64.xdb0');
   AppendUniqueString(ManagedFiles, 'Uninstall Dead Air Refined.exe');
   AppendUniqueString(ManagedFiles, 'DeadAirUpdater.exe');
@@ -889,7 +896,9 @@ begin
   end;
 
   ExtractTemporaryFile('runtime-files.txt');
-  if not LoadRuntimeFiles(ExpandConstant('{tmp}\runtime-files.txt')) then
+  ExtractTemporaryFile('official-files.txt');
+  if not LoadRuntimeFiles(ExpandConstant('{tmp}\runtime-files.txt')) or
+     not LoadStringsFromFile(ExpandConstant('{tmp}\official-files.txt'), OfficialFiles) then
   begin
     Result := 'Не удалось прочитать список устанавливаемых файлов.';
     exit;

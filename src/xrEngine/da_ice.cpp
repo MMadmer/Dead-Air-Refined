@@ -22,7 +22,7 @@ u32 s_hole_seed = 0x1CE5EEDu;
 
 double game_day()
 {
-    return g_pGameLevel ? double(g_pGameLevel->GetEnvironmentGameTime()) * 0.001 / 86400.0 : 0.0;
+    return g_pWorld ? double(g_pWorld->GetEnvironmentGameTime()) * 0.001 / 86400.0 : 0.0;
 }
 } // namespace
 
@@ -169,7 +169,7 @@ void da_ice_frame()
 {
     if (s_holes.empty())
         return;
-    if (!g_pGameLevel)
+    if (!g_pWorld)
     {
         s_holes.clear();
         return;

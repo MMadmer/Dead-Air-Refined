@@ -371,7 +371,7 @@ float calendar_day(tm* out = nullptr)
 float game_calendar_day()
 {
     static float last = -1.f;
-    if (const u64 ms = g_pGameLevel ? g_pGameLevel->GetEnvironmentGameTime() : 0)
+    if (const u64 ms = g_pWorld ? g_pWorld->GetEnvironmentGameTime() : 0)
     {
         constexpr u64 day_ms = 86400000, century = 36524, four_years = 1461;
         u64 days = ms / day_ms % (4 * century + 1);
@@ -402,7 +402,7 @@ float choice_day()
 // The day the texture folders follow: a pin's, else the choice's. A year run never moves them.
 float latch_day() { return s_pin >= 0.f ? s_pin : choice_day(); }
 
-bool level_rendered() { return g_pGameLevel && g_pGamePersistent && !g_pGamePersistent->IsMainMenuActive(); }
+bool level_rendered() { return g_pGamePersistent && !g_pGamePersistent->MainMenuActiveOrLevelNotExist(); }
 
 const DaSeasonLatch* intern_latch(float day)
 {
@@ -452,7 +452,7 @@ void snap_to(float day)
 void glide_to_choice(float from)
 {
     const float target = choice_day();
-    if (!g_pGameLevel || season_data().glide <= 0.f)
+    if (!g_pWorld || season_data().glide <= 0.f)
     {
         snap_to(target);
         return;
@@ -791,7 +791,7 @@ void da_season_frame()
         day = s_pin;
     else if (s_glide.active)
     {
-        if (!g_pGameLevel)
+        if (!g_pWorld)
         {
             s_glide.active = false;
             s_snap = true;
@@ -811,7 +811,7 @@ void da_season_frame()
             }
         }
     }
-    else if (!g_pGameLevel)
+    else if (!g_pWorld)
         s_snap = true;
 
     s_day_prev.store(s_snap ? day : last, std::memory_order_relaxed);

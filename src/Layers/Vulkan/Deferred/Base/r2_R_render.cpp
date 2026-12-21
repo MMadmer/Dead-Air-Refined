@@ -221,8 +221,8 @@ void CRender::Render()
     bool bMenu = pMainMenu ? pMainMenu->CanSkipSceneRendering() : false;
 
     // XXX: do we need to handle case when there is level, but HUD isn't loaded yet?
-    // if (!(g_pGameLevel && g_hud) || bMenu)
-    if (!g_pGameLevel || bMenu)
+    // if (!(g_pWorld && g_hud) || bMenu)
+    if (!g_pWorld || bMenu)
     {
         Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
         return;
@@ -256,7 +256,7 @@ void CRender::Render()
         }
     } scene_stage;
 
-    //.	VERIFY					(g_pGameLevel && g_pGameLevel->pHUD);
+    //.	VERIFY					(g_pWorld && g_pWorld->pHUD);
     auto& dsgraph = get_imm_context();
 
     //*******
@@ -323,12 +323,12 @@ void CRender::Render()
     // Insert the first-person body only after scene building has
     // finished. It is not optional: the player always has legs, and Render_First gates itself on
     // the camera mode anyway.
-    if (g_pGameLevel->pHUD)
+    if (g_pWorld->pHUD)
     {
         dsgraph.o.phase = PHASE_NORMAL;
         dsgraph.r_pmask(true, true, true);
         dsgraph.set_Recorder(nullptr);
-        g_pGameLevel->pHUD->Render_First(dsgraph.context_id);
+        g_pWorld->pHUD->Render_First(dsgraph.context_id);
     }
 
     BOOL split_the_scene_to_minimize_wait = FALSE;
@@ -567,7 +567,7 @@ void CRender::Render()
         Target->phase_scene_end();
     }
 
-    if (g_pGameLevel->pHUD && g_pGameLevel->pHUD->RenderActiveItemUIQuery())
+    if (g_pWorld->pHUD && g_pWorld->pHUD->RenderActiveItemUIQuery())
     {
         CGpuTimerScope gpu_wallmarks(CGpuTimers::Wallmarks);
         Target->phase_wallmarks();
@@ -773,12 +773,12 @@ void CRender::BeforeWorldRender()
     // context window (the UI locks the shared dynamic VB that r_sun/r_rain contexts also
     // lock), it does not freeze under the pause menu the way a pass inside Render() would,
     // and no scene target is bound yet.
-    if (!g_pGameLevel || !g_pGameLevel->pHUD || !Target)
+    if (!g_pWorld || !g_pWorld->pHUD || !Target)
         return;
 
     // The HUD side decides whether anything wants the texture this frame (PDA shown, 3D
     // presenter active or debug forced) - the early-out keeps the pass free when idle.
-    if (!g_pGameLevel->pHUD->RenderPdaScreenUIQuery())
+    if (!g_pWorld->pHUD->RenderPdaScreenUIQuery())
         return;
 
     // Lazy target: allocated on the first frame anything actually wants it, so installs
@@ -797,7 +797,7 @@ void CRender::BeforeWorldRender()
     // u_setrt wrote (the same two lines IX-Ray had to add to their pass after the fact).
     rmNormal(RCache);
     RCache.ClearRT(Target->rt_ui, color_rgba(0, 0, 0, 255));
-    g_pGameLevel->pHUD->RenderPdaScreenUI();
+    g_pWorld->pHUD->RenderPdaScreenUI();
     // Hand the backbuffer back so whatever runs before the scene phases sees the same state
     // RenderMenu leaves behind.
     Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());

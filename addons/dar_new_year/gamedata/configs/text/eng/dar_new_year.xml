@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="dar_new_year_name">
+        <text>New Year in the Zone</text>
+    </string>
+    <string id="dar_new_year_description">
+        <text>The official festive look of Dead Air: Refined for the New Year: the main menu, the pause menu and the loading screen. Shown from 20 December to 14 January; turned off in Options: Game, Interface, Seasonal Screens.</text>
+    </string>
+</string_table>

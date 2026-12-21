@@ -147,7 +147,7 @@ EXPORTS
     ??0IEventReceiver@@QEAA@XZ @145
     ??0IGameObject@@QEAA@AEBV0@@Z @146
     ??0IGameObject@@QEAA@XZ @147
-    ??0IGame_Level@@QEAA@XZ @148
+    ??0IGame_Level@@QEAA@_N@Z @148
     ??0IGame_ObjectPool@@QEAA@AEBV0@@Z @149
     ??0IGame_ObjectPool@@QEAA@XZ @150
     ??0IGame_Persistent@@QEAA@XZ @151
@@ -1540,3 +1540,5 @@ EXPORTS
     ?ice_at@CEnvironment@@QEBAMAEBU?$_vector3@M@@@Z @1538
     ?set_water_class@CEnvironment@@QEAAX$$QEAV?$vector@EV?$xalloc@E@@@std@@@Z @1539
     ?da_snow_stamps_room@@YAIXZ @1540
+    ?g_pWorld@@3PEAVIGame_Level@@EA @1541
+    ?LoadWorld@IGame_Level@@QEAAXI@Z @1542

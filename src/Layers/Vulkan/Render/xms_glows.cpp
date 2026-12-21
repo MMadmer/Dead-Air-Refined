@@ -115,7 +115,7 @@ void xms_glows_level_load()
 
 void xms_glows_render()
 {
-    if (g_glows.empty() || !g_pGameLevel || !g_geom)
+    if (g_glows.empty() || !g_pWorld || !g_geom)
         return;
     const Fvector eye = Device.vCameraPosition;
     const Fvector look = Device.vCameraDirection;
@@ -144,7 +144,7 @@ void xms_glows_render()
         way.div(distance);
         ++tested;
         // a glow stands at a lamp's glass: the last few centimetres are the lamp's own
-        g.seen = !g_pGameLevel->ObjectSpace.RayTest(
+        g.seen = !g_pWorld->ObjectSpace.RayTest(
             eye, way, std::max(distance - 0.1f, 0.f), collide::rqtStatic, &g.cache, nullptr);
     }
 

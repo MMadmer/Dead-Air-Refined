@@ -456,6 +456,13 @@ The full binary contract and evolution rules are described in
   delete existing saves.
 - Package building is a local operation. Push, tag, GitHub Release, and asset
   upload happen only after the user's direct permission.
+- The game's official XMS modules live in `addons\<id>\` (one Grizzly Editor
+  project each, apart from the game's sources) and ship with every release as
+  `modules\<id>`; the release build adds each build's digest to
+  `remote\official.txt`, and the signed list (`remote_config.py publish`) goes
+  out before the release whose modules it marks (`docs/dead-air/MOD_UPDATES.md`
+  4.1). `remote\official.xkey` signs it and is kept, like the documents'
+  encryption key, out of git and backed up by the author.
 - The content release is published BEFORE the game release: a game release whose
   content manifest points at assets that do not exist yet is broken for every
   installation made in that window. A content release with no game release after

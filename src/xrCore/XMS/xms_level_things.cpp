@@ -79,7 +79,7 @@ void parse_blocks(const xr_vector<u8>& raw, xr_vector<Block>& out)
             Block b;
             b.kind = colon == xr_string::npos ? head : head.substr(0, colon);
             b.name = colon == xr_string::npos ? xr_string() : head.substr(colon + 1);
-            // a name only tells the blocks apart in the log: it is never as long as a file
+            // a name tells the blocks apart, and a model or a camera is found by it, in any case
             if (b.kind.size() > 16)
                 b.kind.resize(16);
             if (b.name.size() > 64)
@@ -345,6 +345,51 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         out.fogs.push_back(std::move(f));
         return nullptr;
     }
+    if (b.kind == "model")
+    {
+        LevelModel m;
+        pcstr visual = b.value("visual");
+        if (!plain_file(visual))
+            return "no visual";
+        m.name = b.name;
+        m.visual = visual;
+        if (pcstr motion = b.value("motion"); motion && motion[0])
+        {
+            if (!plain_name(motion))
+                return "a motion name that is none";
+            m.motion = motion;
+        }
+        m.position = position;
+        read_vector(b, "rotation", m.rotation);
+        read_number(b, "scale", m.scale);
+        read_number(b, "speed", m.speed);
+        clamp(m.scale, 0.01f, 100.f);
+        clamp(m.speed, 0.f, 10.f);
+        if (pcstr parent = b.value("parent"); parent && parent[0])
+        {
+            pcstr bone = b.value("bone");
+            if (!plain_name(parent) || !plain_name(bone))
+                return "a parent without a bone";
+            m.parent = parent;
+            m.bone = bone;
+        }
+        out.models.push_back(std::move(m));
+        return nullptr;
+    }
+    if (b.kind == "camera")
+    {
+        LevelCamera c;
+        c.name = b.name;
+        c.position = position;
+        if (!read_vector(b, "direction", c.direction) || c.direction.square_magnitude() < 1e-6f)
+            return "no direction";
+        c.direction.normalize();
+        read_number(b, "fov", c.fov);
+        clamp(c.fov, 5.f, 140.f);
+        read_number(b, "bank", c.bank);
+        out.cameras.push_back(std::move(c));
+        return nullptr;
+    }
     if (b.kind == "sound_env")
     {
         LevelSoundEnv e;
@@ -373,6 +418,7 @@ struct Read
 
 std::mutex g_read_guard;
 Read g_read;
+const Module* g_owner = nullptr;
 
 xr_string things_path(const Module& m, pcstr level)
 {
@@ -452,9 +498,10 @@ void ReadLevelThings(pcstr level, LevelThings& out)
     // which files there are, and whether they are the ones read last
     xr_vector<std::pair<const Module*, xr_string>> files;
     xr_string stamp;
+    std::lock_guard<std::mutex> lock(g_read_guard);
     for (const Module& m : Modules())
     {
-        if (!ModuleApplies(m))
+        if (g_owner ? &m != g_owner : !ModuleApplies(m))
             continue;
         xr_string path = things_path(m, level);
         struct _stat64 st;
@@ -467,7 +514,6 @@ void ReadLevelThings(pcstr level, LevelThings& out)
         stamp += word;
         files.emplace_back(&m, std::move(path));
     }
-    std::lock_guard<std::mutex> lock(g_read_guard);
     if (g_read.level != level || g_read.files != stamp)
     {
         g_read.level = level;
@@ -477,6 +523,13 @@ void ReadLevelThings(pcstr level, LevelThings& out)
             read_file(*file.first, level, file.second, g_read.things);
     }
     out = g_read.things;
+}
+
+void SetLevelThingsOwner(const Module* owner)
+{
+    std::lock_guard<std::mutex> lock(g_read_guard);
+    g_owner = owner;
+    g_read = {};
 }
 
 void ReadLevelThings(LevelThings& out)

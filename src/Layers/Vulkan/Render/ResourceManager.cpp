@@ -642,7 +642,7 @@ void CResourceManager::DeferredUpload()
         uploadPool->Run(std::move(textures), workerCount, "final");
     }
     // The level's batches are resident; later loads are synchronous (the rest of the load, then play).
-    if (g_pGameLevel)
+    if (g_pWorld)
         da_texload_game_begin(da_texload_ms_since(uploadStart));
 }
 

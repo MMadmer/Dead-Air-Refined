@@ -333,9 +333,9 @@ void CDaFireEffect::fluid_create()
 // the flame's base follow whatever it is actually burning on.
 bool CDaFireEffect::fluid_voxelize()
 {
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return false;
-    const CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
+    const CDB::MODEL* model = g_pWorld->ObjectSpace.GetStaticModel();
     if (!model)
         return false;
 
@@ -485,9 +485,9 @@ bool CDaFireEffect::fluid_voxelize()
 // more than by anything standing around it, and this costs a fraction of a triangle sweep.
 bool CDaFireEffect::fluid_ground()
 {
-    if (!g_pGameLevel)
+    if (!g_pWorld)
         return false;
-    const CDB::MODEL* model = g_pGameLevel->ObjectSpace.GetStaticModel();
+    const CDB::MODEL* model = g_pWorld->ObjectSpace.GetStaticModel();
     if (!model)
         return false;
 
@@ -926,7 +926,7 @@ void CDaFireEffect::find_bed()
         return;
     m_bed_from = O;
     m_bed_valid = false;
-    const CDB::MODEL* model = g_pGameLevel ? g_pGameLevel->ObjectSpace.GetStaticModel() : nullptr;
+    const CDB::MODEL* model = g_pWorld ? g_pWorld->ObjectSpace.GetStaticModel() : nullptr;
     if (!model || !m_preset)
         return;
     const float reach = m_preset->fl_bed;
@@ -1083,12 +1083,12 @@ void CDaFireEffect::OnFrame(u32 frame_dt)
         m_wdir.set(m_wind.x / uh, m_wind.z / uh);
 
     const float d2 = Device.vCameraPosition.distance_to_sqr(origin());
-    if (g_pGameLevel && g_pGameLevel->bReady && !m_preset->blast)
+    if (g_pWorld && g_pWorld->bReady && !m_preset->blast)
         find_bed();
     //  Never while the level is still coming up: the frames the engine pumps through the
     //  loading screen are not worth a fluid step, and building the grid needs the level's
     //  collision model to be there in the first place.
-    const bool ready = g_pGameLevel && g_pGameLevel->bReady && !Device.dwPrecacheFrame;
+    const bool ready = g_pWorld && g_pWorld->bReady && !Device.dwPrecacheFrame;
     //  As far as an effect is drawn at all (r__particle_dist), and a fifth further for a fire that holds a grid:
     //  building one means voxelising the level, and a player standing on the boundary should not pay for that
     //  twice a second.

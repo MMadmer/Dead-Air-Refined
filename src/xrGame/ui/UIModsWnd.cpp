@@ -951,7 +951,7 @@ void CUIModsWnd::RefreshRows()
     u64 signature = 1469598103934665603ull;
     const auto mix = [&signature](u64 value) { signature = (signature ^ value) * 1099511628211ull; };
     for (const ModUpdateService::ModuleStatus& module : m_snapshot.modules)
-        mix(static_cast<u64>(module.state));
+        mix(static_cast<u64>(module.state) * 2 + module.official);
     for (const ModUpdateService::ModuleStatus& install : m_snapshot.installs)
         mix(static_cast<u64>(install.state) + 97);
     mix(m_enabledNext.size());
@@ -985,6 +985,8 @@ void CUIModsWnd::RefreshRows()
             badge = "st_mods_badge_blocked", color = "bad";
         else if (m_view == View::Browser && item.Installed())
             badge = "st_mods_badge_installed", color = "good";
+        else if (status && status->official)
+            badge = "st_mods_badge_official", color = "good";
         row->SetBadge(badge ? mods_text(badge).c_str() : "", mods_color(xml, "main:colors", color, m_mutedColor));
     }
 
@@ -1009,6 +1011,8 @@ void CUIModsWnd::FillDetails(const Item& item)
     xr_string meta = mods_format("st_mods_version", item.version.empty() ? "-" : item.version.c_str());
     if (!item.mode.empty())
         meta += " \xB7 " + item.mode;
+    if (const ModUpdateService::ModuleStatus* status = StatusOf(item); status && status->official)
+        meta = xr_string(mods_text("st_mods_official").c_str()) + " \xB7 " + meta;
     m_meta->SetText(meta.c_str());
     m_tagsLine->SetText(item.tagsText.c_str());
 

@@ -196,6 +196,12 @@
 	<string id="ui_mm_community_links_hint">
 		<text>Shows the icons of the mod's communities in the main menu and the pause menu. A click on an icon opens the page in the browser.</text>
 	</string>
+	<string id="ui_mm_seasonal_screens">
+		<text>Seasonal Screens</text>
+	</string>
+	<string id="ui_mm_seasonal_screens_hint">
+		<text>Holiday and seasonal backgrounds of the main menu, the pause menu and the loading screen on their dates.</text>
+	</string>
 	<string id="ui_mm_dialog_position">
 		<text>Dialog window</text>
 	</string>

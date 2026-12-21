@@ -405,18 +405,52 @@ void parse_screens_key(ScreensRules& s, pcstr key, pcstr value)
 {
     const bool only = 0 == _stricmp(value, "only");
     const bool next = 0 == _stricmp(value, "next");
-    if (0 == xr_strcmp(key, "loading_screens"))
-        s.only_screens[0] = only;
-    else if (0 == xr_strcmp(key, "menu_screens"))
-        s.only_screens[1] = only;
-    else if (0 == xr_strcmp(key, "loading_music"))
-        s.only_music[0] = only;
-    else if (0 == xr_strcmp(key, "menu_music"))
-        s.only_music[1] = only;
-    else if (0 == xr_strcmp(key, "loading_music_end"))
-        s.next_track[0] = next;
-    else if (0 == xr_strcmp(key, "menu_music_end"))
-        s.next_track[1] = next;
+    static constexpr pcstr surfaces[ScreenSurfaceCount] = { "loading", "menu", "pause" };
+    for (u32 i = 0; i < ScreenSurfaceCount; ++i)
+    {
+        const size_t len = xr_strlen(surfaces[i]);
+        if (strncmp(key, surfaces[i], len) || key[len] != '_')
+            continue;
+        pcstr what = key + len + 1;
+        u8 stated = 0;
+        if (0 == xr_strcmp(what, "screens"))
+            s.only_screens[i] = only, stated = 1;
+        else if (0 == xr_strcmp(what, "music"))
+            s.only_music[i] = only, stated = 2;
+        else if (0 == xr_strcmp(what, "music_end"))
+            s.next_track[i] = next, stated = 4;
+        if (i == ScreenPause)
+            s.pause_stated |= stated;
+    }
+}
+
+// `12-20..01-14, 03-08`: ranges of month-day, a single day standing for itself
+void parse_dates(pcstr value, xr_vector<std::pair<u16, u16>>& dates)
+{
+    dates.clear();
+    xr_vector<xr_string> parts;
+    split_list(value, parts);
+    const auto day = [](pcstr text, u16& out) {
+        int month = 0, d = 0;
+        if (2 != sscanf(text, "%d-%d", &month, &d) || month < 1 || month > 12 || d < 1 || d > 31)
+            return false;
+        out = u16(month * 100 + d);
+        return true;
+    };
+    for (const xr_string& part : parts)
+    {
+        const size_t dots = part.find("..");
+        u16 from = 0, to = 0;
+        const bool ok = dots == xr_string::npos ? day(part.c_str(), from) && (to = from, true) :
+            day(part.substr(0, dots).c_str(), from) && day(part.c_str() + dots + 2, to);
+        if (ok)
+            dates.emplace_back(from, to);
+        else
+            Msg("! XMS: [%s] is not a day or a range of days (MM-DD..MM-DD)", part.c_str());
+    }
+    // days that are stated and none of which reads are no day: such a screen is never shown, not every day
+    if (dates.empty() && !parts.empty())
+        dates.emplace_back(u16(0), u16(0));
 }
 
 // `layer` starts a new layer and the layer keys after it are that layer's, the way [provides_mode] pairs its lines
@@ -432,6 +466,28 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
         split_list(lower_copy(value).c_str(), d.modes);
     else if (0 == xr_strcmp(key, "weight"))
         d.weight = number_of(value, 1.f, 0.f, 1000.f);
+    else if (0 == xr_strcmp(key, "important"))
+        d.important = 0 == _stricmp(value, "true") || 0 == _stricmp(value, "1") || 0 == _stricmp(value, "yes") || 0 == _stricmp(value, "on");
+    else if (0 == xr_strcmp(key, "dates"))
+        parse_dates(value, d.dates);
+    else if (0 == xr_strcmp(key, "world"))
+        d.world = lower_copy(value);
+    else if (0 == xr_strcmp(key, "camera"))
+        d.camera = value;
+    else if (0 == xr_strcmp(key, "weather"))
+        d.weather = value;
+    else if (0 == xr_strcmp(key, "time"))
+    {
+        int hours = 0, minutes = 0;
+        if (value[0] && 2 == sscanf(value, "%d:%d", &hours, &minutes) && hours >= 0 && hours < 24 && minutes >= 0 && minutes < 60)
+            d.time = hours * 60 + minutes;
+        else
+        {
+            d.time = -1;
+            if (value[0])
+                Msg("! XMS: [%s] is no time of day (HH:MM)", value);
+        }
+    }
     else if (0 == xr_strcmp(key, "music"))
     {
         d.tracks.clear();
@@ -558,6 +614,14 @@ void finish_screens(Module& m)
         Msg("! XMS: module [%s] %s ignored - [%s] is not a path inside the module", m.id.c_str(), what, file.c_str());
     };
 
+    // A manifest of before the pause menu had keys of its own spoke of both menus with its menu_* keys.
+    if (!(s.pause_stated & 1))
+        s.only_screens[ScreenPause] = s.only_screens[ScreenMenu];
+    if (!(s.pause_stated & 2))
+        s.only_music[ScreenPause] = s.only_music[ScreenMenu];
+    if (!(s.pause_stated & 4))
+        s.next_track[ScreenPause] = s.next_track[ScreenMenu];
+
     for (size_t i = s.screens.size(); i-- > 0;)
     {
         if (!plain_id(s.screens[i].id))
@@ -567,6 +631,23 @@ void finish_screens(Module& m)
             continue;
         }
         ScreenDecl& d = s.screens[i];
+        // A level is drawn under the main menu alone: the loading screen loads the next level, and a pause menu
+        // stands over the game's.
+        if (!d.world.empty())
+        {
+            if (!plain_id(d.world))
+            {
+                Msg("! XMS: module [%s] screen [%s]: [%s] is no level name, the screen stands on none", m.id.c_str(),
+                    d.id.c_str(), d.world.c_str());
+                d.world.clear();
+            }
+            else if (d.show & ~(1u << ScreenMenu))
+            {
+                Msg("* XMS: module [%s] screen [%s] stands on a level: it shows on the main menu only", m.id.c_str(),
+                    d.id.c_str());
+                d.show = 1u << ScreenMenu;
+            }
+        }
         u32 n = 0;
         for (ScreenLayer& layer : d.layers)
         {
