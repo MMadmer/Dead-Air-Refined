@@ -49,10 +49,22 @@ public:
     }
     // xms_level_dress: what stands where
     void Describe() const;
+    // A disconnect deletes every effect the game plays: the dress gives its own back before it, and Update plays
+    // them again.
+    void LetEffectsGo();
 
 private:
     class Model;
+    void PlayEffects();
     xr_vector<CParticlesObject*> m_particles;
+    // what the effects are and where they stand, to play them again
+    struct Effect
+    {
+        shared_str name;
+        Fmatrix at;
+    };
+    xr_vector<Effect> m_effects;
+    bool m_effects_gone{};
     xr_vector<ref_light> m_lights;
     // The lights that flicker as a fire: which, and how they stand at rest.
     struct Fire

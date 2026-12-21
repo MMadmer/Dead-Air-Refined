@@ -12,6 +12,7 @@
 #include "xrCDB/ISpatial.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/SkeletonMotionDefs.hpp"
+#include "xrCore/Animation/SkeletonMotions.hpp"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/RenderVisual.h"
 
@@ -113,6 +114,8 @@ void XmsLevelDress::Clear()
     for (CParticlesObject*& p : m_particles)
         CParticlesObject::Destroy(p);
     m_particles.clear();
+    m_effects.clear();
+    m_effects_gone = false;
     m_lights.clear();
     m_fires.clear();
     m_trodden.clear();
@@ -151,17 +154,14 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
             made.m_StopTime = 0;
         }
     }
-    const Fvector still = {0.f, 0.f, 0.f};
     for (const XMS::LevelParticles& p : things.particles)
     {
-        Fmatrix at;
-        at.setHPB(p.rotation.x, p.rotation.y, p.rotation.z);
-        at.c.set(p.position.x, p.position.y + 0.01f, p.position.z);
-        CParticlesObject* effect = CParticlesObject::Create(p.name.c_str(), FALSE, false);
-        effect->UpdateParent(at, still);
-        effect->Play(false);
-        m_particles.push_back(effect);
+        Effect& e = m_effects.emplace_back();
+        e.name = p.name.c_str();
+        e.at.setHPB(p.rotation.x, p.rotation.y, p.rotation.z);
+        e.at.c.set(p.position.x, p.position.y + 0.01f, p.position.z);
     }
+    PlayEffects();
     for (const XMS::LevelLight& l : things.lights)
     {
         ref_light light = GEnv.Render->light_create();
@@ -256,7 +256,14 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
                     // at its full weight from the first frame: a cycle that stands for good has nothing to blend
                     // in from, and a motion whose blend-in rate is 0 would never come in at all. A motion of the whole
                     // body plays on every part and hands back no blend of its own: its blends are the parts'.
-                    a->PlayCycle(motion, FALSE);
+                    // It loops whatever its file says: an animation point's idle stops at its end for the NPC's
+                    // scripts to pick the next one, and nobody picks one for a model of the level.
+                    CMotionDef* def = a->LL_GetMotionDef(motion);
+                    if (def->StopAtEnd())
+                        Msg("* [level things] model [%s]: [%s] stops at its end in its file, the level loops it",
+                            d.name.c_str(), d.motion.c_str());
+                    a->LL_PlayCycle(def->bone_or_part, motion, FALSE, def->Accrue(), def->Falloff(), def->Speed(), FALSE,
+                        nullptr, nullptr);
                     for (u32 part = 0; part < MAX_PARTS; ++part)
                         for (u32 i = 0, n = a->LL_PartBlendsCount(part); i < n; ++i)
                             if (CBlend* blend = a->LL_PartBlend(part, i))
@@ -279,8 +286,31 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
     Update();
 }
 
+void XmsLevelDress::PlayEffects()
+{
+    const Fvector still = {0.f, 0.f, 0.f};
+    for (const Effect& e : m_effects)
+    {
+        CParticlesObject* effect = CParticlesObject::Create(e.name.c_str(), FALSE, false);
+        effect->UpdateParent(e.at, still);
+        effect->Play(false);
+        m_particles.push_back(effect);
+    }
+    m_effects_gone = false;
+}
+
+void XmsLevelDress::LetEffectsGo()
+{
+    for (CParticlesObject*& p : m_particles)
+        CParticlesObject::Destroy(p);
+    m_particles.clear();
+    m_effects_gone = !m_effects.empty();
+}
+
 void XmsLevelDress::Update()
 {
+    if (m_effects_gone)
+        PlayEffects();
     for (const Fire& f : m_fires)
     {
         const FireLightState s = FireLight(Device.fTimeGlobal, f.seed, f.size);

@@ -45,11 +45,12 @@ bool ov_can_continue_read(long res)
 }
 
 // A module's description of a sound wins over what its .ogg states.
-void apply_description(pcstr name, SoundSourceInfo& info)
+// True: a description of a module's says the sound's parameters.
+bool apply_description(pcstr name, SoundSourceInfo& info)
 {
     const XMS::Assets::Sound* s = XMS::Assets::FindSound(name);
     if (!s)
-        return;
+        return false;
     if (s->has_min)
         info.minDist = s->min_distance;
     if (s->has_max)
@@ -59,7 +60,7 @@ void apply_description(pcstr name, SoundSourceInfo& info)
     if (s->has_ai)
         info.maxAIDist = s->ai_distance;
     if (!s->has_type)
-        return;
+        return true;
 
     // the game's sound types by their names in ai_sounds.h, without SOUND_TYPE_ and in lower case
     static constexpr std::pair<pcstr, u32> types[] = {
@@ -94,6 +95,7 @@ void apply_description(pcstr name, SoundSourceInfo& info)
             Msg("! %s: '%s' is no sound type - left out", s->file.c_str(), word.c_str());
     }
     info.gameType = type;
+    return true;
 }
 }
 
@@ -269,6 +271,7 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
     m_info = {};
 
     const vorbis_comment* ovm = ov_comment(&ovf, -1);
+    pcstr problem = nullptr;
     if (ovm->comments)
     {
         IReader F(ovm->user_comments[0], ovm->comment_lengths[0]);
@@ -304,20 +307,17 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
             m_info.maxAIDist = F.r_float();
         }
         else
-        {
-#ifndef MASTER_GOLD
-            Log("! Invalid ogg-comment version, file: ", pName);
-#endif
-        }
+            problem = "! Invalid ogg-comment version, file: ";
     }
     else
-    {
-#ifndef MASTER_GOLD
-        Log("! Missing ogg-comment, file: ", pName);
-#endif
-    }
+        problem = "! Missing ogg-comment, file: ";
 
-    apply_description(fname.c_str(), m_info);
+    // a sound a module describes keeps its encoder's tags: its parameters are the description's
+    const bool described = apply_description(fname.c_str(), m_info);
+#ifndef MASTER_GOLD
+    if (problem && !described)
+        Log(problem, pName);
+#endif
 
     R_ASSERT3_CURE(m_info.maxAIDist >= 0.1f && m_info.maxDist >= 0.1f, "Invalid max distance.", pName,
     {

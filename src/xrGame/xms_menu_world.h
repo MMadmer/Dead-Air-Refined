@@ -21,6 +21,8 @@ bool Show(const XMS::Module& module, const XMS::ScreenDecl& screen);
 // The menu's frame: a world asked for is loaded here, outside the menu's activation.
 void Pump();
 void Hide();
+// Before a disconnect deletes every effect the game plays: the world's are given back, and played again.
+void OnDisconnect();
 // A world is up: the menu draws the scene under itself.
 bool Shown();
 // A world is up or asked for: the menu keeps the clock running.

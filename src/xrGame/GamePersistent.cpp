@@ -173,6 +173,7 @@ void CGamePersistent::Disconnect()
 
     // destroy ambient particles
     CParticlesObject::Destroy(ambient_particles);
+    XmsMenuWorld::OnDisconnect();
 
     inherited::Disconnect();
     // stop all played emitters

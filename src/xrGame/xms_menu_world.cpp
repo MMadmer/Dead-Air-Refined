@@ -157,6 +157,8 @@ public:
         UpdateDate();
         UpdateWeather(false);
         g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
+        if (m_effects_gone)
+            PlayEffects();
         m_dress.Update();
         m_dress.UpdateSounds(u32(GetEnvironmentGameDayTimeSec() * 1000.f));
         da_snow_deform_dress();
@@ -185,16 +187,40 @@ private:
                 it->r_u16(); // the game types it is for: a world of the menu shows every one
             string256 name;
             it->r_stringZ(name, sizeof(name));
-            Fmatrix at;
-            it->r(&at, sizeof(Fmatrix));
-            at.c.y += 0.01f;
-            CParticlesObject* effect = CParticlesObject::Create(name, FALSE, false);
-            effect->UpdateParent(at, Fvector().set(0.f, 0.f, 0.f));
+            Effect& e = m_effect_list.emplace_back();
+            e.name = name;
+            it->r(&e.at, sizeof(Fmatrix));
+            e.at.c.y += 0.01f;
+        }
+        FS.r_close(file);
+        PlayEffects();
+    }
+
+    void PlayEffects()
+    {
+        for (const Effect& e : m_effect_list)
+        {
+            CParticlesObject* effect = CParticlesObject::Create(e.name.c_str(), FALSE, false);
+            effect->UpdateParent(e.at, Fvector().set(0.f, 0.f, 0.f));
             effect->Play(false);
             m_effects.push_back(effect);
         }
-        FS.r_close(file);
+        m_effects_gone = false;
     }
+
+public:
+    // A disconnect (the game quit from the menu, a typed command) deletes every effect the game plays: the world
+    // gives its own back before it and plays them again on its next frame.
+    void LetEffectsGo()
+    {
+        for (CParticlesObject*& p : m_effects)
+            CParticlesObject::Destroy(p);
+        m_effects.clear();
+        m_dress.LetEffectsGo();
+        m_effects_gone = !m_effect_list.empty();
+    }
+
+private:
 
     // The screen's rules from now: where the clock starts and on which day, the order of its weathers.
     void Start(const XMS::ScreenDecl& rules)
@@ -346,6 +372,13 @@ private:
     float m_fov{55.f};
     XmsLevelDress m_dress;
     xr_vector<CParticlesObject*> m_effects;
+    struct Effect
+    {
+        shared_str name;
+        Fmatrix at;
+    };
+    xr_vector<Effect> m_effect_list;
+    bool m_effects_gone{};
 };
 
 CMenuWorld* g_world{};
@@ -409,6 +442,12 @@ void Hide()
     g_pGamePersistent->destroy_particles(true);
     XMS::SetLevelThingsOwner(nullptr);
     Msg("* [screens] menu world gone");
+}
+
+void OnDisconnect()
+{
+    if (g_world)
+        g_world->LetEffectsGo();
 }
 
 bool Shown() { return g_world && g_world->bReady; }
