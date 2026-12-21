@@ -146,6 +146,13 @@ public:
     void SetEnvironmentGameTimeFactor(u64 const&, float const&) override {}
     float GetEnvironmentGameDayTimeSec() const override { return float(GetEnvironmentGameTime() % 86400000ull) / 1000.f; }
 
+    // Drawn only under the main menu: the menu may be away for a while (the credits) and keeps the world for its return.
+    void OnRender() override
+    {
+        if (g_pGamePersistent->IsMainMenuActive())
+            IGame_Level::OnRender();
+    }
+
     void OnFrame() override
     {
         ZoneScoped;

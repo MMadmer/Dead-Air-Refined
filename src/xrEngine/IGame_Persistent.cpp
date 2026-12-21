@@ -704,10 +704,12 @@ bool IGame_Persistent::IsMainMenuActive() const
 }
 
 // True when no world is drawn: no level, or a menu over a level that hides it. A main menu that stands on a world
-// draws it like a level.
+// draws it like a level; with the menu away and no game its world is kept, not drawn.
 bool IGame_Persistent::MainMenuActiveOrLevelNotExist() const
 {
-    return !g_pWorld || (IsMainMenuActive() && !m_pMainMenu->ShowsWorld());
+    if (!g_pWorld)
+        return true;
+    return IsMainMenuActive() ? !m_pMainMenu->ShowsWorld() : !g_pGameLevel;
 }
 
 void IGame_Persistent::OnAssetsChanged()

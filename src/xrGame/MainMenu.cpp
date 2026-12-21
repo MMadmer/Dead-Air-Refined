@@ -595,7 +595,10 @@ void CMainMenu::ChooseScreen()
 
 void CMainMenu::ForgetScreen()
 {
-    XmsMenuWorld::Hide();
+    // Without a game the world stays loaded while the menu is away (the credits close it and open it again): it is
+    // drawn only under the menu, and a game's level takes its place (CGamePersistent::CreateLevel).
+    if (g_pGameLevel)
+        XmsMenuWorld::Hide();
     g_ui_backdrop_replaced = false;
     if (m_screenLayers)
         m_screenLayers->Clear();
