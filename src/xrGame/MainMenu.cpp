@@ -695,6 +695,10 @@ void CMainMenu::OnFrame()
             IR_Release();
     }
     XmsMenuWorld::Pump();
+    // A world under the main menu lives. The pause the menu took over a game, or over a screen without a world, is
+    // let go once a world is there and no game is: the world would stand still, its camera where the last one was.
+    if (IsActive() && !g_pGameLevel && XmsMenuWorld::Shown() && Device.Paused())
+        Device.Pause(FALSE, TRUE, FALSE, "menu world");
     // A window over the main menu (the options, a new game, the mods, ...) has the level under it blurred.
     if (IsActive() && XmsMenuWorld::Shown() && TopInputReceiver() && TopInputReceiver() != m_startDialog)
         g_pGamePersistent->AskBackdropBlur(Device.dwFrame);

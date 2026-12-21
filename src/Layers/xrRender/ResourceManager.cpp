@@ -747,6 +747,10 @@ void CResourceManager::UnloadLevelTextures()
     for (const auto& texture : m_textures)
     {
         CTexture* resource = texture.second;
+        // A render target's texture ($user$...) is the renderer's, whenever a shader first bound it: unloaded, it
+        // would lose the target's surface, and the next world would read nothing until a renderer reset.
+        if (!strncmp(texture.first, "$user$", sizeof("$user$") - 1))
+            continue;
         const bool was_loaded_before_level = m_level_persistent_textures.find(texture.first) !=
             m_level_persistent_textures.end();
         if (was_loaded_before_level)

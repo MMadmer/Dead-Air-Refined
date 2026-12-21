@@ -156,11 +156,12 @@ public:
     void OnFrame() override
     {
         ZoneScoped;
-        if (Device.Paused())
-            return;
+        // The view is the world's own even on a paused frame.
         Cameras().Update(m_eye, m_look, m_up, m_fov, 1.f,
             g_pGamePersistent->Environment().CurrentEnv.far_plane,
             CCameraBase::flPositionRigid | CCameraBase::flDirectionRigid);
+        if (Device.Paused())
+            return;
         UpdateDate();
         UpdateWeather(false);
         g_pGamePersistent->Environment().SetGameTime(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
