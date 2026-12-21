@@ -9,7 +9,6 @@
 #include "Buttons/UIBtnHint.h"
 #include "Cursor/UICursor.h"
 #include "UIShape.h"
-#include "xrEngine/IGame_Persistent.h"
 
 bool is_in2(const Frect& b1, const Frect& b2);
 
@@ -59,8 +58,7 @@ namespace
 // The pictures every window of the menu stands on: the game's `ui\ui_static_mm_back_<n>` (the main menu, the
 // options, a new game, loading and saving, ...) and the 4:3 layouts' `ui\ui_background_new`. A module's screen
 // stands under all of them, so the whole menu shows one screen. 0: none of them; 1: the main menu's own (its
-// base, 00, and its picture, 01); 2: a window's own picture, which carried the dark the window's text is read on;
-// 3: the picture of a window that takes the whole screen, a new game's (04).
+// base, 00, and its picture, 01); 2: a window's own picture, which carried the dark the window's text is read on.
 int MenuBackdrop(pcstr texture)
 {
     constexpr char prefix[] = "ui" DELIMITER "ui_static_mm_back_";
@@ -73,8 +71,7 @@ int MenuBackdrop(pcstr texture)
         for (pcstr c = n; *c; ++c)
             if (*c < '0' || *c > '9')
                 return 0;
-        const int number = atoi(n);
-        return number <= 1 ? 1 : number == 4 ? 3 : 2;
+        return atoi(n) <= 1 ? 1 : 2;
     }
     return !_stricmp(texture, "ui" DELIMITER "ui_background_new") ? 1 : 0;
 }
@@ -92,7 +89,6 @@ bool CUIStatic::InitTextureEx(pcstr texture, pcstr shader, bool /*fatal = true*/
 
     switch (MenuBackdrop(texture))
     {
-    case 3: m_bScreenBackdrop = true; [[fallthrough]];
     case 2: m_bWindowBackdrop = true; [[fallthrough]];
     case 1: m_bBackdrop = true; break;
     default: break;
@@ -134,12 +130,10 @@ void CUIStatic::DrawTexture()
 {
     if (m_bBackdrop && g_ui_backdrop_replaced)
     {
-        // The theme's veil keeps a window's text readable over the screen (ui_theme.xml): a window that takes
-        // the whole screen darkens all of it and has the level under it blurred.
-        if (m_bScreenBackdrop && g_pGamePersistent)
-            g_pGamePersistent->AskBackdropBlur(Device.dwFrame);
+        // Over the screen a window's picture is the shade every window of the menu darkens it with (ui_theme.xml,
+        // sys_shade); the main menu blurs the level under its windows (CMainMenu::OnFrame).
         if (m_bWindowBackdrop)
-            if (const SUIShapeSkin* veil = UITheme::Skin(m_bScreenBackdrop ? "menu_screen_veil" : "menu_window_veil"))
+            if (const SUIShapeSkin* veil = UITheme::Skin("sys_shade"))
             {
                 Frect rect;
                 GetAbsoluteRect(rect);

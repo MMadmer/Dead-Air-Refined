@@ -10,6 +10,7 @@
 #include "ai_space.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "UIGameCustom.h"
+#include "MainMenu.h"
 #include "UIActorMenu.h"
 #include "UIPdaWnd.h"
 #include "xrScriptEngine/Functor.hpp"
@@ -415,7 +416,9 @@ void CUISequencer::IR_OnKeyboardPress(int dik)
     const bool b = item ? item->AllowKey(dik) : true;
 
     const bool binded = IsBinded(kQUIT, dik) || IsBinded(kUI_BACK, dik, EKeyContext::UI);
-    if (b && binded)
+    // Over the main menu (the credits) the way back ends the sequence: the menu goes on under it. Toggling the
+    // menu off would take its screen away and leave the sequence drawn over nothing.
+    if (binded && (b || (m_flags.test(etsOverMainMenu) && MainMenu()->IsActive())))
     {
         Stop();
         return;
@@ -451,7 +454,9 @@ void CUISequencer::IR_OnControllerPress(int key, const ControllerAxisState& stat
     const bool b = item ? item->AllowKey(key) : true;
 
     const bool binded = IsBinded(kQUIT, key) || IsBinded(kUI_BACK, key, EKeyContext::UI);
-    if (b && binded)
+    // Over the main menu (the credits) the way back ends the sequence: the menu goes on under it. Toggling the
+    // menu off would take its screen away and leave the sequence drawn over nothing.
+    if (binded && (b || (m_flags.test(etsOverMainMenu) && MainMenu()->IsActive())))
     {
         Stop();
         return;

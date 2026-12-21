@@ -114,13 +114,9 @@
     <color name="sys_good" value="#7FB069FF"/>
     <color name="sys_warn" value="#D9A441FF"/>
     <color name="sys_bad" value="#DC645AFF"/>
-    <style name="sys_shade" fill="#00000073"/>
-    <!-- Over a module's menu screen, in place of a menu window's own picture (the options, a new game, loading
-         and saving): dark where the window's text is, fading toward the right. -->
-    <style name="menu_window_veil" kind="gradient" fill="#000000C0" line="#00000030"/>
-    <!-- In place of the picture of a window that takes the whole screen (a new game): all of the screen, over
-         the level blurred under it. -->
-    <style name="menu_screen_veil" fill="#00000099"/>
+    <!-- The shade under every window over the menu: the system windows', the mods', and over a module's menu
+         screen the one in place of a menu window's own picture (the options, a new game, loading and saving). -->
+    <style name="sys_shade" fill="#00000099"/>
     <style name="sys_shadow" fill="#000000B3" soft="18" radius="8"/>
     <style name="sys_panel" fill="#000000F5" line="#E8E6E0CC" border="1" radius="3"/>
     <style name="sys_rule" fill="#E8E6E033"/>

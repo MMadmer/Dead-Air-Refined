@@ -4336,9 +4336,8 @@ of another module. All of it is in `mod.ltx`.
 
 A menu screen is the one picture of the whole menu: every window of it - the options, a new game, loading and saving,
 the debug menu - stands on the module's screen instead of the game's own pictures (`ui\ui_static_mm_back_<n>`,
-`ui\ui_background_new`). Where a window's own picture was, the theme's `menu_window_veil` (`ui_theme.xml`) darkens
-the screen under the window's text; a window that takes the whole screen (a new game) darkens all of it with
-`menu_screen_veil` and blurs the level under it lightly (Vulkan).
+`ui\ui_background_new`). Every window over the main menu, the Mods window among them, darkens the screen with the theme's
+`sys_shade` (`ui_theme.xml`) where its own picture was and blurs the level under it lightly (Vulkan).
 
 ```ini
 [screens]

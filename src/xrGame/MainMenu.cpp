@@ -692,6 +692,9 @@ void CMainMenu::OnFrame()
             IR_Release();
     }
     XmsMenuWorld::Pump();
+    // A window over the main menu (the options, a new game, the mods, ...) has the level under it blurred.
+    if (IsActive() && XmsMenuWorld::Shown() && TopInputReceiver() && TopInputReceiver() != m_startDialog)
+        g_pGamePersistent->AskBackdropBlur(Device.dwFrame);
     CDialogHolder::OnFrame();
 
     // screenshot stuff

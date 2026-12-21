@@ -4,7 +4,7 @@
 <w>
     <main x="0" y="0" width="1024" height="768">
         <colors text="#ECE9E2FF" muted="#9A968CFF" good="#7FB069FF" warn="#D9A441FF" bad="#DC645AFF" accent="#D2BE73FF"/>
-        <shade x="0" y="0" width="1024" height="768" fill="#00000073"/>
+        <shade x="0" y="0" width="1024" height="768" shape="sys_shade"/>
         <shadow x="75.5" y="28" width="873" height="722" fill="#000000B3" soft="18" radius="8"/>
         <frame x="83" y="32" width="858" height="704" fill="#000000F5" line="#E8E6E0CC" border="1" radius="3"/>
         <caption x="98" y="46" width="112.5" height="36">

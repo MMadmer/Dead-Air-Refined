@@ -129,8 +129,6 @@ protected:
     bool m_bBackdrop{};
     // a window's own picture under the menu: a veil stands in its place over a module's screen
     bool m_bWindowBackdrop{};
-    // and one over the whole screen, which has the level under it blurred
-    bool m_bScreenBackdrop{};
 
     void DrawRoundedTexture(const Frect& rect);
 

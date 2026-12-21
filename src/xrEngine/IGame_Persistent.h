@@ -149,7 +149,7 @@ public:
     virtual void Start(pcstr op);
     virtual void Disconnect();
 
-    // A menu window that takes the whole screen asks, every frame it is drawn, for the level under it blurred
+    // A window over the main menu asks, every frame it is up, for the level under it blurred
     // (shaders\r3\da_menu_blur.h); a frame that did not ask leaves it sharp.
     void AskBackdropBlur(u32 frame) { m_backdropBlurFrame = frame; }
     [[nodiscard]]
