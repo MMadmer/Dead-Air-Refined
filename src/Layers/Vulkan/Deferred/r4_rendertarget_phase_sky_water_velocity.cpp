@@ -8,7 +8,7 @@
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "da_rt.h"
 
-// Motion vectors the G-buffer cannot carry (docs/dead-air/DX12_RENDERER.md, 3.4), drawn into
+// Motion vectors the G-buffer cannot carry, drawn into
 // rt_Velocity after the forward pass and before the reactive mask and the upscale:
 //  * the sky - no geometry writes it, and a zero there would say "moves with the camera";
 //  * the forward water - the G-buffer under it holds the bed, while the eye and the history see
@@ -83,7 +83,7 @@ void CRenderTarget::phase_sky_velocity()
 
 void CRenderTarget::phase_water_velocity_collect()
 {
-    // Idempotent per frame (PLAN.md C19): the reflections collect early, the forward pass again.
+    // Idempotent per frame: the reflections collect early, the forward pass again.
     if (g_da_water_collect_frame == Device.dwFrame)
         return;
     g_da_water_collect_frame = Device.dwFrame;

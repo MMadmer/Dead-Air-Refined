@@ -3,7 +3,7 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 // mesh_ms: the pass takes that mesh shader (vertex slot) and the grass amplification shader (geometry
-// slot) instead of the vertex shader (DirectX 12 mesh grass, mesh.md 3.6); false when the material
+// slot) instead of the vertex shader (mesh grass, mesh.md 3.6); false when the material
 // has no mesh variant (bump, lightmap, HQ) - then nothing was compiled.
 // ps_define: a macro of the caller's own variant of the pixel shader (flat, non-bump materials only).
 bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOOL _aref, LPCSTR _detail_replace = 0,

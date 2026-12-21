@@ -683,58 +683,31 @@ virtual void Save (IWriter *F) {};
 #endif
 */
 
-ENGINE_API bool renderer_allow_override = false;
-
-class CCC_renderer : public CCC_Token
+// The renderer, Vulkan: the game's one (EngineAPI.cpp). The engine sets it once at the start; a "renderer" line of an
+// older user.ltx or a script asking for another changes nothing, and it is not saved.
+class CCC_renderer final : public CCC_Token
 {
-    typedef CCC_Token inherited;
-
     u32 renderer_value = 0;
-    static bool cmd_lock;
 
 public:
-    CCC_renderer(pcstr N) : inherited(N, &renderer_value, NULL) {};
-    ~CCC_renderer() override {}
+    CCC_renderer(pcstr N) : CCC_Token(N, &renderer_value, nullptr) {}
+
     void Execute(pcstr args) override
     {
-        if ((renderer_allow_override == false) && (cmd_lock == true))
-        {
-            /*
-             * It is a case when the renderer type was specified as
-             * an application command line argument. This setting should
-             * have the highest priority over other command invocations
-             * (e.g. user config loading).
-             * Since the Engine doesn't support switches between renderers
-             * in runtime, it's safe to disable this command until restart.
-             */
-            Msg("Renderer is overrided by command line argument");
+        if (renderer_value)
             return;
-        }
-
-        inherited::Execute(args);
+        CCC_Token::Execute(args);
         CrashReporter::SetRenderer(args);
-
-        cmd_lock = true;
     }
 
-    void Save(IWriter* F) override
-    {
-        if (renderer_allow_override == false)
-        {   // Do not save forced value
-            return;
-        }
-
-        tokens = VidQualityToken.data();
-        inherited::Save(F);
-    }
+    void Save(IWriter*) override {}
 
     const xr_token* GetToken() noexcept override
     {
         tokens = VidQualityToken.data();
-        return inherited::GetToken();
+        return CCC_Token::GetToken();
     }
 };
-bool CCC_renderer::cmd_lock = false;
 
 class CCC_soundDevice : public CCC_Token
 {

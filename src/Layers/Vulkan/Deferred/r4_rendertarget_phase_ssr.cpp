@@ -3,8 +3,8 @@
 //
 // Screen-space reflections of glossy surfaces, after DOOM Eternal's computessrtrace and its temporal upscale
 // (shaders/r3/da_ssr.h): wet roads, puddle-free wet ground, car bodies and polished floors mirrored what the screen
-// shows of the world, not only the sky's cube, wherever the ray traced glossy reflections do not run (DirectX 11,
-// or ray tracing off). The trace reads the previous frame's linear colour, which combine_1 writes into a third
+// shows of the world, not only the sky's cube, wherever the ray traced glossy reflections do not run
+// (ray tracing off). The trace reads the previous frame's linear colour, which combine_1 writes into a third
 // target while this runs; the result takes the cube's place in combine_1's specular term, as the traced one does.
 
 #include "stdafx.h"

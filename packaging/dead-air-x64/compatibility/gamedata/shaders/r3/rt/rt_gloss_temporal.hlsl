@@ -1,4 +1,4 @@
-// The glossy reflections at full resolution (dxr.md 3.9), after DOOM Eternal's computereflectionstemporalupscale:
+// The glossy reflections at full resolution (raytracing.md 3.9), after DOOM Eternal's computereflectionstemporalupscale:
 // every render pixel takes the 3x3 blocks of this frame's half-resolution trace around it, weighted by distance
 // (Gaussian), depth and normal; mean and spread of that neighbourhood clip the history, which follows the reflected
 // point (the mirror image behind a coplanar surface moves with the hit's parallax, a curved one with the surface).

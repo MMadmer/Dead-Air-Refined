@@ -5,10 +5,10 @@
 // into; Present submits the frame first, then acquires an image and copies the back buffer into it. Only that
 // copy waits for the display: a semaphore wait covers every command of its submission at its stages, so a
 // frame recorded after a lazy acquire stalled whole until vsync freed an image. Three images under vsync
-// (two cost DX12 a frame of throughput), the present mode switches without a new swap chain where
+// (two cost a frame of throughput), the present mode switches without a new swap chain where
 // VK_EXT_swapchain_maintenance1 allows it, and with present_wait a vsync'd present is queued only after the
-// previous one reached the display, or the one before it while frames come slower than the refresh (the pacing
-// of every API, ../xrRender/present_pacing.h).
+// previous one reached the display, or the one before it while frames come slower than the refresh
+// (present_pacing.h).
 #include "vk_layer.h"
 
 #include <algorithm>
@@ -84,8 +84,7 @@ private:
 };
 } // namespace
 
-HRESULT SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc,
-    const gvk::SwapChainFullscreenDesc* fullscreen, SwapChain** out)
+HRESULT SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc, SwapChain** out)
 {
     *out = nullptr;
     auto* chain = new (std::nothrow) SwapChain();
@@ -98,12 +97,6 @@ HRESULT SwapChain::Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& 
     // Only the first buffer is ever rendered into; the rest is the layer's business.
     if (!chain->m_desc.BufferCount)
         chain->m_desc.BufferCount = 2;
-    if (fullscreen)
-    {
-        chain->m_fullscreenDesc = *fullscreen;
-        chain->m_hasFullscreenDesc = true;
-        chain->m_fullscreen = !fullscreen->Windowed;
-    }
     VkWin32SurfaceCreateInfoKHR surface{VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
     surface.hinstance = GetModuleHandleW(nullptr);
     surface.hwnd = hwnd;
@@ -584,7 +577,7 @@ HRESULT SwapChain::PresentNow(UINT syncInterval, UINT flags)
         }
         else
         {
-            // Another channel order, or a window resized ahead of ResizeBuffers: DXGI's stretch.
+            // Another channel order, or a window resized ahead of ResizeBuffers: a stretch.
             VkImageBlit blit{};
             blit.srcSubresource = blit.dstSubresource = layers;
             blit.srcOffsets[1] = {int32_t(source->width), int32_t(source->height), 1};
@@ -702,23 +695,6 @@ HRESULT SwapChain::GetBuffer(UINT buffer, gvk::Texture2D** surface)
     return S_OK;
 }
 
-HRESULT SwapChain::SetFullscreenState(BOOL fullscreen, gvk::Output*)
-{
-    // Borderless flip presentation is as fast as exclusive fullscreen on Windows 10+ (independent
-    // flip); the state is kept for the engine, the window stays as it set it up.
-    m_fullscreen = fullscreen != FALSE;
-    return S_OK;
-}
-
-HRESULT SwapChain::GetFullscreenState(BOOL* fullscreen, gvk::Output** target)
-{
-    if (fullscreen)
-        *fullscreen = m_fullscreen;
-    if (target)
-        *target = nullptr;
-    return S_OK;
-}
-
 HRESULT SwapChain::GetDesc(gvk::SwapChainDesc* desc)
 {
     if (!desc)
@@ -727,17 +703,11 @@ HRESULT SwapChain::GetDesc(gvk::SwapChainDesc* desc)
     desc->BufferDesc.Width = m_desc.Width;
     desc->BufferDesc.Height = m_desc.Height;
     desc->BufferDesc.Format = m_desc.Format;
-    if (m_hasFullscreenDesc)
-    {
-        desc->BufferDesc.RefreshRate = m_fullscreenDesc.RefreshRate;
-        desc->BufferDesc.Scaling = m_fullscreenDesc.Scaling;
-        desc->BufferDesc.ScanlineOrdering = m_fullscreenDesc.ScanlineOrdering;
-    }
     desc->SampleDesc = m_desc.SampleDesc;
     desc->BufferUsage = m_desc.BufferUsage;
     desc->BufferCount = m_desc.BufferCount;
     desc->OutputWindow = m_hwnd;
-    desc->Windowed = !m_fullscreen;
+    desc->Windowed = TRUE;
     desc->SwapEffect = gvk::SWAP_EFFECT_FLIP_DISCARD;
     desc->Flags = m_desc.Flags;
     return S_OK;
@@ -769,7 +739,7 @@ HRESULT SwapChain::ResizeBuffers(UINT count, UINT width, UINT height, gvk::Forma
     const HRESULT hr = CreateNative(m_syncInterval);
     if (FAILED(hr))
         return hr;
-    // The engine released its references to the old back buffer (DXGI's rule for ResizeBuffers).
+    // The engine released its references to the old back buffer (the rule of ResizeBuffers).
     return CreateBackBuffer();
 }
 
@@ -777,8 +747,8 @@ HRESULT SwapChain::ResizeTarget(const gvk::ModeDesc* params)
 {
     if (!params)
         return E_INVALIDARG;
-    // Windowed: the client area takes the size, as DXGI does; fullscreen keeps the window on its monitor.
-    if (!m_fullscreen && params->Width && params->Height)
+    // The client area takes the size.
+    if (params->Width && params->Height)
     {
         RECT rect{0, 0, LONG(params->Width), LONG(params->Height)};
         const DWORD style = DWORD(GetWindowLongW(m_hwnd, GWL_STYLE));
@@ -904,14 +874,14 @@ bool SetAdaptiveVsync(gvk::SwapChain* chain, bool adaptive)
 }
 
 HRESULT CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
-    const gvk::SwapChainFullscreenDesc* fullscreen, gvk::SwapChain** swapChain)
+    gvk::SwapChain** swapChain)
 {
     if (swapChain)
         *swapChain = nullptr;
     if (!device || !hwnd || !desc || !swapChain || !IsLayerDevice(device))
         return E_INVALIDARG;
     SwapChain* chain = nullptr;
-    const HRESULT hr = SwapChain::Create(Device::From(device), hwnd, *desc, fullscreen, &chain);
+    const HRESULT hr = SwapChain::Create(Device::From(device), hwnd, *desc, &chain);
     if (FAILED(hr))
         return hr;
     *swapChain = chain;

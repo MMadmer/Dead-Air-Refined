@@ -17,7 +17,7 @@ extern float g_da_rain_wetness;
 //     giving a reflection of a reflection on every lake shore.
 //
 // Reads the copy (rt_SSR), writes into the scene (rt_Generic_0_r). Reading and writing one
-// target is not allowed - DirectX returns garbage at best, silently; here source and
+// target is not allowed - it returns garbage at best, silently; here source and
 // destination differ by construction.
 void CRenderTarget::phase_da_puddle_refl()
 {
@@ -38,7 +38,7 @@ void CRenderTarget::phase_da_puddle_refl()
     RCache.set_CullMode(CULL_NONE);
 
     // FVF::TL and the same geometry as our other fullscreen passes: a vertex layout that
-    // does not match the vertex shader is dropped by DirectX without a single message.
+    // does not match the vertex shader is dropped without a single message.
     u32 Offset = 0;
     FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
     pv->set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f); pv++;

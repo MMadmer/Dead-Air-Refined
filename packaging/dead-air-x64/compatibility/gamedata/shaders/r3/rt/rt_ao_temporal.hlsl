@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The occlusion traced on one pixel of each 2x2 block a frame (rt_ao.hlsl RT_AO_INTERLEAVED), rebuilt at full
-// resolution and accumulated over frames (dxr.md 3.6), as the global illumination is (rt_gi_temporal.hlsl). Vulkan only.
+// resolution and accumulated over frames (raytracing.md 3.6), as the global illumination is (rt_gi_temporal.hlsl). Vulkan only.
 //
 // Every render pixel takes this frame's samples of the 3x3 traced blocks around it, weighted by distance, depth and
 // normal, and only samples of its own surface class (foliage or not, rt_guide.hlsl) while it has any: a blade's ray,

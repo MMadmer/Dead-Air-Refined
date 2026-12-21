@@ -3,7 +3,7 @@
 -- a missing position. One stalker near the actor is asked for covers with real vectors, then without them; the run
 -- has to reach the marker and log "[qa] cover ...".
 --
---   tools\qa\Run-WaterQa.ps1 -Name cover165 -Scenario cover_165 -Save glowsq -KeepShaderCache -Seconds 60 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name cover165 -Scenario cover_165 -Save glowsq -KeepShaderCache -Seconds 60
 local stage, frames = "start", 0
 local function cmd(s) get_console():execute(s) end
 local function say(s) printf(s) cmd("flush") end

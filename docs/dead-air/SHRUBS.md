@@ -13,9 +13,9 @@ thinning of the foliage, cut, shadows and billboards. This document holds what i
 they replace, their species and communities, their bends - and what both wear: the leaf and bark layers, the light, the
 wind, the seasons, the flowers and the fruits.
 
-The Vulkan renderer (R6) draws these models. The DirectX 11 (R4) and DirectX 12 (R5) renderers are frozen and cannot read
-`.st9`: they grow their bushes at level load from the architecture keys of the same data file (`src/Layers/xrRender/`
-`da_shrub_gen.{h,cpp}`, `da_shrubs.cpp`; this document as of 1.6.9 in the repository's history).
+The Vulkan renderer draws these models. Until 1.7.0 the DirectX renderers grew their bushes at level load from
+architecture keys of the same data file (`da_shrub_gen.{h,cpp}`; this document as of 1.6.9 in the repository's
+history).
 
 Data: `configs/dead_air_x64_shrubs.ltx` (written by `tools/shrubs/make_shrubs.py`, the generated tables in
 `SHRUB_DATA.md`); the season day `D`: `SEASONS.md`. The models are made by `tools/trees/speedtree/shrub_habits.py`
@@ -188,8 +188,7 @@ hull is passable and stays); while ray tracing is on, the stock bush it replaced
 the tint of the species' day.
 
 **Textures** (`tools/shrubs/textures`: our own procedural sets, no photographs). **Leaves**: 89 layers of 512 px
-(BC7, two arrays), one per leaf of a species - an `a` and often a `b` leaf, a juniper's sprig (and, for the
-DirectX renderers, a spray's card and a compound leaf's leaflet) - drawn from the species' botany: outline and margin (teeth, double serration, lobes, cordate
+(BC7, two arrays), one per leaf of a species - an `a` and often a `b` leaf, a juniper's sprig, a spray's card and a compound leaf's leaflet - drawn from the species' botany: outline and margin (teeth, double serration, lobes, cordate
 bases), venation by its architecture (craspedodromous hazel, the parallel arches of alder buckthorn, the willows'
 many fine loops, palmate lobed leaves, the acrodromous mock orange), the petiole, mottling, a few blemishes, bites
 and browned margins. `shrub_leaf_d`: the upper side's luminance factor (the impressed veins of the rugose species
@@ -241,13 +240,13 @@ The trees' leaf, needle and bark layers follow the shrubs' in the same arrays (t
 `TREES_TEXTURES.md`.
 
 **Occlusion.** The foliage bakes its own occlusion into the G-buffer's hemi term (the light inside the
-crown below) and the ray traced occlusion of DirectX 12 has no copy of it. A leaf's face turned
+crown below) and the ray traced occlusion has no copy of it. A leaf's face turned
 down sees the ground under the crown, in the crown's own shade, not the sky: its hemi falls to three tenths of an
 upward face's (`shrub_face_hemi`; the combine's sky term does not look at the normal) - lit by the whole sky, a
 white poplar's felted undersides, all a tall crown shows from below, read white over every tree of it, and the
 players took them for birches' white leaves; screen-space occlusion (GTAO, HBAO, the
 stock SSAO) takes three tenths of its share on the foliage material codes in the combine (`combine_1.ps`) - with
-all of it a crown's inside read up to a third darker on DirectX 11 than on DirectX 12, twice occluded. The blade
+all of it a crown's inside read up to a third darker without the ray traced occlusion than with it, twice occluded. The blade
 grass shares the codes and the rule.
 
 **Shading.** A bush is lit as one volume: a leaf's shading normal is partly the crown's (the gradient of the ellipsoid of
@@ -327,8 +326,8 @@ per draw): `m_V` reads zero in these passes, and the snow line and the leaves' d
 fruit and catkins"): `bloom_m2` and `catkin_m2` say how many a square metre of the crown's surface bears, counted on the
 photographs, so a small bush and a large one of a species bear alike; `bloom_place` says whether they are a twig's end or its
 axils, `bloom_from` the share of the bush's height they start at. Flowers at the twigs' ends stand on the crown's outside: a leaf's
-place bears one by the cube of its share of the sky, the sum over the crown kept. (`bloom_share` and `catkin_share` beside them are the DirectX
-generator's, shares of its nodes.)
+place bears one by the cube of its share of the sky, the sum over the crown kept. (Without them `bloom_share` and `catkin_share` say the share of the
+leaves' places that bear one.)
 
 **Flowers.** A rose's, a honeysuckle's or a pea flower is drawn as itself. An inflorescence is drawn floret by floret
 at the real size of its flowers (`da_shrub_bloom.ps`, "Inflorescences"): `bloom_size` is its length or breadth,
@@ -432,9 +431,11 @@ leaf records and 101 MB of indices; the process takes 4.6 GB of video memory the
 ## The data file
 
 `[shrub_species_N]`: `name`, `height` and `width` (share of the height) ranges, `classes`, `dead`, `spread_days`;
-`st_models` (its models in `meshes/da/shrubs`; a species without one that reads is no species); the architecture keys of the
-DirectX renderers' generator (`envelope`, `stems`, `l1_density`, ...; the Vulkan renderer reads `leaf_kind`, the `bloom_*`
-and `catkin_*` keys and `fruit_size` of them); the drawing keys (`leaf_outline`, `leaflet_ratio`, `translucency`,
+`st_models` (its models in `meshes/da/shrubs`; a species without one that reads is no species); the leaves, flowers,
+catkins and fruit (`leaf_kind`, `leaf_per_node`, `leaf_phyllo`, `leaf_droop`, `leaflets`, `leaflet_angle`, `bloom_place`,
+`bloom_share`, `bloom_size`, `bloom_m2`, `bloom_floret`, `bloom_droop`, `bloom_width`, `catkin_share`, `catkin_m2`,
+`catkin_len`, `catkin_droop`, `fruit_size`: what `da_veg.cpp` reads; the architecture keys of the DirectX renderers'
+generator left the data with them in 1.7.0); the drawing keys (`leaf_outline`, `leaflet_ratio`, `translucency`,
 `gloss`, `flutter`, `fold`, `underside`, `jitter`, `bloom_shape` (none, single, corymb, umbel, raceme, panicle,
 pea, cone, lacecap), `petals`, `fruit_shape` (none, berry, hip, drupe, pome, nut, capsule, cone, pod, cotton,
 aggregate), `fruits`,

@@ -80,53 +80,23 @@ void CBlender_deffer_aref::Compile(CBlender_Compile& C)
     {
         C.SetParams(1, false); //.
 
-        bool bUseATOC = (RImplementation.o.msaa_alphatest == CRender::MSAA_ATEST_DX10_0_ATOC);
-
         // codepath is the same, only the shaders differ
         // ***only pixel shaders differ***
         switch (C.iElement)
         {
         case SE_R2_NORMAL_HQ: // deffer
 
-            if (bUseATOC)
-            {
-                uber_deffer(C, true, "base", "base_atoc", true, 0, true);
-                C.r_Stencil(
-                    TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                C.r_ColorWriteEnable(false, false, false, false);
-                C.r_StencilRef(0x01);
-                //	Alpha to coverage.
-                C.RS.SetRS(XRDX11RS_ALPHATOCOVERAGE, TRUE);
-                C.r_End();
-            }
-
             uber_deffer(C, true, "base", "base", true, 0, true);
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
-            if (bUseATOC)
-                C.RS.SetRS(gvk::RS_ZFUNC, gvk::CMP_EQUAL);
             C.r_End();
             break;
 
         case SE_R2_NORMAL_LQ: // deffer
 
-            if (bUseATOC)
-            {
-                uber_deffer(C, false, "base", "base_atoc", true, 0, true);
-                C.r_Stencil(
-                    TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
-                C.r_StencilRef(0x01);
-                C.r_ColorWriteEnable(false, false, false, false);
-                //	Alpha to coverage.
-                C.RS.SetRS(XRDX11RS_ALPHATOCOVERAGE, TRUE);
-                C.r_End();
-            }
-
             uber_deffer(C, false, "base", "base", true, 0, true);
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
-            if (bUseATOC)
-                C.RS.SetRS(gvk::RS_ZFUNC, gvk::CMP_EQUAL);
             C.r_End();
             break;
 

@@ -1,19 +1,17 @@
 # The speed gate of the Vulkan-native work (docs/dead-air/vulkan-native/ARCHITECTURE.md, gate 6): the
-# reference save under the player's own settings, the renderers in turn, the median of the runs of each.
+# reference save under the player's own settings, the median of the runs.
 #
-#   tools\qa\vulkan\Measure-PlayerView.ps1                          # -r4 against -r6, three runs each
-#   tools\qa\vulkan\Measure-PlayerView.ps1 -Api '-r6' -Runs 1 -Tag anatomy
+#   tools\qa\vulkan\Measure-PlayerView.ps1                          # three runs
+#   tools\qa\vulkan\Measure-PlayerView.ps1 -Runs 1 -Tag anatomy
 #
-# The stand's probe starts every run from the player's user.ltx. The renderers alternate so a card that warms up
-# does not favour one of them. Runs land beside the stand's other runs as <Tag>-<api>-<n>.
+# The stand's probe starts every run from the player's user.ltx. Runs land beside the stand's other runs as <Tag>-<n>.
 [CmdletBinding()]
 param(
-    [string[]]$Api = @('-r4', '-r6'),
     [int]$Runs = 3,
     [string]$Tag = 'view',
     [string]$Save = 'qa_qs4',
-    # Console commands before the save loads; ray tracing off by default: DirectX 11 has none.
-    [string]$Pre = 'r__rtao 0;r__rt_gi 0;r__rt_shadows 0;r__rt_reflections 0',
+    # Console commands before the save loads.
+    [string]$Pre = '',
     [int]$SettleMs = 20000,
     [int]$FpsMs = 15000,
     [int]$Seconds = 300,
@@ -24,11 +22,11 @@ param(
     # Lua assignments for the scenario beside its timings (qa_render_cmds = {...}: console commands once the level stands).
     [string]$Set = '',
     [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
-    [string]$Out = 'D:\Games\Dead Air\_work\dx12-features-20260928\qa'
+    [string]$Out = 'D:\Games\Dead Air\_work\stand\qa'
 )
 
 $ErrorActionPreference = 'Stop'
-$stand = Join-Path $PSScriptRoot '..\dx12\Invoke-Dx12Stand.ps1'
+$stand = Join-Path $PSScriptRoot '..\stand\Invoke-Stand.ps1'
 $commands = 'rs_always_active on;r__framegen st_fg_off;rs_v_sync off;r__gpu_log 200'
 if ($Pre) { $commands = "$commands;$Pre" }
 $globals = "qa_fps_ms = $FpsMs; qa_settle_ms = $SettleMs"
@@ -36,15 +34,15 @@ if ($Set) { $globals = "$globals; $Set" }
 
 $rows = @()
 for ($n = 1; $n -le $Runs; $n++) {
-    foreach ($a in $Api) {
-        $name = "$Tag$a-$n"
+    . {
+        $name = "$Tag-$n"
         $csv = Join-Path ([IO.Path]::GetTempPath()) "$name.csv"
         # The sampler's own file output is buffered and lost when it is stopped; its standard output is not.
         $smi = Start-Process -FilePath nvidia-smi -PassThru -WindowStyle Hidden -RedirectStandardOutput $csv -ArgumentList `
             '--query-gpu=power.draw,utilization.gpu,temperature.gpu,enforced.power.limit', '--format=csv,noheader,nounits', '-lms', '500'
         try {
             $with = @{
-                Name = $name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "$a -always_active $Extra".Trim()
+                Name = $name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "-always_active $Extra".Trim()
                 Globals = $globals; PreCommands = $commands; Out = $Out; Rig = $Rig
             }
             if ($Bin) { $with.Bin = $Bin }
@@ -58,7 +56,6 @@ for ($n = 1; $n -le $Runs; $n++) {
         Remove-Item $csv -Force -ErrorAction SilentlyContinue
         $rows += [pscustomobject]@{
             Run   = $name
-            Api   = $a
             Fps   = if ($fps) { [double]$fps.Matches[0].Groups[1].Value } else { $null }
             Watts = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[0] } | Measure-Object -Average).Average, 1) } else { $null }
             Limit = if ($busy) { [math]::Round(($busy | ForEach-Object { [double]$_[3] } | Measure-Object -Average).Average) } else { $null }
@@ -76,11 +73,5 @@ function Get-Median([double[]]$v) {
     if ($s.Count % 2) { $s[($s.Count - 1) / 2] } else { ($s[$s.Count / 2 - 1] + $s[$s.Count / 2]) / 2 }
 }
 
-$median = @{}
-foreach ($a in $Api) {
-    $median[$a] = Get-Median @($rows | Where-Object { $_.Api -eq $a -and $_.Fps } | ForEach-Object Fps)
-    "median {0}: {1:N1} FPS over {2} run(s)" -f $a, $median[$a], @($rows | Where-Object { $_.Api -eq $a -and $_.Fps }).Count
-}
-if ($median['-r4'] -and $median['-r6']) {
-    "Vulkan against DirectX 11: {0:P1}" -f ($median['-r6'] / $median['-r4'] - 1)
-}
+$fpsValues = @($rows | Where-Object { $_.Fps } | ForEach-Object Fps)
+"median: {0:N1} FPS over {1} run(s)" -f (Get-Median $fpsValues), $fpsValues.Count

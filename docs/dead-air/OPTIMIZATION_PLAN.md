@@ -596,12 +596,12 @@ old and new builds alternated on one save measure the same (50.17 against 50.19 
   spin.
 - **The vegetation's frame walk** (`frame_pick`) runs on the workers, each run into a sink of its own. The records are
   given out afterwards in the walk's order, so the frame comes out byte for byte the single-threaded one (a hash of both
-  matched on R4, R5 and R6). The game thread's wait for it went from 0.74 ms to 0.10 ms. `r__veg_mt 0` is the switch.
-- **The submit thread.** Closing the immediate list, `ExecuteCommandLists`, the frame fence's signals and `Present`
-  leave the game thread through one FIFO a layer (`xrRender/submit_fifo.h`), in call order. The game thread reserves
-  the fence value and goes on. `Present` and `Submit` took 0.8 ms of it and take 0.1 ms now. Frame generation keeps
-  everything on the render thread (it owns the queue order and presents from its own thread), and exclusive fullscreen
-  presents there too: DXGI talks to the window thread from inside `Present`. `r__submit_thread 0` is the switch.
+  matched on DirectX 11, DirectX 12 and Vulkan when it was made). The game thread's wait for it went from 0.74 ms to 0.10 ms. `r__veg_mt 0` is the switch.
+- **The submit thread.** Closing the immediate list, the queue submissions, the frame fence's signals and the present
+  leave the game thread through one FIFO (`Vulkan/Core/submit_fifo.h`), in call order. The game thread reserves the
+  fence value and goes on. `Present` and `Submit` took 0.8 ms of it and take 0.1 ms now. Frame generation keeps
+  everything on the render thread: it owns the queue order and presents from its own thread (`SwapChain::PresentNow`).
+  `r__submit_thread 0` is the switch.
 - **The main view's statics** without trees record on four deferred contexts, whole passes in their sort order, so the
   G-buffer gets the same draws in the same order. The moving objects record in the same section and their lists wait
   for their old place after the statics, the trees and the cluster second pass. A worker closes each list. The game

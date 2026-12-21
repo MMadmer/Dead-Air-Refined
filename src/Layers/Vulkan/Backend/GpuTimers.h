@@ -3,7 +3,7 @@
 
 #pragma once
 
-// GPU pass timing for the DX11 renderer.
+// GPU pass timing.
 //
 // Until this existed the engine had no way to say what a render pass costs on the GPU: every
 // CStatTimer measures the CPU side of issuing the commands, which for a GPU-bound pass is
@@ -39,8 +39,8 @@ public:
         CombineBloom,
         CombineAA, // SMAA/FXAA/TAA
         CombinePost, // sun shafts, upscale, the final combine, flares, pp
-        // DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.6): each is bracketed where
-        // the feature's work is recorded, the ones of today's passes by the frame itself.
+        // Each is bracketed where the feature's work is recorded, the ones of today's passes by the frame
+        // itself.
         Ripple, // the water ripple steps on the direct queue (pixel path)
         JoinWait, // the direct queue waiting for the compute jobs at the join
         VrsRate, // the VRS rate image

@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The RT lane's GPU objects on either API (da_rt_device.h): native buffers and acceleration structures, their
-// builds, compacting copies and compacted sizes, bindless slots and upload memory. DirectX 12: xrD3D12's native
-// resources, recorded on the section's command list. Vulkan: xrVulkan's RT buffers and acceleration structures,
-// recorded on the immediate context; what the passes read by address or through the bindless set is ordered by
+// The RT lane's GPU objects (da_rt_device.h): native buffers and acceleration structures, their builds,
+// compacting copies and compacted sizes, bindless slots and upload memory - xrVulkan's RT buffers and
+// acceleration structures, recorded on the immediate context; what the passes read by address or through the bindless set is ordered by
 // full barriers, as the layer cannot see it.
 
 #include "stdafx.h"
@@ -13,7 +12,6 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-#if defined(DA_RT_LANE)
 struct DaRtSizeQuery
 {
     gvk::AccelSizeQuery* query{};
@@ -317,5 +315,4 @@ void DaRtSection::require_read(gvk::Resource* const* resources, u32 count)
         return;
     gvk::RequireRead(m_context, resources, count);
 }
-#endif
 } // namespace xray::render::RENDER_NAMESPACE

@@ -207,8 +207,8 @@ bool PrepareShader(const gvk::shader::ContainerView& view, Stage stage, std::vec
             u8(0xFF);
         b.count = u8(res.count);
         u8 cls = ClassOf(res.cls);
-        // A resource without a class (a converted module's resource its DXIL twin had not) keeps its binding from 96
-        // up and reads as null.
+        // A resource without a class (a converted module's resource past every register class) keeps its binding
+        // from 96 up and reads as null.
         if (cls != kClassUnknown && (res.reg + res.count > SlotLimit(cls) || res.binding != BaseOf(cls) + res.reg))
         {
             static constexpr char kFormat[] = "~ a shader resource has a register past the layer's limit (%s): it reads "

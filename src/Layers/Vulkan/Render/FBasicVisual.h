@@ -66,7 +66,7 @@ public:
     vis_data vis; // visibility-data
     ref_shader shader; // pipe state, shared
     // A static caster whose sun shadow ray tracing takes over (set by the RT scene, never on a
-    // swaying visual): the near and middle cascades skip it (dx12-features/dxr.md 3.5).
+    // swaying visual): the near and middle cascades skip it (render-features/raytracing.md 3.5).
     bool rt_static{};
     // The level shader it was compiled with (the index into the level's shader table, 0 = none): the procedural
     // plants key the stock models by their shader strings (da_veg.cpp).

@@ -277,7 +277,7 @@ bool operator==(const gvk::BlendDesc& desc1, const gvk::BlendDesc& desc2)
     if (desc1.IndependentBlendEnable != desc2.IndependentBlendEnable)
         return false;
 
-    for (int i = 0; i < 4 /*8*/ /*It's quick fix for dx11 port because of mispatch of desc*/; ++i)
+    for (int i = 0; i < 4; ++i)
     {
         if (desc1.RenderTarget[i].SrcBlend != desc2.RenderTarget[i].SrcBlend)
             return false;

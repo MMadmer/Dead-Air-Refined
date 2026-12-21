@@ -2,7 +2,7 @@
 -- save's heading plus qa_sf_heading degrees, one shot per r__dbg_snow view ("[qa] SHOT dbg<N>", NN.jpg in order).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name snow-facade -Scenario snow_facade -Save pripyat -KeepShaderCache -Seconds 200
---        -ExtraArgs '-r5 -always_active' -Globals 'qa_sf_depth = 0.6'
+--        -ExtraArgs '-always_active' -Globals 'qa_sf_depth = 0.6'
 --
 -- Header globals: qa_sf_depth (0.6 m), qa_sf_ice (still water's ice, m; none), qa_sf_heading (90),
 -- qa_sf_views ({ 0, 1, 3, 4 }).

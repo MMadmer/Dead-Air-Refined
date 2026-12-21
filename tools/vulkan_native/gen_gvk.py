@@ -654,7 +654,7 @@ INTERFACES = [
       "CreateSamplerState", "CreateQuery", "CreateDeferredContext", "CheckFormatSupport", "CheckFeatureSupport",
       "GetDeviceRemovedReason"], []),
     ("SwapChain", "Object", ["IDXGISwapChain", "IDXGISwapChain1"],
-     ["Present", "SetFullscreenState", "GetFullscreenState", "GetDesc", "ResizeBuffers", "ResizeTarget",
+     ["Present", "GetDesc", "ResizeBuffers", "ResizeTarget",
       "GetDesc1"],
      ["// A buffer of the chain (0: the current back buffer), with a reference added.",
       "virtual HRESULT GetBuffer(UINT Buffer, gvk::Texture2D** ppSurface) = 0;"]),

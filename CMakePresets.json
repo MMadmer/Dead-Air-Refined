@@ -40,8 +40,6 @@
       "configuration": "Debug",
       "targets": [
         "xr_3da",
-        "xrRenderPC_R4",
-        "xrRenderPC_R5",
         "GrizzlyDelta",
         "GrizzlyPack"
       ]
@@ -52,8 +50,6 @@
       "configuration": "Mixed",
       "targets": [
         "xr_3da",
-        "xrRenderPC_R4",
-        "xrRenderPC_R5",
         "GrizzlyDelta",
         "GrizzlyPack"
       ]
@@ -64,8 +60,6 @@
       "configuration": "Release",
       "targets": [
         "xr_3da",
-        "xrRenderPC_R4",
-        "xrRenderPC_R5",
         "GrizzlyDelta",
         "GrizzlyPack"
       ]
@@ -76,8 +70,6 @@
       "configuration": "ReleaseMasterGold",
       "targets": [
         "xr_3da",
-        "xrRenderPC_R4",
-        "xrRenderPC_R5",
         "GrizzlyDelta",
         "GrizzlyPack"
       ]

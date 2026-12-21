@@ -163,7 +163,7 @@ float4 main(vf I) : SV_Target
 
 	const float3 vreflect = reflect(view_w, water_n);
 #ifdef DA_PUDDLE_RT_REQUEST
-	// The ray traced reflections' request (da_puddle_refl_req.ps, dxr.md 3.7): the same mask and the
+	// The ray traced reflections' request (da_puddle_refl_req.ps, raytracing.md 3.7): the same mask and the
 	// same ripple normal, and where this pixel's mirror ray goes.
 	return float4(da_rt_oct_encode(normalize(vreflect)), pos_v.z, 1.0f);
 #else
@@ -193,7 +193,7 @@ float4 main(vf I) : SV_Target
 	bool rt_refl = false;
 	[branch] if (da_rt.x > 0.5f)
 	{
-		// Ray traced (dxr.md 3.7): the mirror ray this pixel requested, the sky where it missed.
+		// Ray traced (raytracing.md 3.7): the mirror ray this pixel requested, the sky where it missed.
 		// Only the puddle's own request: water drawn in front of this ground (a shallow bank)
 		// replaced it with the water's ray, and this pixel keeps the path below.
 		const int3 px = int3(I.hpos.xy, 0);

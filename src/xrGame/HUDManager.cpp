@@ -94,7 +94,7 @@ void CHUDManager::Render_First(u32 context_id)
         const auto root = O->H_Root();
         ScopeLock lock{ &render_lock };
         const bool wasInvisible = root->renderable_Invisible();
-        root->renderable_Invisible(GEnv.Render->GenerationIsR1());
+        root->renderable_Invisible(false);
         A->renderable_RenderBody(context_id, root);
         root->renderable_Invisible(wasInvisible);
     }

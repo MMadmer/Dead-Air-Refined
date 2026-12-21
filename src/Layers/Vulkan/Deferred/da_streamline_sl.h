@@ -53,10 +53,7 @@ struct StreamlineCamera
 // then DLSS-G) keeps the first. false = Streamline is off or the call failed.
 bool da_sl_constants(const StreamlineCamera& camera);
 
-// A texture as sl::Resource: the Direct3D 11 resource with state 0 on the DX11 module, the native Direct3D 12
-// resource with its current state on the DX12 module.
-sl::Resource da_sl_texture(gvk::Resource* resource, u32 d3d12State);
-// A texture of the Vulkan module as Streamline takes it: image, memory, view and the layout the layer put
+// A texture as Streamline takes it: image, memory, view and the layout the layer put
 // it into for the evaluate (gvk::PrepareNativeImage).
 sl::Resource da_sl_texture(const gvk::NativeImage& image);
 

@@ -1,7 +1,8 @@
 # Bloom and motion blur
 
-Both follow DOOM Eternal's renderer (from the static breakdown of its shaders) and run on DirectX 11, DirectX 12 and
-Vulkan alike. Shaders in `shaders/r3` of the compatibility overlay, passes in `src/Layers/xrRenderPC_R4`.
+Both follow DOOM Eternal's renderer (from the static breakdown of its shaders). Shaders in
+`shaders/r3` of the compatibility overlay, passes in `src/Layers/Vulkan/Deferred`
+(`r4_rendertarget_phase_da_bloom.cpp`, `r4_rendertarget_phase_da_mblur.cpp`).
 
 ## 1. Bloom pyramid
 

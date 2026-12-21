@@ -1,4 +1,4 @@
--- The game thread's time shares under a renderer setting (tools\qa\dx12\Invoke-Dx12Stand.ps1 -Scenario
+-- The game thread's time shares under a renderer setting (tools\qa\stand\Invoke-Stand.ps1 -Scenario
 -- profile_check): after the load, qa_render_cmds, a 3 s settle, then the engine's sampling profiler
 -- (dar_profile_start, xrGame da_profiler.cpp) over qa_profile_ms (10 s) with the frame rate over the same
 -- window, the self/inclusive top list and, per entry of qa_profile_callers, the share of the thread's

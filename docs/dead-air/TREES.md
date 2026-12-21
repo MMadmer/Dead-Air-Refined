@@ -18,8 +18,7 @@ A species exists in the game only when it has SpeedTree models: thirty species o
 orchards and streets, 105 models (87 grown in the open, 18 in a closed stand), each species with its dead look (`<species>_dead`) and the burnt ones of the stock's
 burnt trees (`_brn`, `_char`). A kind whose species has no model that reads stays stock.
 
-The Vulkan renderer (R6) draws these trees. The DirectX 11 (R4) and DirectX 12 (R5) renderers are frozen and cannot
-read `.st9`: under them the level's stock trees are drawn.
+The Vulkan renderer draws these trees.
 
 Data: `configs/dead_air_x64_trees.ltx` (written by `tools/trees/make_trees.py`, the generated tables in
 `TREE_DATA.md`); the models `meshes/da/trees/<model>.st9` (made by `tools/trees/speedtree`, the format in

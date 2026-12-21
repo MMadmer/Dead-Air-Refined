@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The Vulkan renderer module. It is the R4 renderer built against xrVulkan (see
-// docs/dead-air/VULKAN_RENDERER.md): one mode, offered where the adapter runs Vulkan 1.3 with what the
-// layer needs.
+// The Vulkan renderer module, the game's one renderer (docs/dead-air/VULKAN_RENDERER.md): one mode, offered where the
+// adapter runs Vulkan 1.3 with what the layer needs.
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Render/dxRenderFactory.h"
@@ -19,11 +18,11 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// Id 8: scripts compare renderer ids; 6 was OpenGL, 7 is DirectX 12, anything from 4 up takes the R3+ paths.
+// Id 8: old scripts compare the renderer's id, and every id from 4 up takes their paths for the full renderer.
 constexpr pcstr RENDERER_R6_MODE = "renderer_r6"; // id 8
 
-// r2_test_hw.cpp: whether the engine's adapter passes gvk::ProbeAdapter (cached per hardware).
-bool xrRender_test_vulkan();
+// r2_test_hw.cpp: whether the engine's adapter passes gvk::ProbeAdapter (a pass is cached per hardware); why not when not.
+bool xrRender_test_vulkan(pstr reason, size_t reasonSize);
 
 // The crash report's video memory lines: the figures the core keeps (gvk::NoteVideoMemory), safe in a crashed process.
 bool vulkan_gpu_memory(u32 vendorId, u32 deviceId, CrashGpuMemory& figures)
@@ -41,16 +40,19 @@ bool vulkan_gpu_memory(u32 vendorId, u32 deviceId, CrashGpuMemory& figures)
 class R6RendererModule final : public RendererModule
 {
     xr_vector<std::pair<pcstr, int>> modes;
+    string256 reason{};
 
 public:
     const xr_vector<std::pair<pcstr, int>>& ObtainSupportedModes() override
     {
         ZoneScoped;
 
-        if (modes.empty() && xrRender_test_vulkan())
+        if (modes.empty() && xrRender_test_vulkan(reason, sizeof(reason)))
             modes.emplace_back(RENDERER_R6_MODE, 8);
         return modes;
     }
+
+    pcstr UnavailableReason() override { return reason; }
 
     bool CheckGameRequirements() override
     {
@@ -66,10 +68,6 @@ public:
     {
         ZoneScoped;
         UNUSED(mode);
-
-        // What R4's own mode sets up: a feature level 11 device and the advanced post-processing.
-        ps_r2_sun_static = false;
-        ps_r2_advanced_pp = true;
 
         GEnv.Render = &RImplementation;
         GEnv.RenderFactory = &RenderFactoryImpl;

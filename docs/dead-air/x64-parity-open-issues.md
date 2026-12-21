@@ -17,16 +17,18 @@ validation rules are defined in [`PROJECT_RULES.md`](../../PROJECT_RULES.md).
   `smp_linear` (wrap), the `m_sunmask` ortho-projection is fed on both the old
   and the cascade sun paths, and a static-camera A/B on the rig shows the
   shadow patches drifting across the ground exactly as designed. What the
-  player actually sees is the mod's r3 (DX11) shader stack: the x64 port is
-  DX11-only, so every renderer mode compiles the mod's `shaders\r3` set (its
-  own `sky2.ps`, tonemap/combine with OGSE headers, sunshafts), while on x86
+  player actually sees is the mod's r3 shader stack: the x64 port has no DX9
+  path, and its renderer (DirectX 11 then, Vulkan alone since 1.7.0) compiles
+  the mod's `shaders\r3` set (its own `sky2.ps`, tonemap/combine with OGSE
+  headers, sunshafts), while on x86
   the default and common choice was the true DX9 `renderer_r2` with the mod's
   separate r2 stack. Different stack - different sky look and different
   contrast around the (subtle, weather-scaled) cloud shadows. Cosmetic parity
   of the r3 stack with the r2 look would be a content tuning task, not an
   engine one.
 
-- Report 20260826T075952 ("тени, лоды снова"): sun shadows "turn to mush" and
+- (The DirectX 11 renderer this entry and the next concern is gone since 1.7.0;
+  both stay for the record.) Report 20260826T075952 ("тени, лоды снова"): sun shadows "turn to mush" and
   drop out near the screen edges at particular view angles, and vegetation still
   vanishes at distance, on `renderer_r4` at fov 90 with the Extreme preset and
   `r3_msaa 2x`. The lod half was already audited line-by-line against the x86

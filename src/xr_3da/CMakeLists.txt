@@ -52,12 +52,8 @@ target_link_libraries(xr_3da
     xrGame
 )
 
-# The renderer modules are loaded by name (xrEngine/EngineAPI.cpp), the chosen one first; the program builds after them.
-add_dependencies(xr_3da
-    xrRenderPC_R4
-    xrRenderPC_R5
-    xrRenderPC_R6
-)
+# The renderer module is loaded by name (xrEngine/EngineAPI.cpp); the program builds after it.
+add_dependencies(xr_3da xrRenderPC_R6)
 
 set_target_properties(xr_3da PROPERTIES
     OUTPUT_NAME "xrEngine"

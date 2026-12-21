@@ -27,12 +27,7 @@ uniform float4	da_tree_mesh_lod;
 // bytes) - the three integers of da_tree_mesh and a word unused, da_tree_mesh_b, da_tree_mesh_lod, then the inverse of
 // a leaf card's mean area in its texture's square (da_tree_mesh_leaf_depth.vs) and three words unused.
 DA_RAW(da_tree_mesh_rec, t10);
-#ifdef GRIZZLY_SPIRV
 #define TREE_MESH_DRAW	, [[vk::builtin("DrawIndex")]] uint tree_draw : TREEDRAW
-#else
-#define TREE_MESH_DRAW
-static const uint tree_draw = 0u;
-#endif
 
 // The draw's constants (tree_mesh_setup: the first thing a vertex shader does).
 static uint3	tm_mesh;

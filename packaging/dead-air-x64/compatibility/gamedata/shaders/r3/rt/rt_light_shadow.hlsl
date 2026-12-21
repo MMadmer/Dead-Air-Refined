@@ -1,5 +1,5 @@
-// Ray traced shadows of the local lamps (dxr.md 3.12, 3.15): every lamp the tier traces in one pass, four lamps a slice of
-// one array (Vulkan: two bits a lamp, the count of its rays that reached the pixel, in one texel), which the lamps' volumes read in place of their shadow maps - or of no shadow at all, for the lamps the stock
+// Ray traced shadows of the local lamps (raytracing.md 3.12, 3.15): every lamp the tier traces in one pass, two bits a
+// lamp (the count of its rays that reached the pixel) in one texel, which the lamps' volumes read in place of their shadow maps - or of no shadow at all, for the lamps the stock
 // lit unshadowed (da_light_volume.ps). A ray leaves every render pixel's surface toward a point of the lamp's bulb (its
 // radius jittered frame by frame, so the temporal antialiasing softens the edge the way the bulb's size does) and stops
 // short of the lamp's own fixture. The scene's static world, moving objects and characters cast; a lamp the player
@@ -22,12 +22,8 @@ Texture2D<float>	ls_depth	: register( t0 );
 Texture2D<float4>	ls_position	: register( t1 );
 Texture2D<float4>	ls_normal	: register( t2 );
 
-#ifdef GRIZZLY_VULKAN
 // Two bits a lamp: the count of its rays that reached the pixel, every lamp in one texel.
 RWTexture2D<uint2>				ls_out	: register( u0 );
-#else
-RWTexture2DArray<unorm float4>	ls_out	: register( u0 );
-#endif
 
 // One shadow ray: 1 where it reaches the lamp.
 float ls_ray( float3 origin, float3 to_lamp, float tmax, uint mask, float cone )
@@ -52,12 +48,7 @@ float ls_ray( float3 origin, float3 to_lamp, float tmax, uint mask, float cone )
 // Every lamp lit: each lamp's count is all its rays.
 void ls_write_lit( uint2 pixel, uint rays )
 {
-#ifdef GRIZZLY_VULKAN
 	ls_out[ pixel ] = ( 0x55555555u * rays ).xx;
-#else
-	[loop] for ( uint m = 0u; m < lamp_count.z; ++m )
-		ls_out[ uint3( pixel, m ) ] = 1.0f;
-#endif
 }
 
 // The rays of lamp i that reach the point: all of them out of its reach, none from a surface facing away.
@@ -120,7 +111,6 @@ void main( uint3 id : SV_DispatchThreadID )
 	const uint count = min( lamp_count.x, 32u );
 	const float2 noise = rt_noise2( id.xy, view.scene.w );
 
-#ifdef GRIZZLY_VULKAN
 	// The lamps past the count stay lit.
 	uint2 word = ( 0x55555555u * rays ).xx;
 	[loop] for ( uint i = 0u; i < count; ++i )
@@ -133,18 +123,4 @@ void main( uint3 id : SV_DispatchThreadID )
 			word.y = ( word.y & ~( 3u << shift ) ) | lit;
 	}
 	ls_out[ id.xy ] = word;
-#else
-	[loop] for ( uint m = 0u; m < lamp_count.z; ++m )
-	{
-		float4 visibility = 1.0f;
-		[loop] for ( uint k = 0u; k < 4u; ++k )
-		{
-			const uint i = m * 4u + k;
-			[branch] if ( i >= count )
-				break;
-			visibility[ k ] = float( ls_lamp( i, p, n, hud, through, z_ray, cone, rays, noise ) ) / float( rays );
-		}
-		ls_out[ uint3( id.xy, m ) ] = visibility;
-	}
-#endif
 }

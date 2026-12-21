@@ -1,4 +1,4 @@
--- The ray traced reflections' requests of the water surfaces (phase_rt_reflections, dxr.md 3.7): the
+-- The ray traced reflections' requests of the water surfaces (phase_rt_reflections, raytracing.md 3.7): the
 -- forward water meshes again, water.vs and water.ps up to the reflection vector, into
 -- $user$rt_refl_req. Depth-tested less-equal against the scene without writing it (the water writes
 -- no depth either), no blending, two-sided like the water (1 is D3DCULL_NONE). The textures are the

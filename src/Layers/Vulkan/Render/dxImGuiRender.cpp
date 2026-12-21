@@ -6,8 +6,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// Dear ImGui on the Vulkan module. ImGui's DX11 backend (in xrEngine) compiles its shaders with FXC, and
-// Vulkan runs no DXBC: this is the same renderer over the same Direct3D 11 interfaces, its shaders through DXC.
+// Dear ImGui's renderer over the layer's interfaces, its shaders compiled through DXC.
 namespace
 {
 constexpr char imgui_vs[] = R"(

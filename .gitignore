@@ -14,7 +14,6 @@
 !Externals/fidelityfx-sdk/bin/
 !Externals/xess/bin/
 !Externals/dxc/bin/
-!Externals/DirectStorage/bin/
 [Bb]uild*/
 !tools/build/
 !tools/build/**

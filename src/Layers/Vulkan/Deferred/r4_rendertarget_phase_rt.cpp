@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The render-target side of ray tracing (docs/dead-air/dx12-features/dxr.md 5): its targets behind
+// The render-target side of ray tracing (docs/dead-air/render-features/raytracing.md 5): its targets behind
 // CRenderTarget::m_da_rt, the mirror requests of the water and the puddles, and the debug view.
 
 #include "stdafx.h"
@@ -13,7 +13,6 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-#if defined(DA_RT_LANE)
 // Accumulated ground wetness, published by the rain_params binder (r2.cpp).
 extern float g_da_rain_wetness;
 // The forward water surfaces of this frame (r4_rendertarget_phase_sky_water_velocity.cpp).
@@ -134,11 +133,9 @@ void da_rt_debug_blit(CBackend& cmd_list, CRenderTarget& target, DaRtTargets& rt
     cmd_list.set_Element(rt.s_debug->E[0]);
     da_rt_fullscreen(cmd_list, target);
 }
-#endif
 
 void da_rt_targets_create(CRenderTarget& target)
 {
-#if defined(DA_RT_LANE)
     da_rt_targets_destroy(target);
     if (!da_rt_available() || !(ps_r__rt_reflections || ps_r__rt_shadows || ps_r__rtao || ps_r__rt_gi))
         return;
@@ -171,7 +168,7 @@ void da_rt_targets_create(CRenderTarget& target)
     {
         rt->refl_req.create(r2_RT_rt_refl_req, w, h, gvk::FMT_A16B16G16R16F, 1);
         rt->refl.create(r2_RT_rt_refl, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
-        // The glossy surfaces' (dxr.md 3.9), for the quality the renderer started with.
+        // The glossy surfaces' (raytracing.md 3.9), for the quality the renderer started with.
         if (da_rt_tier_of(ps_r__rt_quality).gloss)
         {
             // One pixel of each 2x2 block a frame, the four in turn.
@@ -198,7 +195,7 @@ void da_rt_targets_create(CRenderTarget& target)
         rt->gi_aux[1].create(r2_RT_rt_gi_aux1, w, h, gvk::FMT_G16R16F, 1, uav);
         rt->gi_tmp.create(r2_RT_rt_gi_tmp, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
         rt->gi.create(r2_RT_rt_gi, w, h, gvk::FMT_A16B16G16R16F, 1, uav);
-        // The world cache of the traced light (dxr.md 3.15), cleared by its first pass.
+        // The world cache of the traced light (raytracing.md 3.15), cleared by its first pass.
         if (da_rt_tier_of(ps_r__rt_quality).gi_cache)
             rt->gi_cache = da_rt_buffer_create(kRtGiCacheBytes, "rt light cache");
         rt->gi_cache_clear = true;
@@ -217,19 +214,12 @@ void da_rt_targets_create(CRenderTarget& target)
     rt->t_sky0.create(r2_T_sky0);
     rt->t_sky1.create(r2_T_sky1);
     rt->t_tonemap.create(r2_RT_luminance_cur);
-#else
-    UNUSED(target);
-#endif
 }
 
 void da_rt_targets_destroy(CRenderTarget& target)
 {
-#if defined(DA_RT_LANE)
     if (target.m_da_rt)
         da_rt_release(target.m_da_rt->gi_cache);
     xr_delete(target.m_da_rt);
-#else
-    UNUSED(target);
-#endif
 }
 } // namespace xray::render::RENDER_NAMESPACE

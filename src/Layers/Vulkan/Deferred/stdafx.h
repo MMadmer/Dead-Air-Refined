@@ -12,13 +12,6 @@
 
 #include "Layers/Vulkan/Core/gvk.h"
 
-#define R_GL 0
-#define R_R1 1
-#define R_R2 2
-#define R_R3 3
-#define R_R4 4
-#define RENDER R_R4
-
 #include "Layers/Vulkan/Backend/HW.h"
 
 #include "Layers/Vulkan/Render/Shader.h"
@@ -29,7 +22,7 @@
 #include "Layers/Vulkan/Render/Blender.h"
 #include "Layers/Vulkan/Render/Blender_CLSID.h"
 
-#include "Common/_d3d_extensions.h"
+#include "Common/light_material.h"
 
 #include "Layers/Vulkan/Render/ResourceManager.h"
 #include "Layers/Vulkan/Render/xrRender_console.h"

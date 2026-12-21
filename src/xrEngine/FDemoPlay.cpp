@@ -172,7 +172,6 @@ void CDemoPlay::stat_Stop()
 
         FS.update_path(fname, "$app_data_root$", fname);
         CInifile res(fname, false, false, true);
-        res.w_float("general", "renderer", float(GEnv.Render->GetGeneration()), "generation-level required");
         res.w_float("general", "min", rfps_min, "absolute minimum");
         res.w_float("general", "max", rfps_max, "absolute maximum");
         res.w_float("general", "average", rfps_average, "average for this run");

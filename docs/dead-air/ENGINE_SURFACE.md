@@ -13,7 +13,11 @@ This file answers two questions with the same measurement.
    speed up.
 
 Everything below is measured against the fork point recorded in
-`UPSTREAM.md`, upstream commit `29030f81b`.
+`UPSTREAM.md`, upstream commit `29030f81b`. The tables were taken before
+1.7.0 left Vulkan as the only renderer: the renderer rows name the directories
+of that time (`Layers/xrRender`, `Layers/xrRenderDX11`, `Layers/xrRender_R2`,
+`Layers/xrRenderPC_R4`), whose code the game still uses now lives under
+`Layers/Vulkan`.
 
 ## How to reproduce the numbers
 
@@ -47,7 +51,7 @@ Plus 112 files added under `src/` that did not exist upstream at all - 104 of
 them code - including four subsystems that are entirely this project's:
 `xrContentSync` (the update and content-bundle client, 16 files),
 `xrCore/XMS` (the mod-module system), `xrCore/Content` (content pinning) and
-the DX11 render phases added under `Layers/xrRenderPC_R4` (water field,
+the render phases this project added to the renderer (water field,
 ripples, clouds, cloud map, puddle reflections, HUD shadow, visor drops, TAA,
 fire). 95 of the 104 carry this project's own copyright header; the other nine
 are ports that keep their source's.
@@ -110,7 +114,7 @@ Not all of it is a target. Most of it is not.
   subdirectories, `xrMiscMath` and this project's own `GrizzlyDelta` and `GrizzlyPack`; the rest,
   including the 120k-line `mp_gpprof_server`, is never linked), `src/editors/`
   (never referenced by any `add_subdirectory`), and the GL renderer, whose
-  sources are deliberately retained but excluded from the build. Deleting any
+  sources were then retained outside the build and are deleted since 1.7.0. Deleting any
   of it would change nothing the player runs. Optimising it would change
   nothing at all.
 - **multiplayer** - `game_sv_*`, `game_cl_*`, GameSpy, the net server, demo
@@ -204,7 +208,7 @@ visible NPC per frame. The distance gate added for it (`ph_ik_dist`, parity
 default 0, see `UPSTREAM.md`) skips the work at range but does not make the
 work cheaper - the solver itself has never been opened.
 
-### 7. Skinning - `Layers/xrRender/FSkinned.cpp` (809), `SkeletonX.cpp` (668)
+### 7. Skinning - `Layers/Vulkan/Render/FSkinned.cpp` (809), `SkeletonX.cpp` (668)
 
 Untouched in an otherwise heavily reworked renderer: bone transform preparation
 and the single/multi-weight paths, per skinned visual per frame.

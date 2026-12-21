@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Ray tracing device part (docs/dead-air/dx12-features/dxr.md 3.2, PLAN.md C8): availability, the
-// RT root signature (DirectX 12) or the samplers, constants and stand-ins of the Direct3D 11-path dispatches
-// (Vulkan), pipelines, the sections of the passes with their per-pass bindings and constants, and
-// the probe that proves the chain at start.
+// Ray tracing device part (docs/dead-air/render-features/raytracing.md 3.2): availability, the samplers,
+// constants and stand-ins of the dispatches, pipelines, the sections of the passes with their per-pass
+// bindings and constants, and the probe that proves the chain at start.
 
 #include "stdafx.h"
 
@@ -20,7 +19,7 @@ struct DaRtDevice
 {
     bool ready{};
     string256 reason{};
-    // The root signature's static samplers and constant buffer, as Direct3D 11 objects of the layer.
+    // The passes' samplers and constant buffer.
     gvk::SamplerState* samplers[4]{};
     gvk::Buffer* constants{};
     // Bound where a pass has no scene: a built top level without instances (every ray misses).
@@ -29,14 +28,12 @@ struct DaRtDevice
     // Read where a pass has no table, written where it has no raw output (zeros).
     DaRtBuffer* empty_table{};
     DaRtBuffer* empty_uav{};
-#if defined(DA_RT_LANE)
     struct Pipeline
     {
         xr_string key;
-        DaRtPipeline state{}; // DX12: device-owned; Vulkan: released with the device; null = failed
+        DaRtPipeline state{}; // released with the device; null = failed
     };
     xr_vector<Pipeline> pipelines;
-#endif
 };
 DaRtDevice g_rt_device;
 
@@ -49,11 +46,9 @@ void da_rt_refuse(pcstr format, ...)
     g_rt_device.ready = false;
 }
 
-#if defined(DA_RT_LANE)
 // What the probe writes where its ray misses the empty scene, plus the input texel.
 constexpr u32 da_rt_probe_magic = 0x52540000u;
 constexpr u32 da_rt_probe_size = 8;
-#endif
 
 // The root signature's static samplers (rt/rt_common.hlsli s0-s3), the constants' buffer, the empty
 // scene and the stand-ins.
@@ -112,7 +107,6 @@ bool da_rt_create_bindings()
     return true;
 }
 
-#if defined(DA_RT_LANE)
 // The whole chain once at start: the probe traces the empty scene from a native section with every
 // kind of binding and adds the input texel to its miss value; the result is read back.
 bool da_rt_probe()
@@ -214,7 +208,6 @@ bool da_rt_probe()
     }
     return true;
 }
-#endif
 } // namespace
 
 bool da_rt_device_ready() { return g_rt_device.ready; }
@@ -222,7 +215,6 @@ bool da_rt_device_ready() { return g_rt_device.ready; }
 pcstr da_rt_device_reason() { return g_rt_device.ready ? "" : g_rt_device.reason; }
 
 
-#if defined(DA_RT_LANE)
 DaRtPipeline da_rt_pipeline(pcstr file, pcstr entry, const DaDxcDefine* defines, u32 define_count)
 {
     if (!g_rt_device.constants)
@@ -249,7 +241,7 @@ DaRtPipeline da_rt_pipeline(pcstr file, pcstr entry, const DaDxcDefine* defines,
         Msg("! [rt] %s does not compile", key.c_str());
         return nullptr;
     }
-    // The container of the SPIR-V and its DXIL twin; the layer gives the bindless arrays and the push
+    // The SPIR-V container; the layer gives the bindless arrays and the push
     // constants their places in the pipeline layout.
     if (FAILED(HW.pDevice->CreateComputeShader(code.data(), code.size(), nullptr, &pipeline.state)))
         pipeline.state = nullptr;
@@ -257,7 +249,6 @@ DaRtPipeline da_rt_pipeline(pcstr file, pcstr entry, const DaDxcDefine* defines,
         Msg("! [rt] the pipeline of %s was refused", key.c_str());
     return pipeline.state;
 }
-#endif
 
 DaRtSection::DaRtSection()
 {
@@ -269,8 +260,8 @@ DaRtSection::DaRtSection()
     // wait for its recording thread every frame.
     gvk::SaveComputeSection(m_context, da_rt_max_inputs + 1, da_rt_max_outputs);
     m_context->CSSetSamplers(0, 4, g_rt_device.samplers);
-    // The passes read the depth and targets the frame still has bound for output: Direct3D 11 would read such an input as
-    // null (the native DX12 section never sees the rule). The pass's outputs come back when the section closes.
+    // The passes read the depth and targets the frame still has bound for output, which the layer would read as
+    // null inputs. The pass's outputs come back when the section closes.
     m_context->EndPass();
 }
 
@@ -294,7 +285,7 @@ bool DaRtSection::dispatch(const DaRtDispatch& d)
         std::memcpy(mapped.pData, d.constants, d.constants_size);
     m_context->Unmap(g_rt_device.constants, 0);
 
-    // Outputs before inputs (Direct3D 11 unbinds the input of a resource bound as an output); the scene
+    // Outputs before inputs (the layer unbinds the input of a resource bound as an output); the scene
     // follows the inputs at t16 (rt/rt_common.hlsli).
     gvk::UnorderedAccessView* outputs[da_rt_max_outputs]{};
     for (u32 i = 0; i < d.output_count; ++i)
@@ -331,19 +322,16 @@ void DaRtSection::uav_barrier(gvk::Resource* resource)
 void da_rt_device_create()
 {
     da_rt_device_destroy();
-#if defined(DA_RT_LANE)
     const CHWNativeCaps& caps = HW.native;
     const u32 model = da_dxc_native_model();
     CTimer timer;
     timer.Start();
     g_rt_device.ready = true;
-    if (da_native_disabled_features() & DaNativeDisableRT)
-        da_rt_refuse("switched off by -dx12_no_rt");
-    else if (caps.raytracingTier < 11)
+    if (caps.raytracingTier < 11)
         da_rt_refuse("the GPU or its driver has no Vulkan ray queries (VK_KHR_ray_query with acceleration structures and "
-                     "descriptor indexing)");
+                     "descriptor indexing), or -vk_no_rt");
     else if (!model)
-        da_rt_refuse("no shader model 6 compiler (DXC)%s", da_native_disabled_features() & DaNativeDisableSM6 ? ": -dx12_no_sm6" : "");
+        da_rt_refuse("no shader model 6 compiler (DXC)");
     else if (model < 0x65)
         da_rt_refuse("native passes reach shader model %x.%x only, 6.5 needed", model >> 4, model & 0xF);
     else if (!da_rt_create_bindings())
@@ -362,7 +350,7 @@ void da_rt_device_create()
     else
     {
         // Capability gaps are no errors; a chain that should have worked is.
-        const bool expected = caps.raytracingTier < 11 || model < 0x65 || (da_native_disabled_features() & DaNativeDisableRT);
+        const bool expected = caps.raytracingTier < 11 || model < 0x65;
         Msg("%c [rt] unavailable: %s", expected ? '*' : '!', g_rt_device.reason);
         if (ps_r__rt_reflections || ps_r__rt_shadows || ps_r__rtao || ps_r__rt_gi)
         {
@@ -370,15 +358,6 @@ void da_rt_device_create()
             ps_r__rt_reflections = ps_r__rt_shadows = ps_r__rtao = ps_r__rt_gi = 0;
         }
     }
-#else
-    da_rt_refuse("ray tracing needs DirectX 12 or Vulkan");
-    static bool reported = false;
-    if (!reported && (ps_r__rt_reflections || ps_r__rt_shadows || ps_r__rtao))
-    {
-        Msg("~ [rt] ray tracing needs DirectX 12 or Vulkan: the RTX settings are kept for them");
-        reported = true;
-    }
-#endif
 }
 
 void da_rt_device_destroy()

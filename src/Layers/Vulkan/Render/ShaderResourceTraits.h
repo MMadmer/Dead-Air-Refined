@@ -136,20 +136,7 @@ struct ShaderTypeTraits<SGS>
 
     static inline const char* GetCompilationTarget()
     {
-        switch (HW.FeatureLevel)
-        {
-        case gvk::FEATURE_LEVEL_10_0:
-            return "gs_4_0";
-        case gvk::FEATURE_LEVEL_10_1:
-            return "gs_4_1";
-        case gvk::FEATURE_LEVEL_11_0:
-        case gvk::FEATURE_LEVEL_11_1:
-        case gvk::FEATURE_LEVEL_12_0:
-        case gvk::FEATURE_LEVEL_12_1:
-            return "gs_5_0";
-        }
-        NODEFAULT;
-        return "gs_4_0";
+        return "gs_5_0";
     }
 
     static void GetCompilationTarget(const char*& target, const char*& entry, const char* /*data*/)
@@ -260,19 +247,6 @@ struct ShaderTypeTraits<SCS>
 
     static inline const char* GetCompilationTarget()
     {
-        switch (HW.FeatureLevel)
-        {
-        case gvk::FEATURE_LEVEL_10_0:
-            return "cs_4_0";
-        case gvk::FEATURE_LEVEL_10_1:
-            return "cs_4_1";
-        case gvk::FEATURE_LEVEL_11_0:
-        case gvk::FEATURE_LEVEL_11_1:
-        case gvk::FEATURE_LEVEL_12_0:
-        case gvk::FEATURE_LEVEL_12_1:
-            return "cs_5_0";
-        }
-
         return "cs_5_0";
     }
 
@@ -337,10 +311,6 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
 {
     typename ShaderTypeTraits<T>::MapType& sh_map = GetShaderMap<typename ShaderTypeTraits<T>::MapType>();
     pcstr key = name;
-    // A DXBC twin (dxc.md 3.6) lives next to the DXIL shader of the same name.
-    string_path fxc_key;
-    if (flags & RSC_FXC)
-        key = strconcat(sizeof(fxc_key), fxc_key, name, "|fxc");
     auto iterator = sh_map.find(pstr(key));
 
     if (iterator != sh_map.end())
@@ -370,7 +340,7 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
             shName[size] = 0;
         }
 
-        // Mesh and amplification shaders (R5 in DXC mode, mesh.md 3.6): "name#ms" in the vertex slot
+        // Mesh and amplification shaders (mesh.md 3.6): "name#ms" in the vertex slot
         // and "name#as" in the geometry slot are name.ms / name.as. They have no stand-in: a failure
         // leaves sh null for the caller to see.
         pcstr extension = ShaderTypeTraits<T>::GetShaderExt();

@@ -15,9 +15,7 @@
 
 // The Vulkan renderer's lists: a draw's runs near to far in this many bands of the depth past the view's near plane,
 // half an octave each (da_clusters.cpp, kBands): its counters, a band each, are laid out by da_cluster_args.cs.
-#ifdef GRIZZLY_VULKAN
 #define DA_CL_BANDS 16u
-#endif
 
 struct DaCluster
 {

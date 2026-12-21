@@ -2,9 +2,10 @@
 
 Glossy opaque surfaces (wet roads and ground, car bodies, polished floors) mirror what the screen shows of the
 world, after DOOM Eternal's `computessrtrace` and its temporal upscale, wherever the ray traced glossy reflections
-(`dx12-features/dxr.md` 3.9) do not run: DirectX 11, and DirectX 12 or Vulkan with ray traced reflections off.
+(`render-features/raytracing.md` 3.9) do not run: with ray traced reflections off or on a GPU without ray tracing.
 Shaders `da_ssr.h`, `da_ssr_trace.ps`, `da_ssr_temporal.ps` and `combine_1.ps` in the compatibility overlay; engine
-`src/Layers/xrRenderPC_R4/r4_rendertarget_phase_ssr.cpp`.
+`src/Layers/Vulkan/Deferred/r4_rendertarget_phase_ssr.cpp`. The DirectX columns below were measured before 1.7.0
+removed those renderers.
 
 ## 1. What was there
 

@@ -9,18 +9,6 @@
 
 namespace xray::render
 {
-namespace render_r4
-{
-class dxFontRender;
-}
-namespace render_gl
-{
-class dxFontRender;
-}
-namespace render_r5
-{
-class dxFontRender;
-}
 namespace render_r6
 {
 class dxFontRender;
@@ -31,9 +19,6 @@ class IFontRender;
 
 class ENGINE_API CGameFont final : public IGameFont
 {
-    friend class xray::render::render_r4::dxFontRender;
-    friend class xray::render::render_gl::dxFontRender;
-    friend class xray::render::render_r5::dxFontRender;
     friend class xray::render::render_r6::dxFontRender;
 
 private:

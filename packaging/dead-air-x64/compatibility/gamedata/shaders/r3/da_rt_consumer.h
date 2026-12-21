@@ -1,7 +1,7 @@
 #ifndef	da_rt_consumer_h_included
 #define	da_rt_consumer_h_included
 
-// What the engine shaders read of the ray tracing passes (docs/dead-air/dx12-features/dxr.md 3.5-3.9).
+// What the engine shaders read of the ray tracing passes (docs/dead-air/render-features/raytracing.md 3.5-3.9).
 // da_rt: x reflections (1 water and puddles, 2 glossy surfaces too), y sun shadows, z ambient occlusion live
 // this frame (0/1), w quality. It is zero on DirectX 11 and whenever an effect is off, and every consumer
 // branches on it at run time: no permutation, no restart, and the frame without ray tracing is the frame it
@@ -12,7 +12,7 @@ uniform float4		da_rt;
 // the confidence (0 = the sky's cube).
 Texture2D			s_rt_gloss;
 
-// The traced global illumination (dxr.md 3.11, 3.15): da_rt_gi.x = 1 while it ran this frame, y the share of the stock
+// The traced global illumination (raytracing.md 3.11, 3.15): da_rt_gi.x = 1 while it ran this frame, y the share of the stock
 // ambient's shortfall of sky it takes away, z the least share of the stock ambient it leaves, w the gain of its bounced
 // light; s_rt_gi rgb the light that bounced off what the sun and the lamps lit (added to the stock ambient), a the share
 // of the sky the rays saw (< 0: nothing traced there yet).

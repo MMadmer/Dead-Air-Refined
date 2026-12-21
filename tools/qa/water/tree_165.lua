@@ -2,7 +2,7 @@
 -- gale, the camera as it was saved; three shots 0.7 s apart ("[qa] tree SHOT nn"). Lying wood must hold still between
 -- them while the standing trees around it move. The "[wind-veg] ... rigid, N lying" line counts what was taken out.
 --
---   tools\qa\Run-WaterQa.ps1 -Name tree165 -Scenario tree_165 -Save tree165 -KeepShaderCache -Seconds 90 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name tree165 -Scenario tree_165 -Save tree165 -KeepShaderCache -Seconds 90
 local stage, t0, frames, shots, shot_frame = "start", 0, 0, 0, -1
 local function cmd(s) get_console():execute(s) end
 local function say(s) printf(s) cmd("flush") end

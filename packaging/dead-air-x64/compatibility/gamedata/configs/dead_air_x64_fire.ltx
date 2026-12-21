@@ -1,8 +1,8 @@
 ; Dead Air: Refined x64 - the shader fire.
 ;
 ; A campfire's flame is not a sprite flipbook any more: the effect names listed in [shader_fire]
-; are drawn as a flame volume marched in a pixel shader (da_fire.ps) with a smoke plume that the
-; engine simulates and the wind service drives (CDaFireEffect). The flame leans downwind by the
+; are drawn as a simulated flame volume with a smoke plume that the wind service drives
+; (CDaFireEffect). The flame leans downwind by the
 ; AGA correlation, shortens in wind (Thomas), puffs at 1.5/sqrt(D) Hz and tears off tongues in
 ; gusts; the smoke rises as a bent-over buoyant plume (Briggs' two-thirds law), takes the wind of
 ; its own height and spreads with distance.
@@ -11,12 +11,11 @@
 ; nothing (the glow sprites the shader flame makes redundant). Every other effect keeps its
 ; sprites; the sparks, the heat haze and the air drawn into the fire stay as they are.
 ;
-; The Vulkan renderer draws no marched flame: there every fire is the simulated volume described
-; further down, at any distance and on every preset, with a grid of its own, and the smoke that
-; leaves the volume's box goes on as a thin plume. It reads a preset from [shader_volume_<name>]
-; where this file has one (the sections after the presets: each inherits its preset and states
-; what the volume takes differently), and from [shader_fire_<name>] otherwise. The DirectX
-; renderers read [shader_fire_<name>] alone.
+; Every fire is the simulated volume described further down, at any distance and on every preset,
+; with a grid of its own, and the smoke that leaves the volume's box goes on as a thin plume. A
+; preset is read from [shader_volume_<name>] where this file has one (the sections after the
+; presets: each inherits its preset and states what the volume takes differently), and from
+; [shader_fire_<name>] otherwise.
 
 [shader_fire]
 explosions\effects\campfire_flame               = campfire
@@ -29,9 +28,7 @@ explosions\effects\campfire_flame_bed_fireplace = fireplace
 
 ; base_height  metres above the effect origin where the flame starts (the fuel bed)
 ; radius       fuel bed radius, m
-; height       calm mean flame height, m
 ; intensity    emission gain
-; lean         wind tilt gain, 1 = the AGA correlation
 ; smoke        1 = a plume, 0 = none
 ; smoke_rate   puffs per second
 ; smoke_life   seconds a puff lives, +-25%
@@ -40,11 +37,10 @@ explosions\effects\campfire_flame_bed_fireplace = fireplace
 ; smoke_grey   0 = light grey (a well-burning fire), 1 = dark resinous soot
 ; heat_kw      convective heat release, drives the plume rise
 ;
-; Within r__fire_fluid_dist of the camera and on the two top presets the nearest such fire is
-; simulated instead: a combusting fluid on a 64x96x64 grid whose fuel comes off the surfaces
-; the fire actually stands on, so the flame's base follows the wood, the ground or a rooftop
-; cell by cell, and the wind blows through the volume itself. These keys tune it; lengths are
-; metres, rates per second.
+; The flame is a combusting fluid on a 64x96x64 grid whose fuel comes off the surfaces the fire
+; actually stands on, so the flame's base follows the wood, the ground or a rooftop cell by cell,
+; and the wind blows through the volume itself. These keys tune it; lengths are metres, rates per
+; second.
 ;
 ; fluid_base        the fuel disc's centre above the effect origin
 ; fluid_bed         how far above and below it a surface still counts as fuel
@@ -68,8 +64,6 @@ explosions\effects\campfire_flame_bed_fireplace = fireplace
 ; fluid_ember       the glow the hot gas leaves on the wood under it
 ; fluid_core_t      the temperature that reads as a white core
 ;
-; Read by the Vulkan renderer alone:
-;
 ; fluid_flame       how hard a flame's soot radiates (a blast's: fluid_emission)
 ; fluid_ceiling     the level a flame's strongest colour channel runs up to, 1 = full; its hue is kept
 ;                   on the way. 0 (a blast) cuts the brightness at a fixed level, a fireball's colours
@@ -83,9 +77,7 @@ explosions\effects\campfire_flame_bed_fireplace = fireplace
 [shader_fire_campfire]
 base_height = 0.45
 radius      = 0.32
-height      = 0.8
 intensity   = 1.0
-lean        = 1.0
 smoke       = 1
 smoke_rate  = 10
 smoke_life  = 12
@@ -123,9 +115,7 @@ fluid_smoulder_rate  = 0.8
 [shader_fire_campfire_big]
 base_height = 0.4
 radius      = 0.6
-height      = 1.9
 intensity   = 1.1
-lean        = 1.0
 smoke       = 1
 smoke_rate  = 18
 smoke_life  = 20
@@ -154,9 +144,7 @@ fluid_core_t    = 2.5
 [shader_fire_fireplace]
 base_height = 0.15
 radius      = 0.22
-height      = 0.7
 intensity   = 0.9
-lean        = 0.3
 smoke       = 0
 
 fluid_base      = 0.08
@@ -167,17 +155,17 @@ fluid_absorb    = 1.8
 fluid_ember     = 1.0
 fluid_core_t    = 1.7
 
-; The sprites the Vulkan renderer's volume takes the place of beside the ones in [shader_fire]. The
+; The sprites the volume takes the place of beside the ones in [shader_fire]. The
 ; game lights a camp fire and puts one out with groups of their own, a sprite flame and a sprite
 ; smoke among them, played over the fire's effect: the volume grows from its bed and goes out in its
 ; own steam, so those two draw nothing there. The sparks of both groups stay. Same values as in
-; [shader_fire]; the DirectX renderers do not read this table.
+; [shader_fire].
 [shader_volume]
 explosions\effects\campfire_flame_enabled  = off
 explosions\effects\campfire_flame_blowout  = off
 explosions\effects\campfire_smoke_disabled = off
 
-; What the Vulkan renderer's volume takes differently from the presets above.
+; What the volume takes differently from the presets above.
 ;
 ; A dry wood fire smokes little: a thin blue-grey haze over the flame, and a thin plume over the box.
 ; Going out, the bed stops feeding the flame over fluid_douse seconds; the soaked wood answers with

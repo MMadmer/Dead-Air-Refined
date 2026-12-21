@@ -5,7 +5,7 @@
 --   qa_switch_modes = "label:on command|on command:off command|off command;..."
 --   qa_switch_settle, qa_switch_measure: the milliseconds a mode settles for and is measured for (3000, 4000)
 --
---   tools\qa\Run-WaterQa.ps1 -Name switch -Scenario frame_switch -Save <save> -KeepShaderCache -Seconds 300 -ExtraArgs "-r6 -always_active" -Globals ...
+--   tools\qa\Run-WaterQa.ps1 -Name switch -Scenario frame_switch -Save <save> -KeepShaderCache -Seconds 300 -ExtraArgs "-always_active" -Globals ...
 local stage, since, frames, frames0 = "wait", 0, 0, 0
 local plan, step = {}, 0
 

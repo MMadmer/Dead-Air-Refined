@@ -27,16 +27,11 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _ps, bool bFog, BOOL bZtest, BO
     // Create shaders
     {
         dest.ps = RImplementation.Resources->_CreatePS(_ps);
-        u32 flags = 0;
-        if (dest.ps->constants.dx9compatibility)
-            flags |= gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
-        dest.vs = RImplementation.Resources->_CreateVS(_vs, flags);
+        dest.vs = RImplementation.Resources->_CreateVS(_vs);
         dest.gs = RImplementation.Resources->_CreateGS("null");
         dest.hs = RImplementation.Resources->_CreateHS("null");
         dest.ds = RImplementation.Resources->_CreateDS("null");
         dest.cs = RImplementation.Resources->_CreateCS("null");
-        // Every stage exists before the table is merged: a twin may still replace one.
-        UnifyShaderFormats();
         ctable.merge(&dest.ps->constants);
         ctable.merge(&dest.vs->constants);
     }
@@ -83,7 +78,7 @@ u32 CBlender_Compile::i_Sampler(LPCSTR _name) const
     fix_texture_name(name);
 
     // Find index
-    ref_constant C = ctable.get(name, ctable.dx9compatibility ? RC_sampler : u16(-1));
+    ref_constant C = ctable.get(name);
     if (!C)
         return u32(-1);
 
@@ -133,7 +128,7 @@ u32 CBlender_Compile::r_Sampler(
     dwStage = i_Sampler(_name);
     if (u32(-1) != dwStage)
     {
-        r_dx11Texture(_name, texture, true);
+        r_dx11Texture(_name, texture);
 
         // force ANISO-TF for "s_base"
         if ((0 == xr_strcmp(_name, "s_base")) && (fmin == gvk::TEXF_LINEAR))

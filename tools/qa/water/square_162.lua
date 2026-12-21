@@ -3,7 +3,7 @@
 -- switched off in turn (the lamp shadow cache, the lamp's detail casters, the player's shadow model). Each shot is
 -- announced as "[qa] SHOT nn <label>".
 --
---   tools\qa\Run-WaterQa.ps1 -Name sq162 -Scenario square_162 -Save qa_square -KeepShaderCache -Seconds 150 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name sq162 -Scenario square_162 -Save qa_square -KeepShaderCache -Seconds 150
 local stage, t0, frames = "start", 0, 0
 local shots, shot_frame = 0, -1
 local eye, dir0

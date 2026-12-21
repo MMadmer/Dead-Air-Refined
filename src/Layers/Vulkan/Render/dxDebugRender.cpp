@@ -80,7 +80,7 @@ void dxDebugRender::add_lines(
 
 void dxDebugRender::NextSceneMode()
 {
-    // XXX: Fix overdraw on DX10+, OpenGL
+    // XXX: the overdraw mode is not implemented.
 }
 
 void dxDebugRender::ZEnable(bool bEnable)
@@ -95,8 +95,7 @@ void dxDebugRender::CacheSetXformWorld(const Fmatrix& M) { RCache.set_xform_worl
 void dxDebugRender::CacheSetCullMode(CullMode m) { RCache.set_CullMode(CULL_NONE + m); }
 void dxDebugRender::SetAmbient(u32 colour)
 {
-    //	TODO: DX11: Check if need this for DX11
-    VERIFY(!"Not implemented for DX11");
+    VERIFY(!"Not implemented");
     UNUSED(colour);
 }
 

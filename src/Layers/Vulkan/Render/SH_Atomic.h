@@ -31,7 +31,6 @@ struct ECORE_API SVS : public xr_resource_named
 {
     gvk::VertexShader* sh;
     R_constant_table constants;
-    bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ref_input_sign signature;
     SVS();
@@ -44,7 +43,6 @@ struct ECORE_API SPS : public xr_resource_named
 {
     gvk::PixelShader* sh;
     R_constant_table constants;
-    bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SPS();
 };
@@ -55,7 +53,6 @@ struct ECORE_API SGS : public xr_resource_named
 {
     gvk::GeometryShader* sh;
     R_constant_table constants;
-    bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SGS();
 };
@@ -65,7 +62,6 @@ struct ECORE_API SHS : public xr_resource_named
 {
 	gvk::HullShader* sh;
     R_constant_table constants;
-    bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SHS();
 };
@@ -75,7 +71,6 @@ struct ECORE_API SDS : public xr_resource_named
 {
     gvk::DomainShader* sh;
     R_constant_table constants;
-    bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SDS();
 };
@@ -85,7 +80,6 @@ struct ECORE_API SCS : public xr_resource_named
 {
     gvk::ComputeShader* sh;
     R_constant_table constants;
-    bool dxil{}; // DXC output (R5 in DXC mode); a graphics pipeline never mixes formats
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SCS();
 };
@@ -112,7 +106,7 @@ struct ECORE_API SDeclaration : public xr_resource_flagged
     xr_map<const xr_vector<u8>*, gvk::InputLayout*> vs_to_layout[R__NUM_CONTEXTS];
     xr_vector<gvk::InputElementDesc> dx11_dcl_code;
 
-    //	Use this for DirectX10 to cache DX9 declaration for comparison purpose only
+    //	The legacy declaration, kept for comparison only
     xr_vector<VertexElement> dcl_code;
     SDeclaration() = default;
     ~SDeclaration();

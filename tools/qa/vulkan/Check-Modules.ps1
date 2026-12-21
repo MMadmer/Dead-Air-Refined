@@ -1,25 +1,23 @@
 # Gate 4 of the Vulkan-native work (docs/dead-air/vulkan-native/ARCHITECTURE.md, section 10): the modules
 # the game holds after a level is loaded on Vulkan, and who brought each DirectX module among them.
 #
-#   tools\qa\vulkan\Check-Modules.ps1                 # the reference save on -r6
-#   tools\qa\vulkan\Check-Modules.ps1 -Api '-r4'      # the same list for a frozen renderer, to compare
+#   tools\qa\vulkan\Check-Modules.ps1                 # the reference save
 #
 # The stand runs its scenario as always; once the scenario has printed its frame rate the level is loaded
 # and every renderer feature has drawn, and the module list is read from the stand's own process.
 [CmdletBinding()]
 param(
-    [string]$Api = '-r6',
     [string]$Save = 'qa_qs4',
     [string]$Name = 'modules',
     [string]$Pre = '',
     [int]$Seconds = 240,
     [string]$Bin = '',
     [string]$Rig = 'D:\Games\Dead Air\_qa\lightdiag',
-    [string]$Out = 'D:\Games\Dead Air\_work\dx12-features-20260928\qa'
+    [string]$Out = 'D:\Games\Dead Air\_work\stand\qa'
 )
 
 $ErrorActionPreference = 'Stop'
-$stand = Join-Path $PSScriptRoot '..\dx12\Invoke-Dx12Stand.ps1'
+$stand = Join-Path $PSScriptRoot '..\stand\Invoke-Stand.ps1'
 $gate = Join-Path $PSScriptRoot '..\..\vulkan_native\modules_gate.py'
 $log = Join-Path $Rig 'appdata\logs\grizzly_admin.log'
 $commands = 'rs_always_active on'
@@ -27,7 +25,7 @@ if ($Pre) { $commands = "$commands;$Pre" }
 $marker = '\[qa\] FPS '
 
 $stand_args = @{
-    Name = $Name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "$Api -always_active"
+    Name = $Name; Scenario = 'user_view'; Save = $Save; Seconds = $Seconds; ExtraArgs = "-always_active"
     Globals = 'qa_fps_ms = 4000; qa_settle_ms = 30000; qa_hold_ms = 20000'; PreCommands = $commands; Out = $Out; Rig = $Rig
 }
 if ($Bin) { $stand_args.Bin = $Bin }

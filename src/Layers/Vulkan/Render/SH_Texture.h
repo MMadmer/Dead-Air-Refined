@@ -32,8 +32,8 @@ public:
         + mtMaxComputeShaderTextures
     };
 
-    //	Since DX11 allows up to 128 unique textures,
-    //	distance between enum values should be at leas 128
+    //	Since up to 128 unique textures are allowed,
+    //	distance between enum values should be at least 128
     enum ResourceShaderType //	Don't change this since it's hardware-dependent
     {
         rstPixel = 0,

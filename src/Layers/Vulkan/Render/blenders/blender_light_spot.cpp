@@ -5,7 +5,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// The stock spot accumulation: OpenGL's (DirectX 11, 12 and Vulkan light the lamps as volumes, da_light_volumes.h).
+// The stock spot accumulation (the lamps are lit as volumes, da_light_volumes.h).
 
 
 void CBlender_accum_volumetric_msaa::Compile(CBlender_Compile& C)

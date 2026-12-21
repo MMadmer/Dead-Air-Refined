@@ -22,8 +22,6 @@ target_include_directories(xrRenderPC_R6
     "${CMAKE_SOURCE_DIR}/Externals/OpenAutomate/inc"
     "${CMAKE_SOURCE_DIR}/sdk/include"
     "${CMAKE_SOURCE_DIR}/sdk/include/nvapi"
-    # FlexibleVertexFormat.h of Backend/BufferUtils.cpp; goes with the vertex vocabulary of gvk_vertex.h.
-    "${CMAKE_SOURCE_DIR}/sdk/include/DirectXMesh"
 )
 
 target_link_libraries(xrRenderPC_R6

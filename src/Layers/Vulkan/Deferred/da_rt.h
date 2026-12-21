@@ -1,13 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Ray tracing, the "RTX" category (docs/dead-air/dx12-features/dxr.md 3.2): the public surface the
-// frame calls at the points of PLAN.md 2.5. Never part of a quality preset. The R4 module compiles
-// every function as "off"; R5 (DirectX 12) and R6 (Vulkan) trace.
+// Ray tracing, the "RTX" category (docs/dead-air/render-features/raytracing.md 3.2): the public surface the
+// frame calls. Never part of a quality preset.
 #pragma once
-
-// The modules whose device traces rays (the RT lane): DirectX 12 (xrD3D12) and Vulkan (xrVulkan).
-#define DA_RT_LANE 1
 
 class IRenderable;
 
@@ -26,7 +22,7 @@ enum class RtEffect : u32
     Count
 };
 
-// RT usable this session: tier >= 1.1, DXC up, RT device init ok, no MSAA, no -dx12_no_rt. Independent
+// RT usable this session: tier >= 1.1, DXC up, RT device init ok, no MSAA, no -vk_no_rt. Independent
 // of the effect settings, so the menu never locks a player out of turning one on.
 bool da_rt_available();
 
@@ -42,15 +38,14 @@ void da_rt_frame_begin();
 // An effect runs this frame (latched).
 bool da_rt_live(RtEffect effect);
 // This frame's AO slot runs RTAO (latched in da_rt_frame_begin, before async fork A): the async
-// path records no GTAO job then (PLAN.md C18).
+// path records no GTAO job then.
 bool da_rt_ao_live();
 // r__rt_quality of this frame: 0 low, 1 medium, 2 high.
 u32 da_rt_quality();
 // The `da_rt` shader constant: x reflections, y sun shadows, z AO live this frame (0/1), w quality.
-// Zeros on DX11.
 Fvector4 da_rt_constants();
 // The `da_rt_gi` shader constant: x the traced global illumination this frame (0/1), y the share of the stock ambient's
-// shortfall of sky it takes away, z the least share it leaves, w the gain of its bounced light. Zeros on DX11.
+// shortfall of sky it takes away, z the least share it leaves, w the gain of its bounced light.
 Fvector4 da_rt_gi_constants();
 
 // Level lifetime (r2_loader.cpp): from the end of level_Load the visuals may be walked - there when an
@@ -76,7 +71,7 @@ void da_rt_gi_pass(CBackend& cmd_list);     // after the AO slot, before combine
 const ref_rt* da_rt_gloss_scene_target();
 void da_rt_reflections_pass(CBackend& cmd_list); // after the scene grab, before the puddles
 
-// Lamps (dxr.md 3.12, 3.15). The nearest lamps of the frame, shadowed and unshadowed, to the tier's count take their
+// Lamps (raytracing.md 3.12, 3.15). The nearest lamps of the frame, shadowed and unshadowed, to the tier's count take their
 // shadow from rays: the shadowed faces chosen leave `shadowed` for `traced` (a point lamp with all its faces), the
 // unshadowed lamps chosen stay in `unshadowed` and light through the masks; a shadowed lamp whose map something else
 // reads keeps it (a volumetric beam's, the plants' that cast into it, a reach past the characters the scene

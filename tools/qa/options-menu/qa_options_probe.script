@@ -54,7 +54,7 @@ local function probe()
 	say("renderer_id=" .. tostring(dlg.combo_renderer:CurrentID()) .. " adv_rows=" .. tostring(#dlg.m_preconditions))
 
 	-- The video tab: subsections and rows as the layout file and the renderer's capabilities make
-	-- them; the renderer combo is a row of its own now.
+	-- them; the renderer combo is hidden and holds Vulkan alone.
 	local console = get_console()
 	say("caps=" .. tostring(console:get_string("r__caps")) ..
 		" renderer=" .. tostring(console:get_token("renderer")) ..

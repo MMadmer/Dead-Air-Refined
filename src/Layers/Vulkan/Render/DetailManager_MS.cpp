@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Mesh-shader grass (docs/dead-air/dx12-features/mesh.md 3.2-3.10): GPU-resident rows, the per-pass
-// mesh draw, the A/B parity tool and the GPU row check; the frame reaches it through da_grass_mesh.h. DirectX 12 only: the R4 module compiles the stubs at the end of the file.
+// Mesh-shader grass (docs/dead-air/render-features/mesh.md 3.2-3.10): GPU-resident rows, the per-pass
+// mesh draw, the A/B parity tool and the GPU row check; the frame reaches it through da_grass_mesh.h.
 //
 // The calc task keeps the rows of every visible part in a pool on the GPU (a buddy allocator over
 // units of 8 rows) and writes the rows that changed plus the frame's row list - the pool rows of the
@@ -44,8 +44,8 @@ constexpr u32 kUnitRows = 8;       // allocation unit of the pool
 constexpr u32 kGroupRows = 32;     // list entries per amplification group (GRASS_AS_THREADS)
 constexpr u32 kMaxOrder = 12;      // a block of up to 4096 units (32768 rows)
 // The CPU writes a frame's slot while the copies of earlier frames may not have run yet: the layer keeps three
-// frames in flight, its writer replays up to a frame behind the game and the calculation runs ahead of the writer. Four
-// slots let a moving camera's rows overwrite a slot the GPU was still to copy (grass blinking in and out on the move).
+// frames in flight, its writer replays up to a frame behind the game and the calculation runs ahead of the writer. With
+// four slots a moving camera's rows overwrote a slot the GPU was still to copy (grass blinking in and out on the move).
 constexpr u32 kRingSlots = 8;
 constexpr u32 kRingSlotBytes = 8u << 20;
 constexpr u32 kMaxGroups = 65535;  // DispatchMesh, per dimension
@@ -174,8 +174,8 @@ u32 OrderFor(u32 rows)
 std::atomic_bool s_refused{false};
 bool s_refusal_handled = false;
 
-// render-grass-mesh.cache (PLAN C21): a refusal is stored under the adapter, its driver, the Direct3D 12
-// runtime and the game version, so the next start picks the base preset column at once and a new
+// render-grass-mesh.cache: a refusal is stored under the adapter, its driver, the graphics runtime and
+// the game version, so the next start picks the base preset column at once and a new
 // driver or release tries again.
 constexpr u32 kVerdictMagic = 0x3147534d; // "MSG1"
 constexpr u32 kVerdictVersion = 1;
@@ -281,11 +281,11 @@ bool Available(pcstr& reason)
     const CHWNativeCaps& caps = HW.native;
     const u32 model = caps.shaderModel && caps.dxcShaderModel ? std::min(caps.shaderModel, caps.dxcShaderModel) : 0;
     if (!caps.meshShaderTier)
-        reason = "no mesh shaders on this device (or -dx12_no_ms)";
+        reason = "no mesh shaders on this device (or -vk_no_ms)";
     else if (model < 0x65)
         reason = "shader model below 6.5";
     else if (!da_dxc_active())
-        reason = "the engine shaders are not DXIL this session (r__dxc 0, -dx12_no_sm6 or no DXC)";
+        reason = "the engine shaders are not compiled by DXC this session";
     else if (ps_r3_msaa)
         reason = "MSAA is on (its alpha-to-coverage passes exist only in the vertex path)";
     else if (!DetailShadersShared())
@@ -299,7 +299,7 @@ bool Available(pcstr& reason)
     return false;
 }
 
-// A shader element that can draw a mesh pass: one pass, mesh + amplification + DXIL pixel shader.
+// A shader element that can draw a mesh pass: one pass, mesh + amplification + pixel shader.
 bool MeshElement(const ref_shader& shader, u32 element)
 {
     if (!shader)
@@ -308,7 +308,7 @@ bool MeshElement(const ref_shader& shader, u32 element)
     if (!E || E->passes.size() != 1)
         return false;
     const SPass& pass = *E->passes[0];
-    return pass.vs && pass.vs->sh && pass.gs && pass.gs->sh && pass.ps && pass.ps->sh && pass.ps->dxil;
+    return pass.vs && pass.vs->sh && pass.gs && pass.gs->sh && pass.ps && pass.ps->sh;
 }
 
 template <class T>
@@ -884,7 +884,7 @@ void CDetailManager::ms_FramePrepare(CBackend& cmd_list)
     ZoneScoped;
     gvk::Context* context = HW.get_context(cmd_list.context_id);
     {
-        // Direct3D 11 copies out of the staging ring: the layer orders them against the passes reading the pool.
+        // Copies out of the staging ring: the layer orders them against the passes reading the pool.
         const u32 ring_base = m->ring_slot * kRingSlotBytes;
         for (const MeshPath::Upload& upload : m->uploads)
         {

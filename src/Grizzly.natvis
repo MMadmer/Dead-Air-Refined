@@ -124,11 +124,11 @@
   </Type>
 
   <Type Name="SDeclaration">
-    <DisplayString>DX11 Dcl: {dx11_dcl_code}, Dcl: {dcl_code}</DisplayString>
+    <DisplayString>Elements: {dx11_dcl_code}, Dcl: {dcl_code}</DisplayString>
   </Type>
   <Type Name="resptr_base&lt;SDeclaration&gt;">
     <DisplayString Condition="p_ == 0">nullptr</DisplayString>
-    <DisplayString>DX11 Dcl: {p_->dx11_dcl_code}, Dcl: {p_->dcl_code}</DisplayString>
+    <DisplayString>Elements: {p_->dx11_dcl_code}, Dcl: {p_->dcl_code}</DisplayString>
   </Type>
   
   <Type Name="SGeometry">

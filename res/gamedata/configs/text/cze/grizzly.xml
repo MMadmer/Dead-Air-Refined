@@ -48,9 +48,6 @@
 	<string id="ui_mm_loadingstages">
 		<text>Zobrazit fáze naèítání</text>
 	</string>
-	<string id="renderer_rgl">
-		<text>Pokroèilé dynamické osvìtlení (OpenGL)</text>
-	</string>
 	<string id="ui_mm_window_mode">
 		<text>Režim okna</text>
 	</string>

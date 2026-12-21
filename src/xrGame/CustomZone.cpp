@@ -297,7 +297,6 @@ void CCustomZone::Load(LPCSTR section)
         m_fIdleLightHeight = pSettings->r_float(section, "idle_light_height");
         m_zone_flags.set(eIdleLightVolumetric, pSettings->read_if_exists<bool>(section, "idle_light_volumetric", false));
         m_zone_flags.set(eIdleLightShadow, pSettings->read_if_exists<bool>(section, "idle_light_shadow", true));
-        m_zone_flags.set(eIdleLightR1, pSettings->read_if_exists<bool>(section, "idle_light_r1", true));
         m_zone_flags.set(eIdleLightFlicker, pSettings->read_if_exists<bool>(section, "idle_light_flicker", false));
         m_fIdleLightFireSize = pSettings->read_if_exists<float>(section, "idle_light_fire_size", 0.6f);
     }
@@ -390,10 +389,7 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     m_zone_flags.set(eUseOnOffTime, (m_TimeToDisable != 0) && (m_TimeToEnable != 0));
 
     //добавить источники света
-    const bool br1 = GEnv.Render->GenerationIsR1();
-    const bool render_ver_allowed = !br1 || (br1 && m_zone_flags.test(eIdleLightR1));
-
-    if (m_zone_flags.test(eIdleLight) && render_ver_allowed)
+    if (m_zone_flags.test(eIdleLight))
     {
         m_pIdleLight = GEnv.Render->light_create();
         m_pIdleLight->set_shadow(m_zone_flags.test(eIdleLightShadow));

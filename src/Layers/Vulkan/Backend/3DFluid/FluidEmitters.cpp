@@ -113,7 +113,7 @@ void CFluidEmitters::ApplyDensity(const CEmitter& Emitter)
     m_pGrid->DrawSlices();
 }
 
-//  TODO: DX11: Remove this hack
+//  TODO: Remove this hack
 static float lilrand() { return (rand() / float(RAND_MAX) - 0.5f) * 5.0f; }
 void CFluidEmitters::ApplyVelocity(const CEmitter& Emitter)
 {

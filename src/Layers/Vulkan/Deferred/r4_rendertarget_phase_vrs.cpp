@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The passes of variable rate shading (docs/dead-air/dx12-features/vrs.md 3.2, 5, 6): the luminance
+// The passes of variable rate shading (docs/dead-air/render-features/vrs.md 3.2, 5, 6): the luminance
 // contrast and the rate image as compute passes, the debug overlay, and their targets behind
 // CRenderTarget::m_da_vrs.
 

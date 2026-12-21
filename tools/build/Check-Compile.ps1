@@ -2,11 +2,11 @@
 # output folder: several people (or agents) can check their files at once without touching the
 # shared ninja build directory, whose log and deps a second ninja process would corrupt.
 #
-#   tools\build\Check-Compile.ps1 -File src\Layers\xrRenderPC_R4\r4_rendertarget_phase_taa.cpp
-#   tools\build\Check-Compile.ps1 -File src\Layers\xrRenderDX12\d12Context.cpp -Template src\Layers\xrRenderDX11\dx11HW.cpp
+#   tools\build\Check-Compile.ps1 -File src\Layers\Vulkan\Deferred\da_upscaler.cpp
+#   tools\build\Check-Compile.ps1 -File src\Layers\Vulkan\Deferred\da_new.cpp -Template src\Layers\Vulkan\Deferred\da_upscaler.cpp
 #
 # A file the build does not know yet borrows the command of -Template (a file of the same target);
-# -Define adds definitions, -Remove drops the ones matching a pattern (e.g. '-DUSE_DX11').
+# -Define adds definitions, -Remove drops the ones matching a pattern (e.g. '-DDEBUG').
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string[]]$File,

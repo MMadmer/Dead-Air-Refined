@@ -1,10 +1,10 @@
--- Texture loading numbers (docs/dead-air/dx12-features/dstorage.md 3.7, 9 runs 3 and 7). The level load logs
+-- Texture loading numbers (docs/dead-air/VULKAN_RENDERER.md 14). The level load logs
 -- its "[texload] batch" and "[texload] geometry" lines by itself; this waits for the level, prints the
 -- synchronous loads so far (r__texload_stats), spawns a few stock items next to the player (their models and
 -- textures load synchronously, like anything that comes online in play), lets the game run and prints the
 -- numbers again.
 --
---   tools\qa\dx12\Invoke-Dx12Stand.ps1 -Name ds-s8-texload-pedro -Scenario texture_load -ExtraArgs '-r5 -always_active'
+--   tools\qa\stand\Invoke-Stand.ps1 -Name ds-s8-texload-pedro -Scenario texture_load -ExtraArgs '-always_active'
 --
 -- qa_texload_ms: how long the game runs after the spawns (default 20 s, at least 5 s + qa_fps_ms); FPS is taken
 -- over that window after its first 5 s ("[qa] FPS", the perf batch's column).

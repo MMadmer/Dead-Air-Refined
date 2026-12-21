@@ -236,8 +236,8 @@ HRESULT create_texture_from_dds(const u8* pixels, const img::DdsImage& dds, UINT
 
     UINT outputWidth = dds.kept_width;
     UINT outputHeight = dds.kept_height;
-    // A block-compressed top level has to be whole blocks: Direct3D 12 refuses a 1x1 or a 930x400 one outright (an
-    // error line per texture), Direct3D 11 on some drivers. The file stores whole blocks already, so it grows to them.
+    // A block-compressed top level has to be whole blocks: a 1x1 or a 930x400 one is refused. The file stores whole
+    // blocks already, so it grows to them.
     if (img::is_compressed(info.format))
     {
         outputWidth = (outputWidth + 3u) & ~3u;

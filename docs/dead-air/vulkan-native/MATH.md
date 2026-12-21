@@ -1,7 +1,7 @@
 # Four-wide math of the Vulkan renderer
 
 Card M0 of `PLAN.md`. `src/Layers/Vulkan/Core/gvk_simd.h` offers, in `gvk::simd`, the DirectXMath types and
-functions that the renderer uses, with the same conventions and the same results: row vectors, row-major matrices,
+functions that the renderer used, with the same conventions and the same results: row vectors, row-major matrices,
 left-handed projections, the same handling of w and the same order of every floating point operation. The header
 includes `<immintrin.h>`, `<cstddef>` and `<cstdint>` only.
 
@@ -20,11 +20,11 @@ includes `<immintrin.h>`, `<cstddef>` and `<cstdint>` only.
    outside every namespace) are found only through a using-directive, as the DirectXMath ones were.
 7. `DirectX::` and `PackedVector::` qualifiers become `gvk::simd::`.
 
-## 2. What the nine files use
+## 2. What the nine files used
 
-DirectXMath is used by nine files of `xrRender`, `xrRender_R2`, `xrRenderPC_R4` and `xrRenderDX11` (the rest of the files that
-the search of the card finds use DirectXTex, the module system `XMS` or `XMMWORD`). No constant, no macro and no
-`XMVECTORF32` is used: nothing of that sort is ported. Counts are the whole-word occurrences in the nine files.
+Before the fork DirectXMath was used by nine files of `xrRender`, `xrRender_R2`, `xrRenderPC_R4` and `xrRenderDX11` (the rest of the files that
+the search of the card found used DirectXTex, the module system `XMS` or `XMMWORD`). No constant, no macro and no
+`XMVECTORF32` was used: nothing of that sort is ported. Counts are the whole-word occurrences in the nine files.
 
 | Identifier | Uses | Where (file: count) |
 |---|---|---|
@@ -96,7 +96,8 @@ hardware half conversion. There is no other path.
 
 ## 4. The proof
 
-`tools/vulkan_native/simd_check` compares every function with DirectXMath (version 321 of `Externals/DirectXMath`),
+Before DirectXMath left the repository with the DirectX renderers (1.7.0), `tools/vulkan_native/simd_check` (removed
+with it) compared every function with DirectXMath (version 321 of `Externals/DirectXMath`),
 for one million inputs per function with special values (zeros of both signs, infinities, NaNs, denormals, the
 extremes, random bit patterns, wide exponents), in three builds: the engine's flags, `/arch:AVX`, `/arch:AVX2`.
 Every result agrees bit for bit but for the payload and the sign of a NaN that comes out of an operation with two

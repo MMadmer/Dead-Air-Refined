@@ -1,6 +1,6 @@
 -- An upscaler through display size changes: FSR quality, then the resolution down and back up,
 -- one shot after each renderer reset (tools\qa\Run-WaterQa.ps1 -Scenario resize_check
--- [-ExtraArgs "-r5"]). The log carries the render and display sizes each step ended with.
+--). The log carries the render and display sizes each step ended with.
 local c = get_console()
 local steps = {
 	{ "r__dlss st_dlss_off", "r__fsr st_fsr_quality", "vid_restart" },

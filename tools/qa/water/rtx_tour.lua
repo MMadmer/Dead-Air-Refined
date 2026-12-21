@@ -1,4 +1,4 @@
--- A look at the ray traced effects around one save's spot (docs/dead-air/dx12-features/dxr.md 9): with every RTX
+-- A look at the ray traced effects around one save's spot (docs/dead-air/render-features/raytracing.md 9): with every RTX
 -- effect off, then on (sun shadows, global illumination, reflections, occlusion) at the quality given, the player turns
 -- through four headings and is shot at each - a rifle drawn at the first two, the rifle and a detector at the third,
 -- empty hands at the fourth - after the denoisers have settled. Each config ends with a frame-rate window; the log has
@@ -6,7 +6,7 @@
 -- [gpu] lines (rt_scene, rt_sun, rt_gi, rt_refl, rt_gloss, rt_ao, rt_lamps).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name tour-meadow -Scenario rtx_tour -Save qa_meadow -KeepShaderCache -Seconds 400
---        -ExtraArgs '-r5 -always_active' -Globals 'qa_tour_quality = "st_rt_ultra"'
+--        -ExtraArgs '-always_active' -Globals 'qa_tour_quality = "st_rt_ultra"'
 --
 -- Header globals: qa_tour_quality (st_rt_ultra), qa_tour_hour (13; nil keeps the save's time with qa_tour_keep_time),
 -- qa_tour_weather (af3_slight_clear_steady_3 with the hour), qa_tour_keep_time = true (night saves),

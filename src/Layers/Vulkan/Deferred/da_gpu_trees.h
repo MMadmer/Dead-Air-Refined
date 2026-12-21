@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// GPU-driven vegetation (docs/dead-air/dx12-features/gpudriven.md): the level's tree instances in a
-// GPU registry, culled and drawn through ExecuteIndirect per view. Inert on R4 and with
-// r__gpu_driven 0.
+// GPU-driven vegetation (docs/dead-air/render-features/gpudriven.md): the level's tree instances in a
+// GPU registry, culled and drawn through ExecuteIndirect per view. Inert with r__gpu_driven 0.
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE

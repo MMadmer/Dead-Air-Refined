@@ -1,4 +1,4 @@
--- GPU-driven vegetation in one session (docs/dead-air/dx12-features/gpudriven.md 9.3). After the load
+-- GPU-driven vegetation in one session (docs/dead-air/render-features/gpudriven.md 9.3). After the load
 -- the wind is reseeded and frozen, then lossless shots (r__screenshot_every 1 with -ss_tga), each
 -- announced as "[qa] gd shot <n> <label> ...", in this order: "off1", "off2" (r__gpu_driven 0),
 -- "on1" (r__gpu_driven <qa_gd_mode, 1>), "off3" (0 again). off1-off3 bracket on1 in time, so the three

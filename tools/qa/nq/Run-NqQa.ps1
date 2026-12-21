@@ -315,7 +315,6 @@ function Update-QaUserLtx {
     $userLtxSource = Join-Path $GameRoot 'appdata\user.ltx'
     $userLtx = if (Test-Path -LiteralPath $userLtxSource) { @(Get-Content -LiteralPath $userLtxSource) } else { @() }
     $overrides = [ordered]@{
-        'renderer'              = 'renderer_r4'
         'vid_mode'              = $VidMode
         'vid_window_mode'       = 'st_opt_windowed'
         'rs_fullscreen'         = 'off'
@@ -482,7 +481,7 @@ function Invoke-NqPhase {
     # runs in relative mode, ignores WM_MOUSEMOVE and takes motion from raw input only - which
     # cannot be injected into a hidden desktop, so the talk window could never be clicked.
     $startKind = if ($NewGame) { 'new' } else { 'load' }
-    $arguments = '-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog -r4 ' +
+    $arguments = '-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog ' +
         "-start `"server($LoadSave/single/alife/$startKind)`""
 
     Write-Host ""

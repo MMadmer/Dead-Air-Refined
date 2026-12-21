@@ -124,17 +124,13 @@ the process described here.
   not nominal: if it cannot produce the result, the report says so instead of
   hiding it. It is equally forbidden to require new hardware where old
   hardware coped, and to degrade new hardware to match the old.
-- The supported renderer is Vulkan (`R6`, `src/Layers/Vulkan`). The DirectX
-  renderers (`R1`/`R2`/`R2.5`/`R3`/`R4` on DirectX 11, `R5` on DirectX 12, and
-  their layers `src/Layers/xrRender`, `xrRender_R2`, `xrRenderDX11`,
-  `xrRenderDX12`, `xrRenderPC_R4`, `xrRenderPC_R5`) are frozen and no longer
-  supported. A change goes into them only when without it something stops
-  working: the build, the game's start, a crash, a shared interface or a content
-  format the frozen code must still compile against or read without failing.
-  Features, visual fixes, parity with Vulkan and optimizations are not ported
-  into them, and the DirectX twin of a Vulkan source file is not updated with
-  it; a frozen renderer may draw new content differently. Shared code stays
-  shared, and a change of it must not break the frozen renderers' build.
+- The game has one renderer, Vulkan (`xrRender_R6.dll`, `src/Layers/Vulkan`),
+  and requires Vulkan 1.3: the DirectX renderers were removed in 1.7.0, and
+  with them the renderer choice. A GPU or driver without what the renderer
+  needs (`gvk::ProbeAdapter`) gets a window at the start that names the GPU and
+  asks for a driver update (`xrEngine/renderer_required.cpp`); the game does not
+  start on anything else. No DirectX renderer, DirectX code path or shader
+  branch for one comes back; a shader is written for the Vulkan compile alone.
 
 ## 4. Content and assets
 
@@ -385,7 +381,7 @@ The full binary contract and evolution rules are described in
    save-file extension.
 3. Launch the engine as
    `xrEngine.exe -fsltx <qa.ltx> -always_active -silent_error_mode
-   -force_flushlog -r4 -start server(<save>/single/alife/load)`.
+   -force_flushlog -start server(<save>/single/alife/load)`.
 4. Attach the QA script through `[common]` in `script.ltx`. In
    `on_game_start` register `actor_on_first_update` and start measuring only
    after the first actor update and the actual level load.

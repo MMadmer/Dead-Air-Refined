@@ -59,7 +59,7 @@ void CBackend::Invalidate()
     hs = 0;
     ds = 0;
     cs = 0;
-    // DirectX 12 and Vulkan refuse a pipeline whose stages do not link, so a stage is never left to a stale bind.
+    // A pipeline whose stages do not link is refused, so a stage is never left to a stale bind.
     m_stagesUnknown = 0x3f;
     ctable = nullptr;
     lmaterial_base_constant = nullptr;
@@ -209,7 +209,7 @@ bool CBackend::RenderMeshIndirect(gvk::Buffer* args, u32 offset)
 
 void CBackend::set_ClipPlanes(u32 _enable, Fplane* _planes /*=NULL */, u32 count /* =0*/)
 {
-    // TODO: DX11: Implement in the corresponding vertex shaders
+    // TODO: Implement in the corresponding vertex shaders
     // Use this to set up location, were shader setup code will get data
     // VERIFY(!"CBackend::set_ClipPlanes not implemented!");
     UNUSED(_enable);
@@ -225,7 +225,7 @@ void CBackend::set_ClipPlanes(u32 _enable, Fmatrix* _xform /*=NULL */, u32 fmask
         return;
     if (!_enable)
     {
-    // TODO: DX11: Implement in the corresponding vertex shaders
+    // TODO: Implement in the corresponding vertex shaders
     // Use this to set up location, were shader setup code will get data
     // VERIFY(!"CBackend::set_ClipPlanes not implemented!");
         return;
@@ -428,7 +428,7 @@ void CBackend::set_Textures(STextureList* textures_list)
             continue;
 
         textures_ps[_last_ps] = nullptr;
-        // TODO: DX11: Optimise: set all resources at once
+        // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = 0;
         // HW.pDevice->PSSetShaderResources(_last_ps, 1, &pRes);
         SRVSManager.SetPSResource(_last_ps, pRes);
@@ -443,7 +443,7 @@ void CBackend::set_Textures(STextureList* textures_list)
             continue;
 
         textures_vs[_last_vs] = nullptr;
-        // TODO: DX11: Optimise: set all resources at once
+        // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = 0;
         // HW.pDevice->VSSetShaderResources(_last_vs, 1, &pRes);
         SRVSManager.SetVSResource(_last_vs, pRes);
@@ -459,7 +459,7 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         textures_gs[_last_gs] = 0;
 
-        // TODO: DX11: Optimise: set all resources at once
+        // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = 0;
         // HW.pDevice->GSSetShaderResources(_last_gs, 1, &pRes);
         SRVSManager.SetGSResource(_last_gs, pRes);
@@ -474,7 +474,7 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         textures_hs[_last_hs] = 0;
 
-        // TODO: DX11: Optimise: set all resources at once
+        // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = 0;
         SRVSManager.SetHSResource(_last_hs, pRes);
     }
@@ -488,7 +488,7 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         textures_ds[_last_ds] = 0;
 
-        // TODO: DX11: Optimise: set all resources at once
+        // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = 0;
         SRVSManager.SetDSResource(_last_ds, pRes);
     }
@@ -502,7 +502,7 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         textures_cs[_last_cs] = 0;
 
-        // TODO: DX11: Optimise: set all resources at once
+        // TODO: Optimise: set all resources at once
         gvk::ShaderResourceView* pRes = 0;
         SRVSManager.SetCSResource(_last_cs, pRes);
     }

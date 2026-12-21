@@ -3,7 +3,7 @@
 -- a real press does, the script's raw-key callback first and the actor's input after it. The last step spawns an item
 -- into a grenade launcher, as coc_treasure_manager did for an id that outlived its stash: the run has to go on.
 --
---   tools\qa\Run-WaterQa.ps1 -Name torch164 -Scenario torch_164 -Save glowsq -KeepShaderCache -Seconds 120 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name torch164 -Scenario torch_164 -Save glowsq -KeepShaderCache -Seconds 120
 local stage, t0, frames = "start", 0, 0
 local step, shots, shot_frame = 0, 0, -1
 local torch_key, torch_slot, gl_id

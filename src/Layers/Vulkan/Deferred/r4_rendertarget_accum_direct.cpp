@@ -142,7 +142,7 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
     //	choose corect element for the sun shader
     u32 uiElementIndex = sub_phase;
 
-    //	TODO: DX11: Remove half pixe offset
+    //	TODO: Remove half pixe offset
     // *** assume accumulator setted up ***
     light* fuckingsun = RImplementation.r_sun_old.sun;
 
@@ -264,7 +264,7 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         //};
         float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
         // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        //	TODO: DX11: Remove this when fix inverse culling for far region
+        //	TODO: Remove this when fix inverse culling for far region
         float fBias = (SE_SUN_NEAR == sub_phase) ? (-ps_r2_sun_depth_near_bias) : ps_r2_sun_depth_far_bias;
         Fmatrix m_TexelAdjust =
         {
@@ -356,7 +356,7 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         Device.mFullTransform.transform(center_pt);
         zMax = center_pt.z;
 
-        //	TODO: DX11: Check if DX11 has analog for NV DBT
+        //	TODO: Use the depth bounds test here
         //		if (u_DBT_enable(zMin,zMax))	{
         // z-test always
         //			cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
@@ -413,7 +413,7 @@ void CRenderTarget::accum_direct(CBackend& cmd_list, u32 sub_phase)
         //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
         //		}
 
-        //	TODO: DX11: Check if DX11 has analog for NV DBT
+        //	TODO: Use the depth bounds test here
         // disable depth bounds
         //		u_DBT_disable	();
 
@@ -443,7 +443,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
     SunSeam seam{gvk_apart && RImplementation.o.support_rt_arrays && ps_r__sun_cascade_blend > 0.f};
     const bool gvk_seam = gvk_split && seam.on;
 
-    //	TODO: DX11: Remove half pixe offset
+    //	TODO: Remove half pixe offset
     // *** assume accumulator setted up ***
     light* fuckingsun = (light*)RImplementation.Lights.sun._get();
 
@@ -568,7 +568,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         //};
         float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
         // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        //	TODO: DX11: Remove this when fix inverse culling for far region
+        //	TODO: Remove this when fix inverse culling for far region
         //		float			fBias				= (SE_SUN_NEAR==sub_phase)?(-ps_r2_sun_depth_near_bias):ps_r2_sun_depth_far_bias;
         Fmatrix m_TexelAdjust =
         {
@@ -747,7 +747,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         Device.mFullTransform.transform(center_pt);
         zMax = center_pt.z;
 
-        //	TODO: DX11: Check if DX11 has analog for NV DBT
+        //	TODO: Use the depth bounds test here
         //		if (u_DBT_enable(zMin,zMax))	{
         // z-test always
         //			cmd_list.set_ZFunc(gvk::CMP_ALWAYS);
@@ -869,7 +869,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
         //			HW.pDevice->SetSamplerState	( 0, gvk::SAMP_MIPMAPLODBIAS, FOURCC_GET1 );
         //		}
 
-        //	TODO: DX11: Check if DX11 has analog for NV DBT
+        //	TODO: Use the depth bounds test here
         // disable depth bounds
         //		u_DBT_disable	();
 
@@ -890,7 +890,7 @@ void CRenderTarget::accum_direct_blend(CBackend& cmd_list)
     {
         u_setrt(cmd_list, rt_Accumulator, nullptr, nullptr, rt_MSAADepth);
 
-        //	TODO: DX11: remove half pixel offset
+        //	TODO: remove half pixel offset
         // Common calc for quad-rendering
         u32 Offset;
         u32 C = color_rgba(255, 255, 255, 255);
@@ -1081,7 +1081,7 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
         float fTexelOffs = (.5f / float(RImplementation.o.smapsize));
         float fRange = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_scale : ps_r2_sun_depth_far_scale;
         // float			fBias				= (SE_SUN_NEAR==sub_phase)?ps_r2_sun_depth_near_bias:ps_r2_sun_depth_far_bias;
-        //	TODO: DX11: Remove this when fix inverse culling for far region
+        //	TODO: Remove this when fix inverse culling for far region
         float fBias = (SE_SUN_NEAR == sub_phase) ? ps_r2_sun_depth_near_bias : -ps_r2_sun_depth_far_bias;
         Fmatrix m_TexelAdjust =
         {
@@ -1185,7 +1185,7 @@ void CRenderTarget::accum_direct_f(CBackend& cmd_list, u32 sub_phase)
 void CRenderTarget::accum_direct_lum(CBackend& cmd_list)
 {
     PIX_EVENT_CTX(cmd_list, accum_direct_lum);
-    //	TODO: DX11: Remove half pixel offset
+    //	TODO: Remove half pixel offset
     // Select target
     phase_accumulator(cmd_list);
 

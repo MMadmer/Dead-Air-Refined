@@ -2,7 +2,7 @@
 -- night run: a hand flashlight (device_flashlight, a shadowed 80 m spot) dropped inside the nearest house, the house
 -- shot from four sides outside, then again with the lamp shadow cache off. Each shot is "[qa] SHOT nn <label>".
 --
---   tools\qa\Run-WaterQa.ps1 -Name fl162 -Scenario flashlight_162 -Save qa_square2 -KeepShaderCache -Seconds 150 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name fl162 -Scenario flashlight_162 -Save qa_square2 -KeepShaderCache -Seconds 150
 local stage, t0, frames = "start", 0, 0
 local shots, shot_frame = 0, -1
 local eye, house, lamp_obj

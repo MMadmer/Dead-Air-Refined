@@ -97,10 +97,7 @@ void CShootingObject::Light_Create()
 {
     // lights
     light_render = GEnv.Render->light_create();
-    if (GEnv.Render->GenerationIsR2OrHigher())
-        light_render->set_shadow(true);
-    else
-        light_render->set_shadow(false);
+    light_render->set_shadow(true);
 }
 
 void CShootingObject::Light_Destroy() { light_render.destroy(); }

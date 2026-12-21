@@ -32,8 +32,8 @@ target_sources(xrVulkanCore PRIVATE
     vk_system.cpp
     gvk_loading.h
     gvk_loading.cpp
-    ../../xrRender/present_pacing.h
-    ../../xrRender/submit_fifo.h
+    present_pacing.h
+    submit_fifo.h
 )
 
 target_include_directories(xrVulkanCore

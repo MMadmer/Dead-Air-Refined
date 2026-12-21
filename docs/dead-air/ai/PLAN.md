@@ -97,7 +97,7 @@ cost is visible in its own timer, so the final stage can attribute effects witho
 
 - Own translation units: `tools\build\Check-Compile.ps1 -File <file>` (private output, no lock;
   `-Template` for a file CMake does not list yet). Use it after every edit burst.
-- Linking the modules: `. tools\qa\dx12\Dx12Locks.ps1; Invoke-Ninja 'xrGame xrEngine'` (takes
+- Linking the modules: `. tools\qa\stand\StandLocks.ps1; Invoke-Ninja 'xrGame xrEngine'` (takes
   `ninja.lock`; add `xrCore` only if a lane touched it - none should). At most one link per lane
   every ~20 minutes; `core` links after every merge wave (4.1 K3).
 - The tree must compile after every edit burst of a lane. A lane that breaks the build in its own

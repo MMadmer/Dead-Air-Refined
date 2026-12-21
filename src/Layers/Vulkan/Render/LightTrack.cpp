@@ -42,11 +42,7 @@ CROS_impl::CROS_impl()
     ticks_to_update = 0;
     sky_rays_uptodate = 0;
 
-    //#if RENDER==R_R1
     MODE = IRender_ObjectSpecific::TRACE_ALL;
-    //#else
-    //	MODE				= IRender_ObjectSpecific::TRACE_HEMI + IRender_ObjectSpecific::TRACE_SUN	;
-    //#endif
 }
 
 void CROS_impl::add(light* source)
@@ -499,7 +495,7 @@ void CROS_impl::prepare_lights(Fvector& position, IRenderable* O)
             }
         }
 
-        // Sort lights by importance - important for R1-shadows
+        // Sort lights by importance
         std::sort(lights.begin(), lights.end(), [](const Light& L1, const Light& L2)
         {
             return L1.energy > L2.energy;

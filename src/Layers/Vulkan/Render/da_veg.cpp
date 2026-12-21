@@ -347,7 +347,7 @@ void parse_species(const CInifile::Sect& s, Species& sp, u32 (*class_bits)(pcstr
     if (pcstr v = da_ini_value(s, "classes"); v && class_bits)
         sp.classes = class_bits(v);
     read_named(s, "leaf_outline", sp.outline, {"ovate", "elliptic", "lanceolate", "round", "lobed", "narrow"});
-    // (A shoot's stretch of leaves - the card of the DirectX renderers' bushes - stands as its leaves here.)
+    // (A shoot's stretch of leaves stands as its leaves here.)
     float kind = 0.f;
     read_named(s, "leaf_kind", kind, {"simple", "compound", "needle", "spray"});
     sp.leaf_kind = kind == 3.f ? lkSimple : LeafKind(u32(kind));

@@ -4,7 +4,7 @@
 -- the settings the run was started with, ray traced reflections off, the upscaler off. One shot per
 -- step, in step order ("[qa] step <name> ..." in the log). The refraction itself (r2_soft_water) cannot
 -- be a step: vid_restart keeps the compiled shaders, so its macro changes only with a new session.
---   tools\qa\dx12\Invoke-Dx12Stand.ps1 -Name x -Scenario refract_edge -Save fogqa -ExtraArgs '-r5 -always_active -ss_tga'
+--   tools\qa\stand\Invoke-Stand.ps1 -Name x -Scenario refract_edge -Save fogqa -ExtraArgs '-always_active -ss_tga'
 -- Header globals: qa_only = "user,dlss_off" keeps the named steps; qa_pitch (default -0.8 rad, down)
 -- and qa_wade (default 0.6 m, the water the actor looks for first) frame the surface.
 local c = get_console()

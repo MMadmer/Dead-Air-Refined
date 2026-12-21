@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // Temporal state shared by the renderer: whether TAA or an upscaler runs this frame, the
-// projection jitter, history resets. See docs/dead-air/DX12_RENDERER.md, section 3.
+// projection jitter, history resets.
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE

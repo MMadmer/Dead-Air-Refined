@@ -42,19 +42,6 @@ if (WIN32)
     xray_add_imported_static_library(Vorbis::VorbisFile libvorbisfile.lib libvorbisfile.lib)
     xray_add_imported_static_library(NVIDIA::NvAPI nvapi64.lib nvapi64.lib)
 
-    add_library(AMD::AGS SHARED IMPORTED GLOBAL)
-    set_target_properties(AMD::AGS PROPERTIES
-        IMPORTED_CONFIGURATIONS "Debug;Mixed;Release;ReleaseMasterGold"
-        IMPORTED_IMPLIB_DEBUG "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK/ags_lib/lib/amd_ags_x64_2026_MDd.lib"
-        IMPORTED_IMPLIB_MIXED "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK/ags_lib/lib/amd_ags_x64_2026_MD.lib"
-        IMPORTED_IMPLIB_RELEASE "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK/ags_lib/lib/amd_ags_x64_2026_MD.lib"
-        IMPORTED_IMPLIB_RELEASEMASTERGOLD "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK/ags_lib/lib/amd_ags_x64_2026_MD.lib"
-        IMPORTED_LOCATION_DEBUG "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK/ags_lib/lib/amd_ags_x64.dll"
-        IMPORTED_LOCATION_MIXED "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK/ags_lib/lib/amd_ags_x64.dll"
-        IMPORTED_LOCATION_RELEASE "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK/ags_lib/lib/amd_ags_x64.dll"
-        IMPORTED_LOCATION_RELEASEMASTERGOLD "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK/ags_lib/lib/amd_ags_x64.dll"
-        INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/Externals/AGS_SDK"
-    )
 
     # NVIDIA Streamline 2.14.16: DLSS, DLSS Frame Generation, Reflex (Externals/streamline/README.md).
     # NVIDIA::StreamlineHeaders suits a module that loads sl.interposer.dll itself and resolves the
@@ -89,90 +76,34 @@ if (WIN32)
     set(XRAY_MFG_UNLOCKER_DIR "${CMAKE_SOURCE_DIR}/Externals/mfg-unlocker")
     set(XRAY_MFG_UNLOCKER_RUNTIME_FILES "${XRAY_MFG_UNLOCKER_DIR}/bin/MFGUnlocker.dll")
 
-    # AMD FSR SDK 2.4.0 (ffx-api): FSR upscaling and frame generation on DX12 and Vulkan
-    # (Externals/fidelityfx-sdk/README.md). AMD::FidelityFXAPI is headers only: the module loads
-    # amd_fidelityfx_loader_dx12.dll by its absolute path and takes the five entry points through
-    # ffxLoadFunctions() (ffx_api_loader.h, which needs _WINDOWS, part of the default MSVC flags).
-    # AMD::FidelityFXLoader adds the loader's import library as a delay-load, for the ffx:: C++
-    # helpers of the .hpp headers, which call the entry points directly.
+    # AMD FSR SDK 2.4.0 (ffx-api): FSR upscaling and frame generation (Externals/fidelityfx-sdk/README.md).
+    # AMD::FidelityFXAPI is headers only: the module loads amd_fidelityfx_loader_vk.dll by its absolute path
+    # and takes the entry points through ffxLoadFunctions() (ffx_api_loader.h, which needs _WINDOWS, part of
+    # the default MSVC flags); the loader finds the providers beside it.
     set(XRAY_FIDELITYFX_SDK_DIR "${CMAKE_SOURCE_DIR}/Externals/fidelityfx-sdk")
     add_library(AMD::FidelityFXAPI INTERFACE IMPORTED GLOBAL)
     set_target_properties(AMD::FidelityFXAPI PROPERTIES
         INTERFACE_INCLUDE_DIRECTORIES
             "${XRAY_FIDELITYFX_SDK_DIR}/include/api/include;${XRAY_FIDELITYFX_SDK_DIR}/include/upscalers/include;${XRAY_FIDELITYFX_SDK_DIR}/include/framegeneration/include"
     )
-    add_library(AMD::FidelityFXLoader INTERFACE IMPORTED GLOBAL)
-    set_target_properties(AMD::FidelityFXLoader PROPERTIES
-        INTERFACE_LINK_LIBRARIES "AMD::FidelityFXAPI;${XRAY_FIDELITYFX_SDK_DIR}/lib/amd_fidelityfx_loader_dx12.lib;delayimp"
-        INTERFACE_LINK_OPTIONS "/DELAYLOAD:amd_fidelityfx_loader_dx12.dll"
-    )
     set(XRAY_FIDELITYFX_RUNTIME_FILES
-        "${XRAY_FIDELITYFX_SDK_DIR}/bin/amd_fidelityfx_loader_dx12.dll"
-        "${XRAY_FIDELITYFX_SDK_DIR}/bin/amd_fidelityfx_upscaler_dx12.dll"
-        "${XRAY_FIDELITYFX_SDK_DIR}/bin/amd_fidelityfx_framegeneration_dx12.dll"
-        # The Vulkan module's: its loader by the absolute path, the providers by the loader.
         "${XRAY_FIDELITYFX_SDK_DIR}/bin/amd_fidelityfx_loader_vk.dll"
         "${XRAY_FIDELITYFX_SDK_DIR}/bin/amd_fidelityfx_upscaler_vk.dll"
         "${XRAY_FIDELITYFX_SDK_DIR}/bin/amd_fidelityfx_framegeneration_vk.dll"
     )
 
-    # Intel XeSS SDK 3.0.2: XeSS Super Resolution (Externals/xess/README.md). Headers only: every module loads its
-    # DLL by the absolute path and takes the entry points by name (da_xess.cpp); libxess.dll serves DX12 and Vulkan,
-    # libxess_dx11.dll DX11.
+    # Intel XeSS SDK 3.0.2: XeSS Super Resolution (Externals/xess/README.md). Headers only: the renderer loads
+    # libxess.dll by the absolute path and takes the entry points by name (da_xess.cpp).
     set(XRAY_XESS_DIR "${CMAKE_SOURCE_DIR}/Externals/xess")
     add_library(Intel::XeSS INTERFACE IMPORTED GLOBAL)
     set_target_properties(Intel::XeSS PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${XRAY_XESS_DIR}/include")
-    set(XRAY_XESS_RUNTIME_FILES
-        "${XRAY_XESS_DIR}/bin/libxess.dll"
-        "${XRAY_XESS_DIR}/bin/libxess_dx11.dll"
-    )
+    set(XRAY_XESS_RUNTIME_FILES "${XRAY_XESS_DIR}/bin/libxess.dll")
 
-    # FSR 3.1.2 upscaler with a DX11 backend, static libraries built with MSVC from
-    # optiscaler/FidelityFX-SDK-DX11 (Externals/fidelityfx-dx11/README.md). The shaders are
-    # compiled into the backend library; nothing is shipped at runtime.
-    set(XRAY_FIDELITYFX_DX11_DIR "${CMAKE_SOURCE_DIR}/Externals/fidelityfx-dx11")
-    add_library(AMD::FidelityFXDX11Backend STATIC IMPORTED GLOBAL)
-    set_target_properties(AMD::FidelityFXDX11Backend PROPERTIES
-        IMPORTED_CONFIGURATIONS "Debug;Mixed;Release;ReleaseMasterGold"
-        IMPORTED_LOCATION_DEBUG "${XRAY_FIDELITYFX_DX11_DIR}/lib/ffx_backend_dx11_x64d.lib"
-        IMPORTED_LOCATION_MIXED "${XRAY_FIDELITYFX_DX11_DIR}/lib/ffx_backend_dx11_x64.lib"
-        IMPORTED_LOCATION_RELEASE "${XRAY_FIDELITYFX_DX11_DIR}/lib/ffx_backend_dx11_x64.lib"
-        IMPORTED_LOCATION_RELEASEMASTERGOLD "${XRAY_FIDELITYFX_DX11_DIR}/lib/ffx_backend_dx11_x64.lib"
-        INTERFACE_INCLUDE_DIRECTORIES "${XRAY_FIDELITYFX_DX11_DIR}/include"
-    )
-    add_library(AMD::FidelityFXDX11 STATIC IMPORTED GLOBAL)
-    set_target_properties(AMD::FidelityFXDX11 PROPERTIES
-        IMPORTED_CONFIGURATIONS "Debug;Mixed;Release;ReleaseMasterGold"
-        IMPORTED_LOCATION_DEBUG "${XRAY_FIDELITYFX_DX11_DIR}/lib/ffx_fsr3upscaler_x64d.lib"
-        IMPORTED_LOCATION_MIXED "${XRAY_FIDELITYFX_DX11_DIR}/lib/ffx_fsr3upscaler_x64.lib"
-        IMPORTED_LOCATION_RELEASE "${XRAY_FIDELITYFX_DX11_DIR}/lib/ffx_fsr3upscaler_x64.lib"
-        IMPORTED_LOCATION_RELEASEMASTERGOLD "${XRAY_FIDELITYFX_DX11_DIR}/lib/ffx_fsr3upscaler_x64.lib"
-        INTERFACE_INCLUDE_DIRECTORIES "${XRAY_FIDELITYFX_DX11_DIR}/include"
-        INTERFACE_LINK_LIBRARIES "AMD::FidelityFXDX11Backend"
-    )
-
-    # [dx12:core] begin vendored-dx12
-    # Microsoft DirectX Shader Compiler 1.10.2611 (Externals/dxc/README.md): the DX12 layer loads
-    # dxcompiler.dll from the executable's directory by its full path; dxil.dll signs the DXIL next
-    # to it. Headers come from the Windows SDK.
+    # Microsoft DirectX Shader Compiler 1.10.2611 (Externals/dxc/README.md): the renderer loads
+    # dxcompiler.dll from the executable's directory by its full path and compiles the HLSL shaders
+    # to SPIR-V. Headers come from the Windows SDK.
     set(XRAY_DXC_DIR "${CMAKE_SOURCE_DIR}/Externals/dxc")
-    set(XRAY_DXC_RUNTIME_FILES
-        "${XRAY_DXC_DIR}/bin/x64/dxcompiler.dll"
-        "${XRAY_DXC_DIR}/bin/x64/dxil.dll"
-    )
-
-    # Microsoft DirectStorage 1.3.0 (Externals/DirectStorage/README.md): headers only; the renderer
-    # loads dstorage.dll by its full path and resolves the entry points itself.
-    set(XRAY_DSTORAGE_DIR "${CMAKE_SOURCE_DIR}/Externals/DirectStorage")
-    add_library(Microsoft::DirectStorageHeaders INTERFACE IMPORTED GLOBAL)
-    set_target_properties(Microsoft::DirectStorageHeaders PROPERTIES
-        INTERFACE_INCLUDE_DIRECTORIES "${XRAY_DSTORAGE_DIR}/include"
-    )
-    set(XRAY_DSTORAGE_RUNTIME_FILES
-        "${XRAY_DSTORAGE_DIR}/bin/x64/dstorage.dll"
-        "${XRAY_DSTORAGE_DIR}/bin/x64/dstoragecore.dll"
-    )
-    # [dx12:core] end vendored-dx12
+    set(XRAY_DXC_RUNTIME_FILES "${XRAY_DXC_DIR}/bin/x64/dxcompiler.dll")
 
     # The terms of the vendored libraries, in one file that ships beside them.
     set(XRAY_THIRD_PARTY_LICENSES "${CMAKE_BINARY_DIR}/ThirdPartyLicenses.txt")
@@ -184,19 +115,16 @@ if (WIN32)
         "Universal MFG Unlocker: Dear ImGui|mfg-unlocker/licenses/dear-imgui.txt"
         "Universal MFG Unlocker: MinHook|mfg-unlocker/licenses/minhook.txt"
         "Universal MFG Unlocker: Ultimate ASI Loader|mfg-unlocker/licenses/ultimate-asi-loader.txt"
-        "Intel XeSS SDK (libxess.dll, libxess_dx11.dll)|xess/LICENSE.txt"
+        "Intel XeSS SDK (libxess.dll)|xess/LICENSE.txt"
         "NVIDIA Streamline (sl.*.dll)|streamline/license.txt"
         "NVIDIA Streamline: third parties|streamline/3rd-party-licenses.md"
         "NVIDIA DLSS (nvngx_dlss.dll, nvngx_dlssg.dll)|streamline/bin/x64/nvngx_dlss.license.txt"
         "NVIDIA Reflex|streamline/bin/x64/reflex.license.txt"
         "AMD FidelityFX SDK (amd_fidelityfx_*.dll)|fidelityfx-sdk/license.md"
         "AMD FidelityFX SDK: third parties|fidelityfx-sdk/3rdpartynotice.md"
-        "AMD FidelityFX, FSR 3.1 for DirectX 11|fidelityfx-dx11/LICENSE.txt"
-        "Microsoft DirectX Shader Compiler (dxcompiler.dll, dxil.dll)|dxc/LICENSE-MS.txt"
+        "Microsoft DirectX Shader Compiler (dxcompiler.dll)|dxc/LICENSE-MS.txt"
         "DirectX Shader Compiler: LLVM|dxc/LICENSE-LLVM.txt"
         "DirectX Shader Compiler: MIT|dxc/LICENCE-MIT.txt"
-        "Microsoft DirectStorage (dstorage.dll, dstoragecore.dll)|DirectStorage/LICENSE.txt"
-        "Microsoft DirectStorage: notices|DirectStorage/NOTICES.txt"
     )
         string(REPLACE "|" ";" _license "${_license}")
         list(GET _license 0 _title)
@@ -209,7 +137,6 @@ if (WIN32)
 
     function(xray_stage_windows_runtime target)
         set(_runtime_files
-            "$<TARGET_FILE:AMD::AGS>"
             "$<TARGET_FILE:Discord::GameSDK>"
             "$<TARGET_FILE:NVIDIA::Ansel>"
             "$<TARGET_FILE:OpenAL::OpenAL>"
@@ -221,17 +148,8 @@ if (WIN32)
             ${XRAY_FIDELITYFX_RUNTIME_FILES}
             ${XRAY_XESS_RUNTIME_FILES}
             ${XRAY_DXC_RUNTIME_FILES}
-            ${XRAY_DSTORAGE_RUNTIME_FILES}
             "${XRAY_THIRD_PARTY_LICENSES}"
         )
-
-        find_file(_d3dcompiler_runtime
-            NAMES d3dcompiler_47.dll
-            PATHS "$ENV{WindowsSdkDir}/Redist/D3D/x64"
-            NO_DEFAULT_PATH
-            REQUIRED
-        )
-        list(APPEND _runtime_files "${_d3dcompiler_runtime}")
 
         get_filename_component(_vc_root "${CMAKE_CXX_COMPILER}" DIRECTORY)
         foreach(_parent RANGE 1 6)

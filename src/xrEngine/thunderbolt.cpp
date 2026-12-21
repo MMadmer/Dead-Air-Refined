@@ -388,14 +388,11 @@ void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
         lightning_fog_add.mul(fClr, p_fog_color);
         lightning_sun_add.mul(fClr, p_sun_color);
 
-        if (GEnv.Render->GenerationIsR2OrHigher())
-        {
-            R_ASSERT(_valid(current_direction));
-            sun_dir_real = currentEnv.sun_dir; // the sun as the weather has it, before the bolt borrows its slot
-            currentEnv.sun_dir = current_direction;
-            VERIFY2(currentEnv.sun_dir.y < 0,
-                "Invalid sun direction settings while CEffect_Thunderbolt");
-        }
+        R_ASSERT(_valid(current_direction));
+        sun_dir_real = currentEnv.sun_dir; // the sun as the weather has it, before the bolt borrows its slot
+        currentEnv.sun_dir = current_direction;
+        VERIFY2(currentEnv.sun_dir.y < 0,
+            "Invalid sun direction settings while CEffect_Thunderbolt");
     }
 }
 

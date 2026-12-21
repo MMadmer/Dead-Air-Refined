@@ -42,9 +42,6 @@
 	<string id="ui_mm_loadingstages">
 		<text>Ladefortschritt anzeigen</text>
 	</string>
-	<string id="renderer_rgl">
-		<text>Erw. Volldyn. Beleuchtung (OpenGL)</text>
-	</string>
 	<string id="ui_mm_window_mode">
 		<text>Window mode</text>
 	</string>

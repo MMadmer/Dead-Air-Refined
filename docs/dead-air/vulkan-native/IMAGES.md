@@ -1,6 +1,6 @@
 # Image library of the Vulkan renderer (xrVulkanImage)
 
-Card I1 of `PLAN.md`. The library replaces what the Vulkan renderer uses of DirectXTex and WIC. It lives in
+Card I1 of `PLAN.md`. The library replaced what the Vulkan renderer used of DirectXTex and WIC. It lives in
 `src/Layers/Vulkan/Image/` (namespace `gvk::image`, one header `gvk_image.h`), has no Direct3D, DXGI, WIC or
 DirectXTex dependency, and links two vendored single-header encoders from `Externals/stb`. Formats are the
 DXGI numeric values, so a `Format` converts to a `DXGI_FORMAT` by a cast.
@@ -69,15 +69,15 @@ All functions return `Result` (`Status`, message) or `bool`; no exceptions leave
 - `generate_mips_point` reproduces `TEX_FILTER_POINT | TEX_FILTER_FORCE_NON_WIC` exactly (16.16 source index, each
   level from the previous one).
 - `compress_bc1` uses `stb_dxt` at high quality, alpha forced opaque, edge pixels replicated into the 4x4 padding.
-  The blocks are not bit-identical to DirectXTex's (the codecs differ); the check holds the PSNR to the reference.
+  The blocks are not bit-identical to DirectXTex's (the codecs differ); the check held the PSNR to the reference.
 - `write_jpeg`: the encoder is stb. Subsampling follows quality as stb does it (up to 0.90 gives 4:2:0, above gives
   4:4:4); `full_chroma` raises the quality to at least 0.91, otherwise the quality is capped to 0.90, so the two
   options are coupled. The bytes differ from WIC's; the decoded picture is held to a PSNR bound.
 - `write_png` accepts 8-bit RGBA, BGRA, BGRX and R8; convert other formats first (WIC refused two-channel images
   too, see `da_trees_bake.cpp:1939`).
 - `write_tga` follows `SaveToTGAMemory` (top-left origin, BGRX written as 24-bit, footer written).
-- `write_dds` is a port of `SaveToDDSMemory` (`Default`, `LegacyOnly`, `Dx10`); the check reads every output back
-  with DirectXTex and compares the description and the pixels.
+- `write_dds` is a port of `SaveToDDSMemory` (`Default`, `LegacyOnly`, `Dx10`); the check read every output back
+  with DirectXTex and compared the description and the pixels.
 - HDR colour conversion of WIC (colour contexts) is not replicated; no call of the five files needs it.
 - The engine loader's mip-skip pointer arithmetic is wrong for arrays; `describe_dds` returns correct offsets per
   layer and mip, so I2 must use `Subresource::file_offset` and never recompute it.
@@ -89,24 +89,15 @@ All functions return `Result` (`Status`, message) or `bool`; no exceptions leave
 | `Externals/stb/stb_image_write.h` | PNG and JPEG encoders (`STBI_WRITE_NO_STDIO`) | Public domain / MIT (`Externals/stb/LICENSE`) |
 | `Externals/stb/stb_dxt.h` | BC1 compressor | Public domain / MIT (`Externals/stb/LICENSE`) |
 
-## 5. The check tool (`tools/vulkan_native/image_check`)
+## 5. The check against DirectXTex (2026-12-09)
 
-A stand-alone program that links the library and compiles the DirectXTex sources of `Externals` as its reference.
-It is built in scratch only and is in no parent CMake file. It compares, for every DDS file given and for a made
+The library was proved against DirectXTex by a stand-alone program, `tools/vulkan_native/image_check`, which linked
+the library and compiled the DirectXTex sources of `Externals` as its reference; both were removed with the DirectX
+renderers in 1.7.0 and are in the history of the repository. It compared, for every DDS file given and for a made
 corpus (every format the writer produces under the old, legacy-only and DX10 styles, hand-built legacy headers,
 damaged and mutated headers): the description, the bytes of every subresource under five option sets (permissive,
 strict, `no_16bpp`, `force_rgb`, skip 1), conversions, point mips, box resize, `TransformImage`, BC1, and the PNG,
-JPEG, TGA and DDS writers (read back with WIC and DirectXTex). The tolerance is one unit of an 8-bit channel.
-
-Build and run (scratch folder of your choice, never inside the repository):
-
-```
-cmake -S tools/vulkan_native/image_check -B <scratch>/build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build <scratch>/build
-<scratch>/build/image_check.exe [--verbose] [--only dds|ktx2|pixels|writers] [--sample N] <dds files or folders>
-```
-
-Exit code 0 means no difference; known and documented deviations are printed as `note: (known)`.
+JPEG, TGA and DDS writers (read back with WIC and DirectXTex). The tolerance was one unit of an 8-bit channel.
 
 Last result: 62 real DDS files (the texture trees of the repository: gli data, the AGS samples, the QA modules)
 and 3637 made buffers. Description 14908 of 14908 equal, pixels 14908 of 14908 equal, DDS writer 1620 of 1620,
@@ -114,10 +105,10 @@ acceptance 18495 compared with 0 different (237 documented: video formats refuse
 headers), conversions, mips, transform, BC1 and the PNG, JPEG and TGA writers 0 different. 60 formats were met.
 
 
-`--only ktx2` takes every `.ktx2` file of the folders that has a `.dds` file of the same name beside it (made by
-`tools/graphics/ktx2.py wrap`): the KTX2 description must equal the DDS one (formats compared without their colour
-space) and every subresource's bytes must be equal, plain, with one mip skipped and with three skipped under
-`srgb_as_linear`; nine damaged headers must be refused and 400 mutated ones per file must be refused or described
+The KTX2 check (`--only ktx2`) took every `.ktx2` file of the folders that has a `.dds` file of the same name beside it (made by
+`tools/graphics/ktx2.py wrap`): the KTX2 description had to equal the DDS one (formats compared without their colour
+space) and every subresource's bytes had to be equal, plain, with one mip skipped and with three skipped under
+`srgb_as_linear`; nine damaged headers had to be refused and 400 mutated ones per file refused or described
 inside the file. Last result: the rig's 36 loose textures (2D, arrays of 188 layers, volumes; BC1, BC3, BC7, RGBA)
 and two wrapped as sRGB, 38 pairs, 0 different.
 

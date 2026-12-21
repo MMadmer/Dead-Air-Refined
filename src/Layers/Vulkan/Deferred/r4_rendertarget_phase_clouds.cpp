@@ -77,7 +77,7 @@ static void da_cloud_march_constants(CBackend& cmd_list, int tier, const ref_rt&
 }
 
 // da_cloud_early (da_clouds_hist.h): x = this march skips hidden texels, y = the march targets may
-// hold its sentinels. Without the depth alias (DirectX 11, MSAA) both are 0 and every read is the
+// hold its sentinels. Without the depth alias (MSAA) both are 0 and every read is the
 // plain bilinear one of Gate 0. An odd render size marches every texel: the half-size target is its
 // floor, and the composite's taps then reach a pixel past the 4x4 the hidden test covers.
 static void da_cloud_set_early(CBackend& cmd_list, const DaAsyncTargets* state, bool skip_hidden)
@@ -102,7 +102,7 @@ static STextureList g_da_cloud_no_textures;
 
 // The volumetric march (da_clouds_march.ps) at half resolution, every direction, blended
 // with the previous frame's result. Runs after the G-buffer and before the sun so the composite
-// finds it ready; on the async path too (PLAN.md C14: the pixel pass with its early-out beat the
+// finds it ready; on the async path too (the pixel pass with its early-out beat the
 // compute job, async.md "Final test phase results").
 void CRenderTarget::phase_clouds_march()
 {

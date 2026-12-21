@@ -1,11 +1,6 @@
 #include "stdafx.h"
 
-#include "xrEngine/XR_IOConsole.h"
 #include "Layers/Vulkan/Core/gvk_system.h"
-#include "xrEngine/xr_ioc_cmd.h"
-
-#include "da_upscaler.h"
-#include "da_native_caps.h"
 #include "xrCore/ProductVersion.h"
 
 #include "Layers/Vulkan/Core/vk_api.h"
@@ -31,38 +26,29 @@ bool GetHardwareSignature(u32& signature)
     return true;
 }
 
-bool LoadHardwareCache(pcstr cachePath, u32 signature, BOOL& result)
+// Whether the cache holds a passed probe for this signature.
+bool HasCachedPass(pcstr cachePath, u32 signature)
 {
     IReader* reader = FS.r_open(cachePath);
     if (!reader)
         return false;
 
-    bool valid = reader->elapsed() == static_cast<intptr_t>(sizeof(u32) * 4);
-    u32 cachedResult = 0;
-    if (valid)
-    {
-        valid = reader->r_u32() == HARDWARE_CACHE_MAGIC;
-        valid = valid && reader->r_u32() == HARDWARE_CACHE_VERSION;
-        valid = valid && reader->r_u32() == signature;
-        cachedResult = reader->r_u32();
-        valid = valid && cachedResult <= 2 && reader->eof();
-    }
+    bool passed = reader->elapsed() == static_cast<intptr_t>(sizeof(u32) * 4);
+    passed = passed && reader->r_u32() == HARDWARE_CACHE_MAGIC;
+    passed = passed && reader->r_u32() == HARDWARE_CACHE_VERSION;
+    passed = passed && reader->r_u32() == signature;
+    passed = passed && reader->r_u32() == 1 && reader->eof();
     FS.r_close(reader);
-
-    if (!valid)
-        return false;
-
-    result = static_cast<BOOL>(cachedResult);
-    return true;
+    return passed;
 }
 
-void SaveHardwareCache(pcstr cachePath, u32 signature, BOOL result)
+void SaveCachedPass(pcstr cachePath, u32 signature)
 {
     CMemoryWriter writer;
     writer.w_u32(HARDWARE_CACHE_MAGIC);
     writer.w_u32(HARDWARE_CACHE_VERSION);
     writer.w_u32(signature);
-    writer.w_u32(static_cast<u32>(result));
+    writer.w_u32(1);
 
     xr_string temporaryPath = cachePath;
     temporaryPath += ".tmp";
@@ -70,28 +56,6 @@ void SaveHardwareCache(pcstr cachePath, u32 signature, BOOL result)
         FS.file_rename(temporaryPath.c_str(), cachePath, true);
 }
 }
-
-namespace
-{
-// r__caps "dx12": the DirectX 12 mode made the engine's renderer list (xrRender_R5's probe
-// passed). Both modules read the same list, so the DX11 menu knows it too.
-void render_caps_dx12(UpscalerCaps& caps)
-{
-    IConsole_Command* renderer = Console ? Console->GetCommand("renderer") : nullptr;
-    if (!renderer)
-        return;
-    IConsole_Command::TInfo modes;
-    renderer->Info(modes);
-    caps.dx12 = strstr(modes, "renderer_r5") != nullptr;
-    caps.vk = strstr(modes, "renderer_r6") != nullptr;
-}
-
-const struct render_caps_dx12_registrar
-{
-    render_caps_dx12_registrar() { da_upscaler_register_caps_hook(&render_caps_dx12); }
-} s_render_caps_dx12;
-} // namespace
-
 
 namespace
 {
@@ -110,8 +74,8 @@ u32 GetVulkanRuntimeSignature(u32 signature)
     return signature;
 }
 
-// The Vulkan verdict next to the DirectX 12 one, keyed the same way (hardware, loader, game version).
-bool GetVulkanCache(string_path& cachePath, u32& signature)
+// The Vulkan verdict, keyed by the hardware, the loader and the game version.
+void GetVulkanCache(string_path& cachePath, u32& signature)
 {
     constexpr u32 VULKAN_CACHE_VERSION = 1;
 
@@ -120,54 +84,41 @@ bool GetVulkanCache(string_path& cachePath, u32& signature)
     GetHardwareSignature(signature);
     signature = crc32(&VULKAN_CACHE_VERSION, sizeof(VULKAN_CACHE_VERSION), GetVulkanRuntimeSignature(signature));
     signature = crc32(DAR_VERSION_STRING, sizeof(DAR_VERSION_STRING) - 1, signature);
-    return true;
 }
 
-bool ProbeVulkan(string256& reason)
+bool ProbeVulkan(pstr reason, size_t reasonSize)
 {
     // Adapter 0, the one the renderer creates its device on (HW.cpp CreateD3D).
     std::vector<gvk::AdapterDesc> adapters;
     if (!gvk::EnumerateAdapters(adapters) || adapters.empty())
     {
-        xr_strcpy(reason, "no Vulkan adapter");
+        xr_strcpy(reason, reasonSize, "no Vulkan adapter");
         return false;
     }
-    return gvk::ProbeAdapter(adapters.front().AdapterLuid, reason, sizeof(reason));
+    return gvk::ProbeAdapter(adapters.front().AdapterLuid, reason, reasonSize);
 }
 } // namespace
 
-// The device or its swap chain failed on hardware that passed the probe: the next start leaves Vulkan
-// off the mode list, so a saved choice falls back to DirectX 11 (Engine.cpp).
-void xrRender_vulkan_failed()
-{
-    string_path cachePath;
-    u32 signature;
-    if (GetVulkanCache(cachePath, signature))
-        SaveHardwareCache(cachePath, signature, FALSE);
-}
-
-bool xrRender_test_vulkan()
+bool xrRender_test_vulkan(pstr reason, size_t reasonSize)
 {
     ZoneScoped;
 
+    reason[0] = 0;
+    // Only a passed probe is kept: a failed one runs again for its reason, which the start shows the player.
     string_path cachePath;
     u32 signature;
-    const bool signatureAvailable = GetVulkanCache(cachePath, signature);
-    BOOL result = FALSE;
-    if (signatureAvailable && LoadHardwareCache(cachePath, signature, result))
+    GetVulkanCache(cachePath, signature);
+    if (HasCachedPass(cachePath, signature))
+        return true;
+    if (!ProbeVulkan(reason, reasonSize))
     {
-        if (!result)
-            Msg("* Vulkan: not available on this system (cached)");
-        return result != FALSE;
+        if (!reason[0])
+            xr_strcpy(reason, reasonSize, "unknown reason");
+        Msg("! Vulkan: not available on this system: %s", reason);
+        return false;
     }
-    string256 reason{};
-    result = ProbeVulkan(reason) ? TRUE : FALSE;
-    if (result)
-        Msg("* Vulkan: available");
-    else
-        Msg("* Vulkan: not available on this system: %s", reason[0] ? reason : "unknown reason");
-    if (signatureAvailable)
-        SaveHardwareCache(cachePath, signature, result);
-    return result != FALSE;
+    Msg("* Vulkan: available");
+    SaveCachedPass(cachePath, signature);
+    return true;
 }
 } // namespace xray::render::RENDER_NAMESPACE

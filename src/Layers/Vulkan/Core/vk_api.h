@@ -2,8 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // xrVulkan: a native Vulkan backend behind the object interfaces of gvk.h the renderer is written against
-// (docs/dead-air/VULKAN_RENDERER.md). The renderer module built with it (xrRender_R6) runs the same render
-// code as the DX11 and DX12 modules; every command becomes Vulkan work - pipelines with the state the
+// (docs/dead-air/VULKAN_RENDERER.md). The renderer module built with it is xrRender_R6; every command becomes
+// Vulkan work - pipelines with the state the
 // device lets be dynamic, descriptor sets written per stage, batched synchronization2 barriers, dynamic
 // rendering begun lazily with clears folded into load operations, and real parallel command buffers for
 // the deferred contexts. Shaders are SPIR-V compiled by DXC from the same HLSL.
@@ -41,6 +41,7 @@ enum NativeFeature : UINT
     NativeFeaturePipelineLibrary = 1u << 7, // -vk_no_gpl: whole pipelines only
     NativeFeatureMultiDraw = 1u << 8,      // -vk_no_multidraw
     NativeFeatureDepth24 = 1u << 9,        // -vk_no_d24: D32S8 for every D24S8 depth
+    NativeFeatureRayQuery = 1u << 10,      // -vk_no_rt: no ray queries, no ray traced effects
 };
 
 // What an SDK sharing the device (NVIDIA Streamline) needs the instance and the device to have. Features are
@@ -112,8 +113,7 @@ HRESULT CreateDevice(const DeviceCreateInfo& info, gvk::Device** device, gvk::Co
 
 // A swap chain of the window behind gvk::SwapChain. Any description is accepted; GetBuffer(0) always
 // means "the current back buffer".
-HRESULT CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd,
-    const gvk::SwapChainDesc1* desc, const gvk::SwapChainFullscreenDesc* fullscreen,
+HRESULT CreateSwapChainForHwnd(gvk::Device* device, HWND hwnd, const gvk::SwapChainDesc1* desc,
     gvk::SwapChain** swapChain);
 
 // ---- a swap chain an SDK makes (AMD FSR and NVIDIA DLSS frame generation) ---------------------------
@@ -274,7 +274,7 @@ struct NativeCaps
     bool nullDescriptors = false;     // VK_EXT_robustness2 nullDescriptor
     bool shadingRate = false;         // VK_KHR_fragment_shading_rate: pipeline and attachment rates
     UINT shadingRateTexel = 0;        // attachment texel size (8 or 16)
-    bool shadingRateLarge = false;    // 4x4 fragments (Direct3D 12's additional rates)
+    bool shadingRateLarge = false;    // 4x4 fragments (the additional rates)
     bool meshShaders = false;         // VK_EXT_mesh_shader
     bool rayQuery = false;            // VK_KHR_ray_query + acceleration structures
     bool bindless = false;            // the bindless arrays below, in compute and pixel shaders
@@ -291,7 +291,7 @@ struct NativeCaps
 // The device's capabilities, masked by DeviceCreateInfo::disabledFeatures. Null for other devices.
 const NativeCaps* GetNativeCaps(gvk::Device* device);
 
-// ---- Direct3D 11-path extensions (the same calls xrD3D12 offers) ------------------------------------
+// ---- Extensions of the base interfaces ---------------------------------------------------------------
 
 // vkCmdDraw*IndirectCount over Direct3D 11-created argument buffers with a GPU count (null = maxCount records).
 void DrawIndexedIndirectCount(gvk::Context* context, gvk::Buffer* args, UINT offset, UINT maxCount,
@@ -310,8 +310,8 @@ bool DispatchMeshIndirect(gvk::Context* context, gvk::Buffer* args, UINT offset)
 void BeginUavOverlap(gvk::Context* context);
 void EndUavOverlap(gvk::Context* context);
 
-// Orders every shader and transfer write recorded so far before what follows (Direct3D 12's global UAV barrier;
-// `resource` is accepted for the same signature). The layer orders Direct3D 11 accesses by itself: only a run
+// Orders every shader and transfer write recorded so far before what follows (a global UAV barrier; `resource`
+// is accepted and not used). The layer orders Direct3D 11 accesses by itself: only a run
 // inside BeginUavOverlap needs it.
 void UavBarrier(gvk::Context* context, gvk::Resource* resource);
 
@@ -361,7 +361,7 @@ constexpr UINT kBindlessSet = 7;
 constexpr UINT kBindlessInvalid = ~0u;
 constexpr UINT kRtPushConstantBytes = 64;
 
-// The device's bindless range (as xrD3D12's): contiguous; kBindlessInvalid when full. Thread-safe. A slot the GPU
+// The device's bindless range: contiguous; kBindlessInvalid when full. Thread-safe. A slot the GPU
 // may read this frame is never rewritten: allocate a new one and free the old.
 UINT AllocateBindless(gvk::Device* device, UINT count);
 void WriteBindless(gvk::Device* device, UINT index, gvk::ShaderResourceView* view); // a 2D texture; null = none
@@ -407,7 +407,7 @@ struct AccelTriangles
     bool opaque = true;       // false: any-hit candidates reach the shader's query loop, each once
     bool snorm16 = false;
 };
-// Direct3D 12's build flag values, which Vulkan shares.
+// The build flags, with Vulkan's values.
 enum AccelFlags : UINT
 {
     AccelAllowUpdate = 0x1,
@@ -509,6 +509,7 @@ using impl::NativeFeatureMeshShaders;
 using impl::NativeFeaturePipelineLibrary;
 using impl::NativeFeatureMultiDraw;
 using impl::NativeFeatureDepth24;
+using impl::NativeFeatureRayQuery;
 using impl::ExternalRequirements;
 using impl::NativeDeviceInfo;
 using impl::DeviceCreateInfo;

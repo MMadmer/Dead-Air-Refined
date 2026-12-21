@@ -51,7 +51,7 @@ CMake (`cmake/XRay.Dependencies.cmake`):
 - `xray_stage_windows_runtime` copies the eight DLLs above next to `xrEngine.exe`, and
   `packaging/dead-air-x64/installer/runtime-files.txt` lists them.
 
-Rules for the integration (checked with `tools/qa/sdk/Run-SdkSmoke.ps1` on an RTX 3070 Laptop GPU,
+Rules for the integration (checked with the in-game `tools/qa/water/upscaler_tour.lua` on an RTX 3070 Laptop GPU,
 driver 616.92):
 
 1. Verify, then load by absolute path, before the first `sl*` call:
@@ -76,6 +76,6 @@ driver 616.92):
 
 Download the new release zip from the URL pattern above, check its size and SHA-256 against the
 GitHub release, replace the files listed here from `include/`, `lib/x64/` and the production
-`bin/x64/` (never `development/`), check every DLL's NVIDIA signature, run `tools/qa/sdk/Run-SdkSmoke.ps1` (Release and Debug), update
+`bin/x64/` (never `development/`), check every DLL's NVIDIA signature, run the in-game check `tools/qa/water/upscaler_tour.lua`, update
 this file and the Streamline entry in `docs/dead-air/DEPENDENCIES.md`. Never re-sign or modify the DLLs: NGX refuses a
 DLL whose NVIDIA signature is broken.

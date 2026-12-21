@@ -6,7 +6,7 @@
 #include "stdafx.h"
 
 #include "EngineAPI.h"
-#include "XR_IOConsole.h"
+#include "renderer_required.h"
 
 #include "xrCore/xr_token.h"
 
@@ -50,161 +50,65 @@ bool is_enough_address_space_available()
 
 namespace
 {
-// The renderer modules beside the program, in the mode list's order: R4 (DirectX 11) first, the fallback. The program
-// imports none of them: a module is loaded by name when one of its modes is chosen, so the modules of the modes not
-// chosen - and the graphics interfaces they import - stay out of the process.
-struct RendererModuleFile
-{
-    pcstr file;
-    // GetRendererModule (Include/xrRender/xrRender.h) as the compiler names it
-    pcstr entry;
-    // the mode it offers where the hardware runs it, with its id; the hardware test runs when it is loaded
-    pcstr mode;
-    int modeIndex;
-    HMODULE handle{};
-    RendererModule* module{};
-    bool tried{};
-};
+// The renderer module beside the program (Vulkan, the game's one), loaded by name. Its entry point,
+// GetRendererModule (Include/xrRender/xrRender.h), as the compiler names it.
+constexpr pcstr RENDERER_FILE = "xrRender_R6.dll";
+constexpr pcstr RENDERER_ENTRY = "?GetRendererModule@render_r6@render@xray@@YAPEAVRendererModule@@XZ";
+// The mode of the "renderer" command with its id: scripts compare renderer ids, anything from 4 up takes the R3+ paths.
+constexpr pcstr RENDERER_MODE = "renderer_r6";
+constexpr int RENDERER_MODE_ID = 8;
 
-RendererModuleFile s_renderer_files[] =
-{
-    { "xrRender_R4.dll", "?GetRendererModule@render_r4@render@xray@@YAPEAVRendererModule@@XZ", "renderer_r4", 5 },
-    { "xrRender_R5.dll", "?GetRendererModule@render_r5@render@xray@@YAPEAVRendererModule@@XZ", "renderer_r5", 7 },
-    { "xrRender_R6.dll", "?GetRendererModule@render_r6@render@xray@@YAPEAVRendererModule@@XZ", "renderer_r6", 8 },
-};
-
-// The modes R4 offers besides its own for the -r2 and -r3 keys (and on hardware without feature level 11, where its
-// own test finds them when it is loaded).
-constexpr std::pair<pcstr, int> s_r4_debug_modes[] = { { "renderer_r2", 2 }, { "renderer_r2.5", 3 }, { "renderer_r3", 4 } };
-
-bool renderer_file_path(const RendererModuleFile& file, string_path& path)
-{
-#if defined(XR_PLATFORM_WINDOWS)
-    string_path program;
-    const DWORD length = GetModuleFileNameA(nullptr, program, sizeof(program));
-    if (!length || length >= sizeof(program))
-        return false;
-    if (char* slash = strrchr(program, '\\'))
-        slash[1] = 0;
-    strconcat(path, program, file.file);
-    return true;
-#else
-    UNUSED(file, path);
-    return false;
-#endif
-}
-
-bool renderer_file_present(const RendererModuleFile& file)
+RendererModule* load_renderer()
 {
 #if defined(XR_PLATFORM_WINDOWS)
     string_path path;
-    if (!renderer_file_path(file, path))
-        return false;
-    const DWORD attributes = GetFileAttributesA(path);
-    return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
-#else
-    UNUSED(file);
-    return false;
-#endif
-}
-
-RendererModule* load_renderer(RendererModuleFile& file)
-{
-#if defined(XR_PLATFORM_WINDOWS)
-    if (file.tried)
-        return file.module;
-    file.tried = true;
-    string_path path;
-    if (!renderer_file_path(file, path))
+    const DWORD length = GetModuleFileNameA(nullptr, path, sizeof(path));
+    if (!length || length >= sizeof(path))
         return nullptr;
+    if (char* slash = strrchr(path, '\\'))
+        slash[1] = 0;
+    xr_strcat(path, RENDERER_FILE);
     // The module's own folder first for what it imports, as for a module the program imported.
-    file.handle = LoadLibraryExA(path, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-    if (!file.handle)
+    const HMODULE handle = LoadLibraryExA(path, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (!handle)
     {
-        Msg("! Renderer module %s cannot be loaded (error %u)", file.file, GetLastError());
+        Msg("! Renderer module %s cannot be loaded (error %u)", RENDERER_FILE, GetLastError());
         return nullptr;
     }
     using GetModule = RendererModule* (*)();
-    const auto get = reinterpret_cast<GetModule>(GetProcAddress(file.handle, file.entry));
-    file.module = get ? get() : nullptr;
-    if (!file.module)
-        Msg("! Renderer module %s has no renderer", file.file);
+    const auto get = reinterpret_cast<GetModule>(GetProcAddress(handle, RENDERER_ENTRY));
+    RendererModule* module = get ? get() : nullptr;
+    if (module)
+        Msg("* Renderer module %s loaded", RENDERER_FILE);
     else
-        Msg("* Renderer module %s loaded", file.file);
-    return file.module;
+        Msg("! Renderer module %s has no renderer", RENDERER_FILE);
+    return module;
 #else
-    UNUSED(file);
     return nullptr;
 #endif
 }
 } // namespace
 
-bool CEngineAPI::TryRenderMode(pcstr mode)
-{
-    const auto it = std::find_if(renderModes.begin(), renderModes.end(), [mode](const auto& pair)
-    {
-        return xr_strcmp(mode, pair.first) == 0;
-    });
-    if (it == renderModes.end())
-        return false;
-    RendererModule* module = load_renderer(s_renderer_files[it->second]);
-    if (!module)
-        return false;
-    // The hardware test of the module (the mode list offered it unloaded), then the game's requirements (shaders).
-    const auto& supported = module->ObtainSupportedModes();
-    const bool offered = std::any_of(supported.begin(), supported.end(), [mode](const auto& pair)
-    {
-        return xr_strcmp(mode, pair.first) == 0;
-    });
-    if (!offered || !module->CheckGameRequirements())
-        return false;
-    selectedRenderer = module;
-    return true;
-}
-
 void CEngineAPI::SelectRenderer()
 {
     ZoneScoped;
 
-    // User has some renderer selected, find it
-    pcstr selected_mode = Console->GetString("renderer");
-    TryRenderMode(selected_mode);
-
-    // Renderer is either fully unsupported (hardware)
-    // or we don't comply with it's requirements (e.g. shaders missing)
-    if (!selectedRenderer)
+    RendererModule* module = load_renderer();
+    if (!module)
     {
-        // Select any suitable, module by module in the order of the mode list (R4 first), each module's modes in the
-        // order its own test gives them: a module is loaded here only when the ones before it have none that runs.
-        for (RendererModuleFile& file : s_renderer_files)
-        {
-            if (!renderer_file_present(file))
-                continue;
-            RendererModule* module = load_renderer(file);
-            if (!module)
-                continue;
-            for (const auto& [mode, modeIndex] : module->ObtainSupportedModes())
-            {
-                if (!module->CheckGameRequirements())
-                    break;
-                selectedRenderer = module;
-                selected_mode = mode;
-                string64 buf;
-                xr_sprintf(buf, "renderer %s", selected_mode);
-                Console->Execute(buf);
-                break;
-            }
-            if (selectedRenderer)
-                break;
-        }
+        string256 details;
+        xr_sprintf(details, "%s cannot be loaded", RENDERER_FILE);
+        renderer_files_damaged(details);
     }
+    // The module's hardware test: an adapter that runs Vulkan 1.3 with what the renderer needs.
+    if (module->ObtainSupportedModes().empty())
+        renderer_vulkan_required(module->UnavailableReason());
+    if (!module->CheckGameRequirements())
+        renderer_files_damaged("the renderer's shaders are missing");
 
-    R_ASSERT2(selectedRenderer, "Can't setup renderer");
-
-    // Ask current renderer to setup GEnv
-    selectedRenderer->SetupEnv(selected_mode);
-
-    Log("Selected renderer:", selected_mode);
+    selectedRenderer = module;
+    selectedRenderer->SetupEnv(RENDERER_MODE);
+    Log("Selected renderer:", RENDERER_MODE);
 }
 
 void CEngineAPI::Initialize(GameModule* game)
@@ -241,40 +145,8 @@ void CEngineAPI::CreateRendererList()
 {
     if (!VidQualityToken.empty())
         return;
-
-    ZoneScoped;
-
-    // A mode is offered when its module is beside the program; the module's hardware test runs in the start that
-    // chooses it, and a mode the hardware cannot run falls back there (SelectRenderer).
-    const auto addMode = [this](pcstr mode, int modeIndex, u32 file)
-    {
-        renderModes[mode] = file;
-        VidQualityToken.emplace_back(mode, modeIndex);
-    };
-    const bool r4Keys = strstr(Core.Params, "-r2") || strstr(Core.Params, "-r3");
-    for (u32 file = 0; file < u32(std::size(s_renderer_files)); ++file)
-    {
-        if (GEnv.isDedicatedServer && file)
-            break;
-        if (!renderer_file_present(s_renderer_files[file]))
-            continue;
-        if (!file && r4Keys)
-        {
-            for (const auto& [mode, modeIndex] : s_r4_debug_modes)
-                addMode(mode, modeIndex, file);
-        }
-        addMode(s_renderer_files[file].mode, s_renderer_files[file].modeIndex, file);
-    }
-    R_ASSERT2(!GEnv.isDedicatedServer || !renderModes.empty(), "Dedicated server needs xrRender to work");
-
-    auto& modes = VidQualityToken;
-    Msg("Available render modes[%d]:", modes.size());
-    for (const auto& mode : modes)
-    {
-        if (mode.name)
-            Log(mode.name);
-    }
-    modes.emplace_back(nullptr, -1);
+    VidQualityToken.emplace_back(RENDERER_MODE, RENDERER_MODE_ID);
+    VidQualityToken.emplace_back(nullptr, -1);
 }
 
 struct CEngineAPIExport

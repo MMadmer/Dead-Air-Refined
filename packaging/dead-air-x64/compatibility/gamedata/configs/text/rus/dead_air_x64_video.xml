@@ -23,9 +23,6 @@
 		<text>Цветокоррекция</text>
 	</string>
 	<!-- Captions of the video rows that have no stock string (dead_air_x64_video_options.ltx, [captions]). -->
-	<string id="ui_mm_da_renderer">
-		<text>Рендер</text>
-	</string>
 	<string id="ui_mm_da_aa">
 		<text>Сглаживание</text>
 	</string>
@@ -43,9 +40,6 @@
 	</string>
 	<string id="ui_mm_da_upscale_sharpness">
 		<text>Резкость FSR/DLSS</text>
-	</string>
-	<string id="ui_mm_da_async_compute">
-		<text>Асинхронные вычисления</text>
 	</string>
 	<string id="ui_mm_da_rt_reflections">
 		<text>Отражения (трассировка лучей)</text>
@@ -84,22 +78,7 @@
 	<string id="st_opt_grass_distance_maximum">
 		<text>Максимальная</text>
 	</string>
-	<!-- Values of the renderer's combos: st_opt_<token> (the combo tries it before the token itself). -->
-	<string id="st_opt_renderer_r2">
-		<text>DirectX 10 (R2)</text>
-	</string>
-	<string id="st_opt_renderer_r2.5">
-		<text>DirectX 10 (R2.5)</text>
-	</string>
-	<string id="st_opt_renderer_r3">
-		<text>DirectX 10 (R3)</text>
-	</string>
-	<string id="st_opt_renderer_r4">
-		<text>DirectX 11</text>
-	</string>
-	<string id="st_opt_renderer_r5">
-		<text>DirectX 12</text>
-	</string>
+	<!-- The renderer combo of the stock page: st_opt_<token> (the combo tries it before the token itself). -->
 	<string id="st_opt_renderer_r6">
 		<text>Vulkan</text>
 	</string>
@@ -196,15 +175,6 @@
 	<string id="st_opt_st_fg_dlss_x6">
 		<text>NVIDIA DLSS 6x</text>
 	</string>
-	<string id="st_opt_st_async_off">
-		<text>Выкл</text>
-	</string>
-	<string id="st_opt_st_async_auto">
-		<text>Авто</text>
-	</string>
-	<string id="st_opt_st_async_on">
-		<text>Вкл</text>
-	</string>
 	<string id="st_opt_st_rt_low">
 		<text>Низкое</text>
 	</string>
@@ -218,12 +188,6 @@
 		<text>Ультра</text>
 	</string>
 	<!-- Hints of the video tab: st_da_x64_video_hint_<row>, and the reasons a row is greyed out. -->
-	<string id="st_da_x64_video_hint_renderer">
-		<text>DirectX 11, DirectX 12 или Vulkan: картинка и эффекты те же. Генерация кадров есть только на DirectX 12. Меняется после перезапуска игры.</text>
-	</string>
-	<string id="st_da_x64_video_hint_renderer_no_dx12">
-		<text>Видеокарта или драйвер не поддерживают DirectX 12 в нужном игре объёме, поэтому доступен только DirectX 11.</text>
-	</string>
 	<string id="st_da_x64_video_hint_resolution">
 		<text>Разрешение экрана. С AMD FSR или NVIDIA DLSS игра рисует кадр в меньшем разрешении и увеличивает его до этого.</text>
 	</string>
@@ -246,7 +210,7 @@
 		<text>Подстраивает кадры под частоту монитора. Включено: без разрывов картинки, ценой небольшой задержки управления; частота кадров ниже частоты монитора дополнительно не урезается. Адаптивно: синхронизация, пока частота кадров не ниже частоты монитора, а ниже неё разрывы вместо подёргиваний.</text>
 	</string>
 	<string id="st_da_x64_video_hint_preset">
-		<text>Качество графики целиком: дальности прорисовки и теней, трава, отражения и эффекты. Сглаживание выбирается отдельно. Чем выше, тем тяжелее для видеокарты. На DirectX 12 два старших пресета затеняют ровные и тёмные участки в пониженном разрешении.</text>
+		<text>Качество графики целиком: дальности прорисовки и теней, трава, отражения и эффекты. Сглаживание выбирается отдельно. Чем выше, тем тяжелее для видеокарты. Два старших пресета затеняют ровные и тёмные участки в пониженном разрешении.</text>
 	</string>
 	<string id="st_da_x64_video_hint_grass_distance">
 		<text>Расстояние, на котором видна трава. Чем выше уровень, тем дальше она прорисовывается и выше нагрузка на видеокарту. Густота травы на всех уровнях одинаковая. При выборе пресета качества графики устанавливается на тот же уровень.</text>
@@ -266,20 +230,14 @@
 	<string id="st_da_x64_video_hint_xess">
 		<text>Intel XeSS делает то же, что AMD FSR, но нейросетью: на видеокартах Intel Arc - своей быстрой моделью, на остальных - универсальной. «Нативное (AA)» - без уменьшения, только сглаживание. Включается вместо AMD FSR и NVIDIA DLSS.</text>
 	</string>
-	<string id="st_da_x64_video_hint_xess_dx11">
-		<text>На DirectX 11 Intel XeSS работает только на видеокартах Intel Arc. Выберите DirectX 12 или Vulkan в строке «Рендер» и перезапустите игру.</text>
-	</string>
 	<string id="st_da_x64_video_hint_xess_unsupported">
 		<text>Видеокарта или драйвер не поддерживают Intel XeSS: нужны Shader Model 6.4 и DP4a (большинство видеокарт с 2018 года).</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen">
-		<text>Видеокарта дорисовывает промежуточные кадры между настоящими: движение плавнее, но управление чуть запаздывает. Лучше всего работает от 60 кадров в секунду. Только на DirectX 12 и Vulkan; в списке то, что умеет видеокарта.</text>
+		<text>Видеокарта дорисовывает промежуточные кадры между настоящими: движение плавнее, но управление чуть запаздывает. Лучше всего работает от 60 кадров в секунду. В списке то, что умеет видеокарта.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen_hags">
-		<text>Видеокарта дорисовывает промежуточные кадры между настоящими: движение плавнее, но управление чуть запаздывает. Лучше всего работает от 60 кадров в секунду. Только на DirectX 12 и Vulkan; в списке то, что умеет видеокарта. Для NVIDIA DLSS (GeForce RTX 40 и новее, на Vulkan также RTX 20 и 30) включите в Windows «Планирование графического процессора с аппаратным ускорением» (Параметры - Система - Дисплей - Графика) и перезагрузите компьютер.</text>
-	</string>
-	<string id="st_da_x64_video_hint_framegen_dx11">
-		<text>Генерация кадров работает на DirectX 12 и Vulkan: выберите один из них в строке «Рендер» и перезапустите игру.</text>
+		<text>Видеокарта дорисовывает промежуточные кадры между настоящими: движение плавнее, но управление чуть запаздывает. Лучше всего работает от 60 кадров в секунду. В списке то, что умеет видеокарта. Для NVIDIA DLSS (GeForce RTX 40 и новее, на Vulkan также RTX 20 и 30) включите в Windows «Планирование графического процессора с аппаратным ускорением» (Параметры - Система - Дисплей - Графика) и перезагрузите компьютер.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen_unsupported">
 		<text>Видеокарта или драйвер не поддерживают генерацию кадров.</text>
@@ -289,15 +247,6 @@
 	</string>
 	<string id="st_da_x64_video_hint_upscale_sharpness_off">
 		<text>Резкость для AMD FSR и NVIDIA DLSS: работает, только когда одно из них включено.</text>
-	</string>
-	<string id="st_da_x64_video_hint_async_compute">
-		<text>DirectX 12: затенение GTAO и рябь воды считаются параллельно с тенями и G-буфером. Картинка та же, кадр короче там, где видеокарта от этого выигрывает; «Авто» включает только там (на картах NVIDIA по замерам медленнее, там выключено).</text>
-	</string>
-	<string id="st_da_x64_video_hint_async_compute_dx11">
-		<text>Только для DirectX 12.</text>
-	</string>
-	<string id="st_da_x64_video_hint_async_compute_unsupported">
-		<text>Видеокарта или драйвер не дают отдельную очередь вычислений.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_reflections">
 		<text>Вода и лужи отражают мир, просчитанный аппаратной трассировкой лучей: в том числе то, что за краем экрана или скрыто, до дальнего берега. Начиная со среднего качества мокрые и глянцевые поверхности, включая оружие в руках, отражают окружение, а не небо.</text>
@@ -314,14 +263,8 @@
 	<string id="st_da_x64_video_hint_rt_quality">
 		<text>Разрешение, дальность и число лучей эффектов трассировки. Низкое: жёсткие тени, затенение и освещение в половинном разрешении, короткие отражения, без отражений на глянцевых поверхностях, тени ламп из карт теней. Среднее: трассированные тени 8 ближайших ламп. Высокое: полное разрешение, самые дальние отражения, 16 ламп. Ультра: больше лучей на пиксель, освещение и отражения в полном разрешении и 32 лампы для самых мощных видеокарт.</text>
 	</string>
-	<string id="st_da_x64_video_hint_rt_dx11">
-		<text>Трассировке лучей нужен DirectX 12 или Vulkan: выберите один из них в строке «Рендер» и перезапустите игру.</text>
-	</string>
-	<string id="st_da_x64_video_hint_rt_dx11_nohw">
-		<text>Трассировке лучей нужны DirectX 12 или Vulkan и видеокарта с аппаратной трассировкой лучей.</text>
-	</string>
 	<string id="st_da_x64_video_hint_rt_unsupported">
-		<text>Видеокарта или драйвер не поддерживают аппаратную трассировку лучей (DXR 1.1, Vulkan ray queries): нужны GeForce RTX, Radeon RX 6000 и новее, Intel Arc.</text>
+		<text>Видеокарта или драйвер не поддерживают аппаратную трассировку лучей (Vulkan ray queries): нужны GeForce RTX, Radeon RX 6000 и новее, Intel Arc.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_quality_off">
 		<text>Качество эффектов трассировки: действует, только когда включён хотя бы один из них.</text>

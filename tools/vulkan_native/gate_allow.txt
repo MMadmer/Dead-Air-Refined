@@ -18,5 +18,8 @@ d3d src/Layers/Vulkan/Image/gvk_pixels.h
 d3d src/Layers/Vulkan/Image/gvk_pixels.cpp
 d3d src/Layers/Vulkan/Shader/gvk_shader.h
 
-# Common/_d3d_extensions.h is the light structure the frozen renderers share with this one; its name is theirs.
-include src/Layers/Vulkan/Deferred/stdafx.h
+# DLSS frame generation asks NVIDIA's own interface which GeForce RTX the device is (the RTX 20 and 30 it has to
+# be unlocked for) and the driver's version: the one translation unit that names NvAPI.
+vendor src/Layers/Vulkan/Deferred/da_streamline.cpp
+include src/Layers/Vulkan/Deferred/da_streamline.cpp
+header src/Layers/Vulkan/Deferred/da_streamline.cpp

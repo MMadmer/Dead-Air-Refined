@@ -1,4 +1,4 @@
--- Variable rate shading in one session (docs/dead-air/dx12-features/vrs.md 9.3): each step sets its
+-- Variable rate shading in one session (docs/dead-air/render-features/vrs.md 9.3): each step sets its
 -- console values, lets the frame settle, takes one lossless shot (r__screenshot_every 1 with -ss_tga)
 -- and measures for a few seconds with r__gpu_log and r__vrs_log on, printing
 -- "[qa] vrs step <name> mode=<r__vrs> force=<r__vrs_force> ... FPS <f>". The shots come out in step

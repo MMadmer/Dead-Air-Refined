@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// CHW::native and the DirectX 12 keys of r__caps (da_native_caps.h). One caps hook fills every new
-// UpscalerCaps field from the lanes' query functions (PLAN.md C28): no feature registers its own.
+// CHW::native and the native keys of r__caps (da_native_caps.h). One caps hook fills every new
+// UpscalerCaps field from the lanes' query functions: no feature registers its own.
 
 #include "stdafx.h"
 
@@ -34,7 +34,6 @@ void da_native_caps_hook(UpscalerCaps& caps)
     caps.ms = n.meshShaderTier >= 10 && caps.sm >= 65;
     caps.wave = n.waveOps && caps.sm >= 60 ? n.waveLanesMax : 0;
     caps.fp16 = n.native16Bit && caps.sm >= 62;
-    caps.eb = n.enhancedBarriers;
     caps.acq = n.asyncCompute;
     caps.rt = da_rt_available();
     caps.vrs = da_vrs_supported();
@@ -47,54 +46,13 @@ const struct da_native_caps_registrar
     da_native_caps_registrar() { da_upscaler_register_caps_hook(&da_native_caps_hook); }
 } s_da_native_caps;
 
-void da_native_apply_masks(CHWNativeCaps& caps)
-{
-    const u32 disabled = da_native_disabled_features();
-    if (disabled & DaNativeDisableRT)
-        caps.raytracingTier = 0;
-    if (disabled & DaNativeDisableVRS)
-    {
-        caps.vrsTier = 0;
-        caps.vrsTileSize = 0;
-        caps.vrsAdditionalRates = false;
-    }
-    if (disabled & DaNativeDisableMS)
-        caps.meshShaderTier = 0;
-    if (disabled & DaNativeDisableAsync)
-        caps.asyncCompute = false;
-    if (disabled & DaNativeDisableSM6)
-    {
-        caps.shaderModel = 0;
-        caps.dxcShaderModel = 0;
-    }
-}
 } // namespace
-
-u32 da_native_disabled_features()
-{
-    static const u32 disabled = [] {
-        u32 mask = 0;
-        if (strstr(Core.Params, "-dx12_no_rt"))
-            mask |= DaNativeDisableRT;
-        if (strstr(Core.Params, "-dx12_no_vrs"))
-            mask |= DaNativeDisableVRS;
-        if (strstr(Core.Params, "-dx12_no_ms"))
-            mask |= DaNativeDisableMS;
-        if (strstr(Core.Params, "-dx12_no_async"))
-            mask |= DaNativeDisableAsync;
-        if (strstr(Core.Params, "-dx12_no_sm6"))
-            mask |= DaNativeDisableSM6;
-        return mask;
-    }();
-    return disabled;
-}
-
 
 void da_native_caps_on_device(gvk::Device* device)
 {
     CHWNativeCaps caps{};
-    // The Vulkan device in the Direct3D 12 terms the render code reads: attachment and pipeline rates are
-    // VRS tier 2, VK_EXT_mesh_shader is mesh tier 1.0, ray queries are DXR 1.1 (inline only).
+    // The Vulkan device in the tiers the render code reads: attachment and pipeline rates are VRS tier 2,
+    // VK_EXT_mesh_shader is mesh tier 1.0, ray queries are ray tracing tier 1.1 (inline only).
     if (const gvk::NativeCaps* native = device ? gvk::GetNativeCaps(device) : nullptr)
     {
         caps.raytracingTier = native->rayQuery ? 11 : 0;
@@ -111,7 +69,6 @@ void da_native_caps_on_device(gvk::Device* device)
         caps.native16Bit = native->float16 && native->int16;
         caps.asyncCompute = native->asyncCompute;
     }
-    da_native_apply_masks(caps);
     HW.native = caps;
 }
 } // namespace xray::render::RENDER_NAMESPACE

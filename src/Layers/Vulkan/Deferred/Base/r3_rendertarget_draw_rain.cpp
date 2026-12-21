@@ -148,7 +148,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
         zMax = center_pt.z	;
         */
 
-        //	TODO: DX11: Check if DX11 has analog for NV DBT
+        //	TODO: Use the depth bounds test here
         //		if (u_DBT_enable(zMin,zMax))	{
         // z-test always
         //			HW.pDevice->SetRenderState(gvk::RS_ZFUNC, gvk::CMP_ALWAYS);
@@ -277,7 +277,7 @@ void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
                 cmd_list.StateManager.SetSampleMask(0xffffffff);
             }
         }
-        //	TODO: DX11: Check if DX11 has analog for NV DBT
+        //	TODO: Use the depth bounds test here
         // disable depth bounds
         //		u_DBT_disable	();
     }

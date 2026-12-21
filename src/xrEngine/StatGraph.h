@@ -8,18 +8,6 @@
 
 namespace xray::render
 {
-namespace render_r4
-{
-class dxStatGraphRender;
-}
-namespace render_gl
-{
-class dxStatGraphRender;
-}
-namespace render_r5
-{
-class dxStatGraphRender;
-}
 namespace render_r6
 {
 class dxStatGraphRender;
@@ -29,9 +17,6 @@ class dxStatGraphRender;
 //---------------------------------------------------------------------------
 class ENGINE_API CStatGraph : public pureRender
 {
-    friend class xray::render::render_r4::dxStatGraphRender;
-    friend class xray::render::render_gl::dxStatGraphRender;
-    friend class xray::render::render_r5::dxStatGraphRender;
     friend class xray::render::render_r6::dxStatGraphRender;
 
 public:

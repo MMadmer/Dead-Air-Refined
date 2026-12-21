@@ -28,7 +28,7 @@ namespace
 namespace gs = gvk::shader;
 
 // The caches of container v2. The first container's cache (r6_spirv) is removed at start; the release's pack keeps
-// that name, its files converted to container v2 (tools/vulkan_native/pack_convert).
+// that name and holds container v2 files.
 constexpr char k_cache_root[] = "r6_v2";
 constexpr char k_old_cache_root[] = "r6_spirv";
 constexpr char k_pack_root[] = "r6_spirv";
@@ -474,7 +474,7 @@ void da_dxc_init(gvk::Device* device)
         g_dxc.flags |= gs::CompileDebugInfo;
     if (strstr(Core.Params, "-shader_warnings_as_errors"))
         g_dxc.flags |= gs::CompileWarningsAsErrors;
-    // The wave, quad and min16 paths of the engine shaders off (dxc.md 6.4): their A/B inside one
+    // The wave, quad and min16 paths of the engine shaders off: their A/B inside one
     // binary, and the way around a driver that mishandles them. Native passes keep the macros.
     if (strstr(Core.Params, "-dxc_plain"))
         g_dxc.plain = true;

@@ -1,5 +1,5 @@
 // Dead Air: Refined - GTAO bodies shared by the pixel passes (gtao_render.ps, gtao_filter.ps)
-// and their compute versions (gtao_render.cs, gtao_filter.cs, the DirectX 12 async path).
+// and their compute versions (gtao_render.cs, gtao_filter.cs, the async compute path).
 //
 // Both stages call the same function with the INTEGER pixel: the pixel shaders pass
 // uint2(SV_Position.xy), the compute shaders SV_DispatchThreadID.xy. The texture coordinate is
@@ -15,13 +15,9 @@
 // operation fast, so the driver contracts each stage's pipeline its own way: a last-bit difference
 // in a tap's coordinate picks the neighbouring texel (0.1 % of the GTAO pixels, up to 0.28 of
 // occlusion), in a value it flips the half-float rounding. precise on a stage's output keeps both
-// stages to the same operations. FXC (DirectX 11, the DirectX 12 fallback) is left as it was.
+// stages to the same operations.
 #ifndef DA_STAGE_EXACT
-#ifdef GRIZZLY_DXC
 #define DA_STAGE_EXACT precise
-#else
-#define DA_STAGE_EXACT
-#endif
 #endif
 
 Texture2D s_blue_noise; // R8G8: x = slice angle jitter, y = step jitter

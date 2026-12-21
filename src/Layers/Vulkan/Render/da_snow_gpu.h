@@ -118,7 +118,7 @@ struct Texture
     }
 };
 
-// A DEFAULT buffer filled with UpdateSubresource (the DirectX 12 layer has no SRVs on DYNAMIC buffers).
+// A DEFAULT buffer filled with UpdateSubresource.
 struct Buffer
 {
     gvk::Buffer* buffer = nullptr;

@@ -925,7 +925,7 @@ private:
             const uint32_t span = r.count ? r.count : 1;
             if (r.binding >= kBindingLimit)
             {
-                // A converted module's resource that its DXIL twin did not have: nothing binds it.
+                // A converted module's resource past every register class: nothing binds it.
                 r.cls = ResourceClass::Unknown;
             }
             else if (r.binding >= base && r.binding - base + span <= RegisterLimit(cls))

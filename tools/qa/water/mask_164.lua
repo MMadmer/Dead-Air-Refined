@@ -3,7 +3,7 @@
 -- the water arrive), and the mask off. "[qa] mask <label>" brackets the [gpu] lines of each step; the first one of a step
 -- is dropped when reading, it still averages the step before.
 --
---   tools\qa\Run-WaterQa.ps1 -Name mask164 -Scenario mask_164 -Save foliage -KeepShaderCache -Seconds 120 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name mask164 -Scenario mask_164 -Save foliage -KeepShaderCache -Seconds 120
 local stage, t0, frames, step = "start", 0, 0, 0
 local helm = "helm_respirator"
 local clear = "af3_slight_clear_steady_3"

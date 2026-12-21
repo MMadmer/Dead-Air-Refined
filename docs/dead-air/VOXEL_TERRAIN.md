@@ -27,8 +27,8 @@ addition raises, and **a caller built for a number works with every library that
 structure and what an operation makes of a field never change. Another result is another kind of operation - a level's text
 built by a later game is the same ground - and the tests hold the result of every kind to a hash.
 
-**The renderer is the Vulkan one.** DX11 and DX12 draw nothing of a terrain, and the log says so at the level's start;
-collision, the AI map, saves and scripts are the same under every renderer.
+**The renderer is the Vulkan one**, the game's only renderer since 1.7.0; the ground's collision, the AI map, saves
+and scripts do not depend on it.
 
 ## The field
 

@@ -5,9 +5,9 @@ on it. The season day `D` (`SEASONS.md`) and the world side (`WINTER.md`: the le
 of every frame, the deformer stamps, the snowfall, the ice) decide how much snow lies where; this page is how
 the renderer turns that into a picture. Data: `SEASON_DATA.md` (`configs/dead_air_x64_seasons.ltx`).
 
-Code: `src/Layers/xrRender/da_ground.{h,cpp}` (the collision mesh on the GPU, the near ground window, the snow
+Code: `src/Layers/Vulkan/Render/da_ground.{h,cpp}` (the collision mesh on the GPU, the near ground window, the snow
 shells),
-`src/Layers/xrRender/da_snow.{h,cpp}` (everything else), `src/Layers/xrRender/da_snow_gpu.h` (their private
+`src/Layers/Vulkan/Render/da_snow.{h,cpp}` (everything else), `src/Layers/Vulkan/Render/da_snow_gpu.h` (their private
 GPU helpers). Shaders (`shaders/r3`): `da_ground_*`, `da_snow_*`; the public headers `da_snow_sample.h` (the
 current depth for any shader), `da_snow_light.h` (the lighting of snow pixels) and `da_snow_ice.h` (the ice
 of the season, shared with `water.ps`).

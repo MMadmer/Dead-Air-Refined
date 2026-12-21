@@ -5,7 +5,7 @@ namespace xray::render::RENDER_NAMESPACE
 class CBlender_rain : public IBlender
 {
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: DX11 rain blender"; }
+    virtual LPCSTR getComment() { return "INTERNAL: rain blender"; }
     virtual BOOL canBeDetailed() { return FALSE; }
     virtual BOOL canBeLMAPped() { return FALSE; }
     virtual void Compile(CBlender_Compile& C);
@@ -21,7 +21,7 @@ public:
     CBlender_rain_msaa(pcstr name, pcstr definition)
         : Name(name), Definition(definition) {}
 
-    virtual LPCSTR getComment() { return "INTERNAL: DX11 MSAA rain blender"; }
+    virtual LPCSTR getComment() { return "INTERNAL: MSAA rain blender"; }
     virtual BOOL canBeDetailed() { return FALSE; }
     virtual BOOL canBeLMAPped() { return FALSE; }
     virtual void Compile(CBlender_Compile& C);

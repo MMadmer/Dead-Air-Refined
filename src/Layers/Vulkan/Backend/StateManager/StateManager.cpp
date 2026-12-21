@@ -5,7 +5,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-//  DX11: TODO: Implement alpha referense control
+//  TODO: Implement alpha reference control
 
 CStateManager::CStateManager(CBackend& cmd_list_in)
     : cmd_list(cmd_list_in)
@@ -173,7 +173,7 @@ void CStateManager::ValidateBDesc()
     }
 }
 
-//  Sends states to DX11 runtime, creates new state objects if necessary
+//  Sends states to the layer, creates new state objects if necessary
 void CStateManager::Apply()
 {
     if (!(m_bRSNeedApply || m_bRSChanged || m_bDSSNeedApply || m_bDSSChanged || m_bBSNeedApply || m_bBSChanged))

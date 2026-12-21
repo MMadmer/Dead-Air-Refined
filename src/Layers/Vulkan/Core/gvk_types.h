@@ -698,7 +698,6 @@ inline constexpr int COMMONSHADER_CONSTANT_BUFFER_API_SLOT_COUNT = 14;
 inline constexpr int COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT = 128;
 inline constexpr int COMMONSHADER_SAMPLER_SLOT_COUNT = 16;
 inline constexpr int COMPILE_DEBUG = 1;
-inline constexpr int COMPILE_ENABLE_BACKWARDS_COMPATIBILITY = 4096;
 inline constexpr int COMPILE_OPTIMIZATION_LEVEL3 = 32768;
 inline constexpr int COMPILE_PACK_MATRIX_ROW_MAJOR = 8;
 inline constexpr HRESULT ERR_DEVICE_HUNG = static_cast<HRESULT>(0x887A0006);
@@ -1480,14 +1479,6 @@ struct SwapChainDesc1
     gvk::SwapEffect SwapEffect;
     gvk::AlphaMode AlphaMode;
     UINT Flags;
-};
-
-struct SwapChainFullscreenDesc
-{
-    gvk::Rational RefreshRate;
-    gvk::ModeScanlineOrder ScanlineOrdering;
-    gvk::ModeScaling Scaling;
-    BOOL Windowed;
 };
 
 // The subresource index of a mip level of an array slice.

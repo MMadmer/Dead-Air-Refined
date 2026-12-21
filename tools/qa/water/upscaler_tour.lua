@@ -1,11 +1,11 @@
--- The upscalers on the running renderer (docs/dead-air/DX12_RENDERER.md 3): native, AMD FSR Quality, Intel XeSS
+-- The upscalers on the running renderer (docs/dead-air/VULKAN_RENDERER.md 5): native, AMD FSR Quality, Intel XeSS
 -- Quality and Native AA, NVIDIA DLSS Quality where the card has it, AMD FSR Quality with FSR frame generation (twice:
 -- the second restart remakes the generating swap chain in place), then native again (the chain goes). Each
 -- config restarts the renderer, settles, takes a shot ("[qa] SHOT <config>", the run's NN.jpg in that order) and a
 -- frame-rate window ("[qa] fps <config> <x>"); the log has each backend's ready line ([FSR], [XeSS], [FSR FG]).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name up-dx12 -Scenario upscaler_tour -Save qa_meadow -KeepShaderCache -Seconds 300
---        -ExtraArgs '-r5 -always_active'
+--        -ExtraArgs '-always_active'
 local c = get_console()
 local function cmd(s) c:execute(s) end
 

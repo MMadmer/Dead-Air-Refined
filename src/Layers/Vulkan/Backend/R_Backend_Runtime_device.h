@@ -7,7 +7,7 @@ namespace xray::render::RENDER_NAMESPACE
 IC void CBackend::set_xform(u32 ID, const Fmatrix& M)
 {
     stat.xforms++;
-    //  TODO: DX11: Implement CBackend::set_xform
+    //  TODO: Implement CBackend::set_xform
     // VERIFY(!"Implement CBackend::set_xform");
 }
 
@@ -230,7 +230,7 @@ ICF void CBackend::set_CS(gvk::ComputeShader* _cs, LPCSTR _n)
     }
 }
 
-ICF bool CBackend::is_TessEnabled() { return HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && (ds != 0 || hs != 0); }
+ICF bool CBackend::is_TessEnabled() { return ds != 0 || hs != 0; }
 
 ICF void CBackend::set_VS(gvk::VertexShader* _vs, LPCSTR _n)
 {
@@ -434,7 +434,7 @@ IC void CBackend::RenderInstanced(
 
 IC void CBackend::Render(gvk::PrimitiveType T, u32 startV, u32 PC)
 {
-    //  TODO: DX11: Remove triangle fan usage from the engine
+    //  TODO: Remove triangle fan usage from the engine
     if (T == gvk::PT_TRIANGLEFAN)
         return;
 
@@ -574,7 +574,7 @@ IC void CBackend::set_ZFunc(u32 _func)
 
 IC void CBackend::set_AlphaRef(u32 _value)
 {
-    //  TODO: DX11: Implement rasterizer state update to support alpha ref
+    //  TODO: Implement rasterizer state update to support alpha ref
     VERIFY(!"Not implemented.");
     // if (alpha_ref != _value)
     //{
@@ -644,9 +644,9 @@ IC bool CBackend::ApplyVertexLayout()
         // A failed layout creation used to be INVISIBLE: CHK_DX expands to a bare call in
         // release, the pointer stayed uninitialized and was cached UNCONDITIONALLY - so a
         // null settled in forever for this declaration+signature pair, and every following
-        // frame bound an empty layout and drew nothing. DX9 read missing shader inputs as
-        // zeros; DX11 demands an exact match and refuses, which is why the same level data
-        // rendered fine on the original 32-bit engine (the Cordon mast case).
+        // frame bound an empty layout and drew nothing. The original 32-bit engine read missing
+        // shader inputs as zeros; the layer demands an exact match and refuses, which is why the
+        // same level data rendered fine there (the Cordon mast case).
         gvk::InputLayout* pLayout = nullptr;
 
         const HRESULT hr = HW.pDevice->CreateInputLayout(&decl->dx11_dcl_code[0],

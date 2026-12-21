@@ -16,18 +16,6 @@ class ENGINE_API CEnvDescriptorMixer;
 
 namespace xray::render
 {
-namespace render_r4
-{
-class dxThunderboltRender;
-}
-namespace render_gl
-{
-class dxThunderboltRender;
-}
-namespace render_r5
-{
-class dxThunderboltRender;
-}
 namespace render_r6
 {
 class dxThunderboltRender;
@@ -100,9 +88,6 @@ struct ENGINE_API SThunderboltCollection
 //
 class ENGINE_API CEffect_Thunderbolt
 {
-    friend class xray::render::render_r4::dxThunderboltRender;
-    friend class xray::render::render_gl::dxThunderboltRender;
-    friend class xray::render::render_r5::dxThunderboltRender;
     friend class xray::render::render_r6::dxThunderboltRender;
 
 protected:

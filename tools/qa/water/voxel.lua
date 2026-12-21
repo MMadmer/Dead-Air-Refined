@@ -8,7 +8,7 @@
 --   qa_voxel_cost = <seconds>   of measurement at the first place, 0 for none
 --   qa_voxel_compare = "<command>;<command>"   each measured as long, one after the other
 --
---   tools\qa\Run-WaterQa.ps1 -Name voxel -Scenario voxel -Save "admin - autosave" -ExtraArgs "-r6" -Globals '...'
+--   tools\qa\Run-WaterQa.ps1 -Name voxel -Scenario voxel -Save "admin - autosave" -Globals '...'
 local c = get_console()
 local frames, t0, stage, index = 0, 0, "start", 0
 local plan, compare = {}, {}

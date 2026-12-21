@@ -5,8 +5,7 @@
 namespace xray::render::RENDER_NAMESPACE
 {
 class light;
-// The state of a DirectX 12 feature lane behind one pointer (dx12-features/PLAN.md 0.2), defined in
-// the lane's own file so that this header does not change with the lane's work.
+// The state of a feature lane behind one pointer, defined in the lane's own file so that this header does not change with the lane's work.
 struct DaAsyncTargets;
 struct DaVrsTargets;
 struct DaRtTargets;
@@ -200,9 +199,9 @@ private:
     // position decompression uses: (HorzTan, VertTan, 2*HorzTan/width, 2*VertTan/height).
     Fvector4 m_hud_pos_decompress{};
 
-    //	DX11 Rain
+    //	Rain
     ref_shader s_rain;
-    ref_shader s_rain_msaa[8]; // up to 8 shaders for DX10.0 support
+    ref_shader s_rain_msaa[8]; // one per MSAA sample
 
     // Mark MSAA-edge pixels
     ref_shader s_mark_msaa_edges;
@@ -528,7 +527,7 @@ public:
     // its depth - or the scene depth alone while an upscaler runs (the sizes differ then).
     void u_setrt_scene_base(CBackend& cmd_list);
 
-    // [dx12:async] begin members
+    // Async compute
     // The compute versions of GTAO and the ripple step (async.md 3.4). false (the ripple: -1, else
     // its step count) = the compute pass is not available here, the caller runs the pixel pass.
     // verify = a r__async_verify stage runs: first the pixel pass (port) or this compute pass inline
@@ -548,16 +547,13 @@ public:
     ref_shader s_async_compare;
     bool m_ripple_publish{};
     DaAsyncTargets* m_da_async{};
-    // [dx12:async] end members
-    // [dx12:vrs] begin members
+    // Variable rate shading
     DaVrsTargets* m_da_vrs{};
-    // [dx12:vrs] end members
-    // [dx12:rt] begin members
+    // Ray tracing
     DaRtTargets* m_da_rt{};
     // The combine's own resources the ray tracing passes draw with (the AO slot's GTAO targets and
     // filter, the fullscreen quad, the puddle pass): r4_rendertarget_phase_rt.cpp.
     friend struct DaRtAccess;
-    // [dx12:rt] end members
 
     u32 get_width(CBackend& cmd_list) { return dwWidth[cmd_list.context_id]; }
     u32 get_height(CBackend& cmd_list) { return dwHeight[cmd_list.context_id]; }

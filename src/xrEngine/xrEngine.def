@@ -68,7 +68,6 @@ EXPORTS
     ??0CEffectorPP@@QEAA@W4EEffectorPPType@@M_N@Z @66
     ??0CEffectorPP@@QEAA@XZ @67
     ??0CEngine@@QEAA@XZ @68
-    ??0CEngineAPI@@QEAA@AEBV0@@Z @69
     ??0CEngineAPI@@QEAA@XZ @70
     ??0CEnvAmbient@@QEAA@AEBV0@@Z @71
     ??0CEnvAmbient@@QEAA@XZ @72
@@ -618,9 +617,6 @@ EXPORTS
     ?FrameMove@CRenderDevice@@QEAAXXZ @616
     ?FreeOnRemove@CEffectorPP@@QEBA_NXZ @617
     ?GameType@IGame_Persistent@@QEAAIXZ @618
-    ?GenerationIsR1@IRender@@QEBA_NXZ @619
-    ?GenerationIsR2@IRender@@QEBA_NXZ @620
-    ?GenerationIsR2OrHigher@IRender@@QEBA_NXZ @621
     ?Get@CCameraBase@@UEAAXAEAU?$_vector3@M@@00@Z @622
     ?Get@CPerlinNoise1D@@QEAAMM@Z @623
     ?Get@CPerlinNoise2D@@QEAAMMM@Z @624
@@ -1438,7 +1434,6 @@ EXPORTS
     ?renderable_ROS@RenderableBase@@UEAAPEAVIRender_ObjectSpecific@@XZ @1436
     ?renderable_ShadowGenerate@RenderableBase@@UEAA_NXZ @1437
     ?renderable_ShadowReceive@RenderableBase@@UEAA_NXZ @1438
-    ?renderer_allow_override@@3_NA @1439
     ?rescan@CStringTable@@QEAAXXZ @1440
     ?reset_cmd_history_idx@CConsole@@IEAAXXZ @1441
     ?reset_selected_tip@CConsole@@IEAAXXZ @1442

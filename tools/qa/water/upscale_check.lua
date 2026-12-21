@@ -1,13 +1,12 @@
 -- Walks the anti-aliasing, upscaler and frame generation settings in one session: each step sets
 -- its console values, restarts the renderer when it has to, waits for the frame to settle, takes
 -- one shot and measures the frame rate (tools\qa\Run-WaterQa.ps1 -Scenario upscale_check
--- [-ExtraArgs "-r5 -always_active"]). The log carries "[qa] step <name> ..." per step; the shots
+-- [-ExtraArgs "-always_active"]). The log carries "[qa] step <name> ..." per step; the shots
 -- come out in step order, one per step. Frame generation steps only run where r__caps says it is
 -- supported. qa_tga = true (with -ss_tga) is the parity mode of render_check: game time stops, the
 -- header's weather is forced, the HUD weapon is hidden (qa_keep_hud keeps it) and eye adaptation turns
 -- instant on the first frame; the wind is reseeded and frozen before the steps.
 local c = get_console()
-local r5 = c:get_string("renderer") == "renderer_r5"
 
 local function caps(key)
 	return string.find(";" .. c:get_string("r__caps") .. ";", ";" .. key .. "=1;", 1, true) ~= nil
@@ -51,7 +50,7 @@ local function on_update()
 		-- The weather clock itself is pinned to the save's ten minutes: the level's clock still
 		-- moved a fraction of a second more in one run than in another before it stopped.
 		local _, _, _, h, mi = game.get_game_time():get(0, 0, 0, 0, 0, 0, 0)
-		-- qa_env_pin (h:mm, Invoke-Dx12Stand -Tga) holds the pin of the references: a slow load can
+		-- qa_env_pin (h:mm, Invoke-Stand -Tga) holds the pin of the references: a slow load can
 		-- carry the level clock across a ten-minute boundary before this frame.
 		cmd("env_time_pin " .. (qa_env_pin or string.format("%d:%02d:00", h, mi - mi % 10)))
 		if not qa_keep_hud then cmd("hud_weapon 0") end

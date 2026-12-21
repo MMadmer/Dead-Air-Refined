@@ -12,15 +12,8 @@ cbuffer rt_probe_constants : register( b0 )
 
 Texture2D<uint>		probe_in	: register( t0 );
 RWTexture2D<uint>	probe_out	: register( u0 );
-#ifdef GRIZZLY_SPIRV
-// Vulkan: the tables by device address (rt_common.hlsli).
+// The tables by device address (rt_common.hlsli).
 #define PROBE_TABLE( slot )	vk::RawBufferLoad<uint>( rt_addresses.table[ slot ] )
-#else
-ByteAddressBuffer	probe_geometry	: register( t0, space3 );
-ByteAddressBuffer	probe_instances	: register( t1, space3 );
-ByteAddressBuffer	probe_materials	: register( t2, space3 );
-#define PROBE_TABLE( slot )	( slot == 0 ? probe_geometry.Load( 0 ) : slot == 1 ? probe_instances.Load( 0 ) : probe_materials.Load( 0 ) )
-#endif
 
 [numthreads( 8, 8, 1 )]
 void main( uint3 id : SV_DispatchThreadID )

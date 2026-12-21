@@ -19,7 +19,6 @@
 
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
-#include "Layers/Vulkan/Deferred/da_native_selftest.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_async.h"
 #include "Layers/Vulkan/Deferred/da_vrs.h"
@@ -93,8 +92,8 @@ u32 ps_r2_smapsize = 2048;
 const xr_token qsmapsize_token[] =
 {
 #if !defined(MASTER_GOLD)
-    { "256", 256 }, // Too bad for R2+
-    { "512", 512 }, // But works
+    { "256", 256 },
+    { "512", 512 },
 #endif
     { "1024", 1024 },
     { "1032", 1032 },
@@ -204,10 +203,6 @@ const xr_token q_optimize_static_token[] =
     { "st_optimize_high", geometry_optimization_high },
     { nullptr, 0 }
 };
-
-// “Off”
-// “DX10.0 style [Standard]”
-// “DX10.1 style [Higher quality]”
 
 // Common
 extern int psSkeletonUpdate;
@@ -502,37 +497,18 @@ const xr_token qframegen_token[] =
 // FSR's RCAS strength, and the post sharpening DLSS gets; 0 = none.
 float ps_r__upscale_sharpness = 0.3f;
 
-// DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.6).
-// [dx12:dxc] begin variables
-int ps_r__dxc = 1;
-// [dx12:dxc] end variables
-// [dx12:async] begin variables
-u32 ps_r__async_compute = 1;
 int ps_r__submit_thread = 1;
-const xr_token qasync_compute_token[] =
-{
-    { "st_async_off", 0 },
-    { "st_async_auto", 1 },
-    { "st_async_on", 2 },
-    { nullptr, 0 }
-};
-int ps_r__async_path = 0;
-// [dx12:async] end variables
-// [dx12:vrs] begin variables
+// Variable rate shading
 int ps_r__vrs = 0;
 int ps_r__vrs_override = -1;
 float ps_r__vrs_threshold = 1.f;
 int ps_r__vrs_force = 0;
 int ps_r__vrs_debug = 0;
 int ps_r__vrs_log = 0;
-// [dx12:vrs] end variables
-// [dx12:gd] begin variables
-// 0 CPU path, 1 GPU-driven (wind, cull and draw on the GPU), 2 QA: CPU cull, GPU draw (G1/G2 path),
+// The GPU-driven vegetation: 0 CPU path, 1 GPU-driven (wind, cull and draw on the GPU), 2 QA: CPU cull, GPU draw (G1/G2 path),
 // -1 auto (da_offload.h), the default: the GPU path saves CPU time and costs GPU time, so it runs only
 // while the CPU is the frame's bottleneck (gpudriven.md 3.13).
 int ps_r__gpu_driven = -1;
-// [dx12:gd] end variables
-// [dx12:mesh] begin variables
 // Mesh-shader grass: 0 the vertex path, 1 mesh, -1 auto (the default, as r__gpu_driven): mesh grass cuts
 // the CPU grass work from 8.6 to 1.8 ms a frame on the foliage save and costs 0.4-0.6 ms of GPU (mesh.md).
 int ps_r__grass_mesh = -1;
@@ -577,7 +553,6 @@ float ps_r__trees_lod_scale = 1.f;
 int ps_r__trees_st_lod = -1;
 int ps_r__trees_st_far = 2;
 int ps_r__dbg_grass_ab = 0;
-// [dx12:mesh] end variables
 // The QA view of the snow passes (da_snow_common.h): 0 off, 1 the paths in colour, 2 also without the grid's cuts.
 int ps_r__dbg_snow = 0;
 // The snow's glints (da_snow_layer.ps): 1 as built, 0 none.
@@ -589,17 +564,14 @@ int ps_r__dbg_grass = 0;
 // QA: how far ahead of the eye (metres) the blades' density and levels of detail are worked out. Moved under a still
 // camera, it shows what of the grass steps in or out as one walks and nothing else (tools/qa/water/shadow_motion.lua).
 float ps_r__dbg_grass_eye = 0.f;
-// [dx12:offload] begin variables
+// The automatic choice of the GPU offloads (da_offload.h)
 float ps_r__offload_margin = 0.1f;
 float ps_r__offload_agree = 3.f;
 float ps_r__offload_dwell = 10.f;
 float ps_r__offload_recall = 120.f;
 float ps_r__offload_smooth = 1.f;
 float ps_r__offload_warmup = 30.f;
-// [dx12:offload] end variables
-// [dx12:ds] begin variables
-// [dx12:ds] end variables
-// [dx12:rt] begin variables
+// Ray tracing
 int ps_r__rt_reflections = 0;
 int ps_r__rt_shadows = 0;
 int ps_r__rtao = 0;
@@ -614,7 +586,6 @@ const xr_token qrt_quality_token[] =
     { nullptr, 0 }
 };
 int ps_r__rt_debug = 0;
-// [dx12:rt] end variables
 // Fade band width before that cut-off, metres; 0 = hard edge (stock). Blades lie down over
 // the band so their shadows shorten into nothing instead of popping at a moving circle.
 int ps_r__grass_shadow_fade = 10;
@@ -737,23 +708,17 @@ float ps_r__tf_Mipbias = 0.0f;
 
 int ps_r__clear_models_on_unload = 1; // Alundaio
 
-// R1
-float ps_r1_ssaLOD_A = 64.f;
-float ps_r1_ssaLOD_B = 48.f;
-Flags32 ps_r1_flags = {R1FLAG_DLIGHTS}; // r1-only
-float ps_r1_lmodel_lerp = 0.1f;
+// The r1_ settings. r1_dlights_clip, r1_glows_per_frame and r1_dynamic_lights are written by the presets and read by
+// nothing.
+Flags32 ps_r1_flags = {R1FLAG_DLIGHTS};
 float ps_r1_dlights_clip = 40.f;
 float ps_r1_pps_u = 0.f;
 float ps_r1_pps_v = 0.f;
 int ps_r1_force_geomx = 0;
+int ps_r1_GlowsPerFrame = 16;
+int ps_r1_dynamic_lights = 1;
 
-// R1-specific
-int ps_r1_GlowsPerFrame = 16; // r1-only
-float ps_r1_fog_luminance = 1.1f; // r1-only
-int ps_r1_dynamic_lights = 1; // Dead Air preset compatibility
-int ps_r1_SoftwareSkinning = 0; // r1-only
-
-// R2
+// The r2_ settings
 bool ps_r2_sun_static = false;
 BOOL ps_r2_sun_complex = TRUE;
 bool ps_r2_advanced_pp = true; // advanced post process and effects
@@ -761,15 +726,12 @@ bool ps_r2_advanced_pp = true; // advanced post process and effects
 float ps_r2_ssaLOD_A = 64.f;
 float ps_r2_ssaLOD_B = 48.f;
 
-// R2-specific
 Flags32 ps_r2_ls_flags = {R2FLAG_SUN
     //| R2FLAG_SUN_IGNORE_PORTALS
     | R2FLAG_EXP_DONT_TEST_UNSHADOWED | R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE | R2FLAG_EXP_MT_CALC |
     R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE
-    //| R3FLAG_MSAA
-    //| R3FLAG_MSAA_OPT
     | R3FLAG_GBUFFER_OPT | R2FLAG_DETAIL_BUMP | R2FLAG_DOF | R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER |
-    R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS}; // r2-only
+    R2FLAG_STEEP_PARALLAX | R2FLAG_SUN_FOCUS | R2FLAG_SUN_TSM | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS};
 
 Flags32 ps_r2_ls_flags_ext = {
     /*R2FLAGEXT_SSAO_OPT_DATA |*/ R2FLAGEXT_SSAO_HALF_DATA | R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_HALF_DEPTH |
@@ -777,21 +739,21 @@ Flags32 ps_r2_ls_flags_ext = {
 
 float ps_r2_df_parallax_h = 0.02f;
 float ps_r2_df_parallax_range = 75.f;
-float ps_r2_tonemap_middlegray = 1.f; // r2-only
-float ps_r2_tonemap_adaptation = 1.f; // r2-only
-float ps_r2_tonemap_low_lum = 0.0001f; // r2-only
-float ps_r2_tonemap_amount = 0.7f; // r2-only
-float ps_r2_ls_bloom_kernel_g = 3.f; // r2-only
-float ps_r2_ls_bloom_kernel_b = .7f; // r2-only
-float ps_r2_ls_bloom_speed = 100.f; // r2-only
-float ps_r2_ls_bloom_kernel_scale = .7f; // r2-only // gauss
-float ps_r2_ls_dsm_kernel = .7f; // r2-only
-float ps_r2_ls_psm_kernel = .7f; // r2-only
-float ps_r2_ls_ssm_kernel = .7f; // r2-only
-float ps_r2_ls_bloom_threshold = .00001f; // r2-only
-Fvector ps_r2_aa_barier = {.8f, .1f, 0}; // r2-only
-Fvector ps_r2_aa_weight = {.25f, .25f, 0}; // r2-only
-float ps_r2_aa_kernel = .5f; // r2-only
+float ps_r2_tonemap_middlegray = 1.f;
+float ps_r2_tonemap_adaptation = 1.f;
+float ps_r2_tonemap_low_lum = 0.0001f;
+float ps_r2_tonemap_amount = 0.7f;
+float ps_r2_ls_bloom_kernel_g = 3.f;
+float ps_r2_ls_bloom_kernel_b = .7f;
+float ps_r2_ls_bloom_speed = 100.f;
+float ps_r2_ls_bloom_kernel_scale = .7f; // gauss
+float ps_r2_ls_dsm_kernel = .7f;
+float ps_r2_ls_psm_kernel = .7f;
+float ps_r2_ls_ssm_kernel = .7f;
+float ps_r2_ls_bloom_threshold = .00001f;
+Fvector ps_r2_aa_barier = {.8f, .1f, 0};
+Fvector ps_r2_aa_weight = {.25f, .25f, 0};
+float ps_r2_aa_kernel = .5f;
 int ps_r2_GI_depth = 1; // 1..5
 int ps_r2_GI_photons = 16; // 8..64
 float ps_r2_GI_clip = EPS_L; // EPS
@@ -1078,12 +1040,12 @@ public:
         const UpscalerCaps caps = da_upscaler_caps();
         // snprintf: a status that grew past TStatus is cut and reported once, never a crash.
         const int length = std::snprintf(S, sizeof(TStatus),
-            "api=%u;dx12=%d;vk=%d;dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;rt=%d;rt_tier=%u;"
-            "vrs_tier=%u;vrs_tile=%u;vrs=%d;ms=%d;sm=%u;wave=%u;fp16=%d;eb=%d;acq=%d;dxc=%d;gd=%d",
-            caps.api, caps.dx12 ? 1 : 0, caps.vk ? 1 : 0, caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max,
+            "dlss=%d;dlssg=%d;dlssg_max=%u;dlssg_next=%d;fsr=%d;fsrfg=%d;xess=%d;hags=%d;rt=%d;rt_tier=%u;"
+            "vrs_tier=%u;vrs_tile=%u;vrs=%d;ms=%d;sm=%u;wave=%u;fp16=%d;acq=%d;dxc=%d;gd=%d",
+            caps.dlss ? 1 : 0, caps.dlssg ? 1 : 0, caps.dlssg_max,
             caps.dlssg_next ? 1 : 0, caps.fsr ? 1 : 0,
             caps.fsrfg ? 1 : 0, caps.xess ? 1 : 0, caps.hags ? 1 : 0, caps.rt ? 1 : 0, caps.rt_tier, caps.vrs_tier, caps.vrs_tile,
-            caps.vrs ? 1 : 0, caps.ms ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0, caps.eb ? 1 : 0,
+            caps.vrs ? 1 : 0, caps.ms ? 1 : 0, caps.sm, caps.wave, caps.fp16 ? 1 : 0,
             caps.acq ? 1 : 0, caps.dxc ? 1 : 0, caps.gd ? 1 : 0);
         static bool reported = false;
         if (length >= int(sizeof(TStatus)) && !reported)
@@ -1096,7 +1058,7 @@ public:
     void Save(IWriter*) override {}
 };
 
-// A QA command of a DirectX 12 feature: runs the feature's function, has no value, is never saved.
+// A QA command: runs a renderer function, has no value, is never saved.
 class CCC_DaCall final : public IConsole_Command
 {
     void (*m_call)();
@@ -1523,17 +1485,13 @@ void xrRender_sync_preset_derived()
     ps_r__gtao_slices = gtao_slices_by_preset[ps_Preset];
     ps_r__gtao_temporal = 1;
     ps_r__gtao_blend = 0.12f;
-    // [dx12:vrs] begin preset
-    // Variable rate shading on DirectX 12, conservative on High and Extreme only: it pays where the
+    // Variable rate shading, conservative on High and Extreme only: it pays where the
     // frame is pixel-bound (Extreme 1440p +3.9 %) and costs its rate image on the light presets
     // (Low aggressive -1.9 %, Default conservative -1 %; vrs.md, final test phase).
     static constexpr int vrs_by_preset[] = {0, 0, 0, 1, 1};
-    // [dx12:vrs] end preset
-    // [dx12:mesh] begin preset
     // The grass radius when mesh grass runs this session (mesh.md 3.9): what the same frame cost buys through mesh
     // shaders, set by the mesh lane's ladder sweep (M10), at the one density above.
     static constexpr int detail_radius_mesh_by_tier[] = {60, 90, 105, 133, 200};
-    // [dx12:mesh] end preset
 
     if (ps_Preset >= std::size(budget_by_preset))
         return;
@@ -1544,9 +1502,7 @@ void xrRender_sync_preset_derived()
         ps_r__grass_distance = ps_Preset;
     const int detail_radius =
         mesh_grass ? detail_radius_mesh_by_tier[ps_r__grass_distance] : detail_radius_by_tier[ps_r__grass_distance];
-    // [dx12:vrs] begin apply
     ps_r__vrs = vrs_by_preset[ps_Preset];
-    // [dx12:vrs] end apply
 
     ps_r__light_shadow_budget = budget_by_preset[ps_Preset];
     ps_r__light_shadow_cache = 1;
@@ -2159,37 +2115,22 @@ void xrRender_initconsole()
     }
     CMD4(CCC_RuntimeInteger, "r__sun_cache_ms", &ps_r__sun_cache_ms, 0, 1000);
 
-    // R1
-    CMD4(CCC_Float, "r1_ssa_lod_a", &ps_r1_ssaLOD_A, 16, 96);
-    CMD4(CCC_Float, "r1_ssa_lod_b", &ps_r1_ssaLOD_B, 16, 64);
-    CMD4(CCC_Float, "r1_lmodel_lerp", &ps_r1_lmodel_lerp, 0, 0.333f);
+    // The r1_ settings. r1_dlights_clip, r1_glows_per_frame, r1_detail_textures and r1_dynamic_lights change nothing
+    // any more; they stay so the lines of rspec_*.ltx and of a player's user.ltx still parse.
     CMD3(CCC_Mask, "r1_dlights", &ps_r1_flags, R1FLAG_DLIGHTS);
     CMD4(CCC_Float, "r1_dlights_clip", &ps_r1_dlights_clip, 10.f, 150.f);
     CMD4(CCC_Float, "r1_pps_u", &ps_r1_pps_u, -1.f, +1.f);
     CMD4(CCC_Float, "r1_pps_v", &ps_r1_pps_v, -1.f, +1.f);
     CMD4(CCC_Integer, "r1_force_geomx", &ps_r1_force_geomx, 0, 1);
-
-    // R1-specific
     CMD4(CCC_Integer, "r1_glows_per_frame", &ps_r1_GlowsPerFrame, 2, 32);
     CMD3(CCC_Mask, "r1_detail_textures", &ps_r2_ls_flags, R1FLAG_DETAIL_TEXTURES);
-
-    CMD4(CCC_Float, "r1_fog_luminance", &ps_r1_fog_luminance, 0.2f, 5.f);
     CMD4(CCC_Integer, "r1_dynamic_lights", &ps_r1_dynamic_lights, 0, 1);
-
-    // Software Skinning
-    // 0 - disabled (renderer can override)
-    // 1 - enabled
-    // 2 - forced hardware skinning (renderer can not override)
-    CMD4(CCC_Integer, "r1_software_skinning", &ps_r1_SoftwareSkinning, 0, 2);
-
     CMD3(CCC_Mask, "r1_ffp", &ps_r1_flags, R1FLAG_FFP);
     CMD3(CCC_Mask, "r1_ffp_lightmaps", &ps_r1_flags, R1FLAG_FFP_LIGHTMAPS);
 
-    // R2
+    // The r2_ settings
     CMD4(CCC_Float, "r2_ssa_lod_a", &ps_r2_ssaLOD_A, 16, 96);
     CMD4(CCC_Float, "r2_ssa_lod_b", &ps_r2_ssaLOD_B, 32, 64);
-
-    // R2-specific
     CMD2(CCC_R2GM, "r2em", &ps_r2_gmaterial);
     CMD3(CCC_Mask, "r2_tonemap", &ps_r2_ls_flags, R2FLAG_TONEMAP);
     CMD4(CCC_Float, "r2_tonemap_middlegray", &ps_r2_tonemap_middlegray, 0.0f, 2.0f);
@@ -2342,8 +2283,8 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__smaa", &ps_r__smaa, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__taa", &ps_r__taa, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__motion_vectors", &ps_r__motion_vectors, 0, 1);
-    // The same commands in both renderer modules: a combo bound to a command the running module
-    // lacks asserts, and user.ltx would drop the line at the next save.
+    // A combo bound to a command the renderer lacks asserts, and user.ltx would drop the line at the next
+    // save.
     CMD3(CCC_AA, "r__aa", &ps_r__aa, qaa_token);
     {
         static CCC_Upscaler fsr("r__fsr", &ps_r__fsr, qfsr_token, &ps_r__dlss, &ps_r__xess, UpscalerKind::FSR);
@@ -2360,22 +2301,10 @@ void xrRender_initconsole()
     CMD1(CCC_RenderCaps, "r__caps");
     CMD1(CCC_GpuCapture, "r__gpu_capture");
 
-    // DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.6): the same commands in both
-    // modules, so user.ltx keeps the DirectX 12 choices across a DirectX 11 session. Nothing here is
-    // written by a preset except r__vrs's ladder (xrRender_sync_preset_derived).
-    // [dx12:infra] begin commands
-    CMD2(CCC_DaCall, "r__native_selftest", &da_native_selftest_run);
-    // [dx12:infra] end commands
-    // [dx12:dxc] begin commands
-    CMD4(CCC_Integer, "r__dxc", &ps_r__dxc, 0, 1);
-    // [dx12:dxc] end commands
-    // [dx12:async] begin commands
-    CMD3(CCC_Token, "r__async_compute", &ps_r__async_compute, qasync_compute_token);
+    // Async compute, variable rate shading, the GPU-driven vegetation, the mesh grass, the offloads' choice and ray
+    // tracing. Nothing here is written by a preset except r__vrs's ladder (xrRender_sync_preset_derived).
     CMD4(CCC_RuntimeInteger, "r__submit_thread", &ps_r__submit_thread, 0, 1);
-    CMD4(CCC_RuntimeInteger, "r__async_path", &ps_r__async_path, 0, 3);
     CMD2(CCC_DaCall, "r__async_verify", &da_async_verify_request);
-    // [dx12:async] end commands
-    // [dx12:vrs] begin commands
     CMD4(CCC_RuntimeInteger, "r__vrs", &ps_r__vrs_override, -1, 2);
     CMD4(CCC_RuntimeFloat, "r__vrs_threshold", &ps_r__vrs_threshold, 0.25f, 4.f);
     CMD4(CCC_RuntimeInteger, "r__vrs_force", &ps_r__vrs_force, 0, 2);
@@ -2385,15 +2314,10 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__vrs_passes", &ps_r__vrs_passes, 0, (1 << int(VrsPass::Count)) - 1);
     // QA: scales the depth ratio a silhouette needs (k_jump, calibration).
     CMD4(CCC_RuntimeFloat, "r__vrs_edge", &ps_r__vrs_edge, 0.25f, 4.f);
-    // [dx12:vrs] end commands
-    // [dx12:gd] begin commands
     CMD4(CCC_RuntimeInteger, "r__gpu_driven", &ps_r__gpu_driven, -1, 2);
-    // [dx12:gd] end commands
-    // [dx12:mesh] begin commands
     CMD4(CCC_RuntimeInteger, "r__grass_mesh", &ps_r__grass_mesh, -1, 1);
     CMD2(CCC_DaCall, "r__grass_stats", &da_grass_mesh_stats);
     CMD4(CCC_RuntimeInteger, "r__dbg_grass_ab", &ps_r__dbg_grass_ab, 0, 1);
-    // [dx12:mesh] end commands
     // QA: the state of the blade grass and of the snow passes in the log (GRASS.md, SNOW.md).
     CMD2(CCC_DaCall, "r__grass_blades_stats", &da_grass_stats);
     CMD2(CCC_DaCallArg, "r__grass_species_pin", &da_grass_pin_species);
@@ -2448,25 +2372,19 @@ void xrRender_initconsole()
     // every billboard baked again.
     CMD2(CCC_DaCall, "r__trees_bb_dump", &da_trees_bake_dump);
     CMD2(CCC_DaCall, "r__trees_bb_rebake", &da_trees_bake_rebake);
-    // [dx12:offload] begin commands
     CMD4(CCC_RuntimeFloat, "r__offload_margin", &ps_r__offload_margin, 0.f, 1.f);
     CMD4(CCC_RuntimeFloat, "r__offload_agree", &ps_r__offload_agree, 0.f, 60.f);
     CMD4(CCC_RuntimeFloat, "r__offload_dwell", &ps_r__offload_dwell, 0.f, 600.f);
     CMD4(CCC_RuntimeFloat, "r__offload_recall", &ps_r__offload_recall, 0.f, 3600.f);
     CMD4(CCC_RuntimeFloat, "r__offload_smooth", &ps_r__offload_smooth, 0.05f, 10.f);
     CMD4(CCC_RuntimeFloat, "r__offload_warmup", &ps_r__offload_warmup, 0.f, 120.f);
-    // [dx12:offload] end commands
-    // [dx12:ds] begin commands
     CMD2(CCC_DaCall, "r__texload_stats", &da_texload_log_stats);
-    // [dx12:ds] end commands
-    // [dx12:rt] begin commands
     CMD4(CCC_Integer, "r__rt_reflections", &ps_r__rt_reflections, 0, 1);
     CMD4(CCC_Integer, "r__rt_shadows", &ps_r__rt_shadows, 0, 1);
     CMD4(CCC_Integer, "r__rtao", &ps_r__rtao, 0, 1);
     CMD4(CCC_Integer, "r__rt_gi", &ps_r__rt_gi, 0, 1);
     CMD3(CCC_Token, "r__rt_quality", &ps_r__rt_quality, qrt_quality_token);
     CMD4(CCC_RuntimeInteger, "r__rt_debug", &ps_r__rt_debug, 0, 9);
-    // [dx12:rt] end commands
 #if defined(USE_RENDERDOC)
     CMD1(CCC_RdocCapture, "rdoc_capture");
 #endif
@@ -2576,13 +2494,9 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "r3_water_refl_half_depth", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_HALF_DEPTH);
     CMD3(CCC_Mask, "r3_water_refl_jitter", &ps_r2_ls_flags_ext, R3FLAGEXT_SSR_JITTER);
 
-    //CMD3(CCC_Mask, "r3_msaa", &ps_r2_ls_flags, R3FLAG_MSAA);
     CMD3(CCC_Token, "r3_msaa", &ps_r3_msaa, qmsaa_token);
-    //CMD3(CCC_Mask, "r3_msaa_hybrid", &ps_r2_ls_flags, R3FLAG_MSAA_HYBRID);
-    //CMD3(CCC_Mask, "r3_msaa_opt", &ps_r2_ls_flags, R3FLAG_MSAA_OPT);
     CMD3(CCC_Mask, "r3_gbuffer_opt", &ps_r2_ls_flags, R3FLAG_GBUFFER_OPT);
     CMD3(CCC_Mask, "r3_use_dx10_1", &ps_r2_ls_flags, (u32)R3FLAG_USE_DX10_1);
-    //CMD3(CCC_Mask, "r3_msaa_alphatest", &ps_r2_ls_flags, (u32)R3FLAG_MSAA_ALPHATEST);
     CMD3(CCC_Token, "r3_msaa_alphatest", &ps_r3_msaa_atest, qmsaa__atest_token);
 
 //  Allow real-time fog config reload

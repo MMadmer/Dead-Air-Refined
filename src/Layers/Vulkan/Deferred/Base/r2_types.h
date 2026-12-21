@@ -14,7 +14,7 @@ namespace xray::render::RENDER_NAMESPACE
 #define     r2_RT_albedo        "$user$albedo"      // MRT
 
 // other
-#define     r2_RT_SSR           "$user$ssr"         // --- scene grab for water SSLR (R4)
+#define     r2_RT_SSR           "$user$ssr"         // --- scene grab for water SSLR
 #define     r2_RT_accum         "$user$accum"       // --- 16 bit fp or 16 bit fx
 #define     r2_RT_accum_temp    "$user$accum_temp"  // --- 16 bit fp - only for HW which doesn't feature fp16 blend
 
@@ -120,14 +120,12 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 #define r2_RT_clouds0 "$user$clouds0"
 #define r2_RT_clouds1 "$user$clouds1"
 
-// DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.2): each lane names its targets in its
-// own block.
-// [dx12:vrs] begin names
+// The feature lanes' targets.
+// Variable rate shading.
 // The luminance contrast of the finished frame (1/8 size) and the previous frame's rate image.
 #define r2_RT_vrs_contrast "$user$vrs_contrast"
 #define r2_RT_vrs_prev "$user$vrs_prev"
-// [dx12:vrs] end names
-// [dx12:rt] begin names
+// Ray tracing.
 // Ray traced sun shadow: the raw trace, its history pair and the filtered mask the sun passes read.
 #define r2_RT_rt_sun_raw "$user$rt_sun_raw"
 #define r2_RT_rt_sun_hist0 "$user$rt_sun_hist0"
@@ -148,7 +146,7 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 #define r2_RT_rt_gloss_hist1 "$user$rt_gloss_hist1"
 #define r2_RT_rt_gloss "$user$rt_gloss"
 #define r2_RT_rt_gloss_scene "$user$rt_gloss_scene"
-// Ray traced global illumination (dxr.md 3.11): the trace, its depth, the history pairs, the filter's spare, the result.
+// Ray traced global illumination (raytracing.md 3.11): the trace, its depth, the history pairs, the filter's spare, the result.
 #define r2_RT_rt_gi_raw "$user$rt_gi_raw"
 #define r2_RT_rt_gi_z "$user$rt_gi_z"
 #define r2_RT_rt_gi_hist0 "$user$rt_gi_hist0"
@@ -157,9 +155,8 @@ static constexpr float r2_hud_depth_limit = 0.02f;
 #define r2_RT_rt_gi_aux1 "$user$rt_gi_aux1"
 #define r2_RT_rt_gi_tmp "$user$rt_gi_tmp"
 #define r2_RT_rt_gi "$user$rt_gi"
-// The lamps' traced visibility (dxr.md 3.12), four lamps a slice of one array.
+// The lamps' traced visibility (raytracing.md 3.12), four lamps a slice of one array.
 #define r2_RT_rt_lamps "$user$rt_lamps"
-// [dx12:rt] end names
 
 #define     r2_base             "$user$base"
 
@@ -214,7 +211,7 @@ const u32 LUMINANCE_size = 16;
 #define SE_SUN_MIDDLE       1
 #define SE_SUN_FAR          2
 #define SE_SUN_LUMINANCE    3
-// For rain R3 rendering
+// For rain rendering
 #define SE_SUN_RAIN_SMAP    5
 
 extern float ps_r2_gloss_factor;

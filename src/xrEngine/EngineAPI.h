@@ -53,6 +53,8 @@ class XR_NOVTABLE RendererModule
 public:
     virtual ~RendererModule() = default;
     virtual const xr_vector<std::pair<pcstr, int>>& ObtainSupportedModes() = 0;
+    // Why ObtainSupportedModes offers nothing, in the renderer's own words.
+    virtual pcstr UnavailableReason() = 0;
     virtual bool CheckGameRequirements() = 0;
     virtual void SetupEnv(pcstr mode) = 0;
     virtual void ClearEnv() = 0;
@@ -60,15 +62,10 @@ public:
 
 class ENGINE_API CEngineAPI
 {
-    // The mode list's modes, each with the index of the renderer module that offers it (EngineAPI.cpp). A module is
-    // loaded when one of its modes is chosen, or for the fallback when the chosen one cannot run.
-    xr_map<cpcstr, u32> renderModes;
-
     GameModule* gameModule{};
     RendererModule* selectedRenderer{};
 
     void SelectRenderer();
-    bool TryRenderMode(pcstr mode);
 
 public:
     Factory_Create*  pCreate;

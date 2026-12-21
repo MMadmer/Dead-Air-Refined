@@ -1,7 +1,8 @@
 # Specular
 
 The stock materials (G-buffer codes 2-26) shade their specular after DOOM Eternal's model (`specBRDF` and its
-analytic `environmentBRDF`, from the static breakdown of its shaders), on DirectX 11, DirectX 12 and Vulkan alike.
+analytic `environmentBRDF`, from the static breakdown of its shaders). The
+DirectX columns below were measured before 1.7.0 removed those renderers.
 Foliage (codes 27-30) and snow (31, its glint 1) keep their own terms. Shaders `lmodel.h`, `hmodel.h`, `combine_1.ps`
 and the light passes in the compatibility overlay.
 
@@ -39,7 +40,7 @@ and the light passes in the compatibility overlay.
 - **Now:** the sky cubes themselves (`sky_s0/1`) in the true mirror direction at mip 6 (1 - s) (DOOM's probe mip),
   tinted as the dome shows them (the fog's `da_sky_tint`, `da_fog_common.h`), weighted by DOOM's analytic
   environment BRDF and by the sky the point sees (its hemi term, so tunnels do not mirror the sky). The ray traced
-  reflection of glossy surfaces still takes the cube's place where it hits (`dxr.md` 3.9), and without ray tracing
+  reflection of glossy surfaces still takes the cube's place where it hits (`render-features/raytracing.md` 3.9), and without ray tracing
   the screen-space one (`SSR.md`), now under the same weight; the cone specular occlusion follows the same
   smoothness.
 

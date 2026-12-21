@@ -2010,7 +2010,7 @@ def main():
     ids = [s for s in SP if modelled(s)]
     assert len(ids) <= TREE_SPECIES_MAX, len(ids)
     kinds, fams, decisions = kind_lines()
-    # (The levels' communities after the kinds' own: the DirectX renderers, frozen, read the first 24 alone.)
+    # (The levels' communities after the kinds' own.)
     for name, shares in LEVELS.items():
         COMMUNITIES[name] = modelled_shares(shares)
     # (A habitat whose every kind draws from its level's community has no tree of its own.)

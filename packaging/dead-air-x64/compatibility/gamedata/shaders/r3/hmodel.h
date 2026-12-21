@@ -19,7 +19,6 @@ TextureCube		sky_s1;
 uniform float4	env_color;        // color.w  = lerp factor
 uniform float3x4	m_v2w;
 
-#ifdef GRIZZLY_VULKAN
 // DOOM's analytic environment BRDF of the last hmodel_parts, spec_e = A (1 - f0) + B f0: combine_1.ps takes it per
 // channel for a metal's coloured f0 (da_pbr.h).
 static float da_env_a = 0.0f;
@@ -31,7 +30,6 @@ static bool da_env_lazy = false;
 static bool da_env_sky = false;
 static float3 da_env_dir = 0.0f;
 static float da_env_mip = 0.0f;
-#endif
 
 // The specular term in its two factors: the sky's cube in the mirror direction (env_s) and its weight by the
 // material and the gloss (hspecular = env_s * spec_w). combine_1 puts the traced or screen-space reflection in place of
@@ -72,12 +70,10 @@ void hmodel_parts
 
 	// specular color
 	vreflect.y      = vreflect.y*2-1;	// fake remapping
-#ifdef GRIZZLY_VULKAN
 	da_env_sky = false;
 	da_env_dir = vreflect;
 	env_s = 0.0f;
 	[branch] if ( !da_env_lazy )
-#endif
 	{
 	float3	e0s		= env_s0.SampleLevel( smp_rtlinear, vreflect, 0 );
 	float3	e1s		= env_s1.SampleLevel( smp_rtlinear, vreflect, 0 );
@@ -96,13 +92,11 @@ void hmodel_parts
 		const float3 R = reflect( v2Pnt, nw );
 		const float smooth = da_spec_smoothness( s );
 		const float mip = 6.0f * ( 1.0f - smooth );
-#ifdef GRIZZLY_VULKAN
 		da_env_sky = true;
 		da_env_dir = R;
 		da_env_mip = mip;
 		env_s = 0.0f;
 		[branch] if ( !da_env_lazy )
-#endif
 		{
 		const float3 k0 = sky_s0.SampleLevel( smp_rtlinear, R, mip );
 		const float3 k1 = sky_s1.SampleLevel( smp_rtlinear, R, mip );
@@ -113,15 +107,12 @@ void hmodel_parts
 		const float B = 0.4f + 0.6f * ( 1.0f - exp2( -9.5f * smooth * nv ) );
 		const float f0 = da_spec_f0( s );
 		spec_e = A * ( 1.0f - f0 ) + B * f0;
-#ifdef GRIZZLY_VULKAN
 		da_env_a = A;
 		da_env_b = B;
-#endif
 		spec_w = spec_e * saturate( hscale );
 	}
 }
 
-#ifdef GRIZZLY_VULKAN
 // The specular cube hmodel_parts left unread (da_env_lazy), exactly as it would have read it.
 float3 da_env_s()
 {
@@ -136,7 +127,6 @@ float3 da_env_s()
 	const float3 env_s = env_color.xyz * lerp( e0s, e1s, env_color.w );
 	return env_s * env_s;
 }
-#endif
 
 void hmodel
 (

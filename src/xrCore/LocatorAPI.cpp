@@ -1140,7 +1140,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
                 xr_sprintf(tmp_link, "%s/grizzly/fsgame.ltx", install_dir);
                 symlink(tmp_link, tmp);
             }
-            xr_sprintf(tmp, "%sgamedata/shaders/gl", pref_path);
+            xr_sprintf(tmp, "%sgamedata/shaders/r3", pref_path);
             ZeroMemory(&statbuf, sizeof(statbuf));
             res = stat(tmp, &statbuf);
             if (res != 0)
@@ -1154,7 +1154,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
                     mkdir("gamedata", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
                     mkdir("gamedata/shaders", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
                 }
-                xr_sprintf(tmp_link, "%s/grizzly/gamedata/shaders/gl", install_dir);
+                xr_sprintf(tmp_link, "%s/grizzly/gamedata/shaders/r3", install_dir);
                 symlink(tmp_link, tmp);
             }
 

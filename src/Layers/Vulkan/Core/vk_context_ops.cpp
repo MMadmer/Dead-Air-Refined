@@ -1586,7 +1586,7 @@ HRESULT MapDynamicBuffer(Context& c, Resource* r, UINT sub, gvk::Map type, gvk::
     }
     if (type != gvk::MAP_WRITE_DISCARD && type != gvk::MAP_WRITE_NO_OVERWRITE)
     {
-        Once("Map of a dynamic buffer with type %u refused (D3D11 allows DISCARD/NO_OVERWRITE)", unsigned(type));
+        Once("Map of a dynamic buffer with type %u refused (only DISCARD/NO_OVERWRITE are allowed)", unsigned(type));
         return E_INVALIDARG;
     }
     // DISCARD renames: draws recorded so far keep the old version, later ones read the new one.
@@ -1601,7 +1601,7 @@ HRESULT MapDynamicTexture(Context& c, Resource* r, UINT sub, gvk::Map type, gvk:
 {
     if (type != gvk::MAP_WRITE_DISCARD)
     {
-        Once("Map of a dynamic texture with type %u refused (D3D11 allows WRITE_DISCARD)", unsigned(type));
+        Once("Map of a dynamic texture with type %u refused (only WRITE_DISCARD is allowed)", unsigned(type));
         return E_INVALIDARG;
     }
     if (!r->image || sub >= r->footprints.size())
@@ -2518,7 +2518,7 @@ void Context::End(gvk::Asynchronous* async)
         q->value = m_device->timeline.NextValue();
     }
     // An event marks this point of the frame: the engine's CPU/GPU throttle waits for the one it ended a
-    // frame earlier. Its own submission keeps a frame of overlap (as on DX12).
+    // frame earlier. Its own submission keeps a frame of overlap.
     if (type == gvk::QUERY_EVENT)
         Submit();
 }

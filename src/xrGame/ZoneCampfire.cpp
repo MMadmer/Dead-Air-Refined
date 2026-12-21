@@ -85,31 +85,25 @@ void CZoneCampfire::GoDisabledState()
 #define OVL_TIME 3000
 void CZoneCampfire::turn_on_script()
 {
-    if (GEnv.Render->GenerationIsR2OrHigher())
-    {
-        //  Nobody lights a fire in the open in the rain. Without this a stalker's own "light
-        //  the camp fire" scheme relights it every half minute straight through a downpour,
-        //  against the douse below, and the fire blinks on and off for the whole storm. The
-        //  game's own match path already refuses in the rain (campfire_manager); this is the
-        //  same rule for everyone else who lights one.
-        if (!can_turn_on())
-            return;
+    //  Nobody lights a fire in the open in the rain. Without this a stalker's own "light
+    //  the camp fire" scheme relights it every half minute straight through a downpour,
+    //  against the douse below, and the fire blinks on and off for the whole storm. The
+    //  game's own match path already refuses in the rain (campfire_manager); this is the
+    //  same rule for everyone else who lights one.
+    if (!can_turn_on())
+        return;
 
-        m_turn_time = Device.dwTimeGlobal + OVL_TIME;
-        m_turned_on = true;
-        m_rain_soak = 0.f;
-        GoEnabledState();
-    }
+    m_turn_time = Device.dwTimeGlobal + OVL_TIME;
+    m_turned_on = true;
+    m_rain_soak = 0.f;
+    GoEnabledState();
 }
 
 void CZoneCampfire::turn_off_script()
 {
-    if (GEnv.Render->GenerationIsR2OrHigher())
-    {
-        m_turn_time = Device.dwTimeGlobal + OVL_TIME;
-        m_turned_on = false;
-        GoDisabledState();
-    }
+    m_turn_time = Device.dwTimeGlobal + OVL_TIME;
+    m_turned_on = false;
+    GoDisabledState();
 }
 
 bool CZoneCampfire::is_on() { return m_turned_on; }

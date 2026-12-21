@@ -4,8 +4,8 @@
 
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "animation_blend.h"
-#include "Layers/xrRender/KinematicAnimatedDefs.h"
-#include "Layers/xrRender/KinematicsAddBoneTransform.hpp" //--#SM+#--
+#include "Include/xrRender/KinematicAnimatedDefs.h"
+#include "Include/xrRender/KinematicsAddBoneTransform.hpp" //--#SM+#--
 
 class IKinematics;
 class CBlend;

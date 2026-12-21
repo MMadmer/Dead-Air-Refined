@@ -656,7 +656,7 @@ bool cheap_reject( float3 tc, inout bool full_light )
 
 #endif	//	SM_MINMAX
 
-#if defined(GRIZZLY_VULKAN) && defined(GVK_SUN_MM_READ)
+#ifdef GVK_SUN_MM_READ
 //	The exact early-out of the sun's filter (gvk_sun_minmax*.ps). s_sun_mm holds, per 8x8 block
 //	of a cascade, the depth range of the 3x3 blocks round it: texels [8b-8, 8b+15], which holds every texel the 7x7
 //	([tcs-4, tcs+3]) and the fused 11x11 ([tcs-6, tcs+5]) filters gather. A receiver nearer than all of them is lit
@@ -710,7 +710,7 @@ float shadow_hw_hq( float4 tc )
 #endif //SUN_QUALITY==4
    }
 #else //	SM_MINMAX
-#if defined(GRIZZLY_VULKAN) && defined(GVK_SUN_MM_READ)
+#ifdef GVK_SUN_MM_READ
       const float gvk_u = gvk_sun_uniform( tc.xyz / tc.w );
       [branch] if( gvk_u >= 0.0 )
          return gvk_u;

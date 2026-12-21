@@ -2,7 +2,7 @@
 -- the renderer draws it, with the materials' QA view (r__spec_ggx 4: red a set's metalness or the hue share of a
 -- stock metal's reflection, green a set's pixels) and with the stock metals' hue off (r__pbr_metal 0).
 --
---   tools\qa\dx12\Invoke-Dx12Stand.ps1 -Name pbr-stock -Scenario pbr_check -ExtraArgs '-r6 -always_active' -Tga
+--   tools\qa\stand\Invoke-Stand.ps1 -Name pbr-stock -Scenario pbr_check -ExtraArgs '-always_active' -Tga
 --
 -- A run that wears a material set puts the model and the set into the rig's gamedata first (models\pbr on the HUD
 -- model's body, a base colour of its own with its _n and _rma); the stock run has neither. The camera is levelled

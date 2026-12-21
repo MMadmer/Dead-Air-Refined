@@ -461,8 +461,6 @@ class SwapChain : public Object
 {
 public:
     virtual HRESULT Present(UINT SyncInterval, UINT Flags) = 0;
-    virtual HRESULT SetFullscreenState(BOOL Fullscreen, gvk::Output* pTarget) = 0;
-    virtual HRESULT GetFullscreenState(BOOL* pFullscreen, gvk::Output** ppTarget) = 0;
     virtual HRESULT GetDesc(gvk::SwapChainDesc* pDesc) = 0;
     virtual HRESULT ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, gvk::Format NewFormat, UINT SwapChainFlags) = 0;
     virtual HRESULT ResizeTarget(const gvk::ModeDesc* pNewTargetParameters) = 0;

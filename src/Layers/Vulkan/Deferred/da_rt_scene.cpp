@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Ray tracing scene (docs/dead-air/dx12-features/dxr.md 3.3-3.4, 3.8): the level walk, the
+// Ray tracing scene (docs/dead-air/render-features/raytracing.md 3.3-3.4, 3.8): the level walk, the
 // acceleration structures and the geometry and instance tables the passes read.
 //
 // The static world (level meshes by 256 m cell and class, multiple-use models) is collected on the
@@ -10,15 +10,14 @@
 // compacted after one wait, one top-level structure over them. With every effect off neither exists.
 // While occlusion or reflections run, moving rigid objects and the nearest characters (pre-skinned
 // by a compute pass, refitted every frame, rebuilt every 30) join a top-level structure rebuilt every
-// frame. Shadow rays never see anything that moves or sways (instance masks). The same code runs on
-// DirectX 12 and Vulkan through the lane's objects (da_rt_native.cpp).
+// frame. Shadow rays never see anything that moves or sways (instance masks). The GPU objects are the
+// lane's (da_rt_native.cpp).
 
 #include "stdafx.h"
 
 #include "da_rt.h"
 #include "da_rt_device.h"
 
-#if defined(DA_RT_LANE)
 #include <unordered_map>
 #include <unordered_set>
 
@@ -44,11 +43,9 @@
 
 // The left-handed hud's sign (xr_ioc_cmd.cpp): the player's shadow model is mirrored with it.
 extern ENGINE_API float g_hud_mirror;
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
-#if defined(DA_RT_LANE)
 // The protected parts of the engine's visuals the scene reads (pointers to members named through a
 // derived class): the slide windows of a progressive mesh and the skinning data of a model part.
 struct DaRtProgressiveAccess : FProgressive
@@ -70,11 +67,9 @@ struct DaRtSkeletonAccess : CSkeletonX
     static const ref_smem<vertBoned3W>& v3(const CSkeletonX& s) { return s.*(&DaRtSkeletonAccess::Vertices3W); }
     static const ref_smem<vertBoned4W>& v4(const CSkeletonX& s) { return s.*(&DaRtSkeletonAccess::Vertices4W); }
 };
-#endif
 
 namespace
 {
-#if defined(DA_RT_LANE)
 // ---- records shared with rt/rt_geometry.hlsli ---------------------------------------------------
 
 struct DaRtGeometryRecord
@@ -144,7 +139,7 @@ constexpr u32 kMaxTerrainInstances = 2048; // the voxel terrain's chunks
 constexpr u64 kDynamicScratch = 32ull << 20;
 constexpr u32 kSkinRebuildFrames = 30;
 constexpr u32 kDynamicEvictFrames = 300;
-// Structures and scratch regions start at 256 bytes (Direct3D 12's alignment; Vulkan asks 256 at most).
+// Structures and scratch regions start at 256 bytes (Vulkan asks 256 at most).
 constexpr u64 kAsAlign = 256;
 
 u64 da_align(u64 value, u64 alignment) { return (value + alignment - 1) & ~(alignment - 1); }
@@ -581,7 +576,7 @@ struct DaRtScene
     xr_vector<gvk::ShaderResourceView*> texture_views;
     u32 texture_base{kNone};
     std::unordered_map<gvk::Buffer*, DaRtBufferSlot> buffers;
-    // Engine buffers the layer tracks (written by DirectStorage, dedicated): native reads require
+    // Engine buffers the layer tracks (dedicated): native reads require
     // their state; page ranges need nothing.
     xr_vector<gvk::Resource*> tracked_buffers;
     u64 texture_generation{};
@@ -618,10 +613,8 @@ struct DaRtRetry
 constexpr u32 kRetryFrames[2] = {120, 900};
 constexpr u32 kRetryIdleFrames = 300;
 constexpr u32 kRetryLogged = 3;
-#endif
 } // namespace
 
-#if defined(DA_RT_LANE)
 namespace
 {
 // The bindless slot of an engine buffer; kNone when the range is full (not remembered: a later frame
@@ -775,7 +768,7 @@ void da_rt_collect()
         if (!sector)
             continue;
         da_rt_collect_visual(sector->root(), visited);
-        // The vegetation the GPU-driven path took out of the hierarchies (PLAN.md C16).
+        // The vegetation the GPU-driven path took out of the hierarchies.
         da_gpu_trees_for_each_node(sector, [&](dxRender_Visual* node) { da_rt_collect_visual(node, visited); });
     }
     // The stock trees and bushes the plants replace stand in for them (docs/dead-air/TREES.md, SHRUBS.md): the plants live
@@ -796,11 +789,9 @@ void da_rt_collect()
         u32(g_scene.trees.size()), timer.GetElapsed_sec() * 1000.f);
 }
 } // namespace
-#endif
 
 void da_rt_level_load()
 {
-#if defined(DA_RT_LANE)
     da_rt_scene_release();
     g_rt_retry = {};
     g_scene = {};
@@ -808,29 +799,21 @@ void da_rt_level_load()
     // An effect on at load walks the level inside the loading time.
     if (da_rt_available() && da_rt_wanted())
         da_rt_collect();
-#endif
 }
 
 void da_rt_level_unload()
 {
     da_rt_scene_release();
-#if defined(DA_RT_LANE)
     g_rt_retry = {};
     // The level's visuals go with it: nothing collected may outlive them.
     g_scene = {};
-#endif
 }
 
 bool da_rt_scene_ready()
 {
-#if defined(DA_RT_LANE)
     return g_scene.ready;
-#else
-    return false;
-#endif
 }
 
-#if defined(DA_RT_LANE)
 const DaRtSceneBinding& da_rt_scene_binding() { return g_scene.binding; }
 
 void da_rt_require_geometry(DaRtSection& section)
@@ -2521,20 +2504,16 @@ void da_rt_evict_dynamic()
     }
 }
 } // namespace
-#endif
 
-#if defined(DA_RT_LANE)
 namespace
 {
 u32 g_rt_scene_epoch{};
 } // namespace
 
 u32 da_rt_scene_epoch() { return g_rt_scene_epoch; }
-#endif
 
 void da_rt_scene_release()
 {
-#if defined(DA_RT_LANE)
     ++g_rt_scene_epoch;
     // What the last scene traced names objects of a scene that is gone (their addresses come back as others').
     g_rt_traced_last.clear();
@@ -2589,17 +2568,14 @@ void da_rt_scene_release()
     da_rt_release(g_scene.dyn_scratch);
     g_scene = {};
     g_scene.level = level;
-#endif
 }
 
 void da_rt_textures_replaced()
 {
-#if defined(DA_RT_LANE)
     // The read state of the new textures waits for the next frame's refresh: their writes moved the
     // generation it compares.
     if (g_scene.ready)
         da_rt_repoint_textures();
-#endif
 }
 
 bool da_rt_moving_wanted()
@@ -2609,36 +2585,21 @@ bool da_rt_moving_wanted()
 
 bool da_rt_traced_visual(IRenderVisual* visual)
 {
-#if defined(DA_RT_LANE)
     return visual && std::binary_search(g_rt_sel.skip_visuals.begin(), g_rt_sel.skip_visuals.end(), visual);
-#else
-    UNUSED(visual);
-    return false;
-#endif
 }
 
 bool da_rt_traces_moving(IRenderable* root)
 {
-#if defined(DA_RT_LANE)
     return root && std::binary_search(g_rt_sel.skip.begin(), g_rt_sel.skip.end(), root);
-#else
-    UNUSED(root);
-    return false;
-#endif
 }
 
 bool da_rt_traces_actor()
 {
-#if defined(DA_RT_LANE)
     return g_rt_sel.actor_skip;
-#else
-    return false;
-#endif
 }
 
 void da_rt_frame_collect()
 {
-#if defined(DA_RT_LANE)
     // Nothing chosen: the cascades draw every moving object.
     g_rt_sel.roots.clear();
     g_rt_sel.skip.clear();
@@ -2657,13 +2618,11 @@ void da_rt_frame_collect()
     g_rt_collect.task = &TaskScheduler->AddTask([] {
         da_rt_collect_dynamic(g_rt_collect.rigid, g_rt_collect.skin, g_rt_collect.complete, da_rt_tier());
     });
-#endif
 }
 
 void da_rt_frame_scene(CBackend& cmd_list)
 {
     UNUSED(cmd_list);
-#if defined(DA_RT_LANE)
     // Joined before any way out: a task slot left for a later frame would be recycled under it.
     if (Task* task = std::exchange(g_rt_collect.task, nullptr))
         TaskScheduler->Wait(*task);
@@ -2755,6 +2714,5 @@ void da_rt_frame_scene(CBackend& cmd_list)
     // Eviction releases after the GPU is done; a structure the top level still names was just
     // replaced by this frame's build.
     da_rt_evict_dynamic();
-#endif
 }
 } // namespace xray::render::RENDER_NAMESPACE

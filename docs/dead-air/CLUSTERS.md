@@ -11,7 +11,7 @@ geometry:
 - **The automatic levels of detail** of the model meshes that ship without their own: a chain of coarser index lists
   reduced from the full mesh, switched by the model's size on the screen and crossfaded by a dither.
 
-Sources: `src/Layers/xrRender/da_mesh_simplify.{h,cpp}` (the simplifier), `da_graph_partition.{h,cpp}` (the graph
+Sources: `src/Layers/Vulkan/Render/da_mesh_simplify.{h,cpp}` (the simplifier), `da_graph_partition.{h,cpp}` (the graph
 partitioner), `da_cluster_dag.{h,cpp}` (the hierarchy of one mesh), `da_clusters.{h,cpp}` (the level, the views, the draws),
 `da_autolod.{h,cpp}` (the chains); shaders `r3/da_cluster.h`, `r3/da_cluster_cull.cs`, `r3/da_cluster_args.cs`,
 `r3/da_cluster_expand.cs`, `r3/da_fade.h` (the complementary dither). Hooks: `r2_loader.cpp` (load, unload),
@@ -114,10 +114,8 @@ whose vertex shader reads the position alone takes the visual's fast hierarchy.
   indices - each corner's byte in the cluster's vertex table, the table's word the vertex's place in the level's vertex
   buffer - into its draw's list at its band's start plus its place in the band. So a draw's triangles run near to far
   by band, and the depth test turns away the farther ones a nearer cluster hides.
-- **The bands are the Vulkan renderer's.** The three kernels are shared with the DirectX renderers, which keep one
-  counter a draw and a list in the order the clusters were kept: everything of the bands stands under
-  `GRIZZLY_VULKAN` in `da_cluster.h`, `da_cluster_cull.cs`, `da_cluster_args.cs` and `da_cluster_expand.cs`, and the
-  text DirectX compiles is the one it compiled before the bands.
+- **The bands came with the Vulkan renderer.** The DirectX renderers, which shared the three kernels until 1.7.0
+  removed them, kept one counter a draw and a list in the order the clusters were kept.
 - **The draws**: `render_graph` draws a pass's cluster draws right after the pass is set, one indirect draw a vertex
   buffer over the level's own buffer and the frame's index pool, then the visuals left on the list as before. A lamp's
   shadow cache fill draws them into the light's slot and the live map's call after it draws none of them again.
@@ -166,7 +164,7 @@ summed over two headings (the first mode after a turn of the camera reads high: 
 The triangles (pipeline statistics, `[tris]`): the main view 342 thousand -> 261 thousand (-24 %), the sun 4.37 million ->
 4.10 million (the static casters -270 thousand of some 0.8 million; the rest is the vegetation's), the main view's 839
 static visuals' draws -> 142 indirect draws. The hierarchy cuts the triangles it is given, but the level is low in
-polygons - 1.1 million triangles for the whole of Cordon - and there is little to cut: in the main view the gain stays
+polygons - 1.1 million triangles for the whole of Cordon - and there is little to cut: in the main view the gain stayed
 within the run's noise on DirectX 11 and is 0.2 ms of the frame on DirectX 12 and Vulkan; in the cascades the cull's three
 dispatches a cascade and their transitions between compute and drawing cost 0.25-0.4 ms on DirectX 11 against 0.1 ms of
 triangles saved, and the main view's second pass and its pyramid cost more than they hid (the trees, the level's best

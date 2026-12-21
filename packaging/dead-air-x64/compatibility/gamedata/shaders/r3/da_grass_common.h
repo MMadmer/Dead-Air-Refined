@@ -3,13 +3,11 @@
 //
 // Blade grass after Ghost of Tsushima (docs/dead-air/GRASS.md): what the generation compute passes and the
 // blade vertex shaders share - the layouts of the engine's buffers (da_grass_blades.cpp mirrors every
-// number here), hashes, the profile and season tables, the blade record. SM5 only (FXC and DXC): Load4 /
-// Store4 on raw buffers, no templated loads.
+// number here), hashes, the profile and season tables, the blade record.
 #ifndef DA_GRASS_COMMON_H
 #define DA_GRASS_COMMON_H
 
 // ---- The ground window (da_grass_ground.cs) ----------------------------------------------------------
-#ifdef GRIZZLY_VULKAN
 // Sixteen bits a texel over the span of the level's blade slots: x its lowest height, y the span; 0 is no ground.
 uniform float4	da_grass_gy;
 float	grass_ground_encode	(float y)
@@ -21,13 +19,8 @@ float	grass_ground_decode	(float v)
 	const float q = round(v * 65535.0f);
 	return q < 0.5f ? -1e30f : da_grass_gy.x + (q - 1.0f) * (da_grass_gy.y / 65534.0f);
 }
-#else
-float	grass_ground_encode	(float y)	{ return y; }
-float	grass_ground_decode	(float v)	{ return v; }
-#endif
 
 // ---- Draw bins (a fixed window of the blade or head buffer each, near to far) ------------------------
-#ifdef GRIZZLY_VULKAN
 // The Vulkan renderer's bins (da_grass_blades.cpp bin_class holds each bin's vertices): the view's blades by their
 // distance, the short leaves, and - the view's from da_grass_copy.x on, the middle cascade's from da_grass_copy_sh.x
 // on - records that stand for several blades each.
@@ -61,19 +54,6 @@ float	grass_copies		(float4 copy, float d)	{ return 1.0f + copy.z * saturate((d 
 // between two records there. They fill it as a square (grass_copy_place), whose corners are GRASS_COPY_CORNER as far.
 #define GRASS_COPY_CORNER	1.2534f
 float	grass_copy_reach	(float4 copy, float d)	{ return copy.z > 0.0f && d > copy.x ? copy.w * sqrt(d) : 0.0f; }
-#else
-#define GRASS_NBINS			16
-#define GRASS_BIN_LOD0		0	// 13-vertex blades, 2 distance bins
-#define GRASS_BIN_LOD1		2	// 7-vertex blades, 3 bins
-#define GRASS_BIN_LOD2		5	// 3-vertex blades, 4 bins
-#define GRASS_VIEW_BINS		9
-#define GRASS_BIN_SH_NEAR	9	// sun near cascade, 7 vertices
-#define GRASS_BIN_SH_MID	10	// sun middle cascade, 3 vertices
-#define GRASS_BIN_HEAD0		11	// seed heads, 43 vertices
-#define GRASS_BIN_HEAD1		12	// seed heads, 13 vertices, 2 bins
-#define GRASS_BIN_HEAD_SH	14	// seed heads in the near cascade, 13 vertices
-#define GRASS_BIN_SHORT		15	// the short leaves of the near lanes (basal pairs, litter, a stem's leaves), 7 vertices
-#endif
 
 #define GRASS_REC			64	// bytes per blade record
 #define GRASS_HEAD_REC		16	// bytes per head record

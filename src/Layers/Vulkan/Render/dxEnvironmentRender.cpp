@@ -211,7 +211,7 @@ void dxEnvironmentRender::lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRe
     _RELEASE(e1);
 
     // ******************** Environment params (setting)
-    //	TODO: DX11: Implement environment parameters setting for DX11 (if necessary)
+    //	TODO: Implement the environment parameters setting (if necessary)
 }
 
 void dxEnvironmentRender::RenderSky(CEnvironment& env)
@@ -224,7 +224,7 @@ void dxEnvironmentRender::RenderSky(CEnvironment& env)
     mSky.translate_over(Device.vCameraPosition);
 
     u32 i_offset, v_offset;
-    // u32 is declared as R8G8B8A8 on DX11 (BufferUtils.cpp) and the sky shader reads
+    // u32 is declared as R8G8B8A8 (BufferUtils.cpp) and the sky shader reads
     // the colour unswizzled, so the byte order has to be written the way the shader expects:
     // blue first. Packing the "correct" way handed the shader the sky's R and B swapped.
     u32 C = color_rgba(iFloor(env.CurrentEnv.sky_color.z * 255.f), iFloor(env.CurrentEnv.sky_color.y * 255.f),
@@ -282,7 +282,7 @@ void dxEnvironmentRender::RenderClouds(CEnvironment& env)
     wd1.setHP(PI_DIV_4 + PI_DIV_8, 0);
     wind_dir.set(wd0.x, wd0.z, wd1.x, wd1.z).mul(0.5f).add(0.5f).mul(255.f);
     u32 i_offset, v_offset;
-    // Byte order as the DX11 vertex declaration reads it (R8G8B8A8, see RenderSky): the stock
+    // Byte order as the vertex declaration reads it (R8G8B8A8, see RenderSky): the stock
     // packing handed the shader the two layer directions with x and z crossed between the
     // layers, so the two cloud sheets drifted roughly opposite ways instead of 22 degrees apart.
     u32 C0 = color_rgba(iFloor(wind_dir.w), iFloor(wind_dir.y), iFloor(wind_dir.x), iFloor(wind_dir.z));
@@ -352,9 +352,8 @@ void dxEnvironmentRender::OnDeviceCreate()
             tclouds1_tstage = C->samp.index;
     }
 
-    const bool r2 = RImplementation.GenerationIsR2OrHigher();
-    tonemap_tstage_2sky = sh_2sky->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, r2);
-    tonemap_tstage_clouds = clouds_sh->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, r2);
+    tonemap_tstage_2sky = sh_2sky->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
+    tonemap_tstage_clouds = clouds_sh->E[0]->passes[0]->T->find_texture_stage(r2_RT_luminance_cur, true);
 }
 
 void dxEnvironmentRender::OnDeviceDestroy()

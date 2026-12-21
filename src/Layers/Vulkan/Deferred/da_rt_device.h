@@ -2,11 +2,10 @@
 // Released under the MIT licence, see License.txt
 //
 // Inside the ray tracing lane: the device part (da_rt_device.cpp) the scene and the passes build on.
-// One binding model for every RT pass (dxr.md 5, PLAN.md C8): on DirectX 12 one root signature and
-// native sections on the immediate context; on Vulkan compute dispatches of the Direct3D 11 path with the
-// layer's bindless set, the tables by device address and the scene as an SRV (VULKAN_RENDERER.md).
-// The lane's GPU objects (buffers, acceleration structures, builds) are the same on both
-// (da_rt_native.cpp).
+// One binding model for every RT pass (raytracing.md 5): compute dispatches through the layer's
+// binding calls with its bindless set, the tables by device address and the scene as an SRV
+// (VULKAN_RENDERER.md). The lane's GPU objects (buffers, acceleration structures, builds) are
+// da_rt_native.cpp's.
 #pragma once
 
 #include "da_rt.h"
@@ -35,8 +34,8 @@ bool da_rt_targets_ready(RtEffect effect);
 // Frees the scene and the level's walk (device destroy, level unload, every effect switched off).
 void da_rt_scene_release();
 
-// What r__rt_quality buys (dxr.md 10; the final test phase tunes the numbers against the budget
-// table, PLAN.md 4.6 R6). Latched with the frame.
+// What r__rt_quality buys (raytracing.md 10; the final test phase tunes the numbers against the
+// budget table). Latched with the frame.
 struct DaRtTier
 {
     bool sun_jitter; // soft shadows from the sun disc
@@ -52,8 +51,8 @@ struct DaRtTier
     u32 skinned_max; // nearest characters pre-skinned per frame
     u32 blas_per_frame; // new moving-object structures built per frame
     u32 refl_steps; // screen-space steps of a reflection ray before its traced hit, at most
-    bool gloss; // glossy surfaces reflect the traced world (dxr.md 3.9), else the sky's cube
-    // dxr.md 3.10-3.12
+    bool gloss; // glossy surfaces reflect the traced world (raytracing.md 3.9), else the sky's cube
+    // raytracing.md 3.10-3.12
     u32 sun_rays; // shadow rays a pixel toward the sun's disc
     float sun_disc; // tangent of the sun disc's radius (the penumbra per metre of occluder distance)
     bool gloss_foliage; // the glossy rays see the crowns
@@ -65,7 +64,7 @@ struct DaRtTier
     u32 lamps_max; // lamps the rays shade (their maps, or no shadow at all, before), at most kRtLampSlots
     u32 lamp_rays; // their rays a pixel
     float lamp_bulb; // the bulb's radius their rays are spread over, metres
-    // dxr.md 3.15
+    // raytracing.md 3.15
     bool gi_cache; // the world cache of the traced light (the light of the light: further bounces)
 };
 // The lamps the rays shade (rt/rt_light_shadow.hlsl): four a mask, two bits each in one texel of two words, one slot of the
@@ -82,8 +81,7 @@ constexpr u32 kRtHitLights = 32;
 const DaRtTier& da_rt_tier(); // this frame's (latched)
 const DaRtTier& da_rt_tier_of(u32 quality);
 
-#if defined(DA_RT_LANE)
-using DaRtAddress = u64; // GPU virtual address (DX12) or device address (Vulkan)
+using DaRtAddress = u64; // device address
 using DaRtPipeline = gvk::ComputeShader*;
 
 constexpr u32 da_rt_max_inputs = 16;
@@ -92,7 +90,7 @@ constexpr u32 da_rt_max_tables = 4;
 constexpr u32 da_rt_max_constants = 4096;
 
 // Compute pipeline of the RT pass shader `file` (under the shader root, e.g. "rt/rt_ao.hlsl") at
-// cs_6_5, compiled through da_dxc_compile_native (DXIL, or the SPIR-V container on Vulkan). Created
+// cs_6_5, compiled through da_dxc_compile_native (the SPIR-V container). Created
 // with the device or its targets, never on a frame; null on failure (logged once).
 DaRtPipeline da_rt_pipeline(pcstr file, pcstr entry, const DaDxcDefine* defines = nullptr, u32 define_count = 0);
 
@@ -116,7 +114,7 @@ struct DaRtDispatch
 struct DaRtBuffer;
 
 // The RT targets behind CRenderTarget::m_da_rt (r4_rendertarget_phase_rt.cpp), created with the render
-// targets for the effects switched on (the rows restart the renderer, dxr.md 4.1).
+// targets for the effects switched on (the rows restart the renderer, raytracing.md 4.1).
 struct DaRtTargets
 {
     // Sun: the trace (visibility, hit distance), the temporal pair, the mask the sun passes read.
@@ -135,18 +133,18 @@ struct DaRtTargets
     u32 gloss_current{}, gloss_frame{u32(-2)}, gloss_scene_frame{u32(-2)};
     // The frame the glossy reflections ran in (combine_1 then reads them).
     u32 gloss_ran{u32(-2)};
-    // Global illumination (dxr.md 3.11): the trace (radiance, sky share) and its view z at the trace size, the
+    // Global illumination (raytracing.md 3.11): the trace (radiance, sky share) and its view z at the trace size, the
     // history pairs (colour; frames and view z), the filter's spare, the result combine_1 reads.
     ref_rt gi_raw, gi_z, gi_hist[2], gi_aux[2], gi_tmp, gi;
     u32 gi_width{}, gi_height{};
     u32 gi_current{}, gi_frame{u32(-2)}, gi_ran{u32(-2)};
     ref_texture t_clouds;
-    // The lamps' traced visibility, four lamps a slice (dxr.md 3.12), as many slices as the quality the renderer started
+    // The lamps' traced visibility, four lamps a slice (raytracing.md 3.12), as many slices as the quality the renderer started
     // with traces lamps; the frame they were traced in.
     ref_rt lamps;
     u32 lamp_slices{};
     u32 lamps_frame{u32(-2)};
-    // The world cache of the traced light (dxr.md 3.15): cells of irradiance by position and facing, written by the
+    // The world cache of the traced light (raytracing.md 3.15): cells of irradiance by position and facing, written by the
     // global illumination's pixels, read by the rays' off-screen hits; whether it holds anything yet.
     DaRtBuffer* gi_cache{};
     bool gi_cache_clear{true};
@@ -196,7 +194,7 @@ const DaRtSceneBinding& da_rt_scene_binding();
 // Grows with every scene released (a new level, every effect off): what was cached of the old one is gone.
 u32 da_rt_scene_epoch();
 class DaRtSection;
-// Engine vertex and index buffers the layer tracks (DirectStorage writes the level's own) into the read
+// Engine vertex and index buffers the layer tracks into the read
 // state before a native pass reads them: BLAS builds, the alpha test, hit shading.
 void da_rt_require_geometry(DaRtSection& section);
 // The pre-skinning pipeline (rt/rt_skin.hlsl), null when it failed.
@@ -208,7 +206,7 @@ bool da_rt_gi_ran();
 
 // ---- the lane's GPU objects (da_rt_native.cpp) --------------------------------------------------
 
-// Opaque handles: a native buffer (an Direct3D 12 resource, or an xrVulkan RT buffer), an acceleration
+// Opaque handles: a native buffer (an xrVulkan RT buffer), an acceleration
 // structure, the compacted sizes of a batch of builds.
 struct DaRtBuffer;
 struct DaRtAccel;
@@ -238,7 +236,7 @@ struct DaRtInstanceDesc
 static_assert(sizeof(DaRtInstanceDesc) == 64);
 constexpr u32 da_rt_instance_cull_disable = 0x1; // TRIANGLE_CULL_DISABLE / TRIANGLE_FACING_CULL_DISABLE
 constexpr u32 da_rt_instance_force_non_opaque = 0x8;
-// Build flags (the values Direct3D 12 and Vulkan share).
+// Build flags (Vulkan's values).
 enum DaRtBuildFlags : u32
 {
     DaRtBuildAllowUpdate = 0x1,
@@ -271,9 +269,9 @@ DaRtSizeQuery* da_rt_size_query(u32 count);
 bool da_rt_read_sizes(DaRtSizeQuery* query, u64* sizes, u32 count);
 
 // An engine buffer's address (0: none, a dynamic buffer); `tracked`: the layer tracks its state
-// (DirectStorage writes it) and native reads must require it.
+// and native reads must require it.
 DaRtAddress da_rt_engine_address(gvk::Buffer* buffer, bool* tracked = nullptr);
-// The device's bindless range (xrD3D12 / xrVulkan): contiguous, da_rt_bindless_invalid when full;
+// The device's bindless range: contiguous, da_rt_bindless_invalid when full;
 // a freed range comes back after the frames in flight.
 u32 da_rt_bindless_alloc(u32 count);
 void da_rt_bindless_texture(u32 index, gvk::ShaderResourceView* view);
@@ -304,10 +302,8 @@ struct DaRtUpload
     DaRtAddress address{};
 };
 
-// A section of RT work on the immediate context. DirectX 12: a native section (the RT root signature
-// and the bindless tables are set once, every dispatch binds its own tables and constants; no Direct3D 11
-// call on the immediate context while it is open, GPU timer scopes go around it). Vulkan: Direct3D 11-path
-// dispatches; the context's compute bindings come back when it closes.
+// A section of RT work on the immediate context: compute dispatches through the layer's binding calls;
+// the context's compute bindings come back when it closes.
 class DaRtSection
 {
 public:
@@ -331,8 +327,8 @@ public:
     // Every build in one command; none may read what another writes.
     void build(const DaRtBuild* builds, u32 count);
     void compact(DaRtAccel* dst, DaRtAccel* src);
-    // Every structure and scratch write before what follows (DX12: a UAV barrier, on `accel` alone
-    // when set).
+    // Every structure and scratch write before what follows (`accel`, when set, is accepted and not
+    // used).
     void accel_barrier(DaRtAccel* accel = nullptr);
     // The next builds reuse this scratch.
     void scratch_barrier(DaRtBuffer* scratch);
@@ -347,5 +343,4 @@ private:
     gvk::Context* m_context{};
     bool m_open{};
 };
-#endif
 } // namespace xray::render::RENDER_NAMESPACE

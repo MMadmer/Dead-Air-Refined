@@ -151,7 +151,6 @@ $windowModeToken = switch ($WindowMode) {
 $userLtxSource = Join-Path $root "appdata\user.ltx"
 $userLtx = if (Test-Path -LiteralPath $userLtxSource) { Get-Content -LiteralPath $userLtxSource } else { @() }
 $overrides = [ordered]@{
-    "renderer"              = "renderer_r4"
     "vid_mode"              = $VidMode
     "vid_window_mode"       = $windowModeToken
     "rs_fullscreen"         = $(if ($WindowMode -eq "fullscreen") { "on" } else { "off" })
@@ -179,7 +178,7 @@ New-ItemProperty -Path $layersKey -Name $qaEngine -Value "~ HIGHDPIAWARE" -Prope
 
 $arguments = @(
     "-fsltx", "fsgame.ltx",
-    "-always_active", "-silent_error_mode", "-force_flushlog", "-r4"
+    "-always_active", "-silent_error_mode", "-force_flushlog"
 ) + $ExtraArgs + @(
     "-start", "server($SaveName/single/alife/load)"
 )

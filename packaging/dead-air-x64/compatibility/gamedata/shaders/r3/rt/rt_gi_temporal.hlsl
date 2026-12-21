@@ -1,4 +1,4 @@
-// The traced global illumination at full resolution, accumulated over frames (dxr.md 3.11). Every render pixel takes
+// The traced global illumination at full resolution, accumulated over frames (raytracing.md 3.11). Every render pixel takes
 // this frame's samples around it - the 3x3 traced blocks at half resolution, the 3x3 pixels at full - weighted by
 // distance, depth and normal; its history follows the surface (the motion vectors where drawn, else the camera's own
 // motion through the depth), tap by tap only where it saw the same surface, and is clipped to the spread of the fresh
@@ -7,7 +7,7 @@
 //
 // History: colour (rgb, the sky's share) and aux (frames accumulated, view z). The first-person hands keep their history
 // where they are on the screen (they move with the camera) over fewer frames. With the world cache of the traced light
-// (dxr.md 3.15), every world pixel's accumulated light is its cell's sample of the frame (rt_cache.hlsli).
+// (raytracing.md 3.15), every world pixel's accumulated light is its cell's sample of the frame (rt_cache.hlsli).
 
 #include "rt_cache.hlsli"
 
@@ -27,9 +27,7 @@ Texture2D<float>	gt_depth		: register( t4 );
 Texture2D<float4>	gt_position		: register( t5 );
 Texture2D<float4>	gt_normal		: register( t6 );
 Texture2D<float2>	gt_velocity		: register( t7 );
-#ifdef GRIZZLY_VULKAN
 Texture2D<uint2>	gt_guide		: register( t8 );	// rt_guide.hlsl: the samples' surfaces
-#endif
 
 RWTexture2D<float4>	gt_out			: register( u0 );
 RWTexture2D<float2>	gt_out_aux		: register( u1 );
@@ -47,14 +45,12 @@ uint2 gt_trace_pixel( uint2 t )
 	return min( t * 2u + offset, uint2( view.size.xy ) - 1u );
 }
 
-// Vulkan: the trace texels the 3x3 neighbourhoods of an 8x8 group read (6x6 at half resolution, 10x10 at full) are
+// The trace texels the 3x3 neighbourhoods of an 8x8 group read (6x6 at half resolution, 10x10 at full) are
 // loaded once into group memory with their surfaces and tonemapped colours, as rt_ao_temporal.hlsl does.
-#ifdef GRIZZLY_VULKAN
 #define GT_TILE 10
 groupshared float4	gt_tile_c[ GT_TILE * GT_TILE ];	// tonemapped colour, the sky's share (below 0: no sample)
 groupshared float4	gt_tile_s[ GT_TILE * GT_TILE ];	// the traced pixel's view normal, the traced view z
 groupshared uint	gt_tile_f[ GT_TILE * GT_TILE ];	// the traced pixel << 1 (x 15 bits, y from bit 16), 1 the hands
-#endif
 
 [numthreads( 8, 8, 1 )]
 #ifdef GT_TILE
@@ -124,19 +120,11 @@ void main( uint3 id : SV_DispatchThreadID )
 			const uint2 sp = gt_trace_pixel( uint2( t ) );
 			const float2 d = float2( sp ) - float2( id.xy );
 			const float zs = gt_raw_z.Load( int3( t, 0 ) );
-#ifdef GRIZZLY_VULKAN
 			const RtGuide ss = rt_guide( gt_guide, int2( sp ) );
-#else
-			const RtSurface ss = rt_surface( gt_position, gt_normal, int2( sp ), view );
-#endif
 			const float facing = saturate( dot( ss.n_view, s.n_view ) );
 			const float4 r = gt_raw.Load( int3( t, 0 ) );
 			float wl = exp( -0.35f * dot( d, d ) ) * saturate( 1.0f - abs( zs - zc ) / ( 0.03f * zc + 0.05f ) );
-#ifdef GRIZZLY_VULKAN
 			[flatten] if ( r.a < 0.0f || ss.hud != hud )
-#else
-			[flatten] if ( r.a < 0.0f || rt_is_hud( gt_depth.Load( int3( sp, 0 ) ), view ) != hud )
-#endif
 				wl = 0.0f;
 			const float w = wl * pow( facing, 8.0f );
 			const float3 c = gt_tm( r.rgb );
@@ -238,14 +226,10 @@ void main( uint3 id : SV_DispatchThreadID )
 	gt_out[ id.xy ] = result;
 	gt_out_aux[ id.xy ] = float2( n, zc );
 	// The world's settled light is its cell's sample of the frame.
-#ifdef GRIZZLY_VULKAN
 	// Written by the pixels traced this frame alone: a cell as large as a 2x2 block is still written every frame, a
 	// smaller one every fourth frame at worst.
 	const bool cache_writer = !half_res || all( gt_trace_pixel( id.xy / 2u ) == id.xy );
 	[branch] if ( cache_writer && temporal2.w > 0.5f && !hud && n >= 2.0f && result.a >= 0.0f )
-#else
-	[branch] if ( temporal2.w > 0.5f && !hud && n >= 2.0f && result.a >= 0.0f )
-#endif
 	{
 		const float3 p = rt_to_world( rt_view_pos( float2( id.xy ) + 0.5f, z, view ), view );
 		rt_cache_write( p, normalize( rt_dir_to_world( s.n_view, view ) ), view.camera.xyz, result.rgb );

@@ -1,4 +1,4 @@
-// Ray traced sun shadow (dxr.md 3.5, 3.10): rays per render pixel toward the sun against the static world, the
+// Ray traced sun shadow (raytracing.md 3.5, 3.10): rays per render pixel toward the sun against the static world, the
 // moving objects and characters near the camera and the player's shadow model (RT_RAYS_SHADOW); vegetation keeps its
 // swaying shadow maps. The near and middle cascades leave the traced casters out while this runs; the accumulation
 // multiplies the two.
@@ -95,7 +95,6 @@ void main( uint3 id : SV_DispatchThreadID )
 	[branch] if ( rt_is_hud( depth, view ) )
 	{
 		float3 n_hud = normalize( rt_dir_to_world( s.n_view, view ) );
-#ifdef GRIZZLY_VULKAN
 		// The accumulation's own rule (accum_sun_near.ps: a surface turned from the sun takes none of it) holds for the hands too.
 		[branch] if ( dot( n_hud, view.sun.xyz ) <= 0.0f )
 		{
@@ -107,7 +106,6 @@ void main( uint3 id : SV_DispatchThreadID )
 				return;
 			}
 		}
-#endif
 		if ( dot( n_hud, view.sun.xyz ) < 0.0f )
 			n_hud = -n_hud;
 		RayDesc hud_ray;

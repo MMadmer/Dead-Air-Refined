@@ -35,7 +35,7 @@ public:
 
     // The 3D scene's own sampler variant while an upscaler renders it below the display size: the
     // extra LOD bias on top of the global one, anisotropy at least minAniso. Every state gets a
-    // twin once (not per frame - the DX12 layer must not see states churn), and a context uses
+    // twin once (not per frame - the layer must not see states churn), and a context uses
     // the twins while UseSceneBias is on for it. 0 and 0 drop the twins.
     void SetSceneMipBias(float extraBias, u32 minAniso);
     void UseSceneBias(u32 contextId, bool use);

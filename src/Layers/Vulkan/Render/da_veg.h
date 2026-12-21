@@ -80,7 +80,7 @@ struct DaVegStandIn
     bool dead{};
 };
 bool da_veg_stand_in(const dxRender_Visual* visual, DaVegStandIn& out);
-// The vegetation tables for those stand-ins (DirectX 12): the buffer of the species' profile and season rows
+// The vegetation tables for those stand-ins: the buffer of the species' profile and season rows
 // (rewritten when the day moves), a species' profile rows, the season block's first float4 and a species' season
 // rows, the snow on the branches now; false while no plants stand.
 bool da_veg_rt_tables(gvk::Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& seas_f4, float& snow);

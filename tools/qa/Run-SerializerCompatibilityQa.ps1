@@ -269,7 +269,7 @@ function Invoke-HiddenSuite {
     $desktopName = "DeadAirSerializer$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
 
     try {
-        $arguments = "-i -silent_error_mode -force_flushlog -always_active -r4 -fsltx $fsConfigName" +
+        $arguments = "-i -silent_error_mode -force_flushlog -always_active -fsltx $fsConfigName" +
             " -start `"server($LoadSave/single/alife/load)`"" +
             " -`$ run_string dofile('$scriptPath')()"
         $runStartedUtc = [DateTime]::UtcNow

@@ -1,8 +1,9 @@
 #ifndef DA_VRS_H
 #define DA_VRS_H
 
-//	Variable rate shading (docs/dead-air/dx12-features/vrs.md 3.2). A rate is D3D12_SHADING_RATE:
-//	(log2 of the coarse width) << 2 | log2 of the coarse height, so 1x1 = 0, 2x2 = 5, 4x4 = 10.
+//	Variable rate shading (docs/dead-air/render-features/vrs.md 3.2). A rate is a texel of the fragment
+//	shading rate attachment (VK_KHR_fragment_shading_rate): (log2 of the coarse width) << 2 | log2 of the
+//	coarse height, so 1x1 = 0, 2x2 = 5, 4x4 = 10.
 
 //	size: pixels per axis, 1, 2 or 4.
 uint da_vrs_encode(uint2 size)

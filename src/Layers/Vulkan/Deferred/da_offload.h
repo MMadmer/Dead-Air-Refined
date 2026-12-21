@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The automatic choice of the GPU offloads (docs/dead-air/dx12-features/gpudriven.md 3.13): the
+// The automatic choice of the GPU offloads (docs/dead-air/render-features/gpudriven.md 3.13): the
 // GPU-driven trees (r__gpu_driven) and mesh grass (r__grass_mesh) move CPU work to the GPU, so at -1
-// (auto, the default) they run only while the CPU is the frame's bottleneck. DirectX 12 only: on R4
-// auto resolves to 0 and nothing is measured.
+// (auto, the default) they run only while the CPU is the frame's bottleneck.
 #pragma once
 
 #include "xrEngine/Render.h"

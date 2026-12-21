@@ -113,7 +113,7 @@ function Initialize-Submodules {
 
 Initialize-Submodules
 
-foreach ($submodule in @("Externals\SDL", "Externals\DirectXMath", "Externals\DirectXTex", "Externals\mimalloc",
+foreach ($submodule in @("Externals\SDL", "Externals\mimalloc",
                          "Externals\LuaJIT", "Externals\luabind", "Externals\xrLuaFix", "Externals\xrLuaFix\lua-marshal")) {
     if (-not (Test-Path -LiteralPath (Join-Path $repositoryRoot "$submodule\.git"))) {
         throw "Required submodules are missing. Run: git submodule update --init --recursive"
@@ -155,14 +155,6 @@ Apply-RequiredPatch `
     -AppliedMarkers @(
         "luaJIT_udata_fastindex(&get_instance_value, &set_instance_value, &property_tag);",
         "luaJIT_udata_instance(L, index)"
-    )
-Apply-RequiredPatch `
-    -Repository (Join-Path $repositoryRoot "Externals\DirectXTex") `
-    -Patch (Join-Path $repositoryRoot "patches\directxtex-cmake4-shader-command.patch") `
-    -AppliedFile "CMakeLists.txt" `
-    -AppliedMarkers @(
-        "cmd /c .\\CompileShaders.cmd",
-        "cmd /c .\\hlsl.cmd"
     )
 
 if ($Clean) {

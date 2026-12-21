@@ -35,9 +35,7 @@ Texture2D<float> s_gr_walk;
 // The bake's covers at 1 m (da_snow.cpp, dilated by a texel): 1 an overhang (only those shelter the ground under
 // them), 0.5 a solid object, 0 none.
 Texture2D<float> s_gr_overhang;
-#ifdef GRIZZLY_VULKAN
 #include "da_voxel_ground.h"
-#endif
 
 RWTexture2D<float> u_top : register(u0);
 RWTexture2D<float4> u_base : register(u1);
@@ -102,13 +100,11 @@ float da_gr_surface(float hg, float water)
 // The level's terrain at a window texel, bilinear (DA_GR_NONE: none there, or no terrain texture).
 float da_gr_terrain(int2 t)
 {
-#ifdef GRIZZLY_VULKAN
 	// A voxel terrain says it itself, as it is now: the bake does not know what was dug since.
 	float vy;
 	float2 vs;
 	[branch] if (da_gr_lvl.z > 0.5 && voxel_ground((float2(t) + 0.5) * da_gr_win.x, vy, vs))
 		return vy;
-#endif
 	[branch] if (da_gr_lvl.z < 0.5)
 		return DA_GR_NONE;
 	const float2 xz = (float2(t) + 0.5) * da_gr_win.x;

@@ -16,8 +16,8 @@ ByteAddressBuffer	da_cl_clusters	: register(t0);
 ByteAddressBuffer	da_cl_instances	: register(t1);	// 16 bytes each: the visual's first cluster, its clusters, its draw
 ByteAddressBuffer	da_cl_table		: register(t2);	// 8 bytes a group of 64: the instance, its first cluster's place in it
 RWByteAddressBuffer	da_cl_counts	: register(u0);	// the frame's counters (da_clusters.cpp, Counters)
-RWByteAddressBuffer	da_cl_visible	: register(u1);	// 12 bytes each: the cluster, its draw, its place in the draw's list (on
-													// Vulkan the band over the draw's bit 16, the place in the band)
+RWByteAddressBuffer	da_cl_visible	: register(u1);	// 12 bytes each: the cluster, its draw, its place in the draw's list (the
+													// band over the draw's bit 16, the place in the band)
 RWByteAddressBuffer	da_cl_second	: register(u2);	// the second pass's list, 8 bytes each: the cluster, its draw
 
 uniform float4	da_cl_planes[6];	// the view's frustum, world space, inside positive
@@ -27,11 +27,9 @@ uniform float4	da_cl_view2;		// x the draws' first counter, y the list's first, 
 									// in, by the count it holds)
 uniform float4	da_cl_view3;		// x the second list's first, y its room, z the view whose second list the second pass
 									// reads, w the second pass's draws past the first's
-uniform float4	da_cl_view4;		// x the first pass's table rows (the dispatch's rows over-cover them); on Vulkan y the first
-									// band's depth inverted, z bands an octave
-#ifdef GRIZZLY_VULKAN
+uniform float4	da_cl_view4;		// x the first pass's table rows (the dispatch's rows over-cover them); y the first band's
+									// depth inverted, z bands an octave
 uniform float4	da_cl_band;			// the depth past the near plane, metres: xyz its axis, w its offset
-#endif
 
 #define DA_CL_COUNT_VISIBLE(v)	((1u + (v) * 2u) * 4u)
 #define DA_CL_COUNT_SECOND(v)	((2u + (v) * 2u) * 4u)
@@ -92,14 +90,9 @@ void	main	(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID)
 	if (at >= uint(da_cl_view2.z))
 		return;
 	uint slot;
-#ifdef GRIZZLY_VULKAN
 	// The box's nearest depth picks the band, a counter of its own in the draw (draws stay below 2^16).
 	const float depth = dot(da_cl_band.xyz, c.box_c) + da_cl_band.w - dot(abs(da_cl_band.xyz), c.box_e);
 	const uint band = min(uint(log2(max(depth * da_cl_view4.y, 1.0f)) * da_cl_view4.z), DA_CL_BANDS - 1u);
 	da_cl_counts.InterlockedAdd((uint(da_cl_view2.x) + draw * DA_CL_BANDS + band) * 4u, ((c.tris + 1u) & ~1u) * 3u, slot);
 	da_cl_visible.Store3((uint(da_cl_view2.y) + at) * 12u, uint3(cluster, draw | (band << 16), slot));
-#else
-	da_cl_counts.InterlockedAdd((uint(da_cl_view2.x) + draw) * 4u, ((c.tris + 1u) & ~1u) * 3u, slot);
-	da_cl_visible.Store3((uint(da_cl_view2.y) + at) * 12u, uint3(cluster, draw, slot));
-#endif
 }

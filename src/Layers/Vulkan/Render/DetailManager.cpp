@@ -654,7 +654,7 @@ void CDetailManager::UpdateVisibleM()
                             rows.row[0].set(M._11 * scale, M._21 * hs, M._31 * scale, M._41);
                             rows.row[1].set(M._12 * scale, M._22 * hs, M._32 * scale, M._42);
                             rows.row[2].set(M._13 * scale, M._23 * hs, M._33 * scale, M._43);
-                            // R2 only needs hemisphere
+                            // Only the hemisphere is needed
                             rows.row[3].set(Item.c_sun, Item.c_sun, Item.c_sun, Item.c_hemi);
 
                             // 2 visible[vis_id][sp.id].push_back(&Item);

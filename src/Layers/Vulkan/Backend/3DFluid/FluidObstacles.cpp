@@ -10,7 +10,7 @@
 
 /*
 #ifdef  DEBUG
-#include "Layers/xrRender/dxDebugRender.h"
+#include "Layers/Vulkan/Render/dxDebugRender.h"
 #endif
 */
 
@@ -238,7 +238,7 @@ void CFluidObstacles::ProcessDynamicObstacles(
     }
 }
 
-//  TODO: DX11: Do it using instancing.
+//  TODO: Do it using instancing.
 void CFluidObstacles::RenderPhysicsShell(const IPhysicsShell* pShell, const Fmatrix& WorldToFluid, float timestep)
 {
     u16 iObstNum = pShell->get_ElementsNumber();

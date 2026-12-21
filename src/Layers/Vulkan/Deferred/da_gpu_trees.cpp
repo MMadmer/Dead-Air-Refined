@@ -417,16 +417,12 @@ ref_pass make_gd_pass(SPass* pass)
 
     string_path name;
     strconcat(sizeof(name), name, source, "(DA_TREE_GD,)");
-    const u32 flags = pass->ps->constants.dx9compatibility ? gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY : 0;
     // The blenders' way of an option in the name (uber_deffer.cpp): the define reaches the compiler
     // and its cache key, the name keeps the variant apart in the shader map.
     RImplementation.addShaderOption("DA_TREE_GD", "1");
-    ref_vs vs = RImplementation.Resources->_CreateVS(name, flags);
+    ref_vs vs = RImplementation.Resources->_CreateVS(name);
     RImplementation.clearAllShaderOptions();
     if (!signature_has_gdref(&*vs))
-        return {};
-    // A pipeline never mixes DXIL and DXBC.
-    if (pass->ps->sh && vs->dxil != pass->ps->dxil)
         return {};
 
     R_constant_table table;

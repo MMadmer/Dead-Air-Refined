@@ -47,7 +47,7 @@ for ($try = 0; (Test-Path -LiteralPath $log) -and $try -lt 120; $try++) {
 $pidFile = Join-Path $work 'shots-engine.pid'
 $launcherFile = Join-Path $work 'shots-launcher.pid'
 Remove-Item -LiteralPath $pidFile, $launcherFile -Force -ErrorAction SilentlyContinue
-$arguments = '-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog -r4 -nointro -start "server(all/single/alife/new) client(localhost)"'
+$arguments = '-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog -nointro -start "server(all/single/alife/new) client(localhost)"'
 $desktop = "DeadAirShots$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
 $process = $null
 try {

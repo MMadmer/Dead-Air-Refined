@@ -227,8 +227,7 @@ public:
 
     enum
     {
-        MSAA_ATEST_NONE = 0x0, //	Hi bit - DX10.1 mode
-        MSAA_ATEST_DX10_0_ATOC = 0x1, //	Lo bit - ATOC mode
+        MSAA_ATEST_NONE = 0x0,
         MSAA_ATEST_DX10_1_NATIVE = 0x2,
         MSAA_ATEST_DX10_1_ATOC = 0x3,
     };
@@ -279,11 +278,10 @@ public:
         u32 advancedpp : 1; //	advanced post process (DOF, SSAO, volumetrics, etc.)
         u32 volumetricfog : 1;
 
-        u32 msaa : 1; // DX10.0 path
-        u32 msaa_hybrid : 1; // DX10.0 main path with DX10.1 A-test msaa allowed
-        u32 msaa_opt : 1; // DX10.1 path
+        u32 msaa : 1;
+        u32 msaa_opt : 1; // equal to msaa: every sample in one pass
         u32 gbuffer_opt : 1;
-        u32 dx11_sm4_1 : 1; // DX10.1 path
+        u32 dx11_sm4_1 : 1; // the SM_4_1 shader option
         u32 msaa_alphatest : 2; //	A-test mode
         u32 msaa_samples : 4;
 
@@ -345,7 +343,7 @@ public:
     // together with loading the texture itself, and the first press paid for exactly
     // that. The reference is held for the whole level so the refcount cannot drop and
     // undo the warmup. No light parameters are touched - only the resource exists. The light volumes
-    // (DirectX 11, 12, Vulkan) take the texture alone; the volumetric shaders name it too.
+    // take the texture alone; the volumetric shaders name it too.
     ref_shader m_torch_spot_warm;
     ref_texture m_torch_projector_warm;
     ref_shader m_torch_volume_warm;
@@ -523,12 +521,8 @@ public:
     }
 
 public:
-    // feature level
-    GenerationLevel GetGeneration() const override { return IRender::GENERATION_R2; }
     bool is_sun_static() override { return o.sunstatic; }
 
-    BackendAPI GetBackendAPI() const override { return IRender::BackendAPI::Vulkan; }
-    u32 get_dx_level() override { return HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_1 ? 0x000A0001 : 0x000A0000; }
     pcstr getShaderPath() override { return "r3\\"; }
 
     [[nodiscard]]

@@ -18,10 +18,8 @@
 #endif
 
 #include "shadow.h"
-#include "da_rt_consumer.h"	// ray traced sun shadow (DirectX 12, RTX)
-#ifdef GRIZZLY_VULKAN
+#include "da_rt_consumer.h"	// ray traced sun shadow (RTX)
 #include "da_sun_seam.h"
-#endif
 
 uniform float3	view_shadow_proj;	// kept for the constant table; superseded by the distance fade
 // x = unused (historical), y = full-light distance in metres from the camera (r__sun_shadow_fade).
@@ -92,7 +90,6 @@ float4 main ( v2p_volume I ) : SV_Target
 	float4 	P4 	= float4( _P.x, _P.y, _P.z, 1.f);
 	float4 	PS	= mul( m_shadow, P4 );
 	float 	s 	= sunmask( P4 );
-#ifdef GRIZZLY_VULKAN
 	// What leaves the light at zero is asked before the shadow filter: the traced shadow (the darker of the two wins
 	// below), the seam's share, a surface turned from the sun (the material table and the GGX lobe are zero there;
 	// foliage and snow light their backs). Each is read once.
@@ -109,7 +106,6 @@ float4 main ( v2p_volume I ) : SV_Target
 	[branch] if ( rt_sun <= 0.0f || share <= 0.0f
 		|| ( !da_is_foliage( DA_SUN_LM_MTL ) && !da_is_snowy( DA_SUN_LM_MTL ) && dot( _N.xyz, -Ldynamic_dir.xyz ) <= 0.0f ) )
 		return 0.0f;
-#endif
 	#if defined	(USE_SJITTER) || SUN_QUALITY==2 // Hight quality
 			s 	*= shadow_pcf5(PS); // the 9-tap tent: as soft as the jittered 8 taps, without their noise
 	#else
@@ -155,17 +151,12 @@ float4 main ( v2p_volume I ) : SV_Target
 	}
 	//\ Far edge fading code
 
-	// Ray traced sun shadow (dxr.md 3.5): the far map keeps every static caster, so the darker of
+	// Ray traced sun shadow (raytracing.md 3.5): the far map keeps every static caster, so the darker of
 	// the two wins (no double penumbra), and past the fade the rays alone keep static shadows.
-#ifdef GRIZZLY_VULKAN
 	[branch] if ( da_rt.y > 0.5f )
 		s = min( s, rt_sun );
 
 	s *= share;
-#else
-	[branch] if ( da_rt.y > 0.5f )
-		s = min( s, s_rt_sun.Load( int3( I.hpos.xy, 0 ) ) );
-#endif
 
 	// Fully shadowed and not faded back in - the light model below is never paid for.
 	[branch] if (s <= 0.0f)

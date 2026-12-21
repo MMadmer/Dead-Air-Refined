@@ -93,7 +93,6 @@ void CBlender_Compile::_cpp_Compile(ShaderElement* _SH)
         bDetail = false;
     }
 
-    // Validate for R1 or R2
     bDetail_Diffuse = false;
     bDetail_Bump = false;
 
@@ -198,16 +197,11 @@ void CBlender_Compile::PassSET_Shaders(pcstr _vs, pcstr _ps, pcstr _gs /*= nullp
 {
     {
         dest.ps = RImplementation.Resources->_CreatePS(_ps);
-        u32 flags = 0;
-        if (dest.ps->constants.dx9compatibility)
-            flags |= gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
-        dest.vs = RImplementation.Resources->_CreateVS(_vs, flags);
+        dest.vs = RImplementation.Resources->_CreateVS(_vs);
         dest.gs = RImplementation.Resources->_CreateGS(_gs);
         dest.hs = RImplementation.Resources->_CreateHS(_hs);
         dest.ds = RImplementation.Resources->_CreateDS(_ds);
         dest.cs = RImplementation.Resources->_CreateCS("null");
-        // Every stage exists before the table is merged: a twin may still replace one.
-        UnifyShaderFormats();
         ctable.merge(&dest.ps->constants);
         ctable.merge(&dest.vs->constants);
         ctable.merge(&dest.gs->constants);
@@ -237,9 +231,8 @@ void CBlender_Compile::PassSET_ablend_mode(BOOL bABlend, u32 abSRC, u32 abDST)
     RS.SetRS(gvk::RS_DESTBLEND, bABlend ? abDST : gvk::LEGACY_BLEND_ZERO);
 
     //	Since in our engine gvk::RS_SEPARATEALPHABLENDENABLE state is
-    //	always set to false and in DirectX 10 blend functions for
-    //	color and alpha are always independent, assign blend options for
-    //	alpha in DX11 identical to color.
+    //	always set to false and blend functions for color and alpha are
+    //	always independent, assign blend options for alpha identical to color.
     // XXX: do we want to change this behaviour?
     RS.SetRS(gvk::RS_SRCBLENDALPHA, bABlend ? abSRC : gvk::LEGACY_BLEND_ONE);
     RS.SetRS(gvk::RS_DESTBLENDALPHA, bABlend ? abDST : gvk::LEGACY_BLEND_ZERO);

@@ -12,7 +12,7 @@
 --   qa_motion_hour = 13
 --   qa_motion_eye = "x,y,z", qa_motion_aim = "heading,pitch"   instead of the save's
 --
---   tools\qa\Run-WaterQa.ps1 -Name motion -Scenario shadow_motion -Save trees -KeepShaderCache -ExtraArgs "-r6 -always_active"
+--   tools\qa\Run-WaterQa.ps1 -Name motion -Scenario shadow_motion -Save trees -KeepShaderCache -ExtraArgs "-always_active"
 local stage, t0, f0, frames, moved = "start", 0, 0, 0, 0
 local eye, dir0, pitch = nil, nil, -0.2
 local plan, step = {}, 0

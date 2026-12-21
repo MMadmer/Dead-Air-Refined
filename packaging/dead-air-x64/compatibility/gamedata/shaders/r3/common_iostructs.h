@@ -332,10 +332,8 @@ struct					gbuffer_data
 	float3  C;
 	float   gloss;
 	float   ground; // 1 on static ground under the puddle mask (deffer_impl_flat), else 0
-#ifdef GRIZZLY_VULKAN
 	float   set;   // 1 on a pixel of a material set (da_pbr.h), else 0
 	float   metal; // 1 on a metal pixel of a material set, else 0
-#endif
 };
 
 ////////////////////////////////////////////////////////////////

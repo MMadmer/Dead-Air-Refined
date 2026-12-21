@@ -3,7 +3,7 @@
 -- ways with the traced effects, without them (the screen-space reflections), without the screen-space reflections and
 -- without the stock metals' hue (00..08, with -Tga).
 --
---   tools\qa\dx12\Invoke-Dx12Stand.ps1 -Name vram -Scenario vram_census -ExtraArgs '-r6 -prefetch -always_active' -Tga
+--   tools\qa\stand\Invoke-Stand.ps1 -Name vram -Scenario vram_census -ExtraArgs '-prefetch -always_active' -Tga
 local stage, t0, frames, shot = 0, 0, 0, 0
 local CONFIGS = {
 	{},

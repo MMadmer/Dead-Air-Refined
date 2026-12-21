@@ -1,55 +1,56 @@
 # Vulkan-native renderer: architecture
 
-The target state of the Vulkan renderer of Dead Air Refined and the rules every task of
-`PLAN.md` works under. The present state is described by `docs/dead-air/VULKAN_RENDERER.md`
-(the layer) and `INVENTORY.md` (its DirectX surface, counted).
+The architecture of the Vulkan renderer of Dead Air Refined, the game's one renderer: the goals it
+was given a source tree of its own for in 1.7.0, the tree, its core, its shaders, images and math,
+and the gates that hold it. The renderer itself is described by `docs/dead-air/VULKAN_RENDERER.md`;
+the closed work plan is `PLAN.md`, and `INVENTORY.md` is the DirectX surface it started from.
 
 ## 1. Goals
 
 | Id | Goal | Proof |
 |---|---|---|
 | G1 | The Vulkan renderer is built from a source tree of its own that names no DirectX type, includes no DirectX header, links no DirectX library and loads no DirectX module | Gates 1-4 of section 10 |
-| G2 | On the reference scene Vulkan is at least 20 % ahead of DirectX 11 with no upscaler and no frame generation | Gate 6 |
+| G2 | On the reference scene, with no upscaler and no frame generation, Vulkan runs at least 20 % faster than DirectX 11 did (43.3 FPS or more) | Gate 6 |
 | G3 | Ray tracing, DLSS, FSR, XeSS and frame generation work on Vulkan | Gate 7 |
-| G4 | DirectX 11 (`xrRender_R4`) and DirectX 12 (`xrRender_R5`) stay buildable and loadable, frozen: they receive fixes of defects only | Gate 5 |
+| G4 | Withdrawn: DirectX 11 (`xrRender_R4`) and DirectX 12 (`xrRender_R5`) stayed buildable and frozen until 1.7.0 removed them | - |
 | G5 | The picture of the Vulkan renderer does not change except where a task says so | Gate 5 |
 
 Not goals: another operating system (nothing may make one harder: Win32 is named in the
 swap chain, the loader and the window code only), a change of the shading language, a change of
 what the renderer draws.
 
-The reference scene: the save `qa_qs4` on the stand (`tools/qa/dx12/Invoke-Dx12Stand.ps1`,
+The reference scene: the save `qa_qs4` on the stand (`tools/qa/stand/Invoke-Stand.ps1`,
 scenario `user_view`), the player's own `user.ltx`, 2560x1440, FXAA, no upscaler, no frame
-generation, ray tracing off on both renderers (`r__rtao 0`, `r__rt_gi 0`, `r__rt_shadows 0`, `r__rt_reflections 0`). Reference hardware: GeForce RTX 3070 Laptop
-(8 GB, 100 W limit). Measured on 2026-12-08: DirectX 11 36.1 FPS, Vulkan 33.4-34.4 FPS, both
-bound by the graphics card (95-100 % busy). G2 is Vulkan at 43.3 FPS or more.
+generation, ray tracing off (`r__rtao 0`, `r__rt_gi 0`, `r__rt_shadows 0`, `r__rt_reflections 0`). Reference hardware:
+GeForce RTX 3070 Laptop (8 GB, 100 W limit). Measured on 2026-12-08, before the work: DirectX 11 36.1 FPS, Vulkan
+33.4-34.4 FPS, both bound by the graphics card (95-100 % busy); hence G2's 43.3 FPS. Reached on 2026-12-10:
+43.1-43.5 FPS (`PLAN.md`, ledger).
 
-## 2. The present state in one paragraph
+## 2. Where it came from
 
-`xrRender_R6.dll` is the DirectX 11 renderer's sources (`xrRender`, `xrRender_R2`,
-`xrRenderPC_R4`, `xrRenderDX11`: 301 listed files, 126,351 lines, 196 more headers) compiled
-with `USE_DX11`, `XR_VULKAN`, `XR_NATIVE` against `xrVulkan` (`src/Layers/xrRenderVK`,
-21 thousand lines), a static library that implements the Direct3D 11 and DXGI COM interfaces
-on a Vulkan 1.3 device. The render code speaks Direct3D 11 at 837 call sites over 121 methods,
-44 interface types, 304 structure and enumeration names and 55 formats; it compiles its
-shaders through the DXC service of `xrD3D12`, reflects their DXIL twins through the Direct3D 12
-reflection interfaces, loads textures through DirectXTex and computes with DirectXMath. The
-engine's splash and its loading presenter create Direct3D 11 devices of their own.
+Until the fork of 1.7.0 `xrRender_R6.dll` was the DirectX 11 renderer's sources (`xrRender`, `xrRender_R2`,
+`xrRenderPC_R4`, `xrRenderDX11`: 301 listed files, 126,351 lines, 196 more headers) compiled with `USE_DX11`,
+`XR_VULKAN`, `XR_NATIVE` against `xrVulkan` (`src/Layers/xrRenderVK`, 21 thousand lines), a static library that
+implemented the Direct3D 11 and DXGI COM interfaces on a Vulkan 1.3 device (`INVENTORY.md` counts that surface). It
+compiled its shaders through the DXC service of `xrD3D12`, reflected their DXIL twins through the Direct3D 12
+reflection interfaces, loaded textures through DirectXTex and computed with DirectXMath; the engine's splash and its
+loading presenter created Direct3D 11 devices of their own. The fork gave it the tree of section 4; the shared tree
+and the DirectX renderers built from it were removed later in 1.7.0.
 
 ## 3. The decision
 
-1. **A tree of its own.** The Vulkan renderer's sources are forked from the shared render
+1. **A tree of its own.** The Vulkan renderer's sources were forked from the shared render
    sources into `src/Layers/Vulkan` by a script, with every preprocessor branch of another
-   interface resolved. The shared tree stays for the two frozen renderers and loses its Vulkan
-   branches. From the fork on, a change of the renderer is a change of the Vulkan tree.
-2. **An interface of its own.** The layer becomes the renderer's core: its public interface
+   interface resolved. A change of the renderer is a change of this tree; the shared tree and
+   the fork's tools are gone.
+2. **An interface of its own.** The layer is the renderer's core: its public interface
    (`gvk`) is declared in headers of the project that include no Windows SDK graphics header.
-   The first step renames and narrows (section 5.2), the second reshapes the parts whose
-   Direct3D 11 form costs something (section 5.3).
+   The first step renamed and narrowed (section 5.2), the second reshaped the parts whose
+   Direct3D 11 form cost something (section 5.3).
 3. **SPIR-V only.** A shader is HLSL compiled straight to SPIR-V; what the renderer needs to
    know of it is read from the SPIR-V. No DXIL, no DXBC, no Direct3D reflection.
 4. **Libraries of its own for images and math**, or libraries that carry no DirectX name.
-5. **The engine starts no Direct3D device on the Vulkan path.**
+5. **The engine starts no Direct3D device.**
 6. **Speed is bought on the graphics card**: the scene is bound by it, so the work is fewer
    and cheaper passes, measured pass by pass, never a guess.
 
@@ -70,15 +71,16 @@ src/Layers/Vulkan/
               (was xrRenderDX11)
   Module/     precompiled header, entry point (was xrRenderPC_R6)
   CMakeLists.txt
-tools/vulkan_native/   the fork script, the rename table and script, the pack converter, the gates
+tools/vulkan_native/   the rename table and the header writer (names.json, gen_gvk.py), the gates
 ```
 
 Targets: `xrVulkanCore` (static, was `xrVulkan`), `xrVulkanShader`, `xrVulkanImage` (static),
-`xrRenderPC_R6` (the module; its output keeps the name `xrRender_R6.dll`, which `user.ltx`
-(`renderer renderer_r6`), the engine's loader, the installer and the update manifests name).
+`xrRenderPC_R6` (the module; its output keeps the name `xrRender_R6.dll`, which the engine's loader, the installer
+and the update manifests name). The engine selects `renderer_r6` itself at the start; the `renderer` command is not
+saved, and a `renderer` line of an older `user.ltx` changes nothing).
 
-The shared tree (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`) is compiled by
-`xrRender_R4` and `xrRender_R5` only. `xrRenderPC_R6` and `xrRenderVK` are gone from it.
+The shared tree (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`), `xrRenderVK`, `xrRenderPC_R6` and
+the DirectX renderers built from the shared tree are removed (1.7.0).
 
 The classes that implement the engine's render interfaces keep the names the engine knows them by
 (`dxRenderFactory`, `dxRainRender`, `dxFontRender`, `dxRender_Visual` and the like, with their files): the
@@ -103,15 +105,15 @@ The parts of the layer that are already native and proven:
   replayed at load on worker threads, fast-linked pipelines replaced by optimised ones.
 - Dynamic and renamed buffers out of per-context heaps, uploads through a staging ring.
 
-### 5.2 Step A: the interface under its own names
+### 5.2 Step A: the interface under its own names (done)
 
-Zero change of behaviour; the proof is frame parity.
+Zero change of behaviour; the proof was frame parity.
 
 - **Headers.** `gvk_types.h`: every enumeration, flag set, structure and constant the renderer
   names, under `gvk` names, with the numeric values the code relies on. `gvk_format.h`:
   `gvk::Format`, an enumeration of the project (typeless and view formats included); the core
   maps it to `VkFormat` by table. `gvk.h`: the object interfaces with exactly the methods the
-  renderer calls (121 today). `gvk_native.h`: what `vk_api.h` offered as escape hatches (ray
+  renderer calls (121 at the fork). `gvk_native.h`: what `vk_api.h` offered as escape hatches (ray
   tracing, shading rate, vendor interop, statistics), as part of the interface.
 - **Objects.** `gvk::Object` is the root: `AddRef` / `Release`, intrusive count. No `IUnknown`,
   no `QueryInterface`, no interface identifiers, no private data by GUID. A cast that
@@ -139,9 +141,10 @@ Zero change of behaviour; the proof is frame parity.
 
 ### 5.3 Step B: the parts that become Vulkan-shaped
 
-Each is a task of its own with a measurement before and after; none is taken on faith.
+Each is a task of its own with a measurement before and after; none is taken on faith. The passes and the
+rate image are done (B1); the pipeline states were not taken, their premise did not hold (B2, `PLAN.md`).
 
-| Part | Direct3D 11 form today | Form after | Why |
+| Part | Direct3D 11 form before | Form after | Why |
 |---|---|---|---|
 | Passes | `OMSetRenderTargets` + `Clear*`, the core guesses load and store operations and queues clears | `Context::BeginPass(desc)` / `EndPass()` with the attachments, load, store and clear values said by the caller | the guess is the source of the pending-clear and hazard code; a pass said outright is a rendering begun once |
 | Pipelines | four state objects, shaders and a layout hashed at every draw | a pipeline state made once per shader pass (`gvk::PipelineState`), the cache keyed by it, the pass's formats and the topology | the per-draw hash and the state diff go |
@@ -198,48 +201,48 @@ measurement of the recording thread asks for it.
   reserved, every other resource that is read takes the lowest free one of its class in
   declaration order - and removes what is not read (`SHADERS.md` section 2). DXC's own
   numbering of resources without a register follows no class order, which is why its automatic
-  shift is not used. The renumbering pass of the layer goes.
+  shift is not used. The layer's renumbering pass is gone.
 - **Reflection from SPIR-V** (`Shader/gvk_spirv_reflect.*`, the project's own reader): resources
   (name, class, register, dimension, array size), constant buffers (members: name, offset,
   size, rows, columns, elements, type), the stage's inputs and outputs by semantic, the compute
   group size, the abilities a module asks for. The constant tables of the render code are built
-  from it; `ID3D12ShaderReflection` and the alias layer over it go.
+  from it; `ID3D12ShaderReflection` and the alias layer over it are gone.
 - **Container v2**: header, stage, entry, reflection block, SPIR-V. Cache directory of its own.
-- **The pack.** The shipped pack of the Vulkan renderer is converted offline from the present
-  one (`tools/vulkan_native/pack_convert`): no shader is compiled again. The converter is the
-  one place that still reads a DXIL twin, and it is a tool, not the renderer.
+- **The pack.** The shipped pack of the Vulkan renderer holds container v2 under the first
+  container's folder name (`r6_spirv`), made by the shader sweep (`tools/package/build_shader_pack.ps1`).
 - **Gate.** For every shader of the pack the project's reflection of the stored SPIR-V equals
   the reflection the present container was built from: names, registers, offsets, sizes.
 
 ## 7. Images
 
-`Image/` replaces DirectXTex and WIC in the Vulkan renderer:
+`Image/` is the Vulkan renderer's image library (it replaced DirectXTex and WIC):
 
 - a DDS reader (legacy and DX10 headers; 2D, cube, volume, arrays; every format the game ships)
   that describes a file in place, so a texture is uploaded from the mapped file;
-- mip chain generation with the filter the present code asks DirectXTex for;
+- mip chain generation with the filter the renderer asked DirectXTex for;
 - block compression where the renderer bakes (the vegetation bakes, the cloud map, the built
   textures), by a permissively licensed encoder vendored under `Externals/`;
 - writers for the screenshot formats (JPG, PNG, TGA, DDS).
 
-Proof: every DDS of the game parses to the description DirectXTex gives (a tool compares them
-over the whole texture tree); a baked or captured picture matches the present one within the
-encoder's error.
+Proof (2026-12-09, `IMAGES.md` section 5): every DDS of the game parsed to the description DirectXTex gave, compared
+over the whole texture tree; a baked or captured picture matched the former one within the encoder's error. The
+check tool went with DirectXTex in 1.7.0.
 
 ## 8. Math and small dependencies
 
-DirectXMath (287 sites in 11 files) becomes the engine's own vectors and matrices plus
-`Core/gvk_simd.h` where the code needs four-wide arithmetic. NVAPI (12 sites) becomes Vulkan
-device and driver properties. AGS, DirectStorage headers, `d3dcompiler`, `dxguid`, `dxgi`,
-`xrD3D12`, DirectXTex and DirectXMath leave the link line of the module. Streamline, FidelityFX
-and XeSS stay: each is used through its Vulkan interface.
+DirectXMath (287 sites in 11 files) became the engine's own vectors and matrices plus
+`Core/gvk_simd.h` where the code needs four-wide arithmetic (`MATH.md`). NVAPI's 12 sites became Vulkan
+device and driver properties; one use came back with DLSS frame generation, which loads `nvapi64.dll` at
+run time to tell the GeForce RTX 20 and 30 it unlocks and to read the driver's version (`da_streamline.cpp`,
+the one unit the gates let name NvAPI). AGS, DirectStorage, `d3dcompiler`, `dxguid`, `dxgi`, `xrD3D12`,
+DirectXTex and DirectXMath left the link line of the module, and in 1.7.0 the repository. Streamline,
+FidelityFX and XeSS stay: each is used through its Vulkan interface.
 
 ## 9. The engine
 
 - **Splash** (`xrEngine/grizzly_splash.cpp`): drawn without a graphics device.
 - **Loading presenter** (`xrEngine/da_loading_presenter.cpp`): the engine keeps its interface;
-  the picture is made by a backend the active renderer provides. The Direct3D 11 backend is
-  the present code, used by the frozen renderers. The Vulkan backend lives in the core: its
+  the picture is made by a backend the renderer provides, in the core: its
   own thread composes the layers (picture, animated picture, video frames decoded to system
   memory, shader, HTML drawn once) on the renderer's device, reads the frame back and gives it
   to a window of its own through GDI, 60 times a second (2560x1440: 7 ms a frame, most of it
@@ -266,18 +269,15 @@ and XeSS stay: each is used through its Vulkan interface.
   with no lock held, and nothing on its queue waits for a window: a queue that stops stops every
   wait for the device with it. A presenter that has not gone round its loop for 2 s counts as not shown:
   the game draws its loading screen itself. The hang watchdog logs the presenter's stack beside
-  the main thread's. A module's screens look on Vulkan as they do on DirectX 11.
-- **Renderer modules are loaded on demand.** Today the process holds all three renderer modules
-  whatever the choice (measured 2026-12-08: on Vulkan `xrRender_R4.dll` and `xrRender_R5.dll`
-  are loaded and bring `d3dcompiler_47.dll` with them). The module of the mode that was asked
-  for is loaded and tested first; another one is loaded only when that test fails and the
-  fallback looks for a suitable mode. The options offer the modes of a module that was not
-  loaded by name; its hardware test runs in the start that chooses it.
+  the main thread's.
+- **One renderer module.** The engine loads `xrRender_R6.dll` by name and runs its hardware
+  test; without an adapter it can run, the game says so in a window and ends
+  (`../VULKAN_RENDERER.md`, section 1). Before the fork the process held all three renderer
+  modules whatever the choice, and `d3dcompiler_47.dll` with them.
 - **The crash report's memory figures** (`xrCore/Debug/CrashReport.cpp`) come from the active
   renderer through a provider it registers (Vulkan: the memory budget extension's figures, kept
-  current by the core); without a provider the present DXGI query runs, which is what the
-  frozen renderers use.
-- With the renderer set to Vulkan the process creates no Direct3D device and loads neither
+  current by the core); without a provider the report has none.
+- The process creates no Direct3D device and loads neither
   `d3d11.dll` nor `dxgi.dll` on its own account (a vendor library, the graphics driver and
   Windows load what they like; `tools/vulkan_native/modules_gate.py` tells them apart).
 
@@ -288,24 +288,29 @@ Run by `tools/vulkan_native/gates.py`; a wave is done when its gates pass.
 1. **Names.** No DirectX identifier in `src/Layers/Vulkan`: `ID3D*`, `IDXGI*`, `D3D11_*`,
    `D3D10_*`, `D3D12_*`, `D3D_*`, `DXGI_*`, `D3DX*`, `D3DFMT_*`, `D3DDECL*`, `DirectX::`, `XM*`
    functions and types, `NvAPI_*`, `IWIC*`, `ComPtr`, `__uuidof`, `IID_*`, `USE_DX11`,
-   `XR_VULKAN`, `XR_NATIVE`. The allow-list of a wave names what a later wave removes; it is
-   empty at the end, but for the one translation unit that names `dxcapi.h`.
+   `XR_VULKAN`, `XR_NATIVE`. The allow-list (`tools/vulkan_native/gate_allow.txt`) holds only
+   what stays for good: the translation unit that names `dxcapi.h` (the shader compiler's COM
+   interface), the file formats' numbers named by the SDK that defined them (in comments), and
+   `da_streamline.cpp`, which names NvAPI for DLSS frame generation's GPU check.
 2. **Headers.** No translation unit of `xrVulkanCore`, `xrVulkanShader`, `xrVulkanImage` or
    `xrRenderPC_R6` depends on a DirectX header (the dependency list ninja keeps): `d3d*.h`,
-   `dxgi*.h`, `D3DX*`, `DirectX*`, `wincodec.h`, `nvapi*.h`, `amd_ags.h`, `dstorage*.h`.
+   `dxgi*.h`, `D3DX*`, `DirectX*`, `wincodec.h`, `nvapi*.h` (but in `da_streamline.cpp`),
+   `amd_ags.h`, `dstorage*.h`.
 3. **Imports.** `xrRender_R6.dll` imports none of `d3d11.dll`, `dxgi.dll`, `d3d12.dll`,
-   `d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`, `nvapi64.dll`, `amd_ags_x64.dll`.
+   `d3dcompiler_47.dll`, `dxcompiler.dll`, `dxil.dll`, `nvapi64.dll`, `amd_ags_x64.dll`
+   (`dxcompiler.dll` and `nvapi64.dll` are loaded at run time, where they are needed); the
+   program imports no renderer module.
 4. **Modules at run time** (`tools/qa/vulkan/Check-Modules.ps1`, which runs
    `tools/vulkan_native/modules_gate.py` on the stand's process once the reference save draws).
    For every DirectX module the process holds it names the loaded modules that import it and
    the engine's own modules whose bytes hold its file name; the gate fails when a module of the
-   engine does either. The frozen renderers' modules are not in the process.
+   engine does either. NVIDIA's `nvapi64.dll` is no DirectX module and may be in the process.
 5. **Parity.** `tools/qa/Compare-Frames.py` over lossless frames of the pinned scene: the new
    build against the references of the build before the wave, inside the spread the references
-   have among themselves. `xrRender_R4` and `xrRender_R5` load the reference save.
+   have among themselves.
 6. **Speed.** The reference scene in the player's mode (`tools/qa/vulkan/Measure-PlayerView.ps1`, ray tracing and the
-   GPU log off): one Vulkan run against the DirectX 11 figure fixed on 10.12.2026 (35.9 FPS). DirectX is frozen and
-   is not measured again.
+   GPU log off): one Vulkan run against the DirectX 11 figure fixed on 10.12.2026 (35.9 FPS), the last one taken
+   before the DirectX renderers were removed.
 7. **Features.** One run each on Vulkan: ray tracing at the highest quality, DLSS, FSR, XeSS,
    frame generation; each prints its state line and draws a frame.
 8. **Validation.** One run of the reference scene with `-vkdebug`: no error but the accepted
@@ -313,37 +318,37 @@ Run by `tools/vulkan_native/gates.py`; a wave is done when its gates pass.
 
 ## 11. Speed
 
-The frame of the reference scene on 2026-12-08, milliseconds on the graphics card, the engine's own timers
-(`r__gpu_log`; 99.8 % of the frame is named since task P0). Vulkan ran its ray traced ambient occlusion in
-this sample (`r__rtao 1`), DirectX 11 has none: the fair pair switches it off, which takes about 1.5 ms off
-the Vulkan column (occlusion and the acceleration structure).
+The frame of the reference scene on 2026-12-08, before the speed work, milliseconds on the graphics card, the
+engine's own timers (`r__gpu_log`; 99.8 % of the frame is named since task P0). The ray traced ambient occlusion ran
+in this sample (`r__rtao 1`); switched off, as the reference scene has it, it takes about 1.5 ms off the frame
+(occlusion and the acceleration structure).
 
-| Part | Vulkan | DirectX 11 |
-|---|---|---|
-| frame | 28.9 | 26.3 |
-| vegetation: trees | 4.95 | 4.40 |
-| vegetation: shrubs, grass, grass generation, bending | 4.45 | 3.60 |
-| sun: shadow maps of the three cascades | 3.13 | 3.51 |
-| sun: accumulation of the three cascades | 2.71 | 3.02 |
-| geometry buffer (static 1.39 / 0.94, dynamic 0.27 / 0.21) | 1.72 | 1.19 |
-| lights (shadow maps 0.43, volumes 0.87) | 1.47 | 1.46 |
-| volumetric cloud march | 1.59 | 2.09 |
-| ambient occlusion (ray traced on Vulkan, screen space on DirectX 11) | 2.48 | 1.37 |
-| acceleration structure | 0.35 | 0 |
-| forward (the barrel fire: simulation 1.56 / 1.26, drawing 0.92 / 0.89) | 2.59 | 2.25 |
-| first combine pass | 0.69 | 0.66 |
-| post (sun shafts 0.52 / 0.96), bloom, anti-aliasing, reflections | 1.94 | 2.16 |
-| the rest (ripples, rate image, cloud map, after the frame) | 0.9 | 0.6 |
+| Part | ms |
+|---|---|
+| frame | 28.9 |
+| vegetation: trees | 4.95 |
+| vegetation: shrubs, grass, grass generation, bending | 4.45 |
+| sun: shadow maps of the three cascades | 3.13 |
+| sun: accumulation of the three cascades | 2.71 |
+| geometry buffer (static 1.39, dynamic 0.27) | 1.72 |
+| lights (shadow maps 0.43, volumes 0.87) | 1.47 |
+| volumetric cloud march | 1.59 |
+| ambient occlusion (ray traced) | 2.48 |
+| acceleration structure | 0.35 |
+| forward (the barrel fire: simulation 1.56, drawing 0.92) | 2.59 |
+| first combine pass | 0.69 |
+| post (sun shafts 0.52), bloom, anti-aliasing, reflections | 1.94 |
+| the rest (ripples, rate image, cloud map, after the frame) | 0.9 |
 
-The scene is vegetation: a third of the frame. The target is a frame 20 % shorter than DirectX 11's in the
-same pair of runs: about 21.9 ms against 27.4 ms today with the ray traced occlusion off. The order of work:
+The scene is vegetation: a third of the frame. The target was a frame of about 21.9 ms with the ray traced
+occlusion off, 20 % shorter than DirectX 11's 27.4 ms in the same pair of runs. The order of work:
 
 1. **Vegetation** (9.4 ms): what the trees' 5 ms are made of (geometry buffer, shadow passes, overdraw of
    alpha-tested leaves), then the cheapest way to draw the same leaves: a depth pass that settles alpha
    once, occlusion against the depth pyramid, generation of grass only when its input changed.
 2. **Sun** (5.8 ms): the far cascades refreshed in turn with the swaying vegetation still moving in them;
    the three accumulation passes as one.
-3. **What Vulkan loses to DirectX 11 for no reason of the picture**: the static geometry buffer (+0.45 ms),
+3. **What Vulkan lost to DirectX 11 for no reason of the picture**: the static geometry buffer (+0.45 ms),
    trees (+0.55 ms), shrubs and grass (+0.85 ms), the fire's simulation (+0.3 ms): shader code compared
    instruction for instruction, sampler state, the SPIR-V optimiser's performance passes.
 4. **The fire's simulation** (1.6 ms for one barrel): the pressure solve at the rate its picture needs.
@@ -351,8 +356,8 @@ same pair of runs: about 21.9 ms against 27.4 ms today with the ray traced occlu
    shadow maps are rasterised, where the measurement shows a gain on the reference card.
 
 Rules: a change keeps the picture or is offered as a preset choice; nothing is hidden or thinned for a
-fraction of a millisecond; a number is taken in a pair of runs of the two renderers in turn, the card at its
-limit, and compared with the same pair of the build before.
+fraction of a millisecond; a number is taken in runs of the build before and the build after in turn, the card
+at its limit.
 
 ## 12. Vendor features on Vulkan
 
@@ -365,9 +370,8 @@ limit, and compared with the same pair of the build before.
 | DLSS frame generation | Streamline (`da_framegen_dlss_vk.cpp`); on the GeForce RTX 20 and 30 with `Externals/mfg-unlocker` | present, `VULKAN_RENDERER.md` section 7.1 |
 | Variable rate shading | `VK_KHR_fragment_shading_rate`, the rate image an attachment of the pass | present; step B makes it a pass attachment |
 
-## 13. What the frozen renderers keep
+## 13. The DirectX renderers
 
-`xrRender_R4` and `xrRender_R5` build from the shared tree with their present libraries. A
-defect that stops the game is fixed there; a feature is not added. The engine's Direct3D 11
-splash and presenter code stays only as their backend. Removing the two renderers is a
-separate decision of the author.
+`xrRender_R4` (DirectX 11) and `xrRender_R5` (DirectX 12) were frozen while this work ran and removed in 1.7.0 with
+the shared tree they were built from, the engine's Direct3D 11 splash and presenter code, and the libraries only they
+used. The Vulkan renderer is the game's one renderer (`../VULKAN_RENDERER.md`, section 1).

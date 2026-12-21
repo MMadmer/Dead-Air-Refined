@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Ray tracing passes (docs/dead-air/dx12-features/dxr.md 3.5-3.7): sun shadows (trace, temporal,
+// Ray tracing passes (docs/dead-air/render-features/raytracing.md 3.5-3.7): sun shadows (trace, temporal,
 // two a-trous passes), ambient occlusion (trace, temporal, depth-aware upsample into the GTAO target,
 // the GTAO guided filter), reflections (requests, trace with on-screen reuse), the reflections of glossy surfaces
 // (half-resolution trace, temporal upscale; before combine_1, which reads them), the pre-skinning of
 // characters and the r__rt_debug views. Every pass is a compute dispatch in a section on the
-// immediate context (da_rt_device.h, DirectX 12 and Vulkan); the per-frame latch (da_rt.cpp) decides
+// immediate context (da_rt_device.h); the per-frame latch (da_rt.cpp) decides
 // which run.
 
 #include "stdafx.h"
@@ -16,21 +16,17 @@
 #include "da_dxc.h"
 
 #include "Layers/Vulkan/Render/light.h"
-#if defined(DA_RT_LANE)
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "Layers/Vulkan/Backend/TextureUtils.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
-#if defined(DA_RT_LANE)
 // The combine's haze bounds and an overcast's share off the sky (Blender_Recorder_StandartBinding.cpp).
 void da_rt_fog_bounds(float& near_m, float& far_m);
 float da_sky_overcast();
 void da_rt_cloud_constants(Fvector4& params, Fvector4& params2, Fvector4& map);
-#endif
 
 namespace
 {
@@ -38,7 +34,6 @@ namespace
 struct DaRtPasses
 {
     bool ready[u32(RtEffect::Count)]{};
-#if defined(DA_RT_LANE)
     bool made{};
     DaRtPipeline sun{};
     DaRtPipeline sun_direct{};
@@ -61,11 +56,9 @@ struct DaRtPasses
     DaRtPipeline gi_cache{};
     DaRtPipeline skin{};
     DaRtPipeline debug{};
-#endif
 };
 DaRtPasses g_rt_passes;
 
-#if defined(DA_RT_LANE)
 // ---- constants shared with rt/rt_common.hlsli and rt/rt_material.hlsli ---------------------------
 
 constexpr u32 kViewGbufferPacked = 0x1, kViewHistoryValid = 0x2, kViewVelocity = 0x4;
@@ -217,24 +210,24 @@ struct DaRtHitLights
     const light* who[kRtHitLights]{};
     float weight[kRtHitLights]{};
 } g_rt_hit_lights;
-// The world cache of the traced light (dxr.md 3.15): a written cell's new share, the frames an unwritten one lives.
+// The world cache of the traced light (raytracing.md 3.15): a written cell's new share, the frames an unwritten one lives.
 constexpr float kCacheBlend = 0.15f, kCacheLife = 300.f;
 
-// The global illumination (dxr.md 3.11): the glow of an emissive hit, the history clip in sigmas, the least alpha, the least share of a pixel's own fresh sample,
+// The global illumination (raytracing.md 3.11): the glow of an emissive hit, the history clip in sigmas, the least alpha, the least share of a pixel's own fresh sample,
 // the filter's plane tolerance per metre, normal power and luminance sigma.
 constexpr float kGiGlow = 1.f, kGiClip = 2.5f, kGiAlpha = 0.02f, kGiOwn = 0.35f;
 // The light a crown lets through to what lies under it, and the reach of the crowns' test.
 constexpr float kGiCanopy = 0.3f, kGiCanopyReach = 40.f;
 constexpr float kGiPlane = 0.02f, kGiNormal = 32.f, kGiLuma = 4.f;
 
-// The glossy reflections (dxr.md 3.9): the lowest gloss traced, the gloss of the full weight, the spread of a
+// The glossy reflections (raytracing.md 3.9): the lowest gloss traced, the gloss of the full weight, the spread of a
 // rough surface's rays (tangent per roughness squared), the history clip in sigmas, the least fresh share.
 constexpr float kGlossMin = 0.03f, kGlossFull = 0.12f, kGlossSpread = 0.35f, kGlossClip = 1.5f, kGlossFresh = 0.1f;
 // The glossy rays' reach in metres and their screen-space steps at most.
 constexpr float kGlossReach = 250.f;
 constexpr u32 kGlossSteps = 16u;
 
-// The tiers of r__rt_quality (dxr.md 10): Low, Medium, High, Ultra. The sun disc is the real one; a bulb's radius.
+// The tiers of r__rt_quality (raytracing.md 10): Low, Medium, High, Ultra. The sun disc is the real one; a bulb's radius.
 constexpr float kSunDisc = kSunDiscTan;
 constexpr float kLampBulb = 0.05f;
 constexpr DaRtTier kTiers[4] = {
@@ -348,7 +341,7 @@ void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
 {
     if (!ps_r__rt_debug || !g_rt_passes.debug || !da_rt_scene_ready())
         return;
-    // A view whose target this renderer lacks shows nothing (a null input is no descriptor at all on DirectX 12).
+    // A view whose target this renderer lacks shows nothing.
     const ref_rt* source = nullptr;
     switch (ps_r__rt_debug)
     {
@@ -399,10 +392,8 @@ void da_rt_debug_pass(CBackend& cmd_list, CRenderTarget& t, DaRtTargets& rt)
     if (done)
         da_rt_debug_blit(cmd_list, t, rt);
 }
-#endif
 } // namespace
 
-#if defined(DA_RT_LANE)
 const DaRtTier& da_rt_tier_of(u32 quality) { return kTiers[std::min(quality, 3u)]; }
 
 DaRtPipeline da_rt_skin_pipeline() { return g_rt_passes.skin; }
@@ -418,9 +409,7 @@ bool da_rt_gi_ran()
     const DaRtTargets* rt = da_rt_targets();
     return rt && rt->gi_ran == Device.dwFrame;
 }
-#endif
 
-#if defined(DA_RT_LANE)
 namespace
 {
 struct DaRtGuideConstants
@@ -460,11 +449,9 @@ gvk::ShaderResourceView* da_rt_guide(DaRtSection& section, DaRtTargets& rt)
     return da_rt_srv(rt.guide);
 }
 } // namespace
-#endif
 
 void da_rt_passes_create()
 {
-#if defined(DA_RT_LANE)
     DaRtPasses& p = g_rt_passes;
     if (p.made)
         return;
@@ -503,7 +490,6 @@ void da_rt_passes_create()
         p.ready[u32(RtEffect::Reflections)] ? "ok" : "failed", p.gloss && p.gloss_temporal ? "ok" : "failed",
         p.ready[u32(RtEffect::Shadows)] ? "ok" : "failed", p.ready[u32(RtEffect::AO)] ? "ok" : "failed",
         p.ready[u32(RtEffect::GI)] ? "ok" : "failed", p.skin ? "ok" : "failed");
-#endif
 }
 
 void da_rt_passes_destroy()
@@ -516,7 +502,6 @@ bool da_rt_pass_ready(RtEffect effect) { return effect < RtEffect::Count && g_rt
 void da_rt_sun_pass(CBackend& cmd_list)
 {
     UNUSED(cmd_list);
-#if defined(DA_RT_LANE)
     if (!da_rt_live(RtEffect::Shadows))
         return;
     // No sun pass this frame (render_sun's own test): nothing reads the traced shadow.
@@ -604,13 +589,11 @@ void da_rt_sun_pass(CBackend& cmd_list)
         return;
     rt->sun_frame = frame;
     rt->sun_current = prev;
-#endif
 }
 
 bool da_rt_ao_pass(CBackend& cmd_list)
 {
     UNUSED(cmd_list);
-#if defined(DA_RT_LANE)
     if (!da_rt_live(RtEffect::AO))
         return false;
     DaRtTargets* rt = da_rt_targets();
@@ -720,12 +703,8 @@ bool da_rt_ao_pass(CBackend& cmd_list)
     rt->ao_frame = frame;
     rt->ao_current = prev;
     return true;
-#else
-    return false;
-#endif
 }
 
-#if defined(DA_RT_LANE)
 namespace
 {
 // The glossy reflections run this frame: Medium and up, the renderer started with their targets.
@@ -738,25 +717,19 @@ bool da_rt_gloss_wanted(const DaRtTargets* rt)
 // The global illumination runs this frame.
 bool da_rt_gi_wanted(const DaRtTargets* rt) { return rt && rt->gi && da_rt_live(RtEffect::GI); }
 } // namespace
-#endif
 
 const ref_rt* da_rt_gloss_scene_target()
 {
-#if defined(DA_RT_LANE)
     DaRtTargets* rt = da_rt_targets();
     if (!da_rt_gloss_wanted(rt))
         return nullptr;
     rt->gloss_scene_frame = Device.dwFrame;
     return &rt->gloss_scene;
-#else
-    return nullptr;
-#endif
 }
 
 void da_rt_gloss_pass(CBackend& cmd_list)
 {
     UNUSED(cmd_list);
-#if defined(DA_RT_LANE)
     DaRtTargets* rt = da_rt_targets();
     const u32 frame = Device.dwFrame;
     // The previous frame's linear colour is what the screen answers with: without it the frame keeps the cube.
@@ -841,13 +814,11 @@ void da_rt_gloss_pass(CBackend& cmd_list)
     rt->gloss_frame = frame;
     rt->gloss_current = prev;
     rt->gloss_ran = frame;
-#endif
 }
 
 void da_rt_gi_pass(CBackend& cmd_list)
 {
     UNUSED(cmd_list);
-#if defined(DA_RT_LANE)
     DaRtTargets* rt = da_rt_targets();
     const u32 frame = Device.dwFrame;
     if (!da_rt_gi_wanted(rt))
@@ -876,7 +847,7 @@ void da_rt_gi_pass(CBackend& cmd_list)
     c.gi.set(1.f, accumulated ? 1.f : 0.f, 0.f, kGiGlow);
     c.gi2.set(tier.gi_foliage ? kGiCanopy : 1.f, kGiCanopyReach, 0.f, 0.f);
     da_rt_cloud_constants(c.clouds, c.clouds2, c.cloud_map);
-    // The world cache of the traced light (dxr.md 3.15): cleared when made and for every new scene, else written by
+    // The world cache of the traced light (raytracing.md 3.15): cleared when made and for every new scene, else written by
     // this pass's pixels and resolved after it.
     const bool cache = rt->gi_cache && tier.gi_cache && g_rt_passes.gi_cache;
     // A pause of the global illumination (switched off, a quality without the cache, a cut) leaves cells of another
@@ -1013,13 +984,11 @@ void da_rt_gi_pass(CBackend& cmd_list)
     rt->gi_frame = frame;
     rt->gi_current = prev;
     rt->gi_ran = frame;
-#endif
 }
 
 void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& unshadowed, xr_vector<light*>& traced, bool volumetric)
 {
     traced.clear();
-#if defined(DA_RT_LANE)
     g_rt_lamps.count = 0;
     g_rt_lamps.traced = false;
     g_rt_lamps.frame = Device.dwFrame;
@@ -1135,16 +1104,10 @@ void da_rt_lamps_select(xr_vector<light*>& shadowed, const xr_vector<light*>& un
             traced.push_back(f);
     }
     shadowed.erase(std::remove_if(shadowed.begin(), shadowed.end(), chosen), shadowed.end());
-#else
-    UNUSED(shadowed);
-    UNUSED(unshadowed);
-    UNUSED(volumetric);
-#endif
 }
 
 int da_rt_lamp_slot(const light* L)
 {
-#if defined(DA_RT_LANE)
     if (!L || g_rt_lamps.frame != Device.dwFrame)
         return -1;
     const light* owner = L->omnipart_owner ? L->omnipart_owner : L;
@@ -1153,9 +1116,6 @@ int da_rt_lamp_slot(const light* L)
         if (g_rt_lamps.owners[i] == owner)
             return int(i);
     }
-#else
-    UNUSED(L);
-#endif
     return -1;
 }
 
@@ -1163,18 +1123,15 @@ u32 da_rt_lamp_rays() { return std::clamp(da_rt_tier().lamp_rays, 1u, 3u); }
 
 gvk::ShaderResourceView* da_rt_lamp_view()
 {
-#if defined(DA_RT_LANE)
     const DaRtTargets* rt = da_rt_targets();
     if (rt && g_rt_lamps.traced && g_rt_lamps.frame == Device.dwFrame)
         return da_rt_srv(rt->lamps);
-#endif
     return nullptr;
 }
 
 void da_rt_lamps_pass(CBackend& cmd_list)
 {
     UNUSED(cmd_list);
-#if defined(DA_RT_LANE)
     DaRtTargets* rt = da_rt_targets();
     if (!rt || !rt->lamps || !g_rt_lamps.count || g_rt_lamps.frame != Device.dwFrame)
         return;
@@ -1233,19 +1190,17 @@ void da_rt_lamps_pass(CBackend& cmd_list)
         HW.get_context(CHW::IMM_CTX_ID)->ClearUnorderedAccessViewUint(rt->lamps->pUAView, words);
     }
     rt->lamps_frame = Device.dwFrame;
-#endif
 }
 
 void da_rt_reflections_pass(CBackend& cmd_list)
 {
-#if defined(DA_RT_LANE)
     DaRtTargets* rt = da_rt_targets();
     if (!rt || !RImplementation.Target)
         return;
     CRenderTarget& t = *RImplementation.Target;
     if (da_rt_live(RtEffect::Reflections))
     {
-        // The water surfaces the forward pass will draw, collected now (PLAN.md C19).
+        // The water surfaces the forward pass will draw, collected now.
         t.phase_water_velocity_collect();
         if (da_rt_reflection_requests(cmd_list, t, *rt))
         {
@@ -1297,8 +1252,5 @@ void da_rt_reflections_pass(CBackend& cmd_list)
         }
     }
     da_rt_debug_pass(cmd_list, t, *rt);
-#else
-    UNUSED(cmd_list);
-#endif
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -508,7 +508,7 @@ void FTreeVisual::FillInstanceData(CBackend& cmd_list, FTreeVisualInstanceData& 
     Fmatrix xform_v;
     xform_v.mul_43(cmd_list.get_xform_view(), xform);
 
-    // Match the existing DX11 constant-buffer matrix packing.
+    // Match the existing constant-buffer matrix packing.
     data.vectors[0].set(xform._11, xform._21, xform._31, xform._41);
     data.vectors[1].set(xform._12, xform._22, xform._32, xform._42);
     data.vectors[2].set(xform._13, xform._23, xform._33, xform._43);

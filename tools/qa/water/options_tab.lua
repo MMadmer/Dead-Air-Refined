@@ -6,7 +6,7 @@
 -- Asserted: the legacy form set_actor_position(pos, lvid, gvid) moves the actor; the static hint
 -- export round-trips; the animation module has scenes for the addon's leftover items; the addon's
 -- harvest copy is skipped while the module owns the harvest; the Video tab is the grouped list -
--- every subsection, the renderer row, a hint on every row, a number beside every slider, and the
+-- every subsection, a hint on every row, a number beside every slider, and the
 -- anti-aliasing rules (an upscaler greys out AA, AMD FSR and NVIDIA DLSS switch each other off)
 -- without leaving anything changed; the Game tab has no rows it should not have and a hint for
 -- every row; Sound and Controls are grouped lists like Video - their subsections, a hint on every
@@ -109,17 +109,18 @@ step(500, function()
 	-- Every subsection shows; DLSS only on a card that has it, the rest always.
 	check("video-groups", table.concat(page.headers, " ") == "screen quality aa rtx image effects color",
 		table.concat(page.headers, " "))
-	local expected = { "renderer", "async_compute", "resolution", "window_mode", "fps_limit", "vsync", "preset",
-		"level_texture_unload", "dstorage", "aa", "fsr", "framegen", "upscale_sharpness", "rt_reflections", "rt_shadows",
+	local expected = { "resolution", "window_mode", "fps_limit", "vsync", "preset", "grass_distance",
+		"aa", "fsr", "xess", "framegen", "upscale_sharpness", "rt_reflections", "rt_shadows", "rt_gi",
 		"rtao", "rt_quality", "gamma", "contrast", "brightness", "fov", "hud_fov", "detail_height", "sun_shafts", "sharp",
-		"bloom", "aberration", "dof", "technicolor", "vignette", "color_r", "color_g", "color_b", "vibrance" }
+		"bloom", "aberration", "dof", "motion_blur", "technicolor", "vignette", "color_r", "color_g", "color_b", "vibrance" }
 	local missing = {}
 	for _, id in ipairs(expected) do
 		if not (page.rows[id]) then missing[#missing + 1] = id end
 	end
 	check("video-rows", #missing == 0, table.concat(missing, " "))
 	check("video-dlss-row-follows-caps", (page.rows.dlss ~= nil) == (string.find(caps or "", "dlss=1", 1, true) ~= nil), tostring(page.rows.dlss ~= nil))
-	check("video-renderer-shown", dlg.combo_renderer == (page.rows.renderer and page.rows.renderer.ctrl) and dlg.combo_renderer:IsShown(), "")
+	-- Vulkan is the only renderer: the page has no renderer row and no async compute row.
+	check("video-no-renderer-row", page.rows.renderer == nil and page.rows.async_compute == nil, "")
 
 	local without_hint = {}
 	for _, id in ipairs(page.order) do
@@ -127,15 +128,15 @@ step(500, function()
 	end
 	check("video-rows-have-hints", #without_hint == 0, table.concat(without_hint, " "))
 
-	-- The RTX category: its own subsection with the four ray tracing rows in order, right after
+	-- The RTX category: its own subsection with the five ray tracing rows in order, right after
 	-- anti-aliasing and upscaling.
 	local rtx = {}
 	for _, id in ipairs(page.order) do
 		if (page.rows[id].group == "rtx") then rtx[#rtx + 1] = id end
 	end
-	check("video-rtx-rows", table.concat(rtx, " ") == "rt_reflections rt_shadows rtao rt_quality", table.concat(rtx, " "))
+	check("video-rtx-rows", table.concat(rtx, " ") == "rt_reflections rt_shadows rt_gi rtao rt_quality", table.concat(rtx, " "))
 
-	-- The DirectX 12 rows greyed with the reason the capabilities give (PLAN.md 2.6).
+	-- The ray tracing rows greyed with the reason the capabilities give.
 	local c = {}
 	for key, value in string.gmatch(caps or "", "([%w_]+)%s*=%s*([^;%s]+)") do
 		c[key] = tonumber(value) or 0
@@ -152,23 +153,16 @@ step(500, function()
 		check("video-state-" .. id, ok, string.format("enabled=%s hint=%s expected=%s", tostring(enabled),
 			tostring(row.shown_hint), tostring(off_hint or "enabled")))
 	end
-	local renderer = page.rows.renderer
-	local dx12_chosen = renderer == nil or renderer.ctrl:CurrentID() == 7
 	local h = "st_da_x64_video_hint_"
-	local function dx12_state(dx11_hint, available, unavailable_hint)
-		if (cap("api") ~= 12) then return dx11_hint end
-		if not (available) then return unavailable_hint end
-		if not (dx12_chosen) then return dx11_hint end
+	local function rt_state()
+		if (cap("rt") ~= 1) then return h .. "rt_unsupported" end
 		return nil
 	end
 	page:Refresh()
-	expect("async_compute", dx12_state(h .. "async_compute_dx11", cap("acq") == 1, h .. "async_compute_unsupported"))
-	expect("dstorage", dx12_state(h .. "dstorage_dx11", cap("dstorage") == 1, h .. "dstorage_unavailable"))
-	local rt_dx11 = (cap("rt_tier") >= 11) and (h .. "rt_dx11") or (h .. "rt_dx11_nohw")
-	for _, id in ipairs({ "rt_reflections", "rt_shadows", "rtao" }) do
-		expect(id, dx12_state(rt_dx11, cap("rt") == 1, h .. "rt_unsupported"))
+	for _, id in ipairs({ "rt_reflections", "rt_shadows", "rt_gi", "rtao" }) do
+		expect(id, rt_state())
 	end
-	local quality = dx12_state(rt_dx11, cap("rt") == 1, h .. "rt_unsupported")
+	local quality = rt_state()
 	if (quality == nil and not page:AnyRtEffect()) then quality = h .. "rt_quality_off" end
 	expect("rt_quality", quality)
 

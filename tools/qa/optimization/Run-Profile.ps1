@@ -21,7 +21,7 @@ param(
     # The weather the run is held in: a save loads in a random one, and a sunny frame costs the GPU a third more than
     # an overcast one, which swamps any A/B. Empty leaves the save's weather.
     [string]$Weather = "af3_slight_clear_steady_3",
-    # More engine switches, e.g. "-r5" to profile the DirectX 12 renderer.
+    # More engine switches, e.g. "-vkdebug".
     [string]$ExtraArgs = ""
 )
 

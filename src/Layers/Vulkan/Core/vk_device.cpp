@@ -1893,7 +1893,8 @@ HRESULT Device::Init(const DeviceCreateInfo& info)
         s12.shaderStorageBufferArrayNonUniformIndexing && p12.maxPerStageDescriptorUpdateAfterBindSampledImages >= 4096 &&
         p12.maxPerStageDescriptorUpdateAfterBindStorageBuffers >= 4096;
     const bool rayQuery = hasAccel && fAccel.accelerationStructure && fRayQuery.rayQuery && s12.bufferDeviceAddress &&
-        en.shaderInt64 && bindlessIndexing && pAccel.minAccelerationStructureScratchOffsetAlignment <= 256;
+        en.shaderInt64 && bindlessIndexing && pAccel.minAccelerationStructureScratchOffsetAlignment <= 256 &&
+        !(disabledFeatures & NativeFeatureRayQuery);
     if (bindlessIndexing)
     {
         f12.descriptorBindingStorageBufferUpdateAfterBind = VK_TRUE;

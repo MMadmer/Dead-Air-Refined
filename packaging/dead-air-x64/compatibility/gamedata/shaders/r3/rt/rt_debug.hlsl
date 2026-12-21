@@ -1,4 +1,4 @@
-// r__rt_debug views (dxr.md 4.1): 1 the sun mask, 2 the occlusion, 3 the reflections, 4 the albedo a
+// r__rt_debug views (raytracing.md 4.1): 1 the sun mask, 2 the occlusion, 3 the reflections, 4 the albedo a
 // primary ray finds against the G-buffer's own (left half traced, right half G-buffer), which is
 // what proves the vertex and texture decode of the hit shading, 5 the glossy surfaces' reflections
 // (tonemapped; where the sky's cube stays, dark blue), 6 the global illumination's light (tonemapped), 7 its share
@@ -10,7 +10,7 @@
 cbuffer rt_debug_constants : register( b0 )
 {
 	RtView	view;
-	uint4	debug;		// x mode, y the rays a traced lamp takes (Vulkan)
+	uint4	debug;		// x mode, y the rays a traced lamp takes
 };
 
 Texture2D<float>	dbg_sun		: register( t0 );
@@ -20,11 +20,7 @@ Texture2D<float>	dbg_depth	: register( t3 );
 Texture2D<float4>	dbg_albedo	: register( t4 );
 Texture2D<float4>	dbg_gloss	: register( t5 );
 Texture2D<float4>	dbg_gi		: register( t6 );
-#ifdef GRIZZLY_VULKAN
 Texture2D<uint2>	dbg_lamps	: register( t7 );	// two bits a lamp: its rays that reached the pixel
-#else
-Texture2DArray<float4>	dbg_lamps	: register( t7 );
-#endif
 Texture2D<float4>	dbg_position	: register( t8 );
 Texture2D<float4>	dbg_normal	: register( t9 );
 
@@ -51,11 +47,9 @@ float3 dbg_primary_albedo( uint2 pixel )
 	[branch] if ( q.CommittedStatus() != COMMITTED_TRIANGLE_HIT )
 		return float3( 0.0f, 0.0f, 0.25f );
 	const RtGeometry g = rt_geometry_of( q.CommittedInstanceID(), q.CommittedGeometryIndex() );
-#ifdef GRIZZLY_VULKAN
 	[branch] if ( rt_is_voxel( g ) )
 		return rt_voxel_albedo( g, rt_fetch( g, q.CommittedPrimitiveIndex() ), q.CommittedTriangleBarycentrics(),
 			q.CommittedObjectToWorld3x4(), cone * q.CommittedRayT() );
-#endif
 	const uint tex = rt_texture_index( g, view );
 	[branch] if ( tex == 0xFFFFFFFFu )
 		return float3( 1.0f, 0.0f, 1.0f );
@@ -117,12 +111,8 @@ void main( uint3 id : SV_DispatchThreadID )
 	}
 	case 8u:
 	{
-#ifdef GRIZZLY_VULKAN
 		const uint w = dbg_lamps.Load( int3( id.xy, 0 ) ).x;
 		c = float3( uint3( w, w >> 2, w >> 4 ) & 3u ) / float( max( debug.y, 1u ) );
-#else
-		c = dbg_lamps.Load( int4( id.xy, 0, 0 ) ).rgb;
-#endif
 		break;
 	}
 	case 9u:

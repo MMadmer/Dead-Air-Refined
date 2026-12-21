@@ -30,7 +30,7 @@ session, create one with the `session_report` console command.
 **System (please complete the following information):**
  - Windows version: [e.g. Windows 11 24H2]
  - Dead Air: Refined version: [e.g. 1.0.2]
- - Renderer and GPU:
+ - GPU and driver version:
 
 **Additional context**
 Add any other context about the problem here.

@@ -16,7 +16,7 @@ measurements run on the main desktop), so no game window ever appears on the use
 command line of every launch is
 
 ```
-xrEngine.exe -i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog -r4 -start "server(<save>/single/alife/load)"
+xrEngine.exe -i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog -start "server(<save>/single/alife/load)"
 ```
 
 with the working directory set to the QA root. The `fsltx` is the bare file name on purpose: the

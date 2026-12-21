@@ -9,9 +9,7 @@
 // and over all of it when the season's clumps change.
 
 #include "da_grass_common.h"
-#ifdef GRIZZLY_VULKAN
 #include "da_voxel_ground.h"
-#endif
 
 ByteAddressBuffer	da_grass_slots	: register(t0);	// level.details slots, 16 bytes each
 Texture2D<float4>	s_clumps		: register(t2);	// $user$grass_clumps (da_grass_blades.cpp fill_clumps)
@@ -30,7 +28,6 @@ uint	tuft_stand	(float2 xz, out float alive)
 	if (any(sxz < 0) || sxz.x >= int(da_grass_slot.z) || sxz.y >= int(da_grass_slot.w))
 		return 0u;
 	const uint4 S = da_grass_slots.Load4((uint(sxz.y) * uint(da_grass_slot.z) + uint(sxz.x)) * 16u);
-#ifdef GRIZZLY_VULKAN
 	// Where the voxel terrain grows no blades (da_grass_ground.cs), nothing shades it.
 	float vy;
 	float2 vs;
@@ -38,7 +35,6 @@ uint	tuft_stand	(float2 xz, out float alive)
 	[branch] if (voxel_ground(xz, vy, vs)
 		&& (vy < base - 0.001f || vy > base + float((S.x >> 12) & 0xFFu) * 0.1f + 0.001f || !voxel_grass(xz)))
 		return 0u;
-#endif
 	const uint ids[4] = { (S.x >> 20) & 63u, (S.x >> 26) & 63u, S.y & 63u, (S.y >> 6) & 63u };
 	const float2 f = frac(xz * 0.5f);
 	float total = 0.0f, best = 0.0f;

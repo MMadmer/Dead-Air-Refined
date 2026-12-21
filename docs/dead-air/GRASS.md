@@ -9,10 +9,11 @@ blade from a cubic Bezier with no vertex streams. What is not a plant stand (lit
 content) stays a stock detail card, and those cards follow the season on the GPU too. The stock cards write
 the lowest foliage code (`DA_STOCK_DETAIL` variant of `deffer_base_aref_flat.ps`): they light as two-sided
 foliage like the blades and the snow layer leaves them to their own season (keep, height, burial).
-DirectX 11 (R4, FXC SM5) and DirectX 12 (R5) run the same code.
+The Vulkan renderer draws it; the measurements below marked DX11 or DX12 were taken on the DirectX renderers
+before 1.7.0 removed them.
 
 Season data: `configs/dead_air_x64_seasons.ltx` (`SEASON_DATA.md`); the season day `D`: `SEASONS.md`;
-snow: `SNOW.md`, `WINTER.md`. Sources: `src/Layers/xrRender/da_grass_blades.{h,cpp}`,
+snow: `SNOW.md`, `WINTER.md`. Sources: `src/Layers/Vulkan/Render/da_grass_blades.{h,cpp}`,
 `da_grass_data.h`, `DetailModel.cpp`, `DetailManager*.cpp`; shaders `r3/da_grass_*`, `r3/deffer_detail_*`,
 `r3/da_detail_common.h`; the plants: `tools/seasons/data/make_species.py` (species, communities, photo
 calibration) and `tools/seasons/gen_season_data.py` (the ltx).
@@ -51,7 +52,7 @@ up. The key is verified byte for byte against the reference generator (`tools/se
 
 The levels' reeds and sedge are not details but stock multiple-use models (`trees_kamish_big_01`, `_big_02`,
 `trees_kamish_sux`, `trees_kamysh`, `trees_osoka`, `trees_osoka_sux`: GSC's crossed cards). Where one stands the
-blades grow a reed bed instead (`src/Layers/xrRender/da_reeds.{h,cpp}`, `dead_air_x64_reeds.ltx`):
+blades grow a reed bed instead (`src/Layers/Vulkan/Render/da_reeds.{h,cpp}`, `dead_air_x64_reeds.ltx`):
 
 - `[reed_cards]` names a stock card (the level shader's base texture) and the community a model of it stands for:
   the `kamish_big` cards draw cattail stands (strap leaves, brown sausages) - `cattail_bed` (*Typha latifolia* 71 %,
@@ -205,7 +206,7 @@ Per frame:
    thousands of tiles in it). Worked out over every slot of every tile each frame (a 300 m reach is some 70 000 slots)
    the walk was the calc task's heaviest work: a fifth of a core on Cordon at the Maximum distance, a quarter of that
    now, the tiles, levels and lanes the same.
-3. **Ground window** (compute): a toroidal 1024², 2048² or 4096² R32F window (on Vulkan R16 over the span of the
+3. **Ground window** (compute): a toroidal 1024², 2048² or 4096² R16 window (over the span of the
    level's blade slots, a metre past each end: `da_grass_gy`, under 2 cm a step on any level) of 0.25 m texels around the camera
    (the reach of the grass distance row; at 0.5 m texels a 27-degree slope read as a kerb and lost its grass),
    exactly the stock decompress rule - the highest up-facing non-passable surface under the slot's top,
@@ -243,11 +244,11 @@ Per frame:
    | Cordon, the open meadow | 1285 k -> 1164 k (-9 %) | 9.91 -> 9.65 |
 
    Facing a house wall 219 k -> 2 k; in the open the pyramid costs some 0.05-0.1 ms the culled lanes do not pay
-   back. DirectX 12 and Vulkan cull the same (in the house, two headings: 399 k -> 110 k records, 3.36 -> 2.36 and
-   2.93 -> 1.98 ms). The groups' test (bit 4, 3 -> 7) hides up to 93 % of a house's groups; `grass_gen` 3.52 -> 3.10 ms
+   back (DirectX 12 in the house, two headings: 399 k -> 110 k records, 3.36 -> 2.36 and 2.93 -> 1.98 ms).
+   The groups' test (bit 4, 3 -> 7) hides up to 93 % of a house's groups; `grass_gen` 3.52 -> 3.10 ms
    there, the meadow's 6.18 -> 6.11 (the timer holds the ground window, the push field and the tufts as well).
    `tools/qa/water/grass_hiz.lua` shoots the modes: the shots match but for the wind's sway.
-6. **Generation** (`da_grass_gen.cs`, on Vulkan compiled as two kernels by `GRASS_PART`): the select kernel
+6. **Generation** (`da_grass_gen.cs`, compiled as two kernels by `GRASS_PART`): the select kernel
    (`da_grass_select.cs`) runs every lane of the frame's groups as far as the early out and the keep of the view and
    of the two cascades (a true upper bound, before the lane's shape), and lists the lanes that may keep a record
    (32 bits each: the group, the lane, the species, the slot's object, whether the depth hid the tile);
@@ -337,8 +338,7 @@ distance; density (season, settings, presence) thins without widening.
 however narrow it is on the screen; past it the stand's share falls as `1 / (1 + x^2)`, to a half `0.75 d1` further
 on, until the pixel rule's share is the larger one, from some 30 m (`grass_stand`). Thinning from the feet on took
 two blades of three by 10 m, and every step of the player saw blades go and come a few metres ahead. Survivors are
-chosen by a nested rank of the lattice point, with a band relative to the keep - 30 % of it, 8 % on the DirectX
-renderers - over which a blade narrows and then sinks to nothing: it takes metres of the player's way, not a step,
+chosen by a nested rank of the lattice point, with a band relative to the keep - 30 % of it - over which a blade narrows and then sinks to nothing: it takes metres of the player's way, not a step,
 and the coarser points live longest. Where the lattice level supplies fewer lanes than
 the keep asks (wide reed culms near a ring edge) the survivors widen further. Without TAA or an upscaler (SMAA, FXAA,
 no anti-aliasing) the floor is 1.75 times wider (1.6.2): nothing resolves a blade of one or two pixels across frames,
@@ -352,7 +352,7 @@ chord (a blade leaves its root steeper than the chord and arches outward; the ou
 flat at the root and turning up at the end, a J), arching leaves
 drooping at the tip, a sine bob phased by hash and wind strength. The vertex shader evaluates it for this
 and the previous frame (shape, wind, motors, push and the season's growth all included) and applies the
-same screen-facing offset to both, so motion vectors are exact for TAA, FSR and DLSS. On Vulkan a far bin (past
+same screen-facing offset to both, so motion vectors are exact for TAA, FSR and DLSS. A far bin (past
 `d2`) that lies where the bob moves a blade's tip by under a quarter of a pixel this frame (`still_from` in
 `draw_bins`: `kBobAmp` x `kBobRate` x the tallest blade x the frame time) evaluates the shape once and takes it for
 the previous frame too, at the previous view. Leaves are drawn
@@ -421,7 +421,7 @@ species (`SEASON_DATA.md`):
   yaw), beside the leaf's root and pulled into the clump, facing away from its centre. They are the
   youngest leaves: their own cohort by hash, curing last, so autumn tussocks keep a green base. They ride
   on the leaf lanes (the lattice is not denser), keep the pixel rule, and fade out from half of `d1` to
-  a quarter past it (Extreme 6 -> 15 m; the DirectX renderers from `d1` to halfway to `d2`), so they cost nothing in the far field. As they fade, the leaves take their
+  a quarter past it (Extreme 6 -> 15 m), so they cost nothing in the far field. As they fade, the leaves take their
   share of the stand's cover over in the view (`da_grass_gen.cs`: the lane's keep times `1 + share x fade`,
   `share` = the basal pairs' leaf area over the leaf's, at most 2): a gap between the taller blades looks
   into the stand's lower leaves, not onto the ground. Only as far as the ground faces the camera (full from
@@ -694,7 +694,7 @@ pairs and a lodged mat lie pressed under the load: only the stiff standing culms
 **Stock cards** (`[stock_keys_*]`): an item is drawn iff the stable hash of its root is below its class's
 keep, its height scales by the class's height, and it is buried where the snow depth reaches
 `max(hide_abs, hide_rel x top - hide_margin)`; the previous frame's rows drive the motion vectors. The
-vertex path, the DirectX 12 mesh path (the amplification shader drops what is not kept, the mesh shader
+vertex path, the mesh path (the amplification shader drops what is not kept, the mesh shader
 scales and buries) and every shadow pass apply it. A class whose keep stays zero for the next days is not
 even packed: the look-ahead covers 32 frames of D's motion (at least 4 days, along the direction D moves), as a
 slot repacks every 15-30 frames, and a class that comes back after all (a pin jumping D) repacks every cached
@@ -769,8 +769,8 @@ and from above, with the record counts.
 | Head records | 16 k | 16 k | 24 k | 32 k | 48 k |
 
 The record budgets hold a full stand (presence no longer thins it by the palette), its basal pairs and litter
-and the forbs' leaves. Memory at Extreme: 72 MB of blade records, 0.75 MB of heads, the ground window 4, 16 or
-64 MB (the last at the Maximum distance; half of that on Vulkan), the push field 3 MB, the slots up to 10 MB, the triangle cells a few MB.
+and the forbs' leaves. Memory at Extreme: 72 MB of blade records, 0.75 MB of heads, the ground window 2, 8 or
+32 MB (the last at the Maximum distance), the push field 3 MB, the slots up to 10 MB, the triangle cells a few MB.
 
 The whole stand up to `d1` (1.7.0, Vulkan, the player's settings: 2560x1440, FXAA, Extreme, the open meadow of the save
 `qa_meadow`, RTX 3070 Laptop): `grass` 1.8 -> 2.3-2.5 ms, `grass_gen` 1.8 -> 2.4-2.6 ms of a frame of 21-23 ms.

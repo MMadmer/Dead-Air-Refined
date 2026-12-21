@@ -17,7 +17,7 @@ void CRender::addShaderOption(const char* name, const char* value)
 
 template <typename T>
 static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, const gvk::shader::Reflection& reflection,
-    LPCSTR const file_name, T*& result, bool const dx9compatibility, bool const dxil)
+    LPCSTR const file_name, T*& result)
 {
     HRESULT _hr = ShaderTypeTraits<T>::CreateHWShader(buffer, buffer_size, result->sh);
     if (!SUCCEEDED(_hr))
@@ -33,9 +33,6 @@ static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, cons
         result->sh->SetDebugName(file_name);
     }
 
-    result->dxil = dxil;
-    result->constants.dx9compatibility = dx9compatibility;
-    result->constants.dxil = dxil;
     // Parse constant table data
     result->constants.parse(reflection, ShaderTypeTraits<T>::GetShaderDest());
     return S_OK;
@@ -43,7 +40,7 @@ static HRESULT create_shader(DWORD const* buffer, size_t const buffer_size, cons
 
 // `buffer` is a container v2 (SPIR-V with its reflection).
 static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t const buffer_size,
-    LPCSTR const file_name, void*& result, bool const disasm, bool const dx9compatibility, bool const dxil)
+    LPCSTR const file_name, void*& result, bool const disasm)
 {
     gvk::shader::ContainerView view;
     std::string error;
@@ -60,7 +57,7 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
     {
     case 'p':
         extension = ".ps";
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SPS*&)result, dx9compatibility, dxil);
+        _result = create_shader(buffer, buffer_size, reflection, file_name, (SPS*&)result);
         break;
     // A mesh shader rides the vertex slot (the layer knows it by its program kind).
     case 'v':
@@ -68,7 +65,7 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
     {
         extension = pTarget[0] == 'm' ? ".ms" : ".vs";
         SVS* svs_result = (SVS*)result;
-        _result = create_shader(buffer, buffer_size, reflection, file_name, svs_result, dx9compatibility, dxil);
+        _result = create_shader(buffer, buffer_size, reflection, file_name, svs_result);
         if (SUCCEEDED(_result))
         {
             // The input signature is the container itself: its reflection names the inputs the shader reads.
@@ -98,19 +95,19 @@ static HRESULT create_shader(LPCSTR const pTarget, DWORD const* buffer, size_t c
     case 'g':
     case 'a':
         extension = pTarget[0] == 'a' ? ".as" : ".gs";
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SGS*&)result, dx9compatibility, dxil);
+        _result = create_shader(buffer, buffer_size, reflection, file_name, (SGS*&)result);
         break;
     case 'c':
         extension = ".cs";
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SCS*&)result, dx9compatibility, dxil);
+        _result = create_shader(buffer, buffer_size, reflection, file_name, (SCS*&)result);
         break;
     case 'h':
         extension = ".hs";
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SHS*&)result, dx9compatibility, dxil);
+        _result = create_shader(buffer, buffer_size, reflection, file_name, (SHS*&)result);
         break;
     case 'd':
         extension = ".ds";
-        _result = create_shader(buffer, buffer_size, reflection, file_name, (SDS*&)result, dx9compatibility, dxil);
+        _result = create_shader(buffer, buffer_size, reflection, file_name, (SDS*&)result);
         break;
     default:
         NODEFAULT;
@@ -212,7 +209,7 @@ static void shader_pack_path(string_path& out, pcstr relative)
 
 constexpr char k_native_cache_root[] = "r6_spirv";
 // An engine shader through DXC with its cache (container v2 under r6_v2) and the release's pack.
-static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader* fs, u32 fileCrc, pcstr entry,
+static HRESULT compile_dxc(pcstr name, pcstr extension, pcstr sh_name, IReader* fs, u32 fileCrc, pcstr entry,
     pcstr target, const gvk::ShaderMacro* options, bool disasm, void*& result)
 {
     // The name the layer reports refused pipelines by, the cache file and its copy in the release's pack.
@@ -236,7 +233,7 @@ static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader*
         (pack_file[0] && da_dxc_cache_load(pack_file, fileCrc, object)))
     {
         const HRESULT hr = create_shader(target, reinterpret_cast<const DWORD*>(object.data()), object.size(),
-            shader_name, result, disasm, false, true);
+            shader_name, result, disasm);
         if (SUCCEEDED(hr))
             return hr;
     }
@@ -254,7 +251,7 @@ static HRESULT compile_dxil(pcstr name, pcstr extension, pcstr sh_name, IReader*
     }
     // Only an object the layer accepted is cached; a rejected one is refused like a compile error.
     const HRESULT hr = create_shader(target, reinterpret_cast<const DWORD*>(object.data()), object.size(),
-        shader_name, result, disasm, false, true);
+        shader_name, result, disasm);
     if (FAILED(hr))
     {
         da_dxc_note_refusal(cache_file, fileCrc);
@@ -446,7 +443,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     appendShaderOption(RImplementation.o.advancedpp, "USE_LENS_DIRT", "1");
     appendShaderOption(ps_r2_lenswater, "USE_LENS_WATER", "1");
     // Water screen-space reflections. USE_REFLECTIONS gates the whole SSLR branch in the
-    // water shader (the R2 engine defined it, R4 never did - "sky reflects but nothing else").
+    // water shader (it was once never defined - "sky reflects but nothing else").
     // Driven by the existing r3_water_refl token: off drops the define entirely and the water
     // falls back to the plain cubemap at zero cost; SSR_QUALITY picks the march length in
     // ogse_reflections.h, and its value lands in the shader-cache name via sh_name.append.
@@ -505,7 +502,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     appendShaderOption(o.dx11_sm4_1, "SM_4_1", "1");
 
     // Shader Model 5.0
-    appendShaderOption(HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0, "SM_5", "1");
+    appendShaderOption(true, "SM_5", "1");
 
     // Double precision
     appendShaderOption(HW.DoublePrecisionFloatShaderOps, "DOUBLE_PRECISION", "1");
@@ -518,7 +515,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
 
     // Be carefull!!!!! this should be at the end to correctly generate
     // compiled shader name;
-    // add a #define for DX10_1 MSAA support
+    // add a #define for MSAA support
     if (o.msaa)
     {
         appendShaderOption(o.msaa, "USE_MSAA", "1");
@@ -545,13 +542,6 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
 
         switch (o.msaa_alphatest)
         {
-        case MSAA_ATEST_DX10_0_ATOC:
-            options.add("MSAA_ALPHATEST_DX10_0_ATOC", "1");
-
-            sh_name.append(static_cast<u32>(1)); // DX10_0_ATOC   on
-            sh_name.append(static_cast<u32>(0)); // DX10_1_ATOC   off
-            sh_name.append(static_cast<u32>(0)); // DX10_1_NATIVE off
-            break;
         case MSAA_ATEST_DX10_1_ATOC:
             options.add("MSAA_ALPHATEST_DX10_1_ATOC", "1");
 
@@ -582,9 +572,7 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
         sh_name.append(static_cast<u32>(0)); // DX10_1_NATIVE off
     }
 
-    // Direct3D 12 cannot view a slice past the first of the sun cascade array as a Texture2D, so the
-    // shaders read s_smap as an array (shadow.h). Every R5 and R6 shader has it (one array view
-    // binds on Vulkan as well): the cache directory below tells the permutations apart.
+    // The shaders read s_smap, the sun cascade array, as an array (shadow.h): one array view binds it.
     options.add("SMAP_ARRAY", "1");
 
     // finish
@@ -596,20 +584,8 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     char extension[3];
     strncpy_s(extension, pTarget, 2);
 
-    pcstr renderer;
-    if (HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0)
-        renderer = "r4" DELIMITER;
-    else if (HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_0)
-        renderer = "r3" DELIMITER;
-    else
-    {
-        renderer = "r4_level9" DELIMITER;
-        R_ASSERT(!"Feature levels lower than 10.0 are unsupported");
-    }
-    renderer = "r6" DELIMITER;
-
     string_path filename;
-    strconcat(sizeof(filename), filename, renderer, name, ".", extension);
+    strconcat(sizeof(filename), filename, "r6" DELIMITER, name, ".", extension);
 
     string_path file_name, pack_name;
     {
@@ -627,13 +603,13 @@ HRESULT CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     getFileCrc32(fs, shadersFolder, fileCrc);
     fs->seek(0);
 
-    // Vulkan runs SPIR-V only: every shader is DXC's, there is no FXC to fall back to.
+    // Every shader is compiled by DXC to SPIR-V; there is no other compiler to fall back to.
     if (!da_dxc_active())
     {
         Msg("! %s: the Vulkan renderer compiles shaders only through DXC, which is not available", filename);
         return E_FAIL;
     }
-    return compile_dxil(name, extension, sh_name.c_str(), fs, fileCrc, pFunctionName, pTarget, options.data(), o.disasm,
+    return compile_dxc(name, extension, sh_name.c_str(), fs, fileCrc, pFunctionName, pTarget, options.data(), o.disasm,
         result);
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -23,13 +23,11 @@ uniform float4	da_grass_vlod;	// x d1, y d2, z time, w previous time
 uniform float4	da_grass_vsun;	// xyz direction toward the sun (world), w shadow texel (m)
 uniform float4	da_grass_vmisc;	// x frame & 63, y 1 = motion vectors, z r__detail_height, w QA: r__dbg_grass
 uniform float4	da_grass_vshade;	// x how far the blades cast into the sun cascades (m), y the sun's share of the light
-#ifdef GRIZZLY_VULKAN
 // x blades a record (1 or GRASS_COPIES; da_grass_draw.z holds the record's vertices), yz the morph window (m from the
 // camera, none when z <= y), w below zero: the morph lands on the far triangle's plain warp
 uniform float4	da_grass_draw2;
 uniform float4	da_grass_vcopy;	// the copies of a record (grass_copies, da_grass_common.h)
 uniform float4	da_grass_veye;	// xyz the point the generation measured its distances from
-#endif
 
 struct grass_blade
 {
@@ -84,7 +82,6 @@ grass_warp	grass_blade_warp	(grass_blade B, uint salt, bool plain)
 		(uint(da_grass_vmisc.w + 0.5f) & 2048u) != 0u, plain);
 }
 
-#ifdef GRIZZLY_VULKAN
 // Copy i (1 .. GRASS_COPIES - 1) of a far record, grown in by w (0 .. 1): its root anywhere in a square of the area of
 // the disc of radius reach round the record's, on the plane of the record's ground; its facing turned by up to 0.4 rad
 // and its height scaled by 0.85 .. 1.15 times w, the previous frame's shape alike. One hash's four bytes place it (a
@@ -108,7 +105,6 @@ uint	grass_copy_place	(inout grass_blade B, uint i, float w, float reach)
 	B.prev.height *= k;
 	return (s * 0x9E3779B1u) >> 16;
 }
-#endif
 
 // A blade ready to be evaluated (grass_frame, da_grass_common.h): its control points (grass_ctrl), yaw turning the
 // facing (folded pairs), bob adding the GoT sine (x amplitude, y frequency; 0 = none), time picking this or the
@@ -227,7 +223,6 @@ float	grass_leaf_width	(float t, uint outline)
 	return grass_taper(t);
 }
 
-#ifdef GRIZZLY_VULKAN
 // A stem's leaf of a middle lane is a few pixels long and is drawn as one triangle from its root (GRASS_BIN_SHORT3),
 // whatever the outline's width there (a forb's leaf starts from nothing). The triangle covers what the leaf's
 // 7-vertex strip covers. That strip's rows stand at t = 0, 0.415 and 0.723 (grass_t), each as wide as the outline is
@@ -241,7 +236,6 @@ float	grass_tri_width	(float w, float floor_w, uint outline)
 {
 	return dot(max(w * grass_tri_rows[outline], floor_w), float3(0.415f, 0.723f, 0.585f));
 }
-#endif
 
 // Dead tissue of a species whose culms differ from one another (profile row 26 w: reed, cattail, the marsh sedges and
 // grasses), per blade (hash hb) and a little per clump (hc). 40 photos of dry reed beds, autumn to winter: hue 24-41
@@ -260,7 +254,6 @@ float3	grass_dead_vary	(float3 dead, uint p, float hb, float hc)
 	return lerp(dead, v * lerp(0.78f, 1.22f, frac(hb * 71.13f)), dv);
 }
 
-#ifdef GRIZZLY_VULKAN
 // The dry tip (from ts up) at a vertex of a stem's leaf drawn as one triangle. Colours are worked out at the vertices
 // and run straight between them, so the step where the tip turns dry would spread over the whole triangle: dry by a
 // third of its cover whatever the tip. The triangle is dry by the share of the 7-vertex strip instead - that strip's
@@ -280,10 +273,6 @@ float	grass_tri_dry	(float ts, bool apex)
 // Season colour of a blade at t (linear rgb, dry albedo with dew, frost, flood and snow on top). tri: 0 a strip's
 // vertex, 1 the root row and 2 the point of a leaf drawn as one triangle.
 float3	grass_colour_tri	(grass_blade B, uint p, float t, float3 n_world, uint tri)
-#else
-// Season colour of a blade at t (linear rgb, dry albedo with dew, frost, flood and snow on top).
-float3	grass_colour	(grass_blade B, uint p, float t, float3 n_world)
-#endif
 {
 	const float4 K2 = grass_seas(p, 2, false), K3 = grass_seas(p, 3, false);
 	const float3 live = grass_seas(p, 4, false).rgb, yellowing = grass_seas(p, 5, false).rgb;
@@ -307,7 +296,6 @@ float3	grass_colour	(grass_blade B, uint p, float t, float3 n_world)
 	// Tips cure first; the dry share of the tip comes from the season, a blade's own from none of it to more than
 	// twice (the mean kept): burnt to one line across every blade, the dry tips read as a ruled band over the stand.
 	const float tip_dry = K2.x * lerp(0.2f, 2.6f, yb * yb);
-#ifdef GRIZZLY_VULKAN
 	// (A share of the dry tip is a share of the dry colour, not the colour of tissue that is a little dry: the two
 	// ends are mixed, the dead colour's own key by their dead parts.)
 	float sen_v = thatch ? 1.0f : saturate(B.sen * 1.6f - (1.0f - t) * 0.6f + smoothstep(-0.03f, 0.03f, t - (1.0f - tip_dry)));
@@ -321,20 +309,13 @@ float3	grass_colour	(grass_blade B, uint p, float t, float3 n_world)
 		dead_mix = mix_e.x + mix_e.y;
 		dead_k = dot(mix_e, saturate(sen_e * 2.0f - 1.0f)) / max(dead_mix, 1e-4f);
 	}
-#else
-	const float sen_v = thatch ? 1.0f : saturate(B.sen * 1.6f - (1.0f - t) * 0.6f + smoothstep(-0.03f, 0.03f, t - (1.0f - tip_dry)));
-#endif
 	// Live tissue: the field greens of the keys (photo measurements) come out khaki under the weathers' warm
 	// light and the colour grade; turned towards blue-green with a little more chroma at the same luminance
 	// they read on screen as the photos do (GoT pushes its summer greens the same way). Dead tissue the other
 	// way: the warm light and the straw's yellow transmission make the measured straw read as yellow on
 	// screen, so it loses some chroma at the same luminance.
 	const float3 LUMW = float3(0.2126f, 0.7152f, 0.0722f);
-#ifdef GRIZZLY_VULKAN
 	float3 dead = thatch ? thatch_c : lerp(yellowing, straw, dead_k);
-#else
-	float3 dead = thatch ? thatch_c : lerp(yellowing, straw, saturate(sen_v * 2.0f - 1.0f));
-#endif
 	// (A reed bed's straw keeps its chroma: the photos' dead reed and cattail, November to March, stand at a
 	// saturation of 0.30-0.38 against the drawn 0.15-0.2 with a fifth taken here and a quarter more off the culms.)
 	dead = lerp(dot(dead, LUMW), dead, lerp(0.82f, 1.0f, grass_prof(p, 26).w));
@@ -347,11 +328,7 @@ float3	grass_colour	(grass_blade B, uint p, float t, float3 n_world)
 	const float y_g = dot(live_g, LUMW);
 	live_g = max(y_g + (live_g - y_g) * 1.3f, 0.0f) * (dot(live, LUMW) / max(y_g, 1e-4f));
 	const float3 live_b = lerp(live_g, yellowing, 0.25f * yb * yb);
-#ifdef GRIZZLY_VULKAN
 	float3 c = lerp(live_b, dead, dead_mix) * (lerp(0.88f, 1.12f, B.hc) * lerp(0.86f, 1.14f, vb));
-#else
-	float3 c = lerp(live_b, dead, saturate(sen_v * 2.0f)) * (lerp(0.88f, 1.12f, B.hc) * lerp(0.86f, 1.14f, vb));
-#endif
 	// A worn blade is blotched: stretches of it browned by rust, mildew and the sun, more of them as the stand wears
 	// (the season's wear) and on dead tissue; their places are the blade's own.
 	{
@@ -375,9 +352,7 @@ float3	grass_colour	(grass_blade B, uint p, float t, float3 n_world)
 	c = lerp(c, 0.85f, 0.8f * da_season_env.w * saturate(n_world.y * 2.0f - 0.5f) * smoothstep(0.3f, 0.6f, t));
 	return c;
 }
-#ifdef GRIZZLY_VULKAN
 float3	grass_colour	(grass_blade B, uint p, float t, float3 n_world)	{ return grass_colour_tri(B, p, t, n_world, 0u); }
-#endif
 
 // The colour of a culm's seed head at its stage (old heads on thatch culms are weathered thatch).
 // A grass head is a cluster of small spikelets with air and shade between them: darker than the ramp's colour

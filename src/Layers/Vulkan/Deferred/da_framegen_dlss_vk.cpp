@@ -94,7 +94,7 @@ public:
 
     // The plugin keeps the presenting queue until it has read the frame.
     bool PresentsUnderQueueLock() const override { return true; }
-    // "VSync with Frame Generation is only supported on D3D12" (NVIDIA's guide, 22.5).
+    // NVIDIA's guide (22.5) supports no VSync with frame generation here.
     bool TakesVsync() const override { return false; }
 };
 dlssg_vk_swapchain_provider g_dlssg_vk_swapchain;

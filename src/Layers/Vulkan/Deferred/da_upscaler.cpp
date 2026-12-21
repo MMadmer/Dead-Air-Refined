@@ -74,10 +74,9 @@ public:
 
 const UpscalerBackend* da_find_backend(UpscalerKind kind)
 {
-    const u32 api = da_render_api();
     for (size_t i = 0; i < g_da_backend_count; ++i)
     {
-        if (g_da_backends[i].kind == kind && g_da_backends[i].api == api)
+        if (g_da_backends[i].kind == kind)
             return &g_da_backends[i];
     }
     return nullptr;
@@ -115,11 +114,6 @@ void da_upscaler_register_caps_hook(UpscalerCapsHook hook)
     g_da_caps_hooks[g_da_caps_hook_count++] = hook;
 }
 
-u32 da_render_api()
-{
-    return RImplementation.GetBackendAPI() == IRender::BackendAPI::Vulkan ? 13 : 12;
-}
-
 int da_upscaler_support(UpscalerKind kind)
 {
     // Before the device exists nothing can be asked (user.ltx runs that early).
@@ -134,18 +128,8 @@ int da_upscaler_support(UpscalerKind kind)
 UpscalerCaps da_upscaler_caps()
 {
     UpscalerCaps caps;
-    caps.api = da_render_api();
     caps.fsr = true;
     caps.dlss = da_upscaler_support(UpscalerKind::DLSS) == 1;
-    // The DX12 renderer is offered (renderer_r5 among the renderer tokens) only on an adapter that
-    // passed its probe.
-    if (IConsole_Command* renderer = Console ? Console->GetCommand("renderer") : nullptr)
-    {
-        IConsole_Command::TInfo modes;
-        renderer->Info(modes);
-        caps.dx12 = caps.api == 12 || strstr(modes, "renderer_r5") != nullptr;
-        caps.vk = caps.api == 13 || strstr(modes, "renderer_r6") != nullptr;
-    }
     for (size_t i = 0; i < g_da_caps_hook_count; ++i)
         g_da_caps_hooks[i](caps);
     return caps;

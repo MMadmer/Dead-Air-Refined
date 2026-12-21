@@ -74,14 +74,14 @@ VertexFormatPairs VertexFormatList[] = {{gvk::DECLTYPE_FLOAT1, gvk::FORMAT_R32_F
     {gvk::DECLTYPE_FLOAT4, gvk::FORMAT_R32G32B32A32_FLOAT},
     {gvk::DECLTYPE_COLOR,
         gvk::FORMAT_R8G8B8A8_UNORM}, // Warning. Explicit RGB component swizzling is nesessary	//	Not available
-    {gvk::DECLTYPE_UBYTE4, gvk::FORMAT_R8G8B8A8_UINT}, // Note: Shader gets UINT values, but if Direct3D 9 style integral
+    {gvk::DECLTYPE_UBYTE4, gvk::FORMAT_R8G8B8A8_UINT}, // Note: Shader gets UINT values, but if integral
     // floats are needed (0.0f, 1.0f... 255.f), UINT can just be converted
     // to float32 in shader.
     {gvk::DECLTYPE_SHORT2,
-        gvk::FORMAT_R16G16_SINT}, // Note: Shader gets SINT values, but if Direct3D 9 style integral floats
+        gvk::FORMAT_R16G16_SINT}, // Note: Shader gets SINT values, but if integral floats
     // are needed, SINT can just be converted to float32 in shader.
     {gvk::DECLTYPE_SHORT4,
-        gvk::FORMAT_R16G16B16A16_SINT}, // Note: Shader gets SINT values, but if Direct3D 9 style integral
+        gvk::FORMAT_R16G16B16A16_SINT}, // Note: Shader gets SINT values, but if integral
     // floats are needed, SINT can just be converted to float32 in
     // shader.
     {gvk::DECLTYPE_UBYTE4N, gvk::FORMAT_R8G8B8A8_UNORM},
@@ -100,7 +100,7 @@ gvk::Format ConvertVertexFormat(gvk::DeclType dx9FMT)
             return VertexFormatList[i].m_dx11FMT;
     }
 
-    VERIFY(!"ConvertVertexFormat didn't find appropriate dx11 vertex format!");
+    VERIFY(!"ConvertVertexFormat didn't find appropriate vertex format!");
     return gvk::FORMAT_UNKNOWN;
 }
 
@@ -136,7 +136,7 @@ LPCSTR ConvertSemantic(gvk::DeclUsage Semantic)
             return VertexSemanticList[i].m_dx11Semantic;
     }
 
-    VERIFY(!"ConvertSemantic didn't find appropriate dx11 input semantic!");
+    VERIFY(!"ConvertSemantic didn't find appropriate input semantic!");
     return 0;
 }
 

@@ -36,7 +36,7 @@ void load_presets()
     CInifile ini(path, TRUE);
     constexpr cpcstr prefix = "shader_fire_";
     constexpr cpcstr prefix_blast = "shader_blast_";
-    // What the volume takes differently from a preset the DirectX renderers read as well: a section that inherits it.
+    // What the volume takes differently from a preset: a section that inherits it.
     constexpr cpcstr prefix_volume = "shader_volume_";
     const size_t prefix_len = xr_strlen(prefix);
     const size_t prefix_blast_len = xr_strlen(prefix_blast);

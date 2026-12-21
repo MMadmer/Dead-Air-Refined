@@ -1,10 +1,10 @@
--- Walks the ray tracing settings of the RTX category in one session (docs/dead-air/dx12-features/dxr.md 9):
+-- Walks the ray tracing settings of the RTX category in one session (docs/dead-air/render-features/raytracing.md 9):
 -- each step sets its console values, restarts the renderer when the effects change (the rows are
 -- depend="vid"), waits for the frame to settle, takes its shots and measures the frame rate
--- (tools\qa\Run-WaterQa.ps1 -Scenario rtx_check -ExtraArgs "-r5 -always_active"). The log carries
+-- (tools\qa\Run-WaterQa.ps1 -Scenario rtx_check -ExtraArgs "-always_active"). The log carries
 -- "[qa] step <name> rt=... fps <x> caps <r__caps>" per step and the [gpu] lines of r__gpu_log
--- (rt_scene, rt_sun, rt_ao, rt_refl). RT steps are skipped where r__caps says rt=0 (DirectX 11, no
--- DXR 1.1, -dx12_no_rt), and the DLSS step where there is no DLSS.
+-- (rt_scene, rt_sun, rt_ao, rt_refl). RT steps are skipped where r__caps says rt=0 (no Vulkan ray
+-- queries, -vk_no_rt), and the DLSS step where there is no DLSS.
 --
 -- Header globals:
 --   qa_only = "rt_off,shadows"    keeps just the named steps, in their order here;

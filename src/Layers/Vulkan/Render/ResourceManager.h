@@ -21,10 +21,6 @@ namespace xray::render::RENDER_NAMESPACE
 {
 class CConstantBuffer;
 
-// Engine-private shader flag (never reaches the compiler): compile with FXC even in a DXC session
-// (DXBC twins, dxc.md 3.6). The shader maps key such a shader with a "|fxc" suffix.
-constexpr u32 RSC_FXC = 1u << 31;
-
 // Texture seasons (r__season, xrEngine/da_season.h). The latched overlay folders (one per texture
 // category) textures resolve against now, null until the first sync; it moves only in
 // CResourceManager::SyncTextureSeason.
@@ -73,7 +69,6 @@ public:
     using map_Matrix = xr_map<const char*, CMatrix*, str_pred>;
     using map_Constant = xr_map<const char*, CConstant*, str_pred>;
     using map_RT = xr_map<const char*, CRT*, str_pred>;
-    //	DX10 cut DEFINE_MAP_PRED(const char*,CRTC*,			map_RTC,		map_RTCIt,			str_pred);
     using map_VS = xr_map<const char*, SVS*, str_pred>;
     using map_GS = xr_map<const char*, SGS*, str_pred>;
     using map_HS = xr_map<const char*, SHS*, str_pred>;
@@ -89,7 +84,6 @@ private:
     map_Matrix m_matrices;
     map_Constant m_constants;
     map_RT m_rtargets;
-    //	DX10 cut map_RTC												m_rtargets_c;
     map_VS m_vs;
     map_PS m_ps;
     map_GS m_gs;
@@ -101,8 +95,6 @@ private:
 
     xr_vector<SState*> v_states;
     xr_vector<SDeclaration*> v_declarations;
-    // [dx12:gd] begin members
-    // [dx12:gd] end members
     xr_vector<SGeometry*> v_geoms;
     xr_vector<R_constant_table*> v_constant_tables;
 
@@ -181,8 +173,6 @@ public:
     CRT* _CreateRT(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount = 1, u32 slices_num = 1, Flags32 flags = {});
     void _DeleteRT(const CRT* RT);
 
-//	DX10 cut CRTC*							_CreateRTC			(LPCSTR Name, u32 size,	gvk::LegacyFormat f);
-//	DX10 cut void							_DeleteRTC			(const CRTC*	RT	);
 
 
     SGS* _CreateGS(LPCSTR Name, u32 flags = 0);
@@ -212,12 +202,10 @@ public:
 
     SDeclaration* _CreateDecl(const VertexElement* dcl);
     void _DeleteDecl(const SDeclaration* dcl);
-    // [dx12:gd] begin api
     // The declaration of base plus one per-instance u32 GDREF in slot 1 (GPU-driven trees), and a
     // geometry over it; cached like their plain counterparts.
     SDeclaration* _CreateDeclGD(const SDeclaration* base);
     SGeometry* CreateGeomGD(SDeclaration* dcl, VertexBufferHandle vb, IndexBufferHandle ib, u32 vb_stride);
-    // [dx12:gd] end api
 
     STextureList* _CreateTextureList(STextureList& L);
     void _DeleteTextureList(const STextureList* L);

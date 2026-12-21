@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The SPIR-V words the reflection reads (a subset of the SPIR-V 1.6 specification) and a bounds-checked walk over
-// a module's instructions. Shared by the reflection and by the tools that patch modules (pack_convert).
+// a module's instructions, shared by the reflection, the container and the compiler.
 #pragma once
 
 #include "gvk_shader.h"

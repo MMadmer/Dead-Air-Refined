@@ -156,7 +156,7 @@ BOOL R_constant_table::parseResources(const gs::Reflection& reflection, u32 dest
         }
 
         pcstr name = resource.name.c_str();
-        ref_constant C = get(name, dx9compatibility ? type : u16(-1));
+        ref_constant C = get(name);
         if (!C)
         {
             C = table.emplace_back(xr_new<R_constant>());

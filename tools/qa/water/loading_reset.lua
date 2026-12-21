@@ -1,7 +1,7 @@
 -- Copyright (c) 2026 Grizzly
 -- Released under the MIT licence, see License.txt
 
--- The loading screen over a renderer reset (tools\qa\Run-WaterQa.ps1 -Scenario loading_reset -ExtraArgs "-r6"):
+-- The loading screen over a renderer reset (tools\qa\Run-WaterQa.ps1 -Scenario loading_reset):
 -- ray tracing switched off as the options apply it, then vid_restart twice. Each reset precaches its frames behind
 -- the loading screen's own presenter, so the game's presents and the presenter's run side by side. The log carries
 -- each step's marker; a run that hangs or crashes never prints the last one.

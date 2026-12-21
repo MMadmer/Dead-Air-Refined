@@ -1193,7 +1193,7 @@ A game that reads descriptions states `asset-descriptions` in its version resour
 normal `<name>_n` and the surface `<name>_rma` (roughness, metalness, ambient occlusion, height), as
 DDS or KTX2. A surface of a model the game loads (an `.ogf`, not level geometry) wears one when its
 shader is `models\pbr` (`models\pbr_aref` cuts it out by the base colour's coverage) and its texture is
-`<name>`; the Vulkan renderer shades it by its roughness and metalness, DirectX by its roughness alone.
+`<name>`; the renderer shades it by its roughness and metalness.
 These shaders are scripts of the renderer: a level's compiler takes the shaders of `shaders.xr` and
 compiles no level geometry with them.
 
@@ -1694,7 +1694,7 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   `r2_fxaa`, `r__smaa` and `r__taa`, which a preset file must not set. A saved profile without an
   `r__aa` line takes the one its preset used to give, once. AMD FSR (`r__fsr`) and NVIDIA DLSS
   (`r__dlss`) replace anti-aliasing while either runs and switch each other off; frame generation
-  is `r__framegen`. See `DX12_RENDERER.md` for the whole console contract.
+  is `r__framegen`. See `VULKAN_RENDERER.md` section 6 for the whole console contract.
 - `appdata\qa_autoexec.ltx`, the measurement hook, still executes last of all.
 - Every node of the old basic and advanced pages is still in `ui_mm_opt.xml` and
   `ui_mm_opt_16.xml` (`tab_video`, `video_adv`), next to the new `video_page`. An addon that ships
@@ -1716,18 +1716,11 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   `<control>_<row>` of `video_page` in the xml, because only a node can bind a console command. A
   row whose command the running renderer lacks is left out, and a `[caps]` row only shows where
   `r__caps` reports its key (the DLSS row on NVIDIA RTX, for example).
-- The renderer is a choice again in 1.5.0: DirectX 11 (`renderer_r4`) or DirectX 12
-  (`renderer_r5`, offered only where the adapter passes the DX12 probe), applied at the next
-  start. What follows is how the choice was taken away before, and still holds for the lower
-  modes. Every entry of the old list (`Dx9 R2`, `Dx9 R2.5`,
-  `Dx10 R3`, `Dx11 R4`) was the same D3D11 module: the ones below R4 only created a
-  feature-level 10 device - no SM5, no compute, so the water ripple solver and the GTAO filter do
-  not compile there and ran as `stub_default` - and R2 dropped the advanced post-processing on top.
-  On a card with feature level 11 the engine now lists R4 alone and takes it whatever `user.ltx`
-  says (an old `renderer renderer_r2` line costs one "Invalid syntax" at start and is written back
-  as `renderer_r4` by the next save). `-r3`, `-r2.5` and `-r2` on the command line still bring the
-  lower modes back, for debugging. The video tab builds the renderer combo hidden, because
-  `ui_mm_opt_main.script` reads it on every refresh; in the old `tab_video` layout the rows below
+- The renderer is no choice since 1.7.0: Vulkan (`renderer_r6`) is the only one. The `renderer`
+  command is fixed to `renderer_r6` and never saved, a `renderer` line of an older `user.ltx`
+  changes nothing, and `-r1` to `-r6` on the command line are ignored. Scripts that compare the
+  renderer's id take the paths of the old R3 and up. The video tab builds the renderer combo
+  hidden, because `ui_mm_opt_main.script` reads it on every refresh; in the old `tab_video` layout the rows below
   it moved up into its place and its nodes sit in the freed slot at the bottom, so a page script
   that still shows them covers nothing.
 - Two more rows left the advanced page: the screen-space sun shafts (`r2_sss_enable`) ride the
@@ -1735,25 +1728,26 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   several times over - and the visor dirt (`r2_lensdirt`) is on everywhere but lights only behind
   a mask HUD (see The visor). Both are runtime commands now: a session override, never saved.
 
-## DirectX 12 and mod shaders
+## Mod shaders on the Vulkan renderer
 
-The DirectX 12 renderer (`xrRender_R5.dll`) runs the same `shaders\r3` files as DirectX 11, with
-one extra define, `SMAP_ARRAY`: the sun's shadow map is a `Texture2DArray` there, so a shader that
-samples `s_smap` goes through `SMAP_TC(uv)` from `shadow.h` instead of a bare `float2`.
+The renderer (`xrRender_R6.dll`) runs the `shaders\r3` files with one extra define, `SMAP_ARRAY`: the
+sun's shadow map is a `Texture2DArray`, so a shader that samples `s_smap` goes through `SMAP_TC(uv)`
+from `shadow.h` instead of a bare `float2`.
 
-### The compiler: DXC and Shader Model 6.6
+### The compiler: DXC to SPIR-V
 
-On DirectX 12 every engine shader, a loose override of a mod included, is compiled by Microsoft's
-DXC into DXIL at Shader Model 6.6 (lower when the GPU tops out lower); `dxcompiler.dll` and
-`dxil.dll` ship next to `xrEngine.exe`. DirectX 11 keeps FXC. What that means for a mod shader:
+Every engine shader, a loose override of a mod included, is compiled by Microsoft's DXC into SPIR-V
+for Vulkan 1.3 at Shader Model 6.6 (lower when the GPU tops out lower); `dxcompiler.dll` ships next
+to `xrEngine.exe`, and there is no other compiler. What that means for a mod shader
+(`vulkan-native/SHADERS.md` has the whole binding model):
 
-- The source goes through FXC's preprocessor with the engine's include rules and macros, then DXC
-  compiles it as HLSL 2018 with row-major matrices and `-flegacy-resource-reservation`, so explicit
-  `register()` bindings keep the slots FXC gives them. The warnings FXC never printed (implicit
-  truncation, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
-- Extra macros, never defined for FXC: `GRIZZLY_DXC=1`, `GRIZZLY_SM=66`, `GRIZZLY_WAVE_LANES=<n>` only where the
-  GPU has wave operations, `GRIZZLY_MIN16=1` only where it honours 16-bit minimum precision. Put Shader
-  Model 6 code behind them, and the same file still builds for DirectX 11.
+- DXC's preprocessor reads the source with the engine's include rules and macros and compiles it as
+  HLSL 2018 (2021 for mesh and amplification shaders) with row-major matrices; constant buffers keep
+  Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
+  (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
+- Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
+  `GRIZZLY_WAVE_LANES=<n>` only where the GPU has wave operations, `GRIZZLY_MIN16=1` only where it
+  honours 16-bit minimum precision. Put Shader Model 6 code behind them.
 - DXC refuses what FXC let through:
   - a second `SV_Position` input (a `float4 pos2d : SV_Position` parameter next to an input struct
     that already has one): read the struct's;
@@ -1762,42 +1756,31 @@ DXC into DXIL at Shader Model 6.6 (lower when the GPU tops out lower); `dxcompil
     `tc + float2(col, row) / size`;
   - DX9 effect types such as `uniform texture2D`: write `Texture2D`;
   - code that needed `D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY`.
-  16-bit types (`min16float`, `float16`) in a constant buffer fail on both compilers.
-- A shader DXC cannot build still renders: the log gets `! [dxc] <file>:<line>: <first error>`, FXC
-  compiles that shader, and the other stages of its pass are rebuilt with FXC too (`! [dxc] pass ...:
-  DXBC twins for vs (the ps fell back to FXC)`), because a D3D12 pipeline cannot mix DXIL and DXBC.
-  It costs a second compile and shows in `* [dxc] shaders: ... N on FXC, M twins, K refused by DXC`.
-  Fix the shader rather than lean on it: mesh and ray-tracing shaders have no FXC path.
-- Cache: `appdata\shaders_cache_grizzly\r5_dxil\<tag>\` (DXIL) and `r5\` (the FXC fallback), both keyed
-  by the source's CRC, so an edited file recompiles.
-- Check without the game: `tools\qa\Test-Shaders.ps1 -Dxc -Shader <name>` compiles a shader the way
-  the DirectX 12 module does (`-Sm 6_0` for the oldest model the engine accepts);
-  `python tools\qa\Check-ShaderLinkage.py --compiler dxc --filter <name>` links it with DXIL
-  signatures against every pass that uses it.
-- To take DXC out: `r__dxc 0` (saved, applies at the next start) or `-dx12_no_sm6` on the command
-  line. Both also switch mesh-shader grass and ray tracing off, which need DXIL. `-dxc_plain` keeps
-  DXC without the wave, quad and 16-bit paths (a driver that mishandles them).
+  16-bit types (`min16float`, `float16`) in a constant buffer fail as well.
+- A shader DXC cannot build is not made: the log gets `! [dxc] <shader>: <first error>` with the
+  defines it was compiled with, and what draws with it draws nothing. There is no second compiler to
+  fall back on, so fix the shader.
+- Cache: `appdata\shaders_cache_grizzly\r6_v2\<tag>\` (`-plain` appended under `-dxc_plain`), keyed by
+  the source's CRC, so an edited file recompiles; the release's own shaders come precompiled with
+  the game.
+- Check without the game: `python tools\qa\Check-DxcShaders.py --filter <name>` compiles a shader
+  the way the renderer does, in every permutation; `python tools\qa\Check-ShaderLinkage.py --filter
+  <name>` links it against every pass that uses it.
+- `-dxc_plain` on the command line compiles the engine shaders without the wave, quad and 16-bit
+  paths (a driver that mishandles them).
 
-### Rules D3D12 enforces
+### Stage linkage
 
-Two rules D3D11 never enforced now matter:
-
-- **A pixel shader reads exactly what its vertex shader writes.** D3D12 checks the pair when it
-  builds the pipeline: every input of the pixel shader needs an output with the same semantic and
-  index, in the same register, with a component mask that covers it. D3D11 matched registers and
-  let a mismatch read garbage; D3D12 refuses the pipeline and the draw is skipped, with the file
-  names in the log (`[d3d12] graphics pipeline ... refused` followed by `vs '...', ps '...'`).
+- **A pixel shader input its vertex shader does not write reads garbage**, as it did on Direct3D
+  11: the renderer matches the stages by semantic and index and gives an unwritten input a
+  location nothing writes (`vk_spirv.cpp`). A pipeline the driver refuses is skipped, with the
+  file names in the log once (`! a graphics pipeline was refused (<result>): vs <name>, ps <name>`).
   `python tools\qa\Check-ShaderLinkage.py --filter <name>` checks a shader against every pass
   that uses it before the game ever loads it.
-- **Depth tests need a depth buffer** and stencil needs a stencil plane: a state that asks for
-  them without one is dropped from the pipeline, as D3D11 ignored it.
-
-A loose shader override that breaks one of them works on DirectX 11 and draws nothing on DirectX
-12, so test both.
 
 ### Tree vertex shaders: the GPU-driven block
 
-On DirectX 12 trees are culled, animated by the wind and drawn by the GPU (`r__gpu_driven`: by
+On GPUs that support it trees are culled, animated by the wind and drawn by the GPU (`r__gpu_driven`: by
 default while the CPU is the frame's bottleneck). A tree takes that path when every pass of its HQ, LQ
 and shadow elements has a GPU-driven variant: the engine recompiles the pass's vertex shader as
 `<name>(DA_TREE_GD,)`, and the result has to take the per-instance input `uint gd_ref : GDREF`. The
@@ -1814,7 +1797,7 @@ CPU as well.
 
 ### Grass vertex shaders: mesh-shader grass
 
-On DirectX 12 GPUs with mesh shaders (tier 1, Shader Model 6.5, `r__caps` `ms=1`) grass is drawn by
+On GPUs with mesh shaders (`VK_EXT_mesh_shader`, Shader Model 6.5, `r__caps` `ms=1`) grass is drawn by
 an amplification and a mesh shader (`deffer_detail_cull.as`, `deffer_detail_mesh.ms`) with the same
 maths as the vertex shaders, shared through `da_detail_common.h`; the pixel shader
 `deffer_base_aref_flat.ps` is common to both paths.
@@ -1837,12 +1820,12 @@ static geometry of a mod is traced without any change.
 
 ### Video rows and `r__caps`
 
-DirectX 12 adds these rows to Options -> Video: async compute (screen group), DirectStorage texture
-loading (quality group) and the RTX group (ray-traced reflections, sun shadows, ambient occlusion,
-ray tracing quality), which no quality preset touches. Variable rate shading rides the quality
-presets (High and Extreme); GPU-driven trees and mesh grass have no row. A script reads what the
-session can run from `get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `ms`, `sm`,
-`acq`, `dxc`, `dstorage`, ...; the keys are listed in `DX12_RENDERER.md` section 8).
+The RTX group of Options -> Video (ray-traced reflections, sun shadows, ambient occlusion, ray
+tracing quality) is shown on every GPU and active where hardware ray tracing is; no quality preset
+touches it. Variable rate shading rides the quality presets (High and Extreme); GPU-driven trees
+and mesh grass have no row. A script reads what the session can run from
+`get_console():get_string("r__caps")` (`rt`, `rt_tier`, `vrs`, `ms`, `sm`, `gd`, `dlss`, `fsr`,
+`xess`, ...; the keys are listed in `VULKAN_RENDERER.md` section 6).
 
 ## How far things are drawn
 
@@ -1873,11 +1856,10 @@ reached past a 40 m middle box. The fade ends at 7/8 of the far box, where the t
 volumetric shafts are drawn over the far box, so they reach as far as the shadows now. The seam between
 two boxes is a band, not a line (1.6.0): over the outer fifth of the near and the middle map's square
 (`r__sun_cascade_blend`, a share of its half-width, 0.2) the light crosses over from this map to the
-next, where the next one's square holds the pixel. On Vulkan (1.7.0) it is a crossfade: both passes
+next, where the next one's square holds the pixel. Since 1.7.0 it is a crossfade: both passes
 light the band and add up, each with its own share (`da_sun_seam.h`), so the band holds no pattern
-whatever the anti-aliasing. The DirectX renderers leave a share of the band's pixels to the next map by
-interleaved gradient noise, turning with the frame under TAA and the upscalers, a still pattern of dots
-without them. Each map has its own casters - the vegetation draws its leaves
+whatever the anti-aliasing (the DirectX renderers left a share of its pixels to the next map by
+interleaved gradient noise, a still pattern of dots without TAA). Each map has its own casters - the vegetation draws its leaves
 into the near one, its clusters into the middle and its blobs into the far one - so at a hard seam
 the shadows round the player sharpened into detail at once as it swept over them. Session
 overrides, never saved: `r__sun_cascade_mid`, `r__sun_cascade_far`, `r__sun_shadow_fade`,
@@ -1927,20 +1909,20 @@ grass and shrubs; translucent casters stay live. The face sizes of the lamps ste
 lamp or the torch never settles and keeps the stock face. The fill takes every static caster in
 the frustum, none dropped for its distance to the camera. The picture is the same with and without
 it (the user's `light_test` hall at night: 0.2 % of the pixels apart, the lamps' flicker); the game
-thread there went 31.7-32.9 to 34.2 FPS on Vulkan and 46.9-47.7 to 49.0 on DirectX 11, with 90 of
+thread there went 31.7-32.9 to 34.2 FPS on Vulkan, with 90 of
 its 101 faces cached. `r__light_shadow_cache` (1; 0 the stock faces, QA: 2 logs the faces' modes).
 
 ## Lamp lighting: instanced volumes, faces recorded in parallel
 
-On DirectX 11, 12 and Vulkan the lamps no longer go through the stock accumulation (two stencil
+The lamps no longer go through the stock accumulation (two stencil
 draws and a lighting draw per lamp, each with its own pipeline). An atlas batch's lamps are records
 in one buffer and at most six instanced draws of the stock volume meshes, front faces with the
 scene's depth test or, where the near plane cuts a volume, back faces with it inverted; one shader
 (`da_light_volume.ps`) shades every lamp as `accum_base.ps` did. The shadow faces are culled and
 recorded on the worker threads into command lists, run in batch order. Details:
 docs/dead-air/LIGHT_VOLUMES.md. For mods: the `accum_spot_*`, `accum_omni_*` and `accum_base`
-shaders light nothing there; a lamp's `spot_texture` still projects. `light_test` at night: 47.6
-to 56-60 FPS on DirectX 11, 41 to 48-52 on DirectX 12, 39.4 to 45-50 on Vulkan, the same picture.
+shaders light nothing there; a lamp's `spot_texture` still projects. `light_test` at night: 39.4
+to 45-50 FPS on Vulkan, the same picture.
 
 ## Lamp falloff
 
@@ -1965,7 +1947,7 @@ Blood (a red mark) is wet, everything else matte. A packed normal cannot blend a
 target's alpha, so the coverage is a dither turning with the frame that TAA resolves - without a
 temporal filter a cut at half the coverage, which leaves no dots (Vulkan, `da_dither.h`); the write
 masks keep every other channel (the per-target mask needs independent blending, which
-`dx11StateManager::SetColorWriteEnable(rt, mask)` turns on). Look constants: `r__wmark_gbuf` (1; 0
+`CStateManager::SetColorWriteEnable(rt, mask)` turns on). Look constants: `r__wmark_gbuf` (1; 0
 the stock marks, QA: 2 paints every mark's quad), `r__wmark_bump` (3), `r__wmark_gloss_blood`
 (0.2), `r__wmark_gloss` (0).
 
@@ -1976,9 +1958,8 @@ showed their pattern on every flat wall, and the two lowest presets had no AO at
 turns every frame (an R2 step) and a temporal pass gathers the turns (`gtao_temporal.ps`): last
 frame's AO reprojected through the previous view-projection, clamped to this frame's 3x3 range so
 a moving occluder leaves no trail, dropped where the stored depth is not the depth landing there
-(3 %), blended in at 0.12; a cut or a missed frame starts it over. The filter (pixel and the
-DirectX 12 compute job alike) writes `$user$gtao_cur`, the temporal pass `$user$ssao_temp` (what
-`combine_1` samples) and the history pair. The slices follow the preset - 1 on Low (the cheap
+(3 %), blended in at 0.12; a cut or a missed frame starts it over. The filter writes
+`$user$gtao_cur`, the temporal pass `$user$ssao_temp` (what `combine_1` samples) and the history pair. The slices follow the preset - 1 on Low (the cheap
 tier; the temporal pass makes it whole), 2 on Default, 3 above - and GTAO now runs from Low up
 (Minimum keeps AO off, Default left the stock SSAO): 0.37, 0.41-0.50 and 0.46-0.49 ms at 1440p.
 `r__gtao_slices`, `r__gtao_temporal` (1), `r__gtao_blend` (0.12), re-applied by the preset sync.
@@ -2113,11 +2094,10 @@ plays and every script around it are untouched; the sparks, the heat haze and th
 the fire stay the sprites they were. There is no other flame: a fire is its volume, at any distance
 and on every preset, and one that holds no grid is not drawn.
 
-This is the Vulkan renderer's fire. The DirectX renderers are frozen and keep the fire they had (a
-flame marched on a quad, the volume for the nearest fire on the two top presets): they read
-`[shader_fire_<name>]` alone, so that section's values are theirs. What the volume takes differently
-is written in `[shader_volume_<name>]`, a section that inherits the preset; the Vulkan renderer reads
-it where the file has one and the preset itself otherwise.
+The preset is `[shader_fire_<name>]`, whose values the DirectX renderers' flame marched on a quad
+until 1.7.0. What the volume takes differently is written in `[shader_volume_<name>]`, a section
+that inherits the preset; the renderer reads it where the file has one and the preset itself
+otherwise.
 
 ```ini
 [shader_fire]        ; particle effect name -> preset section, or "off" to draw nothing
@@ -3349,7 +3329,7 @@ reflected ray that met no geometry - every near puddle's, since it leaves steepl
 `L_hemi_color`, the ambient light, several times darker than a storm sky, while a far puddle's ray
 met the lit fog on screen. The wet pass now computes the terrain's own mask (`da_puddles`, the same
 call as the G-buffer and reflection passes; the fill map and ripple field are bound for it in
-`dx11RainBlender.cpp`) and inside it keeps only the rain rings on a levelled normal. A missed ray
+`RainBlender.cpp`) and inside it keeps only the rain rings on a levelled normal. A missed ray
 reflects the sky pixel its direction lands on if there is one on screen and the fog colour
 otherwise (the bare dome under the cloud deck is as dark as the ambient). While it rains the
 Fresnel is capped at 0.45: rings roughen the water everywhere, and the far puddles were perfect
@@ -3752,7 +3732,7 @@ the rules at the top of the list script:
 - `[groups] order` and `[group_<id>] rows` - comma lists, so a module's `.ltxp` appends
   (`+rows = ...`); `[captions]` - `<row> = <string id>`, else `ui_mm_<row>`.
 - The hint of a row is `st_da_x64_<page>_hint_<row>`; the video page's greyed-out rows have their
-  own (`..._aa_upscaler`, `..._framegen_dx11`, ...). The shared templates (list, header, row,
+  own (`..._aa_upscaler`, `..._framegen_unsupported`, ...). The shared templates (list, header, row,
   caption, number) are the node `option_list`.
 
 Script rows are how the subtitles got onto the Sound page: `closecaption.script` builds its radio

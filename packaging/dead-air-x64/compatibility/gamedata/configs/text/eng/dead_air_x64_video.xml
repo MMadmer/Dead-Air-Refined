@@ -23,9 +23,6 @@
 		<text>Color grading</text>
 	</string>
 	<!-- Captions of the video rows that have no stock string (dead_air_x64_video_options.ltx, [captions]). -->
-	<string id="ui_mm_da_renderer">
-		<text>Renderer</text>
-	</string>
 	<string id="ui_mm_da_aa">
 		<text>Anti-aliasing</text>
 	</string>
@@ -43,9 +40,6 @@
 	</string>
 	<string id="ui_mm_da_upscale_sharpness">
 		<text>FSR/DLSS sharpness</text>
-	</string>
-	<string id="ui_mm_da_async_compute">
-		<text>Async compute</text>
 	</string>
 	<string id="ui_mm_da_rt_reflections">
 		<text>Ray-traced reflections</text>
@@ -84,22 +78,7 @@
 	<string id="st_opt_grass_distance_maximum">
 		<text>Maximum</text>
 	</string>
-	<!-- Values of the renderer's combos: st_opt_<token> (the combo tries it before the token itself). -->
-	<string id="st_opt_renderer_r2">
-		<text>DirectX 10 (R2)</text>
-	</string>
-	<string id="st_opt_renderer_r2.5">
-		<text>DirectX 10 (R2.5)</text>
-	</string>
-	<string id="st_opt_renderer_r3">
-		<text>DirectX 10 (R3)</text>
-	</string>
-	<string id="st_opt_renderer_r4">
-		<text>DirectX 11</text>
-	</string>
-	<string id="st_opt_renderer_r5">
-		<text>DirectX 12</text>
-	</string>
+	<!-- The renderer combo of the stock page: st_opt_<token> (the combo tries it before the token itself). -->
 	<string id="st_opt_renderer_r6">
 		<text>Vulkan</text>
 	</string>
@@ -196,15 +175,6 @@
 	<string id="st_opt_st_fg_dlss_x6">
 		<text>NVIDIA DLSS 6x</text>
 	</string>
-	<string id="st_opt_st_async_off">
-		<text>Off</text>
-	</string>
-	<string id="st_opt_st_async_auto">
-		<text>Auto</text>
-	</string>
-	<string id="st_opt_st_async_on">
-		<text>On</text>
-	</string>
 	<string id="st_opt_st_rt_low">
 		<text>Low</text>
 	</string>
@@ -218,12 +188,6 @@
 		<text>Ultra</text>
 	</string>
 	<!-- Hints of the video tab: st_da_x64_video_hint_<row>, and the reasons a row is greyed out. -->
-	<string id="st_da_x64_video_hint_renderer">
-		<text>DirectX 11, DirectX 12 or Vulkan: the same picture and effects. Frame generation needs DirectX 12. Takes effect after a game restart.</text>
-	</string>
-	<string id="st_da_x64_video_hint_renderer_no_dx12">
-		<text>The GPU or its driver does not support DirectX 12 the way the game needs it, so only DirectX 11 is available.</text>
-	</string>
 	<string id="st_da_x64_video_hint_resolution">
 		<text>Screen resolution. With AMD FSR or NVIDIA DLSS the game renders at a lower resolution and upscales to this one.</text>
 	</string>
@@ -246,7 +210,7 @@
 		<text>Syncs frames to the monitor's refresh rate. On: no tearing, at the cost of a little input lag; a frame rate below the refresh rate is not cut down further. Adaptive: synced while the frame rate keeps up with the monitor, tearing instead of stutter when it falls below.</text>
 	</string>
 	<string id="st_da_x64_video_hint_preset">
-		<text>Overall graphics quality: draw and shadow distances, grass, reflections and effects. Anti-aliasing is a setting of its own. Higher is heavier on the GPU. On DirectX 12 the two highest presets shade flat and dark areas at a reduced rate.</text>
+		<text>Overall graphics quality: draw and shadow distances, grass, reflections and effects. Anti-aliasing is a setting of its own. Higher is heavier on the GPU. The two highest presets shade flat and dark areas at a reduced rate.</text>
 	</string>
 	<string id="st_da_x64_video_hint_grass_distance">
 		<text>How far away grass is drawn. A higher level shows grass farther out and puts more load on the GPU. The grass is equally thick at every level. Choosing a graphics quality preset sets it to the same level.</text>
@@ -266,20 +230,14 @@
 	<string id="st_da_x64_video_hint_xess">
 		<text>Intel XeSS does what AMD FSR does, with a neural network: its own fast model on Intel Arc cards, a universal one on the others. Native AA keeps the resolution and only anti-aliases. Replaces AMD FSR and NVIDIA DLSS.</text>
 	</string>
-	<string id="st_da_x64_video_hint_xess_dx11">
-		<text>On DirectX 11 Intel XeSS runs only on Intel Arc cards. Choose DirectX 12 or Vulkan under Renderer and restart the game.</text>
-	</string>
 	<string id="st_da_x64_video_hint_xess_unsupported">
 		<text>The GPU or its driver cannot run Intel XeSS: it needs Shader Model 6.4 with DP4a (most GPUs since 2018).</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen">
-		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. DirectX 12 and Vulkan only; the list holds what the GPU supports.</text>
+		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. The list holds what the GPU supports.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen_hags">
-		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. DirectX 12 and Vulkan only; the list holds what the GPU supports. NVIDIA DLSS (GeForce RTX 40 and newer, RTX 20 and 30 on Vulkan) needs Windows' hardware-accelerated GPU scheduling (Settings - System - Display - Graphics) turned on and a reboot.</text>
-	</string>
-	<string id="st_da_x64_video_hint_framegen_dx11">
-		<text>Frame generation needs DirectX 12 or Vulkan: choose one under Renderer and restart the game.</text>
+		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. The list holds what the GPU supports. NVIDIA DLSS (GeForce RTX 40 and newer, RTX 20 and 30 on Vulkan) needs Windows' hardware-accelerated GPU scheduling (Settings - System - Display - Graphics) turned on and a reboot.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen_unsupported">
 		<text>The GPU or its driver does not support frame generation.</text>
@@ -289,15 +247,6 @@
 	</string>
 	<string id="st_da_x64_video_hint_upscale_sharpness_off">
 		<text>Sharpening for AMD FSR and NVIDIA DLSS: it works only while one of them is on.</text>
-	</string>
-	<string id="st_da_x64_video_hint_async_compute">
-		<text>DirectX 12: GTAO shading and water ripples are computed alongside the shadows and the G-buffer. Same image, a shorter frame where the graphics card gains from it; Auto turns it on only there (not on NVIDIA cards, where it measured slower).</text>
-	</string>
-	<string id="st_da_x64_video_hint_async_compute_dx11">
-		<text>DirectX 12 only.</text>
-	</string>
-	<string id="st_da_x64_video_hint_async_compute_unsupported">
-		<text>The graphics card or driver has no separate compute queue.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_reflections">
 		<text>Water and rain puddles reflect the world traced by the GPU's ray tracing cores: also what is off screen or hidden, out to the far shore. From Medium quality, wet and glossy surfaces, the weapon in hand included, reflect what surrounds them instead of the sky.</text>
@@ -314,14 +263,8 @@
 	<string id="st_da_x64_video_hint_rt_quality">
 		<text>Resolution, reach and number of rays of the ray traced effects. Low: hard shadows, half-resolution occlusion and lighting, shorter reflections, no reflections on glossy surfaces, lamp shadows from shadow maps. Medium: traced shadows of the 8 nearest lamps. High: full resolution, the farthest reflections, 16 lamps. Ultra: more rays per pixel, full-resolution lighting and reflections and 32 lamps, for the most powerful graphics cards.</text>
 	</string>
-	<string id="st_da_x64_video_hint_rt_dx11">
-		<text>Ray tracing needs DirectX 12 or Vulkan: choose one of them under Renderer and restart the game.</text>
-	</string>
-	<string id="st_da_x64_video_hint_rt_dx11_nohw">
-		<text>Ray tracing needs DirectX 12 or Vulkan and a GPU with hardware ray tracing.</text>
-	</string>
 	<string id="st_da_x64_video_hint_rt_unsupported">
-		<text>The GPU or its driver has no hardware ray tracing (DXR 1.1, Vulkan ray queries): GeForce RTX, Radeon RX 6000 and newer, Intel Arc.</text>
+		<text>The GPU or its driver has no hardware ray tracing (Vulkan ray queries): GeForce RTX, Radeon RX 6000 and newer, Intel Arc.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_quality_off">
 		<text>Quality of the ray traced effects: it matters only while one of them is on.</text>

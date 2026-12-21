@@ -820,16 +820,6 @@ bool da_sl_constants(const StreamlineCamera& camera)
     return true;
 }
 
-sl::Resource da_sl_texture(gvk::Resource* resource, u32 d3d12State)
-{
-    // Direct3D 11 resources carry no state: Streamline expects 0 (COMMON) for all of them.
-    UNUSED(d3d12State);
-    sl::Resource texture(sl::ResourceType::eTex2d, resource, 0u);
-    // The constructor leaves the Vulkan flags uninitialised.
-    texture.flags = 0;
-    return texture;
-}
-
 sl::Resource da_sl_texture(const gvk::NativeImage& image)
 {
     sl::Resource texture(sl::ResourceType::eTex2d, image.image, image.memory, image.view, image.layout);

@@ -3,7 +3,7 @@
 -- every frame of two seconds through r__capture: a light that flips between frames shows as a jump of the
 -- frames' mean brightness (tools\qa\frame_flips.py). qa_render_cmds are console commands run first.
 --
---   tools\qa\dx12\Invoke-Dx12Stand.ps1 -Name view-r6 -Scenario user_view -Save <save> -ExtraArgs "-r6 -always_active"
+--   tools\qa\stand\Invoke-Stand.ps1 -Name view-r6 -Scenario user_view -Save <save> -ExtraArgs "-always_active"
 local stage, t0, frames, fps_frames, segment = 0, 0, 0, 0, 0
 
 local function cmd(s)

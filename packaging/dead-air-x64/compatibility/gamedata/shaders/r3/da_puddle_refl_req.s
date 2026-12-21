@@ -1,4 +1,4 @@
--- The ray traced reflections' requests of the rain puddles (phase_rt_reflections, dxr.md 3.7): a
+-- The ray traced reflections' requests of the rain puddles (phase_rt_reflections, raytracing.md 3.7): a
 -- fullscreen pass over the G-buffer into $user$rt_refl_req, the puddle mask and ripple normal of
 -- da_puddle_refl.ps. No blending: every pixel writes its request (zero where there is no puddle).
 

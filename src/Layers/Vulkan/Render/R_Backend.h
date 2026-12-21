@@ -456,7 +456,7 @@ public:
         u32 instanceCount);
     ICF void Render(gvk::PrimitiveType T, u32 startV, u32 PC);
 
-    // DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.2).
+    // Native features.
     // The per-instance stream in IA slot 1 (null unbinds): cached like slot 0, forgotten by Invalidate.
     void set_InstanceStream(gvk::Buffer* buffer, u32 stride);
     // maxCount indexed instanced triangle-list draws, 20-byte records of args from offset, with the
@@ -567,9 +567,7 @@ private:
     ref_geom vs_TL;
 
 private:
-    //	DirectX 11+ internal functionality
-    // void CreateConstantBuffers();
-    // void DestroyConstantBuffers();
+    //	Internal functionality
     // false = no input layout could be created for the bound declaration and vertex shader;
     // the caller must not issue the draw (a null layout is not a legal draw state)
     bool ApplyVertexLayout();

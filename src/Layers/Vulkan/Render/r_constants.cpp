@@ -67,14 +67,10 @@ ref_constant R_constant_table::get(const shared_str& S, u16 type /*= u16(-1)*/) 
     return nullptr;
 }
 
-/// !!!!!!!!FIX THIS FOR DX11!!!!!!!!!
 void R_constant_table::merge(R_constant_table* T)
 {
     if (!T)
         return;
-
-    if (T->dx9compatibility)
-        dx9compatibility = true;
 
     // Real merge
     xr_vector<ref_constant> table_tmp;
@@ -82,8 +78,8 @@ void R_constant_table::merge(R_constant_table* T)
     for (u32 it = 0; it < T->table.size(); it++)
     {
         ref_constant src = T->table[it];
-        ref_constant C = get(src->name.c_str(), dx9compatibility ? src->type : u16(-1));
-        if (!C || (dx9compatibility && C->type != src->type))
+        ref_constant C = get(src->name.c_str());
+        if (!C)
         {
             C = xr_new<R_constant>(); //.g_constant_allocator.create();
             C->name = src->name;
@@ -122,7 +118,7 @@ void R_constant_table::merge(R_constant_table* T)
         });
     }
 
-    //	TODO:	DX11:	Implement merge with validity check
+    //	TODO: Implement merge with validity check
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)
     {
         m_CBTable[id].reserve(m_CBTable[id].size() + T->m_CBTable[id].size());

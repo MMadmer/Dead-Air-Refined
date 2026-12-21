@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The loading screen's presenter through Vulkan (xrEngine/da_loading_presenter.h). It behaves as the Direct3D 11 one
-// of the DirectX renderers (xrRenderDX11/da_loading_d3d11.cpp): a thread, a popup window over the game's client area, a
-// queue of the renderer's device and a command pool of its own. A frame is drawn into an image, read back and given to
+// The loading screen's presenter through Vulkan (xrEngine/da_loading_presenter.h): a thread, a popup window over the
+// game's client area, a queue of the renderer's device and a command pool of its own. A frame is drawn into an image, read back and given to
 // the window through GDI: the game's swap chain stays the only one of the device (show_frame).
 // Layers are made on the processor and drawn as textured quads; a video is taken from the
 // Media Foundation media engine in system memory (a WIC bitmap) and plays its sound through the engine; a mod's shader
@@ -108,7 +107,9 @@ SamplerState smp : register(s0);
 struct v2p { float2 Tex0 : TEXCOORD0; float4 Color : COLOR; float4 HPos : SV_Position; };
 float4 main(v2p I) : SV_Target { return s_base.Sample(smp, I.Tex0) * I.Color; })";
 
-constexpr const wchar_t* kCompileArgs[] = { L"-Wno-conversion", L"-Wno-for-redefinition", L"-Wno-effects-syntax", L"-I", L"." };
+// A screen's pixel shader sees the defines the engine's own compile gives every shader of r3 (da_dxc.cpp).
+constexpr const wchar_t* kCompileArgs[] = { L"-Wno-conversion", L"-Wno-for-redefinition", L"-Wno-effects-syntax", L"-I", L".",
+    L"-D", L"GRIZZLY_DXC=1", L"-D", L"GRIZZLY_VULKAN=1" };
 
 struct QuadConstants
 {
@@ -1204,7 +1205,6 @@ private:
         WNDCLASSEXW wc{ sizeof(wc) };
         wc.lpfnWndProc = window_proc;
         wc.hInstance = GetModuleHandleW(nullptr);
-        // A class of its own: the DirectX renderers' presenter registers another procedure under its name.
         wc.lpszClassName = L"GrizzlyLoadingScreenVulkan";
         wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
         RegisterClassExW(&wc);

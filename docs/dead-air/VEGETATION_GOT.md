@@ -1,14 +1,15 @@
 # Ghost of Tsushima as the vegetation reference (1.6.3)
 
 Ghost of Tsushima (Sucker Punch; the Director's Cut on PC) draws dense grass, pampas, flowering meadows and wind-swept
-forests at a high frame rate. Besides DOOM Eternal (the GPU-driven geometry, `DX12_RENDERER.md`), it is the mod's
+forests at a high frame rate. Besides DOOM Eternal (the GPU-driven geometry, `render-features/gpudriven.md`), it is the mod's
 reference for everything the wind and the plants do. This file is what its renderer does with them, read from its data
 and its executable, what the mod took in 1.6.3 and what it did not, and why. The plants themselves: `GRASS.md`,
 `SHRUBS.md`, `TREES.md`; the wind: `WEATHER.md`.
 
-What is said here of the shrubs is of the 1.6 generator (sprays, clusters, blobs and fruit groups made on the GPU), the
-DirectX renderers' to this day. Under Vulkan the bushes are SpeedTree models since 1.7.0 (`SHRUBS.md`): its tiers, its
-`shrubs` timer and its `r__shrubs_cut` are gone there, the trees' cut takes the bushes' parts.
+What is said here of the shrubs is of the 1.6 generator (sprays, clusters, blobs and fruit groups made on the GPU), which
+went with the DirectX renderers in 1.7.0. The bushes are SpeedTree models since (`SHRUBS.md`): its tiers, its `shrubs`
+timer and its `r__shrubs_cut` are gone, the trees' cut takes the bushes' parts. The measurements marked DX11 or DX12
+below were taken on those renderers.
 
 ## How it was read
 
@@ -248,7 +249,7 @@ summed), the bend pass bends them too. The grass, its generation and the trees s
 gusts and the sheen are free); the shrubs' frame pick on its worker (`shrubs_cpu`) is some 0.05-0.25 ms a heading dearer
 for the cut's routes (Cordon summed 2.12 -> 2.49 ms, the meadow 2.58 -> 2.9-3.65, noisy); it runs on a worker, and the
 render thread waits for it only when it is late (`veg_wait`, 0.1-1.2 ms a heading in 1.6.3). The shots of both match but
-for the wind's sway. The local lights' casters: `tools/qa/water/veg_light.lua` (DX11 and Vulkan).
+for the wind's sway. The local lights' casters: `tools/qa/water/veg_light.lua`.
 
 ## Measuring
 

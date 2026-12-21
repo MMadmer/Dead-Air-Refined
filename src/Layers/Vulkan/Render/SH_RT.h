@@ -9,11 +9,11 @@ public:
     enum : u32 // extends xr_resource_flagged flags
     {
         /*RF_REGISTERED = xr_resource_flagged::RF_REGISTERED,*/
-        CreateUAV = 1 << 1, // Self descriptive. DX11-specific.
-        CreateSurface = 1 << 2, // Creates depth-stencil or offscreen plain surface instead of texture. DX9-specific.
+        CreateUAV = 1 << 1, // Self descriptive.
+        CreateSurface = 1 << 2, // Creates depth-stencil or offscreen plain surface instead of texture.
         CreateBase = 1 << 3, // Creates basic RTV from backbuffer or DSV (depending on format)
         // A chain of mip levels, their count in the bits from MipsShift (the target view is level 0's; the trees'
-        // billboard atlas, whose levels the bake writes). DX11-specific.
+        // billboard atlas, whose levels the bake writes).
         CreateMips = 1 << 4,
         MipsShift = 8,
     };
@@ -61,33 +61,4 @@ struct resptrcode_crt : public resptr_base<CRT>
 };
 typedef resptr_core<CRT, resptrcode_crt> ref_rt;
 
-/*	//	DX10 cut
-//////////////////////////////////////////////////////////////////////////
-class		CRTC	:	public xr_resource_named	{
-public:
-    IDirect3DCubeTexture9*	pSurface;
-    IDirect3DSurface9*		pRT[6];
-    ref_texture				pTexture;
-
-    u32						dwSize;
-    gvk::LegacyFormat				fmt;
-
-    u64						_order;
-
-    CRTC					();
-    ~CRTC					();
-
-    void				create			(LPCSTR name, u32 size, gvk::LegacyFormat f);
-    void				destroy			();
-    void				reset_begin		();
-    void				reset_end		();
-    IC BOOL				valid			()	{ return !pTexture; }
-};
-struct 		resptrcode_crtc	: public resptr_base<CRTC>
-{
-    void				create			(LPCSTR Name, u32 size, gvk::LegacyFormat f);
-    void				destroy			()	{ _set(NULL);		}
-};
-typedef	resptr_core<CRTC,resptrcode_crtc>		ref_rtc;
-*/
 } // namespace xray::render::RENDER_NAMESPACE

@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Intel XeSS Super Resolution's runtime (Externals/xess/README.md): libxess.dll for the DirectX 12 and Vulkan modules,
-// libxess_dx11.dll for the DirectX 11 one, loaded once by the absolute path next to the executable and never unloaded
-// (contexts may outlive any owner). The entry points are taken by name, so a missing DLL only leaves XeSS out.
+// Intel XeSS Super Resolution's runtime (Externals/xess/README.md): libxess.dll, loaded once by the absolute path next
+// to the executable and never unloaded (contexts may outlive any owner). The entry points are taken by name, so a missing DLL only leaves XeSS out.
 #pragma once
 
 #include <xess/xess.h>

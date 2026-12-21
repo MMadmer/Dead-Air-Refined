@@ -28,13 +28,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
     sampleCount = SampleCount;
     n_slices = slices_num;
 
-    //	DirectX 10 supports non-power of two textures
-    // Pow2
-    // if (!btwIsPow2(w) || !btwIsPow2(h))
-    //{
-    //	if (!HW.Caps.raster.bNonPow2)	return;
-    //}
-
     // Check width-and-height of render target surface
     if (w > gvk::REQ_TEXTURE2D_U_OR_V_DIMENSION)
         return;
@@ -126,10 +119,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
 
         if (SampleCount > 1)
         {
-            // For feature level 10.0 and lower we can't have both SRV and DSV for a texture
-            if (HW.FeatureLevel <= gvk::FEATURE_LEVEL_10_0 && useAsDepth)
-                desc.BindFlags &= ~gvk::BIND_SHADER_RESOURCE; // remove SRV flag
-
             if (RImplementation.o.msaa_opt)
             {
                 desc.SampleDesc.Quality = u32(gvk::STANDARD_MULTISAMPLE_PATTERN);
@@ -140,7 +129,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
         {
             dwFlags |= CreateUAV;
 
-            if (HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && !useAsDepth && SampleCount == 1 &&
+            if (!useAsDepth && SampleCount == 1 &&
                 HW.CheckFormatSupport(dx11FMT, gvk::FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW))
             {
                 desc.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
@@ -311,94 +300,4 @@ void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 
     _set(RImplementation.Resources->_CreateRT(Name, w, h, f, SampleCount, slices_num, flags));
 }
 
-//////////////////////////////////////////////////////////////////////////
-/*	DX10 cut
-CRTC::CRTC			()
-{
-    if (pSurface)	return;
-
-    pSurface									= NULL;
-    pRT[0]=pRT[1]=pRT[2]=pRT[3]=pRT[4]=pRT[5]	= NULL;
-    dwSize										= 0;
-    fmt											= gvk::FMT_UNKNOWN;
-}
-CRTC::~CRTC			()
-{
-    destroy			();
-
-    // release external reference
-    DEV->_DeleteRTC	(this);
-}
-
-void CRTC::create	(LPCSTR Name, u32 size,	gvk::LegacyFormat f)
-{
-    R_ASSERT	(HW.pDevice && Name && Name[0] && size && btwIsPow2(size));
-    _order		= CPU::QPC();	//Device.GetTimerGlobal()->GetElapsed_clk();
-
-    HRESULT		_hr;
-
-    dwSize		= size;
-    fmt			= f;
-
-    // Get caps
-    //gvk::Caps9	caps;
-    //R_CHK		(HW.pDevice->GetDeviceCaps(&caps));
-
-    //	DirectX 10 supports non-power of two textures
-    // Pow2
-    //if (!btwIsPow2(size))
-    //{
-    //	if (!HW.Caps.raster.bNonPow2)	return;
-    //}
-
-    // Check width-and-height of render target surface
-    if (size>D3Dxx_REQ_TEXTURECUBE_DIMENSION)		return;
-
-    //	TODO: DX11: Validate cube texture format
-    // Validate render-target usage
-    //_hr = HW.pD3D->CheckDeviceFormat(
-    //	HW.DevAdapter,
-    //	HW.m_DriverType,
-    //	HW.Caps.fTarget,
-    //	gvk::LEGACY_USAGE_RENDERTARGET,
-    //	gvk::RTYPE_CUBETEXTURE,
-    //	f
-    //	);
-    //if (FAILED(_hr))					return;
-
-    // Try to create texture/surface
-    DEV->Evict					();
-    _hr = HW.pDevice->CreateCubeTexture	(size, 1, gvk::LEGACY_USAGE_RENDERTARGET, f, gvk::POOL_DEFAULT, &pSurface,NULL);
-    if (FAILED(_hr) || (0==pSurface))	return;
-
-    // OK
-    Msg			("* created RTc(%s), 6(%d)",Name,size);
-    for (u32 face=0; face<6; face++)
-        R_CHK	(pSurface->GetCubeMapSurface	((gvk::CubemapFaces)face, 0, pRT+face));
-    pTexture	= DEV->_CreateTexture	(Name);
-    pTexture->surface_set						(pSurface);
-}
-
-void CRTC::destroy		()
-{
-    pTexture->surface_set	(0);
-    pTexture				= NULL;
-    for (u32 face=0; face<6; face++)
-        _RELEASE	(pRT[face]	);
-    _RELEASE	(pSurface	);
-}
-void CRTC::reset_begin	()
-{
-    destroy		();
-}
-void CRTC::reset_end	()
-{
-    create		(*cName,dwSize,fmt);
-}
-
-void resptrcode_crtc::create(LPCSTR Name, u32 size, gvk::LegacyFormat f)
-{
-    _set		(DEV->_CreateRTC(Name,size,f));
-}
-*/
 } // namespace xray::render::RENDER_NAMESPACE

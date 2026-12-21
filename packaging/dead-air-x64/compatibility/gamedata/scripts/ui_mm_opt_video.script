@@ -16,24 +16,19 @@ end
 -- st_da_x64_video_hint_<row>.
 local VIDEO_LAYOUT = "dead_air_x64_video_options.ltx"
 
--- Token ids of the renderer's commands (docs\dead-air\DX12_RENDERER.md, section 2).
-local RENDERER_DX12 = 7
-local RENDERER_VK = 8
 local FRAMEGEN_FSR = 1
 -- DLSS frame generation: the token is the multiplier (2 = 2x, 6 = 6x).
 local FRAMEGEN_DLSS_FIRST, FRAMEGEN_DLSS_LAST = 2, 6
 -- The quality preset's tokens (_preset); the grass distance selector's tiers have the same ids.
 local PRESET_IDS = { Minimum = 0, Low = 1, Default = 2, High = 3, Extreme = 4 }
 
--- The DirectX 12 rows (docs\dead-air\dx12-features\PLAN.md 2.6): always shown, greyed with the reason
--- where the running renderer or the card cannot run them, like frame generation. The RTX rows are
--- ray tracing, a category of its own that no quality preset touches; they run on Vulkan too.
 -- The upscalers, one at a time.
 local UPSCALERS = { "fsr", "dlss", "xess" }
 local UPSCALER_IDS = { fsr = true, dlss = true, xess = true }
+-- The RTX rows are ray tracing, a category of its own that no quality preset touches: always shown,
+-- greyed with the reason where the card cannot run them, like frame generation.
 local RT_EFFECTS = { "rt_reflections", "rt_shadows", "rt_gi", "rtao" }
-local DX12_ROWS = { "async_compute", "rt_reflections", "rt_shadows", "rt_gi", "rtao", "rt_quality" }
-local VULKAN_ROWS = { rt_reflections = true, rt_shadows = true, rt_gi = true, rtao = true, rt_quality = true }
+local RT_ROWS = { "rt_reflections", "rt_shadows", "rt_gi", "rtao", "rt_quality" }
 
 -- The stock ui_mm_opt_main.script fills the numbers beside these sliders by name, every frame.
 local LEGACY_READOUTS = {
@@ -45,8 +40,7 @@ local LEGACY_READOUTS = {
 	vibrance = { "vibrance_track", "vibrance_val" },
 }
 
--- What the running renderer and the card can do: r__caps, "api=12;dx12=1;dlss=1;...". A key the
--- string does not carry, or no such command at all (an older renderer), reads 0.
+-- What the card can do: r__caps, "dlss=1;fsrfg=1;rt=1;...". A key the string does not carry reads 0.
 local function read_caps()
 	local caps = setmetatable({}, { __index = function() return 0 end })
 	for key, value in string.gmatch(get_console():get_string("r__caps") or "", "([%w_]+)%s*=%s*([^;%s]+)") do
@@ -74,11 +68,8 @@ function opt_video:InitControls(x, y, xml, handler)
 			self[legacy[1]], self[legacy[2]] = row.ctrl, row.readout
 		end
 
-		-- The dialog's own names for the two combos it has callbacks for.
-		if (id == "renderer") then
-			handler.combo_renderer = row.ctrl
-			handler:Register(row.ctrl, "combo_renderer")
-		elseif (id == "preset") then
+		-- The dialog's own name for the combo it has a callback for.
+		if (id == "preset") then
 			handler.combo_preset = row.ctrl
 			handler:Register(row.ctrl, "combo_preset")
 		elseif (UPSCALER_IDS[id]) then
@@ -87,14 +78,12 @@ function opt_video:InitControls(x, y, xml, handler)
 		end
 	end
 
-	-- ui_mm_opt_main reads the renderer combo on every refresh, and the preset combo is all of the
-	-- options group it refreshes and saves (an empty group stops the game): a layout without their
-	-- rows still gets both, hidden.
-	if not (handler.combo_renderer) then
-		handler.combo_renderer = xml:InitComboBox("tab_video:list_renderer", self)
-		handler:Register(handler.combo_renderer, "combo_renderer")
-		handler.combo_renderer:Show(false)
-	end
+	-- The options dialog of an addon may read the renderer combo on every refresh, and the preset
+	-- combo is all of the options group it refreshes and saves (an empty group stops the game): both
+	-- are there, hidden when the layout has no row for them. The renderer is Vulkan alone.
+	handler.combo_renderer = xml:InitComboBox("tab_video:list_renderer", self)
+	handler:Register(handler.combo_renderer, "combo_renderer")
+	handler.combo_renderer:Show(false)
 	if not (handler.combo_preset) then
 		handler.combo_preset = xml:InitComboBox("tab_video:list_presets", self)
 		handler:Register(handler.combo_preset, "combo_preset")
@@ -121,12 +110,8 @@ function opt_video:InitStates()
 	local caps = self.caps
 	local has_string = dead_air_x64_option_list.has_string
 
-	if (caps.dx12 ~= 1) then
-		self:SetState("renderer", false, "st_da_x64_video_hint_renderer_no_dx12")
-	end
-
 	-- Frame generation: every entry the card lacks leaves the list (the first SetCurrentValues
-	-- applies it); the row stays, greyed with the reason, when nothing is left or DX12 is not on.
+	-- applies it); the row stays, greyed with the reason, when nothing is left.
 	local framegen = self.rows.framegen
 	if (framegen) then
 		if (caps.fsrfg ~= 1) then
@@ -143,46 +128,28 @@ function opt_video:InitStates()
 		if (hags and has_string("st_da_x64_video_hint_framegen_hags")) then
 			framegen.hint = "st_da_x64_video_hint_framegen_hags"
 		end
-		if (caps.api ~= 12 and caps.api ~= 13) then
-			framegen.off_hint = "st_da_x64_video_hint_framegen_dx11"
-		elseif (caps.fsrfg ~= 1 and caps.dlssg ~= 1) then
+		if (caps.fsrfg ~= 1 and caps.dlssg ~= 1) then
 			framegen.off_hint = hags and "st_da_x64_video_hint_framegen_hags" or "st_da_x64_video_hint_framegen_unsupported"
 		end
 	end
 
-	-- The DirectX 12 rows: what holds for the whole session is decided here (off_hint), the renderer
-	-- combo's current choice in Refresh (dx11_hint).
-	local function dx12_row(id, dx11_hint, available, unavailable_hint)
-		local row = self.rows[id]
-		if not (row) then
-			return
-		end
-		row.dx11_hint = dx11_hint
-		if (caps.api ~= 12) and not (VULKAN_ROWS[id] and caps.api == 13) then
-			row.off_hint = dx11_hint
-		elseif not (available) then
-			row.off_hint = unavailable_hint
-		end
-	end
-	dx12_row("async_compute", "st_da_x64_video_hint_async_compute_dx11", caps.acq == 1,
-		"st_da_x64_video_hint_async_compute_unsupported")
-	-- Without hardware ray tracing DirectX 12 alone would not help: that hint says so.
-	local rt_dx11 = (caps.rt_tier >= 11) and "st_da_x64_video_hint_rt_dx11" or "st_da_x64_video_hint_rt_dx11_nohw"
-	for _, id in ipairs(DX12_ROWS) do
-		if (id ~= "async_compute") then
-			dx12_row(id, rt_dx11, caps.rt == 1, "st_da_x64_video_hint_rt_unsupported")
+	-- Ray tracing needs a card with hardware ray tracing.
+	if (caps.rt ~= 1) then
+		for _, id in ipairs(RT_ROWS) do
+			if (self.rows[id]) then
+				self.rows[id].off_hint = "st_da_x64_video_hint_rt_unsupported"
+			end
 		end
 	end
 
-	-- XeSS runs on DirectX 12 and Vulkan on any recent GPU, on DirectX 11 on Intel Arc alone.
 	local xess = self.rows.xess
 	if (xess and caps.xess ~= 1) then
-		xess.off_hint = (caps.api == 11) and "st_da_x64_video_hint_xess_dx11" or "st_da_x64_video_hint_xess_unsupported"
+		xess.off_hint = "st_da_x64_video_hint_xess_unsupported"
 	end
 
 	-- The combos the rules read hold no value until the dialog reads its groups; read these now,
 	-- so the first state is right with any ui_mm_opt_main (the stock one never calls Refresh).
-	for _, id in ipairs({ "renderer", "fsr", "dlss", "xess" }) do
+	for _, id in ipairs(UPSCALERS) do
 		if (self.rows[id]) then
 			self.rows[id].ctrl:SetCurrentOptValue()
 		end
@@ -280,36 +247,22 @@ function opt_video:Refresh()
 	local sharpening = self:IsOn("fsr") or self:IsOn("dlss")
 	self:SetState("aa", not (sharpening or self:IsOn("xess")), "st_da_x64_video_hint_aa_upscaler")
 	self:SetState("upscale_sharpness", sharpening, "st_da_x64_video_hint_upscale_sharpness_off")
-	-- XeSS where it cannot run on this renderer and card: greyed with the reason (InitStates).
+	-- XeSS where it cannot run on this card: greyed with the reason (InitStates).
 	local xess = self.rows.xess
 	if (xess) then
 		self:SetState("xess", xess.off_hint == nil, xess.off_hint)
 	end
 
-	local renderer = self.rows.renderer
-	local chosen = (renderer ~= nil) and renderer.ctrl:CurrentID() or nil
-	local dx11_chosen = (chosen ~= nil) and (chosen ~= RENDERER_DX12)
-	local vulkan_chosen = (chosen == RENDERER_VK)
-	-- Frame generation runs on DirectX 12 and Vulkan.
-	local fg_renderer = (chosen == nil) or (chosen == RENDERER_DX12) or (chosen == RENDERER_VK)
 	local framegen = self.rows.framegen
 	if (framegen) then
-		local off_hint = framegen.off_hint
-		if not (off_hint) and not fg_renderer then
-			off_hint = "st_da_x64_video_hint_framegen_dx11"
-		end
-		self:SetState("framegen", off_hint == nil, off_hint)
+		self:SetState("framegen", framegen.off_hint == nil, framegen.off_hint)
 	end
 
-	-- The DirectX 12 rows: greyed while DirectX 11 is chosen too; the ray tracing quality only means
-	-- something while an effect is ticked.
-	for _, id in ipairs(DX12_ROWS) do
+	-- The ray tracing quality only means something while an effect is ticked.
+	for _, id in ipairs(RT_ROWS) do
 		local row = self.rows[id]
 		if (row) then
 			local off_hint = row.off_hint
-			if not (off_hint) and dx11_chosen and not (vulkan_chosen and VULKAN_ROWS[id]) then
-				off_hint = row.dx11_hint
-			end
 			if not (off_hint) and (id == "rt_quality") and not self:AnyRtEffect() then
 				off_hint = "st_da_x64_video_hint_rt_quality_off"
 			end

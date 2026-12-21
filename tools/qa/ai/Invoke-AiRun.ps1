@@ -4,7 +4,7 @@
 # gets the log, the probe's lines and run.txt (command, staged binaries, their SHA-256).
 #
 #   tools\qa\ai\Invoke-AiRun.ps1 -Name r1-ai-fair -Scenario ai_fair -Save foliage
-#   tools\qa\ai\Invoke-AiRun.ps1 -Name r4b-ai-save -Scenario ai_save -Save qa_ai_mid -Globals 'qa_ai_phase = "b"'
+#   tools\qa\ai\Invoke-AiRun.ps1 -Name ai-save-b -Scenario ai_save -Save qa_ai_mid -Globals 'qa_ai_phase = "b"'
 #   tools\qa\ai\Invoke-AiRun.ps1 -Name r6-ai-newgame -Scenario ai_newgame -NewGame
 #
 # -NewGame starts a new game instead of loading a save: the rig's axr_options.ltx gets the start the new-game screen
@@ -30,8 +30,8 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
 $bin = Join-Path $repo 'bin\x64\Release'
 $overlay = Join-Path $repo 'packaging\dead-air-x64\compatibility\gamedata'
-if (-not $env:DX12_LANE) { $env:DX12_LANE = 'ai-qa' }
-. (Join-Path $repo 'tools\qa\dx12\Dx12Locks.ps1')
+if (-not $env:STAND_LANE) { $env:STAND_LANE = 'ai-qa' }
+. (Join-Path $repo 'tools\qa\stand\StandLocks.ps1')
 $PreCommands = @($PreCommands | ForEach-Object { $_ -split ';' } | ForEach-Object Trim | Where-Object { $_ })
 
 # Every engine binary the rig already carries that differs from the build output (size or time).

@@ -65,7 +65,7 @@ struct da_framegen_registrar
     explicit da_framegen_registrar(const FrameGenBackend& backend) { da_framegen_register(backend); }
 };
 
-// ---- the manager (da_framegen.cpp; the DirectX 11 module answers "unavailable") -----------------
+// ---- the manager (da_framegen.cpp) ----------------------------------------------------------------
 
 // Renderer reset_begin, before any surface is released: the backend stops and the swap chain
 // finishes the presents it queued (they read the hudless copy).

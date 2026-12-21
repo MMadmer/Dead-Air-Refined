@@ -43,7 +43,6 @@ function Invoke-TreeRun([string]$Name, [string]$Steps, [string]$Overlay) {
         Save            = "trees"
         KeepShaderCache = $true
         Seconds         = 80 + 12 * ($Steps -split ';').Count
-        ExtraArgs       = "-r6"
         Out             = $Out
         PreCommands     = $preCommands
         Globals         = "qa_tree_plan = `"$Steps`""

@@ -1,13 +1,12 @@
 # Shaders of the Vulkan-native renderer
 
-The shader front of the renderer (`src/Layers/Vulkan/Shader`, library `xrVulkanShader`, namespace `gvk::shader`) and
-the converter of the shipped pack (`tools/vulkan_native/pack_convert`). The architecture is section 6 of
-`ARCHITECTURE.md`; this document is the contract those two keep.
+The shader front of the renderer (`src/Layers/Vulkan/Shader`, library `xrVulkanShader`, namespace `gvk::shader`).
+The architecture is section 6 of `ARCHITECTURE.md`; this document is the contract it keeps.
 
 ## 1. What the render code takes from the reflection
 
-Today every fact below comes from `ID3D12ShaderReflection` over the DXIL twin of the first container. In the new
-renderer each comes from `gvk::shader::Reflection`, read from the SPIR-V alone (`Reflect`) or stored in container v2.
+Every fact below comes from `gvk::shader::Reflection`, read from the SPIR-V alone (`Reflect`) or stored in container
+v2. Before the fork they came from `ID3D12ShaderReflection` over a DXIL twin the first container carried.
 
 | Caller | Call (Direct3D) | Fact | Where `Reflection` gives it |
 |---|---|---|---|
@@ -70,9 +69,6 @@ register, a resource without one as DXC's small binding. `-fspv-preserve-binding
 named registers can be reserved. `AssignRegisters` then applies rules 1 to 5, writes every binding and removes the
 unread resource variables with their names, decorations and places in the entry point's interface.
 
-The proof is `pack_convert --prove-compile` (13 shaders of every stage) and `--prove-all` (every source of the shader
-tree), section 6.
-
 ## 3. The reflection from SPIR-V
 
 `Reflect(words, count, out, error)` reads one module in one pass over its instructions; nothing is compiled.
@@ -121,7 +117,7 @@ names as the engine does. Instances are per thread. The fixed arguments (`Compil
 ```
 
 A compile that fails on `OpImageTexelPointer` (an image atomic needs its format in the module) is compiled once more
-without `-fspv-use-unknown-image-format`, as the present layer does. No DXIL is produced and `dxil.dll` is not needed.
+without `-fspv-use-unknown-image-format`. No DXIL is produced and `dxil.dll` is not needed.
 
 ## 5. Container v2
 
@@ -157,45 +153,3 @@ byte and every header field changed with a valid checksum is refused.
 The pack keeps its cache file around the container: `DXL1`, the source CRC, the object size, a reflection size of 0,
 CRC-32 (zlib) of the object, the object (container v2). The paths stay those of the present pack
 (`gamedata\shaders_cache_pack\r6_spirv\<device class>\...`).
-
-## 6. The converter and the gates
-
-```
-pack_convert --in <pack> (--out <folder> | --check-only) [--jobs <n>] [--dxc <folder>] [--list]
-pack_convert (--prove-compile | --prove-all) <shader root> [--dxc <folder>]
-```
-
-Built stand-alone: `cmake -S tools/vulkan_native/pack_convert -B <scratch> -G "Visual Studio 18 2026" -A x64`, then
-`cmake --build <scratch> --config Release`; it builds `xrVulkanShader` beside it and copies `dxcompiler.dll` from
-`Externals/dxc/bin/x64`.
-
-Per file the converter reads the cache file and the first container, gives the SPIR-V the bindings the layer gave it
-(`Renumber`, PrepareSpirv's rule from the container's register table), reflects it with the library and compares that
-with the DXIL twin's reflection through DXC's reflection interface. Without `--check-only` it writes container v2 to
-the same relative path under `--out` and reads it back. Nothing is compiled. The exit code is 0 when no difference
-is unexplained and nothing failed.
-
-The classes of difference that are properties of the old path, with their counts over the shipped pack (782 shaders)
-and a copy of the live cache (430):
-
-| Class | Pack | Cache | Why |
-|---|---|---|---|
-| input never read (DXIL keeps it, SPIR-V drops it) | 522 | 234 | DXIL's signature keeps an input with an empty read mask; SPIR-V removes it. Vulkan ignores vertex attributes no input takes. |
-| input patch constant the domain shader never loads | 10 | 15 | A domain shader's patch-constant table carries the hull's write mask, not a read mask; the elements are never loaded (`dx.op.loadPatchConstant` names none of them). |
-| resource the SPIR-V reads by device address | 3 | 47 | The ray tracing sources read the Direct3D path's tables of space 3 through buffer addresses under `GRIZZLY_SPIRV`. |
-| bindless array: space 100 + n is set 7, binding n | 2 | 20 | `rt_common.hlsli` declares the bindless arrays in spaces 100 and 101 for Direct3D and at set 7 for Vulkan. |
-
-Everything else - every resource's class, register, kind, dimension, element type, stride and array size, every
-constant buffer's register and size, every member's name, offset, size, class, type, rows, columns and elements,
-every signature element's system value, components and type, the group size - is the same for all of them.
-
-The proofs compare the library's compile with the DXIL twin by the same classes, plus one the pack does not show:
-**raw buffer read only through its 4-wide view** - da_raw_buffer.h under `GRIZZLY_SPIRV` makes the shader read
-`<name>_v4` (at `<name>`'s register) where the Direct3D source reads `<name>`; it is explained only when the view sits
-at the buffer's register.
-
-`--prove-compile` compiles 13 shaders of every stage (vs, ps, cs, ms, as, hs, ds) three ways: DXIL (the register
-table), the first container's SPIR-V renumbered as the layer did, and the library's `Compile`; it compares every
-resource's binding by name and requires binding = class base + register. `--prove-all` does the same for every
-source of a stage under the root that the proof's macros compile. The root is a full shader tree: the game's archives
-hold the r3 sources the repository's compatibility folder overlays (`common.h` among them).

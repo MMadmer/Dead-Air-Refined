@@ -154,7 +154,7 @@ void CRenderDevice::UpdateWindowProps()
     else
     {
         // Leaving and re-entering SDL's exclusive fullscreen restores the desktop display mode in
-        // between, which pulls the output out from under the swap chain: DXGI drops exclusive
+        // between, which pulls the output out from under the swap chain: it drops exclusive
         // ownership and with it the vblank pacing of Present. UpdateWindowProps runs on every
         // reset and on startup, so pay that price only when the requested mode is not applied yet.
         SDL_DisplayMode mode;
@@ -178,7 +178,7 @@ void CRenderDevice::UpdateWindowProps()
             mode.refresh_rate = psDeviceMode.RefreshRate;
             SDL_SetWindowDisplayMode(m_sdlWnd, &mode);
             SDL_SetWindowFullscreen(m_sdlWnd, SDL_WINDOW_FULLSCREEN);
-            // DXGI grants exclusive ownership of the output to the foreground window only; a
+            // Exclusive ownership of the output goes to the foreground window only; a
             // window that lost the foreground during the mode switch would be refused it.
             SDL_RaiseWindow(m_sdlWnd);
         }

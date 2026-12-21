@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Mesh-shader grass on DirectX 12 (docs/dead-air/dx12-features/mesh.md): the frame's hooks into the
-// detail manager's mesh path (DetailManager_MS.cpp). The R4 module and GPUs without mesh shaders
-// keep the vertex path.
+// Mesh-shader grass (docs/dead-air/render-features/mesh.md): the frame's hooks into the detail manager's
+// mesh path (DetailManager_MS.cpp). GPUs without mesh shaders keep the vertex path.
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE

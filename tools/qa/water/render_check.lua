@@ -1,6 +1,6 @@
 -- One look at the renderer: which API runs, what the adapter supports, frames through r__capture
 -- and the frame rate over a few seconds (tools\qa\Run-WaterQa.ps1 -Scenario render_check
--- [-ExtraArgs "-r5"]). A wrapper scenario may define qa_render_cmds (console commands run first).
+--). A wrapper scenario may define qa_render_cmds (console commands run first).
 -- qa_tga = true (with -ss_tga) is the parity mode of PLAN.md 0.6. On the first frame game time
 -- stops, the weather clock is pinned to the save's ten minutes, the header's weather is forced, the HUD weapon is hidden (its idle motion never repeats;
 -- qa_keep_hud = true keeps it) and eye adaptation turns instant; the wind service restarts from a
@@ -22,7 +22,7 @@ local function on_update()
 		-- The weather clock itself is pinned to the save's ten minutes: the level's clock still
 		-- moved a fraction of a second more in one run than in another before it stopped.
 		local _, _, _, h, mi = game.get_game_time():get(0, 0, 0, 0, 0, 0, 0)
-		-- qa_env_pin (h:mm, Invoke-Dx12Stand -Tga) holds the pin of the references: a slow load can
+		-- qa_env_pin (h:mm, Invoke-Stand -Tga) holds the pin of the references: a slow load can
 		-- carry the level clock across a ten-minute boundary before this frame.
 		cmd("env_time_pin " .. (qa_env_pin or string.format("%d:%02d:00", h, mi - mi % 10)))
 		if not qa_keep_hud then cmd("hud_weapon 0") end

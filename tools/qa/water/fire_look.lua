@@ -10,7 +10,7 @@
 -- "[qa] fire step <n> <step>" marks each one; "[qa] fire at ..." lists the campfires within 90 m.
 --   qa_fire_plan = "3,3,10;8,2,10;3,12,5|off"
 --
---   tools\qa\Run-WaterQa.ps1 -Name fire-look -Scenario fire_look -Save fire -KeepShaderCache -Seconds 120 -ExtraArgs "-r6"
+--   tools\qa\Run-WaterQa.ps1 -Name fire-look -Scenario fire_look -Save fire -KeepShaderCache -Seconds 120
 local c = get_console()
 local stage, t0, frames = "start", 0, 0
 local fire, home

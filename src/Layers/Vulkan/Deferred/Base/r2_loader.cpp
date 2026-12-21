@@ -468,7 +468,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
 #endif
 
             // Create and fill
-            //  TODO: DX11: Check fragmentation.
+            //  TODO: Check fragmentation.
             //  Check if buffer is less then 2048 kb
             const size_t dataSize = size_t(vCount) * vSize;
             const void* data = fs->pointer_contiguous(dataSize);
@@ -494,7 +494,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
 #endif
 
             // Create and fill
-            //  TODO: DX11: Check fragmentation.
+            //  TODO: Check fragmentation.
             //  Check if buffer is less then 2048 kb
             const size_t dataSize = size_t(iCount) * 2;
             const void* data = fs->pointer_contiguous(dataSize);

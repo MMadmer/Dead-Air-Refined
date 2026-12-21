@@ -48,9 +48,6 @@
 	<string id="ui_mm_loadingstages">
 		<text>Стадії завантаження</text>
 	</string>
-	<string id="renderer_rgl">
-		<text>Покр. повне освітлення (OpenGL)</text>
-	</string>
 	<string id="ui_mm_window_mode">
 		<text>Режим вікна</text>
 	</string>

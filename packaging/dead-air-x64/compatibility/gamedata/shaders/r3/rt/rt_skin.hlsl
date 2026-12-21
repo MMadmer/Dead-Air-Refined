@@ -1,4 +1,4 @@
-// Pre-skinning of a character for its acceleration structure (dxr.md 3.8): the bind-pose vertices
+// Pre-skinning of a character for its acceleration structure (raytracing.md 3.8): the bind-pose vertices
 // (the model's own vertBoned* data, uploaded once per model) through this frame's bone palette,
 // exactly as the skinning vertex shaders and the software skinner blend them, into the vertex
 // format the scene's own meshes use: float3 position, octahedral snorm16 normal, float2 texcoord.
@@ -8,8 +8,7 @@ cbuffer rt_skin_constants : register( b0 )
 	uint4	skin;		// x vertex count, y bones in the palette
 };
 
-#ifdef GRIZZLY_SPIRV
-// Vulkan: every character part of the frame in one dispatch (da_rt_scene.cpp). DaRtDispatch table 0
+// Every character part of the frame in one dispatch (da_rt_scene.cpp). DaRtDispatch table 0
 // holds the parts, table 1 the part of each group of 64 threads; a part names its source, palette
 // and output by device address. `skin.x` is the frame's groups: a row of the dispatch holds kSkinRow of them.
 static const uint	kSkinRow = 65535u;
@@ -28,17 +27,6 @@ static uint			skin_part_bones;
 #define SKIN_SOURCE( type, offset )		vk::RawBufferLoad<type>( skin_part_source + ( offset ) )
 #define SKIN_PALETTE( offset )			vk::RawBufferLoad<uint4>( skin_part_palette + ( offset ), 16 )
 #define SKIN_STORE( type, offset, value )	vk::RawBufferStore<type>( skin_part_out + ( offset ), value )
-#else
-// 64 bytes a vertex: position, normal, texcoord, bones 0-1, bones 2-3 (16 bits each), four weights.
-ByteAddressBuffer	skin_source		: register( t0, space3 );
-// Three float4 rows a bone, as the engine uploads sbones_array: dot( row, float4( p, 1 ) ).
-ByteAddressBuffer	skin_palette	: register( t1, space3 );
-RWByteAddressBuffer	skin_out		: register( u0, space3 );
-#define SKIN_SOURCE( type, offset )		skin_source.Load<type>( offset )
-#define SKIN_PALETTE( offset )			skin_palette.Load4( offset )
-#define SKIN_STORE( type, offset, value )	skin_out.Store<type>( offset, value )
-#define SKIN_BONES						skin.y
-#endif
 
 float3x4 skin_bone( uint bone )
 {
@@ -86,7 +74,6 @@ void skin_vertex( uint v )
 [numthreads( 64, 1, 1 )]
 void main( uint3 id : SV_DispatchThreadID )
 {
-#ifdef GRIZZLY_SPIRV
 	const uint group = id.y * kSkinRow + ( id.x >> 6 );
 	if ( group >= skin.x )
 		return;
@@ -101,9 +88,4 @@ void main( uint3 id : SV_DispatchThreadID )
 	skin_part_out = vk::RawBufferLoad<uint64_t>( record + 16u, 8 );
 	skin_part_bones = counts.y;
 	skin_vertex( v );
-#else
-	if ( id.x >= skin.x )
-		return;
-	skin_vertex( id.x );
-#endif
 }

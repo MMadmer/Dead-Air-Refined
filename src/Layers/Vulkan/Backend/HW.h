@@ -34,15 +34,13 @@ using InputElementDesc      = gvk::InputElementDesc;
 
 #include "Layers/Vulkan/Render/HWCaps.h"
 #include "Layers/Vulkan/Render/stats_manager.h"
-#include "Layers/xrRender/present_pacing.h"
 
 #include <SDL.h>
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// DirectX 12 capabilities beyond the Direct3D 11 feature set (docs/dead-air/dx12-features/infra.md 3.1),
-// filled by da_native_caps_on_device once the device exists: from the Direct3D 12 device on R5, from the
-// Direct3D 12 probe's cache on R4 (the adapter's tiers only), masked by the -dx12_no_* switches.
+// The device's capabilities beyond the base feature set, filled by da_native_caps_on_device once the device
+// exists, masked by the -vk_no_* switches.
 struct CHWNativeCaps
 {
     u32 raytracingTier{}; // gvk::RaytracingTier: 0, 10, 11, 12
@@ -56,20 +54,12 @@ struct CHWNativeCaps
     u32 waveLanesMin{};
     u32 waveLanesMax{};
     bool native16Bit{};
-    bool heapIndexing{};
-    bool enhancedBarriers{}; // reported only
-    u32 executeIndirectTier{};
     bool asyncCompute{}; // jobs run on the compute queue
 };
 
 class CHW
-    : public pureAppActivate,
-      public pureAppDeactivate
 {
 public:
-    CHW();
-    ~CHW();
-
     void CreateD3D();
     void DestroyD3D();
 
@@ -89,36 +79,22 @@ public:
     {
         return SelectFormat(feature, formats, count);
     }
-    bool UsingFlipPresentationModel() const;
     DeviceState GetDeviceState();
 
 public:
     void BeginScene();
     void EndScene();
     void Present();
-    // The DirectX 12 and Vulkan layers' pipelines to disk now (a level's precache is over), not only at shutdown:
+    // The layer's pipelines to disk now (a level's precache is over), not only at shutdown:
     // a crash or a killed process kept none of the session's.
     void SavePipelines();
-    // The DirectX 12 and Vulkan layers build in the background the pipelines their journals know whose shaders
+    // The layer builds in the background the pipelines its journal knows whose shaders
     // exist now (a level's shaders were created, its precache is over).
     void PrewarmPipelines();
-
-public:
-    void OnAppActivate() override;
-    void OnAppDeactivate() override;
 
 private:
     bool CreateSwapChain2(HWND hwnd);
     bool UpdateChainDesc();
-
-    // Set when the swap chain was created with gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING, which every
-    // windowed present without vsync then has to repeat.
-    bool m_tearingSupported{};
-    // Vsync pacing of the flip chain on its frame latency object (present_pacing.h). Direct3D 11 only: the
-    // Direct3D 12 and Vulkan layers pace their own chains.
-    xrpacing::PresentPacer m_pacer;
-    // Adaptive vsync where the swap chain cannot tear late frames by itself: decided from the present rate.
-    xrpacing::PresentClock m_adaptiveClock;
 
     bool ThisInstanceIsGlobal() const;
 
@@ -160,14 +136,11 @@ public:
     gvk::SwapChain* m_pSwapChain = nullptr;
     gvk::FeatureLevel FeatureLevel;
     bool Valid = true;
-    bool ComputeShadersSupported{};
     bool DoublePrecisionFloatShaderOps{};
     bool SAD4ShaderInstructions{};
     bool ExtendedDoublesShaderInstructions{};
 
     gvk::Context* d3d_contexts_pool[R__NUM_CONTEXTS]{};
-
-    bool DX10Only = false;
 
 #if !defined(_MAYA_EXPORT)
     stats_manager stats_manager;

@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Async compute on DirectX 12 (docs/dead-air/dx12-features/async.md): GTAO and the ripple solver as
-// compute jobs that overlap the shadows and the G-buffer; the cloud march stays the pixel pass with its
-// early-out (PLAN.md C14, measured in the final test phase). The frame calls these at the points of
-// PLAN.md 2.5; the R4 module always takes the pixel path.
+// Async compute (docs/dead-air/render-features/async.md): GTAO and the ripple solver as compute jobs that
+// overlap the shadows and the G-buffer; the cloud march stays the pixel pass with its early-out (measured in
+// the final test phase).
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE
@@ -12,14 +11,14 @@ namespace xray::render::RENDER_NAMESPACE
 class CBackend;
 class CRenderTarget;
 
-// The render-size scene depth under a fixed name, for the cloud march's early-out on the DirectX 12
-// pixel path (da_clouds_march.s binds it).
+// The render-size scene depth under a fixed name, for the cloud march's early-out on the pixel path
+// (da_clouds_march.s binds it).
 inline constexpr pcstr da_cloud_depth_name = "$user$cloud_depth";
 
-// The lane's render-target state behind CRenderTarget::m_da_async (PLAN.md 0.2).
+// The lane's render-target state behind CRenderTarget::m_da_async.
 struct DaAsyncTargets
 {
-    // da_cloud_depth_name pointed at the scene depth; empty under MSAA and on DirectX 11. Only with
+    // da_cloud_depth_name pointed at the scene depth; empty under MSAA. Only with
     // it does the march skip hidden texels and write sentinels (da_clouds_hist.h).
     ref_texture cloud_depth;
 };
@@ -65,8 +64,6 @@ void da_async_join(CBackend& cmd_list);
 bool da_async_ao_done();
 // 0 pixel, 1 compute inline, 2 compute async (the r__gpu_log "async" field).
 int da_async_path_code();
-// r__async_compute st_async_auto on this device (async.md 3.2), decided when the targets are made.
-bool da_async_auto_recommended();
 // r__async_verify: the next frame that has all three passes compares pixel and compute results.
 void da_async_verify_request();
 // r__async_verify's stages, called by the passes themselves (they own the state a second run has

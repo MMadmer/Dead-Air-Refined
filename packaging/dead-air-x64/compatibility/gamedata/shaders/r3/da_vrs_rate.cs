@@ -2,7 +2,7 @@
 #include "da_vrs.h"
 
 //	phase_vrs_rate (r4_rendertarget_phase_vrs.cpp): the frame's shading-rate image, one texel per
-//	hardware tile, built before the sun accumulation (docs/dead-air/dx12-features/vrs.md 3.2). A group
+//	hardware tile, built before the sun accumulation (docs/dead-air/render-features/vrs.md 3.2). A group
 //	of 8x8 threads covers two by two tiles of 8 or 16 (16x16 or 32x32 pixels) or one tile of 32, a
 //	thread 2x2 or 4x4 pixels of it. Per pixel: the depth silhouette, the sky and the first-person HUD;
 //	per thread block: the contrast the previous frame had where the block was then; per tile: the rate
@@ -12,10 +12,8 @@ Texture2D s_vrs_depth;			//	the hardware depth, render size, cleared to 1
 Texture2D s_vrs_contrast;		//	phase_vrs_luma of the previous frame, one texel per 8x8 pixels
 Texture2D s_vrs_velocity;		//	NDC(current) - NDC(previous), y up, when the G-buffer wrote it
 Texture2D<uint> s_vrs_prev;		//	the previous frame's rates
-#ifdef GRIZZLY_VULKAN
 // The shading rate image is R8_UINT; the stats image takes atomics, so this shader keeps typed image formats.
 [[vk::image_format("r8ui")]]
-#endif
 RWTexture2D<uint> u_vrs_rate : register(u0);
 RWTexture2D<uint> u_vrs_stats : register(u1);	//	tiles per rate, 7 bins (r__vrs_log)
 

@@ -2,7 +2,7 @@
 -- of them chosen and accepted, and - on a card it has to be unlocked for (dlssg_next) - the request to restart the game.
 -- r__framegen stays set: a second run with the same rig then starts with it, the way a player's next start does.
 --
---   tools\qa\Run-WaterQa.ps1 -Name fg_menu -Scenario framegen_menu -Save <any> -KeepShaderCache -ExtraArgs "-r6"
+--   tools\qa\Run-WaterQa.ps1 -Name fg_menu -Scenario framegen_menu -Save <any> -KeepShaderCache
 --   -Globals 'qa_fg_token = 3'
 local passed, total, frames = 0, 0, 0
 local dlg, row

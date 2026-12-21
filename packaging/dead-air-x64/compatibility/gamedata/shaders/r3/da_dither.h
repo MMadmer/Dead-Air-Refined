@@ -9,18 +9,12 @@
 #ifndef DA_DITHER_H
 #define DA_DITHER_H
 
-#ifdef GRIZZLY_VULKAN
 // x: 1 while a temporal filter resolves the frame (r2.cpp).
 uniform float4 da_dither;
-#endif
 
 bool da_dither_resolved()
 {
-#ifdef GRIZZLY_VULKAN
 	return da_dither.x > 0.5f;
-#else
-	return true;
-#endif
 }
 
 // pix: the pixel, its frame's turn added.

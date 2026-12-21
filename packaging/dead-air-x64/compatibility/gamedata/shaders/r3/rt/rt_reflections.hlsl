@@ -1,4 +1,4 @@
-// Ray traced reflections of water and rain puddles (dxr.md 3.7). The water and puddle passes wrote
+// Ray traced reflections of water and rain puddles (raytracing.md 3.7). The water and puddle passes wrote
 // a request per pixel (octahedral world reflection direction, view z of the reflecting surface,
 // kind); one mirror ray per request against the whole scene. The frame copy (rt_SSR: lit, fogged,
 // tonemapped, every local light included) answers first: a march along the ray in screen space finds

@@ -72,7 +72,7 @@ rewritten, comments and diagnostics replaced; nothing was merged wholesale):
 - middle/far sun cascade cache — from `06654c8a`
   (`render_phase_sun.cpp`), parity default (`r__sun_cache_ms 0`);
 - loose per-particle overrides through the VFS — from `48f732bb`
-  (`src/Layers/xrRender/PSLibrary.*`), no default content shipped;
+  (`src/Layers/Vulkan/Render/PSLibrary.*`), no default content shipped;
 - Lua call audit tooling concept — from `00e210a8`, re-implemented as
   `tools/compat/lua_call_audit.py` on top of Refined's lua_help inventory;
 - shader-script exception containment — from `c6ac5075`
@@ -107,7 +107,7 @@ rewritten, comments and diagnostics replaced; nothing was merged wholesale):
   replicated by DrawIndexedInstanced instead of 61 baked copies; shaders
   rebuilt on the vanilla Dead Air base extracted from `configs.xdb0`;
 - OpenGL renderer removal — layout from `71011c8d` (build/link/module
-  plumbing only, sources retained in tree);
+  plumbing; the sources stayed in the tree until 1.7.0 deleted them);
 - local-light visibility stabilization — from `a2373dfe`
   (`light_vis.cpp`, `light.h`): screen-edge-clipped volumes are treated
   as visible instead of queried (edge-clipped occlusion queries report

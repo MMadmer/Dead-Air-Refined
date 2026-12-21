@@ -50,7 +50,7 @@ void CDetailManager::hw_Load_Geom()
 
     // A batch of 61 bushes used to be drawn from 61 baked copies of the same mesh, each
     // vertex carrying its copy number for the matrix lookup — a technique from before
-    // hardware instancing. On DX11 one copy is stored and the draw call replicates it
+    // hardware instancing. Now one copy is stored and the draw call replicates it
     // (hw_GeometryCopies() == 1), shrinking the buffers ~61x while the batch itself and
     // the 61-matrix constant array stay exactly the same.
     const u32 geometry_copies = u32(hw_GeometryCopies());

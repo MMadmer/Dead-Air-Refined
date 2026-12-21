@@ -711,7 +711,7 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
     }
     if (!numViewports)
     {
-        Once("~ a draw without a viewport was skipped (D3D11 rasterizes nothing)");
+        Once("~ a draw without a viewport was skipped (it rasterizes nothing)");
         return false;
     }
     if (!Cmd())
@@ -1099,13 +1099,13 @@ bool Context::PrepareDraw(bool indexed, bool mesh)
     }
     if (dev->caps.shadingRate)
     {
-        // Direct3D 12 rate values: log2(width) << 2 | log2(height), the same encoding as a rate image.
+        // The rate values: log2(width) << 2 | log2(height), the same encoding as a rate image.
         VkExtent2D size{1u << ((shadingRate >> 2) & 3), 1u << (shadingRate & 3)};
-        // A rate image that is asked for and absent from this rendering reads 1x1, as Direct3D 12's missing image
-        // does: OVERRIDE and MIN then give 1x1, the other combiners the base rate.
+        // A rate image that is asked for and absent from this rendering reads 1x1: OVERRIDE and MIN then give 1x1,
+        // the other combiners the base rate.
         if (shadingRateImage && !m_renderingKey.rate && (rateCombiner == 1 || rateCombiner == 2))
             size = {1, 1};
-        // Direct3D 12 combiners map 1:1 (SUM of log2 rates is MUL); without non-trivial ops the image replaces.
+        // The combiners map 1:1 (SUM of log2 rates is MUL); without non-trivial ops the image replaces.
         VkFragmentShadingRateCombinerOpKHR image = VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR;
         if (m_renderingKey.rate && shadingRateImage)
         {
@@ -1846,7 +1846,7 @@ void BindTargets(Context& c, UINT num, gvk::RenderTargetView* const* newRtvs, gv
 {
     if (num > kMaxRTVs)
     {
-        Once("more render targets than D3D11 allows; clamped");
+        Once("more render targets than allowed; clamped");
         num = kMaxRTVs;
     }
     bool changed = false;

@@ -1,8 +1,9 @@
 # Volumetric sunlight
 
 The sun's light in the air is a froxel volume, after DOOM Eternal's light scattering (from the static breakdown of
-its `computelightscattering` and `computelightscatteringintegral` programs). It runs on DirectX 11, DirectX 12 and
-Vulkan alike: compute shaders on 3D textures. Passes in `src/Layers/xrRenderPC_R4/r4_rendertarget_phase_froxels.cpp`,
+its `computelightscattering` and `computelightscatteringintegral` programs). Compute shaders on 3D textures;
+the DirectX rows below were measured before 1.7.0 removed those renderers. Passes in
+`src/Layers/Vulkan/Deferred/r4_rendertarget_phase_froxels.cpp`,
 shaders `da_froxel*.cs/.ps/.h` in the compatibility overlay.
 
 ## 1. What it replaced
@@ -19,8 +20,8 @@ are gone; the far cascade now covers only what lies past the middle one, at a be
 - **Grid** over the view frustum, set by the `r2_sun_shafts` tier the presets already carry: Low (Default) 16 render
   pixels a froxel and 64 slices, Medium (High) 12 and 64, High (Extreme) 8 and 96. Slices are spread quadratically
   in view depth from 0.1 m to 200 m (DOOM's 100 m is an arena's scale). The injection writes an RG16F volume (the
-  air's density and the sun it sees), copied each frame into a second one for the next frame's history (the Vulkan
-  renderer swaps the two volumes instead: the next injection writes the other one and reads this one); the integral
+  air's density and the sun it sees), kept as the next frame's history: the renderer swaps the two volumes, the next injection writes the
+  other one and reads this one; the integral
   is RGBA16F. The lit particles read the sun term of the current one (`LIT_PARTICLES.md`), which keeps the injection
   running without the glow while they are about.
 - **Injection**, once a frame after the sun has accumulated every cascade (in the far cascade's accumulation, while

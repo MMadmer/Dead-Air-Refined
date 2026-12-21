@@ -121,7 +121,7 @@ private:
     VertexStagingBuffer m_pQuadVertexBuffer;
 
     //	Cache vectors to avoid memory reallocations
-    //	TODO: DX11: Reserve memory on object creation
+    //	TODO: Reserve memory on object creation
     xr_vector<ISpatial*> m_lstRenderables;
 };
 } // namespace xray::render::RENDER_NAMESPACE

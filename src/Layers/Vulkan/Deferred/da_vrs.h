@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Variable rate shading, tier 2 (docs/dead-air/dx12-features/vrs.md 3.6): one rate image per frame
-// from depth, motion and luminance, applied per pass under a cap. Both modules compile it; without
-// DirectX 12 everything answers "off".
+// Variable rate shading, tier 2 (docs/dead-air/render-features/vrs.md 3.6): one rate image per frame
+// from depth, motion and luminance, applied per pass under a cap. Without the device's support everything
+// answers "off".
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE
@@ -24,7 +24,7 @@ enum class VrsPass : u8
     Count
 };
 
-// R5, tier 2, shaders present, targets created (r__caps vrs=).
+// Tier 2, shaders present, targets created (r__caps vrs=).
 bool da_vrs_supported();
 // The mode the quality preset asks for: 0 off, 1 conservative, 2 aggressive ([preset] vrs=).
 int da_vrs_preset_mode();

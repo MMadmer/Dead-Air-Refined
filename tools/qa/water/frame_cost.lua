@@ -6,7 +6,7 @@
 -- all threads and over the game thread alone, and the census of the video memory. "[qa] cost <part> ..." marks each.
 --   qa_cost_callers = { "name", ... }   symbols whose callers are printed after the game thread's profile
 --
---   tools\qa\Run-WaterQa.ps1 -Name cost -Scenario frame_cost -Save <save> -KeepShaderCache -Seconds 260 -ExtraArgs "-r6 -always_active"
+--   tools\qa\Run-WaterQa.ps1 -Name cost -Scenario frame_cost -Save <save> -KeepShaderCache -Seconds 260 -ExtraArgs "-always_active"
 local stage, since, frames, frames0 = "wait", 0, 0, 0
 local turn, home, look = 0, nil, nil
 

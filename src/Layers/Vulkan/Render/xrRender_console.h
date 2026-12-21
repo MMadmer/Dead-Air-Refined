@@ -160,7 +160,7 @@ extern ECORE_API int ps_r__smaa;
 extern ECORE_API int ps_r__taa;
 extern ECORE_API int ps_r__motion_vectors; // QA view of the motion vectors (phase_velocity_debug)
 // Anti-aliasing (r__aa), the upscalers (r__fsr / r__dlss / r__xess, token value = quality, 0 = off), frame
-// generation (r__framegen) and the upscaler's sharpening - docs/dead-air/DX12_RENDERER.md, 2.
+// generation (r__framegen) and the upscaler's sharpening.
 extern ECORE_API u32 ps_r__aa;
 extern ECORE_API u32 ps_r__fsr;
 extern ECORE_API u32 ps_r__dlss;
@@ -168,29 +168,16 @@ extern ECORE_API u32 ps_r__xess;
 extern ECORE_API u32 ps_r__framegen;
 extern ECORE_API float ps_r__upscale_sharpness;
 
-// DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.6), registered by both modules; each
-// lane changes only its own block.
-// [dx12:dxc] begin variables
-extern ECORE_API int ps_r__dxc; // r__dxc: engine shaders through DXC, next start
-// [dx12:dxc] end variables
-// [dx12:async] begin variables
-extern ECORE_API u32 ps_r__async_compute; // r__async_compute: 0 off, 1 auto, 2 on
 extern ECORE_API int ps_r__submit_thread; // r__submit_thread: queue submissions and presents off the game thread
-extern ECORE_API const xr_token qasync_compute_token[];
-extern ECORE_API int ps_r__async_path; // r__async_path: 0 the setting, 1 pixel, 2 inline, 3 async
-// [dx12:async] end variables
-// [dx12:vrs] begin variables
+// Variable rate shading
 extern ECORE_API int ps_r__vrs; // the preset's mode: 0 off, 1 conservative, 2 aggressive
 extern ECORE_API int ps_r__vrs_override; // r__vrs: -1 the preset, else the mode for the session
 extern ECORE_API float ps_r__vrs_threshold;
 extern ECORE_API int ps_r__vrs_force;
 extern ECORE_API int ps_r__vrs_debug;
 extern ECORE_API int ps_r__vrs_log;
-// [dx12:vrs] end variables
-// [dx12:gd] begin variables
+// The GPU-driven vegetation and the mesh grass
 extern ECORE_API int ps_r__gpu_driven; // r__gpu_driven: the GPU-driven trees (-1 auto, 0 off, 1 on, 2 CPU cull)
-// [dx12:gd] end variables
-// [dx12:mesh] begin variables
 extern ECORE_API int ps_r__grass_mesh; // r__grass_mesh: mesh grass (-1 auto, 0 off, 1 on)
 extern ECORE_API int ps_r__shrubs; // r__shrubs (QA): 0 = no bushes are drawn
 extern ECORE_API int ps_r__trees; // r__trees (QA): 0 = the stock trees and bushes in place of the plants
@@ -215,7 +202,6 @@ extern ECORE_API float ps_r__trees_lod_scale; // r__trees_lod_scale (QA): the pl
 extern ECORE_API int ps_r__trees_st_lod; // r__trees_st_lod (QA): every SpeedTree model on one level, -1 by its height (da_trees.cpp mesh_level)
 extern ECORE_API int ps_r__trees_st_far; // r__trees_st_far: a SpeedTree model's leaves from this level on without their flutter (da_trees.cpp draw_lists)
 extern ECORE_API int ps_r__dbg_grass_ab; // r__dbg_grass_ab: one A/B of the grass paths next frame
-// [dx12:mesh] end variables
 extern ECORE_API int ps_r__dbg_snow; // r__dbg_snow: the QA view of the snow passes (0 off, 1 paths, 2 no grid cuts)
 extern ECORE_API float ps_r__snow_glint; // r__snow_glint: the glints' strength (QA, 1 as built)
 extern ECORE_API int ps_r__snow_shells; // r__snow_shells: the snow shells (QA, 1 as built)
@@ -227,7 +213,6 @@ extern ECORE_API int ps_r__snow_shadow; // r__snow_shadow: the snow grid in the 
 // far record one blade (no copies), 8192 a middle lane's stem leaves as strips (none as a triangle).
 extern ECORE_API int ps_r__dbg_grass;
 extern ECORE_API float ps_r__dbg_grass_eye; // QA: the blades' level-of-detail point ahead of the eye (m)
-// [dx12:offload] begin variables
 // The auto value of r__gpu_driven and r__grass_mesh (da_offload.h): its thresholds.
 extern ECORE_API float ps_r__offload_margin; // how much slower the bottleneck side is, 0.1 = 10 %
 extern ECORE_API float ps_r__offload_agree; // seconds the verdict holds before a switch
@@ -235,9 +220,7 @@ extern ECORE_API float ps_r__offload_dwell; // seconds a switch holds at least
 extern ECORE_API float ps_r__offload_recall; // seconds a path left stays remembered
 extern ECORE_API float ps_r__offload_smooth; // seconds of the timings' smoothing
 extern ECORE_API float ps_r__offload_warmup; // seconds of a level (or of a return to auto) not measured
-// [dx12:offload] end variables
-// [dx12:rt] begin variables
-// The RTX category of the Video tab: never written by a preset.
+// Ray tracing: the RTX category of the Video tab: never written by a preset.
 extern ECORE_API int ps_r__rt_reflections;
 extern ECORE_API int ps_r__rt_shadows;
 extern ECORE_API int ps_r__rtao;
@@ -245,7 +228,6 @@ extern ECORE_API int ps_r__rt_gi;
 extern ECORE_API u32 ps_r__rt_quality; // 0 low, 1 medium, 2 high
 extern ECORE_API const xr_token qrt_quality_token[];
 extern ECORE_API int ps_r__rt_debug;
-// [dx12:rt] end variables
 
 extern ECORE_API int ps_r__grass_shadow_fade;
 // The volume fire (CDaFireEffect over the 3D fluid grid): how many fires hold a grid at once, and the steps a second
@@ -311,21 +293,13 @@ extern ECORE_API float ps_r__tf_Mipbias;
 
 extern ECORE_API int ps_r__clear_models_on_unload;
 
-// R1
-extern ECORE_API float ps_r1_ssaLOD_A;
-extern ECORE_API float ps_r1_ssaLOD_B;
-extern ECORE_API float ps_r1_lmodel_lerp;
+// The r1_ settings
 extern ECORE_API float ps_r1_dlights_clip;
 extern ECORE_API float ps_r1_pps_u;
 extern ECORE_API float ps_r1_pps_v;
 extern ECORE_API int ps_r1_force_geomx;
-
-// R1-specific
-extern ECORE_API int ps_r1_GlowsPerFrame; // r1-only
-extern ECORE_API Flags32 ps_r1_flags; // r1-only
-
-extern ECORE_API float ps_r1_fog_luminance; // 1.f r1-only
-extern ECORE_API int ps_r1_SoftwareSkinning; // r1-only
+extern ECORE_API int ps_r1_GlowsPerFrame;
+extern ECORE_API Flags32 ps_r1_flags;
 
 enum
 {
@@ -334,7 +308,7 @@ enum
     R1FLAG_FFP_LIGHTMAPS = (1 << 2),
 };
 
-// R2
+// The r2_ settings
 extern ECORE_API bool ps_r2_sun_static;
 extern ECORE_API BOOL ps_r2_sun_complex;
 extern ECORE_API bool ps_r2_advanced_pp; // advanced post process and effects
@@ -342,27 +316,26 @@ extern ECORE_API bool ps_r2_advanced_pp; // advanced post process and effects
 extern ECORE_API float ps_r2_ssaLOD_A;
 extern ECORE_API float ps_r2_ssaLOD_B;
 
-// R2-specific
-extern ECORE_API Flags32 ps_r2_ls_flags; // r2-only
+extern ECORE_API Flags32 ps_r2_ls_flags;
 extern ECORE_API Flags32 ps_r2_ls_flags_ext;
-extern ECORE_API float ps_r2_df_parallax_h; // r2-only
-extern ECORE_API float ps_r2_df_parallax_range; // r2-only
-extern ECORE_API float ps_r2_gmaterial; // r2-only
-extern ECORE_API float ps_r2_tonemap_middlegray; // r2-only
-extern ECORE_API float ps_r2_tonemap_adaptation; // r2-only
-extern ECORE_API float ps_r2_tonemap_low_lum; // r2-only
-extern ECORE_API float ps_r2_tonemap_amount; // r2-only
-extern ECORE_API float ps_r2_ls_bloom_kernel_scale; // r2-only	// gauss
-extern ECORE_API float ps_r2_ls_bloom_kernel_g; // r2-only	// gauss
-extern ECORE_API float ps_r2_ls_bloom_kernel_b; // r2-only	// bilinear
-extern ECORE_API float ps_r2_ls_bloom_threshold; // r2-only
-extern ECORE_API float ps_r2_ls_bloom_speed; // r2-only
-extern ECORE_API float ps_r2_ls_dsm_kernel; // r2-only
-extern ECORE_API float ps_r2_ls_psm_kernel; // r2-only
-extern ECORE_API float ps_r2_ls_ssm_kernel; // r2-only
-extern ECORE_API Fvector ps_r2_aa_barier; // r2-only
-extern ECORE_API Fvector ps_r2_aa_weight; // r2-only
-extern ECORE_API float ps_r2_aa_kernel; // r2-only
+extern ECORE_API float ps_r2_df_parallax_h;
+extern ECORE_API float ps_r2_df_parallax_range;
+extern ECORE_API float ps_r2_gmaterial;
+extern ECORE_API float ps_r2_tonemap_middlegray;
+extern ECORE_API float ps_r2_tonemap_adaptation;
+extern ECORE_API float ps_r2_tonemap_low_lum;
+extern ECORE_API float ps_r2_tonemap_amount;
+extern ECORE_API float ps_r2_ls_bloom_kernel_scale; // gauss
+extern ECORE_API float ps_r2_ls_bloom_kernel_g; // gauss
+extern ECORE_API float ps_r2_ls_bloom_kernel_b; // bilinear
+extern ECORE_API float ps_r2_ls_bloom_threshold;
+extern ECORE_API float ps_r2_ls_bloom_speed;
+extern ECORE_API float ps_r2_ls_dsm_kernel;
+extern ECORE_API float ps_r2_ls_psm_kernel;
+extern ECORE_API float ps_r2_ls_ssm_kernel;
+extern ECORE_API Fvector ps_r2_aa_barier;
+extern ECORE_API Fvector ps_r2_aa_weight;
+extern ECORE_API float ps_r2_aa_kernel;
 extern ECORE_API int ps_r2_GI_depth; // 1..5
 extern ECORE_API int ps_r2_GI_photons; // 8..256
 extern ECORE_API float ps_r2_GI_clip; // EPS
@@ -471,12 +444,8 @@ enum
     R3FLAG_DYN_WET_SURF = (1 << 26),
     R3FLAG_VOLUMETRIC_SMOKE = (1 << 27),
 
-    // R3FLAG_MSAA					= (1<<28),
-    R3FLAG_MSAA_HYBRID = (1 << 28),
-    R3FLAG_MSAA_OPT = (1 << 29),
     R3FLAG_GBUFFER_OPT = (1 << 30),
     R3FLAG_USE_DX10_1 = (1 << 31),
-    // R3FLAG_MSAA_ALPHATEST		= (1<<31),
 };
 
 enum

@@ -99,7 +99,7 @@ void CRender::render_lights(light_Package& LP)
     LP.v_point.clear();
     LP.v_spot.clear();
 
-    // The nearest lamps take their shadow from rays (dxr.md 3.12, 3.15), the shadowed ones and the ones that had none:
+    // The nearest lamps take their shadow from rays (raytracing.md 3.12, 3.15), the shadowed ones and the ones that had none:
     // the shadowed faces chosen leave the atlas, the unshadowed lamps chosen light through the masks, and the pass
     // traces the masks now, the G-buffer done. Every lamp lit this frame is a light the rays' hits take.
     static xr_vector<light*> rt_faces;
@@ -208,8 +208,7 @@ void CRender::render_lights(light_Package& LP)
     // The frame's lamp faces are culled and recorded up front on worker threads, every worker's share of each atlas
     // batch closed into a command list of its own, and the lists run in batch order between the atlas clears and the
     // batches' lighting (the sun cascades' way, render_phase_sun.cpp): the faces' draws were a quarter of the render
-    // thread with a hundred faces. A list takes kFacesPerList faces at least - on DirectX 11 every list costs its
-    // execution (two faces a list measured the same on DirectX 12).
+    // thread with a hundred faces. A list takes kFacesPerList faces at least: every list costs its execution.
     constexpr u32 kFacesPerList = 4;
     const bool parallel = o.mt_calculate && o.mt_render;
 

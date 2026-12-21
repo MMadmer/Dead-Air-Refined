@@ -251,7 +251,7 @@ void fsr_vk_caps(UpscalerCaps& caps)
         caps.fsr = fsr_vk_supported();
 }
 
-const da_upscaler_registrar s_fsr_vk{ { UpscalerKind::FSR, 13, "FSR (Vulkan)", &fsr_vk_create, &fsr_vk_supported } };
+const da_upscaler_registrar s_fsr_vk{ { UpscalerKind::FSR, "FSR (Vulkan)", &fsr_vk_create, &fsr_vk_supported } };
 
 const struct fsr_vk_caps_registrar
 {

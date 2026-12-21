@@ -301,7 +301,7 @@ void da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_
     {
         for (light* L : *unshadowed)
         {
-            // A lamp the stock lit without a shadow takes the rays' when they shade it (dxr.md 3.15).
+            // A lamp the stock lit without a shadow takes the rays' when they shade it (raytracing.md 3.15).
             const u32 traced = da_rt_lamp_slot(L) >= 0 ? kShadowRt : 0u;
             if (L->flags.type == IRender_Light::POINT)
                 add(L, kPoint, traced, false);

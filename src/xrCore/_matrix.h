@@ -6,7 +6,7 @@
 #include "_vector4.h"
 #include "_std_extensions.h" // _valid<float>
 /*
-* DirectX-compliant, ie row-column order, ie m[Row][Col].
+* Row-column order, ie m[Row][Col].
 * Same as:
 * m11 m12 m13 m14 first row.
 * m21 m22 m23 m24 second row.

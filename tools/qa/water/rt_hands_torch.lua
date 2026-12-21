@@ -1,7 +1,7 @@
 -- Ray traced sun shadows indoors: the hands take the sun the eye sees, and the hand flashlight lights.
 -- A/B in one run: RT shadows on, then off, each with the torch off and on.
 --
---   tools\qa\Run-WaterQa.ps1 -Name rt -Scenario rt_hands_torch -Save rainhouse -KeepShaderCache -Seconds 120 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name rt -Scenario rt_hands_torch -Save rainhouse -KeepShaderCache -Seconds 120
 local stage, t0, frames = 0, 0, 0
 local shot_frame = -1
 local shots = 0

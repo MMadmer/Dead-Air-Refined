@@ -35,15 +35,8 @@ void CBlender_Compile::r_Stencil(BOOL Enable, u32 Func, u32 Mask, u32 WriteMask,
 
 void CBlender_Compile::r_StencilRef(u32 Ref) { RS.SetRS(gvk::RS_STENCILREF, Ref); }
 void CBlender_Compile::r_CullMode(gvk::LegacyCull Mode) { RS.SetRS(gvk::RS_CULLMODE, (u32)Mode); }
-void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture, bool recursive /*= false*/)
+void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture)
 {
-    if (ctable.dx9compatibility && !recursive)
-    {
-        const u32 stage = r_Sampler(ResourceName, texture);
-        if (stage != u16(-1))
-            return;
-    }
-
     VERIFY(ResourceName);
     if (!texture)
         return;
@@ -53,7 +46,7 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture, bool r
     fix_texture_name(TexName);
 
     // Find index
-    ref_constant C = ctable.get(ResourceName, ctable.dx9compatibility ? RC_dx11texture : u16(-1));
+    ref_constant C = ctable.get(ResourceName);
     // VERIFY(C);
     if (!C)
         return;
@@ -68,7 +61,7 @@ void CBlender_Compile::r_dx11Texture(LPCSTR ResourceName, LPCSTR texture, bool r
         if (!stage)
             return;
         const R_constant_table& table = stage->constants;
-        const ref_constant S = table.get(ResourceName, table.dx9compatibility ? RC_dx11texture : u16(-1));
+        const ref_constant S = table.get(ResourceName);
         if (S && S->type == RC_dx11texture)
         {
             passTextures.emplace_back(S->samp.index, tex);
@@ -93,7 +86,7 @@ void CBlender_Compile::i_dx11FilterAnizo(u32 s, BOOL value)
 
 u32 CBlender_Compile::r_dx11Sampler(LPCSTR ResourceName)
 {
-    // TODO: DX11: Check if we can use dwStage
+    // TODO: Check if we can use dwStage
     u32 stage = i_Sampler(ResourceName);
 
     if (stage == u32(-1))
@@ -172,10 +165,7 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _gs, LPCSTR _ps, bool bFog, BOO
 
     // Create shaders
     SPS* ps = RImplementation.Resources->_CreatePS(_ps);
-    u32 flags = 0;
-    if (ps->constants.dx9compatibility)
-        flags |= gvk::COMPILE_ENABLE_BACKWARDS_COMPATIBILITY;
-    SVS* vs = RImplementation.Resources->_CreateVS(_vs, flags);
+    SVS* vs = RImplementation.Resources->_CreateVS(_vs);
     SGS* gs = RImplementation.Resources->_CreateGS(_gs);
     dest.ps = ps;
     dest.vs = vs;
@@ -183,7 +173,6 @@ void CBlender_Compile::r_Pass(LPCSTR _vs, LPCSTR _gs, LPCSTR _ps, bool bFog, BOO
     dest.hs = RImplementation.Resources->_CreateHS("null");
     dest.ds = RImplementation.Resources->_CreateDS("null");
     dest.cs = RImplementation.Resources->_CreateCS("null");
-    UnifyShaderFormats();
     ctable.merge(&dest.ps->constants);
     ctable.merge(&dest.vs->constants);
     ctable.merge(&dest.gs->constants);
@@ -204,15 +193,6 @@ void CBlender_Compile::r_TessPass(LPCSTR vs, LPCSTR hs, LPCSTR ds, LPCSTR gs, LP
     dest.hs = RImplementation.Resources->_CreateHS(hs);
     dest.ds = RImplementation.Resources->_CreateDS(ds);
 
-    // The tessellation stages may disagree with the ones r_Pass unified: then the table is built again
-    // from every stage (no r_Constant has run yet).
-    if (UnifyShaderFormats())
-    {
-        ctable.clear();
-        ctable.merge(&dest.ps->constants);
-        ctable.merge(&dest.vs->constants);
-        ctable.merge(&dest.gs->constants);
-    }
     ctable.merge(&dest.hs->constants);
     ctable.merge(&dest.ds->constants);
 }
@@ -222,10 +202,5 @@ void CBlender_Compile::r_ComputePass(LPCSTR cs)
     dest.cs = RImplementation.Resources->_CreateCS(cs);
 
     ctable.merge(&dest.cs->constants);
-}
-
-bool CBlender_Compile::UnifyShaderFormats()
-{
-    return false;
 }
 } // namespace xray::render::RENDER_NAMESPACE

@@ -142,7 +142,7 @@ void CRenderTarget::phase_combine()
     ZoneScoped;
     PIX_EVENT(phase_combine);
 
-    //	TODO: DX11: Remove half pixel offset
+    //	TODO: Remove half pixel offset
     bool _menu_pp = g_pGamePersistent ? g_pGamePersistent->OnRenderPPUI_query() : false;
 
     u32 Offset = 0;
@@ -423,7 +423,7 @@ void CRenderTarget::phase_combine()
     {
         PIX_EVENT(scene_grab_for_SSLR);
         CGpuTimerScope gpu_grab(CGpuTimers::CombineGrab);
-        // rt_Generic_0(_r) is still bound from the combine above; Direct3D 11 will not copy from a
+        // rt_Generic_0(_r) is still bound from the combine above; the layer will not copy from a
         // bound RT, so park the output on another RT first (re-bound right after).
         u_setrt(RCache, rt_Generic_1_r, nullptr, nullptr, rt_MSAADepth);
 
@@ -462,7 +462,7 @@ void CRenderTarget::phase_combine()
         RCache.set_CullMode(CULL_CCW);
         RCache.set_Stencil(FALSE);
         RCache.set_ColorWriteEnable();
-        //	TODO: DX11: CHeck this!
+        //	TODO: CHeck this!
         // g_pGamePersistent->Environment().RenderClouds	();
         // The water's motion vectors are drawn after this pass, which consumes its draw lists.
         phase_water_velocity_collect();
@@ -592,7 +592,7 @@ void CRenderTarget::phase_combine()
     // not jittered (the next frame's view brings it back).
     else if (da_temporal_active())
         RCache.set_xform_project(Device.mProject);
-    da_vrs_luma_upscaled_pass(RCache); // [dx12:vrs] hook
+    da_vrs_luma_upscaled_pass(RCache);
 
     // The motion blur's tiles, for combine_2's gather.
     {
@@ -955,7 +955,7 @@ void CRenderTarget::phase_combine_volumetric()
     PIX_EVENT(phase_combine_volumetric);
     u32 Offset = 0;
 
-    //	TODO: DX11: Remove half pixel offset here
+    //	TODO: Remove half pixel offset here
     u_setrt(RCache, rt_Generic_0_r, rt_Generic_1_r, nullptr, rt_MSAADepth);
 
     //	Sets limits to both render targets

@@ -1,9 +1,9 @@
--- One spot, one heading, every ray traced effect on its own (docs/dead-air/dx12-features/dxr.md 9): the frame with
+-- One spot, one heading, every ray traced effect on its own (docs/dead-air/render-features/raytracing.md 9): the frame with
 -- nothing traced, then each effect alone, then all of them, so a shot says what each one changes. The log has
 -- "[qa] SHOT <config>" before each shot (the run's NN.jpg in that order) and the [gpu] lines.
 --
 --   tools\qa\Run-WaterQa.ps1 -Name ab-house -Scenario rtx_ab -Save rainhouse -KeepShaderCache -Seconds 300
---        -ExtraArgs '-r5 -always_active' -Globals 'qa_ab_keep_time = true'
+--        -ExtraArgs '-always_active' -Globals 'qa_ab_keep_time = true'
 --
 -- Header globals: qa_ab_quality (st_rt_ultra), qa_ab_heading (degrees from the save's, 0), qa_ab_hands ("rifle",
 -- "none"), qa_ab_hour / qa_ab_weather (13, af3_slight_clear_steady_3; qa_ab_keep_time = true keeps the save's),

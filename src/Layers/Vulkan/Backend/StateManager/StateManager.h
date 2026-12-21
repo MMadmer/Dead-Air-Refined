@@ -10,7 +10,7 @@ public:
 
     //	Set all states to default
     void Reset();
-    //	Sends states to DX11 runtime, creates new state objects if nesessary
+    //	Sends states to the layer, creates new state objects if necessary
     void Apply();
 
     //	Unmaps all constant bindings.

@@ -49,6 +49,8 @@ target_sources_grouped(
     FILES
     da_loading_presenter.cpp
     da_loading_presenter.h
+    renderer_required.cpp
+    renderer_required.h
     da_watchdog.cpp
     da_watchdog.h
     grizzly_emblem.inl
@@ -478,6 +480,7 @@ target_link_libraries(xrEngine
     $<$<PLATFORM_ID:Windows>:mfreadwrite>
     $<$<PLATFORM_ID:Windows>:mfuuid>
     $<$<PLATFORM_ID:Windows>:delayimp>
+    $<$<PLATFORM_ID:Windows>:setupapi>
 )
 
 # Media Foundation is loaded on first use: a Windows N without its Media Feature Pack has none, and the engine

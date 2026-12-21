@@ -1,31 +1,53 @@
-# Vulkan renderer (R6, 1.6.0; recording thread 1.7.0)
+# Vulkan renderer (R6)
 
-Status: shipped in the 1.6.0 tree (16.10.2026). The third renderer module next to DirectX 11 (R4) and
-DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
+The game's one renderer: `xrRender_R6.dll`, built from `src/Layers/Vulkan`. It shipped beside the DirectX renderers
+in 1.6.0 (16.10.2026), got its recording thread and a source tree of its own in 1.7.0 (`vulkan-native/ARCHITECTURE.md`),
+and is the only renderer from 1.7.0 on: the DirectX 11 (`xrRender_R4.dll`), DirectX 12 (`xrRender_R5.dll`) and OpenGL
+renderers are removed. The documents of its features are in `render-features/`.
 
-## 1. Decisions
+## 1. Requirement and decisions
 
-- **One render code, three modules.** `xrRender_R6.dll` compiles `xrRenderPC_R4/sources.cmake` like R4
-  and R5, with `XR_VULKAN` and `XR_NATIVE`. It links `xrVulkan` (`src/Layers/xrRenderVK`), a Vulkan 1.3
-  backend that implements the D3D11 interfaces the renderer uses: devices, contexts (immediate and
-  deferred), resources and views, state objects, queries, the swap chain. Every effect that exists on
-  DirectX 11 exists on Vulkan by construction. `vulkan-1.dll` is loaded at runtime, so the module loads
-  where Vulkan is absent.
-- **Menu choice "Рендер: DirectX 11 / DirectX 12 / Vulkan"** (`renderer renderer_r6`, `-r6`), applied at
-  the next start. `xrvk::ProbeAdapter` decides whether the adapter can run it (Vulkan 1.3 with dynamic
-  rendering, synchronization2, timeline semaphores, format-less storage images and the D3D11 feature
-  level 11_1 core features). A device that fails at start falls back to DirectX 11 for the next start
-  (`xrRender_vulkan_failed`).
-- **Upscalers** as on the other renderers: NVIDIA DLSS / DLAA through Streamline's Vulkan path, AMD FSR
-  through the signed Vulkan DLLs of the AMD FSR SDK 2.4.0 (`Externals/fidelityfx-sdk`: FSR 4.1 on RX 6000 and
-  newer, FSR 3.1.6 elsewhere), Intel XeSS Super Resolution through `libxess.dll` (the device is made with the
-  extensions and features XeSS asks for, `DeviceCreateInfo::deviceRequirements`), the engine's TAA otherwise.
-  **AMD FSR frame generation** through the same SDK and **NVIDIA DLSS frame generation** (2x to 6x) through
-  Streamline (section 7).
-- **Ray tracing** (the RTX section: reflections, sun shadows, occlusion) as on DirectX 12, from the same scene
-  and pass code (section 8).
+- **Vulkan 1.3.** The engine loads `xrRender_R6.dll` by name (`xrEngine/EngineAPI.cpp`) and asks its hardware test,
+  `gvk::ProbeAdapter` (`Core/vk_device.cpp`), for an adapter that can run it: a Vulkan 1.3 loader (`vulkan-1.dll`,
+  loaded at run time) and a device with dynamic rendering, synchronization2, timeline semaphores, host query reset,
+  scalar block layout, BC textures and format-less storage images. In practice that is NVIDIA GeForce GTX 750 and
+  newer, AMD Radeon RX 400 and newer and Intel HD Graphics 500 (6th-generation Core) and newer, each with a current
+  driver. Left out: NVIDIA Kepler, AMD GCN 1-3, Intel before Skylake and very old drivers; remote desktop sessions and
+  virtual machines usually offer no Vulkan. A dedicated server (`-dedicated`) loads the same renderer and needs the
+  same adapter, as it needed a DirectX 11 one before 1.7.0.
+- **The start window.** Without such an adapter the game shows one window before anything else
+  (`xrEngine/renderer_required.cpp`, `renderer_vulkan_required`), in Russian or English by the system's language: the
+  graphics cards Windows lists, the probe's reason, the advice to update the driver from the card maker's site and the
+  cards that are supported. A device that fails after the game's window is up (no swap chain) gives the same window,
+  the game's own hidden first. The game then ends. When the renderer (`xrRender_R6.dll`) cannot be loaded, or its
+  shaders are missing, the window says that the game files are damaged and asks for a reinstall
+  (`renderer_files_damaged`).
+- **No choice of renderer.** The Video options have no Renderer row. The `renderer` command is fixed to `renderer_r6`
+  (token id 8: scripts compare renderer ids, and every id from 4 up takes the R3+ paths) and is never saved; a
+  `renderer` line of an older user.ltx or a script asking for another mode changes nothing, and the `-r1`..`-r6` keys
+  are ignored. The ids of the removed modes (`renderer_r4` 5, OpenGL 6, `renderer_r5` 7) are not offered any more.
+- **One render code, one module.** `xrRender_R6.dll` compiles `src/Layers/Vulkan/sources.cmake` over the core `gvk`
+  (`Core/`), the renderer's own interface on a Vulkan 1.3 device; it names no DirectX type, includes no DirectX header
+  and links no DirectX library (the gates of `vulkan-native/ARCHITECTURE.md` section 10).
+- **Anti-aliasing is not part of the quality presets.** `r__aa` (Off / FXAA / SMAA / TAA) is saved and never written by
+  `_preset`; an upscaler replaces it while active.
+- **Upscalers**: NVIDIA DLSS / DLAA through Streamline's Vulkan path, AMD FSR through the signed Vulkan DLLs of the AMD
+  FSR SDK 2.4.0 (`Externals/fidelityfx-sdk`: FSR 4.1 on RX 6000 and newer, FSR 3.1.6 elsewhere), Intel XeSS Super
+  Resolution through `libxess.dll` (any GPU with Shader Model 6.4 and DP4a; the device is made with the extensions
+  and features XeSS asks for, `DeviceCreateInfo::deviceRequirements`), the engine's TAA otherwise. Each is a row of
+  its own, and they exclude each other (section 5).
+  - The DLSS row is hidden when the adapter does not support DLSS (Streamline's `slIsFeatureSupported`), and a saved
+    DLSS choice is switched off at the start. Streamline starts with the renderer on every NVIDIA adapter, so DLSS can
+    be switched on without a restart (`-no_streamline` skips it).
+- **Frame generation**: AMD FSR frame generation through the same SDK and NVIDIA DLSS frame generation (2x to 6x)
+  through Streamline (section 7).
+- **The FOV is vertical.** `Device.fFOV` is the vertical angle (`build_projection_HAT`, `_22 = cot(fov/2)`); it goes to
+  FSR's `cameraFovAngleVertical` and Streamline's `cameraFOV` unchanged.
+- **The upscaler input is LDR.** The scene is tonemapped in combine_1 into RGBA8 `generic0`: no HDR flags, exposure 1,
+  pre-exposure 1. DLSS also gets a tagged 1x1 exposure texture holding 1.0; without one it runs its own auto-exposure.
+- **Ray tracing** (the RTX section: reflections, sun shadows, occlusion, global illumination, the lamps' shadows) by
+  inline ray queries in compute passes (section 8, `render-features/raytracing.md`).
 - **NVIDIA Reflex** and its PC latency stats through Streamline's Vulkan path (`VK_NV_low_latency2`, section 9).
-- Not on Vulkan: async compute (section 9). Its setting is kept for the renderer that has it.
 - **Model geometry keeps the stock OGF** (measured 11.12.2026, `l01_escape`, rig of section 11): the level's
   vertex and index buffers are 110 MB of the 7 GB the process holds after the load and are read in 0.33 s of a
   load of some 25 s (the trees and bushes of that build, generated at level load, took 18 s of it); the models are 1.25 GB of the 19 GB of
@@ -33,17 +55,17 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   that disk and a tenth of a second, while every player downloaded the models again and every reader of the
   models read a second form for good. Meshlets have no consumer: the renderer draws through vertex shaders.
 
-## 2. xrVulkan architecture (details in `vk_layer.h`)
+## 2. The core (`gvk`, details in `Core/vk_layer.h`)
 
 - **Video memory full.** A device resource the driver refuses (`VK_ERROR_OUT_OF_DEVICE_MEMORY`) goes to a system-memory
-  type its requirements allow (`MemoryAllocator::SystemTypeFor`), read by the GPU over the bus, as a D3D11 driver pages
-  out by itself; the heap is marked full until memory of it goes back, so the driver is not asked again for every
-  allocation (1.6.2: a 2 GB card failed the level load, then the render targets).
-
-- **Device and queues.** One graphics queue, an async compute queue and a transfer queue where the
-  family exists (`-vk_no_async`, `-vk_no_transfer`), and two more graphics-family queues for FSR frame
-  generation's presenter. Creation-time uploads go through the transfer queue; the engine's async compute
-  passes (`da_async.cpp`) run on DirectX 12 only so far.
+  type its requirements allow (`MemoryAllocator::SystemTypeFor`), read by the GPU over the bus; the heap is marked full
+  until memory of it goes back, so the driver is not asked again for every allocation (1.6.2: a 2 GB card failed the
+  level load, then the render targets).
+- **Device and queues.** One graphics queue, a compute queue and a transfer queue where the family exists
+  (`-vk_no_async`, `-vk_no_transfer`), two more graphics-family queues for FSR frame generation's presenter
+  (`DeviceCreateInfo::presentQueues`) and one for the loading screen's presenter (`DeviceCreateInfo::loadingQueue`).
+  Creation-time uploads go through the transfer queue. The compute queue carries AMD FSR frame generation; the
+  engine's own compute passes run on the graphics queue (section 9).
 - **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, upload pages,
   dynamic buffer versions and deferred releases are tagged with the frame and recycled when its value
   completed.
@@ -54,7 +76,7 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 - **Recording thread (1.7.0).** The immediate context the engine sees is a front (`vk_front.cpp`) that writes
   every call into a stream of 32 KB chunks (`vk_stream.h`); a thread of its own runs them on the real immediate
   context, so the barriers, pipelines, descriptor sets and Vulkan calls run beside the engine's thread, which
-  pays a few dozen nanoseconds per call (`-vk_no_rthread` records on the engine's thread as before). The front
+  pays a few dozen nanoseconds per call (`-vk_no_rthread` records on the engine's thread). The front
   keeps what the engine reads back without waiting: dynamic buffer versions and their CPU pointers (Map with
   DISCARD and NO_OVERWRITE), frame upload memory, and the positions of queries and staging copies - a Map of
   staging data for reading waits for the submission that wrote it, GetData for the query's own. A Get* call,
@@ -62,17 +84,17 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   let the thread catch up first. Present is a command too, and the writer stays at most one frame ahead of the
   thread: the engine's per-frame rings and the deferred contexts' pools count on frames ending in turn. An
   object released while a command still names it is buried (`Device::Bury`): destroyed after the chunk handed
-  over after its last Release, and only if no binding the thread made since holds it (D3D11 lets the engine
-  release a view right after binding it; 1.7.0 QA: without that check the heap broke in the first frames).
+  over after its last Release, and only if no binding the thread made since holds it (the engine may release a
+  view right after binding it; 1.7.0 QA: without that check the heap broke in the first frames).
   A deferred context records at the moment of the call, so it reads the same versions the writer does: it
   binds and maps a dynamic buffer through the writer's view (`Resource::Version(ahead)`), never through the
   one the thread replays. The engine's shared vertex and index streams are mapped through the front and drawn
   from deferred contexts too (the sun's accumulation is recorded into a cascade's context): bound through the
   thread's view, the quad came from the version of before the last DISCARD until the thread caught up, and the
-  sun's light dropped out for two frames in ten (1.7.0 QA, `tools\qarame_flips.py`). A version such a context
+  sun's light dropped out for two frames in ten (1.7.0 QA, `tools\qa\frame_flips.py`). A version such a context
   makes itself is carried by its command list (`CommandList::renames`, `retired`): the thread takes it as its
   own when the list executes, and what the list replaced is retired there, after the draws that read it.
-  The engine's CPU/GPU throttle (`R_sync_point::Wait`) sleeps on the timeline semaphore (`xrvk::WaitQuery`)
+  The engine's CPU/GPU throttle (`R_sync_point::Wait`) sleeps on the timeline semaphore (`gvk::WaitQuery`)
   instead of polling GetData: a core spinning there took power that a laptop's GPU shares with the processor.
 - **State.** Dynamic rendering (a target change ends the rendering, clears fold into load operations),
   extended dynamic state 1-3 and dynamic vertex input where present (`-vk_no_eds3`,
@@ -80,17 +102,17 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
   class. Pipelines are built through graphics pipeline libraries with fast linking (`-vk_no_gpl` for
   whole pipelines) and persist in `appdata/shaders_cache_grizzly/r6/pipelines.bin` (written as a level's precache
   ends and at shutdown, 1.6.2). The pipeline prewarm (1.6.2, `vk_prewarm.cpp`) journals every graphics pipeline
-  by content in `r6/pipelines.journal` (the shaders' content hashes, the D3D11 descriptions of the input layout,
+  by content in `r6/pipelines.journal` (the shaders' content hashes, the descriptions of the input layout,
   blend and raster states, the formats, and per pipeline the device's dynamic-state features: another set keys
   the same draws otherwise) and, as the level's shaders were created, the precache starts and ends, builds those
   of this device's features whose shaders all exist on 1-6 below-normal threads through `PipelineCache::Graphics`:
   the states are made again through the device and must hash to what the pipeline had, the libraries compile
   early, the fast link is ready and the optimizer links the optimized one. A driver that faults in that link (seen
   on AMD 26.11.2) costs the session its optimizations, not the game: the fast-linked pipelines stay, and the
-  pipeline cache it was in is neither used nor saved any more. The rules of the DirectX 12 journal
-  hold (no cached failure, the stamp at a context's first draw, 48 sessions); the release's journal
-  `gamedata/shaders_cache_pack/r6/` is merged in once per device. QA (the meadow without `pipelines.bin`): 175
-  pipelines built by the contexts during the load, 41 with the journal. A context looks its
+  pipeline cache it was in is neither used nor saved any more. A failure is never journalled, a pipeline is stamped
+  at a context's first draw with it, and one no context drew for 48 sessions is left out of the next save; the
+  release's journal `gamedata/shaders_cache_pack/r6/` is merged in once per device. QA (the meadow without
+  `pipelines.bin`): 175 pipelines built by the contexts during the load, 41 with the journal. A context looks its
   layouts and pipelines up in small direct-mapped tables of its own (the device's caches take a lock), and a
   description equal to the bound pipeline's - shaders, state objects and their contents - needs no lookup.
   A rate image going away keeps the rendering (it stays attached, the combiner ignores it): a lamp's
@@ -128,21 +150,22 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 
 ## 3. Shaders
 
-- **One source, two binaries.** Every shader compiles through DXC twice from the same text and defines:
-  DXIL (its reflection gives the signature, the constant layout and the registers) and SPIR-V
-  (`-spirv -fspv-target-env=vulkan1.3 -fvk-use-dx-layout`, D3D's base vertex/instance and
-  `SV_Position.w`, register shifts per class). They travel together in one container; the layer matches
-  SPIR-V variables to registers by name (`vk_spirv.cpp`) and patches the bindings.
-- **`GRIZZLY_SPIRV`** is defined for the SPIR-V compile only (the DXIL twin keeps the reflection without
-  SPIR-V-only declarations); `GRIZZLY_VULKAN` and `GRIZZLY_DXC` for both.
-- **What SPIR-V does worse than DXIL, and how the shaders avoid it** (measured on the pinned scene of
-  section 9):
+- **HLSL to SPIR-V.** Every shader is HLSL compiled by DXC straight to SPIR-V (`Shader/gvk_shader_compile.cpp`,
+  `-spirv -fspv-target-env=vulkan1.3 -fvk-use-dx-layout`, D3D's base vertex/instance and `SV_Position.w`, register
+  classes shifted apart); `dxcompiler.dll` is loaded on the first compile, and a shader found in the shipped pack never
+  loads it. What the render code needs of a shader (resources, constant buffers, inputs and outputs, the group size) is
+  read from the SPIR-V by the project's own reflection and stored in container v2 (`vulkan-native/SHADERS.md`).
+- **Defines.** `GRIZZLY_SPIRV` (every compile), `GRIZZLY_VULKAN` and `GRIZZLY_DXC` (every engine shader,
+  `Deferred/da_dxc.cpp`). Where the device has them, engine shaders take the wave path (`GRIZZLY_WAVE_LANES`, the
+  subgroup size) and the 16-bit path (`GRIZZLY_MIN16`); `-dxc_plain` compiles them without either, into a cache
+  folder of its own, and `-dxc_debug` embeds debug information.
+- **What DXC's SPIR-V path does worse, and how the shaders avoid it** (measured on the pinned scene of
+  section 10):
   - A byte address buffer's `Load4` / `Store4` becomes four 32-bit accesses. `da_raw_buffer.h` gives the
     same storage buffer a `uint4` view (`<name>_v4`, bound to `<name>`'s register by the layer) for the
     16-byte records: the grass generation 2.25 -> 2.13 ms.
-  - DXC's SPIR-V path does not unroll a loop with constant bounds on its own (FXC and DXIL do). Hot loops
-    carry `[unroll]`: the extreme shadow filter summed its 11x11 weight table per pixel in a loop
-    (sun 3.16 -> 2.90 ms).
+  - The SPIR-V path does not unroll a loop with constant bounds on its own. Hot loops carry `[unroll]`: the
+    extreme shadow filter summed its 11x11 weight table per pixel in a loop (sun 3.16 -> 2.90 ms).
 - RWTexture formats: storage images take the view's format (`-fspv-use-unknown-image-format`); a shader
   with image atomics compiles again with its HLSL types' formats.
 
@@ -153,41 +176,184 @@ DirectX 12 (R5, `DX12_RENDERER.md`); same render code, same shaders, same look.
 - Three images. Vsync (`rs_vsync`): FIFO for On, FIFO_RELAXED for Adaptive where the surface has it,
   IMMEDIATE (else MAILBOX) for Off; `VK_EXT_swapchain_maintenance1` switches between FIFO and IMMEDIATE
   per present without a new chain (FIFO_RELAXED switches with nothing, so a change recreates it).
-- Pacing (`src/Layers/xrRender/present_pacing.h`, shared with DXGI): with `VK_KHR_present_wait` a vsync'd
-  present waits for the previous present to reach the display while frames keep up with the refresh, for
-  the one before it while they come slower (`DX12_RENDERER.md`, vsync pacing).
+- Pacing (`Core/present_pacing.h`): with `VK_KHR_present_wait` a vsync'd present waits for the previous present to
+  reach the display while frames keep up with the refresh, for the one before it while they come slower
+  (`-vsync_strict`: always the previous one).
 
 ## 5. Upscalers
 
 - **DLSS** (`da_upscaler_dlss.cpp`, `da_streamline.cpp`): Streamline's Vulkan integration by manual
   hooking. Before the instance exists `slGetFeatureRequirements` gives the extensions, the 1.2/1.3
-  features by name and the extra queues (`xrvk::ExternalRequirements`); after the device
+  features by name and the extra queues (`gvk::ExternalRequirements`); after the device
   `slSetVulkanInfo`; the swap chain calls and image creation go through `sl.interposer.dll`'s exports.
-  Resources are tagged as image, memory, view and layout. The reactive mask is R16F on Vulkan
-  (Streamline's Vulkan format table has no R8_UNORM). The evaluate runs through `gvk::RunNative` on the recording
+  Resources are tagged as image, memory, view and layout. The reactive mask is R16F (Streamline's Vulkan
+  format table has no R8_UNORM). The evaluate runs through `gvk::RunNative` on the recording
   thread, so the engine's thread does not wait for that thread each frame; an evaluate that fails is reported by the
   next one, a frame late. Every call Streamline does not state thread safe - the evaluate, the feature's options and
   optimal sizes, its release, Reflex's options - is made under one lock (`da_streamline_serial`): the engine's thread
   asks the others while the recording thread evaluates.
-- **FSR 3.1** (`da_upscaler_fsr_vk.cpp`): `amd_fidelityfx_vk.dll` by absolute path, ffx-api upscale
-  context on the layer's device, dispatched on the immediate command buffer between `BeginNative` and
-  `EndNative`. ffx-api resolves extension aliases of core entry points (`vkGetBufferMemoryRequirements2KHR`)
-  that a 1.3 device without those extensions answers null for, so it gets a resolver that falls back to
-  the core names and stubs the debug labels.
+- **FSR** (`da_upscaler_fsr_vk.cpp`, `da_ffx_vk.cpp`): `amd_fidelityfx_loader_vk.dll` beside the executable (it picks
+  `amd_fidelityfx_upscaler_vk.dll`'s FSR 4.1 or 3.1.6), an ffx-api upscale context on the layer's device, dispatched
+  on the immediate command buffer between `BeginNative` and `EndNative`. ffx-api resolves extension aliases of core
+  entry points (`vkGetBufferMemoryRequirements2KHR`) that a 1.3 device without those extensions answers null for, so
+  it gets a resolver that falls back to the core names and stubs the debug labels.
+- **XeSS** (`da_upscaler_xess.cpp`, `da_xess.cpp`): Intel XeSS Super Resolution 2.0.2 (Intel XeSS SDK 3.0.2) through
+  `libxess.dll`'s Vulkan interface, in the same slot and with the same input as FSR: eight qualities from Native AA to
+  Ultra Performance, the reactive mask as its responsive pixel mask.
+
+The render code around the upscale slot (sections 5.1-5.6) is the same for the three and for TAA.
+
+### 5.1 Sizes
+
+- `Device.dwWidth/dwHeight` = display (swap chain); `Device.dwRenderWidth/dwRenderHeight` = render size, from the
+  active upscaler's quality ratio (FSR ratios 1.0/1.5/1.7/2.0/3.0; DLSS from `slDLSSGetOptimalSettings`), even-rounded,
+  min 64, equal to the display when no upscaler is active. The renderer owns it: `CRenderDevice::SelectResolution`
+  resets it to the display size only when the display size changes.
+- Render-size targets: G-buffer (`rt_Position`, `rt_Color`, `rt_Accumulator`, `rt_Generic_2`), scene depth
+  (`rt_MSAADepth`, split from `rt_Base_Depth` when the sizes differ), `rt_Generic_0/1`, `rt_Generic`, `rt_SSR`, AO
+  targets, clouds (half render), sun shafts, SMAA/TAA targets, velocity, reactive, `rt_depth_copy`.
+- Display-size targets: `rt_Base` (back buffer), `rt_Base_Depth`, `rt_Upscaled` (RGBA16F, storage), the combine_2
+  output `rt_PostDisplay` when upscaling, `rt_ui` (PDA canvas), screenshots.
+
+### 5.2 The upscale slot
+
+Frame order with an upscaler active (without one, the same order without the upscale): G-buffer → lights →
+combine_1 → SSR grab → puddles → forward (water, particles, glass, rain) → volumetric combine → MSAA resolve → bloom
+build (render res) → distortion mask (render res) → sun shafts (render res) → **reactive mask + upscale (generic0 →
+rt_Upscaled)** → **depth upscale** (render depth → `rt_Base_Depth` by nearest sample, for lens flares, tracers, UI) →
+combine_2 at display size (reads `rt_Upscaled`; G-buffer, distortion mask and bloom by UV) → lens flares → `phase_pp`
+(reads `rt_PostDisplay`) → UI. Screen-space overlays (visor drops and water, lens dirt, grain, chromatic aberration,
+dither, gamma) therefore never reach an upscaler's history. Binders: `pos_decompression_params2` = render size
+(G-buffer addressing, `Load(int3(tc*xy))`), `screen_res` = the bound target; post shaders that address the G-buffer
+by pixel position convert through `tc * pos_decompression_params2.xy`.
+
+### 5.3 Jitter
+
+- Halton(2,3) (`Deferred/Base/da_temporal.cpp`): with an upscaler `max(8, ceil(8 * (display/render)^2))` phases, with
+  TAA alone 16; the offset in render pixels in [-0.5, 0.5]. Active when TAA or an upscaler is active and no menu PP is
+  up; otherwise 0.
+- Applied to the main-view projection handed to the contexts (`SetCacheXform`), the HUD projection
+  (`hud_transform_helper`) and the Z-prefill projection; never to `Device.mProject` (it drives cascade fitting,
+  culling, gameplay). Light-volume passes that set `Device.mProject` again use the jittered main projection. Shadow
+  maps, the rain map and the HUD shadow keep their own unjittered projections.
+- Position reconstruction: `pos_decompression_params.xy += jitter_px * params.zw` (the binder folds the offset in).
+
+### 5.4 Motion vectors
+
+- `rt_Velocity` R16G16_FLOAT, render size: `NDC(current, unjittered) - NDC(previous, unjittered)`, NDC y up, camera
+  motion included.
+- G-buffer MRT slot 2 (packed G-buffer, `GBUFFER_OPTIMIZATION`); every `deffer_*` pixel shader writes it; velocity is
+  always compiled in, the target is bound only while the vectors are drawn.
+- Names (`shaders/r3/da_velocity.h`): the VS fills `hpos_cur`/`hpos_prev` (TEXCOORD7/8 of the `v2p_`/`p_` structs),
+  the PS writes `O.velocity = da_velocity(I.hpos_cur, I.hpos_prev)` (`f_deffer`; `pack_gbuffer` defaults it to 0).
+  Constants, per draw through `R_xforms`: `m_VP_nojit`, `m_VP_prev` (the HUD's pair inside `hud_transform_helper`),
+  `m_WVP_nojit`, `m_WVP_prev`, `m_W_prev`; skinned: `sbones_array_prev` and `skinning_prev_0..4` (`skin.h`). C++:
+  `da_vp_nojit/da_vp_prev/da_hud_vp` (`Render/da_temporal.h`), `R_xforms::set_W_prev` for movers,
+  `CRenderTarget::velocity_ready()` for readers. QA view: `r__motion_vectors 1` (runtime; draws the vectors even
+  without TAA).
+- Per-object previous transforms: static (identity world, previous VP), dynamic models (`m_W_prev` per draw),
+  skinned models (previous bone palette uploaded as a second array, seeded again after visibility gaps), trees and
+  grass (previous values of every wind uniform, evaluated twice in the VS), HUD (previous HUD VP), water (the
+  displaced surface, separate velocity pass, `r4_rendertarget_phase_sky_water_velocity.cpp`), sky (analytic
+  reprojection at far distance), particles and transparents (none: they go into the reactive mask).
+- `da_velocity` clamps to +-16 NDC units: a previous w just above zero would overflow the 16-bit target to infinity,
+  which the temporal resolvers keep in their history.
+- Everything that feeds the vectors keys on the vectors being drawn (`velocity_ready()`,
+  `da_motion_vectors_active() || r__motion_vectors`), not on TAA or an upscaler running: frame generation and the
+  traced effects read them too. The sky pass finds the sky by position z == 0, so `rt_Position` is cleared on every
+  preset while the vectors are drawn.
+- Scale for the SDKs: FSR `motionVectorScale = (-0.5*renderW, +0.5*renderH)`; Streamline `mvecScale = (-0.5, +0.5)`,
+  `cameraMotionIncluded = true`, `depthInverted = false`.
+- History reset: level load, a camera jump of more than 25 m in one frame (`da_camera_cut_distance`), menu → game,
+  a resolution or upscaler change.
+
+### 5.5 Reactive mask
+
+`rt_Reactive` (R16F, render size), from the opaque-only copy (`rt_SSR` grab before forward) against the final
+pre-upscale colour: transparents, particles, rain, fire, glass and water get high reactivity. FSR's `reactive`,
+Streamline's `kBufferTypeBiasCurrentColorHint`, XeSS's responsive pixel mask.
+
+### 5.6 Mip bias
+
+While an upscaler is active the scene samplers get `log2(render/display) - 1` added to `r2_tf_mipbias`
+(`log2(render/display)` for XeSS, which asks for it; `da_upscaler_mip_bias`); UI and HUD draws after `Render()`
+restore the plain bias.
 
 ## 6. Console and launch switches
 
+### 6.1 Console
+
+All of them are registered by `Render/xrRender_console.cpp`. Token **names** are what user.ltx stores.
+
+| Command | Type | Values | Saved | Notes |
+| --- | --- | --- | --- | --- |
+| `renderer` | engine token | `renderer_r6` (id 8) | no | fixed (section 1) |
+| `r__aa` | token | `st_aa_off` 0, `st_aa_fxaa` 1, `st_aa_smaa` 2, `st_aa_taa` 3 | yes | default `st_aa_smaa`; drives `r2_fxaa`/`r__smaa`/`r__taa` (runtime) |
+| `r__fsr` | token | `st_fsr_off` 0, `st_fsr_native` 1, `st_fsr_quality` 2, `st_fsr_balanced` 3, `st_fsr_performance` 4, `st_fsr_ultra_performance` 5 | yes | a value other than off switches `r__dlss` and `r__xess` off |
+| `r__dlss` | token | `st_dlss_off` 0, `st_dlss_dlaa` 1, `st_dlss_quality` 2, `st_dlss_balanced` 3, `st_dlss_performance` 4, `st_dlss_ultra_performance` 5 | yes | switches the other two off; forced off at the start when unsupported |
+| `r__xess` | token | `st_xess_off` 0, `st_xess_native` 1, `st_xess_ultra_quality_plus` 2, `st_xess_ultra_quality` 3, `st_xess_quality` 4, `st_xess_balanced` 5, `st_xess_performance` 6, `st_xess_ultra_performance` 7 | yes | switches the other two off |
+| `r__framegen` | token | `st_fg_off` 0, `st_fg_fsr` 1, `st_fg_dlss` 2, `st_fg_dlss_x3` 3 to `st_fg_dlss_x6` 6 | yes | a value the adapter cannot run falls back to off at the start (section 7) |
+| `r__upscale_sharpness` | float 0..1 | default 0.3 | yes | FSR RCAS; post sharpening for DLSS; the native TAA's contrast-adaptive sharpening in combine_2 (`da_rcas`, after DOOM Eternal's RCAS over its TAA; not over the motion blur or under water) |
+| `r__caps` | read-only string | section 6.2 | no | for the menu (`get_console():get_string("r__caps")`) |
+| `r__gpu_log` | runtime integer | 0..100000 | no | every N frames the `[gpu]` lines (section 6.3) |
+| `r__texload_stats` | call | - | no | the texture loading numbers (section 14) |
+| `r__gpu_capture` | call | - | no | a RenderDoc capture of the next frame |
+| `r__vram_census` | call | - | no | the video memory by kind and by creator, the largest resources, and the textures loaded for drawing that no pass drew (section 13) |
+
+Changing `r__aa`, `r__fsr`, `r__dlss`, `r__xess`, `r__framegen` or `r__upscale_sharpness` applies without a restart
+(`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
+of each feature is in its document (`render-features/`).
+
+### 6.2 `r__caps` keys
+
+Key order: `dlss;dlssg;dlssg_max;dlssg_next;fsr;fsrfg;xess;hags;rt;rt_tier;vrs_tier;vrs_tile;vrs;ms;sm;wave;fp16;acq;dxc;gd`.
+
+| Key | Meaning |
+| --- | --- |
+| `dlss`, `dlssg`, `dlssg_max`, `dlssg_next` | DLSS Super Resolution / DLAA; DLSS frame generation; the frames it can generate per rendered one (1 = 2x, 5 = 6x); frame generation that starts with the next start of the game (section 7.1) |
+| `fsr`, `fsrfg`, `xess` | the FFX loader has an upscaling provider; FSR frame generation is registered and has a provider; XeSS runs on this adapter |
+| `hags` | hardware-accelerated GPU scheduling is on |
+| `rt`, `rt_tier` | ray tracing is usable this session; 11 with ray queries, else 0 (`render-features/raytracing.md`) |
+| `vrs_tier`, `vrs_tile`, `vrs` | 2 with attachment shading rates, else 0; the rate image's texel size; variable rate shading runs (`render-features/vrs.md`) |
+| `ms` | mesh shaders (`VK_EXT_mesh_shader`) and `sm >= 65` (`render-features/mesh.md`) |
+| `sm` | the shader model as 60..69, the lower of 6.6 and DXC's; 50 without DXC |
+| `wave` | the subgroup size when subgroup arithmetic runs and `sm >= 60`, else 0 |
+| `fp16` | 16-bit float and integer arithmetic and `sm >= 62` |
+| `acq` | a compute-only queue family is used |
+| `dxc` | the engine shaders are compiled by DXC this session |
+| `gd` | the GPU-driven vegetation registry is live (`render-features/gpudriven.md`) |
+
+`-vk_no_rt`, `-vk_no_vrs`, `-vk_no_ms` and `-vk_no_async` make the device without ray queries, shading rates, mesh
+shaders or the compute queue, so `rt_tier`/`rt`, `vrs_tier`/`vrs`, `ms` and `acq` read 0 (section 6.4).
+
+### 6.3 `r__gpu_log`
+
+`r__gpu_log N` prints every N frames the mean of every frame resolved since the previous line (`Backend/GpuTimers.cpp`):
+`* [gpu] frame= scene= sun= lights= clouds= march= combine= ms (ao= forward= bloom= aa= post=)`, then the slot fields
+(`ripple join vrs gd grass grass_gen snow_prep snow_grid snow_layer shrubs_bend trees terrain trees_bb trees_bake
+rt_scene rt_sun rt_ao rt_refl rt_gloss rt_gi rt_lamps fire fire_sim ssr visor light_smap light_vol post_shafts
+post_upscale post_mblur post_final post_pp`), the registered fields (`trees_cpu`, `veg_wait`, `terrain_cpu`,
+`grass_cpu`, `grass_mesh`), `frames=` and `named=` (the share of the frame some slot covers). The anatomy follows in
+`[gpu.scene]`, `[gpu.sun]`, `[gpu.combine]`, `[gpu.rt]` and `[gpu.rest]` lines (every slot inside its parent, the time
+no child covers), then the geometry counts of the G-buffer, the sun and the local lights. `frame` is `CRender::Render`
+from the CPU/GPU sync point on, its first timestamp riding with the frame's own work. No timer runs while
+`r__gpu_log` is 0; a slot costs two timestamps. On the same cadence GPU-driven trees print
+`* [gd] instances main=.. shadow=.. draws=.. records=.. views=..` and the offloads' auto choice
+`* [offload] path= cpu= gpu= frame= ms warmup= s` (`render-features/gpudriven.md` 3.13).
+`tools/qa/stand/Invoke-StandPerf.ps1` parses every `key=<number>`.
+
+### 6.4 Launch switches
+
 | Switch | Effect |
 | --- | --- |
-| `-r6` | start on Vulkan (the menu's choice is saved as `renderer renderer_r6`) |
 | `-vkdebug` | validation layer (Vulkan SDK), debug names, ffx-api debug checking |
 | `-vksync` | synchronization validation as well |
 | `-vkstats` | the layer's work counters per frame and per engine scope, target creation flags, and the GPU's working time against its idle time between submissions (timestamps at the start and the end of every submission) |
 | `-vklabels` | debug labels for capture tools |
-| `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_ms`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
-| `-vsync_strict` | every vsync'd present waits for the previous one (all APIs; for pacing comparisons) |
-| `r__gpu_capture` | a RenderDoc frame capture on any API |
-| `r__vram_census` | the video memory by kind and by creator, the largest resources, and the textures loaded for drawing that no pass drew (section 13) |
+| `-vk_no_async`, `-vk_no_transfer`, `-vk_no_eds3`, `-vk_no_vertex_input`, `-vk_no_rebar`, `-vk_no_vrs`, `-vk_no_ms`, `-vk_no_rt`, `-vk_no_gpl`, `-vk_no_multidraw`, `-vk_no_d24`, `-vk_no_rthread` | switch a capability off to test its fallback |
+| `-dxc_plain`, `-dxc_debug` | engine shaders without the wave and 16-bit paths; with debug information (section 3) |
+| `-no_streamline` | Streamline is not started: no DLSS, DLSS frame generation or Reflex |
+| `-vsync_strict` | every vsync'd present waits for the previous one (for pacing comparisons) |
 
 ## 7. Frame generation
 
@@ -195,9 +361,13 @@ The manager (`da_framegen.cpp`) hands a backend the depth, the motion vectors an
 before the interface is drawn on it), from which the interface is told apart: it is shown as drawn, never
 generated. Frames are generated wherever a 3D scene is drawn, whatever interface lies over it - a menu, the
 console, the PDA: the hudless frame keeps the interface out of them. A menu without a scene and the loading screens
-generate nothing. Both backends generate **beside the next frame**,
-so the hudless frame is kept twice, by turns, in a target both queues own. Rates on the reference machine (RTX 3070
-Laptop, the player's settings, DLSS Quality, no frame limit, the card fully loaded):
+generate nothing. A saved value the adapter cannot run is switched off at the start with one log line, and a
+backend that fails holds off until `r__framegen` changes. `vid_fps_limit` keeps counting shown frames: the renderer
+sets `Device.dwFramesPerRender` (generated + 1 while generating) and the CPU limiter paces rendered frames at
+`limit / dwFramesPerRender`; where the renderer owns the limit (`IRender::OwnFrameLimit`) the CPU limiter stands
+aside. Both backends generate **beside the next frame**, so the hudless frame is kept twice, by turns, in a target
+both queues own. Rates on the reference machine (RTX 3070 Laptop, the player's settings, DLSS Quality, no frame
+limit, the card fully loaded):
 
 | Mode | Rendered frame | Rendered per second | Shown per second |
 | --- | --- | --- | --- |
@@ -233,34 +403,33 @@ that leaves it room, the rendered rate stays.
   in its place (`gvk::EndSwapChain`).
 - **Focus.** The plugin generates nothing while the game's window is not the foreground window. A hidden desktop has
   none: a stand there shows rendered frames alone.
-- **GeForce RTX 20 and 30.** NVIDIA's runtime refuses them. On Vulkan, Universal MFG Unlocker
+- **GeForce RTX 20 and 30.** NVIDIA's runtime refuses them. Universal MFG Unlocker
   (`Externals/mfg-unlocker`, `MFGUnlocker.dll`) changes that in the game's own process: it is loaded before
-  `slInit`, on these cards alone (`rtx_without_frame_generation`: the GPU's architecture from NvAPI), and only when
-  a DLSS multiplier is chosen, because it adds about 7 s to the start. Until then `r__caps` says `dlssg_next=1`: the
-  options offer the multipliers and ask for a restart. The unlocker's own window and log are turned off in
-  `RTX40MFG-UI.ini`, which the engine writes beside the executable; where it cannot be written the module is not
-  offered. The engine counts there, in `[Grizzly]`, the starts in which the unlock did not work: refused by the
-  runtime, or twice without an answer, it is not offered or tried again before the driver or the game changes. Cards that run frame generation natively never load it. Without the file the game offers what NVIDIA's
-  runtime does.
+  `slInit`, on these cards alone (`rtx_without_frame_generation`: the GPU's architecture from NVIDIA's own interface,
+  `nvapi64.dll`, which `da_streamline.cpp` loads at run time), and only when a DLSS multiplier is chosen, because it
+  adds about 7 s to the start. Until then `r__caps` says `dlssg_next=1`: the options offer the multipliers and ask for
+  a restart. The unlocker's own window and log are turned off in `RTX40MFG-UI.ini`, which the engine writes beside the
+  executable; where it cannot be written the module is not offered. The engine counts there, in `[Grizzly]`, the
+  starts in which the unlock did not work: refused by the runtime, or twice without an answer, it is not offered or
+  tried again before the driver or the game changes. Cards that run frame generation natively never load it. Without
+  the file the game offers what NVIDIA's runtime does.
 
 ### 7.2 AMD FSR frame generation
 
-AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`), the manager shared with DirectX 12
-(`da_framegen.cpp`):
+AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`, `amd_fidelityfx_framegeneration_vk.dll`):
 - **The queue.** The generation runs on the compute queue (`allowAsyncWorkloads`).
 - **The swap chain.** FFX's frame interpolation swap chain takes the place of the layer's VkSwapchainKHR through
-  `xrvk::SwapChainProvider`: the layer keeps the surface, the back buffer and its copy into the acquired image;
+  `gvk::SwapChainProvider`: the layer keeps the surface, the back buffer and its copy into the acquired image;
   FFX creates the chain, lists its images, acquires and presents, a generated frame between every two rendered
   ones, from its presenter thread on two graphics-family queues the device keeps for it
   (`DeviceCreateInfo::presentQueues`). FFX submits to the layer's graphics and compute queues under the layer's
-  locks (`xrvk::SubmitToQueue`). The UI composition runs on the present queue.
+  locks (`gvk::SubmitToQueue`). The UI composition runs on the present queue.
 - **One context, several chains.** A resize or a vsync change destroys the chain and makes the next one under
   the same swap chain context (FFX holds one chain at a time); only the chain that ends frame generation takes
   the context with it.
 - **Streamline.** The runtime makes and presents its real chain through its own imports of `vulkan-1.dll`; where
   Streamline runs they are pointed at its interposer (`da_ffx_vk_route_swapchain`), so its per-frame bookkeeping
-  sees every present and DLSS upscaling runs under the generation (the DirectX 12 twin makes FFX's chain through
-  Streamline's factory).
+  sees every present and DLSS upscaling runs under the generation.
 - **Per frame:** configure, then prepare on the immediate command buffer (depth, motion vectors, the camera); the
   generation dispatch runs inside the present, through the swap chain's callback. The UI is told apart from the
   scene by the hudless copy (PrepareV2 of the AMD FSR SDK 2.4, with the reset flag and the camera).
@@ -268,38 +437,36 @@ AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`), th
   rendered frames per second with the generation against 61.6 without it, so about 105 on the screen.
 - **The presenter's pacing.** By default it waits out its pacing on the performance counter, a core spinning
   (62-72 % of a core with FidelityFX SDK 1.1.4). The AMD FSR SDK 2.4 runtime takes the hybrid wait and the fence
-  waits on Vulkan as on DirectX 12 (`FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_FRAMEPACINGTUNING`; on DirectX 12 the
-  presenter and interpolation threads went from 2.46 to 1.50 cores busy).
+  waits (`FFX_API_CONFIGURE_FG_SWAPCHAIN_KEY_FRAMEPACINGTUNING`).
 
 ## 8. Ray tracing
 
-The RTX section of DirectX 12 (`docs/dead-air/dx12-features/dxr.md`): sun shadows, ambient occlusion, reflections
-on water and puddles and of glossy surfaces (dxr.md 3.9, after DOOM Eternal), moving objects and pre-skinned characters, traced by inline ray queries in compute passes
-(`VK_KHR_ray_query`, `VK_KHR_acceleration_structure`).
-- **One scene and pass code for both APIs.** `da_rt_scene.cpp` and `da_rt_passes.cpp` work through the lane's
-  objects (`da_rt_native.cpp`, `da_rt_device.h`): native buffers, acceleration structures, builds with their
-  compacted sizes, compacting copies, bindless slots, upload memory by address. DirectX 12 runs them on
-  xrD3D12's native resources, Vulkan on xrVulkan's (`vk_raytracing.cpp`).
-- **Binding model.** The passes are compute dispatches of the D3D11 path, so the layer orders their inputs and
-  outputs like any other dispatch: inputs t0-t15, the scene at t16 (an SRV over the top level's storage),
-  outputs u0-u7, constants b0, the root signature's static samplers as sampler states s0-s3. What D3D11 has no
-  word for: the device's bindless set (descriptor indexing with updates after bind, 2D textures and raw buffers
-  in one index space), which the shaders declare at `[[vk::binding(n, 7)]]` and the layer moves to set 1 of the
-  compute layout; the geometry and instance tables and the skinning source, palette and output, read and
-  written by device address from a push-constant block (`GRIZZLY_SPIRV` in `rt/rt_common.hlsli`,
-  `vk::RawBufferLoad` / `RawBufferStore`).
+The RTX section (`render-features/raytracing.md`): sun shadows, ambient occlusion, global illumination, the lamps'
+shadows, reflections on water and puddles and of glossy surfaces (raytracing.md 3.9, after DOOM Eternal), moving
+objects and pre-skinned characters, traced by inline ray queries in compute passes (`VK_KHR_ray_query`,
+`VK_KHR_acceleration_structure`).
+- **Scene and passes.** `da_rt_scene.cpp` and `da_rt_passes.cpp` work through the lane's objects (`da_rt_native.cpp`,
+  `da_rt_device.h`): native buffers, acceleration structures, builds with their compacted sizes, compacting copies,
+  bindless slots, upload memory by address, all made by the core (`vk_raytracing.cpp`).
+- **Binding model.** The passes are compute dispatches of the renderer's ordinary path, so the layer orders their
+  inputs and outputs like any other dispatch: inputs t0-t15, the scene at t16 (a view over the top level's storage),
+  outputs u0-u7, constants b0, the static samplers as sampler states s0-s3. Beside them: the device's bindless set
+  (descriptor indexing with updates after bind, 2D textures and raw buffers in one index space), which the shaders
+  declare at `[[vk::binding(n, 7)]]` and the layer moves to set 1 of the compute layout; the geometry and instance
+  tables and the skinning source, palette and output, read and written by device address from a push-constant block
+  (`GRIZZLY_SPIRV` in `rt/rt_common.hlsli`, `vk::RawBufferLoad` / `RawBufferStore`).
 - **Synchronization.** What the passes read by address or through the bindless set the layer cannot see:
-  builds, compacting copies and the pre-skinning write are ordered by full barriers (`xrvk::AccelBarrier`), the
-  scene's textures go to their read layout when they changed (`xrvk::RequireRead`, `TextureWriteGeneration`).
+  builds, compacting copies and the pre-skinning write are ordered by full barriers (`gvk::AccelBarrier`), the
+  scene's textures go to their read layout when they changed (`gvk::RequireRead`, `TextureWriteGeneration`).
   A section takes the frame's render targets off while it runs and puts them back: the passes read the depth the
-  frame still has bound as its depth target, and D3D11's rules read an input bound for output as null (the
-  occlusion then took every pixel for sky and traced nothing; the native DirectX 12 section never sees the rule).
+  frame still has bound as its depth target, and an input that is also bound for output reads as null (the
+  occlusion then took every pixel for sky and traced nothing).
 - **Objects.** Every acceleration structure in a buffer of its own (256-byte aligned, as the scratch), compacted
   sizes through a query pool, the empty scene a built top level without instances, frame data (instances,
   per-frame tables, bone palettes) in the context's upload pages by address. Vertex and index buffers carry the
   build-input and storage usages, so the level's own buffers feed the builds and the bindless slots as they are.
-- **Vulkan's own passes** (dxr.md 3.3, 3.5, 3.6, 3.9, 3.15, 3.16): the filters' guide (`rt/rt_guide.hlsl`), the
-  occlusion traced on one pixel of each 2x2 block on High and Ultra and rebuilt by `rt/rt_ao_temporal.hlsl`, its
+- **The passes' own shapes** (raytracing.md 3.3, 3.5, 3.6, 3.9, 3.15, 3.16): the filters' guide (`rt/rt_guide.hlsl`),
+  the occlusion traced on one pixel of each 2x2 block on High and Ultra and rebuilt by `rt/rt_ao_temporal.hlsl`, its
   guided filter as a compute pass (`rt/rt_ao_filter.hlsl`), the GI temporal pass's group-memory tile, the glossy rays'
   alpha test by footprint, the GI's lamps in one pass, the top level updated in place, the characters skinned in one
   dispatch. `r__gpu_log`'s `[gpu.rt]` line splits each ray tracing slot into its dispatches (`rt_scene_skin`,
@@ -307,90 +474,62 @@ on water and puddles and of glossy surfaces (dxr.md 3.9, after DOOM Eternal), mo
   `rt_ao_temporal`, `rt_ao_upsample`, `rt_ao_filter`, `rt_gloss_trace`, `rt_gloss_temporal`, `rt_gi_trace`,
   `rt_gi_temporal`, `rt_gi_cache`, `rt_gi_filter1..3`) and the time none of them covers.
 - **Requirements:** ray query with acceleration structures, buffer device address, 64-bit integers, descriptor
-  indexing with updates after bind (partially bound, non-uniform indexing, 4096 slots at least); the bindless
-  set holds up to 65536 of each kind. `-dx12_no_rt` switches ray tracing off on both APIs.
-- **Parity with DirectX 12** (`r__rt_debug` views of the same frame, mean difference): sun visibility 0.9/255,
-  occlusion 2/255 (1.5/255 with a character in front of the camera, its self-occlusion included), reflections on
-  the marsh 7/255 (the ripples' timing). Validation (`-vkdebug -vksync`) reports nothing of the lane.
+  indexing with updates after bind (partially bound, non-uniform indexing, 4096 slots at least), a scratch alignment
+  of at most 256; the bindless set holds up to 65536 of each kind. `-vk_no_rt` switches ray tracing off.
+  Validation (`-vkdebug -vksync`) reports nothing of the lane.
 
-## 9. Reflex, and what Vulkan does not have
+## 9. Reflex and async compute
 
-- **Reflex.** Streamline loads `sl.reflex` and `sl.pcl` on Vulkan too, and the device asks for what they require
+- **Reflex.** Streamline loads `sl.reflex` and `sl.pcl`, and the device asks for what they require
   (`VK_NV_low_latency2`, merged with DLSS's requirements). The layer's swap chain calls go through Streamline's
   interposer (the `deviceProc` of the device), so the Reflex plugin puts the latency mode on every chain
   (`VkSwapchainLatencyCreateInfoNV`) and sleeps the frame on it; the presents carry the frame token's id
-  (`xrvk::SetNextPresentId`), so the latency markers name the frames they belong to. The low latency mode is
+  (`gvk::SetNextPresentId`), so the latency markers name the frames they belong to. The low latency mode is
   what DLSS frame generation turns on (section 7.1).
-- **Async compute** (`r__async_compute`) stays on DirectX 12 (`da_async.cpp`): its auto rule picks the pixel
-  passes on NVIDIA (a loss on Ampere, `dx12-features/async.md`), and the AMD and Intel GPUs it helps are not on
-  the stand to verify a Vulkan path across two queues.
+- **Async compute.** The engine's own compute passes (GTAO, the water ripple solver) run on the graphics queue at their
+  places in the frame; nothing of the engine's is submitted to the compute queue, which AMD FSR frame generation uses
+  (`render-features/async.md`). The Video options have no Async Compute row and no console command chooses a path.
 
 ## 10. Measured (16.10.2026, RTX 3070 Laptop, 2560x1440 Extreme, DLSS Balanced)
 
 Scene: `qa160 - quicksave7`, July noon, wind frozen, weather pinned to `af3_slight_clear_steady_3`
 (`level.set_weather(..., true)` - an unpinned save loads a random weather, and a sunless one takes 4 ms
-off the GPU frame), vsync off, 10 s of FPS; noise between runs about 1.5 FPS. All three are GPU-bound
-(utilisation about 99 %).
+off the GPU frame), vsync off, 10 s of FPS; noise between runs about 1.5 FPS. GPU-bound (utilisation about 99 %):
+58-59 FPS.
 
-| | DirectX 11 | Vulkan | DirectX 12 (RT off) | DirectX 12 (RT on) |
-| --- | ---: | ---: | ---: | ---: |
-| FPS | 62.5 | 58-59 | 57.9 | 55.6 |
+Ray tracing (17.10.2026, the same scene with every RTX effect on at High; the laptop ran in another power state that
+day, about a fifth slower than above): 44.7 FPS with ray tracing, 46.4 without it; on the marsh (`bolota`, reflections
+on the water) 33.5. GPU passes: scene 0.28 ms, sun 0.6, occlusion 0.75, reflections 1.6-2.1.
 
-Ray tracing on Vulkan (17.10.2026, the same scene with every RTX effect on at High; the laptop ran in another
-power state that day, every API about a fifth slower than above): Vulkan 44.7 FPS with ray tracing, 46.4 without
-it, DirectX 12 44.4 with it. On the marsh (`bolota`, reflections on the water): Vulkan 33.5, DirectX 12 32.3. GPU
-passes on Vulkan: scene 0.28 ms, sun 0.6, occlusion 0.75, reflections 1.6-2.1 (DirectX 12: 0.42, 0.9, 0.86, 2.2
-on the marsh).
-
-Where Vulkan's GPU frame differs from DirectX 11's (engine timers, ms): grass generation +0.55 (SPIR-V
-code of the compute shader), local lights +0.2 (a rendering ends for every spot light's shadow map and
-starts again for its accumulation), VRS rate image +0.14 (DirectX 11 has no VRS); sun -0.2, shrubs -0.19,
-post -0.13. The CPU is not the limit in this scene: the game thread spends about 2 ms more in rendering
-than on DirectX 11 (the layer's preparation and the driver's recording), hidden behind the GPU.
-
-Where the CPU is the limit (18.10.2026, `light_test`: the Jupiter hall at night, a hundred lamps, frame
-generation off, 20 s after the load so the spawning settled, each pair in one sitting):
-
-| | DirectX 11 | Vulkan |
-| --- | ---: | ---: |
-| before | 46.6 | 35.8 |
-| after | 49.6 | 38.3 |
-
-The game thread's rendering on Vulkan costs about 5 ms a frame more than on DirectX 11, the layer's own work
-and the NVIDIA driver's in equal parts; what stays is the driver's share of about 1000 pipeline binds, 90
-renderings and 2100 draws a frame. Both APIs gained from the environment's sky and env cubes, which made 28
-shader resource views a frame (`CTexture::surface_set` of the same surface), and the exposure pair's views
-made every frame (they now swap with their surfaces). With frame generation under vsync the stand rendered 31
-frames a second on Vulkan against 37.6 without it (measured before these changes, right after the load).
+Where the CPU is the limit (18.10.2026, `light_test`: the Jupiter hall at night, a hundred lamps, frame generation
+off, 20 s after the load so the spawning settled): 35.8 FPS before the changes of that day, 38.3 after. The game
+thread's rendering pays the layer's own work and the NVIDIA driver's in equal parts; what stays is the driver's share
+of about 1000 pipeline binds, 90 renderings and 2100 draws a frame. The environment's sky and env cubes had made 28
+shader resource views a frame (`CTexture::surface_set` of the same surface), and the exposure pair's views were made
+every frame (they now swap with their surfaces). With frame generation under vsync the stand rendered 31 frames a
+second against 37.6 without it (measured before these changes, right after the load).
 
 ## 11. Measured for 1.7.0 (08.12.2026, RTX 3070 Laptop, i7-11800H, 1920x1080)
 
-Stand: `Invoke-Dx12Stand.ps1`, scenario `render_check` on `qa_pedro` (the walk outdoors), weather pinned, the
+Stand: `Invoke-Stand.ps1`, scenario `render_check` on `qa_pedro` (the walk outdoors), weather pinned, the
 climate held at -5 C (`qa_air_temp -5`: snow on the ground), FSR, DLSS, frame generation and vsync off, 150 s.
 The laptop's GPU power limit moves between runs (Dynamic Boost: 58 to 100 W, the processor's draw takes from
 it), so a pair is run back to back and its clocks are logged (`nvidia-smi`); runs differ by about 2 %.
 
-| | DirectX 11 | Vulkan |
-| --- | ---: | ---: |
-| before 1.7.0 | 91.8-95.1 | 79.9-84.1 |
-| 1.7.0, one pair at equal power | 100.9 | 102.0 |
-| 1.7.0, final pair | 88.9 (GPU limit 58 W) | 95.8 (GPU limit 86 W) |
+| | FPS |
+| --- | ---: |
+| before 1.7.0 | 79.9-84.1 |
+| 1.7.0 | 102.0 |
+| 1.7.0, final run | 95.8 (GPU limit 86 W) |
 
-Both APIs were GPU-bound: with `-vkstats` the GPU idles 0.03 ms a frame between Vulkan's submissions, so the
-recording thread feeds it in time. The gap before 1.7.0 was the steep parallax of the G-buffer
-(`sload.h`): up to 46 height reads a pixel through the anisotropic sampler cost about 2.8 ms on Vulkan, where
-the driver filters exactly as asked, against about 0.8 ms on DirectX 11, where it applies its own filtering
-optimisations (the G-buffer's GPU time with parallax off: 1.04 ms on Vulkan). The reads now take one explicit
-level a pixel - the level the samplers' anisotropic filtering (`r__tf_aniso`) would choose, two levels blended only in the middle 40 %
-between them - and the search and the self-shadow march end as soon as later steps can change nothing: the
-G-buffer went from 3.84 to 1.4 ms on Vulkan and from 1.83 to 1.06 ms on DirectX 11, with no visible
-difference in the stand's pictures.
-
-What still differs (engine timers, ms, Vulkan against DirectX 11): G-buffer +0.3, snow preparation and the
-snow grid +0.15 each, trees +0.16 (compute and pixel shaders as SPIR-V, and strict anisotropic filtering of
-the remaining reads); lights -0.19, combine -0.24, sun shafts -0.29, light volumes -0.14, post -0.23. Not a
-cause, measured: the barrier batch at the start of every deferred command list (skipping it changed nothing),
-the CPU's waits (no spinning core is left on either API), asynchronous compute (no gain on this GPU).
+The frame is GPU-bound: with `-vkstats` the GPU idles 0.03 ms a frame between submissions, so the recording thread
+feeds it in time. The gap before 1.7.0 was the steep parallax of the G-buffer (`sload.h`): up to 46 height reads a
+pixel through the anisotropic sampler cost about 2.8 ms, because the Vulkan driver filters exactly as asked (the
+G-buffer's GPU time with parallax off: 1.04 ms). The reads now take one explicit level a pixel - the level the
+samplers' anisotropic filtering (`r__tf_aniso`) would choose, two levels blended only in the middle 40 % between them -
+and the search and the self-shadow march end as soon as later steps can change nothing: the G-buffer went from 3.84 to
+1.4 ms, with no visible difference in the stand's pictures. Not a cause, measured: the barrier batch at the start of
+every deferred command list (skipping it changed nothing), the CPU's waits (no spinning core is left).
 
 ## 12. Materials (1.7.0)
 
@@ -430,8 +569,7 @@ stock picture did not have: what a material is fits the G-buffer as it was.
   Unreal's `EnvBRDF` has as F0 A + F90 B).
 - **A model wears a set through `models\pbr`** (`models_pbr.s`, `deffer_pbr.ps`; `models\pbr_aref` tests the
   coverage): the base colour is the surface's texture, its normal and surface maps are the same name with `_n`
-  and `_rma` (TEXTURE_MAPS.md). The set's ambient occlusion darkens what the sky lights. DirectX keeps the gloss
-  and drops the metalness.
+  and `_rma` (TEXTURE_MAPS.md). The set's ambient occlusion darkens what the sky lights.
 - **What lights nothing is not filtered.** The sun's accumulation (`accum_sun_near.ps`, `accum_sun_far.ps` and the
   `accum_sun_all*.ps` built on them) asks before the shadow filter whether the light is zero - the cloud's mask, the
   traced sun shadow, the
@@ -498,13 +636,14 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
 - **The snow's level fields, shells and ground window** (SNOW.md) are made by a thread of their own when the season brings
   snow and given back a minute after it melts: before the onset the level holds none of their some 120 MB.
 - **What does not need its memory gives it back or never takes it**:
-  - the traced lamps' visibility is two bits a lamp in one texel (dxr.md 3.12): 30 MB at 2560x1440 instead of 120;
+  - the traced lamps' visibility is two bits a lamp in one texel (raytracing.md 3.12): 30 MB at 2560x1440 instead of 120;
   - the screen-space reflections' targets go after 60 frames in which the traced reflections answered, and come back
     the frame they are wanted (some 130 MB at 1440p);
   - SMAA's, the motion blur's and the fluid volumes' targets are made the first frame that draws them;
   - the shrubs' GPU cut takes the room its lists need (SHRUBS.md), not the 64 MB of the most a frame may ask;
   - the blade grass's ground window is 16 bits a texel (GRASS.md: 32 MB instead of 64 at the Maximum distance);
-  - the traced scene's reserve is 256 MB, and a scene refused for memory is built once the memory is free (dxr.md).
+  - the traced scene's reserve is 256 MB, and a scene refused for memory is built once the memory is free
+    (`render-features/raytracing.md`).
 - **The grass's ring** (`DetailManager_MS.cpp`): the stock grass's rows are copied each frame out of a ring of eight
   8 MB slots of system memory. Four were one frame short since the recording thread: the layer keeps three frames in
   flight, its writer replays up to a frame behind the game and the grass's calculation runs a frame ahead, so a moving
@@ -518,3 +657,20 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   over by weight (`da_sun_seam.h`). The motion vectors alone are no sign of a
   temporal filter: the traced effects turn them on under FXAA, and the blades' heads, the shrubs' and the trees' leaves
   then flickered pixel by pixel on every frame - the "grass blades appear and disappear" seen while walking.
+
+## 14. Texture loading numbers (`[texload]`)
+
+`Deferred/da_texload.cpp` times every texture load (wall time; read = archive open and LZO inflate; create = the
+resource's creation; codec; bytes), whatever path took it, and keeps three groups apart:
+- **The upload pool's batches** (`ResourceManager.cpp`): one line per batch, written by the first thread that joins
+  it - `* [texload] batch <label>: N textures queued, M loads, MB, wall ms, wait ms, create ms, read ms, codec ms cpu,
+  K workers`; `* [texload] final upload call <ms>` when the level's final upload returns.
+- **A level's synchronous loads** outside the pool, split into its load (until the level is ready and its precache
+  frames are over) and its play: count, MB, total, max and p95. The stream's workers (section 13) are no game load
+  and are not counted.
+- **Geometry**: `* [texload] geometry <file>: <ms> (cpu)` for `CRender::LoadBuffers`.
+
+`r__texload_stats` prints the last batches, both synchronous groups and `live textures` (every `CTexture` alive: the
+leak check of a level change); a level unload, or the next level load, prints the groups once.
+`tools/qa/water/texture_load.lua` takes the numbers on the stand (the stats, twelve stock items spawned next to the
+player, 20 s, the stats again).

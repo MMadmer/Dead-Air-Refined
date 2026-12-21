@@ -25,7 +25,6 @@
 ; module's .ltxp can append to a list (+order = ..., +rows = ...).
 
 [rows]
-renderer             = list,  renderer
 resolution           = list,  vid_mode
 window_mode          = list,  vid_window_mode
 fps_limit            = list,  vid_fps_limit
@@ -38,7 +37,6 @@ dlss                 = list,  r__dlss
 xess                 = list,  r__xess
 framegen             = list,  r__framegen
 upscale_sharpness    = track, r__upscale_sharpness, %.2f
-async_compute        = list,  r__async_compute
 rt_reflections       = check, r__rt_reflections
 rt_shadows           = check, r__rt_shadows
 rtao                 = check, r__rtao
@@ -67,7 +65,7 @@ vibrance             = track, r2_vibrance_val, %.2f
 order = screen, quality, aa, rtx, image, effects, color
 
 [group_screen]
-rows = renderer, async_compute, resolution, window_mode, fps_limit, vsync
+rows = resolution, window_mode, fps_limit, vsync
 
 [group_quality]
 rows = preset, grass_distance
@@ -75,7 +73,7 @@ rows = preset, grass_distance
 [group_aa]
 rows = aa, fsr, dlss, xess, framegen, upscale_sharpness
 
-; Ray tracing: its own category, never part of a quality preset (DirectX 12, greyed elsewhere).
+; Ray tracing: its own category, never part of a quality preset (greyed on a card without it).
 [group_rtx]
 rows = rt_reflections, rt_shadows, rt_gi, rtao, rt_quality
 
@@ -89,7 +87,6 @@ rows = detail_height, sun_shafts, sharp, bloom, aberration, dof, motion_blur, te
 rows = color_r, color_g, color_b, vibrance
 
 [captions]
-renderer          = ui_mm_da_renderer
 preset            = ui_mm_quality_presets
 grass_distance    = ui_mm_da_grass_distance
 aa                = ui_mm_da_aa
@@ -98,7 +95,6 @@ dlss              = ui_mm_da_dlss
 xess              = ui_mm_da_xess
 framegen          = ui_mm_da_framegen
 upscale_sharpness = ui_mm_da_upscale_sharpness
-async_compute     = ui_mm_da_async_compute
 rt_reflections    = ui_mm_da_rt_reflections
 rt_shadows        = ui_mm_da_rt_shadows
 rtao              = ui_mm_da_rtao

@@ -772,7 +772,7 @@ void CRender::create()
 
     if (o.HW_smap)
     {
-        //	For ATI it's much faster on DX11 to use D32F format
+        //	For ATI it's much faster to use D32F format
         if (HW.Caps.id_vendor == 0x1002)
             o.HW_smap_FORMAT = gvk::FMT_D32F_LOCKABLE;
         else
@@ -784,16 +784,6 @@ void CRender::create()
 
     o.fp16_filter = true;
     o.fp16_blend = true;
-
-    // emulate ATI-R4xx series
-    if (strstr(Core.Params, "-r4xx"))
-    {
-        o.mrtmixdepth = FALSE;
-        o.HW_smap = FALSE;
-        o.HW_smap_PCF = FALSE;
-        o.fp16_filter = FALSE;
-        o.fp16_blend = FALSE;
-    }
 
     VERIFY2(o.mrt && (HW.Caps.raster.dwInstructions >= 256), "Hardware doesn't meet minimum feature-level");
     if (o.mrtmixdepth)
@@ -853,36 +843,31 @@ void CRender::create()
     o.advancedpp = ps_r2_advanced_pp;
     o.volumetricfog = ps_r2_ls_flags.test(R3FLAG_VOLUMETRIC_SMOKE);
     // -sjitter is a no-op: the accumulation shaders lost the jitter input it switched on, and
-    // neither compiler builds them with it (dx12-features/dxc.md 6.2).
+    // the compiler does not build them with it.
     o.sjitter = FALSE;
     o.depth16 = (strstr(Core.Params, "-depth16")) ? TRUE : FALSE;
     o.noshadows = (strstr(Core.Params, "-noshadows")) ? TRUE : FALSE;
     o.Tshadows = (strstr(Core.Params, "-tsh")) ? TRUE : FALSE;
     o.oldshadowcascades = must_enable_old_cascades() || ps_r2_ls_flags_ext.test(R2FLAGEXT_SUN_OLD);
-    // Their passes (stub_notransform_2uv into accum_sun_near/far) do not link, and DirectX 12 and
-    // Vulkan validate a pipeline as a whole: without this there would be no sun at all.
+    // Their passes (stub_notransform_2uv into accum_sun_near/far) do not link, and a pipeline is
+    // validated as a whole: without this there would be no sun at all.
     if (o.oldshadowcascades)
     {
-        Msg("! [render] the old sun cascades do not run on DirectX 12 and Vulkan - the current ones are used");
+        Msg("! [render] the old sun cascades do not run - the current ones are used");
         o.oldshadowcascades = false;
     }
     o.distortion_enabled = (strstr(Core.Params, "-nodistort")) ? FALSE : TRUE;
     o.distortion = o.distortion_enabled;
     o.disasm = (strstr(Core.Params, "-disasm")) ? TRUE : FALSE;
     // -skinw is a no-op: SKIN_COLOR reads a member the model vertex shaders' input no longer has, and
-    // neither compiler builds them with it (dx12-features/dxc.md 6.2).
+    // the compiler does not build them with it.
     o.forceskinw = FALSE;
 
     o.ssao_blur_on = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_BLUR) && (ps_r_ssao != 0);
     o.ssao_opt_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_OPT_DATA) && (ps_r_ssao != 0);
     o.ssao_half_data = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HALF_DATA) && o.ssao_opt_data && (ps_r_ssao != 0);
     o.ssao_hdao = ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HDAO) && (ps_r_ssao != 0);
-    // The ultra path dispatches a compute shader that writes rt_ssao_temp through a UAV, and the
-    // UAV bind flag is only granted at feature level 11.0 (dx11SH_RT). A 10.x device still reports
-    // ComputeShadersSupported for CS 4.x, so without this guard phase_hdao would bind a null UAV
-    // and dispatch against it - undefined for the driver, and the device is lost mid-frame.
-    o.ssao_ultra = HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && HW.ComputeShadersSupported &&
-        ssao_hdao_cs_shaders_exist();
+    o.ssao_ultra = ssao_hdao_cs_shaders_exist();
     o.ssao_hbao = !o.ssao_hdao && ps_r2_ls_flags_ext.test(R2FLAGEXT_SSAO_HBAO) && (ps_r_ssao != 0);
 
     //	TODO: fix hbao shader to allow to perform per-subsample effect!
@@ -892,47 +877,25 @@ void CRender::create()
         o.hbao_vectorized = false;
 
     o.dx11_sm4_1 = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-    o.dx11_sm4_1 = o.dx11_sm4_1 && (HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_1);
 
     //	MSAA option dependencies
     o.msaa = !!ps_r3_msaa;
     o.msaa_samples = (1 << ps_r3_msaa);
 
-    o.msaa_opt = ps_r2_ls_flags.test(R3FLAG_MSAA_OPT);
-    o.msaa_opt = o.msaa_opt && o.msaa && (HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_1) ||
-        o.msaa && (HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0);
-
-    // o.msaa_hybrid	= ps_r2_ls_flags.test(R3FLAG_MSAA_HYBRID);
-    o.msaa_hybrid = ps_r2_ls_flags.test((u32)R3FLAG_USE_DX10_1);
-    o.msaa_hybrid &= !o.msaa_opt && o.msaa && (HW.FeatureLevel >= gvk::FEATURE_LEVEL_10_1);
-    //	Allow alpha test MSAA for DX10.0
-
-    // o.msaa_alphatest= ps_r2_ls_flags.test((u32)R3FLAG_MSAA_ALPHATEST);
-    // o.msaa_alphatest= o.msaa_alphatest && o.msaa;
-
-    // o.msaa_alphatest_atoc= (o.msaa_alphatest && !o.msaa_opt && !o.msaa_hybrid);
+    o.msaa_opt = o.msaa;
 
     o.msaa_alphatest = 0;
     if (o.msaa)
     {
-        if (o.msaa_opt || o.msaa_hybrid)
-        {
-            if (ps_r3_msaa_atest == 1)
-                o.msaa_alphatest = MSAA_ATEST_DX10_1_ATOC;
-            else if (ps_r3_msaa_atest == 2)
-                o.msaa_alphatest = MSAA_ATEST_DX10_1_NATIVE;
-        }
-        else
-        {
-            if (ps_r3_msaa_atest)
-                o.msaa_alphatest = MSAA_ATEST_DX10_0_ATOC;
-        }
+        if (ps_r3_msaa_atest == 1)
+            o.msaa_alphatest = MSAA_ATEST_DX10_1_ATOC;
+        else if (ps_r3_msaa_atest == 2)
+            o.msaa_alphatest = MSAA_ATEST_DX10_1_NATIVE;
     }
 
     o.gbuffer_opt = ps_r2_ls_flags.test(R3FLAG_GBUFFER_OPT);
 
-    o.tessellation =
-        HW.FeatureLevel >= gvk::FEATURE_LEVEL_11_0 && ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
+    o.tessellation = ps_r2_ls_flags_ext.test(R2FLAGEXT_ENABLE_TESSELLATION);
     o.support_rt_arrays = true;
 
     // constants

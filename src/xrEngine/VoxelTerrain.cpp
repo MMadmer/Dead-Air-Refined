@@ -102,8 +102,6 @@ void CVoxelTerrain::Load(pcstr level, CObjectSpace& space)
     Msg("* [voxel terrain] %.0f x %.0f m at %.2f m, %u material(s), %.1f MB, read in %.0f ms", m_box.vMax.x - m_box.vMin.x,
         m_box.vMax.z - m_box.vMin.z, m_desc.voxel, u32(m_materials.size()), float(stats.bytes) / 1048576.f,
         timer.GetElapsed_sec() * 1000.f);
-    if (!GEnv.isDedicatedServer && GEnv.Render->GetBackendAPI() != IRender::BackendAPI::Vulkan)
-        Msg("! [voxel terrain] only the Vulkan renderer draws it: the ground of this level stays unseen with the one in use");
 }
 
 void CVoxelTerrain::Unload()

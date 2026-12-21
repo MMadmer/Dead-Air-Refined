@@ -493,7 +493,7 @@ HRESULT FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map ty
             }
             if (type != gvk::MAP_WRITE_DISCARD && type != gvk::MAP_WRITE_NO_OVERWRITE)
             {
-                static constexpr char kFormat[] = "Map of a dynamic buffer with type %u refused (D3D11 allows DISCARD/NO_OVERWRITE)";
+                static constexpr char kFormat[] = "Map of a dynamic buffer with type %u refused (only DISCARD/NO_OVERWRITE are allowed)";
                 LogOnce(kFormat, kFormat, unsigned(type));
                 return E_INVALIDARG;
             }
@@ -519,7 +519,7 @@ HRESULT FrontContext::Map(gvk::Resource* resource, UINT subresource, gvk::Map ty
         {
             if (type != gvk::MAP_WRITE_DISCARD)
             {
-                static constexpr char kFormat[] = "Map of a dynamic texture with type %u refused (D3D11 allows WRITE_DISCARD)";
+                static constexpr char kFormat[] = "Map of a dynamic texture with type %u refused (only WRITE_DISCARD is allowed)";
                 LogOnce(kFormat, kFormat, unsigned(type));
                 return E_INVALIDARG;
             }

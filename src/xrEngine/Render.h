@@ -136,22 +136,6 @@ enum class DeviceState
 class ENGINE_API IRender
 {
 public:
-    enum GenerationLevel : u32
-    {
-        GENERATION_R1 = 1,
-        GENERATION_R2 = 2,
-    };
-
-    enum class BackendAPI : u32
-    {
-        D3D9,
-        D3D10,
-        D3D11,
-        OpenGL,
-        D3D12, // xrRender_R5: the D3D11 render code on xrD3D12
-        Vulkan, // xrRender_R6: the D3D11 render code on xrVulkan
-    };
-
     enum ScreenshotMode : u32
     {
         SM_NORMAL = 0, // jpeg, name ignored
@@ -262,16 +246,7 @@ public:
     CFrustum ViewBase;
 
 public:
-    // feature level
-    virtual GenerationLevel GetGeneration() const = 0;
-    bool GenerationIsR1() const { return GetGeneration() == GENERATION_R1; }
-    bool GenerationIsR2() const { return GetGeneration() == GENERATION_R2; }
-    bool GenerationIsR2OrHigher() const { return GetGeneration() >= GENERATION_R2; }
-
-    virtual BackendAPI GetBackendAPI() const = 0;
-
     virtual bool is_sun_static() = 0;
-    virtual u32 get_dx_level() = 0;
 
     // Loading / Unloading
     virtual void create() = 0;
@@ -437,7 +412,6 @@ public:
     // limiter holds them.
     virtual u32 VsyncFrameLimit() const { return 0; }
 
-    // The DirectX 12 and Vulkan renderers build in the background the pipelines of earlier sessions whose shaders
-    // exist now.
+    // Builds in the background the pipelines of earlier sessions whose shaders exist now.
     virtual void PrewarmPipelines() {}
 };

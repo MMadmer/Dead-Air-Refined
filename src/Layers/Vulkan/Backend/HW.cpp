@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "xrEngine/renderer_required.h"
 
 #include "HW.h"
 
@@ -29,7 +30,6 @@ void da_vk_requirements(gvk::ExternalRequirements& out)
 }
 } // namespace
 
-void xrRender_vulkan_failed(); // r2_test_hw.cpp
 // The -vk_no_* switches as the layer's NativeFeature bits: every fallback can be tested on hardware
 // that has everything.
 UINT xrRender_vulkan_disabled_features()
@@ -50,6 +50,7 @@ UINT xrRender_vulkan_disabled_features()
         {"-vk_no_gpl", gvk::NativeFeaturePipelineLibrary},
         {"-vk_no_multidraw", gvk::NativeFeatureMultiDraw},
         {"-vk_no_d24", gvk::NativeFeatureDepth24},
+        {"-vk_no_rt", gvk::NativeFeatureRayQuery},
     };
     UINT bits = 0;
     for (const Switch& s : switches)
@@ -61,43 +62,6 @@ UINT xrRender_vulkan_disabled_features()
 }
 
 CHW HW;
-
-CHW::CHW()
-{
-    if (!ThisInstanceIsGlobal())
-        return;
-
-    Device.seqAppActivate.Add(this);
-    Device.seqAppDeactivate.Add(this);
-}
-
-CHW::~CHW()
-{
-    if (!ThisInstanceIsGlobal())
-        return;
-
-    Device.seqAppActivate.Remove(this);
-    Device.seqAppDeactivate.Remove(this);
-}
-
-void CHW::OnAppActivate()
-{
-    if (m_pSwapChain && !m_ChainDesc.Windowed)
-    {
-        ShowWindow(m_ChainDesc.OutputWindow, SW_RESTORE);
-        m_pSwapChain->SetFullscreenState(ThisInstanceIsGlobal() ? psDeviceMode.WindowStyle == rsFullscreen : false, NULL);
-    }
-}
-
-void CHW::OnAppDeactivate()
-{
-    if (m_pSwapChain && !m_ChainDesc.Windowed)
-    {
-        m_pSwapChain->SetFullscreenState(FALSE, NULL);
-        if (psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless)
-            ShowWindow(m_ChainDesc.OutputWindow, SW_MINIMIZE);
-    }
-}
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -145,7 +109,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     if (ThisInstanceIsGlobal())
         da_streamline_init(Desc);
 
-    // Vulkan through xrVulkan: the device comes back behind the Direct3D 11 interfaces like the DX12 one.
+    // The device and its immediate context come from the Vulkan layer (gvk).
     // -vkdebug: validation layer (needs the Vulkan SDK), -vksync: synchronization validation as well,
     // -vkstats: the layer's work counters, -vklabels: debug labels for capture tools.
     HRESULT R;
@@ -188,29 +152,18 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
 
     if (SUCCEEDED(R))
     {
-
-        if (FeatureLevel >= gvk::FEATURE_LEVEL_11_0)
-        {
-            ComputeShadersSupported = true;
-        }
-        else
-        {
-            gvk::FeatureDataHardwareOptions data;
-            pDevice->CheckFeatureSupport(gvk::FEATURE_HARDWARE_OPTIONS,
-                &data, sizeof(data));
-            ComputeShadersSupported = data.ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x;
-        }
         gvk::FeatureDataOptions options;
         pDevice->CheckFeatureSupport(gvk::FEATURE_OPTIONS, &options, sizeof(options));
 
         gvk::FeatureDataDoubles doubles;
         pDevice->CheckFeatureSupport(gvk::FEATURE_DOUBLES, &doubles, sizeof(doubles));
 
+        // Shader options of every compile: part of each shader's name, and so of the shader pack's keys.
         DoublePrecisionFloatShaderOps = doubles.DoublePrecisionFloatShaderOps;
         SAD4ShaderInstructions = options.SAD4ShaderInstructions;
         ExtendedDoublesShaderInstructions = options.ExtendedDoublesShaderInstructions;
 
-        // The DirectX 12 capabilities, then the shader compiler that depends on them; the caps are
+        // The device's native capabilities, then the shader compiler that depends on them; the caps are
         // read again for the shader model the loaded compiler targets.
         if (ThisInstanceIsGlobal())
         {
@@ -232,17 +185,10 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         Valid = false;
         if (!ThisInstanceIsGlobal())
             return;
-        // The adapter passed the probe and still failed: the next start runs DirectX 11.
-        xrRender_vulkan_failed();
-        Msg("Failed to initialize Vulkan.\n"
-            "The game will start with DirectX 11 next time.\n"
-            "CreateDevice returned 0x%08x", R);
-        xrDebug::DoExit("Failed to initialize Vulkan.\nThe game will start with DirectX 11 next time.");
-        // Fatal error! Cannot create rendering device AT STARTUP !!!
-        Msg("Failed to initialize graphics hardware.\n"
-            "Please try to restart the game.\n"
-            "CreateDevice returned 0x%08x", R);
-        xrDebug::DoExit("Failed to initialize graphics hardware.\nPlease try to restart the game.");
+        // The adapter passed the probe and still failed.
+        string128 details;
+        xr_sprintf(details, "the Vulkan device could not be created (0x%08x)", u32(R));
+        renderer_vulkan_required(details);
     }
 
     _SHOW_REF("* CREATE: DeviceREF:", pDevice);
@@ -276,12 +222,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     {
         Valid = false;
         if (ThisInstanceIsGlobal())
-        {
-            xrRender_vulkan_failed();
-            Log("Failed to create the Vulkan swap chain.\n"
-                "The game will start with DirectX 11 next time.");
-            xrDebug::DoExit("Failed to initialize Vulkan.\nThe game will start with DirectX 11 next time.");
-        }
+            renderer_vulkan_required("the Vulkan swap chain could not be created");
     }
 
     // Select depth-stencil format
@@ -318,14 +259,8 @@ bool CHW::UpdateChainDesc()
     if (!m_pSwapChain || FAILED(m_pSwapChain->GetDesc(&m_ChainDesc)))
         return false;
 
-    // Only GetFullscreenState knows whether DXGI holds the output right now.
-    BOOL fullscreen{};
-    if (SUCCEEDED(m_pSwapChain->GetFullscreenState(&fullscreen, nullptr)))
-        m_ChainDesc.Windowed = !fullscreen;
-
     if (ThisInstanceIsGlobal())
-        Msg("* Swap chain: %ux%u, %s", m_ChainDesc.BufferDesc.Width, m_ChainDesc.BufferDesc.Height,
-            m_ChainDesc.Windowed ? "windowed" : "exclusive fullscreen");
+        Msg("* Swap chain: %ux%u", m_ChainDesc.BufferDesc.Width, m_ChainDesc.BufferDesc.Height);
 
     return true;
 }
@@ -354,7 +289,7 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     Caps.fTarget = TextureUtils::ConvertTextureFormat(desc.Format);
 
     // Buffering. Only buffer 0 is ever rendered into; the flip model needs a second one to hand
-    // to the display while the game draws, and DXGI rotates them internally.
+    // to the display while the game draws, and the swap chain rotates them internally.
     BackBufferCount = 1;
     desc.BufferUsage = gvk::USAGE_RENDER_TARGET_OUTPUT;
 
@@ -365,92 +300,26 @@ bool CHW::CreateSwapChain2(HWND hwnd)
     desc.Scaling = gvk::SCALING_STRETCH;
 
     // Fullscreen belongs to SDL (CRenderDevice::UpdateWindowProps): the window takes the output in the chosen
-    // display mode and the chain stays windowed, which Windows 10 presents by independent flip as it would an
-    // exclusive one. DXGI's exclusive mode fought SDL over the display mode, dropped out on every focus change and,
-    // on DirectX 12 and Vulkan (whose chains are flip chains whatever they are asked), had every reset rebuild the
-    // chain without its frame generation: players saw no working fullscreen.
-    gvk::SwapChainFullscreenDesc fulldesc{};
-    fulldesc.Windowed = TRUE;
-
-    // Copy-based chain: the shape every release before the flip model shipped with, and the
-    // fallback whenever a flip chain cannot be created. These must be set unconditionally -
-    // leaving BufferCount at zero makes creation fail outright.
-    desc.SwapEffect = gvk::SWAP_EFFECT_DISCARD;
-    desc.BufferCount = 1;
-    desc.Flags = gvk::SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
-
-    // Flip presentation lets the game drive the display directly instead of routing every
-    // windowed frame through the desktop compositor. That is what makes variable refresh work in
-    // borderless and stops a frame limit from beating against DWM's fixed grid - a 120 fps limit
-    // on a 165 Hz panel used to alternate between one and two refreshes per frame. It needs
-    // Windows 10, at least two buffers and a non-MSAA back buffer, so old systems simply fall
-    // back to the copy-based chain above; -no_flip forces that fallback everywhere.
-    //
-    // Exclusive fullscreen never gets a flip chain at creation. A flip chain has to be born
-    // windowed, and its tearing flag is only legal while windowed, so asking DXGI for both at
-    // once yields a swap chain that reports success and presents nowhere: the engine renders
-    // every frame and the player keeps looking at the desktop.
-    m_tearingSupported = false;
-    const bool flipAllowed = !strstr(Core.Params, "-no_flip") && fulldesc.Windowed;
-    bool flipModel = flipAllowed;
-    if (flipModel)
-    {
-        // Every system the game runs on (Windows 10 and later) lets an uncapped frame reach the panel at once;
-        // the swap chain still presents without tearing where the surface offers no such mode.
-        m_tearingSupported = true;
-        // Three buffers: with two, a vsync'd frame slower than the refresh waits a whole refresh for the
-        // buffer the display still shows. Paced on the frame latency object, so the third one never queues
-        // more than the frame rate allows (present_pacing.h).
-        desc.SwapEffect = gvk::SWAP_EFFECT_FLIP_DISCARD;
-        desc.BufferCount = 3;
-        if (m_tearingSupported)
-            desc.Flags |= gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING;
-    }
+    // display mode, which Windows presents by independent flip.
+    // A VkSwapchainKHR of the window behind gvk::SwapChain: flip presentation drives the display directly, so
+    // variable refresh works and a frame limit does not beat against the compositor's grid. Three images: with two,
+    // a vsync'd frame slower than the refresh waits a whole refresh for the one the display still shows; the swap
+    // chain paces the third itself (present_pacing.h). An uncapped frame may tear where the surface offers it.
+    desc.SwapEffect = gvk::SWAP_EFFECT_FLIP_DISCARD;
+    desc.BufferCount = 3;
+    desc.Flags = gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING;
 
     gvk::SwapChain* swapchain{};
-    // A VkSwapchainKHR of the window behind gvk::SwapChain (flip semantics, three images).
-    HRESULT result = gvk::CreateSwapChainForHwnd(pDevice, hwnd, &desc,
-        fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
-
-    if (FAILED(result) && flipModel)
-    {
-        // Pre-Windows 10, or a driver that refuses flip: keep the old behaviour rather than
-        // dropping to the legacy DXGI 1.1 path.
-        flipModel = false;
-        m_tearingSupported = false;
-        desc.SwapEffect = gvk::SWAP_EFFECT_DISCARD;
-        desc.BufferCount = 1;
-        desc.Flags = gvk::SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
-        result = gvk::CreateSwapChainForHwnd(pDevice, hwnd, &desc,
-            fulldesc.Windowed ? nullptr : &fulldesc, &swapchain);
-    }
-
-    if (FAILED(result))
+    if (FAILED(gvk::CreateSwapChainForHwnd(pDevice, hwnd, &desc, &swapchain)))
         return false;
-
-    flipModel = true;
-
     m_pSwapChain = swapchain;
-
-    // sl.common sees every present only through Streamline: its proxy of the chain (DX11), or a
-    // chain made through its upgraded factory (DX12; frame generation swaps it again later).
-    if (ThisInstanceIsGlobal())
-    {
-    }
-
-    if (ThisInstanceIsGlobal())
-        Msg("* Presentation: %s%s%s", flipModel ? "flip" : "copy (legacy)",
-            m_tearingSupported ? ", tearing allowed" : "", m_pacer.Attached() ? ", vsync paced" : "");
 
     if (!UpdateChainDesc())
     {
         _RELEASE(m_pSwapChain);
         return false;
     }
-
     return true;
-
-    return false;
 }
 
 bool CHW::ThisInstanceIsGlobal() const
@@ -466,7 +335,7 @@ void CHW::DestroyDevice()
     // Streamline goes before the swap chain and the device it was given.
     if (ThisInstanceIsGlobal())
     {
-        da_dxc_log_stats(); // [dx12:dxc] hook
+        da_dxc_log_stats();
         da_streamline_shutdown();
     }
 
@@ -477,11 +346,6 @@ void CHW::DestroyDevice()
         BSManager.ClearStateArray();
         SSManager.ClearStateArray();
     }
-    //  Must switch to windowed mode to release swap chain
-    if (!m_ChainDesc.Windowed && m_pSwapChain)
-        m_pSwapChain->SetFullscreenState(FALSE, NULL);
-    m_pacer.Detach();
-    m_adaptiveClock.Reset();
     _SHOW_REF("refCount:m_pSwapChain", m_pSwapChain);
     _RELEASE(m_pSwapChain);
 
@@ -509,34 +373,6 @@ void CHW::Reset()
     ReleaseBackgroundPreviewResources();
 
     gvk::SwapChainDesc& cd = m_ChainDesc;
-    // The chain is windowed in every window mode (CreateSwapChain2); one left exclusive by an earlier build or a
-    // driver is taken out of it below.
-    constexpr bool bWindowed = true;
-
-
-    // An occupied output, an unsupported mode or a rendering adapter without outputs all make this
-    // fail; swallowing the result leaves the engine convinced it is exclusive when it is not. A chain
-    // already in the state is left alone: a waitable one refuses even the call that changes nothing.
-    BOOL fullscreenNow{};
-    if (FAILED(m_pSwapChain->GetFullscreenState(&fullscreenNow, nullptr)) || !fullscreenNow != bWindowed)
-    {
-        const HRESULT fullscreenResult = m_pSwapChain->SetFullscreenState(!bWindowed, nullptr);
-        if (FAILED(fullscreenResult))
-            Msg("! [%s] failed to %s exclusive fullscreen: 0x%08x", __FUNCTION__,
-                bWindowed ? "leave" : "enter", fullscreenResult);
-    }
-
-    // A chain that was born windowed may now be going exclusive fullscreen, where the tearing
-    // flag is not legal. Carrying it across the transition is the same defect as creating a
-    // tearing chain in fullscreen: presentation silently stops reaching the display.
-    if (m_tearingSupported)
-    {
-        if (bWindowed)
-            cd.Flags |= gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING;
-        else
-            cd.Flags &= ~UINT(gvk::SWAP_CHAIN_FLAG_ALLOW_TEARING);
-    }
-
     gvk::ModeDesc& desc = m_ChainDesc.BufferDesc;
     desc.Width = Device.dwWidth;
     desc.Height = Device.dwHeight;
@@ -575,12 +411,6 @@ gvk::Format CHW::SelectFormat(gvk::FormatSupport feature, const gvk::Format form
     return gvk::FORMAT_UNKNOWN;
 }
 
-bool CHW::UsingFlipPresentationModel() const
-{
-    return m_ChainDesc.SwapEffect == gvk::SWAP_EFFECT_FLIP_SEQUENTIAL
-        || m_ChainDesc.SwapEffect == gvk::SWAP_EFFECT_FLIP_DISCARD
-    ;
-}
 
 std::pair<u32, u32> CHW::GetSurfaceSize() const
 {
@@ -627,8 +457,8 @@ void CHW::PrewarmPipelines()
 void CHW::Present()
 {
     // rs_vsync. Adaptive keeps vsync while frames keep up with the refresh and tears the late ones: Vulkan's
-    // FIFO_RELAXED where the surface has it (else plain vsync: a mode switch there may recreate the chain),
-    // DXGI decided here from the present rate. Frame generation paces its own presents: adaptive is vsync there.
+    // FIFO_RELAXED where the surface has it (else plain vsync: a mode switch there may recreate the chain).
+    // Frame generation paces its own presents: adaptive is vsync there.
     bool bUseVSync = psDeviceFlags.test(rsVSync);
     const bool adaptive = bUseVSync && psVSyncMode == VSyncAdaptive;
     gvk::SetSubmitThread(pDevice, ps_r__submit_thread != 0);
@@ -636,14 +466,9 @@ void CHW::Present()
 
     UpdateBackgroundPreview();
 
-    // Without vsync a windowed flip chain still waits for the next refresh unless it is told
-    // tearing is acceptable - which is exactly what "vsync off" asks for. Exclusive fullscreen
-    // must not carry the flag.
-    UINT presentFlags = 0;
-    if (!bUseVSync && m_tearingSupported && m_ChainDesc.Windowed)
-        presentFlags |= gvk::PRESENT_ALLOW_TEARING;
-
-    m_pacer.BeforePresent(bUseVSync);
+    // Without vsync a flip chain still waits for the next refresh unless it is told tearing is acceptable,
+    // which is what "vsync off" asks for.
+    const UINT presentFlags = bUseVSync ? 0 : gvk::PRESENT_ALLOW_TEARING;
 
     switch (m_pSwapChain->Present(bUseVSync ? 1 : 0, presentFlags))
     {
@@ -679,7 +504,7 @@ DeviceState CHW::GetDeviceState()
             return DeviceState::Lost;
         deviceRemovedReported = true;
 
-        // Report what DXGI actually says: a driver update and a physical removal are only two of
+        // Report what the device actually says: a driver update and a physical removal are only two of
         // the reasons, and the interesting ones (a hung or faulting GPU, an internal driver error,
         // running out of video memory) are indistinguishable without this.
         const HRESULT reason = pDevice ? pDevice->GetDeviceRemovedReason() : E_FAIL;
@@ -694,7 +519,7 @@ DeviceState CHW::GetDeviceState()
         case gvk::ERR_DEVICE_REMOVED: description = "the device was removed"; break;
         default: description = "an unknown reason"; break;
         }
-        FATAL_F("Rendering device lost: %s (DXGI reason 0x%08X).\n"
+        FATAL_F("Rendering device lost: %s (reason 0x%08X).\n"
                 "This also happens when the graphics driver is updated or the GPU is removed.\n"
                 "Please, restart the game.",
             description, u32(reason));
@@ -724,7 +549,7 @@ DeviceState CHW::GetDeviceState()
             return DeviceState::NeedReset;
 
         case gvk::ERR_DEVICE_REMOVED:
-            // Reported by the latched path above on the next poll, which names the real DXGI
+            // Reported by the latched path above on the next poll, which names the real
             // reason. Returning Normal here would have sent the frame loop on to render against
             // a device that is already gone.
             presentTestState = PresentTestState::DeviceRemoved;

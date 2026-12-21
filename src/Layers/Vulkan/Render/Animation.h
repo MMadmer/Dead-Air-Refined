@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Layers/xrRender/KinematicAnimatedDefs.h"
+#include "Include/xrRender/KinematicAnimatedDefs.h"
 
 namespace xray::render::RENDER_NAMESPACE
 {

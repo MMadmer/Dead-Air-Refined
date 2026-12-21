@@ -180,7 +180,7 @@ function New-Root {
 function Set-UserLtx {
     $source = Join-Path $GameRoot 'appdata\user.ltx'
     $lines = if (Test-Path -LiteralPath $source) { @([IO.File]::ReadAllLines($source, $cp1251)) } else { @() }
-    $overrides = [ordered]@{ 'renderer' = 'renderer_r4'; 'vid_mode' = $VidMode; 'vid_window_mode' = 'st_opt_windowed'; 'rs_fullscreen' = 'off'
+    $overrides = [ordered]@{ 'vid_mode' = $VidMode; 'vid_window_mode' = 'st_opt_windowed'; 'rs_fullscreen' = 'off'
         'rs_v_sync' = 'off'; 'rs_fps_limit' = '60'; 'g_pause_in_background' = '0'; 'snd_volume_music' = '0'; 'snd_volume_eff' = '0' }
     $lines = @($lines | Where-Object { $l = $_; -not (@($overrides.Keys | Where-Object { $l -match "^\s*$_\s" }).Count) })
     foreach ($k in $overrides.Keys) { $lines += "$k $($overrides[$k])" }
@@ -223,7 +223,7 @@ function Invoke-Engine {
     $pidFile = Join-Path $resultRoot "$Phase-engine.pid"
     $launcherFile = Join-Path $resultRoot "$Phase-launcher.pid"
     Remove-Item -LiteralPath $pidFile, $launcherFile -Force -ErrorAction SilentlyContinue
-    $arguments = '-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog -r4 -nointro'
+    $arguments = '-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog -nointro'
     if ($Start) { $arguments += " -start `"$Start`"" }
     Write-Host "== [$Phase] xrEngine.exe $arguments"
     $engine = $null

@@ -45,7 +45,7 @@ struct R_dsgraph_structure
         bool is_main_pass{ false };
         bool mt_calculate{ false };
         // Static casters marked dxRender_Visual::rt_static stay out of this view: ray traced sun
-        // shadows cover them in the near and middle cascades (dx12-features/dxr.md 3.5).
+        // shadows cover them in the near and middle cascades (render-features/raytracing.md 3.5).
         bool rt_skip_static{ false };
         // The sun's near and middle cascades: the moving objects the rays trace this frame cast no second shadow here.
         bool rt_skip_moving{ false };

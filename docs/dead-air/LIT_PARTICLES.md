@@ -1,10 +1,11 @@
 # Lit particles
 
 The blended particles (smoke, dust, steam, mist; blend mode BLEND) take the scene's light after DOOM Eternal's
-lit particles, on DirectX 11, DirectX 12 and Vulkan alike. Additive, alpha-additive and multiplying particles (fire,
+lit particles. Additive, alpha-additive and multiplying particles (fire,
 sparks, glows, decals of light) are light themselves and stay as they were. Shaders `particle.vs`,
 `particle_unlit.vs`, `particle.ps` and `da_particle_light.h` in the compatibility overlay; engine
-`src/Layers/xrRenderPC_R4/da_particle_light.cpp` and `Blender_Particle_deferred.cpp`.
+`src/Layers/Vulkan/Deferred/da_particle_light.cpp` and `Render/blenders/Blender_Particle_deferred.cpp`. The
+DirectX columns below were measured before 1.7.0 removed those renderers.
 
 ## 1. What was there
 

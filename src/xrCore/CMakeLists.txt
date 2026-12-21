@@ -296,7 +296,7 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Kernel\\Common"
     FILES
-    ../Common/_d3d_extensions.h
+    ../Common/light_material.h
     ../Common/GUID.hpp
     ../Common/LevelStructure.hpp
     ../Common/Util.hpp

@@ -1,8 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// NVIDIA Streamline 2.14.16 (docs/dead-air/DX12_RENDERER.md, 1): the core both renderer modules
-// share - loading the signed interposer, slInit in manual-hooking mode, the device and swap chain
+// NVIDIA Streamline 2.14.16: the core of the renderer's use of it - loading the signed interposer, slInit in manual-hooking mode, the device and swap chain
 // hand-over, one frame token per frame, the Reflex/PCL latency markers, and what the adapter runs
 // (DLSS, DLSS frame generation, Reflex). Everything is optional: a missing or unsigned DLL, a
 // non-NVIDIA adapter or a failed slInit leave Streamline off and the game runs without it.
@@ -31,7 +30,7 @@ void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device);
 void* da_streamline_vk_device_proc(const char* name);
 // slShutdown: before the swap chain and the device are released.
 void da_streamline_shutdown();
-// After they are released (the Direct3D 12 device proxy goes last).
+// After they are released.
 void da_streamline_device_released();
 // The window procedure of the game window: PC latency pings arrive as a window message.
 void da_streamline_window_message(UINT message);

@@ -477,7 +477,7 @@ void CRender::Screenshot(ScreenshotMode mode /*= SM_NORMAL*/, pcstr name /*= nul
             Log("! Failed to make a screenshot: couldn't map the capture texture");
             goto _end_;
         }
-        // Mapped rows are RowPitch apart (a Direct3D 12 readback aligns them to 256 bytes): repack them
+        // Mapped rows are RowPitch apart (a readback may align them to 256 bytes): repack them
         // tightly for the resampler. Swap r and b, but don't kill alpha
         u32* pixels = (u32*)xr_malloc(Device.dwWidth * Device.dwHeight * 4);
         for (u32 y = 0; y < Device.dwHeight; ++y)

@@ -1,13 +1,14 @@
 # Local lamps: instanced volumes and parallel shadow faces
 
-DirectX 11, DirectX 12 and Vulkan (`xrRender_R4/R5/R6`). The OpenGL renderer keeps the stock path.
+The Vulkan renderer (`xrRender_R6`). The rows of section 4 marked DirectX were measured on the DirectX 11 and 12
+renderers before 1.7.0 removed them.
 
 ## 1. What was there
 
 - Every lamp was three draws, each with its own pipeline: two stencil passes over its volume mesh (back faces, then
   front faces, Carmack's reverse) and the lighting pass over the marked pixels. The `light_test` hall at night has
   101 shadowed point-lamp faces, a point and two spots: over 300 draws and as many pipeline changes, the cost a
-  DirectX 12 or Vulkan driver charges most for.
+  Vulkan driver charges most for.
 - The shadow faces were culled on worker threads and drawn on the main thread one by one, into the immediate
   context: 5.5 ms of the DirectX 12 render thread there, a quarter of it.
 
@@ -25,10 +26,10 @@ DirectX 11, DirectX 12 and Vulkan (`xrRender_R4/R5/R6`). The OpenGL renderer kee
 - One pixel shader for every kind of lamp, as `accum_base.ps` shaded them: the light model with the GGX lobe and the
   falloff, the 9-tap shadow, the projector (11 textures a batch, t18..t28), the contact shadow, the first-person
   position. 14 registers against the stock's 10; the light pass costs the GPU what the stock one did.
-- With the ray traced shadows on (DirectX 12 and Vulkan, quality Medium and up) the nearest lamps leave the atlas: their
-  visibility comes from the traced masks at t29..t31 (`DA_LV_SHADOW_RT`, the record's third word the slot; dxr.md
-  3.12), and their faces light after the batches.
-- On Vulkan the shader reads the G-buffer in two parts (`common_functions.h`: `gbuffer_load_geometry` - the position
+- With the ray traced shadows on (quality Medium and up) the nearest lamps leave the atlas: their
+  visibility comes from the traced masks at t29..t31 (`DA_LV_SHADOW_RT`, the record's third word the slot;
+  `render-features/raytracing.md` 3.12), and their faces light after the batches.
+- The shader reads the G-buffer in two parts (`common_functions.h`: `gbuffer_load_geometry` - the position
   target's position, normal and material - before the reach test, `gbuffer_load_surface` - the albedo and gloss -
   after it) and returns before the shadow filter where the light model lights nothing (a surface turned from the
   lamp), and before the contact shadow's march and the projector's read where the shadow is zero.
@@ -49,12 +50,11 @@ DirectX 11, DirectX 12 and Vulkan (`xrRender_R4/R5/R6`). The OpenGL renderer kee
 
 - The frame's faces are culled and recorded up front on worker threads, every worker's share of each atlas batch
   closed into a command list of its own (`FinishCommandList`); the main thread runs the lists in batch order between
-  the atlas clears and the batches' lighting - the sun cascades' way. A list takes four faces at least: on DirectX 11
-  each costs its execution (two measured the same on DirectX 12). The translucent casters (`-tsh`) lock the shared
+  the atlas clears and the batches' lighting - the sun cascades' way. A list takes four faces at least: each costs its
+  execution (measured on DirectX 11). The translucent casters (`-tsh`) lock the shared
   vertex stream: with them the faces go one by one.
-- Gone with it on these renderers: the shadow casters' occlusion tests (`light::svis`, one query and one extra draw
-  per face per frame - a query cannot be issued in a deferred list on DirectX 12, and the lamp shadow cache keeps
-  the faces' statics instead) and the light list they needed (`Lights_LastFrame`). The cache's copy quad has vertices
+- Gone with it: the shadow casters' occlusion tests (`light::svis`, one query and one extra draw per face per frame
+  - a query cannot be issued in a deferred list, and the lamp shadow cache keeps the faces' statics instead) and the light list they needed (`Lights_LastFrame`). The cache's copy quad has vertices
   of its own: the shared dynamic stream cannot be locked from a worker.
 
 ## 4. Measured
@@ -68,7 +68,7 @@ DirectX 11, DirectX 12 and Vulkan (`xrRender_R4/R5/R6`). The OpenGL renderer kee
 | Vulkan | 39.4 | 44.8-51.7 | 1.98 ms | 2.29-2.44 ms |
 
 The spread is the laptop's heat between runs. The frame is the stock one (0.4-0.9/255 apart, the NPCs moving; the
-torch's pool 0.8/255). The game thread's light phase went 6.3 to about 3 ms on DirectX 12. The GPU's shadow maps take 0.1-0.2 ms more than before: the casters the occlusion tests used to
+torch's pool 0.8/255). The game thread's light phase went 6.3 to about 3 ms (DirectX 12). The GPU's shadow maps take 0.1-0.2 ms more than before: the casters the occlusion tests used to
 skip on the faces the cache does not hold, and the lists' boundaries.
 
 ## 5. Tried and dropped: tiled lighting

@@ -322,7 +322,7 @@ float4 main( vf I ) : SV_Target
 	// ---- reflection ----------------------------------------------------------------------
 	const float3 vreflect = reflect( V, Nw );
 #ifdef DA_WATER_RT_REQUEST
-	// The ray traced reflections' request (water_rtreq.ps, dxr.md 3.7): where this pixel's mirror ray
+	// The ray traced reflections' request (water_rtreq.ps, raytracing.md 3.7): where this pixel's mirror ray
 	// starts and where it goes. Nothing from below the surface, nor for a ray heading into the water.
 	if ( under || vreflect.y <= 0.02f || ice > 0.5f )
 		discard;
@@ -367,7 +367,7 @@ float4 main( vf I ) : SV_Target
 		}
 
 		reflection = env;
-		// Ray traced reflections (dxr.md 3.7): the mirror ray this pixel requested, traced against
+		// Ray traced reflections (raytracing.md 3.7): the mirror ray this pixel requested, traced against
 		// the whole level at any distance. Where the request belongs to another water body (a nearer
 		// surface in front of this one), this one keeps the screen-space march. The depth match allows
 		// for the depth's own change across the pixel: without it every coarse-shaded block of water

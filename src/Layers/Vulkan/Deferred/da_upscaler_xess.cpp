@@ -1,12 +1,10 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Intel XeSS Super Resolution (Externals/xess/README.md) in the upscale slot, on each renderer: DirectX 12 and Vulkan
-// through libxess.dll (any GPU with Shader Model 6.4 and DP4a; the Intel-optimised model on Arc and Iris Xe), DirectX
-// 11 through libxess_dx11.dll (Intel Arc only). The input is the same as FSR's: tonemapped LDR colour, standard depth,
-// motion vectors at render size without the jitter, the reactive mask as XeSS's responsive pixel mask. DirectX 12 and
-// Vulkan record into the immediate context's native command list between the layer's Begin/EndNative; DirectX 11
-// executes on the immediate context itself.
+// Intel XeSS Super Resolution (Externals/xess/README.md) in the upscale slot, through libxess.dll (any GPU with Shader
+// Model 6.4 and DP4a; the Intel-optimised model on Arc and Iris Xe). The input is the same as FSR's: tonemapped LDR
+// colour, standard depth, motion vectors at render size without the jitter, the reactive mask as XeSS's responsive
+// pixel mask. It records into the immediate context's native command list between the layer's Begin/EndNative.
 
 #include "stdafx.h"
 
@@ -18,7 +16,6 @@ namespace xray::render::RENDER_NAMESPACE
 {
 namespace
 {
-constexpr u32 kXessApi = 13;
 constexpr pcstr kXessName = "XeSS (Vulkan)";
 
 void xess_message(const char* message, xess_logging_level_t level)
@@ -48,7 +45,7 @@ xess_context_handle_t xess_create(const DaXess& xess, bool quiet)
     return context;
 }
 
-// Whether XeSS runs on this adapter: a context can be made (DirectX 11: Intel Arc only). Asked once per device.
+// Whether XeSS runs on this adapter: a context can be made. Asked once per device.
 bool xess_supported()
 {
     static const void* asked{};
@@ -109,8 +106,7 @@ public:
         m_displayW = displayW;
         m_displayH = displayH;
         m_resetNext = true;
-        xr_sprintf(m_name, "XeSS %u.%u.%u (%s)", xess->version.major, xess->version.minor, xess->version.patch,
-            kXessApi == 12 ? "DX12" : kXessApi == 13 ? "Vulkan" : "DX11");
+        xr_sprintf(m_name, "XeSS %u.%u.%u (Vulkan)", xess->version.major, xess->version.minor, xess->version.patch);
         Msg("* [XeSS] ready through [%s]: %ux%u -> %ux%u", m_name, Device.dwRenderWidth, Device.dwRenderHeight,
             displayW, displayH);
         return true;
@@ -232,7 +228,7 @@ void xess_caps(UpscalerCaps& caps)
         caps.xess = xess_supported();
 }
 
-const da_upscaler_registrar s_xess{ { UpscalerKind::XeSS, kXessApi, kXessName, &xess_create_upscaler, &xess_supported } };
+const da_upscaler_registrar s_xess{ { UpscalerKind::XeSS, kXessName, &xess_create_upscaler, &xess_supported } };
 
 const struct xess_caps_registrar
 {

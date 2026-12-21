@@ -8,7 +8,7 @@ namespace xray::render::RENDER_NAMESPACE
 // SMAA 1x (github.com/iryoku/smaa), ported from IX-Ray 1.6 stcop. Three fullscreen
 // passes over the tonemapped LDR frame: edge detect -> blend weights -> neighbour blend.
 // da_fullscreen VS on every pass: the stock stubs declare vertex layouts that do not match
-// g_combine, and Direct3D 11 drops mismatched draws silently.
+// g_combine, and mismatched draws are dropped silently.
 void CBlender_smaa::Compile(CBlender_Compile& C)
 {
     IBlender::Compile(C);

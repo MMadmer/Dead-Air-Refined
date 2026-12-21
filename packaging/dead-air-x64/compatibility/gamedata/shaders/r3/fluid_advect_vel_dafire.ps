@@ -30,11 +30,7 @@ float4 main(p_fluidsim input) : SV_Target
 		const float3 g = da_ff_surface_normal(input);
 		const float l = length(g);
 		if (l > 0.02)
-#ifdef GRIZZLY_VULKAN
 			v.xyz += (g / l) * (da_ff_misc.y * saturate(f.z * 6.0 * da_ff_misc5.z));
-#else
-			v.xyz += (g / l) * (da_ff_misc.y * saturate(f.z * 6.0));
-#endif
 	}
 
 	//	A blast pushes its own gas outward while the charge is going in. That impulse is what
@@ -86,16 +82,11 @@ float4 main(p_fluidsim input) : SV_Target
 	//	Semi-Lagrangian advection has no step limit of its own, but past a couple of cells a
 	//	step it smears; a blast's first frames sit right on that line.
 	const float sp = length(v.xyz);
-#ifdef GRIZZLY_VULKAN
 	//	The limit is a speed. A grid that steps half as often is given twice the cells a step
 	//	(da_ff_misc5.y), or its flame would rise half as fast and stand half as tall.
 	const float sp_max = max(da_ff_misc5.y, 3.0);
 	if (sp > sp_max)
 		v.xyz *= sp_max / sp;
-#else
-	if (sp > 3.0)
-		v.xyz *= 3.0 / sp;
-#endif
 	v.w = 0.0;
 	return v;
 }

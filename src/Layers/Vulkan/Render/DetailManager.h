@@ -80,8 +80,8 @@ public:
     struct Slot;
     struct SlotPart;
 
-    // Where the rows of one wave group of a part live in the mesh path's GPU pool (DirectX 12,
-    // DetailManager_MS.cpp): a block of the pool, current while `gen` equals the part's.
+    // Where the rows of one wave group of a part live in the mesh path's GPU pool
+    // (DetailManager_MS.cpp): a block of the pool, current while `gen` equals the part's.
     struct GpuRows
     {
         u32 gen{};
@@ -263,9 +263,8 @@ public:
     ref_geom hw_Geom;
     size_t hw_BatchSize;
 
-    // Copies of each detail mesh stored in the HW buffers. DX11 keeps a single copy and
-    // replicates it with DrawIndexedInstanced (the shader reads SV_InstanceID); other
-    // renderers keep hw_BatchSize copies with the copy index baked into every vertex.
+    // Copies of each detail mesh stored in the HW buffers: a single copy, replicated with
+    // DrawIndexedInstanced (the shader reads SV_InstanceID).
     size_t hw_GeometryCopies() const
     {
         return 1;
@@ -300,8 +299,7 @@ public:
     };
     DumpInputs hw_DumpInputs(u32 dump) const;
 
-    // Mesh-shader grass (DirectX 12, DetailManager_MS.cpp; docs/dead-air/dx12-features/mesh.md
-    // 3.2-3.8). m_mesh_frame is latched once per frame by UpdateRenderState: the calc task, the frame
+    // Mesh-shader grass (DetailManager_MS.cpp; docs/dead-air/render-features/mesh.md 3.2-3.8). m_mesh_frame is latched once per frame by UpdateRenderState: the calc task, the frame
     // prep and every pass of the frame use that value.
     struct MeshPath;
     MeshPath* m_mesh{};

@@ -13,7 +13,6 @@
                   loaded again), a save made with the module
       OnLoadsOff  the module, r__pieces_stream 0, loading the save made without it
       OffLoadsOn  no module, loading the save made with it
-      R5, R6      the module on DirectX 12 and Vulkan
       Corrupt     the module with its piece damaged on purpose, one launch a way (break_piece.py: a
                   sliding window outside its visual, a table of windows that claims too many, a
                   hierarchy without its children, a tree's definition cut short): the game refuses
@@ -35,7 +34,7 @@ param(
     [string]$Level = 'l01_escape',
     [string]$Box,
     [string]$Away,
-    # Comma-separated: Scout, Off, On, OnLoadsOff, OffLoadsOn, R5, R6, Corrupt.
+    # Comma-separated: Scout, Off, On, OnLoadsOff, OffLoadsOn, Corrupt.
     [string]$Phases = 'Off,On,OnLoadsOff,OffLoadsOn',
     # The box may hold vegetation: the comparison draws both frames the stock way (-CompareConsole).
     [switch]$AllowTrees,
@@ -54,7 +53,7 @@ $ErrorActionPreference = 'Stop'
 
 $phaseList = @($Phases -split '\s*,\s*' | Where-Object { $_ })
 foreach ($phase in $phaseList) {
-    if ($phase -notin @('Scout', 'Off', 'On', 'OnLoadsOff', 'OffLoadsOn', 'R5', 'R6', 'Corrupt')) { throw "Unknown phase: $phase" }
+    if ($phase -notin @('Scout', 'Off', 'On', 'OnLoadsOff', 'OffLoadsOn', 'Corrupt')) { throw "Unknown phase: $phase" }
 }
 
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
@@ -199,7 +198,6 @@ function Invoke-PiecesLaunch {
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][bool]$ModuleOn,
         [Parameter(Mandatory)][string]$LoadSave,
-        [string]$Renderer = '-r4',
         [bool]$Shots = $false,
         [string]$AwayTo = '',
         [string]$WriteSave = '',
@@ -234,10 +232,10 @@ function Invoke-PiecesLaunch {
     $exitFile = Join-Path $phaseResult 'exit-code.txt'
     Remove-Item -LiteralPath $pidFile, $launcherFile, $exitFile -Force -ErrorAction SilentlyContinue
     $desktop = "DeadAirPieces$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
-    $arguments = "-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog $Renderer " +
+    $arguments = "-i -fsltx fsgame.ltx -always_active -silent_error_mode -force_flushlog " +
         "-start `"server($LoadSave/single/alife/load)`""
     Write-Host ""
-    Write-Host "== [$Name] module=$ModuleOn load='$LoadSave' write='$WriteSave' $Renderer $($Console -join '; ')"
+    Write-Host "== [$Name] module=$ModuleOn load='$LoadSave' write='$WriteSave' $($Console -join '; ')"
 
     New-Item -Path $layersKey -Force | Out-Null
     New-ItemProperty -Path $layersKey -Name $qaEngine -Value '~ HIGHDPIAWARE' -PropertyType String -Force | Out-Null
@@ -375,8 +373,6 @@ foreach ($phase in $phaseList) {
             [void](Invoke-PiecesLaunch -Name OnLoadsOff -ModuleOn $true -LoadSave $saveOff -Console @('r__pieces_stream 0'))
         }
         'OffLoadsOn' { [void](Invoke-PiecesLaunch -Name OffLoadsOn -ModuleOn $false -LoadSave $saveOn) }
-        'R5' { Copy-BaseSave; [void](Invoke-PiecesLaunch -Name R5 -ModuleOn $true -LoadSave $SaveName -Renderer '-r5') }
-        'R6' { Copy-BaseSave; [void](Invoke-PiecesLaunch -Name R6 -ModuleOn $true -LoadSave $SaveName -Renderer '-r6') }
         'Corrupt' {
             foreach ($how in @('windows', 'swis', 'children', 'tree')) {
                 Copy-BaseSave

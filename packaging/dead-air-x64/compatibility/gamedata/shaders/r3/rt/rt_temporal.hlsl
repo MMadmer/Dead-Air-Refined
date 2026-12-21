@@ -1,4 +1,4 @@
-// Temporal accumulation of a traced scalar (dxr.md 3.5, 3.6), shared by the sun shadow and the
+// Temporal accumulation of a traced scalar (raytracing.md 3.5, 3.6), shared by the sun shadow and the
 // occlusion: the previous history is reprojected (motion vectors when drawn, else the camera's
 // own motion through the depth), taken bilaterally by depth so a disocclusion starts over, clipped
 // to the current 3x3 neighbourhood and blended with alpha = max( 1 / n, min_alpha ).

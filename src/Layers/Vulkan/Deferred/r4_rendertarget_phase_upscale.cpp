@@ -98,8 +98,8 @@ void CRenderTarget::phase_upscale()
     if (!upscaler)
         return;
 
-    // The SDKs read the scene targets as resources: nothing of theirs may stay bound (Direct3D 11
-    // hands a bound target to a shader as zeros).
+    // The SDKs read the scene targets as resources: nothing of theirs may stay bound (the layer hands a
+    // bound target to a shader as zeros).
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, nullptr, nullptr, nullptr,
         static_cast<gvk::DepthStencilView*>(nullptr));
 

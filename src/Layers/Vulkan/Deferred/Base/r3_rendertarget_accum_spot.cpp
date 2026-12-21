@@ -194,7 +194,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         //	Set up user clip planes
         {
             static shared_str strFrustumClipPlane("FrustumClipPlane");
-            //	TODO: DX11: Check if it's equivalent to the previouse code.
+            //	TODO: Check if it's equivalent to the previouse code.
             // cmd_list.set_ClipPlanes (TRUE,ClipFrustum.planes,ClipFrustum.p_count);
 
             //	Transform frustum to clip space

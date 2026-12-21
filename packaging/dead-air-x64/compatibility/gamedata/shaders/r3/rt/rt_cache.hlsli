@@ -1,7 +1,7 @@
 #ifndef	rt_cache_hlsli_included
 #define	rt_cache_hlsli_included
 
-// The world cache of the traced light (dxr.md 3.15): the bounced light the global illumination found at the surfaces the
+// The world cache of the traced light (raytracing.md 3.15): the bounced light the global illumination found at the surfaces the
 // screen showed, kept by world position and facing, for the rays' hits - a hit adds the light the cache holds there to
 // what lights it, and the light bounces again, off screen and behind the camera too. A hashed grid of cells whose size
 // grows with the distance to the camera; a key has two cells (its own and the one beside it), a cell holds the last
@@ -10,18 +10,12 @@
 // another key takes only a free cell or one unwritten for RT_CACHE_STALE frames, else writes nothing (the reader checks
 // the key).
 //
-// The includer binds the cache as the pass's raw output (u0 space3; on Vulkan its address in the push constants).
+// The includer binds the cache as the pass's raw output (its address in the push constants).
 
 #include "rt_common.hlsli"
 
-#ifdef GRIZZLY_SPIRV
 uint4 rt_cache_load( uint offset ) { return vk::RawBufferLoad<uint4>( rt_addresses.raw_output + offset, 16 ); }
 void rt_cache_store( uint offset, uint4 v ) { vk::RawBufferStore<uint4>( rt_addresses.raw_output + offset, v, 16 ); }
-#else
-RWByteAddressBuffer	rt_cache_cells	: register( u0, space3 );
-uint4 rt_cache_load( uint offset ) { return rt_cache_cells.Load4( offset ); }
-void rt_cache_store( uint offset, uint4 v ) { rt_cache_cells.Store4( offset, v ); }
-#endif
 
 // Cells (a power of two; kRtGiCacheCells), bytes a cell: the last sample (its key, rg, b | written), then the resolved
 // light (rg, b | valid | age << 17, its key).

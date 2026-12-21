@@ -97,7 +97,7 @@ float3 taa_history(float2 uv)
 
 #ifdef GRIZZLY_WAVE_LANES
 // The 3x3 neighbourhoods of a 2x2 quad cover a 4x4 block: each lane loads the three texels past its
-// own on its outer side and takes the other five from the lanes beside it (dxc.md 6.4). Quad-uniform
+// own on its outer side and takes the other five from the lanes beside it (VULKAN_RENDERER.md section 3). Quad-uniform
 // control flow only: every lane of the quad must reach this call.
 void taa_moments(float2 tc, float2 pos2d, float3 current, out float3 m1, out float3 m2)
 {

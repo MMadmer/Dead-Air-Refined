@@ -75,11 +75,7 @@ call :COPY_FILE xrScriptEngine.dll
 call :COPY_FILE xrGame.dll
 call :COPY_FILE xrGameSpy.dll
 call :COPY_FILE xrNetServer.dll
-call :COPY_FILE xrRender_R1.dll
-call :COPY_FILE xrRender_R2.dll
-call :COPY_FILE xrRender_R3.dll
-call :COPY_FILE xrRender_R4.dll
-call :COPY_FILE xrRender_GL.dll
+call :COPY_FILE xrRender_R6.dll
 if %platform%==Win32 (
   call :COPY_FILE amd_ags_x86.dll
 )

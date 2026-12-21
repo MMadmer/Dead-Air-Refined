@@ -8,9 +8,7 @@
 // the texel's 4 m cell only (the cells are bucketed on the CPU at level load).
 
 #include "da_grass_common.h"
-#ifdef GRIZZLY_VULKAN
 #include "da_voxel_ground.h"
-#endif
 
 ByteAddressBuffer	da_grass_slots	: register(t0);	// level.details slots, 16 bytes each
 ByteAddressBuffer	da_gg_verts		: register(t2);	// collision vertices, float3
@@ -70,13 +68,11 @@ void main(uint3 id : SV_DispatchThreadID)
 					best = y;
 			}
 		}
-#ifdef GRIZZLY_VULKAN
 		// The voxel terrain is ground by the same rule, where its material lets grass grow.
 		float vy;
 		float2 vs;
 		[branch] if (blades && voxel_ground(p, vy, vs) && vy <= top && vy > best)
 			best = voxel_grass(p) ? vy : -1e30f;
-#endif
 		if (best >= base - 0.001f)
 			result = best;
 	}

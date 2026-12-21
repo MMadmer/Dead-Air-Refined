@@ -1,4 +1,4 @@
-// Motion vectors of the water surface (phase_water_velocity, docs/dead-air/DX12_RENDERER.md 3.4).
+// Motion vectors of the water surface (phase_water_velocity, docs/dead-air/VULKAN_RENDERER.md 5.4).
 //
 // The forward water geometry again, into $user$velocity: the G-buffer under it holds the bed,
 // but what the eye (and the upscaler's history) sees there is the surface. The deformation is

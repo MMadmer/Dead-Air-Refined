@@ -7,7 +7,7 @@
 // thread, on two graphics-family queues the device keeps for it. The frame generation context prepares from the
 // scene depth and the motion vectors on the immediate command buffer; the UI is told apart from the scene by the
 // difference between the back buffer and its hudless copy. Per frame: ffxConfigure -> PrepareV2 (here) -> the
-// generation inside Present, through the swap chain's callback. The DirectX 12 twin is da_framegen_fsr.cpp.
+// generation inside Present, through the swap chain's callback.
 
 #include "stdafx.h"
 
@@ -194,7 +194,7 @@ public:
             return VK_ERROR_INITIALIZATION_FAILED;
         }
         // By default the presenter paces the generated frame by spinning a whole core: the hybrid wait sleeps and spins
-        // only the last two timer ticks, and the fence waits block (the DirectX 12 twin's tuning).
+        // only the last two timer ticks, and the fence waits block.
         static FfxApiSwapchainFramePacingTuning pacing{0.1f, 0.1f, true, 2, true};
         ffxConfigureDescFrameGenerationSwapChainKeyValueVK tuning{};
         tuning.header.type = FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_KEYVALUE_VK;

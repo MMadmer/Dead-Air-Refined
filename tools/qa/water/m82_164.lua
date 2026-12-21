@@ -1,7 +1,7 @@
 -- Player report: drawing the M82 of Revolution II stops the game ("Old skinned model version unsupported" on its hud
 -- model). The rifle is spawned, put in its slot and drawn; if the run reaches the marker the model loads.
 --
---   tools\qa\Run-WaterQa.ps1 -Name m82 -Scenario m82_164 -Save glowsq -KeepShaderCache -Seconds 60 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name m82 -Scenario m82_164 -Save glowsq -KeepShaderCache -Seconds 60
 local stage, t0, frames = "start", 0, 0
 local function cmd(s) get_console():execute(s) end
 local function say(s) printf(s) cmd("flush") end

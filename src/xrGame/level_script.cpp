@@ -686,7 +686,8 @@ int g_get_general_goodwill_between(u16 from, u16 to)
     return presonal_goodwill + community_to_obj_goodwill + community_to_community_goodwill;
 }
 
-u32 render_get_dx_level() { return GEnv.Render->get_dx_level(); }
+// Kept for old scripts, which compare the answer with 0x000A0000 and up: the renderer has all they test for.
+u32 render_get_dx_level() { return 0x000A0001; }
 CUISequencer* g_tutorial = NULL;
 CUISequencer* g_tutorial2 = NULL;
 

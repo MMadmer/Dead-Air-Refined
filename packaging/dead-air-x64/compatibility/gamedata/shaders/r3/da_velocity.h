@@ -1,7 +1,7 @@
 #ifndef DA_VELOCITY_H
 #define DA_VELOCITY_H
 
-// Motion vectors (docs/dead-air/DX12_RENDERER.md, 3.4). Every G-buffer shader writes
+// Motion vectors (docs/dead-air/VULKAN_RENDERER.md, 5.4). Every G-buffer shader writes
 // NDC(current) - NDC(previous), both unjittered, y up, into SV_Target2 of the packed G-buffer;
 // the target is bound only while TAA or an upscaler runs.
 //

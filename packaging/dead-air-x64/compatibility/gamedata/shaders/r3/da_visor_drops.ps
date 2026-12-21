@@ -350,11 +350,9 @@ float4 main(v2p I) : SV_Target
 	//	Glass with no water on this cell or round it has nothing to move: what stands there is thinner than the picture
 	//	shows, and the velocity of a film that thin is scaled to nothing below anyway. Most of a visor is like that, and
 	//	the field is solved some six hundred times a second.
-#ifdef GRIZZLY_VULKAN
 	const float near_wet = max(max(max(max(c.x, xm.x), max(xp.x, ym.x)), max(max(yp.x, dmm.x), max(dpp.x, dpm.x))), dmp.x);
 	[branch]
 	if (near_wet > DA_VD_STILL_MM)
-#endif
 	{
 		//	The second ring, for the curvature: the Laplacian at each neighbour needs the cells past it.
 		const float xmm = da_vd_read(I.tc0 - float2(2.0f * texel_uv.x, 0.0f)).x;

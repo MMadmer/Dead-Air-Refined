@@ -138,8 +138,7 @@ species' photographed bark (`tools/trees/data/tree_photo_colours.json`). Out of 
   and cavity; normal, gloss and lichen), which `build_arrays.py` appends to the shrubs' bark types;
 - `layers.json` (name, species, zone, metres, mean colour) and `measures.json` (what each tile measures).
 
-The bark arrays stay DDS (BC7, every mip): the Direct3D renderers read no KTX2, and the arrays are the same slices
-for every renderer. A bark slice is 1024 px: a tree's trunk is seen at arm's length when a player takes cover behind
+The bark arrays are DDS (BC7, every mip). A bark slice is 1024 px: a tree's trunk is seen at arm's length when a player takes cover behind
 it; the shrubs' 512 px layers are resampled to it (Lanczos, wrapping).
 
 ## The binding (`out/tree_layers.json`)

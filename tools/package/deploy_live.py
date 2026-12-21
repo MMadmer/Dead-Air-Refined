@@ -13,6 +13,7 @@ import tempfile
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 DST = r"D:/Games/Dead Air"
+RUNTIME_LIST = 'packaging/dead-air-x64/installer/runtime-files.txt'
 
 
 def put(src, dst):
@@ -34,6 +35,36 @@ def sha(p):
     return h.hexdigest()
 
 
+def dropped_runtime_files(current):
+    # Every name a committed version of the list carried and this one does not. The installer removes
+    # what the version before it shipped; a deploy, which may follow any version, what any of them did.
+    log = subprocess.run(['git', '-C', REPO, 'log', '--format=', '-p', '--', RUNTIME_LIST],
+                         capture_output=True, text=True, check=True).stdout
+    ever = {l[1:].strip() for l in log.splitlines() if l[:1] in '+-' and not l.startswith(('+++', '---'))}
+    return sorted(n for n in ever if n and not n.startswith('#') and n not in current)
+
+
+def remove_runtime_file(name):
+    # A file that replaced an original x86 one gets the original back, as the installer does.
+    dst = os.path.join(DST, name)
+    control = os.path.join(DST, '.dead-air-x64')
+    originals = os.path.join(control, 'original-files.txt')
+    backup = os.path.join(control, 'backup-x86', name)
+    if os.path.isfile(originals) and name in {l.strip() for l in open(originals, encoding='utf-8-sig')} \
+            and os.path.isfile(backup):
+        # Restored by an earlier run already: nothing to retire.
+        if os.path.isfile(dst) and filecmp.cmp(backup, dst, shallow=False):
+            return False
+        put(backup, dst)
+        return True
+    gone = False
+    for path in (dst, os.path.splitext(dst)[0] + '.pdb'):
+        if os.path.isfile(path):
+            os.remove(path)
+            gone = True
+    return gone
+
+
 def main():
     # (Another install - the QA rig - as the one argument.)
     global DST
@@ -43,8 +74,9 @@ def main():
         if DST.startswith('-') or not os.path.isdir(DST):
             sys.exit(f'deploy_live.py [install folder]: {DST!r} is not a folder; the default is {default}')
     rel_bin = os.path.join(REPO, 'bin', 'x64', 'Release')
-    names = [l.strip() for l in open(os.path.join(REPO, 'packaging', 'dead-air-x64', 'installer', 'runtime-files.txt'), encoding='utf-8')
+    names = [l.strip() for l in open(os.path.join(REPO, RUNTIME_LIST), encoding='utf-8')
              if l.strip() and not l.startswith('#')]
+    retired = [name for name in dropped_runtime_files(set(names)) if remove_runtime_file(name)]
     n, missing = 0, []
     for name in names:
         src = os.path.join(rel_bin, name)
@@ -82,7 +114,7 @@ def main():
     with open(manifest + '.part', 'w', encoding='utf-8') as out:
         out.write('\n'.join(sorted(deployed)) + '\n')
     os.replace(manifest + '.part', manifest)
-    print(f'runtime files {n}, missing {missing}, overlay files updated {m}, removed {removed}')
+    print(f'runtime files {n}, missing {missing}, retired {retired}, overlay files updated {m}, removed {removed}')
     print(f'official modules: {official_modules()}')
     # verify
     bad = [nm for nm in names if os.path.isfile(os.path.join(rel_bin, nm)) and sha(os.path.join(rel_bin, nm)) != sha(os.path.join(DST, nm))]

@@ -34,7 +34,7 @@ extern void da_water_field_update();
 
 namespace
 {
-// DirectX 12 records command lists truly in parallel: the G-buffer grass (a fifth of the render
+// Command lists are recorded truly in parallel: the G-buffer grass (a fifth of the render
 // thread on a grassy level) goes to contexts of its own - one per batch of hw_Render - while the
 // immediate one draws the level, and the lists execute exactly where the grass always drew.
 // r2_mt_render 0 keeps it inline.
@@ -260,7 +260,7 @@ void CRender::Render()
     auto& dsgraph = get_imm_context();
 
     //*******
-    // Sync point. Ahead of the GPU timers' frame: on DirectX 12 the event submits what was recorded so
+    // Sync point. Ahead of the GPU timers' frame: the event submits what was recorded so
     // far, and a frame timestamp riding with it would count the GPU idling until the frame's own work
     // arrives (the offloads' auto choice compares that frame with the CPU's, da_offload.h).
     BasicStats.WaitS.Begin();
@@ -304,7 +304,7 @@ void CRender::Render()
 
     r_main.sync();
 
-    // Fixed order (PLAN.md 2.5): the async path of the frame, the RT scene build (it may wait for
+    // Fixed order: the async path of the frame, the RT scene build (it may wait for
     // the GPU, so no job may be open yet), then fork A. async_early: the ripple steps and the cloud
     // march went into jobs and the frame skips its own below.
     da_async_frame_begin();

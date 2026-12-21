@@ -1,4 +1,4 @@
--- The grass under a sprint (docs/dead-air/dx12-features/mesh.md 9.3 "Sprint"): the actor is carried
+-- The grass under a sprint (docs/dead-air/render-features/mesh.md 9.3 "Sprint"): the actor is carried
 -- along its heading at qa_run_speed (7 m/s) for qa_run_ms (10 s) over the level's AI nodes (a heading
 -- that runs out of nodes turns by 90 degrees), then stands. "r__grass_stats" is logged every second
 -- while running and every half second for 4 s after the stop: the decompression backlog must be 0

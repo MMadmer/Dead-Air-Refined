@@ -11,18 +11,6 @@ class ENGINE_API CEnvironment;
 
 namespace xray::render
 {
-namespace render_r4
-{
-class dxLensFlareRender;
-}
-namespace render_gl
-{
-class dxLensFlareRender;
-}
-namespace render_r5
-{
-class dxLensFlareRender;
-}
 namespace render_r6
 {
 class dxLensFlareRender;
@@ -88,9 +76,6 @@ public:
 
 class ENGINE_API CLensFlare
 {
-    friend class xray::render::render_r4::dxLensFlareRender;
-    friend class xray::render::render_gl::dxLensFlareRender;
-    friend class xray::render::render_r5::dxLensFlareRender;
     friend class xray::render::render_r6::dxLensFlareRender;
 
 public:

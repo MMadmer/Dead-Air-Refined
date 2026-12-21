@@ -101,8 +101,8 @@
 	
 	
     <tab_video>
-		<!-- The stock basic page, for addons that ship the stock page scripts. The video tab has
-		     its own renderer combo (video_page:list_renderer); these two sit in the slot below the
+		<!-- The stock basic page, for addons that ship the stock page scripts. The renderer is
+		     Vulkan alone, so the video tab has no renderer row; these two sit in the slot below the
 		     last row, so a stock page that shows them covers nothing. -->
 		<cap_renderer x="240" y="560" width="90" height="21" complex_mode="1" >
 			<text align="l" font="letterica16" r="95" g="92" b="79">ui_mm_renderer</text>			
@@ -308,14 +308,6 @@
 		     node <control>_<row>: its options_item binds it to the console command, which only a node
 		     can do. Headers, rows, captions and numbers are the templates of option_list. The
 		     tab_video and video_adv nodes are for addons that ship the stock page scripts. -->
-		<list_renderer x="125" y="1" width="160" height="21" list_length="2" always_show_scroll="0">
-			<options_item entry="renderer" group="mm_opt_video" depend="restart"/>
-			<list_font r="170" g="170" b="170" font="letterica16"/>
-			<text_color>
-				<e r="170" g="170" b="170"/>
-				<d r="70" g="70" b="70"/>
-			</text_color>
-		</list_renderer>
 
 		<list_resolution x="125" y="1" width="160" height="21" list_length="7" always_show_scroll="1">
 			<options_item entry="vid_mode" group="mm_opt_video" depend="vid"/>
@@ -410,17 +402,6 @@
 		<track_upscale_sharpness x="150" y="1" width="100" height="21" step="0.05">
 			<options_item entry="r__upscale_sharpness" group="mm_opt_video" depend="vid"/>
 		</track_upscale_sharpness>
-
-		<!-- DirectX 12 features: async compute applies on the next frame, DirectStorage on the next
-		     texture load; the RTX rows (ray tracing, never part of a preset) with the renderer restart. -->
-		<list_async_compute x="125" y="1" width="160" height="21" list_length="3" always_show_scroll="0">
-			<options_item entry="r__async_compute" group="mm_opt_video" depend="runtime"/>
-			<list_font r="170" g="170" b="170" font="letterica16"/>
-			<text_color>
-				<e r="170" g="170" b="170"/>
-				<d r="70" g="70" b="70"/>
-			</text_color>
-		</list_async_compute>
 
 		<check_rt_reflections x="255" y="1" width="30" height="21">
 			<options_item entry="r__rt_reflections" group="mm_opt_video" depend="vid"/>

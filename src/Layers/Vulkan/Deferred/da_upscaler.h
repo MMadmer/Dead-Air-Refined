@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The upscale slot of the frame (docs/dead-air/DX12_RENDERER.md, 3.1-3.2): the interface the SDK
+// The upscale slot of the frame: the interface the SDK
 // backends (FSR, DLSS through Streamline, XeSS) implement, their registry, and the
 // lifetime of the running one. Without an SDK the identity backend (a bilinear stretch) fills
 // the slot, which proves the plumbing: render size, reactive mask, depth upscale, display-size
@@ -56,11 +56,10 @@ enum class UpscalerKind : u32
 };
 
 // One SDK backend. The SDK stage registers them from its own translation units:
-//     static da_upscaler_registrar reg{ { UpscalerKind::FSR, 11, "FSR 3.1 (DX11)", &create, &supported } };
+//     static da_upscaler_registrar reg{ { UpscalerKind::FSR, "FSR (Vulkan)", &create, &supported } };
 struct UpscalerBackend
 {
     UpscalerKind kind{};
-    u32 api{};                   // 11 = xrRender_R4, 12 = xrRender_R5
     pcstr name{};
     IUpscaler* (*create)(){};    // a new instance, Init not called yet
     bool (*supported)(){};       // does this adapter run it (null = yes); called after the device exists
@@ -72,24 +71,21 @@ struct da_upscaler_registrar
     explicit da_upscaler_registrar(const UpscalerBackend& backend) { da_upscaler_register(backend); }
 };
 
-// What r__caps reports to the options menu. api and fsr come from here; the rest is filled by the
+// What r__caps reports to the options menu. fsr and dlss come from here; the rest is filled by the
 // hooks the SDK and frame generation stages register (all 0 until they do).
 struct UpscalerCaps
 {
-    u32 api{};         // 11, 12 or 13 (Vulkan): the running renderer module
-    bool dx12{};       // the adapter can run the DX12 renderer
-    bool vk{};         // the adapter can run the Vulkan renderer
     bool dlss{};       // DLSS Super Resolution / DLAA
     bool dlssg{};      // DLSS frame generation
     u32 dlssg_max{};   // frames DLSS can generate per rendered frame (1 = 2x, 5 = 6x)
     bool dlssg_next{}; // DLSS frame generation starts with the next start of the game
     bool fsr{};        // FSR upscaling (every adapter)
     bool fsrfg{};      // FSR frame generation
-    bool xess{};       // XeSS Super Resolution (DX11: Intel Arc only)
+    bool xess{};       // XeSS Super Resolution
     bool hags{};       // hardware-accelerated GPU scheduling is on
-    // DirectX 12 features (docs/dead-air/dx12-features/PLAN.md 2.6), filled by da_native_caps.cpp.
+    // The native features, filled by da_native_caps.cpp.
     bool rt{};         // ray tracing usable this session
-    u32 rt_tier{};     // DXR tier 0/10/11/12 (R4: the adapter's, from the Direct3D 12 probe)
+    u32 rt_tier{};     // ray tracing tier 0/10/11/12
     u32 vrs_tier{};    // variable rate shading tier 0/1/2
     u32 vrs_tile{};    // tier 2: the rate image's tile size
     bool vrs{};        // variable rate shading runs
@@ -97,20 +93,17 @@ struct UpscalerCaps
     u32 sm{};          // min(device, DXC) shader model as 60..69, 50 without DXC
     u32 wave{};        // wave lanes when wave operations run, else 0
     bool fp16{};       // native 16-bit shader operations
-    bool eb{};         // enhanced barriers (information only)
     bool acq{};        // compute-queue jobs run on their own queue
-    bool dxc{};        // engine shaders are DXIL this session
+    bool dxc{};        // engine shaders are compiled by DXC this session
     bool gd{};         // the GPU-driven vegetation registry is live
 };
 using UpscalerCapsHook = void (*)(UpscalerCaps& caps);
 void da_upscaler_register_caps_hook(UpscalerCapsHook hook);
 UpscalerCaps da_upscaler_caps();
 
-// Whether the adapter runs this kind on the running API: 1 yes, 0 no, -1 unknown (no backend of
-// that kind is registered for this API, so nothing can tell - the setting is then allowed).
+// Whether the adapter runs this kind: 1 yes, 0 no, -1 unknown (no backend of that kind is registered,
+// so nothing can tell - the setting is then allowed).
 int da_upscaler_support(UpscalerKind kind);
-// The running renderer's API: 11, 12 or 13 (Vulkan).
-u32 da_render_api();
 
 // The ratios of the quality tokens when a backend does not answer itself (FSR 1.0/1.5/1.7/2.0/3.0,
 // DLSS DLAA 1.0 and 1.5/1.72/2.0/3.0, XeSS 1.0/1.3/1.5/1.7/2.0/2.3/3.0), even-rounded, at least 64, never above the

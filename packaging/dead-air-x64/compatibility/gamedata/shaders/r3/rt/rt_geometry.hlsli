@@ -55,8 +55,7 @@ struct RtInstance
 #define RT_N_OCT16				3u			// two snorm16 octahedral (the scene's own vertices)
 #define RT_N_VOXEL				4u			// a vertex of the voxel terrain as a whole (da_voxel_vs.h)
 
-#ifdef GRIZZLY_SPIRV
-// Vulkan: the tables by device address (rt_addresses: geometry, instances, their per-frame tables).
+// The tables by device address (rt_addresses: geometry, instances, their per-frame tables).
 RtGeometry rt_geometry_load( uint64_t address )
 {
 	const uint4 a = vk::RawBufferLoad<uint4>( address, 16 );
@@ -97,26 +96,6 @@ RtInstance rt_instance_of( uint instance_index, RtView v )
 		return rt_instance_load( rt_addresses.table[ 3 ] + uint64_t( instance_index - v.scene.x ) * 16u );
 	return rt_instance_load( rt_addresses.table[ 1 ] + uint64_t( instance_index ) * 16u );
 }
-#else
-StructuredBuffer<RtGeometry>	rt_geometry			: register( t0, space3 );
-StructuredBuffer<RtInstance>	rt_instances		: register( t1, space3 );
-StructuredBuffer<RtGeometry>	rt_geometry_dyn		: register( t2, space3 );
-StructuredBuffer<RtInstance>	rt_instances_dyn	: register( t3, space3 );
-
-RtGeometry rt_geometry_of( uint instance_id, uint geometry_index )
-{
-	[branch] if ( instance_id & RT_INSTANCE_DYNAMIC )
-		return rt_geometry_dyn[ ( instance_id & ~RT_INSTANCE_DYNAMIC ) + geometry_index ];
-	return rt_geometry[ instance_id + geometry_index ];
-}
-
-RtInstance rt_instance_of( uint instance_index, RtView v )
-{
-	[branch] if ( instance_index >= v.scene.x )
-		return rt_instances_dyn[ instance_index - v.scene.x ];
-	return rt_instances[ instance_index ];
-}
-#endif
 
 uint rt_texture_index( RtGeometry g, RtView v )
 {
@@ -153,7 +132,6 @@ struct RtVertex
 	float	hemi;
 };
 
-#ifdef GRIZZLY_VULKAN
 bool rt_is_voxel( RtGeometry g )
 {
 	return ( g.layout >> 28 ) == RT_N_VOXEL;
@@ -166,7 +144,6 @@ float3 rt_voxel_oct( float2 e )
 		n.xz = ( 1.0f - abs( n.zx ) ) * float2( n.x >= 0.0f ? 1.0f : -1.0f, n.z >= 0.0f ? 1.0f : -1.0f );
 	return normalize( n );
 }
-#endif
 
 RtVertex rt_vertex( RtGeometry g, uint index )
 {
@@ -179,7 +156,6 @@ RtVertex rt_vertex( RtGeometry g, uint index )
 	const uint n_kind = ( g.layout >> 28 ) & 0xFu;
 
 	RtVertex o;
-#ifdef GRIZZLY_VULKAN
 	[branch] if ( n_kind == RT_N_VOXEL )
 	{
 		// Positions as the structure takes them, snorm16; the open share of the sky; the normal's two bytes; the
@@ -192,7 +168,6 @@ RtVertex rt_vertex( RtGeometry g, uint index )
 		o.tc = float2( float( ( w2.y >> ( ( w.w >> 16 ) * 8u ) ) & 0xFFu ), 0.0f );
 		return o;
 	}
-#endif
 	o.position = asfloat( vb.Load3( base ) );
 	o.normal = float3( 0.0f, 1.0f, 0.0f );
 	o.hemi = 1.0f;
@@ -265,7 +240,6 @@ float rt_cone_lod( RtTriangle t, float3x4 o2w, float cone_w, uint2 tex_size )
 	return max( log2( max( cone_w * texels_per_metre, 1e-6f ) ), 0.0f );
 }
 
-#ifdef GRIZZLY_VULKAN
 // ---- the voxel terrain ------------------------------------------------------------------------
 // What a hit of it is made of (r3\da_voxel.ps in short): the corner's own material below the topmost surface, else the
 // map's at the hit; the slope's one on a steep face; mapped from the side the face looks to most. The palette has 32
@@ -301,7 +275,6 @@ float3 rt_voxel_albedo( RtGeometry g, RtTriangle t, float2 bary, float3x4 o2w, f
 	const float lod = clamp( log2( max( cone_w * tile * float( max( tw, th ) ), 1e-6f ) ), 0.0f, float( levels ) - 1.0f );
 	return rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, uv, lod ).rgb;
 }
-#endif
 
 // ---- the vegetation's season ----------------------------------------------------------------
 // A stand-in crown (a replaced bush or tree in the scene for its procedural plant) follows its species' day: its
@@ -338,7 +311,7 @@ float rt_veg_leaves( RtInstance inst, RtView v )
 }
 
 // The species' mean leaf colour today. Keep in sync with r3\da_shrub_common.h shrub_leaf_colour_mean (and its
-// shrub_live_green): the DirectX 11 shrub shaders must not change for this.
+// shrub_live_green).
 float3 rt_veg_colour( RtInstance inst, RtView v )
 {
 	const float4 K0 = rt_veg_seas( inst, v, 0u ), K2 = rt_veg_seas( inst, v, 2u );

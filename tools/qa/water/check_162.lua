@@ -2,7 +2,7 @@
 -- the trees' statistics (the GPU cut's elements with no room), then January's snow with a rifle lying in it, seen low
 -- from four sides. Each shot is announced as "[qa] SHOT nn <label>".
 --
---   tools\qa\Run-WaterQa.ps1 -Name chk162 -Scenario check_162 -Save qa_square2 -KeepShaderCache -Seconds 150 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name chk162 -Scenario check_162 -Save qa_square2 -KeepShaderCache -Seconds 150
 local stage, t0, frames = "start", 0, 0
 local shots, shot_frame = 0, -1
 local eye, dir0, rifle_id

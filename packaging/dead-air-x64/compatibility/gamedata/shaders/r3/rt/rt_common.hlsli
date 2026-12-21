@@ -7,7 +7,7 @@
 
 #include "gbuffer_pack.h"
 
-// Static world, trees and moving objects, split by what may cast which shadow (dxr.md 3.3).
+// Static world, trees and moving objects, split by what may cast which shadow (raytracing.md 3.3).
 #define RT_MASK_STATIC			0x01
 #define RT_MASK_STATIC_ALPHA	0x02
 #define RT_MASK_FOLIAGE			0x04
@@ -33,14 +33,9 @@
 #define RT_VIEW_HISTORY_VALID	0x2		// the histories hold the previous frame
 #define RT_VIEW_VELOCITY		0x4		// the motion vectors were drawn this frame
 
-#ifdef GRIZZLY_VULKAN
-// Vulkan: one register space, the scene after the passes' inputs (da_rt_device.cpp binds it at t16).
+// One register space, the scene after the passes' inputs (da_rt_device.cpp binds it at t16).
 RaytracingAccelerationStructure	rt_scene		: register( t16 );
-#else
-RaytracingAccelerationStructure	rt_scene		: register( t0, space2 );
-#endif
-#ifdef GRIZZLY_SPIRV
-// Vulkan: the device's bindless set (xrvk::kBindlessSet), one index space for both arrays, and the
+// The device's bindless set (xrvk::kBindlessSet), one index space for both arrays, and the
 // tables and the raw output by device address (DaRtDispatch, the push constants).
 [[vk::binding( 0, 7 )]] Texture2D			rt_textures[];
 [[vk::binding( 1, 7 )]] ByteAddressBuffer	rt_buffers[];
@@ -50,11 +45,6 @@ struct RtAddresses
 	uint64_t	raw_output;
 };
 [[vk::push_constant]] RtAddresses			rt_addresses;
-#else
-// Bindless: the layer's persistent range, indexed by the geometry tables.
-Texture2D						rt_textures[]	: register( t0, space100 );
-ByteAddressBuffer				rt_buffers[]	: register( t0, space101 );
-#endif
 
 SamplerState					rt_linear_wrap	: register( s0 );	// anisotropic 4
 SamplerState					rt_point_clamp	: register( s1 );
@@ -171,7 +161,6 @@ bool rt_is_hud( float depth, RtView v )
 	return depth < v.frame.w;
 }
 
-#ifdef GRIZZLY_VULKAN
 // The filters' guide (rt_guide.hlsl), one texel a render pixel written once a frame: x the linear view z as
 // rt_linear_z gives it (exact), negated on the first-person hands, 0 on the sky; y the view normal, octahedral (16 and
 // 15 bits: within 2e-4 radians, far below what the filters' normal powers can tell), and bit 31 a foliage pixel.
@@ -214,7 +203,6 @@ RtGuide rt_guide( Texture2D<uint2> guide, int2 pixel )
 	r.n_view = normalize( n );
 	return r;
 }
-#endif
 
 // Where a first-person pixel is in the world: the G-buffer's view z through the first-person projection (da_hud_light.h
 // da_hud_position) and the camera's frame. The hands and what they hold are not in the rays' scene; rays leave them

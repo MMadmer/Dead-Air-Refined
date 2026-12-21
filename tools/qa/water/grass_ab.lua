@@ -1,4 +1,4 @@
--- Mesh-shader grass against the vertex path in one session (docs/dead-air/dx12-features/mesh.md 9.3).
+-- Mesh-shader grass against the vertex path in one session (docs/dead-air/render-features/mesh.md 9.3).
 -- After the load the wind is reseeded and frozen; then, as the header asks:
 --   qa_grass_shots = true  lossless shots (r__screenshot_every 1 with -ss_tga), each announced as
 --                          "[qa] grass shot <n> <label> ...": "off1", "off2" (r__grass_mesh 0), "on1"

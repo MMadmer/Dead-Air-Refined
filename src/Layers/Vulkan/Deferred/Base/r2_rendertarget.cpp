@@ -56,7 +56,7 @@ void CRenderTarget::u_stencil_optimize(CBackend& cmd_list, eStencilOptimizeMode 
 {
     PIX_EVENT(stencil_optimize);
 
-    // TODO: DX11: remove half pixel offset?
+    // TODO: remove half pixel offset?
     VERIFY(RImplementation.o.nvstencil);
     u32 Offset;
     float _w = float(Device.dwRenderWidth);
@@ -541,7 +541,7 @@ CRenderTarget::CRenderTarget()
             rt_Velocity.create(r2_RT_velocity, w, h, gvk::FMT_G16R16F, 1);
         t_velocity.create(r2_RT_velocity);
 
-        // The DirectX 12 features' targets, which read the velocity target.
+        // The feature lanes' targets, which read the velocity target.
         da_vrs_targets_create(*this);
         da_rt_targets_create(*this);
 
@@ -591,7 +591,6 @@ CRenderTarget::CRenderTarget()
                 surf_format = gvk::FMT_R5G6B5;
         }
 
-        // We only need to create rt_smap_surf on DX9, on DX10+ it's always a NULL render target
         // TODO: OGL: Don't create a color buffer for the shadow map.
 
         // Create gvk::FMT_D24X8 depth-stencil surface if HW smap is not supported,
@@ -702,8 +701,8 @@ CRenderTarget::CRenderTarget()
     }
 
     // RAIN
-    // TODO: DX11: Create resources only when DX11 rain is enabled.
-    // Or make DX11 rain switch dynamic?
+    // TODO: Create resources only when the rain is enabled.
+    // Or make the rain switch dynamic?
     {
         CBlender_rain b_rain;
         s_rain.create(&b_rain, "null");
@@ -732,7 +731,7 @@ CRenderTarget::CRenderTarget()
         s_mark_msaa_edges.create(&b_msaa, "null");
     }
 
-    // POINT (the volumes: the light volumes draw them on DirectX 11, 12 and Vulkan, da_light_volumes.cpp)
+    // POINT (the volumes: the light volumes draw them, da_light_volumes.cpp)
     {
         accum_point_geom_create();
         g_accum_point.create(gvk::FVF_XYZ, g_accum_point_vb, g_accum_point_ib);
@@ -884,7 +883,7 @@ CRenderTarget::CRenderTarget()
 
         // x = linear view-z (the filter guide), y = raw AO. The donor packed the same
         // two halves into R32_UINT; our RT system has no uint formats and G16R16F
-        // stores identical values. DirectX 12 adds the UAV of the async render pass.
+        // stores identical values. The UAV is the async render pass's.
         rt_gtao.create(r2_RT_gtao, gw, gh, gvk::FMT_G16R16F, 1, { CRT::CreateUAV });
 
         // The blur path did not run, so the final-AO target may not exist yet.

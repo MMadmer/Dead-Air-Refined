@@ -23,7 +23,8 @@ class adopt_dx10options
 public:
     bool _dx10_msaa_alphatest_atoc()
     {
-        return RImplementation.o.msaa_alphatest == CRender::MSAA_ATEST_DX10_0_ATOC;
+        // Shader scripts of mods still ask; alpha-to-coverage passes are gone.
+        return false;
     }
 
     LPCSTR _get_level()
@@ -274,7 +275,7 @@ public:
         return adopt_sampler(C, s);
     }
 
-    //	DX10 specific
+    // A sampler bound apart from its texture
     adopt_dx10sampler _dx10sampler(LPCSTR _name)
     {
         u32 s = C->r_dx11Sampler(_name);

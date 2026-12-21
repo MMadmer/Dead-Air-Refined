@@ -34,7 +34,7 @@ void CRenderTarget::phase_gtao(CBackend& cmd_list)
 
     // Fullscreen quad in the da_fullscreen.vs layout: xy = clip pos, zw = texcoord.
     // Same vertices as phase_da_puddle_refl - a layout that does not match the VS is
-    // dropped by Direct3D 11 without a message.
+    // dropped without a message.
     u32 Offset = 0;
     FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
     pv->set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f); pv++;
@@ -109,7 +109,7 @@ void CRenderTarget::phase_gtao_temporal(CBackend& cmd_list)
 bool CRenderTarget::gtao_is_frame_ao() const { return ps_r_ssao_mode == ssao_mode_gtao && s_gtao; }
 
 // The same two passes as compute shaders (gtao_render.cs, gtao_filter.cs) on the given context:
-// the DirectX 12 async path, which records them into a job once the G-buffer is final. Both write
+// the async path, which records them into a job once the G-buffer is final. Both write
 // through UAVs, 8x8 pixels a group.
 bool CRenderTarget::phase_gtao_cs(CBackend& cmd_list, bool verify)
 {

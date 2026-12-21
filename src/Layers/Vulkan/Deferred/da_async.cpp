@@ -27,7 +27,7 @@ namespace
 {
 enum class DaAsyncPath : u8
 {
-    Pixel, // today's pixel shaders at today's places (R4 always)
+    Pixel, // today's pixel shaders at today's places
     ComputeInline, // the compute shaders at the fork points on the direct queue (QA)
     ComputeAsync, // the compute shaders as jobs on the compute queue
 };
@@ -52,9 +52,6 @@ struct DaAsyncFrame
     u8 forked{}; // bit per DaJob forked this frame (the cq_* fields)
 };
 DaAsyncFrame g_frame;
-
-// r__async_compute st_async_auto on this device.
-bool g_auto_recommended = false;
 
 // A message that is worth one line per session.
 #define DA_ASYNC_LOG_ONCE(...) \
@@ -132,8 +129,9 @@ public:
 };
 
 
-// r__async_verify (async.md 3.6), DirectX 12 only. The request is only a flag (the console runs on
-// another thread); the next frame starts the port stage: the frame takes the compute path inline,
+// r__async_verify (async.md 3.6). The request is refused for now (da_async_verify_request), so no stage
+// starts. The request would be only a flag (the console runs on another thread); the next frame would
+// start the port stage: the frame takes the compute path inline,
 // and each pass also runs its pixel version first from the same inputs. After its report the
 // schedule stage follows: the frame takes the job path, and each pass also runs its compute version
 // inline on the immediate context before its job. The outputs are compared on the GPU
@@ -381,7 +379,7 @@ void da_async_targets_create(CRenderTarget& target)
 {
     auto* state = xr_new<DaAsyncTargets>();
     target.m_da_async = state;
-    // The march's early-out reads the depth the G-buffer wrote (PLAN.md C14, PERF_DESIGN.md C1); an MSAA
+    // The march's early-out reads the depth the G-buffer wrote (PERF_DESIGN.md C1); an MSAA
     // depth is multisampled and keeps the full march.
     if (!RImplementation.o.msaa && target.rt_Render_Depth && target.rt_Render_Depth->pSurface)
     {
@@ -436,7 +434,7 @@ bool da_async_fork_early(CBackend& cmd_list)
 
     // Nothing below reads the frame's geometry. The water field and the cloud map stay on the
     // direct queue (the sun and the march read the map), then the ripple steps. The march waits for
-    // the G-buffer: its early-out skips what the geometry hides (PLAN.md C14). A job is recorded only
+    // the G-buffer: its early-out skips what the geometry hides. A job is recorded only
     // for a pass with work this frame.
     da_water_field_update();
     target.phase_cloud_map();
@@ -506,8 +504,6 @@ void da_async_join(CBackend& cmd_list)
 
 bool da_async_ao_done() { return g_frame.gtao_done; }
 
-bool da_async_auto_recommended() { return g_auto_recommended; }
-
 int da_async_path_code()
 {
     switch (g_frame.path)
@@ -520,7 +516,7 @@ int da_async_path_code()
 
 void da_async_verify_request()
 {
-    Msg("! r__async_verify: DirectX 12 only");
+    Msg("! r__async_verify: not available");
 }
 
 bool da_async_verify_schedule() { return g_verify.stage == DaAsyncVerify::Stage::Schedule; }

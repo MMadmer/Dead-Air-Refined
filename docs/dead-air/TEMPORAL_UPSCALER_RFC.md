@@ -1,6 +1,7 @@
 # RFC: temporal reconstruction / upscaler renderer migration
 
-Status: **draft, research track — no implementation without explicit user approval.**
+Status: **superseded.** The upscalers and the temporal contract shipped in 1.5.0 (on Vulkan: `VULKAN_RENDERER.md`,
+section 5); this draft is kept for the record, and its "current R4 renderer" is the DirectX 11 renderer 1.7.0 removed.
 
 Provenance: concept and defect history from `DeadAir-x64/DeadAir-Engine-x64-OpenSource`
 (reviewed at `50316f59ad62f595e7d5c6bd2f6ea025027d8285`), which ships DLSS/FSR2-3/XeSS as a

@@ -2,8 +2,8 @@
 // Released under the MIT licence, see License.txt
 //
 // Internal declarations of xrVulkan (see vk_api.h and docs/dead-air/VULKAN_RENDERER.md). The Direct3D 11 semantics
-// (objects, binding state, hazards, dynamic buffer versions, deferred contexts) follow xrD3D12; the backend
-// is Vulkan 1.3: timeline semaphores, synchronization2, dynamic rendering, extended dynamic state.
+// (objects, binding state, hazards, dynamic buffer versions, deferred contexts) are the layer's contract; the
+// backend is Vulkan 1.3: timeline semaphores, synchronization2, dynamic rendering, extended dynamic state.
 //
 // Ownership of the implementation files:
 //   vk_loader.cpp          vulkan-1.dll and the function table
@@ -23,8 +23,8 @@
 #include "vk_api.h"
 #include "vk_loader.h"
 #include "gvk_shader.h"
-#include "../../xrRender/present_pacing.h"
-#include "../../xrRender/submit_fifo.h"
+#include "present_pacing.h"
+#include "submit_fifo.h"
 
 #include <array>
 #include <atomic>
@@ -127,7 +127,7 @@ inline u64 HashCombine(u64 a, u64 b) { return Hash64(&b, sizeof(b), a); }
 // Formats.
 struct FormatInfo
 {
-    VkFormat format = VK_FORMAT_UNDEFINED; // the Vulkan format of the DXGI format (typeless: its UNORM/UINT member)
+    VkFormat format = VK_FORMAT_UNDEFINED; // the Vulkan format of the gvk format (typeless: its UNORM/UINT member)
     VkImageAspectFlags aspect = 0;         // COLOR, DEPTH | STENCIL ...
     u32 blockBytes = 0;                    // bytes per texel (per 4x4 block for block-compressed formats)
     u32 blockWidth = 1;                    // 4 for block-compressed formats
@@ -2019,8 +2019,6 @@ public:
     ULONG Release() override;
     HRESULT Present(UINT syncInterval, UINT flags) override;
     HRESULT GetBuffer(UINT buffer, gvk::Texture2D** surface) override;
-    HRESULT SetFullscreenState(BOOL fullscreen, gvk::Output* target) override;
-    HRESULT GetFullscreenState(BOOL* fullscreen, gvk::Output** target) override;
     HRESULT GetDesc(gvk::SwapChainDesc* desc) override;
     HRESULT ResizeBuffers(UINT count, UINT width, UINT height, gvk::Format format, UINT flags) override;
     HRESULT ResizeTarget(const gvk::ModeDesc* params) override;
@@ -2028,8 +2026,7 @@ public:
 
     // The only stage that waits for an acquired image: Present's copy of the back buffer into it.
     static constexpr VkPipelineStageFlags2 kAcquireStages = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT;
-    static HRESULT Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc,
-        const gvk::SwapChainFullscreenDesc* fullscreen, SwapChain** out);
+    static HRESULT Create(Device* device, HWND hwnd, const gvk::SwapChainDesc1& desc, SwapChain** out);
     // The submit thread's half of Present.
     void PresentFromThread(const SubmitJob& job);
     // The frame's end: on the recording thread when there is one.
@@ -2074,9 +2071,6 @@ private:
     bool m_minimized = false;
     UINT m_syncInterval = 1;
     gvk::SwapChainDesc1 m_desc{};
-    gvk::SwapChainFullscreenDesc m_fullscreenDesc{};
-    bool m_hasFullscreenDesc = false;
-    bool m_fullscreen = false;
     std::vector<Texture2D*> m_buffers;  // the swap chain's images (state tracking of the copy into them)
     Texture2D* m_backBuffer = nullptr;   // what GetBuffer(0) hands out: the frame renders into it
     u32 m_current = 0;

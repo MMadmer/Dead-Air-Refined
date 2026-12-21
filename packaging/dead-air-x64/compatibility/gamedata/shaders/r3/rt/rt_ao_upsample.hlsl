@@ -1,4 +1,4 @@
-// The accumulated occlusion into the GTAO target (dxr.md 3.6): x = linear view z (the guide the
+// The accumulated occlusion into the GTAO target (raytracing.md 3.6): x = linear view z (the guide the
 // existing guided filter reads), y = visibility. From half resolution the four nearest traced
 // texels are weighted bilinearly and by how close their depth is to this pixel's, so occlusion
 // does not bleed across silhouettes; at full resolution it is a copy.

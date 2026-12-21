@@ -6,9 +6,6 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 
 | Component | Revision | Notes |
 | --- | --- | --- |
-| AMD AGS SDK | `v6.3.1` (`086c47ed8`) | Pinned public SDK source. |
-| DirectXMath | `93e6399d6d` (`may2026-5-g93e6399`) | Header-only SIMD math library built from pinned source. |
-| DirectXTex | `oct2025` (`232bbf2e39`) | Static texture-processing library built from pinned source. |
 | Dear ImGui | docking `b334d19b6` | Pinned docking revision based on 1.92.9. |
 | GameSpy | `5597a6c582` | Pinned OpenXRay fork plus local x64 warning fixes. |
 | GLI | `3542f8830` | Pinned upstream revision. |
@@ -86,8 +83,7 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 | --- | --- | --- |
 | parallel-hashmap | master `48f4c5fb0` | Swiss-table containers used by engine lookup structures. |
 | Tracy | 0.13.1 | Client source only. |
-| GLAD | 2.0.8 | Vendored under `sdk/include/glad`; compiled only by the OpenGL renderer target, which is removed from the build (sources retained, not built). |
-| DirectXMesh | may2026 `8c6fdb1c` | Pinned `FlexibleVertexFormat.h` with the existing X-Ray integration retained. |
+| DirectXMesh | may2026 `8c6fdb1c` | The vertex-declaration helpers of `FlexibleVertexFormat.h` (MIT), ported into `src/Layers/Vulkan/Core/gvk_vertex.h`; nothing of the library itself is vendored. |
 | NVAPI | `cd6918f6` | Pinned public SDK headers and x64 import library. |
 | Khronos Vulkan-Headers | `v1.4.370` (`VK_HEADER_VERSION 370`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
 
@@ -118,7 +114,7 @@ These components cannot be replaced with an unrelated modern library without cha
 
 ## Upscaler and frame generation SDKs
 
-Added for 1.5.0 (DLSS, FSR and frame generation, see `DX12_RENDERER.md`). All three are plain
+Added for 1.5.0 (DLSS, FSR and frame generation, see `VULKAN_RENDERER.md`, sections 5 and 7). All three are plain
 vendor drops under `Externals/`, not submodules; each folder's `README.md` records the source URL,
 the SHA-256 of every file and how to update it, and `tools/qa/sdk/Run-SdkSmoke.ps1` checks all
 three against the GPU of the machine after an update. The CMake targets live in
@@ -132,19 +128,15 @@ so the installer ships them and the uninstaller removes them.
 | NVIDIA DLSS Super Resolution and Frame Generation (NGX) | 310.9.16, as bundled with Streamline 2.14.16 | `Externals/streamline/bin/x64` | NVIDIA RTX SDKs licence (`nvngx_dlss.license.txt`) | `nvngx_dlss.dll` 58,956,912 bytes, `nvngx_dlssg.dll` 7,506,544 bytes |
 | NVIDIA Reflex | through `sl.reflex` / `sl.pcl` of Streamline 2.14.16 | `Externals/streamline` | Streamline MIT; Reflex SDK licence (`reflex.license.txt`) | included above |
 | Universal MFG Unlocker | 1.7.3 (release zip `MFGUnlocker-v1.7.3.zip`, 5,365,303 bytes; `Externals/mfg-unlocker/README.md`) | `Externals/mfg-unlocker` | MIT (`license.txt`); the program data of Intel XeSS Frame Generation inside under Intel's terms (`NOTICE.md`); Dear ImGui, MinHook and Ultimate ASI Loader under theirs (`licenses/`) | `MFGUnlocker.dll` 15,880,704 bytes |
-| AMD FSR SDK (ffx-api) | 2.4.0: upscaler 4.1.2 (FSR 4.1 / FSR 3.1.6 providers), frame generation 4.0.2 / swap chain 4.0.0, DX12 and Vulkan | `Externals/fidelityfx-sdk` | MIT section of `license.md` (every file taken is in its MIT list), `3rdpartynotice.md` | `amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_upscaler_dx12.dll`, `amd_fidelityfx_framegeneration_dx12.dll`, `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`, `amd_fidelityfx_framegeneration_vk.dll`: 160,364,640 bytes |
-| FidelityFX-SDK-DX11 (FSR 3.1.2 upscaler, DX11 backend) | optiscaler fork, commit `9b04fa49a` + `fidelityfx-sdk-dx11-msvc.patch` | `Externals/fidelityfx-dx11` | MIT (AMD, `LICENSE.txt`); `md5.c` under the RSA Data Security MD5 licence | none: static libraries, about 3.4 MB inside the module that links them |
-| Intel XeSS SDK (XeSS Super Resolution) | 3.0.2 (release zip, SHA-256 `88b8a373f30e33f3558a77a93e634f11b8132fc3047ea1a8edeead32b8471990`), XeSS-SR 2.0.2 | `Externals/xess` | Intel Simplified Software License (`LICENSE.txt`: binary redistribution unmodified), `third-party-programs.txt` | `libxess.dll` 77,795,704 bytes, `libxess_dx11.dll` 156,016 bytes |
+| AMD FSR SDK (ffx-api) | 2.4.0: upscaler 4.1.2 (FSR 4.1 / FSR 3.1.6 providers), frame generation 4.0.2 / swap chain 4.0.0, Vulkan | `Externals/fidelityfx-sdk` | MIT section of `license.md` (every file taken is in its MIT list), `3rdpartynotice.md` | `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`, `amd_fidelityfx_framegeneration_vk.dll`: 72,981,808 bytes |
+| Intel XeSS SDK (XeSS Super Resolution) | 3.0.2 (release zip, SHA-256 `88b8a373f30e33f3558a77a93e634f11b8132fc3047ea1a8edeead32b8471990`), XeSS-SR 2.0.2 | `Externals/xess` | Intel Simplified Software License (`LICENSE.txt`: binary redistribution unmodified), `third-party-programs.txt` | `libxess.dll` 77,795,704 bytes |
 
-The package grows by 308,037,416 bytes (293.8 MiB) of SDK DLLs, uncompressed, plus
-`xrRender_R5.dll`, `xrRender_R6.dll` and the FSR 3.1 DX11 code inside `xrRender_R4.dll`.
+The package grows by 236,426,376 bytes (225.5 MiB) of SDK DLLs, uncompressed.
 
 CMake targets: `NVIDIA::Streamline` (headers, `sl.interposer.lib` delay-loaded),
 `NVIDIA::StreamlineHeaders` (headers only, for `LoadLibrary` + `GetProcAddress`), `AMD::FidelityFXAPI`
-(headers only; the loader DLL is loaded at runtime), `AMD::FidelityFXLoader` (headers plus the
-delay-loaded loader import library, for the `ffx::` C++ helpers), `AMD::FidelityFXDX11` (the two
-FSR 3.1 DX11 static libraries and their headers, `/MD` for Release/Mixed/ReleaseMasterGold and
-`/MDd` for Debug).
+(headers only; the loader DLL is loaded by its absolute path at runtime) and `Intel::XeSS` (headers only;
+`libxess.dll` is loaded by its absolute path at runtime).
 
 The licence texts of these libraries travel with the game: CMake joins them into `ThirdPartyLicenses.txt`, which
 ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.cmake`).
@@ -168,50 +160,39 @@ Obligations that come with the NVIDIA binaries (`nvngx_dlss.license.txt`, `refle
 
 The AMD binaries are redistributed under the MIT terms of `license.md`, whose notice goes into the
 third-party notices; the SDK's `Kits/FidelityFX/docs/getting-started/naming-guidelines.md` is the
-reference for how the menu names FSR. The FSR 3.1 DX11
-libraries carry the AMD MIT notice and the RSA MD5 attribution (`Externals/fidelityfx-dx11/README.md`).
+reference for how the menu names FSR.
 
-Two build facts other code relies on: `ffx_framegeneration.h` (FSR SDK 2.4.0) and the FSR 3.1 DX11
-host headers both define `FfxFrameGenerationConfig`, so they never share a translation unit; and
-Streamline's `sl_security.h` defines non-inline functions, so exactly one translation unit per
-module includes it.
+One build fact other code relies on: Streamline's `sl_security.h` defines non-inline functions, so
+exactly one translation unit per module includes it.
 
-## DirectX 12 shader compiler and DirectStorage
+## Shader compiler
 
-Added with the DirectX 12 features (`docs/dead-air/dx12-features/PLAN.md`): Shader Model 6 engine
-shaders, ray tracing and mesh shaders need the DirectX Shader Compiler; texture and geometry loads go
-through DirectStorage. Both are plain vendor drops under `Externals/`, not submodules; each folder's
-`README.md` records the source, the SHA-256 of the archive and of every file, and what was left out.
-Only `xrRender_R5.dll` loads them, by absolute path from the executable's directory, so a machine
-without them runs DirectX 12 with FXC shaders and the classic texture loader.
+The Vulkan renderer compiles the engine's HLSL shaders, ray tracing and mesh shaders included, to
+SPIR-V with the DirectX Shader Compiler. It is a plain vendor drop under `Externals/dxc`, not a
+submodule; its `README.md` records the source, the SHA-256 of the archive and of every file, and what
+was left out (the release's `dxil.dll`, which only Direct3D 12 needs). `xrRender_R6.dll` loads
+`dxcompiler.dll` by its absolute path from the executable's directory on the first compile
+(`gvk_shader_compile.cpp`).
 
 | Component | Version | Location | Licence | Runtime files (package size) |
 | --- | --- | --- | --- | --- |
-| Microsoft DirectX Shader Compiler | 1.10.2611 (release zip `dxc_2026_11_26.zip`, SHA-256 `c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113`), file version 1.10.2611.19 | `Externals/dxc` | `dxcompiler.dll`: NCSA (`LICENSE-LLVM.txt`) and MIT (`LICENCE-MIT.txt`); `dxil.dll`: Microsoft Software License Terms (`LICENSE-MS.txt`) | `dxcompiler.dll` 22,462,304 bytes, `dxil.dll` 2,070,824 bytes |
-| Microsoft DirectStorage | 1.3.0 (NuGet `Microsoft.Direct3D.DirectStorage`, SHA-256 `8ab6c1082537565388b79050d94fdd7f5f437cd0f1d909e7b19f786042b97177`), file version 1.3.2506.2501 | `Externals/DirectStorage` | binaries: Microsoft Software License Terms, DirectStorage SDK (`LICENSE.txt`), third-party notices `NOTICES.txt`; headers: MIT (`LICENSE-CODE.txt`) | `dstorage.dll` 206,904 bytes, `dstoragecore.dll` 1,482,784 bytes |
+| Microsoft DirectX Shader Compiler | 1.10.2611 (release zip `dxc_2026_11_26.zip`, SHA-256 `c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113`), file version 1.10.2611.19 | `Externals/dxc` | `dxcompiler.dll`: NCSA (`LICENSE-LLVM.txt`) and MIT (`LICENCE-MIT.txt`); the distributables: Microsoft Software License Terms (`LICENSE-MS.txt`) | `dxcompiler.dll` 22,462,304 bytes |
 
-The package grows by 26,222,816 bytes (25.0 MiB) uncompressed. CMake: `XRAY_DXC_RUNTIME_FILES`,
-`XRAY_DSTORAGE_RUNTIME_FILES` (staged by `xray_stage_windows_runtime`) and
-`Microsoft::DirectStorageHeaders` (headers only; the renderer resolves `DStorageGetFactory` and
-`DStorageSetConfiguration1` itself). The DXC headers (`dxcapi.h`, `d3d12shader.h`) come from the
-Windows SDK 10.0.26100, whose interfaces match this release.
+The package grows by 22,462,304 bytes (21.4 MiB) uncompressed. CMake: `XRAY_DXC_RUNTIME_FILES`
+(staged by `xray_stage_windows_runtime`). The DXC headers (`dxcapi.h`) come from the Windows SDK
+10.0.26100, whose interfaces match this release.
 
-Obligations that come with the Microsoft binaries (`Externals/dxc/LICENSE-MS.txt`,
-`Externals/DirectStorage/LICENSE.txt`), recorded here like the NVIDIA ones because the installer has
-no licence page:
+Obligations that come with the Microsoft binary (`Externals/dxc/LICENSE-MS.txt`), recorded here like
+the NVIDIA ones because the installer has no licence page:
 
-- They are redistributed only as object code inside the game, unmodified and with their Microsoft
-  Authenticode signature (the D3D12 runtime accepts DXIL only when `dxil.dll` signed it), as part of
-  an application that adds significant primary functionality to them.
+- It is redistributed only as object code inside the game, unmodified and with its Microsoft
+  Authenticode signature, as part of an application that adds significant primary functionality to
+  it.
 - Distributors and end users must agree to terms that protect them and Microsoft at least as much
-  as Microsoft's own terms: whoever redistributes the game passes those terms on for these files,
-  which are not covered by this repository's open-source licence.
+  as Microsoft's own terms: whoever redistributes the game passes those terms on for this file,
+  which is not covered by this repository's open-source licence.
 - No Microsoft trademark or trade dress is used in a way that suggests the game comes from or is
-  endorsed by Microsoft; the Video row names DirectStorage only descriptively.
-- `NOTICES.txt` (the third-party notices of the DirectStorage runtime) travels with the binaries into
-  the game's third-party notices.
-- DirectStorage telemetry is switched off by configuration (`DSTORAGE_CONFIGURATION1`) before the
-  factory is created.
+  endorsed by Microsoft.
 
 ## Content system components
 

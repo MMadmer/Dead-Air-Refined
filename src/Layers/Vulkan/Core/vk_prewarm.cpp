@@ -101,7 +101,7 @@ u32 KeyFeatures(const Device* d)
     return bits;
 }
 
-// The attachment formats a context can have: those of the DXGI formats and their views.
+// The attachment formats a context can have: those of the gvk formats and their views.
 bool KnownFormat(VkFormat format)
 {
     static const std::unordered_set<u32> known = [] {

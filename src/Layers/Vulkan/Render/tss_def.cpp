@@ -7,7 +7,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-// TODO: DX11: Implement equivalent for SimulatorStates::record for DX11
+// TODO: Implement an equivalent of SimulatorStates::record
 void SimulatorStates::record(CRenderState*& state)
 {
     // VERIFY(!"SimulatorStates::record not implemented!");
@@ -141,14 +141,14 @@ void SimulatorStates::UpdateDesc(gvk::RasterizerDesc& desc) const
 
             //  desc.FrontCounterClockwise = FALSE;
 
-            //  TODO: DX11: Check how to scale unit for depth bias
+            //  TODO: Check how to scale unit for depth bias
             case gvk::RS_DEPTHBIAS:
                 VERIFY(0);
                 break;
 
             //  desc.DepthBiasClamp = 0.0f;
 
-            //  TODO: DX11: Check slope scaled depth bias is used
+            //  TODO: Check slope scaled depth bias is used
             case gvk::RS_SLOPESCALEDEPTHBIAS:
                 // desc.SlopeScaledDepthBias = 0.0f;
                 VERIFY(0);
@@ -165,12 +165,7 @@ void SimulatorStates::UpdateDesc(gvk::RasterizerDesc& desc) const
             }
         }
 
-        // case 1:
-        //
-        // CHK_DX(HW.pDevice->SetTextureStageState  (S.v1,(gvk::TextureStageStateType)S.v2,S.v3));
-        //  TODO: DX11: Enable
-        //  VERIFY(!"DirectX 10 doesn't support texture stage states. Implement shader instead!");
-        //  break;
+        // Texture stage states (case 1) have no equivalent: shaders do that work.
     }
 }
 

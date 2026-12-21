@@ -2,8 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The wind the vegetation and water vertex shaders read, as the previous frame drew with it.
-// The motion vectors deform every vertex twice, now and one frame back
-// (docs/dead-air/DX12_RENDERER.md, 3.4); the binders of the *_prev constants read this.
+// The motion vectors deform every vertex twice, now and one frame back; the binders of the *_prev constants read this.
 #pragma once
 
 namespace xray::render::RENDER_NAMESPACE

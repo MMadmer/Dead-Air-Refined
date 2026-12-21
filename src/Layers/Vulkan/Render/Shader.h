@@ -131,8 +131,7 @@ using ref_selement = resptr_core<ShaderElement, resptr_base<ShaderElement>>;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API Shader : public xr_resource_flagged
 {
-    ref_selement E[6]; // R1 - 0=norm_lod0(det), 1=norm_lod1(normal), 2=L_point, 3=L_spot, 4=L_for_models,
-    // R2 - 0=deffer, 1=norm_lod1(normal), 2=psm, 3=ssm, 4=dsm
+    ref_selement E[6]; // 0=deffer, 1=norm_lod1(normal), 2=psm, 3=ssm, 4=dsm
     Shader() = default;
     ~Shader();
     BOOL equal(Shader* S);

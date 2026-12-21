@@ -15,12 +15,12 @@ void CRenderTarget::phase_scene_prepare()
     const float fValue = env.m_fSunShaftsIntensity * g_pGamePersistent->Environment().cloud_sun_visibility;
     // if (fValue<0.0001) FlagSunShafts = 0;
 
-    //	TODO: DX11: Check if complete clear of _ALL_ rendertargets will increase
+    //	TODO: Check if complete clear of _ALL_ rendertargets will increase
     //	FPS. Make check for SLI configuration.
     if (RImplementation.o.advancedpp && (ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES | R2FLAG_DOF) ||
                                             ((ps_r_sun_shafts > 0) && (fValue >= 0.0001)) || (ps_r_ssao > 0)))
     {
-        //	TODO: DX11: Check if we need to set RT here.
+        //	TODO: Check if we need to set RT here.
         u_setrt(RCache, Device.dwRenderWidth, Device.dwRenderHeight, rt_Position->pRT, 0, 0, rt_MSAADepth);
 
         const Fcolor color{}; // black
@@ -39,7 +39,7 @@ void CRenderTarget::phase_scene_prepare()
     }
     else
     {
-        //	TODO: DX11: Check if we need to set RT here.
+        //	TODO: Check if we need to set RT here.
         if (!da_upscaler_active())
             u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, rt_MSAADepth);
         else // the display-size back buffer cannot pair with the render-size depth
@@ -100,7 +100,7 @@ void CRenderTarget::phase_scene_begin()
         TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
 
     // Misc		- draw only front-faces
-    //	TODO: DX11: siable two-sided stencil here
+    //	TODO: siable two-sided stencil here
     // CHK_DX(HW.pDevice->SetRenderState	( gvk::RS_TWOSIDEDSTENCILMODE,FALSE				));
     RCache.set_CullMode(CULL_CCW);
     RCache.set_ColorWriteEnable();
@@ -133,7 +133,7 @@ void CRenderTarget::phase_scene_begin_parallel(CBackend& cmd_list, bool velocity
 void CRenderTarget::disable_aniso()
 {
     // Disable ANISO
-    //	TODO: DX11: disable aniso here
+    //	TODO: disable aniso here
     // for (u32 i=0; i<HW.Caps.raster.dwStages; i++)
     //	CHK_DX(HW.pDevice->SetSamplerState( i, gvk::SAMP_MAXANISOTROPY, 1	));
 }

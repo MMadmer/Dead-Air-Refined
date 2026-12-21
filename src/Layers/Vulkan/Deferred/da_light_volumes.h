@@ -9,7 +9,7 @@ class light;
 
 // The local lamps drawn as instanced volumes (docs/dead-air/LIGHT_VOLUMES.md, shaders r3\da_light_volumes.h). The stock
 // accumulation drew every lamp's volume three times - two stencil passes and the lighting - each with its own pipeline:
-// three hundred draws for a hundred lamps, the cost a Vulkan or DirectX 12 driver charges most for. Here an atlas
+// three hundred draws for a hundred lamps, the cost a Vulkan driver charges most for. Here an atlas
 // batch's lamps are records in one buffer and its spots, point lamp faces and points are three instanced draws of the
 // stock volume meshes, each lamp shaded by the one shader exactly as the stock ones did. A pixel pays for the lamps
 // whose volumes cover it and nothing else.

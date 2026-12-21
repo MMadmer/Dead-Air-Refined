@@ -22,7 +22,7 @@ param(
     # A stale shader cache keeps the old shader after a source change, which reads as "my edit did
     # nothing". Off only when timing a warm start on purpose.
     [switch]$KeepShaderCache,
-    # Engine switches for this run, e.g. "-r5" (the DirectX 12 renderer) or "-r5 -dxdebug".
+    # Engine switches for this run, e.g. "-vkdebug".
     [string]$ExtraArgs = "",
     # "Default" for the desktop of whoever works on the machine (Run-ContentProbe.ps1).
     [string]$DesktopName = "DeadAirQA",

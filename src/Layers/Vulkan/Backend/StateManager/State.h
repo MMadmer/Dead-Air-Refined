@@ -19,7 +19,6 @@ public:
     HRESULT Apply(CBackend& cmd_list);
     void Release();
 
-    //	DX11 specific
     void UpdateStencilRef(u32 Ref) { m_uiStencilRef = Ref; }
     void UpdateAlphaRef(u32 Ref) { m_uiAlphaRef = Ref; }
     //	User restricted interface

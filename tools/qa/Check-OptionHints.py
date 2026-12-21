@@ -57,18 +57,18 @@ HINT_GROUPS = ('video', 'sound', 'controls', 'keys', 'game', 'weather', 'xml')
 UI_FILES = ('ui_mm_opt.xml', 'ui_mm_opt_16.xml')
 WEATHER_UI_FILES = ('ui_mm_atmosfear_options.xml', 'ui_mm_atmosfear_options_16.xml')
 
-# The video page's lists and the engine's token arrays behind them: (source, array) or tokens.
+# The video page's lists and the engine's token arrays behind them: (source, array).
+VIDEO_CONSOLE = 'src/Layers/Vulkan/Render/xrRender_console.cpp'
 VIDEO_TOKENS = {
-    'renderer': ('src/xrEngine/Engine.cpp', None),
     'vid_window_mode': ('src/xrEngine/xr_ioc_cmd.cpp', 'vid_window_mode_token'),
     'vid_fps_limit': ('src/xrEngine/xr_ioc_cmd.cpp', 'fpsLimitTokens'),
-    '_preset': ('src/Layers/xrRender/xrRender_console.cpp', 'qpreset_token'),
-    'r__aa': ('src/Layers/xrRender/xrRender_console.cpp', 'qaa_token'),
-    'r__fsr': ('src/Layers/xrRender/xrRender_console.cpp', 'qfsr_token'),
-    'r__dlss': ('src/Layers/xrRender/xrRender_console.cpp', 'qdlss_token'),
-    'r__framegen': ('src/Layers/xrRender/xrRender_console.cpp', 'qframegen_token'),
-    'r__async_compute': ('src/Layers/xrRender/xrRender_console.cpp', 'qasync_compute_token'),
-    'r__rt_quality': ('src/Layers/xrRender/xrRender_console.cpp', 'qrt_quality_token'),
+    '_preset': (VIDEO_CONSOLE, 'qpreset_token'),
+    'r__aa': (VIDEO_CONSOLE, 'qaa_token'),
+    'r__fsr': (VIDEO_CONSOLE, 'qfsr_token'),
+    'r__dlss': (VIDEO_CONSOLE, 'qdlss_token'),
+    'r__xess': (VIDEO_CONSOLE, 'qxess_token'),
+    'r__framegen': (VIDEO_CONSOLE, 'qframegen_token'),
+    'r__rt_quality': (VIDEO_CONSOLE, 'qrt_quality_token'),
 }
 
 
@@ -300,13 +300,10 @@ def video_list_entries():
     entries = []
     for command, (source, array) in VIDEO_TOKENS.items():
         text = (REPO / source).read_text('utf-8', errors='replace')
-        if array is None:
-            tokens = sorted(set(re.findall(r'"(renderer_r\d)"', text)))
-        else:
-            m = re.search(re.escape(array) + r'\s*\[\s*\]\s*=\s*\{(.*?)\n\s*\};', text, re.S)
-            if not m:
-                raise SystemExit(f'{source}: no token array {array}')
-            tokens = re.findall(r'\{\s*"([^"]+)"', m.group(1))
+        m = re.search(re.escape(array) + r'\s*\[\s*\]\s*=\s*\{(.*?)\n\s*\};', text, re.S)
+        if not m:
+            raise SystemExit(f'{source}: no token array {array}')
+        tokens = re.findall(r'\{\s*"([^"]+)"', m.group(1))
         entries += [(command, token) for token in tokens if not token.isdigit()]
     return entries
 

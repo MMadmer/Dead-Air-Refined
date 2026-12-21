@@ -1,7 +1,9 @@
 # Vulkan-native renderer: where the frame's time on the graphics card can be cut
 
-A study of the reference frame (`ARCHITECTURE.md` section 11) for the speed tasks P1...P6 of `PLAN.md`. It reads
-the present sources (`src\Layers\xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`, `xrRenderVK`) and the
+A record: the study of the reference frame (`ARCHITECTURE.md` section 11) for the speed tasks P1...P6 of `PLAN.md`,
+written on 2026-12-08 before the wave; section 10 is what the wave returned. Its sources, comparisons with DirectX 11
+and proposals are as they stood then (the DirectX renderers and the shared tree were removed in 1.7.0). It read
+the sources of the time (`src\Layers\xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`, `xrRenderVK`) and the
 shaders of `packaging\dead-air-x64\compatibility\gamedata\shaders\r3\`; every change proposed lands in the Vulkan
 renderer only (a shader change behind `GVK`). What the code does is stated as fact with the function that does it;
 every number of a saving is an estimate with its reasoning and the measurement that must confirm it first.
@@ -329,7 +331,8 @@ anisotropy is under two (which is what the DirectX driver's filtering optimisati
   half-size texel on Vulkan: `da_cloud_set_early` turns the early-out on only when `DaAsyncTargets::cloud_depth`
   exists, and `da_async_targets_create` (`da_async.cpp`) makes it under `XR_D3D12` alone; `XR_VULKAN` builds have
   none. The DirectX 12 path skips every texel whose 2x2 footprint and a one-texel border lie in front of the far
-  plane (`dx12-features/async.md`, C14), with the picture verified there. **C1**: create the alias under `XR_VULKAN`
+  plane (the async compute study of the DirectX 12 renderer, C14), with the picture verified there; on Vulkan today
+  `../render-features/async.md` section 3.4. **C1**: create the alias under `XR_VULKAN`
   too (the scene depth as a sampled depth view after the G-buffer). Saving: the march of every texel the crowns, the
   grass and the terrain cover - in this view most of the lower screen and part of the sky; estimated 0.5-0.9 ms.
   Risk: low (the path exists and was compared on DirectX 12).
@@ -363,9 +366,9 @@ How to test each cause without guessing:
 
 ## 8. Compute on a second queue
 
-`dx12-features/async.md` measured the overlap on this laptop: the jobs did overlap, but the extra work in flight
-lowered the clock of the power-limited GPU (1291 to 1228 MHz) more than the overlap saved; every variant was slower,
-and `VULKAN_RENDERER.md` section 11 found no gain either. The cases proposed here do not differ in the deciding
+The DirectX 12 renderer's async compute work (`../render-features/async.md`) measured the overlap on this laptop: the
+jobs did overlap, but the extra work in flight lowered the clock of the power-limited GPU (1291 to 1228 MHz) more than
+the overlap saved; every variant was slower. The cases proposed here do not differ in the deciding
 factor: the card, its 100 W limit and its clock behaviour are the same, and shadow rasterisation draws power as
 well. They also differ in dependency for the worse: the grass generation, the cuts and the pyramid read this frame's
 G-buffer depth and cannot run beside the sun's maps, which come after it. Only the bends (wind only) and the fire's

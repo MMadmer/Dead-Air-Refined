@@ -229,7 +229,7 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
     // PHASE_SMAP, so it is excluded by is_main_pass rather than by phase.
     const bool hud = root && root->renderable_HUD() && !(o.phase == CRender::PHASE_SMAP && !o.is_main_pass);
 
-    // Distortive geometry should be marked and R2 special-cases it
+    // Distortive geometry should be marked and the renderer special-cases it
     // a) Allow to optimize RT order
     // b) Should be rendered to special distort buffer in another pass
     VERIFY(pVisual->shader._get());
@@ -277,7 +277,7 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
         return;
     }
 
-    // Emissive geometry should be marked and R2 special-cases it
+    // Emissive geometry should be marked and the renderer special-cases it
     // a) Allow to skeep already lit pixels
     // b) Allow to make them 100% lit and really bright
     // c) Should not cast shadows
@@ -298,7 +298,6 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
         mapMatrixItems& matrixItems = get_matrix_pass_items(sh->flags.iPriority / 2, iPass, pass);
 
         // Create common node
-        // NOTE: Invisible elements exist only in R1
         matrixItems.emplace_back(_MatrixItem{ SSA, root, pVisual, xform });
 
         // Need to sort for HZB efficient use
@@ -342,7 +341,7 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
     else if (SSA <= r_ssaDISCARD && o.smap_cache != 1)
         return;
 
-    // Distortive geometry should be marked and R2 special-cases it
+    // Distortive geometry should be marked and the renderer special-cases it
     // a) Allow to optimize RT order
     // b) Should be rendered to special distort buffer in another pass
     VERIFY(pVisual->shader._get());
@@ -382,7 +381,7 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
         return;
     }
 
-    // Emissive geometry should be marked and R2 special-cases it
+    // Emissive geometry should be marked and the renderer special-cases it
     // a) Allow to skeep already lit pixels
     // b) Allow to make them 100% lit and really bright
     // c) Should not cast shadows

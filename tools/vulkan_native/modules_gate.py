@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gates import imports_of  # noqa: E402
 
 DIRECTX = ("d3d8*.dll", "d3d9*.dll", "d3d10*.dll", "d3d11*.dll", "d3d12*.dll", "dxgi.dll", "d3dcompiler_*.dll", "dxil.dll",
-           "dxcore.dll", "d3dx*.dll", "dstorage*.dll", "nvapi64.dll", "amd_ags_x64.dll")
+           "dxcore.dll", "d3dx*.dll", "dstorage*.dll", "amd_ags_x64.dll")
 # Libraries of other vendors shipped beside the engine: they answer for their own imports.
 VENDOR = ("sl.*.dll", "nvngx*.dll", "nvlowlatencyvk.dll", "amd_fidelityfx*.dll", "ffx_*.dll", "libxess*.dll", "libxell*.dll",
           "igxess*.dll", "dxcompiler.dll", "openal*.dll", "sdl*.dll", "steam*.dll", "gfsdk*.dll", "nvtt*.dll")

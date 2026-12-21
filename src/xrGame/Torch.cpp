@@ -81,14 +81,6 @@ CTorch::CTorch()
     light_render2->set_shadow(true);
     light_omni->set_type(IRender_Light::POINT);
     light_omni->set_shadow(false);
-
-    // Disabling shift by x and z axes for 1st render,
-    // because we don't have dynamic lighting in it.
-    if (GEnv.Render->GenerationIsR1())
-    {
-        m_torch_offset.x = 0.f;
-        m_torch_offset.z = 0.f;
-    }
 }
 
 CTorch::~CTorch()
@@ -128,12 +120,6 @@ void CTorch::Load(LPCSTR section)
     {
         config.inertionSpeedMax = _max(
             config.inertionSpeedMin, pSettings->r_float(section, "torch_inertion_speed_max"));
-    }
-
-    if (GEnv.Render->GenerationIsR1())
-    {
-        m_torch_offset.x = 0.f;
-        m_torch_offset.z = 0.f;
     }
 
     m_bNightVisionEnabled = !!pSettings->r_bool(section, "night_vision");
@@ -493,8 +479,6 @@ bool CTorch::net_Spawn(CSE_Abstract* DC)
     if (!inherited::net_Spawn(DC))
         return (FALSE);
 
-    bool b_r2 = GEnv.Render->GenerationIsR2OrHigher();
-
     IKinematics* K = smart_cast<IKinematics*>(Visual());
     CInifile* pUserData = K->LL_UserData();
     R_ASSERT3(pUserData, "Empty Torch user data!", torch->get_visual());
@@ -502,37 +486,34 @@ bool CTorch::net_Spawn(CSE_Abstract* DC)
     guid_bone = K->LL_BoneID(pUserData->r_string(TORCH_DEFINITION, "guide_bone"));
     VERIFY(guid_bone != BI_NONE);
 
-    Fcolor clr = pUserData->r_fcolor(TORCH_DEFINITION, (b_r2) ? "color_r2" : "color");
+    Fcolor clr = pUserData->r_fcolor(TORCH_DEFINITION, "color_r2");
     fBrightness = clr.intensity();
-    float range = pUserData->r_float(TORCH_DEFINITION, (b_r2) ? "range_r2" : "range");
+    float range = pUserData->r_float(TORCH_DEFINITION, "range_r2");
     m_torch_color = clr;
     light_render->set_color(clr);
     light_render->set_range(range);
     light_render2->set_color(clr);
     light_render2->set_range(range);
 
-    if (b_r2)
+    const bool useVolumetric = pUserData->read_if_exists<bool>(TORCH_DEFINITION, "volumetric_enabled", false);
+    light_render->set_volumetric(useVolumetric);
+    if (useVolumetric)
     {
-        bool useVolumetric = pUserData->read_if_exists<bool>(TORCH_DEFINITION, "volumetric_enabled", false);
-        light_render->set_volumetric(useVolumetric);
-        if (useVolumetric)
-        {
-            float volQuality = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_quality", 1.f);
-            clamp(volQuality, 0.f, 1.f);
-            light_render->set_volumetric_quality(volQuality);
+        float volQuality = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_quality", 1.f);
+        clamp(volQuality, 0.f, 1.f);
+        light_render->set_volumetric_quality(volQuality);
 
-            float volIntensity = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_intensity", 1.f);
-            clamp(volIntensity, 0.f, 10.f);
-            light_render->set_volumetric_intensity(volIntensity);
+        float volIntensity = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_intensity", 1.f);
+        clamp(volIntensity, 0.f, 10.f);
+        light_render->set_volumetric_intensity(volIntensity);
 
-            float volDistance = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_distance", 1.f);
-            clamp(volDistance, 0.f, 1.f);
-            light_render->set_volumetric_distance(volDistance);
-        }
+        float volDistance = pUserData->read_if_exists<float>(TORCH_DEFINITION, "volumetric_distance", 1.f);
+        clamp(volDistance, 0.f, 1.f);
+        light_render->set_volumetric_distance(volDistance);
     }
 
-    Fcolor clr_o = pUserData->r_fcolor(TORCH_DEFINITION, (b_r2) ? "omni_color_r2" : "omni_color");
-    float range_o = pUserData->r_float(TORCH_DEFINITION, (b_r2) ? "omni_range_r2" : "omni_range");
+    Fcolor clr_o = pUserData->r_fcolor(TORCH_DEFINITION, "omni_color_r2");
+    float range_o = pUserData->r_float(TORCH_DEFINITION, "omni_range_r2");
     light_omni->set_color(clr_o);
     light_omni->set_range(range_o);
 

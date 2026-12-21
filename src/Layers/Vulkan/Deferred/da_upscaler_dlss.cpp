@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// NVIDIA DLSS Super Resolution and DLAA through Streamline (sl.dlss), on both renderer modules
-// (docs/dead-air/DX12_RENDERER.md, 1 and 3): the upscale slot's backend for r__dlss. The input is
+// NVIDIA DLSS Super Resolution and DLAA through Streamline (sl.dlss): the upscale slot's backend for
+// r__dlss. The input is
 // the tonemapped LDR scene; the common constants it sets are the frame's, DLSS-G reads them too.
 
 #include "stdafx.h"
@@ -16,7 +16,6 @@ namespace xray::render::RENDER_NAMESPACE
 {
 namespace
 {
-constexpr u32 da_dlss_api = 13;
 constexpr pcstr da_dlss_name = "DLSS (Streamline, Vulkan)";
 
 // r__dlss: 1 DLAA, 2 quality, 3 balanced, 4 performance, 5 ultra performance.
@@ -62,7 +61,7 @@ class dlss_upscaler final : public IUpscaler
     std::atomic<bool> m_failed{};
     // 1x1 R32F holding 1.0: the input is tonemapped. Without an exposure texture DLSS runs its own
     // auto-exposure, and one black first frame (a renderer reset) left it at NaN for good - the
-    // output stayed black on Direct3D 11 until the feature was created again.
+    // output stayed black until the feature was created again.
     gvk::Texture2D* m_exposure{};
 
     // Last frame's camera, unjittered (the constants reproject through it).
@@ -305,7 +304,7 @@ IUpscaler* dlss_create() { return xr_new<dlss_upscaler>(); }
 // Known once the device is (slSetD3DDevice); a saved r__dlss is switched off where it is false.
 bool dlss_supported() { return da_streamline_dlss(); }
 
-const da_upscaler_registrar s_dlss{ { UpscalerKind::DLSS, da_dlss_api, "DLSS (Streamline)", &dlss_create,
+const da_upscaler_registrar s_dlss{ { UpscalerKind::DLSS, "DLSS (Streamline)", &dlss_create,
     &dlss_supported } };
 } // namespace
 } // namespace xray::render::RENDER_NAMESPACE

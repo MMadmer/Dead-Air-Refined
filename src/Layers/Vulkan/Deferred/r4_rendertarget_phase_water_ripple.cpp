@@ -109,7 +109,7 @@ static void da_ripple_compute(CBackend& cmd_list, SPass& P, gvk::UnorderedAccess
     cmd_list.clear_CS_resources();
 }
 
-// The real-space half of a step as a compute pass (da_water_ripple.cs, the DirectX 12 async path):
+// The real-space half of a step as a compute pass (da_water_ripple.cs, the async path):
 // element 0 reads the published state (the frame's first step), element 1 the previous step's
 // output in scratch b - the compute path leaves the per-step copy out and publishes once.
 class CBlender_da_water_ripple_cs : public IBlender
@@ -467,7 +467,7 @@ void CRenderTarget::phase_water_ripple_step(CBackend& cmd_list, const DaRippleSt
         cmd_list.set_ColorWriteEnable();
 
         // FVF::TL and the same quad as our other fullscreen passes: a vertex layout that does
-        // not match the vertex shader is dropped by DirectX without a single message.
+        // not match the vertex shader is dropped without a single message.
         u32 Offset = 0;
         FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, g_combine->vb_stride, Offset);
         pv->set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f); pv++;

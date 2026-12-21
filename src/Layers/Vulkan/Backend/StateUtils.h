@@ -30,7 +30,7 @@ u32 GetHash(const gvk::DepthStencilDesc& desc);
 u32 GetHash(const gvk::BlendDesc& desc);
 u32 GetHash(const gvk::SamplerDesc& desc);
 
-//	Modify state to meet DX11 automatic modifications
+//	Modify state to meet the automatic modifications of the pipeline
 void ValidateState(gvk::RasterizerDesc& desc);
 void ValidateState(gvk::DepthStencilDesc& desc);
 void ValidateState(gvk::BlendDesc& desc);

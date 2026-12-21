@@ -10,9 +10,8 @@ Sources (tools/shrubs/data, the research of 07.10.2026):
   shrub_kinds.json         the stock bush models of the 22 levels: content keys, class, look, clumps, signatures
 
 Each species gets its SpeedTree models (`st_models`: the recipes of tools/trees/speedtree, shrub_habits.py), its drawing
-keys, its season keys built from its phenology and its colours from its photos; the branching architecture written beside
-them (da_shrub_gen.h keys) is what the frozen DirectX renderers grow their bushes from. Each level gets a community of its
-own, the shrubs of its real place in the Zone. Every stock bush model of the replaced
+keys, the keys of its leaves, flowers and fruit, its season keys built from its phenology and its colours from its photos.
+Each level gets a community of its own, the shrubs of its real place in the Zone. Every stock bush model of the replaced
 classes is listed by its content key, every compile of it by its signature.
 
     python tools/shrubs/make_shrubs.py
@@ -42,7 +41,7 @@ FLORA_BY_ID.setdefault('lon_xyl', {'latin': 'Lonicera xylosteum L.', 'phenology'
 MAX_SPECIES = 48
 
 # ======================================================================================================
-# Architecture: archetypes and the species' own keys
+# Architecture: archetypes and the species' own keys (the file takes their leaf, flower and fruit keys)
 # ======================================================================================================
 
 
@@ -429,25 +428,6 @@ def mean(v):
     return 0.5 * (v[0] + v[1])
 
 
-def leaf_budget(sid):
-    """The leaves (elements) the species' tallest bush needs for its LAI, between 6000 and 22000 (a conifer's tufts
-    40000): the generator stops at the LAI, the cap only binds the big crowns of small leaves."""
-    s = SP[sid]
-    a = s['arch']
-    h = s['h'][1]
-    w = h * mean(s['w'])
-    # The generator's target (da_shrub_gen.cpp leaf_target): the LAI over the crown's larger projection.
-    target = a['lai'] * math.pi * 0.5 * w * max(0.5 * w, 0.5 * h)
-    kind = a.get('leaf_kind', 'simple')
-    if kind == 'needles':
-        per = a['leaf_spacing'] * 2.0 * a['needle_len'] * 0.5
-    else:
-        per = mean(a['leaf_len']) * mean(a['leaf_wid']) * 0.67 * (a.get('leaflets', 1) if kind in ('compound', 'spray') else 1)
-    per *= 0.85
-    # (A needle tuft counts its needles' small area: a juniper's dense column needs about twice the elements.)
-    return int(min(max(target / max(per, 1e-5) * 1.1, 6000), 40000 if kind == 'needles' else 22000))
-
-
 # The colours of a species missing from the photos: a related one's.
 COLOUR_STANDIN = {'pad_avi': 'pru_pad'}
 
@@ -654,7 +634,7 @@ def texture_lines(sid):
             tex[1] = a
     # The near leaf's hull holds both leaves (build_arrays.py fits it to their coverage); quads ignore it.
     hull = LEAF_HULLS.get(sid, [1.0, 0.3333, 1.0, 0.6667, 1.0, 1.0])
-    # The textures' squares against the generator's elements (da_shrub_gen.cpp leaf_at, sprays_on, tufts_on): a
+    # The textures' squares against the leaf elements: a
     # leaf element starts at the blade (past its petiole) and is the blade's length and width, a compound one the
     # rachis and the terminal leaflet as long and the splayed leaflets as wide, a spray its stretch of shoot, a tuft
     # its leaf spacing; a texture's square holds the petiole too and a margin round the object (box_mm). Per draw:
@@ -1160,7 +1140,7 @@ YOUNG = {'y_pin_syl': dict(tree='pin_syl', latin='Pinus sylvestris L., young', h
 # [shrub_levels]: the community a level's bushes take. A part of another level's ground takes that level's.
 LEVEL_COMM = dict({lv: lv for lv in LEVELS if lv != 'red_forest'}, l10_red_forest='red_forest', l07_military='new_military',
                   jupiter_underground='jupiter', l03u_agr_underground='l03_agroprom', l08u_brainlab='l08_yantar')
-# The levels' communities come after the first twenty-four, all the DirectX renderers read.
+# The levels' communities are numbered from 25.
 LEVEL_FIRST = 25
 # The species' SpeedTree models, by their recipes.
 RECIPES = os.path.join(REPO, 'tools', 'trees', 'speedtree', 'recipes')
@@ -1191,16 +1171,8 @@ def st_models(sid):
 # ======================================================================================================
 # The file
 # ======================================================================================================
-ARCH_ORDER = ['href', 'envelope', 'env_base', 'stems', 'root_r', 'stem_spread', 'stem_len', 'stem_up', 'stem_arch',
-              'stem_wobble', 'stem_radius', 'stem_seg', 'leader', 'whorl_step', 'levels', 'sag', 'prickle_spacing',
-              'prickle_len', 'prickle_hook', 'prickle_base', 'prickle_young', 'zig']
-LEVEL_ORDER = ['density', 'start', 'end', 'angle', 'phyllo', 'per_node', 'len', 'len_jitter', 'up', 'outward', 'wobble',
-               'radius', 'seg_len', 'min_len']
-LEAF_ORDER = ['leaf_kind', 'shoot_len', 'lai', 'fill_len', 'fill_shell', 'fill_clump', 'fill_up', 'fill_from',
-              'spur_share', 'spur_leaves', 'spray_len', 'leaf_spacing', 'leaf_per_node', 'leaf_phyllo', 'leaf_angle',
-              'leaf_flat', 'leaf_droop', 'leaf_len', 'leaf_wid', 'petiole', 'tip_shrink', 'leaflets', 'rachis',
-              'leaflet_angle', 'needle_len', 'bloom_place', 'bloom_share', 'bloom_size', 'bloom_droop', 'fruit_size',
-              'catkin_share', 'catkin_len', 'catkin_droop', 'max_leaves']
+LEAF_ORDER = ['leaf_kind', 'leaf_per_node', 'leaf_phyllo', 'leaf_droop', 'leaflets', 'leaflet_angle', 'bloom_place',
+              'bloom_share', 'bloom_size', 'bloom_droop', 'fruit_size', 'catkin_share', 'catkin_len', 'catkin_droop']
 DRAW_ORDER = ['leaf_outline', 'leaflet_ratio', 'translucency', 'gloss', 'flutter', 'fold', 'underside', 'jitter',
               'bloom_shape', 'petals', 'fruit_shape', 'fruits', 'catkin_shape', 'bark', 'needle_density', 'evergreen',
               'lobes', 'autumn_mix']
@@ -1215,7 +1187,7 @@ def fmt(v):
 
 
 # What a square metre of a bush's crown bears in its year, counted on the photographs: the flowers or their clusters - and the
-# fruits they set - and the catkins (`bloom_m2`, `catkin_m2`; the shares of ARCH are the DirectX generator's).
+# fruits they set - and the catkins (`bloom_m2`, `catkin_m2`).
 BEARS = {
     'sal_cin': (40, 110), 'sal_aur': (50, 130), 'sal_pen': (25, 60), 'sal_cap': (40, 100), 'sal_acu': (35, 90), 'sal_tri': (30, 70),
     'sal_vim': (40, 110), 'sal_ros': (60, 160), 'fra_aln': (70, 0), 'cor_ave': (7, 45), 'euo_eur': (45, 0), 'euo_ver': (28, 0),
@@ -1238,8 +1210,6 @@ def species_section(n, sid):
     s = SP[sid]
     fl = FLORA_BY_ID.get(sid, {})
     a = dict(s['arch'])
-    a['href'] = round(sum(s['h']) / 2.0, 2)
-    a['max_leaves'] = leaf_budget(sid)
     lines = ['[shrub_species_%d]' % n, 'name = %s' % sid]
     latin = fl.get('latin') or {'lon_xyl': 'Lonicera xylosteum L.'}.get(sid, sid)
     lines.append('; %s' % latin.replace('\u0142', 'l').encode('ascii', 'replace').decode('ascii'))
@@ -1251,15 +1221,7 @@ def species_section(n, sid):
     models = st_models(sid)
     assert models, sid
     lines.append('st_models = %s' % ', '.join(models))
-    lines.append("; architecture (the DirectX renderers' generator, da_shrub_gen.h)")
-    for k in ARCH_ORDER:
-        if k in a and a[k] is not None:
-            lines.append('%s = %s' % (k, fmt(a[k])))
-    for i, lv in enumerate(('l1', 'l2', 'l3')):
-        if i >= a.get('levels', 2) or not a.get(lv):
-            continue
-        for k in LEVEL_ORDER:
-            lines.append('%s_%s = %s' % (lv, k, fmt(a[lv][k])))
+    lines.append('; leaves, flowers, catkins and fruit')
     for k in LEAF_ORDER:
         if k in a:
             lines.append('%s = %s' % (k, fmt(a[k])))

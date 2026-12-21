@@ -1,4 +1,4 @@
-// Ray traced reflections of glossy surfaces (dxr.md 3.9): DOOM Eternal's coverage (raygenreflections traces every
+// Ray traced reflections of glossy surfaces (raytracing.md 3.9): DOOM Eternal's coverage (raygenreflections traces every
 // glossy pixel the screen space cannot answer) where the engine reflected only the sky's cube. Half resolution: one
 // pixel of each 2x2 block per frame, the block's four pixels in turn (DOOM's per-frame sub-pixel offset);
 // rt_gloss_temporal.hlsl rebuilds the full resolution. Runs before combine_1, which puts the result in place of the
@@ -6,7 +6,7 @@
 // HDR colour (combine_1's high target, copied at the scene grab), an off-screen hit is shaded as the water's are,
 // without the tonemap. A rough surface spreads its rays by its roughness; the temporal pass averages them.
 // Output premultiplied by its confidence (0 = the ray missed: the cube stays). An off-screen hit takes the frame's lamps
-// and the light the world cache holds around it (dxr.md 3.15); the first-person hands and what they hold reflect the
+// and the light the world cache holds around it (raytracing.md 3.15); the first-person hands and what they hold reflect the
 // world from where they are in it.
 
 #include "rt_material.hlsli"
@@ -90,7 +90,6 @@ float gl_canopy( float3 origin, float3 dir, float tmax )
 	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? 0.3f : 1.0f;
 }
 
-#ifdef GRIZZLY_VULKAN
 #define GL_FOOTPRINT 1
 // The ray's alpha test by its footprint. Up to `reach` (where the footprint is a leaf wide) every candidate's texel is
 // tested, as before. Past it the closest card is found as if opaque and its texel tested at the footprint's level; one
@@ -135,7 +134,6 @@ RfHit gl_trace( RayDesc ray, float cone0, uint mask, float reach )
 	}
 	return h;
 }
-#endif
 
 [numthreads( 8, 8, 1 )]
 void main( uint3 id : SV_DispatchThreadID )

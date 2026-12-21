@@ -5,11 +5,14 @@ project provides a native 64-bit Windows runtime, improves stability and
 performance, modernizes the engine dependency stack, and adds integrated
 installation, diagnostics, bug reporting, and automatic updates.
 
-Current release: **1.5.0**
+Current release: **1.6.8**
 
 Required game: **Dead Air 0.98b or Dead Air Revolution II**
 
 Supported platform: **Windows x64**
+
+Graphics: **a GPU with Vulkan 1.3 and a current driver** (see
+[System requirements](#system-requirements))
 
 The release is distributed as a patch for an existing game installation. The
 base game's content is not included. Refined's own assets are not inside the
@@ -50,13 +53,10 @@ upstream, and where the untouched code that actually runs is.
   particle, sound, and renderer work.
 - Updated third-party libraries and a warning-clean x64 `Release` build.
 - Improved windowed, borderless, and exclusive-fullscreen display modes.
-- A DirectX 12 renderer next to DirectX 11, selectable in the video options:
-  every effect of the DirectX 11 renderer, with the grass of the scene
-  recorded in parallel and a persistent pipeline cache.
-- A Vulkan renderer as the third choice: the same effects, upscalers and
-  look, on Vulkan 1.3 with pipeline libraries and a persistent pipeline cache.
-- Vertical sync off, on or adaptive on every renderer, without the frame-rate
-  loss it used to cost below the monitor's refresh rate.
+- One renderer, Vulkan 1.3, with pipeline libraries, a persistent pipeline
+  cache and a thread of its own that records the GPU's commands.
+- Vertical sync off, on or adaptive, without the frame-rate loss it used to
+  cost below the monitor's refresh rate.
 - Bloom rebuilt as a pyramid, a tight core and a wide halo round bright light,
   fire and muzzle flashes, and motion blur as an option of its own that follows
   moving objects and leaves the weapon sharp.
@@ -65,21 +65,17 @@ upstream, and where the untouched code that actually runs is.
   and drifts with the wind, at a third of the old shafts' cost.
 - Physically based specular on every surface (GGX, Fresnel, an environment
   BRDF): highlights in the light's own colour, wet ground that mirrors the sky.
-- DirectX 12-only features on GPUs that support them: shaders compiled for
-  Shader Model 6.6, trees culled and drawn by the GPU, mesh-shader grass,
-  texture and level loading through DirectStorage, variable rate shading on
-  the High and Extreme presets, and async compute where the GPU gains from it
-  (off/auto/on).
+- Features for GPUs that support them: trees culled and drawn by the GPU,
+  mesh-shader grass, and variable rate shading on the High and Extreme
+  presets.
 - Hardware ray tracing in its own "RTX" section of the video options:
   reflections on water, puddles and glossy or wet surfaces, sun shadows and
-  ambient occlusion, with
-  three quality levels. No quality preset turns it on; it needs DirectX 12 or
-  Vulkan and a GPU with hardware ray tracing (GeForce RTX, Radeon RX 6000 and
-  newer, Intel Arc).
-- AMD FSR and NVIDIA DLSS / DLAA (on supported GPUs) upscaling on DirectX 11,
-  DirectX 12 and Vulkan, anti-aliasing as its own setting (off, FXAA, SMAA,
-  TAA), and frame generation through AMD FSR (DirectX 12 and Vulkan) or NVIDIA
-  DLSS (DirectX 12).
+  ambient occlusion, with three quality levels. No quality preset turns it
+  on; it needs a GPU with hardware ray tracing (GeForce RTX, Radeon RX 6000
+  and newer, Intel Arc).
+- AMD FSR, NVIDIA DLSS / DLAA and Intel XeSS upscaling (on supported GPUs),
+  anti-aliasing as its own setting (off, FXAA, SMAA, TAA), and frame
+  generation through AMD FSR or NVIDIA DLSS (2x to 6x).
 - Human NPCs that perceive and communicate like people, without cheating:
   each stalker knows only what it saw, heard or was told, needs time to spot
   you, and passes news by voice, radio and hand signals with a delay and a
@@ -99,6 +95,20 @@ upstream, and where the untouched code that actually runs is.
 Development and validation rules are defined in
 [`PROJECT_RULES.md`](PROJECT_RULES.md). Technical specifications are available
 in [`docs/dead-air`](docs/dead-air).
+
+## System requirements
+
+- Windows x64.
+- A graphics card with Vulkan 1.3 and a current driver: NVIDIA GeForce GTX 750
+  and newer, AMD Radeon RX 400 and newer, or Intel HD Graphics 500
+  (6th-generation Core) and newer. The renderer needs dynamic rendering,
+  synchronization2, timeline semaphores, host query reset, scalar block layout,
+  BC texture compression and format-less storage images; NVIDIA Kepler, AMD
+  GCN 1-3, Intel graphics before Skylake and very old drivers lack them.
+- Remote desktop sessions and virtual machines usually provide no Vulkan.
+
+On a computer without them the game shows a window at the start that names the
+graphics card and asks for a driver update from the card maker's website.
 
 ## Installation
 
@@ -353,18 +363,14 @@ To **Jorge Jimenez** and the authors of
 **[SMAA](https://github.com/iryoku/smaa)**, for the anti-aliasing library.
 
 To **AMD** and the **[FidelityFX SDK](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK)**,
-for FSR upscaling and frame generation; to the
-**[OptiScaler](https://github.com/optiscaler)** project, for the FidelityFX
-SDK port that brings FSR 3.1 to DirectX 11; and to **NVIDIA** and
+for FSR upscaling and frame generation; to **NVIDIA** and
 **[Streamline](https://github.com/NVIDIA-RTX/Streamline)**, for DLSS, DLAA,
 DLSS Frame Generation and Reflex.
 
 To **Microsoft**, for the
 **[DirectX Shader Compiler](https://github.com/microsoft/DirectXShaderCompiler)**,
-which the DirectX 12 and Vulkan renderers ship, and
-**[DirectStorage](https://github.com/microsoft/DirectStorage)**, which the
-DirectX 12 renderer ships; and to the **Khronos Group** and **LunarG**, for
-Vulkan and its SDK.
+which compiles the renderer's shaders to SPIR-V; and to the **Khronos Group**
+and **LunarG**, for Vulkan and its SDK.
 
 To **Manuel (ascii1457)** and **Screen Space Shaders for Anomaly**, for a
 rendering technique reimplemented here.

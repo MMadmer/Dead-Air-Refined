@@ -8,7 +8,7 @@ namespace xray::render::RENDER_NAMESPACE
 {
 namespace
 {
-// Direct3D 12 and Vulkan have no SLI or CrossFire alternate frame rendering: one device drives one GPU.
+// One device drives one GPU: there is no SLI or CrossFire alternate frame rendering.
 u32 GetGpuNum()
 {
     u32 res = _min(1u, CHWCaps::MAX_GPUS);
@@ -28,28 +28,9 @@ u32 GetGpuNum()
 void CHWCaps::Update()
 {
     // ***************** GEOMETRY
-    switch (HW.FeatureLevel)
-    {
-    case gvk::FEATURE_LEVEL_10_0:
-        geometry_profile = "vs_4_0";
-        geometry_major = 4;
-        geometry_minor = 0;
-        break;
-    case gvk::FEATURE_LEVEL_10_1:
-        geometry_profile = "vs_4_1";
-        geometry_major = 4;
-        geometry_minor = 1;
-        break;
-    case gvk::FEATURE_LEVEL_11_0:
-    case gvk::FEATURE_LEVEL_11_1:
-    case gvk::FEATURE_LEVEL_12_0:
-    case gvk::FEATURE_LEVEL_12_1:
-        geometry_profile = "vs_5_0";
-        geometry_major = 5;
-        geometry_minor = 0;
-        break;
-    default: NODEFAULT;
-    }
+    geometry_profile = "vs_5_0";
+    geometry_major = 5;
+    geometry_minor = 0;
     geometry.bSoftware = FALSE;
     geometry.bPointSprites = FALSE;
     geometry.bNPatches = FALSE;
@@ -61,28 +42,9 @@ void CHWCaps::Update()
     geometry.bVTF = TRUE;
 
     // ***************** PIXEL processing
-    switch (HW.FeatureLevel)
-    {
-    case gvk::FEATURE_LEVEL_10_0:
-        raster_profile = "ps_4_0";
-        raster_major = 4;
-        raster_minor = 0;
-        break;
-    case gvk::FEATURE_LEVEL_10_1:
-        raster_profile = "ps_4_1";
-        raster_major = 4;
-        raster_minor = 1;
-        break;
-    case gvk::FEATURE_LEVEL_11_0:
-    case gvk::FEATURE_LEVEL_11_1:
-    case gvk::FEATURE_LEVEL_12_0:
-    case gvk::FEATURE_LEVEL_12_1:
-        raster_profile = "ps_5_0";
-        raster_major = 5;
-        raster_minor = 0;
-        break;
-    default: NODEFAULT;
-    }
+    raster_profile = "ps_5_0";
+    raster_major = 5;
+    raster_minor = 0;
     // XXX: review this
     raster.dwStages = 15; // Previuos value is 16, but it's out of bounds
     raster.bNonPow2 = TRUE;
@@ -91,7 +53,7 @@ void CHWCaps::Update()
     // raster.b_MRT_mixdepth		= FALSE;
     raster.b_MRT_mixdepth = TRUE;
     raster.dwInstructions = 256;
-    //	TODO: DX11: Find a way to detect cache size
+    //	TODO: Find a way to detect cache size
     geometry.dwVertexCache = 24;
 
     // ***************** Info

@@ -64,7 +64,7 @@ public:
     void SetParams(int iPriority, bool bStrictB2F);
     void SetMapping();
 
-    // R1-compiler
+    // Fixed-function compiler
     void PassBegin();
     u32 Pass() { return SH->passes.size(); }
     void PassSET_ZB(BOOL bZTest, BOOL bZWrite, BOOL bInvertZTest = FALSE);
@@ -110,7 +110,7 @@ public:
     void Stage_Constant(LPCSTR name);
     void StageEnd();
 
-    // R1/R2-compiler	[programmable]
+    // Programmable compiler
     u32 i_Sampler(LPCSTR name) const;
     void i_Texture(u32 s, LPCSTR name);
     void i_Projective(u32 s, bool b);
@@ -123,7 +123,7 @@ public:
     void i_Filter(u32 s, u32 _min, u32 _mip, u32 _mag);
     void i_BorderColor(u32 s, u32 color);
 
-    // R1/R2-compiler	[programmable]		- templates
+    // Programmable compiler - templates
     void r_Pass(LPCSTR vs, LPCSTR ps, bool bFog, BOOL bZtest = TRUE, BOOL bZwrite = TRUE, BOOL bABlend = FALSE,
         gvk::LegacyBlend abSRC = gvk::LEGACY_BLEND_ONE, gvk::LegacyBlend abDST = gvk::LEGACY_BLEND_ZERO, BOOL aTest = FALSE, u32 aRef = 0);
 
@@ -135,19 +135,15 @@ public:
         BOOL bZwrite = TRUE, BOOL bABlend = FALSE, gvk::LegacyBlend abSRC = gvk::LEGACY_BLEND_ONE, gvk::LegacyBlend abDST = gvk::LEGACY_BLEND_ZERO,
         BOOL aTest = FALSE, u32 aRef = 0);
     void r_ComputePass(LPCSTR cs);
-    // A pass whose stages differ in format (a shader DXC could not build went to FXC) gets DXBC twins
-    // of its DXIL stages (dxc.md 3.6). Runs before the stages' constants are merged; true when a
-    // stage was replaced. Passes with a mesh stage are left alone (their PS must be DXIL).
-    bool UnifyShaderFormats();
     void r_Stencil(BOOL Enable, u32 Func = gvk::CMP_ALWAYS, u32 Mask = 0x00, u32 WriteMask = 0x00,
         u32 Fail = gvk::LEGACY_STENCILOP_KEEP, u32 Pass = gvk::LEGACY_STENCILOP_KEEP, u32 ZFail = gvk::LEGACY_STENCILOP_KEEP);
     void r_StencilRef(u32 Ref);
     void r_CullMode(gvk::LegacyCull Mode);
 
-    void r_dx11Texture(LPCSTR ResourceName, LPCSTR texture, bool recursive = false);
-    void r_dx11Texture(LPCSTR ResourceName, shared_str texture, bool recursive = false)
+    void r_dx11Texture(LPCSTR ResourceName, LPCSTR texture);
+    void r_dx11Texture(LPCSTR ResourceName, shared_str texture)
     {
-        return r_dx11Texture(ResourceName, texture.c_str(), recursive);
+        return r_dx11Texture(ResourceName, texture.c_str());
     };
     u32 r_dx11Sampler(LPCSTR ResourceName);
 

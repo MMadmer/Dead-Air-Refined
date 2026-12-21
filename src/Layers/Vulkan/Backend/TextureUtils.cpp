@@ -16,7 +16,7 @@ TextureFormatPairs TextureFormatList[] = {
     // gvk::FMT_R8G8B8 Not available
     {gvk::FMT_A8R8G8B8, gvk::FORMAT_R8G8B8A8_UNORM}, // Not available
     // gvk::FMT_X8R8G8B8 Not available
-    //	TODO: DX11: Remove. Need only for nullrt
+    //	TODO: Remove. Need only for nullrt
     //{ gvk::FMT_R5G6B5,		gvk::FORMAT_B5G6R5_UNORM },		// Not available
     {gvk::FMT_R5G6B5, gvk::FORMAT_R8G8B8A8_UNORM}, // Not available
     // gvk::FMT_X1R5G5B5 Not available
@@ -98,13 +98,13 @@ TextureFormatPairs TextureFormatList[] = {
     // gvk::DECLTYPE_FLOAT3 gvk::FORMAT_R32G32B32_FLOAT
     // gvk::DECLTYPE_FLOAT4 gvk::FORMAT_R32G32B32A32_FLOAT
     // DECLTYPE COLOR Not available
-    // gvk::DECLTYPE_UBYTE4 gvk::FORMAT_R8G8B8A8_UINT Note: Shader gets UINT values, but if Direct3D 9 style integral
+    // gvk::DECLTYPE_UBYTE4 gvk::FORMAT_R8G8B8A8_UINT Note: Shader gets UINT values, but if integral
     // floats
     // are needed (0.0f, 1.0f... 255.f), UINT can just be converted to float32 in shader.
-    // gvk::DECLTYPE_SHORT2 gvk::FORMAT_R16G16_SINT Note: Shader gets SINT values, but if Direct3D 9 style integral floats
+    // gvk::DECLTYPE_SHORT2 gvk::FORMAT_R16G16_SINT Note: Shader gets SINT values, but if integral floats
     // are
     // needed, SINT can just be converted to float32 in shader.
-    // gvk::DECLTYPE_SHORT4 gvk::FORMAT_R16G16B16A16_SINT Note: Shader gets SINT values, but if Direct3D 9 style integral
+    // gvk::DECLTYPE_SHORT4 gvk::FORMAT_R16G16B16A16_SINT Note: Shader gets SINT values, but if integral
     // floats are needed, SINT can just be converted to float32 in shader.
     // gvk::DECLTYPE_UBYTE4N gvk::FORMAT_R8G8B8A8_UNORM
     // gvk::DECLTYPE_SHORT2N gvk::FORMAT_R16G16_SNORM
@@ -126,7 +126,7 @@ gvk::Format ConvertTextureFormat(gvk::LegacyFormat dx9FMT)
             return TextureFormatList[i].m_dx11FMT;
     }
 
-    VERIFY(!"ConvertTextureFormat didn't find appropriate dx11 texture format!");
+    VERIFY(!"ConvertTextureFormat didn't find appropriate texture format!");
     return gvk::FORMAT_UNKNOWN;
 }
 

@@ -1,7 +1,7 @@
 -- The actor menu's sort and filter row, in the real game: the inventory, a box's loot, a trade and
 -- an upgrade window, in the widescreen layout and again after a switch to a 4:3 mode.
 --
---   tools\qa\dx12\Invoke-Dx12Stand.ps1 -Name inv-tools -Scenario actor_menu_tools -ExtraArgs '-always_active'
+--   tools\qa\stand\Invoke-Stand.ps1 -Name inv-tools -Scenario actor_menu_tools -ExtraArgs '-always_active'
 --       -WindowShots -ExtraModules xrGame -Seconds 120
 --
 -- Asserted: sorting a pane keeps every round and every bottle and leaves the fewest boxes and

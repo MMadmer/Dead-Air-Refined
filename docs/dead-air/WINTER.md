@@ -8,7 +8,7 @@ the ice and the deformers. The renderer side (the snow grid, the full-screen sno
 
 Code: `src/xrEngine/da_snow_field.{h,cpp}` (storage, frame, precipitation, CPU replica, QA commands),
 `src/xrGame/da_snow_bake.cpp` (the level bake), `src/xrGame/da_snow_deformers.cpp` (stamps),
-`src/xrEngine/Rain.{h,cpp}` + `src/Layers/xrRender/dxRainRender.cpp` (snowfall), `shaders/r3/water.ps` (ice).
+`src/xrEngine/Rain.{h,cpp}` + `src/Layers/Vulkan/Render/dxRainRender.cpp` (snowfall), `shaders/r3/water.ps` (ice).
 
 ## The level bake
 
@@ -169,7 +169,7 @@ long). Water the field does not carry (the marsh's radiation water) takes the st
 Water is frozen from half its ice cover on, as gameplay takes it; the outer half of the cover is the front
 where the ice thins into open water.
 
-What the ice looks like (`da_snow_ice.h`, the same in both renderers):
+What the ice looks like (`da_snow_ice.h`):
 
 - **Bare ice**: black ice, dark grey-green over the water column (linear albedo 0.03-0.08) with a 0.3 m mottle,
   greyer blotches of 5-10 m and 1-2 m where air and snow froze into it, pale crack lines of a coarse (3 m) net

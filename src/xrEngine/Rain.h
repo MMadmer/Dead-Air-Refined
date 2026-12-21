@@ -16,18 +16,6 @@ class ENGINE_API IRender_DetailModel;
 
 namespace xray::render
 {
-namespace render_r4
-{
-class dxRainRender;
-}
-namespace render_gl
-{
-class dxRainRender;
-}
-namespace render_r5
-{
-class dxRainRender;
-}
 namespace render_r6
 {
 class dxRainRender;
@@ -138,9 +126,6 @@ class IGameObject;
 
 class ENGINE_API CEffect_Rain
 {
-    friend class xray::render::render_r4::dxRainRender;
-    friend class xray::render::render_gl::dxRainRender;
-    friend class xray::render::render_r5::dxRainRender;
     friend class xray::render::render_r6::dxRainRender;
 
 private:

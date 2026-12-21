@@ -49,7 +49,7 @@ void CStateCache<gvk::RasterizerState, gvk::RasterizerDesc>::CreateState(
 {
     CHK_DX(HW.pDevice->CreateRasterizerState(&desc, ppIState));
 
-//	TODO: DX11: Remove this.
+//	TODO: Remove this.
 #ifdef DEBUG
     Msg("ID3DRasterizerState #%d created.", m_StateArray.size());
 #endif //	DEBUG
@@ -61,7 +61,7 @@ void CStateCache<gvk::DepthStencilState, gvk::DepthStencilDesc>::CreateState(
 {
     CHK_DX(HW.pDevice->CreateDepthStencilState(&desc, ppIState));
 
-//	TODO: DX11: Remove this.
+//	TODO: Remove this.
 #ifdef DEBUG
     Msg("ID3DDepthStencilState #%d created.", m_StateArray.size());
 #endif //	DEBUG
@@ -72,7 +72,7 @@ void CStateCache<gvk::BlendState, gvk::BlendDesc>::CreateState(gvk::BlendDesc de
 {
     CHK_DX(HW.pDevice->CreateBlendState(&desc, ppIState));
 
-//	TODO: DX11: Remove this.
+//	TODO: Remove this.
 #ifdef DEBUG
     Msg("ID3DBlendState #%d created.", m_StateArray.size());
 #endif //	DEBUG

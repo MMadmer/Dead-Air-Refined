@@ -4,7 +4,7 @@
 -- load of the same save (the quick-load path restarts the script engine). A console float marks the second pass; the
 -- run has to reach the marker after the load.
 --
---   tools\qa\Run-WaterQa.ps1 -Name dialog165 -Scenario dialog_165 -Save glowsq -KeepShaderCache -Seconds 90 -ExtraArgs "-r5"
+--   tools\qa\Run-WaterQa.ps1 -Name dialog165 -Scenario dialog_165 -Save glowsq -KeepShaderCache -Seconds 90
 local stage, t0, frames = "start", 0, 0
 local mark = 0.0137
 local function cmd(s) get_console():execute(s) end

@@ -1,16 +1,15 @@
--- Async compute in one session (docs/dead-air/dx12-features/async.md 9.3): the header's weather (a
+-- Async compute in one session (docs/dead-air/render-features/async.md 9.3): the header's weather (a
 -- storm gives the march its clouds and the ripple its rain drops), r__async_verify (its port and
 -- schedule "[async] verify" lines land in the log), then per phase a capture and the frame rate:
--- "[qa] async <name> path=<r__async_path> setting=<r__async_compute> FPS <f> over <n> frames".
+-- "[qa] async <name> FPS <f> over <n> frames".
 -- Header globals: qa_async_phases (a list of { name = ..., cmds = { ... } } replacing the default
--- off/on pair), qa_render_cmds (console commands run first), qa_fps_ms (10000), qa_async_verify
+-- single phase of the pixel path), qa_render_cmds (console commands run first), qa_fps_ms (10000), qa_async_verify
 -- (false skips the verify), qa_verify_ms (8000: both verify stages wait up to 90 frames each for a
 -- ripple step, so a slow session - GPU-based validation - needs more).
 local c = get_console()
 
 local phases = qa_async_phases or {
-	{ name = "off", cmds = { "r__async_compute st_async_off" } },
-	{ name = "on", cmds = { "r__async_compute st_async_on" } },
+	{ name = "pixel", cmds = {} },
 }
 local measure_ms = qa_fps_ms or 10000
 local verify_ms = qa_verify_ms or 8000
@@ -18,10 +17,6 @@ local verify_ms = qa_verify_ms or 8000
 local i, phase, t0, frames, fps_frames = 1, "start", 0, 0, 0
 
 local function cmd(s) c:execute(s) end
-
-local function switches()
-	return string.format("path=%s setting=%s", c:get_string("r__async_path"), c:get_string("r__async_compute"))
-end
 
 local function on_update()
 	if not db.actor then return end
@@ -35,7 +30,6 @@ local function on_update()
 		phase, t0 = "weather", now
 	elseif phase == "weather" and now - t0 > 6000 then
 		printf("[qa] renderer %s caps %s", c:get_string("renderer"), c:get_string("r__caps"))
-		printf("[qa] async %s", switches())
 		if qa_async_verify ~= false then cmd("r__async_verify") end
 		phase, t0 = "verify", now
 	elseif phase == "verify" and now - t0 > (qa_async_verify ~= false and verify_ms or 0) then
@@ -56,7 +50,7 @@ local function on_update()
 	elseif phase == "measure" then
 		fps_frames = fps_frames + 1
 		if now - t0 > measure_ms then
-			printf(string.format("[qa] async %s %s FPS %.1f over %d frames", phases[i].name, switches(),
+			printf(string.format("[qa] async %s FPS %.1f over %d frames", phases[i].name,
 				fps_frames * 1000 / (now - t0), fps_frames))
 			cmd("flush")
 			i, phase = i + 1, "apply"
