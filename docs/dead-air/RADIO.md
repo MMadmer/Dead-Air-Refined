@@ -48,8 +48,12 @@ A playlist is a station of its own: a named list of the module's tracks.
 title  = st_my_mod_road_songs  ; a string id, or plain text
 tracks = night_road, rain, wind
 order  = list                  ; list: in this order, round and round; shuffle (the default): every
-                               ; track once a pass, in a new order each pass
+                               ; track once before any plays again, in a new order each pass
 ```
+
+The game keeps where each playlist stands across its runs (`xms.music_next`, MODDING.md "Screens and
+music"): a shuffled one goes on with the tracks its pass has not played, a listed one with the track
+after the last.
 
 A track a playlist names plays in it whatever its own `play` says. Every playlist of every enabled
 module is offered under Options > Sound > Radio station, by its title. When the player picked a

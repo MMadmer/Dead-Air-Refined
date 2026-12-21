@@ -29,6 +29,7 @@
 #include "xrServerEntities/xrMessages.h"
 #include "GameTaskDefs.h"
 #include "xrCore/XMS/xms_catalog.h"
+#include "xrCore/XMS/xms_play_order.h"
 #include "xms_net.h"
 #include "voxel_terrain_game.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -2870,6 +2871,28 @@ luabind::object xms_native_sound_replacement(lua_State* L, pcstr name)
     return instead.empty() ? luabind::object() : luabind::object(L, instead.c_str());
 }
 
+// (key, { { name = <sound>, weight = <n> }, ... }, in_order) -> the row of the list to play next (from 1), nil when
+// none may: the list shuffled with no track again before every other has played, or as written, going on where it
+// stood when the game last played it (XMS::NextInOrder).
+luabind::object xms_native_music_next(lua_State* L, pcstr key, const luabind::object& rows, bool in_order)
+{
+    if (!key || luabind::type(rows) != LUA_TTABLE)
+        return luabind::object();
+    xr_vector<XMS::OrderTrack> tracks;
+    for (int i = 1;; ++i)
+    {
+        const luabind::object row = rows[i];
+        if (luabind::type(row) != LUA_TTABLE)
+            break;
+        const luabind::object name = row["name"];
+        const luabind::object weight = row["weight"];
+        tracks.push_back({ luabind::type(name) == LUA_TSTRING ? luabind::object_cast<pcstr>(name) : "",
+            luabind::type(weight) == LUA_TNUMBER ? luabind::object_cast<float>(weight) : 1.f });
+    }
+    const size_t at = XMS::NextInOrder(key, tracks, in_order);
+    return at < tracks.size() ? luabind::object(L, int(at + 1)) : luabind::object();
+}
+
 // { only = <module id | nil>, tracks = { { module, id, sound, copyrighted, streamer, volume, weight }, ... },
 //   playlists = { { module, id, title, order, tracks = { <sound name>, ... } }, ... } }
 luabind::object xms_native_radio(lua_State* L)
@@ -3200,6 +3223,7 @@ xms.streamer_mode = xms_native_streamer_mode           -- () -> true while snd_s
 xms.sound_copyrighted = xms_native_sound_copyrighted   -- (sound name) -> true when it is copyrighted
 xms.sound_replacement = xms_native_sound_replacement   -- (sound name) -> what plays in its place in the mode | nil
 xms.radio = xms_native_radio                           -- () -> { only, tracks = {...}, playlists = {...} }
+xms.music_next = xms_native_music_next                 -- (key, { { name, weight }, ... }, in_order) -> row | nil
 
 -- Console commands of the modules (docs/dead-air/MODDING.md, "Console commands"); feature-test
 -- with xms.commands_api. mod.ltx [commands] name = <script>.<function>: the engine calls
@@ -3475,7 +3499,8 @@ void xms_registrator::script_register(lua_State* luaState)
         def("xms_native_streamer_mode", &xms_native_streamer_mode),
         def("xms_native_sound_copyrighted", &xms_native_sound_copyrighted),
         def("xms_native_sound_replacement", &xms_native_sound_replacement),
-        def("xms_native_radio", &xms_native_radio)
+        def("xms_native_radio", &xms_native_radio),
+        def("xms_native_music_next", &xms_native_music_next)
     ];
     XmsWorld::ScriptRegister(luaState);
     XmsPda::ScriptRegister(luaState);

@@ -29,6 +29,7 @@
 #include "Level.h"
 #include "GamePersistent.h"
 #include "PhysicsShellHolder.h"
+#include "xms_level_dress.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/da_snow_field.h"
@@ -68,6 +69,11 @@ constexpr float moving_speed_min = 0.25f;
 // A campfire's melt: its pit's thin snow out to this radius, and the thaw round a lit one out to this.
 constexpr float fire_pit_r = 0.55f;
 constexpr float fire_thaw_r = 2.5f;
+// Trodden snow: packed as hard as a path walked all winter, its edge wandering this share of the radius in and out,
+// at most this many stamps a patch and frame.
+constexpr float trodden_pack = 450.f;
+constexpr float trodden_ragged = 0.18f;
+constexpr u32 trodden_stamps_max = 160;
 
 struct SProfile
 {
@@ -224,16 +230,18 @@ float g_next_moving = 0.f;
 
 // The topmost surface under a point, conservatively: the lowest of the four texels round it, so a foot
 // beside a wall reads the ground and not the wall top.
-float top_under(const SSnowField& f, float x, float z)
+float lowest_under(const SSnowField& f, const xr_vector<float>& map, float x, float z)
 {
     const float fx = (x - f.origin.x) / f.texel - 0.5f;
     const float fz = (z - f.origin.y) / f.texel - 0.5f;
     const int x0 = clampr(iFloor(fx), 0, int(f.dim_x) - 1), x1 = clampr(iFloor(fx) + 1, 0, int(f.dim_x) - 1);
     const int z0 = clampr(iFloor(fz), 0, int(f.dim_z) - 1), z1 = clampr(iFloor(fz) + 1, 0, int(f.dim_z) - 1);
     const size_t w = f.dim_x;
-    return std::min(std::min(f.top[size_t(z0) * w + x0], f.top[size_t(z0) * w + x1]),
-        std::min(f.top[size_t(z1) * w + x0], f.top[size_t(z1) * w + x1]));
+    return std::min(std::min(map[size_t(z0) * w + x0], map[size_t(z0) * w + x1]),
+        std::min(map[size_t(z1) * w + x0], map[size_t(z1) * w + x1]));
 }
+
+float top_under(const SSnowField& f, float x, float z) { return lowest_under(f, f.top, x, z); }
 
 // Is a deformer's bottom at y in the snow at xz: the ground's (under the lowest top round it, the depth over that) or
 // a cover's (a roof, a trailer: on its own top, under the snow the shells lay there - the gate by the ground's alone
@@ -771,7 +779,184 @@ void campfires_frame(const SSnowField& field)
             stamp(p.x, p.z, top + depth * (1.f - 0.7f * melt), fire_pit_r + (fire_thaw_r - fire_pit_r) * melt, 0.02f, still, 3, 1.f);
     }
 }
+
+// A repeatable random number in [0, 1) of a seed and an index.
+float hash01(u32 seed, u32 i)
+{
+    u32 h = seed ^ (i * 0x9e3779b9U);
+    h ^= h >> 16;
+    h *= 0x7feb352dU;
+    h ^= h >> 15;
+    h *= 0x846ca68bU;
+    h ^= h >> 16;
+    return float(h >> 8) * (1.f / 16777216.f);
+}
+
+// A packing foot at xz, on the surface under it: nothing where there is no snow, or where the surface there is a
+// roof over the patch (`ref_y` the patch's height, `off` how far out from it the foot stands: a slope's allowance).
+void trodden_print(const SSnowField& field, float x, float z, float ref_y, float off, float radius, float sharp, u32& budget)
+{
+    if (!budget)
+        return;
+    const float foot = top_under(field, x, z);
+    if (foot > ref_y + under_roof + 0.6f * off || da_snow_depth_at(x, z) < 0.01f)
+        return;
+    SSnowStamp s = make_stamp(x, z, foot, radius, sharp, Fvector2{0.f, 0.f}, 0);
+    s.pack = trodden_pack;
+    if (da_snow_stamp_add(s))
+        --budget;
+}
+
+// Trodden snow (a module's `[trodden:]` in overlay.things): the snow packed as feet pack it, inside an outline that
+// wanders - nobody treads a true circle -, with a few prints out past it where the feet went on. Stamped every frame
+// as a standing foot is, so fresh snow never fills it; the seed keeps its edge where it was.
+void trodden_frame(const SSnowField& field, const XMS::LevelTrodden& t, u32 seed)
+{
+    const Fvector2 a{t.position.x, t.position.z}, b{t.to.x, t.to.z};
+    Fvector2 dir{b.x - a.x, b.y - a.y};
+    const float len = dir.magnitude();
+    if (!in_window(t.position, 60.f + len + t.radius))
+        return;
+    if (len > 1e-3f)
+        dir.div(len);
+    else
+        dir.set(1.f, 0.f);
+    const Fvector2 n{-dir.y, dir.x};
+    const float r = t.radius;
+    const float lobe = clampr(r * 0.35f, 0.25f, 1.2f);
+    const float perimeter = 2.f * len + PI_MUL_2 * r;
+    // The outline's wander: a few slow waves round it with phases of the seed, so it closes on itself.
+    float phase[4], weight_sum = 0.f;
+    const float weight[4] = {0.5f, 0.8f, 0.6f, 0.35f};
+    const float wave[4] = {1.f, 2.f, 3.f, 5.f};
+    for (u32 k = 0; k < 4; ++k)
+    {
+        phase[k] = PI_MUL_2 * hash01(seed, 1000 + k);
+        weight_sum += weight[k];
+    }
+    const auto edge = [&](float s) {
+        float w = 0.f;
+        for (u32 k = 0; k < 4; ++k)
+            w += weight[k] * _sin(PI_MUL_2 * wave[k] * s / perimeter + phase[k]);
+        return r * trodden_ragged * w / weight_sum;
+    };
+    // The nominal outline at `s` along it: the point and the way out. Along one side, round the far end, back along
+    // the other side, round the near end.
+    const auto outline = [&](float s, Fvector2& point, Fvector2& out) {
+        s = s - perimeter * std::floor(s / perimeter);
+        const float arc = PI * r;
+        if (s < len)
+        {
+            out = n;
+            point.set(a.x + dir.x * s + n.x * r, a.y + dir.y * s + n.y * r);
+            return;
+        }
+        if ((s -= len) < arc)
+        {
+            const float th = s / r;
+            out.set(n.x * _cos(th) + dir.x * _sin(th), n.y * _cos(th) + dir.y * _sin(th));
+            point.set(b.x + out.x * r, b.y + out.y * r);
+            return;
+        }
+        if ((s -= arc) < len)
+        {
+            out.set(-n.x, -n.y);
+            point.set(b.x - dir.x * s - n.x * r, b.y - dir.y * s - n.y * r);
+            return;
+        }
+        const float th = (s - len) / r;
+        out.set(-n.x * _cos(th) - dir.x * _sin(th), -n.y * _cos(th) - dir.y * _sin(th));
+        point.set(a.x + out.x * r, a.y + out.y * r);
+    };
+    // (within what the frame has left past the creatures' reserve: the patches never starve the feet and the bodies)
+    const u32 room = da_snow_stamps_room();
+    u32 budget = std::min(trodden_stamps_max, room > creature_reserve ? room - creature_reserve : 0u);
+    const float ref_y = t.position.y;
+    // the floor: the core, then the outline's lobes reaching out to the wandering edge
+    {
+        const float core = std::max(r - lobe, 0.25f);
+        const float foot_a = top_under(field, a.x, a.y), foot_b = top_under(field, b.x, b.y);
+        if (budget && foot_a <= ref_y + under_roof && foot_b <= ref_y + under_roof && da_snow_depth_at(b.x, b.y) >= 0.01f)
+        {
+            SSnowStamp s = make_stamp(b.x, b.y, foot_b, core, 0.03f, Fvector2{0.f, 0.f}, 0);
+            s.xz0 = a;
+            s.foot_y0 = foot_a;
+            s.pack = trodden_pack;
+            if (da_snow_stamp_add(s))
+                --budget;
+        }
+    }
+    const u32 lobes = clampr(u32(perimeter / (lobe * 1.2f)), 10u, 96u);
+    Fvector2 point, out;
+    for (u32 i = 0; i < lobes; ++i)
+    {
+        const float s = (float(i) + (hash01(seed, i) - 0.5f) * 0.6f) * perimeter / float(lobes);
+        outline(s, point, out);
+        const float e = edge(s) - lobe;
+        trodden_print(field, point.x + out.x * e, point.y + out.y * e, ref_y, r, lobe, 0.03f, budget);
+    }
+    // Prints out past the edge: a few short trails leading off, and single steps along it.
+    const u32 trails = clampr(u32(perimeter / 5.f), 2u, 6u);
+    for (u32 j = 0; j < trails; ++j)
+    {
+        const float s0 = hash01(seed, 2000 + j) * perimeter;
+        outline(s0, point, out);
+        const float e = edge(s0);
+        Fvector2 at{point.x + out.x * e, point.y + out.y * e};
+        float heading = std::atan2(out.x, out.y) + (hash01(seed, 2100 + j) - 0.5f) * 0.9f;
+        const float bend = (hash01(seed, 2200 + j) - 0.5f) * 0.3f;
+        const u32 steps = 4 + u32(hash01(seed, 2300 + j) * 7.f);
+        for (u32 k = 0; k < steps; ++k)
+        {
+            heading += bend;
+            const Fvector2 fw{_sin(heading), _cos(heading)};
+            at.set(at.x + fw.x * 0.33f, at.y + fw.y * 0.33f);
+            const float side = (k & 1) ? 0.11f : -0.11f;
+            trodden_print(field, at.x + fw.y * side, at.y - fw.x * side, ref_y, r + 0.33f * float(k + 1), 0.13f, 0.f, budget);
+        }
+    }
+    const u32 steps = clampr(u32(perimeter / 0.9f), 6u, 40u);
+    for (u32 i = 0; i < steps; ++i)
+    {
+        const float s = hash01(seed, 3000 + i) * perimeter;
+        outline(s, point, out);
+        const float e = edge(s) + 0.05f + hash01(seed, 3100 + i) * 0.45f;
+        const float slip = (hash01(seed, 3200 + i) - 0.5f) * 0.2f;
+        trodden_print(field, point.x + out.x * e + out.y * slip, point.y + out.y * e - out.x * slip, ref_y, r + e, 0.13f, 0.f,
+            budget);
+    }
+}
+
+// What the levels' dresses press into the snow: their fires and their trodden patches.
+void dress_frame(const SSnowField& field)
+{
+    const Fvector2 still{0.f, 0.f};
+    XmsLevelDress::ForEachTrodden([&](const XMS::LevelTrodden& t, u32 seed) { trodden_frame(field, t, seed); });
+    // A module's fire (overlay.things, `flicker = fire`) is always lit: thawed through, its pit and thaw as wide as its
+    // bed is to a campfire's.
+    XmsLevelDress::ForEachFire([&](const Fvector& p, float size) {
+        if (!in_window(p, 60.f))
+            return;
+        float top = top_under(field, p.x, p.z);
+        // (a fire's own wood - a teepee - stands up into its flame: the snow it thaws lies on the ground under it, not
+        // on the wood; a fire on a floor or a roof stands on that)
+        if (top > p.y - 0.25f)
+            top = std::min(top, lowest_under(field, field.ground, p.x, p.z));
+        const float depth = da_snow_depth_at(p.x, p.z);
+        if (depth < 0.01f || p.y < top - under_roof)
+            return;
+        const float k = size > 0.f ? size / 0.6f : 1.f;
+        stamp(p.x, p.z, top, (fire_pit_r + 0.35f) * k, 0.05f, still, 3, 1.f);
+        stamp(p.x, p.z, top + depth * 0.3f, fire_thaw_r * k, 0.02f, still, 3, 1.f);
+    });
+}
 } // namespace
+
+void da_snow_deform_dress()
+{
+    if (da_snow_field() && da_snow_frame().active)
+        dress_frame(*da_snow_field());
+}
 
 void da_snow_probe(const Fvector& p)
 {
@@ -820,6 +1005,7 @@ void da_snow_deform_frame()
     {
         moving_frame(*da_snow_field());
         campfires_frame(*da_snow_field());
+        dress_frame(*da_snow_field());
     }
     // The snow came (a new month, a QA sweep): whatever lies in the window is stamped afresh.
     if (active && !g_was_active)

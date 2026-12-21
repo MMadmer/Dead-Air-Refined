@@ -390,6 +390,29 @@ do
 	check((c[MOD_B.sound] or 0) > 0 and c[GAME_RADIO[1]] == nil, "a missing playlist plays the common music")
 end
 
+section("the engine keeps a list's order across runs of the game")
+do
+	-- xms.music_next stands in for the engine: the script hands it the tracks that may play and plays its pick
+	local p_list = playlist_row("mod_a", "road", "list", { MOD_A.sound, "xms_radio\\mod_a\\x", MOD_B.sound })
+	local xr = new_state({ tracks = { MOD_A, MOD_B }, playlists = { p_list } })
+	local asked = {}
+	xms.music_next = function(key, rows, in_order)
+		asked[#asked + 1] = { key = key, n = #rows, in_order = in_order, first = rows[1] and rows[1].name }
+		return #rows
+	end
+	CONFIG["mm_options.radio_station"] = "mod_a.road"
+	check(xr.next_track(1, GAME_RADIO) == MOD_B.sound, "a playlist plays the engine's pick")
+	local a = asked[1] or {}
+	check(a.key == "radio:mod_a.road" and a.n == 3 and a.in_order == true and a.first == MOD_A.sound,
+		"the engine is asked by the playlist's key, its tracks in order, as written")
+	xms.music_next = function() return nil end
+	check(xr.next_track(1, GAME_RADIO) == nil, "the engine's no: silence")
+	CONFIG["mm_options.radio_station"] = "all"
+	local n = #asked
+	xr.next_track(1, GAME_RADIO)
+	check(#asked == n, "the common music keeps its weights: the engine's order is the playlists'")
+end
+
 section("the streamer mode")
 do
 	local cr = { module = "mod_a", id = "hit", sound = "xms_radio\\mod_a\\hit", copyrighted = true, weight = 1,

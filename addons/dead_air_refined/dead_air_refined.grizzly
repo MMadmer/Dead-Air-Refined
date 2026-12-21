@@ -1,0 +1,16 @@
+return {
+  grizzly = 1,
+  id = "4b626ba7-7468-4cd4-b17c-a628eef0462c",
+  scene = "dead_air_refined_menu.scene",
+  library = {
+    "trees\\new_trees\\bush_1_01",
+    "trees\\new_trees\\bush_1_sux_01",
+    "trees\\new_trees\\trees_1_02",
+    "trees\\new_trees\\trees_2_sux_01",
+    "trees\\new_trees\\trees_elka_1_01",
+    "trees\\new_trees\\trees_elka_1_02",
+    "trees\\new_trees\\trees_sosna_1_01",
+    "trees\\new_trees\\trees_topol_1_01",
+    "trees\\new_trees\\trees_urod_1_01",
+  },
+}

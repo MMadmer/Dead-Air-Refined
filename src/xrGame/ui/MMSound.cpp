@@ -3,6 +3,7 @@
 #include "MMSound.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xms_screens.h"
+#include "xrCore/XMS/xms_play_order.h"
 
 CMMSound::CMMSound() {}
 CMMSound::~CMMSound() { all_Stop(); }
@@ -23,6 +24,8 @@ void CMMSound::Init(CUIXml& xml_doc, LPCSTR path)
     for (const XmsScreens::Track& track : choice.tracks)
         m_play_list.push_back({ track.name, track.weight, track.volume });
     m_next_track = choice.next_track;
+    m_in_order = choice.in_order;
+    m_order_key = choice.order_key;
     xml_doc.SetLocalRoot(xml_doc.GetRoot());
 
     strconcat(sizeof(_path), _path, path, ":whell_sound");
@@ -73,20 +76,14 @@ void CMMSound::music_Play()
     if (m_silent)
         return;
 
-    float total = 0.f;
+    // the list's next track: shuffled with no track again before every other has played, or as written - where
+    // the list stood when the game last played it
+    xr_vector<XMS::OrderTrack> order;
+    order.reserve(pool.size());
     for (const Entry* entry : pool)
-        total += entry->weight;
-    float roll = Random.randF(total);
-    const Entry* picked = pool.back();
-    for (const Entry* entry : pool)
-    {
-        roll -= entry->weight;
-        if (roll <= 0.f)
-        {
-            picked = entry;
-            break;
-        }
-    }
+        order.push_back({ entry->name, entry->weight });
+    const size_t at = XMS::NextInOrder(m_order_key.c_str(), order, m_in_order);
+    const Entry* picked = at < pool.size() ? pool[at] : pool.front();
 
     string_path stereo;
     strconcat(stereo, picked->name.c_str(), ".ogg");

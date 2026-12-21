@@ -133,6 +133,7 @@ struct ScreenDecl
     float weight{1.f};
     Music music{MusicAny};
     xr_vector<xr_string> tracks;
+    xr_vector<xr_string> playlists; // the module's playlists it plays, beside the tracks `music` names
     u32 hide{}; // ScreenHide
     // the module cares that it is seen: it goes by the module's claims (`only` / `mix`) before every screen that
     // does not, instead of being drawn at random among them
@@ -143,9 +144,31 @@ struct ScreenDecl
     // The main menu only: the level the screen stands on, drawn under its layers from one of the level's cameras
     // (overlay.things), at a time of day and in a weather of the game's. Empty: no level.
     xr_string world;
-    xr_string camera;  // empty: the level's first camera
-    s32 time{-1};      // minutes after midnight; -1: the player's clock
-    xr_string weather; // empty: the game's weather of the menu
+    xr_string camera; // empty: the level's first camera
+    // The world's clock: where it starts (minutes after midnight; -1: the computer's clock), whether it runs and how
+    // fast (world seconds per real second).
+    s32 time{-1};
+    bool clock_runs{true};
+    float clock_speed{1.f};
+    // The world's date - its season, snow, ice and moon: the season the game's options choose, the computer's
+    // calendar whatever they choose, or a day of the 365-day year (0 = 1 January); `days_run` lets a day go on
+    // when the clock passes midnight.
+    enum Date : u8
+    {
+        DatePlayer,
+        DateComputer,
+        DateFixed,
+    };
+    Date date{DatePlayer};
+    s16 date_day{-1};
+    bool days_run{false};
+    // The weathers the world goes through, each for `weather_hours` of its clock, in order or shuffled; empty: the
+    // game's weather of the menu.
+    xr_vector<xr_string> weathers;
+    float weather_hours{3.f};
+    bool weather_shuffle{false};
+    // Who drives the weather: -1 the game's options, 0 AtmosFear's own graphs, 1 the climate.
+    s8 weather_engine{-1};
     xr_vector<ScreenLayer> layers; // bottom first
 };
 
@@ -165,13 +188,17 @@ struct TrackDecl
     bool stray_rights{false}; // the manifest wrote copyrighted / streamer here, where they mean nothing
 };
 
-// [playlist.<id>] of a manifest: a station of the radio, the module's tracks in an order.
+// [playlist.<id>] of a manifest: the module's tracks in an order, played where its `play` says - the loading screen,
+// the menus, the radio, where the player picks it as a station - and where a screen names it. `play` left out: a
+// station of the radio alone.
 struct PlaylistDecl
 {
     xr_string id;
     xr_string title;              // text or a string table id, as [module] name
     xr_vector<xr_string> tracks;  // track ids of the module
     bool shuffle{true};           // `order = shuffle`; false: `order = list`
+    u32 play{};                   // the surfaces whose music it is
+    bool radio{true};             // a station of the radio
 };
 
 struct ScreensRules

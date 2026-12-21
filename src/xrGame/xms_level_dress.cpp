@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 #include "xms_level_dress.h"
+#include "xrEngine/FireLight.h"
 
 #include "ParticlesObject.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -10,6 +11,7 @@
 #include "xrEngine/vis_common.h"
 #include "xrCDB/ISpatial.h"
 #include "Include/xrRender/Kinematics.h"
+#include "xrCore/Animation/SkeletonMotionDefs.hpp"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/RenderVisual.h"
 
@@ -96,7 +98,15 @@ public:
     }
 };
 
-XmsLevelDress::~XmsLevelDress() { Clear(); }
+xr_vector<XmsLevelDress*> XmsLevelDress::s_live;
+
+XmsLevelDress::XmsLevelDress() { s_live.push_back(this); }
+
+XmsLevelDress::~XmsLevelDress()
+{
+    Clear();
+    s_live.erase(std::remove(s_live.begin(), s_live.end(), this), s_live.end());
+}
 
 void XmsLevelDress::Clear()
 {
@@ -104,6 +114,8 @@ void XmsLevelDress::Clear()
         CParticlesObject::Destroy(p);
     m_particles.clear();
     m_lights.clear();
+    m_fires.clear();
+    m_trodden.clear();
     for (SStaticSound& sound : m_sounds)
         sound.m_Source.destroy();
     m_sounds.clear();
@@ -166,7 +178,18 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
         light->set_cone(l.cone);
         light->set_color(l.color.x, l.color.y, l.color.z);
         light->set_active(true);
+        if (l.fire)
+            m_fires.push_back({light, Fcolor().set(l.color.x, l.color.y, l.color.z, 1.f), l.position, l.range, l.fire_size,
+                u32(m_lights.size()) * 0x9e3779b9U ^ u32(s32(l.position.x * 100.f)) ^ u32(s32(l.position.z * 10.f))});
         m_lights.push_back(light);
+    }
+
+    for (const XMS::LevelTrodden& t : things.trodden)
+    {
+        u32 seed = 2166136261U;
+        for (const char c : t.name)
+            seed = (seed ^ u8(c)) * 16777619U;
+        m_trodden.push_back({t, seed ^ u32(s32(t.position.x * 37.f)) ^ (u32(s32(t.position.z * 53.f)) << 8)});
     }
 
     // A model that hangs on another goes after it, so a frame places the parent first; one whose
@@ -224,14 +247,23 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
             bool plays = false;
             if (!d.motion.empty())
             {
-                const MotionID motion = a ? a->ID_Cycle_Safe(d.motion.c_str()) : MotionID();
+                // (the engine keeps motion names in lower case: a name is the same motion in any case)
+                string256 cycle;
+                xr_strcpy(cycle, d.motion.c_str());
+                const MotionID motion = a ? a->ID_Cycle_Safe(xr_strlwr(cycle)) : MotionID();
                 if (motion)
                 {
-                    if (CBlend* blend = a->PlayCycle(motion))
-                    {
-                        blend->speed = d.speed;
-                        plays = true;
-                    }
+                    // at its full weight from the first frame: a cycle that stands for good has nothing to blend
+                    // in from, and a motion whose blend-in rate is 0 would never come in at all. A motion of the whole
+                    // body plays on every part and hands back no blend of its own: its blends are the parts'.
+                    a->PlayCycle(motion, FALSE);
+                    for (u32 part = 0; part < MAX_PARTS; ++part)
+                        for (u32 i = 0, n = a->LL_PartBlendsCount(part); i < n; ++i)
+                            if (CBlend* blend = a->LL_PartBlend(part, i))
+                            {
+                                blend->speed = d.speed;
+                                plays = true;
+                            }
                 }
                 else
                     Msg("! [level things] model [%s]: no motion [%s] in [%s], it stands still", d.name.c_str(),
@@ -249,9 +281,21 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
 
 void XmsLevelDress::Update()
 {
+    for (const Fire& f : m_fires)
+    {
+        const FireLightState s = FireLight(Device.fTimeGlobal, f.seed, f.size);
+        Fcolor c = f.color;
+        FireLightTint(c, s);
+        f.light->set_color(c);
+        f.light->set_range(f.range * s.reach);
+        f.light->set_position(Fvector().add(f.position, s.offset));
+    }
     for (Model* m : m_models)
     {
-        // the bones of this frame first: a child hangs on them, and the renderer finds them done
+        // the motion's time and weight of this frame, then its bones: a child hangs on them, and the renderer finds
+        // them done. Nothing else moves a model of its own on: a cycle that is not updated stays at no weight at all.
+        if (IKinematicsAnimated* a = m->renderable.visual->dcast_PKinematicsAnimated())
+            a->UpdateTracks();
         if (IKinematics* k = m->renderable.visual->dcast_PKinematics())
             k->CalculateBones(TRUE);
         m->Place();
@@ -266,8 +310,8 @@ void XmsLevelDress::UpdateSounds(u32 day_ms)
 
 void XmsLevelDress::Describe() const
 {
-    Msg("* level dress: %u effects, %u lights, %u models, %u sounds of its own", u32(m_particles.size()),
-        u32(m_lights.size()), u32(m_models.size()), u32(m_sounds.size()));
+    Msg("* level dress: %u effects, %u lights, %u models, %u sounds, %u patches of trodden snow of its own",
+        u32(m_particles.size()), u32(m_lights.size()), u32(m_models.size()), u32(m_sounds.size()), u32(m_trodden.size()));
     for (const Model* m : m_models)
     {
         const Fvector& at = m->renderable.xform.c;

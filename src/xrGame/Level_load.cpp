@@ -925,6 +925,19 @@ void measure_water_body(CObjectSpace& space)
 }
 } // namespace
 
+void da_bake_world_fields(CObjectSpace& space)
+{
+    measure_water_body(space);
+    // Unconditionally, and not only where the sweep above found water. The field's water
+    // channels come out empty on a dry level - which is correct, and every consumer gates on
+    // coverage rather than on the map existing - but the puddle fill it bakes alongside them is
+    // terrain concavity, and that is worth having on the levels that are nothing but terrain.
+    bake_water_field(space);
+    // The season's snow: 1 m fields of ground, top and classes and this level's LUT, after the water
+    // (the water reset above clears the old level's snow too).
+    da_snow_bake_level();
+}
+
 bool CLevel::Load_GameSpecific_Before()
 {
     ZoneScoped;
@@ -1098,15 +1111,7 @@ bool CLevel::Load_GameSpecific_After()
     // The water and the snow below read the collision and the level's files only: the loading screen
     // keeps being drawn meanwhile.
     g_pGamePersistent->LoadInBackground([this] {
-        measure_water_body(ObjectSpace);
-        // Unconditionally, and not only where the sweep above found water. The field's water
-        // channels come out empty on a dry level - which is correct, and every consumer gates on
-        // coverage rather than on the map existing - but the puddle fill it bakes alongside them is
-        // terrain concavity, and that is worth having on the levels that are nothing but terrain.
-        bake_water_field(ObjectSpace);
-        // The season's snow: 1 m fields of ground, top and classes and this level's LUT, after the water
-        // (the water reset above clears the old level's snow too).
-        da_snow_bake_level();
+        da_bake_world_fields(ObjectSpace);
         // The holes broken into the ice belong to the level and the load they were made in.
         da_ice_reset();
     });

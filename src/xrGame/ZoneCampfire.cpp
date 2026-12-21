@@ -42,7 +42,12 @@ CZoneCampfire::~CZoneCampfire()
     m_disabled_sound.destroy();
 }
 
-void CZoneCampfire::Load(LPCSTR section) { inherited::Load(section); }
+void CZoneCampfire::Load(LPCSTR section)
+{
+    inherited::Load(section);
+    //  A campfire's light flickers as a real fire's does unless its section says otherwise.
+    m_zone_flags.set(eIdleLightFlicker, pSettings->read_if_exists<bool>(section, "idle_light_flicker", true));
+}
 void CZoneCampfire::GoEnabledState()
 {
     inherited::GoEnabledState();
@@ -259,20 +264,7 @@ void CZoneCampfire::UpdateWorkload(u32 dt)
         }
 
         if (m_pIdleLight && m_pIdleLight->get_active())
-        {
-            VERIFY(m_pIdleLAnim);
-            int frame = 0;
-            u32 clr = m_pIdleLAnim->CalculateBGR(Device.fTimeGlobal, frame);
-            Fcolor fclr;
-            fclr.set(((float)color_get_B(clr) / 255.f) * k, ((float)color_get_G(clr) / 255.f) * k,
-                ((float)color_get_R(clr) / 255.f) * k, 1.f);
-
-            float range = m_fIdleLightRange + 0.25f * ::Random.randF(-1.f, 1.f);
-            range *= k;
-
-            m_pIdleLight->set_range(range);
-            m_pIdleLight->set_color(fclr);
-        }
+            SetIdleLight(k, 0.25f);
     }
     else if (m_turn_time)
     {

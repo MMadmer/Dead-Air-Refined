@@ -5,6 +5,8 @@ Seasons; console `r__season_weather`, on by default) the engine decides, hour by
 air is, what falls and how hard the wind blows, in the shares of the hours the Chornobyl records give each month; the
 snowpack and the ice are what that weather left. The season day `D` (SEASONS.md) chooses the month. Off: AtmosFear's
 own period graphs pick the sky as before, and the snow and the ice follow the season keys alone (WINTER.md).
+A level behind the main menu (a module's screen, MODDING.md "Screens and music") may hold one of the two whatever
+the option says (`weather_engine`, `da_climate_hold`); the option decides again when it leaves.
 
 Code: `src/xrEngine/da_climate.{h,cpp}` (the climate, the snowpack, the ice, the sky clock and the sun),
 `src/xrEngine/da_ice.{h,cpp}` (the ice under a weight), `src/xrPhysics/ph_ice.{h,cpp}` (the collision),

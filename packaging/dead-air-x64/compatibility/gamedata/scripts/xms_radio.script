@@ -64,6 +64,7 @@ local ENGINE_OWN = {
 	streamer_mode = "xms_native_streamer_mode",
 	sound_copyrighted = "xms_native_sound_copyrighted",
 	sound_replacement = "xms_native_sound_replacement",
+	music_next = "xms_native_music_next",
 }
 
 local function engine_call(name, ...)
@@ -493,10 +494,33 @@ local function shuffled(n, avoid_first)
 	return order
 end
 
+-- The next of `rows` ({ name, weight, ... } of the tracks that may play now) as the player hears the list `key`
+-- across runs of the game: shuffled with no track again before every other has played, or as written. true and the
+-- row (nil when none may play); false when the engine keeps no such order.
+local function engine_next(key, rows, in_order)
+	if (#rows == 0) then return true, nil end
+	local list = {}
+	for i, r in ipairs(rows) do list[i] = { name = r.name, weight = r.weight } end
+	local at, ok = engine_call("music_next", "radio:" .. key, list, in_order == true)
+	if not (ok) then return false end
+	return true, rows[at]
+end
+
 -- the playlist's next track that may play, in its order; nil when none may
 local function pick_playlist(p, s)
 	local n = #p.tracks
 	if (n == 0) then return nil end
+	local rows = {}
+	for _, name in ipairs(p.tracks) do
+		local play = playable(name)
+		local t = track_of(name)
+		if (play) then rows[#rows + 1] = { name = name, weight = t and t.weight or 1, play = play } end
+	end
+	local kept, row = engine_next(p.key, rows, p.order == "list")
+	if (kept) then
+		if (row) then return row.play, track_of(row.name) end
+		return nil
+	end
 	for _ = 1, n do
 		if (p.order == "list") then
 			s.pos = (s.pos % n) + 1
@@ -546,6 +570,7 @@ function next_track(key, own, obj)
 	if (choice == "off") then
 		name = nil
 	elseif (choice == "all" or choice == "game") then
+		-- the common music keeps its weights as the share each track plays (RADIO.md)
 		name, info = pick_weighted(common_pool(choice, own), s.last)
 	else
 		name, info = pick_playlist(playlist(choice), s)

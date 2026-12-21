@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "Sound.h"
+#include "xrCore/XMS/xms_play_order.h"
 
 #if defined(XR_PLATFORM_WINDOWS)
 // The project targets an older Windows than this header allows; the library is looked up at run time.
@@ -15,7 +16,6 @@
 
 #include <atomic>
 #include <mutex>
-#include <random>
 #include <thread>
 
 namespace
@@ -52,6 +52,8 @@ class Player
 {
     xr_vector<DaThreadMusicTrack> m_tracks;
     bool m_next;
+    xr_string m_order_key;
+    bool m_in_order;
     std::atomic<u32> m_fade_at{ 0 };
     std::atomic<bool> m_quit{ false };
     std::thread m_thread;
@@ -65,23 +67,15 @@ class Player
         return passed >= FadeMs ? 0.f : 1.f - float(passed) / float(FadeMs);
     }
 
-    size_t pick(std::minstd_rand& random, size_t avoid) const
+    // the list's next track, where the list stood when the game last played it
+    size_t pick() const
     {
-        float total = 0.f;
-        for (size_t i = 0; i < m_tracks.size(); ++i)
-            total += i == avoid ? 0.f : m_tracks[i].weight;
-        if (total <= 0.f)
-            return avoid < m_tracks.size() ? avoid : 0;
-        float roll = std::uniform_real_distribution<float>(0.f, total)(random);
-        for (size_t i = 0; i < m_tracks.size(); ++i)
-        {
-            if (i == avoid)
-                continue;
-            roll -= m_tracks[i].weight;
-            if (roll <= 0.f)
-                return i;
-        }
-        return 0;
+        xr_vector<XMS::OrderTrack> order;
+        order.reserve(m_tracks.size());
+        for (const DaThreadMusicTrack& track : m_tracks)
+            order.push_back({ track.name, track.weight });
+        const size_t at = XMS::NextInOrder(m_order_key.c_str(), order, m_in_order);
+        return at < m_tracks.size() ? at : 0;
     }
 
     // false when playing should end: told to, or the track cannot be played
@@ -184,11 +178,10 @@ class Player
         IXAudio2MasteringVoice* master = nullptr;
         if (create && SUCCEEDED(create(&xaudio, 0, XAUDIO2_DEFAULT_PROCESSOR)) && SUCCEEDED(xaudio->CreateMasteringVoice(&master)))
         {
-            std::minstd_rand random{ GetTickCount() };
-            size_t current = pick(random, m_tracks.size());
+            size_t current = pick();
             while (play(xaudio, m_tracks[current]))
                 if (m_next && m_tracks.size() > 1)
-                    current = pick(random, current);
+                    current = pick();
         }
         else
             Msg("! [screens] the loading screen's music has no XAudio2 to play through");
@@ -203,7 +196,10 @@ class Player
     }
 
 public:
-    Player(const xr_vector<DaThreadMusicTrack>& tracks, bool next) : m_tracks(tracks), m_next(next), m_thread([this] { run(); }) {}
+    Player(const xr_vector<DaThreadMusicTrack>& tracks, bool next, const xr_string& order_key, bool in_order)
+        : m_tracks(tracks), m_next(next), m_order_key(order_key), m_in_order(in_order), m_thread([this] { run(); })
+    {
+    }
     ~Player()
     {
         m_quit = true;
@@ -222,7 +218,7 @@ std::mutex s_lock;
 std::unique_ptr<Player> s_player;
 } // namespace
 
-void da_thread_music_play(const xr_vector<DaThreadMusicTrack>& tracks, bool next_track)
+void da_thread_music_play(const xr_vector<DaThreadMusicTrack>& tracks, bool next_track, const xr_string& order_key, bool in_order)
 {
     // the streamer mode: a copyrighted track gives way to its replacement or is passed over; none left is silence
     xr_vector<DaThreadMusicTrack> playable;
@@ -239,7 +235,7 @@ void da_thread_music_play(const xr_vector<DaThreadMusicTrack>& tracks, bool next
     std::lock_guard guard(s_lock);
     s_player.reset();
     if (!playable.empty())
-        s_player = std::make_unique<Player>(playable, next_track);
+        s_player = std::make_unique<Player>(playable, next_track, order_key, in_order);
 }
 
 void da_thread_music_stop()
@@ -255,7 +251,7 @@ void da_thread_music_shutdown()
     s_player.reset();
 }
 #else
-void da_thread_music_play(const xr_vector<DaThreadMusicTrack>&, bool) {}
+void da_thread_music_play(const xr_vector<DaThreadMusicTrack>&, bool, const xr_string&, bool) {}
 void da_thread_music_stop() {}
 void da_thread_music_shutdown() {}
 #endif

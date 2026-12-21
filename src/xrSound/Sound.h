@@ -55,7 +55,10 @@ struct DaThreadMusicTrack
     float weight{1.f};
     float volume{1.f};
 };
-XRSOUND_API void da_thread_music_play(const xr_vector<DaThreadMusicTrack>& tracks, bool next_track);
+// `order_key` names the list where its place is kept across runs of the game (XMS::NextInOrder); `in_order` plays it
+// as written instead of shuffled.
+XRSOUND_API void da_thread_music_play(
+    const xr_vector<DaThreadMusicTrack>& tracks, bool next_track, const xr_string& order_key, bool in_order);
 XRSOUND_API void da_thread_music_stop(); // fades out
 XRSOUND_API void da_thread_music_shutdown();
 

@@ -248,6 +248,31 @@ void data_reload()
         c.name = id ? skip_space(id) : name;
         parse_community(s, c, 16, &species_by_name);
     }
+    //  A community by a name of its own - a module's, [tree_community_<module>_<name>], for the levels it brings - takes
+    //  a free slot after the numbered ones, which keep theirs. Its name is the section's unless it says another.
+    {
+        u32 slot = 0;
+        for (const CInifile::Sect* sect : ini.sections())
+        {
+            pcstr section = sect->Name.c_str();
+            constexpr size_t prefix = sizeof("tree_community_") - 1;
+            if (strncmp(section, "tree_community_", prefix) != 0 || !section[prefix])
+                continue;
+            if (std::all_of(section + prefix, section + xr_strlen(section), [](char ch) { return ch >= '0' && ch <= '9'; }))
+                continue;
+            while (slot < kCommunities && g_data.communities[slot].used)
+                ++slot;
+            if (slot == kCommunities)
+            {
+                Msg("! [trees] no room for the community [%s]: %u at most", section, kCommunities);
+                break;
+            }
+            Community& c = g_data.communities[slot];
+            pcstr id = da_ini_value(*sect, "name");
+            c.name = id ? skip_space(id) : section;
+            parse_community(*sect, c, 16, &species_by_name);
+        }
+    }
     for (u32 i = kShrubSpecies; i < kSpecies; ++i)
         if (g_data.species[i].used)
         {

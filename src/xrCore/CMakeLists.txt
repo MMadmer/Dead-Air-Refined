@@ -241,6 +241,8 @@ target_sources_grouped(
     XMS/xms_netmark.cpp
     XMS/xms_netmark.h
     XMS/xms_netrule.h
+    XMS/xms_play_order.cpp
+    XMS/xms_play_order.h
     XMS/xms_tables.cpp
     XMS/xms_tables.h
     XMS/xms_ltxp.cpp

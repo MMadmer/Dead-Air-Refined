@@ -216,6 +216,8 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Engine\\Game API\\Level"
     FILES
+    FireLight.cpp
+    FireLight.h
     IGame_Level.cpp
     VoxelTerrain.cpp
     VoxelTerrain.h

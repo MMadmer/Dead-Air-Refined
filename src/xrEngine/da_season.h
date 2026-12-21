@@ -29,6 +29,9 @@ ENGINE_API u32 da_season_choice();
 ENGINE_API bool da_season_qa();
 // Re-latch the texture folders from the current choice/date (safe points only).
 ENGINE_API void da_season_relatch();
+// A world of the main menu that shows a day of its own (a screen's `season`, XMS): D and the texture folders hold
+// `day` (0..365) while it stands, under a QA run or pin; a day below 0 lets go and the player's choice shows again.
+ENGINE_API void da_season_hold(float day);
 // xrEngine only: advances D once per frame (CRenderDevice::FrameMove, before seqFrame.Process()).
 void da_season_frame();
 // xrEngine only: r__season and the QA commands (CCC_Register, before user.ltx runs).

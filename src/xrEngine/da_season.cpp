@@ -329,6 +329,7 @@ struct YearRun
 Glide s_glide;
 YearRun s_year;
 float s_pin = -1.f;  // a pinned day, < 0 = none
+float s_hold = -1.f; // the day a world of the main menu holds, < 0 = none (da_season_hold)
 bool s_snap = true;  // the next frame reports no motion (startup, level load, a jump)
 
 std::atomic<float> s_day{0.f};
@@ -399,8 +400,11 @@ float choice_day()
     return da_season_key_day[choice - 1] + float(std::min(ps_r__season_day, month_days[choice - 1]) - 15);
 }
 
-// The day the texture folders follow: a pin's, else the choice's. A year run never moves them.
-float latch_day() { return s_pin >= 0.f ? s_pin : choice_day(); }
+// The day shown when nothing of QA drives it: a menu world's own, else the player's choice.
+float shown_day() { return s_hold >= 0.f ? s_hold : choice_day(); }
+
+// The day the texture folders follow: a pin's, else the shown one. A year run never moves them.
+float latch_day() { return s_pin >= 0.f ? s_pin : shown_day(); }
 
 bool level_rendered() { return g_pGamePersistent && !g_pGamePersistent->MainMenuActiveOrLevelNotExist(); }
 
@@ -451,7 +455,7 @@ void snap_to(float day)
 // of a rendered level; at once while no level exists, since nobody sees it then.
 void glide_to_choice(float from)
 {
-    const float target = choice_day();
+    const float target = shown_day();
     if (!g_pWorld || season_data().glide <= 0.f)
     {
         snap_to(target);
@@ -717,7 +721,7 @@ public:
         const float calendar = calendar_day(&now);
         Msg("[qa] season_state choice %s, game's date = day %.2f, pc %04d-%02d-%02d %02d:%02d:%02d = day %.2f, target %.2f, day %.3f, prev %.3f",
             choice_name(ps_r__season), game_calendar_day(), now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min,
-            now.tm_sec, calendar, choice_day(), s_day.load(std::memory_order_relaxed),
+            now.tm_sec, calendar, shown_day(), s_day.load(std::memory_order_relaxed),
             s_day_prev.load(std::memory_order_relaxed));
         if (s_glide.active)
             Msg("[qa] season_state glide %.2f of %.1f s from day %.2f by %+.2f days", s_glide.elapsed, season_data().glide,
@@ -773,7 +777,21 @@ void da_season_relatch()
     latch_for(latch_day(), "safe point");
     // Startup and a level load show the target at once.
     if (!s_year.active && s_pin < 0.f)
-        snap_to(choice_day());
+        snap_to(shown_day());
+}
+
+void da_season_hold(float day)
+{
+    std::lock_guard guard(s_lock);
+    const float held = day < 0.f ? -1.f : da_season_wrap(day);
+    if (held == s_hold)
+        return;
+    s_hold = held;
+    Msg("* [season] %s", held >= 0.f ? "a world of the main menu holds its own day" : "the world's own day is let go");
+    latch_for(latch_day(), held >= 0.f ? "a menu world's day" : "the menu world's day let go");
+    // Nobody sees the change happen: the world loads behind the loading screen, and goes before a level does.
+    if (!s_year.active && s_pin < 0.f)
+        snap_to(shown_day());
 }
 
 void da_season_frame()
@@ -783,7 +801,7 @@ void da_season_frame()
     const bool rendered = level_rendered();
     // Wall clock of a rendered level: the glide and the QA run wait behind a menu.
     const float dt = rendered ? Device.fTimeDeltaUnscaled : 0.f;
-    const float target = choice_day();
+    const float target = shown_day();
     float day = target;
     if (s_year.active)
         day = year_advance(dt);

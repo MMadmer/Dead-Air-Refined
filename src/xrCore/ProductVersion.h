@@ -49,7 +49,9 @@
 // - level-models: overlay.things also stands models in a level, looped in a motion of theirs and hung on another
 //   model's bone, and names the cameras a menu on the level looks from (XMS_ARCHITECTURE.md 8.5).
 // - screen-rules: the pause menu has screens and music of its own (`pause_*`), a screen may be `important` and
-//   shown on `dates` only, and a classic mod's menu gives way to every module's (MODDING.md, "Screens and music").
+//   shown on `dates` only, a classic mod's menu gives way to every module's, a playlist plays where its `play` says
+//   and where a screen's `playlists` name it, and every list of music goes on across runs of the game in its order -
+//   shuffled with no track again before every other has played, or as written (MODDING.md, "Screens and music").
 // - menu-worlds: a main menu screen may stand on a level, drawn by the renderer under its layers, looking from
 //   one of the level's cameras (MODDING.md, "A level under the main menu").
 #define DAR_ENGINE_ABILITIES \

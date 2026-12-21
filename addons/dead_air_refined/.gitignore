@@ -19,3 +19,9 @@
 # Windows
 Thumbs.db
 desktop.ini
+
+# the level build's own files: what the compiler reads, never what the game does
+/gamedata/levels/*/build.*
+/gamedata/levels/*/level_stat.*
+# the spawn Play starts the game on: a game with the module reads its spawn layer
+/gamedata/spawns/editor.spawn

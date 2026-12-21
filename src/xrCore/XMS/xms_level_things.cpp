@@ -253,6 +253,10 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         read_number(b, "range", l.range);
         read_number(b, "cone", l.cone);
         l.shadows = truth(b, "shadows");
+        pcstr flicker = b.value("flicker");
+        l.fire = flicker && 0 == xr_strcmp(flicker, "fire");
+        read_number(b, "fire_size", l.fire_size);
+        clamp(l.fire_size, 0.1f, 5.f);
         clamp(l.range, 0.1f, 200.f);
         clamp(l.cone, 0.05f, 3.1f);
         for (float* c : {&l.color.x, &l.color.y, &l.color.z})
@@ -388,6 +392,22 @@ pcstr read_block(const Block& b, LevelThings& out, size_t fogs_before)
         clamp(c.fov, 5.f, 140.f);
         read_number(b, "bank", c.bank);
         out.cameras.push_back(std::move(c));
+        return nullptr;
+    }
+    if (b.kind == "trodden")
+    {
+        LevelTrodden t;
+        t.name = b.name;
+        t.position = position;
+        t.to = position;
+        read_vector(b, "to", t.to);
+        if (!numbers(b.value("radius"), &t.radius, 1))
+            return "no radius";
+        clamp(t.radius, 0.3f, 50.f);
+        // (a path longer than a level's side is no path)
+        if (t.to.distance_to(t.position) > 4000.f)
+            return "a path out of the level";
+        out.trodden.push_back(std::move(t));
         return nullptr;
     }
     if (b.kind == "sound_env")

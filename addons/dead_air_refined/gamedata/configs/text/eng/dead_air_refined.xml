@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="dead_air_refined_name">
+        <text>Dead Air: Refined</text>
+    </string>
+    <string id="dead_air_refined_description">
+        <text>The official module of Dead Air: Refined. The New Year main menu: a night forest clearing where a stalker plays the guitar by the fire. Shown from 20 December to 14 January; turned off in Options: Game, Interface, Seasonal Screens.</text>
+    </string>
+    <string id="dead_air_refined_menu_guitar">
+        <text>Guitar by the Fire</text>
+    </string>
+</string_table>

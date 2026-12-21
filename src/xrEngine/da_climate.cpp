@@ -17,6 +17,7 @@
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
 
+#include <atomic>
 #include <limits>
 
 namespace
@@ -813,7 +814,23 @@ void da_climate_sample(double day, float D, SDaClimateSample& out)
 const SDaClimateState& da_climate_state() { return s_state; }
 const SDaClimateSample& da_climate_now() { return s_now; }
 
-bool da_climate_enabled() { return s_flags.test(flag_weather); }
+namespace
+{
+std::atomic<int> s_hold{-1};
+}
+void da_climate_hold(int drives)
+{
+    const int held = drives < 0 ? -1 : drives != 0;
+    if (s_hold.exchange(held, std::memory_order_relaxed) != held)
+        Msg("* [climate] %s", held < 0 ? "the weather follows r__season_weather again" :
+                held ? "a world of the main menu holds the climate's weather" :
+                       "a world of the main menu holds AtmosFear's weather");
+}
+bool da_climate_enabled()
+{
+    const int held = s_hold.load(std::memory_order_relaxed);
+    return held >= 0 ? held != 0 : s_flags.test(flag_weather);
+}
 bool da_climate_outdoors() { return da_climate_enabled() && da_snow_field(); }
 bool da_season_daylight() { return s_flags.test(flag_daylight); }
 

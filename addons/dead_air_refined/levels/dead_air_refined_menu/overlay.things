@@ -1,0 +1,52 @@
+; What the module adds to the level beside its picture and its spawns. Made by the level build: do not edit.
+[things]
+version = 1
+
+[camera:by_the_fire]
+position = -0.55, 1.1, -4
+direction = 0, -0.043619387, 0.99904823
+fov = 38
+
+[trodden:camp_trodden]
+position = 0.39, 0, 0.46
+radius = 2.4
+
+[light:fire_light]
+type = point
+position = 0.84, 0.75, 1
+direction = 0, 0, 1
+color = 1.6, 0.83199996, 0.352
+range = 4.8
+cone = 0.3926991
+shadows = 1
+flicker = fire
+fire_size = 0.6
+
+[model:guitar]
+visual = dynamics\devices\dev_guitar\dev_guitar
+position = -0.00085014105, -0.015238449, 0.027834952
+rotation = -0.32960573, -1.3462546, 0.6883938
+scale = 1.000238
+parent = stalker
+bone = bip01_l_hand
+
+[light:moon]
+type = spot
+position = -24, 30, -28
+direction = 0.5077354, -0.60917675, 0.6091867
+color = 0.275, 0.34, 0.5
+range = 90
+cone = 0.5235988
+shadows = 1
+
+[model:seat]
+visual = dead_air_refined\equipment_trees_log_01
+position = -0.125, 0.023, -0.149
+rotation = -0.6981317, 0, 0
+scale = 0.38
+
+[model:stalker]
+visual = actors\stalker_neutral\stalker_neutral_nauchniy
+position = 0, -0.184, 0
+rotation = -0.6981317, 0, 0
+motion = animpoint_sit_normal_guitar_idle_1

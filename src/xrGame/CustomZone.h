@@ -110,6 +110,8 @@ protected:
         eSpawnBlowoutArtefacts = (1 << 19),
         eIgnoreAlive = (1 << 20),
         eIgnoreBig = (1 << 21),
+        //  The idle light flickers as an open fire's does (xrEngine/FireLight.h).
+        eIdleLightFlicker = (1 << 22),
     };
 
     u32 m_owner_id;
@@ -250,11 +252,15 @@ protected:
     float m_fIdleLightRange;
     float m_fIdleLightRangeDelta;
     float m_fIdleLightHeight;
+    //  The fuel bed's diameter of a flickering light, m: it sets how fast the flame puffs.
+    float m_fIdleLightFireSize{0.6f};
     CLAItem* m_pIdleLAnim;
 
     void StartIdleLight();
     void StopIdleLight();
     void UpdateIdleLight();
+    //  The idle light's colour, range and place for this moment, `k` of its full strength (0..1).
+    void SetIdleLight(float k, float range_delta);
 
     //подсветка выброса
     ref_light m_pLight;

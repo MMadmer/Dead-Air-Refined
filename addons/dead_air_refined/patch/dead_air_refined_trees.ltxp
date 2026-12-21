@@ -1,0 +1,7 @@
+; The forest of the level under the main menu: a dense spruce stand.
+#file dead_air_x64_trees.ltx
+[tree_community_dead_air_refined_menu]
+species = pic_abi:100
+
+[tree_levels]
+dead_air_refined_menu = tree_community_dead_air_refined_menu

@@ -814,26 +814,33 @@ void da_snow_bake_level()
     // A new level: nothing of the old one's deformer memory survives.
     da_snow_deform_reset();
 
-    if (!g_pGameLevel)
+    //  The world the renderer draws: a level of the game, or the level under the main menu.
+    IGame_Level* world = g_pWorld;
+    if (!world)
         return;
     CTimer timer;
     timer.Start();
 
-    CObjectSpace& space = Level().ObjectSpace;
+    CObjectSpace& space = world->ObjectSpace;
     const CDB::TRI* tris = space.GetStaticTris();
     const Fvector* verts = space.GetStaticVerts();
     const CDB::MODEL* model = space.GetStaticModel();
-    const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
+    const CVoxelTerrain& terrain = world->Terrain;
     if (!model || !tris || !verts || !(model->get_tris_count() || terrain.Exists()))
         return;
 
-    // Underground and interior levels carry no level.details: no snow there.
+    // Underground and interior levels carry no level.details: no snow there. A level that stands on a voxel terrain
+    // is out in the open whatever it carries, and its terrain is the ground the slots would say.
     SDetailSlots details;
-    if (!details.open())
+    const bool slots = details.open();
+    if (!slots)
     {
         details.close();
-        Msg("* [snow] %s: no level.details - no snow on this level", Level().name().c_str());
-        return;
+        if (!terrain.Exists())
+        {
+            Msg("* [snow] %s: no level.details - no snow on this level", world->name().c_str());
+            return;
+        }
     }
 
     const SBakeParams P = read_params();
@@ -984,8 +991,10 @@ void da_snow_bake_level()
             {
                 const size_t i = g.at(x, z);
                 float lo, hi;
-                if (!details.span(g.cx(x), g.cz(z), lo, hi))
+                if (slots ? !details.span(g.cx(x), g.cz(z), lo, hi) : !terrain.Height(g.cx(x), g.cz(z), lo))
                     continue;
+                if (!slots)
+                    hi = lo;
                 slot_ok[i] = 1;
                 g0_ok[i] = 1;
                 // The collision wherever it lies within the slot's ground span: 1 m sharper than the
@@ -1582,7 +1591,7 @@ void da_snow_bake_level()
     const u32 receivers = cls_count[0] + cls_count[1] + cls_count[2] + cls_count[3];
     const float inv_r = receivers ? 1.f / float(receivers) : 0.f;
     Msg("* [snow] %s: %d x %d texels of %.1f m, classes open %.3f trees %.3f road %.3f drift %.3f, %.0f ms",
-        Level().name().c_str(), g.nx, g.nz, g.texel, cls_count[0] * inv_r, cls_count[1] * inv_r, cls_count[2] * inv_r,
+        world->name().c_str(), g.nx, g.nz, g.texel, cls_count[0] * inv_r, cls_count[1] * inv_r, cls_count[2] * inv_r,
         cls_count[3] * inv_r, timer.GetElapsed_sec() * 1000.f);
     static constexpr pcstr months[12] = {"jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"};
     for (int m = 0; m < 12; ++m)

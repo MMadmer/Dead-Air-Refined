@@ -1,0 +1,5 @@
+return {
+  mesh = 1,
+  source = "equipment_trees_log_01.object",
+  kind = "dynamic",
+}

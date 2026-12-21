@@ -1,0 +1,36 @@
+[module]
+id          = dead_air_refined
+name        = dead_air_refined_name
+version     = 1.0.0
+author      = Dead Air: Refined
+description = dead_air_refined_description
+api         = 1
+mode        = *
+target      = any
+
+[screens]
+menu_music_end    = next
+
+[screen.new_year_camp]
+show              = menu
+important         = true
+dates             = 12-20..01-14
+world             = dead_air_refined_menu
+camera            = by_the_fire
+time              = 23:00
+clock             = stop
+date              = 12-31
+weather           = af3_dark_snow
+weather_engine    = atmosfear
+playlists         = menu_guitar
+layer             = screens\menu_shade.dds
+fit               = stretch
+rect              = 0 0 55 100
+
+[track.brylie_guitar_2018_03_31]
+sound             = dead_air_refined\brylie_guitar_2018_03_31
+
+[playlist.menu_guitar]
+title             = dead_air_refined_menu_guitar
+tracks            = brylie_guitar_2018_03_31
+play              = menu

@@ -157,10 +157,10 @@ states `level-cuts` and `ai-edits` in its version resources' `EngineAbilities`;
 an older game ignores both files and loads the level uncut.
 
 `levels/<level>/overlay.things` (text) puts sounds, particle effects, lights,
-environment modifiers, glows, fog volumes and sound environments of the module on
-a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
-`[light:<name>]`, `[env:<name>]`, `[glow:<name>]`, `[fog:<name>]` and
-`[sound_env:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
+environment modifiers, glows, fog volumes, sound environments and trodden snow of the
+module on a level beside the level's own - blocks of `[sound:<name>]`, `[particles:<name>]`,
+`[light:<name>]`, `[env:<name>]`, `[glow:<name>]`, `[fog:<name>]`,
+`[sound_env:<name>]` and `[trodden:<name>]` with `key = value` lines (`XMS_ARCHITECTURE.md`, 8.5). Nothing
 of the level is replaced, and no save holds them: they are made as the level loads.
 A level of the module's own uses the same file for its glows, its sound
 environments and its spot lights. A game that does this states `level-things`; an
@@ -2135,6 +2135,10 @@ smoke_alpha = 0.06   ; opacity of a fresh puff: a dry wood fire smokes little
 [shader_volume]      ; the same table, read by the Vulkan renderer alone
 explosions\effects\campfire_flame_blowout = off   ; the sprite flame a fire is put out with
 ```
+
+The light of a camp fire pulses as an open fire's does (`FIRE_LIGHT.md`): its zone section takes
+`idle_light_flicker` (on for a camp fire, off for any other zone) and `idle_light_fire_size` (the width of
+the bed in metres, 0.6; a larger fire puffs slower).
 
 The game lights a camp fire and puts one out with groups of their own (`explosions\campfire_enabled`,
 `explosions\campfire_disabled`), played over the fire's effect: a sprite flame, a sprite smoke and
@@ -4354,6 +4358,8 @@ dates   = 12-20..01-14     ; only on these days, by the player's clock: MM-DD..M
                            ; comma between them; a range may cross the new year. Empty = every day
 music   = rain, wind       ; any (the default): the surface's music; none: silence; video: the video's own sound
                            ; (the loading screen only); otherwise the tracks that play with this screen
+playlists = road_songs     ; playlists of this module that play with this screen, beside its tracks, each in its
+                           ; own order
 hide    = tip, stage       ; what of the loading screen's interface it leaves out: bar, percent, stage, tip
 
 layer   = art\night.mp4    ; a new layer, drawn over the ones before; any number of them
@@ -4372,8 +4378,19 @@ show    = menu             ; a screen with a world is the main menu's alone
 world   = my_winter_camp   ; a level the main menu stands on: drawn under the layers, alive (fire, motions,
                            ; sounds, weather), with no game in it. Vulkan only; elsewhere the screen is not drawn
 camera  = by_the_fire      ; a [camera:<name>] of the level's overlay.things; empty: its first one
-time    = 23:40            ; the level's time of day, going on from when the menu opened; empty: the player's clock
-weather = my_winter_night  ; a weather of the game; empty: the one the game runs
+time    = 23:40            ; where the level's clock starts; empty: the computer's clock
+clock   = run              ; run (the default): the time of day goes on from `time`; stop: it stands there
+clock_speed = 1            ; seconds of the level's clock per real second while it runs (0.01 to 1000)
+date    = 01-10            ; the level's date - its season, snow, ice and moon: player (the default: the season the
+                           ; game's options choose), computer (the computer's calendar, whatever they choose) or a
+                           ; day of the year, MM-DD
+days    = stop             ; with a day MM-DD and a running clock: run lets the date go on at midnight; stop holds it
+weather = my_winter_night, my_snowfall  ; one weather of the game, or several the level goes through; empty: the
+                           ; one the game runs
+weather_hours = 3          ; hours of the level's clock each weather of a list lasts, blended into the next
+weather_order = list       ; list (the default): in the order written; shuffle: in a new order each pass
+weather_engine = atmosfear  ; who drives the weather: player (the default: the game's options), atmosfear (its
+                           ; own graphs and drifts of the season) or climate
 
 [track.rain]
 file   = music\rain.ogg
@@ -4389,7 +4406,10 @@ play   = menu, radio
 [playlist.road_songs]
 title  = st_my_mod_road_songs     ; text or a string table id, as [module] name
 tracks = night_road, rain         ; tracks of this module
-order  = list                     ; shuffle (the default): every track once a pass, in a new order each pass
+order  = list                     ; shuffle (the default): every track once before any plays again, in a new
+                                  ; order each pass; list: in this order, round and round
+play   = menu, radio              ; where it plays: loading, menu, pause, radio (a station the player picks);
+                                  ; none: only where a screen names it. Left out: a station of the radio alone
 
 [radio]
 music  = mix                      ; only: this module's radio tracks are the radios' whole common music
@@ -4405,7 +4425,8 @@ sound's description (see *Streamer mode* below): a track has no such key, and `c
 one does nothing but a line in the log. A `file` track has no description and is never copyrighted.
 
 **The radio.** A track with `radio` in its `play` joins the common music the radios of the world shuffle among the
-game's own; a playlist is a station of its own, a named list of the module's tracks (a track it names that the
+game's own; a playlist whose `play` names the radio (or says nothing) is a station of its own, a named list of the
+module's tracks (a track it names that the
 module does not have is left out with a line), and every track a playlist names is the radio's whatever its `play`
 says. `[radio] music = only` makes this module's radio tracks the whole common music, as the screens' keys do (the
 last module of the load order that says so); `mix`, the default, adds them. What the world's radios do with it is
@@ -4453,8 +4474,19 @@ A screen with `dates` is seasonal: on other days it is not in any pool, and the 
 (Options, Game, Interface; `xms_seasonal_screens 0`) leaves every seasonal screen out. `dates` none of whose days
 reads is no day: such a screen is never shown, and the log names what it could not read.
 
-- A `music` list, `none` or `video` of the chosen screen is honoured unless a module holds the music with `only`.
+- A `music` list, `playlists`, `none` or `video` of the chosen screen is honoured unless a module holds the music
+  with `only`.
 - `only` with no tracks for the surface is silence.
+- A surface's music is the tracks whose `play` names it and the playlists whose `play` names it. It plays in order
+  only while every playlist in it says `order = list` and no track joins it on its own; otherwise it is shuffled.
+
+**Order across runs.** Every list of music - a surface's, a screen's own, a playlist on the radio - plays its tracks
+as the player hears them across runs of the game: shuffled, no track plays again before every other track of the
+list has played, each pass in a new order whose first track is never the last one's, the heavier tracks drawn
+earlier; in order, the track after the one that played last. Where each list stands is kept in the player's data
+(`$app_data_root$\xms_music_order.txt`), so a game started again goes on where it stopped; a list whose tracks
+changed keeps what of it has played. The radio's playlists reach the same order through
+`xms.music_next(key, rows, in_order)`; the radio's common music keeps its weights as the share each track plays.
 
 A screen limited to levels or modes is chosen once they are known - a few seconds into a new game or a save. Until then
 the screen stands empty under the bar instead of showing a picture that changes. A video keeps quiet unless its screen
@@ -4468,11 +4500,20 @@ fixes what the next showings get.
 
 A screen with `world` stands on a level: the game loads it under the main menu (behind the loading screen, once)
 and draws the screen's layers over it - a picture with a hole, a title, nothing at all. The level is what the
-module's own `levels\<level>` holds, or a level of the game: its picture, its collision for the sounds, its weather
-and what the module's `levels\<level>\overlay.things` stands on it - effects, lights, sounds, glows and models
-with their motions (XMS_ARCHITECTURE.md 8.5). No game runs in it: no objects of the spawn, no player, no physics,
-no saves. Its clock runs from the screen's `time` (or the player's clock) and its date is the player's day, so the
-season and the snow are today's.
+module's own `levels\<level>` holds, or a level of the game: its picture, its collision for the sounds, its weather,
+its own effects (`level.ps_static`), its snow, and what the module's `levels\<level>\overlay.things` stands on it -
+effects, lights, sounds, glows and models with their motions (XMS_ARCHITECTURE.md 8.5). No game runs in it: no objects of the spawn, no player, no physics,
+no saves. Every part of its time and weather is the screen's to choose, and each left out follows the player:
+
+- **The clock** starts at `time` (or at the computer's clock) and runs at `clock_speed`, or stands with `clock = stop`.
+- **The date** - the season (the snow, the grass, the trees, the textures of the month), the ice and the moon - is
+  the season the game's options choose (`date = player`, the default), the computer's calendar whatever they choose
+  (`computer`: a December night of the player is the level's), or a day of the screen's own (`MM-DD`), held while
+  the clock runs unless `days = run`. The player's season comes back when the world leaves.
+- **The weather** is the one the game runs, one of the game's, or a list the level goes through, each weather for
+  `weather_hours` of its clock and blended into the next, in order or shuffled; a stopped clock holds the first.
+  `weather_engine` says who drives it - the game's options, AtmosFear's own graphs and the season's snow, or the
+  climate (WEATHER.md) - whatever the player chose.
 
 - The camera is a `[camera:<name>]` of the level's things: where it stands, where it looks, its field of view.
   A level that names none is looked at from above its middle.

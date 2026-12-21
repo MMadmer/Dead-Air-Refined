@@ -24,6 +24,8 @@ struct Choice
     xr_vector<Track> tracks;
     bool game_music{true};           // the game's own music is among them
     bool next_track{false};          // a track that ends gives way to another
+    bool in_order{false};            // the tracks play as listed, not shuffled
+    xr_string order_key;             // where the list stands across runs of the game: XMS::NextInOrder
     bool video_sound{false};         // the screen's videos keep their sound
 };
 

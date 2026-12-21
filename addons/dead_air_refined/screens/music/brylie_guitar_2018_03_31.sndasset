@@ -1,0 +1,4 @@
+return {
+  snd = 1,
+  source = "brylie_guitar_2018_03_31.ogg",
+}

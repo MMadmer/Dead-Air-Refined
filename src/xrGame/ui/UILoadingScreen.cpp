@@ -178,7 +178,7 @@ void UILoadingScreen::ChooseScreen()
     tracks.reserve(choice.tracks.size());
     for (const XmsScreens::Track& track : choice.tracks)
         tracks.push_back({ track.name, track.weight, track.volume });
-    da_thread_music_play(tracks, choice.next_track);
+    da_thread_music_play(tracks, choice.next_track, choice.order_key, choice.in_order);
 
     m_published.clear();
     m_dirty = true;

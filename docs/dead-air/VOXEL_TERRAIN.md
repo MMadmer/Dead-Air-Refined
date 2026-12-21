@@ -151,7 +151,8 @@ level without its ground, never a crash. 1024 x 1024 m is about 2 MB, read in 30
 `da_voxel_ground.h` answers the topmost surface to the passes that see the ground from above. The snow's window, puddles and
 the grass take the terrain's height as it is now; what was dug or filled is bare of grass, and grass grows where the
 material allows it. The level's `level.details` says what grows, as on any level; its slots hold the terrain's height at the
-time of the build.
+time of the build. A level on a terrain is out in the open with or without that file: where it has none, the snow's bake
+(`da_snow_bake.cpp`) takes the terrain itself for the ground the slots would say.
 
 ## Collision
 

@@ -70,6 +70,9 @@ ENGINE_API const SDaClimateSample& da_climate_now();
 // r__season_weather: the climate drives the weather (the sky, what falls, the wind, the snowpack, the ice). Off:
 // AtmosFear's own graphs and the season keys of the snow and the ice, as before 1.6.0's third phase.
 ENGINE_API bool da_climate_enabled();
+// A world of the main menu that names who drives its weather (a screen's `weather_engine`, XMS): 0 AtmosFear's own
+// graphs and the season keys, 1 the climate, below 0 lets go and r__season_weather decides again.
+ENGINE_API void da_climate_hold(int drives);
 // The climate drives this level's weather: on, and the level is out under the sky (it has a snow field; an
 // underground level keeps its own indoor weather).
 ENGINE_API bool da_climate_outdoors();

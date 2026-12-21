@@ -102,6 +102,9 @@ Every level has a community of its own (`[tree_levels]`, `[tree_community_N]`: u
 the real place behind it: the Cordon's birch and aspen fields with the villages' apples, pears and plums, the Great
 Swamps' alder carr with willows and downy birch, the Dark Valley's hornbeam and oak, the Radar's pines with spruce and
 rowan, Pripyat's maples, chestnuts and poplars, Zaton's willows and black poplars. `TREE_DATA.md` has the table.
+A module gives a level it brings a community of its own by a `.ltxp` patch of `dead_air_x64_trees.ltx`: a section
+`[tree_community_<module>_<name>]` - any name after the prefix that is not a number - takes a free slot after the
+numbered ones (64 in all), its name the section's unless `name` says another, and `[tree_levels]` names it for the level.
 
 A placement's species (`TreePopulation::pick_species`, by its place's hash):
 
@@ -490,7 +493,7 @@ lays the runs' shots side by side.
 or `autumn_inside` (0/1), `bark_tex_upper`, `bark_zone`, `bark_zone_mode` (`share`, `height` or `age`),
 `bark_zone_order` (`fissures` by default; `ridges`), `bark_scale_upper` (the upper layer's tile scale, the lower's by
 default), `marcescent`, `twig_r` (the radius in metres under which the wood wears the young twig's skin, default 0).
-`[tree_community_N]` (`name`, `species = id:share, ...`), `[tree_levels]` (level = the community its trees take), `[tree_policy]` (`min_scale`, `young_lead`, `young_h0`, `young_h1`, `red_community`, `wet_ground` - grass
+`[tree_community_N]` and `[tree_community_<name>]` (`name`, `species = id:share, ...`), `[tree_levels]` (level = the community its trees take), `[tree_policy]` (`min_scale`, `young_lead`, `young_h0`, `young_h1`, `red_community`, `wet_ground` - grass
 communities -, `wet_species`, `wet_pull`), `[tree_kinds]` (`key = TREE|YOUNG|STOCK[, dead][, red][, conifer][,
 sapling][, habitat][, species=<id>|community=<name>][, h=<m>][, cb=<m>][, w=<m>]`: `habitat` a tree of its level's own
 community; `h` the stock model's height, `cb` its crown's base and `w` its span, which pick its

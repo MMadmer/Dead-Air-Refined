@@ -475,7 +475,38 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "camera"))
         d.camera = value;
     else if (0 == xr_strcmp(key, "weather"))
-        d.weather = value;
+        split_list(value, d.weathers);
+    else if (0 == xr_strcmp(key, "weather_hours"))
+        d.weather_hours = number_of(value, 3.f, 0.05f, 240.f);
+    else if (0 == xr_strcmp(key, "weather_engine"))
+        d.weather_engine = 0 == _stricmp(value, "atmosfear") ? 0 : 0 == _stricmp(value, "climate") ? 1 : -1;
+    else if (0 == xr_strcmp(key, "weather_order"))
+        d.weather_shuffle = 0 == _stricmp(value, "shuffle");
+    else if (0 == xr_strcmp(key, "clock"))
+        d.clock_runs = 0 != _stricmp(value, "stop");
+    else if (0 == xr_strcmp(key, "clock_speed"))
+        d.clock_speed = number_of(value, 1.f, 0.01f, 1000.f);
+    else if (0 == xr_strcmp(key, "days"))
+        d.days_run = 0 == _stricmp(value, "run");
+    else if (0 == xr_strcmp(key, "date"))
+    {
+        static constexpr int before[12] = {0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334};
+        static constexpr int length[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+        int month = 0, day = 0;
+        d.date = ScreenDecl::DatePlayer;
+        d.date_day = -1;
+        if (!value[0] || 0 == _stricmp(value, "player"))
+            ;
+        else if (0 == _stricmp(value, "computer"))
+            d.date = ScreenDecl::DateComputer;
+        else if (2 == sscanf(value, "%d-%d", &month, &day) && month >= 1 && month <= 12 && day >= 1 && day <= length[month - 1])
+        {
+            d.date = ScreenDecl::DateFixed;
+            d.date_day = s16(before[month - 1] + day - 1);
+        }
+        else
+            Msg("! XMS: [%s] is no date of a world (player, computer or MM-DD)", value);
+    }
     else if (0 == xr_strcmp(key, "time"))
     {
         int hours = 0, minutes = 0;
@@ -502,6 +533,11 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
             d.music = ScreenDecl::MusicTracks;
             split_list(lower_copy(value).c_str(), d.tracks);
         }
+    }
+    else if (0 == xr_strcmp(key, "playlists"))
+    {
+        d.playlists.clear();
+        split_list(lower_copy(value).c_str(), d.playlists);
     }
     else if (0 == xr_strcmp(key, "hide"))
     {
@@ -570,6 +606,13 @@ void parse_playlist_key(PlaylistDecl& p, pcstr key, pcstr value)
     }
     else if (0 == xr_strcmp(key, "order"))
         p.shuffle = 0 != _stricmp(value, "list");
+    else if (0 == xr_strcmp(key, "play"))
+    {
+        p.play = surface_mask(value);
+        xr_vector<xr_string> names;
+        split_list(lower_copy(value).c_str(), names);
+        p.radio = std::find(names.begin(), names.end(), "radio") != names.end();
+    }
 }
 
 template <typename Entry>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="dead_air_refined_name">
+        <text>Dead Air: Refined</text>
+    </string>
+    <string id="dead_air_refined_description">
+        <text>Официальный модуль Dead Air: Refined. Новогоднее главное меню: ночь, лесная опушка, сталкер играет на гитаре у костра. Показывается с 20 декабря по 14 января; отключается в настройках: «Игра», «Интерфейс», «Сезонное оформление».</text>
+    </string>
+    <string id="dead_air_refined_menu_guitar">
+        <text>Гитара у костра</text>
+    </string>
+</string_table>

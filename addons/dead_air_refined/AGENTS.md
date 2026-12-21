@@ -1,10 +1,10 @@
-# dar_new_year_name
+# dead_air_refined
 
 A Grizzly Editor project: a module for Dead Air Refined. The files are the source of truth -
 edit them directly. An editor that has the project open follows every change.
 
-- Project file: `dar_new_year.grizzly` (id `2b8a87dc-c35d-4334-88b7-4b0f3d0d4301`).
-- Module manifest: `mod.ltx` - module `dar_new_year` (LTX, read by the game).
+- Project file: `dead_air_refined.grizzly` (id `4b626ba7-7468-4cd4-b17c-a628eef0462c`).
+- Module manifest: `mod.ltx` - module `dead_air_refined` (LTX, read by the game).
 - No quests, characters, PDA interfaces, scenes or models yet: a file of the kind anywhere is one.
 
 ## The files

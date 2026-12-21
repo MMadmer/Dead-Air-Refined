@@ -14,7 +14,7 @@ class CParticlesObject;
 class XmsLevelDress
 {
 public:
-    XmsLevelDress() = default;
+    XmsLevelDress();
     XmsLevelDress(const XmsLevelDress&) = delete;
     XmsLevelDress& operator=(const XmsLevelDress&) = delete;
     ~XmsLevelDress();
@@ -30,6 +30,23 @@ public:
     void Clear();
 
     size_t Models() const { return m_models.size(); }
+    // Every fire of every dress up now: where its light stands at rest and the width of its bed, metres. The snow
+    // thaws round them as round a lit campfire.
+    template <typename F>
+    static void ForEachFire(F&& f)
+    {
+        for (const XmsLevelDress* d : s_live)
+            for (const Fire& fire : d->m_fires)
+                f(fire.position, fire.size);
+    }
+    // Every patch of trodden snow of every dress up now, with a seed of its own: the same ragged edge every frame.
+    template <typename F>
+    static void ForEachTrodden(F&& f)
+    {
+        for (const XmsLevelDress* d : s_live)
+            for (const Trodden& t : d->m_trodden)
+                f(t.patch, t.seed);
+    }
     // xms_level_dress: what stands where
     void Describe() const;
 
@@ -37,6 +54,24 @@ private:
     class Model;
     xr_vector<CParticlesObject*> m_particles;
     xr_vector<ref_light> m_lights;
+    // The lights that flicker as a fire: which, and how they stand at rest.
+    struct Fire
+    {
+        ref_light light;
+        Fcolor color;
+        Fvector position;
+        float range;
+        float size;
+        u32 seed;
+    };
+    xr_vector<Fire> m_fires;
+    struct Trodden
+    {
+        XMS::LevelTrodden patch;
+        u32 seed;
+    };
+    xr_vector<Trodden> m_trodden;
     xr_vector<Model*> m_models;
     xr_vector<SStaticSound> m_sounds;
+    static xr_vector<XmsLevelDress*> s_live;
 };

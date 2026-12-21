@@ -47,6 +47,9 @@ struct LevelLight
     // radians, a spot's whole angle
     float cone{1.5f};
     bool shadows{};
+    // `flicker = fire`: it flickers as an open fire's light does (xrEngine/FireLight.h), its fuel bed `fire_size` m across.
+    bool fire{};
+    float fire_size{0.6f};
 };
 
 struct LevelEnv
@@ -142,6 +145,18 @@ struct LevelCamera
     float bank{0.f}; // radians, about the direction
 };
 
+// Snow trodden down: a camp, a path. The game packs the snow inside the outline as feet do and
+// leaves its edge ragged, with a few prints out past it; it says nothing of how deep or where
+// the feet went. A patch is a disc of `radius` round `position`; with `to` it is the disc swept
+// from `position` to `to` - a path.
+struct LevelTrodden
+{
+    xr_string name;
+    Fvector position{};
+    Fvector to{};
+    float radius{1.f};
+};
+
 struct LevelThings
 {
     xr_vector<LevelSound> sounds;
@@ -153,11 +168,12 @@ struct LevelThings
     xr_vector<LevelSoundEnv> sound_envs;
     xr_vector<LevelModel> models;
     xr_vector<LevelCamera> cameras;
+    xr_vector<LevelTrodden> trodden;
 
     bool empty() const
     {
         return sounds.empty() && particles.empty() && lights.empty() && envs.empty() && glows.empty() &&
-            fogs.empty() && sound_envs.empty() && models.empty() && cameras.empty();
+            fogs.empty() && sound_envs.empty() && models.empty() && cameras.empty() && trodden.empty();
     }
 };
 

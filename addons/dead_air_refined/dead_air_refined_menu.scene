@@ -1,0 +1,7 @@
+return {
+  scene = 3,
+  level = { path = "dead_air_refined_menu", prefix = "dead_air_refined_menu" },
+  build = { quality = "custom", sky_quality = 1, sun_quality = 0, pixels_per_meter = 2 },
+  camera = { pos = { -0.55, 1.1, -4 }, heading = 0, pitch = -2.5 },
+  layers = { ai_map = "ai_map.bin" },
+}

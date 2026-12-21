@@ -7,3 +7,8 @@
 #pragma once
 
 void da_snow_bake_level();
+
+class CObjectSpace;
+// What a world bakes from its collision as it loads, after it (Level_load.cpp): its water body and water field, then its
+// snow - a level of the game and the level under the main menu alike.
+void da_bake_world_fields(CObjectSpace& space);

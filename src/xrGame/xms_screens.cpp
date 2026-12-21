@@ -104,62 +104,103 @@ const Item* weighted(const xr_vector<Item>& items)
     return &items.back();
 }
 
+// a track a list holds twice - on its own and in a playlist - plays once a pass
 void add_track(XmsScreens::Choice& c, const TrackDecl& t)
 {
-    c.tracks.push_back({ t.name, t.weight, t.volume });
+    if (std::none_of(c.tracks.begin(), c.tracks.end(), [&](const XmsScreens::Track& x) { return x.name == t.name; }))
+        c.tracks.push_back({ t.name, t.weight, t.volume });
+}
+
+// A playlist's tracks join the list, which plays in order only while every playlist in it says so and no track
+// joins it on its own.
+void add_playlist(XmsScreens::Choice& c, const ScreensRules& s, const PlaylistDecl& p)
+{
+    for (const xr_string& id : p.tracks)
+        for (const TrackDecl& t : s.tracks)
+            if (t.id == id)
+                add_track(c, t);
+    c.in_order = c.in_order && !p.shuffle;
 }
 
 void music_for(XmsScreens::Choice& c, ScreenSurface surface)
 {
+    static constexpr pcstr sides[ScreenSurfaceCount] = { "loading", "menu", "pause" };
     const u32 side = surface;
     c.game_music = surface != ScreenLoading;
     c.tracks.clear();
+    c.in_order = true;
+    c.order_key = xr_string(sides[side]) + ":";
+    // what a module plays on the surface: its tracks that say so, shuffled, and its playlists that say so
+    const auto surface_music = [&](const Module& m) {
+        const size_t before = c.tracks.size();
+        for (const TrackDecl& t : m.screens.tracks)
+            if (t.play & (1u << surface))
+            {
+                add_track(c, t);
+                c.in_order = false;
+            }
+        for (const PlaylistDecl& p : m.screens.playlists)
+            if (p.play & (1u << surface))
+                add_playlist(c, m.screens, p);
+        return c.tracks.size() > before;
+    };
+    const auto done = [&] {
+        // the game's own music has no order of a module's
+        if (c.game_music || c.tracks.empty())
+            c.in_order = false;
+    };
 
     const Module* only = claimant([&](const Module& m) { return m.screens.only_music[side]; });
     if (only)
     {
         c.game_music = false;
         c.next_track = only->screens.next_track[side];
-        for (const TrackDecl& t : only->screens.tracks)
-            if (t.play & (1u << surface))
-                add_track(c, t);
-        return;
+        c.order_key += only->id;
+        surface_music(*only);
+        return done();
     }
 
     if (c.screen && c.module)
     {
-        switch (c.screen->music)
+        const ScreenDecl& d = *c.screen;
+        switch (d.music)
         {
         case ScreenDecl::MusicNone:
             c.game_music = false;
-            return;
+            return done();
         case ScreenDecl::MusicVideo:
             c.game_music = false;
             c.video_sound = true;
-            return;
-        case ScreenDecl::MusicTracks:
+            return done();
+        default: break;
+        }
+        // the screen's own music: the tracks `music` names and the playlists `playlists` names
+        if (d.music == ScreenDecl::MusicTracks || !d.playlists.empty())
+        {
             c.game_music = false;
             c.next_track = c.module->screens.next_track[side];
-            for (const xr_string& id : c.screen->tracks)
-                for (const TrackDecl& t : c.module->screens.tracks)
-                    if (t.id == id)
-                        add_track(c, t);
-            return;
-        default: break;
+            c.order_key += c.module->id + "." + d.id;
+            if (d.music == ScreenDecl::MusicTracks)
+                for (const xr_string& id : d.tracks)
+                    for (const TrackDecl& t : c.module->screens.tracks)
+                        if (t.id == id)
+                        {
+                            add_track(c, t);
+                            c.in_order = false;
+                        }
+            for (const xr_string& id : d.playlists)
+                for (const PlaylistDecl& p : c.module->screens.playlists)
+                    if (p.id == id)
+                        add_playlist(c, c.module->screens, p);
+            return done();
         }
     }
 
+    c.order_key += "*";
     for (const Module& m : Modules())
-    {
-        if (m.disabled)
-            continue;
-        for (const TrackDecl& t : m.screens.tracks)
-            if (t.play & (1u << surface))
-            {
-                add_track(c, t);
-                c.next_track |= m.screens.next_track[side];
-            }
-    }
+        if (!m.disabled && surface_music(m))
+            c.next_track |= m.screens.next_track[side];
+    done();
 }
 
 bool forced_choice(XmsScreens::Choice& c, ScreenSurface surface)
@@ -269,6 +310,8 @@ XmsScreens::Radio XmsScreens::RadioMusic()
             }
         for (const PlaylistDecl& p : m.screens.playlists)
         {
+            if (!p.radio)
+                continue;
             RadioPlaylist& row = radio.playlists.emplace_back();
             row.module = &m;
             row.playlist = &p;
@@ -302,7 +345,7 @@ void XmsScreens::Describe()
     bool any = false;
     for (const Module& m : Modules())
     {
-        if (m.disabled || (m.screens.screens.empty() && m.screens.tracks.empty()))
+        if (m.disabled || (m.screens.screens.empty() && m.screens.tracks.empty() && m.screens.playlists.empty()))
             continue;
         any = true;
         const ScreensRules& s = m.screens;
@@ -334,8 +377,15 @@ void XmsScreens::Describe()
             xr_string ids;
             for (const xr_string& id : p.tracks)
                 ids += (ids.empty() ? "" : ", ") + id;
-            Msg("*   playlist %s \"%s\": %s, %u track(s): %s", p.id.c_str(), p.title.c_str(), p.shuffle ? "shuffle" : "list",
-                u32(p.tracks.size()), ids.c_str());
+            xr_string plays;
+            static constexpr pcstr sides[ScreenSurfaceCount] = { "loading", "menu", "pause" };
+            for (u32 i = 0; i < ScreenSurfaceCount; ++i)
+                if (p.play & (1u << i))
+                    plays += xr_string(" ") + sides[i];
+            if (p.radio)
+                plays += " radio";
+            Msg("*   playlist %s \"%s\": %s, %u track(s): %s; plays on%s", p.id.c_str(), p.title.c_str(),
+                p.shuffle ? "shuffle" : "list", u32(p.tracks.size()), ids.c_str(), plays.empty() ? " screens that name it" : plays.c_str());
         }
         if (s.only_radio)
             Msg("*   radio: music only");

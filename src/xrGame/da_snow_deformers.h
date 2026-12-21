@@ -25,5 +25,8 @@ void da_snow_deform_settled(CPhysicsShellHolder& object);
 void da_snow_deform_frame();
 // QA (qa_snow_probe): what the snow's gates see at a point - the tops round it, its cover, the depths.
 void da_snow_probe(const Fvector& p);
+// What the level's dress presses into the snow alone - its fires, its trodden patches -, for a level nobody walks: a
+// level drawn under the main menu.
+void da_snow_deform_dress();
 // A new level (the bake): every remembered creature and object is forgotten.
 void da_snow_deform_reset();
