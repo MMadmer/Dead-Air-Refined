@@ -2,4 +2,10 @@ return {
   mesh = 1,
   source = "equipment_trees_log_01.object",
   kind = "dynamic",
+  -- the library's log is level geometry: as a model the game loads it is drawn with the shader for models
+  surfaces = {
+    { name = "trees_spil_S", shader = "models\\model" },
+    { name = "trees_bark_a_02_S", shader = "models\\model" },
+    { name = "wood_stolb_S", shader = "models\\model" },
+  },
 }
