@@ -149,6 +149,17 @@ public:
     virtual void Start(pcstr op);
     virtual void Disconnect();
 
+    // A menu window that takes the whole screen asks, every frame it is drawn, for the level under it blurred
+    // (shaders\r3\da_menu_blur.h); a frame that did not ask leaves it sharp.
+    void AskBackdropBlur(u32 frame) { m_backdropBlurFrame = frame; }
+    [[nodiscard]]
+    bool BackdropBlurAsked(u32 frame) const { return m_backdropBlurFrame && frame - m_backdropBlurFrame <= 1; }
+
+private:
+    u32 m_backdropBlurFrame{};
+
+public:
+
     ISpatial_DB SpatialSpace      { "Spatial obj"  };
     ISpatial_DB SpatialSpacePhysic{ "Spatial phys" };
 

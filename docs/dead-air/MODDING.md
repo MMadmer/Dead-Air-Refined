@@ -4334,6 +4334,12 @@ first and the renderer is reset under it. `loading_screen_capture <frames>` make
 A module can bring loading and menu screens and the music that goes with them, without touching a file of the game or
 of another module. All of it is in `mod.ltx`.
 
+A menu screen is the one picture of the whole menu: every window of it - the options, a new game, loading and saving,
+the debug menu - stands on the module's screen instead of the game's own pictures (`ui\ui_static_mm_back_<n>`,
+`ui\ui_background_new`). Where a window's own picture was, the theme's `menu_window_veil` (`ui_theme.xml`) darkens
+the screen under the window's text; a window that takes the whole screen (a new game) darkens all of it with
+`menu_screen_veil` and blurs the level under it lightly (Vulkan).
+
 ```ini
 [screens]
 loading_screens   = only   ; mix (the default): among the other modules'; only: this module's alone

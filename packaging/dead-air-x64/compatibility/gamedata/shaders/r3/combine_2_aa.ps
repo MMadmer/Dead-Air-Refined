@@ -11,6 +11,7 @@ uniform float4		screen_res;
 #include "da_visor.h"
 #include "da_mblur.h"
 #include "da_bloom.h"
+#include "da_menu_blur.h"
 
 uniform float4 		e_barrier;	// x=norm(.8f), y=depth(.1f), z=clr
 uniform float4 		e_weights;	// x=norm, y=depth, z=clr
@@ -143,6 +144,8 @@ float4 main ( p_aa_AA I ) : SV_Target
 #ifndef USE_MSAA
 	final = da_mblur_gather( s_image, center, final, I.Tex0 * da_mblur_size.xy );
 #endif
+	[branch] if (da_menu_blur.x > 0.001f)
+		final = lerp(final, da_menu_blurred(s_image, center), da_menu_blur.x);
 	float3	glow	=  da_bloom_glow( I.Tex0 );
 
 	// Beer-Lambert over the scene and over the bloom both: the bloom pyramid was built before

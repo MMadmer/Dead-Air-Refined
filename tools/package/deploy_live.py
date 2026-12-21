@@ -3,6 +3,7 @@
 Every file goes in by rename from a temp copy next to it, so a hardlink shared with the live game is
 replaced, never written through. Content bundles are deployed separately by deploy_dead_air_x64_content.ps1.
 """
+import filecmp
 import hashlib
 import os
 import shutil
@@ -15,6 +16,10 @@ DST = r"D:/Games/Dead Air"
 
 
 def put(src, dst):
+    # A file the install holds already, byte for byte, is left alone: a program that has it loaded (the editor
+    # holds the game's runtime libraries) would refuse its replacement.
+    if os.path.isfile(dst) and filecmp.cmp(src, dst, shallow=False):
+        return
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     tmp = dst + '.deploy-part'
     shutil.copyfile(src, tmp)

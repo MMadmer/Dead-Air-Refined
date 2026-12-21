@@ -23,6 +23,7 @@ uniform float4		da_gamma;
 #include "blur.h"
 #include "da_mblur.h"
 #include "da_bloom.h"
+#include "da_menu_blur.h"
 #include "dof.h"
 #include "grain.h"
 #include "visor.h"
@@ -184,6 +185,9 @@ c2_out main( v2p_aa_AA I )
 		img = da_rcas(center, img, lumasharpen.y);
 
 	img	= dof(img, center, centerDepth);
+
+	[branch] if (da_menu_blur.x > 0.001f)
+		img = lerp(img, da_menu_blurred(s_image, center), da_menu_blur.x);
 
 	// Before the tone curve, which rolls the halo off with the light it surrounds instead of clipping it.
 	img += glow;

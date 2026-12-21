@@ -756,6 +756,10 @@ void CRenderTarget::phase_combine()
         // The menu's bloom slider scales the pyramid (0.7 is its default).
         RCache.set_c("da_bloom_params", m_da_bloom_ran ? ps_r__bloom * ps_r2_ls_bloom_kernel_scale / 0.7f : 0.f, 0.f,
             0.f, 0.f);
+        // A menu window over the whole screen blurs the level under it (da_menu_blur.h): 7 pixels of a 1080-line
+        // frame, at the frame's scale.
+        const bool menu_blur = g_pGamePersistent && g_pGamePersistent->BackdropBlurAsked(Device.dwFrame);
+        RCache.set_c("da_menu_blur", menu_blur ? 1.f : 0.f, 7.f * float(Device.dwRenderHeight) / 1080.f, 0.f, 0.f);
         RCache.set_c("temp", ps_r2_temp);
         Fvector3 dof;
         g_pGamePersistent->GetCurrentDof(dof);
