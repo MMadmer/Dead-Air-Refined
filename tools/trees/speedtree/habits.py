@@ -54,7 +54,7 @@ SPECIES = {
                     droop=(-0.014, [[0, -0.7], [0.4, 0.5], [1, 1.2]]), hang=-0.05, twig=0.55, crook=0.9, stem=0.25, full=0.72, grow=1.7,
                     bare=0.2, bough=0.56, stout=1.4, vary=0.22, needles=True),
     "pic_abi": dict(form="leader", limbs=(330, 5), angle=(104, 58), env=[[0, 1], [0.5, 0.56], [1, 0.06]],
-                    droop=(0.0, [[0, 1.2], [0.6, 0.4], [1, -2.4]]), hang=0.16, twig=0.6, crook=0.3, stem=0.06, full=0.8, grow=2.7,
+                    droop=(0.018, [[0, 1.4], [0.5, 0.5], [1, -3.2]]), hang=0.16, twig=0.6, crook=0.3, stem=0.06, full=0.8, grow=2.7,
                     shoots=0.4, stout=0.7, needles=True),
     "pop_tre": dict(form="leader", limbs=(48, 1), angle=(62, 34), env=[[0, 0.7], [0.35, 1], [0.7, 0.75], [1, 0.3]],
                     droop=(-0.02, [[0, 0.2], [1, 1]]), hang=0.0, twig=0.75, crook=0.9, stem=0.2, sway=[[0, 0], [0.4, 1], [0.7, 0.6], [1, 0.25]],

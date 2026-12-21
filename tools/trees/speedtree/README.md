@@ -99,7 +99,8 @@ recipe until the model has its measures, as a tree's is.
   two ranks along it, nearly level and the shorter the nearer the tip, and the needled shoots - the spruce's leaf is a
   shoot with its needles - lie along them and along the limb itself, half way between pointing out and lying along,
   flatter than on edge. Hung from drooping twigs alone they were tufts in the air under bare limbs. The limbs are many
-  (the whorls' and the smaller ones between them, so that no tier stands apart from the next), thin, not welded to the
+  (the whorls' and the smaller ones between them, so that no tier stands apart from the next), thin, bent down from
+  the trunk and up at the tip (straight, lit from below, they were poles through the needles), not welded to the
   trunk, five segments long and three-sided while the tree is young; the top is a pointed leader with needles of its
   own, its last shoots standing up from it.
 - **No straight limbs and no elbows**: a limb turns over its whole length. Limbs and a spreading tree's boughs have
