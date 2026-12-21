@@ -67,7 +67,13 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 			const float facing = saturate(dot(normalize(Ns), n));
 			coplanar = coplanar && facing > 0.98f;
 			w *= saturate(1.0f - abs(zs - z) / (0.02f * z + 0.05f)) * pow(facing, 16.0f);
-			const float4 r = s_ssr_raw.Load(int3(b, 0));
+			float4 r = s_ssr_raw.Load(int3(b, 0));
+			// A sample that is not a number neither counts nor reaches the history, which would keep it for good.
+			[flatten] if (!all(isfinite(r)))
+			{
+				r = 0.0f;
+				w = 0.0f;
+			}
 			const float3 c = da_ssr_tm(r.rgb);
 			sum += c * w;
 			sum2 += c * c * w;
@@ -110,6 +116,8 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 			}
 		}
 	}
+
+	valid = valid && all(isfinite(history));
 
 	float4 result;
 	[branch] if (!valid)

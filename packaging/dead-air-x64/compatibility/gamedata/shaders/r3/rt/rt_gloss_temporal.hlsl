@@ -90,7 +90,13 @@ void main( uint3 id : SV_DispatchThreadID )
 			w *= saturate( 1.0f - abs( zs - z ) / ( 0.02f * z + 0.05f ) ) * pow( facing, 16.0f );
 			[flatten] if ( rt_is_hud( ds, view ) != hud )
 				w = 0.0f;
-			const float4 r = gt_raw.Load( int3( b, 0 ) );
+			float4 r = gt_raw.Load( int3( b, 0 ) );
+			// A sample that is not a number neither counts nor reaches the history, which would keep it for good.
+			[flatten] if ( !all( isfinite( r ) ) )
+			{
+				r = 0.0f;
+				w = 0.0f;
+			}
 			const float3 c = gt_tm( r.rgb );
 			sum += c * w;
 			sum2 += c * c * w;
@@ -138,6 +144,8 @@ void main( uint3 id : SV_DispatchThreadID )
 			valid = true;
 		}
 	}
+
+	valid = valid && all( isfinite( history ) );
 
 	float4 result;
 	[branch] if ( !valid )

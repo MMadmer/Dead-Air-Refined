@@ -59,13 +59,16 @@ float gl_material( int2 pixel )
 	return ( view.scene.z & RT_VIEW_GBUFFER_PACKED ) ? gbuf_unpack_mtl( w ) : abs( w );
 }
 
-// The previous frame's linear colour of a world point the current frame shows (weight 0 off its screen).
+// The previous frame's linear colour of a world point the current frame shows (weight 0 off its screen). A colour that is
+// not a number is nothing known: a glossy surface that sees itself on the screen would otherwise keep it for good.
 float4 gl_previous( float3 p )
 {
 	const float3 prev = rt_project( p, view.vp_prev );
 	[branch] if ( prev.z <= 0.05f || any( prev.xy <= 0.0f ) || any( prev.xy >= 1.0f ) )
 		return 0.0f;
 	const float3 c = gl_scene.SampleLevel( rt_linear_clamp, prev.xy, 0 ).rgb * gloss.w;
+	[branch] if ( !all( isfinite( c ) ) )
+		return 0.0f;
 	return float4( c, rf_edge_fade( prev.xy ) );
 }
 

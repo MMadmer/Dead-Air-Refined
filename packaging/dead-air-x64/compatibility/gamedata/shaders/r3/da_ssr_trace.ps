@@ -158,6 +158,9 @@ ssr_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position)
 	[branch] if (any(puv <= 0.0f) || any(puv >= 1.0f))
 		return o;
 	const float3 c = s_ssr_scene.SampleLevel(smp_rtlinear, puv, 0).rgb;
+	// A colour that is not a number is nothing known: a glossy surface that sees itself would otherwise keep it for good.
+	[branch] if (!all(isfinite(c)))
+		return o;
 	// The weight ramps in above the lowest gloss traced, so the threshold draws no edge.
 	const float alpha = seen.z * da_ssr_edge(puv) * saturate((C.w - da_ssr_gloss.x) / max(da_ssr_gloss.y - da_ssr_gloss.x, 1e-3f));
 	o.color = float4(c * alpha, alpha);
