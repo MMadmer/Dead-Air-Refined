@@ -9,10 +9,10 @@
 
 CGameSpy_Full::CGameSpy_Full()
 {
-    m_pGSA = NULL;
-    m_pGS_HTTP = NULL;
-    m_pGS_SB = NULL;
-    m_pGS_GP = NULL;
+    m_pGSA = nullptr;
+    m_pGS_HTTP = nullptr;
+    m_pGS_SB = nullptr;
+    m_pGS_GP = nullptr;
     //---------------------------------------
     m_pGSA = xr_new<CGameSpy_Available>();
     //-----------------------------------------------------

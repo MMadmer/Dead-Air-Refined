@@ -3,7 +3,7 @@
 
 CGameSpy_ATLAS::CGameSpy_ATLAS()
 {
-    m_interface = NULL;
+    m_interface = nullptr;
     Init();
 }
 
@@ -33,7 +33,7 @@ u32 CGameSpy_ATLAS::WSLoginProfile(shared_str const& email, shared_str const& ni
     WSLoginCallback callback, void* userData)
 {
     return static_cast<u32>(wsLoginProfile(GP_PARTNERID_GAMESPY, GAMESPY_GP_NAMESPACE_ID, nick.c_str(), email.c_str(),
-        password.c_str(), NULL, callback, userData));
+        password.c_str(), nullptr, callback, userData));
 }
 
 SCResult CGameSpy_ATLAS::CreateSession(const GSLoginCertificate* theCertificate,

@@ -90,8 +90,8 @@ CGameSpy_Browser::CGameSpy_Browser(const SMasterListConfig& masterListCfg)
     : m_refresh_lock(MUTEX_PROFILE_ID(CGameSpy_Browser::m_refresh_lock))
 #endif // CONFIG_PROFILE_LOCKS
 {
-    m_pQR2 = NULL;
-    m_pGSBrowser = NULL;
+    m_pQR2 = nullptr;
+    m_pGSBrowser = nullptr;
     m_pQR2 = xr_new<CGameSpy_QR2>();
     m_pQR2->RegisterAdditionalKeys();
     m_bTryingToConnectToMasterServer = false;
@@ -115,7 +115,7 @@ CGameSpy_Browser::~CGameSpy_Browser()
     if (m_pGSBrowser)
     {
         ServerBrowserFree(m_pGSBrowser);
-        m_pGSBrowser = NULL;
+        m_pGSBrowser = nullptr;
     }
 };
 

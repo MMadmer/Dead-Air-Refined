@@ -17,7 +17,7 @@ struct MyVertex
     float nx, ny, nz;
 };
 
-typedef MyVertex MyVector;
+using MyVector = MyVertex;
 
 struct MyFace
 {
@@ -103,15 +103,15 @@ public:
     bool m_toV1;
 };
 
-typedef xr_vector<NvFaceInfo*> NvFaceInfoVec;
-typedef xr_list<NvFaceInfo*> NvFaceInfoList;
-typedef xr_list<NvFaceInfoVec*> NvStripList;
-typedef xr_vector<NvEdgeInfo*> NvEdgeInfoVec;
+using NvFaceInfoVec = xr_vector<NvFaceInfo*>;
+using NvFaceInfoList = xr_list<NvFaceInfo*>;
+using NvStripList = xr_list<NvFaceInfoVec*>;
+using NvEdgeInfoVec = xr_vector<NvEdgeInfo*>;
 
-typedef xr_vector<u16> WordVec;
-typedef xr_vector<int> IntVec;
-typedef xr_vector<MyVertex> MyVertexVec;
-typedef xr_vector<MyFace> MyFaceVec;
+using WordVec = xr_vector<u16>;
+using IntVec = xr_vector<int>;
+using MyVertexVec = xr_vector<MyVertex>;
+using MyFaceVec = xr_vector<MyFace>;
 
 template <class T>
 void SWAP(T& first, T& second)
@@ -168,7 +168,7 @@ public:
     bool visited;
 };
 
-typedef xr_vector<NvStripInfo*> NvStripInfoVec;
+using NvStripInfoVec = xr_vector<NvStripInfo*>;
 
 // The actual stripifier
 class NvStripifier

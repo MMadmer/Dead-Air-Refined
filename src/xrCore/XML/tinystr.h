@@ -67,7 +67,7 @@ class TiXmlString
 {
 public:
     // The size type used
-    typedef size_t size_type;
+    using size_type = size_t;
 
     // Error value for find primitive
     static const size_type npos; // = -1;

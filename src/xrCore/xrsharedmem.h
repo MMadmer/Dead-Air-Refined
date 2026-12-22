@@ -2,7 +2,6 @@
 #ifndef xrsharedmemH
 #define xrsharedmemH
 
-//#include "_stl_extensions.h"
 #include "xrCommon/xr_vector.h"
 #include "Common/Noncopyable.hpp"
 

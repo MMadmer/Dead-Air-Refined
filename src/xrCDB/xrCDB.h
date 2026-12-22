@@ -27,7 +27,7 @@ class AABBNoLeafNode;
 struct Fbox3;
 using Fbox = Fbox3;
 class Lock;
-using vox_collider = struct vox_collider;
+struct vox_collider;
 
 #pragma pack(push, 8)
 namespace CDB

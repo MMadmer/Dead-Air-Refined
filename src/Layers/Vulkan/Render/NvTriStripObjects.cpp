@@ -55,7 +55,7 @@ NvEdgeInfo* NvStripifier::FindEdgeInfo(NvEdgeInfoVec& edgeInfos, int v0, int v1)
 NvFaceInfo* NvStripifier::FindOtherFace(NvEdgeInfoVec& edgeInfos, int v0, int v1, NvFaceInfo* faceInfo)
 {
     NvEdgeInfo* edgeInfo = FindEdgeInfo(edgeInfos, v0, v1);
-    R_ASSERT(edgeInfo != NULL);
+    R_ASSERT(edgeInfo);
     return (edgeInfo->m_face0 == faceInfo ? edgeInfo->m_face1 : edgeInfo->m_face0);
 }
 
@@ -87,7 +87,7 @@ void NvStripifier::BuildStripifyInfo(NvFaceInfoVec& faceInfos, NvEdgeInfoVec& ed
     // we actually resize the edge infos, so we must initialize to NULL
     edgeInfos.resize(numIndices);
     for (size_t i = 0; i < numIndices; i++)
-        edgeInfos[i] = NULL;
+        edgeInfos[i] = nullptr;
 
     // iterate through the triangles of the triangle list
     auto numTriangles = numIndices / 3;

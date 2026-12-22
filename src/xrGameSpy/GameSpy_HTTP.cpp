@@ -81,7 +81,7 @@ void CGameSpy_HTTP::DownloadFile(LPCSTR URL, LPCSTR FileName, CompletionCallback
     Msg("URL:  %s", URL);
     Msg("File: %s", FileName);
     m_LastRequest =
-        ghttpSaveExA(URL, FileName, "", NULL, GHTTPFalse, GHTTPFalse, ProgressHandler, CompletedHandler, &ctx);
+        ghttpSaveExA(URL, FileName, "", nullptr, GHTTPFalse, GHTTPFalse, ProgressHandler, CompletedHandler, &ctx);
     Msg("Code: %d", m_LastRequest);
     if (m_LastRequest < 0)
         completed(false);

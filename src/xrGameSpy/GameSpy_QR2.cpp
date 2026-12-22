@@ -110,13 +110,13 @@ bool CGameSpy_QR2::Init(int PortID, int Public, SInitConfig& ctx)
     RegisterAdditionalKeys();
 
     // Set a function to be called when we receive a game specific message
-    qr2_register_clientmessage_callback(NULL, ctx.OnClientMessage);
+    qr2_register_clientmessage_callback(nullptr, ctx.OnClientMessage);
 
     // Set a function to be called when we receive a nat negotiation request
-    qr2_register_natneg_callback(NULL, ctx.OnNatNeg);
+    qr2_register_natneg_callback(nullptr, ctx.OnNatNeg);
 
     // Set a function to be called when gamespy responds my IP and port number
-    qr2_register_denyresponsetoip_callback(NULL, ctx.OnDenyIP);
+    qr2_register_denyresponsetoip_callback(nullptr, ctx.OnDenyIP);
 
 #ifndef MASTER_GOLD
     Msg("xrGS::QR2 : Initialized");

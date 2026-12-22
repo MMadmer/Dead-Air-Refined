@@ -4,7 +4,7 @@
 shared_str CGameSpy_GP::TryToTranslate(GPResult const& res)
 {
     VERIFY(res != GP_NO_ERROR);
-    LPCSTR tmp_string = NULL;
+    LPCSTR tmp_string = nullptr;
     switch (res)
     {
     case GP_MEMORY_ERROR:
@@ -39,7 +39,7 @@ shared_str CGameSpy_GP::TryToTranslate(GPResult const& res)
 
 CGameSpy_GP::CGameSpy_GP()
 {
-    m_GPConnection = NULL; // GPConnection type is: void*
+    m_GPConnection = nullptr; // GPConnection type is: void*
     Init();
 }
 
@@ -80,14 +80,14 @@ void CGameSpy_GP::ShutDown()
 GPResult CGameSpy_GP::NewUser(shared_str const& nick, shared_str const& unique_nick, shared_str const& email,
     shared_str const& password, GPCallback callback, void* param)
 {
-    return gpNewUserA(&m_GPConnection, nick.c_str(), unique_nick.c_str(), email.c_str(), password.c_str(), NULL,
+    return gpNewUserA(&m_GPConnection, nick.c_str(), unique_nick.c_str(), email.c_str(), password.c_str(), nullptr,
         GP_NON_BLOCKING, callback, param);
 }
 
 GPResult CGameSpy_GP::ProfileSearch(
     shared_str const& nick, shared_str const& unique_nick, shared_str const& email, GPCallback callback, void* param)
 {
-    return gpProfileSearchA(&m_GPConnection, nick.c_str(), unique_nick.c_str(), email.c_str(), NULL, NULL, 0,
+    return gpProfileSearchA(&m_GPConnection, nick.c_str(), unique_nick.c_str(), email.c_str(), nullptr, nullptr, 0,
         GP_NON_BLOCKING, callback, param);
 }
 
@@ -123,7 +123,7 @@ GPResult CGameSpy_GP::GetLoginTicket(char loginTicket[GP_LOGIN_TICKET_LEN])
 GPResult CGameSpy_GP::SetUniqueNick(shared_str const& unique_nick, GPCallback callback, void* param)
 {
     VERIFY(unique_nick.size() < GP_UNIQUENICK_LEN);
-    return gpRegisterUniqueNickA(&m_GPConnection, unique_nick.c_str(), NULL, GP_NON_BLOCKING, callback, param);
+    return gpRegisterUniqueNickA(&m_GPConnection, unique_nick.c_str(), nullptr, GP_NON_BLOCKING, callback, param);
 }
 
 void __cdecl CGameSpy_GP::OnGameSpyErrorCb(GPConnection* connection, void* arg, void* param)
