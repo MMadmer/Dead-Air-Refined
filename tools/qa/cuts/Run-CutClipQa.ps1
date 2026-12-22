@@ -26,7 +26,7 @@ $testSource = Join-Path $PSScriptRoot "cut_clip_test.cpp"
 $testExecutable = Join-Path $outputPath "cut_clip_test.exe"
 
 $compile = 'call "{0}" -arch=amd64 -host_arch=amd64 >nul && ' +
-    'cl.exe /nologo /O2 /EHsc /std:c++20 /utf-8 /MD /W4 /WX /DXMS_CUT_STANDALONE /I"{1}" ' +
+    'cl.exe /nologo /O2 /EHsc /std:c++23 /utf-8 /MD /W4 /WX /DXMS_CUT_STANDALONE /I"{1}" ' +
     '/Fo"{2}\\" /Fe"{3}" "{4}" "{5}"'
 $compile = $compile -f $developerShell, $include, $outputPath, $testExecutable, $testSource, $clipSource
 & cmd.exe /d /s /c $compile

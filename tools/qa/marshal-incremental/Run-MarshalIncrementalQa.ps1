@@ -40,7 +40,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $compileTest = 'call "{0}" -arch=amd64 -host_arch=amd64 >nul && ' +
-    'cl.exe /nologo /O2 /EHsc /std:c++20 /utf-8 /MD /W4 /WX /I"{1}" ' +
+    'cl.exe /nologo /O2 /EHsc /std:c++23 /utf-8 /MD /W4 /WX /I"{1}" ' +
     '/Fe"{2}" "{3}" "{4}" "{5}"'
 $compileTest = $compileTest -f `
     $developerShell, $luaInclude, $testExecutable, $testSource, $marshalObject, $luaLibrary

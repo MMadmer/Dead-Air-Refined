@@ -181,7 +181,7 @@ function Build-NativeHelpers {
     $developerPrompt = Get-VisualStudioDeveloperPrompt
     $command =
         'call "' + $developerPrompt + '" -arch=x64 -host_arch=x64 && ' +
-        'cl.exe /nologo /O2 /EHsc /std:c++20 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ' +
+        'cl.exe /nologo /O2 /EHsc /std:c++23 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ' +
         '/Fo:"' + $launcherObject + '" /Fe:"' + $launcherOutput + '" "' + $launcherSource + '" ' +
         '/link /SUBSYSTEM:WINDOWS shell32.lib user32.lib'
     & cmd.exe /d /s /c $command
@@ -208,7 +208,7 @@ function Build-NativeHelpers {
         $object = Join-Path $launcherOutputRoot ([IO.Path]::GetFileNameWithoutExtension($source) + ".obj")
         $contentSyncObjects += $object
         $contentSyncCompile +=
-            'cl.exe /nologo /c /O2 /EHsc /std:c++20 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ' +
+            'cl.exe /nologo /c /O2 /EHsc /std:c++23 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE ' +
             '/I"' + $sourceInclude + '" /Fo:"' + $object + '" "' + $source + '" && '
     }
     $contentSyncLinkInputs = ($contentSyncObjects | ForEach-Object { '"' + $_ + '"' }) -join ' '
@@ -217,7 +217,7 @@ function Build-NativeHelpers {
         'call "' + $developerPrompt + '" -arch=x64 -host_arch=x64 && ' +
         $zlibCompile +
         $contentSyncCompile +
-        'cl.exe /nologo /c /O2 /EHsc /std:c++20 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE /DZLIB_WINAPI ' +
+        'cl.exe /nologo /c /O2 /EHsc /std:c++23 /utf-8 /MT /W4 /WX /DUNICODE /D_UNICODE /DZLIB_WINAPI ' +
         '/I"' + $zlibInclude + '" /I"' + $sourceInclude + '" ' +
         '/Fo:"' + $updaterObject + '" "' + $updaterSource + '" && ' +
         'link.exe /nologo /OUT:"' + $updaterOutput + '" /SUBSYSTEM:WINDOWS ' +

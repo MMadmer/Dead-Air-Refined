@@ -20,7 +20,7 @@ target_include_directories(xrVulkanShader
     "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
-target_compile_features(xrVulkanShader PUBLIC cxx_std_20)
+target_compile_features(xrVulkanShader PUBLIC cxx_std_23)
 
 target_compile_definitions(xrVulkanShader PRIVATE NOMINMAX)
 

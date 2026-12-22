@@ -17,7 +17,7 @@ if (NOT TARGET xrVulkanImage)
         gvk_bc.cpp
         gvk_image_write.cpp)
 
-    target_compile_features(xrVulkanImage PUBLIC cxx_std_20)
+    target_compile_features(xrVulkanImage PUBLIC cxx_std_23)
     target_include_directories(xrVulkanImage
         PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
         PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../Externals/stb)

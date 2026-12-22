@@ -34,7 +34,7 @@ $sources = @(
 $testExecutable = Join-Path $outputPath "ltx_test.exe"
 
 $compile = 'call "{0}" -arch=amd64 -host_arch=amd64 >nul && ' +
-    'cl.exe /nologo /O2 /EHsc /std:c++20 /utf-8 /MD /W4 /WX /DXMS_LUADATA_STANDALONE /I"{1}" ' +
+    'cl.exe /nologo /O2 /EHsc /std:c++23 /utf-8 /MD /W4 /WX /DXMS_LUADATA_STANDALONE /I"{1}" ' +
     '/Fo"{2}\\" /Fe"{3}" {4}'
 $compile = $compile -f $developerShell, $include, $outputPath, $testExecutable, ($sources -join ' ')
 & cmd.exe /d /s /c $compile

@@ -251,7 +251,7 @@ The full binary contract and evolution rules are described in
 
 ## 6. Code
 
-- Use C++20 and language features when they do not hurt logic, compatibility,
+- Use C++23 and language features when they do not hurt logic, compatibility,
   or performance.
 - For new associative lookup containers default to the project Swiss-table
   types `xr_flat_hash_map` or `xr_node_hash_map` when safe. Keep `xr_map` when

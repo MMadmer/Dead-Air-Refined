@@ -156,6 +156,13 @@ Apply-RequiredPatch `
         "luaJIT_udata_fastindex(&get_instance_value, &set_instance_value, &property_tag);",
         "luaJIT_udata_instance(L, index)"
     )
+Apply-RequiredPatch `
+    -Repository (Join-Path $repositoryRoot "Externals\luabind") `
+    -Patch (Join-Path $repositoryRoot "patches\luabind-cxx23.patch") `
+    -AppliedFile "luabind\scope.hpp" `
+    -AppliedMarkers @(
+        "scope joined_scope(First&& first, Rest&&... rest)"
+    )
 
 if ($Clean) {
     Remove-BuildDirectory -Path $buildDirectory
