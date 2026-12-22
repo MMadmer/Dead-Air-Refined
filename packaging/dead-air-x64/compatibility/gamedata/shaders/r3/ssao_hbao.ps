@@ -315,13 +315,13 @@ float horizon_occlusion2_4way(float2 deltaUV0,
         float4 r    = sqrt( d2 ) * g_inv_R.xxxx;
         float4 fo   = float4( falloff( r.x ), falloff( r.y ),
                               falloff( r.z ), falloff( r.w ) );
-        float4 flag = ( d2 < g_sqr_R.xxxx ? (1.0f).xxxx : (0.0f).xxxx );
+        float4 flag = select( d2 < g_sqr_R.xxxx, (1.0f).xxxx, (0.0f).xxxx );
         
-        flag *= ( tanS > tanH  ? (1.0f).xxxx : (0.0f).xxxx );
+        flag *= select( tanS > tanH, (1.0f).xxxx, (0.0f).xxxx );
         
         ao  += dot( flag, fo * ( sinS - sinH ) );
-        tanH = ( flag > (0.0f).xxxx ? tanS : tanH );
-        sinH = ( flag > (0.0f).xxxx ? sinS : sinH );
+        tanH = select( flag > (0.0f).xxxx, tanS, tanH );
+        sinH = select( flag > (0.0f).xxxx, sinS, sinH );
         }
 
     return ao;
@@ -416,7 +416,7 @@ float4 calc_hbao(float z, float3 N, float2 tc0, float4 pos2d)
 	
     // Handle remaining directions that are not a multiple of 4. Only define this if the number of directions required
     // is not a multiple of 4.
-    for (i = 4 * (iNumDir/4); i < iNumDir; ++i) {
+    for (int i = 4 * (iNumDir/4); i < iNumDir; ++i) {
         float d     = float(i)*delta;
     	float angle = alpha * d;
 	    float2 dir  = float2(cos(angle), sin(angle));

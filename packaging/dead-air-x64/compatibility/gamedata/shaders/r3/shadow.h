@@ -522,7 +522,7 @@ float dx10_1_hw_hq_7x7( float3 tc )
    {
        [unroll]for( col = -GS2; col <= GS2; col += 2 )
        {
-            float4 v = ( tc.zzzz <= s_smap.Gather( smp_nofilter, SMAP_TC(tc.xy), int2( col, row ) ) ) ? (1.0).xxxx : (0.0).xxxx;
+            float4 v = select( tc.zzzz <= s_smap.Gather( smp_nofilter, SMAP_TC(tc.xy), int2( col, row ) ), (1.0).xxxx, (0.0).xxxx );
 
             if( row == -GS2 ) // top row
             {
