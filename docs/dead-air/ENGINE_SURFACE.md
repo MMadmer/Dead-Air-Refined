@@ -140,7 +140,7 @@ profiled yet - that is the point of the list, not a claim about it.
 
 The largest untouched block that actually runs. 410 files: the control manager
 and its twenty-odd `control_*` behaviours, the state machine templates
-(`monster_state_*_inline.h`), per-species subclasses, `ai_rat_fsm.cpp` (727),
+(`monster_state_*_inline.h`), per-species subclasses,
 `controller.cpp` (804). Every online monster steps this each schedule tick, and
 Dead Air's A-Life keeps a lot of them online.
 

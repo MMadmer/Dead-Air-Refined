@@ -37,12 +37,10 @@ target_sources_grouped(
     FILES
     ../Common/Common.hpp
     ../Common/Config.hpp
-    ../Common/face_smoth_flags.h
     ../Common/FSMacros.hpp
     ../Common/LevelGameDef.h
     ../Common/Noncopyable.hpp
     ../Common/Platform.hpp
-    ../Common/OGF_GContainer_Vertices.hpp
 )
 
 target_sources_grouped(
@@ -343,10 +341,8 @@ target_sources_grouped(
     NAME "Math\\Extensions"
     FILES
     #ChooseTypes.H
-    #client_id.h
     _std_extensions.cpp
     _std_extensions.h
-    _stl_extensions.h
     clsid.cpp
     clsid.h
     fastdelegate.h

@@ -446,7 +446,6 @@ target_sources_grouped(
 #    TARGET xrEngine
 #    NAME ""
 #    FILES
-#    xrLoadSurface.cpp
 #)
 
 target_include_directories(xrEngine

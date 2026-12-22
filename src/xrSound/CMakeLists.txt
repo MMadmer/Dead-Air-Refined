@@ -109,18 +109,12 @@ target_sources_grouped(
 #    TARGET xrSound
 #    NAME "Stream"
 #    FILES
-#    MusicStream.cpp
-#    MusicStream.h
-#    xr_streamsnd.cpp
-#    xr_streamsnd.h
 #)
 
 #target_sources_grouped(
 #    TARGET xrSound
 #    NAME "CDA"
 #    FILES
-#    xr_cda.cpp
-#    xr_cda.h
 #)
 
 target_include_directories(xrSound
