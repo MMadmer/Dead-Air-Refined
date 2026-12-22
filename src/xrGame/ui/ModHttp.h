@@ -6,7 +6,6 @@
 // WinHTTP for the Mods menu: the module updater, the mod catalog, VirusTotal and the review
 // inbox. One session per worker - WinHTTP pools connections per session.
 
-#ifdef XR_PLATFORM_WINDOWS
 #include <winhttp.h>
 
 #include <atomic>
@@ -77,4 +76,3 @@ std::wstring Widen(std::string_view ascii);
 // application/x-www-form-urlencoded value
 xr_string UrlEncode(std::string_view text);
 } // namespace ModHttp
-#endif

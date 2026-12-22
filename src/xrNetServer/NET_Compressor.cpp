@@ -20,12 +20,10 @@
 
 #endif // NET_USE_COMPRESSION
 
-#if 1 // def DEBUG
 // static FILE*    OriginalTrafficDump     = NULL;
 // static FILE*    CompressedTrafficDump   = NULL;
 static FILE* RawTrafficDump = nullptr;
 static FILE* CompressionDump = nullptr;
-#endif // DEBUG
 
 #define NOWARN
 
@@ -243,15 +241,10 @@ void NET_Compressor::done_decoding()
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
-#ifdef CONFIG_PROFILE_LOCKS
-NET_Compressor::NET_Compressor() : pcs(xr_new<Lock>(MUTEX_PROFILE_ID(NET_Compressor))) {}
-#else
 NET_Compressor::NET_Compressor() : pcs(xr_new<Lock>()) {}
-#endif
 
 NET_Compressor::~NET_Compressor()
 {
-#if 1 // def DEBUG
     //if (strstr(Core.Params, "-dump_traffic"))
     //{
     //    fclose(OriginalTrafficDump);
@@ -267,7 +260,6 @@ NET_Compressor::~NET_Compressor()
         fclose(RawTrafficDump);
         RawTrafficDump = nullptr;
     }
-#endif // DEBUG
     xr_delete(pcs);
 }
 
@@ -323,14 +315,6 @@ u16 NET_Compressor::Compress(u8* dest, const u32& dest_size, u8* src, const u32&
     VERIFY(dest);
     VERIFY(src);
     VERIFY(count);
-
-#if 0 // def DEBUG
-    if (strstr(Core.Params, "-dump_traffic"))
-    {
-        fwrite(src, count, 1, OriginalTrafficDump);
-        fflush(OriginalTrafficDump);
-    }
-#endif // DEBUG
 
 #if !NET_USE_COMPRESSION
 
@@ -401,26 +385,6 @@ u16 NET_Compressor::Compress(u8* dest, const u32& dest_size, u8* src, const u32&
     }
     if (g_net_compressor_gather_stats && b_compress_packet)
         _p->compressed_size += compressed_size;
-
-#if 0 // def DEBUG
-    if (strstr(Core.Params, "-dump_traffic"))
-    {
-        fwrite(dest, compressed_size, 1, CompressedTrafficDump);
-        fflush(CompressedTrafficDump);
-    }
-#endif // DEBUG
-
-#if 0 //def DEBUG
-    u8* src_back = (u8*)xr_alloca(count);
-    Decompress(src_back, count, dest, compressed_size);
-    u8* I = src_back;
-    u8* E = src_back + count;
-    u8* J = src;
-    for (; I != E; ++I , ++J)
-    VERIFY (*I == *J);
-
-    pcs->Leave();
-#endif // DEBUG
 
     return (u16(compressed_size));
 

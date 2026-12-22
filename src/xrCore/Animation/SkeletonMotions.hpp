@@ -108,11 +108,7 @@ class XRCORE_API motion_marks
 {
 public:
     using interval = std::pair<float, float>;
-#ifdef _EDITOR
-public:
-#else
 private:
-#endif
     using STORAGE = xr_vector<interval>;
     using ITERATOR = STORAGE::iterator;
     using C_ITERATOR = STORAGE::const_iterator;

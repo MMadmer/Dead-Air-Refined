@@ -109,8 +109,4 @@ private:
 #ifdef DEBUG
     bool dbg_disabled;
 #endif
-#ifdef IK_DBG_STATE_SEQUENCE
-    friend struct dbg_matrises;
-    dbg_matrises m_dbg_matrises;
-#endif
 };

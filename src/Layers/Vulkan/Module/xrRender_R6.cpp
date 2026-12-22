@@ -45,8 +45,6 @@ class R6RendererModule final : public RendererModule
 public:
     const xr_vector<std::pair<pcstr, int>>& ObtainSupportedModes() override
     {
-        ZoneScoped;
-
         if (modes.empty() && xrRender_test_vulkan(reason, sizeof(reason)))
             modes.emplace_back(RENDERER_R6_MODE, 8);
         return modes;
@@ -66,7 +64,6 @@ public:
 
     void SetupEnv(pcstr mode) override
     {
-        ZoneScoped;
         UNUSED(mode);
 
         GEnv.Render = &RImplementation;

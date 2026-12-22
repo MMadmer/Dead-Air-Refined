@@ -115,7 +115,6 @@ void CObjectHandlerPlanner::set_goal(MonsterSpace::EObjectAction object_action, 
     }
 }
 
-#ifdef LOG_ACTION
 LPCSTR CObjectHandlerPlanner::action2string(const _action_id_type& id)
 {
     pstr S = m_temp_string;
@@ -515,7 +514,6 @@ LPCSTR CObjectHandlerPlanner::property2string(const _condition_type& id)
     }
     return (m_temp_string);
 }
-#endif
 
 void CObjectHandlerPlanner::remove_evaluators(IGameObject* object)
 {
@@ -574,9 +572,7 @@ void CObjectHandlerPlanner::setup(CAI_Stalker* object)
 
     set_goal(MonsterSpace::eObjectActionIdle, nullptr, 0, 0, 0, 0);
 
-#if defined(LOG_ACTION) && !defined(MASTER_GOLD)
     set_use_log(!!psAI_Flags.test(aiGOAPObject));
-#endif
 }
 
 void CObjectHandlerPlanner::add_item(CInventoryItem* inventory_item)
@@ -613,9 +609,7 @@ void CObjectHandlerPlanner::remove_item(CInventoryItem* inventory_item)
 
 void CObjectHandlerPlanner::update()
 {
-#if defined(LOG_ACTION) && !defined(MASTER_GOLD)
     if ((psAI_Flags.test(aiGOAPObject) && !m_use_log) || (!psAI_Flags.test(aiGOAPObject) && m_use_log))
         set_use_log(!!psAI_Flags.test(aiGOAPObject));
-#endif
     inherited::update();
 }

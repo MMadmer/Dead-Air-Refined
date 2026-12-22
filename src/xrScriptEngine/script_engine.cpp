@@ -27,7 +27,6 @@
 #include "script_protect.hpp"
 #include "xrCore/XMS/xms_catalog.h"
 
-#include <tracy/TracyLua.hpp>
 
 #include <luabind/class_info.hpp>
 
@@ -139,7 +138,6 @@ string4096 CScriptEngine::g_ca_stdout;
 
 void CScriptEngine::reinit()
 {
-    ZoneScoped;
     stateMapLock.Enter();
     stateMap.reserve(32); // 32 lua states should be enough
     stateMapLock.Leave();
@@ -155,11 +153,7 @@ void CScriptEngine::reinit()
     m_gc_pace_off = false;
     m_no_files.clear();
     // LuaJIT FR1 requires its low-address allocator inside a 64-bit process.
-#if defined(_M_X64)
     m_virtual_machine = luaL_newstate();
-#else
-    m_virtual_machine = lua_newstate(lua_alloc, nullptr);
-#endif
     if (!m_virtual_machine)
     {
         Log("! ERROR : Cannot initialize script virtual machine!");
@@ -708,11 +702,7 @@ void CScriptEngine::lua_error(lua_State* L)
     print_output(L, "", LUA_ERRRUN);
     on_error(L);
 
-#if !XRAY_EXCEPTIONS
-    xrDebug::Fatal(DEBUG_INFO, "LUA error: %s", lua_tostring(L, -1));
-#else
     throw lua_tostring(L, -1);
-#endif
 }
 
 int CScriptEngine::lua_pcall_failed(lua_State* L)
@@ -736,18 +726,6 @@ int CScriptEngine::lua_pcall_failed(lua_State* L)
     return LUA_ERRRUN;
 }
 
-#if !XRAY_EXCEPTIONS
-void CScriptEngine::lua_cast_failed(lua_State* L, const luabind::type_id& info)
-{
-    string128 buf;
-    xr_sprintf(buf, "cannot cast lua value to %s", info.name());
-    print_output(L, "", LUA_ERRRUN, buf);
-    // The fatal alone names the type but not the script - the stack is what identifies the caller.
-    GetInstance(L)->print_stack(L);
-    xrDebug::Fatal(DEBUG_INFO, "LUA error: cannot cast lua value to %s", info.name());
-}
-#endif
-
 void CScriptEngine::setup_callbacks()
 {
 #ifdef USE_DEBUGGER
@@ -757,9 +735,6 @@ void CScriptEngine::setup_callbacks()
     if (!debugger() || !debugger()->Active())
 #endif
     {
-#if !XRAY_EXCEPTIONS
-        luabind::set_error_callback(CScriptEngine::lua_error);
-#endif
 
         // pushing a fresh C closure per protected call was 52% of all Lua garbage
         // (720 GCfuncC per frame measured); cache the handler in the registry keyed by a
@@ -779,9 +754,6 @@ void CScriptEngine::setup_callbacks()
             lua_rawset(L, LUA_REGISTRYINDEX); // pops key+copy, the handler stays on the stack
         });
     }
-#if !XRAY_EXCEPTIONS
-    luabind::set_cast_failed_callback(CScriptEngine::lua_cast_failed);
-#endif
     lua_atpanic(lua(), CScriptEngine::lua_panic);
 }
 
@@ -845,8 +817,6 @@ struct luajit
 
 void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
 {
-    ZoneScoped;
-
     reinit();
     // Nothing below works without a state; the null one used to crash inside luabind instead.
     R_ASSERT2(lua(), "Cannot create the Lua virtual machine: LuaJIT got no memory below 2 GB");
@@ -899,13 +869,10 @@ void CScriptEngine::init(export_func exporter, bool loadGlobalNamespace)
     const bool protectedMode = XMS::Catalog::ProtectedMode();
     if (!protectedMode)
         luajit::open_lib(lua(), LUA_FFILIBNAME, luaopen_ffi);
-#ifndef MASTER_GOLD
     luajit::open_lib(lua(), LUA_DBLIBNAME, luaopen_debug);
-#endif
 
     luaopen_xrluafix(lua());
 
-    tracy::LuaRegister(lua());
 
     // Game scripts doesn't call randomize but use random
     // So, we should randomize in the engine.
@@ -1025,9 +992,7 @@ bool CScriptEngine::process_file_if_exists(LPCSTR file_name, bool warn_if_not_ex
             add_no_file(file_name, string_length);
             return false;
         }
-#ifndef MASTER_GOLD
         Msg("* Loading script: %s", S1);
-#endif
         m_reload_modules = false;
         return load_file_into_namespace(S, *file_name ? file_name : GlobalNamespace);
     }
@@ -1256,9 +1221,6 @@ void CScriptEngine::DestroyScriptThread(const CScriptThread* thread)
 #endif
     try
     {
-#ifndef LUABIND_HAS_BUGS_WITH_LUA_THREADS
-        luaL_unref(lua(), LUA_REGISTRYINDEX, thread->thread_reference());
-#endif
     }
     catch (...)
     {

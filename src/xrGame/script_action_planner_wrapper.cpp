@@ -13,9 +13,7 @@
 
 void CScriptActionPlannerWrapper::setup(CScriptGameObject* object)
 {
-#if defined(LOG_ACTION) && !defined(MASTER_GOLD)
     set_use_log(!!psAI_Flags.test(aiGOAPScript));
-#endif
     luabind::call_member<void>(this, "setup", object);
 }
 
@@ -26,10 +24,8 @@ void CScriptActionPlannerWrapper::setup_static(CScriptActionPlanner* planner, CS
 
 void CScriptActionPlannerWrapper::update()
 {
-#if defined(LOG_ACTION) && !defined(MASTER_GOLD)
     if ((psAI_Flags.test(aiGOAPScript) && !m_use_log) || (!psAI_Flags.test(aiGOAPScript) && m_use_log))
         set_use_log(!!psAI_Flags.test(aiGOAPScript));
-#endif
 
     luabind::call_member<void>(this, "update");
 }

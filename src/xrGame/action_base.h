@@ -49,7 +49,6 @@ protected:
 
 public:
 	pcstr m_action_name{};
-#ifdef LOG_ACTION
     bool m_use_log;
     bool m_switched;
 
@@ -57,7 +56,6 @@ public:
     virtual void debug_log(const EActionStates state_state) const;
     virtual void set_use_log(bool value);
     virtual void show(LPCSTR offset = "");
-#endif
 
 public:
     IC CActionBase(_object_type* object, LPCSTR action_name = "");

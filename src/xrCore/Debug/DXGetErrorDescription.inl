@@ -19,8 +19,6 @@ switch (hr)
 {
 // Commmented out codes are actually alises for other codes
 
-#if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
-
     // -------------------------------------------------------------
     // ddraw.h error codes
     // -------------------------------------------------------------
@@ -216,8 +214,6 @@ switch (hr)
 
     CHK_ERR(DSERR_FXUNAVAILABLE, "Requested effects are not available")
 
-#endif // !WINAPI_FAMILY || WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP
-
     // -------------------------------------------------------------
     // d3d10.h error codes
     // -------------------------------------------------------------
@@ -257,8 +253,6 @@ switch (hr)
     CHK_ERR(D3D11_ERROR_FILE_NOT_FOUND, "File not found")
     CHK_ERR(D3D11_ERROR_TOO_MANY_UNIQUE_VIEW_OBJECTS, "Therea are too many unique view objects.")
     CHK_ERR(D3D11_ERROR_DEFERRED_CONTEXT_MAP_WITHOUT_INITIAL_DISCARD, "Deferred context requires Map-Discard usage pattern")
-
-#if !defined(WINAPI_FAMILY) || WINAPI_FAMILY != WINAPI_FAMILY_PHONE_APP
 
     // -------------------------------------------------------------
     // Direct2D error codes
@@ -349,8 +343,6 @@ switch (hr)
     CHK_ERR(WINCODEC_ERR_INVALIDQUERYCHARACTER, "Invalid character in WIC metadata query.")
     CHK_ERR(WINCODEC_ERR_WIN32ERROR, "General Win32 error encountered during WIC operation.")
     CHK_ERR(WINCODEC_ERR_INVALIDPROGRESSIVELEVEL, "Invalid level for progressive WIC image decode.")
-
-#endif // !WINAPI_FAMILY || WINAPI_FAMILY != WINAPI_FAMILY_PHONE_APP
 
     // -------------------------------------------------------------
     // DXUT error codes

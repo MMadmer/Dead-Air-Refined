@@ -16,19 +16,13 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 
 #include <bit>
-#if defined(XR_PLATFORM_WINDOWS)
 #include <intrin.h>
-#endif
 
 namespace
 {
 u64 read_save_profile_cycles()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     return __rdtsc();
-#else
-    return 0;
-#endif
 }
 }
 

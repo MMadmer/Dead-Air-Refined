@@ -3,7 +3,6 @@
 
 #pragma once
 
-#if defined(XR_PLATFORM_WINDOWS)
 // the file system's _import_ (Common/FSMacros.hpp) is one of litehtml's names
 #pragma push_macro("_import_")
 #undef _import_
@@ -125,4 +124,3 @@ private:
 
     xr_map<xr_string, Picture> m_pictures;
 };
-#endif

@@ -25,9 +25,7 @@ protected:
 public:
     CPropertyEvaluatorConst(_value_type value, LPCSTR evaluator_name = "") : m_value(value)
     {
-#if 1//def LOG_ACTION //Alundaio: m_evaluator_name
         this->m_evaluator_name = evaluator_name;
-#endif
     }
 
     virtual _value_type evaluate()

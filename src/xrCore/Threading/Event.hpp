@@ -2,24 +2,9 @@
 
 #include "xrCore/xr_types.h"
 
-#if defined(XR_PLATFORM_POSIX)
-#   include <pthread.h>
-#endif
-
 class XRCORE_API Event
 {
     void* handle;
-#if defined(XR_PLATFORM_POSIX)
-    struct EventHandle
-    {
-        pthread_mutex_t mutex;
-        pthread_cond_t cond;
-        bool signaled;
-    };
-
-private:
-    EventHandle m_id;
-#endif
 
 public:
     Event() noexcept;

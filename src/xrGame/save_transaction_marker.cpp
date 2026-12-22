@@ -81,7 +81,6 @@ ReadResult read(pcstr path, State& state)
 {
     state = {};
     std::array<u8, markerSize> contents{};
-#if defined(XR_PLATFORM_WINDOWS)
     const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
         nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -100,19 +99,6 @@ ReadResult read(pcstr path, State& state)
     CloseHandle(file);
     if (!readSucceeded)
         return ReadResult::Invalid;
-#else
-    const int file = open(path, O_RDONLY);
-    if (file < 0)
-        return errno == ENOENT ? ReadResult::Missing : ReadResult::Error;
-
-    struct stat info;
-    const ssize_t bytesRead = ::read(file, contents.data(), contents.size());
-    const bool readSucceeded = fstat(file, &info) == 0 && info.st_size == static_cast<off_t>(markerSize) &&
-        bytesRead == static_cast<ssize_t>(contents.size());
-    close(file);
-    if (!readSucceeded)
-        return ReadResult::Invalid;
-#endif
     return parse(contents, state);
 }
 }

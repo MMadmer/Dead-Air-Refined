@@ -78,7 +78,7 @@ void CKinematicsAnimated::Bone_Motion_Stop_IM(CBoneData* bd, CBlend* handle)
     LL_GetBlendInstance(bd->GetSelfID()).blend_remove(handle);
 }
 
-#if (defined DEBUG || defined _EDITOR)
+#if defined(DEBUG)
 
 std::pair<LPCSTR, LPCSTR> CKinematicsAnimated::LL_MotionDefName_dbg(MotionID ID)
 {
@@ -688,8 +688,6 @@ void CKinematicsAnimated::UpdateTracks()
     if (Update_LastTime == Device.dwTimeGlobal)
         return;
 
-    ZoneScoped;
-
     u32 DT = Device.dwTimeGlobal - Update_LastTime;
     if (DT > 66)
         DT = 66;
@@ -864,12 +862,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
         {
             if (!FS.exist(fn, "$game_meshes$", _path))
             {
-#ifdef _EDITOR
-                Msg("! Can't find motion file '%s'.", nm);
-                return;
-#else
                 xrDebug::Fatal(DEBUG_INFO, "Can't find motion file '%s'\nsection '%s'\nmodel '%s'", _path, current_player_hud_sect.c_str(), N);
-#endif
             }
         }
 
@@ -1121,7 +1114,6 @@ void CKinematicsAnimated::LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* p
     RES.mk_xform(Result.Q, Result.T);
     bi.mTransform.mul_43(*parent, RES);
 #ifdef DEBUG
-#ifndef _EDITOR
     if (!check_scale(RES))
     {
         VERIFY(check_scale(bi.mTransform));
@@ -1141,7 +1133,6 @@ void CKinematicsAnimated::LL_BoneMatrixBuild(CBoneInstance& bi, const Fmatrix* p
 //	Msg("bone %s",*bd->name)	;
 //}
 // BONE_INST.mPrevTransform.set(RES);
-#endif
 #endif
 }
 
@@ -1233,26 +1224,4 @@ void CKinematicsAnimated::SetUpdateTracksCalback(IUpdateTracksCallback* callback
 }
 
 void CKinematicsAnimated::SetBlendDestroyCallback(IBlendDestroyCallback* cb) { m_blend_destroy_callback = cb; }
-#ifdef _EDITOR
-MotionID CKinematicsAnimated::ID_Motion(LPCSTR N, u16 slot)
-{
-    MotionID motion_ID;
-    if (slot < MAX_ANIM_SLOT)
-    {
-        shared_motions* s_mots = &m_Motions[slot].motions;
-        // find in cycles
-        accel_map::iterator I = s_mots->cycle()->find(pstr(N));
-        if (I != s_mots->cycle()->end())
-            motion_ID.set(slot, I->second);
-        if (!motion_ID.valid())
-        {
-            // find in fx's
-            accel_map::iterator I = s_mots->fx()->find(pstr(N));
-            if (I != s_mots->fx()->end())
-                motion_ID.set(slot, I->second);
-        }
-    }
-    return motion_ID;
-}
-#endif
 } // namespace xray::render::RENDER_NAMESPACE

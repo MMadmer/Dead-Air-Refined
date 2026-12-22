@@ -313,10 +313,6 @@ public:
     const ref_geom& volume_point() const { return g_accum_point; }
     const ref_geom& volume_spot() const { return g_accum_spot; }
     const ref_geom& volume_omnipart() const { return g_accum_omnipart; }
-#if 0 // kept for historical reasons
-    ref_shader s_flip;
-    ref_geom g_flip;
-#endif
 private:
     float im_noise_time;
     u32 im_noise_shift_w;
@@ -507,9 +503,6 @@ public:
     void phase_combine();
     void phase_combine_volumetric();
     void phase_pp();
-#if 0 // kept for historical reasons
-    void phase_flip();
-#endif
     // The upscale slot (r4_rendertarget_phase_upscale.cpp).
     bool upscale_ready() const; // the targets and shaders it needs exist
     void phase_reactive(); // rt_Reactive from the opaque scene grab against the finished scene

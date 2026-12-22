@@ -266,9 +266,7 @@ void game_sv_CaptureTheArtefact::SM_SwitchOnNextActivePlayer()
             return;
     };
     SM_SwitchOnPlayer(pNewObject);
-#ifndef MASTER_GOLD
     Msg("---SM Switched on player %s", pNewObject->cName().c_str());
-#endif // #ifndef MASTER_GOLD
 };
 
 bool game_sv_CaptureTheArtefact::CheckForRoundStart()
@@ -509,10 +507,8 @@ void game_sv_CaptureTheArtefact::OnPlayerReady(ClientID id_who)
         }
 //------------------------------------------------------------
 
-#ifndef MASTER_GOLD
         VERIFY(xrCData->ps);
         Msg("---Respawning player %s - he's ready", xrCData->ps->getName());
-#endif // #ifndef MASTER_GOLD
         RespawnPlayer(id_who, false);
         pOwner = xrCData->owner;
         CSE_ALifeCreatureActor* pA = smart_cast<CSE_ALifeCreatureActor*>(pOwner);
@@ -563,9 +559,7 @@ void game_sv_CaptureTheArtefact::Create(shared_str& options)
     VERIFY(teams.size() >= 2);
     teams[etGreenTeam].score = 0;
     teams[etBlueTeam].score = 0;
-#ifndef MASTER_GOLD
     Msg("---Starting new round, scores: [ %d : %d ]", teams[etGreenTeam].score, teams[etBlueTeam].score);
-#endif // #ifndef MASTER_GOLD
     m_iMoney_for_BuySpawn = READ_IF_EXISTS(pSettings, r_s32, "capturetheartefact_gamedata", "spawn_cost", -10000);
     m_not_free_ammo_str = READ_IF_EXISTS(pSettings, r_string, "capturetheartefact_gamedata", "not_free_ammo", "");
 }
@@ -1861,18 +1855,14 @@ void game_sv_CaptureTheArtefact::FillDeathActorRejectItems(CSE_ActorMP* actor, x
         PIItem item = pActor->inventory().ItemFromSlot(active_slot);
         if (!item)
         {
-#ifndef MASTER_GOLD
             Msg("! ERROR: item from slot %d is NULL", active_slot);
-#endif // #ifndef MASTER_GOLD
             return;
         }
 
         CSE_Abstract* server_item = m_server->ID_to_entity(item->object_id());
         if (!server_item)
         {
-#ifndef MASTER_GOLD
             Msg("! ERROR: server entity is NULL, object ID[%d]", item->object_id());
-#endif // #ifndef MASTER_GOLD
             return;
         }
 
@@ -2027,10 +2017,8 @@ void game_sv_CaptureTheArtefact::RespawnClient(xrClientData const* pclient)
 {
     if (pclient->ps->testFlag(GAME_PLAYER_FLAG_VERY_VERY_DEAD))
     {
-#ifndef MASTER_GOLD
         VERIFY(pclient->ps);
         Msg("---Respawning dead player [%s]", pclient->ps->getName());
-#endif // #ifndef MASTER_GOLD
         RespawnPlayer(pclient->ID, true);
         VERIFY(pclient->ps);
         TGameIDToBoughtFlag::const_iterator buyer_iter = m_dead_buyers.find(pclient->ID);
@@ -2191,9 +2179,7 @@ void game_sv_CaptureTheArtefact::StartNewRound()
     RespawnDeadPlayers();
     m_item_respawner.respawn_level_items();
     VERIFY(TeamList.size() >= 2);
-#ifndef MASTER_GOLD
     Msg("---Starting new round, scores: [ %d : %d ]", teams[etGreenTeam].score, teams[etBlueTeam].score);
-#endif // #ifndef MASTER_GOLD
 }
 
 void game_sv_CaptureTheArtefact::PrepareClientForNewRound(IClient* client)

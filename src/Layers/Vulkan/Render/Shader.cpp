@@ -66,10 +66,6 @@ bool SPass::equal(const SPass& other) const
         return false;
     if (C != other.C)
         return false;
-#ifdef _EDITOR
-    if (M != other.M)
-        return false;
-#endif
     return true;
 }
 

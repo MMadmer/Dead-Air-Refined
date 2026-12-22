@@ -97,20 +97,15 @@ public:
 
 inline HANDLE CreateMailSlotByName(LPCSTR slotName)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     HANDLE hSlot = CreateMailslot(slotName,
         0, // no maximum message size
         MAILSLOT_WAIT_FOREVER, // no time-out for operations
         (LPSECURITY_ATTRIBUTES)nullptr); // no security attributes
     return hSlot;
-#else
-    return nullptr;
-#endif
 }
 
 inline BOOL CheckExisting(LPCSTR slotName)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     HANDLE hFile;
     BOOL res;
     hFile = CreateFile(slotName, GENERIC_WRITE,
@@ -120,14 +115,10 @@ inline BOOL CheckExisting(LPCSTR slotName)
     if (res)
         CloseHandle(hFile);
     return res;
-#else
-    return FALSE;
-#endif
 }
 
 inline BOOL SendMailslotMessage(LPCSTR slotName, CMailSlotMsg& msg)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     BOOL fResult;
     HANDLE hFile;
     DWORD cbWritten;
@@ -142,14 +133,10 @@ inline BOOL SendMailslotMessage(LPCSTR slotName, CMailSlotMsg& msg)
     fResult = CloseHandle(hFile);
     R_ASSERT(fResult);
     return fResult;
-#else
-    return FALSE;
-#endif
 }
 
 inline BOOL CheckMailslotMessage(HANDLE hSlot, CMailSlotMsg& msg)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     DWORD cbMessage, cMessage, cbRead;
     BOOL fResult;
     HANDLE hEvent;
@@ -178,7 +165,4 @@ inline BOOL CheckMailslotMessage(HANDLE hSlot, CMailSlotMsg& msg)
     R_ASSERT(fResult);
     CloseHandle(hEvent);
     return fResult;
-#else
-    return FALSE;
-#endif
 }

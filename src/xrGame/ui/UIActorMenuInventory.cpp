@@ -312,9 +312,7 @@ void CUIActorMenu::OnInventoryAction(PIItem pItem, u16 action_type)
             pl.type = eItemPlaceRuck;
             pl.slot_id = GRENADE_SLOT;
         }
-#ifndef MASTER_GOLD
         Msg("item place [%d]", pl);
-#endif // #ifndef MASTER_GOLD
 
         if (pl.type == eItemPlaceSlot)
             lst_to_add = GetSlotList(pl.slot_id);

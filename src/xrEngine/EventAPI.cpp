@@ -150,18 +150,14 @@ void msParse(pcstr c)
     }
     if (0 == xr_stricmp(c, "quit"))
     {
-#ifdef XR_PLATFORM_WINDOWS // XXX: fix
         TerminateProcess(GetCurrentProcess(), 0);
         Console->Execute("quit");
-#endif
     }
 }
 #endif
 
 void CEventAPI::OnFrame()
 {
-    ZoneScoped;
-
 #ifdef DEBUG
     msRead();
 #endif

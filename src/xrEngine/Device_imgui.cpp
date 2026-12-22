@@ -7,8 +7,6 @@ void CRenderDevice::InitializeImGui()
     if (m_imgui_context)
         return;
 
-    ZoneScoped;
-
     IMGUI_CHECKVERSION();
 
     ImGui::SetAllocatorFunctions(
@@ -95,10 +93,6 @@ void CRenderDevice::InitializeImGui()
         SDL_WindowFlags sdl_flags = SDL_WINDOW_HIDDEN;
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? SDL_WINDOW_BORDERLESS : 0;
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoDecoration) ? 0 : SDL_WINDOW_RESIZABLE;
-#if !defined(XR_PLATFORM_WINDOWS)
-        // Under Windows Platform_ShowWindow does it.
-        sdl_flags |= (viewport->Flags & ImGuiViewportFlags_NoTaskBarIcon) ? SDL_WINDOW_UTILITY : 0;
-#endif
         sdl_flags |= (viewport->Flags & ImGuiViewportFlags_TopMost) ? SDL_WINDOW_ALWAYS_ON_TOP : 0;
 
         const auto vd = IM_NEW(ImGuiViewportData)
@@ -131,7 +125,6 @@ void CRenderDevice::InitializeImGui()
     platform_io.Platform_ShowWindow = [](ImGuiViewport* viewport)
     {
         const auto vd = static_cast<ImGuiViewportData*>(viewport->PlatformUserData);
-#if defined(XR_PLATFORM_WINDOWS)
         const HWND hwnd = static_cast<HWND>(viewport->PlatformHandleRaw);
 
         // SDL hack: Hide icon from task bar
@@ -150,7 +143,6 @@ void CRenderDevice::InitializeImGui()
             ::ShowWindow(hwnd, SW_SHOWNA);
             return;
         }
-#endif
         SDL_ShowWindow(vd->Window);
     };
 
@@ -223,8 +215,6 @@ void CRenderDevice::DestroyImGui()
 {
     if (!m_imgui_context)
         return;
-
-    ZoneScoped;
 
     m_imgui_render->OnDeviceDestroy();
     GEnv.RenderFactory->DestroyImGuiRender(m_imgui_render);

@@ -753,7 +753,6 @@ void CDetailManager::ms_Release(SlotPart& part)
 
 void CDetailManager::ms_Calc()
 {
-    ZoneScoped;
     MeshPath* m = m_mesh;
     if (!m || !m->ready)
         return;
@@ -881,7 +880,6 @@ void CDetailManager::ms_FramePrepare(CBackend& cmd_list)
     WaitForCalc();
     if (!m->batch_pending)
         return;
-    ZoneScoped;
     gvk::Context* context = HW.get_context(cmd_list.context_id);
     {
         // Copies out of the staging ring: the layer orders them against the passes reading the pool.
@@ -1126,7 +1124,6 @@ bool RenderMeshDump(CDetailManager& dm, CBackend& cmd_list, const CDetailManager
 
 void CDetailManager::ms_Render(CBackend& cmd_list, const bool collectStats, const CFrustum* frustum, const u32 dumps)
 {
-    ZoneScoped;
     // The vertex path's geometry, for the parts it draws in the same pass.
     cmd_list.set_Geometry(hw_Geom);
     for (u32 dump = 0; dump < dump_count; ++dump)

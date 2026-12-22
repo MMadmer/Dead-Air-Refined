@@ -193,8 +193,6 @@ ICF float CalcSSA(float& distSQ, Fvector& C, float R)
 
 void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform, Fvector& Center)
 {
-    ZoneScoped;
-
     CRender& RI = RImplementation;
 
     if (pVisual->vis.marker[context_id] == marker)
@@ -317,8 +315,6 @@ void R_dsgraph_structure::insert_dynamic(IRenderable* root, dxRender_Visual* pVi
 
 void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
 {
-    ZoneScoped;
-
     if (o.rt_skip_static && pVisual->rt_static)
         return;
 
@@ -426,8 +422,6 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* pVisual, Fmatrix& xform)
 {
-    ZoneScoped;
-
     if (!pVisual)
         return;
 
@@ -514,8 +508,6 @@ void R_dsgraph_structure::add_leafs_dynamic(IRenderable* root, dxRender_Visual* 
 
 void R_dsgraph_structure::add_leafs_static(dxRender_Visual* pVisual, bool lod_managed)
 {
-    ZoneScoped;
-
     if (pVisual->vis.marker[context_id] == marker)
         return;
 
@@ -747,8 +739,6 @@ BOOL R_dsgraph_structure::add_Dynamic(dxRender_Visual* pVisual, u32 planes) // n
 
 void R_dsgraph_structure::add_static(dxRender_Visual* pVisual, const CFrustum& view, u32 planes, bool lod_managed)
 {
-    ZoneScoped;
-
     vis_data& vis = pVisual->vis;
 
     if (vis.marker[context_id] == marker)
@@ -981,8 +971,6 @@ void R_dsgraph_structure::add_static_sector(CSector* sector, const CFrustum& vie
 void R_dsgraph_structure::load(const xr_vector<CSector::level_sector_data_t>& sectors_data,
     const xr_vector<CPortal::level_portal_data_t>& portals_data)
 {
-    ZoneScoped;
-
     const auto portals_count = portals_data.size();
     const auto sectors_count = sectors_data.size();
 
@@ -1027,8 +1015,6 @@ void R_dsgraph_structure::unload()
 // sub-space rendering - main procedure
 bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
 {
-    ZoneScoped;
-
     deferred_static_visuals.clear();
     defer_static_main_thread_work = defer_main_thread_work;
     marker++; // !!! critical here
@@ -1062,10 +1048,6 @@ bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
     gd_walk = u8(da_gpu_trees_view_begin(*this));
 
     // Determine visibility for static geometry hierarchy
-#if 0
-    static xr_vector<Task*> static_geo_tasks;
-    static_geo_tasks.resize(PortalTraverser.r_sectors.size());
-#endif
 
     // A cached lamp face: its statics are in the slot, its trees on the fill's list. The portal walk above stays - the
     // moving casters are tested against the sectors it reached.
@@ -1087,27 +1069,7 @@ bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
 
             for (u32 v_it = 0; v_it < sector->r_frustums[context_id].size(); v_it++)
             {
-#if 0
-                const auto traverse_children = [&, this](const TaskRange<size_t>& range)
-                {
-                    for (size_t id = range.cbegin(); id != range.cend(); ++id)
-                    {
-                        const auto& view = sector->r_frustums[context_id][v_it];
-                        add_static(children[id], view, view.getMask());
-                    }
-                };
-
-                if (o.mt_calculate) // NOTE: this code doesn't work until visuals maps are separated by worker ID.
-                {
-                    static_geo_tasks[s_it] = &xr_parallel_for(TaskRange<size_t>(0, children.size()), false, traverse_children);
-                }
-                else
-                {
-                    traverse_children(TaskRange<size_t>(0, children.size()));
-                }
-#else
                 add_static_sector(sector, sector->r_frustums[context_id][v_it]);
-#endif
             }
         }
     }
@@ -1118,8 +1080,6 @@ bool R_dsgraph_structure::build_subspace_static(bool defer_main_thread_work)
 
 void R_dsgraph_structure::build_subspace_dynamic()
 {
-    ZoneScoped;
-
     defer_static_main_thread_work = false;
     for (const auto& deferred : deferred_static_visuals)
     {

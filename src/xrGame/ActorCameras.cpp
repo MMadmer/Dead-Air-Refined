@@ -334,8 +334,6 @@ void CActor::cam_Update(float dt, float fFOV)
     if (m_holder)
         return;
 
-    ZoneScoped;
-
     if (this == Level().CurrentViewEntity())
     {
         // Yaw has to keep accumulating unwrapped: camUpdateLadder builds lim_yaw around the

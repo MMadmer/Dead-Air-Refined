@@ -30,10 +30,8 @@ void XRNETSERVER_API fill_auth_check_params(xr_auth_strings_t& ignore, xr_auth_s
     check.push_back(shared_str(FS.update_path(config, "$game_textures$", "wpn\\wpn_crosshair_l85.dds")));
     check.push_back(shared_str(FS.update_path(config, "$game_textures$", "wpn\\wpn_crosshair_rpg.dds")));
 
-#ifndef MASTER_GOLD
     // ODE is a static library in Master Gold builds
     check.push_back(shared_str("ODE"));
-#endif
     check.push_back(shared_str("xrCDB"));
     check.push_back(shared_str("xrCore"));
     //check.push_back(shared_str("xrGame"));

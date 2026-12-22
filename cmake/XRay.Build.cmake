@@ -25,13 +25,7 @@ add_compile_definitions(
     $<$<CONFIG:Debug>:_DEBUG>
     $<$<CONFIG:Debug,Mixed>:DEBUG>
     $<$<CONFIG:Mixed>:MIXED>
-    $<$<CONFIG:Release,ReleaseMasterGold>:NDEBUG>
-    # Tracy profiler
-    $<$<BOOL:${XRAY_ENABLE_TRACY}>:TRACY_ENABLE>
-    $<$<BOOL:${XRAY_ENABLE_TRACY}>:TRACY_NO_FRAME_IMAGE>
-    # Luabind
-    $<$<CONFIG:ReleaseMasterGold>:LUABIND_NO_EXCEPTIONS>
-    $<$<CONFIG:ReleaseMasterGold>:LUABIND_NO_ERROR_CHECKING>
+    $<$<CONFIG:Release>:NDEBUG>
 )
 
 # Link-time optimization
@@ -39,17 +33,13 @@ include(CheckIPOSupported)
 check_ipo_supported(RESULT LTO_IS_SUPPORTED)
 if (LTO_IS_SUPPORTED)
     set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
-    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASEMASTERGOLD ON)
 endif()
 
 # Main compiler settings
-if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-    include(XRay.Compiler.MSVC)
-elseif (CMAKE_CXX_COMPILER_ID MATCHES "GNU|LCC|Clang")
-    include(XRay.Compiler.GNULike)
-else()
-    message(FATAL_ERROR "Unsupported or unknown compiler.")
+if (NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+    message(FATAL_ERROR "The engine is built with MSVC.")
 endif()
+include(XRay.Compiler.MSVC)
 
 # https://gitlab.kitware.com/cmake/cmake/-/issues/25650
 if (CMAKE_VERSION VERSION_EQUAL "3.28.2" AND CMAKE_UNITY_BUILD)
@@ -76,7 +66,6 @@ message(DEBUG "           Global: ${CMAKE_CXX_FLAGS}")
 message(DEBUG "            Debug: ${CMAKE_CXX_FLAGS_DEBUG}")
 message(DEBUG "            Mixed: ${CMAKE_CXX_FLAGS_MIXED}")
 message(DEBUG "          Release: ${CMAKE_CXX_FLAGS_RELEASE}")
-message(DEBUG "ReleaseMasterGold: ${CMAKE_CXX_FLAGS_RELEASEMASTERGOLD}")
 
 message(DEBUG)
 message(DEBUG "C Flags:")
@@ -84,7 +73,6 @@ message(DEBUG "           Global: ${CMAKE_C_FLAGS}")
 message(DEBUG "            Debug: ${CMAKE_C_FLAGS_DEBUG}")
 message(DEBUG "            Mixed: ${CMAKE_C_FLAGS_MIXED}")
 message(DEBUG "          Release: ${CMAKE_C_FLAGS_RELEASE}")
-message(DEBUG "ReleaseMasterGold: ${CMAKE_C_FLAGS_RELEASEMASTERGOLD}")
 message(DEBUG)
 
 unset(LTO_IS_SUPPORTED)

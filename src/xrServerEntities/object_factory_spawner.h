@@ -1,6 +1,5 @@
 #pragma once
 
-#ifndef MASTER_GOLD
 #include "clsid_game.h"
 
 namespace xray
@@ -444,4 +443,3 @@ constexpr SpawnCategory try_detect_spawn_category(pcstr kind, pcstr wpclass, CLA
     return category;
 }
 } // namespace xray
-#endif // MASTER_GOLD

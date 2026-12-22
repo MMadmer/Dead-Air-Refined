@@ -71,7 +71,6 @@ void CSE_Visual::OnChangeAnim(PropValue* sender)
     abstract->set_editor_flag(IServerEntity::flVisualAnimationChange);
 }
 
-#ifndef MASTER_GOLD
 void CSE_Visual::FillProps(LPCSTR pref, PropItemVec& items)
 {
     IServerEntity* abstract = smart_cast<IServerEntity*>(this);
@@ -84,7 +83,6 @@ void CSE_Visual::FillProps(LPCSTR pref, PropItemVec& items)
     V->OnChangeEvent.bind(this, &CSE_Visual::OnChangeAnim);
     PHelper().CreateFlag8(items, PrepareKey(pref, abstract->name(), "Model" DELIMITER "Obstacle"), &flags, flObstacle);
 }
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_Animated
@@ -101,7 +99,6 @@ void CSE_Motion::OnChangeMotion(PropValue* sender)
     abstract->set_editor_flag(IServerEntity::flMotionChange);
 }
 
-#ifndef MASTER_GOLD
 void CSE_Motion::FillProps(LPCSTR pref, PropItemVec& items)
 {
     IServerEntity* abstract = smart_cast<IServerEntity*>(this);
@@ -110,4 +107,3 @@ void CSE_Motion::FillProps(LPCSTR pref, PropItemVec& items)
         PHelper().CreateChoose(items, PrepareKey(pref, abstract->name(), "Motion"), &motion_name, smGameAnim);
     V->OnChangeEvent.bind(this, &CSE_Motion::OnChangeMotion);
 }
-#endif // #ifndef MASTER_GOLD

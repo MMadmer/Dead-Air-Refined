@@ -120,9 +120,7 @@ void CUIMpTradeWnd::SetInfoString(LPCSTR str)
 {
     m_static_information->SetText(str);
     m_static_information->ResetColorAnimation();
-#ifndef MASTER_GOLD
     Msg("Buy menu message:%s", str);
-#endif // #ifndef MASTER_GOLD
 }
 
 void CUIMpTradeWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { CUIWndCallback::OnEvent(pWnd, msg, pData); }

@@ -77,7 +77,6 @@ bool CUIDialogWnd::IR_process()
 
 void CUIDialogWnd::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIWindow::FillDebugInfo();
 
     if (ImGui::CollapsingHeader(CUIDialogWnd::GetDebugType()))
@@ -85,7 +84,6 @@ void CUIDialogWnd::FillDebugInfo()
         ImGui::LabelText("Current holder", "%s", m_pParentHolder ? m_pParentHolder->GetDebugType() : "none");
         ImGui::LabelText("Work in pause", m_bWorkInPause ? "true" : "false");
     }
-#endif
 }
 
 CDialogHolder* CurrentDialogHolder();

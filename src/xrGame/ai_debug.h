@@ -39,7 +39,6 @@
 #define aiDrawGameGraphRealPos (1 << 28)
 #endif // DEBUG
 
-#if defined(DEBUG) || !defined(MASTER_GOLD)
 #define aiALife (1 << 5)
 #define aiIgnoreActor (1 << 24)
 #define aiObstaclesAvoiding (1 << 28)
@@ -47,4 +46,3 @@
 #define aiUseSmartCovers (1 << 30)
 #define aiUseSmartCoversAnimationSlot (1 << 31)
 extern Flags32 psAI_Flags;
-#endif // defined(DEBUG) || !defined(MASTER_GOLD)

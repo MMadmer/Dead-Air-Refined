@@ -26,7 +26,6 @@ int GetGameDistribution()
 {
     int KeyValue = 0;
 
-#ifdef XR_PLATFORM_WINDOWS
     HKEY KeyCDKey = 0;
 
     long res = RegOpenKeyEx(REGISTRY_BASE, REGISTRY_PATH, 0, KEY_READ, &KeyCDKey);
@@ -47,7 +46,6 @@ int GetGameDistribution()
     {
         return int(0);
     };
-#endif
     return KeyValue;
 }
 
@@ -76,13 +74,4 @@ void GetGameID(int* GameID, int verID)
 {
     *GameID = int(GAMESPY_GAMEID);
 
-#ifdef DEMO_BUILD
-    switch (verID)
-    {
-    case 1: *GameID = int(1067); break;
-    case 2: *GameID = int(1576); break;
-    case 3: *GameID = int(1620); break;
-    default: *GameID = int(GAMESPY_GAMEID); break;
-    }
-#endif
 }

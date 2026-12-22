@@ -15,7 +15,6 @@
 #include "Inventory.h"
 #include "da_ai_knowledge.h"
 
-//#define SIGHT_TEST
 
 void CSightAction::initialize()
 {
@@ -123,17 +122,11 @@ bool CSightAction::target_reached()
 void CSightAction::execute_current_direction()
 {
     object().movement().m_head.target = object().movement().m_head.current;
-#ifdef SIGHT_TEST
-    Msg("%6d eSightTypeCurrentDirection", Device.dwTimeGlobal);
-#endif
 }
 
 void CSightAction::execute_path_direction()
 {
     object().sight().SetDirectionLook();
-#ifdef SIGHT_TEST
-    Msg("%6d eSightTypePathDirection", Device.dwTimeGlobal);
-#endif
 }
 
 void CSightAction::execute_direction()
@@ -141,9 +134,6 @@ void CSightAction::execute_direction()
     m_vector3d.getHP(object().movement().m_head.target.yaw, object().movement().m_head.target.pitch);
     object().movement().m_head.target.yaw *= -1;
     object().movement().m_head.target.pitch *= -1;
-#ifdef SIGHT_TEST
-    Msg("%6d eSightTypeDirection", Device.dwTimeGlobal);
-#endif
 }
 
 void CSightAction::execute_position(Fvector const& look_position)
@@ -155,9 +145,6 @@ void CSightAction::execute_position(Fvector const& look_position)
         object().sight().SetPointLookAngles(
             m_vector3d, object().movement().m_head.target.yaw, object().movement().m_head.target.pitch, look_position);
 
-#ifdef SIGHT_TEST
-    Msg("%6d %s", Device.dwTimeGlobal, m_torso_look ? "eSightTypeFirePosition" : "eSightTypePosition");
-#endif
 }
 
 void CSightAction::execute_object()
@@ -193,9 +180,6 @@ void CSightAction::execute_object()
     if (m_no_pitch)
         object().movement().m_head.target.pitch = 0.f;
 
-#ifdef SIGHT_TEST
-    Msg("%6d %s", Device.dwTimeGlobal, m_torso_look ? "eSightTypeFireObject" : "eSightTypeObject");
-#endif
 }
 
 void CSightAction::execute_cover()
@@ -204,10 +188,6 @@ void CSightAction::execute_cover()
         object().sight().SetLessCoverLook(m_object->ai_location().level_vertex(), PI, m_path);
     else
         object().sight().SetLessCoverLook(m_object->ai_location().level_vertex(), m_path);
-#ifdef SIGHT_TEST
-    Msg("%6d %s [%f] -> [%f]", Device.dwTimeGlobal, m_torso_look ? "eSightTypeFireCover" : "eSightTypeCover",
-        object().movement().m_body.current.yaw, object().movement().m_body.target.yaw);
-#endif
 }
 
 void CSightAction::execute_search()
@@ -218,9 +198,6 @@ void CSightAction::execute_search()
     else
         object().sight().SetLessCoverLook(m_object->ai_location().level_vertex(), m_path);
     object().movement().m_head.target.pitch = PI_DIV_4;
-#ifdef SIGHT_TEST
-    Msg("%6d %s", Device.dwTimeGlobal, m_torso_look ? "eSightTypeFireSearch" : "eSightTypeSearch");
-#endif
 }
 
 void CSightAction::initialize_cover_look_over()

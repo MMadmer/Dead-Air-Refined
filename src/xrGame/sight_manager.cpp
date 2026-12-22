@@ -23,7 +23,6 @@ static Fvector const s_danger_factors = {.0f, .50f, .50f};
 static Fvector const s_free_factors = {.25f, .25f, .50f};
 static float const s_factor_lerp_speed = 1.f;
 
-//#define SIGHT_DEBUG
 
 CSightManager::CSightManager(CAI_Stalker* object) : inherited(object)
 {
@@ -123,16 +122,6 @@ void CSightManager::Exec_Look(float time_delta)
     if (current_action().change_head_speed())
         head_speed = current_action().head_speed();
 
-#ifdef SIGHT_DEBUG
-    if (object().cName() == "level_prefix_stalker")
-    {
-        Msg("[%6d][%s] BEFORE BODY [%f] -> [%f]", Device.dwTimeGlobal, object().cName().c_str(),
-            object().movement().m_body.current.yaw, object().movement().m_body.target.yaw);
-        Msg("[%6d][%s] BEFORE HEAD [%f] -> [%f]", Device.dwTimeGlobal, object().cName().c_str(),
-            object().movement().m_head.current.yaw, object().movement().m_head.target.yaw);
-    }
-#endif // #ifdef SIGHT_DEBUG
-
 // static CStatGraph* s_stats_graph	= 0;
 // if ( !s_stats_graph ) {
 //	s_stats_graph					= new CStatGraph();
@@ -181,25 +170,6 @@ void CSightManager::Exec_Look(float time_delta)
         Msg("%6d [%s] after2 body[%f]->[%f], head[%f]->[%f]", Device.dwTimeGlobal, object().cName().c_str(),
             body.current.yaw, body.target.yaw, head.current.yaw, head.target.yaw);
 #endif // #ifdef DEBUG
-
-#ifdef SIGHT_DEBUG
-    // normalizing torso angles
-    body.current.yaw = angle_normalize_signed(body.current.yaw);
-    body.current.pitch = angle_normalize_signed(body.current.pitch);
-
-    // normalizing head angles
-    head.current.yaw = angle_normalize_signed(head.current.yaw);
-    head.current.pitch = angle_normalize_signed(head.current.pitch);
-
-    if (object().cName() == "level_prefix_stalker")
-    {
-        Msg("[%6d][%s] AFTER  BODY [%f] -> [%f]", Device.dwTimeGlobal, object().cName().c_str(),
-            object().movement().m_body.current.yaw, object().movement().m_body.target.yaw);
-        Msg("[%6d][%s] AFTER  HEAD [%f][%f] -> [%f][%f]", Device.dwTimeGlobal, object().cName().c_str(),
-            object().movement().m_head.current.yaw, object().movement().m_head.current.pitch,
-            object().movement().m_head.target.yaw, object().movement().m_head.target.pitch);
-    }
-#endif // #ifdef SIGHT_DEBUG
 
     if (enabled())
     {
@@ -324,14 +294,6 @@ Fvector CSightManager::object_position() const
 Fvector CSightManager::aiming_position() const
 {
     Fvector result;
-
-#if 0
-    Fmatrix								player_head;
-    IKinematics* actor_kinematics		= smart_cast<IKinematics*>(Actor()->Visual());
-    actor_kinematics->Bone_GetAnimPos	(player_head, actor_kinematics->LL_BoneID("bip01_head"), 1, false);
-    player_head.mulA_43					(Actor()->XFORM());
-    return								( player_head.c );
-#endif // #if 0
 
 #ifdef DEBUG
     result.set(flt_max, flt_max, flt_max);

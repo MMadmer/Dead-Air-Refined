@@ -291,8 +291,6 @@ void CUIGameCustom::Load()
     if (!g_pGameLevel)
         return;
 
-    ZoneScoped;
-
     R_ASSERT(!MsgConfig);
     MsgConfig = xr_new<CUIXml>();
     MsgConfig->Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_custom_msgs.xml");
@@ -335,7 +333,6 @@ void CUIGameCustom::enable_fake_indicators(bool enable)
 
 bool CUIGameCustom::FillDebugTree(const CUIDebugState& debugState)
 {
-#ifndef MASTER_GOLD
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_OpenOnArrow;
     if (debugState.selected == this)
         flags |= ImGuiTreeNodeFlags_Selected;
@@ -361,22 +358,16 @@ bool CUIGameCustom::FillDebugTree(const CUIDebugState& debugState)
     }
 
     return open;
-#else
-    UNUSED(debugState);
-    return false;
-#endif
 }
 
 void CUIGameCustom::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CDialogHolder::FillDebugInfo();
 
     if (ImGui::CollapsingHeader(CUIGameCustom::GetDebugType()))
     {
         ImGui::Checkbox("Show game indicators", &showGameIndicators);
     }
-#endif
 }
 
 StaticDrawableWrapper::StaticDrawableWrapper()
@@ -447,9 +438,7 @@ void CMapListHelper::LoadMapInfo(const char* cfgName, const xr_string& levelName
             }
             else
             {
-#ifndef MASTER_GOLD
                 Msg("added map [%s] [%s]", shLevelName.c_str(), shLevelVer.c_str());
-#endif
                 levelNames.push_back(levelDesc);
             }
         }

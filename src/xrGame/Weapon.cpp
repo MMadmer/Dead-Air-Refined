@@ -2367,13 +2367,11 @@ void CWeapon::SwitchState(u32 S)
     if (OnClient())
         return;
 
-#ifndef MASTER_GOLD
     if (bDebug)
     {
         Msg("---Server is going to send GE_WPN_STATE_CHANGE to [%d], weapon_section[%s], parent[%s]", S,
             cNameSect().c_str(), H_Parent() ? H_Parent()->cName().c_str() : "NULL Parent");
     }
-#endif // #ifndef MASTER_GOLD
 
     SetNextState(S);
     if (CHudItem::object().Local() && !CHudItem::object().getDestroy() && m_pInventory && OnServer())

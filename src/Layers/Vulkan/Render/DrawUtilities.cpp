@@ -24,19 +24,6 @@ constexpr u32 boxcolor = gvk::COLOR_RGBA(255, 255, 255, 0);
 static constexpr int boxvertcount = 48;
 static Fvector boxvert[boxvertcount];
 
-#ifdef _EDITOR
-#define DU_DRAW_RS dxRenderDeviceRender::Instance().SetRS
-#define DU_DRAW_SH_C(a, c)\
-    {\
-        dxRenderDeviceRender::Instance().SetShader(a);\
-        dxRenderDeviceRender::Instance().SetRS(gvk::RS_TEXTUREFACTOR, c);\
-    }
-#define DU_DRAW_SH(a)\
-    {\
-        dxRenderDeviceRender::Instance().SetShader(a);\
-        dxRenderDeviceRender::Instance().SetRS(gvk::RS_TEXTUREFACTOR, 0xFFFFFFFF);\
-    }
-#else
 #define DU_DRAW_RS RCache.dbg_SetRS
 #define DU_DRAW_SH_C(sh, c)\
     {\
@@ -49,17 +36,10 @@ static Fvector boxvert[boxvertcount];
         RCache.set_Shader(sh);\
         RCache.set_c("tfactor", 1.f, 1.f, 1.f, 1.f);\
     }
-#endif
 
-#ifdef _EDITOR
-#define FILL_MODE dxRenderDeviceRender::Instance().dwFillMode
-#define SHADE_MODE dxRenderDeviceRender::Instance().dwShadeMode
-#define SCREEN_QUALITY dxRenderDeviceRender::Instance().m_ScreenQuality
-#else
 #define FILL_MODE gvk::LEGACY_FILL_SOLID
 #define SHADE_MODE gvk::SHADE_GOURAUD
 #define SCREEN_QUALITY 1.f
-#endif
 
 // identity box
 constexpr u32 identboxcolor = gvk::COLOR_RGBA(255, 255, 255, 0);
@@ -197,7 +177,6 @@ void CDrawUtilities::EnsureDeviceResources()
     if (m_deviceResourcesReady)
         return;
 
-    ZoneScoped;
     m_deviceResourcesReady = true;
     Device.seqRender.Add(this, REG_PRIORITY_LOW - 1000);
 
@@ -682,13 +661,8 @@ void CDrawUtilities::DrawLineSphere(const Fvector& p, float radius, u32 c, BOOL 
 }
 
 //----------------------------------------------------
-#ifdef _EDITOR
-IC float _x2real(float x) { return (x + 1) * Device.m_RenderWidth_2; }
-IC float _y2real(float y) { return (y + 1) * Device.m_RenderHeight_2; }
-#else
 IC float _x2real(float x) { return (x + 1) * Device.dwWidth * 0.5f; }
 IC float _y2real(float y) { return (y + 1) * Device.dwHeight * 0.5f; }
-#endif
 
 void CDrawUtilities::dbgDrawPlacement(const Fvector& p, int sz, u32 clr, LPCSTR caption, u32 clr_font)
 {

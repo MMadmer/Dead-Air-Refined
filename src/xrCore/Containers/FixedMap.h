@@ -78,8 +78,6 @@ private:
 
     void resize()
     {
-        ZoneScoped;
-
         size_t newLimit;
 
         if constexpr (TGrowMultiplier > 1)

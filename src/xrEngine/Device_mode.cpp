@@ -124,8 +124,6 @@ void FillImGuiMonitorData(const u32 monitorID)
 
 void CRenderDevice::FillVideoModes()
 {
-    ZoneScoped;
-
     if (!vid_monitor_token.empty())
         return;
 
@@ -146,8 +144,6 @@ void CRenderDevice::FillVideoModes()
 
 void CRenderDevice::CleanupVideoModes()
 {
-    ZoneScoped;
-
     for (auto& [monitor_id, tokens] : vid_mode_token)
     {
         for (auto& token : tokens)
@@ -181,8 +177,6 @@ void CRenderDevice::SetWindowDraggable(bool draggable)
 
 void CRenderDevice::UpdateWindowProps()
 {
-    ZoneScoped;
-
     const bool windowed = psDeviceMode.WindowStyle != rsFullscreen;
     SelectResolution(windowed);
 
@@ -333,11 +327,7 @@ namespace
 // From there the window is only asked to go, with no wait.
 bool on_window_thread(void* hwnd)
 {
-#ifdef XR_PLATFORM_WINDOWS
     return !hwnd || GetWindowThreadProcessId(static_cast<HWND>(hwnd), nullptr) == GetCurrentThreadId();
-#else
-    return true;
-#endif
 }
 } // namespace
 
@@ -345,12 +335,10 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
 {
     if (!on_window_thread(GetApplicationWindowHandle()))
     {
-#ifdef XR_PLATFORM_WINDOWS
         // Out of the dialog's way, and back once it is answered (an assert ignored, the game goes on).
         if (beforeDialog)
             ClipCursor(nullptr);
         ShowWindowAsync(static_cast<HWND>(GetApplicationWindowHandle()), beforeDialog ? SW_MINIMIZE : SW_RESTORE);
-#endif
         return;
     }
     const bool restore = !beforeDialog;
@@ -369,9 +357,7 @@ void CRenderDevice::OnFatalError()
 {
     if (!on_window_thread(GetApplicationWindowHandle()))
     {
-#ifdef XR_PLATFORM_WINDOWS
         ShowWindowAsync(static_cast<HWND>(GetApplicationWindowHandle()), SW_HIDE);
-#endif
         return;
     }
     // make it sure window will hide in any way

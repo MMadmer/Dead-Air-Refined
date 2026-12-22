@@ -41,8 +41,6 @@ ide::~ide() = default;
 
 void ide::OnFrame()
 {
-    ZoneScoped;
-
     switch (m_state)
     {
     case visible_state::full:
@@ -103,7 +101,6 @@ void ide::ShowMain()
             }
             ImGui::EndMenu();
         }
-#ifndef MASTER_GOLD
         if (ImGui::BeginMenu("Tools"))
         {
             if (m_tool_added)
@@ -120,15 +117,12 @@ void ide::ShowMain()
             }
             ImGui::EndMenu();
         }
-#endif
         if (ImGui::BeginMenu("About"))
         {
-#ifndef MASTER_GOLD
 #   ifdef DEBUG
             ImGui::MenuItem("ImGui demo", nullptr, &show_imgui_demo);
 #   endif
             ImGui::MenuItem("ImGui metrics", nullptr, &show_imgui_metrics);
-#endif
             ImGui::EndMenu();
         }
         ImGui::EndMainMenuBar();

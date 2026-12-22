@@ -4,7 +4,6 @@
 #include "StdAfx.h"
 #include "ModCatalog.h"
 
-#ifdef XR_PLATFORM_WINDOWS
 #include "ModHttp.h"
 #include "ModUpdateService.h"
 
@@ -1807,30 +1806,3 @@ void ModCatalog::RunWhenLoaded(const xr_string& command)
 }
 
 void ModCatalog::Shutdown() { service().Stop(); }
-#else
-namespace ModCatalog
-{
-const Entry* Snapshot::Find(std::string_view) const { return nullptr; }
-void Refresh() {}
-std::shared_ptr<const Snapshot> Current() { return std::make_shared<Snapshot>(); }
-void WantThumbnail(pcstr) {}
-void MountThumbnails() {}
-void Tick() {}
-void RunWhenLoaded(const xr_string&) {}
-xr_string InstalledThumbnail(const XMS::Module&) { return {}; }
-void WantReviews(pcstr) {}
-std::shared_ptr<const Reviews> GetReviews(pcstr) { return nullptr; }
-bool HasVirusTotalKey() { return false; }
-bool SetVirusTotalKey(pcstr, xr_string& error) { error = "not supported"; return false; }
-void ForgetVirusTotalKey() {}
-void CheckVirusTotal(pcstr) {}
-bool VirusTotalBusy(pcstr) { return false; }
-Verdict Judge(u32, u32, u32) { return Verdict::Unknown; }
-size_t TextLength(std::string_view) { return 0; }
-bool PostReview(pcstr, u32, const xr_string&, const xr_string&, xr_string& error) { error = "not supported"; return false; }
-PostStatus GetPostStatus() { return {}; }
-bool OpenVirusTotalReport(pcstr) { return false; }
-bool OpenWebsite(pcstr) { return false; }
-void Shutdown() {}
-}
-#endif

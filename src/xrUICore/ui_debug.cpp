@@ -22,14 +22,11 @@ void CUIDebuggable::UnregisterDebuggable()
 
 void CUIDebugger::Register(CUIDebuggable* debuggable)
 {
-#ifndef MASTER_GOLD
     m_root_windows.emplace_back(debuggable);
-#endif
 }
 
 void CUIDebugger::Unregister(CUIDebuggable* debuggable)
 {
-#ifndef MASTER_GOLD
     const auto it = std::find(m_root_windows.begin(), m_root_windows.end(), debuggable);
     if (it != m_root_windows.end())
         m_root_windows.erase(it);
@@ -40,7 +37,6 @@ void CUIDebugger::Unregister(CUIDebuggable* debuggable)
         m_state.newSelected = nullptr;
     if (m_state.examined == debuggable)
         m_state.examined = nullptr;
-#endif
 }
 
 void CUIDebugger::SetSelected(CUIDebuggable* debuggable)
@@ -74,7 +70,6 @@ void CUIDebugger::OnUIReset()
 
 void CUIDebugger::on_tool_frame()
 {
-#ifndef MASTER_GOLD
     if (!get_open_state())
         return;
 
@@ -186,7 +181,6 @@ void CUIDebugger::on_tool_frame()
         }
     }
     ImGui::End();
-#endif
 }
 
 void CUIDebugger::reset_settings()

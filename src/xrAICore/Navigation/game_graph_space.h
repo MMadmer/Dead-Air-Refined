@@ -24,11 +24,7 @@ enum
     LOCATION_COUNT = (u32(1) << (8 * sizeof(_LOCATION_ID))),
 };
 
-#ifdef AI_COMPILER
-struct
-#else
 class
-#endif
     SLevel
 {
     shared_str m_name;
@@ -52,11 +48,7 @@ public:
 using LEVEL_MAP = AssociativeVector<_LEVEL_ID, SLevel>;
 
 #pragma pack(push, 1)
-#ifdef AI_COMPILER
-struct
-#else
 class
-#endif
     CEdge
 {
     _GRAPH_ID m_vertex_id;
@@ -68,11 +60,7 @@ public:
 };
 class CGameVertex
 {
-#ifdef AI_COMPILER
-public:
-#else
 private:
-#endif
     Fvector tLocalPoint;
     Fvector tGlobalPoint;
     u32 tLevelID : 8;
@@ -97,11 +85,7 @@ public:
 };
 class CHeader
 {
-#ifdef AI_COMPILER
-public:
-#else
 private:
-#endif
     u8 m_version;
     _GRAPH_ID m_vertex_count;
     u32 m_edge_count;
@@ -128,11 +112,7 @@ public:
 };
 #pragma pack(pop)
 
-#ifdef AI_COMPILER
-struct
-#else
 class
-#endif
     CLevelPoint
 {
     Fvector tPoint;

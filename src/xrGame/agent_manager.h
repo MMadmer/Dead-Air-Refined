@@ -16,15 +16,9 @@ class CAgentMemberManager;
 class CAgentMemoryManager;
 class CAgentManagerPlanner;
 
-//#define USE_SCHEDULER_IN_AGENT_MANAGER
 
-#ifdef USE_SCHEDULER_IN_AGENT_MANAGER
-class CAgentManager : public ScheduledBase
-{
-#else // USE_SCHEDULER_IN_AGENT_MANAGER
 class CAgentManager
 {
-#endif // USE_SCHEDULER_IN_AGENT_MANAGER
 
 private:
     CAgentCorpseManager* m_corpse;
@@ -35,11 +29,9 @@ private:
     CAgentMemoryManager* m_memory;
     CAgentManagerPlanner* m_brain;
 
-#ifndef USE_SCHEDULER_IN_AGENT_MANAGER
 private:
     u32 m_last_update_time;
     u32 m_update_rate;
-#endif // USE_SCHEDULER_IN_AGENT_MANAGER
 
 private:
     void init_scheduler();
@@ -47,23 +39,11 @@ private:
     void remove_components();
     void update_impl();
 
-#ifdef USE_SCHEDULER_IN_AGENT_MANAGER
-private:
-    void remove_scheduler();
-#endif // USE_SCHEDULER_IN_AGENT_MANAGER
-
 public:
     CAgentManager();
     // final class, no virtual destructor needed
     ~CAgentManager();
-#ifdef USE_SCHEDULER_IN_AGENT_MANAGER
-    virtual bool shedule_Needed() { return true; };
-    virtual float shedule_Scale() const;
-    virtual void shedule_Update(u32 time_delta);
-    virtual shared_str shedule_Name() const { return shared_str("agent_manager"); };
-#else // USE_SCHEDULER_IN_AGENT_MANAGER
     void update();
-#endif // USE_SCHEDULER_IN_AGENT_MANAGER
     shared_str cName() const;
     void remove_links(IGameObject* object);
 

@@ -3,11 +3,9 @@
 
 #include "LocatorAPI_defs.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <io.h>
 #include <direct.h>
 #include <sys/stat.h>
-#endif
 #include <fcntl.h>
 
 //////////////////////////////////////////////////////////////////////
@@ -49,10 +47,6 @@ FS_Path::FS_Path(pcstr _Root, pcstr _Add, pcstr _DefExt, pcstr _FilterCaption, u
     m_Add = _Add ? xr_fs_strlwr(xr_strdup(_Add)) : nullptr;
     m_Root = _Root ? xr_fs_strlwr(xr_strdup(_Root)) : nullptr;
     m_Flags.assign(flags);
-#ifdef _EDITOR
-    // Editor(s)/User(s) wants pathes already created in "real" file system :)
-    VerifyPath(m_Path);
-#endif
 }
 
 FS_Path::~FS_Path()
@@ -103,16 +97,6 @@ pcstr FS_Path::_update(string_path& dest, pcstr src) const
     R_ASSERT(src);
     string_path temp;
     xr_strcpy(temp, sizeof(temp), src);
-
-#if !defined(XR_PLATFORM_WINDOWS) // XXX: replace with runtime check for case-sensitivity
-    string_path fullPath;
-    strconcat(fullPath, m_Path, temp);
-    if (FS.exist(fullPath, FSType::External) || FS.exist(fullPath, FSType::Virtual))
-    {
-        xr_strcpy(dest, fullPath);
-        return dest;
-    }
-#endif
 
     xr_strlwr(temp);
     strconcat(sizeof(dest), dest, m_Path, temp);

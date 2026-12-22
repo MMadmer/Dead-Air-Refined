@@ -625,9 +625,7 @@ void CInventory::Activate(u16 slot, bool bForce)
                 tempItem->SendDeactivateItem();
             else
             {
-#ifndef MASTER_GOLD
                 Msg("! Can't cast [%s] to CHudItem", active_item->object().cNameSect().c_str());
-#endif
                 active_item->DeactivateItem();
             }
 
@@ -1553,9 +1551,7 @@ void CInventory::TryActivatePrevSlot()
         PIItem prev_active_item = ItemFromSlot(PrevActiveSlot);
         if (prev_active_item && !IsSlotBlocked(prev_active_item) && m_slots[PrevActiveSlot].CanBeActivated())
         {
-#ifndef MASTER_GOLD
             Msg("Set slots blocked: activating prev slot [%d], Frame[%d]", PrevActiveSlot, Device.dwFrame);
-#endif // #ifndef MASTER_GOLD
             Activate(PrevActiveSlot);
             SetPrevActiveSlot(NO_ACTIVE_SLOT);
         }
@@ -1575,9 +1571,7 @@ void CInventory::TryDeactivateActiveSlot()
 
     if (active_item && (IsSlotBlocked(active_item) || !m_slots[ActiveSlot].CanBeActivated()))
     {
-#ifndef MASTER_GOLD
         Msg("Set slots blocked: activating slot [-1], Frame[%d]", Device.dwFrame);
-#endif // #ifndef MASTER_GOLD
         ItemFromSlot(ActiveSlot)->DiscardState();
         Activate(NO_ACTIVE_SLOT);
         SetPrevActiveSlot(ActiveSlot);

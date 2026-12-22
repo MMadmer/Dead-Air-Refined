@@ -823,9 +823,7 @@ void game_cl_mp::OnPlayerKilled(NET_Packet& P)
     game_PlayerState* pPlayer = GetPlayerByGameID(KilledID);
     if (!pPlayer)
     {
-#ifndef MASTER_GOLD
         Msg("! Non existant player[%d] killed by [%d] with [%d]", KilledID, KillerID, WeaponID);
-#endif // #ifndef MASTER_GOLD
         return;
     }
     R_ASSERT(pPlayer);

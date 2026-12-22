@@ -14,7 +14,6 @@
 #include "script_stack_tracker.hpp"
 #endif
 
-#define LUABIND_HAS_BUGS_WITH_LUA_THREADS
 
 #ifdef DEBUG
 class XRSCRIPTENGINE_API CScriptThread : public CScriptStackTracker

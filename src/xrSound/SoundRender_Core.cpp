@@ -136,9 +136,7 @@ void CSoundRender_Core::attach_tail(CSound& snd, pcstr fName)
         *strext(fn) = 0;
     if (!snd.fn_attached[0].empty() && !snd.fn_attached[1].empty())
     {
-#ifndef MASTER_GOLD
         Msg("! 2 file already in queue [%s][%s]", snd.fn_attached[0].c_str(), snd.fn_attached[1].c_str());
-#endif
         return;
     }
 

@@ -64,7 +64,6 @@ void CHudTuner::UpdateValues()
 
 void CHudTuner::on_tool_frame()
 {
-#ifndef MASTER_GOLD
     if (!get_open_state())
         return;
 
@@ -321,5 +320,4 @@ void CHudTuner::on_tool_frame()
         }
     }
     ImGui::End();
-#endif
 }

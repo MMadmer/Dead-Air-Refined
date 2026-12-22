@@ -48,8 +48,6 @@ CHUDManager::~CHUDManager()
 //--------------------------------------------------------------------
 void CHUDManager::OnFrame()
 {
-    ZoneScoped;
-
     if (!psHUD_Flags.is(HUD_DRAW_RT2))
         return;
 
@@ -69,8 +67,6 @@ void CHUDManager::OnFrame()
 
 void CHUDManager::Render_First(u32 context_id)
 {
-    ZoneScoped;
-
     // Gates match Render_Actor_Body in the reference: this entry point no longer draws the
     // weapon HUD, so the psHUD_Flags mask it used to share does not apply. HUD_WEAPON is not
     // in the engine default mask and HUD_WEAPON_RT clears while leaning, which switched the
@@ -118,8 +114,6 @@ bool need_render_hud()
 
 void CHUDManager::Render_Last(u32 context_id)
 {
-    ZoneScoped;
-
     if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2 | HUD_DRAW_RT2))
         return;
     if (!pUIGame)
@@ -143,8 +137,6 @@ void CHUDManager::Render_Last(u32 context_id)
 
 void CHUDManager::Render_Shadow(u32 context_id)
 {
-    ZoneScoped;
-
     if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2 | HUD_DRAW_RT2))
         return;
     if (!pUIGame)
@@ -172,8 +164,6 @@ void CHUDManager::Render_Shadow(u32 context_id)
 // shadow-map pass asks for it separately.
 void CHUDManager::Update_Actor_Shadow(bool enabled)
 {
-    ZoneScoped;
-
     if (!g_pGameLevel)
         return;
 
@@ -187,8 +177,6 @@ void CHUDManager::Update_Actor_Shadow(bool enabled)
 
 void CHUDManager::Render_Actor_Shadow(u32 context_id, const Fvector& source, bool carried_light)
 {
-    ZoneScoped;
-
     if (!g_pGameLevel)
         return;
 
@@ -285,8 +273,6 @@ extern ENGINE_API bool bShowPauseString;
 //отрисовка элементов интерфейса
 void CHUDManager::RenderUI()
 {
-    ZoneScoped;
-
     if (!psHUD_Flags.is(HUD_DRAW_RT2))
         return;
 
@@ -366,8 +352,6 @@ void CHUDManager::SetGrenadeMarkType(LPCSTR tex_name) { HitMarker.InitShader_Gre
 
 void CHUDManager::Load()
 {
-    ZoneScoped;
-
     if (!pUIGame)
     {
         pUIGame = Game().createGameUI();
@@ -380,8 +364,6 @@ void CHUDManager::Load()
 
 void CHUDManager::OnUIReset()
 {
-    ZoneScoped;
-
     // The debug blit widget holds a shader on $user$ui - rebuild it lazily after a reset.
     xr_delete(m_pda_rt_dbg);
 
@@ -398,8 +380,6 @@ void CHUDManager::OnUIReset()
 
 void CHUDManager::OnDisconnected()
 {
-    ZoneScoped;
-
     b_online = false;
     if (pUIGame)
         Device.seqFrame.Remove(pUIGame);
@@ -410,8 +390,6 @@ void CHUDManager::OnConnected()
     if (b_online)
         return;
 
-    ZoneScoped;
-
     b_online = true;
     if (pUIGame)
         Device.seqFrame.Add(pUIGame, REG_PRIORITY_LOW - 1000);
@@ -419,8 +397,6 @@ void CHUDManager::OnConnected()
 
 void CHUDManager::net_Relcase(IGameObject* obj)
 {
-    ZoneScoped;
-
     HitMarker.net_Relcase(obj);
 
     VERIFY(m_pHUDTarget);

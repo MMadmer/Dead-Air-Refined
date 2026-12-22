@@ -59,13 +59,8 @@ struct SaveSnapshot
     SaveFileIdentity identity;
     const u8* data{};
 
-#if defined(XR_PLATFORM_WINDOWS)
     HANDLE file{INVALID_HANDLE_VALUE};
     HANDLE mapping{};
-#else
-    int file{-1};
-    std::unique_ptr<u8[]> ownedData;
-#endif
 
     SaveSnapshot() = default;
     SaveSnapshot(const SaveSnapshot&) = delete;
@@ -73,17 +68,12 @@ struct SaveSnapshot
 
     ~SaveSnapshot()
     {
-#if defined(XR_PLATFORM_WINDOWS)
         if (data)
             UnmapViewOfFile(data);
         if (mapping)
             CloseHandle(mapping);
         if (file != INVALID_HANDLE_VALUE)
             CloseHandle(file);
-#else
-        if (file >= 0)
-            close(file);
-#endif
     }
 
     bool map()
@@ -93,29 +83,10 @@ struct SaveSnapshot
         if (!identity.fileSize)
             return false;
 
-#if defined(XR_PLATFORM_WINDOWS)
         mapping = CreateFileMappingA(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
         if (!mapping)
             return false;
         data = static_cast<const u8*>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
-#else
-        ownedData = std::make_unique_for_overwrite<u8[]>(static_cast<size_t>(identity.fileSize));
-        size_t offset = 0;
-        while (offset != identity.fileSize)
-        {
-            const ssize_t bytesRead = pread(file, ownedData.get() + offset,
-                static_cast<size_t>(identity.fileSize) - offset, static_cast<off_t>(offset));
-            if (bytesRead < 0 && errno == EINTR)
-                continue;
-            if (bytesRead <= 0)
-            {
-                ownedData.reset();
-                return false;
-            }
-            offset += static_cast<size_t>(bytesRead);
-        }
-        data = ownedData.get();
-#endif
         return data;
     }
 };
@@ -170,37 +141,24 @@ bool valid_saved_game_file(pcstr fileName)
 
 bool recovery_file_exists(pcstr path)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
-#else
-    return access(path, F_OK) == 0;
-#endif
 }
 
 bool recovery_remove_file(pcstr path)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     if (DeleteFileA(path))
         return true;
     const DWORD error = GetLastError();
     return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
-#else
-    return unlink(path) == 0 || errno == ENOENT;
-#endif
 }
 
 bool recovery_replace_file(pcstr source, pcstr destination)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     return MoveFileExA(source, destination, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
-#else
-    return rename(source, destination) == 0;
-#endif
 }
 
 bool recovery_flush_file(pcstr path)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     const HANDLE file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -208,26 +166,11 @@ bool recovery_flush_file(pcstr path)
     const bool flushed = FlushFileBuffers(file) != FALSE;
     CloseHandle(file);
     return flushed;
-#else
-    const int file = open(path, O_RDONLY);
-    if (file < 0)
-        return false;
-    const bool flushed = fsync(file) == 0;
-    close(file);
-    return flushed;
-#endif
 }
 
 bool recovery_copy_file(pcstr source, pcstr destination)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     return CopyFileA(source, destination, FALSE) != FALSE && recovery_flush_file(destination);
-#else
-    std::error_code error;
-    std::filesystem::copy_file(
-        source, destination, std::filesystem::copy_options::overwrite_existing, error);
-    return !error && recovery_flush_file(destination);
-#endif
 }
 
 void refresh_recovered_save_index()
@@ -549,16 +492,11 @@ bool same_identity(const SaveFileIdentity& left, const SaveFileIdentity& right)
 }
 
 bool query_save_identity(
-#if defined(XR_PLATFORM_WINDOWS)
     HANDLE file,
-#else
-    int file,
-#endif
     pcstr fileName, SaveFileIdentity& identity)
 {
     identity = {};
     identity.path = std::filesystem::path(fileName).lexically_normal().string();
-#if defined(XR_PLATFORM_WINDOWS)
     FILE_BASIC_INFO basic{};
     FILE_STANDARD_INFO standard{};
     if (!GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic)) ||
@@ -602,28 +540,6 @@ bool query_save_identity(
     identity.creationTime = static_cast<u64>(basic.CreationTime.QuadPart);
     identity.lastWriteTime = static_cast<u64>(basic.LastWriteTime.QuadPart);
     identity.changeTime = static_cast<u64>(basic.ChangeTime.QuadPart);
-#else
-    struct stat fileInfo{};
-    if (fstat(file, &fileInfo) != 0 || fileInfo.st_size < 0 ||
-        static_cast<u64>(fileInfo.st_size) > std::numeric_limits<u32>::max())
-        return false;
-
-#if defined(XR_PLATFORM_APPLE)
-    identity.lastWriteTime = static_cast<u64>(fileInfo.st_mtimespec.tv_sec) * 1000000000ull +
-        static_cast<u64>(fileInfo.st_mtimespec.tv_nsec);
-    identity.changeTime = static_cast<u64>(fileInfo.st_ctimespec.tv_sec) * 1000000000ull +
-        static_cast<u64>(fileInfo.st_ctimespec.tv_nsec);
-#else
-    identity.lastWriteTime = static_cast<u64>(fileInfo.st_mtim.tv_sec) * 1000000000ull +
-        static_cast<u64>(fileInfo.st_mtim.tv_nsec);
-    identity.changeTime = static_cast<u64>(fileInfo.st_ctim.tv_sec) * 1000000000ull +
-        static_cast<u64>(fileInfo.st_ctim.tv_nsec);
-#endif
-    identity.storageId = static_cast<u64>(fileInfo.st_dev);
-    const u64 fileId = static_cast<u64>(fileInfo.st_ino);
-    std::memcpy(identity.fileId.data(), &fileId, sizeof(fileId));
-    identity.fileSize = static_cast<u64>(fileInfo.st_size);
-#endif
     return true;
 }
 
@@ -632,7 +548,6 @@ SaveSnapshotPtr open_save_snapshot(pcstr fileName, bool blockReplacement, bool* 
     if (missing)
         *missing = false;
     auto result = std::make_shared<SaveSnapshot>();
-#if defined(XR_PLATFORM_WINDOWS)
     const DWORD sharing = FILE_SHARE_READ | (blockReplacement ? 0 : FILE_SHARE_DELETE);
     result->file = CreateFileA(fileName, GENERIC_READ, sharing, nullptr, OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
@@ -645,16 +560,6 @@ SaveSnapshotPtr open_save_snapshot(pcstr fileName, bool blockReplacement, bool* 
         }
         return {};
     }
-#else
-    static_cast<void>(blockReplacement);
-    result->file = open(fileName, O_RDONLY);
-    if (result->file < 0)
-    {
-        if (missing)
-            *missing = errno == ENOENT;
-        return {};
-    }
-#endif
     if (!query_save_identity(result->file, fileName, result->identity))
         return {};
     return result;

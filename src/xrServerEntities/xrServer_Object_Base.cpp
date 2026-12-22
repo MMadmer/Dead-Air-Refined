@@ -15,9 +15,7 @@
 #include "xrCore/xr_token.h"
 #include <parallel_hashmap/phmap.h>
 
-#ifndef AI_COMPILER
 #include "object_factory.h"
-#endif
 
 #include "xrEProps.h"
 
@@ -149,9 +147,7 @@ CSE_Abstract::CSE_Abstract(LPCSTR caSection)
             Msg("! cannot open config file %s", raw_file_name);
     }
 
-#ifndef AI_COMPILER
     m_script_clsid = object_factory().script_clsid(m_tClassID);
-#endif
 }
 
 CSE_Abstract::~CSE_Abstract()
@@ -393,7 +389,6 @@ const xr_token game_types[] = {{"any_game", eGameIDNoGame}, {"single", eGameIDSi
     // eGameIDTeamDominationZone
     {nullptr, 0}};
 
-#ifndef MASTER_GOLD
 void CSE_Abstract::FillProps(LPCSTR pref, PropItemVec& items)
 {
     m_gameType.FillProp(pref, items);
@@ -412,7 +407,6 @@ void CSE_Abstract::FillProp(LPCSTR pref, PropItemVec& items)
     CScriptValueContainer::clear();
     FillProps(pref, items);
 }
-#endif // #ifndef MASTER_GOLD
 
 bool CSE_Abstract::validate() { return (true); }
 /**

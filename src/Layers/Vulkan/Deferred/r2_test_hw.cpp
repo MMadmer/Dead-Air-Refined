@@ -101,8 +101,6 @@ bool ProbeVulkan(pstr reason, size_t reasonSize)
 
 bool xrRender_test_vulkan(pstr reason, size_t reasonSize)
 {
-    ZoneScoped;
-
     reason[0] = 0;
     // Only a passed probe is kept: a failed one runs again for its reason, which the start shows the player.
     string_path cachePath;

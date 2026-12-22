@@ -4,68 +4,11 @@
 #include "FS_internal.h"
 #include "FS_impl.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <io.h>
 #include <direct.h>
-#elif defined(XR_PLATFORM_POSIX)
-#include <sys/mman.h>
-#endif
 #include <sys/stat.h>
 #include <fcntl.h>
 
-#ifdef FS_DEBUG
-XRCORE_API u32 g_file_mapped_memory = 0;
-u32 g_file_mapped_count = 0;
-using FILE_MAPPINGS = xr_map<u32, std::pair<u32, shared_str>>;
-FILE_MAPPINGS g_file_mappings;
-
-void register_file_mapping(void* address, const u32& size, pcstr file_name)
-{
-    FILE_MAPPINGS::const_iterator I = g_file_mappings.find(*(u32*)&address);
-    VERIFY(I == g_file_mappings.end());
-    g_file_mappings.insert(std::make_pair(*(u32*)&address, std::make_pair(size, shared_str(file_name))));
-
-    // Msg ("++register_file_mapping(%2d): [0x%08x]%s", g_file_mapped_count + 1, *((u32*)&address), file_name);
-
-    g_file_mapped_memory += size;
-    ++g_file_mapped_count;
-#ifdef USE_MEMORY_MONITOR
-    // memory_monitor::monitor_alloc (addres,size,"file mapping");
-    string512 temp;
-    xr_sprintf(temp, sizeof(temp), "file mapping: %s", file_name);
-    memory_monitor::monitor_alloc(address, size, temp);
-#endif // USE_MEMORY_MONITOR
-}
-
-void unregister_file_mapping(void* address, const u32& size)
-{
-    FILE_MAPPINGS::iterator I = g_file_mappings.find(*(u32*)&address);
-    VERIFY(I != g_file_mappings.end());
-    // VERIFY2 ((*I).second.first == size,make_string("file mapping sizes are different: %d ->
-    // %d",(*I).second.first,size));
-    g_file_mapped_memory -= (*I).second.first;
-    --g_file_mapped_count;
-
-    // Msg ("--unregister_file_mapping(%2d): [0x%08x]%s", g_file_mapped_count + 1, *((u32*)&address),
-    // (*I).second.second.c_str());
-
-    g_file_mappings.erase(I);
-
-#ifdef USE_MEMORY_MONITOR
-    memory_monitor::monitor_free(address);
-#endif // USE_MEMORY_MONITOR
-}
-
-XRCORE_API void dump_file_mappings()
-{
-    Msg("* active file mappings (%d):", g_file_mappings.size());
-
-    FILE_MAPPINGS::const_iterator I = g_file_mappings.begin();
-    FILE_MAPPINGS::const_iterator E = g_file_mappings.end();
-    for (; I != E; ++I)
-        Msg("* [0x%08x][%d][%s]", (*I).first, (*I).second.first, (*I).second.second.c_str());
-}
-#endif // DEBUG
 //////////////////////////////////////////////////////////////////////
 // Tools
 //////////////////////////////////////////////////////////////////////
@@ -86,18 +29,7 @@ void VerifyPath(pcstr path)
 
 static int open_internal(pcstr fn, int& handle)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     return (_sopen_s(&handle, fn, _O_RDONLY | _O_BINARY, _SH_DENYNO, _S_IREAD));
-#elif defined(XR_PLATFORM_POSIX)
-    pstr conv_fn = xr_strdup(fn);
-    convert_path_separators(conv_fn);
-    handle = open(conv_fn, _O_RDONLY);
-    xr_free(conv_fn);
-
-    return (handle == -1);
-#else
-#   error Select or add implementation for your platform
-#endif
 }
 
 bool file_handle_internal(pcstr file_name, size_t& size, int& file_handle)
@@ -335,14 +267,6 @@ void IReader::close()
     xr_delete(self);
 }
 
-#ifdef TESTING_IREADER
-IReaderTestPolicy::~IReaderTestPolicy() { xr_delete(m_test); };
-#endif // TESTING_IREADER
-
-#ifdef FIND_CHUNK_BENCHMARK_ENABLE
-find_chunk_counter g_find_chunk_counter;
-#endif // FIND_CHUNK_BENCHMARK_ENABLE
-
 size_t IReader::find_chunk(u32 ID, bool* bCompressed) { return inherited::find_chunk(ID, bCompressed); }
 IReader* IReader::open_chunk_iterator(u32& ID, IReader* _prev)
 {
@@ -443,9 +367,7 @@ void IReader::r_string(char* dest, size_t tgt_sz)
     char* src = (char*)data + Pos;
     size_t sz = advance_term_string();
     R_ASSERT2(sz < (tgt_sz - 1), "Dest string less than needed.");
-#if defined(XR_PLATFORM_WINDOWS)
     R_ASSERT(!IsBadReadPtr((void*)src, sz));
-#endif
 
     strncpy_s(dest, tgt_sz, src, sz);
     dest[sz] = 0;
@@ -492,9 +414,7 @@ bool IReader::try_r_string(char* dest, size_t tgt_sz)
     if (sz >= tgt_sz)
         return false;
 
-#if defined(XR_PLATFORM_WINDOWS)
     R_ASSERT(!IsBadReadPtr((void*)src, sz));
-#endif
 
     strncpy_s(dest, tgt_sz, src, sz);
     dest[sz] = 0;
@@ -511,16 +431,7 @@ CPackReader::~CPackReader()
 {
     if (!base_address)
         return;
-#ifdef FS_DEBUG
-    unregister_file_mapping(base_address, Size);
-#endif // DEBUG
-#if defined(XR_PLATFORM_WINDOWS)
     UnmapViewOfFile(base_address);
-#elif defined(XR_PLATFORM_POSIX)
-    ::munmap(base_address, Size);
-#else
-#   error Select or add implementation for your platform
-#endif
 };
 //---------------------------------------------------
 // file stream
@@ -540,7 +451,6 @@ CCompressedReader::CCompressedReader(const char* name, const char* sign)
 CCompressedReader::~CCompressedReader() { xr_free(data); };
 CVirtualFileRW::CVirtualFileRW(pcstr cFileName)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     // Open the file
     hSrcFile = CreateFile(cFileName, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     R_ASSERT3(hSrcFile != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
@@ -555,47 +465,17 @@ CVirtualFileRW::CVirtualFileRW(pcstr cFileName)
 
     data = (char*)MapViewOfFile(hSrcMap, FILE_MAP_ALL_ACCESS, 0, 0, 0);
     R_ASSERT3(data, cFileName, xrDebug::ErrorToString(GetLastError()));
-#elif defined(XR_PLATFORM_POSIX)
-    pstr conv_path = xr_strdup(cFileName);
-    convert_path_separators(conv_path);
-    hSrcFile = ::open(conv_path, O_RDWR | O_CREAT, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH); //за такое использование указателя нужно убивать, но пока пусть будет
-    xr_free(conv_path);
-    R_ASSERT3(hSrcFile != -1, cFileName, xrDebug::ErrorToString(GetLastError()));
-    struct stat file_info;
-    ::fstat(hSrcFile, &file_info);
-    Size = file_info.st_size;
-    R_ASSERT3(Size, cFileName, xrDebug::ErrorToString(GetLastError()));
-    data = (char*)::mmap(nullptr, Size, PROT_READ | PROT_WRITE, MAP_SHARED, hSrcFile, 0);
-    R_ASSERT3(data && data != MAP_FAILED, cFileName, xrDebug::ErrorToString(GetLastError()));
-#else
-#   error Select or add implementation for your platform
-#endif
-#ifdef FS_DEBUG
-    register_file_mapping(data, Size, cFileName);
-#endif // DEBUG
 }
 
 CVirtualFileRW::~CVirtualFileRW()
 {
-#ifdef FS_DEBUG
-    unregister_file_mapping(data, Size);
-#endif // DEBUG
-#if defined(XR_PLATFORM_WINDOWS)
     UnmapViewOfFile((void*)data);
     CloseHandle(hSrcMap);
     CloseHandle(hSrcFile);
-#elif defined(XR_PLATFORM_POSIX)
-    ::munmap((void*)data, Size);
-    ::close(hSrcFile);
-    hSrcFile = -1;
-#else
-#   error Select or add implementation for your platform
-#endif
 }
 
 CVirtualFileReader::CVirtualFileReader(pcstr cFileName)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     // Open the file
     hSrcFile = CreateFile(cFileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     R_ASSERT3(hSrcFile != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
@@ -610,41 +490,12 @@ CVirtualFileReader::CVirtualFileReader(pcstr cFileName)
 
     data = (char*)MapViewOfFile(hSrcMap, FILE_MAP_READ, 0, 0, 0);
     R_ASSERT3(data, cFileName, xrDebug::ErrorToString(GetLastError()));
-#elif defined(XR_PLATFORM_POSIX)
-    pstr conv_path = xr_strdup(cFileName);
-    convert_path_separators(conv_path);
-    hSrcFile = ::open(conv_path, O_RDONLY | O_CREAT, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH); //за такое использование указателя нужно убивать, но пока пусть будет
-    xr_free(conv_path);
-    R_ASSERT3(hSrcFile != -1, cFileName, xrDebug::ErrorToString(GetLastError()));
-    struct stat file_info;
-    ::fstat(hSrcFile, &file_info);
-    Size = (int)file_info.st_size;
-    R_ASSERT3(Size, cFileName, xrDebug::ErrorToString(GetLastError()));
-    data = (char*)::mmap(nullptr, Size, PROT_READ, MAP_SHARED, hSrcFile, 0);
-    R_ASSERT3(data && data != MAP_FAILED, cFileName, xrDebug::ErrorToString(GetLastError()));
-#else
-#   error Select or add implementation for your platform
-#endif
 
-#ifdef FS_DEBUG
-    register_file_mapping(data, Size, cFileName);
-#endif // DEBUG
 }
 
 CVirtualFileReader::~CVirtualFileReader()
 {
-#ifdef FS_DEBUG
-    unregister_file_mapping(data, Size);
-#endif // DEBUG
-#if defined(XR_PLATFORM_WINDOWS)
     UnmapViewOfFile((void*)data);
     CloseHandle(hSrcMap);
     CloseHandle(hSrcFile);
-#elif defined(XR_PLATFORM_POSIX)
-    ::munmap((void*)data, Size);
-    ::close(hSrcFile);
-    hSrcFile = -1;
-#else
-#   error Select or add implementation for your platform
-#endif
 }

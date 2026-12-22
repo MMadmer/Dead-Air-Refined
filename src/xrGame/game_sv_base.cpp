@@ -989,12 +989,8 @@ void game_sv_GameState::OnRoundStart()
         for (auto& rpoint : team_rpoints)
         {
             // XXX: examine the problem in the original code and fix
-#if 1
             RPoint rp = rpoint; // XXX: creates a copy
             rp.bBlocked = false; // XXX: changes a copy with no effect
-#else
-            rpoint.bBlocked = false; // XXX: correct code
-#endif
         }
     }
 

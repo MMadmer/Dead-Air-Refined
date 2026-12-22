@@ -2,11 +2,6 @@
 #include "stream_reader.h"
 #include "xrCore/_std_extensions.h"
 
-#if defined(XR_PLATFORM_POSIX)
-#include <sys/mman.h>
-#endif
-
-#if defined(XR_PLATFORM_WINDOWS)
 void CStreamReader::construct(const HANDLE& file_mapping_handle, const size_t& start_offset, const size_t& file_size,
     const size_t& archive_size, const size_t& window_size)
 {
@@ -18,21 +13,6 @@ void CStreamReader::construct(const HANDLE& file_mapping_handle, const size_t& s
 
     map(0);
 }
-#elif defined(XR_PLATFORM_POSIX)
-void CStreamReader::construct(int file_mapping_handle, const size_t& start_offset, const size_t& file_size,
-    const size_t& archive_size, const size_t& window_size)
-{
-    m_file_mapping_handle = file_mapping_handle;
-    m_start_offset = start_offset;
-    m_file_size = file_size;
-    m_archive_size = archive_size;
-    m_window_size = std::max(window_size, static_cast<size_t>(FS.dwAllocGranularity));
-
-    map(0);
-}
-#else
-#   error Select or add implementation for your platform
-#endif
 
 void CStreamReader::destroy() { unmap(); }
 void CStreamReader::map(const size_t& new_offset)
@@ -56,15 +36,8 @@ void CStreamReader::map(const size_t& new_offset)
         end_offset = m_archive_size;
 
     m_current_window_size = end_offset - start_offset;
-#if defined(XR_PLATFORM_WINDOWS)
     m_current_map_view_of_file =
         static_cast<u8*>(MapViewOfFile(m_file_mapping_handle, FILE_MAP_READ, 0, start_offset, m_current_window_size));
-#elif defined(XR_PLATFORM_POSIX)
-    m_current_map_view_of_file =
-        static_cast<u8*>(::mmap(nullptr, m_current_window_size, PROT_READ, MAP_SHARED, m_file_mapping_handle, start_offset));
-#else
-#   error Select or add implementation for your platform
-#endif
     m_current_pointer = m_current_map_view_of_file;
 
     const size_t difference = pure_start_offset - start_offset;

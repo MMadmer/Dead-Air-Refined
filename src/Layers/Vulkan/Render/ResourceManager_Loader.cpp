@@ -44,9 +44,7 @@ void CResourceManager::OnDeviceDestroy(BOOL)
         xr_delete(_t->second.cs);
     }
     m_td.clear();
-#ifndef _EDITOR
     LS_Unload();
-#endif
 }
 
 void CResourceManager::OnDeviceCreate(IReader* F)
@@ -54,19 +52,15 @@ void CResourceManager::OnDeviceCreate(IReader* F)
     if (!Device.b_is_Ready)
         return;
 
-    ZoneScoped;
     string256 name;
 
-#ifndef _EDITOR
     // scripting
     LS_Load();
-#endif
     IReader* fs = nullptr;
     // Load constants
     fs = F->open_chunk(0);
     if (fs)
     {
-        ZoneScopedN("Load constants");
         while (!fs->eof())
         {
             fs->r_stringZ(name, sizeof(name));
@@ -80,7 +74,6 @@ void CResourceManager::OnDeviceCreate(IReader* F)
     fs = F->open_chunk(1);
     if (fs)
     {
-        ZoneScopedN("Load matrices");
         while (!fs->eof())
         {
             fs->r_stringZ(name, sizeof(name));
@@ -94,7 +87,6 @@ void CResourceManager::OnDeviceCreate(IReader* F)
     fs = F->open_chunk(2);
     if (fs)
     {
-        ZoneScopedN("Load blenders");
         IReader* chunk = nullptr;
         int chunk_id = 0;
 
@@ -104,13 +96,11 @@ void CResourceManager::OnDeviceCreate(IReader* F)
             chunk->r(&desc, sizeof(desc));
             if (IBlender* B = IBlender::Create(desc.CLS))
             {
-#ifndef MASTER_GOLD
                 if (B->getDescription().version != desc.version)
                 {
                     Msg("* Loading compatible legacy shader '%s' (stored version %u, current version %u)",
                         desc.cName, desc.version, B->getDescription().version);
                 }
-#endif
                 chunk->seek(0);
                 B->Load(*chunk, desc.version);
 
@@ -119,12 +109,10 @@ void CResourceManager::OnDeviceCreate(IReader* F)
                 auto I = m_blenders.emplace(xr_strdup(desc.cName), B);
                 R_ASSERT2(I.second, "shader.xr - found duplicate name!!!");
             }
-#ifndef MASTER_GOLD
             else
             {
                 Msg("* Skipping renderer-specific blender '%s'", desc.cName);
             }
-#endif
             chunk->close();
             chunk_id += 1;
         }
@@ -136,12 +124,6 @@ void CResourceManager::OnDeviceCreate(IReader* F)
 
 void CResourceManager::OnDeviceCreate(LPCSTR shName)
 {
-    ZoneScoped;
-
-#ifdef _EDITOR
-    if (!FS.exist(shName))
-        return;
-#endif
 
     // Check if file is compressed already
     string32 ID = "shENGINE";

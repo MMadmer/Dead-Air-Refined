@@ -4,37 +4,11 @@
 
 #include "Threading/ScopeLock.hpp"
 
-#ifdef XR_PLATFORM_WINDOWS
 #   include <DbgHelp.h>
-#elif defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE) || defined(XR_PLATFORM_BSD)
-#   if __has_include(<execinfo.h>)
-#       include <execinfo.h>
-#       define BACKTRACE_AVAILABLE
 
-#       if __has_include(<cxxabi.h>)
-#           include <cxxabi.h>
-#           include <dlfcn.h>
-#           define CXXABI_AVAILABLE
-#       endif
-#   endif
-#endif
-
-#ifdef XR_PLATFORM_WINDOWS
 namespace
 {
-#   if defined(XR_ARCHITECTURE_X86)
-constexpr DWORD MACHINE_TYPE = IMAGE_FILE_MACHINE_I386;
-#   elif defined(XR_ARCHITECTURE_X64)
 constexpr DWORD MACHINE_TYPE = IMAGE_FILE_MACHINE_AMD64;
-#   elif defined(XR_ARCHITECTURE_ARM)
-constexpr DWORD MACHINE_TYPE = IMAGE_FILE_MACHINE_ARM;
-#   elif defined(XR_ARCHITECTURE_ARM64)
-constexpr DWORD MACHINE_TYPE = IMAGE_FILE_MACHINE_ARM64;
-#   elif defined(XR_ARCHITECTURE_IA64)
-constexpr DWORD MACHINE_TYPE = IMAGE_FILE_MACHINE_IA64;
-#   else
-#       error CPU architecture is not supported.
-#   endif
 
 Lock s_dbghelp_lock;
 
@@ -119,7 +93,6 @@ StackTraceBuilder::StackTraceBuilder()
     if (!IsInitialized)
     {
         const DWORD error = GetLastError();
-        // Tracy owns the process-wide DbgHelp session in instrumented builds.
         if (error == ERROR_INVALID_PARAMETER)
             IsInitialized = true;
         else
@@ -226,29 +199,9 @@ STACKFRAME MakeInitialStackFrame(PCONTEXT threadCtx)
     stackFrame.AddrFrame.Mode = AddrModeFlat;
     stackFrame.AddrBStore.Mode = AddrModeFlat;
 
-#if defined XR_ARCHITECTURE_X86
-    stackFrame.AddrPC.Offset = threadCtx->Eip;
-    stackFrame.AddrStack.Offset = threadCtx->Esp;
-    stackFrame.AddrFrame.Offset = threadCtx->Ebp;
-#elif defined XR_ARCHITECTURE_X64
     stackFrame.AddrPC.Offset = threadCtx->Rip;
     stackFrame.AddrStack.Offset = threadCtx->Rsp;
     stackFrame.AddrFrame.Offset = threadCtx->Rbp;
-#elif defined XR_ARCHITECTURE_ARM
-    stackFrame.AddrPC.Offset = threadCtx->Pc;
-    stackFrame.AddrStack.Offset = threadCtx->Sp;
-    stackFrame.AddrFrame.Offset = threadCtx->R11;
-#elif defined XR_ARCHITECTURE_ARM64
-    stackFrame.AddrPC.Offset = threadCtx->Pc;
-    stackFrame.AddrStack.Offset = threadCtx->Sp;
-    stackFrame.AddrFrame.Offset = threadCtx->Fp;
-#elif defined XR_ARCHITECTURE_IA64
-    stackFrame.AddrPC.Offset = threadCtx->StIIP;
-    stackFrame.AddrStack.Offset = threadCtx->IntSp;
-    stackFrame.AddrBStore.Offset = threadCtx->RsBSP;
-#else
-#   error CPU architecture is not supported.
-#endif
 
     return stackFrame;
 }
@@ -320,50 +273,3 @@ xr_vector<xr_string> BuildStackTrace(u16 maxFramesCount)
 
     return BuildStackTrace(&currentThreadCtx, maxFramesCount);
 }
-#elif defined(BACKTRACE_AVAILABLE)
-xr_vector<xr_string> BuildStackTrace(u16 maxFramesCount)
-{
-    xr_vector<xr_string> result;
-
-    void** array = reinterpret_cast<void**>(xr_alloca(sizeof(void*) * maxFramesCount));
-    int nptrs = backtrace(array, maxFramesCount); // get void*'s for all entries on the stack
-    char** strings = backtrace_symbols(array, nptrs);
-
-    if (strings)
-    {
-        size_t demangledBufSize = 0;
-        char* demangledName = nullptr;
-        for (int i = 1; i < nptrs; i++) // skip this function
-        {
-            char* functionName = strings[i];
-
-#   ifdef CXXABI_AVAILABLE
-            Dl_info info;
-
-            if (dladdr(array[i], &info))
-            {
-                if (info.dli_sname)
-                {
-                    int status = -1;
-                    demangledName = abi::__cxa_demangle(info.dli_sname, demangledName, &demangledBufSize, &status);
-                    if (status == 0)
-                    {
-                        functionName = demangledName;
-                    }
-                }
-            }
-#   endif
-            result.emplace_back(functionName);
-        }
-        ::free(demangledName);
-    }
-
-    return result;
-}
-#else
-xr_vector<xr_string> BuildStackTrace(u16 maxFramesCount)
-{
-#   pragma todo("Implement stack trace for this platform")
-    return { "Stack trace is not implemented for this platform." };
-}
-#endif

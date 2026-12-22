@@ -652,9 +652,7 @@ pcstr IdToActionName(EGameActions id)
 
         ++idx;
     }
-#ifndef MASTER_GOLD
     Msg("! [IdToActionName] cant find corresponding 'action_name' for id '%u'", id);
-#endif
     return nullptr;
 }
 
@@ -677,10 +675,8 @@ game_action* ActionNameToPtr(pcstr name, [[maybe_unused]] bool silent /*= false*
             return &actions[idx];
         ++idx;
     }
-#ifndef MASTER_GOLD
     if (!silent)
         Msg("! [ActionNameToPtr] cant find corresponding 'id' for '%s'", name);
-#endif
     return nullptr;
 }
 
@@ -739,10 +735,8 @@ keyboard_key* DikToPtr(int dik, [[maybe_unused]] bool silent)
         ++idx;
     }
 
-#ifndef MASTER_GOLD
     if (!silent)
         Msg("! [DikToPtr] cant find corresponding 'keyboard_key' for dik '%d'", dik);
-#endif
 
     return nullptr;
 }
@@ -767,10 +761,8 @@ keyboard_key* KeynameToPtr(pcstr name, [[maybe_unused]] bool silent /*= false*/)
         ++idx;
     }
 
-#ifndef MASTER_GOLD
     if (!silent)
         Msg("! [KeynameToPtr] cant find corresponding 'keyboard_key' for keyname %s", name);
-#endif
     return nullptr;
 }
 
@@ -1248,8 +1240,6 @@ void ConsoleBindCmds::save(IWriter* f)
 
 void CCC_RegisterInput()
 {
-    ZoneScoped;
-
     initialize_bindings();
     CMD2(CCC_Bind, "bind", 0);
     CMD2(CCC_Bind, "bind_sec", 1);

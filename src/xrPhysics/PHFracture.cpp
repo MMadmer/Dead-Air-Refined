@@ -287,7 +287,6 @@ CPHFracture::CPHFracture()
     m_breaked = false;
 }
 
-//#define DBG_BREAK
 bool CPHFracture::Update(CPHElement* element)
 {
     ////itterate through impacts & calculate
@@ -486,9 +485,6 @@ bool CPHFracture::Update(CPHElement* element)
 // break_torque.add(vtemp);
 // vtemp.crossproduct(first_in_bone,first_part_force);
 // break_torque.sub(vtemp);
-#ifdef DBG_BREAK
-    float btm_dbg = break_torque.magnitude() * ph_console::phBreakCommonFactor / torque_factor;
-#endif
     if (break_torque.magnitude() * ph_console::phBreakCommonFactor > m_break_torque * torque_factor)
     {
         // m_break_torque.set(second_part_torque);
@@ -497,9 +493,7 @@ bool CPHFracture::Update(CPHElement* element)
         m_break_torque = second_part_torque.y;
         m_add_torque_z = second_part_torque.z;
         m_breaked = true;
-#ifndef DBG_BREAK
         return m_breaked;
-#endif
     }
 
     Fvector break_force; //=1/(m1+m2)*(F1*m2-F2*m1)+r2xT2/(r2^2)-r1xT1/(r1^2)
@@ -527,14 +521,8 @@ bool CPHFracture::Update(CPHElement* element)
         m_break_torque = second_part_torque.y;
         m_add_torque_z = second_part_torque.z;
         m_breaked = true;
-#ifndef DBG_BREAK
         return m_breaked;
-#endif
     }
-#ifdef DBG_BREAK
-    Msg("bone_id %d break_torque - %f(max %f) break_force %f (max %f) breaked %d", m_bone_id, btm_dbg, m_break_torque,
-        bfm, m_break_force, m_breaked);
-#endif
     return m_breaked;
 }
 

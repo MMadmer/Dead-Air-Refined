@@ -320,8 +320,6 @@ void CDialogHolder::RemoveDialogToRender(CUIWindow* pDialog)
 
 void CDialogHolder::DoRenderDialogs()
 {
-    ZoneScoped;
-
     xr_vector<dlgItem>::iterator it = m_dialogsToRender.begin();
     for (; it != m_dialogsToRender.end(); ++it)
     {
@@ -402,8 +400,6 @@ void CDialogHolder::StartStopMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 
 void CDialogHolder::OnFrame()
 {
-    ZoneScoped;
-
     m_b_in_update = true;
 
     UpdateCursorVisibility();
@@ -907,7 +903,6 @@ bool CDialogHolder::IR_UIOnControllerHold(int dik, const ControllerAxisState& st
 
 bool CDialogHolder::FillDebugTree(const CUIDebugState& debugState)
 {
-#ifndef MASTER_GOLD
     if (m_input_receivers.empty())
         ImGui::BulletText("Input receivers: 0");
     else
@@ -935,17 +930,14 @@ bool CDialogHolder::FillDebugTree(const CUIDebugState& debugState)
             ImGui::TreePop();
         }
     }
-#endif
     return true;
 }
 
 void CDialogHolder::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     if (ImGui::CollapsingHeader(CDialogHolder::GetDebugType()))
     {
         ImGui::DragScalar("Cursor become visible time", ImGuiDataType_U32, &m_become_visible_time);
         ImGui::Checkbox("Foremost", &m_is_foremost);
     }
-#endif
 }

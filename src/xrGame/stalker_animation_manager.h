@@ -73,10 +73,8 @@ private:
     bool m_call_global_callback{ false };
     bool m_start_new_script_animation{};
 
-#ifdef USE_HEAD_BONE_PART_FAKE
 private:
     u32 m_script_bone_part_mask;
-#endif // USE_HEAD_BONE_PART_FAKE
 
 private:
     float m_previous_speed;

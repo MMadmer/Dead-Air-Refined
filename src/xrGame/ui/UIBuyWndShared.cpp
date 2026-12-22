@@ -75,7 +75,6 @@ u32 CItemMgr::GetItemIdx(const shared_str& sect_name) const
 
 void CItemMgr::Dump() const
 {
-#ifndef MASTER_GOLD
     COST_MAP_CIT it = m_items.begin();
     COST_MAP_CIT it_e = m_items.end();
 
@@ -88,7 +87,6 @@ void CItemMgr::Dump() const
         Msg("[%s] slot=[%d] cost= %d,%d,%d,%d,%d", it->first.c_str(), val.slot_idx, val.cost[0], val.cost[1],
             val.cost[2], val.cost[3], val.cost[4]);
     }
-#endif // #ifndef MASTER_GOLD
 }
 
 u32 CItemMgr::GetItemsCount() const { return m_items.size(); }

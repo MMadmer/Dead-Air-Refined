@@ -3,9 +3,6 @@
 #ifndef LightAnimLibraryH
 #define LightAnimLibraryH
 //---------------------------------------------------------------------------
-#ifdef _EDITOR
-#include "editors/xrEProps/FolderLib.h"
-#endif
 
 class ENGINE_API CLAItem
 {
@@ -54,10 +51,6 @@ public:
 
     ELightAnimLibrary();
     ~ELightAnimLibrary();
-#ifdef _EDITOR
-    void RemoveObject(pcstr fname, EItemType type, bool& res);
-    void RenameObject(pcstr fn0, pcstr fn1, EItemType type);
-#endif
 
     void OnCreate();
     void OnDestroy();

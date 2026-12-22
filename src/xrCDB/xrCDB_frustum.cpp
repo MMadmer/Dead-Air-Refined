@@ -107,7 +107,6 @@ ICF void frustum_run(
 
 void COLLIDER::frustum_query(u32 frustum_mode, const MODEL* m_def, const CFrustum& F)
 {
-    ZoneScoped;
     m_def->syncronize();
 
     r_clear();

@@ -496,7 +496,6 @@ target_sources_grouped(
 target_include_directories(xrCore
     PUBLIC
     "${CMAKE_SOURCE_DIR}/Externals"
-    "${CMAKE_SOURCE_DIR}/Externals/tracy/public"
 
     PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -512,8 +511,6 @@ endif()
 
 target_link_libraries(xrCore
     PUBLIC
-    $<$<NOT:$<PLATFORM_ID:Windows>>:pthread>
-    $<$<PLATFORM_ID:FreeBSD,OpenBSD,NetBSD,DragonFlyBSD>:execinfo>
     SDL3::SDL3
 
     PRIVATE
@@ -521,33 +518,17 @@ target_link_libraries(xrCore
     xrMiscMath
     ZLIB::ZLIBSTATIC
     MINIZIP::minizipstatic
-    OpenSSL::Crypto
     $<$<STREQUAL:${MEMORY_ALLOCATOR},mimalloc>:mimalloc>
-    $<$<BOOL:${JPEG_FOUND}>:JPEG::JPEG>
+    JPEG::JPEG
     LZO::LZO
-    $<$<PLATFORM_ID:Windows>:bcrypt>
+    bcrypt
 )
-
-if (NOT CMAKE_SYSTEM_NAME STREQUAL "OpenBSD" AND NOT CMAKE_SYSTEM_NAME STREQUAL "NetBSD" AND NOT WIN32 AND NOT HAIKU)
-    target_link_libraries(xrCore
-        PRIVATE
-        dl
-    )
-endif()
 
 target_compile_definitions(xrCore
     PRIVATE
     XRCORE_EXPORTS
-    CMAKE_INSTALL_FULL_LIBDIR=\"${CMAKE_INSTALL_FULL_LIBDIR}\"
-    CMAKE_INSTALL_FULL_DATAROOTDIR=\"${CMAKE_INSTALL_FULL_DATAROOTDIR}\"
-    CI=$ENV{CI}
-    GITHUB_ACTIONS=$ENV{GITHUB_ACTIONS}
-    GITHUB_RUN_ID=\"$ENV{GITHUB_RUN_ID}\"
-    GITHUB_RUN_NUMBER=\"$ENV{GITHUB_RUN_NUMBER}\"
-    GITHUB_REPOSITORY=\"$ENV{GITHUB_REPOSITORY}\"
     GIT_INFO_CURRENT_COMMIT=\"${XRAY_GIT_SHA}\"
     GIT_INFO_CURRENT_BRANCH=\"${XRAY_GIT_BRANCH}\"
-    OPENSSL_NO_DEPRECATED
 )
 
 if (MEMORY_ALLOCATOR STREQUAL "mimalloc")

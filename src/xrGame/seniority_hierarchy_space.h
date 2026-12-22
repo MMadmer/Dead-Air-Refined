@@ -11,7 +11,6 @@
 #include "Common/Platform.hpp" // xr_itoa
 #include "xrCore/xrstring.h"
 
-#define SQUAD_HIERARCHY_HOLDER_USE_LEADER
 
 namespace SeniorityHierarchy
 {

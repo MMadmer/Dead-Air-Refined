@@ -27,11 +27,7 @@ struct Fcolor;
 class IReader;
 class CMemoryWriter;
 
-#ifndef _EDITOR
 extern const float fLightSmoothFactor;
-#else
-const float fLightSmoothFactor = 4.f;
-#endif
 //////////////////////////////////////////////////////////////////////////
 // definition (Dynamic Light)
 class ENGINE_API IRender_Light : public xr_resource

@@ -28,16 +28,6 @@ distribution.
 
 #include "tinyxml.h"
 
-//#define DEBUG_PARSER
-#if defined(DEBUG_PARSER)
-#if defined(DEBUG) && defined(_MSC_VER)
-#include <windows.h>
-#define TIXML_LOG OutputDebugString
-#else
-#define TIXML_LOG printf
-#endif
-#endif
-
 // Note tha "PutString" hardcodes the same list. This
 // is less flexible than it appears. Changing the entries
 // or order will break putstring.
@@ -624,8 +614,6 @@ const char* TiXmlBase::ReadText(const char* p, TIXML_STRING* text, bool trimWhit
     return p;
 }
 
-#ifdef TIXML_USE_STL
-
 // void TiXmlDocument::StreamIn( std::istream * in, TIXML_STRING * tag )
 //{
 //	// The basic issue with a document is that we don't know what we're
@@ -686,8 +674,6 @@ const char* TiXmlBase::ReadText(const char* p, TIXML_STRING* text, bool trimWhit
 //	// We should have returned sooner.
 //	SetError( TIXML_ERROR, 0, 0, TIXML_ENCODING_UNKNOWN );
 //}
-
-#endif
 
 const char* TiXmlDocument::Parse(TiXmlDocument*, const char* p, TiXmlParsingData* prevData, TiXmlEncoding encoding)
 {
@@ -833,46 +819,28 @@ TiXmlNode* TiXmlNode::Identify(const char* p, TiXmlEncoding encoding)
 
     if (StringEqual(p, xmlHeader, true, encoding))
     {
-#ifdef DEBUG_PARSER
-        TIXML_LOG("XML parsing Declaration\n");
-#endif
         returnNode = xr_new<TiXmlDeclaration>();
     }
     else if (StringEqual(p, commentHeader, false, encoding))
     {
-#ifdef DEBUG_PARSER
-        TIXML_LOG("XML parsing Comment\n");
-#endif
         returnNode = xr_new<TiXmlComment>();
     }
     else if (StringEqual(p, cdataHeader, false, encoding))
     {
-#ifdef DEBUG_PARSER
-        TIXML_LOG("XML parsing CDATA\n");
-#endif
         TiXmlText* text = xr_new<TiXmlText>("");
         text->SetCDATA(true);
         returnNode = text;
     }
     else if (StringEqual(p, dtdHeader, false, encoding))
     {
-#ifdef DEBUG_PARSER
-        TIXML_LOG("XML parsing Unknown(1)\n");
-#endif
         returnNode = xr_new<TiXmlUnknown>();
     }
     else if (IsAlpha(*(p + 1), encoding) || *(p + 1) == '_')
     {
-#ifdef DEBUG_PARSER
-        TIXML_LOG("XML parsing Element\n");
-#endif
         returnNode = xr_new<TiXmlElement>("");
     }
     else
     {
-#ifdef DEBUG_PARSER
-        TIXML_LOG("XML parsing Unknown(2)\n");
-#endif
         returnNode = xr_new<TiXmlUnknown>();
     }
 
@@ -888,8 +856,6 @@ TiXmlNode* TiXmlNode::Identify(const char* p, TiXmlEncoding encoding)
     }
     return returnNode;
 }
-
-#ifdef TIXML_USE_STL
 
 // void TiXmlElement::StreamIn (std::istream * in, TIXML_STRING * tag)
 //{
@@ -1029,7 +995,6 @@ TiXmlNode* TiXmlNode::Identify(const char* p, TiXmlEncoding encoding)
 //		}
 //	}
 //}
-#endif
 
 const char* TiXmlElement::Parse(TiXmlDocument* document, const char* p, TiXmlParsingData* data, TiXmlEncoding encoding)
 {
@@ -1148,11 +1113,7 @@ const char* TiXmlElement::Parse(TiXmlDocument* document, const char* p, TiXmlPar
             }
 
 // Handle the strange case of double attributes:
-#ifdef TIXML_USE_STL
             TiXmlAttribute* node = attributeSet.Find(attrib->NameTStr());
-#else
-            TiXmlAttribute* node = attributeSet.Find(attrib->Name());
-#endif
             if (node)
             {
                 node->SetValue(attrib->Value());

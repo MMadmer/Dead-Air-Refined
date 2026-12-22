@@ -131,17 +131,6 @@ void CALifeMonsterBrain::select_task(const bool forced)
 
 void CALifeMonsterBrain::update(const bool forced)
 {
-#if 0 // def DEBUG
-    if (!Level().MapManager().HasMapLocation("debug_stalker",object().ID)) {
-        CMapLocation				*map_location =
-            Level().MapManager().AddMapLocation(
-                "debug_stalker",
-                object().ID
-            );
-
-        map_location->SetHint		(object().name_replace());
-    }
-#endif
 
     if (can_choose_alife_tasks())
     {

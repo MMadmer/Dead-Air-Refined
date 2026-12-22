@@ -69,11 +69,7 @@ CUIMapList::CUIMapList() : CUIWindow("CUIMapList")
 CUIMapList::~CUIMapList() {}
 void CUIMapList::StartDedicatedServer()
 {
-#ifdef XR_PLATFORM_WINDOWS
     strconcat(g_sLaunchOnExit_app, Core.ApplicationPath, "xrEngine.exe");
-#else
-    strconcat(g_sLaunchOnExit_app, Core.ApplicationPath, "xrEngine");
-#endif
     xr_strcpy(g_sLaunchWorkingFolder, Core.WorkingPath);
 
     cpcstr params = " -dedicated -i -nosound -";

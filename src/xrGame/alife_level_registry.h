@@ -14,7 +14,6 @@
 #include "safe_map_iterator.h"
 #include "xrServer_Objects_ALife.h"
 
-//#define FULL_LEVEL_UPDATE
 
 class CSE_ALifeDynamicObject;
 

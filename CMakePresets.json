@@ -13,23 +13,13 @@
       "generator": "Ninja Multi-Config",
       "binaryDir": "${sourceDir}/build/ninja-x64",
       "cacheVariables": {
-        "CMAKE_CONFIGURATION_TYPES": "Debug;Mixed;Release;ReleaseMasterGold",
+        "CMAKE_CONFIGURATION_TYPES": "Debug;Mixed;Release",
         "CMAKE_DEFAULT_BUILD_TYPE": "Release"
       },
       "condition": {
         "type": "equals",
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
-      }
-    },
-    {
-      "name": "windows-x64-master-gold",
-      "inherits": "windows-x64",
-      "displayName": "Windows x64 Master Gold (Ninja Multi-Config)",
-      "description": "Static ReleaseMasterGold build",
-      "binaryDir": "${sourceDir}/build/ninja-x64-master-gold",
-      "cacheVariables": {
-        "BUILD_SHARED_LIBS": "OFF"
       }
     }
   ],
@@ -58,16 +48,6 @@
       "name": "windows-x64-release",
       "configurePreset": "windows-x64",
       "configuration": "Release",
-      "targets": [
-        "xr_3da",
-        "GrizzlyDelta",
-        "GrizzlyPack"
-      ]
-    },
-    {
-      "name": "windows-x64-release-master-gold",
-      "configurePreset": "windows-x64-master-gold",
-      "configuration": "ReleaseMasterGold",
       "targets": [
         "xr_3da",
         "GrizzlyDelta",

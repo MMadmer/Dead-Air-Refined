@@ -10,9 +10,7 @@
 #pragma warning(disable : 4127) // conditional expression is constant
 #pragma warning(disable : 4345)
 
-#ifdef XR_ARCHITECTURE_X64
 #pragma warning(disable : 4512)
-#endif
 
 #pragma warning(disable : 4714) // __forceinline not inlined
 
@@ -32,7 +30,6 @@
 #   endif
 #endif
 
-#include <tracy/Tracy.hpp>
 
 #include "xrDebug.h"
 //#include "vector.h"
@@ -73,17 +70,11 @@ struct XRCORE_API xr_rtoken
 #include "log.h"
 #include "xr_trims.h"
 #include "xr_ini.h"
-#ifdef NO_FS_SCAN
-#include "ELocatorAPI.h"
-#else
 #include "LocatorAPI.h"
-#endif
 #include "FileSystem.h"
 #include "FTimer.h"
 #include "fastdelegate.h"
-#ifdef XR_PLATFORM_WINDOWS
 #include "intrusive_ptr.h"
-#endif
 
 #include "net_utils.h"
 #include "Threading/ThreadUtil.h"

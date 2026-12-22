@@ -7,7 +7,6 @@
 #include "RemoteConfig.h"
 #include "xrCore/ProductVersion.h"
 
-#ifdef XR_PLATFORM_WINDOWS
 #include <winhttp.h>
 
 #include <array>
@@ -437,11 +436,3 @@ BugReportService::Availability BugReportService::GetAvailability()
 {
     return service().availability.load(std::memory_order_acquire);
 }
-#else
-bool BugReportService::Submit(pcstr, pcstr, pcstr) { return false; }
-BugReportService::State BugReportService::GetState() { return State::Failed; }
-xr_string BugReportService::GetMessage() { return "Bug reports are supported only on Windows"; }
-void BugReportService::Reset() {}
-void BugReportService::CheckAvailability() {}
-BugReportService::Availability BugReportService::GetAvailability() { return Availability::Unavailable; }
-#endif

@@ -22,14 +22,8 @@ void CRenderDevice::Create()
     if (b_is_Ready)
         return; // prevent double call
 
-    ZoneScoped;
-
     Statistic = xr_new<CStats>();
     Log("Starting RENDER device...");
-#ifdef _EDITOR
-    psDeviceMode.Width = dwWidth;
-    psDeviceMode.Height = dwHeight;
-#endif
     fFOV = 90.f;
     fASPECT = 1.f;
 

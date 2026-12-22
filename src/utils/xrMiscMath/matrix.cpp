@@ -6,9 +6,7 @@
 #include "xrCore/xrDebug.h"
 
 #include <limits>
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
-#endif
 
 Fmatrix& Fmatrix::rotation(const Fquaternion& Q)
 {
@@ -123,7 +121,6 @@ Fmatrix& Fmatrix::mul(const Fmatrix& A, const Fmatrix& B)
 Fmatrix& Fmatrix::mul_43(const Fmatrix& A, const Fmatrix& B)
 {
 	VERIFY((this != &A) && (this != &B));
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64)
     const __m128 basisI = _mm_loadu_ps(A.m[0]);
     const __m128 basisJ = _mm_loadu_ps(A.m[1]);
     const __m128 basisK = _mm_loadu_ps(A.m[2]);
@@ -145,27 +142,6 @@ Fmatrix& Fmatrix::mul_43(const Fmatrix& A, const Fmatrix& B)
     _24 = 0.0f;
     _34 = 0.0f;
     _44 = 1.0f;
-#else
-	m[0][0] = A.m[0][0] * B.m[0][0] + A.m[1][0] * B.m[0][1] + A.m[2][0] * B.m[0][2];
-	m[0][1] = A.m[0][1] * B.m[0][0] + A.m[1][1] * B.m[0][1] + A.m[2][1] * B.m[0][2];
-	m[0][2] = A.m[0][2] * B.m[0][0] + A.m[1][2] * B.m[0][1] + A.m[2][2] * B.m[0][2];
-	m[0][3] = 0;
-
-	m[1][0] = A.m[0][0] * B.m[1][0] + A.m[1][0] * B.m[1][1] + A.m[2][0] * B.m[1][2];
-	m[1][1] = A.m[0][1] * B.m[1][0] + A.m[1][1] * B.m[1][1] + A.m[2][1] * B.m[1][2];
-	m[1][2] = A.m[0][2] * B.m[1][0] + A.m[1][2] * B.m[1][1] + A.m[2][2] * B.m[1][2];
-	m[1][3] = 0;
-
-	m[2][0] = A.m[0][0] * B.m[2][0] + A.m[1][0] * B.m[2][1] + A.m[2][0] * B.m[2][2];
-	m[2][1] = A.m[0][1] * B.m[2][0] + A.m[1][1] * B.m[2][1] + A.m[2][1] * B.m[2][2];
-	m[2][2] = A.m[0][2] * B.m[2][0] + A.m[1][2] * B.m[2][1] + A.m[2][2] * B.m[2][2];
-	m[2][3] = 0;
-
-	m[3][0] = A.m[0][0] * B.m[3][0] + A.m[1][0] * B.m[3][1] + A.m[2][0] * B.m[3][2] + A.m[3][0];
-	m[3][1] = A.m[0][1] * B.m[3][0] + A.m[1][1] * B.m[3][1] + A.m[2][1] * B.m[3][2] + A.m[3][1];
-	m[3][2] = A.m[0][2] * B.m[3][0] + A.m[1][2] * B.m[3][1] + A.m[2][2] * B.m[3][2] + A.m[3][2];
-	m[3][3] = 1;
-#endif
 	return *this;
 }
 

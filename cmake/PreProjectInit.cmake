@@ -24,8 +24,4 @@ include(XRay.Configurations)
 
 include(utils)
 
-if (CMAKE_BUILD_TYPE STREQUAL "ReleaseMasterGold")
-    set(BUILD_SHARED_LIBS_DEFAULT_VALUE OFF)
-else()
-    set(BUILD_SHARED_LIBS_DEFAULT_VALUE ON)
-endif()
+set(BUILD_SHARED_LIBS_DEFAULT_VALUE ON)

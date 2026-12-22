@@ -172,10 +172,8 @@ public:
     const xr_vector<CFluidEmitters::CEmitter>& GetEmittersList() const { return m_Emitters; }
     const Settings& GetSettings() const { return m_Settings; }
 
-#ifndef MASTER_GOLD
     //	Allow real-time config reload
     void ReparseProfile(const xr_string& Profile);
-#endif
 
     // Whether a profile holds everything the volume's loader reads without asking. The level's own
     // profiles are the game's and are read as they are; a profile a module names is asked first,

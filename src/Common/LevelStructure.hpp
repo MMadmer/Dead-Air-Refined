@@ -545,11 +545,7 @@ public:
 static_assert(sizeof(NodeCompressed13) == 25);
 #pragma pack(pop)
 
-#ifdef _EDITOR
-using NodePosition   = NodePosition3;
-#else
 using NodePosition   = NodePosition12;
-#endif
 using NodeCompressed = NodeCompressed13;
 
 const u32 XRCL_CURRENT_VERSION = 18; // input

@@ -101,9 +101,7 @@ void CLevel::IR_OnMouseWheel(float x, float y)
     if (CurrentGameUI()->IR_UIOnMouseWheel(x, y))
         return;
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused())
             return;
@@ -141,9 +139,7 @@ void CLevel::IR_OnMouseMove(int dx, int dy)
     if (CurrentGameUI()->IR_UIOnMouseMove(dx, dy))
         return;
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused() && !IsDemoPlay())
             return;
@@ -210,11 +206,7 @@ void CLevel::IR_OnKeyboardPress(int key)
 
         if (!g_block_pause && (IsGameTypeSingle() || IsDemoPlay()))
         {
-#ifdef MASTER_GOLD
-            pcstr reason = "li_pause_key";
-#else
             pcstr reason = psActorFlags.test(AF_NO_CLIP) ? "li_pause_key_no_clip" : "li_pause_key";
-#endif
             Device.Pause(!Device.Paused(), TRUE, TRUE, reason);
         }
         return;
@@ -262,12 +254,10 @@ void CLevel::IR_OnKeyboardPress(int key)
         luabind::functor<void> functor;
         if (GEnv.ScriptEngine->functor("sim_combat.start_attack", functor))
             functor();
-#ifndef MASTER_GOLD
         else
         {
             Log("! failed to get sim_combat.start_attack functor");
         }
-#endif
         break;
     }
     } // switch (_curr)
@@ -278,9 +268,7 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (b_ui_exist && CurrentGameUI()->IR_UIOnKeyboardPress(key))
         return;
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused() && !IsDemoPlay())
             return;
@@ -529,9 +517,7 @@ void CLevel::IR_OnKeyboardRelease(int key)
     if (game && game->OnKeyboardRelease(GetBindedAction(key)))
         return;
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused())
             return;
@@ -594,9 +580,7 @@ void CLevel::IR_OnKeyboardHold(int key)
     if (CurrentGameUI() && CurrentGameUI()->IR_UIOnKeyboardHold(key))
         return;
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused() && !IsDemoPlay())
             return;
@@ -655,9 +639,7 @@ void CLevel::IR_OnControllerPress(int key, const ControllerAxisState& state)
     if (CurrentGameUI() && CurrentGameUI()->IR_UIOnControllerPress(key, state))
         return;
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused() && !IsDemoPlay())
             return;
@@ -695,9 +677,7 @@ void CLevel::IR_OnControllerRelease(int key, const ControllerAxisState& state)
     if (CurrentGameUI() && CurrentGameUI()->IR_UIOnControllerRelease(key, state))
         return;
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused() && !IsDemoPlay())
             return;
@@ -740,9 +720,7 @@ void CLevel::IR_OnControllerHold(int key, const ControllerAxisState& state)
     if (CurrentGameUI() && CurrentGameUI()->IR_UIOnControllerHold(key, state))
         return;
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused() && !IsDemoPlay())
             return;
@@ -766,9 +744,7 @@ void CLevel::IR_OnControllerAttitudeChange(Fvector change)
         g_actor->callback(GameObject::eControllerAttitudeChange)(change);
     }
 
-#ifndef MASTER_GOLD
     if (!psActorFlags.test(AF_NO_CLIP))
-#endif
     {
         if (Device.Paused() && !IsDemoPlay())
             return;

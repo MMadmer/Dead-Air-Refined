@@ -15,31 +15,13 @@
 
 #include <thread>
 
-#ifdef _EDITOR
-#include "ESceneClassList.h"
-#include "Scene.h"
-#include "SceneObject.h"
-#include "IGame_Persistent.h"
-#include "Environment.h"
-#else
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
 
 #include "xrCore/Threading/TaskManager.hpp"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-#include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
-#else
-#error Add your platform here
-#endif
-#endif
-#if !defined(_EDITOR)
 #include "Layers/Vulkan/Render/da_temporal.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -49,11 +31,7 @@ const int dbgItems = 128;
 // A history reset (level load, teleport, back from the menu) starts the previous frame over.
 static bool detail_history_reset()
 {
-#if !defined(_EDITOR)
     return da_history_reset();
-#else
-    return true;
-#endif
 }
 
 //--------------------------------------------------- Decompression
@@ -265,8 +243,6 @@ void CDetailManager::SetBladesActive(bool active)
 // XXX stats: add to statistics
 CDetailManager::CDetailManager() : xrc("detail manager")
 {
-    ZoneScoped;
-
     dtFS = nullptr;
     dtSlots = nullptr;
     soft_Geom = nullptr;
@@ -312,8 +288,6 @@ CDetailManager::CDetailManager() : xrc("detail manager")
 
 CDetailManager::~CDetailManager()
 {
-    ZoneScoped;
-
     WaitForCalc();
     ms_Unload();
 
@@ -334,8 +308,6 @@ CDetailManager::~CDetailManager()
     xr_free(cache_level1);
 }
 
-#ifndef _EDITOR
-
 /*
 void dump(CDetailManager::vis_list& lst)
 {
@@ -347,8 +319,6 @@ void dump(CDetailManager::vis_list& lst)
 */
 void CDetailManager::Load()
 {
-    ZoneScoped;
-
     // Open file stream
     if (!FS.exist("$level$", "level.details"))
     {
@@ -470,10 +440,8 @@ void CDetailManager::Load()
         Msg("* [details] swing overridden from dead_air_x64_details.ltx");
     }
 }
-#endif
 void CDetailManager::Unload()
 {
-    ZoneScoped;
     WaitForCalc();
 
     ms_Unload();
@@ -504,8 +472,6 @@ extern ECORE_API float r_ssaDISCARD;
 
 void CDetailManager::UpdateVisibleM()
 {
-    ZoneScoped;
-
     for (int visibleGroup = 0; visibleGroup != 3; ++visibleGroup)
     {
         for (const u8 objectId : m_visibleObjectIds[visibleGroup])
@@ -588,12 +554,10 @@ void CDetailManager::UpdateVisibleM()
                     if (dist_sq > fade_limit)
                         continue;
                 }
-#ifndef _EDITOR
                 if (!RImplementation.HOM.visible(S.vis))
                 {
                     continue; // invisible-occlusion
                 }
-#endif
                 // Add to visibility structures
                 if (needsUpdate)
                 {
@@ -703,11 +667,7 @@ bool CDetailManager::UseVS() const
 
 bool CDetailManager::HasRenderableDetails() const
 {
-#ifndef _EDITOR
     return dtFS && psDeviceFlags.is(rsDrawDetails);
-#else
-    return true;
-#endif
 }
 
 bool CDetailManager::IsPartVisible(const VisiblePart& part, const CFrustum* frustum, u32 context_id)
@@ -743,7 +703,6 @@ void CDetailManager::UpdateRenderState()
     m_wind_dir1_prev = m_wind_dir1;
     m_wind_dir2_prev = m_wind_dir2;
 
-#ifndef _EDITOR
     const auto& env = g_pGamePersistent->Environment();
     const float gust_smooth = env.eff_wind_gust_smooth;
     const float wind_dir = env.eff_wind_dir;
@@ -757,18 +716,11 @@ void CDetailManager::UpdateRenderState()
     // reed, whose tip travels with its real height, looked stormy in every weather.
     const float wind_norm = 0.03f + 1.50f * env.eff_wind_norm;
     const float whip = 0.30f + 1.20f * env.eff_wind_norm;
-#else
-    constexpr float gust_smooth = 0.3f;
-    constexpr float wind_dir = 0.f;
-    constexpr float wind_norm = 0.5f;
-    constexpr float whip = 1.f;
-#endif
 
     float delta = Device.fTimeGlobal - m_global_time_old;
     if (delta < 0.f || delta > 1.f)
         delta = 0.03f;
     m_global_time_old = Device.fTimeGlobal;
-#ifndef _EDITOR
     // Frozen wind holds the grass as well; a wind reseed (its clock jumps back) restarts the
     // phase, so reseed + freeze gives the same meadow in every run (QA frame parity).
     static float wind_time_seen = 0.f;
@@ -777,7 +729,6 @@ void CDetailManager::UpdateRenderState()
     wind_time_seen = env.eff_wind_time;
     if (env.eff_wind_freeze)
         delta = 0.f;
-#endif
 
     // The swing preset (calm vs storm set) follows the smoothed gustiness from the wind service.
     swing_current.lerp(swing_desc[0], swing_desc[1], gust_smooth);
@@ -810,7 +761,6 @@ void CDetailManager::UpdateRenderState()
     if (m_blades)
         da_grass_frame_latch();
 
-#ifndef _EDITOR
     // Publish "how much green is around" for the vegetation-audio layer: the visible stock parts
     // (~600 read as a full meadow) weighted by what the season keeps of their class, plus the share of
     // blade grass around the camera the calc task measured.
@@ -820,7 +770,6 @@ void CDetailManager::UpdateRenderState()
             visible_count += float(list[object].size()) * m_stock_season[SeasonClass(object)].x;
     const float blades = m_blades ? da_grass_green() : 0.f;
     g_pGamePersistent->Environment().wind_veg_green = clampr(visible_count / 600.f + blades, 0.f, 1.f);
-#endif
 }
 
 void CDetailManager::Render(CBackend& cmd_list, const bool collectStats, const CFrustum* frustum, const u32 dumps)
@@ -833,11 +782,6 @@ void CDetailManager::Render(CBackend& cmd_list, const bool collectStats, const C
     // this context's answers, and only this context's.
     ++m_vis_stamp[cmd_list.context_id];
 
-    ZoneScoped;
-
-#ifdef _EDITOR
-    UpdateRenderState();
-#endif
     WaitForCalc();
 
     if (collectStats)
@@ -904,10 +848,8 @@ constexpr float k_veg_above_feet = 0.5f;
 
 void CDetailManager::DispatchMTCalc()
 {
-#ifndef _EDITOR
     if (!dtFS || !psDeviceFlags.is(rsDrawDetails))
         return;
-#endif
 
     if (m_calc_scheduled_frame == Device.dwFrame || m_calc_running.exchange(true, std::memory_order_acq_rel))
         return;
@@ -930,8 +872,6 @@ void CDetailManager::DispatchMTCalc()
 
     m_calc_task.store(&TaskScheduler->AddTask([this, eye, environment]
     {
-        ZoneScoped;
-
         EYE = eye;
 
         const int s_x = iFloor(EYE.x / dm_slot_size + .5f);

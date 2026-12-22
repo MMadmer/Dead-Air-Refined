@@ -8,10 +8,8 @@
 
 #pragma once
 
-#ifndef AI_COMPILER
 #include "xrAICore/Navigation/graph_engine.h"
 #include "xrAICore/Navigation/graph_engine_space.h"
-#endif
 
 #define TEMPLATE_SPECIALIZATION                                                                                  \
     template <typename _operator_condition, typename _operator, typename _condition_state,                       \
@@ -355,7 +353,6 @@ IC _operator_ptr CProblemSolverAbstract::get_operator(const _operator_id_type& o
 TEMPLATE_SPECIALIZATION
 IC void CProblemSolverAbstract::solve()
 {
-#ifndef AI_COMPILER
     m_solution_changed = false;
 
     if (actual())
@@ -371,7 +368,6 @@ IC void CProblemSolverAbstract::solve()
         reverse_search ? current_state() : target_state(), &m_solution,
         GraphEngineSpace::CSolverBaseParameters(
             GraphEngineSpace::_solver_dist_type(-1), GraphEngineSpace::_solver_condition_type(-1), 8000));
-#endif
 }
 
 TEMPLATE_SPECIALIZATION

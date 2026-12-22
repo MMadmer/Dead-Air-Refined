@@ -31,17 +31,13 @@ void fix_texture_thm_name(pstr fn)
 
 void CTextureDescrMngr::LoadLTX(pcstr initial, bool listTHM)
 {
-    ZoneScoped;
-
     string_path fname;
     FS.update_path(fname, initial, "textures.ltx");
 
     if (!FS.exist(fname))
         return;
 
-#ifndef MASTER_GOLD
     Msg("Processing textures.ltx in [%s]", initial);
-#endif
 
     CInifile ini(fname);
 
@@ -49,15 +45,12 @@ void CTextureDescrMngr::LoadLTX(pcstr initial, bool listTHM)
     if (ini.section_exist("association"))
     {
         CInifile::Sect& data = ini.r_section("association");
-#ifndef MASTER_GOLD
         Msg("\tsection [%s] has %d lines", data.Name.c_str(), data.Data.size());
-#endif
         m_texture_details.reserve(m_texture_details.size() + data.Data.size());
         m_detail_scalers.reserve(m_detail_scalers.size() + data.Data.size());
 
         const auto processAssociation = [&](const CInifile::Item& item)
         {
-            ZoneScopedN("Process association");
             if (listTHM)
                 Msg("\t\t%s = %s", item.first.c_str(), item.second.c_str());
 
@@ -95,9 +88,7 @@ void CTextureDescrMngr::LoadLTX(pcstr initial, bool listTHM)
     if (ini.section_exist("specification"))
     {
         CInifile::Sect& data = ini.r_section("specification");
-#ifndef MASTER_GOLD
         Msg("\tsection [%s] has %d lines", data.Name.c_str(), data.Data.size());
-#endif
         m_texture_details.reserve(m_texture_details.size() + data.Data.size());
 
         const auto processSpecification = [&](const CInifile::Item& item)
@@ -130,17 +121,13 @@ void CTextureDescrMngr::LoadLTX(pcstr initial, bool listTHM)
 
 void CTextureDescrMngr::LoadTHM(LPCSTR initial, bool listTHM)
 {
-    ZoneScoped;
-
     FS_FileSet flist;
     FS.file_list(flist, initial, FS_ListFiles, "*.thm");
 
     if (flist.empty())
         return;
 
-#ifndef MASTER_GOLD
     Msg("Processing %d .thm files in [%s]", flist.size(), initial);
-#endif
 
 
     m_texture_details.reserve(m_texture_details.size() + flist.size());
@@ -149,7 +136,6 @@ void CTextureDescrMngr::LoadTHM(LPCSTR initial, bool listTHM)
     Lock lock;
     const auto processFile = [&](const FS_File& it)
     {
-        ZoneScopedN("Process file");
         // Alundaio: Print list of *.thm to find bad .thms!
         if (listTHM)
             Log("\t", it.name.c_str());
@@ -277,11 +263,8 @@ void CTextureDescrMngr::ApplyDescriptions()
 
 void CTextureDescrMngr::Load()
 {
-    ZoneScoped;
-#ifndef MASTER_GOLD
     CTimer timer;
     timer.Start();
-#endif // #ifdef DEBUG
 
     const bool listTHM = strstr(Core.Params, "-list_thm");
 
@@ -293,9 +276,7 @@ void CTextureDescrMngr::Load()
 
     ApplyDescriptions();
 
-#ifndef MASTER_GOLD
     Msg("%s, texture descriptions loaded for %d ms", __FUNCTION__, timer.GetElapsed_ms());
-#endif
 }
 
 void CTextureDescrMngr::UnLoad()
@@ -310,8 +291,6 @@ void CTextureDescrMngr::UnLoad()
 
 CTextureDescrMngr::~CTextureDescrMngr()
 {
-    ZoneScoped;
-
     for (auto& it : m_detail_scalers)
         xr_delete(it.second);
 

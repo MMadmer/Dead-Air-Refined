@@ -16,12 +16,10 @@
 #include <cstdio>
 #include <algorithm>
 
-#if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
 #include <ddraw.h>
 #include <d3d9.h>
 #include <mmreg.h>
 #include <dsound.h>
-#endif
 
 #define XAUDIO2_E_INVALID_CALL 0x88960001
 #define XAUDIO2_E_XMA_DECODER_ERROR 0x88960002

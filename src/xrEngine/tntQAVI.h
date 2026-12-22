@@ -3,9 +3,7 @@
 
 #include <math.h>
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include "vfw.h"
-#endif
 
 // replaced with standard AVIIF_KEYFRAME
 // rr #define AVIINDEX_ISKEYFRAME 0x10 // ключевой кадр

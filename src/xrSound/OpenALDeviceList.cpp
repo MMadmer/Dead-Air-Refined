@@ -42,7 +42,6 @@ xr_string MenuName(pcstr utf8)
         utf8 += sizeof(prefix) - 1;
 
     xr_string name;
-#if defined(XR_PLATFORM_WINDOWS)
     wchar_t wide[512];
     const int count = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, wide, int(std::size(wide)));
     for (int i = 0; i + 1 < count; ++i)
@@ -53,9 +52,6 @@ xr_string MenuName(pcstr utf8)
             !lossy)
             name += narrow[0];
     }
-#else
-    name = utf8;
-#endif
 
     // What a dropped script leaves behind: runs of spaces, and brackets around the rest.
     xr_string tidy;
@@ -107,9 +103,7 @@ void ALDeviceList::IterateAndAddDevicesString(pcstr devices)
 
 void ALDeviceList::Enumerate()
 {
-#ifndef MASTER_GOLD
     Msg("SOUND: OpenAL: enumerate devices...");
-#endif
     // have a set of vectors storing the device list, selection status, spec version #
     // -- empty all the lists and reserve space for 10 devices
     m_devices.clear();
@@ -143,7 +137,6 @@ void ALDeviceList::Enumerate()
         Msg("~ SOUND: OpenAL: EnumerationExtension NOT Present");
     }
 
-#if defined(XR_PLATFORM_WINDOWS)
     constexpr pcstr AL_GENERIC_HARDWARE = "Generic Hardware";
     constexpr pcstr AL_GENERIC_SOFTWARE = "Generic Software";
 
@@ -152,7 +145,6 @@ void ALDeviceList::Enumerate()
         xr_strcpy(m_defaultDeviceName, AL_GENERIC_SOFTWARE);
         Log("SOUND: OpenAL: default sound device name set to", m_defaultDeviceName);
     }
-#endif
 
     // make token
     const auto _cnt = GetNumDevices();
@@ -180,14 +172,12 @@ void ALDeviceList::Enumerate()
     }
     else
     {
-#ifndef MASTER_GOLD
         Log("SOUND: OpenAL: All available devices:");
         for (u32 j = 0; j < GetNumDevices(); j++)
         {
             Msg("%d. %s %s", j + 1, GetDeviceName(j),
                 xr_stricmp(GetDeviceName(j), m_defaultDeviceName) == 0 ? "(default)" : "");
         }
-#endif
     }
 }
 

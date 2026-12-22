@@ -52,33 +52,9 @@ IC bool _valid(const float x) noexcept
 {
     // check for: Signaling NaN, Quiet NaN, Negative infinity ( ???INF), Positive infinity (+INF), Negative denormalized,
     // Positive denormalized
-#if defined(XR_PLATFORM_WINDOWS) && defined(XR_COMPILER_MSVC)
-#if defined(XR_ARCHITECTURE_X64)
     const int cls = _fpclassf(x);
-#else
-    const int cls = _fpclass(static_cast<double>(x));
-#endif // XR_ARCHITECTURE_X64
     if (cls & (_FPCLASS_SNAN + _FPCLASS_QNAN + _FPCLASS_NINF + _FPCLASS_PINF + _FPCLASS_ND + _FPCLASS_PD))
         return false;
-#else
-    const int cls = std::fpclassify(x);
-    switch (cls)
-    {
-    case FP_NAN:
-    case FP_INFINITE:
-    case FP_SUBNORMAL:
-        return false;
-    default:
-        break;
-    }
-
-    /* *****other cases are*****
-    _FPCLASS_NN Negative normalized non-zero
-    _FPCLASS_NZ Negative zero ( ??? 0)
-    _FPCLASS_PZ Positive 0 (+0)
-    _FPCLASS_PN Positive normalized non-zero
-    */
-#endif
     return true;
 }
 
@@ -87,28 +63,9 @@ IC bool _valid(const double x)
 {
     // check for: Signaling NaN, Quiet NaN, Negative infinity ( ???INF), Positive infinity (+INF), Negative denormalized,
     // Positive denormalized
-#if defined(XR_PLATFORM_WINDOWS) && defined(XR_COMPILER_MSVC)
     const int cls = _fpclass(x);
     if (cls & (_FPCLASS_SNAN + _FPCLASS_QNAN + _FPCLASS_NINF + _FPCLASS_PINF + _FPCLASS_ND + _FPCLASS_PD))
         return false;
-#else
-    const int cls = std::fpclassify(x);
-    switch (cls)
-    {
-    case FP_NAN:
-    case FP_INFINITE:
-    case FP_SUBNORMAL:
-        return false;
-    default:
-        break;
-    }
-    /* *****other cases are*****
-    _FPCLASS_NN Negative normalized non-zero
-    _FPCLASS_NZ Negative zero ( ??? 0)
-    _FPCLASS_PZ Positive 0 (+0)
-    _FPCLASS_PN Positive normalized non-zero
-    */
-#endif
     return true;
 }
 
@@ -140,8 +97,6 @@ IC s64 _max(s64 x, s64 y) { return x - ((x - y) & ((x - y) >> (sizeof(s64) * 8 -
 IC char* strext(const char* S) { return (char*)strrchr(S, '.'); }
 IC size_t xr_strlen(const char* S) { return strlen(S); }
 
-#ifndef MASTER_GOLD
-
 inline int xr_strcpy(pstr destination, size_t const destination_size, pcstr source)
 {
     return strcpy_s(destination, destination_size, source);
@@ -170,47 +125,6 @@ inline int __cdecl xr_sprintf(char (&destination)[count], pcstr format_string, .
     va_end(args);
     return result;
 }
-#else // #ifndef MASTER_GOLD
-
-inline int xr_strcpy(pstr destination, size_t const destination_size, pcstr source)
-{
-    return strncpy_s(destination, destination_size, source, destination_size);
-}
-
-inline int xr_strcat(pstr destination, size_t const buffer_size, pcstr source)
-{
-    size_t const destination_length = xr_strlen(destination);
-    pstr i = destination + destination_length;
-    pstr const e = destination + buffer_size - 1;
-    if (i > e)
-        return 0;
-
-    for (pcstr j = source; *j && (i != e); ++i, ++j)
-        *i = *j;
-
-    *i = 0;
-    return 0;
-}
-
-inline int __cdecl xr_sprintf(pstr destination, size_t const buffer_size, pcstr format_string, ...)
-{
-    va_list args;
-    va_start(args, format_string);
-    const int result = vsnprintf_s(destination, buffer_size, buffer_size - 1, format_string, args);
-    va_end(args);
-    return result;
-}
-
-template <int count>
-inline int __cdecl xr_sprintf(char (&destination)[count], pcstr format_string, ...)
-{
-    va_list args;
-    va_start(args, format_string);
-    const int result = vsnprintf_s(destination, count, count - 1, format_string, args);
-    va_end(args);
-    return result;
-}
-#endif // #ifndef MASTER_GOLD
 
 template <size_t count>
 inline int xr_strcpy(char (&destination)[count], pcstr source)

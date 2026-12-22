@@ -125,7 +125,6 @@ public:
     virtual ~CSE_Abstract();
     virtual void OnEvent(NET_Packet& /*tNetPacket*/, u16 /*type*/, u32 /*time*/, ClientID /*sender*/){}
 
-#ifndef MASTER_GOLD
     virtual void FillProps(LPCSTR pref, PropItemVec& items);
     virtual void FillProp(LPCSTR pref, PropItemVec& items);
     virtual void on_render(CDUInterface* /*du*/, IServerEntityLEOwner* /*owner*/, bool /*bSelected*/,
@@ -135,7 +134,6 @@ public:
     virtual visual_data* visual_collection() const { return nullptr; }
     virtual u32 visual_collection_size() const { return 0; }
     virtual void set_additional_info(void* /*info*/) {}
-#endif // #ifndef MASTER_GOLD
 
     virtual BOOL Net_Relevant() { return FALSE; } // !!!! WARNING!!!
     //

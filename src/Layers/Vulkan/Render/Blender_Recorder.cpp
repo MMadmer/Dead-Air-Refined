@@ -96,21 +96,16 @@ void CBlender_Compile::_cpp_Compile(ShaderElement* _SH)
     bDetail_Diffuse = false;
     bDetail_Bump = false;
 
-#ifndef _EDITOR
-#endif
-
     if (bDetail)
     {
         RImplementation.Resources->m_textures_description.GetTextureUsage(base, bDetail_Diffuse, bDetail_Bump);
 
-#ifndef _EDITOR
         //	Detect the alowance of detail bump usage here.
         if (!(RImplementation.o.advancedpp && ps_r2_ls_flags.test(R2FLAG_DETAIL_BUMP)))
         {
             bDetail_Diffuse |= bDetail_Bump;
             bDetail_Bump = false;
         }
-#endif
     }
 
     bUseSteepParallax =
@@ -135,15 +130,7 @@ void CBlender_Compile::SetParams(int iPriority, bool bStrictB2F)
     SH->flags.bStrictB2F = bStrictB2F;
     if (bStrictB2F)
     {
-#ifdef _EDITOR
-        if (1 != (SH->flags.iPriority / 2))
-        {
-            Log("!If StrictB2F true then Priority must div 2.");
-            SH->flags.bStrictB2F = FALSE;
-        }
-#else
         VERIFY(1 == (SH->flags.iPriority / 2));
-#endif
     }
     // SH->Flags.bLighting		= FALSE;
 }

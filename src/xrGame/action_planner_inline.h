@@ -7,9 +7,7 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
-#ifdef LOG_ACTION
 #include "ai_space.h"
-#endif
 
 #define TEMPLATE_SPECIALIZATION                                                                                     \
     template <typename _object_type, bool _reverse_search, typename _world_operator, typename _condition_evaluator, \
@@ -22,9 +20,7 @@
 TEMPLATE_SPECIALIZATION
 IC CPlanner::CActionPlanner() : m_initialized(false), m_loaded(false), m_solving(false)
 {
-#ifdef LOG_ACTION
     m_use_log = false;
-#endif
 }
 
 TEMPLATE_SPECIALIZATION
@@ -54,7 +50,6 @@ void CPlanner::update()
     this->solve();
     m_solving = false;
 
-#ifdef LOG_ACTION
     // printing solution
     if (m_use_log)
     {
@@ -68,11 +63,9 @@ void CPlanner::update()
                 Msg("%s", action2string(this->solution()[i]));
         }
     }
-#endif
 	//Alundaio: debug action
 	static bool bDbgAct = strstr(Core.Params, "-dbgact") != nullptr;
 
-#ifdef LOG_ACTION
     if (m_use_log && this->m_failed)
     {
         // printing current world state
@@ -82,10 +75,6 @@ void CPlanner::update()
         show_current_world_state();
         show_target_world_state();
     }
-#else
-	if (bDbgAct && this->m_failed && current_action().m_action_name)
-		Msg("! ERROR: there is no action sequence, which can transfer current world state to the target one: action[%s]", current_action().m_action_name);
-#endif
 
 	if (this->solution().empty())
 		return;
@@ -166,7 +155,6 @@ IC void CPlanner::add_effect(_world_operator* action, _condition_type condition_
     action->add_effect(CWorldProperty(condition_id, condition_value));
 }
 
-#ifdef LOG_ACTION
 TEMPLATE_SPECIALIZATION
 LPCSTR CPlanner::action2string(const _action_id_type& action_id) { return (action(action_id).m_action_name); }
 TEMPLATE_SPECIALIZATION
@@ -177,7 +165,6 @@ LPCSTR CPlanner::property2string(const _condition_type& property_id)
 
 TEMPLATE_SPECIALIZATION
 pcstr CPlanner::object_name() const { return m_object->cName().c_str(); }
-#endif
 
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::add_operator(const _edge_type& operator_id, _operator_ptr _operator)
@@ -186,9 +173,7 @@ IC void CPlanner::add_operator(const _edge_type& operator_id, _operator_ptr _ope
         make_string("do not add operators during planner update, object %s, id[%d]", object_name(), operator_id));
     inherited::add_operator(operator_id, _operator);
     _operator->setup(m_object, &m_storage);
-#ifdef LOG_ACTION
     _operator->set_use_log(m_use_log);
-#endif
 }
 
 TEMPLATE_SPECIALIZATION
@@ -216,7 +201,6 @@ IC void CPlanner::remove_evaluator(const _condition_type& condition_id)
     inherited::remove_evaluator(condition_id);
 }
 
-#ifdef LOG_ACTION
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::set_use_log(bool value)
 {
@@ -296,7 +280,6 @@ IC void CPlanner::show(LPCSTR offset)
         Log(" ");
     }
 }
-#endif
 
 TEMPLATE_SPECIALIZATION
 IC void CPlanner::save(NET_Packet& packet)

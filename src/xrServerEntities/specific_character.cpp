@@ -20,10 +20,6 @@ void CSpecificCharacter::Load(shared_str id)
 
 void CSpecificCharacter::load_shared(LPCSTR)
 {
-#if 0
-	CTimer			timer;
-	timer.Start		();
-#endif
     const ITEM_DATA& item_data = *id_to_index::GetById(m_OwnId);
 
     CUIXml* pXML = item_data._xml;
@@ -146,9 +142,6 @@ void CSpecificCharacter::load_shared(LPCSTR)
         MoneyDef().inf_money = false;
     }
 
-#if 0
-	Msg			("CSpecificCharacter::load_shared() takes %f milliseconds",timer.GetElapsed_sec()*1000.f);
-#endif
 }
 
 LPCSTR CSpecificCharacter::Name() const { return data()->m_sGameName.c_str(); }

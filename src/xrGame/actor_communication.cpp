@@ -82,12 +82,10 @@ void xms_dialogs_for(CGameObject* partner, CGameObject* actor, xr_vector<shared_
             out.emplace_back(luabind::object_cast<pcstr>(id));
         }
     }
-#ifndef LUABIND_NO_EXCEPTIONS
     catch (luabind::error&)
     {
         report_once("Lua error");
     }
-#endif
     catch (std::exception& e)
     {
         report_once(e.what());

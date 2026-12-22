@@ -13,10 +13,6 @@
 #include "Common/object_broker.h"
 #include "xrCommon/xr_map.h"
 
-#ifndef XR_PLATFORM_WINDOWS // XXX: remove
-#include "xrCore/FS.h"
-#endif
-
 template <typename _data_type = Loki::EmptyType, typename _edge_weight_type = float, typename _vertex_id_type = u32,
     typename _edge_data_type = Loki::EmptyType>
 class CGraphAbstract

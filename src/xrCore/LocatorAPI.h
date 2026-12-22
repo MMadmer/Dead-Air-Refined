@@ -5,9 +5,7 @@
 
 #pragma warning(push)
 #pragma warning(disable : 4995)
-#if defined(XR_PLATFORM_WINDOWS)
 #include <io.h>
-#endif
 #pragma warning(pop)
 #include "Common/Util.hpp"
 #include "LocatorAPI_defs.h"
@@ -16,42 +14,6 @@
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCommon/predicates.h"
 #include "Common/Noncopyable.hpp"
-
-#if defined(XR_PLATFORM_POSIX)
-#include <stdint.h>
-#define _A_HIDDEN      0x02
-#define _A_SUBDIR 0x00000010
-
-#if defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
-#define _finddata_t _finddata64i32_t
-#elif defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64) || defined(XR_ARCHITECTURE_PPC)
-#define _finddata_t _finddata32_t
-#endif
-
-using __int64 = int64_t;
-using __time64_t = __int64;
-using __time32_t = long;
-using _fsize_t = unsigned long;
-
-struct _finddata64i32_t {
-    unsigned attrib;
-    __time64_t time_create;
-    __time64_t time_access;
-    __time64_t time_write;
-    _fsize_t size;
-    char name[FILENAME_MAX];
-};
-
-struct _finddata32_t
-{
-    unsigned attrib;
-    __time32_t time_create;
-    __time32_t time_access;
-    __time32_t time_write;
-    _fsize_t size;
-    char name[FILENAME_MAX];
-};
-#endif
 
 class CStreamReader;
 class Lock;
@@ -104,14 +66,8 @@ public:
         size_t vfs_idx = size_t(-1);
         shared_str path;
         u32 modif = 0;
-#if defined(XR_PLATFORM_WINDOWS)
         void *hSrcFile = nullptr;
         void *hSrcMap = nullptr;
-#elif defined(XR_PLATFORM_POSIX)
-        int hSrcFile = 0;
-#else
-#   error Select or add implementation for your platform
-#endif
         u8* mappedBase = nullptr;
         CInifile* header = nullptr;
 

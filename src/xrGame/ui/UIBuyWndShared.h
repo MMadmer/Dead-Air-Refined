@@ -1,14 +1,8 @@
 #pragma once
 
-#define _new_buy_wnd
 
-#ifdef _new_buy_wnd
 class CUIMpTradeWnd;
 using BUY_WND_TYPE = CUIMpTradeWnd;
-#else
-class CUIBuyWnd;
-using BUY_WND_TYPE = CUIBuyWnd;
-#endif
 
 #include "xrCore/Containers/AssociativeVector.hpp"
 #include "Restrictions.h"

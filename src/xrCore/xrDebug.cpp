@@ -12,25 +12,11 @@
 
 #include <csignal>
 
-#if defined(XR_PLATFORM_WINDOWS)
 #   include <dbghelp.h>
 #   include <direct.h>
 #   include <new.h> // for _set_new_mode
 
 #   include "Debug/dxerr.h"
-#endif
-
-#if defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE) || defined(XR_PLATFORM_BSD)
-#   if __has_include(<sys/ptrace.h>)
-#       include <sys/ptrace.h>
-#       define PTRACE_AVAILABLE
-
-#       if defined(XR_PLATFORM_APPLE) || defined(XR_PLATFORM_BSD)
-#           define PTRACE_TRACEME PT_TRACE_ME
-#           define PTRACE_DETACH PT_DETACH
-#       endif
-#   endif
-#endif
 
 constexpr SDL_MessageBoxButtonData buttons[] =
 {
@@ -45,7 +31,6 @@ constexpr SDL_MessageBoxButtonData buttons[] =
 
 AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode)
 {
-#ifdef XR_PLATFORM_WINDOWS // because Windows default Message box is fancy
     HWND hwnd = nullptr;
     if (windowHandler)
         hwnd = static_cast<HWND>(windowHandler->GetApplicationWindowHandle());
@@ -74,25 +59,6 @@ AssertionResult xrDebug::ShowMessage(pcstr title, pcstr message, bool simpleMode
     case IDCONTINUE: return AssertionResult::ignore;
     default: return AssertionResult::undefined;
     }
-#else
-    if (simpleMode)
-    {
-        SDL_Window* parent = windowHandler ? windowHandler->GetApplicationWindow() : nullptr;
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, message, parent);
-        return AssertionResult::ok;
-    }
-
-    SDL_MessageBoxData data =
-    {
-        SDL_MESSAGEBOX_ERROR,
-        windowHandler ? windowHandler->GetApplicationWindow() : nullptr,
-        title, message, SDL_arraysize(buttons), buttons, nullptr
-    };
-
-    int button = -1;
-    SDL_ShowMessageBox(&data, &button);
-    return (AssertionResult)button;
-#endif
 }
 
 SDL_AssertState SDLAssertionHandler(const SDL_AssertData* data,
@@ -133,11 +99,7 @@ xrDebug::OutOfMemoryCallbackFunc xrDebug::OutOfMemoryCallback = nullptr;
 bool xrDebug::ErrorAfterDialog = false;
 bool xrDebug::ShowErrorMessage = true;
 
-#ifdef PROFILE_CRITICAL_SECTIONS
-Lock xrDebug::failLock(MUTEX_PROFILE_ID(xrDebug::Backend));
-#else
 Lock xrDebug::failLock;
-#endif
 
 void xrDebug::LogStackTrace(const char* header)
 {
@@ -149,7 +111,6 @@ void xrDebug::LogStackTrace(const char* header)
     }
 }
 
-#ifdef XR_PLATFORM_WINDOWS
 void xrDebug::LogStackTrace(const char* header, PCONTEXT threadContext)
 {
     xr_vector<xr_string> stackTrace = BuildStackTrace(threadContext, 128);
@@ -157,7 +118,6 @@ void xrDebug::LogStackTrace(const char* header, PCONTEXT threadContext)
     for (const auto& frame : stackTrace)
         Msg("%s", frame.c_str());
 }
-#endif
 
 static pcstr source_path_for_report(pcstr path)
 {
@@ -225,10 +185,8 @@ void xrDebug::GatherInfo(char* assertionInfo, size_t bufferSize, const ErrorLoca
     FlushLog();
 
     buffer = assertionInfo;
-#if defined(XR_PLATFORM_WINDOWS)
     if (DebuggerIsPresent() || !strstr(GetCommandLine(), "-no_call_stack_assert"))
         return;
-#endif
 
     Log("stack trace:\n");
     buffer += xr_sprintf(buffer, oneAboveBuffer - buffer, "stack trace:\n\n");
@@ -350,11 +308,7 @@ void xrDebug::DoExit(const std::string& message)
     if (windowHandler)
         windowHandler->OnFatalError();
 
-#if defined(XR_PLATFORM_WINDOWS)
     TerminateProcess(GetCurrentProcess(), 1);
-#else
-    exit(1);
-#endif
     // if you're under debugger, you can jump here manually
     if (windowHandler)
         windowHandler->OnErrorDialog(false);
@@ -363,7 +317,6 @@ void xrDebug::DoExit(const std::string& message)
 pcstr xrDebug::ErrorToString(long code)
 {
     const char* result = nullptr;
-#if defined(XR_PLATFORM_WINDOWS)
     static string1024 descStorage;
     DXGetErrorDescription(code, descStorage, sizeof(descStorage));
     if (!result)
@@ -371,7 +324,6 @@ pcstr xrDebug::ErrorToString(long code)
         FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, code, 0, descStorage, sizeof(descStorage) - 1, nullptr);
         result = descStorage;
     }
-#endif
     return result;
 }
 
@@ -402,10 +354,8 @@ int out_of_memory_handler(size_t size)
 
 void xrDebug::SetupExceptionHandler()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     const auto prevMode = SetErrorMode(SEM_NOGPFAULTERRORBOX);
     SetErrorMode(prevMode | SEM_NOGPFAULTERRORBOX);
-#endif
     CrashReporter::Initialize();
 }
 
@@ -416,21 +366,11 @@ void xrDebug::OnFilesystemInitialized()
 
 bool xrDebug::DebuggerIsPresent()
 {
-#ifdef XR_PLATFORM_WINDOWS
     return IsDebuggerPresent();
-#elif defined(PTRACE_AVAILABLE)
-    if (ptrace(PTRACE_TRACEME, 0, 0, 0) == -1)
-        return true;
-    ptrace(PTRACE_DETACH, 0, 0, 0);
-    return false;
-#else
-    return false;
-#endif
 }
 
 void xrDebug::FormatLastError(char* buffer, const size_t& bufferSize)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     const int lastErr = GetLastError();
     if (lastErr == ERROR_SUCCESS)
     {
@@ -443,12 +383,10 @@ void xrDebug::FormatLastError(char* buffer, const size_t& bufferSize)
     // XXX nitrocaster: check buffer overflow
     xr_sprintf(buffer, bufferSize, "[error][%8d]: %s", lastErr, (char*)msg);
     LocalFree(msg);
-#endif
 }
 
 LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     ScopeLock lock(&failLock);
 
     string256 errMsg;
@@ -522,20 +460,13 @@ LONG WINAPI xrDebug::UnhandledFilter(EXCEPTION_POINTERS* exPtrs)
         windowHandler->OnErrorDialog(false);
 
     return EXCEPTION_EXECUTE_HANDLER;
-#else
-    return 0;
-#endif
 }
 
 [[noreturn]]
 void xr_terminate()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     RaiseException(EXCEPTION_NONCONTINUABLE_EXCEPTION, EXCEPTION_NONCONTINUABLE, 0, nullptr);
     TerminateProcess(GetCurrentProcess(), EXCEPTION_NONCONTINUABLE_EXCEPTION);
-#else
-    abort();
-#endif
 }
 
 static void handler_base(const char* reason)
@@ -545,7 +476,6 @@ static void handler_base(const char* reason)
     xrDebug::Fail(ignoreAlways, DEBUG_INFO, nullptr, reason, nullptr, nullptr);
 }
 
-#if defined(XR_PLATFORM_WINDOWS)
 static void invalid_parameter_handler(const wchar_t* expression, const wchar_t* function, const wchar_t* file,
                                       unsigned int line, uintptr_t reserved)
 {
@@ -571,7 +501,6 @@ static void invalid_parameter_handler(const wchar_t* expression, const wchar_t* 
     }
     xrDebug::Fail(ignoreAlways, {mbFile, int(line), mbFunction}, mbExpression, "invalid parameter");
 }
-#endif
 
 void xrDebug::OnThreadSpawn()
 {
@@ -585,14 +514,12 @@ void xrDebug::OnThreadSpawn()
     std::signal(SIGABRT, +[](int signal) { handler_base("application is aborting"); });
     std::signal(SIGTERM, +[](int signal) { handler_base("termination with exit code 3"); });
 
-#   if defined(XR_PLATFORM_WINDOWS)
     std::signal(SIGABRT_COMPAT, +[](int signal) { handler_base("application is aborting"); });
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     _set_invalid_parameter_handler(&invalid_parameter_handler);
     _set_new_mode(1);
     _set_new_handler(&out_of_memory_handler);
     _set_purecall_handler(+[] { handler_base("pure virtual function call"); });
-#   endif
 
     std::set_terminate(xr_terminate);
 #endif
@@ -609,42 +536,30 @@ void xrDebug::OnThreadExit()
     std::signal(SIGTERM, nullptr);
     std::set_terminate(nullptr);
 
-#   if defined(XR_PLATFORM_WINDOWS)
     std::signal(SIGABRT_COMPAT, nullptr);
     _set_abort_behavior(0, 0);
     _set_invalid_parameter_handler(nullptr);
     _set_new_mode(1);
     _set_new_handler(nullptr);
     _set_purecall_handler(nullptr);
-#   endif
 #endif
 }
 
 void xrDebug::Initialize(pcstr commandLine)
 {
-    ZoneScoped;
     OnThreadSpawn();
     SetupExceptionHandler();
     SDL_SetAssertionHandler(SDLAssertionHandler, nullptr);
     // exception handler to all "unhandled" exceptions
-#if defined(XR_PLATFORM_WINDOWS)
     PrevFilter = SetUnhandledExceptionFilter(UnhandledFilter);
-#endif
-#ifdef MASTER_GOLD
-    ShowErrorMessage = commandLine && strstr(commandLine, "-show_error_window") &&
-        !strstr(commandLine, "-silent_error_mode");
-#else
     ShowErrorMessage = !commandLine || !strstr(commandLine, "-silent_error_mode");
-#endif
 }
 
 void xrDebug::Finalize()
 {
     OnThreadExit();
     SDL_SetAssertionHandler(nullptr, nullptr);
-#if defined(XR_PLATFORM_WINDOWS)
     SetUnhandledExceptionFilter(PrevFilter);
     PrevFilter = nullptr;
-#endif
     ShowErrorMessage = true;
 }

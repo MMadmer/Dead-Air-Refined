@@ -20,8 +20,6 @@ void CSE_SmartCover::script_register(lua_State* luaState)
         luabind_class_dynamic_alife1(CSE_SmartCover, "cse_smart_cover", CSE_ALifeDynamicObject)
             .def("description", &CSE_SmartCover::description)
             .def("set_available_loopholes", &CSE_SmartCover::set_available_loopholes)
-#ifndef MASTER_GOLD
             .def("set_loopholes_table_checker", &CSE_SmartCover::set_loopholes_table_checker)
-#endif
     ];
 }

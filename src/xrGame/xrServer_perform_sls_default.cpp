@@ -2,13 +2,7 @@
 #include "xrServer.h"
 #include "xrMessages.h"
 
-#if 1 // def DEBUG
-#define USE_DESIGNER_KEY
-#endif
-
-#ifdef USE_DESIGNER_KEY
 #include "xrServer_Objects_ALife_Monsters.h"
-#endif
 
 void xrServer::SLS_Default()
 {
@@ -18,10 +12,8 @@ void xrServer::SLS_Default()
         return;
     }
 
-#ifdef USE_DESIGNER_KEY
     bool _designer = !!strstr(Core.Params, "-designer");
     CSE_ALifeCreatureActor* _actor = nullptr;
-#endif
 
     string_path fn_spawn;
     if (FS.exist(fn_spawn, "$level$", "level.spawn"))
@@ -40,23 +32,18 @@ void xrServer::SLS_Default()
             ClientID clientID;
             clientID.set(0);
 
-#ifdef USE_DESIGNER_KEY
             CSE_Abstract* entity =
-#endif
                 Process_spawn(P, clientID);
-#ifdef USE_DESIGNER_KEY
             if (_designer)
             {
                 CSE_ALifeCreatureActor* actor = smart_cast<CSE_ALifeCreatureActor*>(entity);
                 if (actor)
                     _actor = actor;
             }
-#endif
         }
         FS.r_close(SP);
     }
 
-#ifdef USE_DESIGNER_KEY
     if (!_designer)
         return;
 
@@ -77,5 +64,4 @@ void xrServer::SLS_Default()
     ClientID clientID;
     clientID.set(0);
     Process_spawn(packet, clientID);
-#endif
 }

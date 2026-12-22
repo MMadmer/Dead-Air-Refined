@@ -69,8 +69,6 @@ bool CRenderDevice::RenderBegin()
     if (GEnv.isDedicatedServer)
         return true;
 
-    ZoneScoped;
-
     switch (GEnv.Render->GetDeviceState())
     {
     case DeviceState::Normal: break;
@@ -99,7 +97,6 @@ void CRenderDevice::RenderEnd()
     if (GEnv.isDedicatedServer)
         return;
 
-    ZoneScoped;
     bool precacheOver = false;
     if (dwPrecacheFrame)
     {
@@ -213,8 +210,6 @@ ENGINE_API xr_list<LOADING_EVENT> g_loading_events;
 
 bool CRenderDevice::BeforeFrame()
 {
-    ZoneScoped;
-
     if (!b_is_Ready)
     {
         Sleep(100);
@@ -242,8 +237,6 @@ void CRenderDevice::OnCameraUpdated()
     static u32 frame{ u32(-1) };
     if (frame == dwFrame)
         return;
-
-    ZoneScoped;
 
     // Precache
     if (dwPrecacheFrame)
@@ -282,8 +275,6 @@ void CRenderDevice::DoRender()
     if (GEnv.isDedicatedServer)
         return;
 
-    ZoneScoped;
-
     CStatTimer renderTotalReal;
     renderTotalReal.FrameStart();
     renderTotalReal.Begin();
@@ -291,7 +282,6 @@ void CRenderDevice::DoRender()
     {
         frame_marker(IRender::FrameMarker::RenderSubmitStart);
         {
-            ZoneScopedN("Render process");
             seqRender.Process(); // all rendering is done here
         }
 
@@ -317,8 +307,6 @@ void CRenderDevice::DoRender()
 
 void CRenderDevice::ProcessFrame()
 {
-    ZoneScoped;
-
     // The watchdog starts with the first frame: what the startup takes before it is not a hang.
     da_watchdog_start();
     da_watchdog_beat();
@@ -343,8 +331,6 @@ void CRenderDevice::ProcessFrame()
 
     const auto& processSeqParallel = TaskScheduler->AddTask([this]
     {
-        ZoneScopedN("ProcessParallelSequence");
-
         struct Group
         {
             size_t first;
@@ -360,7 +346,6 @@ void CRenderDevice::ProcessFrame()
 
         const auto runGroup = [this, &next](size_t first)
         {
-            ZoneScopedN("ConcurrentFrameGroup");
             for (size_t index = first; index != size_t(-1); index = next[index])
                 seqParallelProcessing[index].callback();
         };
@@ -477,7 +462,6 @@ void CRenderDevice::ProcessFrame()
         const auto beforeWait = CTimerBase::Clock::now();
         if (waitTarget > beforeWait)
         {
-#if defined(XR_PLATFORM_WINDOWS)
             static const HANDLE pacingTimer = []
             {
                 // The high-resolution flag needs Windows 10 1803; the coarse timer is still better
@@ -496,9 +480,6 @@ void CRenderDevice::ProcessFrame()
                 if (SetWaitableTimerEx(pacingTimer, &due, 0, nullptr, nullptr, nullptr, 0))
                     WaitForSingleObject(pacingTimer, INFINITE);
             }
-#else
-            std::this_thread::sleep_until(waitTarget);
-#endif
             const auto late = std::chrono::duration_cast<std::chrono::microseconds>(
                 CTimerBase::Clock::now() - waitTarget);
             spinReserve = std::clamp(std::max(late + std::chrono::microseconds(150),
@@ -547,8 +528,6 @@ void CRenderDevice::ProcessFrame()
 
 void CRenderDevice::ProcessEvent(const SDL_Event& event)
 {
-    ZoneScoped;
-
     switch (event.type)
     {
     case SDL_EVENT_DISPLAY_ADDED:
@@ -644,8 +623,6 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 
 void CRenderDevice::Run()
 {
-    ZoneScoped;
-
     g_bLoaded = false;
     Log("Starting engine...");
 
@@ -669,7 +646,6 @@ void CRenderDevice::Run()
 
 void CRenderDevice::Shutdown()
 {
-    ZoneScoped;
     da_watchdog_stop();
     // the loading screen's own presenter goes before the device it lies over
     da_loading_presenter_shutdown();
@@ -683,8 +659,6 @@ u32 CRenderDevice::TimeContinualNow() const { return u32(TimerMM.GetElapsed_ms()
 
 void CRenderDevice::FrameMove()
 {
-    ZoneScoped;
-
     dwFrame++;
     Core.dwFrame = dwFrame;
 
@@ -833,8 +807,6 @@ bool CRenderDevice::Paused() { return g_pauseMngr().Paused(); }
 
 void CRenderDevice::OnWindowActivate(SDL_Window* window, bool activated)
 {
-    ZoneScoped;
-
     if (editor().GetState() == editor::ide::visible_state::full)
     {
         if (window != m_sdlWnd)

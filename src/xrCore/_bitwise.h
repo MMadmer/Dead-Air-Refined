@@ -18,17 +18,10 @@
 #define fdRLE10 0x03ede5bdb // 1/ln10
 
 // integer math on floats
-#ifdef XR_ARCHITECTURE_X86
-IC bool negative(const float& f) { return *(unsigned*)&f & fdSGN; }
-IC bool positive(const float& f) { return (*(unsigned*)&f & fdSGN) == 0; }
-IC void set_negative(float& f) { *(unsigned*)&f |= fdSGN; }
-IC void set_positive(float& f) { *(unsigned*)&f &= ~fdSGN; }
-#else
 IC bool negative(const float f) { return std::signbit(f); }
 IC bool positive(const float f) { return !negative(f); }
 IC void set_negative(float& f) { f = -fabsf(f); }
 IC void set_positive(float& f) { f = fabsf(f); }
-#endif
 
 /*
  * Here are a few nice tricks for 2's complement based machines
@@ -67,24 +60,16 @@ IC u8 btwCount1(u8 v)
 // same for 32bit
 IC u32 btwCount1(u32 v)
 {
-#ifdef XR_COMPILER_GCC
-    return __builtin_popcount(v);
-#else
     const u32 g31 = 0x49249249ul; // = 0100_1001_0010_0100_1001_0010_0100_1001
     const u32 g32 = 0x381c0e07ul; // = 0011_1000_0001_1100_0000_1110_0000_0111
     v = (v & g31) + (v >> 1 & g31) + (v >> 2 & g31);
     v = (v + (v >> 3) & g32) + (v >> 6 & g32);
     return v + (v >> 9) + (v >> 18) + (v >> 27) & 0x3f;
-#endif
 }
 
 IC u64 btwCount1(u64 v)
 {
-#ifdef XR_COMPILER_GCC
-    return __builtin_popcountll(v);
-#else
     return btwCount1(u32(v & u32(-1))) + btwCount1(u32(v >> u64(32)));
-#endif
 }
 
 IC int iFloor(float x)

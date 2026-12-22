@@ -10,11 +10,6 @@
 #include "xrCDB/Intersect.hpp"
 
 // XXX: test the parallel code in the load_hw()
-//#define PARALLEL_BONE_VERTICES_PROCESSING
-
-#ifdef PARALLEL_BONE_VERTICES_PROCESSING
-#include <xrCore/Threading/ParallelFor.hpp>
-#endif
 
 #ifdef DEBUG
 #include "xrCore/dump_string.h"
@@ -237,27 +232,6 @@ void load_hw(Fvisual& V, const TSrc* src)
     // XXX: install some Ultra HD models pack and test the parallel code
     // For the original game models parallel code is always slower...
     // But I don't want to enable untested code.
-#ifdef PARALLEL_BONE_VERTICES_PROCESSING
-    if (V.vCount > PARALLEL_BONE_VERTICES_PROCESSING_MIN_VERTICES)
-    {
-        using range_value_type = decltype(Fvisual::vCount);
-        auto setVertices = [dst, src](TaskRange<range_value_type> range)
-        {
-            const TSrc* src2 = &src[range.begin()];
-            TDst* dst2 = &dst[range.begin()];
-            TDst* dst2End = &dst[range.end()];
-            while (dst2 != dst2End)
-            {
-                set_vertice_hw(dst2, src2);
-                dst2++;
-                src2++;
-            }
-        };
-        TaskRange<range_value_type> range(0, V.vCount);
-        xr_parallel_for(range, setVertices);
-    }
-    else
-#endif
     {
         for (u32 it = 0; it < V.vCount; it++)
         {
@@ -325,7 +299,6 @@ static void verify_vertex(const vertex_type& v, const Fvisual* V, const CKinemat
     const u16* indices, u32 vertex_idx, u32 idx)
 {
     VERIFY(Parent);
-#ifndef _EDITOR
     for (u8 i = 0; i < vertex_type::bones_count; ++i)
         if (v.get_bone_id(i) >= Parent->LL_BoneCount())
         {
@@ -340,7 +313,6 @@ static void verify_vertex(const vertex_type& v, const Fvisual* V, const CKinemat
             FlushLog();
             FATAL("v.get_bone_id(i) >= Parent->LL_BoneCount()");
         }
-#endif
 }
 #endif
 

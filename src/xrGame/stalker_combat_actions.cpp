@@ -45,11 +45,6 @@
 #include "hit_memory_manager.h"
 #include "level_path_manager.h"
 
-#define DISABLE_COVER_BEFORE_DETOUR
-
-#if 0 // def DEBUG
-#define TEST_MENTAL_STATE
-#endif // DEBUG
 
 const float TEMP_DANGER_DISTANCE = 5.f;
 const u32 TEMP_DANGER_INTERVAL = 120000;
@@ -66,7 +61,6 @@ using namespace StalkerDecisionSpace;
 using _edge_value_type = CStalkerActionBase::edge_value_type;
 
 #ifdef _DEBUG
-//#	define SILENT_COMBAT
 #endif
 
 //////////////////////////////////////////////////////////////////////////
@@ -231,10 +225,8 @@ void CStalkerActionRetreatFromEnemy::execute()
             aim_ready();
         else
             object().CObjectHandler::set_goal(eObjectActionIdle);
-#ifndef SILENT_COMBAT
         if (step.panic_sound)
             play_panic_sound(0, 0, 10000);
-#endif
         return;
     }
 
@@ -292,9 +284,7 @@ void CStalkerActionRetreatFromEnemy::execute()
         }
     }
 
-#ifndef SILENT_COMBAT
     play_panic_sound(0, 0, 10000);
-#endif
 }
 
 _edge_value_type CStalkerActionRetreatFromEnemy::weight(
@@ -463,9 +453,7 @@ void CStalkerActionKillEnemy::initialize()
     m_storage->set_property(eWorldPropertyLookedOut, false);
     m_storage->set_property(eWorldPropertyPositionHolded, false);
     m_storage->set_property(eWorldPropertyEnemyDetoured, false);
-#ifndef SILENT_COMBAT
     play_attack_sound(0, 0, 6000, 4000);
-#endif
     object().brain().affect_cover(true);
 }
 
@@ -531,7 +519,6 @@ void CStalkerActionTakeCover::initialize()
     m_storage->set_property(eWorldPropertyPositionHolded, false);
     m_storage->set_property(eWorldPropertyEnemyDetoured, false);
 
-#ifndef SILENT_COMBAT
     if (object().memory().enemy().selected() && object().memory().enemy().selected()->human_being())
     {
         if (object().agent_manager().member().can_cry_noninfo_phrase())
@@ -540,7 +527,6 @@ void CStalkerActionTakeCover::initialize()
                     object().agent_manager().member().group_behaviour())
                     object().sound().play(eStalkerSoundBackup, 0, 0, 6000, 4000);
     }
-#endif
 }
 
 void CStalkerActionTakeCover::finalize() { inherited::finalize(); }
@@ -869,12 +855,10 @@ void CStalkerActionDetourEnemy::initialize()
 
     aim_ready();
 
-#ifdef DISABLE_COVER_BEFORE_DETOUR
     if (/**(Random.randF(1.f) < .8f) && **/ object().agent_manager().member().member(m_object).cover())
         object().agent_manager().location().add(
             xr_new<CDangerCoverLocation>(object().agent_manager().member().member(m_object).cover(), Device.dwTimeGlobal,
                 TEMP_DANGER_INTERVAL, TEMP_DANGER_DISTANCE, object().agent_manager().member().mask(&object())));
-#endif
 
     object().agent_manager().member().member(m_object).cover(nullptr);
 

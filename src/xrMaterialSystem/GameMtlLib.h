@@ -140,9 +140,6 @@ public:
 
     [[nodiscard]] int GetID() const { return ID; }
 
-#ifdef _EDITOR
-    void FillProp(PropItemVec& values, ListItem* owner);
-#endif
 };
 
 struct MTL_EXPORT_API SGameMtlPair
@@ -218,22 +215,6 @@ public:
     const char* dbg_Name() const;
 #endif
 
-#ifdef _EDITOR
-    PropValue* propBreakingSounds;
-    PropValue* propStepSounds;
-    PropValue* propCollideSounds;
-    PropValue* propCollideParticles;
-    PropValue* propCollideMarks;
-
-    SGameMtlPair(const SGameMtlPair& src);
-    void OnFlagChange(PropValue* sender);
-    void OnParentClick(ButtonValue* sender, bool& bModif, bool& bSafe);
-    void OnCommandClick(ButtonValue* sender, bool& bModif, bool& bSafe);
-    void FillChooseMtl(ChooseItemVec& items, void* param);
-    void FillProp(PropItemVec& values);
-    void TransferFromParent(SGameMtlPair* parent);
-    bool SetParent(int parentId);
-#endif
 };
 
 using GameMtlPairVec = xr_vector<SGameMtlPair*>;
@@ -381,28 +362,6 @@ public:
 
     [[nodiscard]]
     auto CountMaterial() const { return materials.size(); }
-
-#ifdef _EDITOR
-    SGameMtl* AppendMaterial(SGameMtl* parent);
-    void RemoveMaterial(pcstr name);
-    void CopyMtlPairs(SGameMtl* src, SGameMtl* dst);
-    bool UpdateMtlPairs(SGameMtl* src);
-    bool UpdateMtlPairs();
-    pcstr MtlPairToName(int mtl0, int mtl1);
-    void NameToMtlPair(pcstr name, int& mtl0, int& mtl1);
-    void MtlNameToMtlPair(pcstr name, int& mtl0, int& mtl1);
-    SGameMtlPair* CreateMaterialPair(int m0, int m1, SGameMtlPair* parent = nullptr);
-    SGameMtlPair* AppendMaterialPair(int m0, int m1, SGameMtlPair* parent = nullptr);
-    void RemoveMaterialPair(pcstr name);
-    void RemoveMaterialPair(GameMtlPairIt rem_it);
-    void RemoveMaterialPair(int mtl);
-    void RemoveMaterialPair(int mtl0, int mtl1);
-    GameMtlPairIt GetMaterialPairIt(int id);
-    GameMtlPairIt GetMaterialPairIt(int mtl0, int mtl1);
-    SGameMtlPair* GetMaterialPair(int id);
-    SGameMtlPair* GetMaterialPair(int mtl0, int mtl1);
-    SGameMtlPair* GetMaterialPair(const char* name);
-#endif // _EDITOR
 
     // game
     [[nodiscard]]

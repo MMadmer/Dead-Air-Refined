@@ -103,13 +103,6 @@ static void callback_rotation_blend(CBoneInstance* const bone)
     VERIFY(multiplier <= 1.f);
     multiplier = parameter->m_forward ? multiplier : (1.f - multiplier);
 
-#if 0
-    Fmatrix rotation				= *parameter->m_rotation;
-    Fvector							angles;
-    rotation.getXYZ					(angles);
-    angles.mul						(multiplier);
-    rotation.setXYZ					(angles);
-#else // #if 0
     Fquaternion left;
     left.set(Fidentity);
 
@@ -121,7 +114,6 @@ static void callback_rotation_blend(CBoneInstance* const bone)
 
     Fmatrix rotation;
     rotation.rotation(result);
-#endif // #if 0
 
     Fvector position = bone->mTransform.c;
     R_ASSERT(_valid(rotation));

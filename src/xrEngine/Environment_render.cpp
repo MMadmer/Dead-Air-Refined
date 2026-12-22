@@ -2,16 +2,12 @@
 #pragma hdrstop
 
 #include "Environment.h"
-#ifndef _EDITOR
 #include "Render.h"
-#endif
 #include "xr_efflensflare.h"
 #include "Rain.h"
 #include "thunderbolt.h"
 
-#ifndef _EDITOR
 #include "IGame_Level.h"
-#endif
 
 //-----------------------------------------------------------------------------
 // Environment render
@@ -19,20 +15,16 @@
 
 void CEnvironment::RenderSky()
 {
-#ifndef _EDITOR
     if (!g_pWorld)
         return;
-#endif
 
     m_pRender->RenderSky(*this);
 }
 
 void CEnvironment::RenderClouds()
 {
-#ifndef _EDITOR
     if (!g_pWorld)
         return;
-#endif
     // draw clouds
     if (fis_zero(CurrentEnv.clouds_color.w, EPS_L))
         return;
@@ -42,20 +34,16 @@ void CEnvironment::RenderClouds()
 
 void CEnvironment::RenderFlares()
 {
-#ifndef _EDITOR
     if (!g_pWorld)
         return;
-#endif
     // 1
     eff_LensFlare->Render(false, true, true);
 }
 
 void CEnvironment::RenderLast()
 {
-#ifndef _EDITOR
     if (!g_pWorld)
         return;
-#endif
     // 2
     eff_Rain->Render();
     eff_Thunderbolt->Render();

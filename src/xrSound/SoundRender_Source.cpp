@@ -101,8 +101,6 @@ bool apply_description(pcstr name, SoundSourceInfo& info)
 
 void CSoundRender_Source::decompress(void* dest, u32 byte_offset, u32 size, OggVorbis_File* ovf) const
 {
-    ZoneScoped;
-
     // seek
     const auto sample_offset = ogg_int64_t(byte_offset / m_data_info.blockAlign);
     const u32 cur_pos = u32(ov_pcm_tell(ovf));
@@ -219,8 +217,6 @@ void CSoundRender_Source::close(OggVorbis_File*& ovf)
 
 bool CSoundRender_Source::LoadWave(pcstr pName)
 {
-    ZoneScoped;
-
     pname = pName;
 
     // Load file into memory and parse WAV-format
@@ -314,10 +310,8 @@ bool CSoundRender_Source::LoadWave(pcstr pName)
 
     // a sound a module describes keeps its encoder's tags: its parameters are the description's
     const bool described = apply_description(fname.c_str(), m_info);
-#ifndef MASTER_GOLD
     if (problem && !described)
         Log(problem, pName);
-#endif
 
     R_ASSERT3_CURE(m_info.maxAIDist >= 0.1f && m_info.maxDist >= 0.1f, "Invalid max distance.", pName,
     {
@@ -337,9 +331,7 @@ bool CSoundRender_Source::load(pcstr name)
 
     string_path fn, N;
     xr_strcpy(N, name);
-#ifdef XR_PLATFORM_WINDOWS
     xr_strlwr(N);
-#endif
 
     if (strext(N))
         *strext(N) = 0;
@@ -350,15 +342,10 @@ bool CSoundRender_Source::load(pcstr name)
     if (!FS.exist("$level$", fn))
         FS.update_path(fn, "$game_sounds$", fn);
 
-#ifndef MASTER_GOLD
     if (!FS.exist(fn))
     {
         Msg("~ %s: Can't find sound '%s'", __FUNCTION__, name);
-#   ifdef _EDITOR
-        FS.update_path(fn, "$game_sounds$", "$no_sound.ogg");
-#   endif
     }
-#endif
 
     if (FS.exist(fn))
     {

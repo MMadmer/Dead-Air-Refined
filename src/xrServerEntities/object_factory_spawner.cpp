@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 
 
-#ifndef MASTER_GOLD
 #include "xrEngine/editor_helper.h"
 
 #include "object_factory.h"
@@ -571,4 +570,3 @@ void CObjectFactory::on_tool_frame()
 
     ImGui::End();
 }
-#endif

@@ -19,7 +19,6 @@
 #include "game_object_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 
-#if 1 // def DEBUG
 #include "space_restriction_manager.h"
 
 static void show_restrictions(LPCSTR restrictions)
@@ -49,7 +48,6 @@ bool show_restrictions(CRestrictedObject* object)
 
     return (false);
 }
-#endif
 
 CPatrolPathManager::~CPatrolPathManager() {}
 bool CPatrolPathManager::extrapolate_path()
@@ -188,18 +186,6 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
 
         m_curr_point_index = vertex->vertex_id();
 
-#if 0
-		// если выбранная нода не соответствует текущей ноде - все ок
-		// иначе выбрать следующую вершину патрульного пути
-		if (vertex->data().level_vertex_id() != m_game_object->ai_location().level_vertex_id()) {
-			dest_vertex_id		= vertex->data().level_vertex_id();
-			m_dest_position		= vertex->data().position();
-			VERIFY				(accessible(m_dest_position) || show_restrictions(m_object));
-			m_actuality			= true;
-			m_completed			= false;
-			return;
-		}
-#else
         if (!m_game_object->Position().similar(vertex->data().position(), .1f))
         {
             dest_vertex_id = vertex->data().level_vertex_id();
@@ -209,7 +195,6 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
             m_completed = false;
             return;
         }
-#endif
     }
     VERIFY3(m_path->vertex(m_curr_point_index) || show_restrictions(m_object), m_path_name.c_str(), m_game_object->cName().c_str());
 

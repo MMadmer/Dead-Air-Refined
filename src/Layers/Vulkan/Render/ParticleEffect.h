@@ -1,13 +1,8 @@
 #pragma once
 
 #include "ParticleEffectDef.h"
-#ifdef _EDITOR
 #include "Layers/Vulkan/Render/FBasicVisual.h"
 #include "Layers/Vulkan/Render/dxParticleCustom.h"
-#else // _EDITOR
-#include "Layers/Vulkan/Render/FBasicVisual.h"
-#include "Layers/Vulkan/Render/dxParticleCustom.h"
-#endif // _EDITOR
 
 namespace xray::render::RENDER_NAMESPACE
 {

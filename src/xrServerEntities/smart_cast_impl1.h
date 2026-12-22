@@ -10,18 +10,10 @@
 
 #ifdef DEBUG
 void add_smart_cast_stats(LPCSTR, LPCSTR);
-#ifdef SMART_CAST_STATS_ALL
-void add_smart_cast_stats_all(LPCSTR, LPCSTR);
-#endif
 #endif
 
-#ifdef MASTER_GOLD
 #define MAX_SEQUENCE_LENGTH 1
-#else // #ifdef MASTER_GOLD
-#define MAX_SEQUENCE_LENGTH 1
-#endif // #ifdef MASTER_GOLD
 
-//#define SHOW_SMART_CAST_UNOPTIMIZED_CASES
 
 namespace SmartDynamicCast
 {
@@ -470,9 +462,6 @@ struct CSmartMatcher
     template <>
     IC static T1* smart_cast<Loki::NullType>(T2* p)
     {
-#ifdef SHOW_SMART_CAST_UNOPTIMIZED_CASES
-#pragma todo("Dima to all : this smart_cast is not optimized!")
-#endif
 #ifdef DEBUG
         add_smart_cast_stats(typeid(T2*).name(), typeid(T1*).name());
 #endif
@@ -527,9 +516,6 @@ struct CHelper2
     template <>
     IC static void* smart_cast<void>(T2* p)
     {
-#ifdef SHOW_SMART_CAST_UNOPTIMIZED_CASES
-#pragma todo("Dima to all : this smart_cast is not optimized!")
-#endif
 #ifdef DEBUG
         add_smart_cast_stats(typeid(T2*).name(), typeid(void*).name());
 #endif
@@ -548,9 +534,6 @@ IC T1 smart_cast(T2* p)
     static_assert(std::is_void_v<std::remove_pointer_t<T1>> || std::is_polymorphic_v<std::remove_pointer_t<T1>>, "Invalid target type for dynamic_cast");
     static_assert(std::is_polymorphic_v<T2>, "Invalid source type for dynamic_cast");
 #endif
-#ifdef SMART_CAST_STATS_ALL
-    add_smart_cast_stats_all(typeid(T2*).name(), typeid(T1).name());
-#endif
     if (!p)
         return (reinterpret_cast<T1>(p));
     return (SmartDynamicCast::CHelper2<T2>::smart_cast<std::remove_pointer_t<T1>>(p));
@@ -563,9 +546,6 @@ IC T1 smart_cast(T2& p)
     static_assert(std::is_reference_v<T1>, "Invalid target type for dynamic_cast");
     static_assert(std::is_polymorphic_v<std::remove_reference_t<T1>>, "Invalid target type_for_Dynamic_Cast");
     static_assert(std::is_polymorphic_v<T2>, "Invalid source type for dynamic_cast");
-#endif
-#ifdef SMART_CAST_STATS_ALL
-    add_smart_cast_stats_all(typeid(T2*).name(), typeid(std::remove_reference_t<T1>*).name());
 #endif
     return (*SmartDynamicCast::CHelper2<T2>::smart_cast<std::remove_reference_t<T1>>(&p));
 }

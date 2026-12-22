@@ -93,9 +93,7 @@ void CRestrictions::InitGroups()
         m_names[i] = StringTable().translate(pSettings->r_string(rank, "rank_name"));
     }
 
-#ifndef MASTER_GOLD
     Dump();
-#endif // #ifndef MASTER_GOLD
 
 #ifdef DEBUG
     CMD4(CCC_Integer, "rank_for_buymenu", (int*)&m_rank, 0, 4);
@@ -243,7 +241,6 @@ const CRestrictions::restr_item* CRestrictions::find_restr_item(const u32& rank,
 
 void CRestrictions::Dump() const
 {
-#ifndef MASTER_GOLD
     Msg("------------item groups ---count=[%d]-------------------", m_goups.size());
     Groups::const_iterator it = m_goups.begin();
     Groups::const_iterator it_e = m_goups.end();
@@ -272,5 +269,4 @@ void CRestrictions::Dump() const
         }
         Msg("-----------------------------------------");
     }
-#endif // #ifndef MASTER_GOLD
 }

@@ -42,8 +42,6 @@ XRGAME_API void __cdecl xrFactory_Destroy(IFactoryObject* O) { xr_delete(O); }
 
 void xrGameModule::initialize(Factory_Create*& pCreate, Factory_Destroy*& pDestroy)
 {
-    ZoneScoped;
-
     pCreate = &xrFactory_Create;
     pDestroy = &xrFactory_Destroy;
 
@@ -90,7 +88,6 @@ void xrGameModule::finalize()
 
 IGame_Persistent* xrGameModule::create_persistent()
 {
-    ZoneScoped;
     object_factory(); // XXX: remove this call
     return xr_new<CGamePersistent>();
 }

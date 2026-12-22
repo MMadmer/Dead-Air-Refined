@@ -62,8 +62,6 @@ constexpr size_t MAX_CONTROLLER_EVENTS = 256;
 
 CInput::CInput(const bool exclusive)
 {
-    ZoneScoped;
-
     exclusiveInput = exclusive;
 
     Log("Starting INPUT device...");
@@ -94,8 +92,6 @@ CInput::CInput(const bool exclusive)
 
 CInput::~CInput()
 {
-    ZoneScoped;
-
     GrabInput(false);
 
     for (auto& controller : controllers)
@@ -167,8 +163,6 @@ void CInput::SetCurrentInputType(InputType type)
 
 void CInput::MouseUpdate()
 {
-    ZoneScoped;
-
     // Mouse2 is a middle button in SDL,
     // but in X-Ray this is a right button
     constexpr int RemapIdx[] = { 0, 2, 1, 3, 4, 5, 6, 7 };
@@ -252,8 +246,6 @@ void CInput::MouseUpdate()
 
 void CInput::KeyUpdate()
 {
-    ZoneScoped;
-
     SDL_Event events[MAX_KEYBOARD_EVENTS];
     const auto count = SDL_PeepEvents(events, MAX_KEYBOARD_EVENTS,
         SDL_GETEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEYMAP_CHANGED);
@@ -336,8 +328,6 @@ bool ControllerState::attitude_changed() const
 
 void CInput::ControllerUpdate()
 {
-    ZoneScoped;
-
     constexpr int ControllerButtonToKey[] =
     {
         XR_CONTROLLER_BUTTON_A,
@@ -760,8 +750,6 @@ void CInput::OnAppDeactivate()
 
 void CInput::OnFrame()
 {
-    ZoneScoped;
-
     if (AltF4Pressed)
         return;
 

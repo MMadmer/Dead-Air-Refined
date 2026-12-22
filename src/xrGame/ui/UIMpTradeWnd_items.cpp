@@ -811,7 +811,6 @@ void CUIMpTradeWnd::DumpAllItems(LPCSTR s)
 {
     std::sort(m_all_items.begin(), m_all_items.end(), items_sorter());
 
-#ifndef MASTER_GOLD
     Msg("CUIMpTradeWnd::DumpAllItems.total[%d] reason [%s]", m_all_items.size(), s);
     auto it = m_all_items.begin();
     auto it_e = m_all_items.end();
@@ -821,12 +820,10 @@ void CUIMpTradeWnd::DumpAllItems(LPCSTR s)
         Msg("[%s] state[%s]", iinfo->m_name_sect.c_str(), iinfo->GetStateAsText());
     }
     Msg("------");
-#endif // #ifndef MASTER_GOLD
 }
 
 void CUIMpTradeWnd::DumpPreset(ETradePreset idx)
 {
-#ifndef MASTER_GOLD
     const preset_items& v = GetPreset(idx);
     preset_items::const_iterator it = v.begin();
     preset_items::const_iterator it_e = v.end();
@@ -845,7 +842,6 @@ void CUIMpTradeWnd::DumpPreset(ETradePreset idx)
         if (_one.addon_names[2].c_str())
             Msg("	[%s]", _one.addon_names[2].c_str());
     }
-#endif // #ifndef MASTER_GOLD
 }
 
 void CUICellItemTradeMenuDraw::OnDraw(CUICellItem* cell)

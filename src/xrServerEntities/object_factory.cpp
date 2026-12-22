@@ -14,7 +14,6 @@ CObjectFactory* g_object_factory = nullptr;
 
 CObjectFactory::CObjectFactory()
 {
-    ZoneScoped;
     m_actual = false;
     register_classes();
 }
@@ -22,6 +21,5 @@ CObjectFactory::CObjectFactory()
 CObjectFactory::~CObjectFactory() { delete_data(m_clsids); }
 void CObjectFactory::init()
 {
-    ZoneScoped;
     register_script_classes();
 }

@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <unordered_map>
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <dbghelp.h>
 #include <tlhelp32.h>
 
@@ -734,8 +733,3 @@ void da_profiler_register()
     CMD1(CCC_ProfileLines, "dar_profile_lines");
 }
 
-#else // !XR_PLATFORM_WINDOWS
-
-void da_profiler_register() {}
-
-#endif

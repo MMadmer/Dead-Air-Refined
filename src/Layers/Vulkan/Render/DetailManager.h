@@ -12,20 +12,7 @@ class CFrustum;
 
 namespace xray::render::RENDER_NAMESPACE
 {
-#ifdef _EDITOR
-//.	#include	"ESceneClassList.h"
-const int dm_max_decompress = 14;
-class CCustomObject;
-using ObjClassID = u32;
-
-using ObjectList = xr_list<CCustomObject*>;
-using ObjectIt = ObjectList::iterator;
-using ObjectMap = xr_map<ObjClassID, ObjectList>;
-using ObjectPairIt = ObjectMap::iterator;
-
-#else
 const int dm_max_decompress = 7;
-#endif
 //const int dm_size = 24;
 const int dm_cache1_count = 4;
 //const int dm_cache1_line = dm_size * 2 / dm_cache1_count; //! dm_size*2 must be div dm_cache1_count
@@ -228,9 +215,7 @@ public:
     vis_list m_visibles[3]; // 0=still, 1=Wave1, 2=Wave2
     svector<u8, dm_max_objects> m_visibleObjectIds[3];
 
-#ifndef _EDITOR
     xrXRC xrc;
-#endif
     //AVO: detail draw radius
     CacheSlot1** cache_level1;
     Slot*** cache; // grid-cache itself
@@ -246,10 +231,6 @@ public:
 
     void UpdateVisibleM();
     void UpdateVisibleS();
-
-#ifdef _EDITOR
-    virtual ObjectList* GetSnapList() = 0;
-#endif
 
     bool UseVS() const;
 

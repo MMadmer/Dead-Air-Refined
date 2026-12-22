@@ -52,8 +52,6 @@ extern void da_rain_wetness_on_level_load();
 
 void CRender::level_Load(IReader* fs)
 {
-    ZoneScoped;
-
     R_ASSERT(g_pWorld);
     R_ASSERT(!b_loaded);
     da_rain_wetness_on_level_load();
@@ -76,7 +74,6 @@ void CRender::level_Load(IReader* fs)
     // Shaders
     g_pGamePersistent->LoadTitle("st_loading_shaders");
     {
-        ZoneScopedN("Load shaders");
         chunk = fs->open_chunk(fsL_SHADERS);
         R_ASSERT2(chunk, "Level doesn't builded correctly.");
         u32 count = chunk->r_u32();
@@ -310,8 +307,6 @@ void CRender::level_Unload()
             g_pGamePersistent->Environment().eff_WindVeg->OnLevelUnload();
     }
 
-    ZoneScoped;
-
     if (!g_pWorld)
         return;
     if (!b_loaded)
@@ -430,14 +425,11 @@ void CRender::level_Unload()
 
 void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
 {
-    ZoneScoped;
-
     R_ASSERT2(base_fs, "Could not load geometry. File not found.");
     Resources->Evict();
     const DaGeometryTimer da_geometry_timer(alternative);
     // Vertex buffers
     {
-        ZoneScopedN("Load VBs");
         xr_vector<VertexDeclarator>& decls = alternative ? xDC : nDC;
         xr_vector<VertexStagingBuffer>& vbuffers = alternative ? xVB : nVB;
 
@@ -463,9 +455,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
             // count, size
             const u32 vCount = fs->r_u32();
             const u32 vSize = GetDeclVertexSize(dcl, 0);
-#ifndef MASTER_GOLD
             Msg("* [Loading VB] %d verts, %d Kb", vCount, (vCount * vSize) / 1024);
-#endif
 
             // Create and fill
             //  TODO: Check fragmentation.
@@ -480,7 +470,6 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
 
     // Index buffers
     {
-        ZoneScopedN("Load IBs");
         xr_vector<IndexStagingBuffer>& ibuffers = alternative ? xIB : nIB;
 
         CStreamReader* fs = base_fs->open_chunk(fsL_IB);
@@ -489,9 +478,7 @@ void CRender::LoadBuffers(CStreamReader* base_fs, bool alternative)
         for (u32 i = 0; i < count; i++)
         {
             const u32 iCount = fs->r_u32();
-#ifndef MASTER_GOLD
             Msg("* [Loading IB] %d indices, %d Kb", iCount, (iCount * 2) / 1024);
-#endif
 
             // Create and fill
             //  TODO: Check fragmentation.
@@ -510,8 +497,6 @@ void CRender::LoadVisuals(IReader* fs)
     u32 index = 0;
     IReader* chunk = nullptr;
 
-    ZoneScoped;
-
     while ((chunk = fs->open_chunk(index)) != nullptr)
     {
         ogf_header H;
@@ -528,7 +513,6 @@ void CRender::LoadVisuals(IReader* fs)
 
 void CRender::LoadLights(IReader* fs)
 {
-    ZoneScoped;
     // lights
     Lights.Load(fs);
     Lights.LoadHemi();
@@ -536,8 +520,6 @@ void CRender::LoadLights(IReader* fs)
 
 void CRender::LoadSectors(IReader* fs)
 {
-    ZoneScoped;
-
     // allocate memory for portals
     const u32 size = fs->find_chunk(fsL_PORTALS);
     R_ASSERT(0 == size % sizeof(CPortal::level_portal_data_t));
@@ -556,7 +538,6 @@ void CRender::LoadSectors(IReader* fs)
         if (!P)
             break;
 
-        ZoneScopedN("Load sector");
         auto& sector_data = sectors_data.emplace_back();
         {
             u32 size = P->find_chunk(fsP_Portals);
@@ -595,8 +576,6 @@ void CRender::LoadSectors(IReader* fs)
         static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
         static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
 
-        ZoneScopedN("Load portals");
-
         // build portal model
         bool do_rebuild = true;
         const auto chunk_size = fs->find_chunk(fsL_PORTALS);
@@ -611,23 +590,18 @@ void CRender::LoadSectors(IReader* fs)
 
         if (use_cache && FS.exist(file_name) && rmPortals->deserialize(file_name, skip_crc32_check))
         {
-#ifndef MASTER_GOLD
             Msg("* Loaded portals cache (%s)...", file_name);
-#endif
             do_rebuild = false;
         }
         else
         {
-#ifndef MASTER_GOLD
             Msg("* Portals cache for '%s' was not loaded. "
                 "Building the model from scratch..", file_name);
-#endif
         }
 
         CDB::Collector CL;
         for (u32 i = 0; i < portals_count; i++)
         {
-            ZoneScopedN("Build portal from chunk");
             auto &P = portals_data[i];
             fs->r(&P, sizeof(P));
 
@@ -675,8 +649,6 @@ void CRender::LoadSectors(IReader* fs)
 
 void CRender::LoadSWIs(CStreamReader* base_fs)
 {
-    ZoneScoped;
-
     // allocate memory for portals
     if (base_fs->find_chunk(fsL_SWIS))
     {
@@ -835,8 +807,6 @@ bool CRender::AttachOverlayVisual(const XMS::Module& module, pcstr level_name, p
 
 void CRender::LoadOverlayVisuals()
 {
-    ZoneScoped;
-
     // No visual graph on a dedicated server - LoadVisuals is skipped there too
     if (!XMS::Active() || GEnv.isDedicatedServer)
         return;
@@ -1691,8 +1661,6 @@ IReader* CRender::PieceTextureRead(pcstr path) const
 
 void CRender::LoadPieces()
 {
-    ZoneScoped;
-
     if (!XMS::Active())
         return;
     string_path level_name;
@@ -1953,8 +1921,6 @@ void CRender::NotifyPieces(bool before, bool visible)
 
 void CRender::PiecesFrame()
 {
-    ZoneScoped;
-
     LevelPieces& P = *m_pieces;
     const u32 now = Device.dwTimeGlobal;
     const Fvector& camera = Device.vCameraPosition;
@@ -2328,8 +2294,6 @@ void CRender::ApplyLevelCuts()
 
 u32 CRender::CutLevelVisuals(const XMS::LevelCuts& cuts, pcstr level_name)
 {
-    ZoneScoped;
-
     xr_vector<Fbox2> areas;
     for (const XMS::CutRegion& region : cuts.regions)
         areas.push_back(cut_area(region));
@@ -2553,8 +2517,6 @@ void CRender::UnloadLevelCuts()
 
 void CRender::Load3DFluid()
 {
-    ZoneScoped;
-
     // if (strstr(Core.Params,"-no_volumetric_fog"))
     if (!o.volumetricfog)
         return;

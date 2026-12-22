@@ -1809,10 +1809,6 @@ void CPHMovementControl::SetPLastMaterialIDX(u16* p)
 #ifdef DEBUG
 void CPHMovementControl::dbg_Draw()
 {
-#if 0
-        if(m_character)
-            m_character->OnRender();
-#endif
 };
 #endif
 

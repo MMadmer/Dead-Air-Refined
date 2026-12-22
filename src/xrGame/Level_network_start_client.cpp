@@ -19,8 +19,6 @@ bool CLevel::net_Start_client(const char* options) { return false; }
 
 bool CLevel::net_start_client1()
 {
-    ZoneScoped;
-
     g_pGamePersistent->LoadBegin();
     // name_of_server
     string64 name_of_server = "";
@@ -45,8 +43,6 @@ bool CLevel::net_start_client1()
 
 bool CLevel::net_start_client2()
 {
-    ZoneScoped;
-
     if (psNET_direct_connect)
     {
         Server->create_direct_client();
@@ -65,7 +61,6 @@ bool CLevel::net_start_client2()
 }
 void rescan_mp_archives()
 {
-    ZoneScoped;
     FS_Path* mp_archs_path{};
     if (FS.get_path("$game_arch_mp$", &mp_archs_path))
         FS.rescan_path(mp_archs_path->m_Path, mp_archs_path->m_Flags.is(FS_Path::flRecurse));
@@ -75,8 +70,6 @@ bool CLevel::net_start_client3()
 {
     if (connected_to_server)
     {
-        ZoneScoped;
-
         LPCSTR level_name = nullptr;
         LPCSTR level_ver = nullptr;
         LPCSTR download_url = nullptr;
@@ -131,8 +124,6 @@ bool CLevel::net_start_client4()
 {
     if (connected_to_server)
     {
-        ZoneScoped;
-
         // Begin spawn
         g_pGamePersistent->LoadTitle("st_client_spawning");
 
@@ -208,8 +199,6 @@ bool CLevel::net_start_client5()
 {
     if (connected_to_server)
     {
-        ZoneScoped;
-
         // HUD
 
         // Textures
@@ -230,8 +219,6 @@ bool CLevel::net_start_client6()
 {
     if (connected_to_server)
     {
-        ZoneScoped;
-
         // Sync
         if (!synchronize_map_data())
             return false;

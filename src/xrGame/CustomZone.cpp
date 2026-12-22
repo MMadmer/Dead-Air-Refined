@@ -201,9 +201,7 @@ void CCustomZone::Load(LPCSTR section)
         if (s32(m_dwBlowoutParticlesTime) > m_StateTime[eZoneStateBlowout])
         {
             m_dwBlowoutParticlesTime = m_StateTime[eZoneStateBlowout];
-#ifndef MASTER_GOLD
             Msg("! ERROR: invalid 'blowout_particles_time' in '%s'", section);
-#endif // #ifndef MASTER_GOLD
         }
     }
     else
@@ -215,9 +213,7 @@ void CCustomZone::Load(LPCSTR section)
         if (s32(m_dwBlowoutLightTime) > m_StateTime[eZoneStateBlowout])
         {
             m_dwBlowoutLightTime = m_StateTime[eZoneStateBlowout];
-#ifndef MASTER_GOLD
             Msg("! ERROR: invalid 'blowout_light_time' in '%s'", section);
-#endif // #ifndef MASTER_GOLD
         }
     }
     else
@@ -229,9 +225,7 @@ void CCustomZone::Load(LPCSTR section)
         if (s32(m_dwBlowoutSoundTime) > m_StateTime[eZoneStateBlowout])
         {
             m_dwBlowoutSoundTime = m_StateTime[eZoneStateBlowout];
-#ifndef MASTER_GOLD
             Msg("! ERROR: invalid 'blowout_sound_time' in '%s'", section);
-#endif // #ifndef MASTER_GOLD
         }
     }
     else
@@ -243,9 +237,7 @@ void CCustomZone::Load(LPCSTR section)
         if (s32(m_dwBlowoutExplosionTime) > m_StateTime[eZoneStateBlowout])
         {
             m_dwBlowoutExplosionTime = m_StateTime[eZoneStateBlowout];
-#ifndef MASTER_GOLD
             Msg("! ERROR: invalid 'blowout_explosion_time' in '%s'", section);
-#endif // #ifndef MASTER_GOLD
         }
     }
     else
@@ -263,9 +255,7 @@ void CCustomZone::Load(LPCSTR section)
         if ((s32)m_dwBlowoutWindTimeEnd < m_StateTime[eZoneStateBlowout])
         {
             m_dwBlowoutWindTimeEnd = u32(m_StateTime[eZoneStateBlowout] - 1);
-#ifndef MASTER_GOLD
             Msg("! ERROR: invalid 'blowout_wind_time_end' in '%s'", section);
-#endif // #ifndef MASTER_GOLD
         }
 
         m_fBlowoutWindPowerMax = pSettings->r_float(section, "blowout_wind_power");
@@ -1264,13 +1254,11 @@ void CCustomZone::OnEvent(NET_Packet& P, u16 type)
         VERIFY(artefact);
         if (!artefact)
         {
-#ifndef MASTER_GOLD
             if (CGameObject* GO = smart_cast<CGameObject*>(Level().Objects.net_Find(id)))
             {
                 Msg("! %s failed! zone_name[%s] object_name[%s]", __FUNCTION__,
                     cName().c_str(), GO->cName().c_str());
             }
-#endif
             break;
         }
 

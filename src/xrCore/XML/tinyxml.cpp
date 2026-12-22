@@ -507,7 +507,6 @@ TiXmlDeclaration::TiXmlDeclaration(const char* _version, const char* _encoding, 
     standalone = _standalone;
 }
 
-#ifdef TIXML_USE_STL
 TiXmlDeclaration::TiXmlDeclaration(const xr_string& _version, const xr_string& _encoding, const xr_string& _standalone)
     : TiXmlNode(TiXmlNode::DECLARATION)
 {
@@ -515,7 +514,6 @@ TiXmlDeclaration::TiXmlDeclaration(const xr_string& _version, const xr_string& _
     encoding = _encoding;
     standalone = _standalone;
 }
-#endif
 
 bool TiXmlDeclaration::Accept(TiXmlVisitor* visitor) const { return visitor->Visit(*this); }
 bool TiXmlUnknown::Accept(TiXmlVisitor* visitor) const { return visitor->Visit(*this); }
@@ -533,11 +531,7 @@ TiXmlAttributeSet::~TiXmlAttributeSet()
 
 void TiXmlAttributeSet::Add(TiXmlAttribute* addMe)
 {
-#ifdef TIXML_USE_STL
     assert(!Find(TIXML_STRING(addMe->Name()))); // Shouldn't be multiply adding to the set.
-#else
-    assert(!Find(addMe->Name())); // Shouldn't be multiply adding to the set.
-#endif
 
     addMe->next = &sentinel;
     addMe->prev = sentinel.prev;
@@ -564,7 +558,6 @@ void TiXmlAttributeSet::Remove(TiXmlAttribute* removeMe)
     assert(0); // we tried to remove a non-linked attribute.
 }
 
-#ifdef TIXML_USE_STL
 const TiXmlAttribute* TiXmlAttributeSet::Find(const xr_string& name) const
 {
     for (const TiXmlAttribute* node = sentinel.next; node != &sentinel; node = node->next)
@@ -574,8 +567,6 @@ const TiXmlAttribute* TiXmlAttributeSet::Find(const xr_string& name) const
     }
     return 0;
 }
-
-#endif
 
 const TiXmlAttribute* TiXmlAttributeSet::Find(const char* name) const
 {

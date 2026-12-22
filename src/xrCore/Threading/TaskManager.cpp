@@ -25,17 +25,7 @@
 
 #include "Math/fast_lc16.hpp"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K)
 #include <immintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-#include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
-#elif defined(XR_ARCHITECTURE_PPC64)
-#include <xmmintrin.h>
-#else
-#error Add your platform here
-#endif
 
 xr_unique_ptr<TaskManager> TaskScheduler;
 
@@ -147,15 +137,12 @@ public:
 
 TaskManager::TaskManager()
 {
-    ZoneScoped;
     workers.reserve(std::thread::hardware_concurrency());
     RegisterThisThreadAsWorker();
 }
 
 void TaskManager::SpawnThreads()
 {
-    ZoneScoped;
-
     const u32 threads = workers.capacity() - OTHER_THREADS_COUNT;
     workerThreads.reserve(threads);
 
@@ -167,7 +154,6 @@ void TaskManager::SpawnThreads()
 
 TaskManager::~TaskManager()
 {
-    ZoneScoped;
     shouldStop.store(true, std::memory_order_release);
 
     // Event::Set() wakes up only one thread
@@ -197,7 +183,6 @@ TaskManager::~TaskManager()
 
 void TaskManager::RegisterThisThreadAsWorker()
 {
-    ZoneScoped;
     std::lock_guard guard{ workersLock };
 
     R_ASSERT2(workers.size() < std::thread::hardware_concurrency(),
@@ -209,7 +194,6 @@ void TaskManager::RegisterThisThreadAsWorker()
 
 void TaskManager::UnregisterThisThreadAsWorker()
 {
-    ZoneScoped;
     std::lock_guard guard{ workersLock };
 
     shouldPause.store(true, std::memory_order_release);
@@ -342,7 +326,6 @@ void TaskManager::RunTask(Task& task)
 
 void TaskManager::Wait(const Task& task, bool updateSystemEvents /*= false*/) const
 {
-    ZoneScoped;
     while (!task.IsFinished())
     {
         // Nothing to steal: the pause keeps this spin off the queues' cache lines and hands the core's other thread its

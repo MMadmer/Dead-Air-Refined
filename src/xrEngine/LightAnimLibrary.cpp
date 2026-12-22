@@ -200,8 +200,6 @@ void ELightAnimLibrary::OnCreate() { Load(); }
 void ELightAnimLibrary::OnDestroy() { Unload(); }
 void ELightAnimLibrary::Unload()
 {
-    ZoneScoped;
-
     for (auto& la : Items)
         xr_delete(la);
     Items.clear();
@@ -209,8 +207,6 @@ void ELightAnimLibrary::Unload()
 
 void ELightAnimLibrary::Load()
 {
-    ZoneScoped;
-
     string_path fn;
     FS.update_path(fn, _game_data_, "lanims.xr");
     IReader* fs = FS.r_open(fn);
@@ -247,8 +243,6 @@ void ELightAnimLibrary::Load()
 
 void ELightAnimLibrary::Save()
 {
-    ZoneScoped;
-
     CMemoryWriter F;
     F.open_chunk(CHUNK_VERSION);
     F.w_u16(LANIM_VERSION);
@@ -303,46 +297,6 @@ CLAItem* ELightAnimLibrary::AppendItem(pcstr name, CLAItem* src)
     Items.push_back(I);
     return I;
 }
-
-#ifdef _EDITOR
-void ELightAnimLibrary::RemoveObject(pcstr _fname, EItemType type, bool& res)
-{
-    if (TYPE_FOLDER == type)
-    {
-        res = true;
-        return;
-    }
-    else if (TYPE_OBJECT == type)
-    {
-        LAItemIt it = FindItemI(_fname);
-        if (it != Items.end())
-        {
-            xr_delete(*it);
-            Items.erase(it);
-            res = true;
-            return;
-        }
-    }
-    else
-        THROW;
-    res = false;
-}
-//---------------------------------------------------------------------------
-
-void ELightAnimLibrary::RenameObject(pcstr nm0, pcstr nm1, EItemType type)
-{
-    if (TYPE_FOLDER == type)
-    {
-    }
-    else if (TYPE_OBJECT == type)
-    {
-        CLAItem* I = FindItem(nm0);
-        R_ASSERT(I);
-        I->cName = nm1;
-    }
-}
-//---------------------------------------------------------------------------
-#endif
 
 struct lanim_wrapper
 {

@@ -28,14 +28,6 @@ using TOnItemAfterRemove = fastdelegate::FastDelegate0<>;
 using TOnCloseEvent = fastdelegate::FastDelegate0<>;
 using TOnModifiedEvent = fastdelegate::FastDelegate0<>;
 
-#ifdef __BORLANDC__
-#include "mxPlacemnt.hpp"
-using TOnILItemFocused = fastdelegate::FastDelegate1<TElTreeItem*>;
-//---------------------------------------------------------------------------
-void XR_EPROPS_API CheckWindowPos(TForm* form);
-//---------------------------------------------------------------------------
-#endif
-
 //------------------------------------------------------------------------------
 // Prepare Key
 //------------------------------------------------------------------------------
@@ -174,9 +166,5 @@ public:
     virtual ListItem* CreateItem(
         ListItemsVec& items, LPCSTR key, int type, u32 item_flags = 0, void* object = nullptr) = 0;
 };
-
-#ifdef __BORLANDC__
-extern "C" XR_EPROPS_API IListHelper& LHelper();
-#endif
 
 #endif

@@ -39,8 +39,6 @@ XRCORE_API u32 GetTicks()
 //------------------------------------------------------------------------------------
 void _initialize_cpu()
 {
-    ZoneScoped;
-
     // General CPU identification
     string256 features{};
 
@@ -89,12 +87,7 @@ void _initialize_cpu()
 }
 
 // per-thread initialization
-#if defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64) || defined(XR_ARCHITECTURE_PPC64)
-#define _MM_SET_FLUSH_ZERO_MODE(mode)
-#define _MM_SET_DENORMALS_ZERO_MODE(mode)
-#else
 #include <xmmintrin.h>
-#endif
 
 static BOOL _denormals_are_zero_supported = TRUE;
 extern void __cdecl _terminate();
@@ -109,7 +102,6 @@ void _initialize_cpu_thread()
         _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
         if (_denormals_are_zero_supported)
         {
-#if defined(XR_PLATFORM_WINDOWS)
             __try
             {
                 _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
@@ -118,16 +110,6 @@ void _initialize_cpu_thread()
             {
                 _denormals_are_zero_supported = FALSE;
             }
-#else
-            try
-            {
-                _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
-            }
-            catch (...)
-            {
-                _denormals_are_zero_supported = FALSE;
-            }
-#endif
         }
 
     }

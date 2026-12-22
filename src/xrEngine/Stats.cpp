@@ -102,9 +102,6 @@ void CStats::Show()
     {
         font.SetColor(0xFFFFFFFF);
         font.OutSet(0, 0);
-#if defined(FS_DEBUG)
-        font.OutNext("Mapped:       %d", g_file_mapped_memory);
-#endif
         Device.DumpStatistics(font, alertPtr);
         if (g_pGameLevel)
             g_pGameLevel->DumpStatistics(font, alertPtr);

@@ -78,16 +78,10 @@ void WeaponUsageStatistic::SaveData()
     case eGameIDCaptureTheArtefact: xr_sprintf(GameType, "cta"); break;
     default: return;
     };
-#ifdef XR_PLATFORM_WINDOWS
     SYSTEMTIME Time;
     GetLocalTime(&Time);
     xr_sprintf(mFileName, "(%s)_(%s)_%02d.%02d.%02d_%02d.%02d.%02d.wus", Level().name().c_str(), GameType, Time.wMonth,
         Time.wDay, Time.wYear, Time.wHour, Time.wMinute, Time.wSecond);
-#else
-    time_t Time;
-    time(&Time);
-    xr_sprintf(mFileName, "(%s)_(%s)_%s.wus", Level().name().c_str(), GameType, ctime(&Time));
-#endif
     //---------------------------------------------------------
     FS.update_path(mFileName, "$logs$", mFileName);
     FILE* SFile = fopen(mFileName, "wb");

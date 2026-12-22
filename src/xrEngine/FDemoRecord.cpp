@@ -66,16 +66,6 @@ pcstr GetFontTexName(pcstr section)
     int def_idx = 1; // default 1024x768
     int idx = def_idx;
 
-#if 0
-    u32 w = Device.dwWidth;
-
-    if (w <= 800)
-        idx = 0;
-    else if (w <= 1280)
-        idx = 1;
-    else
-        idx = 2;
-#else
     u32 h = Device.dwHeight;
 
     if (h <= 600)
@@ -84,7 +74,6 @@ pcstr GetFontTexName(pcstr section)
         idx = 1;
     else
         idx = 2;
-#endif
 
     while (idx >= 0)
     {
@@ -533,7 +522,6 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
         fLifeTime = -1;
         break;
 
-#ifndef MASTER_GOLD
     case kENTER:
     {
         IGameObject* entity = g_pGameLevel->CurrentEntity();
@@ -544,7 +532,6 @@ void CDemoRecord::IR_OnKeyboardPress(int dik)
         }
         break;
     }
-#endif
 
     case kPAUSE:
         Device.Pause(!Device.Paused(), true, true, "demo_record");

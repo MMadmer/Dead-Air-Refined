@@ -5,7 +5,6 @@
 #pragma hdrstop
 
 #include "FileSystem.h"
-#ifdef XR_PLATFORM_WINDOWS
 #include <io.h>
 #include <fcntl.h>
 #include <sys\stat.h>
@@ -84,4 +83,3 @@ xr_string EFS_Utils::AppendFolderToName(xr_string& tex_name, int depth, BOOL ful
     tex_name = AppendFolderToName(nm, sizeof(nm), depth, full_name);
     return tex_name;
 }
-#endif

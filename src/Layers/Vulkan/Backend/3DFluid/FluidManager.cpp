@@ -1180,7 +1180,6 @@ void CFluidManager::UpdateObstacles(const CFluidData& FluidData, float timestep)
     RCache.set_RT(nullptr, 1);
 }
 
-#ifndef MASTER_GOLD
 // Allow real-time config reload
 void CFluidManager::RegisterFluidData(CFluidData* pData, const xr_string& SectionName)
 {
@@ -1240,5 +1239,4 @@ void CFluidManager::UpdateProfiles()
     }
 }
 
-#endif // !MASTER_GOLD
 } // namespace xray::render::RENDER_NAMESPACE

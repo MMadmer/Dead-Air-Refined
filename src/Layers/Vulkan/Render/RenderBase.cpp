@@ -14,11 +14,7 @@
 #include "Layers/Vulkan/Deferred/da_offload.h"
 #include "da_menu_frame.h"
 
-#if defined(XR_PLATFORM_WINDOWS) || defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_APPLE)
-#   ifndef MASTER_GOLD
 #       define USE_RENDERDOC
-#   endif
-#endif
 
 #ifdef USE_RENDERDOC
 #include <renderdoc/renderdoc_app.h>
@@ -128,7 +124,6 @@ void CRenderBase::Destroy()
 
 void CRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
-    ZoneScoped;
 #if defined(DEBUG)
     _SHOW_REF("*ref -CRenderDevice::ResetTotal: DeviceREF:", HW.pDevice);
 #endif // DEBUG
@@ -147,9 +142,7 @@ void CRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fW
     // create everything, renderer may use
     reset_end();
 
-#ifndef MASTER_GOLD
     Resources->Dump(true);
-#endif
 
 #if defined(DEBUG)
     _SHOW_REF("*ref +CRenderDevice::ResetTotal: DeviceREF:", HW.pDevice);
@@ -167,8 +160,6 @@ void CRenderBase::SetupStates()
 
 void CRenderBase::OnDeviceCreate(const char* shName)
 {
-    ZoneScoped;
-
     // Signal everyone - device created
 
     // streams
@@ -197,8 +188,6 @@ void CRenderBase::OnDeviceCreate(const char* shName)
 
 void CRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
-    ZoneScoped;
-
 #if defined(USE_RENDERDOC)
     if (!g_renderdoc_api)
     {
@@ -405,7 +394,6 @@ bool CRenderBase::HWSupportsShaderYUV2RGB()
 
 void CRenderBase::OnAssetsChanged()
 {
-    ZoneScoped;
     Resources->m_textures_description.UnLoad();
     Resources->m_textures_description.Load();
 }

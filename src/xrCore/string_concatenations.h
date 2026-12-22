@@ -1,14 +1,5 @@
 #pragma once
 
-#if !defined(XR_PLATFORM_WINDOWS)
-// XXX: remove or cleanup
-#define EXCEPTION_STACK_OVERFLOW ((u32) 0xC00000FD)
-#define EXCEPTION_EXECUTE_HANDLER 1
-#define EXCEPTION_CONTINUE_SEARCH 0
-
-int _cdecl XRCORE_API _resetstkoflw(void);
-#endif
-
 // Tries to match C11 strcpy_s behaviour
 // First source string pointer is allowed to be equal to dest string pointer,
 // behaviour for other cases of string overlapping is undefined.

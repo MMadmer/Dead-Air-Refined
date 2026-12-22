@@ -365,7 +365,6 @@ void CChangeLevelWnd::OnOk()
 
 bool CUIGameSP::FillDebugTree(const CUIDebugState& debugState)
 {
-#ifndef MASTER_GOLD
     if (!CUIGameCustom::FillDebugTree(debugState))
         return false;
 
@@ -387,22 +386,16 @@ bool CUIGameSP::FillDebugTree(const CUIDebugState& debugState)
     }
 
     return open;
-#else
-    UNUSED(debugState);
-    return false;
-#endif
 }
 
 void CUIGameSP::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIGameCustom::FillDebugInfo();
 
     if (ImGui::CollapsingHeader(CUIGameSP::GetDebugType()))
     {
 
     }
-#endif
 }
 
 void CChangeLevelWnd::OnCancel()
@@ -481,7 +474,6 @@ void CChangeLevelWnd::HideDialog()
 
 void CChangeLevelWnd::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIDialogWnd::FillDebugInfo();
 
     if (ImGui::CollapsingHeader(CChangeLevelWnd::GetDebugType()))
@@ -496,5 +488,4 @@ void CChangeLevelWnd::FillDebugInfo()
         ImGui::DragFloat3("Position on cancel", (float*)&m_position_cancel);
         ImGui::DragFloat3("Angles on cancel", (float*)&m_angles_cancel);
     }
-#endif
 }

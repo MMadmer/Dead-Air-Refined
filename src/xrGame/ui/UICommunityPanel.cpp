@@ -7,7 +7,6 @@
 
 int g_dar_community_links = 1;
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include "CommunityHtmlCanvas.h"
 #include "xrEngine/da_media.h"
 #include "xrUICore/Cursor/UICursor.h"
@@ -277,14 +276,3 @@ bool CUICommunityPanel::OnMouseRelease()
     m->pressed.clear();
     return true;
 }
-#else
-struct CUICommunityPanel::Impl
-{
-};
-CUICommunityPanel::CUICommunityPanel() : m(std::make_unique<Impl>()) {}
-CUICommunityPanel::~CUICommunityPanel() = default;
-void CUICommunityPanel::Draw() {}
-void CUICommunityPanel::Hide() {}
-bool CUICommunityPanel::OnMousePress() { return false; }
-bool CUICommunityPanel::OnMouseRelease() { return false; }
-#endif

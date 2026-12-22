@@ -325,8 +325,6 @@ void CLevel::Send(NET_Packet& P, u32 dwFlags, u32 dwTimeout)
 
 void CLevel::net_Update()
 {
-    ZoneScoped;
-
     if (game_configured)
     {
         // If we have enought bandwidth - replicate client data on to server
@@ -440,12 +438,7 @@ void CLevel::OnBuildVersionChallenge()
 {
     NET_Packet P;
     P.w_begin(M_CL_AUTH);
-#ifdef USE_DEBUG_AUTH
-    u64 auth = MP_DEBUG_AUTH;
-    Msg("* Sending auth value ...");
-#else
     u64 auth = FS.auth_get();
-#endif //#ifdef DEBUG
     P.w_u64(auth);
     SecureSend(P, net_flags(TRUE, TRUE, TRUE, TRUE));
 };

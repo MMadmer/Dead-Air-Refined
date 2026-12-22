@@ -172,55 +172,12 @@ void CObjectList::SingleUpdate(IGameObject* O)
     O->UpdateCL();
 
     VERIFY3(O->GetDbgUpdateFrame() == Device.dwFrame, "Broken sequence of calls to 'UpdateCL'", O->cName().c_str());
-#if 0 // ndef DEBUG
-    __try
-    {
-#endif
     if (O->H_Parent() && (O->H_Parent()->getDestroy() || O->H_Root()->getDestroy()))
     {
         // Push to destroy-queue if it isn't here already
         Msg("! ERROR: incorrect destroy sequence for object[%d:%s], section[%s], parent[%d:%s]", O->ID(), O->cName().c_str(),
             O->cNameSect().c_str(), O->H_Parent()->ID(), O->H_Parent()->cName().c_str());
     }
-#if 0 // ndef DEBUG
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER)
-    {
-        IGameObject* parent_obj = O->H_Parent();
-        IGameObject* root_obj = O->H_Root();
-        Msg ("! ERROR: going to crush: [%d:%s], section[%s], parent_obj_addr[0x%08x], root_obj_addr[0x%08x]",O->ID(),O->cName().c_str(),*O->cNameSect(), *((u32*)&parent_obj), *((u32*)&root_obj));
-        if (parent_obj)
-        {
-            __try
-            {
-                Msg("! Parent object: [%d:%s], section[%s]",
-                    parent_obj->ID(),
-                    parent_obj->cName().c_str(),
-                    parent_obj->cNameSect().c_str());
-
-            }
-            __except (EXCEPTION_EXECUTE_HANDLER)
-            {
-                Msg("! Failed to get parent object info.");
-            }
-        }
-        if (root_obj)
-        {
-            __try
-            {
-                Msg("! Root object: [%d:%s], section[%s]",
-                    root_obj->ID(),
-                    root_obj->cName().c_str(),
-                    root_obj->cNameSect().c_str());
-            }
-            __except (EXCEPTION_EXECUTE_HANDLER)
-            {
-                Msg("! Failed to get root object info.");
-            }
-        }
-        R_ASSERT(false);
-    } //end of __except
-#endif
 
 #ifdef DEBUG
 // if (O->getDestroy())
@@ -241,8 +198,6 @@ void CObjectList::clear_crow_vec(Objects& o)
 
 void CObjectList::Update(bool bForce)
 {
-    ZoneScoped;
-
     if (statsFrame != Device.dwFrame)
     {
         statsFrame = Device.dwFrame;
@@ -257,29 +212,16 @@ void CObjectList::Update(bool bForce)
 
     if (!Device.Paused() || bForce)
     {
-        ZoneScopedN("UpdateCL");
-
         // Clients
         if (Device.fTimeDelta > EPS_S || bForce)
         {
             // Select Crow-Mode
             stats.Updated = 0;
 
-#if 0
-            std::sort (m_own_crows.begin(), m_own_crows.end());
-            m_own_crows.erase (
-                std::unique(
-                    m_own_crows.begin(),
-                    m_own_crows.end()
-                ),
-                m_own_crows.end()
-            );
-#else
 #ifdef DEBUG
             std::sort(m_primary_crows.begin(), m_primary_crows.end());
             VERIFY(std::unique(m_primary_crows.begin(), m_primary_crows.end()) == m_primary_crows.end());
 #endif // ifdef DEBUG
-#endif
 
             stats.Crows = m_primary_crows.size();
             Objects* workload;
@@ -322,8 +264,6 @@ void CObjectList::ProcessDestroyQueue()
 {
     if (destroy_queue.empty())
         return;
-
-    ZoneScopedN("net_Relcase");
 
     // Process shared links once before individual objects handle the destruction batch.
     if (g_pGamePersistent)
@@ -500,8 +440,6 @@ void CObjectList::Load()
 
 void CObjectList::Unload()
 {
-    ZoneScoped;
-
     if (objects_sleeping.size() || objects_active.size())
         Msg("! objects-leaked: %d", objects_sleeping.size() + objects_active.size());
 

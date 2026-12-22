@@ -1,12 +1,7 @@
 #pragma once
 
-//#define RBackend_PGO
 
-#ifdef RBackend_PGO
-#define PGO(a) a
-#else
 #define PGO(a)
-#endif
 
 #include "Layers/Vulkan/Render/BufferUtils.h"
 #include "R_DStreams.h"

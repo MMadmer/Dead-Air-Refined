@@ -48,7 +48,6 @@ IPHWorld* physics_world() { return ph_world; }
 void create_physics_world(
     bool mt, CObjectSpace* os, CObjectList* lo)
 {
-    ZoneScoped;
     ph_world = xr_new<CPHWorld>();
     VERIFY(os);
     //		VERIFY( lo );
@@ -57,7 +56,6 @@ void create_physics_world(
 
 void destroy_physics_world()
 {
-    ZoneScoped;
     ph_world->Destroy();
     xr_delete(ph_world);
 }
@@ -81,10 +79,6 @@ void CPHMesh::Destroy()
 ////////////////////////////////////////////////////////////////////////////
 ///////////CPHWorld/////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////
-//#define PH_PLAIN
-#ifdef PH_PLAIN
-dGeomID plane;
-#endif
 
 #ifdef DEBUG
 
@@ -129,8 +123,6 @@ void CPHWorld::SetStep(float s)
 }
 void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
 {
-    ZoneScoped;
-
     LoadParams();
     dWorldID phWorld = nullptr;
     m_object_space = os;
@@ -148,20 +140,13 @@ dVector3 extensions		=	{ level_size.x ,256.f,level_size.z};
 dVector3 center			=	{level_center.x,0.f,level_center.z};
 */
 
-#ifdef ODE_SLOW_SOLVER
-#else
-
     dWorldSetAutoEnableDepthSF1(phWorld, 100000000);
 /// dWorldSetContactSurfaceLayer(phWorld,0.f);
 // phWorld->contactp.min_depth =0.f;
 
-#endif
     ContactGroup = dJointGroupCreate(0);
     dWorldSetGravity(phWorld, 0, -Gravity(), 0); //-2.f*9.81f
     Mesh.Create(nullptr, phWorld);
-#ifdef PH_PLAIN
-    plane = dCreatePlane(Space, 0, 1, 0, 0.3f);
-#endif
 
     // const  dReal k_p=2400000.f;//550000.f;///1000000.f;
     // const dReal k_d=200000.f;
@@ -184,14 +169,9 @@ dVector3 center			=	{level_center.x,0.f,level_center.z};
 
 void CPHWorld::Destroy()
 {
-    ZoneScoped;
-
     r_spatial.clear();
     xr_delete(m_commander);
     Mesh.Destroy();
-#ifdef PH_PLAIN
-    dGeomDestroy(plane);
-#endif
 #ifdef DEBUG
     debug_output().PH_DBG_Clear();
 #endif
@@ -215,7 +195,6 @@ void CPHWorld::SetGravity(float g)
 
 void CPHWorld::OnFrame()
 {
-    ZoneScoped;
     stats.FrameStart();
 // Msg									("------------- physics: %d / %d",u32(Device.dwFrame),u32(m_steps_num));
 //calculate the flight of bullets

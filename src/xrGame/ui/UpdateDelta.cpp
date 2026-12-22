@@ -4,7 +4,6 @@
 #include "StdAfx.h"
 #include "UpdateDelta.h"
 
-#ifdef XR_PLATFORM_WINDOWS
 #include "xrContentSync/ContentHash.h"
 
 #include <zlib.h>
@@ -937,4 +936,3 @@ bool UpdateDelta::Build(ModHttp::Session& session, const std::wstring& url, cons
     }
     return true;
 }
-#endif

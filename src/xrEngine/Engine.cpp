@@ -32,7 +32,6 @@ extern void msCreate(pcstr name);
 
 void CEngine::Initialize(GameModule* game)
 {
-    ZoneScoped;
 #ifdef DEBUG
     msCreate("game");
 #endif
@@ -54,8 +53,6 @@ void CEngine::Initialize(GameModule* game)
 
 void CEngine::Destroy()
 {
-    ZoneScoped;
-
     Sheduler.Destroy();
     External.Destroy();
     Event._destroy();

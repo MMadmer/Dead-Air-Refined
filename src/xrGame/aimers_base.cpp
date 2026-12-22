@@ -45,16 +45,6 @@ void base::callback(CBoneInstance* bone)
 void base::aim_at_position(
     Fvector const& bone_position, Fvector const& object_position, Fvector object_direction, Fmatrix& result)
 {
-#if 0
-    Msg									(
-        "[%d][%s] bone_position[%f][%f][%f] object_position[%f][%f][%f] object_direction[%f][%f][%f]",
-        Device.dwFrame,
-        m_animated.LL_MotionDefName_dbg(m_animation_id).first,
-        VPUSH(bone_position),
-        VPUSH(object_position),
-        VPUSH(object_direction)
-    );
-#endif // #if 0
 
     VERIFY2(_valid(bone_position), make_string("[%f][%f][%f]", VPUSH(bone_position)));
     VERIFY2(_valid(object_position), make_string("[%f][%f][%f]", VPUSH(object_position)));

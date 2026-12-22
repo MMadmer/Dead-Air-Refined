@@ -7,9 +7,6 @@
 [submodule "Externals/GameSpy"]
 	path = Externals/GameSpy
 	url = https://github.com/MMadmer/Dead-Air-Refined.git
-[submodule "Externals/sse2neon"]
-	path = Externals/sse2neon
-	url = https://github.com/DLTcollab/sse2neon.git
 [submodule "Externals/imgui"]
 	path = Externals/imgui
 	url = https://github.com/ocornut/imgui.git
@@ -17,9 +14,6 @@
 [submodule "Externals/xrLuaFix"]
 	path = Externals/xrLuaFix
 	url = https://github.com/MMadmer/Dead-Air-Refined.git
-[submodule "Externals/sse2rvv"]
-	path = Externals/sse2rvv
-	url = https://github.com/pattonkan/sse2rvv.git
 [submodule "Externals/zlib"]
 	path = Externals/zlib
 	url = https://github.com/madler/zlib.git

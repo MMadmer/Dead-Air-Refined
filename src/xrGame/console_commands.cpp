@@ -272,10 +272,6 @@ void log_stability_memory_stats(bool compact)
     if (const size_t stomped = g_pStringContainer->verify_report())
         Msg("! [x-ray]: shared string pool: %zu entries no longer match their own checksum", stomped);
     Msg("* [ALife]: objects[%zu], online[%zu], pending release[%u]", alifeObjects, onlineObjects, pendingRelease);
-#ifdef FS_DEBUG
-    Msg("* [ x-ray  ]: file mapping: memory[%d K], count[%d]", g_file_mapped_memory / 1024, g_file_mapped_count);
-    dump_file_mappings();
-#endif
 }
 
 static void full_memory_stats()
@@ -863,12 +859,6 @@ public:
 
     void Execute(LPCSTR args) override
     {
-#if 0
-        if (!Level().autosave_manager().ready_for_autosave()) {
-            Msg		("! Cannot save the game right now!");
-            return;
-        }
-#endif
         if (!IsGameTypeSingle())
         {
             Msg("for single-mode only");
@@ -2226,7 +2216,6 @@ struct CCC_ClearSmartCastStats : public IConsole_Command
 
 #endif
 
-#ifndef MASTER_GOLD
 /*
 struct CCC_NoClip : public CCC_Mask
 {
@@ -2384,8 +2373,6 @@ public:
         IConsole_Command::fill_tips(tips, mode);
     }
 };
-
-#endif // MASTER_GOLD
 
 // QA: start the landing roll on the spot, without a landing. Not saved, not a cheat that
 // matters - it only plays the tumble and its sound.
@@ -4148,8 +4135,6 @@ public:
 
 void CCC_RegisterCommands()
 {
-    ZoneScoped;
-
     // options
     g_OptConCom.Init();
 
@@ -4239,13 +4224,11 @@ void CCC_RegisterCommands()
         return material ? u16(material->GetID()) : u16(-1);
     });
 
-#ifndef MASTER_GOLD
     CMD1(CCC_ALifeTimeFactor, "al_time_factor"); // set time factor
     CMD1(CCC_ALifeSwitchDistance, "al_switch_distance"); // set switch distance
     CMD1(CCC_ALifeProcessTime, "al_process_time"); // set process time
     CMD1(CCC_ALifeObjectsPerUpdate, "al_objects_per_update"); // set process time
     CMD1(CCC_ALifeSwitchFactor, "al_switch_factor"); // set switch factor
-#endif // #ifndef MASTER_GOLD
 
     CMD3(CCC_Mask, "hud_weapon", &psHUD_Flags, HUD_WEAPON);
     CMD3(CCC_Mask, "hud_info", &psHUD_Flags, HUD_INFO);
@@ -4305,7 +4288,6 @@ void CCC_RegisterCommands()
     CMD1(CCC_DemoRecord, "demo_record");
     CMD1(CCC_DemoRecordSetPos, "demo_set_cam_position");
 
-#ifndef MASTER_GOLD
     // ai
     CMD3(CCC_Mask, "mt_ai_vision", &g_mt_config, mtAiVision);
     CMD3(CCC_Mask, "mt_level_path", &g_mt_config, mtLevelPath);
@@ -4317,15 +4299,12 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "mt_level_sounds", &g_mt_config, mtLevelSounds);
     CMD3(CCC_Mask, "mt_alife", &g_mt_config, mtALife);
     CMD3(CCC_Mask, "mt_map", &g_mt_config, mtMap);
-#endif // MASTER_GOLD
 
-#ifndef MASTER_GOLD
     CMD3(CCC_Mask, "ai_obstacles_avoiding", &psAI_Flags, aiObstaclesAvoiding);
     CMD3(CCC_Mask, "ai_obstacles_avoiding_static", &psAI_Flags, aiObstaclesAvoidingStatic);
     CMD3(CCC_Mask, "ai_use_smart_covers", &psAI_Flags, aiUseSmartCovers);
     CMD3(CCC_Mask, "ai_use_smart_covers_animation_slots", &psAI_Flags, (u32)aiUseSmartCoversAnimationSlot);
     CMD4(CCC_Float, "ai_smart_factor", &g_smart_cover_factor, 0.f, 1000000.f);
-#endif // MASTER_GOLD
 
     CMD3(CCC_Mask, "lua_debug", &g_LuaDebug, 1);
     CMD4(CCC_Integer, "lua_dump_depth", &g_LuaDumpDepth, 0, 16);
@@ -4417,9 +4396,7 @@ void CCC_RegisterCommands()
     CMD1(CCC_ShowAnimationStats, "ai_show_animation_stats");
 #endif // DEBUG
 
-#ifndef MASTER_GOLD
     CMD3(CCC_Mask, "ai_ignore_actor", &psAI_Flags, aiIgnoreActor);
-#endif // MASTER_GOLD
 
     CMD4(CCC_Integer, "ai_dead_vision_ms", &g_ai_dead_vision_ms, 0, 10000);
 
@@ -4437,7 +4414,6 @@ void CCC_RegisterCommands()
     CMD4(CCC_FloatBlock, "ph_tri_query_ex_aabb_rate", &ph_console::ph_tri_query_ex_aabb_rate, 1.01f, 3.f);
 #endif // DEBUG
 
-#ifndef MASTER_GOLD
     CMD1(CCC_JumpToLevel, "jump_to_level");
     CMD3(CCC_Mask, "g_god", &psActorFlags, AF_GODMODE);
     CMD1(CCC_ToggleNoClip, "g_no_clip");
@@ -4447,7 +4423,6 @@ void CCC_RegisterCommands()
     CMD1(CCC_Script, "run_script");
     CMD1(CCC_ScriptCommand, "run_string");
     CMD1(CCC_TimeFactor, "time_factor");
-#endif // MASTER_GOLD
 
     CMD3(CCC_Mask, "g_autopickup", &psActorFlags, AF_AUTOPICKUP);
     CMD3(CCC_Mask, "g_dynamic_music", &psActorFlags, AF_DYNAMIC_MUSIC);
@@ -4637,10 +4612,8 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "cl_dynamiccrosshair", &psHUD_Flags, HUD_CROSSHAIR_DYNAMIC);
     CMD1(CCC_MainMenu, "main_menu");
 
-#ifndef MASTER_GOLD
     CMD1(CCC_StartTimeSingle, "start_time_single");
     CMD4(CCC_TimeFactorSingle, "time_factor_single", &g_fTimeFactor, 0.f, 1000.0f);
-#endif // MASTER_GOLD
 
     g_uCommonFlags.zero();
     g_uCommonFlags.set(flAiUseTorchDynamicLights, TRUE);
@@ -4652,10 +4625,8 @@ void CCC_RegisterCommands()
         CMD4(CCC_Integer, "r__npc_torch_shadow", &ps_r__npc_torch_shadow, 0, 1);
     }
 
-#ifndef MASTER_GOLD
     CMD4(CCC_Vector3, "psp_cam_offset", &CCameraLook2::m_cam_offset, Fvector().set(-1000, -1000, -1000),
         Fvector().set(1000, 1000, 1000));
-#endif // MASTER_GOLD
 
     CMD1(CCC_GSCheckForUpdates, "check_for_updates");
 #ifdef DEBUG

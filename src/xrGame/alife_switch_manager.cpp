@@ -68,10 +68,8 @@ void CALifeSwitchManager::add_online(CSE_ALifeDynamicObject* object, bool update
     //R_ASSERT3(!object->used_ai_locations() || ai().level_graph().valid_vertex_id(object->m_tNodeID),
     //          "Invalid vertex for object ", object->name_replace());
 
-#ifndef MASTER_GOLD
     if (psAI_Flags.test(aiALife))
         Msg("[LSS] Spawning object [%s][%s][%d]", object->name_replace(), object->s_name.c_str(), object->ID);
-#endif
 
     object->add_online(update_registries);
     STOP_PROFILE

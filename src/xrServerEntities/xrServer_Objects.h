@@ -276,9 +276,7 @@ private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CSE_Visual, CSE_Abstract);
 };
 
-#ifndef AI_COMPILER
 extern CSE_Abstract* F_entity_Create(LPCSTR caSection);
 extern CSE_Abstract* F_entity_Create(LPCSTR caSection, bool no_assert);
-#endif
 
 #pragma warning(pop)

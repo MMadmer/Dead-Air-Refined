@@ -97,7 +97,6 @@ void SpatialBase::spatial_unregister()
 
 void SpatialBase::spatial_move()
 {
-    ZoneScoped;
     if (spatial.node_ptr)
     {
         //*** somehow it was determined that object has been moved
@@ -118,7 +117,6 @@ void SpatialBase::spatial_move()
 
 void SpatialBase::spatial_updatesector_internal(IRender_Sector::sector_id_t sector_id)
 {
-    ZoneScoped;
     spatial.type &= ~STYPEFLAG_INVALIDSECTOR;
     if (sector_id != IRender_Sector::INVALID_SECTOR_ID)
         spatial.sector_id = sector_id;
@@ -152,9 +150,6 @@ void ISpatial_NODE::_remove(ISpatial* S)
 //////////////////////////////////////////////////////////////////////////
 
 ISpatial_DB::ISpatial_DB(pcstr name)
-#ifdef CONFIG_PROFILE_LOCKS
-    : cs(MUTEX_PROFILE_ID(ISpatial_DB)),
-#endif // CONFIG_PROFILE_LOCKS
 
 {
     xr_strcpy(Name, name);
@@ -176,8 +171,6 @@ ISpatial_DB::~ISpatial_DB()
 
 void ISpatial_DB::initialize(const Fbox& BB)
 {
-    ZoneScoped;
-
     // initialize
     Fvector bbc, bbd;
     BB.get_CD(bbc, bbd);
@@ -289,7 +282,6 @@ void ISpatial_DB::insert(ISpatial* S)
             xrDebug::Fatal(DEBUG_INFO, "Invalid OBJECT position or radius (%s)", O->cName().c_str());
         else
         {
-#ifdef XR_PLATFORM_WINDOWS
             CPS_Instance* P = dynamic_cast<CPS_Instance*>(S);
             if (P)
                 xrDebug::Fatal(DEBUG_INFO, "Invalid PS spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
@@ -297,12 +289,6 @@ void ISpatial_DB::insert(ISpatial* S)
             else
                 xrDebug::Fatal(DEBUG_INFO, "Invalid OTHER spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
                     VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-#else
-            // In Linux there is a linking issue because `CPS_Instance` belongs to xrEngine
-            // and is not available to xrCDB due to source code organization
-            xrDebug::Fatal(DEBUG_INFO, "Invalid PS or OTHER spatial position{%3.2f,%3.2f,%3.2f} or radius{%3.2f}",
-                VPUSH(spatialData.sphere.P), spatialData.sphere.R);
-#endif
         }
     }
 #endif

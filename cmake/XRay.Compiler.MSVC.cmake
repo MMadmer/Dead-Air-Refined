@@ -8,20 +8,12 @@ set(CMAKE_VS_USE_DEBUG_LIBRARIES "$<CONFIG:Debug>")
 string(REGEX REPLACE "/EH[a-z]+" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS}) # exceptions
 string(REGEX REPLACE "/Z(7|i|I)" "" CMAKE_CXX_FLAGS_DEBUG ${CMAKE_CXX_FLAGS_DEBUG}) # debug information format
 
-# Enable standard C++ exceptions everywhere except ReleaseMasterGold
-add_compile_options($<$<NOT:$<CONFIG:ReleaseMasterGold>>:/EHsc>)
-
-# Disable MS STL exceptions on ReleaseMasterGold
-add_compile_definitions($<$<CONFIG:ReleaseMasterGold>:_HAS_EXCEPTIONS=0>)
+add_compile_options(/EHsc)
 
 # Enable debug information for all configurations
 add_compile_options(/Zi)
 add_compile_options($<$<CONFIG:Mixed>:/Od> $<$<CONFIG:Mixed>:/Ob0>)
-add_compile_options($<$<CONFIG:ReleaseMasterGold>:/O2> $<$<CONFIG:ReleaseMasterGold>:/Ob2>)
 
-# Enable SSE2 for 32-bit build
-# (on x64 it's always enabled and produces error if try to to enable it)
-add_compile_options($<$<EQUAL:${CMAKE_SIZEOF_VOID_P},4>:/arch:SSE2>)
 
 # Warning level: CMP0092 (NEW) strips the historical /W3 default, which silently left the whole
 # project at /W1 - uninitialized-variable diagnostics (C4700 family) never printed. No /WX here;
@@ -51,7 +43,7 @@ endif()
 
 # The MSVC linker settings:
 add_link_options("/LARGEADDRESSAWARE")
-add_link_options($<$<NOT:$<CONFIG:ReleaseMasterGold>>:/DEBUG:FULL>)
-add_link_options($<$<CONFIG:Release,ReleaseMasterGold>:/OPT:REF> $<$<CONFIG:Release,ReleaseMasterGold>:/OPT:ICF>)
+add_link_options(/DEBUG:FULL)
+add_link_options($<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
 
 set(XRAY_DISABLE_WARNINGS "/w")

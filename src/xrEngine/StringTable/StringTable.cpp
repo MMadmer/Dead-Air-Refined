@@ -159,8 +159,6 @@ void CStringTable::Init()
     if (pData)
         return;
 
-    ZoneScoped;
-
     pData = xr_make_unique<STRING_TABLE_DATA>();
 
     FillLanguageToken();
@@ -238,10 +236,8 @@ void CStringTable::Init()
                     clashes.push_back({id, XMS::OwnerName(XMS::ModuleOfLayer(was.layer)), was.name.c_str(),
                         XMS::OwnerName(XMS::ModuleOfLayer(file.layer)), file.name.c_str()});
                 }
-#ifndef MASTER_GOLD
                 if (pData->m_StringTable.find(id) != pData->m_StringTable.end())
                     Msg("* String table override [%s]", id.c_str());
-#endif
                 pData->m_StringTable[id] = value;
             }
         }
@@ -256,15 +252,11 @@ void CStringTable::Init()
         pData->m_sCurrency = pSettingsGrizzly->read_if_exists<pcstr>("gameplay", "currency", "RU");
     }
 
-#ifndef MASTER_GOLD
     Msg("StringTable: loaded %d files", fset.size());
-#endif
 }
 
 void CStringTable::FillLanguageToken()
 {
-    ZoneScoped;
-
     languagesToken.clear();
 
     string_path path;
@@ -389,8 +381,6 @@ xr_token* CStringTable::GetLanguagesToken() const { return languagesToken.data()
 
 void CStringTable::Load(LPCSTR xml_file_full, STRING_TABLE_MAP& strings)
 {
-    ZoneScoped;
-
     XMLDocument uiXml;
     string_path _s;
     strconcat(sizeof(_s), _s, "text" DELIMITER, pData->m_sLanguage.c_str());
@@ -407,17 +397,13 @@ void CStringTable::Load(LPCSTR xml_file_full, STRING_TABLE_MAP& strings)
 
         if (!string_text)
         {
-#ifndef MASTER_GOLD
             Msg("! [%s] string table entry[%s] doesn't have a translation (no 'text' tag)", xml_file_full, string_name);
-#endif
             continue;
         }
 
         const STRING_VALUE str_val = ParseLine(string_text); // NOLINT
-#ifndef MASTER_GOLD
         if (strings.find(string_name) != strings.end())
             Msg("* String table override [%s]", string_name);
-#endif
         strings[string_name] = str_val;
     }
 }
@@ -520,9 +506,7 @@ void CStringTable::SaveCache(pcstr cachePath, u32 signature, const STRING_TABLE_
     }
     else
     {
-#ifndef MASTER_GOLD
         Msg("! StringTable: failed to update cache [%s]", cachePath);
-#endif
     }
 }
 
@@ -537,8 +521,6 @@ void CStringTable::ReloadLanguage()
 
 STRING_VALUE CStringTable::ParseLine(pcstr str)
 {
-    ZoneScoped;
-
     constexpr char   ACTION_STR[]     = "$$ACTION_";
     constexpr size_t ACTION_STR_LEN   = std::size(ACTION_STR) - 1;
 

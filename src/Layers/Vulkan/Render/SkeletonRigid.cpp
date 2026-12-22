@@ -42,8 +42,6 @@ public:
 
 void CKinematics::CalculateBones(BOOL bForceExact)
 {
-    ZoneScoped;
-
     u32 calculation_time = Device.dwTimeGlobal;
     u64 published_state = UCalc_PublishedState.load(std::memory_order_acquire);
     u32 calculation_epoch = UCalc_Epoch.load(std::memory_order_acquire);
@@ -91,8 +89,6 @@ void CKinematics::CalculateBones(BOOL bForceExact)
     const s32 visibox_update = UCalc_Visibox.fetch_add(1, std::memory_order_relaxed) + 1;
     if (visibox_update >= psSkeletonUpdate)
     {
-        ZoneScopedN("Skeleton update");
-
         // mark
         UCalc_Visibox.store(-(::Random.randI(psSkeletonUpdate - 1)), std::memory_order_relaxed);
 
@@ -225,8 +221,6 @@ void CKinematics::CalculateBonesAdditionalTransforms(
 
 void CKinematics::CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 channel_mask /*= (1<<0)*/)
 {
-    ZoneScoped;
-
     u16 SelfID = bd->GetSelfID();
 
     if (LL_GetBoneVisible(SelfID))
@@ -239,15 +233,11 @@ void CKinematics::CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* 
         else
         {
             BuildBoneMatrix(bd, bi, parent, channel_mask);
-#ifndef MASTER_GOLD
             R_ASSERT2(_valid(bi.mTransform), "anim kils bone matrix");
-#endif // #ifndef MASTER_GOLD
             if (bi.callback())
             {
                 bi.callback()(&bi);
-#ifndef MASTER_GOLD
                 R_ASSERT2(_valid(bi.mTransform), make_string("callback kils bone matrix bone: %s ", bd->name.c_str()));
-#endif // #ifndef MASTER_GOLD
             }
         }
         bi.mRenderTransform.mul_43(bi.mTransform, bd->m2b_transform);
@@ -256,23 +246,17 @@ void CKinematics::CLBone(const CBoneData* bd, CBoneInstance& bi, const Fmatrix* 
 
 void CKinematics::Bone_GetAnimPos(Fmatrix& pos, u16 id, u8 mask_channel, bool ignore_callbacks)
 {
-    ZoneScoped;
-
     R_ASSERT(id < LL_BoneCount());
     // The AI's vision asks this from a worker while the render thread updates the same model's blends.
     UCalc_mtlock lock;
     CBoneInstance bi = LL_GetBoneInstance(id);
     BoneChain_Calculate(&LL_GetData(id), bi, mask_channel, ignore_callbacks);
-#ifndef MASTER_GOLD
     R_ASSERT(_valid(bi.mTransform));
-#endif
     pos.set(bi.mTransform);
 }
 
 void CKinematics::Bone_Calculate(CBoneData* bd, Fmatrix* parent)
 {
-    ZoneScoped;
-
     u16 SelfID = bd->GetSelfID();
     CBoneInstance& BONE_INST = LL_GetBoneInstance(SelfID);
     CLBone(bd, BONE_INST, parent, u8(-1));
@@ -283,8 +267,6 @@ void CKinematics::Bone_Calculate(CBoneData* bd, Fmatrix* parent)
 
 void CKinematics::BoneChain_Calculate(const CBoneData* bd, CBoneInstance& bi, u8 mask_channel, bool ignore_callbacks)
 {
-    ZoneScoped;
-
     u16 SelfID = bd->GetSelfID();
     // CBlendInstance& BLEND_INST	= LL_GetBlendInstance(SelfID);
     // CBlendInstance::BlendSVec &Blend = BLEND_INST.blend_vector();

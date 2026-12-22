@@ -534,12 +534,10 @@ void CActor::Load(LPCSTR section)
                 hit_snds = READ_IF_EXISTS(pSettings, r_string, hit_snd_sect, "strike", "");
 
             const int cnt = _GetItemCount(hit_snds);
-#ifndef MASTER_GOLD
             if (cnt == 0)
             {
                 Msg("~ [%s] is missing sounds for type [%s]", hit_snd_sect, hit_name);
             }
-#endif
             sndHit[hit_type].reserve(cnt);
             for (int i = 0; i < cnt; ++i)
             {
@@ -1157,9 +1155,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
         {
             SwitchOutBorder(new_border_state);
         }
-#ifndef MASTER_GOLD
         if (!psActorFlags.test(AF_NO_CLIP))
-#endif
         {
             character_physics_support()->movement()->GetPosition(Position());
         }

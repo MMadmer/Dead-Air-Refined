@@ -557,7 +557,6 @@ void CUIScrollBar::Refresh() { SendMessage(m_ScrollBox, SCROLLBOX_MOVE, nullptr)
 
 void CUIScrollBar::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIWindow::FillDebugInfo();
 
     if (!ImGui::CollapsingHeader(CUIScrollBar::GetDebugType()))
@@ -578,5 +577,4 @@ void CUIScrollBar::FillDebugInfo()
     ImGui::Checkbox("Enabled##CUIScrollbar", &m_b_enabled);
     ImGui::SameLine();
     ImGui::Checkbox("Horizontal", &m_bIsHorizontal);
-#endif
 }

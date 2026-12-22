@@ -27,9 +27,7 @@
 #include "game_cl_artefacthunt_snd_msg.h"
 #include "game_cl_deathmatch_snd_messages.h"
 
-#ifndef MASTER_GOLD
 #define CLIENT_CTA_LOG
-#endif
 
 namespace detail::mp::capture_the_artefact
 {
@@ -1055,9 +1053,7 @@ bool game_cl_CaptureTheArtefact::CanBeReady()
         }
         return false;
     }
-#ifndef MASTER_GOLD
     Msg("---CanBeReady = true: [%s][%d]", local_player->getName(), local_player->GameID);
-#endif // #ifndef MASTER_GOLD
     return true;
 }
 

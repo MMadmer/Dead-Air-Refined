@@ -7,13 +7,8 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "xrEngine/xr_object.h"
 
-#ifdef _EDITOR
-#include "IGame_Persistent.h"
-#include "Environment.h"
-#else
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -157,8 +152,6 @@ inline void CROS_impl::accum_hemi(float* hemi_cube, Fvector3& dir, float scale)
 //////////////////////////////////////////////////////////////////////////
 void CROS_impl::update(IRenderable* O)
 {
-    ZoneScoped;
-
     // clip & verify
     if (dwFrame == Device.dwFrame)
         return;

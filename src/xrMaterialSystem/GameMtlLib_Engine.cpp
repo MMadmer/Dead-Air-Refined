@@ -59,14 +59,7 @@ void SGameMtlPair::Load(IReader& fs)
     ID_parent = fs.r_u32();
     u32 own_mask = fs.r_u32();
     // XXX: recheck below when we will be integrating EDITOR
-#ifdef GM_NON_GAME
-    if (GAMEMTL_NONE_ID == ID_parent)
-        OwnProps.one();
-    else
-        OwnProps.assign(own_mask);
-#else
     OwnProps.assign(own_mask);
-#endif
 
     R_ASSERT(fs.find_chunk(GAMEMTLPAIR_CHUNK_BREAKING));
     fs.r_stringZ(src_breaking);

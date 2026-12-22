@@ -42,7 +42,7 @@ target_include_directories(xrVulkanCore
 )
 
 # The loading screen's presenter is the engine's DaLoadingBackend: it sees the engine's headers.
-set_source_files_properties(gvk_loading.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/src;${CMAKE_SOURCE_DIR}/Externals;${CMAKE_SOURCE_DIR}/Externals/tracy/public")
+set_source_files_properties(gvk_loading.cpp PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/src;${CMAKE_SOURCE_DIR}/Externals")
 
 target_compile_features(xrVulkanCore PUBLIC cxx_std_23)
 

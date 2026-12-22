@@ -1288,10 +1288,8 @@ void VisualCallback(IKinematics* tpKinematics)
 
 CScriptGameObject* CGameObject::lua_game_object() const
 {
-#ifndef MASTER_GOLD
     if (!m_spawned)
         Msg("! you are trying to use a destroyed object [%x]", this);
-#endif
     VERIFY(m_spawned);
     if (!m_lua_game_object)
         m_lua_game_object = xr_new<CScriptGameObject>(const_cast<CGameObject*>(this));
@@ -1320,9 +1318,7 @@ void CGameObject::shedule_Update(u32 dt)
     //уничтожить
     if (NeedToDestroyObject())
     {
-#ifndef MASTER_GOLD
         Msg("--NeedToDestroyObject for [%d][%d]", ID(), Device.dwFrame);
-#endif // #ifndef MASTER_GOLD
         DestroyObject();
     }
     // Msg("-SUB-:[%x][%s] CGameObject::shedule_Update",smart_cast<void*>(this),*cName());

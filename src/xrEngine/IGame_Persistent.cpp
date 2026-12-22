@@ -8,7 +8,6 @@
 #include "StringTable/StringTable.h"
 #include "xrScriptEngine/script_engine.hpp"
 
-#ifndef _EDITOR
 #include "Environment.h"
 #include "IGame_Level.h"
 #include "XR_IOConsole.h"
@@ -18,7 +17,6 @@
 #include "da_media.h"
 #include "da_loading_presenter.h"
 #include "xrCore/Threading/TaskManager.hpp"
-#endif
 
 ENGINE_API IGame_Persistent* g_pGamePersistent = nullptr;
 
@@ -34,8 +32,6 @@ struct
 
 IGame_Persistent::IGame_Persistent()
 {
-    ZoneScoped;
-
     eStart = Engine.Event.Handler_Attach("KERNEL:start", this);
     eStartLoad = Engine.Event.Handler_Attach("KERNEL:load", this);
     eDisconnect = Engine.Event.Handler_Attach("KERNEL:disconnect", this);
@@ -55,8 +51,6 @@ IGame_Persistent::IGame_Persistent()
 
 IGame_Persistent::~IGame_Persistent()
 {
-    ZoneScoped;
-
     GEnv.Sound->destroy_scene(m_pSound);
     DefaultSoundScene = nullptr;
 
@@ -69,9 +63,7 @@ IGame_Persistent::~IGame_Persistent()
     Engine.Event.Handler_Detach(eStart, this);
     Engine.Event.Handler_Detach(eStartMPDemo, this);
 
-#ifndef _EDITOR
     xr_delete(pEnvironment);
-#endif
     xr_delete(m_pGShaderConstants); //--#SM+#--
 }
 
@@ -80,20 +72,12 @@ void IGame_Persistent::OnAppDeactivate() {}
 
 void IGame_Persistent::OnAppStart()
 {
-    ZoneScoped;
-
-#ifndef _EDITOR
     Environment().load();
-#endif
 }
 
 void IGame_Persistent::OnAppEnd()
 {
-    ZoneScoped;
-
-#ifndef _EDITOR
     Environment().unload();
-#endif
     OnGameEnd();
 
     for (auto& level : Levels)
@@ -106,7 +90,6 @@ void IGame_Persistent::OnAppEnd()
 
 void IGame_Persistent::Level_Append(pcstr folder)
 {
-    ZoneScoped;
     string_path N1, N2, N3, N4;
 
     strconcat(N1, folder, "level");
@@ -125,7 +108,6 @@ void IGame_Persistent::Level_Append(pcstr folder)
 
 void IGame_Persistent::Level_Scan()
 {
-    ZoneScoped;
     levelsScanned = true;
 
     for (auto& level : Levels)
@@ -150,8 +132,6 @@ void IGame_Persistent::Level_Scan()
 
 void IGame_Persistent::Level_Set(u32 id)
 {
-    ZoneScoped;
-
     if (id >= Levels.size())
         return;
     FS.get_path("$level$")->_set(Levels[id].folder);
@@ -160,8 +140,6 @@ void IGame_Persistent::Level_Set(u32 id)
 
 int IGame_Persistent::Level_ID(pcstr name, pcstr ver, bool bSet)
 {
-    ZoneScoped;
-
     if (!levelsScanned)
         Level_Scan();
 
@@ -223,8 +201,6 @@ CInifile* IGame_Persistent::GetArchiveHeader(pcstr name, pcstr ver)
 
 void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
 {
-    ZoneScoped;
-
     if (E == eStart)
     {
         pstr op_server = pstr(P1);
@@ -303,8 +279,6 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
 
 void IGame_Persistent::PreStart(pcstr op)
 {
-    ZoneScoped;
-
     string256 prev_type;
     params new_game_params;
     xr_strcpy(prev_type, m_game_params.m_game_type);
@@ -318,8 +292,6 @@ void IGame_Persistent::PreStart(pcstr op)
 }
 void IGame_Persistent::Start(pcstr op)
 {
-    ZoneScoped;
-
     string256 prev_type;
     xr_strcpy(prev_type, m_game_params.m_game_type);
     m_game_params.parse_cmd_line(op);
@@ -337,28 +309,19 @@ void IGame_Persistent::Start(pcstr op)
 
 void IGame_Persistent::Disconnect()
 {
-    ZoneScoped;
-#ifndef _EDITOR
     // clear "need to play" particles
     destroy_particles(true);
-#endif
 }
 
 void IGame_Persistent::OnGameStart()
 {
-    ZoneScoped;
-#ifndef _EDITOR
     LoadTitle("st_prefetching_objects");
     if (strstr(Core.Params, "-prefetch"))
         Prefetch();
-#endif
 }
 
-#ifndef _EDITOR
 void IGame_Persistent::Prefetch()
 {
-    ZoneScoped;
-
     // prefetch game objects & models
     CTimer timer;
     timer.Start();
@@ -378,16 +341,11 @@ void IGame_Persistent::Prefetch()
     Msg("* [prefetch] time:   %d ms", timer.GetElapsed_ms());
     Msg("* [prefetch] memory: %d Kb", memoryAfter / 1024);
 }
-#endif
 
 void IGame_Persistent::OnGameEnd()
 {
-    ZoneScoped;
-
-#ifndef _EDITOR
     ObjectPool.clear();
     GEnv.Render->models_Clear(true);
-#endif
 }
 
 namespace
@@ -433,8 +391,6 @@ void IGame_Persistent::LoadEnd()
 
 void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map_name)
 {
-    ZoneScoped;
-
     if (ls_title)
     {
         string256 buff;
@@ -446,8 +402,6 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
 
     if (change_tip)
     {
-        ZoneScopedN("Change tip");
-
         if (map_name.size())
             m_pLoadingScreen->SetLevelName(map_name.c_str());
 
@@ -494,8 +448,6 @@ void IGame_Persistent::LoadTitle(pcstr ls_title, bool change_tip, shared_str map
 
 void IGame_Persistent::LoadShow()
 {
-    ZoneScoped;
-
     VERIFY(ll_dwReference);
     m_pLoadingScreen->Show(true);
     m_pLoadingScreen->Update(0, 1);
@@ -618,12 +570,9 @@ void IGame_Persistent::ShowLoadingScreen(bool show) const
 
 void IGame_Persistent::OnFrame()
 {
-    ZoneScoped;
-
     SpatialSpace.update();
     SpatialSpacePhysic.update();
 
-#ifndef _EDITOR
     if (!Device.Paused() || Device.dwPrecacheFrame)
         Environment().OnFrame();
 
@@ -653,14 +602,10 @@ void IGame_Persistent::OnFrame()
         ps_destroy.pop_back();
         psi->PSI_internal_delete();
     }
-#endif
 }
 
 void IGame_Persistent::destroy_particles(const bool& all_particles)
 {
-    ZoneScoped;
-
-#ifndef _EDITOR
     ScopeLock scope{ &ps_lock };
     ps_needtoplay.clear();
 
@@ -694,7 +639,6 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
     }
 
     VERIFY(ps_needtoplay.empty() && ps_destroy.empty() && (!all_particles || ps_active.empty()));
-#endif
 }
 
 //ECO_RENDER add
@@ -714,9 +658,7 @@ bool IGame_Persistent::MainMenuActiveOrLevelNotExist() const
 
 void IGame_Persistent::OnAssetsChanged()
 {
-#ifndef _EDITOR
     GEnv.Render->OnAssetsChanged();
-#endif
 }
 
 void IGame_Persistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)

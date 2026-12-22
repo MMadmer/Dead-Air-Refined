@@ -1527,12 +1527,10 @@ void dispatch_script_reports()
             callback(receiver->lua_game_object(), target ? target->lua_game_object() : nullptr, int(report.kind),
                 int(report.channel), sender ? sender->lua_game_object() : nullptr);
         }
-#ifndef LUABIND_NO_EXCEPTIONS
         catch (luabind::error&)
         {
             report_failure("Lua error");
         }
-#endif
         catch (std::exception& e)
         {
             report_failure(e.what());

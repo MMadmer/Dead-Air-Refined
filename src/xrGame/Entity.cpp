@@ -263,7 +263,6 @@ void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
     if (IsGameTypeSingle() && this->ID() == Actor()->ID())
     {
         Actor()->use_HolderEx(nullptr, true);
-#ifdef ACTOR_BEFORE_DEATH_CALLBACK
         //AVO: allow scripts to process actor condition and prevent actor's death or kill him if desired.
         //IMPORTANT: if you wish to kill actor you need to call db.actor:kill(level:object_by_id(whoID), true) in actor_before_death callback, to ensure all objects are properly destroyed
         // this will bypass below if block and go to normal KillEntity routine.
@@ -273,7 +272,6 @@ void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
             return;
         }
         //-AVO
-#endif
     }
     if (whoID != ID())
     {

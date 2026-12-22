@@ -3,23 +3,13 @@
 #define QRCDKEY_INTEGRATION
 #define SB_ICMP_SUPPORT
 
-#undef DEMO_BUILD
 
-//#define DEMO_BUILD
 
-#ifdef DEMO_BUILD
-#define GAMESPY_GAMENAME "stalkercoppc"
-#define GAMESPY_GAMEID 2760
-#define GAMESPY_PRODUCTID 11994
-#define GAME_VERSION "1.6.02"
-#define REGISTRY_PATH "Software\\GSC Game World\\STALKER-COP_DBG\\"
-#else
 #define GAMESPY_GAMENAME "stalkercoppc"
 #define GAMESPY_GAMEID 2760
 #define GAMESPY_PRODUCTID 11994
 #define GAME_VERSION "1.6.02"
 #define REGISTRY_PATH "Software\\GSC Game World\\STALKER-COP\\"
-#endif
 #define GAMESPY_GAMEKEY "LTU2z2"
 
 #define GAMESPY_GAMENAME_CS "stalkercs"

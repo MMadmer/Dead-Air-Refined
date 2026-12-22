@@ -22,7 +22,6 @@ void R_sync_point::Destroy()
 
 bool R_sync_point::Wait(u32 wait_sleep, u64 timeout)
 {
-    ZoneScoped;
     // The thread sleeps on the GPU's timeline: a polling core takes power a laptop's GPU shares.
     if (gvk::WaitQuery(HW.get_context(CHW::IMM_CTX_ID), (gvk::Query*)q_sync_point[q_sync_count], u32(timeout)))
         return true;

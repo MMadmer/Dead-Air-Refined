@@ -14,24 +14,18 @@ inline CGraphEngine::CGraphEngine(u32 max_vertex_count)
     m_algorithm = xr_new<CAlgorithm>(max_vertex_count);
     m_algorithm->data_storage().set_min_bucket_value(_dist_type(0));
     m_algorithm->data_storage().set_max_bucket_value(_dist_type(2000));
-#ifndef AI_COMPILER
     m_solver_algorithm = xr_new<CSolverAlgorithm>(SolverMaxVertexCount);
     m_string_algorithm = xr_new<CStringAlgorithm>(StringMaxVertexCount);
-#endif
 }
 
 inline CGraphEngine::~CGraphEngine()
 {
     xr_delete(m_algorithm);
-#ifndef AI_COMPILER
     xr_delete(m_solver_algorithm);
     xr_delete(m_string_algorithm);
-#endif
 }
 
-#ifndef AI_COMPILER
 inline const CGraphEngine::CSolverAlgorithm& CGraphEngine::solver_algorithm() const { return *m_solver_algorithm; }
-#endif
 
 template <typename _Graph, typename _Parameters>
 inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_node, const _index_type& dest_node,
@@ -93,7 +87,6 @@ inline bool CGraphEngine::search(const _Graph& graph, const _index_type& start_n
     STOP_PROFILE
 }
 
-#ifndef AI_COMPILER
 template <typename T1, typename T2, typename T3, typename T4, typename T5, bool T6, typename T7, typename T8,
     typename _Parameters>
 inline bool CGraphEngine::search(const CProblemSolver<T1, T2, T3, T4, T5, T6, T7, T8>& graph,
@@ -135,4 +128,3 @@ inline bool CGraphEngine::search(const _Graph& graph, const shared_str& start_no
     STOP_PROFILE
 }
 
-#endif // AI_COMPILER

@@ -97,9 +97,7 @@ bool CGameSpy_QR2::Init(int PortID, int Public, SInitConfig& ctx)
                                      ctx.OnError,
                                      ctx.GSServer);
 
-#ifndef MASTER_GOLD
     Msg("xrGS::xrGS_qr2_initA returned code is [%d]", err);
-#endif // #ifndef MASTER_GOLD
 
     if (err != e_qrnoerror)
     {
@@ -118,9 +116,7 @@ bool CGameSpy_QR2::Init(int PortID, int Public, SInitConfig& ctx)
     // Set a function to be called when gamespy responds my IP and port number
     qr2_register_denyresponsetoip_callback(nullptr, ctx.OnDenyIP);
 
-#ifndef MASTER_GOLD
     Msg("xrGS::QR2 : Initialized");
-#endif // #ifndef MASTER_GOLD
     return true;
 };
 

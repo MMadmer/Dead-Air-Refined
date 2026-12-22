@@ -3,10 +3,6 @@
 #include "PSLibrary.h"
 #include "ParticleEffect.h"
 #include "ParticleGroup.h"
-#ifdef _EDITOR
-#include "ParticleEffectActions.h"
-#include "editors/ECore/Editor/ui_main.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -15,14 +11,6 @@ bool pgd_sort_pred(const PS::CPGDef* a, const PS::CPGDef* b) { return xr_strcmp(
 //----------------------------------------------------
 void CPSLibrary::OnCreate()
 {
-    ZoneScoped;
-#ifdef _EDITOR
-    if (pCreateEAction)
-    {
-        Load2();
-    }
-    else
-#endif
     {
         string_path fn;
         FS.update_path(fn, _game_data_, "particles.xr");
@@ -40,8 +28,6 @@ void CPSLibrary::OnCreate()
 // and its flame stays over the logs.
 void CPSLibrary::ResolveWindScales()
 {
-    ZoneScoped;
-
     xr_vector<std::pair<xr_string, float>> table;
     string_path path;
     FS.update_path(path, "$game_config$", "dead_air_x64_wind.ltx");
@@ -203,8 +189,6 @@ void CPSLibrary::ResolveShaderFire()
 // re-sort runs after the loop. With no loose files present this is a single VFS listing.
 void CPSLibrary::LoadLooseOverrides()
 {
-    ZoneScoped;
-
     string_path path;
     FS.update_path(path, _game_data_, "particles" DELIMITER);
 
@@ -320,12 +304,6 @@ PS::PEDIt CPSLibrary::FindPEDIt(LPCSTR Name)
 {
     if (!Name)
         return m_PEDs.end();
-#ifdef _EDITOR
-    for (PS::PEDIt it = m_PEDs.begin(); it != m_PEDs.end(); it++)
-        if (0 == xr_strcmp((*it)->Name(), Name))
-            return it;
-    return m_PEDs.end();
-#else
     PS::PEDIt I = std::lower_bound(m_PEDs.begin(), m_PEDs.end(), Name, [](const PS::CPEDef* a, pcstr b)
     {
         return xr_strcmp(a->Name(), b) < 0;
@@ -333,7 +311,6 @@ PS::PEDIt CPSLibrary::FindPEDIt(LPCSTR Name)
     if (I == m_PEDs.end() || (0 != xr_strcmp((*I)->m_Name, Name)))
         return m_PEDs.end();
     return I;
-#endif
 }
 
 PS::CPEDef* CPSLibrary::FindPED(LPCSTR Name)
@@ -346,12 +323,6 @@ PS::PGDIt CPSLibrary::FindPGDIt(LPCSTR Name)
 {
     if (!Name)
         return m_PGDs.end();
-#ifdef _EDITOR
-    for (PS::PGDIt it = m_PGDs.begin(); it != m_PGDs.end(); it++)
-        if (0 == xr_strcmp((*it)->m_Name, Name))
-            return it;
-    return m_PGDs.end();
-#else
     PS::PGDIt I = std::lower_bound(m_PGDs.begin(), m_PGDs.end(), Name, [](const PS::CPGDef* a, pcstr b)
     {
         return xr_strcmp(a->m_Name, b) < 0;
@@ -359,7 +330,6 @@ PS::PGDIt CPSLibrary::FindPGDIt(LPCSTR Name)
     if (I == m_PGDs.end() || (0 != xr_strcmp((*I)->m_Name, Name)))
         return m_PGDs.end();
     return I;
-#endif
 }
 
 PS::CPGDef* CPSLibrary::FindPGD(LPCSTR Name)
@@ -408,11 +378,6 @@ bool CPSLibrary::Load2()
 
     FS.file_list(files, _path, FS_ListFiles, "*.pe,*.pg");
 
-#ifdef _EDITOR
-    SPBItem* pb = nullptr;
-    if (UI->m_bReady)
-        pb = UI->ProgressStart(files.size(), "Loading particles...");
-#endif
     FS_FileSet::iterator it = files.begin();
     FS_FileSet::iterator it_e = files.end();
 
@@ -423,11 +388,6 @@ bool CPSLibrary::Load2()
         _splitpath(f.name.c_str(), nullptr, p_path, p_name, p_ext);
         FS.update_path(_path, "$game_particles$", f.name.c_str());
         CInifile ini(_path, TRUE, TRUE, FALSE);
-
-#ifdef _EDITOR
-        if (pb)
-            pb->Inc();
-#endif
 
         xr_sprintf(_path, sizeof(_path), "%s%s", p_path, p_name);
         if (0 == xr_stricmp(p_ext, ".pe"))
@@ -460,10 +420,6 @@ bool CPSLibrary::Load2()
     for (PS::PEDIt e_it = m_PEDs.begin(); e_it != m_PEDs.end(); ++e_it)
         (*e_it)->CreateShader();
 
-#ifdef _EDITOR
-    if (pb)
-        UI->ProgressEnd(pb);
-#endif
     Msg("Loaded particles :%d", files.size());
     return true;
 }
@@ -475,8 +431,6 @@ bool CPSLibrary::Load(const char* nm)
         Msg("Can't find file: '%s'", nm);
         return false;
     }
-
-    ZoneScoped;
 
     IReader* F = FS.r_open(nm);
     bool bRes = true;
@@ -490,7 +444,6 @@ bool CPSLibrary::Load(const char* nm)
     OBJ = F->open_chunk(PS_CHUNK_SECONDGEN);
     if (OBJ)
     {
-        ZoneScopedN("Second generation");
         IReader* O = OBJ->open_chunk(0);
         for (int count = 1; O; count++)
         {
@@ -513,7 +466,6 @@ bool CPSLibrary::Load(const char* nm)
     OBJ = F->open_chunk(PS_CHUNK_THIRDGEN);
     if (OBJ)
     {
-        ZoneScopedN("Third generation");
         IReader* O = OBJ->open_chunk(0);
         for (int count = 1; O; count++)
         {

@@ -369,21 +369,10 @@ void rotation_axis_to_matrix(float axis[3], float angle, Matrix R)
 
 // Assume axis is normalized
 
-#if 0
-    // float normal[3];
-    // cpvector(normal,axis);
-    // unitize(normal);
-
-    // s1 = normal[0];
-    // s2 = normal[1];
-    // s3 = normal[2];
-#else
-
     s1 = axis[0];
     s2 = axis[1];
     s3 = axis[2];
 
-#endif
     float s1s1 = s1 * s1;
     float s1s2 = s1 * s2;
     float s1s3 = s1 * s3;
@@ -447,36 +436,6 @@ void project_plane(float p[3], float u[3], float n[3])
 //
 float angle_between_vectors(float u[3], float v[3], float n[3])
 {
-#if 0
-    float temp[3];
-    float up[3];
-    float vp[3];
-
-    cpvector(up, u);
-    cpvector(vp, v);
-    unitize(up);
-    unitize(vp);
-
-    crossproduct(temp, up, vp);
-    float mag = DOT(temp,n);
-
-    // Vectors are parallel at 0 or 180
-    if (mag*mag < 1e-8)
-    {
-	if (DOT(up,vp) < 0)
-	    return M_PI;
-	else
-	    return 0;
-    }
-
-    int sign = (mag > 0) ? 1 : -1;
-    float t = DOT(up,vp);
-    if (t > 1.0)
-	t = 1.0;
-    else if (t < -1.0)
-	t = -1.0;
-    return sign*acos(t);
-#else
 
     float up[3];
     float vp[3];
@@ -487,7 +446,6 @@ float angle_between_vectors(float u[3], float v[3], float n[3])
     crossproduct(uv, up, vp);
     return atan2(DOT(n, uv), DOT(up, vp));
 
-#endif
 }
 
 //

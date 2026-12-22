@@ -59,7 +59,6 @@ void CUIDoubleProgressBar::SetTwoPos(float cur_value, float compare_value)
 
 void CUIDoubleProgressBar::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIWindow::FillDebugInfo();
 
     if (!ImGui::CollapsingHeader(CUIDoubleProgressBar::GetDebugType()))
@@ -72,5 +71,4 @@ void CUIDoubleProgressBar::FillDebugInfo()
     color = m_more_color;
     if (ImGui::ColorEdit4("More color", reinterpret_cast<float*>(&color)))
         m_less_color = color.get();
-#endif
 }

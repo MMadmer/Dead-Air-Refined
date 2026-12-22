@@ -120,10 +120,8 @@ void CUISequenceSimpleItem::Load(CUIXml* xml, int idx)
         const auto wnd = smart_cast<CUIStatic*>(find_child_window(m_UIWindow, sname));
         if (!wnd)
         {
-#ifndef MASTER_GOLD
             VERIFY3(false, "Cannot find tutorial subitem", sname);
             Msg("! [%s] cannot find tutorial subitem: %s", __FUNCTION__, sname);
-#endif
             continue;
         }
 

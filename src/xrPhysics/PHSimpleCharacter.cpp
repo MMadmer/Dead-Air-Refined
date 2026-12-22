@@ -1243,37 +1243,6 @@ void CPHSimpleCharacter::SetMas(dReal mass)
 #ifdef DEBUG
 void CPHSimpleCharacter::OnRender()
 {
-#if 0
-	if(!b_exist) return;
-	Fmatrix m;
-	m.identity();
-	Fvector n=*(Fvector*)m_ground_contact_normal;
-	n.mul(100.f);
-	Fvector pos;
-	GetPosition(pos);
-	pos.y+=m_radius;
-
-	GLevel().debug_renderer().draw_line(m,pos,*(Fvector*)m_control_force, color_rgba(256,0,0,1));
-	GLevel().debug_renderer().draw_line(m,pos,n, 0xefffffff);
-
-
-	Fvector scale;
-	scale.set(0.35f,0.35f,0.35f);
-	Fmatrix M;
-	M.identity();
-	M.scale(scale);
-	M.c.set(pos);
-
-
-	GLevel().debug_renderer().draw_ellipse(M, 0xffffffff);
-
-#ifdef DRAW_BOXES
-	GLevel().debug_renderer().draw_aabb			(m_bcenter,m_AABB.x,m_AABB.y,m_AABB.z,color_xrgb(0,0,255));
-	GLevel().debug_renderer().draw_aabb			(m_bcenter_forbid,m_AABB_forbid.x,m_AABB_forbid.y,m_AABB_forbid.z,color_xrgb(255,0,0));
-#endif
-	///M.c.set(0.f,1.f,0.f);
-	//Level().debug_renderer().draw_ellipse(M, 0xffffffff);
-#endif
 }
 #endif
 

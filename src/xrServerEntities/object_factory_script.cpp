@@ -16,11 +16,6 @@
 
 void CObjectFactory::register_script_class(LPCSTR client_class, LPCSTR server_class, LPCSTR clsid, LPCSTR script_clsid)
 {
-    ZoneScoped;
-
-#ifdef CONFIG_OBJECT_FACTORY_LOG_REGISTER
-    Msg("* CObjectFactory: registering script class '%s'", clsid);
-#endif
     luabind::object client;
     if (!GEnv.ScriptEngine->function_object(client_class, client, LUA_TUSERDATA))
     {
@@ -40,11 +35,6 @@ void CObjectFactory::register_script_class(LPCSTR client_class, LPCSTR server_cl
 
 void CObjectFactory::register_script_class(LPCSTR unknown_class, LPCSTR clsid, LPCSTR script_clsid)
 {
-    ZoneScoped;
-
-#ifdef CONFIG_OBJECT_FACTORY_LOG_REGISTER
-    Msg("* CObjectFactory: registering script class '%s'", clsid);
-#endif
     luabind::object creator;
     if (!GEnv.ScriptEngine->function_object(unknown_class, creator, LUA_TUSERDATA))
     {
@@ -66,8 +56,6 @@ struct CInternal
 
 void CObjectFactory::register_script() const
 {
-    ZoneScoped;
-
     actualize();
 
     luabind::class_<CInternal> instance("clsid");

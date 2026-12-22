@@ -13,7 +13,6 @@
 
 int g_dar_watchdog = 1;
 
-#if defined(XR_PLATFORM_WINDOWS)
 namespace
 {
 constexpr ULONGLONG kHangMs = 15000;
@@ -154,10 +153,3 @@ void da_watchdog_unwatch()
     g_watched.erase(std::remove_if(g_watched.begin(), g_watched.end(), [&](const Watched& w) { return w.id == id; }),
         g_watched.end());
 }
-#else
-void da_watchdog_start() {}
-void da_watchdog_stop() {}
-void da_watchdog_beat() {}
-void da_watchdog_watch(pcstr) {}
-void da_watchdog_unwatch() {}
-#endif

@@ -203,7 +203,6 @@
 #define CHK_GL(expr) expr
 #endif // DEBUG
 
-#if XRAY_EXCEPTIONS
 #define THROW3(expr, msg0, msg1)\
     do\
     {\
@@ -218,12 +217,6 @@
 
 #define THROW(expr) THROW3(expr, nullptr, nullptr)
 #define THROW2(expr, msg0) THROW3(expr, msg0, nullptr)
-
-#else
-#define THROW VERIFY
-#define THROW2 VERIFY2
-#define THROW3 VERIFY3
-#endif
 
 //---------------------------------------------------------------------------------------------
 // FIXMEs / TODOs / NOTE macros

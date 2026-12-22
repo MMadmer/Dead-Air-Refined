@@ -139,7 +139,6 @@ void CRenderTarget::phase_sunshafts()
 
 void CRenderTarget::phase_combine()
 {
-    ZoneScoped;
     PIX_EVENT(phase_combine);
 
     //	TODO: Remove half pixel offset

@@ -472,12 +472,8 @@ BOOL CResourceManager::_lua_HasShader(LPCSTR s_shader)
         undercorated[i] = ('\\' == s_shader[i]) ? '_' : s_shader[i];
 
     ScopeLock scope(&ScriptEngineLock);
-#ifdef _EDITOR
-    return ScriptEngine.object(undercorated, "editor", LUA_TFUNCTION);
-#else
     return ScriptEngine.object(undercorated, "normal", LUA_TFUNCTION) ||
         ScriptEngine.object(undercorated, "l_special", LUA_TFUNCTION);
-#endif
 }
 
 Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)

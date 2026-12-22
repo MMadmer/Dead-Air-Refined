@@ -1,41 +1,8 @@
 #include "stdafx.h"
 #include "ThreadUtil.h"
 
-#if defined(XR_PLATFORM_POSIX)
-#   include <pthread.h>
-
-#   if defined(XR_PLATFORM_OPENBSD) || (defined(XR_PLATFORM_FREEBSD) && __FreeBSD_version < 1201519)
-#   include <pthread_np.h>
-
-static int pthread_setname_np(pthread_t threadId, const char* name)
-{
-    pthread_set_name_np(threadId, name);
-    return 0;
-}
-#   elif defined(XR_PLATFORM_NETBSD)
-static int pthread_setname_np(pthread_t threadId, const char* name)
-{
-    return pthread_setname_np(threadId, "%s", const_cast<char*>(name));
-}
-#   elif defined(XR_PLATFORM_APPLE)
-static int pthread_setname_np(pthread_t /*threadId*/, const char* name)
-{
-    return pthread_setname_np(name);
-}
-#   elif defined(XR_PLATFORM_HAIKU)
-#include <OS.h>
-
-static int pthread_setname_np(pthread_t /*threadId*/, const char* name)
-{
-    thread_id this_thread = find_thread(nullptr);
-    return rename_thread(this_thread, name);
-}
-#   endif
-#endif
-
 namespace Threading
 {
-#if defined(XR_PLATFORM_WINDOWS)
 void SetThreadNameImpl(pcstr name)
 {
     string256 fullName;
@@ -75,9 +42,6 @@ void SetThreadNameImpl(pcstr name)
 void SetCurrentThreadName(cpcstr name)
 {
     SetThreadNameImpl(name);
-#ifdef TRACY_ENABLE
-    tracy::SetThreadName(name);
-#endif
 }
 
 priority_level GetCurrentThreadPriorityLevel()
@@ -141,44 +105,4 @@ void SetCurrentProcessPriorityClass(priority_class cls)
     }
     SetPriorityClass(GetCurrentProcess(), dwPriorityClass);
 }
-#elif defined(XR_PLATFORM_POSIX)
-void SetCurrentThreadName(cpcstr name)
-{
-    if (auto error = pthread_setname_np(pthread_self(), name) != 0)
-    {
-        Msg("SetCurrentThreadName: failed to set thread name to '%s'. Errno: '%d'", name, error);
-    }
-#ifdef TRACY_ENABLE
-    tracy::SetThreadName(name);
-#endif
-}
-
-priority_level GetCurrentThreadPriorityLevel()
-{
-    return priority_level::normal;
-}
-
-priority_class GetCurrentProcessPriorityClass()
-{
-    return priority_class::normal;
-}
-
-void SetCurrentThreadPriorityLevel(priority_level prio)
-{
-
-}
-
-void SetCurrentProcessPriorityClass(priority_class cls)
-{
-
-}
-#else
-void SetCurrentThreadName(cpcstr name) {}
-
-priority_level GetCurrentThreadPriorityLevel() { return priority_level::normal; }
-priority_class GetCurrentProcessPriorityClass() { return priority_class::normal; }
-
-void SetCurrentThreadPriorityLevel(priority_level prio) {}
-void SetCurrentProcessPriorityClass(priority_class cls) {}
-#endif
 } // namespace Threading

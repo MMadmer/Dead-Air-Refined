@@ -4,15 +4,7 @@
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-#include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
-#else
-#error Add your platform here
-#endif
 
 extern Fvector c_spatial_offset[8];
 
@@ -354,7 +346,6 @@ void ISpatial_DB::q_ray(
 {
     using namespace Spatial;
 
-    ZoneScoped;
     std::shared_lock scope(cs);
     R.clear();
     if (CPU::HasSSE)

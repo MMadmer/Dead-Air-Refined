@@ -70,11 +70,7 @@ public:
     void OnCalculateBones() override;
 
 public:
-#ifdef _EDITOR
-public:
-#else
 private:
-#endif
     u32 Update_LastTime{};
 
     CBlendInstance* blend_instances{};
@@ -116,7 +112,7 @@ private:
     void describe_motions(pcstr model_name);
     //.	bool						LoadMotions				(LPCSTR N, IReader *data);
 public:
-#if (defined DEBUG || defined _EDITOR)
+#if defined(DEBUG)
     std::pair<LPCSTR, LPCSTR> LL_MotionDefName_dbg(MotionID ID) override;
     void LL_DumpBlends_dbg() override;
 #endif
@@ -128,24 +124,6 @@ public:
     IUpdateTracksCallback* GetUpdateTracksCalback() override { return m_update_tracks_callback; }
 //	LPCSTR						LL_MotionDefName_dbg	(LPVOID		ptr);
 
-#ifdef _EDITOR
-    u32 LL_CycleCount()
-    {
-        u32 cnt = 0;
-        for (u32 k = 0; k < m_Motions.size(); k++)
-            cnt += m_Motions[k].motions.cycle()->size();
-        return cnt;
-    }
-    u32 LL_FXCount()
-    {
-        u32 cnt = 0;
-        for (u32 k = 0; k < m_Motions.size(); k++)
-            cnt += m_Motions[k].motions.fx()->size();
-        return cnt;
-    }
-    accel_map* LL_Motions(u32 slot) { return m_Motions[slot].motions.motion_map(); }
-    MotionID ID_Motion(LPCSTR N, u16 slot);
-#endif
     u16 LL_MotionsSlotCount() override { return (u16)m_Motions.size(); }
     const shared_motions& LL_MotionsSlot(u16 idx) override { return m_Motions[idx].motions; }
 

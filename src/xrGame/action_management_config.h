@@ -8,4 +8,3 @@
 
 #pragma once
 
-#define LOG_ACTION

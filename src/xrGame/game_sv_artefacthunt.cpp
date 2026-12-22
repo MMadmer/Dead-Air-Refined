@@ -959,9 +959,7 @@ void game_sv_ArtefactHunt::Assign_Artefact_RPoint(CSE_Abstract* E)
         rpID.erase(rpID.begin()+ID);
     */
     u32 ID = ArtefactChooserRandom.randI((int)rp.size());
-#ifndef MASTER_GOLD
     Msg("---select artefact RPoint [%d]", ID);
-#endif // #ifndef MASTER_GOLD
     r = rp[ID];
     E->o_Position.set(r.P);
     E->o_Angle.set(r.A);

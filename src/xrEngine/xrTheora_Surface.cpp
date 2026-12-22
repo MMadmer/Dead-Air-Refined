@@ -44,8 +44,6 @@ void CTheoraSurface::Play(bool _looped, u32 _time)
 
 bool CTheoraSurface::Update(u32 _time)
 {
-    ZoneScoped;
-
     VERIFY(Valid());
     bool redraw = false;
 
@@ -140,12 +138,8 @@ bool CTheoraSurface::Load(const char* fname)
 // u32 v_dev = CAP_VERSION(HW.Caps.raster_major, HW.Caps.raster_minor);
 // u32 v_need = CAP_VERSION(2,0);
 // bShaderYUV2RGB = (v_dev>=v_need);
-#ifndef _EDITOR
         R_ASSERT(GEnv.Render);
         bShaderYUV2RGB = GEnv.Render->HWSupportsShaderYUV2RGB();
-#else // _EDITOR
-        bShaderYUV2RGB = false;
-#endif // _EDITOR
     }
     return res;
 }

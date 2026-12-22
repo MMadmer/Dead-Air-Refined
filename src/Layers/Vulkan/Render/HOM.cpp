@@ -11,9 +11,7 @@
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64)
 #include <xmmintrin.h>
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -75,8 +73,6 @@ void CHOM::Load()
     if (strstr(Core.Params, "-no_hom") )
         return;
 
-    ZoneScoped;
-
     // Find and open file
     string_path fName;
     FS.update_path(fName, "$level$", "level.hom");
@@ -118,7 +114,6 @@ void CHOM::Load()
 
     xr_parallel_for(TaskRange<size_t>(0, CL.getTS()), [&](const TaskRange<size_t>& range)
     {
-        ZoneScopedN("Process triangles");
         for (size_t it = range.begin(); it != range.end(); ++it)
         {
             const CDB::TRI& clT = CL.getT()[it];
@@ -149,15 +144,11 @@ void CHOM::Load()
 
     if (use_cache && FS.exist(fName) && m_pModel->deserialize(fName, skip_crc32_check))
     {
-#ifndef MASTER_GOLD
         Msg("* Loaded HOM cache (%s)...", fName);
-#endif
     }
     else
     {
-#ifndef MASTER_GOLD
         Msg("* HOM cache for '%s' was not loaded. Building the model from scratch..", fName);
-#endif
         m_pModel->build(CL.getV(), CL.getVS(), CL.getT(), CL.getTS());
 
         if (use_cache)
@@ -170,7 +161,6 @@ void CHOM::Load()
 
 void CHOM::Unload()
 {
-    ZoneScoped;
     xr_delete(m_pModel);
     xr_free(m_pTris);
     bEnabled = FALSE;
@@ -178,8 +168,6 @@ void CHOM::Unload()
 
 void CHOM::Render_DB(CFrustum& base)
 {
-    ZoneScoped;
-
     static const Fmatrix m_viewport = {occ_dim_0 / 2.f, 0.0f, 0.0f, 0.0f, 0.0f, occ_dim_0 / 2.f, 0.0f,
         0.0f, 0.0f, 0.0f, 1.0f, 0.0f, occ_dim_0 / 2.f, occ_dim_0 / 2.f, 0.0f, 1.0f};
     static const Fmatrix m_viewport_01 = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
@@ -273,7 +261,6 @@ void CHOM::Render(CFrustum& base)
     if (!bEnabled)
         return;
 
-    ZoneScoped;
     stats.Total.Begin();
     Raster.clear();
     Render_DB(base);
@@ -285,7 +272,6 @@ Task& CHOM::DispatchMTRender()
 {
     return TaskManager::AddTask([this]
     {
-        ZoneScoped;
         CFrustum ViewBase;
         ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
         Enable();
@@ -329,7 +315,6 @@ ICF BOOL xform_b1(Fvector2& min, Fvector2& max, float& minz, const Fmatrix& X, f
 
 IC BOOL _visible(const Fbox& B, const Fmatrix& m_xform_01)
 {
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64)
     const __m128 x = _mm_set_ps(B.vMax.x, B.vMax.x, B.vMin.x, B.vMin.x);
     const __m128 z = _mm_set_ps(B.vMin.z, B.vMax.z, B.vMax.z, B.vMin.z);
     const __m128 yMin = _mm_set1_ps(B.vMin.y);
@@ -401,28 +386,6 @@ IC BOOL _visible(const Fbox& B, const Fmatrix& m_xform_01)
             minz = transformedZ[index];
     }
     return Raster.test(min.x, min.y, max.x, max.y, minz);
-#else
-    // Find min/max points of xformed-box
-    Fvector2 min, max;
-    float z;
-    if (xform_b0(min, max, z, m_xform_01, B.vMin.x, B.vMin.y, B.vMin.z))
-        return TRUE;
-    if (xform_b1(min, max, z, m_xform_01, B.vMin.x, B.vMin.y, B.vMax.z))
-        return TRUE;
-    if (xform_b1(min, max, z, m_xform_01, B.vMax.x, B.vMin.y, B.vMax.z))
-        return TRUE;
-    if (xform_b1(min, max, z, m_xform_01, B.vMax.x, B.vMin.y, B.vMin.z))
-        return TRUE;
-    if (xform_b1(min, max, z, m_xform_01, B.vMin.x, B.vMax.y, B.vMin.z))
-        return TRUE;
-    if (xform_b1(min, max, z, m_xform_01, B.vMin.x, B.vMax.y, B.vMax.z))
-        return TRUE;
-    if (xform_b1(min, max, z, m_xform_01, B.vMax.x, B.vMax.y, B.vMax.z))
-        return TRUE;
-    if (xform_b1(min, max, z, m_xform_01, B.vMax.x, B.vMax.y, B.vMin.z))
-        return TRUE;
-    return Raster.test(min.x, min.y, max.x, max.y, z);
-#endif
 }
 
 BOOL CHOM::visible(const Fbox3& B) const

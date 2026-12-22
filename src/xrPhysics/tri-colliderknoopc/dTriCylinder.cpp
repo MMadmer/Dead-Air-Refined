@@ -257,13 +257,7 @@ IC bool dcTriListCollider::cylinderCrossesLine(
 /////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////////////////////////////
-//#define CHECK_EXIT
-#ifdef CHECK_EXIT
-int Check(int check) { return check; }
-#define RETURN0 return Check(0)
-#else
 #define RETURN0 return 0
-#endif
 
 int dcTriListCollider::dTriCyl(const dReal* v0, const dReal* v1, const dReal* v2, Triangle* T, dxGeom* o1, dxGeom* o2,
     int flags, dContactGeom* contact, int skip)

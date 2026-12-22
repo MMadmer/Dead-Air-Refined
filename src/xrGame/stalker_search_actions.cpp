@@ -130,21 +130,6 @@ void CStalkerActionReachEnemyLocation::execute()
 
     if (object().movement().path_completed())
     {
-#if 0
-		object().m_ce_ambush->setup		(mem_object.m_object_params.m_position,mem_object.m_self_params.m_position,10.f);
-		const CCoverPoint				*point = ai().cover_manager().best_cover(mem_object.m_object_params.m_position,10.f,*object().m_ce_ambush,CStalkerMovementRestrictor(m_object,true));
-		if (!point) {
-			object().m_ce_ambush->setup	(mem_object.m_object_params.m_position,mem_object.m_self_params.m_position,10.f);
-			point						= ai().cover_manager().best_cover(mem_object.m_object_params.m_position,30.f,*object().m_ce_ambush,CStalkerMovementRestrictor(m_object,true));
-		}
-
-		if (point) {
-			object().movement().set_level_dest_vertex	(point->level_vertex_id());
-			object().movement().set_desired_position	(&point->position());
-		}
-		else
-			object().movement().set_nearest_accessible_position	();
-#else
         if (object().movement().accessible(mem_object.m_object_params.m_level_vertex_id))
         {
             object().movement().set_level_dest_vertex(mem_object.m_object_params.m_level_vertex_id);
@@ -160,17 +145,14 @@ void CStalkerActionReachEnemyLocation::execute()
             Fvector(mem_object.m_object_params.m_position).add(Fvector().set(0.f, .5f, 0.f)),
             //				mem_object.m_object_params.m_position,
             true));
-#endif
 
         if (object().movement().path_completed())
         {
             m_storage->set_property(eWorldPropertyEnemyLocationReached, true);
 
-#ifndef SILENT_COMBAT
             // A quiet search makes no search barks.
             if (!DaAi::Search::quiet(object()))
                 play_start_search_sound(0, 0, 10000, 10000);
-#endif // SILENT_COMBAT
         }
     }
     else
@@ -259,14 +241,12 @@ void CStalkerActionReachAmbushLocation::execute()
 
     if (!object().movement().path_completed())
     {
-#ifndef SILENT_COMBAT
         // Once per walk: a destination never reached (one in an anomaly) repeated it every 10 s.
         if (!m_lost_said && !DaAi::Search::quiet(object()))
         {
             play_enemy_lost_sound(0, 0, 10000, 10000);
             m_lost_said = true;
         }
-#endif // SILENT_COMBAT
         return;
     }
 

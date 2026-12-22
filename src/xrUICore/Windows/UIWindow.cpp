@@ -661,7 +661,6 @@ bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border, float dx16po
 
 bool CUIWindow::FillDebugTree(const CUIDebugState& debugState)
 {
-#ifndef MASTER_GOLD
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_OpenOnArrow;
     if (debugState.selected == this)
         flags |= ImGuiTreeNodeFlags_Selected;
@@ -725,15 +724,10 @@ bool CUIWindow::FillDebugTree(const CUIDebugState& debugState)
     }
 
     return open;
-#else
-    UNUSED(debugState);
-    return false;
-#endif
 }
 
 void CUIWindow::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     if (!ImGui::CollapsingHeader(CUIWindow::GetDebugType()))
         return;
 
@@ -773,5 +767,4 @@ void CUIWindow::FillDebugInfo()
     ImGui::LabelText("Mouse capturer", "%s", m_pMouseCapturer ? m_pMouseCapturer->WindowName().c_str() : "none");
     ImGui::LabelText("Keyboard capturer", "%s", m_pKeyboardCapturer ? m_pKeyboardCapturer->WindowName().c_str() : "none");
     ImGui::LabelText("Message target", "%s", m_pMessageTarget ? m_pMessageTarget->WindowName().c_str() : "none");
-#endif
 }

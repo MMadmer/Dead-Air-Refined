@@ -93,8 +93,6 @@ CConsole::CConsole()
 
 void CConsole::Initialize()
 {
-    ZoneScoped;
-
     m_cmd_history.reserve(m_cmd_history_max + 2);
     m_cmd_history.clear();
     reset_cmd_history_idx();
@@ -121,8 +119,6 @@ CConsole::~CConsole()
 
 void CConsole::Destroy()
 {
-    ZoneScoped;
-
     Commands.clear();
     Engine.Event.Handler_Detach(eConsole, this);
 }
@@ -139,8 +135,6 @@ void CConsole::RemoveCommand(IConsole_Command* cc)
 
 void CConsole::OnFrame()
 {
-    ZoneScoped;
-
     if (Device.dwFrame % 10 == 0)
     {
         update_tips();

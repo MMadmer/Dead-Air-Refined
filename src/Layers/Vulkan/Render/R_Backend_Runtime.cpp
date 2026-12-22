@@ -218,7 +218,6 @@ void CBackend::set_ClipPlanes(u32 _enable, Fplane* _planes /*=NULL */, u32 count
     return;
 }
 
-#ifndef DEDICATED_SREVER
 void CBackend::set_ClipPlanes(u32 _enable, Fmatrix* _xform /*=NULL */, u32 fmask /* =0xff */)
 {
     if (0 == HW.Caps.geometry.dwClipPlanes)
@@ -529,12 +528,6 @@ void CBackend::clear_CS_resources()
     T = nullptr;
     SRVSManager.Apply(context_id);
 }
-#else
-
-void CBackend::set_ClipPlanes(u32 _enable, Fmatrix* _xform /*=NULL */, u32 fmask /* =0xff */) {}
-void CBackend::set_Textures(STextureList* textures_list) {}
-
-#endif // DEDICATED SERVER
 
 void CBackend::SetupStates()
 {
@@ -547,8 +540,6 @@ void CBackend::SetupStates()
 // Device dependance
 void CBackend::OnDeviceCreate()
 {
-    ZoneScoped;
-
     pAnnotation = HW.get_context(context_id)->Annotation();
     m_annotationContext = context_id;
 

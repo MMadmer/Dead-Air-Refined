@@ -87,7 +87,6 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
 
     bool FillDebugTree(const CUIDebugState& debugState) override
     {
-#ifndef MASTER_GOLD
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_OpenOnArrow;
         if (debugState.selected == this)
             flags |= ImGuiTreeNodeFlags_Selected;
@@ -142,10 +141,6 @@ struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::
         R_ASSERT(lua_gettop(ls) == prev);
 
         return true;
-#else
-        UNUSED(debugState);
-        return false;
-#endif
     }
 
     void FillDebugInfo() override

@@ -8,7 +8,6 @@ namespace xray::render::RENDER_NAMESPACE
 R_occlusion::~R_occlusion() { occq_destroy(); }
 void R_occlusion::occq_create(u32 limit)
 {
-    ZoneScoped;
     enabled = strstr(Core.Params, "-no_occq") ? false : true;
     handleGeneration = handleGeneration % (handleGenerationMask - 1) + 1;
     abandonedPollFrame = iInvalidHandle;

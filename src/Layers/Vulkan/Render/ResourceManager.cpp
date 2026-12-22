@@ -410,16 +410,7 @@ Shader* CResourceManager::_cpp_Create(
     C.BT = B;
     C.bFFP = RImplementation.o.ffp;
     C.bDetail = FALSE;
-#ifdef _EDITOR
-    if (!C.BT)
-    {
-        ELog.Msg(mtError, "Can't find shader '%s'", s_shader);
-        return 0;
-    }
-    C.bFFP = true;
-#else
     UNUSED(s_shader);
-#endif
 
     // Parse names
     _ParseList(C.L_textures, s_textures);
@@ -515,8 +506,6 @@ IReader* open_shader(pcstr shader)
 
 void CResourceManager::CompatibilityCheck()
 {
-    ZoneScoped;
-
     // Check Shoker HQ Geometry Fix support
     {
         IReader* skinh = open_shader("skin.h");
@@ -626,8 +615,6 @@ void CResourceManager::DeferredUpload()
     if (!Device.b_is_Ready)
         return;
 
-    ZoneScoped;
-
     const u64 uploadStart = da_texload_ticks();
     auto*& uploadPool = texture_upload_pool();
     if (!uploadPool)
@@ -714,8 +701,6 @@ void CResourceManager::DeferredUnload()
     if (!Device.b_is_Ready)
         return;
 
-    ZoneScoped;
-
     auto*& uploadPool = texture_upload_pool();
     if (uploadPool)
         uploadPool->Wait();
@@ -779,7 +764,6 @@ void CResourceManager::SyncTextureSeason()
     if (target == current || !Device.b_is_Ready)
         return;
 
-    ZoneScoped;
     CTimer timer;
     timer.Start();
 
@@ -853,30 +837,6 @@ void CResourceManager::SyncTextureSeason()
             target->id, target->name, textures.size(), u32(timer.GetElapsed_ms()), streamed.size());
     }
 }
-
-#ifdef _EDITOR
-void CResourceManager::ED_UpdateTextures(AStringVec* names)
-{
-    // 1. Unload
-    if (names)
-    {
-        for (u32 nid = 0; nid < names->size(); nid++)
-        {
-            auto I = m_textures.find((*names)[nid].c_str());
-            if (I != m_textures.end())
-                I->second->Unload();
-        }
-    }
-    else
-    {
-        for (auto t = m_textures.begin(); t != m_textures.end(); t++)
-            t->second->Unload();
-    }
-
-    // 2. Load
-    // DeferredUpload	();
-}
-#endif
 
 void CResourceManager::_GetMemoryUsage(u32& m_base, u32& c_base, u32& m_lmaps, u32& c_lmaps)
 {

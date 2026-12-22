@@ -32,7 +32,6 @@ configs_dumper::configs_dumper()
 
 configs_dumper::~configs_dumper()
 {
-#ifdef XR_PLATFORM_WINDOWS // XXX: use Event class, enable on other platforms
     if (m_make_start_event)
     {
         SetEvent(m_make_start_event);
@@ -40,13 +39,11 @@ configs_dumper::~configs_dumper()
         CloseHandle(m_make_done_event);
         CloseHandle(m_make_start_event);
     }
-#endif
     xr_free(m_buffer_for_compress);
 }
 
 void configs_dumper::shedule_Update(u32 dt)
 {
-#ifdef XR_PLATFORM_WINDOWS // XXX: use Event class, enable on other platforms
     u32 thread_result = WaitForSingleObject(m_make_done_event, 0);
     R_ASSERT((thread_result != WAIT_ABANDONED) && (thread_result != WAIT_FAILED));
     R_ASSERT(m_state == ds_active);
@@ -56,7 +53,6 @@ void configs_dumper::shedule_Update(u32 dt)
         m_state = ds_not_active;
         Engine.Sheduler.Unregister(this);
     }
-#endif
 }
 
 struct ExistDumpPredicate
@@ -207,7 +203,6 @@ void configs_dumper::dump_config(complete_callback_t complete_cb)
         return;
     }
 
-#ifdef XR_PLATFORM_WINDOWS // XXX: use Event class, enable on other platforms
     ULONG_PTR process_affinity_mask, tmp_dword;
     GetProcessAffinityMask(GetCurrentProcess(), &process_affinity_mask, &tmp_dword);
     bool single_core = (btwCount1(static_cast<u32>(process_affinity_mask)) == 1);
@@ -254,7 +249,6 @@ void configs_dumper::dump_config(complete_callback_t complete_cb)
     });
 
     Engine.Sheduler.Register(this, TRUE);
-#endif
 }
 
 void configs_dumper::compress_configs()

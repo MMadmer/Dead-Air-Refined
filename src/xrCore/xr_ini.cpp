@@ -10,232 +10,6 @@ XRCORE_API CInifile const* pSettings = nullptr;
 XRCORE_API CInifile const* pSettingsAuth = nullptr;
 XRCORE_API CInifile const* pSettingsGrizzly = nullptr;
 
-#if !defined(XR_PLATFORM_WINDOWS)
-#include <stdint.h>
-#define MSVCRT_EINVAL	22
-#define MSVCRT_ERANGE	34
-
-#define MSVCRT_UI64_MAX   (((uint64_t)0xffffffff << 32) | 0xffffffff)
-
-/**
- * from wine@dlls/msvcrt/string.c
- *
- * @param fileName
- * @param readOnly
- * @return
- */
-int _cdecl _i64toa_s(int64_t value, char *str, size_t size, int radix)
-{
-    uint64_t val;
-    unsigned int digit;
-    int is_negative;
-    char buffer[65], *pos;
-    size_t len;
-
-    if (!(str != nullptr))
-        return MSVCRT_EINVAL;
-    if (!(size > 0))
-        return MSVCRT_EINVAL;
-    if (!(radix >= 2 && radix <= 36))
-    {
-        str[0] = '\0';
-        return MSVCRT_EINVAL;
-    }
-
-    if (value < 0 && radix == 10)
-    {
-        is_negative = 1;
-        val = -value;
-    }
-    else
-    {
-        is_negative = 0;
-        val = value;
-    }
-
-    pos = buffer + 64;
-    *pos = '\0';
-
-    do
-    {
-        digit = val % radix;
-        val /= radix;
-
-        if (digit < 10)
-            *--pos = '0' + digit;
-        else
-            *--pos = 'a' + digit - 10;
-    } while (val != 0);
-
-    if (is_negative)
-        *--pos = '-';
-
-    len = buffer + 65 - pos;
-    if (len > size)
-    {
-        size_t i;
-        char *p = str;
-
-        /* Copy the temporary buffer backwards up to the available number of
-         * characters. Don't copy the negative sign if present. */
-
-        if (is_negative)
-        {
-            p++;
-            size--;
-        }
-
-        for (pos = buffer + 63, i = 0; i < size; i++)
-            *p++ = *pos--;
-
-        str[0] = '\0';
-        return MSVCRT_ERANGE;
-    }
-
-    memcpy(str, pos, len);
-    return 0;
-}
-
-int _cdecl _ui64toa_s(uint64_t value, char *str, size_t size, int radix)
-{
-    char buffer[65], *pos;
-    int digit;
-
-    if (!(str != nullptr))
-        return MSVCRT_EINVAL;
-    if (!(size > 0))
-        return MSVCRT_EINVAL;
-    if (!(radix >= 2 && radix <= 36))
-    {
-        str[0] = '\0';
-        return MSVCRT_EINVAL;
-    }
-
-    pos = buffer + 64;
-    *pos = '\0';
-
-    do
-    {
-        digit = value % radix;
-        value /= radix;
-
-        if (digit < 10)
-            *--pos = '0' + digit;
-        else
-            *--pos = 'a' + digit - 10;
-    } while (value != 0);
-
-    if (static_cast<size_t>(buffer - pos + 65) > size)
-    {
-        return MSVCRT_EINVAL;
-    }
-
-    memcpy(str, pos, buffer - pos + 65);
-    return 0;
-}
-
-LARGE_INTEGER _cdecl _atoi64(const char *str)
-{
-    ULARGE_INTEGER RunningTotal = 0;
-    char bMinus = 0;
-
-    while (*str == ' ' || (*str >= '\011' && *str <= '\015'))
-    {
-        str++;
-    } /* while */
-
-    if (*str == '+')
-        str++;
-    else if (*str == '-')
-    {
-        bMinus = 1;
-        str++;
-    } /* if */
-
-    while (*str >= '0' && *str <= '9')
-    {
-        RunningTotal = RunningTotal * 10 + *str - '0';
-        str++;
-    } /* while */
-
-    return bMinus ? -RunningTotal : RunningTotal;
-}
-
-uint64_t _cdecl _strtoui64_l(const char *nptr, char **endptr, int base, locale_t locale)
-{
-    BOOL negative = FALSE;
-    uint64_t ret = 0;
-
-    if (!(nptr != nullptr))
-        return 0;
-    if (!(base == 0 || base >= 2))
-        return 0;
-    if (!(base <= 36))
-        return 0;
-
-    while (isspace(*nptr))
-        nptr++;
-
-    if (*nptr == '-')
-    {
-        negative = TRUE;
-        nptr++;
-    }
-    else if (*nptr == '+')
-        nptr++;
-
-    if ((base == 0 || base == 16) && *nptr == '0' && tolower(*(nptr + 1)) == 'x')
-    {
-        base = 16;
-        nptr += 2;
-    }
-
-    if (base == 0)
-    {
-        if (*nptr == '0')
-            base = 8;
-        else
-            base = 10;
-    }
-
-    while (*nptr)
-    {
-        char cur = tolower(*nptr);
-        int v;
-
-        if (isdigit(cur))
-        {
-            if (cur >= '0' + base)
-                break;
-            v = *nptr - '0';
-        }
-        else
-        {
-            if (cur < 'a' || cur >= 'a' + base - 10)
-                break;
-            v = cur - 'a' + 10;
-        }
-
-        nptr++;
-
-        if (ret > MSVCRT_UI64_MAX / base || ret * base > MSVCRT_UI64_MAX - v)
-            ret = MSVCRT_UI64_MAX;
-        else
-            ret = ret * base + v;
-    }
-
-    if (endptr)
-        *endptr = (char*) nptr;
-
-    return negative ? -ret : ret;
-}
-
-uint64_t _cdecl _strtoui64(const char *nptr, char **endptr, int base)
-{
-    return _strtoui64_l(nptr, endptr, base, nullptr);
-}
-#endif
-
 CInifile* CInifile::Create(pcstr fileName, bool readOnly)
 {
     return xr_new<CInifile>(fileName, readOnly);
@@ -475,8 +249,6 @@ CInifile::CInifile(pcstr fileName, bool readOnly, bool loadAtStart, bool saveAtE
 
 CInifile::~CInifile()
 {
-    ZoneScoped;
-
     if (!m_flags.test(eReadOnly) && m_flags.test(eSaveAtEnd) && !save_as())
         Log("!Can't save inifile:", m_file_name);
 
@@ -737,8 +509,6 @@ IC bool is_empty_line_now(IReader* F)
 void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_func)
 {
     own_sections();
-    ZoneScoped;
-
     R_ASSERT(F);
     Sect* Current = nullptr;
     string4096 str;
@@ -808,14 +578,6 @@ void CInifile::Load(IReader* F, pcstr path, allow_include_func_t allow_include_f
                     if (!allow_include_func || allow_include_func(_fn))
                     {
                         IReader* I = FS.r_open(_fn);
-#ifndef XR_PLATFORM_WINDOWS // XXX: replace with runtime check for case-sensitivity
-                        if (!I)
-                        {
-                            xr_fs_nostrlwr(inc_name);
-                            strconcat(fn, path, inc_name);
-                            I = FS.r_open(fn);
-                        }
-#endif
                         if (optionalInclude && !I)
                         {
                             Msg("~ optional include skipped: %s", name);
@@ -1186,11 +948,7 @@ u32 CInifile::r_u32(pcstr S, pcstr L) const
 u64 CInifile::r_u64(pcstr S, pcstr L) const
 {
     pcstr C = r_string(S, L);
-#ifndef _EDITOR
     return _strtoui64(C, nullptr, 10);
-#else
-    return (u64)_atoi64(C);
-#endif
 }
 
 s64 CInifile::r_s64(pcstr S, pcstr L) const
@@ -1586,22 +1344,14 @@ void CInifile::w_u32(pcstr S, pcstr L, u32 V, pcstr comment)
 void CInifile::w_u64(pcstr S, pcstr L, u64 V, pcstr comment)
 {
     string128 temp;
-#ifndef _EDITOR
     _ui64toa_s(V, temp, sizeof temp, 10);
-#else
-    _ui64toa(V, temp, 10);
-#endif
     w_string(S, L, temp, comment);
 }
 
 void CInifile::w_s64(pcstr S, pcstr L, s64 V, pcstr comment)
 {
     string128 temp;
-#ifndef _EDITOR
     _i64toa_s(V, temp, sizeof temp, 10);
-#else
-    _i64toa(V, temp, 10);
-#endif
     w_string(S, L, temp, comment);
 }
 

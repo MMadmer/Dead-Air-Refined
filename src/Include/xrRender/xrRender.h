@@ -15,10 +15,8 @@
 
 namespace xray::render
 {
-#ifdef XR_PLATFORM_WINDOWS
 namespace render_r6
 {
 XRRENDER_R6_API RendererModule* GetRendererModule();
 }
-#endif
 } // namespace xray::render

@@ -1,21 +1,15 @@
 #include "stdafx.h"
 
-#ifndef _EDITOR
 #include "Render.h"
-#endif
 #include "thunderbolt.h"
 #include "da_snow_field.h"
 
 #include "IGame_Persistent.h"
 #include "LightAnimLibrary.h"
 
-#ifdef _EDITOR
-#include "ui_toolscustom.h"
-#else
 #include "IGame_Level.h"
 #include "xrCDB/xr_area.h"
 #include "xr_object.h"
-#endif
 
 #include "editor_helper.h"
 
@@ -104,7 +98,6 @@ CEffect_Thunderbolt::CEffect_Thunderbolt()
     m_thunderbolt_collections_config = load_config("environment\\thunderbolt_collections.ltx");
     m_thunderbolts_config = load_config("environment\\thunderbolts.ltx");
 
-#ifndef MASTER_GOLD
     // Load all sections so weather editor can see all of them
     if (m_thunderbolt_collections_config && m_thunderbolts_config)
     {
@@ -114,7 +107,6 @@ CEffect_Thunderbolt::CEffect_Thunderbolt()
             collections.emplace_back(result);
         }
     }
-#endif
 
     pcstr section = "environment";
     CInifile const* config = load_config("environment\\environment.ltx");
@@ -193,12 +185,7 @@ SThunderboltCollection* CEffect_Thunderbolt::AppendDef(const shared_str& sect)
 
 bool CEffect_Thunderbolt::RayPick(const Fvector& s, const Fvector& d, float& range)
 {
-    ZoneScoped;
-
     bool bRes = true;
-#ifdef _EDITOR
-    bRes = Tools->RayPick(s, d, range, 0, 0);
-#else
     collide::rq_result RQ;
     IGameObject* E = g_pWorld->CurrentViewEntity();
     bRes = g_pWorld->ObjectSpace.RayPick(s, d, range, collide::rqtBoth, RQ, E);
@@ -219,14 +206,11 @@ bool CEffect_Thunderbolt::RayPick(const Fvector& s, const Fvector& d, float& ran
         else
             return false;
     }
-#endif
     return bRes;
 }
 
 void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
 {
-    ZoneScoped;
-
     VERIFY(currentEnv.thunderbolt);
     state = stWorking;
     const float lt = currentEnv.bolt_duration;
@@ -318,8 +302,6 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
 
 void CEffect_Thunderbolt::OnFrame(CEnvDescriptorMixer& currentEnv)
 {
-    ZoneScoped;
-
     // The weather authors a storm; the season decides whether it thunders (da_precip: a thunderstorm in
     // January is forty times rarer than in July, and never while it snows).
     const bool enabled = currentEnv.thunderbolt && da_precip().thunder_ok;
@@ -404,7 +386,6 @@ void CEffect_Thunderbolt::Render()
 
 void CEffect_Thunderbolt::ED_ShowParams()
 {
-#ifndef MASTER_GOLD
     using namespace xray::imgui;
 
     ImGui::SeparatorText("Common");
@@ -427,12 +408,10 @@ void CEffect_Thunderbolt::ED_ShowParams()
     ImGui::DragFloat("sky color", &p_sky_color, 0.001f, 0.0f, 1.0f);
     ImGui::DragFloat("sun color", &p_sun_color, 0.001f, 0.0f, 1.0f);
     ImGui::DragFloat("fog color", &p_fog_color, 0.001f, 0.0f, 1.0f);
-#endif
 }
 
 void SThunderboltDesc::SFlare::ed_show_params()
 {
-#ifndef MASTER_GOLD
     using namespace xray::imgui;
     ScopeID scope{ this };
     ImGui::DragFloat("Opacity", &fOpacity);
@@ -447,23 +426,19 @@ void SThunderboltDesc::SFlare::ed_show_params()
         m_pFlare->DestroyShader();
         m_pFlare->CreateShader(shader.c_str(), texture.c_str());
     }
-#endif
 }
 
 void SThunderboltDesc::ed_show_params()
 {
-#ifndef MASTER_GOLD
     // XXX: color anim, model, sound
     ImGui::SeparatorText("Top gradient");
     m_GradientTop->ed_show_params();
     ImGui::SeparatorText("Center gradient");
     m_GradientCenter->ed_show_params();
-#endif
 }
 
 void SThunderboltCollection::ed_show_params()
 {
-#ifndef MASTER_GOLD
     if (ImGui::BeginTabBar("Thunderbolts"))
     {
         for (auto& bolt : palette)
@@ -479,7 +454,6 @@ void SThunderboltCollection::ed_show_params()
         //    ;
         ImGui::EndTabBar();
     }
-#endif
 }
 
 void SThunderboltDesc::SFlare::save(CInifile* config) const

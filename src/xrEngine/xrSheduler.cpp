@@ -6,7 +6,6 @@
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/Threading/ScopeLock.hpp"
 
-//#define DEBUG_SCHEDULER
 //#define DEBUG_SCHEDULERMT
 
 float psShedulerCurrent = 10.f;
@@ -90,17 +89,8 @@ void CSheduler::internal_Registration()
             // register if non-paired
             if (!foundAndErased)
             {
-#ifdef DEBUG_SCHEDULER
-                Msg("SCHEDULER: internal register [%s][%x][%s]", R.Object->shedule_Name().c_str(), R.Object,
-                    R.RT ? "true" : "false");
-#endif
                 internal_Register(R.Object, R.RT);
             }
-#ifdef DEBUG_SCHEDULER
-            else
-                Msg("SCHEDULER: internal register skipped, because unregister found [%s][%x][%s]", "unknown", R.Object,
-                    R.RT ? "true" : "false");
-#endif
         }
         else
         {
@@ -150,9 +140,6 @@ bool CSheduler::internal_Unregister(ISheduled* object, bool realTime, bool warn_
         {
             if (ItemsRT[i].Object == object)
             {
-#ifdef DEBUG_SCHEDULER
-                Msg("SCHEDULER: internal unregister [%s][%x][%s]", "unknown", object, "true");
-#endif
                 ItemsRT.erase(ItemsRT.begin() + i);
                 return true;
             }
@@ -164,9 +151,6 @@ bool CSheduler::internal_Unregister(ISheduled* object, bool realTime, bool warn_
         {
             if (item.Object == object)
             {
-#ifdef DEBUG_SCHEDULER
-                Msg("SCHEDULER: internal unregister [%s][%x][%s]", item.scheduled_name.c_str(), object, "false");
-#endif
                 item.Object = nullptr;
                 return true;
             }
@@ -174,9 +158,6 @@ bool CSheduler::internal_Unregister(ISheduled* object, bool realTime, bool warn_
     }
     if (m_current_step_obj == object)
     {
-#ifdef DEBUG_SCHEDULER
-        Msg("SCHEDULER: internal unregister (self unregistering) [%x][%s]", object, "false");
-#endif
 
         m_current_step_obj = nullptr;
         return true;
@@ -190,7 +171,6 @@ bool CSheduler::internal_Unregister(ISheduled* object, bool realTime, bool warn_
     return false;
 }
 
-#ifndef MASTER_GOLD
 bool CSheduler::Registered(ISheduled* object) const
 {
     u32 count = 0;
@@ -254,13 +234,10 @@ bool CSheduler::Registered(ISheduled* object) const
     VERIFY(!count || count == 1);
     return count == 1;
 }
-#endif // !MASTER_GOLD
 
 void CSheduler::Register(ISheduled* A, bool RT)
 {
-#ifndef MASTER_GOLD
     VERIFY(!Registered(A));
-#endif
 
     ItemReg R;
     R.OP = true;
@@ -268,23 +245,13 @@ void CSheduler::Register(ISheduled* A, bool RT)
     R.Object = A;
     R.Object->GetSchedulerData().b_RT = RT;
 
-#ifdef DEBUG_SCHEDULER
-    Msg("SCHEDULER: register [%s][%x]", A->shedule_Name().c_str(), A);
-#endif
-
     ScopeLock lock{ &registration_lock };
     Registration.push_back(R);
 }
 
 void CSheduler::Unregister(ISheduled* A)
 {
-#ifndef MASTER_GOLD
     VERIFY(Registered(A));
-#endif
-
-#ifdef DEBUG_SCHEDULER
-    Msg("SCHEDULER: unregister [%s][%x]", A->shedule_Name().c_str(), A);
-#endif
 
     if (m_processing_now)
     {
@@ -331,8 +298,6 @@ void CSheduler::Pop()
 
 void CSheduler::ProcessStep()
 {
-    ZoneScoped;
-
     // Normal priority
     const u32 dwTime = Device.dwTimeGlobal;
 
@@ -366,19 +331,12 @@ void CSheduler::ProcessStep()
 
         if (!item.Object || !item.Object->shedule_Needed())
         {
-#ifdef DEBUG_SCHEDULER
-            Msg("SCHEDULER: process unregister [%s][%x][%s]", item.scheduled_name.c_str(), item.Object, "false");
-#endif
             // Erase element
             Pop();
             continue;
         }
 
         auto& schedulerData = item.Object->GetSchedulerData();
-
-#ifdef DEBUG_SCHEDULER
-        Msg("SCHEDULER: process step [%s][%x][false]", item.scheduled_name.c_str(), item.Object);
-#endif
 
         // Insert into priority Queue
         Pop();
@@ -405,10 +363,6 @@ void CSheduler::ProcessStep()
             clampr(Elapsed, u32(1), u32(_max(u32(schedulerData.t_max), u32(1000)))));
         if (!m_current_step_obj)
         {
-#ifdef DEBUG_SCHEDULER
-            Msg("SCHEDULER: process unregister (self unregistering) [%s][%x][%s]", item.scheduled_name.c_str(), item.Object,
-                "false");
-#endif
             continue;
         }
 
@@ -418,20 +372,6 @@ void CSheduler::ProcessStep()
         item.dwTimeForExecute = dwTime + dwUpdate;
         item.dwTimeOfLastExecute = dwTime;
         ItemsProcessed.emplace_back(std::move(item));
-
-#if 0 //def DEBUG
-        auto itemName = item.Object->shedule_Name().c_str();
-        const u32 delta_ms = dwTime - item.dwTimeForExecute;
-        const u32 execTime = eTimer.GetElapsed_ms();
-        VERIFY3(item.Object->dbg_update_shedule == item.Object->dbg_startframe,
-            "Broken sequence of calls to 'shedule_Update'", itemName);
-
-        if (delta_ms > 3 * dwUpdate)
-            Msg("! xrSheduler: failed to shedule object [%s] (%dms)", itemName, delta_ms);
-
-        if (execTime > 15)
-            Msg("* xrSheduler: too much time consumed by object [%s] (%dms)", itemName, execTime);
-#endif
 
         if (i % 3 != 3 - 1)
             continue;
@@ -457,8 +397,6 @@ void CSheduler::ProcessStep()
 
 void CSheduler::Update()
 {
-    ZoneScoped;
-
     // Initialize
     stats.Update.Begin();
     cycles_start = CPU::QPC();
@@ -466,23 +404,14 @@ void CSheduler::Update()
     internal_Registration();
     isSheduleInProgress = true;
 
-#ifdef DEBUG_SCHEDULER
-    Msg("SCHEDULER: PROCESS STEP %d", Device.dwFrame);
-#endif
     // Realtime priority
     m_processing_now = true;
     const u32 dwTime = Device.dwTimeGlobal;
     for (auto& item : ItemsRT)
     {
         R_ASSERT(item.Object);
-#ifdef DEBUG_SCHEDULER
-        Msg("SCHEDULER: process step [%s][%x][true]", item.Object->shedule_Name().c_str(), item.Object);
-#endif
         if (!item.Object->shedule_Needed())
         {
-#ifdef DEBUG_SCHEDULER
-            Msg("SCHEDULER: process unregister [%s][%x][%s]", item.Object->shedule_Name().c_str(), item.Object, "false");
-#endif
             item.dwTimeOfLastExecute = dwTime;
             continue;
         }
@@ -499,9 +428,6 @@ void CSheduler::Update()
     // Normal (sheduled)
     ProcessStep();
     m_processing_now = false;
-#ifdef DEBUG_SCHEDULER
-    Msg("SCHEDULER: PROCESS STEP FINISHED %d", Device.dwFrame);
-#endif
     clamp(psShedulerTarget, 3.f, 66.f);
     psShedulerCurrent = 0.9f * psShedulerCurrent + 0.1f * psShedulerTarget;
     stats.Load = psShedulerCurrent;

@@ -13,41 +13,17 @@
 #ifdef USE_PROFILER
 #include "xrEngine/GameFont.h"
 
-#ifdef CONFIG_PROFILE_LOCKS
-static volatile LONG					critical_section_counter = 0;
-
-void add_profile_portion				(pcstr id, const u64 &time)
-{
-	if (!*id)
-		return;
-	if (!psDeviceFlags.test(rsStatistic))
-		return;
-
-	CProfileResultPortion			temp;
-	temp.m_timer_id					= id;
-	temp.m_time						= time;
-
-	profiler().add_profile_portion	(temp);
-}
-#endif // CONFIG_PROFILE_LOCKS
-
 CProfiler	*g_profiler			= nullptr;
 pcstr		indent				= "  ";
 char		white_character		= '.';
 
 CProfiler::CProfiler				()
-#ifdef CONFIG_PROFILE_LOCKS
-	:m_section("")
-#endif // CONFIG_PROFILE_LOCKS
 {
 	m_actual							= true;
 }
 
 CProfiler::~CProfiler				()
 {
-#ifdef CONFIG_PROFILE_LOCKS
-	set_add_profile_portion		(0);
-#endif // CONFIG_PROFILE_LOCKS
 }
 
 IC	u32 compute_string_length		(pcstr str)
@@ -126,10 +102,6 @@ void CProfiler::setup_timer			(pcstr timer_id, const u64 &timer_time, const u32 
 
 void CProfiler::clear				()
 {
-#ifdef CONFIG_PROFILE_LOCKS
-	while (InterlockedExchange(&critical_section_counter,1))
-		Sleep					(0);
-#endif // CONFIG_PROFILE_LOCKS
 
 	m_section.Enter				();
 	m_portions.clear			();
@@ -138,31 +110,16 @@ void CProfiler::clear				()
 
 	m_call_count				= 0;
 
-#ifdef CONFIG_PROFILE_LOCKS
-	InterlockedExchange			(&critical_section_counter,0);
-#endif // CONFIG_PROFILE_LOCKS
 }
 
 void CProfiler::show_stats			(IGameFont &font, bool show)
 {
 	if (!show) {
-#ifdef CONFIG_PROFILE_LOCKS
-		set_add_profile_portion	(0);
-#endif // CONFIG_PROFILE_LOCKS
 		clear					();
 		return;
 	}
 
-#ifdef CONFIG_PROFILE_LOCKS
-	set_add_profile_portion		(&::add_profile_portion);
-#endif // CONFIG_PROFILE_LOCKS
-
 	++m_call_count;
-
-#ifdef CONFIG_PROFILE_LOCKS
-	while (InterlockedExchange(&critical_section_counter,1))
-		Sleep					(0);
-#endif // CONFIG_PROFILE_LOCKS
 
 	m_section.Enter				();
 
@@ -212,10 +169,6 @@ void CProfiler::show_stats			(IGameFont &font, bool show)
 	else
 		m_section.Leave			();
 
-#ifdef CONFIG_PROFILE_LOCKS
-	InterlockedExchange			(&critical_section_counter,0);
-#endif // CONFIG_PROFILE_LOCKS
-
 	TIMERS::iterator			I = m_timers.begin();
 	TIMERS::iterator			E = m_timers.end();
 	for ( ; I != E; ++I) {
@@ -249,23 +202,11 @@ void CProfiler::show_stats			(IGameFont &font, bool show)
 
 void CProfiler::add_profile_portion	(const CProfileResultPortion &profile_portion)
 {
-#ifdef CONFIG_PROFILE_LOCKS
-	if (InterlockedExchange(&critical_section_counter,1))
-		return;
-
-	do {
-		Sleep					(0);
-	}
-	while (!InterlockedExchange(&critical_section_counter,1));
-#endif // CONFIG_PROFILE_LOCKS
 
 	m_section.Enter				();
 	m_portions.push_back		(profile_portion);
 	m_section.Leave				();
 
-#ifdef CONFIG_PROFILE_LOCKS
-	InterlockedExchange			(&critical_section_counter,0);
-#endif // CONFIG_PROFILE_LOCKS
 }
 
 #endif // USE_PROFILER

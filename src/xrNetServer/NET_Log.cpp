@@ -44,11 +44,7 @@ string64 PacketName[] = {"M_UPDATE", // DUAL: Update state
     //-----------------------------------------------------
     "M_MOVE_PLAYERS", "M_MOVE_PLAYERS_RESPOND"};
 //---------------------------------------------------------
-#ifdef CONFIG_PROFILE_LOCKS
-INetLog::INetLog(pcstr sFileName, u32 dwStartTime) : m_pcs(xr_new<Lock>(MUTEX_PROFILE_ID(NET_Log)))
-#else
 INetLog::INetLog(pcstr sFileName, u32 dwStartTime) : m_pcs(xr_new<Lock>())
-#endif
 {
     xr_strcpy(m_cFileName, sFileName);
 

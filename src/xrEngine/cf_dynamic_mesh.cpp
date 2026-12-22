@@ -13,8 +13,6 @@
 
 bool CCF_DynamicMesh::_RayQuery(const collide::ray_defs& Q, collide::rq_results& R)
 {
-    ZoneScoped;
-
     int s_count = R.r_count();
     bool res = inherited::_RayQuery(Q, R);
     if (!res)
@@ -40,14 +38,6 @@ bool CCF_DynamicMesh::_RayQuery(const collide::ray_defs& Q, collide::rq_results&
             {
                 r.range = br.dist;
             }
-#if 0
-            if (res)
-            {
-                ph_debug_render->open_cashed_draw();
-                ph_debug_render->draw_tri(br.tri[0], br.tri[1], br.tri[2], color_argb(50, 255, 0, 0), 0);
-                ph_debug_render->close_cashed_draw(50000);
-            }
-#endif
             return !res;
         }
 

@@ -1113,9 +1113,6 @@ void CAI_Stalker::update_throw_params()
     m_computed_object_position = Position();
     m_computed_object_direction = Direction();
 
-#if 0
-	m_throw_position		= eye_matrix.c;
-#else
     m_throw_position = Position();
 
     CMissile* const pMissile = dynamic_cast<CMissile*>(inventory().ActiveItem());
@@ -1137,7 +1134,6 @@ void CAI_Stalker::update_throw_params()
         else
             m_throw_position.add(pSettings->r_fvector3(pMissile->cNameSect(), third_person_offset_id));
     }
-#endif
 
     static float const distances[] = {30.f, 40.f, 50.f, 60.f};
     constexpr u32 distance_count = sizeof(distances) / sizeof(distances[0]);
@@ -1332,27 +1328,5 @@ bool CAI_Stalker::too_far_to_kill_enemy(const Fvector& position)
         return result;
     // [ai:tactics] end too_far_to_kill_enemy
 
-#if 1
     return (false);
-#else
-    VERIFY(memory().enemy().selected());
-    VERIFY(best_weapon());
-
-    const float distance = position.distance_to(Position());
-    const int weapon_type = best_weapon()->object().ef_weapon_type();
-    switch (convert_weapon_type(weapon_type))
-    {
-    case WeaponTypes::Pistol:
-        return (distance > 10.f);
-
-    case WeaponTypes::Shotgun:
-        return (distance > 5.f);
-
-    case WeaponTypes::SniperRifle:
-        return (distance > 70.f);
-
-    default:
-        return (distance > 5.f);
-    }
-#endif
 }

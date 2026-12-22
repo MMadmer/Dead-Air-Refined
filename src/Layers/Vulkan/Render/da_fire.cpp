@@ -1027,8 +1027,6 @@ void CDaFireEffect::update_smoke(float dt, const Fvector& tip, bool born)
 
 void CDaFireEffect::OnFrame(u32 frame_dt)
 {
-    ZoneScoped;
-
     if (!m_RT_Flags.is(flRT_Playing))
         return;
     if (!m_preset)

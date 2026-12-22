@@ -109,11 +109,6 @@ const ITEM_DATA* CSXML_IdToIndex::GetById(const shared_str& str_id, bool no_asse
 
     if (it == m_pItemDataVector->end())
     {
-#if 0 // ndef MASTER_GOLD
-        int i = 0;
-        for (it = m_pItemDataVector->begin(); m_pItemDataVector->end() != it; ++it, i++)
-            Msg("[%d]=[%s]", i, *(*it).id);
-#endif
 
         R_ASSERT3(no_assert, "item not found, id", str_id.c_str());
         return nullptr;
@@ -196,9 +191,7 @@ void CSXML_IdToIndex::InitInternal(bool crashOnFail /*= true*/, bool ignoreMissi
                     reported = true;
                 else
                 {
-#ifndef MASTER_GOLD
                     Msg("! duplicate %s with id[%s] in %s", tag_name, item_name, xml_file_full.c_str());
-#endif
                 }
                 continue;
             }

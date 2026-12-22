@@ -30,9 +30,6 @@ SPass* CResourceManager::_CreatePass(const SPass& proto)
     P->cs = proto.cs;
     P->constants = proto.constants;
     P->T = proto.T;
-#ifdef _EDITOR
-    P->M = proto.M;
-#endif
     P->C = proto.C;
 
     return P;
@@ -227,9 +224,7 @@ void CResourceManager::_DeleteConstantBuffer(u32 context_id, const CConstantBuff
         return;
     if (reclaim(v_constant_buffer[context_id], pBuffer))
         return;
-#ifndef MASTER_GOLD
     Msg("! ERROR: Failed to find compiled constant buffer");
-#endif
 }
 
 //--------------------------------------------------------------------------------------------------------------
@@ -270,8 +265,6 @@ void CResourceManager::_DeleteInputSignature(const SInputSignature* pSignature)
         return;
     if (reclaim(v_input_signature, pSignature))
         return;
-#ifndef MASTER_GOLD
     Msg("! ERROR: Failed to find input signature");
-#endif
 }
 } // namespace xray::render::RENDER_NAMESPACE

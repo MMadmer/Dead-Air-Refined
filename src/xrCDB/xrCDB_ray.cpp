@@ -4,15 +4,7 @@
 #include "xrCore/_fbox.h"
 #include "xrCDB.h"
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-#include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
-#else
-#error Add your platform here
-#endif
 
 namespace CDB
 {
@@ -214,11 +206,7 @@ ICF bool isect_sse(const aabb_t& box, const ray_t& ray, float& dist)
 // SSE2 is part of the x64 ABI, so the FPU collider below can never run there. Compiling it
 // anyway cost eight unreachable template instantiations in the instruction cache and a runtime
 // branch on every single query.
-#if defined(XR_ARCHITECTURE_X64)
 static constexpr bool cdb_sse_always = true;
-#else
-static constexpr bool cdb_sse_always = false;
-#endif
 
 template <bool bUseSSE, bool bCull, bool bFirst, bool bNearest>
 class alignas(16) ray_collider
@@ -527,7 +515,6 @@ static void terrain_ray(u32 mode, COLLIDER& dest, vox_collider* terrain, const F
 
 void COLLIDER::ray_query(u32 ray_mode, const MODEL* m_def, const Fvector& r_start, const Fvector& r_dir, float r_range)
 {
-    ZoneScoped;
     m_def->syncronize();
 
     r_clear();

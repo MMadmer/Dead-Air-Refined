@@ -2326,17 +2326,13 @@ void game_sv_Deathmatch::FillDeathActorRejectItems(CSE_ActorMP* actor, xr_vector
         PIItem item = pActor->inventory().ItemFromSlot(active_slot);
         if (!item)
         {
-#ifndef MASTER_GOLD
             Msg("! ERROR: item from slot[%d] is NULL", active_slot);
-#endif // #ifndef MASTER_GOLD
             return;
         }
         CSE_Abstract* server_item = m_server->ID_to_entity(item->object_id());
         if (!server_item)
         {
-#ifndef MASTER_GOLD
             Msg("! ERROR: server entity is NULL, object_id = [%d]", item->object_id());
-#endif // #ifndef MASTER_GOLD
             return;
         }
 

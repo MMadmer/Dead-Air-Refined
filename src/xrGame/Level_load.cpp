@@ -940,8 +940,6 @@ void da_bake_world_fields(CObjectSpace& space)
 
 bool CLevel::Load_GameSpecific_Before()
 {
-    ZoneScoped;
-
     // AI space
     g_pGamePersistent->LoadTitle("st_loading_ai_objects");
     string_path fn_game;
@@ -959,15 +957,11 @@ bool CLevel::Load_GameSpecific_Before()
 
 bool CLevel::Load_GameSpecific_After()
 {
-    ZoneScoped;
-
     R_ASSERT(m_StaticParticles.empty());
     // loading static particles
     string_path fn_game;
     if (FS.exist(fn_game, "$level$", "level.ps_static"))
     {
-        ZoneScopedN("Load static particles");
-
         IReader* F = FS.r_open(fn_game);
         CParticlesObject* pStaticParticles;
         u32 chunk = 0;
@@ -982,9 +976,7 @@ bool CLevel::Load_GameSpecific_After()
                 if (OBJ->length() == sizeof(u32))
                 {
                     ver = OBJ->r_u32();
-#ifndef MASTER_GOLD
                     Msg("PS new version, %d", ver);
-#endif // #ifndef MASTER_GOLD
                     continue;
                 }
             }
@@ -1046,8 +1038,6 @@ bool CLevel::Load_GameSpecific_After()
         // loading random (around player) sounds
         if (pSettings->section_exist("sounds_random"))
         {
-            ZoneScopedN("Load random sounds");
-
             CInifile::Sect& S = pSettings->r_section("sounds_random");
             Sounds_Random.reserve(S.Data.size());
             for (const auto& I : S.Data)
@@ -1063,7 +1053,6 @@ bool CLevel::Load_GameSpecific_After()
 
         if (FS.exist(fn_game, "$level$", "level.fog_vol"))
         {
-            ZoneScopedN("Load fog volume");
             IReader* F = FS.r_open(fn_game);
             u16 version = F->r_u16();
             if (version == 2)
@@ -1155,8 +1144,6 @@ void CLevel::Load_GameSpecific_CFORM(CDB::TRI* tris, u32 count) { RemapCFORMMate
 
 void CLevel::RemapCFORMMaterials(CDB::TRI* tris, u32 count)
 {
-    ZoneScoped;
-
     using ID_INDEX_PAIRS = xr_vector<translation_pair>;
     ID_INDEX_PAIRS translator;
     translator.reserve(GMLib.CountMaterial());

@@ -44,20 +44,14 @@
 #include "xrPhysics/IPHWorld.h"
 #include "da_pda3d.h"
 
-#ifndef MASTER_GOLD
 #include "CustomMonster.h"
-#endif // MASTER_GOLD
 
-#ifndef _EDITOR
 #include "ai_debug.h"
-#endif // _EDITOR
 
 #include "xrEngine/xr_level_controller.h"
 
 CGamePersistent::CGamePersistent()
 {
-    ZoneScoped;
-
     m_game_params.m_e_game_type = eGameIDNoGame;
 
     ambient_sound_next_time.reserve(32);
@@ -83,8 +77,6 @@ CGamePersistent::CGamePersistent()
 
 CGamePersistent::~CGamePersistent()
 {
-    ZoneScoped;
-
     FS.r_close(pDemoFile);
     Device.seqFrame.Remove(this);
     Engine.Event.Handler_Detach(eDemoStart, this);
@@ -113,18 +105,12 @@ extern void init_game_globals();
 
 void CGamePersistent::OnAppStart()
 {
-    ZoneScoped;
-
     // load game materials
     GMLib.Load(); // XXX: not ready to be loaded in parallel. Crashes on Linux, rare crashes on Windows and bugs with water became mercury on Windows.
     StartupProfileCheckpoint("Game materials loaded");
 
     // init game globals
-#ifndef XR_PLATFORM_WINDOWS
-    init_game_globals();
-#else
     const auto& initializeGlobals = TaskScheduler->AddTask(init_game_globals);
-#endif
 
     GEnv.UI = xr_new<UICore>();
     GEnv.UI->Focus().RegisterDebuggable();
@@ -138,9 +124,7 @@ void CGamePersistent::OnAppStart()
     inherited::OnAppStart();
     StartupProfileCheckpoint("Environment initialized");
 
-#ifdef XR_PLATFORM_WINDOWS
     TaskScheduler->Wait(initializeGlobals);
-#endif
     StartupProfileCheckpoint("Game globals initialized");
 }
 
@@ -164,8 +148,6 @@ void CGamePersistent::OnAppEnd()
 void CGamePersistent::Start(LPCSTR op) { inherited::Start(op); }
 void CGamePersistent::Disconnect()
 {
-    ZoneScoped;
-
     // destroy ambient particles
     CParticlesObject::Destroy(ambient_particles);
     XmsMenuWorld::OnDisconnect();
@@ -229,8 +211,6 @@ void CGamePersistent::OnGameEnd()
 
 void CGamePersistent::WeathersUpdate()
 {
-    ZoneScoped;
-
     if (g_pGameLevel && !GEnv.isDedicatedServer)
     {
         CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity());
@@ -532,8 +512,6 @@ extern CUISequencer* g_tutorial2;
 
 void CGamePersistent::OnFrame()
 {
-    ZoneScoped;
-
     CALifeStorageManager::process_async_save_completions();
 
     const bool canPrepareLoadContinuation = g_pGameLevel && g_pGameLevel->bReady &&
@@ -599,7 +577,6 @@ void CGamePersistent::OnFrame()
                 tmp_spectr->UpdateCL(); // updating spectator in pause (pause ability of demo play)
             }
         }
-#ifndef MASTER_GOLD
         if (Level().CurrentViewEntity() && IsGameTypeSingle())
         {
             if (!g_actor || (g_actor->ID() != Level().CurrentViewEntity()->ID()))
@@ -662,19 +639,6 @@ void CGamePersistent::OnFrame()
                 }
             }
         }
-#else // MASTER_GOLD
-        if (g_actor && IsGameTypeSingle())
-        {
-            CCameraBase* C = nullptr;
-            if (!Actor()->Holder())
-                C = Actor()->cam_Active();
-            else
-                C = Actor()->Holder()->Camera();
-
-            Actor()->Cameras().UpdateFromCamera(C);
-            Actor()->Cameras().ApplyDevice();
-        }
-#endif // MASTER_GOLD
     }
     inherited::OnFrame();
 
@@ -726,8 +690,6 @@ void CGamePersistent::OnFrame()
 
 void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
 {
-    ZoneScoped;
-
     if (E == eQuickLoad)
     {
         CALifeStorageManager::wait_for_pending_saves();
@@ -778,13 +740,11 @@ void CGamePersistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
         physics_world()->DumpStatistics(font, alert);
 
 #ifdef DEBUG
-#ifndef _EDITOR
     const Fvector2 prev = font.GetPosition();
     font.OutSet(400, 120);
     m_last_stats_frame = m_frame_counter;
     profiler().show_stats(font, psAI_Flags.test(aiStats));
     font.OutSet(prev.x, prev.y);
-#endif
 #endif
 }
 

@@ -4,9 +4,6 @@
 #include "xrCore/buffer_vector.h"
 
 #include "ResourceManager.h"
-#ifdef _EDITOR
-#include "Include/xrAPI/xrAPI.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -17,7 +14,6 @@ void clear();
 
 void CResourceManager::reset_begin()
 {
-    ZoneScoped;
     // destroy state-blocks
     for (SState* sstate : v_states)
         _RELEASE(sstate->state);
@@ -38,7 +34,6 @@ bool cmp_rt(const CRT* A, const CRT* B) { return A->_order < B->_order; }
 
 void CResourceManager::reset_end()
 {
-    ZoneScoped;
     // create RDStreams
     RImplementation.Vertex.reset_end();
     RImplementation.Index.reset_end();
@@ -102,9 +97,7 @@ CResourceManager::~CResourceManager()
     ShutdownTextureUploadPool();
     texture_residency::clear();
     DestroyNecessaryTextures();
-#ifndef MASTER_GOLD
     Dump(false);
-#endif
 }
 
 void CResourceManager::Dump(bool bBrief)

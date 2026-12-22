@@ -286,10 +286,8 @@ public:
         xr_strcat(cfg_full_name, ".ltx");
 
         bool b_allow = true;
-#if defined(XR_PLATFORM_WINDOWS)
         if (FS.exist(cfg_full_name))
             b_allow = SetFileAttributes(cfg_full_name, FILE_ATTRIBUTE_NORMAL);
-#endif
         if (b_allow)
         {
             IWriter* F = FS.w_open(cfg_full_name);
@@ -1034,13 +1032,11 @@ void CCC_Register()
     // CMD3(CCC_Mask, "rs_constant_fps", &psDeviceFlags, rsConstantFPS );
 #endif // DEBUG
 
-#ifndef MASTER_GOLD
     CMD3(CCC_Mask, "rs_detail", &psDeviceFlags, rsDrawDetails);
     CMD3(CCC_Mask, "rs_render_statics", &psDeviceFlags, rsDrawStatic);
     CMD3(CCC_Mask, "rs_render_dynamics", &psDeviceFlags, rsDrawDynamic);
     CMD3(CCC_Mask, "rs_render_particles", &psDeviceFlags, rsDrawParticles);
     CMD3(CCC_Mask, "rs_wireframe", &psDeviceFlags, rsWireframe);
-#endif
 
     // Render device states
     CMD4(CCC_Integer, "r__supersample", &ps_r__Supersample, 1, 4);
@@ -1198,10 +1194,8 @@ void CCC_Register()
 #endif
 
     CMD1(CCC_ExclusiveMode, "input_exclusive_mode");
-#if defined(XR_PLATFORM_WINDOWS) // XXX: enable (remove ifdef) when text console will be available on Linux
     extern int g_svTextConsoleUpdateRate;
     CMD4(CCC_Integer, "sv_console_update_rate", &g_svTextConsoleUpdateRate, 1, 100);
-#endif
     extern int g_svDedicateServerUpdateReate;
     CMD4(CCC_Integer, "sv_dedicated_server_update_rate", &g_svDedicateServerUpdateReate, 1, 1000);
 

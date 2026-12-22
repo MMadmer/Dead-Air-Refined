@@ -6,7 +6,6 @@
 
 #include "xrCore/XMS/xms_core.h"
 
-#ifdef XR_PLATFORM_WINDOWS
 #include "xrContentSync/ContentHash.h"
 
 #include <zlib.h>
@@ -759,4 +758,3 @@ bool ModRelease::ReadManifestIdentity(const std::filesystem::path& manifest, xr_
     });
     return !id.empty();
 }
-#endif

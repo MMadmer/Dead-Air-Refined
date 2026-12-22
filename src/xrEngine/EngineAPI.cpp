@@ -39,13 +39,9 @@ CEngineAPI::~CEngineAPI()
 
 bool is_enough_address_space_available()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     SYSTEM_INFO system_info;
     GetSystemInfo(&system_info);
     return (*(u32*)&system_info.lpMaximumApplicationAddress) > 0x90000000;
-#else
-    return true; // In Linux allocated memory limited only by pointer size
-#endif
 }
 
 namespace
@@ -60,7 +56,6 @@ constexpr int RENDERER_MODE_ID = 8;
 
 RendererModule* load_renderer()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     string_path path;
     const DWORD length = GetModuleFileNameA(nullptr, path, sizeof(path));
     if (!length || length >= sizeof(path))
@@ -83,16 +78,11 @@ RendererModule* load_renderer()
     else
         Msg("! Renderer module %s has no renderer", RENDERER_FILE);
     return module;
-#else
-    return nullptr;
-#endif
 }
 } // namespace
 
 void CEngineAPI::SelectRenderer()
 {
-    ZoneScoped;
-
     RendererModule* module = load_renderer();
     if (!module)
     {
@@ -113,8 +103,6 @@ void CEngineAPI::SelectRenderer()
 
 void CEngineAPI::Initialize(GameModule* game)
 {
-    ZoneScoped;
-
     SelectRenderer();
 
     if (game)
@@ -128,8 +116,6 @@ void CEngineAPI::Initialize(GameModule* game)
 
 void CEngineAPI::Destroy()
 {
-    ZoneScoped;
-
     if (gameModule)
         gameModule->finalize();
 

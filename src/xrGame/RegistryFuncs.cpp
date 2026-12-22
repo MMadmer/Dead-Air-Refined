@@ -6,7 +6,6 @@
 
 bool ReadRegistryValue(LPCSTR rKeyName, DWORD rKeyType, void* value)
 {
-#ifdef XR_PLATFORM_WINDOWS
     HKEY hKey = nullptr;
     long res = RegOpenKeyEx(REGISTRY_BASE, REGISTRY_PATH, 0, KEY_READ, &hKey);
 
@@ -43,14 +42,10 @@ bool ReadRegistryValue(LPCSTR rKeyName, DWORD rKeyType, void* value)
 
     memcpy(value, rBuf, KeyValueSize);
     return true;
-#else
-    return true;
-#endif
 };
 
 bool WriteRegistryValue(LPCSTR rKeyName, DWORD rKeyType, const void* value)
 {
-#ifdef XR_PLATFORM_WINDOWS
     HKEY hKey = nullptr;
 
     long res = RegOpenKeyEx(REGISTRY_BASE, REGISTRY_PATH, 0, KEY_WRITE, &hKey);
@@ -89,40 +84,26 @@ bool WriteRegistryValue(LPCSTR rKeyName, DWORD rKeyType, const void* value)
 
     RegCloseKey(hKey);
     return true;
-#else
-    return true;
-#endif
 };
 
 bool ReadRegistry_StrValue(LPCSTR rKeyName, char* value)
 {
-#ifdef XR_PLATFORM_WINDOWS
     return ReadRegistryValue(rKeyName, REG_SZ, value);
-#else
-    return true;
-#endif
 }
 void WriteRegistry_StrValue(LPCSTR rKeyName, const char* value)
 {
-#ifdef XR_PLATFORM_WINDOWS
     WriteRegistryValue(rKeyName, REG_SZ, value);
-#endif
 }
 void ReadRegistry_DWValue(LPCSTR rKeyName, DWORD& value)
 {
-#ifdef XR_PLATFORM_WINDOWS
     ReadRegistryValue(rKeyName, REG_DWORD, &value);
-#endif
 }
 void WriteRegistry_DWValue(LPCSTR rKeyName, const DWORD& value)
 {
-#ifdef XR_PLATFORM_WINDOWS
     WriteRegistryValue(rKeyName, REG_DWORD, &value);
-#endif
 }
 u32 ReadRegistry_BinaryValue(LPCSTR rKeyName, u8* buffer_dest, u32 const buffer_size)
 {
-#ifdef XR_PLATFORM_WINDOWS
     HKEY hKey = nullptr;
     long res = RegOpenKeyEx(REGISTRY_BASE, REGISTRY_PATH, 0, KEY_READ, &hKey);
 
@@ -149,14 +130,10 @@ u32 ReadRegistry_BinaryValue(LPCSTR rKeyName, u8* buffer_dest, u32 const buffer_
     }
 
     return static_cast<u32>(tmp_buffer_size);
-#else
-    return u32(0);
-#endif
 }
 
 void WriteRegistry_BinaryValue(LPCSTR rKeyName, u8 const* buffer_src, u32 const buffer_size)
 {
-#ifdef XR_PLATFORM_WINDOWS
     HKEY hKey;
 
     long res = RegOpenKeyEx(REGISTRY_BASE, REGISTRY_PATH, 0, KEY_WRITE, &hKey);
@@ -176,5 +153,4 @@ void WriteRegistry_BinaryValue(LPCSTR rKeyName, u8 const* buffer_src, u32 const 
     res = RegSetValueEx(hKey, rKeyName, 0, REG_BINARY, buffer_src, buffer_size);
 
     RegCloseKey(hKey);
-#endif
 }

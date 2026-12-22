@@ -16,9 +16,6 @@
 #define BITS4_EXP 0xE0 // 11100000b
 
 // MB_DUMB_CONVERSION - ignore non UTF-8 compliant sequences, as-is conversion
-#define MB_DUMB_CONVERSION
-
-#ifdef MB_DUMB_CONVERSION
 
 u16 mbhMulti2WideDumb(xr_wide_char* WideStr, xr_wide_char* WidePos, u16 WideStrSize, const char* MultiStr)
 {
@@ -64,8 +61,6 @@ u16 mbhMulti2WideDumb(xr_wide_char* WideStr, xr_wide_char* WidePos, u16 WideStrS
     return dpos;
 }
 
-#endif // MB_DUMB_CONVERSION
-
 u16 mbhMulti2Wide(xr_wide_char* WideStr, xr_wide_char* WidePos, u16 WideStrSize, const char* MultiStr)
 {
     u16 spos = 0;
@@ -95,42 +90,23 @@ u16 mbhMulti2Wide(xr_wide_char* WideStr, xr_wide_char* WidePos, u16 WideStrSize,
         else if ((b1 & BITS3_MASK) == BITS3_EXP)
         {
             b2 = MultiStr[spos++];
-#ifdef MB_DUMB_CONVERSION
             if (!(b2 && ((b2 & BITS2_MASK) == BITS2_EXP)))
                 return mbhMulti2WideDumb(WideStr, WidePos, WideStrSize, MultiStr);
-#else
-            VERIFY2((b2 && ((b2 & BITS2_MASK) == BITS2_EXP)),
-                make_string("B2: '%s',@%hu,[%hc][%hc]", MultiStr, spos, b1, b2));
-#endif
             wc = ((b1 & ~BITS3_MASK) << 6) | (b2 & ~BITS2_MASK);
         }
         else if ((b1 & BITS4_MASK) == BITS4_EXP)
         {
             b2 = MultiStr[spos++];
-#ifdef MB_DUMB_CONVERSION
             if (!(b2 && ((b2 & BITS2_MASK) == BITS2_EXP)))
                 return mbhMulti2WideDumb(WideStr, WidePos, WideStrSize, MultiStr);
-#else
-            VERIFY2((b2 && ((b2 & BITS2_MASK) == BITS2_EXP)),
-                make_string("B31: '%s',@%hu,[%hc][%hc]", MultiStr, spos, b1, b2));
-#endif
             b3 = MultiStr[spos++];
-#ifdef MB_DUMB_CONVERSION
             if (!(b3 && ((b3 & BITS2_MASK) == BITS2_EXP)))
                 return mbhMulti2WideDumb(WideStr, WidePos, WideStrSize, MultiStr);
-#else
-            VERIFY2((b3 && ((b3 & BITS2_MASK) == BITS2_EXP)),
-                make_string("B32: '%s',@%hu,[%hc][%hc][%hc]", MultiStr, spos, b1, b2, b3));
-#endif
             wc = ((b1 & ~BITS4_MASK) << 12) | ((b2 & ~BITS2_MASK) << 6) | (b3 & ~BITS2_MASK);
         }
         else
         {
-#ifdef MB_DUMB_CONVERSION
             return mbhMulti2WideDumb(WideStr, WidePos, WideStrSize, MultiStr);
-#else
-            VERIFY2(0, make_string("B1: '%s',@%hu,[%hc]", MultiStr, spos, b1));
-#endif
         }
 
         dpos++;

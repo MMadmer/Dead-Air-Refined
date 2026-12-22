@@ -54,9 +54,6 @@ CWallmarksEngine::wm_slot* CWallmarksEngine::AppendSlot(const ref_shader& shader
 
 CWallmarksEngine::CWallmarksEngine()
     :
-#ifdef CONFIG_PROFILE_LOCKS
-      lock(MUTEX_PROFILE_ID(CWallmarksEngine)),
-#endif // CONFIG_PROFILE_LOCKS
       xrc("wallmarks") // XXX stats: add to statistics
 {
     static_pool.reserve(256);

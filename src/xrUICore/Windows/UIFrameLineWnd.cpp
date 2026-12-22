@@ -31,7 +31,6 @@ bool CUIFrameLineWnd::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= 
     {
         m_bTextureVisible = true;
 
-#ifndef MASTER_GOLD
         if (bHorizontal)
         {
             if (b_exist && e_exist && !fsimilar(m_tex_rect[flFirst].height(), m_tex_rect[flSecond].height()))
@@ -46,7 +45,6 @@ bool CUIFrameLineWnd::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= 
             if (b_exist && back_exist && !fsimilar(m_tex_rect[flFirst].width(), m_tex_rect[flBack].width()))
                 Msg("~ Textures %s_b and %s_back are not similar by width", texture, texture);
         }
-#endif
     }
     else if (fatal)
     {
@@ -234,7 +232,6 @@ bool CUIFrameLineWnd::FillDebugTree(const CUIDebugState& debugState)
 
 void CUIFrameLineWnd::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIWindow::FillDebugInfo();
 
     if (!ImGui::CollapsingHeader(CUIFrameLineWnd::GetDebugType()))
@@ -274,5 +271,4 @@ void CUIFrameLineWnd::FillDebugInfo()
     showRectAdjust("Texture rect: first", flFirst);
     showRectAdjust("Texture rect: middle", flBack);
     showRectAdjust("Texture rect: second", flSecond);
-#endif
 }

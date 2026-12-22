@@ -25,11 +25,7 @@
 
 #include "ActorCondition.h"
 
-#ifdef _new_buy_wnd
 #include "ui/UIMpTradeWnd.h"
-#else
-#include "ui/UIBuyWnd.h"
-#endif
 
 namespace detail::mp::deathmatch
 {

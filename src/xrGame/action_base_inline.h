@@ -30,12 +30,10 @@ void CBaseAction::init(_object_type* object, LPCSTR action_name)
     m_weight = edge_value_type(1);
 
     m_action_name = action_name;
-#ifdef LOG_ACTION
     m_use_log = false;
     m_switched = false;
 //	if (xr_strlen(m_action_name))
 //		debug_log		(eActionStateConstructed);
-#endif
 }
 
 TEMPLATE_SPECIALIZATION
@@ -46,22 +44,18 @@ void CBaseAction::setup(_object_type* object, CPropertyStorage* storage)
     m_object = object;
     m_storage = storage;
     m_inertia_time = 0;
-#ifdef LOG_ACTION
     m_switched = false;
     if (m_use_log && xr_strlen(m_action_name))
         debug_log(eActionStateSetup);
-#endif
 }
 
 TEMPLATE_SPECIALIZATION
 void CBaseAction::initialize()
 {
-#ifdef LOG_ACTION
     VERIFY3(!m_switched, m_action_name, "::initialize()");
     m_switched = true;
     if (m_use_log && xr_strlen(m_action_name))
         debug_log(eActionStateInitialized);
-#endif
     m_start_level_time = Device.dwTimeGlobal;
     m_first_time = true;
 }
@@ -70,21 +64,17 @@ TEMPLATE_SPECIALIZATION
 void CBaseAction::execute()
 {
     m_first_time = false;
-#ifdef LOG_ACTION
     if (m_use_log && xr_strlen(m_action_name) && m_switched)
         debug_log(eActionStateExecuted);
     m_switched = false;
-#endif
 }
 
 TEMPLATE_SPECIALIZATION
 void CBaseAction::finalize()
 {
-#ifdef LOG_ACTION
     VERIFY3(!m_switched, m_action_name, "::finalize()");
     if (m_use_log && xr_strlen(m_action_name))
         debug_log(eActionStateFinalized);
-#endif
 }
 
 TEMPLATE_SPECIALIZATION
@@ -95,7 +85,6 @@ TEMPLATE_SPECIALIZATION
 IC u32 CBaseAction::inertia_time() const { return (m_inertia_time); }
 TEMPLATE_SPECIALIZATION
 IC void CBaseAction::set_inertia_time(u32 inertia_time) { m_inertia_time = inertia_time; }
-#ifdef LOG_ACTION
 TEMPLATE_SPECIALIZATION
 IC void CBaseAction::debug_log(const EActionStates state_state) const
 {
@@ -132,7 +121,6 @@ IC void CBaseAction::debug_log(const EActionStates state_state) const
 
 TEMPLATE_SPECIALIZATION
 IC void CBaseAction::set_use_log(bool value) { m_use_log = value; }
-#endif
 
 TEMPLATE_SPECIALIZATION
 IC void CBaseAction::set_property(const _condition_type& condition_id, const _value_type& value)
@@ -160,10 +148,8 @@ typename CBaseAction::edge_value_type CBaseAction::weight(
     return (m_weight);
 }
 
-#ifdef LOG_ACTION
 TEMPLATE_SPECIALIZATION
 IC void CBaseAction::show(LPCSTR offset) {}
-#endif
 
 TEMPLATE_SPECIALIZATION
 IC bool CBaseAction::first_time() const { return (m_first_time); }

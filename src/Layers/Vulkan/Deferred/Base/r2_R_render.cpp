@@ -210,7 +210,6 @@ void CRender::RenderMenu()
 extern u32 g_r;
 void CRender::Render()
 {
-    ZoneScoped;
     PIX_EVENT(CRender_Render);
 
     g_r = 1;
@@ -743,7 +742,6 @@ void CRender::Render()
 
 void CRender::render_forward()
 {
-    ZoneScoped;
     auto& dsgraph = get_imm_context();
 
     //******* Main render - second order geometry (the one, that doesn't support deffering)

@@ -61,9 +61,6 @@ IC void CALifeLevelRegistry::update(const _update_predicate& predicate, bool con
 {
     //	u32					object_count =
     inherited::update(predicate, iterate_as_first_time_next_time);
-#ifdef FULL_LEVEL_UPDATE
-    m_first_update = true;
-#endif
 #ifdef DEBUG
     if (psAI_Flags.test(aiALife))
     {

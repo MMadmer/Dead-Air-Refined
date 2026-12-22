@@ -159,9 +159,7 @@ u32 item_respawn_manager::load_section_items(CInifile& ini, const char* section_
 {
     if (!ini.section_exist(section_name))
     {
-#ifndef MASTER_GOLD
         Msg("! ERROR: section %s not exist", section_name);
-#endif // #ifndef MASTER_GOLD
         return 0;
     }
 
@@ -239,9 +237,7 @@ void item_respawn_manager::add_new_rpoint(shared_str profile_sect, RPoint const&
         tmp_resp_sect = load_respawn_section(profile_sect);
         if (tmp_resp_sect == m_respawn_sections_cache.end())
         {
-#ifndef MASTER_GOLD
             Msg("! ERROR: not found section %s in respawn_items.ltx", profile_sect.c_str());
-#endif // #ifndef MASTER_GOLD
             return;
         }
     }
@@ -262,9 +258,7 @@ void item_respawn_manager::add_new_rpoint(shared_str profile_sect, RPoint const&
         }
         else
         {
-#ifndef MASTER_GOLD
             Msg("! ERROR: failed to create entity [%s] with addons [%d]", iter_rsect->section_name.c_str(), iter_rsect->addons);
-#endif // #ifndef MASTER_GOLD
         }
     }
 }
@@ -339,9 +333,7 @@ void item_respawn_manager::clear_level_items()
         // VERIFY2(entity, make_string("entity not found [%d]", *i).c_str());
         if (entity->ID_Parent != u16(-1))
             continue;
-#ifndef MASTER_GOLD
         Msg("---Destroying level item [%d] before respawn...", *i);
-#endif // #ifndef MASTER_GOLD
         m_server->Perform_destroy(entity, net_flags(TRUE, TRUE));
     }
     level_items_respawn.clear();

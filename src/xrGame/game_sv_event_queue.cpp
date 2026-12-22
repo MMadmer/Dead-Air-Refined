@@ -3,11 +3,7 @@
 #include "xrCore/Threading/Lock.hpp"
 
 GameEventQueue::GameEventQueue() :
-#ifdef CONFIG_PROFILE_LOCKS
-    pcs(xr_new<Lock>(MUTEX_PROFILE_ID(GameEventQueue)))
-#else
     pcs(xr_new<Lock>())
-#endif // CONFIG_PROFILE_LOCKS
 {
     unused.reserve(128);
     for (int i = 0; i < 16; i++)

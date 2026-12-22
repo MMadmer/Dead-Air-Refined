@@ -13,13 +13,8 @@
 #include "Common/object_broker.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
-#ifdef _EDITOR
-#include "ui_toolscustom.h"
-#include "ui_main.h"
-#else
 #include "xr_object.h"
 #include "IGame_Level.h"
-#endif
 
 #include "editor_helper.h"
 
@@ -65,7 +60,6 @@ void CLensFlareDescriptor::AddFlare(float fRadius, float fOpacity, float fPositi
 
 bool CLensFlareDescriptor::SFlare::ed_show_params()
 {
-#ifndef MASTER_GOLD
     using namespace xray::imgui;
     ScopeID scope{ this };
     bool result{};
@@ -85,18 +79,15 @@ bool CLensFlareDescriptor::SFlare::ed_show_params()
         result = true;
     }
     return result;
-#endif
 }
 
 bool CLensFlareDescriptor::SSource::ed_show_params()
 {
-#ifndef MASTER_GOLD
     using namespace xray::imgui;
     bool result = SFlare::ed_show_params();
     ScopeID scope{ this };
     result |= ImGui::Checkbox("Ignore color", &ignore_color);
     return result;
-#endif
 }
 
 struct FlareDescriptorFields
@@ -204,7 +195,6 @@ void CLensFlareDescriptor::OnDeviceDestroy()
 
 void CLensFlareDescriptor::ed_show_params()
 {
-#ifndef MASTER_GOLD
     using namespace xray::imgui;
 
     float blend_rise_time = 1.f / m_StateBlendUpSpeed;
@@ -255,7 +245,6 @@ void CLensFlareDescriptor::ed_show_params()
 
     ImGui::SeparatorText("Gradient");
     m_Gradient.ed_show_params();
-#endif
 }
 
 //------------------------------------------------------------------------------
@@ -274,19 +263,16 @@ CLensFlare::CLensFlare()
     m_State = lfsNone;
     m_StateBlend = 0.f;
 
-#ifndef _EDITOR
     for (auto& ray : m_ray_cache)
     {
         for (auto& vert : ray.verts)
             vert.set(0, 0, 0);
     }
-#endif
 
     string_path filePath;
     if (FS.exist(filePath, "$game_config$", "environment\\suns.ltx"))
         m_suns_config = xr_new<CInifile>(filePath, true, true, false);
 
-#ifndef MASTER_GOLD
     // Load all sections so weather editor can see all of them
     if (m_suns_config)
     {
@@ -296,7 +282,6 @@ CLensFlare::CLensFlare()
             m_Palette.emplace_back(descriptor);
         }
     }
-#endif
 
     OnDeviceCreate();
 }
@@ -309,7 +294,6 @@ CLensFlare::~CLensFlare()
     m_suns_config = nullptr;
 }
 
-#ifndef _EDITOR
 struct STranspParam
 {
     Fvector P;
@@ -357,7 +341,6 @@ IC bool material_callback(collide::rq_result& result, LPVOID params)
     fp->vis *= vis;
     return (fp->vis > fp->vis_threshold);
 }
-#endif
 
 IC void blend_lerp(float& cur, float tgt, float speed, float dt)
 {
@@ -371,28 +354,6 @@ IC void blend_lerp(float& cur, float tgt, float speed, float dt)
     cur += (diff / diff_a) * mot;
 }
 
-#if 0
-static pcstr state_to_string(const CLensFlare::LFState& state)
-{
-    switch (state)
-    {
-    case CLensFlare::lfsNone:
-        return("none");
-    case CLensFlare::lfsIdle:
-        return("idle");
-    case CLensFlare::lfsHide:
-        return("hide");
-    case CLensFlare::lfsShow:
-        return("show");
-    default:
-        NODEFAULT;
-    }
-#ifdef DEBUG
-    return (0);
-#endif // DEBUG
-}
-#endif
-
 static Fvector2 RayDeltas[CLensFlare::MAX_RAYS] = {
     {0, 0}, {1, 0}, {-1, 0}, {0, -1}, {0, 1},
 };
@@ -400,12 +361,8 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
 {
     if (dwFrame == Device.dwFrame)
         return;
-#ifndef _EDITOR
     if (!g_pWorld)
         return;
-#endif
-    ZoneScoped;
-
     dwFrame = Device.dwFrame;
 
     R_ASSERT(_valid(currentEnv.sun_dir));
@@ -508,14 +465,6 @@ void CLensFlare::OnFrame(const CEnvDescriptorMixer& currentEnv, float time_facto
 
     vecY.crossproduct(vecX, vecDir);
     R_ASSERT(_valid(vecY));
-
-#ifdef _EDITOR
-    float dist = UI->ZFar();
-    if (Tools->RayPick(Device.m_Camera.GetPosition(), vSunDir, dist))
-        fBlend = fBlend - BLEND_DEC_SPEED * Device.fTimeDelta;
-    else
-        fBlend = fBlend + BLEND_INC_SPEED * Device.fTimeDelta;
-#else
 
     // Side vectors to bend normal.
     Fvector vecSx;
@@ -620,7 +569,6 @@ blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
  }
  blend_lerp(fBlend,TP.vis,BLEND_DEC_SPEED,Device.fTimeDelta);
  */
-#endif
     clamp(fBlend, 0.0f, 1.0f);
 
     // gradient

@@ -16,11 +16,7 @@ using namespace Opcode;
 
 // Model building
 MODEL::MODEL() :
-#ifdef CONFIG_PROFILE_LOCKS
-    pcs(xr_new<Lock>(MUTEX_PROFILE_ID(MODEL)))
-#else
     pcs(xr_new<Lock>())
-#endif // CONFIG_PROFILE_LOCKS
 {
 }
 
@@ -85,8 +81,6 @@ void MODEL::syncronize_impl() const
 
 void MODEL::build(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, void* bcp)
 {
-    ZoneScoped;
-
     R_ASSERT(S_INIT == std::atomic_ref<const u32>(status).load(std::memory_order_acquire));
     if (!Tcnt)
     {
@@ -120,8 +114,6 @@ void MODEL::build(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, vo
 
 void MODEL::build_internal(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callback* bc, void* bcp)
 {
-    ZoneScoped;
-
     xr_free(verts);
     xr_free(tris);
     xr_delete(tree);
@@ -213,8 +205,6 @@ void MODEL::load_geom(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt)
 */
 bool MODEL::serialize(pcstr fileName, serialize_callback callback /*= nullptr*/) const
 {
-    ZoneScoped;
-
     IWriter* wstream = FS.w_open(fileName);
     if (!wstream)
         return false;
@@ -248,8 +238,6 @@ bool MODEL::serialize(pcstr fileName, serialize_callback callback /*= nullptr*/)
 
 bool MODEL::deserialize(pcstr fileName, bool skipCrc32Check /*= false*/, deserialize_callback callback /*= nullptr*/)
 {
-    ZoneScoped;
-
     IReader* rstream = FS.r_open(fileName);
     if (!rstream)
         return false;

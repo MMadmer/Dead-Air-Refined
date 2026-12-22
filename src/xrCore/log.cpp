@@ -9,11 +9,7 @@
 bool LogExecCB = true;
 string_path log_file_name{};
 bool no_log = true;
-#ifdef CONFIG_PROFILE_LOCKS
-Lock logCS(MUTEX_PROFILE_ID(log));
-#else // CONFIG_PROFILE_LOCKS
 Lock logCS;
-#endif // CONFIG_PROFILE_LOCKS
 xr_vector<xr_string> LogFile;
 LogCallback LogCB = nullptr;
 
@@ -236,7 +232,6 @@ pcstr log_name() { return (log_file_name); }
 
 void CreateLog(bool nl)
 {
-    ZoneScoped;
     LogFile.reserve(1000);
 
     no_log = nl;
@@ -290,7 +285,6 @@ void CreateLog(bool nl)
 
 void CloseLog()
 {
-    ZoneScoped;
     FlushLog();
 
     ScopeLock scope{ &logCS };

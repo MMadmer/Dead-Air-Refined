@@ -56,10 +56,8 @@ CFluidData::CFluidData()
 
 CFluidData::~CFluidData()
 {
-#ifndef MASTER_GOLD
     // Allow real-time config reload
     FluidManager.DeregisterFluidData(this);
-#endif
 
     for (int rtIndex = 0; rtIndex < VP_NUM_TARGETS; rtIndex++)
     {
@@ -286,18 +284,14 @@ void CFluidData::ParseProfile(const xr_string& Profile)
         }
     }
 
-#ifndef MASTER_GOLD
     // Allow real-time config reload
     FluidManager.RegisterFluidData(this, Profile);
-#endif
 }
 
-#ifndef MASTER_GOLD
 // Allow real-time config reload
 void CFluidData::ReparseProfile(const xr_string& Profile)
 {
     m_Emitters.clear();
     ParseProfile(Profile);
 }
-#endif // !MASTER_GOLD
 } // namespace xray::render::RENDER_NAMESPACE

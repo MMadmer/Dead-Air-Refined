@@ -1,13 +1,6 @@
 #include "stdafx.h"
 #include "string_concatenations.h"
 
-#if !defined(XR_PLATFORM_WINDOWS) // XXX: remove or cleanup
-int _cdecl _resetstkoflw(void)
-{
-    return 0;
-}
-#endif
-
 namespace xray
 {
 namespace core
@@ -51,11 +44,7 @@ static inline void process(pstr& i, pcstr e, u32 const index, pcstr (&strings)[c
     if (i != e)
         return;
 
-#ifndef MASTER_GOLD
     process(index, count, strings);
-#else // #ifndef MASTER_GOLD
-    --i;
-#endif // #ifndef MASTER_GOLD
 }
 
 } // namespace strconcat_error
@@ -76,7 +65,6 @@ int stack_overflow_exception_filter(int exception_code)
 
 void check_stack_overflow(u32 stack_increment)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     __try
     {
         void* p = xr_alloca(stack_increment);
@@ -86,7 +74,6 @@ void check_stack_overflow(u32 stack_increment)
     {
         _resetstkoflw();
     }
-#endif
 }
 
 void string_tupples::error_process() const

@@ -220,12 +220,6 @@ void xrServer::OnBuildVersionRespond(IClient* CL, NET_Packet& P)
     u64 _our = FS.auth_get();
     u64 _him = P.r_u64();
 
-#ifdef USE_DEBUG_AUTH
-    Msg("_our = %d", _our);
-    Msg("_him = %d", _him);
-    _our = MP_DEBUG_AUTH;
-#endif // USE_DEBUG_AUTH
-
     if (_our != _him && !g_sv_ignore_version_mismatch)
     {
         SendConnectResult(CL, 0, ecr_data_verification_failed, "Data verification failed. Cheater?");

@@ -14,9 +14,7 @@
 #include "restriction_space.h"
 #include "xrCore/xr_token.h"
 
-#ifndef AI_COMPILER
 #include "character_info.h"
-#endif // AI_COMPILER
 
 #include "xrCore/Animation/Bone.hpp"
 
@@ -26,11 +24,9 @@ LPCSTR GAME_CONFIG = "game.ltx";
 #include "xrEngine/Render.h"
 #endif // XRGAME_EXPORTS
 
-#ifndef MASTER_GOLD
 #include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 
-#ifdef XR_PLATFORM_WINDOWS // XXX: replace with crossplatform natural sort
 #include <shlwapi.h>
 #pragma comment(lib, "shlwapi.lib")
 
@@ -77,8 +73,6 @@ struct logical_string_predicate
         return (StrCmpLogicalW(buffer0, buffer1) < 0);
     }
 }; // struct logical_string_predicate
-#endif
-#endif // !MASTER_GOLD
 
 bool SortStringsByAlphabetPred(const shared_str& s1, const shared_str& s2)
 {
@@ -99,7 +93,6 @@ struct story_name_predicate
     }
 };
 
-#ifndef MASTER_GOLD
 SFillPropData::SFillPropData() { counter = 0; };
 SFillPropData::~SFillPropData() { VERIFY(0 == counter); };
 void SFillPropData::load()
@@ -161,7 +154,6 @@ void SFillPropData::load()
         spawn_story_names.insert(spawn_story_names.begin(), xr_rtoken("NO SPAWN STORY ID", ALife::_SPAWN_STORY_ID(-1)));
     }
 
-#ifndef AI_COMPILER
     // character profiles indexes
     VERIFY(character_profiles.empty());
     for (int i = 0; i <= CCharacterInfo::GetMaxIndex(); i++)
@@ -170,16 +162,13 @@ void SFillPropData::load()
     }
 
     std::sort(character_profiles.begin(), character_profiles.end(), SortStringsByAlphabetPred);
-#endif // AI_COMPILER
 
     luabind::object table;
     if (GEnv.ScriptEngine->function_object("smart_covers.descriptions", table, LUA_TTABLE))
     {
         for (luabind::iterator I(table), E; I != E; ++I)
             smart_covers.emplace_back(luabind::object_cast<pcstr>(I.key()));
-#ifdef XR_PLATFORM_WINDOWS
         std::sort(smart_covers.begin(), smart_covers.end(), logical_string_predicate());
-#endif
     }
 }
 
@@ -213,9 +202,7 @@ void SFillPropData::inc()
     ++counter;
 }
 SFillPropData fp_data;
-#endif // !MASTER_GOLD
 
-#ifndef MASTER_GOLD
 void CSE_ALifeTraderAbstract::FillProps(LPCSTR pref, PropItemVec& items)
 {
     PHelper().CreateU32(items, PrepareKey(pref, base()->s_name.c_str(), "Money"), &m_dwMoney, 0, u32(-1));
@@ -226,7 +213,6 @@ void CSE_ALifeTraderAbstract::FillProps(LPCSTR pref, PropItemVec& items)
 
     value->OnChangeEvent.bind(this, &CSE_ALifeTraderAbstract::OnChangeProfile);
 }
-#endif // #ifndef MASTER_GOLD
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeGraphPoint
 ////////////////////////////////////////////////////////////////////////////
@@ -238,16 +224,12 @@ CSE_ALifeGraphPoint::CSE_ALifeGraphPoint(LPCSTR caSection) : CSE_Abstract(caSect
     m_tLocations[2] = 0;
     m_tLocations[3] = 0;
 
-#ifndef MASTER_GOLD
     fp_data.inc();
-#endif
 }
 
 CSE_ALifeGraphPoint::~CSE_ALifeGraphPoint()
 {
-#ifndef MASTER_GOLD
     fp_data.dec();
-#endif
 }
 
 void CSE_ALifeGraphPoint::STATE_Read(NET_Packet& tNetPacket, u16 /*size*/)
@@ -275,7 +257,6 @@ void CSE_ALifeGraphPoint::STATE_Write(NET_Packet& tNetPacket)
 void CSE_ALifeGraphPoint::UPDATE_Read(NET_Packet& /*tNetPacket*/) {}
 void CSE_ALifeGraphPoint::UPDATE_Write(NET_Packet& /*tNetPacket*/) {}
 
-#ifndef MASTER_GOLD
 void CSE_ALifeGraphPoint::FillProps(LPCSTR pref, PropItemVec& items)
 {
     PHelper().CreateRToken8(items, PrepareKey(pref, s_name.c_str(), "Location" DELIMITER "1"), &m_tLocations[0],
@@ -331,7 +312,6 @@ void CSE_ALifeGraphPoint::on_render(CDUInterface* du, IServerEntityLEOwner* owne
     if (bSelected)
         du->DrawSelectionBox(parent.c, Fvector().set(0.5f, 1.0f, 0.5f), nullptr);
 }
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeObject
@@ -352,9 +332,7 @@ CSE_ALifeObject::CSE_ALifeObject(LPCSTR caSection) : CSE_Abstract(caSection)
 #ifdef XRGAME_EXPORTS
     m_alife_simulator = nullptr;
 #endif
-#ifndef MASTER_GOLD
     fp_data.inc();
-#endif
     m_flags.set(flOfflineNoMove, false);
     seed(u32(CPU::QPC() & 0xffffffff));
 
@@ -375,9 +353,7 @@ Fvector CSE_ALifeObject::draw_level_position() const { return (Position()); }
 
 CSE_ALifeObject::~CSE_ALifeObject()
 {
-#ifndef MASTER_GOLD
     fp_data.dec();
-#endif
 }
 
 bool CSE_ALifeObject::move_offline() const { return (!m_flags.test(flOfflineNoMove)); }
@@ -469,7 +445,6 @@ void CSE_ALifeObject::STATE_Read(NET_Packet& tNetPacket, u16 size)
 void CSE_ALifeObject::UPDATE_Write(NET_Packet& /*tNetPacket*/) {}
 void CSE_ALifeObject::UPDATE_Read(NET_Packet& /*tNetPacket*/) {};
 
-#ifndef MASTER_GOLD
 void CSE_ALifeObject::FillProps(LPCSTR pref, PropItemVec& items)
 {
     inherited::FillProps(pref, items);
@@ -487,7 +462,6 @@ void CSE_ALifeObject::FillProps(LPCSTR pref, PropItemVec& items)
     PHelper().CreateRToken32(items, PrepareKey(pref, s_name.c_str(), "ALife" DELIMITER "Spawn Story ID"), &m_spawn_story_id,
         &*fp_data.spawn_story_names.begin(), fp_data.spawn_story_names.size());
 }
-#endif // #ifndef MASTER_GOLD
 
 u32 CSE_ALifeObject::ef_equipment_type() const
 {
@@ -577,12 +551,10 @@ void CSE_ALifeGroupAbstract::UPDATE_Read(NET_Packet& tNetPacket)
 };
 
 void CSE_ALifeGroupAbstract::UPDATE_Write(NET_Packet& tNetPacket) { tNetPacket.w_u32(m_bCreateSpawnPositions); };
-#ifndef MASTER_GOLD
 void CSE_ALifeGroupAbstract::FillProps(LPCSTR pref, PropItemVec& items)
 {
     PHelper().CreateU16(items, PrepareKey(pref, "ALife" DELIMITER "Count"), &m_wCount, 0, 0xff);
 };
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeDynamicObject
@@ -599,9 +571,7 @@ void CSE_ALifeDynamicObject::STATE_Write(NET_Packet& tNetPacket) { inherited::ST
 void CSE_ALifeDynamicObject::STATE_Read(NET_Packet& tNetPacket, u16 size) { inherited::STATE_Read(tNetPacket, size); }
 void CSE_ALifeDynamicObject::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDATE_Write(tNetPacket); };
 void CSE_ALifeDynamicObject::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); };
-#ifndef MASTER_GOLD
 void CSE_ALifeDynamicObject::FillProps(LPCSTR pref, PropItemVec& values) { inherited::FillProps(pref, values); }
-#endif
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeDynamicObjectVisual
@@ -630,13 +600,11 @@ void CSE_ALifeDynamicObjectVisual::STATE_Read(NET_Packet& tNetPacket, u16 size)
 
 void CSE_ALifeDynamicObjectVisual::UPDATE_Write(NET_Packet& tNetPacket) { inherited1::UPDATE_Write(tNetPacket); };
 void CSE_ALifeDynamicObjectVisual::UPDATE_Read(NET_Packet& tNetPacket) { inherited1::UPDATE_Read(tNetPacket); };
-#ifndef MASTER_GOLD
 void CSE_ALifeDynamicObjectVisual::FillProps(LPCSTR pref, PropItemVec& items)
 {
     inherited1::FillProps(pref, items);
     inherited2::FillProps(pref, items);
 }
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifePHSkeletonObject
@@ -681,13 +649,11 @@ void CSE_ALifePHSkeletonObject::UPDATE_Read(NET_Packet& tNetPacket)
 
 bool CSE_ALifePHSkeletonObject::can_save() const /* noexcept */ { return CSE_PHSkeleton::need_save(); }
 bool CSE_ALifePHSkeletonObject::used_ai_locations() const /* noexcept */ { return false; }
-#ifndef MASTER_GOLD
 void CSE_ALifePHSkeletonObject::FillProps(LPCSTR pref, PropItemVec& items)
 {
     inherited1::FillProps(pref, items);
     inherited2::FillProps(pref, items);
 }
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeSpaceRestrictor
@@ -727,7 +693,6 @@ const xr_token defaul_retrictor_types[] = {{"NOT A restrictor", RestrictionSpace
 {"OUT default restrictor", RestrictionSpace::eDefaultRestrictorTypeOut},
 {"IN default restrictor", RestrictionSpace::eDefaultRestrictorTypeIn}, {nullptr, 0}};
 
-#ifndef MASTER_GOLD
 void CSE_ALifeSpaceRestrictor::FillProps(LPCSTR pref, PropItemVec& items)
 {
     inherited1::FillProps(pref, items);
@@ -735,7 +700,6 @@ void CSE_ALifeSpaceRestrictor::FillProps(LPCSTR pref, PropItemVec& items)
         items, PrepareKey(pref, s_name.c_str(), "restrictor type"), &m_space_restrictor_type, defaul_retrictor_types);
     PHelper().CreateFlag32(items, PrepareKey(pref, s_name.c_str(), "check for separator"), &m_flags, flCheckForSeparator);
 }
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeLevelChanger
@@ -746,17 +710,13 @@ CSE_ALifeLevelChanger::CSE_ALifeLevelChanger(LPCSTR caSection) : CSE_ALifeSpaceR
     m_dwNextNodeID = u32(-1);
     m_tNextPosition.set(0.f, 0.f, 0.f);
     m_tAngles.set(0.f, 0.f, 0.f);
-#ifndef MASTER_GOLD
     fp_data.inc();
-#endif
     m_bSilentMode = FALSE;
 }
 
 CSE_ALifeLevelChanger::~CSE_ALifeLevelChanger()
 {
-#ifndef MASTER_GOLD
     fp_data.dec();
-#endif
 }
 
 void CSE_ALifeLevelChanger::STATE_Read(NET_Packet& tNetPacket, u16 size)
@@ -802,7 +762,6 @@ void CSE_ALifeLevelChanger::STATE_Write(NET_Packet& tNetPacket)
 
 void CSE_ALifeLevelChanger::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
 void CSE_ALifeLevelChanger::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDATE_Write(tNetPacket); }
-#ifndef MASTER_GOLD
 void CSE_ALifeLevelChanger::FillProps(LPCSTR pref, PropItemVec& items)
 {
     inherited::FillProps(pref, items);
@@ -813,7 +772,6 @@ void CSE_ALifeLevelChanger::FillProps(LPCSTR pref, PropItemVec& items)
 
     PHelper().CreateBOOL(items, PrepareKey(pref, s_name.c_str(), "Silent mode"), &m_bSilentMode);
 }
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeObjectPhysic
@@ -1105,7 +1063,6 @@ void CSE_ALifeObjectPhysic::load(NET_Packet& tNetPacket)
 xr_token po_types[] = {
 {"Box", epotBox}, {"Fixed chain", epotFixedChain}, {"Free chain", epotFreeChain}, {"Skeleton", epotSkeleton}, {nullptr, 0}};
 
-#ifndef MASTER_GOLD
 void CSE_ALifeObjectPhysic::FillProps(LPCSTR pref, PropItemVec& values)
 {
     inherited1::FillProps(pref, values);
@@ -1119,7 +1076,6 @@ void CSE_ALifeObjectPhysic::FillProps(LPCSTR pref, PropItemVec& values)
     PHelper().CreateChoose(values, PrepareKey(pref, s_name.c_str(), "Model" DELIMITER "Fixed bones"), &fixed_bones, smSkeletonBones, nullptr,
         (void*)visual()->get_visual(), 8);
 }
-#endif // #ifndef MASTER_GOLD
 
 bool CSE_ALifeObjectPhysic::used_ai_locations() const /* noexcept */ { return false; }
 bool CSE_ALifeObjectPhysic::can_save() const /* noexcept */ { return CSE_PHSkeleton::need_save(); }
@@ -1289,7 +1245,6 @@ void CSE_ALifeObjectHangingLamp::load(NET_Packet& tNetPacket)
 }
 
 void CSE_ALifeObjectHangingLamp::OnChangeFlag(PropValue* sender) { set_editor_flag(flUpdateProperties); }
-#ifndef MASTER_GOLD
 void CSE_ALifeObjectHangingLamp::FillProps(LPCSTR pref, PropItemVec& values)
 {
     inherited1::FillProps(pref, values);
@@ -1389,7 +1344,6 @@ CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected, const Fmatrix& pa
             du->DrawPointLight(ambient_xform.c, VIS_RADIUS, clr);
     }
 }
-#endif // #ifndef MASTER_GOLD
 
 bool CSE_ALifeObjectHangingLamp::used_ai_locations() const /* noexcept */ { return false; }
 bool CSE_ALifeObjectHangingLamp::validate()
@@ -1426,9 +1380,7 @@ void CSE_ALifeObjectProjector::STATE_Read(NET_Packet& tNetPacket, u16 size) { in
 void CSE_ALifeObjectProjector::STATE_Write(NET_Packet& tNetPacket) { inherited::STATE_Write(tNetPacket); }
 void CSE_ALifeObjectProjector::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
 void CSE_ALifeObjectProjector::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDATE_Write(tNetPacket); }
-#ifndef MASTER_GOLD
 void CSE_ALifeObjectProjector::FillProps(LPCSTR pref, PropItemVec& values) { inherited::FillProps(pref, values); }
-#endif
 
 bool CSE_ALifeObjectProjector::used_ai_locations() const /* noexcept */ { return false; }
 ////////////////////////////////////////////////////////////////////////////
@@ -1535,7 +1487,6 @@ void CSE_ALifeHelicopter::load(NET_Packet& tNetPacket)
     inherited3::load(tNetPacket);
 }
 bool CSE_ALifeHelicopter::can_save() const /* noexcept */ { return CSE_PHSkeleton::need_save(); }
-#ifndef MASTER_GOLD
 void CSE_ALifeHelicopter::FillProps(LPCSTR pref, PropItemVec& values)
 {
     inherited1::FillProps(pref, values);
@@ -1544,7 +1495,6 @@ void CSE_ALifeHelicopter::FillProps(LPCSTR pref, PropItemVec& values)
 
     PHelper().CreateChoose(values, PrepareKey(pref, s_name.c_str(), "Engine Sound"), &engine_sound, smSoundSource);
 }
-#endif // #ifndef MASTER_GOLD
 
 bool CSE_ALifeHelicopter::used_ai_locations() const /* noexcept */ { return false; }
 ////////////////////////////////////////////////////////////////////////////
@@ -1667,14 +1617,12 @@ void CSE_ALifeCar::SDoorState::write(NET_Packet& P)
 
 void CSE_ALifeCar::SWheelState::read(NET_Packet& P) { health = P.r_float(); }
 void CSE_ALifeCar::SWheelState::write(NET_Packet& P) { P.w_float(health); }
-#ifndef MASTER_GOLD
 void CSE_ALifeCar::FillProps(LPCSTR pref, PropItemVec& values)
 {
     inherited1::FillProps(pref, values);
     inherited2::FillProps(pref, values);
     PHelper().CreateFloat(values, PrepareKey(pref, s_name.c_str(), "Health"), &health, 0.f, 1.0f);
 }
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeObjectBreakable
@@ -1701,13 +1649,11 @@ void CSE_ALifeObjectBreakable::STATE_Write(NET_Packet& tNetPacket)
 
 void CSE_ALifeObjectBreakable::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
 void CSE_ALifeObjectBreakable::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDATE_Write(tNetPacket); }
-#ifndef MASTER_GOLD
 void CSE_ALifeObjectBreakable::FillProps(LPCSTR pref, PropItemVec& values)
 {
     inherited::FillProps(pref, values);
     PHelper().CreateFloat(values, PrepareKey(pref, s_name.c_str(), "Health"), &m_health, 0.f, 100.f);
 }
-#endif // #ifndef MASTER_GOLD
 
 bool CSE_ALifeObjectBreakable::used_ai_locations() const /* noexcept */ { return false; }
 bool CSE_ALifeObjectBreakable::can_switch_offline() const /* noexcept */ { return false; }
@@ -1756,7 +1702,6 @@ void CSE_ALifeObjectClimable::UPDATE_Write(NET_Packet& /*tNetPacket*/)
     // inherited2::UPDATE_Write      (tNetPacket);
 }
 
-#ifndef MASTER_GOLD
 void CSE_ALifeObjectClimable::FillProps(LPCSTR pref, PropItemVec& values)
 {
     // inherited1::FillProps         (pref,values);
@@ -1769,7 +1714,6 @@ void CSE_ALifeObjectClimable::set_additional_info(void* info)
     LPCSTR material_name = (LPCSTR)info;
     material = material_name;
 }
-#endif // #ifndef MASTER_GOLD
 
 bool CSE_ALifeObjectClimable::used_ai_locations() const /* noexcept */ { return false; }
 bool CSE_ALifeObjectClimable::can_switch_offline() const /* noexcept */ { return false; }
@@ -1782,9 +1726,7 @@ void CSE_ALifeMountedWeapon::STATE_Read(NET_Packet& tNetPacket, u16 size) { inhe
 void CSE_ALifeMountedWeapon::STATE_Write(NET_Packet& tNetPacket) { inherited::STATE_Write(tNetPacket); }
 void CSE_ALifeMountedWeapon::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
 void CSE_ALifeMountedWeapon::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDATE_Write(tNetPacket); }
-#ifndef MASTER_GOLD
 void CSE_ALifeMountedWeapon::FillProps(LPCSTR pref, PropItemVec& values) { inherited::FillProps(pref, values); }
-#endif
 
 CSE_ALifeStationaryMgun::CSE_ALifeStationaryMgun(LPCSTR caSection) : CSE_ALifeDynamicObjectVisual(caSection) {}
 CSE_ALifeStationaryMgun::~CSE_ALifeStationaryMgun() {}
@@ -1804,9 +1746,7 @@ void CSE_ALifeStationaryMgun::UPDATE_Write(NET_Packet& tNetPacket)
 
 void CSE_ALifeStationaryMgun::STATE_Read(NET_Packet& tNetPacket, u16 size) { inherited::STATE_Read(tNetPacket, size); }
 void CSE_ALifeStationaryMgun::STATE_Write(NET_Packet& tNetPacket) { inherited::STATE_Write(tNetPacket); }
-#ifndef MASTER_GOLD
 void CSE_ALifeStationaryMgun::FillProps(LPCSTR pref, PropItemVec& values) { inherited::FillProps(pref, values); }
-#endif
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeTeamBaseZone
@@ -1827,13 +1767,11 @@ void CSE_ALifeTeamBaseZone::STATE_Write(NET_Packet& tNetPacket)
 
 void CSE_ALifeTeamBaseZone::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
 void CSE_ALifeTeamBaseZone::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDATE_Write(tNetPacket); }
-#ifndef MASTER_GOLD
 void CSE_ALifeTeamBaseZone::FillProps(LPCSTR pref, PropItemVec& items)
 {
     inherited::FillProps(pref, items);
     PHelper().CreateU8(items, PrepareKey(pref, s_name.c_str(), "team"), &m_team, 0, 16);
 }
-#endif // #ifndef MASTER_GOLD
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeSmartZone
@@ -1858,9 +1796,7 @@ void CSE_ALifeSmartZone::STATE_Read(NET_Packet& tNetPacket, u16 size) { inherite
 void CSE_ALifeSmartZone::STATE_Write(NET_Packet& tNetPacket) { inherited1::STATE_Write(tNetPacket); }
 void CSE_ALifeSmartZone::UPDATE_Read(NET_Packet& tNetPacket) { inherited1::UPDATE_Read(tNetPacket); }
 void CSE_ALifeSmartZone::UPDATE_Write(NET_Packet& tNetPacket) { inherited1::UPDATE_Write(tNetPacket); }
-#ifndef MASTER_GOLD
 void CSE_ALifeSmartZone::FillProps(LPCSTR pref, PropItemVec& items) { inherited1::FillProps(pref, items); }
-#endif
 
 void CSE_ALifeSmartZone::update() {}
 float CSE_ALifeSmartZone::detect_probability() { return (0.f); }
@@ -1903,6 +1839,4 @@ void CSE_ALifeInventoryBox::STATE_Write(NET_Packet& tNetPacket)
 
 void CSE_ALifeInventoryBox::UPDATE_Read(NET_Packet& tNetPacket) { inherited::UPDATE_Read(tNetPacket); }
 void CSE_ALifeInventoryBox::UPDATE_Write(NET_Packet& tNetPacket) { inherited::UPDATE_Write(tNetPacket); }
-#ifndef MASTER_GOLD
 void CSE_ALifeInventoryBox::FillProps(LPCSTR pref, PropItemVec& values) { inherited::FillProps(pref, values); }
-#endif

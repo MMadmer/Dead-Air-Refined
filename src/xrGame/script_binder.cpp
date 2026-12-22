@@ -17,7 +17,6 @@
 #include "Level.h"
 
 // comment next string when commiting
-//#define DBG_DISABLE_SCRIPTS
 
 CScriptBinder::CScriptBinder(CGameObject* owner)
 {
@@ -57,7 +56,6 @@ void CScriptBinder::reinit()
 
 void CScriptBinder::reload(LPCSTR section)
 {
-#ifndef DBG_DISABLE_SCRIPTS
     VERIFY(!m_object);
     if (!pSettings->line_exist(section, "script_binding"))
         return;
@@ -91,7 +89,6 @@ void CScriptBinder::reload(LPCSTR section)
             clear();
         }
     }
-#endif
 }
 
 BOOL CScriptBinder::net_Spawn(CSE_Abstract* DC)

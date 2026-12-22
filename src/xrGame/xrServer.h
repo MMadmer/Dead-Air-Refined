@@ -7,11 +7,7 @@
 #define AFX_XRSERVER_H__65728A25_16FC_4A7B_8CCE_D798CA5EC64E__INCLUDED_
 #pragma once
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include "xrNetServer/NET_Server.h"
-#else // XXX: multiplayer on Linux
-#include "xrNetServer/empty/NET_Server.h"
-#endif
 #include "game_sv_base.h"
 #include "id_generator.h"
 #include "xrEngine/mp_logging.h"
@@ -29,16 +25,7 @@ class CSE_Abstract;
 constexpr u32 NET_Latency = 50; // time in (ms)
 
 // XXX: check if u16 used for entity's id. If true, then this must be changed, if we want to increase the number of ID's.
-#ifdef XR_PLATFORM_WINDOWS
 using xrS_entities = xr_unordered_map<u16, CSE_Abstract*>;
-#elif defined(XR_PLATFORM_POSIX)
-// XXX: For the game engine to work correctly, the actor must always load first, the xr_unordered_map implementation for win
-// provides this, but the CPP standard order of elements in the container is not defined, which leads to crashes when
-// loading saved game under UNIX
-using xrS_entities = xr_map<u16, CSE_Abstract*>;
-#else
-#error add your platform-specific extension here
-#endif
 
 class xrClientData : public IClient
 {

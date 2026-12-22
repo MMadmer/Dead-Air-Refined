@@ -6,15 +6,12 @@
 #include "renderer_required.h"
 #include "device.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <setupapi.h>
-#endif
 
 namespace
 {
 bool russian_system()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     switch (PRIMARYLANGID(GetUserDefaultUILanguage()))
     {
     case LANG_RUSSIAN:
@@ -24,12 +21,8 @@ bool russian_system()
     default:
         return false;
     }
-#else
-    return false;
-#endif
 }
 
-#if defined(XR_PLATFORM_WINDOWS)
 std::wstring widen(pcstr text)
 {
     const int length = MultiByteToWideChar(CP_ACP, 0, text, -1, nullptr, 0);
@@ -71,7 +64,6 @@ std::wstring graphics_cards()
     SetupDiDestroyDeviceInfoList(devices);
     return cards;
 }
-#endif
 
 [[noreturn]] void show_and_exit(const wchar_t* text)
 {
@@ -79,12 +71,8 @@ std::wstring graphics_cards()
     // The device fails after the game's window is up: the message must not stand over a black window.
     if (Device.m_sdlWnd)
         SDL_HideWindow(Device.m_sdlWnd);
-#if defined(XR_PLATFORM_WINDOWS)
     MessageBoxW(nullptr, text, L"Dead Air: Refined", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
     TerminateProcess(GetCurrentProcess(), 1);
-#else
-    UNUSED(text);
-#endif
     std::_Exit(1);
 }
 } // namespace
@@ -92,7 +80,6 @@ std::wstring graphics_cards()
 void renderer_vulkan_required(pcstr details)
 {
     Msg("! The renderer cannot start: Vulkan 1.3 is not available (%s)", details);
-#if defined(XR_PLATFORM_WINDOWS)
     const bool ru = russian_system();
     std::wstring card = graphics_cards();
     const bool several = card.find(L", ") != std::wstring::npos;
@@ -112,15 +99,11 @@ void renderer_vulkan_required(pcstr details)
         L"NVIDIA GeForce GTX 750 and newer, AMD Radeon RX 400 and newer, and Intel HD Graphics 500 (6th generation "
         L"Core) and newer are supported. Remote desktop sessions and virtual machines usually provide no Vulkan.";
     show_and_exit(text.c_str());
-#else
-    show_and_exit(nullptr);
-#endif
 }
 
 void renderer_files_damaged(pcstr details)
 {
     Msg("! The renderer cannot start: %s", details);
-#if defined(XR_PLATFORM_WINDOWS)
     const bool ru = russian_system();
     const std::wstring text = ru ?
         L"Файлы игры повреждены, рендер не запускается.\n\nПодробности: " + widen(details) +
@@ -128,7 +111,4 @@ void renderer_files_damaged(pcstr details)
         L"The game files are damaged, the renderer cannot start.\n\nDetails: " + widen(details) +
         L"\n\nReinstall the game.";
     show_and_exit(text.c_str());
-#else
-    show_and_exit(nullptr);
-#endif
 }

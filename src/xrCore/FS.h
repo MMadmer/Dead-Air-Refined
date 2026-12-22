@@ -23,15 +23,6 @@
 XRCORE_API void VerifyPath(pcstr path);
 XRCORE_API void ReportReaderAdvanceOverflow(size_t position, size_t requested, size_t size);
 
-//#define FS_DEBUG
-
-#ifdef FS_DEBUG
-XRCORE_API extern u32 g_file_mapped_memory;
-XRCORE_API extern u32 g_file_mapped_count;
-XRCORE_API void dump_file_mappings();
-extern void register_file_mapping(void* address, const u32& size, pcstr file_name);
-extern void unregister_file_mapping(void* address, const u32& size);
-#endif // DEBUG
 
 //------------------------------------------------------------------------------------
 // Write
@@ -192,25 +183,9 @@ public:
 //------------------------------------------------------------------------------------
 
 // Uncomment following line to try other implementations in FS_impl.h
-//#define TESTING_IREADER
-
-#ifdef TESTING_IREADER
-struct IReaderBase_Test;
-
-struct XRCORE_API IReaderTestPolicy
-{
-    IReaderBase_Test* m_test;
-    IReaderTestPolicy() { m_test = nullptr; }
-    ~IReaderTestPolicy(); // defined in FS.cpp
-};
-#endif // TESTING_IREADER
 
 template <typename implementation_type>
 class IReaderBase
-
-#ifdef TESTING_IREADER
-    : public IReaderTestPolicy // inheriting
-#endif // TESTING_IREADER
 
 {
 public:
@@ -354,9 +329,7 @@ private:
     size_t m_last_pos;
 };
 
-#ifdef XR_PLATFORM_WINDOWS
 #   include "FS_impl.h"
-#endif
 
 class XRCORE_API IReader : public IReaderBase<IReader>
 {
@@ -449,13 +422,7 @@ template class IReaderBase<IReader>;
 class XRCORE_API CVirtualFileRW final : public IReader
 {
 private:
-#if defined(XR_PLATFORM_WINDOWS)
     void *hSrcFile, *hSrcMap;
-#elif defined(XR_PLATFORM_POSIX)
-    int hSrcFile;
-#else
-#   error Select or add implementation for your platform
-#endif
 
 public:
     CVirtualFileRW(pcstr cFileName);

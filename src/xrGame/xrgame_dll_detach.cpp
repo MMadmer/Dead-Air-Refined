@@ -67,8 +67,6 @@ static void warmup_character_descriptions()
 
 void init_game_globals()
 {
-    ZoneScoped;
-
     InitHudSoundSettings();
     if (!GEnv.isDedicatedServer)
     {

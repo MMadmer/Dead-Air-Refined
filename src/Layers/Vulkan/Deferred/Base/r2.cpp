@@ -675,8 +675,6 @@ static void create_main_target()
 // Just two static storage
 void CRender::create()
 {
-    ZoneScoped;
-
     Device.seqFrame.Add(this, REG_PRIORITY_HIGH + 0x12345678);
 
     // user.ltx has run: the season latches its texture folders (a safe point) and textures resolve
@@ -993,7 +991,6 @@ void CRender::destroy()
 
 void CRender::reset_begin()
 {
-    ZoneScoped;
     // Wait for tasks to be done
     r_main.sync();
     r_sun.sync();
@@ -1033,7 +1030,6 @@ void CRender::reset_begin()
 
 void CRender::reset_end()
 {
-    ZoneScoped;
     q_sync_point.Create();
     HWOCC.occq_create(occq_size);
 
@@ -1063,8 +1059,6 @@ void CRender::reset_end()
 
 void CRender::OnCameraUpdated()
 {
-    ZoneScoped;
-
     // RT latch first: the temporal state asks it whether this frame draws motion vectors.
     da_rt_frame_begin();
     // This frame's jitter and history state, before the engine hands the view to the contexts.
@@ -1094,8 +1088,6 @@ void CRender::OnCameraUpdated()
 
 void CRender::OnFrame()
 {
-    ZoneScoped;
-
     // The season latched other texture folders (a menu, a level load, a new choice): what they change
     // reloads before this frame binds anything. Grass, snow and details follow da_season_day() on their own.
     Resources->SyncTextureSeason();

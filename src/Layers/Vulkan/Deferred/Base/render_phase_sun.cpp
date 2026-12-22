@@ -120,8 +120,6 @@ bool da_sun_cascade_renders(u32 cascade)
 
 void render_sun::calculate()
 {
-    ZoneScoped;
-
     // The middle and far boxes are the quality preset's (xrRender_sync_preset_derived), read every
     // frame so a console change shows at once; the near one keeps the 20 m set in init().
     constexpr float fBias = -0.0000025f;

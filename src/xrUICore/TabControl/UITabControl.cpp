@@ -23,9 +23,7 @@ void CUITabControl::SetCurrentOptValue()
     CUITabButton* b = GetButtonById(v);
     if (!b)
     {
-#ifndef MASTER_GOLD
         Msg("! tab named [%s] doesnt exist", v.c_str());
-#endif // #ifndef MASTER_GOLD
         if (m_TabsArr.empty())
             return;
         v = m_TabsArr[0]->m_btn_id;

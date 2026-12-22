@@ -56,13 +56,7 @@ constexpr double dbl_min = type_min<double>;
 constexpr double dbl_zero = type_zero<double>;
 constexpr double dbl_eps = type_epsilon<double>;
 
-#if defined(XR_PLATFORM_WINDOWS)
 constexpr size_t max_path = MAX_PATH;
-#elif defined(XR_PLATFORM_POSIX)
-constexpr size_t max_path = PATH_MAX;
-#else
-#error Define here lenght of the file paths strings for your platform
-#endif
 
 using string16 = char[16];
 using string32 = char[32];

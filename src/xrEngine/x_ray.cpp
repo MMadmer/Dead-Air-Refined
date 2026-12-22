@@ -23,21 +23,14 @@
 #include "LightAnimLibrary.h"
 #include "XR_IOConsole.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include "AccessibilityShortcuts.hpp"
 #include "Text_Console.h"
-#else
-#define CTextConsole CConsole
-#pragma todo("Implement text console or it's alternative")
-#endif
 
-#ifdef XR_PLATFORM_WINDOWS
 #include <filesystem>
 #include <locale>
 #include <thread>
 
 #include "xrCore/Text/StringConversion.hpp"
-#endif
 
 // global variables
 constexpr size_t MAX_WINDOW_EVENTS = 32;
@@ -186,8 +179,6 @@ void set_free_mode()
 
 void InitSettings()
 {
-    ZoneScoped;
-
     // XMS: cross-layer duplicate sections merge instead of Fatal while the
     // config tree is being composed
     XMS::SetLtxMergeEnabled(XMS::Active());
@@ -324,8 +315,6 @@ void InitializeSettingsAuth()
 
 void InitConsole()
 {
-    ZoneScoped;
-
     if (GEnv.isDedicatedServer)
         Console = xr_new<CTextConsole>();
     else
@@ -343,7 +332,6 @@ void InitConsole()
 
 void destroySettings()
 {
-    ZoneScoped;
     auto s = const_cast<CInifile**>(&pSettings);
     xr_delete(*s);
 
@@ -358,7 +346,6 @@ void destroySettings()
 
 void destroyConsole()
 {
-    ZoneScoped;
     Console->Execute("cfg_save");
     Console->Destroy();
     xr_delete(Console);
@@ -366,7 +353,6 @@ void destroyConsole()
 
 void execUserScript()
 {
-    ZoneScoped;
     // user.ltx is the player's: in protected mode no script may write it (MOD_CATALOG 9.3)
     XMS::Protect::OriginScope scope(XMS::Protect::Origin::Player);
     Console->Execute("default_controls");
@@ -379,16 +365,12 @@ constexpr pcstr FRAME_MARK_APPLICATION_RUN = "Application run";
 
 CApplication::CApplication(pcstr commandLine, GameModule* game)
 {
-    TracySetProgramName("Grizzly");
     Threading::SetCurrentThreadName("Primary thread");
-    FrameMarkStart(FRAME_MARK_APPLICATION_STARTUP);
-
     if (strstr(commandLine, "-dedicated"))
         GEnv.isDedicatedServer = true;
 
     xrDebug::Initialize(commandLine);
     {
-        ZoneScopedN("SDL_Init");
         u32 flags = SDL_INIT_VIDEO;
         if (!strstr(commandLine, "-no_gamepad"))
             flags |= SDL_INIT_GAMEPAD;
@@ -396,11 +378,9 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
     }
     StartupProfileCheckpoint("SDL initialized");
 
-#ifdef XR_PLATFORM_WINDOWS
     AccessibilityShortcuts shortcuts;
     if (!GEnv.isDedicatedServer)
         shortcuts.Disable();
-#endif
 
     if (!strstr(commandLine, "-nosplash"))
     {
@@ -534,13 +514,10 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
         Console->Show();
     StartupProfileCheckpoint("Application startup completed");
 
-    FrameMarkEnd(FRAME_MARK_APPLICATION_STARTUP);
 }
 
 CApplication::~CApplication()
 {
-    FrameMarkStart(FRAME_MARK_APPLICATION_SHUTDOWN);
-
     if (g_pGamePersistent)
     {
         Device.PreCache(0, false);
@@ -569,7 +546,6 @@ CApplication::~CApplication()
     // check for need to execute something external
     if (/*xr_strlen(g_sLaunchOnExit_params) && */ xr_strlen(g_sLaunchOnExit_app))
     {
-#if defined(XR_PLATFORM_WINDOWS)
         // CreateProcess need to return results to next two structures
         STARTUPINFO si = {};
         si.cb = sizeof(si);
@@ -577,17 +553,14 @@ CApplication::~CApplication()
         // We use CreateProcess to setup working folder
         pcstr tempDir = xr_strlen(g_sLaunchWorkingFolder) ? g_sLaunchWorkingFolder : nullptr;
         CreateProcess(g_sLaunchOnExit_app, g_sLaunchOnExit_params, nullptr, nullptr, FALSE, 0, nullptr, tempDir, &si, &pi);
-#endif
     }
 
     Core._destroy();
     {
-        ZoneScopedN("SDL_Quit");
         SDL_Quit();
     }
 
     xrDebug::Finalize();
-    FrameMarkEnd(FRAME_MARK_APPLICATION_SHUTDOWN);
 }
 
 int CApplication::Run()
@@ -598,7 +571,6 @@ int CApplication::Run()
 
     for (SDL_PumpEvents(); !SDL_HasEvent(SDL_EVENT_QUIT); SDL_PumpEvents())
     {
-        FrameMarkStart(FRAME_MARK_APPLICATION_RUN);
         bool canCallActivate = false;
         bool shouldActivate = false;
 
@@ -647,7 +619,6 @@ int CApplication::Run()
         }
 
         Device.ProcessFrame();
-        FrameMarkEnd(FRAME_MARK_APPLICATION_RUN);
     } // for (;;)
 
     m_discord.stop();
@@ -660,8 +631,6 @@ void CApplication::ShowSplash(bool topmost)
 {
     if (m_window)
         return;
-
-    ZoneScoped;
 
     SDL_WindowFlags flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN;
 
@@ -693,8 +662,6 @@ void CApplication::HideSplash()
 {
     if (!m_window)
         return;
-
-    ZoneScoped;
 
     m_should_exit.store(true, std::memory_order_release);
     m_splash_thread.join();

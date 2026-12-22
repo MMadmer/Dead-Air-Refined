@@ -53,9 +53,6 @@ private:
 class ECORE_API dxRender_Visual : public IRenderVisual
 {
 public:
-#ifdef _EDITOR
-    ogf_desc desc;
-#endif
 #ifdef DEBUG
     shared_str dbg_name;
     shared_str getDebugName() override { return dbg_name; }

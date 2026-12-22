@@ -9,9 +9,7 @@
 #include "shared_data.h"
 #include "xml_str_id_loader.h"
 
-#ifndef AI_COMPILER
 #include "specific_character.h"
-#endif
 
 #include "PhraseDialogDefs.h"
 #include "character_community.h"

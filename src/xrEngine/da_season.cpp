@@ -352,11 +352,7 @@ float calendar_day(tm* out = nullptr)
     if (now != cached_second)
     {
         cached_second = now;
-#if defined(XR_PLATFORM_WINDOWS)
         localtime_s(&cached_tm, &now);
-#else
-        localtime_r(&now, &cached_tm);
-#endif
         const int year = cached_tm.tm_year + 1900;
         const bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
         const double seconds = cached_tm.tm_hour * 3600.0 + cached_tm.tm_min * 60.0 + cached_tm.tm_sec;

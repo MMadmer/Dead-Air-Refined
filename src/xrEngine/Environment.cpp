@@ -1,9 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#ifndef _EDITOR
 #include "Render.h"
-#endif
 
 #include "Environment.h"
 #include "xr_efflensflare.h"
@@ -16,10 +14,8 @@
 #include "da_climate.h"
 #include "da_ice.h"
 
-#ifndef _EDITOR
 #include "IGame_Level.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#endif
 
 #include "xrCore/xrCore.h"
 #include "xrCommon/xr_hash_map.h"
@@ -35,7 +31,6 @@
 ENGINE_API float psVisDistance = 1.f;
 static const float MAX_NOISE_FREQ = 0.03f;
 
-//#define WEATHER_LOGGING
 
 // real WEATHER->WFX transition time
 #define WFX_TRANS_TIME 5.f
@@ -414,15 +409,10 @@ void CEnvironment::SetWeather(shared_str name, bool forced)
             Current[1] = next_second;
             environment_detail::commit_resources(*this, next_first, next_second);
         }
-#ifdef WEATHER_LOGGING
-        Msg("Starting Cycle: %s [%s]", name.c_str(), forced ? "forced" : "deferred");
-#endif
     }
     else
     {
-#ifndef _EDITOR
         FATAL("! Empty weather name");
-#endif
     }
 }
 
@@ -493,17 +483,10 @@ bool CEnvironment::SetWeatherFX(shared_str name)
         Current[0] = C0;
         Current[1] = C1;
         environment_detail::commit_resources(*this, C0, C1);
-#ifdef WEATHER_LOGGING
-        Msg("Starting WFX: '%s' - %3.2f sec", name.c_str(), wfx_time);
-// for (auto l_it=CurrentWeather->begin(); l_it!=CurrentWeather->end(); l_it++)
-// Msg (". Env: '%s' Tm: %3.2f",*(*l_it)->m_identifier.c_str(),(*l_it)->exec_time);
-#endif
     }
     else
     {
-#ifndef _EDITOR
         FATAL("! Empty weather effect name");
-#endif
     }
     return true;
 }
@@ -545,10 +528,6 @@ void CEnvironment::StopWFX()
     Current[0] = WFX_end_desc[0];
     Current[1] = WFX_end_desc[1];
     environment_detail::commit_resources(*this, Current[0], Current[1]);
-#ifdef WEATHER_LOGGING
-    Msg("WFX - end. Weather: '%s' Desc: '%s'/'%s' GameTime: %3.2f", CurrentWeatherName.c_str(),
-        Current[0]->m_identifier.c_str(), Current[1]->m_identifier.c_str(), fGameTime);
-#endif
 }
 
 IC bool lb_env_pred(const CEnvDescriptor* x, float val) { return x->exec_time < val; }
@@ -619,10 +598,6 @@ void CEnvironment::SelectEnvs(float gt)
         {
             next_first = Current[1];
             SelectEnv(CurrentWeather, next_second, gt);
-#ifdef WEATHER_LOGGING
-            Msg("Weather: '%s' Desc: '%s' Time: %3.2f/%3.2f", CurrentWeatherName.c_str(),
-                next_second->m_identifier.c_str(), next_second->exec_time, fGameTime);
-#endif
         }
         else
         {
@@ -1550,7 +1525,6 @@ bool CEnvironment::water_column_at(const Fvector& p, float& surface, float& bed,
         return p.y < surface;
     }
 
-#ifndef _EDITOR
     if (!g_pWorld)
         return false;
     CObjectSpace& space = g_pWorld->ObjectSpace;
@@ -1595,9 +1569,6 @@ bool CEnvironment::water_column_at(const Fvector& p, float& surface, float& bed,
         memo->valid = true;
     }
     return open && p.y < surface;
-#else
-    return true;
-#endif
 }
 
 // The fill map, read the way the shader reads it: bilinear over the same footprint, clamped at
@@ -2469,8 +2440,6 @@ void CEnvironment::UpdateEffectiveWind()
 
 void CEnvironment::OnFrame()
 {
-    ZoneScoped;
-
     if (!g_pWorld)
         return;
 

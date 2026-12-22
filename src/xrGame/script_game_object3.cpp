@@ -676,16 +676,6 @@ void CScriptGameObject::set_mental_state(EMentalState mental_state)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
     else
     {
-#if 0 // def DEBUG
-		if (mental_state != eMentalStateDanger) {
-			if (stalker->brain().initialized()) {
-				if (stalker->brain().current_action_id() == StalkerDecisionSpace::eWorldOperatorCombatPlanner) {
-					GEnv.ScriptEngine->script_log	(LuaMessageType::Error,"CAI_Stalker : set_mental_state is used during universal combat!, object[%s]", stalker->cName().c_str());
-//					return;
-				}
-			}
-		}
-#endif // DEBUG
         stalker->movement().set_mental_state(mental_state);
     }
 }

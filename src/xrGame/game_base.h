@@ -100,11 +100,9 @@ struct game_PlayerState
     bool HasOldID(u16 ID);
     bool IsSkip() const { return testFlag(GAME_PLAYER_FLAG_SKIP); }
     s16 frags() const { return m_iRivalKills - m_iSelfKills - m_iTeamKills; }
-#ifndef AI_COMPILER
     virtual void net_Export(NET_Packet& P, BOOL Full = FALSE);
     virtual void net_Import(NET_Packet& P);
     static void skip_Import(NET_Packet& P);
-#endif
     //---------------------------------------
 
     using PLAYER_ITEMS_LIST = xr_vector<u16>;

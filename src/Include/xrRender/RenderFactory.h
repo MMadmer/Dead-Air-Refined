@@ -37,7 +37,6 @@ class IUISequenceVideoItem;
 class IRenderFactory
 {
 public:
-#ifndef _EDITOR
     /*
     virtual IStatsRender* CreateStatsRender() = 0;
     virtual void DestroyStatsRender(IStatsRender *pObject) = 0;
@@ -49,9 +48,7 @@ public:
     RENDER_FACTORY_INTERFACE(ObjectSpaceRender)
 #endif // DEBUG
     RENDER_FACTORY_INTERFACE(WallMarkArray)
-#endif // _EDITOR
 
-#ifndef _EDITOR
     RENDER_FACTORY_INTERFACE(EnvironmentRender)
     RENDER_FACTORY_INTERFACE(EnvDescriptorRender)
     RENDER_FACTORY_INTERFACE(RainRender)
@@ -60,7 +57,6 @@ public:
     RENDER_FACTORY_INTERFACE(ThunderboltRender)
     RENDER_FACTORY_INTERFACE(ThunderboltDescRender)
     RENDER_FACTORY_INTERFACE(FlareRender)
-#endif // _EDITOR
     RENDER_FACTORY_INTERFACE(FontRender)
 protected:
     // virtual IEnvDescriptorRender *CreateEnvDescriptorRender() = 0;

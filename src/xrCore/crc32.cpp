@@ -2,9 +2,7 @@
 #pragma hdrstop
 
 #include <array>
-#if defined(_WIN32) && (defined(_M_X64) || defined(_M_IX86))
 #include <intrin.h>
-#endif
 #include <zlib.h>
 
 // Reflects CRC bits in the lookup table
@@ -66,7 +64,6 @@ static constexpr auto crc32_table = generate_crc32_slicing_table();
 static constexpr u32 rtlBulkThreshold = 64;
 static constexpr u32 zlibBulkThreshold = 512;
 
-#if defined(_WIN32) && (defined(_M_X64) || defined(_M_IX86))
 using RtlComputeCrc32Function = u32(NTAPI*)(u32, const void*, u32);
 
 static RtlComputeCrc32Function rtl_compute_crc32()
@@ -87,7 +84,6 @@ static RtlComputeCrc32Function rtl_compute_crc32()
     }();
     return function;
 }
-#endif
 
 static u32 update_crc32(const u8* buffer, u32 len, u32 crc)
 {
@@ -117,13 +113,11 @@ static u32 update_crc32(const u8* buffer, u32 len, u32 crc)
 
 static u32 compute_crc32(const void* buffer, u32 len, u32 startingCrc)
 {
-#if defined(_WIN32) && (defined(_M_X64) || defined(_M_IX86))
     if (len >= rtlBulkThreshold)
     {
         if (const auto function = rtl_compute_crc32())
             return function(startingCrc, buffer, len);
     }
-#endif
 
     if (len >= zlibBulkThreshold)
         return static_cast<u32>(crc32_z(startingCrc, static_cast<const Bytef*>(buffer), len));

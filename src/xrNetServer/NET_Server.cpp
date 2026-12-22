@@ -214,13 +214,7 @@ void IPureServer::_Recieve(const void* data, u32 data_size, u32 param)
 }
 
 //==============================================================================
-#ifdef CONFIG_PROFILE_LOCKS
-IPureServer::IPureServer(CTimer* timer, bool Dedicated) : m_bDedicated(Dedicated),
-                                                          csPlayers(MUTEX_PROFILE_ID(IPureServer::csPlayers)),
-                                                          csMessage(MUTEX_PROFILE_ID(csMessage))
-#else
 IPureServer::IPureServer(CTimer* timer, bool Dedicated) : m_bDedicated(Dedicated)
-#endif
 {
     device_timer = timer;
     stats.clear();
@@ -268,8 +262,6 @@ void IPureServer::Disconnect() {}
 
 void IPureServer::Flush_Clients_Buffers()
 {
-    ZoneScoped;
-
 #if NET_LOG_PACKETS
     Msg("# flush server send-buf");
 #endif
@@ -574,8 +566,6 @@ bool banned_client_comparer(IBannedClient* C1, IBannedClient* C2)
 
 void IPureServer::UpdateBannedList()
 {
-    ZoneScoped;
-
     if (!BannedAddresses.size())
         return;
     std::sort(BannedAddresses.begin(), BannedAddresses.end(), banned_client_comparer);

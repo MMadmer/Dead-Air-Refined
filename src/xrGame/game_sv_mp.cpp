@@ -401,9 +401,7 @@ void game_sv_mp::OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender)
             VERIFY2(pClient,
                 make_string("unknown client [0x%08x] sended GAME_EVENT_PLAYER_BUYMENU_OPEN message", sender.value())
                     .c_str());
-#ifndef MASTER_GOLD
             Msg("! ERROR: unknown client [0x%08x] opens buy menu", sender.value());
-#endif // #ifndef MASTER_GOLD
         }
     }
     break;
@@ -419,9 +417,7 @@ void game_sv_mp::OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender)
             VERIFY2(pClient,
                 make_string("unknown client [0x%08x] sended GAME_EVENT_PLAYER_BUYMENU_OPEN message", sender.value())
                     .c_str());
-#ifndef MASTER_GOLD
             Msg("! ERROR: unknown client [0x%08x] opens buy menu", sender.value());
-#endif // #ifndef MASTER_GOLD
         }
     }
     break;
@@ -1423,13 +1419,11 @@ void game_sv_mp::OnPlayerKilled(NET_Packet P)
 
     if (!ps_killed)
     {
-#ifndef MASTER_GOLD
         CEntity* entity = smart_cast<CEntity*>(Level().Objects.net_Find(KilledID));
 
         Msg("! ERROR:  killed entity is null ! (entitty [%d][%s]), killer id [%d][%s], Frame [%d]", KilledID,
             entity ? entity->cName().c_str() : "unknown", KillerID, ps_killer ? ps_killer->getName() : "unknown",
             Device.dwFrame);
-#endif
         return;
     }
 #ifdef MP_LOGGING
@@ -1471,9 +1465,7 @@ void game_sv_mp::OnPlayerHitted(NET_Packet P)
 void game_sv_mp::SendPlayerKilledMessage(
     u16 KilledID, KILL_TYPE KillType, u16 KillerID, u16 WeaponID, SPECIAL_KILL_TYPE SpecialKill)
 {
-#ifndef MASTER_GOLD
     Msg("---Server: sending player [%d] killed message...", KillerID);
-#endif // #ifndef MASTER_GOLD
     NET_Packet P;
     GenerateGameMessage(P);
     P.w_u32(GAME_EVENT_PLAYER_KILLED);
@@ -1817,9 +1809,7 @@ void game_sv_mp::RenewAllActorsHealth()
 
             if (!pActor->g_Alive())
             {
-#ifndef MASTER_GOLD
                 Msg("! ERROR: dead actor !!!");
-#endif // #ifndef MASTER_GOLD
                 return;
             }
 
@@ -2168,9 +2158,7 @@ void game_sv_mp::DestroyAllPlayerItems(ClientID id_who) // except rukzak
     VERIFY2(xrCData, make_string("client (ClientID = 0x%08x) not found", id_who.value()).c_str());
     VERIFY(xrCData->ps);
     game_PlayerState* ps = xrCData->ps;
-#ifndef MASTER_GOLD
     Msg("---Destroying player [%s] items before spawning new bought items.", ps->getName());
-#endif // #ifndef MASTER_GOLD
 
     CActor* pActor = smart_cast<CActor*>(Level().Objects.net_Find(ps->GameID));
     if (!pActor)

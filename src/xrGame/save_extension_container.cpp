@@ -261,7 +261,6 @@ FileSignature make_signature(std::span<const u8> contents)
 SignatureResult read_file_signature(pcstr path, FileSignature& result)
 {
     result = {};
-#if defined(XR_PLATFORM_WINDOWS)
     const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -300,41 +299,6 @@ SignatureResult read_file_signature(pcstr path, FileSignature& result)
     result.checksum = checksum;
     result.present = true;
     return SignatureResult::Valid;
-#else
-    const int file = open(path, O_RDONLY);
-    if (file < 0)
-        return errno == ENOENT ? SignatureResult::Missing : SignatureResult::Error;
-
-    struct stat info;
-    if (fstat(file, &info) != 0 || info.st_size < 0 ||
-        static_cast<u64>(info.st_size) > std::numeric_limits<u32>::max())
-    {
-        close(file);
-        return SignatureResult::Error;
-    }
-
-    std::array<u8, signatureBufferSize> buffer;
-    u64 remaining = static_cast<u64>(info.st_size);
-    u32 checksum = 0;
-    while (remaining)
-    {
-        const size_t requested = static_cast<size_t>(std::min<u64>(remaining, buffer.size()));
-        const ssize_t bytesRead = read(file, buffer.data(), requested);
-        if (bytesRead <= 0)
-        {
-            close(file);
-            return SignatureResult::Error;
-        }
-        checksum = crc32(buffer.data(), static_cast<u32>(bytesRead), checksum);
-        remaining -= static_cast<u64>(bytesRead);
-    }
-    close(file);
-
-    result.size = static_cast<u64>(info.st_size);
-    result.checksum = checksum;
-    result.present = true;
-    return SignatureResult::Valid;
-#endif
 }
 
 LoadResult load_detached(std::span<const u8> contents, Container& result)
@@ -397,7 +361,6 @@ LoadResult load(std::span<const u8> contents,
 LoadResult load(pcstr path, const FileSignature& actualScop, const FileSignature& actualScoc, Container& result)
 {
     result = {};
-#if defined(XR_PLATFORM_WINDOWS)
     const HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -431,16 +394,6 @@ LoadResult load(pcstr path, const FileSignature& actualScop, const FileSignature
     }
     CloseHandle(file);
     return load(std::span<const u8>(contents.data(), contents.size()), actualScop, actualScoc, result);
-#else
-    IReader* stream = FS.r_open(path);
-    if (!stream)
-        return access(path, F_OK) != 0 && errno == ENOENT ? LoadResult::Missing : LoadResult::IoError;
-
-    const std::span<const u8> contents(static_cast<const u8*>(stream->pointer()), stream->length());
-    const LoadResult loaded = load(contents, actualScop, actualScoc, result);
-    FS.r_close(stream);
-    return loaded;
-#endif
 }
 
 bool build(const Binding& binding, const ChunkList& chunks, xr_vector<u8>& result)

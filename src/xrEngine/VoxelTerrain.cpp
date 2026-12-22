@@ -32,8 +32,6 @@ CVoxelTerrain::~CVoxelTerrain() { Unload(); }
 
 void CVoxelTerrain::Load(pcstr level, CObjectSpace& space)
 {
-    ZoneScoped;
-
     VERIFY(!m_field);
     IReader* file = FS.r_open("$level$", kFile);
     if (!file)

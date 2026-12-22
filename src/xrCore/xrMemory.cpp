@@ -2,20 +2,7 @@
 
 #include <SDL3/SDL.h>
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <Psapi.h>
-#elif defined(XR_PLATFORM_LINUX)
-#include <sys/sysinfo.h>
-#include <sys/time.h>
-#include <sys/resource.h>
-#elif defined(XR_PLATFORM_BSD)
-#include <sys/time.h>
-#include <sys/resource.h>
-#elif defined(XR_PLATFORM_HAIKU)
-#include <OS.h>
-#include <sys/time.h>
-#include <sys/resource.h>
-#endif
 
 #if defined(USE_MIMALLOC)
     #include "mimalloc.h"
@@ -36,23 +23,6 @@
     #define xr_internal_free_size(ptr, size) mi_free_size(ptr, size)
     #define xr_internal_free_aligned(ptr, alignment) mi_free_aligned(ptr, alignment)
     #define xr_internal_free_size_aligned(ptr, size, alignment) mi_free_size_aligned(ptr, size, alignment)
-#elif defined(USE_XR_ALIGNED_MALLOC)
-    #include "Memory/xrMemory_align.h"
-
-    #define xr_internal_malloc(size) malloc(size)
-    #define xr_internal_malloc_aligned(size, alignment) xr_aligned_malloc(size, alignment)
-    #define xr_internal_malloc_nothrow(size) xr_malloc(size)
-    #define xr_internal_malloc_nothrow_aligned(size, alignment) mi_malloc_aligned(size, alignment)
-    #define xr_internal_small_alloc(size) xr_aligned_malloc(size)
-    #define xr_internal_small_free(ptr) xr_aligned_free(ptr)
-
-    #define xr_internal_realloc(ptr, size) xr_aligned_realloc(ptr, size)
-    #define xr_internal_realloc_aligned(ptr, size, alignment) xr_aligned_realloc(ptr, size, alignment)
-
-    #define xr_internal_free(ptr) xr_aligned_free(ptr)
-    #define xr_internal_free_size(ptr, size) xr_aligned_free(ptr)
-    #define xr_internal_free_aligned(ptr, alignment) xr_aligned_free(ptr)
-    #define xr_internal_free_size_aligned(ptr, size, alignment) xr_aligned_free(ptr)
 #elif defined(USE_PURE_ALLOC)
     // Additional bytes of memory to hide memory problems on Release
     // But for Debug we don't need this if we want to find these problems
@@ -88,12 +58,7 @@ extern int out_of_memory_handler(size_t size);
 
 void xrMemory::_initialize()
 {
-    ZoneScoped;
-#if defined(XR_PLATFORM_WINDOWS)
     m_emergencyReserve = VirtualAlloc(nullptr, EMERGENCY_RESERVE_SIZE, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-#else
-    m_emergencyReserve = xr_internal_malloc_nothrow(EMERGENCY_RESERVE_SIZE);
-#endif
     if (!m_emergencyReserve)
         Msg("! Unable to reserve %zu MiB of emergency memory", EMERGENCY_RESERVE_SIZE / (1024 * 1024));
 
@@ -104,7 +69,6 @@ void xrMemory::_initialize()
 
 void xrMemory::_destroy()
 {
-    ZoneScoped;
     xr_delete(g_pSharedMemoryContainer);
     xr_delete(g_pStringContainer);
     release_emergency_reserve();
@@ -113,7 +77,6 @@ void xrMemory::_destroy()
 xrMemoryStatistics xrMemory::statistics() const
 {
     xrMemoryStatistics result;
-#if defined(XR_PLATFORM_WINDOWS)
     MEMORY_BASIC_INFORMATION memoryInfo{};
     while (VirtualQuery(memoryInfo.BaseAddress, &memoryInfo, sizeof(memoryInfo)))
     {
@@ -146,21 +109,6 @@ xrMemoryStatistics xrMemory::statistics() const
         result.privateBytes = counters.PrivateUsage;
         result.workingSet = counters.WorkingSetSize;
     }
-#elif defined(XR_PLATFORM_LINUX)
-    struct sysinfo si;
-    sysinfo(&si);
-    result.virtualFree = si.freeram * si.mem_unit;
-    result.virtualReserved = si.bufferram * si.mem_unit;
-    result.virtualCommitted = (si.totalram - si.freeram + si.totalswap - si.freeswap) * si.mem_unit;
-#elif defined(XR_PLATFORM_HAIKU)
-    system_info info;
-    if (get_system_info(&info) == B_OK)
-    {
-        result.virtualFree = B_PAGE_SIZE * (uint64)(info.max_pages - info.used_pages);
-        result.virtualReserved = B_PAGE_SIZE * (uint64)info.cached_pages;
-        result.virtualCommitted = B_PAGE_SIZE * (uint64)info.used_pages;
-    }
-#endif
     return result;
 }
 
@@ -184,19 +132,7 @@ XRCORE_API void log_vminfo()
 
 size_t xrMemory::mem_usage()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     return statistics().privateBytes;
-#elif defined(XR_PLATFORM_LINUX) || defined(XR_PLATFORM_BSD) || defined(XR_PLATFORM_APPLE)
-    struct rusage ru;
-    getrusage(RUSAGE_SELF, &ru);
-    return (size_t)ru.ru_maxrss;
-#elif defined(XR_PLATFORM_HAIKU)
-    system_info info;
-    get_system_info(&info);
-    return B_PAGE_SIZE * (uint64)info.used_pages;
-#else
-    return 0;
-#endif
 }
 
 void xrMemory::mem_compact()
@@ -210,10 +146,8 @@ void xrMemory::mem_compact()
     mi_collect(true);
 #endif
 
-#if defined(XR_PLATFORM_WINDOWS)
     if (strstr(Core.Params, "-swap_on_compact"))
         SetProcessWorkingSetSize(GetCurrentProcess(), size_t(-1), size_t(-1));
-#endif
 }
 
 bool xrMemory::release_emergency_reserve() noexcept
@@ -222,11 +156,7 @@ bool xrMemory::release_emergency_reserve() noexcept
     if (!reserve)
         return false;
 
-#if defined(XR_PLATFORM_WINDOWS)
     VirtualFree(reserve, 0, MEM_RELEASE);
-#else
-    xr_internal_free(reserve);
-#endif
     return true;
 }
 
@@ -251,7 +181,6 @@ void* xrMemory::mem_alloc(size_t size)
         if (!result)
             out_of_memory_handler(size);
     }
-    //TracyAlloc(result, size);
     return result;
 }
 
@@ -265,7 +194,6 @@ void* xrMemory::mem_alloc(size_t size, size_t alignment)
         if (!result)
             out_of_memory_handler(size);
     }
-    //TracyAlloc(result, size);
     return result;
 }
 
@@ -277,7 +205,6 @@ void* xrMemory::mem_alloc(size_t size, const std::nothrow_t&) noexcept
         recover_allocation_failure();
         result = xr_internal_malloc_nothrow(size);
     }
-    //TracyAlloc(result, size);
     return result;
 }
 
@@ -289,26 +216,22 @@ void* xrMemory::mem_alloc(size_t size, size_t alignment, const std::nothrow_t&) 
         recover_allocation_failure();
         result = xr_internal_malloc_nothrow_aligned(size, alignment);
     }
-    //TracyAlloc(result, size);
     return result;
 }
 
 void* xrMemory::small_alloc(size_t size) noexcept
 {
     const auto result = xr_internal_small_alloc(size);
-    //TracyAllocN(result, size, "small alloc");
     return result;
 }
 
 void xrMemory::small_free(void* ptr) noexcept
 {
-    //TracyFree(ptr);
     xr_internal_small_free(ptr);
 }
 
 void* xrMemory::mem_realloc(void* ptr, size_t size)
 {
-    //TracyFree(ptr);
     auto result = xr_internal_realloc(ptr, size);
     if (!result && size)
     {
@@ -317,13 +240,11 @@ void* xrMemory::mem_realloc(void* ptr, size_t size)
         if (!result)
             out_of_memory_handler(size);
     }
-    //TracyAllocN(result, size, "realloc");
     return result;
 }
 
 void* xrMemory::mem_realloc(void* ptr, size_t size, size_t alignment)
 {
-    //TracyFree(ptr);
     auto result = xr_internal_realloc_aligned(ptr, size, alignment);
     if (!result && size)
     {
@@ -332,19 +253,16 @@ void* xrMemory::mem_realloc(void* ptr, size_t size, size_t alignment)
         if (!result)
             out_of_memory_handler(size);
     }
-    //TracyAllocN(result, size, "realloc");
     return result;
 }
 
 void xrMemory::mem_free(void* ptr)
 {
-    //TracyFree(ptr);
     xr_internal_free(ptr);
 }
 
 void xrMemory::mem_free(void* ptr, size_t alignment)
 {
-    //TracyFree(ptr);
     xr_internal_free_aligned(ptr, alignment);
 }
 

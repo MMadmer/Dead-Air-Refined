@@ -68,8 +68,6 @@ CHW HW;
 //////////////////////////////////////////////////////////////////////
 void CHW::CreateD3D()
 {
-    ZoneScoped;
-
     std::vector<gvk::AdapterDesc> adapters;
     m_adapterFound = gvk::EnumerateAdapters(adapters) && !adapters.empty();
     m_adapter = m_adapterFound ? adapters.front() : gvk::AdapterDesc{};
@@ -84,8 +82,6 @@ void CHW::DestroyD3D()
 
 void CHW::CreateDevice(SDL_Window* sdlWnd)
 {
-    ZoneScoped;
-
     presentTestState = PresentTestState::None;
     deviceRemovedReported = false;
     pipelineJournalSent = false;
@@ -115,8 +111,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     HRESULT R;
     auto& pContext = d3d_contexts_pool[CHW::IMM_CTX_ID];
     {
-        ZoneScopedN("CreateDevice");
-
         // The driver's pipeline binaries persist next to the shader cache.
         string_path pipelineCache;
         FS.update_path(pipelineCache, "$app_data_root$", "shaders_cache_grizzly" DELIMITER "r6" DELIMITER "pipelines.bin");
@@ -197,7 +191,6 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
     // Create deferred contexts
     if (ThisInstanceIsGlobal())
     {
-        ZoneScopedN("Create deferred contexts");
         for (int id = 0; id < R__NUM_PARALLEL_CONTEXTS; ++id)
         {
             R = pDevice->CreateDeferredContext(0, &d3d_contexts_pool[id]);
@@ -264,8 +257,6 @@ bool CHW::UpdateChainDesc()
 
 bool CHW::CreateSwapChain2(HWND hwnd)
 {
-
-    ZoneScoped;
 
     // Set up the presentation parameters
     gvk::SwapChainDesc1 desc{};
@@ -365,7 +356,6 @@ void CHW::DestroyDevice()
 //////////////////////////////////////////////////////////////////////
 void CHW::Reset()
 {
-    ZoneScoped;
     SetBackgroundPreviewEnabled(false);
     ReleaseBackgroundPreviewResources();
 

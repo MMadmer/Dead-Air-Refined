@@ -297,9 +297,6 @@ void CPHJoint::CreateSlider()
     dJointSetSliderParam(m_joint, dParamCFM, m_cfm);
 }
 
-#ifdef ODE_SLOW_SOLVER
-#define FIX_BY_ONE_HINGE
-#endif
 void CPHJoint::CreateFullControl()
 {
     Fvector pos;
@@ -540,13 +537,8 @@ CPHJoint::CPHJoint(CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysic
     eType = type;
     bActive = false;
 
-#ifndef ODE_SLOW_SOLVER
     m_erp = world_erp;
     m_cfm = world_cfm;
-#else
-    m_erp = world_erp;
-    m_cfm = world_cfm;
-#endif
 
     SPHAxis axis, axis2, axis3;
     axis2.set_direction(1, 0, 0);
@@ -1479,13 +1471,8 @@ CPHJoint::SPHAxis::SPHAxis()
     zero = 0.f;
 // erp=ERP(world_spring/5.f,world_damping*5.f);
 // cfm=CFM(world_spring/5.f,world_damping*5.f);
-#ifndef ODE_SLOW_SOLVER
     erp = world_erp;
     cfm = world_cfm;
-#else
-    erp = 0.3f;
-    cfm = 0.000001f;
-#endif
     direction.set(0, 0, 1);
     vs = vs_first;
     force = 0.f;
@@ -1497,11 +1484,9 @@ void CPHJoint::SPHAxis::set_sd_factors(float sf, float df, enumType jt)
     switch (jt)
     {
     case hinge2:
-#ifndef ODE_SLOW_SOLVER
         cfm = 0.f;
         erp = 1.f;
         break;
-#endif
     case ball:;
     case hinge:;
     case full_control:;

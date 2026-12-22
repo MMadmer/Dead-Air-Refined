@@ -767,7 +767,7 @@ void CAI_Stalker::update_object_handler()
         {
             CObjectHandler::update();
         }
-#if defined(DEBUG) && !defined(LUABIND_NO_EXCEPTIONS)
+#if defined(DEBUG)
         catch (const luabind::cast_failed& message)
         {
             Msg("! Expression \"%s\" from luabind::object to %s", message.what(), message.info().name());
@@ -947,14 +947,9 @@ void CAI_Stalker::shedule_Update(u32 DT)
     {
         animation().play_delayed_callbacks();
 
-#ifndef USE_SCHEDULER_IN_AGENT_MANAGER
         agent_manager().update();
-#endif // USE_SCHEDULER_IN_AGENT_MANAGER
 
 //		bool			check = !!memory().enemy().selected();
-#if 0 // def DEBUG
-		memory().visual().check_visibles();
-#endif
         // Without a concurrency key, as in CCustomMonster::shedule_Update: the NPCs' traces take turns off the main thread.
         if (g_mt_config.test(mtAiVision))
             Device.add_to_seq_parallel(fastdelegate::FastDelegate0<>(this, &CCustomMonster::Exec_Visibility));
@@ -1119,26 +1114,6 @@ void CAI_Stalker::Think()
     //	try {
     movement().update(update_delta);
 //	}
-#if 0 // def DEBUG
-	catch (const luabind::cast_failed& message) {
-		Msg						("! Expression \"%s\" from luabind::object to %s",message.what(),message.info().name());
-		movement().initialize	();
-		movement().update		(update_delta);
-		throw;
-	}
-	catch (const std::exception& message) {
-		Msg						("! Expression \"%s\"",message.what());
-		movement().initialize	();
-		movement().update		(update_delta);
-		throw;
-	}
-	catch (...) {
-		Msg						("! unknown exception occured");
-		movement().initialize	();
-		movement().update		(update_delta);
-		throw;
-	}
-#endif // DEBUG
 
     STOP_PROFILE
     STOP_PROFILE

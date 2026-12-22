@@ -79,10 +79,5 @@ public:
 
     size_t memory_usage();
     void memory_stats(u32& vb_mem_video, u32& vb_mem_system, u32& ib_mem_video, u32& ib_mem_system);
-#ifdef _EDITOR
-    void OnDeviceDestroy();
-    void Render(dxRender_Visual* m_pVisual, const Fmatrix& mTransform, int priority, bool strictB2F, float m_fLOD);
-    void RenderSingle(dxRender_Visual* m_pVisual, const Fmatrix& mTransform, float m_fLOD);
-#endif
 };
 } // namespace xray::render::RENDER_NAMESPACE

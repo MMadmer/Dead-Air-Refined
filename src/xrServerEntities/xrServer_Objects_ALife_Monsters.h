@@ -40,12 +40,10 @@ public:
 
 ////////////////////////////////////////////////////
 // character profile info
-#ifndef AI_COMPILER
     shared_str character_profile();
     void set_character_profile(shared_str);
     shared_str specific_character();
     void set_specific_character(shared_str);
-#endif
 
     CHARACTER_COMMUNITY_INDEX m_community_index;
     CHARACTER_REPUTATION_VALUE m_reputation;
@@ -89,9 +87,6 @@ public:
 #ifdef XRGAME_EXPORTS
     virtual void add_online(const bool& update_registries);
     virtual void add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries);
-#if 0 // def DEBUG
-            bool                    check_inventory_consistency ();
-#endif
     void vfInitInventory();
     virtual void spawn_supplies();
 #endif

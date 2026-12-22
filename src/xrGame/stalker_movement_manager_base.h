@@ -14,12 +14,8 @@
 #include "ai_monster_space.h"
 #include "stalker_movement_params.h"
 
-#if defined(DEBUG) || !defined(MASTER_GOLD)
 #include "detail_path_manager.h"
 #include "ai/stalker/ai_stalker.h"
-#else
-#include "detail_path_manager_space.h"
-#endif
 
 using namespace MonsterSpace;
 

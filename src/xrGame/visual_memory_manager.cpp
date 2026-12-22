@@ -31,10 +31,8 @@
 #include "da_ai_knowledge.h"
 #include "da_ai_senses.h"
 
-#ifndef MASTER_GOLD
 #include "Actor.h"
 #include "ai_debug.h"
-#endif // MASTER_GOLD
 
 void SetActorVisibility(u16 who, float value);
 
@@ -401,11 +399,6 @@ bool CVisualMemoryManager::visible(const CGameObject* game_object, float time_de
     if (game_object->getDestroy())
         return (false);
 
-#ifndef USE_STALKER_VISION_FOR_MONSTERS
-    if (!m_stalker && !m_client)
-        return (true);
-#endif
-
     float object_distance, distance = object_visible_distance(game_object, object_distance);
 
     CNotYetVisibleObject* object = not_yet_visible_object(game_object);
@@ -495,12 +488,10 @@ bool CVisualMemoryManager::should_ignore_object(IGameObject const* object) const
         return true;
     }
 
-#ifndef MASTER_GOLD
     if (smart_cast<CActor const*>(object) && psAI_Flags.test(aiIgnoreActor))
     {
         return true;
     }
-#endif
 
         if (CBaseMonster const* const monster = smart_cast<CBaseMonster const*>(object))
     {
@@ -574,12 +565,6 @@ void CVisualMemoryManager::add_visible_object(const IGameObject* object, float t
         CVisibleObject visible_object;
 
         visible_object.fill(game_object, self, mask(), mask());
-#ifdef USE_FIRST_GAME_TIME
-        visible_object.m_first_game_time = Level().GetGameTime();
-#endif
-#ifdef USE_FIRST_LEVEL_TIME
-        visible_object.m_first_level_time = Device.dwTimeGlobal;
-#endif
 
         if (m_max_object_count <= m_objects->size())
         {
@@ -847,15 +832,6 @@ void CVisualMemoryManager::update(float time_delta)
     }
     STOP_PROFILE
 
-#if 0 // def DEBUG
-	if (m_stalker) {
-		CAgentMemberManager::MEMBER_STORAGE::const_iterator	I = m_stalker->agent_manager().member().members().begin();
-		CAgentMemberManager::MEMBER_STORAGE::const_iterator	E = m_stalker->agent_manager().member().members().end();
-		for ( ; I != E; ++I)
-			(*I)->object().memory().visual().check_visibles();
-	}
-#endif
-
     if (m_object && g_actor)
     {
         if (m_object->is_relation_enemy(Actor()))
@@ -922,28 +898,11 @@ void CVisualMemoryManager::save(NET_Packet& packet) const
         // object params
         packet.w_u32((*I).m_object_params.m_level_vertex_id);
         packet.w_vec3((*I).m_object_params.m_position);
-#ifdef USE_ORIENTATION
-        packet.w_float((*I).m_object_params.m_orientation.yaw);
-        packet.w_float((*I).m_object_params.m_orientation.pitch);
-        packet.w_float((*I).m_object_params.m_orientation.roll);
-#endif // USE_ORIENTATION
        // self params
         packet.w_u32((*I).m_self_params.m_level_vertex_id);
         packet.w_vec3((*I).m_self_params.m_position);
-#ifdef USE_ORIENTATION
-        packet.w_float((*I).m_self_params.m_orientation.yaw);
-        packet.w_float((*I).m_self_params.m_orientation.pitch);
-        packet.w_float((*I).m_self_params.m_orientation.roll);
-#endif // USE_ORIENTATION
-#ifdef USE_LEVEL_TIME
         packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_level_time) : 0);
-#endif // USE_LAST_LEVEL_TIME
-#ifdef USE_LEVEL_TIME
         packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_last_level_time) : 0);
-#endif // USE_LAST_LEVEL_TIME
-#ifdef USE_FIRST_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
-#endif // USE_FIRST_LEVEL_TIME
         packet.w_u64((*I).m_visible.flags);
     }
 
@@ -973,34 +932,15 @@ void CVisualMemoryManager::load(IReader& packet)
         // object params
         object.m_object_params.m_level_vertex_id = packet.r_u32();
         packet.r_fvector3(object.m_object_params.m_position);
-#ifdef USE_ORIENTATION
-        packet.r_float(object.m_object_params.m_orientation.yaw);
-        packet.r_float(object.m_object_params.m_orientation.pitch);
-        packet.r_float(object.m_object_params.m_orientation.roll);
-#endif
         // self params
         object.m_self_params.m_level_vertex_id = packet.r_u32();
         packet.r_fvector3(object.m_self_params.m_position);
-#ifdef USE_ORIENTATION
-        packet.r_float(object.m_self_params.m_orientation.yaw);
-        packet.r_float(object.m_self_params.m_orientation.pitch);
-        packet.r_float(object.m_self_params.m_orientation.roll);
-#endif
-#ifdef USE_LEVEL_TIME
         VERIFY(Device.dwTimeGlobal >= object.m_level_time);
         object.m_level_time = packet.r_u32();
         object.m_level_time = Device.dwTimeGlobal - object.m_level_time;
-#endif // USE_LEVEL_TIME
-#ifdef USE_LAST_LEVEL_TIME
         VERIFY(Device.dwTimeGlobal >= object.m_last_level_time);
         object.m_last_level_time = packet.r_u32();
         object.m_last_level_time = Device.dwTimeGlobal - object.m_last_level_time;
-#endif // USE_LAST_LEVEL_TIME
-#ifdef USE_FIRST_LEVEL_TIME
-        VERIFY(Device.dwTimeGlobal >= (*I).m_first_level_time);
-        object.m_first_level_time = packet.r_u32();
-        object.m_first_level_time = Device.dwTimeGlobal - object.m_first_level_time;
-#endif // USE_FIRST_LEVEL_TIME
         object.m_visible.assign(packet.r_u64());
 
         if (object.m_object)

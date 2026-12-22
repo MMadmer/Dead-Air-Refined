@@ -315,8 +315,6 @@ public:
 
 CRenderTarget::CRenderTarget()
 {
-    ZoneScoped;
-
     static constexpr pcstr SAMPLE_DEFS[] = { "0", "1", "2", "3", "4", "5", "6", "7" };
 
     if (!strstr(Core.Params, "-smap"))
@@ -1041,14 +1039,6 @@ CRenderTarget::CRenderTarget()
 
     // The async lane's state: the depth alias of the march's early-out, the compute shaders.
     da_async_targets_create(*this);
-
-#if 0 // OpenGL: kept for historical reasons
-    // Flip
-    t_base = RImplementation.Resources->_CreateTexture(r2_base);
-    t_base->surface_set(GL_TEXTURE_2D, get_base_rt());
-    s_flip.create("effects" DELIMITER "screen_set", r2_base);
-    g_flip.create(FVF::F_TL, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-#endif
 
     //
     dwWidth[RCache.context_id] = Device.dwWidth;

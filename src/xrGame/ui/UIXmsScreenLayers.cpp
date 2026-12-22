@@ -129,7 +129,6 @@ void CUIXmsScreenLayers::AddLayer(const XMS::Module& module, const XMS::ScreenLa
 
 bool CUIXmsScreenLayers::AddPage(const XMS::Module& module, const XMS::ScreenLayer& layer, CUIStatic* st, const Frect& place)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     const u32 w = u32(iCeil(place.width() / UI_BASE_WIDTH * float(Device.dwWidth)));
     const u32 h = u32(iCeil(place.height() / UI_BASE_HEIGHT * float(Device.dwHeight)));
     if (!w || !h)
@@ -171,7 +170,4 @@ bool CUIXmsScreenLayers::AddPage(const XMS::Module& module, const XMS::ScreenLay
     m_pictures.emplace_back(id);
     st->CreateShader((xr_string(DA_MEDIA_PICTURE) + id).c_str(), "hud" DELIMITER "default");
     return true;
-#else
-    return false;
-#endif
 }

@@ -83,8 +83,6 @@ void occRasterizer::clear()
 
 void occRasterizer::propagade()
 {
-    ZoneScoped;
-
     // Clip-and-propagade zero level
     occTri** pFrame = get_frame();
     float* pDepth = get_depth();

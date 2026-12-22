@@ -17,8 +17,6 @@ extern bool g_bLoaded;
 IGame_Level::IGame_Level(bool game)
     : m_game(game), ObjectSpace(&g_pGamePersistent->SpatialSpace)
 {
-    ZoneScoped;
-
     R_ASSERT2(!g_pWorld, "a world is made while another one is up");
     m_pCameras = xr_new<CCameraManager>(true);
     if (game)
@@ -31,15 +29,11 @@ IGame_Level::IGame_Level(bool game)
     // A world without a game plays its sounds in the application's scene: the menu's music is there already.
     Sound = game ? GEnv.Sound->create_scene() : g_pGamePersistent->m_pSound;
     DefaultSoundScene = Sound;
-#ifndef MASTER_GOLD
     GEnv.Render->ResourcesDumpMemoryUsage();
-#endif
 }
 
 IGame_Level::~IGame_Level()
 {
-    ZoneScoped;
-
     if (strstr(Core.Params, "-nes_texture_storing"))
         GEnv.Render->ResourcesStoreNecessaryTextures();
     xr_delete(pLevel);
@@ -55,9 +49,7 @@ IGame_Level::~IGame_Level()
     DefaultSoundScene = g_pGamePersistent->m_pSound;
     if (m_game)
         GEnv.Sound->destroy_scene(Sound);
-#ifndef MASTER_GOLD
     GEnv.Render->ResourcesDumpMemoryUsage();
-#endif
 
     u32 m_base = 0, c_base = 0, m_lmaps = 0, c_lmaps = 0;
     if (GEnv.Render)
@@ -70,8 +62,6 @@ IGame_Level::~IGame_Level()
 
 void IGame_Level::net_Stop()
 {
-    ZoneScoped;
-
     // XXX: why update 6 times?
     for (int i = 0; i < 6; i++)
         Objects.Update(false);
@@ -110,8 +100,6 @@ void remapping_materials_callback(CDB::TRI* T, u32 Tcnt, xr_map<u16, shared_str>
 
 void IGame_Level::LoadWorld(u32 dwNum)
 {
-    ZoneScoped;
-
     // Initialize level data
     g_pGamePersistent->Level_Set(dwNum);
     string_path temp;
@@ -159,8 +147,6 @@ void IGame_Level::LoadWorld(u32 dwNum)
 
 bool IGame_Level::Load(u32 dwNum)
 {
-    ZoneScoped;
-
     LoadWorld(dwNum);
 
     // Objects
@@ -184,8 +170,6 @@ bool IGame_Level::Load(u32 dwNum)
 int psNET_DedicatedSleep = 5;
 void IGame_Level::OnRender()
 {
-    ZoneScoped;
-
     if (GEnv.isDedicatedServer)
     {
         Sleep(psNET_DedicatedSleep);
@@ -205,8 +189,6 @@ void IGame_Level::OnRender()
 
 void IGame_Level::OnFrame()
 {
-    ZoneScoped;
-
     SoundEvent_Dispatch();
 
     // Log ("- level:on-frame: ",u32(Device.dwFrame));
@@ -352,7 +334,6 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
 
 void IGame_Level::SoundEvent_Dispatch()
 {
-    ZoneScoped;
     while (!snd_Events.empty())
     {
         _esound_delegate& D = snd_Events.back();

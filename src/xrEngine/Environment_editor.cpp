@@ -8,7 +8,6 @@
 
 #include "editor_helper.h"
 
-#ifndef MASTER_GOLD
 namespace
 {
 bool window_weather_cycle = false;
@@ -53,11 +52,9 @@ bool ConfigStyleSelector(pcstr label, bool& soc_style)
         "(look at the environment color in the mixer category)");
 }
 } // namespace
-#endif
 
 void CEnvDescriptor::ed_show_params(const CEnvironment& env)
 {
-#ifndef MASTER_GOLD
     using namespace xray::imgui;
 
     ScopeID scope(this);
@@ -242,12 +239,10 @@ void CEnvDescriptor::ed_show_params(const CEnvironment& env)
 
         ImGui::DragFloat("wind velocity", &wind_velocity, 1.0f, 0.0f, 1000.0f);
     }
-#endif
 }
 
 void CEnvDescriptorMixer::ed_show_params(const CEnvironment& env)
 {
-#ifndef MASTER_GOLD
     using namespace xray::imgui;
 
     CEnvDescriptor::ed_show_params(env);
@@ -264,12 +259,10 @@ void CEnvDescriptorMixer::ed_show_params(const CEnvironment& env)
         ImGui::DragFloat("fog near", &fog_near);
         ImGui::DragFloat("fog far", &fog_far);
     }
-#endif
 }
 
 void CEnvironment::on_tool_frame()
 {
-#ifndef MASTER_GOLD
     if (!get_open_state())
         return;
 
@@ -498,10 +491,8 @@ void CEnvironment::on_tool_frame()
         } // if (ImGui::CollapsingHeader("Live edit", ImGuiTreeNodeFlags_DefaultOpen))
     }
     ImGui::End();
-#endif
 }
 
-#ifndef MASTER_GOLD
 void ShowLevelWeathers()
 {
     ImGui::Begin("level weathers");
@@ -518,4 +509,3 @@ void ShowLevelWeathers()
 
     ImGui::End();
 }
-#endif

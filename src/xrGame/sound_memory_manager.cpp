@@ -28,18 +28,10 @@
 #include "da_ai_senses.h"
 #include "stalker_sound_data_visitor.h" // [ai:comms] hook
 
-#ifndef MASTER_GOLD
 #include "Actor.h"
 #include "ai_debug.h"
-#endif // MASTER_GOLD
 
 #define SILENCE
-//#define SAVE_OWN_SOUNDS
-//#define SAVE_OWN_ITEM_SOUNDS
-#define SAVE_NON_ALIVE_OBJECT_SOUNDS
-#define SAVE_FRIEND_ITEM_SOUNDS
-#define SAVE_FRIEND_SOUNDS
-//#define SAVE_VISIBLE_OBJECT_SOUNDS
 
 const float COMBAT_SOUND_PERCEIVE_RADIUS_SQR = _sqr(5.f);
 
@@ -124,10 +116,8 @@ IC bool is_sound_type(int s, const ESoundTypes& t) { return ((s & t) == t); }
 void CSoundMemoryManager::feel_sound_new(
     IGameObject* object, int sound_type, CSound_UserDataPtr user_data, const Fvector& position, float sound_power)
 {
-#ifndef MASTER_GOLD
     if (object && smart_cast<CActor*>(object) && psAI_Flags.test(aiIgnoreActor))
         return;
-#endif // MASTER_GOLD
 
     VERIFY(_valid(sound_power));
     if (!m_sounds)
@@ -262,47 +252,18 @@ void CSoundMemoryManager::add(const CSoundObject& sound_object, bool check_for_e
 
 void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const Fvector& position, float sound_power)
 {
-#ifndef SAVE_OWN_SOUNDS
     // we do not want to save our own sounds
     if (object && (m_object->ID() == object->ID()))
         return;
-#endif
 
-#ifndef SAVE_OWN_ITEM_SOUNDS
     // we do not want to save the sounds which was from the items we own
     if (object && object->H_Parent() && (object->H_Parent()->ID() == m_object->ID()))
         return;
-#endif
 
-#ifndef SAVE_NON_ALIVE_OBJECT_SOUNDS
-    // we do not want to save sounds from the non-alive objects (?!)
-    if (object && !m_object->memory().enemy().selected() && !smart_cast<const CEntityAlive*>(object))
-        return;
-#endif
-
-#ifndef SAVE_FRIEND_ITEM_SOUNDS
-    // we do not want to save sounds from the teammates items
-    CEntityAlive* me = m_object;
-    if (object && object->H_Parent() &&
-        (me->tfGetRelationType(smart_cast<const CEntityAlive*>(object->H_Parent())) == ALife::eRelationTypeFriend))
-        return;
-#endif
-
-#ifndef SAVE_FRIEND_SOUNDS
     const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(object);
-    // we do not want to save sounds from the teammates
-    if (entity_alive && me && (me->tfGetRelationType(entity_alive) == ALife::eRelationTypeFriend))
-        return;
-#endif
-
-#ifndef SAVE_VISIBLE_OBJECT_SOUNDS
-#ifdef SAVE_FRIEND_SOUNDS
-    const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(object);
-#endif
     // we do not save sounds from the objects we see (?!)
     if (m_object->memory().visual().visible_now(entity_alive))
         return;
-#endif
 
     const CGameObject* game_object = smart_cast<const CGameObject*>(object);
     if (!game_object && object)
@@ -319,12 +280,6 @@ void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const F
             !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
         if (!game_object)
             sound_object.m_object_params.m_position = position;
-#ifdef USE_FIRST_GAME_TIME
-        sound_object.m_first_game_time = Level().GetGameTime();
-#endif
-#ifdef USE_FIRST_LEVEL_TIME
-        sound_object.m_first_level_time = Device.dwTimeGlobal;
-#endif
         add(sound_object);
     }
     else
@@ -435,28 +390,11 @@ void CSoundMemoryManager::save(NET_Packet& packet) const
         // object params
         packet.w_u32((*I).m_object_params.m_level_vertex_id);
         packet.w_vec3((*I).m_object_params.m_position);
-#ifdef USE_ORIENTATION
-        packet.w_float((*I).m_object_params.m_orientation.yaw);
-        packet.w_float((*I).m_object_params.m_orientation.pitch);
-        packet.w_float((*I).m_object_params.m_orientation.roll);
-#endif // USE_ORIENTATION
         // self params
         packet.w_u32((*I).m_self_params.m_level_vertex_id);
         packet.w_vec3((*I).m_self_params.m_position);
-#ifdef USE_ORIENTATION
-        packet.w_float((*I).m_self_params.m_orientation.yaw);
-        packet.w_float((*I).m_self_params.m_orientation.pitch);
-        packet.w_float((*I).m_self_params.m_orientation.roll);
-#endif // USE_ORIENTATION
-#ifdef USE_LEVEL_TIME
         packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_level_time) : 0);
-#endif // USE_LAST_LEVEL_TIME
-#ifdef USE_LEVEL_TIME
         packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_last_level_time) : 0);
-#endif // USE_LAST_LEVEL_TIME
-#ifdef USE_FIRST_LEVEL_TIME
-        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_first_level_time) : 0);
-#endif // USE_FIRST_LEVEL_TIME
         packet.w_u32((*I).m_sound_type);
         packet.w_float((*I).m_power);
     }
@@ -486,34 +424,15 @@ void CSoundMemoryManager::load(IReader& packet)
         // object params
         object.m_object_params.m_level_vertex_id = packet.r_u32();
         packet.r_fvector3(object.m_object_params.m_position);
-#ifdef USE_ORIENTATION
-        packet.r_float(object.m_object_params.m_orientation.yaw);
-        packet.r_float(object.m_object_params.m_orientation.pitch);
-        packet.r_float(object.m_object_params.m_orientation.roll);
-#endif
         // self params
         object.m_self_params.m_level_vertex_id = packet.r_u32();
         packet.r_fvector3(object.m_self_params.m_position);
-#ifdef USE_ORIENTATION
-        packet.r_float(object.m_self_params.m_orientation.yaw);
-        packet.r_float(object.m_self_params.m_orientation.pitch);
-        packet.r_float(object.m_self_params.m_orientation.roll);
-#endif
-#ifdef USE_LEVEL_TIME
         VERIFY(Device.dwTimeGlobal >= object.m_level_time);
         object.m_level_time = packet.r_u32();
         object.m_level_time = Device.dwTimeGlobal - object.m_level_time;
-#endif // USE_LEVEL_TIME
-#ifdef USE_LAST_LEVEL_TIME
         VERIFY(Device.dwTimeGlobal >= object.m_last_level_time);
         object.m_last_level_time = packet.r_u32();
         object.m_last_level_time = Device.dwTimeGlobal - object.m_last_level_time;
-#endif // USE_LAST_LEVEL_TIME
-#ifdef USE_FIRST_LEVEL_TIME
-        VERIFY(Device.dwTimeGlobal >= (*I).m_first_level_time);
-        object.m_first_level_time = packet.r_u32();
-        object.m_first_level_time = Device.dwTimeGlobal - object.m_first_level_time;
-#endif // USE_FIRST_LEVEL_TIME
         object.m_sound_type = (ESoundTypes)packet.r_u32();
         object.m_power = packet.r_float();
 

@@ -79,7 +79,6 @@ CInventoryItem::~CInventoryItem()
     conditionDrainRates.erase(this);
     delete_data(m_net_updateData);
 
-#ifndef MASTER_GOLD
     bool B_GOOD = (!m_pInventory ||
         (std::find(m_pInventory->m_all.begin(), m_pInventory->m_all.end(), this) == m_pInventory->m_all.end()));
     if (!B_GOOD)
@@ -92,7 +91,6 @@ CInventoryItem::~CInventoryItem()
         Msg("! ERROR item_id[%d] H_Parent=[%s][%d] [%d]", object().ID(), p ? p->cName().c_str() : "none",
             p ? p->ID() : -1, Device.dwFrame);
     }
-#endif // #ifndef MASTER_GOLD
 }
 
 void CInventoryItem::Load(LPCSTR section)
@@ -912,20 +910,6 @@ void CInventoryItem::PH_A_CrPr()
         object().PPhysicsShell()->GetGlobalTransformDynamic(&object().XFORM());
         K->CalculateBones_Invalidate();
         K->CalculateBones(TRUE);
-#if 0
-		Fbox bb= BoundingBox	();
-		DBG_OpenCashedDraw		();
-		Fvector c,r,p;
-		bb.get_CD(c,r );
-		XFORM().transform_tiny(p,c);
-		DBG_DrawAABB( p, r,color_xrgb(255, 0, 0));
-		//PPhysicsShell()->XFORM().transform_tiny(c);
-		Fmatrix mm;
-		PPhysicsShell()->GetGlobalTransformDynamic(&mm);
-		mm.transform_tiny(p,c);
-		DBG_DrawAABB( p, r,color_xrgb(0, 255, 0));
-		DBG_ClosedCashedDraw	(50000);
-#endif
         object().spatial_move();
         m_just_after_spawn = false;
 

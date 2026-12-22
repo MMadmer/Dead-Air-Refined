@@ -4,7 +4,7 @@
 #include "StdAfx.h"
 #include "RemoteConfig.h"
 
-#if defined(XR_PLATFORM_WINDOWS) && __has_include("RemoteConfigSecrets.local.h")
+#if __has_include("RemoteConfigSecrets.local.h")
 #include "RemoteConfigSecrets.local.h"
 #include "xrCore/ProductVersion.h"
 

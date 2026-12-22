@@ -69,11 +69,9 @@ void prune_inactive_level_caches(const std::filesystem::path& activeCacheFile)
         if (!containsCacheFile)
             continue;
 
-#ifdef _WIN32
         const DWORD attributes = GetFileAttributesW(entry.path().c_str());
         if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_REPARSE_POINT))
             continue;
-#endif
 
         // Keep the virtual file index synchronized with files removed from disk.
         const std::string directory = entry.path().string() + DELIMITER;
@@ -85,10 +83,8 @@ void prune_inactive_level_caches(const std::filesystem::path& activeCacheFile)
             error.clear();
     }
 
-#ifndef MASTER_GOLD
     if (removedDirectories)
         Msg("* Removed %u inactive level cache director%s", removedDirectories, removedDirectories == 1 ? "y" : "ies");
-#endif
 }
 } // namespace
 
@@ -118,8 +114,6 @@ CObjectSpace::~CObjectSpace()
 int CObjectSpace::GetNearest(xr_vector<ISpatial*>& q_spatial, xr_vector<IGameObject*>& q_nearest, const Fvector& point,
     float range, IGameObject* ignore_object)
 {
-    ZoneScoped;
-
     q_spatial.clear();
     // Query objects
     q_nearest.clear();
@@ -403,8 +397,6 @@ void CObjectSpace::Load(IReader* F,
     CDB::remapping_materials_callback remapping_materials_callback,
     u32 knownSourceCrc)
 {
-    ZoneScoped;
-
     static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
     m_serialize = serialize_callback;
     m_deserialize = deserialize_callback;
@@ -509,8 +501,6 @@ void CObjectSpace::Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H,
     CDB::remapping_materials_callback remapping_materials_callback,
     IReader* cacheStream /*= nullptr*/)
 {
-    ZoneScoped;
-
     R_ASSERT(CFORM_CURRENT_VERSION == H.version);
 
     string_path file_name;
@@ -532,9 +522,7 @@ void CObjectSpace::Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H,
     }
     if (use_cache && cacheStream)
     {
-#ifndef MASTER_GOLD
         Msg("* Loading ObjectSpace cache from level.cform...");
-#endif
 
         // Load geometry
         Static.load_geom(verts, H.vertcount, tris, H.facecount);
@@ -558,16 +546,12 @@ void CObjectSpace::Create(Fvector* verts, CDB::TRI* tris, const hdrCFORM& H,
     }
     else if (use_cache && FS.exist(file_name) && Static.deserialize(file_name, skip_crc32_check, deserialize_callback))
     {
-#ifndef MASTER_GOLD
         Msg("* Loaded ObjectSpace cache (%s)...", file_name);
-#endif
     }
     else
     {
-#ifndef MASTER_GOLD
         Msg("* ObjectSpace cache for '%s' was not loaded. "
             "Building the model from scratch..", file_name);
-#endif
         Static.build(verts, H.vertcount, tris, H.facecount, build_callback);
 
         if (use_cache)
@@ -589,8 +573,6 @@ void CObjectSpace::AttachTerrain(vox_collider* collider, const Fbox& box)
 void CObjectSpace::Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>& add_verts,
     const xr_vector<CDB::TRI>& add_tris, u32 hash)
 {
-    ZoneScoped;
-
     static const bool use_cache = !strstr(Core.Params, "-no_cdb_cache");
     static const bool skip_crc32_check = strstr(Core.Params, "-skip_cdb_cache_crc32_check");
     const u32 nv = u32(Static.get_verts_count()), nt = u32(Static.get_tris_count());
@@ -635,9 +617,7 @@ void CObjectSpace::Edit(const xr_vector<u32>& removed, const xr_vector<Fvector>&
     Static.set_model_crc32(crc);
     if (use_cache && FS.exist(file_name) && Static.deserialize(file_name, skip_crc32_check, m_deserialize))
     {
-#ifndef MASTER_GOLD
         Msg("* Loaded the changed ObjectSpace from its cache (%s)", file_name);
-#endif
         return;
     }
     // (The triangles carry the game's material indices already: no build callback.)

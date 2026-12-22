@@ -11,10 +11,6 @@
 #include "xrServer_Objects.h"
 #include "xrMessages.h"
 
-#ifdef AI_COMPILER
-#include "factory_api.h"
-#endif
-
 namespace
 {
 constexpr u32 LegacySavePacketPadding = 256;

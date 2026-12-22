@@ -3,18 +3,10 @@
 #pragma once
 
 #include "lzhuf.h"
-#if defined(XR_PLATFORM_WINDOWS)
 #include <io.h>
-#endif
 #include <fcntl.h>
-#if defined(XR_PLATFORM_WINDOWS)
 #include <sys\stat.h>
 #include <share.h>
-#endif
-
-#if defined(XR_PLATFORM_BSD)
-#define _sys_errlist sys_errlist
-#endif
 
 void* FileDownload(pcstr fn, size_t* pdwSize = nullptr);
 void FileCompress(pcstr fn, pcstr sign, void* data, size_t size);
@@ -38,14 +30,12 @@ public:
             // Not inherited: a child the engine starts (the NGX driver updater outlives the game) would keep
             // the log and every open file locked after the engine exits.
             const int handle = _sopen(conv_fn, _O_WRONLY | _O_TRUNC | _O_CREAT | _O_BINARY | _O_NOINHERIT, SH_DENYWR);
-#ifndef MASTER_GOLD
             if (handle == -1)
             {
                 string1024 error;
                 xr_strerror(errno, error, sizeof(error));
                 Msg("! Can't create file: '%s'. Error: '%s'.", conv_fn, error);
             }
-#endif
             hf = _fdopen(handle, "wb");
         }
         else
@@ -67,14 +57,12 @@ public:
         {
             fclose(hf);
             // release RO attrib
-#if defined(XR_PLATFORM_WINDOWS)
             u32 dwAttr = GetFileAttributes(fName.c_str());
             if ((dwAttr != u32(-1)) && (dwAttr & FILE_ATTRIBUTE_READONLY))
             {
                 dwAttr &= ~FILE_ATTRIBUTE_READONLY;
                 SetFileAttributes(fName.c_str(), dwAttr);
             }
-#endif
         }
     }
     // kernel
@@ -115,9 +103,7 @@ public:
         if (hf)
         {
             fflush(hf);
-#if defined(XR_PLATFORM_WINDOWS)
             _commit(_fileno(hf));
-#endif
         }
     };
 };
@@ -152,13 +138,7 @@ public:
 class CVirtualFileReader final : public IReader
 {
 private:
-#if defined(XR_PLATFORM_WINDOWS)
     void *hSrcFile, *hSrcMap;
-#elif defined(XR_PLATFORM_POSIX)
-    int hSrcFile;
-#else
-#   error Select or add implementation for your platform
-#endif
 
 public:
     CVirtualFileReader(pcstr cFileName);

@@ -13,9 +13,7 @@
 
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
-#   ifndef MASTER_GOLD
 #   include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
-#   endif // MASTER_GOLD
 
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
@@ -91,10 +89,8 @@ const xr_token qgrass_distance_token[] =
 u32 ps_r2_smapsize = 2048;
 const xr_token qsmapsize_token[] =
 {
-#if !defined(MASTER_GOLD)
     { "256", 256 },
     { "512", 512 },
-#endif
     { "1024", 1024 },
     { "1032", 1032 },
     { "1536", 1536 },
@@ -1978,29 +1974,23 @@ public:
 };
 
 //  Allow real-time fog config reload
-#   ifndef MASTER_GOLD
 class CCC_Fog_Reload : public IConsole_Command
 {
 public:
     CCC_Fog_Reload(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
     void Execute(LPCSTR /*args*/) override { FluidManager.UpdateProfiles(); }
 };
-#   endif // MASTER_GOLD
 
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
 {
-    ZoneScoped;
-
     CMD3(CCC_Preset, "_preset", &ps_Preset, qpreset_token);
     CMD3(CCC_GrassDistance, "r__grass_distance", &ps_r__grass_distance, qgrass_distance_token);
 
     CMD4(CCC_Integer, "rs_skeleton_update", &psSkeletonUpdate, 2, 128);
-#ifndef MASTER_GOLD
     CMD1(CCC_DumpResources, "dump_resources");
     CMD1(CCC_MotionsStat, "stat_motions");
     CMD1(CCC_TexturesStat, "stat_textures");
-#endif
 
     CMD4(CCC_Float, "r__dtex_range", &r__dtex_range, 5, 175);
 
@@ -2194,7 +2184,6 @@ void xrRender_initconsole()
     CMD4(CCC_Integer, "r2_wait_sleep", &ps_r2_wait_sleep, 0, 1);
     CMD4(CCC_Integer, "r2_wait_timeout", &ps_r2_wait_timeout, 100, 1000);
 
-#ifndef MASTER_GOLD
     CMD4(CCC_Integer, "r2_dhemi_count", &ps_r2_dhemi_count, 4, 25);
     CMD4(CCC_Float, "r2_dhemi_sky_scale", &ps_r2_dhemi_sky_scale, 0.0f, 100.f);
     CMD4(CCC_Float, "r2_dhemi_light_scale", &ps_r2_dhemi_light_scale, 0, 100.f);
@@ -2203,8 +2192,6 @@ void xrRender_initconsole()
     CMD3(CCC_Mask, "rs_hom_depth_draw", &ps_r2_ls_flags_ext, R_FLAGEXT_HOM_DEPTH_DRAW);
     CMD3(CCC_Mask, "r2_shadow_cascede_zcul", &ps_r2_ls_flags_ext, R2FLAGEXT_SUN_ZCULLING);
     CMD3(CCC_Mask, "r2_shadow_cascede_old", &ps_r2_ls_flags_ext, R2FLAGEXT_SUN_OLD);
-
-#endif // DEBUG
 
     CMD4(CCC_Float, "r2_ls_depth_scale", &ps_r2_ls_depth_scale, 0.5, 1.5);
     CMD4(CCC_Float, "r2_ls_depth_bias", &ps_r2_ls_depth_bias, -0.5, +0.5);
@@ -2500,9 +2487,7 @@ void xrRender_initconsole()
     CMD3(CCC_Token, "r3_msaa_alphatest", &ps_r3_msaa_atest, qmsaa__atest_token);
 
 //  Allow real-time fog config reload
-#   ifndef MASTER_GOLD
     CMD1(CCC_Fog_Reload, "r3_fog_reload");
-#   endif
 
     CMD3(CCC_Mask, "r3_dynamic_wet_surfaces", &ps_r2_ls_flags, R3FLAG_DYN_WET_SURF);
     CMD4(CCC_Float, "r3_dynamic_wet_surfaces_near", &ps_r3_dyn_wet_surf_near, 5, 70);

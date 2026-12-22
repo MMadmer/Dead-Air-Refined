@@ -22,7 +22,6 @@ DX_OUTPUTDEBUGSTRING(strBuffer);
 
 DX_OUTPUTDEBUGSTRING(DX_STR_WRAP("\n"));
 
-#if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
 if (bPopMsgBox)
 {
     DX_CHAR strBufferFile[MAX_PATH];
@@ -45,8 +44,5 @@ if (bPopMsgBox)
     if (nResult == IDYES)
         DebugBreak();
 }
-#else
-UNREFERENCED_PARAMETER(bPopMsgBox);
-#endif
 
 return hr;

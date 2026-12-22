@@ -9,19 +9,14 @@
 #include "pch_script.h"
 #include "xrServer_Objects_Alife_Smartcovers.h"
 
-#ifndef AI_COMPILER
 #include "character_info.h"
-#endif
 
-#ifndef MASTER_GOLD
 #include "ai_space.h"
 #include "script_value_container_impl.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 extern SFillPropData fp_data;
-#endif // !MASTER_GOLD
 
-#ifndef MASTER_GOLD
 BOOL is_combat_cover(shared_str const& table_id)
 {
     if (table_id.size() == 0)
@@ -50,13 +45,10 @@ BOOL is_combat_cover(shared_str const& table_id)
 
     return (smart_cover::detail::parse_bool(table, "is_combat_cover") ? TRUE : FALSE);
 }
-#endif // !MASTER_GOLD
 
 CSE_SmartCover::CSE_SmartCover(LPCSTR section) : CSE_ALifeDynamicObject(section)
 {
-#ifndef MASTER_GOLD
     fp_data.inc();
-#endif
 
     m_enter_min_enemy_distance = pSettings->r_float(section, "enter_min_enemy_distance");
     m_exit_min_enemy_distance = pSettings->r_float(section, "exit_min_enemy_distance");
@@ -67,9 +59,7 @@ CSE_SmartCover::CSE_SmartCover(LPCSTR section) : CSE_ALifeDynamicObject(section)
 
 CSE_SmartCover::~CSE_SmartCover()
 {
-#ifndef MASTER_GOLD
     fp_data.dec();
-#endif
 }
 
 IServerEntityShape* CSE_SmartCover::shape() { return this; }
@@ -126,7 +116,6 @@ void CSE_SmartCover::STATE_Write(NET_Packet& tNetPacket)
 void CSE_SmartCover::UPDATE_Read(NET_Packet& tNetPacket) { inherited1::UPDATE_Read(tNetPacket); }
 void CSE_SmartCover::UPDATE_Write(NET_Packet& tNetPacket) { inherited1::UPDATE_Write(tNetPacket); }
 
-#ifndef MASTER_GOLD
 void CSE_SmartCover::FillProps(LPCSTR pref, PropItemVec& items)
 {
     PHelper().CreateFloat(items, PrepareKey(pref, s_name.c_str(), "hold position time"), &m_hold_position_time, 0.f, 60.f);
@@ -145,9 +134,7 @@ void CSE_SmartCover::FillProps(LPCSTR pref, PropItemVec& items)
         PHelper().CreateBOOL(items, PrepareKey(pref, s_name.c_str(), "can fire"), &m_can_fire);
     }
 }
-#endif // #ifndef MASTER_GOLD
 
-#ifndef MASTER_GOLD
 void CSE_SmartCover::set_loopholes_table_checker(BOOLValue* value)
 {
     value->OnChangeEvent.bind(this, &CSE_SmartCover::OnChangeLoopholes);
@@ -469,4 +456,3 @@ void CSE_SmartCover::on_render(
         draw_frustum(du, H.fov, H.range, 1.f, pos, dir, up, color_rgba(255, 0, 0, 255));
     }
 }
-#endif // !MASTER_GOLD

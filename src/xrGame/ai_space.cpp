@@ -29,7 +29,6 @@ CAI_Space& CAI_Space::GetInstance()
 {
     if (!g_ai_space)
     {
-        ZoneScopedN("Create AI Space");
         g_ai_space = xr_new<CAI_Space>();
         g_ai_space->init();
     }
@@ -38,8 +37,6 @@ CAI_Space& CAI_Space::GetInstance()
 
 void CAI_Space::init()
 {
-    ZoneScoped;
-
     R_ASSERT(!m_inited);
 
     if (!GEnv.isDedicatedServer)
@@ -60,8 +57,6 @@ void CAI_Space::init()
 
 CAI_Space::~CAI_Space()
 {
-    ZoneScoped;
-
     if (GEnv.ScriptEngine != nullptr)
     {
         m_events_notifier.FireEvent(EVENT_SCRIPT_ENGINE_RESET);
@@ -73,11 +68,6 @@ CAI_Space::~CAI_Space()
 
 void CAI_Space::RegisterScriptClasses()
 {
-    ZoneScoped;
-
-#ifdef DBG_DISABLE_SCRIPTS
-    return;
-#else
     string_path S;
     FS.update_path(S, "$game_config$", "script.ltx");
     CInifile* l_tpIniFile = xr_new<CInifile>(S);
@@ -102,16 +92,10 @@ void CAI_Space::RegisterScriptClasses()
         }
         result(const_cast<CObjectFactory*>(&object_factory()));
     }
-#endif
 }
 
 void CAI_Space::LoadCommonScripts()
 {
-    ZoneScoped;
-
-#ifdef DBG_DISABLE_SCRIPTS
-    return;
-#else
     string_path S;
     FS.update_path(S, "$game_config$", "script.ltx");
     CInifile* l_tpIniFile = xr_new<CInifile>(S);
@@ -133,27 +117,20 @@ void CAI_Space::LoadCommonScripts()
         }
     }
     xr_delete(l_tpIniFile);
-#endif
 }
 
 void CAI_Space::SetupScriptEngine()
 {
-    ZoneScoped;
-
     GEnv.ScriptEngine->init(xray::script_export::node::export_all, true);
     RegisterScriptClasses();
     object_factory().register_script();
     LoadCommonScripts();
 
-#ifndef MASTER_GOLD
     g_object_factory->init_spawn_data();
-#endif
 }
 
 void CAI_Space::RestartScriptEngine()
 {
-    ZoneScoped;
-
     if (GEnv.ScriptEngine != nullptr)
     {
         m_events_notifier.FireEvent(EVENT_SCRIPT_ENGINE_RESET);
@@ -172,8 +149,6 @@ void CAI_Space::RestartScriptEngine()
 
 void CAI_Space::load(LPCSTR level_name)
 {
-    ZoneScoped;
-
     VERIFY(m_game_graph);
 
     unload(true);
@@ -203,8 +178,6 @@ void CAI_Space::unload(bool reload)
 {
     if (GEnv.isDedicatedServer)
         return;
-
-    ZoneScoped;
 
     GEnv.ScriptEngine->unload();
     m_doors_manager.reset(nullptr);

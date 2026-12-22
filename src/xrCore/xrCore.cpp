@@ -3,16 +3,9 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <mmsystem.h>
 #include <objbase.h>
 #pragma comment(lib, "winmm.lib")
-#elif defined(XR_PLATFORM_POSIX)
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <pwd.h>
-#include <unistd.h>
-#endif
 #include "xrCore.h"
 #include "xrCore/_std_extensions.h"
 #include "Threading/TaskManager.hpp"
@@ -32,24 +25,6 @@ static u32 init_counter = 0;
 
 #define DO_EXPAND(...) __VA_ARGS__##1
 #define EXPAND(VAL) DO_EXPAND(VAL)
-
-#ifdef CI
-#if EXPAND(CI) == 1
-#undef CI
-#endif
-#endif
-
-#ifdef APPVEYOR
-#if EXPAND(APPVEYOR) == 1
-#undef APPVEYOR
-#endif
-#endif
-
-#ifdef GITHUB_ACTIONS
-#if EXPAND(GITHUB_ACTIONS) == 1
-#undef GITHUB_ACTIONS
-#endif
-#endif
 
 #ifndef GIT_INFO_CURRENT_COMMIT
 #define GIT_INFO_CURRENT_COMMIT "unknown"
@@ -137,24 +112,6 @@ void xrCore::PrintBuildInfo()
     pcstr commit    = GetBuildCommit();
     pcstr branch    = GetBuildBranch();
 
-#if defined(CI)
-#   if defined(APPVEYOR)
-    name            = "AppVeyor";
-    buildUniqueId   = APPVEYOR_BUILD_ID;
-    buildId         = APPVEYOR_BUILD_VERSION;
-    builder         = APPVEYOR_ACCOUNT_NAME;
-#   elif defined(GITHUB_ACTIONS)
-    name            = "GitHub Actions";
-    buildUniqueId   = GITHUB_RUN_ID;
-    buildId         = GITHUB_RUN_NUMBER;
-    builder         = GITHUB_REPOSITORY;
-#else
-#   pragma TODO("PrintBuildInfo for other CIs")
-    name            = "CI";
-    builder         = "Unknown CI";
-#   endif
-#endif
-
     string512 buf;
     strconcat(buf, name, " build "); // "%s build "
 
@@ -176,15 +133,12 @@ void xrCore::PrintBuildInfo()
 
 void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs, pcstr fs_fname, bool plugin)
 {
-    ZoneScoped;
     xr_strcpy(ApplicationName, _ApplicationName);
     PrintBuildInfo();
 
     if (0 == init_counter)
     {
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64)
         R_ASSERT2(CPU::HasSSE2, "Your CPU must support SSE2.");
-#endif
 
         PluginMode = plugin;
         if (commandLine)
@@ -195,7 +149,6 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         // Shared string pool diagnostics: verify + sweep statistics on every clean().
         g_shared_str_debug = !!strstr(Params, "-str_debug");
 
-#if defined(XR_PLATFORM_WINDOWS)
         timeBeginPeriod(1);
         CoInitializeEx(nullptr, COINIT_MULTITHREADED); // needed for OpenAL initialization
 
@@ -205,69 +158,15 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         GetModuleFileName(GetModuleHandle("xrCore"), fn, sizeof(fn));
         xr_split_folder(fn, dr, di);
         strconcat(sizeof(ApplicationPath), ApplicationPath, dr, di);
-#elif defined(XR_PLATFORM_POSIX)
-        if (const char* base_path = SDL_GetBasePath())
-            SDL_strlcpy(ApplicationPath, base_path, sizeof(ApplicationPath));
-        else
-        {
-            char* pref_path;
-            if (strstr(Core.Params, "-shoc") || strstr(Core.Params, "-soc"))
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Shadow of Chernobyl");
-            else if (strstr(Core.Params, "-cs"))
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Clear Sky");
-            else
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
-            SDL_strlcpy(ApplicationPath, pref_path, sizeof(ApplicationPath));
-            SDL_free(pref_path);
-        }
-#else
-#   error Select or add implementation for your platform
-#endif
 
-#ifdef _EDITOR
-        // working path
-        if (strstr(Params, "-wf"))
-        {
-            string_path c_name;
-            sscanf(strstr(Core.Params, "-wf ") + 4, "%[^ ] ", c_name);
-            SetCurrentDirectory(c_name);
-        }
-#endif
-
-#if defined(XR_PLATFORM_WINDOWS)
         GetCurrentDirectory(sizeof(WorkingPath), WorkingPath);
-#elif defined(XR_PLATFORM_POSIX)
-        getcwd(WorkingPath, sizeof(WorkingPath));
-#else
-#   error Select or add implementation for your platform
-#endif
 
-#if defined(XR_PLATFORM_WINDOWS)
         // User/Comp Name
         DWORD sz_user = sizeof(UserName);
         GetUserName(UserName, &sz_user);
 
         DWORD sz_comp = sizeof(CompName);
         GetComputerName(CompName, &sz_comp);
-#elif defined(XR_PLATFORM_POSIX)
-        uid_t uid = geteuid();
-        struct passwd *pw = getpwuid(uid);
-        if (pw)
-        {
-            strncpy(UserName, pw->pw_gecos, sizeof(UserName) - 1);
-            if (UserName[0] == '\0')
-                strncpy(UserName, pw->pw_name, sizeof(UserName) - 1);
-        }
-        else
-            Msg("! Failed to get user name");
-
-        if (gethostname(CompName, sizeof(CompName)) == 0)
-            CompName[sizeof(CompName) - 1] = '\0';
-        else
-            Msg("! Failed to get computer name");
-#else
-#   error Select or add implementation for your platform
-#endif
 
         SanitizeString(UserName);
         SanitizeString(CompName);
@@ -306,21 +205,12 @@ void xrCore::Initialize(pcstr _ApplicationName, pcstr commandLine, bool init_fs,
         else
             flags &= ~CLocatorAPI::flCacheFiles;
 #endif // DEBUG
-#ifdef _EDITOR // for EDITORS - no cache
-        flags &= ~CLocatorAPI::flCacheFiles;
-#endif // _EDITOR
 
 // TODO Add proper check for CMake Windows build
-#if !defined(XR_PLATFORM_WINDOWS)
-        if (xr_stricmp(ApplicationPath, CMAKE_INSTALL_FULL_DATAROOTDIR) != 0)
-            flags |= CLocatorAPI::flScanAppRoot;
-#endif
 
-#ifndef _EDITOR
 #ifndef ELocatorAPIH
         if (strstr(Params, "-file_activity") != nullptr)
             flags |= CLocatorAPI::flDumpFileActivity;
-#endif
 #endif
         FS._initialize(flags, nullptr, fs_fname);
         EFS._initialize();
@@ -333,7 +223,6 @@ void xrCore::_destroy()
     --init_counter;
     if (0 == init_counter)
     {
-        ZoneScoped;
         FS._destroy();
         EFS._destroy();
         xr_FS = nullptr;
@@ -348,10 +237,8 @@ void xrCore::_destroy()
         TaskScheduler = nullptr;
         xr_free(Params);
         Memory._destroy();
-#ifdef XR_PLATFORM_WINDOWS
         CoUninitialize();
         timeEndPeriod(1);
-#endif
     }
 }
 

@@ -25,11 +25,9 @@ distribution.
 #ifndef TINYXML_INCLUDED
 #define TINYXML_INCLUDED
 
-#ifdef _MSC_VER
 #pragma warning(push)
 #pragma warning(disable : 4530)
 #pragma warning(disable : 4786)
-#endif
 
 #include <ctype.h>
 #include <stdio.h>
@@ -42,15 +40,9 @@ distribution.
 #define DEBUG
 #endif
 
-#define TIXML_USE_STL
 
-#ifdef TIXML_USE_STL
 #include <string>
 #define TIXML_STRING xr_string
-#else
-#include "tinystr.h"
-#define TIXML_STRING TiXmlString
-#endif
 
 // Deprecated library function hell. Compilers want to use the
 // new safe versions. This probably doesn't fully address the problem,
@@ -59,22 +51,16 @@ distribution.
 #define TIXML_SAFE
 
 #ifdef TIXML_SAFE
-#if defined(_MSC_VER) && (_MSC_VER >= 1400)
+#if _MSC_VER >= 1400
 // Microsoft visual studio, version 2005 and higher.
 #define TIXML_SNPRINTF _snprintf_s
 #define TIXML_SNSCANF _snscanf_s
 #define TIXML_SSCANF sscanf_s
-#elif defined(_MSC_VER) && (_MSC_VER >= 1200)
+#elif _MSC_VER >= 1200
 // Microsoft visual studio, version 6 and higher.
 //#pragma message( "Using _sn* functions." )
 #define TIXML_SNPRINTF _snprintf
 #define TIXML_SNSCANF _snscanf
-#define TIXML_SSCANF sscanf
-#elif defined(__GNUC__) && (__GNUC__ >= 3)
-// GCC version 3 and higher.s
-//#warning( "Using sn* functions." )
-#define TIXML_SNPRINTF snprintf
-#define TIXML_SNSCANF snscanf
 #define TIXML_SSCANF sscanf
 #else
 #define TIXML_SSCANF sscanf
@@ -278,10 +264,8 @@ protected:
         return false; // Again, only truly correct for English/Latin...but usually works.
     }
 
-#ifdef TIXML_USE_STL
 // static bool	StreamWhiteSpace( std::istream * in, TIXML_STRING * tag );
 // static bool StreamTo( std::istream * in, int character, TIXML_STRING * tag );
-#endif
 
     /*	Reads an XML name into the string provided. Returns
         a pointer just past the last character of the name,
@@ -404,7 +388,6 @@ class XRCORE_API TiXmlNode : public TiXmlBase
     friend class TiXmlElement;
 
 public:
-#ifdef TIXML_USE_STL
 
     /** An input stream operator, for every class. Tolerant of newlines and
         formatting, but doesn't expect them.
@@ -431,8 +414,6 @@ public:
 
     /// Appends the XML node or attribute to a xr_string.
     friend xr_string& operator<<(xr_string& out, const TiXmlNode& base);
-
-#endif
 
     /** The types of XML nodes supported by TinyXml. (All the
             unsupported types are picked up by UNKNOWN.)
@@ -463,13 +444,11 @@ public:
         The subclasses will wrap this function.
     */
     const char* Value() const { return value.c_str(); }
-#ifdef TIXML_USE_STL
     /** Return Value() as a xr_string. If you only use STL,
         this is more efficient than calling Value().
         Only available in STL mode.
     */
     const xr_string& ValueStr() const { return value; }
-#endif
 
     const TIXML_STRING& ValueTStr() const { return value; }
     /** Changes the value of the node. Defined as:
@@ -482,10 +461,8 @@ public:
         @endverbatim
     */
     void SetValue(const char* _value) { value = _value; }
-#ifdef TIXML_USE_STL
     /// STL xr_string form.
     void SetValue(const xr_string& _value) { value = _value; }
-#endif
 
     /// Delete all the children of this node. Does not affect 'this'.
     void Clear();
@@ -520,7 +497,6 @@ public:
         return const_cast<TiXmlNode*>((const_cast<const TiXmlNode*>(this))->LastChild(_value));
     }
 
-#ifdef TIXML_USE_STL
     const TiXmlNode* FirstChild(const xr_string& _value) const
     {
         return FirstChild(_value.c_str());
@@ -531,7 +507,6 @@ public:
         return LastChild(_value.c_str());
     } ///< STL xr_string form.
     TiXmlNode* LastChild(const xr_string& _value) { return LastChild(_value.c_str()); } ///< STL xr_string form.
-#endif
 
     /** An alternate way to walk the children of a node.
         One way to iterate over nodes is:
@@ -562,7 +537,6 @@ public:
         return const_cast<TiXmlNode*>((const_cast<const TiXmlNode*>(this))->IterateChildren(_value, previous));
     }
 
-#ifdef TIXML_USE_STL
     const TiXmlNode* IterateChildren(const xr_string& _value, const TiXmlNode* previous) const
     {
         return IterateChildren(_value.c_str(), previous);
@@ -571,7 +545,6 @@ public:
     {
         return IterateChildren(_value.c_str(), previous);
     } ///< STL xr_string form.
-#endif
 
     TiXmlNode* LinkEndChild(TiXmlNode* addThis);
 
@@ -592,7 +565,6 @@ public:
         return const_cast<TiXmlNode*>((const_cast<const TiXmlNode*>(this))->PreviousSibling(_prev));
     }
 
-#ifdef TIXML_USE_STL
     const TiXmlNode* PreviousSibling(const xr_string& _value) const
     {
         return PreviousSibling(_value.c_str());
@@ -606,7 +578,6 @@ public:
         return NextSibling(_value.c_str());
     } ///< STL xr_string form.
     TiXmlNode* NextSibling(const xr_string& _value) { return NextSibling(_value.c_str()); } ///< STL xr_string form.
-#endif
 
     /// Navigate to a sibling node.
     const TiXmlNode* NextSibling() const { return next; }
@@ -638,7 +609,6 @@ public:
         return const_cast<TiXmlElement*>((const_cast<const TiXmlNode*>(this))->NextSiblingElement(_next));
     }
 
-#ifdef TIXML_USE_STL
     const TiXmlElement* NextSiblingElement(const xr_string& _value) const
     {
         return NextSiblingElement(_value.c_str());
@@ -647,7 +617,6 @@ public:
     {
         return NextSiblingElement(_value.c_str());
     } ///< STL xr_string form.
-#endif
 
     /// Convenience function to get through elements.
     const TiXmlElement* FirstChildElement() const;
@@ -663,7 +632,6 @@ public:
         return const_cast<TiXmlElement*>((const_cast<const TiXmlNode*>(this))->FirstChildElement(_value));
     }
 
-#ifdef TIXML_USE_STL
     const TiXmlElement* FirstChildElement(const xr_string& _value) const
     {
         return FirstChildElement(_value.c_str());
@@ -672,7 +640,6 @@ public:
     {
         return FirstChildElement(_value.c_str());
     } ///< STL xr_string form.
-#endif
 
     /** Query the type (as an enumerated value, above) of this node.
         The possible types are: DOCUMENT, ELEMENT, COMMENT,
@@ -826,9 +793,7 @@ public:
 
     const char* Name() const { return name.c_str(); } ///< Return the name of this attribute.
     const char* Value() const { return value.c_str(); } ///< Return the value of this attribute.
-#ifdef TIXML_USE_STL
     const xr_string& ValueStr() const { return value; } ///< Return the value of this attribute.
-#endif
     int IntValue() const; ///< Return the value of this attribute, converted to an integer.
     double DoubleValue() const; ///< Return the value of this attribute, converted to a double.
 
@@ -852,12 +817,10 @@ public:
     void SetIntValue(int _value); ///< Set the value from an integer.
     void SetDoubleValue(double _value); ///< Set the value from a double.
 
-#ifdef TIXML_USE_STL
     /// STL xr_string form.
     void SetName(const xr_string& _name) { name = _name; }
     /// STL xr_string form.
     void SetValue(const xr_string& _value) { value = _value; }
-#endif
 
     /// Get the next sibling attribute in the DOM. Returns null at end.
     const TiXmlAttribute* Next() const;
@@ -919,14 +882,11 @@ public:
     {
         return const_cast<TiXmlAttribute*>((const_cast<const TiXmlAttributeSet*>(this))->Find(_name));
     }
-#ifdef TIXML_USE_STL
     const TiXmlAttribute* Find(const xr_string& _name) const;
     TiXmlAttribute* Find(const xr_string& _name)
     {
         return const_cast<TiXmlAttribute*>((const_cast<const TiXmlAttributeSet*>(this))->Find(_name));
     }
-
-#endif
 
 private:
     //*ME:	Because of hidden/disabled copy-construktor in TiXmlAttribute (sentinel-element),
@@ -1117,14 +1077,12 @@ public:
         cdata = false;
     }
     virtual ~TiXmlText() {}
-#ifdef TIXML_USE_STL
     /// Constructor.
     TiXmlText(const xr_string& initValue) : TiXmlNode(TiXmlNode::TEXT)
     {
         SetValue(initValue);
         cdata = false;
     }
-#endif
 
     /// Queries whether this represents text using a CDATA section.
     bool CDATA() const { return cdata; }
@@ -1169,10 +1127,8 @@ class TiXmlDeclaration : public TiXmlNode
 public:
     /// Construct an empty declaration.
     TiXmlDeclaration() : TiXmlNode(TiXmlNode::DECLARATION) {}
-#ifdef TIXML_USE_STL
     /// Constructor.
     TiXmlDeclaration(const xr_string& _version, const xr_string& _encoding, const xr_string& _standalone);
-#endif
 
     /// Construct.
     TiXmlDeclaration(const char* _version, const char* _encoding, const char* _standalone);
@@ -1343,8 +1299,6 @@ private:
     bool useMicrosoftBOM; // the UTF-8 BOM were found when read. Note this, and try to write.
 };
 
-#ifdef _MSC_VER
 #pragma warning(pop)
-#endif
 
 #endif

@@ -141,9 +141,7 @@ public:
 
     gvk::Context* d3d_contexts_pool[R__NUM_CONTEXTS]{};
 
-#if !defined(_MAYA_EXPORT)
     stats_manager stats_manager;
-#endif
 private:
     enum class PresentTestState : u8
     {

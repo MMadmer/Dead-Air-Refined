@@ -67,9 +67,7 @@ public:
     void Process();
     void Update();
 
-#ifndef MASTER_GOLD
     bool Registered(ISheduled* object) const;
-#endif
     void Register(ISheduled* A, bool RT = false);
     void Unregister(ISheduled* A);
     void EnsureOrder(ISheduled* Before, ISheduled* After);

@@ -34,7 +34,6 @@
 #include "Dof7control.h"
 #include "mathTrig.h"
 
-// #define SRSDEBUG
 
 //
 // Constructor stores the T and S matrices and the
@@ -192,14 +191,6 @@ float get_circle_equation(const float ee[3], const float axis[3], const float po
     unitize(u);
 
     crossproduct(v, n, u);
-#if 0
-    printf("Circle equation\n");
-    printf("c = [%lf,%lf,%lf]\n", c[0], c[1], c[2]);
-    printf("u = [%lf,%lf,%lf]\n", u[0], u[1], u[2]);
-    printf("v = [%lf,%lf,%lf]\n", v[0], v[1], v[2]);
-    printf("n = [%lf,%lf,%lf]\n", n[0], n[1], n[2]);
-    printf("r = %lf\n", radius);
-#endif
     return radius;
 }
 
@@ -337,10 +328,6 @@ int SRS::SetGoal(const Matrix GG, float& rangle)
     hmatmult(SRT, SRT, T);
     get_translation(SRT, ee_r1);
 
-#ifdef SRSDEBUG
-    printf("EE distance error is %lf\n", norm(ee_r1) - norm(ee));
-#endif
-
     return 1;
 }
 
@@ -362,19 +349,7 @@ inline void evalcircle(const float c[3], const float u[3], const float v[3], flo
 //
 void SRS::evaluate_circle(float angle, float p[3])
 {
-#if 1
     evalcircle(c, u, v, radius, angle, p);
-#else
-    // p = o + r*cos(f)*u + r*sin(f)*v
-
-    float temp[3];
-
-    cpvector(p, c);
-    vecscalarmult(temp, u, radius * cos(angle));
-    vecadd(p, p, temp);
-    vecscalarmult(temp, v, radius * sin(angle));
-    vecadd(p, p, temp);
-#endif
 }
 
 //
@@ -452,15 +427,6 @@ void SRS::SolveR1(float angle, Matrix R1)
     evaluate_circle(angle, p);
     solve_R1(p_r1, ee_r1, p, ee, reciprocal_upper_len, R1);
 
-#ifdef SRSDEBUG
-    float t1[3], t2[3];
-    vecsub(t1, p_r1, ee_r1);
-    vecsub(t2, p, ee);
-
-    printf("Elbow distance error is %lf\n", DOT(p_r1, p_r1) - DOT(p, p));
-    printf("EE distance error is %lf\n", DOT(ee, ee) - DOT(ee_r1, ee_r1));
-    printf("Distance between elbow and wrist error is %lf\n", DOT(t1, t1) - DOT(t2, t2));
-#endif
 }
 
 void SRS::SolveR1R2(float angle, Matrix R1, Matrix R2)
@@ -473,19 +439,6 @@ void SRS::SolveR1R2(float angle, Matrix R1, Matrix R2)
     invertrmatrix(Temp, R2);
     rmatmult(R2, G, Temp);
 
-#ifdef SRSDEBUG
-    Matrix G2;
-
-    hmatmult(G2, R2, SRT);
-    hmatmult(G2, G2, R1);
-    printf("Displaying the error matrix\n");
-    for (int i = 0; i < 4; i++)
-    {
-        for (int j = 0; j < 4; j++)
-            printf(" %lf ", fabs(G2[i][j] - G[i][j]));
-        printf("\n");
-    }
-#endif
 }
 
 float SRS::PosToAngle(const float p[3])

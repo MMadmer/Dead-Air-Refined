@@ -10,22 +10,13 @@
 
 #include <stdio.h>
 
-#if defined(XR_PLATFORM_WINDOWS)
 #define _WIN32_ENVIRONMENT_
-//#define _DOS32_ENVIRONMENT_
-//#define _POSIX_ENVIRONMENT_
-//#define _UNKNOWN_ENVIRONMENT_
-#if defined(_WIN32_ENVIRONMENT_) + defined(_DOS32_ENVIRONMENT_) + defined(_POSIX_ENVIRONMENT_) + \
-defined(_UNKNOWN_ENVIRONMENT_) != \
-    \
-\
-1
+#if defined(_WIN32_ENVIRONMENT_) + 0 + 0 + 0 != 1
 #error Only one environment must be defined
 #endif /* defined(_WIN32_ENVIRONMENT_)+defined(_DOS32_ENVIRONMENT_)+defined(_POSIX_ENVIRONMENT_)+defined(_UNKNOWN_ENVIRONMENT_) \
           \                                                                                                                     \
           \ \                                                                                                                              \
           != 1 */
-#endif
 #if defined(_WIN32_ENVIRONMENT_)
 #include <windows.h>
 #else /* _DOS32_ENVIRONMENT_ || _POSIX_ENVIRONMENT_ || _UNKNOWN_ENVIRONMENT_ */
@@ -44,19 +35,10 @@ const int MAX_O = 16; /* maximum allowed model order  */
 
 #define _USE_PREFETCHING /* for puzzling mainly          */
 
-#if !defined(_UNKNOWN_ENVIRONMENT_) && !defined(__GNUC__)
 #define _FASTCALL __fastcall
 #define _STDCALL __stdcall
-#else
-#define _FASTCALL
-#define _STDCALL
-#endif /* !defined(_UNKNOWN_ENVIRONMENT_) && !defined(__GNUC__) */
 
-#if defined(__GNUC__)
-#define _PACK_ATTR __attribute__((packed))
-#else /* "#pragma pack" is used for other compilers */
 #define _PACK_ATTR
-#endif /* defined(__GNUC__) */
 
 /* PPMd module works with file streams via ...GETC/...PUTC macros only      */
 #ifndef VERIFY

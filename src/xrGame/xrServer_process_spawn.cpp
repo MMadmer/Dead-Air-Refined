@@ -12,8 +12,6 @@
 CSE_Abstract* xrServer::Process_spawn(
     NET_Packet& P, ClientID sender, bool bSpawnWithClientsMainEntityAsParent, CSE_Abstract* tpExistedEntity)
 {
-    ZoneScoped;
-
     // create server entity
     xrClientData* CL = ID_to_client(sender);
     CSE_Abstract* E = tpExistedEntity;
@@ -31,9 +29,7 @@ CSE_Abstract* xrServer::Process_spawn(
 
             !E->m_gameType.MatchType((u16)game->Type()) || !E->match_configuration() || !game->OnPreCreate(E))
         {
-#ifndef MASTER_GOLD
             Msg("- SERVER: Entity [%s] incompatible with current game type.", E->s_name.c_str());
-#endif // #ifndef MASTER_GOLD
             F_entity_Destroy(E);
             return nullptr;
         }

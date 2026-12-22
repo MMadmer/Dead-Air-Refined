@@ -68,12 +68,10 @@ protected:
     bool m_started{};
 };
 
-#if defined(XR_PLATFORM_WINDOWS)
 // A read-only COM stream over a file of the file system, an archive's included: Media Foundation reads a video
 // through it. The stream owns the file; the last reference closes it.
 struct IStream;
 ENGINE_API IStream* da_media_open_stream(pcstr fn);
-#endif
 
 // What the interface's own shaders know besides their textures (a menu's or the loading screen's
 // background drawn by a mod's shader): the renderer gives these to the constants of the same names of

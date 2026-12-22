@@ -89,7 +89,7 @@ target_include_directories(xrODE
 target_compile_definitions(xrODE
     PUBLIC
     dSINGLE
-    "$<$<CONFIG:Release,ReleaseMasterGold>:dNODEBUG>"
+    "$<$<CONFIG:Release>:dNODEBUG>"
 )
 
 set_target_properties(xrODE PROPERTIES

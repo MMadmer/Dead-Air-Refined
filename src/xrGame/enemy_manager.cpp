@@ -57,7 +57,6 @@ float known_distance_sqr(const CCustomMonster& observer, const CAI_Stalker* stal
 }
 } // namespace
 
-#define USE_EVALUATOR
 
 CEnemyManager::CEnemyManager(CCustomMonster* object)
 {
@@ -152,7 +151,6 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
 //			penalty			-= 300.f;
 //	}
 
-#ifdef USE_EVALUATOR
     ai().ef_storage().non_alife().member_item() = nullptr;
     ai().ef_storage().non_alife().enemy_item() = nullptr;
     ai().ef_storage().non_alife().member() = m_object;
@@ -165,10 +163,6 @@ float CEnemyManager::evaluate(const CEntityAlive* object) const
         odds.ffGetValue() :
         (odds.ffGetMinResultValue() + odds.ffGetMaxResultValue()) / 2.f;
     return (penalty + distance / 100.f + victory / 100.f);
-#else // USE_EVALUATOR
-    float distance = m_object->Position().distance_to_sqr(object->Position());
-    return (1000.f * (visible ? 0.f : 1.f) + distance);
-#endif // USE_EVALUATOR
 }
 
 bool CEnemyManager::expedient(const CEntityAlive* object) const
@@ -348,10 +342,6 @@ void CEnemyManager::process_wounded(bool& only_wounded)
 
     if (only_wounded)
     {
-#if 0 // def _DEBUG
-		if (g_enemy_manager_second_update)
-			Msg					("%6d ONLY WOUNDED LEFT %s",Device.dwTimeGlobal,*m_object->cName());
-#endif // _DEBUG
         return;
     }
 
@@ -447,11 +437,6 @@ void CEnemyManager::update()
         //%d)",Device.dwTimeGlobal,*m_object->cName(),Level().autosave_manager().not_ready_count(),Level().autosave_manager().not_ready_count()+1);
         Level().autosave_manager().inc_not_ready();
     }
-
-#if 0 // def _DEBUG
-	if (g_enemy_manager_second_update && selected() && smart_cast<const CAI_Stalker*>(selected()) && smart_cast<const CAI_Stalker*>(selected())->wounded())
-		Msg						("%6d WOUNDED CHOOSED %s",Device.dwTimeGlobal,*m_object->cName());
-#endif // _DEBUG
 
     STOP_PROFILE
 }

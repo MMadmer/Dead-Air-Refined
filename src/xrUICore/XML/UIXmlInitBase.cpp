@@ -311,9 +311,7 @@ bool CUIXmlInitBase::InitText(CUIXml& xml_doc, pcstr path, int index, CUILines* 
         pLines->SetFont(pTmpFont);
     else
     {
-#ifndef MASTER_GOLD
         Msg("~ Missing 'font' attribute in node [%s] in file [%s]", path, xml_doc.m_xml_file_name);
-#endif
     }
 
     // Load font alignment

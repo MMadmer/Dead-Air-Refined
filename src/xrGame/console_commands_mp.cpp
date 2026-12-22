@@ -169,12 +169,10 @@ public:
     {
         if (IsGameTypeSingle())
         {
-#ifndef MASTER_GOLD
             IGameObject* l_pObj = Level().CurrentControlEntity();
             CEntity* l_pPlayer = smart_cast<CEntity*>(l_pObj);
             if (l_pPlayer)
                 l_pPlayer->KillEntity(l_pPlayer->ID());
-#endif
             return;
         }
         if (!g_pGameLevel)
@@ -1712,13 +1710,7 @@ public:
             return;
         }
 
-#ifdef MASTER_GOLD
-        if (!OnServer() || IsGameTypeSingle())
-            return;
-        constexpr bool forced = false;
-#else
         constexpr bool forced = true;
-#endif
         g_pGamePersistent->Environment().SetWeather(weather_name, forced);
     }
 
@@ -2025,8 +2017,6 @@ public:
 
 void register_mp_console_commands()
 {
-    ZoneScoped;
-
     CMD1(CCC_Restart, "g_restart");
     CMD1(CCC_RestartFast, "g_restart_fast");
     CMD1(CCC_Kill, "g_kill");
@@ -2119,11 +2109,9 @@ void register_mp_console_commands()
     CMD1(CCC_SaveStatistic, "sv_statistic_save");
 //	CMD4(CCC_Integer,		"sv_statistic_save_auto", &g_bStatisticSaveAuto, 0, 1);
 
-#ifndef MASTER_GOLD
     // Using CCC_AuthCheck twice, yes. It's not a mistake.
     CMD4(CCC_AuthCheck, "sv_no_auth_check", &g_SV_Disable_Auth_Check, 0, 1);
     CMD4(CCC_AuthCheck, "sv_ignore_version_mismatch", &g_sv_ignore_version_mismatch, 0, 1);
-#endif // MASTER_GOLD
 
     CMD4(CCC_Integer, "sv_artefact_spawn_force", &g_SV_Force_Artefact_Spawn, 0, 1);
 

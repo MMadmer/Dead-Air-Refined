@@ -11,7 +11,6 @@
 u32 g_sv_max_suspicious_actions = 5;
 u32 g_sv_suspicious_actions_ban_time = 30; // minutes
 
-//#define DEMO_BUILD
 
 xrGameSpyServer::xrGameSpyServer()
 {
@@ -65,12 +64,10 @@ xrGameSpyServer::EConnect xrGameSpyServer::Connect(shared_str& session_name, Gam
 
     if (0 == *(game->get_option_s(session_name.c_str(), "hname", nullptr)))
     {
-#ifdef XR_PLATFORM_WINDOWS // XXX: add Linux implementation
         string1024 CompName;
         DWORD CompNameSize = 1024;
         if (GetComputerName(CompName, &CompNameSize))
             HostName = CompName;
-#endif
     }
     else
         HostName = game->get_option_s(session_name.c_str(), "hname", nullptr);
@@ -106,9 +103,7 @@ xrGameSpyServer::EConnect xrGameSpyServer::Connect(shared_str& session_name, Gam
 
 #ifndef DEBUG
 
-#ifndef DEMO_BUILD
         if (m_bCheckCDKey)
-#endif
 
             CDKey_Init();
 #endif // DEBUG
@@ -194,9 +189,7 @@ u32 xrGameSpyServer::OnMessage(NET_Packet& P, ClientID sender) // Non-Zero means
         P.r_stringZ(ResponseStr);
         if (!CL->m_bCDKeyAuth)
         {
-#ifndef MASTER_GOLD
             Msg("Server : Respond accepted, Authenticate client.");
-#endif // #ifndef MASTER_GOLD
             CGameSpy_GCD_Server::ClientAuthCallback authCb;
             authCb.bind(this, &xrGameSpyServer::OnCDKey_Validation);
             CGameSpy_GCD_Server::ClientReauthCallback reauthCb;

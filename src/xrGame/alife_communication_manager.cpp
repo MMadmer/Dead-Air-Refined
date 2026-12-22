@@ -26,7 +26,6 @@
 using namespace ALife;
 using namespace ALifeCommunication;
 
-#define KEEP_SORTED
 
 #define PUSH_STACK(a,b,c,e,f) {\
     (e)[(f)].i1 = (a);\

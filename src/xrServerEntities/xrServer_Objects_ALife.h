@@ -101,10 +101,8 @@ public:
     CSE_ALifeGraphPoint(LPCSTR caSection);
     virtual ~CSE_ALifeGraphPoint();
     virtual bool match_configuration() const /* noexcept */ { return false; }
-#ifndef MASTER_GOLD
     virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
         const Fmatrix& parent, int priority, bool strictB2F);
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);
@@ -272,13 +270,11 @@ public:
     virtual CSE_Abstract* base() { return (inherited1::base()); }
     virtual const CSE_Abstract* base() const { return (inherited1::base()); }
 
-#ifndef MASTER_GOLD
     virtual void FillProps(LPCSTR pref, PropItemVec& items)
     {
         inherited1::FillProps(pref, items);
         inherited2::FillProps(pref, items);
     };
-#endif // #ifndef MASTER_GOLD
 
     virtual CSE_Abstract* cast_abstract() { return (this); }
     virtual CSE_ALifeGroupAbstract* cast_group_abstract() { return (this); }
@@ -586,10 +582,8 @@ public:
     virtual bool used_ai_locations() const /* noexcept */;
     virtual bool match_configuration() const /* noexcept */;
     virtual bool validate();
-#ifndef MASTER_GOLD
     virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
         const Fmatrix& parent, int priority, bool strictB2F);
-#endif // #ifndef XRGAME_EXPORTS
     virtual CSE_Abstract* cast_abstract() { return this; }
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
@@ -720,9 +714,7 @@ public:
     virtual bool can_switch_offline() const /* noexcept */;
     virtual IServerEntityShape* shape();
 
-#ifndef MASTER_GOLD
     virtual void set_additional_info(void* info);
-#endif
     virtual void UPDATE_Read(NET_Packet& P);
     virtual void UPDATE_Write(NET_Packet& P);
     virtual void STATE_Read(NET_Packet& P, u16 size);

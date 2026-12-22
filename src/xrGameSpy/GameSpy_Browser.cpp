@@ -86,9 +86,6 @@ void __cdecl SBCallback(ServerBrowser sb, SBCallbackReason reason, SBServer serv
 }
 
 CGameSpy_Browser::CGameSpy_Browser(const SMasterListConfig& masterListCfg)
-#ifdef CONFIG_PROFILE_LOCKS
-    : m_refresh_lock(MUTEX_PROFILE_ID(CGameSpy_Browser::m_refresh_lock))
-#endif // CONFIG_PROFILE_LOCKS
 {
     m_pQR2 = nullptr;
     m_pGSBrowser = nullptr;

@@ -5,7 +5,6 @@
 #include "Sound.h"
 #include "xrCore/XMS/xms_play_order.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
 // The project targets an older Windows than this header allows; the library is looked up at run time.
 #pragma push_macro("_WIN32_WINNT")
 #undef _WIN32_WINNT
@@ -250,8 +249,3 @@ void da_thread_music_shutdown()
     std::lock_guard guard(s_lock);
     s_player.reset();
 }
-#else
-void da_thread_music_play(const xr_vector<DaThreadMusicTrack>&, bool, const xr_string&, bool) {}
-void da_thread_music_stop() {}
-void da_thread_music_shutdown() {}
-#endif

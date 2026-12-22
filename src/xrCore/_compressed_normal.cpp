@@ -18,8 +18,6 @@ float pvUVAdjustment[0x2000];
 
 void pvInitializeStatics()
 {
-    ZoneScoped;
-
     for (int idx = 0; idx < 0x2000; idx++)
     {
         long xbits = idx >> 7;

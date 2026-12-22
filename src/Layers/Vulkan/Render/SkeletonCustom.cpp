@@ -10,19 +10,12 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCDB/Intersect.hpp"
 
-#ifndef _EDITOR
 #include "xrServerEntities/smart_cast.h"
-#else
-#include "Include/xrAPI/xrAPI.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
 int psSkeletonUpdate = 32;
 Lock UCalc_Mutex
-#ifdef CONFIG_PROFILE_LOCKS
-    (MUTEX_PROFILE_ID(UCalc_Mutex))
-#endif // CONFIG_PROFILE_LOCKS
     ;
 
 IC CSkeletonX* SkeletonChild(dxRender_Visual* visual)
@@ -293,7 +286,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         LD->close();
     }
 
-#ifndef _EDITOR
     // User data
     IReader* UD = data->open_chunk(OGF_S_USERDATA);
     pUserData = UD ? xr_new<CInifile>(UD, FS.get_path("$game_config$")->m_Path) : nullptr;
@@ -306,7 +298,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
         IReader text(const_cast<char*>(described->userdata.data()), described->userdata.size());
         pUserData = xr_new<CInifile>(&text, FS.get_path("$game_config$")->m_Path);
     }
-#endif
 
     // Globals
     bone_map_N = xr_new<accel>();
@@ -639,8 +630,6 @@ void CKinematics::LL_SetBonesVisible(u64 mask)
 
 void CKinematics::Visibility_Update()
 {
-    ZoneScoped;
-
     Update_Visibility = FALSE;
     // check visible
     for (u32 c_it = 0; c_it < children.size(); c_it++)
@@ -730,8 +719,6 @@ bool CKinematics::PickBone(const Fmatrix& parent_xform, IKinematics::pick_result
 void CKinematics::AddWallmark(
     const Fmatrix* parent_xform, const Fvector3& start, const Fvector3& dir, ref_shader shader, float size)
 {
-    ZoneScoped;
-
     Fvector S, D, normal = {0, 0, 0};
     // transform ray from world to model
     Fmatrix P;
@@ -842,8 +829,6 @@ void CKinematics::AddWallmark(
 
 void CKinematics::CalculateWallmarks(bool hud)
 {
-    ZoneScoped;
-
     if (!wallmarks.empty() && (wm_frame != Device.dwFrame))
     {
         wm_frame = Device.dwFrame;
@@ -877,8 +862,6 @@ void CKinematics::CalculateWallmarks(bool hud)
 
 void CKinematics::RenderWallmark(intrusive_ptr<CSkeletonWallmark> wm, FVF::LIT*& V)
 {
-    ZoneScoped;
-
     VERIFY(wm);
     VERIFY(V);
     VERIFY2(bones, "Invalid visual. Bones already released.");

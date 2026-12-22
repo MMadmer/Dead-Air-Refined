@@ -76,9 +76,7 @@ void CtaGameArtefact::OnAnimationEnd(u32 state)
 {
     if (!H_Parent())
     {
-#ifndef MASTER_GOLD
         Msg("! ERROR: enemy artefact activation, H_Parent is NULL.");
-#endif // #ifndef MASTER_GOLD
         return;
     }
     inherited::OnAnimationEnd(state);

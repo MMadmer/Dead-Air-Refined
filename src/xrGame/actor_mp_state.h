@@ -4,7 +4,6 @@
 #include "xrCore/_quaternion.h"
 #include "xrCore/_vector3d.h"
 
-//#define USE_DIFFERENCES
 
 struct actor_mp_state
 {
@@ -35,9 +34,6 @@ struct actor_mp_state
 class actor_mp_state_holder
 {
 private:
-#ifdef USE_DIFFERENCES
-    u32 m_mask;
-#endif // USE_DIFFERENCES
     actor_mp_state m_state;
 
 private:

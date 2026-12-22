@@ -11,9 +11,6 @@
 static INetLog* pClNetLog = nullptr;
 
 INetQueue::INetQueue()
-#ifdef CONFIG_PROFILE_LOCKS
-    : cs(MUTEX_PROFILE_ID(INetQueue))
-#endif
 {
     unused.reserve(128);
     for (int i = 0; i < 16; i++)
@@ -271,8 +268,6 @@ bool IPureClient::Connect(pcstr options)
 
 void IPureClient::Disconnect()
 {
-    ZoneScoped;
-
     net_Connected = EnmConnectionWait;
     net_Syncronised = false;
 }

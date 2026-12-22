@@ -20,10 +20,6 @@
 
 class IGameFont;
 
-#ifdef CONFIG_PROFILE_LOCKS
-extern void add_profile_portion(pcstr id, const u64 &time);
-#endif
-
 #pragma pack(push, 4)
 struct CProfileResultPortion
 {

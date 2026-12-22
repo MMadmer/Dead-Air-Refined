@@ -12,11 +12,10 @@ if (WIN32)
     function(xray_add_imported_static_library target release_library debug_library)
         add_library(${target} STATIC IMPORTED GLOBAL)
         set_target_properties(${target} PROPERTIES
-            IMPORTED_CONFIGURATIONS "Debug;Mixed;Release;ReleaseMasterGold"
+            IMPORTED_CONFIGURATIONS "Debug;Mixed;Release"
             IMPORTED_LOCATION_DEBUG "${XRAY_SDK_LIBRARY_DIR}/${debug_library}"
             IMPORTED_LOCATION_MIXED "${XRAY_SDK_LIBRARY_DIR}/${release_library}"
             IMPORTED_LOCATION_RELEASE "${XRAY_SDK_LIBRARY_DIR}/${release_library}"
-            IMPORTED_LOCATION_RELEASEMASTERGOLD "${XRAY_SDK_LIBRARY_DIR}/${release_library}"
             INTERFACE_INCLUDE_DIRECTORIES "${XRAY_SDK_INCLUDE_DIR}"
         )
     endfunction()
@@ -31,7 +30,6 @@ if (WIN32)
     endfunction()
 
     xray_add_imported_shared_library(OpenAL::OpenAL OpenAL32.lib OpenAL32.dll)
-    xray_add_imported_shared_library(OpenSSL::Crypto libcrypto.lib libcrypto-4-x64.dll)
     xray_add_imported_static_library(JPEG::JPEG jpeg-static.lib jpeg-static-debug.lib)
     xray_add_imported_static_library(LZO::LZO lzo.lib lzo.lib)
     xray_add_imported_static_library(Ogg::Ogg libogg_static.lib libogg_static.lib)
@@ -136,7 +134,6 @@ if (WIN32)
     function(xray_stage_windows_runtime target)
         set(_runtime_files
             "$<TARGET_FILE:OpenAL::OpenAL>"
-            "$<TARGET_FILE:OpenSSL::Crypto>"
             "$<TARGET_FILE:SDL3::SDL3>"
             "${XRAY_SDK_BINARY_DIR}/soft_oal.dll"
             ${XRAY_STREAMLINE_RUNTIME_FILES}
@@ -190,22 +187,7 @@ if (WIN32)
         )
     endfunction()
 
-    set(JPEG_FOUND TRUE)
     set(MEMORY_ALLOCATOR "mimalloc" CACHE STRING "Use specific memory allocator (mimalloc/standard)")
-else()
-    find_package(OpenAL REQUIRED)
-    find_package(JPEG)
-    find_package(Ogg REQUIRED)
-    find_package(Vorbis REQUIRED)
-    find_package(Theora REQUIRED)
-    find_package(LZO REQUIRED)
-    find_package(mimalloc NAMES mimalloc2 mimalloc2.0 mimalloc)
-
-    if (mimalloc_FOUND)
-        set(MEMORY_ALLOCATOR "mimalloc" CACHE STRING "Use specific memory allocator (mimalloc/standard)")
-    else()
-        set(MEMORY_ALLOCATOR "standard" CACHE STRING "Use specific memory allocator (mimalloc/standard)")
-    endif()
 endif()
 
 set_property(CACHE MEMORY_ALLOCATOR PROPERTY STRINGS "mimalloc" "standard")

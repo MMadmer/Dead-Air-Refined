@@ -73,8 +73,6 @@ CDetailManager::DumpInputs CDetailManager::hw_DumpInputs(const u32 dump) const
 
 void CDetailManager::hw_Render(CBackend& cmd_list, const bool collectStats, const CFrustum* frustum, const u32 dumps)
 {
-    ZoneScoped;
-
     // Setup geometry and DMA
     cmd_list.set_Geometry(hw_Geom);
 
@@ -92,8 +90,6 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
     const Fvector4& consts, const Fvector4& wave, const Fvector4& wind, const Fvector4& wave_prev,
     const Fvector4& wind_prev, u32 var_id, u32 lod_id, const bool collectStats, const CFrustum* frustum, const bool hybrid)
 {
-    ZoneScoped;
-
     static shared_str strConsts("consts");
     static shared_str strWave("wave");
     static shared_str strDir2D("dir2D");

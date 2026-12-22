@@ -62,7 +62,6 @@ public:
 
 void ISpatial_DB::q_frustum(xr_vector<ISpatial*>& R, u32 _o, u32 _mask, const CFrustum& _frustum)
 {
-    ZoneScoped;
     std::shared_lock scope(cs);
     R.clear();
     walker W(&R, _mask, &_frustum);

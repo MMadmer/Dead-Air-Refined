@@ -480,7 +480,6 @@ void CUIScrollView::UpdateChildrenLenght()
 
 void CUIScrollView::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIWindow::FillDebugInfo();
 
     if (!ImGui::CollapsingHeader(CUIScrollView::GetDebugType()))
@@ -519,5 +518,4 @@ void CUIScrollView::FillDebugInfo()
     ImGui::BeginDisabled();
     ImGui::DragInt2("Visible region", (int*)&m_visible_rgn);
     ImGui::EndDisabled();
-#endif
 }

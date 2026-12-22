@@ -12,8 +12,6 @@ xr_vector<IRender_Sector*> dbg_sectors;
 
 void CPortalTraverser::traverse(IRender_Sector* start, CFrustum& F, Fvector& vBase, Fmatrix& mXFORM, u32 options, u32 context_id)
 {
-    ZoneScoped;
-
     VERIFY(context_id < R__NUM_CONTEXTS);
     i_context = context_id;
 

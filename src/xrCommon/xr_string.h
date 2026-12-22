@@ -29,13 +29,3 @@ inline xr_string xr_substrreplace(const xr_string& src, const xr_string& src_sub
     return res;
 }
 
-#if !defined(XR_PLATFORM_WINDOWS)
-template<>
-struct std::hash<xr_string>
-{
-    [[nodiscard]] size_t operator()(const xr_string& str) const noexcept
-    {
-        return std::hash<std::string_view>{}(str.c_str());
-    }
-};
-#endif

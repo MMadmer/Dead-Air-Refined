@@ -30,10 +30,6 @@
 
 using namespace MovementManager;
 
-#ifdef USE_FREE_IN_RESTRICTIONS
-const float verify_distance = 15.f;
-#endif
-
 CMovementManager::CMovementManager(CCustomMonster* object)
     : m_path_actuality(true), m_enabled(true), m_extrapolate_path(true)
 {
@@ -228,11 +224,6 @@ void CMovementManager::update_path()
     default: NODEFAULT;
     }
 
-#ifdef USE_FREE_IN_RESTRICTIONS
-    if (restrictions().accessible(object().Position()))
-        verify_detail_path();
-#endif // USE_FREE_IN_RESTRICTIONS
-
     m_build_at_once = false;
 
     STOP_PROFILE
@@ -292,31 +283,6 @@ bool CMovementManager::distance_to_destination_greater(const float& distance_to_
 
     return (false);
 }
-
-#ifdef USE_FREE_IN_RESTRICTIONS
-void CMovementManager::verify_detail_path()
-{
-    if (detail().path().empty() || !detail().actual() || detail().completed(detail().dest_position()))
-        return;
-
-    if (restrictions().out_restrictions().size())
-        return;
-
-    float distance = 0.f;
-    for (u32 i = detail().curr_travel_point_index() + 1, n = detail().path().size(); i < n; ++i)
-    {
-        if (!restrictions().accessible(detail().path()[i].position, EPS_L))
-        {
-            m_path_actuality = false;
-            return;
-        }
-
-        distance += detail().path()[i].position.distance_to(detail().path()[i - 1].position);
-        if (distance >= verify_distance)
-            break;
-    }
-}
-#endif // USE_FREE_IN_RESTRICTIONS
 
 void CMovementManager::on_restrictions_change()
 {

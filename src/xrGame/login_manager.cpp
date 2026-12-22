@@ -13,9 +13,7 @@
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <shellapi.h>
-#endif
 
 namespace gamespy_gp
 {
@@ -404,7 +402,6 @@ bool login_manager::get_remember_me_from_registry()
 
 void login_manager::forgot_password(char const* url)
 {
-#ifdef XR_PLATFORM_WINDOWS
     // The address is a script's. It went to a command interpreter as a command line once: any
     // text after the address was a program started in the player's name. It is a web address or
     // nothing, handed to the shell as an address; in protected mode a script opens no page at all.
@@ -420,10 +417,6 @@ void login_manager::forgot_password(char const* url)
         return;
     }
     ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL);
-#else
-    std::string command = "xdg-open " + std::string{url};
-    std::ignore = system(command.c_str());
-#endif
 }
 
 } // namespace gamespy_gp

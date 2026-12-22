@@ -44,7 +44,6 @@ public:
 
     luabind::object m_available_loopholes;
 
-#ifndef MASTER_GOLD
 private:
     using visuals_collection = xr_vector<visual_data>;
 
@@ -56,7 +55,6 @@ public:
 
 private:
     mutable visuals_collection m_visuals;
-#endif // !MASTER_GOLD
 
 public:
     CSE_SmartCover(LPCSTR caSection);
@@ -71,12 +69,10 @@ public:
 
     void set_available_loopholes(luabind::object table);
 
-#ifndef MASTER_GOLD
     void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
         const Fmatrix& parent, int priority, bool strictB2F) override;
     visual_data* visual_collection() const override { return &*m_visuals.begin(); }
     u32 visual_collection_size() const override { return m_visuals.size(); }
-#endif // !MASTER_GOLD
 
 private:
     void check_enterable_loopholes(shared_str const& description);

@@ -45,10 +45,8 @@
 
 #include "ui/UICDkey.h"
 
-#ifdef XR_PLATFORM_WINDOWS
 #include <shellapi.h>
 #pragma comment(lib, "shell32.lib")
-#endif
 
 #include "Common/object_broker.h"
 
@@ -67,7 +65,6 @@ extern ENGINE_API bool bShowPauseString;
 
 static bool s_modsDialogRequested = false;
 
-//#define DEMO_BUILD
 
 constexpr cpcstr ErrMsgBoxTemplate[] =
 {
@@ -102,8 +99,6 @@ static void SetWindowPPMode(CUIWindow* window, bool enabled)
 
 CMainMenu::CMainMenu()
 {
-    ZoneScoped;
-
     // Config-declared opt-outs are read before anything can query them: the update check
     // starts on menu activation and the menu buttons are built on the first page load.
     ModOptOut::LoadFromConfig();
@@ -614,8 +609,6 @@ void CMainMenu::DrawScreen()
 
 void CMainMenu::OnRender()
 {
-    ZoneScoped;
-
     if (m_Flags.test(flGameSaveScreenshot) || m_Flags.test(flFrameCapture))
         return;
 
@@ -691,8 +684,6 @@ void CMainMenu::StartStopMenu(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 // pureFrame
 void CMainMenu::OnFrame()
 {
-    ZoneScoped;
-
     if (m_Flags.test(flNeedChangeCapture))
     {
         m_Flags.set(flNeedChangeCapture, FALSE);
@@ -830,7 +821,6 @@ void CMainMenu::CheckForErrorDlg()
 
 bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
 {
-#ifndef MASTER_GOLD
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_OpenOnArrow;
     if (debugState.selected == this)
         flags |= ImGuiTreeNodeFlags_Selected;
@@ -850,10 +840,6 @@ bool CMainMenu::FillDebugTree(const CUIDebugState& debugState)
     }
 
     return open;
-#else
-    UNUSED(debugState);
-    return false;
-#endif
 }
 
 void CMainMenu::SwitchToMultiplayerMenu()
@@ -1319,16 +1305,13 @@ LPCSTR DelHyphens(LPCSTR c)
 
 bool CMainMenu::IsCDKeyIsValid()
 {
-#ifdef XR_PLATFORM_WINDOWS
     if (!EnsureGameSpy() || !m_pGameSpyFull->GetGameSpyHTTP())
         return false;
     string64 CDKey = "";
     GetCDKey_FromRegistry(CDKey);
 
-#ifndef DEMO_BUILD
     if (!xr_strlen(CDKey))
         return true;
-#endif
 
     int GameID = 0;
     for (int i = 0; i < 4; i++)
@@ -1338,9 +1321,6 @@ bool CMainMenu::IsCDKeyIsValid()
             return true;
     };
     return false;
-#else
-    return true;
-#endif
 }
 
 bool CMainMenu::ValidateCDKey()
@@ -1428,7 +1408,6 @@ void CMainMenu::OnDownloadMPMap_CopyURL(CUIWindow* w, void* d)
 void CMainMenu::OnDownloadMPMap(CUIWindow* w, void* d)
 {
     LPCSTR url = m_downloaded_mp_map_url.c_str();
-#ifdef XR_PLATFORM_WINDOWS
     // The address comes from a server. It is a web address or nothing, and it goes to the shell
     // as an address, never through a command interpreter.
     if (!XMS::Protect::WebAddress(url))
@@ -1437,10 +1416,6 @@ void CMainMenu::OnDownloadMPMap(CUIWindow* w, void* d)
         return;
     }
     ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL);
-#else
-    std::string command = "xdg-open " + std::string{url};
-    std::ignore = system(command.c_str());
-#endif
 }
 
 demo_info const* CMainMenu::GetDemoInfo(LPCSTR file_name)

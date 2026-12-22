@@ -31,7 +31,6 @@ constexpr float kLampSlopeBiasClamp = 0.0005f;
 
 void CRender::render_lights(light_Package& LP)
 {
-    ZoneScoped;
     // The lit particles' nearest lights, before the package is consumed below.
     da_particle_light_snapshot(LP);
 
@@ -216,7 +215,6 @@ void CRender::render_lights(light_Package& LP)
     // nothing (the stock rule).
     const auto record_face = [this](R_dsgraph_structure& dsgraph, light* L) -> bool
     {
-        ZoneScopedN("light face");
         const auto cache = DaSmapCache(L->smap_cache.mode);
         dsgraph.o.phase = PHASE_SMAP;
         dsgraph.o.local_light = true;

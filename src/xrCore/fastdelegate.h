@@ -60,22 +60,16 @@
 
 // Compiler identification. It's not easy to identify Visual C++ because
 // many vendors fraudulently define Microsoft's identifiers.
-#if defined(_MSC_VER) && !defined(__MWERKS__) && !defined(__VECTOR_C) && !defined(__ICL) && !defined(__BORLANDC__)
 #define FASTDLGT_ISMSVC
-#endif
 
 // Does the compiler uses Microsoft's member function pointer structure?
 // If so, it needs special treatment.
 // Metrowerks CodeWarrior, Intel, and CodePlay fraudulently define Microsoft's
 // identifier, _MSC_VER. We need to filter Metrowerks out.
-#if defined(_MSC_VER) && !defined(__MWERKS__)
 #define FASTDLGT_MICROSOFT_MFP
 
-#if !defined(__VECTOR_C)
 // CodePlay doesn't have the __single/multi/virtual_inheritance keywords
 #define FASTDLGT_HASINHERITANCE_KEYWORDS
-#endif
-#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 //      General tricks used in this code
@@ -214,14 +208,7 @@ struct SimplifyMemFunc<SINGLE_MEMFUNCPTR_SIZE>
     template <class X, class XFuncType, class GenericMemFuncType>
     inline static GenericClass* Convert(X* pthis, XFuncType function_to_bind, GenericMemFuncType& bound_func)
     {
-#if defined __DMC__
-        // Digital Mars doesn't allow you to cast between abitrary PMF's,
-        // even though the standard says you can. The 32-bit compiler lets you
-        // static_cast through an int, but the DOS compiler doesn't.
-        bound_func = horrible_cast<GenericMemFuncType>(function_to_bind);
-#else
         bound_func = reinterpret_cast<GenericMemFuncType>(function_to_bind);
-#endif
         return reinterpret_cast<GenericClass*>(pthis);
     }
 };

@@ -12,7 +12,6 @@
 #include "xrContentSync/ContentResolver.h"
 #include "xrContentSync/ContentState.h"
 
-#ifdef XR_PLATFORM_WINDOWS
 #include <algorithm>
 #include <atomic>
 #include <cstdarg>
@@ -791,16 +790,3 @@ void ContentService::Shutdown()
     if (instance.worker.joinable())
         instance.worker.join();
 }
-#else
-void ContentService::Initialize() {}
-void ContentService::StartVerify() {}
-void ContentService::ForceVerify() {}
-void ContentService::StartRepair() {}
-bool ContentService::RepairRunning() { return false; }
-bool ContentService::Relaunch() { return false; }
-ContentService::Snapshot ContentService::GetSnapshot() { return {}; }
-bool ContentService::PlayBlocked() { return false; }
-xr_string ContentService::BlockReason() { return {}; }
-void ContentService::LogState() {}
-void ContentService::Shutdown() {}
-#endif

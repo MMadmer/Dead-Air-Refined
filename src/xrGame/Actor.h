@@ -873,9 +873,7 @@ public:
     void EndKick();
     [[nodiscard]] bool IsKickActive() const;
 
-#ifndef MASTER_GOLD
     void NoClipFly(int cmd);
-#endif
 
 public:
     virtual void on_weapon_shot_start(CWeapon* weapon);

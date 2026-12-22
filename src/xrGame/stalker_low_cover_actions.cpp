@@ -80,9 +80,7 @@ void CStalkerActionKillEnemyLowCover::initialize()
 
     object().brain().affect_cover(true);
 
-#ifndef SILENT_COMBAT
     play_attack_sound(0, 0, 6000, 4000);
-#endif
 }
 
 void CStalkerActionKillEnemyLowCover::execute()

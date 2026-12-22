@@ -149,7 +149,6 @@ void CUIProgressBar::Draw()
 
 void CUIProgressBar::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIWindow::FillDebugInfo();
 
     if (!ImGui::CollapsingHeader(CUIProgressBar::GetDebugType()))
@@ -210,5 +209,4 @@ void CUIProgressBar::FillDebugInfo()
 
     if (update)
         UpdateProgressBar();
-#endif
 }

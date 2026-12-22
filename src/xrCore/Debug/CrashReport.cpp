@@ -14,7 +14,6 @@
 #include "xrCore/xrDebug.h"
 #include "xrCore/xrMemory.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <bcrypt.h>
 #include <dbghelp.h>
 #include <intrin.h>
@@ -2593,21 +2592,3 @@ bool CrashReporter::MarkCrashReportHandled(pcstr reportPath)
         pendingCrashReportPath[0] = '\0';
     return true;
 }
-#else
-void CrashReporter::Initialize() {}
-void CrashReporter::OnFilesystemInitialized() {}
-void CrashReporter::SetRenderer(pcstr) {}
-void CrashReporter::SetGpuMemoryProvider(CrashGpuMemoryProvider) {}
-void CrashReporter::SetGpuInfo(pcstr, u32, u32, u64, u64, u32, u64) {}
-void CrashReporter::SetLocation(pcstr) {}
-void CrashReporter::BeginOperation(pcstr) {}
-void CrashReporter::EndOperation() {}
-void CrashReporter::UpdateTelemetry(const CrashRuntimeTelemetry&) {}
-void CrashReporter::SamplePerformance(float, float, float) {}
-bool CrashReporter::WriteCrash(_EXCEPTION_POINTERS*) { return false; }
-bool CrashReporter::WriteHang(const CONTEXT&) { return false; }
-bool CrashReporter::WriteSession() { return false; }
-pcstr CrashReporter::LatestReportPath() { return ""; }
-pcstr CrashReporter::PendingCrashReportPath() { return ""; }
-bool CrashReporter::MarkCrashReportHandled(pcstr) { return false; }
-#endif

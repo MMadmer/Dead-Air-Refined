@@ -60,12 +60,10 @@ public:
     static LPCSTR* GetEngineTextureNames() { return m_pEngineTextureNames; }
     static LPCSTR* GetShaderTextureNames() { return m_pShaderTextureNames; }
 
-#ifndef MASTER_GOLD
     // Allow real-time config reload
     void RegisterFluidData(CFluidData* pData, const xr_string& SectionName);
     void DeregisterFluidData(CFluidData* pData);
     void UpdateProfiles();
-#endif
 
 private:
     enum SimulationShader
@@ -197,11 +195,9 @@ private:
     int m_iTextureHeight;
     int m_iTextureDepth;
 
-#ifndef MASTER_GOLD
     // Allow real-time config reload
     xr_vector<xr_string> m_lstSectionNames;
     xr_vector<CFluidData*> m_lstFluidData;
-#endif
 };
 
 extern CFluidManager FluidManager;

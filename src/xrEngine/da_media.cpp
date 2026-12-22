@@ -5,13 +5,11 @@
 #include "da_media.h"
 #include "xrTheora_Surface.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <wincodec.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mferror.h>
 #include <mfreadwrite.h>
-#endif
 
 #include <atomic>
 #include <condition_variable>
@@ -215,7 +213,6 @@ u32 da_media_time() { return Device.TimeContinualNow(); }
 
 DaUIShaderState g_da_ui_shader;
 
-#if defined(XR_PLATFORM_WINDOWS)
 namespace
 {
 // A read-only IStream over a file the file system opened: Media Foundation reads a video from an archive
@@ -887,15 +884,3 @@ IStream* da_media_open_stream(pcstr fn)
     IReader* file = FS.r_open(fn);
     return file ? new ReaderStream(file) : nullptr;
 }
-#else
-CDaMediaSource* CDaMediaSource::Open(DaMediaKind kind, pcstr fn)
-{
-    if (kind != DaMediaKind::Picture)
-        return nullptr;
-    auto* picture = xr_new<PictureSource>(fn);
-    if (picture->Open())
-        return picture;
-    xr_delete(picture);
-    return nullptr;
-}
-#endif

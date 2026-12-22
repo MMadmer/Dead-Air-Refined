@@ -10,7 +10,6 @@ namespace xray::render::RENDER_NAMESPACE
 {
 class dxRenderFactory : public IRenderFactory
 {
-#ifndef _EDITOR
     RENDER_FACTORY_DECLARE(UISequenceVideoItem)
     RENDER_FACTORY_DECLARE(UIShader)
     RENDER_FACTORY_DECLARE(StatGraphRender)
@@ -18,9 +17,7 @@ class dxRenderFactory : public IRenderFactory
     RENDER_FACTORY_DECLARE(ObjectSpaceRender)
 #endif // DEBUG
     RENDER_FACTORY_DECLARE(WallMarkArray)
-#endif // _EDITOR
 
-#ifndef _EDITOR
     RENDER_FACTORY_DECLARE(FlareRender)
     RENDER_FACTORY_DECLARE(ThunderboltRender)
     RENDER_FACTORY_DECLARE(ThunderboltDescRender)
@@ -29,7 +26,6 @@ class dxRenderFactory : public IRenderFactory
     RENDER_FACTORY_DECLARE(ImGuiRender)
     RENDER_FACTORY_DECLARE(EnvironmentRender)
     RENDER_FACTORY_DECLARE(EnvDescriptorRender)
-#endif
     RENDER_FACTORY_DECLARE(FontRender)
 };
 

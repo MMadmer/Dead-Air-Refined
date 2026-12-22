@@ -59,11 +59,7 @@ XRNETSERVER_API int psNET_GuaranteedPacketMode = NET_GUARANTEEDPACKET_DEFAULT;
 
 //------------------------------------------------------------------------------
 
-#ifdef CONFIG_PROFILE_LOCKS
-MultipacketSender::MultipacketSender() : _buf_cs(xr_new<Lock>(MUTEX_PROFILE_ID(MultipacketSender))) {}
-#else
 MultipacketSender::MultipacketSender() : _buf_cs(xr_new<Lock>()) {}
-#endif
 
 MultipacketSender::~MultipacketSender()
 {
@@ -73,7 +69,6 @@ MultipacketSender::~MultipacketSender()
 void MultipacketSender::SendPacket(const void* packet_data, u32 packet_sz, u32 flags, u32 timeout)
 {
     _buf_cs->Enter();
-#if defined(XR_PLATFORM_WINDOWS)
     //PrintParsedPacket("-- LL Sending:", 1, packet_data, packet_sz);
 
     Buffer* buf = &_buf;
@@ -110,7 +105,6 @@ void MultipacketSender::SendPacket(const void* packet_data, u32 packet_sz, u32 f
         _FlushSendBuffer(timeout, buf);
 
     buf->last_flags = flags;
-#endif
     _buf_cs->Leave();
 }
 

@@ -8,17 +8,7 @@
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "da_temporal.h"
 
-#ifndef _EDITOR
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-#include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
-#else
-#error Add your platform here
-#endif
-#endif
 
 extern ENGINE_API float psHUD_FOV;
 
@@ -30,9 +20,7 @@ using namespace PS;
 const u32 PS::uDT_STEP = 33;
 const float PS::fDT_STEP = float(uDT_STEP) / 1000.f;
 
-#ifdef XR_COMPILER_MSVC
 #pragma warning(disable : 4701) // " potentially uninitialized local variable" (magnitude_sse does initialize it)
-#endif
 
 static void ApplyTexgen(CBackend& cmd_list, const Fmatrix& mVP)
 {
@@ -155,8 +143,6 @@ void CParticleEffect::UpdateParent(const Fmatrix& m, const Fvector& velocity, BO
 
 void CParticleEffect::OnFrame(u32 frame_dt)
 {
-    ZoneScoped;
-
     if (m_Def && m_RT_Flags.is(flRT_Playing))
     {
         m_MemDT += frame_dt;
@@ -271,11 +257,7 @@ void CParticleEffect::OnDeviceCreate()
     {
         if (m_Def->m_Flags.is(CPEDef::dfSprite))
         {
-#ifdef _EDITOR
-            geom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-#else
             geom.create(FVF::F_LIT_FLIP, RImplementation.Vertex.Buffer(), RImplementation.QuadIB);
-#endif
             if (m_Def)
                 shader = m_Def->m_CachedShader;
         }
@@ -298,8 +280,6 @@ template <typename V>
 IC void FillSprite_fpu(V*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
     const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
 {
-    ZoneScoped;
-
     Fvector Vr, Vt;
 
     Vr.x = T.x * r1 * sina + R.x * r1 * cosa;
@@ -332,8 +312,6 @@ template <typename V>
 IC void FillSprite_fpu(V*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,
     float r1, float r2, u32 clr, float sina, float cosa)
 {
-    ZoneScoped;
-
     const Fvector& T = dir;
 
     Fvector R;
@@ -367,15 +345,11 @@ IC void FillSprite_fpu(V*& pv, const Fvector& pos, const Fvector& dir, const Fve
     pv++;
 }
 
-#ifndef _EDITOR
 //----------------------------------------------------
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 template <typename V>
 IC void FillSprite(V*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
     const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
 {
-    ZoneScoped;
-
     __m128 Vr, Vt, T_, R_, _pos, _zz, _sa, _ca, a, b, c, d;
 
     _sa = _mm_set1_ps(sina);
@@ -434,8 +408,6 @@ template <typename V>
 IC void FillSprite(V*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,
     float r1, float r2, u32 clr, float sina, float cosa)
 {
-    ZoneScoped;
-
     const Fvector& T = dir;
     Fvector R;
 
@@ -484,24 +456,7 @@ IC void FillSprite(V*& pv, const Fvector& pos, const Fvector& dir, const Fvector
 
     FillSprite(pv, T, R, pos, lt, rb, r1, r2, clr, sina, cosa);
 }
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-template <typename V>
-ICF void FillSprite(V*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
-    const Fvector2& rb, float r1, float r2, u32 clr, float sina, float cosa)
-{
-    FillSprite_fpu(pv, T, R, pos, lt, rb, r1, r2, clr, sina, cosa);
-}
-template <typename V>
-ICF void FillSprite(V*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,
-    float r1, float r2, u32 clr, float sina, float cosa)
-{
-    FillSprite_fpu(pv, pos, dir, lt, rb, r1, r2, clr, sina, cosa);
-}
-#else
-#error Specify your platform explicitly
-#endif // defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K)
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 ICF void magnitude_sse(Fvector& vec, float& res) // XXX: move this to Fvector class
 {
     __m128 tv, tu;
@@ -516,14 +471,6 @@ ICF void magnitude_sse(Fvector& vec, float& res) // XXX: move this to Fvector cl
     tv = _mm_sqrt_ss(tv); // tv = zz | yy | 0 | sqrt( xx + yy + zz )
     _mm_store_ss((float*)&res, tv);
 }
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-ICF void magnitude_sse(Fvector& vec, float& res)
-{
-    res = vec.magnitude();
-}
-#else
-#error Specify your platform explicitly
-#endif
 
 void CParticleEffect::ParticleRenderStream(FVF::LIT_FLIP* pv, u32 count, PAPI::Particle * particles)
 {
@@ -687,9 +634,6 @@ void CParticleEffect::ParticleRenderStream(FVF::LIT_FLIP* pv, u32 count, PAPI::P
 
 void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
 {
-#ifdef _GPA_ENABLED
-    TAL_SCOPED_TASK_NAMED("CParticleEffect::Render()");
-#endif // _GPA_ENABLED
 
     // Distance threshold (r__particle_dist), before everything else: a culled effect must
     // cost neither the particle fetch, nor the buffer lock, nor the draw. Sibling measured
@@ -728,7 +672,6 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
             RImplementation.Vertex.Unlock(dwCount, geom->vb_stride);
             if (dwCount)
             {
-#ifndef _EDITOR
                 const bool hudMode = GetHudMode();
                 const Fmatrix oldProject = cmd_list.xforms.m_p;
                 if (hudMode)
@@ -746,7 +689,6 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
                     RImplementation.rmNear(cmd_list);
                     ApplyTexgen(cmd_list, hudFull);
                 }
-#endif
 
                 cmd_list.set_xform_world(Fidentity);
                 cmd_list.set_Geometry(geom);
@@ -756,188 +698,15 @@ void CParticleEffect::Render(CBackend& cmd_list, float, bool use_fast_geo)
                         CULL_NONE);
                 cmd_list.Render(gvk::PT_TRIANGLELIST, dwOffset, 0, dwCount, 0, dwCount / 2);
                 cmd_list.set_CullMode(CULL_CCW);
-#ifndef _EDITOR
                 if (hudMode)
                 {
                     RImplementation.rmNormal(cmd_list);
                     cmd_list.set_xform_project(oldProject);
                     ApplyTexgen(cmd_list, cmd_list.xforms.m_vp);
                 }
-#endif
             }
         }
     }
 }
 
-#else // _EDITOR
-
-//----------------------------------------------------
-template <typename V>
-IC void FillSprite(V*& pv, const Fvector& T, const Fvector& R, const Fvector& pos, const Fvector2& lt,
-    const Fvector2& rb, float r1, float r2, u32 clr, float angle)
-{
-    FillSprite_fpu(pv, T, R, pos, lt, rb, r1, r2, clr, _sin(angle), _cos(angle));
-}
-
-template <typename V>
-IC void FillSprite(V*& pv, const Fvector& pos, const Fvector& dir, const Fvector2& lt, const Fvector2& rb,
-    float r1, float r2, u32 clr, float angle)
-{
-    FillSprite_fpu(pv, pos, dir, lt, rb, r1, r2, clr, _sin(angle), _cos(angle));
-}
-
-void CParticleEffect::Render(float, bool)
-{
-    u32 dwOffset, dwCount;
-    // Get a pointer to the particles in gp memory
-    PAPI::Particle* particles;
-    u32 p_cnt;
-    ParticleManager()->GetParticles(m_HandleEffect, particles, p_cnt);
-
-    if (p_cnt > 0)
-    {
-        if (m_Def && m_Def->m_Flags.is(CPEDef::dfSprite))
-        {
-            FVF::LIT* pv_start = (FVF::LIT*)RImplementation.Vertex.Lock(p_cnt * 4, geom->vb_stride, dwOffset);
-            FVF::LIT* pv = pv_start;
-
-            for (u32 i = 0; i < p_cnt; i++)
-            {
-                PAPI::Particle& m = particles[i];
-
-                Fvector2 lt, rb;
-                lt.set(0.f, 0.f);
-                rb.set(1.f, 1.f);
-                if (m_Def->m_Flags.is(CPEDef::dfFramed))
-                    m_Def->m_Frame.CalculateTC(iFloor(float(m.frame) / 255.f), lt, rb);
-                float r_x = m.size.x * 0.5f;
-                float r_y = m.size.y * 0.5f;
-                if (m_Def->m_Flags.is(CPEDef::dfVelocityScale))
-                {
-                    float speed = m.vel.magnitude();
-                    r_x += speed * m_Def->m_VelocityScale.x;
-                    r_y += speed * m_Def->m_VelocityScale.y;
-                }
-                if (m_Def->m_Flags.is(CPEDef::dfAlignToPath))
-                {
-                    float speed = m.vel.magnitude();
-                    if ((speed < EPS_S) && m_Def->m_Flags.is(CPEDef::dfWorldAlign))
-                    {
-                        Fmatrix M;
-                        M.setXYZ(m_Def->m_APDefaultRotation);
-                        if (m_RT_Flags.is(flRT_XFORM))
-                        {
-                            Fvector p;
-                            m_XFORM.transform_tiny(p, m.pos);
-                            M.mulA_43(m_XFORM);
-                            FillSprite(pv, M.k, M.i, p, lt, rb, r_x, r_y, m.color, m.rot.x);
-                        }
-                        else
-                        {
-                            FillSprite(pv, M.k, M.i, m.pos, lt, rb, r_x, r_y, m.color, m.rot.x);
-                        }
-                    }
-                    else if ((speed >= EPS_S) && m_Def->m_Flags.is(CPEDef::dfFaceAlign))
-                    {
-                        Fmatrix M;
-                        M.identity();
-                        M.k.div(m.vel, speed);
-                        M.j.set(0, 1, 0);
-                        if (_abs(M.j.dotproduct(M.k)) > .99f)
-                            M.j.set(0, 0, 1);
-                        M.i.crossproduct(M.j, M.k);
-                        M.i.normalize();
-                        M.j.crossproduct(M.k, M.i);
-                        M.j.normalize();
-                        if (m_RT_Flags.is(flRT_XFORM))
-                        {
-                            Fvector p;
-                            m_XFORM.transform_tiny(p, m.pos);
-                            M.mulA_43(m_XFORM);
-                            FillSprite(pv, M.j, M.i, p, lt, rb, r_x, r_y, m.color, m.rot.x);
-                        }
-                        else
-                        {
-                            FillSprite(pv, M.j, M.i, m.pos, lt, rb, r_x, r_y, m.color, m.rot.x);
-                        }
-                    }
-                    else
-                    {
-                        Fvector dir;
-                        if (speed >= EPS_S)
-                            dir.div(m.vel, speed);
-                        else
-                            dir.setHP(-m_Def->m_APDefaultRotation.y, -m_Def->m_APDefaultRotation.x);
-                        if (m_RT_Flags.is(flRT_XFORM))
-                        {
-                            Fvector p, d;
-                            m_XFORM.transform_tiny(p, m.pos);
-                            m_XFORM.transform_dir(d, dir);
-                            FillSprite(pv, p, d, lt, rb, r_x, r_y, m.color, m.rot.x);
-                        }
-                        else
-                        {
-                            FillSprite(pv, m.pos, dir, lt, rb, r_x, r_y, m.color, m.rot.x);
-                        }
-                    }
-                }
-                else
-                {
-                    if (m_RT_Flags.is(flRT_XFORM))
-                    {
-                        Fvector p;
-                        m_XFORM.transform_tiny(p, m.pos);
-                        FillSprite(pv, Device.vCameraTop, Device.vCameraRight, p, lt, rb, r_x, r_y, m.color, m.rot.x);
-                    }
-                    else
-                    {
-                        FillSprite(
-                            pv, Device.vCameraTop, Device.vCameraRight, m.pos, lt, rb, r_x, r_y, m.color, m.rot.x);
-                    }
-                }
-            }
-            dwCount = u32(pv - pv_start);
-            RImplementation.Vertex.Unlock(dwCount, geom->vb_stride);
-            if (dwCount)
-            {
-#ifndef _EDITOR
-                Fmatrix Pold = Device.mProject;
-                Fmatrix FTold = Device.mFullTransform;
-                if (GetHudMode())
-                {
-                    Device.mProject.build_projection(
-                        deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR,
-                        g_pGamePersistent->Environment().CurrentEnv.far_plane);
-
-                    Device.mFullTransform.mul(Device.mProject, Device.mView);
-                    RCache.set_xform_project(Device.mProject);
-                    RImplementation.rmNear();
-                    ApplyTexgen(Device.mFullTransform);
-                }
-#endif
-
-                RCache.set_xform_world(Fidentity);
-                RCache.set_Geometry(geom);
-
-                RCache.set_CullMode(m_Def->m_Flags.is(CPEDef::dfCulling) ?
-                        (m_Def->m_Flags.is(CPEDef::dfCullCCW) ? CULL_CCW : CULL_CW) :
-                        CULL_NONE);
-                RCache.Render(gvk::PT_TRIANGLELIST, dwOffset, 0, dwCount, 0, dwCount / 2);
-                RCache.set_CullMode(CULL_CCW);
-#ifndef _EDITOR
-                if (GetHudMode())
-                {
-                    RImplementation.rmNormal();
-                    Device.mProject = Pold;
-                    Device.mFullTransform = FTold;
-                    RCache.set_xform_project(Device.mProject);
-                    ApplyTexgen(Device.mFullTransform);
-                }
-#endif
-            }
-        }
-    }
-}
-
-#endif // _EDITOR
 } // namespace xray::render::RENDER_NAMESPACE

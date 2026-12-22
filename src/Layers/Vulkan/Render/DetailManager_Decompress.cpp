@@ -10,12 +10,6 @@
 #include "dxDebugRender.h"
 #endif
 
-#ifdef _EDITOR
-#include "scene.h"
-#include "sceneobject.h"
-#include "utils/ETools/ETools.h"
-#endif
-
 namespace xray::render::RENDER_NAMESPACE
 {
 //--------------------------------------------------- Decompression
@@ -72,7 +66,6 @@ static void draw_obb(const Fmatrix& matrix, const u32& color)
 bool det_render_debug = false;
 #endif
 
-//#define		DBG_SWITCHOFF_RANDOMIZE
 void CDetailManager::cache_Decompress(Slot* S)
 {
     VERIFY(S);
@@ -147,17 +140,11 @@ void CDetailManager::cache_Decompress(Slot* S)
         for (u32 x = 0; x <= d_size; x++)
         {
 // shift
-#ifndef DBG_SWITCHOFF_RANDOMIZE
             u32 shift_x = r_jitter.randI(16);
             u32 shift_z = r_jitter.randI(16);
-#else
-            u32 shift_x = 8;
-            u32 shift_z = 8;
-#endif
             // Iterpolate and dither palette
             selected.clear();
 
-#ifndef DBG_SWITCHOFF_RANDOMIZE
             if ((DS.id0 != DetailSlot::ID_Empty) &&
                 InterpolateAndDither(alpha255[0], x, z, shift_x, shift_z, d_size, dither))
                 selected.push_back(0);
@@ -170,29 +157,15 @@ void CDetailManager::cache_Decompress(Slot* S)
             if ((DS.id3 != DetailSlot::ID_Empty) &&
                 InterpolateAndDither(alpha255[3], x, z, shift_x, shift_z, d_size, dither))
                 selected.push_back(3);
-#else
-            if ((DS.id0 != DetailSlot::ID_Empty))
-                selected.push_back(0);
-            if ((DS.id1 != DetailSlot::ID_Empty))
-                selected.push_back(1);
-            if ((DS.id2 != DetailSlot::ID_Empty))
-                selected.push_back(2);
-            if ((DS.id3 != DetailSlot::ID_Empty))
-                selected.push_back(3);
-#endif
 
             // Select
             if (selected.empty())
                 continue;
-#ifndef DBG_SWITCHOFF_RANDOMIZE
             u32 index;
             if (selected.size() == 1)
                 index = selected[0];
             else
                 index = selected[r_selection.randI(selected.size())];
-#else
-            u32 index = selected[0];
-#endif
 
             const u32 object_id = DS.r_id(index);
             CDetail* Dobj = objects[object_id];
@@ -209,11 +182,7 @@ void CDetailManager::cache_Decompress(Slot* S)
             float rz = (float(z) / float(d_size)) * dm_slot_size + D.vis.box.vMin.z;
             Fvector Item_P;
 
-#ifndef DBG_SWITCHOFF_RANDOMIZE
             Item_P.set(rx + r_jitter.randFs(jitter), D.vis.box.vMax.y, rz + r_jitter.randFs(jitter));
-#else
-            Item_P.set(rx, D.vis.box.vMax.y, rz);
-#endif
 
             // Position (Y)
             float y = D.vis.box.vMin.y - 5;
@@ -264,21 +233,12 @@ void CDetailManager::cache_Decompress(Slot* S)
                 continue;
 
 // Angles and scale
-#ifndef DBG_SWITCHOFF_RANDOMIZE
             Item.scale = r_scale.randF(Dobj->m_fMinScale * 0.5f, Dobj->m_fMaxScale * 0.9f) * ps_current_detail_height;
-#else
-            Item.scale = (Dobj->m_fMinScale * 0.5f + Dobj->m_fMaxScale * 0.9f) / 2;
-// Item.scale	= 0.1f;
-#endif
             // X-Form BBox
             Fmatrix mScale, mXform;
             Fbox ItemBB;
 
-#ifndef DBG_SWITCHOFF_RANDOMIZE
             Item.mRotY.rotateY(r_yaw.randF(0, PI_MUL_2));
-#else
-            Item.mRotY.rotateY(0);
-#endif
 
             // Ground correction: tilt the tuft to the terrain normal so slope grass stops standing
             // in a vertical comb. Capped at ~60 degrees to survive geometry spikes. Applied BEFORE
@@ -309,11 +269,9 @@ void CDetailManager::cache_Decompress(Slot* S)
             ItemBB.xform(Dobj->bv_bb, mXform);
             Bounds.merge(ItemBB);
 
-#ifndef _EDITOR
 #ifdef DEBUG
             if (det_render_debug)
                 draw_obb(mXform, color_rgba(255, 0, 0, 255)); // Fmatrix().mul_43( mXform, Fmatrix().scale(5,5,5) )
-#endif
 #endif
 
 // Color
@@ -336,7 +294,6 @@ gray255[3]						=	255.f*float(c_pal->a3)/15.f;
 //? Item.c_rgb.add					(ps_r__Detail_rainbow_hemi*Item.c_hemi);
 
 // Vis-sorting
-#ifndef DBG_SWITCHOFF_RANDOMIZE
             if (!UseVS())
             {
                 // Always still on CPU pipe
@@ -353,9 +310,6 @@ gray255[3]						=	255.f*float(c_pal->a3)/15.f;
                     Item.vis_ID = r_wave.randI(1, 3);
                 }
             }
-#else
-            Item.vis_ID = 0;
-#endif
             // Save it
             D.G[index].items.emplace_back(ItemP);
         }

@@ -47,13 +47,9 @@ namespace
 {
 u64 current_thread_cycles()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     u64 cycles{};
     QueryThreadCycleTime(GetCurrentThread(), &cycles);
     return cycles;
-#else
-    return 0;
-#endif
 }
 
 struct ThreadCpuTime
@@ -64,7 +60,6 @@ struct ThreadCpuTime
 
 ThreadCpuTime current_thread_cpu_time()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     FILETIME creationTime;
     FILETIME exitTime;
     FILETIME kernelTime;
@@ -79,9 +74,6 @@ ThreadCpuTime current_thread_cpu_time()
     userValue.LowPart = userTime.dwLowDateTime;
     userValue.HighPart = userTime.dwHighDateTime;
     return {kernelValue.QuadPart, userValue.QuadPart};
-#else
-    return {};
-#endif
 }
 
 class DiagnosticOperation
@@ -181,23 +173,14 @@ AsyncSaveScratch& async_save_scratch()
 
 void capture_native_error()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     lastNativeError = GetLastError();
-#else
-    lastNativeError = errno;
-#endif
 }
 
 bool native_file_exists(pcstr path)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
-#else
-    return access(path, F_OK) == 0;
-#endif
 }
 
-#if defined(XR_PLATFORM_WINDOWS)
 bool native_clear_read_only(pcstr path)
 {
     const DWORD attributes = GetFileAttributesA(path);
@@ -205,13 +188,11 @@ bool native_clear_read_only(pcstr path)
         return false;
     return SetFileAttributesA(path, attributes & ~FILE_ATTRIBUTE_READONLY) != FALSE;
 }
-#endif
 
 bool native_remove_file(pcstr path)
 {
     if (!native_file_exists(path))
         return true;
-#if defined(XR_PLATFORM_WINDOWS)
     if (DeleteFileA(path))
         return true;
     const DWORD error = GetLastError();
@@ -224,14 +205,10 @@ bool native_remove_file(pcstr path)
     }
     lastNativeError = error;
     return false;
-#else
-    return unlink(path) == 0;
-#endif
 }
 
 bool native_replace_file(pcstr source, pcstr destination)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     constexpr DWORD flags = MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH;
     if (MoveFileExA(source, destination, flags))
         return true;
@@ -245,14 +222,10 @@ bool native_replace_file(pcstr source, pcstr destination)
     }
     lastNativeError = error;
     return false;
-#else
-    return rename(source, destination) == 0;
-#endif
 }
 
 bool native_flush_file(pcstr path)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     const HANDLE file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
         FILE_ATTRIBUTE_NORMAL | FILE_FLAG_WRITE_THROUGH, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -266,20 +239,10 @@ bool native_flush_file(pcstr path)
         capture_native_error();
     CloseHandle(file);
     return flushed;
-#else
-    const int file = open(path, O_RDONLY);
-    if (file < 0)
-        return false;
-
-    const bool flushed = fsync(file) == 0;
-    close(file);
-    return flushed;
-#endif
 }
 
 bool native_write_file_impl(pcstr path, std::span<const std::span<const u8>> parts, bool durable)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     const HANDLE file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
         FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE)
@@ -320,35 +283,6 @@ bool native_write_file_impl(pcstr path, std::span<const std::span<const u8>> par
     }
     CloseHandle(file);
     return succeeded;
-#else
-    const int file = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (file < 0)
-        return false;
-
-    bool succeeded = true;
-    for (const std::span<const u8> part : parts)
-    {
-        const u8* cursor = part.data();
-        size_t remaining = part.size();
-        while (remaining)
-        {
-            const ssize_t written = write(file, cursor, remaining);
-            if (written <= 0)
-            {
-                succeeded = false;
-                break;
-            }
-            cursor += written;
-            remaining -= static_cast<size_t>(written);
-        }
-        if (!succeeded)
-            break;
-    }
-
-    succeeded = succeeded && (!durable || fsync(file) == 0);
-    close(file);
-    return succeeded;
-#endif
 }
 
 bool native_write_file(pcstr path, std::span<const std::span<const u8>> parts)
@@ -380,7 +314,6 @@ bool native_write_transaction_temp(pcstr path, const void* data, size_t size)
 
 bool native_copy_file(pcstr source, pcstr destination)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     bool copied = CopyFileExA(source, destination, nullptr, nullptr, nullptr, COPY_FILE_NO_BUFFERING) != FALSE;
     DWORD copyError = copied ? ERROR_SUCCESS : GetLastError();
     if (!copied && copyError == ERROR_ACCESS_DENIED && native_clear_read_only(destination))
@@ -397,13 +330,6 @@ bool native_copy_file(pcstr source, pcstr destination)
         return false;
     }
     native_clear_read_only(destination);
-#else
-    std::error_code error;
-    std::filesystem::copy_file(
-        source, destination, std::filesystem::copy_options::overwrite_existing, error);
-    if (error)
-        return false;
-#endif
     return native_flush_file(destination);
 }
 
@@ -450,7 +376,6 @@ public:
 
     bool acquire(const std::array<std::string, 3>& finalNames)
     {
-#if defined(XR_PLATFORM_WINDOWS)
         for (size_t index = 0; index != finalNames.size(); ++index)
         {
             handles[index] = CreateFileA(finalNames[index].c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
@@ -464,15 +389,10 @@ public:
         }
         acquired = true;
         return true;
-#else
-        static_cast<void>(finalNames);
-        return false;
-#endif
     }
 
     void release()
     {
-#if defined(XR_PLATFORM_WINDOWS)
         for (HANDLE& handle : handles)
         {
             if (handle != INVALID_HANDLE_VALUE)
@@ -481,7 +401,6 @@ public:
                 handle = INVALID_HANDLE_VALUE;
             }
         }
-#endif
         acquired = false;
     }
 
@@ -490,18 +409,14 @@ public:
 private:
     void move_from(SaveFinalLeases& other) noexcept
     {
-#if defined(XR_PLATFORM_WINDOWS)
         handles = other.handles;
         other.handles.fill(INVALID_HANDLE_VALUE);
-#endif
         acquired = other.acquired;
         other.acquired = false;
     }
 
 private:
-#if defined(XR_PLATFORM_WINDOWS)
     std::array<HANDLE, 3> handles{INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE};
-#endif
     bool acquired{};
 };
 
@@ -847,11 +762,7 @@ AsyncSaveCompletion execute_save_job(AsyncSaveJob&& job, AsyncSaveIoWorker& ioWo
 
     if (sourceSize > std::numeric_limits<u32>::max() || sourceSize > CSavedGameWrapper::maxSourceSize)
     {
-#if defined(XR_PLATFORM_WINDOWS)
         completion.errorCode = ERROR_FILE_TOO_LARGE;
-#else
-        completion.errorCode = EFBIG;
-#endif
         completion.errorStage = "validate save source size";
         if (job.customDataExpected)
             native_remove_file(job.customTempName.c_str());
@@ -863,12 +774,8 @@ AsyncSaveCompletion execute_save_job(AsyncSaveJob&& job, AsyncSaveIoWorker& ioWo
     const std::string transactionMarker = job.finalName + SaveTransactionMarker::suffix;
     SaveTransactionMarker::State markerState;
     const bool ioPreparationStarted =
-#if defined(XR_PLATFORM_WINDOWS)
         SaveTransactionMarker::read(transactionMarker.c_str(), markerState) ==
         SaveTransactionMarker::ReadResult::Missing;
-#else
-        false;
-#endif
     if (ioPreparationStarted)
     {
         ioWorker.begin({job.finalName, job.customTempName, job.customData,

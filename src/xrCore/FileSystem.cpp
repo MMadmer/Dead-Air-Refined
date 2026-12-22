@@ -5,11 +5,9 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include "cderr.h"
 #include "commdlg.h"
 #include "vfw.h"
-#endif
 
 xr_unique_ptr<EFS_Utils> xr_EFS;
 //----------------------------------------------------
@@ -110,21 +108,17 @@ void MakeFilter(string1024& dest, pcstr info, pcstr ext)
 // start_flt_ext = -1-all 0..n-indices
 //------------------------------------------------------------------------------
 
-#if defined(XR_PLATFORM_WINDOWS)
-
 // Vista uses this hook for old-style save dialog
 UINT_PTR CALLBACK OFNHookProcOldStyle(HWND, UINT, WPARAM, LPARAM)
 {
     // let default hook work on this message
     return 0;
 }
-#endif
 
 bool EFS_Utils::GetOpenNameInternal(
     pcstr initial, pstr buffer, size_t sz_buf, bool bMulti /*= false*/, pcstr offset /*= 0*/, int start_flt_ext /*= -1*/)
 {
     VERIFY(buffer && (sz_buf > 0));
-#if defined(XR_PLATFORM_WINDOWS)
     FS_Path& P = *FS.get_path(initial);
     string1024 flt;
     MakeFilter(flt, P.m_FilterCaption ? P.m_FilterCaption : "", P.m_DefExt);
@@ -210,16 +204,12 @@ bool EFS_Utils::GetOpenNameInternal(
     }
     xr_strlwr(buffer);
     return bRes;
-#else
-    return true;
-#endif
 }
 
 bool EFS_Utils::GetSaveName(pcstr initial, string_path& buffer, pcstr offset, int start_flt_ext)
 {
     // unsigned int dwVersion = GetVersion();
     // unsigned int dwWindowsMajorVersion = (DWORD)(LOBYTE(LOWORD(dwVersion)));
-#if defined(XR_PLATFORM_WINDOWS)
     FS_Path& P = *FS.get_path(initial);
     string1024 flt;
 
@@ -276,9 +266,6 @@ bool EFS_Utils::GetSaveName(pcstr initial, string_path& buffer, pcstr offset, in
     }
     xr_strlwr(buffer);
     return bRes;
-#else
-    return true;
-#endif
 }
 //----------------------------------------------------
 pcstr EFS_Utils::AppendFolderToName(pstr tex_name, size_t const tex_name_size, int depth, BOOL full_name)

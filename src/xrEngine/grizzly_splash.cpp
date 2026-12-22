@@ -114,7 +114,6 @@ void draw_cpu(SDL_Window* window)
     SDL_UpdateWindowSurface(window);
 }
 
-#ifdef XR_PLATFORM_WINDOWS
 // The animated splash drawn on the CPU into a bitmap the window's device context takes (GDI): no graphics device, so it
 // is the same whichever renderer the game starts next. A stroke grows from its first end over grizzly_stroke_seconds from
 // its start, so the distance to the emblem only shrinks as it is traced: every frame brings the distance of the pixels
@@ -305,7 +304,6 @@ bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
         FreeLibrary(dwm);
     return true;
 }
-#endif
 } // namespace
 
 void grizzly_splash_size(int& width, int& height)
@@ -320,11 +318,8 @@ void grizzly_splash_size(int& width, int& height)
 
 void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit)
 {
-    ZoneScopedN("Grizzly splash");
-#ifdef XR_PLATFORM_WINDOWS
     if (run_gdi(window, should_exit))
         return;
-#endif
     draw_cpu(window);
     while (!should_exit.load(std::memory_order_acquire))
         std::this_thread::sleep_for(std::chrono::milliseconds(30));

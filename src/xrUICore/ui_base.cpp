@@ -324,7 +324,6 @@ void UICore::pp_stop()
 
 void UICore::RenderFont()
 {
-    ZoneScoped;
     Font().Render();
 }
 

@@ -184,8 +184,6 @@ void CObjectFactory::register_classes()
 {
     using namespace xray;
 
-    ZoneScoped;
-
     // Server Game type
     add<game_sv_Single>(CLSID_SV_GAME_SINGLE, "game_sv_single");
     add<game_sv_Deathmatch>(CLSID_SV_GAME_DEATHMATCH, "game_sv_deathmatch");

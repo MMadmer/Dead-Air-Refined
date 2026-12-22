@@ -179,21 +179,7 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
                 MP->r_stringZ(buf, sizeof(buf));
                 u16 m_idx = u16(MP->r_u32());
                 *b_it = find_bone_id(bones, buf);
-#ifdef _EDITOR
-                if (*b_it == BI_NONE)
-                {
-                    bRes = false;
-                    Msg("! Can't find bone: '%s'", buf);
-                }
-
-                if (rm_bones.size() <= m_idx)
-                {
-                    bRes = false;
-                    Msg("! Can't load: '%s' invalid bones count", N);
-                }
-#else
                 VERIFY3(*b_it != BI_NONE, "Can't find bone:", buf);
-#endif
                 // m_idx comes straight from the file; a corrupt OMF wrote past rm_bones in release.
                 if (bRes && m_idx < rm_bones.size())
                     rm_bones[m_idx] = u16(*b_it);
@@ -201,15 +187,7 @@ BOOL motions_value::load(pcstr N, IReader* data, vecBones* bones)
             part_bone_cnt = u16(part_bone_cnt + (u16)PART.bones.size());
         }
 
-#ifdef _EDITOR
-        if (part_bone_cnt != (u16)bones->size())
-        {
-            bRes = false;
-            Msg("! Different bone count[%s] [Object: '%d' <-> Motions: '%d']", N, bones->size(), part_bone_cnt);
-        }
-#else
         VERIFY3(part_bone_cnt == (u16)bones->size(), "Different bone count '%s'", N);
-#endif
         if (bRes)
         {
             // motion defs (cycle&fx)

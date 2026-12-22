@@ -32,7 +32,6 @@ void ModUpdateService::SetAnyGameVersion(bool on)
     RecheckGameVersions();
 }
 
-#ifdef XR_PLATFORM_WINDOWS
 #include <shellapi.h>
 #include <winhttp.h>
 
@@ -2178,22 +2177,3 @@ void ModUpdateService::Shutdown()
     if (service.worker.joinable())
         service.worker.join();
 }
-#else
-void ModUpdateService::StartCheck() {}
-void ModUpdateService::RecheckGameVersions() {}
-void ModUpdateService::CatalogRefreshed() {}
-bool ModUpdateService::StartUpdate(pcstr) { return false; }
-u32 ModUpdateService::StartUpdateAll() { return 0; }
-void ModUpdateService::RequestUpdate(pcstr) {}
-void ModUpdateService::LogStatus() {}
-bool ModUpdateService::RestartPromptPending() { return false; }
-void ModUpdateService::AcknowledgeRestartPrompt() {}
-bool ModUpdateService::RestartGame() { return false; }
-bool ModUpdateService::OpenWebsite(pcstr) { return false; }
-bool ModUpdateService::StartInstall(pcstr, xr_string& error) { error = "not supported on this platform"; return false; }
-bool ModUpdateService::StageRemoval(pcstr, xr_string& error) { error = "not supported on this platform"; return false; }
-void ModUpdateService::CancelRemoval(pcstr) {}
-void ModUpdateService::LogDisclaimer() {}
-ModUpdateService::Snapshot ModUpdateService::GetSnapshot() { return {}; }
-void ModUpdateService::Shutdown() {}
-#endif

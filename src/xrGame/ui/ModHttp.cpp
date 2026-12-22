@@ -4,7 +4,6 @@
 #include "StdAfx.h"
 #include "ModHttp.h"
 
-#ifdef XR_PLATFORM_WINDOWS
 #include "xrCore/ProductVersion.h"
 
 #include <array>
@@ -194,4 +193,3 @@ xr_string ModHttp::UrlEncode(std::string_view text)
     }
     return out;
 }
-#endif

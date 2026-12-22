@@ -23,18 +23,6 @@ void CStalkerAnimationManager::script_play_callback(CBlend* blend)
     CStalkerAnimationPair& pair = animation_manager.script();
     const SCRIPT_ANIMATIONS& animations = animation_manager.script_animations();
 
-#if 0
-    Msg							(
-        "%6d Script callback [%s]",
-        Device.dwTimeGlobal,
-        animations.empty()
-        ?
-        "unknown"
-        :
-        animation_manager.m_skeleton_animated->LL_MotionDefName_dbg(animations.front().animation())
-    );
-#endif
-
     if (pair.animation() && !animations.empty() && (pair.animation() == animations.front().animation()))
         animation_manager.pop_script_animation();
 

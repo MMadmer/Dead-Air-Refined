@@ -4,10 +4,9 @@ set(CMAKE_CONFIGURATION_TYPES
   Debug
   Mixed
   Release
-  ReleaseMasterGold
 )
 
-set(XRAY_DEFAULT_BUILD_TYPE ReleaseMasterGold)
+set(XRAY_DEFAULT_BUILD_TYPE Release)
 
 get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if (is_multi_config)

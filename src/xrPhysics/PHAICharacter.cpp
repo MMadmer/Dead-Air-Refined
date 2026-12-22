@@ -86,16 +86,6 @@ bool CPHAICharacter::TryPosition(Fvector pos, bool exact_state)
     Fvector pos_new;
     GetPosition(pos_new);
 
-#if 0
-	Fvector	dif;dif .sub( pos, pos_new );
-	float	dif_m = dif.magnitude();
-	if(ret&&dif_m>EPS_L)
-	{
-		Msg("dif vec %f,%f,%f \n",dif.x,dif.y,dif.z);
-		Msg("dif mag %f \n",dif_m);
-	}
-#endif
-
     SetPosition(pos_new);
     m_last_move.sub(pos_new, current_pos).mul(1.f / Device.fTimeDelta);
     m_body_interpolation.UpdatePositions();
@@ -203,23 +193,5 @@ EEnvironment CPHAICharacter::CheckInvironment()
 void CPHAICharacter::OnRender()
 {
     inherited::OnRender();
-#if 0
-	if(!b_exist) return;
-
-	Fvector pos;
-	GetDesiredPosition(pos);
-	pos.y+=m_radius;
-
-
-	Fvector scale;
-	scale.set(0.35f,0.35f,0.35f);
-	Fmatrix M;
-	M.identity();
-	M.scale(scale);
-	M.c.set(pos);
-
-
-	Level().debug_renderer().draw_ellipse(M, 0xffffffff);
-#endif
 }
 #endif

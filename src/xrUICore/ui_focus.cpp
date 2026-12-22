@@ -255,7 +255,6 @@ std::pair<CUIWindow*, CUIWindow*> CUIFocusSystem::FindClosestFocusable(const Fve
 
 bool CUIFocusSystem::FillDebugTree(const CUIDebugState& debugState)
 {
-#ifndef MASTER_GOLD
     ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnDoubleClick | ImGuiTreeNodeFlags_OpenOnArrow;
     if (debugState.selected == this)
         flags |= ImGuiTreeNodeFlags_Selected;
@@ -313,24 +312,18 @@ bool CUIFocusSystem::FillDebugTree(const CUIDebugState& debugState)
     }
 
     return open;
-#else
-    return true;
-#endif
 }
 void CUIFocusSystem::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     if (!ImGui::CollapsingHeader(CUIFocusSystem::GetDebugType()))
         return;
 
     ImGui::LabelText("Current focused", "%s", m_current_focused ? m_current_focused->WindowName().c_str() : "none");
     ImGui::LabelText("Locker", "%s", m_focus_locker ? m_focus_locker->WindowName().c_str() : "none");
-#endif
 }
 
 void CUIFocusSystem::DrawDebugInfo(const CUIWindow& from, const CUIWindow& to, u32 color, u32 textColor) const
 {
-#ifndef MASTER_GOLD
     const auto mainVP = ImGui::GetMainViewport();
     const auto draw_list = ImGui::GetForegroundDrawList(mainVP);
 
@@ -354,5 +347,4 @@ void CUIFocusSystem::DrawDebugInfo(const CUIWindow& from, const CUIWindow& to, u
     text_size /= 2;
     toPos.sub((Fvector2&)text_size);
     draw_list->AddText((ImVec2&)toPos, clr.get_windows(), text);
-#endif
 }

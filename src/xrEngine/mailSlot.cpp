@@ -2,14 +2,11 @@
 #pragma hdrstop
 
 #ifdef DEBUG
-#ifdef XR_PLATFORM_WINDOWS // XXX: just remove mailslots completely in the future, when new script debugger will be ready
 static HANDLE hLocalSlot = INVALID_HANDLE_VALUE;
-#endif
 extern void msParse(pcstr cmd);
 
 void msCreate(pcstr name)
 {
-#ifdef XR_PLATFORM_WINDOWS
     string256 fn;
     xr_sprintf(fn, sizeof(fn), "\\\\.\\mailslot\\%s", name);
     hLocalSlot = CreateMailslot(fn,
@@ -19,12 +16,10 @@ void msCreate(pcstr name)
     if (hLocalSlot == INVALID_HANDLE_VALUE)
         return;
     // Msg ("* mailSLOT successfully created.");
-#endif
 }
 
 void msRead()
 {
-#ifdef XR_PLATFORM_WINDOWS
     DWORD cbMessage, cMessage, cbRead;
     BOOL fResult;
     pstr lpszBuffer;
@@ -60,12 +55,10 @@ void msRead()
         if (!fResult)
             return;
     }
-#endif
 }
 
 void msWrite(char* name, char* dest, char* msg)
 {
-#ifdef XR_PLATFORM_WINDOWS
     HANDLE hFile;
     DWORD cbWritten;
     BOOL fResult;
@@ -79,7 +72,6 @@ void msWrite(char* name, char* dest, char* msg)
         return;
     fResult = WriteFile(hFile, msg, (u32)lstrlen(msg) + 1, &cbWritten, (LPOVERLAPPED)nullptr);
     fResult = CloseHandle(hFile);
-#endif
 }
 
 #endif

@@ -44,8 +44,6 @@ void render_main::init()
 
 void render_main::calculate()
 {
-    ZoneScoped;
-
     auto& dsgraph_main = RImplementation.get_imm_context();
 
     dsgraph_main.o.phase = CRender::PHASE_NORMAL;
@@ -80,8 +78,6 @@ void render_main::render()
 
 void CRender::Calculate()
 {
-    ZoneScopedN("r2_calculate");
-
     // The cluster hierarchy's frame (da_clusters.h): before any view culls - the sun's cascades may from the task run below.
     da_clusters_frame_prepare();
     // A changed r__gpu_driven moves the GPU-driven trees between the sector roots and their own list,

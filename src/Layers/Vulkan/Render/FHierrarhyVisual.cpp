@@ -7,9 +7,6 @@
 
 #include "FHierrarhyVisual.h"
 #include "xrCore/FMesh.hpp"
-#ifdef _EDITOR
-#include "Include/xrAPI/xrAPI.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -47,12 +44,8 @@ void FHierrarhyVisual::Load(const char* N, IReader* data, u32 dwFlags)
         children.resize(cnt);
         for (u32 i = 0; i < cnt; i++)
         {
-#ifdef _EDITOR
-            THROW;
-#else
             u32 ID = data->r_u32();
             children[i] = (dxRender_Visual*)RImplementation.getVisual(ID);
-#endif
         }
         bDontDelete = TRUE;
     }

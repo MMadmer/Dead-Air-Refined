@@ -10,50 +10,6 @@
 #include "ai/monsters/control_path_builder_base.h"
 
 // DEBUG purpose only
-#if 0
-constexpr pcstr dbg_anim_name_table[] = {"eAnimStandIdle", "eAnimStandTurnLeft", "eAnimStandTurnRight",
-
-    "eAnimSitIdle", "eAnimLieIdle",
-
-    "eAnimSitToSleep", "eAnimLieToSleep", "eAnimStandSitDown", "eAnimStandLieDown", "eAnimLieStandUp",
-    "eAnimSitStandUp", "eAnimStandLieDownEat", "eAnimSitLieDown", "eAnimLieSitUp", "eAnimSleepStandUp",
-
-    "eAnimWalkFwd", "eAnimWalkBkwd", "eAnimWalkTurnLeft", "eAnimWalkTurnRight",
-
-    "eAnimRun", "eAnimRunTurnLeft", "eAnimRunTurnRight", "eAnimFastTurn",
-
-    "eAnimAttack", "eAnimAttackFromBack", "eAnimAttackRun",
-
-    "eAnimEat", "eAnimSleep", "eAnimDie",
-
-    "eAnimDragCorpse", "eAnimCheckCorpse", "eAnimScared", "eAnimAttackJump",
-
-    "eAnimLookAround",
-
-    "eAnimJump", "eAnimSteal",
-
-    "eAnimJumpStart", "eAnimJumpGlide", "eAnimJumpFinish",
-
-    "eAnimJumpLeft", "eAnimJumpRight",
-
-    "eAnimStandDamaged", "eAnimWalkDamaged", "eAnimRunDamaged",
-
-    "eAnimSniff", "eAnimHowling", "eAnimThreaten",
-
-    "eAnimMiscAction_00", "eAnimMiscAction_01",
-
-    "eAnimUpperStandIdle", "eAnimUpperStandTurnLeft", "eAnimUpperStandTurnRight",
-
-    "eAnimStandToUpperStand", "eAnimUppperStandToStand",
-
-    "eAnimUpperWalkFwd", "eAnimUpperThreaten", "eAnimUpperAttack",
-
-    "eAnimAttackPsi",
-
-    "eAnimTeleRaise", "eAnimTeleFire", "eAnimGraviPrepare", "eAnimGraviFire",
-
-    "eAnimCount", "eAnimUndefined"};
-#endif
 
 //////////////////////////////////////////////////////////////////////////
 // m_tAction processing

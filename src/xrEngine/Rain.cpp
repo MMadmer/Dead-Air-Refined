@@ -12,15 +12,11 @@ extern ENGINE_API float ps_r__rain_splash_time;
 // Rain ladder: 1 base, 2 oriented splashes, 3 +streak lighting, 4 full.
 extern ENGINE_API int ps_r__rain_quality;
 
-#ifdef _EDITOR
-#include "ui_toolscustom.h"
-#else
 #include "Render.h"
 #include "IGame_Level.h"
 #include "xrCDB/xr_area.h"
 #include "xr_object.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#endif
 
 namespace
 {
@@ -101,8 +97,6 @@ void CEffect_Rain::InvalidateState()
 // Born
 void CEffect_Rain::Born(Item& dest, float radius, const Fvector& wind_v)
 {
-    ZoneScoped;
-
     // The drop's whole flight is one line, solved here from the wind the sheet falls in this frame
     // (WindAt at the eye, the gusting field the grass bends in) with the drop's own share of the
     // gust, so the sheet shimmers instead of sliding as one slab. The slant is the physical one -
@@ -273,28 +267,16 @@ static bool da_rain_passes(s32 mtl)
 bool CEffect_Rain::RayPickEx(
     const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt, Fvector& normal, s32& material)
 {
-    ZoneScoped;
-#ifdef _EDITOR
-    normal.set(0.f, 1.f, 0.f);
-    material = -1;
-    Tools->RayPick(s, d, range);
-    return true;
-#else
     return RayPickThrough(s, d, range, tgt, normal, material, g_pWorld->CurrentViewEntity());
-#endif
 }
 
 bool CEffect_Rain::SkyOpen(const Fvector& from, const Fvector& dir, float range)
 {
-#ifdef _EDITOR
-    return true;
-#else
     if (!g_pWorld)
         return true;
     Fvector n;
     s32 mtl = -1;
     return !RayPickThrough(from, dir, range, collide::rqtStatic, n, mtl, nullptr);
-#endif
 }
 
 bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& range, collide::rq_target tgt,
@@ -302,9 +284,6 @@ bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& ran
 {
     normal.set(0.f, 1.f, 0.f);
     material = -1;
-#ifdef _EDITOR
-    return false;
-#else
     IGameObject* E = ignore;
     Fvector from = s;
     float left = range, gone = 0.f;
@@ -346,7 +325,6 @@ bool CEffect_Rain::RayPickThrough(const Fvector& s, const Fvector& d, float& ran
         return true;
     }
     return false;
-#endif
 }
 
 void CEffect_Rain::RenewItem(Item& dest, float height, bool bHit)
@@ -371,7 +349,6 @@ void CEffect_Rain::RenewItem(Item& dest, float height, bool bHit)
 // Two lookups and no query - the ray already answered the first and the field is an index.
 bool CEffect_Rain::SurfaceIsWater(const Fvector& pos, s32 mtl) const
 {
-#ifndef _EDITOR
     const auto& env = g_pGamePersistent->Environment();
     bool water = false;
     if (mtl >= 0 && mtl < s32(GMLib.CountMaterial()))
@@ -388,9 +365,6 @@ bool CEffect_Rain::SurfaceIsWater(const Fvector& pos, s32 mtl) const
     }
     // Frozen water takes a crown like any hard ground.
     return water && env.ice_at(pos) < 0.5f;
-#else
-    return false;
-#endif
 }
 
 // The sky-cover probe.
@@ -406,7 +380,6 @@ bool CEffect_Rain::SurfaceIsWater(const Fvector& pos, s32 mtl) const
 // twenty-six every half minute for an answer that changes when you walk through a door.
 void CEffect_Rain::CoverTick(float dt)
 {
-#ifndef _EDITOR
     if (!g_pWorld)
         return;
 
@@ -461,7 +434,6 @@ void CEffect_Rain::CoverTick(float dt)
     float t = dt;
     clamp(t, 0.001f, 1.0f);
     cover_factor = cover_factor * (1.0f - t) + target * t;
-#endif
 }
 
 // The lighting hemi-cube of the view entity, exactly as the stock rain read it: the maximum
@@ -471,7 +443,6 @@ void CEffect_Rain::CoverTick(float dt)
 // shipped script export whose consumers were tuned against it; see rain_volume in Rain.h.
 void CEffect_Rain::HemiTick(float dt)
 {
-#ifndef _EDITOR
     IGameObject* E = g_pWorld->CurrentViewEntity();
     if (!E || !E->renderable_ROS())
         return;
@@ -486,17 +457,12 @@ void CEffect_Rain::HemiTick(float dt)
     float t = dt;
     clamp(t, 0.001f, 1.0f);
     hemi_factor = hemi_factor * (1.0f - t) + hemi_val * t;
-#endif
 }
 
 void CEffect_Rain::OnFrame()
 {
-    ZoneScoped;
-
-#ifndef _EDITOR
     if (!g_pWorld)
         return;
-#endif
 
     if (GEnv.isDedicatedServer)
         return;
@@ -577,10 +543,8 @@ void CEffect_Rain::QaReport() const
 
 void CEffect_Rain::Render()
 {
-#ifndef _EDITOR
     if (!g_pWorld)
         return;
-#endif
 
     m_pRender->Render(*this);
 }

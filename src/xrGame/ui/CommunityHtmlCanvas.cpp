@@ -4,7 +4,6 @@
 #include "StdAfx.h"
 #include "CommunityHtmlCanvas.h"
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <d2d1.h>
 #include <dwrite.h>
 #include <wincodec.h>
@@ -677,4 +676,3 @@ void CommunityHtmlCanvas::get_language(litehtml::string& language, litehtml::str
     language = "ru";
     culture.clear();
 }
-#endif

@@ -57,7 +57,6 @@ IC void CStalkerAnimationManager::update_tracks()
     m_skeleton_animated->UpdateTracks();
 }
 
-#ifdef USE_HEAD_BONE_PART_FAKE
 IC void CStalkerAnimationManager::play_script_impl()
 {
     clear_unsafe_callbacks();
@@ -84,21 +83,6 @@ IC void CStalkerAnimationManager::play_script_impl()
     head().animation(assign_head_animation());
     head().play(m_skeleton_animated, head_play_callback, false, false);
 }
-#else // USE_HEAD_BONE_PART_FAKE
-IC void CStalkerAnimationManager::play_script_impl()
-{
-    clear_unsafe_callbacks();
-    global().reset();
-    head().reset();
-    torso().reset();
-    legs().reset();
-
-    const CStalkerAnimationScript& selected = assign_script_animation();
-    script().animation(selected.animation());
-    script().play(m_skeleton_animated, script_play_callback, selected.use_movement_controller(),
-        selected.local_animation(), false, m_script_bone_part_mask);
-}
-#endif // USE_HEAD_BONE_PART_FAKE
 
 bool CStalkerAnimationManager::play_script()
 {
@@ -114,7 +98,6 @@ bool CStalkerAnimationManager::play_script()
     return (true);
 }
 
-#ifdef USE_HEAD_BONE_PART_FAKE
 IC void CStalkerAnimationManager::play_global_impl(const MotionID& animation, bool const& animation_movement_controller)
 {
     torso().reset();
@@ -130,17 +113,6 @@ IC void CStalkerAnimationManager::play_global_impl(const MotionID& animation, bo
     head().animation(assign_head_animation());
     head().play(m_skeleton_animated, head_play_callback, false, false);
 }
-#else // USE_HEAD_BONE_PART_FAKE
-IC void CStalkerAnimationManager::play_global_impl(const MotionID& animation, bool const& animation_movement_controller)
-{
-    head().reset();
-    torso().reset();
-    legs().reset();
-
-    global().animation(animation);
-    global().play(m_skeleton_animated, global_play_callback, false, false, false);
-}
-#endif // USE_HEAD_BONE_PART_FAKE
 
 bool CStalkerAnimationManager::play_global()
 {

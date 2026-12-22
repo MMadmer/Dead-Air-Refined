@@ -452,9 +452,7 @@ void CMissile::setup_throw_params()
 
 void CMissile::Throw()
 {
-#ifndef MASTER_GOLD
     Msg("throw [%d]", Device.dwFrame);
-#endif // #ifndef MASTER_GOLD
     VERIFY(smart_cast<CEntity*>(H_Parent()));
     setup_throw_params();
 

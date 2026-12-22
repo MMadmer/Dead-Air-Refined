@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "actor_mp_state.h"
 
-#define USE_LOGIC_ACCELERATION
 
 enum
 {
@@ -20,19 +19,8 @@ enum
     health_flag = u32(1) << 12,
     radiation_flag = u32(1) << 13,
     physics_state_enabled_flag = u32(1) << 14,
-#ifdef USE_LOGIC_ACCELERATION
     logic_acceleration_flag = u32(1) << 15,
-#endif // USE_LOGIC_ACCELERATION
 };
-
-#if 0
-enum {
-	is_acceleration_null				= u32(1) << 0,
-	is_roll_null						= u32(1) << 1,
-	is_camera_yaw_the_same_as_model_yaw	= u32(1) << 2,
-	is_physics_state_enabled			= u32(1) << 3,
-};
-#endif // 0
 
 enum
 {
@@ -46,24 +34,9 @@ enum
 static const float min_linear_velocity_component = -32.f;
 static const float max_linear_velocity_component = 32.f;
 
-#ifdef USE_DIFFERENCES
-IC bool is_similar(const Fvector& _0, const Fvector& _1)
-{
-    return (fsimilar(_0.x, _1.x, EPS) && fsimilar(_0.y, _1.y, EPS) && fsimilar(_0.z, _1.z, EPS));
-}
-
-IC bool is_similar(const float& _0, const float& _1) { return (!!fsimilar(_0, _1, EPS)); }
-IC bool is_similar(const u32& _0, const u32& _1) { return (_0 == _1); }
-IC bool is_similar(const u16& _0, const u16& _1) { return (_0 == _1); }
-#endif // USE_DIFFERENCES
-
 IC bool actor_mp_state_holder::check(const int& flag) const
 {
-#ifdef USE_DIFFERENCES
-    return (!!(m_mask & flag));
-#else // USE_DIFFERENCES
     return (true);
-#endif // USE_DIFFERENCES
 }
 
 IC void write(const u32& bit_count, const u32& value, u32& current, u32& output)
@@ -105,49 +78,13 @@ IC u32 pack(const float& unpacked_value, const u32 bit_count)
 
 bool actor_mp_state_holder::relevant(const actor_mp_state& state)
 {
-#ifdef USE_DIFFERENCES
-    m_mask = 0;
-
-    m_mask |= is_similar(m_state.physics_linear_velocity.x, state.physics_linear_velocity.x) ?
-        physics_linear_velocity_x_flag :
-        0;
-    m_mask |= is_similar(m_state.physics_linear_velocity.y, state.physics_linear_velocity.y) ?
-        physics_linear_velocity_y_flag :
-        0;
-    m_mask |= is_similar(m_state.physics_linear_velocity.z, state.physics_linear_velocity.z) ?
-        physics_linear_velocity_z_flag :
-        0;
-    m_mask |= is_similar(m_state.physics_position.x, state.physics_position.x) ? physics_position_x_flag : 0;
-    m_mask |= is_similar(m_state.physics_position.y, state.physics_position.y) ? physics_position_y_flag : 0;
-    m_mask |= is_similar(m_state.physics_position.z, state.physics_position.z) ? physics_position_z_flag : 0;
-    m_mask |= is_similar(m_state.model_yaw, state.model_yaw) ? model_yaw_flag : 0;
-    m_mask |= is_similar(m_state.camera_yaw, state.camera_yaw) ? camera_yaw_flag : 0;
-    m_mask |= is_similar(m_state.camera_pitch, state.camera_pitch) ? camera_pitch_flag : 0;
-    m_mask |= is_similar(m_state.camera_roll, state.camera_roll) ? camera_roll_flag : 0;
-    m_mask |= is_similar(m_state.inventory_active_slot, state.inventory_active_slot) ? inventory_active_slot_flag : 0;
-    m_mask |= is_similar(m_state.body_state_flags, state.body_state_flags) ? body_state_flags_flag : 0;
-    m_mask |= is_similar(m_state.health, state.health) ? health_flag : 0;
-    m_mask |= is_similar(m_state.radiation, state.radiation) ? radiation_flag : 0;
-    m_mask |= is_similar(m_state.physics_state_enabled, state.physics_state_enabled) ? physics_state_enabled_flag : 0;
-#ifdef USE_LOGIC_ACCELERATION
-    m_mask |= is_similar(m_state.logic_acceleration, state.logic_acceleration) ? logic_acceleration_flag : 0;
-#endif // USE_LOGIC_ACCELERATION
-#endif // USE_DIFFERENCES
     m_state = state;
 
-#ifdef USE_DIFFERENCES
-    return (!!m_mask);
-#else // USE_DIFFERENCES
     return (true);
-#endif // USE_DIFFERENCES
 }
 
 void actor_mp_state_holder::write(NET_Packet& packet)
 {
-#ifdef USE_DIFFERENCES
-    R_ASSERT(m_mask);
-    packet.w_u32(m_mask);
-#endif // USE_DIFFERENCES
 
     packet.w_u32(m_state.time);
 
@@ -182,12 +119,8 @@ void actor_mp_state_holder::write(NET_Packet& packet)
         packet.w_float_q8(
             m_state.camera_roll, 0.f, PI_MUL_2); // packet.w_float		(m_state.camera_roll					);
 
-#ifdef USE_LOGIC_ACCELERATION
     if (check(logic_acceleration_flag))
         packet.w_sdir(m_state.logic_acceleration);
-#else // USE_LOGIC_ACCELERATION
-    m_state.logic_acceleration.set(0.f, 0.f, 0.f);
-#endif // USE_LOGIC_ACCELERATION
 
     u32 current = 0;
     u32 output = 0;
@@ -220,9 +153,6 @@ void actor_mp_state_holder::write(NET_Packet& packet)
 
 void actor_mp_state_holder::read(NET_Packet& packet)
 {
-#ifdef USE_DIFFERENCES
-    packet.r_u32(m_mask);
-#endif // USE_DIFFERENCES
 
     packet.r_u32(m_state.time);
 
@@ -253,12 +183,8 @@ void actor_mp_state_holder::read(NET_Packet& packet)
         packet.r_float_q8(
             m_state.camera_roll, 0.f, PI_MUL_2); // packet.r_float		(m_state.camera_roll					);
 
-#ifdef USE_LOGIC_ACCELERATION
     if (check(logic_acceleration_flag))
         packet.r_sdir(m_state.logic_acceleration);
-#else // USE_LOGIC_ACCELERATION
-    m_state.logic_acceleration.set(0.f, 0.f, 0.f);
-#endif // USE_LOGIC_ACCELERATION
 
     m_state.position = m_state.physics_position;
 

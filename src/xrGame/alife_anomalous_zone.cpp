@@ -90,9 +90,7 @@ void CSE_ALifeAnomalousZone::spawn_artefacts()
         _GetItem(artefacts, 2 * i + 0, temp0);
         if (!pSettings->section_exist(temp0))
         {
-#ifndef MASTER_GOLD
             Msg("! [%s] wants to spawn artefact [%s] with missing INI section.", name(), temp0);
-#endif
             ++missing_artefacts;
             continue;
         }

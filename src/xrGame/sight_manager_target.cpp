@@ -76,17 +76,8 @@ bool CSightManager::aim_target(Fvector& my_position, Fvector& aim_target, const 
         return (false);
 
     m_object->Center(my_position);
-#if 1
     //. hack is here, just because our actor model is animated with 20cm shift
     m_object->XFORM().transform_tiny(my_position, Fvector().set(.2f, my_position.y - m_object->Position().y, 0.f));
-#else
-    const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(object);
-    if (!entity_alive || entity_alive->g_Alive())
-    {
-        aim_target.x = m_object->Position().x;
-        aim_target.z = m_object->Position().z;
-    }
-#endif
 
     return (true);
 }

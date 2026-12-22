@@ -2924,8 +2924,6 @@ switch (hr)
     CHK_ERR_WIN32A(ERROR_IPSEC_IKE_NEGOTIATION_DISABLED)
     CHK_ERR_WIN32A(ERROR_IPSEC_IKE_NEG_STATUS_END)
 
-#if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP)
-
     // -------------------------------------------------------------
     // ddraw.h error codes
     // -------------------------------------------------------------
@@ -3121,8 +3119,6 @@ switch (hr)
 
     CHK_ERRA(DSERR_FXUNAVAILABLE)
 
-#endif // !WINAPI_FAMILY || WINAPI_FAMILY == WINAPI_FAMILY_DESKTOP_APP
-
     // -------------------------------------------------------------
     // d3d10.h error codes
     // -------------------------------------------------------------
@@ -3162,8 +3158,6 @@ switch (hr)
     CHK_ERRA(D3D11_ERROR_FILE_NOT_FOUND)
     CHK_ERRA(D3D11_ERROR_TOO_MANY_UNIQUE_VIEW_OBJECTS)
     CHK_ERRA(D3D11_ERROR_DEFERRED_CONTEXT_MAP_WITHOUT_INITIAL_DISCARD)
-
-#if !defined(WINAPI_FAMILY) || WINAPI_FAMILY != WINAPI_FAMILY_PHONE_APP
 
     // -------------------------------------------------------------
     // Direct2D error codes
@@ -3254,8 +3248,6 @@ switch (hr)
     CHK_ERRA(WINCODEC_ERR_INVALIDQUERYCHARACTER)
     CHK_ERRA(WINCODEC_ERR_WIN32ERROR)
     CHK_ERRA(WINCODEC_ERR_INVALIDPROGRESSIVELEVEL)
-
-#endif // !WINAPI_FAMILY || WINAPI_FAMILY != WINAPI_FAMILY_PHONE_APP
 
     // -------------------------------------------------------------
     // DXUT error codes

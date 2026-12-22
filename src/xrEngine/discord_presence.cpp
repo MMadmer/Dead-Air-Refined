@@ -7,7 +7,6 @@
 
 #include "xrCore/Threading/ThreadUtil.h"
 
-#ifdef XR_PLATFORM_WINDOWS
 namespace
 {
 // The application "Dead Air Refined": its name and its pictures (misc/media/discord) are set in Discord's developer portal.
@@ -190,7 +189,3 @@ void DiscordPresence::stop()
     CloseHandle(m_stop);
     m_stop = nullptr;
 }
-#else
-void DiscordPresence::start() {}
-void DiscordPresence::stop() {}
-#endif

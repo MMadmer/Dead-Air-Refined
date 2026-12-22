@@ -87,11 +87,6 @@ void CTexture::release_surface_views()
 
 void CTexture::surface_set(gvk::Resource* surf)
 {
-#if 0//def DEBUG
-    string_path msg_buff;
-    xr_sprintf(msg_buff, sizeof(msg_buff), "* Changing texture [%s] current pSurface RefCount =", cName.c_str());
-    _SHOW_REF(msg_buff, pSurface);
-#endif // DEBUG
 
     // A surface set from outside is no streamed chain any more: the tail kept beside it goes, and so does a new season's
     // file on its way (it would take the surface's place).
@@ -653,8 +648,6 @@ void CTexture::Load()
         return;
     }
 
-    ZoneScoped;
-
     Preload();
 
     bool bCreateView = true;
@@ -842,7 +835,6 @@ void CTexture::Load()
 
 void CTexture::Unload()
 {
-    ZoneScoped;
 #ifdef DEBUG
     string_path msg_buff;
     xr_sprintf(msg_buff, sizeof(msg_buff), "* Unloading texture [%s] pSurface RefCount =", cName.c_str());

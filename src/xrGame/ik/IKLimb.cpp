@@ -67,9 +67,6 @@ CIKLimb::CIKLimb(const CIKLimb& l)
     m_bones[3] = l.m_bones[3];
     sv_state = ik_limb_state(this, l.sv_state);
 
-#ifdef IK_DBG_STATE_SEQUENCE
-    m_dbg_matrises = l.m_dbg_matrises;
-#endif
 #ifdef DEBUG
     dbg_disabled = l.dbg_disabled;
 #endif
@@ -133,12 +130,6 @@ void CIKLimb::SetGoal(SCalculateData& cd)
         cld = collide_data;
     }
     transform(cd.state.b2tob3, 2, 3);
-#if 0
-	if(!state_valide(sv_state))
-	{
-		Msg( "st ! valide:-: time: %d ;time delta: %d ; sv_state.calc_time: %d", Device.dwTimeGlobal, Device.dwTimeDelta,  sv_state.calc_time );
-	}
-#endif
     SetNewGoal(cld, cd);
 }
 void CIKLimb::SolveBones(SCalculateData& cd)
@@ -205,9 +196,6 @@ void CIKLimb::GetKnee(Fvector& knee, const SCalculateData& cd) const
 
 bool CIKLimb::SetGoalToLimb(const SCalculateData& cd)
 {
-#ifdef IK_DBG_STATE_SEQUENCE
-    m_dbg_matrises.next_goal(cd);
-#endif
 
     Matrix gl;
     Fmatrix goal;
@@ -514,10 +502,6 @@ void CIKLimb::SetNewGoal(const SIKCollideData& cld, SCalculateData& cd)
 
     if (cd.state.blending)
         Blending(cd);
-
-#ifdef IK_DBG_STATE_SEQUENCE
-    m_dbg_matrises.next_state(cd);
-#endif
 
     sv_state.save_new_state(cd.state);
 }

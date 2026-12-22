@@ -11,10 +11,6 @@
 #include "xrCore/xr_token.h"
 //#include "xrCore/xrCore.h"
 
-#ifdef __BORLANDC__
-#include "ElTree.hpp"
-#endif
-
 // fwd. decl.
 struct xr_rtoken;
 
@@ -153,9 +149,7 @@ public:
 
 private:
     PropValueVec values;
-#ifdef XR_PLATFORM_WINDOWS
     TProperties* m_Owner;
-#endif
     // events
 public:
     using TOnPropItemFocused = fastdelegate::FastDelegate1<PropItem*>;
@@ -192,9 +186,7 @@ public:
         for (auto it = values.begin(); values.end() != it; ++it)
             xr_delete(*it);
     }
-#ifdef XR_PLATFORM_WINDOWS
     TProperties* Owner() { return m_Owner; }
-#endif
     void SetName(const shared_str& name) { key = name; }
 
     void ResetValues()
@@ -282,9 +274,6 @@ public:
         return values.front();
     };
     EPropType Type() { return type; }
-#ifdef __BORLANDC__
-    IC TElTreeItem* Item() { return (TElTreeItem*)item; }
-#endif
     LPCSTR Key() { return key.c_str(); }
     void Enable(BOOL val) { m_Flags.set(flDisabled, !val); }
     BOOL Enabled() { return !m_Flags.is(flDisabled); }

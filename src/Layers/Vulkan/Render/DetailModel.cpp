@@ -2,9 +2,7 @@
 #pragma hdrstop
 #include "DetailModel.h"
 
-#if !defined(_EDITOR)
 #include "xrstripify.h"
-#endif
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -176,12 +174,9 @@ void CDetail::Load(IReader* S)
             m_uv_min[0] = m_uv_min[1] = m_uv_max[0] = m_uv_max[1] = 0.f;
     }
 
-#if !defined(_EDITOR)
     Optimize();
-#endif
 }
 
-#if !defined(_EDITOR)
 void CDetail::Optimize()
 {
     xr_vector<u16> vec_indices, vec_permute;
@@ -207,5 +202,4 @@ void CDetail::Optimize()
             vertices[i] = verts[vec_permute[i]];
     }
 }
-#endif
 } // namespace xray::render::RENDER_NAMESPACE

@@ -72,10 +72,8 @@ void CStalkerCombatPlanner::on_best_cover_changed(const CCoverPoint* new_cover, 
 void CStalkerCombatPlanner::setup(CAI_Stalker* object, CPropertyStorage* storage)
 {
     inherited::setup(object, storage);
-#ifdef LOG_ACTION
     inherited_planner::m_use_log = true;
     inherited_action::m_use_log = true;
-#endif
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyInCover, false);
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyLookedOut, false);
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyPositionHolded, false);

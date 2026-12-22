@@ -42,9 +42,7 @@ void ide::InitBackend()
     {
         // We can create multi-viewports on the Platform side (optional)
         io.BackendFlags |= ImGuiBackendFlags_PlatformHasViewports;
-#ifndef XR_PLATFORM_APPLE
         m_imgui_backend.mouse_can_report_hovered_viewport = true;
-#endif
     }
 
     ImGuiSettingsHandler ini_handler;

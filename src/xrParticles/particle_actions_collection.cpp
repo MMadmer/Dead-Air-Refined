@@ -1271,19 +1271,6 @@ void PARandomVelocity::Execute(ParticleEffect* effect, const float dt, float& tm
 void PARandomVelocity::Transform(const Fmatrix& m) { gen_vel.transform_dir(gen_velL, m); }
 //-------------------------------------------------------------------------------------------------
 
-#if 0
-// Produce coefficients of a velocity function v(t)=at^2 + bt + c
-// satisfying initial x(0)=x0,v(0)=v0 and desired x(t)=xf,v(t)=vf,
-// where x = x(0) + integrate(v(T),0,t)
-static inline void _pconstrain(float x0, float v0, float xf, float vf,
-							   float t, float *a, float *b, float *c)
-{
-	*c = v0;
-	*b = 2 * (-t*vf - 2*t*v0 + 3*xf - 3*x0) / (t * t);
-	*a = 3 * (t*vf + t*v0 - 2*xf + 2*x0) / (t * t * t);
-}
-#endif
-
 // Over time, restore particles to initial positions
 // Put all particles on the surface of a statue, explode the statue,
 // and then suck the particles back to the original position. Cool!
@@ -1307,7 +1294,6 @@ void PARestore::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 
         for_each_particle(effect, [&](Particle& m)
         {
-#if 1
             // Solve for a desired-behavior velocity function in each axis
             // _pconstrain(m.pos.x, m.vel.x, m.posB.x, 0., timeLeft, &a, &b, &c);
 
@@ -1331,27 +1317,6 @@ void PARestore::Execute(ParticleEffect* effect, const float dt, float& tm_max)
 
             // Figure new velocity at next timestep
             m.vel.z += a + b;
-#else
-            // XXX Optimize this.
-            // Solve for a desired-behavior velocity function in each axis
-            float a, b, c; // Coefficients of velocity function needed
-
-            _pconstrain(m.pos.x, m.vel.x, m.posB.x, 0., timeLeft, &a, &b, &c);
-
-            // Figure new velocity at next timestep
-            m.vel.x = a * dtSqr + b * dt + c;
-
-            _pconstrain(m.pos.y, m.vel.y, m.posB.y, 0., timeLeft, &a, &b, &c);
-
-            // Figure new velocity at next timestep
-            m.vel.y = a * dtSqr + b * dt + c;
-
-            _pconstrain(m.pos.z, m.vel.z, m.posB.z, 0., timeLeft, &a, &b, &c);
-
-            // Figure new velocity at next timestep
-            m.vel.z = a * dtSqr + b * dt + c;
-
-#endif
         });
     }
 
@@ -1646,15 +1611,7 @@ void PAVortex::Transform(const Fmatrix& m)
 static int noise_start = 1;
 extern void noise3Init();
 
-#if defined(XR_ARCHITECTURE_X86) || defined(XR_ARCHITECTURE_X64) || defined(XR_ARCHITECTURE_E2K) || defined(XR_ARCHITECTURE_PPC64)
 #include <xmmintrin.h>
-#elif defined(XR_ARCHITECTURE_ARM) || defined(XR_ARCHITECTURE_ARM64)
-#include "sse2neon/sse2neon.h"
-#elif defined(XR_ARCHITECTURE_RISCV)
-#include "sse2rvv/sse2rvv.h"
-#else
-#error Add your platform here
-#endif
 
 ICF __m128 _mm_load_fvector(const Fvector& v)
 {
@@ -1696,8 +1653,6 @@ void PATurbulence::Execute(ParticleEffect* effect, const float dt, float& tm_max
     if (!p_cnt)
         return;
 
-    ZoneScoped;
-
     pVector pV;
     pVector vX;
     pVector vY;
@@ -1718,7 +1673,6 @@ void PATurbulence::Execute(ParticleEffect* effect, const float dt, float& tm_max
 
         pVector D;
 
-#if 1
         D.x = fractalsum3(vX, frequency, octaves);
         D.y = fractalsum3(vY, frequency, octaves);
         D.z = fractalsum3(vZ, frequency, octaves);
@@ -1754,17 +1708,6 @@ void PATurbulence::Execute(ParticleEffect* effect, const float dt, float& tm_max
         _mvel = _mm_mul_ps(_mvel, _vmo);
 
         _mm_store_fvector(m.vel, _mvel);
-#else
-        D.x = (fractalsum3(vX, frequency, octaves) - d) * (float)magnitude;
-        D.y = (fractalsum3(vY, frequency, octaves) - d) * (float)magnitude;
-        D.z = (fractalsum3(vZ, frequency, octaves) - d) * (float)magnitude;
-
-        float velMagOrig = m.vel.magnitude();
-        m.vel.add(D);
-        float velMagNow = m.vel.magnitude();
-        float valMagScale = velMagOrig / velMagNow;
-        m.vel.mul(valMagScale);
-#endif
     }
 }
 

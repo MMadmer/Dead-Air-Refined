@@ -86,8 +86,6 @@ void node::export_all(lua_State* luaState)
     if (!first_node)
         return;
 
-    ZoneScoped;
-
     static bool sorted = false;
     if (!sorted)
     {

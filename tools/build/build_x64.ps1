@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet("Debug", "Mixed", "Release", "ReleaseMasterGold")]
+    [ValidateSet("Debug", "Mixed", "Release")]
     [string]$Configuration = "Release",
     [switch]$Clean,
     # CI job: unity builds let a forgotten #include compile because a batch neighbour pulled it
@@ -12,16 +12,7 @@ $ErrorActionPreference = "Stop"
 $repositoryRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..\..")).Path
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 $outputDirectory = Join-Path $repositoryRoot "bin\x64\$Configuration"
-$configurePreset = if ($Configuration -eq "ReleaseMasterGold") {
-    "windows-x64-master-gold"
-} else {
-    "windows-x64"
-}
-$buildDirectory = if ($Configuration -eq "ReleaseMasterGold") {
-    Join-Path $repositoryRoot "build\ninja-x64-master-gold"
-} else {
-    Join-Path $repositoryRoot "build\ninja-x64"
-}
+$buildDirectory = Join-Path $repositoryRoot "build\ninja-x64"
 
 function Apply-RequiredPatch {
     param(
@@ -175,14 +166,8 @@ if (-not $visualStudio) {
 }
 
 $developerPrompt = Join-Path $visualStudio "Common7\Tools\VsDevCmd.bat"
-$presetSuffix = switch ($Configuration) {
-    "Debug" { "debug" }
-    "Mixed" { "mixed" }
-    "Release" { "release" }
-    "ReleaseMasterGold" { "release-master-gold" }
-}
 $unityFlag = if ($NoUnity) { " -DCMAKE_UNITY_BUILD=OFF" } else { "" }
-$command = "call `"$developerPrompt`" -arch=x64 -host_arch=x64 && cmake --preset $configurePreset$unityFlag && cmake --build --preset windows-x64-$presetSuffix"
+$command = "call `"$developerPrompt`" -arch=x64 -host_arch=x64 && cmake --preset windows-x64$unityFlag && cmake --build --preset windows-x64-$($Configuration.ToLowerInvariant())"
 
 Push-Location $repositoryRoot
 try {

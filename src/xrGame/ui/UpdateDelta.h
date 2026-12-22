@@ -13,7 +13,6 @@
 // like any other patch. Nobody publishes a patch per pair of versions: one version behind or ten,
 // the download is what differs.
 
-#ifdef XR_PLATFORM_WINDOWS
 #include "ModHttp.h"
 
 #include <atomic>
@@ -61,4 +60,3 @@ bool Build(ModHttp::Session& session, const std::wstring& url, const Plan& plan,
     pcstr baseVersion, const std::filesystem::path& archive, xr_string& digest, std::atomic<u64>& progress,
     xr_string& error, const std::atomic_bool& stop);
 } // namespace UpdateDelta
-#endif

@@ -5,14 +5,9 @@
 #include "stdafx.h"
 #pragma hdrstop // huh?
 
-#if defined(XR_PLATFORM_WINDOWS)
 #include <direct.h>
 #include <sys/stat.h>
 #include <sys/utime.h>
-#elif defined(XR_PLATFORM_POSIX)
-#include <SDL3/SDL.h>
-#include <glob.h>
-#endif
 
 #include "FS_internal.h"
 #include "stream_reader.h"
@@ -159,11 +154,7 @@ const u32 BIG_FILE_READER_WINDOW_SIZE = 1024 * 1024;
 
 xr_unique_ptr<CLocatorAPI> xr_FS;
 
-#ifdef _EDITOR
-static constexpr pcstr FSLTX = "fs.ltx"
-#else
 static constexpr pcstr FSLTX = "fsgame.ltx";
-#endif
 
 struct _open_file
 {
@@ -284,25 +275,13 @@ XRCORE_API void _dump_open_files(int mode)
 }
 
 CLocatorAPI::CLocatorAPI() :
-#ifdef CONFIG_PROFILE_LOCKS
-    m_auth_lock(xr_new<Lock>(MUTEX_PROFILE_ID(CLocatorAPI::m_auth_lock)))
-#else
     m_auth_lock(xr_new<Lock>())
-#endif // CONFIG_PROFILE_LOCKS
 {
     m_Flags.zero();
-#if defined(XR_PLATFORM_WINDOWS)
     // get page size
     SYSTEM_INFO sys_inf;
     GetSystemInfo(&sys_inf);
     dwAllocGranularity = sys_inf.dwAllocationGranularity;
-#elif defined(XR_PLATFORM_APPLE)
-    dwAllocGranularity = getpagesize();
-#elif defined(XR_PLATFORM_POSIX)
-    dwAllocGranularity = sysconf(_SC_PAGE_SIZE);
-#else
-#   error Select or add implementation for your platform
-#endif
     m_iLockRescan = 0;
     dwOpenCounter = 0;
 }
@@ -324,8 +303,6 @@ const CLocatorAPI::file* CLocatorAPI::RegisterExternal(pcstr name)
 const CLocatorAPI::file* CLocatorAPI::Register(
     pcstr name, size_t vfs, u32 crc, u32 ptr, u32 size_real, u32 size_compressed, u32 modif)
 {
-    ZoneScoped;
-
     // A full path, as long as the folders around it: a root of any depth the system takes.
     string_path temp_file_name;
     xr_strcpy(temp_file_name, sizeof temp_file_name, name);
@@ -398,7 +375,6 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     return &*result;
 }
 
-#if defined(XR_PLATFORM_WINDOWS)
 IReader* open_chunk(void* ptr, u32 ID, pcstr archiveName, size_t archiveSize, bool shouldDecrypt = false)
 {
     u32 dwType = INVALID_SET_FILE_POINTER;
@@ -463,76 +439,9 @@ IReader* open_chunk(void* ptr, u32 ID, pcstr archiveName, size_t archiveSize, bo
     }
     return nullptr;
 };
-#elif defined(XR_PLATFORM_POSIX)
-IReader* open_chunk(int fd, u32 ID, pcstr archiveName, size_t archiveSize, bool shouldDecrypt = false)
-{
-    u32 dwType;
-    size_t dwSize = 0;
-    ssize_t read_byte;
-    ::lseek(fd, 0L, SEEK_SET);
-
-    while (true)
-    {
-        read_byte = _read(fd, &dwType, 4);
-        if (read_byte == -1)
-            return nullptr;
-        else if (read_byte == 0)
-            return nullptr;
-
-        u32 tempSize = 0;
-        read_byte = _read(fd, &tempSize, 4);
-        dwSize = tempSize;
-        if (read_byte == -1)
-            return nullptr;
-        else if (read_byte == 0)
-            return nullptr;
-
-        if ((dwType & ~CFS_CompressMark) == ID)
-        {
-            // A corrupt chunk size would ask the allocator for gigabytes.
-            if (dwSize == 0 || dwSize > (1u << 30))
-                return nullptr;
-            u8* src_data = xr_alloc<u8>(dwSize);
-            read_byte = _read(fd, src_data, dwSize);
-
-            VERIFY(static_cast<size_t>(read_byte) == dwSize);
-            if (dwType & CFS_CompressMark)
-            {
-                u8* dest = nullptr;
-                size_t dest_sz = 0;
-
-                if (shouldDecrypt)
-                    g_trivial_encryptor.decode(src_data, dwSize, src_data);
-
-                bool result = _decompressLZ(&dest, &dest_sz, src_data, dwSize, archiveSize);
-
-                if (!result && shouldDecrypt)
-                {
-                    // Let's try to decode with RU key
-                    g_trivial_encryptor.decode(src_data, dwSize, src_data, trivial_encryptor::key_flag::russian);
-                    result = _decompressLZ(&dest, &dest_sz, src_data, dwSize, archiveSize);
-                }
-                R_ASSERT3(result, "Can't decompress archive", archiveName);
-
-                xr_free(src_data);
-                return xr_new<CTempReader>(dest, dest_sz, 0);
-            }
-            return xr_new<CTempReader>(src_data, dwSize, 0);
-        }
-
-        if(-1 == ::lseek(fd, dwSize, SEEK_CUR))
-            return nullptr;
-    }
-    return nullptr;
-};
-#else
-#   error Select or add implementation for your platform
-#endif
 
 void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
 {
-    ZoneScoped;
-
     // Create base path
     string_path fs_entry_point;
     bool shouldDecrypt = false;
@@ -625,7 +534,6 @@ void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)
 void CLocatorAPI::archive::open()
 {
     struct stat file_info;
-#if defined(XR_PLATFORM_WINDOWS)
     // Open the file
     if (hSrcFile && hSrcMap)
         return;
@@ -636,64 +544,23 @@ void CLocatorAPI::archive::open()
     R_ASSERT(hSrcMap != INVALID_HANDLE_VALUE);
     stat(path.c_str(), &file_info);
     modif = file_info.st_mtime;
-#elif defined(XR_PLATFORM_POSIX)
-    // Open the file
-    if (hSrcFile)
-        return;
-
-    pstr conv_path = xr_strdup(path.c_str());
-    convert_path_separators(conv_path);
-    hSrcFile = ::open(conv_path, O_RDONLY, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
-    R_ASSERT(hSrcFile != -1);
-    stat(conv_path, &file_info);
-#   ifdef XR_PLATFORM_APPLE
-    modif = file_info.st_mtimespec.tv_sec;
-#   else
-    modif = file_info.st_mtim.tv_sec;
-#   endif
-    xr_free(conv_path);
-#else
-#   error Select or add implementation for your platform
-#endif
     size = file_info.st_size;
     R_ASSERT(size > 0);
 
-#if defined(XR_PLATFORM_WINDOWS)
     mappedBase = static_cast<u8*>(MapViewOfFile(hSrcMap, FILE_MAP_READ, 0, 0, 0));
-#elif defined(XR_PLATFORM_POSIX)
-    mappedBase = static_cast<u8*>(::mmap(nullptr, size, PROT_READ, MAP_SHARED, hSrcFile, 0));
-    if (mappedBase == MAP_FAILED)
-        mappedBase = nullptr;
-#else
-#   error Select or add implementation for your platform
-#endif
     R_ASSERT3(mappedBase, "Cannot map archive", path.c_str());
 }
 
 void CLocatorAPI::archive::close()
 {
-#if defined(XR_PLATFORM_WINDOWS)
     if (mappedBase)
         UnmapViewOfFile(mappedBase);
-#elif defined(XR_PLATFORM_POSIX)
-    if (mappedBase)
-        ::munmap(mappedBase, size);
-#else
-#   error Select or add implementation for your platform
-#endif
     mappedBase = nullptr;
 
-#if defined(XR_PLATFORM_WINDOWS)
     CloseHandle(hSrcMap);
     hSrcMap = nullptr;
     CloseHandle(hSrcFile);
     hSrcFile = nullptr;
-#elif defined(XR_PLATFORM_POSIX)
-    ::close(hSrcFile);
-    hSrcFile = -1;
-#else
-#   error Select or add implementation for your platform
-#endif
 }
 
 // Just the file name - the content gate matches manifest entries, which carry no path.
@@ -736,8 +603,6 @@ static void normalize_archive_key(pcstr path, string_path& out)
 
 void CLocatorAPI::ProcessArchive(pcstr _path, size_t size)
 {
-    ZoneScoped;
-
     // find existing archive
     shared_str path = _path;
 
@@ -830,9 +695,7 @@ void CLocatorAPI::unload_archive(CLocatorAPI::archive& A)
         const file& entry = *I;
         if (entry.vfs == A.vfs_idx)
         {
-#ifndef MASTER_GOLD
             Msg("unregistering file [%s]", I->name);
-#endif // #ifndef MASTER_GOLD
             auto str = pstr(I->name);
             xr_free(str);
             m_files.erase(I);
@@ -872,17 +735,9 @@ bool ignore_name(const char* _name)
 
 void CLocatorAPI::ProcessOne(pcstr path, const _finddata_t& entry)
 {
-    ZoneScoped;
-
     string_path N;
-#if defined(XR_PLATFORM_WINDOWS)
     xr_strcpy(N, sizeof N, path);
     xr_strcat(N, entry.name);
-#elif defined(XR_PLATFORM_POSIX)
-    xr_strcpy(N, sizeof N, entry.name);
-#else
-#   error Specify code path for your platform
-#endif
     xr_fs_strlwr(N);
 
     bool ignore = ignore_name(N);
@@ -921,7 +776,6 @@ void CLocatorAPI::ProcessOne(pcstr path, const _finddata_t& entry)
 
 bool ignore_path(pcstr _path)
 {
-#if defined(XR_PLATFORM_WINDOWS)
     HANDLE h = CreateFile(_path, 0, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_READONLY | FILE_FLAG_NO_BUFFERING, nullptr);
 
     if (h != INVALID_HANDLE_VALUE)
@@ -931,27 +785,10 @@ bool ignore_path(pcstr _path)
     }
     else
         return true;
-#elif defined(XR_PLATFORM_POSIX)
-    pstr conv_path = xr_strdup(_path);
-    convert_path_separators(conv_path);
-    int h = ::open(conv_path, O_RDONLY | O_TRUNC, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
-    xr_free(conv_path);
-    if (h != -1)
-    {
-        ::close(h);
-        return false;
-    }
-    else
-        return true;
-#else
-#   error Select or add implementation for your platform
-#endif
 }
 
 bool CLocatorAPI::Recurse(pcstr path)
 {
-    ZoneScoped;
-
     string_path scanPath = { 0 };
     xr_strcpy(scanPath, sizeof scanPath, path);
     xr_strcat(scanPath, ".xrignore");
@@ -962,69 +799,23 @@ bool CLocatorAPI::Recurse(pcstr path)
     xr_strcat(scanPath, "*");
     _finddata_t findData;
     convert_path_separators(scanPath);
-#ifdef XR_PLATFORM_WINDOWS
     intptr_t handle = _findfirst(scanPath, &findData);
     if (handle == -1)
         return false;
-#elif defined(XR_PLATFORM_POSIX)
-    glob_t globbuf;
-
-    globbuf.gl_offs = 256;
-    int result = glob(scanPath, GLOB_NOSORT, nullptr, &globbuf);
-
-    if(0 != result)
-        return false;
-
-    intptr_t handle = globbuf.gl_pathc - 1;
-#else
-#   error Select or add implementation for your platform
-#endif
 
     rec_files.reserve(256);
     size_t oldSize = rec_files.size();
     intptr_t done = handle;
     while (done != -1)
     {
-#if defined(XR_PLATFORM_WINDOWS)
         // do nothing
-#elif defined(XR_PLATFORM_POSIX)
-        xr_strcpy(findData.name, globbuf.gl_pathv[handle - done]);
-        struct stat fi;
-        stat(findData.name, &fi);
-        findData.size = fi.st_size;
-#   ifdef XR_PLATFORM_APPLE
-        findData.time_access = fi.st_atimespec.tv_sec;
-        findData.time_create = fi.st_ctimespec.tv_sec;
-        findData.time_write = fi.st_mtimespec.tv_sec;
-#   else
-        findData.time_access = fi.st_atim.tv_sec;
-        findData.time_create = fi.st_ctim.tv_sec;
-        findData.time_write = fi.st_mtim.tv_sec;
-#   endif
-        switch (fi.st_mode & S_IFMT)
-        {
-        case S_IFDIR: findData.attrib = _A_SUBDIR; break;
-        case S_IFREG: findData.attrib = 0;         break; // File
-        default:      findData.attrib = _A_HIDDEN; break; // Skip
-        }
-        restore_path_separators(findData.name);
-#else
-#   error Select or add implementation for your platform
-#endif
         string1024 fullPath;
         bool ignore = false;
         if (m_Flags.test(flNeedCheck))
         {
-#ifdef XR_PLATFORM_WINDOWS
             xr_strcpy(fullPath, sizeof fullPath, path);
             xr_strcat(fullPath, findData.name);
             ignore = ignore_name(findData.name) || ignore_path(fullPath);
-#elif defined(XR_PLATFORM_POSIX)
-            xr_strcpy(fullPath, sizeof fullPath, findData.name); // glob return full path to file
-            ignore = ignore_name(findData.name);
-#else
-#   error Select or add implementation for your platform
-#endif
         }
         else
         {
@@ -1032,21 +823,9 @@ bool CLocatorAPI::Recurse(pcstr path)
         }
         if (!ignore)
             rec_files.push_back(findData);
-#ifdef XR_PLATFORM_WINDOWS
         done = _findnext(handle, &findData);
-#elif defined(XR_PLATFORM_POSIX)
-        done--;
-#else
-#   error Select or add implementation for your platform
-#endif
     }
-#ifdef XR_PLATFORM_WINDOWS
     _findclose(handle);
-#elif defined(XR_PLATFORM_POSIX)
-    globfree(&globbuf);
-#else
-#   error Select or add implementation for your platform
-#endif
     size_t newSize = rec_files.size();
     if (newSize > oldSize)
     {
@@ -1090,81 +869,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
 
     string_path full_current_directory;
 
-#if defined(XR_PLATFORM_WINDOWS)
     _fullpath(full_current_directory, fs_path, sizeof full_current_directory);
-#elif defined(XR_PLATFORM_POSIX)
-    if (SDL_strlen(fs_path) != 0)
-    {
-        char *tmp_path = realpath(fs_path, nullptr);
-        CHECK_OR_EXIT(tmp_path && tmp_path[0],
-            make_string("Cannot get realpath for \"%s\": %s", fs_path, strerror(errno)));
-        SDL_strlcpy(full_current_directory, tmp_path, sizeof full_current_directory);
-        free(tmp_path);
-    }
-    else
-    {
-        // If the fs ltx exists in the current working directory use it, if not use the perf path
-        if (access(FSLTX, F_OK) == 0)
-            getcwd(full_current_directory, sizeof full_current_directory);
-        else
-        {
-            char* pref_path;
-            if (strstr(Core.Params, "-shoc") || strstr(Core.Params, "-soc"))
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Shadow of Chernobyl");
-            else if (strstr(Core.Params, "-cs"))
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Clear Sky");
-            else
-                pref_path = SDL_GetPrefPath("GSC Game World", "S.T.A.L.K.E.R. - Call of Pripyat");
-
-            /* A final decision must be made regarding the changed resources. Since only OpenGL shaders remain mandatory for Linux for the entire trilogy,
-             * I propose adding shaders from <CMAKE_INSTALL_FULL_DATAROOTDIR>/grizzly/gamedata/shaders so that we remove unnecessary questions from users who want to start
-             * the game using resources not from the proposed ~/.local/share/GSC Game World/Game in this case, this section of code can be safely removed */
-            chdir(pref_path);
-            static constexpr pcstr install_dir = CMAKE_INSTALL_FULL_DATAROOTDIR;
-            string_path tmp, tmp_link;
-            xr_sprintf(tmp, "%sfsgame.ltx", pref_path);
-            struct stat statbuf;
-            ZeroMemory(&statbuf, sizeof(statbuf));
-            /* First check if following symlinks returns success.
-             * If it doesn't, additionally check if not following symlinks is successful (catches symlink itself being broken),
-             * -> delete the symlink if it is broken.
-             * Then, make a new symlink to our resources.
-             * TODO This doesn't account for other stat errors (EACCES, ENAMETOOLONG, ENOENT caused by missing path component) */
-            int res = stat(tmp, &statbuf);
-            if (res != 0)
-            {
-                ZeroMemory(&statbuf, sizeof(statbuf));
-                res = lstat(tmp, &statbuf);
-                if (res == 0)
-                    xr_unlink(tmp);
-                xr_sprintf(tmp_link, "%s/grizzly/fsgame.ltx", install_dir);
-                symlink(tmp_link, tmp);
-            }
-            xr_sprintf(tmp, "%sgamedata/shaders/r3", pref_path);
-            ZeroMemory(&statbuf, sizeof(statbuf));
-            res = stat(tmp, &statbuf);
-            if (res != 0)
-            {
-                ZeroMemory(&statbuf, sizeof(statbuf));
-                res = lstat(tmp, &statbuf);
-                if (res == 0)
-                    xr_unlink(tmp);
-                else
-                {
-                    mkdir("gamedata", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
-                    mkdir("gamedata/shaders", S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
-                }
-                xr_sprintf(tmp_link, "%s/grizzly/gamedata/shaders/r3", install_dir);
-                symlink(tmp_link, tmp);
-            }
-
-            SDL_strlcpy(full_current_directory, pref_path, sizeof full_current_directory);
-            SDL_free(pref_path);
-        }
-    }
-#else
-#   error Select or add implementation for your platform
-#endif
 
     FS_Path* path = xr_new<FS_Path>(full_current_directory, "", "", "", 0);
     m_paths.emplace(xr_strdup("$fs_root$"), path);
@@ -1221,8 +926,6 @@ IReader* CLocatorAPI::setup_fs_ltx(pcstr fs_name)
 
 void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
 {
-    ZoneScoped;
-
     char _delimiter = '|'; //','
     if (m_Flags.is(flReady))
         return;
@@ -1252,7 +955,6 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
     }
     else
     {
-        ZoneScopedN("Process FS ltx");
         IReader* pFSltx = setup_fs_ltx(fs_name);
 
         // append all pathes
@@ -1263,8 +965,6 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
 
         while (!pFSltx->eof())
         {
-            ZoneScopedN("Read string");
-
             pFSltx->r_string(buf, sizeof buf);
             if (buf[0] == ';')
                 continue;
@@ -1368,8 +1068,6 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
 
 void CLocatorAPI::_destroy()
 {
-    ZoneScoped;
-
     for (auto& it : m_files)
     {
         auto str = pstr(it.name);
@@ -1773,35 +1471,15 @@ void CLocatorAPI::file_from_archive(IReader*& R, pcstr fname, const file& desc)
     if (end > A.size)
         end = A.size;
     const size_t sz = end - start;
-#if defined(XR_PLATFORM_WINDOWS)
     u8* ptr = (u8*)MapViewOfFile(A.hSrcMap, FILE_MAP_READ, 0, start, sz);
     VERIFY3(ptr, "cannot create file mapping on file", fname);
-#elif defined(XR_PLATFORM_POSIX)
-    u8* ptr = (u8*)::mmap(nullptr, sz, PROT_READ, MAP_SHARED, A.hSrcFile, start);
-    VERIFY3(ptr && ptr != MAP_FAILED, "cannot create file mapping on file", fname);
-#else
-#   error Select or add implementation for your platform
-#endif
 
     string1024 temp;
     xr_sprintf(temp, sizeof temp, "%s:%s", A.path.c_str(), fname);
 
-#ifdef FS_DEBUG
-    register_file_mapping(ptr, sz, temp);
-#endif // DEBUG
-
     const auto unmapArchiveView = [&]
     {
-#ifdef FS_DEBUG
-        unregister_file_mapping(ptr, sz);
-#endif // DEBUG
-#if defined(XR_PLATFORM_WINDOWS)
         UnmapViewOfFile(ptr);
-#elif defined(XR_PLATFORM_POSIX)
-        ::munmap(ptr, sz);
-#else
-#   error Select or add implementation for your platform
-#endif
     };
 
     size_t ptr_offs = desc.ptr - start;
@@ -1832,13 +1510,7 @@ void CLocatorAPI::file_from_archive(CStreamReader*& R, pcstr fname, const file& 
         make_string("cannot use stream reading for compressed data %s, do not compress data to be streamed", fname));
 
     R = xr_new<CStreamReader>();
-#if defined(XR_PLATFORM_WINDOWS)
     R->construct(A.hSrcMap, desc.ptr, desc.size_compressed, A.size, BIG_FILE_READER_WINDOW_SIZE);
-#elif defined(XR_PLATFORM_POSIX)
-    R->construct(A.hSrcFile, desc.ptr, desc.size_compressed, A.size, BIG_FILE_READER_WINDOW_SIZE);
-#else
-#   error Select or add implementation for your platform
-#endif
 }
 
 void CLocatorAPI::copy_file_to_build(IWriter* W, IReader* r) { W->w(r->pointer(), r->length()); }
@@ -2055,10 +1727,6 @@ IWriter* CLocatorAPI::w_open(pcstr path, pcstr _fname)
     if (xms_deny_write(fname))
         return nullptr;
     CFileWriter* W = xr_new<CFileWriter>(fname, false);
-#ifdef _EDITOR
-    if (!W->valid())
-        xr_delete(W);
-#endif
     return W;
 }
 
@@ -2073,10 +1741,6 @@ IWriter* CLocatorAPI::w_open_ex(pcstr path, pcstr _fname)
     if (xms_deny_write(fname))
         return nullptr;
     CFileWriter* W = xr_new<CFileWriter>(fname, true);
-#ifdef _EDITOR
-    if (!W->valid())
-        xr_delete(W);
-#endif
     return W;
 }
 
@@ -2092,17 +1756,9 @@ void CLocatorAPI::w_close(IWriter*& S)
 
         if (bReg)
         {
-#if defined(XR_PLATFORM_WINDOWS)
             struct _stat st;
             _stat(fname, &st);
             Register(fname, VFS_STANDARD_FILE, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
-#elif defined(XR_PLATFORM_POSIX)
-            struct stat st;
-            ::stat(fname, &st);
-            Register(fname, VFS_STANDARD_FILE, 0, 0, st.st_size, st.st_size, (u32)st.st_mtime);
-#else
-#   error Select or add implementation for your platform
-#endif
         }
     }
 }
@@ -2227,12 +1883,8 @@ void CLocatorAPI::file_rename(pcstr src, pcstr dest, bool overwrite)
         convert_path_separators(conv_src);
         convert_path_separators(conv_dest);
 
-#if defined(XR_PLATFORM_WINDOWS)
         const DWORD flags = MOVEFILE_WRITE_THROUGH | (overwrite ? MOVEFILE_REPLACE_EXISTING : 0);
         const bool renamed = MoveFileExA(conv_src, conv_dest, flags) != FALSE;
-#else
-        const bool renamed = rename(conv_src, conv_dest) == 0;
-#endif
         xr_free(conv_src);
         xr_free(conv_dest);
 

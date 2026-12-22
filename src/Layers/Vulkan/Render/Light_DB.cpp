@@ -2,7 +2,7 @@
 #include "Common/LevelStructure.hpp"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#include "utils/xrLC_Light/R_light.h"
+#include "R_light.h"
 #include "Light_DB.h"
 
 namespace xray::render::RENDER_NAMESPACE

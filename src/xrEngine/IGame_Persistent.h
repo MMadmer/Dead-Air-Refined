@@ -16,11 +16,9 @@
 #include "xrCDB/ISpatial.h"
 
 #include "pure.h"
-#ifndef _EDITOR
 #include "Environment.h"
 #include "EngineAPI.h"
 #include "IGame_ObjectPool.h"
-#endif
 #include "ShadersExternalData.h" //--#SM+#--
 
 class IGame_Level;
@@ -163,12 +161,10 @@ public:
     ISpatial_DB SpatialSpace      { "Spatial obj"  };
     ISpatial_DB SpatialSpacePhysic{ "Spatial phys" };
 
-#ifndef _EDITOR
     IGame_ObjectPool ObjectPool;
     CEnvironment* pEnvironment;
     CEnvironment& Environment() { return *pEnvironment; };
     void Prefetch();
-#endif
     ILoadingScreen* m_pLoadingScreen{};
     ISoundScene* m_pSound{};
     IMainMenu* m_pMainMenu{};

@@ -15,7 +15,6 @@ IC const CObjectFactory& object_factory()
 {
     if (!g_object_factory)
     {
-        ZoneScopedN("Create object factory");
         g_object_factory = xr_new<CObjectFactory>();
         g_object_factory->init();
 
@@ -142,8 +141,6 @@ IC void CObjectFactory::actualize() const
 {
     if (m_actual)
         return;
-
-    ZoneScoped;
 
     m_actual = true;
     std::sort(m_clsids.begin(), m_clsids.end(), CObjectItemPredicate());

@@ -33,26 +33,18 @@ option(BUILD_SHARED_LIBS "Build shared libraries"     ${BUILD_SHARED_LIBS_DEFAUL
 
 option(XRAY_USE_LUAJIT   "Use LuaJIT"                 ON)
 option(XRAY_USE_ASAN     "Use AddressSanitizer"       OFF)
-option(XRAY_ENABLE_TRACY "Enable tracy profiler"      OFF)
 
 include(XRay.Build)
-include(XRay.Packaging)
 include(XRay.Dependencies)
 
 set(_xray_ipo_release "${CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE}")
-set(_xray_ipo_release_master_gold "${CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASEMASTERGOLD}")
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
-set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASEMASTERGOLD OFF)
 
 add_subdirectory(Externals)
 if (MEMORY_ALLOCATOR STREQUAL "mimalloc" AND NOT TARGET mimalloc)
     message(FATAL_ERROR "The mimalloc allocator was requested but its target is unavailable.")
 endif()
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE "${_xray_ipo_release}")
-set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASEMASTERGOLD "${_xray_ipo_release_master_gold}")
 unset(_xray_ipo_release)
-unset(_xray_ipo_release_master_gold)
-
 add_subdirectory(src)
 add_subdirectory(res)
-add_subdirectory(misc)

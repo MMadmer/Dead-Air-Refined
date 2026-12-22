@@ -77,13 +77,7 @@ u32 lvInterpSteps = 0;
 
 CLevel::CLevel()
     : IPureClient(Device.GetTimerGlobal())
-#ifdef CONFIG_PROFILE_LOCKS
-      ,
-      DemoCS(MUTEX_PROFILE_ID(DemoCS))
-#endif
 {
-    ZoneScoped;
-
     g_bDebugEvents = !!strstr(Core.Params, "-debug_ge");
     game_events = xr_new<NET_Queue_Event>();
     eChangeRP = Engine.Event.Handler_Attach("LEVEL:ChangeRP", this);
@@ -122,8 +116,6 @@ CLevel::CLevel()
 
 CLevel::~CLevel()
 {
-    ZoneScoped;
-
     da_ai_level_unload();
     VoxelGame::OnLevelUnload();
     xr_delete(g_player_hud);
@@ -269,8 +261,6 @@ bool g_bDebugEvents = false;
 
 void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
 {
-    ZoneScoped;
-
     // Msg("--- event[%d] for [%d]",type,dest);
     IGameObject* O = Objects.net_Find(dest);
     if (!O)
@@ -283,9 +273,7 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
     CGameObject* GO = smart_cast<CGameObject*>(O);
     if (!GO)
     {
-#ifndef MASTER_GOLD
         Msg("! ERROR: c_EVENT[%d] : non-game-object", dest);
-#endif
         return;
     }
     if (type != GE_DESTROY_REJECT)
@@ -306,17 +294,13 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
         IGameObject* D = Objects.net_Find(id);
         if (!D)
         {
-#ifndef MASTER_GOLD
             Msg("! ERROR: c_EVENT[%d] : unknown dest", id);
-#endif
             ok = false;
         }
         CGameObject* GD = smart_cast<CGameObject*>(D);
         if (!GD)
         {
-#ifndef MASTER_GOLD
             Msg("! ERROR: c_EVENT[%d] : non-game-object", id);
-#endif
             ok = false;
         }
         GO->OnEvent(P, GE_OWNERSHIP_REJECT);
@@ -330,8 +314,6 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
 
 void CLevel::ProcessGameEvents()
 {
-    ZoneScoped;
-
     // Game events
     {
         NET_Packet P;
@@ -433,8 +415,6 @@ void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
 
 void CLevel::OnFrame()
 {
-    ZoneScoped;
-
     CScriptGameObject::ReleaseRetired(false);
 
 #ifdef DEBUG
@@ -625,7 +605,6 @@ u32 ps_lua_gc_method = 1;
 
 void CLevel::script_gc()
 {
-    ZoneScoped;
     AIStats.LuaGC.Begin();
 
     switch (ps_lua_gc_method)
@@ -650,18 +629,12 @@ void CLevel::script_gc()
     AIStats.LuaGC.End();
 }
 
-#ifdef DEBUG_PRECISE_PATH
-void test_precise_path();
-#endif
-
 #ifdef DEBUG
 extern Flags32 dbg_net_Draw_Flags;
 #endif
 
 void CLevel::OnRender()
 {
-    ZoneScoped;
-
     GEnv.Render->BeforeWorldRender();	//--#SM+#-- +SecondVP+
 
 #ifdef DEBUG
@@ -689,9 +662,6 @@ void CLevel::OnRender()
 #ifdef DEBUG
     if (ai().get_level_graph())
         levelGraphDebugRender->Render(ai().game_graph(), ai().level_graph());
-#ifdef DEBUG_PRECISE_PATH
-    test_precise_path();
-#endif
     if (stalker)
     {
         stalker->OnRender();
@@ -795,8 +765,6 @@ void CLevel::OnRender()
 
 void CLevel::OnEvent(EVENT E, u64 P1, u64 /**P2**/)
 {
-    ZoneScoped;
-
     if (E == eEntitySpawn)
     {
         char Name[128];
@@ -896,8 +864,6 @@ void CLevel::RemoveObject_From_4CrPr(CGameObject* pObj)
 
 void CLevel::make_NetCorrectionPrediction()
 {
-    ZoneScoped;
-
     m_bNeed_CrPr = false;
     m_bIn_CrPr = true;
     u64 NumPhSteps = physics_world()->StepsNum();

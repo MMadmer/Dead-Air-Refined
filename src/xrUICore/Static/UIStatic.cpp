@@ -377,7 +377,6 @@ void CUIStatic::ColorAnimationSetTextColor(u32 color, bool only_alpha)
 
 void CUIStatic::FillDebugInfo()
 {
-#ifndef MASTER_GOLD
     CUIWindow::FillDebugInfo();
 
     if (ImGui::CollapsingHeader(CUIStatic::GetDebugType()))
@@ -392,7 +391,6 @@ void CUIStatic::FillDebugInfo()
         //m_pTextControl->FillDebugInfo(); // XXX: to do
         ImGui::LabelText("Stat hint text", "%s", m_stat_hint_text.empty() ? "" : m_stat_hint_text.c_str());
     }
-#endif
 }
 
 void CUIStatic::OnFocusLost()

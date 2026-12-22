@@ -27,11 +27,9 @@ public:
     using COperatorCondition = typename inherited_action::COperatorCondition;
     using _world_operator = typename inherited_planner::world_operator;
 
-#ifdef LOG_ACTION
 public:
     virtual void set_use_log(bool value);
     virtual void show(LPCSTR offset = "");
-#endif
 
 public:
     IC CActionPlannerAction(_object_type* object = 0, LPCSTR action_name = "");

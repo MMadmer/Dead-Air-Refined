@@ -252,8 +252,6 @@ void CEnvAmbient::destroy()
 void CEnvAmbient::load(
     const CInifile& ambients_config, const CInifile& sound_channels_config, const CInifile& effects_config, const shared_str& sect)
 {
-    ZoneScoped;
-
     m_ambients_config_filename = ambients_config.fname();
     m_load_section = sect;
     string_path tmp;
@@ -372,8 +370,6 @@ CEnvDescriptor::~CEnvDescriptor() { descriptor_weather_states.erase(this); }
 
 void CEnvDescriptor::load(CEnvironment& environment, const CInifile& config, pcstr section /*= nullptr*/)
 {
-    ZoneScoped;
-
     const bool old_style               = section;
 
     cpcstr ambient_name                = old_style ? "env_ambient"   : "ambient";
@@ -509,8 +505,6 @@ void CEnvDescriptor::save(CInifile& config, pcstr section /*= nullptr*/) const
 {
     if (dont_save)
         return;
-
-    ZoneScoped;
 
     const bool old_style               = section;
 
@@ -872,8 +866,6 @@ CEnvAmbient* CEnvironment::AppendEnvAmb(const shared_str& sect, CInifile const* 
 
 void CEnvironment::mods_load()
 {
-    ZoneScoped;
-
     Modifiers.clear();
     string_path path;
     if (FS.exist(path, "$level$", "level.env_mod"))
@@ -925,8 +917,6 @@ void CEnvironment::mods_load()
 void CEnvironment::mods_unload() { Modifiers.clear(); }
 void CEnvironment::load_level_specific_ambients()
 {
-    ZoneScoped;
-
     const shared_str level_name = g_pWorld->name();
 
     string_path path;
@@ -978,8 +968,6 @@ void CEnvironment::load_level_specific_ambients()
 // can fail a level load.
 void CEnvironment::load_water_profiles()
 {
-    ZoneScoped;
-
     // The shipped table: extinction 1/m and the column's irradiance reflectance, both linear
     // sRGB, the floating film, then the fetch the water really offers and the damping it puts
     // on the sea. These are what the engine believes when the file is absent.
@@ -1089,8 +1077,6 @@ void CEnvironment::load_weathers()
     if (!WeatherCycles.empty())
         return;
 
-    ZoneScoped;
-
     FS_FileSet weathers;
     FS.file_list(weathers, "$game_weathers$", FS_ListFiles, "*.ltx");
 
@@ -1162,8 +1148,6 @@ void CEnvironment::load_weather_effects()
 {
     if (!WeatherFXs.empty())
         return;
-
-    ZoneScoped;
 
     FS_FileSet weathersEffects;
     FS.file_list(weathersEffects, "$game_weather_effects$", FS_ListFiles, "*.ltx");
@@ -1240,8 +1224,6 @@ void CEnvironment::load_weather_effects()
 
 void CEnvironment::load()
 {
-    ZoneScoped;
-
     if (!eff_Rain)
         eff_Rain = xr_new<CEffect_Rain>();
     if (!eff_LensFlare)
@@ -1257,8 +1239,6 @@ void CEnvironment::load()
 
 void CEnvironment::unload()
 {
-    ZoneScoped;
-
     Invalidate();
 
     // clear weathers
@@ -1292,7 +1272,6 @@ void CEnvironment::unload()
 
 void CEnvironment::ED_Reload()
 {
-    ZoneScoped;
     unload();
     load();
     OnFrame();
@@ -1300,8 +1279,6 @@ void CEnvironment::ED_Reload()
 
 void CEnvironment::save() const
 {
-    ZoneScoped;
-
     string_path environment_config_path;
     FS.update_path(environment_config_path, "$game_config$", "weathers\\environment.ltx");
 
@@ -1323,8 +1300,6 @@ void CEnvironment::save() const
 
 void CEnvironment::save_weathers(CInifile* environment_config /*= nullptr*/) const
 {
-    ZoneScoped;
-
     string_path weathers_path;
     if (!FS.update_path(weathers_path, "$game_weathers$", "", false))
         FS.update_path(weathers_path, "$game_config$", "environment\\weathers");
@@ -1371,8 +1346,6 @@ void CEnvironment::save_weathers(CInifile* environment_config /*= nullptr*/) con
 
 void CEnvironment::save_weather_effects(CInifile* environment_config /*= nullptr*/) const
 {
-    ZoneScoped;
-
     string_path effects_path;
     if (!FS.update_path(effects_path, "$game_weather_effects$", "", false))
         FS.update_path(effects_path, "$game_config$", "environment\\weather_effects");

@@ -86,16 +86,9 @@ SBullet::SBullet(const Fvector& position, const Fvector& direction, float starti
 }
 
 CBulletManager::CBulletManager()
-#if 0 // def CONFIG_PROFILE_LOCKS
-    : m_Lock(MUTEX_PROFILE_ID(CBulletManager))
-#ifdef DEBUG
-        ,m_thread_id(std::this_thread::get_id())
-#endif // #ifdef DEBUG
-#else // #ifdef CONFIG_PROFILE_LOCKS
 #ifdef DEBUG
     : m_thread_id(std::this_thread::get_id())
 #endif // #ifdef DEBUG
-#endif // #ifdef CONFIG_PROFILE_LOCKS
 {
     m_Bullets.clear();
     m_Bullets.reserve(100);
@@ -110,8 +103,6 @@ CBulletManager::~CBulletManager()
 
 void CBulletManager::Load()
 {
-    ZoneScoped;
-
     char const* bullet_manager_sect = "bullet_manager";
     if (!IsGameTypeSingle() && pSettings->section_exist("mp_bullet_manager"))
     {
@@ -225,8 +216,6 @@ void CBulletManager::AddBullet(const Fvector& position, const Fvector& direction
 
 void CBulletManager::UpdateWorkload()
 {
-    ZoneScoped;
-
     VERIFY(g_mt_config.test(mtBullets) || m_thread_id == std::this_thread::get_id());
 
     rq_storage.r_clear();
@@ -665,9 +654,7 @@ bool CBulletManager::trajectory_check_error(Fvector& previous_position, collide:
 
     bullet_test_callback_data data;
     data.pBullet = &bullet;
-#if 1 // def DEBUG
     data.high_time = high;
-#endif // #ifdef DEBUG
     bullet.flags.ricochet_was = 0;
     bullet.dir = start_to_target;
 
@@ -733,24 +720,6 @@ bool CBulletManager::process_bullet(collide::rq_results& storage, SBullet& bulle
 
     float const air_resistance = (GameID() == eGameIDSingle) ? m_fAirResistanceK : bullet.air_resistance;
     bullet.tracer_start_position = bullet.bullet_pos;
-
-#if 0 // def DEBUG
-    extern BOOL g_bDrawBulletHit;
-    if (g_bDrawBulletHit)
-    {
-        Msg	(
-            "free fly velocity: %f",
-            trajectory_velocity(
-                bullet.start_velocity,
-                gravity,
-                air_resistance,
-                fis_zero(air_resistance) ?
-                0.f :
-                (1.f/air_resistance - air_resistance_epsilon)
-            ).magnitude()
-        );
-    }
-#endif
 
     Fvector const& start_position = bullet.bullet_pos;
     Fvector previous_position = start_position;
@@ -839,8 +808,6 @@ float SqrDistancePointToSegment(const Fvector& pt, const Fvector& orig, const Fv
 
 void CBulletManager::Render()
 {
-    ZoneScoped;
-
 #ifdef DEBUG
     if (g_bDrawBulletHit && !m_bullet_points.empty())
     {
@@ -965,8 +932,6 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
 }
 void CBulletManager::CommitEvents() // @ the start of frame
 {
-    ZoneScoped;
-
     if (m_Events.size() > 1000)
         Msg("! too many bullets during single frame: %d", m_Events.size());
 
@@ -998,13 +963,6 @@ void CBulletManager::CommitEvents() // @ the start of frame
 void CBulletManager::RegisterEvent(
     EventType Type, BOOL _dynamic, SBullet* bullet, const Fvector& end_point, collide::rq_result& R, u16 tgt_material)
 {
-#if 0 // def DEBUG
-    if (m_Events.size() > 1000) {
-        static bool breakpoint = true;
-        if (breakpoint)
-            DEBUG_BREAK;
-    }
-#endif // #ifdef DEBUG
 
     _event& E = m_Events.emplace_back(Type, *bullet);
 

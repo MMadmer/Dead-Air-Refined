@@ -113,13 +113,11 @@ void CActor::IR_OnKeyboardPress(int cmd)
     else if (inventory().Action((u16)cmd, CMD_START))
         return;
 
-#ifndef MASTER_GOLD
     if (psActorFlags.test(AF_NO_CLIP))
     {
         NoClipFly(cmd);
         return;
     }
-#endif
 
     switch (cmd)
     {
@@ -322,14 +320,12 @@ void CActor::IR_OnKeyboardHold(int cmd)
         return;
     }
 
-#ifndef MASTER_GOLD
     if (psActorFlags.test(AF_NO_CLIP) &&
         (cmd == kFWD || cmd == kBACK || cmd == kL_STRAFE || cmd == kR_STRAFE || cmd == kJUMP || cmd == kCROUCH))
     {
         NoClipFly(cmd);
         return;
     }
-#endif
 
     float LookFactor = GetLookFactor();
     switch (cmd)
@@ -1002,7 +998,6 @@ void CActor::SwitchTorch()
     }
 }
 
-#ifndef MASTER_GOLD
 void CActor::NoClipFly(int cmd)
 {
     Fvector cur_pos; // = Position();
@@ -1046,4 +1041,3 @@ void CActor::NoClipFly(int cmd)
     Position().add(cur_pos);
     character_physics_support()->movement()->SetPosition(Position());
 }
-#endif // !MASTER_GOLD

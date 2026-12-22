@@ -20,7 +20,6 @@
 // other setting. Ordinary updates are never gated on it.
 int g_dar_major_update_notice = 1;
 
-#ifdef XR_PLATFORM_WINDOWS
 #include <bcrypt.h>
 #include <shellapi.h>
 #include <winhttp.h>
@@ -1761,15 +1760,3 @@ void UpdateService::Shutdown()
     if (instance.worker.joinable())
         instance.worker.join();
 }
-#else
-void UpdateService::StartCheck() {}
-bool UpdateService::StartDownload() { return false; }
-bool UpdateService::RestartAndApply() { return false; }
-void UpdateService::Dismiss() {}
-void UpdateService::DismissMajor() {}
-void UpdateService::OpenMajorReleasePage() {}
-UpdateService::Snapshot UpdateService::GetSnapshot() { return {}; }
-void UpdateService::Shutdown() {}
-bool UpdateService::MajorNoticeEnabled() { return g_dar_major_update_notice != 0; }
-void UpdateService::SetMajorNoticeEnabled(bool enabled) { g_dar_major_update_notice = enabled ? 1 : 0; }
-#endif
