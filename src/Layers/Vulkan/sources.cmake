@@ -293,5 +293,4 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/xms_glows.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/xrRender_console.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/xrStripify.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/xr_effgamma.cpp"
 )

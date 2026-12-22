@@ -23,7 +23,7 @@
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <mutex>
 
 // refs
@@ -233,6 +233,12 @@ public:
     void InitializeImGui();
     void DestroyImGui();
 
+    // The settings and the menu name a monitor by its place in SDL's list, the primary one first; SDL names it by an
+    // identifier, a new one each time it is plugged in.
+    static u32 MonitorCount();
+    static u32 MonitorOfDisplay(SDL_DisplayID display);
+    static SDL_DisplayID DisplayOfMonitor(u32 monitor);
+
     void FillVideoModes();
     void CleanupVideoModes();
 
@@ -323,10 +329,10 @@ public:
 
         ImGuiViewportData(SDL_Window* window) : Window(window), WindowOwned(false) {}
 
-        ImGuiViewportData(ImVec2 pos, ImVec2 size, Uint32 flags)
+        ImGuiViewportData(ImVec2 pos, ImVec2 size, SDL_WindowFlags flags)
         {
-            Window = SDL_CreateWindow("ImGui Viewport (no title yet)",
-                (int)pos.x, (int)pos.y, (int)size.x, (int)size.y, flags);
+            Window = SDL_CreateWindow("ImGui Viewport (no title yet)", (int)size.x, (int)size.y, flags);
+            SDL_SetWindowPosition(Window, (int)pos.x, (int)pos.y);
             WindowOwned = true;
         }
 

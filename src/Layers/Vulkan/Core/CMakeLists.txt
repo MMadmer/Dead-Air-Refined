@@ -1,8 +1,7 @@
 # xrVulkanCore: the native Vulkan backend behind the gvk interfaces (gvk.h) the renderer uses. Linked
 # statically into xrRender_R6.dll. vulkan-1.dll is loaded at runtime, so the module (a static import of
 # the exe) still loads where Vulkan is absent. The Vulkan headers are the vendored Khronos
-# Vulkan-Headers (Externals/Vulkan-Headers), published to every target that links the core; SDL keeps its own
-# bundled copy for its own sources.
+# Vulkan-Headers (Externals/Vulkan-Headers), published to every target that links the core.
 add_library(xrVulkanCore STATIC)
 
 target_sources(xrVulkanCore PRIVATE

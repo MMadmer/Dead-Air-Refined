@@ -68,7 +68,8 @@ void engine_impl::disconnect() { Console->Execute("quit"); }
 
 bool engine_impl::quit_requested() const
 {
-    return SDL_QuitRequested();
+    SDL_PumpEvents();
+    return SDL_HasEvent(SDL_EVENT_QUIT);
 }
 
 void engine_impl::value(pcstr value, shared_str& result) { result = value; }

@@ -14,7 +14,7 @@ url="https://github.com/MMadmer/Dead-Air-Refined"
 license=('custom:Custom 3-сlause BSD')
 install="info.install"
 makedepends=(gcc git cmake libglvnd libjpeg6-turbo ncurses pcre2 pcre)
-depends=(glew sdl2 openal crypto++ freeimage libogg libtheora libvorbis lzo lzop libjpeg-turbo)
+depends=(glew sdl3 openal crypto++ freeimage libogg libtheora libvorbis lzo lzop libjpeg-turbo)
 conflicts=(grizzly grizzly-git)
 
 pkgver() {

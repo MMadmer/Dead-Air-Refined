@@ -13,24 +13,24 @@
 #include "os_clipboard.h"
 #include "Text/StringConversion.hpp"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include <locale>
 
 void os_clipboard::copy_to_clipboard(pcstr buf, bool alreadyUTF8 /*= false*/)
 {
-    int result;
+    bool copied;
     if (alreadyUTF8)
     {
-        result = SDL_SetClipboardText(buf);
+        copied = SDL_SetClipboardText(buf);
     }
     else
     {
         static std::locale locale("");
         xr_string string = StringToUTF8(buf, locale);
-        result = SDL_SetClipboardText(string.c_str());
+        copied = SDL_SetClipboardText(string.c_str());
     }
-    if (result < 0)
+    if (!copied)
     {
         Msg("! Failed to copy text to the clipboard: %s", SDL_GetError());
         Log(buf);

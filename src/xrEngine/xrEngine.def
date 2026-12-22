@@ -920,7 +920,7 @@ EXPORTS
     ?OnRenderPPUI_query@IGame_Persistent@@UEAA_NXZ @923
     ?OnSectorChanged@IGame_Persistent@@UEAAX_K@Z @924
     ?OnWindowActivate@CRenderDevice@@QEAAXPEAUSDL_Window@@_N@Z @925
-    ?OpenController@CInput@@AEAAXH@Z @926
+    ?OpenController@CInput@@AEAAXI@Z @926
     ?Out@CGameFont@@UEAAXMMPEBDZZ @927
     ?OutI@CGameFont@@UEAAXMMPEBDZZ @928
     ?OutNext@CGameFont@@UEAAXPEBDZZ @929
@@ -1094,7 +1094,6 @@ EXPORTS
     ?Stop@CTheoraSurface@@QEAAXXZ @1097
     ?StopWFX@CEnvironment@@QEAAXXZ @1098
     ?StringTable@@YAAEAVCStringTable@@XZ @1099
-    ?SwitchKL@line_edit_control@text_editor@@AEAAXXZ @1100
     ?SwitchToNextState@ide@editor@xray@@QEAAXXZ @1101
     ?TimeDiff@CEnvironment@@AEAAMMM@Z @1102
     ?TimeWeight@CEnvironment@@AEAAMMMM@Z @1103
@@ -1290,10 +1289,10 @@ EXPORTS
     ?iCapture@CInput@@QEAAXPEAVIInputReceiver@@@Z @1294
     ?iGetAsyncControllerState@CInput@@QEBA@XZ @1295
     ?iGetAsyncKeyState@CInput@@QEAA_NH@Z @1296
-    ?iGetAsyncMousePos@CInput@@QEBA_NAEAU?$_vector2@H@@_N@Z @1297
+    ?iGetAsyncMousePos@CInput@@QEBAXAEAU?$_vector2@H@@_N@Z @1297
     ?iGetAsyncScrollPos@CInput@@QEBAXAEAU?$_vector2@H@@@Z @1298
     ?iRelease@CInput@@QEAAXPEAVIInputReceiver@@@Z @1299
-    ?iSetMousePos@CInput@@QEBA_NAEBU?$_vector2@H@@_N@Z @1300
+    ?iSetMousePos@CInput@@QEBAXAEBU?$_vector2@H@@_N@Z @1300
     ?ignoreAlways@?3???0CCC_String@@QEAA@PEBDPEADH@Z@4_NA @1301
     ?ignoreAlways@?7???0CCC_String@@QEAA@PEBDPEADH@Z@4_NA @1302
     ?imf_Process@@YAXPEAIII0IIW4EIMF_Type@@@Z @1303

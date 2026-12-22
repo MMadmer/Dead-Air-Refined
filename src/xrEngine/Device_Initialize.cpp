@@ -6,34 +6,17 @@
 #include "PerformanceAlert.hpp"
 #include "xrCore/ModuleLookup.hpp"
 
-#include <SDL.h>
-#ifdef IMGUI_ENABLE_VIEWPORTS
-#   include <SDL_syswm.h>
-#endif
+#include <SDL3/SDL.h>
 
 SDL_HitTestResult WindowHitTest(SDL_Window* win, const SDL_Point* area, void* data);
 
 namespace
 {
-// This is put in a separate function due to bunch of defines.
-// Keeping that in CRenderDevice::Initialize would harm the readability.
 void SetSDLSettings(pcstr title)
 {
-#ifdef  SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
-#endif
-#ifdef  SDL_HINT_AUDIO_DEVICE_APP_NAME
-    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_APP_NAME, title);
-#endif
-#ifdef  SDL_HINT_APP_NAME
-    SDL_SetHint(SDL_HINT_APP_NAME, title);
-#endif
-#ifdef  SDL_HINT_IME_SHOW_UI
-    SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
-#endif
-#ifdef  SDL_HINT_MOUSE_AUTO_CAPTURE
     SDL_SetHint(SDL_HINT_MOUSE_AUTO_CAPTURE, "0");
-#endif
+    SDL_SetHint(SDL_HINT_APP_NAME, title);
 }
 } // namespace
 
@@ -49,10 +32,7 @@ void CRenderDevice::Initialize()
         psDeviceFlags.set(rsAlwaysActive, TRUE);
 
     {
-        Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN |
-            SDL_WINDOW_RESIZABLE;
-
-        GEnv.Render->ObtainRequiredWindowFlags(flags);
+        constexpr SDL_WindowFlags flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE;
 
         int icon = IDI_ICON_COP;
         pcstr title = "S.T.A.L.K.E.R.: Call of Pripyat";
@@ -79,7 +59,7 @@ void CRenderDevice::Initialize()
         // screen's own thread presents frames: Windows would cover them with a frozen "not responding" ghost.
         DisableProcessWindowsGhosting();
 #endif
-        m_sdlWnd = SDL_CreateWindow(title, 0, 0, 640, 480, flags);
+        m_sdlWnd = SDL_CreateWindow(title, 640, 480, flags);
         R_ASSERT3(m_sdlWnd, "Unable to create SDL window", SDL_GetError());
 
         SDL_SetWindowHitTest(m_sdlWnd, WindowHitTest, nullptr);
@@ -97,17 +77,7 @@ void CRenderDevice::Initialize()
         ImGuiViewport* main_viewport = ImGui::GetMainViewport();
         main_viewport->PlatformUserData = IM_NEW(ImGuiViewportData){ m_sdlWnd };
         main_viewport->PlatformHandle = m_sdlWnd;
-        main_viewport->PlatformHandleRaw = nullptr;
-        SDL_SysWMinfo info;
-        SDL_VERSION(&info.version);
-        if (SDL_GetWindowWMInfo(m_sdlWnd, &info))
-        {
-#if defined(SDL_VIDEO_DRIVER_WINDOWS)
-            main_viewport->PlatformHandleRaw = (void*)info.info.win.window;
-#elif defined(__APPLE__) && defined(SDL_VIDEO_DRIVER_COCOA)
-            main_viewport->PlatformHandleRaw = (void*)info.info.cocoa.window;
-#endif
-        }
+        main_viewport->PlatformHandleRaw = GetApplicationWindowHandle();
     }
 #endif
 
@@ -176,11 +146,5 @@ SDL_HitTestResult WindowHitTest(SDL_Window* /*window*/, const SDL_Point* pArea, 
 
 void* CRenderDevice::GetApplicationWindowHandle() const
 {
-#if defined(XR_PLATFORM_WINDOWS)
-    SDL_SysWMinfo info;
-    SDL_VERSION(&info.version);
-    if (SDL_GetWindowWMInfo(m_sdlWnd, &info))
-        return info.info.win.window;
-#endif
-    return nullptr;
+    return SDL_GetPointerProperty(SDL_GetWindowProperties(m_sdlWnd), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
 }

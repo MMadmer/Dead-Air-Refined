@@ -391,8 +391,8 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
         ZoneScopedN("SDL_Init");
         u32 flags = SDL_INIT_VIDEO;
         if (!strstr(commandLine, "-no_gamepad"))
-            flags |= SDL_INIT_GAMECONTROLLER;
-        R_ASSERT3(SDL_Init(flags) == 0, "Unable to initialize SDL", SDL_GetError());
+            flags |= SDL_INIT_GAMEPAD;
+        R_ASSERT3(SDL_Init(flags), "Unable to initialize SDL", SDL_GetError());
     }
     StartupProfileCheckpoint("SDL initialized");
 
@@ -408,7 +408,6 @@ CApplication::CApplication(pcstr commandLine, GameModule* game)
         ShowSplash(topmost);
     }
 
-    SDL_StopTextInput(); // It's enabled by default for some reason, we don't want it
     const auto& inputTask = TaskManager::AddTask([]
     {
         const bool captureInput = !strstr(Core.Params, "-i");
@@ -597,7 +596,7 @@ int CApplication::Run()
     m_discord.start();
     Device.Run();
 
-    while (!SDL_QuitRequested()) // SDL_PumpEvents is here
+    for (SDL_PumpEvents(); !SDL_HasEvent(SDL_EVENT_QUIT); SDL_PumpEvents())
     {
         FrameMarkStart(FRAME_MARK_APPLICATION_RUN);
         bool canCallActivate = false;
@@ -605,7 +604,7 @@ int CApplication::Run()
 
         SDL_Event events[MAX_WINDOW_EVENTS];
         const int count = SDL_PeepEvents(events, MAX_WINDOW_EVENTS,
-            SDL_GETEVENT, SDL_WINDOWEVENT, SDL_WINDOWEVENT);
+            SDL_GETEVENT, SDL_EVENT_DISPLAY_FIRST, SDL_EVENT_WINDOW_LAST);
 
         for (int i = 0; i < count; ++i)
         {
@@ -613,37 +612,26 @@ int CApplication::Run()
 
             switch (event.type)
             {
-            case SDL_WINDOWEVENT:
+            case SDL_EVENT_WINDOW_SHOWN:
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            case SDL_EVENT_WINDOW_RESTORED:
+            case SDL_EVENT_WINDOW_MAXIMIZED:
+            case SDL_EVENT_WINDOW_HIDDEN:
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+            case SDL_EVENT_WINDOW_MINIMIZED:
             {
                 const auto window = SDL_GetWindowFromID(event.window.windowID);
+                const bool activate = event.type != SDL_EVENT_WINDOW_HIDDEN &&
+                    event.type != SDL_EVENT_WINDOW_FOCUS_LOST && event.type != SDL_EVENT_WINDOW_MINIMIZED;
 
-                switch (event.window.event)
+                if (window != Device.m_sdlWnd)
+                    Device.OnWindowActivate(window, activate);
+                else
                 {
-                case SDL_WINDOWEVENT_SHOWN:
-                case SDL_WINDOWEVENT_FOCUS_GAINED:
-                case SDL_WINDOWEVENT_RESTORED:
-                case SDL_WINDOWEVENT_MAXIMIZED:
-                    if (window != Device.m_sdlWnd)
-                        Device.OnWindowActivate(window, true);
-                    else
-                    {
-                        canCallActivate = true;
-                        shouldActivate = true;
-                    }
-                    continue;
-
-                case SDL_WINDOWEVENT_HIDDEN:
-                case SDL_WINDOWEVENT_FOCUS_LOST:
-                case SDL_WINDOWEVENT_MINIMIZED:
-                    if (window != Device.m_sdlWnd)
-                        Device.OnWindowActivate(window, false);
-                    else
-                    {
-                        canCallActivate = true;
-                        shouldActivate = false;
-                    }
-                    continue;
-                } // switch (event.window.event)
+                    canCallActivate = true;
+                    shouldActivate = activate;
+                }
+                continue;
             }
             } // switch (event.type)
 
@@ -660,7 +648,7 @@ int CApplication::Run()
 
         Device.ProcessFrame();
         FrameMarkEnd(FRAME_MARK_APPLICATION_RUN);
-    } // while (!SDL_QuitRequested())
+    } // for (;;)
 
     m_discord.stop();
     Device.Shutdown();
@@ -675,7 +663,7 @@ void CApplication::ShowSplash(bool topmost)
 
     ZoneScoped;
 
-    Uint32 flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN;
+    SDL_WindowFlags flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIDDEN;
 
     if (topmost)
         flags |= SDL_WINDOW_ALWAYS_ON_TOP;
@@ -683,12 +671,13 @@ void CApplication::ShowSplash(bool topmost)
     // The emblem is drawn at the window's own resolution (grizzly_splash.cpp): the window is sized by the desktop.
     int width, height;
     grizzly_splash_size(width, height);
-    m_window = SDL_CreateWindow("Grizzly", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, flags);
+    m_window = SDL_CreateWindow("Grizzly", width, height, flags);
     if (!m_window)
     {
         Log("~ Couldn't create the splash window:", SDL_GetError());
         return;
     }
+    SDL_SetWindowPosition(m_window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     SDL_ShowWindow(m_window);
 
     m_splash_thread = Threading::RunThread("Splash Thread", &CApplication::SplashProc, this);

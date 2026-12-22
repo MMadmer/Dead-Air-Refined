@@ -6,27 +6,100 @@
 xr_vector<xr_token> vid_monitor_token;
 xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
-void FillResolutionsForMonitor(const int monitorID)
+namespace
 {
-    const int modeCount = SDL_GetNumDisplayModes(monitorID);
-    R_ASSERT3(modeCount > 0, "Failed to find display modes", SDL_GetError());
-
-    for (int i = modeCount - 1; i >= 0; --i)
-    {
-        SDL_DisplayMode mode;
-        const int result = SDL_GetDisplayMode(monitorID, i, &mode);
-        R_ASSERT3(result == 0, "Failed to find specified display mode", SDL_GetError());
-
-        string256 buf;
-        xr_sprintf(buf, sizeof(buf), "%ux%u (%dHz)", mode.w, mode.h, mode.refresh_rate);
-        vid_mode_token[monitorID].emplace_back(xr_strdup(buf), i);
-    }
-
-    vid_mode_token[monitorID].emplace_back(nullptr, -1);
+// The rate as Windows, the menu and user.ltx write it: whole, a television's (59.94, 119.88) rounded down, which keeps
+// it apart from the plain one beside it.
+u32 WholeRate(const float rate)
+{
+    const float whole = std::round(rate);
+    const bool television = rate < whole && std::abs(rate * 1.001f - whole) < 0.01f;
+    return static_cast<u32>(television ? whole - 1.f : whole);
 }
 
-void FillImGuiMonitorData(const int monitorID)
+const SDL_DisplayMode& CurrentModeOf(const u32 monitor)
 {
+    const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(CRenderDevice::DisplayOfMonitor(monitor));
+    R_ASSERT3(mode, "Failed to read the display mode", SDL_GetError());
+    return *mode;
+}
+
+// The mode of the display that is the closest to the one the settings ask for. A rate the display lacks gives the next
+// faster one: SDL alone answers 60 Hz with 40 on a display that has 40 and 165.
+bool ClosestMode(SDL_DisplayMode& mode)
+{
+    const SDL_DisplayID display = CRenderDevice::DisplayOfMonitor(psDeviceMode.Monitor);
+    const float rate = static_cast<float>(psDeviceMode.RefreshRate);
+    if (!SDL_GetClosestFullscreenDisplayMode(display, static_cast<int>(psDeviceMode.Width),
+            static_cast<int>(psDeviceMode.Height), rate, false, &mode))
+        return false;
+    if (mode.refresh_rate > rate - 1.f)
+        return true;
+
+    // Sorted from the highest rate of a size to its lowest.
+    int count = 0;
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &count);
+    for (int i = count - 1; i >= 0; --i)
+    {
+        if (modes[i]->w == mode.w && modes[i]->h == mode.h && modes[i]->refresh_rate > rate)
+        {
+            mode = *modes[i];
+            break;
+        }
+    }
+    SDL_free(modes);
+    return true;
+}
+} // namespace
+
+u32 CRenderDevice::MonitorCount()
+{
+    int count = 0;
+    SDL_free(SDL_GetDisplays(&count));
+    return static_cast<u32>(count);
+}
+
+u32 CRenderDevice::MonitorOfDisplay(const SDL_DisplayID display)
+{
+    int count = 0;
+    SDL_DisplayID* displays = SDL_GetDisplays(&count);
+    const auto it = std::find(displays, displays + count, display);
+    const u32 monitor = it != displays + count ? static_cast<u32>(it - displays) : 0;
+    SDL_free(displays);
+    return monitor;
+}
+
+SDL_DisplayID CRenderDevice::DisplayOfMonitor(const u32 monitor)
+{
+    int count = 0;
+    SDL_DisplayID* displays = SDL_GetDisplays(&count);
+    const SDL_DisplayID display = monitor < static_cast<u32>(count) ? displays[monitor] : SDL_GetPrimaryDisplay();
+    SDL_free(displays);
+    return display;
+}
+
+void FillResolutionsForMonitor(const u32 monitor)
+{
+    int modeCount = 0;
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(CRenderDevice::DisplayOfMonitor(monitor), &modeCount);
+    R_ASSERT3(modeCount > 0, "Failed to find display modes", SDL_GetError());
+
+    auto& tokens = vid_mode_token[monitor];
+    for (int i = modeCount - 1; i >= 0; --i)
+    {
+        string256 buf;
+        xr_sprintf(buf, "%dx%d (%uHz)", modes[i]->w, modes[i]->h, WholeRate(modes[i]->refresh_rate));
+        if (tokens.empty() || xr_strcmp(tokens.back().name, buf) != 0)
+            tokens.emplace_back(xr_strdup(buf), i);
+    }
+    SDL_free(modes);
+
+    tokens.emplace_back(nullptr, -1);
+}
+
+void FillImGuiMonitorData(const u32 monitorID)
+{
+    const SDL_DisplayID display = CRenderDevice::DisplayOfMonitor(monitorID);
     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
 
     // Warning: the validity of monitor DPI information on Windows
@@ -34,19 +107,16 @@ void FillImGuiMonitorData(const int monitorID)
     // which generally needs to be set in the manifest or at runtime.
     ImGuiPlatformMonitor monitor;
     SDL_Rect r;
-    SDL_GetDisplayBounds(monitorID, &r);
+    SDL_GetDisplayBounds(display, &r);
     monitor.MainPos = monitor.WorkPos = ImVec2((float)r.x, (float)r.y);
     monitor.MainSize = monitor.WorkSize = ImVec2((float)r.w, (float)r.h);
 
-    SDL_GetDisplayUsableBounds(monitorID, &r);
+    SDL_GetDisplayUsableBounds(display, &r);
     monitor.WorkPos = ImVec2((float)r.x, (float)r.y);
     monitor.WorkSize = ImVec2((float)r.w, (float)r.h);
 
-    // FIXME-VIEWPORT: On MacOS SDL reports actual monitor DPI scale, ignoring OS configuration. We may want to set
-    //  DpiScale to cocoa_window.backingScaleFactor here.
-    float dpi = 0.0f;
-    if (!SDL_GetDisplayDPI(monitorID, &dpi, nullptr, nullptr))
-        monitor.DpiScale = dpi / 96.0f;
+    if (const float scale = SDL_GetDisplayContentScale(display); scale > 0.f)
+        monitor.DpiScale = scale;
 
     monitor.PlatformHandle = (void*)(intptr_t)monitorID;
     platform_io.Monitors.push_back(monitor);
@@ -59,13 +129,13 @@ void CRenderDevice::FillVideoModes()
     if (!vid_monitor_token.empty())
         return;
 
-    const int displayCount = SDL_GetNumVideoDisplays();
+    const u32 displayCount = MonitorCount();
     R_ASSERT3(displayCount > 0, "Failed to find display", SDL_GetError());
 
-    for (int i = 0; i < displayCount; ++i)
+    for (u32 i = 0; i < displayCount; ++i)
     {
         string256 buf;
-        xr_sprintf(buf, "%d. %s", i, SDL_GetDisplayName(i));
+        xr_sprintf(buf, "%u. %s", i, SDL_GetDisplayName(DisplayOfMonitor(i)));
         vid_monitor_token.emplace_back(xr_strdup(buf), i);
 
         FillResolutionsForMonitor(i);
@@ -118,38 +188,47 @@ void CRenderDevice::UpdateWindowProps()
 
     // Changing monitor, unset fullscreen for the previous monitor
     // and move the window to the new monitor
-    if (SDL_GetWindowDisplayIndex(m_sdlWnd) != static_cast<int>(psDeviceMode.Monitor))
+    const SDL_DisplayID display = DisplayOfMonitor(psDeviceMode.Monitor);
+    if (SDL_GetDisplayForWindow(m_sdlWnd) != display)
     {
-        SDL_SetWindowFullscreen(m_sdlWnd, SDL_DISABLE);
+        SDL_SetWindowFullscreen(m_sdlWnd, false);
 
         SDL_Rect rect;
-        SDL_GetDisplayBounds(psDeviceMode.Monitor, &rect);
+        SDL_GetDisplayBounds(display, &rect);
         SDL_SetWindowPosition(m_sdlWnd, rect.x, rect.y);
+        SDL_SyncWindow(m_sdlWnd);
     }
+
+    // A fullscreen window with a mode of its own is an exclusive one, without it the desktop's size.
+    const bool fullscreen = SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_FULLSCREEN;
+    const SDL_DisplayMode* exclusive = fullscreen ? SDL_GetWindowFullscreenMode(m_sdlWnd) : nullptr;
 
     if (psDeviceMode.WindowStyle == rsFullscreenBorderless)
     {
-        SDL_DisplayMode current;
-        SDL_GetCurrentDisplayMode(psDeviceMode.Monitor, &current);
-
-        SDL_SetWindowFullscreen(m_sdlWnd, SDL_DISABLE);
-        SDL_SetWindowBordered(m_sdlWnd, SDL_FALSE);
-        SDL_SetWindowResizable(m_sdlWnd, SDL_FALSE);
-        SDL_SetWindowSize(m_sdlWnd, current.w, current.h);
-        SDL_SetWindowFullscreen(m_sdlWnd, SDL_WINDOW_FULLSCREEN_DESKTOP);
+        if (!fullscreen || exclusive)
+        {
+            SDL_SetWindowFullscreen(m_sdlWnd, false);
+            SDL_SyncWindow(m_sdlWnd);
+            SDL_SetWindowBordered(m_sdlWnd, false);
+            SDL_SetWindowResizable(m_sdlWnd, false);
+            const SDL_DisplayMode& current = CurrentModeOf(psDeviceMode.Monitor);
+            SDL_SetWindowSize(m_sdlWnd, current.w, current.h);
+            SDL_SetWindowFullscreenMode(m_sdlWnd, nullptr);
+            SDL_SetWindowFullscreen(m_sdlWnd, true);
+        }
     }
     else if (windowed)
     {
         const bool drawBorders = psDeviceMode.WindowStyle == rsWindowed;
 
-        SDL_SetWindowFullscreen(m_sdlWnd, SDL_DISABLE);
-        SDL_SetWindowBordered(m_sdlWnd, drawBorders ? SDL_TRUE : SDL_FALSE);
-        SDL_SetWindowResizable(m_sdlWnd, SDL_TRUE);
+        SDL_SetWindowFullscreen(m_sdlWnd, false);
+        SDL_SyncWindow(m_sdlWnd);
+        SDL_SetWindowBordered(m_sdlWnd, drawBorders);
+        SDL_SetWindowResizable(m_sdlWnd, true);
         SDL_SetWindowSize(m_sdlWnd, psDeviceMode.Width, psDeviceMode.Height);
 
         if (drawBorders)
-            SDL_SetWindowPosition(m_sdlWnd, SDL_WINDOWPOS_CENTERED_DISPLAY(psDeviceMode.Monitor),
-                SDL_WINDOWPOS_CENTERED_DISPLAY(psDeviceMode.Monitor));
+            SDL_SetWindowPosition(m_sdlWnd, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display));
     }
     else
     {
@@ -158,33 +237,26 @@ void CRenderDevice::UpdateWindowProps()
         // ownership and with it the vblank pacing of Present. UpdateWindowProps runs on every
         // reset and on startup, so pay that price only when the requested mode is not applied yet.
         SDL_DisplayMode mode;
-        SDL_GetWindowDisplayMode(m_sdlWnd, &mode);
+        const bool found = ClosestMode(mode);
+        const bool modeApplied = exclusive && found && exclusive->w == mode.w && exclusive->h == mode.h &&
+            exclusive->refresh_rate == mode.refresh_rate;
 
-        const Uint32 windowFlags = SDL_GetWindowFlags(m_sdlWnd);
-        const bool exclusiveAlready = (windowFlags & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN;
-        const bool modeApplied = mode.w == static_cast<int>(psDeviceMode.Width) &&
-            mode.h == static_cast<int>(psDeviceMode.Height) &&
-            mode.refresh_rate == static_cast<int>(psDeviceMode.RefreshRate);
-
-        if (!exclusiveAlready || !modeApplied)
+        if (!modeApplied)
         {
-            SDL_SetWindowFullscreen(m_sdlWnd, SDL_DISABLE);
-            SDL_SetWindowResizable(m_sdlWnd, SDL_FALSE);
-            SDL_SetWindowBordered(m_sdlWnd, SDL_FALSE);
+            SDL_SetWindowFullscreen(m_sdlWnd, false);
+            SDL_SyncWindow(m_sdlWnd);
+            SDL_SetWindowResizable(m_sdlWnd, false);
+            SDL_SetWindowBordered(m_sdlWnd, false);
             SDL_SetWindowSize(m_sdlWnd, psDeviceMode.Width, psDeviceMode.Height);
-
-            mode.w = psDeviceMode.Width;
-            mode.h = psDeviceMode.Height;
-            mode.refresh_rate = psDeviceMode.RefreshRate;
-            SDL_SetWindowDisplayMode(m_sdlWnd, &mode);
-            SDL_SetWindowFullscreen(m_sdlWnd, SDL_WINDOW_FULLSCREEN);
+            SDL_SetWindowFullscreenMode(m_sdlWnd, found ? &mode : nullptr);
+            SDL_SetWindowFullscreen(m_sdlWnd, true);
             // Exclusive ownership of the output goes to the foreground window only; a
             // window that lost the foreground during the mode switch would be refused it.
             SDL_RaiseWindow(m_sdlWnd);
         }
     }
 
-    SDL_PumpEvents();
+    SDL_SyncWindow(m_sdlWnd);
     UpdateWindowRects();
 
     ImGuiIO& io = ImGui::GetIO();
@@ -221,32 +293,20 @@ void CRenderDevice::SelectResolution(const bool windowed)
     }
     else if (psDeviceMode.Width == 0 && psDeviceMode.Height == 0 && psDeviceMode.RefreshRate == 0)
     {
-        SDL_DisplayMode current;
-        SDL_GetCurrentDisplayMode(psDeviceMode.Monitor, &current);
+        const SDL_DisplayMode& current = CurrentModeOf(psDeviceMode.Monitor);
         psDeviceMode.Width = current.w;
         psDeviceMode.Height = current.h;
-        psDeviceMode.RefreshRate = current.refresh_rate;
+        psDeviceMode.RefreshRate = WholeRate(current.refresh_rate);
     }
     else if (!windowed) // check if safe for fullscreen
     {
-        SDL_DisplayMode requested =
-        {
-            SDL_PIXELFORMAT_UNKNOWN,
-            static_cast<int>(psDeviceMode.Width),
-            static_cast<int>(psDeviceMode.Height),
-            static_cast<int>(psDeviceMode.RefreshRate),
-            nullptr
-        };
-
         SDL_DisplayMode closest;
-        if (!SDL_GetClosestDisplayMode(psDeviceMode.Monitor, &requested, &closest))
-        {
-            SDL_GetCurrentDisplayMode(psDeviceMode.Monitor, &closest);
-        }
+        if (!ClosestMode(closest))
+            closest = CurrentModeOf(psDeviceMode.Monitor);
 
         psDeviceMode.Width = closest.w;
         psDeviceMode.Height = closest.h;
-        psDeviceMode.RefreshRate = closest.refresh_rate;
+        psDeviceMode.RefreshRate = WholeRate(closest.refresh_rate);
     }
 
     // The render size belongs to the renderer (an upscaler shrinks it at every reset); only a new
@@ -299,7 +359,7 @@ void CRenderDevice::OnErrorDialog(bool beforeDialog)
     if (restore)
         UpdateWindowProps();
     else
-        SDL_SetWindowFullscreen(m_sdlWnd, SDL_FALSE);
+        SDL_SetWindowFullscreen(m_sdlWnd, false);
 
     if (needUpdateInput)
         pInput->GrabInput(restore);
@@ -315,8 +375,8 @@ void CRenderDevice::OnFatalError()
         return;
     }
     // make it sure window will hide in any way
-    SDL_SetWindowFullscreen(m_sdlWnd, SDL_FALSE);
-    SDL_SetWindowAlwaysOnTop(m_sdlWnd, SDL_FALSE);
+    SDL_SetWindowFullscreen(m_sdlWnd, false);
+    SDL_SetWindowAlwaysOnTop(m_sdlWnd, false);
     SDL_ShowWindow(m_sdlWnd);
     SDL_MinimizeWindow(m_sdlWnd);
     SDL_HideWindow(m_sdlWnd);

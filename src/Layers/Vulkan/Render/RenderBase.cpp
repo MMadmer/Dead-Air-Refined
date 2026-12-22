@@ -93,26 +93,6 @@ bool da_renderdoc_capture()
 #endif
 }
 
-void CRenderBase::setGamma(float fGamma)
-{
-    m_Gamma.Gamma(fGamma);
-}
-
-void CRenderBase::setBrightness(float fGamma)
-{
-    m_Gamma.Brightness(fGamma);
-}
-
-void CRenderBase::setContrast(float fGamma)
-{
-    m_Gamma.Contrast(fGamma);
-}
-
-void CRenderBase::updateGamma()
-{
-    m_Gamma.Update();
-}
-
 void CRenderBase::OnDeviceDestroy(bool bKeepTextures)
 {
     if (!GEnv.isDedicatedServer)
@@ -176,11 +156,6 @@ void CRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fW
 #endif
 }
 
-void CRenderBase::ObtainRequiredWindowFlags(u32& windowFlags)
-{
-    HW.SetPrimaryAttributes(windowFlags);
-}
-
 void CRenderBase::SetupStates()
 {
     HW.Caps.Update();
@@ -207,7 +182,6 @@ void CRenderBase::OnDeviceCreate(const char* shName)
         contexts_pool[id].cmd_list.context_id = id;
         contexts_pool[id].cmd_list.OnDeviceCreate();
     }
-    m_Gamma.Update();
     Resources->OnDeviceCreate(shName);
     Resources->CompatibilityCheck();
     create();

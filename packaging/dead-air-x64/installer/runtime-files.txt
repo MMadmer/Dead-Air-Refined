@@ -18,7 +18,7 @@ nvngx_dlssg.dll
 ODE.dll
 OPCODE.dll
 OpenAL32.dll
-SDL2.dll
+SDL3.dll
 sl.common.dll
 sl.dlss_g.dll
 sl.dlss.dll

@@ -4,9 +4,7 @@
 #include "stdafx.h"
 #include "grizzly_splash.h"
 
-#ifdef XR_PLATFORM_WINDOWS
-#include <SDL_syswm.h>
-#endif
+#include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <chrono>
@@ -85,7 +83,7 @@ void shade(float px, float py, float aa, u8 rgb[3])
 void draw_cpu(SDL_Window* window)
 {
     SDL_Surface* surface = SDL_GetWindowSurface(window);
-    if (!surface || surface->format->BytesPerPixel != 4)
+    if (!surface || SDL_BYTESPERPIXEL(surface->format) != 4)
         return;
     if (SDL_MUSTLOCK(surface))
         SDL_LockSurface(surface);
@@ -104,7 +102,7 @@ void draw_cpu(SDL_Window* window)
                 {
                     u8 rgb[3];
                     shade((float(x) + 0.5f - w * 0.5f) / unit, (h * 0.5f - float(y) - 0.5f) / unit, 1.f / unit, rgb);
-                    row[x] = SDL_MapRGB(surface->format, rgb[0], rgb[1], rgb[2]);
+                    row[x] = SDL_MapSurfaceRGB(surface, rgb[0], rgb[1], rgb[2]);
                 }
             }
         });
@@ -266,11 +264,9 @@ private:
 // The animated splash; false where the window cannot be drawn into this way (the finished frame is drawn once then).
 bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
 {
-    SDL_SysWMinfo info;
-    SDL_VERSION(&info.version);
-    if (!SDL_GetWindowWMInfo(window, &info))
+    const auto hwnd = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+    if (!hwnd)
         return false;
-    const HWND hwnd = info.info.win.window;
     RECT rc{};
     GetClientRect(hwnd, &rc);
     const int width = int(rc.right - rc.left), height = int(rc.bottom - rc.top);
@@ -314,15 +310,12 @@ bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
 
 void grizzly_splash_size(int& width, int& height)
 {
-    SDL_DisplayMode mode{};
-    if (SDL_GetDesktopDisplayMode(0, &mode) != 0 || mode.w <= 0 || mode.h <= 0)
-    {
-        mode.w = 1920;
-        mode.h = 1080;
-    }
+    const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
+    const int screen_w = mode && mode->w > 0 ? mode->w : 1920;
+    const int screen_h = mode && mode->h > 0 ? mode->h : 1080;
     // (about a quarter of the screen, as a launcher splash usually is: 390 x 624 at 1440p, 292 x 467 at 1080p)
-    height = std::clamp(int(std::lround(mode.h * 0.27)), 240, mode.h);
-    width = std::min(int(std::lround(height * 1.6)), int(mode.w * 0.9));
+    height = std::clamp(int(std::lround(screen_h * 0.27)), 240, screen_h);
+    width = std::min(int(std::lround(height * 1.6)), int(screen_w * 0.9));
 }
 
 void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit)

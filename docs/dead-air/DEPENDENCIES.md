@@ -12,7 +12,7 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 | LuaJIT | `b288dc6ecd` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. |
 | Luabind | `a6570c88e` | Dead Air integration revision; its changes to the collector's work are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
 | mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
-| SDL2 | `2.32.8` (`98d1f3a45a`) | Shared runtime and headers built from pinned source. |
+| SDL3 | `3.4.22` (`release-3.4.22`) | Shared runtime and headers built from pinned source, without the subsystems the engine does not use (`Externals/CMakeLists.txt`). |
 | SSE2NEON | `v1.9.1` (`92f6de174`) | Pinned release. |
 | SSE2RVV | `f1ab91659` | Pinned upstream revision. |
 | xrLuaFix | `e0fadfd9d1` | Lua marshal compatibility is applied by the canonical build wrapper. |

@@ -1,6 +1,5 @@
 #include "stdafx.h"
 
-//#include "xr_effgamma.h"
 
 #include "xrCore/Media/Image.hpp"
 #include "xrEngine/xrImage_Resampler.h"

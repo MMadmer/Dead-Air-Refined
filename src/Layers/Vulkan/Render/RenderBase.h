@@ -5,7 +5,6 @@
 #include "r__dsgraph_types.h"
 #include "r__dsgraph_structure.h"
 #include "r__sector.h"
-#include "xr_effgamma.h"
 
 #include <bit>
 
@@ -20,19 +19,12 @@ public:
     RenderStatistics BasicStats;
 
 public:
-    //	Gamma correction functions
-    virtual void setGamma(float fGamma) override;
-    virtual void setBrightness(float fGamma) override;
-    virtual void setContrast(float fGamma) override;
-    virtual void updateGamma() override;
-
     //	Destroy
     virtual void OnDeviceDestroy(bool bKeepTextures) override;
     virtual void Destroy() override;
     virtual void Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2) override;
 
     //	Init
-    virtual void ObtainRequiredWindowFlags(u32& /*windowFlags*/) override;
     virtual void SetupStates() override;
     virtual void OnDeviceCreate(const char* shName) override;
     virtual void Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2) override;
@@ -152,7 +144,6 @@ protected:
     R_dsgraph_structure contexts_pool[R__NUM_CONTEXTS];
     std::bitset<R__NUM_CONTEXTS> contexts_used{};
 private:
-    CGammaControl m_Gamma;
 
 protected:
     bool b_loaded{};

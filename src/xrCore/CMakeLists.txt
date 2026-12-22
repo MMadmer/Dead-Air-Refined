@@ -518,7 +518,7 @@ target_link_libraries(xrCore
     PUBLIC
     $<$<NOT:$<PLATFORM_ID:Windows>>:pthread>
     $<$<PLATFORM_ID:FreeBSD,OpenBSD,NetBSD,DragonFlyBSD>:execinfo>
-    SDL2::SDL2
+    SDL3::SDL3
 
     PRIVATE
     xrContentSync

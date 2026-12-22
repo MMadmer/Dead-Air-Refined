@@ -115,7 +115,6 @@ private:
     void delete_selected_forward();
     void delete_word_back();
     void delete_word_forward();
-    void SwitchKL();
 
     void create_key_state(int const dik, key_state state);
 

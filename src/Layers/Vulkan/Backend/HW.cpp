@@ -8,7 +8,7 @@
 #include "TextureUtils.h"
 
 #include <dwmapi.h>
-#include <SDL_syswm.h>
+#include <SDL3/SDL_video.h>
 
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Deferred/da_xess.h"
@@ -205,17 +205,14 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         }
     }
 
-    SDL_SysWMinfo info;
-    SDL_VERSION(&info.version);
-
-    if (!SDL_GetWindowWMInfo(sdlWnd, &info))
+    const auto hwnd = static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(sdlWnd), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+    if (!hwnd)
     {
         Msg("! Failed to retrieve SDL window handle: %s", SDL_GetError());
         Valid = false;
         return;
     }
 
-    const HWND hwnd = info.info.win.window;
     InstallWindowProc(hwnd);
 
     if (!CreateSwapChain2(hwnd))
@@ -382,11 +379,6 @@ void CHW::Reset()
         cd.BufferCount, desc.Width, desc.Height, desc.Format, cd.Flags));
 
     UpdateChainDesc();
-}
-
-void CHW::SetPrimaryAttributes(u32& /*windowFlags*/)
-{
-
 }
 
 bool CHW::CheckFormatSupport(const gvk::Format format, const u32 feature) const

@@ -1,7 +1,7 @@
 #include "stdafx.h"
 
 #include <thread>
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 // Initialized on startup
 XRCORE_API Fmatrix Fidentity;
@@ -32,7 +32,7 @@ XRCORE_API u64 QPC() noexcept
 
 XRCORE_API u32 GetTicks()
 {
-    return SDL_GetTicks();
+    return static_cast<u32>(SDL_GetTicks());
 }
 } // namespace CPU
 
@@ -59,9 +59,7 @@ void _initialize_cpu()
     };
 
     // x86
-    listFeature("RDTSC",   SDL_HasRDTSC());
     listFeature("MMX",     SDL_HasMMX());
-    listFeature("3DNow!",  SDL_Has3DNow());
     listFeature("SSE",     SDL_HasSSE());
     listFeature("SSE2",    CPU::HasSSE2);
     listFeature("SSE3",    SDL_HasSSE3());
@@ -75,10 +73,8 @@ void _initialize_cpu()
     listFeature("AltiVec", SDL_HasAltiVec());
     listFeature("ARMSIMD", SDL_HasARMSIMD());
     listFeature("NEON",    SDL_HasNEON());
-#if SDL_VERSION_ATLEAST(2, 24, 0)
     listFeature("LSX",     SDL_HasLSX());
     listFeature("LASX",    SDL_HasLASX());
-#endif
 
     Msg("* CPU features: %s", features);
     Msg("* CPU threads: %d", std::thread::hardware_concurrency());

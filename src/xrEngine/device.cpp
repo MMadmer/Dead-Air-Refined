@@ -20,7 +20,7 @@
 
 #include "xrScriptEngine/script_space.hpp"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include "xrCommon/xr_hash_map.h"
 #include "da_loading_presenter.h"
 
@@ -108,7 +108,6 @@ void CRenderDevice::RenderEnd(void)
         if (!dwPrecacheFrame)
         {
             precacheOver = true;
-            GEnv.Render->updateGamma();
             destroy_precache_light();
             GEnv.Sound->set_master_volume(1.f);
             GEnv.Render->ResourcesDestroyNecessaryTextures();
@@ -118,8 +117,7 @@ void CRenderDevice::RenderEnd(void)
             FIND_CHUNK_COUNTER_FLUSH();
             if (g_pGamePersistent->GameType() == 1 && !psDeviceFlags.test(rsAlwaysActive)) // haCk
             {
-                const Uint32 flags = SDL_GetWindowFlags(m_sdlWnd);
-                if ((flags & SDL_WINDOW_INPUT_FOCUS) == 0)
+                if (!(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_INPUT_FOCUS))
                     Pause(true, true, true, "application start");
             }
         }
@@ -553,24 +551,28 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 
     switch (event.type)
     {
-    case SDL_DISPLAYEVENT:
+    case SDL_EVENT_DISPLAY_ADDED:
+    case SDL_EVENT_DISPLAY_REMOVED:
     {
-        switch (event.display.type)
-        {
-        case SDL_DISPLAYEVENT_ORIENTATION:
-        case SDL_DISPLAYEVENT_CONNECTED:
-        case SDL_DISPLAYEVENT_DISCONNECTED:
-            CleanupVideoModes();
-            FillVideoModes();
-            if (event.display.display == psDeviceMode.Monitor && event.display.type != SDL_DISPLAYEVENT_CONNECTED)
-                Reset();
-            else
-                UpdateWindowProps();
+        // A closed lid or a monitor switched off may leave no display at all: the lists wait for the next one.
+        if (!SDL_GetPrimaryDisplay())
             break;
-        } // switch (event.display.type)
+        CleanupVideoModes();
+        FillVideoModes();
+        psDeviceMode.Monitor = MonitorOfDisplay(SDL_GetDisplayForWindow(m_sdlWnd));
+
+        // A window loses its fullscreen state with the display it was on.
+        const bool fullscreen = psDeviceMode.WindowStyle == rsFullscreen || psDeviceMode.WindowStyle == rsFullscreenBorderless;
+        if (fullscreen && !(SDL_GetWindowFlags(m_sdlWnd) & SDL_WINDOW_FULLSCREEN))
+            Reset();
         break;
     }
-    case SDL_WINDOWEVENT:
+
+    case SDL_EVENT_WINDOW_MOVED:
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+    case SDL_EVENT_WINDOW_RESIZED:
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
     {
         const auto window = SDL_GetWindowFromID(event.window.windowID);
         if (!window)
@@ -579,29 +581,25 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
         if (!viewport)
             break;
 
-        switch (event.window.event)
+        switch (event.type)
         {
-        case SDL_WINDOWEVENT_MOVED:
-        {
+        case SDL_EVENT_WINDOW_MOVED:
             if (window == m_sdlWnd)
-            {
                 UpdateWindowRects();
-            }
-            if (viewport)
-                viewport->PlatformRequestMove = true;
-            break;
-        }
-
-        case SDL_WINDOWEVENT_DISPLAY_CHANGED:
-            psDeviceMode.Monitor = event.window.data1;
+            viewport->PlatformRequestMove = true;
             break;
 
-        case SDL_WINDOWEVENT_RESIZED:
+        case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+            if (window == m_sdlWnd)
+                psDeviceMode.Monitor = MonitorOfDisplay(event.window.data1);
+            break;
+
+        case SDL_EVENT_WINDOW_RESIZED:
             if (window == m_sdlWnd)
                 UpdateWindowRects();
             break;
 
-        case SDL_WINDOWEVENT_SIZE_CHANGED:
+        case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         {
             if (window == m_sdlWnd)
             {
@@ -621,16 +619,13 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
 
                 Reset();
             }
-            if (viewport)
-                viewport->PlatformRequestResize = true;
-
+            viewport->PlatformRequestResize = true;
             break;
         }
 
-        case SDL_WINDOWEVENT_CLOSE:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         {
-            if (viewport)
-                viewport->PlatformRequestClose = true;
+            viewport->PlatformRequestClose = true;
 
             if (window == m_sdlWnd)
             {
@@ -639,7 +634,8 @@ void CRenderDevice::ProcessEvent(const SDL_Event& event)
             }
             break;
         }
-        } // switch (event.window.event)
+        } // switch (event.type)
+        break;
     }
     } // switch (event.type)
 

@@ -342,19 +342,12 @@ public:
     virtual ~IRender() {}
 
 public:
-    //	Gamma correction functions
-    virtual void setGamma(float fGamma) = 0;
-    virtual void setBrightness(float fGamma) = 0;
-    virtual void setContrast(float fGamma) = 0;
-    virtual void updateGamma() = 0;
-
     //	Destroy
     virtual void OnDeviceDestroy(bool bKeepTextures) = 0;
     virtual void Destroy() = 0;
     virtual void Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2) = 0;
 
     //	Init
-    virtual void ObtainRequiredWindowFlags(u32& windowFlags) = 0;
     virtual void SetupStates() = 0;
     virtual void OnDeviceCreate(pcstr shName) = 0;
     virtual void Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2) = 0;

@@ -2,21 +2,15 @@
 
 #include <bitset>
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "xrCore/_vector2.h"
-
-#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IOS) && !defined(__amigaos4__)
-#   define SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE 1
-#else
-#   define SDL_HAS_CAPTURE_AND_GLOBAL_MOUSE 0
-#endif
 
 DECLARE_MESSAGE(KeyMapChanged);
 
 enum EMouseButton
 {
-    MOUSE_INVALID = SDL_NUM_SCANCODES,
+    MOUSE_INVALID = SDL_SCANCODE_COUNT,
     MOUSE_1, // Left
     MOUSE_2, // Right
     MOUSE_3, // Middle
@@ -69,8 +63,8 @@ enum EControllerAxis
     XR_CONTROLLER_AXIS_COUNT = XR_CONTROLLER_AXIS_MAX - XR_CONTROLLER_AXIS_INVALID - 1
 };
 
-static_assert(SDL_CONTROLLER_AXIS_MAX == 6,
-    "EControllerAxis needs to be updated to match changes in SDL_GameControllerAxis.");
+static_assert(SDL_GAMEPAD_AXIS_COUNT == 6,
+    "EControllerAxis needs to be updated to match changes in SDL_GamepadAxis.");
 
 struct ControllerAxisState
 {
@@ -129,7 +123,7 @@ struct ENGINE_API ControllerState
 
     Fvector gyroscope{};
 
-    s32 id{ -1 }; // The current active controller ID
+    SDL_JoystickID id{}; // The current active controller ID, 0 without one
 
     const ControllerAxisState& get_axis(const int key) const noexcept
     {
@@ -169,7 +163,7 @@ public:
     {
         COUNT_MOUSE_BUTTONS = MOUSE_COUNT,
         COUNT_MOUSE_AXIS = 4,
-        COUNT_KB_BUTTONS = SDL_NUM_SCANCODES,
+        COUNT_KB_BUTTONS = SDL_SCANCODE_COUNT,
     };
 
     struct InputStatistics
@@ -190,7 +184,7 @@ private:
 
     xr_vector<IInputReceiver*> cbStack;
 
-    xr_vector<SDL_GameController*> controllers;
+    xr_vector<SDL_Gamepad*> controllers;
 
     void SetCurrentInputType(InputType type);
 
@@ -198,7 +192,7 @@ private:
     void KeyUpdate();
     void ControllerUpdate();
 
-    void OpenController(int idx);
+    void OpenController(SDL_JoystickID id);
 
     MessageRegistry<pureKeyMapChanged> seqKeyMapChanged;
 
@@ -209,7 +203,7 @@ private:
     bool exclusiveInput;
     bool inputGrabbed;
 
-    SDL_Cursor* mouseCursors[SDL_NUM_SYSTEM_CURSORS]{};
+    SDL_Cursor* mouseCursors[SDL_SYSTEM_CURSOR_COUNT]{};
     SDL_Cursor* lastCursor{};
 
 public:
@@ -226,8 +220,8 @@ public:
     bool iAnyControllerButtonDown() const { return controllerState.buttons.any(); }
 
     void iGetAsyncScrollPos(Ivector2& p) const;
-    bool iGetAsyncMousePos(Ivector2& p, bool global = false) const;
-    bool iSetMousePos(const Ivector2& p, bool global = false) const;
+    void iGetAsyncMousePos(Ivector2& p, bool global = false) const;
+    void iSetMousePos(const Ivector2& p, bool global = false) const;
 
     void GrabInput(const bool grab);
     bool InputIsGrabbed() const;

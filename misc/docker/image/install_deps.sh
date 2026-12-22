@@ -36,6 +36,6 @@ apt-get install -y \
   libogg-dev \
   libtheora-dev \
   libvorbis-dev \
-  libsdl2-dev \
+  libsdl3-dev \
   liblzo2-dev \
   libreadline-dev

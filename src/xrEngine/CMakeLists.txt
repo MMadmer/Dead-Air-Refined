@@ -474,7 +474,7 @@ target_link_libraries(xrEngine
     OpenAL::OpenAL
     Ogg::Ogg
     Theora::Theora
-    SDL2::SDL2
+    SDL3::SDL3
     $<$<PLATFORM_ID:Windows>:vfw32>
     $<$<PLATFORM_ID:Windows>:windowscodecs>
     $<$<PLATFORM_ID:Windows>:mfplat>

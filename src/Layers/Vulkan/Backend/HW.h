@@ -35,7 +35,7 @@ using InputElementDesc      = gvk::InputElementDesc;
 #include "Layers/Vulkan/Render/HWCaps.h"
 #include "Layers/Vulkan/Render/stats_manager.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 namespace xray::render::RENDER_NAMESPACE
 {
@@ -68,7 +68,6 @@ public:
 
     void Reset();
 
-    void SetPrimaryAttributes(u32& windowFlags);
 
     std::pair<u32, u32> GetSurfaceSize() const;
 

@@ -137,7 +137,7 @@ if (WIN32)
         set(_runtime_files
             "$<TARGET_FILE:OpenAL::OpenAL>"
             "$<TARGET_FILE:OpenSSL::Crypto>"
-            "$<TARGET_FILE:SDL2>"
+            "$<TARGET_FILE:SDL3::SDL3>"
             "${XRAY_SDK_BINARY_DIR}/soft_oal.dll"
             ${XRAY_STREAMLINE_RUNTIME_FILES}
             ${XRAY_MFG_UNLOCKER_RUNTIME_FILES}

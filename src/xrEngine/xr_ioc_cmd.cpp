@@ -462,7 +462,7 @@ public:
     void Execute(pcstr args) override
     {
         int monitor = -1;
-        if (sscanf(args, "%d", &monitor) == 1 && monitor >= 0 && monitor < SDL_GetNumVideoDisplays())
+        if (sscanf(args, "%d", &monitor) == 1 && monitor >= 0 && static_cast<u32>(monitor) < CRenderDevice::MonitorCount())
         {
             psDeviceMode.Monitor = static_cast<u32>(monitor);
             return;
@@ -617,22 +617,8 @@ ENGINE_API int ps_r__fps_log = 0;
 // Spent cartridge cases lying about at once (xrGame da_shells); the quality preset sets it.
 ENGINE_API int ps_shells_max = 128;
 
-// Exported: the renderer's final combine applies the same curve in the shader when the
-// hardware gamma ramp is not in charge (windowed/borderless).
+// Exported: the renderer's final combine applies the curve.
 ENGINE_API float ps_gamma = 1.f, ps_brightness = 1.f, ps_contrast = 1.f;
-class CCC_Gamma : public CCC_Float
-{
-public:
-    CCC_Gamma(pcstr N, float* V) : CCC_Float(N, V, 0.5f, 1.5f) {}
-    virtual void Execute(pcstr args)
-    {
-        CCC_Float::Execute(args);
-        GEnv.Render->setGamma(ps_gamma);
-        GEnv.Render->setBrightness(ps_brightness);
-        GEnv.Render->setContrast(ps_contrast);
-        GEnv.Render->updateGamma();
-    }
-};
 
 //-----------------------------------------------------------------------
 /*
@@ -1094,9 +1080,9 @@ void CCC_Register()
 // CMD4(CCC_Integer, "rs_skeleton_update", &psSkeletonUpdate, 2, 128 );
 #endif // DEBUG
 
-    CMD2(CCC_Gamma, "rs_c_gamma", &ps_gamma);
-    CMD2(CCC_Gamma, "rs_c_brightness", &ps_brightness);
-    CMD2(CCC_Gamma, "rs_c_contrast", &ps_contrast);
+    CMD4(CCC_Float, "rs_c_gamma", &ps_gamma, 0.5f, 1.5f);
+    CMD4(CCC_Float, "rs_c_brightness", &ps_brightness, 0.5f, 1.5f);
+    CMD4(CCC_Float, "rs_c_contrast", &ps_contrast, 0.5f, 1.5f);
     // The rain knobs are session overrides, not user.ltx lines. What rain LOOKS like (streak
     // size, brightness, splash share and lifetime, the drop volume's radius) is a look constant
     // re-applied by the preset sync, and the one genuine quality column - the drop budget -
