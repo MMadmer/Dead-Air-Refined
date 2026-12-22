@@ -264,7 +264,7 @@ private:
 };
 
 // The animated splash; false where the window cannot be drawn into this way (the finished frame is drawn once then).
-bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit, const std::function<void()>& idle)
+bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit)
 {
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
@@ -291,7 +291,6 @@ bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit, const std:
     const float capture_at[] = { 0.45f, 0.9f, lit - 0.05f, lit + 0.1f, lit + 1.0f };
     u32 captured = 0;
     const auto started = std::chrono::steady_clock::now();
-    auto idled = started;
     while (!should_exit.load(std::memory_order_acquire))
     {
         const auto now = std::chrono::steady_clock::now();
@@ -302,11 +301,6 @@ bool run_gdi(SDL_Window* window, const std::atomic_bool& should_exit, const std:
             canvas.capture(capture_at[captured++]);
         if (!dwm_flush || FAILED(dwm_flush()))
             std::this_thread::sleep_until(now + std::chrono::microseconds(16667));
-        if (now - idled >= std::chrono::milliseconds(30))
-        {
-            idle();
-            idled = now;
-        }
         // (Once lit, a breath at a few frames a second is all it shows: the loading behind gets the machine.)
         if (t > lit + 0.6f)
             std::this_thread::sleep_for(std::chrono::milliseconds(30));
@@ -331,17 +325,14 @@ void grizzly_splash_size(int& width, int& height)
     width = std::min(int(std::lround(height * 1.6)), int(mode.w * 0.9));
 }
 
-void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit, const std::function<void()>& idle)
+void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit)
 {
     ZoneScopedN("Grizzly splash");
 #ifdef XR_PLATFORM_WINDOWS
-    if (run_gdi(window, should_exit, idle))
+    if (run_gdi(window, should_exit))
         return;
 #endif
     draw_cpu(window);
     while (!should_exit.load(std::memory_order_acquire))
-    {
-        idle();
         std::this_thread::sleep_for(std::chrono::milliseconds(30));
-    }
 }

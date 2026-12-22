@@ -3,7 +3,29 @@
 #include "SoundRender.h"
 #include "SoundRender_Environment.h"
 
-#include "SoundRender_EffectsA_EAX.h"
+namespace
+{
+struct Limits
+{
+    float min, max, normal;
+};
+
+// The ranges and the defaults of the environments: the levels are in hundredths of a decibel, the times in seconds.
+constexpr Limits ROOM{ -10000.f, 0.f, -1000.f };
+constexpr Limits ROOM_HF{ -10000.f, 0.f, -100.f };
+constexpr Limits ROOM_ROLLOFF_FACTOR{ 0.f, 10.f, 0.f };
+constexpr Limits DECAY_TIME{ 0.1f, 20.f, 1.49f };
+constexpr Limits DECAY_HF_RATIO{ 0.1f, 2.f, 0.83f };
+constexpr Limits REFLECTIONS{ -10000.f, 1000.f, -2602.f };
+constexpr Limits REFLECTIONS_DELAY{ 0.f, 0.3f, 0.007f };
+constexpr Limits REVERB{ -10000.f, 2000.f, 200.f };
+constexpr Limits REVERB_DELAY{ 0.f, 0.1f, 0.011f };
+constexpr Limits ENVIRONMENT_SIZE{ 1.f, 100.f, 7.5f };
+constexpr Limits ENVIRONMENT_DIFFUSION{ 0.f, 1.f, 1.f };
+constexpr Limits AIR_ABSORPTION_HF{ -100.f, 0.f, -5.f };
+
+void limit(float& value, const Limits& limits) { clamp(value, limits.min, limits.max); }
+} // namespace
 
 CSoundRender_Environment::CSoundRender_Environment()
 {
@@ -14,29 +36,25 @@ CSoundRender_Environment::CSoundRender_Environment()
 CSoundRender_Environment::~CSoundRender_Environment() {}
 void CSoundRender_Environment::set_default()
 {
-#if defined(XR_HAS_EAX)
-    Environment = EAX_ENVIRONMENT_GENERIC;
-    Room = EAXLISTENER_DEFAULTROOM;
-    RoomHF = EAXLISTENER_DEFAULTROOMHF;
-    RoomRolloffFactor = EAXLISTENER_DEFAULTROOMROLLOFFFACTOR;
-    DecayTime = EAXLISTENER_DEFAULTDECAYTIME;
-    DecayHFRatio = EAXLISTENER_DEFAULTDECAYHFRATIO;
-    Reflections = EAXLISTENER_DEFAULTREFLECTIONS;
-    ReflectionsDelay = EAXLISTENER_DEFAULTREFLECTIONSDELAY;
-    Reverb = EAXLISTENER_DEFAULTREVERB;
-    ReverbDelay = EAXLISTENER_DEFAULTREVERBDELAY;
-    EnvironmentSize = EAXLISTENER_DEFAULTENVIRONMENTSIZE;
-    EnvironmentDiffusion = EAXLISTENER_DEFAULTENVIRONMENTDIFFUSION;
-    AirAbsorptionHF = EAXLISTENER_DEFAULTAIRABSORPTIONHF;
-#endif
+    Environment = 0; // generic
+    Room = ROOM.normal;
+    RoomHF = ROOM_HF.normal;
+    RoomRolloffFactor = ROOM_ROLLOFF_FACTOR.normal;
+    DecayTime = DECAY_TIME.normal;
+    DecayHFRatio = DECAY_HF_RATIO.normal;
+    Reflections = REFLECTIONS.normal;
+    ReflectionsDelay = REFLECTIONS_DELAY.normal;
+    Reverb = REVERB.normal;
+    ReverbDelay = REVERB_DELAY.normal;
+    EnvironmentSize = ENVIRONMENT_SIZE.normal;
+    EnvironmentDiffusion = ENVIRONMENT_DIFFUSION.normal;
+    AirAbsorptionHF = AIR_ABSORPTION_HF.normal;
 }
 
 void CSoundRender_Environment::set_identity()
 {
     set_default();
-#if defined(XR_HAS_EAX)
-    Room = EAXLISTENER_MINROOM;
-#endif
+    Room = ROOM.min;
     clamp();
 }
 
@@ -60,41 +78,20 @@ void CSoundRender_Environment::lerp(CSoundRender_Environment& A, CSoundRender_En
     clamp();
 }
 
-/*
-void CSoundRender_Environment::get			(EAXLISTENERPROPERTIES& ep)
-{
-    ep.lRoom					= iFloor(Room)					;	// room effect level at low frequencies
-    ep.lRoomHF					= iFloor(RoomHF)				;   // room effect high-frequency level re. low frequency level
-    ep.flRoomRolloffFactor		= RoomRolloffFactor				;   // like DS3D flRolloffFactor but for room effect
-    ep.flDecayTime				= DecayTime						;   // reverberation decay time at low frequencies
-    ep.flDecayHFRatio			= DecayHFRatio					;   // high-frequency to low-frequency decay time ratio
-    ep.lReflections				= iFloor(Reflections)			;   // early reflections level relative to room effect
-    ep.flReflectionsDelay		= ReflectionsDelay				;   // initial reflection delay time
-    ep.lReverb					= iFloor(Reverb)	 			;   // late reverberation level relative to room effect
-    ep.flReverbDelay			= ReverbDelay					;   // late reverberation delay time relative to initial reflection
-    ep.dwEnvironment			= EAXLISTENER_DEFAULTENVIRONMENT;  	// sets all listener properties
-    ep.flEnvironmentSize		= EnvironmentSize				;  	// environment size in meters
-    ep.flEnvironmentDiffusion	= EnvironmentDiffusion			; 	// environment diffusion
-    ep.flAirAbsorptionHF		= AirAbsorptionHF				;	// change in level per meter at 5 kHz
-    ep.dwFlags					= EAXLISTENER_DEFAULTFLAGS		;	// modifies the behavior of properties
-}
-*/
 void CSoundRender_Environment::clamp()
 {
-#if defined(XR_HAS_EAX)
-    ::clamp(Room, (float)EAXLISTENER_MINROOM, (float)EAXLISTENER_MAXROOM);
-    ::clamp(RoomHF, (float)EAXLISTENER_MINROOMHF, (float)EAXLISTENER_MAXROOMHF);
-    ::clamp(RoomRolloffFactor, EAXLISTENER_MINROOMROLLOFFFACTOR, EAXLISTENER_MAXROOMROLLOFFFACTOR);
-    ::clamp(DecayTime, EAXLISTENER_MINDECAYTIME, EAXLISTENER_MAXDECAYTIME);
-    ::clamp(DecayHFRatio, EAXLISTENER_MINDECAYHFRATIO, EAXLISTENER_MAXDECAYHFRATIO);
-    ::clamp(Reflections, (float)EAXLISTENER_MINREFLECTIONS, (float)EAXLISTENER_MAXREFLECTIONS);
-    ::clamp(ReflectionsDelay, EAXLISTENER_MINREFLECTIONSDELAY, EAXLISTENER_MAXREFLECTIONSDELAY);
-    ::clamp(Reverb, (float)EAXLISTENER_MINREVERB, (float)EAXLISTENER_MAXREVERB);
-    ::clamp(ReverbDelay, EAXLISTENER_MINREVERBDELAY, EAXLISTENER_MAXREVERBDELAY);
-    ::clamp(EnvironmentSize, EAXLISTENER_MINENVIRONMENTSIZE, EAXLISTENER_MAXENVIRONMENTSIZE);
-    ::clamp(EnvironmentDiffusion, EAXLISTENER_MINENVIRONMENTDIFFUSION, EAXLISTENER_MAXENVIRONMENTDIFFUSION);
-    ::clamp(AirAbsorptionHF, EAXLISTENER_MINAIRABSORPTIONHF, EAXLISTENER_MAXAIRABSORPTIONHF);
-#endif
+    limit(Room, ROOM);
+    limit(RoomHF, ROOM_HF);
+    limit(RoomRolloffFactor, ROOM_ROLLOFF_FACTOR);
+    limit(DecayTime, DECAY_TIME);
+    limit(DecayHFRatio, DECAY_HF_RATIO);
+    limit(Reflections, REFLECTIONS);
+    limit(ReflectionsDelay, REFLECTIONS_DELAY);
+    limit(Reverb, REVERB);
+    limit(ReverbDelay, REVERB_DELAY);
+    limit(EnvironmentSize, ENVIRONMENT_SIZE);
+    limit(EnvironmentDiffusion, ENVIRONMENT_DIFFUSION);
+    limit(AirAbsorptionHF, AIR_ABSORPTION_HF);
 }
 
 bool CSoundRender_Environment::load(IReader* fs)

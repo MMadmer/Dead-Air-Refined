@@ -21,8 +21,6 @@ public:
     void set_geometry_occ(CDB::MODEL* M, const Fbox& aabb) override;
 
     void set_user_env(CSound_environment* E) override;
-    void set_environment(u32 id, CSound_environment** dst_env) override;
-    void set_environment_size(CSound_environment* src_env, CSound_environment** dst_env) override;
     CSound_environment* get_environment(const Fvector& P) override;
     // The user's environment or the zone authored at P, nullptr outside them.
     CSoundRender_Environment* authored_environment(const Fvector& P);

@@ -11,32 +11,15 @@ target_sources(xrImGui PRIVATE
     "${IMGUI_DIR}/imgui_tables.cpp"
     "${IMGUI_DIR}/imgui_widgets.cpp"
     "${IMGUI_DIR}/imgui_internal.h"
-    "${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp"
-    "${IMGUI_DIR}/backends/imgui_impl_opengl3.h"
     "${IMGUI_DIR}/imstb_rectpack.h"
     "${IMGUI_DIR}/imstb_textedit.h"
     "${IMGUI_DIR}/imstb_truetype.h"
 )
 
-if (WIN32)
-    target_sources(xrImGui PRIVATE
-        "${IMGUI_DIR}/backends/imgui_impl_dx11.cpp"
-        "${IMGUI_DIR}/backends/imgui_impl_dx11.h"
-    )
-    target_link_libraries(xrImGui PRIVATE d3d11)
-endif()
-
 target_include_directories(xrImGui
     PUBLIC
     "${IMGUI_DIR}"
 )
-
-if (NOT CMAKE_SYSTEM_NAME STREQUAL "OpenBSD" AND NOT CMAKE_SYSTEM_NAME STREQUAL "NetBSD" AND NOT WIN32 AND NOT HAIKU)
-    target_link_libraries(xrImGui
-        PRIVATE
-        $<$<NOT:$<PLATFORM_ID:OpenBSD>>:dl>
-    )
-endif()
 
 target_compile_definitions(xrImGui
     PUBLIC

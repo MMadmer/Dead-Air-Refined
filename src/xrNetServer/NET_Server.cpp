@@ -1,10 +1,8 @@
 #include "stdafx.h"
-#include "xrCore/Debug/dxerr.h"
 #include "NET_Common.h"
 #include "NET_Server.h"
 #include <functional>
 //#include "xrCore/net_utils.h"
-#include <dplay/dplay8.h>
 #include "NET_Messages.h"
 #include "NET_Log.h"
 #include "xrGameSpy/xrGameSpy_MainDefs.h"
@@ -16,7 +14,6 @@ static INetLog* pSvNetLog = nullptr;
 #define NET_PROTECTED_SERVER_STR "Access denied by protected server for this player!"
 #define NET_NOTFOR_SUBNET_STR "Your IP does not present in server's subnet"
 
-void dump_URL(pcstr p, IDirectPlay8Address* A);
 
 pcstr nameTraffic = "traffic.net";
 
@@ -96,7 +93,6 @@ IClient::~IClient() {}
 
 struct ClientStatisticImpl
 {
-    DPN_CONNECTION_INFO ci_last;
     u32 mps_receive, mps_receive_base;
     u32 mps_send, mps_send_base;
     u32 dwBaseTime;
@@ -125,34 +121,25 @@ IClientStatistic::~IClientStatistic()
     xr_delete(m_pimpl);
 }
 
-void IClientStatistic::Update(DPN_CONNECTION_INFO& CI)
+void IClientStatistic::Update()
 {
     const u32 time_global = TimeGlobal(m_pimpl->device_timer);
     if (time_global - m_pimpl->dwBaseTime >= 999)
     {
         m_pimpl->dwBaseTime = time_global;
 
-        m_pimpl->mps_receive = CI.dwMessagesReceived - m_pimpl->mps_receive_base;
-        m_pimpl->mps_receive_base = CI.dwMessagesReceived;
-
-        u32 cur_msend = CI.dwMessagesTransmittedHighPriority + CI.dwMessagesTransmittedNormalPriority +
-            CI.dwMessagesTransmittedLowPriority;
-        m_pimpl->mps_send = cur_msend - m_pimpl->mps_send_base;
-        m_pimpl->mps_send_base = cur_msend;
-
         dwBytesSendedPerSec = dwBytesSended;
         dwBytesSended = 0;
         dwBytesReceivedPerSec = dwBytesReceived;
         dwBytesReceived = 0;
     }
-    m_pimpl->ci_last = CI;
 }
 
-u32 IClientStatistic::getPing() const { return m_pimpl->ci_last.dwRoundTripLatencyMS; }
-u32 IClientStatistic::getBPS() const { return m_pimpl->ci_last.dwThroughputBPS; }
-u32 IClientStatistic::getPeakBPS() const { return m_pimpl->ci_last.dwPeakThroughputBPS; }
-u32 IClientStatistic::getDroppedCount() const { return m_pimpl->ci_last.dwPacketsDropped; }
-u32 IClientStatistic::getRetriedCount() const { return m_pimpl->ci_last.dwPacketsRetried; }
+u32 IClientStatistic::getPing() const { return 0; }
+u32 IClientStatistic::getBPS() const { return 0; }
+u32 IClientStatistic::getPeakBPS() const { return 0; }
+u32 IClientStatistic::getDroppedCount() const { return 0; }
+u32 IClientStatistic::getRetriedCount() const { return 0; }
 u32 IClientStatistic::getMPS_Receive() const { return m_pimpl->mps_receive; }
 u32 IClientStatistic::getMPS_Send() const { return m_pimpl->mps_send; }
 u32 IClientStatistic::getReceivedPerSec() const { return dwBytesReceivedPerSec; }
@@ -239,8 +226,6 @@ IPureServer::IPureServer(CTimer* timer, bool Dedicated) : m_bDedicated(Dedicated
     stats.clear();
     stats.dwSendTime = TimeGlobal(device_timer);
     SV_Client = nullptr;
-    NET = nullptr;
-    net_Address_device = nullptr;
     pSvNetLog = nullptr; // new INetLog("logs//net_sv_log.log", TimeGlobal(device_timer));
 #ifdef DEBUG
     sender_functor_invoked = false;
@@ -269,346 +254,17 @@ IPureServer::EConnect IPureServer::Connect(pcstr options, GameDescriptionData& g
     if (strstr(options, "/single"))
         psNET_direct_connect = true;
 
-    // Parse options
-    string4096 session_name;
-
-    string64 password_str = "";
-    u32 dwMaxPlayers = 0;
-
-    // certainly we can use game_descr structure for determining level_name,
-    // but for backward compatibility we save next line...
-    xr_strcpy(session_name, options);
-    if (strchr(session_name, '/'))
-        *strchr(session_name, '/') = 0;
-
-    if (strstr(options, "psw="))
-    {
-        const char* PSW = strstr(options, "psw=") + 4;
-        if (strchr(PSW, '/'))
-            strncpy_s(password_str, PSW, strchr(PSW, '/') - PSW);
-        else
-            strncpy_s(password_str, PSW, 63);
-    }
-    if (strstr(options, "maxplayers="))
-    {
-        const char* sMaxPlayers = strstr(options, "maxplayers=") + 11;
-        string64 tmpStr = "";
-        if (strchr(sMaxPlayers, '/'))
-            strncpy_s(tmpStr, sMaxPlayers, strchr(sMaxPlayers, '/') - sMaxPlayers);
-        else
-            strncpy_s(tmpStr, sMaxPlayers, 63);
-        dwMaxPlayers = atol(tmpStr);
-    }
-    if (dwMaxPlayers > 32 || dwMaxPlayers < 1)
-        dwMaxPlayers = 32;
-#ifdef DEBUG
-    Msg("MaxPlayers = %d", dwMaxPlayers);
-#endif // #ifdef DEBUG
-
-    //-------------------------------------------------------------------
-    bool bPortWasSet = false;
-    u32 dwServerPort = START_PORT_LAN_SV;
-    if (strstr(options, "portsv="))
-    {
-        const char* ServerPort = strstr(options, "portsv=") + 7;
-        string64 tmpStr = "";
-        if (strchr(ServerPort, '/'))
-            strncpy_s(tmpStr, ServerPort, strchr(ServerPort, '/') - ServerPort);
-        else
-            strncpy_s(tmpStr, ServerPort, 63);
-        dwServerPort = atol(tmpStr);
-        clamp(dwServerPort, u32(START_PORT), u32(END_PORT));
-        bPortWasSet = true; // this is not casual game
-    }
-    //-------------------------------------------------------------------
-
+    // The client runs in the same process: there is no transport for another computer.
     if (!psNET_direct_connect)
     {
-        //---------------------------
-#ifdef DEBUG
-        string1024 tmp;
-#endif // DEBUG
-        //HRESULT CoInitializeExRes = CoInitializeEx(nullptr, 0);
-        //if (CoInitializeExRes != S_OK && CoInitializeExRes != S_FALSE)
-        //{
-        //    DXTRACE_ERR(tmp, CoInitializeExRes);
-        //    CHK_DX(CoInitializeExRes);
-        //}
-        //---------------------------
-        // Create the IDirectPlay8Client object.
-        HRESULT CoCreateInstanceRes = CoCreateInstance(
-            CLSID_DirectPlay8Server, nullptr, CLSCTX_INPROC_SERVER, IID_IDirectPlay8Server, (LPVOID*)&NET);
-        //---------------------------
-        if (CoCreateInstanceRes != S_OK)
-        {
-            DXTRACE_ERR(tmp, CoCreateInstanceRes);
-            CHK_DX(CoCreateInstanceRes);
-        }
-        //---------------------------
-
-        const auto Handler = (PFNDPNMESSAGEHANDLER)[](PVOID pvUserContext, DWORD dwMessageType, PVOID pMessage)
-        {
-            auto* C = (IPureServer*)pvUserContext;
-            return C->net_Handler(dwMessageType, pMessage);
-        };
-
-        // Initialize IDirectPlay8Client object.
-#ifdef DEBUG
-        CHK_DX(NET->Initialize(this, Handler, 0));
-#else
-        CHK_DX(NET->Initialize(this, Handler, DPNINITIALIZE_DISABLEPARAMVAL));
-#endif
-
-        bool bSimulator = false;
-        if (strstr(Core.Params, "-netsim"))
-            bSimulator = true;
-
-        //dump_URL("! sv ", net_Address_device);
-
-        // Set server-player info
-        DPN_APPLICATION_DESC dpAppDesc;
-        DPN_PLAYER_INFO dpPlayerInfo;
-        WCHAR wszName[] = L"XRay Server";
-
-        ZeroMemory(&dpPlayerInfo, sizeof(DPN_PLAYER_INFO));
-        dpPlayerInfo.dwSize = sizeof(DPN_PLAYER_INFO);
-        dpPlayerInfo.dwInfoFlags = DPNINFO_NAME;
-        dpPlayerInfo.pwszName = wszName;
-        dpPlayerInfo.pvData = nullptr;
-        dpPlayerInfo.dwDataSize = NULL;
-        dpPlayerInfo.dwPlayerFlags = 0;
-
-        CHK_DX(NET->SetServerInfo(&dpPlayerInfo, NULL, NULL, DPNSETSERVERINFO_SYNC));
-
-        // Set server/session description
-        WCHAR SessionNameUNICODE[4096];
-        CHK_DX(MultiByteToWideChar(CP_ACP, 0, session_name, -1, SessionNameUNICODE, 4096));
-        // Set server/session description
-
-        // Now set up the Application Description
-        ZeroMemory(&dpAppDesc, sizeof(DPN_APPLICATION_DESC));
-        dpAppDesc.dwSize = sizeof(DPN_APPLICATION_DESC);
-        dpAppDesc.dwFlags = DPNSESSION_CLIENT_SERVER | DPNSESSION_NODPNSVR;
-        dpAppDesc.guidApplication = NET_GUID;
-        dpAppDesc.pwszSessionName = SessionNameUNICODE;
-        dpAppDesc.dwMaxPlayers = (m_bDedicated) ? (dwMaxPlayers + 2) : (dwMaxPlayers + 1);
-        dpAppDesc.pvApplicationReservedData = &game_descr;
-        dpAppDesc.dwApplicationReservedDataSize = sizeof(game_descr);
-
-        WCHAR SessionPasswordUNICODE[4096];
-        if (xr_strlen(password_str))
-        {
-            CHK_DX(MultiByteToWideChar(CP_ACP, 0, password_str, -1, SessionPasswordUNICODE, 4096));
-            dpAppDesc.dwFlags |= DPNSESSION_REQUIREPASSWORD;
-            dpAppDesc.pwszPassword = SessionPasswordUNICODE;
-        }
-
-        // Create our IDirectPlay8Address Device Address, --- Set the SP for our Device Address
-        net_Address_device = nullptr;
-        CHK_DX(CoCreateInstance(CLSID_DirectPlay8Address, nullptr, CLSCTX_INPROC_SERVER,
-            IID_IDirectPlay8Address, (LPVOID*)&net_Address_device));
-
-        CHK_DX(net_Address_device->SetSP(bSimulator ? &CLSID_NETWORKSIMULATOR_DP8SP_TCPIP : &CLSID_DP8SP_TCPIP));
-
-        u32 dwTraversalMode = DPNA_TRAVERSALMODE_NONE;
-        CHK_DX(net_Address_device->AddComponent(DPNA_KEY_TRAVERSALMODE,
-            &dwTraversalMode, sizeof(dwTraversalMode), DPNA_DATATYPE_DWORD));
-
-        HRESULT HostSuccess = S_FALSE;
-        // We are now ready to host the app and will try different ports
-        psNET_Port = dwServerPort;
-        while (HostSuccess != S_OK)
-        {
-            CHK_DX(net_Address_device->AddComponent(DPNA_KEY_PORT, &psNET_Port, sizeof(psNET_Port), DPNA_DATATYPE_DWORD));
-
-            HostSuccess = NET->Host(&dpAppDesc, // AppDesc
-                &net_Address_device, 1, // Device Address
-                nullptr, nullptr, // Reserved
-                nullptr, // Player Context
-                0); // dwFlags
-
-            if (HostSuccess != S_OK)
-            {
-                //			xr_string res = xrDebug::ErrorToString(HostSuccess);
-                if (bPortWasSet)
-                {
-                    Msg("! IPureServer : port %d is BUSY!", psNET_Port);
-                    return ErrConnect;
-                }
-                Msg("! IPureServer : port %d is BUSY!", psNET_Port);
-
-                psNET_Port++;
-                if (psNET_Port > END_PORT_LAN)
-                {
-                    return ErrConnect;
-                }
-            }
-            else
-            {
-                Msg("- IPureServer : created on port %d!", psNET_Port);
-            }
-        }
-
-        CHK_DX(HostSuccess);
-    } // psNET_direct_connect
-
-    //config_Load();
-
-    if (!psNET_direct_connect)
-    {
-        BannedList_Load();
-        IpList_Load();
+        Msg("! The network game is not supported");
+        return ErrConnect;
     }
 
     return ErrNoError;
 }
 
-void IPureServer::Disconnect()
-{
-    //.	config_Save		();
-
-    if (!psNET_direct_connect)
-    {
-        BannedList_Save();
-        IpList_Unload();
-    }
-
-    if (NET)
-        NET->Close(0);
-
-    // Release interfaces
-    _RELEASE(net_Address_device);
-    _RELEASE(NET);
-}
-
-HRESULT IPureServer::net_Handler(u32 dwMessageType, PVOID pMessage)
-{
-    // HRESULT     hr = S_OK;
-
-    switch (dwMessageType)
-    {
-    case DPN_MSGID_ENUM_HOSTS_QUERY:
-    {
-        PDPNMSG_ENUM_HOSTS_QUERY msg = PDPNMSG_ENUM_HOSTS_QUERY(pMessage);
-        if (0 == msg->dwReceivedDataSize)
-            return S_FALSE;
-        if (!xr_stricmp((pcstr)msg->pvReceivedData, "ToConnect"))
-            return S_OK;
-        if (*((const GUID*)msg->pvReceivedData) != NET_GUID)
-            return S_FALSE;
-        if (!OnCL_QueryHost())
-            return S_FALSE;
-        return S_OK;
-    }
-
-    case DPN_MSGID_CREATE_PLAYER:
-    {
-        PDPNMSG_CREATE_PLAYER msg = PDPNMSG_CREATE_PLAYER(pMessage);
-        const u32 max_size = 1024;
-        char bufferData[max_size];
-        DWORD bufferSize = max_size;
-        ZeroMemory(bufferData, bufferSize);
-        string512 res;
-
-        // retrieve info
-        DPN_PLAYER_INFO* Pinfo = (DPN_PLAYER_INFO*)bufferData;
-        Pinfo->dwSize = sizeof(DPN_PLAYER_INFO);
-        HRESULT _hr = NET->GetClientInfo(msg->dpnidPlayer, Pinfo, &bufferSize, 0);
-        if (_hr == DPNERR_INVALIDPLAYER)
-        {
-            Assign_ServerType(res); // once
-            break; // server player
-        }
-
-        CHK_DX(_hr);
-
-        //string64 cname;
-        //CHK_DX(WideCharToMultiByte( CP_ACP, 0, Pinfo->pwszName, -1, cname, sizeof(cname) , nullptr, nullptr ) );
-
-        SClientConnectData cl_data;
-        //xr_strcpy(cl_data.name, cname);
-
-        if (Pinfo->pvData && Pinfo->dwDataSize == sizeof(cl_data))
-        {
-            cl_data = *((SClientConnectData*)Pinfo->pvData);
-        }
-        cl_data.clientID.set(msg->dpnidPlayer);
-
-        new_client(&cl_data);
-    }
-    break;
-
-    case DPN_MSGID_DESTROY_PLAYER:
-    {
-        PDPNMSG_DESTROY_PLAYER msg = PDPNMSG_DESTROY_PLAYER(pMessage);
-        IClient* tmp_client =
-            net_players.GetFoundClient(ClientIdSearchPredicate(static_cast<ClientID>(msg->dpnidPlayer)));
-        if (tmp_client)
-        {
-            tmp_client->flags.bConnected = FALSE;
-            tmp_client->flags.bReconnect = FALSE;
-            OnCL_Disconnected(tmp_client);
-            // real destroy
-            client_Destroy(tmp_client);
-        }
-    }
-    break;
-
-    case DPN_MSGID_RECEIVE:
-    {
-        PDPNMSG_RECEIVE pMsg = PDPNMSG_RECEIVE(pMessage);
-        void* m_data = pMsg->pReceiveData;
-        u32 m_size = pMsg->dwReceiveDataSize;
-        DPNID m_sender = pMsg->dpnidSender;
-
-        MSYS_PING* m_ping = (MSYS_PING*)m_data;
-
-        if ((m_size > 2 * sizeof(u32)) && (m_ping->sign1 == 0x12071980) && (m_ping->sign2 == 0x26111975))
-        {
-            // this is system message
-            if (m_size == sizeof(MSYS_PING))
-            {
-                // ping - save server time and reply
-                m_ping->dwTime_Server = TimerAsync(device_timer);
-                ClientID ID;
-                ID.set(m_sender);
-                //IPureServer::SendTo_LL(ID, m_data, m_size, net_flags(false, false, true));
-                IPureServer::SendTo_Buf(ID, m_data, m_size, net_flags(false, false, true, true));
-            }
-        }
-        else
-        {
-            MultipacketReciever::RecievePacket(pMsg->pReceiveData, pMsg->dwReceiveDataSize, m_sender);
-        }
-    }
-    break;
-
-    case DPN_MSGID_INDICATE_CONNECT:
-    {
-        PDPNMSG_INDICATE_CONNECT msg = (PDPNMSG_INDICATE_CONNECT)pMessage;
-
-        ip_address HAddr;
-        GetClientAddress(msg->pAddressPlayer, HAddr);
-
-        if (GetBannedClient(HAddr))
-        {
-            msg->dwReplyDataSize = sizeof(NET_BANNED_STR);
-            msg->pvReplyData = (PVOID)NET_BANNED_STR;
-            return S_FALSE;
-        }
-        // first connected client is SV_Client so if it is NULL then this server client tries to connect ;)
-        if (SV_Client && !m_ip_filter.is_ip_present(HAddr.m_data.data))
-        {
-            msg->dwReplyDataSize = sizeof(NET_NOTFOR_SUBNET_STR);
-            msg->pvReplyData = (PVOID)NET_NOTFOR_SUBNET_STR;
-            return S_FALSE;
-        }
-    }
-    break;
-    }
-
-    return S_OK;
-}
+void IPureServer::Disconnect() {}
 
 void IPureServer::Flush_Clients_Buffers()
 {
@@ -644,36 +300,6 @@ void IPureServer::SendTo_LL(ClientID ID /*DPNID ID*/, void* data, u32 size, u32 
             pSvNetLog->LogData(TimeGlobal(device_timer), data, size);
     }
 
-    // send it
-    DPN_BUFFER_DESC desc;
-    desc.dwBufferSize = size;
-    desc.pBufferData = (u8*)(data);
-
-#ifdef _DEBUG
-    u32 time_global = TimeGlobal(device_timer);
-    if (time_global - stats.dwSendTime >= 999)
-    {
-        stats.dwBytesPerSec = (stats.dwBytesPerSec * 9 + stats.dwBytesSended) / 10;
-        stats.dwBytesSended = 0;
-        stats.dwSendTime = time_global;
-    }
-    if (ID.value())
-        stats.dwBytesSended += size;
-#endif
-
-    // verify
-    VERIFY(desc.dwBufferSize);
-    VERIFY(desc.pBufferData);
-
-    DPNHANDLE hAsync = 0;
-    HRESULT _hr = NET->SendTo(ID.value(), &desc, 1, dwTimeout, nullptr, &hAsync, dwFlags | DPNSEND_COALESCE);
-
-    //	Msg("- IPureServer::SendTo_LL [%d]", size);
-
-    if (SUCCEEDED(_hr) || (DPNERR_CONNECTIONLOST == _hr))
-        return;
-
-    R_CHK(_hr);
 }
 
 void IPureServer::SendTo(ClientID ID /*DPNID ID*/, NET_Packet& P, u32 dwFlags, u32 dwTimeout)
@@ -746,58 +372,14 @@ void IPureServer::OnCL_Disconnected(IClient* CL) { Msg("* Player 0x%08x disconne
 
 bool IPureServer::HasBandwidth(IClient* C)
 {
-    u32 dwTime = TimeGlobal(device_timer);
-    u32 dwInterval = 0;
-
-    if (psNET_direct_connect)
-    {
-        UpdateClientStatistic(C);
-        C->dwTime_LastUpdate = dwTime;
-        dwInterval = 1000;
-        return true;
-    }
-
-    if (psNET_ServerUpdate != 0)
-        dwInterval = 1000 / psNET_ServerUpdate;
-    if (psNET_Flags.test(NETFLAG_MINIMIZEUPDATES))
-        dwInterval = 1000; // approx 2 times per second
-
-    HRESULT hr;
-    if (psNET_ServerUpdate != 0 && (dwTime - C->dwTime_LastUpdate) > dwInterval)
-    {
-        // check queue for "empty" state
-        DWORD dwPending;
-        hr = NET->GetSendQueueInfo(C->ID.value(), &dwPending, nullptr, 0);
-        if (FAILED(hr))
-            return false;
-
-        if (dwPending > u32(psNET_ServerPending))
-        {
-            C->stats.dwTimesBlocked++;
-            return false;
-        }
-
-        UpdateClientStatistic(C);
-        // ok
-        C->dwTime_LastUpdate = dwTime;
-        return true;
-    }
-    return false;
+    UpdateClientStatistic(C);
+    C->dwTime_LastUpdate = TimeGlobal(device_timer);
+    return true;
 }
 
 void IPureServer::UpdateClientStatistic(IClient* C)
 {
-    // Query network statistic for this client
-    DPN_CONNECTION_INFO CI;
-    ZeroMemory(&CI, sizeof(CI));
-    CI.dwSize = sizeof(CI);
-    if (!psNET_direct_connect)
-    {
-        HRESULT hr = NET->GetConnectionInfo(C->ID.value(), &CI, 0);
-        if (FAILED(hr))
-            return;
-    }
-    C->stats.Update(CI);
+    C->stats.Update();
 }
 
 void IPureServer::ClearStatistic()
@@ -810,26 +392,11 @@ void IPureServer::ClearStatistic()
     net_players.ForEachClientDo(StatsClearFunctor::Clear);
 }
 
-/*
-bool IPureServer::DisconnectClient(IClient* C)
-{
-    if (!C)
-        return false;
-
-    string64 Reason = "st_kicked_by_server";
-    HRESULT res = NET->DestroyClient(C->ID.value(), Reason, xr_strlen(Reason) + 1, 0);
-    CHK_DX(res);
-    return true;
-}
-*/
-
 bool IPureServer::DisconnectClient(IClient* C, pcstr Reason)
 {
     if (!C)
         return false;
 
-    HRESULT res = NET->DestroyClient(C->ID.value(), Reason, xr_strlen(Reason) + 1, 0);
-    CHK_DX(res);
     return true;
 }
 
@@ -872,36 +439,12 @@ bool IPureServer::DisconnectAddress(const ip_address& Address, pcstr reason)
     return true;
 }
 
-bool IPureServer::GetClientAddress(IDirectPlay8Address* pClientAddress, ip_address& Address, DWORD* pPort)
+bool IPureServer::GetClientAddress(ClientID /*ID*/, ip_address& Address, u32* pPort)
 {
-    WCHAR wstrHostname[256] = {0};
-    DWORD dwSize = sizeof(wstrHostname);
-    DWORD dwDataType = 0;
-    CHK_DX(pClientAddress->GetComponentByName(DPNA_KEY_HOSTNAME, wstrHostname, &dwSize, &dwDataType));
-
-    string256 HostName;
-    CHK_DX(WideCharToMultiByte(CP_ACP, 0, wstrHostname, -1, HostName, sizeof(HostName), nullptr, nullptr));
-
-    Address.set(HostName);
-
-    if (pPort != nullptr)
-    {
-        u32 dwPort = 0;
-        DWORD dwPortSize = sizeof(dwPort);
-        DWORD dwPortDataType = DPNA_DATATYPE_DWORD;
-        CHK_DX(pClientAddress->GetComponentByName(DPNA_KEY_PORT, &dwPort, &dwPortSize, &dwPortDataType));
-        *pPort = dwPort;
-    }
-
+    Address.set("127.0.0.1");
+    if (pPort)
+        *pPort = 0;
     return true;
-}
-
-bool IPureServer::GetClientAddress(ClientID ID, ip_address& Address, DWORD* pPort)
-{
-    IDirectPlay8Address* pClAddr = nullptr;
-    CHK_DX(NET->GetClientAddress(ID.value(), &pClAddr, 0));
-
-    return GetClientAddress(pClAddr, Address, pPort);
 }
 
 IBannedClient* IPureServer::GetBannedClient(const ip_address& Address)

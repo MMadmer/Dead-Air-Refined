@@ -111,7 +111,7 @@ typedef double           NvF64;
  */
 #define NvF32TONvU32(_pData) *(NvU32 *)(_pData)
 
-#define NVAPI_SDK_VERSION 61050
+#define NVAPI_SDK_VERSION 62115
 /* Boolean type */
 typedef NvU8 NvBool;
 #define NV_TRUE           ((NvBool)(0 == 0))
@@ -435,7 +435,7 @@ typedef enum _NvAPI_Status
 //!
 //! SUPPORTED OS:  Windows 10 and higher
 //!
-//!
+//! 
 //! \param [out]  pDriverVersion         Contains the driver version after successful return.
 //! \param [out]  szBuildBranchString    Contains the driver-branch string after successful return.
 //!
@@ -443,13 +443,13 @@ typedef enum _NvAPI_Status
 //! \retval ::NVAPI_OK - completed request
 //! \retval ::NVAPI_API_NOT_INTIALIZED - NVAPI not initialized
 //! \retval ::NVAPI_ERROR - miscellaneous error occurred
-//!
+//! 
 //! \ingroup driverapi
 ///////////////////////////////////////////////////////////////////////////////
 NVAPI_INTERFACE NvAPI_SYS_GetDriverAndBranchVersion(NvU32* pDriverVersion, NvAPI_ShortString szBuildBranchString);
 //! \ingroup driverapi
 //! Used in NvAPI_GPU_GetMemoryInfo().
-typedef struct
+typedef struct 
 {
     NvU32   version;                        //!< Version info
     NvU32   dedicatedVideoMemory;           //!< Size(in kb) of the physical framebuffer.
@@ -513,7 +513,7 @@ typedef NV_DISPLAY_DRIVER_MEMORY_INFO_V3 NV_DISPLAY_DRIVER_MEMORY_INFO;
 //
 // FUNCTION NAME: NvAPI_GPU_GetMemoryInfo
 //
-//!   DESCRIPTION: This function retrieves the available driver memory footprint for the specified GPU.
+//!   DESCRIPTION: This function retrieves the available driver memory footprint for the specified GPU. 
 //!                If the GPU is in TCC Mode, only dedicatedVideoMemory will be returned in pMemoryInfo (NV_DISPLAY_DRIVER_MEMORY_INFO).
 //!
 //! \deprecated  Do not use this function - it is deprecated in release 520. Instead, use NvAPI_GPU_GetMemoryInfoEx.
@@ -556,7 +556,7 @@ typedef struct
     NvU64   dedicatedVideoMemoryEvictionCount; //!< Indicates the number of eviction events that caused an allocation to be removed from dedicated video memory to free GPU
                                                //!< video memory to make room for other allocations.
     NvU64 dedicatedVideoMemoryPromotionsSize;  //!< Size(in bytes) of the total size of memory allocated as a result of the promotions.
-    NvU64 dedicatedVideoMemoryPromotionCount;  //!< Indicates the number of promotion events that caused an allocation to be promoted to dedicated video memory
+    NvU64 dedicatedVideoMemoryPromotionCount;  //!< Indicates the number of promotion events that caused an allocation to be promoted to dedicated video memory 
 } NV_GPU_MEMORY_INFO_EX_V1;
 
 //! \ingroup driverapi
@@ -575,7 +575,7 @@ typedef NV_GPU_MEMORY_INFO_EX_V1 NV_GPU_MEMORY_INFO_EX;
 //
 // FUNCTION NAME: NvAPI_GPU_GetMemoryInfoEx
 //
-//!   DESCRIPTION: This function retrieves the available driver memory footprint for the specified GPU.
+//!   DESCRIPTION: This function retrieves the available driver memory footprint for the specified GPU. 
 //!                If the GPU is in TCC Mode, only dedicatedVideoMemory will be returned in pMemoryInfo (NV_GPU_MEMORY_INFO_EX).
 //!
 //! SUPPORTED OS:  Windows 10 and higher

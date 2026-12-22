@@ -99,7 +99,7 @@ damaged and mutated headers): the description, the bytes of every subresource un
 strict, `no_16bpp`, `force_rgb`, skip 1), conversions, point mips, box resize, `TransformImage`, BC1, and the PNG,
 JPEG, TGA and DDS writers (read back with WIC and DirectXTex). The tolerance was one unit of an 8-bit channel.
 
-Last result: 62 real DDS files (the texture trees of the repository: gli data, the AGS samples, the QA modules)
+Last result: 62 real DDS files (the texture trees the repository held then: gli data, the AGS samples, the QA modules)
 and 3637 made buffers. Description 14908 of 14908 equal, pixels 14908 of 14908 equal, DDS writer 1620 of 1620,
 acceptance 18495 compared with 0 different (237 documented: video formats refused, the option applied to DX10
 headers), conversions, mips, transform, BC1 and the PNG, JPEG and TGA writers 0 different. 60 formats were met.

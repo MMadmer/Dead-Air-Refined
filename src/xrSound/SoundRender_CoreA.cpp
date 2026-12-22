@@ -4,7 +4,7 @@
 #include "SoundRender_CoreA.h"
 #include "SoundRender_TargetA.h"
 #include "OpenALDeviceList.h"
-#include "SoundRender_EffectsA_EAX.h"
+#include "SoundRender_EffectsA_EFX.h"
 
 CSoundRender_CoreA::CSoundRender_CoreA(CSoundManager& p)
     : CSoundRender_Core(p)
@@ -87,21 +87,16 @@ void CSoundRender_CoreA::_initialize()
 
     supports_float_pcm &= psSoundFlags.test(ss_UseFloat32);
 
-#if defined(XR_HAS_EAX)
-    // Check for EAX extension
-    const bool forceSoftwareAudio = strstr(Core.Params, "-force_sw_audio");
-    const bool supportsEax = !forceSoftwareAudio && (alIsExtensionPresent("EAX5.0") ||
-        alIsExtensionPresent("EAX4.0") || alIsExtensionPresent("EAX3.0") || alIsExtensionPresent("EAX2.0"));
-    if (supportsEax && !m_effects)
+    if (!m_effects)
     {
-        m_effects = xr_new<CSoundRender_EffectsA_EAX>();
+        m_effects = xr_new<CSoundRender_EffectsA_EFX>(pDevice);
         if (!m_effects->initialized())
         {
-            Log("SOUND: OpenAL: Failed to initialize EAX.");
+            Log("! SOUND: OpenAL: The effects extension (EFX) is not available.");
             xr_delete(m_effects);
         }
     }
-#endif
+
     inherited::_initialize();
 
     // Pre-create targets
@@ -132,7 +127,6 @@ void CSoundRender_CoreA::set_master_volume(float f)
 void CSoundRender_CoreA::_clear()
 {
     inherited::_clear();
-    xr_delete(m_effects);
     // remove targets
     for (auto& T : s_targets)
     {
@@ -140,6 +134,8 @@ void CSoundRender_CoreA::_clear()
         xr_delete(T);
     }
     s_targets.clear();
+    // The effect slot is freed once no source is sent to it.
+    xr_delete(m_effects);
     // Reset the current context to NULL.
     alcMakeContextCurrent(nullptr);
     // Release the context and the device.

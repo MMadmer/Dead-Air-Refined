@@ -993,7 +993,8 @@ begin
   DeleteFile(AddBackslash(ControlDirectory) + 'content-incomplete.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'rejected-deltas.txt');
   DeleteFile(AddBackslash(ControlDirectory) + 'patch-rejected.txt');
-  // What MFGUnlocker.dll and its settings leave beside the executable.
+  // What MFGUnlocker.dll and its settings leave: in its own folder, beside the executable before its version 1.8.0.
+  DelTree(AddBackslash(DirectoryName) + 'MFG-Unlocker', True, True, True);
   DeleteFile(AddBackslash(DirectoryName) + 'RTX40MFG-UI.ini');
   DeleteFile(AddBackslash(DirectoryName) + 'RTXMFG-Universal.status.json');
 

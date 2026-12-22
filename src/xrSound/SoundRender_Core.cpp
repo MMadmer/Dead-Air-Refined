@@ -6,12 +6,6 @@
 #include "SoundRender_Source.h"
 #include "SoundRender_Emitter.h"
 
-// XXX: old SDK functionality
-//#if defined(XR_PLATFORM_WINDOWS)
-//#define OPENAL
-//#include <eax/eax.h>
-//#endif
-
 XRSOUND_API Flags32 psSoundFlags =
 {
     ss_Hardware | ss_EFX | ss_UseFloat32
@@ -198,8 +192,14 @@ void CSoundRender_Core::update_listener(const Fvector& P, const Fvector& D, cons
     Listener.orientation[1] = N;
     Listener.orientation[2] = R;
 
-    if (!psSoundFlags.test(ss_EFX) || !m_effects)
+    if (!m_effects)
         return;
+
+    if (!psSoundFlags.test(ss_EFX))
+    {
+        m_effects->disable_listener();
+        return;
+    }
 
     // Update effects: the authored zone or, outside one, the room the geometry forms. A zone with the room off (identity,
     // open_space) authors no room either. Five times a second at most - the environment glides toward the target over a
@@ -223,7 +223,6 @@ void CSoundRender_Core::update_listener(const Fvector& P, const Fvector& D, cons
     e_current.lerp(e_current, e_target, fTimer_Delta);
 
     m_effects->set_listener(e_current);
-    m_effects->commit();
 }
 
 void CSoundRender_Core::refresh_sources()

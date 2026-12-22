@@ -196,14 +196,6 @@ public:
     virtual void Info(TInfo& I) { xr_strcpy(I, "player kill"); }
 };
 
-class CCC_Net_CL_Resync : public IConsole_Command
-{
-public:
-    CCC_Net_CL_Resync(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args) { Level().net_Syncronize(); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "resyncronize client"); }
-};
-
 class CCC_Net_CL_ClearStats : public IConsole_Command
 {
 public:
@@ -1184,7 +1176,7 @@ public:
                 if (!l_pC)
                     return;
                 ip_address Address;
-                DWORD dwPort = 0;
+                u32 dwPort = 0;
                 Level().Server->GetClientAddress(client->ID, Address, &dwPort);
                 string512 tmp_string;
                 xr_sprintf(tmp_string, "- (player session id : %u), (name : %s), (ip: %s), (ping: %u);",
@@ -1787,23 +1779,6 @@ public:
     }
 };
 
-class CCC_GetServerAddress : public IConsole_Command
-{
-public:
-    CCC_GetServerAddress(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
-    {
-        ip_address Address;
-        u32 dwPort = 0;
-
-        Level().GetServerAddress(Address, &dwPort);
-
-        Msg("Server Address - %s:%i", Address.to_string().c_str(), dwPort);
-    };
-
-    virtual void Info(TInfo& I) { xr_strcpy(I, "List Players"); }
-};
-
 class CCC_StartTeamMoney : public IConsole_Command
 {
 public:
@@ -2061,7 +2036,6 @@ void register_mp_console_commands()
     CMD4(CCC_Integer, "net_cl_icurvetype", &g_cl_InterpolationType, 0, 2);
     CMD4(CCC_Integer, "net_cl_icurvesize", (int*)&g_cl_InterpolationMaxPoints, 0, 2000);
 
-    CMD1(CCC_Net_CL_Resync, "net_cl_resync");
     CMD1(CCC_Net_CL_ClearStats, "net_cl_clearstats");
     CMD1(CCC_Net_SV_ClearStats, "net_sv_clearstats");
 
@@ -2157,7 +2131,6 @@ void register_mp_console_commands()
     CMD4(CCC_Integer, "net_dbg_dump_update_read", &g_Dump_Update_Read, 0, 1);
 
     CMD1(CCC_ReturnToBase, "sv_return_to_base");
-    CMD1(CCC_GetServerAddress, "get_server_address");
 
 #ifdef DEBUG
     CMD4(CCC_Integer, "sv_skip_winner_waiting", &g_sv_Skip_Winner_Waiting, 0, 1);

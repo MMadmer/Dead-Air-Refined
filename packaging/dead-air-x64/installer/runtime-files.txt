@@ -1,9 +1,7 @@
 amd_fidelityfx_framegeneration_vk.dll
 amd_fidelityfx_loader_vk.dll
 amd_fidelityfx_upscaler_vk.dll
-AnselSDK64.dll
 concrt140.dll
-discord_game_sdk.dll
 dxcompiler.dll
 libcrypto-4-x64.dll
 libxess.dll

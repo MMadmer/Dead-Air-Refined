@@ -539,7 +539,6 @@ void CLevel::OnFrame()
             }
             if (IsClient())
             {
-                IPureClient::UpdateStatistic();
                 F->SetHeightI(0.015f);
                 F->OutSetI(0.0f, 0.5f);
                 F->SetColor(color_xrgb(0, 255, 0));
@@ -682,8 +681,7 @@ void CLevel::OnRender()
     GEnv.Render->AfterWorldRender(); //--#SM+#-- +SecondVP+
     WorldRendered(true);
 
-    if (!Device.IsAnselActive)
-        HUD().RenderUI();
+    HUD().RenderUI();
 
 #ifdef DEBUG
     physics_world()->OnRender();

@@ -5,7 +5,6 @@ set(SDL_TESTS OFF CACHE BOOL "Do not build the SDL2 test programs" FORCE)
 set(CMAKE_WARN_DEPRECATED OFF CACHE BOOL "Suppress deprecation warnings from pinned dependencies" FORCE)
 add_subdirectory(SDL EXCLUDE_FROM_ALL)
 unset(CMAKE_WARN_DEPRECATED CACHE)
-add_subdirectory(DiscordGameSDK)
 
 set(MI_BUILD_SHARED OFF CACHE BOOL "Do not build the mimalloc shared library" FORCE)
 set(MI_BUILD_STATIC ON CACHE BOOL "Build the mimalloc static library" FORCE)

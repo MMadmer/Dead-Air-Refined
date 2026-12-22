@@ -141,13 +141,6 @@ class CSE_Abstract;
 class CServerInfo;
 class IServerGameState;
 
-// DPlay
-extern "C"
-{
-    struct IDirectPlay8Server;
-    struct IDirectPlay8Address;
-}
-
 class XRNETSERVER_API IPureServer : private MultipacketReciever
 {
 public:
@@ -160,8 +153,6 @@ public:
 
 protected:
     shared_str connect_options;
-    IDirectPlay8Server* NET;
-    IDirectPlay8Address* net_Address_device;
 
     NET_Compressor net_Compressor;
 
@@ -190,7 +181,6 @@ protected:
     IClient* ID_to_client(ClientID ID, bool ScanAll = false);
 
     virtual IClient* new_client(SClientConnectData* cl_data) = 0;
-    bool GetClientAddress(IDirectPlay8Address* pClientAddress, ip_address& Address, DWORD* pPort = nullptr);
 
     IBannedClient* GetBannedClient(const ip_address& Address);
     void BannedList_Save();
@@ -204,7 +194,6 @@ protected:
 public:
     IPureServer(CTimer* timer, bool Dedicated = false);
     virtual ~IPureServer();
-    HRESULT net_Handler(u32 dwMessageType, PVOID pMessage);
 
     virtual EConnect Connect(pcstr session_name, GameDescriptionData& game_descr);
     virtual void Disconnect();
@@ -241,7 +230,7 @@ public:
     bool HasBandwidth(IClient* C);
 
     int GetPort() const { return psNET_Port; }
-    bool GetClientAddress(ClientID ID, ip_address& Address, DWORD* pPort = nullptr);
+    bool GetClientAddress(ClientID ID, ip_address& Address, u32* pPort = nullptr);
     //bool DisconnectClient(IClient* C);
     virtual bool DisconnectClient(IClient* C, pcstr Reason);
     virtual bool DisconnectAddress(const ip_address& Address, pcstr reason);

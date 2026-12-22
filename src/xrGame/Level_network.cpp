@@ -416,10 +416,7 @@ bool CLevel::Connect2Server(const char* options)
         return FALSE;
     };
 
-    if (psNET_direct_connect)
-        net_Syncronised = TRUE;
-    else
-        net_Syncronize();
+    net_Syncronised = TRUE;
 
     while (!net_IsSyncronised())
     {

@@ -10,9 +10,10 @@
  */
 
 #ifndef OPENSSL_OBJ_MAC_H
-# define OPENSSL_OBJ_MAC_H
-# pragma once
+#define OPENSSL_OBJ_MAC_H
+#pragma once
 
+/* clang-format off */
 #define SN_undef                        "UNDEF"
 #define LN_undef                        "undefined"
 #define NID_undef                       0
@@ -1438,7 +1439,7 @@
 #define SN_bf_cbc               "BF-CBC"
 #define LN_bf_cbc               "bf-cbc"
 #define NID_bf_cbc              91
-#define OBJ_bf_cbc              1L,3L,6L,1L,4L,1L,3029L,1L,2L
+#define OBJ_bf_cbc              1L,3L,6L,1L,4L,1L,3029L,1L,1L,2L
 
 #define SN_bf_ecb               "BF-ECB"
 #define LN_bf_ecb               "bf-ecb"
@@ -1515,6 +1516,10 @@
 #define SN_id_ppl               "id-ppl"
 #define NID_id_ppl              662
 #define OBJ_id_ppl              OBJ_id_pkix,21L
+
+#define SN_id_rdna_unsigned             "id-rdna-unsigned"
+#define NID_id_rdna_unsigned            1502
+#define OBJ_id_rdna_unsigned            OBJ_id_pkix,25L,1L
 
 #define SN_id_ad                "id-ad"
 #define NID_id_ad               176
@@ -1963,6 +1968,10 @@
 #define SN_id_alg_dh_pop                "id-alg-dh-pop"
 #define NID_id_alg_dh_pop               326
 #define OBJ_id_alg_dh_pop               OBJ_id_alg,4L
+
+#define SN_id_alg_unsigned              "id-alg-unsigned"
+#define NID_id_alg_unsigned             1503
+#define OBJ_id_alg_unsigned             OBJ_id_alg,36L
 
 #define SN_id_cmc_statusInfo            "id-cmc-statusInfo"
 #define NID_id_cmc_statusInfo           327
@@ -6649,6 +6658,7 @@
 #define LN_ML_KEM_1024          "ML-KEM-1024"
 #define NID_ML_KEM_1024         1456
 #define OBJ_ML_KEM_1024         OBJ_nistKems,3L
+/* clang-format on */
 
 #endif /* OPENSSL_OBJ_MAC_H */
 

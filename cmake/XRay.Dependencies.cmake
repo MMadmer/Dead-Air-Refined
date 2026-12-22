@@ -32,8 +32,6 @@ if (WIN32)
 
     xray_add_imported_shared_library(OpenAL::OpenAL OpenAL32.lib OpenAL32.dll)
     xray_add_imported_shared_library(OpenSSL::Crypto libcrypto.lib libcrypto-4-x64.dll)
-    xray_add_imported_shared_library(Discord::GameSDK discord_game_sdk.dll.lib discord_game_sdk.dll)
-    xray_add_imported_shared_library(NVIDIA::Ansel AnselSDK64.lib AnselSDK64.dll)
     xray_add_imported_static_library(JPEG::JPEG jpeg-static.lib jpeg-static-debug.lib)
     xray_add_imported_static_library(LZO::LZO lzo.lib lzo.lib)
     xray_add_imported_static_library(Ogg::Ogg libogg_static.lib libogg_static.lib)
@@ -109,7 +107,7 @@ if (WIN32)
     set(XRAY_THIRD_PARTY_LICENSES "${CMAKE_BINARY_DIR}/ThirdPartyLicenses.txt")
     set(_licenses "Third-party libraries shipped with Dead Air: Refined, under the terms of their authors.\n")
     foreach(_license
-        "Universal MFG Unlocker 1.7.3 (MFGUnlocker.dll), https://github.com/dashdogy/MFG-Unlocker|mfg-unlocker/license.txt"
+        "Universal MFG Unlocker 1.8.0 (MFGUnlocker.dll), https://github.com/dashdogy/MFG-Unlocker|mfg-unlocker/license.txt"
         "Universal MFG Unlocker: notices|mfg-unlocker/NOTICE.md"
         "Universal MFG Unlocker: program data of Intel XeSS Frame Generation|mfg-unlocker/licenses/xess-frame-generation-programs.txt"
         "Universal MFG Unlocker: Dear ImGui|mfg-unlocker/licenses/dear-imgui.txt"
@@ -137,8 +135,6 @@ if (WIN32)
 
     function(xray_stage_windows_runtime target)
         set(_runtime_files
-            "$<TARGET_FILE:Discord::GameSDK>"
-            "$<TARGET_FILE:NVIDIA::Ansel>"
             "$<TARGET_FILE:OpenAL::OpenAL>"
             "$<TARGET_FILE:OpenSSL::Crypto>"
             "$<TARGET_FILE:SDL2>"

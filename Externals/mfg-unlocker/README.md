@@ -1,4 +1,4 @@
-# Universal MFG Unlocker 1.7.3 (vendored binary)
+# Universal MFG Unlocker 1.8.0 (vendored binary)
 
 NVIDIA DLSS frame generation and its multipliers on the GeForce RTX 20 and 30 of the Vulkan renderer
 (`docs/dead-air/VULKAN_RENDERER.md`, section 7.1). Plain vendor drop, nothing here is modified.
@@ -6,10 +6,10 @@ NVIDIA DLSS frame generation and its multipliers on the GeForce RTX 20 and 30 of
 | | |
 | --- | --- |
 | Author | Michael Robles (`dashdogy`), https://github.com/dashdogy/MFG-Unlocker |
-| Version | 1.7.3, tag `v1.7.3` |
-| Source | https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.7.3/MFGUnlocker-v1.7.3.zip |
-| Archive | 5,365,303 bytes; its SHA-256 equals the release's `SHA256SUMS.txt` (checked after download) |
-| `bin/MFGUnlocker.dll` | 15,880,704 bytes, SHA-256 `ae31d1d40ad47c017e7a61c94b40ee828475ebc544bf4a84711c70b7fa46db7c`, not signed |
+| Version | 1.8.0, tag `v1.8.0` |
+| Source | https://github.com/dashdogy/MFG-Unlocker/releases/download/v1.8.0/MFGUnlocker-v1.8.0.zip |
+| Archive | 6,536,720 bytes; its SHA-256 equals the release's `SHA256SUMS.txt` (checked after download) |
+| `bin/MFGUnlocker.dll` | 18,035,712 bytes, SHA-256 `a47812c928da82cb759a4bb1da013d8a6cb3ccbbe75115b362f7b681f072f795`, not signed |
 | Licence | MIT (`license.txt`), except the program data named in `NOTICE.md` |
 
 ## Licences
@@ -21,14 +21,18 @@ NVIDIA DLSS frame generation and its multipliers on the GeForce RTX 20 and 30 of
   The game never runs it: it is the module's path for other vendors' frame generation.
 - `licenses/`: Dear ImGui, MinHook and Ultimate ASI Loader, which the module contains.
 
-All of them are the files of the repository at the tag `v1.7.3`.
+- `NOTICE.md` also names NVIDIA's `sl.interposer.dll`, which the archive carries for games without DLSS: it is not
+  taken from there (the game ships its own, `Externals/streamline`).
+
+All of them are the files of the repository at the tag `v1.8.0`.
 
 ## Use
 
 `da_streamline.cpp` (`sl_unlock_dlssg`) loads the module from the executable's folder, before Streamline starts, when
 the GPU is a GeForce RTX 20 or 30 and the player has chosen a DLSS multiplier. It changes NVIDIA's runtime in the
-memory of the game's process and no file. The engine turns its window and its log off in `RTX40MFG-UI.ini` beside
-the executable; the module writes `RTXMFG-Universal.status.json` there as well.
+memory of the game's process and no file. The module keeps its files in the folder `MFG-Unlocker` beside the
+executable (and moves there what a version before 1.8.0 left beside it); the engine turns its window and its log off
+in `MFG-Unlocker\RTX40MFG-UI.ini`.
 
 An update: replace `bin/MFGUnlocker.dll` and the licence files with those of one release, then this table, and check
 2x, 4x and 6x on an RTX 20 or 30.

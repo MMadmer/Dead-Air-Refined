@@ -774,7 +774,6 @@ EXPORTS
     ?Initialize@CRenderDevice@@QEAAXXZ @776
     ?Initialize@CSheduler@@QEAAXXZ @777
     ?Initialize@CTextConsole@@UEAAXXZ @778
-    ?InitializeDiscord@CApplication@@AEAAXXZ @779
     ?InitializeImGui@CRenderDevice@@QEAAXXZ @780
     ?InitializeSettingsAuth@@YAXXZ @781
     ?InputCallback@CConsole@@IEAAHPEAUImGuiInputTextCallbackData@@@Z @782
@@ -1117,7 +1116,6 @@ EXPORTS
     ?Update@CTheoraSurface@@QEAA_NI@Z @1119
     ?UpdateCamEffectors@CCameraManager@@MEAAXXZ @1120
     ?UpdateDeffered@CCameraManager@@IEAAXXZ @1121
-    ?UpdateDiscordStatus@CApplication@@AEAAX_N@Z @1122
     ?UpdateFromCamera@CCameraManager@@QEAAXPEBVCCameraBase@@@Z @1123
     ?UpdateGameType@IGame_Persistent@@UEAAXXZ @1124
     ?UpdateMarkerPos@CStatGraph@@QEAAXIM@Z @1125

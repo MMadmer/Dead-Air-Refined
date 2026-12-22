@@ -776,7 +776,7 @@ void CInput::OnFrame(void)
     stats.FrameStart();
     stats.FrameTime.Begin();
 
-    if (Device.dwPrecacheFrame == 0 && !Device.IsAnselActive)
+    if (Device.dwPrecacheFrame == 0)
     {
         ControllerUpdate();
         KeyUpdate();

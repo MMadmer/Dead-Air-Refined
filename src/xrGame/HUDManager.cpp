@@ -102,9 +102,6 @@ void CHUDManager::Render_First(u32 context_id)
 
 bool need_render_hud()
 {
-    if (Device.IsAnselActive)
-        return false;
-
     IGameObject* O = g_pGameLevel ? g_pGameLevel->CurrentViewEntity() : NULL;
     if (0 == O)
         return false;

@@ -282,8 +282,6 @@ public:
 
     // Starting/Loading
     bool net_Start(const char* op_server, const char* op_client) override;
-    void net_Load(const char* name) override;
-    void net_Save(const char* name) override;
     void net_Stop() override;
     virtual bool net_Start_client(const char* name);
     void net_Update() override;

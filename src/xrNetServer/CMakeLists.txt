@@ -1,7 +1,6 @@
 add_library(xrNetServer)
 
 target_sources(xrNetServer PRIVATE
-    guids.cpp
     ip_filter.cpp
     ip_filter.h
     NET_AuthCheck.cpp
@@ -17,14 +16,10 @@ target_sources(xrNetServer PRIVATE
     NET_Shared.h
     stdafx.cpp
     stdafx.h
-    $<$<PLATFORM_ID:Windows>:NET_Client.cpp>
-    $<$<PLATFORM_ID:Windows>:NET_Client.h>
-    $<$<PLATFORM_ID:Windows>:NET_Server.cpp>
-    $<$<PLATFORM_ID:Windows>:NET_Server.h>
-    $<$<NOT:$<PLATFORM_ID:Windows>>:empty/NET_Client.cpp>
-    $<$<NOT:$<PLATFORM_ID:Windows>>:empty/NET_Client.h>
-    $<$<NOT:$<PLATFORM_ID:Windows>>:empty/NET_Server.cpp>
-    $<$<NOT:$<PLATFORM_ID:Windows>>:empty/NET_Server.h>
+    NET_Client.cpp
+    NET_Client.h
+    NET_Server.cpp
+    NET_Server.h
 )
 
 target_include_directories(xrNetServer
@@ -37,7 +32,6 @@ target_link_libraries(xrNetServer
     PRIVATE
     xrCore
     $<$<PLATFORM_ID:Windows>:ws2_32>
-    $<$<PLATFORM_ID:Windows>:dxguid>
 )
 
 target_compile_definitions(xrNetServer

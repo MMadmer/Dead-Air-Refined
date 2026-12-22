@@ -20,6 +20,8 @@ bool CSoundRender_TargetA::_initialize()
         A_CHK(alSourcef(pSource, AL_MAX_GAIN, 1.f));
         A_CHK(alSourcef(pSource, AL_GAIN, cache_gain));
         A_CHK(alSourcef(pSource, AL_PITCH, cache_pitch));
+        if (auto* effects = SoundRender->effects())
+            effects->attach_source(pSource);
         cache_occlusion = 0;
         return true;
     }

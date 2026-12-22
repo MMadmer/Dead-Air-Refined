@@ -6,18 +6,17 @@ This file records the dependency state used by the Windows x64 runtime. A versio
 
 | Component | Revision | Notes |
 | --- | --- | --- |
-| Dear ImGui | docking `b334d19b6` | Pinned docking revision based on 1.92.9. |
+| Dear ImGui | `v1.93.1-docking` (`144727fad`) | The docking branch's release tag. |
 | GameSpy | `5597a6c582` | Pinned OpenXRay fork plus local x64 warning fixes. |
-| GLI | `3542f8830` | Pinned upstream revision. |
 | litehtml | `v0.10` (`9bc84b8b`) | Static HTML/CSS layout (BSD-3-Clause) for the menus' community panel; drawn by `src/xrGame/ui/CommunityHtmlCanvas.cpp` with Direct2D and DirectWrite. |
 | LuaJIT | `b288dc6ecd` (upstream v2.1 `b82d612f`, 2026-11-28) | Dead Air fork of the upstream rolling release, see [LuaJIT](#luajit). The same changes are applied to a pristine upstream checkout by the canonical build wrapper. |
 | Luabind | `16be280700` | Dead Air integration revision; its changes to the collector's work are in `LUA_RUNTIME.md`. The canonical build wrapper applies them to a checkout without them (`patches/luabind-*.patch`). |
-| mimalloc | `v3.4.3` (`152fbf2634`) | Static allocator built from pinned source for each configuration. |
+| mimalloc | `v3.7.2` (`d152301e37`) | Static allocator built from pinned source for each configuration. |
 | SDL2 | `2.32.8` (`98d1f3a45a`) | Shared runtime and headers built from pinned source. |
-| SSE2NEON | `3b70b3727` | Pinned upstream revision. |
+| SSE2NEON | `v1.9.1` (`92f6de174`) | Pinned release. |
 | SSE2RVV | `f1ab91659` | Pinned upstream revision. |
 | xrLuaFix | `e0fadfd9d1` | Lua marshal compatibility is applied by the canonical build wrapper. |
-| zlib | `v1.3.2` (`da607da73`) | Built with warnings enabled and treated as errors. |
+| zlib | `v1.4` (`99623ef70`) | Built with warnings enabled and treated as errors. |
 
 ## LuaJIT
 
@@ -81,18 +80,18 @@ level; `qa_luajit_probe.script` adds a save for a second process to load.
 
 | Component | Version or revision | Notes |
 | --- | --- | --- |
-| parallel-hashmap | master `48f4c5fb0` | Swiss-table containers used by engine lookup structures. |
-| Tracy | 0.13.1 | Client source only. |
+| parallel-hashmap | 2.1.0 | Swiss-table containers used by engine lookup structures. |
+| Tracy | 0.15.1 | Client source only. |
 | DirectXMesh | may2026 `8c6fdb1c` | The vertex-declaration helpers of `FlexibleVertexFormat.h` (MIT), ported into `src/Layers/Vulkan/Core/gvk_vertex.h`; nothing of the library itself is vendored. |
-| NVAPI | `cd6918f6` | Pinned public SDK headers and x64 import library. |
-| Khronos Vulkan-Headers | `v1.4.370` (`VK_HEADER_VERSION 370`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
+| NVAPI | `51e5aae4b` | Pinned public SDK headers and x64 import library. |
+| Khronos Vulkan-Headers | `v1.4.372` (`VK_HEADER_VERSION 372`, tag archive from https://github.com/KhronosGroup/Vulkan-Headers) | Plain files under `Externals/Vulkan-Headers` (`include/vulkan`, `include/vk_video`, `LICENSE.md`: Apache-2.0 / MIT): the C headers, unmodified, without the C++ bindings (`*.hpp`, `*.cppm`); the include directory of `xrVulkanCore`, published to every target that links it. SDL keeps its bundled copy for its own sources. |
 
 ## Built and packaged x64 libraries
 
 | Component | Version | Notes |
 | --- | --- | --- |
-| OpenSSL | 4.0.1 | `libcrypto-4-x64.dll` replaces the OpenSSL 3 runtime. |
-| libjpeg-turbo | 3.2.0 | Release and Debug static libraries include runtime SIMD dispatch. |
+| OpenSSL | 4.1.1 | `libcrypto-4-x64.dll`. |
+| libjpeg-turbo | 3.2.2 | Release and Debug static libraries include runtime SIMD dispatch. |
 | OpenAL Soft | 1.25.2 package | The official package still reports 1.25.1 in its Windows version resource. |
 | libogg | 1.3.6 (`06a5e026`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
 | libvorbis | 1.3.7 (`e3c9861f`) | Rebuilt with embedded debug information and the dynamic MSVC runtime. |
@@ -107,10 +106,11 @@ These components cannot be replaced with an unrelated modern library without cha
 | --- | --- | --- |
 | ODE | X-Ray compatibility fork | Dead Air uses a heavily modified solver, collision layer, ABI, and OPCODE integration. ODE 0.16.6 is not a drop-in update. The fork is compiled with warnings treated as errors. |
 | OPCODE | X-Ray compatibility fork | Coupled to the ODE and game collision ABI. It is compiled as part of the warning-clean solution. |
-| NVIDIA Ansel | 1.6.490 | NVIDIA discontinued the standalone Ansel SDK. The last compatible SDK remains delay-loaded. |
-| Discord Game SDK | packaged SDK snapshot | Discord discontinued public Game SDK distribution. The integration remains optional at runtime. |
 | Diagnostic reports | Engine-native implementation | BugTrap was removed from the runtime. Dead Air: Refined now creates compact anonymous session and crash reports without an external crash-handler DLL. |
-| DirectPlay and EAX headers | Windows legacy SDK interfaces | Compatibility declarations, not independently versioned runtime libraries. |
+
+The Discord status is the engine's own client of Discord's local pipe (`src/xrEngine/discord_presence.cpp`): no SDK
+and no DLL. The room, reverb and occlusion of a sound go through OpenAL's EFX extension, whose headers come with
+OpenAL Soft.
 
 ## Upscaler and frame generation SDKs
 
@@ -127,11 +127,11 @@ so the installer ships them and the uninstaller removes them.
 | NVIDIA Streamline | 2.14.16 (release zip `streamline-sdk-v2.14.16.zip`, SHA-256 `32041e51db0cab709a271b72a352281b690c2abbd669a827809401a5dd23956b`) | `Externals/streamline` | MIT (`license.txt`, `3rd-party-licenses.md`) | `sl.interposer.dll`, `sl.common.dll`, `sl.pcl.dll`, `sl.reflex.dll`, `sl.dlss.dll`, `sl.dlss_g.dll`: 3,304,704 bytes |
 | NVIDIA DLSS Super Resolution and Frame Generation (NGX) | 310.9.16, as bundled with Streamline 2.14.16 | `Externals/streamline/bin/x64` | NVIDIA RTX SDKs licence (`nvngx_dlss.license.txt`) | `nvngx_dlss.dll` 58,956,912 bytes, `nvngx_dlssg.dll` 7,506,544 bytes |
 | NVIDIA Reflex | through `sl.reflex` / `sl.pcl` of Streamline 2.14.16 | `Externals/streamline` | Streamline MIT; Reflex SDK licence (`reflex.license.txt`) | included above |
-| Universal MFG Unlocker | 1.7.3 (release zip `MFGUnlocker-v1.7.3.zip`, 5,365,303 bytes; `Externals/mfg-unlocker/README.md`) | `Externals/mfg-unlocker` | MIT (`license.txt`); the program data of Intel XeSS Frame Generation inside under Intel's terms (`NOTICE.md`); Dear ImGui, MinHook and Ultimate ASI Loader under theirs (`licenses/`) | `MFGUnlocker.dll` 15,880,704 bytes |
+| Universal MFG Unlocker | 1.8.0 (release zip `MFGUnlocker-v1.8.0.zip`, 6,536,720 bytes; `Externals/mfg-unlocker/README.md`) | `Externals/mfg-unlocker` | MIT (`license.txt`); the program data of Intel XeSS Frame Generation inside under Intel's terms (`NOTICE.md`); Dear ImGui, MinHook and Ultimate ASI Loader under theirs (`licenses/`) | `MFGUnlocker.dll` 18,035,712 bytes |
 | AMD FSR SDK (ffx-api) | 2.4.0: upscaler 4.1.2 (FSR 4.1 / FSR 3.1.6 providers), frame generation 4.0.2 / swap chain 4.0.0, Vulkan | `Externals/fidelityfx-sdk` | MIT section of `license.md` (every file taken is in its MIT list), `3rdpartynotice.md` | `amd_fidelityfx_loader_vk.dll`, `amd_fidelityfx_upscaler_vk.dll`, `amd_fidelityfx_framegeneration_vk.dll`: 72,981,808 bytes |
 | Intel XeSS SDK (XeSS Super Resolution) | 3.0.2 (release zip, SHA-256 `88b8a373f30e33f3558a77a93e634f11b8132fc3047ea1a8edeead32b8471990`), XeSS-SR 2.0.2 | `Externals/xess` | Intel Simplified Software License (`LICENSE.txt`: binary redistribution unmodified), `third-party-programs.txt` | `libxess.dll` 77,795,704 bytes |
 
-The package grows by 236,426,376 bytes (225.5 MiB) of SDK DLLs, uncompressed.
+The package grows by 238,581,384 bytes (227.5 MiB) of SDK DLLs, uncompressed.
 
 CMake targets: `NVIDIA::Streamline` (headers, `sl.interposer.lib` delay-loaded),
 `NVIDIA::StreamlineHeaders` (headers only, for `LoadLibrary` + `GetProcAddress`), `AMD::FidelityFXAPI`
@@ -180,7 +180,7 @@ was left out (the release's `dxil.dll`, which only Direct3D 12 needs). `xrRender
 
 The package grows by 22,462,304 bytes (21.4 MiB) uncompressed. CMake: `XRAY_DXC_RUNTIME_FILES`
 (staged by `xray_stage_windows_runtime`). The DXC headers (`dxcapi.h`) come from the Windows SDK
-10.0.26100, whose interfaces match this release.
+10.0.28000, whose interfaces match this release.
 
 Obligations that come with the Microsoft binary (`Externals/dxc/LICENSE-MS.txt`), recorded here like
 the NVIDIA ones because the installer has no licence page:

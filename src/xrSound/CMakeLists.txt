@@ -37,8 +37,8 @@ target_sources_grouped(
     TARGET xrSound
     NAME "Effects\\OpenAL"
     FILES
-    SoundRender_EffectsA_EAX.cpp
-    SoundRender_EffectsA_EAX.h
+    SoundRender_EffectsA_EFX.cpp
+    SoundRender_EffectsA_EFX.h
 )
 
 target_sources_grouped(
@@ -71,7 +71,6 @@ target_sources_grouped(
     TARGET xrSound
     NAME "Kernel"
     FILES
-    guids.cpp
     Sound.cpp
     Sound.h
     SoundRender.h

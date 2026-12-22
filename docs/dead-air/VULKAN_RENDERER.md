@@ -408,11 +408,11 @@ that leaves it room, the rendered rate stays.
   `slInit`, on these cards alone (`rtx_without_frame_generation`: the GPU's architecture from NVIDIA's own interface,
   `nvapi64.dll`, which `da_streamline.cpp` loads at run time), and only when a DLSS multiplier is chosen, because it
   adds about 7 s to the start. Until then `r__caps` says `dlssg_next=1`: the options offer the multipliers and ask for
-  a restart. The unlocker's own window and log are turned off in `RTX40MFG-UI.ini`, which the engine writes beside the
-  executable; where it cannot be written the module is not offered. The engine counts there, in `[Grizzly]`, the
-  starts in which the unlock did not work: refused by the runtime, or twice without an answer, it is not offered or
-  tried again before the driver or the game changes. Cards that run frame generation natively never load it. Without
-  the file the game offers what NVIDIA's runtime does.
+  a restart. The unlocker's own window and log are turned off in `MFG-Unlocker\RTX40MFG-UI.ini` beside the
+  executable, which the engine writes; where it cannot be written the module is not offered. The engine counts
+  there, in `[Grizzly]`, the starts in which the unlock did not work: refused by the runtime, or twice without an
+  answer, it is not offered or tried again before the driver or the game changes. Cards that run frame generation
+  natively never load it. Without the file the game offers what NVIDIA's runtime does.
 
 ### 7.2 AMD FSR frame generation
 

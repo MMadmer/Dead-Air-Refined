@@ -36,19 +36,11 @@
 #include <locale>
 #include <thread>
 
-#include "DiscordGameSDK/discord.h"
-#define USE_DISCORD_INTEGRATION
-
 #include "xrCore/Text/StringConversion.hpp"
 #endif
 
 // global variables
 constexpr size_t MAX_WINDOW_EVENTS = 32;
-
-#ifdef USE_DISCORD_INTEGRATION
-// The application "Dead Air Refined": its name and its pictures (misc/media/discord) are set in Discord's developer portal.
-constexpr discord::ClientId DISCORD_APP_ID = 1583862808951529625;
-#endif
 
 ENGINE_API CInifile* pGameIni = nullptr;
 ENGINE_API bool CallOfPripyatMode = false;
@@ -575,10 +567,6 @@ CApplication::~CApplication()
     Device.Destroy();
     Engine.Destroy();
 
-#ifdef USE_DISCORD_INTEGRATION
-    discord::Core::Destroy(&m_discord_core);
-#endif
-
     // check for need to execute something external
     if (/*xr_strlen(g_sLaunchOnExit_params) && */ xr_strlen(g_sLaunchOnExit_app))
     {
@@ -606,6 +594,7 @@ CApplication::~CApplication()
 int CApplication::Run()
 {
     HideSplash();
+    m_discord.start();
     Device.Run();
 
     while (!SDL_QuitRequested()) // SDL_PumpEvents is here
@@ -670,11 +659,10 @@ int CApplication::Run()
         }
 
         Device.ProcessFrame();
-
-        UpdateDiscordStatus(true);
         FrameMarkEnd(FRAME_MARK_APPLICATION_RUN);
     } // while (!SDL_QuitRequested())
 
+    m_discord.stop();
     Device.Shutdown();
 
     return 0;
@@ -709,7 +697,7 @@ void CApplication::ShowSplash(bool topmost)
 
 void CApplication::SplashProc()
 {
-    grizzly_splash_run(m_window, m_should_exit, [this] { UpdateDiscordStatus(false); });
+    grizzly_splash_run(m_window, m_should_exit);
 }
 
 void CApplication::HideSplash()
@@ -724,61 +712,4 @@ void CApplication::HideSplash()
 
     SDL_DestroyWindow(m_window);
     m_window = nullptr;
-}
-
-void CApplication::InitializeDiscord()
-{
-#ifdef USE_DISCORD_INTEGRATION
-    ZoneScoped;
-    discord::Core* core{};
-    discord::Core::Create(DISCORD_APP_ID, discord::CreateFlags::NoRequireDiscord, &core);
-
-#   ifndef MASTER_GOLD
-    if (core)
-    {
-        const auto level = xrDebug::DebuggerIsPresent() ? discord::LogLevel::Debug : discord::LogLevel::Info;
-        core->SetLogHook(level, [](discord::LogLevel level, pcstr message)
-        {
-            switch (level)
-            {
-            case discord::LogLevel::Error: Log("!", message); break;
-            case discord::LogLevel::Warn:  Log("~", message); break;
-            case discord::LogLevel::Info:  Log("*", message); break;
-            case discord::LogLevel::Debug: Log("#", message); break;
-            }
-        });
-    }
-#   endif
-
-    if (core)
-    {
-        discord::Activity activity{};
-        activity.SetType(discord::ActivityType::Playing);
-        activity.SetApplicationId(DISCORD_APP_ID);
-        activity.SetState("Grizzly Engine");
-        activity.GetAssets().SetLargeImage("logo");
-        core->ActivityManager().UpdateActivity(activity, nullptr);
-
-        std::lock_guard guard{ m_discord_lock };
-        m_discord_core = core;
-    }
-#endif
-}
-
-void CApplication::UpdateDiscordStatus(bool initializeIfNeeded)
-{
-#ifdef USE_DISCORD_INTEGRATION
-    if (initializeIfNeeded && !m_discord_initialization_attempted)
-    {
-        m_discord_initialization_attempted = true;
-        InitializeDiscord();
-    }
-
-    if (!m_discord_core)
-        return;
-
-    ZoneScoped;
-    std::lock_guard guard{ m_discord_lock };
-    m_discord_core->RunCallbacks();
-#endif
 }

@@ -258,8 +258,6 @@ target_sources(xrGame PRIVATE
     animation_script_callback.h
     animation_utils.cpp
     animation_utils.h
-    AnselManager.cpp
-    AnselManager.h
     anticheat_dumpable_object.h
     antirad.cpp
     antirad.h
@@ -777,8 +775,6 @@ target_sources(xrGame PRIVATE
     level_script.cpp
     Level_secure_messaging.cpp
     Level_SLS_Default.cpp
-    Level_SLS_Load.cpp
-    Level_SLS_Save.cpp
     level_sounds.cpp
     level_sounds.h
     Level_start.cpp
@@ -2650,18 +2646,12 @@ target_link_libraries(xrGame
     xrPhysics
     xrNetServer
     ZLIB::ZLIBSTATIC
-    NVIDIA::Ansel
-    $<$<PLATFORM_ID:Windows>:delayimp>
     $<$<PLATFORM_ID:Windows>:litehtml>
     $<$<PLATFORM_ID:Windows>:d2d1>
     $<$<PLATFORM_ID:Windows>:dwrite>
     $<$<PLATFORM_ID:Windows>:windowscodecs>
     $<$<PLATFORM_ID:Windows>:bcrypt>
 )
-
-if (WIN32)
-    target_link_options(xrGame PRIVATE "/DELAYLOAD:AnselSDK64.dll")
-endif()
 
 # smart_cast is the engine's own dynamic_cast accelerator: a declared type pair resolves
 # through a virtual cast_*() instead of an RTTI walk, which is how the original X-Ray

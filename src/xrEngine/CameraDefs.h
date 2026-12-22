@@ -24,18 +24,16 @@ struct SCamEffectorInfo
     float fNear{ VIEWPORT_NEAR };
     float fFar{ 100.0f };
     float fAspect{ 1.f };
-    float offsetX{}; // Required for Nvidia Ansel
-    float offsetY{}; // Required for Nvidia Ansel
     bool dont_apply{};
     bool affected_on_hud{ true };
 };
 
 enum ECamEffectorType
 {
+    // The values are ids that scripts pass too.
     cefDemo = 0,
-    cefAnsel,
     // A script owns the camera outright (the ledge climb): see xrGame/da_script_cam.h.
-    cefScriptOverride,
+    cefScriptOverride = 2,
     cefNext
 };
 

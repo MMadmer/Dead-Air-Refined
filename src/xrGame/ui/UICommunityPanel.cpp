@@ -13,6 +13,7 @@ int g_dar_community_links = 1;
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Static/UIStaticItem.h"
 
+#include <objbase.h>
 #include <shellapi.h>
 
 #include <thread>

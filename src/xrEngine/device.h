@@ -175,7 +175,6 @@ public:
     float fASPECT{};
 
     bool m_allowWindowDrag{}; // For windowed mode
-    bool IsAnselActive{};
 
     CRenderDevice()
     {

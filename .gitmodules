@@ -7,9 +7,6 @@
 [submodule "Externals/GameSpy"]
 	path = Externals/GameSpy
 	url = https://github.com/MMadmer/Dead-Air-Refined.git
-[submodule "Externals/gli"]
-	path = Externals/gli
-	url = https://github.com/g-truc/gli.git
 [submodule "Externals/sse2neon"]
 	path = Externals/sse2neon
 	url = https://github.com/DLTcollab/sse2neon.git

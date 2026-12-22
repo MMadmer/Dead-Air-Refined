@@ -51,6 +51,8 @@ target_sources_grouped(
     da_loading_presenter.h
     renderer_required.cpp
     renderer_required.h
+    discord_presence.cpp
+    discord_presence.h
     da_watchdog.cpp
     da_watchdog.h
     grizzly_emblem.inl
@@ -460,7 +462,6 @@ target_link_libraries(xrEngine
     xrMiscMath
     xrImGui
     xrVoxel
-    DiscordGameSDK
 
     PRIVATE
     xrAPI

@@ -1,18 +1,13 @@
 #ifndef __X_RAY_H__
 #define __X_RAY_H__
 
-#include <mutex>
 #include <array>
 
 #include "xrEngine/Engine.h"
+#include "xrEngine/discord_presence.h"
 
 struct SDL_Window;
 struct SDL_Surface;
-
-namespace discord
-{
-class Core;
-}
 
 ENGINE_API void InitializeSettingsAuth();
 ENGINE_API void StartupProfileBegin();
@@ -27,11 +22,7 @@ class ENGINE_API CApplication final
     std::thread m_splash_thread;
     std::atomic_bool m_should_exit;
 
-
-private:
-    std::mutex m_discord_lock;
-    discord::Core* m_discord_core{};
-    bool m_discord_initialization_attempted{};
+    DiscordPresence m_discord;
 
 private:
     GameModule* m_game_module{};
@@ -41,9 +32,6 @@ private:
 
     void ShowSplash(bool topmost);
     void HideSplash();
-
-    void InitializeDiscord();
-    void UpdateDiscordStatus(bool initializeIfNeeded);
 
 public:
     // Other

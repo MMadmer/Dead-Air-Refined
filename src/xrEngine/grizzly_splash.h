@@ -4,7 +4,6 @@
 #pragma once
 
 #include <atomic>
-#include <functional>
 
 struct SDL_Window;
 
@@ -17,5 +16,5 @@ struct SDL_Window;
 // The splash window's size for the desktop it opens on: a share of the display's height, 16:10.
 void grizzly_splash_size(int& width, int& height);
 
-// Draws into the window on the calling thread until should_exit is set; idle runs between frames.
-void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit, const std::function<void()>& idle);
+// Draws into the window on the calling thread until should_exit is set.
+void grizzly_splash_run(SDL_Window* window, const std::atomic_bool& should_exit);

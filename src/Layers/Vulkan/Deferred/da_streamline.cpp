@@ -250,12 +250,17 @@ bool rtx_without_frame_generation(const LUID& luid, u32& driver)
     return found;
 }
 
-// The settings file of MFGUnlocker.dll, beside the executable; the section [Grizzly] is the engine's own.
+// The settings file of MFGUnlocker.dll, in the module's own folder beside the executable; the section [Grizzly] is the
+// engine's own.
 const wchar_t* sl_unlock_settings()
 {
     static wchar_t path[MAX_PATH]{};
     if (!*path)
-        swprintf_s(path, L"%sRTX40MFG-UI.ini", g_sl_directory);
+    {
+        swprintf_s(path, L"%sMFG-Unlocker", g_sl_directory);
+        CreateDirectoryW(path, nullptr);
+        wcscat_s(path, L"\\RTX40MFG-UI.ini");
+    }
     return path;
 }
 

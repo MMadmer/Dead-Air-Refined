@@ -119,8 +119,6 @@ public:
     shared_str name() const override { return m_level; }
     void GetLevelInfo(CServerInfo*) override {}
     bool net_Start(const char*, const char*) override { return false; }
-    void net_Load(const char*) override {}
-    void net_Save(const char*) override {}
     void net_Stop() override {}
     void net_Update() override {}
     void Load_GameSpecific_CFORM(CDB::TRI* tris, u32 count) override { CLevel::RemapCFORMMaterials(tris, count); }

@@ -225,8 +225,6 @@ public:
     virtual void set_geometry_occ(CDB::MODEL* M, const Fbox& aabb) = 0;
 
     virtual void set_user_env(CSound_environment* E) = 0;
-    virtual void set_environment(u32 id, CSound_environment** dst_env) = 0;
-    virtual void set_environment_size(CSound_environment* src_env, CSound_environment** dst_env) = 0;
     virtual CSound_environment* get_environment(const Fvector& P) = 0;
 
     virtual float get_occlusion_to(const Fvector& hear_pt, const Fvector& snd_pt, float dispersion = 0.2f) = 0;

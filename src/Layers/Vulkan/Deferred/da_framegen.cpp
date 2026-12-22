@@ -137,7 +137,7 @@ void da_fg_stop()
 // Asked once the scene of this frame is drawn; a frame without one never gets here.
 bool da_fg_can_generate()
 {
-    if (g_da_fg.settle || Device.dwPrecacheFrame || Device.IsAnselActive || !g_pGamePersistent)
+    if (g_da_fg.settle || Device.dwPrecacheFrame || !g_pGamePersistent)
         return false;
     if (load_screen_renderer.IsActive() ||
         (g_pGamePersistent->m_pLoadingScreen && g_pGamePersistent->m_pLoadingScreen->IsShown()))

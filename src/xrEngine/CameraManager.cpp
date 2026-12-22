@@ -348,10 +348,6 @@ void CCameraManager::ApplyDevice()
     Device.fASPECT = m_cam_info.fAspect;
     Device.mProject.build_projection(deg2rad(m_cam_info.fFov), m_cam_info.fAspect, m_cam_info.fNear, m_cam_info.fFar);
 
-    // Apply offset required for Nvidia Ansel
-    Device.mProject._31 = -m_cam_info.offsetX;
-    Device.mProject._32 = -m_cam_info.offsetY;
-
     if (g_pGamePersistent && g_pGamePersistent->m_pMainMenu->IsActive())
         ResetPP();
     else
