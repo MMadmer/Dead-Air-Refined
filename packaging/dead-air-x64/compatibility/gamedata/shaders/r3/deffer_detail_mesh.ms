@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 // The engine's shader cache follows "#include" lines, whatever the defines.
 #ifdef DETAIL_WAVE

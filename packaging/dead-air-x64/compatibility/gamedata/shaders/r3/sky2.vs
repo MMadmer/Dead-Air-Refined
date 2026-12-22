@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 
 // The stock sky dome, with the flash of a lightning bolt handled per pixel: the effect adds

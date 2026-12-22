@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 
 //	r__async_verify (da_async.cpp): the same pass run twice - pixel and compute, or inline and on

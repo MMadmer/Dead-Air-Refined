@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef SMAA_H_INCLUDED
 #define SMAA_H_INCLUDED
 

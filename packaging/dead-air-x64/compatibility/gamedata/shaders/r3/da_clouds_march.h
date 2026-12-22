@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_CLOUDS_MARCH_H
 #define DA_CLOUDS_MARCH_H
 

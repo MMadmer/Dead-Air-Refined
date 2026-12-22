@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_TREE_BEND_H
 #define DA_TREE_BEND_H
 

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Dead Air: Refined - GTAO bodies shared by the pixel passes (gtao_render.ps, gtao_filter.ps)
 // and their compute versions (gtao_render.cs, gtao_filter.cs, the async compute path).
 //
@@ -142,7 +143,7 @@ float gtao_compute(float3 view_position, float3 view_normal, float2 texcoord, fl
             float2 s_depth = float2(
                 s_position.SampleLevel(smp_nofilter, s_texcoord.xy, 0).z,
                 s_position.SampleLevel(smp_nofilter, s_texcoord.zw, 0).z);
-            s_depth = (s_depth < 0.01) ? (10000.0).xx : s_depth;
+            s_depth = select(s_depth < 0.01, (10000.0).xx, s_depth);
 
             // 1st tap (two steps per iteration, manually unrolled)
             {

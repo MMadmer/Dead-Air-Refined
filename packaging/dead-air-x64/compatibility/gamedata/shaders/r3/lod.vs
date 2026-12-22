@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 #include "da_wind_field.h"
 

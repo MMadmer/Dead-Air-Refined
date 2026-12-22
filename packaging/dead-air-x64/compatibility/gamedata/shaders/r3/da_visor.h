@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_VISOR_H
 #define DA_VISOR_H
 

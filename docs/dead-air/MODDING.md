@@ -1742,7 +1742,8 @@ to `xrEngine.exe`, and there is no other compiler. What that means for a mod sha
 (`vulkan-native/SHADERS.md` has the whole binding model):
 
 - DXC's preprocessor reads the source with the engine's include rules and macros and compiles it as
-  HLSL 2018 (2021 for mesh and amplification shaders) with row-major matrices; constant buffers keep
+  HLSL 2018 with row-major matrices, or as HLSL 2021 when the shader and every file it includes say
+  `#pragma hlsl 2021` in their first line, as the game's own do (mesh and amplification shaders are always 2021); constant buffers keep
   Direct3D's packing and an explicit `register()` keeps its slot. The warnings FXC never printed
   (implicit conversions, `for`-scope redefinitions, `register(ps, ...)` effect syntax) stay silent.
 - Extra macros: `GRIZZLY_DXC=1`, `GRIZZLY_VULKAN=1`, `GRIZZLY_SPIRV=1`, `GRIZZLY_SM=66`,
@@ -1973,7 +1974,7 @@ model five times a second while moving (`CSoundRender_Scene::probe_environment`)
 directions from straight up to just below the horizon, 50 m each. A hit above is a cover, a hit
 around counts only on a surface steeper than a slope (ground seen at a grazing angle is no wall),
 and a passable material (a crown, a bush, an invisible wall - the flag the rain goes by) is none.
-Cover, walls, the share of the openings and the mean path to a surface become the EAX listener:
+Cover, walls, the share of the openings and the mean path to a surface become the reverb (OpenAL EFX):
 room level, Sabine decay with the openings as absorbers (0.2-4 s), early reflections from the
 nearest surface and their delay, size and diffusion. The hall of `light_test` comes out at a
 1.7 s tail, a house of the rookie village at 1.2 s, its square at a faint 0.5-0.8 s slapback, the
@@ -1981,10 +1982,10 @@ open air dry. A zone with a room of its own or a script's `set_user_env` still w
 environment glides to the target over a second as before.
 
 A sound the stock occlusion ray finds behind the geometry (`[sound] occlusion_scale`, the gain it
-keeps; passable materials no longer count) now also loses its highs: EAX occlusion of the source, up to 2000 mB at 5 kHz with the lows
+keeps; passable materials no longer count) now also loses its highs: a low-pass filter on the source, up to 2000 mB at 5 kHz with the lows
 left to the stock gain, so the room send dulls too. World ambients and 2D sounds stay clear.
 `snd_geom_reverb` (1; 0 off, 2 logs the probes and the first muffled sounds), `snd_occlusion_hf`
-(2000), session only. Both need EAX (OpenAL Soft's emulation, `snd_efx`).
+(2000), session only. Both need `snd_efx`.
 
 ## Colour grade and foliage saturation
 

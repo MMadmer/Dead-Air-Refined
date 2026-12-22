@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef        HMODEL_H
 #define HMODEL_H
 

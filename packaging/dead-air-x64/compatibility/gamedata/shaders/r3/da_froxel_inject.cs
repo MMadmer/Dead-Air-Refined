@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 #define DA_FROXEL_NO_SAMPLE
 #include "da_froxel.h"

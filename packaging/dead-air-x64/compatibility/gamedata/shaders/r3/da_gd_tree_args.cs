@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // GPU-driven trees (gpudriven.md 3.6 step 2): one DrawIndexedInstanced record (20 bytes) per bin from the
 // cull's counts. A bin's instances start in the refs region of its (prototype, pass) after the lower
 // windows of the same pair.

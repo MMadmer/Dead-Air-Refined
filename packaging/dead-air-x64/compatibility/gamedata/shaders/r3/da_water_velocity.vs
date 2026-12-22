@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Motion vectors of the water surface (phase_water_velocity, docs/dead-air/VULKAN_RENDERER.md 5.4).
 //
 // The forward water geometry again, into $user$velocity: the G-buffer under it holds the bed,

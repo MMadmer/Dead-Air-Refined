@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_WIND_FIELD_H
 #define DA_WIND_FIELD_H
 

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "da_wind_core.h"
 
 // GPU-driven trees (gpudriven.md 3.4): the crown oscillator of every registered root, once per frame -

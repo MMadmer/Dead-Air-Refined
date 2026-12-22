@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // The world cache of the traced light (rt_cache.hlsli, raytracing.md 3.15): every cell's sample of the frame into its resolved
 // light, or every cell cleared (a new cache, a new scene). A cell written this frame blends its sample in (the first
 // one, or a key new to the cell, takes it whole); an unwritten one ages and is let go after its life.

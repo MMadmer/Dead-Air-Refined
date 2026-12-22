@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Ray traced sun shadow (raytracing.md 3.5, 3.10): rays per render pixel toward the sun against the static world, the
 // moving objects and characters near the camera and the player's shadow model (RT_RAYS_SHADOW); vegetation keeps its
 // swaying shadow maps. The near and middle cascades leave the traced casters out while this runs; the accumulation

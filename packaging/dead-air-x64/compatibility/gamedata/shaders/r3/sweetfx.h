@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef PPS_SWEETFX_H
 #define PPS_SWEETFX_H
 

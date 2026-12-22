@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #define DA_COMPUTE
 #include "da_water_ripple.h"
 

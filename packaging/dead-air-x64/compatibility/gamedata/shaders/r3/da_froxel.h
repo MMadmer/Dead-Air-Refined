@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_FROXEL_H
 #define DA_FROXEL_H
 

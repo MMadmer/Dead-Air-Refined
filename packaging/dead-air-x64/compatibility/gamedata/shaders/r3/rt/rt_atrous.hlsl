@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Edge-aware a-trous filter of the traced sun shadow (raytracing.md 3.5): a 3x3 tent with holes (steps of 1 and 3
 // pixels: the spread of two 5x5 B3 passes for a third of their samples), weighted by the distance to the
 // centre's surface plane and the normals, and limited to the penumbra the sun disc throws from the

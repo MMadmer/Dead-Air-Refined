@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
@@ -547,7 +548,7 @@ float3 da_sn_shore(float2 xz, float wet)
 	const float4 bw = float4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y);
 	// how far each texel's ground lies under that level; no solid surface under the water at all is deep
 	const float4 g = float4(v00.x, v10.x, v01.x, v11.x);
-	const float4 under = (g > DA_SN_NONE * 0.5) ? clamp(lvl - g, -2.0, 2.0) : 2.0;
+	const float4 under = select(g > DA_SN_NONE * 0.5, clamp(lvl - g, -2.0, 2.0), (2.0).xxxx);
 	const float relief = 0.016 * da_sn_vnoise(xz * (1.0 / 1.3), 0x93u) + 0.008 * da_sn_vnoise(xz * (1.0 / 0.4), 0x94u) - 0.012;
 	const float u = dot(under, bw) + relief;
 	const float reach = dot(float4(v00.z, v10.z, v01.z, v11.z), bw) * (1.0 - lw);

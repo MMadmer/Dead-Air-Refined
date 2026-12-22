@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_WATER_COMMON_H
 #define DA_WATER_COMMON_H
 

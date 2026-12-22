@@ -40,8 +40,9 @@ constexpr u32 k_cache_magic = 0x314C5844; // "DXL1"
 // The engine's arguments beside the library's own (gvk::shader::CompileArguments, which carries -Zpr). "-I ." makes
 // the shader root the fallback after the including file's folder.
 constexpr const wchar_t* k_engine_args[] = {
-    L"-Wno-conversion", L"-Wno-for-redefinition", L"-Wno-effects-syntax", L"-I", L"."};
-constexpr const wchar_t* k_native_args[] = {L"-I", L"."};
+    L"-Wno-conversion", L"-Wno-for-redefinition", L"-Wno-effects-syntax",
+    L"-Wno-unknown-pragmas", L"-I", L"."};
+constexpr const wchar_t* k_native_args[] = {L"-Wno-unknown-pragmas", L"-I", L"."};
 
 struct DaDxcSetup
 {
@@ -741,8 +742,8 @@ bool da_dxc_compile_engine(pcstr name, const void* source, size_t size, const gv
     compile.defines = defines.data();
     compile.defineCount = u32(defines.size());
     compile.flags = g_dxc.flags;
-    // New-only extensions (mesh, amplification) are written for 2021; the legacy base needs 2018.
-    compile.hlsl = mesh ? 2021 : 2018;
+    // New-only extensions (mesh, amplification) are written for 2021; any other shader states its language.
+    compile.hlsl = mesh ? 2021 : 0;
     compile.args = k_engine_args;
     compile.argCount = u32(std::size(k_engine_args));
     compile.include = &da_dxc_engine_include;

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 // The campfire's divergence with the pressure's boundary mask beside it: fluid_divergence_dafire.ps in the first

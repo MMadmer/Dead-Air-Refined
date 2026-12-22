@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_WATER_RIPPLE_H
 #define DA_WATER_RIPPLE_H
 

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	common_functions_h_included
 #define	common_functions_h_included
 

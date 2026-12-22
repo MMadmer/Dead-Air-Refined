@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_MBLUR_H
 #define DA_MBLUR_H
 

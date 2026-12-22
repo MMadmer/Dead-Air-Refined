@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 
 // The shader fire's smoke puffs (CDaFireEffect::render_smoke): camera-facing quads carrying

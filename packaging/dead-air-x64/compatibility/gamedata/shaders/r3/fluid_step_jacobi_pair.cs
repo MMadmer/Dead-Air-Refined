@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 // Two Jacobi iterations of fluid_step_jacobi_fast.cs in one dispatch: an 8x8x8 brick of cells with two cells of halo

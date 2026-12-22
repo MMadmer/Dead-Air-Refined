@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // XMS UI pictograms (UIShapeStyle.h, Kind::Trefoil and after): solid shapes from signed distances,
 // in units of the glyph's half size with y up. Every function returns the distance to its outline,
 // negative inside; xms_ui_shape.ps turns it into coverage at the screen's own resolution.

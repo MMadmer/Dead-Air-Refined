@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef TREE_INSTANCE_H
 #define TREE_INSTANCE_H
 

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_HUD_LIGHT_H
 #define DA_HUD_LIGHT_H
 

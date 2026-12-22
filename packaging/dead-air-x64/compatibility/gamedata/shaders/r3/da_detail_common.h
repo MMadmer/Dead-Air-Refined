@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_DETAIL_COMMON_H
 #define DA_DETAIL_COMMON_H
 

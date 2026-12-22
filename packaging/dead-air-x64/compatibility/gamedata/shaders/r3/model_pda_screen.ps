@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 
 // 3D PDA screen (the Gunslinger original with our two changes; see models_pda.s).
@@ -51,9 +52,10 @@ float4 problems_main(v2p I)
     // Above 0.27 the UI feed is lost - the model's own dead-screen texture takes over. The
     // live feed maps the (possibly distorted) screen UV through the dialog-face sub-rect;
     // no wrap sampler and no mips on the RT, so the CLAMP/LINEAR smp_rtlinear it is.
-    float4 t_vp2 = (m_affects.x < 0.27f)
+    const float4 dead_screen = s_base.Sample(smp_base, I.tc0);
+    float4 t_vp2 = m_affects.x < 0.27f
         ? s_vp2.Sample(smp_rtlinear, pda_screen_rect.xy + saturate(I.tc0) * pda_screen_rect.zw)
-        : s_base.Sample(smp_base, I.tc0);
+        : dead_screen;
 
     // grain
     float noise = get_noise(I.tc0 * timers.z) * m_affects.x * m_affects.x * 20;

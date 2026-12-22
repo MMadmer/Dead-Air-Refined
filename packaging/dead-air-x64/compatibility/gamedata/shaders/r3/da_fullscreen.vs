@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 
 // [DA_PORT] Full-screen quad for the passes that filter a buffer (see da_reactive.ps,

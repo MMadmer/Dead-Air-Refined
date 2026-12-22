@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	common_iostructs_h_included
 #define	common_iostructs_h_included
 

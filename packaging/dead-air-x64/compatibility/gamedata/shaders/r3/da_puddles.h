@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_PUDDLES_H
 #define DA_PUDDLES_H
 

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef da_sss_h_included
 #define da_sss_h_included
 

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 // One Jacobi iteration of the pressure over the divergence and the boundary mask of fluid_step_divergence_mask.cs:

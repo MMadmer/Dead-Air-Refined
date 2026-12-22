@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // [DA] Water vertex shader.
 //
 // The vertex INPUT is a fixed contract - the declaration is baked into the shipped level.geom

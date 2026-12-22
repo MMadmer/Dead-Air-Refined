@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // What is left of the water knobs after the rework: the things that are genuinely a LOOK and
 // have no physical value to derive them from. Everything that does have one - wave height and
 // length, surface roughness, absorption, foam width, Fresnel - now comes from the engine as a

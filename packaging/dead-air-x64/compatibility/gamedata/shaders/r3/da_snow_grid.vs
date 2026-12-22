@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
@@ -121,13 +122,13 @@ DA_SN_GRID_OUT main(float2 ij : POSITION, uint iid : SV_InstanceID)
 	// The neighbours as the snow lies on them: never under the level of the frozen pond beside them.
 	const float lvl = (da_snow_ice.x > 0.5) ? pond.x : DA_SN_NONE;
 	const float4 hr = float4(hx0, hx1, hz0, hz1);
-	const float4 hn = (hr > DA_SN_NONE * 0.5) ? max(hr, lvl) : hr;
+	const float4 hn = select(hr > DA_SN_NONE * 0.5, max(hr, lvl), hr);
 	const float2 slope = float2(hn.y - hn.x, hn.w - hn.z) / (2.0 * s);
 	// Mostly water: flat, never a cliff. A bank is no cliff toward the water below it either, up to a metre:
 	// its snow runs down the bank to the ice instead of the sheet ending on a row of grid cells.
 	const float4 wn = float4(bx0.z, bx1.z, bz0.z, bz1.z);
 	const float4 jn = abs(hn - hb);
-	const float4 jl = (wn > 0.5 && jn < 1.0) ? 0.0 : jn;
+	const float4 jl = select(and(wn > 0.5, jn < 1.0), (0.0).xxxx, jn);
 	const bool shore = max(max(wn.x, wn.y), max(wn.z, wn.w)) > 0.5 || lvl > DA_SN_NONE * 0.5;
 	// Inside the window a step cuts only where its resolve sees a cliff within half a metre (taper under 1): the base
 	// steps across a cover's footprint by design, and cut there a crate's or a stump's edge tore the grid's triangles

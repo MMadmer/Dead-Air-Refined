@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_GD_TREE_H
 #define DA_GD_TREE_H
 

@@ -18,9 +18,12 @@
 #include "gvk_shader.h"
 #include "gvk_spirv_reflect.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <iterator>
 #include <mutex>
+#include <string_view>
+#include <unordered_set>
 
 namespace gvk::shader
 {
@@ -291,6 +294,72 @@ HRESULT CompileGuarded(IDxcCompiler3* compiler, const DxcBuffer* source, LPCWSTR
     }
 }
 
+// The value of a directive's line ("#  name value"), empty for any other line.
+std::string_view Directive(std::string_view line, std::string_view name)
+{
+    const auto skip = [&line] { line.remove_prefix(std::min(line.find_first_not_of(" \t"), line.size())); };
+    skip();
+    if (!line.starts_with('#'))
+        return {};
+    line.remove_prefix(1);
+    skip();
+    if (!line.starts_with(name))
+        return {};
+    line.remove_prefix(name.size());
+    skip();
+    return line;
+}
+
+// CompileRequest::hlsl of zero. The preprocessor's conditions are ignored: a file a permutation leaves out counts.
+uint32_t StatedLanguage(const CompileRequest& request)
+{
+    struct File
+    {
+        std::string folder;
+        std::string text;
+    };
+    std::vector<File> todo;
+    todo.push_back({ {}, std::string(request.source, request.size) });
+    std::unordered_set<std::string> seen;
+    while (!todo.empty())
+    {
+        const File file = std::move(todo.back());
+        todo.pop_back();
+        bool stated = false;
+        for (std::string_view rest = file.text; !rest.empty();)
+        {
+            const size_t end = std::min(rest.find('\n'), rest.size());
+            const std::string_view line = rest.substr(0, end);
+            rest.remove_prefix(std::min(end + 1, rest.size()));
+
+            if (const std::string_view pragma = Directive(line, "pragma"); pragma.starts_with("hlsl"))
+            {
+                stated |= pragma.find("2021") != std::string_view::npos;
+                continue;
+            }
+            const std::string_view include = Directive(line, "include");
+            if (include.empty() || !request.include || (include[0] != '"' && include[0] != '<'))
+                continue;
+            const size_t close = include.find(include[0] == '"' ? '"' : '>', 1);
+            if (close == std::string_view::npos)
+                continue;
+            const std::string name(include.substr(1, close - 1));
+            for (const std::string& path : { file.folder + name, name })
+            {
+                std::string text;
+                if (!request.include(request.user, path.c_str(), text))
+                    continue;
+                if (seen.insert(path).second)
+                    todo.push_back({ path.substr(0, path.find_last_of("/\\") + 1), std::move(text) });
+                break;
+            }
+        }
+        if (!stated)
+            return 2018;
+    }
+    return 2021;
+}
+
 // One DXC run with the fixed arguments up to `fixedCount`.
 bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& result)
 {
@@ -314,7 +383,7 @@ bool Run(const CompileRequest& request, uint32_t fixedCount, CompileResult& resu
     text.push_back(L"-T");
     text.push_back(Widen(request.target));
     text.push_back(L"-HV");
-    text.push_back(request.hlsl == 2018 ? L"2018" : L"2021");
+    text.push_back(std::to_wstring(request.hlsl ? request.hlsl : StatedLanguage(request)));
     for (uint32_t i = 0; i < request.defineCount; ++i)
     {
         const Define& define = request.defines[i];

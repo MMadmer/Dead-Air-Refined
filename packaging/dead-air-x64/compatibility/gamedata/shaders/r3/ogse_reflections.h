@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef OGSE_REFLECTIONS_H
 #define OGSE_REFLECTIONS_H
 // [DA_PORT] Water/puddle SSR. The ray-march is ported from IX-Ray 1.6 (STCoP)

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // The device part's probe (da_rt_device.cpp), dispatched once at renderer start: a ray against the
 // empty scene misses, so every texel of the output is the miss value plus its input texel. The other
 // bindings of the root signature are read only for a valid bindless index, which the probe never

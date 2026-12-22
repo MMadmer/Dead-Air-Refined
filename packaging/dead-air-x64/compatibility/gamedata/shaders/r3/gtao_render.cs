@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Dead Air: Refined - GTAO render pass as a compute shader (the DirectX 12 async path,
 // phase_gtao_cs). The body is gtao_render_pixel (gtao.h), shared with gtao_render.ps, so both
 // write the same (view-z, raw occlusion) into $user$gtao_0.

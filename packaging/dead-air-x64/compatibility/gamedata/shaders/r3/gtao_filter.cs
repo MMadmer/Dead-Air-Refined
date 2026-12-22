@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Dead Air: Refined - guided GTAO filter as a compute shader (the DirectX 12 async path,
 // phase_gtao_cs). The body is gtao_filter_pixel (gtao.h), shared with gtao_filter.ps, so both
 // write the same final AO into $user$ssao_temp.

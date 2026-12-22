@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	da_rt_consumer_h_included
 #define	da_rt_consumer_h_included
 

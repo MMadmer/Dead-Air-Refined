@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef EXTCOMMON_H_INCLUDED
 #define EXTCOMMON_H_INCLUDED
 

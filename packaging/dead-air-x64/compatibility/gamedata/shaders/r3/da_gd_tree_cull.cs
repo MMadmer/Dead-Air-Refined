@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "da_gd_frustum.h"
 
 // GPU-driven trees (gpudriven.md 3.6): the cull of one view. It selects, per tree instance, what

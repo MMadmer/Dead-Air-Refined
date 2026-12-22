@@ -108,7 +108,8 @@ struct v2p { float2 Tex0 : TEXCOORD0; float4 Color : COLOR; float4 HPos : SV_Pos
 float4 main(v2p I) : SV_Target { return s_base.Sample(smp, I.Tex0) * I.Color; })";
 
 // A screen's pixel shader sees the defines the engine's own compile gives every shader of r3 (da_dxc.cpp).
-constexpr const wchar_t* kCompileArgs[] = { L"-Wno-conversion", L"-Wno-for-redefinition", L"-Wno-effects-syntax", L"-I", L".",
+constexpr const wchar_t* kCompileArgs[] = { L"-Wno-conversion", L"-Wno-for-redefinition", L"-Wno-effects-syntax",
+    L"-Wno-unknown-pragmas", L"-I", L".",
     L"-D", L"GRIZZLY_DXC=1", L"-D", L"GRIZZLY_VULKAN=1" };
 
 struct QuadConstants
@@ -166,7 +167,6 @@ bool compile(pcstr source, size_t size, pcstr name, pcstr target, bool includes,
     request.name = name;
     request.entry = "main";
     request.target = target;
-    request.hlsl = 2018;
     request.args = kCompileArgs;
     request.argCount = u32(std::size(kCompileArgs));
     request.include = includes ? &include_shader : nullptr;

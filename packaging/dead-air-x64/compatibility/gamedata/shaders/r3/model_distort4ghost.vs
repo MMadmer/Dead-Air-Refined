@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 #include "skin.h"
 

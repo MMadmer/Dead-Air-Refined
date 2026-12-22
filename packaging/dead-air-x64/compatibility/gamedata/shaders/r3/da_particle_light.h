@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_PARTICLE_LIGHT_H
 #define DA_PARTICLE_LIGHT_H
 

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	SKIN_H
 #define SKIN_H
 

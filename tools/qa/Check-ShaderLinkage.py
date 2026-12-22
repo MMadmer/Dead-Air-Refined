@@ -188,8 +188,9 @@ LIBRARY_ARGS = ("-spirv", "-fspv-target-env=vulkan1.3", "-fvk-use-dx-layout", "-
                 "-fvk-u-shift", "4000", "0", "-Zpr", "-D", "GRIZZLY_SPIRV=1", "-Wno-vk-ignored-features",
                 "-Wno-vk-emulated-features", "-fspv-use-unknown-image-format")
 # da_dxc.cpp k_engine_args and k_native_args.
-ENGINE_ARGS = ("-Wno-conversion", "-Wno-for-redefinition", "-Wno-effects-syntax", "-I", ".")
-NATIVE_ARGS = ("-I", ".")
+ENGINE_ARGS = ("-Wno-conversion", "-Wno-for-redefinition", "-Wno-effects-syntax", "-Wno-unknown-pragmas",
+               "-I", ".")
+NATIVE_ARGS = ("-Wno-unknown-pragmas", "-I", ".")
 # A release build's flags (CompileOptimizeMore).
 OPTIMIZE = ("-O3",)
 ENGINE_MODEL_CAP = 0x66
@@ -1061,6 +1062,7 @@ class Once:
 
 
 INCLUDE = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*["<]([^">\r\n]+)[">]', re.M)
+PRAGMA_2021 = re.compile(rb'^[ \t]*#[ \t]*pragma[ \t]+hlsl[ \t]+2021\b', re.M)
 IDENT = re.compile(rb"[A-Za-z_]\w*")
 
 
@@ -1076,10 +1078,15 @@ class Builder:
     def tokens(self, path, native=False):
         """Every identifier of the file and of every file it can include (conditions ignored): a define named
         nowhere in them cannot change what the file compiles to."""
-        return self._tokens.get((path, native), lambda: self._closure(path, native))
+        return self._tokens.get((path, native), lambda: self._closure(path, native))[0]
+
+    def language(self, path, native=False):
+        """The language the files state (gvk_shader_compile.cpp StatedLanguage): 2021 when the file and every file
+        it can include carry "#pragma hlsl 2021", else 2018."""
+        return self._tokens.get((path, native), lambda: self._closure(path, native))[1]
 
     def _closure(self, path, native):
-        seen, todo, words = set(), [path], set()
+        seen, todo, words, language = set(), [path], set(), 2021
         while todo:
             p = todo.pop()
             if p in seen:
@@ -1089,6 +1096,8 @@ class Builder:
             if data is None:
                 continue
             words.update(IDENT.findall(data))
+            if not PRAGMA_2021.search(data):
+                language = 2018
             folder = p.rsplit("/", 1)[0] + "/" if "/" in p else ""
             for inc in INCLUDE.findall(data):
                 name = inc.decode("latin-1")
@@ -1099,7 +1108,7 @@ class Builder:
                     if not native and candidate.lower().startswith("r3/") and self.tree.lookup(candidate[3:]):
                         todo.append(candidate[3:].lower())
                         break
-        return frozenset(w.decode() for w in words)
+        return frozenset(w.decode() for w in words), language
 
     def build(self, stage, name, defines):
         """One stage as CreateShader compiles it. defines: "NAME=value" strings (the engine's options)."""
@@ -1139,8 +1148,8 @@ class Builder:
         if mesh and self.model < MESH_MIN_MODEL:
             return Built(error="mesh and amplification shaders need shader model 6.5")
         leaf = path.rsplit("/", 1)[-1]
-        spirv, msg = self.dxc.compile(text, leaf, entry, engine_target(stage, self.model), 2021 if mesh else 2018,
-                                      pairs + self.macros, ENGINE_ARGS)
+        spirv, msg = self.dxc.compile(text, leaf, entry, engine_target(stage, self.model),
+                                      2021 if mesh else self.language(path), pairs + self.macros, ENGINE_ARGS)
         if spirv is None:
             return Built(error=first_error(msg))
         try:
@@ -1175,8 +1184,8 @@ class Builder:
             return Built(missing=True)
         key = ("loading", path)
         return self._built.get(key, lambda: self._finish(
-            self.dxc.compile(text, path.rsplit("/", 1)[-1], "main", "ps_6_0", 2018, (), ENGINE_ARGS, native=True,
-                             optimize=False)))
+            self.dxc.compile(text, path.rsplit("/", 1)[-1], "main", "ps_6_0", self.language(path, True), (),
+                             ENGINE_ARGS, native=True, optimize=False)))
 
     def _finish(self, compiled):
         spirv, msg = compiled

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_DETAIL_MESH_H
 #define DA_DETAIL_MESH_H
 

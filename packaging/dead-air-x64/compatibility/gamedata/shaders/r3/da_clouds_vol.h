@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_CLOUDS_VOL_H
 #define DA_CLOUDS_VOL_H
 

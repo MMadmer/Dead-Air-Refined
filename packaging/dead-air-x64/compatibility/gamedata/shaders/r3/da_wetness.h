@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_WETNESS_H
 #define DA_WETNESS_H
 

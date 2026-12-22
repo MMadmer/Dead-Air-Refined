@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Edge-aware a-trous filter of the accumulated global illumination (raytracing.md 3.11): a 3x3 kernel with holes, weighted by the distance to the centre's surface plane, the normals and the luminance - the latter
 // loosened where the history is young (few frames: noisier) and tightened where it is long, so a settled image keeps
 // its contact shading while a fresh one loses its noise. Several passes with growing steps: 1, 3 and 6 pixels of a 3x3 tent spread the light as

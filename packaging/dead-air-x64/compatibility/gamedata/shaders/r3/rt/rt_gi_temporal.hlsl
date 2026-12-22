@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // The traced global illumination at full resolution, accumulated over frames (raytracing.md 3.11). Every render pixel takes
 // this frame's samples around it - the 3x3 traced blocks at half resolution, the 3x3 pixels at full - weighted by
 // distance, depth and normal; its history follows the surface (the motion vectors where drawn, else the camera's own

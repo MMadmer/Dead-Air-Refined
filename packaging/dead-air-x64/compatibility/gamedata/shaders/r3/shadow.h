@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	SHADOW_H
 #define SHADOW_H
 
@@ -204,7 +205,7 @@ float shadow_extreme_quality( float3 tc )
         [unroll]for( col = -BFS2; col <= BFS2; col += 2 )
         {
             float4 d4 = s_smap.Gather( smp_nofilter, SMAP_TC(tc.xy), int2( col, row ) );
-            float4 b4 = ( tc.zzzz <= d4 ) ? (0.0f).xxxx : (1.0f).xxxx;
+            float4 b4 = select( tc.zzzz <= d4, (0.0f).xxxx, (1.0f).xxxx );
 
             blockerCount += dot( b4, (1.0f).xxxx );
             avgBlockerDepth += dot( d4, b4 );
@@ -279,7 +280,7 @@ float shadow_extreme_quality( float3 tc )
                                                    int2( col, row ) );
 #else // SM_4_1
             float4 d4 = s_smap.Gather( smp_linear, SMAP_TC(tc.xy), int2( col, row ) );
-            v1[(col+FS2)/2] = ( tc.zzzz <= d4 ) ? (1.0f).xxxx : (0.0f).xxxx;
+            v1[(col+FS2)/2] = select( tc.zzzz <= d4, (1.0f).xxxx, (0.0f).xxxx );
 #endif
 #else
             v1[(col+FS2)/2].w = ( ( vmask[ col + FS2 + 0 ] & ( uint(1) << uint( row + FS2 + 0 ) ) ) ? 1.0f : 0.0f );
@@ -372,9 +373,9 @@ float shadow_extreme_quality_fused( float3 tc )
 			d4.y = s_smap.SampleLevel( smp_nofilter, SMAP_TC(tc.xy + (1.0f/SMAP_size) * float2( col+1, row+1 )), 0 ).x;
 			d4.x = s_smap.SampleLevel( smp_nofilter, SMAP_TC(tc.xy + (1.0f/SMAP_size) * float2( col, row+1 )), 0 ).x;
 #endif
-            float4 b4  = ( tc.zzzz <= d4 ) ? (0.0f).xxxx : (1.0f).xxxx;
+            float4 b4  = select( tc.zzzz <= d4, (0.0f).xxxx, (1.0f).xxxx );
 
-            v1[(col+FS2)/2] = ( tc.zzzz <= d4 ) ? (1.0f).xxxx : (0.0f).xxxx;
+            v1[(col+FS2)/2] = select( tc.zzzz <= d4, (1.0f).xxxx, (0.0f).xxxx );
             blockerCount += dot( b4, (1.0).xxxx );
             avgBlockerDepth += dot( d4, b4 );
 

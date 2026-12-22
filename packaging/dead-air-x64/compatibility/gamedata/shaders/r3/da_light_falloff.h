@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef da_light_falloff_h_included
 #define da_light_falloff_h_included
 

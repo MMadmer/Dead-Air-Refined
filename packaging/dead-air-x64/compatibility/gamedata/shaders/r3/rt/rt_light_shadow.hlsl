@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Ray traced shadows of the local lamps (raytracing.md 3.12, 3.15): every lamp the tier traces in one pass, two bits a
 // lamp (the count of its rays that reached the pixel) in one texel, which the lamps' volumes read in place of their shadow maps - or of no shadow at all, for the lamps the stock
 // lit unshadowed (da_light_volume.ps). A ray leaves every render pixel's surface toward a point of the lamp's bulb (its

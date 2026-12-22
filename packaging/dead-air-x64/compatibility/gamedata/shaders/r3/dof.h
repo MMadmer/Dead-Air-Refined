@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	DOF_H_INCLUDED
 #define	DOF_H_INCLUDED
 

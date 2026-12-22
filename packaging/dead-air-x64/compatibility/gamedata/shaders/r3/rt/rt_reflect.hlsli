@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	rt_reflect_hlsli_included
 #define	rt_reflect_hlsli_included
 

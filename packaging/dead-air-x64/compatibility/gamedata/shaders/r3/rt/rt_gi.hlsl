@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Ray traced diffuse global illumination (raytracing.md 3.11, 3.15): the light that bounces. The combine keeps the stock
 // ambient - the sky over the lightmap's baked hemisphere and the ambient fill, the level's art - and adds what a bake
 // cannot know: the light of the sun, the lamps, the fires and the player's torch coming back off what they lit, colour

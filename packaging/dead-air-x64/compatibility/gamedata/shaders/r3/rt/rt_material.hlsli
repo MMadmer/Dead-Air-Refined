@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	rt_material_hlsli_included
 #define	rt_material_hlsli_included
 

@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include	"common.h"
 
 #if defined(USE_R2_STATIC_SUN) && !defined(USE_LM_HEMI)

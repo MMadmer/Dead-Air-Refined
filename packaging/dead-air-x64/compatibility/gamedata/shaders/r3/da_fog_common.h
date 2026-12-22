@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_FOG_COMMON_H_INCLUDED
 #define DA_FOG_COMMON_H_INCLUDED
 

@@ -15,8 +15,10 @@ param(
     [int]$SettleMs = 20000,
     [int]$FpsMs = 15000,
     [int]$Seconds = 300,
-    # A folder of engine modules to stage in place of bind\Release (a kept build, the live game).
+    # A folder of engine modules to stage in place of bin\x64\Release (a kept build, the live game).
     [string]$Bin = '',
+    # A gamedata overlay to stage in place of the working tree's (the shaders the kept build was made with).
+    [string]$Overlay = '',
     # Command line arguments added to every run (a switch under measurement).
     [string]$Extra = '',
     # Lua assignments for the scenario beside its timings (qa_render_cmds = {...}: console commands once the level stands).
@@ -46,6 +48,7 @@ for ($n = 1; $n -le $Runs; $n++) {
                 Globals = $globals; PreCommands = $commands; Out = $Out; Rig = $Rig
             }
             if ($Bin) { $with.Bin = $Bin }
+            if ($Overlay) { $with.Overlay = $Overlay }
             $lines = & $stand @with 2>&1 | ForEach-Object { "$_" }
         } finally {
             Stop-Process -Id $smi.Id -ErrorAction SilentlyContinue

@@ -327,7 +327,9 @@ struct CompileRequest
     const Define* defines = nullptr;
     uint32_t defineCount = 0;
     uint32_t flags = 0;           // CompileFlags
-    uint32_t hlsl = 2018;         // language version: 2018 or 2021
+    // The language version, 0 = what the files state: 2021 when the source and every file it can include carry
+    // "#pragma hlsl 2021", else 2018 (the original game's shaders and those of mods written for them).
+    uint32_t hlsl = 0;
     const wchar_t* const* args = nullptr; // further DXC arguments, passed as they are
     uint32_t argCount = 0;
     IncludeFn include = nullptr;  // null: a self-contained source

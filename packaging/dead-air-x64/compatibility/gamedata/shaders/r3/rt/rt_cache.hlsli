@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	rt_cache_hlsli_included
 #define	rt_cache_hlsli_included
 

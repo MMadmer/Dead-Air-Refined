@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 //	One step of the ripple field's wave motion, in Fourier space (Tessendorf's eWave, 2014).
 //
 //	The real-space pass (da_water_ripple.ps) packs the field as one complex texture, height in

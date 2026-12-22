@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef DA_BLOOM_H
 #define DA_BLOOM_H
 

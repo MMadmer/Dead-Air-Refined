@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // GPU-driven trees (gpudriven.md 3.6 step 3): every instance the cull kept goes to its slot of its bin in
 // the refs stream (the per-instance GDREF of the draws): refs[record.StartInstance + slot] = instance.
 

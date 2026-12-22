@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Pre-skinning of a character for its acceleration structure (raytracing.md 3.8): the bind-pose vertices
 // (the model's own vertBoned* data, uploaded once per model) through this frame's bone palette,
 // exactly as the skinning vertex shaders and the software skinner blend them, into the vertex

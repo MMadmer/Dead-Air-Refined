@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Ray traced reflections of glossy surfaces (raytracing.md 3.9): DOOM Eternal's coverage (raygenreflections traces every
 // glossy pixel the screen space cannot answer) where the engine reflected only the sky's cube. Half resolution: one
 // pixel of each 2x2 block per frame, the block's four pixels in turn (DOOM's per-frame sub-pixel offset);

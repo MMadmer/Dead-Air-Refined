@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef SLOAD_H
 #define SLOAD_H
 

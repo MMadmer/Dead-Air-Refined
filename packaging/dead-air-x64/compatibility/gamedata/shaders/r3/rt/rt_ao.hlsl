@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // Ray traced ambient occlusion (raytracing.md 3.6): one cosine-weighted ray around the G-buffer normal,
 // against the static world, tree trunks near their roots and the moving objects the scene tracks.
 // Grass and crowns are receivers only (they sway). A trunk occludes from outside only: an upgraded

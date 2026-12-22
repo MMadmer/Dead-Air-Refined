@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 // r__rt_debug views (raytracing.md 4.1): 1 the sun mask, 2 the occlusion, 3 the reflections, 4 the albedo a
 // primary ray finds against the G-buffer's own (left half traced, right half G-buffer), which is
 // what proves the vertex and texture decode of the hit shading, 5 the glossy surfaces' reflections

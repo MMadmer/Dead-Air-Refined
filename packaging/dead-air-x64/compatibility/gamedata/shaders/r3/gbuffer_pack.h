@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #ifndef	gbuffer_pack_h_included
 #define	gbuffer_pack_h_included
 

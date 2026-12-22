@@ -1,3 +1,4 @@
+#pragma hlsl 2021
 #include "common.h"
 #ifndef DA_PARTICLE_UNLIT
 #include "da_particle_light.h"
