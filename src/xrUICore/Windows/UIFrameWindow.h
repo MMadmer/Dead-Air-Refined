@@ -6,24 +6,24 @@ class CUIStatic;
 
 class XRUICORE_API CUIFrameWindow : public CUIWindow, public ITextureOwner
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     CUIFrameWindow(pcstr window_name);
 
-    virtual void SetTextureRect(const Frect& r){};
-    virtual const Frect& GetTextureRect() const { return m_tex_rect[fmBK]; }
-    virtual void SetWndSize(const Fvector2& size);
+    void SetTextureRect(const Frect& r) override{};
+    const Frect& GetTextureRect() const override { return m_tex_rect[fmBK]; }
+    void SetWndSize(const Fvector2& size) override;
 
-    virtual void SetTextureColor(u32 color) { m_texture_color = color; }
-    virtual u32 GetTextureColor() const { return m_texture_color; }
+    void SetTextureColor(u32 color) override { m_texture_color = color; }
+    u32 GetTextureColor() const override { return m_texture_color; }
     u32 ShapeTint() const override { return GetTextureColor(); }
-    virtual bool InitTexture(pcstr texture, bool fatal = true);
-    virtual bool InitTextureEx(pcstr texture, pcstr shader, bool fatal = true);
+    bool InitTexture(pcstr texture, bool fatal = true) override;
+    bool InitTextureEx(pcstr texture, pcstr shader, bool fatal = true) override;
 
-    virtual void SetStretchTexture(bool stretch) {}
-    virtual bool GetStretchTexture() { return false; };
-    virtual void Draw();
+    void SetStretchTexture(bool stretch) override {}
+    bool GetStretchTexture() override { return false; };
+    void Draw() override;
 
     CUIStatic* GetTitleText(bool create_on_demand = false);
 

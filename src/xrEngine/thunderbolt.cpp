@@ -87,7 +87,7 @@ SThunderboltCollection::~SThunderboltCollection()
 //----------------------------------------------------------------------------------------------
 CEffect_Thunderbolt::CEffect_Thunderbolt()
 {
-    current = 0;
+    current = nullptr;
     life_time = 0.f;
     state = stIdle;
     next_lightning_time = 0.f;
@@ -310,7 +310,7 @@ void CEffect_Thunderbolt::Bolt(const CEnvDescriptorMixer& currentEnv)
     else
     {
         next_lightning_time = Device.fTimeGlobal + period + Random.randF(-period * 0.3f, period * 0.3f);
-        current->snd.play_no_feedback(0, 0, dist / 300.f, &pos, 0, 0, &Fvector2().set(dist / 2, dist * 2.f));
+        current->snd.play_no_feedback(nullptr, 0, dist / 300.f, &pos, nullptr, nullptr, &Fvector2().set(dist / 2, dist * 2.f));
     }
 
     current_direction.invert(); // for env-sun

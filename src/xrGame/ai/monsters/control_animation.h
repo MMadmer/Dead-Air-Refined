@@ -49,7 +49,7 @@ struct SAnimationSignalEventData : public ControlCom::IEventData
 
 class CControlAnimation : public CControl_ComPure<SControlAnimationData>
 {
-    typedef CControl_ComPure<SControlAnimationData> inherited;
+    using inherited = CControl_ComPure<SControlAnimationData>;
 
     IKinematicsAnimated* m_skeleton_animated;
 

@@ -50,7 +50,7 @@ private:
 
 public:
     Vision(IGameObject const* owner);
-    virtual ~Vision();
+    ~Vision() override;
     xr_vector<feel_visible_Item> feel_visible;
 
 public:

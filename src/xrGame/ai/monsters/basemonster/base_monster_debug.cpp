@@ -462,7 +462,7 @@ void add_debug_info(debug::text_tree& root_s, CScriptEntityAction* p_action)
         return;
     }
 
-    typedef debug::text_tree TextTree;
+    using TextTree = debug::text_tree;
 
     root_s.add_line("Time_Over", p_action->CheckIfTimeOver());
     root_s.add_line("Action_Completed", p_action->CheckIfActionCompleted());
@@ -528,7 +528,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
         return;
     }
 
-    typedef debug::text_tree TextTree;
+    using TextTree = debug::text_tree;
 
     //-----------------------------------------------
     // General
@@ -894,7 +894,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
     TextTree& sound_player_s = controller_s.find_or_add("Sound_Player");
     sound_player_s.add_line("Num_Sounds", sound().objects().size());
 
-    typedef CSoundPlayer::SOUND_COLLECTIONS::const_iterator SoundIterator;
+    using SoundIterator = CSoundPlayer::SOUND_COLLECTIONS::const_iterator;
 
     u32 object_count = 0;
     for (SoundIterator i = sound().objects().begin(), e = sound().objects().end(); i != e; ++i)
@@ -904,7 +904,7 @@ void CBaseMonster::add_debug_info(debug::text_tree& root_s)
 
     TextTree& now_playing_s = sound_player_s.add_line("Objects", object_count);
 
-    typedef xr_vector<CSoundPlayer::CSoundSingle>::const_iterator SoundSingleIterator;
+    using SoundSingleIterator = xr_vector<CSoundPlayer::CSoundSingle>::const_iterator;
 
     index = 1;
     for (SoundSingleIterator i = sound().playing_sounds().begin(), e = sound().playing_sounds().end(); i != e; ++i)

@@ -80,7 +80,7 @@ void CUIPdaWnd::Init()
     CUIXml uiXml;
     uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, PDA_XML);
 
-    m_pActiveDialog = NULL;
+    m_pActiveDialog = nullptr;
     m_sActiveSection = "";
 
     CUIXmlInit::InitWindow(uiXml, "main", 0, this);

@@ -19,7 +19,7 @@ class CGameObject;
 class ai_obstacle
 {
 public:
-    typedef moving_objects::AREA AREA;
+    using AREA = moving_objects::AREA;
 
 private:
     enum
@@ -28,7 +28,7 @@ private:
     };
 
 private:
-    typedef Fplane CPlanesArray[PLANE_COUNT];
+    using CPlanesArray = Fplane[PLANE_COUNT];
 
 private:
     struct CPlanes

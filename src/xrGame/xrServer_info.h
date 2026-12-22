@@ -5,7 +5,7 @@
 #include "xrCore/fastdelegate.h"
 #include "file_transfer.h"
 
-typedef fastdelegate::FastDelegate<void(ClientID const&)> svinfo_upload_complete_cb;
+using svinfo_upload_complete_cb = fastdelegate::FastDelegate<void(ClientID const&)>;
 
 class server_info_uploader : Noncopyable
 {

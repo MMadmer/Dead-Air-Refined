@@ -38,7 +38,7 @@ IC CAgentLocationManager::CDangerLocationPtr CAgentLocationManager::location(con
         std::find_if(m_danger_locations.begin(), m_danger_locations.end(), CRemoveDangerObject(object));
     if (I != m_danger_locations.end())
         return (*I);
-    return (0);
+    return (nullptr);
 }
 
 const CAgentLocationManager::LOCATIONS& CAgentLocationManager::locations() const { return (m_danger_locations); }

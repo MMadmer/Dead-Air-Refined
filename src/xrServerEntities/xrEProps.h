@@ -20,17 +20,17 @@ enum EItemType
     TYPE_OBJECT = 1
 };
 
-typedef fastdelegate::FastDelegate1<ListItemsVec&> TOnILItemsFocused;
-typedef fastdelegate::FastDelegate0<> TOnILCloseEvent;
-typedef fastdelegate::FastDelegate3<LPCSTR, LPCSTR, EItemType> TOnItemRename;
-typedef fastdelegate::FastDelegate3<LPCSTR, EItemType, bool&> TOnItemRemove;
-typedef fastdelegate::FastDelegate0<> TOnItemAfterRemove;
-typedef fastdelegate::FastDelegate0<> TOnCloseEvent;
-typedef fastdelegate::FastDelegate0<> TOnModifiedEvent;
+using TOnILItemsFocused = fastdelegate::FastDelegate1<ListItemsVec&>;
+using TOnILCloseEvent = fastdelegate::FastDelegate0<>;
+using TOnItemRename = fastdelegate::FastDelegate3<LPCSTR, LPCSTR, EItemType>;
+using TOnItemRemove = fastdelegate::FastDelegate3<LPCSTR, EItemType, bool&>;
+using TOnItemAfterRemove = fastdelegate::FastDelegate0<>;
+using TOnCloseEvent = fastdelegate::FastDelegate0<>;
+using TOnModifiedEvent = fastdelegate::FastDelegate0<>;
 
 #ifdef __BORLANDC__
 #include "mxPlacemnt.hpp"
-typedef fastdelegate::FastDelegate1<TElTreeItem*> TOnILItemFocused;
+using TOnILItemFocused = fastdelegate::FastDelegate1<TElTreeItem*>;
 //---------------------------------------------------------------------------
 void XR_EPROPS_API CheckWindowPos(TForm* form);
 //---------------------------------------------------------------------------

@@ -269,7 +269,7 @@ CLensFlare::CLensFlare()
     LightColor.set(0xFFFFFFFF);
     fGradientValue = 0.f;
 
-    m_Current = 0;
+    m_Current = nullptr;
 
     m_State = lfsNone;
     m_StateBlend = 0.f;

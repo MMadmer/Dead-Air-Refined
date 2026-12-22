@@ -203,8 +203,8 @@ void dxEnvironmentRender::lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRe
     _RELEASE(e1);
 
     const bool menu_pp = g_pGamePersistent->OnRenderPPUI_query();
-    e0 = menu_pp ? 0 : pA->sky_texture_env->surface_get();
-    e1 = menu_pp ? 0 : pB->sky_texture_env->surface_get();
+    e0 = menu_pp ? nullptr : pA->sky_texture_env->surface_get();
+    e1 = menu_pp ? nullptr : pB->sky_texture_env->surface_get();
     t_envmap_0->surface_set(e0);
     _RELEASE(e0);
     t_envmap_1->surface_set(e1);

@@ -17,7 +17,7 @@ class CPHCondition;
 class CPHAction;
 struct SPHNetState;
 class CPHSynchronize;
-typedef xr_vector<std::pair<CPHSynchronize*, SPHNetState>> V_PH_WORLD_STATE;
+using V_PH_WORLD_STATE = xr_vector<std::pair<CPHSynchronize*, SPHNetState>>;
 
 class CPHMesh
 {
@@ -96,8 +96,8 @@ public:
     // IC	dSpaceID					GetSpace						()			{return Space;}	;
     IC bool Exist() { return b_exist; }
     void Create(bool mt, CObjectSpace* os, CObjectList* lo);
-    void SetGravity(float g);
-    IC float Gravity() { return m_gravity; }
+    void SetGravity(float g) override;
+    IC float Gravity() override { return m_gravity; }
     void AddObject(CPHObject* object);
     void AddUpdateObject(CPHUpdateObject* object);
     void AddRecentlyDisabled(CPHObject* object);
@@ -106,30 +106,30 @@ public:
     void RemoveUpdateObject(PH_UPDATE_OBJECT_I i);
     dGeomID GetMeshGeom() { return Mesh.GetGeom(); }
     IC dGeomID GetMotionRayGeom() { return m_motion_ray; }
-    void SetStep(float s);
+    void SetStep(float s) override;
     void Destroy();
     IC float FrameTime(bool frame_mark) { return b_frame_mark == frame_mark ? m_frame_time : m_previous_frame_time; }
     void FrameStep(dReal step = 0.025f);
-    void Step();
+    void Step() override;
     void StepTouch();
     void CutVelocity(float l_limit, float a_limit);
     void GetState(V_PH_WORLD_STATE& state);
-    void Freeze();
-    void UnFreeze();
+    void Freeze() override;
+    void UnFreeze() override;
     void AddFreezedObject(CPHObject* obj);
     void RemoveFreezedObject(PH_OBJECT_I i);
     bool IsFreezed();
-    IC bool Processing() { return b_processing; }
-    u32 CalcNumSteps(u32 dTime);
+    IC bool Processing() override { return b_processing; }
+    u32 CalcNumSteps(u32 dTime) override;
     u16 ObjectsNumber();
     u16 UpdateObjectsNumber();
     IC u16 StepsShortCnt() { return m_steps_short_num; }
-    u64& StepsNum() { return m_steps_num; }
-    float FrameTime() { return m_frame_time; }
+    u64& StepsNum() override { return m_steps_num; }
+    float FrameTime() override { return m_frame_time; }
     ContactCallbackFun* default_contact_shotmark() { return m_default_contact_shotmark; }
     ContactCallbackFun* default_character_contact_shotmark() { return m_default_character_contact_shotmark; }
-    void set_default_contact_shotmark(ContactCallbackFun* f) { m_default_contact_shotmark = f; }
-    void set_default_character_contact_shotmark(ContactCallbackFun* f) { m_default_character_contact_shotmark = f; }
+    void set_default_contact_shotmark(ContactCallbackFun* f) override { m_default_contact_shotmark = f; }
+    void set_default_character_contact_shotmark(ContactCallbackFun* f) override { m_default_character_contact_shotmark = f; }
     void NetRelcase(CPhysicsShell* s);
     CObjectSpace& ObjectSpace()
     {
@@ -145,15 +145,15 @@ public:
 	void AddCall(CPHCondition* c, CPHAction* a) override;
 
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRender() override;
 #endif
-    virtual void OnFrame();
-    virtual const PHWorldStatistics& GetStats() override { return stats; }
-    virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
+    void OnFrame() override;
+    const PHWorldStatistics& GetStats() override { return stats; }
+    void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
 
 private:
-    void StepNumIterations(int num_it);
-    void set_step_time_callback(PhysicsStepTimeCallback* cb) { physics_step_time_callback = cb; }
+    void StepNumIterations(int num_it) override;
+    void set_step_time_callback(PhysicsStepTimeCallback* cb) override { physics_step_time_callback = cb; }
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

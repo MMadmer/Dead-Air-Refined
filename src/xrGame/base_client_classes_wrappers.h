@@ -24,9 +24,9 @@ class FactoryObjectWrapperTpl : public TBase, public luabind::wrap_base
 {
 public:
     FactoryObjectWrapperTpl() = default;
-    virtual ~FactoryObjectWrapperTpl() = default;
+    ~FactoryObjectWrapperTpl() override = default;
 
-    virtual IFactoryObject* _construct()
+    IFactoryObject* _construct() override
     {
         return (luabind::call_member<IFactoryObject*>(this, "_construct"));
     }
@@ -37,7 +37,7 @@ public:
 
 private:
     // not exported
-    virtual CLASS_ID& GetClassId() override
+    CLASS_ID& GetClassId() override
     {
         static CLASS_ID id = -1;
         return id;
@@ -51,14 +51,14 @@ class ISheduledWrapper : public TBase, public TClasses...
 {
 public:
     ISheduledWrapper() = default;
-    virtual ~ISheduledWrapper() = default;
+    ~ISheduledWrapper() override = default;
 
-    virtual float shedule_Scale() const
+    float shedule_Scale() const override
     {
         return 1;
     }
 
-    virtual void shedule_Update(u32 dt)
+    void shedule_Update(u32 dt) override
     {
         TBase::shedule_Update(dt);
     }
@@ -71,7 +71,7 @@ class IRenderableWrapper : public TBaseClasses...
 {
 public:
     IRenderableWrapper() = default;
-    virtual ~IRenderableWrapper() = default;
+    ~IRenderableWrapper() override = default;
 };
 
 using CIRenderableWrapper = IRenderableWrapper<IRenderable, luabind::wrap_base>;
@@ -84,7 +84,7 @@ class CGameObjectWrapper : public CGameObjectIRenderable
 {
 public:
     CGameObjectWrapper() = default;
-    virtual ~CGameObjectWrapper() = default;
+    ~CGameObjectWrapper() override = default;
 
     virtual bool use(CGameObject* who_use)
     {
@@ -96,7 +96,7 @@ public:
         return self->CGameObject::use(who_use);
     }
 
-    virtual void net_Import(NET_Packet& packet)
+    void net_Import(NET_Packet& packet) override
     {
         call<void>("net_Import", &packet);
     }
@@ -106,7 +106,7 @@ public:
         self->CGameObject::net_Import(*packet);
     }
 
-    virtual void net_Export(NET_Packet& packet)
+    void net_Export(NET_Packet& packet) override
     {
         call<void>("net_Export", &packet);
     }
@@ -116,7 +116,7 @@ public:
         self->CGameObject::net_Export(*packet);
     }
 
-    virtual bool net_Spawn(CSE_Abstract* data)
+    bool net_Spawn(CSE_Abstract* data) override
     {
         return (luabind::call_member<bool>(this, "net_Spawn", data));
     }
@@ -131,9 +131,9 @@ class CEntityWrapper : public CEntity, public luabind::wrap_base
 {
 public:
     CEntityWrapper() = default;
-    virtual ~CEntityWrapper() = default;
+    ~CEntityWrapper() override = default;
 
-    virtual void HitSignal(float P, Fvector& local_dir, IGameObject* who, s16 element)
+    void HitSignal(float P, Fvector& local_dir, IGameObject* who, s16 element) override
     {
         luabind::call_member<void>(this, "HitSignal", P, local_dir, who, element);
     }
@@ -144,7 +144,7 @@ public:
             LuaMessageType::Error, "You are trying to call a pure virtual function CEntity::HitSignal!");
     }
 
-    virtual void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir)
+    void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) override
     {
         luabind::call_member<void>(this, "HitImpulse", P, vWorldDir, vLocalDir);
     }

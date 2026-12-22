@@ -20,10 +20,10 @@ class animation_planner;
 class target_selector final : public CActionPlannerAction<animation_planner>, private Noncopyable
 {
 private:
-    typedef CActionPlannerAction<animation_planner> inherited;
+    using inherited = CActionPlannerAction<animation_planner>;
 
 public:
-    typedef CScriptCallbackEx<void> callback_type;
+    using callback_type = CScriptCallbackEx<void>;
 
 private:
     callback_type m_script_callback;
@@ -34,9 +34,9 @@ private:
     void add_actions();
 
 public:
-    virtual void setup(animation_planner* object, CPropertyStorage* storage);
-    virtual void update();
-    virtual LPCSTR object_name() const;
+    void setup(animation_planner* object, CPropertyStorage* storage) override;
+    void update() override;
+    LPCSTR object_name() const override;
     void callback(callback_type const& callback);
     IC callback_type const& callback() const;
 };

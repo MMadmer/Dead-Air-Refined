@@ -8,10 +8,10 @@ template <class T>
 struct _vector2
 {
 public:
-    typedef T TYPE;
-    typedef _vector2<T> Self;
-    typedef Self& SelfRef;
-    typedef const Self& SelfCRef;
+    using TYPE = T;
+    using Self = _vector2<T>;
+    using SelfRef = Self&;
+    using SelfCRef = const Self&;
 
 public:
     T x, y;
@@ -142,7 +142,7 @@ public:
         y /= p.y;
         return *this;
     }
-    IC SelfRef rot90(void)
+    IC SelfRef rot90()
     {
         float t = -x;
         x = y;
@@ -157,14 +157,14 @@ public:
     }
     IC T dot(Self& p) { return x * p.x + y * p.y; }
     IC T dot(const Self& p) const { return x * p.x + y * p.y; }
-    IC SelfRef norm(void)
+    IC SelfRef norm()
     {
         float m = _sqrt(x * x + y * y);
         x /= m;
         y /= m;
         return *this;
     }
-    IC SelfRef norm_safe(void)
+    IC SelfRef norm_safe()
     {
         float m = _sqrt(x * x + y * y);
         if (m)
@@ -175,8 +175,8 @@ public:
         return *this;
     }
     IC T distance_to(const Self& p) const { return _sqrt((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y)); }
-    IC T square_magnitude(void) const { return x * x + y * y; }
-    IC T magnitude(void) const { return _sqrt(square_magnitude()); }
+    IC T square_magnitude() const { return x * x + y * y; }
+    IC T magnitude() const { return _sqrt(square_magnitude()); }
     IC SelfRef mad(const Self& p, const Self& d, T r)
     {
         x = p.x + d.x * r;
@@ -215,8 +215,8 @@ public:
         return (T&)*(&x + i);
     }
 
-    IC SelfRef normalize(void) { return norm(); }
-    IC SelfRef normalize_safe(void) { return norm_safe(); }
+    IC SelfRef normalize() { return norm(); }
+    IC SelfRef normalize_safe() { return norm_safe(); }
     IC SelfRef normalize(const Self& v)
     {
         float m = _sqrt(v.x * v.x + v.y * v.y);
@@ -236,7 +236,7 @@ public:
     }
     IC float dotproduct(const Self& p) const { return dot(p); }
     IC float crossproduct(const Self& p) const { return y * p.x - x * p.y; }
-    IC float getH(void) const
+    IC float getH() const
     {
         if (fis_zero(y))
             if (fis_zero(x))

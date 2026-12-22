@@ -266,7 +266,7 @@ CInventoryItem* CWeaponAmmo::can_make_killing(const CInventory* inventory) const
             return (weapon);
     }
 
-    return (0);
+    return (nullptr);
 }
 
 float CWeaponAmmo::Weight() const

@@ -6,11 +6,11 @@ template <typename _Object>
 class CPoltergeistStateRest : public CStateMonsterRest<_Object>
 {
 protected:
-    typedef CStateMonsterRest<_Object> inherited;
+    using inherited = CStateMonsterRest<_Object>;
 
 public:
     CPoltergeistStateRest(_Object* obj) : inherited(obj) {}
-    virtual void execute();
+    void execute() override;
 };
 
 template <typename _Object>

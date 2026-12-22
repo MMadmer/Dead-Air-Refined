@@ -33,7 +33,7 @@ public:
 
 public:
     Touch();
-    virtual ~Touch();
+    ~Touch() override;
 
     virtual bool feel_touch_contact(IGameObject* O);
     virtual void feel_touch_update(Fvector& P, float R);

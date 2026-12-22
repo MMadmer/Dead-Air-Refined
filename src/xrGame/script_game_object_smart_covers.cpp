@@ -239,7 +239,7 @@ CCoverPoint const* CScriptGameObject::get_dest_smart_cover()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member get_dest_smart_cover!");
-        return (0);
+        return (nullptr);
     }
 
     return (stalker->movement().target_params().cover());
@@ -251,7 +251,7 @@ LPCSTR CScriptGameObject::get_dest_smart_cover_name()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member get_dest_smart_cover!");
-        return (0);
+        return (nullptr);
     }
 
     return (stalker->movement().target_params().cover_id().c_str());
@@ -306,7 +306,7 @@ void CScriptGameObject::set_smart_cover_target()
         return;
     }
 
-    stalker->movement().target_params().cover_fire_position(0);
+    stalker->movement().target_params().cover_fire_position(nullptr);
 }
 
 void CScriptGameObject::set_smart_cover_target(CScriptGameObject* enemy_object)

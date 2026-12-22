@@ -7,15 +7,15 @@
 class CSpectrCameraFirstEye : public CCameraFirstEye
 {
 private:
-    typedef CCameraFirstEye inherited;
+    using inherited = CCameraFirstEye;
     float const& m_fTimeDelta;
 
 public:
     CSpectrCameraFirstEye(float const& fTimeDelta, IGameObject* p, u32 flags = 0);
-    virtual ~CSpectrCameraFirstEye();
+    ~CSpectrCameraFirstEye() override;
     CSpectrCameraFirstEye& operator=(CSpectrCameraFirstEye& copy) = delete;
 
-    virtual void Move(int cmd, float val = 0, float factor = 1.0f);
+    void Move(int cmd, float val = 0, float factor = 1.0f) override;
 }; // class SpectrCameraFirstEye
 
 #endif //#ifndef SPECTATOR_CAMERA_FIRST_EYE

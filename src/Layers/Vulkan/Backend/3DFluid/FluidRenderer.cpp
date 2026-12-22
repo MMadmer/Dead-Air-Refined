@@ -182,7 +182,7 @@ void CFluidRenderer::CreateScreenQuad()
     u8* pData = static_cast<u8*>(m_pQuadVertexBuffer.Map());
     CopyMemory(pData, svQuad, sizeof(svQuad));
     m_pQuadVertexBuffer.Unmap(true);
-    m_GeomQuadVertex.create(quadlayout, m_pQuadVertexBuffer, 0);
+    m_GeomQuadVertex.create(quadlayout, m_pQuadVertexBuffer, nullptr);
 }
 
 void CFluidRenderer::CreateJitterTexture()

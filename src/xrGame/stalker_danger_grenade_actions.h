@@ -17,13 +17,13 @@
 class CStalkerActionDangerGrenadeTakeCover : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerGrenadeTakeCover(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -33,13 +33,13 @@ public:
 class CStalkerActionDangerGrenadeWaitForExplosion : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerGrenadeWaitForExplosion(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -49,16 +49,16 @@ public:
 class CStalkerActionDangerGrenadeTakeCoverAfterExplosion : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 private:
     bool m_direction_sight;
 
 public:
     CStalkerActionDangerGrenadeTakeCoverAfterExplosion(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -68,13 +68,13 @@ public:
 class CStalkerActionDangerGrenadeLookAround : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerGrenadeLookAround(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -84,11 +84,11 @@ public:
 class CStalkerActionDangerGrenadeSearch : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerGrenadeSearch(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };

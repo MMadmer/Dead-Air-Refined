@@ -21,13 +21,13 @@ private:
     xr_vector<ALife::_OBJECT_ID> m_temp1;
 
 protected:
-    typedef CStalkerActionBase inherited;
+    using inherited = CStalkerActionBase;
 
 public:
     CStalkerActionGetOutOfAnomaly(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -37,11 +37,11 @@ public:
 class CStalkerActionDetectAnomaly : public CStalkerActionBase
 {
 protected:
-    typedef CStalkerActionBase inherited;
+    using inherited = CStalkerActionBase;
 
 public:
     CStalkerActionDetectAnomaly(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };

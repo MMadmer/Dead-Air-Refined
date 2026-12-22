@@ -58,8 +58,8 @@ using PropItemVec = xr_vector<PropItem*>;
 //------------------------------------------------------------------------------
 #include "xrCore/ChooseTypes.H"
 //------------------------------------------------------------------------------
-typedef fastdelegate::FastDelegate2<PropValue*, xr_string&> TOnDrawTextEvent;
-typedef fastdelegate::FastDelegate1<PropItem*> TOnClick;
+using TOnDrawTextEvent = fastdelegate::FastDelegate2<PropValue*, xr_string&>;
+using TOnClick = fastdelegate::FastDelegate1<PropItem*>;
 //------------------------------------------------------------------------------
 
 #pragma pack(push, 1)
@@ -76,7 +76,7 @@ public:
     u32 tag;
 
     // base events
-    typedef fastdelegate::FastDelegate1<PropValue*> TOnChange;
+    using TOnChange = fastdelegate::FastDelegate1<PropValue*>;
 
     TOnChange OnChangeEvent;
 
@@ -99,13 +99,13 @@ template <class T>
 class CustomValue : public PropValue
 {
 public:
-    typedef T TYPE;
+    using TYPE = T;
 
     TYPE init_value;
     TYPE* value;
 
-    typedef fastdelegate::FastDelegate2<PropValue*, T&> TOnBeforeEditEvent;
-    typedef fastdelegate::FastDelegate2<PropValue*, T&, bool> TOnAfterEditEvent;
+    using TOnBeforeEditEvent = fastdelegate::FastDelegate2<PropValue*, T&>;
+    using TOnAfterEditEvent = fastdelegate::FastDelegate2<PropValue*, T&, bool>;
     TOnBeforeEditEvent OnBeforeEditEvent;
     TOnAfterEditEvent OnAfterEditEvent;
 
@@ -158,7 +158,7 @@ private:
 #endif
     // events
 public:
-    typedef fastdelegate::FastDelegate1<PropItem*> TOnPropItemFocused;
+    using TOnPropItemFocused = fastdelegate::FastDelegate1<PropItem*>;
     TOnDrawTextEvent OnDrawTextEvent;
     TOnPropItemFocused OnItemFocused;
     TOnClick OnClickEvent;
@@ -331,8 +331,8 @@ class CanvasValue : public PropValue
     shared_str value;
 
 public:
-    typedef fastdelegate::FastDelegate3<CanvasValue*, CanvasValue*, bool&> TOnTestEqual;
-    typedef fastdelegate::FastDelegate3<CanvasValue*, void* /* TCanvas* */, const Irect&> TOnDrawCanvasEvent;
+    using TOnTestEqual = fastdelegate::FastDelegate3<CanvasValue*, CanvasValue*, bool&>;
+    using TOnDrawCanvasEvent = fastdelegate::FastDelegate3<CanvasValue*, void* /* TCanvas* */, const Irect&>;
 
     int height;
     TOnTestEqual OnTestEqual;
@@ -358,7 +358,7 @@ class ButtonValue : public PropValue
 public:
     xr_vector<shared_str> value;
     int btn_num;
-    typedef fastdelegate::FastDelegate3<ButtonValue*, bool&, bool&> TOnBtnClick;
+    using TOnBtnClick = fastdelegate::FastDelegate3<ButtonValue*, bool&, bool&>;
     TOnBtnClick OnBtnClickEvent;
     enum
     {
@@ -401,7 +401,7 @@ IC bool operator==(const xr_shortcut& A, const xr_shortcut& B) { return !!A.simi
 class ShortcutValue : public CustomValue<xr_shortcut>
 {
 public:
-    typedef fastdelegate::FastDelegate3<ShortcutValue*, const xr_shortcut&, bool&> TOnValidateResult;
+    using TOnValidateResult = fastdelegate::FastDelegate3<ShortcutValue*, const xr_shortcut&, bool&>;
     TOnValidateResult OnValidateResultEvent;
 
     ShortcutValue(TYPE* val) : CustomValue<xr_shortcut>(val) {}
@@ -456,8 +456,8 @@ class CTextValue : public PropValue
 public:
     pstr value;
 
-    typedef fastdelegate::FastDelegate2<PropValue*, xr_string&> TOnBeforeEditEvent;
-    typedef fastdelegate::FastDelegate2<PropValue*, xr_string&, bool> TOnAfterEditEvent;
+    using TOnBeforeEditEvent = fastdelegate::FastDelegate2<PropValue*, xr_string&>;
+    using TOnAfterEditEvent = fastdelegate::FastDelegate2<PropValue*, xr_string&, bool>;
 
     TOnBeforeEditEvent OnBeforeEditEvent;
     TOnAfterEditEvent OnAfterEditEvent;
@@ -502,7 +502,7 @@ public:
     u32 m_ChooseFlags;
     shared_str m_StartPath;
     ChooseItemVec* m_Items;
-    typedef fastdelegate::FastDelegate1<ChooseValue*> TOnChooseValueFill;
+    using TOnChooseValueFill = fastdelegate::FastDelegate1<ChooseValue*>;
     TOnChooseValueFill OnChooseFillEvent;
     TOnDrawThumbnail OnDrawThumbnailEvent;
     void* m_FillParam;
@@ -519,7 +519,7 @@ public:
     {}
 };
 
-typedef CustomValue<BOOL> BOOLValue;
+using BOOLValue = CustomValue<BOOL>;
 //------------------------------------------------------------------------------
 
 IC bool operator==(const WaveForm& A, const WaveForm& B) { return !!A.Similar(B); }
@@ -544,7 +544,7 @@ public:
 //------------------------------------------------------------------------------
 
 IC bool operator==(const Fcolor& A, const Fcolor& B) { return !!A.similar_rgba(B); }
-typedef CustomValue<Fcolor> ColorValue;
+using ColorValue = CustomValue<Fcolor>;
 //------------------------------------------------------------------------------
 
 template <class T>
@@ -624,13 +624,13 @@ IC xr_string draw_sprintf(xr_string& s, const Fvector& V, int dec)
     return s;
 }
 //------------------------------------------------------------------------------
-typedef NumericValue<u8> U8Value;
-typedef NumericValue<u16> U16Value;
-typedef NumericValue<u32> U32Value;
-typedef NumericValue<s8> S8Value;
-typedef NumericValue<s16> S16Value;
-typedef NumericValue<s32> S32Value;
-typedef NumericValue<float> FloatValue;
+using U8Value = NumericValue<u8>;
+using U16Value = NumericValue<u16>;
+using U32Value = NumericValue<u32>;
+using S8Value = NumericValue<s8>;
+using S16Value = NumericValue<s16>;
+using S32Value = NumericValue<s32>;
+using FloatValue = NumericValue<float>;
 class VectorValue : public NumericValue<Fvector>
 {
 public:
@@ -668,8 +668,8 @@ template <class T>
 class FlagValue : public CustomValue<T>, public FlagValueCustom
 {
 public:
-    typedef T TYPE;
-    typedef typename T::TYPE FLAG_TYPE;
+    using TYPE = T;
+    using FLAG_TYPE = typename T::TYPE;
 
     FLAG_TYPE mask;
 
@@ -702,9 +702,9 @@ public:
     }
 };
 //------------------------------------------------------------------------------
-typedef FlagValue<Flags8> Flag8Value;
-typedef FlagValue<Flags16> Flag16Value;
-typedef FlagValue<Flags32> Flag32Value;
+using Flag8Value = FlagValue<Flags8>;
+using Flag16Value = FlagValue<Flags16>;
+using Flag32Value = FlagValue<Flags32>;
 //------------------------------------------------------------------------------
 template <class T>
 bool operator==(_flags<T> const& A, _flags<T> const& B)
@@ -739,9 +739,9 @@ public:
 };
 
 //------------------------------------------------------------------------------
-typedef TokenValue<u8> Token8Value;
-typedef TokenValue<u16> Token16Value;
-typedef TokenValue<u32> Token32Value;
+using Token8Value = TokenValue<u8>;
+using Token16Value = TokenValue<u16>;
+using Token32Value = TokenValue<u32>;
 //------------------------------------------------------------------------------
 
 class RTokenValueCustom
@@ -771,9 +771,9 @@ public:
 };
 
 //------------------------------------------------------------------------------
-typedef RTokenValue<u8> RToken8Value;
-typedef RTokenValue<u16> RToken16Value;
-typedef RTokenValue<u32> RToken32Value;
+using RToken8Value = RTokenValue<u8>;
+using RToken16Value = RTokenValue<u16>;
+using RToken32Value = RTokenValue<u32>;
 //------------------------------------------------------------------------------
 
 class TokenValueSH : public CustomValue<u32>

@@ -313,7 +313,7 @@ void CActor::g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso
 CMotion* FindMotionKeys(MotionID motion_ID, IRenderVisual* V)
 {
     IKinematicsAnimated* VA = smart_cast<IKinematicsAnimated*>(V);
-    return (VA && motion_ID.valid()) ? VA->LL_GetRootMotion(motion_ID) : 0;
+    return (VA && motion_ID.valid()) ? VA->LL_GetRootMotion(motion_ID) : nullptr;
 }
 
 #ifdef DEBUG
@@ -344,8 +344,8 @@ void CActor::g_SetAnimation(u32 mstate_rl)
         return;
     }
     STorsoWpn::eMovingState moving_idx = STorsoWpn::eIdle;
-    SActorState* ST = 0;
-    SAnimState* AS = 0;
+    SActorState* ST = nullptr;
+    SAnimState* AS = nullptr;
 
     if (mstate_rl & mcCrouch)
         ST = &m_anims->m_crouch;

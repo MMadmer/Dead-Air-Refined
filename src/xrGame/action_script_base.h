@@ -16,7 +16,7 @@ template <typename _object_type>
 class CActionScriptBase : public CScriptActionBase
 {
 protected:
-    typedef CScriptActionBase inherited;
+    using inherited = CScriptActionBase;
 
 public:
     _object_type* m_object;

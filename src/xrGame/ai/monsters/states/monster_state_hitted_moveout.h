@@ -9,8 +9,8 @@ class CStateMonsterHittedMoveOut : public CState<_Object>
     static constexpr float DIST_TO_HIT_POINT = 3.f;
 
 private:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
     struct
     {
@@ -20,11 +20,11 @@ private:
 
 public:
     CStateMonsterHittedMoveOut(_Object* obj) : inherited(obj) {}
-    virtual ~CStateMonsterHittedMoveOut() {}
-    virtual void initialize();
-    virtual void execute();
-    virtual bool check_completion();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    ~CStateMonsterHittedMoveOut() override {}
+    void initialize() override;
+    void execute() override;
+    bool check_completion() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 private:
     void select_target();
 };

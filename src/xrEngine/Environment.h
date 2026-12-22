@@ -817,7 +817,7 @@ public:
 public:
     CEnvironment();
 
-    virtual ~CEnvironment();
+    ~CEnvironment() override;
 
     virtual void load();
     virtual void unload();

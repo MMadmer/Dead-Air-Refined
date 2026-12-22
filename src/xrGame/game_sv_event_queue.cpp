@@ -28,7 +28,7 @@ GameEventQueue::~GameEventQueue()
 static u32 LastTimeCreate = 0;
 GameEvent* GameEventQueue::Create()
 {
-    GameEvent* ge = 0;
+    GameEvent* ge = nullptr;
     pcs->Enter();
     if (unused.empty())
     {
@@ -60,7 +60,7 @@ GameEvent* GameEventQueue::CreateSafe(NET_Packet& P, u16 type, u32 time, ClientI
 #ifdef DEBUG
             Msg("--- Ignoring event type[%d] time[%d] clientID[0x%08x]", type, time, clientID.value());
 #endif // #ifdef DEBUG
-            return NULL;
+            return nullptr;
         }
     }
     return Create(P, type, time, clientID);
@@ -68,7 +68,7 @@ GameEvent* GameEventQueue::CreateSafe(NET_Packet& P, u16 type, u32 time, ClientI
 
 GameEvent* GameEventQueue::Create(NET_Packet& P, u16 type, u32 time, ClientID clientID)
 {
-    GameEvent* ge = 0;
+    GameEvent* ge = nullptr;
     pcs->Enter();
     if (unused.empty())
     {
@@ -97,7 +97,7 @@ GameEvent* GameEventQueue::Create(NET_Packet& P, u16 type, u32 time, ClientID cl
 }
 GameEvent* GameEventQueue::Retreive()
 {
-    GameEvent* ge = 0;
+    GameEvent* ge = nullptr;
     pcs->Enter();
     if (!ready.empty())
         ge = ready.front();
@@ -172,8 +172,8 @@ u32 GameEventQueue::EraseEvents(event_predicate to_del)
         pcs->Leave();
         return 0;
     }
-    typedef xr_deque<GameEvent*> event_queue;
-    typedef event_queue::iterator eq_iterator;
+    using event_queue = xr_deque<GameEvent*>;
+    using eq_iterator = event_queue::iterator;
 
     eq_iterator need_to_erase = std::find_if(ready.begin(), ready.end(), to_del);
     while (need_to_erase != ready.end())

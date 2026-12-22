@@ -15,8 +15,8 @@ class CStalkerVelocityCollection;
 class CStalkerVelocityHolder
 {
 public:
-    typedef CStalkerVelocityCollection COLLECTION;
-    typedef AssociativeVector<shared_str, COLLECTION*> COLLECTIONS;
+    using COLLECTION = CStalkerVelocityCollection;
+    using COLLECTIONS = AssociativeVector<shared_str, COLLECTION*>;
 
 private:
     COLLECTIONS m_collections;

@@ -15,7 +15,7 @@ class CSE_ALifeDynamicObject;
 class CALifeStoryRegistry
 {
 public:
-    typedef ALife::STORY_P_MAP STORY_REGISTRY;
+    using STORY_REGISTRY = ALife::STORY_P_MAP;
 
 protected:
     STORY_REGISTRY m_objects;

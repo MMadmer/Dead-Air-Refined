@@ -70,7 +70,7 @@ void CUIActorMenu::OnDragItemOnTrash(CUIDragItem* item, bool b_receive)
     if (b_receive && !CurrentIItem()->IsQuestItem())
         item->SetCustomDraw(xr_new<CUITrashIcon>());
     else
-        item->SetCustomDraw(NULL);
+        item->SetCustomDraw(nullptr);
 }
 
 bool CUIActorMenu::DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, CUIDragDropListEx* old_owner, CUIDragDropListEx* new_owner)
@@ -105,7 +105,7 @@ bool CUIActorMenu::DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, C
         const PIItem _iitem = _citem ? static_cast<PIItem>(_citem->m_pData) : nullptr;
 
         // Callback handles dropping item on item, in other cases (moving, dropping from inventory) we do not fire it.
-        if (_iitem == nullptr)
+        if (!_iitem)
             return true;
 
         CGameObject* GO1 = smart_cast<CGameObject*>(CurrentIItem());
@@ -119,7 +119,7 @@ bool CUIActorMenu::DropItemOnAnotherItem(EDDListType t_old, EDDListType t_new, C
 
 bool CUIActorMenu::OnItemDrop(CUICellItem* itm)
 {
-    InfoCurItem(NULL);
+    InfoCurItem(nullptr);
     CUIDragDropListEx* old_owner = itm->OwnerList();
     CUIDragDropListEx* new_owner = CUIDragDropListEx::m_drag_item->BackList();
     if (!old_owner || !new_owner)
@@ -154,7 +154,7 @@ bool CUIActorMenu::OnItemDrop(CUICellItem* itm)
             return true;
         }
         SendEvent_Item_Drop(CurrentIItem(), m_pActorInvOwner->object_id());
-        SetCurrentItem(NULL);
+        SetCurrentItem(nullptr);
         break;
     }
     case iActorSlot:
@@ -218,14 +218,14 @@ bool CUIActorMenu::OnItemDrop(CUICellItem* itm)
 
 bool CUIActorMenu::OnItemStartDrag(CUICellItem* itm)
 {
-    InfoCurItem(NULL);
+    InfoCurItem(nullptr);
     return false; // default behaviour
 }
 
 bool CUIActorMenu::OnItemDbClick(CUICellItem* itm)
 {
     SetCurrentItem(itm);
-    InfoCurItem(NULL);
+    InfoCurItem(nullptr);
     CUIDragDropListEx* old_owner = itm->OwnerList();
     EDDListType t_old = GetListType(old_owner);
 
@@ -312,7 +312,7 @@ bool CUIActorMenu::OnItemDbClick(CUICellItem* itm)
 bool CUIActorMenu::OnItemSelected(CUICellItem* itm)
 {
     SetCurrentItem(itm);
-    InfoCurItem(NULL);
+    InfoCurItem(nullptr);
     m_item_info_view = false;
     return false;
 }
@@ -320,7 +320,7 @@ bool CUIActorMenu::OnItemSelected(CUICellItem* itm)
 bool CUIActorMenu::OnItemRButtonClick(CUICellItem* itm)
 {
     SetCurrentItem(itm);
-    InfoCurItem(NULL);
+    InfoCurItem(nullptr);
     ActivatePropertiesBox();
     m_item_info_view = false;
     return false;
@@ -328,7 +328,7 @@ bool CUIActorMenu::OnItemRButtonClick(CUICellItem* itm)
 
 bool CUIActorMenu::OnItemFocusReceive(CUICellItem* itm)
 {
-    InfoCurItem(NULL);
+    InfoCurItem(nullptr);
     m_item_info_view = true;
 
     itm->m_selected = true;
@@ -353,7 +353,7 @@ bool CUIActorMenu::OnItemFocusLost(CUICellItem* itm)
     {
         itm->m_selected = false;
     }
-    InfoCurItem(NULL);
+    InfoCurItem(nullptr);
     clear_highlight_lists();
 
 	luabind::functor<bool> funct1;
@@ -453,7 +453,7 @@ bool CUIActorMenu::OnMouseAction(float x, float y, EUIMessages mouse_action)
 
 bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
-    InfoCurItem(NULL);
+    InfoCurItem(nullptr);
 
     // The comparison takes the keys while it is up; a way out closes it alone.
     if (m_compare_wnd && m_compare_wnd->IsShown())
@@ -487,7 +487,7 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
             CurrentIItem()->parent_id() == m_pActorInvOwner->object_id())
         {
             SendEvent_Item_Drop(CurrentIItem(), m_pActorInvOwner->object_id());
-            SetCurrentItem(NULL);
+            SetCurrentItem(nullptr);
         }
         return true;
     }
@@ -551,9 +551,9 @@ void CUIActorMenu::OnPressUserKey(bool take)
     case mmDeadBodySearch:
     {
         if (take)
-            TakeAllFromPartner(this, 0);
+            TakeAllFromPartner(this, nullptr);
         else
-            StoreAllToPartner(this, 0);
+            StoreAllToPartner(this, nullptr);
         break;
     }
     default: R_ASSERT(0); break;

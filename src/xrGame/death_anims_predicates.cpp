@@ -101,7 +101,7 @@ void type_motion_diagnostic(
 // 1.	Инерционное движение вперед от попадания в голову
 class type_motion0 : public type_motion
 {
-    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const
+    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         m = MotionID();
         if (H.initiator() != Level().CurrentControlEntity())
@@ -151,7 +151,7 @@ class type_motion0 : public type_motion
 // 2.	Изрешетить пулями
 class type_motion1 : public type_motion
 {
-    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const
+    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         m = MotionID();
         //#ifdef DEBUG
@@ -165,7 +165,7 @@ class type_motion1 : public type_motion
 // 3.	Шотган
 class type_motion2 : public type_motion
 {
-    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const
+    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         m = MotionID();
         if (H.initiator() != Level().CurrentControlEntity())
@@ -192,7 +192,7 @@ class type_motion2 : public type_motion
 // 4.	Хедшот (по вероятности), кроме 5 (4)
 class type_motion3 : public type_motion
 {
-    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const
+    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         m = MotionID();
         if (H.initiator() != Level().CurrentControlEntity())
@@ -232,7 +232,7 @@ bool is_snipper(u16 weaponID)
 // 5.	Снайперка в голову.
 class type_motion4 : public type_motion
 {
-    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const
+    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         if (H.initiator() != Level().CurrentControlEntity())
             return false;
@@ -257,7 +257,7 @@ class type_motion4 : public type_motion
 // 6.	Снайперка в тело.
 class type_motion5 : public type_motion
 {
-    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const
+    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         if (H.initiator() != Level().CurrentControlEntity())
             return false;
@@ -280,7 +280,7 @@ class type_motion5 : public type_motion
 // 7.	Гранта
 class type_motion6 : public type_motion
 {
-    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const
+    bool predicate(CEntityAlive& ea, const SHit& H, MotionID& m, float& angle) const override
     {
         if (H.initiator() != Level().CurrentControlEntity())
             return false;
@@ -300,7 +300,7 @@ class type_motion6 : public type_motion
             return false;
         }
 
-        if (smart_cast<CExplosive*>(O) != 0)
+        if (smart_cast<CExplosive*>(O) != nullptr)
         {
             edirection dr = dir(ea, H, angle);
             m = motion(dr);

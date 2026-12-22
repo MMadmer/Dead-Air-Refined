@@ -4,7 +4,7 @@
 CTheoraStream::CTheoraStream()
 {
     // clear self
-    source = 0;
+    source = nullptr;
     fpms = 0.f;
     d_frame = -1;
     tm_total = 0;
@@ -70,7 +70,7 @@ bool CTheoraStream::ParseHeaders()
             {
                 // don't leak the page; get it into the appropriate stream
                 ogg_stream_pagein(&o_stream_state, &o_page);
-                stateflag = 1;
+                stateflag = true;
                 break;
             }
 
@@ -242,8 +242,8 @@ bool CTheoraStream::Decode(u32 in_tm_play)
 
 bool CTheoraStream::Load(const char* fname)
 {
-    VERIFY(0 == source);
-    source = FS.rs_open(0, fname);
+    VERIFY(!source);
+    source = FS.rs_open(nullptr, fname);
     VERIFY(source);
 
     // parse headers

@@ -23,16 +23,16 @@ template <typename _item_type>
 class CObjectActionBase : public CActionBase<CAI_Stalker>
 {
 protected:
-    typedef CActionBase<CAI_Stalker> inherited;
-    typedef GraphEngineSpace::_solver_condition_type _condition_type;
-    typedef GraphEngineSpace::_solver_value_type _value_type;
+    using inherited = CActionBase<CAI_Stalker>;
+    using _condition_type = GraphEngineSpace::_solver_condition_type;
+    using _value_type = GraphEngineSpace::_solver_value_type;
 
 protected:
     _item_type* m_item;
 
 public:
     IC CObjectActionBase(_item_type* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual void initialize();
+    void initialize() override;
     IC void set_property(_condition_type condition_id, _value_type value);
     IC CAI_Stalker& object() const;
     void prevent_weapon_state_switch_ugly();
@@ -41,7 +41,7 @@ public:
 
 class CGameObject;
 
-typedef CObjectActionBase<CGameObject> CSObjectActionBase;
+using CSObjectActionBase = CObjectActionBase<CGameObject>;
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionMember
@@ -64,7 +64,7 @@ protected:
 public:
     IC CObjectActionMember(_item_type* item, CAI_Stalker* owner, CPropertyStorage* storage,
         _condition_type condition_id, _value_type value, LPCSTR action_name = "");
-    virtual void execute();
+    void execute() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -74,7 +74,7 @@ public:
 class CObjectActionCommand : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 protected:
     u32 m_command;
@@ -82,7 +82,7 @@ protected:
 public:
     CObjectActionCommand(
         CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, u32 command, LPCSTR action_name = "");
-    virtual void initialize();
+    void initialize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -92,15 +92,15 @@ public:
 class CObjectActionShow : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 private:
     CWeapon* m_weapon;
 
 public:
     CObjectActionShow(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
+    void initialize() override;
+    void execute() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -110,12 +110,12 @@ public:
 class CObjectActionHide : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 public:
     CObjectActionHide(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual void execute();
-    virtual void finalize();
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -125,7 +125,7 @@ public:
 class CObjectActionReload : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 protected:
     _condition_type m_type;
@@ -133,8 +133,8 @@ protected:
 public:
     CObjectActionReload(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, _condition_type type,
         LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
+    void initialize() override;
+    void execute() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -144,7 +144,7 @@ public:
 class CObjectActionFire : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 protected:
     _condition_type m_type;
@@ -152,9 +152,9 @@ protected:
 public:
     CObjectActionFire(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, _condition_type type,
         LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -164,7 +164,7 @@ public:
 class CObjectActionFireNoReload : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 protected:
     _condition_type m_type;
@@ -173,9 +173,9 @@ protected:
 public:
     CObjectActionFireNoReload(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, _condition_type type,
         LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -185,7 +185,7 @@ public:
 class CObjectActionStrapping : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 private:
     bool m_callback_removed;
@@ -196,10 +196,10 @@ private:
 public:
     CObjectActionStrapping(
         CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual ~CObjectActionStrapping();
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    ~CObjectActionStrapping() override;
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -209,7 +209,7 @@ public:
 class CObjectActionStrappingToIdle : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 private:
     bool m_callback_removed;
@@ -220,10 +220,10 @@ private:
 public:
     CObjectActionStrappingToIdle(
         CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual ~CObjectActionStrappingToIdle();
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    ~CObjectActionStrappingToIdle() override;
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -233,7 +233,7 @@ public:
 class CObjectActionUnstrapping : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 private:
     bool m_callback_removed;
@@ -244,10 +244,10 @@ private:
 public:
     CObjectActionUnstrapping(
         CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual ~CObjectActionUnstrapping();
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    ~CObjectActionUnstrapping() override;
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -257,7 +257,7 @@ public:
 class CObjectActionUnstrappingToIdle : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 private:
     bool m_callback_removed;
@@ -268,10 +268,10 @@ private:
 public:
     CObjectActionUnstrappingToIdle(
         CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual ~CObjectActionUnstrappingToIdle();
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    ~CObjectActionUnstrappingToIdle() override;
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -281,7 +281,7 @@ public:
 class CObjectActionQueueWait : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 protected:
     _condition_type m_type;
@@ -290,9 +290,9 @@ protected:
 public:
     CObjectActionQueueWait(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, _condition_type type,
         LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -302,7 +302,7 @@ public:
 class CObjectActionSwitch : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 protected:
     _condition_type m_type;
@@ -310,9 +310,9 @@ protected:
 public:
     CObjectActionSwitch(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, _condition_type type,
         LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -322,11 +322,11 @@ public:
 class CObjectActionDrop : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 public:
     CObjectActionDrop(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual void initialize();
+    void initialize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -336,7 +336,7 @@ public:
 class CObjectActionAim : public CObjectActionMember<CInventoryItem>
 {
 protected:
-    typedef CObjectActionMember<CInventoryItem> inherited;
+    using inherited = CObjectActionMember<CInventoryItem>;
 
 private:
     CWeaponMagazined* m_weapon;
@@ -344,8 +344,8 @@ private:
 public:
     CObjectActionAim(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, _condition_type condition_id,
         _value_type value, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
+    void initialize() override;
+    void execute() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -355,11 +355,11 @@ public:
 class CObjectActionIdle : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 public:
     CObjectActionIdle(CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual void initialize();
+    void initialize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -369,12 +369,12 @@ public:
 class CObjectActionIdleMissile : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 public:
     CObjectActionIdleMissile(
         CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual void initialize();
+    void initialize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -384,12 +384,12 @@ public:
 class CObjectActionThrowMissile : public CObjectActionBase<CInventoryItem>
 {
 protected:
-    typedef CObjectActionBase<CInventoryItem> inherited;
+    using inherited = CObjectActionBase<CInventoryItem>;
 
 public:
     CObjectActionThrowMissile(
         CInventoryItem* item, CAI_Stalker* owner, CPropertyStorage* storage, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
+    void initialize() override;
+    void execute() override;
 };
 #include "object_actions_inline.h"

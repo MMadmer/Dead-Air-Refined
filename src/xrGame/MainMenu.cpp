@@ -132,12 +132,12 @@ CMainMenu::CMainMenu()
     m_script_reset_event_cid = ai().template Subscribe<CResetEventCb>(CAI_Space::EVENT_SCRIPT_ENGINE_RESET, this);
 
     m_Flags.zero();
-    m_startDialog = NULL;
+    m_startDialog = nullptr;
     m_screenshotFrame = u32(-1);
     if (Device.b_is_Ready)
         OnDeviceCreate();
-    g_btnHint = NULL;
-    g_statHint = NULL;
+    g_btnHint = nullptr;
+    g_statHint = nullptr;
     m_deactivated_frame = 0;
 
     m_downloaded_mp_map_url._set("");
@@ -149,7 +149,7 @@ CMainMenu::CMainMenu()
 
     GetPlayerName();
     GetCDKeyFromRegistry();
-    m_demo_info_loader = NULL;
+    m_demo_info_loader = nullptr;
     m_pMB_ErrDlgs.resize(ErrMax);
 
     if (!GEnv.isDedicatedServer)
@@ -778,7 +778,7 @@ void CMainMenu::OnFrame()
         {
             m_Flags.set(flNeedUIRestart, false);
             ReloadUI();
-            m_startDialog->SendMessage(m_startDialog, MAIN_MENU_RELOADED, NULL);
+            m_startDialog->SendMessage(m_startDialog, MAIN_MENU_RELOADED, nullptr);
         }
     }
 }
@@ -1379,7 +1379,7 @@ LPCSTR CMainMenu::GetGSVer()
 LPCSTR CMainMenu::GetPlayerName()
 {
     gamespy_gp::login_manager* l_mngr = m_login_mngr;
-    gamespy_gp::profile const* tmp_prof = l_mngr ? l_mngr->get_current_profile() : NULL;
+    gamespy_gp::profile const* tmp_prof = l_mngr ? l_mngr->get_current_profile() : nullptr;
 
     if (tmp_prof)
     {

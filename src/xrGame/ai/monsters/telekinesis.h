@@ -13,7 +13,7 @@ protected:
 
 public:
     CTelekinesis();
-    virtual ~CTelekinesis();
+    ~CTelekinesis() override;
 
     // allocates relevant TelekineticObject
 
@@ -70,6 +70,6 @@ protected:
     virtual CTelekineticObject* alloc_tele_object() { return xr_new<CTelekineticObject>(); }
 private:
     // обновление на шагах физики
-    virtual void PhDataUpdate(float step);
-    virtual void PhTune(float step);
+    void PhDataUpdate(float step) override;
+    void PhTune(float step) override;
 };

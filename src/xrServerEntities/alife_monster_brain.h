@@ -20,8 +20,8 @@ class NET_Packet;
 class CALifeMonsterBrain
 {
 public:
-    typedef CSE_ALifeMonsterAbstract object_type;
-    typedef CALifeMonsterMovementManager movement_manager_type;
+    using object_type = CSE_ALifeMonsterAbstract;
+    using movement_manager_type = CALifeMonsterMovementManager;
 
 private:
     object_type* m_object;

@@ -7,6 +7,6 @@
 #include "DummyArtifact.h"
 #include "xrPhysics/PhysicsShell.h"
 
-CDummyArtefact::CDummyArtefact(void) {}
-CDummyArtefact::~CDummyArtefact(void) {}
+CDummyArtefact::CDummyArtefact() {}
+CDummyArtefact::~CDummyArtefact() {}
 void CDummyArtefact::Load(LPCSTR section) { inherited::Load(section); }

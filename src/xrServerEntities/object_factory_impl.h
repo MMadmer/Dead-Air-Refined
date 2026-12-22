@@ -21,11 +21,11 @@ template <typename _client_type, typename _server_type>
 IC void CObjectFactory::add(const CLASS_ID& clsid, LPCSTR script_clsid)
 {
     {
-        typedef object_type_traits::is_base_and_derived<ClientObjectBaseClass, _client_type> a;
+        using a = object_type_traits::is_base_and_derived<ClientObjectBaseClass, _client_type>;
         static_assert(a::value, "Client object must derive ClientObjectBaseClass");
     }
     {
-        typedef object_type_traits::is_base_and_derived<ServerObjectBaseClass, _server_type> a;
+        using a = object_type_traits::is_base_and_derived<ServerObjectBaseClass, _server_type>;
         static_assert(a::value, "Server object must derive ServerObjectBaseClass");
     }
     add(xr_new<CObjectItemClientServer<_client_type, _server_type>>(clsid, script_clsid));
@@ -35,8 +35,8 @@ template <typename _unknown_type>
 IC void CObjectFactory::add(const CLASS_ID& clsid, LPCSTR script_clsid)
 {
     {
-        typedef object_type_traits::is_base_and_derived<ClientObjectBaseClass, _unknown_type> a;
-        typedef object_type_traits::is_base_and_derived<ServerObjectBaseClass, _unknown_type> b;
+        using a = object_type_traits::is_base_and_derived<ClientObjectBaseClass, _unknown_type>;
+        using b = object_type_traits::is_base_and_derived<ServerObjectBaseClass, _unknown_type>;
         static_assert(a::value || b::value, "Class must derive ClientObjectBaseClass or ServerObjectBaseClass");
     }
     add(xr_new<CObjectItemSingle<_unknown_type,

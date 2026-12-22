@@ -93,7 +93,7 @@ void DestroyStaticGeomShell(IPHStaticGeomShell*& UnbrokenObject)
     CPHStaticGeomShell* gs = static_cast<CPHStaticGeomShell*>(UnbrokenObject);
     gs->Deactivate();
     xr_delete(gs);
-    UnbrokenObject = 0;
+    UnbrokenObject = nullptr;
 }
 
 class IClimableObject;
@@ -103,13 +103,13 @@ class CPHLeaderGeomShell : public CPHStaticGeomShell
 
 public:
     CPHLeaderGeomShell(IClimableObject* climable);
-    void near_callback(CPHObject* obj);
+    void near_callback(CPHObject* obj) override;
 };
 
 IPHStaticGeomShell* P_BuildLeaderGeomShell(IClimableObject* obj, ObjectContactCallbackFun* callback, const Fobb& b)
 {
     CPHLeaderGeomShell* pStaticShell = xr_new<CPHLeaderGeomShell>(obj);
-    P_BuildStaticGeomShell(smart_cast<CPHStaticGeomShell*>(pStaticShell), smart_cast<IPhysicsShellHolder*>(obj), 0, b);
+    P_BuildStaticGeomShell(smart_cast<CPHStaticGeomShell*>(pStaticShell), smart_cast<IPhysicsShellHolder*>(obj), nullptr, b);
     pStaticShell->SetMaterial(obj->Material());
     pStaticShell->set_ObjectContactCallback(callback);
     return pStaticShell;

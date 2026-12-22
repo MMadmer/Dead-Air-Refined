@@ -15,24 +15,24 @@ using PDA_LIST = xr_vector<CPda*>;
 
 class CPda : public CInventoryItemObject, public Feel::Touch
 {
-    typedef CInventoryItemObject inherited;
+    using inherited = CInventoryItemObject;
 
 public:
     CPda();
-    virtual ~CPda();
+    ~CPda() override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void Load(LPCSTR section);
-    virtual void net_Destroy();
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void Load(LPCSTR section) override;
+    void net_Destroy() override;
 
-    virtual void OnH_A_Chield();
-    virtual void OnH_B_Independent(bool just_before_destroy);
+    void OnH_A_Chield() override;
+    void OnH_B_Independent(bool just_before_destroy) override;
 
-    virtual void shedule_Update(u32 dt);
+    void shedule_Update(u32 dt) override;
 
-    virtual void feel_touch_new(IGameObject* O);
-    virtual void feel_touch_delete(IGameObject* O);
-    virtual bool feel_touch_contact(IGameObject* O);
+    void feel_touch_new(IGameObject* O) override;
+    void feel_touch_delete(IGameObject* O) override;
+    bool feel_touch_contact(IGameObject* O) override;
 
     virtual u16 GetOriginalOwnerID() { return m_idOriginalOwner; }
     virtual CInventoryOwner* GetOriginalOwner();
@@ -54,8 +54,8 @@ public:
         return true;
     };
 
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
 
     //*	virtual LPCSTR							Name					();
 

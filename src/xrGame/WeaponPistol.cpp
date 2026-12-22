@@ -9,7 +9,7 @@ CWeaponPistol::CWeaponPistol()
     SetPending(FALSE);
 }
 
-CWeaponPistol::~CWeaponPistol(void) {}
+CWeaponPistol::~CWeaponPistol() {}
 void CWeaponPistol::net_Destroy() { inherited::net_Destroy(); }
 void CWeaponPistol::Load(LPCSTR section)
 {
@@ -41,7 +41,7 @@ void CWeaponPistol::PlayAnimIdleSprint()
 {
     if (iAmmoElapsed == 0)
     {
-        PlayHUDMotion("anm_idle_sprint_empty", "anim_empty", TRUE, NULL, GetState());
+        PlayHUDMotion("anm_idle_sprint_empty", "anim_empty", TRUE, nullptr, GetState());
     }
     else
     {
@@ -53,7 +53,7 @@ void CWeaponPistol::PlayAnimIdleMoving()
 {
     if (iAmmoElapsed == 0)
     {
-        PlayHUDMotion("anm_idle_moving_empty", "anim_empty", TRUE, NULL, GetState());
+        PlayHUDMotion("anm_idle_moving_empty", "anim_empty", TRUE, nullptr, GetState());
     }
     else
     {
@@ -68,7 +68,7 @@ void CWeaponPistol::PlayAnimIdle()
 
     if (iAmmoElapsed == 0)
     {
-        PlayHUDMotion("anm_idle_empty", "anim_empty", TRUE, NULL, GetState());
+        PlayHUDMotion("anm_idle_empty", "anim_empty", TRUE, nullptr, GetState());
     }
     else
     {
@@ -79,7 +79,7 @@ void CWeaponPistol::PlayAnimIdle()
 void CWeaponPistol::PlayAnimAim()
 {
     if (iAmmoElapsed == 0)
-        PlayHUDMotion("anm_idle_aim_empty", "anim_empty", TRUE, NULL, GetState());
+        PlayHUDMotion("anm_idle_aim_empty", "anim_empty", TRUE, nullptr, GetState());
     else
         inherited::PlayAnimAim();
 }

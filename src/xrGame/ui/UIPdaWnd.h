@@ -28,7 +28,7 @@ struct Module;
 
 class CUIPdaWnd final : public CUIDialogWnd
 {
-    typedef CUIDialogWnd inherited;
+    using inherited = CUIDialogWnd;
 
 protected:
     CUITabControl* UITabControl;
@@ -61,19 +61,19 @@ public:
     CUIRankingWnd* pUIRankingWnd;
     CUILogsWnd* pUILogsWnd;
 
-    virtual void Reset();
+    void Reset() override;
 
 public:
     CUIPdaWnd();
-    virtual ~CUIPdaWnd();
+    ~CUIPdaWnd() override;
 
     virtual void Init();
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
-    virtual void Draw();
-    virtual void Update();
-    virtual void Show(bool status);
+    void Draw() override;
+    void Update() override;
+    void Show(bool status) override;
     // 3D PDA: in the 3D mode these ARE the toggle - the window is the source of truth,
     // and every entry point (the P key's Lua handler calls ShowDialog straight on this
     // window) lands here. Without the override the call was a silent no-op on the
@@ -86,7 +86,7 @@ public:
     // Feeds the joystick accumulator in the focused stage; always returns true because
     // StopAnyMove() == false.
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
 
     UIHint* get_hint_wnd() const { return m_hint_wnd; }

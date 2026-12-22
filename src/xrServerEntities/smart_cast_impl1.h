@@ -31,8 +31,8 @@ struct exists
     template <typename P>
     struct iterator
     {
-        typedef typename P::Head Head;
-        typedef typename P::Tail Tail;
+        using Head = typename P::Head;
+        using Tail = typename P::Tail;
 
         template <typename T>
         struct selector
@@ -79,16 +79,16 @@ struct merge
     template <typename T>
     struct iterator
     {
-        typedef Loki::Typelist<typename T::Head, typename iterator<typename T::Tail>::result> result;
+        using result = Loki::Typelist<typename T::Head, typename iterator<typename T::Tail>::result>;
     };
 
     template <>
     struct iterator<Loki::NullType>
     {
-        typedef List2 result;
+        using result = List2;
     };
 
-    typedef typename iterator<List1>::result result;
+    using result = typename iterator<List1>::result;
 };
 
 template <typename Base, typename Source>
@@ -97,28 +97,28 @@ struct has_conversion
     template <typename T>
     struct search_base
     {
-        typedef typename T::Head Head;
-        typedef typename T::Tail Tail;
+        using Head = typename T::Head;
+        using Tail = typename T::Tail;
 
         template <bool>
         struct selector
         {
-            typedef typename Head result;
+            using result = typename Head;
         };
 
         template <>
         struct selector<false>
         {
-            typedef typename search_base<Tail>::result result;
+            using result = typename search_base<Tail>::result;
         };
 
-        typedef typename selector<is_type<Base, typename Head::Head>::value>::result result;
+        using result = typename selector<is_type<Base, typename Head::Head>::value>::result;
     };
 
     template <>
     struct search_base<Loki::NullType>
     {
-        typedef Loki::NullType result;
+        using result = Loki::NullType;
     };
 
     template <typename T>
@@ -169,8 +169,8 @@ struct has_any_conversion
     template <typename P>
     struct iterator
     {
-        typedef typename P::Head Head;
-        typedef typename P::Tail Tail;
+        using Head = typename P::Head;
+        using Tail = typename P::Tail;
 
         template <typename Q>
         struct _selector
@@ -223,9 +223,9 @@ struct CMatcher
         template <typename P>
         struct CMatchHelper3
         {
-            typedef typename P::Head Head;
-            typedef typename P::Tail Tail;
-            typedef typename T::Head PrevHead;
+            using Head = typename P::Head;
+            using Tail = typename P::Tail;
+            using PrevHead = typename T::Head;
 
             template <bool>
             struct selector
@@ -233,69 +233,65 @@ struct CMatcher
                 template <bool>
                 struct _selector
                 {
-                    typedef Loki::Typelist<typename PrevHead::Head, Loki::Typelist<Target, Loki::NullType>> result;
+                    using result = Loki::Typelist<typename PrevHead::Head, Loki::Typelist<Target, Loki::NullType>>;
                 };
 
                 template <>
                 struct _selector<false>
                 {
-                    typedef Loki::Typelist<typename PrevHead::Head,
-                        Loki::Typelist<Head, Loki::Typelist<Target, Loki::NullType>>>
-                        result;
+                    using result = Loki::Typelist<typename PrevHead::Head, Loki::Typelist<Head, Loki::Typelist<Target, Loki::NullType>>>;
                 };
 
-                typedef typename _selector<object_type_traits::is_same<Head, typename PrevHead::Head>::value>::result
-                    result;
+                using result = typename _selector<object_type_traits::is_same<Head, typename PrevHead::Head>::value>::result;
             };
 
             template <>
             struct selector<false>
             {
-                typedef typename CMatchHelper3<Tail>::result result;
+                using result = typename CMatchHelper3<Tail>::result;
             };
 
-            typedef typename selector<has_conversion<Head, Target>::value>::result result;
+            using result = typename selector<has_conversion<Head, Target>::value>::result;
         };
 
         template <>
         struct CMatchHelper3<Loki::NullType>
         {
-            typedef typename CMatchHelper<typename T::Tail>::result result;
+            using result = typename CMatchHelper<typename T::Tail>::result;
         };
 
-        typedef typename CMatchHelper3<HeadTail>::result result;
+        using result = typename CMatchHelper3<HeadTail>::result;
     };
 
     template <typename T>
     struct CMatchHelper
     {
-        typedef typename T::Head Head;
-        typedef typename T::Tail Tail;
-        typedef typename Head::Tail HeadTail;
+        using Head = typename T::Head;
+        using Tail = typename T::Tail;
+        using HeadTail = typename Head::Tail;
 
         template <bool>
         struct selector
         {
-            typedef typename CMatchHelper2<Head, T>::result result;
+            using result = typename CMatchHelper2<Head, T>::result;
         };
 
         template <>
         struct selector<false>
         {
-            typedef typename CMatchHelper<Tail>::result result;
+            using result = typename CMatchHelper<Tail>::result;
         };
 
-        typedef typename selector<object_type_traits::is_base_and_derived<typename Head::Head, Source>::value ||
-            object_type_traits::is_same<typename Head::Head, Source>::value>::result result;
+        using result = typename selector<object_type_traits::is_base_and_derived<typename Head::Head, Source>::value || object_type_traits::is_same<typename Head::Head, Source>::value>::result;
     };
 
     template <>
     struct CMatchHelper<Loki::NullType>
     {
-        typedef Loki::NullType result;
+        using result = Loki::NullType;
     };
 
-    typedef typename CMatchHelper<cast_type_list>::result result;
+    using result = typename CMatchHelper<cast_type_list>::result;
 };
 
 template <typename Target, typename Source, int max_length, bool can_use_heritage>
@@ -304,49 +300,48 @@ struct conversion_sequence
     template <typename T>
     struct list_iterator
     {
-        typedef typename T::Head Head;
-        typedef typename T::Tail Tail;
-        typedef typename Head::Tail HeadTail;
+        using Head = typename T::Head;
+        using Tail = typename T::Tail;
+        using HeadTail = typename Head::Tail;
 
         template <typename T, int length, bool use_heritage>
         struct helper
         {
-            typedef
-                typename conversion_sequence<Target, T, length, use_heritage /**,new_visited**/>::result search_result;
+            using search_result = typename conversion_sequence<Target, T, length, use_heritage>::result;
 
             template <bool>
             struct selector
             {
-                typedef typename list_iterator<Tail>::result result;
+                using result = typename list_iterator<Tail>::result;
             };
 
             template <>
             struct selector<false>
             {
-                typedef search_result result;
+                using result = search_result;
             };
 
-            typedef typename selector<is_type<Loki::NullType, search_result>::value>::result result;
+            using result = typename selector<is_type<Loki::NullType, search_result>::value>::result;
         };
 
         template <bool>
         struct selector
         {
-            typedef typename helper<typename Head::Head, max_length, false>::result helper_result;
+            using helper_result = typename helper<typename Head::Head, max_length, false>::result;
 
             template <bool>
             struct _selector
             {
-                typedef helper_result result;
+                using result = helper_result;
             };
 
             template <>
             struct _selector<false>
             {
-                typedef typename list_iterator<Tail>::result result;
+                using result = typename list_iterator<Tail>::result;
             };
 
-            typedef typename _selector<!is_type<Loki::NullType, helper_result>::value>::result result;
+            using result = typename _selector<!is_type<Loki::NullType, helper_result>::value>::result;
         };
 
         template <>
@@ -355,40 +350,39 @@ struct conversion_sequence
             template <bool>
             struct _selector
             {
-                typedef typename helper<typename Head::Head, max_length - 1, true>::result helper_result;
+                using helper_result = typename helper<typename Head::Head, max_length - 1, true>::result;
 
                 template <bool>
                 struct _selector2
                 {
-                    typedef Loki::Typelist<Source, helper_result> result;
+                    using result = Loki::Typelist<Source, helper_result>;
                 };
 
                 template <>
                 struct _selector2<false>
                 {
-                    typedef typename list_iterator<Tail>::result result;
+                    using result = typename list_iterator<Tail>::result;
                 };
 
-                typedef typename _selector2<!is_type<Loki::NullType, helper_result>::value>::result result;
+                using result = typename _selector2<!is_type<Loki::NullType, helper_result>::value>::result;
             };
 
             template <>
             struct _selector<false>
             {
-                typedef typename list_iterator<Tail>::result result;
+                using result = typename list_iterator<Tail>::result;
             };
 
-            typedef typename _selector<has_conversion<Source, typename Head::Head>::value>::result result;
+            using result = typename _selector<has_conversion<Source, typename Head::Head>::value>::result;
         };
 
-        typedef typename selector<can_use_heritage &&
-            object_type_traits::is_base_and_derived<typename Head::Head, Source>::value>::result result;
+        using result = typename selector<can_use_heritage && object_type_traits::is_base_and_derived<typename Head::Head, Source>::value>::result;
     };
 
     template <>
     struct list_iterator<Loki::NullType>
     {
-        typedef Loki::NullType result;
+        using result = Loki::NullType;
     };
 
     template <int length>
@@ -396,50 +390,50 @@ struct conversion_sequence
     {
         static_assert(length > 1, "Internal error, please report.");
 
-        typedef typename selector<1>::result nearest;
+        using nearest = typename selector<1>::result;
 
         template <bool>
         struct _selector
         {
-            typedef nearest result;
+            using result = nearest;
         };
 
         template <>
         struct _selector<false>
         {
-            typedef typename list_iterator<cast_type_list>::result result;
+            using result = typename list_iterator<cast_type_list>::result;
         };
 
-        typedef typename _selector<!is_type<Loki::NullType, nearest>::value>::result result;
+        using result = typename _selector<!is_type<Loki::NullType, nearest>::value>::result;
     };
 
     template <>
     struct selector<1>
     {
-        typedef typename CMatcher<Target, Source>::result result;
+        using result = typename CMatcher<Target, Source>::result;
     };
 
     template <>
     struct selector<0>
     {
-        typedef Loki::NullType result;
+        using result = Loki::NullType;
     };
 
-    typedef typename selector<max_length>::result result;
+    using result = typename selector<max_length>::result;
 };
 
 template <typename T1, typename T2>
 struct get_conversion_sequence
 {
-    typedef typename conversion_sequence<T1, T2, MAX_SEQUENCE_LENGTH, true>::result result;
+    using result = typename conversion_sequence<T1, T2, MAX_SEQUENCE_LENGTH, true>::result;
 };
 
 template <typename T, typename Target>
 struct CSmartCaster
 {
-    typedef typename T::Head Head;
-    typedef typename T::Tail Tail;
-    typedef typename Tail::Head NextHead;
+    using Head = typename T::Head;
+    using Tail = typename T::Tail;
+    using NextHead = typename Tail::Head;
 
     template <typename P>
     struct CHelper
@@ -516,8 +510,8 @@ struct CHelper2
     IC static T1* smart_cast(T2* p)
     {
         static_assert(!std::is_const_v<T2> || std::is_const_v<T1>, "Cannot use smart cast to convert const to non const");
-        typedef std::remove_const_t<T1> _T1;
-        typedef std::remove_const_t<T2> _T2;
+        using _T1 = std::remove_const_t<T1>;
+        using _T2 = std::remove_const_t<T2>;
 #ifdef DEBUG
         T1* temp = SmartDynamicCast::smart_cast<_T1>(const_cast<_T2*>(p));
         T1* test = dynamic_cast<T1*>(p);

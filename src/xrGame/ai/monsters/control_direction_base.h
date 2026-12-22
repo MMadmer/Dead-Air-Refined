@@ -3,7 +3,7 @@
 
 class CControlDirectionBase : public CControl_ComBase
 {
-    typedef CControl_ComBase inherited;
+    using inherited = CControl_ComBase;
 
     u32 m_time_last_faced;
     u32 m_delay;
@@ -24,8 +24,8 @@ public:
     } m_heading, m_pitch;
 
 public:
-    virtual void reinit();
-    virtual void update_frame();
+    void reinit() override;
+    void update_frame() override;
 
     void use_path_direction(bool reversed = false);
 

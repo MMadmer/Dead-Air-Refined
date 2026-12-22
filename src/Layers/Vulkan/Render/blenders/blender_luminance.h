@@ -5,12 +5,12 @@ namespace xray::render::RENDER_NAMESPACE
 class CBlender_luminance : public IBlender
 {
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: luminance estimate"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: luminance estimate"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 
     CBlender_luminance();
-    virtual ~CBlender_luminance();
+    ~CBlender_luminance() override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

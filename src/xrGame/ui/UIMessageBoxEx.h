@@ -8,11 +8,11 @@ class CUIMessageBoxEx final : public CUIDialogWnd, public CUIWndCallback
 {
 public:
     CUIMessageBoxEx();
-    virtual ~CUIMessageBoxEx();
+    ~CUIMessageBoxEx() override;
     void SetText(LPCSTR text);
     LPCSTR GetText();
     virtual bool InitMessageBox(LPCSTR xml_template);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
     LPCSTR GetHost();
     LPCSTR GetPassword();

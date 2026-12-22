@@ -14,9 +14,9 @@ using namespace ALife;
 
 CALifeGraphRegistry::CALifeGraphRegistry()
 {
-    m_level = 0;
+    m_level = nullptr;
     m_process_time = 0;
-    m_actor = 0;
+    m_actor = nullptr;
 }
 
 CALifeGraphRegistry::~CALifeGraphRegistry() { xr_delete(m_level); }
@@ -148,7 +148,7 @@ void CALifeGraphRegistry::detach(CSE_Abstract& object, CSE_ALifeInventoryItem* i
             level().level_id()));
 
     if (dynamic_object)
-        dynamic_object->detach(item, 0, alife_query, remove_children);
+        dynamic_object->detach(item, nullptr, alife_query, remove_children);
     else
     {
 #ifdef DEBUG

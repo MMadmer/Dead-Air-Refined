@@ -38,7 +38,7 @@ pcstr _SetPos(pcstr src, u32 pos, char separator)
 {
     pcstr res = src;
     u32 p = 0;
-    while ((p < pos) && (0 != (res = strchr(res, separator))))
+    while ((p < pos) && (nullptr != (res = strchr(res, separator))))
     {
         res++;
         p++;
@@ -64,7 +64,7 @@ int _GetItemCount(pcstr src, char separator)
     {
         pcstr res = src;
         pcstr last_res = res;
-        while (0 != (res = strchr(res, separator)))
+        while (nullptr != (res = strchr(res, separator)))
         {
             res++;
             last_res = res;
@@ -286,7 +286,7 @@ void _SequenceToList(xr_vector<pstr>& lst, pcstr in, char separator)
     string1024 T;
     for (int i = 0; i < t_cnt; i++)
     {
-        _GetItem(in, i, T, separator, 0);
+        _GetItem(in, i, T, separator, nullptr);
         _Trim(T);
         if (xr_strlen(T) != 0)
             lst.push_back(xr_strdup(T));
@@ -300,7 +300,7 @@ void _SequenceToList(xr_vector<shared_str>& lst, pcstr in, char separator)
     xr_string T;
     for (int i = 0; i < t_cnt; i++)
     {
-        _GetItem(in, i, T, separator, 0);
+        _GetItem(in, i, T, separator, nullptr);
         _Trim(T);
         if (T.size())
             lst.push_back(T.c_str());
@@ -314,7 +314,7 @@ void _SequenceToList(xr_vector<xr_string>& lst, pcstr in, char separator)
     xr_string T;
     for (int i = 0; i < t_cnt; i++)
     {
-        _GetItem(in, i, T, separator, 0);
+        _GetItem(in, i, T, separator, nullptr);
         _Trim(T);
         if (T.size())
             lst.push_back(T);

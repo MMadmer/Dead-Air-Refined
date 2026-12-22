@@ -35,14 +35,14 @@ void CUIActorMenu::DeInitUpgradeMode()
     if (m_pUpgradeWnd)
     {
         m_pUpgradeWnd->Show(false);
-        m_pUpgradeWnd->set_info_cur_upgrade(NULL);
+        m_pUpgradeWnd->set_info_cur_upgrade(nullptr);
         m_pUpgradeWnd->m_btn_repair->Enable(false);
     }
 
     if (m_upgrade_selected)
     {
         m_upgrade_selected->Mark(false);
-        m_upgrade_selected = NULL;
+        m_upgrade_selected = nullptr;
     }
     if (m_pPartnerInvOwner)
     {
@@ -120,7 +120,7 @@ bool CUIActorMenu::SetInfoCurUpgrade(Upgrade_type* upgrade_type, CInventoryItem*
     return res;
 }
 
-PIItem CUIActorMenu::get_upgrade_item() { return (m_upgrade_selected) ? (PIItem)m_upgrade_selected->m_pData : NULL; }
+PIItem CUIActorMenu::get_upgrade_item() { return (m_upgrade_selected) ? (PIItem)m_upgrade_selected->m_pData : nullptr; }
 void CUIActorMenu::SeparateUpgradeItem()
 {
     VERIFY(m_upgrade_selected);

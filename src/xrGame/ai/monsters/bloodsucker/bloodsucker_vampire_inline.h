@@ -169,7 +169,7 @@ TEMPLATE_SPECIALIZATION
 void CStateBloodsuckerVampireAbstract::remove_links(IGameObject* object)
 {
     if (enemy == object)
-        enemy = 0;
+        enemy = nullptr;
 }
 
 #undef TEMPLATE_SPECIALIZATION

@@ -204,7 +204,7 @@ void CParticlesObject::shedule_Update(u32 _dt)
     {
         // Claimed before the update, see renderable_Render.
         dwLastTime = Device.dwTimeGlobal;
-        if (0)
+        if (false)
         { //.psDeviceFlags.test(mtParticles))	{    //. AlexMX comment this line// NO UNCOMMENT - DON'T WORK PROPERLY
             mt_dt = dt;
             fastdelegate::FastDelegate0<> delegate(this, &CParticlesObject::PerformAllTheWork_mt);

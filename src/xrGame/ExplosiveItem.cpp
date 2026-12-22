@@ -8,8 +8,8 @@
 
 #include "ExplosiveItem.h"
 
-CExplosiveItem::CExplosiveItem(void) {}
-CExplosiveItem::~CExplosiveItem(void) {}
+CExplosiveItem::CExplosiveItem() {}
+CExplosiveItem::~CExplosiveItem() {}
 void CExplosiveItem::Load(LPCSTR section)
 {
     inherited::Load(section);

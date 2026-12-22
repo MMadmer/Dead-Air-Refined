@@ -143,25 +143,25 @@ private:
     void spatial_updatesector_internal(IRender_Sector::sector_id_t sector_id);
 
 public:
-    virtual SpatialData& GetSpatialData() override final { return spatial; }
-    virtual bool spatial_inside() override final;
-    virtual void spatial_register() override;
-    virtual void spatial_unregister() override;
-    virtual void spatial_move() override;
-    virtual Fvector spatial_sector_point() override { return spatial.sphere.P; }
-    virtual void spatial_updatesector(IRender_Sector::sector_id_t sector_id) override final
+    SpatialData& GetSpatialData() final { return spatial; }
+    bool spatial_inside() final;
+    void spatial_register() override;
+    void spatial_unregister() override;
+    void spatial_move() override;
+    Fvector spatial_sector_point() override { return spatial.sphere.P; }
+    void spatial_updatesector(IRender_Sector::sector_id_t sector_id) final
     {
         if (0 == (spatial.type & STYPEFLAG_INVALIDSECTOR))
             return;
         spatial_updatesector_internal(sector_id);
     }
 
-    virtual IGameObject* dcast_GameObject() override { return nullptr; }
-    virtual Feel::Sound* dcast_FeelSound() override { return nullptr; }
-    virtual IRenderable* dcast_Renderable() override { return nullptr; }
-    virtual IRender_Light* dcast_Light() override { return nullptr; }
+    IGameObject* dcast_GameObject() override { return nullptr; }
+    Feel::Sound* dcast_FeelSound() override { return nullptr; }
+    IRenderable* dcast_Renderable() override { return nullptr; }
+    IRender_Light* dcast_Light() override { return nullptr; }
     SpatialBase(ISpatial_DB& space);
-    virtual ~SpatialBase();
+    ~SpatialBase() override;
 };
 
 //////////////////////////////////////////////////////////////////////////

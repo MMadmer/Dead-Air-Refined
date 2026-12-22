@@ -7,8 +7,8 @@
 #include "ElectricBall.h"
 #include "xrPhysics/PhysicsShell.h"
 
-CElectricBall::CElectricBall(void) {}
-CElectricBall::~CElectricBall(void) {}
+CElectricBall::CElectricBall() {}
+CElectricBall::~CElectricBall() {}
 void CElectricBall::Load(LPCSTR section) { inherited::Load(section); }
 void CElectricBall::UpdateCLChild()
 {

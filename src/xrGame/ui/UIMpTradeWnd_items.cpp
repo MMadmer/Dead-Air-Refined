@@ -564,7 +564,7 @@ void CUIMpTradeWnd::StorePreset(ETradePreset idx, bool bSilent, bool check_allow
 
         if (check_allowed_items)
         {
-            if (nullptr == m_store_hierarchy->FindItem(iinfo->m_name_sect, 0))
+            if (!m_store_hierarchy->FindItem(iinfo->m_name_sect, nullptr))
                 continue;
         }
         v.resize(v.size() + 1);

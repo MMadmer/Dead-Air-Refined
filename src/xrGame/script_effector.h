@@ -14,12 +14,12 @@
 class CScriptEffector : public CEffectorPP
 {
 public:
-    typedef CEffectorPP inherited;
+    using inherited = CEffectorPP;
     EEffectorPPType m_tEffectorType;
 
     IC CScriptEffector(int iType, float time);
-    virtual ~CScriptEffector();
-    virtual bool Process(SPPInfo& pp);
+    ~CScriptEffector() override;
+    bool Process(SPPInfo& pp) override;
     virtual bool process(SPPInfo* pp);
     virtual void Add();
     virtual void Remove();

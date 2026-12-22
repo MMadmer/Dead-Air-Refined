@@ -65,7 +65,7 @@ public:
 
     void SetTextColor(u32 color) { m_textColor[0] = color; }
     void SetTextColorD(u32 color) { m_textColor[1] = color; }
-    void SetFont(CGameFont* font);
+    void SetFont(CGameFont* font) override;
     // a string id, the hint of the closed field
     void SetHint(pcstr hint) { m_hint = hint; }
 

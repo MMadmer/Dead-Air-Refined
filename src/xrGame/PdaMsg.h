@@ -10,7 +10,7 @@
 
 //структура для описания сообщения PDA,
 //используется для ведения логов
-typedef struct tagSPdaMessage
+struct SPdaMessage
 {
     EPdaMsg msg;
 
@@ -28,7 +28,7 @@ typedef struct tagSPdaMessage
     //время получения/отправки сообщения
     ALife::_TIME_ID time;
 
-} SPdaMessage;
+};
 
 //информация о контактах персонажей по PDA и во время диалога
 struct TALK_CONTACT_DATA

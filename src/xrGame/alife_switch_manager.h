@@ -13,8 +13,8 @@
 class CALifeSwitchManager : public virtual CALifeSimulatorBase, CRandom
 {
 protected:
-    typedef CALifeSimulatorBase inherited;
-    typedef ALife::OBJECT_VECTOR OBJECT_VECTOR;
+    using inherited = CALifeSimulatorBase;
+    using OBJECT_VECTOR = ALife::OBJECT_VECTOR;
 
 protected:
     float m_switch_distance;

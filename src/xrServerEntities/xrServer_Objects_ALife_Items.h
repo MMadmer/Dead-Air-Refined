@@ -132,7 +132,7 @@ private:
 
 class CSE_ALifeItemTorch : public CSE_ALifeItem
 {
-    typedef CSE_ALifeItem inherited;
+    using inherited = CSE_ALifeItem;
 
 public:
     enum EStats
@@ -185,7 +185,7 @@ class CSE_ALifeItemWeapon : public CSE_ALifeItem
     using inherited = CSE_ALifeItem;
 
 public:
-    typedef ALife::EWeaponAddonStatus EWeaponAddonStatus;
+    using EWeaponAddonStatus = ALife::EWeaponAddonStatus;
 
     //текущее состояние аддонов
     enum EWeaponAddonState
@@ -263,7 +263,7 @@ private:
 
 class CSE_ALifeItemWeaponMagazined : public CSE_ALifeItemWeapon
 {
-    typedef CSE_ALifeItemWeapon inherited;
+    using inherited = CSE_ALifeItemWeapon;
 
 public:
     u8 m_u8CurFireMode;

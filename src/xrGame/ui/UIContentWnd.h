@@ -22,7 +22,7 @@ class CUIProgressBar;
 // archives once, at startup, so bundles that arrive during a session are not usable in it.
 class CUIContentWnd final : public CUIDialogWnd, public CUIWndCallback
 {
-    typedef CUIDialogWnd inherited;
+    using inherited = CUIDialogWnd;
 
 public:
     CUIContentWnd();

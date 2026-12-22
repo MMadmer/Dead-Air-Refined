@@ -15,7 +15,7 @@ template <typename _VertexEvaluator, typename _vertex_id_type, typename _index_t
 class CBaseGamePathManager final
     : public CAbstractPathManager<CGameGraph, _VertexEvaluator, _vertex_id_type, _index_type>
 {
-    typedef CAbstractPathManager<CGameGraph, _VertexEvaluator, _vertex_id_type, _index_type> inherited;
+    using inherited = CAbstractPathManager<CGameGraph, _VertexEvaluator, _vertex_id_type, _index_type>;
 
 protected:
     IC void before_search(const _vertex_id_type start_vertex_id, const _vertex_id_type dest_vertex_id) override;

@@ -15,4 +15,4 @@ const xr_token anomaly_type_token[] = {
     {"NPC attacking", int(SOUND_TYPE_MONSTER_ATTACKING)}, {"NPC eating", int(SOUND_TYPE_MONSTER_EATING)},
     {"Anomaly idle", int(SOUND_TYPE_ANOMALY_IDLE)}, {"Object breaking", int(SOUND_TYPE_WORLD_OBJECT_BREAKING)},
     {"Object colliding", int(SOUND_TYPE_WORLD_OBJECT_COLLIDING)}, {"Object exploding", int(SOUND_TYPE_WORLD_OBJECT_EXPLODING)},
-    {"World ambient", int(SOUND_TYPE_WORLD_AMBIENT)}, {0, 0}};
+    {"World ambient", int(SOUND_TYPE_WORLD_AMBIENT)}, {nullptr, 0}};

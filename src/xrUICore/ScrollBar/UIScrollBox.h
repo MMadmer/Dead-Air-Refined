@@ -3,7 +3,7 @@
 
 class CUIScrollBox final : public CUIFrameLineWnd
 {
-    typedef CUIFrameLineWnd inherited;
+    using inherited = CUIFrameLineWnd;
 
 public:
     CUIScrollBox() : CUIFrameLineWnd(GetDebugType()) {}

@@ -21,7 +21,7 @@ TEMPLATE_SPECIALIZATION
 ObjectFactory::ClientObjectBaseClass* CSObjectItemSingle::client_object() const
 {
     FATAL("Cannot instantiate client object, because client class is not declared!");
-    return (0);
+    return (nullptr);
 }
 
 TEMPLATE_SPECIALIZATION
@@ -46,7 +46,7 @@ template <typename _unknown_type>
 ObjectFactory::ServerObjectBaseClass* CObjectItemSingle<_unknown_type, true>::server_object(LPCSTR section) const
 {
     FATAL("Cannot instantiate server object, because server class is not declared!");
-    return (0);
+    return (nullptr);
 }
 
 #undef TEMPLATE_SPECIALIZATION

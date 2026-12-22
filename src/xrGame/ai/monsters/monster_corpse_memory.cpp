@@ -8,7 +8,7 @@
 
 CMonsterCorpseMemory::CMonsterCorpseMemory()
 {
-    monster = 0;
+    monster = nullptr;
     time_memory = 10000;
 }
 
@@ -97,11 +97,11 @@ const CEntityAlive* CMonsterCorpseMemory::get_corpse()
     if (it != m_objects.end())
     {
         if (const_cast<CEntityAlive*>(it->first)->is_locked_corpse())
-            return (0);
+            return (nullptr);
 
         return it->first;
     }
-    return (0);
+    return (nullptr);
 }
 
 SMonsterCorpse CMonsterCorpseMemory::get_corpse_info()

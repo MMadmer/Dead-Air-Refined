@@ -18,7 +18,7 @@ IC const CPatrolPath* CPatrolPathStorage::path(shared_str patrol_name, bool no_a
         if (!no_assert)
             Log("! There is no patrol path", patrol_name.c_str());
         THROW3(no_assert, "There is no patrol path", patrol_name.c_str());
-        return (0);
+        return (nullptr);
     }
     return ((*I).second);
 }

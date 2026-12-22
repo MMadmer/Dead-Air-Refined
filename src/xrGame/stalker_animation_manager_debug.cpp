@@ -12,7 +12,7 @@
 #include "stalker_animation_manager.h"
 #include "ai/stalker/ai_stalker.h"
 
-typedef std::pair<shared_str, shared_str> ANIMATION_ID;
+using ANIMATION_ID = std::pair<shared_str, shared_str>;
 
 struct animation_id_predicate
 {
@@ -49,11 +49,11 @@ struct animation_stats
     }
 };
 
-typedef std::pair<ANIMATION_ID, animation_stats> ANIMATION_STATS_PAIR;
-typedef xr_map<ANIMATION_ID, animation_stats, animation_id_predicate> ANIMATION_STATS;
+using ANIMATION_STATS_PAIR = std::pair<ANIMATION_ID, animation_stats>;
+using ANIMATION_STATS = xr_map<ANIMATION_ID, animation_stats, animation_id_predicate>;
 static ANIMATION_STATS g_animation_stats;
 
-typedef std::pair<ANIMATION_ID, ANIMATION_ID> BLEND_ID;
+using BLEND_ID = std::pair<ANIMATION_ID, ANIMATION_ID>;
 
 struct blend_id_predicate
 {
@@ -73,8 +73,8 @@ struct blend_id_predicate
     IC bool operator()(const BLEND_ID& _1, const BLEND_ID& _2) const { return (less(_1, _2)); }
 };
 
-typedef std::pair<BLEND_ID, u32> BLEND_STATS_PAIR;
-typedef xr_map<BLEND_ID, u32, blend_id_predicate> BLEND_STATS;
+using BLEND_STATS_PAIR = std::pair<BLEND_ID, u32>;
+using BLEND_STATS = xr_map<BLEND_ID, u32, blend_id_predicate>;
 static BLEND_STATS g_blend_stats;
 
 void show_animations()

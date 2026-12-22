@@ -5,9 +5,9 @@ namespace xray::render::RENDER_NAMESPACE
 class CBlender_msaa : public IBlender
 {
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: msaa blender"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: msaa blender"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

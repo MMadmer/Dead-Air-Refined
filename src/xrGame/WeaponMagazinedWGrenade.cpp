@@ -105,7 +105,7 @@ bool CWeaponMagazinedWGrenade::net_Spawn(CSE_Abstract* DC)
     }
     else
     {
-        xr_vector<CCartridge>* pM = NULL;
+        xr_vector<CCartridge>* pM = nullptr;
         bool b_if_grenade_mode = (m_bGrenadeMode && iAmmoElapsed && !getRocketCount());
         if (b_if_grenade_mode)
             pM = &m_magazine;
@@ -311,7 +311,7 @@ void CWeaponMagazinedWGrenade::LaunchGrenade()
         if (E)
         {
             CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
-            if (NULL == io->inventory().ActiveItem())
+            if (!io->inventory().ActiveItem())
             {
                 Log("current_state", GetState());
                 Log("next_state", GetNextState());
@@ -675,9 +675,9 @@ void CWeaponMagazinedWGrenade::PlayAnimIdle()
         if (IsZoomed())
         {
             if (m_bGrenadeMode)
-                PlayHUDMotion("anm_idle_g_aim", "anim_idle_g_aim", /*FALSE*/TRUE, NULL, GetState()); //AVO: fix fast anim switch
+                PlayHUDMotion("anm_idle_g_aim", "anim_idle_g_aim", /*FALSE*/TRUE, nullptr, GetState()); //AVO: fix fast anim switch
             else
-                PlayHUDMotion("anm_idle_w_gl_aim", "anim_idle_gl_aim", TRUE, NULL, GetState());
+                PlayHUDMotion("anm_idle_w_gl_aim", "anim_idle_gl_aim", TRUE, nullptr, GetState());
         }
         else
         {

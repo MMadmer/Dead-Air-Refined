@@ -15,7 +15,7 @@
 #include "CameraFirstEye.h"
 #include "Actor.h"
 #include "ActorEffector.h"
-#include "math.h"
+#include <cmath>
 #include "script_entity_action.h"
 #include "Inventory.h"
 #include "xrServer_Objects_ALife_Items.h"
@@ -35,10 +35,10 @@ BONE_P_MAP CCar::bone_map = BONE_P_MAP();
 
 CCar::CCar()
 {
-    m_memory = NULL;
+    m_memory = nullptr;
     m_driver_anim_type = 0;
     m_bone_steer = BI_NONE;
-    active_camera = 0;
+    active_camera = nullptr;
     camera[ectFirst] = xr_new<CCameraFirstEye>(this, CCameraBase::flRelativeLink | CCameraBase::flPositionRigid);
     camera[ectFirst]->tag = ectFirst;
     camera[ectFirst]->Load("car_firsteye_cam");
@@ -87,7 +87,7 @@ CCar::CCar()
     m_breaks_to_back_rate = 1.f;
 
     b_exploded = false;
-    m_car_weapon = NULL;
+    m_car_weapon = nullptr;
     m_power_neutral_factor = 0.25f;
     m_steer_angle = 0.f;
 #ifdef DEBUG
@@ -95,7 +95,7 @@ CCar::CCar()
 #endif
 }
 
-CCar::~CCar(void)
+CCar::~CCar()
 {
     xr_delete(camera[0]);
     xr_delete(camera[1]);
@@ -599,7 +599,7 @@ void CCar::detach_Actor()
 {
     if (!Owner())
         return;
-    Owner()->setVisible(1);
+    Owner()->setVisible(true);
     CHolderCustom::detach_Actor();
     PPhysicsShell()->remove_ObjectContactCallback(ActorObstacleCallback);
     NeutralDrive();
@@ -629,7 +629,7 @@ bool CCar::attach_Actor(CGameObject* actor)
         id = K->LL_BoneID(ini->r_string("car_definition", "driver_place"));
     else
     {
-        Owner()->setVisible(0);
+        Owner()->setVisible(false);
         id = K->LL_GetBoneRoot();
     }
     CBoneInstance& instance = K->LL_GetBoneInstance(u16(id));

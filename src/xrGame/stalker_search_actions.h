@@ -24,13 +24,13 @@ private:
     u32 m_last_hit_time;
 
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionReachEnemyLocation(CAI_Stalker* object, CPropertyStorage* combat_storage, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -45,13 +45,13 @@ private:
     bool m_lost_said{};
 
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionReachAmbushLocation(CAI_Stalker* object, CPropertyStorage* combat_storage, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -65,13 +65,13 @@ private:
     u32 m_last_hit_time;
 
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionHoldAmbushLocation(CAI_Stalker* object, CPropertyStorage* combat_storage, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 #endif // STALKER_SEARCH_ACTIONS_H_INCLUDED

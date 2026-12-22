@@ -23,7 +23,7 @@ public:
     inline Fmatrix const& get_bone(u32 const& bone_id) const;
 
 private:
-    typedef base inherited;
+    using inherited = base;
 
 private:
     void compute_bone(u32 const bone_id);

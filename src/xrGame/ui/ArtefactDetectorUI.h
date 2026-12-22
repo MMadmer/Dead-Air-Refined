@@ -22,7 +22,7 @@ inline CUIArtefactDetectorBase::~CUIArtefactDetectorBase() = default;
 
 class CUIDetectorWave final : public CUIFrameLineWnd
 {
-    typedef CUIFrameLineWnd inherited;
+    using inherited = CUIFrameLineWnd;
 
 protected:
     float m_curr_v{};
@@ -40,7 +40,7 @@ public:
 
 class CUIArtefactDetectorSimple final : public CUIArtefactDetectorBase
 {
-    typedef CUIArtefactDetectorBase inherited;
+    using inherited = CUIArtefactDetectorBase;
 
     CSimpleDetector* m_parent;
     u16 m_flash_bone;
@@ -64,7 +64,7 @@ public:
 
 class CUIArtefactDetectorElite final : public CUIArtefactDetectorBase, public CUIWindow
 {
-    typedef CUIArtefactDetectorBase inherited;
+    using inherited = CUIArtefactDetectorBase;
 
     CUIWindow* m_wrk_area{};
 
@@ -97,7 +97,7 @@ public:
 
 class CUIArtefactDetectorAdv final : public CUIArtefactDetectorBase
 {
-    typedef CUIArtefactDetectorBase inherited;
+    using inherited = CUIArtefactDetectorBase;
 
     CAdvancedDetector* m_parent{};
     Fvector m_target_dir;

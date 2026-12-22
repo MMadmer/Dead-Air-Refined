@@ -17,7 +17,7 @@ class CSE_ALifeObjectHangingLamp;
 class CPHElement;
 class CHangingLamp : public CPhysicsShellHolder, public CPHSkeleton
 { // need m_pPhysicShell
-    typedef CPhysicsShellHolder inherited;
+    using inherited = CPhysicsShellHolder;
 
 private:
     u16 light_bone;
@@ -49,33 +49,33 @@ private:
     bool Alive() { return fHealth > 0.f; }
 public:
     CHangingLamp();
-    virtual ~CHangingLamp();
+    ~CHangingLamp() override;
     void TurnOn();
     void TurnOff();
     bool IsOn() const { return light_render && light_render->get_active(); }
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void shedule_Update(u32 dt); // Called by sheduler
-    virtual void UpdateCL(); // Called each frame, so no need for dt
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void shedule_Update(u32 dt) override; // Called by sheduler
+    void UpdateCL() override; // Called each frame, so no need for dt
 
-    virtual void SpawnInitPhysics(CSE_Abstract* D);
-    virtual CPhysicsShellHolder* PPhysicsShellHolder() { return PhysicsShellHolder(); };
-    virtual void CopySpawnInit();
-    virtual void net_Save(NET_Packet& P);
-    virtual bool net_SaveRelevant();
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    void SpawnInitPhysics(CSE_Abstract* D) override;
+    CPhysicsShellHolder* PPhysicsShellHolder() override { return PhysicsShellHolder(); };
+    void CopySpawnInit() override;
+    void net_Save(NET_Packet& P) override;
+    bool net_SaveRelevant() override;
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
 
-    virtual bool renderable_ShadowGenerate() { return TRUE; }
-    virtual bool renderable_ShadowReceive() { return TRUE; }
-    virtual void Hit(SHit* pHDS);
-    virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
-    virtual bool UsedAI_Locations();
+    bool renderable_ShadowGenerate() override { return TRUE; }
+    bool renderable_ShadowReceive() override { return TRUE; }
+    void Hit(SHit* pHDS) override;
+    void net_Export(NET_Packet& P) override;
+    void net_Import(NET_Packet& P) override;
+    bool UsedAI_Locations() override;
 
-    virtual void Center(Fvector& C) const;
-    virtual float Radius() const;
+    void Center(Fvector& C) const override;
+    float Radius() const override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

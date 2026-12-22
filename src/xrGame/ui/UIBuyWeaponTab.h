@@ -7,7 +7,7 @@ class CUIXml;
 
 class CUIBuyWeaponTab final : public CUITabControl
 {
-    typedef CUITabControl inherited;
+    using inherited = CUITabControl;
 
 public:
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);

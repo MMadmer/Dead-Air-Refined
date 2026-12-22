@@ -80,8 +80,8 @@ struct CNotYetVisibleObjectPredicate
 CVisualMemoryManager::CVisualMemoryManager(CCustomMonster* object)
 {
     m_object = object;
-    m_stalker = 0;
-    m_client = 0;
+    m_stalker = nullptr;
+    m_client = nullptr;
     initialize();
 }
 
@@ -89,14 +89,14 @@ CVisualMemoryManager::CVisualMemoryManager(CAI_Stalker* stalker)
 {
     m_object = stalker;
     m_stalker = stalker;
-    m_client = 0;
+    m_client = nullptr;
     initialize();
 }
 
 CVisualMemoryManager::CVisualMemoryManager(vision_client* client)
 {
-    m_object = 0;
-    m_stalker = 0;
+    m_object = nullptr;
+    m_stalker = nullptr;
     m_client = client;
     initialize();
 
@@ -107,7 +107,7 @@ void CVisualMemoryManager::initialize()
 {
     m_max_object_count = 128;
     m_enabled = true;
-    m_objects = 0;
+    m_objects = nullptr;
 }
 
 CVisualMemoryManager::~CVisualMemoryManager()
@@ -123,7 +123,7 @@ CVisualMemoryManager::~CVisualMemoryManager()
 void CVisualMemoryManager::reinit()
 {
     if (!m_client)
-        m_objects = 0;
+        m_objects = nullptr;
     else
     {
         VERIFY(m_objects);
@@ -370,7 +370,7 @@ CNotYetVisibleObject* CVisualMemoryManager::not_yet_visible_object(const CGameOb
     xr_vector<CNotYetVisibleObject>::iterator I = std::find_if(
         m_not_yet_visible_objects.begin(), m_not_yet_visible_objects.end(), CNotYetVisibleObjectPredicate(game_object));
     if (I == m_not_yet_visible_objects.end())
-        return (0);
+        return (nullptr);
     return (&*I);
     STOP_PROFILE
 }
@@ -681,7 +681,7 @@ float CVisualMemoryManager::feel_vision_mtl_transp(IGameObject* O, u32 element)
     if (O)
     {
         IKinematics* V = smart_cast<IKinematics*>(O->Visual());
-        if (0 != V)
+        if (V)
         {
             CBoneData& B = V->LL_GetData((u16)element);
             vis = GMLib.GetMaterialByIdx(B.game_mtl_idx)->fVisTransparencyFactor;
@@ -752,7 +752,7 @@ CVisibleObject* CVisualMemoryManager::visible_object(const CGameObject* game_obj
 {
     VISIBLES::iterator I = std::find_if(m_objects->begin(), m_objects->end(), CVisibleObjectPredicateEx(game_object));
     if (I == m_objects->end())
-        return (0);
+        return (nullptr);
     return (&*I);
 }
 
@@ -958,7 +958,7 @@ void CVisualMemoryManager::load(IReader& packet)
     if (!m_object->g_Alive())
         return;
 
-    typedef CClientSpawnManager::CALLBACK_TYPE CALLBACK_TYPE;
+    using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
     CALLBACK_TYPE callback;
     callback.bind(&m_object->memory(), &CMemoryManager::on_requested_spawn);
 

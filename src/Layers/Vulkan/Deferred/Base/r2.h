@@ -351,7 +351,7 @@ public:
     // Global vertex-buffer container
     xr_vector<FSlideWindowItem> SWIs;
     xr_vector<ref_shader> Shaders;
-    typedef svector<VertexElement, gvk::MAX_DECL_LENGTH + 1> VertexDeclarator;
+    using VertexDeclarator = svector<VertexElement, gvk::MAX_DECL_LENGTH + 1>;
     xr_vector<VertexDeclarator> nDC, xDC;
     xr_vector<VertexStagingBuffer> nVB, xVB;
     xr_vector<IndexStagingBuffer> nIB, xIB;

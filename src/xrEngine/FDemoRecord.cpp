@@ -22,7 +22,7 @@ bool stored_weapon;
 bool stored_cross;
 bool stored_red_text;
 
-CDemoRecord* xrDemoRecord = 0;
+CDemoRecord* xrDemoRecord = nullptr;
 CDemoRecord::force_position CDemoRecord::g_position = {false, {0, 0, 0}};
 
 Fbox curr_lm_fbox;
@@ -337,7 +337,7 @@ void CDemoRecord::MakeCubeMapFace(Fvector& D, Fvector& N)
 bool CDemoRecord::ProcessCam(SCamEffectorInfo& info)
 {
     info.dont_apply = false;
-    if (0 == file)
+    if (!file)
         return true;
 
     if (m_bMakeScreenshot)

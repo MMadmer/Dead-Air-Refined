@@ -63,7 +63,7 @@ static const u32 s_wait_enemy_in_smart_cover_time = 30 * 1000;
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
 
-typedef CStalkerActionBase::edge_value_type _edge_value_type;
+using _edge_value_type = CStalkerActionBase::edge_value_type;
 
 #ifdef _DEBUG
 //#	define SILENT_COMBAT
@@ -85,7 +85,7 @@ void CStalkerActionGetItemToKill::initialize()
     object().sound().remove_active_sounds(u32(eStalkerSoundMaskNoHumming));
 
     object().sight().setup(
-        CSightAction(object().m_best_found_item_to_kill ? &object().m_best_found_item_to_kill->object() : 0, true));
+        CSightAction(object().m_best_found_item_to_kill ? &object().m_best_found_item_to_kill->object() : nullptr, true));
 
     object().movement().set_mental_state(eMentalStateDanger);
 }
@@ -117,7 +117,7 @@ void CStalkerActionGetItemToKill::execute()
     object().movement().set_level_dest_vertex(
         object().m_best_found_item_to_kill->object().ai_location().level_vertex_id());
     object().movement().set_desired_position(&object().m_best_found_item_to_kill->object().Position());
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_body_state(
@@ -178,7 +178,7 @@ void CStalkerActionMakeItemKilling::execute()
 
     object().movement().set_level_dest_vertex(object().m_best_found_ammo->object().ai_location().level_vertex_id());
     object().movement().set_desired_position(&object().m_best_found_ammo->object().Position());
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_body_state(eBodyStateStand);
@@ -244,7 +244,7 @@ void CStalkerActionRetreatFromEnemy::execute()
     object().movement().set_mental_state(eMentalStatePanic);
     object().movement().set_body_state(eBodyStateStand);
 
-    CCoverPoint const* point = 0;
+    CCoverPoint const* point = nullptr;
     CMemoryInfo mem_object = object().memory().memory(object().memory().enemy().selected());
     if (mem_object.m_object)
     {
@@ -323,7 +323,7 @@ void CStalkerActionGetReadyToKill::initialize()
     //	m_movement_type										= Random.randI(2) ? eMovementTypeRun : eMovementTypeWalk;
     //	m_movement_type										= eMovementTypeRun;
 
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_nearest_accessible_position();
@@ -452,7 +452,7 @@ CStalkerActionKillEnemy::CStalkerActionKillEnemy(CAI_Stalker* object, LPCSTR act
 void CStalkerActionKillEnemy::initialize()
 {
     inherited::initialize();
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_nearest_accessible_position();
@@ -521,7 +521,7 @@ void CStalkerActionTakeCover::initialize()
     // Nobody strolls to cover while standing in the open under the enemy's eyes.
     m_movement_type = DaAi::Tactics::take_cover_run(object()) ? eMovementTypeRun : eMovementTypeWalk;
 
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_mental_state(eMentalStateDanger);
@@ -638,7 +638,7 @@ void CStalkerActionLookOut::initialize()
         m_last_change_time = Device.dwTimeGlobal;
     }
 
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_mental_state(eMentalStateDanger);
@@ -763,7 +763,7 @@ CStalkerActionHoldPosition::CStalkerActionHoldPosition(CAI_Stalker* object, LPCS
 void CStalkerActionHoldPosition::initialize()
 {
     inherited::initialize();
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_nearest_accessible_position();
@@ -859,7 +859,7 @@ void CStalkerActionDetourEnemy::initialize()
 {
     inherited::initialize();
     object().agent_manager().member().member(&object()).detour(true);
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_mental_state(eMentalStateDanger);
@@ -876,7 +876,7 @@ void CStalkerActionDetourEnemy::initialize()
                 TEMP_DANGER_INTERVAL, TEMP_DANGER_DISTANCE, object().agent_manager().member().mask(&object())));
 #endif
 
-    object().agent_manager().member().member(m_object).cover(0);
+    object().agent_manager().member().member(m_object).cover(nullptr);
 
 //#ifndef SILENT_COMBAT
     // An ordered flanker announces its side through comms; otherwise the stock line.
@@ -1028,7 +1028,7 @@ void CStalkerActionHideFromGrenade::initialize()
 
     m_storage->set_property(eWorldPropertyUseSuddenness, false);
 
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_mental_state(eMentalStateDanger);
@@ -1115,7 +1115,7 @@ void CStalkerActionSuddenAttack::initialize()
 {
     inherited::initialize();
 
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_mental_state(eMentalStateDanger);

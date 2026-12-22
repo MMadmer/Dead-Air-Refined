@@ -71,7 +71,7 @@ void CZoneCampfire::GoDisabledState()
 {
     inherited::GoDisabledState();
 
-    R_ASSERT(NULL == m_pDisabledParticles);
+    R_ASSERT(!m_pDisabledParticles);
     LPCSTR str = pSettings->r_string(cNameSect(), "disabled_particles");
     m_pDisabledParticles = CParticlesObject::Create(str, FALSE);
     m_pDisabledParticles->UpdateParent(XFORM(), zero_vel);
@@ -79,7 +79,7 @@ void CZoneCampfire::GoDisabledState()
 
     str = pSettings->r_string(cNameSect(), "disabled_sound");
     m_disabled_sound.create(str, st_Effect, sg_SourceType);
-    m_disabled_sound.play_at_pos(0, Position(), true);
+    m_disabled_sound.play_at_pos(nullptr, Position(), true);
 }
 
 #define OVL_TIME 3000

@@ -143,7 +143,7 @@ public:
 
 public:
     virtual IGame_Level* CreateLevel() { return nullptr; }
-    virtual void         DestroyLevel(IGame_Level*& lvl) { VERIFY(lvl == nullptr); }
+    virtual void         DestroyLevel(IGame_Level*& lvl) { VERIFY(!lvl); }
 
     virtual void PreStart(pcstr op);
     virtual void Start(pcstr op);
@@ -189,9 +189,9 @@ public:
 
     virtual void OnAppStart();
     virtual void OnAppEnd();
-    virtual void OnAppActivate();
-    virtual void OnAppDeactivate();
-    virtual void OnFrame();
+    void OnAppActivate() override;
+    void OnAppDeactivate() override;
+    void OnFrame() override;
 
     // вызывается только когда изменяется тип игры
     virtual void OnGameStart();

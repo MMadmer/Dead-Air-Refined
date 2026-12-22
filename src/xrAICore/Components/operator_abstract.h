@@ -14,12 +14,12 @@ template <typename _world_property, typename _edge_value_type>
 class COperatorAbstract
 {
 public:
-    typedef _edge_value_type edge_value_type;
+    using edge_value_type = _edge_value_type;
 
 protected:
-    typedef CConditionState<_world_property> inherited;
-    typedef inherited CSConditionState;
-    typedef _world_property COperatorCondition;
+    using inherited = CConditionState<_world_property>;
+    using CSConditionState = inherited;
+    using COperatorCondition = _world_property;
 
 protected:
     CSConditionState m_conditions;

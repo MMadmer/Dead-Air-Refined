@@ -6,16 +6,16 @@ class CUIStatic;
 
 class XRUICORE_API CUIListBoxItem : public CUIFrameLineWnd, public CUISelectable
 {
-    typedef CUIFrameLineWnd inherited;
+    using inherited = CUIFrameLineWnd;
 
 public:
     CUIListBoxItem(float height);
     ~CUIListBoxItem() override;
 
-    virtual void Draw();
+    void Draw() override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
-    virtual bool OnMouseDown(int mouse_btn);
-    virtual void OnFocusReceive();
+    bool OnMouseDown(int mouse_btn) override;
+    void OnFocusReceive() override;
     void InitDefault();
     void SetTAG(u32 value);
     u32 GetTAG();
@@ -32,8 +32,8 @@ public:
     LPCSTR GetText();
     void SetTextColor(u32 color);
     u32 GetTextColor();
-    void SetFont(CGameFont* F);
-    CGameFont* GetFont();
+    void SetFont(CGameFont* F) override;
+    CGameFont* GetFont() override;
 
     pcstr GetDebugType() override { return "CUIListBoxItem"; }
 

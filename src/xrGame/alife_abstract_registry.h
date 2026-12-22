@@ -15,15 +15,15 @@ template <typename _index_type, typename _data_type>
 class CALifeAbstractRegistry : public ISerializable
 {
 public:
-    typedef xr_map<_index_type, _data_type> OBJECT_REGISTRY;
-    typedef typename OBJECT_REGISTRY::iterator iterator;
-    typedef typename OBJECT_REGISTRY::const_iterator const_iterator;
+    using OBJECT_REGISTRY = xr_map<_index_type, _data_type>;
+    using iterator = typename OBJECT_REGISTRY::iterator;
+    using const_iterator = typename OBJECT_REGISTRY::const_iterator;
 
 protected:
     OBJECT_REGISTRY m_objects;
 
 public:
-    typedef _data_type _data;
+    using _data = _data_type;
 
     IC CALifeAbstractRegistry();
     virtual ~CALifeAbstractRegistry();

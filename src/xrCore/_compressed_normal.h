@@ -4,7 +4,7 @@
 #include "xrCore/xr_types.h"
 
 // fwd. decl.
-template <class T> struct _vector3; typedef _vector3<float> Fvector;
+template <class T> struct _vector3; using Fvector = _vector3<float>;
 
 
 // A Unit Vector to 16-bit word conversion algorithm
@@ -16,6 +16,6 @@ template <class T> struct _vector3; typedef _vector3<float> Fvector;
 
 XRCORE_API u16 pvCompress(const Fvector& vec);
 XRCORE_API void pvDecompress(Fvector& vec, u16 mVec);
-XRCORE_API void pvInitializeStatics(void);
+XRCORE_API void pvInitializeStatics();
 
 #endif

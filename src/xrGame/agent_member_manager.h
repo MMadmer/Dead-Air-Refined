@@ -17,10 +17,10 @@ class CEntity;
 class CAgentMemberManager
 {
 public:
-    typedef xr_vector<CMemberOrder*> MEMBER_STORAGE;
-    typedef MEMBER_STORAGE::iterator iterator;
-    typedef MEMBER_STORAGE::const_iterator const_iterator;
-    typedef MemorySpace::squad_mask_type squad_mask_type;
+    using MEMBER_STORAGE = xr_vector<CMemberOrder*>;
+    using iterator = MEMBER_STORAGE::iterator;
+    using const_iterator = MEMBER_STORAGE::const_iterator;
+    using squad_mask_type = MemorySpace::squad_mask_type;
 
 private:
     CAgentManager* m_object;

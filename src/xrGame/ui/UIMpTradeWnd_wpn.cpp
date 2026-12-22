@@ -10,7 +10,7 @@ void CUIMpTradeWnd::OnBtnPistolAmmoClicked(CUIWindow* w, void* d)
 {
     CheckDragItemToDestroy();
     CUIDragDropListEx* res = m_list[e_pistol];
-    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : NULL;
+    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : nullptr;
     if (!ci)
         return;
 
@@ -24,11 +24,11 @@ void CUIMpTradeWnd::OnBtnPistolAmmoClicked(CUIWindow* w, void* d)
         return;
     const shared_str& ammo_name = wpn->m_ammoTypes[ammo_idx];
 
-    if (NULL == m_store_hierarchy->FindItem(ammo_name))
+    if (!m_store_hierarchy->FindItem(ammo_name))
         return;
 
     SBuyItemInfo* pitem = CreateItem(ammo_name, SBuyItemInfo::e_undefined, false);
-    bool b_res = TryToBuyItem(pitem, bf_normal, NULL);
+    bool b_res = TryToBuyItem(pitem, bf_normal, nullptr);
     if (!b_res)
         DestroyItem(pitem);
 }
@@ -37,7 +37,7 @@ void CUIMpTradeWnd::OnBtnPistolSilencerClicked(CUIWindow* w, void* d)
 {
     CheckDragItemToDestroy();
     CUIDragDropListEx* res = m_list[e_pistol];
-    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : NULL;
+    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : nullptr;
     if (!ci)
         return;
 
@@ -50,7 +50,7 @@ void CUIMpTradeWnd::OnBtnPistolSilencerClicked(CUIWindow* w, void* d)
     { // attach
         shared_str addon_name = GetAddonNameSect(pitem, at_silencer);
 
-        if (NULL == m_store_hierarchy->FindItem(addon_name))
+        if (!m_store_hierarchy->FindItem(addon_name))
             return;
 
         SBuyItemInfo* addon_item = CreateItem(addon_name, SBuyItemInfo::e_undefined, false);
@@ -64,7 +64,7 @@ void CUIMpTradeWnd::OnBtnRifleAmmoClicked(CUIWindow* w, void* d)
 {
     CheckDragItemToDestroy();
     CUIDragDropListEx* res = m_list[e_rifle];
-    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : NULL;
+    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : nullptr;
     if (!ci)
         return;
 
@@ -79,11 +79,11 @@ void CUIMpTradeWnd::OnBtnRifleAmmoClicked(CUIWindow* w, void* d)
 
     const shared_str& ammo_name = wpn->m_ammoTypes[ammo_idx];
 
-    if (NULL == m_store_hierarchy->FindItem(ammo_name))
+    if (!m_store_hierarchy->FindItem(ammo_name))
         return;
 
     SBuyItemInfo* pitem = CreateItem(ammo_name, SBuyItemInfo::e_undefined, false);
-    bool b_res = TryToBuyItem(pitem, bf_normal, NULL);
+    bool b_res = TryToBuyItem(pitem, bf_normal, nullptr);
     if (!b_res)
         DestroyItem(pitem);
 }
@@ -92,7 +92,7 @@ void CUIMpTradeWnd::OnBtnRifleSilencerClicked(CUIWindow* w, void* d)
 {
     CheckDragItemToDestroy();
     CUIDragDropListEx* res = m_list[e_rifle];
-    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : NULL;
+    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : nullptr;
     if (!ci)
         return;
 
@@ -105,7 +105,7 @@ void CUIMpTradeWnd::OnBtnRifleSilencerClicked(CUIWindow* w, void* d)
     { // attach
         shared_str addon_name = GetAddonNameSect(pitem, at_silencer);
 
-        if (NULL == m_store_hierarchy->FindItem(addon_name))
+        if (!m_store_hierarchy->FindItem(addon_name))
             return;
 
         SBuyItemInfo* addon_item = CreateItem(addon_name, SBuyItemInfo::e_undefined, false);
@@ -119,7 +119,7 @@ void CUIMpTradeWnd::OnBtnRifleScopeClicked(CUIWindow* w, void* d)
 {
     CheckDragItemToDestroy();
     CUIDragDropListEx* res = m_list[e_rifle];
-    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : NULL;
+    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : nullptr;
     if (!ci)
         return;
 
@@ -132,7 +132,7 @@ void CUIMpTradeWnd::OnBtnRifleScopeClicked(CUIWindow* w, void* d)
     { // attach
         shared_str addon_name = GetAddonNameSect(pitem, at_scope);
 
-        if (NULL == m_store_hierarchy->FindItem(addon_name))
+        if (!m_store_hierarchy->FindItem(addon_name))
             return;
 
         SBuyItemInfo* addon_item = CreateItem(addon_name, SBuyItemInfo::e_undefined, false);
@@ -146,7 +146,7 @@ void CUIMpTradeWnd::OnBtnRifleGLClicked(CUIWindow* w, void* d)
 {
     CheckDragItemToDestroy();
     CUIDragDropListEx* res = m_list[e_rifle];
-    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : NULL;
+    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : nullptr;
     if (!ci)
         return;
 
@@ -159,7 +159,7 @@ void CUIMpTradeWnd::OnBtnRifleGLClicked(CUIWindow* w, void* d)
     { // attach
         shared_str addon_name = GetAddonNameSect(pitem, at_glauncher);
 
-        if (NULL == m_store_hierarchy->FindItem(addon_name))
+        if (!m_store_hierarchy->FindItem(addon_name))
             return;
 
         SBuyItemInfo* addon_item = CreateItem(addon_name, SBuyItemInfo::e_undefined, false);
@@ -176,7 +176,7 @@ void CUIMpTradeWnd::OnBtnRifleAmmo2Clicked(CUIWindow* w, void* d)
 {
     CheckDragItemToDestroy();
     CUIDragDropListEx* res = m_list[e_rifle];
-    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : NULL;
+    CUICellItem* ci = (res->ItemsCount()) ? res->GetItemIdx(0) : nullptr;
     if (!ci)
         return;
 
@@ -189,11 +189,11 @@ void CUIMpTradeWnd::OnBtnRifleAmmo2Clicked(CUIWindow* w, void* d)
 
     const shared_str& ammo_name = wpn->m_ammoTypes2[ammo_idx];
 
-    if (NULL == m_store_hierarchy->FindItem(ammo_name))
+    if (!m_store_hierarchy->FindItem(ammo_name))
         return;
 
     SBuyItemInfo* pitem = CreateItem(ammo_name, SBuyItemInfo::e_undefined, false);
-    bool b_res = TryToBuyItem(pitem, bf_normal, NULL);
+    bool b_res = TryToBuyItem(pitem, bf_normal, nullptr);
     if (!b_res)
         DestroyItem(pitem);
 }
@@ -221,7 +221,7 @@ bool CUIMpTradeWnd::TryToAttachItemAsAddon(SBuyItemInfo* itm, SBuyItemInfo* itm_
 
             VERIFY(_list->ItemsCount() <= 1);
 
-            CUICellItem* ci = (_list->ItemsCount()) ? _list->GetItemIdx(0) : NULL;
+            CUICellItem* ci = (_list->ItemsCount()) ? _list->GetItemIdx(0) : nullptr;
             if (!ci)
                 return false;
 
@@ -260,11 +260,11 @@ void CUIMpTradeWnd::SellItemAddons(SBuyItemInfo* sell_itm, item_addon_type addon
             for (u32 ammo_idx = 0; ammo_idx < wpn2->m_ammoTypes2.size(); ++ammo_idx)
             {
                 const shared_str& ammo_name = wpn2->m_ammoTypes2[ammo_idx];
-                SBuyItemInfo* ammo = NULL;
+                SBuyItemInfo* ammo = nullptr;
 
-                while ((ammo = FindItem(ammo_name, SBuyItemInfo::e_bought)) != NULL)
+                while ((ammo = FindItem(ammo_name, SBuyItemInfo::e_bought)) != nullptr)
                 {
-                    SBuyItemInfo* tempo = NULL;
+                    SBuyItemInfo* tempo = nullptr;
                     TryToSellItem(ammo, true, tempo);
                 }
             }

@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include <time.h>
+#include <ctime>
 
 char* timestamp(string64& dest)
 {

@@ -48,17 +48,17 @@ void CBackend::Invalidate()
     depth_dimensions_zb = nullptr;
 
     decl = nullptr;
-    vb = 0;
-    ib = 0;
+    vb = nullptr;
+    ib = nullptr;
     vb_stride = 0;
 
     state = nullptr;
-    ps = 0;
-    vs = 0;
-    gs = NULL;
-    hs = 0;
-    ds = 0;
-    cs = 0;
+    ps = nullptr;
+    vs = nullptr;
+    gs = nullptr;
+    hs = nullptr;
+    ds = nullptr;
+    cs = nullptr;
     // A pipeline whose stages do not link is refused, so a stage is never left to a stale bind.
     m_stagesUnknown = 0x3f;
     ctable = nullptr;
@@ -87,20 +87,20 @@ void CBackend::Invalidate()
     // transform setting handlers should be unmapped too.
     xforms.unmap();
 
-    m_pInputLayout = NULL;
+    m_pInputLayout = nullptr;
     m_pInputLayoutDecl = nullptr;
     m_pInputLayoutSignature = nullptr;
     m_PrimitiveTopology = gvk::PRIMITIVE_TOPOLOGY_UNDEFINED;
     m_bChangedRTorZB = false;
-    m_pInputSignature = NULL;
+    m_pInputSignature = nullptr;
     for (int i = 0; i < MaxCBuffers; ++i)
     {
-        m_aPixelConstants[i] = 0;
-        m_aVertexConstants[i] = 0;
-        m_aGeometryConstants[i] = 0;
-        m_aHullConstants[i] = 0;
-        m_aDomainConstants[i] = 0;
-        m_aComputeConstants[i] = 0;
+        m_aPixelConstants[i] = nullptr;
+        m_aVertexConstants[i] = nullptr;
+        m_aGeometryConstants[i] = nullptr;
+        m_aHullConstants[i] = nullptr;
+        m_aDomainConstants[i] = nullptr;
+        m_aComputeConstants[i] = nullptr;
     }
     StateManager.Reset();
     SRVSManager.ResetDeviceState();
@@ -111,13 +111,13 @@ void CBackend::Invalidate()
     m_shadingRateValid = false;
 
     for (u32 gs_it = 0; gs_it < CTexture::mtMaxGeometryShaderTextures;)
-        textures_gs[gs_it++] = 0;
+        textures_gs[gs_it++] = nullptr;
     for (u32 hs_it = 0; hs_it < CTexture::mtMaxHullShaderTextures;)
-        textures_hs[hs_it++] = 0;
+        textures_hs[hs_it++] = nullptr;
     for (u32 ds_it = 0; ds_it < CTexture::mtMaxDomainShaderTextures;)
-        textures_ds[ds_it++] = 0;
+        textures_ds[ds_it++] = nullptr;
     for (u32 cs_it = 0; cs_it < CTexture::mtMaxComputeShaderTextures;)
-        textures_cs[cs_it++] = 0;
+        textures_cs[cs_it++] = nullptr;
 
     for (u32 ps_it = 0; ps_it < CTexture::mtMaxPixelShaderTextures;)
         textures_ps[ps_it++] = nullptr;
@@ -429,7 +429,7 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         textures_ps[_last_ps] = nullptr;
         // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = nullptr;
         // HW.pDevice->PSSetShaderResources(_last_ps, 1, &pRes);
         SRVSManager.SetPSResource(_last_ps, pRes);
     }
@@ -444,7 +444,7 @@ void CBackend::set_Textures(STextureList* textures_list)
 
         textures_vs[_last_vs] = nullptr;
         // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = nullptr;
         // HW.pDevice->VSSetShaderResources(_last_vs, 1, &pRes);
         SRVSManager.SetVSResource(_last_vs, pRes);
     }
@@ -457,10 +457,10 @@ void CBackend::set_Textures(STextureList* textures_list)
         if (!textures_gs[_last_gs])
             continue;
 
-        textures_gs[_last_gs] = 0;
+        textures_gs[_last_gs] = nullptr;
 
         // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = nullptr;
         // HW.pDevice->GSSetShaderResources(_last_gs, 1, &pRes);
         SRVSManager.SetGSResource(_last_gs, pRes);
     }
@@ -472,10 +472,10 @@ void CBackend::set_Textures(STextureList* textures_list)
         if (!textures_hs[_last_hs])
             continue;
 
-        textures_hs[_last_hs] = 0;
+        textures_hs[_last_hs] = nullptr;
 
         // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = nullptr;
         SRVSManager.SetHSResource(_last_hs, pRes);
     }
     last_texture_hs = static_cast<s8>(newLastHs);
@@ -486,10 +486,10 @@ void CBackend::set_Textures(STextureList* textures_list)
         if (!textures_ds[_last_ds])
             continue;
 
-        textures_ds[_last_ds] = 0;
+        textures_ds[_last_ds] = nullptr;
 
         // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = nullptr;
         SRVSManager.SetDSResource(_last_ds, pRes);
     }
     last_texture_ds = static_cast<s8>(newLastDs);
@@ -500,10 +500,10 @@ void CBackend::set_Textures(STextureList* textures_list)
         if (!textures_cs[_last_cs])
             continue;
 
-        textures_cs[_last_cs] = 0;
+        textures_cs[_last_cs] = nullptr;
 
         // TODO: Optimise: set all resources at once
-        gvk::ShaderResourceView* pRes = 0;
+        gvk::ShaderResourceView* pRes = nullptr;
         SRVSManager.SetCSResource(_last_cs, pRes);
     }
     last_texture_cs = static_cast<s8>(newLastCs);

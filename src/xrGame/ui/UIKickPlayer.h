@@ -18,9 +18,9 @@ public:
     void InitKick(CUIXml& xml_doc);
     void InitBan(CUIXml& xml_doc);
 
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = 0);
-    virtual void Update();
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    void Update() override;
 
     void OnBtnOk();
     void OnBtnCancel();
@@ -28,7 +28,7 @@ public:
     pcstr GetDebugType() override { return "CUIKickPlayer"; }
 
 protected:
-    typedef enum { MODE_KICK, MODE_BAN } E_MODE;
+    enum E_MODE { MODE_KICK, MODE_BAN };
 
     void Init_internal(CUIXml& xml_doc);
 

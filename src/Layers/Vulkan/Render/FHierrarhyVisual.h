@@ -17,16 +17,16 @@ public:
 
 public:
     FHierrarhyVisual();
-    virtual ~FHierrarhyVisual();
+    ~FHierrarhyVisual() override;
 
-    virtual void Load(const char* N, IReader* data, u32 dwFlags);
-    virtual void Copy(dxRender_Visual* pFrom);
-    virtual void Release();
-    virtual IRenderVisual* getSubModel(u8 idx) //--#SM+#--
+    void Load(const char* N, IReader* data, u32 dwFlags) override;
+    void Copy(dxRender_Visual* pFrom) override;
+    void Release() override;
+    IRenderVisual* getSubModel(u8 idx) override //--#SM+#--
     {
         if (children.size() > idx)
             return children[idx];
-        return NULL;
+        return nullptr;
     }
 };
 } // namespace xray::render::RENDER_NAMESPACE

@@ -51,7 +51,7 @@ public:
         else
         {
             hf = fopen(conv_fn, "wbN");
-            if (hf == 0)
+            if (!hf)
             {
                 string1024 error;
                 xr_strerror(errno, error, sizeof(error));
@@ -63,7 +63,7 @@ public:
 
     ~CFileWriter() override
     {
-        if (0 != hf)
+        if (hf)
         {
             fclose(hf);
             // release RO attrib
@@ -80,7 +80,7 @@ public:
     // kernel
     void w(const void* _ptr, size_t count) override
     {
-        if ((0 != hf) && (0 != count))
+        if ((nullptr != hf) && (0 != count))
         {
             const size_t mb_sz = 0x1000000; // 2 MB
             u8* ptr = (u8*)_ptr;
@@ -104,11 +104,11 @@ public:
 
     void seek(size_t pos) override
     {
-        if (0 != hf)
+        if (hf)
             fseek(hf, pos, SEEK_SET);
     };
-    size_t tell() override { return (0 != hf) ? ftell(hf) : 0; };
-    bool valid() override { return (0 != hf); }
+    size_t tell() override { return (nullptr != hf) ? ftell(hf) : 0; };
+    bool valid() override { return (nullptr != hf); }
 
     void flush() override
     {

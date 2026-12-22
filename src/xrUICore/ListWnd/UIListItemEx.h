@@ -17,11 +17,11 @@ protected:
     using inherited = CUIListItem;
 
 public:
-    CUIListItemEx(void);
-    virtual ~CUIListItemEx(void);
+    CUIListItemEx();
+    ~CUIListItemEx() override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
     virtual void SetSelectionColor(u32 dwColor);
-    virtual void Draw();
+    void Draw() override;
 
     pcstr GetDebugType() override { return "CUIListItemEx"; }
 

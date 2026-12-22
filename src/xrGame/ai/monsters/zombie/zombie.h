@@ -8,29 +8,29 @@
 
 class CZombie : public CBaseMonster, public CControlledEntity<CZombie>
 {
-    typedef CBaseMonster inherited;
-    typedef CControlledEntity<CZombie> CControlled;
+    using inherited = CBaseMonster;
+    using CControlled = CControlledEntity<CZombie>;
 
     bonesManipulation Bones;
 
 public:
     CZombie();
-    virtual ~CZombie();
+    ~CZombie() override;
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void reinit() override;
+    void reload(LPCSTR section) override;
 
-    virtual void Hit(SHit* pHDS);
+    void Hit(SHit* pHDS) override;
 
-    virtual bool ability_pitch_correction() { return false; }
-    virtual void shedule_Update(u32 dt);
+    bool ability_pitch_correction() override { return false; }
+    void shedule_Update(u32 dt) override;
 
     static void BoneCallback(CBoneInstance* B);
     void vfAssignBones();
 
-    virtual bool use_center_to_aim() const { return true; }
+    bool use_center_to_aim() const override { return true; }
     pcstr get_monster_class_name() override { return "zombie"; }
     CBoneInstance* bone_spine;
     CBoneInstance* bone_head;
@@ -50,7 +50,7 @@ public:
     void fake_death_stand_up();
 
 #ifdef _DEBUG
-    virtual void debug_on_key(int key);
+    void debug_on_key(int key) override;
 #endif
 
 private:

@@ -13,9 +13,9 @@ protected:
     game_PlayerState* GetLocalPlayer() { return local_player; };
 public:
     game_cl_mp_script();
-    virtual bool CanBeReady() { return false; };
-    virtual void GetMapEntities(xr_vector<SZoneMapEntityData>& dst){};
-    virtual void shedule_Update(u32 dt);
+    bool CanBeReady() override { return false; };
+    void GetMapEntities(xr_vector<SZoneMapEntityData>& dst) override{};
+    void shedule_Update(u32 dt) override;
     virtual game_PlayerState* createPlayerState() { return inherited::createPlayerState(nullptr); };
     void EventGen(NET_Packet* P, u16 type, u16 dest);
     void GameEventGen(NET_Packet* P, u16 dest);

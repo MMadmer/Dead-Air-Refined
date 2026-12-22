@@ -43,8 +43,8 @@ private:
 public:
     CUIMotionIcon();
     ~CUIMotionIcon() override;
-    virtual void Update();
-    virtual void Draw();
+    void Update() override;
+    void Draw() override;
     bool Init();
     void AttachToMinimap(const Frect& rect);
     void ShowState(EState state);

@@ -28,7 +28,7 @@ CPHActorCharacter::CPHActorCharacter(bool single_game) : b_single_game(single_ga
     }
 }
 
-CPHActorCharacter::~CPHActorCharacter(void) { ClearRestrictors(); }
+CPHActorCharacter::~CPHActorCharacter() { ClearRestrictors(); }
 static u16 slide_material_index = GAMEMTL_NONE_IDX;
 void CPHActorCharacter::Create(dVector3 sizes)
 {
@@ -76,9 +76,9 @@ void SPHCharacterRestrictor::Create(CPHCharacter* ch, dVector3 sizes)
     if (m_character)
         return;
     m_character = ch;
-    m_restrictor = dCreateCylinder(0, m_restrictor_radius, sizes[1]);
+    m_restrictor = dCreateCylinder(nullptr, m_restrictor_radius, sizes[1]);
     dGeomSetPosition(m_restrictor, 0.f, sizes[1] / 2.f, 0.f);
-    m_restrictor_transform = dCreateGeomTransform(0);
+    m_restrictor_transform = dCreateGeomTransform(nullptr);
     dGeomTransformSetCleanup(m_restrictor_transform, 0);
     dGeomTransformSetInfo(m_restrictor_transform, 1);
     dGeomTransformSetGeom(m_restrictor_transform, m_restrictor);
@@ -145,15 +145,15 @@ void SPHCharacterRestrictor::Destroy()
     {
         dGeomDestroyUserData(m_restrictor);
         dGeomDestroy(m_restrictor);
-        m_restrictor = NULL;
+        m_restrictor = nullptr;
     }
 
     if (m_restrictor_transform)
     {
         dGeomDestroyUserData(m_restrictor_transform);
-        m_restrictor_transform = NULL;
+        m_restrictor_transform = nullptr;
     }
-    m_character = NULL;
+    m_character = nullptr;
 }
 void CPHActorCharacter::SetPhysicsRefObject(IPhysicsShellHolder* ref_object)
 {
@@ -283,8 +283,8 @@ static void BigVelSeparate(dContact* c, bool& do_collide)
         return;
     c->surface.mu = 1.00f;
 
-    dJointID contact_joint1 = dJointCreateContactSpecial(0, ContactGroup, c);
-    dJointID contact_joint2 = dJointCreateContactSpecial(0, ContactGroup, c);
+    dJointID contact_joint1 = dJointCreateContactSpecial(nullptr, ContactGroup, c);
+    dJointID contact_joint2 = dJointCreateContactSpecial(nullptr, ContactGroup, c);
 
     ch1->Enable();
     ch2->Enable();
@@ -292,9 +292,9 @@ static void BigVelSeparate(dContact* c, bool& do_collide)
     dat1->ph_object->Island().DActiveIsland()->ConnectJoint(contact_joint1);
     dat2->ph_object->Island().DActiveIsland()->ConnectJoint(contact_joint2);
 
-    dJointAttach(contact_joint1, dGeomGetBody(c->geom.g1), 0);
+    dJointAttach(contact_joint1, dGeomGetBody(c->geom.g1), nullptr);
 
-    dJointAttach(contact_joint2, 0, dGeomGetBody(c->geom.g2));
+    dJointAttach(contact_joint2, nullptr, dGeomGetBody(c->geom.g2));
 
     do_collide = false;
 }
@@ -324,13 +324,13 @@ void CPHActorCharacter::InitContact(dContact* c, bool& do_collide, u16 material_
             !(b1 ? static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g2)->ph_object)->ActorMovable() :
                    static_cast<CPHCharacter*>(retrieveGeomUserData(c->geom.g1)->ph_object)->ActorMovable()))
         {
-            dJointID contact_joint = dJointCreateContactSpecial(0, ContactGroup, c);
+            dJointID contact_joint = dJointCreateContactSpecial(nullptr, ContactGroup, c);
             Enable();
             CPHObject::Island().DActiveIsland()->ConnectJoint(contact_joint);
             if (b1)
-                dJointAttach(contact_joint, dGeomGetBody(c->geom.g1), 0);
+                dJointAttach(contact_joint, dGeomGetBody(c->geom.g1), nullptr);
             else
-                dJointAttach(contact_joint, 0, dGeomGetBody(c->geom.g2));
+                dJointAttach(contact_joint, nullptr, dGeomGetBody(c->geom.g2));
             do_collide = false;
             m_friction_factor *= 0.1f;
         }
@@ -347,7 +347,7 @@ void CPHActorCharacter::InitContact(dContact* c, bool& do_collide, u16 material_
             if (A1 && A2 && A1->IsActor() && A2->IsActor())
             {
                 do_collide =
-                    do_collide && !b_restrictor && (A1->ObjectPPhysicsShell() == 0) == (A2->ObjectPPhysicsShell() == 0);
+                    do_collide && !b_restrictor && (A1->ObjectPPhysicsShell() == nullptr) == (A2->ObjectPPhysicsShell() == nullptr);
                 c->surface.mu = 1.f;
             }
         }

@@ -518,7 +518,7 @@ void CStateGroupAttackAbstract::remove_links(IGameObject* object)
 {
     if (m_enemy == object)
     {
-        m_enemy = 0;
+        m_enemy = nullptr;
     }
 }
 

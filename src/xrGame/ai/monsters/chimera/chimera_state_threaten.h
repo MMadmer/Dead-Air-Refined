@@ -9,8 +9,8 @@ protected:
     static constexpr float MORALE_THRESHOLD = 0.8f;
     static constexpr u32 THREATEN_DELAY = 10000;
 
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
     using inherited::object;
     using inherited::prev_substate;
 

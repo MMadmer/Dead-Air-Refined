@@ -9,7 +9,7 @@ protected:
 
 public:
     CUIListItem();
-    virtual ~CUIListItem();
+    ~CUIListItem() override;
 
     void InitListItem(Fvector2 pos, Fvector2 size);
     virtual void InitTexture(pcstr tex_name);

@@ -14,7 +14,7 @@ template <typename _world_property>
 class CConditionState
 {
 public:
-    typedef _world_property COperatorCondition;
+    using COperatorCondition = _world_property;
 
 protected:
     xr_vector<_world_property> m_conditions;

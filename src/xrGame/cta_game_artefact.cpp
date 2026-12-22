@@ -17,7 +17,7 @@ CtaGameArtefact::CtaGameArtefact()
 {
     // game object must present...
     m_game = smart_cast<game_cl_CaptureTheArtefact*>(&Game());
-    m_artefact_rpoint = NULL;
+    m_artefact_rpoint = nullptr;
     m_my_team = etSpectatorsTeam;
 }
 
@@ -29,7 +29,7 @@ bool CtaGameArtefact::IsMyTeamArtefact()
 
     R_ASSERT(H_Parent());
     game_PlayerState* ps = m_game->GetPlayerByGameID(H_Parent()->ID());
-    R_ASSERT(ps != NULL);
+    R_ASSERT(ps);
     if (ps->team == etGreenTeam)
     {
         if (m_game->GetGreenArtefactID() == this->ID())

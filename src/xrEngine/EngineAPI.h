@@ -28,8 +28,8 @@ public:
 
     FactoryObjectBase(void* params) { CLS_ID = 0; }
     FactoryObjectBase() { CLS_ID = 0; }
-    virtual CLASS_ID& GetClassId() override { return CLS_ID; }
-    virtual IFactoryObject* _construct() override { return IFactoryObject::_construct(); }
+    CLASS_ID& GetClassId() override { return CLS_ID; }
+    IFactoryObject* _construct() override { return IFactoryObject::_construct(); }
 };
 
 // Class creation/destroying interface
@@ -87,5 +87,5 @@ ENGINE_API bool is_enough_address_space_available();
 #define DEL_INSTANCE(a)\
     {\
         Engine.External.pDestroy(a);\
-        a = NULL;\
+        a = nullptr;\
     }

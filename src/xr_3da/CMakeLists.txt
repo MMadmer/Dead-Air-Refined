@@ -17,11 +17,8 @@ target_sources(xr_3da PRIVATE
 )
 
 if (MSVC)
-    set(xr_3da_manifest "${CMAKE_CURRENT_SOURCE_DIR}/as-invoker-manifest-part.xml")
-
-    # Merge the DPI settings into CMake's generated manifest so the executable keeps one RT_MANIFEST resource.
-    target_link_options(xr_3da PRIVATE "/MANIFESTINPUT:${xr_3da_manifest}")
-    set_property(TARGET xr_3da APPEND PROPERTY LINK_DEPENDS "${xr_3da_manifest}")
+    # CMake merges it into the manifest it generates, whatever way the configuration links.
+    target_sources(xr_3da PRIVATE as-invoker.manifest)
 endif()
 
 # The resource compiler gets no dependency scanning, so a version bump would relink the

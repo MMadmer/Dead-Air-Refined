@@ -16,7 +16,7 @@ class CSE_ALifeTrader;
 class CALifeSurgeManager : public virtual CALifeSimulatorBase
 {
 protected:
-    typedef CALifeSimulatorBase inherited;
+    using inherited = CALifeSimulatorBase;
 
 protected:
     xr_vector<ALife::_SPAWN_ID> m_temp_spawns;

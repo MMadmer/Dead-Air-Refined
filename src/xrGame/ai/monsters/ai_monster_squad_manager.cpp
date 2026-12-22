@@ -6,7 +6,7 @@
 //////////////////////////////////////////////////////////////////////////
 // SQUAD MANAGER Implementation
 //////////////////////////////////////////////////////////////////////////
-CMonsterSquadManager* g_monster_squad = 0;
+CMonsterSquadManager* g_monster_squad = nullptr;
 
 CMonsterSquadManager::CMonsterSquadManager() {}
 CMonsterSquadManager::~CMonsterSquadManager()

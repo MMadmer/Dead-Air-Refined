@@ -8,7 +8,7 @@ class CEntityAlive;
 class CEatableItem : public CInventoryItem
 {
 private:
-    typedef CInventoryItem inherited;
+    using inherited = CInventoryItem;
 
 protected:
     CPhysicItem* m_physic_item;
@@ -21,18 +21,18 @@ protected:
 
 public:
     CEatableItem();
-    virtual ~CEatableItem();
-    virtual IFactoryObject* _construct();
-    virtual CEatableItem* cast_eatable_item() { return this; }
-    virtual void Load(LPCSTR section);
+    ~CEatableItem() override;
+    IFactoryObject* _construct() override;
+    CEatableItem* cast_eatable_item() override { return this; }
+    void Load(LPCSTR section) override;
     void load(IReader& packet) override;
     void save(NET_Packet& packet) override;
-    virtual bool Useful() const;
+    bool Useful() const override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
+    bool net_Spawn(CSE_Abstract* DC) override;
 
-    virtual void OnH_B_Independent(bool just_before_destroy);
-    virtual void OnH_A_Independent();
+    void OnH_B_Independent(bool just_before_destroy) override;
+    void OnH_A_Independent() override;
     virtual bool UseBy(CEntityAlive* npc);
     virtual bool Empty() const { return m_iRemainingUses == 0; }
     bool CanDelete() const { return m_bRemoveAfterUse == true; }

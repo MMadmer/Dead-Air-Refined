@@ -18,10 +18,10 @@ class ENGINE_API /*XR_NOVTABLE*/ CollidableBase : public virtual ICollidable
 {
 public:
     CollidableBase();
-    virtual ~CollidableBase();
+    ~CollidableBase() override;
 
-    virtual void SetCForm(ICollisionForm* cform) override { CForm = cform; }
-    virtual ICollisionForm* GetCForm() const override { return CForm; }
+    void SetCForm(ICollisionForm* cform) override { CForm = cform; }
+    ICollisionForm* GetCForm() const override { return CForm; }
 protected:
     ICollisionForm* CForm;
 };

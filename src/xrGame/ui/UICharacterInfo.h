@@ -15,7 +15,7 @@ class CUIScrollView;
 class CUICharacterInfo final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     enum UIItemType
@@ -72,7 +72,7 @@ public:
     void ClearInfo();
     void InitCharacterMP(LPCSTR player_name, LPCSTR player_icon);
 
-    virtual void Update();
+    void Update() override;
 
     u16 OwnerID() const { return m_ownerID; }
 

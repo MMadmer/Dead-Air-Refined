@@ -42,21 +42,21 @@ float displayed_max_weight(CInventoryOwner* inventoryOwner)
 }
 }
 
-ui_shader* g_BuyMenuShader = NULL;
-ui_shader* g_EquipmentIconsShader = NULL;
-ui_shader* g_MPCharIconsShader = NULL;
-ui_shader* g_OutfitUpgradeIconsShader = NULL;
-ui_shader* g_WeaponUpgradeIconsShader = NULL;
+ui_shader* g_BuyMenuShader = nullptr;
+ui_shader* g_EquipmentIconsShader = nullptr;
+ui_shader* g_MPCharIconsShader = nullptr;
+ui_shader* g_OutfitUpgradeIconsShader = nullptr;
+ui_shader* g_WeaponUpgradeIconsShader = nullptr;
 // Icon textures that item sections name themselves (icons_texture), one shader per texture.
 xr_map<shared_str, ui_shader*> g_ItemIconsShaders;
 //static CUIStatic* GetUIStatic();
 
-typedef std::pair<CHARACTER_RANK_VALUE, shared_str> CharInfoStringID;
+using CharInfoStringID = std::pair<CHARACTER_RANK_VALUE, shared_str>;
 using CharInfoStrings = xr_map<CHARACTER_RANK_VALUE, shared_str>;
 
-CharInfoStrings* charInfoReputationStrings = NULL;
-CharInfoStrings* charInfoRankStrings = NULL;
-CharInfoStrings* charInfoGoodwillStrings = NULL;
+CharInfoStrings* charInfoReputationStrings = nullptr;
+CharInfoStrings* charInfoRankStrings = nullptr;
+CharInfoStrings* charInfoGoodwillStrings = nullptr;
 
 void InventoryUtilities::CreateShaders()
 {

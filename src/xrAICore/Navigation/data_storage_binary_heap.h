@@ -37,7 +37,7 @@ struct CDataStorageBinaryHeap
 
     public:
         inline CDataStorage(const u32 vertex_count);
-        inline virtual ~CDataStorage();
+        inline ~CDataStorage() override;
         inline void init();
         inline bool is_opened_empty() const;
         inline void add_opened(Vertex& vertex);

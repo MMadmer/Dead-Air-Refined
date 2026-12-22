@@ -21,12 +21,12 @@ class CGameGraph;
 class CALifeSpawnRegistry : CRandom
 {
 public:
-    typedef CGameGraph::LEVEL_POINT_VECTOR ARTEFACT_SPAWNS;
-    typedef CGraphAbstractSerialize<CServerEntityWrapper*, float, ALife::_SPAWN_ID> SPAWN_GRAPH;
+    using ARTEFACT_SPAWNS = CGameGraph::LEVEL_POINT_VECTOR;
+    using SPAWN_GRAPH = CGraphAbstractSerialize<CServerEntityWrapper*, float, ALife::_SPAWN_ID>;
 
 public:
-    typedef xr_vector<ALife::_SPAWN_ID> SPAWN_IDS;
-    typedef AssociativeVector<ALife::_SPAWN_STORY_ID, ALife::_OBJECT_ID> SPAWN_STORY_IDS;
+    using SPAWN_IDS = xr_vector<ALife::_SPAWN_ID>;
+    using SPAWN_STORY_IDS = AssociativeVector<ALife::_SPAWN_STORY_ID, ALife::_OBJECT_ID>;
     struct SaveState
     {
         size_t updateWordOffset{};
@@ -84,7 +84,7 @@ public:
         build_story_spawns();
         build_root_spawns();
     }
-    virtual void load(IReader& file_stream, xrGUID* save_guid = 0);
+    virtual void load(IReader& file_stream, xrGUID* save_guid = nullptr);
     virtual void save(IWriter& memory_stream);
     void begin_save(IWriter& memory_stream, SaveState& state);
     bool continue_save(IWriter& memory_stream, SaveState& state, float budget_milliseconds);

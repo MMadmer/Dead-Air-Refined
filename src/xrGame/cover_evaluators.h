@@ -78,7 +78,7 @@ public:
 class CCoverEvaluatorCloseToEnemy : public CCoverEvaluatorBase
 {
 protected:
-    typedef CCoverEvaluatorBase inherited;
+    using inherited = CCoverEvaluatorBase;
 
 protected:
     Fvector m_enemy_position;
@@ -97,8 +97,8 @@ public:
         const Fvector& enemy_position, float min_enemy_distance, float max_enemy_distance, float deviation = 0.f);
     // Covers within radius of the position are skipped until the next call (radius 0 clears it).
     void avoid(const Fvector& position, float radius);
-    virtual void evaluate_cover(const CCoverPoint* cover_point, float weight);
-    virtual void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight);
+    void evaluate_cover(const CCoverPoint* cover_point, float weight) override;
+    void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight) override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -108,12 +108,12 @@ public:
 class CCoverEvaluatorFarFromEnemy : public CCoverEvaluatorCloseToEnemy
 {
 protected:
-    typedef CCoverEvaluatorCloseToEnemy inherited;
+    using inherited = CCoverEvaluatorCloseToEnemy;
 
 public:
     IC CCoverEvaluatorFarFromEnemy(CRestrictedObject* object);
-    virtual void evaluate_cover(const CCoverPoint* cover_point, float weight);
-    virtual void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight);
+    void evaluate_cover(const CCoverPoint* cover_point, float weight) override;
+    void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight) override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -123,15 +123,15 @@ public:
 class CCoverEvaluatorBest : public CCoverEvaluatorCloseToEnemy
 {
 protected:
-    typedef CCoverEvaluatorCloseToEnemy inherited;
+    using inherited = CCoverEvaluatorCloseToEnemy;
 
 private:
     bool threat_on_the_way(Fvector const& cover_position) const;
 
 public:
     IC CCoverEvaluatorBest(CRestrictedObject* object);
-    virtual void evaluate_cover(const CCoverPoint* cover_point, float weight);
-    virtual void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight);
+    void evaluate_cover(const CCoverPoint* cover_point, float weight) override;
+    void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight) override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -141,7 +141,7 @@ public:
 class CCoverEvaluatorAngle : public CCoverEvaluatorCloseToEnemy
 {
 protected:
-    typedef CCoverEvaluatorCloseToEnemy inherited;
+    using inherited = CCoverEvaluatorCloseToEnemy;
 
 protected:
     Fvector m_direction;
@@ -154,8 +154,8 @@ public:
     IC void setup(
         const Fvector& enemy_position, float min_enemy_distance, float max_enemy_distance, u32 level_vertex_id);
     void initialize(const Fvector& start_position, bool fake_call = false);
-    virtual void evaluate_cover(const CCoverPoint* cover_point, float weight);
-    virtual void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight);
+    void evaluate_cover(const CCoverPoint* cover_point, float weight) override;
+    void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight) override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -165,7 +165,7 @@ public:
 class CCoverEvaluatorSafe : public CCoverEvaluatorBase
 {
 protected:
-    typedef CCoverEvaluatorBase inherited;
+    using inherited = CCoverEvaluatorBase;
 
 protected:
     float m_min_distance;
@@ -173,8 +173,8 @@ protected:
 public:
     IC CCoverEvaluatorSafe(CRestrictedObject* object);
     IC void setup(float min_distance);
-    virtual void evaluate_cover(const CCoverPoint* cover_point, float weight);
-    virtual void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight);
+    void evaluate_cover(const CCoverPoint* cover_point, float weight) override;
+    void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight) override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -184,7 +184,7 @@ public:
 class CCoverEvaluatorAmbush : public CCoverEvaluatorBase
 {
 protected:
-    typedef CCoverEvaluatorBase inherited;
+    using inherited = CCoverEvaluatorBase;
 
 private:
     Fvector m_my_position;
@@ -194,8 +194,8 @@ private:
 public:
     IC CCoverEvaluatorAmbush(CRestrictedObject* object);
     void setup(const Fvector& my_position, const Fvector& enemy_position, float min_enemy_distance);
-    virtual void evaluate_cover(const CCoverPoint* cover_point, float weight);
-    virtual void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight);
+    void evaluate_cover(const CCoverPoint* cover_point, float weight) override;
+    void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight) override;
 };
 
 #include "cover_evaluators_inline.h"

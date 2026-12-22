@@ -18,12 +18,12 @@ LPCSTR GameTypeToString(EGameIDs gt, bool bShort);
 
 game_cl_GameState::game_cl_GameState()
 {
-    local_player = createPlayerState(NULL); // initializing account info
-    m_WeaponUsageStatistic = NULL;
+    local_player = createPlayerState(nullptr); // initializing account info
+    m_WeaponUsageStatistic = nullptr;
 
     shedule.t_min = 5;
     shedule.t_max = 20;
-    m_game_ui_custom = NULL;
+    m_game_ui_custom = nullptr;
     shedule_register();
 
     m_u16VotingEnabled = 0;
@@ -66,7 +66,7 @@ void game_cl_GameState::net_import_GameTime(NET_Packet& P)
 
 struct not_exsiting_clients_deleter
 {
-    typedef buffer_vector<ClientID> existing_clients_vector_t;
+    using existing_clients_vector_t = buffer_vector<ClientID>;
     existing_clients_vector_t* exist_clients;
     game_PlayerState** local_player;
     ClientID* client_id;
@@ -287,7 +287,7 @@ game_PlayerState* game_cl_GameState::lookat_player()
     {
         return GetPlayerByGameID(current_entity->ID());
     }
-    return NULL;
+    return nullptr;
 }
 
 game_PlayerState* game_cl_GameState::GetPlayerByGameID(u32 GameID)
@@ -301,7 +301,7 @@ game_PlayerState* game_cl_GameState::GetPlayerByGameID(u32 GameID)
         if (P->GameID == GameID)
             return P;
     };
-    return NULL;
+    return nullptr;
 };
 
 game_PlayerState* game_cl_GameState::GetPlayerByOrderID(u32 idx)

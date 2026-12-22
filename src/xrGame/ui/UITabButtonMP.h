@@ -3,12 +3,12 @@
 
 class CUITabButtonMP final : public CUITabButton
 {
-    typedef CUITabButton inherited;
+    using inherited = CUITabButton;
 
 public:
     CUITabButtonMP();
-    virtual void Draw();
-    virtual void Update();
+    void Draw() override;
+    void Update() override;
     virtual void UpdateTextAlign();
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
 

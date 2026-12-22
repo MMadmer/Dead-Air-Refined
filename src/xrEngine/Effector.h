@@ -25,7 +25,7 @@ public:
         fLifeTime = 0.0f;
         bHudAffect = true;
     };
-    virtual ~CEffectorCam(){};
+    ~CEffectorCam() override{};
     void SetType(ECamEffectorType type) { eType = type; }
     void SetHudAffect(bool val) { bHudAffect = val; }
     bool GetHudAffect() { return bHudAffect; }

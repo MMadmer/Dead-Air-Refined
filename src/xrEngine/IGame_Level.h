@@ -102,7 +102,7 @@ public:
     // `game`: the level of a game, g_pGameLevel. A level that is no game's - the one a main menu stands on - is the
     // world the renderer draws and nothing else: no sound scene, no objects, no input of its own.
     IGame_Level(bool game = true);
-    virtual ~IGame_Level();
+    ~IGame_Level() override;
 
     virtual shared_str name() const = 0;
     virtual void GetLevelInfo(CServerInfo* si) = 0;
@@ -121,10 +121,10 @@ public:
     virtual bool Load_GameSpecific_CFORM_Deserialize(IReader& reader) = 0;
     virtual void Load_GameSpecific_CFORM_SetMaterials(CDB::TRI* tris, u32 count, xr_map<u16, shared_str>& gameMtls) = 0;
 
-    virtual void OnFrame(void);
+    void OnFrame() override;
     // The voxel terrain changed within `box` (an edit of the running game, a save's): the collision is the new one already.
     virtual void OnTerrainChanged(const Fbox& box) {}
-    virtual void OnRender(void);
+    void OnRender() override;
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 
     [[nodiscard]] bool WorldRendered() const { return m_world_rendered; }
@@ -134,8 +134,8 @@ public:
     virtual void net_StartPlayDemo() = 0;
 
     // Main interface
-    IGameObject* CurrentEntity(void) const { return pCurrentEntity; }
-    IGameObject* CurrentViewEntity(void) const { return pCurrentViewEntity; }
+    IGameObject* CurrentEntity() const { return pCurrentEntity; }
+    IGameObject* CurrentViewEntity() const { return pCurrentViewEntity; }
     void SetEntity(IGameObject* O); // { pCurrentEntity=pCurrentViewEntity=O; }
     void SetViewEntity(IGameObject* O); // { pCurrentViewEntity=O; }
 

@@ -8,7 +8,7 @@
 #define POSTPROCESS_FILE_VERSION 0x0002
 constexpr pcstr POSTPROCESS_FILE_EXTENSION = ".ppe";
 
-typedef enum _pp_params : u32
+enum pp_params : u32
 {
     pp_unknown = u32(-1),
     pp_base_color = 0,
@@ -23,7 +23,7 @@ typedef enum _pp_params : u32
     pp_noise_f = 9,
     pp_cm_influence = 10,
     pp_last = 11,
-} pp_params;
+};
 
 class XRCORE_API CPostProcessParam
 {

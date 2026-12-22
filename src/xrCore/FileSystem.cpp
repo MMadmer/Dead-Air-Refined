@@ -17,14 +17,14 @@ xr_unique_ptr<EFS_Utils> xr_EFS;
 xr_string EFS_Utils::ExtractFileName(pcstr src)
 {
     string_path name;
-    _splitpath(src, 0, 0, name, 0);
+    _splitpath(src, nullptr, nullptr, name, nullptr);
     return xr_string(name);
 }
 
 xr_string EFS_Utils::ExtractFileExt(pcstr src)
 {
     string_path ext;
-    _splitpath(src, 0, 0, 0, ext);
+    _splitpath(src, nullptr, nullptr, nullptr, ext);
     return xr_string(ext);
 }
 
@@ -38,7 +38,7 @@ xr_string EFS_Utils::ExtractFilePath(pcstr src)
 xr_string EFS_Utils::ExcludeBasePath(pcstr full_path, pcstr excl_path)
 {
     pcstr sub = strstr(full_path, excl_path);
-    if (0 != sub)
+    if (sub)
         return xr_string(sub + xr_strlen(excl_path));
     else
         return xr_string(full_path);
@@ -137,7 +137,7 @@ bool EFS_Utils::GetOpenNameInternal(
         string_path dr;
         if (!(buffer[0] == _DELIMITER && buffer[1] == _DELIMITER)) // if !network
         {
-            _splitpath(buffer, dr, 0, 0, 0);
+            _splitpath(buffer, dr, nullptr, nullptr, nullptr);
 
             if (0 == dr[0])
             {
@@ -238,7 +238,7 @@ bool EFS_Utils::GetSaveName(pcstr initial, string_path& buffer, pcstr offset, in
         string_path dr;
         if (!(buffer[0] == _DELIMITER && buffer[1] == _DELIMITER)) // if !network
         {
-            _splitpath(buffer, dr, 0, 0, 0);
+            _splitpath(buffer, dr, nullptr, nullptr, nullptr);
             if (0 == dr[0])
                 P._update(buffer, buffer);
         }

@@ -6,21 +6,21 @@ class CObjectAnimator;
 class CTorridZone : public CMosquitoBald
 {
 private:
-    typedef CCustomZone inherited;
+    using inherited = CCustomZone;
     CObjectAnimator* m_animator;
 
 public:
     CTorridZone();
-    virtual ~CTorridZone();
-    virtual void UpdateWorkload(u32 dt);
-    virtual void shedule_Update(u32 dt);
-    bool net_Spawn(CSE_Abstract* DC);
+    ~CTorridZone() override;
+    void UpdateWorkload(u32 dt) override;
+    void shedule_Update(u32 dt) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
 
-    virtual bool IsVisibleForZones() { return true; }
-    virtual bool Enable();
-    virtual bool Disable();
+    bool IsVisibleForZones() override { return true; }
+    bool Enable() override;
+    bool Disable() override;
 
     // Lain: added
-    virtual bool light_in_slow_mode();
-    virtual bool AlwaysTheCrow();
+    bool light_in_slow_mode() override;
+    bool AlwaysTheCrow() override;
 };

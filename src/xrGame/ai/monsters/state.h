@@ -13,10 +13,10 @@ inline TTime xr_current_time() { return Device.dwTimeGlobal; }
 template <typename _Object>
 class CState
 {
-    typedef CState<_Object> CSState;
+    using CSState = CState<_Object>;
 
 public:
-    CState(_Object* obj, void* data = 0);
+    CState(_Object* obj, void* data = nullptr);
     virtual ~CState();
 
     virtual void reinit();

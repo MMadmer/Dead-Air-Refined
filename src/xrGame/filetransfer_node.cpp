@@ -26,7 +26,7 @@ bool disk_file_reader::make_data_packet(NET_Packet& packet, u32 chunk_size)
 bool disk_file_reader::is_first_packet() { return !m_reader->tell(); }
 u32 disk_file_reader::size() { return m_reader->length(); }
 u32 disk_file_reader::tell() { return m_reader->tell(); }
-bool disk_file_reader::opened() const { return (m_reader != NULL); }
+bool disk_file_reader::opened() const { return (m_reader != nullptr); }
 // memory reader
 memory_reader::memory_reader(u8* data_ptr, u32 data_size)
 {
@@ -50,7 +50,7 @@ bool memory_reader::make_data_packet(NET_Packet& packet, u32 chunk_size)
 bool memory_reader::is_first_packet() { return !m_reader->tell(); }
 u32 memory_reader::size() { return m_reader->length(); }
 u32 memory_reader::tell() { return m_reader->tell(); }
-bool memory_reader::opened() const { return (m_reader != NULL); }
+bool memory_reader::opened() const { return (m_reader != nullptr); }
 // buffers_vector reader
 
 buffers_vector_reader::buffers_vector_reader(buffer_vector<mutable_buffer_t>* buffers)
@@ -172,7 +172,7 @@ bool memory_writer_reader::make_data_packet(NET_Packet& packet, u32 chunk_size)
 bool memory_writer_reader::is_first_packet() { return !m_writer_pointer; }
 u32 memory_writer_reader::size() { return m_writer_max_size; }
 u32 memory_writer_reader::tell() { return m_writer_pointer; }
-bool memory_writer_reader::opened() const { return (m_writer_as_src != NULL); }
+bool memory_writer_reader::opened() const { return (m_writer_as_src != nullptr); }
 filetransfer_node::filetransfer_node(
     shared_str const& file_name, u32 const chunk_size, sending_state_callback_t const& callback)
     : m_chunk_size(chunk_size), m_last_peak_throughput(0), m_last_chunksize_update_time(0), m_user_param(0),

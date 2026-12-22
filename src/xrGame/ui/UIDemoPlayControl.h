@@ -14,19 +14,19 @@ class demoplay_control;
 
 class CUIDemoPlayControl final : public CUIDialogWnd, public CUIWndCallback
 {
-    typedef CUIDialogWnd inherited;
+    using inherited = CUIDialogWnd;
 
 public:
     CUIDemoPlayControl();
-    ~CUIDemoPlayControl();
+    ~CUIDemoPlayControl() override;
 
     virtual void Init();
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
     // virtual bool	OnMouse			(float x, float y, EUIMessages mouse_action);
     // virtual bool	OnKeyboard		(int dik, EUIMessages keyboard_action);
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
-    virtual bool WorkInPause() const { return true; }
-    virtual void Update();
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    bool WorkInPause() const override { return true; }
+    void Update() override;
     Fvector2 const& GetLastCursorPos() const { return m_last_curr_pos; };
     void OnRestart(CUIWindow* w, void* d);
     void OnDecresaseSpeed(CUIWindow* w, void* d);
@@ -54,7 +54,7 @@ private:
         eRewindUntilArtDrop,
         eRewindUntilArtDeliver
     }; // enum eRewindTypeTags
-    typedef buffer_vector<shared_str> players_collection_t;
+    using players_collection_t = buffer_vector<shared_str>;
 
     ERewindTypeTags m_last_rewind_type;
     shared_str m_last_rewind_target; // player name

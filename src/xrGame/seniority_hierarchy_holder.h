@@ -21,7 +21,7 @@ private:
     };
 
 private:
-    typedef svector<CTeamHierarchyHolder*, max_team_count> TEAM_REGISTRY;
+    using TEAM_REGISTRY = svector<CTeamHierarchyHolder*, max_team_count>;
 
 private:
     TEAM_REGISTRY m_teams;

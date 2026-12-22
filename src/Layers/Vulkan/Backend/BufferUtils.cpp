@@ -137,7 +137,7 @@ LPCSTR ConvertSemantic(gvk::DeclUsage Semantic)
     }
 
     VERIFY(!"ConvertSemantic didn't find appropriate input semantic!");
-    return 0;
+    return nullptr;
 }
 
 void ConvertVertexDeclaration(const xr_vector<gvk::VertexElement>& declIn, xr_vector<gvk::InputElementDesc>& declOut)
@@ -385,7 +385,7 @@ void VertexStreamBuffer::Create(size_t size)
 
 void VertexStreamBuffer::Destroy()
 {
-    if (m_DeviceBuffer == nullptr)
+    if (!m_DeviceBuffer)
         return;
 
     HW.stats_manager.decrement_stats_vb(m_DeviceBuffer);
@@ -434,7 +434,7 @@ void IndexStreamBuffer::Create(size_t size)
 
 void IndexStreamBuffer::Destroy()
 {
-    if (m_DeviceBuffer == nullptr)
+    if (!m_DeviceBuffer)
         return;
 
     HW.stats_manager.decrement_stats_ib(m_DeviceBuffer);

@@ -25,7 +25,7 @@ struct SRotationEventData : public ControlCom::IEventData
 
 class CControlDirection : public CControl_ComPure<SControlDirectionData>
 {
-    typedef CControl_ComPure<SControlDirectionData> inherited;
+    using inherited = CControl_ComPure<SControlDirectionData>;
 
     struct
     {

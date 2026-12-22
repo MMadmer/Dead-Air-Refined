@@ -32,7 +32,7 @@ using ABULLETS_it = ABULLETS::iterator;
 struct victims_table
 {
     static u32 const header_count_size;
-    typedef buffer_vector<shared_str> victims_table_t;
+    using victims_table_t = buffer_vector<shared_str>;
     victims_table_t& m_data;
     victims_table(victims_table_t& storage) : m_data(storage){};
     victims_table& operator=(victims_table const& other)
@@ -51,7 +51,7 @@ struct victims_table
 struct bone_table
 {
     static u32 const header_count_size;
-    typedef buffer_vector<std::pair<shared_str, s16>> bone_table_t;
+    using bone_table_t = buffer_vector<std::pair<shared_str, s16>>;
     bone_table_t& m_data;
     bone_table(bone_table_t& storage) : m_data(storage){};
     bone_table& operator=(bone_table const& other)

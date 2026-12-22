@@ -15,7 +15,7 @@ void game_cl_CaptureTheArtefact::OnBuyMenu_Ok()
 #ifdef DEBUG
     Msg("--- CTA: Buy menu OK...");
 #endif // #ifdef DEBUG
-    typedef CUIGameCTA::BuyMenuItemsCollection TBuyCol;
+    using TBuyCol = CUIGameCTA::BuyMenuItemsCollection;
 
     VERIFY2(m_game_ui, "game ui not initialized");
     CUIGameCTA::BuyMenuItemsCollection toBuyItemsCollection;

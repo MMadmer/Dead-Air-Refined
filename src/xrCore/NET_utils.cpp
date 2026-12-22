@@ -135,7 +135,7 @@ u32 NET_Packet::r_tell()
 
 void NET_Packet::r(void* p, u32 count)
 {
-    R_ASSERT(inistream == NULL);
+    R_ASSERT(!inistream);
     VERIFY(p && count);
     if (r_pos > B.count || count > B.count - r_pos)
     {

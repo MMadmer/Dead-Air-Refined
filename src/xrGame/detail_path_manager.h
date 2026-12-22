@@ -75,7 +75,7 @@ private:
     CRestrictedObject* m_restricted_object;
 
 public:
-    typedef AssociativeVector<u32, STravelParams> VELOCITIES;
+    using VELOCITIES = AssociativeVector<u32, STravelParams>;
 
 protected:
     VELOCITIES m_movement_params;

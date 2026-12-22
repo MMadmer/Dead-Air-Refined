@@ -21,7 +21,7 @@ void CRenderTarget::phase_scene_prepare()
                                             ((ps_r_sun_shafts > 0) && (fValue >= 0.0001)) || (ps_r_ssao > 0)))
     {
         //	TODO: Check if we need to set RT here.
-        u_setrt(RCache, Device.dwRenderWidth, Device.dwRenderHeight, rt_Position->pRT, 0, 0, rt_MSAADepth);
+        u_setrt(RCache, Device.dwRenderWidth, Device.dwRenderHeight, rt_Position->pRT, nullptr, nullptr, rt_MSAADepth);
 
         const Fcolor color{}; // black
         RCache.ClearRT(rt_Position, color);
@@ -41,7 +41,7 @@ void CRenderTarget::phase_scene_prepare()
     {
         //	TODO: Check if we need to set RT here.
         if (!da_upscaler_active())
-            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, rt_MSAADepth);
+            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, rt_MSAADepth);
         else // the display-size back buffer cannot pair with the render-size depth
             u_setrt(RCache, Device.dwRenderWidth, Device.dwRenderHeight, nullptr, nullptr, nullptr, rt_MSAADepth);
         RCache.ClearZB(rt_MSAADepth, 1.0f, 0);

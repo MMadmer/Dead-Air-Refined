@@ -53,9 +53,9 @@ class Miniball
 {
 public:
     // types
-    typedef xr_list<Fvector> VectorList;
-    typedef VectorList::iterator It;
-    typedef VectorList::const_iterator Cit;
+    using VectorList = xr_list<Fvector>;
+    using It = VectorList::iterator;
+    using Cit = VectorList::const_iterator;
 
 private:
     // data members
@@ -97,7 +97,7 @@ void Miniball::build()
     support_end = L.begin();
 
     // @@ pivotting or not ?
-    if (1)
+    if (true)
         pivot_mb(L.end());
     else
         mtf_mb(L.end());

@@ -78,7 +78,7 @@ void CDangerManager::reinit()
     m_objects.clear();
     m_ignored.clear();
     m_time_line = 0;
-    m_selected = 0;
+    m_selected = nullptr;
 }
 
 void CDangerManager::reload(LPCSTR section) {}
@@ -89,7 +89,7 @@ void CDangerManager::update()
         std::remove_if(m_objects.begin(), m_objects.end(), CRemoveByTimePredicate(time_line(), this)), m_objects.end());
 
     float result = flt_max;
-    m_selected = 0;
+    m_selected = nullptr;
     OBJECTS::const_iterator I = m_objects.begin();
     OBJECTS::const_iterator E = m_objects.end();
     for (; I != E; ++I)
@@ -109,7 +109,7 @@ void CDangerManager::update()
 void CDangerManager::remove(const CDangerObject& object)
 {
     if (m_selected && m_selected == &object)
-        m_selected = 0;
+        m_selected = nullptr;
     m_objects.erase(std::remove_if(m_objects.begin(), m_objects.end(), CFindPredicate(object)), m_objects.end());
     update();
 }
@@ -117,12 +117,12 @@ void CDangerManager::remove(const CDangerObject& object)
 void CDangerManager::remove_links(const IGameObject* object)
 {
     if (m_selected && (m_selected->object() == object))
-        m_selected = 0;
+        m_selected = nullptr;
 
     m_objects.erase(std::remove_if(m_objects.begin(), m_objects.end(), CDangerPredicate(object)), m_objects.end());
     // The erase shifts the entries: a selection left past the end would read a destroyed entry until the next update.
     if (m_selected && m_selected >= m_objects.data() + m_objects.size())
-        m_selected = 0;
+        m_selected = nullptr;
 
     {
         OBJECTS::iterator I = m_objects.begin();

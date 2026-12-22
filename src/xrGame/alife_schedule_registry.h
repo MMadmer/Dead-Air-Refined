@@ -51,14 +51,14 @@ private:
     };
 
 protected:
-    typedef CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeSchedulable, std::less<ALife::_OBJECT_ID>, false> inherited;
+    using inherited = CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeSchedulable, std::less<ALife::_OBJECT_ID>, false>;
 
 protected:
     u32 m_objects_per_update;
 
 public:
     IC CALifeScheduleRegistry();
-    virtual ~CALifeScheduleRegistry();
+    ~CALifeScheduleRegistry() override;
     void add(CSE_ALifeDynamicObject* object);
     void remove(CSE_ALifeDynamicObject* object, bool no_assert = false);
     IC void update();

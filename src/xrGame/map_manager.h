@@ -14,7 +14,7 @@ class CMapManager : public CUIResetNotifier
 
 public:
     CMapManager();
-    ~CMapManager();
+    ~CMapManager() override;
     void Update();
     /*ICF */ vLocations& Locations(); //{return *m_locations;}
     CMapLocation* AddMapLocation(const shared_str& spot_type, u16 id);

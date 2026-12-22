@@ -7,6 +7,6 @@
 #include "BlackDrops.h"
 #include "xrPhysics/PhysicsShell.h"
 
-CBlackDrops::CBlackDrops(void) {}
-CBlackDrops::~CBlackDrops(void) {}
+CBlackDrops::CBlackDrops() {}
+CBlackDrops::~CBlackDrops() {}
 void CBlackDrops::Load(LPCSTR section) { inherited::Load(section); }

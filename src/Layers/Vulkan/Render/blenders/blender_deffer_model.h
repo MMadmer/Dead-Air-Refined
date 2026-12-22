@@ -9,15 +9,15 @@ public:
     xrP_BOOL oBlend;
 
 public:
-    virtual LPCSTR getComment() { return "LEVEL: deffer-model-flat"; }
-    virtual BOOL canBeDetailed() { return TRUE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Save(IWriter& fs);
-    virtual void Load(IReader& fs, u16 version);
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "LEVEL: deffer-model-flat"; }
+    BOOL canBeDetailed() override { return TRUE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Save(IWriter& fs) override;
+    void Load(IReader& fs, u16 version) override;
+    void Compile(CBlender_Compile& C) override;
 
     CBlender_deffer_model();
-    virtual ~CBlender_deffer_model();
+    ~CBlender_deffer_model() override;
 
 private:
     xrP_TOKEN oTessellation;

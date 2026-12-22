@@ -76,13 +76,13 @@ void CPhysicsShellAnimator::CreateJoint(CPHElement* e)
 {
     CPhysicsShellAnimatorBoneData PhysicsShellAnimatorBoneDataC;
     PhysicsShellAnimatorBoneDataC.m_element = e;
-    PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID = dJointCreateFixed(0, 0);
+    PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID = dJointCreateFixed(nullptr, nullptr);
     ((CPHShell*)(m_pPhysicsShell))
         ->Island()
         .DActiveIsland()
         ->AddJoint(PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID);
     dJointAttach(
-        PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID, PhysicsShellAnimatorBoneDataC.m_element->get_body(), 0);
+        PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID, PhysicsShellAnimatorBoneDataC.m_element->get_body(), nullptr);
     dJointSetFixed(PhysicsShellAnimatorBoneDataC.m_anim_fixed_dJointID);
     m_bones_data.push_back(PhysicsShellAnimatorBoneDataC);
 }

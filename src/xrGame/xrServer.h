@@ -83,7 +83,7 @@ struct CheaterToKick
     shared_str reason;
     ClientID cheater_id;
 };
-typedef xr_vector<CheaterToKick> cheaters_t;
+using cheaters_t = xr_vector<CheaterToKick>;
 
 namespace file_transfer
 {
@@ -106,7 +106,7 @@ private:
     void initialize_screenshot_proxies();
     void deinitialize_screenshot_proxies();
 
-    typedef server_updates_compressor::send_ready_updates_t::const_iterator update_iterator_t;
+    using update_iterator_t = server_updates_compressor::send_ready_updates_t::const_iterator;
     update_iterator_t m_update_begin;
     update_iterator_t m_update_end;
     server_updates_compressor m_updator;
@@ -121,7 +121,7 @@ private:
 
     void LoadServerInfo();
 
-    typedef xr_vector<server_info_uploader*> info_uploaders_t;
+    using info_uploaders_t = xr_vector<server_info_uploader*>;
 
     info_uploaders_t m_info_uploaders;
     IReader* m_server_logo;
@@ -144,7 +144,7 @@ private:
     void SendGameUpdateTo(IClient* client);
 
 private:
-    typedef CID_Generator<u32, // time identifier type
+    using id_generator_type = CID_Generator<u32, // time identifier type
         u8, // compressed id type
         u16, // id type
         u8, // block id type
@@ -153,8 +153,7 @@ private:
         u16(-2), // max value
         256, // block size
         u16(-1) // invalid id
-        >
-        id_generator_type;
+        >;
 
 private:
     id_generator_type m_tID_Generator;

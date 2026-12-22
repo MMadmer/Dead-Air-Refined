@@ -5,21 +5,21 @@
 template <typename _Object>
 class CStateZombieAttackRun : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
 
     TTime m_time_action_change;
     EAction action;
 
 public:
     CStateZombieAttackRun(_Object* obj);
-    virtual ~CStateZombieAttackRun();
+    ~CStateZombieAttackRun() override;
 
-    virtual void initialize();
-    virtual void execute();
+    void initialize() override;
+    void execute() override;
 
-    virtual bool check_completion();
-    virtual bool check_start_conditions();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    bool check_completion() override;
+    bool check_start_conditions() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 private:
     void choose_action();
 };

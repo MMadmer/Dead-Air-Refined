@@ -509,9 +509,9 @@ void render_sun_old::render_sun_near()
         Fmatrix fullxform_inv;
         StoreFloat4x4((Float4x4*)&fullxform_inv, ex_full_inverse);
 #ifdef _DEBUG
-        typedef DumbConvexVolume<true> t_volume;
+        using t_volume = DumbConvexVolume<true>;
 #else
-        typedef DumbConvexVolume<false> t_volume;
+        using t_volume = DumbConvexVolume<false>;
 #endif
         t_volume hull;
         {

@@ -23,11 +23,11 @@ SpatialBase::SpatialBase(ISpatial_DB& space)
     spatial.sphere.R = 0;
     spatial.node_center.set(0, 0, 0);
     spatial.node_radius = 0;
-    spatial.node_ptr = NULL;
+    spatial.node_ptr = nullptr;
     spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
     spatial.space = &space;
 }
-SpatialBase::~SpatialBase(void) { spatial_unregister(); }
+SpatialBase::~SpatialBase() { spatial_unregister(); }
 bool SpatialBase::spatial_inside()
 {
     float dr = -(-spatial.node_radius + spatial.sphere.R);
@@ -86,7 +86,7 @@ void SpatialBase::spatial_unregister()
     {
         // remove
         spatial.space->remove(this);
-        spatial.node_ptr = NULL;
+        spatial.node_ptr = nullptr;
         spatial.sector_id = IRender_Sector::INVALID_SECTOR_ID;
     }
     else
@@ -129,7 +129,7 @@ void ISpatial_NODE::_init(ISpatial_NODE* _parent)
 {
     parent = _parent;
     children[0] = children[1] = children[2] = children[3] = children[4] = children[5] = children[6] = children[7] =
-        NULL;
+        nullptr;
     items.clear();
 }
 
@@ -142,7 +142,7 @@ void ISpatial_NODE::_insert(ISpatial* S)
 
 void ISpatial_NODE::_remove(ISpatial* S)
 {
-    S->GetSpatialData().node_ptr = NULL;
+    S->GetSpatialData().node_ptr = nullptr;
     xr_vector<ISpatial*>::iterator it = std::find(items.begin(), items.end(), S);
     VERIFY(it != items.end());
     items.erase(it);
@@ -185,10 +185,10 @@ void ISpatial_DB::initialize(const Fbox& BB)
     allocator_pool.reserve(128);
     m_center.set(bbc);
     m_bounds = _max(_max(bbd.x, bbd.y), bbd.z);
-    rt_insert_object = NULL;
-    if (0 == m_root)
+    rt_insert_object = nullptr;
+    if (!m_root)
         m_root = _node_create();
-    m_root->_init(NULL);
+    m_root->_init(nullptr);
 }
 ISpatial_NODE* ISpatial_DB::_node_create()
 {
@@ -207,7 +207,7 @@ void ISpatial_DB::_node_destroy(ISpatial_NODE*& P)
     VERIFY(P->_empty());
     Stats.NodeCount--;
     allocator_pool.push_back(P);
-    P = NULL;
+    P = nullptr;
 }
 
 void ISpatial_DB::_insert(ISpatial_NODE* N, Fvector& n_C, float n_R)
@@ -240,7 +240,7 @@ void ISpatial_DB::_insert(ISpatial_NODE* N, Fvector& n_C, float n_R)
         VERIFY(octant == _octant(n_C, c_C)); // check table assosiations
         ISpatial_NODE*& chield = N->children[octant];
 
-        if (0 == chield)
+        if (!chield)
         {
             chield = _node_create();
             VERIFY(chield);
@@ -331,7 +331,7 @@ void ISpatial_DB::insert(ISpatial* S)
 
 void ISpatial_DB::_remove(ISpatial_NODE* N, ISpatial_NODE* N_sub)
 {
-    if (0 == N)
+    if (!N)
         return;
 
     //*** we are assured that node contains N_sub and this subnode is empty
@@ -391,7 +391,7 @@ void ISpatial_DB::remove(ISpatial* S)
 void ISpatial_DB::update(u32 /*nodes = 8 */)
 {
 #ifdef DEBUG
-    if (0 == m_root)
+    if (!m_root)
         return;
     std::unique_lock scope(cs);
     VERIFY(verify());

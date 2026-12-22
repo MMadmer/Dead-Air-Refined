@@ -10,7 +10,7 @@
 #include "xr_object.h"
 #include "Feel_Sound.h"
 
-ENGINE_API IGame_Level* g_pGameLevel = NULL;
+ENGINE_API IGame_Level* g_pGameLevel = nullptr;
 ENGINE_API IGame_Level* g_pWorld = nullptr;
 extern bool g_bLoaded;
 
@@ -24,10 +24,10 @@ IGame_Level::IGame_Level(bool game)
     if (game)
         g_pGameLevel = this;
     g_pWorld = this;
-    pLevel = NULL;
+    pLevel = nullptr;
     bReady = false;
-    pCurrentEntity = NULL;
-    pCurrentViewEntity = NULL;
+    pCurrentEntity = nullptr;
+    pCurrentViewEntity = nullptr;
     // A world without a game plays its sounds in the application's scene: the menu's music is there already.
     Sound = game ? GEnv.Sound->create_scene() : g_pGamePersistent->m_pSound;
     DefaultSoundScene = Sound;
@@ -227,7 +227,7 @@ void IGame_Level::OnFrame()
         int id = ::Random.randI(Sounds_Random.size());
         if (Sounds_Random_Enabled)
         {
-            Sounds_Random[id].play_at_pos(0, pos, 0);
+            Sounds_Random[id].play_at_pos(nullptr, pos, 0);
             Sounds_Random[id].set_volume(1.f);
             Sounds_Random[id].set_range(10, 200);
         }
@@ -290,10 +290,10 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
         return;
     if (S->g_object && S->g_object->getDestroy())
     {
-        S->g_object = 0;
+        S->g_object = nullptr;
         return;
     }
-    if (0 == S->feedback)
+    if (!S->feedback)
         return;
 
     clamp(range, 0.1f, 500.f);
@@ -319,7 +319,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
     for (auto& it : snd_ER)
     {
         Feel::Sound* L = it->dcast_FeelSound();
-        if (0 == L)
+        if (!L)
             continue;
         IGameObject* CO = it->dcast_GameObject();
         VERIFY(CO);

@@ -16,19 +16,19 @@ class CAI_Stalker;
 class stalker_low_cover_planner : public CActionPlannerActionScript<CAI_Stalker>
 {
 private:
-    typedef CActionPlannerActionScript<CAI_Stalker> inherited;
+    using inherited = CActionPlannerActionScript<CAI_Stalker>;
 
 private:
     void add_evaluators();
     void add_actions();
 
 public:
-    stalker_low_cover_planner(CAI_Stalker* object = 0, LPCSTR action_name = "");
-    virtual void setup(CAI_Stalker* object, CPropertyStorage* storage);
-    virtual void update();
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    stalker_low_cover_planner(CAI_Stalker* object = nullptr, LPCSTR action_name = "");
+    void setup(CAI_Stalker* object, CPropertyStorage* storage) override;
+    void update() override;
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 #endif // STALKER_LOW_COVER_PLANNER_H_INCLUDED

@@ -64,8 +64,8 @@ const int MAX_O = 16; /* maximum allowed model order  */
 #define VERIFY2(a, b)
 #define VERIFY_is_defined_in_ppmdtype_h
 #endif // VERIFY
-typedef unsigned char u8;
-typedef unsigned int u32;
+using u8 = unsigned char;
+using u32 = unsigned int;
 #include "compression_ppmd_stream.h"
 
 #ifdef VERIFY_is_defined_in_ppmdtype_h
@@ -75,7 +75,7 @@ typedef unsigned int u32;
 #endif // VERIFY_is_defined_in_ppmdtype_h
 
 #include "compression_ppmd_stream.h"
-typedef compression::ppmd::stream _PPMD_FILE;
+using _PPMD_FILE = compression::ppmd::stream;
 #define _PPMD_E_GETC(fp) fp->get_char()
 #define _PPMD_E_PUTC(c, fp) fp->put_char((c))
 #define _PPMD_D_GETC(fp) fp->get_char()

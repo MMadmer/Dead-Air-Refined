@@ -131,8 +131,8 @@ class CALifeSmartTerrainTask;
 template <typename T>
 struct CWrapperPure : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperPure<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperPure<T>;
     CWrapperPure(LPCSTR section) : inherited(section) {}
     INHERIT_PURE;
 };
@@ -140,8 +140,8 @@ struct CWrapperPure : public T, public luabind::wrap_base
 template <typename T>
 struct CWrapperAbstract : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperAbstract<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperAbstract<T>;
 
     CWrapperAbstract(LPCSTR section) : inherited(section) {}
     INHERIT_ABSTRACT;
@@ -150,8 +150,8 @@ struct CWrapperAbstract : public T, public luabind::wrap_base
 template <typename T>
 struct CWrapperAbstractALife : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperAbstractALife<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperAbstractALife<T>;
     CWrapperAbstractALife(LPCSTR section) : inherited(section) {}
     INHERIT_ALIFE;
 };
@@ -159,8 +159,8 @@ struct CWrapperAbstractALife : public T, public luabind::wrap_base
 template <typename T>
 struct CWrapperAbstractDynamicALife : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperAbstractDynamicALife<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperAbstractDynamicALife<T>;
     CWrapperAbstractDynamicALife(LPCSTR section) : inherited(section) {}
     INHERIT_DYNAMIC_ALIFE;
 };
@@ -168,8 +168,8 @@ struct CWrapperAbstractDynamicALife : public T, public luabind::wrap_base
 template <typename T>
 struct CWrapperAbstractOnlineOfflineGroup : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperAbstractOnlineOfflineGroup<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperAbstractOnlineOfflineGroup<T>;
     CWrapperAbstractOnlineOfflineGroup(LPCSTR section) : inherited(section) {}
     INHERIT_ONLINE_OFFLINE_GROUP;
 };
@@ -177,8 +177,8 @@ struct CWrapperAbstractOnlineOfflineGroup : public T, public luabind::wrap_base
 template <typename T>
 struct CWrapperAbstractZone : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperAbstractZone<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperAbstractZone<T>;
     CWrapperAbstractZone(LPCSTR section) : inherited(section) {}
     INHERIT_ZONE;
 };
@@ -186,8 +186,8 @@ struct CWrapperAbstractZone : public T, public luabind::wrap_base
 template <typename T>
 struct CWrapperAbstractCreature : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperAbstractCreature<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperAbstractCreature<T>;
     CWrapperAbstractCreature(LPCSTR section) : inherited(section) {}
     INHERIT_CREATURE;
 };
@@ -195,8 +195,8 @@ struct CWrapperAbstractCreature : public T, public luabind::wrap_base
 template <typename T>
 struct CWrapperAbstractMonster : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperAbstractMonster<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperAbstractMonster<T>;
     CWrapperAbstractMonster(LPCSTR section) : inherited(section) {}
     INHERIT_MONSTER;
 };
@@ -204,8 +204,8 @@ struct CWrapperAbstractMonster : public T, public luabind::wrap_base
 template <typename T>
 struct CWrapperAbstractItem : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CWrapperAbstractItem<T> self_type;
+    using inherited = T;
+    using self_type = CWrapperAbstractItem<T>;
     CWrapperAbstractItem(LPCSTR section) : inherited(section) {}
     INHERIT_ITEM;
 };

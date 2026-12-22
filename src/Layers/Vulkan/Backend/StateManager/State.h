@@ -23,7 +23,7 @@ public:
     void UpdateAlphaRef(u32 Ref) { m_uiAlphaRef = Ref; }
     //	User restricted interface
 private:
-    typedef CSamplerStateCache::HArray tSamplerHArray;
+    using tSamplerHArray = CSamplerStateCache::HArray;
 
 private:
     static void InitSamplers(tSamplerHArray& SamplerArray, SimulatorStates& state_code, int iBaseSamplerIndex);

@@ -14,7 +14,7 @@ template <typename _VertexEvaluator, typename _vertex_id_type, typename _index_t
 class CBaseLevelPathManager final
     : public CAbstractPathManager<CLevelGraph, _VertexEvaluator, _vertex_id_type, _index_type>
 {
-    typedef CAbstractPathManager<CLevelGraph, _VertexEvaluator, _vertex_id_type, _index_type> inherited;
+    using inherited = CAbstractPathManager<CLevelGraph, _VertexEvaluator, _vertex_id_type, _index_type>;
 
 private:
     friend class CMovementManager;

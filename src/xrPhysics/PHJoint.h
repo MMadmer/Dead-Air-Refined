@@ -67,88 +67,88 @@ class CPHJoint : public CPhysicsJoint
         int ax_num, Fvector& axis, float& lo, float& hi, const Fmatrix& first_matrix, const Fmatrix& second_matrix);
     void CalcAxis(int ax_num, Fvector& axis, float& lo, float& hi, const Fmatrix& first_matrix,
         const Fmatrix& second_matrix, const Fmatrix& rotate);
-    virtual u16 GetAxesNumber();
-    virtual void SetAxisSDfactors(float spring_factor, float damping_factor, int axis_num);
-    virtual void SetJointSDfactors(float spring_factor, float damping_factor);
+    u16 GetAxesNumber() override;
+    void SetAxisSDfactors(float spring_factor, float damping_factor, int axis_num) override;
+    void SetJointSDfactors(float spring_factor, float damping_factor) override;
     virtual void SetJointSDfactorsActive();
     virtual void SetLimitsSDfactorsActive();
     virtual void SetAxisSDfactorsActive(int axis_num);
-    virtual void SetJointFudgefactorActive(float factor);
+    void SetJointFudgefactorActive(float factor) override;
 
     virtual void SetAxis(const SPHAxis& axis, const int axis_num);
-    virtual void SetAnchor(const Fvector& position) { SetAnchor(position.x, position.y, position.z); }
-    virtual void SetAnchorVsFirstElement(const Fvector& position)
+    void SetAnchor(const Fvector& position) override { SetAnchor(position.x, position.y, position.z); }
+    void SetAnchorVsFirstElement(const Fvector& position) override
     {
         SetAnchorVsFirstElement(position.x, position.y, position.z);
     }
-    virtual void SetAnchorVsSecondElement(const Fvector& position)
+    void SetAnchorVsSecondElement(const Fvector& position) override
     {
         SetAnchorVsSecondElement(position.x, position.y, position.z);
     }
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual void SetAxisDir(const Fvector& orientation, const int axis_num)
+    void SetAxisDir(const Fvector& orientation, const int axis_num) override
     {
         SetAxisDir(orientation.x, orientation.y, orientation.z, axis_num);
     }
-    virtual void SetAxisDirVsFirstElement(const Fvector& orientation, const int axis_num)
+    void SetAxisDirVsFirstElement(const Fvector& orientation, const int axis_num) override
     {
         SetAxisDirVsFirstElement(orientation.x, orientation.y, orientation.z, axis_num);
     }
-    virtual void SetAxisDirVsSecondElement(const Fvector& orientation, const int axis_num)
+    void SetAxisDirVsSecondElement(const Fvector& orientation, const int axis_num) override
     {
         SetAxisDirVsSecondElement(orientation.x, orientation.y, orientation.z, axis_num);
     }
     virtual void SetAxisDirDynamic(const Fvector& orientation, const int axis_num);
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual void SetLimits(const float low, const float high, const int axis_num);
-    virtual void SetLimitsVsFirstElement(const float low, const float high, const int axis_num);
-    virtual void SetLimitsVsSecondElement(const float low, const float high, const int axis_num);
-    virtual void SetHiLimitDynamic(int axis_num, float limit);
-    virtual void SetLoLimitDynamic(int axis_num, float limit);
+    void SetLimits(const float low, const float high, const int axis_num) override;
+    void SetLimitsVsFirstElement(const float low, const float high, const int axis_num) override;
+    void SetLimitsVsSecondElement(const float low, const float high, const int axis_num) override;
+    void SetHiLimitDynamic(int axis_num, float limit) override;
+    void SetLoLimitDynamic(int axis_num, float limit) override;
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual void SetAnchor(const float x, const float y, const float z);
-    virtual void SetAnchorVsFirstElement(const float x, const float y, const float z);
-    virtual void SetAnchorVsSecondElement(const float x, const float y, const float z);
+    void SetAnchor(const float x, const float y, const float z) override;
+    void SetAnchorVsFirstElement(const float x, const float y, const float z) override;
+    void SetAnchorVsSecondElement(const float x, const float y, const float z) override;
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual void SetAxisDir(const float x, const float y, const float z, const int axis_num);
-    virtual void SetAxisDirVsFirstElement(const float x, const float y, const float z, const int axis_num);
-    virtual void SetAxisDirVsSecondElement(const float x, const float y, const float z, const int axis_num);
+    void SetAxisDir(const float x, const float y, const float z, const int axis_num) override;
+    void SetAxisDirVsFirstElement(const float x, const float y, const float z, const int axis_num) override;
+    void SetAxisDirVsSecondElement(const float x, const float y, const float z, const int axis_num) override;
 
 public:
-    virtual CPhysicsElement* PFirst_element();
-    virtual CPhysicsElement* PSecond_element();
-    virtual u16 BoneID() { return m_bone_id; }
-    virtual void SetBoneID(u16 bone_id) { m_bone_id = bone_id; }
+    CPhysicsElement* PFirst_element() override;
+    CPhysicsElement* PSecond_element() override;
+    u16 BoneID() override { return m_bone_id; }
+    void SetBoneID(u16 bone_id) override { m_bone_id = bone_id; }
     IC CPHElement* PFirstElement() { return pFirst_element; }
     IC CPHElement* PSecondElement() { return pSecond_element; }
-    virtual void Activate();
-    virtual void Create();
-    virtual void RunSimulation();
-    virtual void SetBackRef(CPhysicsJoint** j);
-    virtual void SetForceAndVelocity(const float force, const float velocity = 0.f, const int axis_num = -1);
-    virtual void SetForce(const float force, const int axis_num = -1);
-    virtual void SetVelocity(const float velocity = 0.f, const int axis_num = -1);
-    virtual void SetBreakable(float force, float torque);
-    virtual bool isBreakable() { return !!m_destroy_info; }
+    void Activate() override;
+    void Create() override;
+    void RunSimulation() override;
+    void SetBackRef(CPhysicsJoint** j) override;
+    void SetForceAndVelocity(const float force, const float velocity = 0.f, const int axis_num = -1) override;
+    void SetForce(const float force, const int axis_num = -1) override;
+    void SetVelocity(const float velocity = 0.f, const int axis_num = -1) override;
+    void SetBreakable(float force, float torque) override;
+    bool isBreakable() override { return !!m_destroy_info; }
     virtual dJointID GetDJoint() { return m_joint; }
     virtual dJointID GetDJoint1() { return m_joint1; }
-    virtual void GetLimits(float& lo_limit, float& hi_limit, int axis_num);
-    virtual void GetAxisDir(int num, Fvector& axis, eVs& vs);
-    virtual void GetAxisDirDynamic(int num, Fvector& axis);
-    virtual void GetAnchorDynamic(Fvector& anchor);
-    virtual bool IsWheelJoint();
-    virtual bool IsHingeJoint();
-    virtual void GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num);
-    virtual void GetJointSDfactors(float& spring_factor, float& damping_factor);
-    virtual void GetMaxForceAndVelocity(float& force, float& velocity, int axis_num);
-    virtual float GetAxisAngle(int axis_num);
-    virtual float GetAxisAngleRate(int axis_num);
-    virtual void Deactivate();
+    void GetLimits(float& lo_limit, float& hi_limit, int axis_num) override;
+    void GetAxisDir(int num, Fvector& axis, eVs& vs) override;
+    void GetAxisDirDynamic(int num, Fvector& axis) override;
+    void GetAnchorDynamic(Fvector& anchor) override;
+    bool IsWheelJoint() override;
+    bool IsHingeJoint() override;
+    void GetAxisSDfactors(float& spring_factor, float& damping_factor, int axis_num) override;
+    void GetJointSDfactors(float& spring_factor, float& damping_factor) override;
+    void GetMaxForceAndVelocity(float& force, float& velocity, int axis_num) override;
+    float GetAxisAngle(int axis_num) override;
+    float GetAxisAngleRate(int axis_num) override;
+    void Deactivate() override;
     void ReattachFirstElement(CPHElement* new_element);
     CODEGeom*& RootGeom() { return pFirstGeom; }
-    virtual CPHJointDestroyInfo* JointDestroyInfo() { return m_destroy_info; }
+    CPHJointDestroyInfo* JointDestroyInfo() override { return m_destroy_info; }
     CPHJoint(CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second);
-    virtual ~CPHJoint();
+    ~CPHJoint() override;
     void SetShell(CPHShell* p);
 
     void ClearDestroyInfo();

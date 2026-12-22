@@ -516,7 +516,7 @@ void CEffect_Rain::OnFrame()
         if (factor < EPS_L)
             return;
         state = stWorking;
-        snd_Ambient.play(0, sm_Looped);
+        snd_Ambient.play(nullptr, sm_Looped);
         snd_Ambient.set_position(Fvector().set(0, 0, 0));
         snd_Ambient.set_range(da_rain::source_offset, da_rain::source_offset * 2.f);
         break;
@@ -645,7 +645,7 @@ void CEffect_Rain::Splash(const Fvector& pos, const Fvector& n, s32 mtl)
     }
 
     Particle* P = p_allocate();
-    if (0 == P)
+    if (!P)
         return;
 
     const Fsphere& bv_sphere = m_pRender->GetDropBounds();
@@ -693,15 +693,15 @@ void CEffect_Rain::p_create()
     for (size_t it = 0; it < particle_pool.size(); it++)
     {
         Particle& P = particle_pool[it];
-        P.prev = it ? (&particle_pool[it - 1]) : 0;
-        P.next = (it < (particle_pool.size() - 1)) ? (&particle_pool[it + 1]) : 0;
+        P.prev = it ? (&particle_pool[it - 1]) : nullptr;
+        P.next = (it < (particle_pool.size() - 1)) ? (&particle_pool[it + 1]) : nullptr;
         P.time = 0.f;
         P.life = 1.f;
         P.size = 1.f;
     }
 
     // active and idle lists
-    particle_active = 0;
+    particle_active = nullptr;
     particle_idle = &particle_pool.front();
 }
 
@@ -709,8 +709,8 @@ void CEffect_Rain::p_create()
 void CEffect_Rain::p_destroy()
 {
     // active and idle lists
-    particle_active = 0;
-    particle_idle = 0;
+    particle_active = nullptr;
+    particle_idle = nullptr;
 
     // pool
     particle_pool.clear();
@@ -721,9 +721,9 @@ void CEffect_Rain::p_remove(Particle* P, Particle*& LST)
 {
     VERIFY(P);
     Particle* prev = P->prev;
-    P->prev = NULL;
+    P->prev = nullptr;
     Particle* next = P->next;
-    P->next = NULL;
+    P->next = nullptr;
     if (prev)
         prev->next = next;
     if (next)
@@ -736,7 +736,7 @@ void CEffect_Rain::p_remove(Particle* P, Particle*& LST)
 void CEffect_Rain::p_insert(Particle* P, Particle*& LST)
 {
     VERIFY(P);
-    P->prev = 0;
+    P->prev = nullptr;
     P->next = LST;
     if (LST)
         LST->prev = P;
@@ -746,7 +746,7 @@ void CEffect_Rain::p_insert(Particle* P, Particle*& LST)
 // determine size of _list_
 int CEffect_Rain::p_size(Particle* P)
 {
-    if (0 == P)
+    if (!P)
         return 0;
     int cnt = 0;
     while (P)
@@ -761,8 +761,8 @@ int CEffect_Rain::p_size(Particle* P)
 CEffect_Rain::Particle* CEffect_Rain::p_allocate()
 {
     Particle* P = particle_idle;
-    if (0 == P)
-        return NULL;
+    if (!P)
+        return nullptr;
     p_remove(P, particle_idle);
     p_insert(P, particle_active);
     return P;

@@ -9,9 +9,9 @@ class queued_async_method
 {
 public:
     // delegate parameters
-    typedef typename DelegateType::return_type return_type;
-    typedef typename DelegateType::param1_type param1_type;
-    typedef typename DelegateType::param2_type param2_type;
+    using return_type = typename DelegateType::return_type;
+    using param1_type = typename DelegateType::param1_type;
+    using param2_type = typename DelegateType::param2_type;
 
     queued_async_method() { pending_proxy_exec.bind(this, &queued_async_method::proxy_execution); }
     ~queued_async_method(){};
@@ -46,7 +46,7 @@ public:
         VERIFY(current_delegate);
         if (current_delegate)
         {
-            pending_obj = NULL;
+            pending_obj = nullptr;
             pending_active = true;
         }
     }

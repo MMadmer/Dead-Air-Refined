@@ -7,8 +7,8 @@
 template <typename T>
 struct CGamePlayerStateWrapperBase : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CGamePlayerStateWrapperBase<T> self_type;
+    using inherited = T;
+    using self_type = CGamePlayerStateWrapperBase<T>;
 
     virtual ~CGamePlayerStateWrapperBase() = default;
 

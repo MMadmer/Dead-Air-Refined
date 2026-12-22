@@ -7,20 +7,20 @@ template <typename _Object>
 class CStateControllerAttack : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
 public:
     CStateControllerAttack(_Object* obj);
-    virtual ~CStateControllerAttack() {}
-    virtual void initialize();
-    virtual void finalize();
-    virtual void critical_finalize();
+    ~CStateControllerAttack() override {}
+    void initialize() override;
+    void finalize() override;
+    void critical_finalize() override;
 
-    virtual void execute();
-    virtual void setup_substates();
-    virtual void check_force_state();
-    virtual void remove_links(IGameObject*) {}
+    void execute() override;
+    void setup_substates() override;
+    void check_force_state() override;
+    void remove_links(IGameObject*) override {}
     bool check_home_point();
 };
 

@@ -49,7 +49,7 @@ IConsole_Command* CConsole::GetCommand(pcstr cmd) const
 {
     const auto it = Commands.find(cmd);
     if (it == Commands.end())
-        return NULL;
+        return nullptr;
     else
         return it->second;
 }
@@ -80,7 +80,7 @@ pcstr CConsole::GetString(pcstr cmd) const
 {
     IConsole_Command* cc = GetCommand(cmd);
     if (!cc)
-        return NULL;
+        return nullptr;
 
     static IConsole_Command::TStatus stat;
     cc->GetStatus(stat);
@@ -107,7 +107,7 @@ const xr_token* CConsole::GetXRToken(pcstr cmd) const
     {
         return cf->GetToken();
     }
-    return NULL;
+    return nullptr;
 }
 
 Fvector* CConsole::GetFVectorPtr(pcstr cmd) const
@@ -118,7 +118,7 @@ Fvector* CConsole::GetFVectorPtr(pcstr cmd) const
     {
         return cf->GetValuePtr();
     }
-    return NULL;
+    return nullptr;
 }
 
 Fvector CConsole::GetFVector(pcstr cmd) const

@@ -18,7 +18,7 @@ struct ITEM_DATA
     int pos_in_file;
     CUIXml* _xml;
 };
-typedef xr_vector<ITEM_DATA> T_VECTOR;
+using T_VECTOR = xr_vector<ITEM_DATA>;
 
 void _destroy_item_data_vector_cont(T_VECTOR* vec);
 

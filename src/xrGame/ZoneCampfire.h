@@ -3,7 +3,7 @@
 
 class CZoneCampfire : public CMosquitoBald
 {
-    typedef CMosquitoBald inherited;
+    using inherited = CMosquitoBald;
 
 protected:
     CParticlesObject* m_pEnablingParticles{};
@@ -17,20 +17,20 @@ protected:
     //  How far the fire has thawed the snow round it (-1: not yet updated; a fire found burning has burned a while).
     float m_snow_melt{-1.f};
 
-    virtual void PlayIdleParticles(bool bIdleLight = true);
-    virtual void StopIdleParticles(bool bIdleLight = true);
-    virtual bool AlwaysTheCrow();
-    virtual void UpdateWorkload(u32 dt);
+    void PlayIdleParticles(bool bIdleLight = true) override;
+    void StopIdleParticles(bool bIdleLight = true) override;
+    bool AlwaysTheCrow() override;
+    void UpdateWorkload(u32 dt) override;
     //  Nothing solid between the fire and the sky.
     bool SkyAbove() const;
     void UpdateRainDouse(u32 dt);
 
 public:
     CZoneCampfire();
-    virtual ~CZoneCampfire();
-    virtual void Load(LPCSTR section);
-    virtual void GoEnabledState();
-    virtual void GoDisabledState();
+    ~CZoneCampfire() override;
+    void Load(LPCSTR section) override;
+    void GoEnabledState() override;
+    void GoDisabledState() override;
 
     void turn_on_script();
     void turn_off_script();
@@ -44,5 +44,5 @@ public:
     //  stalker to light a fire can ask before it sends him, instead of him fiddling with a fire
     //  that will refuse.
     bool can_turn_on() const;
-    virtual void shedule_Update(u32 dt);
+    void shedule_Update(u32 dt) override;
 };

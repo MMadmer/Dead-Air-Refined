@@ -43,7 +43,7 @@ struct is_type
 template <typename T>
 struct type
 {
-    typedef T result;
+    using result = T;
 };
 
 namespace object_type_traits
@@ -67,49 +67,49 @@ struct other
 template <typename T>
 struct remove_pointer
 {
-    typedef T type;
+    using type = T;
 };
 
 template <typename T>
 struct remove_pointer<T*>
 {
-    typedef T type;
+    using type = T;
 };
 
 template <typename T>
 struct remove_pointer<T* const>
 {
-    typedef T type;
+    using type = T;
 };
 
 template <typename T>
 struct remove_reference
 {
-    typedef T type;
+    using type = T;
 };
 
 template <typename T>
 struct remove_reference<T&>
 {
-    typedef T type;
+    using type = T;
 };
 
 template <typename T>
 struct remove_reference<T const&>
 {
-    typedef T type;
+    using type = T;
 };
 
 template <typename T>
 struct remove_const
 {
-    typedef T type;
+    using type = T;
 };
 
 template <typename T>
 struct remove_const<T const>
 {
-    typedef T type;
+    using type = T;
 };
 
 template <typename T>
@@ -197,8 +197,8 @@ struct is_reference
 template <typename _T1, typename _T2>
 struct is_same
 {
-    typedef typename remove_const<_T1>::type T1;
-    typedef typename remove_const<_T2>::type T2;
+    using T1 = typename remove_const<_T1>::type;
+    using T2 = typename remove_const<_T2>::type;
 
     enum
     {
@@ -209,8 +209,8 @@ struct is_same
 template <typename _T1, typename _T2>
 struct is_base_and_derived
 {
-    typedef typename remove_const<_T1>::type T1;
-    typedef typename remove_const<_T2>::type T2;
+    using T1 = typename remove_const<_T1>::type;
+    using T2 = typename remove_const<_T2>::type;
 
     static detail::yes select(T1*);
     static detail::no select(...);
@@ -218,7 +218,7 @@ struct is_base_and_derived
     enum
     {
         value = std::is_class<T1>::value && std::is_class<T2>::value && !is_same<T1, T2>::value &&
-            sizeof(detail::yes) == sizeof(select((T2*)(0)))
+            sizeof(detail::yes) == sizeof(select((T2*)nullptr))
     };
 };
 

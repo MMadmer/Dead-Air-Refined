@@ -148,7 +148,7 @@ void CLevel::g_sv_Spawn(CSE_Abstract* E)
             }
             else
             {
-                if (CurrentEntity() != NULL)
+                if (CurrentEntity())
                 {
                     CGameObject* pGO = smart_cast<CGameObject*>(CurrentEntity());
                     if (pGO)
@@ -233,7 +233,7 @@ CSE_Abstract* CLevel::spawn_item(
         abstract->Spawn_Write(P, TRUE);
         Send(P, net_flags(TRUE));
         F_entity_Destroy(abstract);
-        return (0);
+        return (nullptr);
     }
     else
         return (abstract);

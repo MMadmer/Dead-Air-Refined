@@ -14,14 +14,14 @@ template <typename T>
 class CScriptValueWrapperImpl : public CScriptValue
 {
 private:
-    typedef CScriptValue inherited;
+    using inherited = CScriptValue;
 
 protected:
     T m_value;
 
 public:
     IC CScriptValueWrapperImpl(luabind::object object, LPCSTR name);
-    virtual void assign();
+    void assign() override;
     virtual T* value();
 };
 
@@ -29,7 +29,7 @@ template <typename T>
 class CScriptValueWrapper : public CScriptValueWrapperImpl<T>
 {
 private:
-    typedef CScriptValueWrapperImpl<T> inherited;
+    using inherited = CScriptValueWrapperImpl<T>;
 
 public:
     IC CScriptValueWrapper(luabind::object object, LPCSTR name);
@@ -39,7 +39,7 @@ template <>
 class CScriptValueWrapperImpl<bool> : public CScriptValue
 {
 private:
-    typedef CScriptValue inherited;
+    using inherited = CScriptValue;
 
 protected:
     BOOL m_value;
@@ -50,7 +50,7 @@ public:
         m_value = luabind::object_cast<bool>(object[name]);
     }
 
-    virtual void assign() { m_object[m_name.c_str()] = !!m_value; }
+    void assign() override { m_object[m_name.c_str()] = !!m_value; }
     virtual BOOL* value() { return (&m_value); }
 };
 
@@ -58,7 +58,7 @@ template <>
 class CScriptValueWrapperImpl<shared_str> : public CScriptValue
 {
 private:
-    typedef CScriptValue inherited;
+    using inherited = CScriptValue;
 
 protected:
     shared_str m_value;
@@ -69,7 +69,7 @@ public:
         m_value = luabind::object_cast<LPCSTR>(object[name]);
     }
 
-    virtual void assign()
+    void assign() override
     {
         if (!m_value.c_str())
             m_value = shared_str("");

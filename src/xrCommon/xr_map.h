@@ -9,17 +9,17 @@ template <typename K, class V, class P = std::less<K>, typename allocator = xr_a
 using xr_multimap = std::multimap<K, V, P, allocator>;
 
 #define DEF_MAP(N, K, T)\
-    typedef xr_map<K, T> N;\
-    typedef N::iterator N##_it;
+    using N = xr_map<K, T>;\
+    using N##_it = N::iterator;
 
 #define DEFINE_MAP(K, T, N, I)\
-    typedef xr_map<K, T> N;\
-    typedef N::iterator I;
+    using N = xr_map<K, T>;\
+    using I = N::iterator;
 
 #define DEFINE_MAP_PRED(K, T, N, I, P)\
-    typedef xr_map<K, T, P> N;\
-    typedef N::iterator I;
+    using N = xr_map<K, T, P>;\
+    using I = N::iterator;
 
 #define DEFINE_MMAP(K, T, N, I)\
-    typedef xr_multimap<K, T> N;\
-    typedef N::iterator I;
+    using N = xr_multimap<K, T>;\
+    using I = N::iterator;

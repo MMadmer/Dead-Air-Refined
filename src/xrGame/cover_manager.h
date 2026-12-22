@@ -37,11 +37,11 @@ class object;
 class CCoverManager
 {
 public:
-    typedef CQuadTree<CCoverPoint> CPointQuadTree;
-    typedef xr_vector<CCoverPoint*> PointVector;
-    typedef smart_cover::storage Storage;
-    typedef smart_cover::cover Cover;
-    typedef xr_vector<Cover*> SmartCovers;
+    using CPointQuadTree = CQuadTree<CCoverPoint>;
+    using PointVector = xr_vector<CCoverPoint*>;
+    using Storage = smart_cover::storage;
+    using Cover = smart_cover::cover;
+    using SmartCovers = xr_vector<Cover*>;
 
 protected:
     CPointQuadTree* m_covers;

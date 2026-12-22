@@ -14,7 +14,7 @@ bool is_in2(const Frect& b1, const Frect& b2);
 
 void lanim_cont::set_defaults()
 {
-    m_lanim = NULL;
+    m_lanim = nullptr;
     m_lanim_start_time = -1.0f;
     m_lanim_delay_time = 0.0f;
     m_lanimFlags.zero();
@@ -38,7 +38,7 @@ void CUIStatic::SetXformLightAnim(LPCSTR lanim, bool bCyclic)
     if (lanim && lanim[0] != 0)
         m_lanim_xform.m_lanim = LALib.FindItem(lanim);
     else
-        m_lanim_xform.m_lanim = NULL;
+        m_lanim_xform.m_lanim = nullptr;
 
     m_lanim_xform.m_lanimFlags.zero();
 

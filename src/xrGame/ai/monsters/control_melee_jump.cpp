@@ -86,5 +86,5 @@ void CControlMeleeJump::on_release()
 void CControlMeleeJump::on_event(ControlCom::EEventType type, ControlCom::IEventData* dat)
 {
     if (type == ControlCom::eventAnimationEnd)
-        m_man->notify(ControlCom::eventMeleeJumpEnd, 0);
+        m_man->notify(ControlCom::eventMeleeJumpEnd, nullptr);
 }

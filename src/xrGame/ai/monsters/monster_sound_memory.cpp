@@ -10,7 +10,7 @@
 
 const u32 time_help_sound_remember = 10000;
 
-TSoundDangerValue tagSoundElement::ConvertSoundType(ESoundTypes stype)
+TSoundDangerValue SoundElem::ConvertSoundType(ESoundTypes stype)
 {
     if (((stype & SOUND_TYPE_WEAPON) != SOUND_TYPE_WEAPON) && ((stype & SOUND_TYPE_MONSTER) != SOUND_TYPE_MONSTER) &&
         ((stype & SOUND_TYPE_WORLD) != SOUND_TYPE_WORLD))

@@ -23,7 +23,7 @@ class animation_action;
 class action final : private Noncopyable
 {
 public:
-    typedef xr_vector<animation_action*> Animations;
+    using Animations = xr_vector<animation_action*>;
 
 private:
     shared_str m_precondition_functor;

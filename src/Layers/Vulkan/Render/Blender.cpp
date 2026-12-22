@@ -6,7 +6,7 @@
 #pragma hdrstop
 
 #define _USE_32BIT_TIME_T
-#include <time.h>
+#include <ctime>
 
 #include "Blender.h"
 

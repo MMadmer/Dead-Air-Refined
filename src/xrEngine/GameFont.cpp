@@ -208,7 +208,7 @@ void CGameFont::OutSet(float x, float y)
 }
 
 void CGameFont::OutSetI(float x, float y) { OutSet(DI2PX(x), DI2PY(y)); }
-u32 CGameFont::smart_strlen(pcstr S) { return (IsMultibyte() ? mbhMulti2Wide(NULL, NULL, 0, S) : xr_strlen(S)); }
+u32 CGameFont::smart_strlen(pcstr S) { return (IsMultibyte() ? mbhMulti2Wide(nullptr, nullptr, 0, S) : xr_strlen(S)); }
 
 std::pair<u32, u32> CGameFont::get_actions_text_length(pcstr s)
 {
@@ -375,7 +375,7 @@ float CGameFont::SizeOf_(pcstr s)
     if (IsMultibyte())
     {
         auto& wsStr = fontWideScratch.text;
-        mbhMulti2Wide(wsStr, NULL, MAX_MB_CHARS, s);
+        mbhMulti2Wide(wsStr, nullptr, MAX_MB_CHARS, s);
 
         return SizeOf_(wsStr);
     }

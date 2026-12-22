@@ -62,10 +62,10 @@ public:
     IC CEF_Params() { clear(); }
     IC void clear()
     {
-        m_member = 0;
-        m_enemy = 0;
-        m_member_item = 0;
-        m_enemy_item = 0;
+        m_member = nullptr;
+        m_enemy = nullptr;
+        m_member_item = nullptr;
+        m_enemy_item = nullptr;
     }
 
     IC T1*& member() { return (m_member); }
@@ -74,8 +74,8 @@ public:
     IC T2*& enemy_item() { return (m_enemy_item); }
 };
 
-typedef CEF_Params<const CEntityAlive, const CGameObject> CNonALifeParams;
-typedef CEF_Params<CSE_ALifeSchedulable, const CSE_ALifeObject> CALifeParams;
+using CNonALifeParams = CEF_Params<const CEntityAlive, const CGameObject>;
+using CALifeParams = CEF_Params<CSE_ALifeSchedulable, const CSE_ALifeObject>;
 
 class CEF_Storage;
 
@@ -94,7 +94,7 @@ struct CEnemyFunction : public T
         return (value);
     }
 
-    virtual float ffGetValue()
+    float ffGetValue() override
     {
         if (this->ef_storage().non_alife().member())
             return (get_value(this->ef_storage().non_alife()));
@@ -105,11 +105,11 @@ struct CEnemyFunction : public T
 class CEF_Storage
 {
 public:
-    typedef CEnemyFunction<CPersonalHealthFunction> CEnemyHealthFunction;
-    typedef CEnemyFunction<CPersonalCreatureTypeFunction> CEnemyCreatureTypeFunction;
-    typedef CEnemyFunction<CPersonalWeaponTypeFunction> CEnemyWeaponTypeFunction;
-    typedef CEnemyFunction<CPersonalEyeRange> CEnemyEyeRange;
-    typedef CEnemyFunction<CPersonalMaxHealth> CEnemyMaxHealth;
+    using CEnemyHealthFunction = CEnemyFunction<CPersonalHealthFunction>;
+    using CEnemyCreatureTypeFunction = CEnemyFunction<CPersonalCreatureTypeFunction>;
+    using CEnemyWeaponTypeFunction = CEnemyFunction<CPersonalWeaponTypeFunction>;
+    using CEnemyEyeRange = CEnemyFunction<CPersonalEyeRange>;
+    using CEnemyMaxHealth = CEnemyFunction<CPersonalMaxHealth>;
 
 public:
     CNonALifeParams m_non_alife_params;

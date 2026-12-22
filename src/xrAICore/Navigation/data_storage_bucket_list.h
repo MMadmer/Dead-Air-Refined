@@ -39,7 +39,7 @@ struct CDataStorageBucketList
 
     public:
         inline CDataStorage(const u32 vertex_count);
-        virtual ~CDataStorage();
+        ~CDataStorage() override;
         inline void init();
         inline void add_best_closed();
         inline bool is_opened_empty();

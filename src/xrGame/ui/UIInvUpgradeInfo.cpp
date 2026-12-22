@@ -52,7 +52,7 @@ bool UIInvUpgradeInfo::init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item
 {
     if (!upgr || !inv_item)
     {
-        m_upgrade = NULL;
+        m_upgrade = nullptr;
         Show(false);
         return false;
     }

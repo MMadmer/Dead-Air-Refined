@@ -50,8 +50,8 @@ public:
     FactoryPtr<IUIShader> hShader2;
     FactoryPtr<IUIShader> hShader_Grenade;
 
-    typedef xr_deque<SHitMark*> HITMARKS;
-    typedef xr_deque<SGrenadeMark*> GRENADEMARKS;
+    using HITMARKS = xr_deque<SHitMark*>;
+    using GRENADEMARKS = xr_deque<SGrenadeMark*>;
 
     HITMARKS m_HitMarks;
     GRENADEMARKS m_GrenadeMarks;

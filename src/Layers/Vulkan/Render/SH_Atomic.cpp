@@ -30,7 +30,7 @@ namespace xray::render::RENDER_NAMESPACE
 
 ///////////////////////////////////////////////////////////////////////
 //  SVS
-SVS::SVS() : sh(0)
+SVS::SVS() : sh(nullptr)
 //  ,signature(0)
 {}
 

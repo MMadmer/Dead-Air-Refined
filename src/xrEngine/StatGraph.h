@@ -86,7 +86,7 @@ protected:
 public:
     explicit CStatGraph(bool bRegister = true);
     ~CStatGraph();
-    virtual void OnRender();
+    void OnRender() override;
     void OnDeviceCreate();
     void OnDeviceDestroy();
 

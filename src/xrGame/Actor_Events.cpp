@@ -341,7 +341,7 @@ void CActor::OnEvent(NET_Packet& P, u16 type)
         [[maybe_unused]] u16 id = P.r_u16();
         [[maybe_unused]] auto GO = smart_cast<CGameObject*>(m_holder);
         VERIFY(id == GO->ID());
-        use_Holder(NULL);
+        use_Holder(nullptr);
     }
     break;
     case GEG_PLAYER_PLAY_HEADSHOT_PARTICLE: { OnPlayHeadShotParticle(P);

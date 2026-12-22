@@ -288,12 +288,12 @@ LAItemIt ELightAnimLibrary::FindItemI(pcstr name)
 CLAItem* ELightAnimLibrary::FindItem(pcstr name)
 {
     LAItemIt it = FindItemI(name);
-    return (it != Items.end()) ? *it : 0;
+    return (it != Items.end()) ? *it : nullptr;
 }
 
 CLAItem* ELightAnimLibrary::AppendItem(pcstr name, CLAItem* src)
 {
-    VERIFY2(FindItem(name) == 0, "Duplicate name found.");
+    VERIFY2(!FindItem(name), "Duplicate name found.");
     CLAItem* I = xr_new<CLAItem>();
     if (src)
         *I = *src;

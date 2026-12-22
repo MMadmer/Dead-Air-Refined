@@ -9,34 +9,34 @@ class CBinocularsVision;
 class CWeaponBinoculars : public CWeaponCustomPistol
 {
 private:
-    typedef CWeaponCustomPistol inherited;
+    using inherited = CWeaponCustomPistol;
 
 protected:
     bool m_bVision;
 
 public:
     CWeaponBinoculars();
-    virtual ~CWeaponBinoculars();
+    ~CWeaponBinoculars() override;
 
-    void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
-    virtual void OnZoomIn();
-    virtual void OnZoomOut();
-    virtual void ZoomInc();
-    virtual void ZoomDec();
-    virtual void net_Destroy();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    bool can_kill() const;
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    void OnZoomIn() override;
+    void OnZoomOut() override;
+    void ZoomInc() override;
+    void ZoomDec() override;
+    void net_Destroy() override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    bool can_kill() const override;
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
 
-    virtual bool Action(u16 cmd, u32 flags);
-    virtual void UpdateCL();
-    virtual void render_item_ui();
-    virtual bool render_item_ui_query();
-    virtual bool use_crosshair() const { return false; }
-    virtual bool GetBriefInfo(II_BriefInfo& info);
-    virtual void net_Relcase(IGameObject* object);
+    bool Action(u16 cmd, u32 flags) override;
+    void UpdateCL() override;
+    void render_item_ui() override;
+    bool render_item_ui_query() override;
+    bool use_crosshair() const override { return false; }
+    bool GetBriefInfo(II_BriefInfo& info) override;
+    void net_Relcase(IGameObject* object) override;
 
 protected:
     CBinocularsVision* m_binoc_vision;

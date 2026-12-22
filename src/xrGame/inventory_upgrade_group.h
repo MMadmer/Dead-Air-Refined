@@ -38,7 +38,7 @@ public:
     void highlight_down();
 
 private:
-    typedef xr_vector<UpgradeBase*> Upgrades_type;
+    using Upgrades_type = xr_vector<UpgradeBase*>;
 
 private:
     shared_str m_id;

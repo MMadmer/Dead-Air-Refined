@@ -17,7 +17,7 @@ class XRSCRIPTENGINE_API CScriptProcess
     friend class CScriptEngine;
 
 public:
-    typedef xr_vector<CScriptThread*> SCRIPT_REGISTRY;
+    using SCRIPT_REGISTRY = xr_vector<CScriptThread*>;
 
 private:
     struct CScriptToRun
@@ -44,7 +44,7 @@ private:
     };
 
 public:
-    typedef xr_vector<CScriptToRun> SCRIPTS_TO_RUN;
+    using SCRIPTS_TO_RUN = xr_vector<CScriptToRun>;
 
 protected:
     CScriptEngine* scriptEngine;

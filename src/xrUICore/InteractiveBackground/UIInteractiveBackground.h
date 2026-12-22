@@ -31,7 +31,7 @@ class CUIInteractiveBackground : public CUIWindow
 {
 public:
     CUIInteractiveBackground();
-    virtual ~CUIInteractiveBackground(){};
+    ~CUIInteractiveBackground() override{};
 
     void InitIB(Fvector2 pos, Fvector2 size);
     bool InitIB(pcstr texture_e, Fvector2 pos, Fvector2 size, bool fatal = true);
@@ -39,9 +39,9 @@ public:
     bool InitState(IBState state, pcstr texture, bool fatal = true);
     void SetCurrentState(IBState state);
 
-    virtual void Draw();
-    virtual void SetWidth(float width);
-    virtual void SetHeight(float heigth);
+    void Draw() override;
+    void SetWidth(float width) override;
+    void SetHeight(float heigth) override;
 
     pcstr GetDebugType() override { return "CUIInteractiveBackground"; }
 
@@ -136,4 +136,4 @@ void CUIInteractiveBackground<T>::SetHeight(float height)
             m_states[i]->SetHeight(height);
 }
 
-typedef CUIInteractiveBackground<CUIFrameLineWnd> CUI_IB_FrameLineWnd;
+using CUI_IB_FrameLineWnd = CUIInteractiveBackground<CUIFrameLineWnd>;

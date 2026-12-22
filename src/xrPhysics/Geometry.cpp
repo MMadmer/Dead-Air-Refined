@@ -145,8 +145,8 @@ void CODEGeom::get_global_center_bt(Fvector& center)
 void CODEGeom::get_xform(Fmatrix& form) const
 {
     VERIFY(m_geom_transform);
-    const dReal* rot = NULL;
-    const dReal* pos = NULL;
+    const dReal* rot = nullptr;
+    const dReal* pos = nullptr;
     dVector3 p;
     dMatrix3 r;
     get_final_tx_bt(pos, rot, p, r);
@@ -323,7 +323,7 @@ void CODEGeom::set_callback_data(void* cd)
 void* CODEGeom::get_callback_data()
 {
     if (!m_geom_transform)
-        return NULL;
+        return nullptr;
     if (geom())
     {
         VERIFY(dGeomGetUserData(geom()));
@@ -381,9 +381,9 @@ void CODEGeom::build(const Fvector& ref_point)
 void CODEGeom::init()
 {
     dGeomID geom = create();
-    m_geom_transform = dCreateGeomTransform(0);
+    m_geom_transform = dCreateGeomTransform(nullptr);
     dGeomTransformSetCleanup(m_geom_transform, 0);
-    dGeomSetData(m_geom_transform, 0);
+    dGeomSetData(m_geom_transform, nullptr);
     dGeomTransformSetGeom(m_geom_transform, geom);
     dGeomTransformSetInfo(m_geom_transform, 1);
     dGeomCreateUserData(geom);
@@ -397,11 +397,11 @@ void CODEGeom::destroy()
     {
         dGeomDestroyUserData(geom());
         dGeomDestroy(geom());
-        dGeomTransformSetGeom(m_geom_transform, 0);
+        dGeomTransformSetGeom(m_geom_transform, nullptr);
     }
     dGeomDestroyUserData(m_geom_transform);
     dGeomDestroy(m_geom_transform);
-    m_geom_transform = NULL;
+    m_geom_transform = nullptr;
 }
 
 CBoxGeom::CBoxGeom(const Fobb& box) : m_box(box) { }
@@ -448,8 +448,8 @@ void CODEGeom::set_local_form_bt(const Fmatrix& xform)
 void CBoxGeom::get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const
 {
     VERIFY(m_geom_transform);
-    const dReal* rot = NULL;
-    const dReal* pos = NULL;
+    const dReal* rot = nullptr;
+    const dReal* pos = nullptr;
     dVector3 p;
     dMatrix3 r;
     dGeomID g = geometry_bt();
@@ -531,7 +531,7 @@ void CBoxGeom::set_local_form(const Fmatrix& form)
 
 dGeomID CBoxGeom::create()
 {
-    return dCreateBox(0, m_box.m_halfsize.x * 2.f, m_box.m_halfsize.y * 2.f, m_box.m_halfsize.z * 2.f);
+    return dCreateBox(nullptr, m_box.m_halfsize.x * 2.f, m_box.m_halfsize.y * 2.f, m_box.m_halfsize.z * 2.f);
 }
 void CBoxGeom::set_size(const Fvector& half_size)
 {
@@ -565,8 +565,8 @@ float CSphereGeom::radius() { return m_sphere.R; }
 void CSphereGeom::get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const
 {
     VERIFY(m_geom_transform);
-    const dReal* rot = NULL;
-    const dReal* pos = NULL;
+    const dReal* rot = nullptr;
+    const dReal* pos = nullptr;
     dVector3 p;
     dMatrix3 r;
     dGeomID g = geometry_bt();
@@ -580,7 +580,7 @@ void CSphereGeom::get_local_form(Fmatrix& form)
     form.c.set(m_sphere.P);
 }
 void CSphereGeom::set_local_form(const Fmatrix& form) { m_sphere.P.set(form.c); }
-dGeomID CSphereGeom::create() { return dCreateSphere(0, m_sphere.R); }
+dGeomID CSphereGeom::create() { return dCreateSphere(nullptr, m_sphere.R); }
 void CSphereGeom::set_build_position(const Fvector& ref_point)
 {
     inherited::set_build_position(ref_point);
@@ -606,8 +606,8 @@ float CCylinderGeom::radius() { return m_cylinder.m_radius; }
 void CCylinderGeom::get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const
 {
     VERIFY(m_geom_transform);
-    const dReal* rot = NULL;
-    const dReal* pos = NULL;
+    const dReal* rot = nullptr;
+    const dReal* pos = nullptr;
     dVector3 p;
     dMatrix3 r;
     dGeomID g = geometry_bt();
@@ -638,7 +638,7 @@ void CCylinderGeom::set_local_form(const Fmatrix& form)
     m_cylinder.m_center.set(form.c);
     m_cylinder.m_direction.set(form.j);
 }
-dGeomID CCylinderGeom::create() { return dCreateCylinder(0, m_cylinder.m_radius, m_cylinder.m_height); }
+dGeomID CCylinderGeom::create() { return dCreateCylinder(nullptr, m_cylinder.m_radius, m_cylinder.m_height); }
 void CCylinderGeom::set_build_position(const Fvector& ref_point)
 {
     inherited::set_build_position(ref_point);

@@ -13,9 +13,9 @@ CUIEditKeyBind::CUIEditKeyBind(bool primary, bool isGamepadBinds /*= false*/)
     m_isGamepadBinds = isGamepadBinds;
     m_isEditMode = false;
     TextItemControl()->SetTextComplexMode(false);
-    m_keyboard = NULL;
-    m_opt_backup_value = NULL;
-    m_action = NULL;
+    m_keyboard = nullptr;
+    m_opt_backup_value = nullptr;
+    m_action = nullptr;
     UI().Focus().RegisterFocusable(this);
     pInput->RegisterKeyMapChangeWatcher(this, REG_PRIORITY_NORMAL);
 }
@@ -200,7 +200,7 @@ void CUIEditKeyBind::SetEditMode(bool b)
     }
     else
     {
-        SetColorAnimation(NULL, 0);
+        SetColorAnimation(nullptr, 0);
         TextureOff();
         if (GetParent())
             GetParent()->SetKeyboardCapture(this, false);
@@ -218,7 +218,7 @@ void CUIEditKeyBind::SetValue()
     if (m_keyboard)
         SetText(m_keyboard->key_local_name.c_str());
     else
-        SetText(NULL);
+        SetText(nullptr);
 }
 
 void CUIEditKeyBind::SetCurrentOptValue()
@@ -295,5 +295,5 @@ void CUIEditKeyBind::OnMessage(LPCSTR message)
         return;
 
     SetText("---");
-    m_keyboard = NULL;
+    m_keyboard = nullptr;
 }

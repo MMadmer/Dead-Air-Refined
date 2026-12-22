@@ -30,7 +30,7 @@ void CMonsterEnemyManager::update()
         // проверить валидность force-объекта
         if (!enemy || enemy->getDestroy() || !enemy->g_Alive())
         {
-            enemy = 0;
+            enemy = nullptr;
             return;
         }
     }

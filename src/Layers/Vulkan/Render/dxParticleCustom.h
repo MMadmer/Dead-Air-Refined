@@ -12,7 +12,7 @@ public:
     ref_geom geom;
 
 public:
-    virtual ~dxParticleCustom() { ; }
-    virtual IParticleCustom* dcast_ParticleCustom() { return this; }
+    ~dxParticleCustom() override { ; }
+    IParticleCustom* dcast_ParticleCustom() override { return this; }
 };
 } // namespace xray::render::RENDER_NAMESPACE

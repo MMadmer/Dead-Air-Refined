@@ -82,8 +82,8 @@ void animation_movement_controller::deinitialize()
     VERIFY(B.callback() == RootBoneCallback);
     VERIFY(B.callback_param() == (void*)this);
     B.reset_callback();
-    m_pKinematicsA->SetBlendDestroyCallback(0);
-    m_control_blend = 0;
+    m_pKinematicsA->SetBlendDestroyCallback(nullptr);
+    m_control_blend = nullptr;
 
 #ifdef DEBUG
     if (dbg_draw_animation_movement_controller)
@@ -170,7 +170,7 @@ static void get_animation_root_position(Fmatrix& pos, IKinematics* K, IKinematic
     KA->LL_BuldBoneMatrixDequatize(&K->LL_GetData(0), u8(1 << 0), keys);
 
     // find
-    CKey* key = 0;
+    CKey* key = nullptr;
     for (int i = 0; i < keys.chanel_blend_conts[0]; ++i)
     {
         if (keys.blends[0][i] == control_blend)

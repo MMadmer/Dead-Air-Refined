@@ -37,10 +37,10 @@ public:
     virtual void environment_levels(property_holder_base* property_holder) = 0;
     virtual void environment_weathers(property_holder_base* property_holder) = 0;
 
-    typedef fastdelegate::FastDelegate0<LPCSTR const*> weathers_getter_type;
-    typedef fastdelegate::FastDelegate0<u32> weathers_size_getter_type;
-    typedef fastdelegate::FastDelegate1<LPCSTR, LPCSTR const*> frames_getter_type;
-    typedef fastdelegate::FastDelegate1<LPCSTR, u32> frames_size_getter_type;
+    using weathers_getter_type = fastdelegate::FastDelegate0<LPCSTR const*>;
+    using weathers_size_getter_type = fastdelegate::FastDelegate0<u32>;
+    using frames_getter_type = fastdelegate::FastDelegate1<LPCSTR, LPCSTR const*>;
+    using frames_size_getter_type = fastdelegate::FastDelegate1<LPCSTR, u32>;
     virtual void weather_editor_setup(weathers_getter_type const& weathers_getter,
                                       weathers_size_getter_type const& weathers_size_getter, frames_getter_type const& frames_getter,
                                       frames_size_getter_type const& frames_size_getter) = 0;

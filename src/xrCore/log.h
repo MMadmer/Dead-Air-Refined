@@ -5,7 +5,7 @@
 #include "xrCommon/xr_string.h"
 
 // fwd. decl.
-template <class T> struct _vector3; typedef _vector3<float> Fvector;
+template <class T> struct _vector3; using Fvector = _vector3<float>;
 struct Fmatrix;
 
 #define VPUSH(a) ((a).x), ((a).y), ((a).z)
@@ -28,7 +28,7 @@ void XRCORE_API LogWinErr(pcstr msg, long err_code);
 
 struct LogCallback
 {
-    typedef void (*Func)(void* context, const char* s);
+    using Func = void (*)(void* context, const char* s);
     Func Log;
     void* Context;
 

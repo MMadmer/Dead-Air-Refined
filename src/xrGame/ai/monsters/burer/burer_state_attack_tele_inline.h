@@ -17,7 +17,7 @@ void CStateBurerAttackTele<Object>::initialize()
     inherited::initialize();
 
     m_action = ACTION_TELE_STARTED;
-    selected_object = 0;
+    selected_object = nullptr;
 
     SelectObjects();
 
@@ -110,7 +110,7 @@ void CStateBurerAttackTele<Object>::deactivate()
             }
             if (CGrenade* grenade = smart_cast<CGrenade*>(cur_object))
             {
-                grenade->set_destroy_callback(NULL);
+                grenade->set_destroy_callback(nullptr);
             }
         }
     }

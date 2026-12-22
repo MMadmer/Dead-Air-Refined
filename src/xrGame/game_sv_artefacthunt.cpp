@@ -59,10 +59,10 @@ void game_sv_ArtefactHunt::Create(shared_str& options)
     if (FS.exist(fn_game, "$level$", "level.game"))
     {
         IReader* F = FS.r_open(fn_game);
-        IReader* O = 0;
+        IReader* O = nullptr;
 
         // Load RPoints
-        if (0 != (O = F->open_chunk(RPOINT_CHUNK)))
+        if (nullptr != (O = F->open_chunk(RPOINT_CHUNK)))
         {
             for (int id = 0; O->find_chunk(id); ++id)
             {
@@ -767,7 +767,7 @@ void game_sv_ArtefactHunt::SpawnArtefact()
 {
     //	if (OnClient()) return;
 
-    CSE_Abstract* E = NULL;
+    CSE_Abstract* E = nullptr;
     if (pSettings->line_exist("artefacthunt_gamedata", "artefact"))
         E = spawn_begin(pSettings->r_string("artefacthunt_gamedata", "artefact"));
     else

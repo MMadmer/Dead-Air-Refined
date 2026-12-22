@@ -32,7 +32,7 @@ public:
 #endif // #ifdef DEBUG
 
 private:
-    typedef buffer_vector<door*> temp_doors_type;
+    using temp_doors_type = buffer_vector<door*>;
 
 private:
     bool add_new_door(float average_speed, door* door, doors_type const& processed_doors, doors_type& locked_doors,

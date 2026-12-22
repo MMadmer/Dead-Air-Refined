@@ -33,10 +33,10 @@ class ENGINE_API IConsole_Command
 {
 public:
     friend class CConsole;
-    typedef char TInfo[256];
-    typedef char TStatus[256];
-    typedef xr_vector<shared_str> vecTips;
-    typedef xr_vector<shared_str> vecLRU;
+    using TInfo = char[256];
+    using TStatus = char[256];
+    using vecTips = xr_vector<shared_str>;
+    using vecLRU = xr_vector<shared_str>;
 
 protected:
     pcstr cName;
@@ -93,7 +93,7 @@ protected:
 public:
     CCC_Mask(pcstr N, Flags32* V, u32 M) : IConsole_Command(N), value(V), mask(M){};
     bool GetValue() const { return value->test(mask); }
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         if (EQ(args, "on"))
             value->set(mask, true);
@@ -106,9 +106,9 @@ public:
         else
             InvalidSyntax();
     }
-    virtual void GetStatus(TStatus& S) { xr_strcpy(S, value->test(mask) ? "on" : "off"); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "'on/off' or '1/0'"); }
-    virtual void fill_tips(vecTips& tips, u32 /*mode*/)
+    void GetStatus(TStatus& S) override { xr_strcpy(S, value->test(mask) ? "on" : "off"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "'on/off' or '1/0'"); }
+    void fill_tips(vecTips& tips, u32 /*mode*/) override
     {
         TStatus str;
         xr_sprintf(str, sizeof(str), "%s (current) [on/off]", value->test(mask) ? "on" : "off");
@@ -125,16 +125,16 @@ protected:
 public:
     CCC_ToggleMask(pcstr N, Flags32* V, u32 M) : IConsole_Command(N), value(V), mask(M) { bEmptyArgsHandled = true; }
     bool GetValue() const { return value->test(mask); }
-    virtual void Execute(pcstr /*args*/)
+    void Execute(pcstr /*args*/) override
     {
         value->set(mask, !GetValue());
         TStatus S;
         strconcat(sizeof(S), S, cName, " is ", value->test(mask) ? "on" : "off");
         Log(S);
     }
-    virtual void GetStatus(TStatus& S) { xr_strcpy(S, value->test(mask) ? "on" : "off"); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "'on/off' or '1/0'"); }
-    virtual void fill_tips(vecTips& tips, u32 /*mode*/)
+    void GetStatus(TStatus& S) override { xr_strcpy(S, value->test(mask) ? "on" : "off"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "'on/off' or '1/0'"); }
+    void fill_tips(vecTips& tips, u32 /*mode*/) override
     {
         TStatus str;
         xr_sprintf(str, sizeof(str), "%s (current) [on/off]", value->test(mask) ? "on" : "off");
@@ -151,7 +151,7 @@ protected:
 public:
     CCC_Token(pcstr N, u32* V, const xr_token* T) : IConsole_Command(N), value(V), tokens(T){}
 
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         const xr_token* tok = GetToken();
         if (!tok)
@@ -171,7 +171,7 @@ public:
         if (!tok->name)
             InvalidSyntax();
     }
-    virtual void GetStatus(TStatus& S)
+    void GetStatus(TStatus& S) override
     {
         const xr_token* tok = GetToken();
         while (tok->name)
@@ -186,7 +186,7 @@ public:
         xr_strcpy(S, "?");
         return;
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         auto available_size = (std::intptr_t)std::size(I) - 1;
 
@@ -212,7 +212,7 @@ public:
     }
     virtual const xr_token* GetToken() noexcept { return tokens; }
     [[nodiscard]] u32 GetValue() const noexcept { return *value; }
-    virtual void fill_tips(vecTips& tips, u32 /*mode*/)
+    void fill_tips(vecTips& tips, u32 /*mode*/) override
     {
         TStatus str;
         bool res = false;
@@ -256,7 +256,7 @@ public:
         fmax = max;
     }
 
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         float v = float(atof(args));
         if (v < (min - EPS) || v > (max + EPS))
@@ -264,14 +264,14 @@ public:
         else
             *value = v;
     }
-    virtual void GetStatus(TStatus& S)
+    void GetStatus(TStatus& S) override
     {
         xr_sprintf(S, sizeof(S), "%3.5f", *value);
         while (xr_strlen(S) && ('0' == S[xr_strlen(S) - 1]))
             S[xr_strlen(S) - 1] = 0;
     }
-    virtual void Info(TInfo& I) { xr_sprintf(I, sizeof(I), "float value in range [%3.3f,%3.3f]", min, max); }
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void Info(TInfo& I) override { xr_sprintf(I, sizeof(I), "float value in range [%3.3f,%3.3f]", min, max); }
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         TStatus str;
         xr_sprintf(str, sizeof(str), "%3.5f (current) [%3.3f,%3.3f]", *value, min, max);
@@ -294,7 +294,7 @@ public:
     };
     const Fvector GetValue() const { return *value; }
     Fvector* GetValuePtr() const { return value; }
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         Fvector v;
         if (3 != sscanf(args, "%f,%f,%f", &v.x, &v.y, &v.z))
@@ -317,12 +317,12 @@ public:
         }
         value->set(v);
     }
-    virtual void GetStatus(TStatus& S) { xr_sprintf(S, sizeof(S), "(%f, %f, %f)", value->x, value->y, value->z); }
-    virtual void Info(TInfo& I)
+    void GetStatus(TStatus& S) override { xr_sprintf(S, sizeof(S), "(%f, %f, %f)", value->x, value->y, value->z); }
+    void Info(TInfo& I) override
     {
         xr_sprintf(I, sizeof(I), "vector3 in range [%e,%e,%e]-[%e,%e,%e]", min.x, min.y, min.z, max.x, max.y, max.z);
     }
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         TStatus str;
         xr_sprintf(str, sizeof(str), "(%e, %e, %e) (current) [(%e,%e,%e)-(%e,%e,%e)]", value->x, value->y, value->z,
@@ -411,7 +411,7 @@ public:
 
     CCC_Integer(pcstr N, int* V, int _min = 0, int _max = 999) : IConsole_Command(N), value(V), min(_min), max(_max){}
 
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         int v = atoi(args);
         if (v < min || v > max)
@@ -419,9 +419,9 @@ public:
         else
             *value = v;
     }
-    virtual void GetStatus(TStatus& S) { xr_itoa(*value, S, 10); }
-    virtual void Info(TInfo& I) { xr_sprintf(I, sizeof(I), "integer value in range [%d,%d]", min, max); }
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void GetStatus(TStatus& S) override { xr_itoa(*value, S, 10); }
+    void Info(TInfo& I) override { xr_sprintf(I, sizeof(I), "integer value in range [%d,%d]", min, max); }
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         TStatus str;
         xr_sprintf(str, sizeof(str), "%d (current) [%d,%d]", *value, min, max);
@@ -444,10 +444,10 @@ public:
         R_ASSERT(size > 1);
     };
 
-    virtual void Execute(pcstr args) { strncpy_s(value, size, args, size - 1); }
-    virtual void GetStatus(TStatus& S) { xr_strcpy(S, value); }
-    virtual void Info(TInfo& I) { xr_sprintf(I, sizeof(I), "string with up to %d characters", size); }
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void Execute(pcstr args) override { strncpy_s(value, size, args, size - 1); }
+    void GetStatus(TStatus& S) override { xr_strcpy(S, value); }
+    void Info(TInfo& I) override { xr_sprintf(I, sizeof(I), "string with up to %d characters", size); }
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         tips.push_back((pcstr)value);
         IConsole_Command::fill_tips(tips, mode);
@@ -460,7 +460,7 @@ public:
     virtual bool allow(pcstr /*cmd*/) { return true; }
     CCC_LoadCFG(pcstr N);
     static bool Loading(); // a config file is being read
-    virtual void Execute(pcstr args);
+    void Execute(pcstr args) override;
 };
 
 class ENGINE_API CCC_LoadCFG_custom : public CCC_LoadCFG
@@ -469,5 +469,5 @@ class ENGINE_API CCC_LoadCFG_custom : public CCC_LoadCFG
 
 public:
     CCC_LoadCFG_custom(pcstr cmd);
-    virtual bool allow(pcstr cmd);
+    bool allow(pcstr cmd) override;
 };

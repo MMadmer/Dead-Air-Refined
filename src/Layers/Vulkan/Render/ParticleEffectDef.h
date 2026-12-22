@@ -18,9 +18,9 @@ namespace PS
 {
 class CParticleEffect;
 
-typedef BOOL (*CollisionCallback)(
+using CollisionCallback = BOOL (*)(
     CParticleEffect* E, PAPI::Particle& P, const Fvector& pt, const Fvector& norm); // TRUE-continue collision exec
-typedef void (*DestroyCallback)(CParticleEffect* E, PAPI::Particle& P);
+using DestroyCallback = void (*)(CParticleEffect* E, PAPI::Particle& P);
 
 class PFunction;
 struct SFrame

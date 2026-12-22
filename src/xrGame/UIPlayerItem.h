@@ -18,9 +18,9 @@ class CUIStatsIcon;
 class UIPlayerItem final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
-    typedef AssociativeVector<shared_str, CUIStatic*> TMapStrToUIText;
-    typedef AssociativeVector<shared_str, CUIStatsIcon*> TMapStrToUIStats;
+    using inherited = CUIWindow;
+    using TMapStrToUIText = AssociativeVector<shared_str, CUIStatic*>;
+    using TMapStrToUIStats = AssociativeVector<shared_str, CUIStatsIcon*>;
     // this is for the case when user disconnects.
     // we just call method RemovePlayer
     UITeamState* m_teamState;

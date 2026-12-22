@@ -6,13 +6,13 @@
 
 class CPPEffectorCustom : public CEffectorPP
 {
-    typedef CEffectorPP inherited;
+    using inherited = CEffectorPP;
 
 public:
     CPPEffectorCustom(const SPPInfo& ppi, bool one_instance = false, bool destroy_from_engine = true);
     EEffectorPPType get_type() { return m_type; }
 protected:
-    virtual bool Process(SPPInfo& pp);
+    bool Process(SPPInfo& pp) override;
 
     // update factor; if return FALSE - destroy
     virtual bool update() { return true; }
@@ -33,7 +33,7 @@ public:
     CPPEffectorCustomController();
     virtual ~CPPEffectorCustomController() = default;
     IC virtual void load(LPCSTR section);
-    IC virtual bool active() { return (m_effector != 0); }
+    IC virtual bool active() { return (m_effector != nullptr); }
 protected:
     _Effector* m_effector;
     SPPInfo m_state;
@@ -42,7 +42,7 @@ protected:
 template <class _Effector>
 CPPEffectorCustomController<_Effector>::CPPEffectorCustomController()
 {
-    m_effector = 0;
+    m_effector = nullptr;
 }
 
 template <class _Effector>
@@ -71,14 +71,14 @@ class CPPEffectorController;
 
 class CPPEffectorControlled : public CPPEffectorCustom
 {
-    typedef CPPEffectorCustom inherited;
+    using inherited = CPPEffectorCustom;
 
     CPPEffectorController* m_controller;
 
 public:
     CPPEffectorControlled(CPPEffectorController* controller, const SPPInfo& ppi, bool one_instance = false,
         bool destroy_from_engine = true);
-    virtual bool update();
+    bool update() override;
     IC void set_factor(float value) { m_factor = value; }
 };
 

@@ -26,7 +26,7 @@ private:
     friend struct CAccessabilityEvaluator;
 
 private:
-    typedef CScriptCallbackEx<bool> CExtrapolateCallback;
+    using CExtrapolateCallback = CScriptCallbackEx<bool>;
 
 private:
     const CPatrolPath* m_path;

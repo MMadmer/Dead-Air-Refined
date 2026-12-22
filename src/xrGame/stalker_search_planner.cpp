@@ -38,7 +38,7 @@ void CStalkerSearchPlanner::initialize()
 {
     inherited::initialize();
 
-    object().agent_manager().member().member(&object()).cover(0);
+    object().agent_manager().member().member(&object()).cover(nullptr);
 
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyEnemyLocationReached, false);
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyAmbushLocationReached, false);
@@ -59,10 +59,10 @@ void CStalkerSearchPlanner::add_evaluators()
     add_evaluator(eWorldPropertyPureEnemy, xr_new<CStalkerPropertyEvaluatorConst>(true, "is_there_enemies_delayed"));
     add_evaluator(eWorldPropertyEnemyLocationReached,
         xr_new<CStalkerPropertyEvaluatorMember>(
-            (CPropertyStorage*)0, eWorldPropertyEnemyLocationReached, true, true, "enemy location reached"));
+            (CPropertyStorage*)nullptr, eWorldPropertyEnemyLocationReached, true, true, "enemy location reached"));
     add_evaluator(eWorldPropertyAmbushLocationReached,
         xr_new<CStalkerPropertyEvaluatorMember>(
-            (CPropertyStorage*)0, eWorldPropertyAmbushLocationReached, true, true, "ambush location reached"));
+            (CPropertyStorage*)nullptr, eWorldPropertyAmbushLocationReached, true, true, "ambush location reached"));
     // Plain evaluators: they save nothing, the planner's save stream stays as it was.
     add_evaluator(DaAi::Ids::prop_search_spot, DaAi::Search::make_search_spot_evaluator(m_object, "da search spot"));
     add_evaluator(

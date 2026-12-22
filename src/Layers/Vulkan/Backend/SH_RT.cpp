@@ -136,7 +136,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
             }
         }
 
-        CHK_DX(HW.pDevice->CreateTexture2D(&desc, NULL, &pSurface));
+        CHK_DX(HW.pDevice->CreateTexture2D(&desc, nullptr, &pSurface));
     }
 
     if (pSurface)
@@ -226,7 +226,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount
         }
     }
     else
-        CHK_DX(HW.pDevice->CreateRenderTargetView(pSurface, 0, &pRT));
+        CHK_DX(HW.pDevice->CreateRenderTargetView(pSurface, nullptr, &pRT));
 
     if (desc.BindFlags & gvk::BIND_UNORDERED_ACCESS)
     {
@@ -253,8 +253,8 @@ void CRT::destroy()
 {
     if (pTexture._get())
     {
-        pTexture->surface_set(0);
-        pTexture = NULL;
+        pTexture->surface_set(nullptr);
+        pTexture = nullptr;
     }
     _RELEASE(pRT);
     for (auto& dsv : dsv_per_slice)

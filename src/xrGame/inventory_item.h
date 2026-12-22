@@ -43,7 +43,7 @@ class CInventoryOwner;
 struct SHit;
 
 class CSE_ALifeInventoryItem;
-typedef typename CSE_ALifeInventoryItem::mask_num_items mask_inv_num_items;
+using mask_inv_num_items = typename CSE_ALifeInventoryItem::mask_num_items;
 
 struct net_update_IItem
 {
@@ -66,7 +66,7 @@ class CInventoryItem : public CAttachableItem,
 #endif
 {
 private:
-    typedef CAttachableItem inherited;
+    using inherited = CAttachableItem;
 
 protected:
     enum EIIFlags
@@ -301,7 +301,7 @@ public:
     virtual CGameObject* cast_game_object() { return 0; }
     ////////// upgrades //////////////////////////////////////////////////
 public:
-    typedef xr_vector<shared_str> Upgrades_type;
+    using Upgrades_type = xr_vector<shared_str>;
 
 protected:
     Upgrades_type m_upgrades;

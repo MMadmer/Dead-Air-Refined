@@ -56,7 +56,7 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
 #endif
 
     m_material = 0;
-    m_capture = NULL;
+    m_capture = nullptr;
     b_exect_position = true;
     m_start_index = 0;
     eOldEnvironment = peInAir;
@@ -82,7 +82,7 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
 
     fContactSpeed = 0.f;
     fAirControlParam = 0.f;
-    m_character = NULL;
+    m_character = nullptr;
     m_dwCurBox = 0xffffffff;
     fCollisionDamageFactor = 1.f;
     in_dead_area_count = 0;
@@ -93,7 +93,7 @@ CPHMovementControl::CPHMovementControl(IGameObject* parent)
     m_water_entry = 0.f;
 }
 
-CPHMovementControl::~CPHMovementControl(void)
+CPHMovementControl::~CPHMovementControl()
 {
     if (m_character)
         m_character->Destroy();
@@ -1012,7 +1012,7 @@ void CPHMovementControl::Load(LPCSTR section)
     float cs_max = pSettings->r_float(section, "ph_crash_speed_max");
     float mass = pSettings->r_float(section, "ph_mass");
     static const xr_token retrictor_types[] = {
-        {"actor", rtActor}, {"medium_monster", rtMonsterMedium}, {"stalker", rtStalker}, {"none", rtNone}, {0, 0}};
+        {"actor", rtActor}, {"medium_monster", rtMonsterMedium}, {"stalker", rtStalker}, {"none", rtNone}, {nullptr, 0}};
 
     if (pSettings->line_exist(section, "actor_restrictor"))
         SetRestrictionType(ERestrictionType(pSettings->r_token(section, "actor_restrictor", retrictor_types)));
@@ -1188,7 +1188,7 @@ void CPHMovementControl::PHCaptureObject(CPhysicsShellHolder* object, u16 elemen
 
 Fvector CPHMovementControl::PHCaptureGetNearestElemPos(const CPhysicsShellHolder* object)
 {
-    R_ASSERT3((object->m_pPhysicsShell != NULL), "NO Phisics Shell for object ", object->cName().c_str());
+    R_ASSERT3((object->m_pPhysicsShell != nullptr), "NO Phisics Shell for object ", object->cName().c_str());
 
     CPhysicsElement* ph_elem = object->m_pPhysicsShell->NearestToPoint(vPosition);
 
@@ -1329,7 +1329,7 @@ CPHSynchronize* CPHMovementControl::GetSyncItem()
     if (m_character)
         return smart_cast<CPHSynchronize*>(m_character);
     else
-        return 0;
+        return nullptr;
 }
 void CPHMovementControl::Freeze()
 {
@@ -1410,7 +1410,7 @@ void CPHMovementControl::MulFrictionFactor(float f) { m_character->FrictionFacto
 IElevatorState* CPHMovementControl::ElevatorState()
 {
     if (!m_character || !m_character->b_exist)
-        return NULL;
+        return nullptr;
     return m_character->ElevatorState();
     // m_character->SetElevator()
 }
@@ -1426,7 +1426,7 @@ bool CPHMovementControl::BorderTraceCallback(collide::rq_result& result, LPVOID 
 {
     STraceBorderQParams& p = *(STraceBorderQParams*)params;
     u16 mtl_idx = GAMEMTL_NONE_IDX;
-    CDB::TRI* T = NULL;
+    CDB::TRI* T = nullptr;
     if (result.O)
     {
         return true;
@@ -1468,7 +1468,7 @@ void CPHMovementControl::TraceBorder(const Fvector& prev_position)
     STraceBorderQParams p{ this, dir };
     storage.r_clear();
     g_pGameLevel->ObjectSpace.RayQuery(
-        storage, RD, BorderTraceCallback, &p, NULL, smart_cast<IGameObject*>(m_character->PhysicsRefObject()));
+        storage, RD, BorderTraceCallback, &p, nullptr, smart_cast<IGameObject*>(m_character->PhysicsRefObject()));
 }
 
 void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
@@ -1501,7 +1501,7 @@ void CPHMovementControl::UpdateObjectBox(CPHCharacter* ach)
     plane_k.set(pObject->XFORM().k.x, pObject->XFORM().k.z);
     float R = _abs(poses_dir.dotproduct(plane_i) * cbox.x) + _abs(poses_dir.dotproduct(plane_k) * cbox.z);
     R *= poses_dir.dotproduct(plane_cam); //(poses_dir.x*plane_cam.x+poses_dir.y*plane_cam.z);
-    Calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, 0);
+    Calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
     m_character->SetObjectRadius(R);
     ach->ChooseRestrictionType(rtStalker, 1.f, m_character);
     m_character->UpdateRestrictionType(ach);
@@ -1520,7 +1520,7 @@ void CPHMovementControl::SetPathDir(const Fvector& v)
 const IPhysicsElement* CPHMovementControl::IElement() const
 {
     if (!CharacterExist())
-        return 0;
+        return nullptr;
     return m_character;
 }
 
@@ -1552,7 +1552,7 @@ void CPHMovementControl::VirtualMoveTo(const Fvector& in_pos, Fvector& out_pos)
             character_->SetObjectContactCallback(saved_callback_);
             character_->SwitchInInitContact();
             character_->SetApplyGravity(TRUE);
-            character_->SetObjectContactCallbackData(0);
+            character_->SetObjectContactCallbackData(nullptr);
             character_->set_State(sv_state);
         }
 
@@ -1699,7 +1699,7 @@ ObjectContactCallbackFun* CPHMovementControl::ObjectContactCallback()
     if (m_character)
         return m_character->ObjectContactCallBack();
     else
-        return NULL;
+        return nullptr;
 }
 u16 CPHMovementControl::ContactBone() { return m_character->ContactBone(); }
 const ICollisionDamageInfo* CPHMovementControl::CollisionDamageInfo() const

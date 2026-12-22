@@ -194,8 +194,8 @@ void CAI_Stalker::process_enemies()
     if (memory().enemy().selected())
         return;
 
-    typedef MemorySpace::squad_mask_type squad_mask_type;
-    typedef CVisualMemoryManager::VISIBLES VISIBLES;
+    using squad_mask_type = MemorySpace::squad_mask_type;
+    using VISIBLES = CVisualMemoryManager::VISIBLES;
 
     squad_mask_type mask = memory().visual().mask();
     VISIBLES::const_iterator I = memory().visual().objects().begin();

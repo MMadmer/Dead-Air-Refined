@@ -11,7 +11,7 @@
 class CTradeBoolParameters
 {
 public:
-    typedef xr_vector<shared_str> SECTIONS;
+    using SECTIONS = xr_vector<shared_str>;
 
 private:
     SECTIONS m_sections;

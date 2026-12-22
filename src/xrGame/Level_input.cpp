@@ -45,7 +45,7 @@ bool g_bDisableAllInput = false;
 bool g_bDisableAllActions = false;
 extern float g_fTimeFactor;
 
-#define CURRENT_ENTITY() (game ? ((GameID() == eGameIDSingle) ? CurrentEntity() : CurrentControlEntity()) : NULL)
+#define CURRENT_ENTITY() (game ? ((GameID() == eGameIDSingle) ? CurrentEntity() : CurrentControlEntity()) : nullptr)
 
 namespace
 {

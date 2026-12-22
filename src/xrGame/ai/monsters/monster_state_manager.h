@@ -10,26 +10,26 @@
 template <typename _Object>
 class CMonsterStateManager : public IStateManagerBase, public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
 
 public:
     CMonsterStateManager(_Object* obj) : inherited(obj) {}
-    virtual void reinit();
-    virtual void update();
-    virtual void force_script_state(EMonsterState state);
-    virtual void execute_script_state();
-    virtual void critical_finalize();
-    virtual void remove_links(IGameObject* object) = 0;
-    virtual EMonsterState get_state_type();
+    void reinit() override;
+    void update() override;
+    void force_script_state(EMonsterState state) override;
+    void execute_script_state() override;
+    void critical_finalize() override;
+    void remove_links(IGameObject* object) override = 0;
+    EMonsterState get_state_type() override;
 
-    virtual bool check_control_start_conditions(ControlCom::EControlType type)
+    bool check_control_start_conditions(ControlCom::EControlType type) override
     {
         return inherited::check_control_start_conditions(type);
     }
 
 // Lain: added
 #ifdef DEBUG
-    virtual void add_debug_info(debug::text_tree& root_s);
+    void add_debug_info(debug::text_tree& root_s) override;
 #endif
 
 protected:

@@ -34,12 +34,12 @@ protected:
 class callback_base : public base
 {
 private:
-    typedef fastdelegate::FastDelegate0<void> Callback;
+    using Callback = fastdelegate::FastDelegate0<void>;
 
 public:
     callback_base(Callback const& callback, key_state state);
-    virtual ~callback_base();
-    virtual void on_key_press(line_edit_control* const control);
+    ~callback_base() override;
+    void on_key_press(line_edit_control* const control) override;
 
 protected:
     key_state m_run_state;
@@ -53,8 +53,8 @@ class key_state_base : public base
 {
 public:
     key_state_base(key_state state, base* type_pair);
-    virtual ~key_state_base();
-    virtual void on_key_press(line_edit_control* const control);
+    ~key_state_base() override;
+    void on_key_press(line_edit_control* const control) override;
 
 private:
     key_state m_state;

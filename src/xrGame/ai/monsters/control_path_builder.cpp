@@ -111,7 +111,7 @@ void CControlPathBuilder::update_schedule()
 
     update_path();
 
-    m_man->notify(ControlCom::eventPathUpdated, 0);
+    m_man->notify(ControlCom::eventPathUpdated, nullptr);
 
     STOP_PROFILE;
 }
@@ -119,10 +119,10 @@ void CControlPathBuilder::update_schedule()
 void CControlPathBuilder::on_travel_point_change(const u32& previous_travel_point_index)
 {
     inherited::on_travel_point_change(previous_travel_point_index);
-    m_man->notify(ControlCom::eventTravelPointChange, 0);
+    m_man->notify(ControlCom::eventTravelPointChange, nullptr);
 }
 
-void CControlPathBuilder::on_build_path() { m_man->notify(ControlCom::eventPathBuilt, 0); }
+void CControlPathBuilder::on_build_path() { m_man->notify(ControlCom::eventPathBuilt, nullptr); }
 //////////////////////////////////////////////////////////////////////////
 // Special Build Path
 //////////////////////////////////////////////////////////////////////////

@@ -14,8 +14,8 @@ class IKinematicsAnimated;
 class CStalkerAnimationDataStorage
 {
 public:
-    typedef std::pair<IKinematicsAnimated*, CStalkerAnimationData*> OBJECT;
-    typedef xr_vector<OBJECT> OBJECTS;
+    using OBJECT = std::pair<IKinematicsAnimated*, CStalkerAnimationData*>;
+    using OBJECTS = xr_vector<OBJECT>;
 
 private:
     OBJECTS m_objects;

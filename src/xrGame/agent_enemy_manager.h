@@ -18,11 +18,11 @@ class CAI_Stalker;
 class CAgentEnemyManager
 {
 public:
-    typedef xr_vector<CMemberEnemy> ENEMIES;
-    typedef MemorySpace::squad_mask_type squad_mask_type;
-    typedef std::pair<ALife::_OBJECT_ID, bool> WOUNDED;
-    typedef std::pair<const CEntityAlive*, WOUNDED> WOUNDED_ENEMY;
-    typedef xr_vector<WOUNDED_ENEMY> WOUNDED_ENEMIES;
+    using ENEMIES = xr_vector<CMemberEnemy>;
+    using squad_mask_type = MemorySpace::squad_mask_type;
+    using WOUNDED = std::pair<ALife::_OBJECT_ID, bool>;
+    using WOUNDED_ENEMY = std::pair<const CEntityAlive*, WOUNDED>;
+    using WOUNDED_ENEMIES = xr_vector<WOUNDED_ENEMY>;
 
 private:
     CAgentManager* m_object;

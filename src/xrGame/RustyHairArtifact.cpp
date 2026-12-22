@@ -6,6 +6,6 @@
 #include "StdAfx.h"
 #include "RustyHairArtifact.h"
 
-CRustyHairArtefact::CRustyHairArtefact(void) {}
-CRustyHairArtefact::~CRustyHairArtefact(void) {}
+CRustyHairArtefact::CRustyHairArtefact() {}
+CRustyHairArtefact::~CRustyHairArtefact() {}
 void CRustyHairArtefact::Load(LPCSTR section) { inherited::Load(section); }

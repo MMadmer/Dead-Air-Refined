@@ -11,13 +11,13 @@ class UITeamState;
 class UITeamPanels final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     UIPanelsClassFactory panelsFactory;
     CUIXml uiXml;
     bool need_update_players;
     bool need_update_panels;
     // this is only the pointers so it can be dereferenced in UIPlayerItem constructor
-    typedef AssociativeVector<shared_str, UITeamState*> TTeamsMap;
+    using TTeamsMap = AssociativeVector<shared_str, UITeamState*>;
 
     TTeamsMap myPanels;
     void UpdateExistingPlayers();
@@ -29,7 +29,7 @@ public:
     UITeamPanels();
     ~UITeamPanels() override;
 
-    virtual void Update();
+    void Update() override;
 
     void Init(LPCSTR xmlName, LPCSTR panelsRootNode);
 

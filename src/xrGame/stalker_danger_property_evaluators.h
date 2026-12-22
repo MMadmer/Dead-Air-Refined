@@ -15,9 +15,9 @@
 
 class CAI_Stalker;
 
-typedef CWrapperAbstract2<CAI_Stalker, CPropertyEvaluator> CStalkerPropertyEvaluator;
-typedef CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorConst> CStalkerPropertyEvaluatorConst;
-typedef CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorMember> CStalkerPropertyEvaluatorMember;
+using CStalkerPropertyEvaluator = CWrapperAbstract2<CAI_Stalker, CPropertyEvaluator>;
+using CStalkerPropertyEvaluatorConst = CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorConst>;
+using CStalkerPropertyEvaluatorMember = CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorMember>;
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorDangers
@@ -26,11 +26,11 @@ typedef CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorMember> CStalkerPropert
 class CStalkerPropertyEvaluatorDangers : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorDangers(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorDangers(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -40,11 +40,11 @@ public:
 class CStalkerPropertyEvaluatorDangerUnknown : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorDangerUnknown(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorDangerUnknown(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -54,11 +54,11 @@ public:
 class CStalkerPropertyEvaluatorDangerInDirection : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorDangerInDirection(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorDangerInDirection(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -68,11 +68,11 @@ public:
 class CStalkerPropertyEvaluatorDangerWithGrenade : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorDangerWithGrenade(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorDangerWithGrenade(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -82,11 +82,11 @@ public:
 class CStalkerPropertyEvaluatorDangerBySound : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorDangerBySound(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorDangerBySound(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -96,14 +96,14 @@ public:
 class CStalkerPropertyEvaluatorDangerUnknownCoverActual : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 private:
     Fvector m_cover_selection_position;
 
 public:
-    CStalkerPropertyEvaluatorDangerUnknownCoverActual(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorDangerUnknownCoverActual(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -113,11 +113,11 @@ public:
 class CStalkerPropertyEvaluatorDangerGrenadeExploded : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorDangerGrenadeExploded(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorDangerGrenadeExploded(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -127,11 +127,11 @@ public:
 class CStalkerPropertyEvaluatorGrenadeToExplode : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorGrenadeToExplode(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorGrenadeToExplode(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -141,9 +141,9 @@ public:
 class CStalkerPropertyEvaluatorEnemyWounded : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorEnemyWounded(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorEnemyWounded(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };

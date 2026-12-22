@@ -1,8 +1,8 @@
 #pragma once
 
 #include "ICollideValidator.h"
-typedef u32 CLClassBits;
-typedef u32 CLBits;
+using CLClassBits = u32;
+using CLBits = u32;
 class CPHObject;
 class CPHCollideValidator
 {

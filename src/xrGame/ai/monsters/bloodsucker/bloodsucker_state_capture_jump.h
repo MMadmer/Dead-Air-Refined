@@ -6,8 +6,8 @@ template <typename _Object>
 class CStateCaptureJumpBloodsucker : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
     using inherited::prev_substate;
     using inherited::current_substate;
     using inherited::get_state_current;
@@ -15,11 +15,11 @@ protected:
 
 public:
     CStateCaptureJumpBloodsucker(_Object* obj);
-    virtual ~CStateCaptureJumpBloodsucker();
+    ~CStateCaptureJumpBloodsucker() override;
 
-    virtual void execute();
-    virtual void setup_substates();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void execute() override;
+    void setup_substates() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
 
 #include "bloodsucker_state_capture_jump_inline.h"

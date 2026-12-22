@@ -512,7 +512,7 @@ void CRender::LoadVisuals(IReader* fs)
 
     ZoneScoped;
 
-    while ((chunk = fs->open_chunk(index)) != 0)
+    while ((chunk = fs->open_chunk(index)) != nullptr)
     {
         ogf_header H;
         chunk->r_chunk_safe(OGF_HEADER, &H, sizeof(H));
@@ -697,7 +697,7 @@ void CRender::LoadSWIs(CStreamReader* base_fs)
             swi.reserved[2] = fs->r_u32();
             swi.reserved[3] = fs->r_u32();
             swi.count = fs->r_u32();
-            VERIFY(nullptr == swi.sw);
+            VERIFY(!swi.sw);
             swi.sw = xr_alloc<FSlideWindow>(swi.count);
             fs->r(swi.sw, sizeof(FSlideWindow) * swi.count);
         }

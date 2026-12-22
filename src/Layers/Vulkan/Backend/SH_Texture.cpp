@@ -33,11 +33,11 @@ void resptrcode_texture::create(LPCSTR _name) { _set(RImplementation.Resources->
 CTexture::CTexture()
 {
     liveTextures.fetch_add(1, std::memory_order_relaxed);
-    pSurface = NULL;
-    m_pSRView = NULL;
-    pAVI = NULL;
-    pTheora = NULL;
-    desc_cache = 0;
+    pSurface = nullptr;
+    m_pSRView = nullptr;
+    pAVI = nullptr;
+    pTheora = nullptr;
+    desc_cache = nullptr;
     seqMSPF = 0;
     flags.MemoryUsage = 0;
     flags.bLoaded = false;
@@ -229,7 +229,7 @@ void CTexture::surface_set(gvk::Resource* surf)
         else
         {
             _RELEASE(m_pSRView);
-            CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
+            CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
         }
     }
 }
@@ -637,7 +637,7 @@ bool CTexture::load_media(DaMediaKind kind, pcstr fn)
 void CTexture::Load()
 {
     flags.bLoaded = true;
-    desc_cache = 0;
+    desc_cache = nullptr;
     if (pSurface)
         return;
 
@@ -683,7 +683,7 @@ void CTexture::Load()
             pTheora->Play(TRUE, da_media_time());
 
             // Now create texture
-            gvk::Texture2D* pTexture = 0;
+            gvk::Texture2D* pTexture = nullptr;
             u32 _w = pTheora->Width(false);
             u32 _h = pTheora->Height(false);
 
@@ -699,7 +699,7 @@ void CTexture::Load()
             desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
             desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
-            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, 0, &pTexture);
+            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
 
             pSurface = pTexture;
             if (FAILED(hrr))
@@ -707,12 +707,12 @@ void CTexture::Load()
                 FATAL("Invalid video stream");
                 R_CHK(hrr);
                 xr_delete(pTheora);
-                pSurface = 0;
-                m_pSRView = 0;
+                pSurface = nullptr;
+                m_pSRView = nullptr;
             }
             else
             {
-                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, 0, &m_pSRView));
+                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
             }
         }
     }
@@ -731,7 +731,7 @@ void CTexture::Load()
             flags.MemoryUsage = pAVI->m_dwWidth * pAVI->m_dwHeight * 4;
 
             // Now create texture
-            gvk::Texture2D* pTexture = 0;
+            gvk::Texture2D* pTexture = nullptr;
             gvk::Texture2DDesc desc;
             desc.Width = pAVI->m_dwWidth;
             desc.Height = pAVI->m_dwHeight;
@@ -744,7 +744,7 @@ void CTexture::Load()
             desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
             desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
             desc.MiscFlags = 0;
-            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, 0, &pTexture);
+            HRESULT hrr = HW.pDevice->CreateTexture2D(&desc, nullptr, &pTexture);
 
             pSurface = pTexture;
             if (FAILED(hrr))
@@ -752,12 +752,12 @@ void CTexture::Load()
                 FATAL("Invalid video stream");
                 R_CHK(hrr);
                 xr_delete(pAVI);
-                pSurface = 0;
-                m_pSRView = 0;
+                pSurface = nullptr;
+                m_pSRView = nullptr;
             }
             else
             {
-                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, 0, &m_pSRView));
+                CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
             }
         }
     }
@@ -790,12 +790,12 @@ void CTexture::Load()
                 {
                     seqDATA.push_back(pSurface);
                     m_seqSRView.push_back(0);
-                    HW.pDevice->CreateShaderResourceView(seqDATA.back(), NULL, &m_seqSRView.back());
+                    HW.pDevice->CreateShaderResourceView(seqDATA.back(), nullptr, &m_seqSRView.back());
                     flags.MemoryUsage += mem;
                 }
             }
         }
-        pSurface = 0;
+        pSurface = nullptr;
         FS.r_close(_fs);
     }
     else
@@ -810,7 +810,7 @@ void CTexture::Load()
         if (pSurface)
         {
             flags.MemoryUsage = mem;
-            CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, NULL, &m_pSRView));
+            CHK_DX(HW.pDevice->CreateShaderResourceView(pSurface, nullptr, &m_pSRView));
             if (tail.tail)
             {
                 // The tail is held twice: as the bound chain and as the texture's own, which stays while larger
@@ -870,7 +870,7 @@ void CTexture::Unload()
         }
         seqDATA.clear();
         m_seqSRView.clear();
-        pSurface = 0;
+        pSurface = nullptr;
     }
 
     _RELEASE(pSurface);

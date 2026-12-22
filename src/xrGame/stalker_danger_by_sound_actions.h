@@ -17,13 +17,13 @@
 class CStalkerActionDangerBySoundListenTo : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerBySoundListenTo(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -33,13 +33,13 @@ public:
 class CStalkerActionDangerBySoundCheck : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerBySoundCheck(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -49,13 +49,13 @@ public:
 class CStalkerActionDangerBySoundTakeCover : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerBySoundTakeCover(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -65,13 +65,13 @@ public:
 class CStalkerActionDangerBySoundLookOut : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerBySoundLookOut(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -81,11 +81,11 @@ public:
 class CStalkerActionDangerBySoundLookAround : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionDangerBySoundLookAround(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };

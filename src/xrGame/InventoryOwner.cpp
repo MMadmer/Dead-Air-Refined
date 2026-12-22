@@ -107,7 +107,7 @@ bool CInventoryOwner::net_Spawn(CSE_Abstract* DC)
 
     if (IsGameTypeSingle())
     {
-        CSE_ALifeTraderAbstract* pTrader = NULL;
+        CSE_ALifeTraderAbstract* pTrader = nullptr;
         if (E)
             pTrader = smart_cast<CSE_ALifeTraderAbstract*>(E);
         if (!pTrader)
@@ -259,7 +259,7 @@ void CInventoryOwner::StartTalk(CInventoryOwner* talk_partner, bool start_trade)
 
 void CInventoryOwner::StopTalk()
 {
-    m_pTalkPartner = NULL;
+    m_pTalkPartner = nullptr;
     m_bTalking = false;
 
     CUIGameSP* ui_sp = smart_cast<CUIGameSP*>(CurrentGameUI());
@@ -554,7 +554,7 @@ void CInventoryOwner::sell_useless_items()
 
 bool CInventoryOwner::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const
 {
-    return (trade_parameters().enabled(CTradeParameters::action_sell(0), item->object().cNameSect()));
+    return (trade_parameters().enabled(CTradeParameters::action_sell(nullptr), item->object().cNameSect()));
 }
 
 void CInventoryOwner::set_money(u32 amount, bool bSendEvent)

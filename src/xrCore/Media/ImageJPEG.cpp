@@ -5,7 +5,7 @@
 #   include <jpeglib.h>
 #   undef HAVE_STDDEF_H // XXX: warning workaround
 
-#   include <setjmp.h>
+#   include <csetjmp>
 #endif
 
 namespace XRay::Media

@@ -15,11 +15,11 @@ template <typename _data_type, typename _vertex_id_type, typename _graph_type>
 class CGraphVertex
 {
 public:
-    typedef _vertex_id_type vertex_id_type;
-    typedef typename _graph_type::CEdge edge_type;
-    typedef typename _graph_type::CEdge::edge_weight_type edge_weight_type;
-    typedef xr_vector<edge_type> EDGES;
-    typedef xr_vector<CGraphVertex*> VERTICES;
+    using vertex_id_type = _vertex_id_type;
+    using edge_type = typename _graph_type::CEdge;
+    using edge_weight_type = typename _graph_type::CEdge::edge_weight_type;
+    using EDGES = xr_vector<edge_type>;
+    using VERTICES = xr_vector<CGraphVertex*>;
 
 private:
     _vertex_id_type m_vertex_id;

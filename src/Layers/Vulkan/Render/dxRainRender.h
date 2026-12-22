@@ -8,12 +8,12 @@ class dxRainRender : public IRainRender
 {
 public:
     dxRainRender();
-    virtual ~dxRainRender();
-    virtual void Copy(IRainRender& _in);
+    ~dxRainRender() override;
+    void Copy(IRainRender& _in) override;
 
-    virtual void Render(CEffect_Rain& owner);
+    void Render(CEffect_Rain& owner) override;
 
-    virtual const Fsphere& GetDropBounds() const;
+    const Fsphere& GetDropBounds() const override;
 
 private:
     // Snow mode: the flakes of the sheet (`flakes` of its first `items` items) as lit discs.

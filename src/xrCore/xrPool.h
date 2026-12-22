@@ -14,7 +14,7 @@ class poolSS
         constexpr size_t count = granularity - 1; // minus one. Correct. See partition logic below.
 
         // Allocate
-        VERIFY(nullptr == list);
+        VERIFY(!list);
         list = xr_alloc<T>(granularity);
         blocks.push_back(list);
 
@@ -36,7 +36,7 @@ public:
     }
     T* create()
     {
-        if (0 == list)
+        if (!list)
             block_create();
 
         T* E = list;

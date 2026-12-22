@@ -128,7 +128,7 @@ struct rq_result
     {
         if (I->range < range)
         {
-            set(0, I->range, I->id);
+            set(nullptr, I->range, I->id);
             return true;
         }
         else
@@ -203,6 +203,6 @@ public:
     IC rqVec& r_results() { return results; }
 };
 
-typedef bool rq_callback(rq_result& result, LPVOID user_data);
-typedef bool test_callback(const ray_defs& rd, IGameObject* object, LPVOID user_data);
+using rq_callback = bool (rq_result& result, LPVOID user_data);
+using test_callback = bool (const ray_defs& rd, IGameObject* object, LPVOID user_data);
 }

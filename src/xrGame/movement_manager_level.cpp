@@ -30,7 +30,7 @@ void CMovementManager::process_level_path()
     case ePathStateBuildLevelPath:
     {
         level_path_builder().setup(
-            object().ai_location().level_vertex_id(), level_dest_vertex_id(), extrapolate_path(), 0);
+            object().ai_location().level_vertex_id(), level_dest_vertex_id(), extrapolate_path(), nullptr);
 
         if (can_use_distributed_computations(mtLevelPath))
         {

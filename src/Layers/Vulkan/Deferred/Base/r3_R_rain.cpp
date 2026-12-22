@@ -130,9 +130,9 @@ void render_rain::calculate()
         // Lets begin from base frustum
         Fmatrix fullxform_inv = ex_full_inverse;
 #ifdef _DEBUG
-        typedef DumbConvexVolume<true> t_volume;
+        using t_volume = DumbConvexVolume<true>;
 #else
-        typedef DumbConvexVolume<false> t_volume;
+        using t_volume = DumbConvexVolume<false>;
 #endif
         t_volume hull;
         {

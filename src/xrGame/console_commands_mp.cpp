@@ -131,7 +131,7 @@ class CCC_Restart : public IConsole_Command
 {
 public:
     CCC_Restart(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -141,14 +141,14 @@ public:
             Level().Server->GetGameState()->OnRoundEnd();
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "restart game"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "restart game"); }
 };
 
 class CCC_RestartFast : public IConsole_Command
 {
 public:
     CCC_RestartFast(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -158,14 +158,14 @@ public:
             Level().Server->GetGameState()->OnRoundEnd();
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "restart game fast"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "restart game fast"); }
 };
 
 class CCC_Kill : public IConsole_Command
 {
 public:
     CCC_Kill(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (IsGameTypeSingle())
         {
@@ -193,23 +193,23 @@ public:
             l_pPlayer->u_EventSend(P);
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "player kill"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "player kill"); }
 };
 
 class CCC_Net_CL_ClearStats : public IConsole_Command
 {
 public:
     CCC_Net_CL_ClearStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args) { Level().ClearStatistic(); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "clear client net statistic"); }
+    void Execute(LPCSTR args) override { Level().ClearStatistic(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "clear client net statistic"); }
 };
 
 class CCC_Net_SV_ClearStats : public IConsole_Command
 {
 public:
     CCC_Net_SV_ClearStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args) { Level().Server->ClearStatistic(); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "clear server net statistic"); }
+    void Execute(LPCSTR args) override { Level().Server->ClearStatistic(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "clear server net statistic"); }
 };
 
 #ifdef DEBUG
@@ -217,7 +217,7 @@ class CCC_Dbg_NumObjects : public IConsole_Command
 {
 public:
     CCC_Dbg_NumObjects(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         u32 SVObjNum = (OnServer()) ? Level().Server->GetEntitiesNum() : 0;
         xr_vector<u16> SObjID;
@@ -269,7 +269,7 @@ public:
         Msg("Client Objects : %d", CLObjNum);
         Msg("Server Objects : %d", SVObjNum);
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "dbg Num Objects"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "dbg Num Objects"); }
 };
 #endif // DEBUG
 
@@ -279,7 +279,7 @@ class CCC_GSCDKey : public CCC_String
 {
 public:
     CCC_GSCDKey(LPCSTR N, pstr V, int _size) : CCC_String(N, V, _size) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR arguments)
+    void Execute(LPCSTR arguments) override
     {
         string64 cdkey;
         if (0 == xr_stricmp(arguments, "clear"))
@@ -311,9 +311,9 @@ public:
             }
         }
     } // Execute
-    virtual void Save(IWriter* F){};
+    void Save(IWriter* F) override{};
 
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         tips.push_back("xxxx-xxxx-xxxx-xxxx");
         tips.push_back("clear");
@@ -324,7 +324,7 @@ class CCC_KickPlayerByName : public IConsole_Command
 {
 public:
     CCC_KickPlayerByName(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -367,7 +367,7 @@ public:
         }
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Kick Player by name"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Kick Player by name"); }
 };
 
 static ClientID last_printed_player;
@@ -379,7 +379,7 @@ class CCC_KickPlayerByID : public IConsole_Command
 {
 public:
     CCC_KickPlayerByID(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -429,7 +429,7 @@ public:
         }
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Kick player by ID."); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Kick player by ID."); }
 };
 
 #define RAPREFIX "raid:"
@@ -442,13 +442,13 @@ static xrClientData* exclude_command_initiator(LPCSTR args)
     if (clientidstr)
     {
         clientidstr += sizeof(RAPREFIX) - 1;
-        u32 client_id = static_cast<u32>(strtoul(clientidstr, NULL, 10));
+        u32 client_id = static_cast<u32>(strtoul(clientidstr, nullptr, 10));
         ClientID tmp_id;
         tmp_id.set(client_id);
         if (g_pGameLevel && Level().Server)
             return Level().Server->ID_to_client(tmp_id);
     }
-    return NULL;
+    return nullptr;
 };
 static char const* exclude_raid_from_args(LPCSTR args, pstr dest, size_t dest_size)
 {
@@ -472,7 +472,7 @@ class CCC_MakeScreenshot : public IConsole_Command
 {
 public:
     CCC_MakeScreenshot(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -506,7 +506,7 @@ public:
         }
         Level().Server->MakeScreenshot(admin_client->ID, client_id);
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, make_string("Make screenshot. Format: \"make_screenshot <player session id | \'%s\'> "
                                  "<ban_time_in_sec>\". To receive list of players ids see sv_listplayers",
@@ -520,7 +520,7 @@ class CCC_MakeConfigDump : public IConsole_Command
 {
 public:
     CCC_MakeConfigDump(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -554,7 +554,7 @@ public:
         }
         Level().Server->MakeConfigDump(admin_client->ID, client_id);
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, make_string("Make config dump. Format: \"make_config_dump <player session id | \'%s\'> "
                                  "<ban_time_in_sec>\". To receive list of players ids see sv_listplayers",
@@ -568,7 +568,7 @@ class CCC_SetDemoPlaySpeed : public IConsole_Command
 {
 public:
     CCC_SetDemoPlaySpeed(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().IsDemoPlayStarted())
         {
@@ -580,7 +580,7 @@ public:
         Level().SetDemoPlaySpeed(new_speed);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Set demo play speed (0.0, 8.0]"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Set demo play speed (0.0, 8.0]"); }
 }; // class CCC_SetDemoPlaySpeed
 
 class DemoPlayControlArgParser
@@ -636,7 +636,7 @@ class CCC_DemoPlayPauseOn : public IConsole_Command, public DemoPlayControlArgPa
 {
 public:
     CCC_DemoPlayPauseOn(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().IsDemoPlayStarted())
         {
@@ -655,9 +655,9 @@ public:
         dp_control->pause_on(m_action, m_action_param);
     };
 
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
-        LPCSTR info_str = NULL;
+        LPCSTR info_str = nullptr;
         STRCONCAT(info_str, "Play demo until specified event (then pause playing). Format: mpdemoplay_pause_on ",
             DemoPlayControlArgParser::GetInfoString());
         xr_strcpy(I, info_str);
@@ -668,7 +668,7 @@ class CCC_DemoPlayCancelPauseOn : public IConsole_Command
 {
 public:
     CCC_DemoPlayCancelPauseOn(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().IsDemoPlayStarted())
         {
@@ -680,14 +680,14 @@ public:
         dp_control->cancel_pause_on();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Cancels mpdemoplay_pause_on."); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Cancels mpdemoplay_pause_on."); }
 }; // class CCC_DemoPlayCancelPauseOn
 
 class CCC_DemoPlayRewindUntil : public IConsole_Command, public DemoPlayControlArgParser
 {
 public:
     CCC_DemoPlayRewindUntil(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().IsDemoPlayStarted())
         {
@@ -706,9 +706,9 @@ public:
         dp_control->rewind_until(m_action, m_action_param);
     };
 
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
-        LPCSTR info_str = NULL;
+        LPCSTR info_str = nullptr;
         STRCONCAT(info_str, "Rewind demo until specified event (then pause playing). Format: mpdemoplay_rewind_until ",
             DemoPlayControlArgParser::GetInfoString());
         xr_strcpy(I, info_str);
@@ -719,7 +719,7 @@ class CCC_DemoPlayStopRewind : public IConsole_Command
 {
 public:
     CCC_DemoPlayStopRewind(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().IsDemoPlayStarted())
         {
@@ -731,14 +731,14 @@ public:
         dp_control->stop_rewind();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Stops rewinding (mpdemoplay_rewind_until)."); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Stops rewinding (mpdemoplay_rewind_until)."); }
 }; // class CCC_DemoPlayStopRewind
 
 class CCC_DemoPlayRestart : public IConsole_Command
 {
 public:
     CCC_DemoPlayRestart(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().IsDemoPlay())
         {
@@ -748,14 +748,14 @@ public:
         Level().RestartPlayDemo();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Restarts playing demo."); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Restarts playing demo."); }
 }; // class CCC_DemoPlayRestart
 
 class CCC_MulDemoPlaySpeed : public IConsole_Command
 {
 public:
     CCC_MulDemoPlaySpeed(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().IsDemoPlayStarted())
         {
@@ -765,14 +765,14 @@ public:
         Level().SetDemoPlaySpeed(Level().GetDemoPlaySpeed() * 2);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Increases demo play speed"); };
+    void Info(TInfo& I) override { xr_strcpy(I, "Increases demo play speed"); };
 };
 
 class CCC_DivDemoPlaySpeed : public IConsole_Command
 {
 public:
     CCC_DivDemoPlaySpeed(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().IsDemoPlayStarted())
         {
@@ -788,14 +788,14 @@ public:
         Level().SetDemoPlaySpeed(curr_demo_speed / 2);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Decreases demo play speed"); };
+    void Info(TInfo& I) override { xr_strcpy(I, "Decreases demo play speed"); };
 };
 
 class CCC_ScreenshotAllPlayers : public IConsole_Command
 {
 public:
     CCC_ScreenshotAllPlayers(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server)
             return;
@@ -813,7 +813,7 @@ public:
         }
         Level().Server->ForEachClientDo(tmp_functor);
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, "Make screenshot of each player in the game. Format: \"screenshot_all");
     }
@@ -824,7 +824,7 @@ class CCC_ConfigsDumpAll : public IConsole_Command
 {
 public:
     CCC_ConfigsDumpAll(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server)
             return;
@@ -842,7 +842,7 @@ public:
         }
         Level().Server->ForEachClientDo(tmp_functor);
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, "Make config dump of each player in the game. Format: \"config_dump_all");
     }
@@ -854,7 +854,7 @@ class CCC_DbgMakeScreenshot : public IConsole_Command
 {
 public:
     CCC_DbgMakeScreenshot(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel || !Level().Server)
             return;
@@ -869,7 +869,7 @@ class CCC_BanPlayerByCDKEY : public IConsole_Command
 {
 public:
     CCC_BanPlayerByCDKEY(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -921,7 +921,7 @@ public:
             Msg("! ERROR: bad client id [%u]", client_id.value());
         }
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, make_string("Ban player. Format: \"sv_banplayer <player session id | \'%s\'> <ban_time_in_sec>\". "
                                  "To receive list of players ids see sv_listplayers",
@@ -934,7 +934,7 @@ class CCC_BanPlayerByCDKEYDirectly : public IConsole_Command
 {
 public:
     CCC_BanPlayerByCDKEYDirectly(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -959,7 +959,7 @@ public:
 
         tmp_sv_game->BanPlayerDirectly(hex_digest, ban_time, exclude_command_initiator(args_));
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I,
             "Ban player by hex digest (CAREFULLY: low level command). Format: \"sv_banplayer_by_digest <hex digest> "
@@ -971,7 +971,7 @@ class CCC_UnBanPlayerByIndex : public IConsole_Command
 {
 public:
     CCC_UnBanPlayerByIndex(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -1001,7 +1001,7 @@ public:
             tmp_sv_game->UnBanPlayer(player_index);
         }
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, make_string("Unban player. Format: \"sv_unbanplayer <banned player index | \'%s\'>. To receive "
                                  "list of banned players see sv_listplayers_banned",
@@ -1014,7 +1014,7 @@ class CCC_BanPlayerByName : public IConsole_Command
 {
 public:
     CCC_BanPlayerByName(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -1073,14 +1073,14 @@ public:
         }
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Ban Player by Name"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Ban Player by Name"); }
 };
 
 class CCC_BanPlayerByIP : public IConsole_Command
 {
 public:
     CCC_BanPlayerByIP(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args_)
+    void Execute(LPCSTR args_) override
     {
         if (!g_pGameLevel || !Level().Server)
             return;
@@ -1126,14 +1126,14 @@ public:
         Level().Server->DisconnectAddress(Address, ::detail::console_commands::mp::STRING_KICKED_BY_SERVER);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Ban Player by IP. Format: \"sb_banplayer_ip <ip address>\""); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Ban Player by IP. Format: \"sb_banplayer_ip <ip address>\""); }
 };
 
 class CCC_UnBanPlayerByIP : public IConsole_Command
 {
 public:
     CCC_UnBanPlayerByIP(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel || !Level().Server)
             return;
@@ -1151,14 +1151,14 @@ public:
         Level().Server->UnBanAddress(Address);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "UnBan Player by IP. Format: \"sv_unbanplayer_ip <ip address>\""); }
+    void Info(TInfo& I) override { xr_strcpy(I, "UnBan Player by IP. Format: \"sv_unbanplayer_ip <ip address>\""); }
 };
 
 class CCC_ListPlayers : public IConsole_Command
 {
 public:
     CCC_ListPlayers(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -1169,7 +1169,7 @@ public:
         struct PlayersEnumerator
         {
             LPCSTR filter_string;
-            PlayersEnumerator() { filter_string = NULL; }
+            PlayersEnumerator() { filter_string = nullptr; }
             void operator()(IClient* client)
             {
                 xrClientData* l_pC = (xrClientData*)client;
@@ -1212,7 +1212,7 @@ public:
         Msg("- ----player list end-------");
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "List Players. Format: \"sv_listplayers [ filter string ]\""); }
+    void Info(TInfo& I) override { xr_strcpy(I, "List Players. Format: \"sv_listplayers [ filter string ]\""); }
 };
 
 class CCC_Name : public IConsole_Command
@@ -1223,7 +1223,7 @@ public:
         bLowerCaseArgs = false;
         bEmptyArgsHandled = false;
     };
-    virtual void GetStatus(TStatus& S)
+    void GetStatus(TStatus& S) override
     {
         S[0] = 0;
         if (IsGameTypeSingle())
@@ -1238,8 +1238,8 @@ public:
         xr_sprintf(S, "is \"%s\" ", tmp_player->getName());
     }
 
-    virtual void Save(IWriter* F) {}
-    virtual void Execute(LPCSTR args)
+    void Save(IWriter* F) override {}
+    void Execute(LPCSTR args) override
     {
         if (IsGameTypeSingle())
             return;
@@ -1282,14 +1282,14 @@ public:
         Game().u_EventSend(P);
     }
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "player name"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "player name"); }
 };
 
 class CCC_ListPlayers_Banned : public IConsole_Command
 {
 public:
     CCC_ListPlayers_Banned(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -1307,7 +1307,7 @@ public:
         Level().Server->Print_Banned_Addreses();
     };
 
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, "List of Banned Players. Format: \"sv_listplayers_banned [ filter string ]\"");
     }
@@ -1317,7 +1317,7 @@ class CCC_ChangeLevelGameType : public IConsole_Command
 {
 public:
     CCC_ChangeLevelGameType(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1370,7 +1370,7 @@ public:
         Level().Send(P);
     };
 
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, "Changing level, version and game type. Arguments: <level name> <level version> <game type>");
     }
@@ -1380,7 +1380,7 @@ class CCC_ChangeGameType : public CCC_ChangeLevelGameType
 {
 public:
     CCC_ChangeGameType(LPCSTR N) : CCC_ChangeLevelGameType(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1395,8 +1395,8 @@ public:
         CCC_ChangeLevelGameType::Execute((LPCSTR)argsNew);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Changing Game Type : <dm>,<tdm>,<ah>,<cta>"); }
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void Info(TInfo& I) override { xr_strcpy(I, "Changing Game Type : <dm>,<tdm>,<ah>,<cta>"); }
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         if (g_pGameLevel && Level().Server && OnServer() && Level().Server->GetGameState())
         {
@@ -1413,7 +1413,7 @@ class CCC_ChangeLevel : public CCC_ChangeLevelGameType
 {
 public:
     CCC_ChangeLevel(LPCSTR N) : CCC_ChangeLevelGameType(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1435,14 +1435,14 @@ public:
         CCC_ChangeLevelGameType::Execute((LPCSTR)argsNew);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Changing Game Type. Arguments: <level name> <level version>"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Changing Game Type. Arguments: <level name> <level version>"); }
 };
 
 class CCC_AddMap : public IConsole_Command
 {
 public:
     CCC_AddMap(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
@@ -1460,28 +1460,28 @@ public:
         Level().Server->GetGameState()->MapRotation_AddMap(MapName, MapVer);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Adds map to map rotation list"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Adds map to map rotation list"); }
 };
 
 class CCC_ListMaps : public IConsole_Command
 {
 public:
     CCC_ListMaps(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
             return;
         Level().Server->GetGameState()->MapRotation_ListMaps();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "List maps in map rotation list"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "List maps in map rotation list"); }
 };
 
 class CCC_NextMap : public IConsole_Command
 {
 public:
     CCC_NextMap(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1489,14 +1489,14 @@ public:
         Level().Server->GetGameState()->OnNextMap();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Switch to Next Map in map rotation list"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Switch to Next Map in map rotation list"); }
 };
 
 class CCC_PrevMap : public IConsole_Command
 {
 public:
     CCC_PrevMap(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1504,14 +1504,14 @@ public:
         Level().Server->GetGameState()->OnPrevMap();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Switch to Previous Map in map rotation list"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Switch to Previous Map in map rotation list"); }
 };
 
 class CCC_AnomalySet : public IConsole_Command
 {
 public:
     CCC_AnomalySet(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1523,14 +1523,14 @@ public:
         gameDM->StartAnomalies(atol(args));
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Activating pointed Anomaly set"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Activating pointed Anomaly set"); }
 };
 
 class CCC_Vote_Start : public IConsole_Command
 {
 public:
     CCC_Vote_Start(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (IsGameTypeSingle())
         {
@@ -1559,14 +1559,14 @@ public:
         Game().SendStartVoteMessage(args);
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Starts Voting"); };
+    void Info(TInfo& I) override { xr_strcpy(I, "Starts Voting"); };
 };
 
 class CCC_Vote_Stop : public IConsole_Command
 {
 public:
     CCC_Vote_Stop(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1598,14 +1598,14 @@ public:
         Level().Server->GetGameState()->OnVoteStop();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Stops Current Voting"); };
+    void Info(TInfo& I) override { xr_strcpy(I, "Stops Current Voting"); };
 };
 
 class CCC_Vote_Yes : public IConsole_Command
 {
 public:
     CCC_Vote_Yes(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (IsGameTypeSingle())
         {
@@ -1634,14 +1634,14 @@ public:
         Game().SendVoteYesMessage();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Vote Yes"); };
+    void Info(TInfo& I) override { xr_strcpy(I, "Vote Yes"); };
 };
 
 class CCC_Vote_No : public IConsole_Command
 {
 public:
     CCC_Vote_No(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (IsGameTypeSingle())
         {
@@ -1670,14 +1670,14 @@ public:
         Game().SendVoteNoMessage();
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Vote No"); };
+    void Info(TInfo& I) override { xr_strcpy(I, "Vote No"); };
 };
 
 class CCC_StartTimeEnvironment : public IConsole_Command
 {
 public:
     CCC_StartTimeEnvironment(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         u32 hours = 0, mins = 0, seconds = 0;
         if (sscanf(args, "%d:%d:%d", &hours, &mins, &seconds) < 2)
@@ -1740,7 +1740,7 @@ class CCC_SaveStatistic : public IConsole_Command
 {
 public:
     CCC_SaveStatistic(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!Level().Server)
             return;
@@ -1753,21 +1753,21 @@ public:
         sv_game->DumpRoundStatistics();
         // Game().m_WeaponUsageStatistic->SaveData();
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "saving statistic data"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "saving statistic data"); }
 };
 
 class CCC_AuthCheck : public CCC_Integer
 {
 public:
     CCC_AuthCheck(LPCSTR N, int* V, int _min = 0, int _max = 999) : CCC_Integer(N, V, _min, _max){};
-    virtual void Save(IWriter* F){};
+    void Save(IWriter* F) override{};
 };
 
 class CCC_ReturnToBase : public IConsole_Command
 {
 public:
     CCC_ReturnToBase(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1783,7 +1783,7 @@ class CCC_StartTeamMoney : public IConsole_Command
 {
 public:
     CCC_StartTeamMoney(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1822,14 +1822,14 @@ public:
         }
     };
 
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Set Start Team Money"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Set Start Team Money"); }
 };
 class CCC_SV_Integer : public CCC_Integer
 {
 public:
     CCC_SV_Integer(LPCSTR N, int* V, int _min = 0, int _max = 999) : CCC_Integer(N, V, _min, _max){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Integer::Execute(args);
 
@@ -1845,7 +1845,7 @@ class CCC_SV_Float : public CCC_Float
 public:
     CCC_SV_Float(LPCSTR N, float* V, float _min = 0, float _max = 1) : CCC_Float(N, V, _min, _max){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Float::Execute(args);
         if (!g_pGameLevel || !Level().Server || !Level().Server->GetGameState())
@@ -1857,7 +1857,7 @@ class CCC_RadminCmd : public IConsole_Command
 {
 public:
     CCC_RadminCmd(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR arguments)
+    void Execute(LPCSTR arguments) override
     {
         if (IsGameTypeSingle() || xr_strlen(arguments) >= 512)
         {
@@ -1897,14 +1897,14 @@ public:
             Level().Send(P, net_flags(TRUE, TRUE));
         }
     }
-    virtual void Save(IWriter* F){};
+    void Save(IWriter* F) override{};
 };
 
 class CCC_SwapTeams : public IConsole_Command
 {
 public:
     CCC_SwapTeams(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1933,14 +1933,14 @@ public:
             Level().Server->GetGameState()->OnRoundEnd();
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "swap teams for artefacthunt game"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "swap teams for artefacthunt game"); }
 };
 
 class CCC_SvStatus : public IConsole_Command
 {
 public:
     CCC_SvStatus(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1949,14 +1949,14 @@ public:
             Console->Execute("cfg_load all_server_settings");
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Shows current server settings"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Shows current server settings"); }
 };
 
 class CCC_SvChat : public IConsole_Command
 {
 public:
     CCC_SvChat(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1981,7 +1981,7 @@ class CCC_MpStatistics : public IConsole_Command
 {
 public:
     CCC_MpStatistics(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!OnServer())
             return;
@@ -1990,13 +1990,13 @@ public:
             Level().Server->GetGameState()->DumpOnlineStatistic();
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "Shows current server settings"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "Shows current server settings"); }
 };
 class CCC_CompressorStatus : public IConsole_Command
 {
 public:
     CCC_CompressorStatus(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (strstr(args, "info_full"))
             DumpNetCompressorStats(false);
@@ -2005,7 +2005,7 @@ public:
         else
             InvalidSyntax();
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "valid arguments is [info info_full on off]"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "valid arguments is [info info_full on off]"); }
 };
 
 class CCC_TrafficOptimizationLevel : public CCC_Integer

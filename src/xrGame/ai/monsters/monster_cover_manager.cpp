@@ -19,7 +19,7 @@
 // CControllerCoverEvaluator
 class CCoverEvaluator : public CCoverEvaluatorBase
 {
-    typedef CCoverEvaluatorBase inherited;
+    using inherited = CCoverEvaluatorBase;
 
     Fvector m_dest_position;
     float m_min_distance;
@@ -32,7 +32,7 @@ class CCoverEvaluator : public CCoverEvaluatorBase
 
 public:
     CCoverEvaluator(CRestrictedObject* object);
-    virtual ~CCoverEvaluator() = default;
+    ~CCoverEvaluator() override = default;
 
     // setup by cover_manager
     void initialize(const Fvector& start_position);
@@ -41,8 +41,8 @@ public:
     void setup(CBaseMonster* object, const Fvector& position, float min_pos_distance, float max_pos_distance,
         float deviation = 0.f);
 
-    virtual void evaluate_cover(const CCoverPoint* cover_point, float weight);
-    virtual void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight);
+    void evaluate_cover(const CCoverPoint* cover_point, float weight) override;
+    void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight) override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -147,7 +147,7 @@ void CCoverEvaluator::evaluate_smart_cover(smart_cover::cover const* smart_cover
 // Cover Manager
 //=============================================================================
 
-CMonsterCoverManager::CMonsterCoverManager(CBaseMonster* monster) : m_object(monster) { m_ce_best = 0; }
+CMonsterCoverManager::CMonsterCoverManager(CBaseMonster* monster) : m_object(monster) { m_ce_best = nullptr; }
 CMonsterCoverManager::~CMonsterCoverManager() { xr_delete(m_ce_best); }
 void CMonsterCoverManager::load()
 {

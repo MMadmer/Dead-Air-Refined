@@ -159,7 +159,7 @@ private:
 public:
     CCF_Skeleton(IGameObject* _owner);
 
-    virtual bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R);
+    bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
     bool _ElementCenter(u16 elem_id, Fvector& e_center);
     const ElementVec& _GetElements() { return elements; }
 #ifdef DEBUG
@@ -178,7 +178,7 @@ class ENGINE_API CCF_EventBox : public ICollisionForm
 public:
     CCF_EventBox(IGameObject* _owner);
 
-    virtual bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R);
+    bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
     // virtual void _BoxQuery ( const Fbox& B, const Fmatrix& M, u32 flags);
 
     bool Contact(IGameObject* O);
@@ -205,7 +205,7 @@ public:
 
     CCF_Shape(IGameObject* _owner);
 
-    virtual bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R);
+    bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) override;
     // virtual void _BoxQuery ( const Fbox& B, const Fmatrix& M, u32 flags);
 
     void add_sphere(Fsphere& S);

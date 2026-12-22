@@ -10,9 +10,9 @@
 class CMilitaryOutfit : public CCustomOutfit
 {
 private:
-    typedef CCustomOutfit inherited;
+    using inherited = CCustomOutfit;
 
 public:
-    CMilitaryOutfit(void);
-    virtual ~CMilitaryOutfit(void);
+    CMilitaryOutfit();
+    ~CMilitaryOutfit() override;
 };

@@ -4,11 +4,11 @@
 
 class CWeaponGroza : public CWeaponMagazinedWGrenade
 {
-    typedef CWeaponMagazinedWGrenade inherited;
+    using inherited = CWeaponMagazinedWGrenade;
 
 public:
     CWeaponGroza();
-    virtual ~CWeaponGroza();
+    ~CWeaponGroza() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazinedWGrenade);

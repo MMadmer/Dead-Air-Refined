@@ -86,9 +86,9 @@ class CUIGameCTA : public UIGameMP
 
     PRESET_ITEMS PlayerDefItems;
 
-    typedef UIGameMP inherited;
+    using inherited = UIGameMP;
 
-    typedef buffer_vector<shared_str> aditional_ammo_t;
+    using aditional_ammo_t = buffer_vector<shared_str>;
     void TryToDefuseAllWeapons(aditional_ammo_t& dest_ammo);
     void AdditionalAmmoInserter(aditional_ammo_t::value_type const& sect_name);
 
@@ -102,19 +102,19 @@ class CUIGameCTA : public UIGameMP
     s16 GetBuyMenuItemIndex(u8 Addons, u8 ItemID);
 
 public:
-    typedef std::pair<u8, u8> BuyMenuItemPair;
-    typedef xr_vector<BuyMenuItemPair> BuyMenuItemsCollection;
+    using BuyMenuItemPair = std::pair<u8, u8>;
+    using BuyMenuItemsCollection = xr_vector<BuyMenuItemPair>;
 
     CUIGameCTA();
-    virtual ~CUIGameCTA();
-    virtual void SetClGame(game_cl_GameState* g);
-    virtual void Init(int stage);
-    virtual void UnLoad();
-    virtual void OnFrame();
-    virtual void Render();
+    ~CUIGameCTA() override;
+    void SetClGame(game_cl_GameState* g) override;
+    void Init(int stage) override;
+    void UnLoad() override;
+    void OnFrame() override;
+    void Render() override;
 
-    virtual bool IR_UIOnKeyboardPress(int dik);
-    virtual bool IR_UIOnKeyboardRelease(int dik);
+    bool IR_UIOnKeyboardPress(int dik) override;
+    bool IR_UIOnKeyboardRelease(int dik) override;
 
     bool IsTeamPanelsShown();
     void ShowTeamPanels(bool bShow);
@@ -147,9 +147,9 @@ public:
 
     void SetReinforcementTimes(u32 curTime, u32 maxTime);
 
-    virtual void ChangeTotalMoneyIndicator(LPCSTR newMoneyString);
-    virtual void DisplayMoneyChange(LPCSTR deltaMoney);
-    virtual void DisplayMoneyBonus(KillMessageStruct* bonus);
+    void ChangeTotalMoneyIndicator(LPCSTR newMoneyString) override;
+    void DisplayMoneyChange(LPCSTR deltaMoney) override;
+    void DisplayMoneyBonus(KillMessageStruct* bonus) override;
 
     void SetRank(ETeam team, u8 rank);
     void SetScore(s32 max_score, s32 greenTeamScore, s32 blueTeamScore);

@@ -15,7 +15,7 @@
 ////////////////////////////////////////////////////////////////////////////////////
 class CAlienEffectorPP : public CEffectorPP
 {
-    typedef CEffectorPP inherited;
+    using inherited = CEffectorPP;
 
     SPPInfo state;
     float factor;
@@ -23,13 +23,13 @@ class CAlienEffectorPP : public CEffectorPP
 
 public:
     CAlienEffectorPP(const SPPInfo& ppi, EEffectorPPType type);
-    virtual ~CAlienEffectorPP();
+    ~CAlienEffectorPP() override;
 
     void Update(float new_factor) { factor = new_factor; }
     void Destroy();
 
 private:
-    virtual bool Process(SPPInfo& pp);
+    bool Process(SPPInfo& pp) override;
 };
 
 CAlienEffectorPP::CAlienEffectorPP(const SPPInfo& ppi, EEffectorPPType type) : CEffectorPP(type, flt_max, false)
@@ -81,7 +81,7 @@ class CAlienEffector final : public CEffectorCam
     static constexpr float MAX_CAMERA_DIST = 3.5f;
 
 private:
-    typedef CEffectorCam inherited;
+    using inherited = CEffectorCam;
 
     Fvector dangle_target;
     Fvector dangle_current;
@@ -94,7 +94,7 @@ private:
 
 public:
     CAlienEffector(ECamEffectorType type, CAI_Bloodsucker* obj);
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
 };
 
 
@@ -185,7 +185,7 @@ bool CAlienEffector::ProcessCam(SCamEffectorInfo& info)
 //
 ///////////////////////////////////////////////////////////////////////////////////////////
 
-CBloodsuckerAlien::CBloodsuckerAlien() { m_object = 0; }
+CBloodsuckerAlien::CBloodsuckerAlien() { m_object = nullptr; }
 CBloodsuckerAlien::~CBloodsuckerAlien() {}
 void CBloodsuckerAlien::init_external(CAI_Bloodsucker* obj) { m_object = obj; }
 void CBloodsuckerAlien::reinit()
@@ -252,14 +252,14 @@ void CBloodsuckerAlien::deactivate()
     // Stop camera effector
     if (Actor())
         Actor()->Cameras().RemoveCamEffector(EFFECTOR_ID_GEN(ECamEffectorType));
-    m_effector = 0;
+    m_effector = nullptr;
 
     // Stop postprocess effector
     if (Actor())
         Actor()->Cameras().RemovePPEffector(EFFECTOR_ID_GEN(EEffectorPPType));
     if (m_effector_pp)
         m_effector_pp->Destroy();
-    m_effector_pp = 0;
+    m_effector_pp = nullptr;
 #pragma warning(pop)
 
     m_active = false;

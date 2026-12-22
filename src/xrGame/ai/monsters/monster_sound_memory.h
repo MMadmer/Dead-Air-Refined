@@ -5,7 +5,7 @@
 
 class CBaseMonster;
 
-typedef enum {
+enum TSoundDangerValue {
     WEAPON_SHOOTING = 0,
     MONSTER_ATTACKING,
     WEAPON_BULLET_RICOCHET,
@@ -28,14 +28,14 @@ typedef enum {
     OBJECT_BREAKING,
     OBJECT_FALLING,
     NONE_DANGEROUS_SOUND
-} TSoundDangerValue;
+};
 
 #define FACTOR_SOUND_TYPE int(8)
 #define FACTOR_DISTANCE int(1)
 #define FACTOR_DELTA_TIME int(2)
 #define FACTOR_SOUND_POWER int(50)
 
-typedef struct tagSoundElement
+struct SoundElem
 {
     const IGameObject* who;
     TSoundDangerValue type;
@@ -45,7 +45,7 @@ typedef struct tagSoundElement
 
     int value; // оценочное значение данного звука
 
-    tagSoundElement()
+    SoundElem()
     {
         who = 0;
         type = NONE_DANGEROUS_SOUND;
@@ -54,7 +54,7 @@ typedef struct tagSoundElement
         time = 0;
         value = 0;
     }
-    bool operator<(const tagSoundElement& s) const { return (value < s.value); }
+    bool operator<(const SoundElem& s) const { return (value < s.value); }
     IC void SetConvert(const IGameObject* who, int eType, const Fvector& position, float power, TTime time)
     {
         this->who = who;
@@ -72,7 +72,7 @@ typedef struct tagSoundElement
             FACTOR_DELTA_TIME * iFloor(float((cur_time - time) / 1000)) + FACTOR_SOUND_POWER * iFloor(power);
     }
 
-} SoundElem;
+};
 
 class CMonsterSoundMemory
 {

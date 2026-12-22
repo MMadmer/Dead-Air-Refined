@@ -25,7 +25,7 @@ class animation_planner;
 class action_base : public CStalkerActionCombatBase, private Noncopyable
 {
 private:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     action_base(CAI_Stalker* object, LPCSTR action_name = "");
@@ -44,15 +44,15 @@ public:
 class change_loophole final : public action_base
 {
 private:
-    typedef action_base inherited;
+    using inherited = action_base;
 
 public:
     change_loophole(CAI_Stalker* object, LPCSTR action_name);
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void select_animation(shared_str& result);
-    virtual void on_animation_end();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void select_animation(shared_str& result) override;
+    void on_animation_end() override;
 };
 
 ////////////////////////////////////////////////////////////////////////////
@@ -62,16 +62,16 @@ public:
 class non_animated_change_loophole final : public action_base
 {
 private:
-    typedef action_base inherited;
+    using inherited = action_base;
 
 public:
     non_animated_change_loophole(CAI_Stalker* object, LPCSTR action_name);
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual bool is_animated_action();
-    virtual void select_animation(shared_str& result);
-    virtual void on_animation_end();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    bool is_animated_action() override;
+    void select_animation(shared_str& result) override;
+    void on_animation_end() override;
 };
 
 ////////////////////////////////////////////////////////////////////////////
@@ -81,16 +81,16 @@ public:
 class exit final : public action_base
 {
 private:
-    typedef action_base inherited;
+    using inherited = action_base;
 
 public:
     exit(CAI_Stalker* object, LPCSTR action_name);
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual bool is_animated_action();
-    virtual void select_animation(shared_str& result);
-    virtual void on_animation_end();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    bool is_animated_action() override;
+    void select_animation(shared_str& result) override;
+    void on_animation_end() override;
 };
 
 } // namespace smart_cover

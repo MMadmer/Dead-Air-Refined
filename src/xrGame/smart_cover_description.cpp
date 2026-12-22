@@ -18,7 +18,7 @@
 template <typename _data_type, typename _edge_weight_type, typename _vertex_id_type, typename _edge_data_type>
 IC void delete_data(const CGraphAbstract<_data_type, _edge_weight_type, _vertex_id_type, _edge_data_type>& graph_)
 {
-    typedef CGraphAbstract<_data_type, _edge_weight_type, _vertex_id_type, _edge_data_type> Graph;
+    using Graph = CGraphAbstract<_data_type, _edge_weight_type, _vertex_id_type, _edge_data_type>;
 
     Graph& graph = const_cast<Graph&>(graph_);
 
@@ -131,8 +131,8 @@ void description::process_loopholes()
     for (; I != E; ++I)
     {
         loophole* current = *I;
-        current->enterable(m_transitions.edge(transform_vertex("", true), current->id()) != 0);
-        current->exitable(m_transitions.edge(current->id(), transform_vertex("", false)) != 0);
+        current->enterable(m_transitions.edge(transform_vertex("", true), current->id()) != nullptr);
+        current->exitable(m_transitions.edge(current->id(), transform_vertex("", false)) != nullptr);
     }
 
     VERIFY2(std::find_if(m_loopholes.begin(), m_loopholes.end(), enterable_predicate()) != m_loopholes.end(),
@@ -213,6 +213,6 @@ loophole const* description::get_loophole(shared_str const& loophole_id) const
     if (found != m_loopholes.end())
         return (*found);
 
-    return (0);
+    return (nullptr);
 }
 } // namespace smart_cover

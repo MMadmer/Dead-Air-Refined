@@ -5,8 +5,8 @@ struct XRUICORE_API CFontManager : public CUIResetNotifier
     CFontManager();
     ~CFontManager();
 
-    typedef xr_vector<CGameFont**> FONTS_VEC;
-    typedef FONTS_VEC::iterator FONTS_VEC_IT;
+    using FONTS_VEC = xr_vector<CGameFont**>;
+    using FONTS_VEC_IT = FONTS_VEC::iterator;
     FONTS_VEC m_all_fonts;
     void Render();
 

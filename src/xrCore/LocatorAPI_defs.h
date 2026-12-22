@@ -31,7 +31,7 @@ public:
     Flags32 m_Flags;
 
 public:
-    FS_Path(pcstr _Root, pcstr _Add, pcstr _DefExt = 0, pcstr _FilterString = 0, u32 flags = 0);
+    FS_Path(pcstr _Root, pcstr _Add, pcstr _DefExt = nullptr, pcstr _FilterString = nullptr, u32 flags = 0);
     ~FS_Path();
     pcstr _update(string_path& dest, pcstr src) const;
     void _set(pcstr add);

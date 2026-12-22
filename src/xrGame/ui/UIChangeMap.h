@@ -14,8 +14,8 @@ public:
     CUIChangeMap();
     void InitChangeMap(CUIXml& xml_doc);
 
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = 0);
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
     void OnBtnOk();
     void OnBtnCancel();

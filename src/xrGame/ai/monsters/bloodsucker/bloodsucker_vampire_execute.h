@@ -4,7 +4,7 @@
 template <typename _Object>
 class CStateBloodsuckerVampireExecute : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
 
     enum
     {
@@ -21,13 +21,13 @@ class CStateBloodsuckerVampireExecute : public CState<_Object>
 
 public:
     CStateBloodsuckerVampireExecute(_Object* obj) : inherited(obj) {}
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual bool check_start_conditions();
-    virtual bool check_completion();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void critical_finalize() override;
+    bool check_start_conditions() override;
+    bool check_completion() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 private:
     void execute_vampire_prepare();
     void execute_vampire_continue();

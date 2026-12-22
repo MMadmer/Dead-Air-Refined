@@ -17,8 +17,8 @@ class CPatrolPath;
 class CALifeMonsterPatrolPathManager
 {
 public:
-    typedef CMovementManagerHolder object_type;
-    typedef GameGraph::_GRAPH_ID _GRAPH_ID;
+    using object_type = CMovementManagerHolder;
+    using _GRAPH_ID = GameGraph::_GRAPH_ID;
 
 private:
     object_type* m_object;

@@ -45,7 +45,7 @@ bool interactive_animation::update(const Fmatrix& xrorm)
     }
     if (!blend->playing)
     {
-        blend = 0;
+        blend = nullptr;
         return false;
     }
     return true;
@@ -56,7 +56,7 @@ void interactive_animation::contact_callback(
 {
     using namespace ::detail::interactive_animation;
 
-    dxGeomUserData* gd1 = NULL, * gd2 = NULL;
+    dxGeomUserData* gd1 = nullptr, * gd2 = nullptr;
     get_user_data(gd1, gd2, bo1, c.geom);
     VERIFY(gd1);
     if (gd2 && gd2->ph_ref_object == gd1->ph_ref_object)

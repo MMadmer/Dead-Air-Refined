@@ -106,7 +106,7 @@ CHudItem::CHudItem()
     EnableHudInertion(TRUE);
     AllowHudInertion(TRUE);
     m_bStopAtEndAnimIsRunning = false;
-    m_current_motion_def = NULL;
+    m_current_motion_def = nullptr;
     m_started_rnd_anim_idx = u8(-1);
 }
 
@@ -477,7 +477,7 @@ void CHudItem::StopCurrentAnimWithoutCallback()
     m_dwMotionEndTm = 0;
     m_dwMotionCurrTm = 0;
     m_bStopAtEndAnimIsRunning = false;
-    m_current_motion_def = NULL;
+    m_current_motion_def = nullptr;
 }
 
 BOOL CHudItem::GetHUDmode()
@@ -496,7 +496,7 @@ void CHudItem::PlayAnimIdle()
     if (TryPlayAnimIdle())
         return;
 
-    PlayHUDMotion("anm_idle", "anim_idle", TRUE, NULL, GetState());
+    PlayHUDMotion("anm_idle", "anim_idle", TRUE, nullptr, GetState());
 }
 
 bool CHudItem::TryPlayAnimIdle()
@@ -669,7 +669,7 @@ void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
 
 attachable_hud_item* CHudItem::HudItemData() const
 {
-    attachable_hud_item* hi = NULL;
+    attachable_hud_item* hi = nullptr;
     if (!g_player_hud)
         return hi;
 
@@ -681,5 +681,5 @@ attachable_hud_item* CHudItem::HudItemData() const
     if (hi && hi->m_parent_hud_item == this)
         return hi;
 
-    return NULL;
+    return nullptr;
 }

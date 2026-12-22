@@ -14,22 +14,22 @@ template <typename T>
 class buffer_vector
 {
 public:
-    typedef T const* const_iterator;
-    typedef T const* const_pointer;
-    typedef T const& const_reference;
-    typedef std::reverse_iterator<const_iterator> const_reverse_iterator;
+    using const_iterator = T const*;
+    using const_pointer = T const*;
+    using const_reference = T const&;
+    using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
-    typedef T* iterator;
-    typedef T* pointer;
-    typedef T& reference;
-    typedef std::reverse_iterator<iterator> reverse_iterator;
+    using iterator = T*;
+    using pointer = T*;
+    using reference = T&;
+    using reverse_iterator = std::reverse_iterator<iterator>;
 
-    typedef ptrdiff_t difference_type;
-    typedef size_t size_type;
-    typedef T value_type;
+    using difference_type = ptrdiff_t;
+    using size_type = size_t;
+    using value_type = T;
 
 private:
-    typedef buffer_vector<T> self_type;
+    using self_type = buffer_vector<T>;
 
 public:
     inline buffer_vector(void* buffer, size_type const& max_count);

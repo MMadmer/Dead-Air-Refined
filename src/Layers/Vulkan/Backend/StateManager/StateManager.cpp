@@ -25,9 +25,9 @@ void CStateManager::Reset()
 {
     UnmapConstants();
 
-    m_pRState = 0;
-    m_pDepthStencilState = 0;
-    m_pBlendState = 0;
+    m_pRState = nullptr;
+    m_pDepthStencilState = nullptr;
+    m_pBlendState = nullptr;
 
     m_uiStencilRef = 0;
     m_uiAlphaRef = 0;
@@ -58,7 +58,7 @@ void CStateManager::Reset()
     m_uiSampleMask = 0xffffffff;
 }
 
-void CStateManager::UnmapConstants() { m_cAlphaRef = 0; }
+void CStateManager::UnmapConstants() { m_cAlphaRef = nullptr; }
 void CStateManager::SetRasterizerState(gvk::RasterizerState* pRState)
 {
     const bool discardPendingChanges = m_bRSChanged;

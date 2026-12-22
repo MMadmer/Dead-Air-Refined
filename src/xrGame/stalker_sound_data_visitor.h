@@ -28,8 +28,8 @@ private:
 
 public:
     IC CStalkerSoundDataVisitor(CAI_Stalker* object);
-    virtual ~CStalkerSoundDataVisitor();
-    virtual void visit(CStalkerSoundData* data);
+    ~CStalkerSoundDataVisitor() override;
+    void visit(CStalkerSoundData* data) override;
     // The owner heard the sound of this user data above its hearing threshold.
     void heard(CSound_UserData& data, const Fvector& position, float power, float masking);
     IC CAI_Stalker& object() const;

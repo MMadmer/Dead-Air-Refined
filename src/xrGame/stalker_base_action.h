@@ -18,9 +18,9 @@
 class CStalkerActionBase : public CActionScriptBase<CAI_Stalker>
 {
 protected:
-    typedef CActionScriptBase<CAI_Stalker> inherited;
-    typedef GraphEngineSpace::_solver_condition_type _condition_type;
-    typedef GraphEngineSpace::_solver_value_type _value_type;
+    using inherited = CActionScriptBase<CAI_Stalker>;
+    using _condition_type = GraphEngineSpace::_solver_condition_type;
+    using _value_type = GraphEngineSpace::_solver_value_type;
 
 public:
     CStalkerActionBase(CAI_Stalker* object, LPCSTR action_name = "");

@@ -7,7 +7,7 @@ class CWeaponRevolver : public CWeaponCustomPistol
 
 public:
     CWeaponRevolver();
-    virtual ~CWeaponRevolver();
+    ~CWeaponRevolver() override;
 
     void Load(LPCSTR section) override;
 

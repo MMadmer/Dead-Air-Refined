@@ -34,7 +34,7 @@ struct xr_resource_flagged : public xr_resource
 
 struct xr_resource_named : public xr_resource_flagged
 {
-    shared_str cName{ 0 };
+    shared_str cName{ nullptr };
 
     const char* set_name(const char* name)
     {
@@ -54,13 +54,13 @@ protected:
     // ref-counting
     void _inc()
     {
-        if (0 == p_)
+        if (!p_)
             return;
         ++p_->ref_count;
     }
     void _dec()
     {
-        if (0 == p_)
+        if (!p_)
             return;
         --p_->ref_count;
         if (0 == p_->ref_count)
@@ -70,7 +70,7 @@ protected:
 public:
     ICF void _set(T* rhs)
     {
-        if (0 != rhs)
+        if (rhs)
             ++rhs->ref_count;
         _dec();
         p_ = rhs;
@@ -89,12 +89,12 @@ template <class T, typename C>
 class resptr_core : public C
 {
 protected:
-    typedef resptr_core this_type;
-    typedef resptr_core<T, C> self;
+    using this_type = resptr_core;
+    using self = resptr_core<T, C>;
 
 public:
     // construction
-    resptr_core() { C::p_ = 0; }
+    resptr_core() { C::p_ = nullptr; }
     resptr_core(T* p, bool add_ref = true)
     {
         C::p_ = p;
@@ -118,7 +118,7 @@ public:
     T& operator*() const { return *C::p_; }
     T* operator->() const { return C::p_; }
     // unspecified bool type
-    typedef T* (resptr_core::*unspecified_bool_type)() const;
+    using unspecified_bool_type = T* (resptr_core::*)() const;
     operator unspecified_bool_type() const { return C::p_ == 0 ? 0 : &resptr_core::_get; }
     bool operator!() const { return C::p_ == 0; }
     // fast swapping

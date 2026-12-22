@@ -17,8 +17,7 @@ class CSE_ALifeInventoryItem;
 class CALifeGraphRegistry
 {
 public:
-    typedef CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeDynamicObject, std::less<ALife::_OBJECT_ID>, false>
-        OBJECT_REGISTRY;
+    using OBJECT_REGISTRY = CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeDynamicObject, std::less<ALife::_OBJECT_ID>, false>;
 
 public:
     class CGraphPointInfo
@@ -32,8 +31,8 @@ public:
     };
 
 public:
-    typedef xr_vector<CGraphPointInfo> GRAPH_REGISTRY;
-    typedef xr_vector<GameGraph::_GRAPH_ID> TERRAIN_REGISTRY;
+    using GRAPH_REGISTRY = xr_vector<CGraphPointInfo>;
+    using TERRAIN_REGISTRY = xr_vector<GameGraph::_GRAPH_ID>;
 
 protected:
     GRAPH_REGISTRY m_objects;

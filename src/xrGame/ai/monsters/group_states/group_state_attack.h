@@ -8,18 +8,18 @@ class CStateGroupAttack : public CState<_Object>
 {
 public:
     CStateGroupAttack(_Object* obj);
-    virtual ~CStateGroupAttack();
+    ~CStateGroupAttack() override;
 
-    virtual void initialize();
-    virtual void execute();
-    virtual void setup_substates();
-    virtual void critical_finalize();
-    virtual void finalize();
-    virtual void remove_links(IGameObject* object);
+    void initialize() override;
+    void execute() override;
+    void setup_substates() override;
+    void critical_finalize() override;
+    void finalize() override;
+    void remove_links(IGameObject* object) override;
 
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
     const CEntityAlive* m_enemy;
     u32 m_time_next_run_away;

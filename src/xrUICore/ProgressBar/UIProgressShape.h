@@ -24,7 +24,7 @@ public:
     void SetPos(float pos);
     void SetTextVisible(bool b);
 
-    virtual void Draw();
+    void Draw() override;
 
     pcstr GetDebugType() override { return "CUIProgressShape"; }
 

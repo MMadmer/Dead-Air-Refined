@@ -13,7 +13,7 @@
 class CDistanceFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CDistanceFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -23,10 +23,10 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CDistanceFunction() {}
-    virtual float ffGetValue();
+    ~CDistanceFunction() override {}
+    float ffGetValue() override;
 
-    virtual u32 dwfGetDiscreteValue(u32 dwDiscretizationValue)
+    u32 dwfGetDiscreteValue(u32 dwDiscretizationValue) override
     {
         float fTemp = ffGetValue();
         if (fTemp <= m_fMinResultValue)
@@ -41,7 +41,7 @@ public:
 class CPersonalHealthFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalHealthFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -51,13 +51,13 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual float ffGetValue();
+    float ffGetValue() override;
 };
 
 class CPersonalMoraleFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalMoraleFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -67,14 +67,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalMoraleFunction() {}
-    virtual float ffGetValue();
+    ~CPersonalMoraleFunction() override {}
+    float ffGetValue() override;
 };
 
 class CPersonalCreatureTypeFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalCreatureTypeFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -84,14 +84,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalCreatureTypeFunction() {}
-    virtual float ffGetValue();
+    ~CPersonalCreatureTypeFunction() override {}
+    float ffGetValue() override;
 };
 
 class CPersonalWeaponTypeFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalWeaponTypeFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -101,16 +101,16 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalWeaponTypeFunction() {}
+    ~CPersonalWeaponTypeFunction() override {}
     u32 dwfGetWeaponType();
     float ffGetTheBestWeapon();
-    virtual float ffGetValue();
+    float ffGetValue() override;
 };
 
 class CPersonalAccuracyFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalAccuracyFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -120,14 +120,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalAccuracyFunction() {}
-    virtual float ffGetValue();
+    ~CPersonalAccuracyFunction() override {}
+    float ffGetValue() override;
 };
 
 class CPersonalIntelligenceFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalIntelligenceFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -137,14 +137,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalIntelligenceFunction() {}
-    virtual float ffGetValue();
+    ~CPersonalIntelligenceFunction() override {}
+    float ffGetValue() override;
 };
 
 class CPersonalRelationFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalRelationFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -154,14 +154,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalRelationFunction() {}
-    virtual float ffGetValue();
+    ~CPersonalRelationFunction() override {}
+    float ffGetValue() override;
 };
 
 class CPersonalGreedFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalGreedFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -171,14 +171,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalGreedFunction() {}
-    virtual float ffGetValue();
+    ~CPersonalGreedFunction() override {}
+    float ffGetValue() override;
 };
 
 class CPersonalAggressivenessFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalAggressivenessFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -188,14 +188,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalAggressivenessFunction() {}
-    virtual float ffGetValue();
+    ~CPersonalAggressivenessFunction() override {}
+    float ffGetValue() override;
 };
 
 class CEnemyMoraleFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CEnemyMoraleFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -205,14 +205,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CEnemyMoraleFunction() {}
-    virtual float ffGetValue();
+    ~CEnemyMoraleFunction() override {}
+    float ffGetValue() override;
 };
 
 class CEnemyEquipmentCostFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CEnemyEquipmentCostFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -222,14 +222,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CEnemyEquipmentCostFunction() {}
-    virtual float ffGetValue();
+    ~CEnemyEquipmentCostFunction() override {}
+    float ffGetValue() override;
 };
 
 class CEnemyRukzakWeightFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CEnemyRukzakWeightFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -239,14 +239,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CEnemyRukzakWeightFunction() {}
-    virtual float ffGetValue();
+    ~CEnemyRukzakWeightFunction() override {}
+    float ffGetValue() override;
 };
 
 class CEnemyAnomalityFunction : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CEnemyAnomalityFunction(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -256,14 +256,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CEnemyAnomalityFunction() {}
-    virtual float ffGetValue();
+    ~CEnemyAnomalityFunction() override {}
+    float ffGetValue() override;
 };
 
 class CGraphPointType0 : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CGraphPointType0(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -273,14 +273,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CGraphPointType0() {}
-    virtual float ffGetValue();
+    ~CGraphPointType0() override {}
+    float ffGetValue() override;
 };
 
 class CPersonalEyeRange : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalEyeRange(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -290,14 +290,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalEyeRange() {}
-    virtual float ffGetValue();
+    ~CPersonalEyeRange() override {}
+    float ffGetValue() override;
 };
 
 class CPersonalMaxHealth : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CPersonalMaxHealth(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -307,15 +307,15 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CPersonalMaxHealth() {}
-    virtual float ffGetValue();
-    virtual u32 dwfGetDiscreteValue(u32 dwDiscretizationValue = 1);
+    ~CPersonalMaxHealth() override {}
+    float ffGetValue() override;
+    u32 dwfGetDiscreteValue(u32 dwDiscretizationValue = 1) override;
 };
 
 class CEquipmentType : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CEquipmentType(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -325,14 +325,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CEquipmentType() {}
-    virtual float ffGetValue();
+    ~CEquipmentType() override {}
+    float ffGetValue() override;
 };
 
 class CItemDeterioration : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CItemDeterioration(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -342,14 +342,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CItemDeterioration() {}
-    virtual float ffGetValue();
+    ~CItemDeterioration() override {}
+    float ffGetValue() override;
 };
 
 class CEquipmentPreference : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CEquipmentPreference(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -359,14 +359,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CEquipmentPreference() {}
-    virtual float ffGetValue();
+    ~CEquipmentPreference() override {}
+    float ffGetValue() override;
 };
 
 class CMainWeaponType : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CMainWeaponType(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -376,14 +376,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CMainWeaponType() {}
-    virtual float ffGetValue();
+    ~CMainWeaponType() override {}
+    float ffGetValue() override;
 };
 
 class CMainWeaponPreference : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CMainWeaponPreference(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -393,14 +393,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CMainWeaponPreference() {}
-    virtual float ffGetValue();
+    ~CMainWeaponPreference() override {}
+    float ffGetValue() override;
 };
 
 class CItemValue : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CItemValue(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -410,14 +410,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CItemValue() {}
-    virtual float ffGetValue();
+    ~CItemValue() override {}
+    float ffGetValue() override;
 };
 
 class CWeaponAmmoCount : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CWeaponAmmoCount(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -427,15 +427,15 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CWeaponAmmoCount() {}
-    virtual float ffGetValue();
-    virtual u32 dwfGetDiscreteValue(u32 dwDiscretizationValue = 1);
+    ~CWeaponAmmoCount() override {}
+    float ffGetValue() override;
+    u32 dwfGetDiscreteValue(u32 dwDiscretizationValue = 1) override;
 };
 
 class CEnemyAnomalyType : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CEnemyAnomalyType(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -445,14 +445,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CEnemyAnomalyType() {}
-    virtual float ffGetValue();
+    ~CEnemyAnomalyType() override {}
+    float ffGetValue() override;
 };
 
 class CDetectorType : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CDetectorType(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -462,14 +462,14 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CDetectorType() {}
-    virtual float ffGetValue();
+    ~CDetectorType() override {}
+    float ffGetValue() override;
 };
 
 class CEnemyDistanceToGraphPoint : public CBaseFunction
 {
 public:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
 
     CEnemyDistanceToGraphPoint(CEF_Storage* storage) : CBaseFunction(storage)
     {
@@ -479,6 +479,6 @@ public:
         OUT_MESSAGE("* Evaluation function \"%s\" is successfully initalized", m_caName);
     };
 
-    virtual ~CEnemyDistanceToGraphPoint() {}
-    virtual float ffGetValue();
+    ~CEnemyDistanceToGraphPoint() override {}
+    float ffGetValue() override;
 };

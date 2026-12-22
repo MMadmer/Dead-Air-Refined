@@ -26,8 +26,8 @@ private:
 class configs_dumper : public ScheduledBase
 {
 public:
-    typedef fastdelegate::FastDelegate3<u8 const*, u32, u32, void> complete_callback_t;
-    typedef fastdelegate::FastDelegate1<long> yield_callback_t;
+    using complete_callback_t = fastdelegate::FastDelegate3<u8 const*, u32, u32, void>;
+    using yield_callback_t = fastdelegate::FastDelegate1<long>;
 
     configs_dumper();
     virtual ~configs_dumper();

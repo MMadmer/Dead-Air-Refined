@@ -25,7 +25,7 @@ class target_selector;
 class animation_planner final : public CActionPlannerScript<CAI_Stalker>, private Noncopyable
 {
 private:
-    typedef CActionPlannerScript<CAI_Stalker> inherited;
+    using inherited = CActionPlannerScript<CAI_Stalker>;
 
 private:
     CWorldState m_target;

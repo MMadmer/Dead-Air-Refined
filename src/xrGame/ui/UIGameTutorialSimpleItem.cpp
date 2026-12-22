@@ -71,7 +71,7 @@ void CUISequenceSimpleItem::Load(CUIXml* xml, int idx)
     m_flags.set(etiNeedPauseOff, 0 == xr_stricmp(str, "off"));
     m_flags.set(etiNeedPauseSound, 0 == xr_stricmp(str, "on"));
 
-    str = xml->Read("guard_key", 0, NULL);
+    str = xml->Read("guard_key", 0, nullptr);
     m_continue_action_guard = kNOTBINDED;
     if (str && !xr_stricmp(str, "any"))
     {
@@ -88,7 +88,7 @@ void CUISequenceSimpleItem::Load(CUIXml* xml, int idx)
     LPCSTR str_grab_input = xml->Read("grab_input", 0, "on");
     m_flags.set(etiGrabInput, (0 == xr_stricmp(str_grab_input, "on") || 0 == xr_stricmp(str_grab_input, "1")));
 
-    int actions_count = xml->GetNodesNum(0, 0, "action");
+    int actions_count = xml->GetNodesNum(nullptr, 0, "action");
     m_actions.resize(actions_count);
     for (int idx = 0; idx < actions_count; ++idx)
     {
@@ -254,7 +254,7 @@ void CUISequenceSimpleItem::Start()
     m_owner->MainWnd()->AttachChild(m_UIWindow);
 
     if (m_sound._handle())
-        m_sound.play(NULL, sm_2D);
+        m_sound.play(nullptr, sm_2D);
 
     if (g_pGameLevel)
     {

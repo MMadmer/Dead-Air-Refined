@@ -6,7 +6,7 @@
 class CUIXml;
 class CUIStatic;
 
-typedef bool (*player_cmp_func)(LPVOID v1, LPVOID v2);
+using player_cmp_func = bool (*)(LPVOID v1, LPVOID v2);
 
 class CUIStatsPlayerList final : public CUIScrollView
 {
@@ -23,14 +23,14 @@ public:
     void SetTextParams(CGameFont* pF, u32 col);
     void SetHeaderHeight(float h);
     virtual void AddWindow(CUIWindow* pWnd, bool auto_delete = true);
-    virtual void Update();
+    void Update() override;
 
     pcstr GetDebugType() override { return "CUIStatsPlayerList"; }
 
 protected:
     void InitHeader(CUIXml& xml_doc, LPCSTR path);
     void InitTeamHeader(CUIXml& xml_doc, LPCSTR path);
-    virtual void RecalcSize();
+    void RecalcSize() override;
     void ShowHeader(bool bShow);
     LPCSTR GetST_entry(LPCSTR itm);
 
@@ -45,12 +45,12 @@ protected:
     CUIStatic* m_header_text;
     u32 m_prev_upd_time;
 
-    typedef struct
+    struct S_ELEMENT
     {
         u32 c; // color
         CGameFont* f; // font
         float h; // height
-    } S_ELEMENT;
+    };
 
     S_ELEMENT m_h; // header
     S_ELEMENT m_i; // item

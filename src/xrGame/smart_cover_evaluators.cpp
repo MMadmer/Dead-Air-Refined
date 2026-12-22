@@ -49,14 +49,14 @@ using smart_cover::evaluators::idle_time_interval_passed_evaluator;
 using smart_cover::evaluators::lookout_time_interval_passed_evaluator;
 using smart_cover::animation_planner;
 
-typedef CStalkerPropertyEvaluator::_value_type _value_type;
+using _value_type = CStalkerPropertyEvaluator::_value_type;
 
 //////////////////////////////////////////////////////////////////////////
 // in_cover_evaluator
 //////////////////////////////////////////////////////////////////////////
 
 in_cover_evaluator::in_cover_evaluator(CAI_Stalker* object, LPCSTR evaluator_name)
-    : inherited(object ? object->lua_game_object() : 0, evaluator_name)
+    : inherited(object ? object->lua_game_object() : nullptr, evaluator_name)
 {
 }
 
@@ -66,7 +66,7 @@ _value_type in_cover_evaluator::evaluate() { return (!!object().movement().curre
 //////////////////////////////////////////////////////////////////////////
 
 cover_actual_evaluator::cover_actual_evaluator(CAI_Stalker* object, LPCSTR evaluator_name)
-    : inherited(object ? object->lua_game_object() : 0, evaluator_name)
+    : inherited(object ? object->lua_game_object() : nullptr, evaluator_name)
 {
 }
 
@@ -81,7 +81,7 @@ _value_type cover_actual_evaluator::evaluate()
 //////////////////////////////////////////////////////////////////////////
 
 cover_entered_evaluator::cover_entered_evaluator(CAI_Stalker* object, LPCSTR evaluator_name)
-    : inherited(object ? object->lua_game_object() : 0, evaluator_name)
+    : inherited(object ? object->lua_game_object() : nullptr, evaluator_name)
 {
 }
 
@@ -92,7 +92,7 @@ _value_type cover_entered_evaluator::evaluate() { return (!!object().movement().
 
 loophole_actual_evaluator::loophole_actual_evaluator(
     CAI_Stalker* object, LPCSTR evaluator_name, animation_planner* planner, u32 const& loophole_value)
-    : inherited(object ? object->lua_game_object() : 0, evaluator_name), m_loophole_value(loophole_value),
+    : inherited(object ? object->lua_game_object() : nullptr, evaluator_name), m_loophole_value(loophole_value),
       m_planner(planner)
 {
 }
@@ -160,7 +160,7 @@ _value_type loophole_planner_const_evaluator::evaluate() { return (m_value); }
 //////////////////////////////////////////////////////////////////////////
 
 loophole_exitable_evaluator::loophole_exitable_evaluator(CAI_Stalker* object, LPCSTR evaluator_name)
-    : inherited(object ? object->lua_game_object() : 0, evaluator_name)
+    : inherited(object ? object->lua_game_object() : nullptr, evaluator_name)
 {
 }
 
@@ -177,7 +177,7 @@ _value_type loophole_exitable_evaluator::evaluate()
 //////////////////////////////////////////////////////////////////////////
 
 can_exit_loophole_with_animation::can_exit_loophole_with_animation(CAI_Stalker* object, LPCSTR evaluator_name)
-    : inherited(object ? object->lua_game_object() : 0, evaluator_name)
+    : inherited(object ? object->lua_game_object() : nullptr, evaluator_name)
 {
 }
 

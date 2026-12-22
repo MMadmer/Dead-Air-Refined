@@ -88,15 +88,15 @@ class CUIFactionWarWnd final : public CUIWindow, public CUIWndCallback
 
 public:
 						CUIFactionWarWnd		(UIHint* hint);
-	virtual				~CUIFactionWarWnd		();
+	~CUIFactionWarWnd		() override;
 
 	virtual void		SendMessage				( CUIWindow* pWnd, s16 msg, void* pData );
-	virtual void 		Show					( bool status );
-	virtual void		Update					();
+	void 		Show					( bool status ) override;
+	void		Update					() override;
 
 			void		ShowInfo				( bool status );
 
-			void		Reset					();
+			void		Reset					() override;
 			bool		Init					();
 
 			bool		InitFactions			();

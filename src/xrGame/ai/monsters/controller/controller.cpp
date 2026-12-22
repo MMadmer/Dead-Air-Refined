@@ -308,7 +308,7 @@ void CController::set_controlled_task(u32 task)
         return;
 
     const CEntity* object =
-        ((((ETask)task) == eTaskNone) ? 0 : ((((ETask)task) == eTaskFollow) ? this : EnemyMan.get_enemy()));
+        ((((ETask)task) == eTaskNone) ? nullptr : ((((ETask)task) == eTaskFollow) ? this : EnemyMan.get_enemy()));
 
     for (u32 i = 0; i < m_controlled_objects.size(); i++)
     {
@@ -384,7 +384,7 @@ void CController::reinit()
         CDetailPathManager::STravelParams(m_velocity_move_bkwd.velocity.linear,
             m_velocity_move_bkwd.velocity.angular_path, m_velocity_move_bkwd.velocity.angular_real));
 
-    m_sndShockEffector = 0;
+    m_sndShockEffector = nullptr;
     active_control_fx = false;
 }
 
@@ -602,7 +602,7 @@ bool CController::can_tube_fire()
 {
     using namespace ::detail::controller;
 
-    if (0 && m_tube_at_once)
+    if (false && m_tube_at_once)
     {
         if (EnemyMan.get_enemy() && EnemyMan.see_enemy_now() && m_psy_hit->check_start_conditions())
         {

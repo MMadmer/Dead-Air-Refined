@@ -16,7 +16,7 @@ class CSE_ALifeSmartZone;
 class CALifeSmartTerrainRegistry
 {
 public:
-    typedef xr_map<ALife::_OBJECT_ID, CSE_ALifeSmartZone*> OBJECTS;
+    using OBJECTS = xr_map<ALife::_OBJECT_ID, CSE_ALifeSmartZone*>;
 
 protected:
     OBJECTS m_objects;

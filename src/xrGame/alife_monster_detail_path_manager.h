@@ -17,8 +17,8 @@ class CALifeSmartTerrainTask;
 class CALifeMonsterDetailPathManager
 {
 public:
-    typedef CMovementManagerHolder object_type;
-    typedef xr_vector<u32> PATH;
+    using object_type = CMovementManagerHolder;
+    using PATH = xr_vector<u32>;
 
 private:
     struct parameters

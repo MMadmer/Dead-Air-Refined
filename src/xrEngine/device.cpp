@@ -42,7 +42,7 @@ extern ENGINE_API int ps_r__fps_log;
 extern int g_pause_in_background;
 
 bool g_bLoaded = false;
-ref_light precache_light = 0;
+ref_light precache_light = nullptr;
 
 using namespace xray;
 
@@ -94,7 +94,7 @@ bool CRenderDevice::RenderBegin()
 
 void CRenderDevice::Clear() { GEnv.Render->Clear(); }
 
-void CRenderDevice::RenderEnd(void)
+void CRenderDevice::RenderEnd()
 {
     if (GEnv.isDedicatedServer)
         return;

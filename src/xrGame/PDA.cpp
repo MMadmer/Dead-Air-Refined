@@ -12,7 +12,7 @@
 #include "alife_registry_wrappers.h"
 #include "xrScriptEngine/script_engine.hpp"
 
-CPda::CPda(void)
+CPda::CPda()
 {
     m_idOriginalOwner = u16(-1);
     TurnOff();

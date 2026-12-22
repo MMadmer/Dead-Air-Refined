@@ -3,10 +3,10 @@
 
 class CStateManagerPsyDog : public CStateManagerPseudodog
 {
-    typedef CStateManagerPseudodog inherited;
+    using inherited = CStateManagerPseudodog;
 
 public:
     CStateManagerPsyDog(CAI_PseudoDog* monster);
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };

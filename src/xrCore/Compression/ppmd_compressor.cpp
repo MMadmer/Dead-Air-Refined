@@ -6,7 +6,7 @@ const u32 suballocator_size = 32;
 const u32 order_model = 8;
 const MR_METHOD restoration_method_cut_off = MRM_RESTART;
 
-typedef compression::ppmd::stream stream;
+using stream = compression::ppmd::stream;
 
 extern compression::ppmd::stream* trained_model;
 

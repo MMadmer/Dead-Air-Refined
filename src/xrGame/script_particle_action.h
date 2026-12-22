@@ -40,7 +40,7 @@ public:
         const CParticleParams& tParticleParams = CParticleParams(), bool bAutoRemove = false);
     IC CScriptParticleAction(
         LPCSTR caPartcileToRun, const CParticleParams& tParticleParams = CParticleParams(), bool bAutoRemove = false);
-    virtual ~CScriptParticleAction();
+    ~CScriptParticleAction() override;
     void SetParticle(LPCSTR caParticleToRun, bool bAutoRemove);
     IC void SetPosition(const Fvector& tPosition);
     IC void SetBone(LPCSTR caBoneName);

@@ -72,7 +72,7 @@ u32 CSoundPlayer::add(LPCSTR prefix, u32 max_count, ESoundTypes type, u32 priori
     sound_params.m_type = type;
     sound_params.m_data = data;
 
-    typedef CSoundCollectionStorage::SOUND_COLLECTION_PAIR SOUND_COLLECTION_PAIR;
+    using SOUND_COLLECTION_PAIR = CSoundCollectionStorage::SOUND_COLLECTION_PAIR;
     const SOUND_COLLECTION_PAIR& pair = sound_collection_storage().object(sound_params);
     VERIFY(pair.first == (CSoundCollectionParams&)sound_params);
     VERIFY(pair.second);

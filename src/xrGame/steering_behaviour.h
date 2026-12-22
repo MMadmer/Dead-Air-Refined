@@ -27,8 +27,8 @@ namespace steering_behaviour
 // Helper and Types
 //----------------------------------------------------------
 
-typedef Fvector vec;
-typedef const vec& vec_arg;
+using vec = Fvector;
+using vec_arg = const vec&;
 
 namespace detail
 {
@@ -233,7 +233,7 @@ public:
         float turn_factor;
         vec thrust_factor;
 
-        typedef std::vector<vec> Probes;
+        using Probes = std::vector<vec>;
         Probes probes; // obstacle-scanners (vectors in local (dir,up) space)
 
         params(float turn_factor, vec_arg thrust_factor, float min_factor_dist = base::s_min_factor_dist)
@@ -312,7 +312,7 @@ protected:
     void remove_scheduled();
     static void deleter(base* p);
 
-    typedef std::set<base*> Behaviours;
+    using Behaviours = std::set<base*>;
 
     Behaviours m_behaviours;
     Behaviours m_schedule_remove;

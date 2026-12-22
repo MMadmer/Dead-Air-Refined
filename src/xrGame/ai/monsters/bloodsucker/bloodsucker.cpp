@@ -264,7 +264,7 @@ void CAI_Bloodsucker::reinit()
     // SControlRotationJumpData::eStopAtOnce | SControlRotationJumpData::eRotateOnce);
     com_man().add_rotation_jump_data("run_turn_l_0", "run_turn_l_1", "run_turn_r_0", "run_turn_r_1", PI_DIV_2);
 
-    com_man().load_jump_data("boloto_jump_prepare", 0, "boloto_jump_fly", "boloto_jump_end", u32(-1),
+    com_man().load_jump_data("boloto_jump_prepare", nullptr, "boloto_jump_fly", "boloto_jump_end", u32(-1),
         MonsterMovement::eBloodsuckerVelocityParameterJumpGround, 0);
 
     // save visual
@@ -811,7 +811,7 @@ CBaseMonster::SDebugInfo CAI_Bloodsucker::show_debug_info()
 // Lain: added
 void CAI_Bloodsucker::add_debug_info(debug::text_tree& root_s)
 {
-    typedef debug::text_tree TextTree;
+    using TextTree = debug::text_tree;
     TextTree& general_s = root_s.find_or_add("General");
 
     TextTree& current_visual_s = general_s.add_line("Predator_Visual");

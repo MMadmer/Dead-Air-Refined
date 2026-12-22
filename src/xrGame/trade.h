@@ -12,12 +12,12 @@ class CTrade
     bool TradeState; // режим торговли. true - включен
     u32 m_dwLastTradeTime;
 
-    typedef enum tagTraderType {
+    enum EOwnerType {
         TT_NONE,
         TT_TRADER,
         TT_STALKER,
         TT_ACTOR,
-    } EOwnerType;
+    };
 
     struct SInventoryOwner
     {

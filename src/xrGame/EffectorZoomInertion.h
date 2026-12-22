@@ -36,12 +36,12 @@ class CEffectorZoomInertion : public CEffectorCam
 
 public:
     CEffectorZoomInertion();
-    virtual ~CEffectorZoomInertion();
+    ~CEffectorZoomInertion() override;
 
     void Load();
     void SetParams(float disp);
 
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
     virtual void SetRndSeed(s32 Seed) { m_Random.seed(Seed); };
     virtual void Init(CWeaponMagazined* pWeapon);
 

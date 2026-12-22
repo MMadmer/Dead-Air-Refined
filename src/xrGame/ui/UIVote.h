@@ -13,7 +13,7 @@ public:
     CUIVote();
 
     void Update() override;
-    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = 0) override;
+    void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
     void OnBtnYes();
     void OnBtnNo();
     void OnBtnCancel();

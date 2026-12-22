@@ -4,7 +4,7 @@
 template <typename _Object>
 class CStateChimeraThreatenSteal : public CStateMonsterMoveToPointEx<_Object>
 {
-    typedef CStateMonsterMoveToPointEx<_Object> inherited;
+    using inherited = CStateMonsterMoveToPointEx<_Object>;
     using inherited::object;
     using inherited::data;
 

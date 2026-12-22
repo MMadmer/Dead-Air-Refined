@@ -1,7 +1,7 @@
 #pragma once
 #include "xrCore/xrCore.h"
 
-typedef u16 xr_wide_char; // Don't replace it with wchar_t, it won't work correctly, I don't know why.
+using xr_wide_char = u16; // Don't replace it with wchar_t, it won't work correctly, I don't know why.
 
 #define MAX_MB_CHARS 4096
 

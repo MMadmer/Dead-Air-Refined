@@ -14,9 +14,9 @@
 
 namespace GameGraph
 {
-typedef u16 _GRAPH_ID;
-typedef u8 _LEVEL_ID;
-typedef u8 _LOCATION_ID;
+using _GRAPH_ID = u16;
+using _LEVEL_ID = u8;
+using _LOCATION_ID = u8;
 
 enum
 {
@@ -49,7 +49,7 @@ public:
     friend class CGameGraph;
 };
 
-typedef AssociativeVector<_LEVEL_ID, SLevel> LEVEL_MAP;
+using LEVEL_MAP = AssociativeVector<_LEVEL_ID, SLevel>;
 
 #pragma pack(push, 1)
 #ifdef AI_COMPILER

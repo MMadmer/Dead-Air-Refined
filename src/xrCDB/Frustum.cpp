@@ -372,7 +372,7 @@ sPoly* CFrustum::ClipPoly(sPoly& S, sPoly& D) const
 
         // here we end up with complete polygon in 'dest' which is inside plane #i
         if (dest->size() < 3)
-            return 0;
+            return nullptr;
     }
     return dest;
 }
@@ -387,7 +387,7 @@ bool CFrustum::CreateFromClipPoly(Fvector* p, size_t count, Fvector& vBase, CFru
     sPoly* dest = clip.ClipPoly(poly1, poly2);
 
     // here we end up with complete frustum-polygon in 'dest'
-    if (0 == dest)
+    if (!dest)
         return false;
 
     CreateFromPoints(dest->begin(), dest->size(), vBase);

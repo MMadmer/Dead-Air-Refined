@@ -74,9 +74,9 @@ public: // START INTERFACE
 
     virtual ~text_tree() { clear(); }
 private: // END INTERFACE
-    typedef xr_list<text_tree*> Children;
-    typedef xr_vector<int> Columns;
-    typedef xr_vector<xr_string> Strings;
+    using Children = xr_list<text_tree*>;
+    using Columns = xr_vector<int>;
+    using Strings = xr_vector<xr_string>;
 
     template <class OutFunc>
     void output(int current_indent, int indent, Columns& columns, OutFunc func);

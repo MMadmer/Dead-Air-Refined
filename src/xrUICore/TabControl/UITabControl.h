@@ -8,20 +8,20 @@ using TABS_VECTOR = xr_vector<CUITabButton*>;
 
 class XRUICORE_API CUITabControl : public CUIWindow, public CUIOptionsItem
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     CUITabControl();
-    virtual ~CUITabControl();
+    ~CUITabControl() override;
 
     // options item
-    virtual void SetCurrentOptValue(); // opt->current
-    virtual void SaveBackUpOptValue(); // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
-    virtual bool IsChangedOptValue() const; // backup!=current
+    void SetCurrentOptValue() override; // opt->current
+    void SaveBackUpOptValue() override; // current->backup
+    void SaveOptValue() override; // current->opt
+    void UndoOptValue() override; // backup->current
+    bool IsChangedOptValue() const override; // backup!=current
 
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
     virtual void OnTabChange(const shared_str& sCur, const shared_str& sPrev);
     virtual void OnStaticFocusReceive(CUIWindow* pWnd);
@@ -37,7 +37,7 @@ public:
     void RemoveAll();
 
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
-    virtual void Enable(bool status);
+    void Enable(bool status) override;
 
     const shared_str& GetActiveId() const { return m_sPushedId; }
     pcstr GetActiveId_script() const { return GetActiveId().c_str(); }

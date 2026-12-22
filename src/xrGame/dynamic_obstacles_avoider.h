@@ -13,7 +13,7 @@
 class dynamic_obstacles_avoider : public static_obstacles_avoider
 {
 private:
-    typedef static_obstacles_avoider inherited;
+    using inherited = static_obstacles_avoider;
 
 protected:
     virtual void query();

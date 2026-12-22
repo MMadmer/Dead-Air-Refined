@@ -5,12 +5,12 @@ namespace xray::render::RENDER_NAMESPACE
 class CBlender_light_occq : public IBlender
 {
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: occlusion testing"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: occlusion testing"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 
     CBlender_light_occq();
-    virtual ~CBlender_light_occq();
+    ~CBlender_light_occq() override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

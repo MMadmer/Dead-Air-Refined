@@ -13,7 +13,7 @@ bool CFlare::net_Spawn(CSE_Abstract* DC)
 {
     inherited::net_Spawn(DC);
     SwitchState(eFlareHidden);
-    m_pFlareParticles = NULL;
+    m_pFlareParticles = nullptr;
     return TRUE;
 }
 
@@ -28,7 +28,7 @@ void CFlare::ActivateFlare()
 
 bool CFlare::IsFlareActive()
 {
-    if (NULL == HudItemData())
+    if (!HudItemData())
         return false;
 
     VERIFY(g_player_hud->attached_item(HudItemData()->m_attach_place_idx) == HudItemData());

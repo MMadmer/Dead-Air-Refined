@@ -402,8 +402,8 @@ void CStringTable::Load(LPCSTR xml_file_full, STRING_TABLE_MAP& strings)
 
     for (size_t i = 0; i < string_num; ++i)
     {
-        LPCSTR string_name = uiXml.ReadAttrib(uiXml.GetRoot(), "string", i, "id", NULL);
-        LPCSTR string_text = uiXml.Read(uiXml.GetRoot(), "string:text", i, NULL);
+        LPCSTR string_name = uiXml.ReadAttrib(uiXml.GetRoot(), "string", i, "id", nullptr);
+        LPCSTR string_text = uiXml.Read(uiXml.GetRoot(), "string:text", i, nullptr);
 
         if (!string_text)
         {

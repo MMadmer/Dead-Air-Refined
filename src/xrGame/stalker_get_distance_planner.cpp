@@ -42,7 +42,7 @@ void CStalkerGetDistancePlanner::setup(CAI_Stalker* object, CPropertyStorage* st
 void CStalkerGetDistancePlanner::add_evaluators()
 {
     add_evaluator(eWorldPropertyInCover,
-        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, //&CScriptActionPlanner::m_storage,
+        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr, //&CScriptActionPlanner::m_storage,
             eWorldPropertyInCover, true, true, "in cover"));
 
     add_evaluator(eWorldPropertyTooFarToKillEnemy, DaAi::Tactics::make_too_far_evaluator(m_object, "too far to kill"));

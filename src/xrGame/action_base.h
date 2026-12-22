@@ -20,10 +20,10 @@ template <typename _object_type>
 class CActionBase : public GraphEngineSpace::CWorldOperator
 {
 public:
-    typedef GraphEngineSpace::CWorldOperator inherited;
-    typedef GraphEngineSpace::CWorldProperty COperatorCondition;
-    typedef GraphEngineSpace::_solver_condition_type _condition_type;
-    typedef GraphEngineSpace::_solver_value_type _value_type;
+    using inherited = GraphEngineSpace::CWorldOperator;
+    using COperatorCondition = GraphEngineSpace::CWorldProperty;
+    using _condition_type = GraphEngineSpace::_solver_condition_type;
+    using _value_type = GraphEngineSpace::_solver_value_type;
 
 protected:
     enum EActionStates

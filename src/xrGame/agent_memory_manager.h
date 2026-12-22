@@ -15,15 +15,15 @@ class CAgentManager;
 class CAgentMemoryManager
 {
 public:
-    typedef MemorySpace::CVisibleObject CVisibleObject;
-    typedef MemorySpace::CSoundObject CSoundObject;
-    typedef MemorySpace::CHitObject CHitObject;
+    using CVisibleObject = MemorySpace::CVisibleObject;
+    using CSoundObject = MemorySpace::CSoundObject;
+    using CHitObject = MemorySpace::CHitObject;
 
 public:
-    typedef xr_vector<CVisibleObject> VISIBLES;
-    typedef xr_vector<CSoundObject> SOUNDS;
-    typedef xr_vector<CHitObject> HITS;
-    typedef MemorySpace::squad_mask_type squad_mask_type;
+    using VISIBLES = xr_vector<CVisibleObject>;
+    using SOUNDS = xr_vector<CSoundObject>;
+    using HITS = xr_vector<CHitObject>;
+    using squad_mask_type = MemorySpace::squad_mask_type;
 
 protected:
     CAgentManager* m_object;

@@ -9,7 +9,7 @@
 #ifndef RAT_STATE_BASE_INLINE_H_INCLUDED
 #define RAT_STATE_BASE_INLINE_H_INCLUDED
 
-IC rat_state_base::rat_state_base() : m_object(0) {}
+IC rat_state_base::rat_state_base() : m_object(nullptr) {}
 IC CAI_Rat& rat_state_base::object() const
 {
     VERIFY(m_object);

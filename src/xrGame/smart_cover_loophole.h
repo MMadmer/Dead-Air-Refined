@@ -30,10 +30,10 @@ private:
     };
 
 public:
-    typedef AssociativeVector<shared_str, action*, action_predicate> ActionList;
-    typedef xr_vector<shared_str> TransitionData;
-    typedef smart_cover::action::Animations Animations;
-    typedef CGraphAbstract<Loki::EmptyType, float, shared_str, TransitionData> TransitionGraph;
+    using ActionList = AssociativeVector<shared_str, action*, action_predicate>;
+    using TransitionData = xr_vector<shared_str>;
+    using Animations = smart_cover::action::Animations;
+    using TransitionGraph = CGraphAbstract<Loki::EmptyType, float, shared_str, TransitionData>;
 
 private:
     TransitionGraph m_transitions;

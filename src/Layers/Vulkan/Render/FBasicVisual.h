@@ -58,7 +58,7 @@ public:
 #endif
 #ifdef DEBUG
     shared_str dbg_name;
-    virtual shared_str getDebugName() { return dbg_name; }
+    shared_str getDebugName() override { return dbg_name; }
 #endif
 public:
     // Common data for rendering
@@ -85,9 +85,9 @@ public:
     //	virtual	CKinematicsAnimated*dcast_PKinematicsAnimated	()				{ return 0;	}
     //	virtual IParticleCustom*	dcast_ParticleCustom		()				{ return 0;	}
 
-    virtual vis_data& getVisData() { return vis; }
+    vis_data& getVisData() override { return vis; }
     u32 getType() const override { return Type; }
     dxRender_Visual();
-    virtual ~dxRender_Visual();
+    ~dxRender_Visual() override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

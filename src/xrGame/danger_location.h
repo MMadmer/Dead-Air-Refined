@@ -15,8 +15,8 @@ class IGameObject;
 class CDangerLocation : public intrusive_base
 {
 public:
-    typedef MemorySpace::squad_mask_type squad_mask_type;
-    typedef _flags<squad_mask_type> flags;
+    using squad_mask_type = MemorySpace::squad_mask_type;
+    using flags = _flags<squad_mask_type>;
 
 public:
     u32 m_level_time;

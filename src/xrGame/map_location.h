@@ -131,7 +131,7 @@ private:
 
 class CRelationMapLocation : public CMapLocation
 {
-    typedef CMapLocation inherited;
+    using inherited = CMapLocation;
     shared_str m_curr_spot_name;
     u16 m_pInvOwnerActorID;
     ALife::ERelationType m_last_relation;

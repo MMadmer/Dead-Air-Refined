@@ -17,11 +17,9 @@ class CPathManager<CLevelGraph, _DataStorage, SStraightLineParams<_dist_type, _i
           _dist_type, _index_type, _iteration_type>
 {
 protected:
-    typedef CLevelGraph _Graph;
-    typedef SStraightLineParams<_dist_type, _index_type, _iteration_type> _Parameters;
-    typedef CPathManager<_Graph, _DataStorage, SBaseParameters<_dist_type, _index_type, _iteration_type>,
-        _dist_type, _index_type, _iteration_type>
-        inherited;
+    using _Graph = CLevelGraph;
+    using _Parameters = SStraightLineParams<_dist_type, _index_type, _iteration_type>;
+    using inherited = CPathManager<_Graph, _DataStorage, SBaseParameters<_dist_type, _index_type, _iteration_type>, _dist_type, _index_type, _iteration_type>;
 
 protected:
     _Parameters* m_parameters;

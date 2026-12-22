@@ -26,8 +26,8 @@ struct NearestToPointCallback;
 class CPHShellSplitterHolder;
 class IKinematics;
 class shared_str;
-typedef u32 CLClassBits;
-typedef u32 CLBits;
+using CLClassBits = u32;
+using CLBits = u32;
 struct dMass;
 struct SAllDDOParams;
 struct Fcylinder;
@@ -48,8 +48,8 @@ struct physicsBone
     CPhysicsElement* element;
     physicsBone()
     {
-        joint = NULL;
-        element = NULL;
+        joint = nullptr;
+        element = nullptr;
     }
 };
 using BONE_P_MAP = xr_map<u16, physicsBone>;
@@ -140,7 +140,7 @@ class XRPHYSICS_API CPhysicsElement : public CPhysicsBase, public IPhysicsElemen
 public:
     u16 m_SelfID;
     virtual CPhysicsShell* PhysicsShell() = 0;
-    virtual void set_ContactCallback(ContactCallbackFun* callback) = 0;
+    void set_ContactCallback(ContactCallbackFun* callback) override = 0;
     virtual IPhysicsShellHolder* PhysicsRefObject() = 0;
     virtual void add_Sphere(const Fsphere& V) = 0;
     virtual void add_Box(const Fobb& V) = 0;
@@ -151,13 +151,13 @@ public:
     virtual CODEGeom* geometry(u16 i) = 0;
     virtual void add_geom(CODEGeom* g) = 0;
     virtual void remove_geom(CODEGeom* g) = 0;
-    virtual const IPhysicsGeometry* geometry(u16 i) const = 0;
+    const IPhysicsGeometry* geometry(u16 i) const override = 0;
 #ifdef DEBUG
     virtual CPhysicsElement* parent_element() = 0;
 #endif
     virtual bool has_geoms() = 0;
     virtual void add_Mass(const SBoneShape& shape, const Fmatrix& offset, const Fvector& mass_center, float mass,
-        CPHFracture* fracture = NULL) = 0;
+        CPHFracture* fracture = nullptr) = 0;
     virtual void set_ParentElement(CPhysicsElement* p) = 0;
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     virtual void set_BoxMass(const Fobb& box, float mass) = 0;
@@ -174,10 +174,10 @@ public:
     virtual u16 setGeomFracturable(CPHFracture& fracture) = 0;
     virtual CPHFracture& Fracture(u16 num) = 0;
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual u16 numberOfGeoms() const = 0;
+    u16 numberOfGeoms() const override = 0;
     //	virtual				dBodyID					get_body								()
     //= 0;
-    virtual const Fvector& mass_Center() const = 0;
+    const Fvector& mass_Center() const override = 0;
     virtual const Fvector& local_mass_Center() = 0;
     virtual float getRadius() = 0;
     virtual void GetGlobalTransformDynamic(Fmatrix* m) const = 0;
@@ -188,7 +188,7 @@ public:
     virtual void ReleaseFixed() = 0;
     virtual bool isFixed() = 0;
     ////////////////////////////////////////////////////////////////IPhysicsElement////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual const Fmatrix& XFORM() const { return CPhysicsBase::XFORM(); }
+    const Fmatrix& XFORM() const override { return CPhysicsBase::XFORM(); }
     // virtual		void						CalculateBoneTransform					( Fmatrix &bone_transform )const
     // =
     // 0;
@@ -199,9 +199,9 @@ public:
     //	virtual			void						get_AngularVel							( Fvector& velocity )
     //const
     //{ get_AngularVel( velocity ); }
-    virtual void get_Box(Fvector& sz, Fvector& c) const { return CPhysicsBase::get_Box(sz, c); }
+    void get_Box(Fvector& sz, Fvector& c) const override { return CPhysicsBase::get_Box(sz, c); }
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual ~CPhysicsElement(){};
+    ~CPhysicsElement() override{};
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();
@@ -312,8 +312,8 @@ public:
 public:
     IC IKinematics* PKinematics() { return m_pKinematics; }
     ////////////////////////////////////////////////////IPhysicsShell///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    virtual const Fmatrix& XFORM() const { return CPhysicsBase::XFORM(); }
-    virtual const IPhysicsElement& Element(u16 index) const { return *get_ElementByStoreOrder(index); };
+    const Fmatrix& XFORM() const override { return CPhysicsBase::XFORM(); }
+    const IPhysicsElement& Element(u16 index) const override { return *get_ElementByStoreOrder(index); };
     virtual void GetGlobalTransformDynamic(Fmatrix* m) = 0;
     // virtual			u16							get_ElementsNumber							( )																const
     // =
@@ -376,7 +376,7 @@ public:
     virtual CPhysicsElement* get_ElementByStoreOrder(u16 num) = 0;
     virtual const CPhysicsElement* get_ElementByStoreOrder(u16 num) const = 0;
     virtual CPhysicsElement* get_PhysicsParrentElement(u16 bone_id) = 0;
-    virtual u16 get_ElementsNumber() const = 0;
+    u16 get_ElementsNumber() const override = 0;
     virtual CPHSynchronize* get_ElementSync(u16 element) = 0;
     virtual CPhysicsJoint* get_Joint(u16 bone_id) = 0;
     virtual CPhysicsJoint* get_Joint(const shared_str& bone_name) = 0;
@@ -396,9 +396,9 @@ public:
     virtual void PureStep(float step = fixed_step) = 0;
     virtual void SetGlTransformDynamic(const Fmatrix& form) = 0;
     virtual void CollideAll() = 0;
-    virtual CPhysicsElement* NearestToPoint(const Fvector& point, NearestToPointCallback* cb = 0) = 0;
-    virtual void build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = NULL) = 0;
-    virtual void preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = NULL) = 0;
+    virtual CPhysicsElement* NearestToPoint(const Fvector& point, NearestToPointCallback* cb = nullptr) = 0;
+    virtual void build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = nullptr) = 0;
+    virtual void preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = nullptr) = 0;
     virtual void Build(bool disable = false) = 0;
     virtual void ActivatingBonePoses(IKinematics& K) = 0;
     virtual void SetMaxAABBRadius(float size){};
@@ -422,7 +422,7 @@ public:
     virtual Fmatrix& ObjectInRoot() = 0;
     virtual void ObjectToRootForm(const Fmatrix& form) = 0;
     virtual void SetPrefereExactIntegration() = 0;
-    virtual ~CPhysicsShell();
+    ~CPhysicsShell() override;
     // build_FromKinematics		in returns elements  & joint pointers according bone IDs;
 
 private:
@@ -446,7 +446,7 @@ XRPHYSICS_API CPhysicsShell* P_build_Shell(
     IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map, LPCSTR fixed_bones);
 
 extern "C" XRPHYSICS_API CPhysicsShell* P_build_Shell(
-    IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map = 0, bool not_set_bone_callbacks = false);
+    IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* bone_map = nullptr, bool not_set_bone_callbacks = false);
 
 XRPHYSICS_API CPhysicsShell* P_build_SimpleShell(IPhysicsShellHolder* obj, float mass, bool not_active_state);
 XRPHYSICS_API void ApplySpawnIniToPhysicShell(CInifile const* ini, CPhysicsShell* physics_shell, bool fixed);

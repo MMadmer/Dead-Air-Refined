@@ -9,13 +9,13 @@
 class CGalantineArtefact : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CGalantineArtefact(void);
-    virtual ~CGalantineArtefact(void);
+    CGalantineArtefact();
+    ~CGalantineArtefact() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
 };

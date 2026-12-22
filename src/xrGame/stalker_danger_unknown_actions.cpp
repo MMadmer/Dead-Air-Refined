@@ -47,7 +47,7 @@ void CStalkerActionDangerUnknownTakeCover::initialize()
     set_property(eWorldPropertyCoverReached, false);
     set_property(eWorldPropertyLookedAround, false);
 
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_mental_state(eMentalStateDanger);
@@ -103,7 +103,7 @@ void CStalkerActionDangerUnknownLookAround::initialize()
 
     inherited::initialize();
 
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_movement_type(eMovementTypeStand);

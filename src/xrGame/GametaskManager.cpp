@@ -42,7 +42,7 @@ CGameTaskManager::CGameTaskManager()
     m_gametasks_wrapper->registry().init(0); // actor's id
     m_flags.zero();
     m_flags.set(eChanged, TRUE);
-    m_gametasks = NULL;
+    m_gametasks = nullptr;
 
     for (auto& taskId : g_active_task_id)
     {
@@ -85,7 +85,7 @@ CGameTask* CGameTaskManager::HasGameTask(const TASK_ID& id, bool only_inprocess)
     if (it != GetGameTasks().end())
         return (*it).game_task;
 
-    return 0;
+    return nullptr;
 }
 
 CGameTask* CGameTaskManager::GiveGameTaskToActor(const TASK_ID& id,
@@ -106,7 +106,7 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplet
     if (/* bCheckExisting &&*/ HasGameTask(t->m_ID, true))
     {
         Msg("! task [%s] already inprocess", t->m_ID.c_str());
-        return NULL;
+        return nullptr;
     }
 
     m_flags.set(eChanged, TRUE);
@@ -175,7 +175,7 @@ void CGameTaskManager::SetTaskState(const TASK_ID& id, ETaskState state, TASK_OB
 {
     const bool objectiveSpecified = objective_id != ROOT_TASK_OBJECTIVE;
     CGameTask* t = HasGameTask(id, objectiveSpecified);
-    if (NULL == t)
+    if (!t)
     {
         Msg("! actor does not has task [%s]%s", id.c_str(), objectiveSpecified ? "" : " or it is completed");
         return;
@@ -196,7 +196,7 @@ void CGameTaskManager::UpdateTasks()
         return;
 
     {
-        typedef buffer_vector<SGameTaskKey> Tasks;
+        using Tasks = buffer_vector<SGameTaskKey>;
         Tasks tasks(
             xr_alloca(task_count * sizeof(SGameTaskKey)), task_count, GetGameTasks().begin(), GetGameTasks().end());
 
@@ -329,7 +329,7 @@ CGameTask* CGameTaskManager::HasGameTask(const CMapLocation* ml, bool only_inpro
             return gt;
         }
     }
-    return NULL;
+    return nullptr;
 }
 
 CGameTask* CGameTaskManager::IterateGet(CGameTask* t, ETaskState state, ETaskType type, bool bForward)
@@ -339,7 +339,7 @@ CGameTask* CGameTaskManager::IterateGet(CGameTask* t, ETaskState state, ETaskTyp
     for (s32 i = 0; i < cnt; ++i)
     {
         CGameTask* gt = v[i].game_task;
-        if (gt == t || NULL == t)
+        if (gt == t || !t)
         {
             bool allow;
             if (bForward)
@@ -361,10 +361,10 @@ CGameTask* CGameTaskManager::IterateGet(CGameTask* t, ETaskState state, ETaskTyp
                     return IterateGet(found, state, type, bForward);
             }
             else
-                return NULL;
+                return nullptr;
         }
     }
-    return NULL;
+    return nullptr;
 }
 
 u32 CGameTaskManager::GetTaskIndex(CGameTask* t, ETaskState state, ETaskType type)

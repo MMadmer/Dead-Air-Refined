@@ -17,7 +17,7 @@
 #define TEAM_PANELS_TDM_XML_NAME "ui_team_panels_tdm.xml"
 
 //--------------------------------------------------------------------
-CUIGameTDM::CUIGameTDM() : m_game(NULL) {}
+CUIGameTDM::CUIGameTDM() : m_game(nullptr) {}
 void CUIGameTDM::SetClGame(game_cl_GameState* g)
 {
     inherited::SetClGame(g);

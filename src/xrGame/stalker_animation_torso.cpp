@@ -99,7 +99,7 @@ MotionID CStalkerAnimationManager::no_object_animation(const EBodyState& body_st
 MotionID CStalkerAnimationManager::unknown_object_animation(u32 slot, const EBodyState& body_state) const
 {
     // animation shortcuts
-    typedef CStalkerAnimationState STATE;
+    using STATE = CStalkerAnimationState;
     const xr_vector<STATE>& part_animations = m_data_storage->m_part_animations.A;
     const xr_vector<CAniVector>& animation = part_animations[body_state].m_torso.A[slot].A;
     const xr_vector<CAniVector>& animation_stand = part_animations[eBodyStateStand].m_torso.A[slot].A;

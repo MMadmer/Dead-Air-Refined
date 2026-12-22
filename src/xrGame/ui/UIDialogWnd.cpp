@@ -3,7 +3,7 @@
 
 CUIDialogWnd::CUIDialogWnd(pcstr window_name) : CUIWindow(window_name)
 {
-    m_pParentHolder = NULL;
+    m_pParentHolder = nullptr;
     m_bWorkInPause = false;
     m_bShowMe = false;
 }

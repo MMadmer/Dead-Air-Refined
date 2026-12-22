@@ -17,13 +17,13 @@
 class CStalkerActionGatherItems : public CStalkerActionBase
 {
 protected:
-    typedef CStalkerActionBase inherited;
+    using inherited = CStalkerActionBase;
 
 public:
     CStalkerActionGatherItems(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -33,14 +33,14 @@ public:
 class CStalkerActionNoALife : public CStalkerActionBase
 {
 protected:
-    typedef CStalkerActionBase inherited;
+    using inherited = CStalkerActionBase;
 
 protected:
     u32 m_stop_weapon_handling_time;
 
 public:
     CStalkerActionNoALife(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };

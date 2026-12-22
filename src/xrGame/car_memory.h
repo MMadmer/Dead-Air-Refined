@@ -16,7 +16,7 @@ class CCar;
 class car_memory : public vision_client
 {
 private:
-    typedef vision_client inherited;
+    using inherited = vision_client;
 
 private:
     CCar* m_object;
@@ -30,11 +30,11 @@ private:
 public:
     car_memory(CCar* object);
 
-    virtual void reload(LPCSTR section);
+    void reload(LPCSTR section) override;
 
-    virtual bool feel_vision_isRelevant(IGameObject* object);
-    virtual void camera(Fvector& position, Fvector& direction, Fvector& normal, float& field_of_view,
-        float& aspect_ratio, float& near_plane, float& far_plane);
+    bool feel_vision_isRelevant(IGameObject* object) override;
+    void camera(Fvector& position, Fvector& direction, Fvector& normal, float& field_of_view,
+        float& aspect_ratio, float& near_plane, float& far_plane) override;
     void set_camera(const Fvector& position, const Fvector& direction, const Fvector& normal);
 };
 

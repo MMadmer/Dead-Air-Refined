@@ -19,14 +19,14 @@ namespace smart_cover
 class target_provider : public CActionBase<animation_planner>, private Noncopyable
 {
 private:
-    typedef CActionBase<animation_planner> inherited;
+    using inherited = CActionBase<animation_planner>;
 
 public:
     target_provider(animation_planner* object, LPCSTR name,
         StalkerDecisionSpace::EWorldProperties const& world_property, u32 const& loophole_value);
-    virtual void setup(animation_planner* object, CPropertyStorage* storage);
-    virtual void initialize();
-    virtual void finalize();
+    void setup(animation_planner* object, CPropertyStorage* storage) override;
+    void initialize() override;
+    void finalize() override;
 
 private:
     StalkerDecisionSpace::EWorldProperties m_world_property;
@@ -40,12 +40,12 @@ private:
 class target_idle final : public target_provider
 {
 private:
-    typedef target_provider inherited;
+    using inherited = target_provider;
 
 public:
     target_idle(animation_planner* object, LPCSTR name, StalkerDecisionSpace::EWorldProperties const& world_property,
         u32 const& loophole_value);
-    virtual void execute();
+    void execute() override;
 };
 
 ////////////////////////////////////////////////////////////////////////////
@@ -55,13 +55,13 @@ public:
 class target_fire final : public target_provider
 {
 private:
-    typedef target_provider inherited;
+    using inherited = target_provider;
 
 public:
     target_fire(animation_planner* object, LPCSTR name, StalkerDecisionSpace::EWorldProperties const& world_property,
         u32 const& loophole_value);
-    virtual void initialize();
-    virtual void execute();
+    void initialize() override;
+    void execute() override;
 };
 
 ////////////////////////////////////////////////////////////////////////////
@@ -71,12 +71,12 @@ public:
 class target_fire_no_lookout final : public target_provider
 {
 private:
-    typedef target_provider inherited;
+    using inherited = target_provider;
 
 public:
     target_fire_no_lookout(animation_planner* object, LPCSTR name,
         StalkerDecisionSpace::EWorldProperties const& world_property, u32 const& loophole_value);
-    virtual void initialize();
+    void initialize() override;
 
 private:
     StalkerDecisionSpace::EWorldProperties m_world_property;

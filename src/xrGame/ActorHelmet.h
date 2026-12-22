@@ -25,21 +25,21 @@ class CHelmet : public CInventoryItemObject
 
 public:
     CHelmet();
-    virtual ~CHelmet();
+    ~CHelmet() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
     virtual void Hit(float P, ALife::EHitType hit_type);
 
     shared_str m_BonesProtectionSect;
     shared_str m_NightVisionSect;
 
-    virtual void OnMoveToSlot(const SInvItemPlace& previous_place);
-    virtual void OnMoveToRuck(const SInvItemPlace& previous_place);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
-    virtual void OnH_A_Chield();
+    void OnMoveToSlot(const SInvItemPlace& previous_place) override;
+    void OnMoveToRuck(const SInvItemPlace& previous_place) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Export(NET_Packet& P) override;
+    void net_Import(NET_Packet& P) override;
+    void OnH_A_Chield() override;
 
     [[nodiscard]] float GetDefHitTypeProtection(ALife::EHitType hit_type) const;
     [[nodiscard]] float GetHitTypeProtection(ALife::EHitType hit_type, s16 element) const;
@@ -76,7 +76,7 @@ protected:
     SBoneProtections* m_boneProtection;
 
 protected:
-    virtual bool install_upgrade_impl(LPCSTR section, bool test);
+    bool install_upgrade_impl(LPCSTR section, bool test) override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

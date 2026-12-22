@@ -61,14 +61,6 @@
 #error Provide your definitions here
 #endif
 
-#ifdef __cpp_exceptions
-#define XR_NOEXCEPT noexcept
-#define XR_NOEXCEPT_OP(x) noexcept(x)
-#else
-#define XR_NOEXCEPT throw()
-#define XR_NOEXCEPT_OP(x)
-#endif
-
 #if !defined(DEBUG) && (defined(_DEBUG) || defined(MIXED))
 #define DEBUG
 #endif

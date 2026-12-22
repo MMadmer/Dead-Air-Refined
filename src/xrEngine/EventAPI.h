@@ -5,7 +5,7 @@
 #include "xrCommon/xr_vector.h"
 
 class ENGINE_API CEvent;
-typedef CEvent* EVENT;
+using EVENT = CEvent*;
 
 //---------------------------------------------------------------------
 class ENGINE_API IEventReceiver

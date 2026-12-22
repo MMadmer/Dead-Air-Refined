@@ -115,31 +115,31 @@ public:
     u32 vb_id() const { return m_vb_id; }
     u32 ib_id() const { return m_ib_id; }
 
-    virtual void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
+    void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
     virtual bool GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw);
     void FillInstanceData(CBackend& cmd_list, FTreeVisualInstanceData& data) const;
     static void SetupInstancedGlobals(CBackend& cmd_list);
-    virtual void Load(LPCSTR N, IReader* data, u32 dwFlags);
-    virtual void Copy(dxRender_Visual* pFrom);
-    virtual void Release();
+    void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
+    void Copy(dxRender_Visual* pFrom) override;
+    void Release() override;
 
-    FTreeVisual(void);
-    virtual ~FTreeVisual(void);
+    FTreeVisual();
+    ~FTreeVisual() override;
 };
 
 class FTreeVisual_ST : public FTreeVisual
 {
-    typedef FTreeVisual inherited;
+    using inherited = FTreeVisual;
 
 public:
-    FTreeVisual_ST(void);
-    virtual ~FTreeVisual_ST(void);
+    FTreeVisual_ST();
+    ~FTreeVisual_ST() override;
 
-    virtual void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
-    virtual bool GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw) override;
-    virtual void Load(LPCSTR N, IReader* data, u32 dwFlags);
-    virtual void Copy(dxRender_Visual* pFrom);
-    virtual void Release();
+    void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
+    bool GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw) override;
+    void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
+    void Copy(dxRender_Visual* pFrom) override;
+    void Release() override;
 
 private:
     FTreeVisual_ST(const FTreeVisual_ST& other);
@@ -148,7 +148,7 @@ private:
 
 class FTreeVisual_PM : public FTreeVisual
 {
-    typedef FTreeVisual inherited;
+    using inherited = FTreeVisual;
 
 private:
     FSlideWindowItem* pSWI;
@@ -156,16 +156,16 @@ private:
     u32 SelectLOD(float LOD);
 
 public:
-    FTreeVisual_PM(void);
-    virtual ~FTreeVisual_PM(void);
+    FTreeVisual_PM();
+    ~FTreeVisual_PM() override;
 
-    virtual void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
-    virtual bool GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw) override;
+    void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
+    bool GetInstancedDraw(float LOD, FTreeVisualInstancedDraw& draw) override;
     u32 window_count() const override;
     bool window(u32 index, FTreeVisualInstancedDraw& draw) const override;
-    virtual void Load(LPCSTR N, IReader* data, u32 dwFlags);
-    virtual void Copy(dxRender_Visual* pFrom);
-    virtual void Release();
+    void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
+    void Copy(dxRender_Visual* pFrom) override;
+    void Release() override;
 
 private:
     FTreeVisual_PM(const FTreeVisual_PM& other);

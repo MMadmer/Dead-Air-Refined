@@ -110,7 +110,7 @@ void CScriptMovementAction::SetObjectToGo(CScriptGameObject* tpObjectToGo)
     if (tpObjectToGo)
         m_tpObjectToGo = tpObjectToGo->operator IGameObject*();
     else
-        m_tpObjectToGo = 0;
+        m_tpObjectToGo = nullptr;
     m_tGoalType = eGoalTypeObject;
     m_bCompleted = false;
 }

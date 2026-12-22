@@ -9,9 +9,9 @@ namespace xray::render::RENDER_NAMESPACE
 class CBlender_hud_shadow : public IBlender
 {
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: first-person self-shadow"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: first-person self-shadow"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

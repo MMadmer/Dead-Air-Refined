@@ -20,4 +20,4 @@ void CStalkerSoundData::accept(CSound_UserDataVisitor* visitor)
     visitor->visit(this);
 }
 
-void CStalkerSoundData::invalidate() { m_object = 0; }
+void CStalkerSoundData::invalidate() { m_object = nullptr; }

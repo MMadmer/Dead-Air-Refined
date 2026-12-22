@@ -132,7 +132,7 @@ void CSpaceRestrictor::prepare() const
 
     const CCF_Shape* shape = (const CCF_Shape*)GetCForm();
 
-    typedef xr_vector<CCF_Shape::shape_def> SHAPES;
+    using SHAPES = xr_vector<CCF_Shape::shape_def>;
 
     SHAPES::const_iterator I = shape->shapes.begin();
     SHAPES::const_iterator E = shape->shapes.end();

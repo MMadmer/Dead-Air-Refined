@@ -23,8 +23,8 @@ template <typename _VertexEvaluator, typename _vertex_id_type>
 class CBaseLocationSelector<CGameGraph, _VertexEvaluator, _vertex_id_type>
     : public CAbstractLocationSelector<CGameGraph, _VertexEvaluator, _vertex_id_type>
 {
-    typedef CGameGraph _Graph;
-    typedef CAbstractLocationSelector<CGameGraph, _VertexEvaluator, _vertex_id_type> inherited;
+    using _Graph = CGameGraph;
+    using inherited = CAbstractLocationSelector<CGameGraph, _VertexEvaluator, _vertex_id_type>;
 
 private:
     ESelectionType m_selection_type;

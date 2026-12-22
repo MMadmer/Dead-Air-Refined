@@ -5,20 +5,20 @@
 template <typename _Object>
 class CStateGroupRestIdle : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
     u32 m_target_node;
     int m_move_type;
 
 public:
     CStateGroupRestIdle(_Object* obj);
-    virtual void initialize();
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual void reselect_state();
-    virtual void setup_substates();
+    void initialize() override;
+    void finalize() override;
+    void critical_finalize() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    void reselect_state() override;
+    void setup_substates() override;
 };
 
 #include "group_state_rest_idle_inline.h"

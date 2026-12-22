@@ -21,8 +21,8 @@ class storage;
 
 struct loophole_data
 {
-    typedef std::pair<shared_str, u32> Action;
-    typedef xr_vector<Action> ActionVertices;
+    using Action = std::pair<shared_str, u32>;
+    using ActionVertices = xr_vector<Action>;
 
     ActionVertices m_action_vertices;
     u32 m_level_vertex_id;
@@ -31,13 +31,13 @@ struct loophole_data
 class cover final : public CCoverPoint, private Noncopyable
 {
 public:
-    typedef intrusive_ptr<smart_cover::description, detail::intrusive_base_time> DescriptionPtr;
-    typedef std::pair<loophole const*, loophole_data> Vertex;
-    typedef xr_vector<Vertex> Vertices;
-    typedef description::Loopholes Loopholes;
+    using DescriptionPtr = intrusive_ptr<smart_cover::description, detail::intrusive_base_time>;
+    using Vertex = std::pair<loophole const*, loophole_data>;
+    using Vertices = xr_vector<Vertex>;
+    using Loopholes = description::Loopholes;
 
 private:
-    typedef CCoverPoint inherited;
+    using inherited = CCoverPoint;
 
 private:
     DescriptionPtr m_description;

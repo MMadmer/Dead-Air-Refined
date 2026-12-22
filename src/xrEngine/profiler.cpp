@@ -54,7 +54,7 @@ IC	u32 compute_string_length		(pcstr str)
 {
 	pcstr						i, j = str;
 	u32							count = 0;
-	while ((i = strchr(j,'/')) != 0) {
+	while ((i = strchr(j,'/')) != nullptr) {
 		j = i					= i + 1;
 		++count;
 	}
@@ -66,7 +66,7 @@ IC	void CProfiler::convert_string	(pcstr str, shared_str &out, u32 max_string_si
 	string256					m_temp;
 	pcstr						i, j = str;
 	u32							count = 0;
-	while ((i = strchr(j,'/')) != 0) {
+	while ((i = strchr(j,'/')) != nullptr) {
 		j = i					= i + 1;
 		++count;
 	}
@@ -89,7 +89,7 @@ void CProfiler::setup_timer			(pcstr timer_id, const u64 &timer_time, const u32 
 	if (i == m_timers.end()) {
 		xr_strcpy					(m_temp,timer_id);
 		pstr					j,k = m_temp;
-		while ((j = strchr(k,'/')) != 0) {
+		while ((j = strchr(k,'/')) != nullptr) {
 			*j					= 0;
 			TIMERS::iterator	m = m_timers.find(m_temp);
 			if (m == m_timers.end())

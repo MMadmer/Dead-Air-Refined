@@ -4,7 +4,7 @@
 
 class CInventoryBox : public CGameObject
 {
-    typedef CGameObject inherited;
+    using inherited = CGameObject;
 
 public:
     xr_vector<u16> m_items;
@@ -16,15 +16,15 @@ protected:
 
 public:
     CInventoryBox();
-    virtual ~CInventoryBox();
+    ~CInventoryBox() override;
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O);
+    void OnEvent(NET_Packet& P, u16 type) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Relcase(IGameObject* O) override;
     void AddAvailableItems(TIItemContainer& items_container) const;
     IC bool IsEmpty() const { return m_items.empty(); }
-    virtual void UpdateCL();
+    void UpdateCL() override;
 
     IC void set_in_use(bool status) { m_in_use = status; }
     IC bool in_use() const { return m_in_use; }

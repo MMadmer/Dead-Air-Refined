@@ -19,7 +19,7 @@ public:
     class CItemBase
     {
         xr_vector<T> m_data;
-        typedef typename xr_vector<T>::iterator ITEM_STORAGE_VEC_IT;
+        using ITEM_STORAGE_VEC_IT = typename xr_vector<T>::iterator;
 
         struct remove_text_pred
         {
@@ -85,7 +85,7 @@ public:
 
     class CObjectInfo : public CItemBase<SInfoItem>
     {
-        typedef CItemBase<SInfoItem> inherited;
+        using inherited = CItemBase<SInfoItem>;
 
 #define DELTA_HEIGHT_DEFAULT 16.f
 #define SHIFT_POS_DEFAULT Fvector().set(0.f, 2.f, 0.f)
@@ -127,7 +127,7 @@ public:
 
     class CTextInfo : public CItemBase<STextItem>
     {
-        typedef CItemBase<STextItem> inherited;
+        using inherited = CItemBase<STextItem>;
 
     public:
         void add_item(LPCSTR text, float x, float y, u32 color, u32 id = u32(-1));
@@ -182,7 +182,7 @@ public:
 
     class CLevelInfo : public CItemBase<SLevelItem>
     {
-        typedef CItemBase<SLevelItem> inherited;
+        using inherited = CItemBase<SLevelItem>;
 
     public:
         void add_item(const Fvector& pos, u32 color, u32 id = u32(-1));

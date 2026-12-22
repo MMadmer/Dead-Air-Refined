@@ -184,7 +184,7 @@ MotionID CKinematicsAnimated::LL_MotionID(LPCSTR B)
 }
 u16 CKinematicsAnimated::LL_PartID(LPCSTR B)
 {
-    if (nullptr == m_Partition)
+    if (!m_Partition)
         return BI_NONE;
     for (u16 id = 0; id < MAX_PARTS; id++)
     {
@@ -883,7 +883,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
             FS.r_close(MS);
         }
         if (create_res)
-            m_Motions.back().motions.create(_path, NULL, bones);
+            m_Motions.back().motions.create(_path, nullptr, bones);
         else
         {
             m_Motions.pop_back();

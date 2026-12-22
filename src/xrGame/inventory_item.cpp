@@ -149,7 +149,7 @@ void CInventoryItem::Load(LPCSTR section)
         m_flags.set(FAllowSprint, pSettings->read_if_exists<bool>(section, "sprint_allowed", true));
         m_fControlInertionFactor = pSettings->read_if_exists<float>(section, "control_inertion_factor", 1.0f);
     }
-    m_icon_name = READ_IF_EXISTS(pSettings, r_string, section, "icon_name", NULL);
+    m_icon_name = READ_IF_EXISTS(pSettings, r_string, section, "icon_name", nullptr);
 }
 
 void CInventoryItem::ReloadNames()
@@ -286,7 +286,7 @@ void CInventoryItem::OnEvent(NET_Packet& P, u16 type)
     {
         Fvector p;
         P.r_vec3(p);
-        CPHSynchronize* pSyncObj = NULL;
+        CPHSynchronize* pSyncObj = nullptr;
         pSyncObj = object().PHGetSyncItem(0);
         if (!pSyncObj)
             return;
@@ -651,7 +651,7 @@ void CInventoryItem::net_Export(NET_Packet& P)
         return;
     }
 
-    CPHSynchronize* pSyncObj = NULL;
+    CPHSynchronize* pSyncObj = nullptr;
     SPHNetState State;
     pSyncObj = object().PHGetSyncItem(0);
 
@@ -1229,14 +1229,14 @@ void CInventoryItem::reload(LPCSTR section)
 
 void CInventoryItem::reinit()
 {
-    m_pInventory = NULL;
+    m_pInventory = nullptr;
     m_ItemCurrPlace.type = eItemPlaceUndefined;
 }
 
 bool CInventoryItem::can_kill() const { return (false); }
-CInventoryItem* CInventoryItem::can_kill(CInventory* inventory) const { return (0); }
-const CInventoryItem* CInventoryItem::can_kill(const xr_vector<const CGameObject*>& items) const { return (0); }
-CInventoryItem* CInventoryItem::can_make_killing(const CInventory* inventory) const { return (0); }
+CInventoryItem* CInventoryItem::can_kill(CInventory* inventory) const { return (nullptr); }
+const CInventoryItem* CInventoryItem::can_kill(const xr_vector<const CGameObject*>& items) const { return (nullptr); }
+CInventoryItem* CInventoryItem::can_make_killing(const CInventory* inventory) const { return (nullptr); }
 bool CInventoryItem::ready_to_kill() const { return (false); }
 void CInventoryItem::activate_physic_shell()
 {
@@ -1254,7 +1254,7 @@ void CInventoryItem::activate_physic_shell()
 
 void CInventoryItem::UpdateXForm()
 {
-    if (0 == object().H_Parent())
+    if (!object().H_Parent())
         return;
 
     // Get access to entity and its visual

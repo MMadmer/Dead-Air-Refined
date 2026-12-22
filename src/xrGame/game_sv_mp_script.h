@@ -7,32 +7,32 @@ class game_sv_mp_script : public game_sv_mp
     using inherited = game_sv_mp;
 
 private:
-    virtual void Create(shared_str& options);
+    void Create(shared_str& options) override;
 
 public:
     game_sv_mp_script() : inherited(){};
-    virtual ~game_sv_mp_script(){};
+    ~game_sv_mp_script() override{};
     virtual void Create(LPCSTR options){};
-    virtual void Update() { inherited::Update(); };
-    virtual void OnPlayerConnect(ClientID id_who);
-    virtual void OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID);
+    void Update() override { inherited::Update(); };
+    void OnPlayerConnect(ClientID id_who) override;
+    void OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameID) override;
 
-    virtual void net_Export_State(NET_Packet& P, ClientID id_to);
-    virtual void OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender);
+    void net_Export_State(NET_Packet& P, ClientID id_to) override;
+    void OnEvent(NET_Packet& P, u16 type, u32 time, ClientID sender) override;
     virtual game_PlayerState* createPlayerState() { return inherited::createPlayerState(nullptr); };
     virtual void OnPlayerKillPlayer(ClientID id_killer, ClientID id_killed){};
-    virtual void OnPlayerHitPlayer(u16 id_hitter, u16 id_hitted, NET_Packet& P){}; //игрок получил Hit
-    virtual BOOL OnTouch(u16 eid_who, u16 eid_target, BOOL bForced = FALSE)
+    void OnPlayerHitPlayer(u16 id_hitter, u16 id_hitted, NET_Packet& P) override{}; //игрок получил Hit
+    BOOL OnTouch(u16 eid_who, u16 eid_target, BOOL bForced = FALSE) override
     {
         return true;
     }; // TRUE=allow ownership, FALSE=denied
-    virtual void OnDetach(u16 eid_who, u16 eid_target){};
+    void OnDetach(u16 eid_who, u16 eid_target) override{};
 
 protected:
     void SetHitParams(NET_Packet* P, float impulse, float power);
     float GetHitParamsPower(NET_Packet* P);
     float GetHitParamsImpulse(NET_Packet* P);
-    virtual void switch_Phase(u32 new_phase);
+    void switch_Phase(u32 new_phase) override;
     void SpawnPlayer(ClientID id, LPCSTR N, LPCSTR SkinName, RPoint rp);
 
 private:

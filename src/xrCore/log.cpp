@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include <time.h>
+#include <ctime>
 #include "resource.h"
 #include "log.h"
 #include "xrCore/Threading/Lock.hpp"
@@ -288,7 +288,7 @@ void CreateLog(bool nl)
         ForceFlushLog = true;
 }
 
-void CloseLog(void)
+void CloseLog()
 {
     ZoneScoped;
     FlushLog();

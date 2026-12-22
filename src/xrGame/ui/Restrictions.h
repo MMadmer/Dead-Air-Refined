@@ -4,11 +4,11 @@
 
 u32 get_rank(const shared_str& section);
 
-typedef struct
+struct RESTR
 {
     shared_str name;
     int n;
-} RESTR;
+};
 
 class CRestrictions
 {
@@ -45,7 +45,7 @@ private:
     using Groups = xr_map<shared_str, group_items>;
     Groups m_goups;
 
-    typedef std::pair<shared_str, u32> restr_item;
+    using restr_item = std::pair<shared_str, u32>;
     using rank_rest_vec = xr_vector<restr_item>;
     rank_rest_vec m_restrictions[_RANK_COUNT + 1];
     shared_str m_names[_RANK_COUNT];

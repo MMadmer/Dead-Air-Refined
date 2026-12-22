@@ -22,7 +22,7 @@ void CPHShell::activate(bool disable)
     if (!CPHObject::is_active())
         vis_update_deactivate();
     if (!disable)
-        EnableObject(0);
+        EnableObject(nullptr);
 }
 void CPHShell::Activate(const Fmatrix& m0, float dt01, const Fmatrix& m2, bool disable)
 {
@@ -115,7 +115,7 @@ void CPHShell::Activate(bool disable, bool not_set_bone_callbacks /*= false*/)
     {
         IKinematics* K = m_pKinematics;
         if (not_set_bone_callbacks)
-            m_pKinematics = 0;
+            m_pKinematics = nullptr;
         auto i = elements.begin(), e = elements.end();
         for (; i != e; ++i)
             (*i)->Activate(mXFORM, disable);
@@ -162,7 +162,7 @@ void CPHShell::RunSimulation(bool place_current_forms /*true*/)
 {
     if (!CPHObject::is_active())
         vis_update_deactivate();
-    EnableObject(0);
+    EnableObject(nullptr);
 
     dSpaceSetCleanup(m_space, 0);
 
@@ -201,7 +201,7 @@ void CPHShell::PureActivate()
     m_flags.set(flActive, TRUE);
     if (!CPHObject::is_active())
         vis_update_deactivate();
-    EnableObject(0);
+    EnableObject(nullptr);
     m_object_in_root.identity();
     spatial_register();
 }
@@ -211,7 +211,7 @@ void CPHShell::PresetActive()
     VERIFY(!isActive());
     if (!m_space)
     {
-        m_space = dSimpleSpaceCreate(0);
+        m_space = dSimpleSpaceCreate(nullptr);
         dSpaceSetCleanup(m_space, 0);
     }
 }
@@ -265,7 +265,7 @@ void CPHShell::Deactivate()
     if (m_space)
     {
         dSpaceDestroy(m_space);
-        m_space = NULL;
+        m_space = nullptr;
     }
     // bActive=false;
     // bActivating=false;

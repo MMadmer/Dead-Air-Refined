@@ -10,7 +10,7 @@ class CMapSpot;
 
 class CUIMapLocationHint final : public CUIFrameWindow
 {
-    typedef CUIFrameWindow inherited;
+    using inherited = CUIFrameWindow;
 
     CUIWindow* m_owner{};
     CUIFrameWindow* m_border{};

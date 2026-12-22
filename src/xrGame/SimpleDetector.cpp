@@ -5,11 +5,11 @@
 #include "xrEngine/LightAnimLibrary.h"
 #include "player_hud.h"
 
-CSimpleDetector::CSimpleDetector(void) { m_artefacts.m_af_rank = 1; }
-CSimpleDetector::~CSimpleDetector(void) {}
+CSimpleDetector::CSimpleDetector() { m_artefacts.m_af_rank = 1; }
+CSimpleDetector::~CSimpleDetector() {}
 void CSimpleDetector::CreateUI()
 {
-    R_ASSERT(NULL == m_ui);
+    R_ASSERT(!m_ui);
     m_ui = xr_new<CUIArtefactDetectorSimple>();
     ui().construct(this);
 }

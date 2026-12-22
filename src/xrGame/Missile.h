@@ -6,7 +6,7 @@ struct dContact;
 struct SGameMtl;
 class CMissile : public CHudItemObject
 {
-    typedef CHudItemObject inherited;
+    using inherited = CHudItemObject;
 
 public:
     enum EMissileStates

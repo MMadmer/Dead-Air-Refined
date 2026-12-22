@@ -3,8 +3,8 @@
 template <typename _Object>
 class CStateControlHide : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
     bool m_cover_reached;
 
@@ -20,15 +20,15 @@ class CStateControlHide : public CState<_Object>
 
 public:
     CStateControlHide(_Object* obj) : inherited(obj) {}
-    virtual ~CStateControlHide() {}
-    virtual void initialize();
-    virtual void execute();
+    ~CStateControlHide() override {}
+    void initialize() override;
+    void execute() override;
 
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual bool check_completion();
-    virtual bool check_start_conditions();
+    void finalize() override;
+    void critical_finalize() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    bool check_completion() override;
+    bool check_start_conditions() override;
 
 private:
     void select_target_point();

@@ -26,7 +26,7 @@ using GAME_MAPS = xr_map<shared_str, CUICustomMap*>;
 
 class CUIMapWnd final : public CUIWindow, public CUIWndCallback
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 private:
     bool m_view_actor;
@@ -120,16 +120,16 @@ protected:
 
 public:
     CUIMapWnd(UIHint* hint);
-    virtual ~CUIMapWnd();
+    ~CUIMapWnd() override;
 
     virtual bool Init(cpcstr xml_name, cpcstr start_from, bool critical = true);
     // the same from a document already in memory - a module's PDA layout describes its map
     // slot at run time (CUIPdaLayout)
     bool InitFromXml(CUIXml& xml, cpcstr start_from, bool critical = true);
-    virtual void Show(bool status);
-    virtual void Draw();
-    virtual void Reset();
-    virtual void Update();
+    void Show(bool status) override;
+    void Draw() override;
+    void Reset() override;
+    void Update() override;
     void DrawHint();
 
     void MoveMap(Fvector2 const& pos_delta);
@@ -146,11 +146,11 @@ public:
     void HideHint(CUIWindow* parent);
     void HideCurHint();
     void Hint(const shared_str& text);
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
     void SetTargetMap(CUICustomMap* m, bool bZoomIn = false);
     void SetTargetMap(CUICustomMap* m, const Fvector2& pos, bool bZoomIn = false);

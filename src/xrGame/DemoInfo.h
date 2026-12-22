@@ -51,7 +51,7 @@ private:
 class demo_info : private Noncopyable
 {
 private:
-    typedef xr_vector<demo_player_info*> players_coll_t;
+    using players_coll_t = xr_vector<demo_player_info*>;
     shared_str m_map_name;
     shared_str m_map_version;
     shared_str m_game_type;
@@ -64,7 +64,7 @@ public:
     demo_info();
     ~demo_info();
 
-    typedef bool (*sorting_less_comparator)(demo_player_info const*, demo_player_info const*);
+    using sorting_less_comparator = bool (*)(demo_player_info const*, demo_player_info const*);
 
     void read_from_file(CStreamReader* file_to_read);
     void write_to_file(IWriter* file_to_write) const;

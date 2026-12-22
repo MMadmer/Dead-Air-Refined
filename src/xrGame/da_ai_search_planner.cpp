@@ -177,7 +177,7 @@ public:
         movement.set_body_state(eBodyStateStand);
         movement.set_movement_type(eMovementTypeWalk);
         aim_ready();
-        object().agent_manager().member().member(m_object).cover(0);
+        object().agent_manager().member().member(m_object).cover(nullptr);
         m_last_hit_time = last_hit_time();
         m_destination = u32(-1);
         m_goal = u32(-1);

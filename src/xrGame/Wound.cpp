@@ -22,7 +22,7 @@ CWound::CWound(u16 bone_num)
     m_fDropTime = 0.f;
 }
 
-CWound::~CWound(void) {}
+CWound::~CWound() {}
 #define WOUND_MAX 10.f
 
 // serialization

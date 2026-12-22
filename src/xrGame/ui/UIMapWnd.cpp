@@ -35,12 +35,12 @@ void MapLocationRelcaseAll(CMapLocation* ml)
 CUIMapWnd::CUIMapWnd(UIHint* hint)
     : CUIWindow("CUIMapWnd"), m_ActionPlanner(nullptr)
 {
-    m_tgtMap = NULL;
-    m_GlobalMap = NULL;
+    m_tgtMap = nullptr;
+    m_GlobalMap = nullptr;
     m_view_actor = false;
     m_prev_actor_pos.set(0, 0);
     m_currentZoom = 1.0f;
-    m_map_location_hint = NULL;
+    m_map_location_hint = nullptr;
     m_map_move_step = 10.0f;
     /*
     #ifdef DEBUG
@@ -395,7 +395,7 @@ void CUIMapWnd::MapLocationRelcase(CMapLocation* ml)
     {
         CMapSpot* ms = smart_cast<CMapSpot*>(owner);
         if (ms && ms->MapLocation() == ml) // CUITaskItem also can be a HintOwner
-            m_map_location_hint->SetOwner(NULL);
+            m_map_location_hint->SetOwner(nullptr);
     }
 }
 
@@ -520,7 +520,7 @@ bool CUIMapWnd::OnMouseAction(float x, float y, EUIMessages mouse_action)
         switch (mouse_action)
         {
         case WINDOW_RBUTTON_UP:
-            ActivatePropertiesBox(NULL);
+            ActivatePropertiesBox(nullptr);
             break;
 
         case WINDOW_MOUSE_MOVE:
@@ -614,8 +614,8 @@ void CUIMapWnd::ActivatePropertiesBox(CUIWindow* w)
     // Только для меток игрока
     if (m_cur_location->IsUserDefined())
     {
-        m_UIPropertiesBox->AddItem("st_pda_change_spot_hint", NULL, MAP_CHANGE_SPOT_HINT_ACT); // Изменяем название метки
-        m_UIPropertiesBox->AddItem("st_pda_delete_spot", NULL, MAP_REMOVE_SPOT_ACT); // Удаляем метку
+        m_UIPropertiesBox->AddItem("st_pda_change_spot_hint", nullptr, MAP_CHANGE_SPOT_HINT_ACT); // Изменяем название метки
+        m_UIPropertiesBox->AddItem("st_pda_delete_spot", nullptr, MAP_REMOVE_SPOT_ACT); // Удаляем метку
     }
 
     if (m_UIPropertiesBox->GetItemsCount() > 0)
@@ -743,7 +743,7 @@ void CUIMapWnd::ViewActor()
     Fvector v = Level().CurrentEntity()->Position();
     m_prev_actor_pos.set(v.x, v.z);
 
-    CUICustomMap* lm = NULL;
+    CUICustomMap* lm = nullptr;
     u16 idx = GetIdxByName(Level().name());
     if (idx != u16(-1))
     {
@@ -827,7 +827,7 @@ void CUIMapWnd::HideHint(CUIWindow* parent)
     }
 }
 
-void CUIMapWnd::HideCurHint() { m_map_location_hint->SetOwner(NULL); }
+void CUIMapWnd::HideCurHint() { m_map_location_hint->SetOwner(nullptr); }
 void CUIMapWnd::Hint(const shared_str& text)
 {
     /*

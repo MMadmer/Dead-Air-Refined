@@ -3,22 +3,22 @@
 
 class CCat : public CBaseMonster
 {
-    typedef CBaseMonster inherited;
+    using inherited = CBaseMonster;
 
 public:
     CCat();
-    virtual ~CCat();
+    ~CCat() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void reinit();
+    void Load(LPCSTR section) override;
+    void reinit() override;
 
-    virtual void UpdateCL();
+    void UpdateCL() override;
 
-    virtual void CheckSpecParams(u32 spec_params);
+    void CheckSpecParams(u32 spec_params) override;
 
     void try_to_jump();
 
-    virtual void HitEntityInJump(const CEntity* pEntity);
+    void HitEntityInJump(const CEntity* pEntity) override;
 
     pcstr get_monster_class_name() override { return "cat"; }
 

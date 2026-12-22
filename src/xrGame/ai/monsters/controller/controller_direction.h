@@ -8,7 +8,7 @@ class CController;
 
 class CControllerDirection : public CControlDirectionBase
 {
-    typedef CControlDirectionBase inherited;
+    using inherited = CControlDirectionBase;
 
     CController* m_controller;
 
@@ -21,8 +21,8 @@ class CControllerDirection : public CControlDirectionBase
     Fvector m_head_look_point;
 
 public:
-    virtual void reinit();
-    virtual void update_schedule();
+    void reinit() override;
+    void update_schedule() override;
 
     void head_look_point(const Fvector& look_point);
     Fvector& get_head_look_point() { return m_head_look_point; }

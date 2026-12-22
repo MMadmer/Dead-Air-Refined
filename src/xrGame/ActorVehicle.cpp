@@ -101,7 +101,7 @@ void CActor::detach_Vehicle()
     r_model_yaw = -m_holder->Camera()->yaw;
     r_torso.yaw = r_model_yaw;
     r_model_yaw_dest = r_model_yaw;
-    m_holder = NULL;
+    m_holder = nullptr;
     SetCallbacks();
     IKinematicsAnimated* V = smart_cast<IKinematicsAnimated*>(Visual());
     R_ASSERT(V);
@@ -140,7 +140,7 @@ bool CActor::use_Vehicle(CHolderCustom* object)
                 if (pCamBobbing)
                 {
                     Cameras().RemoveCamEffector(eCEBobbing);
-                    pCamBobbing = NULL;
+                    pCamBobbing = nullptr;
                 }
 
                 attach_Vehicle(vehicle);

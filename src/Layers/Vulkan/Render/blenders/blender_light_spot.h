@@ -14,9 +14,9 @@ public:
     CBlender_accum_volumetric_msaa(pcstr name, pcstr definition)
         : Name(name), Definition(definition) {}
 
-    virtual LPCSTR getComment() { return "INTERNAL: accumulate spot light msaa"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: accumulate spot light msaa"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

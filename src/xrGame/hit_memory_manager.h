@@ -26,8 +26,8 @@ class CAI_Stalker;
 class CHitMemoryManager
 {
 public:
-    typedef MemorySpace::CHitObject CHitObject;
-    typedef xr_vector<CHitObject> HITS;
+    using CHitObject = MemorySpace::CHitObject;
+    using HITS = xr_vector<CHitObject>;
 
 private:
     struct CDelayedHitObject
@@ -37,7 +37,7 @@ private:
     };
 
 private:
-    typedef xr_vector<CDelayedHitObject> DELAYED_HIT_OBJECTS;
+    using DELAYED_HIT_OBJECTS = xr_vector<CDelayedHitObject>;
 
 private:
     CCustomMonster* m_object;

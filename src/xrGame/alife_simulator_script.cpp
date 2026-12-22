@@ -23,8 +23,8 @@
 
 #include "xrNetServer/NET_Messages.h"
 
-typedef xr_vector<std::pair<shared_str, int>> STORY_PAIRS;
-typedef STORY_PAIRS SPAWN_STORY_PAIRS;
+using STORY_PAIRS = xr_vector<std::pair<shared_str, int>>;
+using SPAWN_STORY_PAIRS = STORY_PAIRS;
 LPCSTR _INVALID_STORY_ID = "INVALID_STORY_ID";
 LPCSTR _INVALID_SPAWN_STORY_ID = "INVALID_SPAWN_STORY_ID";
 STORY_PAIRS story_ids;
@@ -109,12 +109,12 @@ void generate_story_ids(STORY_PAIRS& result, _id_type INVALID_ID, LPCSTR section
 
 void kill_entity0(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, const GameGraph::_GRAPH_ID& game_vertex_id)
 {
-    alife->kill_entity(monster, game_vertex_id, 0);
+    alife->kill_entity(monster, game_vertex_id, nullptr);
 }
 
 void kill_entity1(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster)
 {
-    alife->kill_entity(monster, monster->m_tGraphID, 0);
+    alife->kill_entity(monster, monster->m_tGraphID, nullptr);
 }
 
 void add_in_restriction(CALifeSimulator* alife, CSE_ALifeMonsterAbstract* monster, ALife::_OBJECT_ID id)
@@ -186,7 +186,7 @@ CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self, LPCSTR section
     if (!object)
     {
         Msg("! invalid parent id [%d] specified", id_parent);
-        return (0);
+        return (nullptr);
     }
 
     if (!object->m_bOnline)
@@ -244,14 +244,14 @@ CSE_Abstract* CALifeSimulator__spawn_ammo(CALifeSimulator* self, LPCSTR section,
 {
     //	if (id_parent == ALife::_OBJECT_ID(-1))
     //		return (self->spawn_item(section,position,level_vertex_id,game_vertex_id,id_parent));
-    CSE_ALifeDynamicObject* object = 0;
+    CSE_ALifeDynamicObject* object = nullptr;
     if (id_parent != ALife::_OBJECT_ID(-1))
     {
         object = ai().alife().objects().object(id_parent, true);
         if (!object)
         {
             GEnv.ScriptEngine->script_log(LuaMessageType::Error, "! invalid parent id [%u] specified", id_parent);
-            return (0);
+            return (nullptr);
         }
     }
 
@@ -603,7 +603,7 @@ struct dummy {
 
 void CALifeSimulator::validate			()
 {
-	typedef CALifeSpawnRegistry::SPAWN_GRAPH::const_vertex_iterator	const_vertex_iterator;
+	using const_vertex_iterator = CALifeSpawnRegistry::SPAWN_GRAPH::const_vertex_iterator;
 	const_vertex_iterator		I = spawns().spawns().vertices().begin();
 	const_vertex_iterator		E = spawns().spawns().vertices().end();
 	for ( ; I != E; ++I) {

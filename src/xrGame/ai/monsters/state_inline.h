@@ -174,7 +174,7 @@ void CStateAbstract::fill_data_with(void* ptr_src, u32 size)
 TEMPLATE_SPECIALIZATION
 void CStateAbstract::add_debug_info(debug::text_tree& root_s)
 {
-    typedef debug::text_tree TextTree;
+    using TextTree = debug::text_tree;
     if (!substates.size())
     {
         root_s.add_line("Current");
@@ -205,7 +205,7 @@ TEMPLATE_SPECIALIZATION
 CStateAbstract* CStateAbstract::get_state_current()
 {
     if (substates.empty() || (current_substate == u32(-1)))
-        return 0;
+        return nullptr;
 
     auto it = substates.find(current_substate);
     VERIFY(it != substates.end());

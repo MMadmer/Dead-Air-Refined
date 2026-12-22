@@ -191,7 +191,7 @@ extern "C" int dCylBox(const dVector3 p1, const dMatrix3 R1, const dReal radius,
     int skip)
 {
     dVector3 p, pp, normalC;
-    const dReal* normalR = 0;
+    const dReal* normalR = nullptr;
     dReal B1, B2, B3, R11, R12, R13, R21, R22, R23, R31, R32, R33, Q11, Q12, Q13, Q21, Q22, Q23, Q31, Q32, Q33, s, s2,
         l, sQ21, sQ22, sQ23;
     int i, invert_normal;
@@ -645,7 +645,7 @@ extern "C" int dCylCyl(const dVector3 p1, const dMatrix3 R1, const dReal radius1
     dContactGeom* contact, int skip)
 {
     dVector3 p, pp1, pp2, normalC;
-    const dReal* normalR = 0;
+    const dReal* normalR = nullptr;
     dReal hlz1, hlz2, s, s2;
     int i, invert_normal;
 
@@ -1115,7 +1115,7 @@ int dCollideCylS(dxGeom* o1, dxGeom* o2, int flags, dContactGeom* contact, int s
     const dReal* p2 = dGeomGetPosition(o2);
     const dReal* R = dGeomGetRotation(o1);
     dVector3 p, normalC, normal;
-    const dReal* normalR = 0;
+    const dReal* normalR = nullptr;
     dReal cylRadius;
     dReal hl;
     dGeomCylinderGetParams(o1, &cylRadius, &hl);
@@ -1547,7 +1547,7 @@ static dColliderFn* dCylinderColliderFn(int num)
         return (dColliderFn*)&dCollideCylCyl;
     if (num == dPlaneClass)
         return (dColliderFn*)&dCollideCylPlane;
-    return 0;
+    return nullptr;
 }
 
 static void dCylinderAABB(dxGeom* geom, dReal aabb[6])
@@ -1580,8 +1580,8 @@ dxGeom* dCreateCylinder(dSpaceID space, dReal r, dReal lz)
         c.bytes = sizeof(dxCylinder);
         c.collider = &dCylinderColliderFn;
         c.aabb = &dCylinderAABB;
-        c.aabb_test = 0;
-        c.dtor = 0;
+        c.aabb_test = nullptr;
+        c.dtor = nullptr;
         dCylinderClassUser = dCreateGeomClass(&c);
     }
 

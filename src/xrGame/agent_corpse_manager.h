@@ -16,7 +16,7 @@ class CMemberOrder;
 class CAgentCorpseManager
 {
 public:
-    typedef xr_vector<CMemberCorpse> MEMBER_CORPSES;
+    using MEMBER_CORPSES = xr_vector<CMemberCorpse>;
 
 private:
     MEMBER_CORPSES m_corpses;

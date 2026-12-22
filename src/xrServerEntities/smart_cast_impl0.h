@@ -21,37 +21,35 @@ struct CTypeHelper
     template <typename T1>
     struct add
     {
-        typedef typename T1::Head Head;
+        using Head = typename T1::Head;
 
         template <bool a>
         struct selector
         {
-            typedef Loki::Typelist<Loki::Typelist<typename Head::Head, Loki::Typelist<P, typename Head::Tail>>,
-            typename Loki::TL::Erase<List, Head>::Result>
-            result;
+            using result = Loki::Typelist<Loki::Typelist<typename Head::Head, Loki::Typelist<P, typename Head::Tail>>, typename Loki::TL::Erase<List, Head>::Result>;
         };
 
         template <>
         struct selector<false>
         {
-            typedef typename add<typename T1::Tail>::result result;
+            using result = typename add<typename T1::Tail>::result;
         };
 
-        typedef typename selector<is_type<T, typename Head::Head>::value>::result result;
+        using result = typename selector<is_type<T, typename Head::Head>::value>::result;
     };
 
     template <>
     struct add<Loki::NullType>
     {
-        typedef Loki::Typelist<Loki::Typelist<T, Loki::Typelist<P, Loki::NullType>>, List> result;
+        using result = Loki::Typelist<Loki::Typelist<T, Loki::Typelist<P, Loki::NullType>>, List>;
     };
 
-    typedef typename add<List>::result result;
+    using result = typename add<List>::result;
 };
 };
 
 #define cast_type_list Loki::NullType
-#define add_to_cast_list(B, A) typedef SmartDynamicCast::CTypeHelper<cast_type_list, A, B>::result TypeList_##A##B
+#define add_to_cast_list(B, A) using TypeList_##A##B = SmartDynamicCast::CTypeHelper<cast_type_list, A, B>::result
 #define save_cast_list(B, A) TypeList_##A##B
 
 #define DECLARE_SPECIALIZATION(B, A, C)\

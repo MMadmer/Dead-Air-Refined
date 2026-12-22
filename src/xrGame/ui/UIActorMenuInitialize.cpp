@@ -486,16 +486,16 @@ void CUIActorMenu::InitSounds(CUIXml& uiXml)
 {
     XML_NODE stored_root = uiXml.GetLocalRoot();
     uiXml.SetLocalRoot(uiXml.NavigateToNode("action_sounds", 0));
-    sounds[eSndOpen].create(uiXml.Read("snd_open", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eSndClose].create(uiXml.Read("snd_close", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eItemToSlot].create(uiXml.Read("snd_item_to_slot", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eItemToBelt].create(uiXml.Read("snd_item_to_belt", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eItemToRuck].create(uiXml.Read("snd_item_to_ruck", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eProperties].create(uiXml.Read("snd_properties", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eDropItem].create(uiXml.Read("snd_drop_item", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eAttachAddon].create(uiXml.Read("snd_attach_addon", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eDetachAddon].create(uiXml.Read("snd_detach_addon", 0, NULL), st_Effect, sg_SourceType);
-    sounds[eItemUse].create(uiXml.Read("snd_item_use", 0, NULL), st_Effect, sg_SourceType);
+    sounds[eSndOpen].create(uiXml.Read("snd_open", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eSndClose].create(uiXml.Read("snd_close", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eItemToSlot].create(uiXml.Read("snd_item_to_slot", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eItemToBelt].create(uiXml.Read("snd_item_to_belt", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eItemToRuck].create(uiXml.Read("snd_item_to_ruck", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eProperties].create(uiXml.Read("snd_properties", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eDropItem].create(uiXml.Read("snd_drop_item", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eAttachAddon].create(uiXml.Read("snd_attach_addon", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eDetachAddon].create(uiXml.Read("snd_detach_addon", 0, nullptr), st_Effect, sg_SourceType);
+    sounds[eItemUse].create(uiXml.Read("snd_item_use", 0, nullptr), st_Effect, sg_SourceType);
     uiXml.SetLocalRoot(stored_root);
 }
 

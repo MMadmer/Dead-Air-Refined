@@ -10,9 +10,9 @@
 class CExoOutfit : public CCustomOutfit
 {
 private:
-    typedef CCustomOutfit inherited;
+    using inherited = CCustomOutfit;
 
 public:
-    CExoOutfit(void);
-    virtual ~CExoOutfit(void);
+    CExoOutfit();
+    ~CExoOutfit() override;
 };

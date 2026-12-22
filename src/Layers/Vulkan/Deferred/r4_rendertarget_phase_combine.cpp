@@ -226,7 +226,7 @@ void CRenderTarget::phase_combine()
         split_the_scene_to_minimize_wait = TRUE;
 
     // draw skybox
-    if (1)
+    if (true)
     {
         //	Moved to shader!
         // RCache.set_ColorWriteEnable					();
@@ -623,20 +623,20 @@ void CRenderTarget::phase_combine()
         if (PP_Complex)
             u_setrt(RCache, rt_Generic, nullptr, nullptr, rt_Base_Depth); // LDR RT
         else
-            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, get_base_zb());
+            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
     }
     else
     {
         if (PP_Complex)
             u_setrt(RCache, rt_Color, nullptr, nullptr, rt_Base_Depth); // LDR RT
         else
-            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), 0, 0, get_base_zb());
+            u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
     }
     //. u_setrt				( Device.dwWidth,Device.dwHeight, get_base_rt(), NULL, NULL, get_base_zb());
     RCache.set_CullMode(CULL_NONE);
     RCache.set_Stencil(FALSE);
 
-    if (1)
+    if (true)
     {
         PIX_EVENT(combine_2);
 
@@ -811,7 +811,7 @@ void CRenderTarget::phase_combine()
         saved_dbg_planes = dbg_planes;
     else
         dbg_planes = saved_dbg_planes;
-    if (1)
+    if (true)
         for (u32 it = 0; it < dbg_planes.size(); it++)
         {
             Fplane& P = dbg_planes[it];
@@ -842,7 +842,7 @@ void CRenderTarget::phase_combine()
         saved_dbg_lines = dbg_lines;
     else
         dbg_lines = saved_dbg_lines;
-    if (1)
+    if (true)
         for (u32 it = 0; it < dbg_lines.size(); it++)
         {
             RCache.dbg_DrawLINE(Fidentity, dbg_lines[it].P0, dbg_lines[it].P1, dbg_lines[it].color);
@@ -922,8 +922,8 @@ if (0)		{
 void CRenderTarget::phase_wallmarks()
 {
     // Targets
-    RCache.set_RT(NULL, 2);
-    RCache.set_RT(NULL, 1);
+    RCache.set_RT(nullptr, 2);
+    RCache.set_RT(nullptr, 1);
     u_setrt(RCache, rt_Color, nullptr, nullptr, rt_MSAADepth);
     // Stencil	- draw only where stencil >= 0x1
     RCache.set_Stencil(TRUE, gvk::CMP_LESSEQUAL, 0x01, 0xff, 0x00);

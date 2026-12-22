@@ -42,7 +42,7 @@ class CGameObject;
 
 namespace MemorySpace
 {
-typedef u64 squad_mask_type;
+using squad_mask_type = u64;
 
 struct CNotYetVisibleObject
 {
@@ -138,7 +138,7 @@ struct CMemoryObject : public SMemoryObject
 
 struct CVisibleObject : CMemoryObject<CGameObject>
 {
-    typedef CMemoryObject<CGameObject> inherited;
+    using inherited = CMemoryObject<CGameObject>;
     _flags<squad_mask_type> m_visible;
 
 public:

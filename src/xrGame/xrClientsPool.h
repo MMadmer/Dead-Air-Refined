@@ -36,7 +36,7 @@ private:
         bool operator()(dclient const& right) const;
     }; // struct pooled_client_finder
 
-    typedef xr_vector<dclient> dclients_t;
+    using dclients_t = xr_vector<dclient>;
     dclients_t m_dclients;
 }; // class xrClientsPool
 

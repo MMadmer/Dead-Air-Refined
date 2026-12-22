@@ -9,7 +9,7 @@ class game_cl_mp;
 
 class UIGameMP : public CUIGameCustom
 {
-    typedef CUIGameCustom inherited;
+    using inherited = CUIGameCustom;
 
 public:
     UIGameMP();

@@ -54,7 +54,7 @@ CSoundMemoryManager::~CSoundMemoryManager()
 void CSoundMemoryManager::Load(LPCSTR section) {}
 void CSoundMemoryManager::reinit()
 {
-    m_sounds = 0;
+    m_sounds = nullptr;
     m_priorities.clear();
     m_last_sound_time = 0;
     m_sound_threshold = m_min_sound_threshold;
@@ -467,7 +467,7 @@ void CSoundMemoryManager::load(IReader& packet)
     if (!m_object->g_Alive())
         return;
 
-    typedef CClientSpawnManager::CALLBACK_TYPE CALLBACK_TYPE;
+    using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
     CALLBACK_TYPE callback;
     callback.bind(&m_object->memory(), &CMemoryManager::on_requested_spawn);
 
@@ -481,7 +481,7 @@ void CSoundMemoryManager::load(IReader& packet)
         if (delayed_object.m_object_id != ALife::_OBJECT_ID(-1))
             object.m_object = smart_cast<CGameObject*>(Level().Objects.net_Find(delayed_object.m_object_id));
         else
-            object.m_object = 0;
+            object.m_object = nullptr;
 
         // object params
         object.m_object_params.m_level_vertex_id = packet.r_u32();

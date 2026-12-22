@@ -38,7 +38,7 @@ public:
         T* my_ptr;
 
     public:
-        iterator() { my_ptr = 0; }
+        iterator() { my_ptr = nullptr; }
         iterator(T* i) { my_ptr = i; }
         iterator operator++() { return my_ptr = ((my_ptr)->next); }
         T* operator*() { return my_ptr; }
@@ -52,7 +52,7 @@ public:
         *(last_tome) = item;
         item->tome = last_tome;
         last_tome = &((item)->next);
-        item->next = 0;
+        item->next = nullptr;
         size++;
     }
     void move_items(CPHItemList<T>& source_list)
@@ -81,11 +81,11 @@ public:
     void empty()
     {
         last_tome = &first_next;
-        first_next = 0;
+        first_next = nullptr;
         size = 0;
     }
     iterator begin() { return iterator(first_next); }
-    iterator end() { return iterator(0); }
+    iterator end() { return iterator(nullptr); }
 };
 
 template <class T>
@@ -99,8 +99,8 @@ public:
     }
 };
 #define DEFINE_PHITEM_LIST(T, N, I)\
-    typedef CPHItemList<T> N;\
-    typedef CPHItemList<T>::iterator I;
+    using N = CPHItemList<T>;\
+    using I = CPHItemList<T>::iterator;
 #define DEFINE_PHITEM_STACK(T, N, I)\
-    typedef CPHItemStack<T> N;\
-    typedef CPHItemStack<T>::iterator I;
+    using N = CPHItemStack<T>;\
+    using I = CPHItemStack<T>::iterator;

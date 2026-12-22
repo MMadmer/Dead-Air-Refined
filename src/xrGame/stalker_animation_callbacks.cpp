@@ -14,7 +14,7 @@
 #include "game_object_space.h"
 #include "EffectorShot.h"
 
-typedef CStalkerAnimationManager::callback_params callback_params;
+using callback_params = CStalkerAnimationManager::callback_params;
 
 // A config bone index, validated. This was not a "possible error" but a WRITE PAST THE
 // ARRAY: the bone name comes from the NPC section (bone_head/bone_shoulder/bone_spin),
@@ -145,7 +145,7 @@ void CStalkerAnimationManager::assign_bone_callbacks()
 
     m_head_params.m_rotation = &object().sight().current_head_rotation();
     m_head_params.m_object = &object();
-    m_head_params.m_blend = 0;
+    m_head_params.m_blend = nullptr;
     m_head_params.m_forward = true;
 
     if (CBoneInstance* bone = config_bone(kinematics, section, "bone_head"))
@@ -153,7 +153,7 @@ void CStalkerAnimationManager::assign_bone_callbacks()
 
     m_shoulder_params.m_rotation = &object().sight().current_shoulder_rotation();
     m_shoulder_params.m_object = &object();
-    m_shoulder_params.m_blend = 0;
+    m_shoulder_params.m_blend = nullptr;
     m_shoulder_params.m_forward = true;
 
     if (CBoneInstance* bone = config_bone(kinematics, section, "bone_shoulder"))
@@ -161,7 +161,7 @@ void CStalkerAnimationManager::assign_bone_callbacks()
 
     m_spine_params.m_rotation = &object().sight().current_spine_rotation();
     m_spine_params.m_object = &object();
-    m_spine_params.m_blend = 0;
+    m_spine_params.m_blend = nullptr;
     m_spine_params.m_forward = true;
 
     if (CBoneInstance* bone = config_bone(kinematics, section, "bone_spin"))
@@ -224,13 +224,13 @@ void CStalkerAnimationManager::remove_bone_callbacks()
     LPCSTR section = object().cNameSect().c_str();
 
     if (CBoneInstance* bone = config_bone(kinematics, section, "bone_head"))
-        bone->set_callback(bctCustom, 0, 0);
+        bone->set_callback(bctCustom, nullptr, nullptr);
 
     if (CBoneInstance* bone = config_bone(kinematics, section, "bone_shoulder"))
-        bone->set_callback(bctCustom, 0, 0);
+        bone->set_callback(bctCustom, nullptr, nullptr);
 
     if (CBoneInstance* bone = config_bone(kinematics, section, "bone_spin"))
-        bone->set_callback(bctCustom, 0, 0);
+        bone->set_callback(bctCustom, nullptr, nullptr);
 }
 
 bool CStalkerAnimationManager::forward_blend_callbacks() const

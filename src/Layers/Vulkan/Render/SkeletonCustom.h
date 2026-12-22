@@ -105,7 +105,7 @@ struct dbg_marker
 
 class CKinematics : public FHierrarhyVisual, public IKinematics
 {
-    typedef FHierrarhyVisual inherited;
+    using inherited = FHierrarhyVisual;
     friend class CBoneData;
     friend class CSkeletonX;
 
@@ -129,8 +129,8 @@ public:
 
     virtual void CalculateBonesAdditionalTransforms(
         const CBoneData* bd, CBoneInstance& bi, const Fmatrix* parent, u8 mask_channel = (1 << 0)); //--#SM+#--
-    virtual void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset); //--#SM+#--
-    virtual void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE); //--#SM+#--
+    void LL_AddTransformToBone(KinematicsABT::additional_bone_transform& offset) override; //--#SM+#--
+    void LL_ClearAdditionalTransform(u16 bone_id = BI_NONE) override; //--#SM+#--
 public:
     dxRender_Visual* m_lod;
 
@@ -187,7 +187,7 @@ public:
 
 public:
     CKinematics();
-    virtual ~CKinematics();
+    ~CKinematics() override;
 
     // Low level interface
     u16 LL_BoneID(LPCSTR B) override;
@@ -342,5 +342,5 @@ private:
     motion_history m_motion;
 };
 
-IC CKinematics* PCKinematics(dxRender_Visual* V) { return V ? (CKinematics*)V->dcast_PKinematics() : 0; }
+IC CKinematics* PCKinematics(dxRender_Visual* V) { return V ? (CKinematics*)V->dcast_PKinematics() : nullptr; }
 } // namespace xray::render::RENDER_NAMESPACE

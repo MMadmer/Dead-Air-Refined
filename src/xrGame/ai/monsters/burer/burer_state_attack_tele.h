@@ -11,7 +11,7 @@ class CStateBurerAttackTele : public CState<Object>
     //static constexpr float HEAD_OFFSET_OUTDOOR = 5.f;
 
 private:
-    typedef CState<Object> inherited;
+    using inherited = CState<Object>;
 
     xr_vector<CPhysicsShellHolder*> tele_objects;
     CPhysicsShellHolder* selected_object;
@@ -31,13 +31,13 @@ private:
 public:
     CStateBurerAttackTele(Object* obj);
 
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual bool check_start_conditions();
-    virtual bool check_completion();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void critical_finalize() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    bool check_start_conditions() override;
+    bool check_completion() override;
 
 private:
     // Поиск объектов для телекинеза

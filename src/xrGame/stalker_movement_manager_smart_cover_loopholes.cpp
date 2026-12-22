@@ -40,7 +40,7 @@ float stalker_movement_manager_smart_cover::enter_path(LoopholePath* result, Fve
 
     float value = flt_max;
 
-    typedef smart_cover::cover::Loopholes Loopholes;
+    using Loopholes = smart_cover::cover::Loopholes;
 
     Loopholes const& loopholes = cover.get_description()->loopholes();
     Loopholes::const_iterator i = loopholes.begin();
@@ -93,8 +93,8 @@ void stalker_movement_manager_smart_cover::build_enter_path()
     }
     else
     {
-        m_current_transition = 0;
-        m_current_transition_animation = 0;
+        m_current_transition = nullptr;
+        m_current_transition_animation = nullptr;
     }
 }
 
@@ -141,7 +141,7 @@ bool stalker_movement_manager_smart_cover::test_pick(Fvector source, Fvector des
     float range = distance;
     parameters params(range, object());
     collide::ray_defs ray_defs(source, direction, distance, CDB::OPT_CULL, collide::rqtStatic);
-    Level().ObjectSpace.RayQuery(m_ray_query_storage, ray_defs, &test_pick::callback, &params, NULL, NULL);
+    Level().ObjectSpace.RayQuery(m_ray_query_storage, ray_defs, &test_pick::callback, &params, nullptr, nullptr);
     return (range == distance);
 }
 
@@ -149,15 +149,15 @@ stalker_movement_manager_smart_cover::transition_action const& stalker_movement_
     smart_cover::cover const& cover, shared_str const& loophole_id0, shared_str const& loophole_id1,
     Fvector const& position, Fvector& result_position, u32& result_vertex_id, EBodyState* target_body_state) const
 {
-    typedef smart_cover::description::TransitionGraph::CEdge edge_type;
-    typedef smart_cover::description::ActionsList ActionsList;
+    using edge_type = smart_cover::description::TransitionGraph::CEdge;
+    using ActionsList = smart_cover::description::ActionsList;
     // typedef smart_cover::transitions::action action;
 
     edge_type const* edge = cover.get_description()->transitions().edge(loophole_id0, loophole_id1);
     VERIFY(edge);
     ActionsList const& actions = edge->data();
 
-    transition_action const* result = 0;
+    transition_action const* result = nullptr;
     float min_distance_sqr = flt_max;
 
     EBodyState result_body_state = eBodyStateDummy;
@@ -169,7 +169,7 @@ stalker_movement_manager_smart_cover::transition_action const& stalker_movement_
         if (!(*i)->applicable())
             continue;
 
-        typedef smart_cover::transitions::action::Animations Animations;
+        using Animations = smart_cover::transitions::action::Animations;
         Animations::const_iterator I = (*i)->animations().begin();
         Animations::const_iterator E = (*i)->animations().end();
         for (; I != E; ++I)
@@ -223,9 +223,9 @@ stalker_movement_manager_smart_cover::transition_action const& stalker_movement_
 stalker_movement_manager_smart_cover::transition_action const& stalker_movement_manager_smart_cover::action(
     smart_cover::cover const& cover, shared_str const& loophole_id0, shared_str const& loophole_id1) const
 {
-    typedef smart_cover::description::TransitionGraph::CEdge edge_type;
-    typedef smart_cover::description::ActionsList ActionsList;
-    typedef smart_cover::transitions::action action;
+    using edge_type = smart_cover::description::TransitionGraph::CEdge;
+    using ActionsList = smart_cover::description::ActionsList;
+    using action = smart_cover::transitions::action;
 
     edge_type const* edge = cover.get_description()->transitions().edge(loophole_id0, loophole_id1);
     VERIFY(edge);
@@ -253,7 +253,7 @@ void stalker_movement_manager_smart_cover::build_exit_path()
     VERIFY(m_current.cover_loophole());
     smart_cover::loophole const& cur_loophole = *m_current.cover_loophole();
 
-    typedef smart_cover::cover::Loopholes Loopholes;
+    using Loopholes = smart_cover::cover::Loopholes;
     Loopholes const& loopholes = cur_cover.get_description()->loopholes();
     Loopholes::const_iterator I = loopholes.begin();
     Loopholes::const_iterator E = loopholes.end();
@@ -303,8 +303,8 @@ void stalker_movement_manager_smart_cover::build_exit_path()
     }
     else
     {
-        m_current_transition = 0;
-        m_current_transition_animation = 0;
+        m_current_transition = nullptr;
+        m_current_transition_animation = nullptr;
     }
 }
 
@@ -313,7 +313,7 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
     m_path.clear();
 
     float value = flt_max;
-    smart_cover::transitions::action const* selected_action = 0;
+    smart_cover::transitions::action const* selected_action = nullptr;
 
     VERIFY(m_current.cover());
     smart_cover::cover const& current_cover = *m_current.cover();
@@ -330,7 +330,7 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
     Fvector target_position;
     target_cover.get_object().XFORM().transform_tiny(target_position, target_loophole.fov_position());
 
-    typedef smart_cover::cover::Loopholes Loopholes;
+    using Loopholes = smart_cover::cover::Loopholes;
     Loopholes const& loopholes = current_cover.get_description()->loopholes();
     Loopholes::const_iterator I = loopholes.begin();
     Loopholes::const_iterator E = loopholes.end();
@@ -358,7 +358,7 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
 
         buffer_vector<shared_str> temp(xr_alloca(sizeof(shared_str) * m_temp_loophole_path.size()), m_temp_loophole_path.size(),
             m_temp_loophole_path.begin(), m_temp_loophole_path.end());
-        new_value += enter_path(0, exit_position, exit_vertex_id, target_cover,
+        new_value += enter_path(nullptr, exit_position, exit_vertex_id, target_cover,
             (target_loophole.enterable() ? target_loophole : nearest_enterable_loophole()).id());
 
         if (new_value >= value)
@@ -381,8 +381,8 @@ void stalker_movement_manager_smart_cover::build_exit_path_to_cover()
     }
     else
     {
-        m_current_transition = 0;
-        m_current_transition_animation = 0;
+        m_current_transition = nullptr;
+        m_current_transition_animation = nullptr;
     }
 }
 
@@ -429,8 +429,8 @@ void stalker_movement_manager_smart_cover::actualize_path()
     }
     else
     {
-        m_current_transition = 0;
-        m_current_transition_animation = 0;
+        m_current_transition = nullptr;
+        m_current_transition_animation = nullptr;
     }
 }
 

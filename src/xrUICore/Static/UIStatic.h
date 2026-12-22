@@ -31,7 +31,7 @@ class XRUICORE_API CUIStatic : public CUIWindow, public ITextureOwner, public CU
     friend class CUIXmlInitBase;
 
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     lanim_cont_xf m_lanim_xform;
     void EnableHeading_int(bool b) { m_bHeading = b; }
 
@@ -39,9 +39,9 @@ public:
     CUIStatic(pcstr window_name);
     ~CUIStatic() override;
 
-    virtual void Draw();
-    virtual void Update();
-    virtual void OnFocusLost();
+    void Draw() override;
+    void Update() override;
+    void OnFocusLost() override;
 
     virtual pcstr GetText() const { return const_cast<CUIStatic*>(this)->TextItemControl()->GetText(); }
     virtual void SetText(pcstr txt) { TextItemControl()->SetText(txt); }
@@ -65,12 +65,12 @@ public:
 
     virtual void CreateShader(LPCSTR tex, LPCSTR sh = "hud" DELIMITER "default");
     ui_shader& GetShader() { return m_UIStaticItem.GetShader(); };
-    virtual void SetTextureColor(u32 color) { m_UIStaticItem.SetTextureColor(color); }
-    virtual u32 GetTextureColor() const { return m_UIStaticItem.GetTextureColor(); }
-    virtual void SetTextureRect(const Frect& r) { m_UIStaticItem.SetTextureRect(r); }
-    virtual const Frect& GetTextureRect() const { return m_UIStaticItem.GetTextureRect(); }
-    virtual bool InitTexture(pcstr texture, bool fatal = true);
-    virtual bool InitTextureEx(pcstr texture, pcstr shader = "hud" DELIMITER "default", bool fatal = true);
+    void SetTextureColor(u32 color) override { m_UIStaticItem.SetTextureColor(color); }
+    u32 GetTextureColor() const override { return m_UIStaticItem.GetTextureColor(); }
+    void SetTextureRect(const Frect& r) override { m_UIStaticItem.SetTextureRect(r); }
+    const Frect& GetTextureRect() const override { return m_UIStaticItem.GetTextureRect(); }
+    bool InitTexture(pcstr texture, bool fatal = true) override;
+    bool InitTextureEx(pcstr texture, pcstr shader = "hud" DELIMITER "default", bool fatal = true) override;
     CUIStaticItem* GetStaticItem() { return &m_UIStaticItem; }
     // Corner radius in screen pixels. A UI overlay can only paint over the corners, never cut
     // them, so anything that needs the background to show through has to drop the quad and
@@ -102,16 +102,16 @@ public:
 
     void SetShader(const ui_shader& sh);
     CUIStaticItem& GetUIStaticItem() { return m_UIStaticItem; }
-    void SetStretchTexture(bool stretch_texture) { m_bStretchTexture = stretch_texture; }
-    bool GetStretchTexture() { return m_bStretchTexture; }
+    void SetStretchTexture(bool stretch_texture) override { m_bStretchTexture = stretch_texture; }
+    bool GetStretchTexture() override { return m_bStretchTexture; }
     void SetHeading(float f) { m_fHeading = f; };
     float GetHeading() { return m_fHeading; }
     bool Heading() { return m_bHeading; }
     void EnableHeading(bool b) { m_bHeading = b; }
     void SetConstHeading(bool b) { m_bConstHeading = b; };
     bool GetConstHeading() { return m_bConstHeading; }
-    virtual void ColorAnimationSetTextureColor(u32 color, bool only_alpha);
-    virtual void ColorAnimationSetTextColor(u32 color, bool only_alpha);
+    void ColorAnimationSetTextureColor(u32 color, bool only_alpha) override;
+    void ColorAnimationSetTextColor(u32 color, bool only_alpha) override;
 
     pcstr GetDebugType() override { return "CUIStatic"; }
     void FillDebugInfo() override;

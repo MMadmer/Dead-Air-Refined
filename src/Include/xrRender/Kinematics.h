@@ -5,7 +5,7 @@
 #include "RenderVisual.h"
 #include "Include/xrRender/KinematicsAddBoneTransform.hpp" //--#SM+#--
 
-typedef void (*UpdateCallback)(IKinematics* P);
+using UpdateCallback = void (*)(IKinematics* P);
 
 class CBoneData;
 class IBoneData;
@@ -25,7 +25,7 @@ struct Fobb;
 class XR_NOVTABLE IKinematics
 {
 public:
-    typedef xr_vector<std::pair<shared_str, u16>> accel;
+    using accel = xr_vector<std::pair<shared_str, u16>>;
     struct pick_result
     {
         Fvector normal;
@@ -101,5 +101,5 @@ public:
 #endif
 };
 
-IC IKinematics* PKinematics(IRenderVisual* V) { return V ? V->dcast_PKinematics() : 0; }
+IC IKinematics* PKinematics(IRenderVisual* V) { return V ? V->dcast_PKinematics() : nullptr; }
 #endif //	Kinematics_included

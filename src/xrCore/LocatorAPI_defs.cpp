@@ -44,10 +44,10 @@ FS_Path::FS_Path(pcstr _Root, pcstr _Add, pcstr _DefExt, pcstr _FilterCaption, u
         xr_strcat(temp, DELIMITER);
     restore_path_separators(temp);
     m_Path = xr_fs_strlwr(xr_strdup(temp));
-    m_DefExt = _DefExt ? xr_fs_strlwr(xr_strdup(_DefExt)) : 0;
-    m_FilterCaption = _FilterCaption ? xr_fs_strlwr(xr_strdup(_FilterCaption)) : 0;
-    m_Add = _Add ? xr_fs_strlwr(xr_strdup(_Add)) : 0;
-    m_Root = _Root ? xr_fs_strlwr(xr_strdup(_Root)) : 0;
+    m_DefExt = _DefExt ? xr_fs_strlwr(xr_strdup(_DefExt)) : nullptr;
+    m_FilterCaption = _FilterCaption ? xr_fs_strlwr(xr_strdup(_FilterCaption)) : nullptr;
+    m_Add = _Add ? xr_fs_strlwr(xr_strdup(_Add)) : nullptr;
+    m_Root = _Root ? xr_fs_strlwr(xr_strdup(_Root)) : nullptr;
     m_Flags.assign(flags);
 #ifdef _EDITOR
     // Editor(s)/User(s) wants pathes already created in "real" file system :)
@@ -133,8 +133,8 @@ void FS_Path::rescan_path_cb()
 
 bool XRCORE_API PatternMatch(pcstr s, pcstr mask)
 {
-    pcstr cp = 0;
-    pcstr mp = 0;
+    pcstr cp = nullptr;
+    pcstr mp = nullptr;
     for (; *s && *mask != '*'; mask++, s++)
         if (*mask != *s && *mask != '?')
             return false;

@@ -39,20 +39,20 @@ class CEncyclopediaArticle : public CSharedClass<SArticleData, shared_str, false
                              public CXML_IdToIndex<CEncyclopediaArticle>
 {
 private:
-    typedef CSharedClass<SArticleData, shared_str, false> inherited_shared;
-    typedef CXML_IdToIndex<CEncyclopediaArticle> id_to_index;
+    using inherited_shared = CSharedClass<SArticleData, shared_str, false>;
+    using id_to_index = CXML_IdToIndex<CEncyclopediaArticle>;
 
     friend id_to_index;
 
 public:
     CEncyclopediaArticle();
-    virtual ~CEncyclopediaArticle();
+    ~CEncyclopediaArticle() override;
 
     virtual void Load(shared_str str_id);
 
 protected:
     shared_str m_ArticleId;
-    virtual void load_shared(LPCSTR);
+    void load_shared(LPCSTR) override;
     static void InitXmlIdToIndex();
 
 public:

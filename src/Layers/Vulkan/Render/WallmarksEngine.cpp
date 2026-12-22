@@ -18,7 +18,7 @@ namespace WallmarksEngine
 {
 struct wm_slot
 {
-    typedef CWallmarksEngine::StaticWMVec StaticWMVec;
+    using StaticWMVec = CWallmarksEngine::StaticWMVec;
     ref_shader shader;
     StaticWMVec static_items;
     xr_vector<intrusive_ptr<CSkeletonWallmark>> skeleton_items;
@@ -40,7 +40,7 @@ IC bool operator==(const CWallmarksEngine::wm_slot* slot, const ref_shader& shad
 CWallmarksEngine::wm_slot* CWallmarksEngine::FindSlot(const ref_shader& shader)
 {
     auto it = std::find(marks.begin(), marks.end(), shader);
-    return (it != marks.end()) ? *it : 0;
+    return (it != marks.end()) ? *it : nullptr;
 }
 CWallmarksEngine::wm_slot* CWallmarksEngine::AppendSlot(const ref_shader& shader)
 {
@@ -61,7 +61,7 @@ CWallmarksEngine::CWallmarksEngine()
 {
     static_pool.reserve(256);
     marks.reserve(256);
-    hGeom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), 0);
+    hGeom.create(FVF::F_LIT, RImplementation.Vertex.Buffer(), nullptr);
 }
 
 CWallmarksEngine::~CWallmarksEngine()
@@ -359,7 +359,7 @@ void CWallmarksEngine::AddSkeletonWallmark(intrusive_ptr<CSkeletonWallmark> wm)
     lock.Enter();
     // search if similar wallmark exists
     wm_slot* slot = FindSlot(wm->Shader());
-    if (nullptr == slot)
+    if (!slot)
         slot = AppendSlot(wm->Shader());
     // no similar - register _new_
     slot->skeleton_items.push_back(wm);

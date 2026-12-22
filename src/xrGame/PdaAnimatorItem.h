@@ -20,7 +20,7 @@
 // the aim-aware hide, and the headlamp/NV acknowledgement motion.
 class CPdaAnimatorItem final : public CWeaponBinoculars
 {
-    typedef CWeaponBinoculars inherited;
+    using inherited = CWeaponBinoculars;
 
 public:
     CPdaAnimatorItem() = default;

@@ -88,7 +88,7 @@ void CALifeSimulatorBase::unregister_object(CSE_ALifeDynamicObject* object, bool
 
 void CALifeSimulatorBase::on_death(CSE_Abstract* killed, CSE_Abstract* killer)
 {
-    typedef CSE_ALifeOnlineOfflineGroup::MEMBER GROUP_MEMBER;
+    using GROUP_MEMBER = CSE_ALifeOnlineOfflineGroup::MEMBER;
 
     CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(killed);
     if (creature)

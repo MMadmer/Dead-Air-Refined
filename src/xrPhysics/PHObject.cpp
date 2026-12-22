@@ -94,7 +94,7 @@ void CPHObject::Collide()
         CPHMoveStorage::iterator I = tracers->begin(), E = tracers->end();
         for (; E != I; ++I)
         {
-            const Fvector *from = 0, *to = 0;
+            const Fvector *from = nullptr, *to = nullptr;
             Fvector dir;
             I.Positions(from, to);
             if (from->x == -dInfinity)

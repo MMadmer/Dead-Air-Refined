@@ -27,7 +27,7 @@ struct WeaponUsageStatistic;
 
 class game_cl_GameState : public game_GameState, public ScheduledBase
 {
-    typedef game_GameState inherited;
+    using inherited = game_GameState;
     shared_str m_game_type_name;
 
 protected:
@@ -36,9 +36,9 @@ protected:
     bool m_bServerControlHits;
 
 public:
-    typedef AssociativeVector<ClientID, game_PlayerState*> PLAYERS_MAP;
-    typedef PLAYERS_MAP::iterator PLAYERS_MAP_IT;
-    typedef PLAYERS_MAP::const_iterator PLAYERS_MAP_CIT;
+    using PLAYERS_MAP = AssociativeVector<ClientID, game_PlayerState*>;
+    using PLAYERS_MAP_IT = PLAYERS_MAP::iterator;
+    using PLAYERS_MAP_CIT = PLAYERS_MAP::const_iterator;
 
     PLAYERS_MAP players;
     ClientID local_svdpnid;
@@ -77,12 +77,12 @@ public:
 
     void OnGameMessage(NET_Packet& P);
 
-    virtual pcstr getTeamSection(int Team) { return NULL; };
+    virtual pcstr getTeamSection(int Team) { return nullptr; };
     game_PlayerState* GetPlayerByGameID(u32 GameID);
     game_PlayerState* GetPlayerByOrderID(u32 id);
     ClientID GetClientIDByOrderID(u32 id);
     u32 GetPlayersCount() const { return players.size(); };
-    virtual CUIGameCustom* createGameUI() { return NULL; };
+    virtual CUIGameCustom* createGameUI() { return nullptr; };
     virtual void SetGameUI(CUIGameCustom*){};
     virtual void GetMapEntities(xr_vector<SZoneMapEntityData>& dst){};
 

@@ -128,7 +128,7 @@ CScriptEntityAction* CScriptGameObject::GetCurrentAction() const
             LuaMessageType::Error, "CSciptEntity : cannot access class member GetCurrentAction!");
     else if (l_tpScriptMonster->GetCurrentAction())
         return (xr_new<CScriptEntityAction>(l_tpScriptMonster->GetCurrentAction()));
-    return (0);
+    return (nullptr);
 }
 
 void CScriptGameObject::AddAction(const CScriptEntityAction* tpEntityAction, bool bHighPriority)
@@ -147,7 +147,7 @@ const CScriptEntityAction* CScriptGameObject::GetActionByIndex(u32 action_index)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptEntity : cannot access class member GetActionByIndex!");
-        return (0);
+        return (nullptr);
     }
     else
         return (l_tpScriptMonster->GetActionByIndex(action_index));
@@ -248,12 +248,12 @@ LPCSTR CScriptGameObject::WhoHitName()
     if (entity_alive)
         return entity_alive->conditions().GetWhoHitLastTime() ?
             (entity_alive->conditions().GetWhoHitLastTime()->cName().c_str()) :
-            NULL;
+            nullptr;
     else
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member  WhoHitName()");
-        return NULL;
+        return nullptr;
     }
 }
 
@@ -263,12 +263,12 @@ LPCSTR CScriptGameObject::WhoHitSectionName()
     if (entity_alive)
         return entity_alive->conditions().GetWhoHitLastTime() ?
             (entity_alive->conditions().GetWhoHitLastTime()->cNameSect().c_str()) :
-            NULL;
+            nullptr;
     else
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member  WhoHitName()");
-        return NULL;
+        return nullptr;
     }
 }
 
@@ -773,7 +773,7 @@ u32 CScriptGameObject::vertex_in_direction(u32 level_vertex_id, Fvector directio
     Fvector finish_position = Fvector(start_position).add(direction);
     u32 result = u32(-1);
     monster->movement().restrictions().add_border(level_vertex_id, max_distance);
-    ai().level_graph().farthest_vertex_in_direction(level_vertex_id, start_position, finish_position, result, 0, true);
+    ai().level_graph().farthest_vertex_in_direction(level_vertex_id, start_position, finish_position, result, nullptr, true);
     monster->movement().restrictions().remove_border();
     return (ai().level_graph().valid_vertex_id(result) ? result : level_vertex_id);
 }

@@ -14,10 +14,10 @@
 class CStalkerAnimationData
 {
 public:
-    typedef CStalkerAnimationState::WEAPON_ACTIONS WEAPON_ACTIONS;
-    typedef CAniCollection<WEAPON_ACTIONS, weapon_names> GLOBAL_ANIMATIONS;
-    typedef CAniCollection<CStalkerAnimationState, state_names> PART_ANIMATIONS;
-    typedef CAniFVector<head_names> HEAD_ANIMATIONS;
+    using WEAPON_ACTIONS = CStalkerAnimationState::WEAPON_ACTIONS;
+    using GLOBAL_ANIMATIONS = CAniCollection<WEAPON_ACTIONS, weapon_names>;
+    using PART_ANIMATIONS = CAniCollection<CStalkerAnimationState, state_names>;
+    using HEAD_ANIMATIONS = CAniFVector<head_names>;
 
 public:
     PART_ANIMATIONS m_part_animations;

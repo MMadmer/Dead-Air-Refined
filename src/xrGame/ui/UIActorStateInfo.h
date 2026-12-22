@@ -34,7 +34,7 @@ float value();
 class ui_actor_state_wnd final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
     enum EStateType
     {
@@ -71,8 +71,8 @@ public:
     void UpdateActorInfo(CInventoryOwner* owner);
     void UpdateHitZone();
 
-    virtual void Draw();
-    virtual void Show(bool status);
+    void Draw() override;
+    void Show(bool status) override;
 
     pcstr GetDebugType() override { return "ui_actor_state_wnd"; }
 
@@ -82,7 +82,7 @@ private:
 
 class ui_actor_state_item final : public UIHintWindow
 {
-    typedef UIHintWindow inherited;
+    using inherited = UIHintWindow;
 
 protected:
     CUIStatic* m_static{};

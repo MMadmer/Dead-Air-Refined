@@ -14,7 +14,7 @@
 
 CMonsterEnemyMemory::CMonsterEnemyMemory()
 {
-    monster = 0;
+    monster = nullptr;
     time_memory = 15000;
 }
 

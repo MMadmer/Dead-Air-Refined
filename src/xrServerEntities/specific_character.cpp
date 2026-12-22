@@ -50,7 +50,7 @@ void CSpecificCharacter::load_shared(LPCSTR)
     R_ASSERT3(!(data()->m_bNoRandom && data()->m_bDefaultForCommunity),
         "cannot set 'no_random' and 'team_default' flags simultaneously, profile id", shared_str(item_data.id).c_str());
 
-    LPCSTR start_dialog = pXML->Read("start_dialog", 0, NULL);
+    LPCSTR start_dialog = pXML->Read("start_dialog", 0, nullptr);
     if (start_dialog)
     {
         data()->m_StartDialog = start_dialog;
@@ -115,8 +115,8 @@ void CSpecificCharacter::load_shared(LPCSTR)
         }
     }
 
-    LPCSTR team = pXML->Read("community", 0, NULL);
-    R_ASSERT3(team != NULL, "'community' field not fulfiled for specific character", m_OwnId.c_str());
+    LPCSTR team = pXML->Read("community", 0, nullptr);
+    R_ASSERT3(team, "'community' field not fulfiled for specific character", m_OwnId.c_str());
 
     char* buf_str = xr_strdup(team);
     xr_strlwr(buf_str);

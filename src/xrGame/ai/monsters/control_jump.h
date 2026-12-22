@@ -48,7 +48,7 @@ struct SControlJumpData : public ControlCom::IComData
 
 class CControlJump : public CControl_ComCustom<SControlJumpData>
 {
-    typedef CControl_ComCustom<SControlJumpData> inherited;
+    using inherited = CControl_ComCustom<SControlJumpData>;
 
     enum EStateAnimJump
     {

@@ -5,7 +5,7 @@ namespace compression
 {
 bool init_ppmd_trained_stream(ppmd_trained_stream*& dest)
 {
-    VERIFY(dest == NULL);
+    VERIFY(!dest);
     string_path file_name;
     FS.update_path(file_name, "$game_config$", "mp" DELIMITER "ppmd_updates.mdl");
     if (!FS.exist(file_name))

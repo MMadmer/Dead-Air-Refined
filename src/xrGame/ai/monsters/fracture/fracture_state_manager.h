@@ -5,12 +5,12 @@ class CFracture;
 
 class CStateManagerFracture : public CMonsterStateManager<CFracture>
 {
-    typedef CMonsterStateManager<CFracture> inherited;
+    using inherited = CMonsterStateManager<CFracture>;
 
 public:
     CStateManagerFracture(CFracture* obj);
-    virtual ~CStateManagerFracture();
+    ~CStateManagerFracture() override;
 
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };

@@ -15,7 +15,7 @@ struct var
     float fval;
 };
 
-typedef xr_map<xr_string, var> debug_vars_t;
+using debug_vars_t = xr_map<xr_string, var>;
 static debug_vars_t s_debug_vars;
 
 void set_var(const char* name, float value)

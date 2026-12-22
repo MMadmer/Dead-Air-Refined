@@ -32,10 +32,10 @@ class ECORE_API CModelPool
         }
     };
 
-    typedef xr_multimap<shared_str, dxRender_Visual*, str_pred> POOL;
-    typedef POOL::iterator POOL_IT;
-    typedef xr_map<dxRender_Visual*, shared_str> REGISTRY;
-    typedef REGISTRY::iterator REGISTRY_IT;
+    using POOL = xr_multimap<shared_str, dxRender_Visual*, str_pred>;
+    using POOL_IT = POOL::iterator;
+    using REGISTRY = xr_map<dxRender_Visual*, shared_str>;
+    using REGISTRY_IT = REGISTRY::iterator;
 
     xr_vector<ModelDef> Models; // Reference / Base
     xr_vector<dxRender_Visual*> ModelsToDelete; //

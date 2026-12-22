@@ -17,14 +17,14 @@
 //////////////////////////////////////////////////////////////////////////
 
 CUIColorAnimatorWrapper::CUIColorAnimatorWrapper()
-    : colorAnimation(NULL), animationTime(0), color(NULL), isDone(false), reverse(false), kRev(0.0f)
+    : colorAnimation(nullptr), animationTime(0), color(nullptr), isDone(false), reverse(false), kRev(0.0f)
 {
     prevGlobalTime = Device.dwTimeContinual / 1000.0f;
     currColor = 0xffff0000;
 }
 
 CUIColorAnimatorWrapper::CUIColorAnimatorWrapper(u32* colorToModify)
-    : colorAnimation(NULL), animationTime(0), color(NULL), isDone(false), reverse(false), kRev(0.0f)
+    : colorAnimation(nullptr), animationTime(0), color(nullptr), isDone(false), reverse(false), kRev(0.0f)
 {
     prevGlobalTime = Device.dwTimeContinual / 1000.0f;
     color = colorToModify;
@@ -33,7 +33,7 @@ CUIColorAnimatorWrapper::CUIColorAnimatorWrapper(u32* colorToModify)
 //////////////////////////////////////////////////////////////////////////
 
 CUIColorAnimatorWrapper::CUIColorAnimatorWrapper(const shared_str& animationName)
-    : colorAnimation(LALib.FindItem(animationName.c_str())), animationTime(0), color(NULL), isDone(false), reverse(false),
+    : colorAnimation(LALib.FindItem(animationName.c_str())), animationTime(0), color(nullptr), isDone(false), reverse(false),
       kRev(0.0f)
 {
     VERIFY(colorAnimation);
@@ -50,7 +50,7 @@ void CUIColorAnimatorWrapper::SetColorAnimation(const shared_str& animationName)
     }
     else
     {
-        colorAnimation = NULL;
+        colorAnimation = nullptr;
     }
 }
 

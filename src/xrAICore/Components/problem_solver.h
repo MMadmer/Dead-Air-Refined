@@ -23,21 +23,20 @@ public:
     };
 
 private:
-    typedef CProblemSolver<_operator_condition, _condition_state, _operator, _condition_evaluator, _operator_id_type,
-        _reverse_search, _operator_ptr, _condition_evaluator_ptr>
-        self_type;
+    using self_type = CProblemSolver<_operator_condition, _condition_state, _operator, _condition_evaluator, _operator_id_type,
+        _reverse_search, _operator_ptr, _condition_evaluator_ptr>;
 
 public:
-    typedef _operator COperator;
-    typedef _condition_state CState;
-    typedef _condition_evaluator CConditionEvaluator;
-    typedef _operator_ptr operator_ptr;
-    typedef _condition_evaluator_ptr condition_evaluator_ptr_type;
-    typedef typename _operator_condition::condition_type condition_type;
-    typedef typename _operator_condition::value_type value_type;
-    typedef typename _operator::edge_value_type edge_value_type;
-    typedef CState _index_type;
-    typedef _operator_id_type edge_type;
+    using COperator = _operator;
+    using CState = _condition_state;
+    using CConditionEvaluator = _condition_evaluator;
+    using operator_ptr = _operator_ptr;
+    using condition_evaluator_ptr_type = _condition_evaluator_ptr;
+    using condition_type = typename _operator_condition::condition_type;
+    using value_type = typename _operator_condition::value_type;
+    using edge_value_type = typename _operator::edge_value_type;
+    using _index_type = CState;
+    using edge_type = _operator_id_type;
 
     struct SOperator
     {
@@ -52,9 +51,9 @@ public:
         bool operator<(const _operator_id_type& operator_id) const { return (m_operator_id < operator_id); }
         _operator_ptr get_operator() const { return (m_operator); }
     };
-    typedef xr_vector<SOperator> OPERATOR_VECTOR;
-    typedef typename OPERATOR_VECTOR::const_iterator const_iterator;
-    typedef AssociativeVector<condition_type, condition_evaluator_ptr_type> EVALUATORS;
+    using OPERATOR_VECTOR = xr_vector<SOperator>;
+    using const_iterator = typename OPERATOR_VECTOR::const_iterator;
+    using EVALUATORS = AssociativeVector<condition_type, condition_evaluator_ptr_type>;
 
 protected:
     OPERATOR_VECTOR m_operators;

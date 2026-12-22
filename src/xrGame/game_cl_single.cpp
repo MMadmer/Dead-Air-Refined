@@ -12,7 +12,7 @@
 ESingleGameDifficulty g_SingleGameDifficulty = egdStalker;
 
 extern const  xr_token difficulty_type_token[] = {
-    {"gd_novice", egdNovice}, {"gd_stalker", egdStalker}, {"gd_veteran", egdVeteran}, {"gd_master", egdMaster}, {0, 0}};
+    {"gd_novice", egdNovice}, {"gd_stalker", egdStalker}, {"gd_veteran", egdVeteran}, {"gd_master", egdMaster}, {nullptr, 0}};
 
 game_cl_Single::game_cl_Single() {}
 CUIGameCustom* game_cl_Single::createGameUI()
@@ -28,7 +28,7 @@ CUIGameCustom* game_cl_Single::createGameUI()
     return pUIGame;
 }
 
-pcstr game_cl_Single::getTeamSection(int Team) { return NULL; };
+pcstr game_cl_Single::getTeamSection(int Team) { return nullptr; };
 void game_cl_Single::OnDifficultyChanged() { Actor()->OnDifficultyChanged(); }
 ALife::_TIME_ID game_cl_Single::GetGameTime()
 {

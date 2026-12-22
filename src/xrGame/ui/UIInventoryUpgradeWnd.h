@@ -34,12 +34,12 @@ class CUI3tButton;
 class CUIInventoryUpgradeWnd final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
-    typedef inventory::upgrade::Manager Manager_type;
-    typedef inventory::upgrade::Upgrade Upgrade_type;
-    typedef inventory::upgrade::Property Property_type;
-    typedef xr_vector<UIUpgrade*> UI_Upgrades_type;
+    using Manager_type = inventory::upgrade::Manager;
+    using Upgrade_type = inventory::upgrade::Upgrade;
+    using Property_type = inventory::upgrade::Property;
+    using UI_Upgrades_type = xr_vector<UIUpgrade*>;
 
 private: // sub-classes
     struct Scheme
@@ -50,11 +50,11 @@ private: // sub-classes
         Scheme();
         virtual ~Scheme();
     };
-    typedef xr_vector<Scheme*> SCHEMES;
+    using SCHEMES = xr_vector<Scheme*>;
 
 public:
     CUIInventoryUpgradeWnd();
-    virtual ~CUIInventoryUpgradeWnd();
+    ~CUIInventoryUpgradeWnd() override;
 
     virtual bool Init();
     void InitInventory(CUICellItem* item, bool can_upgrade);
@@ -66,9 +66,9 @@ public:
     IC LPCSTR get_point_texture(UIUpgrade::ViewState state) const { return m_point_textures[state].c_str(); }
     Fvector2 get_scheme_position() const { return m_scheme_wnd->GetWndPos(); }
     Fvector2 get_item_position() const { return m_item->GetWndPos(); }
-    virtual void Show(bool status);
-    virtual void Update();
-    virtual void Reset();
+    void Show(bool status) override;
+    void Update() override;
+    void Reset() override;
     void UpdateAllUpgrades();
 
     bool DBClickOnUIUpgrade(Upgrade_type const* upgr);

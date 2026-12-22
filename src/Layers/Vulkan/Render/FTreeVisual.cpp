@@ -139,8 +139,8 @@ shared_str c_c_bias;
 shared_str c_c_scale;
 shared_str c_c_sun;
 
-FTreeVisual::FTreeVisual(void) {}
-FTreeVisual::~FTreeVisual(void) { tree_wind_shared_release(m_shared); }
+FTreeVisual::FTreeVisual() {}
+FTreeVisual::~FTreeVisual() { tree_wind_shared_release(m_shared); }
 void FTreeVisual::Release() { dxRender_Visual::Release(); }
 void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
 {
@@ -158,7 +158,7 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
         vCount = data->r_u32();
         vFormat = RImplementation.getVB_Format(ID);
 
-        VERIFY(nullptr == p_rm_Vertices);
+        VERIFY(!p_rm_Vertices);
         p_rm_Vertices = RImplementation.getVB(ID);
         p_rm_Vertices->AddRef();
 
@@ -170,7 +170,7 @@ void FTreeVisual::Load(const char* N, IReader* data, u32 dwFlags)
         iCount = data->r_u32();
         dwPrimitives = iCount / 3;
 
-        VERIFY(nullptr == p_rm_Indices);
+        VERIFY(!p_rm_Indices);
         p_rm_Indices = RImplementation.getIB(ID);
         p_rm_Indices->AddRef();
     }
@@ -598,8 +598,8 @@ bool FTreeVisual::window(u32 index, FTreeVisualInstancedDraw& draw) const
 //-----------------------------------------------------------------------------------
 // Stripified Tree
 //-----------------------------------------------------------------------------------
-FTreeVisual_ST::FTreeVisual_ST(void) {}
-FTreeVisual_ST::~FTreeVisual_ST(void) {}
+FTreeVisual_ST::FTreeVisual_ST() {}
+FTreeVisual_ST::~FTreeVisual_ST() {}
 void FTreeVisual_ST::Release() { inherited::Release(); }
 void FTreeVisual_ST::Load(const char* N, IReader* data, u32 dwFlags) { inherited::Load(N, data, dwFlags); }
 void FTreeVisual_ST::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
@@ -625,12 +625,12 @@ void FTreeVisual_ST::Copy(dxRender_Visual* pSrc) { inherited::Copy(pSrc); }
 //-----------------------------------------------------------------------------------
 // Progressive Tree
 //-----------------------------------------------------------------------------------
-FTreeVisual_PM::FTreeVisual_PM(void)
+FTreeVisual_PM::FTreeVisual_PM()
 {
     pSWI = nullptr;
     last_lod = 0;
 }
-FTreeVisual_PM::~FTreeVisual_PM(void) {}
+FTreeVisual_PM::~FTreeVisual_PM() {}
 void FTreeVisual_PM::Release() { inherited::Release(); }
 void FTreeVisual_PM::Load(const char* N, IReader* data, u32 dwFlags)
 {

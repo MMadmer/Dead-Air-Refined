@@ -18,8 +18,8 @@ class storage final : private Noncopyable
     static constexpr u32 TIME_TO_REMOVE_GARBAGE = 300000;
 
 public:
-    typedef xr_vector<smart_cover::description*> Descriptions;
-    typedef cover::DescriptionPtr DescriptionPtr;
+    using Descriptions = xr_vector<smart_cover::description*>;
+    using DescriptionPtr = cover::DescriptionPtr;
 
 private:
     Descriptions m_descriptions;

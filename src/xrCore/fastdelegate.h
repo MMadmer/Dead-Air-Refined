@@ -261,7 +261,7 @@ struct SimplifyMemFunc<SINGLE_MEMFUNCPTR_SIZE + sizeof(int)>
             } s;
         } u;
         // Check that the horrible_cast will work
-        typedef int ERROR_CantUsehorrible_cast[sizeof(function_to_bind) == sizeof(u.s) ? 1 : -1];
+        using ERROR_CantUsehorrible_cast = int[sizeof(function_to_bind) == sizeof(u.s) ? 1 : -1];
         u.func = function_to_bind;
         bound_func = u.s.funcaddress;
         return reinterpret_cast<GenericClass*>(reinterpret_cast<char*>(pthis) + u.s.delta);
@@ -295,7 +295,7 @@ struct MicrosoftVirtualMFP
 // It has a trival member function that returns the value of the 'this' pointer.
 struct GenericVirtualClass : virtual public GenericClass
 {
-    typedef GenericVirtualClass* (GenericVirtualClass::*ProbePtrType)();
+    using ProbePtrType = GenericVirtualClass* (GenericVirtualClass::*)();
     GenericVirtualClass* GetThis() { return this; }
 };
 
@@ -323,10 +323,7 @@ struct SimplifyMemFunc<SINGLE_MEMFUNCPTR_SIZE + 2 * sizeof(int)>
             MicrosoftVirtualMFP s;
         } u2;
         // Check that the horrible_cast<>s will work
-        typedef int ERROR_CantUsehorrible_cast[sizeof(function_to_bind) == sizeof(u.s) &&
-                    sizeof(function_to_bind) == sizeof(u.ProbeFunc) && sizeof(u2.virtfunc) == sizeof(u2.s) ?
-                1 :
-                -1];
+        using ERROR_CantUsehorrible_cast = int[sizeof(function_to_bind) == sizeof(u.s) && sizeof(function_to_bind) == sizeof(u.ProbeFunc) && sizeof(u2.virtfunc) == sizeof(u2.s) ? 1 : -1];
         // Unfortunately, taking the address of a MF prevents it from being inlined, so
         // this next line can't be completely optimised away by the compiler.
         u2.virtfunc = &GenericVirtualClass::GetThis;
@@ -370,7 +367,7 @@ struct SimplifyMemFunc<SINGLE_MEMFUNCPTR_SIZE + 3 * sizeof(int)>
         // We can generate correct code in this case. To prevent an incorrect call from
         // ever being made, on MSVC6 we generate a warning, and call a function to
         // make the program crash instantly.
-        typedef char ERROR_VC6CompilerBug[-100];
+        using ERROR_VC6CompilerBug = char[-100];
         return 0;
     }
 };
@@ -403,7 +400,7 @@ struct SimplifyMemFunc<SINGLE_MEMFUNCPTR_SIZE + 3 * sizeof(int)>
             } s;
         } u;
         // Check that the horrible_cast will work
-        typedef int ERROR_CantUsehorrible_cast[sizeof(XFuncType) == sizeof(u.s) ? 1 : -1];
+        using ERROR_CantUsehorrible_cast = int[sizeof(XFuncType) == sizeof(u.s) ? 1 : -1];
         u.func = function_to_bind;
         bound_func = u.s.funcaddress;
         int virtual_delta = 0;
@@ -480,16 +477,16 @@ class DelegateMemento
 protected:
     // the data is protected, not private, because many
     // compilers have problems with template friends.
-    typedef void (detail::GenericClass::*GenericMemFuncType)(); // arbitrary MFP.
+    using GenericMemFuncType = void (detail::GenericClass::*)(); // arbitrary MFP.
     detail::GenericClass* m_pthis;
     GenericMemFuncType m_pFunction;
 
 public:
-    DelegateMemento() : m_pthis(0), m_pFunction(0){};
+    DelegateMemento() : m_pthis(nullptr), m_pFunction(nullptr){};
     void clear()
     {
-        m_pthis = 0;
-        m_pFunction = 0;
+        m_pthis = nullptr;
+        m_pFunction = nullptr;
     }
 public:
     inline bool IsEqual(const DelegateMemento& x) const { return m_pthis == x.m_pthis && m_pFunction == x.m_pFunction; }
@@ -509,11 +506,11 @@ public:
     // m_pFunction can be zero even if the delegate is not empty!
     inline bool operator!() const // Is it bound to anything?
     {
-        return m_pthis == 0 && m_pFunction == 0;
+        return m_pthis == nullptr && m_pFunction == nullptr;
     }
     inline bool empty() const // Is it bound to anything?
     {
-        return m_pthis == 0 && m_pFunction == 0;
+        return m_pthis == nullptr && m_pFunction == nullptr;
     }
 
 public:
@@ -697,14 +694,14 @@ template <typename RetType, typename... Arguments>
 class FastDelegate<RetType(Arguments...)>
 {
 private:
-    typedef RetType(* StaticFunctionPtr)(Arguments... args);
-    typedef RetType(detail::GenericClass::* GenericMemFn)(Arguments... args);
-    typedef detail::ClosurePtr<GenericMemFn, StaticFunctionPtr> ClosureType;
+    using StaticFunctionPtr = RetType(* )(Arguments... args);
+    using GenericMemFn = RetType(detail::GenericClass::* )(Arguments... args);
+    using ClosureType = detail::ClosurePtr<GenericMemFn, StaticFunctionPtr>;
     ClosureType m_Closure;
 
 public:
     // Typedefs to aid generic programming
-    typedef FastDelegate type;
+    using type = FastDelegate;
 
     // Construction and comparison functions
     FastDelegate() { clear(); }

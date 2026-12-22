@@ -82,8 +82,8 @@ class CSpecificCharacter : public CSharedClass<SSpecificCharacterData, shared_st
                            public CXML_IdToIndex<CSpecificCharacter>
 {
 private:
-    typedef CSharedClass<SSpecificCharacterData, shared_str, false> inherited_shared;
-    typedef CXML_IdToIndex<CSpecificCharacter> id_to_index;
+    using inherited_shared = CSharedClass<SSpecificCharacterData, shared_str, false>;
+    using id_to_index = CXML_IdToIndex<CSpecificCharacter>;
 
     friend id_to_index;
     friend CInventoryOwner;

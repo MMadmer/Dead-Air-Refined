@@ -95,7 +95,7 @@
 #include "PHMovementControl.h"
 #include "Include/xrRender/Kinematics.h"
 #include "CustomMonster.h"
-#include "ai_object_location.h"
+#include "xrAICore/Navigation/ai_object_location.h"
 #endif // DEBUG
 
 string_path g_last_saved_game;
@@ -291,7 +291,7 @@ public:
         bEmptyArgsHandled = TRUE;
         xrDebug::SetOutOfMemoryCallback(full_memory_stats);
     };
-    virtual void Execute(LPCSTR args) { full_memory_stats(); }
+    void Execute(LPCSTR args) override { full_memory_stats(); }
 };
 
 // dar_debug_menu 0|1 (Options -> Game -> Other): the debug mode. The debug menu's key opens it, and the console's,
@@ -371,7 +371,7 @@ class CCC_GameDifficulty : public CCC_Token
 {
 public:
     CCC_GameDifficulty(LPCSTR N) : CCC_Token(N, (u32*)&g_SingleGameDifficulty, difficulty_type_token){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Token::Execute(args);
         if (g_pGameLevel && Level().game)
@@ -389,7 +389,7 @@ public:
             game->OnDifficultyChanged();
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "game difficulty"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "game difficulty"); }
 };
 
 class CCC_GameLanguage : public CCC_Token
@@ -438,7 +438,7 @@ class CCC_ALifePath : public IConsole_Command
 {
 public:
     CCC_ALifePath(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!ai().get_level_graph())
             Msg("! there is no graph!");
@@ -471,7 +471,7 @@ class CCC_ALifeTimeFactor : public IConsole_Command
 {
 public:
     CCC_ALifeTimeFactor(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         float id1 = 0.0f;
         sscanf(args, "%f", &id1);
@@ -486,7 +486,7 @@ public:
         }
     }
 
-    virtual void Save(IWriter* F){};
+    void Save(IWriter* F) override{};
     void GetStatus(TStatus& S) override
     {
         if (!g_pGameLevel)
@@ -497,14 +497,14 @@ public:
         while (xr_strlen(S) && ('0' == S[xr_strlen(S) - 1]))
             S[xr_strlen(S) - 1] = 0;
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         if (!OnServer())
             return;
         float v = Level().GetGameTimeFactor();
         xr_sprintf(I, sizeof(I), " value = %3.5f", v);
     }
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         if (!OnServer())
             return;
@@ -521,7 +521,7 @@ class CCC_ALifeSwitchDistance : public IConsole_Command
 {
 public:
     CCC_ALifeSwitchDistance(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if ((GameID() == eGameIDSingle) && ai().get_alife())
         {
@@ -546,7 +546,7 @@ class CCC_ALifeProcessTime : public IConsole_Command
 {
 public:
     CCC_ALifeProcessTime(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if ((GameID() == eGameIDSingle) && ai().get_alife())
         {
@@ -568,7 +568,7 @@ class CCC_ALifeObjectsPerUpdate : public IConsole_Command
 {
 public:
     CCC_ALifeObjectsPerUpdate(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if ((GameID() == eGameIDSingle) && ai().get_alife())
         {
@@ -587,7 +587,7 @@ class CCC_ALifeSwitchFactor : public IConsole_Command
 {
 public:
     CCC_ALifeSwitchFactor(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if ((GameID() == eGameIDSingle) && ai().get_alife())
         {
@@ -608,7 +608,7 @@ class CCC_DemoRecord : public IConsole_Command
 {
 public:
     CCC_DemoRecord(LPCSTR N) : IConsole_Command(N) {}
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel) // level not loaded
         {
@@ -638,7 +638,7 @@ class CCC_DemoRecordSetPos : public CCC_Vector3
 public:
     CCC_DemoRecordSetPos(LPCSTR N)
         : CCC_Vector3(N, &p, Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX), Fvector().set(FLT_MAX, FLT_MAX, FLT_MAX)){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
 #ifndef DEBUG
 // if (GameID() != eGameIDSingle)
@@ -651,7 +651,7 @@ public:
         CCC_Vector3::Execute(args);
         CDemoRecord::SetGlobalPosition(p);
     }
-    virtual void Save(IWriter* F) { ; }
+    void Save(IWriter* F) override { ; }
 };
 Fvector CCC_DemoRecordSetPos::p = {0, 0, 0};
 
@@ -708,7 +708,7 @@ class CCC_DemoPlay : public IConsole_Command
 {
 public:
     CCC_DemoPlay(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
 #ifndef DEBUG
 // if (GameID() != eGameIDSingle)
@@ -717,7 +717,7 @@ public:
 //	return;
 //};
 #endif
-        if (0 == g_pGameLevel)
+        if (!g_pGameLevel)
         {
             Msg("! There are no level(s) started");
         }
@@ -861,7 +861,7 @@ public:
         bEmptyArgsHandled = true;
     }
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
 #if 0
         if (!Level().autosave_manager().ready_for_autosave()) {
@@ -928,7 +928,7 @@ public:
 #endif
     } // virtual void Execute
 
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         if (ShadowOfChernobylMode || ClearSkyMode)
             get_files_list(tips, "$game_saves$", SAVE_EXTENSION_LEGACY);
@@ -941,7 +941,7 @@ class CCC_ALifeLoadFrom : public IConsole_Command
 {
 public:
     CCC_ALifeLoadFrom(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         string_path saved_game;
         strncpy_s(saved_game, sizeof(saved_game), args, MAX_PATH - 1);
@@ -1006,7 +1006,7 @@ public:
         Level().Send(net_packet, net_flags(TRUE));
     }
 
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         if (ShadowOfChernobylMode || ClearSkyMode)
             get_files_list(tips, "$game_saves$", SAVE_EXTENSION_LEGACY);
@@ -1019,7 +1019,7 @@ class CCC_LoadLastSave : public IConsole_Command
 {
 public:
     CCC_LoadLastSave(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         string_path saved_game = "";
         if (args)
@@ -1069,7 +1069,7 @@ public:
         Console->Execute(command);
     }
 
-    virtual void Save(IWriter* F)
+    void Save(IWriter* F) override
     {
         if (!*g_last_saved_game)
             return;
@@ -1085,7 +1085,7 @@ class CCC_QaSnowShot : public IConsole_Command
 {
 public:
     CCC_QaSnowShot(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel)
             return;
@@ -1139,7 +1139,7 @@ class CCC_QaSnowFireMelt : public IConsole_Command
 {
 public:
     CCC_QaSnowFireMelt(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         float melt = -1.f;
         sscanf(args, "%f", &melt);
@@ -1159,7 +1159,7 @@ class CCC_QaSnowObjects : public IConsole_Command
 {
 public:
     CCC_QaSnowObjects(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         const SSnowField* f = da_snow_field();
         CActor* a = Actor();
@@ -1238,7 +1238,7 @@ class CCC_QaSnowProbe : public IConsole_Command
 {
 public:
     CCC_QaSnowProbe(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR)
+    void Execute(LPCSTR) override
     {
         if (CActor* a = Actor())
             da_snow_probe(a->Position());
@@ -1249,7 +1249,7 @@ class CCC_FlushLog : public IConsole_Command
 {
 public:
     CCC_FlushLog(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR /**args**/)
+    void Execute(LPCSTR /**args**/) override
     {
         FlushLog();
         Msg("* Log file has been saved successfully!");
@@ -1263,24 +1263,24 @@ class CCC_ContentVerify : public IConsole_Command
 {
 public:
     CCC_ContentVerify(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(LPCSTR) { ContentService::ForceVerify(); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "re-hash every content bundle and report the result"); }
+    void Execute(LPCSTR) override { ContentService::ForceVerify(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "re-hash every content bundle and report the result"); }
 };
 
 class CCC_ContentRepair : public IConsole_Command
 {
 public:
     CCC_ContentRepair(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(LPCSTR) { ContentService::StartRepair(); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "download and install whatever content is missing"); }
+    void Execute(LPCSTR) override { ContentService::StartRepair(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "download and install whatever content is missing"); }
 };
 
 class CCC_ContentState : public IConsole_Command
 {
 public:
     CCC_ContentState(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(LPCSTR) { ContentService::LogState(); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "dump the content installation state to the log"); }
+    void Execute(LPCSTR) override { ContentService::LogState(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "dump the content installation state to the log"); }
 };
 
 // dar_update download | install | state: the update window's two buttons and its picture, for a
@@ -1289,7 +1289,7 @@ class CCC_Update : public IConsole_Command
 {
 public:
     CCC_Update(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (0 == xr_stricmp(args, "download"))
             Msg("* dar_update download: %s", UpdateService::StartDownload() ? "started" : "nothing to download");
@@ -1304,14 +1304,14 @@ public:
                 snapshot.message.c_str());
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "download | install | state of the offered update"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "download | install | state of the offered update"); }
 };
 
 class CCC_ClearLog : public IConsole_Command
 {
 public:
     CCC_ClearLog(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR)
+    void Execute(LPCSTR) override
     {
         LogFile.clear();
         FlushLog();
@@ -1323,7 +1323,7 @@ class CCC_XmsList : public IConsole_Command
 {
 public:
     CCC_XmsList(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR)
+    void Execute(LPCSTR) override
     {
         const auto& modules = XMS::Modules();
         if (modules.empty())
@@ -1352,7 +1352,7 @@ public:
         bEmptyArgsHandled = true;
         bLowerCaseArgs = false;
     };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!args || !args[0])
         {
@@ -1367,7 +1367,7 @@ public:
         XmsSaves::Forget(args, answer);
         Msg("%s", answer.c_str());
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, "drop what the game in progress keeps of an absent module (its objects and saved data)");
     }
@@ -1422,7 +1422,7 @@ class CCC_XmsWorld : public IConsole_Command
 {
 public:
     CCC_XmsWorld(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         string256 verb = "", a = "", b = "";
         if (args && args[0])
@@ -1460,14 +1460,14 @@ public:
         XmsWorld::Describe(text);
         Msg("* XMS world:%s", text.c_str());
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "show or change the mode's world: rules, area, closed transitions"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "show or change the mode's world: rules, area, closed transitions"); }
 };
 
 class CCC_XmsModes : public IConsole_Command
 {
 public:
     CCC_XmsModes(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         // no args = show; "none" clears; otherwise a comma list activates
         if (!args || !args[0])
@@ -1481,7 +1481,7 @@ public:
         }
         XMS::SetActiveModes(0 == xr_strcmp(args, "none") ? "" : args);
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "show or set active XMS game modes (comma list, 'none' to clear)"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "show or set active XMS game modes (comma list, 'none' to clear)"); }
 };
 
 // XMS's own "activate / deactivate a mod". A mod manager does that job by
@@ -1493,7 +1493,7 @@ class CCC_XmsEnable : public IConsole_Command
 
 public:
     CCC_XmsEnable(LPCSTR N, bool enable) : IConsole_Command(N), m_enable(enable) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!args || !args[0])
         {
@@ -1506,7 +1506,7 @@ public:
         else
             Msg("* XMS: module [%s] %s - takes effect on the next start", args, m_enable ? "enabled" : "disabled");
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, m_enable ? "switch an XMS module back on (next start)" : "switch an XMS module off (next start)");
     }
@@ -1517,7 +1517,7 @@ class CCC_XmsUpdate : public IConsole_Command
 {
 public:
     CCC_XmsUpdate(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!args || !args[0])
         {
@@ -1533,7 +1533,7 @@ public:
         ModUpdateService::RequestUpdate(all ? "" : args);
         Msg("* XMS: update of %s requested - progress in xms_update_status, applied on the next start", args);
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "check an XMS module (or 'all') for a release and download it"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "check an XMS module (or 'all') for a release and download it"); }
 };
 
 // The mod catalog from the console (docs/dead-air/MOD_CATALOG.md): what the Mod Browser does,
@@ -1542,7 +1542,7 @@ class CCC_XmsCatalog : public IConsole_Command
 {
 public:
     CCC_XmsCatalog(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; bLowerCaseArgs = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         const std::string_view text = args ? args : "";
         const size_t space = text.find(' ');
@@ -1630,7 +1630,7 @@ public:
             for (const XMS::Catalog::Listing& listing : index->withdrawn)
                 Msg("*   %s withdrawn by its author (%s)", listing.id.c_str(), listing.github.c_str());
     }
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_strcpy(I, "the mod catalog: refresh | thumbs | vt <id> | reviews <id> | review <id> <stars> <text> | "
                      "after <command>; no argument lists it");
@@ -1641,7 +1641,7 @@ class CCC_XmsInstall : public IConsole_Command
 {
 public:
     CCC_XmsInstall(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         xr_string error;
         if (!ModUpdateService::StartInstall(args, error))
@@ -1649,69 +1649,69 @@ public:
         else
             Msg("* [catalog] installation of %s requested - progress in xms_update_status, applied on the next start", args);
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "install a module the mod catalog lists (next start)"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "install a module the mod catalog lists (next start)"); }
 };
 
 class CCC_XmsRemove : public IConsole_Command
 {
 public:
     CCC_XmsRemove(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         xr_string error;
         if (!ModUpdateService::StageRemoval(args, error))
             Msg("! XMS: %s cannot be removed: %s", args, error.c_str());
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "remove an XMS module (next start); xms_remove_cancel takes it back"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "remove an XMS module (next start); xms_remove_cancel takes it back"); }
 };
 
 class CCC_XmsRemoveCancel : public IConsole_Command
 {
 public:
     CCC_XmsRemoveCancel(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args) { ModUpdateService::CancelRemoval(args); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "keep a module whose removal was requested"); }
+    void Execute(LPCSTR args) override { ModUpdateService::CancelRemoval(args); }
+    void Info(TInfo& I) override { xr_strcpy(I, "keep a module whose removal was requested"); }
 };
 
 class CCC_XmsProtect : public IConsole_Command
 {
 public:
     CCC_XmsProtect(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR)
+    void Execute(LPCSTR) override
     {
         Msg("* XMS: protected mode %s in this session (%s); the switch is %s for the next start",
             XMS::Catalog::ProtectedMode() ? "ON" : "off", XMS::Catalog::ProtectedReason().c_str(),
             XMS::Catalog::ProtectionLatched() ? "on" : "off");
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "whether scripts run in protected mode, and why (MOD_CATALOG 9)"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "whether scripts run in protected mode, and why (MOD_CATALOG 9)"); }
 };
 
 class CCC_XmsUpdateStatus : public IConsole_Command
 {
 public:
     CCC_XmsUpdateStatus(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR) { ModUpdateService::LogStatus(); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "list XMS modules with the state of their updates"); }
+    void Execute(LPCSTR) override { ModUpdateService::LogStatus(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "list XMS modules with the state of their updates"); }
 };
 
 class CCC_XmsMods : public IConsole_Command
 {
 public:
     CCC_XmsMods(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; bLowerCaseArgs = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         // xms_mods <command> does in the window what a click does (xms_mods help)
         CUIModsWnd::Queue(args);
         CMainMenu::RequestModsDialog();
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "open the Mods window of the main menu; xms_mods help lists what it can do there"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "open the Mods window of the main menu; xms_mods help lists what it can do there"); }
 };
 
 class CCC_XmsConflicts : public IConsole_Command
 {
 public:
     CCC_XmsConflicts(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR)
+    void Execute(LPCSTR) override
     {
         const auto& conflicts = XMS::Conflicts();
         Msg("* XMS: %zu conflict(s); full list in xms_report.json", conflicts.size());
@@ -1732,7 +1732,7 @@ class CCC_XmsWhy : public IConsole_Command
 {
 public:
     CCC_XmsWhy(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!args || !args[0])
         {
@@ -1760,7 +1760,7 @@ public:
         if (files.empty() && !rows)
             Msg("* XMS: nothing matched [%s] - no module touches it, the base game owns it", args);
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "explain which XMS module provides or overrides a path/section/key"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "explain which XMS module provides or overrides a path/section/key"); }
 
 private:
     static pcstr kind_name_for_console(XMS::ConflictKind kind)
@@ -1811,7 +1811,7 @@ class CCC_XmsNq : public IConsole_Command
 {
 public:
     CCC_XmsNq(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; bLowerCaseArgs = false; }
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         luabind::functor<void> exec;
         if (!GEnv.ScriptEngine || !GEnv.ScriptEngine->functor("xms_nq_console.exec", exec))
@@ -1836,7 +1836,7 @@ public:
         chunk += "\")";
         run_lua_console_string(chunk.c_str());
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "NQ quest-graph runtime console; `nq help` lists subcommands"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "NQ quest-graph runtime console; `nq help` lists subcommands"); }
 };
 
 class CCC_FloatBlock : public CCC_Float
@@ -1844,7 +1844,7 @@ class CCC_FloatBlock : public CCC_Float
 public:
     CCC_FloatBlock(LPCSTR N, float* V, float _min = 0, float _max = 1) : CCC_Float(N, V, _min, _max){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
 #ifdef _DEBUG
         CCC_Float::Execute(args);
@@ -1868,7 +1868,7 @@ public:
     CCC_Net_CL_InputUpdateRate(LPCSTR N, int* V, int _min = 0, int _max = 999)
         : CCC_Integer(N, V, _min, _max), value_blin(V){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Integer::Execute(args);
         if ((*value_blin > 0) && g_pGameLevel)
@@ -1884,7 +1884,7 @@ class CCC_DrawGameGraphAll : public IConsole_Command
 {
 public:
     CCC_DrawGameGraphAll(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!ai().get_level_graph())
             return;
@@ -1897,7 +1897,7 @@ class CCC_DrawGameGraphCurrent : public IConsole_Command
 {
 public:
     CCC_DrawGameGraphCurrent(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!ai().get_level_graph())
             return;
@@ -1910,7 +1910,7 @@ class CCC_DrawGameGraphLevel : public IConsole_Command
 {
 public:
     CCC_DrawGameGraphLevel(LPCSTR N) : IConsole_Command(N) {}
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!ai().get_level_graph())
             return;
@@ -1937,7 +1937,7 @@ class CCC_ScriptDbg : public IConsole_Command
 {
 public:
     CCC_ScriptDbg(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (strstr(cName, "script_debug_break") == cName)
         {
@@ -1962,7 +1962,7 @@ public:
         };
     };
 
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         if (strstr(cName, "script_debug_break") == cName)
             xr_strcpy(I, "initiate script debugger [DebugBreak] command");
@@ -1980,33 +1980,33 @@ class CCC_DumpInfos : public IConsole_Command
 {
 public:
     CCC_DumpInfos(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CActor* A = smart_cast<CActor*>(Level().CurrentEntity());
         if (A)
             A->DumpInfo();
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "dumps all infoportions that actor have"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "dumps all infoportions that actor have"); }
 };
 class CCC_DumpTasks : public IConsole_Command
 {
 public:
     CCC_DumpTasks(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CActor* A = smart_cast<CActor*>(Level().CurrentEntity());
         if (A)
             A->DumpTasks();
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "dumps all tasks that actor have"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "dumps all tasks that actor have"); }
 };
 #include "map_manager.h"
 class CCC_DumpMap : public IConsole_Command
 {
 public:
     CCC_DumpMap(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args) { Level().MapManager().Dump(); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "dumps all currentmap locations"); }
+    void Execute(LPCSTR args) override { Level().MapManager().Dump(); }
+    void Info(TInfo& I) override { xr_strcpy(I, "dumps all currentmap locations"); }
 };
 
 #include "alife_graph_registry.h"
@@ -2014,9 +2014,9 @@ class CCC_DumpCreatures : public IConsole_Command
 {
 public:
     CCC_DumpCreatures(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
-        typedef CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeDynamicObject>::_REGISTRY::const_iterator const_iterator;
+        using const_iterator = CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeDynamicObject>::_REGISTRY::const_iterator;
 
         const_iterator I = ai().alife().graph().level().objects().begin();
         const_iterator E = ai().alife().graph().level().objects().end();
@@ -2029,7 +2029,7 @@ public:
             }
         }
     }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "dumps all creature names"); }
+    void Info(TInfo& I) override { xr_strcpy(I, "dumps all creature names"); }
 };
 
 class CCC_DebugFonts : public IConsole_Command
@@ -2037,12 +2037,12 @@ class CCC_DebugFonts : public IConsole_Command
 public:
     CCC_DebugFonts(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
 
-    ~CCC_DebugFonts()
+    ~CCC_DebugFonts() override
     {
         xr_free(m_ui);
     }
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!m_ui)
             m_ui = xr_new<CUIDebugFonts>();
@@ -2059,7 +2059,7 @@ class CCC_DebugNode : public IConsole_Command
 public:
     CCC_DebugNode(LPCSTR N) : IConsole_Command(N){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         string128 param1, param2;
         VERIFY(xr_strlen(args) < sizeof(string128));
@@ -2091,7 +2091,7 @@ class CCC_ShowMonsterInfo : public IConsole_Command
 public:
     CCC_ShowMonsterInfo(LPCSTR N) : IConsole_Command(N){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         string128 param1, param2;
         VERIFY(xr_strlen(args) < sizeof(string128));
@@ -2117,7 +2117,7 @@ class CCC_DbgPhTrackObj : public CCC_String
 {
 public:
     CCC_DbgPhTrackObj(LPCSTR N) : CCC_String(N, s_dbg_trace_obj_name, sizeof(s_dbg_trace_obj_name)){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_String::Execute(args);
         if (!xr_strcmp(args, "none"))
@@ -2146,7 +2146,7 @@ class CCC_PHIterations : public CCC_Integer
 {
 public:
     CCC_PHIterations(LPCSTR N) : CCC_Integer(N, &phIterations, 15, 50){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Integer::Execute(args);
         // dWorldSetQuickStepNumIterations(NULL,phIterations);
@@ -2160,7 +2160,7 @@ class CCC_PHGravity : public IConsole_Command
 {
 public:
     CCC_PHGravity(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!physics_world())
             return;
@@ -2215,13 +2215,13 @@ public:
 struct CCC_ShowSmartCastStats : public IConsole_Command
 {
     CCC_ShowSmartCastStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args) { show_smart_cast_stats(); }
+    void Execute(LPCSTR args) override { show_smart_cast_stats(); }
 };
 
 struct CCC_ClearSmartCastStats : public IConsole_Command
 {
     CCC_ClearSmartCastStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args) { clear_smart_cast_stats(); }
+    void Execute(LPCSTR args) override { clear_smart_cast_stats(); }
 };
 
 #endif
@@ -2273,7 +2273,7 @@ struct CCC_JumpToLevel : public IConsole_Command
 {
     CCC_JumpToLevel(LPCSTR N) : IConsole_Command(N){};
 
-    virtual void Execute(LPCSTR level)
+    void Execute(LPCSTR level) override
     {
         if (!ai().get_alife())
         {
@@ -2292,8 +2292,8 @@ struct CCC_JumpToLevel : public IConsole_Command
         Msg("! There is no level \"%s\" in the game graph!", level);
     }
 
-    virtual void Save(IWriter* F){};
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void Save(IWriter* F) override{};
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         if (!ai().get_alife())
         {
@@ -2315,7 +2315,7 @@ class CCC_Script : public IConsole_Command
 {
 public:
     CCC_Script(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!xr_strlen(args))
         {
@@ -2334,15 +2334,15 @@ public:
     }
 
     void GetStatus(TStatus& S) override { xr_strcpy(S, "<script_name> (Specify script name!)"); }
-    virtual void Save(IWriter* F) {}
-    virtual void fill_tips(vecTips& tips, u32 mode) { get_files_list(tips, "$game_scripts$", ".script"); }
+    void Save(IWriter* F) override {}
+    void fill_tips(vecTips& tips, u32 mode) override { get_files_list(tips, "$game_scripts$", ".script"); }
 };
 
 class CCC_ScriptCommand : public IConsole_Command
 {
 public:
     CCC_ScriptCommand(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; bLowerCaseArgs = false; }
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!xr_strlen(args))
             Log("* Specify string to run!");
@@ -2351,8 +2351,8 @@ public:
     } // void	Execute
 
     void GetStatus(TStatus& S) override { xr_strcpy(S, "<script_name.function()> (Specify script and function name!)"); }
-    virtual void Save(IWriter* F) {}
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void Save(IWriter* F) override {}
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         if (mode == 1)
         {
@@ -2368,15 +2368,15 @@ class CCC_TimeFactor : public IConsole_Command
 {
 public:
     CCC_TimeFactor(LPCSTR N) : IConsole_Command(N) {}
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         float time_factor = (float)atof(args);
         clamp(time_factor, EPS, 1000.f);
         Device.time_factor(time_factor);
     }
     void GetStatus(TStatus& S) override { xr_sprintf(S, sizeof(S), "%f", Device.time_factor()); }
-    virtual void Info(TInfo& I) { xr_strcpy(I, "[0.001 - 1000.0]"); }
-    virtual void fill_tips(vecTips& tips, u32 mode)
+    void Info(TInfo& I) override { xr_strcpy(I, "[0.001 - 1000.0]"); }
+    void fill_tips(vecTips& tips, u32 mode) override
     {
         TStatus str;
         xr_sprintf(str, sizeof(str), "%3.3f  (current)  [0.001 - 1000.0]", Device.time_factor());
@@ -2436,7 +2436,7 @@ class CCC_MainMenu : public IConsole_Command
 {
 public:
     CCC_MainMenu(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         bool bWhatToDo = TRUE;
         if (0 == xr_strlen(args))
@@ -2487,7 +2487,7 @@ public:
 struct CCC_StartTimeSingle : public IConsole_Command
 {
     CCC_StartTimeSingle(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         u32 year = 1, month = 1, day = 1, hours = 0, mins = 0, secs = 0, milisecs = 0;
         sscanf(args, "%d.%d.%d %d:%d:%d.%d", &year, &month, &day, &hours, &mins, &secs, &milisecs);
@@ -2520,7 +2520,7 @@ struct CCC_TimeFactorSingle : public CCC_Float
 {
     CCC_TimeFactorSingle(LPCSTR N, float* V, float _min = 0.f, float _max = 1.f) : CCC_Float(N, V, _min, _max){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Float::Execute(args);
 
@@ -2544,9 +2544,9 @@ class CCC_RadioMask : public CCC_Mask
     CCC_RadioGroupMask2* group;
 
 public:
-    CCC_RadioMask(LPCSTR N, Flags32* V, u32 M) : CCC_Mask(N, V, M) { group = NULL; }
+    CCC_RadioMask(LPCSTR N, Flags32* V, u32 M) : CCC_Mask(N, V, M) { group = nullptr; }
     void SetGroup(CCC_RadioGroupMask2* G) { group = G; }
-    virtual void Execute(LPCSTR args);
+    void Execute(LPCSTR args) override;
 
     IC void Set(BOOL V) { value->set(mask, V); }
 };
@@ -2601,7 +2601,7 @@ struct CCC_DbgBullets : public CCC_Integer
 {
     CCC_DbgBullets(LPCSTR N, int* V, int _min = 0, int _max = 999) : CCC_Integer(N, V, _min, _max){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         extern xr_vector<Fvector> g_hit[];
         g_hit[0].clear();
@@ -2619,11 +2619,11 @@ class CCC_TuneAttachableItem : public IConsole_Command
 {
 public:
     CCC_TuneAttachableItem(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (CAttachableItem::m_dbgItem)
         {
-            CAttachableItem::m_dbgItem = NULL;
+            CAttachableItem::m_dbgItem = nullptr;
             Msg("CCC_TuneAttachableItem switched to off");
             return;
         };
@@ -2652,7 +2652,7 @@ public:
             Msg("CCC_TuneAttachableItem cannot find attached item [%s]", args);
     }
 
-    virtual void Info(TInfo& I)
+    void Info(TInfo& I) override
     {
         xr_sprintf(I,
             "allows to change bind rotation and position offsets for attached item, <section_name> given as arguments");
@@ -2663,7 +2663,7 @@ class CCC_DumpModelBones : public IConsole_Command
 {
 public:
     CCC_DumpModelBones(LPCSTR N) : IConsole_Command(N) {}
-    virtual void Execute(LPCSTR arguments)
+    void Execute(LPCSTR arguments) override
     {
         if (!arguments || !*arguments)
         {
@@ -2673,7 +2673,7 @@ public:
 
         LPCSTR name;
 
-        if (0 == strext(arguments))
+        if (!strext(arguments))
             STRCONCAT(name, arguments, ".ogf");
         else
             STRCONCAT(name, arguments);
@@ -2709,14 +2709,14 @@ class CCC_ShowAnimationStats : public IConsole_Command
 {
 public:
     CCC_ShowAnimationStats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR) { show_animation_stats(); }
+    void Execute(LPCSTR) override { show_animation_stats(); }
 };
 
 class CCC_InvUpgradesHierarchy : public IConsole_Command
 {
 public:
     CCC_InvUpgradesHierarchy(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (ai().get_alife())
         {
@@ -2729,7 +2729,7 @@ class CCC_InvUpgradesCurItem : public IConsole_Command
 {
 public:
     CCC_InvUpgradesCurItem(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel)
         {
@@ -2756,7 +2756,7 @@ class CCC_InvDropAllItems : public IConsole_Command
 {
 public:
     CCC_InvDropAllItems(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (!g_pGameLevel)
         {
@@ -2786,7 +2786,7 @@ class CCC_DumpObjects : public IConsole_Command
 {
 public:
     CCC_DumpObjects(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR) { Level().Objects.dump_all_objects(); }
+    void Execute(LPCSTR) override { Level().Objects.dump_all_objects(); }
 };
 
 class CCC_GSCheckForUpdates : public IConsole_Command
@@ -2810,7 +2810,7 @@ public:
         bEmptyArgsHandled = true;
     };
 
-    virtual void Execute(LPCSTR arguments)
+    void Execute(LPCSTR arguments) override
     {
         auto mm = MainMenu();
         if (!mm)
@@ -2834,7 +2834,7 @@ public:
     CCC_Net_SV_GuaranteedPacketMode(LPCSTR N, int* V, int _min = 0, int _max = 2)
         : CCC_Integer(N, V, _min, _max), value_blin(V){};
 
-    virtual void Execute(LPCSTR args) { CCC_Integer::Execute(args); }
+    void Execute(LPCSTR args) override { CCC_Integer::Execute(args); }
 };
 #ifdef DEBUG
 void DBG_CashedClear();
@@ -2843,7 +2843,7 @@ class CCC_DBGDrawCashedClear : public IConsole_Command
 public:
     CCC_DBGDrawCashedClear(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
 private:
-    virtual void Execute(LPCSTR args) { DBG_CashedClear(); }
+    void Execute(LPCSTR args) override { DBG_CashedClear(); }
 };
 
 #endif
@@ -2852,7 +2852,7 @@ class CCC_DbgVar : public IConsole_Command
 {
 public:
     CCC_DbgVar(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR arguments)
+    void Execute(LPCSTR arguments) override
     {
         if (!arguments || !*arguments)
         {

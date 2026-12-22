@@ -27,8 +27,8 @@ constexpr pcstr TEAM_PANELS_DM_XML_NAME = "ui_team_panels_dm.xml";
 //--------------------------------------------------------------------
 CUIGameDM::CUIGameDM()
 {
-    m_game = NULL;
-    m_voteStatusWnd = NULL;
+    m_game = nullptr;
+    m_voteStatusWnd = nullptr;
 }
 
 //--------------------------------------------------------------------

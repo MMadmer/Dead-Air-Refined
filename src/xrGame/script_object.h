@@ -15,13 +15,13 @@ class CScriptObject : public CGameObject, public CScriptEntity
 {
 public:
     CScriptObject();
-    virtual ~CScriptObject();
-    virtual IFactoryObject* _construct();
-    virtual void reinit();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual bool UsedAI_Locations();
-    virtual void shedule_Update(u32 DT);
-    virtual void UpdateCL();
-    virtual CScriptEntity* cast_script_entity() { return this; }
+    ~CScriptObject() override;
+    IFactoryObject* _construct() override;
+    void reinit() override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    bool UsedAI_Locations() override;
+    void shedule_Update(u32 DT) override;
+    void UpdateCL() override;
+    CScriptEntity* cast_script_entity() override { return this; }
 };

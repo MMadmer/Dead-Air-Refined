@@ -551,14 +551,14 @@ void initialize_bindings()
     while (true)
     {
         keyboard_key& k1 = keyboards[i1];
-        if (k1.key_name == NULL)
+        if (!k1.key_name)
             break;
 
         int i2 = i1;
         while (true)
         {
             keyboard_key& k2 = keyboards[i2];
-            if (k2.key_name == NULL)
+            if (!k2.key_name)
                 break;
             if (k1.dik == k2.dik && i1 != i2)
             {
@@ -890,7 +890,7 @@ class CCC_Bind : public IConsole_Command
 public:
     CCC_Bind(LPCSTR n, int idx) : IConsole_Command(n), m_workIdx(idx) {};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         string256 action;
         string256 key;
@@ -960,7 +960,7 @@ public:
         TranslateBinding(g_key_bindings[actionId], g_action_bindings[actionId]);
     }
 
-    virtual void Save(IWriter* f)
+    void Save(IWriter* f) override
     {
         if (m_workIdx == 0)
             f->w_printf("default_controls\r\n");
@@ -981,7 +981,7 @@ class CCC_UnBind : public IConsole_Command
 public:
     CCC_UnBind(LPCSTR n, int idx) : IConsole_Command(n), m_workIdx(idx) { bEmptyArgsHandled = true; };
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         int actionId = ActionNameToId(args);
         key_binding* binding = &g_key_bindings[actionId];
@@ -995,7 +995,7 @@ class CCC_ListActions : public IConsole_Command
 public:
     CCC_ListActions(LPCSTR n) : IConsole_Command(n) { bEmptyArgsHandled = true; };
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         Log("- --- Action list start ---");
         for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
@@ -1012,7 +1012,7 @@ class CCC_UnBindAll : public IConsole_Command
 public:
     CCC_UnBindAll(LPCSTR n) : IConsole_Command(n) { bEmptyArgsHandled = true; };
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
         {
@@ -1125,7 +1125,7 @@ class CCC_DefControls : public CCC_UnBindAll
 public:
     CCC_DefControls(LPCSTR n) : CCC_UnBindAll(n) {}
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_UnBindAll::Execute(args);
         std::memset(g_default_keys, 0, sizeof(g_default_keys));
@@ -1158,7 +1158,7 @@ class CCC_BindList : public IConsole_Command
 public:
     CCC_BindList(LPCSTR n) : IConsole_Command(n) { bEmptyArgsHandled = true; };
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         Log("- --- Bind list start ---");
         string512 buff;
@@ -1181,7 +1181,7 @@ class CCC_BindConsoleCmd : public IConsole_Command
 public:
     CCC_BindConsoleCmd(LPCSTR n) : IConsole_Command(n) {};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         string512 consoleCmd;
         string256 key;
@@ -1193,7 +1193,7 @@ public:
         g_consoleBindCmds.bind(dik, consoleCmd);
     }
 
-    virtual void Save(IWriter* f) { g_consoleBindCmds.save(f); }
+    void Save(IWriter* f) override { g_consoleBindCmds.save(f); }
 };
 
 class CCC_UnBindConsoleCmd : public IConsole_Command
@@ -1201,7 +1201,7 @@ class CCC_UnBindConsoleCmd : public IConsole_Command
 public:
     CCC_UnBindConsoleCmd(LPCSTR n) : IConsole_Command(n) { bEmptyArgsHandled = false; };
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         int dik = KeynameToDik(args);
         g_consoleBindCmds.unbind(dik);

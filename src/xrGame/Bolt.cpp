@@ -56,8 +56,8 @@ void EnsureInfiniteBoltRestock(CActor& actor)
     infiniteBoltRestockRequested = false;
 }
 
-CBolt::CBolt(void) { m_thrower_id = u16(-1); }
-CBolt::~CBolt(void) {}
+CBolt::CBolt() { m_thrower_id = u16(-1); }
+CBolt::~CBolt() {}
 void CBolt::Load(LPCSTR section)
 {
     inherited::Load(section);

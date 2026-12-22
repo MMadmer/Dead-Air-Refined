@@ -13,7 +13,7 @@ class CUICheckButton;
 
 class CUIMpServerAdm final : public CUIWindow, public CUIWndCallback
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     CUI3tButton* m_pBackBtn;
 
     CUIWindow* m_pMainSelectionWnd;
@@ -68,7 +68,7 @@ public:
     CUIMpServerAdm();
 
     void Init(CUIXml& xml_doc);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
     void ShowChangeWeatherBtns();
     void ShowChangeGameTypeBtns();
     void ShowChangeGameLimitsBtns();

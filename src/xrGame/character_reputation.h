@@ -24,7 +24,7 @@ class CHARACTER_REPUTATION;
 class CHARACTER_REPUTATION : public CIni_IdToIndex<true, REPUTATION_DATA, shared_str, int, CHARACTER_REPUTATION>
 {
 private:
-    typedef CIni_IdToIndex<true, REPUTATION_DATA, shared_str, int, CHARACTER_REPUTATION> inherited;
+    using inherited = CIni_IdToIndex<true, REPUTATION_DATA, shared_str, int, CHARACTER_REPUTATION>;
     friend inherited;
 
 public:
@@ -52,7 +52,7 @@ public:
     static void DeleteIdToIndexData();
 
 private:
-    typedef CIni_Table<CHARACTER_GOODWILL, CHARACTER_REPUTATION> GOODWILL_TABLE;
+    using GOODWILL_TABLE = CIni_Table<CHARACTER_GOODWILL, CHARACTER_REPUTATION>;
     friend GOODWILL_TABLE;
     static GOODWILL_TABLE m_relation_table;
 };

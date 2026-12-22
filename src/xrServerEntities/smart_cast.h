@@ -80,7 +80,7 @@ namespace Feel
 {
 class ENGINE_API Sound;
 }
-typedef Feel::Sound Feel__Sound;
+using Feel__Sound = Feel::Sound;
 template <>
 extern Feel::Sound* SmartDynamicCast::smart_cast<Feel::Sound, ISpatial>(ISpatial* p);
 add_to_cast_list(Feel__Sound, ISpatial);

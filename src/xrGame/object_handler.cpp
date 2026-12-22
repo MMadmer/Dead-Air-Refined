@@ -118,7 +118,7 @@ void CObjectHandler::OnItemDrop(CInventoryItem* inventory_item, bool just_before
 CInventoryItem* CObjectHandler::best_weapon() const
 {
     if (!planner().object().g_Alive())
-        return (0);
+        return (nullptr);
 
     planner().object().update_best_item_info();
     return (planner().object().m_best_item_to_kill);
@@ -141,7 +141,7 @@ void CObjectHandler::set_goal(MonsterSpace::EObjectAction object_action, CGameOb
 void CObjectHandler::set_goal(MonsterSpace::EObjectAction object_action, CInventoryItem* inventory_item,
     u32 min_queue_size, u32 max_queue_size, u32 min_queue_interval, u32 max_queue_interval)
 {
-    set_goal(object_action, inventory_item ? &inventory_item->object() : 0, min_queue_size, max_queue_size,
+    set_goal(object_action, inventory_item ? &inventory_item->object() : nullptr, min_queue_size, max_queue_size,
         min_queue_interval, max_queue_interval);
 }
 
@@ -309,7 +309,7 @@ bool CObjectHandler::can_use_dynamic_lights()
 
 void CObjectHandler::set_inertia(const CWeapon& weapon, const u32& action_id, const u32& aim_time) const
 {
-    typedef CObjectHandlerPlanner::CSActionBase operator_type;
+    using operator_type = CObjectHandlerPlanner::CSActionBase;
     _condition_type operator_id = planner().uid(weapon.ID(), action_id);
     operator_type* action = planner().get_operator(operator_id);
     VERIFY(action);
@@ -329,7 +329,7 @@ void CObjectHandler::aim_time(const CWeapon& weapon, const u32& aim_time) const
 u32 CObjectHandler::aim_time(const CWeapon& weapon) const
 {
     _condition_type operator_id = planner().uid(weapon.ID(), ObjectHandlerSpace::eWorldOperatorAim1);
-    typedef CObjectHandlerPlanner::CSActionBase operator_type;
+    using operator_type = CObjectHandlerPlanner::CSActionBase;
     operator_type* aim = planner().get_operator(operator_id);
     VERIFY(aim);
     return (aim->inertia_time());
@@ -338,7 +338,7 @@ u32 CObjectHandler::aim_time(const CWeapon& weapon) const
 bool CObjectHandler::is_weapon_going_to_be_strapped(CGameObject const* object) const
 {
     CObjectHandlerPlanner const& planner = this->planner();
-    typedef xr_vector<typename GraphEngineSpace::CWorldProperty> properties_type;
+    using properties_type = xr_vector<typename GraphEngineSpace::CWorldProperty>;
     CWorldProperty const strap_property(planner.uid(object->ID(), ObjectHandlerSpace::eWorldPropertyIdleStrap), true);
     properties_type const& properties = planner.target_state().conditions();
     properties_type::const_iterator const properties_end = properties.end();

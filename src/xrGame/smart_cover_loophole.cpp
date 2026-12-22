@@ -167,7 +167,7 @@ void loophole::fill_transitions(luabind::object const& transitions_table)
 smart_cover::action::Animations const& loophole::action_animations(
     shared_str const& action_id, shared_str const& animation_id) const
 {
-    typedef loophole::ActionList::const_iterator const_iterator;
+    using const_iterator = loophole::ActionList::const_iterator;
     const_iterator found = m_actions.find(action_id);
     VERIFY2(found != m_actions.end(),
         make_string("action [%s] not present in loophole [%s]", action_id.c_str(), m_id.c_str()));

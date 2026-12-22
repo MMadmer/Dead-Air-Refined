@@ -5,12 +5,12 @@ class CZombie;
 
 class CStateManagerZombie : public CMonsterStateManager<CZombie>
 {
-    typedef CMonsterStateManager<CZombie> inherited;
+    using inherited = CMonsterStateManager<CZombie>;
 
 public:
     CStateManagerZombie(CZombie* obj);
-    virtual ~CStateManagerZombie();
+    ~CStateManagerZombie() override;
 
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };

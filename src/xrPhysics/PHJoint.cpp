@@ -21,7 +21,7 @@ IC dBodyID body_for_joint(CPhysicsElement* ee)
 {
     VERIFY(smart_cast<CPHElement*>(ee));
     CPHElement* e = static_cast<CPHElement*>(ee);
-    return e->isFixed() ? 0 : e->get_body(); // return e->get_body();//
+    return e->isFixed() ? nullptr : e->get_body(); // return e->get_body();//
 }
 IC void SwapLimits(float& lo, float& hi)
 {
@@ -35,7 +35,7 @@ CPHJoint::~CPHJoint()
     VERIFY(!bActive);
     axes.clear();
     if (m_back_ref)
-        *m_back_ref = NULL;
+        *m_back_ref = nullptr;
 };
 
 void CPHJoint::SetBackRef(CPhysicsJoint** j)
@@ -45,7 +45,7 @@ void CPHJoint::SetBackRef(CPhysicsJoint** j)
 }
 void CPHJoint::CreateBall()
 {
-    m_joint = dJointCreateBall(0, 0);
+    m_joint = dJointCreateBall(nullptr, nullptr);
     Fvector pos;
     Fmatrix first_matrix, second_matrix;
     CPHElement* first = (pFirst_element);
@@ -69,7 +69,7 @@ void CPHJoint::CreateBall()
 
 void CPHJoint::CreateHinge()
 {
-    m_joint = dJointCreateHinge(0, 0);
+    m_joint = dJointCreateHinge(nullptr, nullptr);
 
     Fvector pos;
     Fmatrix first_matrix, second_matrix;
@@ -122,7 +122,7 @@ void CPHJoint::CreateHinge()
 
 void CPHJoint::CreateHinge2()
 {
-    m_joint = dJointCreateHinge2(0, 0);
+    m_joint = dJointCreateHinge2(nullptr, nullptr);
 
     Fvector pos;
     Fmatrix first_matrix, second_matrix;
@@ -220,7 +220,7 @@ void CPHJoint::CreateSlider()
     }
     //////////////////////////////////////
 
-    m_joint = dJointCreateSlider(0, 0);
+    m_joint = dJointCreateSlider(nullptr, nullptr);
     dJointAttach(m_joint, body1, body2);
     if (body1)
     {
@@ -233,7 +233,7 @@ void CPHJoint::CreateSlider()
         axes[1].vs = vs_second;
     }
 
-    m_joint1 = dJointCreateAMotor(0, 0);
+    m_joint1 = dJointCreateAMotor(nullptr, nullptr);
     dJointSetAMotorMode(m_joint1, dAMotorEuler);
     dJointSetAMotorNumAxes(m_joint1, 1);
 
@@ -324,11 +324,11 @@ void CPHJoint::CreateFullControl()
     }
     //////////////////////////////////////
 
-    m_joint = dJointCreateBall(0, 0);
+    m_joint = dJointCreateBall(nullptr, nullptr);
     dJointAttach(m_joint, body1, body2);
     dJointSetBallAnchor(m_joint, pos.x, pos.y, pos.z);
 
-    m_joint1 = dJointCreateAMotor(0, 0);
+    m_joint1 = dJointCreateAMotor(nullptr, nullptr);
     dJointSetAMotorMode(m_joint1, dAMotorEuler);
     dJointSetAMotorNumAxes(m_joint1, 3);
 
@@ -528,15 +528,15 @@ void CPHJoint::SetLimits(const float low, const float high, const int axis_num)
 
 CPHJoint::CPHJoint(CPhysicsJoint::enumType type, CPhysicsElement* first, CPhysicsElement* second)
 {
-    pShell = NULL;
+    pShell = nullptr;
     m_bone_id = u16(-1);
-    m_back_ref = NULL;
-    m_destroy_info = NULL;
-    pFirstGeom = NULL;
+    m_back_ref = nullptr;
+    m_destroy_info = nullptr;
+    pFirstGeom = nullptr;
     pFirst_element = cast_PHElement(first);
     pSecond_element = cast_PHElement(second);
-    m_joint = NULL;
-    m_joint1 = NULL;
+    m_joint = nullptr;
+    m_joint1 = nullptr;
     eType = type;
     bActive = false;
 
@@ -632,10 +632,10 @@ void CPHJoint::Deactivate()
             pShell->Island().RemoveJoint(m_joint1);
         dJointDestroy(m_joint);
         dJointDestroy(m_joint1);
-        m_joint1 = NULL;
+        m_joint1 = nullptr;
         break;
     }
-    m_joint = NULL;
+    m_joint = nullptr;
     bActive = false;
 }
 void CPHJoint::ReattachFirstElement(CPHElement* new_element)

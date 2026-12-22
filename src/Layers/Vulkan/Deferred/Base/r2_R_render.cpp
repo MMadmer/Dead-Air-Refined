@@ -180,7 +180,7 @@ void CRender::RenderMenu()
     }
 
     // Actual Display
-    Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
+    Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
     RCache.set_Shader(display_targets ? Target->s_menu_display : Target->s_menu);
     RCache.set_Geometry(Target->g_menu);
 
@@ -217,14 +217,14 @@ void CRender::Render()
 
     rmNormal(RCache);
 
-    IMainMenu* pMainMenu = g_pGamePersistent ? g_pGamePersistent->m_pMainMenu : 0;
+    IMainMenu* pMainMenu = g_pGamePersistent ? g_pGamePersistent->m_pMainMenu : nullptr;
     bool bMenu = pMainMenu ? pMainMenu->CanSkipSceneRendering() : false;
 
     // XXX: do we need to handle case when there is level, but HUD isn't loaded yet?
     // if (!(g_pWorld && g_hud) || bMenu)
     if (!g_pWorld || bMenu)
     {
-        Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
+        Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
         return;
     }
 
@@ -800,7 +800,7 @@ void CRender::BeforeWorldRender()
     g_pWorld->pHUD->RenderPdaScreenUI();
     // Hand the backbuffer back so whatever runs before the scene phases sees the same state
     // RenderMenu leaves behind.
-    Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), 0, 0, Target->get_base_zb());
+    Target->u_setrt(RCache, Device.dwWidth, Device.dwHeight, Target->get_base_rt(), nullptr, nullptr, Target->get_base_zb());
     rmNormal(RCache);
 }
 

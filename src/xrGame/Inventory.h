@@ -27,7 +27,7 @@ private:
     xr_set<shared_str> m_sections;
 }; // class priority_group
 
-typedef xr_vector<CInventorySlot> TISlotArr;
+using TISlotArr = xr_vector<CInventorySlot>;
 
 class CInventory
 {
@@ -79,7 +79,7 @@ public:
     priority_group& GetPriorityGroup(u8 const priority_value, u16 slot);
     void InitPriorityGroupsForQSwitch();
 
-    PIItem ActiveItem() const { return (m_iActiveSlot == NO_ACTIVE_SLOT) ? NULL : ItemFromSlot(m_iActiveSlot); }
+    PIItem ActiveItem() const { return (m_iActiveSlot == NO_ACTIVE_SLOT) ? nullptr : ItemFromSlot(m_iActiveSlot); }
     PIItem ItemFromSlot(u16 slot) const;
 
     bool Action(u16 cmd, u32 flags);
@@ -204,7 +204,7 @@ private:
 
     priority_group m_groups[qs_priorities_count];
     priority_group m_null_priority;
-    typedef xr_set<PIItem> except_next_items_t;
+    using except_next_items_t = xr_set<PIItem>;
     except_next_items_t m_next_items_exceptions;
     u32 m_next_item_iteration_time{};
 

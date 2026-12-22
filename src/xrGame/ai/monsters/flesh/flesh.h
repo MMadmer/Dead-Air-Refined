@@ -4,19 +4,19 @@
 
 class CAI_Flesh : public CBaseMonster, public CControlledEntity<CAI_Flesh>
 {
-    typedef CBaseMonster inherited;
-    typedef CControlledEntity<CAI_Flesh> CControlled;
+    using inherited = CBaseMonster;
+    using CControlled = CControlledEntity<CAI_Flesh>;
 
 public:
     CAI_Flesh();
-    virtual ~CAI_Flesh();
+    ~CAI_Flesh() override;
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
 
-    virtual void CheckSpecParams(u32 spec_params);
+    void CheckSpecParams(u32 spec_params) override;
 
-    virtual bool ability_can_drag() { return true; }
+    bool ability_can_drag() override { return true; }
     pcstr get_monster_class_name() override { return "flesh"; }
 
 private:

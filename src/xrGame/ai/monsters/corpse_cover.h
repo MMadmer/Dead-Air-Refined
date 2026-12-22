@@ -4,7 +4,7 @@
 class CMonsterCorpseCoverEvaluator : public CCoverEvaluatorBase
 {
 protected:
-    typedef CCoverEvaluatorBase inherited;
+    using inherited = CCoverEvaluatorBase;
 
 protected:
     float m_min_distance;
@@ -19,6 +19,6 @@ public:
         m_max_distance = max_enemy_distance;
     }
 
-    virtual void evaluate_cover(const CCoverPoint* cover_point, float weight);
-    virtual void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight);
+    void evaluate_cover(const CCoverPoint* cover_point, float weight) override;
+    void evaluate_smart_cover(smart_cover::cover const* smart_cover, float const& weight) override;
 };

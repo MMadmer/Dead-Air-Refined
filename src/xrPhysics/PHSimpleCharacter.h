@@ -17,7 +17,7 @@ class ICollisionHitCallback;
 
 class CPHSimpleCharacter : public CPHCharacter, ICollisionDamageInfo
 {
-    typedef CPHCharacter inherited;
+    using inherited = CPHCharacter;
 
 private:
     collide::rq_results RQR;
@@ -138,20 +138,20 @@ protected:
 
 public:
     CPHSimpleCharacter();
-    virtual ~CPHSimpleCharacter() { Destroy(); }
+    ~CPHSimpleCharacter() override { Destroy(); }
     /////////////////CPHObject//////////////////////////////////////////////
-    virtual void PhDataUpdate(dReal step);
-    virtual void PhTune(dReal step);
-    virtual void InitContact(dContact* c, bool& do_collide, u16 /*material_idx_1*/, u16 /*material_idx_2*/);
-    virtual dSpaceID dSpace() { return m_space; }
-    virtual dGeomID dSpacedGeom() { return (dGeomID)m_space; }
-    virtual void get_spatial_params();
+    void PhDataUpdate(dReal step) override;
+    void PhTune(dReal step) override;
+    void InitContact(dContact* c, bool& do_collide, u16 /*material_idx_1*/, u16 /*material_idx_2*/) override;
+    dSpaceID dSpace() override { return m_space; }
+    dGeomID dSpacedGeom() override { return (dGeomID)m_space; }
+    void get_spatial_params() override;
     /////////////////CPHCharacter////////////////////////////////////////////
 public:
     // update
 
     // Check state
-    virtual bool ContactWas()
+    bool ContactWas() override
     {
         if (b_meet_control)
         {
@@ -161,36 +161,36 @@ public:
         else
             return false;
     }
-    virtual EEnvironment CheckInvironment();
-    virtual void GroundNormal(Fvector& norm);
-    virtual const ICollisionDamageInfo* CollisionDamageInfo() const { return this; }
-    virtual ICollisionDamageInfo* CollisionDamageInfo() { return this; }
+    EEnvironment CheckInvironment() override;
+    void GroundNormal(Fvector& norm) override;
+    const ICollisionDamageInfo* CollisionDamageInfo() const override { return this; }
+    ICollisionDamageInfo* CollisionDamageInfo() override { return this; }
 private:
-    virtual float ContactVelocity() const { return m_collision_damage_info.ContactVelocity(); }
-    virtual void HitDir(Fvector& dir) const { return m_collision_damage_info.HitDir(dir); }
-    virtual const Fvector& HitPos() const { return m_collision_damage_info.HitPos(); }
-    virtual u16 DamageInitiatorID() const;
-    virtual IGameObject* DamageInitiator() const;
-    virtual ALife::EHitType HitType() const { return m_collision_damage_info.m_hit_type; };
-    virtual void SetInitiated();
-    virtual bool IsInitiated() const;
-    virtual bool GetAndResetInitiated();
-    virtual void SetHitType(ALife::EHitType type) { m_collision_damage_info.m_hit_type = type; };
-    virtual ICollisionHitCallback* HitCallback() const;
-    virtual void Reinit() { m_collision_damage_info.Reinit(); };
+    float ContactVelocity() const override { return m_collision_damage_info.ContactVelocity(); }
+    void HitDir(Fvector& dir) const override { return m_collision_damage_info.HitDir(dir); }
+    const Fvector& HitPos() const override { return m_collision_damage_info.HitPos(); }
+    u16 DamageInitiatorID() const override;
+    IGameObject* DamageInitiator() const override;
+    ALife::EHitType HitType() const override { return m_collision_damage_info.m_hit_type; };
+    void SetInitiated() override;
+    bool IsInitiated() const override;
+    bool GetAndResetInitiated() override;
+    void SetHitType(ALife::EHitType type) override { m_collision_damage_info.m_hit_type = type; };
+    ICollisionHitCallback* HitCallback() const override;
+    void Reinit() override { m_collision_damage_info.Reinit(); };
 public:
     // Creating
-    virtual void Create(dVector3 sizes);
-    virtual void Destroy(void);
-    virtual void Disable();
-    virtual void EnableObject(CPHObject* obj);
-    virtual void Enable();
-    virtual void SetBox(const dVector3& sizes);
-    virtual bool UpdateRestrictionType(CPHCharacter* ach);
+    void Create(dVector3 sizes) override;
+    void Destroy() override;
+    void Disable() override;
+    void EnableObject(CPHObject* obj) override;
+    void Enable() override;
+    void SetBox(const dVector3& sizes) override;
+    bool UpdateRestrictionType(CPHCharacter* ach) override;
     // get-set
-    virtual void SetObjectContactCallback(ObjectContactCallbackFun* callback);
-    virtual void SetObjectContactCallbackData(void* data);
-    virtual void SetWheelContactCallback(ObjectContactCallbackFun* callback);
+    void SetObjectContactCallback(ObjectContactCallbackFun* callback) override;
+    void SetObjectContactCallbackData(void* data) override;
+    void SetWheelContactCallback(ObjectContactCallbackFun* callback) override;
 
 private:
     void RemoveObjectContactCallback(ObjectContactCallbackFun* callback);
@@ -199,57 +199,57 @@ private:
         bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
 
 public:
-    virtual ObjectContactCallbackFun* ObjectContactCallBack();
-    virtual void SetStaticContactCallBack(ContactCallbackFun* calback);
-    virtual void SwitchOFFInitContact();
-    virtual void SwitchInInitContact();
-    virtual void SetAcceleration(Fvector accel);
-    virtual Fvector GetAcceleration() { return m_acceleration; };
-    virtual void SetCamDir(const Fvector& cam_dir);
-    virtual const Fvector& CamDir() const { return m_cam_dir; }
-    virtual void SetMaterial(u16 material);
-    virtual void SetPosition(const Fvector& pos);
-    virtual void GetVelocity(Fvector& vvel) const;
-    virtual void GetSmothedVelocity(Fvector& vvel);
-    virtual void SetVelocity(Fvector vel);
-    virtual void SetAirControlFactor(float factor) { m_air_control_factor = factor; }
-    virtual void SetElevator(IClimableObject* climable) { m_elevator_state.SetElevator(climable); };
-    virtual CElevatorState* ElevatorState();
-    virtual void SetCollisionDamageFactor(float f) { m_collision_damage_factor = f; }
-    virtual void GetPosition(Fvector& vpos);
+    ObjectContactCallbackFun* ObjectContactCallBack() override;
+    void SetStaticContactCallBack(ContactCallbackFun* calback) override;
+    void SwitchOFFInitContact() override;
+    void SwitchInInitContact() override;
+    void SetAcceleration(Fvector accel) override;
+    Fvector GetAcceleration() override { return m_acceleration; };
+    void SetCamDir(const Fvector& cam_dir) override;
+    const Fvector& CamDir() const override { return m_cam_dir; }
+    void SetMaterial(u16 material) override;
+    void SetPosition(const Fvector& pos) override;
+    void GetVelocity(Fvector& vvel) const override;
+    void GetSmothedVelocity(Fvector& vvel) override;
+    void SetVelocity(Fvector vel) override;
+    void SetAirControlFactor(float factor) override { m_air_control_factor = factor; }
+    void SetElevator(IClimableObject* climable) override { m_elevator_state.SetElevator(climable); };
+    CElevatorState* ElevatorState() override;
+    void SetCollisionDamageFactor(float f) override { m_collision_damage_factor = f; }
+    void GetPosition(Fvector& vpos) override;
     virtual void GetPreviousPosition(Fvector& pos);
-    virtual float FootRadius();
-    virtual void DeathPosition(Fvector& deathPos);
-    virtual void IPosition(Fvector& pos);
-    virtual u16 ContactBone();
-    virtual void ApplyImpulse(const Fvector& dir, const dReal P);
-    virtual void ApplyForce(const Fvector& force);
-    virtual void ApplyForce(const Fvector& dir, float force);
-    virtual void ApplyForce(float x, float y, float z);
-    virtual void AddControlVel(const Fvector& vel);
-    virtual void SetMaximumVelocity(dReal vel) { m_max_velocity = vel; }
-    virtual dReal GetMaximumVelocity() { return m_max_velocity; }
-    virtual void SetJupmUpVelocity(dReal velocity) { jump_up_velocity = velocity; }
-    virtual bool JumpState() { return b_jumping || b_jump; };
-    virtual const Fvector& ControlAccel() const { return m_acceleration; }
-    virtual bool TouchRestrictor(ERestrictionType rttype);
-    virtual float& FrictionFactor() { return m_friction_factor; }
-    virtual void SetMas(dReal mass);
-    virtual float Mass() { return m_mass; };
-    virtual void SetPhysicsRefObject(IPhysicsShellHolder* ref_object);
-    virtual void SetNonInteractive(bool v);
-    virtual bool IsEnabled()
+    float FootRadius() override;
+    void DeathPosition(Fvector& deathPos) override;
+    void IPosition(Fvector& pos) override;
+    u16 ContactBone() override;
+    void ApplyImpulse(const Fvector& dir, const dReal P) override;
+    void ApplyForce(const Fvector& force) override;
+    void ApplyForce(const Fvector& dir, float force) override;
+    void ApplyForce(float x, float y, float z) override;
+    void AddControlVel(const Fvector& vel) override;
+    void SetMaximumVelocity(dReal vel) override { m_max_velocity = vel; }
+    dReal GetMaximumVelocity() override { return m_max_velocity; }
+    void SetJupmUpVelocity(dReal velocity) override { jump_up_velocity = velocity; }
+    bool JumpState() override { return b_jumping || b_jump; };
+    const Fvector& ControlAccel() const override { return m_acceleration; }
+    bool TouchRestrictor(ERestrictionType rttype) override;
+    float& FrictionFactor() override { return m_friction_factor; }
+    void SetMas(dReal mass) override;
+    float Mass() override { return m_mass; };
+    void SetPhysicsRefObject(IPhysicsShellHolder* ref_object) override;
+    void SetNonInteractive(bool v) override;
+    bool IsEnabled() override
     {
         if (!b_exist)
             return false;
         return !!dBodyIsEnabled(m_body);
     }
-    virtual void GetBodyPosition(Fvector& vpos)
+    void GetBodyPosition(Fvector& vpos) override
     {
         VERIFY(b_exist);
         vpos = cast_fv(dBodyGetPosition(m_body));
     }
-    const Fvector& BodyPosition() const
+    const Fvector& BodyPosition() const override
     {
         VERIFY(b_exist && m_body);
         return cast_fv(dBodyGetPosition(m_body));
@@ -258,8 +258,8 @@ public:
     // virtual		void		CapturedSetPosition					(const dReal* position);
     // virtual		void		doCaptureExist						(bool&	do_exist);
 
-    virtual void get_State(SPHNetState& state);
-    virtual void set_State(const SPHNetState& state);
+    void get_State(SPHNetState& state) override;
+    void set_State(const SPHNetState& state) override;
     virtual void ValidateWalkOn();
     bool ValidateWalkOnMesh();
     bool ValidateWalkOnObject();
@@ -282,22 +282,22 @@ private:
     IC void foot_material_update(u16 tri_material, u16 foot_material_idx);
     static void TestPathCallback(
         bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
-    virtual void Collide();
+    void Collide() override;
     void OnStartCollidePhase();
 
 private:
-    virtual void Freeze() { CPHObject::Freeze(); }
-    virtual void UnFreeze() { CPHObject::UnFreeze(); }
-    virtual void step(float dt) { CPHObject::step(dt); }
-    virtual void collision_disable() { CPHObject::collision_disable(); }
-    virtual void collision_enable() { CPHObject::collision_enable(); }
-    virtual void NetRelcase(IPhysicsShellHolder* O);
+    void Freeze() override { CPHObject::Freeze(); }
+    void UnFreeze() override { CPHObject::UnFreeze(); }
+    void step(float dt) override { CPHObject::step(dt); }
+    void collision_disable() override { CPHObject::collision_disable(); }
+    void collision_enable() override { CPHObject::collision_enable(); }
+    void NetRelcase(IPhysicsShellHolder* O) override;
 
 protected:
-    virtual void get_Box(Fvector& sz, Fvector& c) const;
+    void get_Box(Fvector& sz, Fvector& c) const override;
 
 protected:
-    virtual void update_last_material();
+    void update_last_material() override;
 
 public:
 #ifdef DEBUG

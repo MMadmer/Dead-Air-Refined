@@ -6,15 +6,15 @@ template <typename _Object>
 class CStateMonsterHitted : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
 public:
     CStateMonsterHitted(_Object* obj);
-    virtual ~CStateMonsterHitted();
+    ~CStateMonsterHitted() override;
 
-    virtual void reselect_state();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void reselect_state() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
 
 #include "monster_state_hitted_inline.h"

@@ -190,7 +190,7 @@ void CRenderBase::OnDeviceCreate(const char* shName)
         m_WireShader.create("editor" DELIMITER "wire");
         m_SelectionShader.create("editor" DELIMITER "selection");
         m_PortalFadeShader.create("portal");
-        m_PortalFadeGeom.create(FVF::F_L, RImplementation.Vertex.Buffer(), 0);
+        m_PortalFadeGeom.create(FVF::F_L, RImplementation.Vertex.Buffer(), nullptr);
         UIRenderImpl.CreateUIGeom();
     }
 }
@@ -203,7 +203,7 @@ void CRenderBase::Create(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& f
     if (!g_renderdoc_api)
     {
         HMODULE hModule = GetModuleHandleA("renderdoc.dll");
-        if (hModule == 0)
+        if (!hModule)
         {
             hModule = LoadLibraryA("renderdoc.dll");
         }

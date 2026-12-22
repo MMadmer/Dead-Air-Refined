@@ -6,7 +6,7 @@ class CUICheckButton;
 
 class CUIMapFilters final : public CUIWindow
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     enum eSpotsFilter

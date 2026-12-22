@@ -5,14 +5,14 @@ class CStateManagerFracture;
 
 class CFracture : public CBaseMonster
 {
-    typedef CBaseMonster inherited;
+    using inherited = CBaseMonster;
 
 public:
     CFracture();
-    virtual ~CFracture();
+    ~CFracture() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void CheckSpecParams(u32 spec_params);
+    void Load(LPCSTR section) override;
+    void CheckSpecParams(u32 spec_params) override;
 
     pcstr get_monster_class_name() override { return "fracture"; }
 

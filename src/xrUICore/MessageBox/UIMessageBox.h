@@ -7,14 +7,14 @@ class CUIEditBox;
 class XRUICORE_API CUIMessageBox final : public CUIStatic
 {
 private:
-    typedef CUIStatic inherited;
+    using inherited = CUIStatic;
 
 public:
     CUIMessageBox();
-    virtual ~CUIMessageBox();
+    ~CUIMessageBox() override;
 
     //разновидности MessageBox
-    typedef enum {
+    enum E_MESSAGEBOX_STYLE {
         MESSAGEBOX_OK,
         MESSAGEBOX_INFO,
         MESSAGEBOX_YES_NO,
@@ -25,12 +25,12 @@ public:
         MESSAGEBOX_QUIT_WINDOWS,
         MESSAGEBOX_QUIT_GAME,
         MESSAGEBOX_YES_NO_COPY
-    } E_MESSAGEBOX_STYLE;
+    };
 
     virtual bool InitMessageBox(LPCSTR xml_template);
     void Clear();
-    virtual void SetText(LPCSTR str);
-    virtual LPCSTR GetText() const;
+    void SetText(LPCSTR str) override;
+    LPCSTR GetText() const override;
     LPCSTR GetHost();
     LPCSTR GetPassword();
     LPCSTR GetUserPassword();
@@ -40,7 +40,7 @@ public:
     void SetTextEditURL(LPCSTR text);
     LPCSTR GetTextEditURL();
 
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
 
     void OnYesOk();

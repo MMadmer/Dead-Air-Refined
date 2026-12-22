@@ -296,7 +296,7 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
 #ifndef _EDITOR
     // User data
     IReader* UD = data->open_chunk(OGF_S_USERDATA);
-    pUserData = UD ? xr_new<CInifile>(UD, FS.get_path("$game_config$")->m_Path) : 0;
+    pUserData = UD ? xr_new<CInifile>(UD, FS.get_path("$game_config$")->m_Path) : nullptr;
     if (UD)
         UD->close();
     // a module's description of the model replaces its user data
@@ -524,7 +524,7 @@ void CKinematics::Copy(dxRender_Visual* P)
 
     CalculateBones_Invalidate();
 
-    m_lod = (pFrom->m_lod) ? (dxRender_Visual*)RImplementation.model_Duplicate(pFrom->m_lod) : 0;
+    m_lod = (pFrom->m_lod) ? (dxRender_Visual*)RImplementation.model_Duplicate(pFrom->m_lod) : nullptr;
 }
 
 void CKinematics::CalculateBones_Invalidate()

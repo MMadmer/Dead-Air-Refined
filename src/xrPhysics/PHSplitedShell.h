@@ -5,11 +5,11 @@
 class CPHSplitedShell : public CPHShell
 {
     float m_max_AABBradius;
-    virtual void SetMaxAABBRadius(float size) { m_max_AABBradius = size; }
+    void SetMaxAABBRadius(float size) override { m_max_AABBradius = size; }
 protected:
-    virtual void Collide();
-    virtual void get_spatial_params();
-    virtual void DisableObject();
+    void Collide() override;
+    void get_spatial_params() override;
+    void DisableObject() override;
 
 private:
 public:

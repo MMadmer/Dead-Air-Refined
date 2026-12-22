@@ -24,10 +24,10 @@ public:
     CStats();
     ~CStats();
 
-    void Show(void);
-    virtual void OnRender();
-    void OnDeviceCreate(void);
-    void OnDeviceDestroy(void);
+    void Show();
+    void OnRender() override;
+    void OnDeviceCreate();
+    void OnDeviceDestroy();
 
 private:
     void FilteredLog(const char* s);

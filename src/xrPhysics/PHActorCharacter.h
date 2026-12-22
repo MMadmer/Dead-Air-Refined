@@ -9,9 +9,9 @@ struct SPHCharacterRestrictor
     SPHCharacterRestrictor(ERestrictionType Ttype)
     {
         m_type = Ttype;
-        m_character = NULL;
-        m_restrictor = NULL;
-        m_restrictor_transform = NULL;
+        m_character = nullptr;
+        m_restrictor = nullptr;
+        m_restrictor_transform = nullptr;
         m_restrictor_radius = 0.1f;
     }
     ~SPHCharacterRestrictor() { Destroy(); };
@@ -24,7 +24,7 @@ struct SPHCharacterRestrictor
     void SetObjectContactCallback(ObjectContactCallbackFun* callback);
     void SetMaterial(u16 material);
     void Create(CPHCharacter* ch, dVector3 sizes);
-    void Destroy(void);
+    void Destroy();
     void SetPhysicsRefObject(IPhysicsShellHolder* ref_object);
     void SetRadius(float r);
 };
@@ -49,10 +49,10 @@ struct TPHCharacterRestrictor : public SPHCharacterRestrictor
         if (!(ud1 && ud2))
             return;
 
-        CPHObject* o1 = NULL;
+        CPHObject* o1 = nullptr;
         if (ud1)
             o1 = ud1->ph_object;
-        CPHObject* o2 = NULL;
+        CPHObject* o2 = nullptr;
         if (ud2)
             o2 = ud2->ph_object;
         if (!(o1 && o2))
@@ -94,38 +94,38 @@ IC RESTRICTOR_I end(RESRICTORS_V& v)
 
 class CPHActorCharacter : public CPHSimpleCharacter
 {
-    typedef CPHSimpleCharacter inherited;
+    using inherited = CPHSimpleCharacter;
 
     RESRICTORS_V m_restrictors;
     float m_speed_goal;
     bool b_single_game;
 
 public:
-    typedef TPHCharacterRestrictor<rtStalker> stalker_restrictor;
-    typedef TPHCharacterRestrictor<rtStalkerSmall> stalker_small_restrictor;
-    typedef TPHCharacterRestrictor<rtMonsterMedium> medium_monster_restrictor;
+    using stalker_restrictor = TPHCharacterRestrictor<rtStalker>;
+    using stalker_small_restrictor = TPHCharacterRestrictor<rtStalkerSmall>;
+    using medium_monster_restrictor = TPHCharacterRestrictor<rtMonsterMedium>;
 
 public:
-    virtual CPHActorCharacter* CastActorCharacter() { return this; }
-    virtual void SetObjectContactCallback(ObjectContactCallbackFun* callback);
-    virtual void SetMaterial(u16 material);
-    virtual void Create(dVector3 sizes);
-    virtual void Destroy(void);
-    virtual void SetPhysicsRefObject(IPhysicsShellHolder* ref_object);
-    virtual void SetAcceleration(Fvector accel);
-    virtual void Disable();
-    virtual void Jump(const Fvector& jump_velocity);
-    virtual void InitContact(dContact* c, bool& do_collide, u16 material_idx_1, u16 material_idx_2);
-    virtual void SetRestrictorRadius(ERestrictionType rtype, float r);
-    virtual void ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* ch);
+    CPHActorCharacter* CastActorCharacter() override { return this; }
+    void SetObjectContactCallback(ObjectContactCallbackFun* callback) override;
+    void SetMaterial(u16 material) override;
+    void Create(dVector3 sizes) override;
+    void Destroy() override;
+    void SetPhysicsRefObject(IPhysicsShellHolder* ref_object) override;
+    void SetAcceleration(Fvector accel) override;
+    void Disable() override;
+    void Jump(const Fvector& jump_velocity) override;
+    void InitContact(dContact* c, bool& do_collide, u16 material_idx_1, u16 material_idx_2) override;
+    void SetRestrictorRadius(ERestrictionType rtype, float r) override;
+    void ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* ch) override;
     CPHActorCharacter(bool single_game);
-    virtual ~CPHActorCharacter(void);
+    ~CPHActorCharacter() override;
 
 private:
-    virtual void ValidateWalkOn();
+    void ValidateWalkOn() override;
     bool CanJump();
-    virtual void update_last_material();
-    virtual void PhTune(dReal step);
+    void update_last_material() override;
+    void PhTune(dReal step) override;
 
 private:
     void ClearRestrictors();

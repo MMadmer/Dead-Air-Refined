@@ -12,7 +12,7 @@
 class CAutosaveManager : public ScheduledBase
 {
 private:
-    typedef ScheduledBase inherited;
+    using inherited = ScheduledBase;
 
 private:
     u32 m_autosave_interval;
@@ -22,11 +22,11 @@ private:
 
 public:
     CAutosaveManager();
-    virtual ~CAutosaveManager();
-    virtual shared_str shedule_Name() const { return shared_str("autosave_manager"); }
-    virtual void shedule_Update(u32 dt);
-    virtual float shedule_Scale() const;
-    virtual bool shedule_Needed() { return true; }
+    ~CAutosaveManager() override;
+    shared_str shedule_Name() const override { return shared_str("autosave_manager"); }
+    void shedule_Update(u32 dt) override;
+    float shedule_Scale() const override;
+    bool shedule_Needed() override { return true; }
     void on_game_loaded();
 
 public:

@@ -78,9 +78,9 @@ void CInventory::Clear()
     m_belt.clear();
 
     for (u16 i = FirstSlot(); i <= LastSlot(); i++)
-        m_slots[i].m_pIItem = NULL;
+        m_slots[i].m_pIItem = nullptr;
 
-    m_pOwner = NULL;
+    m_pOwner = nullptr;
 
     CalcTotalWeight();
     InvalidateState();
@@ -90,7 +90,7 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
 {
     CInventoryItem* pIItem = smart_cast<CInventoryItem*>(pObj);
     VERIFY(pIItem);
-    VERIFY(pIItem->m_pInventory == NULL);
+    VERIFY(!pIItem->m_pInventory);
     VERIFY(CanTakeItem(pIItem));
 
     pIItem->m_pInventory = this;
@@ -258,7 +258,7 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
                 }
             }
         }
-        m_slots[pIItem->CurrSlot()].m_pIItem = NULL;
+        m_slots[pIItem->CurrSlot()].m_pIItem = nullptr;
         pIItem->object().processing_deactivate();
     }
     break;
@@ -270,7 +270,7 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
     else
         Msg("! CInventory::Drop item not found in inventory!!!");
 
-    pIItem->m_pInventory = NULL;
+    pIItem->m_pInventory = nullptr;
 
     m_pOwner->OnItemDrop(smart_cast<CInventoryItem*>(pObj), just_before_destroy);
 
@@ -383,7 +383,7 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
         if (GetActiveSlot() == pIItem->CurrSlot())
             Activate(NO_ACTIVE_SLOT);
 
-        m_slots[pIItem->CurrSlot()].m_pIItem = NULL;
+        m_slots[pIItem->CurrSlot()].m_pIItem = nullptr;
     }
 
     if ((m_iActiveSlot == slot_id) || ((m_iActiveSlot == NO_ACTIVE_SLOT) && (m_iNextActiveSlot == NO_ACTIVE_SLOT) && (!bNotActivate)))
@@ -422,7 +422,7 @@ bool CInventory::Belt(PIItem pIItem, bool strict_placement)
         if (GetActiveSlot() == pIItem->CurrSlot())
             Activate(NO_ACTIVE_SLOT);
 
-        m_slots[pIItem->CurrSlot()].m_pIItem = NULL;
+        m_slots[pIItem->CurrSlot()].m_pIItem = nullptr;
     }
 
     m_belt.insert(m_belt.end(), pIItem);
@@ -473,7 +473,7 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
         if (GetActiveSlot() == pIItem->CurrSlot())
             Activate(NO_ACTIVE_SLOT);
 
-        m_slots[pIItem->CurrSlot()].m_pIItem = NULL;
+        m_slots[pIItem->CurrSlot()].m_pIItem = nullptr;
     }
     else
     {
@@ -569,7 +569,7 @@ void CInventory::Activate(u16 slot, bool bForce)
         return;
     }
 
-    PIItem tmp_item = NULL;
+    PIItem tmp_item = nullptr;
     if (slot != NO_ACTIVE_SLOT)
         tmp_item = ItemFromSlot(slot);
 
@@ -609,7 +609,7 @@ void CInventory::Activate(u16 slot, bool bForce)
         {
             if (!smart_cast<CActor*>(m_pOwner) && slot == GRENADE_SLOT) // fake for grenade
             {
-                PIItem gr = SameSlot(GRENADE_SLOT, NULL, true);
+                PIItem gr = SameSlot(GRENADE_SLOT, nullptr, true);
                 if (gr)
                     Slot(GRENADE_SLOT, gr);
             }
@@ -941,7 +941,7 @@ PIItem CInventory::Same(const PIItem pIItem, bool bSearchRuck) const
         if ((l_pIItem != pIItem) && !xr_strcmp(l_pIItem->object().cNameSect(), pIItem->object().cNameSect()))
             return l_pIItem;
     }
-    return NULL;
+    return nullptr;
 }
 
 //ищем на поясе вещь для слота
@@ -949,7 +949,7 @@ PIItem CInventory::Same(const PIItem pIItem, bool bSearchRuck) const
 PIItem CInventory::SameSlot(const u16 slot, PIItem pIItem, bool bSearchRuck) const
 {
     if (slot == NO_ACTIVE_SLOT)
-        return NULL;
+        return nullptr;
 
     const TIItemContainer& list = bSearchRuck ? m_ruck : m_belt;
 
@@ -960,7 +960,7 @@ PIItem CInventory::SameSlot(const u16 slot, PIItem pIItem, bool bSearchRuck) con
             return _pIItem;
     }
 
-    return NULL;
+    return nullptr;
 }
 
 //найти в инвенторе вещь с указанным именем
@@ -974,7 +974,7 @@ PIItem CInventory::Get(LPCSTR name, bool bSearchRuck) const
         if (!xr_strcmp(pIItem->object().cNameSect(), name) && pIItem->Useful())
             return pIItem;
     }
-    return NULL;
+    return nullptr;
 }
 
 PIItem CInventory::Get(CLASS_ID cls_id, bool bSearchRuck) const
@@ -987,7 +987,7 @@ PIItem CInventory::Get(CLASS_ID cls_id, bool bSearchRuck) const
         if (pIItem->object().CLS_ID == cls_id && pIItem->Useful())
             return pIItem;
     }
-    return NULL;
+    return nullptr;
 }
 
 PIItem CInventory::Get(const u16 id, bool bSearchRuck) const
@@ -1000,7 +1000,7 @@ PIItem CInventory::Get(const u16 id, bool bSearchRuck) const
         if (pIItem->object().ID() == id)
             return pIItem;
     }
-    return NULL;
+    return nullptr;
 }
 
 // search both (ruck and belt)
@@ -1073,7 +1073,7 @@ PIItem CInventory::item(CLASS_ID cls_id) const
         if (pIItem->object().CLS_ID == cls_id && pIItem->Useful())
             return pIItem;
     }
-    return NULL;
+    return nullptr;
 }
 
 float CInventory::TotalWeight() const
@@ -1145,7 +1145,7 @@ CInventoryItem* CInventory::get_object_by_id(ALife::_OBJECT_ID tObjectID)
         if (l_pIItem->object().ID() == tObjectID)
             return (l_pIItem);
     }
-    return (0);
+    return (nullptr);
 }
 
 //скушать предмет
@@ -1341,10 +1341,10 @@ CInventoryItem* CInventory::tpfGetObjectByIndex(int iIndex)
     else
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "invalid inventory index!");
-        return (0);
+        return (nullptr);
     }
     R_ASSERT(false);
-    return (0);
+    return (nullptr);
 }
 
 CInventoryItem* CInventory::GetItemFromInventory(LPCSTR caItemName)
@@ -1359,7 +1359,7 @@ CInventoryItem* CInventory::GetItemFromInventory(LPCSTR caItemName)
             VERIFY(0 == xr_strcmp((*l_it)->object().cNameSect().c_str(), caItemName));
             return (*l_it);
         }
-    return (0);
+    return (nullptr);
 }
 
 bool CInventory::CanTakeItem(CInventoryItem* inventory_item) const
@@ -1497,7 +1497,7 @@ bool CInventory::isBeautifulForActiveSlot(CInventoryItem* pIItem)
     return (false);
 }
 
-void CInventory::InvalidateState() throw()
+void CInventory::InvalidateState() noexcept
 {
     m_dwModifyFrame = Device.dwFrame;
 }
@@ -1570,8 +1570,8 @@ void CInventory::TryDeactivateActiveSlot()
     if ((ActiveSlot == NO_ACTIVE_SLOT) && (NextActiveSlot == NO_ACTIVE_SLOT))
         return;
 
-    PIItem active_item = (ActiveSlot != NO_ACTIVE_SLOT) ? ItemFromSlot(ActiveSlot) : NULL;
-    PIItem next_active_item = (NextActiveSlot != NO_ACTIVE_SLOT) ? ItemFromSlot(NextActiveSlot) : NULL;
+    PIItem active_item = (ActiveSlot != NO_ACTIVE_SLOT) ? ItemFromSlot(ActiveSlot) : nullptr;
+    PIItem next_active_item = (NextActiveSlot != NO_ACTIVE_SLOT) ? ItemFromSlot(NextActiveSlot) : nullptr;
 
     if (active_item && (IsSlotBlocked(active_item) || !m_slots[ActiveSlot].CanBeActivated()))
     {

@@ -26,13 +26,13 @@ enum EMovementType : u32;
 class CStalkerActionGetReadyToKillLowCover : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 public:
     CStalkerActionGetReadyToKillLowCover(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -42,7 +42,7 @@ public:
 class CStalkerActionKillEnemyLowCover : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 private:
     u32 m_last_change_time;
@@ -50,9 +50,9 @@ private:
 
 public:
     CStalkerActionKillEnemyLowCover(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -62,7 +62,7 @@ public:
 class CStalkerActionHoldPositionLowCover : public CStalkerActionCombatBase
 {
 protected:
-    typedef CStalkerActionCombatBase inherited;
+    using inherited = CStalkerActionCombatBase;
 
 private:
     u32 m_last_change_time;
@@ -70,9 +70,9 @@ private:
 
 public:
     CStalkerActionHoldPositionLowCover(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 #endif // STALKER_LOW_COVER_ACTIONS_H_INCLUDED

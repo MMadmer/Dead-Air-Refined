@@ -8,11 +8,11 @@
 class CWeaponFN2000 : public CWeaponMagazined
 {
 private:
-    typedef CWeaponMagazined inherited;
+    using inherited = CWeaponMagazined;
 
 public:
     CWeaponFN2000();
-    virtual ~CWeaponFN2000();
+    ~CWeaponFN2000() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

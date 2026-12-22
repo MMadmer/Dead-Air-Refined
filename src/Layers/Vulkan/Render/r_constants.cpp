@@ -133,7 +133,7 @@ void R_constant_table::clear()
 {
     //.
     for (u32 it = 0; it < table.size(); it++)
-        table[it] = 0; //.g_constant_allocator.destroy(table[it]);
+        table[it] = nullptr; //.g_constant_allocator.destroy(table[it]);
     table.clear();
     refresh_cached_lookups();
     for (int id = 0; id < R__NUM_CONTEXTS; ++id)

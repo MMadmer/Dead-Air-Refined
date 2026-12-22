@@ -13,10 +13,10 @@
 class CPropertyStorage
 {
 public:
-    typedef GraphEngineSpace::_solver_condition_type _condition_type;
-    typedef GraphEngineSpace::_solver_value_type _value_type;
-    typedef GraphEngineSpace::CSolverConditionValue CConditionValue;
-    typedef GraphEngineSpace::CSolverConditionStorage CConditionStorage;
+    using _condition_type = GraphEngineSpace::_solver_condition_type;
+    using _value_type = GraphEngineSpace::_solver_value_type;
+    using CConditionValue = GraphEngineSpace::CSolverConditionValue;
+    using CConditionStorage = GraphEngineSpace::CSolverConditionStorage;
 
 public:
     CConditionStorage m_storage;

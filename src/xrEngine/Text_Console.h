@@ -5,7 +5,7 @@
 class ENGINE_API CTextConsole : public CConsole
 {
 private:
-    typedef CConsole inherited;
+    using inherited = CConsole;
 
 private:
     HWND m_pMainWnd{};
@@ -38,13 +38,13 @@ private:
 public:
     CTextConsole();
 
-    virtual void Initialize();
-    virtual void Destroy();
+    void Initialize() override;
+    void Destroy() override;
 
     void OnDeviceInitialize() override;
 
     virtual void OnRender();
-    virtual void OnFrame();
+    void OnFrame() override;
 
     // virtual void IR_OnKeyboardPress (int dik);
 

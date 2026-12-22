@@ -509,10 +509,10 @@ void CAI_Stalker::update_best_item_info_impl()
     m_item_actuality = true;
     ai().ef_storage().non_alife().member() = this;
     ai().ef_storage().non_alife().enemy() = memory().enemy().selected() ? memory().enemy().selected() : this;
-    m_best_item_to_kill = 0;
-    m_best_ammo = 0;
-    m_best_found_item_to_kill = 0;
-    m_best_found_ammo = 0;
+    m_best_item_to_kill = nullptr;
+    m_best_ammo = nullptr;
+    m_best_found_item_to_kill = nullptr;
+    m_best_found_ammo = nullptr;
     m_best_item_value = 0.f;
 
     // try to find the best item which can kill
@@ -577,7 +577,7 @@ void CAI_Stalker::update_best_item_info_impl()
                 {
                     m_best_item_value = value;
                     m_best_found_item_to_kill = inventory_item;
-                    m_best_found_ammo = 0;
+                    m_best_found_ammo = nullptr;
                     m_best_ammo = item;
                 }
             }
@@ -593,7 +593,7 @@ void CAI_Stalker::update_best_item_info_impl()
                 {
                     m_best_item_value = value;
                     m_best_item_to_kill = item;
-                    m_best_found_item_to_kill = 0;
+                    m_best_found_item_to_kill = nullptr;
                     m_best_found_ammo = inventory_item;
                 }
             }
@@ -750,7 +750,7 @@ void CAI_Stalker::can_kill_entity(
 
     ray_query_param params(this, memory().visual().transparency_threshold(), distance);
 
-    Level().ObjectSpace.RayQuery(rq_storage, ray_defs, ray_query_callback, &params, NULL, this);
+    Level().ObjectSpace.RayQuery(rq_storage, ray_defs, ray_query_callback, &params, nullptr, this);
     m_can_kill_enemy = m_can_kill_enemy || params.m_can_kill_enemy;
     m_can_kill_member = m_can_kill_member || params.m_can_kill_member;
     m_pick_distance = _max(m_pick_distance, params.m_pick_distance);
@@ -820,7 +820,7 @@ void CAI_Stalker::update_can_kill_info()
 
     Fvector position, direction;
     VERIFY(inventory().ActiveItem());
-    g_fireParams(0, position, direction);
+    g_fireParams(nullptr, position, direction);
     can_kill_entity_from(position, direction, start_pick_distance());
 }
 
@@ -954,7 +954,7 @@ void CAI_Stalker::notify_on_wounded_or_killed(IGameObject* object)
 
     stalker->on_enemy_wounded_or_killed(this);
 
-    typedef CAgentCorpseManager::MEMBER_CORPSES MEMBER_CORPSES;
+    using MEMBER_CORPSES = CAgentCorpseManager::MEMBER_CORPSES;
 
     const MEMBER_CORPSES& corpses = agent_manager().corpse().corpses();
     if (std::find(corpses.begin(), corpses.end(), this) != corpses.end())
@@ -1076,8 +1076,8 @@ void CAI_Stalker::check_throw_trajectory(const float& throw_time)
 {
     m_throw_enabled = false;
 
-    xr_vector<trajectory_pick>* trajectory_picks = NULL;
-    xr_vector<Fvector>* collide_tris = NULL;
+    xr_vector<trajectory_pick>* trajectory_picks = nullptr;
+    xr_vector<Fvector>* collide_tris = nullptr;
 #ifdef DEBUG
     trajectory_picks = &m_throw_picks;
     collide_tris = &m_throw_collide_tris;
@@ -1242,7 +1242,7 @@ bool CAI_Stalker::can_cry_enemy_is_wounded() const
     if (!agent_manager().member().group_behaviour())
         return (false);
 
-    typedef CActionPlannerActionScript<CAI_Stalker> planner_type;
+    using planner_type = CActionPlannerActionScript<CAI_Stalker>;
     planner_type* planner = smart_cast<planner_type*>(&brain().current_action());
     VERIFY(planner);
 

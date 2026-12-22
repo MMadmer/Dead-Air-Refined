@@ -57,6 +57,7 @@ template <class K, class T, size_t TGrowMultiplier = 2, class allocator = xr_all
 class xr_fixed_map
 {
     static constexpr size_t SG_REALLOC_ADVANCE = 64;
+    static constexpr bool plain = std::is_trivially_copyable_v<T> && std::is_trivially_default_constructible_v<T>;
 
 public:
     using key_type = K;
@@ -97,7 +98,7 @@ private:
         value_type* newNodes = allocator::allocate(newLimit);
         R_ASSERT(newNodes);
 
-        if constexpr (std::is_pod<T>::value)
+        if constexpr (plain)
         {
             ZeroMemory(newNodes, sizeof(value_type) * newLimit);
             if (pool)
@@ -131,7 +132,7 @@ private:
 
         if (nodes)
         {
-            if constexpr (!std::is_pod<T>::value)
+            if constexpr (!plain)
             {
                 // Old nodes were constructed and copied, not moved: destroy them
                 // only after every left/right link is rebased to the new storage.

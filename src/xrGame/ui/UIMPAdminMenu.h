@@ -17,7 +17,7 @@ class CUIMessageBoxEx;
 class CUIMpAdminMenu final : public CUIDialogWnd, public CUIWndCallback
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     CUIStatic* m_pBack;
     CUITabControl* m_pTabControl;
     CUIMpPlayersAdm* m_pPlayersAdm;
@@ -34,10 +34,10 @@ private:
 
 public:
     CUIMpAdminMenu();
-    virtual ~CUIMpAdminMenu();
+    ~CUIMpAdminMenu() override;
     void Init();
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     void SetActiveSubdialog(const shared_str& section);
     void RemoteAdminLogin(CUIWindow*, void*);
     void ShowMessageBox(CUIMessageBox::E_MESSAGEBOX_STYLE style, LPCSTR reason = "");

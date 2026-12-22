@@ -326,7 +326,7 @@ void CBurer::UpdateGraviObject()
     float trace_dist = float(m_gravi.step);
 
     collide::rq_result l_rq;
-    if (Level().ObjectSpace.RayPick(new_pos, dir, trace_dist, collide::rqtBoth, l_rq, NULL))
+    if (Level().ObjectSpace.RayPick(new_pos, dir, trace_dist, collide::rqtBoth, l_rq, nullptr))
     {
         const IGameObject* enemy = smart_cast<const IGameObject*>(m_gravi_object.enemy);
         if ((l_rq.O == enemy) && (l_rq.range < trace_dist))
@@ -381,7 +381,7 @@ void CBurer::UpdateGraviObject()
 
     // hit objects
     m_nearest.clear();
-    Level().ObjectSpace.GetNearest(m_nearest, m_gravi_object.cur_pos, m_gravi.radius, NULL);
+    Level().ObjectSpace.GetNearest(m_nearest, m_gravi_object.cur_pos, m_gravi.radius, nullptr);
     // xr_vector<IGameObject*> &m_nearest = Level().ObjectSpace.q_nearest;
 
     for (u32 i = 0; i < m_nearest.size(); i++)
@@ -404,7 +404,7 @@ void CBurer::UpdateGraviObject()
         sound_gravi_wave.set_position(snd_pos);
     }
     else
-        sound_gravi_wave.play_at_pos(0, snd_pos);
+        sound_gravi_wave.play_at_pos(nullptr, snd_pos);
 }
 
 void CBurer::UpdateCL()

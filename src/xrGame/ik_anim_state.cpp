@@ -41,7 +41,7 @@ float time_to_next_mark(const CBlend& b, const motion_marks& marks)
     return b.timeTotal - l_blend_time;
 }
 
-bool blend_in(const CBlend& b, const motion_marks& marks) { return NULL != marks.pick_mark(blend_time(b)); }
+bool blend_in(const CBlend& b, const motion_marks& marks) { return nullptr != marks.pick_mark(blend_time(b)); }
 IC bool b_is_blending(const CBlend* current_blend, const CBlend* b)
 {
     return current_blend && current_blend->blend_state() != CBlend::eFREE_SLOT && current_blend != b &&
@@ -58,7 +58,7 @@ void ik_anim_state::update(IKinematicsAnimated* K, const CBlend* b, u16 i)
     is_blending = false;
     if (!b)
     {
-        current_blend = 0;
+        current_blend = nullptr;
         return;
     }
     CMotionDef& m_def_new = *K->LL_GetMotionDef(b->motionID);

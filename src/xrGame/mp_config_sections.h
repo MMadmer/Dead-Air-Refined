@@ -14,7 +14,7 @@ extern char const* active_params_section;
 class mp_config_sections
 {
 public:
-    typedef xr_vector<shared_str> mp_sections_t;
+    using mp_sections_t = xr_vector<shared_str>;
 
     mp_config_sections();
     ~mp_config_sections();

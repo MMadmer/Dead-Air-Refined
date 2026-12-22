@@ -26,9 +26,9 @@ class CSpaceRestrictionManager : public CSpaceRestrictionHolder
     struct CClientRestriction;
 
 protected:
-    typedef intrusive_ptr<CSpaceRestriction, RestrictionSpace::CTimeIntrusiveBase> CRestrictionPtr;
-    typedef xr_map<shared_str, CSpaceRestriction*> SPACE_RESTRICTIONS;
-    typedef xr_map<ALife::_OBJECT_ID, CClientRestriction> CLIENT_RESTRICTIONS;
+    using CRestrictionPtr = intrusive_ptr<CSpaceRestriction, RestrictionSpace::CTimeIntrusiveBase>;
+    using SPACE_RESTRICTIONS = xr_map<shared_str, CSpaceRestriction*>;
+    using CLIENT_RESTRICTIONS = xr_map<ALife::_OBJECT_ID, CClientRestriction>;
 
 private:
 protected:
@@ -44,11 +44,11 @@ protected:
     CRestrictionPtr restriction(ALife::_OBJECT_ID id);
     CRestrictionPtr restriction(shared_str out_restrictors, shared_str in_restrictors);
     void collect_garbage();
-    virtual void on_default_restrictions_changed();
+    void on_default_restrictions_changed() override;
 
 public:
     CSpaceRestrictionManager();
-    virtual ~CSpaceRestrictionManager();
+    ~CSpaceRestrictionManager() override;
     void restrict(ALife::_OBJECT_ID id, shared_str out_restrictors, shared_str in_restrictors);
     void unrestrict(ALife::_OBJECT_ID id);
     void add_restrictions(ALife::_OBJECT_ID id, shared_str out_restrictions, shared_str in_restrictions);

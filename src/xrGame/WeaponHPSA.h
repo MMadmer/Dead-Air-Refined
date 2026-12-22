@@ -8,12 +8,12 @@
 class CWeaponHPSA : public CWeaponPistol
 {
 private:
-    typedef CWeaponPistol inherited;
+    using inherited = CWeaponPistol;
 
 protected:
 public:
     CWeaponHPSA();
-    virtual ~CWeaponHPSA();
+    ~CWeaponHPSA() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

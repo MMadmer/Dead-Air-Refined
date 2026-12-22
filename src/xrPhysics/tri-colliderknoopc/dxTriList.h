@@ -229,7 +229,7 @@ extern int dTriListClass;
 
 /* Per triangle callback */
 
-typedef int dTriCallback(dGeomID TriList, dGeomID RefObject, int TriangleIndex);
+using dTriCallback = int(dGeomID TriList, dGeomID RefObject, int TriangleIndex);
 
 void dGeomTriListSetCallback(dGeomID g, dTriCallback* Callback);
 
@@ -237,7 +237,7 @@ dTriCallback* dGeomTriListGetCallback(dGeomID g);
 
 /* Per object callback */
 
-typedef void dTriArrayCallback(dGeomID TriList, dGeomID RefObject, const int* TriIndices, int TriCount);
+using dTriArrayCallback = void(dGeomID TriList, dGeomID RefObject, const int* TriIndices, int TriCount);
 
 void dGeomTriListSetArrayCallback(dGeomID g, dTriArrayCallback* ArrayCallback);
 

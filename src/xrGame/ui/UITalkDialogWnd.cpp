@@ -207,7 +207,7 @@ void CUITalkDialogWnd::OnUpgradeClicked(CUIWindow* w, void*)
     GetTop()->SendMessage(this, TALK_DIALOG_UPGRADE_BUTTON_CLICKED);
 }
 
-void CUITalkDialogWnd::SetTradeMode() { OnTradeClicked(&UIToTradeButton, 0); }
+void CUITalkDialogWnd::SetTradeMode() { OnTradeClicked(&UIToTradeButton, nullptr); }
 //пересылаем сообщение родительскому окну для обработки
 //и фильтруем если оно пришло от нашего дочернего окна
 void CUITalkDialogWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { CUIWndCallback::OnEvent(pWnd, msg, pData); }

@@ -16,8 +16,8 @@ public:
         u16 m_eq_count;
         u32 m_update_time;
     };
-    typedef std::pair<entity_update_key, NET_Packet> last_update_t;
-    typedef last_update_t last_updates_cache_t[cache_entities_size];
+    using last_update_t = std::pair<entity_update_key, NET_Packet>;
+    using last_updates_cache_t = last_update_t[cache_entities_size];
 
     last_updates_cache();
     ~last_updates_cache(){};
@@ -41,7 +41,7 @@ public:
     server_updates_compressor();
     ~server_updates_compressor();
 
-    typedef xr_vector<NET_Packet*> send_ready_updates_t;
+    using send_ready_updates_t = xr_vector<NET_Packet*>;
 
     void begin_updates();
     void write_update_for(u16 const enity, NET_Packet& update);

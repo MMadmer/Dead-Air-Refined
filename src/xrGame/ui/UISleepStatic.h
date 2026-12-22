@@ -4,15 +4,15 @@
 class CUISleepStatic final : public CUIStatic
 {
 private:
-    typedef CUIStatic inherited;
+    using inherited = CUIStatic;
 
     int m_cur_time{};
     CUIStaticItem m_UIStaticItem2;
 
 public:
     CUISleepStatic();
-    virtual void Draw();
-    virtual void Update();
+    void Draw() override;
+    void Update() override;
     virtual void InitTextureEx(LPCSTR tex_name, LPCSTR sh_name = "hud" DELIMITER "default");
     pcstr GetDebugType() override { return "CUISleepStatic"; }
 

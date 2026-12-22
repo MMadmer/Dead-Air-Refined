@@ -145,7 +145,7 @@ void MODEL::build_internal(Fvector* V, u32 Vcnt, TRI* T, u32 Tcnt, build_callbac
 
     // Allocate temporary "OPCODE" tris + convert tris to 'pointer' form
     u32* temp_tris = xr_alloc<u32>(tris_count * 3);
-    if (0 == temp_tris)
+    if (!temp_tris)
     {
         xr_free(verts);
         xr_free(tris);

@@ -11,8 +11,8 @@
 
 CZoneEffector::CZoneEffector()
 {
-    m_pp_effector = NULL;
-    m_pActor = NULL;
+    m_pp_effector = nullptr;
+    m_pActor = nullptr;
     m_factor = 0.1f;
 }
 
@@ -52,8 +52,8 @@ void CZoneEffector::Stop()
         return;
 
     m_pActor->Cameras().RemovePPEffector(EEffectorPPType(u32(u64(this) & u32(-1))));
-    m_pp_effector = NULL;
-    m_pActor = NULL;
+    m_pp_effector = nullptr;
+    m_pActor = nullptr;
 };
 #pragma warning(pop)
 

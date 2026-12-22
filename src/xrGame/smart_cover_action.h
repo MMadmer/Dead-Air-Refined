@@ -26,8 +26,8 @@ private:
     };
 
 public:
-    typedef xr_vector<shared_str> Animations;
-    typedef AssociativeVector<shared_str, Animations*, animation_predicate> AnimationList;
+    using Animations = xr_vector<shared_str>;
+    using AnimationList = AssociativeVector<shared_str, Animations*, animation_predicate>;
 
 private:
     AnimationList m_animations;

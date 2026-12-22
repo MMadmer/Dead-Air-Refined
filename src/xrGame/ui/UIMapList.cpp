@@ -28,10 +28,10 @@ LPCSTR GameTypeToString(EGameIDs gt, bool bShort);
 
 CUIMapList::CUIMapList() : CUIWindow("CUIMapList")
 {
-    m_pMapInfo = NULL;
-    m_pMapPic = NULL;
-    m_pModeSelector = NULL;
-    m_pWeatherSelector = NULL;
+    m_pMapInfo = nullptr;
+    m_pMapPic = nullptr;
+    m_pModeSelector = nullptr;
+    m_pWeatherSelector = nullptr;
     m_pList1 = xr_new<CUIListBox>();
     m_pList2 = xr_new<CUIListBox>();
     m_pFrame1 = xr_new<CUIFrameWindow>("Frame 1");
@@ -192,7 +192,7 @@ const char* CUIMapList::GetCommandLine(LPCSTR player_name)
 {
     CUIListBoxItem* itm = m_pList2->GetItemByIDX(0);
     if (!itm)
-        return NULL;
+        return nullptr;
 
     u32 _idx = (u32)(__int64)(itm->GetData());
     const MPLevelDesc& M = GetMapNameInt(GetCurGameType(), _idx);
@@ -220,7 +220,7 @@ const char* CUIMapList::GetCommandLine(LPCSTR player_name)
     m_command += ")";
 
     m_command += " client(localhost/name=";
-    if (player_name == NULL || 0 == xr_strlen(player_name))
+    if (!player_name || 0 == xr_strlen(player_name))
     {
         string64 player_name2;
         GetPlayerName_FromRegistry(player_name2, sizeof(player_name2));
@@ -313,7 +313,7 @@ void CUIMapList::InitFromXml(CUIXml& xml_doc, const char* path)
 
 void CUIMapList::UpdateMapList(EGameIDs GameType)
 {
-    typedef buffer_vector<shared_str> MapList;
+    using MapList = buffer_vector<shared_str>;
 
     m_pList1->Clear();
 
@@ -367,7 +367,7 @@ CUIListBoxItem* CUIMapList::GetMapItem_fromList1(shared_str const& map_name)
             return smart_cast<CUIListBoxItem*>(m_pList1->GetItem(i));
         }
     }
-    return NULL;
+    return nullptr;
 }
 
 void CUIMapList::ClearList()

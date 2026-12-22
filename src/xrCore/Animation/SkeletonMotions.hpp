@@ -13,7 +13,7 @@ class CBlend;
 class IKinematics;
 
 // callback
-typedef void (*PlayCallback)(CBlend* P);
+using PlayCallback = void (*)(CBlend* P);
 
 //*** Key frame definition ************************************************************************
 enum
@@ -107,15 +107,15 @@ public:
 class XRCORE_API motion_marks
 {
 public:
-    typedef std::pair<float, float> interval;
+    using interval = std::pair<float, float>;
 #ifdef _EDITOR
 public:
 #else
 private:
 #endif
-    typedef xr_vector<interval> STORAGE;
-    typedef STORAGE::iterator ITERATOR;
-    typedef STORAGE::const_iterator C_ITERATOR;
+    using STORAGE = xr_vector<interval>;
+    using ITERATOR = STORAGE::iterator;
+    using C_ITERATOR = STORAGE::const_iterator;
 
     STORAGE intervals;
 
@@ -162,7 +162,7 @@ struct accel_str_pred
 {
     IC bool operator()(const shared_str& x, const shared_str& y) const { return xr_strcmp(x, y) < 0; }
 };
-typedef xr_map<shared_str, u16, accel_str_pred> accel_map;
+using accel_map = xr_map<shared_str, u16, accel_str_pred>;
 using MotionDefVec = xr_vector<CMotionDef>;
 
 using MotionVec = xr_vector<CMotion>;
@@ -175,7 +175,7 @@ class XRCORE_API CPartDef
 public:
     shared_str Name;
     xr_vector<u32> bones;
-    CPartDef() : Name(0){};
+    CPartDef() : Name(nullptr){};
 
     [[nodiscard]]
     u32 mem_usage() const { return sizeof(*this) + bones.size() * sizeof(u32) + sizeof(Name); }
@@ -253,11 +253,11 @@ protected:
     // ref-counting
     void destroy()
     {
-        if (0 == p_)
+        if (!p_)
             return;
         p_->m_dwReference--;
         if (0 == p_->m_dwReference)
-            p_ = 0;
+            p_ = nullptr;
     }
 
 public:
@@ -268,10 +268,10 @@ public:
         shared_motions const& rhs); // { motions_value* v = rhs.p_; if (0!=v) v->m_dwReference++; destroy(); p_ = v; }
 public:
     // construction
-    shared_motions() { p_ = 0; }
+    shared_motions() { p_ = nullptr; }
     shared_motions(shared_motions const& rhs)
     {
-        p_ = 0;
+        p_ = nullptr;
         create(rhs);
     }
     ~shared_motions() { destroy(); }

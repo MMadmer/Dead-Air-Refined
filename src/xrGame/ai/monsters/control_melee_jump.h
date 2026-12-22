@@ -17,7 +17,7 @@ class CControlMeleeJump : public CControl_ComCustom<SControlMeleeJumpData>
     static constexpr float MAX_DISTANCE_TO_ENEMY = 4.f;
 
 private:
-    typedef CControl_ComCustom<SControlMeleeJumpData> inherited;
+    using inherited = CControl_ComCustom<SControlMeleeJumpData>;
 
     u32 m_time_next_melee_jump;
 

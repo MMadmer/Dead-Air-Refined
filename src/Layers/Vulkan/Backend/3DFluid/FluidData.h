@@ -183,7 +183,7 @@ public:
     static bool ProfileReads(const xr_string& Profile, xr_string& why);
 
 private:
-    typedef CFluidEmitters::CEmitter CEmitter;
+    using CEmitter = CFluidEmitters::CEmitter;
 
 private:
     void CreateRTTextureAndViews(int rtIndex, gvk::Texture3DDesc TexDesc);

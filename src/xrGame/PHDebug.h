@@ -82,7 +82,7 @@ void DBG_PH_NetRelcase(IGameObject* obj);
 struct CFunctionGraph
 {
 public:
-    typedef fastdelegate::FastDelegate1<float, float> type_function;
+    using type_function = fastdelegate::FastDelegate1<float, float>;
 
 private:
     CStatGraph* m_stat_graph;

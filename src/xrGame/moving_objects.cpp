@@ -12,7 +12,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "moving_object.h"
 
-moving_objects::moving_objects() : m_tree(0) {}
+moving_objects::moving_objects() : m_tree(nullptr) {}
 moving_objects::~moving_objects() { xr_delete(m_tree); }
 void moving_objects::on_level_load()
 {

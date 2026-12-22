@@ -327,8 +327,8 @@ void stalker_movement_manager_smart_cover::on_smart_cover_exit()
     VERIFY(object().character_physics_support());
     object().character_physics_support()->set_use_hit_anims(true);
 
-    m_current_transition = 0;
-    m_current_transition_animation = 0;
+    m_current_transition = nullptr;
+    m_current_transition_animation = nullptr;
     m_non_animated_loophole_change = false;
     m_animation_selector->finalize();
     unbind_global_selector();
@@ -359,7 +359,7 @@ void stalker_movement_manager_smart_cover::loophole_path(smart_cover::cover cons
     // XXX: casting u32(-1) to _dist_type, this may be safe,
     // but we may want to recheck that
     // the same cast happens in xrGame/smart_cover.cpp
-    typedef GraphEngineSpace::CBaseParameters CBaseParameters;
+    using CBaseParameters = GraphEngineSpace::CBaseParameters;
     CBaseParameters parameters(_dist_type(u32(-1)), u32(-1), u32(-1));
     path.clear();
     R_ASSERT2(ai().graph_engine().search(cover.get_description()->transitions(), source, target, &path, parameters),
@@ -563,8 +563,8 @@ void stalker_movement_manager_smart_cover::remove_links(IGameObject* object)
     inherited::remove_links(object);
 
     if (m_target.cover_fire_object() == object)
-        m_target.cover_fire_object(0);
+        m_target.cover_fire_object(nullptr);
 
     if (m_current.cover_fire_object() == object)
-        m_current.cover_fire_object(0);
+        m_current.cover_fire_object(nullptr);
 }

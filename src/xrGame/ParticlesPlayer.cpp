@@ -18,7 +18,7 @@ CParticlesPlayer::SParticlesInfo* CParticlesPlayer::SBoneInfo::FindParticles(con
     for (auto it = particles.begin(); it != particles.end(); ++it)
         if (it->ps && it->ps->Name() == ps_name)
             return &(*it);
-    return 0;
+    return nullptr;
 }
 CParticlesPlayer::SParticlesInfo* CParticlesPlayer::SBoneInfo::AppendParticles(
     IGameObject* object, const shared_str& ps_name)
@@ -65,7 +65,7 @@ CParticlesPlayer::CParticlesPlayer()
     m_Bones.push_back(SBoneInfo(0, Fvector().set(0, 0, 0)));
 
     SetParentVel(zero_vel);
-    m_self_object = 0;
+    m_self_object = nullptr;
 }
 
 CParticlesPlayer::~CParticlesPlayer() { VERIFY(!m_self_object); }
@@ -112,7 +112,7 @@ void CParticlesPlayer::net_DestroyParticles()
         b_info.particles.clear();
     }
 
-    m_self_object = 0;
+    m_self_object = nullptr;
 }
 
 CParticlesPlayer::SBoneInfo* CParticlesPlayer::get_nearest_bone_info(IKinematics* K, u16 bone_index)

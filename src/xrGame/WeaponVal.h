@@ -4,11 +4,11 @@
 
 class CWeaponVal : public CWeaponMagazined
 {
-    typedef CWeaponMagazined inherited;
+    using inherited = CWeaponMagazined;
 
 public:
-    CWeaponVal(void);
-    virtual ~CWeaponVal(void);
+    CWeaponVal();
+    ~CWeaponVal() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

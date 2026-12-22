@@ -10,13 +10,13 @@ class dxObjectSpaceRender : public IObjectSpaceRender
 {
 public:
     dxObjectSpaceRender();
-    virtual ~dxObjectSpaceRender();
-    virtual void Copy(IObjectSpaceRender& _in);
+    ~dxObjectSpaceRender() override;
+    void Copy(IObjectSpaceRender& _in) override;
 
-    virtual void dbgRender();
-    virtual void dbgAddSphere(const Fsphere& sphere, u32 colour);
-    virtual void dbgReserveSphere(size_t count);
-    virtual void SetShader();
+    void dbgRender() override;
+    void dbgAddSphere(const Fsphere& sphere, u32 colour) override;
+    void dbgReserveSphere(size_t count) override;
+    void SetShader() override;
 
 private:
     ref_shader m_shDebug;

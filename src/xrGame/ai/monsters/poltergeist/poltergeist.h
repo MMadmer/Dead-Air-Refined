@@ -14,8 +14,8 @@ class CLAItem;
 
 class CPoltergeist : public CBaseMonster, public CTelekinesis, public CEnergyHolder
 {
-    typedef CBaseMonster inherited;
-    typedef CEnergyHolder Energy;
+    using inherited = CBaseMonster;
+    using Energy = CEnergyHolder;
 
     friend class CPoltergeisMovementManager;
     friend class CPolterTele;
@@ -48,30 +48,30 @@ public:
 
 public:
     CPoltergeist();
-    virtual ~CPoltergeist();
+    ~CPoltergeist() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void reload(LPCSTR section);
-    virtual void reinit();
+    void Load(LPCSTR section) override;
+    void reload(LPCSTR section) override;
+    void reinit() override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O);
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Relcase(IGameObject* O) override;
 
-    virtual void UpdateCL();
-    virtual void shedule_Update(u32 dt);
+    void UpdateCL() override;
+    void shedule_Update(u32 dt) override;
 
     void set_actor_ignore(bool const actor_ignore) { m_actor_ignore = actor_ignore; }
     bool get_actor_ignore() const { return m_actor_ignore; }
-    virtual void Die(IGameObject* who);
+    void Die(IGameObject* who) override;
 
-    virtual CMovementManager* create_movement_manager();
+    CMovementManager* create_movement_manager() override;
 
-    virtual void ForceFinalAnimation();
+    void ForceFinalAnimation() override;
 
-    virtual void on_activate();
-    virtual void on_deactivate();
-    virtual void Hit(SHit* pHDS);
+    void on_activate() override;
+    void on_deactivate() override;
+    void Hit(SHit* pHDS) override;
     pcstr get_monster_class_name() override { return "poltergeist"; }
     bool detected_enemy();
     float get_fly_around_distance() const { return m_fly_around_distance; }
@@ -100,7 +100,7 @@ public:
     void EnableHide() { m_disable_hide = false; }
     void DisableHide() { m_disable_hide = true; }
 public:
-    virtual bool run_home_point_when_enemy_inaccessible() const { return false; }
+    bool run_home_point_when_enemy_inaccessible() const override { return false; }
 private:
     void Hide();
     void Show();
@@ -140,7 +140,7 @@ private:
 
 public:
 #ifdef DEBUG
-    virtual CBaseMonster::SDebugInfo show_debug_info();
+    CBaseMonster::SDebugInfo show_debug_info() override;
 #endif
 
     friend class CPolterFlame;
@@ -188,7 +188,7 @@ public:
 //////////////////////////////////////////////////////////////////////////
 class CPolterFlame : public CPolterSpecialAbility
 {
-    typedef CPolterSpecialAbility inherited;
+    using inherited = CPolterSpecialAbility;
 
     ref_sound m_sound;
     LPCSTR m_particles_prepare;
@@ -253,12 +253,12 @@ private:
 
 public:
     CPolterFlame(CPoltergeist* polter);
-    virtual ~CPolterFlame();
+    ~CPolterFlame() override;
 
-    virtual void load(LPCSTR section);
-    virtual void update_schedule();
-    virtual void on_destroy();
-    virtual void on_die();
+    void load(LPCSTR section) override;
+    void update_schedule() override;
+    void on_destroy() override;
+    void on_die() override;
 
 private:
     void select_state(SFlameElement* elem, EFlameState state);
@@ -271,7 +271,7 @@ private:
 //////////////////////////////////////////////////////////////////////////
 class CPolterTele : public CPolterSpecialAbility
 {
-    typedef CPolterSpecialAbility inherited;
+    using inherited = CPolterSpecialAbility;
 
     xr_vector<IGameObject*> m_nearest;
 
@@ -308,11 +308,11 @@ class CPolterTele : public CPolterSpecialAbility
 
 public:
     CPolterTele(CPoltergeist* polter);
-    virtual ~CPolterTele();
+    ~CPolterTele() override;
 
-    virtual void load(LPCSTR section);
-    virtual void update_schedule();
-    virtual void update_frame();
+    void load(LPCSTR section) override;
+    void update_schedule() override;
+    void update_frame() override;
 
 private:
     void tele_find_objects(xr_vector<IGameObject*>& objects, const Fvector& pos);

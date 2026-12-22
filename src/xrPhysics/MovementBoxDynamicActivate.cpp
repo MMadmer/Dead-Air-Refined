@@ -12,7 +12,7 @@
 
 namespace detail::movement_box
 {
-ObjectContactCallbackFun* saved_callback = 0;
+ObjectContactCallbackFun* saved_callback = nullptr;
 static float max_depth = 0.f;
 }
 
@@ -136,10 +136,10 @@ public:
         l_limit = l;
         y_limit = yl;
     }
-    virtual ~CVelocityLimiter()
+    ~CVelocityLimiter() override
     {
         Deactivate();
-        m_body = 0;
+        m_body = nullptr;
     }
 
     bool VelocityLimit()
@@ -176,7 +176,7 @@ public:
             return true;
         }
     }
-    virtual void PhDataUpdate(dReal step)
+    void PhDataUpdate(dReal step) override
     {
         const float* linear_velocity = dBodyGetLinearVel(m_body);
 
@@ -196,7 +196,7 @@ public:
         dVectorSet(m_safe_velocity, linear_velocity);
     }
 
-    virtual void PhTune(dReal step) { VelocityLimit(); }
+    void PhTune(dReal step) override { VelocityLimit(); }
 };
 ////////////////////////////////////////////////////////////////////////////////////
 class CGetContactForces : public CPHUpdateObject
@@ -225,7 +225,7 @@ public:
     float mf_slf_y() { return m_max_force_self_y; }
     float mf_slf_sd() { return m_max_force_self_sd; }
 protected:
-    virtual void PhTune(dReal step)
+    void PhTune(dReal step) override
     {
         InitValues();
         int num = dBodyGetNumJoints(m_body);
@@ -240,7 +240,7 @@ protected:
         }
     }
 
-    virtual void PhDataUpdate(dReal step)
+    void PhDataUpdate(dReal step) override
     {
         int num = dBodyGetNumJoints(m_body);
         for (int i = 0; i < num; i++)
@@ -367,14 +367,14 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     dBodySetLinearVel(mov_control->character()->get_body(), 0.f, 0.f, 0.f);
 
     // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
-    mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, 0);
+    mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
 
     CVelocityLimiter vl(mov_control->character()->get_body(), max_vel, max_vel);
     max_vel = 1.f / fnum_it / fnum_steps / fixed_step;
 
     bool ret = false;
     mov_control->character()->SwitchOFFInitContact();
-    mov_control->character()->SetStaticContactCallBack(0);
+    mov_control->character()->SetStaticContactCallBack(nullptr);
     vl.Activate();
     vl.l_limit *= (fnum_it * fnum_steps / 5.f);
     vl.y_limit = vl.l_limit;
@@ -382,7 +382,7 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     for (int m = 0; 30 > m; ++m)
     {
         // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
-        mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, 0);
+        mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
 
         // EnableCharacter();
         // void		CPHMovementControl::EnableCharacter			()
@@ -415,7 +415,7 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
         {
             max_depth = 0.f;
             // Calculate(Fvector().set(0,0,0),Fvector().set(1,0,0),0,0,0,0);
-            mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, 0);
+            mov_control->actor_calculate(Fvector().set(0, 0, 0), Fvector().set(1, 0, 0), 0, 0, 0, false);
             // EnableCharacter();
             mov_control->character()->Enable();
             mov_control->character()->ApplyForce(0, ph_world->Gravity() * mov_control->character()->Mass(), 0);
@@ -444,7 +444,7 @@ bool ActivateBoxDynamic(IPHMovementControl* mov_control, bool character_exist, u
     //		m_character->SetObjectContactCallback(callback);
     //}
     mov_control->character()->SetObjectContactCallback(saved_callback);
-    saved_callback = 0;
+    saved_callback = nullptr;
 
     return ret;
     //////////////////////////////////////////////////////////////////////////////////////////

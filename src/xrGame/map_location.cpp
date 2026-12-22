@@ -223,7 +223,7 @@ void CMapLocation::LoadSpot(pcstr type)
         xr_delete(m_complex_spot_pointer);
     }
 
-    if (m_minimap_spot == nullptr && m_level_spot == nullptr && m_complex_spot == nullptr)
+    if (!m_minimap_spot && !m_level_spot && !m_complex_spot)
     {
         DisableSpot();
     }
@@ -687,7 +687,7 @@ CMapSpotPointer* CMapLocation::GetSpotPointer(CMapSpot* sp)
 
     if (!PointerEnabled())
     {
-        return NULL;
+        return nullptr;
     }
     if (sp == m_level_spot)
     {
@@ -702,7 +702,7 @@ CMapSpotPointer* CMapLocation::GetSpotPointer(CMapSpot* sp)
         return m_complex_spot_pointer;
     }
 
-    return NULL;
+    return nullptr;
 }
 
 CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
@@ -714,7 +714,7 @@ CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
     {
         if (sp == m_level_spot)
         {
-            if (NULL == m_level_map_spot_border)
+            if (!m_level_map_spot_border)
             {
                 m_level_map_spot_border = xr_new<CMapSpot>(this);
                 m_level_map_spot_border->Load(uiXml, m_spot_border_names[0].c_str());
@@ -723,7 +723,7 @@ CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
         }
         else if (sp == m_minimap_spot)
         {
-            if (NULL == m_mini_map_spot_border)
+            if (!m_mini_map_spot_border)
             {
                 m_mini_map_spot_border = xr_new<CMapSpot>(this);
                 m_mini_map_spot_border->Load(uiXml, m_spot_border_names[2].c_str());
@@ -732,7 +732,7 @@ CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
         }
         else if (sp == m_complex_spot)
         {
-            if (NULL == m_complex_spot_border)
+            if (!m_complex_spot_border)
             {
                 m_complex_spot_border = xr_new<CMapSpot>(this);
                 m_complex_spot_border->Load(uiXml, m_spot_border_names[4].c_str());
@@ -744,7 +744,7 @@ CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
     { // inactive state
         if (sp == m_level_spot)
         {
-            if (NULL == m_level_map_spot_border_na && m_spot_border_names[1].size())
+            if (!m_level_map_spot_border_na && m_spot_border_names[1].size())
             {
                 m_level_map_spot_border_na = xr_new<CMapSpot>(this);
                 m_level_map_spot_border_na->Load(uiXml, m_spot_border_names[1].c_str());
@@ -753,7 +753,7 @@ CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
         }
         else if (sp == m_minimap_spot)
         {
-            if (NULL == m_mini_map_spot_border_na && m_spot_border_names[3].size())
+            if (!m_mini_map_spot_border_na && m_spot_border_names[3].size())
             {
                 m_mini_map_spot_border_na = xr_new<CMapSpot>(this);
                 m_mini_map_spot_border_na->Load(uiXml, m_spot_border_names[3].c_str());
@@ -762,7 +762,7 @@ CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
         }
         else if (sp == m_complex_spot)
         {
-            if (NULL == m_complex_spot_border_na && m_spot_border_names[5].size())
+            if (!m_complex_spot_border_na && m_spot_border_names[5].size())
             {
                 m_complex_spot_border_na = xr_new<CMapSpot>(this);
                 m_complex_spot_border_na->Load(uiXml, m_spot_border_names[5].c_str());
@@ -771,7 +771,7 @@ CMapSpot* CMapLocation::GetSpotBorder(CMapSpot* sp)
         }
     }
 
-    return NULL;
+    return nullptr;
 }
 
 Fvector2 CMapLocation::SpotSize()
@@ -802,8 +802,8 @@ bool CRelationMapLocation::Update()
 
     if (m_owner_se_object)
     {
-        CSE_ALifeTraderAbstract* pEnt = NULL;
-        CSE_ALifeTraderAbstract* pAct = NULL;
+        CSE_ALifeTraderAbstract* pEnt = nullptr;
+        CSE_ALifeTraderAbstract* pAct = nullptr;
         pEnt = smart_cast<CSE_ALifeTraderAbstract*>(m_owner_se_object);
         pAct = smart_cast<CSE_ALifeTraderAbstract*>(ai().alife().objects().object(m_pInvOwnerActorID, true));
         if (!pEnt || !pAct)
@@ -816,8 +816,8 @@ bool CRelationMapLocation::Update()
     }
     else
     {
-        CInventoryOwner* pEnt = NULL;
-        CInventoryOwner* pAct = NULL;
+        CInventoryOwner* pEnt = nullptr;
+        CInventoryOwner* pAct = nullptr;
 
         pEnt = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_objectID));
         pAct = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(m_pInvOwnerActorID));
@@ -908,8 +908,8 @@ bool CRelationMapLocation::Update()
                 if (ml == this)
                     continue;
 
-                m_b_minimap_visible = m_b_minimap_visible && (ml->MiniMapSpot() == NULL);
-                m_b_levelmap_visible = m_b_levelmap_visible && (ml->LevelMapSpot() == NULL);
+                m_b_minimap_visible = m_b_minimap_visible && (ml->MiniMapSpot() == nullptr);
+                m_b_levelmap_visible = m_b_levelmap_visible && (ml->LevelMapSpot() == nullptr);
             }
         }
     }

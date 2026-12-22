@@ -9,10 +9,10 @@ class CBaseMonster;
 class anti_aim_ability : public CControl_ComCustom<>
 {
 public:
-    typedef fastdelegate::FastDelegate<void()> hit_callback;
+    using hit_callback = fastdelegate::FastDelegate<void()>;
 
 private:
-    typedef CControl_ComCustom<> inherited;
+    using inherited = CControl_ComCustom<>;
 
 private:
     CBaseMonster* m_object;
@@ -40,10 +40,10 @@ private:
 
 public:
     anti_aim_ability(CBaseMonster* object);
-    ~anti_aim_ability();
+    ~anti_aim_ability() override;
 
     void load_from_ini(CInifile const* ini, pcstr section);
-    void update_schedule();
+    void update_schedule() override;
 
     void set_callback(hit_callback callback) { m_callback = callback; }
     void on_monster_death();
@@ -53,8 +53,8 @@ public:
 private:
     bool can_detect();
     void do_deactivate();
-    void activate();
-    void deactivate();
+    void activate() override;
+    void deactivate() override;
     bool check_update_condition() const;
     float calculate_angle() const;
     void start_camera_effector();

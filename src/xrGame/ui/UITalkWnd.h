@@ -18,7 +18,7 @@ class CUITalkDialogWnd;
 class CUITalkWnd final : public CUIDialogWnd
 {
 private:
-    typedef CUIDialogWnd inherited;
+    using inherited = CUIDialogWnd;
     ref_sound m_sound;
     void PlaySnd(LPCSTR text);
     void StopSnd();
@@ -30,13 +30,13 @@ public:
     IC CInventoryOwner* OthersInvOwner() const { return m_pOthersInvOwner; };
     void InitTalkWnd();
 
-    virtual bool StopAnyMove() { return true; }
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    bool StopAnyMove() override { return true; }
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
-    virtual void Draw();
-    virtual void Update();
+    void Draw() override;
+    void Update() override;
 
-    virtual void Show(bool status);
+    void Show(bool status) override;
 
     void Stop(); // deffered
     void StopTalk();
@@ -45,7 +45,7 @@ public:
     void NeedUpdateQuestions();
     //инициализации начального диалога собеседника
     void InitOthersStartDialog();
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
     void SwitchToTrade();
     void SwitchToUpgrade();

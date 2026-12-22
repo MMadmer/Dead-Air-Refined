@@ -36,7 +36,7 @@ public:
 
 private:
     IGameObject* map_NETID[0xffff];
-    typedef xr_vector<IGameObject*> Objects;
+    using Objects = xr_vector<IGameObject*>;
     Objects destroy_queue;
     Objects objects_active;
     Objects objects_sleeping;
@@ -52,7 +52,7 @@ private:
     u32 statsFrame;
 
 public:
-    typedef fastdelegate::FastDelegate1<IGameObject*> RELCASE_CALLBACK;
+    using RELCASE_CALLBACK = fastdelegate::FastDelegate1<IGameObject*>;
     struct SRelcasePair
     {
         int* m_ID;
@@ -60,7 +60,7 @@ public:
         SRelcasePair(int* id, RELCASE_CALLBACK cb) : m_ID(id), m_Callback(cb) {}
         bool operator==(const RELCASE_CALLBACK& cb) const { return m_Callback == cb; }
     };
-    typedef xr_vector<SRelcasePair> RELCASE_CALLBACK_VEC;
+    using RELCASE_CALLBACK_VEC = xr_vector<SRelcasePair>;
     RELCASE_CALLBACK_VEC m_relcase_callbacks;
 
     void relcase_register(RELCASE_CALLBACK, int*);
@@ -103,7 +103,7 @@ public:
     ICF IGameObject* net_Find(u16 ID) const
     {
         if (ID == u16(-1))
-            return (0);
+            return (nullptr);
 
         return (map_NETID[ID]);
     }

@@ -6,14 +6,14 @@ template <typename _Object>
 class CStateMonsterFindEnemy : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
 public:
     CStateMonsterFindEnemy(_Object* obj);
-    virtual ~CStateMonsterFindEnemy();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual void reselect_state();
+    ~CStateMonsterFindEnemy() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    void reselect_state() override;
 };
 
 #include "monster_state_find_enemy_inline.h"

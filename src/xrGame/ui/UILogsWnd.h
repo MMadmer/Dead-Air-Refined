@@ -30,7 +30,7 @@ class CUINewsItemWnd;
 class CUILogsWnd final : public CUIWindow, public CUIWndCallback
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
     CUICharacterInfo* m_actor_ch_info{};
 
@@ -68,11 +68,11 @@ public:
 
     bool Init();
 
-    virtual void Show(bool status);
-    virtual void Update();
+    void Show(bool status) override;
+    void Update() override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
 
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
     IC void UpdateNews() { m_need_reload = true; }
     void PerformWork();

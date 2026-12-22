@@ -63,7 +63,7 @@ protected:
 
 public:
     IPureClient(CTimer* tm);
-    virtual ~IPureClient();
+    ~IPureClient() override;
 
     bool Connect(pcstr server_name);
     void Disconnect();

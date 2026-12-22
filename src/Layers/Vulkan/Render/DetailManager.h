@@ -16,12 +16,12 @@ namespace xray::render::RENDER_NAMESPACE
 //.	#include	"ESceneClassList.h"
 const int dm_max_decompress = 14;
 class CCustomObject;
-typedef u32 ObjClassID;
+using ObjClassID = u32;
 
-typedef xr_list<CCustomObject*> ObjectList;
-typedef ObjectList::iterator ObjectIt;
-typedef xr_map<ObjClassID, ObjectList> ObjectMap;
-typedef ObjectMap::iterator ObjectPairIt;
+using ObjectList = xr_list<CCustomObject*>;
+using ObjectIt = ObjectList::iterator;
+using ObjectMap = xr_map<ObjClassID, ObjectList>;
+using ObjectPairIt = ObjectMap::iterator;
 
 #else
 const int dm_max_decompress = 7;
@@ -178,9 +178,9 @@ public:
 
     using VisiblePartVec = xr_vector<VisiblePart>;
     using vis_list = xr_vector<VisiblePartVec>;
-    typedef svector<CDetail*, dm_max_objects> DetailVec;
-    typedef DetailVec::iterator DetailIt;
-    typedef poolSS<SlotItem, 4096> PSS;
+    using DetailVec = svector<CDetail*, dm_max_objects>;
+    using DetailIt = DetailVec::iterator;
+    using PSS = poolSS<SlotItem, 4096>;
 
     int dither[16][16];
 

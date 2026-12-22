@@ -7,9 +7,9 @@ struct SCallbackInfo;
 
 class CUIDialogWndEx : public CUIDialogWnd, public FactoryObjectBase
 {
-    typedef CUIDialogWnd inherited;
-    typedef xr_vector<SCallbackInfo*> CALLBACKS;
-    typedef CALLBACKS::iterator CALLBACK_IT;
+    using inherited = CUIDialogWnd;
+    using CALLBACKS = xr_vector<SCallbackInfo*>;
+    using CALLBACK_IT = CALLBACKS::iterator;
 
 private:
     CALLBACKS m_callbacks;

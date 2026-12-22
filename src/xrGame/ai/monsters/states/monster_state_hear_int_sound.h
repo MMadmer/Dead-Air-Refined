@@ -6,15 +6,15 @@ template <typename _Object>
 class CStateMonsterHearInterestingSound : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
 public:
     CStateMonsterHearInterestingSound(_Object* obj);
-    virtual ~CStateMonsterHearInterestingSound() {}
-    virtual void reselect_state();
-    virtual void setup_substates();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    ~CStateMonsterHearInterestingSound() override {}
+    void reselect_state() override;
+    void setup_substates() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 private:
     Fvector get_target_position();
 };

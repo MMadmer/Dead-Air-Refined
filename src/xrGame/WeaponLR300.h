@@ -7,7 +7,7 @@
 class CWeaponLR300 : public CWeaponMagazined
 {
 private:
-    typedef CWeaponMagazined inherited;
+    using inherited = CWeaponMagazined;
 
 public:
     /*
@@ -19,7 +19,7 @@ public:
     */
 
     CWeaponLR300();
-    virtual ~CWeaponLR300();
+    ~CWeaponLR300() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

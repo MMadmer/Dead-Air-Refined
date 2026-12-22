@@ -19,7 +19,7 @@ const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f; // 10.f;
 
 struct CRemoveOldDangerCover
 {
-    typedef CAgentMemberManager::MEMBER_STORAGE MEMBER_STORAGE;
+    using MEMBER_STORAGE = CAgentMemberManager::MEMBER_STORAGE;
 
     CAgentMemberManager* m_members;
 
@@ -65,7 +65,7 @@ IC CAgentLocationManager::CDangerLocationPtr CAgentLocationManager::location(con
         std::find_if(m_danger_locations.begin(), m_danger_locations.end(), CDangerLocationPredicate(position));
     if (I != m_danger_locations.end())
         return (*I);
-    return (0);
+    return (nullptr);
 }
 
 bool CAgentLocationManager::suitable(CAI_Stalker* object, const CCoverPoint* location, bool use_enemy_info) const
@@ -141,14 +141,14 @@ void CAgentLocationManager::make_suitable(CAI_Stalker* object, const CCoverPoint
             //			Msg						("%6d : object [%s] disabled cover for object
             //[%s]",Device.dwFrame,*object->cName(),*(*I)->object().cName());
             (*I)->object().on_cover_blocked((*I)->cover());
-            (*I)->cover(0);
+            (*I)->cover(nullptr);
         }
     }
 }
 
 void CAgentLocationManager::add(CDangerLocationPtr location)
 {
-    typedef CAgentMemberManager::MEMBER_STORAGE MEMBER_STORAGE;
+    using MEMBER_STORAGE = CAgentMemberManager::MEMBER_STORAGE;
     MEMBER_STORAGE::iterator I = object().member().members().begin();
     MEMBER_STORAGE::iterator E = object().member().members().end();
     for (; I != E; ++I)

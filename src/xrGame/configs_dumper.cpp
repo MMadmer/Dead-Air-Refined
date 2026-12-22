@@ -72,7 +72,7 @@ struct ExistDumpPredicate
     }
 }; // struct ExistDumpPredicate
 
-typedef buffer_vector<IAnticheatDumpable const*> active_objects_t;
+using active_objects_t = buffer_vector<IAnticheatDumpable const*>;
 static active_objects_t::size_type get_active_objects(active_objects_t& dest)
 {
     CActorMP const* tmp_actor = smart_cast<CActorMP const*>(Level().CurrentControlEntity());
@@ -139,7 +139,7 @@ void configs_dumper::write_configs()
         {
         };
     }
-    CInifile active_params_dumper(NULL, FALSE, FALSE, FALSE);
+    CInifile active_params_dumper(nullptr, FALSE, FALSE, FALSE);
     active_objects_t active_objects(
         xr_alloca(sizeof(active_objects_t::value_type) * max_active_objects), max_active_objects);
     active_objects_t::size_type aobjs_count = get_active_objects(active_objects);
@@ -161,8 +161,8 @@ char const* cd_creation_date = "creation_date";
 void configs_dumper::sign_configs()
 {
     string64 creation_date;
-    pstr tmp_player_name = NULL;
-    CInifile tmp_ini(NULL, FALSE, FALSE, FALSE);
+    pstr tmp_player_name = nullptr;
+    CInifile tmp_ini(nullptr, FALSE, FALSE, FALSE);
     game_cl_mp* tmp_cl_game = smart_cast<game_cl_mp*>(&Game());
     R_ASSERT(tmp_cl_game);
     STRCONCAT(tmp_player_name, "\"",
@@ -171,7 +171,7 @@ void configs_dumper::sign_configs()
     if (!tmp_cdkey_digest)
         tmp_cdkey_digest = "null";
 
-    LPCSTR add_str = NULL;
+    LPCSTR add_str = nullptr;
     STRCONCAT(add_str, tmp_player_name, tmp_cdkey_digest, current_time(creation_date));
 
     u32 tmp_w_pos = m_dump_result.tell();
@@ -228,8 +228,8 @@ void configs_dumper::dump_config(complete_callback_t complete_cb)
         Engine.Sheduler.Register(this, TRUE);
         return;
     }
-    m_make_start_event = CreateEvent(NULL, FALSE, TRUE, NULL);
-    m_make_done_event = CreateEvent(NULL, FALSE, FALSE, NULL);
+    m_make_start_event = CreateEvent(nullptr, FALSE, TRUE, nullptr);
+    m_make_done_event = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 
     Threading::SpawnThread("configs_dumper", [this]
     {

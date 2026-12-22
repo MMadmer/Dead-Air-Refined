@@ -20,13 +20,13 @@ class CSpaceRestrictionManager;
 class CSpaceRestriction : public RestrictionSpace::CTimeIntrusiveBase, public CSpaceRestrictionAbstract
 {
 private:
-    typedef CSpaceRestrictionAbstract inherited;
+    using inherited = CSpaceRestrictionAbstract;
 
     friend struct CRemoveMergedFreeInRestrictions;
     friend class LevelGraphDebugRender;
 
 private:
-    typedef SpaceRestrictionHolder::CBaseRestrictionPtr CBaseRestrictionPtr;
+    using CBaseRestrictionPtr = SpaceRestrictionHolder::CBaseRestrictionPtr;
 
 private:
     struct CFreeInRestriction
@@ -39,8 +39,8 @@ private:
     };
 
 private:
-    typedef xr_vector<CBaseRestrictionPtr> RESTRICTIONS;
-    typedef xr_vector<CFreeInRestriction> FREE_IN_RESTRICTIONS;
+    using RESTRICTIONS = xr_vector<CBaseRestrictionPtr>;
+    using FREE_IN_RESTRICTIONS = xr_vector<CFreeInRestriction>;
 
 protected:
     bool m_applied;
@@ -72,7 +72,7 @@ protected:
 public:
     CSpaceRestriction(
         CSpaceRestrictionManager* space_restriction_manager, shared_str out_restrictions, shared_str in_restrictions);
-    void initialize();
+    void initialize() override;
     void remove_border();
     template <typename T1, typename T2>
     IC void add_border(T1 p1, T2 p2);
@@ -84,7 +84,7 @@ public:
     IC bool applied() const;
     IC bool inside(const Fsphere& sphere);
     IC bool inside(u32 level_vertex_id, bool partially_inside);
-    virtual shared_str name() const;
+    shared_str name() const override;
 };
 
 #include "space_restriction_inline.h"

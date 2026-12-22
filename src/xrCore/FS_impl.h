@@ -182,7 +182,7 @@ IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
 
 struct IReaderBase_Test
 {
-    typedef associative_vector<u32, size_t> id2pos_container;
+    using id2pos_container = associative_vector<u32, size_t>;
     id2pos_container id2pos;
 };
 
@@ -251,7 +251,7 @@ IC size_t IReaderBase<T>::find_chunk(u32 ID, bool* bCompressed)
 
 struct IReaderBase_Test
 {
-    typedef xr_unordered_map<u32, size_t> id2pos_container;
+    using id2pos_container = xr_unordered_map<u32, size_t>;
 
     id2pos_container id2pos;
     size_t last_pos;

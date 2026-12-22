@@ -26,7 +26,7 @@ class CControlRotationJump : public CControl_ComCustom<SControlRotationJumpData>
     static constexpr float START_SPEED_DELTA = 2.f;
 
 private:
-    typedef CControl_ComCustom<SControlRotationJumpData> inherited;
+    using inherited = CControl_ComCustom<SControlRotationJumpData>;
     u32 m_time_next_rotation_jump;
 
     float m_target_velocity;

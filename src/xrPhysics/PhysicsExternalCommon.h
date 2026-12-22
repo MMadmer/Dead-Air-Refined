@@ -14,13 +14,13 @@ class TRI;
 }
 class CBoneInstance;
 
-typedef void ContactCallbackFun(CDB::TRI* T, dContactGeom* c);
-typedef void ObjectContactCallbackFun(
+using ContactCallbackFun = void (CDB::TRI* T, dContactGeom* c);
+using ObjectContactCallbackFun = void (
     bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2);
 
-typedef void BoneCallbackFun(CBoneInstance* B);
+using BoneCallbackFun = void (CBoneInstance* B);
 
-typedef void PhysicsStepTimeCallback(u32 step_start, u32 step_end);
+using PhysicsStepTimeCallback = void (u32 step_start, u32 step_end);
 // extern			PhysicsStepTimeCallback		*physics_step_time_callback;
 struct dxGeomUserData;
 struct dContactGeom;

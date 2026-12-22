@@ -1,6 +1,6 @@
 #include "StdAfx.h"
 #include "weighted_random.h"
-#include <math.h>
+#include <cmath>
 
 //------------------------------------------------------------
 // weighted_random class

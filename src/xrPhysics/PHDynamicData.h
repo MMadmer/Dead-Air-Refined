@@ -38,7 +38,7 @@ public:
     //	PHDynamicData& operator [] (unsigned int i) {return Childs[i];};
     void Destroy();
     void Create(unsigned int numOfchilds, dBodyID Body);
-    void CalculateData(void);
+    void CalculateData();
     PHDynamicData* GetChild(unsigned int ChildNum);
     bool SetChild(unsigned int ChildNum, unsigned int numOfchilds, dBodyID body);
     void SetAsZero();

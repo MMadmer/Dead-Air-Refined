@@ -273,7 +273,7 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
         //		}
 
         //	Restore clip planes
-        cmd_list.set_ClipPlanes(FALSE, (Fmatrix*)0, 0);
+        cmd_list.set_ClipPlanes(FALSE, (Fmatrix*)nullptr, 0);
     }
     /*
         // blend-copy
@@ -285,6 +285,6 @@ void CRenderTarget::accum_volumetric(CBackend& cmd_list, light* L)
             draw_volume					(L);
         }
     */
-    cmd_list.set_Scissor(0);
+    cmd_list.set_Scissor(nullptr);
 }
 } // namespace xray::render::RENDER_NAMESPACE

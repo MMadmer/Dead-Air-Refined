@@ -20,7 +20,7 @@ struct CLinearRegistryType : public _base, public _type
 class CALifeRegistryContainer : public Loki::GenLinearHierarchy<registry_type_list, CLinearRegistryType>::LinBase
 {
 private:
-    typedef registry_type_list TYPE_LIST;
+    using TYPE_LIST = registry_type_list;
 
 public:
     struct SaveState
@@ -34,8 +34,8 @@ public:
     IC T& operator()(const T*);
     template <typename T>
     IC const T& operator()(const T*) const;
-    virtual void load(IReader& file_stream);
-    virtual void save(IWriter& memory_stream);
+    void load(IReader& file_stream) override;
+    void save(IWriter& memory_stream) override;
     void begin_save(IWriter& memory_stream, SaveState& state);
     [[nodiscard]] bool continue_save(
         IWriter& memory_stream, SaveState& state, float budgetMilliseconds);

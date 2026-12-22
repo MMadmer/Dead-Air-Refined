@@ -1,8 +1,8 @@
 #include "StdAfx.h"
 #include "WeaponSVD.h"
 
-CWeaponSVD::CWeaponSVD(void) {}
-CWeaponSVD::~CWeaponSVD(void) {}
+CWeaponSVD::CWeaponSVD() {}
+CWeaponSVD::~CWeaponSVD() {}
 void CWeaponSVD::switch2_Fire()
 {
     // Same as CWeaponMagazined::switch2_Fire: the shot interval paces firing, not the animation.

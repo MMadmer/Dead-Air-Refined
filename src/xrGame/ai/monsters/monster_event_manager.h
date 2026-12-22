@@ -1,7 +1,7 @@
 #pragma once
 #include "monster_event_manager_defs.h"
 
-typedef fastdelegate::FastDelegate1<IEventData*> typeEvent;
+using typeEvent = fastdelegate::FastDelegate1<IEventData*>;
 
 class CMonsterEventManager
 {
@@ -26,7 +26,7 @@ public:
     void add_delegate(EEventType event, typeEvent delegate);
     void remove_delegate(EEventType event, typeEvent delegate);
 
-    void raise(EEventType, IEventData* data = 0);
+    void raise(EEventType, IEventData* data = nullptr);
 
 private:
     void clear();

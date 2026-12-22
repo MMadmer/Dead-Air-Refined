@@ -9,14 +9,14 @@
 class CElectricBall : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CElectricBall(void);
-    virtual ~CElectricBall(void);
+    CElectricBall();
+    ~CElectricBall() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
-    virtual void UpdateCLChild();
+    void UpdateCLChild() override;
 };

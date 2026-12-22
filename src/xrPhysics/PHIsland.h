@@ -121,14 +121,14 @@ public:
         if (!m_nj)
         {
             m_joints_tail = &firstjoint;
-            *m_joints_tail = 0;
+            *m_joints_tail = nullptr;
         }
         else
         {
             firstjoint->tome = (dObject**)&firstjoint;
         }
-        *m_joints_tail = 0;
-        *m_bodies_tail = 0;
+        *m_joints_tail = nullptr;
+        *m_bodies_tail = nullptr;
         // b_active=true;
         m_flags.unmerge();
         m_self_active = this;
@@ -141,8 +141,8 @@ public:
         m_flags.init();
         m_nj = nj = 0;
         m_nb = nb = 0;
-        m_first_joint = firstjoint = 0;
-        m_first_body = firstbody = 0;
+        m_first_joint = firstjoint = nullptr;
+        m_first_body = firstbody = nullptr;
         m_joints_tail = &firstjoint;
         m_bodies_tail = &firstbody;
         m_self_active = this;
@@ -177,7 +177,7 @@ public:
         m_first_joint = joint;
         if (!m_nj)
         {
-            VERIFY(joint->next == 0);
+            VERIFY(!joint->next);
             m_joints_tail = (dxJoint**)(&(joint->next));
         }
         m_nj++;

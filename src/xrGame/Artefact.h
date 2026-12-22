@@ -28,7 +28,7 @@ struct SArtefactOverrideSaveCaptureState
 
 class CArtefact : public CHudItemObject, public CPHUpdateObject
 {
-    typedef CHudItemObject inherited;
+    using inherited = CHudItemObject;
 
 public:
     CArtefact();

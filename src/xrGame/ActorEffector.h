@@ -13,19 +13,19 @@ class CActorCameraManager : public CCameraManager
 protected:
     using inherited = CCameraManager;
 
-    virtual void UpdateCamEffectors();
-    virtual bool ProcessCameraEffector(CEffectorCam* eff);
+    void UpdateCamEffectors() override;
+    bool ProcessCameraEffector(CEffectorCam* eff) override;
 
 public:
     CActorCameraManager() : inherited(false) {}
-    virtual ~CActorCameraManager() {}
+    ~CActorCameraManager() override {}
     IC void hud_camera_Matrix(Fmatrix& M)
     {
         M.set(m_cam_info_hud.r, m_cam_info_hud.n, m_cam_info_hud.d, m_cam_info_hud.p);
     }
 };
 
-typedef fastdelegate::FastDelegate0<float> GET_KOEFF_FUNC;
+using GET_KOEFF_FUNC = fastdelegate::FastDelegate0<float>;
 
 void AddEffector(CActor* A, int type, const shared_str& sect_name);
 void AddEffector(CActor* A, int type, const shared_str& sect_name, float factor);
@@ -40,7 +40,7 @@ protected:
     CEffectorPP* m_pe;
 
 public:
-    CEffectorController() : m_ce(NULL), m_pe(NULL) {}
+    CEffectorController() : m_ce(nullptr), m_pe(nullptr) {}
     virtual ~CEffectorController();
 
     void SetPP(CEffectorPP* p) { m_pe = p; }
@@ -64,13 +64,13 @@ public:
     float m_fov;
 
     CAnimatorCamEffector();
-    virtual ~CAnimatorCamEffector();
+    ~CAnimatorCamEffector() override;
     void Start(LPCSTR fn);
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
     void SetCyclic(bool b) { m_bCyclic = b; }
-    virtual bool Valid();
+    bool Valid() override;
     float GetAnimatorLength() { return fLifeTime; };
-    virtual bool AbsolutePositioning() { return m_bAbsolutePositioning; }
+    bool AbsolutePositioning() override { return m_bAbsolutePositioning; }
 };
 
 class CAnimatorCamEffectorScriptCB : public CAnimatorCamEffector
@@ -82,9 +82,9 @@ protected:
 
 public:
     CAnimatorCamEffectorScriptCB(LPCSTR _cb) { cb_name = _cb; };
-    virtual bool Valid();
-    virtual bool AllowProcessingIfInvalid() { return m_bAbsolutePositioning; }
-    virtual void ProcessIfInvalid(SCamEffectorInfo& info);
+    bool Valid() override;
+    bool AllowProcessingIfInvalid() override { return m_bAbsolutePositioning; }
+    void ProcessIfInvalid(SCamEffectorInfo& info) override;
 };
 
 class CAnimatorCamLerpEffector : public CAnimatorCamEffector
@@ -95,7 +95,7 @@ protected:
 
 public:
     void SetFactorFunc(GET_KOEFF_FUNC f) { m_func = f; }
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
 };
 
 class CAnimatorCamLerpEffectorConst : public CAnimatorCamLerpEffector
@@ -119,8 +119,8 @@ class CCameraEffectorControlled : public CAnimatorCamLerpEffector
 
 public:
     CCameraEffectorControlled(CEffectorController* c);
-    virtual ~CCameraEffectorControlled();
-    virtual bool Valid();
+    ~CCameraEffectorControlled() override;
+    bool Valid() override;
 };
 
 class SndShockEffector : public CEffectorController
@@ -138,13 +138,13 @@ public:
 
 public:
     SndShockEffector();
-    virtual ~SndShockEffector();
+    ~SndShockEffector() override;
     void Start(CActor* A, float snd_length, float power);
     void Update();
 
-    virtual BOOL Valid();
+    BOOL Valid() override;
     BOOL InWork();
-    virtual float GetFactor();
+    float GetFactor() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -172,6 +172,6 @@ private:
 public:
     CControllerPsyHitCamEffector(ECamEffectorType type, const Fvector& src_pos, const Fvector& target_pos, float time,
         float base_fov, float dest_fov);
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
 };
 //////////////////////////////////////////////////////////////////////////

@@ -7,7 +7,7 @@
 bool ReadRegistryValue(LPCSTR rKeyName, DWORD rKeyType, void* value)
 {
 #ifdef XR_PLATFORM_WINDOWS
-    HKEY hKey = 0;
+    HKEY hKey = nullptr;
     long res = RegOpenKeyEx(REGISTRY_BASE, REGISTRY_PATH, 0, KEY_READ, &hKey);
 
     if (res != ERROR_SUCCESS)
@@ -34,8 +34,8 @@ bool ReadRegistryValue(LPCSTR rKeyName, DWORD rKeyType, void* value)
     break;
     };
 
-    res = RegQueryValueEx(hKey, rKeyName, NULL, &rKeyType, (LPBYTE)rBuf, &KeyValueSize);
-    if (hKey != 0)
+    res = RegQueryValueEx(hKey, rKeyName, nullptr, &rKeyType, (LPBYTE)rBuf, &KeyValueSize);
+    if (hKey)
         RegCloseKey(hKey);
 
     if (res != ERROR_SUCCESS)
@@ -85,7 +85,7 @@ bool WriteRegistryValue(LPCSTR rKeyName, DWORD rKeyType, const void* value)
     break;
     };
 
-    res = RegSetValueEx(hKey, rKeyName, NULL, rKeyType, (LPBYTE)value, KeyValueSize);
+    res = RegSetValueEx(hKey, rKeyName, 0, rKeyType, (LPBYTE)value, KeyValueSize);
 
     RegCloseKey(hKey);
     return true;
@@ -123,7 +123,7 @@ void WriteRegistry_DWValue(LPCSTR rKeyName, const DWORD& value)
 u32 ReadRegistry_BinaryValue(LPCSTR rKeyName, u8* buffer_dest, u32 const buffer_size)
 {
 #ifdef XR_PLATFORM_WINDOWS
-    HKEY hKey = 0;
+    HKEY hKey = nullptr;
     long res = RegOpenKeyEx(REGISTRY_BASE, REGISTRY_PATH, 0, KEY_READ, &hKey);
 
     if (res != ERROR_SUCCESS)
@@ -140,7 +140,7 @@ u32 ReadRegistry_BinaryValue(LPCSTR rKeyName, u8* buffer_dest, u32 const buffer_
     DWORD value_type = REG_BINARY;
     DWORD tmp_buffer_size = buffer_size;
 
-    res = RegQueryValueEx(hKey, rKeyName, NULL, &value_type, buffer_dest, &tmp_buffer_size);
+    res = RegQueryValueEx(hKey, rKeyName, nullptr, &value_type, buffer_dest, &tmp_buffer_size);
 
     if (res != ERROR_SUCCESS)
     {
@@ -173,7 +173,7 @@ void WriteRegistry_BinaryValue(LPCSTR rKeyName, u8 const* buffer_src, u32 const 
         return;
     }
 
-    res = RegSetValueEx(hKey, rKeyName, NULL, REG_BINARY, buffer_src, buffer_size);
+    res = RegSetValueEx(hKey, rKeyName, 0, REG_BINARY, buffer_src, buffer_size);
 
     RegCloseKey(hKey);
 #endif

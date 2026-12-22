@@ -26,7 +26,7 @@ CScriptBinder::CScriptBinder(CGameObject* owner)
 }
 
 CScriptBinder::~CScriptBinder() { VERIFY(!m_object); }
-void CScriptBinder::init() { m_object = 0; }
+void CScriptBinder::init() { m_object = nullptr; }
 void CScriptBinder::clear()
 {
     try
@@ -35,7 +35,7 @@ void CScriptBinder::clear()
     }
     catch (...)
     {
-        m_object = 0;
+        m_object = nullptr;
     }
     init();
 }

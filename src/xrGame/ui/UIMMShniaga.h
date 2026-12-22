@@ -28,15 +28,15 @@ public:
     ~CUIMMShniaga() override;
 
     void InitShniaga(CUIXml& xml_doc, LPCSTR path);
-    virtual void Update();
-    virtual void Draw();
+    void Update() override;
+    void Draw() override;
 
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = 0);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
     void SetVisibleMagnifier(bool f);
-    virtual void OnDeviceReset();
+    void OnDeviceReset() override;
     enum enum_page_id
     {
         epi_main = 0x00,
@@ -48,7 +48,7 @@ public:
     void ShowPage(enum_page_id page_id);
 
 protected:
-    typedef enum { E_Begin = 0, E_Update, E_Finilize, E_Stop } EVENT;
+    enum EVENT { E_Begin = 0, E_Update, E_Finilize, E_Stop };
 
     void SelectBtn(int btn);
     void SelectBtn(CUIWindow* btn);

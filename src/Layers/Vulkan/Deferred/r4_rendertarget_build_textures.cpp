@@ -54,7 +54,7 @@ void CRenderTarget::build_textures()
         desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
         desc.MiscFlags = 0;
 
-        R_CHK(HW.pDevice->CreateTexture2D(&desc, 0, &t_ss_async));
+        R_CHK(HW.pDevice->CreateTexture2D(&desc, nullptr, &t_ss_async));
     }
     // Build material(s)
     {

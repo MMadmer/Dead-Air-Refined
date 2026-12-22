@@ -101,7 +101,7 @@ public:
     void ClearAllObjects();
 
 protected:
-    typedef IGame_Level inherited;
+    using inherited = IGame_Level;
     CLevelSoundManager* m_level_sound_manager = nullptr;
     CSpaceRestrictionManager* m_space_restriction_manager = nullptr;
     CSeniorityHierarchyHolder* m_seniority_hierarchy_holder = nullptr;

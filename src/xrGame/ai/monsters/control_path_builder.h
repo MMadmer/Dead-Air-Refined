@@ -29,8 +29,8 @@ struct SControlPathBuilderData : public ControlCom::IComData
 
 class CControlPathBuilder : public CControl_ComPure<SControlPathBuilderData>, public CMovementManager
 {
-    typedef CMovementManager inherited;
-    typedef CControl_ComPure<SControlPathBuilderData> inherited_com;
+    using inherited = CMovementManager;
+    using inherited_com = CControl_ComPure<SControlPathBuilderData>;
 
     friend class CControl_Manager;
 

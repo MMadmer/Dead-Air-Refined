@@ -20,16 +20,16 @@ class CHUDManager final : public CCustomHUD
 
 public:
     CHUDManager();
-    virtual ~CHUDManager();
-    virtual void OnEvent(EVENT E, u64 P1, u64 P2);
+    ~CHUDManager() override;
+    void OnEvent(EVENT E, u64 P1, u64 P2) override;
 
-    virtual void Render_First(u32 context_id);
-    virtual void Render_Last(u32 context_id);
-    virtual void Render_Shadow(u32 context_id);
-    virtual void Update_Actor_Shadow(bool enabled);
-    virtual void Render_Actor_Shadow(u32 context_id, const Fvector& source, bool carried_light);
-    virtual void Actor_Shadow_Casters(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out);
-    virtual void OnFrame();
+    void Render_First(u32 context_id) override;
+    void Render_Last(u32 context_id) override;
+    void Render_Shadow(u32 context_id) override;
+    void Update_Actor_Shadow(bool enabled) override;
+    void Render_Actor_Shadow(u32 context_id, const Fvector& source, bool carried_light) override;
+    void Actor_Shadow_Casters(xr_vector<std::pair<IRenderVisual*, Fmatrix>>& out) override;
+    void OnFrame() override;
 
     virtual void RenderUI();
 
@@ -39,7 +39,7 @@ public:
     void DamageMarked(const Fvector& from, float lost) { m_damageIndicator.Add(from, lost); }
     bool AddGrenade_ForMark(CGrenade* grn);
     void Update_GrenadeView(Fvector& pos_actor);
-    void net_Relcase(IGameObject* obj);
+    void net_Relcase(IGameObject* obj) override;
 
     //текущий предмет на который смотрит HUD
     collide::rq_result& GetCurrentRayQuery();
@@ -56,12 +56,12 @@ public:
 
     void OnUIReset() override;
 
-    virtual void Load();
-    virtual void OnDisconnected();
-    virtual void OnConnected();
+    void Load() override;
+    void OnDisconnected() override;
+    void OnConnected() override;
 
-    virtual void RenderActiveItemUI();
-    virtual bool RenderActiveItemUIQuery();
+    void RenderActiveItemUI() override;
+    bool RenderActiveItemUIQuery() override;
 
     // 3D PDA: the UI->texture pass (see CCustomHUD for the contract).
     bool RenderPdaScreenUIQuery() override;

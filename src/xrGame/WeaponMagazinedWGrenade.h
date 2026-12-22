@@ -6,71 +6,71 @@ class CWeaponFakeGrenade;
 
 class CWeaponMagazinedWGrenade : public CWeaponMagazined, public CRocketLauncher
 {
-    typedef CWeaponMagazined inherited;
+    using inherited = CWeaponMagazined;
 
 public:
     CWeaponMagazinedWGrenade(ESoundTypes eSoundType = SOUND_TYPE_WEAPON_SUBMACHINEGUN);
-    virtual ~CWeaponMagazinedWGrenade();
+    ~CWeaponMagazinedWGrenade() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Export(NET_Packet& P) override;
+    void net_Import(NET_Packet& P) override;
 
-    virtual void OnH_B_Independent(bool just_before_destroy);
+    void OnH_B_Independent(bool just_before_destroy) override;
 
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
 
-    virtual bool Attach(PIItem pIItem, bool b_send_event);
-    virtual bool Detach(const char* item_section_name, bool b_spawn_item);
-    virtual bool CanAttach(PIItem pIItem);
-    virtual bool CanDetach(const char* item_section_name);
-    virtual void InitAddons();
-    virtual bool UseScopeTexture();
-    virtual float CurrentZoomFactor();
-    virtual u8 GetCurrentHudOffsetIdx();
-    virtual void FireEnd();
+    bool Attach(PIItem pIItem, bool b_send_event) override;
+    bool Detach(const char* item_section_name, bool b_spawn_item) override;
+    bool CanAttach(PIItem pIItem) override;
+    bool CanDetach(const char* item_section_name) override;
+    void InitAddons() override;
+    bool UseScopeTexture() override;
+    float CurrentZoomFactor() override;
+    u8 GetCurrentHudOffsetIdx() override;
+    void FireEnd() override;
     void LaunchGrenade();
 
-    virtual void OnStateSwitch(u32 S, u32 oldState);
+    void OnStateSwitch(u32 S, u32 oldState) override;
 
-    virtual void switch2_Reload();
-    virtual void state_Fire(float dt);
-    virtual void OnShot();
-    virtual void OnEvent(NET_Packet& P, u16 type);
-    virtual void ReloadMagazine();
+    void switch2_Reload() override;
+    void state_Fire(float dt) override;
+    void OnShot() override;
+    void OnEvent(NET_Packet& P, u16 type) override;
+    void ReloadMagazine() override;
     void UnloadMagazine(bool spawn_ammo = true) override;
 
-    virtual bool Action(u16 cmd, u32 flags);
+    bool Action(u16 cmd, u32 flags) override;
 
-    virtual void UpdateSounds();
+    void UpdateSounds() override;
 
     //переключение в режим подствольника
-    virtual bool SwitchMode();
+    bool SwitchMode() override;
     bool CanSwitchToGL();
     void PerformSwitchGL();
-    void OnAnimationEnd(u32 state);
-    virtual void OnMagazineEmpty();
-    virtual bool GetBriefInfo(II_BriefInfo& info);
+    void OnAnimationEnd(u32 state) override;
+    void OnMagazineEmpty() override;
+    bool GetBriefInfo(II_BriefInfo& info) override;
 
-    virtual bool IsNecessaryItem(const shared_str& item_sect);
-    virtual float Weight() const;
+    bool IsNecessaryItem(const shared_str& item_sect) override;
+    float Weight() const override;
 
     //виртуальные функции для проигрывания анимации HUD
-    virtual void PlayAnimShow();
-    virtual void PlayAnimHide();
-    virtual void PlayAnimReload();
-    virtual void PlayAnimIdle();
-    virtual void PlayAnimShoot();
+    void PlayAnimShow() override;
+    void PlayAnimHide() override;
+    void PlayAnimReload() override;
+    void PlayAnimIdle() override;
+    void PlayAnimShoot() override;
     virtual void PlayAnimModeSwitch();
-    virtual void PlayAnimBore();
+    void PlayAnimBore() override;
 
 private:
-    virtual bool install_upgrade_impl(LPCSTR section, bool test);
-    virtual bool install_upgrade_ammo_class(LPCSTR section, bool test);
+    bool install_upgrade_impl(LPCSTR section, bool test) override;
+    bool install_upgrade_ammo_class(LPCSTR section, bool test) override;
 
     int GetAmmoCount2(u8 ammo2_type) const;
 

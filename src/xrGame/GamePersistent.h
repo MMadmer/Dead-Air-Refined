@@ -72,40 +72,40 @@ public:
     void         DestroyLevel(IGame_Level*& lvl) override;
 
     void PreStart(LPCSTR op) override;
-    virtual void Start(LPCSTR op);
-    virtual void Disconnect();
+    void Start(LPCSTR op) override;
+    void Disconnect() override;
 
-    virtual void OnAppActivate();
-    virtual void OnAppDeactivate();
+    void OnAppActivate() override;
+    void OnAppDeactivate() override;
 
-    virtual void OnAppStart();
-    virtual void OnAppEnd();
-    virtual void OnGameStart();
-    virtual void OnGameEnd();
+    void OnAppStart() override;
+    void OnAppEnd() override;
+    void OnGameStart() override;
+    void OnGameEnd() override;
 
-    virtual void OnFrame();
-    virtual void OnEvent(EVENT E, u64 P1, u64 P2);
+    void OnFrame() override;
+    void OnEvent(EVENT E, u64 P1, u64 P2) override;
 
-    virtual void UpdateGameType();
+    void UpdateGameType() override;
 
-    virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
+    void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
 
-    virtual bool OnRenderPPUI_query();
-    virtual void OnRenderPPUI_main();
-    virtual void OnRenderPPUI_PP();
+    bool OnRenderPPUI_query() override;
+    void OnRenderPPUI_main() override;
+    void OnRenderPPUI_PP() override;
 
-    virtual bool CanBePaused();
+    bool CanBePaused() override;
 
     void SetPickableEffectorDOF(bool bSet);
     void SetEffectorDOF(const Fvector& needed_dof);
     void RestoreEffectorDOF();
 
-    virtual void GetCurrentDof(Fvector3& dof);
-    virtual void SetBaseDof(const Fvector3& dof);
+    void GetCurrentDof(Fvector3& dof) override;
+    void SetBaseDof(const Fvector3& dof) override;
     float GetScopeDofRadius() override;
     void SetScopeDofRadius(float radius);
-    virtual void OnSectorChanged(IRender_Sector::sector_id_t sector);
-    virtual void OnAssetsChanged();
+    void OnSectorChanged(IRender_Sector::sector_id_t sector) override;
+    void OnAssetsChanged() override;
     void OnObjectsRelcaseBatch(const xr_vector<IGameObject*>& objects) override;
     void OnObjectsRelcaseBatchComplete() override;
 

@@ -159,7 +159,7 @@ class CHelicopter : public CEntity,
 #endif
 
 {
-    typedef CEntity inherited;
+    using inherited = CEntity;
 
 public:
     enum EHeliState
@@ -232,7 +232,7 @@ protected:
     float m_death_lin_vel_k;
     shared_str m_death_bones_to_hide;
 
-    virtual bool IsHudModeNow() { return false; };
+    bool IsHudModeNow() override { return false; };
     //////////////////////////////////////////////////
 
     // sound, light, particles...
@@ -261,14 +261,14 @@ public:
 
 protected:
     // explosive
-    virtual void OnAfterExplosion(){};
-    virtual void GetRayExplosionSourcePos(Fvector& pos) { random_point_in_object_box(pos, this); }
-    virtual void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos){};
+    void OnAfterExplosion() override{};
+    void GetRayExplosionSourcePos(Fvector& pos) override { random_point_in_object_box(pos, this); }
+    void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) override{};
     // general
     EHeliState m_curState;
 
     xr_map<s16, float> m_hitBones;
-    typedef xr_map<s16, float>::iterator bonesIt;
+    using bonesIt = xr_map<s16, float>::iterator;
     float m_stepRemains;
 
     void UpdateState();
@@ -278,52 +278,52 @@ public:
     void PlayExplosionSound();
 
     CHelicopter();
-    virtual ~CHelicopter();
+    ~CHelicopter() override;
 
     CHelicopter::EHeliState state() { return m_curState; };
     int state_script() { return m_curState; };
     void setState(CHelicopter::EHeliState s);
     void setState_script(u32 s) { setState((CHelicopter::EHeliState)s); };
     void init();
-    virtual void reinit();
+    void reinit() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void reload(LPCSTR section);
+    void Load(LPCSTR section) override;
+    void reload(LPCSTR section) override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P){};
-    virtual void net_Import(NET_Packet& P){};
-    virtual void net_Relcase(IGameObject* O);
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Export(NET_Packet& P) override{};
+    void net_Import(NET_Packet& P) override{};
+    void net_Relcase(IGameObject* O) override;
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
 
-    virtual void SpawnInitPhysics(CSE_Abstract* D);
-    virtual CPhysicsShellHolder* PPhysicsShellHolder() { return PhysicsShellHolder(); }
-    virtual void net_Save(NET_Packet& P);
-    virtual bool net_SaveRelevant()
+    void SpawnInitPhysics(CSE_Abstract* D) override;
+    CPhysicsShellHolder* PPhysicsShellHolder() override { return PhysicsShellHolder(); }
+    void net_Save(NET_Packet& P) override;
+    bool net_SaveRelevant() override
     {
-        return (inherited::net_SaveRelevant() && BOOL(PPhysicsShell() != NULL)) || m_exploded;
+        return (inherited::net_SaveRelevant() && BOOL(PPhysicsShell() != nullptr)) || m_exploded;
     };
 
-    virtual bool renderable_ShadowGenerate() { return FALSE; }
-    virtual bool renderable_ShadowReceive() { return TRUE; }
-    virtual void OnEvent(NET_Packet& P, u16 type);
-    virtual void UpdateCL();
-    virtual void shedule_Update(u32 time_delta);
+    bool renderable_ShadowGenerate() override { return FALSE; }
+    bool renderable_ShadowReceive() override { return TRUE; }
+    void OnEvent(NET_Packet& P, u16 type) override;
+    void UpdateCL() override;
+    void shedule_Update(u32 time_delta) override;
     void MoveStep();
 
-    virtual void Hit(SHit* pHDS);
-    virtual void PHHit(SHit& H);
+    void Hit(SHit* pHDS) override;
+    void PHHit(SHit& H) override;
     // CEntity
-    virtual void HitSignal(float P, Fvector& local_dir, IGameObject* who, s16 element) { ; }
-    virtual void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) { ; }
-    virtual const Fmatrix& get_ParticlesXFORM();
-    virtual const Fvector& get_CurrentFirePoint();
+    void HitSignal(float P, Fvector& local_dir, IGameObject* who, s16 element) override { ; }
+    void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) override { ; }
+    const Fmatrix& get_ParticlesXFORM() override;
+    const Fvector& get_CurrentFirePoint() override;
 
-    virtual CGameObject* cast_game_object() { return this; }
-    virtual CExplosive* cast_explosive() { return this; }
-    virtual CPHSkeleton* PHSkeleton() { return this; }
+    CGameObject* cast_game_object() override { return this; }
+    CExplosive* cast_explosive() override { return this; }
+    CPHSkeleton* PHSkeleton() override { return this; }
 public:
     // for scripting
     bool isVisible(CScriptGameObject* O);
@@ -362,13 +362,13 @@ public:
     int GetHuntState();
     int GetBodyState();
 
-    virtual IFactoryObject* _construct();
+    IFactoryObject* _construct() override;
     float GetSafeAltitude() { return m_movement.GetSafeAltitude(); };
     float GetHeliHealth() const { return inherited::GetfHealth(); }
     float SetHeliHealth(float value) { return inherited::SetfHealth(value); }
 #ifdef DEBUG
 public:
-    virtual void OnRender();
+    void OnRender() override;
 #endif
 
 private:

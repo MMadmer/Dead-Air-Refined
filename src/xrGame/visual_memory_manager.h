@@ -28,11 +28,11 @@ class CVisualMemoryManager
     friend class CAI_Stalker;
 #endif
 public:
-    typedef MemorySpace::CVisibleObject CVisibleObject;
-    typedef MemorySpace::CNotYetVisibleObject CNotYetVisibleObject;
-    typedef xr_vector<CVisibleObject> VISIBLES;
-    typedef xr_vector<IGameObject*> RAW_VISIBLES;
-    typedef xr_vector<CNotYetVisibleObject> NOT_YET_VISIBLES;
+    using CVisibleObject = MemorySpace::CVisibleObject;
+    using CNotYetVisibleObject = MemorySpace::CNotYetVisibleObject;
+    using VISIBLES = xr_vector<CVisibleObject>;
+    using RAW_VISIBLES = xr_vector<IGameObject*>;
+    using NOT_YET_VISIBLES = xr_vector<CNotYetVisibleObject>;
 
 private:
     struct CDelayedVisibleObject
@@ -42,7 +42,7 @@ private:
     };
 
 private:
-    typedef xr_vector<CDelayedVisibleObject> DELAYED_VISIBLE_OBJECTS;
+    using DELAYED_VISIBLE_OBJECTS = xr_vector<CDelayedVisibleObject>;
 
 private:
     CCustomMonster* m_object;

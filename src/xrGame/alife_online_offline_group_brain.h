@@ -20,8 +20,8 @@ class NET_Packet;
 class CALifeOnlineOfflineGroupBrain
 {
 public:
-    typedef CSE_ALifeOnlineOfflineGroup object_type;
-    typedef CALifeMonsterMovementManager movement_manager_type;
+    using object_type = CSE_ALifeOnlineOfflineGroup;
+    using movement_manager_type = CALifeMonsterMovementManager;
 
 private:
     object_type* m_object;

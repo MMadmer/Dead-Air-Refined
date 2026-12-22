@@ -52,7 +52,7 @@ class ALDeviceList;
 
 class CSoundRender_CoreA : public CSoundRender_Core
 {
-    typedef CSoundRender_Core inherited;
+    using inherited = CSoundRender_Core;
 
     ALCdevice* pDevice;
     ALCcontext* pContext;

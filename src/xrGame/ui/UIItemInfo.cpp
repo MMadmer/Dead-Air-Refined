@@ -73,20 +73,20 @@ CUIItemInfo::CUIItemInfo() : CUIWindow(CUIItemInfo::GetDebugType())
 {
     UIItemImageSize.set(0.0f, 0.0f);
 
-    UICost = NULL;
-    UITradeTip = NULL;
-    UIWeight = NULL;
-    UIItemImage = NULL;
-    UIDesc = NULL;
+    UICost = nullptr;
+    UITradeTip = nullptr;
+    UIWeight = nullptr;
+    UIItemImage = nullptr;
+    UIDesc = nullptr;
     UIConditionWnd = nullptr;
-    UIWpnParams = NULL;
-    UIProperties = NULL;
-    UIOutfitInfo = NULL;
-    UIBoosterInfo = NULL;
-    UIArtefactParams = NULL;
-    UIName = NULL;
-    UIBackground = NULL;
-    m_pInvItem = NULL;
+    UIWpnParams = nullptr;
+    UIProperties = nullptr;
+    UIOutfitInfo = nullptr;
+    UIBoosterInfo = nullptr;
+    UIArtefactParams = nullptr;
+    UIName = nullptr;
+    UIBackground = nullptr;
+    m_pInvItem = nullptr;
     m_inv_item_id = u16(-1);
     m_b_FitToHeight = false;
     m_complex_desc = false;
@@ -247,7 +247,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
 
     m_pInvItem = pInvItem;
     m_inv_item_id = m_pInvItem ? m_pInvItem->object().ID() : u16(-1);
-    Enable(NULL != m_pInvItem);
+    Enable(nullptr != m_pInvItem);
     if (!m_pInvItem)
         return;
 
@@ -317,7 +317,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
             pos.y = UIWeight->GetWndPos().y + UIWeight->GetHeight() + 4.0f;
         }
 
-        if (trade_tip == NULL)
+        if (!trade_tip)
             UITradeTip->Show(false);
         else
         {
@@ -334,7 +334,7 @@ void CUIItemInfo::InitItem(CUICellItem* pCellItem, CInventoryItem* pCompareItem,
         if (UIWeight)
             pos.y = UIWeight->GetWndPos().y + UIWeight->GetHeight() + 4.0f;
 
-        if (UITradeTip && trade_tip != NULL)
+        if (UITradeTip && trade_tip)
             pos.y = UITradeTip->GetWndPos().y + UITradeTip->GetHeight() + 4.0f;
 
         if (!soc_style || m_complex_desc)

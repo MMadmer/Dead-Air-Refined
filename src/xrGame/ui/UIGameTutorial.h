@@ -28,7 +28,7 @@ public:
     IInputReceiver* m_pStoredInputReceiver;
 
     CUISequencer();
-    virtual ~CUISequencer() = default;
+    ~CUISequencer() override = default;
 
     bool Start(LPCSTR tutor_name);
     void Stop();
@@ -36,26 +36,26 @@ public:
 
     void Destroy(); // be careful
 
-    virtual void OnFrame();
-    virtual void OnRender();
+    void OnFrame() override;
+    void OnRender() override;
     CUIWindow* MainWnd() { return m_UIWindow; }
     bool IsActive() { return !!m_flags.test(etsActive); }
     // IInputReceiver
-    virtual void IR_OnMousePress(int btn);
-    virtual void IR_OnMouseRelease(int btn);
-    virtual void IR_OnMouseHold(int btn);
-    virtual void IR_OnMouseMove(int x, int y);
+    void IR_OnMousePress(int btn) override;
+    void IR_OnMouseRelease(int btn) override;
+    void IR_OnMouseHold(int btn) override;
+    void IR_OnMouseMove(int x, int y) override;
 
-    virtual void IR_OnKeyboardPress(int dik);
-    virtual void IR_OnKeyboardRelease(int dik);
-    virtual void IR_OnKeyboardHold(int dik);
+    void IR_OnKeyboardPress(int dik) override;
+    void IR_OnKeyboardRelease(int dik) override;
+    void IR_OnKeyboardHold(int dik) override;
 
     void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
     void IR_OnControllerRelease(int key, const ControllerAxisState& state) override;
     void IR_OnControllerHold(int key, const ControllerAxisState& state) override;
 
-    virtual void IR_OnMouseWheel(float x, float y);
-    virtual void IR_OnActivate(void);
+    void IR_OnMouseWheel(float x, float y) override;
+    void IR_OnActivate() override;
     bool Persistent() { return !!m_flags.test(etsPersistent); }
     pcstr GetTutorName() { return m_name; }
     fastdelegate::FastDelegate0<> m_on_destroy_event;
@@ -121,7 +121,7 @@ public:
 
 class CUISequenceSimpleItem : public CUISequenceItem
 {
-    typedef CUISequenceItem inherited;
+    using inherited = CUISequenceItem;
     struct SSubItem final
     {
         CUIStatic* m_wnd;
@@ -160,22 +160,22 @@ public:
 
 public:
     CUISequenceSimpleItem(CUISequencer* owner) : CUISequenceItem(owner) {}
-    virtual ~CUISequenceSimpleItem();
-    virtual void Load(CUIXml* xml, int idx);
+    ~CUISequenceSimpleItem() override;
+    void Load(CUIXml* xml, int idx) override;
 
-    virtual void Start();
-    virtual bool Stop(bool bForce = false);
+    void Start() override;
+    bool Stop(bool bForce = false) override;
 
-    virtual void Update();
-    virtual void OnRender();
-    virtual void OnKeyboardPress(int dik);
-    virtual void OnMousePress(int btn);
+    void Update() override;
+    void OnRender() override;
+    void OnKeyboardPress(int dik) override;
+    void OnMousePress(int btn) override;
     void OnControllerPress(int key) override;
 
-    virtual bool IsPlaying();
+    bool IsPlaying() override;
 
 protected:
-    virtual float current_factor();
+    float current_factor() override;
 };
 
 class CUISequenceVideoItem : public CUISequenceItem
@@ -203,17 +203,17 @@ class CUISequenceVideoItem : public CUISequenceItem
 
 public:
     CUISequenceVideoItem(CUISequencer* owner);
-    virtual ~CUISequenceVideoItem();
-    virtual void Load(CUIXml* xml, int idx);
+    ~CUISequenceVideoItem() override;
+    void Load(CUIXml* xml, int idx) override;
 
-    virtual void Start();
-    virtual bool Stop(bool bForce = false);
+    void Start() override;
+    bool Stop(bool bForce = false) override;
 
-    virtual void Update();
-    virtual void OnRender();
-    virtual void OnKeyboardPress(int dik) {}
-    virtual void OnMousePress(int btn){};
+    void Update() override;
+    void OnRender() override;
+    void OnKeyboardPress(int dik) override {}
+    void OnMousePress(int btn) override{};
     void OnControllerPress(int /*key*/) override {}
 
-    virtual bool IsPlaying();
+    bool IsPlaying() override;
 };

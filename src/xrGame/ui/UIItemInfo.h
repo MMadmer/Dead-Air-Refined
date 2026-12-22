@@ -19,7 +19,7 @@ extern const char* const fieldsCaptionColor;
 class CUIItemInfo final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     struct _desc_info
     {
         CGameFont* pDescFont;
@@ -56,7 +56,7 @@ public:
     void TryAddUpgradeInfo(CInventoryItem& pInvItem);
     void TryAddBoosterInfo(CInventoryItem& pInvItem);
 
-    virtual void Draw();
+    void Draw() override;
     bool m_b_FitToHeight;
     u32 delay;
 

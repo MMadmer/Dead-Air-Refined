@@ -10,7 +10,7 @@
 class CGameSpy_GP;
 extern "C"
 {
-    typedef void* GPConnection;
+    using GPConnection = void*;
 }
 
 namespace gamespy_gp
@@ -24,13 +24,13 @@ struct new_profile_data
     // shared_str	cd_key;
 }; // struct new_account_data
 
-typedef mixed_delegate<void(bool, char const*), account_operation_cb_tag> account_operation_cb;
+using account_operation_cb = mixed_delegate<void(bool, char const*), account_operation_cb_tag>;
 
-typedef mixed_delegate<void(u32 const, char const*), account_profiles_cb_tag> account_profiles_cb;
+using account_profiles_cb = mixed_delegate<void(u32 const, char const*), account_profiles_cb_tag>;
 
-typedef mixed_delegate<void(bool, char const*), found_emails_cb_tag> found_email_cb;
+using found_email_cb = mixed_delegate<void(bool, char const*), found_emails_cb_tag>;
 
-typedef mixed_delegate<void(u32 const, char const*), suggest_nicks_cb_tag> suggest_nicks_cb;
+using suggest_nicks_cb = mixed_delegate<void(u32 const, char const*), suggest_nicks_cb_tag>;
 
 class account_manager : private Noncopyable
 {
@@ -38,8 +38,8 @@ public:
     explicit account_manager(CGameSpy_GP* gsgp_inst);
     ~account_manager();
 
-    typedef xr_vector<shared_str> suggested_nicks_t;
-    typedef xr_vector<char const*> suggested_nicks_ptrs_t;
+    using suggested_nicks_t = xr_vector<shared_str>;
+    using suggested_nicks_ptrs_t = xr_vector<char const*>;
     void suggest_unique_nicks(char const* unick, suggest_nicks_cb sncb);
     bool is_suggest_unique_nicks_active() const;
     void reinit_suggest_unique_nicks();
@@ -50,8 +50,8 @@ public:
 
     void delete_profile(account_operation_cb dpcb);
 
-    typedef xr_vector<shared_str> profiles_store_t;
-    typedef xr_vector<char const*> profiles_nicks_ptrs_t;
+    using profiles_store_t = xr_vector<shared_str>;
+    using profiles_nicks_ptrs_t = xr_vector<char const*>;
 
     void get_account_profiles(char const* email, char const* password, account_profiles_cb profiles_cb);
     bool is_get_account_profiles_active() const;
@@ -78,7 +78,7 @@ private:
     void only_log_profdel_cb(bool success, char const* descr);
 
     // fetching account profiles
-    typedef parameters_tuple2<shared_str, shared_str> get_account_params_t;
+    using get_account_params_t = parameters_tuple2<shared_str, shared_str>;
     void get_account_profiles_raw(get_account_params_t const& args, account_profiles_cb profiles_cb);
     void release_account_profiles(u32 const profiles_count, char const* description);
     queued_async_method<account_manager, get_account_params_t, account_profiles_cb,
@@ -92,7 +92,7 @@ private:
     // end of fetching account profiles
 
     // searching for emails
-    typedef parameters_tuple1<shared_str> search_for_email_params_t;
+    using search_for_email_params_t = parameters_tuple1<shared_str>;
     void search_for_email_raw(search_for_email_params_t const& email, found_email_cb found_email_cb);
     void release_found_email(bool found, char const* user_name);
     queued_async_method<account_manager, search_for_email_params_t, found_email_cb,
@@ -104,7 +104,7 @@ private:
     // end of searching for emails
 
     // suggesting unique nicks
-    typedef parameters_tuple1<shared_str> suggest_uniqie_nicks_params_t;
+    using suggest_uniqie_nicks_params_t = parameters_tuple1<shared_str>;
     void suggest_unique_nicks_raw(suggest_uniqie_nicks_params_t const& unick, suggest_nicks_cb sncb);
     void release_suggest_uniqie_nicks(u32 const, char const*);
     queued_async_method<account_manager, suggest_uniqie_nicks_params_t, suggest_nicks_cb,

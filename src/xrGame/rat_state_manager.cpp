@@ -11,7 +11,7 @@
 #include "Common/object_broker.h"
 #include "rat_state_base.h"
 
-rat_state_manager::rat_state_manager() : m_object(0), m_last_state_id(u32(-1)) {}
+rat_state_manager::rat_state_manager() : m_object(nullptr), m_last_state_id(u32(-1)) {}
 rat_state_manager::~rat_state_manager() { delete_data(m_states); }
 void rat_state_manager::construct(CAI_Rat* object)
 {
@@ -23,7 +23,7 @@ rat_state_base* rat_state_manager::state(state_id_type const& state_id)
 {
     States::iterator I = m_states.find(state_id);
     if (I == m_states.end())
-        return (0);
+        return (nullptr);
 
     return ((*I).second);
 }

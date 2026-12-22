@@ -86,7 +86,7 @@ void cover::vertex(smart_cover::loophole const& loophole, smart_cover::loophole_
         make_string(
             "invalid vertex id: smart cover[%s], loophole [%s]", m_object.cName().c_str(), loophole.id().c_str()));
 
-    typedef loophole::ActionList::const_iterator const_iterator;
+    using const_iterator = loophole::ActionList::const_iterator;
     const_iterator I = loophole.actions().begin();
     const_iterator E = loophole.actions().end();
     for (; I != E; ++I)
@@ -121,7 +121,7 @@ smart_cover::loophole* cover::best_loophole(
 {
     value = flt_max;
 
-    loophole* result = 0;
+    loophole* result = nullptr;
     Loopholes::const_iterator I = loopholes().begin();
     Loopholes::const_iterator E = loopholes().end();
     for (; I != E; ++I)
@@ -219,9 +219,9 @@ bool cover::loophole_path(shared_str const& source_raw, shared_str const& target
     // XXX: casting u32(-1) to _dist_type, this may be safe,
     // but we may want to recheck that
     // the same cast happens in xrGame/stalker_movement_manager_smart_cover.cpp
-    typedef GraphEngineSpace::CBaseParameters CBaseParameters;
+    using CBaseParameters = GraphEngineSpace::CBaseParameters;
     CBaseParameters parameters(_dist_type(u32(-1)), u32(-1), u32(-1));
-    bool result = ai().graph_engine().search(m_description->transitions(), source, target, 0, parameters);
+    bool result = ai().graph_engine().search(m_description->transitions(), source, target, nullptr, parameters);
 
     VERIFY2(result, make_string("failde to find loophole path [%s]->[%s] in cover [%s]", source.c_str(), target.c_str(),
                         m_description->table_id().c_str()));

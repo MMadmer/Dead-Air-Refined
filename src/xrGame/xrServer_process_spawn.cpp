@@ -35,7 +35,7 @@ CSE_Abstract* xrServer::Process_spawn(
             Msg("- SERVER: Entity [%s] incompatible with current game type.", E->s_name.c_str());
 #endif // #ifndef MASTER_GOLD
             F_entity_Destroy(E);
-            return NULL;
+            return nullptr;
         }
 
         //		E->m_bALifeControl = false;
@@ -52,7 +52,7 @@ CSE_Abstract* xrServer::Process_spawn(
         //		E->m_bALifeControl = true;
     }
 
-    CSE_Abstract* e_parent = 0;
+    CSE_Abstract* e_parent = nullptr;
     if (E->ID_Parent != 0xffff)
     {
         e_parent = ID_to_entity(E->ID_Parent);
@@ -62,12 +62,12 @@ CSE_Abstract* xrServer::Process_spawn(
             //			VERIFY3			(smart_cast<CSE_ALifeItemBolt*>(E) ||
             // smart_cast<CSE_ALifeItemGrenade*>(E),*E->s_name,E->name_replace());
             F_entity_Destroy(E);
-            return NULL;
+            return nullptr;
         }
     }
 
     // check if we can assign entity to some client
-    if (0 == CL)
+    if (!CL)
     {
         CL = SelectBestClientToMigrateTo(E);
     }
@@ -81,7 +81,7 @@ CSE_Abstract* xrServer::Process_spawn(
         Phantom->Spawn_Read(P);
         Phantom->ID = PerformIDgen(0xffff);
         Phantom->ID_Phantom = Phantom->ID; // Self-linked to avoid phantom-breeding
-        Phantom->owner = NULL;
+        Phantom->owner = nullptr;
         entities.insert(std::make_pair(Phantom->ID, Phantom));
 
         Phantom->s_flags.set(M_SPAWN_OBJECT_PHANTOM, TRUE);

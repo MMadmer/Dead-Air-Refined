@@ -30,14 +30,14 @@ class CGameObject;
 class stalker_movement_manager_base : public CMovementManager
 {
 private:
-    typedef CMovementManager inherited;
+    using inherited = CMovementManager;
 
 public:
-    typedef MonsterSpace::SBoneRotation SBoneRotation;
-    typedef MonsterSpace::EMovementType EMovementType;
-    typedef MonsterSpace::EBodyState EBodyState;
-    typedef MonsterSpace::EMentalState EMentalState;
-    typedef DetailPathManager::EDetailPathType EDetailPathType;
+    using SBoneRotation = MonsterSpace::SBoneRotation;
+    using EMovementType = MonsterSpace::EMovementType;
+    using EBodyState = MonsterSpace::EBodyState;
+    using EMentalState = MonsterSpace::EMentalState;
+    using EDetailPathType = DetailPathManager::EDetailPathType;
 
 public:
     using inherited::speed;
@@ -111,7 +111,7 @@ protected:
     void update(stalker_movement_params& movement_params);
 
 private:
-    typedef CStalkerVelocityCollection velocities_type;
+    using velocities_type = CStalkerVelocityCollection;
 
 private:
     velocities_type const* m_velocities;

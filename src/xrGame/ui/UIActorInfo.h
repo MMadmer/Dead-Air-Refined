@@ -12,17 +12,17 @@ class CUIXml;
 
 class CUIActorInfoWnd final : public CUIWindow
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     CUIActorInfoWnd();
     bool Init();
 
-    virtual void Show(bool status);
+    void Show(bool status) override;
     CUIScrollView& DetailList() { return *UIDetailList; }
     CUIScrollView& MasterList() { return *UIMasterList; }
     void FillPointsDetail(const shared_str& idx);
-    virtual void Reset();
+    void Reset() override;
 
     pcstr GetDebugType() override { return "CUIActorInfoWnd"; }
 
@@ -55,8 +55,8 @@ public:
 public:
     CUIActorStaticticHeader(CUIActorInfoWnd* w);
     void Init(CUIXml* xml, LPCSTR path, int idx_in_xml);
-    virtual bool OnMouseDown(int mouse_btn);
-    virtual void SetSelected(bool b);
+    bool OnMouseDown(int mouse_btn) override;
+    void SetSelected(bool b) override;
 
     shared_str m_id;
 

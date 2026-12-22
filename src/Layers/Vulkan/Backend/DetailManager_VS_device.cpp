@@ -225,7 +225,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
             // Fvector4*	c_storage			= RCache.get_ConstantCache_Vertex().get_array_f().access(c_base);
             //	Map constants to memory directly
             void* pVData = nullptr;
-            cmd_list.get_ConstantDirect(strArray, batch_limit * sizeof(Fvector4) * 4, &pVData, 0, 0);
+            cmd_list.get_ConstantDirect(strArray, batch_limit * sizeof(Fvector4) * 4, &pVData, nullptr, nullptr);
             // A detail shader whose instance array is smaller than the batch draws nothing
             // rather than writing through a null pointer, which is what release used to do.
             if (!pVData)
@@ -281,7 +281,7 @@ void CDetailManager::hw_Render_dump(CBackend& cmd_list,
                         //	Remap constants to memory directly (just in case anything goes wrong)
                         {
                             void* pNext = nullptr;
-                            cmd_list.get_ConstantDirect(strArray, batch_limit * sizeof(Fvector4) * 4, &pNext, 0, 0);
+                            cmd_list.get_ConstantDirect(strArray, batch_limit * sizeof(Fvector4) * 4, &pNext, nullptr, nullptr);
                             c_storage = (Fvector4*)pNext;
                         }
                         VERIFY(c_storage);

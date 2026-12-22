@@ -72,7 +72,7 @@ public:
     size_t stat_economy() const;
 
 private:
-    typedef xr_vector<smem_value*> cdb;
+    using cdb = xr_vector<smem_value*>;
     mutable Lock lock;
     cdb container;
 };
@@ -89,18 +89,18 @@ protected:
     // ref-counting
     void _dec()
     {
-        if (0 == p_)
+        if (!p_)
             return;
         p_->dwReference--;
         if (0 == p_->dwReference)
-            p_ = 0;
+            p_ = nullptr;
     }
 
 public:
     void _set(ref_smem const& rhs)
     {
         smem_value* v = rhs.p_;
-        if (0 != v)
+        if (v)
             ++v->dwReference;
         _dec();
         p_ = v;
@@ -110,17 +110,17 @@ public:
     const smem_value* _get() const { return p_; }
 public:
     // construction
-    ref_smem() { p_ = 0; }
+    ref_smem() { p_ = nullptr; }
     ref_smem(ref_smem<T> const& rhs)
     {
-        p_ = 0;
+        p_ = nullptr;
         _set(rhs);
     }
     ~ref_smem() { _dec(); }
     void create(u32 dwCRC, u32 dwLength, T* ptr)
     {
         smem_value* v = g_pSharedMemoryContainer->dock(dwCRC, dwLength * sizeof(T), ptr);
-        if (0 != v)
+        if (v)
             ++v->dwReference;
         _dec();
         p_ = v;
@@ -133,7 +133,7 @@ public:
         return (ref_smem<T>&)*this;
     }
     T* operator*() const { return p_ ? (T*)p_->value : 0; }
-    bool operator!() const { return p_ == 0; }
+    bool operator!() const { return p_ == nullptr; }
     T& operator[](size_t id) { return ((T*)(p_->value))[id]; }
     const T& operator[](size_t id) const { return ((T*)(p_->value))[id]; }
 
@@ -141,7 +141,7 @@ public:
     [[nodiscard]]
     u32 size() const
     {
-        if (0 == p_)
+        if (!p_)
             return 0;
 
         return p_->dwLength / sizeof(T);
@@ -158,7 +158,7 @@ public:
     [[nodiscard]]
     u32 ref_count() const
     {
-        if (0 == p_)
+        if (!p_)
             return 0;
 
         return p_->dwReference;

@@ -26,7 +26,7 @@ login_manager::login_manager(CGameSpy_Full* fullgs_obj)
     VERIFY(m_gamespy_gp);
     m_gamespy_atlas = fullgs_obj->GetGameSpyATLAS();
     VERIFY(m_gamespy_atlas);
-    m_current_profile = NULL;
+    m_current_profile = nullptr;
 }
 
 login_manager::~login_manager() { xr_delete(m_current_profile); }
@@ -49,7 +49,7 @@ void login_manager::login_raw(login_params_t const& login_args, login_operation_
     if (m_current_profile)
     {
         Msg("! WARNING: first you need to log out...");
-        m_login_operation_cb(NULL, "mp_first_need_to_logout");
+        m_login_operation_cb(nullptr, "mp_first_need_to_logout");
         m_login_operation_cb.clear();
         return;
     }
@@ -65,7 +65,7 @@ void login_manager::login_raw(login_params_t const& login_args, login_operation_
     if (tmp_res != GP_NO_ERROR)
     {
         m_login_operation_cb.clear();
-        logincb(NULL, CGameSpy_GP::TryToTranslate(tmp_res).c_str());
+        logincb(nullptr, CGameSpy_GP::TryToTranslate(tmp_res).c_str());
         return;
     }
 }
@@ -102,7 +102,7 @@ void login_manager::login_offline(char const* nick, login_operation_cb logincb)
     if (m_current_profile)
     {
         Msg("! WARNING: first you need to log out...");
-        m_login_operation_cb(NULL, "mp_first_need_to_logout");
+        m_login_operation_cb(nullptr, "mp_first_need_to_logout");
         m_login_operation_cb.clear();
         return;
     }
@@ -126,7 +126,7 @@ void login_manager::login_offline(char const* nick, login_operation_cb logincb)
     if (!has_non_white_chars)
     {
         Msg("! ERROR: nick name is empty");
-        m_login_operation_cb(NULL, "mp_nick_name_not_valid");
+        m_login_operation_cb(nullptr, "mp_nick_name_not_valid");
         m_login_operation_cb.clear();
         return;
     }
@@ -157,14 +157,14 @@ void login_manager::set_unique_nick_raw(set_unick_params_t const& new_unick, log
     if (!m_current_profile)
     {
         Msg("! WARNING: first you need to log in...");
-        logincb(NULL, "mp_first_need_to_login");
+        logincb(nullptr, "mp_first_need_to_login");
         return;
     }
 
     if (!new_unick.m_t1.size())
     {
         Msg("! ERROR: nick name is empty");
-        logincb(NULL, "mp_unique_nick_not_valid");
+        logincb(nullptr, "mp_unique_nick_not_valid");
         return;
     }
 
@@ -186,7 +186,7 @@ void login_manager::set_unique_nick_raw(set_unick_params_t const& new_unick, log
     if (tmp_res != GP_NO_ERROR)
     {
         m_login_operation_cb.clear();
-        logincb(NULL, CGameSpy_GP::TryToTranslate(tmp_res).c_str());
+        logincb(nullptr, CGameSpy_GP::TryToTranslate(tmp_res).c_str());
         return;
     }
 }
@@ -247,7 +247,7 @@ void __cdecl login_manager::setunick_cb(GPConnection* connection, void* arg, voi
 
     if (tmp_res->result != GP_NO_ERROR)
     {
-        tmp_cb(NULL, CGameSpy_GP::TryToTranslate(tmp_res->result).c_str());
+        tmp_cb(nullptr, CGameSpy_GP::TryToTranslate(tmp_res->result).c_str());
         return;
     }
 
@@ -268,7 +268,7 @@ void __cdecl login_manager::login_cb(GPConnection* connection, void* arg, void* 
     if (tmp_res->result != GP_NO_ERROR)
     {
         my_inst->m_login_operation_cb.clear();
-        tmp_cb(NULL, CGameSpy_GP::TryToTranslate(tmp_res->result).c_str());
+        tmp_cb(nullptr, CGameSpy_GP::TryToTranslate(tmp_res->result).c_str());
         return;
     }
 
@@ -298,7 +298,7 @@ void __cdecl login_manager::wslogin_cb(GHTTPResult httpResult, WSLoginResponse* 
 
     if (httpResult != GHTTPSuccess)
     {
-        tmp_cb(NULL, CGameSpy_ATLAS::TryToTranslate(httpResult).c_str());
+        tmp_cb(nullptr, CGameSpy_ATLAS::TryToTranslate(httpResult).c_str());
         my_inst->delete_profile_obj();
         return;
     }
@@ -306,7 +306,7 @@ void __cdecl login_manager::wslogin_cb(GHTTPResult httpResult, WSLoginResponse* 
 
     if (response->mLoginResult != WSLogin_Success)
     {
-        tmp_cb(NULL, CGameSpy_ATLAS::TryToTranslate(response->mLoginResult).c_str());
+        tmp_cb(nullptr, CGameSpy_ATLAS::TryToTranslate(response->mLoginResult).c_str());
         my_inst->delete_profile_obj();
         return;
     }

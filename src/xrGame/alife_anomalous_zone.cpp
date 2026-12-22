@@ -16,7 +16,7 @@
 
 CSE_ALifeItemWeapon* CSE_ALifeAnomalousZone::tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower)
 {
-    m_tpCurrentBestWeapon = 0;
+    m_tpCurrentBestWeapon = nullptr;
     m_tTimeID = ai().alife().time_manager().game_time();
     fHitPower = m_maxPower;
     tHitType = m_tHitType;
@@ -36,7 +36,7 @@ CSE_ALifeDynamicObject* CSE_ALifeAnomalousZone::tpfGetBestDetector()
     VERIFY2(false, "This function shouldn't be called");
     NODEFAULT;
 #ifdef DEBUG
-    return (0);
+    return (nullptr);
 #endif
 }
 
@@ -79,8 +79,8 @@ void CSE_ALifeAnomalousZone::spawn_artefacts()
     }
     n /= 2;
 
-    typedef std::pair<shared_str, float> Weight;
-    typedef buffer_vector<Weight> Weights;
+    using Weight = std::pair<shared_str, float>;
+    using Weights = buffer_vector<Weight>;
     Weights weights(xr_alloca(n * sizeof(Weight)), n);
 
     u32 missing_artefacts = 0;

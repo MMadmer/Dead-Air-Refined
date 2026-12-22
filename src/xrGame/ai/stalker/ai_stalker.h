@@ -22,9 +22,7 @@ template <typename _object_type, bool _reverse_search, typename _world_operator,
     typename _world_operator_ptr, typename _condition_evaluator_ptr>
 class CActionPlanner;
 
-typedef CActionPlanner<CScriptGameObject, false, CActionBase<CScriptGameObject>, CPropertyEvaluator<CScriptGameObject>,
-    CActionBase<CScriptGameObject>*, CPropertyEvaluator<CScriptGameObject>*>
-    script_planner;
+using script_planner = CActionPlanner<CScriptGameObject, false, CActionBase<CScriptGameObject>, CPropertyEvaluator<CScriptGameObject>, CActionBase<CScriptGameObject>*, CPropertyEvaluator<CScriptGameObject>*>;
 
 namespace MonsterSpace
 {
@@ -604,11 +602,11 @@ public:
     IC float auto_queue_fire_dist_far() const;
 
 public:
-    typedef fastdelegate::FastDelegate<void(const CCoverPoint*, const CCoverPoint*)> on_best_cover_changed_delegate;
-    typedef fastdelegate::FastDelegate<bool(SHit const*)> HitCallback;
+    using on_best_cover_changed_delegate = fastdelegate::FastDelegate<void(const CCoverPoint*, const CCoverPoint*)>;
+    using HitCallback = fastdelegate::FastDelegate<bool(SHit const*)>;
 
 private:
-    typedef xr_vector<on_best_cover_changed_delegate> cover_delegates;
+    using cover_delegates = xr_vector<on_best_cover_changed_delegate>;
 
 private:
     cover_delegates m_cover_delegates;
@@ -718,7 +716,7 @@ private:
     void fill_bones_body_parts(LPCSTR bone_id, const ECriticalWoundType& wound_type);
 
 public:
-    typedef xr_vector<float> CRITICAL_WOUND_WEIGHTS;
+    using CRITICAL_WOUND_WEIGHTS = xr_vector<float>;
 
 private:
     CRITICAL_WOUND_WEIGHTS m_critical_wound_weights;
@@ -786,7 +784,7 @@ public:
     bool use_smart_covers_only() const;
 
 public:
-    typedef fastdelegate::FastDelegate<void(Fmatrix&)> EyeMatrixCallback;
+    using EyeMatrixCallback = fastdelegate::FastDelegate<void(Fmatrix&)>;
 
 private:
     virtual bool AlwaysTheCrow();
@@ -808,7 +806,7 @@ public:
     bool can_fire_right_now();
 
 public:
-    typedef xr_vector<IGameObject*> ignored_touched_objects_type;
+    using ignored_touched_objects_type = xr_vector<IGameObject*>;
     inline ignored_touched_objects_type& ignored_touched_objects() { return m_ignored_touched_objects; }
     void generate_take_event(IGameObject const* const object) const;
 

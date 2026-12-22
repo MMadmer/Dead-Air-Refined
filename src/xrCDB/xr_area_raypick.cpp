@@ -133,7 +133,7 @@ bool CObjectSpace::_RayPick(
     const Fvector& start, const Fvector& dir, float range, rq_target tgt, rq_result& R, IGameObject* ignore_object)
 {
     r_temp.r_clear();
-    R.O = 0;
+    R.O = nullptr;
     R.range = range;
     R.element = -1;
     // static test
@@ -159,7 +159,7 @@ bool CObjectSpace::_RayPick(
         for (auto* spatial : r_spatial)
         {
             IGameObject* collidable = spatial->dcast_GameObject();
-            if (0 == collidable)
+            if (!collidable)
                 continue;
             if (collidable == ignore_object)
                 continue;
@@ -223,7 +223,7 @@ bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_de
         xrc.ray_query(R.flags, &Static, R.start, R.dir, R.range);
 
         for(auto &i : *xrc.r_get())
-            r_temp.append_result(rq_result().set(0, i.range, i.id));
+            r_temp.append_result(rq_result().set(nullptr, i.range, i.id));
     }
     // Test dynamic
     if (R.tgt & d_mask)
@@ -233,7 +233,7 @@ bool CObjectSpace::_RayQuery2(collide::rq_results& r_dest, const collide::ray_de
         for (auto& p_spatial : r_spatial)
         {
             IGameObject* collidable = p_spatial->dcast_GameObject();
-            if (0 == collidable)
+            if (!collidable)
                 continue;
             if (collidable == ignore_object)
                 continue;
@@ -293,7 +293,7 @@ bool CObjectSpace::_RayQuery3(collide::rq_results& r_dest, const collide::ray_de
             {
                 VERIFY(xrc.r_count() == 1);
                 rq_result s_res;
-                s_res.set(0, xrc.r_begin()->range, xrc.r_begin()->id);
+                s_res.set(nullptr, xrc.r_begin()->range, xrc.r_begin()->id);
                 // update dynamic test range
                 d_rd.range = s_res.range;
                 // set next static start & range
@@ -315,7 +315,7 @@ bool CObjectSpace::_RayQuery3(collide::rq_results& r_dest, const collide::ray_de
             for (auto& p_spatial : r_spatial)
             {
                 IGameObject* collidable = p_spatial->dcast_GameObject();
-                if (0 == collidable)
+                if (!collidable)
                     continue;
                 if (collidable == ignore_object)
                     continue;
@@ -383,12 +383,12 @@ bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_def
     u32 d_flags =
         STYPE_COLLIDEABLE | ((R.tgt & rqtObstacle) ? STYPE_OBSTACLE : 0) | ((R.tgt & rqtShape) ? STYPE_SHAPE : 0);
 
-    s_res.set(0, s_rd.range, -1);
+    s_res.set(nullptr, s_rd.range, -1);
     do
     {
         if ((R.tgt & s_mask) && sd_test.is(s_mask) && (next_test & s_mask))
         {
-            s_res.set(0, s_rd.range, -1);
+            s_res.set(nullptr, s_rd.range, -1);
             // Test static model
             if (s_rd.range > EPS)
             {
@@ -424,7 +424,7 @@ bool CObjectSpace::_RayQuery(collide::rq_results& r_dest, const collide::ray_def
                 for (auto& p_spatial : r_spatial)
                 {
                     IGameObject* collidable = p_spatial->dcast_GameObject();
-                    if (0 == collidable)
+                    if (!collidable)
                         continue;
                     if (collidable == ignore_object)
                         continue;

@@ -74,5 +74,5 @@ private:
     CConstantBuffer& operator=(CConstantBuffer&);
 };
 
-typedef resptr_core<CConstantBuffer, resptr_base<CConstantBuffer>> ref_cbuffer;
+using ref_cbuffer = resptr_core<CConstantBuffer, resptr_base<CConstantBuffer>>;
 } // namespace xray::render::RENDER_NAMESPACE

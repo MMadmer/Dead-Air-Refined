@@ -6,7 +6,7 @@
 class XRUICORE_API CUIPropertiesBox final : public CUIFrameWindow, public CUIWndCallback
 {
 private:
-    typedef CUIFrameWindow inherited;
+    using inherited = CUIFrameWindow;
 
 public:
     CUIPropertiesBox(CUIPropertiesBox* sub_property_box = nullptr);
@@ -15,10 +15,10 @@ public:
     void InitPropertiesBox(Fvector2 pos, Fvector2 size);
 
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
-    bool AddItem(LPCSTR str, void* pData = NULL, u32 tag_value = 0);
+    bool AddItem(LPCSTR str, void* pData = nullptr, u32 tag_value = 0);
     bool AddItem_script(LPCSTR str) { return AddItem(str); };
     u32 GetItemsCount() { return m_UIListWnd.GetSize(); };
     void RemoveItemByTAG(u32 tag_value);
@@ -27,8 +27,8 @@ public:
     virtual void Show(const Frect& parent_rect, const Fvector2& point);
     virtual void Hide();
 
-    virtual void Update();
-    virtual void Draw();
+    void Update() override;
+    void Draw() override;
 
     CUIListBoxItem* GetClickedItem();
 

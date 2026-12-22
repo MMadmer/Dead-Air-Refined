@@ -5,18 +5,18 @@
 template <typename _Object>
 class CStateGroupPanic : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
 public:
     CStateGroupPanic(_Object* obj);
-    virtual ~CStateGroupPanic();
+    ~CStateGroupPanic() override;
 
-    virtual void initialize();
-    virtual void reselect_state();
-    virtual void check_force_state();
-    virtual void setup_substates();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void initialize() override;
+    void reselect_state() override;
+    void check_force_state() override;
+    void setup_substates() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
 
 #include "group_state_panic_inline.h"

@@ -60,7 +60,7 @@ void CMovementManager::show_game_path_info()
 
     Msg("! Object masks (%d) :", m_location_manager->vertex_types().size());
 
-    typedef GameGraph::TERRAIN_VECTOR::const_iterator const_iterator;
+    using const_iterator = GameGraph::TERRAIN_VECTOR::const_iterator;
     const_iterator I = m_location_manager->vertex_types().begin();
     const_iterator E = m_location_manager->vertex_types().end();
     for (; I != E; ++I)

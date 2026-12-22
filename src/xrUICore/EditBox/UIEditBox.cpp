@@ -6,7 +6,7 @@
 #include "UIEditBox.h"
 #include "Windows/UIFrameLineWnd.h"
 
-CUIEditBox::CUIEditBox() : m_frameLine(NULL) {}
+CUIEditBox::CUIEditBox() : m_frameLine(nullptr) {}
 void CUIEditBox::InitCustomEdit(Fvector2 pos, Fvector2 size)
 {
     if (m_frameLine)

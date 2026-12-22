@@ -11,5 +11,5 @@ class CMedkit : public CEatableItemObject
 {
 public:
     CMedkit();
-    virtual ~CMedkit();
+    ~CMedkit() override;
 };

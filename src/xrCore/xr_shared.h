@@ -16,8 +16,8 @@ template <class T>
 class shared_container
 {
 protected:
-    typedef xr_map<shared_str, T*> SharedMap;
-    typedef typename SharedMap::iterator SharedMapIt;
+    using SharedMap = xr_map<shared_str, T*>;
+    using SharedMapIt = typename SharedMap::iterator;
     SharedMap container;
 
 public:

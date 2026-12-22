@@ -19,11 +19,11 @@ class CUIMainIngameWnd final : public CUIWindow
 {
 public:
     CUIMainIngameWnd();
-    virtual ~CUIMainIngameWnd();
+    ~CUIMainIngameWnd() override;
 
     virtual void Init();
-    virtual void Draw();
-    virtual void Update();
+    void Draw() override;
+    void Update() override;
 
     pcstr GetDebugType() override { return "CUIMainIngameWnd"; }
 
@@ -111,8 +111,8 @@ public:
     void TurnOffWarningIcon(EWarningIcons icon);
 
     // Пороги изменения цвета индикаторов, загружаемые из system.ltx
-    typedef xr_map<EWarningIcons, xr_vector<float>> Thresholds;
-    typedef Thresholds::iterator Thresholds_it;
+    using Thresholds = xr_map<EWarningIcons, xr_vector<float>>;
+    using Thresholds_it = Thresholds::iterator;
     Thresholds m_Thresholds;
 
     // Енум перечисления возможных мигающих иконок

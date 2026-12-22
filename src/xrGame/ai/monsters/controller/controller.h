@@ -11,7 +11,7 @@ class CControllerPsyHit;
 
 class CController : public CBaseMonster, public CControlledActor
 {
-    typedef CBaseMonster inherited;
+    using inherited = CBaseMonster;
 
     u8 m_max_controlled_number;
     ref_sound control_start_sound; // звук, который играется в голове у актера
@@ -68,32 +68,32 @@ public:
 
 public:
     CController();
-    virtual ~CController();
+    ~CController() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void reload(LPCSTR section);
-    virtual void reinit();
-    virtual void UpdateCL();
-    virtual void shedule_Update(u32 dt);
-    virtual void Die(IGameObject* who);
+    void Load(LPCSTR section) override;
+    void reload(LPCSTR section) override;
+    void reinit() override;
+    void UpdateCL() override;
+    void shedule_Update(u32 dt) override;
+    void Die(IGameObject* who) override;
 
-    virtual void net_Destroy();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Relcase(IGameObject* O);
+    void net_Destroy() override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Relcase(IGameObject* O) override;
 
-    virtual void CheckSpecParams(u32 spec_params);
-    virtual void InitThink();
+    void CheckSpecParams(u32 spec_params) override;
+    void InitThink() override;
 
-    virtual void create_base_controls();
+    void create_base_controls() override;
 
-    virtual const MonsterSpace::SBoneRotation& head_orientation() const;
+    const MonsterSpace::SBoneRotation& head_orientation() const override;
 
-    virtual void TranslateActionToPathParams();
+    void TranslateActionToPathParams() override;
 
-    virtual bool ability_pitch_correction() { return false; }
+    bool ability_pitch_correction() override { return false; }
     //-------------------------------------------------------------------
 
-    virtual bool is_relation_enemy(const CEntityAlive* tpEntityAlive) const;
+    bool is_relation_enemy(const CEntityAlive* tpEntityAlive) const override;
     xr_vector<shared_str> m_friend_community_overrides;
     void load_friend_community_overrides(LPCSTR section);
     bool is_community_friend_overrides(const CEntityAlive* tpEntityAlive) const;
@@ -144,11 +144,11 @@ public:
     } m_mental_state;
 
     void set_mental_state(EMentalState state);
-    virtual void HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type,
-        bool draw_hit_marks);
+    void HitEntity(const CEntity* pEntity, float fDamage, float impulse, Fvector& dir, ALife::EHitType hit_type,
+        bool draw_hit_marks) override;
 
 public:
-    virtual bool use_center_to_aim() const { return true; }
+    bool use_center_to_aim() const override { return true; }
     SAnimationTripleData anim_triple_control;
 
     pcstr get_monster_class_name() override { return "controller"; }
@@ -156,19 +156,19 @@ private:
     float m_stamina_hit;
 
 #ifdef DEBUG
-    virtual CBaseMonster::SDebugInfo show_debug_info();
+    CBaseMonster::SDebugInfo show_debug_info() override;
 
 #endif
 
 private:
 #ifdef _DEBUG
-    virtual void debug_on_key(int key);
+    void debug_on_key(int key) override;
 
     Fvector P1, P2;
 #endif
 
 public:
-    virtual bool run_home_point_when_enemy_inaccessible() const { return false; }
+    bool run_home_point_when_enemy_inaccessible() const override { return false; }
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

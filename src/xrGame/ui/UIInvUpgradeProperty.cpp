@@ -51,7 +51,7 @@ UIProperty::Property_type* UIProperty::get_property()
 {
     if (!ai().get_alife())
     {
-        return NULL;
+        return nullptr;
     }
     Property_type* proper = ai().alife().inventory_upgrade_manager().get_property(m_property_id);
     VERIFY(proper);

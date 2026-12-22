@@ -31,7 +31,7 @@ public:
 #endif // DEBUG
 
 private:
-    typedef xr_list<std::pair<shared_str, IReader*>> configs_type;
+    using configs_type = xr_list<std::pair<shared_str, IReader*>>;
     mutable configs_type m_configs_lru;
 
     DECLARE_SCRIPT_REGISTER_FUNCTION();

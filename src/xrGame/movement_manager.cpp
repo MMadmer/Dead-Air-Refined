@@ -374,7 +374,7 @@ void CMovementManager::build_level_path()
 Fvector CMovementManager::predict_position(
     const float& time_delta, const Fvector& start_position, u32& current_travel_point, const float& velocity) const
 {
-    typedef xr_vector<DetailPathManager::STravelPathPoint> PATH;
+    using PATH = xr_vector<DetailPathManager::STravelPathPoint>;
     const PATH& path = detail().path();
     if (path.empty())
         return (start_position);

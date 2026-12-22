@@ -74,7 +74,7 @@ CEffectorCam* CCameraManager::GetCamEffector(ECamEffectorType type)
         {
             return *it;
         }
-    return 0;
+    return nullptr;
 }
 
 CEffectorCam* CCameraManager::AddCamEffector(CEffectorCam* ef)

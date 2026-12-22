@@ -19,8 +19,8 @@ class IGameObject;
 class obstacles_query
 {
 public:
-    typedef xr_vector<u32> AREA;
-    typedef AssociativeVector<const CGameObject*, u32> OBSTACLES;
+    using AREA = xr_vector<u32>;
+    using OBSTACLES = AssociativeVector<const CGameObject*, u32>;
 
 private:
     AREA m_area;

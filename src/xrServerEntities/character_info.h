@@ -42,8 +42,8 @@ class CSE_ALifeTraderAbstract;
 class CCharacterInfo : public CSharedClass<SCharacterProfile, shared_str, false>, public CXML_IdToIndex<CCharacterInfo>
 {
 private:
-    typedef CSharedClass<SCharacterProfile, shared_str, false> inherited_shared;
-    typedef CXML_IdToIndex<CCharacterInfo> id_to_index;
+    using inherited_shared = CSharedClass<SCharacterProfile, shared_str, false>;
+    using id_to_index = CXML_IdToIndex<CCharacterInfo>;
 
     friend id_to_index;
     friend CInventoryOwner;

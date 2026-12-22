@@ -27,7 +27,7 @@ enum class ESaveExtensionObjectType : u8
 class CALifeObjectRegistry
 {
 public:
-    typedef xr_map<ALife::_OBJECT_ID, CSE_ALifeDynamicObject*> OBJECT_REGISTRY;
+    using OBJECT_REGISTRY = xr_map<ALife::_OBJECT_ID, CSE_ALifeDynamicObject*>;
     struct SaveObjectProfile
     {
         u64 spawnCycles{};

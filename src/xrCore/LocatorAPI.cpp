@@ -267,7 +267,7 @@ XRCORE_API void _dump_open_files(int mode)
         for (const auto& file : g_open_files)
         {
             Log("----opened files");
-            if (file._reader != nullptr)
+            if (file._reader)
                 Msg("[%d] fname:%s", file._used, file._fn.c_str());
         }
     }
@@ -276,7 +276,7 @@ XRCORE_API void _dump_open_files(int mode)
         Log("----un-used");
         for (const auto& file : g_open_files)
         {
-            if (file._reader == nullptr)
+            if (!file._reader)
                 Msg("[%d] fname:%s", file._used, file._fn.c_str());
         }
     }
@@ -970,7 +970,7 @@ bool CLocatorAPI::Recurse(pcstr path)
     glob_t globbuf;
 
     globbuf.gl_offs = 256;
-    int result = glob(scanPath, GLOB_NOSORT, NULL, &globbuf);
+    int result = glob(scanPath, GLOB_NOSORT, nullptr, &globbuf);
 
     if(0 != result)
         return false;
@@ -1095,7 +1095,7 @@ void CLocatorAPI::setup_fs_path(pcstr fs_name)
 #elif defined(XR_PLATFORM_POSIX)
     if (SDL_strlen(fs_path) != 0)
     {
-        char *tmp_path = realpath(fs_path, NULL);
+        char *tmp_path = realpath(fs_path, nullptr);
         CHECK_OR_EXIT(tmp_path && tmp_path[0],
             make_string("Cannot get realpath for \"%s\": %s", fs_path, strerror(errno)));
         SDL_strlcpy(full_current_directory, tmp_path, sizeof full_current_directory);
@@ -1294,9 +1294,9 @@ void CLocatorAPI::_initialize(u32 flags, pcstr target_folder, pcstr fs_name)
             xr_strlwr(id);
 
             xr_fs_strlwr(root);
-            lp_add = cnt >= 4 ? xr_fs_strlwr(add) : 0;
-            lp_def = cnt >= 5 ? def : 0;
-            lp_capt = cnt >= 6 ? capt : 0;
+            lp_add = cnt >= 4 ? xr_fs_strlwr(add) : nullptr;
+            lp_def = cnt >= 5 ? def : nullptr;
+            lp_capt = cnt >= 6 ? capt : nullptr;
 
             auto p_it = m_paths.find(root);
 
@@ -1532,7 +1532,7 @@ xr_vector<pstr>* CLocatorAPI::file_list_open(pcstr _path, u32 flags)
             dest->push_back(xr_strdup(entry_begin));
             pstr fname = dest->back();
             if (flags & FS_ClampExt)
-                if (nullptr != strext(fname))
+                if (strext(fname))
                     *strext(fname) = 0;
         }
         else
@@ -1777,7 +1777,7 @@ void CLocatorAPI::file_from_archive(IReader*& R, pcstr fname, const file& desc)
     u8* ptr = (u8*)MapViewOfFile(A.hSrcMap, FILE_MAP_READ, 0, start, sz);
     VERIFY3(ptr, "cannot create file mapping on file", fname);
 #elif defined(XR_PLATFORM_POSIX)
-    u8* ptr = (u8*)::mmap(NULL, sz, PROT_READ, MAP_SHARED, A.hSrcFile, start);
+    u8* ptr = (u8*)::mmap(nullptr, sz, PROT_READ, MAP_SHARED, A.hSrcFile, start);
     VERIFY3(ptr && ptr != MAP_FAILED, "cannot create file mapping on file", fname);
 #else
 #   error Select or add implementation for your platform
@@ -2431,7 +2431,7 @@ bool CLocatorAPI::can_write_to_folder(pcstr path)
         pcstr fn = "$!#%TEMP%#!$.$$$";
         strconcat(sizeof temp, temp, path, path[xr_strlen(path) - 1] != _DELIMITER ? DELIMITER : "", fn);
         FILE* hf = fopen(temp, "wb");
-        if (hf == nullptr)
+        if (!hf)
             return false;
         fclose(hf);
         xr_unlink(temp);

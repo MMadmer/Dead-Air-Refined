@@ -392,7 +392,7 @@ void moving_objects::generate_collisions(moving_object* object)
     }
 }
 
-typedef std::pair<moving_object*, moving_object::action_type> decision;
+using decision = std::pair<moving_object*, moving_object::action_type>;
 
 struct decision_predicate
 {

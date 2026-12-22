@@ -5,7 +5,7 @@
 #include "FactoryPtr.h"
 
 class IUIShader;
-typedef FactoryPtr<IUIShader> wm_shader;
+using wm_shader = FactoryPtr<IUIShader>;
 
 class IWallMarkArray
 {

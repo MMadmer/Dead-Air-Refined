@@ -8,14 +8,14 @@ class CBlender_combine : public IBlender
     pcstr m_image{ r2_RT_generic0 };
 
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: combiner"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: combiner"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 
     CBlender_combine();
     explicit CBlender_combine(pcstr image);
-    virtual ~CBlender_combine();
+    ~CBlender_combine() override;
 };
 
 class CBlender_sunshafts final : public IBlender
@@ -46,9 +46,9 @@ public:
     CBlender_combine_msaa(pcstr name, pcstr definition)
         : Name(name), Definition(definition) {}
 
-    virtual LPCSTR getComment() { return "INTERNAL: combiner"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: combiner"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

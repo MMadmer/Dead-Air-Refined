@@ -182,9 +182,9 @@ void render_sun::calculate()
         cull_COP[cascade_ind].mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
 #ifdef _DEBUG
-        typedef FixedConvexVolume<true> t_cuboid;
+        using t_cuboid = FixedConvexVolume<true>;
 #else
-        typedef FixedConvexVolume<false> t_cuboid;
+        using t_cuboid = FixedConvexVolume<false>;
 #endif
 
         t_cuboid light_cuboid;

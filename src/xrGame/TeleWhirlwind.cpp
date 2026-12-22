@@ -11,7 +11,7 @@
 
 CTeleWhirlwind::CTeleWhirlwind()
 {
-    m_owner_object = NULL;
+    m_owner_object = nullptr;
     m_center.set(0.f, 0.f, 0.f);
     m_keep_radius = 1.f;
     m_throw_power = 100.f;
@@ -28,7 +28,7 @@ CTelekineticObject* CTeleWhirlwind::activate(
         return o;
     }
     else
-        return 0;
+        return nullptr;
 }
 void CTeleWhirlwind::clear_impacts()
 {
@@ -87,7 +87,7 @@ void CTeleWhirlwind::clear_notrelevant()
 void CTeleWhirlwind::play_destroy(CTeleWhirlwindObject* obj) {}
 CTeleWhirlwindObject::CTeleWhirlwindObject()
 {
-    m_telekinesis = 0;
+    m_telekinesis = nullptr;
     throw_power = 0.f;
 }
 
@@ -352,4 +352,4 @@ void CTeleWhirlwindObject::fire(const Fvector& target, float power)
 
 void CTeleWhirlwindObject::set_throw_power(float throw_pow) { throw_power = throw_pow; }
 void CTeleWhirlwindObject::switch_state(ETelekineticState new_state) { inherited::switch_state(new_state); }
-bool CTeleWhirlwindObject::can_activate(CPhysicsShellHolder* obj) { return (obj != NULL); }
+bool CTeleWhirlwindObject::can_activate(CPhysicsShellHolder* obj) { return (obj != nullptr); }

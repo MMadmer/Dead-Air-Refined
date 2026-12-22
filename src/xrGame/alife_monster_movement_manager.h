@@ -22,10 +22,10 @@ class CALifeMonsterPatrolPathManager;
 class CALifeMonsterMovementManager
 {
 public:
-    typedef CMovementManagerHolder object_type;
-    typedef CALifeMonsterDetailPathManager detail_path_type;
-    typedef CALifeMonsterPatrolPathManager patrol_path_type;
-    typedef MovementManager::EPathType EPathType;
+    using object_type = CMovementManagerHolder;
+    using detail_path_type = CALifeMonsterDetailPathManager;
+    using patrol_path_type = CALifeMonsterPatrolPathManager;
+    using EPathType = MovementManager::EPathType;
 
 private:
     object_type* m_object;

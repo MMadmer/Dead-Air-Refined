@@ -3,7 +3,7 @@
 #include <string>
 
 // fwd. decl.
-template <class T> struct _vector3; typedef _vector3<float> Fvector;
+template <class T> struct _vector3; using Fvector = _vector3<float>;
 struct Fmatrix;
 struct Fbox3; using Fbox = Fbox3;
 

@@ -142,15 +142,15 @@ public:
         Device.seqRender.Remove(this);
     }
 
-    void OnRender()
+    void OnRender() override
     {
         m_line_indices = _line_indices;
         m_line_vertices = _line_vertices;
 
         Render();
     }
-    virtual void add_lines(
-        Fvector const* vertices, u32 const& vertex_count, u16 const* pairs, u32 const& pair_count, u32 const& color)
+    void add_lines(
+        Fvector const* vertices, u32 const& vertex_count, u16 const* pairs, u32 const& pair_count, u32 const& color) override
     {
         _line_indices.resize(0);
         _line_vertices.resize(0);

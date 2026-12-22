@@ -263,7 +263,7 @@ void loophole_action::initialize()
     inherited::initialize();
 
     LPCSTR animation_id = "idle";
-    typedef smart_cover::loophole::Animations ActionAnimations;
+    using ActionAnimations = smart_cover::loophole::Animations;
     ActionAnimations const& animations =
         object().movement().current_params().cover_loophole()->action_animations(m_action_id, animation_id);
     m_animation = animations[m_random.randI(animations.size())];
@@ -317,7 +317,7 @@ void transition::initialize()
 {
     inherited::initialize();
 
-    typedef smart_cover::loophole::TransitionData TransitionData;
+    using TransitionData = smart_cover::loophole::TransitionData;
     TransitionData const& animations =
         object().movement().current_params().cover_loophole()->transition_animations(m_action_from, m_action_to);
     m_animation = animations[m_random.randI(animations.size())];
@@ -384,7 +384,7 @@ void loophole_fire::execute()
     else
         m_firing = false;
 
-    typedef smart_cover::loophole::Animations Animations;
+    using Animations = smart_cover::loophole::Animations;
     Animations const& animations =
         object().movement().current_params().cover_loophole()->action_animations(m_action_id, animation_id);
     m_animation = animations[m_random.randI(animations.size())];

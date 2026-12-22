@@ -8,7 +8,7 @@ class CUIFrameLineWnd;
 class XRUICORE_API CUIScrollBar : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 protected:
     CUI3tButton* m_DecButton;
@@ -54,23 +54,23 @@ public:
             Show(m_b_enabled);
     }
     bool GetEnabled() const { return m_b_enabled; }
-    virtual void Show(bool b);
-    virtual void Enable(bool b);
+    void Show(bool b) override;
+    void Enable(bool b) override;
     virtual bool InitScrollBar(Fvector2 pos, float length, bool bIsHorizontal, cpcstr profile = "default");
 
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual bool OnMouseDown(int mouse_btn);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool OnMouseDown(int mouse_btn) override;
     virtual bool OnMouseDownEx();
-    virtual void OnMouseUp(int mouse_btn);
+    void OnMouseUp(int mouse_btn) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
-    virtual void Draw();
+    void Draw() override;
 
-    virtual void SetWidth(float width);
-    virtual void SetHeight(float height);
+    void SetWidth(float width) override;
+    void SetHeight(float height) override;
 
-    virtual void Reset();
+    void Reset() override;
     void Refresh();
     void SetStepSize(int step);
     IC int GetStepSize() const { return m_iStepSize; }

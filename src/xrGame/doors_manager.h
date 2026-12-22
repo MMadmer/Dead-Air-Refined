@@ -42,7 +42,7 @@ private:
     //	void		check_bug_door			( ) const;
 
 private:
-    typedef CQuadTree<door> doors_tree_type;
+    using doors_tree_type = CQuadTree<door>;
 
 private:
     doors_tree_type m_doors;

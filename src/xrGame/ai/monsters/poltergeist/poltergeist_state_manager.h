@@ -5,15 +5,15 @@ class CPoltergeist;
 
 class CStateManagerPoltergeist : public CMonsterStateManager<CPoltergeist>
 {
-    typedef CMonsterStateManager<CPoltergeist> inherited;
+    using inherited = CMonsterStateManager<CPoltergeist>;
 
 public:
     CStateManagerPoltergeist(CPoltergeist* obj);
-    virtual ~CStateManagerPoltergeist();
+    ~CStateManagerPoltergeist() override;
 
-    virtual void reinit();
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void reinit() override;
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 private:
     u32 time_next_flame_attack;
     u32 time_next_tele_attack;

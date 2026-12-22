@@ -16,19 +16,19 @@ public:
     struct _buy_parameters
     {
     };
-    typedef _buy_parameters* action_buy;
+    using action_buy = _buy_parameters*;
 
 public:
     struct _sell_parameters
     {
     };
-    typedef _sell_parameters* action_sell;
+    using action_sell = _sell_parameters*;
 
 public:
     struct _show_parameters
     {
     };
-    typedef _show_parameters* action_show;
+    using action_show = _show_parameters*;
 
 public:
     float buy_item_condition_factor;

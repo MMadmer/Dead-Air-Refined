@@ -67,7 +67,7 @@ IC u32 population(const u32& b)
 IC u32 population(const u64& b) { return (population((u32)b) + population(u32(b >> 32))); }
 struct CEnemyFiller
 {
-    typedef CAgentEnemyManager::ENEMIES ENEMIES;
+    using ENEMIES = CAgentEnemyManager::ENEMIES;
     ENEMIES* m_enemies;
     squad_mask_type m_mask;
 
@@ -191,8 +191,8 @@ float CAgentEnemyManager::evaluate(const CEntityAlive* object0, const CEntityAli
         return (odds.ffGetMinResultValue() + odds.ffGetMaxResultValue()) / 200.f;
     }
 
-    ai().ef_storage().non_alife().member_item() = 0;
-    ai().ef_storage().non_alife().enemy_item() = 0;
+    ai().ef_storage().non_alife().member_item() = nullptr;
+    ai().ef_storage().non_alife().enemy_item() = nullptr;
     ai().ef_storage().non_alife().member() = object0;
     ai().ef_storage().non_alife().enemy() = object1;
     return (ai().ef_storage().m_pfVictoryProbability->ffGetValue() / 100.f);
@@ -532,8 +532,8 @@ void CAgentEnemyManager::assign_wounded()
     u32 population_level = 0;
     while (population(assigned) < combat_member_count)
     {
-        CMemberEnemy* enemy = 0;
-        const CAI_Stalker* processor = 0;
+        CMemberEnemy* enemy = nullptr;
+        const CAI_Stalker* processor = nullptr;
         float best_distance_sqr = flt_max;
 
         for (int i = 0; i < 2; ++i)
@@ -575,7 +575,7 @@ void CAgentEnemyManager::assign_wounded()
             Msg("error will occur now, dumping valuable info");
             Msg("wounded enemies(%d):", m_enemies.size());
             {
-                typedef ENEMIES::iterator iterator;
+                using iterator = ENEMIES::iterator;
                 iterator I = m_enemies.begin();
                 iterator E = m_enemies.end();
                 for (; I != E; ++I)
@@ -584,7 +584,7 @@ void CAgentEnemyManager::assign_wounded()
             }
             Msg("combat members(%d):", object().member().combat_members().size());
             {
-                typedef CAgentMemberManager::MEMBER_STORAGE::const_iterator const_iterator;
+                using const_iterator = CAgentMemberManager::MEMBER_STORAGE::const_iterator;
                 const_iterator I = object().member().combat_members().begin();
                 const_iterator E = object().member().combat_members().end();
                 for (; I != E; ++I)

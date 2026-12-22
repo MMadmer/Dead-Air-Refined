@@ -122,8 +122,8 @@ xr_vector<xr_token> VidQualityToken;
 extern xr_vector<xr_token> vid_monitor_token;
 extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
 
-const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {0, 0}};
-const xr_token snd_precache_all_token[] = {{"off", 0}, {"on", 1}, {0, 0}};
+const xr_token vid_bpp_token[] = {{"16", 16}, {"32", 32}, {nullptr, 0}};
+const xr_token snd_precache_all_token[] = {{"off", 0}, {"on", 1}, {nullptr, 0}};
 const xr_token animation_blend_curve_token[] = {
     {"linear", AnimationBlend::Linear}, {"smooth", AnimationBlend::Smooth}, {nullptr, 0}};
 
@@ -171,7 +171,7 @@ class CCC_Quit : public IConsole_Command
 {
 public:
     CCC_Quit(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         // TerminateProcess(GetCurrentProcess(),0);
         Console->Hide();
@@ -184,27 +184,27 @@ class CCC_DbgStrCheck : public IConsole_Command
 {
 public:
     CCC_DbgStrCheck(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args) { g_pStringContainer->verify(); }
+    void Execute(pcstr args) override { g_pStringContainer->verify(); }
 };
 
 class CCC_DbgStrDump : public IConsole_Command
 {
 public:
     CCC_DbgStrDump(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args) { g_pStringContainer->dump(); }
+    void Execute(pcstr args) override { g_pStringContainer->dump(); }
 };
 //-----------------------------------------------------------------------
 class CCC_E_Dump : public IConsole_Command
 {
 public:
     CCC_E_Dump(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args) { Engine.Event.Dump(); }
+    void Execute(pcstr args) override { Engine.Event.Dump(); }
 };
 class CCC_E_Signal : public IConsole_Command
 {
 public:
     CCC_E_Signal(pcstr N) : IConsole_Command(N){};
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         char Event[128], Param[128];
         Event[0] = 0;
@@ -219,7 +219,7 @@ class CCC_Help : public IConsole_Command
 {
 public:
     CCC_Help(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         Log("- --- Command listing: start ---");
         for (const auto [name, command] : Console->Commands)
@@ -259,7 +259,7 @@ class CCC_DumpOpenFiles : public IConsole_Command
 {
 public:
     CCC_DumpOpenFiles(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = false; };
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         int _mode = atoi(args);
         _dump_open_files(_mode);
@@ -271,7 +271,7 @@ class CCC_SaveCFG : public IConsole_Command
 {
 public:
     CCC_SaveCFG(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         string_path cfg_full_name;
         xr_strcpy(cfg_full_name, (xr_strlen(args) > 0) ? args : Console->ConfigFile);
@@ -393,7 +393,7 @@ class CCC_Start : public IConsole_Command
 
 public:
     CCC_Start(pcstr N) : IConsole_Command(N) { bLowerCaseArgs = false; };
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         /* if (g_pGameLevel) {
          Log ("! Please disconnect/unload first");
@@ -429,7 +429,7 @@ public:
         else
         {
             Engine.Event.Defer(
-                "KERNEL:start", u64(xr_strlen(op_server) ? xr_strdup(op_server) : 0), u64(xr_strdup(op_client)));
+                "KERNEL:start", u64(xr_strlen(op_server) ? xr_strdup(op_server) : nullptr), u64(xr_strdup(op_client)));
         }
     }
 };
@@ -438,14 +438,14 @@ class CCC_Disconnect : public IConsole_Command
 {
 public:
     CCC_Disconnect(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args) { Engine.Event.Defer("KERNEL:disconnect"); }
+    void Execute(pcstr args) override { Engine.Event.Defer("KERNEL:disconnect"); }
 };
 //-----------------------------------------------------------------------
 class CCC_VID_Reset : public IConsole_Command
 {
 public:
     CCC_VID_Reset(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         if (Device.b_is_Ready)
         {
@@ -582,7 +582,7 @@ class CCC_SND_Restart : public IConsole_Command
 {
 public:
     CCC_SND_Restart(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         GEnv.Sound->_restart();
     }
@@ -697,12 +697,12 @@ public:
 
 class CCC_soundDevice : public CCC_Token
 {
-    typedef CCC_Token inherited;
+    using inherited = CCC_Token;
 
 public:
-    CCC_soundDevice(pcstr N) : inherited(N, &snd_device_id, NULL){};
-    virtual ~CCC_soundDevice() {}
-    virtual void Execute(pcstr args)
+    CCC_soundDevice(pcstr N) : inherited(N, &snd_device_id, nullptr){};
+    ~CCC_soundDevice() override {}
+    void Execute(pcstr args) override
     {
         GetToken();
         if (!tokens)
@@ -724,7 +724,7 @@ public:
         return tokens;
     }
 
-    virtual void Save(IWriter* F)
+    void Save(IWriter* F) override
     {
         GetToken();
         if (!tokens)
@@ -738,11 +738,11 @@ public:
 class CCC_ExclusiveMode : public IConsole_Command
 {
 private:
-    typedef IConsole_Command inherited;
+    using inherited = IConsole_Command;
 
 public:
     CCC_ExclusiveMode(pcstr N) : inherited(N) {}
-    virtual void Execute(pcstr args)
+    void Execute(pcstr args) override
     {
         bool value = false;
         if (!xr_strcmp(args, "on"))
@@ -763,16 +763,16 @@ public:
         pInput->ExclusiveMode(value);
     }
 
-    virtual void Save(IWriter* F) {}
+    void Save(IWriter* F) override {}
 };
 
 class ENGINE_API CCC_HideConsole : public IConsole_Command
 {
 public:
     CCC_HideConsole(pcstr N) : IConsole_Command(N) { bEmptyArgsHandled = true; }
-    virtual void Execute(pcstr args) { Console->Hide(); }
+    void Execute(pcstr args) override { Console->Hide(); }
     void GetStatus(TStatus& S) override { S[0] = 0; }
-    virtual void Info(TInfo& I) { xr_sprintf(I, sizeof(I), "hide console"); }
+    void Info(TInfo& I) override { xr_sprintf(I, sizeof(I), "hide console"); }
 };
 
 class CCC_Editor : public IConsole_Command

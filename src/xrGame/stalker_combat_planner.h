@@ -21,7 +21,7 @@ public:
     };
 
 private:
-    typedef CActionPlannerActionScript<CAI_Stalker> inherited;
+    using inherited = CActionPlannerActionScript<CAI_Stalker>;
 
 private:
     u32 m_last_level_time;
@@ -36,13 +36,13 @@ public:
     void on_best_cover_changed(const CCoverPoint* new_cover, const CCoverPoint* old_cover);
 
 public:
-    CStalkerCombatPlanner(CAI_Stalker* object = 0, LPCSTR action_name = "");
-    virtual ~CStalkerCombatPlanner();
-    virtual void setup(CAI_Stalker* object, CPropertyStorage* storage);
-    virtual void update();
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void save(NET_Packet& packet);
-    virtual void load(IReader& packet);
+    CStalkerCombatPlanner(CAI_Stalker* object = nullptr, LPCSTR action_name = "");
+    ~CStalkerCombatPlanner() override;
+    void setup(CAI_Stalker* object, CPropertyStorage* storage) override;
+    void update() override;
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void save(NET_Packet& packet) override;
+    void load(IReader& packet) override;
 };

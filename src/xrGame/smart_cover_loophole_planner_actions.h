@@ -28,7 +28,7 @@ class animation_planner;
 class loophole_action_base : public action_base
 {
 private:
-    typedef action_base inherited;
+    using inherited = action_base;
 
 private:
     Fvector nearest_loophole_direction(Fvector const& position) const;
@@ -48,10 +48,10 @@ public:
 class loophole_action : public loophole_action_base
 {
 private:
-    typedef loophole_action_base inherited;
+    using inherited = loophole_action_base;
 
 public:
-    typedef xr_vector<shared_str> Animations;
+    using Animations = xr_vector<shared_str>;
 
 protected:
     shared_str m_action_id;
@@ -60,40 +60,40 @@ protected:
 
 public:
     loophole_action(CAI_Stalker* object, LPCSTR action_name);
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void select_animation(shared_str& result);
-    virtual void on_animation_end();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void select_animation(shared_str& result) override;
+    void on_animation_end() override;
 };
 
 class loophole_action_no_sight : public loophole_action
 {
 private:
-    typedef loophole_action inherited;
+    using inherited = loophole_action;
 
 public:
     loophole_action_no_sight(CAI_Stalker* object, LPCSTR action_name);
-    virtual void initialize();
-    virtual void finalize();
+    void initialize() override;
+    void finalize() override;
 }; // class loophole_action_no_sight
 
 class loophole_lookout final : public loophole_action
 {
 private:
-    typedef loophole_action inherited;
+    using inherited = loophole_action;
 
 public:
     loophole_lookout(CAI_Stalker* object, LPCSTR action_name);
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 class loophole_fire final : public loophole_action
 {
 private:
-    typedef loophole_action inherited;
+    using inherited = loophole_action;
 
 private:
     float m_previous_time;
@@ -101,29 +101,29 @@ private:
 
 public:
     loophole_fire(CAI_Stalker* object, LPCSTR action_name);
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void select_animation(shared_str& result);
-    virtual void on_animation_end();
-    virtual void on_mark();
-    virtual void on_no_mark();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void select_animation(shared_str& result) override;
+    void on_animation_end() override;
+    void on_mark() override;
+    void on_no_mark() override;
 };
 
 class loophole_reload final : public loophole_action_no_sight
 {
 private:
-    typedef loophole_action_no_sight inherited;
+    using inherited = loophole_action_no_sight;
 
 public:
     loophole_reload(CAI_Stalker* object, LPCSTR action_name);
-    virtual void select_animation(shared_str& result);
+    void select_animation(shared_str& result) override;
 };
 
 class transition : public loophole_action_base
 {
 private:
-    typedef loophole_action_base inherited;
+    using inherited = loophole_action_base;
 
 private:
     shared_str m_action_from;
@@ -140,62 +140,62 @@ public:
     transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from, LPCSTR action_to,
         StalkerDecisionSpace::EWorldProperties state_from, StalkerDecisionSpace::EWorldProperties state_to,
         animation_planner* planner);
-    virtual void initialize();
-    virtual void finalize();
-    virtual void select_animation(shared_str& result);
-    virtual void on_animation_end();
+    void initialize() override;
+    void finalize() override;
+    void select_animation(shared_str& result) override;
+    void on_animation_end() override;
 };
 
 class idle_2_fire_transition : public transition
 {
 private:
-    typedef transition inherited;
+    using inherited = transition;
 
 public:
     idle_2_fire_transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from, LPCSTR action_to,
         StalkerDecisionSpace::EWorldProperties state_from, StalkerDecisionSpace::EWorldProperties state_to,
         animation_planner* planner, bool const& use_weapon);
-    virtual void initialize();
-    virtual void finalize();
+    void initialize() override;
+    void finalize() override;
 }; // class idle_2_fire_transition
 
 class fire_2_idle_transition : public transition
 {
 private:
-    typedef transition inherited;
+    using inherited = transition;
 
 public:
     fire_2_idle_transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from, LPCSTR action_to,
         StalkerDecisionSpace::EWorldProperties state_from, StalkerDecisionSpace::EWorldProperties state_to,
         animation_planner* planner);
-    virtual void initialize();
-    virtual void finalize();
+    void initialize() override;
+    void finalize() override;
 }; // class idle_2_fire_transition
 
 class idle_2_lookout_transition : public transition
 {
 private:
-    typedef transition inherited;
+    using inherited = transition;
 
 public:
     idle_2_lookout_transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from, LPCSTR action_to,
         StalkerDecisionSpace::EWorldProperties state_from, StalkerDecisionSpace::EWorldProperties state_to,
         animation_planner* planner);
-    virtual void initialize();
-    virtual void finalize();
+    void initialize() override;
+    void finalize() override;
 }; // class idle_2_fire_transition
 
 class lookout_2_idle_transition : public transition
 {
 private:
-    typedef transition inherited;
+    using inherited = transition;
 
 public:
     lookout_2_idle_transition(CAI_Stalker* object, LPCSTR action_name, LPCSTR action_from, LPCSTR action_to,
         StalkerDecisionSpace::EWorldProperties state_from, StalkerDecisionSpace::EWorldProperties state_to,
         animation_planner* planner);
-    virtual void initialize();
-    virtual void finalize();
+    void initialize() override;
+    void finalize() override;
 }; // class lookout_2_idle_transition
 
 } // namespace smart_cover

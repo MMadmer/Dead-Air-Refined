@@ -16,7 +16,7 @@ class IPHStaticGeomShell;
 
 class CBreakableObject : public CPhysicsShellHolder, public ICollisionDamageReceiver
 {
-    typedef CPhysicsShellHolder inherited;
+    using inherited = CPhysicsShellHolder;
 
 private:
     bool b_resived_damage;
@@ -36,20 +36,20 @@ private:
     //		Fbox				m_saved_box;
 public:
     CBreakableObject();
-    virtual ~CBreakableObject();
+    ~CBreakableObject() override;
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void shedule_Update(u32 dt); // Called by sheduler
-    virtual void UpdateCL();
-    virtual bool renderable_ShadowGenerate() { return false; }
-    virtual bool renderable_ShadowReceive() { return true; }
-    virtual void Hit(SHit* pHDS);
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void shedule_Update(u32 dt) override; // Called by sheduler
+    void UpdateCL() override;
+    bool renderable_ShadowGenerate() override { return false; }
+    bool renderable_ShadowReceive() override { return true; }
+    void Hit(SHit* pHDS) override;
 
-    virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
-    virtual bool UsedAI_Locations();
+    void net_Export(NET_Packet& P) override;
+    void net_Import(NET_Packet& P) override;
+    bool UsedAI_Locations() override;
 
 private:
     void Init();
@@ -63,12 +63,12 @@ private:
     void CheckHitBreak(float power, ALife::EHitType hit_type);
     void ProcessDamage();
     void SendDestroy();
-    void enable_notificate();
+    void enable_notificate() override;
     //	static 	void	ObjectContactCallback(bool& /**do_colide**/,bool bo1,dContact& c,SGameMtl *
     ///*material_1*/,SGameMtl * /*material_2*/);
 private:
-    virtual ICollisionDamageReceiver* PHCollisionDamageReceiver() { return (this); }
-    virtual void CollisionHit(u16 source_id, u16 bone_id, float power, const Fvector& dir, Fvector& pos);
+    ICollisionDamageReceiver* PHCollisionDamageReceiver() override { return (this); }
+    void CollisionHit(u16 source_id, u16 bone_id, float power, const Fvector& dir, Fvector& pos) override;
 };
 
 #endif // BreakableObjectH

@@ -26,8 +26,8 @@ inline bool has_valid_lua_wrapper_self(const luabind::wrap_base& wrapper)
 #define DEFINE_LUA_WRAPPER_HEADER_0(cls)                                  \
     struct MAKE_WRAPPER_NAME(cls) : public cls, public luabind::wrap_base \
     {                                                                     \
-        typedef cls inherited;                                            \
-        typedef MAKE_WRAPPER_NAME(cls) self_type;                         \
+        using inherited = cls;                                            \
+        using self_type = MAKE_WRAPPER_NAME(cls);                         \
         MAKE_WRAPPER_NAME(cls)() : inherited() {}
 #define DEFINE_LUA_WRAPPER_FOOTER(cls) \
     }                                  \

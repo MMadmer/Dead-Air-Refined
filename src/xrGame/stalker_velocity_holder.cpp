@@ -11,7 +11,7 @@
 #include "Common/object_broker.h"
 #include "stalker_velocity_collection.h"
 
-CStalkerVelocityHolder* g_stalker_velocity_holder = 0;
+CStalkerVelocityHolder* g_stalker_velocity_holder = nullptr;
 
 CStalkerVelocityHolder::~CStalkerVelocityHolder() { delete_data(m_collections); }
 const CStalkerVelocityHolder::COLLECTION& CStalkerVelocityHolder::collection(const shared_str& section)

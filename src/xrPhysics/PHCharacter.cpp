@@ -14,11 +14,11 @@
 #include "PHAICharacter.h"
 #include "PHActorCharacter.h"
 
-CPHCharacter::CPHCharacter(void) : CPHDisablingTranslational()
+CPHCharacter::CPHCharacter() : CPHDisablingTranslational()
 {
     m_params.acceleration = 0.001f;
     m_params.velocity = 0.0001f;
-    m_body = NULL;
+    m_body = nullptr;
     m_safe_velocity[0] = 0.f;
     m_safe_velocity[1] = 0.f;
     m_safe_velocity[2] = 0.f;
@@ -33,7 +33,7 @@ CPHCharacter::CPHCharacter(void) : CPHDisablingTranslational()
     m_current_object_radius = -1.f;
 }
 
-CPHCharacter::~CPHCharacter(void) {}
+CPHCharacter::~CPHCharacter() {}
 void CPHCharacter::FreezeContent()
 {
     dBodyDisable(m_body);
@@ -176,16 +176,16 @@ void virtual_move_collide_callback(bool& do_collide, bool bo1, dContact& c, SGam
     c.surface.mu = 0;
     c.surface.soft_cfm = 0.01f;
     dJointID contact_joint =
-        dJointCreateContact(0, ContactGroup, &c); // dJointCreateContactSpecial(0, ContactGroup, &c);
+        dJointCreateContact(nullptr, ContactGroup, &c); // dJointCreateContactSpecial(0, ContactGroup, &c);
     CPHObject* obj = (CPHObject*)my_data->callback_data;
     VERIFY(obj);
 
     obj->Island().DActiveIsland()->ConnectJoint(contact_joint);
 
     if (bo1)
-        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), 0);
+        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), nullptr);
     else
-        dJointAttach(contact_joint, 0, dGeomGetBody(c.geom.g2));
+        dJointAttach(contact_joint, nullptr, dGeomGetBody(c.geom.g2));
 }
 
 void CPHCharacter::fix_body_rotation()

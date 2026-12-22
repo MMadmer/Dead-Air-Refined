@@ -17,24 +17,24 @@ protected:
     u8 m_Team;
 
 public:
-    typedef CGameObject inherited;
+    using inherited = CGameObject;
 
     CTeamBaseZone();
-    virtual ~CTeamBaseZone();
-    virtual void reinit();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
+    ~CTeamBaseZone() override;
+    void reinit() override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
 
-    virtual void Center(Fvector& C) const;
-    virtual float Radius() const;
+    void Center(Fvector& C) const override;
+    float Radius() const override;
 
-    virtual void shedule_Update(u32 dt);
-    virtual void feel_touch_new(IGameObject* O);
-    virtual void feel_touch_delete(IGameObject* O);
-    virtual bool feel_touch_contact(IGameObject* O);
+    void shedule_Update(u32 dt) override;
+    void feel_touch_new(IGameObject* O) override;
+    void feel_touch_delete(IGameObject* O) override;
+    bool feel_touch_contact(IGameObject* O) override;
 
     virtual u8 GetZoneTeam() { return m_Team; };
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRender() override;
 #endif
 };

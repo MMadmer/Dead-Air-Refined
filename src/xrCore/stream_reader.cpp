@@ -61,7 +61,7 @@ void CStreamReader::map(const size_t& new_offset)
         static_cast<u8*>(MapViewOfFile(m_file_mapping_handle, FILE_MAP_READ, 0, start_offset, m_current_window_size));
 #elif defined(XR_PLATFORM_POSIX)
     m_current_map_view_of_file =
-        static_cast<u8*>(::mmap(NULL, m_current_window_size, PROT_READ, MAP_SHARED, m_file_mapping_handle, start_offset));
+        static_cast<u8*>(::mmap(nullptr, m_current_window_size, PROT_READ, MAP_SHARED, m_file_mapping_handle, start_offset));
 #else
 #   error Select or add implementation for your platform
 #endif

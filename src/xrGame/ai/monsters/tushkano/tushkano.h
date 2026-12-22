@@ -4,15 +4,15 @@
 
 class CTushkano : public CBaseMonster, public CControlledEntity<CTushkano>
 {
-    typedef CBaseMonster inherited;
-    typedef CControlledEntity<CTushkano> CControlled;
+    using inherited = CBaseMonster;
+    using CControlled = CControlledEntity<CTushkano>;
 
 public:
     CTushkano();
-    virtual ~CTushkano();
+    ~CTushkano() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void CheckSpecParams(u32 spec_params);
+    void Load(LPCSTR section) override;
+    void CheckSpecParams(u32 spec_params) override;
     pcstr get_monster_class_name() override { return "tushkano"; }
 
 private:

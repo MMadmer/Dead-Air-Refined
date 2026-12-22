@@ -18,7 +18,7 @@ class CEntity : public CPhysicsShellHolder, public CDamageManager
     friend class CEntityCondition;
 
 private:
-    typedef CPhysicsShellHolder inherited;
+    using inherited = CPhysicsShellHolder;
     CEntityConditionSimple* m_entity_condition;
 
 protected:

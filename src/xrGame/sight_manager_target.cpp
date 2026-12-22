@@ -145,7 +145,7 @@ void CSightManager::SetLessCoverLook(const CLevelGraph::CLevelVertex* tpNode, fl
     m_object->update_range_fov(range, fAngleOfView, m_object->eye_range, m_object->eye_fov);
     fAngleOfView = (fAngleOfView / 180.f * PI) / 2.f;
 
-    CLevelGraph::CLevelVertex* tpNextNode = 0;
+    CLevelGraph::CLevelVertex* tpNextNode = nullptr;
     u32 node_id;
     bool bOk = false;
     if (bDifferenceLook && !m_object->movement().detail().path().empty() &&

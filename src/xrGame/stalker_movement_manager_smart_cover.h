@@ -39,14 +39,14 @@ class CEntityAlive;
 class stalker_movement_manager_smart_cover : public stalker_movement_manager_obstacles
 {
 private:
-    typedef stalker_movement_manager_obstacles inherited;
-    typedef smart_cover::animation_selector animation_selector_type;
-    typedef smart_cover::animation_planner animation_planner_type;
-    typedef smart_cover::cover cover_type;
-    typedef smart_cover::loophole loophole_type;
-    typedef smart_cover::transitions::action transition_action;
-    typedef smart_cover::transitions::animation_action animation_action;
-    typedef smart_cover::target_selector target_selector_type;
+    using inherited = stalker_movement_manager_obstacles;
+    using animation_selector_type = smart_cover::animation_selector;
+    using animation_planner_type = smart_cover::animation_planner;
+    using cover_type = smart_cover::cover;
+    using loophole_type = smart_cover::loophole;
+    using transition_action = smart_cover::transitions::action;
+    using animation_action = smart_cover::transitions::animation_action;
+    using target_selector_type = smart_cover::target_selector;
 
 public:
     stalker_movement_manager_smart_cover(CAI_Stalker* object);
@@ -133,7 +133,7 @@ private:
     IC animation_action const& current_transition_animation() const;
 
 private:
-    typedef xr_vector<shared_str> LoopholePath;
+    using LoopholePath = xr_vector<shared_str>;
 
 private:
     void loophole_path(

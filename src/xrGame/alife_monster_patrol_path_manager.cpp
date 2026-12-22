@@ -20,7 +20,7 @@ CALifeMonsterPatrolPathManager::CALifeMonsterPatrolPathManager(object_type* obje
     VERIFY(object);
     m_object = object;
 
-    m_path = 0;
+    m_path = nullptr;
 
     m_actual = true;
     m_completed = true;
@@ -130,7 +130,7 @@ void CALifeMonsterPatrolPathManager::navigate()
 {
     const CPatrolPath::CVertex& vertex = *path().vertex(m_current_vertex_index);
 
-    typedef CPatrolPath::CVertex::EDGES EDGES;
+    using EDGES = CPatrolPath::CVertex::EDGES;
     EDGES::const_iterator I = vertex.edges().begin(), B = I;
     EDGES::const_iterator E = vertex.edges().end();
 

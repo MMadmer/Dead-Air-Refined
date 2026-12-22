@@ -272,7 +272,7 @@ filereceiver_node* server_site::start_receive_file(
     if (temp_iter != m_receivers.end())
     {
         Msg("! ERROR: SV: file already receiving from client [%d]", from_client.value());
-        return NULL;
+        return nullptr;
     }
     filereceiver_node* frnode = xr_new<filereceiver_node>(file_name, rstate_callback);
     m_receivers.emplace(from_client, frnode);
@@ -280,7 +280,7 @@ filereceiver_node* server_site::start_receive_file(
     {
         Msg("! ERROR: SV: failed to create file [%s]", file_name.c_str());
         stop_receive_file(from_client);
-        return NULL;
+        return nullptr;
     }
     return frnode;
 }
@@ -292,7 +292,7 @@ filereceiver_node* server_site::start_receive_file(
     if (temp_iter != m_receivers.end())
     {
         Msg("! ERROR: SV: file already receiving from client [%d]", from_client.value());
-        return NULL;
+        return nullptr;
     }
     filereceiver_node* frnode = xr_new<filereceiver_node>(&mem_writer, rstate_callback);
     m_receivers.emplace(from_client, frnode);
@@ -332,10 +332,10 @@ bool server_site::is_receiving_active(ClientID const& from_client) const
     return true;
 }
 
-client_site::client_site() : m_transfering(NULL)
+client_site::client_site() : m_transfering(nullptr)
 {
 #ifdef DEBUG
-    m_stat_graph = NULL;
+    m_stat_graph = nullptr;
 #endif
 }
 
@@ -493,7 +493,7 @@ filereceiver_node* client_site::start_receive_file(
     if (is_receiving_active(from_client))
     {
         Msg("! ERROR: CL: file already receiving from client [%d]", from_client.value());
-        return NULL;
+        return nullptr;
     }
     filereceiver_node* frnode = xr_new<filereceiver_node>(file_name, rstate_callback);
     m_receivers.emplace(from_client, frnode);
@@ -501,7 +501,7 @@ filereceiver_node* client_site::start_receive_file(
     {
         Msg("! ERROR: CL: failed to create file [%s]", file_name.c_str());
         stop_receive_file(from_client);
-        return NULL;
+        return nullptr;
     }
     return frnode;
 }
@@ -512,7 +512,7 @@ filereceiver_node* client_site::start_receive_file(
     if (is_receiving_active(from_client))
     {
         Msg("! ERROR: CL: file already receiving from client [%d]", from_client.value());
-        return NULL;
+        return nullptr;
     }
     mem_writer.clear();
     filereceiver_node* frnode = xr_new<filereceiver_node>(&mem_writer, rstate_callback);

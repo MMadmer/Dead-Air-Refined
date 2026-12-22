@@ -20,9 +20,9 @@ class CUIMapList final : public CUIWindow
 {
 public:
     CUIMapList();
-    virtual ~CUIMapList();
-    virtual void Update();
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    ~CUIMapList() override;
+    void Update() override;
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
     void InitFromXml(CUIXml& xml_doc, const char* path);
 
     void SetWeatherSelector(CUIComboBox* ws);

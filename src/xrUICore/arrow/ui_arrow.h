@@ -4,7 +4,7 @@
 class XRUICORE_API UI_Arrow final : public CUIStatic
 {
 private:
-    typedef CUIStatic inherited;
+    using inherited = CUIStatic;
 
 public:
     UI_Arrow();

@@ -6,7 +6,7 @@ class CUIStatic;
 
 class XRUICORE_API CUIFrameLineWnd : public CUIWindow, public ITextureOwner
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     enum RectSegment : u8

@@ -6,7 +6,7 @@
 
 class CPPEffectorPsyDogAura : public CPPEffectorCustom
 {
-    typedef CPPEffectorCustom inherited;
+    using inherited = CPPEffectorCustom;
 
     enum
     {
@@ -20,7 +20,7 @@ class CPPEffectorPsyDogAura : public CPPEffectorCustom
 
 public:
     CPPEffectorPsyDogAura(const SPPInfo& ppi, u32 time_to_fade);
-    virtual bool update();
+    bool update() override;
     void switch_off();
 };
 

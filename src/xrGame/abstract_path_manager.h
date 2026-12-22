@@ -14,7 +14,7 @@ template <typename _Graph, typename _VertexEvaluator, typename _vertex_id_type, 
 class CAbstractPathManager
 {
 public:
-    typedef xr_vector<_vertex_id_type> PATH;
+    using PATH = xr_vector<_vertex_id_type>;
 
 private:
     const _Graph* m_graph{};

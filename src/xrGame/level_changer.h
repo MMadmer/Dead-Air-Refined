@@ -15,7 +15,7 @@
 class CLevelChanger : public CGameObject, public Feel::Touch
 {
 private:
-    typedef CGameObject inherited;
+    using inherited = CGameObject;
 
 private:
     GameGraph::_GRAPH_ID m_game_vertex_id;
@@ -31,16 +31,16 @@ private:
     bool get_reject_pos(Fvector& p, Fvector& r);
 
 public:
-    virtual ~CLevelChanger();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void Center(Fvector& C) const;
-    virtual float Radius() const;
-    virtual void shedule_Update(u32 dt);
-    virtual void feel_touch_new(IGameObject* O);
-    virtual bool feel_touch_contact(IGameObject* O);
+    ~CLevelChanger() override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void Center(Fvector& C) const override;
+    float Radius() const override;
+    void shedule_Update(u32 dt) override;
+    void feel_touch_new(IGameObject* O) override;
+    bool feel_touch_contact(IGameObject* O) override;
 
-    virtual bool IsVisibleForZones() { return false; }
+    bool IsVisibleForZones() override { return false; }
     void EnableLevelChanger(bool b) { m_b_enabled = b; }
     bool IsLevelChangerEnabled() const { return m_b_enabled; }
     void EnableSilentMode(bool silent) { m_bSilentMode = silent; }
@@ -50,7 +50,7 @@ public:
     // where the changer leads: the game vertex on the other level
     GameGraph::_GRAPH_ID DestinationVertex() const { return m_game_vertex_id; }
     // serialization
-    virtual bool net_SaveRelevant();
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    bool net_SaveRelevant() override;
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
 };

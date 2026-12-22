@@ -30,7 +30,7 @@ void CStateBurerShield<Object>::execute()
         this->object->ActivateShield();
     }
 
-    if (m_started && this->object->m_shield_keep_particle != 0 && xr_current_time() > m_next_particle_allowed)
+    if (m_started && this->object->m_shield_keep_particle && xr_current_time() > m_next_particle_allowed)
     {
         this->object->CParticlesPlayer::StartParticles(
             this->object->m_shield_keep_particle, Fvector().set(0, 1, 0), this->object->ID(), -1, true);

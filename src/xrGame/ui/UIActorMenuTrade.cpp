@@ -193,7 +193,7 @@ bool CUIActorMenu::ToActorTrade(CUICellItem* itm, bool b_use_cursor_pos)
     //	if(m_pActorInvOwner->inventory().CanPutInRuck(iitem))
     {
         CUIDragDropListEx* old_owner = itm->OwnerList();
-        CUIDragDropListEx* new_owner = NULL;
+        CUIDragDropListEx* new_owner = nullptr;
         EDDListType old_owner_type = GetListType(old_owner);
         if (old_owner_type == iQuickSlot)
             return false;
@@ -236,7 +236,7 @@ bool CUIActorMenu::ToPartnerTrade(CUICellItem* itm, bool b_use_cursor_pos)
     }
 
     CUIDragDropListEx* old_owner = itm->OwnerList();
-    CUIDragDropListEx* new_owner = NULL;
+    CUIDragDropListEx* new_owner = nullptr;
 
     if (b_use_cursor_pos)
     {
@@ -260,7 +260,7 @@ bool CUIActorMenu::ToPartnerTrade(CUICellItem* itm, bool b_use_cursor_pos)
 bool CUIActorMenu::ToPartnerTradeBag(CUICellItem* itm, bool b_use_cursor_pos)
 {
     CUIDragDropListEx* old_owner = itm->OwnerList();
-    CUIDragDropListEx* new_owner = NULL;
+    CUIDragDropListEx* new_owner = nullptr;
 
     if (b_use_cursor_pos)
     {
@@ -321,7 +321,7 @@ bool CUIActorMenu::CanMoveToPartner(PIItem pItem)
     if (!pItem->CanTrade())
         return false;
 
-    if (!m_pPartnerInvOwner->trade_parameters().enabled(CTradeParameters::action_buy(0), pItem->object().cNameSect()))
+    if (!m_pPartnerInvOwner->trade_parameters().enabled(CTradeParameters::action_buy(nullptr), pItem->object().cNameSect()))
     {
         return false;
     }
@@ -470,7 +470,7 @@ void CUIActorMenu::OnBtnPerformTradeBuy(CUIWindow* w, void* d)
             ShowMessage("trade_dont_make", "trade_dont_make", 2.0f);
         }
     }
-    SetCurrentItem(NULL);
+    SetCurrentItem(nullptr);
 
     UpdateItemsPlace();
 }
@@ -516,7 +516,7 @@ void CUIActorMenu::OnBtnPerformTradeSell(CUIWindow* w, void* d)
             ShowMessage("trade_dont_make", "trade_dont_make", 2.0f);
         }
     }
-    SetCurrentItem(NULL);
+    SetCurrentItem(nullptr);
 
     UpdateItemsPlace();
 }

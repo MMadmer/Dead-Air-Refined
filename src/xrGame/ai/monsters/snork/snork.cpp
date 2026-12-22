@@ -113,7 +113,7 @@ void CSnork::reinit()
     inherited::reinit();
 
     move().load_velocity(cNameSect().c_str(), "Velocity_JumpGround", MonsterMovement::eSnorkVelocityParameterJumpGround);
-    com_man().load_jump_data("stand_attack_2_0", 0, "stand_attack_2_1", "stand_somersault_0", u32(-1),
+    com_man().load_jump_data("stand_attack_2_0", nullptr, "stand_attack_2_1", "stand_somersault_0", u32(-1),
         MonsterMovement::eSnorkVelocityParameterJumpGround, 0);
 
     start_threaten = false;

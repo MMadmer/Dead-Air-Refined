@@ -27,7 +27,7 @@ static int pthread_setname_np(pthread_t /*threadId*/, const char* name)
 
 static int pthread_setname_np(pthread_t /*threadId*/, const char* name)
 {
-    thread_id this_thread = find_thread(NULL);
+    thread_id this_thread = find_thread(nullptr);
     return rename_thread(this_thread, name);
 }
 #   endif

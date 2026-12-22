@@ -9,7 +9,7 @@
 #include "game_base_space.h"
 #include "Level.h"
 #include "Common/object_broker.h"
-#include <math.h>
+#include <cmath>
 #include "Actor.h"
 #include "saved_game_wrapper.h"
 #include "login_manager.h"
@@ -58,7 +58,7 @@ CUIMMShniaga::CUIMMShniaga() : CUIWindow(CUIMMShniaga::GetDebugType())
     m_magnifier->SetPPMode();
     m_mag_pos = 0;
 
-    m_selected = NULL;
+    m_selected = nullptr;
 
     m_start_time = 0;
     m_origin = 0;

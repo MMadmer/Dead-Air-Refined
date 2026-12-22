@@ -63,7 +63,7 @@ class XRSCRIPTENGINE_API CScriptEngine
 {
 public:
     constexpr static cpcstr ARGUMENT_ENGINE_NOJIT = "-nojit";
-    typedef AssociativeVector<ScriptProcessor, CScriptProcess*> CScriptProcessStorage;
+    using CScriptProcessStorage = AssociativeVector<ScriptProcessor, CScriptProcess*>;
     static const char* const GlobalNamespace;
 
 private:

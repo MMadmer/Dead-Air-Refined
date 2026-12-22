@@ -16,7 +16,7 @@
 #include "xrPhysics/IPHWorld.h"
 #include "CharacterPhysicsSupport.h"
 // extern CPHWorld*	ph_world;
-CBlackGraviArtefact::CBlackGraviArtefact(void)
+CBlackGraviArtefact::CBlackGraviArtefact()
 {
     m_fImpulseThreshold = 10.f;
     m_fRadius = 10.f;
@@ -25,7 +25,7 @@ CBlackGraviArtefact::CBlackGraviArtefact(void)
     m_bStrike = false;
 }
 
-CBlackGraviArtefact::~CBlackGraviArtefact(void) { m_GameObjectList.clear(); }
+CBlackGraviArtefact::~CBlackGraviArtefact() { m_GameObjectList.clear(); }
 void CBlackGraviArtefact::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -184,7 +184,7 @@ void CBlackGraviArtefact::GraviStrike()
         {
             //?			BOOL		enabled = getEnabled();
             //?			setEnabled	(FALSE);
-            impulse *= CExplosive::ExplosionEffect(rq_storage, NULL, pGameObject, Position(), m_fRadius);
+            impulse *= CExplosive::ExplosionEffect(rq_storage, nullptr, pGameObject, Position(), m_fRadius);
             //?			setEnabled	(enabled);
         }
 

@@ -9,9 +9,9 @@ int g_svTextConsoleUpdateRate = 1;
 
 CTextConsole::CTextConsole()
 {
-    m_hConsoleWnd = NULL;
-    m_hLogWnd = NULL;
-    m_hLogWndFont = NULL;
+    m_hConsoleWnd = nullptr;
+    m_hLogWnd = nullptr;
+    m_hLogWndFont = nullptr;
 
     m_bScrollLog = true;
     m_dwStartLine = 0;
@@ -25,7 +25,7 @@ CTextConsole::CTextConsole()
 LRESULT CALLBACK TextConsole_WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void CTextConsole::CreateConsoleWnd()
 {
-    HINSTANCE hInstance = (HINSTANCE)GetModuleHandle(0);
+    HINSTANCE hInstance = (HINSTANCE)GetModuleHandle(nullptr);
     //----------------------------------
     RECT cRc;
     GetClientRect(m_pMainWnd, &cRc);
@@ -37,8 +37,8 @@ void CTextConsole::CreateConsoleWnd()
     const char* wndclass = "TEXT_CONSOLE";
 
     // Register the windows class
-    WNDCLASS wndClass = {0, TextConsole_WndProc, 0, 0, hInstance, NULL, LoadCursor(hInstance, IDC_ARROW),
-        GetStockBrush(GRAY_BRUSH), NULL, wndclass};
+    WNDCLASS wndClass = {0, TextConsole_WndProc, 0, 0, hInstance, nullptr, LoadCursor(hInstance, IDC_ARROW),
+        GetStockBrush(GRAY_BRUSH), nullptr, wndclass};
     RegisterClass(&wndClass);
 
     // Set the window's initial style
@@ -51,7 +51,7 @@ void CTextConsole::CreateConsoleWnd()
 
     // Create the render window
     m_hConsoleWnd = CreateWindow(
-        wndclass, "XRAY Text Console", dwWindowStyle, lX, lY, lWidth, lHeight, m_pMainWnd, 0, hInstance, 0L);
+        wndclass, "XRAY Text Console", dwWindowStyle, lX, lY, lWidth, lHeight, m_pMainWnd, nullptr, hInstance, nullptr);
     //---------------------------------------------------------------------------
     R_ASSERT2(m_hConsoleWnd, "Unable to Create TextConsole Window!");
 };
@@ -59,7 +59,7 @@ void CTextConsole::CreateConsoleWnd()
 LRESULT CALLBACK TextConsole_LogWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void CTextConsole::CreateLogWnd()
 {
-    HINSTANCE hInstance = (HINSTANCE)GetModuleHandle(0);
+    HINSTANCE hInstance = (HINSTANCE)GetModuleHandle(nullptr);
     //----------------------------------
     RECT cRc;
     GetClientRect(m_hConsoleWnd, &cRc);
@@ -71,8 +71,8 @@ void CTextConsole::CreateLogWnd()
     const char* wndclass = "TEXT_CONSOLE_LOG_WND";
 
     // Register the windows class
-    WNDCLASS wndClass = {0, TextConsole_LogWndProc, 0, 0, hInstance, NULL, LoadCursor(NULL, IDC_ARROW),
-        GetStockBrush(BLACK_BRUSH), NULL, wndclass};
+    WNDCLASS wndClass = {0, TextConsole_LogWndProc, 0, 0, hInstance, nullptr, LoadCursor(nullptr, IDC_ARROW),
+        GetStockBrush(BLACK_BRUSH), nullptr, wndclass};
     RegisterClass(&wndClass);
 
     // Set the window's initial style
@@ -86,7 +86,7 @@ void CTextConsole::CreateLogWnd()
 
     // Create the render window
     m_hLogWnd = CreateWindow(
-        wndclass, "XRAY Text Console Log", dwWindowStyle, lX, lY, lWidth, lHeight, m_hConsoleWnd, 0, hInstance, 0L);
+        wndclass, "XRAY Text Console Log", dwWindowStyle, lX, lY, lWidth, lHeight, m_hConsoleWnd, nullptr, hInstance, nullptr);
     //---------------------------------------------------------------------------
     R_ASSERT2(m_hLogWnd, "Unable to Create TextConsole Window!");
     //---------------------------------------------------------------------------
@@ -326,7 +326,7 @@ void CTextConsole::OnFrame()
      {
      return;
      }
-     */ InvalidateRect(m_hConsoleWnd, NULL, FALSE);
-    SetCursor(LoadCursor(NULL, IDC_ARROW));
+     */ InvalidateRect(m_hConsoleWnd, nullptr, FALSE);
+    SetCursor(LoadCursor(nullptr, IDC_ARROW));
     // m_bNeedUpdate = true;
 }

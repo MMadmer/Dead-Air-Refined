@@ -155,8 +155,8 @@ bool uber_deffer(CBlender_Compile& C, bool hq, LPCSTR _vspec, LPCSTR _pspec, BOO
         strconcat(sizeof(hs), hs, "DX11" DELIMITER "tess", params);
         strconcat(sizeof(ds), ds, "DX11" DELIMITER "tess", params);
 
-        VERIFY(strstr(vs, "bump") != 0);
-        VERIFY(strstr(ps, "bump") != 0);
+        VERIFY(strstr(vs, "bump") != nullptr);
+        VERIFY(strstr(ps, "bump") != nullptr);
         C.r_TessPass(vs, hs, ds, "null", ps, FALSE, TRUE, zwrite);
         RImplementation.clearAllShaderOptions();
         u32 stage = C.r_dx11Sampler("smp_bump_ds");

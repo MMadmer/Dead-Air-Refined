@@ -8,7 +8,7 @@
 template <typename _Object>
 class CStateMonsterLookToUnprotectedArea : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
 
     SStateDataAction data;
 
@@ -16,12 +16,12 @@ class CStateMonsterLookToUnprotectedArea : public CState<_Object>
 
 public:
     CStateMonsterLookToUnprotectedArea(_Object* obj);
-    virtual ~CStateMonsterLookToUnprotectedArea();
+    ~CStateMonsterLookToUnprotectedArea() override;
 
-    virtual void initialize();
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual bool check_completion();
+    void initialize() override;
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    bool check_completion() override;
 };
 
 #include "state_look_unprotected_area_inline.h"

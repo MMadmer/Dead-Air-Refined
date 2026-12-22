@@ -37,7 +37,7 @@ void CStalkerDangerUnknownPlanner::initialize()
 {
     inherited::initialize();
 
-    object().agent_manager().member().member(&object()).cover(0);
+    object().agent_manager().member().member(&object()).cover(nullptr);
 
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyCoverReached, false);
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyLookedAround, false);
@@ -51,10 +51,10 @@ void CStalkerDangerUnknownPlanner::add_evaluators()
     add_evaluator(eWorldPropertyCoverActual,
         xr_new<CStalkerPropertyEvaluatorDangerUnknownCoverActual>(m_object, "danger unknown : cover actual"));
     add_evaluator(
-        eWorldPropertyCoverReached, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+        eWorldPropertyCoverReached, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
                                         eWorldPropertyCoverReached, true, true, "danger unknown : cover reached"));
     add_evaluator(
-        eWorldPropertyLookedAround, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+        eWorldPropertyLookedAround, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
                                         eWorldPropertyLookedAround, true, true, "danger unknown : looked around"));
 }
 

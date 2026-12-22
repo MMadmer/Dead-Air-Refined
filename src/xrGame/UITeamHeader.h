@@ -16,11 +16,11 @@ class UITeamState;
 class UITeamHeader final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
-    typedef AssociativeVector<shared_str, CUIStatic*> FieldsStatics;
-    typedef AssociativeVector<shared_str, CUIStatic*> ColumnsStatics;
-    typedef AssociativeVector<shared_str, STRING_VALUE> TranslatedStrings;
+    using FieldsStatics = AssociativeVector<shared_str, CUIStatic*>;
+    using ColumnsStatics = AssociativeVector<shared_str, CUIStatic*>;
+    using TranslatedStrings = AssociativeVector<shared_str, STRING_VALUE>;
 
     FieldsStatics m_field_fillers;
     ColumnsStatics m_columns_statics;
@@ -36,7 +36,7 @@ public:
     UITeamHeader(UITeamState const* const parent);
 
     void Init(CUIXml& uiXml, LPCSTR path);
-    virtual void Update();
+    void Update() override;
 
     pcstr GetDebugType() override { return "UITeamHeader"; }
 }; // UITeamHeader

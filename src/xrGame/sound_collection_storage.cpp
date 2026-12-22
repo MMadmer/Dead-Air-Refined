@@ -10,13 +10,13 @@
 #include "sound_collection_storage.h"
 #include "Common/object_broker.h"
 
-CSoundCollectionStorage* g_sound_collection_storage = 0;
+CSoundCollectionStorage* g_sound_collection_storage = nullptr;
 
 class collection_predicate
 {
 private:
-    typedef CSoundCollectionStorage::CSoundCollectionParams CSoundCollectionParams;
-    typedef CSoundCollectionStorage::SOUND_COLLECTION_PAIR SOUND_COLLECTION_PAIR;
+    using CSoundCollectionParams = CSoundCollectionStorage::CSoundCollectionParams;
+    using SOUND_COLLECTION_PAIR = CSoundCollectionStorage::SOUND_COLLECTION_PAIR;
 
 private:
     const CSoundCollectionParams* m_params;

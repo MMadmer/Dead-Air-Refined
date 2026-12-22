@@ -7,10 +7,10 @@
 template <class T>
 struct _vector4
 {
-    typedef T TYPE;
-    typedef _vector4<T> Self;
-    typedef Self& SelfRef;
-    typedef const Self& SelfCRef;
+    using TYPE = T;
+    using Self = _vector4<T>;
+    using SelfRef = Self&;
+    using SelfCRef = const Self&;
 
 public:
     T x, y, z, w;
@@ -202,8 +202,8 @@ public:
     }
 };
 
-typedef _vector4<float> Fvector4;
-typedef _vector4<s32> Ivector4;
+using Fvector4 = _vector4<float>;
+using Ivector4 = _vector4<s32>;
 
 template <class T>
 bool _valid(const _vector4<T>& v)

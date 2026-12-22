@@ -7,12 +7,12 @@ template <class T, size_t dim>
 class svector
 {
 public:
-    typedef size_t size_type;
-    typedef T value_type;
-    typedef value_type* iterator;
-    typedef const value_type* const_iterator;
-    typedef value_type& reference;
-    typedef const value_type& const_reference;
+    using size_type = size_t;
+    using value_type = T;
+    using iterator = value_type*;
+    using const_iterator = const value_type*;
+    using reference = value_type&;
+    using const_reference = const value_type&;
 
 private:
     value_type array[dim];

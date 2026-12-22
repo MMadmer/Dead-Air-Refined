@@ -3,9 +3,9 @@
 class Minimize1D
 {
 public:
-    typedef float (*Function)(float, void*);
+    using Function = float (*)(float, void*);
 
-    Minimize1D(Function oF, int iMaxLevel, int iMaxBracket, void* pvUserData = 0);
+    Minimize1D(Function oF, int iMaxLevel, int iMaxBracket, void* pvUserData = nullptr);
 
     int& MaxLevel();
     int& MaxBracket();

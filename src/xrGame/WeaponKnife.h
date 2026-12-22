@@ -7,7 +7,7 @@
 class CWeaponKnife : public CWeapon
 {
 private:
-    typedef CWeapon inherited;
+    using inherited = CWeapon;
 
 protected:
     virtual void switch2_Idle();
@@ -16,12 +16,12 @@ protected:
     virtual void switch2_Showing();
     void switch2_Attacking(u32 state);
 
-    virtual void OnAnimationEnd(u32 state);
-    virtual void OnMotionMark(u32 state, const motion_marks&);
+    void OnAnimationEnd(u32 state) override;
+    void OnMotionMark(u32 state, const motion_marks&) override;
     // a swing is its cycle, not a held trigger
     bool StateOutlivesMotion(u32 state) const override { return CHudItem::StateOutlivesMotion(state); }
     void OnKnifeStrike(u32 state);
-    virtual void OnStateSwitch(u32 S, u32 oldState);
+    void OnStateSwitch(u32 S, u32 oldState) override;
 
     void state_Attacking(float dt);
 
@@ -52,38 +52,38 @@ protected:
     float fHitImpulse_cur;
 
 protected:
-    virtual void LoadFireParams(LPCSTR section);
+    void LoadFireParams(LPCSTR section) override;
 
 public:
     SCompareStats CompareStats() const override;
 
 public:
     CWeaponKnife();
-    virtual ~CWeaponKnife();
+    ~CWeaponKnife() override;
 
-    void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
     virtual bool IsZoomEnabled() const { return false; }
     void Fire2Start();
-    virtual void FireStart();
+    void FireStart() override;
 
-    virtual bool Action(u16 cmd, u32 flags);
+    bool Action(u16 cmd, u32 flags) override;
 
-    virtual bool GetBriefInfo(II_BriefInfo& info);
+    bool GetBriefInfo(II_BriefInfo& info) override;
 
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRender() override;
 #endif
 
 private:
-    typedef buffer_vector<Fvector> shot_targets_t;
+    using shot_targets_t = buffer_vector<Fvector>;
 #ifdef DEBUG
     struct dbg_draw_data
     {
-        typedef xr_vector<std::pair<Fvector, float>> spheres_t;
-        typedef xr_vector<Fobb> obbes_t;
-        typedef xr_vector<std::pair<Fvector, Fvector>> lines_t;
-        typedef xr_vector<Fvector> targets_t;
+        using spheres_t = xr_vector<std::pair<Fvector, float>>;
+        using obbes_t = xr_vector<Fobb>;
+        using lines_t = xr_vector<std::pair<Fvector, Fvector>>;
+        using targets_t = xr_vector<Fvector>;
 
         spheres_t m_spheres;
         lines_t m_pick_vectors;
@@ -126,16 +126,16 @@ private:
     u16 m_except_id;
     IGameObject* m_last_picked_obj;
 
-    typedef xr_vector<ISpatial*> spartial_base_t;
-    typedef buffer_vector<CEntityAlive*> victims_list_t;
+    using spartial_base_t = xr_vector<ISpatial*>;
+    using victims_list_t = buffer_vector<CEntityAlive*>;
     struct victim_bone_data
     {
         CCF_Skeleton::SElement const* m_bone_element;
         u16 m_victim_id;
         u16 m_shots_count;
     }; // struct	victim_bone_data
-    typedef AssociativeVector<u16, u16> victims_hits_count_t;
-    typedef buffer_vector<std::pair<victim_bone_data, float>> victims_shapes_list_t;
+    using victims_hits_count_t = AssociativeVector<u16, u16>;
+    using victims_shapes_list_t = buffer_vector<std::pair<victim_bone_data, float>>;
 
     spartial_base_t m_spartial_query_res;
     victims_hits_count_t m_victims_hits_count;

@@ -12,7 +12,7 @@ CUICheckButton::CUICheckButton()
 {
     TextItemControl()->SetTextAlignment(CGameFont::alLeft);
     SetButtonAsSwitch(true);
-    m_pDependControl = NULL;
+    m_pDependControl = nullptr;
 }
 
 void CUICheckButton::SetDependControl(CUIWindow* pWnd) { m_pDependControl = pWnd; }

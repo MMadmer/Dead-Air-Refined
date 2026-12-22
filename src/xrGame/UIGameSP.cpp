@@ -31,7 +31,7 @@
 // like every other switch. Off by default - the wait is the point of the scene.
 int g_dar_instant_inventory = 0;
 
-CUIGameSP::CUIGameSP() : m_game(NULL), m_game_objective(NULL)
+CUIGameSP::CUIGameSP() : m_game(nullptr), m_game_objective(nullptr)
 {
     TalkMenu = xr_new<CUITalkWnd>();
     UIChangeLevelWnd = xr_new<CChangeLevelWnd>();
@@ -101,7 +101,7 @@ void CUIGameSP::OnFrame()
         {
             RemoveCustomStatic("main_task");
             RemoveCustomStatic("secondary_task");
-            m_game_objective = NULL;
+            m_game_objective = nullptr;
         }
     }
 }

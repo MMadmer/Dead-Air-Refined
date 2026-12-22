@@ -13,10 +13,10 @@
 class CSoundCollectionStorage
 {
 public:
-    typedef CSoundPlayer::CSoundCollectionParams CSoundCollectionParams;
-    typedef CSoundPlayer::CSoundCollection CSoundCollection;
-    typedef std::pair<CSoundCollectionParams, CSoundCollection*> SOUND_COLLECTION_PAIR;
-    typedef xr_vector<SOUND_COLLECTION_PAIR> OBJECTS;
+    using CSoundCollectionParams = CSoundPlayer::CSoundCollectionParams;
+    using CSoundCollection = CSoundPlayer::CSoundCollection;
+    using SOUND_COLLECTION_PAIR = std::pair<CSoundCollectionParams, CSoundCollection*>;
+    using OBJECTS = xr_vector<SOUND_COLLECTION_PAIR>;
 
 private:
     OBJECTS m_objects;

@@ -290,7 +290,7 @@ void CServerList::FillUpDetailedServerInfo()
 
     if (2 == teams)
     {
-        pstr _buff = NULL;
+        pstr _buff = nullptr;
         CUIListBoxItem* pItemAdv;
         // TEAM 1
         xr_vector<PlayerInfo>::iterator it;

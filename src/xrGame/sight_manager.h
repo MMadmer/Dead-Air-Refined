@@ -22,7 +22,7 @@ class CAI_Stalker;
 class CSightManager : public CSetupManager<CSightControlAction, CAI_Stalker, u32>
 {
 public:
-    typedef CSetupManager<CSightControlAction, CAI_Stalker, u32> inherited;
+    using inherited = CSetupManager<CSightControlAction, CAI_Stalker, u32>;
 
 public:
     enum aiming_type

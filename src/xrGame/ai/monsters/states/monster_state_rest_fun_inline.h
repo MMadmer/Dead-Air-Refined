@@ -68,7 +68,7 @@ void CStateMonsterRestFunAbstract::execute()
 TEMPLATE_SPECIALIZATION
 bool CStateMonsterRestFunAbstract::check_start_conditions()
 {
-    return ((this->object->CorpseMan.get_corpse() != 0) && this->object->Home->at_home(this->object->CorpseMan.get_corpse()->Position()));
+    return ((this->object->CorpseMan.get_corpse() != nullptr) && this->object->Home->at_home(this->object->CorpseMan.get_corpse()->Position()));
 }
 
 TEMPLATE_SPECIALIZATION

@@ -18,9 +18,9 @@ class CAI_Stalker;
 class CEnemyManager : public CObjectManager<const CEntityAlive>
 {
 public:
-    typedef CObjectManager<const CEntityAlive> inherited;
-    typedef OBJECTS ENEMIES;
-    typedef CScriptCallbackEx<bool> USEFULE_CALLBACK;
+    using inherited = CObjectManager<const CEntityAlive>;
+    using ENEMIES = OBJECTS;
+    using USEFULE_CALLBACK = CScriptCallbackEx<bool>;
 
 private:
     CCustomMonster* m_object;

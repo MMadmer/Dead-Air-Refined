@@ -16,17 +16,17 @@ public:
     CtaArtefactActivation(CArtefact* af, u32 owner_id);
     ~CtaArtefactActivation() override;
 
-    virtual void UpdateActivation();
-    virtual void Load();
-    virtual void Start();
-    virtual void Stop();
-    virtual void ChangeEffects();
-    virtual void UpdateEffects();
-    virtual void SpawnAnomaly();
-    virtual void PhDataUpdate(float step);
+    void UpdateActivation() override;
+    void Load() override;
+    void Start() override;
+    void Stop() override;
+    void ChangeEffects() override;
+    void UpdateEffects() override;
+    void SpawnAnomaly() override;
+    void PhDataUpdate(float step) override;
 
 private:
-    typedef SArtefactActivation inherited;
+    using inherited = SArtefactActivation;
 }; // class CtaArtefactActivation
 
 #endif // CTA_GAME_ARTEFACT_ACTIVATION

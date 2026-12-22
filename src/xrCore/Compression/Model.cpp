@@ -4,7 +4,7 @@
  *  1999-2001                                                               *
  *  Contents: PPMII model description and encoding/decoding routines        *
  ****************************************************************************/
-#include <string.h>
+#include <cstring>
 #include "PPMd.h"
 #pragma hdrstop
 #include "Coder.hpp"
@@ -26,7 +26,7 @@ enum
     O_BOUND = 9
 };
 
-compression::ppmd::stream* trained_model = 0;
+compression::ppmd::stream* trained_model = nullptr;
 
 template <class TMP_TYPE>
 inline TMP_TYPE CLAMP(const TMP_TYPE& X, const TMP_TYPE& LoX, const TMP_TYPE& HiX)
@@ -206,7 +206,7 @@ void PPM_CONTEXT::makeSuffix()
 void PPM_CONTEXT::read(_PPMD_FILE* fp, u32 PrevSym)
 {
     STATE* p;
-    Suffix = NULL;
+    Suffix = nullptr;
     NumStats = _PPMD_E_GETC(fp);
     Flags = 0x10 * (PrevSym >= 0x40);
     if (!NumStats)
@@ -221,7 +221,7 @@ void PPM_CONTEXT::read(_PPMD_FILE* fp, u32 PrevSym)
             p->Successor->read(fp, p->Symbol);
         }
         else
-            p->Successor = NULL;
+            p->Successor = nullptr;
         return;
     }
     Stats = (PPM_CONTEXT::STATE*)AllocUnits((NumStats + 2) >> 1);
@@ -241,7 +241,7 @@ void PPM_CONTEXT::read(_PPMD_FILE* fp, u32 PrevSym)
             p->Successor->read(fp, p->Symbol);
         }
         else
-            p->Successor = NULL;
+            p->Successor = nullptr;
         p->Freq = (p == Stats) ? (64) : (p[-1].Freq - p[0].Freq);
         SummFreq += p->Freq;
     }
@@ -323,7 +323,7 @@ PPM_CONTEXT* PPM_CONTEXT::cutOff(int Order)
             if (Order < MaxOrder)
                 P_CALL(cutOff);
             else
-                p->Successor = NULL;
+                p->Successor = nullptr;
             if (!p->Successor && Order > O_BOUND)
                 goto REMOVE;
             return this;
@@ -332,7 +332,7 @@ PPM_CONTEXT* PPM_CONTEXT::cutOff(int Order)
         {
         REMOVE:
             SpecialFreeUnit(this);
-            return NULL;
+            return nullptr;
         }
     }
     PrefetchData(Stats);
@@ -340,13 +340,13 @@ PPM_CONTEXT* PPM_CONTEXT::cutOff(int Order)
     for (p = Stats + (i = NumStats); p >= Stats; p--)
         if ((u8*)p->Successor < UnitsStart)
         {
-            p->Successor = NULL;
+            p->Successor = nullptr;
             SWAP(*p, Stats[i--]);
         }
         else if (Order < MaxOrder)
             P_CALL(cutOff);
         else
-            p->Successor = NULL;
+            p->Successor = nullptr;
     if (i != NumStats && Order)
     {
         NumStats = i;
@@ -377,11 +377,11 @@ PPM_CONTEXT* PPM_CONTEXT::removeBinConts(int Order)
         if ((u8*)p->Successor >= UnitsStart && Order < MaxOrder)
             P_CALL(removeBinConts);
         else
-            p->Successor = NULL;
+            p->Successor = nullptr;
         if (!p->Successor && (!Suffix->NumStats || Suffix->Flags == 0xFF))
         {
             FreeUnits(this, 1);
-            return NULL;
+            return nullptr;
         }
         else
             return this;
@@ -391,7 +391,7 @@ PPM_CONTEXT* PPM_CONTEXT::removeBinConts(int Order)
         if ((u8*)p->Successor >= UnitsStart && Order < MaxOrder)
             P_CALL(removeBinConts);
         else
-            p->Successor = NULL;
+            p->Successor = nullptr;
     return this;
 }
 
@@ -513,7 +513,7 @@ static PPM_CONTEXT* _FASTCALL ReduceOrder(PPM_CONTEXT::STATE* p, PPM_CONTEXT* pc
     {
         p1 = FoundState;
         FoundState = p;
-        p->Successor = CreateSuccessors(FALSE, NULL, pc);
+        p->Successor = CreateSuccessors(FALSE, nullptr, pc);
         FoundState = p1;
     }
     if (OrderFall == 1 && pc1 == MaxContext)
@@ -652,7 +652,7 @@ NO_LOOP:
     {
         PPM_CONTEXT* pc1 = (PPM_CONTEXT*)AllocContext();
         if (!pc1)
-            return NULL;
+            return nullptr;
 
         pc1->NumStats = ct.NumStats;
         pc1->Flags = ct.Flags;
@@ -667,7 +667,7 @@ NO_LOOP:
 
 static inline void UpdateModel(PPM_CONTEXT* MinContext)
 {
-    PPM_CONTEXT::STATE* p = NULL;
+    PPM_CONTEXT::STATE* p = nullptr;
     PPM_CONTEXT* FSuccessor = FoundState->Successor;
     PPM_CONTEXT* pc = MinContext->Suffix;
     PPM_CONTEXT* pc1 = MaxContext;
@@ -703,7 +703,7 @@ static inline void UpdateModel(PPM_CONTEXT* MinContext)
         }
     }
 
-    PPM_CONTEXT* Successor = 0;
+    PPM_CONTEXT* Successor = nullptr;
 
     if (!OrderFall && FSuccessor)
     {
@@ -828,7 +828,7 @@ inline void PPM_CONTEXT::encodeBinSymbol(int symbol)
         InitEsc = ExpEscape[bs >> 10];
         CharMask[rs.Symbol] = EscCount;
         NumMasked = PrevSuccess = 0;
-        FoundState = NULL;
+        FoundState = nullptr;
     }
 }
 inline void PPM_CONTEXT::decodeBinSymbol() const
@@ -854,7 +854,7 @@ inline void PPM_CONTEXT::decodeBinSymbol() const
         InitEsc = ExpEscape[bs >> 10];
         CharMask[rs.Symbol] = EscCount;
         NumMasked = PrevSuccess = 0;
-        FoundState = NULL;
+        FoundState = nullptr;
     }
 }
 inline void PPM_CONTEXT::update1(STATE* p)
@@ -898,7 +898,7 @@ inline void PPM_CONTEXT::encodeSymbol1(int symbol)
             SubRange.low = LoCnt;
             CharMask[p->Symbol] = EscCount;
             i = NumMasked = NumStats;
-            FoundState = NULL;
+            FoundState = nullptr;
             do
             {
                 CharMask[(--p)->Symbol] = EscCount;
@@ -938,7 +938,7 @@ inline void PPM_CONTEXT::decodeSymbol1()
             SubRange.low = HiCnt;
             CharMask[p->Symbol] = EscCount;
             i = NumMasked = NumStats;
-            FoundState = NULL;
+            FoundState = nullptr;
             do
             {
                 CharMask[(--p)->Symbol] = EscCount;
@@ -1182,7 +1182,7 @@ STOP_DECODING:
 static void _STDCALL StartModelRare(int MaxOrder, MR_METHOD MRMethod)
 {
     static bool first_time = true;
-    static PPM_CONTEXT* context = 0;
+    static PPM_CONTEXT* context = nullptr;
 
     if (first_time)
     {
@@ -1226,7 +1226,7 @@ static void _STDCALL StartModelRare(int MaxOrder, MR_METHOD MRMethod)
         }
 
         MaxContext = (PPM_CONTEXT*)AllocContext();
-        MaxContext->Suffix = NULL;
+        MaxContext->Suffix = nullptr;
 
         if (!trained_model || _PPMD_E_GETC(trained_model) > MaxOrder)
         {
@@ -1236,7 +1236,7 @@ static void _STDCALL StartModelRare(int MaxOrder, MR_METHOD MRMethod)
             {
                 MaxContext->Stats[i].Symbol = i;
                 MaxContext->Stats[i].Freq = 1;
-                MaxContext->Stats[i].Successor = NULL;
+                MaxContext->Stats[i].Successor = nullptr;
             }
         }
         else
@@ -1263,7 +1263,7 @@ static void _STDCALL StartModelRare(int MaxOrder, MR_METHOD MRMethod)
         ///        MaxContext->Suffix = NULL;
 
         MaxContext = context;
-        FoundState = 0;
+        FoundState = nullptr;
 
         /*
                 if( !trained_model || _PPMD_E_GETC(trained_model) > MaxOrder )

@@ -79,18 +79,18 @@ CGameObject::CGameObject() : SpatialBase(g_pGamePersistent->SpatialSpace), scrip
     m_bNonscriptUsable = true;
     set_tip_text_default();
     //
-    m_ai_obstacle = 0;
+    m_ai_obstacle = nullptr;
 
     init();
     //-----------------------------------------
     m_bCrPr_Activated = false;
     m_dwCrPr_ActivationStep = 0;
     m_spawn_time = 0;
-    m_ai_location = !GEnv.isDedicatedServer ? xr_new<CAI_ObjectLocation>() : 0;
+    m_ai_location = !GEnv.isDedicatedServer ? xr_new<CAI_ObjectLocation>() : nullptr;
     m_server_flags.one();
 
     m_callbacks = xr_new<CALLBACK_MAP>();
-    m_anim_mov_ctrl = 0;
+    m_anim_mov_ctrl = nullptr;
 }
 
 CGameObject::~CGameObject()
@@ -103,9 +103,9 @@ CGameObject::~CGameObject()
     xr_delete(m_ai_location);
     xr_delete(m_callbacks);
     xr_delete(m_ai_obstacle);
-    cNameVisual_set(0);
-    cName_set(0);
-    cNameSect_set(0);
+    cNameVisual_set(nullptr);
+    cName_set(nullptr);
+    cNameSect_set(nullptr);
 }
 
 void CGameObject::MakeMeCrow()
@@ -142,7 +142,7 @@ void CGameObject::cNameVisual_set(shared_str N)
         IRenderVisual* old_v = renderable.visual;
         NameVisual = N;
         renderable.visual = GEnv.Render->model_Create(N.c_str());
-        IKinematics* old_k = old_v ? old_v->dcast_PKinematics() : NULL;
+        IKinematics* old_k = old_v ? old_v->dcast_PKinematics() : nullptr;
         IKinematics* new_k = renderable.visual->dcast_PKinematics();
         /*
         if(old_k && new_k){
@@ -271,9 +271,9 @@ void CGameObject::PostLoad(LPCSTR section) {}
 
 void CGameObject::init()
 {
-    m_lua_game_object = 0;
+    m_lua_game_object = nullptr;
     m_script_clsid = -1;
-    m_ini_file = 0;
+    m_ini_file = nullptr;
     m_spawned = false;
 }
 
@@ -307,7 +307,7 @@ void CGameObject::net_Destroy()
     xr_delete(m_ini_file);
 
     if (Visual() && smart_cast<IKinematics*>(Visual()))
-        smart_cast<IKinematics*>(Visual())->Callback(0, 0);
+        smart_cast<IKinematics*>(Visual())->Callback(nullptr, nullptr);
     //
     VERIFY(getDestroy());
     // Leave the spatial base before deleting the collision form: ray and sphere queries were
@@ -319,7 +319,7 @@ void CGameObject::net_Destroy()
         shedule_unregister();
     // setDestroy (true); // commented in original src
     // remove visual
-    cNameVisual_set(0);
+    cNameVisual_set(nullptr);
     // ~
     setReady(FALSE);
 
@@ -336,9 +336,9 @@ void CGameObject::net_Destroy()
     {
         if (!Level().IsDemoPlayStarted())
         {
-            Level().SetControlEntity(0);
+            Level().SetControlEntity(nullptr);
         }
-        Level().SetEntity(0); // do not switch !!!
+        Level().SetEntity(nullptr); // do not switch !!!
     }
 
     Level().RemoveObject_From_4CrPr(this);
@@ -480,7 +480,7 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     else
     {
         //Alundaio:
-        //R_ASSERT(Level().Objects.net_Find(E->ID) == nullptr);
+        //R_ASSERT(!Level().Objects.net_Find(E->ID));
         if (const auto obj = Level().Objects.net_Find(E->ID))
         {
             Msg("! ERROR: CGameObject:net_spawn() Object with ID[%u] already exists! self=%s other=%s", E->ID, cName().c_str(), obj->cName().c_str());
@@ -630,9 +630,9 @@ bool CGameObject::net_Spawn(CSE_Abstract* DC)
     //
     PositionStack.clear();
     VERIFY(_valid(renderable.xform));
-    if (0 == Visual() && pSettings->line_exist(cNameSect(), "visual"))
+    if (!Visual() && pSettings->line_exist(cNameSect(), "visual"))
         cNameVisual_set(pSettings->r_string(cNameSect(), "visual"));
-    if (0 == CForm)
+    if (!CForm)
     {
         if (pSettings->line_exist(cNameSect(), "cform"))
         {
@@ -770,17 +770,17 @@ void CGameObject::spawn_supplies()
             if (n > 0)
                 j = atoi(_GetItem(V, 0, temp)); // count
 
-            if (NULL != strstr(V, "prob="))
+            if (nullptr != strstr(V, "prob="))
                 p = (float)atof(strstr(V, "prob=") + 5);
             if (fis_zero(p))
                 p = 1.f;
             if (!j)
                 j = 1;
-            if (NULL != strstr(V, "cond="))
+            if (nullptr != strstr(V, "cond="))
                 f_cond = (float)atof(strstr(V, "cond=") + 5);
-            bScope = (NULL != strstr(V, "scope"));
-            bSilencer = (NULL != strstr(V, "silencer"));
-            bLauncher = (NULL != strstr(V, "launcher"));
+            bScope = (nullptr != strstr(V, "scope"));
+            bSilencer = (nullptr != strstr(V, "silencer"));
+            bLauncher = (nullptr != strstr(V, "launcher"));
         }
         for (u32 i = 0; i < j; ++i)
         {
@@ -1269,7 +1269,7 @@ void CGameObject::SetKinematicsCallback(bool set)
     if (set)
         smart_cast<IKinematics*>(Visual())->Callback(VisualCallback, this);
     else
-        smart_cast<IKinematics*>(Visual())->Callback(0, 0);
+        smart_cast<IKinematics*>(Visual())->Callback(nullptr, nullptr);
 };
 
 void VisualCallback(IKinematics* tpKinematics)
@@ -1637,7 +1637,7 @@ void CGameObject::OnRender()
         render_box(Visual(), XFORM(), additional, false, color_rgba(0, 255, 0, 255));
     }
 
-    if (0)
+    if (false)
     {
         Fvector bc, bd;
         Visual()->getVisData().box.get_CD(bc, bd);

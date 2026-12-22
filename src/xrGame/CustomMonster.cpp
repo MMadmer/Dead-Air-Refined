@@ -95,12 +95,12 @@ CCustomMonster::CCustomMonster()
       // just to remove warning C4355 if we use this instead
       Feel::Vision(cast_game_object())
 {
-    m_sound_user_data_visitor = 0;
-    m_memory_manager = 0;
-    m_movement_manager = 0;
-    m_sound_player = 0;
+    m_sound_user_data_visitor = nullptr;
+    m_memory_manager = nullptr;
+    m_movement_manager = nullptr;
+    m_sound_player = nullptr;
     m_invulnerable = false;
-    m_moving_object = 0;
+    m_moving_object = nullptr;
 }
 
 CCustomMonster::~CCustomMonster()
@@ -624,7 +624,7 @@ void CCustomMonster::UpdatePositionAnimation()
 BOOL CCustomMonster::feel_visible_isRelevant(IGameObject* O)
 {
     CEntityAlive* E = smart_cast<CEntityAlive*>(O);
-    if (0 == E)
+    if (!E)
         return FALSE;
     if (E->g_Team() == g_Team())
         return FALSE;
@@ -1271,7 +1271,7 @@ void CCustomMonster::OnRender()
 																 velocity,
 																 collide_position,
 																 this,
-																 NULL,
+																 nullptr,
 																 temp_rq_results,
 																 & m_jump_picks,
 																 & m_jump_collide_tris,

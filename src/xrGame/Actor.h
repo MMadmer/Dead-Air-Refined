@@ -94,7 +94,7 @@ class CActor : public CEntityAlive,
     friend class CActorCondition;
 
 private:
-    typedef CEntityAlive inherited;
+    using inherited = CEntityAlive;
 
 public:
     CActor();

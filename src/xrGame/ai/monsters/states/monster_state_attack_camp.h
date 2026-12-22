@@ -8,24 +8,24 @@ class CStateMonsterAttackCamp : public CState<_Object>
     static constexpr float MIN_DISTANCE_TO_ENEMY = 20.f;
 
 private:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
     u32 m_target_node;
 
 public:
     CStateMonsterAttackCamp(_Object* obj);
 
-    virtual void initialize();
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual bool check_completion();
-    virtual bool check_start_conditions();
+    void initialize() override;
+    void finalize() override;
+    void critical_finalize() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    bool check_completion() override;
+    bool check_start_conditions() override;
 
-    virtual void check_force_state();
-    virtual void reselect_state();
-    virtual void setup_substates();
+    void check_force_state() override;
+    void reselect_state() override;
+    void setup_substates() override;
 };
 
 #include "monster_state_attack_camp_inline.h"

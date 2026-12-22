@@ -10,7 +10,7 @@
 class CScope final : public CInventoryItemObject
 {
 protected:
-    typedef CInventoryItemObject inherited;
+    using inherited = CInventoryItemObject;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

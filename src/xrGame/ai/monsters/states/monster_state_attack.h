@@ -7,8 +7,8 @@ template <typename _Object>
 class CStateMonsterAttack : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
     using inherited::object;
 
     u32 m_time_next_run_away;
@@ -18,12 +18,12 @@ protected:
 public:
     CStateMonsterAttack(_Object* obj);
     CStateMonsterAttack(_Object* obj, state_ptr state_run, state_ptr state_melee);
-    virtual ~CStateMonsterAttack();
+    ~CStateMonsterAttack() override;
 
-    virtual void initialize();
-    virtual void execute();
-    virtual void setup_substates();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void initialize() override;
+    void execute() override;
+    void setup_substates() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 protected:
     bool check_steal_state();
     bool check_find_enemy_state();

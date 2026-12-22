@@ -229,7 +229,7 @@ void CStats::OnRender()
     {
         GEnv.DU->EnsureDeviceResources();
         CSound_stats_ext snd_stat_ext;
-        GEnv.Sound->statistic(0, &snd_stat_ext);
+        GEnv.Sound->statistic(nullptr, &snd_stat_ext);
         auto _I = snd_stat_ext.items.begin();
         auto _E = snd_stat_ext.items.end();
         for (; _I != _E; ++_I)

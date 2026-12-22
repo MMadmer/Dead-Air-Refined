@@ -8,7 +8,7 @@ class CPhysicsShellHolder;
 
 class CPHCollisionDamageReceiver : public ICollisionDamageReceiver
 {
-    typedef std::pair<u16, float> SControledBone;
+    using SControledBone = std::pair<u16, float>;
     using DAMAGE_CONTROLED_BONES_V = xr_vector<SControledBone>;
     using DAMAGE_BONES_I = DAMAGE_CONTROLED_BONES_V::iterator;
     struct SFind
@@ -34,5 +34,5 @@ private:
     }
     //	static	void 						CollisionCallback			(bool& do_colide,bool bo1,dContact& c,SGameMtl*
     // material_1,SGameMtl* material_2)	;
-    void CollisionHit(u16 source_id, u16 bone_id, float power, const Fvector& dir, Fvector& pos);
+    void CollisionHit(u16 source_id, u16 bone_id, float power, const Fvector& dir, Fvector& pos) override;
 };

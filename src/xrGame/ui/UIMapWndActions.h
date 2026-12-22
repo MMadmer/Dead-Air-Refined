@@ -9,11 +9,11 @@ class CUILevelMap;
 class CMapActionPlanner : public CActionPlanner<CUIMapWnd, true>
 {
 private:
-    typedef CActionPlanner<CUIMapWnd, true> inherited;
+    using inherited = CActionPlanner<CUIMapWnd, true>;
 
 public:
     CMapActionPlanner();
-    virtual ~CMapActionPlanner();
-    virtual void setup(CUIMapWnd* object);
-    virtual LPCSTR object_name() const;
+    ~CMapActionPlanner() override;
+    void setup(CUIMapWnd* object) override;
+    LPCSTR object_name() const override;
 };

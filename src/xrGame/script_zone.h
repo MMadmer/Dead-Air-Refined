@@ -17,23 +17,23 @@ class CScriptGameObject;
 class CScriptZone : public CSpaceRestrictor, public Feel::Touch
 {
 public:
-    typedef CSpaceRestrictor inherited;
+    using inherited = CSpaceRestrictor;
 
     CScriptZone();
-    virtual ~CScriptZone();
-    virtual void reinit();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O);
-    virtual void shedule_Update(u32 dt);
-    virtual void feel_touch_new(IGameObject* O);
-    virtual void feel_touch_delete(IGameObject* O);
-    virtual bool feel_touch_contact(IGameObject* O);
+    ~CScriptZone() override;
+    void reinit() override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Relcase(IGameObject* O) override;
+    void shedule_Update(u32 dt) override;
+    void feel_touch_new(IGameObject* O) override;
+    void feel_touch_delete(IGameObject* O) override;
+    bool feel_touch_contact(IGameObject* O) override;
     bool active_contact(u16 id) const;
-    virtual bool IsVisibleForZones() { return false; }
-    virtual bool register_schedule() const { return true; }
+    bool IsVisibleForZones() override { return false; }
+    bool register_schedule() const override { return true; }
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRender() override;
 #endif
 
 private:

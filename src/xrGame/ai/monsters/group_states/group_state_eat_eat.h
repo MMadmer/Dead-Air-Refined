@@ -7,21 +7,21 @@ class CStateGroupEating : public CState<_Object>
     static constexpr u32 TIME_TO_EAT = 20000;
 
 protected:
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
 
     CEntityAlive* corpse;
     u32 time_last_eat;
 
 public:
     CStateGroupEating(_Object* obj);
-    virtual ~CStateGroupEating();
+    ~CStateGroupEating() override;
 
-    virtual void initialize();
-    virtual void execute();
+    void initialize() override;
+    void execute() override;
 
-    virtual bool check_start_conditions();
-    virtual bool check_completion();
-    virtual void remove_links(IGameObject* object);
+    bool check_start_conditions() override;
+    bool check_completion() override;
+    void remove_links(IGameObject* object) override;
 };
 
 #include "group_state_eat_eat_inline.h"

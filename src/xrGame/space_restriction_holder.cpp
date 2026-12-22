@@ -91,7 +91,7 @@ SpaceRestrictionHolder::CBaseRestrictionPtr CSpaceRestrictionHolder::restriction
     std::lock_guard lock(space_restriction_lock());
 
     if (!xr_strlen(space_restrictors))
-        return (0);
+        return (nullptr);
 
     space_restrictors = normalize_string(space_restrictors);
 

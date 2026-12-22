@@ -18,7 +18,7 @@ class CKinematics;
 class CWallmarksEngine
 {
 public:
-    typedef WallmarksEngine::wm_slot wm_slot;
+    using wm_slot = WallmarksEngine::wm_slot;
 
 public:
     struct static_wallmark

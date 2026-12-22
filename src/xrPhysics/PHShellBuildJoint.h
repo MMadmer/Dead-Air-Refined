@@ -181,7 +181,7 @@ IC CPhysicsJoint* BuildGenericJoint(const IBoneData& bone_data, CPhysicsElement*
 }
 IC CPhysicsJoint* BuildJoint(const IBoneData& bone_data, CPhysicsElement* root_e, CPhysicsElement* E)
 {
-    CPhysicsJoint* J = 0;
+    CPhysicsJoint* J = nullptr;
     const SJointIKData& joint_data = bone_data.get_IK_data();
     switch (joint_data.type)
     {

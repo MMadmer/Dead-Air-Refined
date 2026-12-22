@@ -28,13 +28,13 @@ private:
         u16 count_of_ammo;
     };
 
-    typedef xr_vector<spawn_item> respawn_collection;
-    typedef respawn_collection::iterator respawn_iter;
+    using respawn_collection = xr_vector<spawn_item>;
+    using respawn_iter = respawn_collection::iterator;
 
-    typedef xr_vector<section_item> section_items;
-    typedef section_items::iterator section_items_iter;
-    typedef AssociativeVector<shared_str, section_items*> respawn_sections_map;
-    typedef respawn_sections_map::iterator respawn_section_iter;
+    using section_items = xr_vector<section_item>;
+    using section_items_iter = section_items::iterator;
+    using respawn_sections_map = AssociativeVector<shared_str, section_items*>;
+    using respawn_section_iter = respawn_sections_map::iterator;
 
     NET_Packet spawn_packet_store;
     xrServer* m_server;

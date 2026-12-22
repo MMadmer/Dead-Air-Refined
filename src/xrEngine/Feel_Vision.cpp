@@ -27,7 +27,7 @@ IC bool feel_vision_callback(collide::rq_result& result, LPVOID params)
     SFeelParam* fp = (SFeelParam*)params;
     float vis = fp->parent->feel_vision_mtl_transp(result.O, result.element);
     fp->vis *= vis;
-    if (NULL == result.O && fis_zero(vis))
+    if (!result.O && fis_zero(vis))
     {
         CDB::TRI* T = g_pGameLevel->ObjectSpace.GetStaticTris() + result.element;
         Fvector* V = g_pGameLevel->ObjectSpace.GetStaticVerts();
@@ -175,7 +175,7 @@ void Vision::o_trace(Fvector& P, float dt, float vis_threshold, u32 ray_flags)
 void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float vis_threshold, u32 ray_flags)
 {
     feel_visible_Item* I = &item;
-    if (0 == I->O->GetCForm())
+    if (!I->O->GetCForm())
     {
         I->fuzzy = -1;
         I->trace_vis = 0.f;
@@ -238,7 +238,7 @@ void Vision::o_trace_item(feel_visible_Item& item, Fvector& P, float dt, float v
                 // (feel_vision_callback does not filter self). The ignore_object parameter is
                 // already honoured by CObjectSpace::_RayQuery2.
                 if (g_pGameLevel->ObjectSpace.RayQuery(
-                        RQR, RD, feel_vision_callback, &feel_params, NULL, const_cast<IGameObject*>(m_owner)))
+                        RQR, RD, feel_vision_callback, &feel_params, nullptr, const_cast<IGameObject*>(m_owner)))
                 {
                     I->Cache_vis = feel_params.vis;
                     I->Cache.set(P, D, f, true);

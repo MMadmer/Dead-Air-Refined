@@ -33,7 +33,7 @@
 
 #include <cstring>
 #include <mutex>
-#include <stdarg.h>
+#include <cstdarg>
 
 Flags32 g_LuaDebug;
 int g_LuaDumpDepth = 0;
@@ -185,7 +185,7 @@ void CScriptEngine::reinit()
 
 void CScriptEngine::print_stack(lua_State* L)
 {
-    if (L == nullptr)
+    if (!L)
         L = lua();
 
     // this runs from the FAILURE handler; if the VM is gone (torn down, the fault came
@@ -415,7 +415,7 @@ bool CScriptEngine::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
     if (debugger())
         errFuncId = debugger()->PrepareLua(lua());
 #endif
-    if (0) //.
+    if (false) //.
     {
         for (int i = 0; lua_type(lua(), -i - 1); i++)
             Msg("%2d : %s", -i - 1, lua_typename(lua(), lua_type(lua(), -i - 1)));

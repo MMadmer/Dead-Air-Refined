@@ -10,11 +10,11 @@ struct SStatDetailBData : public ISerializable
     s32 int_points;
     shared_str str_value;
 
-    virtual void save(IWriter& stream);
-    virtual void load(IReader& stream);
+    void save(IWriter& stream) override;
+    void load(IReader& stream) override;
 };
 
-typedef xr_vector<SStatDetailBData> vStatDetailData;
+using vStatDetailData = xr_vector<SStatDetailBData>;
 
 struct SStatSectionData : public ISerializable
 {
@@ -23,9 +23,9 @@ struct SStatSectionData : public ISerializable
 
     SStatDetailBData& GetData(const shared_str&);
     s32 GetTotalPoints() const;
-    virtual void save(IWriter& stream);
-    virtual void load(IReader& stream);
+    void save(IWriter& stream) override;
+    void load(IReader& stream) override;
 };
 
-typedef xr_vector<SStatSectionData> vStatSectionData;
-typedef CALifeAbstractRegistry<u16, vStatSectionData> CActorStatisticRegistry;
+using vStatSectionData = xr_vector<SStatSectionData>;
+using CActorStatisticRegistry = CALifeAbstractRegistry<u16, vStatSectionData>;

@@ -17,9 +17,9 @@
 
 class CAI_Stalker;
 
-typedef CWrapperAbstract2<CAI_Stalker, CPropertyEvaluator> CStalkerPropertyEvaluator;
-typedef CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorConst> CStalkerPropertyEvaluatorConst;
-typedef CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorMember> CStalkerPropertyEvaluatorMember;
+using CStalkerPropertyEvaluator = CWrapperAbstract2<CAI_Stalker, CPropertyEvaluator>;
+using CStalkerPropertyEvaluatorConst = CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorConst>;
+using CStalkerPropertyEvaluatorMember = CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorMember>;
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerPropertyEvaluatorALife
@@ -28,11 +28,11 @@ typedef CWrapperAbstract2<CAI_Stalker, CPropertyEvaluatorMember> CStalkerPropert
 class CStalkerPropertyEvaluatorALife : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorALife(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorALife(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -42,11 +42,11 @@ public:
 class CStalkerPropertyEvaluatorAlive : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorAlive(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorAlive(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -56,11 +56,11 @@ public:
 class CStalkerPropertyEvaluatorItems : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorItems(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorItems(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -70,7 +70,7 @@ public:
 class CStalkerPropertyEvaluatorEnemies : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 protected:
     u32 m_time_to_wait;
@@ -78,8 +78,8 @@ protected:
 
 public:
     CStalkerPropertyEvaluatorEnemies(
-        CAI_Stalker* object = 0, LPCSTR evaluator_name = "", u32 time_to_wait = 0, const bool* dont_wait = 0);
-    virtual _value_type evaluate();
+        CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "", u32 time_to_wait = 0, const bool* dont_wait = nullptr);
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -89,11 +89,11 @@ public:
 class CStalkerPropertyEvaluatorSeeEnemy : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorSeeEnemy(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorSeeEnemy(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -103,11 +103,11 @@ public:
 class CStalkerPropertyEvaluatorEnemySeeMe : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorEnemySeeMe(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorEnemySeeMe(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -117,11 +117,11 @@ public:
 class CStalkerPropertyEvaluatorItemToKill : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorItemToKill(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorItemToKill(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -131,11 +131,11 @@ public:
 class CStalkerPropertyEvaluatorItemCanKill : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorItemCanKill(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorItemCanKill(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -145,11 +145,11 @@ public:
 class CStalkerPropertyEvaluatorFoundItemToKill : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorFoundItemToKill(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorFoundItemToKill(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -159,11 +159,11 @@ public:
 class CStalkerPropertyEvaluatorFoundAmmo : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorFoundAmmo(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorFoundAmmo(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -173,14 +173,14 @@ public:
 class CStalkerPropertyEvaluatorReadyToKill : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 private:
     u32 m_min_ammo_count;
 
 public:
-    CStalkerPropertyEvaluatorReadyToKill(CAI_Stalker* object = 0, LPCSTR evaluator_name = "", u32 min_ammo_count = 0);
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorReadyToKill(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "", u32 min_ammo_count = 0);
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -190,12 +190,12 @@ public:
 class CStalkerPropertyEvaluatorReadyToKillSmartCover : public CStalkerPropertyEvaluatorReadyToKill
 {
 protected:
-    typedef CStalkerPropertyEvaluatorReadyToKill inherited;
+    using inherited = CStalkerPropertyEvaluatorReadyToKill;
 
 public:
     CStalkerPropertyEvaluatorReadyToKillSmartCover(
-        CAI_Stalker* object = 0, LPCSTR evaluator_name = "", u32 min_ammo_count = 0);
-    virtual _value_type evaluate();
+        CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "", u32 min_ammo_count = 0);
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -205,11 +205,11 @@ public:
 class CStalkerPropertyEvaluatorReadyToDetour : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorReadyToDetour(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorReadyToDetour(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -219,11 +219,11 @@ public:
 class CStalkerPropertyEvaluatorAnomaly : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorAnomaly(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorAnomaly(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -233,11 +233,11 @@ public:
 class CStalkerPropertyEvaluatorInsideAnomaly : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorInsideAnomaly(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorInsideAnomaly(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -247,11 +247,11 @@ public:
 class CStalkerPropertyEvaluatorPanic : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorPanic(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorPanic(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -261,11 +261,11 @@ public:
 class CStalkerPropertyEvaluatorSmartTerrainTask : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorSmartTerrainTask(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorSmartTerrainTask(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -275,11 +275,11 @@ public:
 class CStalkerPropertyEvaluatorEnemyReached : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorEnemyReached(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorEnemyReached(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -289,11 +289,11 @@ public:
 class CStalkerPropertyEvaluatorPlayerOnThePath : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorPlayerOnThePath(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorPlayerOnThePath(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -303,11 +303,11 @@ public:
 class CStalkerPropertyEvaluatorEnemyCriticallyWounded : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorEnemyCriticallyWounded(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorEnemyCriticallyWounded(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -317,11 +317,11 @@ public:
 class CStalkerPropertyEvaluatorShouldThrowGrenade : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorShouldThrowGrenade(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorShouldThrowGrenade(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -331,11 +331,11 @@ public:
 class CStalkerPropertyEvaluatorTooFarToKillEnemy : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorTooFarToKillEnemy(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorTooFarToKillEnemy(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -345,11 +345,11 @@ public:
 class CStalkerPropertyEvaluatorLowCover : public CStalkerPropertyEvaluator
 {
 protected:
-    typedef CStalkerPropertyEvaluator inherited;
+    using inherited = CStalkerPropertyEvaluator;
 
 public:
-    CStalkerPropertyEvaluatorLowCover(CAI_Stalker* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    CStalkerPropertyEvaluatorLowCover(CAI_Stalker* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 #include "stalker_property_evaluators_inline.h"

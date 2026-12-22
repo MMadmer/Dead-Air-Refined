@@ -11,7 +11,7 @@ class CUIComboBox;
 
 class CUIMpPlayersAdm final : public CUIWindow, public CUIWndCallback
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     CUIListBox* m_pPlayersList;
     CUI3tButton* m_pRefreshBtn;
     CUI3tButton* m_pScreenAllBtn;
@@ -31,7 +31,7 @@ public:
     ~CUIMpPlayersAdm() override;
     void Init(CUIXml& xml_doc);
     void RefreshPlayersList();
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
     void FillPlayersList(u32 const);
     void SetMaxPingLimit();
     void SetMaxPingLimitText();

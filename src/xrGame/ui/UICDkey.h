@@ -5,26 +5,26 @@
 class CUICDkey final : public CUIEditBox
 {
 private:
-    typedef CUIEditBox inherited;
+    using inherited = CUIEditBox;
 
 public:
     CUICDkey();
-    virtual void SetText(LPCSTR str) {}
+    void SetText(LPCSTR str) override {}
     virtual LPCSTR GetText();
 
     // CUIOptionsItem
-    virtual void SetCurrentOptValue(); // opt->current
-    virtual void SaveBackUpOptValue(); // current->backup
-    virtual void SaveOptValue(); // current->opt
-    virtual void UndoOptValue(); // backup->current
-    virtual bool IsChangedOptValue() const; // backup!=current
+    void SetCurrentOptValue() override; // opt->current
+    void SaveBackUpOptValue() override; // current->backup
+    void SaveOptValue() override; // current->opt
+    void UndoOptValue() override; // backup->current
+    bool IsChangedOptValue() const override; // backup!=current
 
     void CreateCDKeyEntry();
     void assign_callbacks();
 
-    virtual void Show(bool status);
-    virtual void Draw();
-    virtual void OnFocusLost();
+    void Show(bool status) override;
+    void Draw() override;
+    void OnFocusLost() override;
 
     pcstr GetDebugType() override { return "CUICDkey"; }
 
@@ -39,7 +39,7 @@ private:
 class CUIMPPlayerName final : public CUIEditBox
 {
 private:
-    typedef CUIEditBox inherited;
+    using inherited = CUIEditBox;
 
 public:
     CUIMPPlayerName() = default;

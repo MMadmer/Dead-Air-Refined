@@ -16,7 +16,7 @@ CUIGameLog::CUIGameLog()
 {
     kill_msg_height = 20;
     txt_color = 0xff000000;
-    m_pFont = NULL;
+    m_pFont = nullptr;
 }
 
 CUIStatic* CUIGameLog::AddLogMessage(LPCSTR msg)

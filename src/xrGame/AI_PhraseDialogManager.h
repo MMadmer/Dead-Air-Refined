@@ -11,7 +11,7 @@
 
 class CAI_PhraseDialogManager : public CPhraseDialogManager
 {
-    typedef CPhraseDialogManager inherited;
+    using inherited = CPhraseDialogManager;
 
 public:
     CAI_PhraseDialogManager();

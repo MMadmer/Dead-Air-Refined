@@ -20,7 +20,7 @@ void xrServer::SLS_Default()
 
 #ifdef USE_DESIGNER_KEY
     bool _designer = !!strstr(Core.Params, "-designer");
-    CSE_ALifeCreatureActor* _actor = 0;
+    CSE_ALifeCreatureActor* _actor = nullptr;
 #endif
 
     string_path fn_spawn;

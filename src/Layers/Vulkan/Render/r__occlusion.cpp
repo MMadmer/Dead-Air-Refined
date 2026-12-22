@@ -5,7 +5,7 @@
 
 namespace xray::render::RENDER_NAMESPACE
 {
-R_occlusion::~R_occlusion(void) { occq_destroy(); }
+R_occlusion::~R_occlusion() { occq_destroy(); }
 void R_occlusion::occq_create(u32 limit)
 {
     ZoneScoped;
@@ -68,7 +68,7 @@ void R_occlusion::recycle_slot(u32 slot)
         pool.emplace(pool.begin() + index + 1, std::move(query));
     }
 
-    used[slot].Q = 0;
+    used[slot].Q = nullptr;
     fids.emplace_back(slot);
 }
 

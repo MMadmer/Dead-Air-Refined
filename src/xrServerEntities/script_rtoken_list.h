@@ -11,7 +11,7 @@
 class CScriptRTokenList
 {
 public:
-    typedef xr_vector<shared_str> RTOKEN_LIST;
+    using RTOKEN_LIST = xr_vector<shared_str>;
 
 protected:
     RTOKEN_LIST m_values;

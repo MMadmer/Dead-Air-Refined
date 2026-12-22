@@ -16,7 +16,7 @@ template <typename _object_type>
 class CActionPlannerScript : public CScriptActionPlanner
 {
 protected:
-    typedef CScriptActionPlanner inherited;
+    using inherited = CScriptActionPlanner;
 
 public:
     _object_type* m_object;

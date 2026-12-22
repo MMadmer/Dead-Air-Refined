@@ -12,29 +12,29 @@
 class CExplosiveItem : public CInventoryItemObject, public CDelayedActionFuse, public CExplosive
 {
 private:
-    typedef CInventoryItemObject inherited;
+    using inherited = CInventoryItemObject;
 
 public:
-    CExplosiveItem(void);
-    virtual ~CExplosiveItem(void);
+    CExplosiveItem();
+    ~CExplosiveItem() override;
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC) { return CInventoryItemObject::net_Spawn(DC); }
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P) { CInventoryItemObject::net_Export(P); }
-    virtual void net_Import(NET_Packet& P) { CInventoryItemObject::net_Import(P); }
-    virtual void net_Relcase(IGameObject* O);
-    virtual CGameObject* cast_game_object() { return this; }
-    virtual CExplosive* cast_explosive() { return this; }
-    virtual IDamageSource* cast_IDamageSource() { return CExplosive::cast_IDamageSource(); }
-    virtual void GetRayExplosionSourcePos(Fvector& pos);
-    virtual void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos);
-    virtual void OnEvent(NET_Packet& P, u16 type);
-    virtual void Hit(SHit* pHDS);
-    virtual void shedule_Update(u32 dt);
-    virtual bool shedule_Needed();
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override { return CInventoryItemObject::net_Spawn(DC); }
+    void net_Destroy() override;
+    void net_Export(NET_Packet& P) override { CInventoryItemObject::net_Export(P); }
+    void net_Import(NET_Packet& P) override { CInventoryItemObject::net_Import(P); }
+    void net_Relcase(IGameObject* O) override;
+    CGameObject* cast_game_object() override { return this; }
+    CExplosive* cast_explosive() override { return this; }
+    IDamageSource* cast_IDamageSource() override { return CExplosive::cast_IDamageSource(); }
+    void GetRayExplosionSourcePos(Fvector& pos) override;
+    void ActivateExplosionBox(const Fvector& size, Fvector& in_out_pos) override;
+    void OnEvent(NET_Packet& P, u16 type) override;
+    void Hit(SHit* pHDS) override;
+    void shedule_Update(u32 dt) override;
+    bool shedule_Needed() override;
 
-    virtual void UpdateCL();
-    virtual void ChangeCondition(float fDeltaCondition) { CInventoryItem::ChangeCondition(fDeltaCondition); };
-    virtual void StartTimerEffects();
+    void UpdateCL() override;
+    void ChangeCondition(float fDeltaCondition) override { CInventoryItem::ChangeCondition(fDeltaCondition); };
+    void StartTimerEffects() override;
 };

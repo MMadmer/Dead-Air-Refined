@@ -24,11 +24,11 @@ TEMPLATE_SPECIALIZATION
 class CIni_IdToIndex
 {
 public:
-    typedef T_INDEX index_type;
-    typedef T_ID id_type;
+    using index_type = T_INDEX;
+    using id_type = T_ID;
 
 protected:
-    typedef xr_vector<ITEM_DATA> T_VECTOR;
+    using T_VECTOR = xr_vector<ITEM_DATA>;
     static T_VECTOR* m_pItemDataVector;
 
     template <bool isNum>
@@ -74,7 +74,7 @@ public:
         const ITEM_DATA* item = GetById(str_id, no_assert);
         return item ? item->index : default_index;
     }
-    static const T_ID IndexToId(T_INDEX index, T_ID default_id = NULL, bool no_assert = false)
+    static const T_ID IndexToId(T_INDEX index, T_ID default_id = nullptr, bool no_assert = false)
     {
         const ITEM_DATA* item = GetByIndex(index, no_assert);
         return item ? item->id : default_id;
@@ -86,12 +86,12 @@ public:
 };
 
 TEMPLATE_SPECIALIZATION
-typename CSINI_IdToIndex::T_VECTOR* CSINI_IdToIndex::m_pItemDataVector = NULL;
+typename CSINI_IdToIndex::T_VECTOR* CSINI_IdToIndex::m_pItemDataVector = nullptr;
 
 TEMPLATE_SPECIALIZATION
-LPCSTR CSINI_IdToIndex::section_name = NULL;
+LPCSTR CSINI_IdToIndex::section_name = nullptr;
 TEMPLATE_SPECIALIZATION
-LPCSTR CSINI_IdToIndex::line_name = NULL;
+LPCSTR CSINI_IdToIndex::line_name = nullptr;
 
 TEMPLATE_SPECIALIZATION
 const ITEM_DATA* CSINI_IdToIndex::GetById(const T_ID& str_id, bool no_assert)
@@ -106,7 +106,7 @@ const ITEM_DATA* CSINI_IdToIndex::GetById(const T_ID& str_id, bool no_assert)
     if (m_pItemDataVector->end() == it)
     {
         R_ASSERT3(no_assert, "item not found, id", str_id.c_str());
-        return NULL;
+        return nullptr;
     }
 
     return &(*it);
@@ -119,7 +119,7 @@ const ITEM_DATA* CSINI_IdToIndex::GetByIndex(T_INDEX index, bool no_assert)
     {
         if (!no_assert)
             xrDebug::Fatal(DEBUG_INFO, "item by index not found in section %s, line %s", section_name, line_name);
-        return NULL;
+        return nullptr;
     }
     return &(m_pItemDataVector->at(index));
 }

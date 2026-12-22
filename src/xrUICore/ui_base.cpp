@@ -108,7 +108,7 @@ sPoly2D* C2DFrustum::ClipPoly(sPoly2D& S, sPoly2D& D) const
 
         // here we end up with complete polygon in 'dest' which is inside plane #i
         if (dest->size() < 3)
-            return 0;
+            return nullptr;
     }
     return dest;
 }
@@ -189,7 +189,7 @@ void UICore::PopScissor()
     m_Scissors.pop();
 
     if (m_Scissors.empty())
-        GEnv.UIRender->SetScissor(NULL);
+        GEnv.UIRender->SetScissor(nullptr);
     else
     {
         const Frect& top = m_Scissors.top();
@@ -348,7 +348,7 @@ shared_str UICore::get_xml_name(pcstr path, pcstr fn)
     if (!is_widescreen())
     {
         xr_sprintf(str, "%s", fn);
-        if (NULL == strext(fn))
+        if (!strext(fn))
             xr_strcat(str, ".xml");
     }
     else
@@ -366,7 +366,7 @@ shared_str UICore::get_xml_name(pcstr path, pcstr fn)
         if (!FS.exist(str_, "$game_config$", path, str))
         {
             xr_sprintf(str, "%s", fn);
-            if (nullptr == strext(fn))
+            if (!strext(fn))
                 xr_strcat(str, ".xml");
         }
     }

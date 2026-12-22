@@ -46,9 +46,9 @@ protected:
     };
 
 public:
-    typedef xr_vector<CObjectItemAbstract*> OBJECT_ITEM_STORAGE;
-    typedef OBJECT_ITEM_STORAGE::iterator iterator;
-    typedef OBJECT_ITEM_STORAGE::const_iterator const_iterator;
+    using OBJECT_ITEM_STORAGE = xr_vector<CObjectItemAbstract*>;
+    using iterator = OBJECT_ITEM_STORAGE::iterator;
+    using const_iterator = OBJECT_ITEM_STORAGE::const_iterator;
 
 protected:
     mutable OBJECT_ITEM_STORAGE m_clsids;

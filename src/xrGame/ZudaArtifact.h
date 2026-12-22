@@ -9,13 +9,13 @@
 class CZudaArtefact : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CZudaArtefact(void);
-    virtual ~CZudaArtefact(void);
+    CZudaArtefact();
+    ~CZudaArtefact() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
 };

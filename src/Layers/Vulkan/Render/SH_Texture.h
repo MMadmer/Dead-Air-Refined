@@ -245,5 +245,5 @@ struct resptrcode_texture : public resptr_base<CTexture>
     bool bump_exist() { return 0 != bump_get().size(); }
 };
 
-typedef resptr_core<CTexture, resptrcode_texture> ref_texture;
+using ref_texture = resptr_core<CTexture, resptrcode_texture>;
 } // namespace xray::render::RENDER_NAMESPACE

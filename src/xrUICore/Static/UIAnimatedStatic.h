@@ -3,7 +3,7 @@
 
 class XRUICORE_API CUIAnimatedStatic final : public CUIStatic
 {
-    typedef CUIStatic inherited;
+    using inherited = CUIStatic;
 
     // Количество кадров анимации
     u32 m_uFrameCount{};
@@ -79,7 +79,7 @@ public:
         m_bCyclic = cyclic;
     }
 
-    virtual void Update();
+    void Update() override;
 
     pcstr GetDebugType() override { return "CUIAnimatedStatic"; }
 };

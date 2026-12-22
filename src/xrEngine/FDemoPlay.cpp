@@ -26,8 +26,8 @@ CDemoPlay::CDemoPlay(const char* name, float ms, u32 cycles, float life_time)
     fSpeed = ms;
     dwCyclesLeft = cycles ? cycles : 1;
 
-    m_pMotion = 0;
-    m_MParam = 0;
+    m_pMotion = nullptr;
+    m_MParam = nullptr;
     string_path nm, fn;
     xr_strcpy(nm, sizeof(nm), name);
     pstr extp = strext(nm);

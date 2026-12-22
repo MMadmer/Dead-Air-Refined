@@ -14,7 +14,7 @@ const u32 pmt_global_failed_duration = 3000;
 // Construction / Destruction
 //////////////////////////////////////////////////////////////////////////
 
-CControlPathBuilderBase::CControlPathBuilderBase() { m_cover_approach = 0; }
+CControlPathBuilderBase::CControlPathBuilderBase() { m_cover_approach = nullptr; }
 CControlPathBuilderBase::~CControlPathBuilderBase() { xr_delete(m_cover_approach); }
 void CControlPathBuilderBase::reinit()
 {

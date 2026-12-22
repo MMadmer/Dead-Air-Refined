@@ -13,20 +13,20 @@ struct SIconLayer
 
 class CUIInventoryCellItem : public CUICellItem
 {
-    typedef CUICellItem inherited;
+    using inherited = CUICellItem;
 
     xr_vector<SIconLayer*> m_layers;
 
 public:
     CUIInventoryCellItem(CInventoryItem* itm);
 
-    virtual bool EqualTo(CUICellItem* itm);
-    virtual void UpdateItemText();
-    CUIDragItem* CreateDragItem();
-    virtual bool IsHelper();
-    virtual void SetIsHelper(bool is_helper);
+    bool EqualTo(CUICellItem* itm) override;
+    void UpdateItemText() override;
+    CUIDragItem* CreateDragItem() override;
+    bool IsHelper() override;
+    void SetIsHelper(bool is_helper) override;
     bool IsHelperOrHasHelperChild();
-    void Update();
+    void Update() override;
     CInventoryItem* object() { return (CInventoryItem*)m_pData; }
 
     //Alundaio
@@ -43,17 +43,17 @@ public:
 
 class CUIAmmoCellItem final : public CUIInventoryCellItem
 {
-    typedef CUIInventoryCellItem inherited;
+    using inherited = CUIInventoryCellItem;
 
 protected:
-    virtual void UpdateItemText();
+    void UpdateItemText() override;
 
 public:
     CUIAmmoCellItem(CWeaponAmmo* itm);
 
     u32 CalculateAmmoCount();
-    virtual bool EqualTo(CUICellItem* itm);
-    virtual CUIDragItem* CreateDragItem();
+    bool EqualTo(CUICellItem* itm) override;
+    CUIDragItem* CreateDragItem() override;
     CWeaponAmmo* object() { return (CWeaponAmmo*)m_pData; }
 
     pcstr GetDebugType() override { return "CUIAmmoCellItem"; }
@@ -61,7 +61,7 @@ public:
 
 class CUIWeaponCellItem final : public CUIInventoryCellItem
 {
-    typedef CUIInventoryCellItem inherited;
+    using inherited = CUIInventoryCellItem;
 
 public:
     enum eAddonType
@@ -86,15 +86,15 @@ protected:
 
 public:
     CUIWeaponCellItem(CWeapon* itm);
-    virtual ~CUIWeaponCellItem();
-    virtual void Update();
-    virtual void Draw();
-    virtual void SetTextureColor(u32 color);
+    ~CUIWeaponCellItem() override;
+    void Update() override;
+    void Draw() override;
+    void SetTextureColor(u32 color) override;
 
     CWeapon* object() { return (CWeapon*)m_pData; }
-    virtual void OnAfterChild(CUIDragDropListEx* parent_list);
-    virtual CUIDragItem* CreateDragItem();
-    virtual bool EqualTo(CUICellItem* itm);
+    void OnAfterChild(CUIDragDropListEx* parent_list) override;
+    CUIDragItem* CreateDragItem() override;
+    bool EqualTo(CUICellItem* itm) override;
     CUIStatic* get_addon_static(u32 idx) { return m_addons[idx]; }
 
     pcstr GetDebugType() override { return "CUIWeaponCellItem"; }
@@ -107,5 +107,5 @@ class CBuyItemCustomDrawCell final : public ICustomDrawCellItem
 
 public:
     CBuyItemCustomDrawCell(LPCSTR str, CGameFont* pFont);
-    virtual void OnDraw(CUICellItem* cell);
+    void OnDraw(CUICellItem* cell) override;
 };

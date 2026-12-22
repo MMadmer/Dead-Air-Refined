@@ -23,7 +23,7 @@ extern void setup_location_types_line(GameGraph::TERRAIN_VECTOR& m_vertex_types,
 
 CSE_ALifeItemWeapon* CSE_ALifeOnlineOfflineGroup::tpfGetBestWeapon(ALife::EHitType& tHitType, float& fHitPower)
 {
-    return (0);
+    return (nullptr);
 }
 
 ALife::EMeetActionType CSE_ALifeOnlineOfflineGroup::tfGetActionType(
@@ -33,7 +33,7 @@ ALife::EMeetActionType CSE_ALifeOnlineOfflineGroup::tfGetActionType(
 }
 
 bool CSE_ALifeOnlineOfflineGroup::bfActive() { return (!m_bOnline && !m_members.empty()); }
-CSE_ALifeDynamicObject* CSE_ALifeOnlineOfflineGroup::tpfGetBestDetector() { return (0); }
+CSE_ALifeDynamicObject* CSE_ALifeOnlineOfflineGroup::tpfGetBestDetector() { return (nullptr); }
 bool CSE_ALifeOnlineOfflineGroup::need_update(CSE_ALifeDynamicObject* object) { return true; }
 void CSE_ALifeOnlineOfflineGroup::update()
 {
@@ -170,7 +170,7 @@ CSE_ALifeOnlineOfflineGroup::MEMBER* CSE_ALifeOnlineOfflineGroup::member(ALife::
         if (!no_assert)
             Msg("! There is no member with id %d in the OnlineOfflineGroup id %d", member_id, ID);
         VERIFY(no_assert);
-        return (0);
+        return (nullptr);
     }
     return ((*I).second);
 }

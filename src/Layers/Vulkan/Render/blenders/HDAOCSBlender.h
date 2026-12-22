@@ -5,18 +5,18 @@ namespace xray::render::RENDER_NAMESPACE
 class CBlender_CS_HDAO : public IBlender
 {
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: CS for HDAO"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: CS for HDAO"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 };
 
 class CBlender_CS_HDAO_MSAA : public IBlender
 {
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: CS for HDAO"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: CS for HDAO"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

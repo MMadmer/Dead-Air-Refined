@@ -21,7 +21,7 @@ CTrade::CTrade(CInventoryOwner* p_io)
 {
     TradeState = false;
     m_dwLastTradeTime = 0;
-    pPartner.Set(TT_NONE, 0, 0);
+    pPartner.Set(TT_NONE, nullptr, nullptr);
 
     m_bNeedToUpdateArtefactTasks = false;
 
@@ -49,7 +49,7 @@ CTrade::CTrade(CInventoryOwner* p_io)
 }
 
 CTrade::~CTrade() {}
-void CTrade::RemovePartner() { pPartner.Set(TT_NONE, 0, 0); }
+void CTrade::RemovePartner() { pPartner.Set(TT_NONE, nullptr, nullptr); }
 //// предложение торговли
 // void CTrade::Communicate()
 //{

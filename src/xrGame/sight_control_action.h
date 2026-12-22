@@ -14,7 +14,7 @@
 class CSightControlAction : public CSightAction
 {
 public:
-    typedef MonsterSpace::SBoneRotation SBoneRotation;
+    using SBoneRotation = MonsterSpace::SBoneRotation;
 
 protected:
     float m_weight;

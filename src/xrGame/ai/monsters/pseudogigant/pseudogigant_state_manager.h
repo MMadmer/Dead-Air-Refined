@@ -5,10 +5,10 @@ class CPseudoGigant;
 
 class CStateManagerGigant : public CMonsterStateManager<CPseudoGigant>
 {
-    typedef CMonsterStateManager<CPseudoGigant> inherited;
+    using inherited = CMonsterStateManager<CPseudoGigant>;
 
 public:
     CStateManagerGigant(CPseudoGigant* monster);
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };

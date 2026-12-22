@@ -14,9 +14,9 @@ template <typename _edge_weight_type, typename _vertex_type>
 class CEdgeBase
 {
 public:
-    typedef _edge_weight_type edge_weight_type;
-    typedef _vertex_type vertex_type;
-    typedef typename _vertex_type::vertex_id_type vertex_id_type;
+    using edge_weight_type = _edge_weight_type;
+    using vertex_type = _vertex_type;
+    using vertex_id_type = typename _vertex_type::vertex_id_type;
 
 private:
     _edge_weight_type m_weight;

@@ -224,7 +224,7 @@ bool CBaseMonster::feel_vision_isRelevant(IGameObject* O)
 {
     if (!g_Alive())
         return false;
-    if (0 == smart_cast<CEntity*>(O))
+    if (nullptr == smart_cast<CEntity*>(O))
         return false;
 
     if ((O->GetSpatialData().type & STYPE_VISIBLEFORAI) != STYPE_VISIBLEFORAI)
@@ -256,7 +256,7 @@ void CBaseMonster::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who,
     if (!g_Alive())
         return;
 
-    feel_sound_new(who, SOUND_TYPE_WEAPON_SHOOTING, 0, who->Position(), 1.f);
+    feel_sound_new(who, SOUND_TYPE_WEAPON_SHOOTING, nullptr, who->Position(), 1.f);
     if (g_Alive())
         sound().play(MonsterSound::eMonsterSoundTakeDamage);
 
@@ -357,7 +357,7 @@ void CBaseMonster::critical_wounded_state_start()
 {
     VERIFY(m_critical_wound_type != u32(-1));
 
-    LPCSTR anim = 0;
+    LPCSTR anim = nullptr;
     switch (m_critical_wound_type)
     {
     case critical_wound_type_head: anim = m_critical_wound_anim_head; break;

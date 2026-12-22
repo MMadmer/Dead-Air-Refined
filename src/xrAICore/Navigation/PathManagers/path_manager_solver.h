@@ -22,8 +22,8 @@ public:
     using const_iterator = typename inherited::const_iterator;
 
 protected:
-    typedef CProblemSolver<T1, T2, T3, T4, T5, T6, T7, T8> _Graph;
-    typedef typename _Graph::edge_type _edge_type;
+    using _Graph = CProblemSolver<T1, T2, T3, T4, T5, T6, T7, T8>;
+    using _edge_type = typename _Graph::edge_type;
     xr_vector<_edge_type>* m_edge_path;
     const_iterator m_iterator;
 

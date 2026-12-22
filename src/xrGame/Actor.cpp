@@ -179,7 +179,7 @@ CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
     vPrevCamDir.set(0.f, 0.f, 1.f);
     fCurAVelocity = 0.0f;
     // эффекторы
-    pCamBobbing = 0;
+    pCamBobbing = nullptr;
 
     r_torso.yaw = 0;
     r_torso.pitch = 0;
@@ -202,12 +202,12 @@ CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
     m_fFallTime = s_fFallTime;
     m_bAnimTorsoPlayed = false;
 
-    m_pPhysicsShell = NULL;
+    m_pPhysicsShell = nullptr;
 
     m_fFeelGrenadeRadius = 10.0f;
     m_fFeelGrenadeTime = 1.0f;
 
-    m_holder = NULL;
+    m_holder = nullptr;
     m_holderID = u16(-1);
 
 #ifdef DEBUG
@@ -217,14 +217,14 @@ CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
     //разрешить использование пояса в inventory
     inventory().SetBeltUseful(true);
 
-    m_pPersonWeLookingAt = NULL;
-    m_pVehicleWeLookingAt = NULL;
-    m_pObjectWeLookingAt = NULL;
+    m_pPersonWeLookingAt = nullptr;
+    m_pVehicleWeLookingAt = nullptr;
+    m_pObjectWeLookingAt = nullptr;
     m_bPickupMode = false;
 
-    pStatGraph = NULL;
+    pStatGraph = nullptr;
 
-    m_pActorEffector = NULL;
+    m_pActorEffector = nullptr;
 
     SetZoomAimingMode(false);
 
@@ -232,18 +232,18 @@ CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
 
     // hFriendlyIndicator.create(FVF::F_LIT,RCache.Vertex.Buffer(),RCache.QuadIB);
 
-    m_pUsableObject = NULL;
+    m_pUsableObject = nullptr;
 
     m_anims = xr_new<SActorMotions>();
     //Alundaio: Needed for car
     m_vehicle_anims = xr_new<SActorVehicleAnims>();
     //-Alundaio
-    m_entity_condition = NULL;
+    m_entity_condition = nullptr;
     m_iLastHitterID = u16(-1);
     m_iLastHittingWeaponID = u16(-1);
-    m_statistic_manager = NULL;
+    m_statistic_manager = nullptr;
     //-----------------------------------------------------------------------------------
-    m_memory = GEnv.isDedicatedServer ? 0 : xr_new<CActorMemory>(this);
+    m_memory = GEnv.isDedicatedServer ? nullptr : xr_new<CActorMemory>(this);
     m_bOutBorder = false;
     m_hit_probability = 1.f;
     m_feel_touch_characters = 0;
@@ -309,11 +309,11 @@ void CActor::reinit()
     character_physics_support()->in_Init();
     material().reinit();
 
-    m_pUsableObject = NULL;
+    m_pUsableObject = nullptr;
     if (!GEnv.isDedicatedServer)
         memory().reinit();
 
-    set_input_external_handler(0);
+    set_input_external_handler(nullptr);
     m_time_lock_accel = 0;
 }
 
@@ -608,7 +608,7 @@ void CActor::Load(LPCSTR section)
 void CActor::PHHit(SHit& H) { m_pPhysics_support->in_Hit(H, false); }
 struct playing_pred
 {
-    IC bool operator()(ref_sound& s) { return (NULL != s._feedback()); }
+    IC bool operator()(ref_sound& s) { return (nullptr != s._feedback()); }
 };
 
 void CActor::Hit(SHit* pHDS)
@@ -654,7 +654,7 @@ void CActor::Hit(SHit* pHDS)
                 CParticlesPlayer::MakeXFORM(this, HDS.bone(), HDS.dir, HDS.p_in_bone_space, pos);
 
                 // установить particles
-                CParticlesObject* ps = NULL;
+                CParticlesObject* ps = nullptr;
 
                 if (eacFirstEye == cam_active && this == Level().CurrentEntity())
                     ps = CParticlesObject::Create(invincibility_fire_shield_1st, TRUE);
@@ -1202,7 +1202,7 @@ void CActor::g_Physics(Fvector& _accel, float jump, float dt)
             bool b_hit_initiated = di->GetAndResetInitiated();
             Fvector hdir;
             di->HitDir(hdir);
-            SetHitInfo(this, NULL, 0, Fvector().set(0, 0, 0), hdir);
+            SetHitInfo(this, nullptr, 0, Fvector().set(0, 0, 0), hdir);
             //				Hit
             //(m_PhysicMovementControl->gcontact_HealthLost,hdir,di->DamageInitiator(),m_PhysicMovementControl->ContactBone(),di->HitPos(),0.f,ALife::eHitTypeStrike);//s16(6
             //+ 2*::Random.randI(0,2))
@@ -2241,7 +2241,7 @@ void CActor::g_PerformDrop()
     b_DropActivated = FALSE;
 
     PIItem pItem = inventory().ActiveItem();
-    if (0 == pItem)
+    if (!pItem)
         return;
 
     if (pItem->IsQuestItem())
@@ -2493,7 +2493,7 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
     }
 
     if (!just_before_destroy && inventory_item->BaseSlot() == GRENADE_SLOT &&
-        NULL == inventory().ItemFromSlot(GRENADE_SLOT))
+        !inventory().ItemFromSlot(GRENADE_SLOT))
     {
         PIItem grenade = inventory().SameSlot(GRENADE_SLOT, inventory_item, true);
 

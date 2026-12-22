@@ -13,11 +13,11 @@ template <typename _condition_type, typename _value_type>
 class COperatorConditionAbstract
 {
 public:
-    typedef _condition_type condition_type;
-    typedef _value_type value_type;
+    using condition_type = _condition_type;
+    using value_type = _value_type;
 
 protected:
-    typedef COperatorConditionAbstract<_condition_type, _value_type> COperatorCondition;
+    using COperatorCondition = COperatorConditionAbstract<_condition_type, _value_type>;
 
 protected:
     _condition_type m_condition;

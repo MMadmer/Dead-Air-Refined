@@ -1157,7 +1157,7 @@ void CLevel::RemapCFORMMaterials(CDB::TRI* tris, u32 count)
 {
     ZoneScoped;
 
-    typedef xr_vector<translation_pair> ID_INDEX_PAIRS;
+    using ID_INDEX_PAIRS = xr_vector<translation_pair>;
     ID_INDEX_PAIRS translator;
     translator.reserve(GMLib.CountMaterial());
     u16 default_id = (u16)GMLib.GetMaterialIdx("default");

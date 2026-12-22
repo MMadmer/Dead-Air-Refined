@@ -7,7 +7,7 @@
 //////////////////////////////////////////////////////////////////////////
 class CMonsterEffector : public CEffectorPP
 {
-    typedef CEffectorPP inherited;
+    using inherited = CEffectorPP;
 
     SPPInfo state; // current state
     float m_total; // total PP time
@@ -19,7 +19,7 @@ class CMonsterEffector : public CEffectorPP
 public:
     CMonsterEffector(const SPPInfo& ppi, float life_time, float attack_time = 0.0f, float release_time = 0.0f,
         float spec_factor = 1.f);
-    virtual bool Process(SPPInfo& pp);
+    bool Process(SPPInfo& pp) override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -36,5 +36,5 @@ class CMonsterEffectorHit : public CEffectorCam
 
 public:
     CMonsterEffectorHit(float time, float amp, float periods, float power);
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
 };

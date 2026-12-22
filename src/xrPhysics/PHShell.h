@@ -29,7 +29,7 @@ class CPHShell : public CPhysicsShell, public CPHObject
 
 private:
 #ifdef DEBUG
-    virtual IPhysicsShellHolder* ref_object() { return PhysicsRefObject(); }
+    IPhysicsShellHolder* ref_object() override { return PhysicsRefObject(); }
 #endif
 
 protected:
@@ -38,94 +38,94 @@ protected:
 public:
     Fmatrix m_object_in_root;
     CPHShell();
-    virtual ~CPHShell();
-    virtual void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id);
-    virtual void applyHit(const Fvector& pos, const Fvector& dir, float val, const u16 id, ALife::EHitType hit_type);
+    ~CPHShell() override;
+    void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val, const u16 id) override;
+    void applyHit(const Fvector& pos, const Fvector& dir, float val, const u16 id, ALife::EHitType hit_type) override;
 
     static void BonesCallback(CBoneInstance* B);
     static void StataticRootBonesCallBack(CBoneInstance* B);
-    virtual BoneCallbackFun* GetBonesCallback() { return BonesCallback; }
-    virtual BoneCallbackFun* GetStaticObjectBonesCallback()
+    BoneCallbackFun* GetBonesCallback() override { return BonesCallback; }
+    BoneCallbackFun* GetStaticObjectBonesCallback() override
     {
         VERIFY(false);
         return StataticRootBonesCallBack;
     }
-    virtual void add_Element(CPhysicsElement* E);
-    virtual void ToAnimBonesPositions(motion_history_state history_state);
-    virtual bool AnimToVelocityState(float dt, float l_limit, float a_limit);
-    virtual void SetBonesCallbacksOverwrite(bool v);
+    void add_Element(CPhysicsElement* E) override;
+    void ToAnimBonesPositions(motion_history_state history_state) override;
+    bool AnimToVelocityState(float dt, float l_limit, float a_limit) override;
+    void SetBonesCallbacksOverwrite(bool v) override;
     void SetPhObjectInElements();
-    virtual void EnableObject(CPHObject* obj);
+    void EnableObject(CPHObject* obj) override;
     virtual void DisableObject();
-    virtual void SetAirResistance(dReal linear = default_k_l, dReal angular = default_k_w)
+    void SetAirResistance(dReal linear = default_k_l, dReal angular = default_k_w) override
     {
         for (auto& it : elements)
             it->SetAirResistance(linear, angular);
     }
-    virtual void GetAirResistance(float& linear, float& angular)
+    void GetAirResistance(float& linear, float& angular) override
     {
         elements.front()->GetAirResistance(linear, angular);
     }
-    virtual void add_Joint(CPhysicsJoint* J);
+    void add_Joint(CPhysicsJoint* J) override;
 
-    virtual CPHIsland* PIsland() { return &Island(); };
-    virtual void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val);
+    CPHIsland* PIsland() override { return &Island(); };
+    void applyImpulseTrace(const Fvector& pos, const Fvector& dir, float val) override;
 
-    virtual void Update();
+    void Update() override;
 
-    virtual void Activate(const Fmatrix& m0, float dt01, const Fmatrix& m2, bool disable = false);
-    virtual void Activate(
-        const Fmatrix& transform, const Fvector& lin_vel, const Fvector& ang_vel, bool disable = false);
-    virtual void Activate(bool disable = false, bool not_set_bone_callbacks = false);
-    virtual void Activate(const Fmatrix& start_from, bool disable = false){};
+    void Activate(const Fmatrix& m0, float dt01, const Fmatrix& m2, bool disable = false) override;
+    void Activate(
+        const Fmatrix& transform, const Fvector& lin_vel, const Fvector& ang_vel, bool disable = false) override;
+    void Activate(bool disable = false, bool not_set_bone_callbacks = false) override;
+    void Activate(const Fmatrix& start_from, bool disable = false) override{};
 
-    virtual CPhysicsShellAnimator* PPhysicsShellAnimator() { return m_pPhysicsShellAnimatorC; };
+    CPhysicsShellAnimator* PPhysicsShellAnimator() override { return m_pPhysicsShellAnimatorC; };
 private:
     void activate(bool disable);
 
 public:
-    virtual void Build(bool disable = false);
-    virtual void RunSimulation(bool place_current_forms = true);
-    virtual void net_Import(NET_Packet& P);
-    virtual void net_Export(NET_Packet& P);
+    void Build(bool disable = false) override;
+    void RunSimulation(bool place_current_forms = true) override;
+    void net_Import(NET_Packet& P) override;
+    void net_Export(NET_Packet& P) override;
     void PresetActive();
     void AfterSetActive();
     void PureActivate();
-    virtual void Deactivate();
-    virtual const CGID& GetCLGroup() const;
-    virtual void RegisterToCLGroup(CGID g);
-    virtual bool IsGroupObject();
-    virtual void SetIgnoreStatic();
-    virtual void SetIgnoreDynamic();
-    virtual void SetRagDoll();
-    virtual void SetIgnoreRagDoll();
+    void Deactivate() override;
+    const CGID& GetCLGroup() const override;
+    void RegisterToCLGroup(CGID g) override;
+    bool IsGroupObject() override;
+    void SetIgnoreStatic() override;
+    void SetIgnoreDynamic() override;
+    void SetRagDoll() override;
+    void SetIgnoreRagDoll() override;
 
-    virtual void CreateShellAnimator(CInifile const* ini, LPCSTR section);
-    virtual void SetIgnoreAnimated();
+    void CreateShellAnimator(CInifile const* ini, LPCSTR section) override;
+    void SetIgnoreAnimated() override;
 
-    virtual void SetSmall();
-    virtual void SetIgnoreSmall();
+    void SetSmall() override;
+    void SetIgnoreSmall() override;
 
-    virtual const CLBits& collide_bits() const { return CPHObject::collide_bits(); };
-    virtual const _flags<CLClassBits>& collide_class_bits() const { return CPHObject::collide_class_bits(); }
-    virtual void setMass(float M);
+    const CLBits& collide_bits() const override { return CPHObject::collide_bits(); };
+    const _flags<CLClassBits>& collide_class_bits() const override { return CPHObject::collide_class_bits(); }
+    void setMass(float M) override;
 
-    virtual void setMass1(float M);
-    virtual void setEquelInertiaForEls(const dMass& M);
-    virtual void addEquelInertiaToEls(const dMass& M);
-    virtual void MassAddBox(float mass, const Fvector& full_size);
-    virtual float getMass();
-    virtual void setDensity(float M);
-    virtual float getDensity();
-    virtual float getVolume();
-    virtual void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const;
-    virtual void applyForce(const Fvector& dir, float val);
-    virtual void applyForce(float x, float y, float z);
-    virtual void applyImpulse(const Fvector& dir, float val);
-    virtual void applyGravityAccel(const Fvector& accel);
-    virtual void setTorque(const Fvector& torque);
-    virtual void setForce(const Fvector& force);
-    virtual void set_JointResistance(float force)
+    void setMass1(float M) override;
+    void setEquelInertiaForEls(const dMass& M) override;
+    void addEquelInertiaToEls(const dMass& M) override;
+    void MassAddBox(float mass, const Fvector& full_size) override;
+    float getMass() override;
+    void setDensity(float M) override;
+    float getDensity() override;
+    float getVolume() override;
+    void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const override;
+    void applyForce(const Fvector& dir, float val) override;
+    void applyForce(float x, float y, float z) override;
+    void applyImpulse(const Fvector& dir, float val) override;
+    void applyGravityAccel(const Fvector& accel) override;
+    void setTorque(const Fvector& torque) override;
+    void setForce(const Fvector& force) override;
+    void set_JointResistance(float force) override
     {
         for (auto& it : joints)
         {
@@ -134,122 +134,122 @@ public:
             //it->SetForceAndVelocity(force);
         }
     }
-    virtual void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit);
-    virtual void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale);
-    virtual void set_ContactCallback(ContactCallbackFun* callback);
-    virtual void set_ObjectContactCallback(ObjectContactCallbackFun* callback);
-    virtual void SetAnimated(bool v);
-    virtual void add_ObjectContactCallback(ObjectContactCallbackFun* callback);
-    virtual void remove_ObjectContactCallback(ObjectContactCallbackFun* callback);
-    virtual void set_CallbackData(void* cd);
-    virtual void* get_CallbackData();
-    virtual void set_PhysicsRefObject(IPhysicsShellHolder* ref_object);
+    void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) override;
+    void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale) override;
+    void set_ContactCallback(ContactCallbackFun* callback) override;
+    void set_ObjectContactCallback(ObjectContactCallbackFun* callback) override;
+    void SetAnimated(bool v) override;
+    void add_ObjectContactCallback(ObjectContactCallbackFun* callback) override;
+    void remove_ObjectContactCallback(ObjectContactCallbackFun* callback) override;
+    void set_CallbackData(void* cd) override;
+    void* get_CallbackData() override;
+    void set_PhysicsRefObject(IPhysicsShellHolder* ref_object) override;
     IPhysicsShellHolder* PhysicsRefObject() { return (*elements.begin())->PhysicsRefObject(); }
     // breakbable interface
-    virtual bool isBreakable();
-    virtual bool isFractured();
-    virtual CPHShellSplitterHolder* SplitterHolder() { return m_spliter_holder; }
-    virtual void SplitterHolderActivate();
-    virtual void SplitterHolderDeactivate();
-    virtual void SplitProcess(PHSHELL_PAIR_VECTOR& out_shels);
-    virtual void BlockBreaking()
+    bool isBreakable() override;
+    bool isFractured() override;
+    CPHShellSplitterHolder* SplitterHolder() override { return m_spliter_holder; }
+    void SplitterHolderActivate() override;
+    void SplitterHolderDeactivate() override;
+    void SplitProcess(PHSHELL_PAIR_VECTOR& out_shels) override;
+    void BlockBreaking() override
     {
         if (m_spliter_holder)
             m_spliter_holder->SetUnbreakable();
     }
-    virtual void UnblockBreaking()
+    void UnblockBreaking() override
     {
         if (m_spliter_holder)
             m_spliter_holder->SetBreakable();
     }
-    virtual bool IsBreakingBlocked() { return m_spliter_holder && m_spliter_holder->IsUnbreakable(); }
+    bool IsBreakingBlocked() override { return m_spliter_holder && m_spliter_holder->IsUnbreakable(); }
     ///////	////////////////////////////////////////////////////////////////////////////////////////////
-    virtual void get_LinearVel(Fvector& velocity) const;
-    virtual void get_AngularVel(Fvector& velocity) const;
-    virtual void set_LinearVel(const Fvector& velocity);
-    virtual void set_AngularVel(const Fvector& velocity);
-    virtual void TransformPosition(const Fmatrix& form, motion_history_state history_state);
-    virtual void SetGlTransformDynamic(const Fmatrix& form);
-    virtual void set_ApplyByGravity(bool flag);
-    virtual bool get_ApplyByGravity();
-    virtual void SetMaterial(u16 m);
-    virtual void SetMaterial(LPCSTR m);
-    virtual ELEMENT_STORAGE& Elements() { return elements; }
-    virtual CPhysicsElement* get_Element(u16 bone_id);
-    virtual CPhysicsElement* get_Element(const shared_str& bone_name);
-    virtual CPhysicsElement* get_Element(LPCSTR bone_name);
-    virtual const CPhysicsElement* get_ElementByStoreOrder(u16 num) const;
-    virtual CPhysicsElement* get_ElementByStoreOrder(u16 num);
-    CPhysicsElement* get_PhysicsParrentElement(u16 bone_id);
-    virtual u16 get_ElementsNumber() const { return (u16)elements.size(); }
-    virtual CPHSynchronize* get_ElementSync(u16 element);
-    virtual u16 get_elements_number() { return get_ElementsNumber(); }
-    virtual CPHSynchronize* get_element_sync(u16 element) { return get_ElementSync(element); }
-    virtual CPhysicsElement* NearestToPoint(const Fvector& point, NearestToPointCallback* cb = 0);
-    virtual CPhysicsJoint* get_Joint(u16 bone_id);
-    virtual CPhysicsJoint* get_Joint(const shared_str& bone_name);
-    virtual CPhysicsJoint* get_Joint(LPCSTR bone_name);
-    virtual CPhysicsJoint* get_JointByStoreOrder(u16 num);
-    virtual u16 get_JointsNumber();
-    virtual CODEGeom* get_GeomByID(u16 bone_id);
+    void get_LinearVel(Fvector& velocity) const override;
+    void get_AngularVel(Fvector& velocity) const override;
+    void set_LinearVel(const Fvector& velocity) override;
+    void set_AngularVel(const Fvector& velocity) override;
+    void TransformPosition(const Fmatrix& form, motion_history_state history_state) override;
+    void SetGlTransformDynamic(const Fmatrix& form) override;
+    void set_ApplyByGravity(bool flag) override;
+    bool get_ApplyByGravity() override;
+    void SetMaterial(u16 m) override;
+    void SetMaterial(LPCSTR m) override;
+    ELEMENT_STORAGE& Elements() override { return elements; }
+    CPhysicsElement* get_Element(u16 bone_id) override;
+    CPhysicsElement* get_Element(const shared_str& bone_name) override;
+    CPhysicsElement* get_Element(LPCSTR bone_name) override;
+    const CPhysicsElement* get_ElementByStoreOrder(u16 num) const override;
+    CPhysicsElement* get_ElementByStoreOrder(u16 num) override;
+    CPhysicsElement* get_PhysicsParrentElement(u16 bone_id) override;
+    u16 get_ElementsNumber() const override { return (u16)elements.size(); }
+    CPHSynchronize* get_ElementSync(u16 element) override;
+    u16 get_elements_number() override { return get_ElementsNumber(); }
+    CPHSynchronize* get_element_sync(u16 element) override { return get_ElementSync(element); }
+    CPhysicsElement* NearestToPoint(const Fvector& point, NearestToPointCallback* cb = nullptr) override;
+    CPhysicsJoint* get_Joint(u16 bone_id) override;
+    CPhysicsJoint* get_Joint(const shared_str& bone_name) override;
+    CPhysicsJoint* get_Joint(LPCSTR bone_name) override;
+    CPhysicsJoint* get_JointByStoreOrder(u16 num) override;
+    u16 get_JointsNumber() override;
+    CODEGeom* get_GeomByID(u16 bone_id) override;
 
-    virtual void Enable();
-    virtual void Disable();
-    virtual void DisableCollision();
-    virtual void EnableCollision();
-    virtual void DisableCharacterCollision();
-    virtual void SetRemoveCharacterCollLADisable() { m_flags.set(flRemoveCharacterCollisionAfterDisable, TRUE); }
-    virtual bool isEnabled() const { return CPHObject::is_active(); }
-    virtual bool isActive() const { return !!m_flags.test(flActive); }
-    virtual bool isFullActive() const { return isActive() && !m_flags.test(flActivating); }
+    void Enable() override;
+    void Disable() override;
+    void DisableCollision() override;
+    void EnableCollision() override;
+    void DisableCharacterCollision() override;
+    void SetRemoveCharacterCollLADisable() override { m_flags.set(flRemoveCharacterCollisionAfterDisable, TRUE); }
+    bool isEnabled() const override { return CPHObject::is_active(); }
+    bool isActive() const override { return !!m_flags.test(flActive); }
+    bool isFullActive() const override { return isActive() && !m_flags.test(flActivating); }
     void SetNotActivating() { m_flags.set(flActivating, FALSE); }
     IC void SetObjVsShellTransform(const Fmatrix& root_transform);
     // CPHObject
-    virtual void vis_update_activate();
-    virtual void vis_update_deactivate();
-    virtual void PureStep(float step);
-    virtual void CollideAll();
-    virtual void PhDataUpdate(dReal step);
-    virtual void PhTune(dReal step);
-    virtual void InitContact(dContact* c, bool& do_collide, u16 /*material_idx_1*/, u16 /*material_idx_2*/){};
-    virtual void FreezeContent();
-    virtual void UnFreezeContent();
-    virtual void Freeze();
-    virtual void UnFreeze();
-    virtual void NetInterpolationModeON() { CPHObject::NetInterpolationON(); }
-    virtual void NetInterpolationModeOFF() { CPHObject::NetInterpolationOFF(); }
+    void vis_update_activate() override;
+    void vis_update_deactivate() override;
+    void PureStep(float step) override;
+    void CollideAll() override;
+    void PhDataUpdate(dReal step) override;
+    void PhTune(dReal step) override;
+    void InitContact(dContact* c, bool& do_collide, u16 /*material_idx_1*/, u16 /*material_idx_2*/) override{};
+    void FreezeContent() override;
+    void UnFreezeContent() override;
+    void Freeze() override;
+    void UnFreeze() override;
+    void NetInterpolationModeON() override { CPHObject::NetInterpolationON(); }
+    void NetInterpolationModeOFF() override { CPHObject::NetInterpolationOFF(); }
     virtual void StepFrameUpdate(dReal step){};
-    virtual CPHMoveStorage* MoveStorage() { return &m_traced_geoms; }
-    virtual void build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = NULL);
-    virtual void preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map);
-    virtual void ActivatingBonePoses(IKinematics& K);
-    virtual void ZeroCallbacks();
-    virtual void ResetCallbacks(u16 id, Flags64& mask);
+    CPHMoveStorage* MoveStorage() override { return &m_traced_geoms; }
+    void build_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map = nullptr) override;
+    void preBuild_FromKinematics(IKinematics* K, BONE_P_MAP* p_geting_map) override;
+    void ActivatingBonePoses(IKinematics& K) override;
+    void ZeroCallbacks() override;
+    void ResetCallbacks(u16 id, Flags64& mask) override;
     void PlaceBindToElForms();
-    virtual void SetCallbacks();
-    virtual void EnabledCallbacks(BOOL val);
-    virtual void set_DisableParams(const SAllDDOParams& params);
-    virtual void UpdateRoot();
-    virtual void SmoothElementsInertia(float k);
-    virtual void InterpolateGlobalTransform(Fmatrix* m);
-    virtual void InterpolateGlobalPosition(Fvector* v);
-    virtual void AnimatorOnFrame();
-    virtual void GetGlobalTransformDynamic(Fmatrix* m);
-    virtual void GetGlobalPositionDynamic(Fvector* v);
-    virtual Fmatrix& ObjectInRoot() { return m_object_in_root; }
-    virtual void ObjectToRootForm(const Fmatrix& form);
+    void SetCallbacks() override;
+    void EnabledCallbacks(BOOL val) override;
+    void set_DisableParams(const SAllDDOParams& params) override;
+    void UpdateRoot() override;
+    void SmoothElementsInertia(float k) override;
+    void InterpolateGlobalTransform(Fmatrix* m) override;
+    void InterpolateGlobalPosition(Fvector* v) override;
+    void AnimatorOnFrame() override;
+    void GetGlobalTransformDynamic(Fmatrix* m) override;
+    void GetGlobalPositionDynamic(Fvector* v) override;
+    Fmatrix& ObjectInRoot() override { return m_object_in_root; }
+    void ObjectToRootForm(const Fmatrix& form) override;
     virtual dSpaceID dSpace() { return m_space; }
-    virtual void SetTransform(const Fmatrix& m0, motion_history_state history_state);
+    void SetTransform(const Fmatrix& m0, motion_history_state history_state) override;
 
-    virtual void AddTracedGeom(u16 element = 0, u16 geom = 0);
-    virtual void SetAllGeomTraced();
+    void AddTracedGeom(u16 element = 0, u16 geom = 0) override;
+    void SetAllGeomTraced() override;
 
-    virtual void ClearTracedGeoms();
-    virtual void DisableGeomTrace();
-    virtual void EnableGeomTrace();
-    virtual bool HasTracedGeoms() { return !m_traced_geoms.empty(); }
-    virtual void SetPrefereExactIntegration();
-    virtual void CutVelocity(float l_limit, float a_limit);
+    void ClearTracedGeoms() override;
+    void DisableGeomTrace() override;
+    void EnableGeomTrace() override;
+    bool HasTracedGeoms() override { return !m_traced_geoms.empty(); }
+    void SetPrefereExactIntegration() override;
+    void CutVelocity(float l_limit, float a_limit) override;
     ///////////	//////////////////////////////////////////////////////////////////////////////////////////
     void CreateSpace();
     void PassEndElements(u16 from, u16 to, CPHShell* dest);
@@ -259,9 +259,9 @@ public:
     u16 BoneIdToRootGeom(u16 id);
     /////////////////////////////////////////////////////////////////////////////////////////////////////
 protected:
-    virtual void get_spatial_params();
-    virtual dGeomID dSpacedGeom() { return (dGeomID)m_space; }
-    virtual void ClearRecentlyDeactivated();
+    void get_spatial_params() override;
+    dGeomID dSpacedGeom() override { return (dGeomID)m_space; }
+    void ClearRecentlyDeactivated() override;
     void ClearCashedTries();
 
 private:
@@ -294,9 +294,9 @@ private:
 
 public:
 #ifdef DEBUG
-    virtual void dbg_draw_velocity(float scale, u32 color);
-    virtual void dbg_draw_force(float scale, u32 color);
-    virtual void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const;
+    void dbg_draw_velocity(float scale, u32 color) override;
+    void dbg_draw_force(float scale, u32 color) override;
+    void dbg_draw_geometry(float scale, u32 color, Flags32 flags = Flags32().assign(0)) const override;
 #endif
 };
 

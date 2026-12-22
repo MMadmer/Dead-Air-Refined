@@ -16,7 +16,7 @@
 #ifdef FS_DEBUG
 XRCORE_API u32 g_file_mapped_memory = 0;
 u32 g_file_mapped_count = 0;
-typedef xr_map<u32, std::pair<u32, shared_str>> FILE_MAPPINGS;
+using FILE_MAPPINGS = xr_map<u32, std::pair<u32, shared_str>>;
 FILE_MAPPINGS g_file_mappings;
 
 void register_file_mapping(void* address, const u32& size, pcstr file_name)
@@ -135,7 +135,7 @@ void* FileDownload(pcstr file_name, size_t* buffer_size)
     return (FileDownload(file_name, file_handle, *buffer_size));
 }
 
-typedef char MARK[9];
+using MARK = char[9];
 IC void mk_mark(MARK& M, const char* S) { strncpy_s(M, sizeof(M), S, 8); }
 void FileCompress(pcstr fn, pcstr sign, void* data, size_t size)
 {
@@ -164,7 +164,7 @@ void* FileDecompress(pcstr fn, pcstr sign, size_t* size)
     }
     R_ASSERT(strncmp(M, F, 8) == 0);
 
-    void* ptr = 0;
+    void* ptr = nullptr;
     const size_t SZ = _readLZ(H, ptr, _filelength(H) - 8);
     _close(H);
     if (size)
@@ -196,7 +196,7 @@ void CMemoryWriter::w(const void* ptr, size_t count)
             mem_size = 128;
         while (mem_size <= (position + count))
             mem_size *= 2;
-        if (0 == data)
+        if (!data)
             data = (u8*)xr_malloc(mem_size);
         else
             data = (u8*)xr_realloc(data, mem_size);
@@ -245,7 +245,7 @@ size_t IWriter::chunk_size()
 
 void IWriter::w_compressed(void* ptr, size_t count)
 {
-    u8* dest = 0;
+    u8* dest = nullptr;
     size_t dest_sz = 0;
     _compressLZ(&dest, &dest_sz, ptr, count);
 
@@ -317,7 +317,7 @@ IReader* IReader::open_chunk(u32 ID)
             {
                 Msg("! IReader::open_chunk: corrupted compressed chunk 0x%08x, skipped", ID);
                 xr_free(dest);
-                return 0;
+                return nullptr;
             }
             return xr_new<CTempReader>(dest, dest_sz, tell() + dwSize);
         }
@@ -327,7 +327,7 @@ IReader* IReader::open_chunk(u32 ID)
         }
     }
     else
-        return 0;
+        return nullptr;
 };
 void IReader::close()
 {
@@ -346,7 +346,7 @@ find_chunk_counter g_find_chunk_counter;
 size_t IReader::find_chunk(u32 ID, bool* bCompressed) { return inherited::find_chunk(ID, bCompressed); }
 IReader* IReader::open_chunk_iterator(u32& ID, IReader* _prev)
 {
-    if (0 == _prev)
+    if (!_prev)
     {
         // first
         rewind();
@@ -360,7 +360,7 @@ IReader* IReader::open_chunk_iterator(u32& ID, IReader* _prev)
 
     // open
     if (elapsed() < 8)
-        return NULL;
+        return nullptr;
     ID = r_u32();
     const size_t _size = r_u32();
     if (ID & CFS_CompressMark)
@@ -372,7 +372,7 @@ IReader* IReader::open_chunk_iterator(u32& ID, IReader* _prev)
         {
             Msg("! IReader::open_chunk_iterator: corrupted compressed chunk 0x%08x, skipped", ID);
             xr_free(dest);
-            return NULL;
+            return nullptr;
         }
         return xr_new<CTempReader>(dest, dest_sz, tell() + _size);
     }
@@ -542,7 +542,7 @@ CVirtualFileRW::CVirtualFileRW(pcstr cFileName)
 {
 #if defined(XR_PLATFORM_WINDOWS)
     // Open the file
-    hSrcFile = CreateFile(cFileName, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    hSrcFile = CreateFile(cFileName, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     R_ASSERT3(hSrcFile != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
 
     LARGE_INTEGER size;
@@ -550,7 +550,7 @@ CVirtualFileRW::CVirtualFileRW(pcstr cFileName)
     Size = static_cast<size_t>(size.QuadPart);
     R_ASSERT3(result && Size, cFileName, xrDebug::ErrorToString(GetLastError()));
 
-    hSrcMap = CreateFileMapping(hSrcFile, 0, PAGE_READWRITE, 0, 0, 0);
+    hSrcMap = CreateFileMapping(hSrcFile, nullptr, PAGE_READWRITE, 0, 0, nullptr);
     R_ASSERT3(hSrcMap != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
 
     data = (char*)MapViewOfFile(hSrcMap, FILE_MAP_ALL_ACCESS, 0, 0, 0);
@@ -565,7 +565,7 @@ CVirtualFileRW::CVirtualFileRW(pcstr cFileName)
     ::fstat(hSrcFile, &file_info);
     Size = file_info.st_size;
     R_ASSERT3(Size, cFileName, xrDebug::ErrorToString(GetLastError()));
-    data = (char*)::mmap(NULL, Size, PROT_READ | PROT_WRITE, MAP_SHARED, hSrcFile, 0);
+    data = (char*)::mmap(nullptr, Size, PROT_READ | PROT_WRITE, MAP_SHARED, hSrcFile, 0);
     R_ASSERT3(data && data != MAP_FAILED, cFileName, xrDebug::ErrorToString(GetLastError()));
 #else
 #   error Select or add implementation for your platform
@@ -597,7 +597,7 @@ CVirtualFileReader::CVirtualFileReader(pcstr cFileName)
 {
 #if defined(XR_PLATFORM_WINDOWS)
     // Open the file
-    hSrcFile = CreateFile(cFileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    hSrcFile = CreateFile(cFileName, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     R_ASSERT3(hSrcFile != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
 
     LARGE_INTEGER size;
@@ -605,7 +605,7 @@ CVirtualFileReader::CVirtualFileReader(pcstr cFileName)
     Size = static_cast<size_t>(size.QuadPart);
     R_ASSERT3(result && Size, cFileName, xrDebug::ErrorToString(GetLastError()));
 
-    hSrcMap = CreateFileMapping(hSrcFile, 0, PAGE_READONLY, 0, 0, 0);
+    hSrcMap = CreateFileMapping(hSrcFile, nullptr, PAGE_READONLY, 0, 0, nullptr);
     R_ASSERT3(hSrcMap != INVALID_HANDLE_VALUE, cFileName, xrDebug::ErrorToString(GetLastError()));
 
     data = (char*)MapViewOfFile(hSrcMap, FILE_MAP_READ, 0, 0, 0);
@@ -620,7 +620,7 @@ CVirtualFileReader::CVirtualFileReader(pcstr cFileName)
     ::fstat(hSrcFile, &file_info);
     Size = (int)file_info.st_size;
     R_ASSERT3(Size, cFileName, xrDebug::ErrorToString(GetLastError()));
-    data = (char*)::mmap(NULL, Size, PROT_READ, MAP_SHARED, hSrcFile, 0);
+    data = (char*)::mmap(nullptr, Size, PROT_READ, MAP_SHARED, hSrcFile, 0);
     R_ASSERT3(data && data != MAP_FAILED, cFileName, xrDebug::ErrorToString(GetLastError()));
 #else
 #   error Select or add implementation for your platform

@@ -12,18 +12,18 @@ class CStateMonsterSquadRest : public CState<_Object>
     static constexpr u32 FIND_POINT_ATTEMPTS = 5;
 
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
     u32 time_next_state_reselect;
 
 public:
     CStateMonsterSquadRest(_Object* obj);
-    virtual ~CStateMonsterSquadRest();
+    ~CStateMonsterSquadRest() override;
 
-    virtual void reselect_state();
-    virtual void setup_substates();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void reselect_state() override;
+    void setup_substates() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
 
 #include "monster_state_squad_rest_inline.h"

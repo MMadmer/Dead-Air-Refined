@@ -4,15 +4,15 @@
 
 class CWeaponSVD : public CWeaponCustomPistol
 {
-    typedef CWeaponCustomPistol inherited;
+    using inherited = CWeaponCustomPistol;
 
 protected:
-    virtual void switch2_Fire();
-    virtual void OnAnimationEnd(u32 state);
+    void switch2_Fire() override;
+    void OnAnimationEnd(u32 state) override;
 
 public:
-    CWeaponSVD(void);
-    virtual ~CWeaponSVD(void);
+    CWeaponSVD();
+    ~CWeaponSVD() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

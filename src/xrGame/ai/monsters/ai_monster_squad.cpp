@@ -46,7 +46,7 @@ void CMonsterSquad::RemoveMember(CEntity* pE)
     if (leader == pE)
     {
         if (m_goals.empty())
-            leader = 0;
+            leader = nullptr;
         else
             leader = m_goals.begin()->first;
     }
@@ -206,7 +206,7 @@ u8 CMonsterSquad::get_count(const CEntity* object, float radius)
     for (auto it_goal = m_goals.begin(); it_goal != m_goals.end(); ++it_goal)
     {
         SMemberGoal goal = it_goal->second;
-        if ((goal.entity != 0) && (goal.entity != object) && (goal.entity->g_Alive()))
+        if ((goal.entity != nullptr) && (goal.entity != object) && (goal.entity->g_Alive()))
         {
             if (goal.entity->Position().distance_to(object->Position()) < radius)
                 count++;

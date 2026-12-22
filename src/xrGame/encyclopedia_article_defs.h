@@ -20,8 +20,8 @@ struct ARTICLE_DATA : public ISerializable
     {
     }
 
-    virtual void load(IReader& stream);
-    virtual void save(IWriter&);
+    void load(IReader& stream) override;
+    void save(IWriter&) override;
 
     ALife::_TIME_ID receive_time{};
     shared_str article_id;

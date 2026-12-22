@@ -108,9 +108,9 @@ void CUIActorMenu::SetInvBox(CInventoryBox* box)
 
 void CUIActorMenu::SetMenuMode(EMenuMode mode)
 {
-    SetCurrentItem(NULL);
+    SetCurrentItem(nullptr);
     if (m_hint_wnd)
-        m_hint_wnd->set_text(NULL);
+        m_hint_wnd->set_text(nullptr);
     m_message_static = nullptr;
 
     if (mode != m_currMenuMode)
@@ -165,7 +165,7 @@ void CUIActorMenu::SetMenuMode(EMenuMode mode)
 void CUIActorMenu::PlaySnd(eActorMenuSndAction a)
 {
     if (sounds[a]._handle())
-        sounds[a].play(NULL, sm_2D | sm_IgnoreTimeFactor);
+        sounds[a].play(nullptr, sm_2D | sm_IgnoreTimeFactor);
 }
 
 void CUIActorMenu::SendMessage(CUIWindow* pWnd, s16 msg, void* pData) { CUIWndCallback::OnEvent(pWnd, msg, pData); }
@@ -373,7 +373,7 @@ EDDListType CUIActorMenu::GetListType(CUIDragDropListEx* l)
     if (l == m_pLists[eInventoryBeltList])
         return iActorBelt;
 
-    if (l == m_pLists[eInventoryKnifeList] && m_pLists[eInventoryKnifeList] != nullptr)
+    if (l == m_pLists[eInventoryKnifeList] && m_pLists[eInventoryKnifeList])
         return iActorSlot;
     if (l == m_pLists[eInventoryAutomaticList])
         return iActorSlot;
@@ -387,9 +387,9 @@ EDDListType CUIActorMenu::GetListType(CUIDragDropListEx* l)
         return iActorSlot;
     if (l == m_pLists[eInventoryOutfitList])
         return iActorSlot;
-    if (l == m_pLists[eInventoryHelmetList] && m_pLists[eInventoryHelmetList] != nullptr)
+    if (l == m_pLists[eInventoryHelmetList] && m_pLists[eInventoryHelmetList])
         return iActorSlot;
-    if (l == m_pLists[eInventoryDetectorList] && m_pLists[eInventoryDetectorList] != nullptr)
+    if (l == m_pLists[eInventoryDetectorList] && m_pLists[eInventoryDetectorList])
         return iActorSlot;
 
     if (l == m_pLists[eTradeActorBagList])
@@ -405,9 +405,9 @@ EDDListType CUIActorMenu::GetListType(CUIDragDropListEx* l)
     if (l == m_pLists[eSearchLootActorBagList])
         return iActorBag;
 
-    if (l == m_pQuickSlot && m_pQuickSlot != nullptr)
+    if (l == m_pQuickSlot && m_pQuickSlot)
         return iQuickSlot;
-    if (l == m_pLists[eTrashList] && m_pLists[eTrashList] != nullptr)
+    if (l == m_pLists[eTrashList] && m_pLists[eTrashList])
         return iTrashSlot;
 
     NODEFAULT;
@@ -439,18 +439,18 @@ CUIDragDropListEx* CUIActorMenu::GetListByType(EDDListType t)
     }
     break;
     }
-    return NULL;
+    return nullptr;
 }
 
 CUICellItem* CUIActorMenu::CurrentItem() { return m_pCurrentCellItem; }
-PIItem CUIActorMenu::CurrentIItem() { return (m_pCurrentCellItem) ? (PIItem)m_pCurrentCellItem->m_pData : NULL; }
+PIItem CUIActorMenu::CurrentIItem() { return (m_pCurrentCellItem) ? (PIItem)m_pCurrentCellItem->m_pData : nullptr; }
 void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
 {
     m_repair_mode = false;
     m_pCurrentCellItem = itm;
     if (!itm)
     {
-        InfoCurItem(NULL);
+        InfoCurItem(nullptr);
     }
     TryHidePropertiesBox();
 
@@ -501,7 +501,7 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
                     }
                 }
                 if (!current_item->CanTrade() || (!m_pPartnerInvOwner->trade_parameters().enabled(
-                    CTradeParameters::action_buy(0), current_item->object().cNameSect()) &&
+                    CTradeParameters::action_buy(nullptr), current_item->object().cNameSect()) &&
                     item_owner && item_owner == m_pActorInvOwner))
                 {
                     item_price = u32(-1);
@@ -535,7 +535,7 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
     }
     PIItem current_item = (PIItem)cell_item->m_pData;
 
-    PIItem compare_item = NULL;
+    PIItem compare_item = nullptr;
     u16 compare_slot = current_item->BaseSlot();
     if (compare_slot != NO_ACTIVE_SLOT)
     {
@@ -575,7 +575,7 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
         }
 
         if (!current_item->CanTrade() || (!m_pPartnerInvOwner->trade_parameters().enabled(
-                                              CTradeParameters::action_buy(0), current_item->object().cNameSect()) &&
+                                              CTradeParameters::action_buy(nullptr), current_item->object().cNameSect()) &&
                                              item_owner && item_owner == m_pActorInvOwner))
             m_ItemInfo->InitItem(cell_item, compare_item, u32(-1), "st_no_trade_tip_1");
         else if (current_item->GetCondition() < m_pPartnerInvOwner->trade_parameters().buy_item_condition_factor)
@@ -1028,9 +1028,9 @@ void CUIActorMenu::CallMessageBoxOK(LPCSTR text)
 void CUIActorMenu::ResetMode()
 {
     ClearAllLists();
-    m_pMouseCapturer = NULL;
+    m_pMouseCapturer = nullptr;
     m_UIPropertiesBox->Hide();
-    SetCurrentItem(NULL);
+    SetCurrentItem(nullptr);
 }
 
 void CUIActorMenu::UpdateActorMP()

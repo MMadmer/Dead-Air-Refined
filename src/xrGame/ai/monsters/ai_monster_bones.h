@@ -22,7 +22,7 @@ struct bonesBone
     bonesAxis params;
     u8 axis;
 
-    bonesBone() { bone = 0; }
+    bonesBone() { bone = nullptr; }
     void Set(CBoneInstance* b, u8 a, float ty, float cy, float r_s);
     bool NeedTurn(); // необходим поворот по оси p_axis?
     void Turn(u32 dt); // выполнить поворот по оси p_axis

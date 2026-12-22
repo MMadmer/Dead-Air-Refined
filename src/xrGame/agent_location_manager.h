@@ -19,8 +19,8 @@ class IGameObject;
 class CAgentLocationManager
 {
 public:
-    typedef intrusive_ptr<CDangerLocation> CDangerLocationPtr;
-    typedef xr_vector<CDangerLocationPtr> LOCATIONS;
+    using CDangerLocationPtr = intrusive_ptr<CDangerLocation>;
+    using LOCATIONS = xr_vector<CDangerLocationPtr>;
 
 private:
     CAgentManager* m_object;

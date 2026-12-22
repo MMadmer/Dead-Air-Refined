@@ -48,7 +48,7 @@ public:
 class CUICellItem : public CUIStatic
 {
 private:
-    typedef CUIStatic inherited;
+    using inherited = CUIStatic;
 
     friend class CUICellItemRef;
     CUICellItemRef* m_refs{};
@@ -118,7 +118,7 @@ public:
 
 class CUIDragItem final : public CUIWindow, public pureRender, public pureFrame
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     CUIStatic m_static;
     CUICellItem* m_pParent;
     Fvector2 m_pos_offset;

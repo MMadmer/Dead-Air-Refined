@@ -565,8 +565,8 @@ void CArtefact::OnH_A_Chield()
     }
     if (m_detectorObj)
     {
-        m_detectorObj->m_currPatrolPath = NULL;
-        m_detectorObj->m_currPatrolVertex = NULL;
+        m_detectorObj->m_currPatrolPath = nullptr;
+        m_detectorObj->m_currPatrolVertex = nullptr;
     }
 }
 
@@ -690,7 +690,7 @@ void CArtefact::StartLights()
     if (!m_bLightsEnabled)
         return;
 
-    VERIFY(m_pTrailLight == NULL);
+    VERIFY(!m_pTrailLight);
     m_pTrailLight = GEnv.Render->light_create();
     bool const b_light_shadow = pSettings->read_if_exists<bool>(cNameSect(), "idle_light_shadow", false);
 
@@ -768,7 +768,7 @@ void CArtefact::UpdateXForm()
     {
         dwXF_Frame = Device.dwFrame;
 
-        if (0 == H_Parent())
+        if (!H_Parent())
             return;
 
         // Get access to entity and its visual
@@ -854,7 +854,7 @@ void CArtefact::OnStateSwitch(u32 S, u32 oldState)
     };
 }
 
-void CArtefact::PlayAnimIdle() { PlayHUDMotion("anm_idle", "anim_idle", true, NULL, eIdle); }
+void CArtefact::PlayAnimIdle() { PlayHUDMotion("anm_idle", "anim_idle", true, nullptr, eIdle); }
 void CArtefact::OnAnimationEnd(u32 state)
 {
     switch (state)
@@ -886,7 +886,7 @@ void CArtefact::FollowByPath(LPCSTR path_name, int start_idx, Fvector magic_forc
         m_detectorObj->FollowByPath(path_name, start_idx, magic_force);
 }
 
-bool CArtefact::CanBeInvisible() { return (m_detectorObj != NULL); }
+bool CArtefact::CanBeInvisible() { return (m_detectorObj != nullptr); }
 void CArtefact::SwitchVisibility(bool b)
 {
     if (m_detectorObj)
@@ -948,7 +948,7 @@ void SArtefactDetectorsSupport::SetVisible(bool b)
 
         curr = pSettings->r_string(m_parent->cNameSect().c_str(), (b) ? "det_show_snd" : "det_hide_snd");
         m_sound.create(curr, st_Effect, sg_SourceType);
-        m_sound.play_at_pos(0, m_parent->Position(), 0);
+        m_sound.play_at_pos(nullptr, m_parent->Position(), 0);
     }
 
     m_parent->setVisible(b);

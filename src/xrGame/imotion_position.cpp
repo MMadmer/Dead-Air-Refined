@@ -31,7 +31,7 @@ static float depth = 0;
 }
 
 imotion_position::imotion_position()
-    : interactive_motion(), time_to_end(0.f), saved_visual_callback(0), blend(0), shell_motion_has_history(false){
+    : interactive_motion(), time_to_end(0.f), saved_visual_callback(nullptr), blend(nullptr), shell_motion_has_history(false){
 
                                                                                   };
 
@@ -64,7 +64,7 @@ void imotion_position::interactive_motion_diagnostic(LPCSTR message)
 #endif
 }
 #ifdef DEBUG
-CPhysicsShellHolder* collide_obj = 0;
+CPhysicsShellHolder* collide_obj = nullptr;
 #endif
 
 static void get_depth(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
@@ -75,7 +75,7 @@ static void get_depth(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*materi
 #ifdef DEBUG
     if (depth != c.geom.depth)
         return;
-    dxGeomUserData* ud = 0;
+    dxGeomUserData* ud = nullptr;
     if (bo1)
         ud = PHRetrieveGeomUserData(c.geom.g2);
     else
@@ -83,7 +83,7 @@ static void get_depth(bool& do_colide, bool bo1, dContact& c, SGameMtl* /*materi
     if (ud)
         collide_obj = static_cast<CPhysicsShellHolder*>(ud->ph_ref_object);
     else
-        collide_obj = 0;
+        collide_obj = nullptr;
 #endif
 }
 static std::string collide_diag()
@@ -104,7 +104,7 @@ void disable_bone_calculation(IKinematics& K, bool v)
     for (u16 i = 1; i < bn; ++i) // ommit real root
     {
         CBoneInstance& bi = K.LL_GetBoneInstance(i);
-        if (bi.callback_param() != 0)
+        if (bi.callback_param())
             continue;
 #ifdef DEBUG
         if (v && bi.callback_overwrite() == BOOL(v))
@@ -120,7 +120,7 @@ void imotion_position::state_start()
 
     IKinematics* K = shell->PKinematics();
     saved_visual_callback = K->GetUpdateCallback();
-    K->SetUpdateCallback(0);
+    K->SetUpdateCallback(nullptr);
     IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(shell->PKinematics());
     VERIFY(KA);
     KA->SetUpdateTracksCalback(&update_callback);
@@ -130,8 +130,8 @@ void imotion_position::state_start()
     {
         CBlend* blend;
         const PlayCallback cb;
-        get_controled_blend(const PlayCallback _cb) : blend(0), cb(_cb) {}
-        virtual void operator()(CBlend& B)
+        get_controled_blend(const PlayCallback _cb) : blend(nullptr), cb(_cb) {}
+        void operator()(CBlend& B) override
         {
             if (cb == B.Callback && B.bone_or_part == 0)
                 blend = &B;
@@ -279,8 +279,8 @@ void imotion_position::state_end()
 
     IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(shell->PKinematics());
     VERIFY(KA);
-    update_callback.motion = 0;
-    KA->SetUpdateTracksCalback(0);
+    update_callback.motion = nullptr;
+    KA->SetUpdateTracksCalback(nullptr);
 
 #if 0
 
@@ -428,7 +428,7 @@ static u32 blends_num(IKinematicsAnimated& KA)
     {
         u32 count;
         scbl() : count() {}
-        virtual void operator()(CBlend& B) { ++count; }
+        void operator()(CBlend& B) override { ++count; }
     } cbl;
 
     KA.LL_IterateBlends(cbl);
@@ -441,7 +441,7 @@ class sblend_save
     CBlend* b;
 
 public:
-    sblend_save() : b(0){};
+    sblend_save() : b(nullptr){};
     void save(CBlend* B)
     {
         b = B;
@@ -451,7 +451,7 @@ public:
     {
         VERIFY(b);
         *b = sv;
-        b = 0;
+        b = nullptr;
     }
 };
 
@@ -462,7 +462,7 @@ static void save_blends(buffer_vector<sblend_save>& buffer, IKinematicsAnimated&
     {
         buffer_vector<sblend_save>& _buffer;
         scbl(buffer_vector<sblend_save>& bf) : _buffer(bf) {}
-        virtual void operator()(CBlend& B)
+        void operator()(CBlend& B) override
         {
             sblend_save s;
             s.save(&B);
@@ -717,7 +717,7 @@ void imotion_position::rootbone_callback(CBoneInstance* BI)
     SKeyTable keys;
     KA->LL_BuldBoneMatrixDequatize(&K->LL_GetData(0), u8(-1), keys);
 
-    CKey* key = 0;
+    CKey* key = nullptr;
     for (int i = 0; i < keys.chanel_blend_conts[0]; ++i)
     {
         if (keys.blends[0][i] == im->blend)

@@ -27,12 +27,12 @@ public:
 #endif // USE_HEAD_BONE_PART_FAKE
 
 public:
-    typedef xr_vector<float> ANIMATION_WEIGHTS;
-    typedef std::pair<LPCSTR, LPCSTR> BLEND_ID;
+    using ANIMATION_WEIGHTS = xr_vector<float>;
+    using BLEND_ID = std::pair<LPCSTR, LPCSTR>;
 
 public:
-    typedef fastdelegate::FastDelegate0<> CALLBACK_ID;
-    typedef xr_vector<CALLBACK_ID> CALLBACKS;
+    using CALLBACK_ID = fastdelegate::FastDelegate0<>;
+    using CALLBACKS = xr_vector<CALLBACK_ID>;
 
 private:
     MotionID m_animation;

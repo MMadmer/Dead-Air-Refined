@@ -24,7 +24,7 @@ struct LegacyTradeExponentState
 xr_flat_hash_map<const CTradeParameters*, LegacyTradeExponentState> legacyTradeExponents;
 }
 
-CTradeParameters* CTradeParameters::m_instance = 0;
+CTradeParameters* CTradeParameters::m_instance = nullptr;
 
 CTradeParameters::~CTradeParameters()
 {

@@ -53,7 +53,7 @@ public:
 #endif
         for (players_collection_t::iterator i = net_Players.begin(), ie = net_Players.end(); i != ie; ++i)
         {
-            VERIFY2(*i != NULL, "IClient ptr is NULL");
+            VERIFY2(*i, "IClient ptr is NULL");
             functor(*i);
         }
         now_iterating_in_net_players = false;
@@ -73,7 +73,7 @@ public:
 #endif
         for (players_collection_t::iterator i = net_Players.begin(), ie = net_Players.end(); i != ie; ++i)
         {
-            VERIFY2(*i != NULL, "IClient ptr is NULL");
+            VERIFY2(*i, "IClient ptr is NULL");
             fast_delegate(*i);
         }
         now_iterating_in_net_players = false;
@@ -98,7 +98,7 @@ public:
 
         while (temp_iter != players_endi)
         {
-            VERIFY2(*temp_iter != NULL, "IClient ptr is NULL");
+            VERIFY2(*temp_iter, "IClient ptr is NULL");
             functor(*temp_iter);
             temp_iter = std::find_if(++temp_iter, players_endi, predicate);
         }

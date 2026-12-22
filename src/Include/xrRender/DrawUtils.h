@@ -11,7 +11,7 @@
 
 template <class T>
 struct _vector3;
-typedef _vector3<float> Fvector;
+using Fvector = _vector3<float>;
 
 struct Fobb;
 
@@ -40,11 +40,11 @@ public:
     virtual void DrawLineSphere(const Fvector& p, float radius, u32 clr, BOOL bCross) = 0;
 
     virtual void dbgDrawPlacement(
-        const Fvector& p, int sz, u32 clr, LPCSTR caption = 0, u32 clr_font = 0xffffffff) = 0;
-    virtual void dbgDrawVert(const Fvector& p0, u32 clr, LPCSTR caption = 0) = 0;
-    virtual void dbgDrawEdge(const Fvector& p0, const Fvector& p1, u32 clr, LPCSTR caption = 0) = 0;
+        const Fvector& p, int sz, u32 clr, LPCSTR caption = nullptr, u32 clr_font = 0xffffffff) = 0;
+    virtual void dbgDrawVert(const Fvector& p0, u32 clr, LPCSTR caption = nullptr) = 0;
+    virtual void dbgDrawEdge(const Fvector& p0, const Fvector& p1, u32 clr, LPCSTR caption = nullptr) = 0;
     virtual void dbgDrawFace(
-        const Fvector& p0, const Fvector& p1, const Fvector& p2, u32 clr, LPCSTR caption = 0) = 0;
+        const Fvector& p0, const Fvector& p1, const Fvector& p2, u32 clr, LPCSTR caption = nullptr) = 0;
 
     virtual void DrawFace(
         const Fvector& p0, const Fvector& p1, const Fvector& p2, u32 clr_s, u32 clr_w, BOOL bSolid, BOOL bWire) = 0;
@@ -54,8 +54,8 @@ public:
         const Fvector& p0, const Fvector& p1, const Fvector& p2, float size, u32 clr) = 0;
     virtual void DrawFaceNormal(const Fvector* p, float size, u32 clr) = 0;
     virtual void DrawFaceNormal(const Fvector& C, const Fvector& N, float size, u32 clr) = 0;
-    virtual void DrawSelectionBox(const Fvector& center, const Fvector& size, u32* c = 0) = 0;
-    virtual void DrawSelectionBoxB(const Fbox& box, u32* c = 0) = 0;
+    virtual void DrawSelectionBox(const Fvector& center, const Fvector& size, u32* c = nullptr) = 0;
+    virtual void DrawSelectionBoxB(const Fbox& box, u32* c = nullptr) = 0;
     virtual void DrawIdentSphere(BOOL bSolid, BOOL bWire, u32 clr_s, u32 clr_w) = 0;
     virtual void DrawIdentSpherePart(BOOL bSolid, BOOL bWire, u32 clr_s, u32 clr_w) = 0;
     virtual void DrawIdentCone(BOOL bSolid, BOOL bWire, u32 clr_s, u32 clr_w) = 0;

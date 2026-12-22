@@ -7,13 +7,13 @@ namespace xray::render::RENDER_NAMESPACE
 class dxWallMarkArray : public IWallMarkArray
 {
 public:
-    virtual ~dxWallMarkArray();
-    virtual void Copy(IWallMarkArray& _in);
+    ~dxWallMarkArray() override;
+    void Copy(IWallMarkArray& _in) override;
 
-    virtual void AppendMark(LPCSTR s_textures);
-    virtual void clear();
-    virtual bool empty();
-    virtual wm_shader GenerateWallmark();
+    void AppendMark(LPCSTR s_textures) override;
+    void clear() override;
+    bool empty() override;
+    wm_shader GenerateWallmark() override;
 
     ref_shader* dxGenerateWallmark();
 

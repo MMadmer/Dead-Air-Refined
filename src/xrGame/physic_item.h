@@ -13,7 +13,7 @@
 #include "PhysicsShellHolder.h"
 class CPhysicItem : public CPhysicsShellHolder, public CPHShellSimpleCreator
 {
-    typedef CPhysicsShellHolder inherited;
+    using inherited = CPhysicsShellHolder;
 
 public:
     bool m_ready_to_destroy;

@@ -5,8 +5,8 @@ template <typename _Object>
 class CStateMonsterAttackMoveToHomePoint : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
     u32 m_target_node;
     Fvector m_target_pos;
@@ -16,13 +16,13 @@ protected:
 public:
     CStateMonsterAttackMoveToHomePoint(_Object* obj);
 
-    virtual void initialize();
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual bool check_start_conditions();
-    virtual bool check_completion();
+    void initialize() override;
+    void finalize() override;
+    void critical_finalize() override;
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    bool check_start_conditions() override;
+    bool check_completion() override;
 
 private:
     void select_target();

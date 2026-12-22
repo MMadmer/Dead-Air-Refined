@@ -76,12 +76,12 @@ CBaseMonster::CBaseMonster()
 
     // Инициализация параметров анимации
 
-    StateMan = 0;
+    StateMan = nullptr;
 
     MeleeChecker.init_external(this);
     Morale.init_external(this);
 
-    m_controlled = 0;
+    m_controlled = nullptr;
 
     control().add(&m_com_manager, ControlCom::eControlCustom);
 
@@ -95,16 +95,16 @@ CBaseMonster::CBaseMonster()
 
     com_man().add_ability(ControlCom::eComCriticalWound);
 
-    EatedCorpse = NULL;
+    EatedCorpse = nullptr;
 
-    m_steer_manager = NULL;
-    m_grouping_behaviour = NULL;
+    m_steer_manager = nullptr;
+    m_grouping_behaviour = nullptr;
 
     m_last_grouping_behaviour_update_tick = 0;
     m_feel_enemy_who_just_hit_max_distance = 0;
     m_feel_enemy_max_distance = 0;
 
-    m_anti_aim = NULL;
+    m_anti_aim = nullptr;
     m_head_bone_name = "bip01_head";
 
     m_first_tick_enemy_inaccessible = 0;
@@ -326,7 +326,7 @@ void CBaseMonster::UpdateCL()
 
     if (EatedCorpse && !CorpseMemory.is_valid_corpse(EatedCorpse))
     {
-        EatedCorpse = NULL;
+        EatedCorpse = nullptr;
     }
 
     inherited::UpdateCL();
@@ -411,7 +411,7 @@ void CBaseMonster::Die(IGameObject* who)
 
     if (m_grouping_behaviour)
     {
-        m_grouping_behaviour->set_squad(NULL);
+        m_grouping_behaviour->set_squad(nullptr);
     }
 
     if (m_controlled)

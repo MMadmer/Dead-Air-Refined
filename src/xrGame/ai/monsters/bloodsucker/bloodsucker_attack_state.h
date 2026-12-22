@@ -4,7 +4,7 @@
 template <typename _Object>
 class CBloodsuckerStateAttack : public CStateMonsterAttack<_Object>
 {
-    typedef CStateMonsterAttack<_Object> inherited_attack;
+    using inherited_attack = CStateMonsterAttack<_Object>;
     using inherited = typename inherited_attack::inherited;
     using inherited::prev_substate;
     using inherited::current_substate;
@@ -44,7 +44,7 @@ private:
 template <typename _Object>
 class CStateMonsterBackstubEnemy : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
     using inherited::object;
 
 public:

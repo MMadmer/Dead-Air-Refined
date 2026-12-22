@@ -14,7 +14,7 @@ class CActor;
 class CSpectator : public CGameObject, public IInputReceiver
 {
 private:
-    typedef CGameObject inherited;
+    using inherited = CGameObject;
     CTimer m_timer; // for pause case (in demo mode)
     float m_fTimeDelta;
 

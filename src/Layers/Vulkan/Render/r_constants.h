@@ -138,7 +138,7 @@ struct ECORE_API R_constant : public xr_resource
             && handler == C.handler;
     }
 };
-typedef resptr_core<R_constant, resptr_base<R_constant>> ref_constant;
+using ref_constant = resptr_core<R_constant, resptr_base<R_constant>>;
 
 // Automatic constant setup
 class ECORE_API XR_NOVTABLE R_constant_setup
@@ -152,11 +152,11 @@ public:
 class ECORE_API R_constant_table : public xr_resource_flagged
 {
 public:
-    typedef xr_vector<ref_constant> c_table;
+    using c_table = xr_vector<ref_constant>;
     c_table table;
 
-    typedef std::pair<u32, ref_cbuffer> cb_table_record;
-    typedef xr_vector<cb_table_record> cb_table;
+    using cb_table_record = std::pair<u32, ref_cbuffer>;
+    using cb_table = xr_vector<cb_table_record>;
     cb_table m_CBTable[R__NUM_CONTEXTS];
 
     static constexpr u32 ConstantBufferCount = 14;
@@ -223,7 +223,7 @@ public:
     BOOL empty() { return 0 == table.size(); }
 private:
 };
-typedef resptr_core<R_constant_table, resptr_base<R_constant_table>> ref_ctable;
+using ref_ctable = resptr_core<R_constant_table, resptr_base<R_constant_table>>;
 } // namespace xray::render::RENDER_NAMESPACE
 
 #include "../Backend/ConstantBuffer_impl.h"

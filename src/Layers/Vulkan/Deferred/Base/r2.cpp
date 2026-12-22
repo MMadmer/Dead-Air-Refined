@@ -61,14 +61,14 @@ public:
 
 public:
     CGlow() : bActive(false) {}
-    virtual void set_active(bool b) { bActive = b; }
-    virtual bool get_active() { return bActive; }
-    virtual void set_position(const Fvector& P) {}
-    virtual void set_direction(const Fvector& D) {}
-    virtual void set_radius(float R) {}
-    virtual void set_texture(LPCSTR name) {}
-    virtual void set_color(const Fcolor& C) {}
-    virtual void set_color(float r, float g, float b) {}
+    void set_active(bool b) override { bActive = b; }
+    bool get_active() override { return bActive; }
+    void set_position(const Fvector& P) override {}
+    void set_direction(const Fvector& D) override {}
+    void set_radius(float R) override {}
+    void set_texture(LPCSTR name) override {}
+    void set_color(const Fcolor& C) override {}
+    void set_color(float r, float g, float b) override {}
 };
 
 float r_dtex_range = 50.f;
@@ -711,7 +711,7 @@ void CRender::create()
         //.	    _tzset			();
         //.		??? _strdate	( date, 128 );	???
         //.		??? if (date < 22-march-07)
-        if (0)
+        if (false)
         {
             u32 device_id = HW.Caps.id_device;
             bool disable_nullrt = false;

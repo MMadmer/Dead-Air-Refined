@@ -63,14 +63,14 @@ const CHitObject* CHitMemoryManager::hit(const CEntityAlive* object) const
     if (m_hits->end() != I)
         return (&*I);
 
-    return (0);
+    return (nullptr);
 }
 
 void CHitMemoryManager::add(const CEntityAlive* entity_alive) { add(0, Fvector().set(0, 0, 1), entity_alive, 0); }
 void CHitMemoryManager::Load(LPCSTR section) {}
 void CHitMemoryManager::reinit()
 {
-    m_hits = 0;
+    m_hits = nullptr;
     m_last_hit_object_id = ALife::_OBJECT_ID(-1);
     m_last_hit_time = 0;
 }
@@ -319,7 +319,7 @@ void CHitMemoryManager::load(IReader& packet)
     if (!m_object->g_Alive())
         return;
 
-    typedef CClientSpawnManager::CALLBACK_TYPE CALLBACK_TYPE;
+    using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
     CALLBACK_TYPE callback;
     callback.bind(&m_object->memory(), &CMemoryManager::on_requested_spawn);
 

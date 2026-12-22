@@ -22,8 +22,8 @@ CUISequenceVideoItem::CUISequenceVideoItem(CUISequencer* owner) : CUISequenceIte
     // m_texture				= NULL;
     m_flags.set(etiPlaying | etiNeedStart | etiDelayed | etiBackVisible, FALSE);
     m_delay = 0.f;
-    m_wnd = NULL;
-    m_wnd_bg = NULL;
+    m_wnd = nullptr;
+    m_wnd_bg = nullptr;
     m_delay = 0.f;
     m_time_start = 0;
     m_sync_time = 0;
@@ -135,7 +135,7 @@ void CUISequenceVideoItem::Update()
     else
         return;
 
-    const u32 sync_tm = (0 == m_sound[0]._handle()) ? Device.dwTimeContinual :
+    const u32 sync_tm = (nullptr == m_sound[0]._handle()) ? Device.dwTimeContinual :
                                              (m_sound[0]._feedback() ? m_sound[0]._feedback()->play_time() : m_sync_time);
     m_sync_time = sync_tm;
     // processing A&V

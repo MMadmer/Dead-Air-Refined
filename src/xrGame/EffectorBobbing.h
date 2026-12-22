@@ -32,8 +32,8 @@ class CEffectorBobbing : public CEffectorCam
 
 public:
     CEffectorBobbing();
-    virtual ~CEffectorBobbing();
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    ~CEffectorBobbing() override;
+    bool ProcessCam(SCamEffectorInfo& info) override;
     void SetState(u32 st, bool limping, bool ZoomMode);
 };
 

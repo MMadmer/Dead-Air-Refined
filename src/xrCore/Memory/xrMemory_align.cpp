@@ -85,7 +85,7 @@ void* __stdcall xr_aligned_offset_malloc(size_t size, size_t align, size_t offse
     if (!IS_2_POW_N(align))
     {
         errno = EINVAL;
-        return NULL;
+        return nullptr;
     }
     if (offset >= size && offset != 0)
         size = offset + 1;
@@ -95,8 +95,8 @@ void* __stdcall xr_aligned_offset_malloc(size_t size, size_t align, size_t offse
     /* gap = number of bytes needed to round up offset to align with PTR_SZ*/
     gap = (0 - offset) & (PTR_SZ - 1);
 
-    if ((ptr = (uintptr_t)malloc(PTR_SZ + gap + align + size)) == (uintptr_t)NULL)
-        return NULL;
+    if ((ptr = (uintptr_t)malloc(PTR_SZ + gap + align + size)) == (uintptr_t)nullptr)
+        return nullptr;
 
     retptr = ((ptr + PTR_SZ + gap + align + offset) & ~align) - offset;
     ((uintptr_t*)(retptr - gap))[-1] = ptr;
@@ -166,19 +166,19 @@ void* __stdcall xr_aligned_offset_realloc(void* memblock, size_t size, size_t al
     uintptr_t movsz, reqsz;
     int bFree = 0;
 
-    if (memblock == NULL)
+    if (memblock == nullptr)
     {
         return xr_aligned_offset_malloc(size, align, offset);
     }
     if (size == 0)
     {
         xr_aligned_free(memblock);
-        return NULL;
+        return nullptr;
     }
     if (offset >= size && offset != 0)
     {
         errno = EINVAL;
-        return NULL;
+        return nullptr;
     }
 
     stptr = (uintptr_t)memblock;
@@ -192,7 +192,7 @@ void* __stdcall xr_aligned_offset_realloc(void* memblock, size_t size, size_t al
     if (!IS_2_POW_N(align))
     {
         errno = EINVAL;
-        return NULL;
+        return nullptr;
     }
 
     align = (align > PTR_SZ ? align : PTR_SZ) - 1;
@@ -217,16 +217,16 @@ void* __stdcall xr_aligned_offset_realloc(void* memblock, size_t size, size_t al
     */
     if ((stptr + align + PTR_SZ + gap) < (uintptr_t)memblock)
     {
-        if ((ptr = (uintptr_t)malloc(reqsz)) == (uintptr_t)NULL)
-            return NULL;
+        if ((ptr = (uintptr_t)malloc(reqsz)) == (uintptr_t)nullptr)
+            return nullptr;
         bFree = 1;
     }
     else
     {
-        if ((ptr = (uintptr_t)_expand((void*)stptr, reqsz)) == (uintptr_t)NULL)
+        if ((ptr = (uintptr_t)_expand((void*)stptr, reqsz)) == (uintptr_t)nullptr)
         {
-            if ((ptr = (uintptr_t)malloc(reqsz)) == (uintptr_t)NULL)
-                return NULL;
+            if ((ptr = (uintptr_t)malloc(reqsz)) == (uintptr_t)nullptr)
+                return nullptr;
             bFree = 1;
         }
         else
@@ -266,7 +266,7 @@ void __stdcall xr_aligned_free(void* memblock)
 {
     uintptr_t ptr;
 
-    if (memblock == NULL)
+    if (memblock == nullptr)
         return;
 
     ptr = (uintptr_t)memblock;
@@ -283,7 +283,7 @@ size_t __stdcall xr_aligned_msize(void* memblock)
 {
     uintptr_t ptr;
 
-    if (memblock == NULL)
+    if (memblock == nullptr)
         return 0;
 
     ptr = (uintptr_t)memblock;

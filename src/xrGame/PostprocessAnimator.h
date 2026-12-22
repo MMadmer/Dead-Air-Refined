@@ -7,10 +7,10 @@ class CPostprocessAnimator : public CEffectorPP, public BasicPostProcessAnimator
 public:
     CPostprocessAnimator(int id, bool cyclic);
     CPostprocessAnimator();
-    virtual void Stop(float speed) override;
-    virtual void Load(LPCSTR name, bool internalFs = true) override;
-    virtual bool Valid();
-    virtual bool Process(SPPInfo& PPInfo);
+    void Stop(float speed) override;
+    void Load(LPCSTR name, bool internalFs = true) override;
+    bool Valid() override;
+    bool Process(SPPInfo& PPInfo) override;
 };
 
 class CPostprocessAnimatorLerp : public CPostprocessAnimator
@@ -20,7 +20,7 @@ protected:
 
 public:
     void SetFactorFunc(fastdelegate::FastDelegate0<float> f) { m_get_factor_func = f; }
-    virtual bool Process(SPPInfo& PPInfo);
+    bool Process(SPPInfo& PPInfo) override;
 };
 
 class CPostprocessAnimatorLerpConst : public CPostprocessAnimator
@@ -31,7 +31,7 @@ protected:
 public:
     CPostprocessAnimatorLerpConst() { m_power = 1.0f; }
     void SetPower(float val) { m_power = val; }
-    virtual bool Process(SPPInfo& PPInfo);
+    bool Process(SPPInfo& PPInfo) override;
 };
 
 class CEffectorController;
@@ -41,7 +41,7 @@ class CPostprocessAnimatorControlled : public CPostprocessAnimatorLerp
     CEffectorController* m_controller;
 
 public:
-    virtual ~CPostprocessAnimatorControlled();
+    ~CPostprocessAnimatorControlled() override;
     CPostprocessAnimatorControlled(CEffectorController* c);
-    virtual bool Valid();
+    bool Valid() override;
 };

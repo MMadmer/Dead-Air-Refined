@@ -5,30 +5,30 @@
 
 class CAI_Dog : public CBaseMonster, public CControlledEntity<CAI_Dog>
 {
-    typedef CBaseMonster inherited;
-    typedef CControlledEntity<CAI_Dog> CControlled;
+    using inherited = CBaseMonster;
+    using CControlled = CControlledEntity<CAI_Dog>;
 
 public:
     CAI_Dog();
-    virtual ~CAI_Dog();
+    ~CAI_Dog() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
-    virtual void UpdateCL();
+    void Load(LPCSTR section) override;
+    void reinit() override;
+    void reload(LPCSTR section) override;
+    void UpdateCL() override;
 
-    virtual void CheckSpecParams(u32 spec_params);
-    virtual void HitEntityInJump(const CEntity* pEntity);
+    void CheckSpecParams(u32 spec_params) override;
+    void HitEntityInJump(const CEntity* pEntity) override;
 
-    virtual bool ability_can_drag() { return true; }
-    virtual u32 get_attack_rebuild_time();
-    virtual bool can_use_agressive_jump(const IGameObject*);
+    bool ability_can_drag() override { return true; }
+    u32 get_attack_rebuild_time() override;
+    bool can_use_agressive_jump(const IGameObject*) override;
     pcstr get_monster_class_name() override { return "dog"; }
 
 public:
     void set_current_animation(u32 curr_anim = -1);
     void start_animation();
-    virtual bool check_start_conditions(ControlCom::EControlType type);
+    bool check_start_conditions(ControlCom::EControlType type) override;
     void anim_end_reinit();
     bool get_custom_anim_state();
     void set_custom_anim_state(bool b_state_animation);
@@ -59,7 +59,7 @@ private:
     LPCSTR get_current_animation();
     static void animation_end(CBlend* B);
 #ifdef _DEBUG
-    virtual void debug_on_key(int key);
+    void debug_on_key(int key) override;
 #endif
 
 private:

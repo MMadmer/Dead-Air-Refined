@@ -40,13 +40,13 @@ class stalker_movement_manager_smart_cover;
 class stalker_movement_params
 {
 public:
-    typedef MonsterSpace::EBodyState EBodyState;
-    typedef MonsterSpace::EMovementType EMovementType;
-    typedef MonsterSpace::EMentalState EMentalState;
-    typedef MovementManager::EPathType EPathType;
-    typedef DetailPathManager::EDetailPathType EDetailPathType;
-    typedef smart_cover::cover cover_type;
-    typedef smart_cover::loophole loophole_type;
+    using EBodyState = MonsterSpace::EBodyState;
+    using EMovementType = MonsterSpace::EMovementType;
+    using EMentalState = MonsterSpace::EMentalState;
+    using EPathType = MovementManager::EPathType;
+    using EDetailPathType = DetailPathManager::EDetailPathType;
+    using cover_type = smart_cover::cover;
+    using loophole_type = smart_cover::loophole;
 
 private:
     stalker_movement_params(stalker_movement_params const& params);

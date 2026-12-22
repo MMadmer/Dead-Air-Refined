@@ -8,8 +8,8 @@
 #include "ini_id_loader.h"
 #include "ini_table_loader.h"
 
-typedef int MONSTER_COMMUNITY_INDEX;
-typedef shared_str MONSTER_COMMUNITY_ID;
+using MONSTER_COMMUNITY_INDEX = int;
+using MONSTER_COMMUNITY_ID = shared_str;
 #define NO_MONSTER_COMMUNITY_INDEX MONSTER_COMMUNITY_INDEX(-1)
 
 struct MONSTER_COMMUNITY_DATA
@@ -27,13 +27,12 @@ class MONSTER_COMMUNITY
     : public CIni_IdToIndex<true, MONSTER_COMMUNITY_DATA, MONSTER_COMMUNITY_ID, MONSTER_COMMUNITY_INDEX, MONSTER_COMMUNITY>
 {
 private:
-    typedef CIni_IdToIndex<true, MONSTER_COMMUNITY_DATA, MONSTER_COMMUNITY_ID, MONSTER_COMMUNITY_INDEX, MONSTER_COMMUNITY>
-        inherited;
+    using inherited = CIni_IdToIndex<true, MONSTER_COMMUNITY_DATA, MONSTER_COMMUNITY_ID, MONSTER_COMMUNITY_INDEX, MONSTER_COMMUNITY>;
     friend inherited;
 
 public:
     MONSTER_COMMUNITY();
-    ~MONSTER_COMMUNITY();
+    ~MONSTER_COMMUNITY() override;
 
     void set(MONSTER_COMMUNITY_ID);
     void set(MONSTER_COMMUNITY_INDEX);
@@ -55,7 +54,7 @@ public:
     static void DeleteIdToIndexData();
 
 private:
-    typedef CIni_Table<int, MONSTER_COMMUNITY> MONSTER_RELATION_TABLE;
+    using MONSTER_RELATION_TABLE = CIni_Table<int, MONSTER_COMMUNITY>;
     friend MONSTER_RELATION_TABLE;
     static MONSTER_RELATION_TABLE m_relation_table;
 };

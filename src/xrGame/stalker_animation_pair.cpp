@@ -55,7 +55,7 @@ void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_
     // DBG_DrawBones( *m_object );
     // DBG_ClosedCashedDraw( 50000 );
 
-    m_blend = 0;
+    m_blend = nullptr;
     for (u16 i = 0; i < MAX_PARTS; ++i)
     {
 #ifdef USE_HEAD_BONE_PART_FAKE
@@ -63,7 +63,7 @@ void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_
             continue;
 #endif
 
-        CBlend* blend = 0;
+        CBlend* blend = nullptr;
         if (!m_blend)
         {
             blend = skeleton_animated->LL_PlayCycle(i, animation(), mix_animations ? TRUE : FALSE, callback, m_object);
@@ -82,7 +82,7 @@ void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_
             }
         }
         else
-            skeleton_animated->LL_PlayCycle(i, animation(), mix_animations ? TRUE : FALSE, 0, 0);
+            skeleton_animated->LL_PlayCycle(i, animation(), mix_animations ? TRUE : FALSE, nullptr, nullptr);
     }
     // DBG_OpenCashedDraw();
     // DBG_DrawBones( *m_object );
@@ -118,7 +118,7 @@ void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCal
     if (animation() != m_array_animation)
     {
         m_array_animation.invalidate();
-        m_array = 0;
+        m_array = nullptr;
     }
 
 #ifdef DEBUG
@@ -189,7 +189,7 @@ std::pair<LPCSTR, LPCSTR>* CStalkerAnimationPair::blend_id(
     IKinematicsAnimated* skeleton_animated, std::pair<LPCSTR, LPCSTR>& result) const
 {
     if (!blend())
-        return (0);
+        return (nullptr);
 
     u32 bone_part_id = 0;
     if (!global_animation())
@@ -198,7 +198,7 @@ std::pair<LPCSTR, LPCSTR>* CStalkerAnimationPair::blend_id(
     // const BlendSVec			&blends = skeleton_animated->blend_cycle(bone_part_id);
     const u32 part_blends_num = skeleton_animated->LL_PartBlendsCount(bone_part_id);
     if (part_blends_num < 2)
-        return (0);
+        return (nullptr);
     const u32 part_blend = part_blends_num - 2;
     CBlend* b = skeleton_animated->LL_PartBlend(bone_part_id, part_blend);
 #if 0
@@ -270,13 +270,13 @@ MotionID CStalkerAnimationPair::select(const ANIM_VECTOR& array, const ANIMATION
 void CStalkerAnimationPair::on_animation_end()
 {
     make_inactual();
-    m_blend = 0;
+    m_blend = nullptr;
 
     if (m_callbacks.empty())
         return;
 
     u32 callback_count = m_callbacks.size();
-    typedef buffer_vector<CALLBACK_ID> Callbacks;
+    using Callbacks = buffer_vector<CALLBACK_ID>;
     Callbacks callbacks(xr_alloca(callback_count * sizeof(Callbacks::value_type)), callback_count, m_callbacks.begin(),
         m_callbacks.end());
     Callbacks::const_iterator i = callbacks.begin();
@@ -308,8 +308,8 @@ void CStalkerAnimationPair::reset()
 #endif // DEBUG
 
     m_animation.invalidate();
-    m_blend = 0;
+    m_blend = nullptr;
     m_actual = true;
-    m_array = 0;
+    m_array = nullptr;
     m_array_animation.invalidate();
 }

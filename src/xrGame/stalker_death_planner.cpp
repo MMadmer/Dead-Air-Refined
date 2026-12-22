@@ -34,7 +34,7 @@ void CStalkerDeathPlanner::add_evaluators()
 {
     add_evaluator(eWorldPropertyPuzzleSolved, xr_new<CStalkerPropertyEvaluatorConst>(false, "resurrecting"));
     add_evaluator(eWorldPropertyDead,
-        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyDead, true, true, "completely dead"));
+        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr, eWorldPropertyDead, true, true, "completely dead"));
 }
 
 void CStalkerDeathPlanner::add_actions()

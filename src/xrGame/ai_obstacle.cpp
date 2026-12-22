@@ -191,8 +191,8 @@ void ai_obstacle::compute_impl()
 {
     //	VERIFY						(m_object->is_ai_obstacle());
 
-    typedef CLevelGraph::CPosition CPosition;
-    typedef CLevelGraph::const_vertex_iterator const_iterator;
+    using CPosition = CLevelGraph::CPosition;
+    using const_iterator = CLevelGraph::const_vertex_iterator;
 
     Fvector min_position;
     Fvector max_position;

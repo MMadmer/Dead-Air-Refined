@@ -9,13 +9,13 @@
 class CThornArtefact : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CThornArtefact(void);
-    virtual ~CThornArtefact(void);
+    CThornArtefact();
+    ~CThornArtefact() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
 };

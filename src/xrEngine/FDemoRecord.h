@@ -62,15 +62,15 @@ private:
 
 public:
     CDemoRecord(const char* name, float life_time = 60 * 60 * 1000);
-    virtual ~CDemoRecord();
+    ~CDemoRecord() override;
 
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
-    virtual void IR_OnMouseMove(int dx, int dy);
-    virtual void IR_OnMouseHold(int btn);
+    void IR_OnMouseMove(int dx, int dy) override;
+    void IR_OnMouseHold(int btn) override;
 
-    virtual void IR_OnKeyboardPress(int dik);
-    virtual void IR_OnKeyboardHold(int dik);
-    virtual void IR_OnKeyboardRelease(int dik);
+    void IR_OnKeyboardPress(int dik) override;
+    void IR_OnKeyboardHold(int dik) override;
+    void IR_OnKeyboardRelease(int dik) override;
 
     void IR_OnControllerPress(int key, const ControllerAxisState& state) override;
     void IR_OnControllerHold(int key, const ControllerAxisState& state) override;
@@ -78,11 +78,11 @@ public:
 
     void IR_OnControllerAttitudeChange(Fvector change) override;
 
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
     static void SetGlobalPosition(const Fvector& p) { g_position.p.set(p), g_position.set_position = true; }
     static void GetGlobalPosition(Fvector& p) { p.set(g_position.p); }
     bool m_b_redirect_input_to_level;
-    virtual void OnRender();
+    void OnRender() override;
 };
 
 #endif // !defined(AFX_FDEMORECORD_H__D7638760_FB61_11D3_B4E3_4854E82A090D__INCLUDED_)

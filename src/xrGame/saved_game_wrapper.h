@@ -16,8 +16,8 @@
 class CSavedGameWrapper
 {
 public:
-    typedef ALife::_TIME_ID _TIME_ID;
-    typedef GameGraph::_LEVEL_ID _LEVEL_ID;
+    using _TIME_ID = ALife::_TIME_ID;
+    using _LEVEL_ID = GameGraph::_LEVEL_ID;
     static constexpr size_t maxSourceSize = 512ull * 1024 * 1024;
 
     struct SaveMetadata

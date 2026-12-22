@@ -6,16 +6,16 @@
 
 class CHairsZone : public CVisualZone
 {
-    typedef CVisualZone inherited;
+    using inherited = CVisualZone;
 
 public:
-    virtual void Affect(SZoneObjectInfo* O);
-    virtual void Load(LPCSTR section);
+    void Affect(SZoneObjectInfo* O) override;
+    void Load(LPCSTR section) override;
 
 protected:
     float m_min_speed_to_react;
-    virtual bool BlowoutState();
-    virtual void CheckForAwaking();
+    bool BlowoutState() override;
+    void CheckForAwaking() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

@@ -9,7 +9,7 @@ class CUIXml;
 class CMapSpot : public CUIStatic
 {
 private:
-    typedef CUIStatic inherited;
+    using inherited = CUIStatic;
     CMapLocation* m_map_location;
     int m_location_level;
 
@@ -29,10 +29,10 @@ public:
     CMapLocation* MapLocation() { return m_map_location; }
     int get_location_level() { return m_location_level; }
     virtual LPCSTR GetHint();
-    virtual void SetWndPos(const Fvector2& pos);
-    virtual void Update();
-    virtual bool OnMouseDown(int mouse_btn);
-    virtual void OnFocusLost();
+    void SetWndPos(const Fvector2& pos) override;
+    void Update() override;
+    bool OnMouseDown(int mouse_btn) override;
+    void OnFocusLost() override;
 
     void show_static_border(bool status);
     void mark_focused();
@@ -42,27 +42,27 @@ public:
 
 class CMapSpotPointer final : public CMapSpot
 {
-    typedef CMapSpot inherited;
+    using inherited = CMapSpot;
     xr_string m_pointer_hint;
 
 public:
     CMapSpotPointer(CMapLocation*);
-    virtual ~CMapSpotPointer();
-    virtual LPCSTR GetHint();
+    ~CMapSpotPointer() override;
+    LPCSTR GetHint() override;
     pcstr GetDebugType() override { return "CMapSpotPointer"; }
 };
 
 class CMiniMapSpot final : public CMapSpot
 {
-    typedef CMapSpot inherited;
+    using inherited = CMapSpot;
     ui_shader m_icon_above, m_icon_normal, m_icon_below;
     Frect m_tex_rect_above, m_tex_rect_normal, m_tex_rect_below;
 
 public:
     CMiniMapSpot(CMapLocation*);
-    virtual ~CMiniMapSpot();
-    virtual void Load(CUIXml& xml, LPCSTR path) override;
-    virtual void Draw();
+    ~CMiniMapSpot() override;
+    void Load(CUIXml& xml, LPCSTR path) override;
+    void Draw() override;
     pcstr GetDebugType() override { return "CMiniMapSpot"; }
 };
 
@@ -70,7 +70,7 @@ public:
 class CUIStaticOrig final : public CUIStatic
 {
 protected:
-    typedef CUIStatic inherited;
+    using inherited = CUIStatic;
     Fvector2 m_origin_pos;
     Fvector2 m_origin_size;
 
@@ -87,7 +87,7 @@ public:
 
 class CComplexMapSpot final : public CMapSpot
 {
-    typedef CMapSpot inherited;
+    using inherited = CMapSpot;
 
     CUIStaticOrig* m_left_icon;
     CUIStaticOrig* m_right_icon;
@@ -100,10 +100,10 @@ class CComplexMapSpot final : public CMapSpot
 
 public:
     CComplexMapSpot(CMapLocation*);
-    virtual ~CComplexMapSpot();
-    virtual void Load(CUIXml& xml, LPCSTR path) override;
-    virtual void Update();
-    virtual void SetWndSize(const Fvector2& size);
+    ~CComplexMapSpot() override;
+    void Load(CUIXml& xml, LPCSTR path) override;
+    void Update() override;
+    void SetWndSize(const Fvector2& size) override;
 
     void SetLeftTexture(LPCSTR texture_name)
     {

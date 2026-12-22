@@ -16,15 +16,15 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
     if (_1)
         cmd_list.set_RT(_1->pRT, 0);
     else
-        cmd_list.set_RT(NULL, 0);
+        cmd_list.set_RT(nullptr, 0);
     if (_2)
         cmd_list.set_RT(_2->pRT, 1);
     else
-        cmd_list.set_RT(NULL, 1);
+        cmd_list.set_RT(nullptr, 1);
     if (_3)
         cmd_list.set_RT(_3->pRT, 2);
     else
-        cmd_list.set_RT(NULL, 2);
+        cmd_list.set_RT(nullptr, 2);
     cmd_list.set_ZB(zb);
     //	RImplementation.rmNormal				();
 }
@@ -43,11 +43,11 @@ void CRenderTarget::u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& 
     if (_1)
         cmd_list.set_RT(_1->pRT, 0);
     else
-        cmd_list.set_RT(NULL, 0);
+        cmd_list.set_RT(nullptr, 0);
     if (_2)
         cmd_list.set_RT(_2->pRT, 1);
     else
-        cmd_list.set_RT(NULL, 1);
+        cmd_list.set_RT(nullptr, 1);
     cmd_list.set_ZB(zb);
     //	RImplementation.rmNormal				();
 }

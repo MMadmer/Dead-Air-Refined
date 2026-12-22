@@ -13,9 +13,9 @@
 
 class CAgentManager;
 
-typedef CPropertyEvaluator<CAgentManager> CAgentManagerPropertyEvaluator;
-typedef CPropertyEvaluatorConst<CAgentManager> CAgentManagerPropertyEvaluatorConst;
-typedef CPropertyEvaluatorMember<CAgentManager> CAgentManagerPropertyEvaluatorMember;
+using CAgentManagerPropertyEvaluator = CPropertyEvaluator<CAgentManager>;
+using CAgentManagerPropertyEvaluatorConst = CPropertyEvaluatorConst<CAgentManager>;
+using CAgentManagerPropertyEvaluatorMember = CPropertyEvaluatorMember<CAgentManager>;
 
 //////////////////////////////////////////////////////////////////////////
 // CAgentManagerPropertyEvaluatorItem
@@ -24,11 +24,11 @@ typedef CPropertyEvaluatorMember<CAgentManager> CAgentManagerPropertyEvaluatorMe
 class CAgentManagerPropertyEvaluatorItem : public CAgentManagerPropertyEvaluator
 {
 protected:
-    typedef CAgentManagerPropertyEvaluator inherited;
+    using inherited = CAgentManagerPropertyEvaluator;
 
 public:
-    IC CAgentManagerPropertyEvaluatorItem(CAgentManager* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    IC CAgentManagerPropertyEvaluatorItem(CAgentManager* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -38,11 +38,11 @@ public:
 class CAgentManagerPropertyEvaluatorEnemy : public CAgentManagerPropertyEvaluator
 {
 protected:
-    typedef CAgentManagerPropertyEvaluator inherited;
+    using inherited = CAgentManagerPropertyEvaluator;
 
 public:
-    IC CAgentManagerPropertyEvaluatorEnemy(CAgentManager* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    IC CAgentManagerPropertyEvaluatorEnemy(CAgentManager* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -52,11 +52,11 @@ public:
 class CAgentManagerPropertyEvaluatorDanger : public CAgentManagerPropertyEvaluator
 {
 protected:
-    typedef CAgentManagerPropertyEvaluator inherited;
+    using inherited = CAgentManagerPropertyEvaluator;
 
 public:
-    IC CAgentManagerPropertyEvaluatorDanger(CAgentManager* object = 0, LPCSTR evaluator_name = "");
-    virtual _value_type evaluate();
+    IC CAgentManagerPropertyEvaluatorDanger(CAgentManager* object = nullptr, LPCSTR evaluator_name = "");
+    _value_type evaluate() override;
 };
 
 #include "agent_manager_properties_inline.h"

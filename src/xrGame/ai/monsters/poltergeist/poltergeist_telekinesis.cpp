@@ -145,7 +145,7 @@ class best_object_predicate2
     Fvector monster_pos;
 
 public:
-    typedef IGameObject* CObject_ptr;
+    using CObject_ptr = IGameObject*;
 
     best_object_predicate2(const Fvector& m_pos, const Fvector& pos)
     {
@@ -193,7 +193,7 @@ bool CPolterTele::trace_object(IGameObject* obj, const Fvector& target)
 void CPolterTele::tele_find_objects(xr_vector<IGameObject*>& objects, const Fvector& pos)
 {
     m_nearest.clear();
-    Level().ObjectSpace.GetNearest(m_nearest, pos, m_pmt_radius, NULL);
+    Level().ObjectSpace.GetNearest(m_nearest, pos, m_pmt_radius, nullptr);
 
     for (u32 i = 0; i < m_nearest.size(); i++)
     {
@@ -287,7 +287,7 @@ struct SCollisionHitCallback : public ICollisionHitCallback
     {
         VERIFY(object);
     }
-    void call(IPhysicsShellHolder* obj, float min_cs, float max_cs, float& cs, float& hl, ICollisionDamageInfo* di)
+    void call(IPhysicsShellHolder* obj, float min_cs, float max_cs, float& cs, float& hl, ICollisionDamageInfo* di) override
     {
         if (cs > min_cs * 0.5f)
             hl = m_pmt_object_collision_damage;
@@ -295,7 +295,7 @@ struct SCollisionHitCallback : public ICollisionHitCallback
         if (di)
             di->SetInitiated();
         if (m_object)
-            m_object->set_collision_hit_callback(0); // delete this!!
+            m_object->set_collision_hit_callback(nullptr); // delete this!!
     }
 };
 

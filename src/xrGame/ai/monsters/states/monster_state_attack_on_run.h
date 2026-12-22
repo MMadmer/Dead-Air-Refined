@@ -8,18 +8,18 @@
 template <typename _Object>
 class CStateMonsterAttackOnRun : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
 
 public:
     CStateMonsterAttackOnRun(_Object* obj);
 
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual void remove_links(IGameObject* object);
-    virtual bool check_completion();
-    virtual bool check_start_conditions();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void critical_finalize() override;
+    void remove_links(IGameObject* object) override;
+    bool check_completion() override;
+    bool check_start_conditions() override;
 
 private:
     enum phaze
@@ -76,7 +76,7 @@ private:
     void set_movement_phaze(phaze new_phaze);
     void choose_next_atack_animation();
     void select_prepare_fallback_target();
-    virtual bool check_control_start_conditions(ControlCom::EControlType type);
+    bool check_control_start_conditions(ControlCom::EControlType type) override;
 };
 
 inline bool is_valid_point_to_move(Fvector const& point);

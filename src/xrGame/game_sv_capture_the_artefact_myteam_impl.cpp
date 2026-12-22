@@ -8,8 +8,8 @@ game_sv_CaptureTheArtefact::MyTeam::MyTeam()
     playersCount = 0;
     rPointInitialized = false;
     artefactActivated = false;
-    artefact = NULL;
-    artefactOwner = NULL;
+    artefact = nullptr;
+    artefactOwner = nullptr;
     score = 0;
     freeArtefactTimeStart = 0;
     activationArtefactTimeStart = 0;
@@ -42,8 +42,8 @@ game_sv_CaptureTheArtefact::MyTeam::MyTeam(
     rPointInitialized = false;
     artefactActivated = false;
     artefactName = aName;
-    artefact = NULL;
-    artefactOwner = NULL;
+    artefact = nullptr;
+    artefactOwner = nullptr;
     score = 0;
     freeArtefactTimeStart = 0;
     activationArtefactTimeStart = 0;
@@ -71,7 +71,7 @@ void game_sv_CaptureTheArtefact::MyTeam::OnPlayerDetachArtefact(CSE_ActorMP* old
         make_string("artefacts owners not equal: firstOwnerId = %d, secondOwnerId = %d", oldArtefactOwner->ID,
             artefactOwner->ID)
             .c_str());
-    artefactOwner = NULL;
+    artefactOwner = nullptr;
     freeArtefactTimeStart = Level().timeServer();
 }
 

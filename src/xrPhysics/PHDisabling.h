@@ -58,7 +58,7 @@ class CPHDisablingBase : public virtual CBaseDisableData
 {
 public:
     void UpdateValues(const Fvector& new_pos, const Fvector& new_vel);
-    virtual void UpdateL2();
+    void UpdateL2() override;
     virtual void set_DisableParams(const SOneDDOParams& params);
 
 protected:
@@ -83,7 +83,7 @@ class CPHDisablingRotational : public CPHDisablingBase
 public:
     CPHDisablingRotational();
     void Reinit();
-    virtual void UpdateL1();
+    void UpdateL1() override;
     virtual void set_DisableParams(const SAllDDOParams& params);
 };
 
@@ -92,7 +92,7 @@ class CPHDisablingTranslational : public CPHDisablingBase
 public:
     CPHDisablingTranslational();
     void Reinit();
-    virtual void UpdateL1();
+    void UpdateL1() override;
     virtual void set_DisableParams(const SAllDDOParams& params);
 };
 
@@ -100,7 +100,7 @@ class CPHDisablingFull : public CPHDisablingTranslational, public CPHDisablingRo
 {
 public:
     void Reinit();
-    virtual void UpdateL1();
-    virtual void UpdateL2();
-    virtual void set_DisableParams(const SAllDDOParams& params);
+    void UpdateL1() override;
+    void UpdateL2() override;
+    void set_DisableParams(const SAllDDOParams& params) override;
 };

@@ -22,13 +22,13 @@ protected:
 
 class CDamagableHealthItem : public CDamagableItem
 {
-    typedef CDamagableItem inherited;
+    using inherited = CDamagableItem;
     float m_health;
 
 public:
-    virtual void Init(float max_health, u16 level_num);
+    void Init(float max_health, u16 level_num) override;
     void Hit(float P);
     void SetHealth(float health) { m_health = health; }
 protected:
-    virtual float Health() { return m_health; }
+    float Health() override { return m_health; }
 };

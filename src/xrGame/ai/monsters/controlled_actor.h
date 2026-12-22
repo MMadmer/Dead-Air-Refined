@@ -3,7 +3,7 @@
 
 class CControlledActor : public CActorInputHandler
 {
-    typedef CActorInputHandler inherited;
+    using inherited = CActorInputHandler;
 
     Fvector m_target_point;
 
@@ -17,19 +17,19 @@ class CControlledActor : public CActorInputHandler
     bool m_need_turn;
 
 public:
-    virtual void reinit();
-    virtual float mouse_scale_factor() { return flt_max; }
-    virtual void release();
-    virtual void install(CActor*);
-    virtual void install();
-    virtual bool authorized(int cmd);
+    void reinit() override;
+    float mouse_scale_factor() override { return flt_max; }
+    void release() override;
+    void install(CActor*) override;
+    void install() override;
+    bool authorized(int cmd) override;
 
     void look_point(const Fvector& point);
     bool is_turning();
     bool is_installed();
 
     void frame_update();
-    bool is_controlling() { return m_actor != 0; }
+    bool is_controlling() { return m_actor != nullptr; }
     void dont_need_turn() { m_need_turn = false; }
 private:
     void reset();

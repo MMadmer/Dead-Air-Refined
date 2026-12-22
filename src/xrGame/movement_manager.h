@@ -74,13 +74,13 @@ private:
     friend class CDetailPathBuilder;
 
 protected:
-    typedef MonsterSpace::SBoneRotation CBoneRotation;
-    typedef MovementManager::EPathType EPathType;
-    typedef DetailPathManager::STravelPathPoint CTravelPathPoint;
-    typedef GraphEngineSpace::CBaseParameters CBaseParameters;
-    typedef GraphEngineSpace::CGameVertexParams CGameVertexParams;
+    using CBoneRotation = MonsterSpace::SBoneRotation;
+    using EPathType = MovementManager::EPathType;
+    using CTravelPathPoint = DetailPathManager::STravelPathPoint;
+    using CBaseParameters = GraphEngineSpace::CBaseParameters;
+    using CGameVertexParams = GraphEngineSpace::CGameVertexParams;
 
-    typedef CBaseLocationSelector<CGameGraph, SGameVertex<float, u32, u32>, u32> CGameLocationSelector;
+    using CGameLocationSelector = CBaseLocationSelector<CGameGraph, SGameVertex<float, u32, u32>, u32>;
 
     using CGamePathManager  = CBaseGamePathManager<SGameVertex<float, u32, u32>, u32, u32>;
     using CLevelPathManager = CBaseLevelPathManager<SBaseParameters<float, u32, u32>, u32, u32>;
@@ -109,7 +109,7 @@ private:
     };
 
 protected:
-    typedef xr_vector<IGameObject*> NEAREST_OBJECTS;
+    using NEAREST_OBJECTS = xr_vector<IGameObject*>;
 
 protected:
     NEAREST_OBJECTS m_nearest_objects;

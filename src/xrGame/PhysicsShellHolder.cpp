@@ -53,7 +53,7 @@ const IPhysicsShell* CPhysicsShellHolder::physics_shell() const
         return m_pPhysicsShell;
     const CCharacterPhysicsSupport* char_support = character_physics_support();
     if (!char_support || !char_support->animation_collision())
-        return 0;
+        return nullptr;
     return char_support->animation_collision()->shell();
 }
 
@@ -62,7 +62,7 @@ const IPhysicsElement* CPhysicsShellHolder::physics_character() const
 {
     const CCharacterPhysicsSupport* char_support = character_physics_support();
     if (!char_support)
-        return 0;
+        return nullptr;
     const CPHMovementControl* mov = character_physics_support()->movement();
     VERIFY(mov);
     return mov->IElement();
@@ -139,7 +139,7 @@ void CPhysicsShellHolder::create_physic_shell()
 
 void CPhysicsShellHolder::init()
 {
-    m_pPhysicsShell = NULL;
+    m_pPhysicsShell = nullptr;
     m_phSoundPlayer = xr_new<CPHSoundPlayer>(this);
     b_sheduled = false;
 }
@@ -309,7 +309,7 @@ CPHSynchronize* CPhysicsShellHolder::PHGetSyncItem(u16 item)
     if (m_pPhysicsShell)
         return m_pPhysicsShell->get_ElementSync(item);
     else
-        return 0;
+        return nullptr;
 }
 void CPhysicsShellHolder::PHUnFreeze()
 {
@@ -327,7 +327,7 @@ void CPhysicsShellHolder::OnChangeVisual()
 {
     inherited::OnChangeVisual();
 
-    if (0 == renderable.visual)
+    if (!renderable.visual)
     {
         CCharacterPhysicsSupport* char_support = character_physics_support();
         if (char_support)
@@ -337,7 +337,7 @@ void CPhysicsShellHolder::OnChangeVisual()
         if (m_pPhysicsShell)
             m_pPhysicsShell->Deactivate();
         xr_delete(m_pPhysicsShell);
-        VERIFY(0 == m_pPhysicsShell);
+        VERIFY(!m_pPhysicsShell);
     }
 }
 
@@ -509,10 +509,10 @@ IPHCapture* CPhysicsShellHolder::PHCapture()
 {
     CCharacterPhysicsSupport* ph_sup = character_physics_support();
     if (!ph_sup)
-        return 0;
+        return nullptr;
     CPHMovementControl* mov = ph_sup->movement();
     if (!mov)
-        return 0;
+        return nullptr;
     return mov->PHCapture();
 }
 bool CPhysicsShellHolder::IsInventoryItem() { return !!cast_inventory_item(); }

@@ -11,8 +11,8 @@ public:
     };
 
     //	State handle
-    typedef u32 SHandle;
-    typedef xr_vector<SHandle> HArray;
+    using SHandle = u32;
+    using HArray = xr_vector<SHandle>;
 
 public:
     CSamplerStateCache();
@@ -52,8 +52,8 @@ private:
         Count
     };
 
-    typedef gvk::SamplerState IDeviceState;
-    typedef gvk::SamplerDesc StateDecs;
+    using IDeviceState = gvk::SamplerState;
+    using StateDecs = gvk::SamplerDesc;
 
     struct StateRecord
     {

@@ -22,7 +22,7 @@ void DamageReceiverCollisionCallback(bool& do_colide, bool bo1, dContact& c, SGa
     IPhysicsShellHolder* o_self = ud_self->ph_ref_object;
     if (!o_self)
         return;
-    IPhysicsShellHolder* o_damager = NULL;
+    IPhysicsShellHolder* o_damager = nullptr;
     if (ud_damager)
         o_damager = ud_damager->ph_ref_object;
     u16 source_id = o_damager ? o_damager->ObjectID() : u16(-1);
@@ -61,9 +61,9 @@ void BreakableObjectCollisionCallback(
     VERIFY(usr_data_1);
     VERIFY(usr_data_2);
     // CBreakableObject* this_object	= 0;
-    ICollisionDamageReceiver* damag_receiver = 0;
+    ICollisionDamageReceiver* damag_receiver = nullptr;
 
-    dBodyID body = 0;
+    dBodyID body = nullptr;
     float norm_sign = 0;
 
     if (bo1)

@@ -9,11 +9,11 @@ public:
     CUIEditBoxEx();
     ~CUIEditBoxEx() override;
 
-    virtual void InitCustomEdit(Fvector2 pos, Fvector2 size);
+    void InitCustomEdit(Fvector2 pos, Fvector2 size) override;
 
     // CUIMultiTextureOwner
-    virtual bool InitTexture(pcstr texture, bool fatal = true);
-    virtual bool InitTextureEx(pcstr texture, pcstr shader, bool fatal = true);
+    bool InitTexture(pcstr texture, bool fatal = true) override;
+    bool InitTextureEx(pcstr texture, pcstr shader, bool fatal = true) override;
 
     pcstr GetDebugType() override { return "CUIEditBoxEx"; }
 

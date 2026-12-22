@@ -239,9 +239,9 @@ public:
     CInput(const bool exclusive = true);
     ~CInput();
 
-    virtual void OnFrame();
-    virtual void OnAppActivate();
-    virtual void OnAppDeactivate();
+    void OnFrame() override;
+    void OnAppActivate() override;
+    void OnAppDeactivate() override;
 
     IInputReceiver* CurrentIR();
 

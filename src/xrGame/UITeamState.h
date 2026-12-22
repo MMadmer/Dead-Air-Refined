@@ -21,10 +21,10 @@ class UITeamHeader;
 class UITeamState final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
-    typedef std::pair<CUIScrollView*, UITeamHeader*> TScrollPanel;
-    typedef xr_vector<TScrollPanel> TScrollPanels;
+    using TScrollPanel = std::pair<CUIScrollView*, UITeamHeader*>;
+    using TScrollPanels = xr_vector<TScrollPanel>;
 
     struct TPlayerItem
     {
@@ -37,7 +37,7 @@ private:
         }
     };
 
-    typedef AssociativeVector<ClientID, TPlayerItem> MapClientIdToUIPlayer;
+    using MapClientIdToUIPlayer = AssociativeVector<ClientID, TPlayerItem>;
 
     ETeam myTeam;
     MapClientIdToUIPlayer myPlayers;
@@ -65,7 +65,7 @@ private:
 
 public:
     UITeamState(ETeam teamId, UITeamPanels* teamPanels);
-    virtual ~UITeamState();
+    ~UITeamState() override;
 
     void Init(CUIXml& uiXml, LPCSTR teamNodeName, int index);
 
@@ -78,8 +78,8 @@ public:
     s32 GetFieldValue(shared_str const& field_name) const;
     s32 GetSummaryFrags() const;
 
-    virtual void Update();
-    virtual void Draw();
+    void Update() override;
+    void Draw() override;
 
     pcstr GetDebugType() override { return "UITeamState"; }
 };

@@ -132,22 +132,22 @@ bool test_sides(const Fvector& center, const Fvector& side_dir, const Fvector& f
 CPHSimpleCharacter::CPHSimpleCharacter()
     : m_last_environment_update(Fvector().set(-FLT_MAX, -FLT_MAX, -FLT_MAX)), m_last_picked_material(GAMEMTL_NONE_IDX)
 {
-    m_object_contact_callback = NULL;
+    m_object_contact_callback = nullptr;
 
-    m_geom_shell = NULL;
-    m_wheel = NULL;
+    m_geom_shell = nullptr;
+    m_wheel = nullptr;
 
-    m_space = NULL;
-    m_wheel_transform = NULL;
-    m_shell_transform = NULL;
+    m_space = nullptr;
+    m_wheel_transform = nullptr;
+    m_shell_transform = nullptr;
 
-    m_hat = NULL;
-    m_hat_transform = NULL;
+    m_hat = nullptr;
+    m_hat_transform = nullptr;
     m_acceleration.set(0, 0, 0);
     b_external_impulse = false;
     m_ext_impuls_stop_step = u64(-1);
     m_ext_imulse.set(0, 0, 0);
-    m_phys_ref_object = NULL;
+    m_phys_ref_object = nullptr;
     b_on_object = false;
     b_was_on_object = false;
     m_friction_factor = 1.f;
@@ -181,8 +181,8 @@ CPHSimpleCharacter::CPHSimpleCharacter()
     jump_up_velocity = 6.f;
     m_air_control_factor = 0;
     // m_capture_joint=NULL;
-    m_cap = NULL;
-    m_cap_transform = NULL;
+    m_cap = nullptr;
+    m_cap_transform = nullptr;
     dVectorSetZero(m_safe_velocity);
     m_collision_damage_factor = 1.f;
     b_collision_restrictor_touch = false;
@@ -194,7 +194,7 @@ void CPHSimpleCharacter::TestPathCallback(
     bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
     do_colide = false;
-    CPHSimpleCharacter* ch = NULL;
+    CPHSimpleCharacter* ch = nullptr;
     if (bo1)
     {
         ch = static_cast<CPHSimpleCharacter*>(retrieveGeomUserData(c.geom.g1)->ph_object);
@@ -236,8 +236,8 @@ void CPHSimpleCharacter::get_Box(Fvector& sz, Fvector& c) const
     float r, h;
     dGeomCylinderGetParams(m_geom_shell, &r, &h);
     sz.set(2 * r, 2 * r + h, 2 * r);
-    const dReal* rot = NULL;
-    const dReal* pos = NULL;
+    const dReal* rot = nullptr;
+    const dReal* pos = nullptr;
     dMatrix3 rr;
     CODEGeom::get_final_tx(m_shell_transform, pos, rot, cast_fp(c), rr);
 }
@@ -263,14 +263,14 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     const dReal k = 1.20f;
     dReal doun = m_radius * _sqrt(1.f - 1.f / k / k) / 2.f;
 
-    m_geom_shell = dCreateCylinder(0, m_radius / k, m_cyl_hight + doun);
+    m_geom_shell = dCreateCylinder(nullptr, m_radius / k, m_cyl_hight + doun);
 
-    m_wheel = dCreateSphere(0, m_radius);
-    m_hat = dCreateSphere(0, m_radius / k);
+    m_wheel = dCreateSphere(nullptr, m_radius);
+    m_hat = dCreateSphere(nullptr, m_radius / k);
 
-    m_shell_transform = dCreateGeomTransform(0);
+    m_shell_transform = dCreateGeomTransform(nullptr);
     dGeomTransformSetCleanup(m_shell_transform, 0);
-    m_hat_transform = dCreateGeomTransform(0);
+    m_hat_transform = dCreateGeomTransform(nullptr);
     dGeomTransformSetCleanup(m_hat_transform, 0);
     // m_wheel_transform=dCreateGeomTransform(0);
 
@@ -290,7 +290,7 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     dGeomTransformSetGeom(m_hat_transform, m_hat);
 
     dGeomTransformSetGeom(m_shell_transform, m_geom_shell);
-    m_body = dBodyCreate(0);
+    m_body = dBodyCreate(nullptr);
     Island().AddBody(m_body);
 
     dGeomSetBody(m_shell_transform, m_body);
@@ -312,7 +312,7 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
     dMassAdjust(&m, m_mass);
     dBodySetMass(m_body, &m);
 
-    m_space = dSimpleSpaceCreate(0);
+    m_space = dSimpleSpaceCreate(nullptr);
     // dGeomGroupAdd(m_geom_group,m_wheel_transform);
     dSpaceAdd(m_space, m_wheel);
 
@@ -323,9 +323,9 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
 
     float test_radius = m_radius * 2.f;
     float test_height = test_radius + m_radius / 2.f;
-    m_cap = dCreateSphere(0, test_radius);
+    m_cap = dCreateSphere(nullptr, test_radius);
     dGeomSetPosition(m_cap, 0.f, test_height, 0.f);
-    m_cap_transform = dCreateGeomTransform(0);
+    m_cap_transform = dCreateGeomTransform(nullptr);
     dGeomTransformSetCleanup(m_cap_transform, 0);
     dGeomTransformSetInfo(m_cap_transform, 1);
     dGeomTransformSetGeom(m_cap_transform, m_cap);
@@ -360,9 +360,9 @@ void CPHSimpleCharacter::Create(dVector3 sizes)
 void CPHSimpleCharacter::SwitchOFFInitContact()
 {
     VERIFY(b_exist);
-    dGeomUserDataSetPhObject(m_wheel, 0);
-    dGeomUserDataSetPhObject(m_geom_shell, 0);
-    dGeomUserDataSetPhObject(m_hat, 0);
+    dGeomUserDataSetPhObject(m_wheel, nullptr);
+    dGeomUserDataSetPhObject(m_geom_shell, nullptr);
+    dGeomUserDataSetPhObject(m_hat, nullptr);
     b_lose_control = true;
     b_any_contacts = false;
     is_contact = false;
@@ -394,68 +394,68 @@ void CPHSimpleCharacter::Destroy()
     {
         dGeomDestroyUserData(m_cap);
         dGeomDestroy(m_cap);
-        m_cap = NULL;
+        m_cap = nullptr;
     }
 
     if (m_cap_transform)
     {
         dGeomDestroyUserData(m_cap_transform);
         dGeomDestroy(m_cap_transform);
-        m_cap_transform = NULL;
+        m_cap_transform = nullptr;
     }
 
     if (m_geom_shell)
     {
         dGeomDestroyUserData(m_geom_shell);
         dGeomDestroy(m_geom_shell);
-        m_geom_shell = NULL;
+        m_geom_shell = nullptr;
     }
 
     if (m_wheel)
     {
         dGeomDestroyUserData(m_wheel);
         dGeomDestroy(m_wheel);
-        m_wheel = NULL;
+        m_wheel = nullptr;
     }
 
     if (m_shell_transform)
     {
         dGeomDestroyUserData(m_shell_transform);
         dGeomDestroy(m_shell_transform);
-        m_shell_transform = NULL;
+        m_shell_transform = nullptr;
     }
 
     if (m_wheel_transform)
     {
         dGeomDestroyUserData(m_wheel_transform);
         dGeomDestroy(m_wheel_transform);
-        m_wheel_transform = NULL;
+        m_wheel_transform = nullptr;
     }
 
     if (m_hat)
     {
         dGeomDestroyUserData(m_hat);
         dGeomDestroy(m_hat);
-        m_hat = NULL;
+        m_hat = nullptr;
     }
     if (m_hat_transform)
     {
         dGeomDestroyUserData(m_hat_transform);
         dGeomDestroy(m_hat_transform);
-        m_hat_transform = NULL;
+        m_hat_transform = nullptr;
     }
 
     if (m_space)
     {
         dSpaceDestroy(m_space);
-        m_space = NULL;
+        m_space = nullptr;
     }
 
     if (m_body)
     {
         Island().RemoveBody(m_body);
         dBodyDestroy(m_body);
-        m_body = NULL;
+        m_body = nullptr;
     }
 }
 const static u64 impulse_time_constant = 30;
@@ -1845,7 +1845,7 @@ u16 CPHSimpleCharacter::DamageInitiatorID() const
 {
     u16 ret = u16(-1); // m_collision_damage_info.DamageInitiatorID();
 
-    IPhysicsShellHolder* object = 0;
+    IPhysicsShellHolder* object = nullptr;
     if (m_collision_damage_info.m_obj_id != u16(-1))
     {
         IGameObject* obj = inl_ph_world().LevelObjects().net_Find(m_collision_damage_info.m_obj_id);
@@ -1919,7 +1919,7 @@ void CPHSimpleCharacter::SCollisionDamageInfo::Reinit()
     // m_damege_contact;
 
     m_obj_id = u16(-1);
-    m_hit_callback = NULL;
+    m_hit_callback = nullptr;
     m_contact_velocity = 0;
     is_initiated = false;
 
@@ -1959,8 +1959,8 @@ static float restrictor_depth = 0.f;
 void CPHSimpleCharacter::TestRestrictorContactCallbackFun(
     bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
 {
-    dGeomID g_this = NULL;
-    dGeomID g_obj = NULL;
+    dGeomID g_this = nullptr;
+    dGeomID g_obj = nullptr;
     if (bo1)
     {
         g_this = c.geom.g1;

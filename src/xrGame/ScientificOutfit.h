@@ -10,9 +10,9 @@
 class CScientificOutfit : public CCustomOutfit
 {
 private:
-    typedef CCustomOutfit inherited;
+    using inherited = CCustomOutfit;
 
 public:
-    CScientificOutfit(void);
-    virtual ~CScientificOutfit(void);
+    CScientificOutfit();
+    ~CScientificOutfit() override;
 };

@@ -19,7 +19,7 @@ class CUIScrollView;
 // here or the Game options switch turns update checking off.
 class CUIMajorUpdateWnd final : public CUIDialogWnd, public CUIWndCallback
 {
-    typedef CUIDialogWnd inherited;
+    using inherited = CUIDialogWnd;
 
 public:
     CUIMajorUpdateWnd();

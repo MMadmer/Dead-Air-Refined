@@ -15,22 +15,22 @@ class CEF_Storage;
 class CPatternFunction : public CBaseFunction
 {
 private:
-    typedef CBaseFunction inherited;
+    using inherited = CBaseFunction;
     enum
     {
         EFC_VERSION = 1
     };
-    typedef struct tagSEFHeader
+    struct SEFHeader
     {
         u32 dwBuilderVersion;
         u32 dwDataFormat;
-    } SEFHeader;
+    };
 
-    typedef struct tagSPattern
+    struct SPattern
     {
         u32 dwCardinality;
         u32* dwaVariableIndexes;
-    } SPattern;
+    };
 
     u32* m_dwaAtomicFeatureRange;
     u32* m_dwaPatternIndexes;
@@ -59,8 +59,8 @@ public:
     u32* m_dwaVariableValues;
 
     CPatternFunction(LPCSTR caEFFileName, CEF_Storage* storage);
-    virtual ~CPatternFunction();
+    ~CPatternFunction() override;
 
     virtual void vfLoadEF(LPCSTR caEFFileName);
-    virtual float ffGetValue();
+    float ffGetValue() override;
 };

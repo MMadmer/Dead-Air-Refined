@@ -28,7 +28,7 @@ struct CMemoryInfo;
 class CMemoryManager
 {
 public:
-    typedef MemorySpace::CMemoryInfo CMemoryInfo;
+    using CMemoryInfo = MemorySpace::CMemoryInfo;
 
 protected:
     CVisualMemoryManager* m_visual;

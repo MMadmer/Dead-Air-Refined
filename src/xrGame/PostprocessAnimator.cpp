@@ -112,5 +112,5 @@ CPostprocessAnimatorControlled::CPostprocessAnimatorControlled(CEffectorControll
     SetFactorFunc(fastdelegate::FastDelegate0<float>(m_controller, &CEffectorController::GetFactor));
 }
 
-CPostprocessAnimatorControlled::~CPostprocessAnimatorControlled() { m_controller->SetPP(NULL); }
+CPostprocessAnimatorControlled::~CPostprocessAnimatorControlled() { m_controller->SetPP(nullptr); }
 bool CPostprocessAnimatorControlled::Valid() { return m_controller->Valid(); }

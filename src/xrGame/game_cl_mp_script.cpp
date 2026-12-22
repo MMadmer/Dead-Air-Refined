@@ -16,8 +16,8 @@
 template <typename T>
 struct CGameClMpScriptWrapperBase : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CGameClMpScriptWrapperBase<T> self_type;
+    using inherited = T;
+    using self_type = CGameClMpScriptWrapperBase<T>;
 
     DEFINE_LUA_WRAPPER_METHOD_0(CanBeReady, bool)
     DEFINE_LUA_WRAPPER_METHOD_V0(Init)
@@ -55,7 +55,7 @@ CScriptGameObject* game_cl_mp_script::GetObjectByGameID(u16 id)
     IGameObject* pObject = Level().Objects.net_Find(id);
     CGameObject* pGameObject = smart_cast<CGameObject*>(pObject);
     if (!pGameObject)
-        return NULL;
+        return nullptr;
 
     return pGameObject->lua_game_object();
 }

@@ -15,7 +15,7 @@ class NET_Packet;
 class CScriptBinderObject
 {
 public:
-    typedef CSE_ALifeObject* SpawnType;
+    using SpawnType = CSE_ALifeObject*;
     CScriptGameObject* m_object;
 
 public:

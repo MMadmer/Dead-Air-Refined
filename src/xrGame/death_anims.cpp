@@ -46,7 +46,7 @@ void type_motion::set_motion( IKinematicsAnimated* k, CInifile* ini, LPCSTR type
 }
 */
 extern const xr_token motion_dirs[] = {{"front", type_motion::front}, {"back", type_motion::back}, {"left", type_motion::left},
-    {"right", type_motion::right}, {0, 0}};
+    {"right", type_motion::right}, {nullptr, 0}};
 
 void type_motion::set_motion(IKinematicsAnimated* k, u16 id_motion, LPCSTR dir_anim)
 {

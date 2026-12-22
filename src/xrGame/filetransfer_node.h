@@ -68,7 +68,7 @@ private:
     void accumulate_size();
     void read_from_current_buf(NET_Packet& dest, u32 read_size);
 
-    typedef xr_deque<mutable_buffer_t> buffers_vector_t;
+    using buffers_vector_t = xr_deque<mutable_buffer_t>;
 
     buffers_vector_t m_buffers;
     u32 m_current_buf_offs;

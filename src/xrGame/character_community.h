@@ -25,8 +25,7 @@ class CHARACTER_COMMUNITY
     : public CIni_IdToIndex<true, COMMUNITY_DATA, CHARACTER_COMMUNITY_ID, CHARACTER_COMMUNITY_INDEX, CHARACTER_COMMUNITY>
 {
 private:
-    typedef CIni_IdToIndex<true, COMMUNITY_DATA, CHARACTER_COMMUNITY_ID, CHARACTER_COMMUNITY_INDEX, CHARACTER_COMMUNITY>
-        inherited;
+    using inherited = CIni_IdToIndex<true, COMMUNITY_DATA, CHARACTER_COMMUNITY_ID, CHARACTER_COMMUNITY_INDEX, CHARACTER_COMMUNITY>;
     friend inherited;
 
 public:
@@ -56,12 +55,12 @@ public:
     static void DeleteIdToIndexData();
 
 private:
-    typedef CIni_Table<CHARACTER_GOODWILL, CHARACTER_COMMUNITY> GOODWILL_TABLE;
+    using GOODWILL_TABLE = CIni_Table<CHARACTER_GOODWILL, CHARACTER_COMMUNITY>;
     friend GOODWILL_TABLE;
     static GOODWILL_TABLE m_relation_table;
 
     //таблица коэффициентов "сочуствия" между участниками группировки
-    typedef CIni_Table<float, CHARACTER_COMMUNITY> SYMPATHY_TABLE;
+    using SYMPATHY_TABLE = CIni_Table<float, CHARACTER_COMMUNITY>;
     friend SYMPATHY_TABLE;
     static SYMPATHY_TABLE m_sympathy_table;
 };

@@ -5,7 +5,7 @@
 
 class CUIListBoxItemMsgChain : public CUIListBoxItem
 {
-    typedef CUIListBoxItem inherited;
+    using inherited = CUIListBoxItem;
 
 public:
     CUIListBoxItemMsgChain(float height) : CUIListBoxItem(height) {}

@@ -9,12 +9,12 @@ class CAmebaZone :
     public CVisualZone,
     public CPHUpdateObject
 {
-    typedef CVisualZone inherited;
+    using inherited = CVisualZone;
     float m_fVelocityLimit;
 
 public:
     CAmebaZone();
-    ~CAmebaZone();
+    ~CAmebaZone() override;
     void Affect(SZoneObjectInfo* O) override;
 
 protected:

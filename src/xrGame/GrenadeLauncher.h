@@ -9,20 +9,20 @@
 class CGrenadeLauncher : public CInventoryItemObject
 {
 private:
-    typedef CInventoryItemObject inherited;
+    using inherited = CInventoryItemObject;
 
 public:
-    CGrenadeLauncher(void);
-    virtual ~CGrenadeLauncher(void);
+    CGrenadeLauncher();
+    ~CGrenadeLauncher() override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void Load(LPCSTR section);
-    virtual void net_Destroy();
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void Load(LPCSTR section) override;
+    void net_Destroy() override;
 
-    virtual void OnH_A_Chield();
-    virtual void OnH_B_Independent(bool just_before_destroy);
+    void OnH_A_Chield() override;
+    void OnH_B_Independent(bool just_before_destroy) override;
 
-    virtual void UpdateCL();
+    void UpdateCL() override;
 
     float GetGrenadeVel() { return m_fGrenadeVel; }
 protected:

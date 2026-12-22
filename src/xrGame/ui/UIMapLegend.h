@@ -22,7 +22,7 @@ class UIHint;
 class UIMapLegend final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     UIMapLegend();
@@ -30,7 +30,7 @@ public:
 
     void init_from_xml(CUIXml& xml, LPCSTR path);
 
-    virtual void Show(bool status);
+    void Show(bool status) override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
 
     pcstr GetDebugType() override { return "UIMapLegend"; }
@@ -49,7 +49,7 @@ private: // m_
 class UIMapLegendItem final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     UIMapLegendItem();

@@ -118,7 +118,7 @@ void CBaseMonster::squad_notify()
         else if (state == eStateRest_LookOpenPlace)
             goal.type = MG_Rest;
         else
-            goal.entity = 0;
+            goal.entity = nullptr;
     }
     else if (is_state(state, eStateSquad))
     {

@@ -12,9 +12,9 @@ class CCameraBase;
 class CWeaponStatMgun : public CPhysicsShellHolder, public CHolderCustom, public CShootingObject
 {
 private:
-    typedef CPhysicsShellHolder inheritedPH;
-    typedef CHolderCustom inheritedHolder;
-    typedef CShootingObject inheritedShooting;
+    using inheritedPH = CPhysicsShellHolder;
+    using inheritedHolder = CHolderCustom;
+    using inheritedShooting = CShootingObject;
 
 private:
     CCameraBase* camera;
@@ -28,22 +28,22 @@ private:
 
     // casts
 public:
-    virtual CHolderCustom* cast_holder_custom() { return this; }
+    CHolderCustom* cast_holder_custom() override { return this; }
     // general
 public:
     CWeaponStatMgun();
-    virtual ~CWeaponStatMgun();
+    ~CWeaponStatMgun() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P); // export to server
-    virtual void net_Import(NET_Packet& P); // import from server
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Export(NET_Packet& P) override; // export to server
+    void net_Import(NET_Packet& P) override; // import from server
 
-    virtual void UpdateCL();
+    void UpdateCL() override;
 
-    virtual void Hit(SHit* pHDS);
+    void Hit(SHit* pHDS) override;
 
     // shooting
 private:
@@ -73,29 +73,29 @@ private:
 
 protected:
     void UpdateBarrelDir();
-    virtual const Fvector& get_CurrentFirePoint();
-    virtual const Fmatrix& get_ParticlesXFORM();
+    const Fvector& get_CurrentFirePoint() override;
+    const Fmatrix& get_ParticlesXFORM() override;
 
-    virtual void FireStart();
-    virtual void FireEnd();
+    void FireStart() override;
+    void FireEnd() override;
     virtual void UpdateFire();
     virtual void OnShot();
     void AddShotEffector();
     void RemoveShotEffector();
     void SetDesiredDir(float h, float p);
-    virtual bool IsHudModeNow() { return false; };
+    bool IsHudModeNow() override { return false; };
 
 public:
     // HolderCustom
-    virtual bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) { return !Owner(); };
+    bool Use(const Fvector& pos, const Fvector& dir, const Fvector& foot_pos) override { return !Owner(); };
 
     void OnAxisMove(float x, float y, float scaleX, float scaleY, bool invertX, bool invertY);
 
-    virtual void OnMouseMove(int x, int y);
+    void OnMouseMove(int x, int y) override;
 
-    virtual void OnKeyboardPress(int dik);
-    virtual void OnKeyboardRelease(int dik);
-    virtual void OnKeyboardHold(int dik);
+    void OnKeyboardPress(int dik) override;
+    void OnKeyboardRelease(int dik) override;
+    void OnKeyboardHold(int dik) override;
 
     void OnControllerPress(int cmd, const ControllerAxisState& state) override;
     void OnControllerHold(int cmd, const ControllerAxisState& state) override;
@@ -103,17 +103,17 @@ public:
 
     void OnControllerAttitudeChange(Fvector change) override;
 
-    virtual CInventory* GetInventory() { return NULL; };
-    virtual void cam_Update(float dt, float fov = 90.0f);
+    CInventory* GetInventory() override { return nullptr; };
+    void cam_Update(float dt, float fov = 90.0f) override;
 
     void renderable_Render(u32 context_id, IRenderable* root) override;
 
-    virtual bool attach_Actor(CGameObject* actor);
-    virtual void detach_Actor();
-    virtual bool allowWeapon() const { return false; };
-    virtual bool HUDView() const { return true; };
-    virtual Fvector ExitPosition() { return Fvector().set(0.0f, 0.0f, 0.0f); };
-    virtual CCameraBase* Camera() { return camera; };
-    virtual void Action(u16 id, u32 flags);
-    virtual void SetParam(int id, Fvector2 val);
+    bool attach_Actor(CGameObject* actor) override;
+    void detach_Actor() override;
+    bool allowWeapon() const override { return false; };
+    bool HUDView() const override { return true; };
+    Fvector ExitPosition() override { return Fvector().set(0.0f, 0.0f, 0.0f); };
+    CCameraBase* Camera() override { return camera; };
+    void Action(u16 id, u32 flags) override;
+    void SetParam(int id, Fvector2 val) override;
 };

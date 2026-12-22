@@ -666,12 +666,12 @@ LPCSTR CScriptGameObject::ProfileName()
     if (!pInventoryOwner)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "ProfileName available only for InventoryOwner");
-        return NULL;
+        return nullptr;
     }
 
     shared_str profile_id = pInventoryOwner->CharacterInfo().Profile();
     if (!profile_id || !profile_id.size())
-        return NULL;
+        return nullptr;
     else
         return profile_id.c_str();
 }
@@ -683,7 +683,7 @@ LPCSTR CScriptGameObject::CharacterName()
     if (!pInventoryOwner)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CharacterName available only for InventoryOwner");
-        return NULL;
+        return nullptr;
     }
     return pInventoryOwner->Name();
 }
@@ -708,7 +708,7 @@ LPCSTR CScriptGameObject::CharacterIcon()
     if (!pInventoryOwner)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CharacterIconName available only for InventoryOwner");
-        return NULL;
+        return nullptr;
     }
     return pInventoryOwner->IconName();
 }
@@ -798,7 +798,7 @@ LPCSTR CScriptGameObject::CharacterCommunity()
     if (!pInventoryOwner)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CharacterCommunity available only for InventoryOwner");
-        return NULL;
+        return nullptr;
     }
     return pInventoryOwner->CharacterInfo().Community().id().c_str();
 }
@@ -834,7 +834,7 @@ LPCSTR CScriptGameObject::sound_voice_prefix() const
     if (!pInventoryOwner)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "sound_voice_prefix available only for InventoryOwner");
-        return NULL;
+        return nullptr;
     }
 
     return pInventoryOwner->SpecificCharacter().sound_voice_prefix();
@@ -846,7 +846,7 @@ ETaskState CScriptGameObject::GetGameTaskState(LPCSTR task_id, TASK_OBJECTIVE_ID
     shared_str shared_name = task_id;
     CGameTask* t = Level().GameTaskManager().HasGameTask(shared_name, true);
 
-    if (NULL == t)
+    if (!t)
         return eTaskStateDummy;
     if (objective_id >= t->GetObjectivesCount())
     {
@@ -1489,7 +1489,7 @@ CScriptGameObject* CScriptGameObject::active_detector() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CInventoryOwner : cannot access class member active_detector!");
-        return (0);
+        return (nullptr);
     }
 
     CInventoryItem* result = inventory_owner->inventory().ItemFromSlot(DETECTOR_SLOT);
@@ -1497,9 +1497,9 @@ CScriptGameObject* CScriptGameObject::active_detector() const
     {
         CCustomDetector* detector = smart_cast<CCustomDetector*>(result);
         VERIFY(detector);
-        return (detector->IsWorking() ? result->object().lua_game_object() : 0);
+        return (detector->IsWorking() ? result->object().lua_game_object() : nullptr);
     }
-    return (0);
+    return (nullptr);
 }
 
 CScriptGameObject* CScriptGameObject::item_in_slot(u32 slot_id) const
@@ -1509,14 +1509,14 @@ CScriptGameObject* CScriptGameObject::item_in_slot(u32 slot_id) const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CInventoryOwner : cannot access class member item_in_slot!");
-        return (0);
+        return (nullptr);
     }
 
     if (pSettingsGrizzly->read_if_exists<bool>("compatibility", "minus_one_slot_ordering", ShadowOfChernobylMode || ClearSkyMode))
         ++slot_id;
 
     CInventoryItem* result = inventory_owner->inventory().ItemFromSlot((u16)slot_id);
-    return (result ? result->object().lua_game_object() : 0);
+    return (result ? result->object().lua_game_object() : nullptr);
 }
 
 void CScriptGameObject::GiveTaskToActor(CGameTask* t, u32 dt, bool bCheckExisting, u32 t_timer)
@@ -1850,19 +1850,19 @@ CCoverPoint const* CScriptGameObject::find_best_cover(const Fvector* position_to
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member find_best_cover!");
-        return (0);
+        return (nullptr);
     }
     if (!position_to_cover_from)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : find_best_cover without a position [%s]!", object().cName().c_str());
-        return (0);
+        return (nullptr);
     }
     if (!stalker->m_ce_best)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : find_best_cover on a destroyed object [%s]!", object().cName().c_str());
-        return (0);
+        return (nullptr);
     }
 
     return (stalker->find_best_cover(*position_to_cover_from));
@@ -1984,7 +1984,7 @@ void CScriptGameObject::unregister_door()
     VERIFY2(m_door, make_string("object %s is not a door", m_game_object->cName().c_str()));
     //	Msg									( "UNregistering door 0x%-08x", m_door );
     ai().doors().unregister_door(m_door);
-    m_door = 0;
+    m_door = nullptr;
 }
 
 void CScriptGameObject::on_door_is_open()

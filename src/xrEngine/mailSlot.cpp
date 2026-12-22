@@ -15,14 +15,14 @@ void msCreate(pcstr name)
     hLocalSlot = CreateMailslot(fn,
         0, // no maximum message size
         MAILSLOT_WAIT_FOREVER, // no time-out for operations
-        (LPSECURITY_ATTRIBUTES)NULL); // no security attributes
+        (LPSECURITY_ATTRIBUTES)nullptr); // no security attributes
     if (hLocalSlot == INVALID_HANDLE_VALUE)
         return;
     // Msg ("* mailSLOT successfully created.");
 #endif
 }
 
-void msRead(void)
+void msRead()
 {
 #ifdef XR_PLATFORM_WINDOWS
     DWORD cbMessage, cMessage, cbRead;
@@ -31,10 +31,10 @@ void msRead(void)
 
     cbMessage = cMessage = cbRead = 0;
     fResult = GetMailslotInfo(hLocalSlot, // mailslot handle
-        (LPDWORD)NULL, // no maximum message size
+        (LPDWORD)nullptr, // no maximum message size
         &cbMessage, // size of next message
         &cMessage, // number of messages
-        (LPDWORD)NULL); // no read time-out
+        (LPDWORD)nullptr); // no read time-out
     if (!fResult)
         return;
     if (cbMessage == MAILSLOT_NO_MESSAGE)
@@ -44,7 +44,7 @@ void msRead(void)
         // Allocate memory for the message.
         lpszBuffer = (pstr)GlobalAlloc(GPTR, cbMessage);
         lpszBuffer[0] = '\0';
-        fResult = ReadFile(hLocalSlot, lpszBuffer, cbMessage, &cbRead, (LPOVERLAPPED)NULL);
+        fResult = ReadFile(hLocalSlot, lpszBuffer, cbMessage, &cbRead, (LPOVERLAPPED)nullptr);
         if (!fResult)
         {
             GlobalFree((HGLOBAL)lpszBuffer);
@@ -53,10 +53,10 @@ void msRead(void)
         msParse(lpszBuffer);
         GlobalFree((HGLOBAL)lpszBuffer);
         fResult = GetMailslotInfo(hLocalSlot, // mailslot handle
-            (LPDWORD)NULL, // no maximum message size
+            (LPDWORD)nullptr, // no maximum message size
             &cbMessage, // size of next message
             &cMessage, // number of messages
-            (LPDWORD)NULL); // no read time-out
+            (LPDWORD)nullptr); // no read time-out
         if (!fResult)
             return;
     }
@@ -74,10 +74,10 @@ void msWrite(char* name, char* dest, char* msg)
     xr_sprintf(cName, sizeof(cName), "\\\\%s\\mailslot\\%s", name, dest);
     hFile = CreateFile(cName, GENERIC_WRITE,
         FILE_SHARE_READ, // required to write to a mailslot
-        (LPSECURITY_ATTRIBUTES)NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, (HANDLE)NULL);
+        (LPSECURITY_ATTRIBUTES)nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, (HANDLE)nullptr);
     if (hFile == INVALID_HANDLE_VALUE)
         return;
-    fResult = WriteFile(hFile, msg, (u32)lstrlen(msg) + 1, &cbWritten, (LPOVERLAPPED)NULL);
+    fResult = WriteFile(hFile, msg, (u32)lstrlen(msg) + 1, &cbWritten, (LPOVERLAPPED)nullptr);
     fResult = CloseHandle(hFile);
 #endif
 }

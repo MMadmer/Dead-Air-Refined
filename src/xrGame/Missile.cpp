@@ -26,7 +26,7 @@
 #include "PhysicsShellHolder.h"
 #include "GamePersistent.h"
 
-CUIProgressShape* g_MissileForceShape = NULL;
+CUIProgressShape* g_MissileForceShape = nullptr;
 
 void create_force_progress()
 {
@@ -38,8 +38,8 @@ void create_force_progress()
     CUIXmlInit::InitProgressShape(uiXml, "progress", 0, g_MissileForceShape);
 }
 
-CMissile::CMissile(void) { m_dwStateTime = 0; }
-CMissile::~CMissile(void) {}
+CMissile::CMissile() { m_dwStateTime = 0; }
+CMissile::~CMissile() {}
 void CMissile::reinit()
 {
     inherited::reinit();
@@ -48,7 +48,7 @@ void CMissile::reinit()
     m_fThrowForce = 0;
     m_dwDestroyTime = 0xffffffff;
     SetPending(FALSE);
-    m_fake_missile = NULL;
+    m_fake_missile = nullptr;
     SetState(eHidden);
 }
 
@@ -84,7 +84,7 @@ bool CMissile::net_Spawn(CSE_Abstract* DC)
 void CMissile::net_Destroy()
 {
     inherited::net_Destroy();
-    m_fake_missile = 0;
+    m_fake_missile = nullptr;
     m_dwStateTime = 0;
 }
 
@@ -257,7 +257,7 @@ void CMissile::State(u32 state, u32 oldState)
     break;
     case eHidden:
     {
-        if (1 /*GetHUD()*/)
+        if (true /*GetHUD()*/)
         {
             StopCurrentAnimWithoutCallback();
         };
@@ -372,7 +372,7 @@ void CMissile::UpdateXForm()
     {
         dwXF_Frame = Device.dwFrame;
 
-        if (0 == H_Parent())
+        if (!H_Parent())
             return;
 
         // Get access to entity and its visual
@@ -427,7 +427,7 @@ void CMissile::setup_throw_params()
     if (this == inventory_owner->inventory().ActiveItem())
     {
         CInventoryOwner* io = smart_cast<CInventoryOwner*>(H_Parent());
-        if (NULL == io->inventory().ActiveItem())
+        if (!io->inventory().ActiveItem())
         {
             Log("current_state", GetState());
             Log("next_state", GetNextState());
@@ -502,7 +502,7 @@ void CMissile::OnEvent(NET_Packet& P, u16 type)
         bool IsFakeMissile = false;
         if (m_fake_missile && (id == m_fake_missile->ID()))
         {
-            m_fake_missile = NULL;
+            m_fake_missile = nullptr;
             IsFakeMissile = true;
         }
 
@@ -511,7 +511,7 @@ void CMissile::OnEvent(NET_Packet& P, u16 type)
         {
             break;
         }
-        missile->H_SetParent(0, !P.r_eof() && P.r_u8());
+        missile->H_SetParent(nullptr, !P.r_eof() && P.r_u8());
         if (IsFakeMissile && OnClient())
             missile->set_destroy_time(m_dwDestroyTimeMax);
         break;
@@ -575,7 +575,7 @@ bool CMissile::Action(u16 cmd, u32 flags)
 
 void CMissile::UpdateFireDependencies_internal()
 {
-    if (0 == H_Parent())
+    if (!H_Parent())
         return;
 
     if (Device.dwFrame != dwFP_Frame)
@@ -674,7 +674,7 @@ void CMissile::net_Relcase(IGameObject* O)
         if (O == smart_cast<IGameObject*>((CPhysicsShellHolder*)PPhysicsShell()->get_CallbackData()))
         {
             PPhysicsShell()->remove_ObjectContactCallback(ExitContactCallback);
-            PPhysicsShell()->set_CallbackData(NULL);
+            PPhysicsShell()->set_CallbackData(nullptr);
         }
     }
 }
@@ -722,7 +722,7 @@ void CMissile::render_item_ui()
 void CMissile::ExitContactCallback(
     bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/)
 {
-    dxGeomUserData *gd1 = NULL, *gd2 = NULL;
+    dxGeomUserData *gd1 = nullptr, *gd2 = nullptr;
     if (bo1)
     {
         gd1 = PHRetrieveGeomUserData(c.geom.g1);

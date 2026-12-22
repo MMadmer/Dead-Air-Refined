@@ -37,17 +37,17 @@ template <typename K>
 class CDetectList : public Feel::Touch
 {
 protected:
-    typedef xr_map<shared_str, ITEM_TYPE> TypesMap;
-    typedef typename TypesMap::iterator TypesMapIt;
+    using TypesMap = xr_map<shared_str, ITEM_TYPE>;
+    using TypesMapIt = typename TypesMap::iterator;
     TypesMap m_TypesMap;
 
 public:
-    typedef xr_map<K*, ITEM_INFO> ItemsMap;
-    typedef typename ItemsMap::iterator ItemsMapIt;
+    using ItemsMap = xr_map<K*, ITEM_INFO>;
+    using ItemsMapIt = typename ItemsMap::iterator;
     ItemsMap m_ItemInfos;
 
 protected:
-    virtual void feel_touch_new(IGameObject* O)
+    void feel_touch_new(IGameObject* O) override
     {
         K* pK = smart_cast<K*>(O);
         R_ASSERT(pK);
@@ -56,7 +56,7 @@ protected:
         m_ItemInfos[pK].snd_time = 0.0f;
         m_ItemInfos[pK].curr_ref = &(it->second);
     }
-    virtual void feel_touch_delete(IGameObject* O)
+    void feel_touch_delete(IGameObject* O) override
     {
         K* pK = smart_cast<K*>(O);
         R_ASSERT(pK);
@@ -107,7 +107,7 @@ public:
 class CAfList : public CDetectList<CArtefact>
 {
 protected:
-    virtual bool feel_touch_contact(IGameObject* O);
+    bool feel_touch_contact(IGameObject* O) override;
 
 public:
     CAfList() : m_af_rank(0) {}
@@ -118,7 +118,7 @@ class CUIArtefactDetectorBase;
 
 class CCustomDetector : public CHudItemObject
 {
-    typedef CHudItemObject inherited;
+    using inherited = CHudItemObject;
 
 protected:
     CUIArtefactDetectorBase* m_ui;
@@ -127,41 +127,41 @@ protected:
 
 public:
     CCustomDetector();
-    virtual ~CCustomDetector();
+    ~CCustomDetector() override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void Load(LPCSTR section);
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void Load(LPCSTR section) override;
 
-    virtual void OnH_A_Chield();
-    virtual void OnH_B_Independent(bool just_before_destroy);
+    void OnH_A_Chield() override;
+    void OnH_B_Independent(bool just_before_destroy) override;
 
-    virtual void shedule_Update(u32 dt);
-    virtual void UpdateCL();
+    void shedule_Update(u32 dt) override;
+    void UpdateCL() override;
 
     bool IsWorking();
 
-    virtual void OnMoveToSlot(const SInvItemPlace& prev);
-    virtual void OnMoveToRuck(const SInvItemPlace& prev);
+    void OnMoveToSlot(const SInvItemPlace& prev) override;
+    void OnMoveToRuck(const SInvItemPlace& prev) override;
 
-    virtual void OnActiveItem();
-    virtual void OnHiddenItem();
-    virtual void OnStateSwitch(u32 S, u32 oldState);
-    virtual void OnAnimationEnd(u32 state);
-    virtual void UpdateXForm();
+    void OnActiveItem() override;
+    void OnHiddenItem() override;
+    void OnStateSwitch(u32 S, u32 oldState) override;
+    void OnAnimationEnd(u32 state) override;
+    void UpdateXForm() override;
 
     void ToggleDetector(bool bFastMode);
     void HideDetector(bool bFastMode);
     void ShowDetector(bool bFastMode);
     float m_fAfDetectRadius;
-    virtual bool CheckCompatibility(CHudItem* itm);
+    bool CheckCompatibility(CHudItem* itm) override;
 
     enum EDetectorStates
     {
         eIdleZoom = eLastBaseState + 1,
     };
 
-    virtual u32 ef_detector_type() const { return 1; };
+    u32 ef_detector_type() const override { return 1; };
 protected:
     bool CheckCompatibilityInt(CHudItem* itm, u16* slot_to_activate);
     void TurnDetectorInternal(bool b);
@@ -205,9 +205,9 @@ protected:
 class CZoneList : public CDetectList<CCustomZone>
 {
 protected:
-    virtual bool feel_touch_contact(IGameObject* O);
+    bool feel_touch_contact(IGameObject* O) override;
 
 public:
     CZoneList();
-    virtual ~CZoneList();
+    ~CZoneList() override;
 }; // class CZoneList

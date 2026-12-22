@@ -31,7 +31,7 @@ private:
     float blend_angular_speed{};
     static void RootBoneCallback(CBoneInstance* B);
     void deinitialize();
-    void BlendDestroy(CBlend& blend);
+    void BlendDestroy(CBlend& blend) override;
 
 public:
     animation_movement_controller(

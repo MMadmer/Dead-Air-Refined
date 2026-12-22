@@ -689,7 +689,7 @@ private:
 
 class CSE_ALifeObjectBreakable : public CSE_ALifeDynamicObjectVisual
 {
-    typedef CSE_ALifeDynamicObjectVisual inherited;
+    using inherited = CSE_ALifeDynamicObjectVisual;
 
 public:
     float m_health;

@@ -21,8 +21,8 @@ struct boxes;
 class moving_objects
 {
 private:
-    typedef CQuadTree<moving_object> TREE;
-    typedef xr_vector<IGameObject*> NEAREST_STATIC;
+    using TREE = CQuadTree<moving_object>;
+    using NEAREST_STATIC = xr_vector<IGameObject*>;
 
 public:
     enum possible_actions
@@ -33,14 +33,14 @@ public:
     };
 
 public:
-    typedef xr_vector<moving_object*> NEAREST_MOVING;
-    typedef std::pair<moving_object*, moving_object*> COLLISION;
-    typedef std::pair<possible_actions, COLLISION> COLLISION_ACTION;
-    typedef std::pair<float, COLLISION_ACTION> COLLISION_TIME;
-    typedef xr_vector<COLLISION_TIME> COLLISIONS;
+    using NEAREST_MOVING = xr_vector<moving_object*>;
+    using COLLISION = std::pair<moving_object*, moving_object*>;
+    using COLLISION_ACTION = std::pair<possible_actions, COLLISION>;
+    using COLLISION_TIME = std::pair<float, COLLISION_ACTION>;
+    using COLLISIONS = xr_vector<COLLISION_TIME>;
 
 private:
-    typedef xr_vector<ISpatial*> Spatials;
+    using Spatials = xr_vector<ISpatial*>;
     struct StaticQueryScratch
     {
         NEAREST_STATIC nearest;
@@ -48,8 +48,8 @@ private:
     };
 
 public:
-    typedef obstacles_query query;
-    typedef obstacles_query::AREA AREA;
+    using query = obstacles_query;
+    using AREA = obstacles_query::AREA;
 
 private:
     TREE* m_tree;
@@ -63,7 +63,7 @@ private:
 
 #ifdef DEBUG
 private:
-    typedef xr_set<moving_object*> OBJECTS;
+    using OBJECTS = xr_set<moving_object*>;
 
 private:
     OBJECTS m_objects;

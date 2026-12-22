@@ -119,7 +119,7 @@ inline IServerGameState::~IServerGameState() = default;
 
 class game_sv_GameState : public game_GameState, public IServerGameState
 {
-    typedef game_GameState inherited;
+    using inherited = game_GameState;
 
 protected:
     xrServer* m_server;

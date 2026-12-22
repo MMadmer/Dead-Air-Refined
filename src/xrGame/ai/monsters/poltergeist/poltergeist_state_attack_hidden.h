@@ -6,15 +6,15 @@ template <typename _Object>
 class CStatePoltergeistAttackHidden : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
 public:
     CStatePoltergeistAttackHidden(_Object* obj);
-    virtual ~CStatePoltergeistAttackHidden() {}
-    virtual void initialize();
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    ~CStatePoltergeistAttackHidden() override {}
+    void initialize() override;
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
     bool check_home_point();
 
 private:

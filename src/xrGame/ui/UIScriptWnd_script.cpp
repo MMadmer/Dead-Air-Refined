@@ -30,7 +30,7 @@ T* CUIDialogWndEx::GetControl(pcstr name)
 {
     shared_str n = name;
     CUIWindow* pWnd = FindChild(n);
-    if (pWnd == nullptr)
+    if (!pWnd)
         return nullptr;
 
     return smart_cast<T*>(pWnd);
@@ -38,8 +38,8 @@ T* CUIDialogWndEx::GetControl(pcstr name)
 
 struct CUIDialogWndExWrapperBase final : public CUIDialogWndEx, public luabind::wrap_base
 {
-    typedef CUIDialogWndEx inherited;
-    typedef CUIDialogWndExWrapperBase self_type;
+    using inherited = CUIDialogWndEx;
+    using self_type = CUIDialogWndExWrapperBase;
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override
     {

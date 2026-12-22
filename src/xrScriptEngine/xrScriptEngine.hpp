@@ -12,6 +12,6 @@
 
 extern "C"
 {
-typedef struct lua_State lua_State;
-typedef struct lua_Debug lua_Debug;
+struct lua_State;
+struct lua_Debug;
 }

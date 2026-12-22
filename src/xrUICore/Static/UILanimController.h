@@ -39,27 +39,27 @@ class CUILightAnimColorConrollerImpl : public CUILightAnimColorConroller
     color_animation m_lanim_clr;
 
 public:
-    void SetColorAnimation(LPCSTR lanim, u8 const& flags, float delay = 0.0f)
+    void SetColorAnimation(LPCSTR lanim, u8 const& flags, float delay = 0.0f) override
     {
         if (lanim && lanim[0] != 0)
             m_lanim_clr.m_lanim = LALib.FindItem(lanim);
         else
         {
-            m_lanim_clr.m_lanim = NULL;
+            m_lanim_clr.m_lanim = nullptr;
             return;
         }
 
         m_lanim_clr.m_lanim_delay_time = delay;
         m_lanim_clr.m_lanimFlags.assign(flags);
-        R_ASSERT((m_lanim_clr.m_lanim == NULL) || m_lanim_clr.m_lanimFlags.test(LA_TEXTCOLOR | LA_TEXTURECOLOR));
+        R_ASSERT((m_lanim_clr.m_lanim == nullptr) || m_lanim_clr.m_lanimFlags.test(LA_TEXTCOLOR | LA_TEXTURECOLOR));
     }
-    virtual void ResetColorAnimation()
+    void ResetColorAnimation() override
     {
         m_lanim_clr.m_lanim_start_time = Device.dwTimeContinual / 1000.0f + m_lanim_clr.m_lanim_delay_time / 1000.0f;
     }
-    virtual bool IsColorAnimationPresent()
+    bool IsColorAnimationPresent() override
     {
-        if (m_lanim_clr.m_lanim == NULL)
+        if (!m_lanim_clr.m_lanim)
             return false;
 
         if (m_lanim_clr.m_lanimFlags.test(LA_CYCLIC) || m_lanim_clr.m_lanim_start_time < 0.0f)
@@ -74,7 +74,7 @@ public:
 
     void UpdateColorAnimation()
     {
-        if (m_lanim_clr.m_lanim == NULL)
+        if (!m_lanim_clr.m_lanim)
             return;
         if (m_lanim_clr.m_lanim_start_time < 0.0f)
             ResetColorAnimation();
@@ -110,7 +110,7 @@ public:
 
 class XRUICORE_API CUIColorAnimConrollerContainer : public CUIWindow, public CUILightAnimColorConrollerImpl
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     CUIColorAnimConrollerContainer(pcstr windowName) : CUIWindow(windowName) {}

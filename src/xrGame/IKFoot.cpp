@@ -69,7 +69,7 @@ struct envc : private Noncopyable, public SEnumVerticesCallback
     {
         start_pos.set(0, 0, 0);
     }
-    void operator()(const Fvector& p)
+    void operator()(const Fvector& p) override
     {
         Fvector lpos;
         i_bind_transform.transform_tiny(lpos, p);

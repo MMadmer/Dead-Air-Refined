@@ -15,7 +15,7 @@ class IKinematicsAnimated;
 
 class CAI_Crow : public CEntity
 {
-    typedef CEntity inherited;
+    using inherited = CEntity;
     enum ECrowStates
     {
         eUndef = -1,
@@ -38,7 +38,7 @@ class CAI_Crow : public CEntity
     // animations
     struct SAnim
     {
-        typedef svector<MotionID, MAX_ANIM_COUNT> MotionSVec;
+        using MotionSVec = svector<MotionID, MAX_ANIM_COUNT>;
         MotionSVec m_Animations;
         const MotionID& GetRandom() { return m_Animations[Random.randI(0, m_Animations.size())]; }
         void Load(IKinematicsAnimated* visual, cpcstr prefix, cpcstr prefix2);
@@ -46,7 +46,7 @@ class CAI_Crow : public CEntity
 
     struct SSound
     {
-        typedef svector<ref_sound, MAX_SND_COUNT> SoundSVec;
+        using SoundSVec = svector<ref_sound, MAX_SND_COUNT>;
         SoundSVec m_Sounds;
         ref_sound& GetRandom() { return m_Sounds[Random.randI(0, m_Sounds.size())]; }
         void Load(LPCSTR prefix);
@@ -121,34 +121,34 @@ public:
 
 public:
     CAI_Crow();
-    virtual ~CAI_Crow();
-    virtual void Load(LPCSTR section);
+    ~CAI_Crow() override;
+    void Load(LPCSTR section) override;
     void init();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual bool renderable_ShadowGenerate() { return FALSE; }
-    virtual bool renderable_ShadowReceive() { return FALSE; }
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    bool renderable_ShadowGenerate() override { return FALSE; }
+    bool renderable_ShadowReceive() override { return FALSE; }
     void renderable_Render(u32 context_id, IRenderable* root) override;
-    virtual void shedule_Update(u32 DT);
-    virtual void UpdateCL();
+    void shedule_Update(u32 DT) override;
+    void UpdateCL() override;
 
-    virtual CEntity* cast_entity() { return this; }
-    virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
+    CEntity* cast_entity() override { return this; }
+    void net_Export(NET_Packet& P) override;
+    void net_Import(NET_Packet& P) override;
 
-    virtual void g_fireParams(const CHudItem* /**pHudItem**/, Fvector& /**P**/, Fvector& /**D**/){};
+    void g_fireParams(const CHudItem* /**pHudItem**/, Fvector& /**P**/, Fvector& /**D**/) override{};
     virtual void g_WeaponBones(int& /**L**/, int& /**R1**/, int& /**R2**/){};
 
-    virtual void HitSignal(float HitAmount, Fvector& local_dir, IGameObject* who, s16 element);
-    virtual void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir);
-    virtual void Hit(SHit* pHDS);
-    virtual void Die(IGameObject* who);
+    void HitSignal(float HitAmount, Fvector& local_dir, IGameObject* who, s16 element) override;
+    void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir) override;
+    void Hit(SHit* pHDS) override;
+    void Die(IGameObject* who) override;
     virtual float ffGetFov() const { return 150.f; }
     virtual float ffGetRange() const { return 30.f; }
-    virtual bool IsVisibleForHUD() override { return false; }
-    virtual bool IsVisibleForZones() { return false; }
-    virtual bool UsedAI_Locations();
-    virtual void create_physic_shell();
+    bool IsVisibleForHUD() override { return false; }
+    bool IsVisibleForZones() override { return false; }
+    bool UsedAI_Locations() override;
+    void create_physic_shell() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

@@ -6,7 +6,7 @@
 #include "Level.h"
 #include "game_cl_mp.h"
 
-UIGameMP::UIGameMP() : m_pDemoPlayControl(NULL), m_pServerInfo(NULL), m_game(NULL) {}
+UIGameMP::UIGameMP() : m_pDemoPlayControl(nullptr), m_pServerInfo(nullptr), m_game(nullptr) {}
 UIGameMP::~UIGameMP()
 {
     xr_delete(m_pDemoPlayControl);

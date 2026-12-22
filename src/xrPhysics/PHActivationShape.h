@@ -11,7 +11,7 @@ class CPHActivationShape : public CPHObject
     CSafeFixedRotationState m_safe_state;
 
 #ifdef DEBUG
-    virtual IPhysicsShellHolder* ref_object();
+    IPhysicsShellHolder* ref_object() override;
 #endif
 
 public:
@@ -30,7 +30,7 @@ public:
         flGravity = 1 << 3
     };
     CPHActivationShape();
-    ~CPHActivationShape();
+    ~CPHActivationShape() override;
     void Create(const Fvector start_pos, const Fvector start_size, IPhysicsShellHolder* ref_obj, EType type = etBox,
         u16 flags = 0);
     void Destroy();
@@ -42,12 +42,12 @@ public:
     void set_rotation(const Fmatrix& rot);
 
 private:
-    virtual void PhDataUpdate(dReal step);
-    virtual void PhTune(dReal step);
-    virtual void CutVelocity(float l_limit, float a_limit);
-    virtual void InitContact(dContact* c, bool& do_collide, u16, u16);
-    virtual dGeomID dSpacedGeom();
-    virtual void get_spatial_params();
-    virtual u16 get_elements_number() { return 0; }
-    virtual CPHSynchronize* get_element_sync(u16 element) { return NULL; }
+    void PhDataUpdate(dReal step) override;
+    void PhTune(dReal step) override;
+    void CutVelocity(float l_limit, float a_limit) override;
+    void InitContact(dContact* c, bool& do_collide, u16, u16) override;
+    dGeomID dSpacedGeom() override;
+    void get_spatial_params() override;
+    u16 get_elements_number() override { return 0; }
+    CPHSynchronize* get_element_sync(u16 element) override { return nullptr; }
 };

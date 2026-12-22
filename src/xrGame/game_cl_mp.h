@@ -109,7 +109,7 @@ class CUIMpAdminMenu;
 
 class game_cl_mp : public game_cl_GameState
 {
-    typedef game_cl_GameState inherited;
+    using inherited = game_cl_GameState;
 
 protected:
     CL_TEAM_DATA_LIST TeamList;
@@ -246,7 +246,7 @@ public:
 
     void AddSoundMessage(LPCSTR sound_name, u32 const sound_priority, u32 const soundID);
     void PlaySndMessage(u32 ID);
-    typedef fastdelegate::FastDelegate<void(u32 const)> player_info_reply_cb_t;
+    using player_info_reply_cb_t = fastdelegate::FastDelegate<void(u32 const)>;
     bool RequestPlayersInfo(player_info_reply_cb_t const pinfo_repl_cb);
 
 private:
@@ -276,7 +276,7 @@ public:
         u32 m_max_size;
         game_cl_mp* m_owner;
         CMemoryWriter m_writer;
-        fr_callback_binder() : m_frnode(NULL), m_active(false){}
+        fr_callback_binder() : m_frnode(nullptr), m_active(false){}
         void receiving_file_callback(
             file_transfer::receiving_status_t status, u32 bytes_received, u32 data_size);
         void receiving_serverinfo_callback(
@@ -293,7 +293,7 @@ public:
 
 private:
     fr_callback_binder m_client_receiver_cbs[MAX_PLAYERS_COUNT];
-    typedef xr_vector<detected_cheater_t> cheaters_collection_t;
+    using cheaters_collection_t = xr_vector<detected_cheater_t>;
     cheaters_collection_t m_detected_cheaters;
     bool m_ready_to_open_buy_menu;
 

@@ -3,7 +3,7 @@
 
 class CPseudogigantStepEffector : public CEffectorCam
 {
-    typedef CEffectorCam inherited;
+    using inherited = CEffectorCam;
 
     float total;
     float max_amp;
@@ -12,5 +12,5 @@ class CPseudogigantStepEffector : public CEffectorCam
 
 public:
     CPseudogigantStepEffector(float time, float amp, float periods, float power);
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
 };

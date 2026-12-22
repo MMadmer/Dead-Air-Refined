@@ -70,7 +70,7 @@ void CPlanner::update()
     }
 #endif
 	//Alundaio: debug action
-	static bool bDbgAct = strstr(Core.Params, "-dbgact") != NULL;
+	static bool bDbgAct = strstr(Core.Params, "-dbgact") != nullptr;
 
 #ifdef LOG_ACTION
     if (m_use_log && this->m_failed)

@@ -5,11 +5,11 @@ class CAI_Dog;
 
 class CStateManagerDog : public CMonsterStateManager<CAI_Dog>
 {
-    typedef CMonsterStateManager<CAI_Dog> inherited;
+    using inherited = CMonsterStateManager<CAI_Dog>;
 
 public:
     CStateManagerDog(CAI_Dog* monster);
-    virtual void execute();
+    void execute() override;
     bool check_eat();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };

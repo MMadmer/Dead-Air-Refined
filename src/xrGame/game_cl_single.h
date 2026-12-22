@@ -3,7 +3,7 @@
 
 class game_cl_Single : public game_cl_GameState
 {
-    typedef game_cl_GameState inherited;
+    using inherited = game_cl_GameState;
 
 public:
     game_cl_Single();

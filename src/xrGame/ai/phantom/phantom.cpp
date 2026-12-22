@@ -33,7 +33,7 @@ void CPhantom::Load(LPCSTR section)
     fASpeed = pSettings->r_float(section, "angular_speed");
     fContactHit = pSettings->r_float(section, "contact_hit");
 
-    LPCSTR snd_name = 0;
+    LPCSTR snd_name = nullptr;
     m_state_data[stBirth].particles = pSettings->r_string(section, "particles_birth");
     snd_name = pSettings->r_string(section, "sound_birth");
     if (snd_name && snd_name[0])
@@ -86,7 +86,7 @@ bool CPhantom::net_Spawn(CSE_Abstract* DC)
     VERIFY(m_enemy);
 
     // default init
-    m_fly_particles = 0;
+    m_fly_particles = nullptr;
     SetfHealth(0.001f);
 
     // orientate to enemy
@@ -146,7 +146,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
     {
         IKinematicsAnimated* K = smart_cast<IKinematicsAnimated*>(Visual());
         Fmatrix xform = XFORM_center();
-        UpdateEvent = 0;
+        UpdateEvent = nullptr;
         // after event
         switch (m_CurState)
         {
@@ -182,7 +182,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
         {
             SStateData& sdata = m_state_data[new_state];
             PlayParticles(sdata.particles.c_str(), TRUE, xform);
-            sdata.sound.play_at_pos(0, xform.c);
+            sdata.sound.play_at_pos(nullptr, xform.c);
             K->PlayCycle(sdata.motion, TRUE, animation_end_callback, this);
             break;
         }
@@ -191,7 +191,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
             UpdateEvent.bind(this, &CPhantom::OnFlyState);
             SStateData& sdata = m_state_data[new_state];
             m_fly_particles = PlayParticles(sdata.particles.c_str(), FALSE, xform);
-            sdata.sound.play_at_pos(0, xform.c, sm_Looped);
+            sdata.sound.play_at_pos(nullptr, xform.c, sm_Looped);
             K->PlayCycle(sdata.motion);
             break;
         }
@@ -199,7 +199,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
         {
             UpdateEvent.bind(this, &CPhantom::OnDeadState);
             SStateData& sdata = m_state_data[new_state];
-            sdata.sound.play_at_pos(0, xform.c);
+            sdata.sound.play_at_pos(nullptr, xform.c);
             K->PlayCycle(sdata.motion, TRUE, animation_end_callback, this);
             break;
         }
@@ -208,7 +208,7 @@ void CPhantom::SwitchToState_internal(EState new_state)
             UpdateEvent.bind(this, &CPhantom::OnDeadState);
             SStateData& sdata = m_state_data[new_state];
             PlayParticles(sdata.particles.c_str(), TRUE, xform);
-            sdata.sound.play_at_pos(0, xform.c);
+            sdata.sound.play_at_pos(nullptr, xform.c);
             K->PlayCycle(sdata.motion, TRUE, animation_end_callback, this);
         break;
         }
@@ -313,7 +313,7 @@ CParticlesObject* CPhantom::PlayParticles(const shared_str& name, BOOL bAutoRemo
     CParticlesObject* ps = CParticlesObject::Create(name.c_str(), bAutoRemove);
     ps->UpdateParent(xform, zero_vel);
     ps->Play(false);
-    return bAutoRemove ? 0 : ps;
+    return bAutoRemove ? nullptr : ps;
 }
 
 //---------------------------------------------------------------------

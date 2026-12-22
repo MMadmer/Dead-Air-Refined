@@ -28,10 +28,10 @@
 #define _finddata_t _finddata32_t
 #endif
 
-typedef int64_t __int64;
-typedef __int64 __time64_t;
-typedef long __time32_t;
-typedef unsigned long _fsize_t;
+using __int64 = int64_t;
+using __time64_t = __int64;
+using __time32_t = long;
+using _fsize_t = unsigned long;
 
 struct _finddata64i32_t {
     unsigned attrib;

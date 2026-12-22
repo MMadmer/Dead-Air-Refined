@@ -16,11 +16,11 @@ class CStalkerActionCombatBase : public CStalkerActionBase
 {
 public:
     CStalkerActionCombatBase(CAI_Stalker* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void finalize();
+    void initialize() override;
+    void finalize() override;
 
 protected:
-    typedef CStalkerActionBase inherited;
+    using inherited = CStalkerActionBase;
 
 protected:
     void setup_cover(CCoverPoint const& cover);

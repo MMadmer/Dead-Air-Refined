@@ -14,7 +14,7 @@ struct CUICell
 {
     CUICell()
     {
-        m_item = NULL;
+        m_item = nullptr;
         Clear();
     }
 
@@ -27,7 +27,7 @@ struct CUICell
         VERIFY(m_item);
         m_bMainItem = bMain;
     }
-    bool Empty() { return m_item == NULL; }
+    bool Empty() { return m_item == nullptr; }
     bool MainItem() { return m_bMainItem; }
     void Clear();
     bool operator==(const CUICell& C) const { return (m_item == C.m_item); }
@@ -60,13 +60,13 @@ struct SUIGridLooks
     static const SUIGridLooks& Overlays();
 };
 
-typedef xr_vector<CUICell> UI_CELLS_VEC;
-typedef UI_CELLS_VEC::iterator UI_CELLS_VEC_IT;
+using UI_CELLS_VEC = xr_vector<CUICell>;
+using UI_CELLS_VEC_IT = UI_CELLS_VEC::iterator;
 
 class CUIDragDropListEx : public CUIWindow, public CUIWndCallback
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
     enum
     {
@@ -110,11 +110,11 @@ public:
     virtual ~CUIDragDropListEx();
     void InitDragDropList(Fvector2 pos, Fvector2 size);
 
-    typedef fastdelegate::FastDelegate1<CUICellItem*, bool> DRAG_CELL_EVENT;
-    typedef fastdelegate::FastDelegate2<CUIDragItem*, bool, void> DRAG_ITEM_EVENT;
-    typedef fastdelegate::FastDelegate1<CUICellItem*, bool> CELL_FILTER;
+    using DRAG_CELL_EVENT = fastdelegate::FastDelegate1<CUICellItem*, bool>;
+    using DRAG_ITEM_EVENT = fastdelegate::FastDelegate2<CUIDragItem*, bool, void>;
+    using CELL_FILTER = fastdelegate::FastDelegate1<CUICellItem*, bool>;
     // what lies over a cell's icon: ECellState bits
-    typedef fastdelegate::FastDelegate1<CUICellItem*, u8> CELL_STATE;
+    using CELL_STATE = fastdelegate::FastDelegate1<CUICellItem*, u8>;
     enum ECellState : u8
     {
         cellPicked = 1 << 0,
@@ -270,7 +270,7 @@ public:
     virtual void Draw();
     virtual void Update();
     virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
     void OnDragEvent(CUIDragItem* drag_item, bool b_receive);
 
@@ -283,7 +283,7 @@ class CUICellContainer final : public CUIWindow
     friend class CUIDragDropReferenceList;
 
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     ui_shader hShader;
     UI_CELLS_VEC m_cells_to_draw;
 

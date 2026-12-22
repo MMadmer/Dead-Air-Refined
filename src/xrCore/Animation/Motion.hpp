@@ -121,7 +121,7 @@ public:
     CEnvelope* Envelope(EChannelType et = ctPositionX) { return envs[et]; }
     BOOL ScaleKeys(float from_time, float to_time, float scale_factor) const;
     BOOL NormalizeKeys(float from_time, float to_time, float speed);
-    float GetLength(float* mn = 0, float* mx = 0) const;
+    float GetLength(float* mn = nullptr, float* mx = nullptr) const;
 };
 
 //--------------------------------------------------------------------------

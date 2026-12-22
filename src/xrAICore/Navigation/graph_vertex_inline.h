@@ -49,7 +49,7 @@ IC const typename _graph_type::CEdge* CSGraphVertex::edge(const _vertex_id_type&
 {
     typename EDGES::const_iterator I = std::find(edges().begin(), edges().end(), vertex_id);
     if (m_edges.end() == I)
-        return (0);
+        return (nullptr);
     return (&*I);
 }
 
@@ -58,7 +58,7 @@ IC typename _graph_type::CEdge* CSGraphVertex::edge(const _vertex_id_type& verte
 {
     typename EDGES::iterator I = std::find(m_edges.begin(), m_edges.end(), vertex_id);
     if (m_edges.end() == I)
-        return (0);
+        return (nullptr);
     return (&*I);
 }
 

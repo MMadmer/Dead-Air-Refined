@@ -7,6 +7,6 @@
 #include "ThornArtifact.h"
 #include "xrPhysics/PhysicsShell.h"
 
-CThornArtefact::CThornArtefact(void) {}
-CThornArtefact::~CThornArtefact(void) {}
+CThornArtefact::CThornArtefact() {}
+CThornArtefact::~CThornArtefact() {}
 void CThornArtefact::Load(LPCSTR section) { inherited::Load(section); }

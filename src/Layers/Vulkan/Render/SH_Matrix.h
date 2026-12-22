@@ -71,5 +71,5 @@ public:
     void Save(IWriter* fs);
 };
 
-typedef resptr_core<CMatrix, resptr_base<CMatrix>> ref_matrix;
+using ref_matrix = resptr_core<CMatrix, resptr_base<CMatrix>>;
 } // namespace xray::render::RENDER_NAMESPACE

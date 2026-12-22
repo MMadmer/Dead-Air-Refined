@@ -42,7 +42,7 @@ void show_restriction(const shared_str& restrictions)
         Msg("     %s", _GetItem(restrictions.c_str(), i, temp));
 }
 
-typedef intrusive_ptr<CSpaceRestriction, RestrictionSpace::CTimeIntrusiveBase> CRestrictionPtr;
+using CRestrictionPtr = intrusive_ptr<CSpaceRestriction, RestrictionSpace::CTimeIntrusiveBase>;
 void show_restriction(const CRestrictionPtr& restriction)
 {
     Msg("out");
@@ -209,7 +209,7 @@ CSpaceRestrictionManager::CRestrictionPtr CSpaceRestrictionManager::restriction(
 
     string4096 m_temp;
     if (!xr_strlen(out_restrictors) && !xr_strlen(in_restrictors))
-        return (0);
+        return (nullptr);
 
     out_restrictors = normalize_string(out_restrictors);
     in_restrictors = normalize_string(in_restrictors);

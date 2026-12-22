@@ -14,15 +14,15 @@ template <typename R, class Param1, class Param2, int UniqueTag>
 class mixed_delegate<R(Param1, Param2), UniqueTag>
 {
 public:
-    typedef R return_type;
-    typedef Param1 param1_type;
-    typedef Param2 param2_type;
-    typedef mixed_delegate<R(Param1, Param2), UniqueTag> self_type;
+    using return_type = R;
+    using param1_type = Param1;
+    using param2_type = Param2;
+    using self_type = mixed_delegate<R(Param1, Param2), UniqueTag>;
 
-    typedef fastdelegate::FastDelegate<R(Param1, Param2)> fastdelegate_type;
-    typedef CScriptCallbackEx<R> lua_delegate_type;
-    typedef luabind::object lua_object_type;
-    typedef luabind::functor<R> lua_function_type;
+    using fastdelegate_type = fastdelegate::FastDelegate<R(Param1, Param2)>;
+    using lua_delegate_type = CScriptCallbackEx<R>;
+    using lua_object_type = luabind::object;
+    using lua_function_type = luabind::functor<R>;
     using lua_bind_type = void (self_type::*)(lua_object_type, lua_function_type);
 
     mixed_delegate() {}

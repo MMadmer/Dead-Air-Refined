@@ -21,7 +21,7 @@
 #   endif
 #endif
 
-typedef FactoryPtr<IUIShader> ui_shader;
+using ui_shader = FactoryPtr<IUIShader>;
 
 constexpr float UI_BASE_WIDTH = 1024.0f;
 constexpr float UI_BASE_HEIGHT = 768.0f;
@@ -61,7 +61,7 @@ struct S2DVert
 
 constexpr u32 UI_FRUSTUM_MAXPLANES = 12;
 constexpr u32 UI_FRUSTUM_SAFE = (UI_FRUSTUM_MAXPLANES * 4);
-typedef svector<S2DVert, UI_FRUSTUM_SAFE> sPoly2D;
+using sPoly2D = svector<S2DVert, UI_FRUSTUM_SAFE>;
 
 class XRUICORE_API C2DFrustum
 {

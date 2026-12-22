@@ -20,14 +20,14 @@ struct CHitObject;
 class CDangerManager
 {
 public:
-    typedef xr_vector<CDangerObject> OBJECTS;
-    typedef OBJECTS DANGERS;
-    typedef xr_vector<ALife::_OBJECT_ID> IGNORED;
+    using OBJECTS = xr_vector<CDangerObject>;
+    using DANGERS = OBJECTS;
+    using IGNORED = xr_vector<ALife::_OBJECT_ID>;
 
 public:
-    typedef MemorySpace::CVisibleObject CVisibleObject;
-    typedef MemorySpace::CSoundObject CSoundObject;
-    typedef MemorySpace::CHitObject CHitObject;
+    using CVisibleObject = MemorySpace::CVisibleObject;
+    using CSoundObject = MemorySpace::CSoundObject;
+    using CHitObject = MemorySpace::CHitObject;
 
 private:
     DANGERS m_objects;

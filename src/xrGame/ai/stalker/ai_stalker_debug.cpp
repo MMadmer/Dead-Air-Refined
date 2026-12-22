@@ -60,7 +60,7 @@
 #include "xrEngine/GameFont.h"
 #include "object_handler_planner_impl.h"
 
-CActor* g_debug_actor = 0;
+CActor* g_debug_actor = nullptr;
 
 void try_change_current_entity()
 {
@@ -71,12 +71,12 @@ void try_change_current_entity()
     CFrustum frustum;
     frustum.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB | FRUSTUM_P_FAR);
 
-    typedef xr_vector<ISpatial*> OBJECTS;
+    using OBJECTS = xr_vector<ISpatial*>;
     OBJECTS ISpatialResult;
     g_pGamePersistent->SpatialSpace.q_frustum(ISpatialResult, 0, STYPE_COLLIDEABLE, frustum);
 
     float maxlen = 1000.0f;
-    CCustomMonster* nearest_agent = 0;
+    CCustomMonster* nearest_agent = nullptr;
 
     OBJECTS::const_iterator I = ISpatialResult.begin();
     OBJECTS::const_iterator E = ISpatialResult.end();
@@ -314,7 +314,7 @@ void CAI_Stalker::debug_text()
         DBG_OutText("%s%sobjects     : %d", indent, indent, memory().hit().objects().size());
         ALife::_OBJECT_ID object_id = memory().hit().last_hit_object_id();
         DBG_OutText("%s%slast hit object id   : %d", indent, indent, object_id);
-        IGameObject* object = (object_id == ALife::_OBJECT_ID(-1)) ? 0 : Level().Objects.net_Find(object_id);
+        IGameObject* object = (object_id == ALife::_OBJECT_ID(-1)) ? nullptr : Level().Objects.net_Find(object_id);
         DBG_OutText("%s%slast hit object name : %s", indent, indent, object ? object->cName().c_str() : "");
 #ifdef USE_SELECTED_HIT
         if (memory().hit().hit())
@@ -1046,7 +1046,7 @@ void fill_points(CCustomMonster* self, const Fvector& position, const Fvector& d
     ray_query_param params(
         self, self->memory().visual().transparency_threshold(), distance, position, direction, points);
 
-    Level().ObjectSpace.RayQuery(rq_storage, ray_defs, _ray_query_callback, &params, NULL, self);
+    Level().ObjectSpace.RayQuery(rq_storage, ray_defs, _ray_query_callback, &params, nullptr, self);
 
     pick_distance = params.m_pick_distance;
 }
@@ -1056,10 +1056,10 @@ void draw_visiblity_rays(CCustomMonster* self, const IGameObject* object, collid
 {
     using namespace ::detail::stalker::debug;
 
-    typedef Feel::Vision::feel_visible_Item feel_visible_Item;
-    typedef xr_vector<feel_visible_Item> VISIBLE_ITEMS;
+    using feel_visible_Item = Feel::Vision::feel_visible_Item;
+    using VISIBLE_ITEMS = xr_vector<feel_visible_Item>;
 
-    feel_visible_Item* item = 0;
+    feel_visible_Item* item = nullptr;
     {
         VISIBLE_ITEMS::iterator I = self->feel_visible.begin();
         VISIBLE_ITEMS::iterator E = self->feel_visible.end();
@@ -1273,7 +1273,7 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
     CBoneInstance& root_bone = kinematics->LL_GetBoneInstance(root_bone_id);
     BoneCallback callback = root_bone.callback();
     void* callback_params = root_bone.callback_param();
-    root_bone.set_callback(bctCustom, 0, 0);
+    root_bone.set_callback(bctCustom, nullptr, nullptr);
 
     for (u16 i = 0; i < MAX_PARTS; ++i)
     {
@@ -1286,7 +1286,7 @@ static void fill_bones(CAI_Stalker& self, Fmatrix const& transform, IKinematicsA
         for (u32 j = 0; j < blend_count; ++j)
         {
             CBlend* const blend = kinematics_animated->LL_PartBlend(i, j);
-            CBlend* const new_blend = kinematics_animated->LL_PlayCycle(i, blend->motionID, TRUE, 0, 0, 1);
+            CBlend* const new_blend = kinematics_animated->LL_PlayCycle(i, blend->motionID, TRUE, nullptr, nullptr, 1);
             VERIFY(new_blend);
             *new_blend = *blend;
             new_blend->channel = 1;
@@ -1341,7 +1341,7 @@ static void test_callback(CBoneInstance* B)
 
 #ifdef DEBUG_RENDER
 static void draw_bones(IKinematics& kinematics, Fvector const& box_size, u32 const& box_color, u32 const& line_color,
-    Fmatrix const* const transform = 0)
+    Fmatrix const* const transform = nullptr)
 {
     CDebugRenderer& renderer = Level().debug_renderer();
     u16 const bone_count = kinematics.LL_BoneCount();
@@ -1613,7 +1613,7 @@ void CAI_Stalker::OnRender()
     if (inventory().ActiveItem())
     {
         Fvector position, direction, temp;
-        g_fireParams(0, position, direction);
+        g_fireParams(nullptr, position, direction);
         temp = direction;
         temp.mul(1.f);
         temp.add(position);

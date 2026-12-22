@@ -368,7 +368,7 @@ pcstr xrDebug::ErrorToString(long code)
     DXGetErrorDescription(code, descStorage, sizeof(descStorage));
     if (!result)
     {
-        FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM, 0, code, 0, descStorage, sizeof(descStorage) - 1, 0);
+        FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM, nullptr, code, 0, descStorage, sizeof(descStorage) - 1, nullptr);
         result = descStorage;
     }
 #endif

@@ -11,7 +11,7 @@
     template <>\
     inline void FactoryPtr<I##Class>::DestroyObject(void)\
     {\
-        m_pObject = NULL;\
+        m_pObject = nullptr;\
     }
 #else
 #define FACTORY_PTR_INSTANCIATE(Class)\
@@ -22,7 +22,7 @@
     inline void FactoryPtr<I##Class>::DestroyObject(void)\
     {\
         GEnv.RenderFactory->Destroy##Class(m_pObject);\
-        m_pObject = NULL;\
+        m_pObject = nullptr;\
     }
 #endif
 

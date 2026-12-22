@@ -37,7 +37,7 @@ class CCustomMonster : public CEntityAlive,
                        public Feel::Touch
 {
 protected:
-    typedef CEntityAlive inherited;
+    using inherited = CEntityAlive;
 
 private:
     CMemoryManager* m_memory_manager;
@@ -265,10 +265,10 @@ public:
     // Critical Wounds
     //////////////////////////////////////////////////////////////////////////
 public:
-    typedef u32 CriticalWoundType;
+    using CriticalWoundType = u32;
 
 private:
-    typedef AssociativeVector<u16, CriticalWoundType> BODY_PART;
+    using BODY_PART = AssociativeVector<u16, CriticalWoundType>;
 
 protected:
     u32 m_last_hit_time;

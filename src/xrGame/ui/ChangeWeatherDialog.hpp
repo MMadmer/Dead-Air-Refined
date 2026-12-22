@@ -29,7 +29,7 @@ protected:
     void Initialize(int buttonCount);
     const NamedButton& GetButton(int i) const;
     // CUIDialogWnd
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboardAction) override;
+    bool OnKeyboardAction(int dik, EUIMessages keyboardAction) override;
     // ~CUIDialogWnd
     // CUIWindow
     virtual void SendMessage(CUIWindow* wnd, s16 msg, void* data = nullptr) override;
@@ -56,7 +56,7 @@ public:
 
     void InitChangeWeather(CUIXml& xmlDoc);
     // ButtonListDialog
-    virtual void OnButtonClick(int i) override;
+    void OnButtonClick(int i) override;
     // ~ButtonListDialog
 
     pcstr GetDebugType() override { return "ChangeWeatherDialog"; }
@@ -75,7 +75,7 @@ public:
 
     void InitChangeGameType(CUIXml& xmlDoc);
     // ButtonListDialog
-    virtual void OnButtonClick(int i) override;
+    void OnButtonClick(int i) override;
     // ~ButtonListDialog
 
     pcstr GetDebugType() override { return "ChangeGameTypeDialog"; }

@@ -334,7 +334,7 @@ void CResourceManager::ED_UpdateBlender(LPCSTR Name, IBlender* data)
 //////////////////////////////////////////////////////////////////////
 void CResourceManager::_ParseList(sh_list& dest, LPCSTR names)
 {
-    if (nullptr == names || 0 == names[0])
+    if (!names || 0 == names[0])
         names = "$null";
 
     dest.clear();
@@ -584,7 +584,7 @@ Shader* CResourceManager::Create(LPCSTR s_shader, LPCSTR s_textures, LPCSTR s_co
                 else
                 {
                     FATAL("Can't find stub_default.s");
-                    return 0;
+                    return nullptr;
                 }
             }
         }

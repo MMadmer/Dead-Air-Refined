@@ -16,7 +16,7 @@ class CTeamHierarchyHolder;
 
 namespace SquadHierarchyHolder
 {
-typedef xr_vector<CGroupHierarchyHolder*> GROUP_REGISTRY;
+using GROUP_REGISTRY = xr_vector<CGroupHierarchyHolder*>;
 }
 
 class CSquadHierarchyHolder
@@ -28,7 +28,7 @@ private:
     };
 
 private:
-    typedef SquadHierarchyHolder::GROUP_REGISTRY GROUP_REGISTRY;
+    using GROUP_REGISTRY = SquadHierarchyHolder::GROUP_REGISTRY;
 
 private:
     CTeamHierarchyHolder* m_team;

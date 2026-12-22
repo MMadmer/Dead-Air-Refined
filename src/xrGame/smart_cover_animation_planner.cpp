@@ -59,7 +59,7 @@ void animation_planner::target(StalkerDecisionSpace::EWorldProperties const& wor
 void animation_planner::update() { inherited::update(); }
 void animation_planner::initialize()
 {
-    typedef CAI_Stalker::HitCallback HitCallback;
+    using HitCallback = CAI_Stalker::HitCallback;
 
     HitCallback hit_callback;
     hit_callback.bind(this, &animation_planner::hit_callback);
@@ -89,7 +89,7 @@ void animation_planner::finalize()
 
     object().movement().m_head.speed = m_head_speed;
     m_initialized = false;
-    typedef CAI_Stalker::HitCallback HitCallback;
+    using HitCallback = CAI_Stalker::HitCallback;
     object().hit_callback(HitCallback());
 }
 
@@ -109,15 +109,15 @@ void animation_planner::add_evaluators()
     add_evaluator(eWorldPropertyLoopholeFire, xr_new<CStalkerPropertyEvaluatorConst>(false, "loophole fire"));
     add_evaluator(
         eWorldPropertyLoopholeFireNoLookout, xr_new<CStalkerPropertyEvaluatorConst>(false, "loophole fire no lookout"));
-    add_evaluator(eWorldPropertyReadyToIdle, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+    add_evaluator(eWorldPropertyReadyToIdle, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
         eWorldPropertyReadyToIdle, true, true, "ready to idle"));
-    add_evaluator(eWorldPropertyReadyToLookout, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+    add_evaluator(eWorldPropertyReadyToLookout, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
         eWorldPropertyReadyToLookout, true, true, "ready to lookout"));
-    add_evaluator(eWorldPropertyReadyToFire, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+    add_evaluator(eWorldPropertyReadyToFire, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
         eWorldPropertyReadyToFire, true, true, "ready to fire"));
     add_evaluator(eWorldPropertyReadyToFireNoLookout,
         xr_new<CStalkerPropertyEvaluatorMember>(
-            (CPropertyStorage*)0, eWorldPropertyReadyToFireNoLookout, true, true, "ready to fire_no_lookout"));
+            (CPropertyStorage*)nullptr, eWorldPropertyReadyToFireNoLookout, true, true, "ready to fire_no_lookout"));
     add_evaluator(
         eWorldPropertyLoopholeExitable, xr_new<evaluators::loophole_exitable_evaluator>(m_object, "loophole exitable"));
     add_evaluator(eWorldPropertyLoopholeCanExitWithAnimation,

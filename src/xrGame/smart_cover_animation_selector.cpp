@@ -158,7 +158,7 @@ MotionID animation_selector::select_animation(bool& animation_movement_controlle
         return (result);
     }
 
-    typedef xr_vector<motion_marks> Marks;
+    using Marks = xr_vector<motion_marks>;
     Marks const& marks = motion_def->marks;
     if (marks.size() < 3)
     {

@@ -11,19 +11,19 @@
 class CInfoDocument : public CInventoryItemObject
 {
 private:
-    typedef CInventoryItemObject inherited;
+    using inherited = CInventoryItemObject;
 
 public:
     CInfoDocument();
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void Load(LPCSTR section);
-    virtual void net_Destroy();
-    virtual void shedule_Update(u32 dt);
-    virtual void UpdateCL();
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void Load(LPCSTR section) override;
+    void net_Destroy() override;
+    void shedule_Update(u32 dt) override;
+    void UpdateCL() override;
 
-    virtual void OnH_A_Chield();
-    virtual void OnH_B_Independent(bool just_before_destroy);
+    void OnH_A_Chield() override;
+    void OnH_B_Independent(bool just_before_destroy) override;
 
 protected:
     //индекс информации, содержащейся в документе

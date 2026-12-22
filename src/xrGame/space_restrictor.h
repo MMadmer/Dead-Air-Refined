@@ -14,7 +14,7 @@
 class CSpaceRestrictor : public CGameObject
 {
 private:
-    typedef CGameObject inherited;
+    using inherited = CGameObject;
 
 private:
     enum
@@ -23,7 +23,7 @@ private:
     };
 
 private:
-    typedef Fplane CPlanesArray[PLANE_COUNT];
+    using CPlanesArray = Fplane[PLANE_COUNT];
 
 private:
     struct CPlanes
@@ -32,8 +32,8 @@ private:
     };
 
 private:
-    typedef xr_vector<Fsphere> SPHERES;
-    typedef xr_vector<CPlanes> BOXES;
+    using SPHERES = xr_vector<Fsphere>;
+    using BOXES = xr_vector<CPlanes>;
 
 private:
     mutable SPHERES m_spheres;

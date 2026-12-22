@@ -22,8 +22,8 @@ class CGameObject;
 class CSightAction : public CControlAction
 {
 public:
-    typedef SightManager::ESightType ESightType;
-    typedef MemorySpace::CMemoryInfo CMemoryInfo;
+    using ESightType = SightManager::ESightType;
+    using CMemoryInfo = MemorySpace::CMemoryInfo;
 
 protected:
     xr_vector<IGameObject*> objects;

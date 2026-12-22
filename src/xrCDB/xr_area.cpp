@@ -133,7 +133,7 @@ int CObjectSpace::GetNearest(xr_vector<ISpatial*>& q_spatial, xr_vector<IGameObj
     for (auto& it : q_spatial)
     {
         IGameObject* O = it->dcast_GameObject();
-        if (0 == O)
+        if (!O)
             continue;
         if (O == ignore_object)
             continue;

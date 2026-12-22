@@ -32,12 +32,12 @@ struct shared_str_predicate
 class Manager : private Noncopyable
 {
 public:
-    typedef AssociativeVector<shared_str, Property*, shared_str_predicate> Properties_type;
+    using Properties_type = AssociativeVector<shared_str, Property*, shared_str_predicate>;
 
 private:
-    typedef AssociativeVector<shared_str, Root*, shared_str_predicate> Roots_type;
-    typedef AssociativeVector<shared_str, Group*, shared_str_predicate> Groups_type;
-    typedef AssociativeVector<shared_str, Upgrade*, shared_str_predicate> Upgrades_type;
+    using Roots_type = AssociativeVector<shared_str, Root*, shared_str_predicate>;
+    using Groups_type = AssociativeVector<shared_str, Group*, shared_str_predicate>;
+    using Upgrades_type = AssociativeVector<shared_str, Upgrade*, shared_str_predicate>;
 
 public:
     Manager();

@@ -46,7 +46,7 @@ public:
 
 #ifndef MASTER_GOLD
 private:
-    typedef xr_vector<visual_data> visuals_collection;
+    using visuals_collection = xr_vector<visual_data>;
 
     void OnChangeDescription(PropValue* sender);
     void OnChangeLoopholes(PropValue* sender);
@@ -60,22 +60,22 @@ private:
 
 public:
     CSE_SmartCover(LPCSTR caSection);
-    virtual ~CSE_SmartCover();
-    virtual IServerEntityShape* shape();
-    virtual bool used_ai_locations() const /* noexcept */;
-    virtual bool can_save() const /* noexcept */;
-    virtual bool can_switch_online() const /* noexcept */;
-    virtual bool can_switch_offline() const /* noexcept */;
-    virtual bool interactive() const /* noexcept */;
+    ~CSE_SmartCover() override;
+    IServerEntityShape* shape() override;
+    bool used_ai_locations() const override /* noexcept */;
+    bool can_save() const override /* noexcept */;
+    bool can_switch_online() const override /* noexcept */;
+    bool can_switch_offline() const override /* noexcept */;
+    bool interactive() const override /* noexcept */;
     LPCSTR description() const;
 
     void set_available_loopholes(luabind::object table);
 
 #ifndef MASTER_GOLD
-    virtual void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
-        const Fmatrix& parent, int priority, bool strictB2F);
-    virtual visual_data* visual_collection() const { return &*m_visuals.begin(); }
-    virtual u32 visual_collection_size() const { return m_visuals.size(); }
+    void on_render(CDUInterface* du, IServerEntityLEOwner* owner, bool bSelected,
+        const Fmatrix& parent, int priority, bool strictB2F) override;
+    visual_data* visual_collection() const override { return &*m_visuals.begin(); }
+    u32 visual_collection_size() const override { return m_visuals.size(); }
 #endif // !MASTER_GOLD
 
 private:
@@ -85,10 +85,10 @@ private:
     void load_draw_data();
 
 public:
-    virtual void UPDATE_Read(NET_Packet& P);
-    virtual void UPDATE_Write(NET_Packet& P);
-    virtual void STATE_Read(NET_Packet& P, u16 size);
-    virtual void STATE_Write(NET_Packet& P);
+    void UPDATE_Read(NET_Packet& P) override;
+    void UPDATE_Write(NET_Packet& P) override;
+    void STATE_Read(NET_Packet& P, u16 size) override;
+    void STATE_Write(NET_Packet& P) override;
     SERVER_ENTITY_EDITOR_METHODS
 
 private:

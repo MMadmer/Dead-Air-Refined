@@ -11,11 +11,11 @@ namespace file_transfer
 class server_site
 {
 public:
-    typedef std::pair<ClientID, ClientID> dst_src_pair_t;
+    using dst_src_pair_t = std::pair<ClientID, ClientID>;
 
 private:
-    typedef AssociativeVector<dst_src_pair_t, filetransfer_node*> transfer_sessions_t;
-    typedef AssociativeVector<ClientID, filereceiver_node*> receiving_sessions_t;
+    using transfer_sessions_t = AssociativeVector<dst_src_pair_t, filetransfer_node*>;
+    using receiving_sessions_t = AssociativeVector<ClientID, filereceiver_node*>;
 
     transfer_sessions_t m_transfers;
     receiving_sessions_t m_receivers;
@@ -55,7 +55,7 @@ public:
 class client_site
 {
     filetransfer_node* m_transfering;
-    typedef AssociativeVector<ClientID, filereceiver_node*> receiving_sessions_t;
+    using receiving_sessions_t = AssociativeVector<ClientID, filereceiver_node*>;
     receiving_sessions_t m_receivers;
     void stop_receiving_sessions(buffer_vector<ClientID> const& tsessions);
 #ifdef DEBUG

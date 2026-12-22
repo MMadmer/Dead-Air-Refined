@@ -5,11 +5,11 @@ class CBurer;
 
 class CStateManagerBurer : public CMonsterStateManager<CBurer>
 {
-    typedef CMonsterStateManager<CBurer> inherited;
+    using inherited = CMonsterStateManager<CBurer>;
 
 public:
     CStateManagerBurer(CBurer* monster);
-    virtual void execute();
-    virtual void setup_substates();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void execute() override;
+    void setup_substates() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };

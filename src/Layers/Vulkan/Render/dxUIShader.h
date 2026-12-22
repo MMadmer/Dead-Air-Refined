@@ -12,10 +12,10 @@ class dxUIShader : public IUIShader
     friend class CRender;
 
 public:
-    virtual void Copy(IUIShader& _in);
-    virtual void create(LPCSTR sh, LPCSTR tex = nullptr);
-    virtual bool inited() { return hShader; }
-    virtual void destroy();
+    void Copy(IUIShader& _in) override;
+    void create(LPCSTR sh, LPCSTR tex = nullptr) override;
+    bool inited() override { return hShader; }
+    void destroy() override;
 
     bool operator==(const IUIShader& other) const override;
 

@@ -8,18 +8,18 @@ class CUIEditBox;
 
 class CUIChatWnd final : public CUIDialogWnd, public CUIWndCallback
 {
-    typedef CUIDialogWnd inherited;
+    using inherited = CUIDialogWnd;
 
 public:
     CUIChatWnd();
-    virtual void Show(bool status);
+    void Show(bool status) override;
     virtual bool NeedCursor() { return false; }
     void Init(CUIXml& uiXml);
     void SetEditBoxPrefix(LPCSTR prefix);
     void ChatToAll(bool b) { sendNextMessageToAll = b; }
     void PendingMode(bool const is_pending_mode);
     bool NeedCursor() const override { return false; }
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
     pcstr GetDebugType() override { return "CUIChatWnd"; }
 

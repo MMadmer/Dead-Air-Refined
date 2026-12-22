@@ -17,8 +17,8 @@ class CMemberOrder;
 class CAgentExplosiveManager
 {
 public:
-    typedef xr_vector<CDangerExplosive> EXPLOSIVES;
-    typedef xr_vector<u16> TO_BE_DESTROYED;
+    using EXPLOSIVES = xr_vector<CDangerExplosive>;
+    using TO_BE_DESTROYED = xr_vector<u16>;
 
 private:
     CAgentManager* m_object;

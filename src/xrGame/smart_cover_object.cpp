@@ -37,7 +37,7 @@ bool object::net_Spawn(CSE_Abstract* server_entity)
     CCF_Shape* shape = xr_new<CCF_Shape>(this);
     SetCForm(shape);
 
-    typedef CShapeData::ShapeVec ShapeVec;
+    using ShapeVec = CShapeData::ShapeVec;
     ShapeVec::iterator I = smart_cover->shapes.begin();
     ShapeVec::iterator E = smart_cover->shapes.end();
     for (; I != E; ++I)
@@ -72,7 +72,7 @@ bool object::net_Spawn(CSE_Abstract* server_entity)
             smart_cover->m_is_combat_cover ? true : false, smart_cover->m_can_fire ? true : false,
             smart_cover->m_available_loopholes);
     else
-        m_cover = 0;
+        m_cover = nullptr;
 
     processing_deactivate();
 
@@ -99,7 +99,7 @@ void object::OnRender()
     Fmatrix l_ball, l_box;
     u32 Color = color_xrgb(0, 255, 0);
 
-    typedef xr_vector<CCF_Shape::shape_def> Shapes;
+    using Shapes = xr_vector<CCF_Shape::shape_def>;
     Shapes& l_shapes = ((CCF_Shape*)GetCForm())->Shapes();
     Shapes::iterator l_pShape;
     CDebugRenderer& renderer = Level().debug_renderer();
@@ -129,7 +129,7 @@ void object::OnRender()
     if (!m_cover)
         return;
 
-    typedef smart_cover::description::Loopholes::const_iterator const_iterator;
+    using const_iterator = smart_cover::description::Loopholes::const_iterator;
     const_iterator I = m_cover->loopholes().begin();
     const_iterator E = m_cover->loopholes().end();
     for (; I != E; ++I)
@@ -148,7 +148,7 @@ bool object::inside(Fvector const& position) const
     CCF_Shape* shape = static_cast<CCF_Shape*>(GetCForm());
     VERIFY(shape);
 
-    typedef xr_vector<CCF_Shape::shape_def> Shapes;
+    using Shapes = xr_vector<CCF_Shape::shape_def>;
     Shapes::const_iterator i = shape->shapes.begin();
     Shapes::const_iterator e = shape->shapes.end();
     for (; i != e; ++i)

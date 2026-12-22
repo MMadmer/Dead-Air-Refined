@@ -11,25 +11,25 @@ class dxDebugRender : public IDebugRender
 public:
     dxDebugRender();
 
-    virtual void Render();
-    virtual void add_lines(
-        Fvector const* vertices, u32 const& vertex_count, u16 const* pairs, u32 const& pair_count, u32 const& color);
+    void Render() override;
+    void add_lines(
+        Fvector const* vertices, u32 const& vertex_count, u16 const* pairs, u32 const& pair_count, u32 const& color) override;
 
     // routed to RCache
-    virtual void NextSceneMode();
-    virtual void ZEnable(bool bEnable);
-    virtual void OnFrameEnd();
-    virtual void SetShader(const debug_shader& shader);
-    virtual void CacheSetXformWorld(const Fmatrix& M);
-    virtual void CacheSetCullMode(CullMode);
-    virtual void SetAmbient(u32 colour);
+    void NextSceneMode() override;
+    void ZEnable(bool bEnable) override;
+    void OnFrameEnd() override;
+    void SetShader(const debug_shader& shader) override;
+    void CacheSetXformWorld(const Fmatrix& M) override;
+    void CacheSetCullMode(CullMode) override;
+    void SetAmbient(u32 colour) override;
 
     // Shaders
-    virtual void SetDebugShader(dbgShaderHandle shdHandle);
-    virtual void DestroyDebugShader(dbgShaderHandle shdHandle);
+    void SetDebugShader(dbgShaderHandle shdHandle) override;
+    void DestroyDebugShader(dbgShaderHandle shdHandle) override;
 
 #ifdef DEBUG
-    virtual void dbg_DrawTRI(Fmatrix& T, Fvector& p1, Fvector& p2, Fvector& p3, u32 C);
+    void dbg_DrawTRI(Fmatrix& T, Fvector& p1, Fvector& p2, Fvector& p3, u32 C) override;
 #endif //	DEBUG
 
     virtual void Register() {}
@@ -46,8 +46,8 @@ private:
     };
 
 private:
-    typedef xr_vector<u16> Indices;
-    typedef xr_vector<FVF::L> Vertices;
+    using Indices = xr_vector<u16>;
+    using Vertices = xr_vector<FVF::L>;
 
 protected:
     Vertices m_line_vertices;

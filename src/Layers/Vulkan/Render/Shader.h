@@ -49,19 +49,19 @@ struct ECORE_API STextureList : public xr_resource_flagged, public xr_vector<std
     u32 find_texture_stage(const shared_str& TexName, bool warnIfMissing = true) const;
     void create_texture(u32 stage, pcstr textureName, bool overrideIfExists);
 };
-typedef resptr_core<STextureList, resptr_base<STextureList>> ref_texture_list;
+using ref_texture_list = resptr_core<STextureList, resptr_base<STextureList>>;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SMatrixList : public xr_resource_flagged, public svector<ref_matrix, 4>
 {
     ~SMatrixList();
 };
-typedef resptr_core<SMatrixList, resptr_base<SMatrixList>> ref_matrix_list;
+using ref_matrix_list = resptr_core<SMatrixList, resptr_base<SMatrixList>>;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SConstantList : public xr_resource_flagged, public svector<ref_constant_obsolette, 4>
 {
     ~SConstantList();
 };
-typedef resptr_core<SConstantList, resptr_base<SConstantList>> ref_constant_list;
+using ref_constant_list = resptr_core<SConstantList, resptr_base<SConstantList>>;
 
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SGeometry : public xr_resource_flagged
@@ -82,7 +82,7 @@ struct ECORE_API resptrcode_geom : public resptr_base<SGeometry>
     u32 stride() const { return _get()->vb_stride; }
 };
 
-typedef resptr_core<SGeometry, resptrcode_geom> ref_geom;
+using ref_geom = resptr_core<SGeometry, resptrcode_geom>;
 
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SPass : public xr_resource_flagged
@@ -105,7 +105,7 @@ struct ECORE_API SPass : public xr_resource_flagged
 
     bool equal(const SPass& other) const;
 };
-typedef resptr_core<SPass, resptr_base<SPass>> ref_pass;
+using ref_pass = resptr_core<SPass, resptr_base<SPass>>;
 
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API ShaderElement : public xr_resource_flagged

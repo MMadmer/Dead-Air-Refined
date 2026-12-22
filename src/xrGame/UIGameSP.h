@@ -22,7 +22,7 @@ class CUIGameSP final : public CUIGameCustom
 {
 private:
     game_cl_Single* m_game;
-    typedef CUIGameCustom inherited;
+    using inherited = CUIGameCustom;
 
 public:
     CUIGameSP();
@@ -65,7 +65,7 @@ public:
 class CChangeLevelWnd final : public CUIDialogWnd
 {
     CUIMessageBox* m_messageBox;
-    typedef CUIDialogWnd inherited;
+    using inherited = CUIDialogWnd;
     void OnCancel();
     void OnOk();
 

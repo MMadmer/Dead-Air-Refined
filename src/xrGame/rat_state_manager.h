@@ -18,9 +18,9 @@ class CAI_Rat;
 class rat_state_manager : private Noncopyable
 {
 private:
-    typedef u32 state_id_type;
-    typedef AssociativeVector<state_id_type, rat_state_base*> States;
-    typedef xr_stack<state_id_type> Stack;
+    using state_id_type = u32;
+    using States = AssociativeVector<state_id_type, rat_state_base*>;
+    using Stack = xr_stack<state_id_type>;
 
 private:
     CAI_Rat* m_object;

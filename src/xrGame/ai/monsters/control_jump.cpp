@@ -63,7 +63,7 @@ bool CControlJump::check_start_conditions()
 void CControlJump::remove_links(IGameObject* object)
 {
     if (m_data.target_object == object)
-        m_data.target_object = NULL;
+        m_data.target_object = nullptr;
 }
 
 void CControlJump::activate()
@@ -107,7 +107,7 @@ void CControlJump::on_release()
         m_object->character_physics_support()->movement()->PHCharacter()->SetAirControlFactor(0.f);
     }
 
-    m_data.flags.set(SControlJumpData::eUseAutoAim, 0);
+    m_data.flags.set(SControlJumpData::eUseAutoAim, false);
 
     m_object->path().prepare_builder();
     m_object->set_ignore_collision_hit(false);
@@ -411,7 +411,7 @@ void CControlJump::grounding()
     }
 }
 
-void CControlJump::stop() { m_man->notify(ControlCom::eventJumpEnd, 0); }
+void CControlJump::stop() { m_man->notify(ControlCom::eventJumpEnd, nullptr); }
 //////////////////////////////////////////////////////////////////////////
 // Get target point in world space
 Fvector CControlJump::get_target(IGameObject* obj)
@@ -577,8 +577,8 @@ bool CControlJump::jump_intersect_geometry(Fvector const& target, IGameObject* c
 
     Fvector collide_position;
     collide::rq_results temp_rq_results;
-    xr_vector<trajectory_pick>* pass_jump_picks = NULL;
-    xr_vector<Fvector>* pass_collide_tris = NULL;
+    xr_vector<trajectory_pick>* pass_jump_picks = nullptr;
+    xr_vector<Fvector>* pass_collide_tris = nullptr;
 #ifdef DEBUG
     xr_vector<trajectory_pick> jump_picks;
     pass_jump_picks = &jump_picks;

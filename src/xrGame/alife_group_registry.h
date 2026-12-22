@@ -16,8 +16,8 @@ class CSE_ALifeDynamicObject;
 class CALifeGroupRegistry
 {
 public:
-    typedef CSE_ALifeOnlineOfflineGroup OBJECT;
-    typedef xr_map<ALife::_OBJECT_ID, OBJECT*> OBJECTS;
+    using OBJECT = CSE_ALifeOnlineOfflineGroup;
+    using OBJECTS = xr_map<ALife::_OBJECT_ID, OBJECT*>;
 
 protected:
     OBJECTS m_objects;

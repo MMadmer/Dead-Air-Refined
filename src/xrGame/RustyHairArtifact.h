@@ -9,13 +9,13 @@
 class CRustyHairArtefact : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CRustyHairArtefact(void);
-    virtual ~CRustyHairArtefact(void);
+    CRustyHairArtefact();
+    ~CRustyHairArtefact() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
 };

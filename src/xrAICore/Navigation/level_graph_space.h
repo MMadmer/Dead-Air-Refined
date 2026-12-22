@@ -26,7 +26,7 @@ public:
     ICF void xms_set_vertex_count(u32 value) { count = value; }
 };
 
-typedef NodePosition CPosition;
+using CPosition = NodePosition;
 
 class CLevelVertex : public NodeCompressed
 {

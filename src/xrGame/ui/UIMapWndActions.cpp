@@ -4,7 +4,7 @@
 #include "UIMap.h"
 #include "UIMapWnd.h"
 
-typedef CActionBase<CUIMapWnd> WORLD_OPERATOR;
+using WORLD_OPERATOR = CActionBase<CUIMapWnd>;
 static const float map_resize_speed = 350.f; // y.e./sec
 static const float map_zoom_time = 0.5f; // sec
 static const float min_move_time = 0.25f; // sec
@@ -12,19 +12,19 @@ static const float min_move_time = 0.25f; // sec
 class CSomeMapAction : public WORLD_OPERATOR
 {
 private:
-    typedef WORLD_OPERATOR inherited;
+    using inherited = WORLD_OPERATOR;
 
 public:
-    CSomeMapAction(LPCSTR action_name) : inherited((CUIMapWnd*)NULL, action_name) {}
-    virtual void initialize() { inherited::initialize(); };
-    virtual void execute() { inherited::execute(); };
-    virtual void finalize() { inherited::finalize(); };
+    CSomeMapAction(LPCSTR action_name) : inherited((CUIMapWnd*)nullptr, action_name) {}
+    void initialize() override { inherited::initialize(); };
+    void execute() override { inherited::execute(); };
+    void finalize() override { inherited::finalize(); };
 };
 
 class CMapActionZoomControl : public CSomeMapAction
 {
 private:
-    typedef CSomeMapAction inherited;
+    using inherited = CSomeMapAction;
 
 protected:
     float m_endMovingTime;
@@ -35,95 +35,95 @@ protected:
 
 public:
     CMapActionZoomControl(LPCSTR action_name) : inherited(action_name) {}
-    virtual void execute();
-    virtual void initialize();
-    virtual void finalize();
+    void execute() override;
+    void initialize() override;
+    void finalize() override;
 };
 
 class CMapActionResize : public CMapActionZoomControl
 {
 private:
-    typedef CMapActionZoomControl inherited;
+    using inherited = CMapActionZoomControl;
 
 public:
     CMapActionResize(LPCSTR action_name) : inherited(action_name) {}
-    virtual void initialize();
-    virtual void finalize();
+    void initialize() override;
+    void finalize() override;
 };
 
 class CMapActionMinimize : public CMapActionZoomControl
 {
 private:
-    typedef CMapActionZoomControl inherited;
+    using inherited = CMapActionZoomControl;
 
 public:
     CMapActionMinimize(LPCSTR action_name) : inherited(action_name) {}
-    virtual void initialize();
-    virtual void finalize();
+    void initialize() override;
+    void finalize() override;
 };
 
 class CMapActionIdle : public CSomeMapAction
 {
 private:
-    typedef CSomeMapAction inherited;
+    using inherited = CSomeMapAction;
 
 public:
     CMapActionIdle(LPCSTR action_name) : inherited(action_name) {}
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
 };
 
 // evaluators
 class CSomeMapEvaluator : public CPropertyEvaluator<CUIMapWnd>
 {
 private:
-    typedef CPropertyEvaluator<CUIMapWnd> inherited;
+    using inherited = CPropertyEvaluator<CUIMapWnd>;
 
 public:
-    CSomeMapEvaluator(LPCSTR evaluator_name) : inherited((CUIMapWnd*)NULL, evaluator_name) {}
-    virtual ~CSomeMapEvaluator(){};
+    CSomeMapEvaluator(LPCSTR evaluator_name) : inherited((CUIMapWnd*)nullptr, evaluator_name) {}
+    ~CSomeMapEvaluator() override{};
 };
 
 class CEvaluatorTargetMapShown : public CSomeMapEvaluator
 {
 private:
-    typedef CSomeMapEvaluator inherited;
+    using inherited = CSomeMapEvaluator;
 
 public:
-    CEvaluatorTargetMapShown(LPCSTR evaluator_name = 0) : inherited(evaluator_name){};
-    virtual bool evaluate();
+    CEvaluatorTargetMapShown(LPCSTR evaluator_name = nullptr) : inherited(evaluator_name){};
+    bool evaluate() override;
 };
 
 class CEvaluatorMapMinimized : public CSomeMapEvaluator
 {
 private:
-    typedef CSomeMapEvaluator inherited;
+    using inherited = CSomeMapEvaluator;
 
 public:
-    CEvaluatorMapMinimized(LPCSTR evaluator_name = 0) : inherited(evaluator_name){};
-    virtual bool evaluate();
+    CEvaluatorMapMinimized(LPCSTR evaluator_name = nullptr) : inherited(evaluator_name){};
+    bool evaluate() override;
 };
 
 class CEvaluatorMapResized : public CSomeMapEvaluator
 {
 private:
-    typedef CSomeMapEvaluator inherited;
+    using inherited = CSomeMapEvaluator;
 
 public:
-    CEvaluatorMapResized(LPCSTR evaluator_name = 0) : inherited(evaluator_name){};
-    virtual bool evaluate();
+    CEvaluatorMapResized(LPCSTR evaluator_name = nullptr) : inherited(evaluator_name){};
+    bool evaluate() override;
 };
 
 class CEvaluatorMapConst : public CSomeMapEvaluator
 {
 private:
-    typedef CSomeMapEvaluator inherited;
+    using inherited = CSomeMapEvaluator;
     bool ret_value;
 
 public:
-    CEvaluatorMapConst(bool val = false, LPCSTR evaluator_name = 0) : inherited(evaluator_name) { ret_value = val; };
-    virtual bool evaluate() { return ret_value; };
+    CEvaluatorMapConst(bool val = false, LPCSTR evaluator_name = nullptr) : inherited(evaluator_name) { ret_value = val; };
+    bool evaluate() override { return ret_value; };
 };
 
 using namespace UIMapWndActionsSpace;

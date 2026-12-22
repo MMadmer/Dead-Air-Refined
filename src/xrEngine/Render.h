@@ -10,7 +10,7 @@
 #include "xrCore/xr_resource.h"
 
 class IUIShader;
-typedef FactoryPtr<IUIShader> wm_shader;
+using wm_shader = FactoryPtr<IUIShader>;
 // refs
 class ENGINE_API IRenderable;
 struct ENGINE_API FSlideWindowItem;
@@ -69,13 +69,13 @@ public:
     // Light that r__light_shadow_budget never demotes and that costs no budget slot
     // (the actor's torch). Not pure: renderers without the budget ignore it.
     virtual void set_never_demote(bool) {}
-    virtual ~IRender_Light();
+    ~IRender_Light() override;
 };
 struct ENGINE_API resptrcode_light : public resptr_base<IRender_Light>
 {
-    void destroy() { _set(NULL); }
+    void destroy() { _set(nullptr); }
 };
-typedef resptr_core<IRender_Light, resptrcode_light> ref_light;
+using ref_light = resptr_core<IRender_Light, resptrcode_light>;
 
 //////////////////////////////////////////////////////////////////////////
 // definition (Dynamic Glow)
@@ -90,13 +90,13 @@ public:
     virtual void set_texture(pcstr name) = 0;
     virtual void set_color(const Fcolor& C) = 0;
     virtual void set_color(float r, float g, float b) = 0;
-    virtual ~IRender_Glow();
+    ~IRender_Glow() override;
 };
 struct ENGINE_API resptrcode_glow : public resptr_base<IRender_Glow>
 {
-    void destroy() { _set(NULL); }
+    void destroy() { _set(nullptr); }
 };
-typedef resptr_core<IRender_Glow, resptrcode_glow> ref_glow;
+using ref_glow = resptr_core<IRender_Glow, resptrcode_glow>;
 
 //////////////////////////////////////////////////////////////////////////
 // definition (Per-object render-specific data)
@@ -301,7 +301,7 @@ public:
     // virtual IRender_DetailModel* model_CreateDM (IReader* F) = 0;
     // virtual IRenderDetailModel* model_CreateDM (IReader* F) = 0;
     // virtual IRenderVisual* model_Create (pcstr name, IReader* data=0) = 0;
-    virtual IRenderVisual* model_Create(pcstr name, IReader* data = 0) = 0;
+    virtual IRenderVisual* model_Create(pcstr name, IReader* data = nullptr) = 0;
     virtual IRenderVisual* model_CreateChild(pcstr name, IReader* data) = 0;
     virtual IRenderVisual* model_Duplicate(IRenderVisual* V) = 0;
     // virtual void model_Delete (IRenderVisual* & V, bool bDiscard=false) = 0;

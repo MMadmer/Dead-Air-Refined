@@ -75,10 +75,10 @@ void CHUDManager::Render_First(u32 context_id)
     // weapon HUD, so the psHUD_Flags mask it used to share does not apply. HUD_WEAPON is not
     // in the engine default mask and HUD_WEAPON_RT clears while leaning, which switched the
     // body off on a stock profile; HUDview() adds focus and holder checks for the same reason.
-    if (0 == pUIGame)
+    if (!pUIGame)
         return;
     IGameObject* O = g_pGameLevel->CurrentViewEntity();
-    if (0 == O)
+    if (!O)
         return;
     CActor* A = smart_cast<CActor*>(O);
     // The legs mesh stays off for the landing roll and while a script owns the camera (the ledge
@@ -102,8 +102,8 @@ void CHUDManager::Render_First(u32 context_id)
 
 bool need_render_hud()
 {
-    IGameObject* O = g_pGameLevel ? g_pGameLevel->CurrentViewEntity() : NULL;
-    if (0 == O)
+    IGameObject* O = g_pGameLevel ? g_pGameLevel->CurrentViewEntity() : nullptr;
+    if (!O)
         return false;
 
     CActor* A = smart_cast<CActor*>(O);
@@ -122,7 +122,7 @@ void CHUDManager::Render_Last(u32 context_id)
 
     if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2 | HUD_DRAW_RT2))
         return;
-    if (0 == pUIGame)
+    if (!pUIGame)
         return;
 
     if (!need_render_hud())
@@ -147,7 +147,7 @@ void CHUDManager::Render_Shadow(u32 context_id)
 
     if (!psHUD_Flags.is(HUD_WEAPON | HUD_WEAPON_RT | HUD_WEAPON_RT2 | HUD_DRAW_RT2))
         return;
-    if (0 == pUIGame)
+    if (!pUIGame)
         return;
     if (!need_render_hud())
         return;
@@ -155,7 +155,7 @@ void CHUDManager::Render_Shadow(u32 context_id)
         return;
 
     IGameObject* O = g_pGameLevel->CurrentViewEntity();
-    if (0 == O)
+    if (!O)
         return;
 
     // renderable_HUD deliberately stays false here: the caster has to enter the shadow graph

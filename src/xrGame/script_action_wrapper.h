@@ -13,16 +13,16 @@
 class CScriptActionWrapper : public CScriptActionBase, public luabind::wrap_base
 {
 public:
-    IC CScriptActionWrapper(CScriptGameObject* object = 0, LPCSTR action_name = "");
-    virtual void setup(CScriptGameObject* object, CPropertyStorage* storage);
+    IC CScriptActionWrapper(CScriptGameObject* object = nullptr, LPCSTR action_name = "");
+    void setup(CScriptGameObject* object, CPropertyStorage* storage) override;
     static void setup_static(CScriptActionBase* action, CScriptGameObject* object, CPropertyStorage* storage);
-    virtual void initialize();
+    void initialize() override;
     static void initialize_static(CScriptActionBase* action);
-    virtual void execute();
+    void execute() override;
     static void execute_static(CScriptActionBase* action);
-    virtual void finalize();
+    void finalize() override;
     static void finalize_static(CScriptActionBase* action);
-    virtual edge_value_type weight(const CSConditionState& condition0, const CSConditionState& condition1) const;
+    edge_value_type weight(const CSConditionState& condition0, const CSConditionState& condition1) const override;
     static  edge_value_type weight_static(CScriptActionBase* action, const CSConditionState& condition0, const CSConditionState& condition1);
 };
 

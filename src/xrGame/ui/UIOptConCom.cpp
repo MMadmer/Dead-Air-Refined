@@ -10,13 +10,13 @@
 #include "ui/UICDkey.h"
 
 xr_token g_GameModes[] = {{"st_deathmatch", eGameIDDeathmatch}, {"st_team_deathmatch", eGameIDTeamDeathmatch},
-    {"st_artefacthunt", eGameIDArtefactHunt}, {"st_capture_the_artefact", eGameIDCaptureTheArtefact}, {0, 0}};
+    {"st_artefacthunt", eGameIDArtefactHunt}, {"st_capture_the_artefact", eGameIDCaptureTheArtefact}, {nullptr, 0}};
 
 class CCC_UserName : public CCC_String
 {
 public:
     CCC_UserName(LPCSTR N, pstr V, int _size) : CCC_String(N, V, _size) { bEmptyArgsHandled = false; };
-    virtual void Execute(LPCSTR arguments)
+    void Execute(LPCSTR arguments) override
     {
         string512 str;
         xr_strcpy(str, arguments);
@@ -29,7 +29,7 @@ public:
 
         WritePlayerName_ToRegistry(value);
     }
-    virtual void Save(IWriter* F){};
+    void Save(IWriter* F) override{};
 };
 
 void CUIOptConCom::Init()

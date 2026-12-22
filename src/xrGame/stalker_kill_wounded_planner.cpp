@@ -79,12 +79,12 @@ void CStalkerKillWoundedPlanner::add_evaluators()
         eWorldPropertyWoundedEnemyReached, xr_new<CStalkerPropertyEvaluatorEnemyReached>(m_object, "is enemy reached"));
 
     add_evaluator(
-        eWorldPropertyWoundedEnemyPrepared, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+        eWorldPropertyWoundedEnemyPrepared, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
                                                 eWorldPropertyWoundedEnemyPrepared, true, true, "is enemy prepared"));
-    add_evaluator(eWorldPropertyWoundedEnemyAimed, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+    add_evaluator(eWorldPropertyWoundedEnemyAimed, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
                                                        eWorldPropertyWoundedEnemyAimed, true, true, "is enemy aimed"));
     add_evaluator(
-        eWorldPropertyPausedAfterKill, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+        eWorldPropertyPausedAfterKill, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
                                            eWorldPropertyPausedAfterKill, true, true, "is paused after enemy kill"));
 }
 

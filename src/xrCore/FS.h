@@ -200,7 +200,7 @@ struct IReaderBase_Test;
 struct XRCORE_API IReaderTestPolicy
 {
     IReaderBase_Test* m_test;
-    IReaderTestPolicy() { m_test = NULL; }
+    IReaderTestPolicy() { m_test = nullptr; }
     ~IReaderTestPolicy(); // defined in FS.cpp
 };
 #endif // TESTING_IREADER
@@ -438,10 +438,10 @@ public:
     // iterators
     IReader* open_chunk_iterator(u32& ID, IReader* previous = nullptr); // NULL=first
 
-    size_t find_chunk(u32 ID, bool* bCompressed = 0);
+    size_t find_chunk(u32 ID, bool* bCompressed = nullptr);
 
 private:
-    typedef IReaderBase<IReader> inherited;
+    using inherited = IReaderBase<IReader>;
 };
 
 template class IReaderBase<IReader>;

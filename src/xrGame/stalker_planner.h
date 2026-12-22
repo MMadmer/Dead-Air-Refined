@@ -17,11 +17,11 @@ class CAI_Stalker;
 class CStalkerPlanner : public CActionPlannerScript<CAI_Stalker>
 {
 protected:
-    typedef CActionPlannerScript<CAI_Stalker> inherited;
-    typedef CActionScriptBase<CAI_Stalker> CAction;
-    typedef GraphEngineSpace::_solver_value_type _value_type;
-    typedef GraphEngineSpace::_solver_condition_type _condition_type;
-    typedef CActionPlannerActionScript<CAI_Stalker> CActionPlannerAction;
+    using inherited = CActionPlannerScript<CAI_Stalker>;
+    using CAction = CActionScriptBase<CAI_Stalker>;
+    using _value_type = GraphEngineSpace::_solver_value_type;
+    using _condition_type = GraphEngineSpace::_solver_condition_type;
+    using CActionPlannerAction = CActionPlannerActionScript<CAI_Stalker>;
 
 private:
     bool m_affect_cover;

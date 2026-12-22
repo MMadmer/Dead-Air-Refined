@@ -9,21 +9,21 @@ class game_cl_ArtefactHunt : public game_cl_TeamDeathmatch
     CUIGameAHunt* m_game_ui;
     shared_str m_Eff_Af_Spawn;
     shared_str m_Eff_Af_Disappear;
-    typedef game_cl_TeamDeathmatch inherited;
+    using inherited = game_cl_TeamDeathmatch;
 
 protected:
-    virtual const shared_str GetBaseCostSect() { return "artefacthunt_base_cost"; }
-    virtual void TranslateGameMessage(u32 msg, NET_Packet& P);
-    virtual void shedule_Update(u32 dt);
+    const shared_str GetBaseCostSect() override { return "artefacthunt_base_cost"; }
+    void TranslateGameMessage(u32 msg, NET_Packet& P) override;
+    void shedule_Update(u32 dt) override;
 
-    virtual BOOL CanCallBuyMenu();
-    virtual bool CanBeReady();
-    virtual void UpdateMapLocations();
+    BOOL CanCallBuyMenu() override;
+    bool CanBeReady() override;
+    void UpdateMapLocations() override;
 
-    virtual bool NeedToSendReady_Spectator(int key, game_PlayerState* ps);
-    virtual void LoadSndMessages();
+    bool NeedToSendReady_Spectator(int key, game_PlayerState* ps) override;
+    void LoadSndMessages() override;
 
-    virtual void OnBuySpawnMenu_Ok();
+    void OnBuySpawnMenu_Ok() override;
 
 public:
     u8 artefactsNum; // ah
@@ -40,20 +40,20 @@ public:
 
 public:
     game_cl_ArtefactHunt();
-    virtual ~game_cl_ArtefactHunt();
-    virtual void Init();
-    virtual CUIGameCustom* createGameUI();
-    virtual void SetGameUI(CUIGameCustom*);
-    virtual void net_import_state(NET_Packet& P);
-    virtual void GetMapEntities(xr_vector<SZoneMapEntityData>& dst);
+    ~game_cl_ArtefactHunt() override;
+    void Init() override;
+    CUIGameCustom* createGameUI() override;
+    void SetGameUI(CUIGameCustom*) override;
+    void net_import_state(NET_Packet& P) override;
+    void GetMapEntities(xr_vector<SZoneMapEntityData>& dst) override;
     pcstr getTeamSection(int Team) override;
-    virtual bool PlayerCanSprint(CActor* pActor);
+    bool PlayerCanSprint(CActor* pActor) override;
 
-    virtual void SetScore();
-    virtual void OnSellItemsFromRuck();
+    void SetScore() override;
+    void OnSellItemsFromRuck() override;
 
-    virtual void OnSpawn(IGameObject* pObj);
-    virtual void OnDestroy(IGameObject* pObj);
-    virtual void SendPickUpEvent(u16 ID_who, u16 ID_what);
-    virtual void OnConnected();
+    void OnSpawn(IGameObject* pObj) override;
+    void OnDestroy(IGameObject* pObj) override;
+    void SendPickUpEvent(u16 ID_who, u16 ID_what) override;
+    void OnConnected() override;
 };

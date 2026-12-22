@@ -14,7 +14,7 @@ class CActorDeathEffector;
 class CActorCondition : public CEntityCondition
 {
 private:
-    typedef CEntityCondition inherited;
+    using inherited = CEntityCondition;
     enum
     {
         eCriticalPowerReached = (1 << 0),
@@ -55,16 +55,16 @@ private:
 
 public:
     CActorCondition(CActor* object);
-    virtual ~CActorCondition();
+    ~CActorCondition() override;
 
-    virtual void LoadCondition(LPCSTR section);
-    virtual void reinit();
+    void LoadCondition(LPCSTR section) override;
+    void reinit() override;
 
-    virtual CWound* ConditionHit(SHit* pHDS);
+    CWound* ConditionHit(SHit* pHDS) override;
     // The health a hit of this power would take, through the outfit and the immunities, without
     // dealing it. The landing roll asks before it commits: a roll into a lethal drop is no roll.
     float PredictHealthLoss(float hit_power, ALife::EHitType hit_type, s16 element);
-    virtual void UpdateCondition();
+    void UpdateCondition() override;
     // indicators: false inside a long integration, which refreshes the HUD once at its end.
     void UpdateBoosters(bool indicators = true);
 
@@ -89,8 +89,8 @@ public:
     SSleepForecast ForecastTimeJump(float game_seconds, float satiety_add, float psy_add, float radiation_add);
     const SSleepForecast& LastForecast() const { return m_last_forecast; }
 
-    virtual void ChangeAlcohol(const float value);
-    virtual void ChangeSatiety(const float value);
+    void ChangeAlcohol(const float value) override;
+    void ChangeSatiety(const float value) override;
 
     void BoostParameters(const SBooster& B);
     void DisableBoostParameters(const SBooster& B);
@@ -117,7 +117,7 @@ public:
     void BoostChemicalBurnProtection(const float value);
     const auto& GetCurBoosterInfluences() const { return m_booster_influences; }
     // хромание при потере сил и здоровья
-    virtual bool IsLimping() const;
+    bool IsLimping() const override;
     virtual bool IsCantWalk() const;
     virtual bool IsCantWalkWeight();
     virtual bool IsCantSprint() const;
@@ -144,8 +144,8 @@ public:
         VERIFY(m_object);
         return (*m_object);
     }
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
     //	IC		float const&	Satiety					()	{ return m_fSatiety; }
     IC float const& V_Satiety() { return m_fV_Satiety; }
     IC float const& V_SatietyPower() { return m_fV_SatietyPower; }
@@ -158,8 +158,8 @@ public:
     bool DisableSprint(SHit* pHDS);
     bool PlayHitSound(SHit* pHDS);
     float HitSlowmo(SHit* pHDS);
-    virtual bool ApplyInfluence(const SMedicineInfluenceValues& V, const shared_str& sect);
-    virtual bool ApplyBooster(const SBooster& B, const shared_str& sect);
+    bool ApplyInfluence(const SMedicineInfluenceValues& V, const shared_str& sect) override;
+    bool ApplyBooster(const SBooster& B, const shared_str& sect) override;
     float GetMaxPowerRestoreSpeed() const { return m_max_power_restore_speed; };
     float GetMaxWoundProtection() const { return m_max_wound_protection; };
     float GetMaxFireWoundProtection() const { return m_max_fire_wound_protection; };

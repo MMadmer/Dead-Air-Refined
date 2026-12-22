@@ -28,7 +28,7 @@ enum enum_connect_error
     ece_unique_nick_expired
 }; // enum enum_connect_errors
 
-typedef mixed_delegate<void(enum_connect_error, char const*)> connect_error_cb;
+using connect_error_cb = mixed_delegate<void(enum_connect_error, char const*)>;
 
 class SServerFilters
 {
@@ -63,10 +63,10 @@ public:
     };
 
     CServerList();
-    virtual ~CServerList();
+    ~CServerList() override;
 
-    virtual void Update();
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    void Update() override;
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
     void InitFromXml(CUIXml& xml_doc, LPCSTR path);
     void InitHeader();
     void InitSeparator();
@@ -154,8 +154,8 @@ protected:
     void DestroySrvItems();
     void ClearSrvItems();
 
-    typedef xr_vector<SrvItem> SrvItems;
-    typedef SrvItems::iterator SrvItems_It;
+    using SrvItems = xr_vector<SrvItem>;
+    using SrvItems_It = SrvItems::iterator;
     SrvItems m_items_cache;
     u32 m_last_retreived_index;
     u32 m_need_refresh_fr;

@@ -6,12 +6,12 @@
 template <typename _Object>
 class CStateBurerAttackMelee : public CStateMonsterAttack<_Object>
 {
-    typedef CStateMonsterAttack<_Object> inherited;
+    using inherited = CStateMonsterAttack<_Object>;
 
 public:
     CStateBurerAttackMelee(_Object* obj);
-    virtual bool check_start_conditions();
-    virtual bool check_completion();
+    bool check_start_conditions() override;
+    bool check_completion() override;
 };
 
 #include "burer_state_attack_melee_inline.h"

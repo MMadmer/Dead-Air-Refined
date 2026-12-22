@@ -1085,8 +1085,8 @@ void R_dsgraph_structure::render_hud_ui()
 
     // Targets, use accumulator for temporary storage
     const ref_rt rt_null;
-    cmd_list.set_RT(0, 1);
-    cmd_list.set_RT(0, 2);
+    cmd_list.set_RT(nullptr, 1);
+    cmd_list.set_RT(nullptr, 2);
     auto zb = RImplementation.Target->rt_Base_Depth;
 
     // The scene depth: separate from the base depth under MSAA and while an upscaler runs.

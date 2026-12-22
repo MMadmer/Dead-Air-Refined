@@ -167,7 +167,7 @@ private:
 
 class CSE_ALifeAnomalousZone : public CSE_ALifeCustomZone
 {
-    typedef CSE_ALifeCustomZone inherited;
+    using inherited = CSE_ALifeCustomZone;
 
 public:
     CSE_ALifeItemWeapon* m_tpCurrentBestWeapon;
@@ -726,8 +726,8 @@ public:
 #endif // #ifdef XRGAME_EXPORTS
 
 public:
-    typedef CSE_ALifeMonsterAbstract MEMBER;
-    typedef AssociativeVector<ALife::_OBJECT_ID, MEMBER*> MEMBERS;
+    using MEMBER = CSE_ALifeMonsterAbstract;
+    using MEMBERS = AssociativeVector<ALife::_OBJECT_ID, MEMBER*>;
 
 private:
     MEMBERS m_members;

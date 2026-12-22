@@ -273,7 +273,7 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
 
     // Msg("--- event[%d] for [%d]",type,dest);
     IGameObject* O = Objects.net_Find(dest);
-    if (0 == O)
+    if (!O)
     {
 #ifdef DEBUG
         Msg("* WARNING: c_EVENT[%d] to [%d]: unknown dest", type, dest);
@@ -304,7 +304,7 @@ void CLevel::cl_Process_Event(u16 dest, u16 type, NET_Packet& P)
         P.r_seek(pos);
         bool ok = true;
         IGameObject* D = Objects.net_Find(id);
-        if (0 == D)
+        if (!D)
         {
 #ifndef MASTER_GOLD
             Msg("! ERROR: c_EVENT[%d] : unknown dest", id);
@@ -364,7 +364,7 @@ void CLevel::ProcessGameEvents()
                     P.r_vec3(NewPos);
                     P.r_vec3(NewDir);
                     CActor* OActor = smart_cast<CActor*>(Objects.net_Find(ID));
-                    if (0 == OActor)
+                    if (!OActor)
                         break;
                     OActor->MoveActor(NewPos, NewDir);
                 }

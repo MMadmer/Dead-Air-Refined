@@ -7,7 +7,7 @@ struct GAME_NEWS_DATA;
 
 class CUINewsItemWnd final : public CUIWindow
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
     CUIStatic* m_UIDate;
     CUIStatic* m_UICaption;
@@ -19,7 +19,7 @@ public:
 
     void Init(CUIXml& uiXml, LPCSTR start_from);
     void Setup(GAME_NEWS_DATA& news_data);
-    virtual void Update(){};
+    void Update() override{};
 
     pcstr GetDebugType() override { return "CUINewsItemWnd"; }
 };

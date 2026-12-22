@@ -36,7 +36,7 @@ private:
     };
 
 private:
-    typedef xr_set<CStats> STATS;
+    using STATS = xr_set<CStats>;
 
 private:
     STATS m_stats;
@@ -52,7 +52,7 @@ public:
     IC void show();
 };
 
-CSmartCastStats* CSmartCastStats::m_instance = 0;
+CSmartCastStats* CSmartCastStats::m_instance = nullptr;
 
 IC CSmartCastStats* CSmartCastStats::instance()
 {

@@ -53,7 +53,7 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
     switch (C.iElement)
     {
     case SE_R2_NORMAL_HQ: // deffer wave
-        uber_deffer(C, false, "detail_w", "base", true, 0, true, true, nullptr, k_stock_detail);
+        uber_deffer(C, false, "detail_w", "base", true, nullptr, true, true, nullptr, k_stock_detail);
         detail_bind_snow(C);
         C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
@@ -61,7 +61,7 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
         C.r_End();
         break;
     case SE_R2_NORMAL_LQ: // deffer still
-        uber_deffer(C, false, "detail_s", "base", true, 0, true, true, nullptr, k_stock_detail);
+        uber_deffer(C, false, "detail_s", "base", true, nullptr, true, true, nullptr, k_stock_detail);
         detail_bind_snow(C);
         C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
@@ -83,7 +83,7 @@ void CBlender_Detail_Still::Compile(CBlender_Compile& C)
             const ref_vs ms = RImplementation.Resources->_CreateVS(wave ? wave_ms : still_ms);
             RImplementation.clearAllShaderOptions();
             if (ms->sh &&
-                uber_deffer(C, false, wave ? "detail_w" : "detail_s", "base", true, 0, true, true, wave ? wave_ms : still_ms,
+                uber_deffer(C, false, wave ? "detail_w" : "detail_s", "base", true, nullptr, true, true, wave ? wave_ms : still_ms,
                     k_stock_detail))
             {
                 detail_bind_snow(C);

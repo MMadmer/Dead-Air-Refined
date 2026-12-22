@@ -9,7 +9,7 @@ public:
     demoplay_control();
     ~demoplay_control();
 
-    typedef fastdelegate::FastDelegate0<void> user_callback_t;
+    using user_callback_t = fastdelegate::FastDelegate0<void>;
 
     enum EAction
     {
@@ -29,7 +29,7 @@ public:
     static user_callback_t no_user_callback;
 
 private:
-    typedef message_filter::msg_type_subtype_func_t msg_type_subtype_func_t;
+    using msg_type_subtype_func_t = message_filter::msg_type_subtype_func_t;
     enum ECurrentControlMode
     {
         not_active = 0,

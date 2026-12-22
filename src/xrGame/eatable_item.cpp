@@ -19,7 +19,7 @@
 
 CEatableItem::CEatableItem() : m_fWeightFull(0), m_fWeightEmpty(0)
 {
-    m_physic_item = 0;
+    m_physic_item = nullptr;
     m_iMaxUses = 1;
     m_iRemainingUses = 1;
     m_bRemoveAfterUse = true;

@@ -11,13 +11,13 @@ const xr_token simulation_type_token[] = {
     {"Fog", CFluidData::ST_FOG},
     {"Fire", CFluidData::ST_FIRE},
     {"DaFire", CFluidData::ST_DA_FIRE},
-    {0, 0}
+    {nullptr, 0}
 };
 
 const xr_token emitter_type_token[] = {
     {"SimpleGaussian", CFluidEmitters::ET_SimpleGausian},
     {"SimpleDraught", CFluidEmitters::ET_SimpleDraught},
-    {0, 0}
+    {nullptr, 0}
 };
 }
 
@@ -73,7 +73,7 @@ void CFluidData::CreateRTTextureAndViews(int rtIndex, gvk::Texture3DDesc TexDesc
     TexDesc.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
 
     // Create the texture
-    CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &m_pRTTextures[rtIndex]));
+    CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, nullptr, &m_pRTTextures[rtIndex]));
     // Create the render target view
 
     gvk::RenderTargetViewDesc DescRT;

@@ -64,5 +64,5 @@ public:
     void Save(IWriter* fs);
 };
 
-typedef resptr_core<CConstant, resptr_base<CConstant>> ref_constant_obsolette;
+using ref_constant_obsolette = resptr_core<CConstant, resptr_base<CConstant>>;
 } // namespace xray::render::RENDER_NAMESPACE

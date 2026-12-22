@@ -645,9 +645,9 @@ bool CActor::use_Holder(CHolderCustom* holder)
         CGameObject* holderGO = smart_cast<CGameObject*>(m_holder);
 
         if (smart_cast<CCar*>(holderGO))
-            b = use_Vehicle(0);
+            b = use_Vehicle(nullptr);
         else if (holderGO->CLS_ID == CLSID_OBJECT_W_STATMGUN || holderGO->CLS_ID==CLSID_OBJECT_HOLDER_ENT)
-            b = use_HolderEx(0, false);
+            b = use_HolderEx(nullptr, false);
 
         if (inventory().ActiveItem())
         {

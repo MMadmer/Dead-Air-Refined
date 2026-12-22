@@ -59,6 +59,6 @@ struct resptrcode_crt : public resptr_base<CRT>
     void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 SampleCount, u32 slices_num, Flags32 flags);
     void destroy() { _set(nullptr); }
 };
-typedef resptr_core<CRT, resptrcode_crt> ref_rt;
+using ref_rt = resptr_core<CRT, resptrcode_crt>;
 
 } // namespace xray::render::RENDER_NAMESPACE

@@ -11,8 +11,8 @@
 
 constexpr float bottleBreakPower = 0.1f;
 
-CBottleItem::CBottleItem(void) {}
-CBottleItem::~CBottleItem(void) { sndBreaking.destroy(); }
+CBottleItem::CBottleItem() {}
+CBottleItem::~CBottleItem() { sndBreaking.destroy(); }
 void CBottleItem::Load(LPCSTR section)
 {
     inherited::Load(section);
@@ -37,7 +37,7 @@ void CBottleItem::OnEvent(NET_Packet& P, u16 type)
 void CBottleItem::BreakToPieces()
 {
     //играем звук
-    sndBreaking.play_at_pos(0, Position(), false);
+    sndBreaking.play_at_pos(nullptr, Position(), false);
 
     //отыграть партиклы разбивания
     if (m_sBreakParticles.c_str())

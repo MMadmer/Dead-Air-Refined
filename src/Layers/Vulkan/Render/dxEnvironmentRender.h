@@ -11,10 +11,10 @@ class dxEnvDescriptorRender : public IEnvDescriptorRender
     friend class dxEnvironmentRender;
 
 public:
-    virtual void OnDeviceCreate(CEnvDescriptor& owner);
-    virtual void OnDeviceDestroy();
+    void OnDeviceCreate(CEnvDescriptor& owner) override;
+    void OnDeviceDestroy() override;
 
-    virtual void Copy(IEnvDescriptorRender& _in);
+    void Copy(IEnvDescriptorRender& _in) override;
 
 private:
     ref_texture sky_texture;
@@ -26,15 +26,15 @@ class dxEnvironmentRender : public IEnvironmentRender
 {
 public:
     dxEnvironmentRender();
-    virtual void Copy(IEnvironmentRender& _in);
+    void Copy(IEnvironmentRender& _in) override;
 
-    virtual void RenderSky(CEnvironment& env);
-    virtual void RenderClouds(CEnvironment& env);
-    virtual void OnDeviceCreate();
-    virtual void OnDeviceDestroy();
-    virtual void Clear();
-    virtual void lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB);
-    virtual particles_systems::library_interface const& particles_systems_library();
+    void RenderSky(CEnvironment& env) override;
+    void RenderClouds(CEnvironment& env) override;
+    void OnDeviceCreate() override;
+    void OnDeviceDestroy() override;
+    void Clear() override;
+    void lerp(CEnvDescriptorMixer& currentEnv, IEnvDescriptorRender* inA, IEnvDescriptorRender* inB) override;
+    particles_systems::library_interface const& particles_systems_library() override;
 
 private:
     STextureList sky_r_textures;

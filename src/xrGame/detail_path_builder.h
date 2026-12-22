@@ -14,8 +14,8 @@
 class CDetailPathBuilder
 {
 private:
-    typedef CMovementManager::CLevelPathManager CLevelPathManager;
-    typedef CLevelPathManager::PATH PATH;
+    using CLevelPathManager = CMovementManager::CLevelPathManager;
+    using PATH = CLevelPathManager::PATH;
 
 protected:
     CMovementManager* m_object;

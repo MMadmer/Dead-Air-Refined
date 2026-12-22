@@ -738,7 +738,7 @@ void CInput::iRelease(IInputReceiver* p)
     }
 }
 
-void CInput::OnAppActivate(void)
+void CInput::OnAppActivate()
 {
     if (CurrentIR())
         CurrentIR()->IR_OnActivate();
@@ -748,7 +748,7 @@ void CInput::OnAppActivate(void)
     controllerState = {};
 }
 
-void CInput::OnAppDeactivate(void)
+void CInput::OnAppDeactivate()
 {
     if (CurrentIR())
         CurrentIR()->IR_OnDeactivate();
@@ -758,7 +758,7 @@ void CInput::OnAppDeactivate(void)
     controllerState = {};
 }
 
-void CInput::OnFrame(void)
+void CInput::OnFrame()
 {
     ZoneScoped;
 

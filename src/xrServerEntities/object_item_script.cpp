@@ -23,7 +23,7 @@ ObjectFactory::ClientObjectBaseClass* CObjectItemScript::client_object() const
     }
     catch (...)
     {
-        return (0);
+        return (nullptr);
     }
     R_ASSERT(object);
     return (object->_construct());

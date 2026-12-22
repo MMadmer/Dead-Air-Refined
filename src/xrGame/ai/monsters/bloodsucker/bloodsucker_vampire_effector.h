@@ -5,14 +5,14 @@
 
 class CVampirePPEffector : public CEffectorPP
 {
-    typedef CEffectorPP inherited;
+    using inherited = CEffectorPP;
 
     SPPInfo state; // current state
     float m_total; // total PP time
 
 public:
     CVampirePPEffector(const SPPInfo& ppi, float life_time);
-    virtual bool Process(SPPInfo& pp);
+    bool Process(SPPInfo& pp) override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -27,7 +27,7 @@ class CVampireCameraEffector : public CEffectorCam
     static constexpr float BEST_DISTANCE = 0.3f;
 
 private:
-    typedef CEffectorCam inherited;
+    using inherited = CEffectorCam;
 
     float m_time_total;
     Fvector dangle_target;
@@ -38,5 +38,5 @@ private:
 
 public:
     CVampireCameraEffector(float time, const Fvector& src, const Fvector& tgt);
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
 };

@@ -7,7 +7,7 @@ class XRUICORE_API CUIXml : public XMLDocument
 
 public:
     CUIXml();
-    virtual ~CUIXml();
+    ~CUIXml() override;
 
-    virtual shared_str correct_file_name(pcstr path, pcstr fn);
+    shared_str correct_file_name(pcstr path, pcstr fn) override;
 };

@@ -55,38 +55,38 @@ protected:
 public:
     CGameFont(pcstr section, u8 flags = 0);
     CGameFont(pcstr shader, pcstr texture, u8 flags = 0);
-    virtual ~CGameFont();
+    ~CGameFont() override;
 
-    virtual void Initialize(pcstr shader, pcstr texture) override;
-    virtual void SetColor(u32 C) override { dwCurrentColor = C; }
-    virtual u32 GetColor() const override { return dwCurrentColor; }
-    virtual void SetHeightI(float S) override;
-    virtual void SetHeight(float S) override;
-    virtual float GetHeight() const override { return fCurrentHeight; };
-    virtual void SetInterval(float x, float y) override { vInterval.set(x, y); };
-    virtual void SetInterval(const Fvector2& v) override { vInterval.set(v); };
-    virtual void SetAligment(EAligment aligment) override { eCurrentAlignment = aligment; }
-    virtual float SizeOf_(pcstr s) override;
-    virtual float SizeOf_(const xr_wide_char* wsStr) override;
-    virtual float SizeOf_(const char cChar); // only ANSII
-    virtual float CurrentHeight_() override;
-    virtual void OutSetI(float x, float y) override;
-    virtual void OutSet(float x, float y) override;
-    virtual Fvector2 GetPosition() const override { return {fCurrentX, fCurrentY}; }
-    virtual void MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords, bool bUseSkip, float _x, float _y,
+    void Initialize(pcstr shader, pcstr texture) override;
+    void SetColor(u32 C) override { dwCurrentColor = C; }
+    u32 GetColor() const override { return dwCurrentColor; }
+    void SetHeightI(float S) override;
+    void SetHeight(float S) override;
+    float GetHeight() const override { return fCurrentHeight; };
+    void SetInterval(float x, float y) override { vInterval.set(x, y); };
+    void SetInterval(const Fvector2& v) override { vInterval.set(v); };
+    void SetAligment(EAligment aligment) override { eCurrentAlignment = aligment; }
+    float SizeOf_(pcstr s) override;
+    float SizeOf_(const xr_wide_char* wsStr) override;
+    float SizeOf_(const char cChar) override; // only ANSII
+    float CurrentHeight_() override;
+    void OutSetI(float x, float y) override;
+    void OutSet(float x, float y) override;
+    Fvector2 GetPosition() const override { return {fCurrentX, fCurrentY}; }
+    void MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords, bool bUseSkip, float _x, float _y,
         float _skip, pcstr fmt, va_list p) override;
-    virtual u32 smart_strlen(pcstr S) override;
-    virtual std::pair<u32, u32> get_actions_text_length(pcstr s) override; // returns count of actions plus total text size of all actions
-    virtual bool IsMultibyte() const override { return (uFlags & fsMultibyte); };
-    virtual u16 SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, pcstr pszText) override;
-    virtual u16 GetCutLengthPos(float fTargetWidth, pcstr pszText) override;
-    virtual void OutI(float _x, float _y, pcstr fmt, ...) override;
-    virtual void Out(float _x, float _y, pcstr fmt, ...) override;
-    virtual void OutNext(pcstr fmt, ...) override;
-    virtual void OutNextVA(pcstr format, va_list args) override;
-    virtual void OutSkip(float val = 1.f) override;
-    virtual void OnRender() override;
-    virtual void Clear() override { strings.clear(); }
+    u32 smart_strlen(pcstr S) override;
+    std::pair<u32, u32> get_actions_text_length(pcstr s) override; // returns count of actions plus total text size of all actions
+    bool IsMultibyte() const override { return (uFlags & fsMultibyte); };
+    u16 SplitByWidth(u16* puBuffer, u16 uBufferSize, float fTargetWidth, pcstr pszText) override;
+    u16 GetCutLengthPos(float fTargetWidth, pcstr pszText) override;
+    void OutI(float _x, float _y, pcstr fmt, ...) override;
+    void Out(float _x, float _y, pcstr fmt, ...) override;
+    void OutNext(pcstr fmt, ...) override;
+    void OutNextVA(pcstr format, va_list args) override;
+    void OutSkip(float val = 1.f) override;
+    void OnRender() override;
+    void Clear() override { strings.clear(); }
 #ifdef DEBUG
     shared_str m_font_name;
 #endif

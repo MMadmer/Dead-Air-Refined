@@ -13,7 +13,7 @@ CEliteDetector::CEliteDetector() { m_artefacts.m_af_rank = 3; }
 CEliteDetector::~CEliteDetector() {}
 void CEliteDetector::CreateUI()
 {
-    R_ASSERT(NULL == m_ui);
+    R_ASSERT(!m_ui);
     m_ui = xr_new<CUIArtefactDetectorElite>();
     ui().construct(this);
 }
@@ -184,7 +184,7 @@ void CUIArtefactDetectorElite::Draw()
         Fvector2 pos;
         pos.set(pt3d.x, -pt3d.z);
         pos.sub(rp);
-        if (1 /* r.in(pos)*/)
+        if (true /* r.in(pos)*/)
         {
             (*it).pStatic->SetWndPos(pos);
             (*it).pStatic->Draw();

@@ -8,11 +8,11 @@ namespace xray::render::RENDER_NAMESPACE
 class dxStatGraphRender : public IStatGraphRender
 {
 public:
-    virtual void Copy(IStatGraphRender& _in);
+    void Copy(IStatGraphRender& _in) override;
 
-    virtual void OnDeviceCreate();
-    virtual void OnDeviceDestroy();
-    virtual void OnRender(CStatGraph& owner);
+    void OnDeviceCreate() override;
+    void OnDeviceDestroy() override;
+    void OnRender(CStatGraph& owner) override;
 
 private:
     void RenderBack(CStatGraph& owner);

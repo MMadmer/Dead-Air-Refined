@@ -26,8 +26,8 @@ IGameObject* create_prefab_instance(pcstr name)
 }
 }
 
-IGame_ObjectPool::IGame_ObjectPool(void) {}
-IGame_ObjectPool::~IGame_ObjectPool(void) { R_ASSERT(m_PrefetchObjects.empty()); }
+IGame_ObjectPool::IGame_ObjectPool() {}
+IGame_ObjectPool::~IGame_ObjectPool() { R_ASSERT(m_PrefetchObjects.empty()); }
 void IGame_ObjectPool::prefetch()
 {
     R_ASSERT(m_PrefetchObjects.empty());

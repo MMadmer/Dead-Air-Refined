@@ -25,11 +25,11 @@ class Property;
 class UIProperty final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
-    typedef inventory::upgrade::Property Property_type;
-    typedef inventory::upgrade::Upgrade Upgrade_type;
-    typedef CInventoryItem::Upgrades_type ItemUpgrades_type;
-    typedef Property_type::FunctorParams_type PropertyFunctorParams_type;
+    using inherited = CUIWindow;
+    using Property_type = inventory::upgrade::Property;
+    using Upgrade_type = inventory::upgrade::Upgrade;
+    using ItemUpgrades_type = CInventoryItem::Upgrades_type;
+    using PropertyFunctorParams_type = Property_type::FunctorParams_type;
 
 protected:
     shared_str m_property_id;
@@ -57,10 +57,10 @@ public:
 class UIInvUpgPropertiesWnd final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
-    typedef inventory::upgrade::Upgrade Upgrade_type;
-    typedef xr_vector<UIProperty*> Properties_type;
-    typedef CInventoryItem::Upgrades_type ItemUpgrades_type;
+    using inherited = CUIWindow;
+    using Upgrade_type = inventory::upgrade::Upgrade;
+    using Properties_type = xr_vector<UIProperty*>;
+    using ItemUpgrades_type = CInventoryItem::Upgrades_type;
 
 protected:
     Properties_type m_properties_ui;

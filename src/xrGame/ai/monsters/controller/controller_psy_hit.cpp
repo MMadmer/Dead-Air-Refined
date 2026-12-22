@@ -159,7 +159,7 @@ bool check_actor_visibility(const Fvector trace_from, const Fvector trace_to, IG
     // DBG().level_info(this).add_item	(trace_from,trace_to,color_xrgb(0,150,150));
 
     collide::rq_result l_rq;
-    l_rq.O = NULL;
+    l_rq.O = nullptr;
     Level().ObjectSpace.RayPick(trace_from, trace_dir, dist, collide::rqtBoth, l_rq, object);
 
     return l_rq.O == Actor() || (l_rq.range >= dist - 0.1f);

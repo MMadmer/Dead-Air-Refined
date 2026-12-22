@@ -22,20 +22,20 @@ template <typename _data_type = Loki::EmptyType, typename _edge_weight_type = fl
 class CGraphAbstract
 {
 public:
-    typedef CGraphVertex<_data_type, _vertex_id_type, CGraphAbstract> CVertex;
+    using CVertex = CGraphVertex<_data_type, _vertex_id_type, CGraphAbstract>;
 
-    typedef CGraphEdge<_edge_weight_type, CVertex, _edge_data_type> CEdge;
-
-public:
-    typedef xr_map<_vertex_id_type, CVertex*> VERTICES;
-    typedef typename CVertex::EDGES EDGES;
+    using CEdge = CGraphEdge<_edge_weight_type, CVertex, _edge_data_type>;
 
 public:
-    typedef typename VERTICES::const_iterator const_vertex_iterator;
-    typedef typename VERTICES::iterator vertex_iterator;
-    typedef typename EDGES::const_iterator const_iterator;
-    typedef typename EDGES::iterator iterator;
-    typedef _vertex_id_type vertex_id_type;
+    using VERTICES = xr_map<_vertex_id_type, CVertex*>;
+    using EDGES = typename CVertex::EDGES;
+
+public:
+    using const_vertex_iterator = typename VERTICES::const_iterator;
+    using vertex_iterator = typename VERTICES::iterator;
+    using const_iterator = typename EDGES::const_iterator;
+    using iterator = typename EDGES::iterator;
+    using vertex_id_type = _vertex_id_type;
 
 private:
     VERTICES m_vertices;
@@ -76,8 +76,8 @@ class CGraphAbstractSerialize : public CGraphAbstract<_data_type, _edge_weight_t
                                 public ISerializable
 {
 public:
-    virtual void save(IWriter& stream);
-    virtual void load(IReader& stream);
+    void save(IWriter& stream) override;
+    void load(IReader& stream) override;
 };
 
 #include "xrAICore/Navigation/graph_abstract_inline.h"

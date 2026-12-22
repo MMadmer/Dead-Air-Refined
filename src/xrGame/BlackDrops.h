@@ -9,13 +9,13 @@
 class CBlackDrops : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CBlackDrops(void);
-    virtual ~CBlackDrops(void);
+    CBlackDrops();
+    ~CBlackDrops() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
 };

@@ -66,7 +66,7 @@ bool CPHSkeleton::Spawn(CSE_Abstract* D)
     CSE_Visual* visual = smart_cast<CSE_Visual*>(D);
     VERIFY(visual);
     m_startup_anim = visual->startup_animation;
-    CPHSkeleton* source = 0;
+    CPHSkeleton* source = nullptr;
     if (po->_flags.test(CSE_PHSkeleton::flSpawnCopy))
     {
         source = smart_cast<CPHSkeleton*>(Level().Objects.net_Find(po->source_id));
@@ -84,7 +84,7 @@ bool CPHSkeleton::Spawn(CSE_Abstract* D)
     else
     {
         CPhysicsShellHolder* obj = PPhysicsShellHolder();
-        IKinematics* K = NULL;
+        IKinematics* K = nullptr;
         if (obj->Visual())
         {
             K = smart_cast<IKinematics*>(obj->Visual());
@@ -283,7 +283,7 @@ void CPHSkeleton::SpawnCopy()
         /////////////////////////////////////////////////////////////////////////////////////////////
         CSE_ALifePHSkeletonObject* l_tpALifePhysicObject = smart_cast<CSE_ALifePHSkeletonObject*>(D);
         R_ASSERT(l_tpALifePhysicObject);
-        l_tpALifePhysicObject->_flags.set(CSE_PHSkeleton::flSpawnCopy, 1);
+        l_tpALifePhysicObject->_flags.set(CSE_PHSkeleton::flSpawnCopy, true);
         // SetNotNeedSave()
         /////////////////////////////////////////////////////////////////////////////////////////////
         InitServerObject(D);

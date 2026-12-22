@@ -73,9 +73,9 @@ public:
     //step_angle_horz,
     // float angle_frac);
     CCameraShotEffector(const CameraRecoil& cam_recoil);
-    virtual ~CCameraShotEffector();
+    ~CCameraShotEffector() override;
 
-    virtual bool ProcessCam(SCamEffectorInfo& info);
+    bool ProcessCam(SCamEffectorInfo& info) override;
     virtual void SetActor(CActor* actor)
     {
         m_pActor = actor;

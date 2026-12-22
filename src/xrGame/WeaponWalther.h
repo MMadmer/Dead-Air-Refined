@@ -7,7 +7,7 @@ class CWeaponWalther : public CWeaponPistol
 
 public:
     CWeaponWalther() {}
-    virtual ~CWeaponWalther() {}
+    ~CWeaponWalther() override {}
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

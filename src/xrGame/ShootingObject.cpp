@@ -40,8 +40,8 @@ CShootingObject::CShootingObject()
 
     reinit();
 }
-CShootingObject::~CShootingObject(void) { actorShotTimes.erase(this); }
-void CShootingObject::reinit() { m_pFlameParticles = NULL; }
+CShootingObject::~CShootingObject() { actorShotTimes.erase(this); }
+void CShootingObject::reinit() { m_pFlameParticles = nullptr; }
 void CShootingObject::Load(LPCSTR section)
 {
     if (pSettings->line_exist(section, "light_disabled"))
@@ -229,7 +229,7 @@ void CShootingObject::StartParticles(
     if (!particles_name)
         return;
 
-    if (pParticles != NULL)
+    if (pParticles)
     {
         UpdateParticles(pParticles, pos, vel);
         return;
@@ -255,7 +255,7 @@ void CShootingObject::StartParticles(
 }
 void CShootingObject::StopParticles(CParticlesObject*& pParticles)
 {
-    if (pParticles == NULL)
+    if (!pParticles)
         return;
 
     pParticles->Stop();
@@ -353,7 +353,7 @@ void CShootingObject::OnShellDrop(const Fvector& play_pos, const Fvector& parent
 //партиклы дыма
 void CShootingObject::StartSmokeParticles(const Fvector& play_pos, const Fvector& parent_vel)
 {
-    CParticlesObject* pSmokeParticles = NULL;
+    CParticlesObject* pSmokeParticles = nullptr;
     StartParticles(pSmokeParticles, m_sSmokeParticlesCurrent.c_str(), play_pos, parent_vel, true);
 }
 
@@ -391,12 +391,12 @@ void CShootingObject::StopFlameParticles()
 {
     if (0 == m_sFlameParticlesCurrent.size())
         return;
-    if (m_pFlameParticles == NULL)
+    if (!m_pFlameParticles)
         return;
 
     m_pFlameParticles->SetAutoRemove(true);
     m_pFlameParticles->Stop();
-    m_pFlameParticles = NULL;
+    m_pFlameParticles = nullptr;
 }
 
 void CShootingObject::UpdateFlameParticles()
@@ -546,6 +546,6 @@ void CShootingObject::FireStart() { bWorking = true; }
 void CShootingObject::FireEnd() { bWorking = false; }
 void CShootingObject::StartShotParticles()
 {
-    CParticlesObject* pSmokeParticles = NULL;
+    CParticlesObject* pSmokeParticles = nullptr;
     StartParticles(pSmokeParticles, m_sShotParticles.c_str(), m_vCurrentShootPos, m_vCurrentShootDir, true);
 }

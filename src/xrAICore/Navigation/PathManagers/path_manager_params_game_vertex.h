@@ -14,7 +14,7 @@
 template <typename _dist_type, typename _index_type, typename _iteration_type>
 struct SGameVertex : public SBaseParameters<_dist_type, _index_type, _iteration_type>
 {
-    typedef GameGraph::TERRAIN_VECTOR VERTEX_TYPES;
+    using VERTEX_TYPES = GameGraph::TERRAIN_VECTOR;
 
     const VERTEX_TYPES* m_vertex_types;
     _index_type m_vertex_id;

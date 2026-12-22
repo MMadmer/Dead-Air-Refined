@@ -196,7 +196,7 @@ public:
 using ref_sound = resptr_core<CSound, resptrcode_sound>;
 
 /// definition (Sound Callback)
-typedef void sound_event(const ref_sound& S, float range);
+using sound_event = void (const ref_sound& S, float range);
 
 namespace CDB
 {
@@ -298,7 +298,7 @@ class CSound_UserDataVisitor;
 class CSound_UserData : public xr_resource
 {
 public:
-    virtual ~CSound_UserData() = default;
+    ~CSound_UserData() override = default;
     virtual void accept(CSound_UserDataVisitor*) = 0;
     virtual void invalidate() = 0;
 };

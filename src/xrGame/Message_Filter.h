@@ -10,7 +10,7 @@
 class message_filter
 {
 public:
-    typedef fastdelegate::FastDelegate3<u32, u32, NET_Packet&> msg_type_subtype_func_t;
+    using msg_type_subtype_func_t = fastdelegate::FastDelegate3<u32, u32, NET_Packet&>;
     message_filter();
     ~message_filter();
     void filter(u16 const& msg_type, u32 const& msg_subtype, msg_type_subtype_func_t const& found_func);
@@ -41,7 +41,7 @@ private:
         void import(NET_Packet& packet);
     };
     void dbg_print_msg(NET_Packet& packet, msg_type_subtype_t const& msg_type);
-    typedef AssociativeVector<msg_type_subtype_t, msg_type_subtype_func_t> filters_map_t;
+    using filters_map_t = AssociativeVector<msg_type_subtype_t, msg_type_subtype_func_t>;
 
     filters_map_t m_filters;
     IWriter* m_msg_log_file;

@@ -57,28 +57,28 @@ class property_value;
 class XR_NOVTABLE property_holder_base
 {
 public:
-    typedef fastdelegate::FastDelegate0<bool> boolean_getter_type;
-    typedef fastdelegate::FastDelegate1<bool> boolean_setter_type;
+    using boolean_getter_type = fastdelegate::FastDelegate0<bool>;
+    using boolean_setter_type = fastdelegate::FastDelegate1<bool>;
 
-    typedef fastdelegate::FastDelegate0<int> integer_getter_type;
-    typedef fastdelegate::FastDelegate1<int> integer_setter_type;
+    using integer_getter_type = fastdelegate::FastDelegate0<int>;
+    using integer_setter_type = fastdelegate::FastDelegate1<int>;
 
-    typedef fastdelegate::FastDelegate0<float> float_getter_type;
-    typedef fastdelegate::FastDelegate1<float> float_setter_type;
+    using float_getter_type = fastdelegate::FastDelegate0<float>;
+    using float_setter_type = fastdelegate::FastDelegate1<float>;
 
-    typedef fastdelegate::FastDelegate0<LPCSTR> string_getter_type;
-    typedef fastdelegate::FastDelegate1<LPCSTR> string_setter_type;
+    using string_getter_type = fastdelegate::FastDelegate0<LPCSTR>;
+    using string_setter_type = fastdelegate::FastDelegate1<LPCSTR>;
 
-    typedef fastdelegate::FastDelegate0<color> color_getter_type;
-    typedef fastdelegate::FastDelegate1<color> color_setter_type;
+    using color_getter_type = fastdelegate::FastDelegate0<color>;
+    using color_setter_type = fastdelegate::FastDelegate1<color>;
 
-    typedef fastdelegate::FastDelegate0<vec3f> vec3f_getter_type;
-    typedef fastdelegate::FastDelegate1<vec3f> vec3f_setter_type;
+    using vec3f_getter_type = fastdelegate::FastDelegate0<vec3f>;
+    using vec3f_setter_type = fastdelegate::FastDelegate1<vec3f>;
 
-    typedef fastdelegate::FastDelegate0<property_holder_collection*> collection_getter_type;
+    using collection_getter_type = fastdelegate::FastDelegate0<property_holder_collection*>;
 
-    typedef fastdelegate::FastDelegate0<LPCSTR const*> string_collection_getter_type;
-    typedef fastdelegate::FastDelegate0<u32> string_collection_size_getter_type;
+    using string_collection_getter_type = fastdelegate::FastDelegate0<LPCSTR const*>;
+    using string_collection_size_getter_type = fastdelegate::FastDelegate0<u32>;
 
 public:
     enum enter_text_enum

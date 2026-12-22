@@ -16,8 +16,8 @@ class CCustomMonster;
 class CItemManager : public CObjectManager<const CGameObject>
 {
 public:
-    typedef CObjectManager<const CGameObject> inherited;
-    typedef OBJECTS ITEMS;
+    using inherited = CObjectManager<const CGameObject>;
+    using ITEMS = OBJECTS;
 
 private:
     CCustomMonster* m_object;
@@ -26,10 +26,10 @@ private:
 public:
     CItemManager(CCustomMonster* object);
     virtual bool useful(const CGameObject* object) const;
-    virtual bool is_useful(const CGameObject* object) const;
+    bool is_useful(const CGameObject* object) const override;
     virtual float evaluate(const CGameObject* object) const;
-    virtual float do_evaluate(const CGameObject* object) const;
-    virtual void update();
+    float do_evaluate(const CGameObject* object) const override;
+    void update() override;
     void remove_links(IGameObject* object);
     virtual void on_restrictions_change();
 };

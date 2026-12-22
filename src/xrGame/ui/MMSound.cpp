@@ -47,7 +47,7 @@ bool CMMSound::check_file(LPCSTR fname)
 void CMMSound::whell_Play()
 {
     if (m_whell._handle() && !m_whell._feedback())
-        m_whell.play(NULL, sm_Looped | sm_2D);
+        m_whell.play(nullptr, sm_Looped | sm_2D);
 }
 
 void CMMSound::whell_Stop()
@@ -59,7 +59,7 @@ void CMMSound::whell_Stop()
 void CMMSound::whell_Click()
 {
     if (m_whell_click._handle())
-        m_whell_click.play(NULL, sm_2D);
+        m_whell_click.play(nullptr, sm_2D);
 }
 
 void CMMSound::whell_UpdateMoving(float frequency) { m_whell.set_frequency(frequency); }

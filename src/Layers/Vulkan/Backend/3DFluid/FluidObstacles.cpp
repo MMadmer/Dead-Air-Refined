@@ -66,7 +66,7 @@ CFluidObstacles::~CFluidObstacles()
 {
     DestroyShaders();
 
-    m_pGrid = 0;
+    m_pGrid = nullptr;
 }
 
 void CFluidObstacles::InitShaders()
@@ -85,7 +85,7 @@ void CFluidObstacles::DestroyShaders()
     for (int i = 0; i < OS_NumShaders; ++i)
     {
         //  Release shader's element.
-        m_ObstacleTechnique[i] = 0;
+        m_ObstacleTechnique[i] = nullptr;
     }
 }
 

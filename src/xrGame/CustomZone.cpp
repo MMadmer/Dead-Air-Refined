@@ -26,7 +26,7 @@
 //  A flickering light is seen from further off than a zone acts: it changes every frame up to here.
 #define FLICKER_DISTANCE (150.f)
 
-CCustomZone::CCustomZone(void)
+CCustomZone::CCustomZone()
 {
     m_zone_flags.zero();
 
@@ -35,11 +35,11 @@ CCustomZone::CCustomZone(void)
     m_fEffectiveRadius = 1.0f;
     m_zone_flags.set(eZoneIsActive, FALSE);
     m_eHitTypeBlowout = ALife::eHitTypeWound;
-    m_pIdleParticles = NULL;
-    m_pLight = NULL;
-    m_pIdleLight = NULL;
-    m_pIdleLight2 = NULL;
-    m_pIdleLAnim = NULL;
+    m_pIdleParticles = nullptr;
+    m_pLight = nullptr;
+    m_pIdleLight = nullptr;
+    m_pIdleLight2 = nullptr;
+    m_pIdleLAnim = nullptr;
     m_useExtraLight = false;
     m_idleLightQuality = u32(-1);
     m_fLightShadow = false;
@@ -61,7 +61,7 @@ CCustomZone::CCustomZone(void)
     m_ef_weapon_type = u32(-1);
     m_owner_id = u32(-1);
 
-    m_actor_effector = NULL;
+    m_actor_effector = nullptr;
     m_zone_flags.set(eIdleObjectParticlesDontStop, FALSE);
     m_zone_flags.set(eBlowoutWindActive, FALSE);
     m_zone_flags.set(eFastMode, TRUE);
@@ -69,7 +69,7 @@ CCustomZone::CCustomZone(void)
     m_eZoneState = eZoneStateIdle;
 }
 
-CCustomZone::~CCustomZone(void)
+CCustomZone::~CCustomZone()
 {
     m_idle_sound.destroy();
     m_accum_sound.destroy();
@@ -112,7 +112,7 @@ void CCustomZone::Load(LPCSTR section)
         self->GetSpatialData().type |= (STYPE_COLLIDEABLE | STYPE_SHAPE);
     //////////////////////////////////////////////////////////////////////////
 
-    LPCSTR sound_str = NULL;
+    LPCSTR sound_str = nullptr;
 
     if (pSettings->line_exist(section, "idle_sound"))
     {
@@ -411,8 +411,8 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
     }
     else
     {
-        m_pIdleLight = NULL;
-        m_pIdleLight2 = NULL;
+        m_pIdleLight = nullptr;
+        m_pIdleLight2 = nullptr;
     }
 
     if (m_zone_flags.test(eBlowoutLight))
@@ -424,7 +424,7 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
         m_pLight->set_volumetric_distance(m_fLightVolumetricDistance);
     }
     else
-        m_pLight = NULL;
+        m_pLight = nullptr;
 
     setEnabled(TRUE);
 
@@ -719,7 +719,7 @@ bool CCustomZone::feel_touch_contact(IGameObject* O)
         return FALSE;
     if (smart_cast<CBreakableObject*>(object))
         return FALSE;
-    if (0 == smart_cast<IKinematics*>(O->Visual()))
+    if (nullptr == smart_cast<IKinematics*>(O->Visual()))
         return FALSE;
 
     if (O->ID() == ID())
@@ -753,7 +753,7 @@ float CCustomZone::Power(float dist, float nearest_shape_radius)
 
 void CCustomZone::PlayIdleParticles(bool bIdleLight)
 {
-    m_idle_sound.play_at_pos(0, Position(), true);
+    m_idle_sound.play_at_pos(nullptr, Position(), true);
 
     if (m_sIdleParticles.c_str())
     {
@@ -883,9 +883,9 @@ void CCustomZone::PlayBlowoutParticles()
 
 void CCustomZone::PlayHitParticles(CGameObject* pObject)
 {
-    m_hit_sound.play_at_pos(0, pObject->Position());
+    m_hit_sound.play_at_pos(nullptr, pObject->Position());
 
-    shared_str particle_str = NULL;
+    shared_str particle_str = nullptr;
 
     if (pObject->Radius() < SMALL_OBJECT_RADIUS)
     {
@@ -914,9 +914,9 @@ void CCustomZone::PlayHitParticles(CGameObject* pObject)
 #include "Bolt.h"
 void CCustomZone::PlayEntranceParticles(CGameObject* pObject)
 {
-    m_entrance_sound.play_at_pos(0, pObject->Position());
+    m_entrance_sound.play_at_pos(nullptr, pObject->Position());
 
-    LPCSTR particle_str = NULL;
+    LPCSTR particle_str = nullptr;
 
     if (pObject->Radius() < SMALL_OBJECT_RADIUS)
     {
@@ -976,7 +976,7 @@ void CCustomZone::PlayBoltEntranceParticles()
     xr_vector<CCF_Shape::shape_def>& Shapes = Sh->Shapes();
     Fvector sP0, sP1, vel;
 
-    CParticlesObject* pParticles = NULL;
+    CParticlesObject* pParticles = nullptr;
 
     xr_vector<CCF_Shape::shape_def>::iterator it = Shapes.begin();
     xr_vector<CCF_Shape::shape_def>::iterator it_e = Shapes.end();
@@ -1025,7 +1025,7 @@ void CCustomZone::PlayBoltEntranceParticles()
 
 void CCustomZone::PlayBulletParticles(Fvector& pos)
 {
-    m_entrance_sound.play_at_pos(0, pos);
+    m_entrance_sound.play_at_pos(nullptr, pos);
 
     if (!m_sEntranceParticlesSmall)
         return;
@@ -1047,7 +1047,7 @@ void CCustomZone::PlayObjectIdleParticles(CGameObject* pObject)
     if (!PP)
         return;
 
-    shared_str particle_str = NULL;
+    shared_str particle_str = nullptr;
 
     //разные партиклы для объектов разного размера
     if (pObject->Radius() < SMALL_OBJECT_RADIUS)
@@ -1085,7 +1085,7 @@ void CCustomZone::StopObjectIdleParticles(CGameObject* pObject)
     if (m_ObjectInfoMap.end() == it)
         return;
 
-    shared_str particle_str = NULL;
+    shared_str particle_str = nullptr;
     //разные партиклы для объектов разного размера
     if (pObject->Radius() < SMALL_OBJECT_RADIUS)
     {
@@ -1186,7 +1186,7 @@ void CCustomZone::UpdateBlowout()
         StartBlowoutLight();
 
     if (m_dwBlowoutSoundTime >= (u32)m_iPreviousStateTime && m_dwBlowoutSoundTime < (u32)m_iStateTime)
-        m_blowout_sound.play_at_pos(0, Position());
+        m_blowout_sound.play_at_pos(nullptr, Position());
 
     if (m_zone_flags.test(eBlowoutWind) && m_dwBlowoutWindTimeStart >= (u32)m_iPreviousStateTime &&
         m_dwBlowoutWindTimeStart < (u32)m_iStateTime)
@@ -1569,7 +1569,7 @@ void CCustomZone::PlayAccumParticles()
     }
 
     if (m_accum_sound._handle())
-        m_accum_sound.play_at_pos(0, Position());
+        m_accum_sound.play_at_pos(nullptr, Position());
 }
 
 void CCustomZone::PlayAwakingParticles()
@@ -1583,7 +1583,7 @@ void CCustomZone::PlayAwakingParticles()
     }
 
     if (m_awaking_sound._handle())
-        m_awaking_sound.play_at_pos(0, Position());
+        m_awaking_sound.play_at_pos(nullptr, Position());
 }
 
 void CCustomZone::UpdateOnOffState()
@@ -1689,7 +1689,7 @@ void CCustomZone::CalcDistanceTo(const Fvector& P, float& dist, float& radius)
     // full test
     const Fmatrix& XF = XFORM();
     xr_vector<CCF_Shape::shape_def>& Shapes = Sh->Shapes();
-    CCF_Shape::shape_def* nearest_s = NULL;
+    CCF_Shape::shape_def* nearest_s = nullptr;
     float nearest = flt_max;
 
     Fvector sP;

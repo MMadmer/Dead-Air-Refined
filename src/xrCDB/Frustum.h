@@ -31,7 +31,7 @@ enum EFC_Visible : u32
 #define FRUSTUM_P_ALL (FRUSTUM_P_LRTB | FRUSTUM_P_NEAR | FRUSTUM_P_FAR)
 
 #define FRUSTUM_SAFE (FRUSTUM_MAXPLANES * 4)
-typedef svector<Fvector, FRUSTUM_SAFE> sPoly;
+using sPoly = svector<Fvector, FRUSTUM_SAFE>;
 extern XRCDB_API u32 frustum_aabb_remap[8][6];
 
 class XRCDB_API CFrustum

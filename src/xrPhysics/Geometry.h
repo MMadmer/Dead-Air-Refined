@@ -44,8 +44,8 @@ public:
 #ifdef DEBUG
     virtual void dbg_draw(float scale, u32 color, Flags32 flags) const;
 #endif
-    virtual void get_Box(Fmatrix& form, Fvector& sz) const;
-    virtual bool collide_fluids() const;
+    void get_Box(Fmatrix& form, Fvector& sz) const override;
+    bool collide_fluids() const override;
     void set_static_ref_form(const Fmatrix& form); // for built
     virtual void get_max_area_dir_bt(Fvector& dir) = 0;
     virtual float radius() = 0;
@@ -56,7 +56,7 @@ public:
     //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
     IC dGeomID geom() { return dGeomTransformGetGeom(m_geom_transform); }
     IC dGeomID geometry_transform() { return m_geom_transform; }
-    IC dGeomID geometry() { return m_geom_transform ? (geom() ? geom() : m_geom_transform) : NULL; }
+    IC dGeomID geometry() { return m_geom_transform ? (geom() ? geom() : m_geom_transform) : nullptr; }
     IC dGeomID geometry_bt()
     {
         if (is_transformed_bt())
@@ -66,7 +66,7 @@ public:
     }
     IC const dGeomID geom() const { return dGeomTransformGetGeom(m_geom_transform); }
     IC const dGeomID geometry_transform() const { return m_geom_transform; }
-    IC const dGeomID geometry() const { return m_geom_transform ? (geom() ? geom() : m_geom_transform) : NULL; }
+    IC const dGeomID geometry() const { return m_geom_transform ? (geom() ? geom() : m_geom_transform) : nullptr; }
     IC const dGeomID geometry_bt() const
     {
         if (is_transformed_bt())
@@ -120,75 +120,75 @@ public:
 
 class CBoxGeom : public CODEGeom
 {
-    typedef CODEGeom inherited;
+    using inherited = CODEGeom;
     Fobb m_box;
 
 public:
     CBoxGeom(const Fobb& box);
     //	virtual					~CBoxGeom			(const Fobb& box) ;
-    virtual float volume();
-    virtual float radius();
-    virtual void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const;
-    virtual void get_max_area_dir_bt(Fvector& dir);
-    virtual void get_mass(dMass& m); // unit dencity mass;
-    virtual const Fvector& local_center();
-    virtual void get_local_form(Fmatrix& form);
-    virtual void set_local_form(const Fmatrix& form);
-    virtual dGeomID create();
-    virtual void set_build_position(const Fvector& ref_point);
+    float volume() override;
+    float radius() override;
+    void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const override;
+    void get_max_area_dir_bt(Fvector& dir) override;
+    void get_mass(dMass& m) override; // unit dencity mass;
+    const Fvector& local_center() override;
+    void get_local_form(Fmatrix& form) override;
+    void set_local_form(const Fmatrix& form) override;
+    dGeomID create() override;
+    void set_build_position(const Fvector& ref_point) override;
     void set_size(const Fvector& half_size);
     void get_size(Fvector& half_size) const;
 
 private:
 #ifdef DEBUG
-    virtual void dbg_draw(float scale, u32 color, Flags32 flags) const;
+    void dbg_draw(float scale, u32 color, Flags32 flags) const override;
 #endif
 };
 
 class CSphereGeom : public CODEGeom
 {
-    typedef CODEGeom inherited;
+    using inherited = CODEGeom;
     Fsphere m_sphere;
 
 public:
     CSphereGeom(const Fsphere& sphere);
-    virtual float volume();
-    virtual float radius();
-    virtual void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const;
-    virtual void get_max_area_dir_bt(Fvector& dir){};
-    virtual void get_mass(dMass& m); // unit dencity mass;
-    virtual const Fvector& local_center();
-    virtual void get_local_form(Fmatrix& form);
-    virtual void set_local_form(const Fmatrix& form);
-    virtual dGeomID create();
-    virtual void set_build_position(const Fvector& ref_point);
+    float volume() override;
+    float radius() override;
+    void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const override;
+    void get_max_area_dir_bt(Fvector& dir) override{};
+    void get_mass(dMass& m) override; // unit dencity mass;
+    const Fvector& local_center() override;
+    void get_local_form(Fmatrix& form) override;
+    void set_local_form(const Fmatrix& form) override;
+    dGeomID create() override;
+    void set_build_position(const Fvector& ref_point) override;
 
 private:
 #ifdef DEBUG
-    virtual void dbg_draw(float scale, u32 color, Flags32 flags) const;
+    void dbg_draw(float scale, u32 color, Flags32 flags) const override;
 #endif
 };
 class CCylinderGeom : public CODEGeom
 {
-    typedef CODEGeom inherited;
+    using inherited = CODEGeom;
     Fcylinder m_cylinder;
 
 public:
     CCylinderGeom(const Fcylinder& cyl);
-    virtual float volume();
-    virtual float radius();
-    virtual void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const;
-    virtual void get_max_area_dir_bt(Fvector& dir){};
-    virtual const Fvector& local_center();
-    virtual void get_mass(dMass& m); // unit dencity mass;
-    virtual void get_local_form(Fmatrix& form);
-    virtual void set_local_form(const Fmatrix& form);
-    virtual dGeomID create();
-    virtual void set_build_position(const Fvector& ref_point);
+    float volume() override;
+    float radius() override;
+    void get_Extensions(const Fvector& axis, float center_prg, float& lo_ext, float& hi_ext) const override;
+    void get_max_area_dir_bt(Fvector& dir) override{};
+    const Fvector& local_center() override;
+    void get_mass(dMass& m) override; // unit dencity mass;
+    void get_local_form(Fmatrix& form) override;
+    void set_local_form(const Fmatrix& form) override;
+    dGeomID create() override;
+    void set_build_position(const Fvector& ref_point) override;
     void set_radius(float r);
 
 private:
 #ifdef DEBUG
-    virtual void dbg_draw(float scale, u32 color, Flags32 flags) const;
+    void dbg_draw(float scale, u32 color, Flags32 flags) const override;
 #endif
 };

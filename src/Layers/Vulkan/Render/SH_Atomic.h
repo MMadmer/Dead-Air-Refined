@@ -25,7 +25,7 @@ struct ECORE_API SInputSignature : public xr_resource_flagged
     SInputSignature(const void* container, size_t size, xr_vector<u8>&& inputs);
     ~SInputSignature();
 };
-typedef resptr_core<SInputSignature, resptr_base<SInputSignature>> ref_input_sign;
+using ref_input_sign = resptr_core<SInputSignature, resptr_base<SInputSignature>>;
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SVS : public xr_resource_named
 {
@@ -36,7 +36,7 @@ struct ECORE_API SVS : public xr_resource_named
     SVS();
     ~SVS();
 };
-typedef resptr_core<SVS, resptr_base<SVS>> ref_vs;
+using ref_vs = resptr_core<SVS, resptr_base<SVS>>;
 
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SPS : public xr_resource_named
@@ -46,7 +46,7 @@ struct ECORE_API SPS : public xr_resource_named
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SPS();
 };
-typedef resptr_core<SPS, resptr_base<SPS>> ref_ps;
+using ref_ps = resptr_core<SPS, resptr_base<SPS>>;
 
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SGS : public xr_resource_named
@@ -56,7 +56,7 @@ struct ECORE_API SGS : public xr_resource_named
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SGS();
 };
-typedef resptr_core<SGS, resptr_base<SGS>> ref_gs;
+using ref_gs = resptr_core<SGS, resptr_base<SGS>>;
 
 struct ECORE_API SHS : public xr_resource_named
 {
@@ -65,7 +65,7 @@ struct ECORE_API SHS : public xr_resource_named
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SHS();
 };
-typedef resptr_core<SHS, resptr_base<SHS>> ref_hs;
+using ref_hs = resptr_core<SHS, resptr_base<SHS>>;
 
 struct ECORE_API SDS : public xr_resource_named
 {
@@ -74,7 +74,7 @@ struct ECORE_API SDS : public xr_resource_named
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SDS();
 };
-typedef resptr_core<SDS, resptr_base<SDS>> ref_ds;
+using ref_ds = resptr_core<SDS, resptr_base<SDS>>;
 
 struct ECORE_API SCS : public xr_resource_named
 {
@@ -83,7 +83,7 @@ struct ECORE_API SCS : public xr_resource_named
     shared_str source; // name given to CreateShader, before the skinning/MSAA-sample suffix
     ~SCS();
 };
-typedef resptr_core<SCS, resptr_base<SCS>> ref_cs;
+using ref_cs = resptr_core<SCS, resptr_base<SCS>>;
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -94,7 +94,7 @@ struct ECORE_API SState : public xr_resource_flagged
     SState() = default;
     ~SState();
 };
-typedef resptr_core<SState, resptr_base<SState>> ref_state;
+using ref_state = resptr_core<SState, resptr_base<SState>>;
 
 //////////////////////////////////////////////////////////////////////////
 struct ECORE_API SDeclaration : public xr_resource_flagged
@@ -111,7 +111,7 @@ struct ECORE_API SDeclaration : public xr_resource_flagged
     SDeclaration() = default;
     ~SDeclaration();
 };
-typedef resptr_core<SDeclaration, resptr_base<SDeclaration>> ref_declaration;
+using ref_declaration = resptr_core<SDeclaration, resptr_base<SDeclaration>>;
 
 #pragma pack(pop)
 } // namespace xray::render::RENDER_NAMESPACE

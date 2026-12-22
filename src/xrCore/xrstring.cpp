@@ -315,7 +315,7 @@ str_container::~str_container()
 
 struct str_container_impl
 {
-    typedef xr_multiset<str_value*, str_value_cmp> cdb;
+    using cdb = xr_multiset<str_value*, str_value_cmp>;
     int num_docs;
     str_container_impl() { num_docs = 0; }
     cdb container;
@@ -359,7 +359,7 @@ str_value* str_container::dock(str_c value)
     sv->dwReference = 0;
     sv->dwLength = s_len;
     sv->dwCRC = crc32(value, s_len);
-    sv->next = NULL;
+    sv->next = nullptr;
 
     // search
     str_container_impl::cdb::iterator I = impl->container.find(sv); // only integer compares :)
@@ -404,7 +404,7 @@ str_value* str_container::dock(str_c value)
         result->dwReference = 0;
         result->dwLength = sv->dwLength;
         result->dwCRC = sv->dwCRC;
-        result->next = NULL;
+        result->next = nullptr;
 
         CopyMemory(result->value, value, s_len_with_zero);
 

@@ -8,8 +8,8 @@ class CStateGroupEat : public CState<_Object>
     static constexpr u32 TIME_NOT_HUNGRY = 20000;
 
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
     const CEntityAlive* corpse;
 
@@ -17,18 +17,18 @@ protected:
 
 public:
     CStateGroupEat(_Object* obj);
-    virtual ~CStateGroupEat();
+    ~CStateGroupEat() override;
 
-    virtual void reinit();
-    virtual void initialize();
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual void remove_links(IGameObject* object);
+    void reinit() override;
+    void initialize() override;
+    void finalize() override;
+    void critical_finalize() override;
+    void remove_links(IGameObject* object) override;
 
-    virtual void reselect_state();
-    virtual void setup_substates();
-    virtual bool check_completion();
-    virtual bool check_start_conditions();
+    void reselect_state() override;
+    void setup_substates() override;
+    bool check_completion() override;
+    bool check_start_conditions() override;
 
 private:
     bool hungry();

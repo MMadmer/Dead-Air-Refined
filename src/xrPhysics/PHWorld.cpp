@@ -42,7 +42,7 @@
 //////////////CPHMesh///////////////////////////////////////////
 ///////////////////////////////////////////////////////////
 // BOOL		g_bDebugDumpPhysicsStep				= 0;
-CPHWorld* ph_world = 0;
+CPHWorld* ph_world = nullptr;
 
 IPHWorld* physics_world() { return ph_world; }
 void create_physics_world(
@@ -65,7 +65,7 @@ void destroy_physics_world()
 void destroy_object_space(CObjectSpace*& os) { xr_delete(os); }
 void CPHMesh::Create(dSpaceID space, dWorldID world)
 {
-    Geom = dCreateTriList(space, 0, 0);
+    Geom = dCreateTriList(space, nullptr, nullptr);
     CPHGeometryBits::init_geom(*this);
 }
 /////////////////////////////////////////////////////////////////////////
@@ -92,8 +92,8 @@ void CPHWorld::OnRender() { debug_output().PH_DBG_Render(); }
 #endif
 
 CPHWorld::CPHWorld()
-    : m_object_space(0), m_level_objects(0), m_default_contact_shotmark(0),
-      m_default_character_contact_shotmark(0), physics_step_time_callback(0)
+    : m_object_space(nullptr), m_level_objects(nullptr), m_default_contact_shotmark(nullptr),
+      m_default_character_contact_shotmark(nullptr), physics_step_time_callback(nullptr)
 {
     disable_count = 0;
     m_frame_time = 0.f;
@@ -132,7 +132,7 @@ void CPHWorld::Create(bool mt, CObjectSpace* os, CObjectList* lo)
     ZoneScoped;
 
     LoadParams();
-    dWorldID phWorld = 0;
+    dWorldID phWorld = nullptr;
     m_object_space = os;
     m_level_objects = lo;
     Device.AddSeqFrame(this, mt);
@@ -158,7 +158,7 @@ dVector3 center			=	{level_center.x,0.f,level_center.z};
 #endif
     ContactGroup = dJointGroupCreate(0);
     dWorldSetGravity(phWorld, 0, -Gravity(), 0); //-2.f*9.81f
-    Mesh.Create(0, phWorld);
+    Mesh.Create(nullptr, phWorld);
 #ifdef PH_PLAIN
     plane = dCreatePlane(Space, 0, 1, 0, 0.3f);
 #endif
@@ -170,7 +170,7 @@ dVector3 center			=	{level_center.x,0.f,level_center.z};
     // dWorldSetERP(phWorld,  0.2f);
     // dWorldSetCFM(phWorld,  0.000001f);
     disable_count = 0;
-    m_motion_ray = dCreateRayMotions(0);
+    m_motion_ray = dCreateRayMotions(nullptr);
     phBoundaries.set(inl_ph_world().ObjectSpace().GetBoundingVolume());
     phBoundaries.y1 -= 30.f;
     CPHCollideValidator::Init();
@@ -209,7 +209,7 @@ void CPHWorld::Destroy()
 void CPHWorld::SetGravity(float g)
 {
     m_gravity = g;
-    dWorldID phWorld = 0;
+    dWorldID phWorld = nullptr;
     dWorldSetGravity(phWorld, 0, -m_gravity, 0); //-2.f*9.81f
 }
 
@@ -601,4 +601,4 @@ void CPHWorld::GetState(V_PH_WORLD_STATE& state)
     }
 }
 
-void CPHWorld::StepNumIterations(int num_it) { dWorldSetQuickStepNumIterations(NULL, num_it); }
+void CPHWorld::StepNumIterations(int num_it) { dWorldSetQuickStepNumIterations(nullptr, num_it); }

@@ -24,7 +24,7 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::
     if (GEnv.isDedicatedServer)
         return;
 
-    R_ASSERT(buff_ptr != NULL);
+    R_ASSERT(buff_ptr);
     R_ASSERT(type >= 0 && type < enum_stats_buffer_type_COUNT);
     R_ASSERT(location >= 0 && location <= gvk::POOL_SCRATCH);
     memory_usage_summary[type][location] += size;
@@ -42,7 +42,7 @@ void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::
 
 void stats_manager::increment_stats_rtarget(gvk::Texture2D* buff)
 {
-    if (buff == nullptr || GEnv.isDedicatedServer)
+    if (!buff || GEnv.isDedicatedServer)
         return;
 
     gvk::Pool pool = gvk::POOL_DEFAULT;
@@ -55,7 +55,7 @@ void stats_manager::increment_stats_rtarget(gvk::Texture2D* buff)
 
 void stats_manager::increment_stats_vb(gvk::Buffer* buff)
 {
-    if (buff == nullptr || GEnv.isDedicatedServer)
+    if (!buff || GEnv.isDedicatedServer)
         return;
 
     gvk::BufferDesc desc;
@@ -65,7 +65,7 @@ void stats_manager::increment_stats_vb(gvk::Buffer* buff)
 
 void stats_manager::increment_stats_ib(gvk::Buffer* buff)
 {
-    if (buff == nullptr || GEnv.isDedicatedServer)
+    if (!buff || GEnv.isDedicatedServer)
         return;
 
     gvk::BufferDesc desc;
@@ -75,7 +75,7 @@ void stats_manager::increment_stats_ib(gvk::Buffer* buff)
 
 void stats_manager::decrement_stats_rtarget(gvk::Texture2D* buff)
 {
-    if (buff == nullptr || GEnv.isDedicatedServer)
+    if (!buff || GEnv.isDedicatedServer)
         return;
 
     buff->AddRef();
@@ -93,7 +93,7 @@ void stats_manager::decrement_stats_rtarget(gvk::Texture2D* buff)
 
 void stats_manager::decrement_stats_vb(gvk::Buffer* buff)
 {
-    if (buff == nullptr || GEnv.isDedicatedServer)
+    if (!buff || GEnv.isDedicatedServer)
         return;
 
     buff->AddRef();
@@ -108,7 +108,7 @@ void stats_manager::decrement_stats_vb(gvk::Buffer* buff)
 
 void stats_manager::decrement_stats_ib(gvk::Buffer* buff)
 {
-    if (buff == nullptr || GEnv.isDedicatedServer)
+    if (!buff || GEnv.isDedicatedServer)
         return;
 
     buff->AddRef();
@@ -133,7 +133,7 @@ void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, gvk::
 
 void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr)
 {
-    if (buff_ptr == nullptr || GEnv.isDedicatedServer)
+    if (!buff_ptr || GEnv.isDedicatedServer)
         return;
 
 #ifdef DEBUG

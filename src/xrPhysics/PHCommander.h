@@ -33,19 +33,19 @@ class CPHOnesCondition : public CPHCondition
 
 public:
     CPHOnesCondition() { b_called = false; }
-    virtual bool is_true()
+    bool is_true() override
     {
         b_called = true;
         return true;
     }
-    virtual bool obsolete() const { return b_called; }
+    bool obsolete() const override { return b_called; }
 };
 
 class CPHDummiAction : public CPHAction
 {
 public:
-    virtual void run() { ; }
-    virtual bool obsolete() const { return false; }
+    void run() override { ; }
+    bool obsolete() const override { return false; }
 };
 
 class XRPHYSICS_API CPHCall

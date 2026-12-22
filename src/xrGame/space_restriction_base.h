@@ -13,7 +13,7 @@
 class CSpaceRestrictionBase : public CSpaceRestrictionAbstract
 {
 private:
-    typedef CSpaceRestrictionAbstract inherited;
+    using inherited = CSpaceRestrictionAbstract;
 
 public:
 #ifdef DEBUG

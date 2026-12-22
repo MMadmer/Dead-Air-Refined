@@ -452,7 +452,7 @@ void CResourceManager::LS_Load()
     {
         string_path namesp, fn;
         xr_strcpy(namesp, (*folder)[it]);
-        if (0 == strext(namesp) || 0 != xr_strcmp(strext(namesp), ".s"))
+        if (!strext(namesp) || 0 != xr_strcmp(strext(namesp), ".s"))
             continue;
         *strext(namesp) = 0;
         if (0 == namesp[0])
@@ -492,14 +492,14 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
     LPCSTR s_shader = undercorated;
 
     // Access to template
-    C.BT = NULL;
+    C.BT = nullptr;
     C.bFFP = FALSE;
     C.bDetail = FALSE;
 
     // Prepare
     _ParseList(C.L_textures, s_textures);
-    C.detail_texture = NULL;
-    C.detail_scaler = NULL;
+    C.detail_texture = nullptr;
+    C.detail_scaler = nullptr;
 
     {
         // Held by RAII: a throwing shader script used to leak this lock and hang every later compile

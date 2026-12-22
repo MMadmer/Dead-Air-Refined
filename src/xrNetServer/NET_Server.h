@@ -62,7 +62,7 @@ public:
     };
 
     IClient(CTimer* timer);
-    virtual ~IClient();
+    ~IClient() override;
 
     IClientStatistic stats;
 
@@ -193,7 +193,7 @@ protected:
 
 public:
     IPureServer(CTimer* timer, bool Dedicated = false);
-    virtual ~IPureServer();
+    ~IPureServer() override;
 
     virtual EConnect Connect(pcstr session_name, GameDescriptionData& game_descr);
     virtual void Disconnect();

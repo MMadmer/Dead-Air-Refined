@@ -9,13 +9,13 @@
 class CDummyArtefact : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CDummyArtefact(void);
-    virtual ~CDummyArtefact(void);
+    CDummyArtefact();
+    ~CDummyArtefact() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
 };

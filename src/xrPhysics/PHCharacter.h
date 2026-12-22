@@ -58,7 +58,7 @@ protected:
 public:
 private:
 #ifdef DEBUG
-    virtual IPhysicsShellHolder* ref_object() { return PhysicsRefObject(); }
+    IPhysicsShellHolder* ref_object() override { return PhysicsRefObject(); }
 #endif
 
 protected:
@@ -70,9 +70,9 @@ protected:
     float m_current_object_radius;
 
 public:
-    virtual ECastType CastType() { return CPHObject::tpCharacter; }
-    virtual CPHActorCharacter* CastActorCharacter() { return NULL; }
-    virtual CPHAICharacter* CastAICharacter() { return NULL; }
+    ECastType CastType() override { return CPHObject::tpCharacter; }
+    virtual CPHActorCharacter* CastActorCharacter() { return nullptr; }
+    virtual CPHAICharacter* CastAICharacter() { return nullptr; }
     ERestrictionType RestrictionType() { return m_restriction_type; }
     void SetNewRestrictionType(ERestrictionType rt) { m_new_restriction_type = rt; }
     void SetRestrictionType(ERestrictionType rt) { m_new_restriction_type = m_restriction_type = rt; }
@@ -80,14 +80,14 @@ public:
     float ObjectRadius() { return m_current_object_radius; }
     virtual void ChooseRestrictionType(ERestrictionType my_type, float my_depth, CPHCharacter* ch) {}
     virtual bool UpdateRestrictionType(CPHCharacter* ach) = 0;
-    virtual void FreezeContent();
-    virtual void UnFreezeContent();
-    virtual dBodyID get_body() { return m_body; }
+    void FreezeContent() override;
+    void UnFreezeContent() override;
+    dBodyID get_body() override { return m_body; }
     virtual void fix_body_rotation();
     virtual dSpaceID dSpace() = 0;
     virtual void get_body_position(Fvector& p);
-    virtual void Disable();
-    virtual void ReEnable() { ; }
+    void Disable() override;
+    void ReEnable() override { ; }
     virtual void Enable(); //!!
     virtual void SwitchOFFInitContact() = 0;
     virtual void SwitchInInitContact() = 0;
@@ -121,7 +121,7 @@ public:
     virtual bool ContactWas() = 0;
     virtual void GroundNormal(Fvector& norm) = 0;
     virtual void Create(dVector3 /**sizes**/) = 0;
-    virtual void Destroy(void) = 0;
+    virtual void Destroy() = 0;
     virtual void SetBox(const dVector3& sizes) = 0;
     virtual void SetAcceleration(Fvector accel) = 0;
     virtual void SetForcedPhysicsControl(bool v) {}
@@ -135,7 +135,7 @@ public:
     virtual void SetObjectContactCallback(ObjectContactCallbackFun* callback) = 0;
     virtual void SetWheelContactCallback(ObjectContactCallbackFun* callback) = 0;
     virtual void SetStaticContactCallBack(ContactCallbackFun* calback) = 0;
-    virtual ObjectContactCallbackFun* ObjectContactCallBack() { return NULL; }
+    virtual ObjectContactCallbackFun* ObjectContactCallBack() { return nullptr; }
     virtual void GetVelocity(Fvector& vvel) const = 0;
     virtual void GetSavedVelocity(Fvector& vvel);
     virtual void GetSmothedVelocity(Fvector& vvel) = 0;
@@ -161,15 +161,15 @@ public:
     virtual void getForce(Fvector& force);
     virtual void setForce(const Fvector& force);
     virtual float FootRadius() = 0;
-    virtual void get_State(SPHNetState& state);
-    virtual void set_State(const SPHNetState& state);
-    virtual void cv2obj_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) { ; }
-    virtual void cv2bone_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) { ; }
+    void get_State(SPHNetState& state) override;
+    void set_State(const SPHNetState& state) override;
+    void cv2obj_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override { ; }
+    void cv2bone_Xfrom(const Fquaternion& q, const Fvector& pos, Fmatrix& xform) override { ; }
     virtual const Fvector& ControlAccel() const = 0;
     virtual float& FrictionFactor() = 0;
-    virtual void CutVelocity(float l_limit, float a_limit);
-    virtual u16 get_elements_number() { return 1; };
-    virtual CPHSynchronize* get_element_sync(u16 element)
+    void CutVelocity(float l_limit, float a_limit) override;
+    u16 get_elements_number() override { return 1; };
+    CPHSynchronize* get_element_sync(u16 element) override
     {
         VERIFY(element == 0);
         return static_cast<CPHSynchronize*>(this);
@@ -183,12 +183,12 @@ public:
     virtual void collision_disable() = 0; //{ collision_disable(); }
     virtual void collision_enable() = 0; //{ collision_enable(); }
 protected:
-    virtual const Fmatrix& XFORM() const;
-    virtual void get_LinearVel(Fvector& velocity) const;
-    virtual void get_AngularVel(Fvector& velocity) const;
-    virtual u16 numberOfGeoms() const { return 0; }
-    virtual const IPhysicsGeometry* geometry(u16 i) const { return 0; }
-    virtual const Fvector& mass_Center() const;
+    const Fmatrix& XFORM() const override;
+    void get_LinearVel(Fvector& velocity) const override;
+    void get_AngularVel(Fvector& velocity) const override;
+    u16 numberOfGeoms() const override { return 0; }
+    const IPhysicsGeometry* geometry(u16 i) const override { return nullptr; }
+    const Fvector& mass_Center() const override;
 
     virtual void get_xform(Fmatrix& form) const { form.set(XFORM()); }
     virtual bool collide_fluids() const { return true; }
@@ -197,8 +197,8 @@ public:
     virtual void NetRelcase(IPhysicsShellHolder* O){};
 
 public:
-    CPHCharacter(void);
-    virtual ~CPHCharacter(void);
+    CPHCharacter();
+    ~CPHCharacter() override;
 };
 
 XRPHYSICS_API void virtual_move_collide_callback(

@@ -11,8 +11,8 @@ class CStoreHierarchy
 public:
     struct item : public IPureDestroyableObject
     {
-        item() : m_parent(NULL), m_button(NULL) {}
-        virtual void destroy();
+        item() : m_parent(nullptr), m_button(nullptr) {}
+        void destroy() override;
 
         shared_str m_name;
         shared_str m_btn_xml_name; // debug
@@ -43,7 +43,7 @@ public:
     ~CStoreHierarchy();
 
     void Init(CUIXml& xml, LPCSTR path);
-    void InitItemsInGroup(const shared_str& sect, item* = NULL);
+    void InitItemsInGroup(const shared_str& sect, item* = nullptr);
     const item& GetRoot()
     {
         VERIFY(m_root);
@@ -62,6 +62,6 @@ public:
     };
     bool MoveUp();
     bool MoveDown(const shared_str& name);
-    item* FindItem(const shared_str& name_sect, item* recurse_from = NULL);
+    item* FindItem(const shared_str& name_sect, item* recurse_from = nullptr);
     int TeamIdx() const { return m_team_idx; }
 };

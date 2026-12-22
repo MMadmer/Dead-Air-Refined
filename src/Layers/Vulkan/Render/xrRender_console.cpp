@@ -1096,19 +1096,19 @@ class CCC_tf_Aniso : public CCC_Integer
 public:
     void apply()
     {
-        if (nullptr == HW.pDevice)
+        if (!HW.pDevice)
             return;
         int val = *value;
         clamp(val, 1, 16);
         SSManager.SetMaxAnisotropy(val);
     }
     CCC_tf_Aniso(LPCSTR N, int* v) : CCC_Integer(N, v, 1, 16){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Integer::Execute(args);
         apply();
     }
-    virtual void GetStatus(TStatus& S)
+    void GetStatus(TStatus& S) override
     {
         CCC_Integer::GetStatus(S);
         apply();
@@ -1119,19 +1119,19 @@ class CCC_tf_MipBias : public CCC_Float
 public:
     void apply()
     {
-        if (nullptr == HW.pDevice)
+        if (!HW.pDevice)
             return;
 
         SSManager.SetMipLODBias(*value);
     }
 
     CCC_tf_MipBias(LPCSTR N, float* v) : CCC_Float(N, v, -3.f, +3.f) {}
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Float::Execute(args);
         apply();
     }
-    virtual void GetStatus(TStatus& S)
+    void GetStatus(TStatus& S) override
     {
         CCC_Float::GetStatus(S);
         apply();
@@ -1141,7 +1141,7 @@ class CCC_R2GM : public CCC_Float
 {
 public:
     CCC_R2GM(LPCSTR N, float* v) : CCC_Float(N, v, 0.f, 4.f) { *v = 0; };
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (0 == xr_strcmp(args, "on"))
         {
@@ -1170,7 +1170,7 @@ class CCC_Screenshot : public IConsole_Command
 {
 public:
     CCC_Screenshot(LPCSTR N) : IConsole_Command(N){};
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         if (GEnv.isDedicatedServer)
             return;
@@ -1178,7 +1178,7 @@ public:
         string_path name;
         name[0] = 0;
         sscanf(args, "%s", name);
-        LPCSTR image = xr_strlen(name) ? name : 0;
+        LPCSTR image = xr_strlen(name) ? name : nullptr;
         RImplementation.Screenshot(IRender::SM_NORMAL, image);
     }
 };
@@ -1187,7 +1187,7 @@ class CCC_ModelPoolStat : public IConsole_Command
 {
 public:
     CCC_ModelPoolStat(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    virtual void Execute(LPCSTR /*args*/) { RImplementation.Models->dump(); }
+    void Execute(LPCSTR /*args*/) override { RImplementation.Models->dump(); }
 };
 
 // Frame-sequence video capture: "r__capture <seconds> [fps]" starts recording JPEG frames to
@@ -1241,7 +1241,7 @@ class CCC_SSAO_Mode : public CCC_Token
 public:
     CCC_SSAO_Mode(LPCSTR N, u32* V, const xr_token* T) : CCC_Token(N, V, T){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         CCC_Token::Execute(args);
 
@@ -1250,8 +1250,8 @@ public:
         case ssao_mode_off:
         {
             ps_r_ssao = 0;
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, 0);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, false);
             break;
         }
         case ssao_mode_default:
@@ -1260,9 +1260,9 @@ public:
             {
                 ps_r_ssao = 1;
             }
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, 0);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, false);
             break;
         }
         case ssao_mode_hdao:
@@ -1271,10 +1271,10 @@ public:
             {
                 ps_r_ssao = 1;
             }
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, 1);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, 0);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, true);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, false);
             break;
         }
         case ssao_mode_hbao:
@@ -1283,9 +1283,9 @@ public:
             {
                 ps_r_ssao = 1;
             }
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, 1);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, 1);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, true);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, true);
             break;
         }
         case ssao_mode_gtao:
@@ -1297,10 +1297,10 @@ public:
             {
                 ps_r_ssao = 1;
             }
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, 0);
-            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, 0);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HBAO, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HDAO, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_OPT_DATA, false);
+            ps_r2_ls_flags_ext.set(R2FLAGEXT_SSAO_HALF_DATA, false);
             break;
         }
         }
@@ -1682,7 +1682,7 @@ class CCC_Preset : public CCC_Token
 public:
     CCC_Preset(LPCSTR N, u32* V, const xr_token* T) : CCC_Token(N, V, T){};
 
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         const u32 before = *value;
         CCC_Token::Execute(args);
@@ -1749,7 +1749,7 @@ class CCC_gpu_stats : public IConsole_Command
 {
 public:
     CCC_gpu_stats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR /*args*/)
+    void Execute(LPCSTR /*args*/) override
     {
         if (!GpuTimers.enabled())
         {
@@ -1772,7 +1772,7 @@ class CCC_memory_stats : public IConsole_Command
 {
 public:
     CCC_memory_stats(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = true; };
-    virtual void Execute(LPCSTR /*args*/)
+    void Execute(LPCSTR /*args*/) override
     {
         // TODO: OGL: Implement memory usage statistics.
         u32 m_base = 0;
@@ -1849,7 +1849,7 @@ class CCC_BuildSSA : public IConsole_Command
 {
 public:
     CCC_BuildSSA(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    virtual void Execute(LPCSTR /*args*/)
+    void Execute(LPCSTR /*args*/) override
     {
         r_pixel_calculator c;
         c.run();
@@ -1860,7 +1860,7 @@ class CCC_DofFar : public CCC_Float
 {
 public:
     CCC_DofFar(LPCSTR N, float* V, float _min = 0.0f, float _max = 10000.0f) : CCC_Float(N, V, _min, _max) {}
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         float v = float(atof(args));
 
@@ -1881,14 +1881,14 @@ public:
     }
 
     //  CCC_Dof should save all data as well as load from config
-    virtual void Save(IWriter* /*F*/) { ; }
+    void Save(IWriter* /*F*/) override { ; }
 };
 
 class CCC_DofNear : public CCC_Float
 {
 public:
     CCC_DofNear(LPCSTR N, float* V, float _min = 0.0f, float _max = 10000.0f) : CCC_Float(N, V, _min, _max) {}
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         float v = float(atof(args));
 
@@ -1909,14 +1909,14 @@ public:
     }
 
     // CCC_Dof should save all data as well as load from config
-    virtual void Save(IWriter* /*F*/) { ; }
+    void Save(IWriter* /*F*/) override { ; }
 };
 
 class CCC_DofFocus : public CCC_Float
 {
 public:
     CCC_DofFocus(LPCSTR N, float* V, float _min = 0.0f, float _max = 10000.0f) : CCC_Float(N, V, _min, _max) {}
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         float v = float(atof(args));
 
@@ -1945,14 +1945,14 @@ public:
     }
 
     //  CCC_Dof should save all data as well as load from config
-    virtual void Save(IWriter* /*F*/) { ; }
+    void Save(IWriter* /*F*/) override { ; }
 };
 
 class CCC_Dof : public CCC_Vector3
 {
 public:
     CCC_Dof(LPCSTR N, Fvector* V, const Fvector _min, const Fvector _max) : CCC_Vector3(N, V, _min, _max) { ; }
-    virtual void Execute(LPCSTR args)
+    void Execute(LPCSTR args) override
     {
         Fvector v;
         if (3 != sscanf(args, "%f,%f,%f", &v.x, &v.y, &v.z))
@@ -1970,8 +1970,8 @@ public:
                 g_pGamePersistent->SetBaseDof(ps_r2_dof);
         }
     }
-    virtual void GetStatus(TStatus& S) { xr_sprintf(S, "%f,%f,%f", value->x, value->y, value->z); }
-    virtual void Info(TInfo& I)
+    void GetStatus(TStatus& S) override { xr_sprintf(S, "%f,%f,%f", value->x, value->y, value->z); }
+    void Info(TInfo& I) override
     {
         xr_sprintf(I, "vector3 in range [%f,%f,%f]-[%f,%f,%f]", min.x, min.y, min.z, max.x, max.y, max.z);
     }
@@ -1983,7 +1983,7 @@ class CCC_Fog_Reload : public IConsole_Command
 {
 public:
     CCC_Fog_Reload(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    virtual void Execute(LPCSTR /*args*/) { FluidManager.UpdateProfiles(); }
+    void Execute(LPCSTR /*args*/) override { FluidManager.UpdateProfiles(); }
 };
 #   endif // MASTER_GOLD
 

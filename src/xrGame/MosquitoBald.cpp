@@ -5,13 +5,13 @@
 #include "PhysicsShellHolder.h"
 #include "xrEngine/xr_collide_form.h"
 
-CMosquitoBald::CMosquitoBald(void)
+CMosquitoBald::CMosquitoBald()
 {
     m_fHitImpulseScale = 1.f;
     m_bLastBlowoutUpdate = false;
 }
 
-CMosquitoBald::~CMosquitoBald(void) {}
+CMosquitoBald::~CMosquitoBald() {}
 void CMosquitoBald::Load(LPCSTR section) { inherited::Load(section); }
 bool CMosquitoBald::BlowoutState()
 {

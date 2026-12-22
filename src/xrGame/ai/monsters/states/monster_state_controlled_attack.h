@@ -6,14 +6,14 @@
 template <typename _Object>
 class CStateMonsterControlledAttack : public CStateMonsterAttack<_Object>
 {
-    typedef CStateMonsterAttack<_Object> inherited;
+    using inherited = CStateMonsterAttack<_Object>;
 
 public:
     CStateMonsterControlledAttack(_Object* obj);
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void critical_finalize();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void critical_finalize() override;
 
 private:
     const CEntityAlive* get_enemy();

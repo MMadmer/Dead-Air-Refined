@@ -310,7 +310,7 @@ void CActor::SpawnAmmoForWeapon(CInventoryItem* pIItem)
 
     ///	CWeaponAmmo* pAmmo = smart_cast<CWeaponAmmo*>(inventory().GetAny( (pWM->m_ammoTypes[0].c_str()) ));
     //	if (!pAmmo)
-    pWM->SpawnAmmo(0xffffffff, NULL, ID());
+    pWM->SpawnAmmo(0xffffffff, nullptr, ID());
 };
 
 void CActor::RemoveAmmoForWeapon(CInventoryItem* pIItem)

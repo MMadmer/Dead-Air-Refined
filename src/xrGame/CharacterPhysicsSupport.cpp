@@ -58,7 +58,7 @@ IC bool is_imotion(interactive_motion* im) { return im && im->is_enabled(); }
 
 CCharacterPhysicsSupport::~CCharacterPhysicsSupport()
 {
-    set_collision_hit_callback(0);
+    set_collision_hit_callback(nullptr);
     if (m_flags.test(fl_skeleton_in_shell))
     {
         if (m_physics_skeleton)
@@ -80,7 +80,7 @@ CCharacterPhysicsSupport::CCharacterPhysicsSupport(EType atype, CEntityAlive* ae
     m_flags.set(fl_death_anim_on, FALSE);
     m_flags.set(fl_skeleton_in_shell, FALSE);
     m_flags.set(fl_use_hit_anims, TRUE);
-    m_pPhysicsShell = NULL;
+    m_pPhysicsShell = nullptr;
     switch (atype)
     {
     case etActor:
@@ -264,7 +264,7 @@ void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* e)
     }
     else
     {
-        ActivateShell(NULL);
+        ActivateShell(nullptr);
     }
 
     CSE_PHSkeleton* po = smart_cast<CSE_PHSkeleton*>(e);
@@ -903,8 +903,8 @@ void CCharacterPhysicsSupport::RemoveActiveWeaponCollision()
     root->set_LinearVel(l_vel);
 
     m_weapon_geoms.clear();
-    m_weapon_attach_bone = 0;
-    m_active_item_obj = 0;
+    m_weapon_attach_bone = nullptr;
+    m_active_item_obj = nullptr;
 
     bone_fix_clear();
 }
@@ -960,7 +960,7 @@ void CCharacterPhysicsSupport::AddActiveWeaponCollision()
 
     active_weapon_item->UpdateXForm();
 
-    CPhysicsShell* weapon_shell = P_build_Shell(&active_weapon_item->object(), true, (BONE_P_MAP*)(0), true);
+    CPhysicsShell* weapon_shell = P_build_Shell(&active_weapon_item->object(), true, (BONE_P_MAP*)nullptr, true);
 
     VERIFY(m_pPhysicsShell);
     CPhysicsElement* weapon_attach_bone = m_pPhysicsShell->get_PhysicsParrentElement((u16)br);
@@ -1080,7 +1080,7 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     // shell create
     R_ASSERT2(m_physics_skeleton, "No skeleton created!!");
     m_pPhysicsShell = m_physics_skeleton;
-    m_physics_skeleton = NULL;
+    m_physics_skeleton = nullptr;
     m_pPhysicsShell->set_Kinematics(K);
     m_pPhysicsShell->RunSimulation();
     m_pPhysicsShell->mXFORM.set(mXFORM);
@@ -1235,7 +1235,7 @@ void CCharacterPhysicsSupport::in_ChangeVisual()
             m_pPhysicsShell->Deactivate();
         xr_delete(m_pPhysicsShell);
         if (m_EntityAlife.Visual())
-            ActivateShell(NULL);
+            ActivateShell(nullptr);
     }
 }
 
@@ -1363,7 +1363,7 @@ void CCharacterPhysicsSupport::in_Die()
 {
     if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide())
     {
-        ActivateShell(NULL);
+        ActivateShell(nullptr);
         m_PhysicMovementControl->DestroyCharacter();
         return;
     }

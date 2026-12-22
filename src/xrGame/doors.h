@@ -10,7 +10,7 @@
 namespace doors
 {
 class door;
-typedef xr_vector<door*> doors_type;
+using doors_type = xr_vector<door*>;
 
 enum door_state : int
 {

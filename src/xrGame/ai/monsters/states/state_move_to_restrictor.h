@@ -4,17 +4,17 @@
 template <typename _Object>
 class CStateMonsterMoveToRestrictor : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
 
 public:
     CStateMonsterMoveToRestrictor(_Object* obj) : inherited(obj) {}
-    virtual ~CStateMonsterMoveToRestrictor() {}
-    virtual void initialize();
-    virtual void execute();
+    ~CStateMonsterMoveToRestrictor() override {}
+    void initialize() override;
+    void execute() override;
 
-    virtual bool check_start_conditions();
-    virtual bool check_completion();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    bool check_start_conditions() override;
+    bool check_completion() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
 
 #include "state_move_to_restrictor_inline.h"

@@ -12,7 +12,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "obstacles_query.h"
 
-typedef obstacles_query::AREA AREA;
+using AREA = obstacles_query::AREA;
 
 CRestrictedObjectObstacle::CRestrictedObjectObstacle(
     CCustomMonster* object, const obstacles_query& static_query, const obstacles_query& dynamic_query)

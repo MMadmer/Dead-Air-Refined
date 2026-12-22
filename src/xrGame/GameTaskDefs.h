@@ -34,8 +34,8 @@ struct SGameTaskKey : public ISerializable, public IPureDestroyableObject
 {
     TASK_ID task_id;
     CGameTask* game_task;
-    SGameTaskKey(const TASK_ID& t_id) : task_id(t_id), game_task(NULL){};
-    SGameTaskKey() : task_id(NULL), game_task(NULL){};
+    SGameTaskKey(const TASK_ID& t_id) : task_id(t_id), game_task(nullptr){};
+    SGameTaskKey() : task_id(nullptr), game_task(nullptr){};
 
     virtual void save(IWriter& stream);
     virtual void load(IReader& stream);

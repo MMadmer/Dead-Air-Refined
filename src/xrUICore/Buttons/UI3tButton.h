@@ -15,7 +15,7 @@
 
 class XRUICORE_API CUI3tButton : public CUIButton
 {
-    typedef CUIButton inherited;
+    using inherited = CUIButton;
     friend class CUIXmlInitBase;
     //.	using CUIButton::SetTextColor;
 public:
@@ -27,18 +27,18 @@ public:
     virtual bool InitTexture(pcstr tex_enabled, pcstr tex_disabled, pcstr tex_touched, pcstr tex_highlighted, bool fatal = true);
 
     //.			void 	SetTextColor				(u32 color);
-    virtual void SetTextureOffset(float x, float y);
-    virtual void SetWidth(float width);
-    virtual void SetHeight(float height);
+    void SetTextureOffset(float x, float y) override;
+    void SetWidth(float width) override;
+    void SetHeight(float height) override;
     void InitSoundH(LPCSTR sound_file);
     void InitSoundT(LPCSTR sound_file);
 
-    virtual void OnClick();
-    virtual void OnFocusReceive();
+    void OnClick() override;
+    void OnFocusReceive() override;
 
-    virtual void DrawTexture();
-    virtual void Update();
-    virtual void Draw();
+    void DrawTexture() override;
+    void Update() override;
+    void Draw() override;
 
     pcstr GetDebugType() override { return "CUI3tButton"; }
 

@@ -5,7 +5,7 @@ namespace xray::render::RENDER_NAMESPACE
 {
 class FLOD : public FHierrarhyVisual
 {
-    typedef FHierrarhyVisual inherited;
+    using inherited = FHierrarhyVisual;
 
 public:
     struct _vertex
@@ -38,8 +38,8 @@ public:
     float lod_factor;
 
 public:
-    virtual void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
-    virtual void Load(LPCSTR N, IReader* data, u32 dwFlags);
-    virtual void Copy(dxRender_Visual* pFrom);
+    void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override; // LOD - Level Of Detail  [0.0f - min, 1.0f - max], Ignored
+    void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
+    void Copy(dxRender_Visual* pFrom) override;
 };
 } // namespace xray::render::RENDER_NAMESPACE

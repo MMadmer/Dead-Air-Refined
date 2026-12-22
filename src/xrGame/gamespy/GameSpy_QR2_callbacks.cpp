@@ -204,7 +204,7 @@ void __cdecl callback_playerkey(int keyid, int index, qr2_buffer_t outbuf, void*
     if (!pQR2)
         return;
 
-    xrGameSpyClientData* pCD = NULL;
+    xrGameSpyClientData* pCD = nullptr;
 
     struct index_searcher
     {

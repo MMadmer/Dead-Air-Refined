@@ -52,10 +52,10 @@ BOOL g_draw_downloads = FALSE;
 game_cl_mp::game_cl_mp()
 {
     m_bVotingActive = false;
-    m_pVoteStartWindow = NULL;
-    m_pAdminMenuWindow = NULL;
-    m_pVoteRespondWindow = NULL;
-    m_pMessageBox = NULL;
+    m_pVoteStartWindow = nullptr;
+    m_pAdminMenuWindow = nullptr;
+    m_pVoteRespondWindow = nullptr;
+    m_pMessageBox = nullptr;
 
     m_pSndMessages.clear();
     LoadSndMessages();
@@ -75,7 +75,7 @@ game_cl_mp::game_cl_mp()
     //-------------------------------------
     LoadBonuses();
     //-------------------------------------
-    buffer_for_compress = NULL;
+    buffer_for_compress = nullptr;
     buffer_for_compress_size = 0;
     //-----------------------------------------------------------
     //-----------------------------------------------------------
@@ -135,7 +135,7 @@ game_cl_mp::~game_cl_mp()
     xr_delete(m_pAdminMenuWindow);
     xr_delete(m_pMessageBox);
 
-    local_player = NULL;
+    local_player = nullptr;
 };
 
 bool game_cl_mp::CanBeReady() { return true; }
@@ -1528,7 +1528,7 @@ xr_string game_cl_mp::generate_file_name(const xr_string& base_name, const time_
     time_t file_time = (date_time != nullptr) ? *date_time : time(nullptr);
 
     tm time_splitted;
-    if (localtime_safe(&file_time, &time_splitted) != nullptr)
+    if (localtime_safe(&file_time, &time_splitted))
     {
         string16 date_str = {};
         xr_sprintf(date_str, "%02d%02d%02d-%02d%02d%02d_", time_splitted.tm_year % 100, time_splitted.tm_mon,
@@ -1545,7 +1545,7 @@ xr_string game_cl_mp::sanitize_filename(const xr_string& base_name)
     for (size_t i = 0; i < res.length(); ++i)
     {
         static const char* DENIED_SYMBOLS = "/\\" DELIMITER "?%%*:|\"<>.";
-        if (strchr(DENIED_SYMBOLS, res[i]) != nullptr)
+        if (strchr(DENIED_SYMBOLS, res[i]))
         {
             res[i] = '_';
         }
@@ -1689,21 +1689,21 @@ void game_cl_mp::fr_callback_binder::receiving_serverinfo_callback(
     break;
     case file_transfer::receiving_aborted_by_peer:
     {
-        m_owner->extract_server_info(NULL, 0);
+        m_owner->extract_server_info(nullptr, 0);
         Msg("* serverinfo: server logo transfer aborted ...");
         m_active = false;
     }
     break;
     case file_transfer::receiving_aborted_by_user:
     {
-        m_owner->extract_server_info(NULL, 0);
+        m_owner->extract_server_info(nullptr, 0);
         Msg("* serverinfo: receiving aborted by user...");
         m_active = false;
     }
     break;
     case file_transfer::receiving_timeout:
     {
-        m_owner->extract_server_info(NULL, 0);
+        m_owner->extract_server_info(nullptr, 0);
         Msg("* serverinfo: receiving timeout...");
         m_active = false;
     }
@@ -1796,7 +1796,7 @@ game_cl_mp::fr_callback_binder* game_cl_mp::get_receiver_cb_binder()
             return &m_client_receiver_cbs[i];
         }
     }
-    return NULL;
+    return nullptr;
 }
 
 void game_cl_mp::add_detected_cheater(shared_str const& file_name, string256 diff)
@@ -1853,7 +1853,7 @@ void game_cl_mp::extract_server_info(u8* data_ptr, u32 data_size)
     UIGameMP* tmp_ui_mp_game = smart_cast<UIGameMP*>(m_game_ui_custom);
     if (!data_ptr)
     {
-        tmp_ui_mp_game->SetServerLogo(NULL, 0);
+        tmp_ui_mp_game->SetServerLogo(nullptr, 0);
         return;
     }
     using namespace file_transfer;

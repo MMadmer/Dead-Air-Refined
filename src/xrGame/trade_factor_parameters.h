@@ -14,7 +14,7 @@
 class CTradeFactorParameters
 {
 public:
-    typedef AssociativeVector<shared_str, CTradeFactors> FACTORS;
+    using FACTORS = AssociativeVector<shared_str, CTradeFactors>;
 
 private:
     FACTORS m_factors;

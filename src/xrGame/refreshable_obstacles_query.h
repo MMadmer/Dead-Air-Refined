@@ -13,7 +13,7 @@
 class refreshable_obstacles_query : public obstacles_query
 {
 private:
-    typedef obstacles_query inherited;
+    using inherited = obstacles_query;
 
 private:
     static const u32 m_large_update_check_time = 1000;

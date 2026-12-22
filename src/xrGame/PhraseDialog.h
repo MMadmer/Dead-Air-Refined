@@ -6,7 +6,7 @@
 #include "PhraseDialogDefs.h"
 #include "xml_str_id_loader.h"
 
-typedef CGraphAbstract<CPhrase*, float, shared_str> CPhraseGraph;
+using CPhraseGraph = CGraphAbstract<CPhrase*, float, shared_str>;
 
 struct SPhraseDialogData : CSharedResource
 {
@@ -38,8 +38,8 @@ class CPhraseDialog : public CSharedClass<SPhraseDialogData, shared_str, false>,
                       public CXML_IdToIndex<CPhraseDialog>,
                       public intrusive_base
 {
-    typedef CSharedClass<SPhraseDialogData, shared_str, false> inherited_shared;
-    typedef CXML_IdToIndex<CPhraseDialog> id_to_index;
+    using inherited_shared = CSharedClass<SPhraseDialogData, shared_str, false>;
+    using id_to_index = CXML_IdToIndex<CPhraseDialog>;
 
     friend id_to_index;
 
@@ -59,7 +59,7 @@ public:
     //связь диалога между двумя DialogManager
     virtual void Init(CPhraseDialogManager* speaker_first, CPhraseDialogManager* speaker_second);
 
-    IC bool IsInited() const { return ((FirstSpeaker() != NULL) && (SecondSpeaker() != NULL)); }
+    IC bool IsInited() const { return ((FirstSpeaker() != nullptr) && (SecondSpeaker() != nullptr)); }
     //реинициализация диалога
     virtual void Reset();
 

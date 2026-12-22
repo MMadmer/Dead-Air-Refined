@@ -3,7 +3,7 @@
 template <typename _Object>
 class CStateGroupDrag : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
 
     Fvector m_cover_position;
     u32 m_cover_vertex_id;
@@ -13,14 +13,14 @@ class CStateGroupDrag : public CState<_Object>
 
 public:
     CStateGroupDrag(_Object* obj);
-    virtual ~CStateGroupDrag();
+    ~CStateGroupDrag() override;
 
-    virtual void initialize();
-    virtual void execute();
-    virtual void finalize();
-    virtual void critical_finalize();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual bool check_completion();
+    void initialize() override;
+    void execute() override;
+    void finalize() override;
+    void critical_finalize() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    bool check_completion() override;
 };
 
 #include "group_state_eat_drag_inline.h"

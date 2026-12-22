@@ -5,21 +5,21 @@
 
 class CAI_Boar : public CBaseMonster, public CControlledEntity<CAI_Boar>
 {
-    typedef CBaseMonster inherited;
-    typedef CControlledEntity<CAI_Boar> CControlled;
+    using inherited = CBaseMonster;
+    using CControlled = CControlledEntity<CAI_Boar>;
 
 public:
     CAI_Boar();
-    virtual ~CAI_Boar();
+    ~CAI_Boar() override;
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void reinit();
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void reinit() override;
 
-    virtual void UpdateCL();
+    void UpdateCL() override;
 
     virtual bool CanExecRotationJump() { return true; }
-    virtual void CheckSpecParams(u32 spec_params);
+    void CheckSpecParams(u32 spec_params) override;
 
     // look at enemy
     static void BoneCallback(CBoneInstance* B);
@@ -28,7 +28,7 @@ public:
     float _cur_delta, _target_delta;
     bool look_at_enemy;
 
-    virtual bool ability_can_drag() { return true; }
+    bool ability_can_drag() override { return true; }
     pcstr get_monster_class_name() override { return "boar"; }
 
 private:

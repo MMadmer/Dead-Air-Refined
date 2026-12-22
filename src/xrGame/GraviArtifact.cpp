@@ -32,7 +32,7 @@
         inst_z;                                     \
     }
 
-CGraviArtefact::CGraviArtefact(void)
+CGraviArtefact::CGraviArtefact()
 {
     shedule.t_min = 20;
     shedule.t_max = 50;
@@ -41,7 +41,7 @@ CGraviArtefact::CGraviArtefact(void)
     m_fEnergy = 1.f;
 }
 
-CGraviArtefact::~CGraviArtefact(void) {}
+CGraviArtefact::~CGraviArtefact() {}
 void CGraviArtefact::Load(LPCSTR section)
 {
     inherited::Load(section);

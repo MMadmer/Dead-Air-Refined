@@ -7,29 +7,29 @@ class CWeaponPistol : public CWeaponCustomPistol
 
 public:
     CWeaponPistol();
-    virtual ~CWeaponPistol();
+    ~CWeaponPistol() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
-    virtual void switch2_Reload();
+    void switch2_Reload() override;
 
-    virtual void OnAnimationEnd(u32 state);
-    virtual void net_Destroy();
-    virtual void OnH_B_Chield();
+    void OnAnimationEnd(u32 state) override;
+    void net_Destroy() override;
+    void OnH_B_Chield() override;
 
     //анимации
-    virtual void PlayAnimShow();
-    virtual void PlayAnimIdle();
-    virtual void PlayAnimIdleMoving();
-    virtual void PlayAnimIdleSprint();
-    virtual void PlayAnimHide();
-    virtual void PlayAnimShoot();
-    virtual void PlayAnimBore();
-    virtual void PlayAnimAim();
+    void PlayAnimShow() override;
+    void PlayAnimIdle() override;
+    void PlayAnimIdleMoving() override;
+    void PlayAnimIdleSprint() override;
+    void PlayAnimHide() override;
+    void PlayAnimShoot() override;
+    void PlayAnimBore() override;
+    void PlayAnimAim() override;
 
-    virtual void UpdateSounds();
+    void UpdateSounds() override;
 
 protected:
-    virtual bool AllowFireWhileWorking() { return true; }
+    bool AllowFireWhileWorking() override { return true; }
     ESoundTypes m_eSoundClose;
 };

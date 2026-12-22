@@ -5,7 +5,7 @@
 Event::Event(std::nullptr_t) noexcept { handle = nullptr; }
 Event::Event(void* event) noexcept { handle = event; }
 #if defined(XR_PLATFORM_WINDOWS)
-Event::Event() noexcept { handle = (void*)CreateEvent(NULL, FALSE, FALSE, NULL); }
+Event::Event() noexcept { handle = (void*)CreateEvent(nullptr, FALSE, FALSE, nullptr); }
 Event::~Event() noexcept { CloseHandle(handle); }
 void Event::Reset() noexcept { ResetEvent(handle); }
 void Event::Set() noexcept { SetEvent(handle); }

@@ -10,6 +10,6 @@
 
 #include <loki/HierarchyGenerators.h>
 #define registry_type_list Loki::NullType
-#define add_to_registry_type_list(a) typedef Loki::Typelist<a, registry_type_list> registry_##a;
+#define add_to_registry_type_list(a) using registry_##a = Loki::Typelist<a, registry_type_list>;
 #define define_constant(a) (a*)0
 #define save_registry_type_list(a) registry_##a

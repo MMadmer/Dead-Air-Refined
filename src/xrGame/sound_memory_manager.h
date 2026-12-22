@@ -27,9 +27,9 @@ class CAI_Stalker;
 class CSoundMemoryManager
 {
 public:
-    typedef MemorySpace::CSoundObject CSoundObject;
-    typedef xr_vector<CSoundObject> SOUNDS;
-    typedef xr_unordered_map<ESoundTypes, u32> PRIORITIES;
+    using CSoundObject = MemorySpace::CSoundObject;
+    using SOUNDS = xr_vector<CSoundObject>;
+    using PRIORITIES = xr_unordered_map<ESoundTypes, u32>;
 
 private:
     struct CDelayedSoundObject
@@ -39,7 +39,7 @@ private:
     };
 
 private:
-    typedef xr_vector<CDelayedSoundObject> DELAYED_SOUND_OBJECTS;
+    using DELAYED_SOUND_OBJECTS = xr_vector<CDelayedSoundObject>;
 
 private:
     CCustomMonster* m_object;

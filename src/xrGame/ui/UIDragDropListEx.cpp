@@ -11,7 +11,7 @@
 
 extern int g_inv_highlight_equipped;
 
-CUIDragItem* CUIDragDropListEx::m_drag_item = NULL;
+CUIDragItem* CUIDragDropListEx::m_drag_item = nullptr;
 
 namespace
 {
@@ -22,8 +22,8 @@ void CUICell::Clear()
 {
     m_bMainItem = false;
     if (m_item)
-        m_item->SetOwnerList(NULL);
-    m_item = NULL;
+        m_item->SetOwnerList(nullptr);
+    m_item = nullptr;
 }
 
 CUIDragDropListEx::CUIDragDropListEx() : CUIWindow(CUIDragDropListEx::GetDebugType())
@@ -260,7 +260,7 @@ void CUIDragDropListEx::DestroyDragItem()
     if (m_selected_item && m_drag_item && m_drag_item->ParentItem() == m_selected_item)
     {
         VERIFY(GetParent()->GetMouseCapturer() == m_drag_item);
-        GetParent()->SetCapture(NULL, false);
+        GetParent()->SetCapture(nullptr, false);
 
         delete_data(m_drag_item);
     }
@@ -309,7 +309,7 @@ void CUIDragDropListEx::OnItemDrop(CUIWindow* w, void* pData)
         CUICellItem* i = old_owner->RemoveItem(itm, (old_owner == new_owner));
         while (i->ChildsCount())
         {
-            CUICellItem* _chld = i->PopChild(NULL);
+            CUICellItem* _chld = i->PopChild(nullptr);
             new_owner->SetItem(_chld, old_owner->GetDragItemPosition());
         }
         new_owner->SetItem(i, old_owner->GetDragItemPosition());
@@ -329,7 +329,7 @@ void CUIDragDropListEx::OnItemDBClick(CUIWindow* w, void* pData)
     }
 
     CUIDragDropListEx* old_owner = itm->OwnerList();
-    VERIFY(m_drag_item == NULL);
+    VERIFY(!m_drag_item);
     VERIFY(old_owner == this);
 
     if (old_owner && old_owner->GetCustomPlacement())
@@ -404,7 +404,7 @@ void CUIDragDropListEx::ClearAll(bool bDestroy)
     DestroyDragItem();
     m_container->ClearAll(bDestroy);
     m_unfiltered_layout.clear();
-    m_selected_item = NULL;
+    m_selected_item = nullptr;
     m_container->SetWndPos(Fvector2().set(0, 0));
     ResetCellsCapacity();
 }
@@ -541,7 +541,7 @@ void CUIDragDropListEx::Draw()
 {
     inherited::Draw();
 
-    if (0 && bDebug)
+    if (false && bDebug)
     {
         CGameFont* F = UI().Font().pFontDI;
         F->SetAligment(CGameFont::alCenter);
@@ -585,7 +585,7 @@ void CUIDragDropListEx::Update()
             }
         }
         else if (this == m_drag_item->BackList())
-            m_drag_item->SetBackList(NULL);
+            m_drag_item->SetBackList(nullptr);
     }
     if (m_condition_indicator)
     {
@@ -734,7 +734,7 @@ bool CUIDragDropListEx::CanSetItem(CUICellItem* itm)
 CUICellItem* CUIDragDropListEx::RemoveItem(CUICellItem* itm, bool force_root)
 {
     CUICellItem* i = m_container->RemoveItem(itm, force_root);
-    i->SetOwnerList((CUIDragDropListEx*)NULL);
+    i->SetOwnerList((CUIDragDropListEx*)nullptr);
     ForgetLayout(i);
     return i;
 }
@@ -920,7 +920,7 @@ CUICellItem* CUICellContainer::RemoveItem(CUICellItem* itm, bool force_root)
 
     if (!force_root && itm->ChildsCount())
     {
-        CUICellItem* iii = itm->PopChild(NULL);
+        CUICellItem* iii = itm->PopChild(nullptr);
         R_ASSERT(0 == iii->ChildsCount());
         return iii;
     }
@@ -948,7 +948,7 @@ CUICellItem* CUICellContainer::RemoveItem(CUICellItem* itm, bool force_root)
             }
     }
 
-    itm->SetOwnerList(NULL);
+    itm->SetOwnerList(nullptr);
     DetachChild(itm);
     return itm;
 }
@@ -1132,7 +1132,7 @@ void CUICellContainer::ClearAll(bool bDestroy)
 
         while (wc->ChildsCount())
         {
-            CUICellItem* ci = wc->PopChild(NULL);
+            CUICellItem* ci = wc->PopChild(nullptr);
             R_ASSERT(ci->ChildsCount() == 0);
 
             if (bDestroy)

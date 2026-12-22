@@ -16,11 +16,11 @@ class CSE_ALifeHumanAbstract;
 class CALifeHumanBrain : public CALifeMonsterBrain
 {
 private:
-    typedef CALifeMonsterBrain inherited;
+    using inherited = CALifeMonsterBrain;
 
 public:
-    typedef CSE_ALifeHumanAbstract object_type;
-    typedef CALifeHumanObjectHandler object_handler_type;
+    using object_type = CSE_ALifeHumanAbstract;
+    using object_handler_type = CALifeHumanObjectHandler;
 
 private:
     object_type* m_object;
@@ -37,7 +37,7 @@ public:
 
 public:
     CALifeHumanBrain(object_type* object);
-    virtual ~CALifeHumanBrain();
+    ~CALifeHumanBrain() override;
 
 public:
     void on_state_write(NET_Packet& packet);

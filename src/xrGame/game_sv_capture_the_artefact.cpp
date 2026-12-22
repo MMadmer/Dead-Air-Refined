@@ -249,7 +249,7 @@ void game_sv_CaptureTheArtefact::SM_SwitchOnNextActivePlayer()
     next_active_player_switcher tmp_functor;
     m_server->ForEachClientDo(tmp_functor);
 
-    IGameObject* pNewObject = NULL;
+    IGameObject* pNewObject = nullptr;
     if (!tmp_functor.PPlayersCount)
     {
         xrClientData* C = (xrClientData*)m_server->GetServerClient();
@@ -576,7 +576,7 @@ void game_sv_CaptureTheArtefact::OnRoundStart()
 
     m_dwSM_LastSwitchTime = 0;
     m_dwSM_CurViewEntity = 0;
-    m_pSM_CurViewEntity = NULL;
+    m_pSM_CurViewEntity = nullptr;
 
     // warmap times
     m_dwWarmUp_CurTime = 0;
@@ -1053,7 +1053,7 @@ void game_sv_CaptureTheArtefact::LoadAnomalySet()
 
 void game_sv_CaptureTheArtefact::StopPreviousAnomalies()
 {
-    typedef TAnomalySet::iterator TAnomIter;
+    using TAnomIter = TAnomalySet::iterator;
     TAnomIter ie = m_AnomalySet.end();
     for (TAnomIter i = m_AnomalySet.begin(); i != ie; ++i)
     {
@@ -1063,9 +1063,9 @@ void game_sv_CaptureTheArtefact::StopPreviousAnomalies()
 
 void game_sv_CaptureTheArtefact::ReStartRandomAnomaly()
 {
-    typedef TAnomalySet::size_type TAnomSize;
-    typedef TAnomalySet::iterator TAnomIter;
-    typedef xr_set<TAnomSize> TSAnomsSet;
+    using TAnomSize = TAnomalySet::size_type;
+    using TAnomIter = TAnomalySet::iterator;
+    using TSAnomsSet = xr_set<TAnomSize>;
 
     if (!m_AnomalySet.size())
         return;
@@ -1102,7 +1102,7 @@ void game_sv_CaptureTheArtefact::ReStartRandomAnomaly()
 void game_sv_CaptureTheArtefact::AddAnomalyChanges(
     NET_Packet& packet, TAnomaliesVector const& anomalies, CCustomZone::EZoneState state)
 {
-    typedef TAnomaliesVector::const_iterator TAnomIter;
+    using TAnomIter = TAnomaliesVector::const_iterator;
     TAnomIter ie = anomalies.end();
 
     for (TAnomIter i = anomalies.begin(); i != ie; ++i)
@@ -1124,7 +1124,7 @@ void game_sv_CaptureTheArtefact::SendAnomalyStates()
 
     AddAnomalyChanges(event_pack, m_AnomaliesPermanent, CCustomZone::eZoneStateIdle);
 
-    typedef TAnomalySet::iterator TAnomSetIter;
+    using TAnomSetIter = TAnomalySet::iterator;
     TAnomSetIter ie = m_AnomalySet.end();
 
     // this order of for blocks is necessarily, because enabling of zones must be at last
@@ -1161,10 +1161,10 @@ void game_sv_CaptureTheArtefact::LoadArtefactRPoints()
     if (FS.exist(fn_game, "$level$", "level.game"))
     {
         IReader* F = FS.r_open(fn_game);
-        IReader* O = 0;
+        IReader* O = nullptr;
 
         // Load RPoints
-        if ((O = F->open_chunk(RPOINT_CHUNK)) != 0)
+        if ((O = F->open_chunk(RPOINT_CHUNK)) != nullptr)
         {
             for (int id = 0; O->find_chunk(id); ++id)
             {
@@ -1658,14 +1658,6 @@ BOOL game_sv_CaptureTheArtefact::OnTouch(u16 eid_who, u16 eid_target, BOOL bForc
         CSE_ALifeItemArtefact* tempArtefact = artefactOfTeam->second.artefact;
         RPoint tempRPoint = artefactOfTeam->second.artefactRPoint;
         VERIFY(tempArtefact);
-        // searching this owner for determinig if the actor already has an artefact
-        /*if (std::find_if(
-                teams.begin(),
-                te,
-                std::bind2nd(SearchOwnerIdFunctor(), e_who->ID)) != te)
-        {
-            return FALSE;
-        }*/
 
         // if it is myne artefact
         if (artefactOfTeam->first == ps_who->team)
@@ -2491,7 +2483,7 @@ void game_sv_CaptureTheArtefact::ReadOptions(shared_str& options)
 
 u16 game_sv_CaptureTheArtefact::GetMinUsedAnomalyID(LPCSTR zone_name)
 {
-    typedef TMultiMap::iterator TMultiMIter;
+    using TMultiMIter = TMultiMap::iterator;
 
     TMultiMIter lower_iter = m_AnomalyIds.lower_bound(zone_name);
     TMultiMIter upper_iter = m_AnomalyIds.upper_bound(zone_name);

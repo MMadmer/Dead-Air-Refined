@@ -31,7 +31,7 @@ const Fmatrix xm2im = {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1};
 
 //const Fvector xlproj_axis = {1, 0, 0};
 //const Fvector xlpos_axis = {0, 0, 1};
-typedef float IVektor[3];
+using IVektor = float[3];
 
 //const IVektor lproj_vector = {0, 0, 1};
 //const IVektor lpos_vector = {-1, 0, 0};
@@ -91,7 +91,7 @@ void CIKLimb::Invalidate()
     m_bones[1] = BI_NONE;
     m_bones[2] = BI_NONE;
     m_bones[3] = BI_NONE;
-    m_K = 0;
+    m_K = nullptr;
     m_collide = false;
 #ifdef DEBUG
     dbg_disabled = false;
@@ -314,7 +314,7 @@ void CIKLimb::Create(u16 id, IKinematicsAnimated* K, bool collide_)
         m_foot.Create(CK, section, m_bones);
     }
     else
-        m_foot.Create(CK, 0, m_bones);
+        m_foot.Create(CK, nullptr, m_bones);
     ////////////////////////////////////////////////////////////////////
     sv_state.set_limb(this);
     m_collide = collide_;
@@ -448,7 +448,7 @@ IC void get_blend_speed_limits(float& l, float& a, const SCalculateData& cd, con
 }
 
 #ifdef DEBUG
-static Fmatrix* dm = 0;
+static Fmatrix* dm = nullptr;
 void print_det()
 {
     if (dm)
@@ -992,7 +992,7 @@ u16 CIKLimb::foot_matrix_predict(Fmatrix& foot, Fmatrix& toe, float time, IKinem
     for (u32 i = 0; i < blends_count; ++i)
     {
         CBlend& B = *K->LL_PartBlend(0, i);
-        if (B.update(time, 0))
+        if (B.update(time, nullptr))
             B.blendAmount = 0;
     }
 

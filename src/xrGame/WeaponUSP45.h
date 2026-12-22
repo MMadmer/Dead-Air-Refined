@@ -4,11 +4,11 @@
 
 class CWeaponUSP45 : public CWeaponPistol
 {
-    typedef CWeaponPistol inherited;
+    using inherited = CWeaponPistol;
 
 public:
     CWeaponUSP45() {}
-    virtual ~CWeaponUSP45() {}
+    ~CWeaponUSP45() override {}
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

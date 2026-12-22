@@ -9,10 +9,10 @@ class IRender_DetailModel;
 class dxThunderboltDescRender : public IThunderboltDescRender
 {
 public:
-    virtual void Copy(IThunderboltDescRender& _in);
+    void Copy(IThunderboltDescRender& _in) override;
 
-    virtual void CreateModel(LPCSTR m_name);
-    virtual void DestroyModel();
+    void CreateModel(LPCSTR m_name) override;
+    void DestroyModel() override;
     // private:
 public:
     IRender_DetailModel* l_model;

@@ -38,7 +38,7 @@ public:
     };
 
 protected:
-    typedef xr_deque<CScriptEntityAction*> ACTIONS;
+    using ACTIONS = xr_deque<CScriptEntityAction*>;
 
 private:
     CGameObject* m_object;

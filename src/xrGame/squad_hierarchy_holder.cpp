@@ -25,7 +25,7 @@ CGroupHierarchyHolder& CSquadHierarchyHolder::group(u32 group_id) const
 #ifdef SQUAD_HIERARCHY_HOLDER_USE_LEADER
 void CSquadHierarchyHolder::update_leader()
 {
-    m_leader = 0;
+    m_leader = nullptr;
     for (const auto& group : m_groups)
     {
         if (group && group->leader())

@@ -14,11 +14,11 @@ class CPHCapture : public CPHUpdateObject, public IPHCapture
 public:
     CPHCapture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, NearestToPointCallback* cb /*=0*/);
     CPHCapture(CPHCharacter* a_character, IPhysicsShellHolder* a_taget_object, u16 a_taget_elemrnt);
-    virtual ~CPHCapture();
+    ~CPHCapture() override;
 
-    bool Failed() { return e_state == cstFree; }
-    void Release();
-    void RemoveConnection(IPhysicsShellHolder* O);
+    bool Failed() override { return e_state == cstFree; }
+    void Release() override;
+    void RemoveConnection(IPhysicsShellHolder* O) override;
 
 protected:
     CPHCharacter* m_character;
@@ -66,7 +66,7 @@ private:
         bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
 
     ///////////CPHObject/////////////////////////////
-    virtual void PhDataUpdate(dReal step);
-    virtual void PhTune(dReal step);
-    virtual void NetRelcase(CPhysicsShell* s);
+    void PhDataUpdate(dReal step) override;
+    void PhTune(dReal step) override;
+    void NetRelcase(CPhysicsShell* s) override;
 };

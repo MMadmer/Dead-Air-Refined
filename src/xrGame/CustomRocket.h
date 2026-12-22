@@ -22,7 +22,7 @@ struct SRoketContact
 class CCustomRocket : public CPhysicItem, public CPHUpdateObject
 {
 private:
-    typedef CPhysicItem inherited;
+    using inherited = CPhysicItem;
     friend CRocketLauncher;
 
 public:
@@ -30,30 +30,30 @@ public:
     //	Generic
     //////////////////////////////////////////////////////////////////////////
 
-    CCustomRocket(void);
-    virtual ~CCustomRocket(void);
+    CCustomRocket();
+    ~CCustomRocket() override;
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual bool AlwaysTheCrow() { return true; }
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    bool AlwaysTheCrow() override { return true; }
+    void reinit() override;
+    void reload(LPCSTR section) override;
 
-    virtual void OnH_A_Independent();
-    virtual void OnH_B_Independent(bool just_before_destroy);
-    virtual void OnH_B_Chield();
-    virtual void OnH_A_Chield();
-    virtual void UpdateCL();
+    void OnH_A_Independent() override;
+    void OnH_B_Independent(bool just_before_destroy) override;
+    void OnH_B_Chield() override;
+    void OnH_A_Chield() override;
+    void UpdateCL() override;
 
-    virtual bool UsedAI_Locations() { return (false); }
+    bool UsedAI_Locations() override { return (false); }
     virtual bool Useful() const { return (m_eState == eInactive); }
     //создание физической оболочки
-    virtual void activate_physic_shell();
-    virtual void create_physic_shell();
+    void activate_physic_shell() override;
+    void create_physic_shell() override;
 
-    virtual void PhDataUpdate(float step);
-    virtual void PhTune(float step);
+    void PhDataUpdate(float step) override;
+    void PhTune(float step) override;
 
     //////////////////////////////////////////////////////////////////////////
     //	Rocket Properties
@@ -72,7 +72,7 @@ public:
 
     virtual void SetLaunchParams(const Fmatrix& xform, const Fvector& vel, const Fvector& angular_vel);
 
-    virtual void OnEvent(NET_Packet& P, u16 type);
+    void OnEvent(NET_Packet& P, u16 type) override;
     bool m_bLaunched;
 
 protected:
@@ -157,6 +157,6 @@ protected:
 
     virtual void UpdateParticles();
 #ifdef DEBUG
-    virtual void deactivate_physics_shell();
+    void deactivate_physics_shell() override;
 #endif
 };

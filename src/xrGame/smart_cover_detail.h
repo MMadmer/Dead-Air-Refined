@@ -17,7 +17,7 @@ namespace smart_cover
 {
 namespace detail
 {
-typedef RestrictionSpace::CTimeIntrusiveBase intrusive_base_time;
+using intrusive_base_time = RestrictionSpace::CTimeIntrusiveBase;
 
 float parse_float(luabind::adl::object const& table, LPCSTR identifier, float const& min_threshold = flt_min,
     float const& max_threshold = flt_max);

@@ -15,8 +15,8 @@ template <typename _VertexEvaluator, typename _vertex_id_type>
 class CBaseLocationSelector<CLevelGraph, _VertexEvaluator, _vertex_id_type>
     : public CAbstractLocationSelector<CLevelGraph, _VertexEvaluator, _vertex_id_type>
 {
-    typedef CLevelGraph _Graph;
-    typedef CAbstractLocationSelector<_Graph, _VertexEvaluator, _vertex_id_type> inherited;
+    using _Graph = CLevelGraph;
+    using inherited = CAbstractLocationSelector<_Graph, _VertexEvaluator, _vertex_id_type>;
 
     // Needed for template-derived-classes.
     using inherited::m_evaluator;

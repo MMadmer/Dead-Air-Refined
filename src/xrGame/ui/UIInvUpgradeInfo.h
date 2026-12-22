@@ -28,8 +28,8 @@ class CInventoryItem;
 class UIInvUpgradeInfo final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
-    typedef inventory::upgrade::Upgrade Upgrade_type;
+    using inherited = CUIWindow;
+    using Upgrade_type = inventory::upgrade::Upgrade;
 
 public:
     UIInvUpgradeInfo();
@@ -38,7 +38,7 @@ public:
     bool init_upgrade(Upgrade_type* upgr, CInventoryItem* inv_item);
     bool is_upgrade() const { return m_upgrade != nullptr; }
     IC Upgrade_type const* get_upgrade() const { return m_upgrade; }
-    virtual void Draw();
+    void Draw() override;
 
     pcstr GetDebugType() override { return "UIInvUpgradeInfo"; }
 

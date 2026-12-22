@@ -4,13 +4,13 @@
 
 class CFryupZone : public CScriptObject
 {
-    typedef CScriptObject inherited;
+    using inherited = CScriptObject;
 
 public:
     CFryupZone();
-    virtual ~CFryupZone();
+    ~CFryupZone() override;
 
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRender() override;
 #endif
 };

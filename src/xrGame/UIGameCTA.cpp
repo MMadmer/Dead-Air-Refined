@@ -232,7 +232,7 @@ void CUIGameCTA::UpdateSkinMenu(shared_str const& teamSection)
             return;
         }
         xr_delete(m_pCurSkinMenu);
-        m_pCurSkinMenu = NULL;
+        m_pCurSkinMenu = nullptr;
     }
     m_teamSectionForSkinMenu = teamSection;
     m_pCurSkinMenu = xr_new<CUISkinSelectorWnd>(m_teamSectionForSkinMenu.c_str(), static_cast<s16>(tempPlayerState->team));
@@ -329,8 +329,8 @@ void TryToDefuseGrenadeLauncher(
     if (!weapon)
         return;
 
-    xr_vector<shared_str> const* tmp_ammo_types = NULL;
-    u8 const* tmp_ammo_type = NULL;
+    xr_vector<shared_str> const* tmp_ammo_types = nullptr;
+    u8 const* tmp_ammo_type = nullptr;
     u16 ammo_elapsed = 0;
     if (weapon->m_bGrenadeMode)
     {
@@ -392,8 +392,8 @@ void TryToDefuseWeapon(CWeapon const* weapon, TIItemContainer const& all_items, 
     if (weapon->IsGrenadeLauncherAttached())
         TryToDefuseGrenadeLauncher(tmp_gl_weapon, all_items, dest_ammo);
 
-    xr_vector<shared_str> const* tmp_ammo_types = NULL;
-    u8 const* tmp_ammo_type = NULL;
+    xr_vector<shared_str> const* tmp_ammo_types = nullptr;
+    u8 const* tmp_ammo_type = nullptr;
     u16 ammo_elapsed = 0;
     if (tmp_gl_weapon && tmp_gl_weapon->m_bGrenadeMode)
     {
@@ -697,12 +697,12 @@ void CUIGameCTA::SetDemoPlayCaption(LPCSTR str) { m_demo_play_caption->SetTextST
 void CUIGameCTA::ResetCaptions()
 {
     // bad ...
-    SetRoundResultCaption(NULL);
-    SetPressBuyMsgCaption(NULL);
-    SetPressJumpMsgCaption(NULL);
-    SetSpectatorMsgCaption(NULL);
-    SetWarmUpCaption(NULL);
-    SetTimeMsgCaption(NULL);
+    SetRoundResultCaption(nullptr);
+    SetPressBuyMsgCaption(nullptr);
+    SetPressJumpMsgCaption(nullptr);
+    SetSpectatorMsgCaption(nullptr);
+    SetWarmUpCaption(nullptr);
+    SetTimeMsgCaption(nullptr);
 }
 
 bool CUIGameCTA::IsBuySpawnShown()

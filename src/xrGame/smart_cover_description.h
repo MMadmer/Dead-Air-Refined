@@ -26,10 +26,10 @@ class action;
 class description final : private Noncopyable, public detail::intrusive_base_time
 {
 public:
-    typedef xr_vector<loophole*> Loopholes;
-    typedef smart_cover::transitions::action Action;
-    typedef xr_vector<Action*> ActionsList;
-    typedef CGraphAbstract<Loki::EmptyType, float, shared_str, ActionsList> TransitionGraph;
+    using Loopholes = xr_vector<loophole*>;
+    using Action = smart_cover::transitions::action;
+    using ActionsList = xr_vector<Action*>;
+    using TransitionGraph = CGraphAbstract<Loki::EmptyType, float, shared_str, ActionsList>;
 
 private:
     Loopholes m_loopholes;

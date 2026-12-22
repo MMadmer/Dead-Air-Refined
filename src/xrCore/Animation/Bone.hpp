@@ -429,8 +429,8 @@ private:
 //*** Shared Bone Data ****************************************************************************
 class CBoneData;
 // t-defs
-typedef xr_vector<CBoneData*> vecBones;
-typedef vecBones::iterator vecBonesIt;
+using vecBones = xr_vector<CBoneData*>;
+using vecBonesIt = vecBones::iterator;
 
 class XRCORE_API CBoneData final : public IBoneData
 {
@@ -464,7 +464,7 @@ public:
     }
     virtual ~CBoneData() = default;
 #ifdef DEBUG
-    typedef svector<int, 128> BoneDebug;
+    using BoneDebug = svector<int, 128>;
     void DebugQuery(BoneDebug& L);
 #endif
     IC void SetParentID(u16 id) { ParentID = id; }

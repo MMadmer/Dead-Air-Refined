@@ -5,12 +5,12 @@
 class CWeaponFORT : public CWeaponPistol
 {
 private:
-    typedef CWeaponPistol inherited;
+    using inherited = CWeaponPistol;
 
 protected:
 public:
     CWeaponFORT() {}
-    virtual ~CWeaponFORT() {}
+    ~CWeaponFORT() override {}
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazined);

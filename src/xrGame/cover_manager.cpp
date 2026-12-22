@@ -24,8 +24,8 @@
 
 CCoverManager::CCoverManager()
 {
-    m_covers = 0;
-    m_smart_covers_storage = 0;
+    m_covers = nullptr;
+    m_smart_covers_storage = nullptr;
     m_smart_covers_actual = false;
 }
 
@@ -201,7 +201,7 @@ void CCoverManager::remove_nearby_covers(smart_cover::cover const& cover, smart_
         m_nearest.erase(
             std::remove_if(m_nearest.begin(), m_nearest.end(), smart_cover::predicate(object)), m_nearest.end());
 
-        typedef PointVector::const_iterator const_iterator;
+        using const_iterator = PointVector::const_iterator;
         const_iterator i = m_nearest.begin();
         const_iterator e = m_nearest.end();
         for (; i != e; ++i)
@@ -233,7 +233,7 @@ CCoverManager::Cover const* CCoverManager::add_smart_cover(LPCSTR table_name, sm
 class id_predicate_less
 {
 private:
-    typedef smart_cover::cover Cover;
+    using Cover = smart_cover::cover;
 
 public:
     IC bool operator()(Cover* lhs, Cover* rhs)

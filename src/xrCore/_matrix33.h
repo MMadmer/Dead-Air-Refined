@@ -6,9 +6,9 @@
 struct Fmatrix33
 {
 public:
-    typedef Fmatrix33 Self;
-    typedef Self& SelfRef;
-    typedef const Self& SelfCRef;
+    using Self = Fmatrix33;
+    using SelfRef = Self&;
+    using SelfCRef = const Self&;
 
 public:
     union
@@ -59,7 +59,7 @@ public:
         _33 = a._33;
         return *this;
     }
-    IC SelfRef identity(void)
+    IC SelfRef identity()
     {
         _11 = 1.f;
         _12 = 0.f;
@@ -99,7 +99,7 @@ public:
         _33 = matSource._33;
         return *this;
     }
-    IC SelfRef transpose(void) // self transpose - slower
+    IC SelfRef transpose() // self transpose - slower
     {
         Fmatrix33 a;
         CopyMemory(&a, this, 9 * sizeof(float)); // save matrix

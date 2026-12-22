@@ -10,7 +10,7 @@ struct SControlMovementData : public ControlCom::IComData
 
 class CControlMovement : public CControl_ComPure<SControlMovementData>
 {
-    typedef CControl_ComPure<SControlMovementData> inherited;
+    using inherited = CControl_ComPure<SControlMovementData>;
 
     float m_velocity_current;
 

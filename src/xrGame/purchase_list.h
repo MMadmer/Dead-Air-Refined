@@ -16,7 +16,7 @@ class CGameObject;
 class CPurchaseList
 {
 public:
-    typedef AssociativeVector<shared_str, float> DEFICITS;
+    using DEFICITS = AssociativeVector<shared_str, float>;
 
 private:
     DEFICITS m_deficits;

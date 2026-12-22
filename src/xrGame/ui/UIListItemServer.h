@@ -46,7 +46,7 @@ struct LIST_SRV_ITEM
 
 class CUIListItemServer final : public CUIListBoxItem
 {
-    typedef CUIListBoxItem inherited;
+    using inherited = CUIListBoxItem;
 
 public:
     CUIListItemServer(float height);

@@ -3,7 +3,7 @@
 template <typename _Object>
 class CStateControlFire : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
     using inherited::object;
 
     u32 m_time_started;

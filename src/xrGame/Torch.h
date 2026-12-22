@@ -9,7 +9,7 @@ class CNightVisionEffector;
 class CTorch : public CInventoryItemObject
 {
 private:
-    typedef CInventoryItemObject inherited;
+    using inherited = CInventoryItemObject;
 
 protected:
     float fBrightness;
@@ -36,19 +36,19 @@ private:
 
 public:
     CTorch();
-    virtual ~CTorch();
+    ~CTorch() override;
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P); // export to server
-    virtual void net_Import(NET_Packet& P); // import from server
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Export(NET_Packet& P) override; // export to server
+    void net_Import(NET_Packet& P) override; // import from server
 
-    virtual void OnH_A_Chield();
-    virtual void OnH_B_Independent(bool just_before_destroy);
-    virtual void OnMoveToRuck(const SInvItemPlace& prev);
+    void OnH_A_Chield() override;
+    void OnH_B_Independent(bool just_before_destroy) override;
+    void OnMoveToRuck(const SInvItemPlace& prev) override;
 
-    virtual void UpdateCL();
+    void UpdateCL() override;
 
     void Switch();
     void Switch(bool light_on);
@@ -80,10 +80,10 @@ public:
     void SetTorch2OffsetY(float value);
     void SetTorch2OffsetZ(float value);
 
-    virtual bool can_be_attached() const;
+    bool can_be_attached() const override;
 
     // CAttachableItem
-    virtual void enable(bool value);
+    void enable(bool value) override;
 
 public:
     void SwitchNightVision();
@@ -107,12 +107,12 @@ protected:
     };
 
 public:
-    virtual bool use_parent_ai_locations() const { return (!H_Parent()); }
-    virtual void create_physic_shell();
-    virtual void activate_physic_shell();
-    virtual void setup_physic_shell();
+    bool use_parent_ai_locations() const override { return (!H_Parent()); }
+    void create_physic_shell() override;
+    void activate_physic_shell() override;
+    void setup_physic_shell() override;
 
-    virtual void afterDetach();
+    void afterDetach() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);

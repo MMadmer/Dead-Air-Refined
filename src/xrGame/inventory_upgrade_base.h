@@ -66,7 +66,7 @@ public:
     virtual void highlight_down(){};
 
 protected:
-    typedef xr_vector<Group*> Groups_type;
+    using Groups_type = xr_vector<Group*>;
 
 private:
     shared_str m_id;

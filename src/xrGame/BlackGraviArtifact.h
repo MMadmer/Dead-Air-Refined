@@ -18,25 +18,25 @@ private:
     collide::rq_results rq_storage;
 
 private:
-    typedef CGraviArtefact inherited;
+    using inherited = CGraviArtefact;
 
 public:
-    CBlackGraviArtefact(void);
-    virtual ~CBlackGraviArtefact(void);
+    CBlackGraviArtefact();
+    ~CBlackGraviArtefact() override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
+    bool net_Spawn(CSE_Abstract* DC) override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
-    virtual void Hit(SHit* pHDS);
+    void Hit(SHit* pHDS) override;
 
-    virtual void feel_touch_new(IGameObject* O);
-    virtual void feel_touch_delete(IGameObject* O);
-    virtual bool feel_touch_contact(IGameObject* O);
+    void feel_touch_new(IGameObject* O) override;
+    void feel_touch_delete(IGameObject* O) override;
+    bool feel_touch_contact(IGameObject* O) override;
 
 protected:
-    virtual void net_Relcase(IGameObject* O);
-    virtual void UpdateCLChild();
+    void net_Relcase(IGameObject* O) override;
+    void UpdateCLChild() override;
 
     //гравитационный удар по всем объектам в зоне досягаемости
     void GraviStrike();

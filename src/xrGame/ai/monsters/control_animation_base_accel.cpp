@@ -57,7 +57,7 @@ bool CControlAnimationBase::accel_chain_get(
         auto IT_B = I->begin();
         auto IT_E = I->end();
         auto best_anim = IT_E;
-        SVelocityParam* best_param = 0;
+        SVelocityParam* best_param = nullptr;
 
         bool found = false;
 

@@ -12,7 +12,7 @@
 
 class CAgentManager;
 
-typedef CActionBase<CAgentManager> CAgentManagerActionBase;
+using CAgentManagerActionBase = CActionBase<CAgentManager>;
 
 //////////////////////////////////////////////////////////////////////////
 // CAgentManagerActionNoOrders
@@ -21,11 +21,11 @@ typedef CActionBase<CAgentManager> CAgentManagerActionBase;
 class CAgentManagerActionNoOrders : public CAgentManagerActionBase
 {
 protected:
-    typedef CAgentManagerActionBase inherited;
+    using inherited = CAgentManagerActionBase;
 
 public:
     CAgentManagerActionNoOrders(CAgentManager* object, LPCSTR action_name = "");
-    virtual void finalize();
+    void finalize() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -35,7 +35,7 @@ public:
 class CAgentManagerActionGatherItems : public CAgentManagerActionBase
 {
 protected:
-    typedef CAgentManagerActionBase inherited;
+    using inherited = CAgentManagerActionBase;
 
 public:
     CAgentManagerActionGatherItems(CAgentManager* object, LPCSTR action_name = "");
@@ -48,13 +48,13 @@ public:
 class CAgentManagerActionKillEnemy : public CAgentManagerActionBase
 {
 protected:
-    typedef CAgentManagerActionBase inherited;
+    using inherited = CAgentManagerActionBase;
 
 public:
     CAgentManagerActionKillEnemy(CAgentManager* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void finalize();
-    virtual void execute();
+    void initialize() override;
+    void finalize() override;
+    void execute() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -64,10 +64,10 @@ public:
 class CAgentManagerActionReactOnDanger : public CAgentManagerActionBase
 {
 protected:
-    typedef CAgentManagerActionBase inherited;
+    using inherited = CAgentManagerActionBase;
 
 public:
     CAgentManagerActionReactOnDanger(CAgentManager* object, LPCSTR action_name = "");
-    virtual void initialize();
-    virtual void execute();
+    void initialize() override;
+    void execute() override;
 };

@@ -7,11 +7,11 @@ template <class T>
 struct _rect
 {
 public:
-    typedef T TYPE;
-    typedef _rect<T> Self;
-    typedef Self& SelfRef;
-    typedef const Self& SelfCRef;
-    typedef _vector2<T> Tvector;
+    using TYPE = T;
+    using Self = _rect<T>;
+    using SelfRef = Self&;
+    using SelfCRef = const Self&;
+    using Tvector = _vector2<T>;
 
 public:
     union

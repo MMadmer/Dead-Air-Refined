@@ -4,11 +4,11 @@
 
 class CF1 : public CGrenade
 {
-    typedef CGrenade inherited;
+    using inherited = CGrenade;
 
 public:
     CF1() {}
-    virtual ~CF1() {}
+    ~CF1() override {}
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject, CExplosive);

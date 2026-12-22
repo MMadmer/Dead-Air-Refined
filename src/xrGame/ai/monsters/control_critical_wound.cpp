@@ -45,5 +45,5 @@ bool CControlCriticalWound::check_start_conditions()
 void CControlCriticalWound::on_event(ControlCom::EEventType type, ControlCom::IEventData* dat)
 {
     if (type == ControlCom::eventAnimationEnd)
-        m_man->notify(ControlCom::eventCriticalWoundEnd, 0);
+        m_man->notify(ControlCom::eventCriticalWoundEnd, nullptr);
 }

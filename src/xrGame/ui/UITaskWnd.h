@@ -22,7 +22,7 @@ class UIHint;
 class CUITaskWnd final : public CUIWindow, public CUIWndCallback
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
     CUIStatic* m_center_background{};
     CUIStatic* m_right_bottom_background{};
@@ -55,10 +55,10 @@ public:
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
     bool Init();
-    virtual void Update();
-    virtual void Draw();
+    void Update() override;
+    void Draw() override;
     void DrawHint();
-    virtual void Show(bool status);
+    void Show(bool status) override;
 
     void ReloadTaskInfo();
     void Switch_ShowMapLegend() const;
@@ -96,7 +96,7 @@ private:
 class CUITaskItem final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
     AssociativeVector<shared_str, CUIStatic*> m_info;
     CGameTask* m_owner{};
@@ -104,11 +104,11 @@ private:
 public:
     CUITaskItem();
 
-    virtual void OnFocusReceive();
-    virtual void OnFocusLost();
-    virtual void Update();
-    virtual void OnMouseScroll(float iDirection);
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    void OnFocusReceive() override;
+    void OnFocusLost() override;
+    void Update() override;
+    void OnMouseScroll(float iDirection) override;
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
 
     void Init(CUIXml& uiXml, LPCSTR path);

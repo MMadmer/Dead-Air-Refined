@@ -16,7 +16,7 @@ int const it_max = ALife::infl_max_count - 1;
 class CUIHudStatesWnd final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     //-	typedef ALife::EInfluenceType	EIndicatorType;
 
     CUIStatic* m_back;
@@ -88,7 +88,7 @@ public:
 
     void InitFromXml(CUIXml& xml, LPCSTR path);
     void Load_section();
-    virtual void Update();
+    void Update() override;
     //	virtual void	Draw				();
 
     void on_connected();

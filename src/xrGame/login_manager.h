@@ -63,7 +63,7 @@ public:
     void save_remember_me_to_registry(bool remember);
     bool get_remember_me_from_registry();
 
-    typedef char unique_nick_t[GP_UNIQUENICK_LEN];
+    using unique_nick_t = char[GP_UNIQUENICK_LEN];
 
     void set_unique_nick(char const* new_unick, login_operation_cb logincb);
     void stop_setting_unique_nick();
@@ -73,7 +73,7 @@ public:
     void forgot_password(char const* url);
 
 private:
-    typedef parameters_tuple3<shared_str, shared_str, shared_str> login_params_t;
+    using login_params_t = parameters_tuple3<shared_str, shared_str, shared_str>;
     void login_raw(login_params_t const& login_args, login_operation_cb logincb);
     void release_login(profile const*, char const*);
     void reinit_connection_tasks();
@@ -81,7 +81,7 @@ private:
         &login_manager::release_login>
         m_login_qam;
 
-    typedef parameters_tuple1<shared_str> set_unick_params_t;
+    using set_unick_params_t = parameters_tuple1<shared_str>;
     void set_unique_nick_raw(set_unick_params_t const& new_unick, login_operation_cb logincb);
     void release_set_unique_nick(profile const*, char const*){};
     queued_async_method<login_manager, set_unick_params_t, login_operation_cb, &login_manager::set_unique_nick_raw,

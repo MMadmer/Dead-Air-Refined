@@ -21,7 +21,7 @@ void CUITabControl::SetCurrentOptValue()
 {
     shared_str v = GetOptStringValue();
     CUITabButton* b = GetButtonById(v);
-    if (NULL == b)
+    if (!b)
     {
 #ifndef MASTER_GOLD
         Msg("! tab named [%s] doesnt exist", v.c_str());
@@ -166,15 +166,15 @@ void CUITabControl::OnTabChange(const shared_str& sCur, const shared_str& sPrev)
     CUITabButton* tb_cur = GetButtonById(sCur);
     CUITabButton* tb_prev = GetButtonById(sPrev);
     if (tb_prev)
-        tb_prev->SendMessage(tb_cur, TAB_CHANGED, NULL);
+        tb_prev->SendMessage(tb_cur, TAB_CHANGED, nullptr);
 
     if (tb_cur)
-        tb_cur->SendMessage(tb_cur, TAB_CHANGED, NULL);
+        tb_cur->SendMessage(tb_cur, TAB_CHANGED, nullptr);
 
     // Unlike every other options control, a tab reaches its message target from
     // SetCurrentOptValue with no user input; an orphaned row has none to reach.
     if (CUIWindow* target = GetMessageTarget())
-        target->SendMessage(this, TAB_CHANGED, NULL);
+        target->SendMessage(this, TAB_CHANGED, nullptr);
 }
 
 int CUITabControl::GetActiveIndex() const

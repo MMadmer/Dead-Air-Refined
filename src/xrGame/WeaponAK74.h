@@ -5,11 +5,11 @@
 class CWeaponAK74 : public CWeaponMagazinedWGrenade
 {
 private:
-    typedef CWeaponMagazinedWGrenade inherited;
+    using inherited = CWeaponMagazinedWGrenade;
 
 public:
     CWeaponAK74(ESoundTypes eSoundType = SOUND_TYPE_WEAPON_SUBMACHINEGUN);
-    virtual ~CWeaponAK74();
+    ~CWeaponAK74() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponMagazinedWGrenade);

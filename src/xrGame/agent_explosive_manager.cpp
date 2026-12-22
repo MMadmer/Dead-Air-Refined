@@ -54,7 +54,7 @@ void CAgentExplosiveManager::register_explosive(const CExplosive* explosive, con
     }
 
     m_explosives_to_remove.push_back(game_object->ID());
-    m_explosives.push_back(CDangerExplosive(explosive, game_object, 0, Device.dwTimeGlobal));
+    m_explosives.push_back(CDangerExplosive(explosive, game_object, nullptr, Device.dwTimeGlobal));
 
     u32 interval = AFTER_GRENADE_DESTROYED_INTERVAL;
     const CMissile* missile = smart_cast<const CMissile*>(explosive);
@@ -72,7 +72,7 @@ void CAgentExplosiveManager::register_explosive(const CExplosive* explosive, con
 bool CAgentExplosiveManager::process_explosive(CMemberOrder& member)
 {
     float min_dist_sqr = flt_max;
-    CDangerExplosive* best_grenade = 0;
+    CDangerExplosive* best_grenade = nullptr;
     xr_vector<CDangerExplosive>::iterator I = m_explosives.begin();
     xr_vector<CDangerExplosive>::iterator E = m_explosives.end();
     for (; I != E; ++I)

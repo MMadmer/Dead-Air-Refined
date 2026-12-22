@@ -10,16 +10,16 @@
 class CGraviArtefact : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CGraviArtefact(void);
-    virtual ~CGraviArtefact(void);
+    CGraviArtefact();
+    ~CGraviArtefact() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
-    virtual void UpdateCLChild();
+    void UpdateCLChild() override;
     //параметры артефакта
     float m_fJumpHeight;
     float m_fEnergy;

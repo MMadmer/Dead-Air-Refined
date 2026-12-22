@@ -6,7 +6,7 @@ class CParticlesObject;
 
 class CPhantom : public CEntity
 {
-    typedef CEntity inherited;
+    using inherited = CEntity;
 
 private:
     enum EState
@@ -65,28 +65,28 @@ private:
 
 public:
     CPhantom();
-    virtual ~CPhantom();
+    ~CPhantom() override;
 
-    virtual void Load(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
+    void Load(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
 
-    virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
-    virtual void save(NET_Packet& output_packet);
-    virtual void load(IReader& input_packet);
+    void net_Export(NET_Packet& P) override;
+    void net_Import(NET_Packet& P) override;
+    void save(NET_Packet& output_packet) override;
+    void load(IReader& input_packet) override;
 
-    virtual void shedule_Update(u32 DT);
-    virtual void UpdateCL();
+    void shedule_Update(u32 DT) override;
+    void UpdateCL() override;
 
-    virtual void HitSignal(float HitAmount, Fvector& local_dir, IGameObject* who, s16 element) {}
-    virtual void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir) {}
-    virtual void Hit(SHit* pHDS);
+    void HitSignal(float HitAmount, Fvector& local_dir, IGameObject* who, s16 element) override {}
+    void HitImpulse(float amount, Fvector& vWorldDir, Fvector& vLocalDir) override {}
+    void Hit(SHit* pHDS) override;
 
-    virtual bool IsVisibleForHUD() override { return false; }
-    virtual bool IsVisibleForZones() { return false; }
-    virtual bool UsedAI_Locations() { return false; }
-    virtual CEntity* cast_entity() { return this; }
+    bool IsVisibleForHUD() override { return false; }
+    bool IsVisibleForZones() override { return false; }
+    bool UsedAI_Locations() override { return false; }
+    CEntity* cast_entity() override { return this; }
 
     void SetEnemy(IGameObject* enemy) { m_enemy = enemy; } //Alundaio
 };

@@ -86,7 +86,7 @@ void CBlender_deffer_aref::Compile(CBlender_Compile& C)
         {
         case SE_R2_NORMAL_HQ: // deffer
 
-            uber_deffer(C, true, "base", "base", true, 0, true);
+            uber_deffer(C, true, "base", "base", true, nullptr, true);
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
             C.r_End();
@@ -94,7 +94,7 @@ void CBlender_deffer_aref::Compile(CBlender_Compile& C)
 
         case SE_R2_NORMAL_LQ: // deffer
 
-            uber_deffer(C, false, "base", "base", true, 0, true);
+            uber_deffer(C, false, "base", "base", true, nullptr, true);
             C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
             C.r_StencilRef(0x01);
             C.r_End();

@@ -247,7 +247,7 @@ CMemberOrder* CAgentMemberManager::get_member(const ALife::_OBJECT_ID& object_id
 {
     iterator I = std::find_if(members().begin(), members().end(), CMemberPredicate2(object_id));
     if (I == members().end())
-        return (0);
+        return (nullptr);
 
     return (&**I);
 }
@@ -257,7 +257,7 @@ bool CAgentMemberManager::can_throw_grenade(const Fvector& location) const
     if (Device.dwTimeGlobal <= m_last_throw_time + m_throw_time_interval)
         return (false);
 
-    typedef CAgentMemberManager::MEMBER_STORAGE MEMBER_STORAGE;
+    using MEMBER_STORAGE = CAgentMemberManager::MEMBER_STORAGE;
     const float member_danger_radius_sqr = _sqr(5.f);
     const float cover_danger_radius_sqr = _sqr(5.f);
     MEMBER_STORAGE::const_iterator I = members().begin();

@@ -118,7 +118,7 @@ TTime CMonsterHitMemory::get_last_hit_time() const
 IGameObject* CMonsterHitMemory::get_last_hit_object() const
 {
     SMonsterHit last_hit;
-    last_hit.object = 0;
+    last_hit.object = nullptr;
     last_hit.time = 0;
 
     for (u32 i = 0; i < m_hits.size(); i++)

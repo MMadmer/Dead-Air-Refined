@@ -13,7 +13,7 @@ IC CScriptHit::CScriptHit()
     m_fPower = 100;
     m_tDirection.set(1, 0, 0);
     m_caBoneName = "";
-    m_tpDraftsman = 0;
+    m_tpDraftsman = nullptr;
     m_fImpulse = 100;
     m_tHitType = ALife::eHitTypeWound;
 }

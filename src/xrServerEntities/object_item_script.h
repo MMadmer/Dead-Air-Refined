@@ -15,7 +15,7 @@
 class CObjectItemScript : public CObjectItemAbstract
 {
 protected:
-    typedef CObjectItemAbstract inherited;
+    using inherited = CObjectItemAbstract;
 
 protected:
     mutable luabind::functor<ObjectFactory::ClientObjectBaseClass*, luabind::policy::adopt<0>> m_client_creator;
@@ -26,7 +26,7 @@ public:
         const CLASS_ID& clsid, LPCSTR script_clsid);
 
     CObjectItemScript(luabind::object creator, const CLASS_ID& clsid, LPCSTR script_clsid);
-    virtual ObjectFactory::ClientObjectBaseClass* client_object() const;
+    ObjectFactory::ClientObjectBaseClass* client_object() const override;
 
-    virtual ObjectFactory::ServerObjectBaseClass* server_object(LPCSTR section) const;
+    ObjectFactory::ServerObjectBaseClass* server_object(LPCSTR section) const override;
 };

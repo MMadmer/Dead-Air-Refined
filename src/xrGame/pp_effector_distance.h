@@ -6,7 +6,7 @@
 //////////////////////////////////////////////////////////////////////////
 class CPPEffectorDistance : public CPPEffectorController
 {
-    typedef CPPEffectorController inherited;
+    using inherited = CPPEffectorController;
 
     float m_r_min_perc; // min_radius (percents [0..1])
     float m_r_max_perc; // max_radius (percents [0..1])
@@ -14,12 +14,12 @@ class CPPEffectorDistance : public CPPEffectorController
     float m_dist;
 
 public:
-    virtual void load(LPCSTR section);
+    void load(LPCSTR section) override;
     IC void set_radius(float r) { m_radius = r; }
     IC void set_current_dist(float dist) { m_dist = dist; }
-    virtual bool check_completion();
-    virtual bool check_start_conditions();
-    virtual void update_factor();
+    bool check_completion() override;
+    bool check_start_conditions() override;
+    void update_factor() override;
 
-    virtual CPPEffectorControlled* create_effector();
+    CPPEffectorControlled* create_effector() override;
 };

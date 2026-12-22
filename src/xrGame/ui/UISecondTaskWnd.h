@@ -29,19 +29,19 @@ class UIHint;
 class UITaskListWnd final : public CUIWindow, public CUIWndCallback
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     UITaskListWnd();
 
     void init_from_xml(CUIXml& xml, LPCSTR path);
 
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual void OnMouseScroll(float iDirection);
-    virtual void Show(bool status);
-    virtual void OnFocusReceive();
-    virtual void OnFocusLost();
-    virtual void Update();
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    void OnMouseScroll(float iDirection) override;
+    void Show(bool status) override;
+    void OnFocusReceive() override;
+    void OnFocusLost() override;
+    void Update() override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
 
     void ShowOnlySecondaryTasks(bool mode) { m_show_only_secondary_tasks = mode; }
@@ -78,7 +78,7 @@ private: // m_
 class UITaskListWndItem final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     UITaskListWndItem();
@@ -86,11 +86,11 @@ public:
     bool init_task(CGameTask* task, UITaskListWnd* parent);
     IC u32 get_priority_task() const;
 
-    virtual void OnFocusReceive();
-    virtual void OnFocusLost();
-    virtual void Update();
+    void OnFocusReceive() override;
+    void OnFocusLost() override;
+    void Update() override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
     void Focus() const;

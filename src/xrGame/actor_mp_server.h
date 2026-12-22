@@ -7,7 +7,7 @@
 class CSE_ActorMP : public CSE_ALifeCreatureActor
 {
 private:
-    typedef CSE_ALifeCreatureActor inherited;
+    using inherited = CSE_ALifeCreatureActor;
 
 private:
     actor_mp_state_holder m_state_holder;
@@ -18,13 +18,13 @@ private:
 
 public:
     CSE_ActorMP(LPCSTR section);
-    virtual void UPDATE_Read(NET_Packet& packet);
-    virtual void UPDATE_Write(NET_Packet& packet);
-    virtual void STATE_Read(NET_Packet& packet, u16 size);
-    virtual void STATE_Write(NET_Packet& packet);
-    virtual BOOL Net_Relevant();
+    void UPDATE_Read(NET_Packet& packet) override;
+    void UPDATE_Write(NET_Packet& packet) override;
+    void STATE_Read(NET_Packet& packet, u16 size) override;
+    void STATE_Write(NET_Packet& packet) override;
+    BOOL Net_Relevant() override;
 
-    virtual void on_death(CSE_Abstract* killer);
+    void on_death(CSE_Abstract* killer) override;
 };
 
 #endif // ACTOR_MP_SERVER_H

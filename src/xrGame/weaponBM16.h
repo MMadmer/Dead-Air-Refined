@@ -4,22 +4,22 @@
 
 class CWeaponBM16 : public CWeaponShotgun
 {
-    typedef CWeaponShotgun inherited;
+    using inherited = CWeaponShotgun;
 
 public:
-    virtual ~CWeaponBM16();
-    virtual void Load(LPCSTR section);
+    ~CWeaponBM16() override;
+    void Load(LPCSTR section) override;
 
 protected:
-    virtual void PlayAnimShoot();
-    virtual void PlayAnimReload();
-    virtual void PlayReloadSound();
-    virtual void PlayAnimIdle();
-    virtual void PlayAnimIdleMoving();
-    virtual void PlayAnimIdleSprint();
-    virtual void PlayAnimShow();
-    virtual void PlayAnimHide();
-    virtual void PlayAnimBore();
+    void PlayAnimShoot() override;
+    void PlayAnimReload() override;
+    void PlayReloadSound() override;
+    void PlayAnimIdle() override;
+    void PlayAnimIdleMoving() override;
+    void PlayAnimIdleSprint() override;
+    void PlayAnimShow() override;
+    void PlayAnimHide() override;
+    void PlayAnimBore() override;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CWeaponShotgun);

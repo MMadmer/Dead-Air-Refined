@@ -101,7 +101,7 @@ bool CCustomDetector::CheckCompatibility(CHudItem* itm)
     if (!inherited::CheckCompatibility(itm))
         return false;
 
-    if (!CheckCompatibilityInt(itm, NULL))
+    if (!CheckCompatibilityInt(itm, nullptr))
     {
         HideDetector(true);
         return false;
@@ -134,7 +134,7 @@ void CCustomDetector::ToggleDetector(bool bFastMode)
     if (GetState() == eHidden)
     {
         PIItem iitem = m_pInventory->ActiveItem();
-        CHudItem* itm = (iitem) ? iitem->cast_hud_item() : NULL;
+        CHudItem* itm = (iitem) ? iitem->cast_hud_item() : nullptr;
         u16 slot_to_activate = NO_ACTIVE_SLOT;
 
         if (CheckCompatibilityInt(itm, &slot_to_activate))
@@ -274,7 +274,7 @@ void CCustomDetector::OnActiveItem() { return; }
 void CCustomDetector::OnHiddenItem() {}
 CCustomDetector::CCustomDetector()
 {
-    m_ui = NULL;
+    m_ui = nullptr;
     m_bFastAnimMode = false;
     m_bNeedActivation = false;
     m_light_anim = nullptr;
@@ -461,8 +461,8 @@ void CCustomDetector::UpdateVisibility()
         bool bClimb = ((Actor()->MovingState() & mcClimb) != 0);
         if (!bClimb)
         {
-            CHudItem* huditem = (i0) ? i0->m_parent_hud_item : NULL;
-            bool bChecked = !huditem || CheckCompatibilityInt(huditem, 0);
+            CHudItem* huditem = (i0) ? i0->m_parent_hud_item : nullptr;
+            bool bChecked = !huditem || CheckCompatibilityInt(huditem, nullptr);
 
             if (bChecked)
                 ShowDetector(true);

@@ -123,9 +123,7 @@ template <typename _object_type, bool _reverse_search, typename _world_operator,
     typename _world_operator_ptr, typename _condition_evaluator_ptr>
 class CActionPlanner;
 
-typedef CActionPlanner<CScriptGameObject, false, CActionBase<CScriptGameObject>, CPropertyEvaluator<CScriptGameObject>,
-    CActionBase<CScriptGameObject>*, CPropertyEvaluator<CScriptGameObject>*>
-    script_planner;
+using script_planner = CActionPlanner<CScriptGameObject, false, CActionBase<CScriptGameObject>, CPropertyEvaluator<CScriptGameObject>, CActionBase<CScriptGameObject>*, CPropertyEvaluator<CScriptGameObject>*>;
 
 class CScriptGameObject;
 

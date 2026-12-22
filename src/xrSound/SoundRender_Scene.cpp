@@ -77,7 +77,7 @@ void CSoundRender_Scene::set_geometry_som(IReader* I)
     ZoneScoped;
 
     xr_delete(geom_SOM);
-    if (nullptr == I)
+    if (!I)
         return;
 
     // check version
@@ -124,7 +124,7 @@ void CSoundRender_Scene::set_geometry_env(IReader* I)
     ZoneScoped;
 
     xr_delete(geom_ENV);
-    if (nullptr == I)
+    if (!I)
         return;
     const auto envLib = SoundRender->Parent.get_env_library();
     if (!envLib)
@@ -307,7 +307,7 @@ void CSoundRender_Scene::object_relcase(IGameObject* obj)
             if (emit)
                 if (emit->owner_data)
                     if (obj == emit->owner_data->g_object)
-                        emit->owner_data->g_object = 0;
+                        emit->owner_data->g_object = nullptr;
         }
     }
 }
@@ -318,7 +318,7 @@ float CSoundRender_Scene::get_occlusion_to(const Fvector& hear_pt, const Fvector
 
     float occ_value = 1.f;
 
-    if (nullptr != geom_SOM)
+    if (geom_SOM)
     {
         // Calculate RAY params
         Fvector pos, dir;
@@ -366,7 +366,7 @@ float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, Fvector* occ)
     const float range = dir.magnitude();
     dir.div(range);
 
-    if (nullptr != geom_MODEL)
+    if (geom_MODEL)
     {
         bool bNeedFullTest = true;
         // 1. Check cached polygon
@@ -393,7 +393,7 @@ float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, Fvector* occ)
             }
         }
     }
-    if (nullptr != geom_SOM)
+    if (geom_SOM)
     {
         geom_DB.ray_query(CDB::OPT_CULL, geom_SOM, base, dir, range);
         const auto r_cnt = geom_DB.r_count();
@@ -412,7 +412,7 @@ float CSoundRender_Scene::get_occlusion(const Fvector& P, float R, Fvector* occ)
 
 void CSoundRender_Scene::set_user_env(CSound_environment* E)
 {
-    if (0 == E && !bUserEnvironment)
+    if (!E && !bUserEnvironment)
         return;
 
     if (E)

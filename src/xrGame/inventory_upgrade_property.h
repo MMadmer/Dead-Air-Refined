@@ -18,10 +18,10 @@ namespace upgrade
 class Property : private Noncopyable
 {
 public:
-    typedef xr_vector<shared_str> FunctorParams_type;
+    using FunctorParams_type = xr_vector<shared_str>;
 
 private:
-    typedef detail::functor2<LPCSTR> StrFunctor;
+    using StrFunctor = detail::functor2<LPCSTR>;
 
 public:
     Property();

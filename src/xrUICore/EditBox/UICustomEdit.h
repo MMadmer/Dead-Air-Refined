@@ -22,16 +22,16 @@ public:
     void Init(u32 max_char_count, bool number_only_mode = false, bool read_mode = false, bool fn_mode = false);
 
     virtual void InitCustomEdit(Fvector2 pos, Fvector2 size);
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
     bool OnTextInput(pcstr text) override;
 
-    virtual void Update();
-    virtual void Draw();
-    virtual void Show(bool status);
+    void Update() override;
+    void Draw() override;
+    void Show(bool status) override;
 
     void CaptureFocus(bool bCapture);
     // the player is typing into it
@@ -41,7 +41,7 @@ public:
     void SetText(LPCSTR str) override;
     LPCSTR GetText() const override;
 
-    virtual void Enable(bool status);
+    void Enable(bool status) override;
 
     void SetPasswordMode(bool mode = true);
     void SetMultilineMode(bool mode = true);
@@ -58,7 +58,7 @@ protected:
     void insert_newline();
 
 protected:
-    typedef fastdelegate::FastDelegate0<void> Callback;
+    using Callback = fastdelegate::FastDelegate0<void>;
 
     static constexpr size_t EDIT_BUF_SIZE = 256;
 

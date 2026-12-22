@@ -26,11 +26,11 @@ protected:
 
         MAX_DEF_TEX
     };
-    typedef struct
+    struct TEX_INFO
     {
         ui_shader sh;
         Frect rect;
-    } TEX_INFO;
+    };
 
     static void InitTexInfo();
     static void FreeTexInfo();

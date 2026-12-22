@@ -20,6 +20,6 @@ public:
         Reset();
     }
 
-    virtual void Reset() override { alertPos = initialAlertPos; }
-    virtual void Print(class IGameFont& font, const char* format, ...) override;
+    void Reset() override { alertPos = initialAlertPos; }
+    void Print(class IGameFont& font, const char* format, ...) override;
 };

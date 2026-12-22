@@ -107,8 +107,8 @@ public:
     };
 
 public:
-    typedef std::pair<CSoundCollectionParamsFull, CSoundCollection*> SOUND_COLLECTION;
-    typedef AssociativeVector<u32, SOUND_COLLECTION> SOUND_COLLECTIONS;
+    using SOUND_COLLECTION = std::pair<CSoundCollectionParamsFull, CSoundCollection*>;
+    using SOUND_COLLECTIONS = AssociativeVector<u32, SOUND_COLLECTION>;
 
 private:
     SOUND_COLLECTIONS m_sounds;

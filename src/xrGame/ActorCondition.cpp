@@ -63,7 +63,7 @@ CActorCondition::CActorCondition(CActor* object) : inherited(object)
     VERIFY(object);
     m_object = object;
     m_condition_flags.zero();
-    m_death_effector = NULL;
+    m_death_effector = nullptr;
 
     m_zone_max_power[ALife::infl_rad] = 1.0f;
     m_zone_max_power[ALife::infl_fire] = 1.0f;
@@ -520,7 +520,7 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
 
     if (pda)
     {
-        typedef xr_vector<IGameObject*> monsters;
+        using monsters = xr_vector<IGameObject*>;
 
         for (monsters::const_iterator it = pda->feel_touch.begin(); it != pda->feel_touch.end(); ++it)
         {
@@ -692,7 +692,7 @@ void CActorCondition::UpdateSatiety()
 CWound* CActorCondition::ConditionHit(SHit* pHDS)
 {
     if (GodMode())
-        return NULL;
+        return nullptr;
     const float radiation_before = m_fDeltaRadiation;
     const float psy_before = m_fDeltaPsyHealth;
     const float health_before = m_fDeltaHealth;
@@ -1118,7 +1118,7 @@ bool CActorCondition::ApplyInfluence(const SMedicineInfluenceValues& V, const sh
 
             shared_str snd_name = pSettings->r_string(sect, "use_sound");
             m_use_sound.create(snd_name.c_str(), st_Effect, sg_SourceType);
-            m_use_sound.play(NULL, sm_2D | sm_IgnoreTimeFactor);
+            m_use_sound.play(nullptr, sm_2D | sm_IgnoreTimeFactor);
         }
     }
 
@@ -1142,7 +1142,7 @@ bool CActorCondition::ApplyBooster(const SBooster& B, const shared_str& sect)
 
                 shared_str snd_name = pSettings->r_string(sect, "use_sound");
                 m_use_sound.create(snd_name.c_str(), st_Effect, sg_SourceType);
-                m_use_sound.play(NULL, sm_2D | sm_IgnoreTimeFactor);
+                m_use_sound.play(nullptr, sm_2D | sm_IgnoreTimeFactor);
             }
         }
 
@@ -1171,7 +1171,7 @@ CActorDeathEffector::CActorDeathEffector(CActorCondition* parent, LPCSTR sect) /
     disable_input();
     LPCSTR snd = pSettings->r_string(sect, "snd");
     m_death_sound.create(snd, st_Effect, 0);
-    m_death_sound.play_at_pos(0, Fvector().set(0, 0, 0), sm_2D);
+    m_death_sound.play_at_pos(nullptr, Fvector().set(0, 0, 0), sm_2D);
 
     SBaseEffector* pe = Actor()->Cameras().GetPPEffector((EEffectorPPType)effActorDeath);
     pe->m_on_b_remove_callback = SBaseEffector::CB_ON_B_REMOVE(this, &CActorDeathEffector::OnPPEffectorReleased);

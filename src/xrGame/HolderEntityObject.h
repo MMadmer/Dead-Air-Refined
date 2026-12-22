@@ -7,8 +7,8 @@ class CCameraBase;
 
 class CHolderEntityObject final : public CPhysicsShellHolder, public CHolderCustom
 {
-    typedef CPhysicsShellHolder inheritedPH;
-    typedef CHolderCustom inheritedHolder;
+    using inheritedPH = CPhysicsShellHolder;
+    using inheritedHolder = CHolderCustom;
 
 private:
     CCameraBase* camera;

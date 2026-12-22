@@ -39,7 +39,7 @@ class CPHMoveStorage
     GEOM_STORAGE m_trace_geometries;
 
 public:
-    typedef CPHPositionsPairs iterator;
+    using iterator = CPHPositionsPairs;
     iterator begin() { return CPHPositionsPairs(m_trace_geometries.begin()); }
     iterator end() { return CPHPositionsPairs(m_trace_geometries.end()); }
     bool empty() const { return m_trace_geometries.empty(); }

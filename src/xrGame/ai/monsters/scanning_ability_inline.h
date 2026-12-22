@@ -111,7 +111,7 @@ void CScanningAbilityAbstract::schedule_update()
                 if (object->can_scan)
                 {
                     // играть звук
-                    sound_scan.play_at_pos(0, scan_obj->Position());
+                    sound_scan.play_at_pos(nullptr, scan_obj->Position());
 
                     // постпроцесс
                     // TODO: make this postprocess with static check (only one for all scanners)

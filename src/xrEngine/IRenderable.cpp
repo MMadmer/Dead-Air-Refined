@@ -9,8 +9,8 @@
 RenderableBase::RenderableBase()
 {
     renderable.xform.identity();
-    renderable.visual = NULL;
-    renderable.pROS = NULL;
+    renderable.visual = nullptr;
+    renderable.pROS = nullptr;
     renderable.pROS_Allowed = true;
     renderable.invisible = false;
     renderable.hud = false;
@@ -26,13 +26,13 @@ RenderableBase::~RenderableBase()
     GEnv.Render->model_Delete(renderable.visual);
     if (renderable.pROS)
         GEnv.Render->ros_destroy(renderable.pROS);
-    renderable.visual = NULL;
-    renderable.pROS = NULL;
+    renderable.visual = nullptr;
+    renderable.pROS = nullptr;
 }
 
 IRender_ObjectSpecific* RenderableBase::renderable_ROS()
 {
-    if (0 == renderable.pROS && renderable.pROS_Allowed)
+    if (!renderable.pROS && renderable.pROS_Allowed)
         renderable.pROS = GEnv.Render->ros_create(this);
     return renderable.pROS;
 }

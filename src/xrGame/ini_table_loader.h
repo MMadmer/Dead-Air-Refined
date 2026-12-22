@@ -25,8 +25,8 @@ public:
     CIni_Table();
     ~CIni_Table();
 
-    typedef xr_vector<T_ITEM> ITEM_VECTOR;
-    typedef xr_vector<ITEM_VECTOR> ITEM_TABLE;
+    using ITEM_VECTOR = xr_vector<T_ITEM>;
+    using ITEM_TABLE = xr_vector<ITEM_VECTOR>;
 
     ITEM_TABLE& table();
     void clear();
@@ -72,8 +72,8 @@ int CSIni_Table::table_width = -1;
 TEMPLATE_SPECIALIZATION
 CSIni_Table::CIni_Table()
 {
-    m_pTable = NULL;
-    table_sect = NULL;
+    m_pTable = nullptr;
+    table_sect = nullptr;
     table_width = -1;
 }
 

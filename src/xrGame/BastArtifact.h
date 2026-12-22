@@ -17,29 +17,29 @@ using ALIVE_LIST = xr_vector<CEntityAlive*>;
 class CBastArtefact : public CArtefact, public Feel::Touch
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CBastArtefact(void);
-    virtual ~CBastArtefact(void);
+    CBastArtefact();
+    ~CBastArtefact() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void shedule_Update(u32 dt);
+    void Load(LPCSTR section) override;
+    void shedule_Update(u32 dt) override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
 
-    virtual void Hit(SHit* pHDS);
+    void Hit(SHit* pHDS) override;
 
-    virtual bool Useful() const;
+    bool Useful() const override;
 
-    virtual void feel_touch_new(IGameObject* O);
-    virtual void feel_touch_delete(IGameObject* O);
-    virtual bool feel_touch_contact(IGameObject* O);
+    void feel_touch_new(IGameObject* O) override;
+    void feel_touch_delete(IGameObject* O) override;
+    bool feel_touch_contact(IGameObject* O) override;
 
-    bool IsAttacking() { return NULL != m_AttakingEntity; }
+    bool IsAttacking() { return nullptr != m_AttakingEntity; }
 protected:
-    virtual void UpdateCLChild();
+    void UpdateCLChild() override;
 
     static void ObjectContactCallback(
         bool& do_colide, bool bo1, dContact& c, SGameMtl* /*material_1*/, SGameMtl* /*material_2*/);
@@ -72,5 +72,5 @@ protected:
     CEntityAlive* m_AttakingEntity;
 
 public:
-    virtual void setup_physic_shell();
+    void setup_physic_shell() override;
 };

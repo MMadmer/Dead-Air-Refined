@@ -19,7 +19,7 @@ class animation_planner;
 class default_behaviour_planner final : public CActionPlannerAction<animation_planner>, private Noncopyable
 {
 private:
-    typedef CActionPlannerAction<animation_planner> inherited;
+    using inherited = CActionPlannerAction<animation_planner>;
 
 private:
     void add_evaluators();
@@ -27,15 +27,15 @@ private:
 
 public:
     default_behaviour_planner(animation_planner* object, LPCSTR action_name);
-    virtual void setup(animation_planner* object, CPropertyStorage* storage);
-    virtual void initialize();
-    virtual void update();
-    virtual void finalize();
+    void setup(animation_planner* object, CPropertyStorage* storage) override;
+    void initialize() override;
+    void update() override;
+    void finalize() override;
     IC u32 const& idle_time() const;
     IC void idle_time(u32 const& value);
     IC u32 const& lookout_time() const;
     IC void lookout_time(u32 const& value);
-    virtual LPCSTR object_name() const;
+    LPCSTR object_name() const override;
 
 private:
     u32 m_idle_time;

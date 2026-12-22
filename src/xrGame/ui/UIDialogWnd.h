@@ -7,7 +7,7 @@
 class CUIDialogWnd : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     CDialogHolder* m_pParentHolder;
 
 protected:

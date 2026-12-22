@@ -15,7 +15,7 @@
 class CLevelPathBuilder : public CDetailPathBuilder
 {
 private:
-    typedef CDetailPathBuilder inherited;
+    using inherited = CDetailPathBuilder;
 
 private:
     Fvector m_temp;
@@ -70,7 +70,7 @@ public:
 
         m_extrapolate_path = extrapolate_path;
         if (!precise_position)
-            m_precise_position = 0;
+            m_precise_position = nullptr;
         else
         {
             m_temp = *precise_position;

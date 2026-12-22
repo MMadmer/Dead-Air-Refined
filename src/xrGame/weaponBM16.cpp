@@ -97,13 +97,13 @@ void CWeaponBM16::PlayAnimIdle()
     {
         switch (m_magazine.size())
         {
-        case 0: { PlayHUDMotion("anm_idle_aim_0", "anim_idle", TRUE, NULL, GetState());
+        case 0: { PlayHUDMotion("anm_idle_aim_0", "anim_idle", TRUE, nullptr, GetState());
         }
         break;
-        case 1: { PlayHUDMotion("anm_idle_aim_1", "anim_zoomed_idle_1", TRUE, NULL, GetState());
+        case 1: { PlayHUDMotion("anm_idle_aim_1", "anim_zoomed_idle_1", TRUE, nullptr, GetState());
         }
         break;
-        case 2: { PlayHUDMotion("anm_idle_aim_2", "anim_zoomedidle_2", TRUE, NULL, GetState());
+        case 2: { PlayHUDMotion("anm_idle_aim_2", "anim_zoomedidle_2", TRUE, nullptr, GetState());
         }
         break;
         };
@@ -112,13 +112,13 @@ void CWeaponBM16::PlayAnimIdle()
     {
         switch (m_magazine.size())
         {
-        case 0: { PlayHUDMotion("anm_idle_0", "anim_idle", TRUE, NULL, GetState());
+        case 0: { PlayHUDMotion("anm_idle_0", "anim_idle", TRUE, nullptr, GetState());
         }
         break;
-        case 1: { PlayHUDMotion("anm_idle_1", "anim_idle_1", TRUE, NULL, GetState());
+        case 1: { PlayHUDMotion("anm_idle_1", "anim_idle_1", TRUE, nullptr, GetState());
         }
         break;
-        case 2: { PlayHUDMotion("anm_idle_2", "anim_idle_2", TRUE, NULL, GetState());
+        case 2: { PlayHUDMotion("anm_idle_2", "anim_idle_2", TRUE, nullptr, GetState());
         }
         break;
         };

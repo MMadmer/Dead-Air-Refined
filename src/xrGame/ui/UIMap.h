@@ -52,9 +52,9 @@ public:
     virtual void OptimalFit(const Frect& r);
 
     const shared_str& MapName() { return m_name; }
-    virtual CUIGlobalMapSpot* GlobalMapSpot() { return NULL; }
-    virtual void Draw();
-    virtual void Update();
+    virtual CUIGlobalMapSpot* GlobalMapSpot() { return nullptr; }
+    void Draw() override;
+    void Update() override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
     virtual bool IsRectVisible(Frect r);
     virtual bool NeedShowPointer(Frect r);
@@ -71,7 +71,7 @@ protected:
 
 class CUIGlobalMap final : public CUICustomMap
 {
-    typedef CUICustomMap inherited;
+    using inherited = CUICustomMap;
 
     shared_str m_prev_active_map;
     CUIMapWnd* m_mapWnd;
@@ -79,8 +79,8 @@ class CUIGlobalMap final : public CUICustomMap
     float m_max_zoom;
 
 public:
-    virtual Fvector2 ConvertRealToLocal(
-        const Fvector2& src, bool for_drawing); // pixels->pixels (relatively own left-top pos)
+    Fvector2 ConvertRealToLocal(
+        const Fvector2& src, bool for_drawing) override; // pixels->pixels (relatively own left-top pos)
 
     CUIGlobalMap(CUIMapWnd* pMapWnd);
 
@@ -88,7 +88,7 @@ public:
     IC float GetMinZoom() { return m_minZoom; }
     IC float GetMaxZoom() { return m_max_zoom; }
     IC void SetMaxZoom(float zoom) { m_max_zoom = zoom; }
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
 
     CUIMapWnd* MapWnd() { return m_mapWnd; }
     void MoveWndDelta(const Fvector2& d);
@@ -96,7 +96,7 @@ public:
     float CalcOpenRect(const Fvector2& center_point, Frect& map_desired_rect, float tgt_zoom);
 
     void ClipByVisRect();
-    virtual void Update();
+    void Update() override;
     void Initialize();
 
     pcstr GetDebugType() override { return "CUIGlobalMap"; }
@@ -107,7 +107,7 @@ protected:
 
 class CUILevelMap final : public CUICustomMap
 {
-    typedef CUICustomMap inherited;
+    using inherited = CUICustomMap;
 
     CUIMapWnd* m_mapWnd;
     Frect m_GlobalRect; // virtual map size (meters)
@@ -117,40 +117,40 @@ public:
     CUILevelMap(CUIMapWnd*);
 
     const Frect& GlobalRect() const { return m_GlobalRect; }
-    virtual void Draw();
-    virtual void Show(bool status);
-    virtual void Update();
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    void Draw() override;
+    void Show(bool status) override;
+    void Update() override;
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData);
 
     Frect CalcWndRectOnGlobal();
     CUIMapWnd* MapWnd() { return m_mapWnd; }
-    virtual void OnFocusLost();
+    void OnFocusLost() override;
 
     pcstr GetDebugType() override { return "CUILevelMap"; }
 
 protected:
-    virtual void UpdateSpots();
+    void UpdateSpots() override;
     void Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name, LPCSTR sh_name) override;
 };
 
 // Rounded by default
 class CUIMiniMap final : public CUICustomMap
 {
-    typedef CUICustomMap inherited;
+    using inherited = CUICustomMap;
 
 public:
     CUIMiniMap();
 
-    virtual void Draw();
-    virtual bool GetPointerTo(const Fvector2& src, float item_radius, Fvector2& pos,
-        float& heading); // position and heading for drawing pointer to src pos
-    virtual bool NeedShowPointer(Frect r);
-    virtual bool IsRectVisible(Frect r);
+    void Draw() override;
+    bool GetPointerTo(const Fvector2& src, float item_radius, Fvector2& pos,
+        float& heading) override; // position and heading for drawing pointer to src pos
+    bool NeedShowPointer(Frect r) override;
+    bool IsRectVisible(Frect r) override;
 
     pcstr GetDebugType() override { return "CUIMiniMap"; }
 
 protected:
-    virtual void UpdateSpots();
+    void UpdateSpots() override;
     void Init_internal(const shared_str& name, const CInifile& pLtx, const shared_str& sect_name, LPCSTR sh_name) override;
 };

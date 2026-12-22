@@ -4,7 +4,7 @@
 template <typename _Object>
 class CStateControllerTube : public CState<_Object>
 {
-    typedef CState<_Object> inherited;
+    using inherited = CState<_Object>;
     using inherited::object;
 
 public:

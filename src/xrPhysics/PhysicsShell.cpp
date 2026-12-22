@@ -93,7 +93,7 @@ void fix_bones(LPCSTR fixed_bones, CPhysicsShell* shell)
 CPhysicsShell* P_build_Shell(
     IPhysicsShellHolder* obj, bool not_active_state, BONE_P_MAP* p_bone_map, LPCSTR fixed_bones)
 {
-    CPhysicsShell* pPhysicsShell = 0;
+    CPhysicsShell* pPhysicsShell = nullptr;
     // IKinematics* pKinematics=smart_cast<IKinematics*>(obj->ObjectVisual());
     IKinematics* pKinematics = obj->ObjectKinematics();
     if (fixed_bones)
@@ -152,7 +152,7 @@ static BONE_P_MAP bone_map = BONE_P_MAP();
 CPhysicsShell* P_build_Shell(IPhysicsShellHolder* obj, bool not_active_state, xr_vector<u16>& fixed_bones)
 {
     bone_map.clear();
-    CPhysicsShell* pPhysicsShell = 0;
+    CPhysicsShell* pPhysicsShell = nullptr;
     if (!fixed_bones.empty())
         for (auto it = fixed_bones.begin(); it != fixed_bones.end(); ++it)
             bone_map.insert(std::make_pair(*it, physicsBone()));
@@ -365,17 +365,17 @@ float NonElasticCollisionEnergy(CPhysicsElement* e1, CPhysicsElement* e2, const 
 
 void StaticEnvironmentCB(bool& do_colide, bool bo1, dContact& c, SGameMtl* material_1, SGameMtl* material_2)
 {
-    dJointID contact_joint = dJointCreateContact(0, ContactGroup, &c);
+    dJointID contact_joint = dJointCreateContact(nullptr, ContactGroup, &c);
 
     if (bo1)
     {
         ((CPHIsland*)(retrieveGeomUserData(c.geom.g1)->callback_data))->DActiveIsland()->ConnectJoint(contact_joint);
-        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), 0);
+        dJointAttach(contact_joint, dGeomGetBody(c.geom.g1), nullptr);
     }
     else
     {
         ((CPHIsland*)(retrieveGeomUserData(c.geom.g2)->callback_data))->DActiveIsland()->ConnectJoint(contact_joint);
-        dJointAttach(contact_joint, 0, dGeomGetBody(c.geom.g2));
+        dJointAttach(contact_joint, nullptr, dGeomGetBody(c.geom.g2));
     }
     do_colide = false;
 }

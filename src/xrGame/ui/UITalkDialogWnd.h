@@ -25,7 +25,7 @@ public:
 
     void InitTalkDialogWnd();
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
     virtual void Show();
     virtual void Hide();
@@ -94,7 +94,7 @@ private:
 
 class CUIQuestionItem final : public CUIWindow, public CUIWndCallback
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
     float m_min_height;
 
 public:
@@ -104,7 +104,7 @@ public:
     CUIQuestionItem(CUIXml* xml_doc, LPCSTR path);
     void Init(LPCSTR val, LPCSTR text);
 
-    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = NULL);
+    virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
     void OnTextClicked(CUIWindow* w, void*);
 
     pcstr GetDebugType() override { return "CUIQuestionItem"; }
@@ -112,7 +112,7 @@ public:
 
 class CUIAnswerItem: public CUIWindow
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
     float m_min_height;
     float m_bottom_footer;
@@ -127,7 +127,7 @@ public:
 
 class CUIAnswerItemIconed final : public CUIAnswerItem
 {
-    typedef CUIAnswerItem inherited;
+    using inherited = CUIAnswerItem;
     CUIStatic* m_icon;
 
 public:

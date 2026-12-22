@@ -5,26 +5,26 @@
 
 //личное отношение (благосклонность) одного персонажа к другому -
 //величина от -100< (крайне враждебное) до >100 (очень дрюжелюбное)
-typedef int CHARACTER_GOODWILL;
+using CHARACTER_GOODWILL = int;
 #define NO_GOODWILL -type_max<CHARACTER_GOODWILL>
 #define NEUTRAL_GOODWILL CHARACTER_GOODWILL(0)
 
-typedef shared_str CHARACTER_CLASS;
+using CHARACTER_CLASS = shared_str;
 #define NO_CHARACTER_CLASS nullptr
 
 //репутация персонажа - величина от -100 (очень плохой, беспредельщик)
 //до 100 (очень хороший, благородный)
-typedef int CHARACTER_REPUTATION_VALUE;
+using CHARACTER_REPUTATION_VALUE = int;
 #define NO_REPUTATION -type_max<CHARACTER_REPUTATION_VALUE>
 #define NEUTAL_REPUTATION 0
 
 //ранг персонажа - величина от 0 (совсем неопытный)
 //до >100 (очень опытный)
-typedef int CHARACTER_RANK_VALUE;
+using CHARACTER_RANK_VALUE = int;
 #define NO_RANK -type_max<CHARACTER_RANK_VALUE>
 
-typedef shared_str CHARACTER_COMMUNITY_ID;
-#define NO_COMMUNITY_ID CHARACTER_COMMUNITY_ID(NULL)
+using CHARACTER_COMMUNITY_ID = shared_str;
+#define NO_COMMUNITY_ID CHARACTER_COMMUNITY_ID(nullptr)
 
-typedef int CHARACTER_COMMUNITY_INDEX;
+using CHARACTER_COMMUNITY_INDEX = int;
 #define NO_COMMUNITY_INDEX CHARACTER_COMMUNITY_INDEX(-1)

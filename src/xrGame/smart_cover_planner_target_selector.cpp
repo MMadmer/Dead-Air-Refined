@@ -50,11 +50,11 @@ void target_selector::update()
 
 void target_selector::add_evaluators()
 {
-    add_evaluator(eWorldPropertyLookedOut, xr_new<CPropertyEvaluatorMember<animation_planner>>((CPropertyStorage*)0,
+    add_evaluator(eWorldPropertyLookedOut, xr_new<CPropertyEvaluatorMember<animation_planner>>((CPropertyStorage*)nullptr,
         eWorldPropertyLookedOut, true, true, "looked out"));
     add_evaluator(eWorldPropertyLoopholeTooMuchTimeFiring,
         xr_new<CPropertyEvaluatorMember<animation_planner>>(
-            (CPropertyStorage*)0, eWorldPropertyLoopholeTooMuchTimeFiring, true, true, "too much time firing"));
+            (CPropertyStorage*)nullptr, eWorldPropertyLoopholeTooMuchTimeFiring, true, true, "too much time firing"));
     add_evaluator(eWorldPropertyLoopholeLastHitWasLongAgo,
         xr_new<evaluators::loophole_hit_long_ago_evaluator>(&object(), "last hit was long ago", 16000));
     add_evaluator(eWorldPropertyLoopholeCanLookout,

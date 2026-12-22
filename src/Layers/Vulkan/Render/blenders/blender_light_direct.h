@@ -5,13 +5,13 @@ namespace xray::render::RENDER_NAMESPACE
 class CBlender_accum_direct : public IBlender
 {
 public:
-    virtual LPCSTR getComment() { return "INTERNAL: accumulate direct light"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: accumulate direct light"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 
     CBlender_accum_direct();
-    virtual ~CBlender_accum_direct();
+    ~CBlender_accum_direct() override;
 };
 
 class CBlender_accum_direct_msaa final : public IBlender
@@ -24,10 +24,10 @@ public:
     CBlender_accum_direct_msaa(pcstr name, pcstr definition)
         : Name(name), Definition(definition) {}
 
-    virtual LPCSTR getComment() { return "INTERNAL: accumulate direct light"; }
-    virtual BOOL canBeDetailed() { return FALSE; }
-    virtual BOOL canBeLMAPped() { return FALSE; }
-    virtual void Compile(CBlender_Compile& C);
+    LPCSTR getComment() override { return "INTERNAL: accumulate direct light"; }
+    BOOL canBeDetailed() override { return FALSE; }
+    BOOL canBeLMAPped() override { return FALSE; }
+    void Compile(CBlender_Compile& C) override;
 };
 
 } // namespace xray::render::RENDER_NAMESPACE

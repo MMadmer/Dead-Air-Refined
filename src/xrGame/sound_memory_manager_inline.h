@@ -18,7 +18,7 @@ IC CSoundMemoryManager::CSoundMemoryManager(
     m_stalker = stalker;
     m_max_sound_count = 0;
 #ifdef USE_SELECTED_SOUND
-    m_selected_sound = 0;
+    m_selected_sound = nullptr;
 #endif
 }
 

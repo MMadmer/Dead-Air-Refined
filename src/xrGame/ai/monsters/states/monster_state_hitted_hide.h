@@ -7,17 +7,17 @@ class CStateMonsterHittedHide : public CState<_Object>
     static constexpr float MIN_HIDE_TIME = 3.f;
 
 private:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
 public:
     CStateMonsterHittedHide(_Object* obj) : inherited(obj) {}
-    virtual ~CStateMonsterHittedHide() {}
-    virtual void initialize();
-    virtual void execute();
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
-    virtual bool check_completion();
-    virtual bool check_start_conditions();
+    ~CStateMonsterHittedHide() override {}
+    void initialize() override;
+    void execute() override;
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
+    bool check_completion() override;
+    bool check_start_conditions() override;
 };
 
 #include "monster_state_hitted_hide_inline.h"

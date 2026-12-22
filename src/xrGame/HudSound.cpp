@@ -44,7 +44,7 @@ void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, ref_sound& snd, int 
     _GetItem(str, 0, buf_str);
     snd.create(buf_str, st_Effect, type);
 
-    if (volume != nullptr)
+    if (volume)
     {
         *volume = 1.f;
         if (count > 1)
@@ -55,7 +55,7 @@ void HUD_SOUND_ITEM::LoadSound(LPCSTR section, LPCSTR line, ref_sound& snd, int 
         }
     }
 
-    if (delay != nullptr)
+    if (delay)
     {
         *delay = 0;
         if (count > 2)
@@ -183,7 +183,7 @@ void HUD_SOUND_COLLECTION::LoadSound(LPCSTR section, LPCSTR line, LPCSTR alias, 
 {
     ZoneScoped;
 
-    R_ASSERT(NULL == FindSoundItem(alias, false));
+    R_ASSERT(!FindSoundItem(alias, false));
     m_sound_items.resize(m_sound_items.size() + 1);
     HUD_SOUND_ITEM& snd_item = m_sound_items.back();
     HUD_SOUND_ITEM::LoadSound(section, line, snd_item, type);

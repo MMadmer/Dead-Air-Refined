@@ -323,7 +323,7 @@ IC void CLevelGraph::set_invalid_vertex(u32& vertex_id, CLevelVertex** vertex) c
     vertex_id = u32(-1);
     VERIFY(!valid_vertex_id(vertex_id));
     if (vertex)
-        *vertex = NULL;
+        *vertex = nullptr;
 }
 
 IC u32 CLevelGraph::vertex_id(const CLevelGraph::CLevelVertex* vertex) const

@@ -54,41 +54,41 @@ protected:
 
 public:
     CParticleEffect();
-    virtual ~CParticleEffect();
+    ~CParticleEffect() override;
 
-    void OnFrame(u32 dt);
+    void OnFrame(u32 dt) override;
 
     u32 RenderTO();
-    virtual void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
+    void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
 
 private:
     void ParticleRenderStream(FVF::LIT_FLIP* pv, u32 count, PAPI::Particle* particles);
 
 public:
-    virtual void Copy(dxRender_Visual* pFrom);
+    void Copy(dxRender_Visual* pFrom) override;
 
-    virtual void OnDeviceCreate();
-    virtual void OnDeviceDestroy();
+    void OnDeviceCreate() override;
+    void OnDeviceDestroy() override;
 
-    virtual void UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM);
+    void UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM) override;
 
     virtual BOOL Compile(CPEDef* def);
 
     CPEDef* GetDefinition() const { return m_Def; }
     int GetHandleEffect() const { return m_HandleEffect; }
     int GetHandleActionList() { return m_HandleActionList; }
-    virtual void Play();
-    virtual void Stop(BOOL bDefferedStop = TRUE);
-    virtual BOOL IsPlaying() { return m_RT_Flags.is(flRT_Playing); }
-    virtual void SetHudMode(BOOL b) { m_RT_Flags.set(flRT_HUDmode, b); }
-    virtual BOOL GetHudMode() { return m_RT_Flags.is(flRT_HUDmode); }
-    virtual float GetTimeLimit()
+    void Play() override;
+    void Stop(BOOL bDefferedStop = TRUE) override;
+    BOOL IsPlaying() override { return m_RT_Flags.is(flRT_Playing); }
+    void SetHudMode(BOOL b) override { m_RT_Flags.set(flRT_HUDmode, b); }
+    BOOL GetHudMode() override { return m_RT_Flags.is(flRT_HUDmode); }
+    float GetTimeLimit() override
     {
         VERIFY(m_Def);
         return m_Def->m_Flags.is(CPEDef::dfTimeLimit) ? m_Def->m_fTimeLimit : -1.f;
     }
 
-    virtual const shared_str Name()
+    const shared_str Name() override
     {
         VERIFY(m_Def);
         return m_Def->m_Name;
@@ -98,7 +98,7 @@ public:
     void SetCollisionCB(CollisionCallback collision_cb) { m_CollisionCallback = collision_cb; }
     void SetBirthDeadCB(PAPI::OnBirthParticleCB bc, PAPI::OnDeadParticleCB dc, void* owner, u32 p) const;
 
-    virtual u32 ParticlesCount();
+    u32 ParticlesCount() override;
 };
 void OnEffectParticleBirth(void* owner, u32 param, PAPI::Particle& m, u32 idx);
 void OnEffectParticleDead(void* owner, u32 param, PAPI::Particle& m, u32 idx);

@@ -66,7 +66,7 @@ CFluidManager::CFluidManager()
       m_nIterations(6), m_bUseBFECC(true),
       // m_nIterations(6), m_bUseBFECC(false),
       m_fSaturation(0.78f), m_bAddDensity(true), m_fImpulseSize(0.15f), m_fConfinementScale(0.0f), m_fDecay(1.0f),
-      m_pGrid(0), m_pRenderer(0), m_pObstaclesHandler(0)
+      m_pGrid(nullptr), m_pRenderer(nullptr), m_pObstaclesHandler(nullptr)
 {
     ZeroMemory(pRenderTargetViews, sizeof(pRenderTargetViews));
 
@@ -120,7 +120,7 @@ void CFluidManager::Initialize(int width, int height, int depth)
     for (size_t rtIndex = 0; rtIndex < NUM_RENDER_TARGETS; rtIndex++)
     {
         PrepareTexture(rtIndex);
-        pRenderTargetViews[rtIndex] = 0;
+        pRenderTargetViews[rtIndex] = nullptr;
     }
 
     for (size_t rtIndex = 0; rtIndex < NUM_OWN_RENDER_TARGETS; rtIndex++)
@@ -321,7 +321,7 @@ void CFluidManager::CreateRTTextureAndViews(size_t rtIndex, gvk::Texture3DDesc T
         TexDesc.BindFlags |= gvk::BIND_UNORDERED_ACCESS;
 
     // Create the texture
-    CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, NULL, &pRT));
+    CHK_DX(HW.pDevice->CreateTexture3D(&TexDesc, nullptr, &pRT));
     // Create the render target view
     gvk::RenderTargetViewDesc DescRT;
     DescRT.Format = TexDesc.Format;
@@ -389,7 +389,7 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
     rtViewport.MaxDepth = 1.0f;
     RCache.SetViewport(rtViewport);
 
-    RCache.set_ZB(0);
+    RCache.set_ZB(nullptr);
 
     /*
     // Update the obstacle velocity based on its movement
@@ -499,7 +499,7 @@ void CFluidManager::Update(CFluidData& FluidData, float timestep)
 
     //  Restore render state
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, 0, 0, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, nullptr, nullptr, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
 
     RImplementation.rmNormal(RCache);
     // RImplementation.Target->phase_scene_begin();
@@ -553,7 +553,7 @@ void CFluidManager::DetachAndSwapFluidData(CFluidData& FluidData)
 
     for (size_t i = 0; i < CFluidData::VP_NUM_TARGETS; ++i)
     {
-        pRTTextures[RENDER_TARGET_VELOCITY0 + i]->surface_set(0);
+        pRTTextures[RENDER_TARGET_VELOCITY0 + i]->surface_set(nullptr);
         _RELEASE(pRenderTargetViews[RENDER_TARGET_VELOCITY0 + i]);
         _RELEASE(pUAViews[RENDER_TARGET_VELOCITY0 + i]);
     }
@@ -809,7 +809,7 @@ void CFluidManager::ComputePressure(float /*timestep*/, int iterations)
     // unbind this variable from the other technique that may have used it
     // pShaderResourceVariables[RENDER_TARGET_TEMPSCALAR]->SetResource( NULL );
     // TechniqueAdvectBFECC->GetPassByIndex(0)->Apply(0);
-    RCache.set_RT(0);
+    RCache.set_RT(nullptr);
     ref_selement CurrentTechnique = m_SimulationTechnique[SS_Jacobi];
     RCache.set_Element(CurrentTechnique);
 
@@ -1152,11 +1152,11 @@ void CFluidManager::RenderFluid(CFluidData& FluidData)
     m_pRenderer->Draw(FluidData);
 
     //  Unbind input texture
-    pRTTextures[RENDER_TARGET_COLOR_IN]->surface_set(0);
+    pRTTextures[RENDER_TARGET_COLOR_IN]->surface_set(nullptr);
 
     //  Restore render state
     CRenderTarget* pTarget = RImplementation.Target;
-    pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, 0, 0, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
+    pTarget->u_setrt(RCache, pTarget->rt_Generic_0_r, nullptr, nullptr, pTarget->rt_MSAADepth->pZRT[RCache.context_id]); // LDR RT
 
     RImplementation.rmNormal(RCache);
 }
@@ -1176,8 +1176,8 @@ void CFluidManager::UpdateObstacles(const CFluidData& FluidData, float timestep)
     //  later only rt 0 will be reassigned so rt1
     //  would be bound all the time
     //  Reset to avoid confusion.
-    RCache.set_RT(0, 0);
-    RCache.set_RT(0, 1);
+    RCache.set_RT(nullptr, 0);
+    RCache.set_RT(nullptr, 1);
 }
 
 #ifndef MASTER_GOLD

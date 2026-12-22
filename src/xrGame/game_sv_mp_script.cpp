@@ -119,7 +119,7 @@ void game_sv_mp_script::SpawnPlayer(ClientID id, LPCSTR N, LPCSTR SkinName, RPoi
         }
     };
 
-    Msg("* %s respawned as %s", get_name_id(id), (0 == pA) ? "spectator" : "actor");
+    Msg("* %s respawned as %s", get_name_id(id), (nullptr == pA) ? "spectator" : "actor");
     spawn_end(E, id);
 
     if (CL->owner)
@@ -149,8 +149,8 @@ void game_sv_mp_script::OnPlayerDisconnect(ClientID id_who, pstr Name, u16 GameI
 template <typename T>
 struct CGameSvMpScriptWrapperBase : public T, public luabind::wrap_base
 {
-    typedef T inherited;
-    typedef CGameSvMpScriptWrapperBase<T> self_type;
+    using inherited = T;
+    using self_type = CGameSvMpScriptWrapperBase<T>;
     DEFINE_LUA_WRAPPER_CONST_METHOD_0(type_name, LPCSTR)
 
     DEFINE_LUA_WRAPPER_METHOD_V0(Update)

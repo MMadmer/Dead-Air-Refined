@@ -30,7 +30,7 @@ static Fcolor const tips_back_color    = color_rgba(20, 20, 20, 200);
 static Fcolor const tips_select_color  = color_rgba(90, 90, 140, 230);
 static Fcolor const tips_word_color    = color_rgba(5, 100, 56, 200);
 
-ENGINE_API CConsole* Console = NULL;
+ENGINE_API CConsole* Console = nullptr;
 ENGINE_API int g_dar_debug_menu = 0;
 
 extern char const* const ioc_prompt;
@@ -454,7 +454,7 @@ void CConsole::ExecuteCommand(pcstr cmd_str, bool record_cmd)
         c[0] = mark2;
         c[1] = 0;
 
-        if (m_last_cmd.c_str() == 0 || xr_strcmp(m_last_cmd, edt) != 0)
+        if (!m_last_cmd.c_str() || xr_strcmp(m_last_cmd, edt) != 0)
         {
             Log(c, edt);
             add_cmd_history(edt);
@@ -598,7 +598,7 @@ IConsole_Command* CConsole::find_next_cmd(pcstr in_str, shared_str& out_str)
         out_str._set((pcstr)new_str);
         return cc;
     }
-    return NULL;
+    return nullptr;
 }
 
 bool CConsole::add_next_cmds(pcstr in_str, vecTipsEx& out_v)

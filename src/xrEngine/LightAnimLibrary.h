@@ -39,7 +39,7 @@ public:
     u32* GetKey(int frame)
     {
         auto it = Keys.find(frame);
-        return (it != Keys.end()) ? &(it->second) : 0;
+        return (it != Keys.end()) ? &(it->second) : nullptr;
     }
 };
 using LAItemVec = xr_vector<CLAItem*>;

@@ -32,7 +32,7 @@ public:
     void Load(pcstr name);
     pcstr Name() const { return m_Name.c_str(); }
     float& Speed() { return m_Speed; }
-    COMotion* Play(bool bLoop, pcstr name = 0);
+    COMotion* Play(bool bLoop, pcstr name = nullptr);
     void Pause(bool val) { return m_MParam.Pause(val); }
     void Stop();
     IC bool IsPlaying() const { return m_MParam.bPlay; }

@@ -114,8 +114,8 @@ IC static int CollideIntoGroup(
             continue;
         bool pushing_neg = false;
         bool do_collide = true;
-        dxGeomUserData* usr_data_1 = NULL;
-        dxGeomUserData* usr_data_2 = NULL;
+        dxGeomUserData* usr_data_1 = nullptr;
+        dxGeomUserData* usr_data_2 = nullptr;
         u16 material_idx_1 = 0;
         u16 material_idx_2 = 0;
 
@@ -270,7 +270,7 @@ IC static int CollideIntoGroup(
             if (debug_output().ph_dbg_draw_mask().test(phDbgDrawContacts))
                 debug_output().DBG_DrawContact(c);
 #endif
-            dJointID contact_joint = dJointCreateContact(0, jointGroup, &c);
+            dJointID contact_joint = dJointCreateContact(nullptr, jointGroup, &c);
             world->ConnectJoint(contact_joint);
             dJointAttach(contact_joint, dGeomGetBody(g1), dGeomGetBody(g2));
         }

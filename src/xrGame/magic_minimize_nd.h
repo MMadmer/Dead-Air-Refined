@@ -6,9 +6,9 @@ template <int m_iDimensions>
 class MinimizeND
 {
 public:
-    typedef float (*Function)(const float*, void*);
+    using Function = float (*)(const float*, void*);
 
-    MinimizeND(Function oF, int iMaxLevel, int iMaxBracket, int iMaxIterations, void* pvUserData = 0);
+    MinimizeND(Function oF, int iMaxLevel, int iMaxBracket, int iMaxIterations, void* pvUserData = nullptr);
 
     int& MaxLevel();
     int& MaxBracket();

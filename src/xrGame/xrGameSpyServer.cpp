@@ -19,7 +19,7 @@ xrGameSpyServer::xrGameSpyServer()
     m_bQR2_Initialized = FALSE;
     m_bCDKey_Initialized = FALSE;
     m_bCheckCDKey = false;
-    ServerFlags.set(server_flag_all, 0);
+    ServerFlags.set(server_flag_all, false);
     iGameSpyBasePort = 0;
 }
 
@@ -63,7 +63,7 @@ xrGameSpyServer::EConnect xrGameSpyServer::Connect(shared_str& session_name, Gam
     if (res != ErrNoError)
         return res;
 
-    if (0 == *(game->get_option_s(session_name.c_str(), "hname", NULL)))
+    if (0 == *(game->get_option_s(session_name.c_str(), "hname", nullptr)))
     {
 #ifdef XR_PLATFORM_WINDOWS // XXX: add Linux implementation
         string1024 CompName;
@@ -73,10 +73,10 @@ xrGameSpyServer::EConnect xrGameSpyServer::Connect(shared_str& session_name, Gam
 #endif
     }
     else
-        HostName = game->get_option_s(session_name.c_str(), "hname", NULL);
+        HostName = game->get_option_s(session_name.c_str(), "hname", nullptr);
 
-    if (0 != *(game->get_option_s(session_name.c_str(), "psw", NULL)))
-        Password._set(game->get_option_s(session_name.c_str(), "psw", NULL));
+    if (0 != *(game->get_option_s(session_name.c_str(), "psw", nullptr)))
+        Password._set(game->get_option_s(session_name.c_str(), "psw", nullptr));
 
     string4096 tMapName = "";
     const char* SName = session_name.c_str();
@@ -123,7 +123,7 @@ void xrGameSpyServer::Update()
 
     if (m_bQR2_Initialized)
     {
-        m_QR2.Think(NULL);
+        m_QR2.Think(nullptr);
     };
 
     if (m_bCDKey_Initialized)
@@ -241,7 +241,7 @@ void xrGameSpyServer::Assign_ServerType(string512& res)
         {
             if (inif.line_count("users") != 0)
             {
-                ServerFlags.set(server_flag_protected, 1);
+                ServerFlags.set(server_flag_protected, true);
                 xr_strcpy(res, "# Server started as protected, using users list.");
                 Msg(res);
                 return;
@@ -262,7 +262,7 @@ void xrGameSpyServer::Assign_ServerType(string512& res)
     } // if FS.exist(fn)
 
     Msg(res);
-    ServerFlags.set(server_flag_protected, 0);
+    ServerFlags.set(server_flag_protected, false);
     xr_strcpy(res, "# Server started without users list.");
     Msg(res);
 }

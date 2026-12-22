@@ -30,7 +30,7 @@ UITeamState::UITeamState(ETeam teamId, UITeamPanels* teamPanels)
     AttachChild(myTeamHeader);
     AttachChild(myScrollList);*/
 
-    mainUiXml = NULL;
+    mainUiXml = nullptr;
     m_teamPanels = teamPanels;
 }
 
@@ -129,7 +129,7 @@ inline UITeamState::TScrollPanels::size_type UITeamState::GetNeedScrollPanelInde
 
 void UITeamState::ReStoreAllPlayers()
 {
-    typedef MapClientIdToUIPlayer::iterator PlayerIter;
+    using PlayerIter = MapClientIdToUIPlayer::iterator;
 
     if (m_scroll_panels.size() == 1)
         return;
@@ -261,7 +261,7 @@ s32 UITeamState::GetFieldValue(shared_str const& field_name) const
 
 s32 UITeamState::GetSummaryFrags() const
 {
-    typedef game_cl_GameState::PLAYERS_MAP::const_iterator PlCIter;
+    using PlCIter = game_cl_GameState::PLAYERS_MAP::const_iterator;
     game_cl_GameState::PLAYERS_MAP& playersMap = Game().players;
 
     s32 sum = 0;

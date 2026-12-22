@@ -21,7 +21,7 @@ class CALifeStorageManager : public virtual CALifeSimulatorBase
     friend class CALifeUpdatePredicate;
 
 protected:
-    typedef CALifeSimulatorBase inherited;
+    using inherited = CALifeSimulatorBase;
 
 protected:
     string_path m_save_name;

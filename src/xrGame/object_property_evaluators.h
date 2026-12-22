@@ -18,7 +18,7 @@ class CMissile;
 class CFoodItem;
 class CWeaponMagazined;
 
-typedef CPropertyEvaluatorMember<CAI_Stalker> CObjectPropertyEvaluatorMember;
+using CObjectPropertyEvaluatorMember = CPropertyEvaluatorMember<CAI_Stalker>;
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectPropertyEvaluatorBase
@@ -28,7 +28,7 @@ template <typename _item_type>
 class CObjectPropertyEvaluatorBase : public CPropertyEvaluator<CAI_Stalker>
 {
 protected:
-    typedef CPropertyEvaluator<CAI_Stalker> inherited;
+    using inherited = CPropertyEvaluator<CAI_Stalker>;
     _item_type* m_item;
 
 public:
@@ -36,8 +36,8 @@ public:
     IC CAI_Stalker& object() const;
 };
 
-typedef CObjectPropertyEvaluatorBase<CGameObject> CSObjectPropertyEvaluatorBase;
-typedef CPropertyEvaluatorConst<CAI_Stalker> CObjectPropertyEvaluatorConst;
+using CSObjectPropertyEvaluatorBase = CObjectPropertyEvaluatorBase<CGameObject>;
+using CObjectPropertyEvaluatorConst = CPropertyEvaluatorConst<CAI_Stalker>;
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectPropertyEvaluatorState
@@ -46,23 +46,23 @@ typedef CPropertyEvaluatorConst<CAI_Stalker> CObjectPropertyEvaluatorConst;
 class CObjectPropertyEvaluatorState : public CObjectPropertyEvaluatorBase<CWeapon>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CWeapon>;
     u32 m_state;
     bool m_equality;
 
 public:
     CObjectPropertyEvaluatorState(CWeapon* item, CAI_Stalker* owner, u32 state, bool equality = true);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 class CObjectPropertyEvaluatorWeaponHidden : public CObjectPropertyEvaluatorBase<CWeapon>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CWeapon>;
 
 public:
     CObjectPropertyEvaluatorWeaponHidden(CWeapon* item, CAI_Stalker* owner);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -72,12 +72,12 @@ public:
 class CObjectPropertyEvaluatorAmmo : public CObjectPropertyEvaluatorBase<CWeapon>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CWeapon>;
     u32 m_ammo_type;
 
 public:
     CObjectPropertyEvaluatorAmmo(CWeapon* item, CAI_Stalker* owner, u32 ammo_type);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -87,12 +87,12 @@ public:
 class CObjectPropertyEvaluatorEmpty : public CObjectPropertyEvaluatorBase<CWeapon>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CWeapon>;
     u32 m_ammo_type;
 
 public:
     CObjectPropertyEvaluatorEmpty(CWeapon* item, CAI_Stalker* owner, u32 ammo_type);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -102,12 +102,12 @@ public:
 class CObjectPropertyEvaluatorFull : public CObjectPropertyEvaluatorBase<CWeapon>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CWeapon>;
     u32 m_ammo_type;
 
 public:
     CObjectPropertyEvaluatorFull(CWeapon* item, CAI_Stalker* owner, u32 ammo_type);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -117,12 +117,12 @@ public:
 class CObjectPropertyEvaluatorReady : public CObjectPropertyEvaluatorBase<CWeapon>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CWeapon>;
     u32 m_ammo_type;
 
 public:
     CObjectPropertyEvaluatorReady(CWeapon* item, CAI_Stalker* owner, u32 ammo_type);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -132,7 +132,7 @@ public:
 class CObjectPropertyEvaluatorQueue : public CObjectPropertyEvaluatorBase<CWeapon>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CWeapon> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CWeapon>;
 
 protected:
     u32 m_type;
@@ -140,7 +140,7 @@ protected:
 
 public:
     CObjectPropertyEvaluatorQueue(CWeapon* item, CAI_Stalker* owner, u32 type);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -150,11 +150,11 @@ public:
 class CObjectPropertyEvaluatorNoItems : public CPropertyEvaluator<CAI_Stalker>
 {
 protected:
-    typedef CPropertyEvaluator<CAI_Stalker> inherited;
+    using inherited = CPropertyEvaluator<CAI_Stalker>;
 
 public:
     CObjectPropertyEvaluatorNoItems(CAI_Stalker* owner);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
     IC CAI_Stalker& object() const;
 };
 
@@ -165,13 +165,13 @@ public:
 class CObjectPropertyEvaluatorMissile : public CObjectPropertyEvaluatorBase<CMissile>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CMissile> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CMissile>;
     u32 m_state;
     bool m_equality;
 
 public:
     CObjectPropertyEvaluatorMissile(CMissile* item, CAI_Stalker* owner, u32 state, bool equality = true);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -181,13 +181,13 @@ public:
 class CObjectPropertyEvaluatorMissileStarted : public CObjectPropertyEvaluatorBase<CMissile>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CMissile> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CMissile>;
     u32 m_state;
     bool m_equality;
 
 public:
     CObjectPropertyEvaluatorMissileStarted(CMissile* item, CAI_Stalker* owner);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 //////////////////////////////////////////////////////////////////////////
@@ -197,13 +197,13 @@ public:
 class CObjectPropertyEvaluatorMissileHidden : public CObjectPropertyEvaluatorBase<CMissile>
 {
 protected:
-    typedef CObjectPropertyEvaluatorBase<CMissile> inherited;
+    using inherited = CObjectPropertyEvaluatorBase<CMissile>;
     u32 m_state;
     bool m_equality;
 
 public:
     CObjectPropertyEvaluatorMissileHidden(CMissile* item, CAI_Stalker* owner);
-    virtual _value_type evaluate();
+    _value_type evaluate() override;
 };
 
 #include "object_property_evaluators_inline.h"

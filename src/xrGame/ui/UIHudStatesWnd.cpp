@@ -575,7 +575,7 @@ void CUIHudStatesWnd::UpdateZones()
     CPda* const pda = actor->GetPDA();
     if (pda)
     {
-        typedef xr_vector<IGameObject*> monsters;
+        using monsters = xr_vector<IGameObject*>;
         for (monsters::const_iterator it = pda->feel_touch.begin(); it != pda->feel_touch.end(); ++it)
         {
             CBaseMonster* const monster = smart_cast<CBaseMonster*>(*it);
@@ -701,7 +701,7 @@ void CUIHudStatesWnd::UpdateZones()
         {
             zone_info.snd_time = 0.0f;
             if (m_radiation_detector_enabled)
-                HUD_SOUND_ITEM::PlaySound(zone_type->detect_snds, Fvector().set(0, 0, 0), NULL, true, false);
+                HUD_SOUND_ITEM::PlaySound(zone_type->detect_snds, Fvector().set(0, 0, 0), nullptr, true, false);
         }
         else
         {

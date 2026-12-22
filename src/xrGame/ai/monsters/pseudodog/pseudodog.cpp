@@ -138,7 +138,7 @@ void CAI_PseudoDog::reload(LPCSTR section)
         MonsterSound::eHighPriority + 3, MonsterSound::eBaseChannel, ePsyAttack, "bip01_head");
 
     // load jump params
-    com_man().load_jump_data(0, "run_jamp_0", "run_jamp_1", "run_jamp_2", MonsterMovement::eVelocityParameterRunNormal,
+    com_man().load_jump_data(nullptr, "run_jamp_0", "run_jamp_1", "run_jamp_2", MonsterMovement::eVelocityParameterRunNormal,
         MonsterMovement::eVelocityParameterRunNormal, 0);
 }
 

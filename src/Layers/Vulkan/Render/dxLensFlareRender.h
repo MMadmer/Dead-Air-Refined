@@ -7,10 +7,10 @@ namespace xray::render::RENDER_NAMESPACE
 class dxFlareRender : public IFlareRender
 {
 public:
-    virtual void Copy(IFlareRender& _in);
+    void Copy(IFlareRender& _in) override;
 
-    virtual void CreateShader(LPCSTR sh_name, LPCSTR tex_name);
-    virtual void DestroyShader();
+    void CreateShader(LPCSTR sh_name, LPCSTR tex_name) override;
+    void DestroyShader() override;
 
     // private:
 public:
@@ -20,12 +20,12 @@ public:
 class dxLensFlareRender : public ILensFlareRender
 {
 public:
-    virtual void Copy(ILensFlareRender& _in);
+    void Copy(ILensFlareRender& _in) override;
 
-    virtual void Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL bGradient);
+    void Render(CLensFlare& owner, BOOL bSun, BOOL bFlares, BOOL bGradient) override;
 
-    virtual void OnDeviceCreate();
-    virtual void OnDeviceDestroy();
+    void OnDeviceCreate() override;
+    void OnDeviceDestroy() override;
 
 private:
     ref_geom hGeom;

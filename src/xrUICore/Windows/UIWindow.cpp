@@ -53,7 +53,7 @@ CUIWindow::~CUIWindow()
             Msg("~ UI: auto-delete window [%s] destroyed past DetachChild - unlinked from the parent",
                 self_name.c_str() ? self_name.c_str() : "unnamed");
         }
-        SetParent(NULL);
+        SetParent(nullptr);
     }
 
     DetachAll();
@@ -181,7 +181,7 @@ void CUIWindow::AttachChild(CUIWindow* pChild)
 void CUIWindow::DetachChild(CUIWindow* pChild)
 {
     R_ASSERT(pChild);
-    if (NULL == pChild)
+    if (!pChild)
         return;
 
     if (m_pMouseCapturer == pChild)
@@ -203,7 +203,7 @@ void CUIWindow::DetachChild(CUIWindow* pChild)
     }
     m_ChildWndList.erase(it);
 
-    pChild->SetParent(NULL);
+    pChild->SetParent(nullptr);
 
     if (pChild->IsAutoDelete())
         xr_delete(pChild);
@@ -220,7 +220,7 @@ void CUIWindow::DetachAll()
 void CUIWindow::GetAbsoluteRect(Frect& r) const
 {
     auto parent = GetParent();
-    if (parent == nullptr)
+    if (!parent)
     {
         GetWndRect(r);
         return;
@@ -260,7 +260,7 @@ bool CUIWindow::OnMouseAction(float x, float y, EUIMessages mouse_action)
         m_dwLastClickTime = dwCurTime;
     }
 
-    if (GetParent() == NULL)
+    if (!GetParent())
     {
         const Frect& wndRect = GetWndRect();
         if (!wndRect.in(cursor_pos))
@@ -352,7 +352,7 @@ void CUIWindow::OnFocusReceive()
     m_bCursorOverWindow = true;
 
     if (GetMessageTarget())
-        GetMessageTarget()->SendMessage(this, WINDOW_FOCUS_RECEIVED, NULL);
+        GetMessageTarget()->SendMessage(this, WINDOW_FOCUS_RECEIVED, nullptr);
 }
 
 void CUIWindow::OnFocusLost()
@@ -361,7 +361,7 @@ void CUIWindow::OnFocusLost()
     m_bCursorOverWindow = false;
 
     if (GetMessageTarget())
-        GetMessageTarget()->SendMessage(this, WINDOW_FOCUS_LOST, NULL);
+        GetMessageTarget()->SendMessage(this, WINDOW_FOCUS_LOST, nullptr);
 }
 
 //Сообщение, посылаемое дочерним окном,
@@ -378,14 +378,14 @@ void CUIWindow::SetCapture(CUIWindow* pChildWindow, bool capture_status)
     if (capture_status)
     {
         //оповестить дочернее окно о потере фокуса мыши
-        if (NULL != m_pMouseCapturer)
+        if (m_pMouseCapturer)
             m_pMouseCapturer->SendMessage(this, WINDOW_MOUSE_CAPTURE_LOST);
 
         m_pMouseCapturer = pChildWindow;
     }
     else
     {
-        m_pMouseCapturer = NULL;
+        m_pMouseCapturer = nullptr;
     }
 }
 
@@ -396,7 +396,7 @@ bool CUIWindow::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 
     //если есть дочернее окно,захватившее клавиатуру, то
     //сообщение направляем ему сразу
-    if (NULL != m_pKeyboardCapturer)
+    if (m_pKeyboardCapturer)
     {
         result = m_pKeyboardCapturer->OnKeyboardAction(dik, keyboard_action);
 
@@ -427,7 +427,7 @@ bool CUIWindow::OnControllerAction(int axis, const ControllerAxisState& state, E
     //если есть дочернее окно,захватившее клавиатуру, то
     //сообщение направляем ему сразу
     // XXX: introduce m_pControllerCapturer?
-    if (NULL != m_pKeyboardCapturer)
+    if (m_pKeyboardCapturer)
     {
         result = m_pKeyboardCapturer->OnControllerAction(axis, state, controller_action);
 
@@ -456,7 +456,7 @@ bool CUIWindow::OnTextInput(pcstr text)
 
     // если есть дочернее окно,захватившее клавиатуру,
     // то сообщение направляем сразу ему
-    if (nullptr != m_pKeyboardCapturer)
+    if (m_pKeyboardCapturer)
     {
         result = m_pKeyboardCapturer->OnTextInput(text);
 
@@ -481,7 +481,7 @@ bool CUIWindow::OnTextInput(pcstr text)
 
 void CUIWindow::SetKeyboardCapture(CUIWindow* pChildWindow, bool capture_status)
 {
-    if (NULL != GetParent())
+    if (GetParent())
         GetParent()->SetKeyboardCapture(this, capture_status);
 
     if (capture_status)
@@ -496,7 +496,7 @@ void CUIWindow::SetKeyboardCapture(CUIWindow* pChildWindow, bool capture_status)
         }
     }
     else
-        m_pKeyboardCapturer = NULL;
+        m_pKeyboardCapturer = nullptr;
 }
 
 //обработка сообщений
@@ -589,10 +589,10 @@ CUIWindow* CUIWindow::FindChild(const shared_str name)
     for (; it != it_e; ++it)
     {
         CUIWindow* pRes = (*it)->FindChild(name);
-        if (pRes != NULL)
+        if (pRes)
             return pRes;
     }
-    return NULL;
+    return nullptr;
 }
 
 void CUIWindow::SetParent(CUIWindow* pNewParent)

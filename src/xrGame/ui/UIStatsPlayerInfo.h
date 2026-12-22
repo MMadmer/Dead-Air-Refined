@@ -5,11 +5,11 @@
 struct game_PlayerState;
 class CUIStatic;
 
-typedef struct
+struct PI_FIELD_INFO
 {
     shared_str name;
     float width;
-} PI_FIELD_INFO;
+};
 
 class CUIStatsPlayerInfo final : public CUIWindow
 {
@@ -21,7 +21,7 @@ public:
 
     void SetInfo(game_PlayerState* pInfo);
     void InitPlayerInfo(Fvector2 pos, Fvector2 size);
-    virtual void Update();
+    void Update() override;
 
 protected:
     void AddField(float len, CGameFont* pF, u32 text_col, bool icon);

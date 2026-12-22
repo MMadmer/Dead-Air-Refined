@@ -523,7 +523,7 @@ EXPORTS
     ?GetOpenName@EFS_Utils@@QEAA_NPEBDAEAV?$basic_string@DU?$char_traits@D@std@@V?$xalloc@D@@@std@@_N0H@Z @522
     ?GetOpenNameInternal@EFS_Utils@@IEAA_NPEBDPEAD_K_N0H@Z @523
     ?GetOutOfMemoryCallback@xrDebug@@SAP6AXXZXZ @524
-    ?GetParam@BasicPostProcessAnimator@@QEAAPEAVCPostProcessParam@@W4_pp_params@@@Z @525
+    ?GetParam@BasicPostProcessAnimator@@QEAAPEAVCPostProcessParam@@W4pp_params@@@Z @525
     ?GetParent@Task@@QEBA@XZ @526
     ?GetParentID@CBone@@EEBAGXZ @527
     ?GetParentID@CBoneData@@UEBAGXZ @528
@@ -728,7 +728,7 @@ EXPORTS
     ?Reset@SJointIKData@@QEAAXXZ @727
     ?Reset@SJointLimit@@QEAAXXZ @728
     ?ResetData@CBone@@QEAAXXZ @729
-    ?ResetParam@BasicPostProcessAnimator@@QEAAXW4_pp_params@@@Z @730
+    ?ResetParam@BasicPostProcessAnimator@@QEAAXW4pp_params@@@Z @730
     ?RestOffset@CBone@@QEAAAEAU?$_vector3@M@@XZ @731
     ?RestRotate@CBone@@QEAAAEAU?$_vector3@M@@XZ @732
     ?Rotate@CBone@@QEAAAEBU?$_vector3@M@@XZ @733

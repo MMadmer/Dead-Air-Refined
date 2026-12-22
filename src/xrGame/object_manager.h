@@ -12,7 +12,7 @@ template <typename T>
 class CObjectManager
 {
 public:
-    typedef xr_vector<T*> OBJECTS;
+    using OBJECTS = xr_vector<T*>;
 
 protected:
     OBJECTS m_objects;

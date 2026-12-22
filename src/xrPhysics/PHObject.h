@@ -3,8 +3,8 @@
 #include "xrCDB/ISpatial.h"
 #include "PHItemList.h"
 #include "PHIsland.h"
-typedef u32 CLClassBits;
-typedef u32 CLBits;
+using CLClassBits = u32;
+using CLBits = u32;
 class SpatialBase;
 using qResultVec = xr_vector<ISpatial*>;
 class CPHObject;
@@ -12,7 +12,7 @@ class CPHUpdateObject;
 class CPHMoveStorage;
 class CPHSynchronize;
 
-typedef void CollideCallback(CPHObject* obj1, CPHObject* obj2, dGeomID o1, dGeomID o2);
+using CollideCallback = void (CPHObject* obj1, CPHObject* obj2, dGeomID o1, dGeomID o2);
 #ifdef DEBUG
 class IPhysicsShellHolder;
 #endif
@@ -55,7 +55,7 @@ protected:
 protected:
     virtual dGeomID dSpacedGeom() = 0;
     virtual void get_spatial_params() = 0;
-    virtual void spatial_register();
+    void spatial_register() override;
     void SetRayMotions() { m_flags.set(fl_ray_motions, TRUE); }
     void UnsetRayMotions() { m_flags.set(fl_ray_motions, FALSE); }
     void SetPrefereExactIntegration() { m_island.SetPrefereExactIntegration(); }
@@ -79,7 +79,7 @@ public:
     void step(float time);
     virtual void PhDataUpdate(dReal step) = 0;
     virtual void PhTune(dReal step) = 0;
-    virtual void spatial_move();
+    void spatial_move() override;
     virtual void InitContact(dContact* c, bool& do_collide, u16 /*material_idx_1*/, u16 /*material_idx_2*/) = 0;
     virtual void CutVelocity(float l_limit, float a_limit){};
 
@@ -106,7 +106,7 @@ public:
     virtual void Collide();
     virtual void near_callback(CPHObject* obj) { ; }
     virtual void RMotionsQuery(qResultVec& res) { ; }
-    virtual CPHMoveStorage* MoveStorage() { return NULL; }
+    virtual CPHMoveStorage* MoveStorage() { return nullptr; }
     virtual ECastType CastType() { return tpNotDefinite; }
     virtual void vis_update_activate() {}
     virtual void vis_update_deactivate() {}

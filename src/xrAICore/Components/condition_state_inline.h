@@ -188,7 +188,7 @@ IC const _world_property* CConditionStateAbstract::property(
     typename xr_vector<_world_property>::const_iterator I = std::lower_bound(
         conditions().begin(), conditions().end(), _world_property(condition, typename _world_property::value_type(0)));
     if (I == m_conditions.end())
-        return (0);
+        return (nullptr);
     else
         return (&*I);
 }

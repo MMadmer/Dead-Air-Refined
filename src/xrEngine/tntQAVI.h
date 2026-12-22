@@ -36,7 +36,7 @@
  RECT rcFrame;
  } AVIStreamHeader;
  */
-typedef struct
+struct AVIStreamHeaderCustom
 {
     FOURCC fccType;
     FOURCC fccHandler;
@@ -58,7 +58,7 @@ typedef struct
         u16 bottom;
     };
     // RECT rcFrame; - лажа в MSDN
-} AVIStreamHeaderCustom;
+};
 
 class ENGINE_API CAviPlayerCustom
 {

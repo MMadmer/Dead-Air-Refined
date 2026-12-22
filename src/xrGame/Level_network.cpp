@@ -146,8 +146,8 @@ void CLevel::net_Stop()
     if (IsDemoPlay() && m_current_spectator) // destroying demo spectator ...
     {
         m_current_spectator->setDestroy(TRUE);
-        SetControlEntity(NULL); // m_current_spectator == CurrentControlEntity()
-        m_current_spectator = NULL;
+        SetControlEntity(nullptr); // m_current_spectator == CurrentControlEntity()
+        m_current_spectator = nullptr;
     }
     else if (IsDemoSave() && !IsDemoInfoSaved())
         SaveDemoInfo();
@@ -219,7 +219,7 @@ void CLevel::ClientSend()
         return;
     }
     //-------------------------------------------------
-    while (1)
+    while (true)
     {
         P.w_begin(M_UPDATE);
         start = Objects.net_Export(&P, start, max_objects_size);
@@ -341,7 +341,7 @@ void CLevel::net_Update()
 
 struct _NetworkProcessor : public pureFrame
 {
-    virtual void OnFrame()
+    void OnFrame() override
     {
         if (g_pGameLevel && !Device.Paused())
             g_pGameLevel->net_Update();
@@ -563,7 +563,7 @@ void CLevel::ClearAllObjects()
     for (u32 i = 0; i < CLObjNum; i++)
     {
         IGameObject* pObj = Level().Objects.o_get_by_iterator(i);
-        if (pObj->H_Parent() != NULL)
+        if (pObj->H_Parent())
         {
             if (IsGameTypeSingle())
             {

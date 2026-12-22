@@ -31,9 +31,9 @@ class CUIUpgradePoint;
 class UIUpgrade final : public CUIWindow
 {
 private:
-    typedef inventory::upgrade::Upgrade Upgrade_type;
-    typedef inventory::upgrade::Property Property_type;
-    typedef CUIWindow inherited;
+    using Upgrade_type = inventory::upgrade::Upgrade;
+    using Property_type = inventory::upgrade::Property;
+    using inherited = CUIWindow;
 
 public:
     enum ButtonState
@@ -94,26 +94,26 @@ protected:
 
 public:
     UIUpgrade(CUIInventoryUpgradeWnd* parent_wnd, bool cellBorder);
-    virtual ~UIUpgrade();
+    ~UIUpgrade() override;
 
     void init_upgrade(LPCSTR upgrade_id, CInventoryItem& item);
 
     void load_from_xml(CUIXml& ui_xml, int i_column, int i_cell, Frect const* t_cell_border, Frect const& t_cell_item);
     void set_texture(Layer layer, LPCSTR texture);
 
-    virtual void Draw();
-    virtual void Update();
-    virtual void Reset();
+    void Draw() override;
+    void Update() override;
+    void Reset() override;
 
     void update_upgrade_state();
     void update_mask();
     void update_item(CInventoryItem* inv_item);
 
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual void OnFocusReceive();
-    virtual void OnFocusLost();
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    void OnFocusReceive() override;
+    void OnFocusLost() override;
     virtual void OnClick();
-    virtual bool OnDbClick();
+    bool OnDbClick() override;
     void OnRClick();
 
     void on_over_window();
@@ -138,15 +138,15 @@ public:
 class CUIUpgradePoint final : public CUIStatic
 {
 private:
-    typedef CUIStatic inherited;
+    using inherited = CUIStatic;
     UIUpgrade* m_parent_upgrade{};
 
 public:
     CUIUpgradePoint(UIUpgrade* upgr);
     void load_from_xml(CUIXml& ui_xml, int i_cell);
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
-    virtual void OnFocusReceive();
-    virtual void OnFocusLost();
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    void OnFocusReceive() override;
+    void OnFocusLost() override;
     pcstr GetDebugType() override { return "CUIUpgradePoint"; }
 };
 

@@ -4,10 +4,10 @@
 
 #ifdef _new_buy_wnd
 class CUIMpTradeWnd;
-typedef CUIMpTradeWnd BUY_WND_TYPE;
+using BUY_WND_TYPE = CUIMpTradeWnd;
 #else
 class CUIBuyWnd;
-typedef CUIBuyWnd BUY_WND_TYPE;
+using BUY_WND_TYPE = CUIBuyWnd;
 #endif
 
 #include "xrCore/Containers/AssociativeVector.hpp"
@@ -24,9 +24,9 @@ class CItemMgr
         u8 slot_idx;
         u32 cost[_RANK_COUNT];
     };
-    typedef AssociativeVector<shared_str, _i, string_lex_less> COST_MAP;
-    typedef COST_MAP::iterator COST_MAP_IT;
-    typedef COST_MAP::const_iterator COST_MAP_CIT;
+    using COST_MAP = AssociativeVector<shared_str, _i, string_lex_less>;
+    using COST_MAP_IT = COST_MAP::iterator;
+    using COST_MAP_CIT = COST_MAP::const_iterator;
     COST_MAP m_items;
 
 public:

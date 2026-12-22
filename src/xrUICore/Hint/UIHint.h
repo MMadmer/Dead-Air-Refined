@@ -17,7 +17,7 @@ class CUIXml;
 class XRUICORE_API UIHint final : public CUIWindow
 {
 private:
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     UIHint();
@@ -32,7 +32,7 @@ public:
     LPCSTR get_text() const;
 
     //	virtual void	Update		();
-    virtual void Draw();
+    void Draw() override;
 
     pcstr GetDebugType() override { return "UIHint"; }
 
@@ -49,15 +49,15 @@ protected:
 // UIHintWindow = Owner of UIHint
 class XRUICORE_API UIHintWindow : public CUIWindow
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 public:
     UIHintWindow();
 
-    virtual void Update();
-    virtual void OnFocusReceive();
-    virtual void OnFocusLost();
-    virtual void Show(bool status);
+    void Update() override;
+    void OnFocusReceive() override;
+    void OnFocusLost() override;
+    void Show(bool status) override;
 
     IC void set_hint_wnd(UIHint* hint_wnd) { m_hint_wnd = hint_wnd; }
     IC UIHint* get_hint_wnd() const { return m_hint_wnd; }

@@ -6,17 +6,17 @@ template <typename _Object>
 class CStateCustomGroup : public CState<_Object>
 {
 protected:
-    typedef CState<_Object> inherited;
-    typedef CState<_Object>* state_ptr;
+    using inherited = CState<_Object>;
+    using state_ptr = CState<_Object>*;
 
 public:
     CStateCustomGroup(_Object* obj);
-    virtual ~CStateCustomGroup();
+    ~CStateCustomGroup() override;
 
-    virtual void execute();
-    virtual void setup_substates();
-    virtual bool check_completion() { return (this->object->b_state_end); }
-    virtual void remove_links(IGameObject* object) { inherited::remove_links(object); }
+    void execute() override;
+    void setup_substates() override;
+    bool check_completion() override { return (this->object->b_state_end); }
+    void remove_links(IGameObject* object) override { inherited::remove_links(object); }
 };
 
 #include "group_state_custom_inline.h"

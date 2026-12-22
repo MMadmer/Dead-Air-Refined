@@ -24,7 +24,7 @@ class CRestrictedObjectObstacle;
 class stalker_movement_manager_obstacles : public stalker_movement_manager_base
 {
 private:
-    typedef stalker_movement_manager_base inherited;
+    using inherited = stalker_movement_manager_base;
 
 public:
     stalker_movement_manager_obstacles(CAI_Stalker* object);
@@ -39,7 +39,7 @@ private:
     using CMovementManager::move_along_path;
 
 private:
-    typedef obstacles_query::AREA AREA;
+    using AREA = obstacles_query::AREA;
 
 private:
     virtual CRestrictedObject* create_restricted_object();
@@ -61,7 +61,7 @@ public:
     bool can_build_restricted_path(const obstacles_query& query);
 
 private:
-    typedef DetailPathManager::STravelPathPoint STravelPathPoint;
+    using STravelPathPoint = DetailPathManager::STravelPathPoint;
 
 private:
     void save_current_state();
@@ -77,8 +77,8 @@ public:
 
 #ifdef DEBUG
 private:
-    typedef CDetailPathManager::STravelPoint STravelPoint;
-    typedef xr_vector<STravelPoint> KEY_POINTS;
+    using STravelPoint = CDetailPathManager::STravelPoint;
+    using KEY_POINTS = xr_vector<STravelPoint>;
 
 private:
     KEY_POINTS m_detail_key_points;

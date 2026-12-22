@@ -40,11 +40,11 @@ public:
     SchedulerData shedule;
 
     ScheduledBase();
-    virtual ~ScheduledBase();
+    ~ScheduledBase() override;
 
-    virtual SchedulerData& GetSchedulerData() override { return shedule; }
-    virtual void shedule_Update(u32 dt) override;
-    virtual shared_str shedule_Name() const override { return shared_str("unknown"); }
+    SchedulerData& GetSchedulerData() override { return shedule; }
+    void shedule_Update(u32 dt) override;
+    shared_str shedule_Name() const override { return shared_str("unknown"); }
 
 protected:
     virtual void shedule_register();

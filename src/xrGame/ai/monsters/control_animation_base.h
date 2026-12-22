@@ -14,7 +14,7 @@ struct SEventVelocityBounce : public ControlCom::IEventData
 //////////////////////////////////////////////////////////////////////////
 class CControlAnimationBase : public CControl_ComBase
 {
-    typedef CControl_ComBase inherited;
+    using inherited = CControl_ComBase;
 
 protected:
     // информация о текущей анимации

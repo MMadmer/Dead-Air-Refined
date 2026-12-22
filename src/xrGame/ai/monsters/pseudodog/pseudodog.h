@@ -4,7 +4,7 @@
 
 class CAI_PseudoDog : public CBaseMonster
 {
-    typedef CBaseMonster inherited;
+    using inherited = CBaseMonster;
 
 public:
     float m_anger_hunger_threshold;
@@ -22,28 +22,28 @@ public:
 
 public:
     CAI_PseudoDog();
-    virtual ~CAI_PseudoDog();
+    ~CAI_PseudoDog() override;
 
-    virtual IFactoryObject* _construct();
+    IFactoryObject* _construct() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
+    void reinit() override;
+    void reload(LPCSTR section) override;
 
-    virtual bool ability_can_drag() { return true; }
-    virtual bool ability_psi_attack() { return true; }
-    virtual void CheckSpecParams(u32 spec_params);
+    bool ability_can_drag() override { return true; }
+    bool ability_psi_attack() override { return true; }
+    void CheckSpecParams(u32 spec_params) override;
     // virtual void	play_effect_sound	();
 
-    virtual void HitEntityInJump(const CEntity* pEntity);
+    void HitEntityInJump(const CEntity* pEntity) override;
 
     virtual IStateManagerBase* create_state_manager();
     pcstr get_monster_class_name() override { return "pseudodog"; }
 
 private:
 #ifdef _DEBUG
-    virtual void debug_on_key(int key);
+    void debug_on_key(int key) override;
 #endif
 
 private:

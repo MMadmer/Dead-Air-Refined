@@ -9,9 +9,9 @@
 
 // fwd. decl.
 template <class T> struct _vector3;
-typedef _vector3<float> Fvector;
+using Fvector = _vector3<float>;
 template <class T> struct _vector4;
-typedef _vector4<float> Fvector4;
+using Fvector4 = _vector4<float>;
 
 
 #pragma pack(push, 1)

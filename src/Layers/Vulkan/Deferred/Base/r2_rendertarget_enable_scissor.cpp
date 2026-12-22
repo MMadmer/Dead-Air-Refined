@@ -68,7 +68,7 @@ bool CRenderTarget::enable_scissor(light* L) // true if intersects near plane
         near_intersect = (p_dist <= 0);
     }
 #ifdef DEBUG
-    if (1)
+    if (true)
     {
         Fsphere S;
         S.set(L->spatial.sphere.P, L->spatial.sphere.R);
@@ -134,7 +134,7 @@ bool CRenderTarget::enable_scissor(light* L) // true if intersects near plane
 			//CHK_DX		(HW.pDevice->SetScissorRect(&R));
 		} else {
 			// __asm int 3;
-			RCache.set_Scissor(NULL);
+			RCache.set_Scissor(nullptr);
 		}
 	}
 

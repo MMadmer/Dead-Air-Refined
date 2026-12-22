@@ -63,7 +63,7 @@ bool CPatrolPathManager::extrapolate_path()
 
 void CPatrolPathManager::reinit()
 {
-    m_path = 0;
+    m_path = nullptr;
     m_actuality = true;
     m_failed = false;
     m_completed = true;
@@ -102,7 +102,7 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
     // Cleared on every selection so a path that becomes reachable again resumes by itself.
     m_failed = false;
 
-    const CPatrolPath::CVertex* vertex = 0;
+    const CPatrolPath::CVertex* vertex = nullptr;
     if (!actual() || !m_path->vertex(m_curr_point_index))
     {
         switch (m_start_type)
@@ -147,7 +147,7 @@ void CPatrolPathManager::select_point(const Fvector& position, u32& dest_vertex_
                 }
 
                 if (!accessible(vertex))
-                    vertex = 0;
+                    vertex = nullptr;
             }
 
             if (!vertex)

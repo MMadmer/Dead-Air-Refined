@@ -46,7 +46,7 @@ public:
 
 class CCameraFixedLook : public CCameraLook
 {
-    typedef CCameraLook inherited;
+    using inherited = CCameraLook;
 
 public:
     CCameraFixedLook(IGameObject* p, u8 flags = 0) : CCameraLook(p, flags) {}

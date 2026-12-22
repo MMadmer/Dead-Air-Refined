@@ -25,13 +25,13 @@ public:
 public:
     CHolderCustom()
     {
-        m_owner = NULL;
-        m_ownerActor = NULL;
+        m_owner = nullptr;
+        m_ownerActor = nullptr;
     }
     virtual ~CHolderCustom() { ; }
     virtual void UpdateEx(float fov){}; // called by owner
     virtual CHolderCustom* cast_holder_custom() { return this; }
-    bool Engaged() { return m_owner != NULL; }
+    bool Engaged() { return m_owner != nullptr; }
 
     virtual void OnMouseMove(int x, int y) = 0;
 

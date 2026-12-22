@@ -51,7 +51,7 @@ public:
             c.normal[2] = -c.normal[2];
         }
     }
-    virtual void run()
+    void run() override
     {
         CParticlesObject* ps = CParticlesObject::Create(ps_name, TRUE);
 
@@ -64,7 +64,7 @@ public:
         ps->UpdateParent(pos, zero_vel);
         GamePersistent().ps_schedule_play(ps);
     };
-    virtual bool obsolete() const { return false; }
+    bool obsolete() const override { return false; }
 };
 static const float minimal_plane_distance_between_liquid_particles = 0.2f;
 class CPHLiquidParticlesPlayCall : public CPHParticlesPlayCall, public CPHReqComparerV
@@ -81,23 +81,23 @@ public:
     }
     const Fvector& position() const { return cast_fv(c.pos); }
 private:
-    virtual bool compare(const CPHReqComparerV* v) const { return v->compare(this); }
-    virtual void run()
+    bool compare(const CPHReqComparerV* v) const override { return v->compare(this); }
+    void run() override
     {
         if (b_called)
             return;
         b_called = true;
         CPHParticlesPlayCall::run();
     }
-    virtual bool obsolete() const { return Device.dwTimeGlobal > remove_time; }
+    bool obsolete() const override { return Device.dwTimeGlobal > remove_time; }
 };
 
 class CPHLiquidParticlesCondition : public CPHCondition, public CPHReqComparerV
 {
 private:
-    virtual bool compare(const CPHReqComparerV* v) const { return v->compare(this); }
-    virtual bool is_true() { return true; }
-    virtual bool obsolete() const { return false; }
+    bool compare(const CPHReqComparerV* v) const override { return v->compare(this); }
+    bool is_true() override { return true; }
+    bool obsolete() const override { return false; }
 };
 class CPHFindLiquidParticlesComparer : public CPHReqComparerV
 {
@@ -107,8 +107,8 @@ public:
     CPHFindLiquidParticlesComparer(const Fvector& position) : m_position(position) {}
 private:
     virtual bool compare(const CPHReqComparerV* v) const { return v->compare(this); }
-    virtual bool compare(const CPHLiquidParticlesCondition* v) const { return true; }
-    virtual bool compare(const CPHLiquidParticlesPlayCall* v) const
+    bool compare(const CPHLiquidParticlesCondition* v) const override { return true; }
+    bool compare(const CPHLiquidParticlesPlayCall* v) const override
     {
         VERIFY(v);
 
@@ -143,12 +143,12 @@ public:
         pos.set(p);
         T = Tri;
     }
-    virtual void run()
+    void run() override
     {
         //добавить отметку на материале
         GEnv.Render->add_StaticWallmark(pWallmarkShader, pos, 0.09f, T, Level().ObjectSpace.GetStaticVerts());
     };
-    virtual bool obsolete() const { return false; }
+    bool obsolete() const override { return false; }
 };
 
 static void play_object(dxGeomUserData* data, SGameMtlPair* mtl_pair, const dContactGeom* c)
@@ -207,7 +207,7 @@ void play_particles(float vel_cret, dxGeomUserData* data, const dContactGeom* c,
 template <class Pars>
 void TContactShotMark(CDB::TRI* T, dContactGeom* c)
 {
-    dxGeomUserData* data = 0;
+    dxGeomUserData* data = nullptr;
     float vel_cret = 0;
     bool b_invert_normal = false;
     if (!ContactShotMarkGetEffectPars(c, data, vel_cret, b_invert_normal))
@@ -292,7 +292,7 @@ void TContactShotMark(CDB::TRI* T, dContactGeom* c)
                                     (_sqrt(mass_limit) * default_l_limit - Pars::vel_cret_sound);
                             ref_sound& randSound =
                                 mtl_pair->CollideSounds[Random.randI(mtl_pair->CollideSounds.size())];
-                            randSound.play_no_feedback(0, 0, 0, ((Fvector*)c->pos), &volume);
+                            randSound.play_no_feedback(nullptr, 0, 0, ((Fvector*)c->pos), &volume);
                         }
                     }
                 }

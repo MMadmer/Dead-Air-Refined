@@ -9,13 +9,13 @@
 class CFadedBall : public CArtefact
 {
 private:
-    typedef CArtefact inherited;
+    using inherited = CArtefact;
 
 public:
-    CFadedBall(void);
-    virtual ~CFadedBall(void);
+    CFadedBall();
+    ~CFadedBall() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
 protected:
 };

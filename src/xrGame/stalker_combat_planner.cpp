@@ -134,7 +134,7 @@ void CStalkerCombatPlanner::initialize()
 
     CScriptActionPlanner::m_storage.set_property(eWorldPropertyStartedToThrowGrenade, false);
 
-    object().agent_manager().member().member(m_object).cover(0);
+    object().agent_manager().member().member(m_object).cover(nullptr);
     // this is fake, should be revisited
     // we must clear path, since it can be built using eMentalStateFree velocities
     // and our new path may not be ready
@@ -236,14 +236,14 @@ void CStalkerCombatPlanner::add_evaluators()
     add_evaluator(eWorldPropertyTooFarToKillEnemy, DaAi::Tactics::make_too_far_evaluator(m_object, "too far to kill"));
 
     add_evaluator(eWorldPropertyInCover,
-        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyInCover, true, true, "in cover"));
+        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr, eWorldPropertyInCover, true, true, "in cover"));
     add_evaluator(eWorldPropertyLookedOut,
-        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0, eWorldPropertyLookedOut, true, true, "looked out"));
-    add_evaluator(eWorldPropertyPositionHolded, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+        xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr, eWorldPropertyLookedOut, true, true, "looked out"));
+    add_evaluator(eWorldPropertyPositionHolded, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
                                                     eWorldPropertyPositionHolded, true, true, "position holded"));
-    add_evaluator(eWorldPropertyEnemyDetoured, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+    add_evaluator(eWorldPropertyEnemyDetoured, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
                                                    eWorldPropertyEnemyDetoured, true, true, "enemy detoured"));
-    add_evaluator(eWorldPropertyUseSuddenness, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)0,
+    add_evaluator(eWorldPropertyUseSuddenness, xr_new<CStalkerPropertyEvaluatorMember>((CPropertyStorage*)nullptr,
                                                    eWorldPropertyUseSuddenness, true, true, "use suddenness"));
     add_evaluator(eWorldPropertyCriticallyWounded,
         xr_new<CStalkerPropertyEvaluatorMember>(&object().brain().CStalkerPlanner::m_storage,

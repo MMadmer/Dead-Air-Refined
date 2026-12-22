@@ -48,11 +48,11 @@ public:
 
 public:
     RenderableBase();
-    virtual ~RenderableBase();
-    virtual RenderData& GetRenderData() override final { return renderable; }
-    virtual IRender_ObjectSpecific* renderable_ROS() override final;
-    virtual bool renderable_ShadowGenerate() override { return false; }
-    virtual bool renderable_ShadowReceive() override { return false; }
+    ~RenderableBase() override;
+    RenderData& GetRenderData() final { return renderable; }
+    IRender_ObjectSpecific* renderable_ROS() final;
+    bool renderable_ShadowGenerate() override { return false; }
+    bool renderable_ShadowReceive() override { return false; }
     bool renderable_Invisible() override { return renderable.invisible; }
     void renderable_Invisible(bool value) override { renderable.invisible = value; }
     bool renderable_HUD() override { return renderable.hud; }

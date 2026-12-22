@@ -79,7 +79,7 @@ void CUIListBoxItem::OnFocusReceive()
 
 void CUIListBoxItem::InitDefault() { InitTexture("ui_listline"); }
 void CUIListBoxItem::SetFont(CGameFont* F) { m_text->SetFont(F); }
-CGameFont* CUIListBoxItem::GetFont() { return (m_text) ? m_text->GetFont() : NULL; }
+CGameFont* CUIListBoxItem::GetFont() { return (m_text) ? m_text->GetFont() : nullptr; }
 bool CUIListBoxItem::OnMouseDown(int mouse_btn)
 {
     if (mouse_btn == MOUSE_1)

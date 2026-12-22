@@ -7,25 +7,25 @@ class CSE_ALifePHSkeletonObject;
 class CPhysicsSkeletonObject : public CPhysicsShellHolder, public CPHSkeleton
 
 {
-    typedef CPhysicsShellHolder inherited;
+    using inherited = CPhysicsShellHolder;
 
 public:
-    CPhysicsSkeletonObject(void);
-    virtual ~CPhysicsSkeletonObject(void);
+    CPhysicsSkeletonObject();
+    ~CPhysicsSkeletonObject() override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void Load(LPCSTR section);
-    virtual void UpdateCL(); // Called each frame, so no need for dt
-    virtual void shedule_Update(u32 dt); //
-    virtual void net_Save(NET_Packet& P);
-    virtual bool net_SaveRelevant();
-    virtual bool UsedAI_Locations();
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void Load(LPCSTR section) override;
+    void UpdateCL() override; // Called each frame, so no need for dt
+    void shedule_Update(u32 dt) override; //
+    void net_Save(NET_Packet& P) override;
+    bool net_SaveRelevant() override;
+    bool UsedAI_Locations() override;
 
 protected:
-    virtual CPhysicsShellHolder* PPhysicsShellHolder() { return PhysicsShellHolder(); }
-    virtual CPHSkeleton* PHSkeleton() { return this; }
-    virtual void SpawnInitPhysics(CSE_Abstract* D);
+    CPhysicsShellHolder* PPhysicsShellHolder() override { return PhysicsShellHolder(); }
+    CPHSkeleton* PHSkeleton() override { return this; }
+    void SpawnInitPhysics(CSE_Abstract* D) override;
     virtual void PHObjectPositionUpdate();
     virtual void CreatePhysicsShell(CSE_Abstract* e);
 };

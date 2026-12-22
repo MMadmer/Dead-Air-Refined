@@ -31,13 +31,13 @@ enum ERestrictorTypes : u32;
 
 namespace SpaceRestrictionHolder
 {
-typedef intrusive_ptr<CSpaceRestrictionBridge, RestrictionSpace::CTimeIntrusiveBase> CBaseRestrictionPtr;
+using CBaseRestrictionPtr = intrusive_ptr<CSpaceRestrictionBridge, RestrictionSpace::CTimeIntrusiveBase>;
 };
 
 class CSpaceRestrictionHolder
 {
 public:
-    typedef xr_map<shared_str, CSpaceRestrictionBridge*> RESTRICTIONS;
+    using RESTRICTIONS = xr_map<shared_str, CSpaceRestrictionBridge*>;
 
     static constexpr u32 TIME_TO_REMOVE_GARBAGE = 300000;
 

@@ -3,14 +3,14 @@
 
 class CNoGravityZone : public CCustomZone
 {
-    typedef CCustomZone inherited;
+    using inherited = CCustomZone;
 
 public:
 protected:
-    virtual void enter_Zone(SZoneObjectInfo& io);
-    virtual void exit_Zone(SZoneObjectInfo& io);
+    void enter_Zone(SZoneObjectInfo& io) override;
+    void exit_Zone(SZoneObjectInfo& io) override;
 
 private:
     void switchGravity(SZoneObjectInfo& io, bool val);
-    virtual void UpdateWorkload(u32 dt);
+    void UpdateWorkload(u32 dt) override;
 };

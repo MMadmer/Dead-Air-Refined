@@ -49,7 +49,7 @@ void CStalkerActionGetOutOfAnomaly::initialize()
 
     object().sound().remove_active_sounds(u32(eStalkerSoundMaskNoHumming));
 
-    object().movement().set_desired_direction(0);
+    object().movement().set_desired_direction(nullptr);
     object().movement().set_path_type(MovementManager::ePathTypeLevelPath);
     object().movement().set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
     object().movement().set_body_state(eBodyStateStand);
@@ -96,7 +96,7 @@ void CStalkerActionGetOutOfAnomaly::execute()
     if (!alife_object)
         return;
 
-    typedef xr_vector<ALife::_OBJECT_ID> ids_type;
+    using ids_type = xr_vector<ALife::_OBJECT_ID>;
     ids_type const& restrictions = alife_object->m_dynamic_in_restrictions;
 
     xr_vector<IGameObject*>::const_iterator I = object().feel_touch.begin();
@@ -137,7 +137,7 @@ void CStalkerActionDetectAnomaly::initialize()
 
     Fvector result;
     object().eye_matrix.transform_tiny(result, Fvector().set(0.f, 0.f, 10.f));
-    object().throw_target(result, 0);
+    object().throw_target(result, nullptr);
 }
 
 void CStalkerActionDetectAnomaly::finalize()

@@ -11,17 +11,17 @@ public:
     CUIButton();
     ~CUIButton() override;
 
-    virtual bool OnMouseAction(float x, float y, EUIMessages mouse_action);
+    bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     virtual void OnClick();
 
     //прорисовка окна
-    virtual void DrawTexture();
-    virtual void DrawText();
+    void DrawTexture() override;
+    void DrawText() override;
 
-    virtual void Update();
-    virtual void Enable(bool status);
-    virtual bool OnKeyboardAction(int dik, EUIMessages keyboard_action);
-    virtual void OnFocusLost();
+    void Update() override;
+    void Enable(bool status) override;
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    void OnFocusLost() override;
 
     //состояния в которых находится кнопка
     enum E_BUTTON_STATE : u8
@@ -32,7 +32,7 @@ public:
     };
 
     //заново подготовить состояние
-    virtual void Reset();
+    void Reset() override;
 
     // Установка состояния кнопки: утоплена, не утоплена
     void SetButtonState(E_BUTTON_STATE eBtnState) { m_eButtonState = eBtnState; }

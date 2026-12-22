@@ -74,7 +74,7 @@ void CUICDkey::OnFocusLost()
     if (m_bInputFocus)
     {
         m_bInputFocus = false;
-        GetMessageTarget()->SendMessage(this, EDIT_TEXT_COMMIT, NULL);
+        GetMessageTarget()->SendMessage(this, EDIT_TEXT_COMMIT, nullptr);
     }
     SaveOptValue();
 }
@@ -200,7 +200,7 @@ void CUIMPPlayerName::OnFocusLost()
     if (m_bInputFocus)
     {
         m_bInputFocus = false;
-        GetMessageTarget()->SendMessage(this, EDIT_TEXT_COMMIT, NULL);
+        GetMessageTarget()->SendMessage(this, EDIT_TEXT_COMMIT, nullptr);
     }
     string64 name;
     xr_strcpy(name, GetText());
@@ -241,7 +241,7 @@ void GetPlayerName_FromRegistry(char* name, u32 const name_size)
     {
         strcpy(name, pw->pw_gecos);
         char* pos = strchr(name, ','); // pw_gecos return string
-        if (NULL != pos)
+        if (nullptr != pos)
             *pos = 0;
         if (0 == name[0])
             strcpy(name, pw->pw_name);

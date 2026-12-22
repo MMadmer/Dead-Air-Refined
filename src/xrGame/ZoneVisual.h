@@ -2,7 +2,7 @@
 
 class CVisualZone : public CCustomZone
 {
-    typedef CCustomZone inherited;
+    using inherited = CCustomZone;
     MotionID m_idle_animation;
     MotionID m_attack_animation;
     u32 m_dwAttackAnimaionStart;
@@ -10,10 +10,10 @@ class CVisualZone : public CCustomZone
 
 public:
     CVisualZone();
-    virtual ~CVisualZone();
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void SwitchZoneState(EZoneState new_state);
-    virtual void Load(LPCSTR section);
+    ~CVisualZone() override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void SwitchZoneState(EZoneState new_state) override;
+    void Load(LPCSTR section) override;
     virtual void UpdateBlowout();
 
 protected:

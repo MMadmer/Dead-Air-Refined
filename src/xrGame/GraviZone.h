@@ -14,28 +14,28 @@
 
 class CBaseGraviZone : public CCustomZone
 {
-    typedef CCustomZone inherited;
+    using inherited = CCustomZone;
 
 public:
-    CBaseGraviZone(void);
+    CBaseGraviZone();
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
-    virtual void net_Relcase(IGameObject* O);
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
+    void net_Relcase(IGameObject* O) override;
 
     //воздействие зоной на объект
-    virtual void Affect(SZoneObjectInfo* O);
+    void Affect(SZoneObjectInfo* O) override;
     virtual void AffectPull(CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist);
     virtual void AffectPullAlife(CEntityAlive* EA, const Fvector& throw_in_dir, float dist);
     virtual void AffectPullDead(CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist);
     virtual void AffectThrow(SZoneObjectInfo* O, CPhysicsShellHolder* GO, const Fvector& throw_in_dir, float dist);
     virtual void ThrowInCenter(Fvector& C);
     virtual bool CheckAffectField(CPhysicsShellHolder* GO, float dist_to_radius);
-    virtual void shedule_Update(u32 dt);
-    virtual bool BlowoutState();
-    virtual bool IdleState();
+    void shedule_Update(u32 dt) override;
+    bool BlowoutState() override;
+    bool IdleState() override;
 
     virtual float BlowoutRadiusPercent(CPhysicsShellHolder* /*GO*/) { return m_fBlowoutRadiusPercent; }
 protected:
@@ -67,12 +67,12 @@ protected:
 
 class CGraviZone : public CBaseGraviZone
 {
-    typedef CBaseGraviZone inherited;
+    using inherited = CBaseGraviZone;
     CTelekinesis m_telekinesis;
 
 protected:
-    virtual CTelekinesis& Telekinesis() { return m_telekinesis; }
+    CTelekinesis& Telekinesis() override { return m_telekinesis; }
 public:
-    CGraviZone(void) {}
-    virtual ~CGraviZone(void) {}
+    CGraviZone() {}
+    ~CGraviZone() override {}
 };

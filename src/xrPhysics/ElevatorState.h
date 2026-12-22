@@ -41,7 +41,7 @@ public:
     float ClimbDirection();
     void Deactivate();
     bool UpdateMaterial(u16& materil_idx);
-    IC Estate State() { return m_state; }
+    IC Estate State() override { return m_state; }
 private:
     void NewState();
 
@@ -58,5 +58,5 @@ private:
     void UpdateDepart();
 
 public:
-    void NetRelcase(IPhysicsShellHolder* O);
+    void NetRelcase(IPhysicsShellHolder* O) override;
 };

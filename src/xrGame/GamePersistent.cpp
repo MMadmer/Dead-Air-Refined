@@ -64,7 +64,7 @@ CGamePersistent::CGamePersistent()
 
     m_intro_event.bind(this, &CGamePersistent::start_logo_intro);
 
-    if ((0 != strstr(Core.Params, "-demomode ")))
+    if ((nullptr != strstr(Core.Params, "-demomode ")))
     {
         string256 fname;
         cpcstr name = strstr(Core.Params, "-demomode ") + 10;
@@ -279,7 +279,7 @@ void CGamePersistent::WeathersUpdate()
             }
 
             // start effect
-            if ((FALSE == bIndoor) && (0 == ambient_particles) && Device.dwTimeGlobal > ambient_effect_next_time)
+            if ((FALSE == bIndoor) && (nullptr == ambient_particles) && Device.dwTimeGlobal > ambient_effect_next_time)
             {
                 if (CEnvAmbient::SEffect* eff = env_amb->get_rnd_effect(); eff)
                 {
@@ -298,7 +298,7 @@ void CGamePersistent::WeathersUpdate()
                     pos.add(Device.vCameraPosition, eff->offset);
                     ambient_particles->play_at_pos(pos);
                     if (eff->sound._handle())
-                        eff->sound.play_at_pos(0, pos);
+                        eff->sound.play_at_pos(nullptr, pos);
 
                     // Ambient wind-blast effects (blowout gusts) also ripple the vegetation as
                     // an expanding wind-motor ring from where the effect fires.
@@ -392,7 +392,7 @@ void CGamePersistent::WeathersUpdate()
 
 bool allow_intro()
 {
-    if ((0 != strstr(Core.Params, "-nointro")))
+    if ((nullptr != strstr(Core.Params, "-nointro")))
         return false;
 
     return true;
@@ -419,7 +419,7 @@ void CGamePersistent::start_logo_intro()
         m_intro_event = nullptr;
         if (!GEnv.isDedicatedServer && notLoadingLevel)
         {
-            VERIFY(NULL == m_intro);
+            VERIFY(!m_intro);
             m_intro = xr_new<CUISequencer>();
             m_intro->m_on_destroy_event.bind(this, &CGamePersistent::update_logo_intro);
             m_intro->Start("intro_logo");
@@ -454,7 +454,7 @@ void CGamePersistent::game_loaded()
         return;
     }
 
-    VERIFY(NULL == m_intro);
+    VERIFY(!m_intro);
     m_intro = xr_new<CUISequencer>();
     m_intro->m_on_destroy_event.bind(this, &CGamePersistent::update_game_loaded);
     if (!m_intro->Start("game_loaded"))
@@ -513,7 +513,7 @@ void CGamePersistent::start_game_intro()
     {
         if (0 == xr_stricmp(m_game_params.m_new_or_load, "new"))
         {
-            VERIFY(NULL == m_intro);
+            VERIFY(!m_intro);
             Log("intro_start intro_game");
             m_intro = xr_new<CUISequencer>();
             m_intro->m_on_destroy_event.bind(this, &CGamePersistent::update_game_intro);
@@ -610,7 +610,7 @@ void CGamePersistent::OnFrame()
             }
             else
             {
-                CCameraBase* C = NULL;
+                CCameraBase* C = nullptr;
                 if (g_actor)
                 {
                     if (!Actor()->Holder())
@@ -665,7 +665,7 @@ void CGamePersistent::OnFrame()
 #else // MASTER_GOLD
         if (g_actor && IsGameTypeSingle())
         {
-            CCameraBase* C = NULL;
+            CCameraBase* C = nullptr;
             if (!Actor()->Holder())
                 C = Actor()->cam_Active();
             else
@@ -687,7 +687,7 @@ void CGamePersistent::OnFrame()
     if (!Device.Paused())
         WeathersUpdate();
 
-    if (0 != pDemoFile)
+    if (pDemoFile)
     {
         if (Device.dwTimeGlobal > uTime2Change)
         {

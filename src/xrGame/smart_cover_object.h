@@ -20,7 +20,7 @@ class cover;
 class object : public CGameObject
 {
 private:
-    typedef CGameObject inherited;
+    using inherited = CGameObject;
 
 private:
     cover const* m_cover{};
@@ -56,7 +56,7 @@ private:
 
 } // namespace smart_cover
 
-typedef smart_cover::object smart_cover__object;
+using smart_cover__object = smart_cover::object;
 
 #include "smart_cover_object_inline.h"
 

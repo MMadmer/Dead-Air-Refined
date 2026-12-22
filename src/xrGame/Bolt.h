@@ -9,25 +9,25 @@ void EnsureInfiniteBoltRestock(CActor& actor);
 
 class CBolt : public CMissile, public IDamageSource
 {
-    typedef CMissile inherited;
+    using inherited = CMissile;
     u16 m_thrower_id;
 
 public:
     CBolt();
-    virtual ~CBolt();
+    ~CBolt() override;
 
     void Load(LPCSTR section) override;
-    virtual void OnH_A_Chield();
+    void OnH_A_Chield() override;
 
-    virtual void SetInitiator(u16 id);
-    virtual u16 Initiator();
+    void SetInitiator(u16 id) override;
+    u16 Initiator() override;
 
-    virtual void Throw();
-    virtual bool Action(u16 cmd, u32 flags);
-    virtual bool Useful() const;
+    void Throw() override;
+    bool Action(u16 cmd, u32 flags) override;
+    bool Useful() const override;
     bool GetBriefInfo(II_BriefInfo& info) override;
-    virtual void activate_physic_shell();
+    void activate_physic_shell() override;
 
-    virtual bool UsedAI_Locations() { return false; }
-    virtual IDamageSource* cast_IDamageSource() { return this; }
+    bool UsedAI_Locations() override { return false; }
+    IDamageSource* cast_IDamageSource() override { return this; }
 };

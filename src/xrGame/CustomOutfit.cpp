@@ -269,7 +269,7 @@ void CCustomOutfit::ApplySkinModel(CActor* pActor, bool bDress, bool bHUDOnly)
     {
         if (!bHUDOnly && m_ActorVisual.size())
         {
-            shared_str NewVisual = NULL;
+            shared_str NewVisual = nullptr;
             const auto TeamSection = Game().getTeamSection(pActor->g_Team());
             if (TeamSection)
             {

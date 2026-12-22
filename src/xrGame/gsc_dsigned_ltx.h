@@ -8,7 +8,7 @@
 class gsc_dsigned_ltx_writer : private xr_dsa_signer
 {
 public:
-    typedef void (*priv_key_filler_function_t)(crypto::xr_dsa::private_key_t& priv_key_dest);
+    using priv_key_filler_function_t = void (*)(crypto::xr_dsa::private_key_t& priv_key_dest);
 
     gsc_dsigned_ltx_writer(u8 const p_number[crypto::xr_dsa::public_key_length],
         u8 const q_number[crypto::xr_dsa::private_key_length], u8 const g_number[crypto::xr_dsa::public_key_length],

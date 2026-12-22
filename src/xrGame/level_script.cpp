@@ -76,7 +76,7 @@ CScriptGameObject* tpfGetActor()
     if (l_tpActor)
         return (smart_cast<CGameObject*>(l_tpActor)->lua_game_object());
     else
-        return (0);
+        return (nullptr);
 }
 
 CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
@@ -90,14 +90,14 @@ CScriptGameObject* get_object_by_name(LPCSTR caObjectName)
     if (l_tpGameObject)
         return (l_tpGameObject->lua_game_object());
     else
-        return (0);
+        return (nullptr);
 }
 
 CScriptGameObject* get_object_by_id(u16 id)
 {
     CGameObject* pGameObject = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
     if (!pGameObject)
-        return NULL;
+        return nullptr;
 
     return pGameObject->lua_game_object();
 }
@@ -240,7 +240,7 @@ u32 vertex_in_direction(u32 level_vertex_id, Fvector direction, float max_distan
     Fvector start_position = ai().level_graph().vertex_position(level_vertex_id);
     Fvector finish_position = Fvector(start_position).add(direction);
     u32 result = u32(-1);
-    ai().level_graph().farthest_vertex_in_direction(level_vertex_id, start_position, finish_position, result, 0);
+    ai().level_graph().farthest_vertex_in_direction(level_vertex_id, start_position, finish_position, result, nullptr);
     return (ai().level_graph().valid_vertex_id(result) ? result : level_vertex_id);
 }
 
@@ -688,8 +688,8 @@ int g_get_general_goodwill_between(u16 from, u16 to)
 
 // Kept for old scripts, which compare the answer with 0x000A0000 and up: the renderer has all they test for.
 u32 render_get_dx_level() { return 0x000A0001; }
-CUISequencer* g_tutorial = NULL;
-CUISequencer* g_tutorial2 = NULL;
+CUISequencer* g_tutorial = nullptr;
+CUISequencer* g_tutorial2 = nullptr;
 
 void start_tutorial(LPCSTR name)
 {
@@ -716,7 +716,7 @@ void stop_tutorial()
 }
 
 LPCSTR translate_string(LPCSTR str) { return StringTable().translate(str).c_str(); }
-bool has_active_tutotial() { return (g_tutorial != NULL); }
+bool has_active_tutotial() { return (g_tutorial != nullptr); }
 
 // Alundaio: namespace level exports extension
 // ability to update level netpacket

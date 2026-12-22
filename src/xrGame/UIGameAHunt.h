@@ -16,7 +16,7 @@ class CUIGameAHunt : public CUIGameTDM
 {
 private:
     game_cl_ArtefactHunt* m_game;
-    typedef CUIGameTDM inherited;
+    using inherited = CUIGameTDM;
 
     CUIStatic* m_pReinforcementInidcator;
 
@@ -24,12 +24,12 @@ public:
     CUIMessageBoxEx* m_pBuySpawnMsgBox;
 
 public:
-    virtual void SetClGame(game_cl_GameState* g);
+    void SetClGame(game_cl_GameState* g) override;
     CUIGameAHunt();
-    virtual ~CUIGameAHunt();
+    ~CUIGameAHunt() override;
 
-    virtual void Init(int stage);
-    virtual void UnLoad();
+    void Init(int stage) override;
+    void UnLoad() override;
     void SetBuyMsgCaption(LPCSTR str);
 
     void SetReinforcementTimes(int curTime, int maxTime);

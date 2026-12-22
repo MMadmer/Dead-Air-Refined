@@ -72,7 +72,7 @@ const CCoverPoint* CScriptGameObject::best_cover(const Fvector* position, const 
     if (!stalker)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : cannot access class member best_cover!");
-        return (0);
+        return (nullptr);
     }
     // The evaluators die in net_Destroy while a script planner may still hold the wrapper
     // through a level change - the last scheduled think arrives after the object is gone.
@@ -80,13 +80,13 @@ const CCoverPoint* CScriptGameObject::best_cover(const Fvector* position, const 
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : best_cover on a destroyed object [%s]!", object().cName().c_str());
-        return (0);
+        return (nullptr);
     }
     if (!position || !enemy_position)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : best_cover without a position [%s]!", object().cName().c_str());
-        return (0);
+        return (nullptr);
     }
     stalker->m_ce_best->setup(*enemy_position, min_enemy_distance, max_enemy_distance, 0.f);
     const CCoverPoint* point = ai().cover_manager().best_cover(*position, radius, *stalker->m_ce_best);
@@ -99,19 +99,19 @@ const CCoverPoint* CScriptGameObject::safe_cover(const Fvector* position, float 
     if (!stalker)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CGameObject : cannot access class member best_cover!");
-        return (0);
+        return (nullptr);
     }
     if (!stalker->m_ce_safe)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : safe_cover on a destroyed object [%s]!", object().cName().c_str());
-        return (0);
+        return (nullptr);
     }
     if (!position)
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CGameObject : safe_cover without a position [%s]!", object().cName().c_str());
-        return (0);
+        return (nullptr);
     }
     stalker->m_ce_safe->setup(min_distance);
     const CCoverPoint* point = ai().cover_manager().best_cover(*position, radius, *stalker->m_ce_safe);
@@ -194,13 +194,13 @@ CScriptGameObject* CScriptGameObject::GetEnemy() const
         if (l_tpCustomMonster->GetCurrentEnemy() && !l_tpCustomMonster->GetCurrentEnemy()->getDestroy())
             return (l_tpCustomMonster->GetCurrentEnemy()->lua_game_object());
         else
-            return (0);
+            return (nullptr);
     }
     else
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member GetEnemy!");
-        return (0);
+        return (nullptr);
     }
 }
 
@@ -211,12 +211,12 @@ CScriptGameObject* CScriptGameObject::GetCorpse() const
         if (l_tpCustomMonster->GetCurrentCorpse() && !l_tpCustomMonster->GetCurrentCorpse()->getDestroy())
             return (l_tpCustomMonster->GetCurrentCorpse()->lua_game_object());
         else
-            return (0);
+            return (nullptr);
     else
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member GetCorpse!");
-        return (0);
+        return (nullptr);
     }
 }
 
@@ -240,10 +240,10 @@ CScriptGameObject* CScriptGameObject::GetCurrentWeapon() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member GetCurrentWeapon!");
-        return (0);
+        return (nullptr);
     }
     CGameObject* current_weapon = l_tpStalker->GetCurrentWeapon();
-    return (current_weapon ? current_weapon->lua_game_object() : 0);
+    return (current_weapon ? current_weapon->lua_game_object() : nullptr);
 }
 
 void CScriptGameObject::deadbody_closed(bool status)
@@ -265,7 +265,7 @@ bool CScriptGameObject::deadbody_closed_status()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CInventoryOwner : cannot access class member deadbody_closed_status!");
-        return (0);
+        return (false);
     }
     return inventoryOwner->deadbody_closed_status();
 }
@@ -289,7 +289,7 @@ bool CScriptGameObject::can_select_weapon() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member can_select_weapon!");
-        return (0);
+        return (false);
     }
     return stalker->can_select_weapon();
 }
@@ -313,7 +313,7 @@ bool CScriptGameObject::deadbody_can_take_status()
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CInventoryOwner : cannot access class member deadbody_can_take_status!");
-        return (0);
+        return (false);
     }
     return inventoryOwner->deadbody_can_take_status();
 }
@@ -326,10 +326,10 @@ CScriptGameObject* CScriptGameObject::GetCurrentOutfit() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CInventoryOwner : cannot access class member GetCurrentOutfit!");
-        return (0);
+        return (nullptr);
     }
     CGameObject* current_equipment = inventoryOwner->GetOutfit();
-    return (current_equipment ? current_equipment->lua_game_object() : 0);
+    return (current_equipment ? current_equipment->lua_game_object() : nullptr);
 }
 
 float CScriptGameObject::GetCurrentOutfitProtection(int hit_type)
@@ -355,10 +355,10 @@ CScriptGameObject* CScriptGameObject::GetFood() const
     if (!l_tpStalker)
     {
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member GetFood!");
-        return (0);
+        return (nullptr);
     }
-    CGameObject* food = l_tpStalker->GetFood() ? &l_tpStalker->GetFood()->object() : 0;
-    return (food ? food->lua_game_object() : 0);
+    CGameObject* food = l_tpStalker->GetFood() ? &l_tpStalker->GetFood()->object() : nullptr;
+    return (food ? food->lua_game_object() : nullptr);
 }
 
 CScriptGameObject* CScriptGameObject::GetMedikit() const
@@ -368,10 +368,10 @@ CScriptGameObject* CScriptGameObject::GetMedikit() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CAI_Stalker : cannot access class member GetCurrentWeapon!");
-        return (0);
+        return (nullptr);
     }
-    CGameObject* medikit = l_tpStalker->GetMedikit() ? &l_tpStalker->GetMedikit()->object() : 0;
-    return (medikit ? medikit->lua_game_object() : 0);
+    CGameObject* medikit = l_tpStalker->GetMedikit() ? &l_tpStalker->GetMedikit()->object() : nullptr;
+    return (medikit ? medikit->lua_game_object() : nullptr);
 }
 
 LPCSTR CScriptGameObject::GetPatrolPathName()
@@ -601,7 +601,7 @@ void CScriptGameObject::set_desired_position()
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
     else
-        stalker->movement().set_desired_position(0);
+        stalker->movement().set_desired_position(nullptr);
 }
 
 void CScriptGameObject::set_desired_position(const Fvector* desired_position)
@@ -622,7 +622,7 @@ void CScriptGameObject::set_desired_direction()
     if (!stalker)
         GEnv.ScriptEngine->script_log(LuaMessageType::Error, "CAI_Stalker : cannot access class member movement!");
     else
-        stalker->movement().set_desired_direction(0);
+        stalker->movement().set_desired_direction(nullptr);
 }
 
 void CScriptGameObject::set_desired_direction(const Fvector* desired_direction)
@@ -953,12 +953,12 @@ CScriptGameObject* CScriptGameObject::GetActiveItem()
         if (l_tpInventoryOwner->inventory().ActiveItem())
             return (l_tpInventoryOwner->inventory().ActiveItem()->object().lua_game_object());
         else
-            return (0);
+            return (nullptr);
     else
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member active_item!");
-        return (0);
+        return (nullptr);
     }
 }
 
@@ -977,7 +977,7 @@ CScriptGameObject* CScriptGameObject::GetObjectByName(LPCSTR caObjectName) const
             l_tpInventoryItem = da_af_container::find_in_ruck(l_tpInventoryOwner->inventory(), caObjectName);
         CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tpInventoryItem);
         if (!l_tpGameObject)
-            return (0);
+            return (nullptr);
         else
             return (l_tpGameObject->lua_game_object());
     }
@@ -985,7 +985,7 @@ CScriptGameObject* CScriptGameObject::GetObjectByName(LPCSTR caObjectName) const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member object!");
-        return (0);
+        return (nullptr);
     }
 }
 
@@ -997,7 +997,7 @@ CScriptGameObject* CScriptGameObject::GetObjectByIndex(int iIndex) const
         CInventoryItem* l_tpInventoryItem = l_tpInventoryOwner->inventory().tpfGetObjectByIndex(iIndex);
         CGameObject* l_tpGameObject = smart_cast<CGameObject*>(l_tpInventoryItem);
         if (!l_tpGameObject)
-            return (0);
+            return (nullptr);
         else
             return (l_tpGameObject->lua_game_object());
     }
@@ -1005,7 +1005,7 @@ CScriptGameObject* CScriptGameObject::GetObjectByIndex(int iIndex) const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CScriptGameObject : cannot access class member object!");
-        return (0);
+        return (nullptr);
     }
 }
 
@@ -1167,7 +1167,7 @@ void CScriptGameObject::sell_condition(CScriptIniFile* ini_file, LPCSTR section)
         return;
     }
 
-    inventory_owner->trade_parameters().process(CTradeParameters::action_sell(0), *ini_file, section);
+    inventory_owner->trade_parameters().process(CTradeParameters::action_sell(nullptr), *ini_file, section);
 }
 
 void CScriptGameObject::sell_condition(float friend_factor, float enemy_factor)
@@ -1181,7 +1181,7 @@ void CScriptGameObject::sell_condition(float friend_factor, float enemy_factor)
     }
 
     inventory_owner->trade_parameters().default_factors(
-        CTradeParameters::action_sell(0), CTradeFactors(friend_factor, enemy_factor));
+        CTradeParameters::action_sell(nullptr), CTradeFactors(friend_factor, enemy_factor));
 }
 
 void CScriptGameObject::buy_condition(CScriptIniFile* ini_file, LPCSTR section)
@@ -1194,7 +1194,7 @@ void CScriptGameObject::buy_condition(CScriptIniFile* ini_file, LPCSTR section)
         return;
     }
 
-    inventory_owner->trade_parameters().process(CTradeParameters::action_buy(0), *ini_file, section);
+    inventory_owner->trade_parameters().process(CTradeParameters::action_buy(nullptr), *ini_file, section);
 }
 
 void CScriptGameObject::buy_condition(float friend_factor, float enemy_factor)
@@ -1208,7 +1208,7 @@ void CScriptGameObject::buy_condition(float friend_factor, float enemy_factor)
     }
 
     inventory_owner->trade_parameters().default_factors(
-        CTradeParameters::action_buy(0), CTradeFactors(friend_factor, enemy_factor));
+        CTradeParameters::action_buy(nullptr), CTradeFactors(friend_factor, enemy_factor));
 }
 
 void CScriptGameObject::show_condition(CScriptIniFile* ini_file, LPCSTR section)
@@ -1221,7 +1221,7 @@ void CScriptGameObject::show_condition(CScriptIniFile* ini_file, LPCSTR section)
         return;
     }
 
-    inventory_owner->trade_parameters().process(CTradeParameters::action_show(0), *ini_file, section);
+    inventory_owner->trade_parameters().process(CTradeParameters::action_show(nullptr), *ini_file, section);
 }
 
 void CScriptGameObject::buy_supplies(CScriptIniFile* ini_file, LPCSTR section)
@@ -1278,29 +1278,29 @@ void CScriptGameObject::sell_item_exponent(float factor)
 
 void sell_condition(CScriptIniFile* ini_file, LPCSTR section)
 {
-    default_trade_parameters().process(CTradeParameters::action_sell(0), *ini_file, section);
+    default_trade_parameters().process(CTradeParameters::action_sell(nullptr), *ini_file, section);
 }
 
 void sell_condition(float friend_factor, float enemy_factor)
 {
     default_trade_parameters().default_factors(
-        CTradeParameters::action_sell(0), CTradeFactors(friend_factor, enemy_factor));
+        CTradeParameters::action_sell(nullptr), CTradeFactors(friend_factor, enemy_factor));
 }
 
 void buy_condition(CScriptIniFile* ini_file, LPCSTR section)
 {
-    default_trade_parameters().process(CTradeParameters::action_buy(0), *ini_file, section);
+    default_trade_parameters().process(CTradeParameters::action_buy(nullptr), *ini_file, section);
 }
 
 void buy_condition(float friend_factor, float enemy_factor)
 {
     default_trade_parameters().default_factors(
-        CTradeParameters::action_buy(0), CTradeFactors(friend_factor, enemy_factor));
+        CTradeParameters::action_buy(nullptr), CTradeFactors(friend_factor, enemy_factor));
 }
 
 void show_condition(CScriptIniFile* ini_file, LPCSTR section)
 {
-    default_trade_parameters().process(CTradeParameters::action_show(0), *ini_file, section);
+    default_trade_parameters().process(CTradeParameters::action_show(nullptr), *ini_file, section);
 }
 
 LPCSTR CScriptGameObject::sound_prefix() const
@@ -1310,7 +1310,7 @@ LPCSTR CScriptGameObject::sound_prefix() const
     {
         GEnv.ScriptEngine->script_log(
             LuaMessageType::Error, "CCustomMonster : cannot access class member sound_prefix!");
-        return (0);
+        return (nullptr);
     }
 
     return (custom_monster->sound().sound_prefix().c_str());

@@ -2,13 +2,13 @@
 #include "PHSimpleCharacter.h"
 class CPHAICharacter : public CPHSimpleCharacter
 {
-    typedef CPHSimpleCharacter inherited;
+    using inherited = CPHSimpleCharacter;
 
     bool m_forced_physics_control;
 
 public:
     CPHAICharacter();
-    virtual CPHAICharacter* CastAICharacter() { return this; }
+    CPHAICharacter* CastAICharacter() override { return this; }
     // virtual		void		SetPosition							(const Fvector &pos);
     // virtual		void		SetDesiredPosition					(const Fvector& pos)
     // {m_vDesiredPosition.set(pos)
@@ -16,21 +16,21 @@ public:
     // virtual		void		GetDesiredPosition					(Fvector& dpos)
     // {dpos.set(m_vDesiredPosition)
     // ;}
-    virtual void ValidateWalkOn();
+    void ValidateWalkOn() override;
     //	virtual		void		BringToDesired						(float time,float velocity,float force=1.f)
     //;
-    virtual bool TryPosition(Fvector pos, bool exact_state);
-    virtual void Jump(const Fvector& jump_velocity);
-    virtual void SetMaximumVelocity(dReal vel) { m_max_velocity = vel; }
-    virtual void InitContact(dContact* c, bool& do_collide, u16 material_idx_1, u16 material_idx_2);
-    virtual void SetForcedPhysicsControl(bool v) { m_forced_physics_control = v; }
-    virtual bool ForcedPhysicsControl() { return m_forced_physics_control; }
-    virtual void Create(dVector3 sizes);
+    bool TryPosition(Fvector pos, bool exact_state) override;
+    void Jump(const Fvector& jump_velocity) override;
+    void SetMaximumVelocity(dReal vel) override { m_max_velocity = vel; }
+    void InitContact(dContact* c, bool& do_collide, u16 material_idx_1, u16 material_idx_2) override;
+    void SetForcedPhysicsControl(bool v) override { m_forced_physics_control = v; }
+    bool ForcedPhysicsControl() override { return m_forced_physics_control; }
+    void Create(dVector3 sizes) override;
 
 private:
-    virtual void UpdateStaticDamage(dContact* c, SGameMtl* tri_material, bool bo1) {}
+    void UpdateStaticDamage(dContact* c, SGameMtl* tri_material, bool bo1) override {}
 // virtual		EEnvironment CheckInvironment					();
 #ifdef DEBUG
-    virtual void OnRender();
+    void OnRender() override;
 #endif
 };

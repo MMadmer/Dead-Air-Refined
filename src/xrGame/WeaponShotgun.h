@@ -4,21 +4,21 @@
 
 class CWeaponShotgun : public CWeaponCustomPistol
 {
-    typedef CWeaponCustomPistol inherited;
+    using inherited = CWeaponCustomPistol;
 
 public:
     CWeaponShotgun();
-    virtual ~CWeaponShotgun();
+    ~CWeaponShotgun() override;
 
-    virtual void Load(LPCSTR section);
+    void Load(LPCSTR section) override;
 
     bool net_Spawn(CSE_Abstract* DC) override;
-    virtual void net_Destroy();
-    virtual void net_Export(NET_Packet& P);
-    virtual void net_Import(NET_Packet& P);
+    void net_Destroy() override;
+    void net_Export(NET_Packet& P) override;
+    void net_Import(NET_Packet& P) override;
 
-    virtual void Reload();
-    virtual void switch2_Fire();
+    void Reload() override;
+    void switch2_Fire() override;
     void switch2_StartReload();
     void switch2_AddCartgidge();
     void switch2_EndReload();
@@ -27,12 +27,12 @@ public:
     virtual void PlayAnimAddOneCartridgeWeapon();
     void PlayAnimCloseWeapon();
 
-    virtual bool Action(u16 cmd, u32 flags);
+    bool Action(u16 cmd, u32 flags) override;
 
 protected:
-    virtual void OnAnimationEnd(u32 state);
+    void OnAnimationEnd(u32 state) override;
     void TriStateReload();
-    virtual void OnStateSwitch(u32 S, u32 oldState);
+    void OnStateSwitch(u32 S, u32 oldState) override;
 
     bool HaveCartridgeInInventory(u8 cnt);
     virtual u8 AddCartridge(u8 cnt);

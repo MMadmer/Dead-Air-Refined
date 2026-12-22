@@ -132,37 +132,37 @@ public:
 
 public:
     CParticleGroup();
-    virtual ~CParticleGroup();
-    virtual void OnFrame(u32 dt);
+    ~CParticleGroup() override;
+    void OnFrame(u32 dt) override;
 
-    virtual void Copy(dxRender_Visual* /*pFrom*/) { FATAL("Can't duplicate particle system - NOT IMPLEMENTED"); }
-    virtual void OnDeviceCreate();
-    virtual void OnDeviceDestroy();
+    void Copy(dxRender_Visual* /*pFrom*/) override { FATAL("Can't duplicate particle system - NOT IMPLEMENTED"); }
+    void OnDeviceCreate() override;
+    void OnDeviceDestroy() override;
 
-    virtual void UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM);
+    void UpdateParent(const Fmatrix& m, const Fvector& velocity, BOOL bXFORM) override;
 
     BOOL Compile(CPGDef* def);
 
     const CPGDef* GetDefinition() { return m_Def; }
-    virtual void Play();
-    virtual void Stop(BOOL bDefferedStop = TRUE);
-    virtual BOOL IsPlaying() { return m_RT_Flags.is(flRT_Playing); }
-    virtual void SetHudMode(BOOL b);
-    virtual BOOL GetHudMode();
+    void Play() override;
+    void Stop(BOOL bDefferedStop = TRUE) override;
+    BOOL IsPlaying() override { return m_RT_Flags.is(flRT_Playing); }
+    void SetHudMode(BOOL b) override;
+    BOOL GetHudMode() override;
 
-    virtual float GetTimeLimit()
+    float GetTimeLimit() override
     {
         VERIFY(m_Def);
         return m_Def->m_fTimeLimit;
     }
 
-    virtual const shared_str Name()
+    const shared_str Name() override
     {
         VERIFY(m_Def);
         return m_Def->m_Name;
     }
 
-    virtual u32 ParticlesCount();
+    u32 ParticlesCount() override;
 };
 }
 //----------------------------------------------------

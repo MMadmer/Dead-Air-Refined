@@ -329,7 +329,7 @@ class UserDefinedAnnotation
 {
 public:
     virtual INT BeginEvent(LPCWSTR Name) = 0;
-    virtual INT EndEvent(void) = 0;
+    virtual INT EndEvent() = 0;
     virtual void SetMarker(LPCWSTR Name) = 0;
 
 protected:
@@ -414,9 +414,9 @@ public:
     virtual void RSGetScissorRects(UINT* pNumRects, gvk::Rect* pRects) = 0;
     virtual void HSGetShader(gvk::HullShader** ppHullShader, gvk::ClassInstance** ppClassInstances, UINT* pNumClassInstances) = 0;
     virtual void DSGetShader(gvk::DomainShader** ppDomainShader, gvk::ClassInstance** ppClassInstances, UINT* pNumClassInstances) = 0;
-    virtual void ClearState(void) = 0;
-    virtual void Flush(void) = 0;
-    virtual gvk::DeviceContextType GetType(void) = 0;
+    virtual void ClearState() = 0;
+    virtual void Flush() = 0;
+    virtual gvk::DeviceContextType GetType() = 0;
     virtual HRESULT FinishCommandList(BOOL RestoreDeferredContextState, gvk::CommandList** ppCommandList) = 0;
     // The context's debug events (no reference is added; null when the context has none).
     virtual UserDefinedAnnotation* Annotation() = 0;
@@ -451,7 +451,7 @@ public:
     virtual HRESULT CreateDeferredContext(UINT ContextFlags, gvk::Context** ppDeferredContext) = 0;
     virtual HRESULT CheckFormatSupport(gvk::Format Format, UINT* pFormatSupport) = 0;
     virtual HRESULT CheckFeatureSupport(gvk::Feature Feature, void* pFeatureSupportData, UINT FeatureSupportDataSize) = 0;
-    virtual HRESULT GetDeviceRemovedReason(void) = 0;
+    virtual HRESULT GetDeviceRemovedReason() = 0;
 
 protected:
     ~Device() = default;

@@ -155,10 +155,10 @@ void CAttachmentOwner::detach(CInventoryItem* inventory_item)
 
 bool CAttachmentOwner::attached(const CInventoryItem* inventory_item) const
 {
-    return (attachedItem(inventory_item->object().ID()) != NULL);
+    return (attachedItem(inventory_item->object().ID()) != nullptr);
 }
 
-bool CAttachmentOwner::attached(shared_str sect_name) const { return (attachedItem(sect_name) != NULL); }
+bool CAttachmentOwner::attached(shared_str sect_name) const { return (attachedItem(sect_name) != nullptr); }
 bool CAttachmentOwner::can_attach(const CInventoryItem* inventory_item) const
 {
     const CAttachableItem* item = smart_cast<const CAttachableItem*>(inventory_item);
@@ -206,7 +206,7 @@ CAttachableItem* CAttachmentOwner::attachedItem(CLASS_ID clsid) const
         if ((*I)->item().object().CLS_ID == clsid)
             return (*I);
 
-    return NULL;
+    return nullptr;
 }
 
 CAttachableItem* CAttachmentOwner::attachedItem(u16 id) const
@@ -217,7 +217,7 @@ CAttachableItem* CAttachmentOwner::attachedItem(u16 id) const
         if ((*I)->item().object().ID() == id)
             return (*I);
 
-    return NULL;
+    return nullptr;
 }
 
 CAttachableItem* CAttachmentOwner::attachedItem(shared_str& section) const
@@ -228,5 +228,5 @@ CAttachableItem* CAttachmentOwner::attachedItem(shared_str& section) const
         if (!xr_strcmp((*I)->item().object().cNameSect(), section) && !(*I)->item().IsInvalid())
             return (*I);
 
-    return NULL;
+    return nullptr;
 }

@@ -20,24 +20,24 @@ class CGameGraph;
 class XRAICORE_API CPatrolPathStorage : public ISerializable
 {
 private:
-    typedef ISerializable inherited;
+    using inherited = ISerializable;
 
 public:
-    typedef AssociativeVector<shared_str, CPatrolPath*> PATROL_REGISTRY;
-    typedef PATROL_REGISTRY::iterator iterator;
-    typedef PATROL_REGISTRY::const_iterator const_iterator;
+    using PATROL_REGISTRY = AssociativeVector<shared_str, CPatrolPath*>;
+    using iterator = PATROL_REGISTRY::iterator;
+    using const_iterator = PATROL_REGISTRY::const_iterator;
 
 protected:
     PATROL_REGISTRY m_registry;
 
 public:
     IC CPatrolPathStorage();
-    virtual ~CPatrolPathStorage();
+    ~CPatrolPathStorage() override;
     // Frees the registry honouring aliases: one path can be mapped under several
     // names, so every pointer must be deleted exactly once. Details in the .cpp.
     void destroy_registry();
-    virtual void load(IReader& stream);
-    virtual void save(IWriter& stream);
+    void load(IReader& stream) override;
+    void save(IWriter& stream) override;
 
 public:
     void load_raw(const CLevelGraph* level_graph, const CGameLevelCrossTable* cross, const CGameGraph* game_graph,

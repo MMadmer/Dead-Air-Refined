@@ -9,7 +9,7 @@ class CUIScrollView;
 
 class CUIRankingsCoC : public CUIWindow
 {
-    typedef CUIWindow inherited;
+    using inherited = CUIWindow;
 
 private:
     CUIScrollView* m_parent;

@@ -3,38 +3,38 @@
 
 class CSnork : public CBaseMonster
 {
-    typedef CBaseMonster inherited;
+    using inherited = CBaseMonster;
 
     SVelocityParam m_fsVelocityJumpPrepare;
     SVelocityParam m_fsVelocityJumpGround;
 
 public:
     CSnork();
-    virtual ~CSnork();
+    ~CSnork() override;
 
-    virtual void Load(LPCSTR section);
-    virtual void reinit();
-    virtual void UpdateCL();
-    virtual void CheckSpecParams(u32 spec_params);
-    virtual void jump(const Fvector& position, float factor);
-    virtual bool ability_jump_over_physics() { return true; }
-    virtual bool ability_distant_feel() { return true; }
+    void Load(LPCSTR section) override;
+    void reinit() override;
+    void UpdateCL() override;
+    void CheckSpecParams(u32 spec_params) override;
+    void jump(const Fvector& position, float factor) override;
+    bool ability_jump_over_physics() override { return true; }
+    bool ability_distant_feel() override { return true; }
     bool ability_can_drag() override { return true; }
-    virtual void HitEntityInJump(const CEntity* pEntity);
+    void HitEntityInJump(const CEntity* pEntity) override;
 
     bool find_geometry(Fvector& dir);
     float trace(const Fvector& dir);
 
     bool trace_geometry(const Fvector& d, float& range);
 
-    virtual bool check_start_conditions(ControlCom::EControlType type);
-    virtual void on_activate_control(ControlCom::EControlType);
+    bool check_start_conditions(ControlCom::EControlType type) override;
+    void on_activate_control(ControlCom::EControlType) override;
     pcstr get_monster_class_name() override { return "snork"; }
-    virtual bool run_home_point_when_enemy_inaccessible() const { return false; }
+    bool run_home_point_when_enemy_inaccessible() const override { return false; }
 
 private:
 #ifdef _DEBUG
-    virtual void debug_on_key(int key);
+    void debug_on_key(int key) override;
 #endif
 
 public:

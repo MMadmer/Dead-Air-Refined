@@ -72,10 +72,10 @@ void CFluidGrid::CreateVertexBuffers()
     // CreateLayout( layoutDesc, numElements, technique, &layout);
 
     int index = 0;
-    VS_INPUT_FLUIDSIM_STRUCT* renderQuad = NULL;
-    VS_INPUT_FLUIDSIM_STRUCT* slices = NULL;
-    VS_INPUT_FLUIDSIM_STRUCT* boundarySlices = NULL;
-    VS_INPUT_FLUIDSIM_STRUCT* boundaryLines = NULL;
+    VS_INPUT_FLUIDSIM_STRUCT* renderQuad = nullptr;
+    VS_INPUT_FLUIDSIM_STRUCT* slices = nullptr;
+    VS_INPUT_FLUIDSIM_STRUCT* boundarySlices = nullptr;
+    VS_INPUT_FLUIDSIM_STRUCT* boundaryLines = nullptr;
 
     m_iNumVerticesRenderQuad = VERTICES_PER_SLICE * m_vDim[2];
     m_pRenderQuadBuffer.Create(vSize * m_iNumVerticesRenderQuad);
@@ -104,7 +104,7 @@ void CFluidGrid::CreateVertexBuffers()
     // CreateVertexBuffer(sizeof(VS_INPUT_FLUIDSIM_STRUCT)*numVerticesRenderQuad,
     //	D3Dxx_BIND_VERTEX_BUFFER, &renderQuadBuffer, renderQuad, numVerticesRenderQuad));
     m_pRenderQuadBuffer.Unmap(true);
-    m_GeomRenderQuad.create(layoutDesc, m_pRenderQuadBuffer, 0);
+    m_GeomRenderQuad.create(layoutDesc, m_pRenderQuadBuffer, nullptr);
 
     // Vertex buffer for "m_vDim[2]" quads to draw all the slices to a 3D texture
     // (a Geometry Shader is used to send each quad to the appropriate slice)
@@ -115,7 +115,7 @@ void CFluidGrid::CreateVertexBuffers()
     // V_RETURN(CreateVertexBuffer(sizeof(VS_INPUT_FLUIDSIM_STRUCT)*numVerticesSlices,
     //	D3Dxx_BIND_VERTEX_BUFFER, &slicesBuffer, slices , numVerticesSlices));
     m_pSlicesBuffer.Unmap(true);
-    m_GeomSlices.create(layoutDesc, m_pSlicesBuffer, 0);
+    m_GeomSlices.create(layoutDesc, m_pSlicesBuffer, nullptr);
 
     // Vertex buffers for boundary geometry
     //   2 boundary slices
@@ -125,7 +125,7 @@ void CFluidGrid::CreateVertexBuffers()
     // V_RETURN(CreateVertexBuffer(sizeof(VS_INPUT_FLUIDSIM_STRUCT)*numVerticesBoundarySlices,
     //	D3Dxx_BIND_VERTEX_BUFFER, &boundarySlicesBuffer, boundarySlices, numVerticesBoundarySlices));
     m_pBoundarySlicesBuffer.Unmap(true);
-    m_GeomBoundarySlices.create(layoutDesc, m_pBoundarySlicesBuffer, 0);
+    m_GeomBoundarySlices.create(layoutDesc, m_pBoundarySlicesBuffer, nullptr);
 
     //   ( 4 * "m_vDim[2]" ) boundary lines
     index = 0;
@@ -134,7 +134,7 @@ void CFluidGrid::CreateVertexBuffers()
     // V_RETURN(CreateVertexBuffer(sizeof(VS_INPUT_FLUIDSIM_STRUCT)*numVerticesBoundaryLines,
     //	D3Dxx_BIND_VERTEX_BUFFER, &boundaryLinesBuffer, boundaryLines, numVerticesBoundaryLines));
     m_pBoundaryLinesBuffer.Unmap(true);
-    m_GeomBoundaryLines.create(layoutDesc, m_pBoundaryLinesBuffer, 0);
+    m_GeomBoundaryLines.create(layoutDesc, m_pBoundaryLinesBuffer, nullptr);
 }
 
 void CFluidGrid::DestroyVertexBuffers()
@@ -266,7 +266,7 @@ void CFluidGrid::InitBoundaryLines(VS_INPUT_FLUIDSIM_STRUCT** vertices, int& ind
     }
 }
 
-void CFluidGrid::DrawSlices(void)
+void CFluidGrid::DrawSlices()
 {
     // UINT stride[1] = { sizeof(VS_INPUT_FLUIDSIM_STRUCT) };
     // UINT offset[1] = { 0 };
@@ -277,7 +277,7 @@ void CFluidGrid::DrawSlices(void)
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesSlices / 3);
 }
 
-void CFluidGrid::DrawSlicesToScreen(void)
+void CFluidGrid::DrawSlicesToScreen()
 {
     // UINT stride[1] = { sizeof(VS_INPUT_FLUIDSIM_STRUCT) };
     // UINT offset[1] = { 0 };
@@ -288,7 +288,7 @@ void CFluidGrid::DrawSlicesToScreen(void)
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesRenderQuad / 3);
 }
 
-void CFluidGrid::DrawBoundaryQuads(void)
+void CFluidGrid::DrawBoundaryQuads()
 {
     // UINT stride[1] = { sizeof(VS_INPUT_FLUIDSIM_STRUCT) };
     // UINT offset[1] = { 0 };
@@ -299,7 +299,7 @@ void CFluidGrid::DrawBoundaryQuads(void)
     RCache.Render(gvk::PT_TRIANGLELIST, 0, m_iNumVerticesBoundarySlices / 3);
 }
 
-void CFluidGrid::DrawBoundaryLines(void)
+void CFluidGrid::DrawBoundaryLines()
 {
     //	UINT stride[1] = { sizeof(VS_INPUT_FLUIDSIM_STRUCT) };
     //	UINT offset[1] = { 0 };

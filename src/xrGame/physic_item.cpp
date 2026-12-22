@@ -34,7 +34,7 @@
 
 CPhysicItem::CPhysicItem() { init(); }
 CPhysicItem::~CPhysicItem() { xr_delete(m_pPhysicsShell); }
-void CPhysicItem::init() { m_pPhysicsShell = 0; }
+void CPhysicItem::init() { m_pPhysicsShell = nullptr; }
 void CPhysicItem::reinit()
 {
     inherited::reinit();

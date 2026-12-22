@@ -15,7 +15,7 @@ class CEntityAlive;
 
 class CControlManagerCustom : public CControl_ComBase
 {
-    typedef CControl_ComBase inherited;
+    using inherited = CControl_ComBase;
 
     xr_vector<IGameObject*> m_nearest;
 

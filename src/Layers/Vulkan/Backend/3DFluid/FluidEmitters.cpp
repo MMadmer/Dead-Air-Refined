@@ -21,7 +21,7 @@ CFluidEmitters::~CFluidEmitters()
 {
     DestroyShaders();
 
-    m_pGrid = 0;
+    m_pGrid = nullptr;
 }
 
 void CFluidEmitters::InitShaders()
@@ -40,7 +40,7 @@ void CFluidEmitters::DestroyShaders()
     for (int i = 0; i < ET_EmittersTypeNum; ++i)
     {
         //  Release shader's element.
-        m_EmitterTechnique[i] = 0;
+        m_EmitterTechnique[i] = nullptr;
     }
 }
 

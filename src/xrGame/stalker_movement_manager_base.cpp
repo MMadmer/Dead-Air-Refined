@@ -62,7 +62,7 @@ stalker_movement_manager_base::stalker_movement_manager_base(CAI_Stalker* object
 {
     VERIFY(object);
     m_object = object;
-    m_velocities = 0;
+    m_velocities = nullptr;
 }
 
 stalker_movement_manager_base::~stalker_movement_manager_base() {}
@@ -178,7 +178,7 @@ void stalker_movement_manager_base::initialize()
     set_body_state(eBodyStateStand);
     set_movement_type(eMovementTypeStand);
     set_mental_state(eMentalStateDanger);
-    set_desired_direction(0);
+    set_desired_direction(nullptr);
 
 #ifdef DEBUG
     restrictions().initialize();
@@ -238,7 +238,7 @@ void stalker_movement_manager_base::setup_movement_params(stalker_movement_param
     case MovementManager::ePathTypeGamePath:
     case MovementManager::ePathTypePatrolPath:
     {
-        set_desired_position(0);
+        set_desired_position(nullptr);
         break;
     }
     }
@@ -627,7 +627,7 @@ void stalker_movement_manager_base::setup_speed_from_animation(const float& spee
 
 void stalker_movement_manager_base::on_build_path()
 {
-    m_last_query_object = 0;
+    m_last_query_object = nullptr;
     m_last_query_position = Fvector().set(flt_max, flt_max, flt_max);
     m_last_query_object_position = Fvector().set(flt_max, flt_max, flt_max);
     m_last_query_result = false;
@@ -743,7 +743,7 @@ void stalker_movement_manager_base::check_for_bad_path(stalker_movement_params& 
     if (detail().completed(object().Position(), !detail().state_patrol_path()))
         return;
 
-    typedef xr_vector<STravelPathPoint> PATH;
+    using PATH = xr_vector<STravelPathPoint>;
     const PATH& path = detail().path();
 
     u32 point_count = path.size();
@@ -796,4 +796,4 @@ void stalker_movement_manager_base::set_level_dest_vertex(u32 const& level_verte
     m_target.cover_id("");
 }
 
-void stalker_movement_manager_base::remove_links(IGameObject* object) { m_last_query_object = 0; }
+void stalker_movement_manager_base::remove_links(IGameObject* object) { m_last_query_object = nullptr; }

@@ -16,8 +16,7 @@ class CPathManager<CGameGraph, _DataStorage, _Parameters, _dist_type, _index_typ
     : public CPathManagerGeneric<CGameGraph, _DataStorage, _Parameters, _dist_type, _index_type, _iteration_type>
 {
 protected:
-    typedef CPathManagerGeneric<CGameGraph, _DataStorage, _Parameters, _dist_type, _index_type, _iteration_type>
-        inherited;
+    using inherited = CPathManagerGeneric<CGameGraph, _DataStorage, _Parameters, _dist_type, _index_type, _iteration_type>;
 
 protected:
     const CGameGraph::CGameVertex* goal_vertex;

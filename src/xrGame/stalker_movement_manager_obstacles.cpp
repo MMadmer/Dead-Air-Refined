@@ -105,7 +105,7 @@ bool stalker_movement_manager_obstacles::can_build_restricted_path(const obstacl
         return (false);
     }
 
-    typedef SBaseParameters<float, u32, u32> evaluator_type;
+    using evaluator_type = SBaseParameters<float, u32, u32>;
 
     m_failed_to_build_path = !ai().graph_engine().search(ai().level_graph(), object().ai_location().level_vertex_id(),
         level_path().dest_vertex_id(), &m_temp_path, evaluator_type(type_max<_dist_type>, _iteration_type(-1), 4096));
@@ -259,7 +259,7 @@ float stalker_movement_manager_obstacles::is_going_through(
 
     float current_distance = 0.f;
     float min_distance = flt_max;
-    typedef xr_vector<STravelPathPoint> detail_path_type;
+    using detail_path_type = xr_vector<STravelPathPoint>;
     detail_path_type::const_iterator i = detail().path().begin() + detail().curr_travel_point_index() + 1;
     detail_path_type::const_iterator e = detail().path().end();
     for (; i != e; ++i)

@@ -2,4 +2,4 @@
 
 #include "IPHdebug.h"
 
-IPhDebugRender* ph_debug_render = 0;
+IPhDebugRender* ph_debug_render = nullptr;
