@@ -18,34 +18,40 @@ namespace luabind {
 	namespace detail {
 
 		struct invoke_context;
+		struct type_text;
 
+		// A C++ function as Lua holds it. What differs from one to another is the call alone: every other thing about it
+		// is data, so that two thousand of them are not two thousand copies of the same code.
 		struct LUABIND_API function_object
 		{
-			function_object(lua_CFunction entry)
-				: entry(entry)
-				, next(0)
+			template <size_t Count>
+			explicit function_object(type_text const* const (&signature)[Count])
+				: signature(signature), signature_size(int(Count))
 			{}
 
 			virtual ~function_object()
 			{}
 
+			// Scores the arguments, lets the overloads after this one score them, and runs when this one is the best.
 			virtual int call(lua_State* L, invoke_context& ctx, const int args) const = 0;
-			virtual int format_signature(lua_State* L, char const* function, bool concat = true) const = 0;
 
-			lua_CFunction entry;
-            luabind::string name;
-			function_object* next;
+			// The signature's text on the stack: one string, or its parts and their number.
+			int format_signature(lua_State* L, char const* function, bool concat = true) const;
+
+			// What Lua calls; the function object is the first upvalue.
+			static int entry_point(lua_State* L);
+
+			luabind::string name;
+			function_object* next = nullptr;
 			object keepalive;
+			type_text const* const* signature;
+			int signature_size;
 		};
 
 		struct LUABIND_API invoke_context
 		{
-			invoke_context()
-				: best_score((std::numeric_limits<int>::max)())
-				//This need to avoid static analyzer's treats
-				, candidates{ nullptr,nullptr,nullptr,nullptr,nullptr,
-							 nullptr,nullptr,nullptr,nullptr,nullptr }
-				, candidate_index(0)
+			explicit invoke_context(bool alone)
+				: alone(alone)
 			{}
 
 			operator bool() const
@@ -55,9 +61,14 @@ namespace luabind {
 
 			void format_error(lua_State* L, function_object const* overloads) const;
 
-			int best_score;
-			function_object const* candidates[10];	// This looks like it could crash if you provide too many overloads?
-			int candidate_index;
+			// Takes the score of a function among its overloads and has the rest of them score. Whether this one is the
+			// best: it runs then, and otherwise `results` is what the one that ran returned.
+			bool chosen(lua_State* L, function_object const& self, int score, int args, int& results);
+
+			bool alone;	// no overloads: the function runs whatever its arguments are
+			int best_score = (std::numeric_limits<int>::max)();
+			int candidate_index = 0;
+			function_object const* candidates[10];	// the first candidate_index of them, those past the tenth are not named
 		};
 
 		namespace call_detail_new {
@@ -306,7 +317,7 @@ namespace luabind {
 			};
 
 			template< typename TupleType >
-			static int call_fun(lua_State* L, invoke_context& ctx, F& f, const int args, TupleType& tuple)
+			static int call_fun(lua_State* L, F& f, const int args, TupleType& tuple)
 			{
 				int results = 0;
 
@@ -326,71 +337,28 @@ namespace luabind {
 				return results;
 			}
 
-			static int call_best_match(lua_State* L, function_object const& self, invoke_context& ctx, F& f, const int args)
+			static int call(lua_State* L, function_object const& self, invoke_context& ctx, F& f, const int args)
 			{
 				// Even match needs the tuple, since pointer_converters buffer the cast result
 				typename traits::argument_converter_tuple_type converter_tuple;
 
 				int score = no_match;
-				if (traits::arity == args)
+				if (ctx.alone || traits::arity == args)
 				{
 					using struct_type = match_struct< typename traits::stack_index_list, typename traits::signature_list >;
 					score = struct_type::match(L, converter_tuple);
 				}
 
-				if (score >= 0 && score < ctx.best_score) {
-					ctx.best_score = score;
-					ctx.candidates[0] = &self;
-					ctx.candidate_index = 1;
-				}
-				else if (score == ctx.best_score) {
-					ctx.candidates[ctx.candidate_index++] = &self;
-				}
-
-				int results = 0;
-				if (self.next)
-					results = self.next->call(L, ctx, args);
-
-				if (ctx.best_score == score && ctx.candidate_index == 1)
-					results = call_fun(L, ctx, f, args, converter_tuple);
-
-				return results;
-			}
-
-			static int invoke(lua_State* L, function_object const& self, invoke_context& ctx, F& f) {
-				int const arguments = lua_gettop(L);
-
-#ifndef XRAY_SCRIPTS_NO_BACKWARDS_COMPATIBILITY
-				if (!self.next)
+				if (!ctx.alone)
 				{
-					// Even match needs the tuple, since pointer_converters buffer the cast result
-					typename traits::argument_converter_tuple_type converter_tuple;
-
-					using struct_type = match_struct< typename traits::stack_index_list, typename traits::signature_list >;
-					ctx.best_score = struct_type::match(L, converter_tuple);
-					ctx.candidates[0] = &self;
-					ctx.candidate_index = 1;
-
-					return call_fun(L, ctx, f, arguments, converter_tuple);
+					int results = 0;
+					if (!ctx.chosen(L, self, score, args, results))
+						return results;
 				}
-#endif
-
-				return call_best_match(L, self, ctx, f, arguments);
+				return call_fun(L, f, args, converter_tuple);
 			}
 
 		};
-
-		template< typename PolicyList, typename Signature, typename F>
-		inline int call_best_match(lua_State* L, function_object const& self, invoke_context& ctx, F& f, const int args)
-		{
-			return invoke_struct<PolicyList, Signature, F>::call_best_match(L, self, ctx, f, args);
-		}
-
-		template< typename PolicyList, typename Signature, typename F>
-		inline int invoke(lua_State* L, function_object const& self, invoke_context& ctx, F& f)
-		{
-			return invoke_struct<PolicyList, Signature, F>::invoke(L, self, ctx, f);
-		}
 
 	}
 } // namespace luabind::detail

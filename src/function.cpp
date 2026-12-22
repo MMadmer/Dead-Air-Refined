@@ -4,12 +4,17 @@
 
 #define LUABIND_BUILDING
 
+#include <luabind/class.hpp>
 #include <luabind/function.hpp>
 #include <luabind/detail/object.hpp>
 #include <luabind/make_function.hpp>
 #include <luabind/detail/conversion_policies/conversion_policies.hpp>
 #include <luabind/detail/object.hpp>
 #include <luabind/lua_extensions.hpp>
+
+#include <algorithm>
+#include <iterator>
+#include <utility>
 
 namespace luabind {
 
@@ -120,10 +125,147 @@ namespace luabind {
 
 			void* tag = default_scope ? &function_tag : &function_tag_ndef;
 			lua_pushlightuserdata(L, tag);
-			lua_pushcclosure(L, impl->entry, 2);
+			lua_pushcclosure(L, &function_object::entry_point, 2);
 			stack_pop pop(L, 1);
 
 			return object(from_stack(L, -1));
+		}
+
+		function_registration::~function_registration()
+		{
+			luabind_delete(function);
+		}
+
+		void function_registration::register_(lua_State* L, bool default_scope) const
+		{
+			object fn = make_function_aux(L, std::exchange(function, nullptr), default_scope);
+			add_overload(object(from_stack(L, -1)), name, fn);
+		}
+
+		property_registration::~property_registration()
+		{
+			luabind_delete(get);
+			luabind_delete(set);
+		}
+
+		void property_registration::register_(lua_State* L, bool default_scope) const
+		{
+			object context(from_stack(L, -1));
+			object const getter = make_function_aux(L, std::exchange(get, nullptr), default_scope);
+			object const setter = set ? make_function_aux(L, std::exchange(set, nullptr), default_scope) : object();
+
+			// The property function with a third upvalue, true when the getter is a function of one overload made
+			// here: such a function ignores the arguments past its own, so LuaJIT calls it with the instance and the
+			// key in place of the instance's __index (luaJIT_udata_fastindex).
+			getter.push(L);
+			if(setter)
+				setter.push(L);
+			else
+				lua_pushnil(L);
+#ifndef XRAY_SCRIPTS_NO_BACKWARDS_COMPATIBILITY
+			lua_pushboolean(L, 1);
+#else
+			lua_pushboolean(L, 0);
+#endif
+			lua_pushcclosure(L, &property_tag, 3);
+			stack_pop pop(L, 1);
+			context[name] = object(from_stack(L, -1));
+		}
+
+		namespace
+		{
+			void push_type_text(lua_State* L, type_text const& text)
+			{
+				luabind::string all = text.name ? luabind::string(text.name) : get_class_name(L, *text.type);
+				for(unsigned left = text.decorations; left; left >>= 4)
+				{
+					switch(left & 15)
+					{
+					case type_text::pointer: all += "*"; break;
+					case type_text::reference: all += "&"; break;
+					case type_text::constant: all += " const"; break;
+					case type_text::function: all = "function<" + all + ">"; break;
+					}
+				}
+				lua_pushstring(L, all.c_str());
+			}
+
+			// Apart from entry_point: lua_error leaves the function that calls it, and no handler may stand around it.
+			bool call_guarded(lua_State* L, function_object const& self, int& results)
+			{
+				invoke_context ctx(!self.next);
+#ifdef XRAY_SCRIPTS_NO_BACKWARDS_COMPATIBILITY
+				ctx.alone = false;
+#endif
+				try
+				{
+					results = self.call(L, ctx, lua_gettop(L));
+				}
+				catch(...)
+				{
+#ifndef LUABIND_NO_EXCEPTIONS
+					handle_exception_aux(L);
+#endif
+					return false;
+				}
+#ifdef XRAY_SCRIPTS_NO_BACKWARDS_COMPATIBILITY
+				if(!ctx)
+				{
+					ctx.format_error(L, &self);
+					return false;
+				}
+#endif
+				return true;
+			}
+		} // namespace unnamed
+
+		int function_object::format_signature(lua_State* L, char const* function, bool concat) const
+		{
+			int const before = lua_gettop(L);
+			push_type_text(L, *signature[0]);
+			lua_pushstring(L, " ");
+			lua_pushstring(L, function);
+			lua_pushstring(L, "(");
+			for(int i = 1; i < signature_size; ++i)
+			{
+				if(i > 1)
+					lua_pushstring(L, ",");
+				push_type_text(L, *signature[i]);
+			}
+			lua_pushstring(L, ")");
+			int const parts = lua_gettop(L) - before;
+			if(!concat)
+				return parts;
+			lua_concat(L, parts);
+			return 1;
+		}
+
+		int function_object::entry_point(lua_State* L)
+		{
+			function_object const& self = **static_cast<function_object const**>(lua_touserdata(L, lua_upvalueindex(1)));
+			int results = 0;
+			if(!call_guarded(L, self, results))
+				return lua_error(L);
+			return results;
+		}
+
+		bool invoke_context::chosen(lua_State* L, function_object const& self, int score, int args, int& results)
+		{
+			if(score >= 0 && score < best_score)
+			{
+				best_score = score;
+				candidates[0] = &self;
+				candidate_index = 1;
+			}
+			else if(score == best_score)
+			{
+				if(candidate_index < int(std::size(candidates)))
+					candidates[candidate_index] = &self;
+				++candidate_index;
+			}
+			if(self.next)
+				results = self.next->call(L, *this, args);
+			return best_score == score && candidate_index == 1;
 		}
 
 		void invoke_context::format_error(
@@ -151,7 +293,7 @@ namespace luabind {
 			{
 				// Ambiguous
 				lua_pushstring(L, "Ambiguous, candidates:\n");
-				for(int i = 0; i < candidate_index; ++i)
+				for(int i = 0; i < (std::min)(candidate_index, int(std::size(candidates))); ++i)
 				{
 					if(i != 0)
 						lua_pushstring(L, "\n");

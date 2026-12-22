@@ -28,125 +28,92 @@ namespace luabind {
 
 		LUABIND_API luabind::string get_class_name(lua_State* L, type_id const& i);
 
-		template <class T, class Enable = void>
-		struct type_to_string
+		// A type in a signature's text: the type without its pointers, references and consts, and those, a hexadecimal
+		// digit each, from the inside out. A signature is a table of these: the text is put together when it is asked
+		// for, by one function for every signature.
+		struct type_text
 		{
-			static void get(lua_State* L)
+			enum decoration : unsigned { pointer = 1, reference, constant, function };
+
+			std::type_info const* type; // null: the name says it
+			char const* name;
+			unsigned decorations;
+
+			constexpr type_text decorated(decoration add) const
 			{
-				lua_pushstring(L, get_class_name(L, typeid(T)).c_str());
+				unsigned at = 0;
+				while (decorations >> at)
+					at += 4;
+				return { type, name, decorations | unsigned(add) << at };
 			}
 		};
 
 		template <class T>
-		struct type_to_string<T*>
+		struct type_text_of
 		{
-			static void get(lua_State* L)
-			{
-				type_to_string<T>::get(L);
-				lua_pushstring(L, "*");
-				lua_concat(L, 2);
-			}
+			static constexpr type_text value{ &typeid(T), nullptr, 0 };
 		};
 
 		template <class T>
-		struct type_to_string<T&>
+		struct type_text_of<T*>
 		{
-			static void get(lua_State* L)
-			{
-				type_to_string<T>::get(L);
-				lua_pushstring(L, "&");
-				lua_concat(L, 2);
-			}
+			static constexpr type_text value = type_text_of<T>::value.decorated(type_text::pointer);
 		};
 
 		template <class T>
-		struct type_to_string<T const>
+		struct type_text_of<T&>
 		{
-			static void get(lua_State* L)
-			{
-				type_to_string<T>::get(L);
-				lua_pushstring(L, " const");
-				lua_concat(L, 2);
-			}
+			static constexpr type_text value = type_text_of<T>::value.decorated(type_text::reference);
 		};
 
-# define LUABIND_TYPE_TO_STRING(x) \
-    template <> \
-    struct type_to_string<x> \
-    { \
-        static void get(lua_State* L) \
-        { \
-            lua_pushstring(L, #x); \
-        } \
-    };
-
-# define LUABIND_INTEGRAL_TYPE_TO_STRING(x) \
-    LUABIND_TYPE_TO_STRING(x) \
-    LUABIND_TYPE_TO_STRING(unsigned x)
-
-		LUABIND_INTEGRAL_TYPE_TO_STRING(char)
-			LUABIND_INTEGRAL_TYPE_TO_STRING(short)
-			LUABIND_INTEGRAL_TYPE_TO_STRING(int)
-			LUABIND_INTEGRAL_TYPE_TO_STRING(long)
-
-			LUABIND_TYPE_TO_STRING(void)
-			LUABIND_TYPE_TO_STRING(bool)
-			LUABIND_TYPE_TO_STRING(luabind::string)
-			LUABIND_TYPE_TO_STRING(lua_State)
-
-			LUABIND_TYPE_TO_STRING(luabind::object)
-			LUABIND_TYPE_TO_STRING(luabind::argument)
-
-# undef LUABIND_INTEGRAL_TYPE_TO_STRING
-# undef LUABIND_TYPE_TO_STRING
-
-			template <class Base>
-		struct type_to_string<table<Base> >
+		template <class T>
+		struct type_text_of<T const>
 		{
-			static void get(lua_State* L)
-			{
-				lua_pushstring(L, "table");
-			}
+			static constexpr type_text value = type_text_of<T>::value.decorated(type_text::constant);
 		};
 
-		inline void format_signature_aux(lua_State*, bool, meta::type_list< >)
-		{}
+		template <class Base>
+		struct type_text_of<table<Base>>
+		{
+			static constexpr type_text value{ nullptr, "table", 0 };
+		};
+
+# define LUABIND_TYPE_TEXT(x) \
+		template <> \
+		struct type_text_of<x> \
+		{ \
+			static constexpr type_text value{ nullptr, #x, 0 }; \
+		};
+
+# define LUABIND_INTEGRAL_TYPE_TEXT(x) \
+		LUABIND_TYPE_TEXT(x) \
+		LUABIND_TYPE_TEXT(unsigned x)
+
+		LUABIND_INTEGRAL_TYPE_TEXT(char)
+		LUABIND_INTEGRAL_TYPE_TEXT(short)
+		LUABIND_INTEGRAL_TYPE_TEXT(int)
+		LUABIND_INTEGRAL_TYPE_TEXT(long)
+
+		LUABIND_TYPE_TEXT(void)
+		LUABIND_TYPE_TEXT(bool)
+		LUABIND_TYPE_TEXT(luabind::string)
+		LUABIND_TYPE_TEXT(lua_State)
+
+		LUABIND_TYPE_TEXT(luabind::object)
+		LUABIND_TYPE_TEXT(luabind::argument)
+
+# undef LUABIND_INTEGRAL_TYPE_TEXT
+# undef LUABIND_TYPE_TEXT
 
 		template <class Signature>
-		void format_signature_aux(lua_State* L, bool first, Signature)
+		struct signature_text;
+
+		// The result, then the arguments.
+		template <class... Types>
+		struct signature_text<meta::type_list<Types...>>
 		{
-			if(!first)
-				lua_pushstring(L, ",");
-			type_to_string<typename meta::front<Signature>::type>::get(L);
-			format_signature_aux(L, false, typename meta::pop_front<Signature>::type());
-		}
-
-		template <class Signature>
-		int format_signature(lua_State* L, char const* function, Signature, bool concat = true)
-		{
-			using first = typename meta::front<Signature>::type;
-
-			type_to_string<first>::get(L);
-
-			lua_pushstring(L, " ");
-			lua_pushstring(L, function);
-
-			lua_pushstring(L, "(");
-			format_signature_aux(
-				L
-				, true
-				, typename meta::pop_front<Signature>::type()
-			);
-			lua_pushstring(L, ")");
-			//constexpr size_t ncat = meta::size<Signature>::value * 2 + 2 + (meta::size<Signature>::value == 1 ? 1 : 0);
-			size_t ncat = meta::size<Signature>::value * 2 + 2 + (meta::size<Signature>::value == 1 ? 1 : 0);
-			if (concat)
-			{
-			    lua_concat(L, static_cast<int>(ncat));
-			    ncat = 1;
-			}
-			return ncat;
-		}
+			static constexpr type_text const* types[] = { &type_text_of<Types>::value... };
+		};
 
 	} // namespace detail
 

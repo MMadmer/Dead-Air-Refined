@@ -261,35 +261,6 @@ namespace luabind {
 			class_registration* m_registration;
 		};
 
-		// MSVC complains about member being sensitive to alignment (C4121)
-		// when F is a pointer to member of a class with virtual bases.
-# ifdef _MSC_VER
-#  pragma pack(push)
-#  pragma pack(16)
-# endif
-
-		template <class Class, class F, class Policies>
-		struct memfun_registration : registration
-		{
-			memfun_registration(char const* name, F f)
-				: name(name), f(f)
-			{}
-
-            void register_(lua_State* L, bool default_scope = false) const
-			{
-				// Need to check if the class type of the signature is a base of this class
-				object fn = make_function(L, f, default_scope, deduce_signature_t<F, Class>(), Policies());
-				add_overload(object(from_stack(L, -1)), name, fn);
-			}
-
-			char const* name;
-			F f;
-		};
-
-# ifdef _MSC_VER
-#  pragma pack(pop)
-# endif
-
 		template <class P, class T>
 		struct default_pointer
 		{
@@ -300,20 +271,6 @@ namespace luabind {
 		struct default_pointer<null_type, T>
 		{
 			using type = luabind::unique_ptr<T>;
-		};
-
-		template <class Class, class Pointer, class Signature, class Policies>
-		struct constructor_registration : registration
-		{
-			constructor_registration()
-			{}
-
-			void register_(lua_State* L, bool default_scope = false) const
-			{
-				using pointer = typename default_pointer<Pointer, Class>::type;
-				object fn = make_function(L, construct<Class, pointer, Signature>(), default_scope, Signature(), Policies());
-				add_overload(object(from_stack(L, -1)), "__init", fn);
-			}
 		};
 
 		template <class T>
@@ -336,90 +293,56 @@ namespace luabind {
 			>::type;
 		};
 
-		template <class Class, class Get, class GetPolicies, class Set = null_type, class SetPolicies = no_policies >
-		struct property_registration : registration
+		// The functions that read and write a property: the author's own, or ones made of a pointer to a member.
+		template <class Class, class Policies, class F>
+		function_object* new_getter(F f)
 		{
-			property_registration(char const* name, Get const& get, Set const& set = null_type())
+			return new_function(f, deduce_signature_t<F>(), Policies());
+		}
+
+		template <class Class, class Policies, class T, class D>
+			requires std::is_member_object_pointer_v<D T::*>
+		function_object* new_getter(D T::* member)
+		{
+			using result_type = typename reference_result<D>::type;
+			return new_function(access_member_ptr<T, D, result_type>(member), meta::type_list<result_type, Class const&>(),
+				typename inject_dependency_policy<D, Policies>::type());
+		}
+
+		template <class Class, class Policies, class F>
+		function_object* new_setter(F f)
+		{
+			return new_function(f, deduce_signature_t<F>(), Policies());
+		}
+
+		template <class Class, class Policies, class T, class D>
+			requires std::is_member_object_pointer_v<D T::*>
+		function_object* new_setter(D T::* member)
+		{
+			using argument_type = typename reference_argument<D>::type;
+			return new_function(access_member_ptr<T, D>(member), meta::type_list<void, Class&, argument_type>(), Policies());
+		}
+
+		template <class Class, class Policies>
+		function_object* new_setter(null_type)
+		{
+			return nullptr;
+		}
+
+		struct LUABIND_API property_registration : registration
+		{
+			// Without a setter the property can only be read.
+			property_registration(char const* name, function_object* get, function_object* set)
 				: name(name), get(get), set(set)
 			{}
+			~property_registration();
 
-			template <class F>
-			object make_get(lua_State* L, F const& f, bool default_scope, std::false_type /*member_ptr*/) const
-			{
-				return make_function(L, f, default_scope, GetPolicies());
-			}
+			void register_(lua_State* L, bool default_scope = false) const override;
 
-			template <class T, class D>
-			object make_get(lua_State* L, D T::* mem_ptr, bool default_scope, std::true_type /*member_ptr*/) const
-			{
-				using result_type = typename reference_result<D>::type;
-				using get_signature = meta::type_list<result_type, Class const&>;
-				using injected_list = typename inject_dependency_policy< D, GetPolicies >::type;
-
-				return make_function(L, access_member_ptr<T, D, result_type>(mem_ptr), default_scope, get_signature(), injected_list());
-			}
-
-			template <class F>
-			object make_set(lua_State* L, F const& f, bool default_scope, std::false_type /*member_ptr*/) const
-			{
-				return make_function(L, f, default_scope, deduce_signature_t<F>(), SetPolicies());
-			}
-
-			template <class T, class D>
-			object make_set(lua_State* L, D T::* mem_ptr, bool default_scope, std::true_type /*member_ptr*/) const
-			{
-				using argument_type = typename reference_argument<D>::type;
-				using signature_type = meta::type_list<void, Class&, argument_type>;
-
-				return make_function(L, access_member_ptr<T, D>(mem_ptr), default_scope, signature_type(), SetPolicies());
-			}
-
-			// The property function with a third upvalue, true when the getter is a function of one overload made
-			// here: such a function ignores the arguments past its own, so LuaJIT calls it with the instance and the
-			// key in place of the instance's __index (luaJIT_udata_fastindex).
-			static object class_property(lua_State* L, object const& get_, object const* set_)
-			{
-				get_.push(L);
-				if(set_)
-					set_->push(L);
-				else
-					lua_pushnil(L);
-#ifndef XRAY_SCRIPTS_NO_BACKWARDS_COMPATIBILITY
-				lua_pushboolean(L, 1);
-#else
-				lua_pushboolean(L, 0);
-#endif
-				lua_pushcclosure(L, &detail::property_tag, 3);
-				detail::stack_pop pop(L, 1);
-				return object(from_stack(L, -1));
-			}
-
-			// if a setter was given
-			template <class SetterType>
-			void register_aux(lua_State* L, object const& context, object const& get_, SetterType const&, bool default_scope) const
-			{
-				object const set_ = make_set(L, set, default_scope, std::is_member_object_pointer<Set>());
-				context[name] = class_property(L, get_, &set_);
-			}
-
-			// if no setter was given
-			void register_aux(lua_State* L, object const& context, object const& get_, null_type, bool) const
-			{
-				context[name] = class_property(L, get_, nullptr);
-			}
-
-			// register entry
-			void register_(lua_State* L, bool default_scope = false) const
-			{
-				object context(from_stack(L, -1));
-				register_aux(L, context, make_get(L, get, default_scope, std::is_member_object_pointer<Get>()),
-                    set, default_scope);
-			}
-
-
+		private:
 			char const* name;
-			Get get;
-			Set set;
+			mutable function_object* get;
+			mutable function_object* set;
 		};
 
 		template<typename Default>
@@ -496,8 +419,8 @@ namespace luabind {
 		template <class Getter, class Setter, typename... GetInjectors, typename... SetInjectors>
 		class_& property(const char* name, Getter g, Setter s, policy_list<GetInjectors...> = no_policies(), policy_list<SetInjectors...> = no_policies())
 		{
-			using registration_type = detail::property_registration<T, Getter, policy_list<GetInjectors...>, Setter, policy_list<SetInjectors...>>;
-			this->add_member(luabind_new<registration_type>(name, g, s));
+			this->add_member(luabind_new<detail::property_registration>(name,
+				detail::new_getter<T, policy_list<GetInjectors...>>(g), detail::new_setter<T, policy_list<SetInjectors...>>(s)));
 			return *this;
 		}
 
@@ -590,17 +513,18 @@ namespace luabind {
 		template<class F, class Default, typename... Injectors>
 		class_& virtual_def(char const* name, F const& fn, policy_list< Injectors... >, Default default_)
 		{
-			using policy_list_type = policy_list< Injectors... >;
-			this->add_member(luabind_new<detail::memfun_registration<T, F, policy_list_type>>(name, fn));
-			this->add_default_member(luabind_new<detail::memfun_registration<T, Default, policy_list_type>>(name, default_));
+			this->add_member(luabind_new<detail::function_registration>(name,
+				detail::new_function(fn, deduce_signature_t<F, T>(), policy_list<Injectors...>())));
+			this->add_default_member(luabind_new<detail::function_registration>(name,
+				detail::new_function(default_, deduce_signature_t<Default, T>(), policy_list<Injectors...>())));
 			return *this;
 		}
 
 		template<class F, typename... Injectors>
 		class_& virtual_def(char const* name, F const& fn, policy_list< Injectors... >, null_type)
 		{
-			using policy_list_type = policy_list< Injectors... >;
-			this->add_member(luabind_new<detail::memfun_registration<T, F, policy_list_type>>(name, fn));
+			this->add_member(luabind_new<detail::function_registration>(name,
+				detail::new_function(fn, deduce_signature_t<F, T>(), policy_list<Injectors...>())));
 			return *this;
 		}
 
@@ -608,17 +532,17 @@ namespace luabind {
 		class_& def_constructor(constructor<SignatureElements...> const&, policy_list< Injectors... > const&)
 		{
 			using signature_type = meta::type_list<void, argument const&, SignatureElements...>;
-			using policy_list_type = policy_list< Injectors... >;
-
 			using construct_type = typename std::conditional<
 				is_null_type<WrapperType>::value,
 				T,
 				WrapperType
 			>::type;
 
-			using registration_type = detail::constructor_registration<construct_type, HolderType, signature_type, policy_list_type>;
-			this->add_member(luabind_new<registration_type>());
-			this->add_default_member(luabind_new<registration_type>());
+			using pointer = typename detail::default_pointer<HolderType, construct_type>::type;
+			const auto make = [] { return detail::new_function(detail::construct<construct_type, pointer, signature_type>(),
+				signature_type(), policy_list<Injectors...>()); };
+			this->add_member(luabind_new<detail::function_registration>("__init", make()));
+			this->add_default_member(luabind_new<detail::function_registration>("__init", make()));
 
 			return *this;
 		}

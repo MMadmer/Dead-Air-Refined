@@ -27,70 +27,29 @@ namespace luabind {
 # endif
 
 		template <class F, class Signature, class InjectorList>
-		struct function_object_impl : function_object
+		struct function_object_impl final : function_object
 		{
-			function_object_impl(F f)
-				: function_object(&entry_point), f(f)
+			explicit function_object_impl(F f)
+				: function_object(signature_text<Signature>::types), f(f)
 			{}
 
-			int call(lua_State* L, invoke_context& ctx, const int args) const
+			int call(lua_State* L, invoke_context& ctx, const int args) const override
 			{
-				return call_best_match<InjectorList, Signature>(L, *this, ctx, f, args);
+				return invoke_struct<InjectorList, Signature, F>::call(L, *this, ctx, f, args);
 			}
 
-			int format_signature(lua_State* L, char const* function, bool concat = true) const
-			{
-				return detail::format_signature(L, function, Signature(), concat);
-			}
-
-			static bool invoke_defer(lua_State* L, function_object_impl* impl, invoke_context& ctx, int& results)
-			{
-				bool exception_caught = false;
-
-				try {
-					results = invoke<InjectorList, Signature>(L, *impl, ctx, impl->f);
-				}
-				catch(...) {
-					exception_caught = true;
-#ifndef LUABIND_NO_EXCEPTIONS
-					handle_exception_aux(L);
-#endif
-				}
-
-				return exception_caught;
-			}
-
-			static int entry_point(lua_State* L)
-			{
-				function_object_impl const* impl_const = *(function_object_impl const**)lua_touserdata(L, lua_upvalueindex(1));
-
-				// TODO: Can this be done differently?
-				function_object_impl* impl = const_cast<function_object_impl*>(impl_const);
-				invoke_context ctx;
-				int results = 0;
-
-# ifndef LUABIND_NO_EXCEPTIONS
-				bool exception_caught = invoke_defer(L, impl, ctx, results);
-				if(exception_caught) lua_error(L);
-# else
-				results = invoke<InjectorList, Signature>(L, *impl, ctx, impl->f);
-# endif
-#ifdef XRAY_SCRIPTS_NO_BACKWARDS_COMPATIBILITY
-				if(!ctx) {
-					ctx.format_error(L, impl);
-					lua_error(L);
-				}
-#endif
-
-				return results;
-			}
-
-			F f;
+			mutable F f;
 		};
 
 # ifdef _MSC_VER
 #  pragma pack(pop)
 # endif
+
+		template <class F, typename... SignatureElements, typename... PolicyInjectors>
+		function_object* new_function(F f, meta::type_list<SignatureElements...>, meta::type_list<PolicyInjectors...>)
+		{
+			return luabind_new<function_object_impl<F, meta::type_list<SignatureElements...>, meta::type_list<PolicyInjectors...>>>(f);
+		}
 
 		LUABIND_API object make_function_aux(lua_State* L, function_object* impl, bool default_scope = false);
 		LUABIND_API void add_overload(object const&, char const*, object const&);
@@ -98,9 +57,9 @@ namespace luabind {
 	} // namespace detail
 
 	template <class F, typename... SignatureElements, typename... PolicyInjectors >
-	object make_function(lua_State* L, F f, bool default_scope, meta::type_list< SignatureElements... >, meta::type_list< PolicyInjectors... >)
+	object make_function(lua_State* L, F f, bool default_scope, meta::type_list< SignatureElements... > signature, meta::type_list< PolicyInjectors... > policies)
 	{
-		return detail::make_function_aux(L, luabind_new<detail::function_object_impl<F, meta::type_list< SignatureElements... >, meta::type_list< PolicyInjectors...>>>(f), default_scope);
+		return detail::make_function_aux(L, detail::new_function(f, signature, policies), default_scope);
 	}
 
 	template <class F, typename... PolicyInjectors >

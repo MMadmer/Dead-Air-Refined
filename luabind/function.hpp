@@ -14,22 +14,19 @@ namespace luabind {
 	namespace detail
 	{
 
-		template <class F, class PolicyInjectors>
-		struct function_registration : registration
+		// A function under its name, made where it is defined and given to Lua when its scope is registered.
+		struct LUABIND_API function_registration : registration
 		{
-			function_registration(char const* name, F f)
-				: name(name)
-				, f(f)
+			function_registration(char const* name, function_object* function)
+				: name(name), function(function)
 			{}
+			~function_registration();
 
-			void register_(lua_State* L, bool default_scope = false) const
-			{
-				object fn = make_function(L, f, default_scope, PolicyInjectors());
-				add_overload(object(from_stack(L, -1)), name, fn);
-			}
+			void register_(lua_State* L, bool default_scope = false) const override;
 
+		private:
 			char const* name;
-			F f;
+			mutable function_object* function;
 		};
 
 		LUABIND_API bool is_luabind_function(lua_State* L, int index, bool allow_default = true);
@@ -40,7 +37,8 @@ namespace luabind {
 	scope def(char const* name, F f, policy_list<PolicyInjectors...> const&)
 	{
 		return scope(luabind::unique_ptr<detail::registration>(
-			luabind_new<detail::function_registration<F, policy_list<PolicyInjectors...>>>(name, f)));
+			luabind_new<detail::function_registration>(name,
+				detail::new_function(f, deduce_signature_t<F>(), policy_list<PolicyInjectors...>()))));
 	}
 
 	template <class F>
